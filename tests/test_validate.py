@@ -1,5 +1,5 @@
 import pytest
-from engram.validator import validate_extraction, assert_valid
+from engram.validate import validate_extraction, assert_valid
 
 VALID = {
     "nodes": [

@@ -1,9 +1,9 @@
 import json
 import tempfile
 from pathlib import Path
-from engram.graph_builder import build_from_json
-from engram.clusterer import cluster
-from engram.exporter import to_json, to_cypher
+from engram.build import build_from_json
+from engram.cluster import cluster
+from engram.export import to_json, to_cypher
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

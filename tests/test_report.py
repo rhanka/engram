@@ -1,9 +1,9 @@
 import json
 from pathlib import Path
-from engram.graph_builder import build_from_json
-from engram.clusterer import cluster, score_all
-from engram.analyzer import god_nodes, surprising_connections
-from engram.reporter import generate
+from engram.build import build_from_json
+from engram.cluster import cluster, score_all
+from engram.analyze import god_nodes, surprising_connections
+from engram.report import generate
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

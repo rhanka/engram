@@ -1,5 +1,5 @@
 from pathlib import Path
-from engram.ast_extractor import extract_python, extract, collect_files, _make_id
+from engram.extract import extract_python, extract, collect_files, _make_id
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

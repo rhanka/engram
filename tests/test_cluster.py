@@ -1,8 +1,8 @@
 import json
 import networkx as nx
 from pathlib import Path
-from engram.graph_builder import build_from_json
-from engram.clusterer import cluster, cohesion_score, score_all
+from engram.build import build_from_json
+from engram.cluster import cluster, cohesion_score, score_all
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
