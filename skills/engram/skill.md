@@ -54,36 +54,41 @@ If no path was given, use `.` (current directory). Do not ask the user for a pat
 
 Follow these steps in order. Do not skip steps.
 
-### Step 1 — Install dependencies (skip if already installed)
+### Step 1 — Ensure engram is installed
 
 ```bash
-python3 -c "import engram, networkx, graspologic, pyvis, tree_sitter" 2>/dev/null || {
-  pip install networkx graspologic pyvis tree-sitter tree-sitter-python -q --break-system-packages 2>&1 | tail -3
-  pip install git+https://github.com/safishamsi/graphify.git -q --break-system-packages 2>&1 | tail -3
-}
+python3 -c "import engram" 2>/dev/null || pip install engram -q --break-system-packages 2>&1 | tail -3
 ```
 
-If all imports succeed, print nothing and move straight to Step 2.
+If the import succeeds, print nothing and move straight to Step 2.
 
 ### Step 2 — Detect files
 
 ```bash
 python3 -c "
-import sys, json
+import json
 from engram.detect import detect
 from pathlib import Path
 result = detect(Path('INPUT_PATH'))
-print(json.dumps(result, indent=2))
+print(json.dumps(result))
 " > .engram_detect.json
-cat .engram_detect.json
 ```
 
-Replace INPUT_PATH with the actual path the user provided.
+Replace INPUT_PATH with the actual path the user provided. Do NOT cat or print the JSON — read it silently and present a clean summary instead:
 
-After detection:
-- If `skipped_sensitive` is non-empty, tell the user which files were skipped — do not ask, just inform.
-- If `total_files` is 0, stop: "No supported files found in [path]. Supported: .py .ts .js .go .rs .java .cpp .rb .md .txt .rst .pdf"
-- If `total_words` > 2,000,000, tell the user the word count and suggest a subfolder, but **do not block** — proceed unless they say stop.
+```
+Corpus: X files · ~Y words
+  code:     N files (.py .ts .go ...)
+  docs:     N files (.md .txt ...)
+  papers:   N files (.pdf ...)
+  images:   N files
+```
+
+Then act on it:
+- If `total_files` is 0: stop with "No supported files found in [path]."
+- If `skipped_sensitive` is non-empty: mention file count skipped, not the file names.
+- If `total_words` > 2,000,000 OR `total_files` > 200: show the warning and the top 5 subdirectories by file count, then ask which subfolder to run on. Wait for the user's answer before proceeding.
+- Otherwise: proceed directly to Step 3 — no need to ask anything.
 
 ### Step 3 — Extract entities and relationships
 
@@ -131,35 +136,18 @@ Before dispatching any subagents, check which files already have cached extracti
 ```bash
 python3 -c "
 import json
-from engram.cache import load_cached
+from engram.cache import check_semantic_cache
 from pathlib import Path
 
 detect = json.loads(Path('.engram_detect.json').read_text())
-all_files = []
-for ftype, files in detect['files'].items():
-    all_files.extend(files)
+all_files = [f for files in detect['files'].values() for f in files]
 
-cached = []
-uncached = []
-for f in all_files:
-    result = load_cached(Path(f))
-    if result is not None:
-        cached.append((f, result))
-    else:
-        uncached.append(f)
+cached_nodes, cached_edges, uncached = check_semantic_cache(all_files)
 
-# Write cached results directly to a partial semantic file
-if cached:
-    nodes, edges = [], []
-    for f, r in cached:
-        nodes.extend(r.get('nodes', []))
-        edges.extend(r.get('edges', []))
-    import json
-    from pathlib import Path
-    Path('.engram_cached.json').write_text(json.dumps({'nodes': nodes, 'edges': edges}))
-
+if cached_nodes or cached_edges:
+    Path('.engram_cached.json').write_text(json.dumps({'nodes': cached_nodes, 'edges': cached_edges}))
 Path('.engram_uncached.txt').write_text('\n'.join(uncached))
-print(f'Cache: {len(cached)} files hit, {len(uncached)} files need extraction')
+print(f'Cache: {len(all_files)-len(uncached)} files hit, {len(uncached)} files need extraction')
 "
 ```
 
@@ -227,28 +215,13 @@ If more than half the chunks failed, stop and tell the user.
 Save new results to cache:
 ```bash
 python3 -c "
-from engram.cache import save_cached
-from pathlib import Path
 import json
+from engram.cache import save_semantic_cache
+from pathlib import Path
 
-# Load the new semantic results (written by subagents as .engram_semantic_new.json)
-new = json.loads(Path('.engram_semantic_new.json').read_text())
-
-# Group nodes/edges back by source_file and cache each file's results
-from collections import defaultdict
-by_file = defaultdict(lambda: {'nodes': [], 'edges': []})
-for n in new.get('nodes', []):
-    if n.get('source_file'):
-        by_file[n['source_file']]['nodes'].append(n)
-for e in new.get('edges', []):
-    if e.get('source_file'):
-        by_file[e['source_file']]['edges'].append(e)
-
-for fpath, result in by_file.items():
-    p = Path(fpath)
-    if p.exists():
-        save_cached(p, result)
-print(f'Cached {len(by_file)} files')
+new = json.loads(Path('.engram_semantic_new.json').read_text()) if Path('.engram_semantic_new.json').exists() else {'nodes':[],'edges':[]}
+saved = save_semantic_cache(new.get('nodes', []), new.get('edges', []))
+print(f'Cached {saved} files')
 "
 ```
 

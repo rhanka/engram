@@ -1,0 +1,73 @@
+"""engram CLI — `engram install` sets up the Claude Code skill."""
+from __future__ import annotations
+import shutil
+import sys
+from pathlib import Path
+
+_SKILL_REGISTRATION = (
+    "\n# engram\n"
+    "- **engram** (`~/.claude/skills/engram/SKILL.md`) "
+    "— any input to knowledge graph. Trigger: `/engram`\n"
+    "When the user types `/engram`, invoke the Skill tool "
+    "with `skill: \"engram\"` before doing anything else.\n"
+)
+
+
+def _bundled_skill() -> Path:
+    """Path to the skill.md bundled with this package."""
+    return Path(__file__).parent / "skill.md"
+
+
+def install() -> None:
+    skill_src = _bundled_skill()
+    if not skill_src.exists():
+        print("error: skill.md not found in package — reinstall engram", file=sys.stderr)
+        sys.exit(1)
+
+    # Copy skill to ~/.claude/skills/engram/SKILL.md
+    skill_dst = Path.home() / ".claude" / "skills" / "engram" / "SKILL.md"
+    skill_dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(skill_src, skill_dst)
+    print(f"  skill installed  →  {skill_dst}")
+
+    # Register in ~/.claude/CLAUDE.md
+    claude_md = Path.home() / ".claude" / "CLAUDE.md"
+    if claude_md.exists():
+        content = claude_md.read_text()
+        if "engram" in content:
+            print(f"  CLAUDE.md        →  already registered (no change)")
+        else:
+            claude_md.write_text(content.rstrip() + _SKILL_REGISTRATION)
+            print(f"  CLAUDE.md        →  skill registered in {claude_md}")
+    else:
+        claude_md.parent.mkdir(parents=True, exist_ok=True)
+        claude_md.write_text(_SKILL_REGISTRATION.lstrip())
+        print(f"  CLAUDE.md        →  created at {claude_md}")
+
+    print()
+    print("Done. Open Claude Code in any directory and type:")
+    print()
+    print("  /engram .")
+    print()
+
+
+def main() -> None:
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        print("Usage: engram <command>")
+        print()
+        print("Commands:")
+        print("  install   copy skill to ~/.claude/skills/ and register in CLAUDE.md")
+        print()
+        return
+
+    cmd = sys.argv[1]
+    if cmd == "install":
+        install()
+    else:
+        print(f"error: unknown command '{cmd}'", file=sys.stderr)
+        print("Run 'engram --help' for usage.", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
