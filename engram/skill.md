@@ -17,7 +17,7 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 /engram <path> --update                             # incremental - re-extract only new/changed files
 /engram <path> --cluster-only                       # rerun clustering on existing graph
 /engram <path> --no-viz                             # skip visualization, just report + JSON
-/engram <path> --html                               # also export graph.html (pyvis, browser-based)
+/engram <path> --html                               # also export graph.html (interactive vis.js, browser-based)
 /engram <path> --svg                                # also export graph.svg (embeds in Notion, GitHub)
 /engram <path> --neo4j                              # generate .engram/cypher.txt for Neo4j
 /engram <path> --neo4j-push bolt://localhost:7687   # push directly to Neo4j
@@ -412,7 +412,7 @@ print('  _COMMUNITY_* - overview notes with cohesion scores and dataview queries
 "
 ```
 
-**Only if `--html` flag was passed**, also generate pyvis HTML:
+**Only if `--html` flag was passed**, also generate :
 
 ```bash
 python3 -c "
@@ -430,7 +430,7 @@ communities = {int(k): v for k, v in analysis['communities'].items()}
 labels = {int(k): v for k, v in labels_raw.items()}
 
 if G.number_of_nodes() > 5000:
-    print(f'Graph has {G.number_of_nodes()} nodes - too large for pyvis. Use Obsidian vault instead.')
+    print(f'Graph has {G.number_of_nodes()} nodes - too large for HTML viz. Use Obsidian vault instead.')
 else:
     generate_html(G, communities, '.engram/graph.html', community_labels=labels or None)
     print('graph.html written')
@@ -522,7 +522,27 @@ To configure in Claude Desktop, add to `claude_desktop_config.json`:
 }
 ```
 
-### Step 8 - Save manifest, update cost tracker, clean up, and report
+### Step 8 - Token reduction benchmark (only if total_words > 5000)
+
+If `total_words` from `.engram_detect.json` is greater than 5,000, run:
+
+```bash
+python3 -c "
+import json
+from engram.benchmark import run_benchmark, print_benchmark
+from pathlib import Path
+
+detection = json.loads(Path('.engram_detect.json').read_text())
+result = run_benchmark('.engram/graph.json', corpus_words=detection['total_words'])
+print_benchmark(result)
+"
+```
+
+Print the output directly in chat. If `total_words <= 5000`, skip silently - the graph value is structural clarity, not token compression, for small corpora.
+
+---
+
+### Step 9 - Save manifest, update cost tracker, clean up, and report
 
 ```bash
 python3 -c "
@@ -565,14 +585,23 @@ rm -f .engram/.needs_update 2>/dev/null || true
 
 Tell the user:
 ```
-Graph complete. Outputs in .engram/
+Graph complete. Outputs are in a hidden folder called .engram/ inside the directory you ran this on.
 
-  obsidian/        - open this folder as a vault in Obsidian to explore interactively
-  GRAPH_REPORT.md  - full audit report (also readable here in Claude)
-  graph.json       - persistent graph, queryable in future sessions with /engram query
+The folder is hidden (dot prefix) so it won't show in Finder or a normal ls.
+To see it:
+  Mac/Linux:  ls -la .engram/
+  VS Code:    the Explorer panel shows hidden files by default
+  Finder:     Cmd+Shift+. to toggle hidden files
 
-To explore: open Obsidian → File → Open Vault → select .engram/obsidian/
+What's inside:
+  .engram/obsidian/        - open this folder as a vault in Obsidian (File > Open Vault)
+  .engram/GRAPH_REPORT.md  - full audit report, also readable here in Claude
+  .engram/graph.json       - persistent graph, query it later with /engram query "..."
+
+Full path: PATH_TO_DIR/.engram/
 ```
+
+Replace PATH_TO_DIR with the actual absolute path of the directory that was processed.
 
 Then paste these sections from GRAPH_REPORT.md directly into the chat:
 - God Nodes
@@ -710,7 +739,7 @@ print(f'Re-clustered: {len(communities)} communities')
 "
 ```
 
-Then run Steps 5–8 as normal (label communities, generate viz, clean up, report).
+Then run Steps 5–9 as normal (label communities, generate viz, benchmark, clean up, report).
 
 ---
 
@@ -1033,4 +1062,4 @@ For the personal inspo use case: leave this running in a terminal. Drop tweets, 
 - Never skip the corpus check warning.
 - Always show token cost in the report.
 - Never hide cohesion scores behind symbols - show the raw number.
-- Never run pyvis on a graph with more than 5,000 nodes without warning the user.
+- Never run HTML viz on a graph with more than 5,000 nodes without warning the user.

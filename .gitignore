@@ -13,3 +13,5 @@ build/
 *.so
 *.egg
 .engram/
+.engram/
+.engram_*.json
