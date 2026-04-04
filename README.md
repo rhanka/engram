@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/safishamsi/graphify/actions/workflows/ci.yml/badge.svg?branch=v1)](https://github.com/safishamsi/graphify/actions/workflows/ci.yml)
 
-**A Claude Code skill.** Type `/engram` in Claude Code — it reads your files, builds a knowledge graph, and gives you back structure you didn't know was there.
+**A Claude Code skill.** Type `/engram` in Claude Code - it reads your files, builds a knowledge graph, and gives you back structure you didn't know was there.
 
 > Andrej Karpathy keeps a `/raw` folder where he drops papers, tweets, screenshots, and notes. The problem: that folder becomes opaque. You forget what's in it. You can't see what connects. engram is the answer to that problem.
 
@@ -12,11 +12,11 @@
 
 ```
 .engram/
-├── obsidian/        open as Obsidian vault — visual graph, wikilinks, filter by community
+├── obsidian/        open as Obsidian vault - visual graph, wikilinks, filter by community
 ├── GRAPH_REPORT.md  what the graph found: god nodes, surprising connections, suggested questions
-├── graph.json       persistent graph — query it weeks later without re-reading anything
-├── cache/           per-file SHA256 cache — re-runs only process changed files
-└── memory/          Q&A results filed back in — what you ask grows the graph on next --update
+├── graph.json       persistent graph - query it weeks later without re-reading anything
+├── cache/           per-file SHA256 cache - re-runs only process changed files
+└── memory/          Q&A results filed back in - what you ask grows the graph on next --update
 ```
 
 ## Why this exists
@@ -26,20 +26,20 @@ engram takes that observation and builds the missing infrastructure:
 | His problem | What engram adds |
 |---|---|
 | Folder becomes opaque | Community detection surfaces structure automatically |
-| Forget what's in it | Persistent `graph.json` — query weeks later without re-reading |
+| Forget what's in it | Persistent `graph.json` - query weeks later without re-reading |
 | Can't see connections | Cross-community surprising connections as a first-class output |
-| Claude hallucinates missing links | `EXTRACTED` / `INFERRED` / `AMBIGUOUS` — honest about what was found vs guessed |
-| Context resets every session | Memory feedback loop — what you ask grows the graph on `--update` |
+| Claude hallucinates missing links | `EXTRACTED` / `INFERRED` / `AMBIGUOUS` - honest about what was found vs guessed |
+| Context resets every session | Memory feedback loop - what you ask grows the graph on `--update` |
 | Only works on text | PDFs, images, screenshots, tweets, any language via vision |
 
 **What LLMs get wrong without it:** Naive summarization fills every gap confidently. You get output that sounds complete but you can't tell what was actually in the files vs invented. And next session, it's all gone.
 
 **What engram does differently:**
 
-- **Persistent graph** — relationships stored in `.engram/graph.json`, survive across sessions. Query weeks later without re-reading anything.
-- **Honest audit trail** — every edge tagged `EXTRACTED` (explicitly stated), `INFERRED` (call-graph or reasonable deduction), or `AMBIGUOUS` (flagged for review). You always know what was found vs invented.
-- **Cross-document surprise** — Leiden community detection finds clusters, then surfaces cross-community connections: the things you would never think to ask about directly.
-- **Feedback loop** — every query answer saved to `.engram/memory/`. On next `--update`, that Q&A becomes a node. The graph grows from what you ask, not just what you add.
+- **Persistent graph** - relationships stored in `.engram/graph.json`, survive across sessions. Query weeks later without re-reading anything.
+- **Honest audit trail** - every edge tagged `EXTRACTED` (explicitly stated), `INFERRED` (call-graph or reasonable deduction), or `AMBIGUOUS` (flagged for review). You always know what was found vs invented.
+- **Cross-document surprise** - Leiden community detection finds clusters, then surfaces cross-community connections: the things you would never think to ask about directly.
+- **Feedback loop** - every query answer saved to `.engram/memory/`. On next `--update`, that Q&A becomes a node. The graph grows from what you ask, not just what you add.
 
 The result: a navigable map of your corpus that is honest about what it knows and what it guessed.
 
@@ -51,9 +51,9 @@ The result: a navigable map of your corpus that is honest about what it knows an
 pip install engram && engram install
 ```
 
-> **Note:** The PyPI package is temporarily named `engram` while the `engram` name is being reclaimed. The CLI, skill command, and everything else is still called `engram` — only `pip install` uses the extra `y`.
+> **Note:** The PyPI package is temporarily named `engram` while the `engram` name is being reclaimed. The CLI, skill command, and everything else is still called `engram` - only `pip install` uses the extra `y`.
 
-This copies the skill file into `~/.claude/skills/engram/` and registers it in `~/.claude/CLAUDE.md`. The Python package and all dependencies install automatically on first `/engram` run — you never touch pip again.
+This copies the skill file into `~/.claude/skills/engram/` and registers it in `~/.claude/CLAUDE.md`. The Python package and all dependencies install automatically on first `/engram` run - you never touch pip again.
 
 Then open Claude Code in any directory and type:
 
@@ -64,7 +64,7 @@ Then open Claude Code in any directory and type:
 <details>
 <summary>Manual install (curl)</summary>
 
-**Step 1 — copy the skill file**
+**Step 1 - copy the skill file**
 
 ```bash
 mkdir -p ~/.claude/skills/engram
@@ -72,12 +72,12 @@ curl -fsSL https://raw.githubusercontent.com/safishamsi/graphify/v1/skills/graph
   > ~/.claude/skills/engram/SKILL.md
 ```
 
-**Step 2 — register it in Claude Code**
+**Step 2 - register it in Claude Code**
 
 Add this to `~/.claude/CLAUDE.md` (create the file if it doesn't exist):
 
 ```
-- **engram** (`~/.claude/skills/engram/SKILL.md`) — any input to knowledge graph. Trigger: `/engram`
+- **engram** (`~/.claude/skills/engram/SKILL.md`) - any input to knowledge graph. Trigger: `/engram`
 When the user types `/engram`, invoke the Skill tool with `skill: "engram"` before doing anything else.
 ```
 
@@ -98,8 +98,8 @@ All commands are typed inside Claude Code:
 /engram add https://x.com/karpathy/status/...       # fetch a tweet
 /engram add <url> --author "Karpathy" --contributor "safi"
 
-/engram query "what connects attention to the optimizer?"    # BFS — broad context
-/engram query "how does the encoder reach the loss?" --dfs   # DFS — trace a path
+/engram query "what connects attention to the optimizer?"    # BFS - broad context
+/engram query "how does the encoder reach the loss?" --dfs   # DFS - trace a path
 /engram query "..." --budget 1500                            # cap at N tokens
 
 /engram path "DigestAuth" "Response"      # shortest path between two concepts
@@ -119,17 +119,17 @@ Works with any mix of file types in the same folder:
 | Code | `.py .ts .tsx .js .go .rs .java .c .cpp .rb .cs .kt .scala .php` | AST via tree-sitter (deterministic) + call-graph pass (INFERRED) |
 | Documents | `.md .txt .rst` | Concepts + relationships via Claude |
 | Papers | `.pdf` | Citation mining + concept extraction |
-| Images | `.png .jpg .webp .gif .svg` | Claude vision — screenshots, charts, whiteboards, any language |
+| Images | `.png .jpg .webp .gif .svg` | Claude vision - screenshots, charts, whiteboards, any language |
 
 ## What you get
 
 After running, Claude outputs three things directly in chat:
 
-**God nodes** — highest-degree concepts (what everything connects through)
+**God nodes** - highest-degree concepts (what everything connects through)
 
-**Surprising connections** — cross-community edges; relationships between concepts in different clusters that you didn't know to look for
+**Surprising connections** - ranked by a composite surprise score, not just confidence. A code↔paper edge scores higher than code↔code. A cross-repo connection scores higher than same-repo. Each result includes a plain-English `why` explaining what makes it non-obvious.
 
-**Suggested questions** — 4-5 questions the graph is uniquely positioned to answer, with the reason why (which bridge node makes it interesting, which community boundary it crosses)
+**Suggested questions** - 4-5 questions the graph is uniquely positioned to answer, with the reason why (which bridge node makes it interesting, which community boundary it crosses)
 
 The full GRAPH_REPORT.md adds community summaries with cohesion scores and a list of ambiguous edges for review.
 
@@ -145,21 +145,21 @@ The full GRAPH_REPORT.md adds community summaries with cohesion scores and a lis
 
 ## What this skill will NOT do
 
-- **Won't invent edges** — `AMBIGUOUS` exists so uncertain relationships are flagged, not hidden. If the connection isn't clear, it's tagged, not fabricated.
-- **Won't claim the graph is useful when it isn't** — a corpus over 2M words or 200 files gets a cost warning before proceeding.
-- **Won't re-extract unchanged files** — SHA256 cache ensures warm re-runs skip everything that hasn't changed.
-- **Won't visualize graphs over 5,000 nodes** — use `--no-viz` or query instead.
-- **Won't download datasets or set up infrastructure** — engram reads your files. What you put in the folder is what it works with.
-- **Won't implement baselines or run experiments** — it reads and maps. Analysis is yours.
+- **Won't invent edges** - `AMBIGUOUS` exists so uncertain relationships are flagged, not hidden. If the connection isn't clear, it's tagged, not fabricated.
+- **Won't claim the graph is useful when it isn't** - a corpus over 2M words or 200 files gets a cost warning before proceeding.
+- **Won't re-extract unchanged files** - SHA256 cache ensures warm re-runs skip everything that hasn't changed.
+- **Won't visualize graphs over 5,000 nodes** - use `--no-viz` or query instead.
+- **Won't download datasets or set up infrastructure** - engram reads your files. What you put in the folder is what it works with.
+- **Won't implement baselines or run experiments** - it reads and maps. Analysis is yours.
 
 ## Design principles
 
-1. **Extraction quality is everything** — clustering is downstream of it. A bad graph clusters into bad communities. The AST + call-graph pass exists because deterministic beats probabilistic for code.
-2. **Show the numbers** — cohesion is `0.91`, not "good". Token cost is always printed. You know what you spent.
-3. **The best output is what you didn't know** — Surprising Connections is not optional. God nodes you probably already suspected. Cross-community edges are what you came for.
-4. **The graph earns its complexity** — below a certain density, just use Claude directly. The graph adds value when you have more than you can hold in context across sessions.
-5. **What you ask grows the graph** — query results are filed back in automatically. The corpus is not static.
-6. **Honest uncertainty** — `EXTRACTED`, `INFERRED`, `AMBIGUOUS` are not cosmetic labels. They are the difference between trusting the graph and being misled by it.
+1. **Extraction quality is everything** - clustering is downstream of it. A bad graph clusters into bad communities. The AST + call-graph pass exists because deterministic beats probabilistic for code.
+2. **Show the numbers** - cohesion is `0.91`, not "good". Token cost is always printed. You know what you spent.
+3. **The best output is what you didn't know** - Surprising Connections is not optional. God nodes you probably already suspected. Cross-community edges are what you came for.
+4. **The graph earns its complexity** - below a certain density, just use Claude directly. The graph adds value when you have more than you can hold in context across sessions.
+5. **What you ask grows the graph** - query results are filed back in automatically. The corpus is not static.
+6. **Honest uncertainty** - `EXTRACTED`, `INFERRED`, `AMBIGUOUS` are not cosmetic labels. They are the difference between trusting the graph and being misled by it.
 
 ## Contributing
 
@@ -193,7 +193,7 @@ If corpora in your domain consistently contain structures engram doesn't extract
 | httpx (Python HTTP client) | Codebase (6 files) | small corpus¹ | [`worked/httpx/review.md`](worked/httpx/review.md) + [`GRAPH_REPORT.md`](worked/httpx/GRAPH_REPORT.md) |
 | Mixed corpus (code + paper + Arabic image) | Multi-type (5 files) | small corpus¹ | [`worked/mixed-corpus/review.md`](worked/mixed-corpus/review.md) |
 
-¹ Small corpora fit in a single context window — graph value is structural clarity, not token reduction. Reduction ratios grow with corpus size.
+¹ Small corpora fit in a single context window - graph value is structural clarity, not token reduction. Reduction ratios grow with corpus size.
 
 Each includes the full graph output and an honest evaluation of what the skill got right and wrong.
 
@@ -224,15 +224,15 @@ engram/
 ├── cache.py      SHA256-based per-file extraction cache; check_semantic_cache / save_semantic_cache
 ├── security.py   URL validation (http/https only), safe fetch with size cap, path guards, label sanitisation
 ├── validate.py   JSON schema checks on extraction output
-├── serve.py      MCP stdio server — query_graph, get_node, get_neighbors, shortest_path, god_nodes
+├── serve.py      MCP stdio server - query_graph, get_node, get_neighbors, shortest_path, god_nodes
 └── watch.py      fs watcher, writes flag file when new files appear
 
 skills/engram/
-└── skill.md      the Claude Code skill — the full pipeline the agent runs step by step
+└── skill.md      the Claude Code skill - the full pipeline the agent runs step by step
 
 ARCHITECTURE.md   module responsibilities, extraction schema, how to add a language
 SECURITY.md       threat model, mitigations, vulnerability reporting
 worked/           eval reports from real corpora (karpathy-repos, httpx, mixed-corpus)
-tests/            212 tests, one file per module
+tests/            218 tests, one file per module
 pyproject.toml    pip install engram  |  pip install engram[mcp,neo4j,pdf,watch]
 ```

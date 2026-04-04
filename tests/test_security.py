@@ -1,4 +1,4 @@
-"""Tests for engram/security.py — URL validation, safe fetch, path guards, label sanitisation."""
+"""Tests for engram/security.py - URL validation, safe fetch, path guards, label sanitisation."""
 from __future__ import annotations
 
 import json
@@ -47,7 +47,7 @@ def test_validate_url_rejects_empty_scheme():
 
 
 # ---------------------------------------------------------------------------
-# safe_fetch — scheme and redirect guards (mocked network)
+# safe_fetch - scheme and redirect guards (mocked network)
 # ---------------------------------------------------------------------------
 
 def _make_mock_response(content: bytes, status: int = 200):

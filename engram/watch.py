@@ -56,8 +56,8 @@ def watch(watch_path: Path, debounce: float = 3.0) -> None:
     observer.schedule(handler, str(watch_path), recursive=True)
     observer.start()
 
-    print(f"[engram watch] Watching {watch_path.resolve()} — press Ctrl+C to stop")
-    print(f"[engram watch] Debounce: {debounce}s — will update {debounce}s after last change")
+    print(f"[engram watch] Watching {watch_path.resolve()} - press Ctrl+C to stop")
+    print(f"[engram watch] Debounce: {debounce}s - will update {debounce}s after last change")
 
     try:
         while True:

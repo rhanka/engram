@@ -1,4 +1,4 @@
-# per-file extraction cache — skip unchanged files on re-run
+# per-file extraction cache - skip unchanged files on re-run
 from __future__ import annotations
 
 import hashlib
@@ -13,7 +13,7 @@ def file_hash(path: Path) -> str:
 
 
 def cache_dir(root: Path = Path(".")) -> Path:
-    """Returns .engram/cache/ — creates it if needed."""
+    """Returns .engram/cache/ - creates it if needed."""
     d = Path(root) / ".engram" / "cache"
     d.mkdir(parents=True, exist_ok=True)
     return d

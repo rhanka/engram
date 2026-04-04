@@ -14,7 +14,7 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 /engram                                             # full pipeline on current directory → Obsidian vault
 /engram <path>                                      # full pipeline on specific path
 /engram <path> --mode deep                          # thorough extraction, richer INFERRED edges
-/engram <path> --update                             # incremental — re-extract only new/changed files
+/engram <path> --update                             # incremental - re-extract only new/changed files
 /engram <path> --cluster-only                       # rerun clustering on existing graph
 /engram <path> --no-viz                             # skip visualization, just report + JSON
 /engram <path> --html                               # also export graph.html (pyvis, browser-based)
@@ -26,8 +26,8 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 /engram add <url>                                   # fetch URL, save to ./raw, update graph
 /engram add <url> --author "Name"                   # tag who wrote it
 /engram add <url> --contributor "Name"              # tag who added it to the corpus
-/engram query "<question>"                          # BFS traversal — broad context
-/engram query "<question>" --dfs                    # DFS — trace a specific path
+/engram query "<question>"                          # BFS traversal - broad context
+/engram query "<question>" --dfs                    # DFS - trace a specific path
 /engram query "<question>" --budget 1500            # cap answer at N tokens
 /engram path "AuthModule" "Database"                # shortest path between two concepts
 /engram explain "SwinTransformer"                   # plain-language explanation of a node
@@ -35,12 +35,12 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 
 ## What engram is for
 
-engram is built around Andrej Karpathy's /raw folder workflow: drop anything into a folder — papers, tweets, screenshots, code, notes — and get a structured knowledge graph that shows you what you didn't know was connected.
+engram is built around Andrej Karpathy's /raw folder workflow: drop anything into a folder - papers, tweets, screenshots, code, notes - and get a structured knowledge graph that shows you what you didn't know was connected.
 
 Three things it does that Claude alone cannot:
-1. **Persistent graph** — relationships are stored in `.engram/graph.json` and survive across sessions. Ask questions weeks later without re-reading everything.
-2. **Honest audit trail** — every edge is tagged EXTRACTED, INFERRED, or AMBIGUOUS. You know what was found vs invented.
-3. **Cross-document surprise** — community detection finds connections between concepts in different files that you would never think to ask about directly.
+1. **Persistent graph** - relationships are stored in `.engram/graph.json` and survive across sessions. Ask questions weeks later without re-reading everything.
+2. **Honest audit trail** - every edge is tagged EXTRACTED, INFERRED, or AMBIGUOUS. You know what was found vs invented.
+3. **Cross-document surprise** - community detection finds connections between concepts in different files that you would never think to ask about directly.
 
 Use it for:
 - A codebase you're new to (understand architecture before touching anything)
@@ -54,7 +54,7 @@ If no path was given, use `.` (current directory). Do not ask the user for a pat
 
 Follow these steps in order. Do not skip steps.
 
-### Step 1 — Ensure engram is installed
+### Step 1 - Ensure engram is installed
 
 ```bash
 python3 -c "import engram" 2>/dev/null || pip install engram -q --break-system-packages 2>&1 | tail -3
@@ -62,7 +62,7 @@ python3 -c "import engram" 2>/dev/null || pip install engram -q --break-system-p
 
 If the import succeeds, print nothing and move straight to Step 2.
 
-### Step 2 — Detect files
+### Step 2 - Detect files
 
 ```bash
 python3 -c "
@@ -74,7 +74,7 @@ print(json.dumps(result))
 " > .engram_detect.json
 ```
 
-Replace INPUT_PATH with the actual path the user provided. Do NOT cat or print the JSON — read it silently and present a clean summary instead:
+Replace INPUT_PATH with the actual path the user provided. Do NOT cat or print the JSON - read it silently and present a clean summary instead:
 
 ```
 Corpus: X files · ~Y words
@@ -88,15 +88,15 @@ Then act on it:
 - If `total_files` is 0: stop with "No supported files found in [path]."
 - If `skipped_sensitive` is non-empty: mention file count skipped, not the file names.
 - If `total_words` > 2,000,000 OR `total_files` > 200: show the warning and the top 5 subdirectories by file count, then ask which subfolder to run on. Wait for the user's answer before proceeding.
-- Otherwise: proceed directly to Step 3 — no need to ask anything.
+- Otherwise: proceed directly to Step 3 - no need to ask anything.
 
-### Step 3 — Extract entities and relationships
+### Step 3 - Extract entities and relationships
 
-**Before starting:** note whether `--mode deep` was given. You must pass `DEEP_MODE=true` to every subagent in Step B2 if it was. Track this from the original invocation — do not lose it.
+**Before starting:** note whether `--mode deep` was given. You must pass `DEEP_MODE=true` to every subagent in Step B2 if it was. Track this from the original invocation - do not lose it.
 
 This step has two parts: **structural extraction** (deterministic, free) then **semantic extraction** (Claude, costs tokens).
 
-#### Part A — Structural extraction for code files
+#### Part A - Structural extraction for code files
 
 For any code files detected, run AST extraction first:
 
@@ -118,20 +118,20 @@ if code_files:
     print(f'AST: {len(result[\"nodes\"])} nodes, {len(result[\"edges\"])} edges')
 else:
     Path('.engram_ast.json').write_text(json.dumps({'nodes':[],'edges':[],'input_tokens':0,'output_tokens':0}))
-    print('No code files — skipping AST extraction')
+    print('No code files - skipping AST extraction')
 "
 ```
 
-#### Part B — Semantic extraction (parallel subagents)
+#### Part B - Semantic extraction (parallel subagents)
 
-**MANDATORY: You MUST use the Agent tool here. Reading files yourself one-by-one is forbidden — it is 5-10x slower. If you do not use the Agent tool you are doing this wrong.**
+**MANDATORY: You MUST use the Agent tool here. Reading files yourself one-by-one is forbidden - it is 5-10x slower. If you do not use the Agent tool you are doing this wrong.**
 
 Before dispatching subagents, print a cost estimate:
 - Load `total_words` from `.engram_detect.json`
 - Estimate: ~(total_words / 750) input tokens per file on average, output ~20% of that
 - Print: "Semantic extraction: ~N files, estimated ~X input tokens"
 
-**Step B0 — Check extraction cache first**
+**Step B0 - Check extraction cache first**
 
 Before dispatching any subagents, check which files already have cached extraction results:
 
@@ -155,13 +155,13 @@ print(f'Cache: {len(all_files)-len(uncached)} files hit, {len(uncached)} files n
 
 Only dispatch subagents for files listed in `.engram_uncached.txt`. If all files are cached, skip to Part C directly.
 
-**Step B1 — Split into chunks**
+**Step B1 - Split into chunks**
 
 Load files from `.engram_uncached.txt`. Split into chunks of 12-15 files each. Each image gets its own chunk (vision needs separate context).
 
-**Step B2 — Dispatch ALL subagents in a single message**
+**Step B2 - Dispatch ALL subagents in a single message**
 
-Call the Agent tool multiple times IN THE SAME RESPONSE — one call per chunk. This is the only way they run in parallel. If you make one Agent call, wait, then make another, you are doing it sequentially and defeating the purpose.
+Call the Agent tool multiple times IN THE SAME RESPONSE - one call per chunk. This is the only way they run in parallel. If you make one Agent call, wait, then make another, you are doing it sequentially and defeating the purpose.
 
 Concrete example for 3 chunks:
 ```
@@ -175,7 +175,7 @@ Each subagent receives this exact prompt (substitute FILE_LIST, CHUNK_NUM, TOTAL
 
 ```
 You are a engram extraction subagent. Read the files listed and extract a knowledge graph fragment.
-Output ONLY valid JSON matching the schema below — no explanation, no markdown fences, no preamble.
+Output ONLY valid JSON matching the schema below - no explanation, no markdown fences, no preamble.
 
 Files (chunk CHUNK_NUM of TOTAL_CHUNKS):
 FILE_LIST
@@ -183,12 +183,12 @@ FILE_LIST
 Rules:
 - EXTRACTED: relationship explicit in source (import, call, citation, "see §3.2")
 - INFERRED: reasonable inference (shared data structure, implied dependency)
-- AMBIGUOUS: uncertain — flag for review, do not omit
+- AMBIGUOUS: uncertain - flag for review, do not omit
 
 Code files: focus on semantic edges AST cannot find (call relationships, shared data, arch patterns).
-  Do not re-extract imports — AST already has those.
+  Do not re-extract imports - AST already has those.
 Doc/paper files: extract named concepts, entities, citations.
-Image files: use vision to understand what the image IS — do not just OCR.
+Image files: use vision to understand what the image IS - do not just OCR.
   UI screenshot: layout patterns, design decisions, key elements, purpose.
   Chart: metric, trend/insight, data source.
   Tweet/post: claim as node, author, concepts mentioned.
@@ -196,7 +196,7 @@ Image files: use vision to understand what the image IS — do not just OCR.
   Research figure: what it demonstrates, method, result.
   Handwritten/whiteboard: ideas and arrows, mark uncertain readings AMBIGUOUS.
 
-DEEP_MODE (if --mode deep was given): be aggressive with INFERRED edges — indirect deps,
+DEEP_MODE (if --mode deep was given): be aggressive with INFERRED edges - indirect deps,
   shared assumptions, latent couplings. Mark uncertain ones AMBIGUOUS instead of omitting.
 
 If a file has YAML frontmatter (--- ... ---), copy source_url, captured_at, author,
@@ -206,11 +206,11 @@ Output exactly this JSON (no other text):
 {"nodes":[{"id":"filestem_entityname","label":"Human Readable Name","file_type":"code|document|paper|image","source_file":"relative/path","source_location":null,"source_url":null,"captured_at":null,"author":null,"contributor":null}],"edges":[{"source":"node_id","target":"node_id","relation":"calls|implements|references|cites|conceptually_related_to|shares_data_with","confidence":"EXTRACTED|INFERRED|AMBIGUOUS","source_file":"relative/path","source_location":null,"weight":1.0}],"input_tokens":0,"output_tokens":0}
 ```
 
-**Step B3 — Collect, cache, and merge**
+**Step B3 - Collect, cache, and merge**
 
 Wait for all subagents. For each result:
 - If a subagent returned valid JSON with `nodes` and `edges`, include it and save each file's nodes/edges to the cache
-- If a subagent failed or returned invalid JSON, print a warning and skip that chunk — do not abort
+- If a subagent failed or returned invalid JSON, print a warning and skip that chunk - do not abort
 
 If more than half the chunks failed, stop and tell the user.
 
@@ -252,12 +252,12 @@ merged = {
     'output_tokens': new.get('output_tokens', 0),
 }
 Path('.engram_semantic.json').write_text(json.dumps(merged, indent=2))
-print(f'Extraction complete — {len(deduped)} nodes, {len(all_edges)} edges ({len(cached[\"nodes\"])} from cache, {len(new.get(\"nodes\",[]))} new)')
+print(f'Extraction complete - {len(deduped)} nodes, {len(all_edges)} edges ({len(cached[\"nodes\"])} from cache, {len(new.get(\"nodes\",[]))} new)')
 "
 ```
 Clean up temp files: `rm -f .engram_cached.json .engram_uncached.txt .engram_semantic_new.json`
 
-#### Part C — Merge AST + semantic into final extraction
+#### Part C - Merge AST + semantic into final extraction
 
 ```bash
 python3 -c "
@@ -289,7 +289,7 @@ print(f'Merged: {total} nodes, {edges} edges ({len(ast[\"nodes\"])} AST + {len(s
 "
 ```
 
-### Step 4 — Build graph, cluster, analyze, generate outputs
+### Step 4 - Build graph, cluster, analyze, generate outputs
 
 ```bash
 mkdir -p .engram
@@ -312,7 +312,7 @@ tokens = {'input': extraction.get('input_tokens', 0), 'output': extraction.get('
 gods = god_nodes(G)
 surprises = surprising_connections(G, communities)
 labels = {cid: 'Community ' + str(cid) for cid in communities}
-# Placeholder questions — regenerated with real labels in Step 5
+# Placeholder questions - regenerated with real labels in Step 5
 questions = suggest_questions(G, communities, labels)
 
 report = generate(G, communities, cohesion, labels, gods, surprises, detection, tokens, 'INPUT_PATH', suggested_questions=questions)
@@ -328,18 +328,18 @@ analysis = {
 }
 Path('.engram_analysis.json').write_text(json.dumps(analysis, indent=2))
 if G.number_of_nodes() == 0:
-    print('ERROR: Graph is empty — extraction produced no nodes.')
+    print('ERROR: Graph is empty - extraction produced no nodes.')
     print('Possible causes: all files were skipped, binary-only corpus, or extraction failed.')
     raise SystemExit(1)
 print(f'Graph: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges, {len(communities)} communities')
 "
 ```
 
-If this step prints `ERROR: Graph is empty`, stop and tell the user what happened — do not proceed to labeling or visualization.
+If this step prints `ERROR: Graph is empty`, stop and tell the user what happened - do not proceed to labeling or visualization.
 
 Replace INPUT_PATH with the actual path.
 
-### Step 5 — Label communities
+### Step 5 - Label communities
 
 Read `.engram_analysis.json`. For each community key, look at its node labels and write a 2-5 word plain-language name (e.g. "Attention Mechanism", "Training Pipeline", "Data Loading").
 
@@ -363,7 +363,7 @@ communities = {int(k): v for k, v in analysis['communities'].items()}
 cohesion = {int(k): v for k, v in analysis['cohesion'].items()}
 tokens = {'input': extraction.get('input_tokens', 0), 'output': extraction.get('output_tokens', 0)}
 
-# LABELS — replace these with the names you chose above
+# LABELS - replace these with the names you chose above
 labels = LABELS_DICT
 
 # Regenerate questions with real community labels (labels affect question phrasing)
@@ -379,9 +379,9 @@ print('Report updated with community labels')
 Replace `LABELS_DICT` with the actual dict you constructed (e.g. `{0: "Attention Mechanism", 1: "Training Pipeline"}`).
 Replace INPUT_PATH with the actual path.
 
-### Step 6 — Generate Obsidian vault (default) + optional HTML
+### Step 6 - Generate Obsidian vault (default) + optional HTML
 
-**Always generate the Obsidian vault** — it is the primary visualization. Skip only if `--no-viz`.
+**Always generate the Obsidian vault** - it is the primary visualization. Skip only if `--no-viz`.
 
 ```bash
 python3 -c "
@@ -403,12 +403,12 @@ n = to_obsidian(G, communities, '.engram/obsidian', community_labels=labels or N
 print(f'Obsidian vault: {n} notes in .engram/obsidian/')
 
 to_canvas(G, communities, '.engram/obsidian/graph.canvas', community_labels=labels or None)
-print('Canvas: .engram/obsidian/graph.canvas — open in Obsidian for structured community layout')
+print('Canvas: .engram/obsidian/graph.canvas - open in Obsidian for structured community layout')
 print()
 print('Open .engram/obsidian/ as a vault in Obsidian.')
-print('  Graph view   — nodes colored by community (set automatically)')
-print('  graph.canvas — structured layout with communities as groups')
-print('  _COMMUNITY_* — overview notes with cohesion scores and dataview queries')
+print('  Graph view   - nodes colored by community (set automatically)')
+print('  graph.canvas - structured layout with communities as groups')
+print('  _COMMUNITY_* - overview notes with cohesion scores and dataview queries')
 "
 ```
 
@@ -430,16 +430,16 @@ communities = {int(k): v for k, v in analysis['communities'].items()}
 labels = {int(k): v for k, v in labels_raw.items()}
 
 if G.number_of_nodes() > 5000:
-    print(f'Graph has {G.number_of_nodes()} nodes — too large for pyvis. Use Obsidian vault instead.')
+    print(f'Graph has {G.number_of_nodes()} nodes - too large for pyvis. Use Obsidian vault instead.')
 else:
     generate_html(G, communities, '.engram/graph.html', community_labels=labels or None)
     print('graph.html written')
 "
 ```
 
-### Step 7 — Neo4j export (only if --neo4j or --neo4j-push flag)
+### Step 7 - Neo4j export (only if --neo4j or --neo4j-push flag)
 
-**If `--neo4j`** — generate a Cypher file for manual import:
+**If `--neo4j`** - generate a Cypher file for manual import:
 
 ```bash
 python3 -c "
@@ -450,11 +450,11 @@ from pathlib import Path
 
 G = build_from_json(json.loads(Path('.engram_extract.json').read_text()))
 to_cypher(G, '.engram/cypher.txt')
-print('cypher.txt written — import with: cypher-shell < .engram/cypher.txt')
+print('cypher.txt written - import with: cypher-shell < .engram/cypher.txt')
 "
 ```
 
-**If `--neo4j-push <uri>`** — push directly to a running Neo4j instance. Ask the user for credentials if not provided:
+**If `--neo4j-push <uri>`** - push directly to a running Neo4j instance. Ask the user for credentials if not provided:
 
 ```bash
 python3 -c "
@@ -474,9 +474,9 @@ print(f'Pushed to Neo4j: {result[\"nodes\"]} nodes, {result[\"edges\"]} edges')
 "
 ```
 
-Replace `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD` with actual values. Default URI is `bolt://localhost:7687`, default user is `neo4j`. Uses MERGE — safe to re-run without creating duplicates.
+Replace `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD` with actual values. Default URI is `bolt://localhost:7687`, default user is `neo4j`. Uses MERGE - safe to re-run without creating duplicates.
 
-### Step 7b — SVG export (only if --svg flag)
+### Step 7b - SVG export (only if --svg flag)
 
 ```bash
 python3 -c "
@@ -494,15 +494,15 @@ communities = {int(k): v for k, v in analysis['communities'].items()}
 labels = {int(k): v for k, v in labels_raw.items()}
 
 to_svg(G, communities, '.engram/graph.svg', community_labels=labels or None)
-print('graph.svg written — embeds in Obsidian, Notion, GitHub READMEs')
+print('graph.svg written - embeds in Obsidian, Notion, GitHub READMEs')
 "
 ```
 
-### Step 7c — SVG export already covered in Step 7b above
+### Step 7c - SVG export already covered in Step 7b above
 
-_(No separate --obsidian flag — Obsidian vault is always generated in Step 6 by default.)_
+_(No separate --obsidian flag - Obsidian vault is always generated in Step 6 by default.)_
 
-### Step 7d — MCP server (only if --mcp flag)
+### Step 7d - MCP server (only if --mcp flag)
 
 ```bash
 python3 -m engram.serve .engram/graph.json
@@ -522,7 +522,7 @@ To configure in Claude Desktop, add to `claude_desktop_config.json`:
 }
 ```
 
-### Step 8 — Save manifest, update cost tracker, clean up, and report
+### Step 8 - Save manifest, update cost tracker, clean up, and report
 
 ```bash
 python3 -c "
@@ -567,9 +567,9 @@ Tell the user:
 ```
 Graph complete. Outputs in .engram/
 
-  obsidian/        — open this folder as a vault in Obsidian to explore interactively
-  GRAPH_REPORT.md  — full audit report (also readable here in Claude)
-  graph.json       — persistent graph, queryable in future sessions with /engram query
+  obsidian/        - open this folder as a vault in Obsidian to explore interactively
+  GRAPH_REPORT.md  - full audit report (also readable here in Claude)
+  graph.json       - persistent graph, queryable in future sessions with /engram query
 
 To explore: open Obsidian → File → Open Vault → select .engram/obsidian/
 ```
@@ -579,13 +579,13 @@ Then paste these sections from GRAPH_REPORT.md directly into the chat:
 - Surprising Connections
 - Suggested Questions
 
-Do NOT paste the full report — just those three sections. Keep it concise.
+Do NOT paste the full report - just those three sections. Keep it concise.
 
 ---
 
 ## For --update (incremental re-extraction)
 
-Use when you've added or modified files since the last run. Only re-extracts changed files — saves tokens and time.
+Use when you've added or modified files since the last run. Only re-extracts changed files - saves tokens and time.
 
 ```bash
 python3 -c "
@@ -716,20 +716,20 @@ Then run Steps 5–8 as normal (label communities, generate viz, clean up, repor
 
 ## For /engram query
 
-Two traversal modes — choose based on the question:
+Two traversal modes - choose based on the question:
 
 | Mode | Flag | Best for |
 |------|------|----------|
-| BFS (default) | _(none)_ | "What is X connected to?" — broad context, nearest neighbors first |
-| DFS | `--dfs` | "How does X reach Y?" — trace a specific chain or dependency path |
+| BFS (default) | _(none)_ | "What is X connected to?" - broad context, nearest neighbors first |
+| DFS | `--dfs` | "How does X reach Y?" - trace a specific chain or dependency path |
 
 Load `.engram/graph.json`, then:
 
 1. Find the 1-3 nodes whose label best matches key terms in the question.
 2. Run the appropriate traversal from each starting node.
-3. Read the subgraph — node labels, edge relations, confidence tags, source locations.
+3. Read the subgraph - node labels, edge relations, confidence tags, source locations.
 4. Answer using **only** what the graph contains. Quote `source_location` when citing a specific fact.
-5. If the graph lacks enough information, say so — do not hallucinate edges.
+5. If the graph lacks enough information, say so - do not hallucinate edges.
 
 ```bash
 python3 -c "
@@ -813,7 +813,7 @@ for u, v in subgraph_edges:
 
 output = '\n'.join(lines)
 if len(output) > char_budget:
-    output = output[:char_budget] + f'\n... (truncated at ~{token_budget} token budget — use --budget N for more)'
+    output = output[:char_budget] + f'\n... (truncated at ~{token_budget} token budget - use --budget N for more)'
 print(output)
 "
 ```
@@ -893,7 +893,7 @@ except nx.NodeNotFound as e:
 "
 ```
 
-Replace `NODE_A` and `NODE_B` with the actual concept names from the user. Then explain the path in plain language — what each hop means, why it's significant.
+Replace `NODE_A` and `NODE_B` with the actual concept names from the user. Then explain the path in plain language - what each hop means, why it's significant.
 
 After writing the explanation, save it back:
 
@@ -916,7 +916,7 @@ print('Path result saved to .engram/memory/')
 
 ## For /engram explain
 
-Give a plain-language explanation of a single node — everything connected to it.
+Give a plain-language explanation of a single node - everything connected to it.
 
 ```bash
 python3 -c "
@@ -1002,7 +1002,7 @@ except RuntimeError as e:
 "
 ```
 
-Replace `URL` with the actual URL, `AUTHOR` with the user's name if provided, `CONTRIBUTOR` likewise. If the command exits with an error, tell the user what went wrong — do not silently continue. After a successful save, automatically run the `--update` pipeline on `./raw` to merge the new file into the existing graph.
+Replace `URL` with the actual URL, `AUTHOR` with the user's name if provided, `CONTRIBUTOR` likewise. If the command exits with an error, tell the user what went wrong - do not silently continue. After a successful save, automatically run the `--update` pipeline on `./raw` to merge the new file into the existing graph.
 
 Supported URL types (auto-detected):
 - Twitter/X → fetched via oEmbed, saved as `.md` with tweet text and author
@@ -1023,7 +1023,7 @@ python3 -m engram.watch INPUT_PATH --debounce 3
 
 Replace INPUT_PATH with the folder to watch. Every time a supported file is added or modified, engram waits `debounce` seconds (default 3) after the last change, then runs the `--update` pipeline automatically. Press Ctrl+C to stop.
 
-For the personal inspo use case: leave this running in a terminal. Drop tweets, screenshots, papers, and notes into the folder throughout the day — the graph updates itself.
+For the personal inspo use case: leave this running in a terminal. Drop tweets, screenshots, papers, and notes into the folder throughout the day - the graph updates itself.
 
 ---
 
@@ -1032,5 +1032,5 @@ For the personal inspo use case: leave this running in a terminal. Drop tweets, 
 - Never invent an edge. If unsure, use AMBIGUOUS.
 - Never skip the corpus check warning.
 - Always show token cost in the report.
-- Never hide cohesion scores behind symbols — show the raw number.
+- Never hide cohesion scores behind symbols - show the raw number.
 - Never run pyvis on a graph with more than 5,000 nodes without warning the user.

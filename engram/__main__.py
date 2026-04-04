@@ -1,4 +1,4 @@
-"""engram CLI — `engram install` sets up the Claude Code skill."""
+"""engram CLI - `engram install` sets up the Claude Code skill."""
 from __future__ import annotations
 import json
 import shutil
@@ -8,7 +8,7 @@ from pathlib import Path
 _SKILL_REGISTRATION = (
     "\n# engram\n"
     "- **engram** (`~/.claude/skills/engram/SKILL.md`) "
-    "— any input to knowledge graph. Trigger: `/engram`\n"
+    "- any input to knowledge graph. Trigger: `/engram`\n"
     "When the user types `/engram`, invoke the Skill tool "
     "with `skill: \"engram\"` before doing anything else.\n"
 )
@@ -22,7 +22,7 @@ def _bundled_skill() -> Path:
 def install() -> None:
     skill_src = _bundled_skill()
     if not skill_src.exists():
-        print("error: skill.md not found in package — reinstall engram", file=sys.stderr)
+        print("error: skill.md not found in package - reinstall engram", file=sys.stderr)
         sys.exit(1)
 
     # Copy skill to ~/.claude/skills/engram/SKILL.md

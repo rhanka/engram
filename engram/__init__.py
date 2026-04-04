@@ -1,4 +1,4 @@
-"""engram — extract · build · cluster · analyze · report."""
+"""engram - extract · build · cluster · analyze · report."""
 
 
 def __getattr__(name):

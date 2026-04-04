@@ -8,7 +8,7 @@ engram is a Claude Code skill backed by a Python library. The skill orchestrates
 detect()  →  extract()  →  build_graph()  →  cluster()  →  analyze()  →  report()  →  export()
 ```
 
-Each stage is a single function in its own module. They communicate through plain Python dicts and NetworkX graphs — no shared state, no side effects outside `.engram/`.
+Each stage is a single function in its own module. They communicate through plain Python dicts and NetworkX graphs - no shared state, no side effects outside `.engram/`.
 
 ## Module responsibilities
 
@@ -81,4 +81,4 @@ One test file per module under `tests/`. Run with:
 pytest tests/ -q
 ```
 
-All tests are pure unit tests — no network calls, no file system side effects outside `tmp_path`.
+All tests are pure unit tests - no network calls, no file system side effects outside `tmp_path`.

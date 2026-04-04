@@ -1,4 +1,4 @@
-# Engram Evaluation — Mixed Corpus (2026-04-04)
+# Engram Evaluation - Mixed Corpus (2026-04-04)
 
 **Evaluator:** Claude Sonnet 4.6 (live execution)
 **Corpus:** 3 Python files + 1 markdown paper + 1 Arabic PNG image
@@ -13,7 +13,7 @@ code:  [analyze.py, build.py, cluster.py]          3 files
 paper: [attention_notes.md]                         1 file (arxiv signals detected)
 image: [attention_arabic.png]                       1 file
 total: 5 files · ~4,020 words
-warning: fits in a single context window (correct — corpus is small)
+warning: fits in a single context window (correct - corpus is small)
 ```
 
 **Finding:** `attention_notes.md` correctly classified as `paper` (not document) because it
@@ -42,12 +42,12 @@ Total:       18 nodes, 19 edges  →  graph: 20 nodes, 19 edges (2 external deps
 | 1 | Clustering & Scoring | 0.29 | cluster.py, `cluster()`, `score_all()`, `cohesion_score()`, `build_graph()`, `_split_community()`, graspologic |
 | 2 | Graph Building | 0.50 | build.py, `build()`, `build_from_json()`, networkx |
 
-**Finding:** Communities are semantically correct — the three engram modules map cleanly
+**Finding:** Communities are semantically correct - the three engram modules map cleanly
 to their functional roles. `build.py` has the highest cohesion (0.50) because it's a tight,
 self-contained module. `analyze.py` is lowest (0.22) because its functions don't call each
-other — each is a standalone analysis pass, making the subgraph sparse.
+other - each is a standalone analysis pass, making the subgraph sparse.
 
-**Finding:** Zero surprising connections — the three modules are structurally independent
+**Finding:** Zero surprising connections - the three modules are structurally independent
 (no cross-file imports between them). Expected for a cleanly layered codebase.
 
 ---
@@ -58,7 +58,7 @@ All three queries ran against the real graph.json, returned relevant subgraphs, 
 saved to `.engram/memory/`.
 
 ### Q1: "what does cluster do and how does it connect to build?"
-- BFS from `cluster()` reached 20 nodes (full graph — small corpus)
+- BFS from `cluster()` reached 20 nodes (full graph - small corpus)
 - `cluster.py` and `build.py` are linked via the `graspologic_partition` external dep node
 - Saved: `query_..._what_does_cluster_do_and_how_does_it_connect_to_bu.md`
 
@@ -88,14 +88,14 @@ detect() on eval root with .engram/memory/ present:
 ```
 
 **Result: PASS.** All 3 query results appear in the next `detect()` scan. On the next
-`--update`, these files will be extracted as nodes in the graph — closing the feedback loop.
+`--update`, these files will be extracted as nodes in the graph - closing the feedback loop.
 The graph grows from what you ask, not just what you add.
 
 ---
 
 ## 6. Arabic Image OCR (via Claude vision)
 
-**Image:** `attention_arabic.png` — Arabic notes on the Transformer paper
+**Image:** `attention_arabic.png` - Arabic notes on the Transformer paper
 
 **What engram extracts (Claude vision reads directly, no reshaper/bidi needed):**
 
@@ -108,17 +108,17 @@ The graph grows from what you ask, not just what you add.
 | المحول: مكدس من 6 طبقات ترميز و6 طبقات فك ترميز | Transformer: 6 encoder + 6 decoder layers |
 | الترميز الموضعي | Positional encoding |
 | التطبيع الطبقي | Layer normalization |
-| المصدر: Vaswani et al., 2017 — arXiv: 1706.03762 | Source citation |
+| المصدر: Vaswani et al., 2017 - arXiv: 1706.03762 | Source citation |
 
 **Nodes engram would extract:**
-- `MultiHeadAttention` (آلية الانتباه) — hyperparameters: h=8, d_model=512, d_k=64
-- `PositionalEncoding` (الترميز الموضعي) — feeds into transformer input
-- `LayerNorm` (التطبيع الطبقي) — applied per sublayer
-- `Transformer` — 6 encoder + 6 decoder stack
+- `MultiHeadAttention` (آلية الانتباه) - hyperparameters: h=8, d_model=512, d_k=64
+- `PositionalEncoding` (الترميز الموضعي) - feeds into transformer input
+- `LayerNorm` (التطبيع الطبقي) - applied per sublayer
+- `Transformer` - 6 encoder + 6 decoder stack
 
 **Key finding:** Arabic text OCR works natively via Claude vision. No preprocessing, no
 reshaper libraries, no bidi algorithms. The model reads Arabic, Persian, Hebrew, Chinese etc.
-identically to English. The image node in engram is just a path — the vision subagent does
+identically to English. The image node in engram is just a path - the vision subagent does
 the rest.
 
 ---
@@ -129,7 +129,7 @@ the rest.
 `suggest_questions()` requires a `community_labels` dict. When called with auto-generated
 labels on a small corpus with no AMBIGUOUS edges and no isolated nodes, it returns an empty
 list. The function requires more signal (AMBIGUOUS edges, bridge nodes, underexplored god nodes)
-to generate questions — correct behavior, but the skill should handle the empty case gracefully.
+to generate questions - correct behavior, but the skill should handle the empty case gracefully.
 
 ### Issue 2: God nodes empty when all nodes are file-level (MINOR)
 `god_nodes()` correctly excludes file hub nodes. But on a 3-file corpus where the only
@@ -138,7 +138,7 @@ degree-ranked nodes manually. Fix: emit a notice ("corpus too small for meaningf
 rather than silent empty list.
 
 ### Issue 3: 0 surprising connections on cleanly-layered code (NOT a bug)
-The three modules don't import from each other — they're connected only through external deps
+The three modules don't import from each other - they're connected only through external deps
 (networkx, graspologic). No cross-community edges means no surprises to surface. This is
 correct. Surprising connections require a less-cleanly-separated codebase.
 
@@ -155,7 +155,7 @@ correct. Surprising connections require a less-cleanly-separated codebase.
 | Feedback loop | 10/10 | query results appear in next detect() scan, 3/3 |
 | Arabic OCR | 10/10 | Claude vision reads RTL Arabic natively, no libraries needed |
 
-**Overall: 9.0/10** — strong pass on all dimensions with a small corpus.
+**Overall: 9.0/10** - strong pass on all dimensions with a small corpus.
 Primary gaps are edge-level semantics (no INFERRED edges from AST-only) and god_nodes/
 suggest_questions behavior on tiny corpora.
 
@@ -169,8 +169,8 @@ The core pipeline is solid. The three most important findings:
    the next `detect()` scan and will be extracted into the graph on `--update`.
 
 2. **Arabic OCR requires zero special handling.** PIL creates the image, Claude reads it.
-   The same applies to any language — no language-specific preprocessing needed.
+   The same applies to any language - no language-specific preprocessing needed.
 
 3. **The corpus-size warning is working correctly.** At 4,020 words the warning fires:
-   "fits in a single context window — you may not need a graph." This is honest.
+   "fits in a single context window - you may not need a graph." This is honest.
    The graph adds value at scale, not on 5-file repos.

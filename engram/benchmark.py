@@ -1,4 +1,4 @@
-"""Token-reduction benchmark — measures how much context engram saves vs naive full-corpus approach."""
+"""Token-reduction benchmark - measures how much context engram saves vs naive full-corpus approach."""
 from __future__ import annotations
 import json
 from pathlib import Path

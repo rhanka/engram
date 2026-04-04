@@ -1,4 +1,4 @@
-"""Tests for watch.py — file watcher helpers (no watchdog required)."""
+"""Tests for watch.py - file watcher helpers (no watchdog required)."""
 import time
 from pathlib import Path
 import pytest
