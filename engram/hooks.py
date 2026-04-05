@@ -1,8 +1,9 @@
-# git hook integration - install/uninstall engram post-commit hook
+# git hook integration - install/uninstall engram post-commit and post-checkout hooks
 from __future__ import annotations
 from pathlib import Path
 
 _HOOK_MARKER = "# engram-hook"
+_CHECKOUT_MARKER = "# engram-checkout-hook"
 
 _HOOK_SCRIPT = """\
 #!/bin/bash
@@ -44,6 +45,38 @@ except Exception as exc:
 """
 
 
+_CHECKOUT_SCRIPT = """\
+#!/bin/bash
+# engram-checkout-hook
+# Auto-rebuilds the knowledge graph (code only) when switching branches.
+# Installed by: engram hook install
+
+PREV_HEAD=$1
+NEW_HEAD=$2
+BRANCH_SWITCH=$3
+
+# Only run on branch switches, not file checkouts
+if [ "$BRANCH_SWITCH" != "1" ]; then
+    exit 0
+fi
+
+# Only run if .engram/ exists (graph has been built before)
+if [ ! -d ".engram" ]; then
+    exit 0
+fi
+
+echo "[engram] Branch switched - rebuilding knowledge graph (code files)..."
+python3 -c "
+from engram.watch import _rebuild_code
+from pathlib import Path
+try:
+    _rebuild_code(Path('.'))
+except Exception as exc:
+    print(f'[engram] Rebuild failed: {exc}')
+"
+"""
+
+
 def _git_root(path: Path) -> Path | None:
     """Walk up to find .git directory."""
     current = path.resolve()
@@ -53,66 +86,78 @@ def _git_root(path: Path) -> Path | None:
     return None
 
 
-def install(path: Path = Path(".")) -> str:
-    """Install engram post-commit hook in the nearest git repo.
+def _install_hook(hooks_dir: Path, name: str, script: str, marker: str) -> str:
+    """Install a single git hook, appending if an existing hook is present."""
+    hook_path = hooks_dir / name
+    if hook_path.exists():
+        content = hook_path.read_text()
+        if marker in content:
+            return f"already installed at {hook_path}"
+        hook_path.write_text(content.rstrip() + "\n\n" + script)
+        return f"appended to existing {name} hook at {hook_path}"
+    hook_path.write_text(script)
+    hook_path.chmod(0o755)
+    return f"installed at {hook_path}"
 
-    Returns a message describing what was done.
-    """
+
+def _uninstall_hook(hooks_dir: Path, name: str, marker: str) -> str:
+    """Remove engram section from a git hook."""
+    hook_path = hooks_dir / name
+    if not hook_path.exists():
+        return f"no {name} hook found - nothing to remove."
+    content = hook_path.read_text()
+    if marker not in content:
+        return f"engram hook not found in {name} - nothing to remove."
+    before = content.split(marker)[0].rstrip()
+    non_empty = [l for l in before.splitlines() if l.strip() and not l.startswith("#!")]
+    if not non_empty:
+        hook_path.unlink()
+        return f"removed {name} hook at {hook_path}"
+    hook_path.write_text(before + "\n")
+    return f"engram removed from {name} at {hook_path} (other hook content preserved)"
+
+
+def install(path: Path = Path(".")) -> str:
+    """Install engram post-commit and post-checkout hooks in the nearest git repo."""
     root = _git_root(path)
     if root is None:
         raise RuntimeError(f"No git repository found at or above {path.resolve()}")
 
     hooks_dir = root / ".git" / "hooks"
     hooks_dir.mkdir(exist_ok=True)
-    hook_path = hooks_dir / "post-commit"
 
-    if hook_path.exists():
-        content = hook_path.read_text()
-        if _HOOK_MARKER in content:
-            return f"engram hook already installed at {hook_path}"
-        # Append to existing hook
-        hook_path.write_text(content.rstrip() + "\n\n" + _HOOK_SCRIPT)
-        return f"engram hook appended to existing post-commit hook at {hook_path}"
+    commit_msg = _install_hook(hooks_dir, "post-commit", _HOOK_SCRIPT, _HOOK_MARKER)
+    checkout_msg = _install_hook(hooks_dir, "post-checkout", _CHECKOUT_SCRIPT, _CHECKOUT_MARKER)
 
-    hook_path.write_text(_HOOK_SCRIPT)
-    hook_path.chmod(0o755)
-    return f"engram hook installed at {hook_path}"
+    return f"post-commit: {commit_msg}\npost-checkout: {checkout_msg}"
 
 
 def uninstall(path: Path = Path(".")) -> str:
-    """Remove engram post-commit hook."""
+    """Remove engram post-commit and post-checkout hooks."""
     root = _git_root(path)
     if root is None:
         raise RuntimeError(f"No git repository found at or above {path.resolve()}")
 
-    hook_path = root / ".git" / "hooks" / "post-commit"
-    if not hook_path.exists():
-        return "No post-commit hook found - nothing to remove."
+    hooks_dir = root / ".git" / "hooks"
+    commit_msg = _uninstall_hook(hooks_dir, "post-commit", _HOOK_MARKER)
+    checkout_msg = _uninstall_hook(hooks_dir, "post-checkout", _CHECKOUT_MARKER)
 
-    content = hook_path.read_text()
-    if _HOOK_MARKER not in content:
-        return "engram hook not found in post-commit - nothing to remove."
-
-    # Strip everything from our marker onwards
-    before = content.split(_HOOK_MARKER)[0].rstrip()
-    # 'before' is empty or just a shebang line if the whole file was ours
-    non_empty = [l for l in before.splitlines() if l.strip() and not l.startswith("#!")]
-    if not non_empty:
-        hook_path.unlink()
-        return f"Removed post-commit hook at {hook_path}"
-    else:
-        hook_path.write_text(before + "\n")
-        return f"engram hook removed from {hook_path} (other hook content preserved)"
+    return f"post-commit: {commit_msg}\npost-checkout: {checkout_msg}"
 
 
 def status(path: Path = Path(".")) -> str:
-    """Check if engram hook is installed."""
+    """Check if engram hooks are installed."""
     root = _git_root(path)
     if root is None:
         return "Not in a git repository."
-    hook_path = root / ".git" / "hooks" / "post-commit"
-    if not hook_path.exists():
-        return "engram hook: not installed"
-    if _HOOK_MARKER in hook_path.read_text():
-        return f"engram hook: installed at {hook_path}"
-    return "engram hook: not installed (post-commit exists but engram hook not found)"
+    hooks_dir = root / ".git" / "hooks"
+
+    def _check(name: str, marker: str) -> str:
+        p = hooks_dir / name
+        if not p.exists():
+            return "not installed"
+        return "installed" if marker in p.read_text() else "not installed (hook exists but engram not found)"
+
+    commit = _check("post-commit", _HOOK_MARKER)
+    checkout = _check("post-checkout", _CHECKOUT_MARKER)
+    return f"post-commit: {commit}\npost-checkout: {checkout}"
