@@ -18,6 +18,7 @@ def __getattr__(name):
         "to_html": ("engram.export", "to_html"),
         "to_svg": ("engram.export", "to_svg"),
         "to_canvas": ("engram.export", "to_canvas"),
+        "to_wiki": ("engram.wiki", "to_wiki"),
     }
     if name in _map:
         import importlib
