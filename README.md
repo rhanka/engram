@@ -7,7 +7,7 @@
 > Andrej Karpathy keeps a `/raw` folder where he drops papers, tweets, screenshots, and notes. engram is the answer to that problem - 71.5x fewer tokens per query vs reading the raw files, persistent across sessions, honest about what it found vs guessed.
 
 ```
-/engram ./raw
+/engram .                        # works on any folder - your codebase, notes, papers, anything
 ```
 
 ```
@@ -70,13 +70,13 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 /engram explain "SwinTransformer"
 
 /engram ./raw --watch            # auto-sync graph as files change (code: instant, docs: notifies you)
-
-engram hook install              # post-commit git hook - rebuilds graph on every commit automatically
 /engram ./raw --wiki             # build agent-crawlable wiki (index.md + article per community)
 /engram ./raw --svg              # export graph.svg
 /engram ./raw --graphml          # export graph.graphml (Gephi, yEd)
 /engram ./raw --neo4j            # generate cypher.txt for Neo4j
 /engram ./raw --mcp              # start MCP stdio server
+
+engram hook install              # post-commit git hook - rebuilds graph on every commit automatically
 ```
 
 Works with any mix of file types:
