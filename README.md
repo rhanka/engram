@@ -1,5 +1,7 @@
 # engram
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 [![CI](https://github.com/safishamsi/graphify/actions/workflows/ci.yml/badge.svg?branch=v3)](https://github.com/safishamsi/graphify/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/engram)](https://pypi.org/project/engram/)
 
