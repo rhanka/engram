@@ -15,3 +15,7 @@ build/
 .engram/
 .engram/
 .engram_*.json
+.engram_python
+.claude/
+skills/
+docs/superpowers/

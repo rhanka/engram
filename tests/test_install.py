@@ -83,3 +83,77 @@ def test_claude_install_registers_claude_md(tmp_path):
 def test_codex_install_does_not_write_claude_md(tmp_path):
     _install(tmp_path, "codex")
     assert not (tmp_path / ".claude" / "CLAUDE.md").exists()
+
+
+# --- always-on AGENTS.md install/uninstall tests ---
+
+def _agents_install(tmp_path, platform):
+    from engram.__main__ import _agents_install as _install_fn
+    _install_fn(tmp_path, platform)
+
+
+def _agents_uninstall(tmp_path):
+    from engram.__main__ import _agents_uninstall as _uninstall_fn
+    _uninstall_fn(tmp_path)
+
+
+def test_codex_agents_install_writes_agents_md(tmp_path):
+    _agents_install(tmp_path, "codex")
+    agents_md = tmp_path / "AGENTS.md"
+    assert agents_md.exists()
+    assert "engram" in agents_md.read_text()
+    assert "GRAPH_REPORT.md" in agents_md.read_text()
+
+
+def test_opencode_agents_install_writes_agents_md(tmp_path):
+    _agents_install(tmp_path, "opencode")
+    assert (tmp_path / "AGENTS.md").exists()
+
+
+def test_claw_agents_install_writes_agents_md(tmp_path):
+    _agents_install(tmp_path, "claw")
+    assert (tmp_path / "AGENTS.md").exists()
+
+
+def test_agents_install_idempotent(tmp_path):
+    """Installing twice does not duplicate the section."""
+    _agents_install(tmp_path, "codex")
+    _agents_install(tmp_path, "codex")
+    content = (tmp_path / "AGENTS.md").read_text()
+    assert content.count("## engram") == 1
+
+
+def test_agents_install_appends_to_existing(tmp_path):
+    """Installs into an existing AGENTS.md without overwriting other content."""
+    agents_md = tmp_path / "AGENTS.md"
+    agents_md.write_text("# Existing rules\n\nDo not break things.\n")
+    _agents_install(tmp_path, "codex")
+    content = agents_md.read_text()
+    assert "Do not break things." in content
+    assert "## engram" in content
+
+
+def test_agents_uninstall_removes_section(tmp_path):
+    _agents_install(tmp_path, "codex")
+    _agents_uninstall(tmp_path)
+    agents_md = tmp_path / "AGENTS.md"
+    # File deleted when it only contained engram section
+    assert not agents_md.exists()
+
+
+def test_agents_uninstall_preserves_other_content(tmp_path):
+    """Uninstall keeps pre-existing content."""
+    agents_md = tmp_path / "AGENTS.md"
+    agents_md.write_text("# Existing rules\n\nDo not break things.\n")
+    _agents_install(tmp_path, "codex")
+    _agents_uninstall(tmp_path)
+    assert agents_md.exists()
+    content = agents_md.read_text()
+    assert "Do not break things." in content
+    assert "## engram" not in content
+
+
+def test_agents_uninstall_no_op_when_not_installed(tmp_path, capsys):
+    _agents_uninstall(tmp_path)
+    out = capsys.readouterr().out
+    assert "nothing to do" in out
