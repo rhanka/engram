@@ -411,9 +411,11 @@ print('Report updated with community labels')
 Replace `LABELS_DICT` with the actual dict you constructed (e.g. `{0: "Attention Mechanism", 1: "Training Pipeline"}`).
 Replace INPUT_PATH with the actual path.
 
-### Step 6 - Generate Obsidian vault (default) + optional HTML
+### Step 6 - Generate Obsidian vault (opt-in) + HTML
 
-**Generate HTML always** (unless `--no-viz`). **Obsidian vault only if `--obsidian` was given** — it generates one file per node which creates thousands of files in large repos. Skip it by default.
+**Generate HTML always** (unless `--no-viz`). **Obsidian vault only if `--obsidian` was explicitly given** — skip it otherwise, it generates one file per node.
+
+If `--obsidian` was given:
 
 ```bash
 python3 -c "
@@ -444,7 +446,7 @@ print('  _COMMUNITY_* - overview notes with cohesion scores and dataview queries
 "
 ```
 
-Also generate the HTML graph (always, unless `--no-viz`):
+Generate the HTML graph (always, unless `--no-viz`):
 
 ```bash
 python3 -c "
@@ -631,22 +633,14 @@ rm -f .engram_detect.json .engram_extract.json .engram_ast.json .engram_semantic
 rm -f .engram/.needs_update 2>/dev/null || true
 ```
 
-Tell the user:
+Tell the user (omit the obsidian line unless --obsidian was given):
 ```
-Graph complete. Outputs are in a hidden folder called .engram/ inside the directory you ran this on.
+Graph complete. Outputs in PATH_TO_DIR/.engram/
 
-The folder is hidden (dot prefix) so it won't show in Finder or a normal ls.
-To see it:
-  Mac/Linux:  ls -la .engram/
-  VS Code:    the Explorer panel shows hidden files by default
-  Finder:     Cmd+Shift+. to toggle hidden files
-
-What's inside:
-  .engram/obsidian/        - open this folder as a vault in Obsidian (File > Open Vault)
-  .engram/GRAPH_REPORT.md  - full audit report, also readable here in Claude
-  .engram/graph.json       - persistent graph, query it later with /engram query "..."
-
-Full path: PATH_TO_DIR/.engram/
+  graph.html            - interactive graph, open in browser
+  GRAPH_REPORT.md       - audit report
+  graph.json            - raw graph data
+  obsidian/             - Obsidian vault (only if --obsidian was given)
 ```
 
 Replace PATH_TO_DIR with the actual absolute path of the directory that was processed.
