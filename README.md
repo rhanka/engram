@@ -58,7 +58,8 @@ pip install engram && engram install
 
 | Platform | Install command |
 |----------|----------------|
-| Claude Code | `engram install` |
+| Claude Code (Linux/Mac) | `engram install` |
+| Claude Code (Windows) | `engram install` (auto-detected) or `engram install --platform windows` |
 | Codex | `engram install --platform codex` |
 | OpenCode | `engram install --platform opencode` |
 | OpenClaw | `engram install --platform claw` |
