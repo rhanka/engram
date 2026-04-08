@@ -1202,6 +1202,19 @@ engram claude uninstall  # remove the section
 
 ---
 
+## Troubleshooting
+
+### PowerShell 5.1: Vertical scrolling stops working
+
+If vertical scrolling breaks in PowerShell after running engram, this is caused by ANSI escape sequences from the `graspologic` library. Engram v0.3.10+ suppresses this output, but if you still see the issue:
+
+1. **Upgrade engram**: `pip install --upgrade engram`
+2. **Use Windows Terminal** instead of the legacy PowerShell console — Windows Terminal handles ANSI codes correctly
+3. **Reset your terminal**: close and reopen PowerShell
+4. **Skip graspologic**: uninstall it (`pip uninstall graspologic`) and engram will fall back to NetworkX's built-in Louvain algorithm, which produces no ANSI output
+
+---
+
 ## Honesty Rules
 
 - Never invent an edge. If unsure, use AMBIGUOUS.
