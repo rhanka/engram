@@ -8,6 +8,23 @@ _HOOK_MARKER_END = "# engram-hook-end"
 _CHECKOUT_MARKER = "# engram-checkout-hook-start"
 _CHECKOUT_MARKER_END = "# engram-checkout-hook-end"
 
+_PYTHON_DETECT = """\
+# Detect the correct Python interpreter (handles pipx, venv, system installs)
+ENGRAM_BIN=$(command -v engram 2>/dev/null)
+if [ -n "$ENGRAM_BIN" ]; then
+    _SHEBANG=$(head -1 "$ENGRAM_BIN" | sed 's/^#![[:space:]]*//')
+    case "$_SHEBANG" in
+        */env\\ *) ENGRAM_PYTHON="${_SHEBANG#*/env }" ;;
+        *)         ENGRAM_PYTHON="$_SHEBANG" ;;
+    esac
+    if ! "$ENGRAM_PYTHON" -c "import engram" 2>/dev/null; then
+        ENGRAM_PYTHON="python3"
+    fi
+else
+    ENGRAM_PYTHON="python3"
+fi
+"""
+
 _HOOK_SCRIPT = """\
 # engram-hook-start
 # Auto-rebuilds the knowledge graph after each commit (code files only, no LLM needed).
@@ -18,8 +35,9 @@ if [ -z "$CHANGED" ]; then
     exit 0
 fi
 
+""" + _PYTHON_DETECT + """
 export ENGRAM_CHANGED="$CHANGED"
-python3 -c "
+$ENGRAM_PYTHON -c "
 import os, sys
 from pathlib import Path
 
@@ -67,8 +85,9 @@ if [ ! -d ".engram" ]; then
     exit 0
 fi
 
+""" + _PYTHON_DETECT + """
 echo "[engram] Branch switched - rebuilding knowledge graph (code files)..."
-python3 -c "
+$ENGRAM_PYTHON -c "
 from engram.watch import _rebuild_code
 from pathlib import Path
 import sys
