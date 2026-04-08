@@ -650,7 +650,7 @@ cost_path.write_text(json.dumps(cost, indent=2))
 print(f'This run: {input_tok:,} input tokens, {output_tok:,} output tokens')
 print(f'All time: {cost[\"total_input_tokens\"]:,} input, {cost[\"total_output_tokens\"]:,} output ({len(cost[\"runs\"])} runs)')
 "
-rm -f .engram/.engram_detect.json .engram/.engram_extract.json .engram/.engram_ast.json .engram/.engram_semantic.json .engram/.engram_analysis.json .engram/.engram_labels.json .engram/.engram_python
+rm -f .engram/.engram_detect.json .engram/.engram_extract.json .engram/.engram_ast.json .engram/.engram_semantic.json .engram/.engram_analysis.json .engram/.engram_labels.json
 rm -f .engram/.needs_update 2>/dev/null || true
 ```
 
