@@ -17,6 +17,11 @@ if [ -n "$ENGRAM_BIN" ]; then
         */env\\ *) ENGRAM_PYTHON="${_SHEBANG#*/env }" ;;
         *)         ENGRAM_PYTHON="$_SHEBANG" ;;
     esac
+    # Allowlist: only keep characters valid in a filesystem path to prevent
+    # injection if the shebang contains shell metacharacters
+    case "$ENGRAM_PYTHON" in
+        *[!a-zA-Z0-9/_.-]*) ENGRAM_PYTHON="python3" ;;
+    esac
     if ! "$ENGRAM_PYTHON" -c "import engram" 2>/dev/null; then
         ENGRAM_PYTHON="python3"
     fi
