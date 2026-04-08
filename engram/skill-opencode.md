@@ -62,12 +62,16 @@ Follow these steps in order. Do not skip steps.
 ENGRAM_BIN=$(which engram 2>/dev/null)
 if [ -n "$ENGRAM_BIN" ]; then
     PYTHON=$(head -1 "$ENGRAM_BIN" | tr -d '#!')
+    case "$PYTHON" in
+        *[!a-zA-Z0-9/_.-]*) PYTHON="python3" ;;
+    esac
 else
     PYTHON="python3"
 fi
-$PYTHON -c "import engram" 2>/dev/null || pip install engram -q --break-system-packages 2>&1 | tail -3
+"$PYTHON" -c "import engram" 2>/dev/null || pip install engram -q --break-system-packages 2>&1 | tail -3
 # Write interpreter path for all subsequent steps
-$PYTHON -c "import sys; open('.engram_python', 'w').write(sys.executable)"
+mkdir -p .engram
+"$PYTHON" -c "import sys; open('.engram/.engram_python', 'w').write(sys.executable)"
 ```
 
 If the import succeeds, print nothing and move straight to Step 2.
