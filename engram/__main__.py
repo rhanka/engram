@@ -30,8 +30,8 @@ _SETTINGS_HOOK = {
             "type": "command",
             "command": (
                 "[ -f .engram/graph.json ] && "
-                "echo 'engram: Knowledge graph exists. Read .engram/GRAPH_REPORT.md "
-                "for god nodes and community structure before searching raw files.' || true"
+                r"""echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"engram: Knowledge graph exists. Read .engram/GRAPH_REPORT.md for god nodes and community structure before searching raw files."}}' """
+                "|| true"
             ),
         }
     ],
