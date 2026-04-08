@@ -24,6 +24,7 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 /engram <path> --neo4j-push bolt://localhost:7687   # push directly to Neo4j
 /engram <path> --mcp                                # start MCP stdio server for agent access
 /engram <path> --watch                              # watch folder, auto-rebuild on code changes (no LLM needed)
+/engram <path> --wiki                               # build agent-crawlable wiki (index.md + one article per community)
 /engram <path> --obsidian --obsidian-dir ~/vaults/my-project  # write vault to custom path (e.g. existing vault)
 /engram add <url>                                   # fetch URL, save to ./raw, update graph
 /engram add <url> --author "Name"                   # tag who wrote it
