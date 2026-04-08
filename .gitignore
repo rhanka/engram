@@ -19,3 +19,6 @@ build/
 .claude/
 skills/
 docs/superpowers/
+.vscode/
+openspec/
+uv.lock
