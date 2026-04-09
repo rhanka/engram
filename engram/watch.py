@@ -18,7 +18,7 @@ def _rebuild_code(watch_path: Path, *, follow_symlinks: bool = False) -> bool:
     """
     try:
         from engram.extract import extract
-        from engram.detect import detect, FileType
+        from engram.detect import detect
         from engram.build import build_from_json
         from engram.cluster import cluster, score_all
         from engram.analyze import god_nodes, surprising_connections, suggest_questions
@@ -26,7 +26,7 @@ def _rebuild_code(watch_path: Path, *, follow_symlinks: bool = False) -> bool:
         from engram.export import to_json
 
         detected = detect(watch_path, follow_symlinks=follow_symlinks)
-        code_files = [Path(f) for f in detected[FileType.CODE]]
+        code_files = [Path(f) for f in detected['files']['code']]
 
         if not code_files:
             print("[engram watch] No code files found - nothing to rebuild.")

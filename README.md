@@ -53,7 +53,7 @@ Every relationship is tagged `EXTRACTED` (found directly in source), `INFERRED` 
 pip install engram && engram install
 ```
 
-> The PyPI package is temporarily named `engram` while the `engram` name is being reclaimed. The CLI and skill command are still `engram`.
+> **Official package:** The PyPI package is named `engram` (install with `pip install engram`). Other packages named `engram*` on PyPI are not affiliated with this project. The only official repository is [safishamsi/graphify](https://github.com/safishamsi/graphify). The CLI and skill command are still `engram`.
 
 ### Platform support
 
@@ -91,6 +91,7 @@ After building a graph, run this once in your project:
 | Factory Droid | `engram droid install` |
 | Trae | `engram trae install` |
 | Trae CN | `engram trae-cn install` |
+| Cursor | `engram cursor install` |
 
 **Claude Code** does two things: writes a `CLAUDE.md` section telling Claude to read `.engram/GRAPH_REPORT.md` before answering architecture questions, and installs a **PreToolUse hook** (`settings.json`) that fires before every Glob and Grep call. If a knowledge graph exists, Claude sees: _"engram: Knowledge graph exists. Read GRAPH_REPORT.md for god nodes and community structure before searching raw files."_ — so Claude navigates via the graph instead of grepping through every file.
 
