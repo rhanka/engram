@@ -7,7 +7,7 @@
 [![Downloads](https://img.shields.io/pypi/dm/engram)](https://pypi.org/project/engram/)
 [![Sponsor](https://img.shields.io/badge/sponsor-safishamsi-ea4aaa?logo=github-sponsors)](https://github.com/sponsors/safishamsi)
 
-**An AI coding assistant skill.** Type `/engram` in Claude Code, Codex, OpenCode, Cursor, Gemini CLI, OpenClaw, Factory Droid, or Trae - it reads your files, builds a knowledge graph, and gives you back structure you didn't know was there. Understand a codebase faster. Find the "why" behind architectural decisions.
+**An AI coding assistant skill.** Type `/engram` in Claude Code, Codex, OpenCode, Cursor, Gemini CLI, GitHub Copilot CLI, Aider, OpenClaw, Factory Droid, or Trae - it reads your files, builds a knowledge graph, and gives you back structure you didn't know was there. Understand a codebase faster. Find the "why" behind architectural decisions.
 
 Fully multimodal. Drop in code, PDFs, markdown, screenshots, diagrams, whiteboard photos, even images in other languages - engram uses Claude vision to extract concepts and relationships from all of it and connects them into one graph. 20 languages supported via tree-sitter AST (Python, JS, TS, Go, Rust, Java, C, C++, Ruby, C#, Kotlin, Scala, PHP, Swift, Lua, Zig, PowerShell, Elixir, Objective-C, Julia).
 
@@ -47,7 +47,7 @@ Every relationship is tagged `EXTRACTED` (found directly in source), `INFERRED` 
 
 ## Install
 
-**Requires:** Python 3.10+ and one of: [Claude Code](https://claude.ai/code), [Codex](https://openai.com/codex), [OpenCode](https://opencode.ai), [Cursor](https://cursor.com), [Gemini CLI](https://github.com/google-gemini/gemini-cli), [OpenClaw](https://openclaw.ai), [Factory Droid](https://factory.ai), or [Trae](https://trae.ai)
+**Requires:** Python 3.10+ and one of: [Claude Code](https://claude.ai/code), [Codex](https://openai.com/codex), [OpenCode](https://opencode.ai), [Cursor](https://cursor.com), [Gemini CLI](https://github.com/google-gemini/gemini-cli), [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [Aider](https://aider.chat), [OpenClaw](https://openclaw.ai), [Factory Droid](https://factory.ai), or [Trae](https://trae.ai)
 
 ```bash
 pip install engram && engram install
@@ -63,6 +63,8 @@ pip install engram && engram install
 | Claude Code (Windows) | `engram install` (auto-detected) or `engram install --platform windows` |
 | Codex | `engram install --platform codex` |
 | OpenCode | `engram install --platform opencode` |
+| GitHub Copilot CLI | `engram install --platform copilot` |
+| Aider | `engram install --platform aider` |
 | OpenClaw | `engram install --platform claw` |
 | Factory Droid | `engram install --platform droid` |
 | Trae | `engram install --platform trae` |
@@ -70,7 +72,7 @@ pip install engram && engram install
 | Gemini CLI | `engram install --platform gemini` |
 | Cursor | `engram cursor install` |
 
-Codex users also need `multi_agent = true` under `[features]` in `~/.codex/config.toml` for parallel extraction. Factory Droid uses the `Task` tool for parallel subagent dispatch. OpenClaw uses sequential extraction (parallel agent support is still early on that platform). Trae uses the Agent tool for parallel subagent dispatch and does **not** support PreToolUse hooks — AGENTS.md is the always-on mechanism.
+Codex users also need `multi_agent = true` under `[features]` in `~/.codex/config.toml` for parallel extraction. Factory Droid uses the `Task` tool for parallel subagent dispatch. OpenClaw and Aider use sequential extraction (parallel agent support is still early on those platforms). Trae uses the Agent tool for parallel subagent dispatch and does **not** support PreToolUse hooks — AGENTS.md is the always-on mechanism.
 
 Then open your AI coding assistant and type:
 
@@ -89,6 +91,8 @@ After building a graph, run this once in your project:
 | Claude Code | `engram claude install` |
 | Codex | `engram codex install` |
 | OpenCode | `engram opencode install` |
+| GitHub Copilot CLI | `engram copilot install` |
+| Aider | `engram aider install` |
 | OpenClaw | `engram claw install` |
 | Factory Droid | `engram droid install` |
 | Trae | `engram trae install` |
@@ -179,6 +183,7 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 /engram ./raw                    # run on a specific folder
 /engram ./raw --mode deep        # more aggressive INFERRED edge extraction
 /engram ./raw --update           # re-extract only changed files, merge into existing graph
+/engram ./raw --directed          # build directed graph (preserves edge direction: source→target)
 /engram ./raw --cluster-only     # rerun clustering on existing graph, no re-extraction
 /engram ./raw --no-viz           # skip HTML, just produce report + JSON
 /engram ./raw --obsidian                          # also generate Obsidian vault (opt-in)
