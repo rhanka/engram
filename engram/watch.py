@@ -24,19 +24,16 @@ def _rebuild_code(watch_path: Path, *, follow_symlinks: bool = False) -> bool:
     Returns True on success, False on error.
     """
     try:
-        from engram.extract import collect_files, extract
+        from engram.extract import extract
+        from engram.detect import detect, FileType
         from engram.build import build_from_json
         from engram.cluster import cluster, score_all
         from engram.analyze import god_nodes, surprising_connections, suggest_questions
         from engram.report import generate
         from engram.export import to_json
 
-        code_files = collect_files(watch_path, follow_symlinks=follow_symlinks)
-        code_files = [
-            f for f in code_files
-            if ".engram" not in f.parts
-            and "__pycache__" not in f.parts
-        ]
+        detected = detect(watch_path, follow_symlinks=follow_symlinks)
+        code_files = [Path(f) for f in detected[FileType.CODE]]
 
         if not code_files:
             print("[engram watch] No code files found - nothing to rebuild.")
@@ -47,7 +44,7 @@ def _rebuild_code(watch_path: Path, *, follow_symlinks: bool = False) -> bool:
         detection = {
             "files": {"code": [str(f) for f in code_files], "document": [], "paper": [], "image": []},
             "total_files": len(code_files),
-            "total_words": 0,  # not needed during watch rebuild
+            "total_words": detected.get("total_words", 0),
         }
 
         G = build_from_json(result)
