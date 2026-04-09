@@ -2,6 +2,11 @@
 
 Full release notes with details on each version: [GitHub Releases](https://github.com/safishamsi/graphify/releases)
 
+## 0.3.23 (2026-04-09)
+
+- Add: Gemini CLI support — `engram gemini install` writes a `GEMINI.md` section and a `BeforeTool` hook in `.gemini/settings.json` that fires before file-read tool calls (#105)
+- Add: sponsor nudge at pipeline completion — all skill files now print a one-line sponsor link after a fresh build, not on `--update` runs
+
 ## 0.3.22 (2026-04-09)
 
 - Add: Cursor support — `engram cursor install` writes `.cursor/rules/engram.mdc` with `alwaysApply: true` so the graph context is always included; `engram cursor uninstall` removes it (#137)
