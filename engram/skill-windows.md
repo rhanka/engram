@@ -637,7 +637,7 @@ cost_path.write_text(json.dumps(cost, indent=2))
 print(f'This run: {input_tok:,} input tokens, {output_tok:,} output tokens')
 print(f'All time: {cost[\"total_input_tokens\"]:,} input, {cost[\"total_output_tokens\"]:,} output ({len(cost[\"runs\"])} runs)')
 "
-Remove-Item -ErrorAction SilentlyContinue .engram_detect.json, .engram_extract.json, .engram_ast.json, .engram_semantic.json, .engram_analysis.json, .engram_labels.json, .engram_python
+Remove-Item -ErrorAction SilentlyContinue .engram_detect.json, .engram_extract.json, .engram_ast.json, .engram_semantic.json, .engram_analysis.json, .engram_labels.json
 Remove-Item -ErrorAction SilentlyContinue .engram/.needs_update
 ```
 

@@ -9,6 +9,10 @@ PLATFORMS = {
     "codex": (".agents/skills/engram/SKILL.md",),
     "opencode": (".config/opencode/skills/engram/SKILL.md",),
     "claw": (".claw/skills/engram/SKILL.md",),
+    "droid": (".factory/skills/engram/SKILL.md",),
+    "trae": (".trae/skills/engram/SKILL.md",),
+    "trae-cn": (".trae-cn/skills/engram/SKILL.md",),
+    "windows": (".claude/skills/engram/SKILL.md",),
 }
 
 
@@ -36,6 +40,26 @@ def test_install_opencode(tmp_path):
 def test_install_claw(tmp_path):
     _install(tmp_path, "claw")
     assert (tmp_path / ".claw" / "skills" / "engram" / "SKILL.md").exists()
+
+
+def test_install_droid(tmp_path):
+    _install(tmp_path, "droid")
+    assert (tmp_path / ".factory" / "skills" / "engram" / "SKILL.md").exists()
+
+
+def test_install_trae(tmp_path):
+    _install(tmp_path, "trae")
+    assert (tmp_path / ".trae" / "skills" / "engram" / "SKILL.md").exists()
+
+
+def test_install_trae_cn(tmp_path):
+    _install(tmp_path, "trae-cn")
+    assert (tmp_path / ".trae-cn" / "skills" / "engram" / "SKILL.md").exists()
+
+
+def test_install_windows(tmp_path):
+    _install(tmp_path, "windows")
+    assert (tmp_path / ".claude" / "skills" / "engram" / "SKILL.md").exists()
 
 
 def test_install_unknown_platform_exits(tmp_path):
@@ -67,10 +91,10 @@ def test_claw_skill_is_sequential():
 
 
 def test_all_skill_files_exist_in_package():
-    """All four platform skill files must be present in the installed package."""
+    """All installable platform skill files must be present in the installed package."""
     import engram
     pkg = Path(engram.__file__).parent
-    for name in ("skill.md", "skill-codex.md", "skill-opencode.md", "skill-claw.md"):
+    for name in ("skill.md", "skill-codex.md", "skill-opencode.md", "skill-claw.md", "skill-windows.md", "skill-droid.md", "skill-trae.md"):
         assert (pkg / name).exists(), f"Missing: {name}"
 
 
