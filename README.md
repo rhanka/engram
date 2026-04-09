@@ -5,7 +5,6 @@
 [![CI](https://github.com/safishamsi/graphify/actions/workflows/ci.yml/badge.svg?branch=v3)](https://github.com/safishamsi/graphify/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/engram)](https://pypi.org/project/engram/)
 [![Downloads](https://img.shields.io/pypi/dm/engram)](https://pypi.org/project/engram/)
-[![Trendshift](https://trendshift.io/api/badge/repositories/25296)](https://trendshift.io/repositories/25296)
 [![Sponsor](https://img.shields.io/badge/sponsor-safishamsi-ea4aaa?logo=github-sponsors)](https://github.com/sponsors/safishamsi)
 
 **An AI coding assistant skill.** Type `/engram` in Claude Code, Codex, OpenCode, Cursor, Gemini CLI, OpenClaw, Factory Droid, or Trae - it reads your files, builds a knowledge graph, and gives you back structure you didn't know was there. Understand a codebase faster. Find the "why" behind architectural decisions.
