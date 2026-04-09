@@ -68,7 +68,7 @@ if [ -n "$ENGRAM_BIN" ]; then
 else
     PYTHON="python3"
 fi
-"$PYTHON" -c "import engram" 2>/dev/null || pip install engram -q --break-system-packages 2>&1 | tail -3
+"$PYTHON" -c "import engram" 2>/dev/null || "$PYTHON" -m pip install engram -q 2>/dev/null || "$PYTHON" -m pip install engram -q --break-system-packages 2>&1 | tail -3
 mkdir -p .engram
 # Write interpreter path for all subsequent steps
 "$PYTHON" -c "import sys; open('.engram/.engram_python', 'w').write(sys.executable)"
