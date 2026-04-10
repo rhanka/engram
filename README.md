@@ -110,7 +110,9 @@ After building a graph, run this once in your project:
 
 **Gemini CLI** writes a `GEMINI.md` section and installs a `BeforeTool` hook in `.gemini/settings.json` that fires before file-read tool calls — same always-on mechanism as Claude Code.
 
-**OpenClaw, Factory Droid, Trae** write the same rules to `AGENTS.md` in your project root. These platforms don't support tool hooks, so AGENTS.md is the always-on mechanism.
+**Aider and OpenClaw, Factory Droid, Trae** write the same rules to `AGENTS.md` in your project root. These platforms don't support tool hooks, so AGENTS.md is the always-on mechanism.
+
+**GitHub Copilot CLI** copies the skill to `~/.copilot/skills/engram/SKILL.md`. Run `engram copilot install` to set it up.
 
 Uninstall with the matching uninstall command (e.g. `engram claude uninstall`).
 
@@ -218,6 +220,14 @@ engram claude install            # CLAUDE.md + PreToolUse hook (Claude Code)
 engram claude uninstall
 engram codex install             # AGENTS.md (Codex)
 engram opencode install          # AGENTS.md + tool.execute.before plugin (OpenCode)
+engram cursor install            # .cursor/rules/engram.mdc (Cursor)
+engram cursor uninstall
+engram gemini install            # GEMINI.md + BeforeTool hook (Gemini CLI)
+engram gemini uninstall
+engram copilot install           # skill file (GitHub Copilot CLI)
+engram copilot uninstall
+engram aider install             # AGENTS.md (Aider)
+engram aider uninstall
 engram claw install              # AGENTS.md (OpenClaw)
 engram droid install             # AGENTS.md (Factory Droid)
 engram trae install              # AGENTS.md (Trae)
