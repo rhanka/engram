@@ -193,7 +193,7 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 
 /engram add https://arxiv.org/abs/1706.03762        # fetch a paper, save, update graph
 /engram add https://x.com/karpathy/status/...       # fetch a tweet
-/engram add https://www.youtube.com/watch?v=...     # download audio, transcribe, add to graph
+/engram add <video-url>                              # download audio, transcribe, add to graph
 /engram add https://... --author "Name"             # tag the original author
 /engram add https://... --contributor "Name"        # tag who added it to the corpus
 
@@ -267,7 +267,7 @@ pip install 'engram[video]'   # one-time setup
 Add a YouTube video (or any public video URL) directly:
 
 ```bash
-/engram add https://www.youtube.com/watch?v=...
+/engram add <video-url>
 ```
 
 yt-dlp downloads audio-only (fast, small), Whisper transcribes it locally, and the transcript is fed into the same extraction pipeline as your other docs. Transcripts are cached in `.engram/transcripts/` so re-runs skip already-transcribed files.
