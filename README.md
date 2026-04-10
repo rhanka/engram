@@ -193,6 +193,7 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 
 /engram add https://arxiv.org/abs/1706.03762        # fetch a paper, save, update graph
 /engram add https://x.com/karpathy/status/...       # fetch a tweet
+/engram add https://www.youtube.com/watch?v=...     # download audio, transcribe, add to graph
 /engram add https://... --author "Name"             # tag the original author
 /engram add https://... --contributor "Name"        # tag who added it to the corpus
 
