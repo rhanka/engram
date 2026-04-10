@@ -1,0 +1,70 @@
+import { describe, it, expect } from "vitest";
+import { validateUrlSync, sanitizeLabel, validateGraphPath } from "../src/security.js";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+
+describe("validateUrlSync", () => {
+  it("accepts http URLs", () => {
+    expect(validateUrlSync("http://example.com")).toBe("http://example.com");
+  });
+
+  it("accepts https URLs", () => {
+    expect(validateUrlSync("https://example.com/page")).toBe("https://example.com/page");
+  });
+
+  it("rejects file:// URLs", () => {
+    expect(() => validateUrlSync("file:///etc/passwd")).toThrow("Blocked URL scheme");
+  });
+
+  it("rejects ftp:// URLs", () => {
+    expect(() => validateUrlSync("ftp://evil.com")).toThrow("Blocked URL scheme");
+  });
+
+  it("rejects data: URLs", () => {
+    expect(() => validateUrlSync("data:text/html,<script>")).toThrow("Blocked URL scheme");
+  });
+
+  it("blocks cloud metadata endpoints", () => {
+    expect(() => validateUrlSync("http://metadata.google.internal/computeMetadata")).toThrow("Blocked cloud metadata");
+  });
+});
+
+describe("sanitizeLabel", () => {
+  it("strips control characters", () => {
+    expect(sanitizeLabel("hello\x00world\x1f")).toBe("helloworld");
+  });
+
+  it("caps length at 256", () => {
+    const long = "a".repeat(300);
+    expect(sanitizeLabel(long)).toHaveLength(256);
+  });
+
+  it("preserves normal text", () => {
+    expect(sanitizeLabel("MyClass")).toBe("MyClass");
+  });
+});
+
+describe("validateGraphPath", () => {
+  const tmpDir = join(tmpdir(), "engram-test-security-" + Date.now());
+  const engramOut = join(tmpDir, ".engram");
+
+  it("rejects when base directory does not exist", () => {
+    expect(() => validateGraphPath(".engram/graph.json", join(tmpDir, "nope"))).toThrow("does not exist");
+  });
+
+  it("rejects path traversal", () => {
+    mkdirSync(engramOut, { recursive: true });
+    writeFileSync(join(engramOut, "graph.json"), "{}");
+    expect(() => validateGraphPath("../../../etc/passwd", engramOut)).toThrow("escapes");
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("accepts valid path inside .engram", () => {
+    mkdirSync(engramOut, { recursive: true });
+    writeFileSync(join(engramOut, "graph.json"), "{}");
+    const result = validateGraphPath(join(engramOut, "graph.json"), engramOut);
+    expect(result).toContain("graph.json");
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+});
