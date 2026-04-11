@@ -84,7 +84,7 @@ describe("Python ↔ TypeScript parity", () => {
     const script = `
 import json, sys
 from pathlib import Path
-sys.path.insert(0, "${resolve(__dirname, "..", "..")}")
+sys.path.insert(0, "${resolve(__dirname, "..", "..", "py")}")
 from engram.build import build_from_json
 from engram.cluster import cluster, score_all
 from engram.analyze import god_nodes, surprising_connections, suggest_questions
