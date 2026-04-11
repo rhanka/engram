@@ -4,7 +4,7 @@
  * Runs the Python engram on extraction.json, then runs TypeScript engram,
  * and compares: node counts, edge counts, community structure, report sections.
  *
- * Requires Python engram to be installed (`pip install -e ../`).
+ * Requires Python engram to be installed (`pip install -e ../py`).
  * Skipped gracefully if Python is not available.
  */
 import { describe, it, expect, beforeAll } from "vitest";
