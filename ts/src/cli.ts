@@ -152,6 +152,8 @@ export function getAgentsMdSection(platformName: string): string {
       7,
       0,
       "- In Codex, the reliable explicit skill invocation is `$engram ...`; do not rely on `/engram ...`",
+      "- `$engram ...` is a Codex skill trigger, not a Bash subcommand like `engram .`",
+      "- A successful TypeScript-backed Codex build should leave `.engram/.engram_runtime.json` with `runtime: typescript`",
     );
   }
   return lines.join("\n") + "\n";
@@ -204,6 +206,9 @@ function installSkill(platformName: string): void {
   if (platformName === "codex") {
     console.log();
     console.log("Codex explicit skill calls use `$engram`, not `/engram`.");
+    console.log("`$engram ...` is a Codex skill trigger, not a Bash command like `engram .`.");
+    console.log("A successful TypeScript Codex run should leave .engram/.engram_runtime.json");
+    console.log("with runtime=typescript.");
   }
   console.log();
 }

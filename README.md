@@ -18,6 +18,8 @@ $engram .                        # Codex
 /engram .                        # Claude Code / OpenCode / OpenClaw / Droid / Trae
 ```
 
+In Codex, `$engram` is a skill trigger, not a Bash subcommand like `engram .`. A successful TypeScript-backed Codex run should leave `.engram/.engram_runtime.json` with `runtime: "typescript"`.
+
 ```
 .engram/
 ├── graph.html       interactive graph - click nodes, search, filter by community
@@ -138,13 +140,13 @@ If your assistant supports tool calling or MCP, use the graph directly instead
 of pasting text. engram can expose `graph.json` as an MCP server:
 
 ```bash
-python -m engram.serve .engram/graph.json
+engram serve .engram/graph.json
 ```
 
 In Codex, register that server with:
 
 ```bash
-codex mcp add engram -- python -m engram.serve /absolute/path/to/.engram/graph.json
+codex mcp add engram -- engram serve /absolute/path/to/.engram/graph.json
 ```
 
 That gives the assistant structured graph access for repeated queries such as
