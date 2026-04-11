@@ -1,4 +1,4 @@
-"""engram CLI - `engram install` sets up the Claude Code skill."""
+"""engram CLI - `engram install` sets up assistant skills."""
 from __future__ import annotations
 import json
 import platform
@@ -22,6 +22,10 @@ def _check_skill_version(skill_dst: Path) -> None:
     installed = version_file.read_text(encoding="utf-8").strip()
     if installed != __version__:
         print(f"  warning: skill is from engram {installed}, package is {__version__}. Run 'engram install' to update.")
+
+
+def _get_invocation_example(platform_name: str) -> str:
+    return "$engram ." if platform_name == "codex" else "/engram ."
 
 _SETTINGS_HOOK = {
     "matcher": "Glob|Grep",
@@ -128,7 +132,10 @@ def install(platform: str = "claude") -> None:
     print()
     print("Done. Open your AI coding assistant and type:")
     print()
-    print("  /engram .")
+    print(f"  {_get_invocation_example(platform)}")
+    if platform == "codex":
+        print()
+        print("Codex explicit skill calls use `$engram`, not `/engram`.")
     print()
 
 
@@ -147,18 +154,27 @@ _CLAUDE_MD_MARKER = "## engram"
 
 # AGENTS.md section for Codex, OpenCode, and OpenClaw.
 # All three platforms read AGENTS.md in the project root for persistent instructions.
-_AGENTS_MD_SECTION = """\
-## engram
-
-This project has a engram knowledge graph at .engram/.
-
-Rules:
-- Before answering architecture or codebase questions, read .engram/GRAPH_REPORT.md for god nodes and community structure
-- If .engram/wiki/index.md exists, navigate it instead of reading raw files
-- After modifying code files in this session, run `python3 -c "from engram.watch import _rebuild_code; from pathlib import Path; _rebuild_code(Path('.'))"` to keep the graph current
-"""
-
 _AGENTS_MD_MARKER = "## engram"
+
+
+def _agents_md_section(platform_name: str) -> str:
+    lines = [
+        "## engram",
+        "",
+        "This project has a engram knowledge graph at .engram/.",
+        "",
+        "Rules:",
+        "- Before answering architecture or codebase questions, read .engram/GRAPH_REPORT.md for god nodes and community structure",
+        "- If .engram/wiki/index.md exists, navigate it instead of reading raw files",
+        "- If the user asks to build, update, query, path, or explain the graph, use the installed `engram` skill instead of ad-hoc file traversal",
+        '- After modifying code files in this session, run `python3 -c "from engram.watch import _rebuild_code; from pathlib import Path; _rebuild_code(Path(\'.\'))"` to keep the graph current',
+    ]
+    if platform_name == "codex":
+        lines.insert(
+            7,
+            "- In Codex, the reliable explicit skill invocation is `$engram ...`; do not rely on `/engram ...`",
+        )
+    return "\n".join(lines) + "\n"
 
 _CODEX_HOOK = {
     "hooks": {
@@ -229,9 +245,9 @@ def _agents_install(project_dir: Path, platform: str) -> None:
         if _AGENTS_MD_MARKER in content:
             print(f"engram already configured in AGENTS.md")
             return
-        new_content = content.rstrip() + "\n\n" + _AGENTS_MD_SECTION
+        new_content = content.rstrip() + "\n\n" + _agents_md_section(platform)
     else:
-        new_content = _AGENTS_MD_SECTION
+        new_content = _agents_md_section(platform)
 
     target.write_text(new_content, encoding="utf-8")
     print(f"engram section written to {target.resolve()}")
@@ -394,8 +410,8 @@ def main() -> None:
         print("  hook status             check if git hooks are installed")
         print("  claude install          write engram section to CLAUDE.md + PreToolUse hook (Claude Code)")
         print("  claude uninstall        remove engram section from CLAUDE.md + PreToolUse hook")
-        print("  codex install           write engram section to AGENTS.md (Codex)")
-        print("  codex uninstall         remove engram section from AGENTS.md")
+        print("  codex install           write engram section to AGENTS.md + PreToolUse hook (Codex)")
+        print("  codex uninstall         remove engram section from AGENTS.md + PreToolUse hook")
         print("  opencode install        write engram section to AGENTS.md (OpenCode)")
         print("  opencode uninstall      remove engram section from AGENTS.md")
         print("  claw install            write engram section to AGENTS.md (OpenClaw)")
