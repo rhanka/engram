@@ -8,7 +8,7 @@ PLATFORMS = {
     "claude": (".claude/skills/engram/SKILL.md",),
     "codex": (".agents/skills/engram/SKILL.md",),
     "opencode": (".config/opencode/skills/engram/SKILL.md",),
-    "claw": (".claw/skills/engram/SKILL.md",),
+    "claw": (".openclaw/skills/engram/SKILL.md",),
     "droid": (".factory/skills/engram/SKILL.md",),
     "trae": (".trae/skills/engram/SKILL.md",),
     "trae-cn": (".trae-cn/skills/engram/SKILL.md",),
@@ -39,7 +39,7 @@ def test_install_opencode(tmp_path):
 
 def test_install_claw(tmp_path):
     _install(tmp_path, "claw")
-    assert (tmp_path / ".claw" / "skills" / "engram" / "SKILL.md").exists()
+    assert (tmp_path / ".openclaw" / "skills" / "engram" / "SKILL.md").exists()
 
 
 def test_install_droid(tmp_path):
