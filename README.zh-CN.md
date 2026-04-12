@@ -2,9 +2,7 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja-JP.md)
 
-[![Python CI](https://github.com/safishamsi/graphify/actions/workflows/python-ci.yml/badge.svg?branch=v3)](https://github.com/safishamsi/graphify/actions/workflows/python-ci.yml)
-[![TypeScript CI](https://github.com/safishamsi/graphify/actions/workflows/typescript-ci.yml/badge.svg?branch=v3)](https://github.com/safishamsi/graphify/actions/workflows/typescript-ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/engram)](https://pypi.org/project/engram/)
+[![TypeScript CI](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml/badge.svg?branch=v3)](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml)
 
 **一个面向 AI 编码助手的技能。** 在 Claude Code、Codex、OpenCode、OpenClaw、Factory Droid 或 Trae 中输入 `/engram`，它会读取你的文件、构建知识图谱，并把原本不明显的结构关系还给你。更快理解代码库，找到架构决策背后的"为什么"。
 
@@ -34,13 +32,14 @@ engram 分两轮执行。第一轮是确定性的 AST 提取，对代码文件�
 
 ## 安装
 
-**要求：** Python 3.10+，并且使用以下平台之一：[Claude Code](https://claude.ai/code)、[Codex](https://openai.com/codex)、[OpenCode](https://opencode.ai)、[OpenClaw](https://openclaw.ai)、[Factory Droid](https://factory.ai) 或 [Trae](https://trae.com)
+**要求：** Node.js 20+，并且使用以下平台之一：[Claude Code](https://claude.ai/code)、[Codex](https://openai.com/codex)、[OpenCode](https://opencode.ai)、[OpenClaw](https://openclaw.ai)、[Factory Droid](https://factory.ai) 或 [Trae](https://trae.com)
 
 ```bash
-pip install engram && engram install
+npm install -g engram
+engram install
 ```
 
-> PyPI 包当前暂时叫 `engram`，因为 `engram` 这个名字还在回收中。CLI 命令和 skill 命令仍然都是 `engram`。
+> npm 包当前暂时叫 `engram`，因为 `engram` 这个名字还在回收中。CLI 命令和 skill 命令仍然都是 `engram`。
 
 ### 平台支持
 
@@ -99,7 +98,7 @@ Codex 用户还需要在 `~/.codex/config.toml` 的 `[features]` 下打开 `mult
 
 ```bash
 mkdir -p ~/.claude/skills/engram
-curl -fsSL https://raw.githubusercontent.com/safishamsi/graphify/v3/py/graphify/skill.md \
+curl -fsSL https://raw.githubusercontent.com/rhanka/engram/v3/src/skills/skill.md \
   > ~/.claude/skills/engram/SKILL.md
 ```
 
