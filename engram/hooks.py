@@ -20,13 +20,21 @@ if [ -n "$ENGRAM_BIN" ]; then
     # Allowlist: only keep characters valid in a filesystem path to prevent
     # injection if the shebang contains shell metacharacters
     case "$ENGRAM_PYTHON" in
-        *[!a-zA-Z0-9/_.-]*) ENGRAM_PYTHON="python3" ;;
+        *[!a-zA-Z0-9/_.-]*) ENGRAM_PYTHON="" ;;
     esac
-    if ! "$ENGRAM_PYTHON" -c "import engram" 2>/dev/null; then
-        ENGRAM_PYTHON="python3"
+    if [ -n "$ENGRAM_PYTHON" ] && ! "$ENGRAM_PYTHON" -c "import engram" 2>/dev/null; then
+        ENGRAM_PYTHON=""
     fi
-else
-    ENGRAM_PYTHON="python3"
+fi
+# Fall back: try python3, then python (Windows has no python3 shim)
+if [ -z "$ENGRAM_PYTHON" ]; then
+    if command -v python3 >/dev/null 2>&1 && python3 -c "import engram" 2>/dev/null; then
+        ENGRAM_PYTHON="python3"
+    elif command -v python >/dev/null 2>&1 && python -c "import engram" 2>/dev/null; then
+        ENGRAM_PYTHON="python"
+    else
+        exit 0
+    fi
 fi
 """
 
