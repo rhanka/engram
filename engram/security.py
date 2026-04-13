@@ -153,7 +153,13 @@ def validate_graph_path(path: str | Path, base: Path | None = None) -> Path:
         FileNotFoundError - resolved path does not exist
     """
     if base is None:
-        base = Path(".engram").resolve()
+        resolved_hint = Path(path).resolve()
+        for candidate in [resolved_hint, *resolved_hint.parents]:
+            if candidate.name == ".engram":
+                base = candidate
+                break
+        if base is None:
+            base = Path(".engram").resolve()
 
     base = base.resolve()
     if not base.exists():
