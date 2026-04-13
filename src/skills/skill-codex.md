@@ -242,7 +242,7 @@ If this step fails because the graph is empty, stop and tell the user exactly th
 
 Read [.engram/.engram_analysis.json](.engram/.engram_analysis.json). For each community key, choose a 2-5 word plain-language name.
 
-Write those labels to [.engram/.engram_labels.json](.engram/.engram_labels.json), then regenerate the report:
+Write those labels to [.engram/.engram_labels.json](.engram/.engram_labels.json), then regenerate the labeled artifacts:
 
 ```bash
 $(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" write-labeled-report \
@@ -251,12 +251,14 @@ $(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" write-labele
   --analysis .engram/.engram_analysis.json \
   --labels .engram/.engram_labels.json \
   --root "INPUT_PATH" \
-  --report-out .engram/GRAPH_REPORT.md
+  --report-out .engram/GRAPH_REPORT.md \
+  --graph-out .engram/graph.json \
+  --html-out .engram/graph.html
 ```
 
 ### Step 6 - Export extras
 
-If `--no-viz` was given, skip HTML generation during finalization and do not run `export-html`.
+If `--no-viz` was given, skip HTML generation during finalization and omit `--html-out` from Step 5.
 
 If you intentionally skipped `--html-out` in finalization and still want HTML afterwards, run:
 

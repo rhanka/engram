@@ -37,6 +37,9 @@ describe("Codex integration contract", () => {
     expect(skill).toContain("### Step 2 - Detect files");
     expect(skill).toContain("finalize-build");
     expect(skill).toContain("finalize-update");
+    expect(skill).toContain("regenerate the labeled artifacts");
+    expect(skill).toContain("--graph-out .engram/graph.json");
+    expect(skill).toContain("--html-out .engram/graph.html");
     expect(skill).toContain(".engram_runtime.json");
     expect(skill).toContain("skill-runtime.js");
     expect(skill).toContain("not a Bash command like `engram .`");
