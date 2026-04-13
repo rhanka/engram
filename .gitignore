@@ -22,7 +22,7 @@ node_modules/
 .claude/
 CLAUDE.md
 AGENTS.md
-skills/
+/skills/
 docs/superpowers/
 .vscode/
 .codex
