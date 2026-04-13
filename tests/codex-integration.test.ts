@@ -50,6 +50,10 @@ describe("Codex integration contract", () => {
     expect(skill).toContain("files.document");
     expect(skill).toContain("files.paper");
     expect(skill).toContain("files.image");
+    expect(skill).toContain("files.video");
+    expect(skill).toContain("prepare-semantic-detect");
+    expect(skill).toContain(".engram_detect_semantic.json");
+    expect(skill).toContain(".engram_transcripts.json");
     expect(skill).toContain("engram codex install");
     expect(skill).toContain("codex mcp add engram");
     expect(skill).not.toContain(".engram_python");

@@ -17,6 +17,7 @@ $engram                                             # full pipeline on current d
 $engram <path>                                      # full pipeline on specific path
 $engram <path> --directed                           # build directed graph (preserves source->target)
 $engram <path> --mode deep                          # richer INFERRED edges during semantic extraction
+$engram <path> --whisper-model medium               # use a larger Whisper model for local transcription
 $engram <path> --update                             # incremental - re-extract only new/changed files
 $engram <path> --cluster-only                       # re-run clustering/report on existing graph
 $engram <path> --no-viz                             # skip HTML generation
@@ -112,6 +113,7 @@ Corpus: X files · ~Y words
   docs:     N files
   papers:   N files
   images:   N files
+  video:    N files
 ```
 
 The detection JSON shape is:
@@ -119,12 +121,34 @@ The detection JSON shape is:
 - `files.document`
 - `files.paper`
 - `files.image`
+- `files.video`
 
 Then act on it:
 - If `total_files` is `0`: stop with `No supported files found in [path].`
 - If `skipped_sensitive` is non-empty: mention the number skipped, not the names.
 - If `total_words > 2_000_000` or `total_files > 200`: show the warning and the top 5 subdirectories by file count, then ask which subfolder to run on.
-- Otherwise: proceed directly to Step 3.
+- Otherwise: proceed to Step 2.5. It is a safe no-op if no video files were detected.
+
+### Step 2.5 - Prepare semantic detection, including video / audio transcripts when needed
+
+Always run this step. If `files.video` is empty, it simply writes an unchanged semantic-detection file. If video/audio files are present, it transcribes them to text first and treats those transcripts as docs during semantic extraction.
+
+```bash
+ENGRAM_WHISPER_FLAG=""
+if the original invocation included --whisper-model <name>, set ENGRAM_WHISPER_FLAG="--whisper-model <name>"
+
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" prepare-semantic-detect \
+  $ENGRAM_WHISPER_FLAG \
+  --detect .engram/.engram_detect.json \
+  --out .engram/.engram_detect_semantic.json \
+  --transcripts-out .engram/.engram_transcripts.json \
+  --analysis .engram/.engram_analysis.json
+```
+
+After this step:
+- use [.engram/.engram_detect_semantic.json](.engram/.engram_detect_semantic.json) for semantic cache and semantic extraction
+- keep using [.engram/.engram_detect.json](.engram/.engram_detect.json) for manifest, cost, and final reporting
+- the runtime prints `Transcribed N video file(s) -> treating as docs`
 
 ### Step 3 - Extract entities and relationships
 
@@ -139,7 +163,7 @@ if the original invocation included --directed, set ENGRAM_DIRECTED_FLAG="--dire
 
 This step has two parts:
 - structural extraction for code files, using the TypeScript runtime
-- semantic extraction for docs, papers, and images, using Codex subagents
+- semantic extraction for docs, papers, images, and generated transcripts, using Codex subagents
 
 Run Part A and Part B in parallel.
 
@@ -153,7 +177,7 @@ $(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" extract-ast 
 
 #### Part B - Semantic extraction with Codex
 
-If there are zero docs, papers, and images, skip Part B entirely and go straight to Part C.
+If there are zero docs, papers, images, and generated transcripts, skip Part B entirely and go straight to Part C.
 
 Use this rule:
 - If the uncached non-code set fits in a single chunk of 20 files or fewer, stay in the main Codex thread and extract it directly.
@@ -163,7 +187,7 @@ Use this rule:
 
 ```bash
 $(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" check-semantic-cache \
-  --detect .engram/.engram_detect.json \
+  --detect .engram/.engram_detect_semantic.json \
   --root . \
   --cached-out .engram/.engram_cached.json \
   --uncached-out .engram/.engram_uncached.txt
@@ -354,7 +378,7 @@ $(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" benchmark \
 Clean up temp files:
 
 ```bash
-rm -f .engram/.engram_detect.json .engram/.engram_ast.json .engram/.engram_cached.json .engram/.engram_uncached.txt .engram/.engram_semantic_new.json .engram/.engram_analysis.json .engram/.engram_labels.json
+rm -f .engram/.engram_detect.json .engram/.engram_detect_semantic.json .engram/.engram_transcripts.json .engram/.engram_ast.json .engram/.engram_cached.json .engram/.engram_uncached.txt .engram/.engram_semantic_new.json .engram/.engram_analysis.json .engram/.engram_labels.json
 rm -f .engram/.needs_update 2>/dev/null || true
 ```
 
@@ -419,8 +443,24 @@ EOF
 
 If not code-only:
 - run the full Step 3 flow again, but use [.engram/.engram_incremental.json](.engram/.engram_incremental.json) as the detection file
+- always prepare the semantic detection file first. It is a safe no-op if `new_files.video` is empty:
+
+```bash
+ENGRAM_WHISPER_FLAG=""
+if the original invocation included --whisper-model <name>, set ENGRAM_WHISPER_FLAG="--whisper-model <name>"
+
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" prepare-semantic-detect \
+  $ENGRAM_WHISPER_FLAG \
+  --detect .engram/.engram_incremental.json \
+  --out .engram/.engram_incremental_semantic.json \
+  --transcripts-out .engram/.engram_transcripts.json \
+  --analysis .engram/.engram_analysis.json \
+  --incremental
+```
+
+- in update mode, wherever Step 3 normally references [.engram/.engram_detect_semantic.json](.engram/.engram_detect_semantic.json), use [.engram/.engram_incremental_semantic.json](.engram/.engram_incremental_semantic.json) instead
 - for AST, call `extract-ast --incremental`
-- for semantic cache, call `check-semantic-cache --incremental`
+- for semantic cache, call `check-semantic-cache --incremental` against [.engram/.engram_incremental_semantic.json](.engram/.engram_incremental_semantic.json)
 
 Before merging, keep a copy of the old graph:
 
@@ -449,7 +489,7 @@ $(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" finalize-upd
 Then run Steps 5-7 again. Clean up:
 
 ```bash
-rm -f .engram/.engram_old.json .engram/.engram_incremental.json
+rm -f .engram/.engram_old.json .engram/.engram_incremental.json .engram/.engram_incremental_semantic.json .engram/.engram_transcripts.json
 ```
 
 ## For --cluster-only
