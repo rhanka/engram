@@ -97,6 +97,53 @@ describe("detect", () => {
     expect(result.files.code[0]).toContain("kept.py");
   });
 
+  it("discovers .engramignore patterns from parent directories", () => {
+    writeFileSync(join(tmpDir, ".engramignore"), "vendor/\n");
+    const subDir = join(tmpDir, "packages", "mylib");
+    mkdirSync(subDir, { recursive: true });
+    writeFileSync(join(subDir, "main.py"), "x = 1");
+    mkdirSync(join(subDir, "vendor"), { recursive: true });
+    writeFileSync(join(subDir, "vendor", "dep.py"), "y = 2");
+
+    const result = detect(subDir);
+
+    expect(result.files.code).toHaveLength(1);
+    expect(result.files.code[0]).toContain("main.py");
+    expect(result.engramignore_patterns).toBeGreaterThanOrEqual(1);
+  });
+
+  it("stops .engramignore discovery at the git boundary", () => {
+    writeFileSync(join(tmpDir, ".engramignore"), "main.py\n");
+    const repoDir = join(tmpDir, "repo");
+    mkdirSync(join(repoDir, ".git"), { recursive: true });
+    const subDir = join(repoDir, "sub");
+    mkdirSync(subDir, { recursive: true });
+    writeFileSync(join(subDir, "main.py"), "x = 1");
+
+    const result = detect(subDir);
+
+    expect(result.files.code).toHaveLength(1);
+    expect(result.files.code[0]).toContain("main.py");
+    expect(result.engramignore_patterns).toBe(0);
+  });
+
+  it("includes .engramignore from the git repo root", () => {
+    const repoDir = join(tmpDir, "repo");
+    mkdirSync(join(repoDir, ".git"), { recursive: true });
+    writeFileSync(join(repoDir, ".engramignore"), "vendor/\n");
+    const subDir = join(repoDir, "packages", "mylib");
+    mkdirSync(subDir, { recursive: true });
+    writeFileSync(join(subDir, "main.py"), "x = 1");
+    mkdirSync(join(subDir, "vendor"), { recursive: true });
+    writeFileSync(join(subDir, "vendor", "dep.py"), "y = 2");
+
+    const result = detect(subDir);
+
+    expect(result.files.code).toHaveLength(1);
+    expect(result.files.code[0]).toContain("main.py");
+    expect(result.engramignore_patterns).toBe(1);
+  });
+
   it("warns for small corpus", () => {
     writeFileSync(join(tmpDir, "tiny.py"), "x = 1");
     const result = detect(tmpDir);
