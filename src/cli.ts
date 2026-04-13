@@ -553,7 +553,7 @@ export function installCodexHook(projectDir: string): void {
         type: "command",
         command:
           '[ -f .engram/graph.json ] && ' +
-          "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"engram: Knowledge graph exists. Read .engram/GRAPH_REPORT.md for god nodes and community structure before searching raw files.\"}}' " +
+          "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\"},\"systemMessage\":\"engram: Knowledge graph exists. Read .engram/GRAPH_REPORT.md for god nodes and community structure before searching raw files.\"}' " +
           '|| true',
       },
     ],
