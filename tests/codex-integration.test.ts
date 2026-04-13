@@ -35,9 +35,12 @@ describe("Codex integration contract", () => {
 
     expect(skill).toContain("trigger: $engram");
     expect(skill).toContain("### Step 2 - Detect files");
+    expect(skill).toContain("$engram <path> --directed");
+    expect(skill).toContain("ENGRAM_DIRECTED_FLAG");
     expect(skill).toContain("finalize-build");
     expect(skill).toContain("finalize-update");
     expect(skill).toContain("regenerate the labeled artifacts");
+    expect(skill).toContain("--directed");
     expect(skill).toContain("--graph-out .engram/graph.json");
     expect(skill).toContain("--html-out .engram/graph.html");
     expect(skill).toContain(".engram_runtime.json");
@@ -55,6 +58,7 @@ describe("Codex integration contract", () => {
 
     expect(readme).toContain("`$engram` in Codex");
     expect(readme).toContain("codex mcp add engram");
+    expect(readme).toContain("/engram ./raw --directed");
   });
 
   it("skips hook registration when .codex is a file", () => {

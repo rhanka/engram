@@ -194,6 +194,7 @@ In Codex, replace the leading `/` in the examples below with `$`. Gemini CLI, Gi
 ```
 /engram                          # run on current directory
 /engram ./raw                    # run on a specific folder
+/engram ./raw --directed         # build directed graph (preserves source->target)
 /engram ./raw --mode deep        # more aggressive INFERRED edge extraction
 /engram ./raw --update           # re-extract only changed files, merge into existing graph
 /engram ./raw --cluster-only     # rerun clustering on existing graph, no re-extraction
