@@ -106,6 +106,20 @@ That is not robust for linked worktrees, where hook resolution should go through
 
 ## Recommended Target State
 
+### Initial Implementation Decisions
+
+Before switching defaults, the implementation should introduce a central path contract while keeping `.engram/` as the public default. The first implementation checkpoint deliberately separates path abstraction from path migration.
+
+Decisions for the first checkpoint:
+
+- `.engram/` remains the default state root until the migration lot explicitly changes it.
+- `src/paths.ts` is the runtime owner for state-root resolution and canonical artifact paths.
+- skill/runtime scratch files are modeled as state-root files even before every skill is migrated.
+- current standalone build behavior may keep repo-root `.engram_detect.json` temporarily as a named legacy scratch path.
+- `.engram/` is exposed as the next target state root, not enabled by default yet.
+
+This keeps the first code lot behavior-preserving. It creates a seam for the later `.engram/` switch without forcing the skill migration, README migration, and lifecycle metadata changes into the same patch.
+
 ### State root
 
 Move Engram runtime state under a single hidden workspace directory:
