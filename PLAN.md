@@ -54,18 +54,18 @@
 
 ## Lot 2 - `.engram/` Runtime Migration
 
-- [ ] Switch the default state root from `.engram/` to `.engram/`
-- [ ] Move repo-root `.engram_*.json` scratch files under `.engram/`
-- [ ] Migrate:
-  - [ ] pipeline outputs
-  - [ ] cache storage
-  - [ ] transcript outputs
-  - [ ] converted Office-file sidecars
-  - [ ] watch/update markers
-  - [ ] MCP/default graph paths
-- [ ] Add a compatibility read window for legacy `.engram/` where it materially reduces breakage
-- [ ] Decide whether to provide an explicit migration command or do lazy migration on first run
-- [ ] Update tests that currently assert `.engram/...`
+- [x] Switch the default state root from `.engram/` to `.engram/`
+- [x] Move repo-root `.engram_*.json` scratch files under `.engram/`
+- [x] Migrate:
+  - [x] pipeline outputs
+  - [x] cache storage
+  - [x] transcript outputs
+  - [x] converted Office-file sidecars
+  - [x] watch/update markers
+  - [x] MCP/default graph paths
+- [x] Add a compatibility read window for legacy `.engram/` where it materially reduces breakage
+- [x] Decide whether to provide an explicit migration command or do lazy migration on first run
+- [x] Update tests that currently assert `.engram/...`
 
 ## Lot 3 - Git Hook And Worktree Correctness
 

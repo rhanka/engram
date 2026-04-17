@@ -70,7 +70,7 @@ describe("buildProject", () => {
     expect(existsSync(join(dir, ".engram", "graph.html"))).toBe(true);
     expect(existsSync(join(dir, ".engram", "wiki", "index.md"))).toBe(true);
     expect(readFileSync(join(dir, ".engram", "GRAPH_REPORT.md"), "utf-8")).toContain("## Summary");
-    expect(readFileSync(join(dir, ".engram_detect.json"), "utf-8")).toContain("\"total_files\"");
+    expect(readFileSync(join(dir, ".engram", ".engram_detect.json"), "utf-8")).toContain("\"total_files\"");
   });
 
   it("fails loudly when AST extraction produces no nodes", async () => {
