@@ -379,7 +379,7 @@ Clean up temp files:
 
 ```bash
 rm -f .engram/.engram_detect.json .engram/.engram_detect_semantic.json .engram/.engram_transcripts.json .engram/.engram_ast.json .engram/.engram_cached.json .engram/.engram_uncached.txt .engram/.engram_semantic_new.json .engram/.engram_analysis.json .engram/.engram_labels.json
-rm -f .engram/.needs_update 2>/dev/null || true
+rm -f .engram/needs_update 2>/dev/null || true
 ```
 
 Tell the user:
@@ -390,7 +390,7 @@ Graph complete. Outputs in PATH_TO_DIR/.engram/
   graph.html                 - interactive graph
   GRAPH_REPORT.md            - audit report
   graph.json                 - raw graph data
-  .engram_runtime.json     - runtime proof for this Codex run
+  .engram/.engram_runtime.json     - runtime proof for this Codex run
 ```
 
 Then paste only these sections from `GRAPH_REPORT.md`:
@@ -576,3 +576,10 @@ engram watch "INPUT_PATH" --debounce 3
 Behavior:
 - code-only changes: rebuild immediately, no LLM needed
 - docs, papers, images: the watcher marks that a semantic refresh is needed, then you should run `$engram --update`
+
+## Lifecycle State
+
+- Runtime state lives under `.engram/`; do not create legacy visible state directories.
+- Use `.engram/wiki/index.md` first when present, then `.engram/GRAPH_REPORT.md`, before searching raw files.
+- If `.engram/needs_update` exists or `.engram/branch.json` has `"stale": true`, tell the user the graph is stale and run the platform engram command with `--update` before relying on semantic results.
+- Git hooks may mark stale state after branch switches, merges, and rewrites. Never delete `.engram/` automatically; use `engram state prune` only as a non-destructive cleanup preview.

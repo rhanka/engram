@@ -649,7 +649,7 @@ console.log(\`This run: \${inputTok.toLocaleString()} input tokens, \${outputTok
 console.log(\`All time: \${cost.total_input_tokens.toLocaleString()} input, \${cost.total_output_tokens.toLocaleString()} output (\${cost.runs.length} runs)\`);
 "
 rm -f .engram/.engram_detect.json .engram/.engram_extract.json .engram/.engram_ast.json .engram/.engram_semantic.json .engram/.engram_analysis.json .engram/.engram_labels.json
-rm -f .engram/.needs_update 2>/dev/null || true
+rm -f .engram/needs_update 2>/dev/null || true
 ```
 
 Tell the user (omit the obsidian line unless --obsidian was given):
@@ -751,7 +751,7 @@ console.log(\`Transcribed \${transcriptPaths.length} video file(s) -> treating a
 "
 ```
 
-When re-running Step 3B in update mode, use `.engram_incremental_semantic.json` instead of `.engram_detect_semantic.json`.
+When re-running Step 3B in update mode, use `.engram/.engram_incremental_semantic.json` instead of `.engram/.engram_detect_semantic.json`.
 
 Then:
 
@@ -1272,3 +1272,10 @@ engram claude uninstall  # remove the section
 - Always show token cost in the report.
 - Never hide cohesion scores behind symbols - show the raw number.
 - Never run HTML viz on a graph with more than 5,000 nodes without warning the user.
+
+## Lifecycle State
+
+- Runtime state lives under `.engram/`; do not create legacy visible state directories.
+- Use `.engram/wiki/index.md` first when present, then `.engram/GRAPH_REPORT.md`, before searching raw files.
+- If `.engram/needs_update` exists or `.engram/branch.json` has `"stale": true`, tell the user the graph is stale and run the platform engram command with `--update` before relying on semantic results.
+- Git hooks may mark stale state after branch switches, merges, and rewrites. Never delete `.engram/` automatically; use `engram state prune` only as a non-destructive cleanup preview.

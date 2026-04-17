@@ -144,6 +144,14 @@ Implementation checkpoint after the fourth lot:
 - `engram state status` exposes current lifecycle metadata, and `engram state prune` prints a non-destructive cleanup plan.
 - stale branch/worktree state is tracked, but no hook deletes state automatically.
 
+Implementation checkpoint after the fifth lot:
+
+- the TypeScript skill runtime exposes the path contract through `runtime-info.paths` and a `paths` command.
+- Codex, Gemini, Claude/Cursor/OpenCode generated instructions now point to `.engram/` artifacts.
+- bundled skills no longer instruct agents to create new `.engram/` paths or repo-root `.engram_*.json` scratch files.
+- bundled skills include lifecycle guidance for `.engram/needs_update` and `.engram/branch.json` stale state.
+- skill integration tests assert `.engram/` paths and lifecycle guidance.
+
 ### State root
 
 Move Engram runtime state under a single hidden workspace directory:

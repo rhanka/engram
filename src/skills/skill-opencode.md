@@ -72,7 +72,7 @@ node -e "
 const { detect } = require('engram');
 const result = detect('INPUT_PATH');
 console.log(JSON.stringify(result));
-" > .engram_detect.json
+" > .engram/.engram_detect.json
 ```
 
 Replace INPUT_PATH with the actual path the user provided. Do NOT cat or print the JSON - read it silently and present a clean summary instead:
@@ -102,9 +102,9 @@ node -e "
 const fs = require('fs');
 const { augmentDetectionWithTranscripts } = require('engram');
 
-const detect = JSON.parse(fs.readFileSync('.engram_detect.json', 'utf-8'));
-const analysis = fs.existsSync('.engram_analysis.json')
-  ? JSON.parse(fs.readFileSync('.engram_analysis.json', 'utf-8'))
+const detect = JSON.parse(fs.readFileSync('.engram/.engram_detect.json', 'utf-8'));
+const analysis = fs.existsSync('.engram/.engram_analysis.json')
+  ? JSON.parse(fs.readFileSync('.engram/.engram_analysis.json', 'utf-8'))
   : null;
 
 const { detection: semanticDetect, transcriptPaths } = await augmentDetectionWithTranscripts(detect, {
@@ -112,8 +112,8 @@ const { detection: semanticDetect, transcriptPaths } = await augmentDetectionWit
   godNodes: (analysis && analysis.gods) || [],
 });
 
-fs.writeFileSync('.engram_detect_semantic.json', JSON.stringify(semanticDetect, null, 2));
-fs.writeFileSync('.engram_transcripts.json', JSON.stringify(transcriptPaths, null, 2));
+fs.writeFileSync('.engram/.engram_detect_semantic.json', JSON.stringify(semanticDetect, null, 2));
+fs.writeFileSync('.engram/.engram_transcripts.json', JSON.stringify(transcriptPaths, null, 2));
 console.log(\`Transcribed \${transcriptPaths.length} video file(s) -> treating as docs\`);
 )().catch((error) => {
   console.error(error instanceof Error ? error.message : String(error));
@@ -141,7 +141,7 @@ node -e "(async () => {
 const fs = require('fs');
 const { collectFiles, extract } = require('engram');
 
-const detect = JSON.parse(fs.readFileSync('.engram_detect.json', 'utf-8'));
+const detect = JSON.parse(fs.readFileSync('.engram/.engram_detect.json', 'utf-8'));
 let codeFiles = [];
 for (const f of (detect.files || {}).code || []) {
     codeFiles = codeFiles.concat(collectFiles(f));
@@ -149,10 +149,10 @@ for (const f of (detect.files || {}).code || []) {
 
 if (codeFiles.length > 0) {
     const result = await extract(codeFiles);
-    fs.writeFileSync('.engram_ast.json', JSON.stringify(result, null, 2));
+    fs.writeFileSync('.engram/.engram_ast.json', JSON.stringify(result, null, 2));
     console.log(\`AST: ${result.nodes.length} nodes, ${result.edges.length} edges\`);
 } else {
-    fs.writeFileSync('.engram_ast.json', JSON.stringify({nodes:[],edges:[],input_tokens:0,output_tokens:0}));
+    fs.writeFileSync('.engram/.engram_ast.json', JSON.stringify({nodes:[],edges:[],input_tokens:0,output_tokens:0}));
     console.log('No code files - skipping AST extraction');
 }
 })()"
@@ -165,7 +165,7 @@ if (codeFiles.length > 0) {
 **MANDATORY: You MUST use the Agent tool here. Reading files yourself one-by-one is forbidden - it is 5-10x slower. If you do not use the Agent tool you are doing this wrong.**
 
 Before dispatching subagents, print a timing estimate:
-- Load `total_words` and file counts from `.engram_detect.json`
+- Load `total_words` and file counts from `.engram/.engram_detect.json`
 - Estimate agents needed: `ceil(uncached_non_code_files / 22)` (chunk size is 20-25)
 - Estimate time: ~45s per agent batch (they run in parallel, so total ≈ 45s × ceil(agents/parallel_limit))
 - Print: "Semantic extraction: ~N files → X agents, estimated ~Ys"
@@ -179,7 +179,7 @@ node -e "
 const fs = require('fs');
 const { checkSemanticCache } = require('engram');
 
-const detect = JSON.parse(fs.readFileSync('.engram_detect_semantic.json', 'utf-8'));
+const detect = JSON.parse(fs.readFileSync('.engram/.engram_detect_semantic.json', 'utf-8'));
 const allFiles = [
   ...((detect.files || {}).document || []),
   ...((detect.files || {}).paper || []),
@@ -189,18 +189,18 @@ const allFiles = [
 const [cachedNodes, cachedEdges, cachedHyperedges, uncached] = checkSemanticCache(allFiles);
 
 if (cachedNodes.length || cachedEdges.length || cachedHyperedges.length) {
-    fs.writeFileSync('.engram_cached.json', JSON.stringify({nodes: cachedNodes, edges: cachedEdges, hyperedges: cachedHyperedges}));
+    fs.writeFileSync('.engram/.engram_cached.json', JSON.stringify({nodes: cachedNodes, edges: cachedEdges, hyperedges: cachedHyperedges}));
 }
-fs.writeFileSync('.engram_uncached.txt', uncached.join('\n'));
+fs.writeFileSync('.engram/.engram_uncached.txt', uncached.join('\n'));
 console.log(\`Cache: ${allFiles.length - uncached.length} files hit, ${uncached.length} files need extraction\`);
 "
 ```
 
-Only dispatch subagents for files listed in `.engram_uncached.txt`. If all files are cached, skip to Part C directly.
+Only dispatch subagents for files listed in `.engram/.engram_uncached.txt`. If all files are cached, skip to Part C directly.
 
 **Step B1 - Split into chunks**
 
-Load files from `.engram_uncached.txt`. Split into chunks of 20-25 files each. Each image gets its own chunk (vision needs separate context). When splitting, group files from the same directory together so related artifacts land in the same chunk and cross-file relationships are more likely to be extracted.
+Load files from `.engram/.engram_uncached.txt`. Split into chunks of 20-25 files each. Each image gets its own chunk (vision needs separate context). When splitting, group files from the same directory together so related artifacts land in the same chunk and cross-file relationships are more likely to be extracted.
 
 **Step B2 - Dispatch ALL subagents in a single message (OpenCode)**
 
@@ -214,7 +214,7 @@ Dispatch one `@mention` per chunk — ALL in the same response:
 @agent Chunk 2 of TOTAL_CHUNKS: [next chunk]
 ```
 
-Wait for all agents to return. Parse each response as JSON. Accumulate nodes/edges/hyperedges across all results and write to `.engram_semantic_new.json`.
+Wait for all agents to return. Parse each response as JSON. Accumulate nodes/edges/hyperedges across all results and write to `.engram/.engram_semantic_new.json`.
 
 The extraction prompt each agent receives (substitute FILE_LIST, CHUNK_NUM, TOTAL_CHUNKS, DEEP_MODE):
 
@@ -285,19 +285,19 @@ node -e "
 const fs = require('fs');
 const { saveSemanticCache } = require('engram');
 
-const raw = fs.existsSync('.engram_semantic_new.json') ? JSON.parse(fs.readFileSync('.engram_semantic_new.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
+const raw = fs.existsSync('.engram/.engram_semantic_new.json') ? JSON.parse(fs.readFileSync('.engram/.engram_semantic_new.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
 const saved = saveSemanticCache(raw.nodes || [], raw.edges || [], raw.hyperedges || []);
 console.log(\`Cached ${saved} files\`);
 "
 ```
 
-Merge cached + new results into `.engram_semantic.json`:
+Merge cached + new results into `.engram/.engram_semantic.json`:
 ```bash
 node -e "
 const fs = require('fs');
 
-const cached = fs.existsSync('.engram_cached.json') ? JSON.parse(fs.readFileSync('.engram_cached.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
-const raw = fs.existsSync('.engram_semantic_new.json') ? JSON.parse(fs.readFileSync('.engram_semantic_new.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
+const cached = fs.existsSync('.engram/.engram_cached.json') ? JSON.parse(fs.readFileSync('.engram/.engram_cached.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
+const raw = fs.existsSync('.engram/.engram_semantic_new.json') ? JSON.parse(fs.readFileSync('.engram/.engram_semantic_new.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
 
 const allNodes = cached.nodes.concat(raw.nodes || []);
 const allEdges = cached.edges.concat(raw.edges || []);
@@ -313,11 +313,11 @@ const merged = {
     input_tokens: raw.input_tokens || 0,
     output_tokens: raw.output_tokens || 0,
 };
-fs.writeFileSync('.engram_semantic.json', JSON.stringify(merged, null, 2));
+fs.writeFileSync('.engram/.engram_semantic.json', JSON.stringify(merged, null, 2));
 console.log(\`Extraction complete - ${deduped.length} nodes, ${allEdges.length} edges (${cached.nodes.length} from cache, ${(raw.nodes||[]).length} new)\`);
 "
 ```
-Clean up temp files: `rm -f .engram_cached.json .engram_uncached.txt .engram_semantic_new.json .engram_detect_semantic.json .engram_transcripts.json`
+Clean up temp files: `rm -f .engram/.engram_cached.json .engram/.engram_uncached.txt .engram/.engram_semantic_new.json .engram/.engram_detect_semantic.json .engram/.engram_transcripts.json`
 
 #### Part C - Merge AST + semantic into final extraction
 
@@ -325,8 +325,8 @@ Clean up temp files: `rm -f .engram_cached.json .engram_uncached.txt .engram_sem
 node -e "
 const fs = require('fs');
 
-const ast = JSON.parse(fs.readFileSync('.engram_ast.json', 'utf-8'));
-const sem = JSON.parse(fs.readFileSync('.engram_semantic.json', 'utf-8'));
+const ast = JSON.parse(fs.readFileSync('.engram/.engram_ast.json', 'utf-8'));
+const sem = JSON.parse(fs.readFileSync('.engram/.engram_semantic.json', 'utf-8'));
 
 const seen = new Set(ast.nodes.map(n => n.id));
 const mergedNodes = [...ast.nodes];
@@ -341,7 +341,7 @@ const merged = {
     input_tokens: sem.input_tokens || 0,
     output_tokens: sem.output_tokens || 0,
 };
-fs.writeFileSync('.engram_extract.json', JSON.stringify(merged, null, 2));
+fs.writeFileSync('.engram/.engram_extract.json', JSON.stringify(merged, null, 2));
 console.log(\`Merged: ${mergedNodes.length} nodes, ${mergedEdges.length} edges (${ast.nodes.length} AST + ${sem.nodes.length} semantic)\`);
 "
 ```
@@ -358,8 +358,8 @@ const { godNodes, surprisingConnections, suggestQuestions } = require('engram');
 const { generateReport } = require('engram');
 const { toJson } = require('engram');
 
-const extraction = JSON.parse(fs.readFileSync('.engram_extract.json', 'utf-8'));
-const detection = JSON.parse(fs.readFileSync('.engram_detect.json', 'utf-8'));
+const extraction = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
+const detection = JSON.parse(fs.readFileSync('.engram/.engram_detect.json', 'utf-8'));
 
 const G = buildFromJson(extraction);
 const communities = cluster(G);
@@ -381,7 +381,7 @@ const analysis = {
     surprises,
     questions,
 };
-fs.writeFileSync('.engram_analysis.json', JSON.stringify(analysis, null, 2));
+fs.writeFileSync('.engram/.engram_analysis.json', JSON.stringify(analysis, null, 2));
 if (G.order === 0) {
     console.log('ERROR: Graph is empty - extraction produced no nodes.');
     console.log('Possible causes: all files were skipped, binary-only corpus, or extraction failed.');
@@ -397,7 +397,7 @@ Replace INPUT_PATH with the actual path.
 
 ### Step 5 - Label communities
 
-Read `.engram_analysis.json`. For each community key, look at its node labels and write a 2-5 word plain-language name (e.g. "Attention Mechanism", "Training Pipeline", "Data Loading").
+Read `.engram/.engram_analysis.json`. For each community key, look at its node labels and write a 2-5 word plain-language name (e.g. "Attention Mechanism", "Training Pipeline", "Data Loading").
 
 Then regenerate the report and save the labels for the visualizer:
 
@@ -409,9 +409,9 @@ const { scoreAll } = require('engram');
 const { godNodes, surprisingConnections, suggestQuestions } = require('engram');
 const { generateReport } = require('engram');
 
-const extraction = JSON.parse(fs.readFileSync('.engram_extract.json', 'utf-8'));
-const detection = JSON.parse(fs.readFileSync('.engram_detect.json', 'utf-8'));
-const analysis = JSON.parse(fs.readFileSync('.engram_analysis.json', 'utf-8'));
+const extraction = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
+const detection = JSON.parse(fs.readFileSync('.engram/.engram_detect.json', 'utf-8'));
+const analysis = JSON.parse(fs.readFileSync('.engram/.engram_analysis.json', 'utf-8'));
 
 const G = buildFromJson(extraction);
 const communities = Object.fromEntries(Object.entries(analysis.communities).map(([k, v]) => [Number(k), v]));
@@ -425,7 +425,7 @@ const questions = suggestQuestions(G, communities, labels);
 
 const report = generateReport(G, communities, cohesion, labels, analysis.gods, analysis.surprises, detection, tokens, 'INPUT_PATH', {suggestedQuestions: questions});
 fs.writeFileSync('.engram/GRAPH_REPORT.md', report);
-fs.writeFileSync('.engram_labels.json', JSON.stringify(Object.fromEntries(Object.entries(labels).map(([k, v]) => [String(k), v]))));
+fs.writeFileSync('.engram/.engram_labels.json', JSON.stringify(Object.fromEntries(Object.entries(labels).map(([k, v]) => [String(k), v]))));
 console.log('Report updated with community labels');
 "
 ```
@@ -445,9 +445,9 @@ const fs = require('fs');
 const { buildFromJson } = require('engram');
 const { toWiki, toCanvas } = require('engram');
 
-const extraction = JSON.parse(fs.readFileSync('.engram_extract.json', 'utf-8'));
-const analysis = JSON.parse(fs.readFileSync('.engram_analysis.json', 'utf-8'));
-const labelsRaw = fs.existsSync('.engram_labels.json') ? JSON.parse(fs.readFileSync('.engram_labels.json', 'utf-8')) : {};
+const extraction = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
+const analysis = JSON.parse(fs.readFileSync('.engram/.engram_analysis.json', 'utf-8'));
+const labelsRaw = fs.existsSync('.engram/.engram_labels.json') ? JSON.parse(fs.readFileSync('.engram/.engram_labels.json', 'utf-8')) : {};
 
 const G = buildFromJson(extraction);
 const communities = Object.fromEntries(Object.entries(analysis.communities).map(([k, v]) => [Number(k), v]));
@@ -475,9 +475,9 @@ const fs = require('fs');
 const { buildFromJson } = require('engram');
 const { toHtml } = require('engram');
 
-const extraction = JSON.parse(fs.readFileSync('.engram_extract.json', 'utf-8'));
-const analysis = JSON.parse(fs.readFileSync('.engram_analysis.json', 'utf-8'));
-const labelsRaw = fs.existsSync('.engram_labels.json') ? JSON.parse(fs.readFileSync('.engram_labels.json', 'utf-8')) : {};
+const extraction = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
+const analysis = JSON.parse(fs.readFileSync('.engram/.engram_analysis.json', 'utf-8'));
+const labelsRaw = fs.existsSync('.engram/.engram_labels.json') ? JSON.parse(fs.readFileSync('.engram/.engram_labels.json', 'utf-8')) : {};
 
 const G = buildFromJson(extraction);
 const communities = Object.fromEntries(Object.entries(analysis.communities).map(([k, v]) => [Number(k), v]));
@@ -501,7 +501,7 @@ node -e "
 const fs = require('fs');
 const { buildFromJson, toCypher } = require('engram');
 
-const G = buildFromJson(JSON.parse(fs.readFileSync('.engram_extract.json', 'utf-8')));
+const G = buildFromJson(JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8')));
 toCypher(G, '.engram/cypher.txt');
 console.log('cypher.txt written - import with: cypher-shell < .engram/cypher.txt');
 "
@@ -514,8 +514,8 @@ node -e "
 const fs = require('fs');
 const { buildFromJson, pushToNeo4j } = require('engram');
 
-const extraction = JSON.parse(fs.readFileSync('.engram_extract.json', 'utf-8'));
-const analysis = JSON.parse(fs.readFileSync('.engram_analysis.json', 'utf-8'));
+const extraction = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
+const analysis = JSON.parse(fs.readFileSync('.engram/.engram_analysis.json', 'utf-8'));
 const G = buildFromJson(extraction);
 const communities = Object.fromEntries(Object.entries(analysis.communities).map(([k, v]) => [Number(k), v]));
 
@@ -533,9 +533,9 @@ node -e "
 const fs = require('fs');
 const { buildFromJson, toSvg } = require('engram');
 
-const extraction = JSON.parse(fs.readFileSync('.engram_extract.json', 'utf-8'));
-const analysis = JSON.parse(fs.readFileSync('.engram_analysis.json', 'utf-8'));
-const labelsRaw = fs.existsSync('.engram_labels.json') ? JSON.parse(fs.readFileSync('.engram_labels.json', 'utf-8')) : {};
+const extraction = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
+const analysis = JSON.parse(fs.readFileSync('.engram/.engram_analysis.json', 'utf-8'));
+const labelsRaw = fs.existsSync('.engram/.engram_labels.json') ? JSON.parse(fs.readFileSync('.engram/.engram_labels.json', 'utf-8')) : {};
 
 const G = buildFromJson(extraction);
 const communities = Object.fromEntries(Object.entries(analysis.communities).map(([k, v]) => [Number(k), v]));
@@ -553,8 +553,8 @@ node -e "
 const fs = require('fs');
 const { buildFromJson, toGraphml } = require('engram');
 
-const extraction = JSON.parse(fs.readFileSync('.engram_extract.json', 'utf-8'));
-const analysis = JSON.parse(fs.readFileSync('.engram_analysis.json', 'utf-8'));
+const extraction = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
+const analysis = JSON.parse(fs.readFileSync('.engram/.engram_analysis.json', 'utf-8'));
 
 const G = buildFromJson(extraction);
 const communities = Object.fromEntries(Object.entries(analysis.communities).map(([k, v]) => [Number(k), v]));
@@ -586,14 +586,14 @@ To configure in Claude Desktop, add to `claude_desktop_config.json`:
 
 ### Step 8 - Token reduction benchmark (only if total_words > 5000)
 
-If `total_words` from `.engram_detect.json` is greater than 5,000, run:
+If `total_words` from `.engram/.engram_detect.json` is greater than 5,000, run:
 
 ```bash
 node -e "
 const fs = require('fs');
 const { runBenchmark, printBenchmark } = require('engram');
 
-const detection = JSON.parse(fs.readFileSync('.engram_detect.json', 'utf-8'));
+const detection = JSON.parse(fs.readFileSync('.engram/.engram_detect.json', 'utf-8'));
 const result = runBenchmark('.engram/graph.json', {corpusWords: detection.total_words});
 printBenchmark(result);
 "
@@ -610,10 +610,10 @@ node -e "
 const fs = require('fs');
 const { saveManifest } = require('engram');
 
-const detect = JSON.parse(fs.readFileSync('.engram_detect.json', 'utf-8'));
+const detect = JSON.parse(fs.readFileSync('.engram/.engram_detect.json', 'utf-8'));
 saveManifest(detect.files);
 
-const extract = JSON.parse(fs.readFileSync('.engram_extract.json', 'utf-8'));
+const extract = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
 const inputTok = extract.input_tokens || 0;
 const outputTok = extract.output_tokens || 0;
 
@@ -633,8 +633,8 @@ fs.writeFileSync(costPath, JSON.stringify(cost, null, 2));
 console.log(\`This run: \${inputTok.toLocaleString()} input tokens, \${outputTok.toLocaleString()} output tokens\`);
 console.log(\`All time: \${cost.total_input_tokens.toLocaleString()} input, \${cost.total_output_tokens.toLocaleString()} output (\${cost.runs.length} runs)\`);
 "
-rm -f .engram_detect.json .engram_extract.json .engram_ast.json .engram_semantic.json .engram_analysis.json .engram_labels.json
-rm -f .engram/.needs_update 2>/dev/null || true
+rm -f .engram/.engram_detect.json .engram/.engram_extract.json .engram/.engram_ast.json .engram/.engram_semantic.json .engram/.engram_analysis.json .engram/.engram_labels.json
+rm -f .engram/needs_update 2>/dev/null || true
 ```
 
 Tell the user (omit the obsidian line unless --obsidian was given):
@@ -678,7 +678,7 @@ const { detectIncremental } = require('engram');
 const result = detectIncremental('INPUT_PATH');
 const newTotal = result.new_total || 0;
 console.log(JSON.stringify(result, null, 2));
-fs.writeFileSync('.engram_incremental.json', JSON.stringify(result));
+fs.writeFileSync('.engram/.engram_incremental.json', JSON.stringify(result));
 if (newTotal === 0) {
     console.log('No files changed since last run. Nothing to update.');
     process.exit(0);
@@ -694,7 +694,7 @@ node -e "
 const fs = require('fs');
 const path = require('path');
 
-const result = fs.existsSync('.engram_incremental.json') ? JSON.parse(fs.readFileSync('.engram_incremental.json', 'utf-8')) : {};
+const result = fs.existsSync('.engram/.engram_incremental.json') ? JSON.parse(fs.readFileSync('.engram/.engram_incremental.json', 'utf-8')) : {};
 const codeExts = new Set(['.py','.ts','.js','.go','.rs','.java','.cpp','.c','.rb','.swift','.kt','.cs','.scala','.php','.cc','.cxx','.hpp','.h','.kts','.lua','.toc']);
 const newFiles = result.new_files || {};
 const allChanged = Object.values(newFiles).flat();
@@ -715,9 +715,9 @@ node -e "
 const fs = require('fs');
 const { augmentDetectionWithTranscripts } = require('engram');
 
-const detect = JSON.parse(fs.readFileSync('.engram_incremental.json', 'utf-8'));
-const analysis = fs.existsSync('.engram_analysis.json')
-  ? JSON.parse(fs.readFileSync('.engram_analysis.json', 'utf-8'))
+const detect = JSON.parse(fs.readFileSync('.engram/.engram_incremental.json', 'utf-8'));
+const analysis = fs.existsSync('.engram/.engram_analysis.json')
+  ? JSON.parse(fs.readFileSync('.engram/.engram_analysis.json', 'utf-8'))
   : null;
 
 const { detection: semanticDetect, transcriptPaths } = await augmentDetectionWithTranscripts(detect, {
@@ -726,8 +726,8 @@ const { detection: semanticDetect, transcriptPaths } = await augmentDetectionWit
   incremental: true,
 });
 
-fs.writeFileSync('.engram_incremental_semantic.json', JSON.stringify(semanticDetect, null, 2));
-fs.writeFileSync('.engram_transcripts.json', JSON.stringify(transcriptPaths, null, 2));
+fs.writeFileSync('.engram/.engram_incremental_semantic.json', JSON.stringify(semanticDetect, null, 2));
+fs.writeFileSync('.engram/.engram_transcripts.json', JSON.stringify(transcriptPaths, null, 2));
 console.log(\`Transcribed \${transcriptPaths.length} video file(s) -> treating as docs\`);
 )().catch((error) => {
   console.error(error instanceof Error ? error.message : String(error));
@@ -736,7 +736,7 @@ console.log(\`Transcribed \${transcriptPaths.length} video file(s) -> treating a
 "
 ```
 
-When re-running Step 3B in update mode, use `.engram_incremental_semantic.json` instead of `.engram_detect_semantic.json`.
+When re-running Step 3B in update mode, use `.engram/.engram_incremental_semantic.json` instead of `.engram/.engram_detect_semantic.json`.
 
 Then:
 
@@ -753,7 +753,7 @@ for (const n of existingData.nodes) { const {id, ...a} = n; GExisting.mergeNode(
 for (const l of existingData.links) { const {source, target, ...a} = l; if (GExisting.hasNode(source) && GExisting.hasNode(target)) try { GExisting.mergeEdge(source, target, a); } catch {} }
 
 // Load new extraction
-const newExtraction = JSON.parse(fs.readFileSync('.engram_extract.json', 'utf-8'));
+const newExtraction = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
 const GNew = buildFromJson(newExtraction);
 
 // Merge: new nodes/edges into existing graph
@@ -773,8 +773,8 @@ const fs = require('fs');
 const Graph = require('graphology');
 const { graphDiff, buildFromJson } = require('engram');
 
-const oldData = fs.existsSync('.engram_old.json') ? JSON.parse(fs.readFileSync('.engram_old.json', 'utf-8')) : null;
-const newExtract = JSON.parse(fs.readFileSync('.engram_extract.json', 'utf-8'));
+const oldData = fs.existsSync('.engram/.engram_old.json') ? JSON.parse(fs.readFileSync('.engram/.engram_old.json', 'utf-8')) : null;
+const newExtract = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
 const GNew = buildFromJson(newExtract);
 
 if (oldData) {
@@ -793,8 +793,8 @@ if (oldData) {
 "
 ```
 
-Before the merge step, save the old graph: `cp .engram/graph.json .engram_old.json`
-Clean up after: `rm -f .engram_old.json`
+Before the merge step, save the old graph: `cp .engram/graph.json .engram/.engram_old.json`
+Clean up after: `rm -f .engram/.engram_old.json`
 
 ---
 
@@ -836,7 +836,7 @@ const analysis = {
     gods,
     surprises,
 };
-fs.writeFileSync('.engram_analysis.json', JSON.stringify(analysis, null, 2));
+fs.writeFileSync('.engram/.engram_analysis.json', JSON.stringify(analysis, null, 2));
 console.log(\`Re-clustered: ${communities.size} communities\`);
 "
 ```
@@ -1210,3 +1210,10 @@ engram claude uninstall  # remove the section
 - Always show token cost in the report.
 - Never hide cohesion scores behind symbols - show the raw number.
 - Never run HTML viz on a graph with more than 5,000 nodes without warning the user.
+
+## Lifecycle State
+
+- Runtime state lives under `.engram/`; do not create legacy visible state directories.
+- Use `.engram/wiki/index.md` first when present, then `.engram/GRAPH_REPORT.md`, before searching raw files.
+- If `.engram/needs_update` exists or `.engram/branch.json` has `"stale": true`, tell the user the graph is stale and run the platform engram command with `--update` before relying on semantic results.
+- Git hooks may mark stale state after branch switches, merges, and rewrites. Never delete `.engram/` automatically; use `engram state prune` only as a non-destructive cleanup preview.
