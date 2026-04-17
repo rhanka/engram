@@ -32,6 +32,7 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 /engram query "<question>" --budget 1500            # cap answer at N tokens
 /engram summary --graph .engram/graph.json        # compact first-hop orientation before deep traversal
 /engram review-delta --files src/auth.ts --graph .engram/graph.json  # review impact for changed files
+/engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json  # advisory commit grouping
 /engram path "AuthModule" "Database"                # shortest path between two concepts
 /engram explain "SwinTransformer"                   # plain-language explanation of a node
 ```
@@ -512,6 +513,7 @@ Before deep traversal, run the compact first-hop summary and use it to choose th
 
 ```bash
 engram summary --graph .engram/graph.json
+engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json
 ```
 
 Load `.engram/graph.json`, then:
@@ -865,3 +867,5 @@ engram claude uninstall  # remove the section
 - Use `.engram/wiki/index.md` first when present, then `.engram/GRAPH_REPORT.md`, before searching raw files.
 - If `.engram/needs_update` exists or `.engram/branch.json` has `"stale": true`, tell the user the graph is stale and run the platform engram command with `--update` before relying on semantic results.
 - Git hooks may mark stale state after branch switches, merges, and rewrites. Never delete `.engram/` automatically; use `engram state prune` only as a non-destructive cleanup preview.
+
+Commit recommendation workflow: `engram recommend-commits` is advisory-only. It may suggest groups and commit messages, but the user remains the actor; do not auto-stage, auto-commit, or mutate branches.

@@ -176,6 +176,7 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 /engram query "アテンションとオプティマイザを結ぶものは？" --budget 1500  # N トークンで上限設定
 /engram summary --graph .engram/graph.json        # 深い traversal の前に compact first-hop orientation を取得
 /engram review-delta --files src/auth.ts --graph .engram/graph.json  # 変更ファイルの review impact
+/engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json  # advisory-only のコミット分割提案
 /engram path "DigestAuth" "Response"
 /engram explain "SwinTransformer"
 
@@ -192,6 +193,7 @@ engram hook install
 engram hook uninstall
 engram hook status
 engram state status            # .engram/worktree.json + branch.json を確認
+engram recommend-commits          # 現在の Git 変更から advisory-only のコミット分割を提案
 engram state prune             # 非破壊の stale-state クリーンアップ計画を表示
 
 # 常時有効のアシスタント指示 - プラットフォーム固有
@@ -220,6 +222,7 @@ engram query "認証フローを表示" --dfs
 engram query "CfgNode とは？" --budget 500
 engram summary --graph .engram/graph.json
 engram review-delta --files src/auth.ts,src/session.ts --graph .engram/graph.json
+engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json
 engram query "..." --graph path/to/graph.json
 ```
 

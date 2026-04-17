@@ -165,6 +165,7 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 /engram query "what connects attention to the optimizer?" --budget 1500  # 把预算限制在 N tokens
 /engram summary --graph .engram/graph.json        # 深度遍历前的紧凑 first-hop 概览
 /engram review-delta --files src/auth.ts --graph .engram/graph.json  # 变更文件的 review impact
+/engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json  # advisory-only 提交分组建议
 /engram path "DigestAuth" "Response"
 /engram explain "SwinTransformer"
 
@@ -181,6 +182,7 @@ engram hook install
 engram hook uninstall
 engram hook status
 engram state status            # 查看 .engram/worktree.json + branch.json
+engram recommend-commits          # 基于当前 Git 变更给出 advisory-only 提交分组
 engram state prune             # 打印非破坏性的 stale-state 清理计划
 
 # 常驻助手规则 - 按平台区分
