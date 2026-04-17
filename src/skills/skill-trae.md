@@ -31,6 +31,7 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 /engram query "<question>" --dfs                    # DFS - trace a specific path
 /engram query "<question>" --budget 1500            # cap answer at N tokens
 /engram summary --graph .engram/graph.json        # compact first-hop orientation before deep traversal
+/engram review-delta --files src/auth.ts --graph .engram/graph.json  # review impact for changed files
 /engram path "AuthModule" "Database"                # shortest path between two concepts
 /engram explain "SwinTransformer"                   # plain-language explanation of a node
 ```

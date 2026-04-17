@@ -226,6 +226,7 @@ In Codex, replace the leading `/` in the examples below with `$`. Gemini CLI, Gi
 /engram query "what connects attention to the optimizer?" --dfs   # trace a specific path
 /engram query "what connects attention to the optimizer?" --budget 1500  # cap at N tokens
 /engram summary --graph .engram/graph.json        # compact first-hop orientation before deep traversal
+/engram review-delta --files src/auth.ts --graph .engram/graph.json  # review impact for changed files
 /engram path "DigestAuth" "Response"
 /engram explain "SwinTransformer"
 
@@ -269,6 +270,7 @@ engram query "what connects attention to the optimizer?"
 engram query "show the auth flow" --dfs
 engram query "what is CfgNode?" --budget 500
 engram summary --graph .engram/graph.json
+engram review-delta --files src/auth.ts,src/session.ts --graph .engram/graph.json
 engram query "..." --graph path/to/graph.json
 ```
 
