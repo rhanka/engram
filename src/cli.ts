@@ -127,6 +127,7 @@ This project has a engram knowledge graph at .engram/.
 Rules:
 - Before answering architecture or codebase questions, read .engram/GRAPH_REPORT.md for god nodes and community structure
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
+- If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current
 `;
 
@@ -137,6 +138,7 @@ This project has a engram knowledge graph at .engram/.
 Rules:
 - Before answering architecture or codebase questions, read .engram/GRAPH_REPORT.md for god nodes and community structure
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
+- If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - In Gemini CLI, the reliable explicit custom command is \`/engram ...\`
 - If the user asks to build, update, query, path, or explain the graph, use the installed \`/engram\` custom command or the configured \`engram\` MCP server instead of ad-hoc file traversal
 - After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current
@@ -185,6 +187,7 @@ This project has a engram knowledge graph at .engram/.
 
 - Before answering architecture or codebase questions, read .engram/GRAPH_REPORT.md for god nodes and community structure
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
+- If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current
 `;
 
@@ -388,6 +391,7 @@ export function getAgentsMdSection(platformName: string): string {
     "Rules:",
     "- Before answering architecture or codebase questions, read .engram/GRAPH_REPORT.md for god nodes and community structure",
     "- If .engram/wiki/index.md exists, navigate it instead of reading raw files",
+    "- If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run the engram skill with --update when appropriate",
     "- If the user asks to build, update, query, path, or explain the graph, use the installed `engram` skill instead of ad-hoc file traversal",
     "- After modifying code files in this session, run `npx engram hook-rebuild` to keep the graph current",
   ];

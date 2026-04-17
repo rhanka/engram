@@ -203,5 +203,12 @@ When you finish, give the user:
 - the runtime proof (`typescript`)
 - the key output files that were produced or reused
 
+## Lifecycle State
+
+- Runtime state lives under `.engram/`; do not create legacy visible state directories.
+- Use `.engram/wiki/index.md` first when present, then `.engram/GRAPH_REPORT.md`, before searching raw files.
+- If `.engram/needs_update` exists or `.engram/branch.json` has `"stale": true`, tell the user the graph is stale and run the platform engram command with `--update` before relying on semantic results.
+- Git hooks may mark stale state after branch switches, merges, and rewrites. Never delete `.engram/` automatically; use `engram state prune` only as a non-destructive cleanup preview.
+
 The user's raw `/engram ...` arguments are appended below this prompt.
 '''

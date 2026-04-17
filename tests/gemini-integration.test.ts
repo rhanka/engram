@@ -62,6 +62,8 @@ describe("Gemini integration contract", () => {
     expect(skill).toContain("skill-runtime");
     expect(skill).toContain("prepare-semantic-detect");
     expect(skill).toContain("files.video");
+    expect(skill).toContain(".engram/branch.json");
+    expect(skill).not.toContain(".engram");
     expect(skill).not.toContain("python3 -m engram");
 
     expect(readme).toContain("Gemini CLI");
