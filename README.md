@@ -41,6 +41,8 @@ In Codex, `$engram` is a skill trigger, not a Bash subcommand like `engram .`. A
 
 `.engram/` is local runtime state. It is gitignored by default and should not be committed unless you intentionally publish worked examples or exported artifacts elsewhere.
 
+`engram recommend-commits` is advisory-only: it suggests groups and messages from Git changes plus graph impact, but it never stages files, creates commits, or mutates branches.
+
 Add a `.engramignore` file to exclude folders you don't want in the graph:
 
 ```
@@ -227,6 +229,7 @@ In Codex, replace the leading `/` in the examples below with `$`. Gemini CLI, Gi
 /engram query "what connects attention to the optimizer?" --budget 1500  # cap at N tokens
 /engram summary --graph .engram/graph.json        # compact first-hop orientation before deep traversal
 /engram review-delta --files src/auth.ts --graph .engram/graph.json  # review impact for changed files
+/engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json  # advisory commit grouping
 /engram path "DigestAuth" "Response"
 /engram explain "SwinTransformer"
 
@@ -244,6 +247,7 @@ engram hook uninstall
 engram hook status
 engram state status            # inspect .engram/worktree.json + branch.json
 engram state prune             # print a non-destructive stale-state cleanup plan
+engram recommend-commits          # advisory-only commit grouping from current Git changes
 
 # always-on assistant instructions - platform-specific
 engram claude install            # CLAUDE.md + PreToolUse hook (Claude Code)
@@ -271,6 +275,7 @@ engram query "show the auth flow" --dfs
 engram query "what is CfgNode?" --budget 500
 engram summary --graph .engram/graph.json
 engram review-delta --files src/auth.ts,src/session.ts --graph .engram/graph.json
+engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json
 engram query "..." --graph path/to/graph.json
 ```
 
