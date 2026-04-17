@@ -35,6 +35,7 @@ $engram query "<question>" --dfs                    # DFS - trace one chain
 $engram query "<question>" --budget 1500            # cap answer at N tokens
 $engram summary --graph .engram/graph.json        # compact first-hop orientation before deep traversal
 $engram review-delta --files src/auth.ts --graph .engram/graph.json  # review impact for changed files
+$engram review-analysis --files src/auth.ts --graph .engram/graph.json  # blast radius + review views
 $engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json  # advisory commit grouping
 $engram path "AuthModule" "Database"                # shortest path between concepts
 $engram explain "SwinTransformer"                   # explain one node and its neighbors
@@ -519,6 +520,8 @@ Use the public TypeScript CLI:
 ```bash
 engram summary --graph .engram/graph.json
 engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json
+engram review-analysis --files src/auth.ts --graph .engram/graph.json
+engram review-eval --cases .engram/review-cases.json --graph .engram/graph.json
 engram query "QUESTION" --graph .engram/graph.json
 engram query "QUESTION" --dfs --graph .engram/graph.json
 engram query "QUESTION" --budget 1500 --graph .engram/graph.json
@@ -592,3 +595,5 @@ Behavior:
 - Git hooks may mark stale state after branch switches, merges, and rewrites. Never delete `.engram/` automatically; use `engram state prune` only as a non-destructive cleanup preview.
 
 Commit recommendation workflow: `engram recommend-commits` is advisory-only. It may suggest groups and commit messages, but the user remains the actor; do not auto-stage, auto-commit, or mutate branches.
+
+Review analysis workflow: `engram review-analysis` adds blast radius, bridge nodes, test-gap hints, impacted communities, and multimodal/doc safety. `engram review-eval` is the deterministic evaluation harness for token savings, impacted-file recall, review summary precision, and multimodal regression safety.

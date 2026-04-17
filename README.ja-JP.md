@@ -39,6 +39,10 @@ $engram .                        # Codex
 
 `.engram/` はローカルの runtime state です。デフォルトで gitignore され、worked examples やエクスポート済み artifact として意図的に公開する場合を除き、コミットしないでください。
 
+`engram recommend-commits` は advisory-only です。Git 変更とグラフ影響から分割案とコミットメッセージを提案しますが、stage、commit、ブランチ変更は行いません。
+
+`engram review-analysis` は review 向けに blast radius、bridge nodes、test-gap hints、impacted communities、multimodal/doc regression safety を追加します。`engram review-eval` は JSON cases から token savings、impacted-file recall、review summary precision、multimodal regression safety を測定します。
+
 グラフに含めたくないフォルダを除外するには `.engramignore` ファイルを追加します：
 
 ```
@@ -176,6 +180,7 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 /engram query "アテンションとオプティマイザを結ぶものは？" --budget 1500  # N トークンで上限設定
 /engram summary --graph .engram/graph.json        # 深い traversal の前に compact first-hop orientation を取得
 /engram review-delta --files src/auth.ts --graph .engram/graph.json  # 変更ファイルの review impact
+/engram review-analysis --files src/auth.ts --graph .engram/graph.json  # blast radius + review ビュー
 /engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json  # advisory-only のコミット分割提案
 /engram path "DigestAuth" "Response"
 /engram explain "SwinTransformer"
@@ -222,6 +227,8 @@ engram query "認証フローを表示" --dfs
 engram query "CfgNode とは？" --budget 500
 engram summary --graph .engram/graph.json
 engram review-delta --files src/auth.ts,src/session.ts --graph .engram/graph.json
+engram review-analysis --files src/auth.ts --graph .engram/graph.json
+engram review-eval --cases .engram/review-cases.json --graph .engram/graph.json
 engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json
 engram query "..." --graph path/to/graph.json
 ```
