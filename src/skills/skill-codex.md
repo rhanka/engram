@@ -34,6 +34,7 @@ $engram query "<question>"                          # BFS traversal - broad cont
 $engram query "<question>" --dfs                    # DFS - trace one chain
 $engram query "<question>" --budget 1500            # cap answer at N tokens
 $engram summary --graph .engram/graph.json        # compact first-hop orientation before deep traversal
+$engram review-delta --files src/auth.ts --graph .engram/graph.json  # review impact for changed files
 $engram path "AuthModule" "Database"                # shortest path between concepts
 $engram explain "SwinTransformer"                   # explain one node and its neighbors
 ```
