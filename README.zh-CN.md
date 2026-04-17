@@ -2,13 +2,25 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja-JP.md)
 
-[![TypeScript CI](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml/badge.svg?branch=v3)](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml)
+[![TypeScript CI](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml/badge.svg?branch=v3-typescript)](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml)
 
 **一个面向 AI 编码助手的技能。** 在 Claude Code、Gemini CLI、GitHub Copilot CLI、Aider、OpenCode、OpenClaw、Factory Droid 或 Trae 中输入 `/engram`，在 Codex 中输入 `$engram`，它会读取你的文件、构建知识图谱，并把原本不明显的结构关系还给你。更快理解代码库，找到架构决策背后的“为什么”。
 
 这个仓库是原始 Engram 项目的受维护 TypeScript 版本。产品方向、工作流和最初实现来自 [Safi Shamsi](https://github.com/safishamsi/graphify) 的原始项目，这里保留了同样的知识图谱与 assistant-skill 交互模型。
 
 engram 是多模态的，而且这个 TypeScript 端口正按 upstream `v3` 的发布节奏逐版追平。当前 TS runtime 已经覆盖代码、Markdown、PDF、Office 文档、截图、图表和其他图片。本分支还补上了本地音频/视频检测，以及基于 `yt-dlp` + `ffmpeg` + `sherpa-onnx-node` 的转录路径；这些 transcript 现在也会并入同一条语义抽取流水线。代码 AST 侧通过 tree-sitter 支持 20 种语言（Python、JS、TS、Go、Rust、Java、C、C++、Ruby、C#、Kotlin、Scala、PHP、Swift、Lua、Zig、PowerShell、Elixir、Objective-C、Julia）。
+
+## 分支模型
+
+- `v3-typescript` 是当前默认分支和受维护的 TypeScript 产品分支。
+- `v3` 保留为原始 Python Engram 的 upstream mirror / 对齐分支。
+- 追平工作按版本记录，方便明确 TypeScript 端口与 upstream 的差异。
+
+## 对齐与分叉
+
+- 原始 Engram 仍是产品血统和功能对齐目标。
+- TypeScript 端口会在 npm 发布、本地运行时状态、MCP / 安装面、git worktree 生命周期等方面提供 TS-native 增强。
+- `code-review-graph` 只作为未来 review-mode 的参考来源，不是主血统。
 
 > Andrej Karpathy 会维护一个 `/raw` 文件夹，把论文、推文、截图和笔记都丢进去。engram 就是在解决这类问题 —— 相比直接读取原始文件，每次查询的 token 消耗可降低 **71.5 倍**，结果还能跨会话持久保存，并且会明确区分哪些内容是实际发现的，哪些只是合理推断。
 
@@ -24,6 +36,8 @@ $engram .                        # Codex
 ├── graph.json       持久化图谱：数周后仍可查询，无需重新读原始文件
 └── cache/           SHA256 缓存：重复运行时只处理变更过的文件
 ```
+
+`.engram/` 是本地运行时状态，默认会被 git 忽略。除非你明确要发布 worked examples 或导出的 artifact，否则不要把它提交进仓库。
 
 ## 工作原理
 
@@ -116,7 +130,7 @@ $engram .                        # Codex
 
 ```bash
 mkdir -p ~/.claude/skills/engram
-curl -fsSL https://raw.githubusercontent.com/rhanka/engram/v3/src/skills/skill.md \
+curl -fsSL https://raw.githubusercontent.com/rhanka/engram/v3-typescript/src/skills/skill.md \
   > ~/.claude/skills/engram/SKILL.md
 ```
 
@@ -160,10 +174,12 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 /engram ./raw --neo4j-push bolt://localhost:7687    # 直接推送到运行中的 Neo4j
 /engram ./raw --mcp              # 启动 MCP stdio server
 
-# git hooks - 跨平台，在 commit 和切分支后重建图谱
+# git hooks - 跨平台，先标记 stale，再在 git 生命周期事件后尝试轻量重建
 engram hook install
 engram hook uninstall
 engram hook status
+engram state status            # 查看 .engram/worktree.json + branch.json
+engram state prune             # 打印非破坏性的 stale-state 清理计划
 
 # 常驻助手规则 - 按平台区分
 engram claude install            # CLAUDE.md + PreToolUse hook（Claude Code）
@@ -217,7 +233,7 @@ engram trae-cn uninstall
 
 **自动同步**（`--watch`）—— 在后台终端里跑着，代码库一变化，图谱就会跟着更新。代码文件保存会立刻触发重建（只走 AST，不用 LLM）；文档/图片变更则会提醒你跑 `--update` 进行 LLM 再提取。
 
-**Git hooks**（`engram hook install`）—— 安装 `post-commit` 和 `post-checkout` hook。每次 commit 后、每次切分支后都会自动重建图谱，不需要额外开一个后台进程。
+**Git hooks**（`engram hook install`）—— 安装兼容 worktree 的 `post-commit`、`post-checkout`、`post-merge` 和 `post-rewrite` hook。hook 会先把 `.engram/` 标记为 stale，更新 branch/worktree 元数据，然后在安全且成本低时尝试非阻塞的 code-only rebuild。hook 失败不会阻塞 Git 操作。用 `engram state status` 查看生命周期元数据，用 `engram state prune` 预览 stale 清理计划。
 
 **Wiki**（`--wiki`）—— 为每个 community 和 god node 生成类似维基百科的 Markdown 文章，并提供 `index.md` 作为入口。任何 agent 只要读 `index.md`，就能通过普通文件导航整个知识库，而不必直接解析 JSON。
 
