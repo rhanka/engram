@@ -147,6 +147,7 @@ This project has a engram knowledge graph at .engram/.
 Rules:
 - Before answering architecture or codebase questions, read .engram/GRAPH_REPORT.md for god nodes and community structure
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
+- If .engram/graph.json is missing but .engram/graph.json exists, run \`engram migrate-state --dry-run\` first; if tracked legacy artifacts are reported, ask before using the recommended \`git mv -f .engram .engram\` and commit message
 - If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - Before deep graph traversal, prefer \`engram summary --graph .engram/graph.json\` for compact first-hop orientation
 - For review impact on changed files, use \`engram review-delta --graph .engram/graph.json\` instead of generic traversal
@@ -160,6 +161,7 @@ This project has a engram knowledge graph at .engram/.
 Rules:
 - Before answering architecture or codebase questions, read .engram/GRAPH_REPORT.md for god nodes and community structure
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
+- If .engram/graph.json is missing but .engram/graph.json exists, run \`engram migrate-state --dry-run\` first; if tracked legacy artifacts are reported, ask before using the recommended \`git mv -f .engram .engram\` and commit message
 - If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - In Gemini CLI, the reliable explicit custom command is \`/engram ...\`
 - If the user asks to build, update, query, path, or explain the graph, use the installed \`/engram\` custom command or the configured \`engram\` MCP server instead of ad-hoc file traversal
@@ -290,6 +292,7 @@ This project has a engram knowledge graph at .engram/.
 
 - Before answering architecture or codebase questions, read .engram/GRAPH_REPORT.md for god nodes and community structure
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
+- If .engram/graph.json is missing but .engram/graph.json exists, run \`engram migrate-state --dry-run\` first; if tracked legacy artifacts are reported, ask before using the recommended \`git mv -f .engram .engram\` and commit message
 - If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current
 `;
@@ -494,6 +497,7 @@ export function getAgentsMdSection(platformName: string): string {
     "Rules:",
     "- Before answering architecture or codebase questions, read .engram/GRAPH_REPORT.md for god nodes and community structure",
     "- If .engram/wiki/index.md exists, navigate it instead of reading raw files",
+    "- If .engram/graph.json is missing but .engram/graph.json exists, run `engram migrate-state --dry-run` first; if tracked legacy artifacts are reported, ask before using the recommended `git mv -f .engram .engram` and commit message",
     "- If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run the engram skill with --update when appropriate",
     "- If the user asks to build, update, query, path, or explain the graph, use the installed `engram` skill instead of ad-hoc file traversal",
     "- Before deep graph traversal, prefer `engram summary --graph .engram/graph.json` for compact first-hop orientation",
@@ -987,6 +991,7 @@ export function getPlatformsToCheck(argv: string[]): string[] {
 
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
+    if (!token) continue;
     if (token in PLATFORM_CONFIG) {
       add(token);
       continue;
@@ -1020,6 +1025,7 @@ export async function main(): Promise<void> {
   // Only warn for the platform(s) relevant to the current command.
   for (const platformName of getPlatformsToCheck(process.argv.slice(2))) {
     const cfg = PLATFORM_CONFIG[platformName];
+    if (!cfg) continue;
     checkSkillVersion(join(homedir(), cfg.skill_dst));
   }
 
@@ -1081,6 +1087,23 @@ export async function main(): Promise<void> {
       agentsUninstall(".", cmd);
     });
   }
+
+  program
+    .command("migrate-state")
+    .description("Migrate legacy .engram state into .engram")
+    .option("--root <path>", "Workspace root", ".")
+    .option("--dry-run", "Print the migration plan without writing files")
+    .option("--force", "Overwrite existing files under .engram")
+    .option("--json", "Print JSON output")
+    .action(async (opts) => {
+      const { migrateEngramOut, migrationResultToText } = await import("./migrate-state.js");
+      const result = migrateEngramOut({ root: opts.root, dryRun: opts.dryRun, force: opts.force });
+      if (opts.json) {
+        console.log(JSON.stringify(result, null, 2));
+      } else {
+        console.log(migrationResultToText(result));
+      }
+    });
 
   // Hook management
   const hook = program.command("hook").description("Git hook management");

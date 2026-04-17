@@ -41,6 +41,8 @@ In Codex, `$engram` is a skill trigger, not a Bash subcommand like `engram .`. A
 
 `.engram/` is local runtime state. It is gitignored by default and should not be committed unless you intentionally publish worked examples or exported artifacts elsewhere.
 
+If an older repo still has `.engram/`, run `engram migrate-state --dry-run` first. The migration copies local state into `.engram/` without deleting the legacy folder; when `.engram` is tracked, the command prints the `git mv -f .engram .engram` + commit message to review before you mutate Git history.
+
 `engram recommend-commits` is advisory-only: it suggests groups and messages from Git changes plus graph impact, but it never stages files, creates commits, or mutates branches.
 
 `engram review-analysis` adds review-specific views for blast radius, bridge nodes, test-gap hints, impacted communities, and multimodal/doc regression safety. `engram review-eval` measures token savings versus naive file reads, impacted-file recall, review summary precision, and multimodal regression safety from JSON cases.
@@ -251,6 +253,7 @@ engram hook uninstall
 engram hook status
 engram state status            # inspect .engram/worktree.json + branch.json
 engram state prune             # print a non-destructive stale-state cleanup plan
+engram migrate-state --dry-run # plan .engram -> .engram migration and git mv advice
 engram recommend-commits          # advisory-only commit grouping from current Git changes
 
 # always-on assistant instructions - platform-specific

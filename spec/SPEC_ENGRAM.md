@@ -8,6 +8,7 @@
 - Upstream alignment branch: v3, mirroring upstream Python Engram v3
 - Runtime state root: .engram/
 - Legacy read fallback: .engram/graph.json is still accepted for compatibility, but new writes target .engram/
+- Legacy migration: engram migrate-state plans/copies .engram/ into .engram/ and advises git mv for tracked artifacts
 
 This document describes the implemented TypeScript product state after the evolution lots. It is not a proposal document and does not describe the upstream Python runtime except where branch alignment matters.
 
@@ -62,6 +63,9 @@ Legacy compatibility:
 
 - .engram/graph.json remains a read fallback for implicit graph consumers during the compatibility window.
 - .engram/ is not the current write target.
+- engram migrate-state --dry-run prints a non-destructive migration plan and git advice.
+- engram migrate-state copies legacy local state into .engram/ without deleting .engram/.
+- If .engram/ is tracked in a committed repo, the migration advice recommends reviewing git mv -f .engram .engram and a commit message before mutating Git history.
 
 ## Core Build Pipeline
 
@@ -90,6 +94,7 @@ Build and maintain:
 - engram <path> --watch
 - engram hook install/status/uninstall
 - engram state status/prune
+- engram migrate-state --dry-run/--force
 
 Query and inspect:
 

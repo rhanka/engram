@@ -27,6 +27,7 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 /engram add <url>                                   # fetch URL, save to ./raw, update graph
 /engram add <url> --author "Name"                   # tag who wrote it
 /engram add <url> --contributor "Name"              # tag who added it to the corpus
+/engram migrate-state --dry-run                    # plan .engram -> .engram migration
 /engram query "<question>"                          # BFS traversal - broad context
 /engram query "<question>" --dfs                    # DFS - trace a specific path
 /engram query "<question>" --budget 1500            # cap answer at N tokens
@@ -1227,6 +1228,7 @@ engram claude uninstall  # remove the section
 ## Lifecycle State
 
 - Runtime state lives under `.engram/`; do not create legacy visible state directories.
+- If `.engram/graph.json` is missing but legacy `.engram/graph.json` exists, run `engram migrate-state --dry-run` first. If it reports tracked legacy artifacts, ask before using the recommended `git mv -f .engram .engram` and commit message; do not auto-stage or auto-commit.
 - Use `.engram/wiki/index.md` first when present, then `.engram/GRAPH_REPORT.md`, before searching raw files.
 - If `.engram/needs_update` exists or `.engram/branch.json` has `"stale": true`, tell the user the graph is stale and run the platform engram command with `--update` before relying on semantic results.
 - Git hooks may mark stale state after branch switches, merges, and rewrites. Never delete `.engram/` automatically; use `engram state prune` only as a non-destructive cleanup preview.
