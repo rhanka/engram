@@ -20,7 +20,7 @@ engram 是多模态的，而且这个 TypeScript 端口正按 upstream `v3` 的�
 
 - 原始 Engram 仍是产品血统和功能对齐目标。
 - TypeScript 端口会在 npm 发布、本地运行时状态、MCP / 安装面、git worktree 生命周期等方面提供 TS-native 增强。
-- `code-review-graph` 只作为未来 review-mode 的参考来源，不是主血统。
+- `code-review-graph` 作为 review-mode 术语和评估思路的参考来源，不是主血统。
 
 > Andrej Karpathy 会维护一个 `/raw` 文件夹，把论文、推文、截图和笔记都丢进去。engram 就是在解决这类问题 —— 相比直接读取原始文件，每次查询的 token 消耗可降低 **71.5 倍**，结果还能跨会话持久保存，并且会明确区分哪些内容是实际发现的，哪些只是合理推断。
 
