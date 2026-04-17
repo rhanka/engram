@@ -58,6 +58,7 @@ engram 把确定性的结构提取和模型驱动的语义提取组合在一起�
 ```bash
 npm install -g engram
 engram install
+安装命令现在会在写文件前打印 mutation preview，列出将被修改的 assistant instruction 文件以及 hook/MCP 配置。
 ```
 
 > npm 包当前暂时叫 `engram`，因为 `engram` 这个名字还在回收中。CLI 命令和 skill 命令仍然都是 `engram`。

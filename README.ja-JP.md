@@ -70,6 +70,7 @@ engram は決定論的な構造抽出とモデル駆動の意味抽出を組み�
 ```bash
 npm install -g engram
 engram install
+インストールコマンドはファイルを書き込む前に mutation preview を表示し、変更対象の assistant instruction ファイルと hook/MCP 設定を明示します。
 ```
 
 > npm パッケージは `engram` の名前が再取得されるまでの間、一時的に `engram` となっています。CLI とスキルコマンドは依然として `engram` です。
