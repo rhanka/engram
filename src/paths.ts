@@ -1,13 +1,15 @@
 /**
  * Central path contract for engram-owned workspace state.
  *
- * The current public default remains .engram/. The next migration can
- * switch this module to .engram/ without rediscovering hardcoded joins.
+ * The public default is now .engram/. Legacy .engram/ paths are kept
+ * as read fallbacks for one compatibility window.
  */
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 export const DEFAULT_ENGRAM_STATE_DIR = ".engram";
-export const NEXT_ENGRAM_STATE_DIR = ".engram";
+export const LEGACY_ENGRAM_STATE_DIR = ".engram";
+export const NEXT_ENGRAM_STATE_DIR = DEFAULT_ENGRAM_STATE_DIR;
 
 export interface EngramPathOptions {
   /** Workspace root. Defaults to the current process directory. */
@@ -121,6 +123,25 @@ export function resolveEngramPaths(options: EngramPathOptions = {}): EngramPaths
 
 export function defaultGraphPath(root?: string): string {
   return resolveEngramPaths({ root }).graph;
+}
+
+export function legacyGraphPath(root?: string): string {
+  return resolveEngramPaths({ root, stateDir: LEGACY_ENGRAM_STATE_DIR }).graph;
+}
+
+/**
+ * Resolve a graph input path for read operations.
+ *
+ * Explicit user paths are respected. Implicit/default reads prefer .engram,
+ * then fall back to legacy .engram if only the old artifact exists.
+ */
+export function resolveGraphInputPath(graphPath?: string, root?: string): string {
+  if (graphPath) return resolve(graphPath);
+  const current = defaultGraphPath(root);
+  if (existsSync(current)) return current;
+  const legacy = legacyGraphPath(root);
+  if (existsSync(legacy)) return legacy;
+  return current;
 }
 
 export function defaultManifestPath(root?: string): string {

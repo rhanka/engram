@@ -60,7 +60,7 @@ describe("validateGraphPath", () => {
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("accepts valid path inside .engram", () => {
+  it("accepts valid path inside engram state dir", () => {
     mkdirSync(engramOut, { recursive: true });
     writeFileSync(join(engramOut, "graph.json"), "{}");
     const result = validateGraphPath(join(engramOut, "graph.json"), engramOut);
