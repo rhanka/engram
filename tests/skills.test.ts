@@ -48,7 +48,8 @@ describe("skill cache examples", () => {
       expect(content).toContain(".engram/graph.json");
       expect(content).toContain(".engram/branch.json");
       expect(content).toContain("engram state prune");
-      expect(content).not.toContain(".engram");
+      expect(content).toContain("engram migrate-state --dry-run");
+      expect(content).toContain("git mv -f .engram .engram");
     }
   });
 

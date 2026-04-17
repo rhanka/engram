@@ -39,6 +39,8 @@ $engram .                        # Codex
 
 `.engram/` はローカルの runtime state です。デフォルトで gitignore され、worked examples やエクスポート済み artifact として意図的に公開する場合を除き、コミットしないでください。
 
+古いリポジトリに `.engram/` が残っている場合は、まず `engram migrate-state --dry-run` を実行してください。移行はローカル state を `.engram/` にコピーし、旧ディレクトリは削除しません。`.engram` が Git で追跡されている場合は、確認用に `git mv -f .engram .engram` と commit message を表示します。
+
 `engram recommend-commits` は advisory-only です。Git 変更とグラフ影響から分割案とコミットメッセージを提案しますが、stage、commit、ブランチ変更は行いません。
 
 `engram review-analysis` は review 向けに blast radius、bridge nodes、test-gap hints、impacted communities、multimodal/doc regression safety を追加します。`engram review-eval` は JSON cases から token savings、impacted-file recall、review summary precision、multimodal regression safety を測定します。

@@ -48,6 +48,7 @@ Implemented:
 Residual compatibility:
 
 - legacy .engram read fallback exists for one compatibility window.
+- engram migrate-state provides a non-destructive .engram -> .engram migration with git mv advice for tracked artifacts.
 - explicit user paths are respected.
 
 ### 3. Git Hooks And Worktree Lifecycle
@@ -152,7 +153,7 @@ Rejected for this phase. recommend-commits is advisory-only and never stages, co
 
 ## Residual Risks
 
-- Existing users with only .engram/ artifacts rely on the compatibility fallback until they rebuild.
+- Existing users with only .engram/ artifacts can run engram migrate-state --dry-run, then engram migrate-state, or follow the printed git mv plan if those artifacts are intentionally tracked.
 - Optional Tree-sitter grammars may be unavailable for some fixture languages; current rebuilds tolerate known warnings for kotlin, swift, and zig fixtures.
 - Semantic graph quality still depends on assistant extraction quality and cache correctness.
 - Review recall metrics are only meaningful when users maintain representative review-eval cases.
@@ -179,7 +180,7 @@ Known acceptable hook-rebuild warnings:
 | Topic | Current contract |
 |---|---|
 | State root | .engram/ |
-| Legacy path | .engram/ read fallback only |
+| Legacy path | .engram/ read fallback plus engram migrate-state migration |
 | Product branch | v3-typescript |
 | Upstream branch | v3 mirrors Python Engram |
 | Distribution | npm package engram |
