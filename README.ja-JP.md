@@ -174,6 +174,7 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 /engram query "アテンションとオプティマイザを結ぶものは？"
 /engram query "アテンションとオプティマイザを結ぶものは？" --dfs   # 特定のパスをトレース
 /engram query "アテンションとオプティマイザを結ぶものは？" --budget 1500  # N トークンで上限設定
+/engram summary --graph .engram/graph.json        # 深い traversal の前に compact first-hop orientation を取得
 /engram path "DigestAuth" "Response"
 /engram explain "SwinTransformer"
 
@@ -216,6 +217,7 @@ engram trae-cn uninstall
 engram query "アテンションとオプティマイザを結ぶものは？"
 engram query "認証フローを表示" --dfs
 engram query "CfgNode とは？" --budget 500
+engram summary --graph .engram/graph.json
 engram query "..." --graph path/to/graph.json
 ```
 

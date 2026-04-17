@@ -163,6 +163,7 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 /engram query "what connects attention to the optimizer?"
 /engram query "what connects attention to the optimizer?" --dfs   # 追踪一条具体路径
 /engram query "what connects attention to the optimizer?" --budget 1500  # 把预算限制在 N tokens
+/engram summary --graph .engram/graph.json        # 深度遍历前的紧凑 first-hop 概览
 /engram path "DigestAuth" "Response"
 /engram explain "SwinTransformer"
 

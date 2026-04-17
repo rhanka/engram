@@ -33,6 +33,7 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 /engram query "<question>"                          # BFS traversal - broad context
 /engram query "<question>" --dfs                    # DFS - trace a specific path
 /engram query "<question>" --budget 1500            # cap answer at N tokens
+/engram summary --graph .engram/graph.json        # compact first-hop orientation before deep traversal
 /engram path "AuthModule" "Database"                # shortest path between two concepts
 /engram explain "SwinTransformer"                   # plain-language explanation of a node
 ```
@@ -889,6 +890,12 @@ if (!fs.existsSync('.engram/graph.json')) {
 "
 ```
 If it fails, stop and tell the user to run `/engram <path>` first.
+
+Before deep traversal, run the compact first-hop summary and use it to choose the right graph action:
+
+```bash
+engram summary --graph .engram/graph.json
+```
 
 Load `.engram/graph.json`, then:
 
