@@ -8,7 +8,7 @@
 
 这个仓库是原始 Engram 项目的受维护 TypeScript 版本。产品方向、工作流和最初实现来自 [Safi Shamsi](https://github.com/safishamsi/graphify) 的原始项目，这里保留了同样的知识图谱与 assistant-skill 交互模型。
 
-engram 是多模态的，而且这个 TypeScript 端口正按 upstream `v3` 的发布节奏逐版追平。当前 TS runtime 已经覆盖代码、Markdown、PDF、Office 文档、截图、图表和其他图片。本分支还补上了本地音频/视频检测，以及基于 `yt-dlp` + `ffmpeg` + `sherpa-onnx-node` 的转录路径；这些 transcript 现在也会并入同一条语义抽取流水线。代码 AST 侧通过 tree-sitter 支持 20 种语言（Python、JS、TS、Go、Rust、Java、C、C++、Ruby、C#、Kotlin、Scala、PHP、Swift、Lua、Zig、PowerShell、Elixir、Objective-C、Julia）。
+engram 是多模态的，而且这个 TypeScript 端口正按 upstream `v3` 的发布节奏逐版追平。当前 TS runtime 已经覆盖代码、Markdown、PDF、Office 文档、截图、图表和其他图片。本分支还补上了本地音频/视频检测，以及基于 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 的转录路径；这些 transcript 现在也会并入同一条语义抽取流水线。代码 AST 侧通过 tree-sitter 支持 20 种语言（Python、JS、TS、Go、Rust、Java、C、C++、Ruby、C#、Kotlin、Scala、PHP、Swift、Lua、Zig、PowerShell、Elixir、Objective-C、Julia）。
 
 ## 分支模型
 
@@ -16,11 +16,13 @@ engram 是多模态的，而且这个 TypeScript 端口正按 upstream `v3` 的�
 - `v3` 保留为原始 Python Engram 的 upstream mirror / 对齐分支。
 - 追平工作按版本记录，方便明确 TypeScript 端口与 upstream 的差异。
 
-## 对齐与分叉
+## 血统与对齐
 
-- 原始 Engram 仍是产品血统和功能对齐目标。
-- TypeScript 端口会在 npm 发布、本地运行时状态、MCP / 安装面、git worktree 生命周期等方面提供 TS-native 增强。
-- `code-review-graph` 作为 review-mode 术语和评估思路的参考来源，不是主血统。
+| 来源 | 本仓库保留或改造的内容 | 对齐约定 |
+|---|---|---|
+| [Safi Shamsi](https://github.com/safishamsi/graphify) 的原始 Engram | 核心产品思路：文件夹 -> 知识图谱、assistant-skill 工作流、graph/report/html 输出、provenance 标签、社区发现、多模态语料工作流。 | `v3` 镜像 upstream Python Engram；追平工作按版本记录。 |
+| 当前 TypeScript 端口 | npm 包、仓库根目录的 TypeScript runtime、`.engram/` 状态、多助手安装器、MCP surface、git/worktree 生命周期，以及通过 TS 工具链完成的本地音频/视频转录。 | `v3-typescript` 是受维护的默认分支；TS 特有行为会作为有意分叉记录，而不是伪装成 upstream parity。 |
+| `code-review-graph` 参考项目 | 面向 review 的图投影：first-hop summary、review delta、review analysis、review evaluation、install preview，以及 advisory commit grouping 术语。 | 作为 Engram 图上的增量 review surface 采用；Engram 不转向 review-only，不默认采用 SQLite/embeddings，并继续保留多模态支持。 |
 
 > Andrej Karpathy 会维护一个 `/raw` 文件夹，把论文、推文、截图和笔记都丢进去。engram 就是在解决这类问题 —— 相比直接读取原始文件，每次查询的 token 消耗可降低 **71.5 倍**，结果还能跨会话持久保存，并且会明确区分哪些内容是实际发现的，哪些只是合理推断。
 
@@ -47,7 +49,7 @@ $engram .                        # Codex
 
 ## 工作原理
 
-engram 把确定性的结构提取和模型驱动的语义提取组合在一起，中间按需做本地预处理。代码文件先走无 LLM 的 AST 流水线，提取类、函数、导入、调用图、docstring 和 rationale 注释。文档、论文、Office 文件和图片会先被规范化成文本或多模态输入，再交给平台模型驱动的子代理抽取概念、关系和设计动机。本分支还补上了本地音频/视频检测，并通过 TypeScript runtime 调用 `yt-dlp` + `ffmpeg` + `sherpa-onnx-node` 做本地转录；生成出的 transcript 会和其他文档一起进入同一条语义抽取流水线。最终结果会合并到 Graphology 图里，用 Louvain 社区发现做聚类，并导出成可交互 HTML、可查询 JSON 和人类可读的审计报告。
+engram 把确定性的结构提取和模型驱动的语义提取组合在一起，中间按需做本地预处理。代码文件先走无 LLM 的 AST 流水线，提取类、函数、导入、调用图、docstring 和 rationale 注释。文档、论文、Office 文件和图片会先被规范化成文本或多模态输入，再交给平台模型驱动的子代理抽取概念、关系和设计动机。本分支还补上了本地音频/视频检测，并通过 TypeScript runtime 调用 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 做本地转录；生成出的 transcript 会和其他文档一起进入同一条语义抽取流水线。最终结果会合并到 Graphology 图里，用 Louvain 社区发现做聚类，并导出成可交互 HTML、可查询 JSON 和人类可读的审计报告。
 
 **聚类是基于图拓扑完成的，不依赖 embeddings。** Louvain 按边密度发现社区。平台模型抽取出的语义相似边（`semantically_similar_to`，标记为 `INFERRED`）本来就存在于图中，所以会直接影响社区划分。图结构本身就是相似性信号，不需要额外的 embedding 步骤，也不需要向量数据库。
 
@@ -223,7 +225,13 @@ engram trae-cn uninstall
 | Office | `.docx .xlsx` | 先转换成 markdown，再交给当前平台模型做抽取 |
 | 论文 | `.pdf` | 引文挖掘 + 概念提取 |
 | 图片 | `.png .jpg .webp .gif` | 平台多模态视觉 —— 截图、图表、任意语言都可以 |
-| 音频 / 视频 | `.mp4 .mov .webm .mkv .avi .m4v .mp3 .wav .m4a .ogg` | 本地检测；需要时先用 `yt-dlp` 下载音频，再用 `ffmpeg` 规范化并通过 `sherpa-onnx-node` 做本地转录，随后进入和文档相同的语义抽取路径 |
+| 音频 / 视频 | `.mp4 .mov .webm .mkv .avi .m4v .mp3 .wav .m4a .ogg` | 本地检测；需要时先用 `yt-dlp` 下载音频，再用 `ffmpeg` 规范化并通过 `faster-whisper-ts` 做本地转录，随后进入和文档相同的语义抽取路径 |
+
+### 本地音频/视频转录
+
+TypeScript 端口使用已发布的 `faster-whisper-ts` runtime，不调用 Python。默认转录设置刻意与 upstream Python Engram 保持一致：Whisper 模型为 `base`、设备为 CPU、compute type 为 `int8`。如果需要不同的本地 CTranslate2 模型或 runtime target，可以通过 `ENGRAM_WHISPER_MODEL`、`ENGRAM_WHISPER_MODEL_DIR`、`ENGRAM_WHISPER_MODEL_ID`、`ENGRAM_WHISPER_MODEL_REVISION`、`ENGRAM_WHISPER_DEVICE` 和 `ENGRAM_WHISPER_COMPUTE_TYPE` 覆盖。
+
+URL ingestion 仍然通过 `yt-dlp` 完成；本地音频/视频解码由 `faster-whisper-ts` 和系统 `ffmpeg` 处理。生成的 transcript 默认写入 `.engram/transcripts/`，之后会像普通文档一样进入语义抽取流程。
 
 ## 你会得到什么
 
@@ -261,15 +269,15 @@ Token 压缩效果会随着语料规模增大而更明显。6 个文件本来就
 
 ## 隐私
 
-engram 会把文档、论文和图片的内容发送给你所用 AI 编码助手背后的模型 API 来做语义提取 —— 可能是 Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI），或者你当前平台使用的其他提供方。代码文件则完全在本地通过 tree-sitter AST 处理，不会把代码内容发出去。若你启用本分支的音频/视频转录能力，这一步会通过你本机上的 `yt-dlp` + `ffmpeg` + `sherpa-onnx-node` 工具链完成。项目本身没有任何遥测、使用跟踪或分析。网络请求只包括你显式要求 engram 拉取的 URL，以及语义提取阶段调用你平台自己的模型 API，使用的也是你自己的 API key。
+engram 会把文档、论文和图片的内容发送给你所用 AI 编码助手背后的模型 API 来做语义提取 —— 可能是 Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI），或者你当前平台使用的其他提供方。代码文件则完全在本地通过 tree-sitter AST 处理，不会把代码内容发出去。若你启用本分支的音频/视频转录能力，这一步会通过你本机上的 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 工具链完成。项目本身没有任何遥测、使用跟踪或分析。网络请求只包括你显式要求 engram 拉取的 URL，以及语义提取阶段调用你平台自己的模型 API，使用的也是你自己的 API key。
 
 ## 技术栈
 
-Graphology + Louvain（`graphology-communities-louvain`）+ tree-sitter + vis-network，再加上 `pdf-parse`、`mammoth`、`exceljs`、`turndown`，以及本分支中按 upstream 对齐的 `yt-dlp` + `ffmpeg` + `sherpa-onnx-node` 转录路径。语义提取由你当前平台运行的模型完成（Claude Code、Codex、Gemini CLI 或其他已支持客户端）。默认 HTML 输出是纯静态文件，不需要 Neo4j。
+Graphology + Louvain（`graphology-communities-louvain`）+ tree-sitter + vis-network，再加上 `pdf-parse`、`mammoth`、`exceljs`、`turndown`，以及本分支中按 upstream 对齐的 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 转录路径。语义提取由你当前平台运行的模型完成（Claude Code、Codex、Gemini CLI 或其他已支持客户端）。默认 HTML 输出是纯静态文件，不需要 Neo4j。
 
 ## 致谢
 
-本仓库是 [Safi Shamsi](https://github.com/safishamsi/graphify) 原始 Engram 项目的 TypeScript 端口。当前代码库保留了原项目的 assistant-skill 工作流和知识图谱模型，同时把受维护的 runtime 迁移到了仓库根目录的 TypeScript 实现。
+本仓库是 [Safi Shamsi](https://github.com/safishamsi/graphify) 原始 Engram 项目的 TypeScript 端口。部分 review 工作流思路也来自 `code-review-graph` 对比研究，详见 [spec/SPEC_CODE_REVIEW_GRAPH_OPPORUNITY.md](spec/SPEC_CODE_REVIEW_GRAPH_OPPORUNITY.md)。当前受维护产品仍然是 Engram TypeScript：多模态、默认基于文件，并在需要 parity 的地方继续对齐 upstream Engram。
 
 ## 许可证
 
