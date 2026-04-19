@@ -4,23 +4,24 @@
 
 [![TypeScript CI](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml/badge.svg?branch=v3-typescript)](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml)
 
-**AIコーディングアシスタント向けのスキル。** Claude Code、Gemini CLI、GitHub Copilot CLI、Aider、OpenCode、OpenClaw、Factory Droid、Trae では `/engram`、Codex では `$engram` と入力すると、ファイルを読み込んでナレッジグラフを構築し、あなたが気づいていなかった構造を返します。コードベースをより速く理解し、アーキテクチャ上の意思決定の「なぜ」を見つけ出します。
+**AIコーディングアシスタント向けのスキル。** Claude Code、Gemini CLI、VS Code Copilot Chat、GitHub Copilot CLI、Aider、OpenCode、OpenClaw、Factory Droid、Trae、Kiro、Google Antigravity では `/engram`、Codex では `$engram` と入力すると、ファイルを読み込んでナレッジグラフを構築し、あなたが気づいていなかった構造を返します。コードベースをより速く理解し、アーキテクチャ上の意思決定の「なぜ」を見つけ出します。
 
 このリポジトリは元の Engram プロジェクトの保守中 TypeScript ポートです。製品の方向性、ワークフロー、初期実装は [Safi Shamsi](https://github.com/safishamsi/graphify) による原典プロジェクトに依拠しています。
 
-engram はマルチモーダルであり、この TypeScript ポートは upstream `v3` に対してリリース単位でキャッチアップしています。現在の TS ランタイムはコード、Markdown、PDF、Office 文書、スクリーンショット、図表、その他の画像を処理できます。PDF はまずローカル preflight を通り、テキスト層が読める場合は `pdf-parse` で Markdown 化し、利用可能なら `pdftotext` にフォールバックします。スキャン/低テキスト PDF は `mistral-ocr` で Markdown + 画像に変換できます。このブランチではさらにローカルの音声/動画検出と `yt-dlp` + `ffmpeg` + `faster-whisper-ts` による文字起こし経路を追加しており、生成された transcript と PDF sidecar も同じ意味抽出パスに流し込まれます。tree-sitter AST により 20 言語をサポートします（Python、JS、TS、Go、Rust、Java、C、C++、Ruby、C#、Kotlin、Scala、PHP、Swift、Lua、Zig、PowerShell、Elixir、Objective-C、Julia）。
+engram はマルチモーダルであり、この TypeScript ポートは upstream Python Engram `v4` に対してリリース単位でキャッチアップしており、現在の目標は `v0.4.23` parity です。現在の TS ランタイムはコード、Markdown、MDX、HTML、PDF、Office 文書、スクリーンショット、図表、その他の画像を処理できます。PDF はまずローカル preflight を通り、テキスト層が読める場合は `pdf-parse` で Markdown 化し、利用可能なら `pdftotext` にフォールバックします。スキャン/低テキスト PDF は `mistral-ocr` で Markdown + 画像に変換できます。ローカル音声/動画検出は `yt-dlp` + `ffmpeg` + `faster-whisper-ts` を使い、生成された transcript と PDF sidecar も同じ意味抽出パスに流し込まれます。tree-sitter AST により 20 言語をサポートし（Python、JS、TS、Go、Rust、Java、C、C++、Ruby、C#、Kotlin、Scala、PHP、Swift、Lua、Zig、PowerShell、Elixir、Objective-C、Julia）、Vue、Svelte、Blade、Dart、Verilog/SystemVerilog、MJS、EJS には upstream v4 に合わせた fallback 対応があります。
 
 ## ブランチモデル
 
 - `v3-typescript` は現在のデフォルトで、保守対象の TypeScript 製品ブランチです。
 - `v3` は元の Python Engram 系譜を追跡する upstream mirror / alignment ブランチです。
-- キャッチアップ作業はバージョンごとに記録し、差分を明示します。
+- 現在のキャッチアップ作業は upstream Python Engram `v4` の `v0.4.23` までを対象とし、差分は `UPSTREAM_GAP.md` に明示します。
+- npm 公開は GitHub Actions trusted publishing で保護されます。release tag は、タグ対象コミットが既にデフォルトブランチに含まれ、タグのバージョンが `package.json` と一致する場合のみ有効です。
 
 ## 系譜とアラインメント
 
 | 出典 | このリポジトリで維持または適応するもの | アラインメント契約 |
 |---|---|---|
-| [Safi Shamsi](https://github.com/safishamsi/graphify) による元の Engram | 中核となる製品アイデア：フォルダ -> ナレッジグラフ、assistant-skill ワークフロー、graph/report/html 出力、provenance ラベル、コミュニティ検出、マルチモーダルなコーパス運用。 | `v3` は upstream Python Engram をミラーし、キャッチアップ作業はバージョンごとに追跡します。 |
+| [Safi Shamsi](https://github.com/safishamsi/graphify) による元の Engram | 中核となる製品アイデア：フォルダ -> ナレッジグラフ、assistant-skill ワークフロー、graph/report/html 出力、provenance ラベル、コミュニティ検出、マルチモーダルなコーパス運用。 | `v3` は upstream Python Engram をミラーし、`UPSTREAM_GAP.md` が `v0.4.23` までの v4 parity を追跡します。 |
 | この TypeScript ポート | npm パッケージ、リポジトリルートの TypeScript runtime、`.engram/` state、複数アシスタント向け installer、MCP surface、git/worktree lifecycle、TS ツールチェーンによるローカル音声/動画文字起こし。 | `v3-typescript` が保守対象のデフォルトブランチです。TS 固有の挙動は upstream parity ではなく、意図的な分岐として文書化します。 |
 | `code-review-graph` 参照プロジェクト | review 向けのグラフ投影：first-hop summary、review delta、review analysis、review evaluation、install preview、advisory commit grouping の語彙。 | Engram のグラフ上に追加される review surface として採用します。Engram は review-only にはならず、SQLite/embeddings をデフォルト採用せず、マルチモーダル対応を維持します。 |
 
@@ -28,7 +29,7 @@ engram はマルチモーダルであり、この TypeScript ポートは upstre
 
 ```bash
 $engram .                        # Codex
-/engram .                        # Claude Code / Gemini CLI / Copilot CLI / Aider / OpenCode / OpenClaw / Droid / Trae
+/engram .                        # Claude Code / Gemini CLI / Copilot / Aider / OpenCode / OpenClaw / Droid / Trae / Kiro / Antigravity
 ```
 
 ```
@@ -61,7 +62,7 @@ dist/
 
 ## 仕組み
 
-engram は決定論的な構造抽出とモデル駆動の意味抽出を組み合わせ、必要に応じてその間にローカル前処理を挟みます。コードは LLM を使わない AST パスでクラス、関数、インポート、コールグラフ、docstring、根拠コメントを抽出します。ドキュメント、論文、Office 文書、画像はテキストまたはマルチモーダル入力に正規化したうえで、プラットフォーム側モデルのサブエージェントが概念、関係、設計意図を抽出します。PDF はローカル preflight を通り、テキスト層が使える場合は `pdf-parse` またはローカル `pdftotext` で Markdown sidecar を作成し、スキャン/低テキスト PDF は `auto` または `always` モードで `mistral-ocr` により Markdown + 画像へ変換できます。PDF から抽出された画像も、図表、表、ダイアグラム、埋め込みテキストが意味を持つ場合は意味入力として扱います。既定ではアシスタントの vision モデルで解釈し、設定済みなら外部 OCR/vision モデルへ委譲できます。いずれも PDF provenance を保持します。このキャッチアップブランチでは音声/動画もローカルで検出でき、TypeScript ランタイムから `yt-dlp` で音声を取得し、`ffmpeg` で正規化し、`faster-whisper-ts` で文字起こしします。その transcript も他のドキュメントと同じ意味抽出パスに流し込みます。結果は Graphology グラフにマージされ、Louvain コミュニティ検出でクラスタリングされ、インタラクティブ HTML、クエリ可能な JSON、平易な監査レポートとしてエクスポートされます。
+engram は決定論的な構造抽出とモデル駆動の意味抽出を組み合わせ、必要に応じてその間にローカル前処理を挟みます。コードは LLM を使わない AST パスでクラス、関数、インポート、コールグラフ、docstring、根拠コメントを抽出します。ドキュメント、論文、Office 文書、画像はテキストまたはマルチモーダル入力に正規化したうえで、プラットフォーム側モデルのサブエージェントが概念、関係、設計意図を抽出します。PDF はローカル preflight を通り、テキスト層が使える場合は `pdf-parse` またはローカル `pdftotext` で Markdown sidecar を作成し、スキャン/低テキスト PDF は `auto` または `always` モードで `mistral-ocr` により Markdown + 画像へ変換できます。PDF から抽出された画像も、図表、表、ダイアグラム、埋め込みテキストが意味を持つ場合は意味入力として扱います。既定ではアシスタントの vision モデルで解釈し、設定済みなら外部 OCR/vision モデルへ委譲できます。いずれも PDF provenance を保持します。音声/動画もローカルで検出でき、TypeScript ランタイムから `yt-dlp` で音声を取得し、`ffmpeg` で正規化し、`faster-whisper-ts` で文字起こしします。その transcript も他のドキュメントと同じ意味抽出パスに流し込みます。結果は Graphology グラフにマージされ、Louvain コミュニティ検出でクラスタリングされ、インタラクティブ HTML、クエリ可能な JSON、平易な監査レポートとしてエクスポートされます。
 
 **クラスタリングはグラフトポロジベースで、埋め込みは使いません。** Louvain はエッジ密度によってコミュニティを見つけます。プラットフォームモデルが抽出する意味的類似性エッジ（`semantically_similar_to`、`INFERRED`）は既にグラフに含まれているため、コミュニティ検出に直接影響します。グラフ構造そのものが類似性シグナルであり、別途の embedding ステップやベクターデータベースは不要です。
 
@@ -69,15 +70,16 @@ engram は決定論的な構造抽出とモデル駆動の意味抽出を組み�
 
 ## インストール
 
-**必要なもの:** Node.js 20+ と、次のいずれかのクライアント: [Claude Code](https://claude.ai/code), [Codex](https://openai.com/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli), [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [Aider](https://aider.chat), [OpenCode](https://opencode.ai), [OpenClaw](https://openclaw.ai), [Factory Droid](https://factory.ai), [Trae](https://trae.com), [Cursor](https://cursor.com)
+**必要なもの:** Node.js 20+ と、次のいずれかのクライアント: [Claude Code](https://claude.ai/code), [Codex](https://openai.com/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli), VS Code Copilot Chat, [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [Aider](https://aider.chat), [OpenCode](https://opencode.ai), [OpenClaw](https://openclaw.ai), [Factory Droid](https://factory.ai), [Trae](https://trae.com), [Cursor](https://cursor.com), Hermes, Kiro, Google Antigravity
 
 ```bash
 npm install -g engram
 engram install
-インストールコマンドはファイルを書き込む前に mutation preview を表示し、変更対象の assistant instruction ファイルと hook/MCP 設定を明示します。
 ```
 
 > npm パッケージは `engram` の名前が再取得されるまでの間、一時的に `engram` となっています。CLI とスキルコマンドは依然として `engram` です。
+
+インストールコマンドはファイルを書き込む前に mutation preview を表示し、変更対象の assistant instruction ファイルと hook/MCP/plugin 設定を明示します。
 
 ### プラットフォームサポート
 
@@ -88,20 +90,25 @@ engram install
 | Codex | `engram install --platform codex` |
 | Gemini CLI | `engram install --platform gemini` |
 | GitHub Copilot CLI | `engram install --platform copilot` |
+| VS Code Copilot Chat | `engram install --platform vscode` |
 | Aider | `engram install --platform aider` |
 | OpenCode | `engram install --platform opencode` |
 | OpenClaw | `engram install --platform claw` |
 | Factory Droid | `engram install --platform droid` |
 | Trae | `engram install --platform trae` |
 | Trae CN | `engram install --platform trae-cn` |
+| Cursor | `engram install --platform cursor` |
+| Hermes | `engram install --platform hermes` |
+| Kiro | `engram install --platform kiro` |
+| Google Antigravity | `engram install --platform antigravity` |
 
-Codex ユーザーは並列抽出のために `~/.codex/config.toml` の `[features]` の下に `multi_agent = true` も必要です。Gemini CLI は `/engram` を `~/.gemini/commands/engram.toml` のカスタムコマンドとして登録し、プロジェクトインストール時には `.gemini/settings.json` に `engram serve` 用の MCP 設定も書き込みます。GitHub Copilot CLI はグローバルな `~/.copilot/skills/engram/SKILL.md` を使います。Aider は `~/.aider/engram/SKILL.md` を使いますが、このプラットフォームでは意味抽出はまだ逐次実行です。Factory Droid は並列サブエージェントディスパッチに `Task` ツールを使用します。OpenClaw は逐次抽出を使用します（並列エージェントサポートはこのプラットフォームではまだ初期段階です）。Trae は `Agent` ツールを使いますが、Claude/Codex 型の PreToolUse フックは持たないため `AGENTS.md` が常時有効の仕組みです。
+Codex ユーザーは並列抽出のために `~/.codex/config.toml` の `[features]` の下に `multi_agent = true` も必要です。Gemini CLI は `/engram` を `~/.gemini/commands/engram.toml` のカスタムコマンドとして登録し、プロジェクトインストール時には `.gemini/settings.json` に `engram serve` 用の MCP 設定も書き込みます。GitHub Copilot CLI はグローバルな `~/.copilot/skills/engram/SKILL.md` を使います。VS Code Copilot Chat は同じグローバル skill に加えて `.github/copilot-instructions.md` を書き込みます。Aider は `~/.aider/engram/SKILL.md` を使いますが、このプラットフォームでは意味抽出はまだ逐次実行です。OpenCode は `.opencode/plugins/engram.js` と `opencode.json` で `tool.execute.before` plugin を登録します。Factory Droid は並列サブエージェントディスパッチに `Task` ツールを使用します。OpenClaw と Hermes は逐次抽出を使用します。Kiro は `.kiro/skills/engram/SKILL.md` と常時有効の `.kiro/steering/engram.md` を書き込みます。Google Antigravity は `.agent/rules/engram.md`、`.agent/workflows/engram.md`、グローバル `~/.agent/skills/engram/SKILL.md` を書き込みます。Trae は `Agent` ツールを使いますが、Claude/Codex 型の PreToolUse フックは持たないため `AGENTS.md` が常時有効の仕組みです。
 
 次に、AI コーディングアシスタントを開いて入力します：
 
 ```bash
 $engram .                        # Codex
-/engram .                        # Claude Code / Gemini CLI / Copilot CLI / Aider / OpenCode / OpenClaw / Droid / Trae
+/engram .                        # Claude Code / Gemini CLI / Copilot / Aider / OpenCode / OpenClaw / Droid / Trae / Kiro / Antigravity
 ```
 
 注意：Codex はスキル呼び出しに `/` ではなく `$` を使用するため、代わりに `$engram .` と入力してください。
@@ -116,6 +123,7 @@ $engram .                        # Codex
 | Codex | `engram codex install` |
 | Gemini CLI | `engram gemini install` |
 | GitHub Copilot CLI | `engram copilot install` |
+| VS Code Copilot Chat | `engram vscode install` |
 | Aider | `engram aider install` |
 | Cursor | `engram cursor install` |
 | OpenCode | `engram opencode install` |
@@ -123,15 +131,22 @@ $engram .                        # Codex
 | Factory Droid | `engram droid install` |
 | Trae | `engram trae install` |
 | Trae CN | `engram trae-cn install` |
+| Hermes | `engram hermes install` |
+| Kiro | `engram kiro install` |
+| Google Antigravity | `engram antigravity install` |
 
 **Claude Code** は 2 つのことを行います：Claude にアーキテクチャの質問に答える前に `.engram/GRAPH_REPORT.md` を読むように指示する `CLAUDE.md` セクションを書き込み、すべての Glob と Grep 呼び出しの前に発火する **PreToolUse フック**（`settings.json`）をインストールします。ナレッジグラフが存在する場合、Claude は次のメッセージを見ます：_"engram: Knowledge graph exists. Read GRAPH_REPORT.md for god nodes and community structure before searching raw files."_ ――これにより Claude はすべてのファイルを grep するのではなく、グラフを介してナビゲートします。
 
-**Codex** は `AGENTS.md` にルールを書き込み、`.codex/hooks.json` に PreToolUse フックも追加します。  
-**Gemini CLI** は `GEMINI.md` を書き込み、`.gemini/settings.json` でプロジェクトスコープの `engram` MCP サーバーを登録します。  
-**GitHub Copilot CLI** はグローバル `~/.copilot/skills/engram/SKILL.md` を使います。  
-**Aider** はプロジェクトルートの `AGENTS.md` とグローバル `~/.aider/engram/SKILL.md` を使いますが、意味抽出はまだ逐次です。  
-**Cursor** は `.cursor/rules/engram.mdc` を `alwaysApply: true` で書き込みます。  
-**OpenCode** は `AGENTS.md` に加え、`.opencode/plugins/engram.js` と `opencode.json` でプロジェクトローカルプラグインを登録します。  
+**Codex** は `AGENTS.md` にルールを書き込み、`.codex/hooks.json` に PreToolUse フックも追加します。
+**Gemini CLI** は `GEMINI.md` を書き込み、`.gemini/settings.json` でプロジェクトスコープの `engram` MCP サーバーを登録します。
+**GitHub Copilot CLI** はグローバル `~/.copilot/skills/engram/SKILL.md` を使います。
+**VS Code Copilot Chat** はグローバル `engram` skill をインストールし、`.github/copilot-instructions.md` を書き込むため、リポジトリ内の Copilot Chat が engram ルールを自動的に読みます。
+**Aider** はプロジェクトルートの `AGENTS.md` とグローバル `~/.aider/engram/SKILL.md` を使いますが、意味抽出はまだ逐次です。
+**Cursor** は `.cursor/rules/engram.mdc` を `alwaysApply: true` で書き込みます。
+**OpenCode** は `AGENTS.md` に加え、`.opencode/plugins/engram.js` と `opencode.json` でプロジェクトローカルプラグインを登録します。
+**Hermes** はグローバル `~/.hermes/skills/engram/SKILL.md` をインストールし、同じ `/engram` の明示 skill 契約を使います。
+**Kiro** は `.kiro/skills/engram/SKILL.md`、`.engram_version`、`inclusion: always` 付きの `.kiro/steering/engram.md` を書き込みます。
+**Google Antigravity** は `.agent/rules/engram.md`、`.agent/workflows/engram.md`、グローバル `~/.agent/skills/engram/SKILL.md` を書き込みます。
 **OpenClaw、Factory Droid、Trae、Trae CN** は同じルールをプロジェクトルートの `AGENTS.md` に書き込みます。これらのプラットフォームは Claude/Codex 型の PreToolUse フックをサポートしていないため、AGENTS.md が常時有効のメカニズムとなります。
 
 アンインストールは対応するアンインストールコマンドで行います（例：`engram claude uninstall`）。
@@ -215,17 +230,28 @@ engram gemini install            # GEMINI.md + .gemini/settings.json（Gemini CL
 engram gemini uninstall
 engram copilot install           # ~/.copilot/skills/engram/SKILL.md（GitHub Copilot CLI）
 engram copilot uninstall
+engram vscode install            # ~/.copilot/skills/engram/SKILL.md + .github/copilot-instructions.md（VS Code Copilot Chat）
+engram vscode uninstall
 engram aider install             # AGENTS.md（Aider）
 engram aider uninstall
 engram cursor install            # .cursor/rules/engram.mdc（Cursor）
 engram cursor uninstall
 engram opencode install          # AGENTS.md（OpenCode）
+engram opencode uninstall
 engram claw install              # AGENTS.md（OpenClaw）
+engram claw uninstall
 engram droid install             # AGENTS.md（Factory Droid）
+engram droid uninstall
 engram trae install              # AGENTS.md（Trae）
 engram trae uninstall
 engram trae-cn install           # AGENTS.md（Trae CN）
 engram trae-cn uninstall
+engram hermes install            # ~/.hermes/skills/engram/SKILL.md（Hermes）
+engram hermes uninstall
+engram kiro install              # .kiro/skills/engram/SKILL.md + .kiro/steering/engram.md（Kiro）
+engram kiro uninstall
+engram antigravity install       # .agent/rules + .agent/workflows + ~/.agent/skills（Google Antigravity）
+engram antigravity uninstall
 
 # ターミナルから直接グラフをクエリ（AI アシスタント不要）
 engram query "アテンションとオプティマイザを結ぶものは？"
@@ -243,8 +269,8 @@ engram query "..." --graph path/to/graph.json
 
 | タイプ | 拡張子 | 抽出方法 |
 |------|-----------|------------|
-| コード | `.py .ts .js .jsx .tsx .go .rs .java .c .cpp .rb .cs .kt .scala .php .swift .lua .zig .ps1 .ex .exs .m .mm .jl` | tree-sitter による AST + コールグラフ + docstring / コメントの根拠 |
-| ドキュメント | `.md .txt .rst` | 現在のプラットフォームモデルによる概念 + 関係性 + 設計根拠 |
+| コード | `.py .ts .js .jsx .tsx .mjs .vue .svelte .ejs .go .rs .java .c .cpp .rb .cs .kt .scala .php .blade.php .swift .lua .zig .ps1 .ex .exs .m .mm .jl .dart .v .sv` | tree-sitter AST（利用可能な場合）+ upstream v4 surface language fallback + コールグラフ + docstring / コメントの根拠 |
+| ドキュメント | `.md .mdx .txt .rst .html` | 現在のプラットフォームモデルによる概念 + 関係性 + 設計根拠 |
 | Office | `.docx .xlsx` | Markdown に変換した後、現在のプラットフォームモデルで抽出 |
 | 論文 | `.pdf` | ローカル PDF preflight。テキスト層 PDF は `pdf-parse`/`pdftotext` で Markdown 化し、スキャン/低テキスト PDF は `mistral-ocr` で Markdown + 画像にしてから意味抽出 |
 | 画像 | `.png .jpg .webp .gif` | プラットフォームのマルチモーダルモデル - スクリーンショット、図、任意の言語 |
@@ -298,11 +324,11 @@ Engram は PDF を無条件に OCR へ送りません。`ENGRAM_PDF_OCR` で挙�
 
 ## プライバシー
 
-engram はドキュメント、論文、画像の意味的抽出のために、ファイル内容を AI コーディングアシスタントの基盤モデル API に送信します。Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI）など、利用中プラットフォームのプロバイダーが対象です。コードファイルは tree-sitter AST を介してローカルで処理されるため、コードに関してはファイル内容がマシンから出ることはありません。音声/動画の文字起こしを使う場合、その工程はローカルの `yt-dlp` + `ffmpeg` + `faster-whisper-ts` ツールチェーンで実行されます。PDF テキスト preflight はローカルで実行されます（`pdf-parse`、任意で `pdftotext` フォールバック）。Mistral OCR は追加の PDF 専用ネットワーク呼び出しであり、`ENGRAM_PDF_OCR=auto` がスキャン/低テキスト PDF を検出した場合、または明示的に OCR を強制した場合にだけ実行されます。テレメトリ、利用追跡、分析は一切ありません。ネットワーク呼び出しは、抽出中のプラットフォームのモデル API、PDF OCR モードが必要とする任意の Mistral OCR、そしてあなたが明示的に ingestion を指示した URL 取得のみです。いずれもあなた自身の API key またはローカル認証情報を使います。
+engram はドキュメント、論文、画像の意味的抽出のために、ファイル内容を AI コーディングアシスタントの基盤モデル API に送信します。Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI）など、利用中プラットフォームのプロバイダーが対象です。コードファイルは tree-sitter AST または fallback extractor でローカル処理されるため、コードに関してはファイル内容がマシンから出ることはありません。音声/動画の文字起こしはローカルの `yt-dlp` + `ffmpeg` + `faster-whisper-ts` ツールチェーンで実行されます。PDF テキスト preflight はローカルで実行されます（`pdf-parse`、任意で `pdftotext` フォールバック）。Mistral OCR は追加の PDF 専用ネットワーク呼び出しであり、`ENGRAM_PDF_OCR=auto` がスキャン/低テキスト PDF を検出した場合、または明示的に OCR を強制した場合にだけ実行されます。テレメトリ、利用追跡、分析は一切ありません。ネットワーク呼び出しは、抽出中のプラットフォームのモデル API、PDF OCR モードが必要とする任意の Mistral OCR、そしてあなたが明示的に ingestion を指示した URL 取得のみです。いずれもあなた自身の API key またはローカル認証情報を使います。
 
 ## 技術スタック
 
-Graphology + Louvain（`graphology-communities-louvain`） + tree-sitter + vis-network に加え、`pdf-parse`、任意のシステム `pdftotext`、任意の `mistral-ocr`、`mammoth`、`exceljs`、`turndown`、そしてこのキャッチアップブランチで upstream に合わせて導入した `yt-dlp` + `ffmpeg` + `faster-whisper-ts` の文字起こし経路を使います。意味的抽出は利用中プラットフォームのモデル（Claude Code、Codex、Gemini CLI など）を介して行われます。デフォルトの HTML 出力は完全な静的ファイルです。
+Graphology + Louvain（`graphology-communities-louvain`） + tree-sitter + vis-network に加え、regex fallback extractor、`pdf-parse`、任意のシステム `pdftotext`、任意の `mistral-ocr`、`mammoth`、`exceljs`、`turndown`、upstream に合わせた `yt-dlp` + `ffmpeg` + `faster-whisper-ts` の文字起こし経路を使います。意味的抽出は利用中プラットフォームのモデル（Claude Code、Codex、Gemini CLI など）を介して行われます。デフォルトの HTML 出力は完全な静的ファイルです。
 
 ## 謝辞
 
