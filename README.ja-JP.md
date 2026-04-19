@@ -2,13 +2,27 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja-JP.md)
 
-[![TypeScript CI](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml/badge.svg?branch=v3)](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml)
+[![TypeScript CI](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml/badge.svg?branch=v3-typescript)](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml)
 
 **AIコーディングアシスタント向けのスキル。** Claude Code、Gemini CLI、GitHub Copilot CLI、Aider、OpenCode、OpenClaw、Factory Droid、Trae では `/engram`、Codex では `$engram` と入力すると、ファイルを読み込んでナレッジグラフを構築し、あなたが気づいていなかった構造を返します。コードベースをより速く理解し、アーキテクチャ上の意思決定の「なぜ」を見つけ出します。
 
 このリポジトリは元の Engram プロジェクトの保守中 TypeScript ポートです。製品の方向性、ワークフロー、初期実装は [Safi Shamsi](https://github.com/safishamsi/graphify) による原典プロジェクトに依拠しています。
 
-engram はマルチモーダルであり、この TypeScript ポートは upstream `v3` に対してリリース単位でキャッチアップしています。現在の TS ランタイムはコード、Markdown、PDF、Office 文書、スクリーンショット、図表、その他の画像を処理できます。このブランチではさらにローカルの音声/動画検出と `yt-dlp` + `ffmpeg` + `sherpa-onnx-node` による文字起こし経路を追加しており、生成された transcript も同じ意味抽出パスに流し込まれます。tree-sitter AST により 20 言語をサポートします（Python、JS、TS、Go、Rust、Java、C、C++、Ruby、C#、Kotlin、Scala、PHP、Swift、Lua、Zig、PowerShell、Elixir、Objective-C、Julia）。
+engram はマルチモーダルであり、この TypeScript ポートは upstream `v3` に対してリリース単位でキャッチアップしています。現在の TS ランタイムはコード、Markdown、PDF、Office 文書、スクリーンショット、図表、その他の画像を処理できます。PDF はまずローカル preflight を通り、テキスト層が読める場合は `pdf-parse` で Markdown 化し、利用可能なら `pdftotext` にフォールバックします。スキャン/低テキスト PDF は `mistral-ocr` で Markdown + 画像に変換できます。このブランチではさらにローカルの音声/動画検出と `yt-dlp` + `ffmpeg` + `faster-whisper-ts` による文字起こし経路を追加しており、生成された transcript と PDF sidecar も同じ意味抽出パスに流し込まれます。tree-sitter AST により 20 言語をサポートします（Python、JS、TS、Go、Rust、Java、C、C++、Ruby、C#、Kotlin、Scala、PHP、Swift、Lua、Zig、PowerShell、Elixir、Objective-C、Julia）。
+
+## ブランチモデル
+
+- `v3-typescript` は現在のデフォルトで、保守対象の TypeScript 製品ブランチです。
+- `v3` は元の Python Engram 系譜を追跡する upstream mirror / alignment ブランチです。
+- キャッチアップ作業はバージョンごとに記録し、差分を明示します。
+
+## 系譜とアラインメント
+
+| 出典 | このリポジトリで維持または適応するもの | アラインメント契約 |
+|---|---|---|
+| [Safi Shamsi](https://github.com/safishamsi/graphify) による元の Engram | 中核となる製品アイデア：フォルダ -> ナレッジグラフ、assistant-skill ワークフロー、graph/report/html 出力、provenance ラベル、コミュニティ検出、マルチモーダルなコーパス運用。 | `v3` は upstream Python Engram をミラーし、キャッチアップ作業はバージョンごとに追跡します。 |
+| この TypeScript ポート | npm パッケージ、リポジトリルートの TypeScript runtime、`.engram/` state、複数アシスタント向け installer、MCP surface、git/worktree lifecycle、TS ツールチェーンによるローカル音声/動画文字起こし。 | `v3-typescript` が保守対象のデフォルトブランチです。TS 固有の挙動は upstream parity ではなく、意図的な分岐として文書化します。 |
+| `code-review-graph` 参照プロジェクト | review 向けのグラフ投影：first-hop summary、review delta、review analysis、review evaluation、install preview、advisory commit grouping の語彙。 | Engram のグラフ上に追加される review surface として採用します。Engram は review-only にはならず、SQLite/embeddings をデフォルト採用せず、マルチモーダル対応を維持します。 |
 
 > Andrej Karpathy は論文、ツイート、スクリーンショット、メモを放り込む `/raw` フォルダを持っています。engram はまさにその問題への答えです――生ファイルを読むのに比べて1クエリあたりのトークン数が 71.5 倍少なく、セッションをまたいで永続化され、見つけたものと推測したものを正直に区別します。
 
@@ -25,6 +39,14 @@ $engram .                        # Codex
 └── cache/           SHA256 キャッシュ - 再実行時は変更されたファイルのみ処理
 ```
 
+`.engram/` はローカルの runtime state です。デフォルトで gitignore され、worked examples やエクスポート済み artifact として意図的に公開する場合を除き、コミットしないでください。
+
+古いリポジトリに `.engram/` が残っている場合は、まず `engram migrate-state --dry-run` を実行してください。移行はローカル state を `.engram/` にコピーし、旧ディレクトリは削除しません。`.engram` が Git で追跡されている場合は、確認用に `git mv -f .engram .engram` と commit message を表示します。
+
+`engram recommend-commits` は advisory-only です。Git 変更とグラフ影響から分割案とコミットメッセージを提案しますが、stage、commit、ブランチ変更は行いません。
+
+`engram review-analysis` は review 向けに blast radius、bridge nodes、test-gap hints、impacted communities、multimodal/doc regression safety を追加します。`engram review-eval` は JSON cases から token savings、impacted-file recall、review summary precision、multimodal regression safety を測定します。
+
 グラフに含めたくないフォルダを除外するには `.engramignore` ファイルを追加します：
 
 ```
@@ -39,7 +61,7 @@ dist/
 
 ## 仕組み
 
-engram は決定論的な構造抽出とモデル駆動の意味抽出を組み合わせ、必要に応じてその間にローカル前処理を挟みます。コードは LLM を使わない AST パスでクラス、関数、インポート、コールグラフ、docstring、根拠コメントを抽出します。ドキュメント、論文、Office 文書、画像はテキストまたはマルチモーダル入力に正規化したうえで、プラットフォーム側モデルのサブエージェントが概念、関係、設計意図を抽出します。このキャッチアップブランチでは音声/動画もローカルで検出でき、TypeScript ランタイムから `yt-dlp` で音声を取得し、`ffmpeg` で正規化し、`sherpa-onnx-node` で文字起こしします。その transcript も他のドキュメントと同じ意味抽出パスに流し込みます。結果は Graphology グラフにマージされ、Louvain コミュニティ検出でクラスタリングされ、インタラクティブ HTML、クエリ可能な JSON、平易な監査レポートとしてエクスポートされます。
+engram は決定論的な構造抽出とモデル駆動の意味抽出を組み合わせ、必要に応じてその間にローカル前処理を挟みます。コードは LLM を使わない AST パスでクラス、関数、インポート、コールグラフ、docstring、根拠コメントを抽出します。ドキュメント、論文、Office 文書、画像はテキストまたはマルチモーダル入力に正規化したうえで、プラットフォーム側モデルのサブエージェントが概念、関係、設計意図を抽出します。PDF はローカル preflight を通り、テキスト層が使える場合は `pdf-parse` またはローカル `pdftotext` で Markdown sidecar を作成し、スキャン/低テキスト PDF は `auto` または `always` モードで `mistral-ocr` により Markdown + 画像へ変換できます。PDF から抽出された画像も、図表、表、ダイアグラム、埋め込みテキストが意味を持つ場合は意味入力として扱います。既定ではアシスタントの vision モデルで解釈し、設定済みなら外部 OCR/vision モデルへ委譲できます。いずれも PDF provenance を保持します。このキャッチアップブランチでは音声/動画もローカルで検出でき、TypeScript ランタイムから `yt-dlp` で音声を取得し、`ffmpeg` で正規化し、`faster-whisper-ts` で文字起こしします。その transcript も他のドキュメントと同じ意味抽出パスに流し込みます。結果は Graphology グラフにマージされ、Louvain コミュニティ検出でクラスタリングされ、インタラクティブ HTML、クエリ可能な JSON、平易な監査レポートとしてエクスポートされます。
 
 **クラスタリングはグラフトポロジベースで、埋め込みは使いません。** Louvain はエッジ密度によってコミュニティを見つけます。プラットフォームモデルが抽出する意味的類似性エッジ（`semantically_similar_to`、`INFERRED`）は既にグラフに含まれているため、コミュニティ検出に直接影響します。グラフ構造そのものが類似性シグナルであり、別途の embedding ステップやベクターデータベースは不要です。
 
@@ -52,6 +74,7 @@ engram は決定論的な構造抽出とモデル駆動の意味抽出を組み�
 ```bash
 npm install -g engram
 engram install
+インストールコマンドはファイルを書き込む前に mutation preview を表示し、変更対象の assistant instruction ファイルと hook/MCP 設定を明示します。
 ```
 
 > npm パッケージは `engram` の名前が再取得されるまでの間、一時的に `engram` となっています。CLI とスキルコマンドは依然として `engram` です。
@@ -126,7 +149,7 @@ $engram .                        # Codex
 
 ```bash
 mkdir -p ~/.claude/skills/engram
-curl -fsSL https://raw.githubusercontent.com/rhanka/engram/v3/src/skills/skill.md \
+curl -fsSL https://raw.githubusercontent.com/rhanka/engram/v3-typescript/src/skills/skill.md \
   > ~/.claude/skills/engram/SKILL.md
 ```
 
@@ -145,6 +168,7 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 /engram                          # カレントディレクトリで実行
 /engram ./raw                    # 特定のフォルダで実行
 /engram ./raw --mode deep        # より積極的な INFERRED エッジ抽出
+/engram ./raw --pdf-ocr auto     # PDF preflight。必要時に mistral-ocr でスキャン/低テキスト PDF を処理
 /engram ./raw --update           # 変更されたファイルのみ再抽出し、既存グラフにマージ
 /engram ./raw --cluster-only     # 既存グラフのクラスタリングを再実行（再抽出なし）
 /engram ./raw --no-viz           # HTML をスキップ、レポート + JSON のみ生成
@@ -160,6 +184,10 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 /engram query "アテンションとオプティマイザを結ぶものは？"
 /engram query "アテンションとオプティマイザを結ぶものは？" --dfs   # 特定のパスをトレース
 /engram query "アテンションとオプティマイザを結ぶものは？" --budget 1500  # N トークンで上限設定
+/engram summary --graph .engram/graph.json        # 深い traversal の前に compact first-hop orientation を取得
+/engram review-delta --files src/auth.ts --graph .engram/graph.json  # 変更ファイルの review impact
+/engram review-analysis --files src/auth.ts --graph .engram/graph.json  # blast radius + review ビュー
+/engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json  # advisory-only のコミット分割提案
 /engram path "DigestAuth" "Response"
 /engram explain "SwinTransformer"
 
@@ -171,10 +199,13 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 /engram ./raw --neo4j-push bolt://localhost:7687    # 実行中の Neo4j インスタンスに直接プッシュ
 /engram ./raw --mcp              # MCP stdio サーバーを起動
 
-# git フック - プラットフォーム非依存、コミット時とブランチ切り替え時にグラフを再構築
+# git フック - プラットフォーム非依存。Git ライフサイクルイベントで stale 化し、軽量再構築を試行
 engram hook install
 engram hook uninstall
 engram hook status
+engram state status            # .engram/worktree.json + branch.json を確認
+engram recommend-commits          # 現在の Git 変更から advisory-only のコミット分割を提案
+engram state prune             # 非破壊の stale-state クリーンアップ計画を表示
 
 # 常時有効のアシスタント指示 - プラットフォーム固有
 engram claude install            # CLAUDE.md + PreToolUse フック（Claude Code）
@@ -200,6 +231,11 @@ engram trae-cn uninstall
 engram query "アテンションとオプティマイザを結ぶものは？"
 engram query "認証フローを表示" --dfs
 engram query "CfgNode とは？" --budget 500
+engram summary --graph .engram/graph.json
+engram review-delta --files src/auth.ts,src/session.ts --graph .engram/graph.json
+engram review-analysis --files src/auth.ts --graph .engram/graph.json
+engram review-eval --cases .engram/review-cases.json --graph .engram/graph.json
+engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json
 engram query "..." --graph path/to/graph.json
 ```
 
@@ -210,9 +246,21 @@ engram query "..." --graph path/to/graph.json
 | コード | `.py .ts .js .jsx .tsx .go .rs .java .c .cpp .rb .cs .kt .scala .php .swift .lua .zig .ps1 .ex .exs .m .mm .jl` | tree-sitter による AST + コールグラフ + docstring / コメントの根拠 |
 | ドキュメント | `.md .txt .rst` | 現在のプラットフォームモデルによる概念 + 関係性 + 設計根拠 |
 | Office | `.docx .xlsx` | Markdown に変換した後、現在のプラットフォームモデルで抽出 |
-| 論文 | `.pdf` | 引用マイニング + 概念抽出 |
+| 論文 | `.pdf` | ローカル PDF preflight。テキスト層 PDF は `pdf-parse`/`pdftotext` で Markdown 化し、スキャン/低テキスト PDF は `mistral-ocr` で Markdown + 画像にしてから意味抽出 |
 | 画像 | `.png .jpg .webp .gif` | プラットフォームのマルチモーダルモデル - スクリーンショット、図、任意の言語 |
-| 音声 / 動画 | `.mp4 .mov .webm .mkv .avi .m4v .mp3 .wav .m4a .ogg` | ローカルで検出し、必要に応じて `yt-dlp` で取得、`ffmpeg` で正規化、`sherpa-onnx-node` で文字起こししたうえで、ドキュメントと同じ意味抽出パスに流し込む |
+| 音声 / 動画 | `.mp4 .mov .webm .mkv .avi .m4v .mp3 .wav .m4a .ogg` | ローカルで検出し、必要に応じて `yt-dlp` で取得、`ffmpeg` で正規化、`faster-whisper-ts` で文字起こししたうえで、ドキュメントと同じ意味抽出パスに流し込む |
+
+### ローカル音声/動画文字起こし
+
+TypeScript ポートは公開済みの `faster-whisper-ts` runtime を使用し、Python は呼び出しません。デフォルトの文字起こし設定は upstream Python Engram と意図的に揃えており、Whisper モデルは `base`、デバイスは CPU、compute type は `int8` です。別のローカル CTranslate2 モデルや runtime target が必要な場合は、`ENGRAM_WHISPER_MODEL`、`ENGRAM_WHISPER_MODEL_DIR`、`ENGRAM_WHISPER_MODEL_ID`、`ENGRAM_WHISPER_MODEL_REVISION`、`ENGRAM_WHISPER_DEVICE`、`ENGRAM_WHISPER_COMPUTE_TYPE` で上書きできます。
+
+URL ingestion は引き続き `yt-dlp` を使います。ローカルの音声/動画デコードは `faster-whisper-ts` とシステム `ffmpeg` が処理します。生成された transcript はデフォルトで `.engram/transcripts/` に書き込まれ、その後は通常のドキュメント入力として意味抽出に渡されます。
+
+### PDF preflight と Mistral OCR
+
+Engram は PDF を無条件に OCR へ送りません。`ENGRAM_PDF_OCR` で挙動を制御します。`auto`（デフォルト）はローカル `pdf-parse` preflight を行い、利用可能なら `pdftotext` にフォールバックし、テキストが少なすぎる場合だけ `mistral-ocr` を呼びます。`off` は元 PDF をそのまま残し、`always` は Mistral OCR を強制し、`dry-run` は API を呼ばず判定だけを記録します。Mistral モデルは `ENGRAM_PDF_OCR_MODEL` で上書きできます。Mistral OCR には `MISTRAL_API_KEY` が必要です。`auto` で key がない場合は警告し、元 PDF を残して処理を続けます。
+
+生成された PDF sidecar は `.engram/converted/pdf/` に保存され、元 PDF への provenance frontmatter を持ち、その後は通常のドキュメントとして意味抽出に渡されます。OCR が画像アーティファクトを生成した場合、engram はそれらを意味抽出用の画像入力へ追加します。skills はプラットフォーム vision で図表、表、ダイアグラム、埋め込みテキストを解釈するよう指示し、設定済みなら外部 OCR/vision モデルに委譲できます。元 PDF への関連は保持します。
 
 ## 得られるもの
 
@@ -234,7 +282,7 @@ engram query "..." --graph path/to/graph.json
 
 **自動同期** (`--watch`) - バックグラウンドターミナルで実行し、コードベースが変更されるとグラフが自動的に更新されます。コードファイルの保存は即座の再構築をトリガーします（AST のみ、LLM なし）。ドキュメント/画像の変更は、LLM の再パスのために `--update` を実行するよう通知します。
 
-**Git フック** (`engram hook install`) - post-commit と post-checkout フックをインストールします。コミットごと、ブランチ切り替えごとにグラフが自動的に再構築されます。再構築が失敗した場合、フックは非ゼロコードで終了するため、git がエラーを表面化し、静かに続行することはありません。バックグラウンドプロセスは不要です。
+**Git フック** (`engram hook install`) - worktree 互換の `post-commit`、`post-checkout`、`post-merge`、`post-rewrite` フックをインストールします。フックはまず `.engram/` を stale としてマークし、branch/worktree メタデータを更新し、安全で低コストな場合だけ非ブロッキングの code-only rebuild を試みます。フック失敗は Git 操作をブロックしません。`engram state status` でライフサイクルメタデータを確認し、`engram state prune` で stale cleanup を削除なしでプレビューできます。
 
 **Wiki** (`--wiki`) - コミュニティごとおよびゴッドノードごとの Wikipedia スタイルの Markdown 記事と、`index.md` エントリポイント。任意のエージェントを `index.md` に向ければ、JSON をパースする代わりにファイルを読むことでナレッジベースをナビゲートできます。
 
@@ -250,15 +298,15 @@ engram query "..." --graph path/to/graph.json
 
 ## プライバシー
 
-engram はドキュメント、論文、画像の意味的抽出のために、ファイル内容を AI コーディングアシスタントの基盤モデル API に送信します。Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI）など、利用中プラットフォームのプロバイダーが対象です。コードファイルは tree-sitter AST を介してローカルで処理されるため、コードに関してはファイル内容がマシンから出ることはありません。音声/動画の文字起こしを使う場合、その工程はローカルの `yt-dlp` + `ffmpeg` + `sherpa-onnx-node` ツールチェーンで実行されます。テレメトリ、利用追跡、分析は一切ありません。ネットワーク呼び出しは、あなたが明示的に ingestion を指示した URL 取得と、抽出中のプラットフォームのモデル API 呼び出しのみです。
+engram はドキュメント、論文、画像の意味的抽出のために、ファイル内容を AI コーディングアシスタントの基盤モデル API に送信します。Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI）など、利用中プラットフォームのプロバイダーが対象です。コードファイルは tree-sitter AST を介してローカルで処理されるため、コードに関してはファイル内容がマシンから出ることはありません。音声/動画の文字起こしを使う場合、その工程はローカルの `yt-dlp` + `ffmpeg` + `faster-whisper-ts` ツールチェーンで実行されます。PDF テキスト preflight はローカルで実行されます（`pdf-parse`、任意で `pdftotext` フォールバック）。Mistral OCR は追加の PDF 専用ネットワーク呼び出しであり、`ENGRAM_PDF_OCR=auto` がスキャン/低テキスト PDF を検出した場合、または明示的に OCR を強制した場合にだけ実行されます。テレメトリ、利用追跡、分析は一切ありません。ネットワーク呼び出しは、抽出中のプラットフォームのモデル API、PDF OCR モードが必要とする任意の Mistral OCR、そしてあなたが明示的に ingestion を指示した URL 取得のみです。いずれもあなた自身の API key またはローカル認証情報を使います。
 
 ## 技術スタック
 
-Graphology + Louvain（`graphology-communities-louvain`） + tree-sitter + vis-network に加え、`pdf-parse`、`mammoth`、`exceljs`、`turndown`、そしてこのキャッチアップブランチで upstream に合わせて導入した `yt-dlp` + `ffmpeg` + `sherpa-onnx-node` の文字起こし経路を使います。意味的抽出は利用中プラットフォームのモデル（Claude Code、Codex、Gemini CLI など）を介して行われます。デフォルトの HTML 出力は完全な静的ファイルです。
+Graphology + Louvain（`graphology-communities-louvain`） + tree-sitter + vis-network に加え、`pdf-parse`、任意のシステム `pdftotext`、任意の `mistral-ocr`、`mammoth`、`exceljs`、`turndown`、そしてこのキャッチアップブランチで upstream に合わせて導入した `yt-dlp` + `ffmpeg` + `faster-whisper-ts` の文字起こし経路を使います。意味的抽出は利用中プラットフォームのモデル（Claude Code、Codex、Gemini CLI など）を介して行われます。デフォルトの HTML 出力は完全な静的ファイルです。
 
 ## 謝辞
 
-このリポジトリは [Safi Shamsi](https://github.com/safishamsi/graphify) による元の Engram プロジェクトの TypeScript ポートです。現行コードベースは assistant-skill ワークフローとナレッジグラフモデルを維持しつつ、保守されるランタイムをリポジトリルートの TypeScript 実装へ移しています。
+このリポジトリは [Safi Shamsi](https://github.com/safishamsi/graphify) による元の Engram プロジェクトの TypeScript ポートです。一部の review ワークフローのアイデアは、[spec/SPEC_CODE_REVIEW_GRAPH_OPPORUNITY.md](spec/SPEC_CODE_REVIEW_GRAPH_OPPORUNITY.md) に記録した `code-review-graph` 比較作業からも適応しています。保守対象の製品は引き続き Engram TypeScript であり、マルチモーダル、ファイルベースをデフォルトとし、parity が重要な箇所では upstream Engram に合わせます。
 
 ## ライセンス
 

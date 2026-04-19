@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import {
+  DEFAULT_ENGRAM_STATE_DIR,
+  LEGACY_ENGRAM_STATE_DIR,
+  NEXT_ENGRAM_STATE_DIR,
+  defaultGraphPath,
+  defaultManifestPath,
+  defaultTranscriptsDir,
+  legacyGraphPath,
+  resolveGraphInputPath,
+  resolveEngramPaths,
+} from "../src/paths.js";
+
+describe("engram path contract", () => {
+  it("uses .engram as the default state root", () => {
+    const root = resolve("/tmp/engram-path-contract");
+    const paths = resolveEngramPaths({ root });
+
+    expect(DEFAULT_ENGRAM_STATE_DIR).toBe(".engram");
+    expect(LEGACY_ENGRAM_STATE_DIR).toBe(".engram");
+    expect(NEXT_ENGRAM_STATE_DIR).toBe(".engram");
+    expect(paths.stateDir).toBe(join(root, ".engram"));
+    expect(paths.graph).toBe(join(root, ".engram", "graph.json"));
+    expect(paths.report).toBe(join(root, ".engram", "GRAPH_REPORT.md"));
+    expect(paths.cacheDir).toBe(join(root, ".engram", "cache"));
+    expect(paths.transcriptsDir).toBe(join(root, ".engram", "transcripts"));
+  });
+
+  it("groups skill/runtime scratch files under the state root", () => {
+    const root = resolve("/tmp/engram-path-contract");
+    const paths = resolveEngramPaths({ root });
+
+    expect(paths.scratch.detect).toBe(join(root, ".engram", ".engram_detect.json"));
+    expect(paths.scratch.runtime).toBe(join(root, ".engram", ".engram_runtime.json"));
+    expect(paths.scratch.semanticNew).toBe(join(root, ".engram", ".engram_semantic_new.json"));
+    expect(paths.scratch.pdfOcr).toBe(join(root, ".engram", ".engram_pdf_ocr.json"));
+  });
+
+  it("preserves legacy root scratch paths for the current standalone build behavior", () => {
+    const root = resolve("/tmp/engram-path-contract");
+    const paths = resolveEngramPaths({ root });
+
+    expect(paths.legacyRootScratch.detect).toBe(join(root, ".engram_detect.json"));
+    expect(paths.legacyRootScratch.extract).toBe(join(root, ".engram_extract.json"));
+  });
+
+  it("accepts a custom state root without changing callers", () => {
+    const root = resolve("/tmp/engram-path-contract");
+    const paths = resolveEngramPaths({ root, stateDir: "custom-graph-state" });
+
+    expect(paths.stateDir).toBe(join(root, "custom-graph-state"));
+    expect(paths.graph).toBe(join(root, "custom-graph-state", "graph.json"));
+    expect(paths.scratch.detect).toBe(join(root, "custom-graph-state", ".engram_detect.json"));
+  });
+
+  it("provides default path helpers", () => {
+    const root = resolve("/tmp/engram-path-contract");
+
+    expect(defaultGraphPath(root)).toBe(join(root, ".engram", "graph.json"));
+    expect(legacyGraphPath(root)).toBe(join(root, ".engram", "graph.json"));
+    expect(defaultManifestPath(root)).toBe(join(root, ".engram", "manifest.json"));
+    expect(defaultTranscriptsDir(root)).toBe(join(root, ".engram", "transcripts"));
+  });
+
+  it("falls back to legacy .engram only for implicit graph reads", () => {
+    const root = mkdtempSync(join(tmpdir(), "engram-path-fallback-"));
+    try {
+      mkdirSync(join(root, ".engram"), { recursive: true });
+      writeFileSync(join(root, ".engram", "graph.json"), "{}");
+
+      expect(resolveGraphInputPath(undefined, root)).toBe(join(root, ".engram", "graph.json"));
+
+      mkdirSync(join(root, ".engram"), { recursive: true });
+      writeFileSync(join(root, ".engram", "graph.json"), "{}");
+      expect(resolveGraphInputPath(undefined, root)).toBe(join(root, ".engram", "graph.json"));
+      expect(resolveGraphInputPath(join(root, "custom.json"), root)).toBe(join(root, "custom.json"));
+      expect(existsSync(resolveGraphInputPath(join(root, "custom.json"), root))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

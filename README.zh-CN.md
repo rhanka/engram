@@ -2,13 +2,27 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja-JP.md)
 
-[![TypeScript CI](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml/badge.svg?branch=v3)](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml)
+[![TypeScript CI](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml/badge.svg?branch=v3-typescript)](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml)
 
 **一个面向 AI 编码助手的技能。** 在 Claude Code、Gemini CLI、GitHub Copilot CLI、Aider、OpenCode、OpenClaw、Factory Droid 或 Trae 中输入 `/engram`，在 Codex 中输入 `$engram`，它会读取你的文件、构建知识图谱，并把原本不明显的结构关系还给你。更快理解代码库，找到架构决策背后的“为什么”。
 
 这个仓库是原始 Engram 项目的受维护 TypeScript 版本。产品方向、工作流和最初实现来自 [Safi Shamsi](https://github.com/safishamsi/graphify) 的原始项目，这里保留了同样的知识图谱与 assistant-skill 交互模型。
 
-engram 是多模态的，而且这个 TypeScript 端口正按 upstream `v3` 的发布节奏逐版追平。当前 TS runtime 已经覆盖代码、Markdown、PDF、Office 文档、截图、图表和其他图片。本分支还补上了本地音频/视频检测，以及基于 `yt-dlp` + `ffmpeg` + `sherpa-onnx-node` 的转录路径；这些 transcript 现在也会并入同一条语义抽取流水线。代码 AST 侧通过 tree-sitter 支持 20 种语言（Python、JS、TS、Go、Rust、Java、C、C++、Ruby、C#、Kotlin、Scala、PHP、Swift、Lua、Zig、PowerShell、Elixir、Objective-C、Julia）。
+engram 是多模态的，而且这个 TypeScript 端口正按 upstream `v3` 的发布节奏逐版追平。当前 TS runtime 已经覆盖代码、Markdown、PDF、Office 文档、截图、图表和其他图片。PDF 会先走本地 preflight：有可读文本层时用 `pdf-parse` 转成 Markdown，并在可用时回退到 `pdftotext`；扫描件或低文本 PDF 可通过 `mistral-ocr` 转成 Markdown + 图片。本分支还补上了本地音频/视频检测，以及基于 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 的转录路径；这些 transcript 和 PDF sidecar 现在都会并入同一条语义抽取流水线。代码 AST 侧通过 tree-sitter 支持 20 种语言（Python、JS、TS、Go、Rust、Java、C、C++、Ruby、C#、Kotlin、Scala、PHP、Swift、Lua、Zig、PowerShell、Elixir、Objective-C、Julia）。
+
+## 分支模型
+
+- `v3-typescript` 是当前默认分支和受维护的 TypeScript 产品分支。
+- `v3` 保留为原始 Python Engram 的 upstream mirror / 对齐分支。
+- 追平工作按版本记录，方便明确 TypeScript 端口与 upstream 的差异。
+
+## 血统与对齐
+
+| 来源 | 本仓库保留或改造的内容 | 对齐约定 |
+|---|---|---|
+| [Safi Shamsi](https://github.com/safishamsi/graphify) 的原始 Engram | 核心产品思路：文件夹 -> 知识图谱、assistant-skill 工作流、graph/report/html 输出、provenance 标签、社区发现、多模态语料工作流。 | `v3` 镜像 upstream Python Engram；追平工作按版本记录。 |
+| 当前 TypeScript 端口 | npm 包、仓库根目录的 TypeScript runtime、`.engram/` 状态、多助手安装器、MCP surface、git/worktree 生命周期，以及通过 TS 工具链完成的本地音频/视频转录。 | `v3-typescript` 是受维护的默认分支；TS 特有行为会作为有意分叉记录，而不是伪装成 upstream parity。 |
+| `code-review-graph` 参考项目 | 面向 review 的图投影：first-hop summary、review delta、review analysis、review evaluation、install preview，以及 advisory commit grouping 术语。 | 作为 Engram 图上的增量 review surface 采用；Engram 不转向 review-only，不默认采用 SQLite/embeddings，并继续保留多模态支持。 |
 
 > Andrej Karpathy 会维护一个 `/raw` 文件夹，把论文、推文、截图和笔记都丢进去。engram 就是在解决这类问题 —— 相比直接读取原始文件，每次查询的 token 消耗可降低 **71.5 倍**，结果还能跨会话持久保存，并且会明确区分哪些内容是实际发现的，哪些只是合理推断。
 
@@ -25,9 +39,17 @@ $engram .                        # Codex
 └── cache/           SHA256 缓存：重复运行时只处理变更过的文件
 ```
 
+`.engram/` 是本地运行时状态，默认会被 git 忽略。除非你明确要发布 worked examples 或导出的 artifact，否则不要把它提交进仓库。
+
+如果旧仓库里还有 `.engram/`，先运行 `engram migrate-state --dry-run`。迁移会把本地状态复制到 `.engram/`，不会删除旧目录；如果 `.engram` 已被 Git 跟踪，命令会打印建议的 `git mv -f .engram .engram` 和 commit message，供你确认后再执行。
+
+`engram recommend-commits` 仅提供 advisory-only 建议：它会基于 Git 变更和图影响推荐分组与提交信息，但不会 stage 文件、创建 commit 或修改分支。
+
+`engram review-analysis` 增加面向 review 的 blast radius、bridge nodes、test-gap hints、impacted communities 和 multimodal/doc regression safety 视图。`engram review-eval` 可用 JSON cases 衡量 token savings、impacted-file recall、review summary precision 和 multimodal regression safety。
+
 ## 工作原理
 
-engram 把确定性的结构提取和模型驱动的语义提取组合在一起，中间按需做本地预处理。代码文件先走无 LLM 的 AST 流水线，提取类、函数、导入、调用图、docstring 和 rationale 注释。文档、论文、Office 文件和图片会先被规范化成文本或多模态输入，再交给平台模型驱动的子代理抽取概念、关系和设计动机。本分支还补上了本地音频/视频检测，并通过 TypeScript runtime 调用 `yt-dlp` + `ffmpeg` + `sherpa-onnx-node` 做本地转录；生成出的 transcript 会和其他文档一起进入同一条语义抽取流水线。最终结果会合并到 Graphology 图里，用 Louvain 社区发现做聚类，并导出成可交互 HTML、可查询 JSON 和人类可读的审计报告。
+engram 把确定性的结构提取和模型驱动的语义提取组合在一起，中间按需做本地预处理。代码文件先走无 LLM 的 AST 流水线，提取类、函数、导入、调用图、docstring 和 rationale 注释。文档、论文、Office 文件和图片会先被规范化成文本或多模态输入，再交给平台模型驱动的子代理抽取概念、关系和设计动机。PDF 会先经过本地 preflight；可读文本层用 `pdf-parse` 转成 Markdown，并在可用时回退到本地 `pdftotext`；扫描件或低文本 PDF 可在 `auto` 或 `always` 模式下调用 `mistral-ocr` 生成 Markdown + 图片。PDF 中抽出的图片如果承载图表、表格、示意图或嵌入文字，也会作为语义输入：默认由助手的视觉模型解读，或在配置时交给外部 OCR/视觉模型，同时保留 PDF provenance。本分支还补上了本地音频/视频检测，并通过 TypeScript runtime 调用 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 做本地转录；生成出的 transcript 会和其他文档一起进入同一条语义抽取流水线。最终结果会合并到 Graphology 图里，用 Louvain 社区发现做聚类，并导出成可交互 HTML、可查询 JSON 和人类可读的审计报告。
 
 **聚类是基于图拓扑完成的，不依赖 embeddings。** Louvain 按边密度发现社区。平台模型抽取出的语义相似边（`semantically_similar_to`，标记为 `INFERRED`）本来就存在于图中，所以会直接影响社区划分。图结构本身就是相似性信号，不需要额外的 embedding 步骤，也不需要向量数据库。
 
@@ -40,6 +62,7 @@ engram 把确定性的结构提取和模型驱动的语义提取组合在一起�
 ```bash
 npm install -g engram
 engram install
+安装命令现在会在写文件前打印 mutation preview，列出将被修改的 assistant instruction 文件以及 hook/MCP 配置。
 ```
 
 > npm 包当前暂时叫 `engram`，因为 `engram` 这个名字还在回收中。CLI 命令和 skill 命令仍然都是 `engram`。
@@ -116,7 +139,7 @@ $engram .                        # Codex
 
 ```bash
 mkdir -p ~/.claude/skills/engram
-curl -fsSL https://raw.githubusercontent.com/rhanka/engram/v3/src/skills/skill.md \
+curl -fsSL https://raw.githubusercontent.com/rhanka/engram/v3-typescript/src/skills/skill.md \
   > ~/.claude/skills/engram/SKILL.md
 ```
 
@@ -135,6 +158,7 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 /engram                          # 对当前目录运行
 /engram ./raw                    # 对指定目录运行
 /engram ./raw --mode deep        # 更激进地抽取 INFERRED 边
+/engram ./raw --pdf-ocr auto     # PDF preflight；必要时用 mistral-ocr 处理扫描件/低文本 PDF
 /engram ./raw --update           # 只重新提取变更文件，并合并到已有图谱
 /engram ./raw --cluster-only     # 只重新聚类已有图谱，不重新提取
 /engram ./raw --no-viz           # 跳过 HTML，只生成 report + JSON
@@ -149,6 +173,10 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 /engram query "what connects attention to the optimizer?"
 /engram query "what connects attention to the optimizer?" --dfs   # 追踪一条具体路径
 /engram query "what connects attention to the optimizer?" --budget 1500  # 把预算限制在 N tokens
+/engram summary --graph .engram/graph.json        # 深度遍历前的紧凑 first-hop 概览
+/engram review-delta --files src/auth.ts --graph .engram/graph.json  # 变更文件的 review impact
+/engram review-analysis --files src/auth.ts --graph .engram/graph.json  # blast radius + review 视图
+/engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json  # advisory-only 提交分组建议
 /engram path "DigestAuth" "Response"
 /engram explain "SwinTransformer"
 
@@ -160,10 +188,13 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 /engram ./raw --neo4j-push bolt://localhost:7687    # 直接推送到运行中的 Neo4j
 /engram ./raw --mcp              # 启动 MCP stdio server
 
-# git hooks - 跨平台，在 commit 和切分支后重建图谱
+# git hooks - 跨平台，先标记 stale，再在 git 生命周期事件后尝试轻量重建
 engram hook install
 engram hook uninstall
 engram hook status
+engram state status            # 查看 .engram/worktree.json + branch.json
+engram recommend-commits          # 基于当前 Git 变更给出 advisory-only 提交分组
+engram state prune             # 打印非破坏性的 stale-state 清理计划
 
 # 常驻助手规则 - 按平台区分
 engram claude install            # CLAUDE.md + PreToolUse hook（Claude Code）
@@ -193,9 +224,21 @@ engram trae-cn uninstall
 | 代码 | `.py .ts .js .jsx .tsx .go .rs .java .c .cpp .rb .cs .kt .scala .php .swift .lua .zig .ps1 .ex .exs .m .mm .jl` | tree-sitter AST + 调用图 + docstring / 注释中的 rationale |
 | 文档 | `.md .txt .rst` | 通过当前平台模型提取概念、关系和设计动机 |
 | Office | `.docx .xlsx` | 先转换成 markdown，再交给当前平台模型做抽取 |
-| 论文 | `.pdf` | 引文挖掘 + 概念提取 |
+| 论文 | `.pdf` | 本地 PDF preflight；文本层 PDF 用 `pdf-parse`/`pdftotext` 转 Markdown；扫描件/低文本 PDF 可用 `mistral-ocr` 生成 Markdown + 图片后再抽取 |
 | 图片 | `.png .jpg .webp .gif` | 平台多模态视觉 —— 截图、图表、任意语言都可以 |
-| 音频 / 视频 | `.mp4 .mov .webm .mkv .avi .m4v .mp3 .wav .m4a .ogg` | 本地检测；需要时先用 `yt-dlp` 下载音频，再用 `ffmpeg` 规范化并通过 `sherpa-onnx-node` 做本地转录，随后进入和文档相同的语义抽取路径 |
+| 音频 / 视频 | `.mp4 .mov .webm .mkv .avi .m4v .mp3 .wav .m4a .ogg` | 本地检测；需要时先用 `yt-dlp` 下载音频，再用 `ffmpeg` 规范化并通过 `faster-whisper-ts` 做本地转录，随后进入和文档相同的语义抽取路径 |
+
+### 本地音频/视频转录
+
+TypeScript 端口使用已发布的 `faster-whisper-ts` runtime，不调用 Python。默认转录设置刻意与 upstream Python Engram 保持一致：Whisper 模型为 `base`、设备为 CPU、compute type 为 `int8`。如果需要不同的本地 CTranslate2 模型或 runtime target，可以通过 `ENGRAM_WHISPER_MODEL`、`ENGRAM_WHISPER_MODEL_DIR`、`ENGRAM_WHISPER_MODEL_ID`、`ENGRAM_WHISPER_MODEL_REVISION`、`ENGRAM_WHISPER_DEVICE` 和 `ENGRAM_WHISPER_COMPUTE_TYPE` 覆盖。
+
+URL ingestion 仍然通过 `yt-dlp` 完成；本地音频/视频解码由 `faster-whisper-ts` 和系统 `ffmpeg` 处理。生成的 transcript 默认写入 `.engram/transcripts/`，之后会像普通文档一样进入语义抽取流程。
+
+### PDF preflight 与 Mistral OCR
+
+Engram 不会盲目把 PDF 送去 OCR。`ENGRAM_PDF_OCR` 控制行为：`auto`（默认）先用本地 `pdf-parse` 做 preflight，并在可用时回退到 `pdftotext`，只在文本过少时调用 `mistral-ocr`；`off` 保留原 PDF；`always` 强制 Mistral OCR；`dry-run` 只记录判断，不调用 API。可以用 `ENGRAM_PDF_OCR_MODEL` 覆盖 Mistral 模型。Mistral OCR 需要 `MISTRAL_API_KEY`；如果 `auto` 模式下缺少 key，engram 会警告并保留原 PDF，而不是让整次运行失败。
+
+生成的 PDF sidecar 会写入 `.engram/converted/pdf/`，并带有指向原始 PDF 的 provenance frontmatter，然后作为普通文档进入语义抽取。如果 OCR 生成了图片工件，engram 会把它们加入语义图片输入；skills 会要求助手用平台视觉能力解读图表、表格、示意图和嵌入文字，也可以在配置时交给外部 OCR/视觉模型，并保留原始 PDF 关联。
 
 ## 你会得到什么
 
@@ -217,7 +260,7 @@ engram trae-cn uninstall
 
 **自动同步**（`--watch`）—— 在后台终端里跑着，代码库一变化，图谱就会跟着更新。代码文件保存会立刻触发重建（只走 AST，不用 LLM）；文档/图片变更则会提醒你跑 `--update` 进行 LLM 再提取。
 
-**Git hooks**（`engram hook install`）—— 安装 `post-commit` 和 `post-checkout` hook。每次 commit 后、每次切分支后都会自动重建图谱，不需要额外开一个后台进程。
+**Git hooks**（`engram hook install`）—— 安装兼容 worktree 的 `post-commit`、`post-checkout`、`post-merge` 和 `post-rewrite` hook。hook 会先把 `.engram/` 标记为 stale，更新 branch/worktree 元数据，然后在安全且成本低时尝试非阻塞的 code-only rebuild。hook 失败不会阻塞 Git 操作。用 `engram state status` 查看生命周期元数据，用 `engram state prune` 预览 stale 清理计划。
 
 **Wiki**（`--wiki`）—— 为每个 community 和 god node 生成类似维基百科的 Markdown 文章，并提供 `index.md` 作为入口。任何 agent 只要读 `index.md`，就能通过普通文件导航整个知识库，而不必直接解析 JSON。
 
@@ -233,15 +276,15 @@ Token 压缩效果会随着语料规模增大而更明显。6 个文件本来就
 
 ## 隐私
 
-engram 会把文档、论文和图片的内容发送给你所用 AI 编码助手背后的模型 API 来做语义提取 —— 可能是 Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI），或者你当前平台使用的其他提供方。代码文件则完全在本地通过 tree-sitter AST 处理，不会把代码内容发出去。若你启用本分支的音频/视频转录能力，这一步会通过你本机上的 `yt-dlp` + `ffmpeg` + `sherpa-onnx-node` 工具链完成。项目本身没有任何遥测、使用跟踪或分析。网络请求只包括你显式要求 engram 拉取的 URL，以及语义提取阶段调用你平台自己的模型 API，使用的也是你自己的 API key。
+engram 会把文档、论文和图片的内容发送给你所用 AI 编码助手背后的模型 API 来做语义提取 —— 可能是 Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI），或者你当前平台使用的其他提供方。代码文件则完全在本地通过 tree-sitter AST 处理，不会把代码内容发出去。若你启用本分支的音频/视频转录能力，这一步会通过你本机上的 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 工具链完成。PDF 文本 preflight 是本地执行（`pdf-parse`，可选回退到 `pdftotext`）；Mistral OCR 是唯一新增的 PDF 专用网络调用，并且只会在 `ENGRAM_PDF_OCR=auto` 检测到扫描件/低文本 PDF 或你显式强制 OCR 时发生。项目本身没有任何遥测、使用跟踪或分析。网络请求只包括语义提取阶段调用你平台自己的模型 API、PDF OCR 模式需要时调用可选的 Mistral OCR，以及你显式要求 engram 拉取的 URL；这些都使用你自己的 API key 或本地凭据。
 
 ## 技术栈
 
-Graphology + Louvain（`graphology-communities-louvain`）+ tree-sitter + vis-network，再加上 `pdf-parse`、`mammoth`、`exceljs`、`turndown`，以及本分支中按 upstream 对齐的 `yt-dlp` + `ffmpeg` + `sherpa-onnx-node` 转录路径。语义提取由你当前平台运行的模型完成（Claude Code、Codex、Gemini CLI 或其他已支持客户端）。默认 HTML 输出是纯静态文件，不需要 Neo4j。
+Graphology + Louvain（`graphology-communities-louvain`）+ tree-sitter + vis-network，再加上 `pdf-parse`、可选的系统 `pdftotext`、可选的 `mistral-ocr`、`mammoth`、`exceljs`、`turndown`，以及本分支中按 upstream 对齐的 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 转录路径。语义提取由你当前平台运行的模型完成（Claude Code、Codex、Gemini CLI 或其他已支持客户端）。默认 HTML 输出是纯静态文件，不需要 Neo4j。
 
 ## 致谢
 
-本仓库是 [Safi Shamsi](https://github.com/safishamsi/graphify) 原始 Engram 项目的 TypeScript 端口。当前代码库保留了原项目的 assistant-skill 工作流和知识图谱模型，同时把受维护的 runtime 迁移到了仓库根目录的 TypeScript 实现。
+本仓库是 [Safi Shamsi](https://github.com/safishamsi/graphify) 原始 Engram 项目的 TypeScript 端口。部分 review 工作流思路也来自 `code-review-graph` 对比研究，详见 [spec/SPEC_CODE_REVIEW_GRAPH_OPPORUNITY.md](spec/SPEC_CODE_REVIEW_GRAPH_OPPORUNITY.md)。当前受维护产品仍然是 Engram TypeScript：多模态、默认基于文件，并在需要 parity 的地方继续对齐 upstream Engram。
 
 ## 许可证
 
