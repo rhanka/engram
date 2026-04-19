@@ -8,7 +8,7 @@
 
 このリポジトリは元の Engram プロジェクトの保守中 TypeScript ポートです。製品の方向性、ワークフロー、初期実装は [Safi Shamsi](https://github.com/safishamsi/graphify) による原典プロジェクトに依拠しています。
 
-engram はマルチモーダルであり、この TypeScript ポートは upstream `v3` に対してリリース単位でキャッチアップしています。現在の TS ランタイムはコード、Markdown、PDF、Office 文書、スクリーンショット、図表、その他の画像を処理できます。このブランチではさらにローカルの音声/動画検出と `yt-dlp` + `ffmpeg` + `faster-whisper-ts` による文字起こし経路を追加しており、生成された transcript も同じ意味抽出パスに流し込まれます。tree-sitter AST により 20 言語をサポートします（Python、JS、TS、Go、Rust、Java、C、C++、Ruby、C#、Kotlin、Scala、PHP、Swift、Lua、Zig、PowerShell、Elixir、Objective-C、Julia）。
+engram はマルチモーダルであり、この TypeScript ポートは upstream `v3` に対してリリース単位でキャッチアップしています。現在の TS ランタイムはコード、Markdown、PDF、Office 文書、スクリーンショット、図表、その他の画像を処理できます。PDF はまずローカル preflight を通り、テキスト層が読める場合は `pdf-parse` で Markdown 化し、利用可能なら `pdftotext` にフォールバックします。スキャン/低テキスト PDF は `mistral-ocr` で Markdown + 画像に変換できます。このブランチではさらにローカルの音声/動画検出と `yt-dlp` + `ffmpeg` + `faster-whisper-ts` による文字起こし経路を追加しており、生成された transcript と PDF sidecar も同じ意味抽出パスに流し込まれます。tree-sitter AST により 20 言語をサポートします（Python、JS、TS、Go、Rust、Java、C、C++、Ruby、C#、Kotlin、Scala、PHP、Swift、Lua、Zig、PowerShell、Elixir、Objective-C、Julia）。
 
 ## ブランチモデル
 
@@ -61,7 +61,7 @@ dist/
 
 ## 仕組み
 
-engram は決定論的な構造抽出とモデル駆動の意味抽出を組み合わせ、必要に応じてその間にローカル前処理を挟みます。コードは LLM を使わない AST パスでクラス、関数、インポート、コールグラフ、docstring、根拠コメントを抽出します。ドキュメント、論文、Office 文書、画像はテキストまたはマルチモーダル入力に正規化したうえで、プラットフォーム側モデルのサブエージェントが概念、関係、設計意図を抽出します。このキャッチアップブランチでは音声/動画もローカルで検出でき、TypeScript ランタイムから `yt-dlp` で音声を取得し、`ffmpeg` で正規化し、`faster-whisper-ts` で文字起こしします。その transcript も他のドキュメントと同じ意味抽出パスに流し込みます。結果は Graphology グラフにマージされ、Louvain コミュニティ検出でクラスタリングされ、インタラクティブ HTML、クエリ可能な JSON、平易な監査レポートとしてエクスポートされます。
+engram は決定論的な構造抽出とモデル駆動の意味抽出を組み合わせ、必要に応じてその間にローカル前処理を挟みます。コードは LLM を使わない AST パスでクラス、関数、インポート、コールグラフ、docstring、根拠コメントを抽出します。ドキュメント、論文、Office 文書、画像はテキストまたはマルチモーダル入力に正規化したうえで、プラットフォーム側モデルのサブエージェントが概念、関係、設計意図を抽出します。PDF はローカル preflight を通り、テキスト層が使える場合は `pdf-parse` またはローカル `pdftotext` で Markdown sidecar を作成し、スキャン/低テキスト PDF は `auto` または `always` モードで `mistral-ocr` により Markdown + 画像へ変換できます。PDF から抽出された画像も、図表、表、ダイアグラム、埋め込みテキストが意味を持つ場合は意味入力として扱います。既定ではアシスタントの vision モデルで解釈し、設定済みなら外部 OCR/vision モデルへ委譲できます。いずれも PDF provenance を保持します。このキャッチアップブランチでは音声/動画もローカルで検出でき、TypeScript ランタイムから `yt-dlp` で音声を取得し、`ffmpeg` で正規化し、`faster-whisper-ts` で文字起こしします。その transcript も他のドキュメントと同じ意味抽出パスに流し込みます。結果は Graphology グラフにマージされ、Louvain コミュニティ検出でクラスタリングされ、インタラクティブ HTML、クエリ可能な JSON、平易な監査レポートとしてエクスポートされます。
 
 **クラスタリングはグラフトポロジベースで、埋め込みは使いません。** Louvain はエッジ密度によってコミュニティを見つけます。プラットフォームモデルが抽出する意味的類似性エッジ（`semantically_similar_to`、`INFERRED`）は既にグラフに含まれているため、コミュニティ検出に直接影響します。グラフ構造そのものが類似性シグナルであり、別途の embedding ステップやベクターデータベースは不要です。
 
@@ -168,6 +168,7 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 /engram                          # カレントディレクトリで実行
 /engram ./raw                    # 特定のフォルダで実行
 /engram ./raw --mode deep        # より積極的な INFERRED エッジ抽出
+/engram ./raw --pdf-ocr auto     # PDF preflight。必要時に mistral-ocr でスキャン/低テキスト PDF を処理
 /engram ./raw --update           # 変更されたファイルのみ再抽出し、既存グラフにマージ
 /engram ./raw --cluster-only     # 既存グラフのクラスタリングを再実行（再抽出なし）
 /engram ./raw --no-viz           # HTML をスキップ、レポート + JSON のみ生成
@@ -245,7 +246,7 @@ engram query "..." --graph path/to/graph.json
 | コード | `.py .ts .js .jsx .tsx .go .rs .java .c .cpp .rb .cs .kt .scala .php .swift .lua .zig .ps1 .ex .exs .m .mm .jl` | tree-sitter による AST + コールグラフ + docstring / コメントの根拠 |
 | ドキュメント | `.md .txt .rst` | 現在のプラットフォームモデルによる概念 + 関係性 + 設計根拠 |
 | Office | `.docx .xlsx` | Markdown に変換した後、現在のプラットフォームモデルで抽出 |
-| 論文 | `.pdf` | 引用マイニング + 概念抽出 |
+| 論文 | `.pdf` | ローカル PDF preflight。テキスト層 PDF は `pdf-parse`/`pdftotext` で Markdown 化し、スキャン/低テキスト PDF は `mistral-ocr` で Markdown + 画像にしてから意味抽出 |
 | 画像 | `.png .jpg .webp .gif` | プラットフォームのマルチモーダルモデル - スクリーンショット、図、任意の言語 |
 | 音声 / 動画 | `.mp4 .mov .webm .mkv .avi .m4v .mp3 .wav .m4a .ogg` | ローカルで検出し、必要に応じて `yt-dlp` で取得、`ffmpeg` で正規化、`faster-whisper-ts` で文字起こししたうえで、ドキュメントと同じ意味抽出パスに流し込む |
 
@@ -254,6 +255,12 @@ engram query "..." --graph path/to/graph.json
 TypeScript ポートは公開済みの `faster-whisper-ts` runtime を使用し、Python は呼び出しません。デフォルトの文字起こし設定は upstream Python Engram と意図的に揃えており、Whisper モデルは `base`、デバイスは CPU、compute type は `int8` です。別のローカル CTranslate2 モデルや runtime target が必要な場合は、`ENGRAM_WHISPER_MODEL`、`ENGRAM_WHISPER_MODEL_DIR`、`ENGRAM_WHISPER_MODEL_ID`、`ENGRAM_WHISPER_MODEL_REVISION`、`ENGRAM_WHISPER_DEVICE`、`ENGRAM_WHISPER_COMPUTE_TYPE` で上書きできます。
 
 URL ingestion は引き続き `yt-dlp` を使います。ローカルの音声/動画デコードは `faster-whisper-ts` とシステム `ffmpeg` が処理します。生成された transcript はデフォルトで `.engram/transcripts/` に書き込まれ、その後は通常のドキュメント入力として意味抽出に渡されます。
+
+### PDF preflight と Mistral OCR
+
+Engram は PDF を無条件に OCR へ送りません。`ENGRAM_PDF_OCR` で挙動を制御します。`auto`（デフォルト）はローカル `pdf-parse` preflight を行い、利用可能なら `pdftotext` にフォールバックし、テキストが少なすぎる場合だけ `mistral-ocr` を呼びます。`off` は元 PDF をそのまま残し、`always` は Mistral OCR を強制し、`dry-run` は API を呼ばず判定だけを記録します。Mistral モデルは `ENGRAM_PDF_OCR_MODEL` で上書きできます。Mistral OCR には `MISTRAL_API_KEY` が必要です。`auto` で key がない場合は警告し、元 PDF を残して処理を続けます。
+
+生成された PDF sidecar は `.engram/converted/pdf/` に保存され、元 PDF への provenance frontmatter を持ち、その後は通常のドキュメントとして意味抽出に渡されます。OCR が画像アーティファクトを生成した場合、engram はそれらを意味抽出用の画像入力へ追加します。skills はプラットフォーム vision で図表、表、ダイアグラム、埋め込みテキストを解釈するよう指示し、設定済みなら外部 OCR/vision モデルに委譲できます。元 PDF への関連は保持します。
 
 ## 得られるもの
 
@@ -291,11 +298,11 @@ URL ingestion は引き続き `yt-dlp` を使います。ローカルの音声/�
 
 ## プライバシー
 
-engram はドキュメント、論文、画像の意味的抽出のために、ファイル内容を AI コーディングアシスタントの基盤モデル API に送信します。Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI）など、利用中プラットフォームのプロバイダーが対象です。コードファイルは tree-sitter AST を介してローカルで処理されるため、コードに関してはファイル内容がマシンから出ることはありません。音声/動画の文字起こしを使う場合、その工程はローカルの `yt-dlp` + `ffmpeg` + `faster-whisper-ts` ツールチェーンで実行されます。テレメトリ、利用追跡、分析は一切ありません。ネットワーク呼び出しは、あなたが明示的に ingestion を指示した URL 取得と、抽出中のプラットフォームのモデル API 呼び出しのみです。
+engram はドキュメント、論文、画像の意味的抽出のために、ファイル内容を AI コーディングアシスタントの基盤モデル API に送信します。Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI）など、利用中プラットフォームのプロバイダーが対象です。コードファイルは tree-sitter AST を介してローカルで処理されるため、コードに関してはファイル内容がマシンから出ることはありません。音声/動画の文字起こしを使う場合、その工程はローカルの `yt-dlp` + `ffmpeg` + `faster-whisper-ts` ツールチェーンで実行されます。PDF テキスト preflight はローカルで実行されます（`pdf-parse`、任意で `pdftotext` フォールバック）。Mistral OCR は追加の PDF 専用ネットワーク呼び出しであり、`ENGRAM_PDF_OCR=auto` がスキャン/低テキスト PDF を検出した場合、または明示的に OCR を強制した場合にだけ実行されます。テレメトリ、利用追跡、分析は一切ありません。ネットワーク呼び出しは、抽出中のプラットフォームのモデル API、PDF OCR モードが必要とする任意の Mistral OCR、そしてあなたが明示的に ingestion を指示した URL 取得のみです。いずれもあなた自身の API key またはローカル認証情報を使います。
 
 ## 技術スタック
 
-Graphology + Louvain（`graphology-communities-louvain`） + tree-sitter + vis-network に加え、`pdf-parse`、`mammoth`、`exceljs`、`turndown`、そしてこのキャッチアップブランチで upstream に合わせて導入した `yt-dlp` + `ffmpeg` + `faster-whisper-ts` の文字起こし経路を使います。意味的抽出は利用中プラットフォームのモデル（Claude Code、Codex、Gemini CLI など）を介して行われます。デフォルトの HTML 出力は完全な静的ファイルです。
+Graphology + Louvain（`graphology-communities-louvain`） + tree-sitter + vis-network に加え、`pdf-parse`、任意のシステム `pdftotext`、任意の `mistral-ocr`、`mammoth`、`exceljs`、`turndown`、そしてこのキャッチアップブランチで upstream に合わせて導入した `yt-dlp` + `ffmpeg` + `faster-whisper-ts` の文字起こし経路を使います。意味的抽出は利用中プラットフォームのモデル（Claude Code、Codex、Gemini CLI など）を介して行われます。デフォルトの HTML 出力は完全な静的ファイルです。
 
 ## 謝辞
 
