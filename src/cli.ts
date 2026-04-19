@@ -11,11 +11,13 @@ import {
   unlinkSync,
   rmdirSync,
 } from "node:fs";
-import { join, resolve, dirname } from "node:path";
+import { join, resolve, dirname, extname } from "node:path";
 import { homedir, platform } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import { forEachTraversalNeighbor, loadGraphFromData } from "./graph.js";
+import { safeExecGit } from "./git.js";
+import { resolveGraphInputPath, resolveEngramPaths } from "./paths.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -30,6 +32,25 @@ function getVersion(): string {
 }
 
 const VERSION = getVersion();
+
+function splitFiles(value?: string): string[] {
+  return (value ?? "")
+    .split(/[\n,]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function changedFilesFromGit(options: { base?: string; head?: string; staged?: boolean }): string[] {
+  if (options.staged) {
+    return splitFiles(safeExecGit(".", ["diff", "--name-only", "--cached", "--"]) ?? "");
+  }
+  if (options.base) {
+    return splitFiles(safeExecGit(".", ["diff", "--name-only", `${options.base}...${options.head ?? "HEAD"}`, "--"]) ?? "");
+  }
+  const tracked = splitFiles(safeExecGit(".", ["diff", "--name-only", "HEAD", "--"]) ?? "");
+  const untracked = splitFiles(safeExecGit(".", ["ls-files", "--others", "--exclude-standard"]) ?? "");
+  return [...new Set([...tracked, ...untracked])].sort();
+}
 
 // ---------------------------------------------------------------------------
 // Platform configuration
@@ -126,6 +147,10 @@ This project has a engram knowledge graph at .engram/.
 Rules:
 - Before answering architecture or codebase questions, read .engram/GRAPH_REPORT.md for god nodes and community structure
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
+- If .engram/graph.json is missing but .engram/graph.json exists, run \`engram migrate-state --dry-run\` first; if tracked legacy artifacts are reported, ask before using the recommended \`git mv -f .engram .engram\` and commit message
+- If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
+- Before deep graph traversal, prefer \`engram summary --graph .engram/graph.json\` for compact first-hop orientation
+- For review impact on changed files, use \`engram review-delta --graph .engram/graph.json\` instead of generic traversal
 - After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current
 `;
 
@@ -136,8 +161,12 @@ This project has a engram knowledge graph at .engram/.
 Rules:
 - Before answering architecture or codebase questions, read .engram/GRAPH_REPORT.md for god nodes and community structure
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
+- If .engram/graph.json is missing but .engram/graph.json exists, run \`engram migrate-state --dry-run\` first; if tracked legacy artifacts are reported, ask before using the recommended \`git mv -f .engram .engram\` and commit message
+- If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - In Gemini CLI, the reliable explicit custom command is \`/engram ...\`
 - If the user asks to build, update, query, path, or explain the graph, use the installed \`/engram\` custom command or the configured \`engram\` MCP server instead of ad-hoc file traversal
+- Before deep graph traversal, prefer \`engram summary --graph .engram/graph.json\` or MCP \`first_hop_summary\` for compact first-hop orientation
+- For review impact on changed files, use \`engram review-delta --graph .engram/graph.json\` or MCP \`review_delta\` instead of generic traversal
 - After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current
 `;
 
@@ -173,6 +202,85 @@ export const EngramPlugin = async ({ directory }) => {
 };
 `;
 
+export interface InstallMutationPreview {
+  platform: string;
+  action: "install" | "uninstall";
+  writes: string[];
+  hooks: string[];
+  removes: string[];
+  notes: string[];
+}
+
+function previewPath(base: string, relativePath: string): string {
+  return resolve(join(base, relativePath));
+}
+
+function emptyPreview(platformName: string, action: "install" | "uninstall"): InstallMutationPreview {
+  return { platform: platformName, action, writes: [], hooks: [], removes: [], notes: [] };
+}
+
+export function platformInstallPreview(projectDir: string = ".", platformName: string): InstallMutationPreview {
+  const preview = emptyPreview(platformName, "install");
+  if (platformName === "claude" || platformName === "windows") {
+    preview.writes.push(previewPath(projectDir, "CLAUDE.md"), previewPath(projectDir, ".claude/settings.json"));
+    preview.hooks.push(".claude/settings.json: PreToolUse Glob|Grep engram reminder");
+    return preview;
+  }
+  if (platformName === "gemini") {
+    preview.writes.push(previewPath(projectDir, "GEMINI.md"), previewPath(projectDir, ".gemini/settings.json"));
+    preview.hooks.push(".gemini/settings.json: mcpServers.engram stdio server");
+    return preview;
+  }
+  if (platformName === "cursor") {
+    preview.writes.push(previewPath(projectDir, ".cursor/rules/engram.mdc"));
+    return preview;
+  }
+
+  preview.writes.push(previewPath(projectDir, "AGENTS.md"));
+  if (platformName === "codex") {
+    preview.writes.push(previewPath(projectDir, ".codex/hooks.json"));
+    preview.hooks.push(".codex/hooks.json: PreToolUse Bash engram reminder");
+  } else if (platformName === "opencode") {
+    preview.writes.push(previewPath(projectDir, OPENCODE_PLUGIN_ENTRY), previewPath(projectDir, "opencode.json"));
+    preview.hooks.push("opencode.json: tool.execute.before engram plugin");
+  } else {
+    preview.notes.push("No platform hook equivalent; AGENTS.md is the always-on mechanism.");
+  }
+  return preview;
+}
+
+export function globalSkillInstallPreview(platformName: string): InstallMutationPreview {
+  const cfg = PLATFORM_CONFIG[platformName];
+  const preview = emptyPreview(platformName, "install");
+  if (!cfg) return preview;
+  const skillDst = join(homedir(), cfg.skill_dst);
+  preview.writes.push(skillDst, join(dirname(skillDst), ".engram_version"));
+  if (cfg.claude_md) {
+    preview.writes.push(join(homedir(), ".claude", "CLAUDE.md"));
+  }
+  return preview;
+}
+
+function printMutationPreview(preview: InstallMutationPreview): void {
+  console.log("Preview: engram " + preview.platform + " " + preview.action + " will touch:");
+  if (preview.writes.length > 0) {
+    console.log("  writes:");
+    for (const item of preview.writes) console.log("  - " + item);
+  }
+  if (preview.hooks.length > 0) {
+    console.log("  hooks/config:");
+    for (const item of preview.hooks) console.log("  - " + item);
+  }
+  if (preview.removes.length > 0) {
+    console.log("  removes:");
+    for (const item of preview.removes) console.log("  - " + item);
+  }
+  if (preview.notes.length > 0) {
+    console.log("  notes:");
+    for (const item of preview.notes) console.log("  - " + item);
+  }
+}
+
 const MD_MARKER = "## engram";
 const CURSOR_RULE_ENTRY = ".cursor/rules/engram.mdc";
 const CURSOR_RULE = `---
@@ -184,6 +292,8 @@ This project has a engram knowledge graph at .engram/.
 
 - Before answering architecture or codebase questions, read .engram/GRAPH_REPORT.md for god nodes and community structure
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
+- If .engram/graph.json is missing but .engram/graph.json exists, run \`engram migrate-state --dry-run\` first; if tracked legacy artifacts are reported, ask before using the recommended \`git mv -f .engram .engram\` and commit message
+- If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current
 `;
 
@@ -387,7 +497,11 @@ export function getAgentsMdSection(platformName: string): string {
     "Rules:",
     "- Before answering architecture or codebase questions, read .engram/GRAPH_REPORT.md for god nodes and community structure",
     "- If .engram/wiki/index.md exists, navigate it instead of reading raw files",
+    "- If .engram/graph.json is missing but .engram/graph.json exists, run `engram migrate-state --dry-run` first; if tracked legacy artifacts are reported, ask before using the recommended `git mv -f .engram .engram` and commit message",
+    "- If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run the engram skill with --update when appropriate",
     "- If the user asks to build, update, query, path, or explain the graph, use the installed `engram` skill instead of ad-hoc file traversal",
+    "- Before deep graph traversal, prefer `engram summary --graph .engram/graph.json` for compact first-hop orientation",
+    "- For review impact on changed files, use `engram review-delta --graph .engram/graph.json` instead of generic traversal",
     "- After modifying code files in this session, run `npx engram hook-rebuild` to keep the graph current",
   ];
   if (platformName === "codex") {
@@ -457,6 +571,7 @@ function uninstallGeminiMcp(projectDir: string): void {
 }
 
 export function cursorInstall(projectDir: string = "."): void {
+  printMutationPreview(platformInstallPreview(projectDir, "cursor"));
   const rulePath = join(projectDir, ".cursor", "rules", "engram.mdc");
   mkdirSync(dirname(rulePath), { recursive: true });
   if (existsSync(rulePath)) {
@@ -551,6 +666,7 @@ function uninstallOpenCodePlugin(projectDir: string): void {
 // ---------------------------------------------------------------------------
 
 function installSkill(platformName: string): void {
+  printMutationPreview(globalSkillInstallPreview(platformName));
   const cfg = PLATFORM_CONFIG[platformName];
   if (!cfg) {
     console.error(`error: unknown platform '${platformName}'. Choose from: ${Object.keys(PLATFORM_CONFIG).join(", ")}`);
@@ -638,6 +754,7 @@ function uninstallClaudeHook(projectDir: string): void {
 }
 
 function claudeInstall(projectDir: string = "."): void {
+  printMutationPreview(platformInstallPreview(projectDir, "claude"));
   let alreadyConfigured = false;
   const target = join(projectDir, "CLAUDE.md");
   if (existsSync(target)) {
@@ -685,6 +802,7 @@ function claudeUninstall(projectDir: string = "."): void {
 }
 
 export function geminiInstall(projectDir: string = "."): void {
+  printMutationPreview(platformInstallPreview(projectDir, "gemini"));
   let alreadyConfigured = false;
   const target = join(projectDir, "GEMINI.md");
   if (existsSync(target)) {
@@ -786,6 +904,7 @@ function uninstallCodexHook(projectDir: string): void {
 }
 
 export function agentsInstall(projectDir: string, platformName: string): void {
+  printMutationPreview(platformInstallPreview(projectDir, platformName));
   let alreadyConfigured = false;
   const target = join(projectDir, "AGENTS.md");
   const section = getAgentsMdSection(platformName);
@@ -872,6 +991,7 @@ export function getPlatformsToCheck(argv: string[]): string[] {
 
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
+    if (!token) continue;
     if (token in PLATFORM_CONFIG) {
       add(token);
       continue;
@@ -905,6 +1025,7 @@ export async function main(): Promise<void> {
   // Only warn for the platform(s) relevant to the current command.
   for (const platformName of getPlatformsToCheck(process.argv.slice(2))) {
     const cfg = PLATFORM_CONFIG[platformName];
+    if (!cfg) continue;
     checkSkillVersion(join(homedir(), cfg.skill_dst));
   }
 
@@ -967,9 +1088,26 @@ export async function main(): Promise<void> {
     });
   }
 
+  program
+    .command("migrate-state")
+    .description("Migrate legacy .engram state into .engram")
+    .option("--root <path>", "Workspace root", ".")
+    .option("--dry-run", "Print the migration plan without writing files")
+    .option("--force", "Overwrite existing files under .engram")
+    .option("--json", "Print JSON output")
+    .action(async (opts) => {
+      const { migrateEngramOut, migrationResultToText } = await import("./migrate-state.js");
+      const result = migrateEngramOut({ root: opts.root, dryRun: opts.dryRun, force: opts.force });
+      if (opts.json) {
+        console.log(JSON.stringify(result, null, 2));
+      } else {
+        console.log(migrationResultToText(result));
+      }
+    });
+
   // Hook management
   const hook = program.command("hook").description("Git hook management");
-  hook.command("install").description("Install post-commit/post-checkout git hooks").action(async () => {
+  hook.command("install").description("Install post-commit/post-checkout/post-merge/post-rewrite git hooks").action(async () => {
     const { install } = await import("./hooks.js");
     console.log(install("."));
   });
@@ -982,13 +1120,24 @@ export async function main(): Promise<void> {
     console.log(status("."));
   });
 
+  const state = program.command("state").description("Engram local state metadata");
+  state.command("status").description("Print branch/worktree lifecycle metadata").action(async () => {
+    const { readLifecycleMetadata, refreshLifecycleMetadata } = await import("./lifecycle.js");
+    const metadata = readLifecycleMetadata(".") ?? refreshLifecycleMetadata(".");
+    console.log(JSON.stringify(metadata, null, 2));
+  });
+  state.command("prune").description("Plan stale lifecycle cleanup without deleting files").action(async () => {
+    const { planLifecyclePrune } = await import("./lifecycle.js");
+    console.log(JSON.stringify(planLifecyclePrune("."), null, 2));
+  });
+
   // MCP server
   program
     .command("serve [graph]")
     .description("Start a stdio MCP server for graph.json")
     .action(async (graphPath) => {
       const { serve } = await import("./serve.js");
-      await serve(graphPath ?? ".engram/graph.json");
+      await serve(resolveGraphInputPath(graphPath));
     });
 
   // Watcher
@@ -1004,11 +1153,193 @@ export async function main(): Promise<void> {
 
   // Query command
   program
+    .command("summary [graph]")
+    .description("Compact first-hop orientation for graph-guided assistant work")
+    .option("--graph <path>", "Path to graph.json")
+    .option("--top-hubs <n>", "Number of hubs to include", "5")
+    .option("--top-communities <n>", "Number of communities to include", "5")
+    .option("--nodes-per-community <n>", "Number of representative nodes per community", "3")
+    .action(async (graphPath, opts) => {
+      const { readFileSync: rf } = await import("node:fs");
+      const { resolve: res } = await import("node:path");
+      const gp = res(resolveGraphInputPath(opts.graph ?? graphPath));
+      if (!existsSync(gp)) {
+        console.error(`error: graph file not found: ${gp}`);
+        process.exit(1);
+      }
+      const raw = JSON.parse(rf(gp, "utf-8"));
+      const G = loadGraphFromData(raw);
+      const { buildFirstHopSummary, firstHopSummaryToText } = await import("./summary.js");
+      const summary = buildFirstHopSummary(G, {
+        topHubs: Number(opts.topHubs),
+        topCommunities: Number(opts.topCommunities),
+        nodesPerCommunity: Number(opts.nodesPerCommunity),
+      });
+      console.log(firstHopSummaryToText(summary));
+    });
+
+  program
+    .command("review-delta [files...]")
+    .description("Review-oriented graph impact for changed files")
+    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--files <csv>", "Comma or newline separated changed files")
+    .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
+    .option("--head <ref>", "Git head ref to compare with --base", "HEAD")
+    .option("--staged", "Use staged changes only")
+    .option("--max-nodes <n>", "Maximum impacted nodes", "80")
+    .option("--max-chains <n>", "Maximum high-risk chains", "8")
+    .action(async (files, opts) => {
+      const changedFiles = [
+        ...files,
+        ...splitFiles(opts.files),
+      ];
+      const resolvedChangedFiles = changedFiles.length > 0
+        ? [...new Set(changedFiles)].sort()
+        : changedFilesFromGit({ base: opts.base, head: opts.head, staged: opts.staged });
+      if (resolvedChangedFiles.length === 0) {
+        console.log("No changed files found for review-delta.");
+        return;
+      }
+      const { readFileSync: rf } = await import("node:fs");
+      const { resolve: res } = await import("node:path");
+      const gp = res(resolveGraphInputPath(opts.graph));
+      if (!existsSync(gp)) {
+        console.error(`error: graph file not found: ${gp}`);
+        process.exit(1);
+      }
+      const raw = JSON.parse(rf(gp, "utf-8"));
+      const G = loadGraphFromData(raw);
+      const { buildReviewDelta, reviewDeltaToText } = await import("./review.js");
+      const delta = buildReviewDelta(G, resolvedChangedFiles, {
+        maxNodes: Number(opts.maxNodes),
+        maxChains: Number(opts.maxChains),
+      });
+      console.log(reviewDeltaToText(delta));
+    });
+
+  program
+    .command("review-analysis [files...]")
+    .description("Actionable review analysis: blast radius, communities, bridges, test gaps, multimodal safety")
+    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--files <csv>", "Comma or newline separated changed files")
+    .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
+    .option("--head <ref>", "Git head ref to compare with --base", "HEAD")
+    .option("--staged", "Use staged changes only")
+    .option("--max-nodes <n>", "Maximum impacted nodes", "120")
+    .option("--max-chains <n>", "Maximum high-risk chains", "12")
+    .option("--max-communities <n>", "Maximum impacted communities", "8")
+    .action(async (files, opts) => {
+      const changedFiles = [
+        ...files,
+        ...splitFiles(opts.files),
+      ];
+      const resolvedChangedFiles = changedFiles.length > 0
+        ? [...new Set(changedFiles)].sort()
+        : changedFilesFromGit({ base: opts.base, head: opts.head, staged: opts.staged });
+      if (resolvedChangedFiles.length === 0) {
+        console.log("No changed files found for review-analysis.");
+        return;
+      }
+      const { readFileSync: rf } = await import("node:fs");
+      const { resolve: res } = await import("node:path");
+      const gp = res(resolveGraphInputPath(opts.graph));
+      if (!existsSync(gp)) {
+        console.error(`error: graph file not found: ${gp}`);
+        process.exit(1);
+      }
+      const G = loadGraphFromData(JSON.parse(rf(gp, "utf-8")));
+      const { buildReviewAnalysis, reviewAnalysisToText } = await import("./review-analysis.js");
+      const analysis = buildReviewAnalysis(G, resolvedChangedFiles, {
+        maxNodes: Number(opts.maxNodes),
+        maxChains: Number(opts.maxChains),
+        maxCommunities: Number(opts.maxCommunities),
+      });
+      console.log(reviewAnalysisToText(analysis));
+    });
+
+  program
+    .command("review-eval")
+    .description("Evaluate review-analysis cases against expected impacted files and summary terms")
+    .requiredOption("--cases <path>", "JSON file: array of cases or {cases:[...]}")
+    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--default-file-tokens <n>", "Fallback naive token estimate per file", "800")
+    .action(async (opts) => {
+      const { readFileSync: rf } = await import("node:fs");
+      const { resolve: res } = await import("node:path");
+      const gp = res(resolveGraphInputPath(opts.graph));
+      if (!existsSync(gp)) {
+        console.error(`error: graph file not found: ${gp}`);
+        process.exit(1);
+      }
+      const rawCases = JSON.parse(rf(res(opts.cases), "utf-8"));
+      const cases = Array.isArray(rawCases) ? rawCases : rawCases.cases;
+      if (!Array.isArray(cases)) {
+        console.error("error: --cases must contain an array or an object with a cases array");
+        process.exit(1);
+      }
+      const G = loadGraphFromData(JSON.parse(rf(gp, "utf-8")));
+      const { evaluateReviewAnalysis, reviewEvaluationToText } = await import("./review-analysis.js");
+      const evaluation = evaluateReviewAnalysis(G, cases, {
+        defaultFileTokens: Number(opts.defaultFileTokens),
+      });
+      console.log(reviewEvaluationToText(evaluation));
+    });
+
+  program
+    .command("recommend-commits [files...]")
+    .description("Advisory-only commit grouping for changed files")
+    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--files <csv>", "Comma or newline separated changed files")
+    .option("--base <ref>", "Git base ref; when omitted, compare working tree to HEAD")
+    .option("--head <ref>", "Git head ref to compare with --base", "HEAD")
+    .option("--staged", "Use staged changes only")
+    .option("--max-groups <n>", "Maximum commit groups", "6")
+    .option("--max-nodes <n>", "Maximum impacted nodes per group", "60")
+    .option("--max-chains <n>", "Maximum high-risk chains per group", "4")
+    .action(async (files, opts) => {
+      const changedFiles = [
+        ...files,
+        ...splitFiles(opts.files),
+      ];
+      const resolvedChangedFiles = changedFiles.length > 0
+        ? [...new Set(changedFiles)].sort()
+        : changedFilesFromGit({ base: opts.base, head: opts.head, staged: opts.staged });
+      if (resolvedChangedFiles.length === 0) {
+        console.log("No changed files found for recommend-commits.");
+        return;
+      }
+
+      const { readFileSync: rf } = await import("node:fs");
+      const { resolve: res } = await import("node:path");
+      const gp = res(resolveGraphInputPath(opts.graph));
+      const graphAvailable = existsSync(gp);
+      let G;
+      if (graphAvailable) {
+        G = loadGraphFromData(JSON.parse(rf(gp, "utf-8")));
+      } else {
+        const { default: Graph } = await import("graphology");
+        G = new Graph({ type: "undirected" });
+      }
+      const paths = resolveEngramPaths();
+      const { readLifecycleMetadata } = await import("./lifecycle.js");
+      const { buildCommitRecommendation, commitRecommendationToText } = await import("./recommend.js");
+      const recommendation = buildCommitRecommendation(G, resolvedChangedFiles, {
+        lifecycle: readLifecycleMetadata("."),
+        needsUpdate: existsSync(paths.needsUpdate),
+        graphAvailable,
+        maxGroups: Number(opts.maxGroups),
+        maxNodes: Number(opts.maxNodes),
+        maxChains: Number(opts.maxChains),
+      });
+      console.log(commitRecommendationToText(recommendation));
+    });
+
+  program
     .command("query <question>")
     .description("BFS traversal of graph.json for a question")
     .option("--dfs", "Use depth-first instead of breadth-first")
     .option("--budget <n>", "Cap output at N tokens", "2000")
-    .option("--graph <path>", "Path to graph.json", ".engram/graph.json")
+    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
     .action(async (question, opts) => {
       const { readFileSync: rf } = await import("node:fs");
       const { resolve: res } = await import("node:path");
@@ -1118,11 +1449,15 @@ export async function main(): Promise<void> {
     .description("Measure token reduction vs naive full-corpus approach")
     .action(async (graphPath) => {
       const { runBenchmark, printBenchmark } = await import("./benchmark.js");
-      const gp = graphPath ?? ".engram/graph.json";
+      const gp = resolveGraphInputPath(graphPath);
       let corpusWords: number | undefined;
-      if (existsSync(".engram_detect.json")) {
+      const paths = resolveEngramPaths();
+      const detectPath = existsSync(paths.scratch.detect)
+        ? paths.scratch.detect
+        : paths.legacyRootScratch.detect;
+      if (existsSync(detectPath)) {
         try {
-          const data = JSON.parse(readFileSync(".engram_detect.json", "utf-8"));
+          const data = JSON.parse(readFileSync(detectPath, "utf-8"));
           corpusWords = data.total_words;
         } catch { /* ignore */ }
       }
@@ -1136,7 +1471,28 @@ export async function main(): Promise<void> {
     .description("Internal: rebuild graph from code files (called by git hooks)")
     .action(async () => {
       const { rebuildCode } = await import("./watch.js");
-      await rebuildCode(".");
+      const changedFiles = (process.env.ENGRAM_CHANGED ?? "")
+        .split(/\r?\n/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+      let clearStale = true;
+      if (changedFiles.length > 0) {
+        const { CODE_EXTENSIONS } = await import("./detect.js");
+        const hasCodeChange = changedFiles.some((p) => CODE_EXTENSIONS.has(extname(p).toLowerCase()));
+        if (!hasCodeChange) {
+          return;
+        }
+        clearStale = changedFiles.every((p) => CODE_EXTENSIONS.has(extname(p).toLowerCase()));
+      }
+      await rebuildCode(".", false, { clearStale });
+    });
+
+  program
+    .command("hook-mark-stale [reason]", { hidden: true })
+    .description("Internal: mark engram lifecycle state stale (called by git hooks)")
+    .action(async (reason) => {
+      const { markLifecycleStale } = await import("./lifecycle.js");
+      markLifecycleStale(".", reason ?? "hook");
     });
 
   await program.parseAsync();

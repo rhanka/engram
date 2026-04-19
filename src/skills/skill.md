@@ -15,6 +15,7 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 /engram <path>                                      # full pipeline on specific path
 /engram <path> --directed                           # build directed graph (preserves source→target)
 /engram <path> --mode deep                          # thorough extraction, richer INFERRED edges
+/engram <path> --pdf-ocr auto                       # preflight PDFs; OCR scanned/low-text PDFs with mistral-ocr when needed
 /engram <path> --update                             # incremental - re-extract only new/changed files
 /engram <path> --cluster-only                       # rerun clustering on existing graph
 /engram <path> --no-viz                             # skip visualization, just report + JSON
@@ -30,9 +31,14 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 /engram add <url>                                   # fetch URL, save to ./raw, update graph
 /engram add <url> --author "Name"                   # tag who wrote it
 /engram add <url> --contributor "Name"              # tag who added it to the corpus
+/engram migrate-state --dry-run                    # plan .engram -> .engram migration
 /engram query "<question>"                          # BFS traversal - broad context
 /engram query "<question>" --dfs                    # DFS - trace a specific path
 /engram query "<question>" --budget 1500            # cap answer at N tokens
+/engram summary --graph .engram/graph.json        # compact first-hop orientation before deep traversal
+/engram review-delta --files src/auth.ts --graph .engram/graph.json  # review impact for changed files
+/engram review-analysis --files src/auth.ts --graph .engram/graph.json  # blast radius + review views
+/engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json  # advisory commit grouping
 /engram path "AuthModule" "Database"                # shortest path between two concepts
 /engram explain "SwinTransformer"                   # plain-language explanation of a node
 ```
@@ -92,31 +98,33 @@ Then act on it:
 - If `total_files` is 0: stop with "No supported files found in [path]."
 - If `skipped_sensitive` is non-empty: mention file count skipped, not the file names.
 - If `total_words` > 2,000,000 OR `total_files` > 200: show the warning and the top 5 subdirectories by file count, then ask which subfolder to run on. Wait for the user's answer before proceeding.
-- Otherwise: proceed to Step 2.5. It is a safe no-op if no video files were detected.
+- Otherwise: proceed to Step 2.5. It is a safe no-op if no video or PDF files need preprocessing.
 
-### Step 2.5 - Prepare semantic detection, including video / audio transcripts when needed
+### Step 2.5 - Prepare semantic detection, including audio/video transcripts and PDF preflight/OCR when needed
 
-Always run this step. If `detect` returned zero `video` files, it simply writes an unchanged semantic-detection file. If video/audio files are present, it transcribes them to text first, then treats the transcripts as doc files in Step 3.
+Always run this step. It transcribes audio/video when present, runs local PDF preflight for papers, and converts text-layer PDFs locally. For scanned/low-text PDFs, keep two OCR paths explicit: the assistant vision model may interpret the original PDF or extracted image chunks during semantic extraction, and `mistral-ocr` may be used when OCR is explicitly requested or when a configured `MISTRAL_API_KEY` is available and preflight detects a scanned/low-text PDF. Do not call Mistral blindly. In `auto` mode, if no key/provider is available, leave the source PDF in semantic inputs so the assistant path can still handle it. Generated transcripts, PDF Markdown sidecars, and relevant PDF-extracted images are treated as semantic inputs in Step 3.
 
 ```bash
 node -e "
 (async () => {
 const fs = require('fs');
-const { augmentDetectionWithTranscripts } = require('engram');
+const { prepareSemanticDetection } = require('engram');
 
 const detect = JSON.parse(fs.readFileSync('.engram/.engram_detect.json', 'utf-8'));
 const analysis = fs.existsSync('.engram/.engram_analysis.json')
   ? JSON.parse(fs.readFileSync('.engram/.engram_analysis.json', 'utf-8'))
   : null;
 
-const { detection: semanticDetect, transcriptPaths } = await augmentDetectionWithTranscripts(detect, {
-  outputDir: '.engram/transcripts',
+const { detection: semanticDetect, transcriptPaths, pdfArtifacts } = await prepareSemanticDetection(detect, {
+  transcriptOutputDir: '.engram/transcripts',
+  pdfOutputDir: '.engram/converted/pdf',
   godNodes: (analysis && analysis.gods) || [],
 });
 
 fs.writeFileSync('.engram/.engram_detect_semantic.json', JSON.stringify(semanticDetect, null, 2));
 fs.writeFileSync('.engram/.engram_transcripts.json', JSON.stringify(transcriptPaths, null, 2));
-console.log(\`Transcribed \${transcriptPaths.length} video file(s) -> treating as docs\`);
+fs.writeFileSync('.engram/.engram_pdf_ocr.json', JSON.stringify(pdfArtifacts, null, 2));
+console.log('Prepared semantic inputs: ' + transcriptPaths.length + ' transcript(s), ' + pdfArtifacts.filter((item) => item.markdownPath).length + ' PDF sidecar(s)');
 )().catch((error) => {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);
@@ -124,7 +132,7 @@ console.log(\`Transcribed \${transcriptPaths.length} video file(s) -> treating a
 "
 ```
 
-After transcription:
+After semantic preparation:
 - use `.engram/.engram_detect_semantic.json` for semantic cache and semantic extraction
 - keep `.engram/.engram_detect.json` for corpus summary, manifest, and final reporting
 
@@ -206,7 +214,7 @@ Only dispatch subagents for files listed in `.engram/.engram_uncached.txt`. If a
 
 **Step B1 - Split into chunks**
 
-Load files from `.engram/.engram_uncached.txt`. Split into chunks of 20-25 files each. Each image gets its own chunk (vision needs separate context). When splitting, group files from the same directory together so related artifacts land in the same chunk and cross-file relationships are more likely to be extracted.
+Load files from `.engram/.engram_uncached.txt`. Split into chunks of 20-25 files each. Each image gets its own chunk (vision needs separate context). PDF sidecar Markdown can reference extracted image artifacts under `.engram/converted/pdf/*_images/`; when those images contain diagrams, tables, captions, or embedded text that carry meaning, include them as image chunks or describe the delegated OCR/vision output with provenance back to the source PDF. When splitting, group files from the same directory together so related artifacts land in the same chunk and cross-file relationships are more likely to be extracted.
 
 **Step B2 - Dispatch ALL subagents in a single message**
 
@@ -237,7 +245,7 @@ Rules:
 Code files: focus on semantic edges AST cannot find (call relationships, shared data, arch patterns).
   Do not re-extract imports - AST already has those.
 Doc/paper files: extract named concepts, entities, citations. Also extract rationale — sections that explain WHY a decision was made, trade-offs chosen, or design intent. These become nodes with `rationale_for` edges pointing to the concept they explain.
-Image files: use vision to understand what the image IS - do not just OCR.
+Image files: use vision to understand what the image IS - do not just OCR. For images extracted from PDFs, decode figures, tables, diagrams, captions, and embedded text when they carry meaning; use the assistant vision model by default, or a delegated OCR/vision model when configured, and keep provenance to the source PDF and sidecar.
   UI screenshot: layout patterns, design decisions, key elements, purpose.
   Chart: metric, trend/insight, data source.
   Tweet/post: claim as node, author, concepts mentioned.
@@ -321,7 +329,7 @@ fs.writeFileSync('.engram/.engram_semantic.json', JSON.stringify(merged, null, 2
 console.log(\`Extraction complete - \${deduped.length} nodes, \${allEdges.length} edges (\${cached.nodes.length} from cache, \${(raw.nodes||[]).length} new)\`);
 "
 ```
-Clean up temp files: `rm -f .engram/.engram_cached.json .engram/.engram_uncached.txt .engram/.engram_semantic_new.json .engram/.engram_detect_semantic.json .engram/.engram_transcripts.json`
+Clean up temp files: `rm -f .engram/.engram_cached.json .engram/.engram_uncached.txt .engram/.engram_semantic_new.json .engram/.engram_detect_semantic.json .engram/.engram_transcripts.json .engram/.engram_pdf_ocr.json`
 
 #### Part C - Merge AST + semantic into final extraction
 
@@ -649,7 +657,7 @@ console.log(\`This run: \${inputTok.toLocaleString()} input tokens, \${outputTok
 console.log(\`All time: \${cost.total_input_tokens.toLocaleString()} input, \${cost.total_output_tokens.toLocaleString()} output (\${cost.runs.length} runs)\`);
 "
 rm -f .engram/.engram_detect.json .engram/.engram_extract.json .engram/.engram_ast.json .engram/.engram_semantic.json .engram/.engram_analysis.json .engram/.engram_labels.json
-rm -f .engram/.needs_update 2>/dev/null || true
+rm -f .engram/needs_update 2>/dev/null || true
 ```
 
 Tell the user (omit the obsidian line unless --obsidian was given):
@@ -720,7 +728,7 @@ console.log('code_only:', codeOnly);
 
 If `code_only` is True: print `[engram update] Code-only changes detected - skipping semantic extraction (no LLM needed)`, run only Step 3A (AST) on the changed files, skip Step 3B entirely (no subagents), then go straight to merge and Steps 4–8.
 
-If `code_only` is False (any changed file is a doc/paper/image/video): first prepare transcripts if needed, then run the full Steps 3A–3C pipeline as normal.
+If `code_only` is False (any changed file is a doc/paper/image/video): first prepare transcripts and PDF sidecars if needed, then run the full Steps 3A–3C pipeline as normal.
 
 When `code_only` is False, run this before Step 3B:
 
@@ -728,22 +736,24 @@ When `code_only` is False, run this before Step 3B:
 node -e "
 (async () => {
 const fs = require('fs');
-const { augmentDetectionWithTranscripts } = require('engram');
+const { prepareSemanticDetection } = require('engram');
 
 const detect = JSON.parse(fs.readFileSync('.engram/.engram_incremental.json', 'utf-8'));
 const analysis = fs.existsSync('.engram/.engram_analysis.json')
   ? JSON.parse(fs.readFileSync('.engram/.engram_analysis.json', 'utf-8'))
   : null;
 
-const { detection: semanticDetect, transcriptPaths } = await augmentDetectionWithTranscripts(detect, {
-  outputDir: '.engram/transcripts',
+const { detection: semanticDetect, transcriptPaths, pdfArtifacts } = await prepareSemanticDetection(detect, {
+  transcriptOutputDir: '.engram/transcripts',
+  pdfOutputDir: '.engram/converted/pdf',
   godNodes: (analysis && analysis.gods) || [],
   incremental: true,
 });
 
 fs.writeFileSync('.engram/.engram_incremental_semantic.json', JSON.stringify(semanticDetect, null, 2));
 fs.writeFileSync('.engram/.engram_transcripts.json', JSON.stringify(transcriptPaths, null, 2));
-console.log(\`Transcribed \${transcriptPaths.length} video file(s) -> treating as docs\`);
+fs.writeFileSync('.engram/.engram_pdf_ocr.json', JSON.stringify(pdfArtifacts, null, 2));
+console.log('Prepared semantic inputs: ' + transcriptPaths.length + ' transcript(s), ' + pdfArtifacts.filter((item) => item.markdownPath).length + ' PDF sidecar(s)');
 )().catch((error) => {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);
@@ -751,7 +761,7 @@ console.log(\`Transcribed \${transcriptPaths.length} video file(s) -> treating a
 "
 ```
 
-When re-running Step 3B in update mode, use `.engram_incremental_semantic.json` instead of `.engram_detect_semantic.json`.
+When re-running Step 3B in update mode, use `.engram/.engram_incremental_semantic.json` instead of `.engram/.engram_detect_semantic.json`.
 
 Then:
 
@@ -818,7 +828,7 @@ if (oldData) {
 ```
 
 Before the merge step, save the old graph: `cp .engram/graph.json .engram/.engram_old.json`
-Clean up after: `rm -f .engram/.engram_old.json .engram/.engram_incremental_semantic.json .engram/.engram_transcripts.json`
+Clean up after: `rm -f .engram/.engram_old.json .engram/.engram_incremental_semantic.json .engram/.engram_transcripts.json .engram/.engram_pdf_ocr.json`
 
 ---
 
@@ -889,6 +899,15 @@ if (!fs.existsSync('.engram/graph.json')) {
 "
 ```
 If it fails, stop and tell the user to run `/engram <path>` first.
+
+Before deep traversal, run the compact first-hop summary and use it to choose the right graph action:
+
+```bash
+engram summary --graph .engram/graph.json
+engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json
+engram review-analysis --files src/auth.ts --graph .engram/graph.json
+engram review-eval --cases .engram/review-cases.json --graph .engram/graph.json
+```
 
 Load `.engram/graph.json`, then:
 
@@ -1205,7 +1224,7 @@ Replace `URL` with the actual URL, `AUTHOR` with the user's name if provided, `C
 Supported URL types (auto-detected):
 - Twitter/X → fetched via oEmbed, saved as `.md` with tweet text and author
 - arXiv → abstract + metadata saved as `.md`  
-- YouTube / video URLs → audio downloaded locally via `yt-dlp`; transcript generated on the next build/update (requires local `yt-dlp`, `ffmpeg`, and `sherpa-onnx-node`)
+- YouTube / video URLs → audio downloaded locally via `yt-dlp`; transcript generated on the next build/update (requires local `yt-dlp`, `ffmpeg`, and `faster-whisper-ts`)
 - PDF → downloaded as `.pdf`
 - Images (.png/.jpg/.webp) → downloaded, Claude vision extracts on next run
 - Any webpage → converted to markdown via html2text
@@ -1272,3 +1291,15 @@ engram claude uninstall  # remove the section
 - Always show token cost in the report.
 - Never hide cohesion scores behind symbols - show the raw number.
 - Never run HTML viz on a graph with more than 5,000 nodes without warning the user.
+
+## Lifecycle State
+
+- Runtime state lives under `.engram/`; do not create legacy visible state directories.
+- If `.engram/graph.json` is missing but legacy `.engram/graph.json` exists, run `engram migrate-state --dry-run` first. If it reports tracked legacy artifacts, ask before using the recommended `git mv -f .engram .engram` and commit message; do not auto-stage or auto-commit.
+- Use `.engram/wiki/index.md` first when present, then `.engram/GRAPH_REPORT.md`, before searching raw files.
+- If `.engram/needs_update` exists or `.engram/branch.json` has `"stale": true`, tell the user the graph is stale and run the platform engram command with `--update` before relying on semantic results.
+- Git hooks may mark stale state after branch switches, merges, and rewrites. Never delete `.engram/` automatically; use `engram state prune` only as a non-destructive cleanup preview.
+
+Commit recommendation workflow: `engram recommend-commits` is advisory-only. It may suggest groups and commit messages, but the user remains the actor; do not auto-stage, auto-commit, or mutate branches.
+
+Review analysis workflow: `engram review-analysis` adds blast radius, bridge nodes, test-gap hints, impacted communities, and multimodal/doc safety. `engram review-eval` is the deterministic evaluation harness for token savings, impacted-file recall, review summary precision, and multimodal regression safety.
