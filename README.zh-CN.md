@@ -4,23 +4,24 @@
 
 [![TypeScript CI](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml/badge.svg?branch=v3-typescript)](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml)
 
-**一个面向 AI 编码助手的技能。** 在 Claude Code、Gemini CLI、GitHub Copilot CLI、Aider、OpenCode、OpenClaw、Factory Droid 或 Trae 中输入 `/engram`，在 Codex 中输入 `$engram`，它会读取你的文件、构建知识图谱，并把原本不明显的结构关系还给你。更快理解代码库，找到架构决策背后的“为什么”。
+**一个面向 AI 编码助手的技能。** 在 Claude Code、Gemini CLI、VS Code Copilot Chat、GitHub Copilot CLI、Aider、OpenCode、OpenClaw、Factory Droid、Trae、Kiro 或 Google Antigravity 中输入 `/engram`，在 Codex 中输入 `$engram`，它会读取你的文件、构建知识图谱，并把原本不明显的结构关系还给你。更快理解代码库，找到架构决策背后的“为什么”。
 
 这个仓库是原始 Engram 项目的受维护 TypeScript 版本。产品方向、工作流和最初实现来自 [Safi Shamsi](https://github.com/safishamsi/graphify) 的原始项目，这里保留了同样的知识图谱与 assistant-skill 交互模型。
 
-engram 是多模态的，而且这个 TypeScript 端口正按 upstream `v3` 的发布节奏逐版追平。当前 TS runtime 已经覆盖代码、Markdown、PDF、Office 文档、截图、图表和其他图片。PDF 会先走本地 preflight：有可读文本层时用 `pdf-parse` 转成 Markdown，并在可用时回退到 `pdftotext`；扫描件或低文本 PDF 可通过 `mistral-ocr` 转成 Markdown + 图片。本分支还补上了本地音频/视频检测，以及基于 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 的转录路径；这些 transcript 和 PDF sidecar 现在都会并入同一条语义抽取流水线。代码 AST 侧通过 tree-sitter 支持 20 种语言（Python、JS、TS、Go、Rust、Java、C、C++、Ruby、C#、Kotlin、Scala、PHP、Swift、Lua、Zig、PowerShell、Elixir、Objective-C、Julia）。
+engram 是多模态的，而且这个 TypeScript 端口正按 upstream Python Engram `v4` 的发布节奏逐版追平，当前目标是 `v0.4.23` parity。当前 TS runtime 覆盖代码、Markdown、MDX、HTML、PDF、Office 文档、截图、图表和其他图片。PDF 会先走本地 preflight：有可读文本层时用 `pdf-parse` 转成 Markdown，并在可用时回退到 `pdftotext`；扫描件或低文本 PDF 可通过 `mistral-ocr` 转成 Markdown + 图片。本地音频/视频检测使用 `yt-dlp` + `ffmpeg` + `faster-whisper-ts`；这些 transcript 和 PDF sidecar 都会并入同一条语义抽取流水线。代码 AST 侧通过 tree-sitter 支持 20 种语言（Python、JS、TS、Go、Rust、Java、C、C++、Ruby、C#、Kotlin、Scala、PHP、Swift、Lua、Zig、PowerShell、Elixir、Objective-C、Julia），并为 Vue、Svelte、Blade、Dart、Verilog/SystemVerilog、MJS 和 EJS 提供 upstream v4 对齐的 fallback 支持。
 
 ## 分支模型
 
 - `v3-typescript` 是当前默认分支和受维护的 TypeScript 产品分支。
 - `v3` 保留为原始 Python Engram 的 upstream mirror / 对齐分支。
-- 追平工作按版本记录，方便明确 TypeScript 端口与 upstream 的差异。
+- 当前追平工作覆盖 upstream Python Engram `v4` 到 `v0.4.23`；差异通过 `UPSTREAM_GAP.md` 显式记录。
+- npm 发布使用 GitHub Actions trusted publishing 保护。release tag 只有在 tag commit 已经进入默认分支且 tag 版本匹配 `package.json` 时才允许发布。
 
 ## 血统与对齐
 
 | 来源 | 本仓库保留或改造的内容 | 对齐约定 |
 |---|---|---|
-| [Safi Shamsi](https://github.com/safishamsi/graphify) 的原始 Engram | 核心产品思路：文件夹 -> 知识图谱、assistant-skill 工作流、graph/report/html 输出、provenance 标签、社区发现、多模态语料工作流。 | `v3` 镜像 upstream Python Engram；追平工作按版本记录。 |
+| [Safi Shamsi](https://github.com/safishamsi/graphify) 的原始 Engram | 核心产品思路：文件夹 -> 知识图谱、assistant-skill 工作流、graph/report/html 输出、provenance 标签、社区发现、多模态语料工作流。 | `v3` 镜像 upstream Python Engram；`UPSTREAM_GAP.md` 跟踪到 `v0.4.23` 的 v4 parity。 |
 | 当前 TypeScript 端口 | npm 包、仓库根目录的 TypeScript runtime、`.engram/` 状态、多助手安装器、MCP surface、git/worktree 生命周期，以及通过 TS 工具链完成的本地音频/视频转录。 | `v3-typescript` 是受维护的默认分支；TS 特有行为会作为有意分叉记录，而不是伪装成 upstream parity。 |
 | `code-review-graph` 参考项目 | 面向 review 的图投影：first-hop summary、review delta、review analysis、review evaluation、install preview，以及 advisory commit grouping 术语。 | 作为 Engram 图上的增量 review surface 采用；Engram 不转向 review-only，不默认采用 SQLite/embeddings，并继续保留多模态支持。 |
 
@@ -28,7 +29,7 @@ engram 是多模态的，而且这个 TypeScript 端口正按 upstream `v3` 的�
 
 ```bash
 $engram .                        # Codex
-/engram .                        # Claude Code / Gemini CLI / Copilot CLI / Aider / OpenCode / OpenClaw / Droid / Trae
+/engram .                        # Claude Code / Gemini CLI / Copilot / Aider / OpenCode / OpenClaw / Droid / Trae / Kiro / Antigravity
 ```
 
 ```
@@ -49,7 +50,7 @@ $engram .                        # Codex
 
 ## 工作原理
 
-engram 把确定性的结构提取和模型驱动的语义提取组合在一起，中间按需做本地预处理。代码文件先走无 LLM 的 AST 流水线，提取类、函数、导入、调用图、docstring 和 rationale 注释。文档、论文、Office 文件和图片会先被规范化成文本或多模态输入，再交给平台模型驱动的子代理抽取概念、关系和设计动机。PDF 会先经过本地 preflight；可读文本层用 `pdf-parse` 转成 Markdown，并在可用时回退到本地 `pdftotext`；扫描件或低文本 PDF 可在 `auto` 或 `always` 模式下调用 `mistral-ocr` 生成 Markdown + 图片。PDF 中抽出的图片如果承载图表、表格、示意图或嵌入文字，也会作为语义输入：默认由助手的视觉模型解读，或在配置时交给外部 OCR/视觉模型，同时保留 PDF provenance。本分支还补上了本地音频/视频检测，并通过 TypeScript runtime 调用 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 做本地转录；生成出的 transcript 会和其他文档一起进入同一条语义抽取流水线。最终结果会合并到 Graphology 图里，用 Louvain 社区发现做聚类，并导出成可交互 HTML、可查询 JSON 和人类可读的审计报告。
+engram 把确定性的结构提取和模型驱动的语义提取组合在一起，中间按需做本地预处理。代码文件先走无 LLM 的 AST 流水线，提取类、函数、导入、调用图、docstring 和 rationale 注释。文档、论文、Office 文件和图片会先被规范化成文本或多模态输入，再交给平台模型驱动的子代理抽取概念、关系和设计动机。PDF 会先经过本地 preflight；可读文本层用 `pdf-parse` 转成 Markdown，并在可用时回退到本地 `pdftotext`；扫描件或低文本 PDF 可在 `auto` 或 `always` 模式下调用 `mistral-ocr` 生成 Markdown + 图片。PDF 中抽出的图片如果承载图表、表格、示意图或嵌入文字，也会作为语义输入：默认由助手的视觉模型解读，或在配置时交给外部 OCR/视觉模型，同时保留 PDF provenance。本地音频/视频通过 TypeScript runtime 调用 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 做转录；生成出的 transcript 会和其他文档一起进入同一条语义抽取流水线。最终结果会合并到 Graphology 图里，用 Louvain 社区发现做聚类，并导出成可交互 HTML、可查询 JSON 和人类可读的审计报告。
 
 **聚类是基于图拓扑完成的，不依赖 embeddings。** Louvain 按边密度发现社区。平台模型抽取出的语义相似边（`semantically_similar_to`，标记为 `INFERRED`）本来就存在于图中，所以会直接影响社区划分。图结构本身就是相似性信号，不需要额外的 embedding 步骤，也不需要向量数据库。
 
@@ -57,15 +58,16 @@ engram 把确定性的结构提取和模型驱动的语义提取组合在一起�
 
 ## 安装
 
-**要求：** Node.js 20+，并且使用以下平台之一：[Claude Code](https://claude.ai/code)、[Codex](https://openai.com/codex)、[Gemini CLI](https://github.com/google-gemini/gemini-cli)、[GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli)、[Aider](https://aider.chat)、[OpenCode](https://opencode.ai)、[OpenClaw](https://openclaw.ai)、[Factory Droid](https://factory.ai)、[Trae](https://trae.com) 或 [Cursor](https://cursor.com)
+**要求：** Node.js 20+，并且使用以下平台之一：[Claude Code](https://claude.ai/code)、[Codex](https://openai.com/codex)、[Gemini CLI](https://github.com/google-gemini/gemini-cli)、VS Code Copilot Chat、[GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli)、[Aider](https://aider.chat)、[OpenCode](https://opencode.ai)、[OpenClaw](https://openclaw.ai)、[Factory Droid](https://factory.ai)、[Trae](https://trae.com)、[Cursor](https://cursor.com)、Hermes、Kiro 或 Google Antigravity
 
 ```bash
 npm install -g engram
 engram install
-安装命令现在会在写文件前打印 mutation preview，列出将被修改的 assistant instruction 文件以及 hook/MCP 配置。
 ```
 
 > npm 包当前暂时叫 `engram`，因为 `engram` 这个名字还在回收中。CLI 命令和 skill 命令仍然都是 `engram`。
+
+安装命令会在写文件前打印 mutation preview，列出将被修改的 assistant instruction 文件以及 hook/MCP/plugin 配置。
 
 ### 平台支持
 
@@ -76,20 +78,25 @@ engram install
 | Codex | `engram install --platform codex` |
 | Gemini CLI | `engram install --platform gemini` |
 | GitHub Copilot CLI | `engram install --platform copilot` |
+| VS Code Copilot Chat | `engram install --platform vscode` |
 | Aider | `engram install --platform aider` |
 | OpenCode | `engram install --platform opencode` |
 | OpenClaw | `engram install --platform claw` |
 | Factory Droid | `engram install --platform droid` |
 | Trae | `engram install --platform trae` |
 | Trae CN | `engram install --platform trae-cn` |
+| Cursor | `engram install --platform cursor` |
+| Hermes | `engram install --platform hermes` |
+| Kiro | `engram install --platform kiro` |
+| Google Antigravity | `engram install --platform antigravity` |
 
-Codex 用户还需要在 `~/.codex/config.toml` 的 `[features]` 下打开 `multi_agent = true`，这样才能并行提取。Gemini CLI 会把 `/engram` 作为自定义命令安装到 `~/.gemini/commands/engram.toml`，项目级安装还会写入 `.gemini/settings.json`，让 Gemini 通过 `engram serve` 访问 MCP。GitHub Copilot CLI 会安装全局 `~/.copilot/skills/engram/SKILL.md`。Aider 会安装全局 `~/.aider/engram/SKILL.md`，但该平台上的语义抽取仍然是串行的。OpenClaw 目前的并行 agent 支持还比较早期，所以使用顺序提取。Trae 使用 Agent 工具进行并行子代理调度，**不支持** PreToolUse hook，因此 AGENTS.md 是其常驻机制。
+Codex 用户还需要在 `~/.codex/config.toml` 的 `[features]` 下打开 `multi_agent = true`，这样才能并行提取。Gemini CLI 会把 `/engram` 作为自定义命令安装到 `~/.gemini/commands/engram.toml`，项目级安装还会写入 `.gemini/settings.json`，让 Gemini 通过 `engram serve` 访问 MCP。GitHub Copilot CLI 会安装全局 `~/.copilot/skills/engram/SKILL.md`；VS Code Copilot Chat 会安装同一个全局 skill，并写入项目 `.github/copilot-instructions.md`。Aider 会安装全局 `~/.aider/engram/SKILL.md`，但该平台上的语义抽取仍然是串行的。OpenCode 会写入 `.opencode/plugins/engram.js` 和 `opencode.json` 的 `tool.execute.before` 插件。OpenClaw 和 Hermes 使用顺序提取。Kiro 会写入 `.kiro/skills/engram/SKILL.md` 和常驻 `.kiro/steering/engram.md`。Google Antigravity 会写入 `.agent/rules/engram.md`、`.agent/workflows/engram.md` 和全局 `~/.agent/skills/engram/SKILL.md`。Trae 使用 Agent 工具进行并行子代理调度，**不支持** PreToolUse hook，因此 AGENTS.md 是其常驻机制。
 
 然后打开你的 AI 编码助手，输入：
 
 ```bash
 $engram .                        # Codex
-/engram .                        # Claude Code / Gemini CLI / Copilot CLI / Aider / OpenCode / OpenClaw / Droid / Trae
+/engram .                        # Claude Code / Gemini CLI / Copilot / Aider / OpenCode / OpenClaw / Droid / Trae / Kiro / Antigravity
 ```
 
 ### 让助手始终优先使用图谱（推荐）
@@ -102,6 +109,7 @@ $engram .                        # Codex
 | Codex | `engram codex install` |
 | Gemini CLI | `engram gemini install` |
 | GitHub Copilot CLI | `engram copilot install` |
+| VS Code Copilot Chat | `engram vscode install` |
 | Aider | `engram aider install` |
 | OpenCode | `engram opencode install` |
 | OpenClaw | `engram claw install` |
@@ -109,6 +117,9 @@ $engram .                        # Codex
 | Trae | `engram trae install` |
 | Trae CN | `engram trae-cn install` |
 | Cursor | `engram cursor install` |
+| Hermes | `engram hermes install` |
+| Kiro | `engram kiro install` |
+| Google Antigravity | `engram antigravity install` |
 
 **Claude Code** 会做两件事：
 1. 在 `CLAUDE.md` 中写入一段规则，告诉 Claude 在回答架构问题前先读 `.engram/GRAPH_REPORT.md`
@@ -116,12 +127,16 @@ $engram .                        # Codex
 
 如果知识图谱存在，Claude 会先看到：_"engram: Knowledge graph exists. Read .engram/GRAPH_REPORT.md for god nodes and community structure before searching raw files."_ —— 这样 Claude 会优先按图谱导航，而不是一上来就 grep 整个项目。
 
-**Codex** 会把规则写进 `AGENTS.md`，并在 `.codex/hooks.json` 里安装 PreToolUse hook。  
-**Gemini CLI** 会写入项目根目录的 `GEMINI.md`，并在 `.gemini/settings.json` 中注册项目级 `engram` MCP server。  
-**GitHub Copilot CLI** 依赖全局 `~/.copilot/skills/engram/SKILL.md`，这个端口里没有单独的项目级 hook。  
-**Aider** 会写入项目根目录的 `AGENTS.md`，并依赖全局 `~/.aider/engram/SKILL.md`，但目前语义抽取仍是串行。  
-**OpenCode** 会写入 `AGENTS.md`，并在 `.opencode/plugins/engram.js` 里安装项目级 `tool.execute.before` 插件，再通过 `opencode.json` 注册。  
-**Cursor** 会写入 `.cursor/rules/engram.mdc`，并设置 `alwaysApply: true`。  
+**Codex** 会把规则写进 `AGENTS.md`，并在 `.codex/hooks.json` 里安装 PreToolUse hook。
+**Gemini CLI** 会写入项目根目录的 `GEMINI.md`，并在 `.gemini/settings.json` 中注册项目级 `engram` MCP server。
+**GitHub Copilot CLI** 依赖全局 `~/.copilot/skills/engram/SKILL.md`，这个端口里没有单独的项目级 hook。
+**VS Code Copilot Chat** 会安装全局 `engram` skill，并写入 `.github/copilot-instructions.md`，因此仓库里的 Copilot Chat 会自动看到 engram 规则。
+**Aider** 会写入项目根目录的 `AGENTS.md`，并依赖全局 `~/.aider/engram/SKILL.md`，但目前语义抽取仍是串行。
+**OpenCode** 会写入 `AGENTS.md`，并在 `.opencode/plugins/engram.js` 里安装项目级 `tool.execute.before` 插件，再通过 `opencode.json` 注册。
+**Cursor** 会写入 `.cursor/rules/engram.mdc`，并设置 `alwaysApply: true`。
+**Hermes** 会安装全局 `~/.hermes/skills/engram/SKILL.md`，并使用同样的 `/engram` 显式 skill 约定。
+**Kiro** 会写入 `.kiro/skills/engram/SKILL.md`、`.engram_version` 和带 `inclusion: always` 的 `.kiro/steering/engram.md`。
+**Google Antigravity** 会写入 `.agent/rules/engram.md`、`.agent/workflows/engram.md` 和全局 `~/.agent/skills/engram/SKILL.md`。
 **OpenClaw、Factory Droid、Trae、Trae CN** 会把规则写进项目根目录的 `AGENTS.md`，这些平台没有 Claude/Codex 风格的 PreToolUse hook，所以 `AGENTS.md` 是常驻机制。
 
 卸载时使用对应平台的 uninstall 命令即可（例如 `engram claude uninstall`）。
@@ -204,25 +219,36 @@ engram gemini install            # GEMINI.md + .gemini/settings.json（Gemini CL
 engram gemini uninstall
 engram copilot install           # ~/.copilot/skills/engram/SKILL.md（GitHub Copilot CLI）
 engram copilot uninstall
+engram vscode install            # ~/.copilot/skills/engram/SKILL.md + .github/copilot-instructions.md（VS Code Copilot Chat）
+engram vscode uninstall
 engram aider install             # AGENTS.md（Aider）
 engram aider uninstall
 engram cursor install            # .cursor/rules/engram.mdc（Cursor）
 engram cursor uninstall
 engram opencode install          # AGENTS.md（OpenCode）
+engram opencode uninstall
 engram claw install              # AGENTS.md（OpenClaw）
+engram claw uninstall
 engram droid install             # AGENTS.md（Factory Droid）
+engram droid uninstall
 engram trae install              # AGENTS.md（Trae）
 engram trae uninstall
 engram trae-cn install           # AGENTS.md（Trae CN）
 engram trae-cn uninstall
+engram hermes install            # ~/.hermes/skills/engram/SKILL.md（Hermes）
+engram hermes uninstall
+engram kiro install              # .kiro/skills/engram/SKILL.md + .kiro/steering/engram.md（Kiro）
+engram kiro uninstall
+engram antigravity install       # .agent/rules + .agent/workflows + ~/.agent/skills（Google Antigravity）
+engram antigravity uninstall
 ```
 
 支持混合文件类型：
 
 | 类型 | 扩展名 | 提取方式 |
 |------|--------|----------|
-| 代码 | `.py .ts .js .jsx .tsx .go .rs .java .c .cpp .rb .cs .kt .scala .php .swift .lua .zig .ps1 .ex .exs .m .mm .jl` | tree-sitter AST + 调用图 + docstring / 注释中的 rationale |
-| 文档 | `.md .txt .rst` | 通过当前平台模型提取概念、关系和设计动机 |
+| 代码 | `.py .ts .js .jsx .tsx .mjs .vue .svelte .ejs .go .rs .java .c .cpp .rb .cs .kt .scala .php .blade.php .swift .lua .zig .ps1 .ex .exs .m .mm .jl .dart .v .sv` | tree-sitter AST（可用时）+ upstream v4 surface 语言 fallback + 调用图 + docstring / 注释中的 rationale |
+| 文档 | `.md .mdx .txt .rst .html` | 通过当前平台模型提取概念、关系和设计动机 |
 | Office | `.docx .xlsx` | 先转换成 markdown，再交给当前平台模型做抽取 |
 | 论文 | `.pdf` | 本地 PDF preflight；文本层 PDF 用 `pdf-parse`/`pdftotext` 转 Markdown；扫描件/低文本 PDF 可用 `mistral-ocr` 生成 Markdown + 图片后再抽取 |
 | 图片 | `.png .jpg .webp .gif` | 平台多模态视觉 —— 截图、图表、任意语言都可以 |
@@ -276,11 +302,11 @@ Token 压缩效果会随着语料规模增大而更明显。6 个文件本来就
 
 ## 隐私
 
-engram 会把文档、论文和图片的内容发送给你所用 AI 编码助手背后的模型 API 来做语义提取 —— 可能是 Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI），或者你当前平台使用的其他提供方。代码文件则完全在本地通过 tree-sitter AST 处理，不会把代码内容发出去。若你启用本分支的音频/视频转录能力，这一步会通过你本机上的 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 工具链完成。PDF 文本 preflight 是本地执行（`pdf-parse`，可选回退到 `pdftotext`）；Mistral OCR 是唯一新增的 PDF 专用网络调用，并且只会在 `ENGRAM_PDF_OCR=auto` 检测到扫描件/低文本 PDF 或你显式强制 OCR 时发生。项目本身没有任何遥测、使用跟踪或分析。网络请求只包括语义提取阶段调用你平台自己的模型 API、PDF OCR 模式需要时调用可选的 Mistral OCR，以及你显式要求 engram 拉取的 URL；这些都使用你自己的 API key 或本地凭据。
+engram 会把文档、论文和图片的内容发送给你所用 AI 编码助手背后的模型 API 来做语义提取 —— 可能是 Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI），或者你当前平台使用的其他提供方。代码文件则完全在本地通过 tree-sitter AST 或 fallback extractor 处理，不会把代码内容发出去。音频/视频转录通过你本机上的 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 工具链完成。PDF 文本 preflight 是本地执行（`pdf-parse`，可选回退到 `pdftotext`）；Mistral OCR 是唯一新增的 PDF 专用网络调用，并且只会在 `ENGRAM_PDF_OCR=auto` 检测到扫描件/低文本 PDF 或你显式强制 OCR 时发生。项目本身没有任何遥测、使用跟踪或分析。网络请求只包括语义提取阶段调用你平台自己的模型 API、PDF OCR 模式需要时调用可选的 Mistral OCR，以及你显式要求 engram 拉取的 URL；这些都使用你自己的 API key 或本地凭据。
 
 ## 技术栈
 
-Graphology + Louvain（`graphology-communities-louvain`）+ tree-sitter + vis-network，再加上 `pdf-parse`、可选的系统 `pdftotext`、可选的 `mistral-ocr`、`mammoth`、`exceljs`、`turndown`，以及本分支中按 upstream 对齐的 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 转录路径。语义提取由你当前平台运行的模型完成（Claude Code、Codex、Gemini CLI 或其他已支持客户端）。默认 HTML 输出是纯静态文件，不需要 Neo4j。
+Graphology + Louvain（`graphology-communities-louvain`）+ tree-sitter + vis-network，再加上 regex fallback extractor、`pdf-parse`、可选的系统 `pdftotext`、可选的 `mistral-ocr`、`mammoth`、`exceljs`、`turndown`，以及按 upstream 对齐的 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 转录路径。语义提取由你当前平台运行的模型完成（Claude Code、Codex、Gemini CLI 或其他已支持客户端）。默认 HTML 输出是纯静态文件，不需要 Neo4j。
 
 ## 致谢
 
