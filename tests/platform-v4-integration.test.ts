@@ -1,0 +1,69 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { afterEach, describe, expect, it } from "vitest";
+
+const tempDirs: string[] = [];
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    rmSync(tempDirs.pop()!, { recursive: true, force: true });
+  }
+});
+
+async function runCliInTemp(command: string[]): Promise<{ home: string; project: string }> {
+  const home = mkdtempSync(join(tmpdir(), "engram-v4-home-"));
+  const project = mkdtempSync(join(tmpdir(), "engram-v4-project-"));
+  tempDirs.push(home, project);
+
+  const previousHome = process.env.HOME;
+  const previousArgv = process.argv;
+  const previousCwd = process.cwd();
+  process.env.HOME = home;
+  process.chdir(project);
+
+  try {
+    const { main } = await import("../src/cli.js");
+    process.argv = ["node", "engram", ...command];
+    await main();
+  } finally {
+    process.chdir(previousCwd);
+    process.argv = previousArgv;
+    if (previousHome === undefined) {
+      delete process.env.HOME;
+    } else {
+      process.env.HOME = previousHome;
+    }
+  }
+
+  return { home, project };
+}
+
+describe("upstream v4 assistant platform installs", () => {
+  it("installs Google Antigravity rules, workflow, and global skill", async () => {
+    const { home, project } = await runCliInTemp(["antigravity", "install"]);
+
+    expect(existsSync(join(project, ".agent", "rules", "engram.md"))).toBe(true);
+    expect(existsSync(join(project, ".agent", "workflows", "engram.md"))).toBe(true);
+    expect(existsSync(join(home, ".agent", "skills", "engram", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(home, ".agent", "skills", "engram", ".engram_version"))).toBe(true);
+  });
+
+  it("installs Kiro skill and always-on steering file in the project", async () => {
+    const { project } = await runCliInTemp(["kiro", "install"]);
+
+    const skillPath = join(project, ".kiro", "skills", "engram", "SKILL.md");
+    expect(existsSync(skillPath)).toBe(true);
+    expect(existsSync(join(project, ".kiro", "skills", "engram", ".engram_version"))).toBe(true);
+    expect(readFileSync(skillPath, "utf-8")).toContain('description: "');
+    expect(readFileSync(join(project, ".kiro", "steering", "engram.md"), "utf-8")).toContain("inclusion: always");
+  });
+
+  it("installs VS Code Copilot Chat instructions and global Copilot skill", async () => {
+    const { home, project } = await runCliInTemp(["vscode", "install"]);
+
+    expect(readFileSync(join(project, ".github", "copilot-instructions.md"), "utf-8")).toContain("## engram");
+    expect(existsSync(join(home, ".copilot", "skills", "engram", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(home, ".copilot", "skills", "engram", ".engram_version"))).toBe(true);
+  });
+});
