@@ -36,6 +36,7 @@ describe("engram path contract", () => {
     expect(paths.scratch.detect).toBe(join(root, ".engram", ".engram_detect.json"));
     expect(paths.scratch.runtime).toBe(join(root, ".engram", ".engram_runtime.json"));
     expect(paths.scratch.semanticNew).toBe(join(root, ".engram", ".engram_semantic_new.json"));
+    expect(paths.scratch.pdfOcr).toBe(join(root, ".engram", ".engram_pdf_ocr.json"));
   });
 
   it("preserves legacy root scratch paths for the current standalone build behavior", () => {

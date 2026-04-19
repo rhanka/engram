@@ -30,6 +30,7 @@ export interface EngramScratchPaths {
   analysis: string;
   labels: string;
   transcripts: string;
+  pdfOcr: string;
   incremental: string;
   incrementalSemantic: string;
   oldGraph: string;
@@ -86,6 +87,7 @@ export function resolveEngramPaths(options: EngramPathOptions = {}): EngramPaths
     analysis: join(stateDir, ".engram_analysis.json"),
     labels: join(stateDir, ".engram_labels.json"),
     transcripts: join(stateDir, ".engram_transcripts.json"),
+    pdfOcr: join(stateDir, ".engram_pdf_ocr.json"),
     incremental: join(stateDir, ".engram_incremental.json"),
     incrementalSemantic: join(stateDir, ".engram_incremental_semantic.json"),
     oldGraph: join(stateDir, ".engram_old.json"),
