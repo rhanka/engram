@@ -2,7 +2,7 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja-JP.md)
 
-[![TypeScript CI](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml/badge.svg?branch=v3-typescript)](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml)
+[![TypeScript CI](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml/badge.svg?branch=main)](https://github.com/rhanka/engram/actions/workflows/typescript-ci.yml)
 
 **AIコーディングアシスタント向けのスキル。** Claude Code、Gemini CLI、VS Code Copilot Chat、GitHub Copilot CLI、Aider、OpenCode、OpenClaw、Factory Droid、Trae、Kiro、Google Antigravity では `/engram`、Codex では `$engram` と入力すると、ファイルを読み込んでナレッジグラフを構築し、あなたが気づいていなかった構造を返します。コードベースをより速く理解し、アーキテクチャ上の意思決定の「なぜ」を見つけ出します。
 
@@ -12,7 +12,7 @@ engram はマルチモーダルであり、この TypeScript ポートは upstre
 
 ## ブランチモデル
 
-- `v3-typescript` は現在のデフォルトで、保守対象の TypeScript 製品ブランチです。
+- `main` は現在のデフォルトで、保守対象の TypeScript 製品ブランチです。
 - `v3` は元の Python Engram 系譜を追跡する upstream mirror / alignment ブランチです。
 - 現在のキャッチアップ作業は upstream Python Engram `v4` の `v0.4.23` までを対象とし、差分は `UPSTREAM_GAP.md` に明示します。
 - npm 公開は GitHub Actions trusted publishing で保護されます。release tag は、タグ対象コミットが既にデフォルトブランチに含まれ、タグのバージョンが `package.json` と一致する場合のみ有効です。
@@ -22,7 +22,7 @@ engram はマルチモーダルであり、この TypeScript ポートは upstre
 | 出典 | このリポジトリで維持または適応するもの | アラインメント契約 |
 |---|---|---|
 | [Safi Shamsi](https://github.com/safishamsi/graphify) による元の Engram | 中核となる製品アイデア：フォルダ -> ナレッジグラフ、assistant-skill ワークフロー、graph/report/html 出力、provenance ラベル、コミュニティ検出、マルチモーダルなコーパス運用。 | `v3` は upstream Python Engram をミラーし、`UPSTREAM_GAP.md` が `v0.4.23` までの v4 parity を追跡します。 |
-| この TypeScript ポート | npm パッケージ、リポジトリルートの TypeScript runtime、`.engram/` state、複数アシスタント向け installer、MCP surface、git/worktree lifecycle、TS ツールチェーンによるローカル音声/動画文字起こし。 | `v3-typescript` が保守対象のデフォルトブランチです。TS 固有の挙動は upstream parity ではなく、意図的な分岐として文書化します。 |
+| この TypeScript ポート | npm パッケージ、リポジトリルートの TypeScript runtime、`.engram/` state、複数アシスタント向け installer、MCP surface、git/worktree lifecycle、TS ツールチェーンによるローカル音声/動画文字起こし。 | `main` が保守対象のデフォルトブランチです。TS 固有の挙動は upstream parity ではなく、意図的な分岐として文書化します。 |
 | `code-review-graph` 参照プロジェクト | review 向けのグラフ投影：first-hop summary、review delta、review analysis、review evaluation、install preview、advisory commit grouping の語彙。 | Engram のグラフ上に追加される review surface として採用します。Engram は review-only にはならず、SQLite/embeddings をデフォルト採用せず、マルチモーダル対応を維持します。 |
 
 > Andrej Karpathy は論文、ツイート、スクリーンショット、メモを放り込む `/raw` フォルダを持っています。engram はまさにその問題への答えです――生ファイルを読むのに比べて1クエリあたりのトークン数が 71.5 倍少なく、セッションをまたいで永続化され、見つけたものと推測したものを正直に区別します。
@@ -164,7 +164,7 @@ $engram .                        # Codex
 
 ```bash
 mkdir -p ~/.claude/skills/engram
-curl -fsSL https://raw.githubusercontent.com/rhanka/engram/v3-typescript/src/skills/skill.md \
+curl -fsSL https://raw.githubusercontent.com/rhanka/engram/main/src/skills/skill.md \
   > ~/.claude/skills/engram/SKILL.md
 ```
 
@@ -263,6 +263,19 @@ engram review-analysis --files src/auth.ts --graph .engram/graph.json
 engram review-eval --cases .engram/review-cases.json --graph .engram/graph.json
 engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json
 engram query "..." --graph path/to/graph.json
+
+# 設定済み ontology dataprep profiles - config/profile による明示 opt-in
+engram profile validate --config engram.yaml \
+  --out .engram/profile/project-config.normalized.json \
+  --profile-out .engram/profile/ontology-profile.normalized.json
+engram profile dataprep . --config engram.yaml
+engram profile validate-extraction \
+  --profile-state .engram/profile/profile-state.json \
+  --input extraction.json
+engram profile report \
+  --profile-state .engram/profile/profile-state.json \
+  --graph .engram/graph.json \
+  --out .engram/profile/profile-report.md
 ```
 
 あらゆるファイルタイプの組み合わせで動作します：
@@ -287,6 +300,25 @@ URL ingestion は引き続き `yt-dlp` を使います。ローカルの音声/�
 Engram は PDF を無条件に OCR へ送りません。`ENGRAM_PDF_OCR` で挙動を制御します。`auto`（デフォルト）はローカル `pdf-parse` preflight を行い、利用可能なら `pdftotext` にフォールバックし、テキストが少なすぎる場合だけ `mistral-ocr` を呼びます。`off` は元 PDF をそのまま残し、`always` は Mistral OCR を強制し、`dry-run` は API を呼ばず判定だけを記録します。Mistral モデルは `ENGRAM_PDF_OCR_MODEL` で上書きできます。Mistral OCR には `MISTRAL_API_KEY` が必要です。`auto` で key がない場合は警告し、元 PDF を残して処理を続けます。
 
 生成された PDF sidecar は `.engram/converted/pdf/` に保存され、元 PDF への provenance frontmatter を持ち、その後は通常のドキュメントとして意味抽出に渡されます。OCR が画像アーティファクトを生成した場合、engram はそれらを意味抽出用の画像入力へ追加します。skills はプラットフォーム vision で図表、表、ダイアグラム、埋め込みテキストを解釈するよう指示し、設定済みなら外部 OCR/vision モデルに委譲できます。元 PDF への関連は保持します。
+
+### 設定済み ontology dataprep profiles
+
+Profile mode は完全に追加機能です。`engram.yaml`、`engram.yaml`、`.engram/config.yaml`、`.engram/config.yml` が見つかった場合、または明示的に `--config` / `--profile` を渡した場合だけ有効になります。有効化されていない場合、通常の engram の挙動は変わりません。
+
+Project config は物理入力を定義します：corpus フォルダ、意味抽出対象に含める生成 sidecar、registry ファイル、exclude、PDF/OCR policy、`.engram/` 配下の state 出力先です。Ontology profile は意味制約を定義します：許可された node type、relation type、citation 要件、review status、名前付き registry binding です。Registry は CSV、JSON、YAML を読み込め、安定 ID と profile 属性付きの通常の Engram extraction fragment に正規化されます。
+
+ローカル CLI/runtime は決定論的ステップだけを扱います：
+
+```bash
+engram profile validate --config engram.yaml
+engram profile dataprep . --config engram.yaml
+engram profile validate-extraction --profile-state .engram/profile/profile-state.json --input extraction.json
+engram profile report --profile-state .engram/profile/profile-state.json --graph .engram/graph.json --out .engram/profile/profile-report.md
+```
+
+Assistant skill は同じ runtime を `project-config`、`configured-dataprep`、`profile-prompt`、`profile-validate-extraction`、`profile-report` として使います。完全な semantic extraction は引き続き skill orchestrated です。assistant が profile prompt を読み、profile 形状の Engram JSON を抽出し、base schema と profile rules で検証したうえで、既存の graph build/report/export/wiki flow にマージします。
+
+Profile artifact は `.engram/profile/` に置かれ、semantic cache は profile hash で分離されます。通常の LLM Wiki は引き続き `.engram/wiki/index.md` です。Engram が同梱する profile example と fixture は合成データのみです。実プロジェクトの config、registry、proprietary ontology は利用側リポジトリに置きます。MCP 専用 profile tool、embeddings、database、remote registry、独立 profile wiki はこの lot では deferred です。
 
 ## 得られるもの
 

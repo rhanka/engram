@@ -7,7 +7,7 @@
 - Target: additive feature; no behavior change without a project config, profile flag, or config flag
 - State root: `.engram/`
 
-This document defines how Engram can run ontology-aware dataprep through project configuration while preserving the normal one-command user experience:
+This document defines how Engram runs ontology-aware dataprep through project configuration while preserving the normal one-command assistant experience:
 
 ```bash
 $engram
@@ -48,16 +48,16 @@ Make `$engram` convention-driven.
 
 When Engram runs in a project root, it should look for a project config file, load it, then run the configured dataprep and ontology extraction pipeline.
 
-Nominal command:
+Nominal assistant command:
 
 ```bash
 $engram
 ```
 
-Equivalent explicit CLI:
+Equivalent local deterministic CLI entrypoint:
 
 ```bash
-engram . --config engram.yaml
+engram profile dataprep . --config engram.yaml
 ```
 
 The project config points to an ontology profile. The ontology profile defines semantic constraints. The project config defines physical inputs and dataprep behavior.
@@ -67,7 +67,7 @@ Compatibility clarification:
 - Profile behavior is activated only by a discovered project config, an explicit `--config`, or an explicit `--profile`.
 - A committed `engram.yaml` is an intentional project opt-in, equivalent to passing `--config engram.yaml`.
 - If no project config, `--config`, or `--profile` is present, Engram behavior must remain unchanged.
-- The full semantic extraction path remains assistant/skill orchestrated in this lot. CLI/runtime commands should expose deterministic local steps for discovery, dataprep, validation and reporting; they must fail clearly rather than pretending to run assistant semantic extraction without an assistant or configured provider.
+- The full semantic extraction path remains assistant/skill orchestrated in this lot. CLI/runtime commands expose deterministic local steps for discovery, dataprep, prompt generation, validation and reporting; they fail clearly rather than pretending to run assistant semantic extraction without an assistant or configured provider.
 
 ## Non-Goals
 
@@ -248,17 +248,26 @@ Engram should:
 
 ### Explicit Overrides
 
-These should remain possible:
+These deterministic local commands are available:
 
 ```bash
-engram . --config engram.yaml
-engram raw/manuals --profile engram/ontology-profile.yaml
-engram raw/manuals --profile engram/ontology-profile.yaml --pdf-ocr auto
+engram profile validate --config engram.yaml
+engram profile dataprep . --config engram.yaml
+engram profile validate-extraction --profile-state .engram/profile/profile-state.json --input extraction.json
+engram profile report --profile-state .engram/profile/profile-state.json --graph .engram/graph.json --out .engram/profile/profile-report.md
 ```
 
-`--config` loads both physical inputs and profile.
+The assistant skill runtime exposes the same mechanics through `dist/skill-runtime.js` as:
 
-`--profile` applies ontology constraints to the explicit input path. It is useful for quick tests but should not be required for the normal configured-project workflow.
+```bash
+node dist/skill-runtime.js project-config --root . --out .engram/profile/project-config.normalized.json --profile-out .engram/profile/ontology-profile.normalized.json
+node dist/skill-runtime.js configured-dataprep --root . --config engram.yaml
+node dist/skill-runtime.js profile-prompt --profile-state .engram/profile/profile-state.json --out .engram/profile/profile-prompt.md
+node dist/skill-runtime.js profile-validate-extraction --profile-state .engram/profile/profile-state.json --input extraction.json
+node dist/skill-runtime.js profile-report --profile-state .engram/profile/profile-state.json --graph .engram/graph.json --out .engram/profile/profile-report.md
+```
+
+`--config` loads both physical inputs and the referenced profile. `--profile` remains an activation concept for explicit profile-aware assistant flows, but the current public local CLI exposes profile behavior through the `engram profile ...` namespace rather than pretending `engram . --profile` can perform assistant extraction by itself.
 
 ### No Config
 
@@ -341,13 +350,17 @@ Expected artifacts:
 ```text
 .engram/profile/project-config.normalized.json
 .engram/profile/ontology-profile.normalized.json
+.engram/profile/profile-state.json
 .engram/profile/registries/*.json
 .engram/profile/registry-extraction.json
 .engram/profile/semantic-detection.json
 .engram/profile/dataprep-report.md
+.engram/profile/profile-report.md
 ```
 
 Configured dataprep must reuse the existing PDF/OCR/transcript pipeline.
+
+Semantic cache isolation is profile-aware. The generic cache path remains compatible; profile flows derive a namespace from `profile-state.json` and the normalized profile hash so generic cached extraction cannot satisfy profile-aware extraction.
 
 ### Profile Prompt Builder
 
