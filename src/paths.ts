@@ -69,6 +69,19 @@ export interface EngramImageDataprepPaths {
   assistantInstructions: string;
 }
 
+export interface EngramOntologyOutputPaths {
+  dir: string;
+  manifest: string;
+  nodes: string;
+  aliases: string;
+  relations: string;
+  sources: string;
+  occurrences: string;
+  validation: string;
+  index: string;
+  wikiDir: string;
+}
+
 export interface EngramPaths {
   root: string;
   stateDir: string;
@@ -86,6 +99,7 @@ export interface EngramPaths {
   needsUpdate: string;
   profile: EngramProfilePaths;
   imageDataprep: EngramImageDataprepPaths;
+  ontologyOutput: EngramOntologyOutputPaths;
   scratch: EngramScratchPaths;
   legacyRootScratch: EngramLegacyRootScratchPaths;
 }
@@ -99,6 +113,7 @@ export function resolveEngramPaths(options: EngramPathOptions = {}): EngramPaths
   const stateDir = statePath(root, options.stateDir ?? DEFAULT_ENGRAM_STATE_DIR);
   const profileDir = join(stateDir, "profile");
   const imageDataprepDir = join(stateDir, "image-dataprep");
+  const ontologyOutputDir = join(stateDir, "ontology");
 
   const scratch: EngramScratchPaths = {
     detect: join(stateDir, ".engram_detect.json"),
@@ -154,6 +169,18 @@ export function resolveEngramPaths(options: EngramPathOptions = {}): EngramPaths
       batchDir: join(imageDataprepDir, "batch"),
       importsDir: join(imageDataprepDir, "imports"),
       assistantInstructions: join(imageDataprepDir, "assistant-instructions.md"),
+    },
+    ontologyOutput: {
+      dir: ontologyOutputDir,
+      manifest: join(ontologyOutputDir, "manifest.json"),
+      nodes: join(ontologyOutputDir, "nodes.json"),
+      aliases: join(ontologyOutputDir, "aliases.json"),
+      relations: join(ontologyOutputDir, "relations.json"),
+      sources: join(ontologyOutputDir, "sources.json"),
+      occurrences: join(ontologyOutputDir, "occurrences.json"),
+      validation: join(ontologyOutputDir, "validation.json"),
+      index: join(ontologyOutputDir, "index.json"),
+      wikiDir: join(ontologyOutputDir, "wiki"),
     },
     scratch,
     legacyRootScratch: {
