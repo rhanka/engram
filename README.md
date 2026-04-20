@@ -332,6 +332,10 @@ engram profile report \
   --profile-state .engram/profile/profile-state.json \
   --graph .engram/graph.json \
   --out .engram/profile/profile-report.md
+engram profile ontology-output \
+  --profile-state .engram/profile/profile-state.json \
+  --input extraction.json \
+  --out-dir .engram/ontology
 ```
 
 Works with any mix of file types:
@@ -370,11 +374,14 @@ engram profile validate --config engram.yaml
 engram profile dataprep . --config engram.yaml
 engram profile validate-extraction --profile-state .engram/profile/profile-state.json --input extraction.json
 engram profile report --profile-state .engram/profile/profile-state.json --graph .engram/graph.json --out .engram/profile/profile-report.md
+engram profile ontology-output --profile-state .engram/profile/profile-state.json --input extraction.json --out-dir .engram/ontology
 ```
 
-Assistant skills use the same runtime via `project-config`, `configured-dataprep`, `profile-prompt`, `profile-validate-extraction`, and `profile-report`. Full semantic extraction remains skill-orchestrated: the assistant reads the profile prompt, extracts profile-shaped Engram JSON, validates it with the base schema plus profile rules, then merges it through the existing graph build/report/export/wiki flow.
+Assistant skills use the same runtime via `project-config`, `configured-dataprep`, `profile-prompt`, `profile-validate-extraction`, `profile-report`, and `ontology-output`. Full semantic extraction remains skill-orchestrated: the assistant reads the profile prompt, extracts profile-shaped Engram JSON, validates it with the base schema plus profile rules, then merges it through the existing graph build/report/export/wiki flow.
 
-Profile artifacts live under `.engram/profile/`, semantic cache entries are isolated by profile hash, and the normal LLM Wiki remains `.engram/wiki/index.md`. Engram ships only synthetic profile examples and fixtures; real project configs, registries, and proprietary ontologies belong in consuming repositories. MCP-specific profile tools, embeddings, databases, remote registries, and a separate profile wiki are deferred.
+Advanced image dataprep is also opt-in through `dataprep.image_analysis.enabled`. In assistant mode, Engram writes manifests and instructions only; Codex, Claude, Gemini, or another assistant can caption crops and propose calibration labels, but TypeScript replay owns deterministic acceptance. In batch mode, the runtime can export provider-neutral primary JSONL requests, import normalized caption/routing sidecars, and export a deep-pass JSONL only when project-owned routing rules declare `decision: accept_matrix`. Existing valid sidecars are not overwritten unless `--force` is explicitly used.
+
+Profile artifacts live under `.engram/profile/`, image dataprep artifacts under `.engram/image-dataprep/`, calibration proposals under `.engram/calibration/`, and optional profile-declared ontology artifacts under `.engram/ontology/`. Semantic cache entries are isolated by profile hash, and the normal LLM Wiki remains `.engram/wiki/index.md`. Engram ships only synthetic profile examples and fixtures; real project configs, registries, labels, routing rules, and proprietary ontologies belong in consuming repositories. MCP-specific profile tools, embeddings, databases, remote registries, and a resident LLM backend are deferred.
 
 ## What you get
 
