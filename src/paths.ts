@@ -59,6 +59,16 @@ export interface EngramProfilePaths {
   dataprepReport: string;
 }
 
+export interface EngramImageDataprepPaths {
+  dir: string;
+  manifest: string;
+  captionsDir: string;
+  routingDir: string;
+  batchDir: string;
+  importsDir: string;
+  assistantInstructions: string;
+}
+
 export interface EngramPaths {
   root: string;
   stateDir: string;
@@ -75,6 +85,7 @@ export interface EngramPaths {
   wikiDir: string;
   needsUpdate: string;
   profile: EngramProfilePaths;
+  imageDataprep: EngramImageDataprepPaths;
   scratch: EngramScratchPaths;
   legacyRootScratch: EngramLegacyRootScratchPaths;
 }
@@ -87,6 +98,7 @@ export function resolveEngramPaths(options: EngramPathOptions = {}): EngramPaths
   const root = resolve(options.root ?? ".");
   const stateDir = statePath(root, options.stateDir ?? DEFAULT_ENGRAM_STATE_DIR);
   const profileDir = join(stateDir, "profile");
+  const imageDataprepDir = join(stateDir, "image-dataprep");
 
   const scratch: EngramScratchPaths = {
     detect: join(stateDir, ".engram_detect.json"),
@@ -133,6 +145,15 @@ export function resolveEngramPaths(options: EngramPathOptions = {}): EngramPaths
       registryExtraction: join(profileDir, "registry-extraction.json"),
       semanticDetection: join(profileDir, "semantic-detection.json"),
       dataprepReport: join(profileDir, "dataprep-report.md"),
+    },
+    imageDataprep: {
+      dir: imageDataprepDir,
+      manifest: join(imageDataprepDir, "manifest.json"),
+      captionsDir: join(imageDataprepDir, "captions"),
+      routingDir: join(imageDataprepDir, "routing"),
+      batchDir: join(imageDataprepDir, "batch"),
+      importsDir: join(imageDataprepDir, "imports"),
+      assistantInstructions: join(imageDataprepDir, "assistant-instructions.md"),
     },
     scratch,
     legacyRootScratch: {
