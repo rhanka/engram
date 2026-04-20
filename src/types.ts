@@ -133,6 +133,8 @@ export interface PlatformConfig {
 }
 
 export type EngramPdfOcrMode = "off" | "auto" | "always" | "dry-run";
+export type EngramLlmExecutionMode = "assistant" | "batch" | "mesh" | "off";
+export type EngramImageArtifactSource = "ocr_crops" | "images" | "all";
 
 export interface EngramProjectConfigProfile {
   path?: string;
@@ -145,6 +147,29 @@ export interface EngramProjectInputs {
   exclude?: string[];
 }
 
+export interface EngramImageAnalysisCalibrationPolicy {
+  rules_path?: string;
+  labels_path?: string;
+}
+
+export interface EngramImageAnalysisBatchPolicy {
+  completion_window?: string;
+  output_dir?: string;
+}
+
+export interface EngramImageAnalysisPolicy {
+  enabled?: boolean;
+  mode?: EngramLlmExecutionMode;
+  artifact_source?: EngramImageArtifactSource;
+  caption_schema?: string;
+  routing_profile?: string;
+  primary_model?: string;
+  deep_model?: string;
+  calibration?: EngramImageAnalysisCalibrationPolicy;
+  max_markdown_context_chars?: number;
+  batch?: EngramImageAnalysisBatchPolicy;
+}
+
 export interface EngramDataprepPolicy {
   pdf_ocr?: EngramPdfOcrMode;
   prefer_ocr_markdown?: boolean;
@@ -152,6 +177,34 @@ export interface EngramDataprepPolicy {
   full_page_screenshot_vision?: boolean;
   citation_minimum?: "file" | "page" | "section" | "paragraph";
   preserve_source_structure?: boolean;
+  image_analysis?: EngramImageAnalysisPolicy;
+}
+
+export interface EngramLlmExecutionTextJsonPolicy {
+  model?: string;
+}
+
+export interface EngramLlmExecutionVisionJsonPolicy {
+  primary_model?: string;
+  deep_model?: string;
+}
+
+export interface EngramLlmExecutionBatchPolicy {
+  provider?: string;
+  completion_window?: string;
+}
+
+export interface EngramLlmExecutionMeshPolicy {
+  adapter?: string;
+}
+
+export interface EngramLlmExecutionPolicy {
+  mode?: EngramLlmExecutionMode;
+  provider?: string;
+  text_json?: EngramLlmExecutionTextJsonPolicy;
+  vision_json?: EngramLlmExecutionVisionJsonPolicy;
+  batch?: EngramLlmExecutionBatchPolicy;
+  mesh?: EngramLlmExecutionMeshPolicy;
 }
 
 export interface EngramOutputPolicy {
@@ -166,6 +219,7 @@ export interface EngramProjectConfig {
   profile?: EngramProjectConfigProfile;
   inputs?: EngramProjectInputs;
   dataprep?: EngramDataprepPolicy;
+  llm_execution?: EngramLlmExecutionPolicy;
   outputs?: EngramOutputPolicy;
 }
 
@@ -182,6 +236,31 @@ export interface NormalizedProjectInputs {
   exclude: string[];
 }
 
+export interface NormalizedImageAnalysisCalibrationPolicy {
+  rules_path: string | null;
+  resolvedRulesPath: string | null;
+  labels_path: string | null;
+  resolvedLabelsPath: string | null;
+}
+
+export interface NormalizedImageAnalysisBatchPolicy {
+  completion_window: string;
+  output_dir: string;
+}
+
+export interface NormalizedImageAnalysisPolicy {
+  enabled: boolean;
+  mode: EngramLlmExecutionMode;
+  artifact_source: EngramImageArtifactSource;
+  caption_schema: string;
+  routing_profile: string;
+  primary_model: string | null;
+  deep_model: string | null;
+  calibration: NormalizedImageAnalysisCalibrationPolicy;
+  max_markdown_context_chars: number;
+  batch: NormalizedImageAnalysisBatchPolicy;
+}
+
 export interface NormalizedDataprepPolicy {
   pdf_ocr: EngramPdfOcrMode;
   prefer_ocr_markdown: boolean;
@@ -189,6 +268,16 @@ export interface NormalizedDataprepPolicy {
   full_page_screenshot_vision: boolean;
   citation_minimum: "file" | "page" | "section" | "paragraph";
   preserve_source_structure: boolean;
+  image_analysis: NormalizedImageAnalysisPolicy;
+}
+
+export interface NormalizedLlmExecutionPolicy {
+  mode: EngramLlmExecutionMode;
+  provider: string | null;
+  text_json: { model: string };
+  vision_json: { primary_model: string; deep_model: string };
+  batch: { provider: string; completion_window: string };
+  mesh: { adapter: string };
 }
 
 export interface NormalizedOutputPolicy {
@@ -205,6 +294,7 @@ export interface NormalizedProjectConfig {
   profile: NormalizedProjectProfile;
   inputs: NormalizedProjectInputs;
   dataprep: NormalizedDataprepPolicy;
+  llm_execution: NormalizedLlmExecutionPolicy;
   outputs: NormalizedOutputPolicy;
 }
 
