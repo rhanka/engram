@@ -1838,16 +1838,18 @@ Use deterministic local fixtures by default; do not import CRG's network clone r
 
 ### Release Gate For CRG-Aligned Review Features
 
-- [ ] `spec/SPEC_CODE_REVIEW_GRAPH_ALIGNMENT.md` exists and cites CRG source files/functions/tests.
-- [ ] Every accepted feature has a spec phase completed before implementation.
-- [ ] Every algorithmic feature ports CRG tests or equivalent Vitest fixtures before implementation.
-- [ ] `npm run lint` passes.
-- [ ] `npm run build` passes.
-- [ ] `npm test` passes.
-- [ ] `git diff --check` passes.
-- [ ] `npx engram hook-rebuild` or `engram update .` runs after code changes.
+- [x] `spec/SPEC_CODE_REVIEW_GRAPH_ALIGNMENT.md` exists and cites CRG source files/functions/tests.
+- [x] Every accepted feature has a spec phase completed before implementation.
+- [x] Every algorithmic feature ports CRG tests or equivalent Vitest fixtures before implementation.
+- [x] `npm run lint` passes.
+- [x] `npm run build` passes.
+- [x] `npm test` passes.
+- [x] `git diff --check` passes.
+- [x] `npx engram hook-rebuild` or `engram update .` runs after code changes.
 - [ ] `.engram` output does not include transient worktree paths.
-- [ ] README and skills describe only implemented review behavior.
+- [x] README and skills describe only implemented review behavior.
+
+Current branch note: `.engram/branch.json` and `.engram/worktree.json` record the absolute worktree path after local rebuild, so `.engram` is intentionally left unstaged for this branch.
 
 ---
 
