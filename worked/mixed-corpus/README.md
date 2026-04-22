@@ -17,7 +17,7 @@ Note: the original benchmark included `attention_arabic.png` (an Arabic-language
 ## How to run
 
 ```bash
-pip install engram
+npm install -g engram
 
 engram install                        # Claude Code
 engram install --platform codex       # Codex
@@ -28,7 +28,8 @@ engram install --platform claw        # OpenClaw
 Then open your AI coding assistant in this directory and type:
 
 ```
-/engram ./raw
+$engram ./raw        # Codex
+/engram ./raw        # Claude Code / Gemini CLI / other supported assistants
 ```
 
 ## What to expect

@@ -131,3 +131,325 @@ export interface PlatformConfig {
   skill_dst: string;
   claude_md: boolean;
 }
+
+export type EngramPdfOcrMode = "off" | "auto" | "always" | "dry-run";
+export type EngramLlmExecutionMode = "assistant" | "batch" | "mesh" | "off";
+export type EngramImageArtifactSource = "ocr_crops" | "images" | "all";
+
+export interface EngramProjectConfigProfile {
+  path?: string;
+}
+
+export interface EngramProjectInputs {
+  corpus?: string[];
+  registries?: string[];
+  generated?: string[];
+  exclude?: string[];
+}
+
+export interface EngramImageAnalysisCalibrationPolicy {
+  rules_path?: string;
+  labels_path?: string;
+}
+
+export interface EngramImageAnalysisBatchPolicy {
+  completion_window?: string;
+  output_dir?: string;
+}
+
+export interface EngramImageAnalysisPolicy {
+  enabled?: boolean;
+  mode?: EngramLlmExecutionMode;
+  artifact_source?: EngramImageArtifactSource;
+  caption_schema?: string;
+  routing_profile?: string;
+  primary_model?: string;
+  deep_model?: string;
+  calibration?: EngramImageAnalysisCalibrationPolicy;
+  max_markdown_context_chars?: number;
+  batch?: EngramImageAnalysisBatchPolicy;
+}
+
+export interface EngramDataprepPolicy {
+  pdf_ocr?: EngramPdfOcrMode;
+  prefer_ocr_markdown?: boolean;
+  use_extracted_pdf_images?: boolean;
+  full_page_screenshot_vision?: boolean;
+  citation_minimum?: "file" | "page" | "section" | "paragraph";
+  preserve_source_structure?: boolean;
+  image_analysis?: EngramImageAnalysisPolicy;
+}
+
+export interface EngramLlmExecutionTextJsonPolicy {
+  model?: string;
+}
+
+export interface EngramLlmExecutionVisionJsonPolicy {
+  primary_model?: string;
+  deep_model?: string;
+}
+
+export interface EngramLlmExecutionBatchPolicy {
+  provider?: string;
+  completion_window?: string;
+}
+
+export interface EngramLlmExecutionMeshPolicy {
+  adapter?: string;
+}
+
+export interface EngramLlmExecutionPolicy {
+  mode?: EngramLlmExecutionMode;
+  provider?: string;
+  text_json?: EngramLlmExecutionTextJsonPolicy;
+  vision_json?: EngramLlmExecutionVisionJsonPolicy;
+  batch?: EngramLlmExecutionBatchPolicy;
+  mesh?: EngramLlmExecutionMeshPolicy;
+}
+
+export interface EngramOutputPolicy {
+  state_dir?: string;
+  write_html?: boolean;
+  write_wiki?: boolean;
+  write_profile_report?: boolean;
+}
+
+export interface EngramProjectConfig {
+  version?: number;
+  profile?: EngramProjectConfigProfile;
+  inputs?: EngramProjectInputs;
+  dataprep?: EngramDataprepPolicy;
+  llm_execution?: EngramLlmExecutionPolicy;
+  outputs?: EngramOutputPolicy;
+}
+
+export interface NormalizedProjectProfile {
+  path: string;
+  resolvedPath: string;
+}
+
+export interface NormalizedProjectInputs {
+  corpus: string[];
+  registries: string[];
+  registrySources: Record<string, string>;
+  generated: string[];
+  exclude: string[];
+}
+
+export interface NormalizedImageAnalysisCalibrationPolicy {
+  rules_path: string | null;
+  resolvedRulesPath: string | null;
+  labels_path: string | null;
+  resolvedLabelsPath: string | null;
+}
+
+export interface NormalizedImageAnalysisBatchPolicy {
+  completion_window: string;
+  output_dir: string;
+}
+
+export interface NormalizedImageAnalysisPolicy {
+  enabled: boolean;
+  mode: EngramLlmExecutionMode;
+  artifact_source: EngramImageArtifactSource;
+  caption_schema: string;
+  routing_profile: string;
+  primary_model: string | null;
+  deep_model: string | null;
+  calibration: NormalizedImageAnalysisCalibrationPolicy;
+  max_markdown_context_chars: number;
+  batch: NormalizedImageAnalysisBatchPolicy;
+}
+
+export interface NormalizedDataprepPolicy {
+  pdf_ocr: EngramPdfOcrMode;
+  prefer_ocr_markdown: boolean;
+  use_extracted_pdf_images: boolean;
+  full_page_screenshot_vision: boolean;
+  citation_minimum: "file" | "page" | "section" | "paragraph";
+  preserve_source_structure: boolean;
+  image_analysis: NormalizedImageAnalysisPolicy;
+}
+
+export interface NormalizedLlmExecutionPolicy {
+  mode: EngramLlmExecutionMode;
+  provider: string | null;
+  text_json: { model: string };
+  vision_json: { primary_model: string; deep_model: string };
+  batch: { provider: string; completion_window: string };
+  mesh: { adapter: string };
+}
+
+export interface NormalizedOutputPolicy {
+  state_dir: string;
+  write_html: boolean;
+  write_wiki: boolean;
+  write_profile_report: boolean;
+}
+
+export interface NormalizedProjectConfig {
+  version: number;
+  sourcePath: string;
+  configDir: string;
+  profile: NormalizedProjectProfile;
+  inputs: NormalizedProjectInputs;
+  dataprep: NormalizedDataprepPolicy;
+  llm_execution: NormalizedLlmExecutionPolicy;
+  outputs: NormalizedOutputPolicy;
+}
+
+export interface ProjectConfigDiscoveryResult {
+  found: boolean;
+  path: string | null;
+  searched: string[];
+}
+
+export interface ProjectConfigValidationIssue {
+  path: string;
+  message: string;
+}
+
+export type OntologyStatus =
+  | "candidate"
+  | "attached"
+  | "needs_review"
+  | "validated"
+  | "rejected"
+  | "superseded"
+  | string;
+
+export interface OntologyNodeType {
+  aliases?: string[];
+  registry?: string;
+  source_backed?: boolean;
+  status_policy?: string;
+}
+
+export interface OntologyRelationType {
+  source?: string | string[];
+  target?: string | string[];
+  source_types?: string[];
+  target_types?: string[];
+}
+
+export interface OntologyRegistrySpec {
+  source?: string;
+  id_column?: string;
+  label_column?: string;
+  alias_columns?: string[];
+  node_type?: string;
+  bound_source_path?: string;
+}
+
+export interface OntologyCitationPolicy {
+  minimum_granularity?: "file" | "page" | "section" | "paragraph";
+  require_source_file?: boolean;
+  allow_bbox?: boolean | "when_available";
+}
+
+export interface OntologyHardeningPolicy {
+  statuses?: OntologyStatus[];
+  default_status?: OntologyStatus;
+  promotion_requires?: string[];
+}
+
+export type OntologyRelationExport = string | { relation_type?: string };
+
+export interface OntologyOutputWikiPolicy {
+  enabled?: boolean;
+  page_node_types?: string[];
+  include_backlinks?: boolean;
+  include_source_snippets?: boolean;
+}
+
+export interface OntologyOutputPolicy {
+  enabled?: boolean;
+  artifact_schema?: string;
+  canonical_node_types?: string[];
+  source_node_types?: string[];
+  occurrence_node_types?: string[];
+  alias_fields?: string[];
+  relation_exports?: OntologyRelationExport[];
+  wiki?: OntologyOutputWikiPolicy;
+}
+
+export interface OntologyProfileOutputs {
+  ontology?: OntologyOutputPolicy;
+}
+
+export interface OntologyProfile {
+  id?: string;
+  version?: string | number;
+  default_language?: string;
+  sourcePath?: string;
+  profile_hash?: string;
+  node_types?: Record<string, OntologyNodeType>;
+  relation_types?: Record<string, OntologyRelationType>;
+  registries?: Record<string, OntologyRegistrySpec>;
+  citation_policy?: OntologyCitationPolicy;
+  hardening?: OntologyHardeningPolicy;
+  outputs?: OntologyProfileOutputs;
+}
+
+export interface NormalizedOntologyRelationType {
+  source_types: string[];
+  target_types: string[];
+}
+
+export interface NormalizedOntologyRegistrySpec {
+  source: string;
+  id_column: string;
+  label_column: string;
+  alias_columns: string[];
+  node_type: string;
+  bound_source_path?: string;
+}
+
+export interface NormalizedOntologyOutputPolicy {
+  enabled: boolean;
+  artifact_schema: string;
+  canonical_node_types: string[];
+  source_node_types: string[];
+  occurrence_node_types: string[];
+  alias_fields: string[];
+  relation_exports: string[];
+  wiki: {
+    enabled: boolean;
+    page_node_types: string[];
+    include_backlinks: boolean;
+    include_source_snippets: boolean;
+  };
+}
+
+export interface NormalizedOntologyProfileOutputs {
+  ontology: NormalizedOntologyOutputPolicy;
+}
+
+export interface NormalizedOntologyProfile {
+  id: string;
+  version: string;
+  default_language: string;
+  sourcePath?: string;
+  profile_hash: string;
+  node_types: Record<string, OntologyNodeType>;
+  relation_types: Record<string, NormalizedOntologyRelationType>;
+  registries: Record<string, NormalizedOntologyRegistrySpec>;
+  citation_policy: Required<OntologyCitationPolicy>;
+  hardening: Required<OntologyHardeningPolicy>;
+  outputs: NormalizedOntologyProfileOutputs;
+}
+
+export interface ProfileBinding {
+  profile: NormalizedOntologyProfile;
+  projectConfig: NormalizedProjectConfig;
+}
+
+export interface RegistryRecord {
+  registryId: string;
+  id: string;
+  label: string;
+  aliases: string[];
+  nodeType: string;
+  sourceFile: string;
+  raw: Record<string, unknown>;
+}
