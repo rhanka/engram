@@ -18,6 +18,7 @@ Use engram to build, update, and query the project knowledge graph stored in `.e
 /engram . --wiki
 /engram query "architecture question"
 /engram summary --graph .engram/graph.json
+/engram minimal-context --task "review PR" --graph .engram/graph.json
 /engram review-delta --graph .engram/graph.json
 ```
 
@@ -30,6 +31,10 @@ Use engram to build, update, and query the project knowledge graph stored in `.e
 - If `.engram/graph.json` is missing but `.engram/graph.json` exists, run `engram migrate-state --dry-run` before relying on legacy state.
 - If `.engram/needs_update` exists or `.engram/branch.json` has `stale=true`, warn before relying on semantic results and run `/engram . --update` when appropriate.
 - After modifying code files, run `npx engram hook-rebuild` to keep the graph current.
+
+## CRG Review Workflow
+
+`engram minimal-context` is the first review call. Keep graph review context within `<=5 graph tool calls` and `<=800` graph-context tokens. Then follow only the compact route: `engram detect-changes` for risk, `engram affected-flows` for flow impact, and `engram review-context` for snippets or radius detail. If `.engram/flows.json` is missing and flows are needed, run `engram flows build` first. If `.engram/needs_update` exists or `.engram/branch.json` has `stale=true`, warn and update before trusting semantic review output. Explicit `--files`, `--base`, `--head`, or `--staged` inputs override unrelated dirty worktree noise; mention dirty worktrees as a warning and never mutate git state.
 
 ## Configured Project Profiles
 

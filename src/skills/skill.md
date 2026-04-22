@@ -36,6 +36,7 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 /engram query "<question>" --dfs                    # DFS - trace a specific path
 /engram query "<question>" --budget 1500            # cap answer at N tokens
 /engram summary --graph .engram/graph.json        # compact first-hop orientation before deep traversal
+/engram minimal-context --task "review PR" --graph .engram/graph.json  # first review call
 /engram review-delta --files src/auth.ts --graph .engram/graph.json  # review impact for changed files
 /engram review-analysis --files src/auth.ts --graph .engram/graph.json  # blast radius + review views
 /engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json  # advisory commit grouping
@@ -1319,5 +1320,7 @@ Do not add MCP, embeddings, databases, direct provider SDKs, a resident LLM back
 - Git hooks may mark stale state after branch switches, merges, and rewrites. Never delete `.engram/` automatically; use `engram state prune` only as a non-destructive cleanup preview.
 
 Commit recommendation workflow: `engram recommend-commits` is advisory-only. It may suggest groups and commit messages, but the user remains the actor; do not auto-stage, auto-commit, or mutate branches.
+
+CRG review workflow: `engram minimal-context` is the first review call. Keep graph review context within `<=5 graph tool calls` and `<=800` graph-context tokens. If `.engram/needs_update` exists or `.engram/branch.json` has `stale=true`, warn and update before trusting semantic review output. Then follow only the compact route: `engram detect-changes` for risk, `engram affected-flows` for flow impact, and `engram review-context` for snippets or radius detail. If `.engram/flows.json` is missing and flows are needed, run `engram flows build` first. Explicit `--files`, `--base`, `--head`, or `--staged` inputs override unrelated dirty worktree noise; mention dirty worktrees as a warning and never mutate git state.
 
 Review analysis workflow: `engram review-analysis` adds blast radius, bridge nodes, test-gap hints, impacted communities, and multimodal/doc safety. `engram review-eval` is the deterministic evaluation harness for token savings, impacted-file recall, review summary precision, and multimodal regression safety.
