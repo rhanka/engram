@@ -4,7 +4,7 @@
 
 This document records what was adopted, adapted, rejected, and deferred from the cloned code-review-graph project after Engram TypeScript evolution. It is no longer an opportunity brainstorm.
 
-- Baseline product: Engram TypeScript on v3-typescript
+- Baseline product: Engram TypeScript on main
 - Comparison target: code-review-graph clone
 - Outcome: selected review ideas were incorporated without turning Engram into a code-review-only product
 - Upstream alignment: review additions are TypeScript product deltas and are preserved while the runtime catches up to upstream Python Engram v0.4.23

@@ -39,6 +39,20 @@ describe("engram path contract", () => {
     expect(paths.scratch.pdfOcr).toBe(join(root, ".engram", ".engram_pdf_ocr.json"));
   });
 
+  it("groups ontology dataprep profile artifacts under the state root", () => {
+    const root = resolve("/tmp/engram-path-contract");
+    const paths = resolveEngramPaths({ root });
+
+    expect(paths.profile.dir).toBe(join(root, ".engram", "profile"));
+    expect(paths.profile.projectConfig).toBe(join(root, ".engram", "profile", "project-config.normalized.json"));
+    expect(paths.profile.ontologyProfile).toBe(join(root, ".engram", "profile", "ontology-profile.normalized.json"));
+    expect(paths.profile.state).toBe(join(root, ".engram", "profile", "profile-state.json"));
+    expect(paths.profile.registriesDir).toBe(join(root, ".engram", "profile", "registries"));
+    expect(paths.profile.registryExtraction).toBe(join(root, ".engram", "profile", "registry-extraction.json"));
+    expect(paths.profile.semanticDetection).toBe(join(root, ".engram", "profile", "semantic-detection.json"));
+    expect(paths.profile.dataprepReport).toBe(join(root, ".engram", "profile", "dataprep-report.md"));
+  });
+
   it("preserves legacy root scratch paths for the current standalone build behavior", () => {
     const root = resolve("/tmp/engram-path-contract");
     const paths = resolveEngramPaths({ root });
