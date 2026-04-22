@@ -11,6 +11,7 @@ Use the installed TypeScript runtime only. Do not fall back to Python.
 - `/engram` with no path means the current directory `.`
 - `/engram <path> [flags]` means build or update the graph for that path
 - `/engram summary` means return compact first-hop orientation from `.engram/graph.json`
+- `/engram minimal-context [files...]` means return the first review call context and next graph tool route
 - `/engram review-delta [files...]` means return review-oriented impact for changed files
 - `/engram review-analysis [files...]` means return blast radius, impacted communities, bridges, test gaps, and multimodal safety
 - `/engram recommend-commits [files...]` means return advisory-only commit groups; never stage, commit, or mutate branches
@@ -258,3 +259,6 @@ The user's raw `/engram ...` arguments are appended below this prompt.
 
 # Review analysis workflow
 # `engram review-analysis` adds blast radius, bridge nodes, test-gap hints, impacted communities, and multimodal/doc safety. `engram review-eval` measures token savings, impacted-file recall, review summary precision, and multimodal regression safety.
+
+# CRG review workflow
+# `engram minimal-context` is the first review call. Keep graph review context within `<=5 graph tool calls` and `<=800` graph-context tokens. If `.engram/needs_update` exists or `.engram/branch.json` has `stale=true`, warn and update before trusting semantic review output. Then follow only the compact route: `engram detect-changes` for risk, `engram affected-flows` for flow impact, and `engram review-context` for snippets or radius detail. If `.engram/flows.json` is missing and flows are needed, run `engram flows build` first. Explicit `--files`, `--base`, `--head`, or `--staged` inputs override unrelated dirty worktree noise; mention dirty worktrees as a warning and never mutate git state.
