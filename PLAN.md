@@ -34,6 +34,20 @@
 - [x] Lot F profile-report/CLI integration committed as `4f4c409` (`feat: integrate advanced dataprep runtime workflows`).
 - [x] Lot G README, skills and UAT prepared in the docs tranche.
 
+## Active Evolution - Portable `.engram` Artifacts
+
+**Decision:** Option A. Commit-safe graph artifacts are portable and can follow branches/worktrees. Local lifecycle state remains ignored and may keep absolute worktree paths.
+
+- [x] Add failing tests for portable extraction/detection paths, `buildProject`, CLI `portable-check`, and skill instructions.
+- [x] Implement shared path normalization for `Extraction`, `DetectionResult`, and Graphology graph attributes.
+- [x] Apply portability normalization to standalone builds, code-only rebuilds, skill-runtime finalization, update, labeled report, merge, and cluster paths.
+- [x] Add `engram portable-check .engram` to scan commit-safe artifacts and ignore lifecycle-local files.
+- [x] Update `.gitignore` so `branch.json`, `worktree.json`, `needs_update`, caches, transcripts, converted sidecars, and profile scratch stay local.
+- [x] Update README and distributed skills to require `portable-check` before proposing or committing `.engram` artifacts.
+- [x] Remove tracked local lifecycle files from the Git index with `git rm --cached .engram/branch.json .engram/worktree.json`.
+- [x] Run full verification: targeted Vitest, `npm run lint`, `npm run build`, `npm test`, `git diff --check`.
+- [ ] After merge, delete/regenerate `.engram` in the main worktree and run `engram portable-check .engram` before committing generated graph artifacts.
+
 ## Next Evolution Plan - Image Dataprep, LLM Ports, Ontology Outputs
 
 **Goal:** Implement the three new specs as strictly opt-in capabilities without changing default `$engram` behavior.
@@ -1846,10 +1860,10 @@ Use deterministic local fixtures by default; do not import CRG's network clone r
 - [x] `npm test` passes.
 - [x] `git diff --check` passes.
 - [x] `npx engram hook-rebuild` or `engram update .` runs after code changes.
-- [ ] `.engram` output does not include transient worktree paths.
+- [x] `.engram` output does not include transient worktree paths.
 - [x] README and skills describe only implemented review behavior.
 
-Current branch note: `.engram/branch.json` and `.engram/worktree.json` record the absolute worktree path after local rebuild, so `.engram` is intentionally left unstaged for this branch.
+Current branch note: `.engram/branch.json` and `.engram/worktree.json` remain local lifecycle files ignored by Git. Commit-safe `.engram/GRAPH_REPORT.md` and `.engram/graph.json` were rebuilt and passed `engram portable-check .engram`.
 
 ---
 
