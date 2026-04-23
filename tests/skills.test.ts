@@ -62,6 +62,16 @@ describe("skill cache examples", () => {
     }
   });
 
+  it("documents portable committed graph artifacts and local lifecycle files", () => {
+    for (const relativePath of ALL_SKILL_DOCS) {
+      const content = readFileSync(new URL(relativePath, import.meta.url), "utf-8");
+      expect(content).toContain("engram portable-check .engram");
+      expect(content).toContain("never commit .engram/branch.json");
+      expect(content).toContain("never commit .engram/worktree.json");
+      expect(content).toContain("repo-relative paths");
+    }
+  });
+
   it("prefers the compact first-hop summary before deep traversal", () => {
     for (const relativePath of ALL_SKILL_DOCS) {
       const content = readFileSync(new URL(relativePath, import.meta.url), "utf-8");
