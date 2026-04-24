@@ -1255,6 +1255,7 @@ Do not add MCP, embeddings, databases, direct provider SDKs, a resident LLM back
 - If `.engram/graph.json` is missing but legacy `.engram/graph.json` exists, run `engram migrate-state --dry-run` first. If it reports tracked legacy artifacts, ask before using the recommended `git mv -f .engram .engram` and commit message; do not auto-stage or auto-commit.
 - Use `.engram/wiki/index.md` first when present, then `.engram/GRAPH_REPORT.md`, before searching raw files.
 - If `.engram/needs_update` exists or `.engram/branch.json` has `"stale": true`, tell the user the graph is stale and run the platform engram command with `--update` before relying on semantic results.
+- Before proposing or committing `.engram` artifacts, run `engram portable-check .engram`; commit-safe graph artifacts must use repo-relative paths, and never commit .engram/branch.json, never commit .engram/worktree.json, or `.engram/needs_update`.
 - Git hooks may mark stale state after branch switches, merges, and rewrites. Never delete `.engram/` automatically; use `engram state prune` only as a non-destructive cleanup preview.
 
 Commit recommendation workflow: `engram recommend-commits` is advisory-only. It may suggest groups and commit messages, but the user remains the actor; do not auto-stage, auto-commit, or mutate branches.
