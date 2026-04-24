@@ -15,6 +15,9 @@ This Codex skill is **TypeScript-backed**. Before calling the run successful, co
 ```bash
 $engram                                             # full pipeline on current directory
 $engram <path>                                      # full pipeline on specific path
+$engram <path> --scope auto                         # safe default for code/review repos
+$engram <path> --scope tracked                      # include newly staged files too
+$engram <path> --all                                # full recursive folder walk for knowledge bases
 $engram <path> --directed                           # build directed graph (preserves source->target)
 $engram <path> --mode deep                          # richer INFERRED edges during semantic extraction
 $engram <path> --pdf-ocr auto                       # preflight PDFs; OCR scanned/low-text PDFs with mistral-ocr when needed
@@ -40,9 +43,17 @@ $engram minimal-context --task "review PR" --graph .engram/graph.json  # first r
 $engram review-delta --files src/auth.ts --graph .engram/graph.json  # review impact for changed files
 $engram review-analysis --files src/auth.ts --graph .engram/graph.json  # blast radius + review views
 $engram recommend-commits --files src/auth.ts,src/session.ts --graph .engram/graph.json  # advisory commit grouping
+$engram scope inspect <path> --scope auto           # inspect the resolved file inventory first
 $engram path "AuthModule" "Database"                # shortest path between concepts
 $engram explain "SwinTransformer"                   # explain one node and its neighbors
 ```
+
+## Input scope policy
+
+- Default to `--scope auto` for codebase and review work. In Git repos this resolves to committed files plus `.engram/memory/*`.
+- Use `--scope tracked` when newly staged files must be included before commit.
+- Use `--all` only when the user clearly wants a knowledge-base crawl across docs, notes, papers, screenshots, audio, or video.
+- If the repo is dirty or the right scope is unclear, run `engram scope inspect <path> --scope auto` first and summarize the included and excluded counts.
 
 In Codex, prefer `$engram ...` as the explicit invocation. Do not rely on `/engram ...`, which is Claude syntax. `$engram` is a Codex skill trigger, not a Bash command like `engram .`.
 
@@ -109,7 +120,11 @@ That keeps the run pinned to the resolved TypeScript runtime.
 ### Step 2 - Detect files
 
 ```bash
-$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" detect "INPUT_PATH" --out .engram/.engram_detect.json
+ENGRAM_SCOPE_FLAG="--scope auto"
+if the original invocation included --all, set ENGRAM_SCOPE_FLAG="--all"
+if the original invocation included --scope <mode>, set ENGRAM_SCOPE_FLAG="--scope <mode>"
+
+$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" detect "INPUT_PATH" $ENGRAM_SCOPE_FLAG --out .engram/.engram_detect.json
 ```
 
 Replace `INPUT_PATH` with the actual path the user provided. Do not print the raw JSON. Read it silently and present a clean summary:
@@ -133,6 +148,8 @@ The detection JSON shape is:
 Then act on it:
 - If `total_files` is `0`: stop with `No supported files found in [path].`
 - If `skipped_sensitive` is non-empty: mention the number skipped, not the names.
+- If the user clearly asked for a knowledge-base crawl and the current run used `--scope auto`, switch to `--all`.
+- If newly staged files should count, switch to `--scope tracked`.
 - If `total_words > 2_000_000` or `total_files > 200`: show the warning and the top 5 subdirectories by file count, then ask which subfolder to run on.
 - Otherwise: proceed to Step 2.5. It is a safe no-op if no video or PDF files need preprocessing.
 

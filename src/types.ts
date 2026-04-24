@@ -166,6 +166,7 @@ export interface EngramProjectConfigProfile {
 
 export interface EngramProjectInputs {
   corpus?: string[];
+  scope?: EngramInputScopeMode;
   registries?: string[];
   generated?: string[];
   exclude?: string[];
@@ -254,6 +255,8 @@ export interface NormalizedProjectProfile {
 
 export interface NormalizedProjectInputs {
   corpus: string[];
+  scope: EngramInputScopeMode;
+  scope_source: Extract<InputScopeSource, "config" | "configured-default">;
   registries: string[];
   registrySources: Record<string, string>;
   generated: string[];
