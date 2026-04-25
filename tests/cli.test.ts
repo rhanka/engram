@@ -185,3 +185,29 @@ describe("profile CLI commands", () => {
     expect(existsSync(join(dir, ".engram", "profile", "profile-state.json"))).toBe(false);
   });
 });
+
+describe("check-update CLI", () => {
+  it("reports pending semantic updates from .engram/needs_update", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "engram-cli-check-update-"));
+    tempDirs.push(dir);
+    mkdirSync(join(dir, ".engram"), { recursive: true });
+    writeFileSync(join(dir, ".engram", "needs_update"), "1\n", "utf-8");
+
+    const result = await runCli(["check-update", "."], dir);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.logs.join("\n")).toContain("Pending semantic updates");
+    expect(result.logs.join("\n")).toContain("engram skill with --update");
+  });
+
+  it("reports when graph state is current", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "engram-cli-check-update-clean-"));
+    tempDirs.push(dir);
+    mkdirSync(join(dir, ".engram"), { recursive: true });
+
+    const result = await runCli(["check-update", "."], dir);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.logs.join("\n")).toContain("Graph state looks current");
+  });
+});
