@@ -124,7 +124,7 @@ engram install
 | Kiro | `engram install --platform kiro` |
 | Google Antigravity | `engram install --platform antigravity` |
 
-Codex ユーザーは並列抽出のために `~/.codex/config.toml` の `[features]` の下に `multi_agent = true` も必要です。Gemini CLI は `/engram` を `~/.gemini/commands/engram.toml` のカスタムコマンドとして登録し、プロジェクトインストール時には `.gemini/settings.json` に `engram serve` 用の MCP 設定も書き込みます。GitHub Copilot CLI はグローバルな `~/.copilot/skills/engram/SKILL.md` を使います。VS Code Copilot Chat は同じグローバル skill に加えて `.github/copilot-instructions.md` を書き込みます。Aider は `~/.aider/engram/SKILL.md` を使いますが、このプラットフォームでは意味抽出はまだ逐次実行です。OpenCode は `.opencode/plugins/engram.js` と `opencode.json` で `tool.execute.before` plugin を登録します。Factory Droid は並列サブエージェントディスパッチに `Task` ツールを使用します。OpenClaw と Hermes は逐次抽出を使用します。Kiro は `.kiro/skills/engram/SKILL.md` と常時有効の `.kiro/steering/engram.md` を書き込みます。Google Antigravity は `.agent/rules/engram.md`、`.agent/workflows/engram.md`、グローバル `~/.agent/skills/engram/SKILL.md` を書き込みます。Trae は `Agent` ツールを使いますが、Claude/Codex 型の PreToolUse フックは持たないため `AGENTS.md` が常時有効の仕組みです。
+Codex ユーザーは並列抽出のために `~/.codex/config.toml` の `[features]` の下に `multi_agent = true` も必要です。Gemini CLI は `/engram` を `~/.gemini/commands/engram.toml` のカスタムコマンドとして登録し、プロジェクトインストール時には `.gemini/settings.json` に `engram serve` 用の MCP 設定も書き込みます。GitHub Copilot CLI はグローバルな `~/.copilot/skills/engram/SKILL.md` を使います。VS Code Copilot Chat は同じグローバル skill に加えて `.github/copilot-instructions.md` を書き込みます。Aider は `~/.aider/engram/SKILL.md` を使いますが、このプラットフォームでは意味抽出はまだ逐次実行です。OpenCode は `.opencode/plugins/engram.js` と `.opencode/opencode.json` で `tool.execute.before` plugin を登録します。Factory Droid は並列サブエージェントディスパッチに `Task` ツールを使用します。OpenClaw と Hermes は逐次抽出を使用します。Kiro は `.kiro/skills/engram/SKILL.md` と常時有効の `.kiro/steering/engram.md` を書き込みます。Google Antigravity は `.agent/rules/engram.md`、`.agent/workflows/engram.md`、グローバル `~/.agent/skills/engram/SKILL.md` を書き込みます。Trae は `Agent` ツールを使いますが、Claude/Codex 型の PreToolUse フックは持たないため `AGENTS.md` が常時有効の仕組みです。
 
 次に、AI コーディングアシスタントを開いて入力します：
 
@@ -165,7 +165,7 @@ $engram .                        # Codex
 **VS Code Copilot Chat** はグローバル `engram` skill をインストールし、`.github/copilot-instructions.md` を書き込むため、リポジトリ内の Copilot Chat が engram ルールを自動的に読みます。
 **Aider** はプロジェクトルートの `AGENTS.md` とグローバル `~/.aider/engram/SKILL.md` を使いますが、意味抽出はまだ逐次です。
 **Cursor** は `.cursor/rules/engram.mdc` を `alwaysApply: true` で書き込みます。
-**OpenCode** は `AGENTS.md` に加え、`.opencode/plugins/engram.js` と `opencode.json` でプロジェクトローカルプラグインを登録します。
+**OpenCode** は `AGENTS.md` に加え、`.opencode/plugins/engram.js` と `.opencode/opencode.json` でプロジェクトローカルプラグインを登録します。
 **Hermes** はグローバル `~/.hermes/skills/engram/SKILL.md` をインストールし、同じ `/engram` の明示 skill 契約を使います。
 **Kiro** は `.kiro/skills/engram/SKILL.md`、`.engram_version`、`inclusion: always` 付きの `.kiro/steering/engram.md` を書き込みます。
 **Google Antigravity** は `.agent/rules/engram.md`、`.agent/workflows/engram.md`、グローバル `~/.agent/skills/engram/SKILL.md` を書き込みます。
@@ -240,6 +240,7 @@ When the user types `/engram`, invoke the Skill tool with `skill: "engram"` befo
 engram hook install
 engram hook uninstall
 engram hook status
+engram check-update .          # .engram の semantic / lifecycle 更新シグナルを確認
 engram state status            # .engram/worktree.json + branch.json を確認
 engram recommend-commits          # 現在の Git 変更から advisory-only のコミット分割を提案
 engram state prune             # 非破壊の stale-state クリーンアップ計画を表示
@@ -258,7 +259,7 @@ engram aider install             # AGENTS.md（Aider）
 engram aider uninstall
 engram cursor install            # .cursor/rules/engram.mdc（Cursor）
 engram cursor uninstall
-engram opencode install          # AGENTS.md（OpenCode）
+engram opencode install          # AGENTS.md + .opencode/opencode.json（OpenCode）
 engram opencode uninstall
 engram claw install              # AGENTS.md（OpenClaw）
 engram claw uninstall

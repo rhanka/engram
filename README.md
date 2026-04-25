@@ -134,7 +134,7 @@ Install commands print a mutation preview before writing files, including the ex
 | Kiro | `engram install --platform kiro` |
 | Google Antigravity | `engram install --platform antigravity` |
 
-Codex users also need `multi_agent = true` under `[features]` in `~/.codex/config.toml` for parallel extraction. Gemini CLI exposes `/engram` through a custom command installed into `~/.gemini/commands/engram.toml`, and the project install writes `.gemini/settings.json` so Gemini can use `engram serve` as an MCP server. GitHub Copilot CLI installs a global `~/.copilot/skills/engram/SKILL.md`; VS Code Copilot Chat installs the same global skill plus project `.github/copilot-instructions.md`. Aider uses a global `~/.aider/engram/SKILL.md`, but semantic extraction stays sequential there because multi-agent dispatch is still early on that platform. OpenCode installs a project-local `tool.execute.before` plugin in `.opencode/plugins/engram.js` and registers it in `opencode.json`, so OpenCode gets the same graph reminder before bash tool calls. Factory Droid uses the `Task` tool for parallel subagent dispatch. OpenClaw and Hermes use sequential extraction. Kiro writes a project `.kiro/skills/engram/SKILL.md` plus always-on `.kiro/steering/engram.md`. Google Antigravity writes `.agent/rules/engram.md`, `.agent/workflows/engram.md`, and a global `~/.agent/skills/engram/SKILL.md`. Trae uses the Agent tool for parallel subagent dispatch and does **not** support PreToolUse hooks — AGENTS.md is the always-on mechanism.
+Codex users also need `multi_agent = true` under `[features]` in `~/.codex/config.toml` for parallel extraction. Gemini CLI exposes `/engram` through a custom command installed into `~/.gemini/commands/engram.toml`, and the project install writes `.gemini/settings.json` so Gemini can use `engram serve` as an MCP server. GitHub Copilot CLI installs a global `~/.copilot/skills/engram/SKILL.md`; VS Code Copilot Chat installs the same global skill plus project `.github/copilot-instructions.md`. Aider uses a global `~/.aider/engram/SKILL.md`, but semantic extraction stays sequential there because multi-agent dispatch is still early on that platform. OpenCode installs a project-local `tool.execute.before` plugin in `.opencode/plugins/engram.js` and registers it in `.opencode/opencode.json`, so OpenCode gets the same graph reminder before bash tool calls. Factory Droid uses the `Task` tool for parallel subagent dispatch. OpenClaw and Hermes use sequential extraction. Kiro writes a project `.kiro/skills/engram/SKILL.md` plus always-on `.kiro/steering/engram.md`. Google Antigravity writes `.agent/rules/engram.md`, `.agent/workflows/engram.md`, and a global `~/.agent/skills/engram/SKILL.md`. Trae uses the Agent tool for parallel subagent dispatch and does **not** support PreToolUse hooks — AGENTS.md is the always-on mechanism.
 
 Then open your AI coding assistant and invoke the skill:
 
@@ -177,7 +177,7 @@ After building a graph, run this once in your project:
 
 **Aider** writes `AGENTS.md` in your project root and relies on the installed global skill in `~/.aider/engram/SKILL.md`. Semantic extraction is sequential there, so expect it to be slower than Codex/OpenCode on large doc-heavy corpora.
 
-**OpenCode** writes to `AGENTS.md` and installs a project-local `tool.execute.before` plugin in `.opencode/plugins/engram.js`, registered via `opencode.json`, so bash tool calls get the same graph reminder before raw-file traversal.
+**OpenCode** writes to `AGENTS.md` and installs a project-local `tool.execute.before` plugin in `.opencode/plugins/engram.js`, registered via `.opencode/opencode.json`, so bash tool calls get the same graph reminder before raw-file traversal.
 
 **Cursor** writes `.cursor/rules/engram.mdc` with `alwaysApply: true`, so Cursor always sees the graph context before it starts crawling raw files.
 
@@ -303,6 +303,7 @@ In Codex, replace the leading `/` in the examples below with `$`. Gemini CLI, Gi
 engram hook install
 engram hook uninstall
 engram hook status
+engram check-update .          # report pending .engram semantic/lifecycle refresh signals
 engram state status            # inspect .engram/worktree.json + branch.json
 engram state prune             # print a non-destructive stale-state cleanup plan
 engram migrate-state --dry-run # plan .engram -> .engram migration and git mv advice
@@ -322,7 +323,7 @@ engram aider install             # AGENTS.md (Aider)
 engram aider uninstall
 engram cursor install            # .cursor/rules/engram.mdc (Cursor)
 engram cursor uninstall
-engram opencode install          # AGENTS.md + opencode.json plugin (OpenCode)
+engram opencode install          # AGENTS.md + .opencode/opencode.json plugin (OpenCode)
 engram opencode uninstall
 engram claw install              # AGENTS.md (OpenClaw)
 engram claw uninstall
