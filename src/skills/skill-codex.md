@@ -422,7 +422,7 @@ $(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" benchmark \
 Clean up temp files:
 
 ```bash
-rm -f .engram/.engram_detect.json .engram/.engram_detect_semantic.json .engram/.engram_transcripts.json .engram/.engram_pdf_ocr.json .engram/.engram_ast.json .engram/.engram_cached.json .engram/.engram_uncached.txt .engram/.engram_semantic_new.json .engram/.engram_analysis.json .engram/.engram_labels.json
+rm -f .engram/.engram_detect.json .engram/.engram_detect_semantic.json .engram/.engram_transcripts.json .engram/.engram_pdf_ocr.json .engram/.engram_ast.json .engram/.engram_cached.json .engram/.engram_uncached.txt .engram/.engram_semantic_new.json .engram/.engram_analysis.json
 rm -f .engram/needs_update 2>/dev/null || true
 ```
 
