@@ -520,7 +520,11 @@ This project has a engram knowledge graph at .engram/.
 
 const ANTIGRAVITY_RULE_PATH = join(".agent", "rules", "engram.md");
 const ANTIGRAVITY_WORKFLOW_PATH = join(".agent", "workflows", "engram.md");
-const ANTIGRAVITY_RULE = `## engram
+const ANTIGRAVITY_RULE = `---
+description: engram knowledge graph context
+---
+
+## engram
 
 This project has a engram knowledge graph at .engram/.
 
@@ -533,9 +537,12 @@ Rules:
 - After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current
 `;
 
-const ANTIGRAVITY_WORKFLOW = `# Workflow: engram
-**Command:** /engram
-**Description:** Turn any folder of files into a navigable knowledge graph
+const ANTIGRAVITY_WORKFLOW = `---
+command: /engram
+description: Turn any folder of files into a navigable knowledge graph
+---
+
+# Workflow: engram
 
 ## Steps
 Follow the engram skill installed at ~/.agent/skills/engram/SKILL.md to run the full TypeScript-backed pipeline.
