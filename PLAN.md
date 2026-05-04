@@ -86,7 +86,8 @@ Progress note:
 Progress note:
 - covered in this lot so far: `engram tree` CLI, local JS/TS `import()` extraction, directory-safe semantic-cache file guards
 - covered in this lot so far: `.engramignore` negation semantics, Antigravity workflow frontmatter, and default omission of thin communities from `GRAPH_REPORT.md`
-- still open in this lot: token-aware semantic chunking policy, MCP context-filter parity, and the final `ENGRAM_OUT` decision against the `.engram/` contract
+- covered/intentional-delta in this lot so far: slash-normalized `source_file`, VS Code Copilot instructions, Antigravity reinstall idempotency, and the `ENGRAM_OUT` decision to keep `.engram/` canonical by default
+- still open in this lot: token-aware semantic chunking policy, MCP context-filter parity, and community cohesion re-splitting parity
 
 - [ ] Audit `v0.6.7` tree view, token-aware chunking, MCP context filters, dynamic `import()` extraction, and directory-safe semantic cache writes.
 - [ ] Audit `v0.6.8` `.engramignore` negation handling, Antigravity workflow frontmatter, Gemini/Codex hook fixes, and thin-community omission in reports.
