@@ -26,6 +26,10 @@ describe("Codex integration contract", () => {
     expect(section).toContain("`$engram ...`");
     expect(section).toContain("not a Bash subcommand");
     expect(section).toContain(".engram_runtime.json");
+    expect(section).toContain(".engram/cache/");
+    expect(section).toContain(
+      "git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update",
+    );
     expect(section).not.toContain("CLAUDE.md");
   });
 

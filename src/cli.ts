@@ -303,6 +303,9 @@ const SKILL_REGISTRATION =
   "When the user types `/engram`, invoke the Skill tool " +
   'with `skill: "engram"` before doing anything else.\n';
 
+const PORTABLE_ENGRAM_RULE =
+  "- Before proposing or committing .engram artifacts, run `engram portable-check .engram`; commit-safe graph artifacts must use repo-relative paths, and never commit .engram/branch.json, .engram/worktree.json, .engram/needs_update, or .engram/cache/. If a repo already tracks any of them, first add them to .gitignore, then propose `git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update` and `git rm -r --cached .engram/cache`; never mutate git state without asking";
+
 const CLAUDE_MD_SECTION = `## engram
 
 This project has a engram knowledge graph at .engram/.
@@ -312,7 +315,7 @@ Rules:
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
 - If .engram/graph.json is missing but .engram/graph.json exists, run \`engram migrate-state --dry-run\` first; if tracked legacy artifacts are reported, ask before using the recommended \`git mv -f .engram .engram\` and commit message
 - If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
-- Before proposing or committing .engram artifacts, run \`engram portable-check .engram\`; commit-safe graph artifacts must use repo-relative paths, and never commit .engram/branch.json, .engram/worktree.json, or .engram/needs_update
+- Before proposing or committing .engram artifacts, run \`engram portable-check .engram\`; commit-safe graph artifacts must use repo-relative paths, and never commit .engram/branch.json, .engram/worktree.json, .engram/needs_update, or .engram/cache/. If a repo already tracks any of them, first add them to .gitignore, then propose \`git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update\` and \`git rm -r --cached .engram/cache\`; never mutate git state without asking
 - Before deep graph traversal, prefer \`engram summary --graph .engram/graph.json\` for compact first-hop orientation
 - For review impact on changed files, use \`engram review-delta --graph .engram/graph.json\` instead of generic traversal
 - After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current
@@ -329,7 +332,7 @@ Rules:
 - If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run /engram . --update when appropriate
 - In Gemini CLI, the reliable explicit custom command is \`/engram ...\`
 - If the user asks to build, update, query, path, or explain the graph, use the installed \`/engram\` custom command or the configured \`engram\` MCP server instead of ad-hoc file traversal
-- Before proposing or committing .engram artifacts, run \`engram portable-check .engram\`; commit-safe graph artifacts must use repo-relative paths, and never commit .engram/branch.json, .engram/worktree.json, or .engram/needs_update
+- Before proposing or committing .engram artifacts, run \`engram portable-check .engram\`; commit-safe graph artifacts must use repo-relative paths, and never commit .engram/branch.json, .engram/worktree.json, .engram/needs_update, or .engram/cache/. If a repo already tracks any of them, first add them to .gitignore, then propose \`git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update\` and \`git rm -r --cached .engram/cache\`; never mutate git state without asking
 - Before deep graph traversal, prefer \`engram summary --graph .engram/graph.json\` or MCP \`first_hop_summary\` for compact first-hop orientation
 - For review impact on changed files, use \`engram review-delta --graph .engram/graph.json\` or MCP \`review_delta\` instead of generic traversal
 - After modifying code files in this session, run \`npx engram hook-rebuild\` to keep the graph current
@@ -762,6 +765,7 @@ export function getAgentsMdSection(platformName: string): string {
     "- If .engram/graph.json is missing but .engram/graph.json exists, run `engram migrate-state --dry-run` first; if tracked legacy artifacts are reported, ask before using the recommended `git mv -f .engram .engram` and commit message",
     "- If .engram/needs_update exists or .engram/branch.json has stale=true, warn before relying on semantic results and run the engram skill with --update when appropriate",
     "- If the user asks to build, update, query, path, or explain the graph, use the installed `engram` skill instead of ad-hoc file traversal",
+    PORTABLE_ENGRAM_RULE,
     "- Before deep graph traversal, prefer `engram summary --graph .engram/graph.json` for compact first-hop orientation",
     "- For review impact on changed files, use `engram review-delta --graph .engram/graph.json` instead of generic traversal",
     "- After modifying code files in this session, run `npx engram hook-rebuild` to keep the graph current",

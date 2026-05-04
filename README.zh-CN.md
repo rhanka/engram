@@ -44,7 +44,16 @@ $engram .                        # Codex
 └── cache/           本地 SHA256 缓存 - ignored
 ```
 
-`.engram/` 分为可提交的 graph artifact 和本地 lifecycle state。`graph.json`、`GRAPH_REPORT.md`、`graph.html`、`flows.json`、`wiki/` 会用 repo-relative paths 写出，因此当项目希望 graph context 跟随 branch/worktree 时可以提交。提交前运行 `engram portable-check .engram`。不要提交 `.engram/branch.json`、`.engram/worktree.json`、`.engram/needs_update`、cache、transcript、转换后的 PDF/OCR sidecar 或 profile runtime scratch；这些文件属于当前 worktree，本来就可能包含 absolute paths。
+`.engram/` 分为可提交的 graph artifact 和本地 lifecycle state。`graph.json`、`GRAPH_REPORT.md`、`graph.html`、`flows.json`、`wiki/` 会用 repo-relative paths 写出，因此当项目希望 graph context 跟随 branch/worktree 时可以提交。提交前运行 `engram portable-check .engram`。不要提交 `.engram/branch.json`、`.engram/worktree.json`、`.engram/needs_update`、`.engram/cache/`、transcript、转换后的 PDF/OCR sidecar 或 profile runtime scratch；这些文件属于当前 worktree，本来就可能包含 absolute paths。
+
+如果某个 repo 已经跟踪了这些本地 lifecycle 文件，先把它们加入 `.gitignore`，再在不删除工作副本的前提下取消跟踪：
+
+```bash
+git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update
+git rm -r --cached .engram/cache
+```
+
+在 assistant workflow 里，修改 Git state 之前必须先征求确认。正确修复方式是停止跟踪这些本地 lifecycle 文件，而不是删除 `.engram/`。
 
 如果旧仓库里还有 `.engram/`，先运行 `engram migrate-state --dry-run`。迁移会把本地状态复制到 `.engram/`，不会删除旧目录；如果 `.engram` 已被 Git 跟踪，命令会打印建议的 `git mv -f .engram .engram` 和 commit message，供你确认后再执行。
 

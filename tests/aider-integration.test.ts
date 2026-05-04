@@ -22,6 +22,10 @@ describe("Aider integration contract", () => {
     const section = getAgentsMdSection("aider");
 
     expect(section).toContain("use the installed `engram` skill");
+    expect(section).toContain(".engram/cache/");
+    expect(section).toContain(
+      "git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update",
+    );
     expect(section).not.toContain("$engram");
     expect(section).not.toContain(".codex/hooks.json");
     expect(section).not.toContain(".opencode/plugins");
