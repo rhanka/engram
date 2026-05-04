@@ -47,6 +47,10 @@ describe("upstream v4 assistant platform installs", () => {
     expect(existsSync(join(project, ".agent", "workflows", "engram.md"))).toBe(true);
     expect(existsSync(join(home, ".agent", "skills", "engram", "SKILL.md"))).toBe(true);
     expect(existsSync(join(home, ".agent", "skills", "engram", ".engram_version"))).toBe(true);
+    expect(readFileSync(join(project, ".agent", "rules", "engram.md"), "utf-8")).toContain("---");
+    expect(readFileSync(join(project, ".agent", "rules", "engram.md"), "utf-8")).toContain("description: engram knowledge graph context");
+    expect(readFileSync(join(project, ".agent", "workflows", "engram.md"), "utf-8")).toContain("---");
+    expect(readFileSync(join(project, ".agent", "workflows", "engram.md"), "utf-8")).toContain("command: /engram");
   });
 
   it("installs Kiro skill and always-on steering file in the project", async () => {
