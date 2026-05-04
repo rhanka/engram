@@ -54,7 +54,16 @@ In Codex, `$engram` is a skill trigger, not a Bash subcommand like `engram .`. A
 engram portable-check .engram
 ```
 
-Never commit `.engram/branch.json`, `.engram/worktree.json`, `.engram/needs_update`, caches, transcripts, converted PDF/OCR sidecars, or profile runtime scratch. Those files are local to the current worktree and may contain absolute paths by design.
+Never commit `.engram/branch.json`, `.engram/worktree.json`, `.engram/needs_update`, `.engram/cache/`, transcripts, converted PDF/OCR sidecars, or profile runtime scratch. Those files are local to the current worktree and may contain absolute paths by design.
+
+If a repo already tracks any of those local lifecycle files, add them to `.gitignore` and untrack them without deleting the working copy:
+
+```bash
+git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update
+git rm -r --cached .engram/cache
+```
+
+In assistant workflows, ask before mutating Git state. The fix is to stop tracking local lifecycle files, not to delete `.engram/`.
 
 If an older repo still has `.engram/`, run `engram migrate-state --dry-run` first. The migration copies local state into `.engram/` without deleting the legacy folder; when `.engram` is tracked, the command prints the `git mv -f .engram .engram` + commit message to review before you mutate Git history.
 

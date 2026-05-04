@@ -75,8 +75,14 @@ describe("skill cache examples", () => {
     for (const relativePath of ALL_SKILL_DOCS) {
       const content = readFileSync(new URL(relativePath, import.meta.url), "utf-8");
       expect(content).toContain("engram portable-check .engram");
-      expect(content).toContain("never commit .engram/branch.json");
-      expect(content).toContain("never commit .engram/worktree.json");
+      expect(content).toMatch(/never commit [`"]?\.engram\/branch\.json[`"]?/);
+      expect(content).toContain(".engram/worktree.json");
+      expect(content).toContain(".engram/cache/");
+      expect(content).toContain(
+        "git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update",
+      );
+      expect(content).toContain("git rm -r --cached .engram/cache");
+      expect(content).toContain("never mutate git state without asking");
       expect(content).toContain("repo-relative paths");
     }
   });
