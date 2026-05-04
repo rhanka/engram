@@ -64,7 +64,10 @@ engram_detect_cmd() {
 
 engram_rebuild_code() {
     engram_detect_cmd || return 0
-    $ENGRAM_CMD hook-rebuild >/dev/null 2>&1 || true
+    ENGRAM_LOG="\${HOME}/.cache/engram-rebuild.log"
+    mkdir -p "$(dirname "$ENGRAM_LOG")"
+    nohup sh -c "$ENGRAM_CMD hook-rebuild || true" > "$ENGRAM_LOG" 2>&1 < /dev/null &
+    disown 2>/dev/null || true
 }
 `;
 
