@@ -339,7 +339,7 @@ Profile mode は完全に追加機能です。`engram.yaml`、`engram.yaml`、`.
 
 Project config は物理入力を定義します：corpus フォルダ、意味抽出対象に含める生成 sidecar、registry ファイル、exclude、PDF/OCR policy、`.engram/` 配下の state 出力先です。Ontology profile は意味制約を定義します：許可された node type、relation type、citation 要件、review status、名前付き registry binding です。Registry は CSV、JSON、YAML を読み込め、安定 ID と profile 属性付きの通常の Engram extraction fragment に正規化されます。
 
-ローカル CLI/runtime は決定論的ステップだけを扱います：
+ローカル CLI/runtime は既定では決定論的ステップと assistant instructions だけを扱います。CI/headless のテキストコーパスでは、`engram extract --backend anthropic|openai|gemini|mistral|cohere` を明示的に指定して semantic extraction を direct provider に委譲できます。この一時的な経路は Engram の狭い execution port の背後で Vercel AI SDK を使い、認証情報は環境変数からだけ読み、後で Entropic SDK に置き換えても graph pipeline は変えない前提です。
 
 ```bash
 engram profile validate --config engram.yaml
@@ -388,11 +388,11 @@ Profile artifact は `.engram/profile/` に置かれ、semantic cache は profil
 
 ## プライバシー
 
-engram はドキュメント、論文、画像の意味的抽出のために、ファイル内容を AI コーディングアシスタントの基盤モデル API に送信します。Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI）など、利用中プラットフォームのプロバイダーが対象です。コードファイルは tree-sitter AST または fallback extractor でローカル処理されるため、コードに関してはファイル内容がマシンから出ることはありません。音声/動画の文字起こしはローカルの `yt-dlp` + `ffmpeg` + `faster-whisper-ts` ツールチェーンで実行されます。PDF テキスト preflight はローカルで実行されます（`pdf-parse`、任意で `pdftotext` フォールバック）。Mistral OCR は追加の PDF 専用ネットワーク呼び出しであり、`ENGRAM_PDF_OCR=auto` がスキャン/低テキスト PDF を検出した場合、または明示的に OCR を強制した場合にだけ実行されます。テレメトリ、利用追跡、分析は一切ありません。ネットワーク呼び出しは、抽出中のプラットフォームのモデル API、PDF OCR モードが必要とする任意の Mistral OCR、そしてあなたが明示的に ingestion を指示した URL 取得のみです。いずれもあなた自身の API key またはローカル認証情報を使います。
+engram はドキュメント、論文、画像の意味的抽出のために、ファイル内容を AI コーディングアシスタントの基盤モデル API に送信します。Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI）など、利用中プラットフォームのプロバイダーが対象です。`engram extract --backend` を明示的に渡した場合、テキスト semantic files は環境変数の key を使う Vercel AI SDK adapter 経由で選択 provider に直接送信されます。API key は config、`.engram`、report、log には書き込まれません。コードファイルは tree-sitter AST または fallback extractor でローカル処理されるため、コードに関してはファイル内容がマシンから出ることはありません。音声/動画の文字起こしはローカルの `yt-dlp` + `ffmpeg` + `faster-whisper-ts` ツールチェーンで実行されます。PDF テキスト preflight はローカルで実行されます（`pdf-parse`、任意で `pdftotext` フォールバック）。Mistral OCR は追加の PDF 専用ネットワーク呼び出しであり、`ENGRAM_PDF_OCR=auto` がスキャン/低テキスト PDF を検出した場合、または明示的に OCR を強制した場合にだけ実行されます。テレメトリ、利用追跡、分析は一切ありません。ネットワーク呼び出しは、抽出中のプラットフォームのモデル API、明示的な direct-backend extraction、PDF OCR モードが必要とする任意の Mistral OCR、そしてあなたが明示的に ingestion を指示した URL 取得のみです。いずれもあなた自身の API key またはローカル認証情報を使います。
 
 ## 技術スタック
 
-Graphology + Louvain（`graphology-communities-louvain`） + tree-sitter + vis-network に加え、regex fallback extractor、`pdf-parse`、任意のシステム `pdftotext`、任意の `mistral-ocr`、`mammoth`、`exceljs`、`turndown`、upstream に合わせた `yt-dlp` + `ffmpeg` + `faster-whisper-ts` の文字起こし経路を使います。意味的抽出は利用中プラットフォームのモデル（Claude Code、Codex、Gemini CLI など）を介して行われます。デフォルトの HTML 出力は完全な静的ファイルです。
+Graphology + Louvain（`graphology-communities-louvain`） + tree-sitter + vis-network に加え、regex fallback extractor、`pdf-parse`、任意のシステム `pdftotext`、任意の `mistral-ocr`、`mammoth`、`exceljs`、`turndown`、upstream に合わせた `yt-dlp` + `ffmpeg` + `faster-whisper-ts` の文字起こし経路、任意の Vercel AI SDK direct text backends を使います。意味的抽出は通常、利用中プラットフォームのモデル（Claude Code、Codex、Gemini CLI など）を介して行われます。デフォルトの HTML 出力は完全な静的ファイルです。
 
 ## 謝辞
 

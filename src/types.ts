@@ -183,7 +183,7 @@ export interface PlatformConfig {
 }
 
 export type EngramPdfOcrMode = "off" | "auto" | "always" | "dry-run";
-export type EngramLlmExecutionMode = "assistant" | "batch" | "mesh" | "off";
+export type EngramLlmExecutionMode = "assistant" | "direct" | "batch" | "mesh" | "off";
 export type EngramImageArtifactSource = "ocr_crops" | "images" | "all";
 
 export interface EngramProjectConfigProfile {

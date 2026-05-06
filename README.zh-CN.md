@@ -317,7 +317,7 @@ Profile mode 是严格增量能力。只有当 engram 发现 `engram.yaml`、`en
 
 Project config 描述物理输入：corpus 目录、需要参与语义抽取的生成 sidecar、registry 文件、排除路径、PDF/OCR 策略，以及 `.engram/` 下的 state 输出。Ontology profile 描述语义约束：允许的 node type、relation type、citation 要求、review status 和命名 registry binding。Registry 可以是 CSV、JSON 或 YAML，会被规范化成带稳定 ID 和 profile 属性的普通 Engram extraction fragment。
 
-本地 CLI/runtime 只覆盖确定性步骤：
+本地 CLI/runtime 默认仍只覆盖确定性步骤和 assistant instructions。对于 CI/headless 的文本语义语料，可以显式使用 `engram extract --backend anthropic|openai|gemini|mistral|cohere` 把语义抽取委托给直接 provider；这条临时路径通过 Engram 狭窄的 execution port 使用 Vercel AI SDK，只从环境变量读取凭据，后续会被 Entropic SDK 替换而不改变 graph pipeline。
 
 ```bash
 engram profile validate --config engram.yaml
@@ -366,11 +366,11 @@ Token 压缩效果会随着语料规模增大而更明显。6 个文件本来就
 
 ## 隐私
 
-engram 会把文档、论文和图片的内容发送给你所用 AI 编码助手背后的模型 API 来做语义提取 —— 可能是 Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI），或者你当前平台使用的其他提供方。代码文件则完全在本地通过 tree-sitter AST 或 fallback extractor 处理，不会把代码内容发出去。音频/视频转录通过你本机上的 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 工具链完成。PDF 文本 preflight 是本地执行（`pdf-parse`，可选回退到 `pdftotext`）；Mistral OCR 是唯一新增的 PDF 专用网络调用，并且只会在 `ENGRAM_PDF_OCR=auto` 检测到扫描件/低文本 PDF 或你显式强制 OCR 时发生。项目本身没有任何遥测、使用跟踪或分析。网络请求只包括语义提取阶段调用你平台自己的模型 API、PDF OCR 模式需要时调用可选的 Mistral OCR，以及你显式要求 engram 拉取的 URL；这些都使用你自己的 API key 或本地凭据。
+engram 会把文档、论文和图片的内容发送给你所用 AI 编码助手背后的模型 API 来做语义提取 —— 可能是 Anthropic（Claude Code）、OpenAI（Codex）、Google（Gemini CLI），或者你当前平台使用的其他提供方。如果你显式传入 `engram extract --backend`，文本语义文件会通过基于环境变量 key 的 Vercel AI SDK adapter 直接发送给所选 provider；API key 永远不会写入 config、`.engram`、report 或日志。代码文件则完全在本地通过 tree-sitter AST 或 fallback extractor 处理，不会把代码内容发出去。音频/视频转录通过你本机上的 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 工具链完成。PDF 文本 preflight 是本地执行（`pdf-parse`，可选回退到 `pdftotext`）；Mistral OCR 是唯一新增的 PDF 专用网络调用，并且只会在 `ENGRAM_PDF_OCR=auto` 检测到扫描件/低文本 PDF 或你显式强制 OCR 时发生。项目本身没有任何遥测、使用跟踪或分析。网络请求只包括语义提取阶段调用你平台自己的模型 API、显式 direct-backend 抽取、PDF OCR 模式需要时调用可选的 Mistral OCR，以及你显式要求 engram 拉取的 URL；这些都使用你自己的 API key 或本地凭据。
 
 ## 技术栈
 
-Graphology + Louvain（`graphology-communities-louvain`）+ tree-sitter + vis-network，再加上 regex fallback extractor、`pdf-parse`、可选的系统 `pdftotext`、可选的 `mistral-ocr`、`mammoth`、`exceljs`、`turndown`，以及按 upstream 对齐的 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 转录路径。语义提取由你当前平台运行的模型完成（Claude Code、Codex、Gemini CLI 或其他已支持客户端）。默认 HTML 输出是纯静态文件，不需要 Neo4j。
+Graphology + Louvain（`graphology-communities-louvain`）+ tree-sitter + vis-network，再加上 regex fallback extractor、`pdf-parse`、可选的系统 `pdftotext`、可选的 `mistral-ocr`、`mammoth`、`exceljs`、`turndown`、按 upstream 对齐的 `yt-dlp` + `ffmpeg` + `faster-whisper-ts` 转录路径，以及可选的 Vercel AI SDK direct text backends。语义提取通常由你当前平台运行的模型完成（Claude Code、Codex、Gemini CLI 或其他已支持客户端）。默认 HTML 输出是纯静态文件，不需要 Neo4j。
 
 ## 致谢
 
