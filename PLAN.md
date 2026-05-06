@@ -264,12 +264,12 @@ Progress note:
 - Modify: README and skills
 - Modify/Add: tests
 
-- [ ] Keep `engram serve` read-only by default.
-- [ ] Add explicit `engram ontology serve --write --config engram.yaml`.
-- [ ] Expose mutation tools only in write mode.
-- [ ] Require dry-run or explicit confirmation for non-dry-run apply.
-- [ ] Reuse the same patch core as CLI and future studio.
-- [ ] Test that read-only MCP exposes no mutation tools.
+- [x] Keep `engram serve` read-only by default.
+- [x] Add explicit `engram ontology serve --write --config engram.yaml`.
+- [x] Expose mutation tools only in write mode.
+- [x] Require dry-run or explicit confirmation for non-dry-run apply.
+- [x] Reuse the same patch core as CLI and future studio.
+- [x] Test that read-only MCP exposes no mutation tools.
 
 ## Task F: Local Reconciliation Studio Design
 
