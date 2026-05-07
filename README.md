@@ -384,6 +384,20 @@ engram profile ontology-output \
   --profile-state .engram/profile/profile-state.json \
   --input extraction.json \
   --out-dir .engram/ontology
+
+# ontology lifecycle patches - validate first, dry-run before write
+engram ontology patch validate \
+  --profile-state .engram/profile/profile-state.json \
+  --patch patch.json
+engram ontology patch apply \
+  --profile-state .engram/profile/profile-state.json \
+  --patch patch.json \
+  --dry-run
+engram ontology patch apply \
+  --profile-state .engram/profile/profile-state.json \
+  --patch patch.json \
+  --write
+engram ontology serve --config engram.yaml --write
 ```
 
 Works with any mix of file types:
@@ -429,7 +443,17 @@ Assistant skills use the same runtime via `project-config`, `configured-dataprep
 
 Advanced image dataprep is also opt-in through `dataprep.image_analysis.enabled`. In assistant mode, Engram writes manifests and instructions only; Codex, Claude, Gemini, or another assistant can caption crops and propose calibration labels, but TypeScript replay owns deterministic acceptance. In batch mode, the runtime can export provider-neutral primary JSONL requests, import normalized caption/routing sidecars, and export a deep-pass JSONL only when project-owned routing rules declare `decision: accept_matrix`. Existing valid sidecars are not overwritten unless `--force` is explicitly used.
 
-Profile artifacts live under `.engram/profile/`, image dataprep artifacts under `.engram/image-dataprep/`, calibration proposals under `.engram/calibration/`, and optional profile-declared ontology artifacts under `.engram/ontology/`. Semantic cache entries are isolated by profile hash, and the normal LLM Wiki remains `.engram/wiki/index.md`. Engram ships only synthetic profile examples and fixtures; real project configs, registries, labels, routing rules, and proprietary ontologies belong in consuming repositories. MCP-specific profile tools, embeddings, databases, remote registries, and a resident LLM backend are deferred.
+Profile artifacts live under `.engram/profile/`, image dataprep artifacts under `.engram/image-dataprep/`, calibration proposals under `.engram/calibration/`, and optional profile-declared ontology artifacts under `.engram/ontology/`. Semantic cache entries are isolated by profile hash, and the normal LLM Wiki remains `.engram/wiki/index.md`. Engram ships only synthetic profile examples and fixtures; real project configs, registries, labels, routing rules, and proprietary ontologies belong in consuming repositories. Embeddings, databases, remote registries, and a resident LLM backend are deferred.
+
+### Ontology lifecycle and reconciliation
+
+Ontology lifecycle work uses reviewable patches instead of editing derived graph files. `.engram/graph.json` and `.engram/ontology/*.json` are generated artifacts; assistants and UI surfaces must not edit them directly. A reconciliation decision is represented as `engram_ontology_patch_v1`, validated against the active profile hash, graph hash, evidence refs, relation endpoint rules, status transition policy and configured repository path jail.
+
+The default MCP graph server remains read-only. Mutation tools are exposed only by `engram ontology serve --config engram.yaml --write`, and every write path reuses the same deterministic patch core as the CLI. The safe workflow is validate first, dry-run before write, warn when the Git worktree is dirty, then write only after explicit user approval.
+
+The future reconciliation studio is intentionally separate from the current HTML graph viewer. It should be a Svelte local studio backed by these patch APIs, with read-only export as a fallback and write mode guarded by localhost binding and token-gated apply.
+
+The public-domain mystery corpus is the recommended real UAT for this workflow. Keep it in the external `public-domaine-mystery-sagas-pack` repository and use it to mock candidate queues, aliases, character reconciliation, relation evidence, patch preview and audit trail screens. Do not vendor the real corpus into Engram fixtures.
 
 ## What you get
 
