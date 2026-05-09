@@ -200,7 +200,7 @@ After building a graph, run this once in your project:
 
 **OpenClaw, Factory Droid, Trae** write the same rules to `AGENTS.md` in your project root. These platforms don't support PreToolUse hooks, so AGENTS.md is the always-on mechanism.
 
-Uninstall with the matching uninstall command (e.g. `engram claude uninstall`).
+Uninstall with the matching uninstall command (e.g. `engram claude uninstall`), or run `engram uninstall` to remove all detected assistant integrations in one pass. Add `--purge` only when you also want to delete local `.engram/` and legacy `.engram/` state.
 
 **Always-on vs explicit trigger — what's the difference?**
 
@@ -356,6 +356,8 @@ engram kiro install              # .kiro/skills/engram/SKILL.md + .kiro/steering
 engram kiro uninstall
 engram antigravity install       # .agent/rules + .agent/workflows + ~/.agent/skills (Google Antigravity)
 engram antigravity uninstall
+engram uninstall                 # remove all detected assistant integrations
+engram uninstall --purge         # also delete .engram/ and .engram/
 
 # query the graph directly from the terminal (no AI assistant needed)
 engram query "what connects attention to the optimizer?"
