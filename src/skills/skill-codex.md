@@ -33,6 +33,9 @@ $engram <path> --neo4j                              # export .engram/cypher.txt
 $engram <path> --neo4j-push bolt://localhost:7687   # push directly to Neo4j
 $engram <path> --mcp                                # start MCP stdio server for agent access
 $engram <path> --watch                              # watch folder, auto-rebuild on code changes
+engram wiki describe --graph .engram/graph.json --mode assistant --targets all  # opt-in description sidecars
+engram export wiki --graph .engram/graph.json --descriptions .engram/wiki/descriptions.json
+engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/descriptions.json
 $engram add <url>                                   # fetch URL, save to ./raw, update graph
 $engram add <url> --author "Name"                   # tag who wrote it
 $engram add <url> --contributor "Name"              # tag who added it
@@ -338,6 +341,19 @@ $(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" write-labele
 ### Step 6 - Export extras
 
 If `--no-viz` was given, skip HTML generation during finalization and omit `--html-out` from Step 5.
+
+Wiki descriptions are opt-in and two-step. First generate sidecars, then pass their index into wiki or Obsidian rendering:
+
+```bash
+engram wiki describe --graph .engram/graph.json --mode assistant --targets all
+# or, for direct mode:
+engram wiki describe --graph .engram/graph.json --mode direct --backend openai --targets all
+
+engram export wiki --graph .engram/graph.json --descriptions .engram/wiki/descriptions.json
+engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/descriptions.json
+```
+
+Sidecars live under `.engram/wiki/descriptions/` with an index at `.engram/wiki/descriptions.json`. They record graph hash, prompt/generator provenance, evidence refs, and cache keys; existing generated sidecars may be reused when a fresh generation does not complete. `insufficient_evidence` sidecars render no Description section. This never mutates `.engram/graph.json`.
 
 If you intentionally skipped `--html-out` in finalization and still want HTML afterwards, run:
 
