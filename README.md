@@ -312,6 +312,9 @@ In Codex, replace the leading `/` in the examples below with `$`. Gemini CLI, Gi
 
 /engram ./raw --watch            # auto-sync graph as files change (code: instant, docs: notifies you)
 /engram ./raw --wiki             # build agent-crawlable wiki (index.md + article per community)
+engram wiki describe --graph .engram/graph.json --mode assistant --targets all  # opt-in description sidecars
+engram export wiki --graph .engram/graph.json --descriptions .engram/wiki/descriptions.json
+engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/descriptions.json
 /engram ./raw --svg              # export graph.svg
 /engram ./raw --graphml          # export graph.graphml (Gephi, yEd)
 /engram ./raw --neo4j            # generate cypher.txt for Neo4j
@@ -490,7 +493,7 @@ The public-domain mystery corpus is the recommended real UAT for this workflow. 
 
 **Git hooks** (`engram hook install`) - installs worktree-compatible `post-commit`, `post-checkout`, `post-merge`, and `post-rewrite` hooks, writes `.gitattributes` entries for `.engram/graph.json`, and registers a `engram-json` merge-driver so concurrent branch edits union-merge graph nodes/edges instead of producing raw JSON conflicts. Hooks mark `.engram/` stale first, update branch/worktree metadata, then try a non-blocking code-only rebuild when it is safe and cheap. No background process needed, and hook failures do not block Git operations. Use `engram state status` to inspect lifecycle metadata, `engram check-update .` to compare `graph.json` freshness against `HEAD`, and `engram state prune` to preview stale cleanup without deleting files.
 
-**Wiki** (`--wiki`) - Wikipedia-style markdown articles per community and god node, with an `index.md` entry point. Point any agent at `index.md` and it can navigate the knowledge base by reading files instead of parsing JSON.
+**Wiki** (`--wiki`) - Wikipedia-style markdown articles per community and god node, with an `index.md` entry point. Point any agent at `index.md` and it can navigate the knowledge base by reading files instead of parsing JSON. Descriptions are explicit opt-in and use a two-step workflow: first run `engram wiki describe --graph .engram/graph.json --mode assistant --targets all` or `--mode direct --backend <provider>` to create source-grounded sidecars, then render wiki or Obsidian with `engram export wiki --descriptions .engram/wiki/descriptions.json` or `engram export obsidian --descriptions .engram/wiki/descriptions.json`. Sidecars record target, graph hash, prompt/generator provenance, evidence refs, and a cache key; existing generated sidecars may be reused when a fresh run cannot complete. `insufficient_evidence` sidecars render no description section, and the workflow never mutates `.engram/graph.json`.
 
 ## Worked examples
 

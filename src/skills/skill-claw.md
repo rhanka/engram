@@ -25,6 +25,9 @@ Turn any folder of files into a navigable knowledge graph with community detecti
 /engram <path> --neo4j-push bolt://localhost:7687   # push directly to Neo4j
 /engram <path> --mcp                                # start MCP stdio server for agent access
 /engram <path> --watch                              # watch folder, auto-rebuild on code changes (no LLM needed)
+engram wiki describe --graph .engram/graph.json --mode assistant --targets all  # opt-in description sidecars
+engram export wiki --graph .engram/graph.json --descriptions .engram/wiki/descriptions.json
+engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/descriptions.json
 /engram add <url>                                   # fetch URL, save to ./raw, update graph
 /engram add <url> --author "Name"                   # tag who wrote it
 /engram add <url> --contributor "Name"              # tag who added it to the corpus
@@ -114,6 +117,19 @@ Replace INPUT_PATH with the actual path.
 ### Step 6 - Generate Obsidian vault (opt-in) + HTML
 
 **Generate HTML always** (unless `--no-viz`). **Obsidian vault only if `--obsidian` was explicitly given** — skip it otherwise, it generates one file per node.
+
+Wiki descriptions are opt-in and two-step. First generate sidecars, then pass their index into wiki or Obsidian rendering:
+
+```bash
+engram wiki describe --graph .engram/graph.json --mode assistant --targets all
+# or, for direct mode:
+engram wiki describe --graph .engram/graph.json --mode direct --backend openai --targets all
+
+engram export wiki --graph .engram/graph.json --descriptions .engram/wiki/descriptions.json
+engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/descriptions.json
+```
+
+Sidecars live under `.engram/wiki/descriptions/` with an index at `.engram/wiki/descriptions.json`. They record graph hash, prompt/generator provenance, evidence refs, and cache keys; existing generated sidecars may be reused when a fresh generation does not complete. `insufficient_evidence` sidecars render no Description section. This never mutates `.engram/graph.json`.
 
 If `--obsidian` was given:
 

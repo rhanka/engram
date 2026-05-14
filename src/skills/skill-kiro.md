@@ -16,6 +16,9 @@ Use engram to build, update, and query the project knowledge graph stored in `.e
 /engram . --cluster-only
 /engram . --pdf-ocr auto
 /engram . --wiki
+engram wiki describe --graph .engram/graph.json --mode assistant --targets all
+engram export wiki --graph .engram/graph.json --descriptions .engram/wiki/descriptions.json
+engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/descriptions.json
 /engram query "architecture question"
 /engram summary --graph .engram/graph.json
 /engram minimal-context --task "review PR" --graph .engram/graph.json
@@ -30,6 +33,7 @@ Use engram to build, update, and query the project knowledge graph stored in `.e
 - If `.engram/wiki/index.md` exists, navigate the wiki for deep questions.
 - If `.engram/graph.json` is missing but `.engram/graph.json` exists, run `engram migrate-state --dry-run` before relying on legacy state.
 - If `.engram/needs_update` exists or `.engram/branch.json` has `stale=true`, warn before relying on semantic results and run `/engram . --update` when appropriate.
+- Wiki descriptions are explicit opt-in: first run `engram wiki describe --graph .engram/graph.json --mode assistant --targets all` or `--mode direct --backend <provider>`, then render wiki or Obsidian with `--descriptions .engram/wiki/descriptions.json`. Sidecars live under `.engram/wiki/descriptions/`, record graph hash, prompt/generator provenance, evidence refs, and cache keys, may reuse existing generated sidecars, omit `insufficient_evidence` descriptions from rendered pages, and never mutate `.engram/graph.json`.
 - Before proposing or committing `.engram` artifacts, run `engram portable-check .engram`; commit-safe graph artifacts must use repo-relative paths, and never commit `.engram/branch.json`, `.engram/worktree.json`, `.engram/needs_update`, or `.engram/cache/`. If a repo already tracks any of them, first add them to `.gitignore`, then propose `git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update` and `git rm -r --cached .engram/cache`; never mutate git state without asking.
 - After modifying code files, run `npx engram hook-rebuild` to keep the graph current.
 
