@@ -29,7 +29,7 @@ engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/de
 
 - If no path is provided, use `.`.
 - Run the installed TypeScript CLI with `engram`, not Python.
-- Before answering architecture questions, read `.engram/GRAPH_REPORT.md` when it exists.
+- For architecture or codebase questions, when `.engram/graph.json` exists, first run `engram query "<question>"` (or `engram path "<A>" "<B>"` / `engram explain "<concept>"`); read `.engram/GRAPH_REPORT.md` only for broad architecture review or when those commands don't surface enough context.
 - If `.engram/wiki/index.md` exists, navigate the wiki for deep questions.
 - If `.engram/graph.json` is missing but `.engram/graph.json` exists, run `engram migrate-state --dry-run` before relying on legacy state.
 - If `.engram/needs_update` exists or `.engram/branch.json` has `stale=true`, warn before relying on semantic results and run `/engram . --update` when appropriate.
