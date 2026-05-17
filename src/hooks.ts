@@ -65,9 +65,22 @@ engram_detect_cmd() {
 
 engram_rebuild_code() {
     engram_detect_cmd || return 0
-    ENGRAM_LOG="\${HOME}/.cache/engram-rebuild.log"
-    mkdir -p "$(dirname "$ENGRAM_LOG")"
-    nohup sh -c "$ENGRAM_CMD hook-rebuild || true" > "$ENGRAM_LOG" 2>&1 < /dev/null &
+    if [ -n "\${XDG_CACHE_HOME:-}" ]; then
+        ENGRAM_CACHE_DIR="$XDG_CACHE_HOME/engram"
+    elif [ -n "\${LOCALAPPDATA:-}" ]; then
+        ENGRAM_CACHE_DIR="$LOCALAPPDATA/engram"
+    elif [ -n "\${HOME:-}" ]; then
+        ENGRAM_CACHE_DIR="$HOME/.cache/engram"
+    else
+        ENGRAM_CACHE_DIR=".engram"
+    fi
+    ENGRAM_LOG="$ENGRAM_CACHE_DIR/rebuild.log"
+    mkdir -p "$ENGRAM_CACHE_DIR"
+    if command -v nohup >/dev/null 2>&1; then
+        nohup sh -c "$ENGRAM_CMD hook-rebuild || true" > "$ENGRAM_LOG" 2>&1 < /dev/null &
+    else
+        sh -c "$ENGRAM_CMD hook-rebuild || true" > "$ENGRAM_LOG" 2>&1 < /dev/null &
+    fi
     disown 2>/dev/null || true
 }
 `;

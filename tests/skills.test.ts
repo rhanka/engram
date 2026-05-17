@@ -247,4 +247,21 @@ describe("skill cache examples", () => {
     expect(content).toContain("/engram <path> --wiki");
     expect(content).toContain("/engram <path> --obsidian --obsidian-dir ~/vaults/my-project");
   });
+
+  it("keeps Windows skill scratch artifacts under .engram with UTF-8 PowerShell writes", () => {
+    const content = readFileSync(new URL("../src/skills/skill-windows.md", import.meta.url), "utf-8");
+
+    expect(content).toContain("Out-File -FilePath .engram/.engram_detect.json -Encoding utf8");
+    expect(content).not.toContain("> .engram/.engram_detect.json");
+    expect(content).not.toMatch(/(^|[\s"'`(,>])\.engram_(detect|ast|extract|semantic|analysis|labels|incremental|old)\.json/);
+    expect(content).not.toContain(".engram_step_");
+  });
+
+  it("marks uv and pipx Python detection as not applicable for the TypeScript Windows skill", () => {
+    const content = readFileSync(new URL("../src/skills/skill-windows.md", import.meta.url), "utf-8");
+
+    expect(content).toContain("npm install -g engram");
+    expect(content).toContain("require('engram')");
+    expect(content).not.toMatch(/\bFind-EngramPython\b|\buv tool\b|\bpipx\b|\.engram_python|python\.exe|pip install engram/);
+  });
 });
