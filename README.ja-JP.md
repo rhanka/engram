@@ -104,11 +104,11 @@ engram は決定論的な構造抽出とモデル駆動の意味抽出を組み�
 **必要なもの:** Node.js 20+ と、次のいずれかのクライアント: [Claude Code](https://claude.ai/code), [Codex](https://openai.com/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli), VS Code Copilot Chat, [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [Aider](https://aider.chat), [OpenCode](https://opencode.ai), [OpenClaw](https://openclaw.ai), [Factory Droid](https://factory.ai), [Trae](https://trae.com), [Cursor](https://cursor.com), Hermes, Kiro, Google Antigravity
 
 ```bash
-npm install -g engram
+npm install -g @sentropic/engram
 engram install
 ```
 
-> npm パッケージは `engram` の名前が再取得されるまでの間、一時的に `engram` となっています。CLI とスキルコマンドは依然として `engram` です。
+> npm パッケージは `@sentropic/engram` です（旧 `engram`、現在は非推奨の転送シム）。CLI とスキルコマンドは依然として `engram` です。
 
 インストールコマンドはファイルを書き込む前に mutation preview を表示し、変更対象の assistant instruction ファイルと hook/MCP/plugin 設定を明示します。
 
