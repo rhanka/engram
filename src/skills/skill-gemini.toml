@@ -39,7 +39,7 @@ ENGRAM_BIN=$(command -v engram 2>/dev/null || true)
 NODE_BIN=$(command -v node 2>/dev/null || true)
 
 if [ -z "$ENGRAM_BIN" ]; then
-  echo "ERROR: engram is not installed. Run: npm install -g engram"
+  echo "ERROR: engram is not installed. Run: npm install -g @sentropic/engram"
   exit 1
 fi
 

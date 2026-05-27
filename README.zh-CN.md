@@ -92,11 +92,11 @@ engram 把确定性的结构提取和模型驱动的语义提取组合在一起�
 **要求：** Node.js 20+，并且使用以下平台之一：[Claude Code](https://claude.ai/code)、[Codex](https://openai.com/codex)、[Gemini CLI](https://github.com/google-gemini/gemini-cli)、VS Code Copilot Chat、[GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli)、[Aider](https://aider.chat)、[OpenCode](https://opencode.ai)、[OpenClaw](https://openclaw.ai)、[Factory Droid](https://factory.ai)、[Trae](https://trae.com)、[Cursor](https://cursor.com)、Hermes、Kiro 或 Google Antigravity
 
 ```bash
-npm install -g engram
+npm install -g @sentropic/engram
 engram install
 ```
 
-> npm 包当前暂时叫 `engram`，因为 `engram` 这个名字还在回收中。CLI 命令和 skill 命令仍然都是 `engram`。
+> npm 包名为 `@sentropic/engram`（原 `engram`，现为已弃用的转发垫片）。CLI 命令和 skill 命令仍然都是 `engram`。
 
 安装命令会在写文件前打印 mutation preview，列出将被修改的 assistant instruction 文件以及 hook/MCP/plugin 配置。
 

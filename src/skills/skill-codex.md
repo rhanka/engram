@@ -65,7 +65,7 @@ In Codex, prefer `$engram ...` as the explicit invocation. Do not rely on `/engr
 Install flow for Codex:
 
 ```bash
-npm install -g engram
+npm install -g @sentropic/engram
 engram install --platform codex
 engram codex install
 ```
@@ -97,7 +97,7 @@ NODE_BIN=$(command -v node 2>/dev/null || true)
 
 if [ -z "$ENGRAM_BIN" ]; then
   echo "ERROR: engram is not installed. Install the TypeScript package first."
-  echo "Run: npm install -g engram"
+  echo "Run: npm install -g @sentropic/engram"
   exit 1
 fi
 

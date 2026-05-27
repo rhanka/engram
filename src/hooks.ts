@@ -59,7 +59,7 @@ engram_detect_cmd() {
         ENGRAM_CMD="npx engram"
         return 0
     fi
-    echo "[engram hook] engram not found. Install with: npm install -g engram"
+    echo "[engram hook] engram not found. Install with: npm install -g @sentropic/engram"
     return 1
 }
 
