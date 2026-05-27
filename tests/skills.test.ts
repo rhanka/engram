@@ -308,8 +308,8 @@ describe("skill cache examples", () => {
   it("marks uv and pipx Python detection as not applicable for the TypeScript Windows skill", () => {
     const content = readFileSync(new URL("../src/skills/skill-windows.md", import.meta.url), "utf-8");
 
-    expect(content).toContain("npm install -g engram");
-    expect(content).toContain("require('engram')");
+    expect(content).toContain("npm install -g @sentropic/engram");
+    expect(content).toContain("require('@sentropic/engram')");
     expect(content).not.toMatch(/\bFind-EngramPython\b|\buv tool\b|\bpipx\b|\.engram_python|python\.exe|pip install engram/);
   });
 });

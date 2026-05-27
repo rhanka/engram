@@ -116,11 +116,11 @@ Every relationship is tagged `EXTRACTED` (found directly in source), `INFERRED` 
 **Requires:** Node.js 20+ and one of: [Claude Code](https://claude.ai/code), [Codex](https://openai.com/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli), Kimi Code, VS Code Copilot Chat, [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli), [Aider](https://aider.chat), [OpenCode](https://opencode.ai), [OpenClaw](https://openclaw.ai), [Factory Droid](https://factory.ai), [Trae](https://trae.com), [Cursor](https://cursor.com), Hermes, Kiro, or Google Antigravity.
 
 ```bash
-npm install -g engram
+npm install -g @sentropic/engram
 engram install
 ```
 
-> The npm package is temporarily named `engram` while the `engram` name is being reclaimed. The CLI and skill command are still `engram`.
+> The npm package is `@sentropic/engram` (formerly published as `engram`, now a deprecated forwarding shim). The CLI and skill command are still `engram`.
 
 Install commands print a mutation preview before writing files, including the exact assistant instruction files and hook/MCP/plugin config they will touch.
 
