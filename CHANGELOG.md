@@ -4,6 +4,16 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 
 This fork (`engram@*`) is the TypeScript line. Pre-`0.7.x` entries below refer to the upstream Python Engram line.
 
+## 0.10.0 (2026-05-26)
+
+Package rename: the npm package is now **`@sentropic/engram`** (previously `engram`). The CLI and skill command are unchanged — still `engram`.
+
+- `package.json` name → `@sentropic/engram` with `publishConfig.access: public` (scoped public package).
+- Install/uninstall guidance, embedded `require(...)` snippets, README (en/zh/ja), and the CI smoke/post-publish checks now reference `@sentropic/engram`. Historical `engram@x.y.z` version labels in CHANGELOG/PLAN/UPSTREAM_GAP are left as-is (those releases were published under the old name).
+- A forwarding shim is published as `engram` (`forward/engram-second-alias/`): it depends on `@sentropic/engram` and re-exports it, so `npm i -g engram` and `require('engram')` keep working. `engram` is then `npm deprecate`d with a "moved to @sentropic/engram" notice.
+
+Minor bump (rename is a packaging change, not a behavior change). No CLI contract change, no graph schema change.
+
 ## 0.9.8 (2026-05-26)
 
 Track F 0.8.18 drift closure. Advances the closest audited upstream parity point to `engram@0.8.18`. Bilan #3 + cadrage recorded the 12-commit `v0.8.16..v0.8.18` drift; this release ports the lots accepted for the TypeScript line:

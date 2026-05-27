@@ -71,7 +71,7 @@ Follow these steps in order. Do not skip steps.
 ### Step 1 - Ensure engram is installed
 
 ```powershell
-if (-not (Get-Command engram -ErrorAction SilentlyContinue)) { npm install -g engram 2>&1 | Select-Object -Last 3 }
+if (-not (Get-Command engram -ErrorAction SilentlyContinue)) { npm install -g @sentropic/engram 2>&1 | Select-Object -Last 3 }
 New-Item -ItemType Directory -Force -Path .engram | Out-Null
 ```
 
@@ -81,7 +81,7 @@ If the import succeeds, print nothing and move straight to Step 2.
 
 ```powershell
 node -e "
-const { detect } = require('engram');
+const { detect } = require('@sentropic/engram');
 const result = detect('INPUT_PATH');
 console.log(JSON.stringify(result));
 " | Out-File -FilePath .engram/.engram_detect.json -Encoding utf8
@@ -112,7 +112,7 @@ Always run this step. It transcribes audio/video when present, runs local PDF pr
 node -e "
 (async () => {
 const fs = require('fs');
-const { prepareSemanticDetection } = require('engram');
+const { prepareSemanticDetection } = require('@sentropic/engram');
 
 const detect = JSON.parse(fs.readFileSync('.engram/.engram_detect.json', 'utf-8'));
 const analysis = fs.existsSync('.engram/.engram_analysis.json')
@@ -153,7 +153,7 @@ For any code files detected, run AST extraction in parallel with Part B subagent
 ```powershell
 node -e "(async () => {
 const fs = require('fs');
-const { collectFiles, extract } = require('engram');
+const { collectFiles, extract } = require('@sentropic/engram');
 
 const detect = JSON.parse(fs.readFileSync('.engram/.engram_detect.json', 'utf-8'));
 let codeFiles = [];
@@ -192,7 +192,7 @@ Before dispatching any subagents, check which files already have cached extracti
 ```powershell
 node -e "
 const fs = require('fs');
-const { checkSemanticCache } = require('engram');
+const { checkSemanticCache } = require('@sentropic/engram');
 
 const detect = JSON.parse(fs.readFileSync('.engram/.engram_detect_semantic.json', 'utf-8'));
 const allFiles = [
@@ -297,7 +297,7 @@ Save new results to cache. The `saveSemanticCache` call is wrapped in `validateS
 ```powershell
 node -e "
 const fs = require('fs');
-const { saveSemanticCache, validateSemanticFragment, sanitizeSemanticFragment } = require('engram');
+const { saveSemanticCache, validateSemanticFragment, sanitizeSemanticFragment } = require('@sentropic/engram');
 
 const raw = fs.existsSync('.engram/.engram_semantic_new.json') ? JSON.parse(fs.readFileSync('.engram/.engram_semantic_new.json', 'utf-8')) : {nodes:[],edges:[],hyperedges:[]};
 const errors = validateSemanticFragment(raw);
@@ -315,7 +315,7 @@ Merge cached + new results into `.engram/.engram_semantic.json`. Each chunk is i
 ```powershell
 node -e "
 const fs = require('fs');
-const { validateSemanticFragment, sanitizeSemanticFragment } = require('engram');
+const { validateSemanticFragment, sanitizeSemanticFragment } = require('@sentropic/engram');
 
 function loadAndClean(path, label) {
   if (!fs.existsSync(path)) return {nodes:[],edges:[],hyperedges:[]};
@@ -356,7 +356,7 @@ The AST side comes from Tree-sitter and is trusted as-is. The semantic side is L
 ```powershell
 node -e "
 const fs = require('fs');
-const { sanitizeSemanticFragment } = require('engram');
+const { sanitizeSemanticFragment } = require('@sentropic/engram');
 
 const ast = JSON.parse(fs.readFileSync('.engram/.engram_ast.json', 'utf-8'));
 const sem = sanitizeSemanticFragment(JSON.parse(fs.readFileSync('.engram/.engram_semantic.json', 'utf-8')));
@@ -385,11 +385,11 @@ console.log(\`Merged: ${mergedNodes.length} nodes, ${mergedEdges.length} edges (
 New-Item -ItemType Directory -Force -Path .engram | Out-Null
 node -e "
 const fs = require('fs');
-const { buildFromJson } = require('engram');
-const { cluster, scoreAll } = require('engram');
-const { godNodes, surprisingConnections, suggestQuestions } = require('engram');
-const { generateReport } = require('engram');
-const { toJson } = require('engram');
+const { buildFromJson } = require('@sentropic/engram');
+const { cluster, scoreAll } = require('@sentropic/engram');
+const { godNodes, surprisingConnections, suggestQuestions } = require('@sentropic/engram');
+const { generateReport } = require('@sentropic/engram');
+const { toJson } = require('@sentropic/engram');
 
 const extraction = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
 const detection = JSON.parse(fs.readFileSync('.engram/.engram_detect.json', 'utf-8'));
@@ -437,10 +437,10 @@ Then regenerate the report and save the labels for the visualizer:
 ```powershell
 node -e "
 const fs = require('fs');
-const { buildFromJson } = require('engram');
-const { scoreAll } = require('engram');
-const { godNodes, surprisingConnections, suggestQuestions } = require('engram');
-const { generateReport } = require('engram');
+const { buildFromJson } = require('@sentropic/engram');
+const { scoreAll } = require('@sentropic/engram');
+const { godNodes, surprisingConnections, suggestQuestions } = require('@sentropic/engram');
+const { generateReport } = require('@sentropic/engram');
 
 const extraction = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
 const detection = JSON.parse(fs.readFileSync('.engram/.engram_detect.json', 'utf-8'));
@@ -490,8 +490,8 @@ If `--obsidian` was given:
 ```powershell
 node -e "
 const fs = require('fs');
-const { buildFromJson } = require('engram');
-const { toWiki, toCanvas } = require('engram');
+const { buildFromJson } = require('@sentropic/engram');
+const { toWiki, toCanvas } = require('@sentropic/engram');
 
 const extraction = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
 const analysis = JSON.parse(fs.readFileSync('.engram/.engram_analysis.json', 'utf-8'));
@@ -522,8 +522,8 @@ Generate the HTML graph (always, unless `--no-viz`):
 ```powershell
 node -e "
 const fs = require('fs');
-const { buildFromJson } = require('engram');
-const { toHtml } = require('engram');
+const { buildFromJson } = require('@sentropic/engram');
+const { toHtml } = require('@sentropic/engram');
 
 const extraction = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
 const analysis = JSON.parse(fs.readFileSync('.engram/.engram_analysis.json', 'utf-8'));
@@ -549,7 +549,7 @@ if (G.order > 5000) {
 ```powershell
 node -e "
 const fs = require('fs');
-const { buildFromJson, toCypher } = require('engram');
+const { buildFromJson, toCypher } = require('@sentropic/engram');
 
 const G = buildFromJson(JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8')));
 toCypher(G, '.engram/cypher.txt');
@@ -562,7 +562,7 @@ console.log('cypher.txt written - import with: cypher-shell < .engram/cypher.txt
 ```powershell
 node -e "
 const fs = require('fs');
-const { buildFromJson, pushToNeo4j } = require('engram');
+const { buildFromJson, pushToNeo4j } = require('@sentropic/engram');
 
 const extraction = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
 const analysis = JSON.parse(fs.readFileSync('.engram/.engram_analysis.json', 'utf-8'));
@@ -581,7 +581,7 @@ Replace `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD` with actual values. Default 
 ```powershell
 node -e "
 const fs = require('fs');
-const { buildFromJson, toSvg } = require('engram');
+const { buildFromJson, toSvg } = require('@sentropic/engram');
 
 const extraction = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
 const analysis = JSON.parse(fs.readFileSync('.engram/.engram_analysis.json', 'utf-8'));
@@ -601,7 +601,7 @@ console.log('graph.svg written - embeds in Obsidian, Notion, GitHub READMEs');
 ```powershell
 node -e "
 const fs = require('fs');
-const { buildFromJson, toGraphml } = require('engram');
+const { buildFromJson, toGraphml } = require('@sentropic/engram');
 
 const extraction = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
 const analysis = JSON.parse(fs.readFileSync('.engram/.engram_analysis.json', 'utf-8'));
@@ -641,7 +641,7 @@ If `total_words` from `.engram/.engram_detect.json` is greater than 5,000, run:
 ```powershell
 node -e "
 const fs = require('fs');
-const { runBenchmark, printBenchmark } = require('engram');
+const { runBenchmark, printBenchmark } = require('@sentropic/engram');
 
 const detection = JSON.parse(fs.readFileSync('.engram/.engram_detect.json', 'utf-8'));
 const result = runBenchmark('.engram/graph.json', {corpusWords: detection.total_words});
@@ -658,7 +658,7 @@ Print the output directly in chat. If `total_words <= 5000`, skip silently - the
 ```powershell
 node -e "
 const fs = require('fs');
-const { saveManifest } = require('engram');
+const { saveManifest } = require('@sentropic/engram');
 
 const detect = JSON.parse(fs.readFileSync('.engram/.engram_detect.json', 'utf-8'));
 saveManifest(detect.files);
@@ -723,7 +723,7 @@ Use when you've added or modified files since the last run. Only re-extracts cha
 ```powershell
 node -e "
 const fs = require('fs');
-const { detectIncremental } = require('engram');
+const { detectIncremental } = require('@sentropic/engram');
 
 const result = detectIncremental('INPUT_PATH');
 const newTotal = result.new_total || 0;
@@ -763,7 +763,7 @@ When `code_only` is False, run this before Step 3B:
 node -e "
 (async () => {
 const fs = require('fs');
-const { prepareSemanticDetection } = require('engram');
+const { prepareSemanticDetection } = require('@sentropic/engram');
 
 const detect = JSON.parse(fs.readFileSync('.engram/.engram_incremental.json', 'utf-8'));
 const analysis = fs.existsSync('.engram/.engram_analysis.json')
@@ -796,7 +796,7 @@ Then:
 node -e "
 const fs = require('fs');
 const Graph = require('graphology');
-const { buildFromJson } = require('engram');
+const { buildFromJson } = require('@sentropic/engram');
 
 // Load existing graph
 const existingData = JSON.parse(fs.readFileSync('.engram/graph.json', 'utf-8'));
@@ -823,7 +823,7 @@ After Step 4, show the graph diff:
 node -e "
 const fs = require('fs');
 const Graph = require('graphology');
-const { graphDiff, buildFromJson } = require('engram');
+const { graphDiff, buildFromJson } = require('@sentropic/engram');
 
 const oldData = fs.existsSync('.engram/.engram_old.json') ? JSON.parse(fs.readFileSync('.engram/.engram_old.json', 'utf-8')) : null;
 const newExtract = JSON.parse(fs.readFileSync('.engram/.engram_extract.json', 'utf-8'));
@@ -858,10 +858,10 @@ Skip Steps 1–3. Load the existing graph from `.engram/graph.json` and re-run c
 node -e "
 const fs = require('fs');
 const Graph = require('graphology');
-const { cluster, scoreAll } = require('engram');
-const { godNodes, surprisingConnections } = require('engram');
-const { generateReport } = require('engram');
-const { toJson } = require('engram');
+const { cluster, scoreAll } = require('@sentropic/engram');
+const { godNodes, surprisingConnections } = require('@sentropic/engram');
+const { generateReport } = require('@sentropic/engram');
+const { toJson } = require('@sentropic/engram');
 
 const data = JSON.parse(fs.readFileSync('.engram/graph.json', 'utf-8'));
 const G = new Graph({type: 'undirected'});
@@ -1035,7 +1035,7 @@ After writing the answer, save it back into the graph so it improves future quer
 
 ```powershell
 node -e "
-const { saveQueryResult } = require('engram');
+const { saveQueryResult } = require('@sentropic/engram');
 saveQueryResult({
     question: 'QUESTION',
     answer: 'ANSWER',
@@ -1127,7 +1127,7 @@ After writing the explanation, save it back:
 
 ```powershell
 node -e "
-const { saveQueryResult } = require('engram');
+const { saveQueryResult } = require('@sentropic/engram');
 saveQueryResult({
     question: 'Path from NODE_A to NODE_B',
     answer: 'ANSWER',
@@ -1197,7 +1197,7 @@ After writing the explanation, save it back:
 
 ```powershell
 node -e "
-const { saveQueryResult } = require('engram');
+const { saveQueryResult } = require('@sentropic/engram');
 saveQueryResult({
     question: 'Explain NODE_NAME',
     answer: 'ANSWER',
@@ -1217,7 +1217,7 @@ Fetch a URL and add it to the corpus, then update the graph.
 
 ```powershell
 node -e "
-const { ingest } = require('engram');
+const { ingest } = require('@sentropic/engram');
 try {
     const out = ingest('URL', './raw', {author: 'AUTHOR', contributor: 'CONTRIBUTOR'});
     console.log(\`Saved to ${out}\`);
@@ -1299,7 +1299,7 @@ engram claude uninstall  # remove the section
 
 If vertical scrolling breaks in PowerShell after running engram, this is caused by ANSI escape sequences from the `graspologic` library. Engram v0.3.10+ suppresses this output, but if you still see the issue:
 
-1. **Upgrade engram**: `npm install -g engram`
+1. **Upgrade engram**: `npm install -g @sentropic/engram`
 2. **Use Windows Terminal** instead of the legacy PowerShell console — Windows Terminal handles ANSI codes correctly
 3. **Reset your terminal**: close and reopen PowerShell
 4. **Skip graspologic**: uninstall it (`pip uninstall graspologic`) and engram will fall back to NetworkX's built-in Louvain algorithm, which produces no ANSI output
