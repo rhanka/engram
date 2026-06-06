@@ -205,7 +205,9 @@ engram builds on the foundational work of Safi Shamsi's [engram](https://github.
 
 `engram install` writes assistant integrations. Pass `--platform <name>` for non-Claude clients: `codex`, `gemini`, `copilot`, `vscode`, `aider`, `opencode`, `claw`, `droid`, `trae`, `trae-cn`, `cursor`, `hermes`, `kimi`, `kiro`, `antigravity`, `windows`.
 
-To make an assistant always prefer the graph, run the matching `engram <platform> install` (e.g. `engram claude install` writes a `CLAUDE.md` section plus a PreToolUse hook; `engram gemini install` writes `GEMINI.md` and registers the MCP server). Platforms without PreToolUse hooks (Gemini, Aider, OpenCode, Trae, Droid, and others) use **`AGENTS.md`** as the always-on mechanism instead. Uninstall with the matching `uninstall`, or `engram uninstall` to remove all detected integrations.
+To make an assistant always prefer the graph, run the matching `engram <platform> install` (e.g. `engram claude install` writes a `CLAUDE.md` section plus a PreToolUse hook; `engram gemini install` (or `engram install --platform gemini`) writes `GEMINI.md` and registers the MCP server; `engram copilot install` (or `engram install --platform copilot`) installs the global skill for **GitHub Copilot CLI**). Platforms without PreToolUse hooks (Gemini, Aider, OpenCode, Trae, Droid, and others) use **`AGENTS.md`** as the always-on mechanism instead. Uninstall with the matching `uninstall`, or `engram uninstall` to remove all detected integrations.
+
+Invocation differs per client: `/engram .` in Claude Code, Gemini CLI, Copilot, and most others, but `$engram` in Codex. Codex can also register the read-only graph as an MCP server with `codex mcp add engram -- engram serve /absolute/path/to/.engram/graph.json`.
 
 ### Input scope
 
