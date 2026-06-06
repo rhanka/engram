@@ -105,7 +105,7 @@ Code is a first-class case of the same pipeline. Code files go through a determi
 
 - **~20 languages** via tree-sitter AST: Python, JS, TS, Go, Rust, Java, C, C++, Ruby, PHP, Lua — plus C#, Kotlin, Scala, Swift, Zig, PowerShell, Elixir, Objective-C, and Julia whose grammars are optional dependencies that degrade gracefully when absent. Vue, Svelte, Blade, Dart, Verilog/SystemVerilog, and EJS use regex fallback extraction.
 - **Call graphs and flows**: build a directed graph and derive execution flows from `CALLS` edges (`engram flows build`).
-- **Review surfaces**: `engram review-delta`, `engram review-analysis`, and `engram recommend-commits` (advisory-only) give blast radius, bridge nodes, test-gap hints, and impacted communities for changed files. Review impact favors **recall over precision — false positives are reported, not hidden.**
+- **Review surfaces**: `engram review-delta`, `engram review-analysis`, and `engram recommend-commits` (advisory-only) give blast radius, bridge nodes, test-gap hints, and impacted communities for changed files. Review impact rules intentionally **favor recall over precision** — false positives are reported, not hidden. Review benchmarks (`engram review-eval`) are deterministic local fixtures, not a universal quality guarantee. Token metrics are estimates unless backed by actual model calls.
 - **Git lifecycle**: `engram hook install` wires post-commit/checkout/merge/rewrite hooks plus a `engram-json` merge driver that **union-merges graph nodes** when branches build the graph concurrently, so `.engram/graph.json` survives merges instead of conflicting.
 
 ## Multimodal ingestion
