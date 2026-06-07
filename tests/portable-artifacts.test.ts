@@ -175,6 +175,42 @@ describe("portable engram artifacts", () => {
     expect(result.ignoredLocalFiles).toEqual(["branch.json", "worktree.json"]);
   });
 
+  it("ignores local scratch and UAT notes while checking commit-safe text artifacts", () => {
+    const root = tempProject();
+    const engramDir = join(root, ".engram");
+    mkdirSync(join(engramDir, "scratch"), { recursive: true });
+    mkdirSync(join(engramDir, "uat"), { recursive: true });
+    writeFileSync(join(engramDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
+    writeFileSync(
+      join(engramDir, "graph.html"),
+      [
+        "<!doctype html>",
+        "<title>engram - graph.html</title>",
+        "<script>",
+        "// Build vis datasets",
+        "const endpoint = '/api/ontology/graph.json';",
+        "</script>",
+      ].join("\n"),
+      "utf-8",
+    );
+    writeFileSync(
+      join(engramDir, "scratch", "notes.md"),
+      `local scratch path: ${join(root, "tmp", "note.md")}\n`,
+      "utf-8",
+    );
+    writeFileSync(
+      join(engramDir, "uat", "routes.md"),
+      "Studio route: /studio/ and /api/ontology/scene.json\n",
+      "utf-8",
+    );
+
+    const result = scanPortableEngramArtifacts(engramDir);
+
+    expect(result.ok).toBe(true);
+    expect(result.checkedFiles).toEqual(["graph.html", "graph.json"]);
+    expect(result.ignoredLocalFiles).toEqual(["scratch/notes.md", "uat/routes.md"]);
+  });
+
   it("fails when commit-safe artifacts escape the repository root", () => {
     const root = tempProject();
     const engramDir = join(root, ".engram");
