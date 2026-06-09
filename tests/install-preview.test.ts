@@ -104,7 +104,9 @@ describe("install mutation previews", () => {
   it("previews the Antigravity Windows skill destination without using the project root", () => {
     const preview = withProcessPlatform("win32", () => globalSkillInstallPreview("antigravity"));
 
-    expect(preview.writes.some((path) => path.includes(`${join(".agents", "skills", "engram")}`))).toBe(true);
+    // M11 (9985940 #1079): global Antigravity skill destination changed from
+    // ~/.agents/skills/engram to ~/.gemini/config/skills/engram.
+    expect(preview.writes.some((path) => path.includes(`${join(".gemini", "config", "skills", "engram")}`))).toBe(true);
     expect(preview.writes.some((path) => path.includes(`${join(".agent", "skills", "engram")}`))).toBe(false);
   });
 
