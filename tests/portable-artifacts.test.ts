@@ -231,6 +231,27 @@ describe("portable engram artifacts", () => {
     expect(result.ignoredLocalFiles).toEqual(["scratch/notes.md", "uat/routes.md"]);
   });
 
+  it("nit (e): treats the .engram_describe_pending marker as an ignored local lifecycle file", () => {
+    // The describe-pending marker is a `.engram_`-prefixed lifecycle file. It
+    // must never be scanned as a commit-safe artifact nor surface in diffs — it
+    // is local-only state that the next `engram update` consumes.
+    const root = tempProject();
+    const engramDir = join(root, ".engram");
+    mkdirSync(engramDir, { recursive: true });
+    writeFileSync(join(engramDir, "graph.json"), JSON.stringify({ nodes: [], links: [] }), "utf-8");
+    writeFileSync(
+      join(engramDir, ".engram_describe_pending"),
+      `Graph rebuilt by the fast git hook without descriptions/labels. (${join(root, "src")})\n`,
+      "utf-8",
+    );
+
+    const result = scanPortableEngramArtifacts(engramDir);
+
+    expect(result.ok).toBe(true);
+    expect(result.checkedFiles).toEqual(["graph.json"]);
+    expect(result.ignoredLocalFiles).toContain(".engram_describe_pending");
+  });
+
   it("ignores dated local snapshots with preexisting absolute manifest keys", () => {
     const root = tempProject();
     const engramDir = join(root, ".engram");
