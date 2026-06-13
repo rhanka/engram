@@ -488,6 +488,19 @@ engram update .
 
 **Opt out of either step**: `--no-description` / `--no-label`.
 
+**To describe an existing curated graph without re-extraction** (e.g. after manual curation or corpus build), use `engram describe [path]` — the non-destructive counterpart to `engram label [path]`:
+
+```bash
+# Non-destructive: stamps node.description onto graph.json without re-extracting
+engram describe .
+# Only fill missing descriptions (idempotent):
+engram describe . --fill-missing
+# Direct mode with API key:
+engram describe . --description-mode direct --description-backend anthropic
+```
+
+`engram describe` loads the existing `graph.json`, runs the same description pipeline as `engram update --description`, and writes back — without touching node IDs, edges, communities, or any other node attributes. Only `description` is added/updated. Use it when `engram update` would re-extract and destroy a curated graph.
+
 **Legacy manual label approach** (still works; skip if using the CLI two-step above):
 
 Read `.engram/.engram_analysis.json`. For each community key, look at its node labels and write a 2-5 word name. Then regenerate the report:
