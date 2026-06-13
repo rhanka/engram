@@ -33,6 +33,7 @@ $engram <path> --neo4j                              # export .engram/cypher.txt
 $engram <path> --neo4j-push bolt://localhost:7687   # push directly to Neo4j
 $engram <path> --mcp                                # start MCP stdio server for agent access
 $engram <path> --watch                              # watch folder, auto-rebuild on code changes
+engram describe --graph .engram/graph.json --mode auto --only-missing  # canonical inline node descriptions in graph.json
 engram wiki describe --graph .engram/graph.json --mode assistant --targets all  # opt-in description sidecars
 engram export wiki --graph .engram/graph.json --descriptions .engram/wiki/descriptions.json
 engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/descriptions.json
@@ -294,6 +295,8 @@ If you used subagents, wait for all of them, parse each result as JSON, skip fai
 
 If you extracted locally, write your final JSON directly to [.engram/.engram_semantic_new.json](.engram/.engram_semantic_new.json).
 
+Terminology: [.engram/.engram_semantic_new.json](.engram/.engram_semantic_new.json) is only the fresh semantic fragment from uncached files. [.engram/.engram_semantic.json](.engram/.engram_semantic.json) is the merged semantic artifact after cached + fresh fragments are combined.
+
 Then run one finalization command. It will:
 - save fresh semantic results into the cache
 - merge cached + fresh semantic extraction
@@ -342,7 +345,9 @@ $(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" write-labele
 
 If `--no-viz` was given, skip HTML generation during finalization and omit `--html-out` from Step 5.
 
-Wiki descriptions are opt-in and two-step. First generate sidecars, then pass their index into wiki or Obsidian rendering:
+There are two description layers. Canonical entity descriptions live inline in `.engram/graph.json` on `node.description`; use `engram describe --graph .engram/graph.json --mode auto --only-missing` to fill missing descriptions without overwriting existing human or generated text. Use `--all` only when an explicit overwrite/regeneration was requested.
+
+Wiki descriptions are derived, opt-in, and two-step. First generate sidecars, then pass their index into wiki or Obsidian rendering:
 
 ```bash
 engram wiki describe --graph .engram/graph.json --mode assistant --targets all
@@ -353,7 +358,7 @@ engram export wiki --graph .engram/graph.json --descriptions .engram/wiki/descri
 engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/descriptions.json
 ```
 
-Sidecars live under `.engram/wiki/descriptions/` with an index at `.engram/wiki/descriptions.json`. They record graph hash, prompt/generator provenance, evidence refs, and cache keys; existing generated sidecars may be reused when a fresh generation does not complete. `insufficient_evidence` sidecars render no Description section. This never mutates `.engram/graph.json`.
+Sidecars live under `.engram/wiki/descriptions/` with an index at `.engram/wiki/descriptions.json`. They record graph hash, prompt/generator provenance, evidence refs, and cache keys; existing generated sidecars may be reused when a fresh generation does not complete. Assistant mode that only writes instructions is pending: do not create or trust renderable sidecar/index entries until valid answers are ingested. `insufficient_evidence` sidecars are valid only when returned explicitly by a completed generation path, and render no Description section. Wiki sidecars never mutate `.engram/graph.json`.
 
 If you intentionally skipped `--html-out` in finalization and still want HTML afterwards, run:
 
@@ -466,6 +471,8 @@ End with:
 ## For --update
 
 Use this when files changed since the last run.
+
+`engram update` is the legacy code-only updater. If a configured project (`engram.yaml` / profile corpus) is present, use the configured refresh/full-profile workflow instead; the CLI hard-stops unless `--code-only` is explicit. Code-only rebuilds must preserve existing `description`, `description_status`, and `description_meta` attributes from `.engram/graph.json`.
 
 First detect only the changed files:
 
