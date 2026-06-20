@@ -1,12 +1,12 @@
 ---
 name: engram
-description: "any input (code, docs, papers, images) -> knowledge graph -> clustered communities -> HTML + JSON + audit report. Use when user asks any question about a codebase, project content, architecture, or file relationships, especially if .engram/ exists. Provides persistent graph with god nodes, community detection, and BFS/DFS query tools."
+description: "any input (code, docs, papers, images) -> knowledge graph -> clustered communities -> static Ontology Studio + JSON + audit report. Use when user asks any question about a codebase, project content, architecture, or file relationships, especially if .engram/ exists. Provides persistent graph with god nodes, community detection, and BFS/DFS query tools."
 trigger: $engram
 ---
 
 # $engram
 
-Turn any folder of files into a navigable knowledge graph with community detection, an honest audit trail, and three outputs: interactive HTML, GraphRAG-ready JSON, and a plain-language `GRAPH_REPORT.md`.
+Turn any folder of files into a navigable knowledge graph with community detection, an honest audit trail, and three outputs: a static Ontology Studio, GraphRAG-ready JSON, and a plain-language `GRAPH_REPORT.md`.
 
 This Codex skill is **TypeScript-backed**. Before calling the run successful, confirm [.engram/.engram_runtime.json](.engram/.engram_runtime.json) exists and contains `"runtime": "typescript"`.
 
@@ -26,7 +26,7 @@ $engram <path> --pdf-ocr auto                       # preflight PDFs; OCR scanne
 $engram <path> --whisper-model medium               # use a larger Whisper model for local transcription
 $engram <path> --update                             # incremental - re-extract only new/changed files
 $engram <path> --cluster-only                       # re-run clustering/report on existing graph
-$engram <path> --no-viz                             # skip HTML generation
+engram studio export .engram/studio               # build the self-contained static Ontology Studio (serve with any static file server)
 $engram <path> --svg                                # also export graph.svg
 $engram <path> --graphml                            # also export graph.graphml
 $engram <path> --neo4j                              # export .engram/cypher.txt
@@ -300,7 +300,6 @@ Then run one finalization command. It will:
 - merge AST + semantic extraction
 - build the graph
 - generate `graph.json`, `GRAPH_REPORT.md`, `manifest.json`, `cost.json`
-- optionally write `graph.html` if you pass `--html-out`
 
 ```bash
 $(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" finalize-build \
@@ -313,8 +312,7 @@ $(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" finalize-bui
   --graph-out .engram/graph.json \
   --report-out .engram/GRAPH_REPORT.md \
   --analysis-out .engram/.engram_analysis.json \
-  --cost-out .engram/cost.json \
-  --html-out .engram/graph.html
+  --cost-out .engram/cost.json
 ```
 
 If this step fails because the graph is empty, stop and tell the user exactly that.
@@ -334,13 +332,19 @@ $(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" write-labele
   --labels .engram/.engram_labels.json \
   --root "INPUT_PATH" \
   --report-out .engram/GRAPH_REPORT.md \
-  --graph-out .engram/graph.json \
-  --html-out .engram/graph.html
+  --graph-out .engram/graph.json
 ```
 
 ### Step 6 - Export extras
 
-If `--no-viz` was given, skip HTML generation during finalization and omit `--html-out` from Step 5.
+**Static Ontology Studio (the visual output).** Build the self-contained static studio after the graph exists. It bundles the prebuilt studio SPA (`index.html` + `assets/`) with the data artifacts it reads next to it — `graph.json`, `scene.json` (with pre-computed force-layout positions), `entities.json`, `reconciliation-candidates.json`, and `class-hierarchies.json` (emitted only when a profile carries a `class_hierarchies` block). The studio scales to large graphs (WebGL + pre-computed positions), so there is no node-count cap:
+
+```bash
+# Default state dir is .engram; pass --profile <path> to emit class-hierarchies.json for ontology profiles
+engram studio export .engram/studio
+```
+
+To open it, serve the export dir (`.engram/studio`) with any static file server and load `index.html` in a browser.
 
 Wiki descriptions are opt-in and two-step. First generate sidecars, then pass their index into wiki or Obsidian rendering:
 
@@ -354,17 +358,6 @@ engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/de
 ```
 
 Sidecars live under `.engram/wiki/descriptions/` with an index at `.engram/wiki/descriptions.json`. They record graph hash, prompt/generator provenance, evidence refs, and cache keys; existing generated sidecars may be reused when a fresh generation does not complete. `insufficient_evidence` sidecars render no Description section. This never mutates `.engram/graph.json`.
-
-If you intentionally skipped `--html-out` in finalization and still want HTML afterwards, run:
-
-```bash
-$(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" export-html \
-  $ENGRAM_DIRECTED_FLAG \
-  --extract .engram/.engram_extract.json \
-  --analysis .engram/.engram_analysis.json \
-  --labels .engram/.engram_labels.json \
-  --out .engram/graph.html
-```
 
 If `--svg` was requested:
 
@@ -448,7 +441,7 @@ Tell the user:
 ```text
 Graph complete. Outputs in PATH_TO_DIR/.engram/
 
-  graph.html                 - interactive graph
+  studio/                    - static Ontology Studio (serve with any static file server, open index.html)
   GRAPH_REPORT.md            - audit report
   graph.json                 - raw graph data
   .engram/.engram_runtime.json     - runtime proof for this Codex run
@@ -547,8 +540,7 @@ $(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" finalize-upd
   --graph-out .engram/graph.json \
   --report-out .engram/GRAPH_REPORT.md \
   --analysis-out .engram/.engram_analysis.json \
-  --cost-out .engram/cost.json \
-  --html-out .engram/graph.html
+  --cost-out .engram/cost.json
 ```
 
 Then run Steps 5-7 again. Clean up:
