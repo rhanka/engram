@@ -180,8 +180,7 @@ $(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" finalize-bui
   --graph-out .engram/graph.json \
   --report-out .engram/GRAPH_REPORT.md \
   --analysis-out .engram/.engram_analysis.json \
-  --cost-out .engram/cost.json \
-  --html-out .engram/graph.html
+  --cost-out .engram/cost.json
 ```
 
 For `--update`, use `detect-incremental`, then rerun `prepare-semantic-detect --incremental` before semantic cache/extraction, and finish with `finalize-update`.
@@ -195,6 +194,13 @@ $(cat .engram/.engram_node) "$(cat .engram/.engram_runtime_script)" cluster-only
   --graph-out .engram/graph.json \
   --report-out .engram/GRAPH_REPORT.md \
   --analysis-out .engram/.engram_analysis.json
+```
+
+For the visual output, build the self-contained static Ontology Studio after the graph exists. It bundles the prebuilt studio SPA (`index.html` + `assets/`) with the data artifacts it reads next to it — `graph.json`, `scene.json` (with pre-computed force-layout positions), `entities.json`, `reconciliation-candidates.json`, and `class-hierarchies.json` (emitted only when a profile carries a `class_hierarchies` block). The studio scales to large graphs (WebGL + pre-computed positions), so there is no node-count cap. Open it by serving the export dir (`.engram/studio`) with any static file server and loading `index.html`:
+
+```bash
+# Default state dir is .engram; pass --profile <path> to emit class-hierarchies.json for ontology profiles
+engram studio export .engram/studio
 ```
 
 For `--svg`, `--graphml`, `--neo4j`, `--neo4j-push`, call the matching `export-*` or `push-neo4j` runtime command after the build.
@@ -217,7 +223,7 @@ For `--mcp`, use the configured `engram` MCP server from `.gemini/settings.json`
 After a successful build/update, confirm these outputs:
 - `.engram/graph.json`
 - `.engram/GRAPH_REPORT.md`
-- `.engram/graph.html`
+- `.engram/studio/` (static Ontology Studio; serve with any static file server and open `index.html`)
 - `.engram/.engram_runtime.json`
 
 ## Query, path, explain, and ingest
