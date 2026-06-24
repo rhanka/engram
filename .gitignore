@@ -67,3 +67,4 @@ scripts/benchmark_kimi*.py
 
 # B1 golden harness: ephemeral headless-Chrome profile dirs
 packages/graph/.engram-cdp-prof-*
+packages/graph/.engram-webgl-preflight-*
