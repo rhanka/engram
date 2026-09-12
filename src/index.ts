@@ -785,3 +785,4 @@ export type {
   StudioRenderSceneNode,
   StudioRenderStyleBuffers,
 } from "./studio-render-buffers.js";
+export { createEngramMesh } from "./llm-mesh-bridge.js";
