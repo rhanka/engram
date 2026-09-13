@@ -4,7 +4,7 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 
 This fork (`engram@*`) is the TypeScript line. Pre-`0.7.x` entries below refer to the upstream Python Engram line.
 
-## 0.18.0 (2026-09-12)
+## 0.18.0 (2026-09-13)
 
 - **Routed LLM mesh integration.** Engram can construct an owner-bound `@sentropic/llm-mesh` runtime, adapt it to the shared `TextJsonGenerationClient`, and classify transport, provider, rate-limit, authentication, request, and cancellation failures for bounded candidate fallback. Consumer-owned response validation now runs before route completion, so malformed JSON records a failed attempt and can fall back instead of crediting the route as healthy.
 - **ESM-only mesh entry point.** Mesh values (`createEngramMesh`, `meshTextJsonClient`, `classifyRouteFailure`, `textClientToCallLlm`) and option types (`CreateEngramMeshOptions`, `MeshTextJsonClientOptions`) ship from `@sentropic/engram/llm-mesh` with real declarations. The package root no longer imports the ESM-only mesh dependency, preserving `require("@sentropic/engram")`; the mesh subpath intentionally has no CommonJS `require` condition.
