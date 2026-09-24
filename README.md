@@ -4,7 +4,7 @@
 
 > Engram is a new product: an **agent memory substrate**, rebuilt and repositioned from a knowledge-graph tool. It inherits concepts from the earlier `engram` project (`@sentropic/engram`) but is not a continuation of it — names, CLI, env vars, state dirs, schemas, and positioning have changed (see Migration below). Heritage: Engram descends from `engram`; for the prior line, see the archived `@sentropic/engram` README and its CHANGELOG. New work targets `engram` only.
 
-**engram turns a corpus into a reconciled, ontology-typed knowledge graph.** Most knowledge isn't documentary — it doesn't live as one fact in one file. It's *entities and relations scattered across sources*: the same person under three names in twenty-five books, a component named one way in a CSV registry and another way in a manual, a case that only makes sense once its evidence, motive, and method are linked. Prose and docs flatten that structure; a knowledge graph keeps it. engram extracts canonical entities and typed relations, deduplicates and reconciles them across sources under a configurable ontology, and gives you back a queryable graph your assistant — or you, from the terminal — can reason over.
+**Engram turns a corpus into a reconciled, ontology-typed knowledge graph.** Most knowledge isn't documentary — it doesn't live as one fact in one file. It's *entities and relations scattered across sources*: the same person under three names in twenty-five books, a component named one way in a CSV registry and another way in a manual, a case that only makes sense once its evidence, motive, and method are linked. Prose and docs flatten that structure; a knowledge graph keeps it. Engram extracts canonical entities and typed relations, deduplicates and reconciles them across sources under a configurable ontology, and gives you back a queryable graph your assistant — or you, from the terminal — can reason over.
 
 ![Engram Ontology Studio — Sherlock Holmes selected: ontology-typed knowledge graph of 25 public-domain mystery works, with the entity panel showing description, communities, and relations](docs/assets/studio.png)
 
@@ -21,7 +21,7 @@ Four things a graph gives you that documents can't:
 
 ### From code graphs to ontology graphs
 
-engram started life as a **code knowledge graph**: parse a repo, extract classes/functions/calls, cluster, report. No ontology, no entity management. The current product line keeps that (see [Code knowledge graphs](#code-knowledge-graphs)) but generalizes it:
+Engram started life as a **code knowledge graph**: parse a repo, extract classes/functions/calls, cluster, report. No ontology, no entity management. The current product line keeps that (see [Code knowledge graphs](#code-knowledge-graphs)) but generalizes it:
 
 | | Initial approach (code graph) | Now (ontology-driven entity graph) |
 |---|---|---|
@@ -38,7 +38,7 @@ A token benchmark prints after every run. Once built, each query reads the compa
 | Corpus | Files | Tokens per query vs raw | Worked example |
 |--------|------:|------------------------:|----------------|
 | Karpathy repos + 5 papers + 4 images | 52 | **~71.5× fewer** | [`worked/karpathy-repos/`](worked/karpathy-repos/) |
-| engram source + Transformer paper | 4 | **~5.4× fewer** | [`worked/mixed-corpus/`](worked/mixed-corpus/) |
+| Engram source + Transformer paper | 4 | **~5.4× fewer** | [`worked/mixed-corpus/`](worked/mixed-corpus/) |
 | httpx (synthetic Python library) | 6 | **~1×** | [`worked/httpx/`](worked/httpx/) |
 
 A tiny corpus already fits in context, so there's little to compress — the value there is structural clarity, not token savings. Each `worked/` folder ships the raw inputs and the actual output so you can reproduce the numbers. Token figures are **estimates unless backed by real model calls.**
@@ -48,7 +48,7 @@ A tiny corpus already fits in context, so there's little to compress — the val
 **Requires:** Node.js 20+ and one supported AI coding assistant (Claude Code, Codex, Gemini CLI, and others — see [Reference](#reference)).
 
 ```bash
-npm install -g @sentropic/engram
+npm i -g @sentropic/engram
 engram install
 ```
 
@@ -102,11 +102,31 @@ The build is driven from the skill; common flags:
 
 `engram watch [path]` keeps the graph live in a background terminal: code saves trigger an **instant AST rebuild (no LLM)**, while doc/image changes set a flag and **notify** you to run `--update` for the LLM re-pass. For cross-repo work, `engram clone <url>` builds a graph for a remote repo and `engram merge-graphs <graphs...>` stitches several graphs together.
 
+
+## Migrating from engram
+
+Engram is the renamed product line. The old names keep working as deprecated
+aliases for at least two minor versions or 12 months — new writes always go
+to the new names, and nothing is renamed in place automatically.
+
+| What | New (use this) | Deprecated alias (still works) |
+|---|---|---|
+| CLI / bin | `engram` | `engram` (prints a deprecation notice; silence with `ENGRAM_QUIET_DEPRECATION=1`) |
+| Env vars | `ENGRAM_*` | `ENGRAM_*` (read as fallback) |
+| State dir | `.engram/` | `.engram/`, `.engram/` (read fallback) |
+| Config files | `engram.yaml`, `engram.yml`, `.engram/config.yaml|yml` | `engram.yaml`, `engram.yaml`, `.engram/config.yaml|yml` |
+| Schema ids | `engram_*_v1` (written) | `engram_*_v1` (accepted on read) |
+| DB tables (Spanner) | `engram_*` | `engram_*` (read fallback) |
+| Skill trigger | `/engram` (`$engram` in Codex) | `/engram` (`$engram` in Codex) |
+
+Moving legacy state: `engram migrate-state --dry-run` plans the
+`.engram` → `.engram` move.
+
 ## The ontology layer
 
 ### Configurable ontology (profiles)
 
-A project can pin an **ontology profile** that constrains the graph: allowed node types, relation types, citation requirements, review statuses, per-type `visual_encoding` (shape + color), and named registry bindings (CSV, JSON, or YAML). Profile mode is strictly additive — it activates only when engram finds `engram.yaml`, `engram.yaml`, `.engram/config.yaml`, or `.engram/config.yml`, or when you pass `--config`/`--profile`. Without it, normal engram behavior is unchanged.
+A project can pin an **ontology profile** that constrains the graph: allowed node types, relation types, citation requirements, review statuses, per-type `visual_encoding` (shape + color), and named registry bindings (CSV, JSON, or YAML). Profile mode is strictly additive — it activates only when Engram finds `engram.yaml`, `engram.yml`, `.engram/config.yaml`, or `.engram/config.yml`, or when you pass `--config`/`--profile`. Without it, normal Engram behavior is unchanged.
 
 A minimal `engram.yaml`:
 
@@ -135,7 +155,7 @@ Registries are normalized into ordinary extraction fragments with stable IDs and
 
 ### Canonical entities and cross-source reconciliation
 
-The same real-world thing is often mentioned differently across sources: a person named one way in a paper and another way in a dataset, a class in code and the concept describing it in a doc. engram models a **canonical entity** (with a label, aliases, type, status, evidence refs) and links the variant **mentions** to it, so they collapse to a single node instead of staying scattered.
+The same real-world thing is often mentioned differently across sources: a person named one way in a paper and another way in a dataset, a class in code and the concept describing it in a doc. Engram models a **canonical entity** (with a label, aliases, type, status, evidence refs) and links the variant **mentions** to it, so they collapse to a single node instead of staying scattered.
 
 Reconciliation candidates are generated **deterministically** — `entity_match` candidates ranked by shared normalized terms and exact-label match, each carrying a score and a proposed patch operation:
 
@@ -225,7 +245,7 @@ PDF OCR, audio/video transcription, and provider variables are detailed under [R
 
 ## Code knowledge graphs
 
-Code was engram's **original use case** and remains a first-class one: a codebase is itself a non-documentary corpus, and the graph answers "what calls this?", "what breaks if I change this?" better than grep. Code files go through a deterministic **no-LLM AST pass** (tree-sitter) that extracts classes, functions, imports, call graphs, docstrings, and rationale comments — no file contents leave your machine for code.
+Code was Engram's **original use case** and remains a first-class one: a codebase is itself a non-documentary corpus, and the graph answers "what calls this?", "what breaks if I change this?" better than grep. Code files go through a deterministic **no-LLM AST pass** (tree-sitter) that extracts classes, functions, imports, call graphs, docstrings, and rationale comments — no file contents leave your machine for code.
 
 - **~20 languages** via tree-sitter AST: Python, JS, TS, Go, Rust, Java, C, C++, Ruby, PHP, Lua — plus C#, Kotlin, Scala, Swift, Zig, PowerShell, Elixir, Objective-C, and Julia whose grammars are optional dependencies that degrade gracefully when absent. Vue, Svelte, Blade, Dart, Verilog/SystemVerilog, and EJS use regex fallback extraction.
 - **Call graphs and flows**: build a directed graph and derive execution flows from `CALLS` edges (`engram flows build`).
@@ -260,7 +280,7 @@ The layout ships in `@sentropic/graph` as the `git-flow` layout (`computeGitFlow
 
 ## How it works
 
-engram combines a deterministic structural pass with a model-backed semantic pass:
+Engram combines a deterministic structural pass with a model-backed semantic pass:
 
 1. **Structural pass (no LLM).** Code is parsed with tree-sitter into classes, functions, imports, call graphs, and rationale comments. Docs, papers, Office files, and images are normalized into text or multimodal inputs (with local PDF preflight in between).
 2. **Semantic pass.** Platform-backed subagents extract concepts, relationships, and design rationale. Every relationship is tagged `EXTRACTED` (found in source), `INFERRED` (inference, with a `confidence_score`), or `AMBIGUOUS` (flagged for review) — so you always know what was found vs guessed.
@@ -269,7 +289,7 @@ engram combines a deterministic structural pass with a model-backed semantic pas
 
 ## Lineage & attribution
 
-engram builds on the foundational work of Safi Shamsi's [engram](https://github.com/safishamsi/graphify), extending it from code-structure graphs to a full knowledge & entity-reconciliation lifecycle. Selected review-workflow ideas were adapted from the `code-review-graph` comparison work (see [spec/SPEC_CODE_REVIEW_GRAPH_OPPORUNITY.md](spec/SPEC_CODE_REVIEW_GRAPH_OPPORUNITY.md)). This repository is the maintained TypeScript product line, aligned against upstream Engram where parity matters; see [UPSTREAM_GAP.md](UPSTREAM_GAP.md) for the tracked parity contract.
+Engram builds on the foundational work of Safi Shamsi's [engram](https://github.com/safishamsi/graphify), extending it from code-structure graphs to a full knowledge & entity-reconciliation lifecycle. Selected review-workflow ideas were adapted from the `code-review-graph` comparison work (see [spec/SPEC_CODE_REVIEW_GRAPH_OPPORUNITY.md](spec/SPEC_CODE_REVIEW_GRAPH_OPPORUNITY.md)). This repository is the maintained TypeScript product line, aligned against upstream Engram where parity matters; see [UPSTREAM_GAP.md](UPSTREAM_GAP.md) for the tracked parity contract.
 
 ## Reference
 
@@ -301,7 +321,7 @@ engram serve .engram/graph.json
 
 ### PDF preflight and Mistral OCR
 
-`ENGRAM_PDF_OCR` controls PDF handling: `auto` (default) runs a local `unpdf` preflight with `pdftotext` fallback and calls `mistral-ocr` only when a PDF has too little extractable text; `off` keeps the PDF as-is; `always` forces OCR; `dry-run` records the decision without calling the API. Mistral OCR requires `MISTRAL_API_KEY` (override the model with `ENGRAM_PDF_OCR_MODEL`); if missing in `auto` mode, engram warns and leaves the source PDF in the semantic input. Sidecars are written under `.engram/converted/pdf/` with provenance back to the original.
+`ENGRAM_PDF_OCR` controls PDF handling: `auto` (default) runs a local `unpdf` preflight with `pdftotext` fallback and calls `mistral-ocr` only when a PDF has too little extractable text; `off` keeps the PDF as-is; `always` forces OCR; `dry-run` records the decision without calling the API. Mistral OCR requires `MISTRAL_API_KEY` (override the model with `ENGRAM_PDF_OCR_MODEL`); if missing in `auto` mode, Engram warns and leaves the source PDF in the semantic input. Sidecars are written under `.engram/converted/pdf/` with provenance back to the original.
 
 ### Local audio/video transcription
 
@@ -313,7 +333,7 @@ For CI/headless text corpora, semantic extraction can be delegated to a direct p
 
 ### Privacy
 
-engram sends file contents to your assistant's underlying model API for semantic extraction of docs, papers, and images. **Code files are processed locally** via tree-sitter AST — no code contents leave your machine. Audio/video transcription and PDF text preflight run locally; Mistral OCR is the only PDF-specific network call, and only when OCR mode requires it. Agent-stats transcript parsing is **entirely local** — transcripts never leave your machine. No telemetry, usage tracking, or analytics. The only network calls are to your platform's model API during extraction, explicit direct-backend extraction, optional Mistral OCR, the optional `gh` PR lookup in `agent-stats wp`, and any URLs you explicitly ask engram to ingest.
+Engram sends file contents to your assistant's underlying model API for semantic extraction of docs, papers, and images. **Code files are processed locally** via tree-sitter AST — no code contents leave your machine. Audio/video transcription and PDF text preflight run locally; Mistral OCR is the only PDF-specific network call, and only when OCR mode requires it. Agent-stats transcript parsing is **entirely local** — transcripts never leave your machine. No telemetry, usage tracking, or analytics. The only network calls are to your platform's model API during extraction, explicit direct-backend extraction, optional Mistral OCR, the optional `gh` PR lookup in `agent-stats wp`, and any URLs you explicitly ask Engram to ingest.
 
 ### Tech stack
 
@@ -328,7 +348,7 @@ MIT. See [LICENSE](LICENSE).
 <details>
 <summary>Contributing</summary>
 
-**Worked examples** are the most trust-building contribution. Run the engram skill on a real corpus, save output to `worked/{slug}/`, write an honest `review.md` evaluating what the graph got right and wrong, and submit a PR.
+**Worked examples** are the most trust-building contribution. Run the Engram skill on a real corpus, save output to `worked/{slug}/`, write a `review.md` evaluating what the graph got right and wrong, and submit a PR.
 
 **Extraction bugs** — open an issue with the input file, the cache entry (`.engram/cache/`), and what was missed or invented.
 
