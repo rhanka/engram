@@ -23,6 +23,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdirSync, readFileSync } from "node:fs";
 import type Graph from "graphology";
+import { engramEnv } from "../env.js";
 import { toJson } from "../export.js";
 import { TEMPORAL_INTERVAL_CONVENTION } from "../temporal-interval.js";
 import type {
@@ -662,7 +663,7 @@ export async function createPostgresGraphStore(
   deps?: StoreTestDeps,
 ): Promise<PostgresGraphStore> {
   const connectionString =
-    config.connectionString ?? process.env.ENGRAM_POSTGRES_URL;
+    config.connectionString ?? engramEnv("ENGRAM_POSTGRES_URL", "ENGRAM_POSTGRES_URL");
   if (!connectionString) {
     throw new Error(
       "postgres store requires a DSN (config.connectionString or ENGRAM_POSTGRES_URL)",

@@ -20,6 +20,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import type Graph from "graphology";
+import { engramEnv } from "../env.js";
 import { spannerDdlLines } from "../export.js";
 import type {
   GraphPushOptions,
@@ -288,8 +289,8 @@ export async function createSpannerGraphStore(
   config: SpannerGraphStoreConfig,
   deps?: StoreTestDeps,
 ): Promise<SpannerGraphStore> {
-  const instanceId = config.instance ?? process.env.ENGRAM_SPANNER_INSTANCE;
-  const databaseId = config.database ?? process.env.ENGRAM_SPANNER_DATABASE;
+  const instanceId = config.instance ?? engramEnv("ENGRAM_SPANNER_INSTANCE", "ENGRAM_SPANNER_INSTANCE");
+  const databaseId = config.database ?? engramEnv("ENGRAM_SPANNER_DATABASE", "ENGRAM_SPANNER_DATABASE");
   if (!instanceId) {
     throw new Error(
       "spanner store requires an instance id (config.instance or ENGRAM_SPANNER_INSTANCE)",
@@ -329,7 +330,7 @@ export async function createSpannerGraphStore(
     );
   }
 
-  const projectId = config.project ?? process.env.ENGRAM_SPANNER_PROJECT;
+  const projectId = config.project ?? engramEnv("ENGRAM_SPANNER_PROJECT", "ENGRAM_SPANNER_PROJECT");
   const client: SpannerClient = new SpannerCtor(
     projectId ? { projectId } : undefined,
   );
