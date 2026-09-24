@@ -106,6 +106,6 @@ describe(".engram to .engram migration", () => {
     expect(result.git.hasCommits).toBe(true);
     expect(result.git.legacyTrackedCount).toBe(1);
     expect(result.git.recommendedCommands[0]).toBe("git mv -f .engram .engram");
-    expect(text).toContain('git commit -m "chore: migrate engram state directory"');
+    expect(text).toContain('git commit -m "chore: migrate graph state directory"');
   });
 });

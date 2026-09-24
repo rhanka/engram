@@ -1,15 +1,39 @@
 /**
- * Central path contract for engram-owned workspace state.
+ * Central path contract for Engram-owned workspace state.
  *
- * The public default is now .engram/. Legacy .engram/ paths are kept
- * as read fallbacks for one compatibility window.
+ * The public default is `.engram/`. Legacy `.engram/` and `.engram/`
+ * paths are kept as implicit/default read fallbacks for the compat window;
+ * new writes always go to `.engram/`.
  */
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 export const DEFAULT_ENGRAM_STATE_DIR = ".engram";
+/** Legacy default state dir (pre-rename product name); read fallback. */
+export const DEFAULT_ENGRAM_STATE_DIR = ".engram";
 export const LEGACY_ENGRAM_STATE_DIR = ".engram";
 export const NEXT_ENGRAM_STATE_DIR = DEFAULT_ENGRAM_STATE_DIR;
+/** All known state dir names: new default first, then legacy fallbacks. */
+export const ALL_KNOWN_STATE_DIRS = [
+  DEFAULT_ENGRAM_STATE_DIR,
+  DEFAULT_ENGRAM_STATE_DIR,
+  LEGACY_ENGRAM_STATE_DIR,
+] as const;
+
+const warnedLegacyDirs = new Set<string>();
+
+/** Clear recorded legacy-dir warnings (tests only). */
+export function clearPathWarningsForTests(): void {
+  warnedLegacyDirs.clear();
+}
+
+function warnLegacyStateDir(dir: string): void {
+  if (warnedLegacyDirs.has(dir)) return;
+  warnedLegacyDirs.add(dir);
+  console.warn(
+    `[engram] using legacy state dir ${dir}; move it to ${DEFAULT_ENGRAM_STATE_DIR}/ or set ENGRAM_STATE_DIR`,
+  );
+}
 
 export interface EngramPathOptions {
   /** Workspace root. Defaults to the current process directory. */
@@ -215,18 +239,33 @@ export function legacyGraphPath(root?: string): string {
   return resolveEngramPaths({ root, stateDir: LEGACY_ENGRAM_STATE_DIR }).graph;
 }
 
+/** graph.json under the legacy `.engram/` default (pre-rename). */
+export function engramCompatGraphPath(root?: string): string {
+  return resolveEngramPaths({ root, stateDir: DEFAULT_ENGRAM_STATE_DIR }).graph;
+}
+
 /**
  * Resolve a graph input path for read operations.
  *
- * Explicit user paths are respected. Implicit/default reads prefer .engram,
- * then fall back to legacy .engram if only the old artifact exists.
+ * Explicit user paths are respected verbatim. Implicit/default reads probe
+ * `.engram/` first, then the legacy `.engram/` and `.engram/`
+ * locations (warning once per legacy dir hit). New writes go to `.engram/`
+ * only — this fallback never writes back.
  */
 export function resolveGraphInputPath(graphPath?: string, root?: string): string {
   if (graphPath) return resolve(graphPath);
   const current = defaultGraphPath(root);
   if (existsSync(current)) return current;
+  const compat = engramCompatGraphPath(root);
+  if (existsSync(compat)) {
+    warnLegacyStateDir(DEFAULT_ENGRAM_STATE_DIR);
+    return compat;
+  }
   const legacy = legacyGraphPath(root);
-  if (existsSync(legacy)) return legacy;
+  if (existsSync(legacy)) {
+    warnLegacyStateDir(LEGACY_ENGRAM_STATE_DIR);
+    return legacy;
+  }
   return current;
 }
 

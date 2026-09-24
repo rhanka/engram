@@ -520,14 +520,22 @@ export function escapeBundleJsonLiteral(jsonText: string): string {
 }
 
 /**
- * Build the inline classic `<script>` that sets `window.__ENGRAM_BUNDLE__` from
+ * Dual bundle-key constants: the exporter writes BOTH keys (same object
+ * reference) so old readers keep working; readers prefer the new key.
+ */
+export const ENGRAM_BUNDLE_KEY = "__ENGRAM_BUNDLE__";
+export const LEGACY_BUNDLE_KEY = "__ENGRAM_BUNDLE__";
+
+/**
+ * Build the inline classic `<script>` that sets `window.__ENGRAM_BUNDLE__`
+ * (and the legacy `window.__ENGRAM_BUNDLE__` alias, same object) from
  * an escaped JSON string. `bundle` is a map keyed by the filenames the api.js
  * static fallbacks request (`scene.json`, optionally `graph.json`/`entities.json`).
  */
 export function buildBundleScript(bundle: Record<string, unknown>): string {
   const jsonText = JSON.stringify(bundle);
   const literal = escapeBundleJsonLiteral(jsonText);
-  return `<script>window.__ENGRAM_BUNDLE__ = JSON.parse(${literal});</script>`;
+  return `<script>window.${ENGRAM_BUNDLE_KEY} = window.${LEGACY_BUNDLE_KEY} = JSON.parse(${literal});</script>`;
 }
 
 /**

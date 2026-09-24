@@ -54,7 +54,13 @@ function pathspecForPrefix(prefix: string): string {
 }
 
 function isEngramMemoryPath(path: string): boolean {
-  return path === ".engram/memory" || path.startsWith(".engram/memory/");
+  // New `.engram/memory` first, legacy `.engram/memory` still recognised.
+  return (
+    path === ".engram/memory" ||
+    path.startsWith(".engram/memory/") ||
+    path === ".engram/memory" ||
+    path.startsWith(".engram/memory/")
+  );
 }
 
 function walkFiles(dir: string, root: string): string[] {

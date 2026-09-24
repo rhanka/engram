@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
@@ -27,6 +27,22 @@ describe("Cursor integration contract", () => {
     expect(rule).toContain("engram migrate-state --dry-run");
   });
 
+  it("replaces a legacy engram rule in place instead of leaving both", () => {
+    const dir = mkdtempSync(join(tmpdir(), "engram-cursor-legacy-"));
+    tempDirs.push(dir);
+
+    const legacyRulePath = join(dir, ".cursor", "rules", "engram.mdc");
+    mkdirSync(join(dir, ".cursor", "rules"), { recursive: true });
+    writeFileSync(legacyRulePath, "---\ndescription: legacy\n---\nlegacy rule\n", "utf-8");
+
+    cursorInstall(dir);
+
+    expect(readFileSync(join(dir, ".cursor", "rules", "engram.mdc"), "utf-8")).toContain(
+      "alwaysApply: true",
+    );
+    expect(existsSync(legacyRulePath)).toBe(false);
+  });
+
   it("is idempotent and does not overwrite an existing rule", () => {
     const dir = mkdtempSync(join(tmpdir(), "engram-cursor-idem-"));
     tempDirs.push(dir);
@@ -48,6 +64,19 @@ describe("Cursor integration contract", () => {
     cursorUninstall(dir);
 
     expect(existsSync(join(dir, ".cursor", "rules", "engram.mdc"))).toBe(false);
+  });
+
+  it("removes a legacy engram rule on uninstall", () => {
+    const dir = mkdtempSync(join(tmpdir(), "engram-cursor-legacy-uninstall-"));
+    tempDirs.push(dir);
+
+    const legacyRulePath = join(dir, ".cursor", "rules", "engram.mdc");
+    mkdirSync(join(dir, ".cursor", "rules"), { recursive: true });
+    writeFileSync(legacyRulePath, "legacy rule\n", "utf-8");
+
+    cursorUninstall(dir);
+
+    expect(existsSync(legacyRulePath)).toBe(false);
   });
 
   it("is a no-op when the Cursor rule is absent", () => {

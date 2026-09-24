@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
@@ -38,6 +38,44 @@ describe("Gemini integration contract", () => {
         trust: false,
       },
     });
+    expect(settings.mcpServers).not.toHaveProperty("engram");
+  });
+
+  it("replaces a legacy engram MCP entry and GEMINI.md section in place", () => {
+    const dir = mkdtempSync(join(tmpdir(), "engram-gemini-legacy-"));
+    tempDirs.push(dir);
+
+    writeFileSync(
+      join(dir, "GEMINI.md"),
+      "# Project\n\n## engram\n\nlegacy section\n",
+      "utf-8",
+    );
+    mkdirSync(join(dir, ".gemini"), { recursive: true });
+    writeFileSync(
+      join(dir, ".gemini", "settings.json"),
+      JSON.stringify({
+        mcpServers: {
+          engram: {
+            command: "engram",
+            args: ["serve", ".engram/graph.json"],
+            trust: false,
+          },
+        },
+      }),
+      "utf-8",
+    );
+
+    geminiInstall(dir);
+
+    const geminiMd = readFileSync(join(dir, "GEMINI.md"), "utf-8");
+    expect(geminiMd).toContain("## engram");
+    expect(geminiMd.match(/## engram/g)).toHaveLength(1);
+    expect(geminiMd).not.toContain("## engram");
+    const settings = JSON.parse(readFileSync(join(dir, ".gemini", "settings.json"), "utf-8")) as {
+      mcpServers?: Record<string, unknown>;
+    };
+    expect(settings.mcpServers).toHaveProperty("engram");
+    expect(settings.mcpServers).not.toHaveProperty("engram");
   });
 
   it("skips Gemini MCP registration when .gemini is a file", () => {
@@ -56,6 +94,7 @@ describe("Gemini integration contract", () => {
 
     expect(skill).toContain("description = ");
     expect(skill).toContain("The user's raw `/engram ...` command arguments");
+    expect(skill).toContain("alias `/engram`");
     expect(skill).toContain("runtime-info");
     expect(skill).toContain("finalize-build");
     expect(skill).toContain("engram query");

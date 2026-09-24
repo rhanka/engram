@@ -72,6 +72,7 @@ describe("skill cache examples", () => {
       expect(content).toContain("Use when user asks any question about a codebase");
       expect(content).toContain("project content, architecture, or file relationships");
       expect(content).toContain(".engram/");
+      expect(content).toContain("An existing `.engram/` state dir is still read as a legacy fallback");
     }
   });
 
@@ -118,6 +119,7 @@ describe("skill cache examples", () => {
       expect(content).toContain("engram state prune");
       expect(content).toContain("engram migrate-state --dry-run");
       expect(content).toContain("git mv -f .engram .engram");
+      expect(content).toContain("An existing `.engram/` state dir is still read as a legacy fallback");
     }
   });
 
@@ -292,10 +294,12 @@ describe("skill cache examples", () => {
     // Claude Code requires the skill folder name to equal the frontmatter
     // `name`. Every install destination is a `skills/engram/` folder, so a
     // suffixed name (e.g. `engram-windows`) silently breaks discovery.
+    // `/engram` stays as a documented deprecated alias trigger.
     for (const relativePath of DISTRIBUTED_SKILL_DOCS) {
       if (!relativePath.endsWith(".md")) continue;
       const content = readFileSync(new URL(relativePath, import.meta.url), "utf-8");
       expect(content, relativePath).toMatch(/^name: engram$/m);
+      expect(content, relativePath).toContain("deprecated alias");
     }
   });
 

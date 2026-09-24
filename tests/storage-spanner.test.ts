@@ -35,6 +35,8 @@ interface InMemorySpannerState {
   queries: RecordedSql[];
   /** Rows the next database.run() should return (keyed loosely by sql contains). */
   metaRows: Array<Record<string, unknown>>;
+  /** Table names the INFORMATION_SCHEMA probe should report as existing. */
+  existingTables: string[];
   databaseClosed: boolean;
   clientClosed: boolean;
 }
@@ -57,8 +59,12 @@ function makeFakeSpannerModule(state: InMemorySpannerState) {
     },
     run(query: { sql: string; params?: Record<string, unknown> }) {
       state.queries.push({ sql: query.sql, params: query.params });
-      // Return the configured meta rows for a engram_meta SELECT, else empty.
-      if (query.sql.includes("engram_meta") && query.sql.includes("SELECT")) {
+      // Table-existence probe: report the configured existing tables.
+      if (query.sql.includes("INFORMATION_SCHEMA")) {
+        return Promise.resolve([state.existingTables.map((table_name) => ({ table_name }))]);
+      }
+      // Return the configured meta rows for a snapshot-meta SELECT, else empty.
+      if ((query.sql.includes("engram_meta") || query.sql.includes("engram_meta")) && query.sql.includes("SELECT")) {
         return Promise.resolve([state.metaRows]);
       }
       return Promise.resolve([[]]);
@@ -100,6 +106,7 @@ function freshState(): InMemorySpannerState {
     partitionedUpdates: [],
     queries: [],
     metaRows: [],
+    existingTables: [],
     databaseClosed: false,
     clientClosed: false,
   };
@@ -375,8 +382,8 @@ describe("Spanner adapter: replace mode", () => {
 // EngramMeta stamping + read-back
 // ---------------------------------------------------------------------------
 
-describe("Spanner adapter: EngramMeta", () => {
-  it("upserts a engram_meta row on push", async () => {
+describe("Spanner adapter: snapshot meta", () => {
+  it("upserts an engram_meta row on push", async () => {
     const state = freshState();
     const { G, communities } = contractFixture();
     const store = await makeSpannerStore(state, { namespace: "meta_test" });
@@ -420,6 +427,54 @@ describe("Spanner adapter: EngramMeta", () => {
     expect(meta).toBeDefined();
     expect(meta!.topologySignature).toBe("n=1;e=0;x|");
     expect(meta!.toolVersion).toBe("9.9.9");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Legacy table compat: resolveSpannerTables + legacy-bound store
+// ---------------------------------------------------------------------------
+
+describe("Spanner adapter: legacy engram_* table compat", () => {
+  it("resolveSpannerTables prefers engram_* when present", async () => {
+    const { resolveSpannerTables } = await import("../src/storage/spanner.js");
+    expect(resolveSpannerTables(["engram_nodes", "engram_nodes"]).legacy).toBe(false);
+    expect(resolveSpannerTables(["engram_nodes", "engram_nodes"]).node).toBe("engram_nodes");
+  });
+
+  it("resolveSpannerTables binds legacy engram_* when only they exist", async () => {
+    const { resolveSpannerTables } = await import("../src/storage/spanner.js");
+    const tables = resolveSpannerTables(["engram_nodes", "engram_edges", "engram_meta"]);
+    expect(tables.legacy).toBe(true);
+    expect(tables.node).toBe("engram_nodes");
+    expect(tables.edge).toBe("engram_edges");
+    expect(tables.meta).toBe("engram_meta");
+  });
+
+  it("resolveSpannerTables defaults to engram_* on a fresh database", async () => {
+    const { resolveSpannerTables } = await import("../src/storage/spanner.js");
+    const tables = resolveSpannerTables([]);
+    expect(tables.legacy).toBe(false);
+    expect(tables.node).toBe("engram_nodes");
+  });
+
+  it("a legacy-only database binds engram_* tables with a warning and zero renames", async () => {
+    const state = freshState();
+    state.existingTables = ["engram_nodes", "engram_edges", "engram_meta"];
+    const { G, communities } = contractFixture();
+    const warnings: string[] = [];
+    const origWarn = console.warn;
+    console.warn = (msg?: unknown) => { warnings.push(String(msg)); };
+    try {
+      const store = await makeSpannerStore(state, { namespace: "legacy_ns" });
+      await store.pushGraph(G, communities);
+      await store.close();
+    } finally {
+      console.warn = origWarn;
+    }
+
+    expect(state.upserts.some((u) => u.table === "engram_nodes")).toBe(true);
+    expect(state.upserts.some((u) => u.table === "engram_nodes")).toBe(false);
+    expect(warnings.some((w) => w.includes("legacy engram_* tables"))).toBe(true);
   });
 });
 
