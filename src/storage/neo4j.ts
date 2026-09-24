@@ -13,6 +13,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
+import { engramEnv } from "../env.js";
 import type Graph from "graphology";
 import type {
   GraphPushOptions,
@@ -203,7 +204,7 @@ export async function createNeo4jGraphStore(
 
   const password =
     config.password ??
-    process.env.ENGRAM_NEO4J_PASSWORD ??
+    engramEnv("ENGRAM_NEO4J_PASSWORD", "ENGRAM_NEO4J_PASSWORD") ??
     "";
   const user = config.user ?? "neo4j";
   const namespace =
