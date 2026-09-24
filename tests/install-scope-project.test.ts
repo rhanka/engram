@@ -248,6 +248,30 @@ describe("project-scoped skill installs (upstream b347492 / #931)", () => {
     expect(existsSync(join(project, ".agents", "skills", "engram", "SKILL.md"))).toBe(false);
   });
 
+  it("project opencode install replaces a legacy engram.js plugin file", () => {
+    const project = makeTempDir("engram-project-opencode-legacy-");
+    const restore = silenceConsole();
+    try {
+      mkdirSync(join(project, ".opencode", "plugins"), { recursive: true });
+      writeFileSync(join(project, ".opencode", "plugins", "engram.js"), "// legacy\n", "utf-8");
+      writeFileSync(
+        join(project, ".opencode", "opencode.json"),
+        JSON.stringify({ plugin: [".opencode/plugins/engram.js"] }),
+        "utf-8",
+      );
+      projectInstall("opencode", project);
+    } finally {
+      restore();
+    }
+    expect(existsSync(join(project, ".opencode", "plugins", "engram.js"))).toBe(true);
+    expect(existsSync(join(project, ".opencode", "plugins", "engram.js"))).toBe(false);
+    const config = JSON.parse(
+      readFileSync(join(project, ".opencode", "opencode.json"), "utf-8"),
+    ) as { plugin?: string[] };
+    expect(config.plugin).toContain(".opencode/plugins/engram.js");
+    expect(config.plugin).not.toContain(".opencode/plugins/engram.js");
+  });
+
   it("project Claude install renders a project-relative SKILL path in .claude/CLAUDE.md", () => {
     const project = makeTempDir("engram-project-claude-md-");
     const restore = silenceConsole();

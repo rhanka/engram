@@ -292,10 +292,12 @@ describe("skill cache examples", () => {
     // Claude Code requires the skill folder name to equal the frontmatter
     // `name`. Every install destination is a `skills/engram/` folder, so a
     // suffixed name (e.g. `engram-windows`) silently breaks discovery.
+    // `/engram` stays as a documented deprecated alias trigger.
     for (const relativePath of DISTRIBUTED_SKILL_DOCS) {
       if (!relativePath.endsWith(".md")) continue;
       const content = readFileSync(new URL(relativePath, import.meta.url), "utf-8");
       expect(content, relativePath).toMatch(/^name: engram$/m);
+      expect(content, relativePath).toContain("deprecated alias");
     }
   });
 

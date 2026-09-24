@@ -6,7 +6,9 @@ trigger: /engram
 
 # /engram
 
-Turn any folder of files into a navigable knowledge graph with community detection, an honest audit trail, and three outputs: a static Ontology Studio, GraphRAG-ready JSON, and a plain-language GRAPH_REPORT.md.
+> Alias: `/engram` still triggers this skill (deprecated alias for `/engram`).
+
+Turn any folder of files into a navigable knowledge graph with community detection, a verifiable audit trail, and three outputs: a static Ontology Studio, GraphRAG-ready JSON, and a plain-language GRAPH_REPORT.md.
 
 ## Usage
 
@@ -52,7 +54,7 @@ engram is built around Andrej Karpathy's /raw folder workflow: drop anything int
 
 Three things it does that Claude alone cannot:
 1. **Persistent graph** - relationships are stored in `.engram/graph.json` and survive across sessions. Ask questions weeks later without re-reading everything.
-2. **Honest audit trail** - every edge is tagged EXTRACTED, INFERRED, or AMBIGUOUS. You know what was found vs invented.
+2. **Verifiable audit trail** - every edge is tagged EXTRACTED, INFERRED, or AMBIGUOUS. You know what was found vs invented.
 3. **Cross-document surprise** - community detection finds connections between concepts in different files that you would never think to ask about directly.
 
 Use it for:
@@ -70,7 +72,7 @@ Follow these steps in order. Do not skip steps.
 ### Step 1 - Ensure engram is installed
 
 ```powershell
-if (-not (Get-Command engram -ErrorAction SilentlyContinue)) { npm install -g @sentropic/engram 2>&1 | Select-Object -Last 3 }
+if ((-not (Get-Command engram -ErrorAction SilentlyContinue)) -and (-not (Get-Command engram -ErrorAction SilentlyContinue))) { npm install -g @sentropic/engram 2>&1 | Select-Object -Last 3 }
 New-Item -ItemType Directory -Force -Path .engram | Out-Null
 ```
 
@@ -231,7 +233,7 @@ All three in one message. Not three separate messages.
 Each subagent receives this exact prompt (substitute FILE_LIST, CHUNK_NUM, TOTAL_CHUNKS, and DEEP_MODE):
 
 ```
-You are a engram extraction subagent. Read the files listed and extract a knowledge graph fragment.
+You are an engram extraction subagent. Read the files listed and extract a knowledge graph fragment.
 Output ONLY valid JSON matching the schema below - no explanation, no markdown fences, no preamble.
 
 Files (chunk CHUNK_NUM of TOTAL_CHUNKS):
@@ -1297,7 +1299,7 @@ If vertical scrolling breaks in PowerShell after running engram, this is caused 
 
 ---
 
-## Honesty Rules
+## Verifiability Rules
 
 - Never invent an edge. If unsure, use AMBIGUOUS.
 - Never skip the corpus check warning.

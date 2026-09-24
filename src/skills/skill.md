@@ -6,7 +6,9 @@ trigger: /engram
 
 # /engram
 
-Turn any folder of files into a navigable knowledge graph with community detection, an honest audit trail, and three outputs: a static Ontology Studio, GraphRAG-ready JSON, and a plain-language GRAPH_REPORT.md.
+> Alias: `/engram` still triggers this skill (deprecated alias for `/engram`).
+
+Turn any folder of files into a navigable knowledge graph with community detection, a verifiable audit trail, and three outputs: a static Ontology Studio, GraphRAG-ready JSON, and a plain-language GRAPH_REPORT.md.
 
 ## Usage
 
@@ -65,7 +67,7 @@ engram is built around Andrej Karpathy's /raw folder workflow: drop anything int
 
 Three things it does that Claude alone cannot:
 1. **Persistent graph** - relationships are stored in `.engram/graph.json` and survive across sessions. Ask questions weeks later without re-reading everything.
-2. **Honest audit trail** - every edge is tagged EXTRACTED, INFERRED, or AMBIGUOUS. You know what was found vs invented.
+2. **Verifiable audit trail** - every edge is tagged EXTRACTED, INFERRED, or AMBIGUOUS. You know what was found vs invented.
 3. **Cross-document surprise** - community detection finds connections between concepts in different files that you would never think to ask about directly.
 
 Use it for:
@@ -96,7 +98,7 @@ Use `LOCAL_PATH` as the input path for all subsequent commands.
 ### Step 1 - Ensure engram is installed
 
 ```bash
-command -v engram >/dev/null 2>&1 || npm install -g @sentropic/engram 2>&1 | tail -3
+command -v engram >/dev/null 2>&1 || command -v engram >/dev/null 2>&1 || npm install -g @sentropic/engram 2>&1 | tail -3
 mkdir -p .engram
 ```
 
@@ -258,7 +260,7 @@ All three in one message. Not three separate messages.
 Each subagent receives this exact prompt (substitute FILE_LIST, CHUNK_NUM, TOTAL_CHUNKS, and DEEP_MODE):
 
 ```
-You are a engram extraction subagent. Read the files listed and extract a knowledge graph fragment.
+You are an engram extraction subagent. Read the files listed and extract a knowledge graph fragment.
 Output ONLY valid JSON matching the schema below - no explanation, no markdown fences, no preamble.
 
 Files (chunk CHUNK_NUM of TOTAL_CHUNKS):
@@ -1468,7 +1470,7 @@ engram claude uninstall  # remove the section
 
 ---
 
-## Honesty Rules
+## Verifiability Rules
 
 - Never invent an edge. If unsure, use AMBIGUOUS.
 - Never skip the corpus check warning.
