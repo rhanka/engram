@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import type { ProfileState } from "./configured-dataprep.js";
+import { schemaIdAccepted } from "./schema-ids.js";
 import type { NormalizedOntologyProfile, OntologyStatus } from "./types.js";
 
 export const ONTOLOGY_PATCH_SCHEMA = "engram_ontology_patch_v1";
@@ -514,7 +515,7 @@ export function validateOntologyPatch(value: unknown, context: OntologyPatchCont
     };
   }
 
-  if (patch.schema !== ONTOLOGY_PATCH_SCHEMA) addError(issues, `schema must be ${ONTOLOGY_PATCH_SCHEMA}`);
+  if (!schemaIdAccepted(patch.schema, ONTOLOGY_PATCH_SCHEMA)) addError(issues, `schema must be ${ONTOLOGY_PATCH_SCHEMA}`);
   if (!patch.id) addError(issues, "id is required");
   if (!patch.reason) addError(issues, "reason is required");
   if (!patch.author) addError(issues, "author is required");

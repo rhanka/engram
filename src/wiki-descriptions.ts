@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { schemaIdAccepted } from "./schema-ids.js";
 import type { LlmExecutionMode } from "./llm-execution.js";
 
 export const WIKI_DESCRIPTION_SCHEMA = "engram_wiki_description_v1" as const;
@@ -369,7 +370,7 @@ export function validateWikiDescriptionSidecar(value: unknown): string[] {
   const issues: string[] = [];
   if (!isRecord(value)) return ["wiki description sidecar must be a JSON object"];
 
-  if (value.schema !== WIKI_DESCRIPTION_SCHEMA) {
+  if (!schemaIdAccepted(value.schema, WIKI_DESCRIPTION_SCHEMA)) {
     issues.push(`schema must be ${WIKI_DESCRIPTION_SCHEMA}`);
   }
   if (!isNonEmptyString(value.target_id)) issues.push("target_id is required");
