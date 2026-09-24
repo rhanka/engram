@@ -4,9 +4,13 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 
 This fork (`engram@*`) is the TypeScript line. Pre-`0.7.x` entries below refer to the upstream Python Engram line.
 
-## Unreleased — Engram rename (clean break with back-compat aliases)
+## 0.19.0 (2026-09-24)
 
-Product and CLI are now Engram (`@sentropic/engram`, bin `engram`). This is a repositioning as an agent memory substrate, not a `engram` continuation. Back-compat: the `engram` bin, `ENGRAM_*` env vars, `.engram/` state dir, `engram.yaml`, `engram_*_v1` schema ids, `engram_*` DB tables, and `window.__ENGRAM_BUNDLE__` remain accepted via aliases with deprecation warnings. These aliases are kept for at least two minor versions or 12 months from this release. Heritage: concepts originate in `engram`; that line is archived under deprecated `@sentropic/engram`. Migration: prefer `engram`, `ENGRAM_*`, `.engram/` for all new work.
+- **Engram rename (clean break).** Product and CLI are now Engram (`@sentropic/engram`, bin `engram`), repositioned as an agent memory substrate — not a `engram` continuation. Heritage: concepts originate in `engram`; that line is archived under deprecated `@sentropic/engram`.
+- **Back-compat aliases.** The `engram` bin, `ENGRAM_*` env vars, `.engram/` state dir, `engram.yaml`, `engram_*_v1` schema ids, `engram_*` DB tables, and `window.__ENGRAM_BUNDLE__` remain accepted via aliases with deprecation warnings, kept for at least two minor versions or 12 months from this release. Migration: prefer `engram`, `ENGRAM_*`, `.engram/` for all new work.
+- **Memory package rename.** `engram-memory` is now `engram-memory`; memory contracts ship as `@engram/memory-contracts`.
+- **Repository rename.** `rhanka/engram` is now `rhanka/engram` (GitHub redirects the old name). GitHub Pages moved from `https://rhanka.github.io/engram/` to `https://rhanka.github.io/engram/` with no redirect from the old Pages URL.
+- **Forwarding package.** `@sentropic/engram@0.19.0` is a deprecated forwarding shim that installs and re-exports `@sentropic/engram@0.19.0`; install `@sentropic/engram` instead.
 
 ## 0.18.0 (2026-09-13)
 
