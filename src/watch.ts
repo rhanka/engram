@@ -812,7 +812,7 @@ export async function watch(
     `[engram watch] Watching ${resolvedPath} - press Ctrl+C to stop`,
   );
   console.log(
-    "[engram watch] Code changes rebuild graph automatically. Doc/image changes require a engram skill `--update` run.",
+    "[engram watch] Code changes rebuild graph automatically. Doc/image changes require an engram skill `--update` run.",
   );
   console.log(`[engram watch] Debounce: ${debounce}s`);
 
