@@ -14,6 +14,7 @@ describe("release configuration", () => {
     expect(pkg.name).toBe("@sentropic/engram");
     expect(pkg.version).toBe("0.18.0");
     expect(lock.name).toBe("@sentropic/engram");
+    expect(lock.packages?.[""]?.name).toBe("@sentropic/engram");
     expect(lock.version).toBe("0.18.0");
     expect(lock.packages?.[""]?.version).toBe("0.18.0");
     expect(changelog).toContain("## 0.18.0 (2026-09-13)");
