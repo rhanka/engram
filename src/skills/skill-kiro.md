@@ -8,7 +8,7 @@ trigger: /engram
 
 > Alias: `/engram` still triggers this skill (deprecated alias for `/engram`).
 
-Use engram to build, update, and query the project knowledge graph stored in `.engram/`.
+Use Engram to build, update, and query the project knowledge graph stored in `.engram/`.
 
 ## Usage
 

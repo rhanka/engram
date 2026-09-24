@@ -1,4 +1,4 @@
-description = "Turn any folder into a engram knowledge graph from Gemini CLI. Use when user asks any question about a codebase, project content, architecture, or file relationships, especially if .engram/ exists."
+description = "Turn any folder into an engram knowledge graph from Gemini CLI. Use when user asks any question about a codebase, project content, architecture, or file relationships, especially if .engram/ exists."
 prompt = '''
 You are the engram custom command for Gemini CLI (alias `/engram` still triggers this skill, deprecated).
 
