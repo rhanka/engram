@@ -3,12 +3,16 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import {
+  ALL_KNOWN_STATE_DIRS,
+  DEFAULT_ENGRAM_STATE_DIR,
   DEFAULT_ENGRAM_STATE_DIR,
   LEGACY_ENGRAM_STATE_DIR,
   NEXT_ENGRAM_STATE_DIR,
+  clearPathWarningsForTests,
   defaultGraphPath,
   defaultManifestPath,
   defaultTranscriptsDir,
+  engramCompatGraphPath,
   legacyGraphPath,
   resolveGraphInputPath,
   resolveEngramPaths,
@@ -20,8 +24,10 @@ describe("engram path contract", () => {
     const paths = resolveEngramPaths({ root });
 
     expect(DEFAULT_ENGRAM_STATE_DIR).toBe(".engram");
+    expect(DEFAULT_ENGRAM_STATE_DIR).toBe(".engram");
     expect(LEGACY_ENGRAM_STATE_DIR).toBe(".engram");
     expect(NEXT_ENGRAM_STATE_DIR).toBe(".engram");
+    expect(ALL_KNOWN_STATE_DIRS).toEqual([".engram", ".engram", ".engram"]);
     expect(paths.stateDir).toBe(join(root, ".engram"));
     expect(paths.graph).toBe(join(root, ".engram", "graph.json"));
     expect(paths.report).toBe(join(root, ".engram", "GRAPH_REPORT.md"));
@@ -74,22 +80,28 @@ describe("engram path contract", () => {
     const root = resolve("/tmp/engram-path-contract");
 
     expect(defaultGraphPath(root)).toBe(join(root, ".engram", "graph.json"));
+    expect(engramCompatGraphPath(root)).toBe(join(root, ".engram", "graph.json"));
     expect(legacyGraphPath(root)).toBe(join(root, ".engram", "graph.json"));
     expect(defaultManifestPath(root)).toBe(join(root, ".engram", "manifest.json"));
     expect(defaultTranscriptsDir(root)).toBe(join(root, ".engram", "transcripts"));
   });
 
-  it("falls back to legacy .engram only for implicit graph reads", () => {
+  it("probes .engram, then .engram, then .engram for implicit graph reads", () => {
+    clearPathWarningsForTests();
     const root = mkdtempSync(join(tmpdir(), "engram-path-fallback-"));
     try {
       mkdirSync(join(root, ".engram"), { recursive: true });
       writeFileSync(join(root, ".engram", "graph.json"), "{}");
-
       expect(resolveGraphInputPath(undefined, root)).toBe(join(root, ".engram", "graph.json"));
 
       mkdirSync(join(root, ".engram"), { recursive: true });
       writeFileSync(join(root, ".engram", "graph.json"), "{}");
       expect(resolveGraphInputPath(undefined, root)).toBe(join(root, ".engram", "graph.json"));
+
+      mkdirSync(join(root, ".engram"), { recursive: true });
+      writeFileSync(join(root, ".engram", "graph.json"), "{}");
+      expect(resolveGraphInputPath(undefined, root)).toBe(join(root, ".engram", "graph.json"));
+
       expect(resolveGraphInputPath(join(root, "custom.json"), root)).toBe(join(root, "custom.json"));
       expect(existsSync(resolveGraphInputPath(join(root, "custom.json"), root))).toBe(false);
     } finally {

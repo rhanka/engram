@@ -8,8 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import { resolve as pathResolve, extname, basename, dirname, join } from "node:path";
 import {
-  DEFAULT_ENGRAM_STATE_DIR,
-  LEGACY_ENGRAM_STATE_DIR,
+  ALL_KNOWN_STATE_DIRS,
   resolveEngramPaths,
 } from "./paths.js";
 import {
@@ -22,6 +21,7 @@ import {
 } from "./detect.js";
 import { inspectInputScope } from "./input-scope.js";
 import { markLifecycleAnalyzed, markLifecycleStale, readLifecycleMetadata } from "./lifecycle.js";
+import { engramEnv } from "./env.js";
 import { safeGitRevParse } from "./git.js";
 import {
   makeDetectionPortable,
@@ -86,7 +86,7 @@ function builtFromCommit(root: string, graphPath: string): string | null {
 }
 
 function changedCodeFilesFromHook(root: string, codeFiles: string[]): string[] | null {
-  const raw = process.env.ENGRAM_CHANGED;
+  const raw = engramEnv("ENGRAM_CHANGED", "ENGRAM_CHANGED");
   if (!raw || raw.trim().length === 0) return null;
   const changed = new Set(
     raw
@@ -241,8 +241,7 @@ export async function rebuildCode(
 
     const allCodeFiles = (rawDetection.files.code ?? []).filter(
       (f: string) =>
-        !f.includes(DEFAULT_ENGRAM_STATE_DIR) &&
-        !f.includes(LEGACY_ENGRAM_STATE_DIR) &&
+        !ALL_KNOWN_STATE_DIRS.some((dir) => f.includes(dir)) &&
         !f.includes("__pycache__") &&
         !f.includes("node_modules"),
     );
@@ -813,7 +812,7 @@ export async function watch(
     `[engram watch] Watching ${resolvedPath} - press Ctrl+C to stop`,
   );
   console.log(
-    "[engram watch] Code changes rebuild graph automatically. Doc/image changes require a engram skill `--update` run.",
+    "[engram watch] Code changes rebuild graph automatically. Doc/image changes require an engram skill `--update` run.",
   );
   console.log(`[engram watch] Debounce: ${debounce}s`);
 

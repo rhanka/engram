@@ -22,7 +22,7 @@ const bannedReportFirstPatterns = [
 ];
 
 function expectQueryFirst(name: string, text: string): void {
-  expect(text, `${name} should mention engram query`).toMatch(/engram query/);
+  expect(text, `${name} should mention engram/engram query`).toMatch(/(?:engram|engram) query/);
   for (const pattern of bannedReportFirstPatterns) {
     expect(text, `${name} should not use report-first phrasing: ${pattern}`).not.toMatch(pattern);
   }
@@ -132,6 +132,8 @@ describe("query-first install guidance", () => {
     );
     kiroInstall(dir);
     expectQueryFirst("refreshed Kiro steering", readFileSync(join(dir, ".kiro", "steering", "engram.md"), "utf-8"));
+    // The legacy steering file is replaced in place, not duplicated.
+    expect(existsSync(join(dir, ".kiro", "steering", "engram.md"))).toBe(false);
 
     mkdirSync(join(dir, ".claude"), { recursive: true });
     writeFileSync(

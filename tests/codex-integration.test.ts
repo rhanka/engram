@@ -38,6 +38,7 @@ describe("Codex integration contract", () => {
     const readme = readFileSync(new URL("../README.md", import.meta.url), "utf-8");
 
     expect(skill).toContain("trigger: $engram");
+    expect(skill).toContain("`$engram` still triggers this skill");
     expect(skill).toContain("### Step 2 - Detect files");
     expect(skill).toContain("$engram <path> --directed");
     expect(skill).toContain("ENGRAM_DIRECTED_FLAG");
@@ -133,7 +134,7 @@ describe("Codex integration contract", () => {
       (entry.hooks ?? []).map((hook) => hook.command ?? "")
     );
 
-    expect(commands.filter((command) => command.includes("engram"))).toHaveLength(1);
+    expect(commands.filter((command) => command === "engram hook-check")).toHaveLength(1);
     expect(commands.some((command) => command.includes("stale engram hook"))).toBe(false);
     expect(commands.some((command) => command.includes("unrelated hook"))).toBe(true);
   });

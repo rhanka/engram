@@ -1,5 +1,5 @@
 /**
- * engram CLI - `engram install` sets up the AI coding assistant skill.
+ * Engram CLI - `engram install` sets up the AI coding assistant skill.
  */
 import {
   readFileSync,
@@ -48,6 +48,8 @@ import { forEachTraversalNeighbor, loadGraphFromData } from "./graph.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
 import { safeExecGit } from "./git.js";
 import { safeGitRevParse } from "./git.js";
+import { engramEnv } from "./env.js";
+import { schemaIdAccepted } from "./schema-ids.js";
 import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
 import { loadProfileRegistries } from "./profile-registry.js";
@@ -325,7 +327,7 @@ function loadWikiDescriptionSidecarIndex(inputPath?: string): WikiDescriptionSid
   if (!isJsonRecord(value)) {
     throw new Error("wiki description sidecar index must be a JSON object");
   }
-  if (value.schema !== "engram_wiki_description_index_v1") {
+  if (!schemaIdAccepted(value.schema, "engram_wiki_description_index_v1")) {
     throw new Error("wiki description sidecar index schema must be engram_wiki_description_index_v1");
   }
   if (!isJsonRecord(value.nodes)) {
@@ -729,7 +731,10 @@ function isEngramClaudeHook(hook: Record<string, unknown>): boolean {
   if (matcher !== "Glob|Grep" && matcher !== "Bash" && matcher !== "Read|Glob") {
     return false;
   }
-  return JSON.stringify(hook).includes("engram");
+  const serialized = JSON.stringify(hook);
+  // Matches both the current engram hooks and legacy engram hooks so
+  // upgrades replace (not duplicate) and uninstall removes either.
+  return serialized.includes("engram") || serialized.includes("engram");
 }
 
 const SETTINGS_HOOK = {
@@ -738,7 +743,7 @@ const SETTINGS_HOOK = {
     {
       type: "command",
       command:
-        '[ -f .engram/graph.json ] && ' +
+        '( [ -f .engram/graph.json ] || [ -f .engram/graph.json ] ) && ' +
         "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"engram: knowledge graph at .engram/. For focused questions, run `engram query \\\"<question>\\\"` (scoped subgraph, usually much smaller than GRAPH_REPORT.md) instead of grepping raw files. Read GRAPH_REPORT.md only for broad architecture context.\"}}' " +
         '|| true',
     },
@@ -747,9 +752,10 @@ const SETTINGS_HOOK = {
 
 // Read/Glob PreToolUse hook: nudges the agent to use the graph instead of
 // reading source files one by one to answer codebase questions (port of
-// upstream 5cc7ec8 #1114).  Fires only when .engram/graph.json exists and
-// the target path looks like a source/doc file outside .engram/.  Every
-// branch fails open so legitimate reads always go through.
+// upstream 5cc7ec8 #1114).  Fires only when .engram/graph.json (or legacy
+// .engram/graph.json) exists and the target path looks like a source/doc
+// file outside the state dirs.  Every branch fails open so legitimate reads
+// always go through.
 const READ_SETTINGS_HOOK = {
   matcher: "Read|Glob",
   hooks: [
@@ -758,7 +764,7 @@ const READ_SETTINGS_HOOK = {
       // Uses npx engram hook-check to stay in the engram binary; the
       // real check is a lightweight shell expression: capture stdin, extract
       // file_path/pattern via node, and emit the additionalContext JSON only
-      // when a graph exists and the target is a source/doc file outside .engram/.
+      // when a graph exists and the target is a source/doc file outside the state dirs.
       command:
         "HIT=$(node -e \"" +
         "var chunks=[];process.stdin.on('data',function(c){chunks.push(c);});process.stdin.on('end',function(){" +
@@ -767,9 +773,9 @@ const READ_SETTINGS_HOOK = {
         "var t=d.tool_input||d;" +
         "var s=(String(t.file_path||'')+' '+String(t.pattern||'')+String(t.path||'')).toLowerCase().replace(/\\\\\\\\\\\\\\\\/g,'/');" +
         "var exts=['.py','.js','.ts','.tsx','.jsx','.go','.rs','.java','.rb','.c','.h','.cpp','.hpp','.cs','.kt','.swift','.php','.lua','.sh','.md','.rst','.txt','.mdx'];" +
-        "if(!s.includes('.engram/')&&!s.includes('.engram/')&&exts.some(function(e){return s.includes(e);})){process.stdout.write('1');}" +
+        "if(!s.includes('.engram/')&&!s.includes('.engram/')&&!s.includes('.engram/')&&exts.some(function(e){return s.includes(e);})){process.stdout.write('1');}" +
         "}catch(e){}});\" 2>/dev/null || true); " +
-        "if [ \"$HIT\" = 1 ] && [ -f .engram/graph.json ]; then " +
+        "if [ \"$HIT\" = 1 ] && ( [ -f .engram/graph.json ] || [ -f .engram/graph.json ] ); then " +
         "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"engram: knowledge graph at .engram/. For codebase questions, run `engram query \\\"<question>\\\"` (scoped subgraph) instead of reading source files one by one. Read raw files to modify specific code or debug.\"}}'; " +
         "fi || true",
     },
@@ -779,16 +785,19 @@ const READ_SETTINGS_HOOK = {
 const SKILL_REGISTRATION =
   "\n# engram\n" +
   "- **engram** (`~/.claude/skills/engram/SKILL.md`) " +
-  "- any input to knowledge graph. Trigger: `/engram`\n" +
+  "- any input to knowledge graph. Trigger: `/engram` (alias `/engram`)\n" +
   "When the user types `/engram`, invoke the Skill tool " +
   'with `skill: "engram"` before doing anything else.\n';
+
+/** Legacy (pre-rename) global registration header — still detected/replaced. */
+const SKILL_REGISTRATION_LEGACY_HEADER = "# engram";
 
 const PORTABLE_ENGRAM_RULE =
   "- Before proposing or committing .engram artifacts, run `engram portable-check .engram`; commit-safe graph artifacts must use repo-relative paths, and never commit .engram/branch.json, .engram/worktree.json, .engram/needs_update, or .engram/cache/. If a repo already tracks any of them, first add them to .gitignore, then propose `git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update` and `git rm -r --cached .engram/cache`; never mutate git state without asking";
 
 const CLAUDE_MD_SECTION = `## engram
 
-This project has a engram knowledge graph at .engram/.
+This project has an engram knowledge graph at .engram/.
 
 Rules:
 - For codebase or architecture questions, when \`.engram/graph.json\` exists, first run \`engram query "<question>"\` (or \`engram path "<A>" "<B>"\` / \`engram explain "<concept>"\`); these return a scoped subgraph, usually much smaller than \`GRAPH_REPORT.md\` or raw grep output
@@ -804,7 +813,7 @@ Rules:
 
 const GEMINI_MD_SECTION = `## engram
 
-This project has a engram knowledge graph at .engram/.
+This project has an engram knowledge graph at .engram/.
 
 Rules:
 - For codebase or architecture questions, when \`.engram/graph.json\` exists, first run \`engram query "<question>"\` (or \`engram path "<A>" "<B>"\` / \`engram explain "<concept>"\`); these return a scoped subgraph, usually much smaller than \`GRAPH_REPORT.md\` or raw grep output
@@ -828,6 +837,8 @@ const GEMINI_MCP_SERVER = {
 };
 
 const OPENCODE_PLUGIN_ENTRY = ".opencode/plugins/engram.js";
+/** Legacy (pre-rename) plugin file — still replaced/removed. */
+const LEGACY_OPENCODE_PLUGIN_ENTRY = ".opencode/plugins/engram.js";
 const OPENCODE_CONFIG_ENTRY = ".opencode/opencode.json";
 const OPENCODE_PLUGIN_JS = `// engram OpenCode plugin
 // Injects a knowledge graph reminder before bash tool calls when the graph exists.
@@ -840,7 +851,7 @@ export const EngramPlugin = async ({ directory }) => {
   return {
     "tool.execute.before": async (input, output) => {
       if (reminded) return;
-      if (!existsSync(join(directory, ".engram", "graph.json"))) return;
+      if (!existsSync(join(directory, ".engram", "graph.json")) && !existsSync(join(directory, ".engram", "graph.json"))) return;
 
       if (input.tool === "bash") {
         // Separate with ';' not '&&' — Windows PowerShell 5.1 rejects '&&' as a
@@ -990,13 +1001,35 @@ function printMutationPreview(preview: InstallMutationPreview): void {
 }
 
 const MD_MARKER = "## engram";
+/** Legacy (pre-rename) install section marker — still replaced/removed. */
+const MD_MARKER_LEGACY = "## engram";
+
+/** True when a CLAUDE.md/GEMINI.md carries either the new or legacy section. */
+function hasMdSection(content: string): boolean {
+  return content.includes(MD_MARKER) || content.includes(MD_MARKER_LEGACY);
+}
+
+/**
+ * Replace the install section in place, matching the new marker first then
+ * the legacy marker (upgrade path), appending only when neither is present.
+ */
+function replaceOrAppendMdSection(content: string, section: string): string {
+  if (content.includes(MD_MARKER)) return replaceOrAppendSection(content, MD_MARKER, section);
+  if (content.includes(MD_MARKER_LEGACY)) return replaceOrAppendSection(content, MD_MARKER_LEGACY, section);
+  return replaceOrAppendSection(content, MD_MARKER, section);
+}
+
+/** Strip either the new or the legacy install section. */
+function removeMdSection(content: string): string {
+  return content.replace(/\n*## (engram|engram)\n[\s\S]*?(?=\n## |\s*$)/, "").trim();
+}
 const CURSOR_RULE_ENTRY = ".cursor/rules/engram.mdc";
 const CURSOR_RULE = `---
 description: engram knowledge graph context
 alwaysApply: true
 ---
 
-This project has a engram knowledge graph at .engram/.
+This project has an engram knowledge graph at .engram/.
 
 - For codebase or architecture questions, when \`.engram/graph.json\` exists, first run \`engram query "<question>"\` (or \`engram path "<A>" "<B>"\` / \`engram explain "<concept>"\`); these return a scoped subgraph, usually much smaller than \`GRAPH_REPORT.md\` or raw grep output
 - If .engram/wiki/index.md exists, navigate it instead of reading raw files
@@ -1008,13 +1041,18 @@ This project has a engram knowledge graph at .engram/.
 
 const ANTIGRAVITY_RULE_PATH = join(".agents", "rules", "engram.md");
 const ANTIGRAVITY_WORKFLOW_PATH = join(".agents", "workflows", "engram.md");
+/** Legacy (pre-rename) Antigravity outputs — still removed on uninstall. */
+const LEGACY_ANTIGRAVITY_PATHS = [
+  join(".agents", "rules", "engram.md"),
+  join(".agents", "workflows", "engram.md"),
+];
 const ANTIGRAVITY_RULE = `---
 description: engram knowledge graph context
 ---
 
 ## engram
 
-This project has a engram knowledge graph at .engram/.
+This project has an engram knowledge graph at .engram/.
 
 Rules:
 - For codebase or architecture questions, when \`.engram/graph.json\` exists, first run \`engram query "<question>"\` (or \`engram path "<A>" "<B>"\` / \`engram explain "<concept>"\`); these return a scoped subgraph, usually much smaller than \`GRAPH_REPORT.md\` or raw grep output
@@ -1047,6 +1085,8 @@ engram: A knowledge graph of this project lives in \`.engram/\`. For codebase or
 `;
 
 const KIRO_STEERING_MARKER = "engram: A knowledge graph of this project";
+/** Legacy (pre-rename) steering marker — still triggers a refresh. */
+const KIRO_STEERING_MARKER_LEGACY = "engram: A knowledge graph of this project";
 
 const VSCODE_INSTRUCTIONS_SECTION = `## engram
 
@@ -1228,13 +1268,15 @@ function uninstallSkill(platformName: string): void {
 
   const skillDst = resolveGlobalSkillDestination(platformName);
   const removed: string[] = [];
-  if (existsSync(skillDst)) {
-    unlinkSync(skillDst);
-    removed.push(`skill removed: ${skillDst}`);
-  }
-  const versionFile = join(dirname(skillDst), ".engram_version");
-  if (existsSync(versionFile)) {
-    unlinkSync(versionFile);
+  for (const target of [skillDst, ...legacySkillDestinations(skillDst)]) {
+    if (existsSync(target)) {
+      unlinkSync(target);
+      removed.push(`skill removed: ${target}`);
+    }
+    const versionFile = join(dirname(target), ".engram_version");
+    if (existsSync(versionFile)) {
+      unlinkSync(versionFile);
+    }
   }
   for (let dir = dirname(skillDst); dir !== dirname(dir); dir = dirname(dir)) {
     try {
@@ -1265,7 +1307,7 @@ export function uninstallAll(projectDir: string = ".", options: { purge?: boolea
   }
 
   if (options.purge === true) {
-    for (const relativePath of [".engram", ".engram"]) {
+    for (const relativePath of [".engram", ".engram", ".engram"]) {
       const target = join(projectDir, relativePath);
       if (existsSync(target)) {
         rmSync(target, { recursive: true, force: true });
@@ -1287,7 +1329,7 @@ export function getAgentsMdSection(platformName: string): string {
   const lines = [
     "## engram",
     "",
-    "This project has a engram knowledge graph at .engram/.",
+    "This project has an engram knowledge graph at .engram/.",
     "",
     "Rules:",
     "- For codebase or architecture questions, when `.engram/graph.json` exists, first run `engram query \"<question>\"` (or `engram path \"<A>\" \"<B>\"` / `engram explain \"<concept>\"`); these return a scoped subgraph, usually much smaller than `GRAPH_REPORT.md` or raw grep output",
@@ -1337,6 +1379,10 @@ function installGeminiMcp(projectDir: string): void {
     return;
   }
 
+  // Replace a legacy engram MCP entry in place so upgrades do not leave both.
+  if ("engram" in mcpServers && !("engram" in mcpServers)) {
+    delete mcpServers.engram;
+  }
   mcpServers.engram = GEMINI_MCP_SERVER;
   settings.mcpServers = mcpServers;
   writeFileSync(settingsPath, JSON.stringify(settings, null, 2), "utf-8");
@@ -1355,8 +1401,9 @@ function uninstallGeminiMcp(projectDir: string): void {
   }
 
   const mcpServers = { ...((settings.mcpServers ?? {}) as Record<string, unknown>) };
-  if (!("engram" in mcpServers)) return;
+  if (!("engram" in mcpServers) && !("engram" in mcpServers)) return;
 
+  delete mcpServers.engram;
   delete mcpServers.engram;
   if (Object.keys(mcpServers).length === 0) {
     delete settings.mcpServers;
@@ -1370,6 +1417,11 @@ function uninstallGeminiMcp(projectDir: string): void {
 export function cursorInstall(projectDir: string = "."): void {
   printMutationPreview(platformInstallPreview(projectDir, "cursor"));
   const rulePath = join(projectDir, ".cursor", "rules", "engram.mdc");
+  // Replace a legacy install in place so upgrades do not leave both files.
+  const legacyRulePath = join(projectDir, ".cursor", "rules", "engram.mdc");
+  if (!existsSync(rulePath) && existsSync(legacyRulePath)) {
+    unlinkSync(legacyRulePath);
+  }
   mkdirSync(dirname(rulePath), { recursive: true });
   if (existsSync(rulePath)) {
     const content = readFileSync(rulePath, "utf-8");
@@ -1390,13 +1442,17 @@ export function cursorInstall(projectDir: string = "."): void {
 
 export function cursorUninstall(projectDir: string = "."): void {
   const rulePath = join(projectDir, ".cursor", "rules", "engram.mdc");
-  if (!existsSync(rulePath)) {
-    console.log("No engram Cursor rule found - nothing to do");
-    return;
-  }
+  const legacyRulePath = join(projectDir, ".cursor", "rules", "engram.mdc");
   const { unlinkSync } = require("node:fs");
-  unlinkSync(rulePath);
-  console.log(`engram Cursor rule removed from ${resolve(rulePath)}`);
+  let removed = false;
+  for (const target of [rulePath, legacyRulePath]) {
+    if (existsSync(target)) {
+      unlinkSync(target);
+      console.log(`engram Cursor rule removed from ${resolve(target)}`);
+      removed = true;
+    }
+  }
+  if (!removed) console.log("No engram Cursor rule found - nothing to do");
 }
 
 /**
@@ -1448,7 +1504,7 @@ export function antigravityInstall(projectDir: string = "."): void {
 }
 
 export function antigravityUninstall(projectDir: string = "."): void {
-  for (const relativePath of [ANTIGRAVITY_RULE_PATH, ANTIGRAVITY_WORKFLOW_PATH]) {
+  for (const relativePath of [ANTIGRAVITY_RULE_PATH, ANTIGRAVITY_WORKFLOW_PATH, ...LEGACY_ANTIGRAVITY_PATHS]) {
     const target = join(projectDir, relativePath);
     if (existsSync(target)) {
       unlinkSync(target);
@@ -1468,12 +1524,17 @@ export function kiroInstall(projectDir: string = "."): void {
   console.log(`  .kiro/skills/engram/SKILL.md  ->  /engram skill`);
 
   const steeringPath = join(projectDir, ".kiro", "steering", "engram.md");
+  const legacySteeringPath = join(projectDir, ".kiro", "steering", "engram.md");
   mkdirSync(dirname(steeringPath), { recursive: true });
+  // Replace a legacy steering file in place so upgrades do not leave both.
+  if (!existsSync(steeringPath) && existsSync(legacySteeringPath)) {
+    unlinkSync(legacySteeringPath);
+  }
   if (existsSync(steeringPath)) {
     const content = readFileSync(steeringPath, "utf-8");
     if (content === KIRO_STEERING) {
       console.log("  .kiro/steering/engram.md  ->  already current");
-    } else if (content.includes(KIRO_STEERING_MARKER)) {
+    } else if (content.includes(KIRO_STEERING_MARKER) || content.includes(KIRO_STEERING_MARKER_LEGACY)) {
       writeFileSync(steeringPath, KIRO_STEERING, "utf-8");
       console.log("  .kiro/steering/engram.md  ->  engram steering refreshed");
     } else {
@@ -1494,6 +1555,9 @@ export function kiroUninstall(projectDir: string = "."): void {
   const targets = [
     join(projectDir, ".kiro", "skills", "engram", "SKILL.md"),
     join(projectDir, ".kiro", "skills", "engram", ".engram_version"),
+    join(projectDir, ".kiro", "skills", "engram", "SKILL.md"),
+    join(projectDir, ".kiro", "skills", "engram", ".engram_version"),
+    join(projectDir, ".kiro", "steering", "engram.md"),
     join(projectDir, ".kiro", "steering", "engram.md"),
   ];
   let removed = 0;
@@ -1505,6 +1569,7 @@ export function kiroUninstall(projectDir: string = "."): void {
     }
   }
   for (const dir of [
+    join(projectDir, ".kiro", "skills", "engram"),
     join(projectDir, ".kiro", "skills", "engram"),
     join(projectDir, ".kiro", "skills"),
     join(projectDir, ".kiro", "steering"),
@@ -1528,11 +1593,11 @@ export function vscodeInstall(projectDir: string = "."): void {
   mkdirSync(dirname(instructionsPath), { recursive: true });
   if (existsSync(instructionsPath)) {
     const content = readFileSync(instructionsPath, "utf-8");
-    const updated = replaceOrAppendSection(content, MD_MARKER, VSCODE_INSTRUCTIONS_SECTION);
+    const updated = replaceOrAppendMdSection(content, VSCODE_INSTRUCTIONS_SECTION);
     writeFileSync(instructionsPath, updated, "utf-8");
     if (updated === content) {
       console.log(`  .github/copilot-instructions.md  ->  already current (no change)`);
-    } else if (content.includes(MD_MARKER)) {
+    } else if (hasMdSection(content)) {
       console.log(`  .github/copilot-instructions.md  ->  engram section refreshed`);
     } else {
       console.log(`  .github/copilot-instructions.md  ->  engram section added`);
@@ -1552,8 +1617,8 @@ export function vscodeUninstall(projectDir: string = "."): void {
   const instructionsPath = join(projectDir, ".github", "copilot-instructions.md");
   if (!existsSync(instructionsPath)) return;
   const content = readFileSync(instructionsPath, "utf-8");
-  if (!content.includes(MD_MARKER)) return;
-  const cleaned = content.replace(/\n*## engram\n[\s\S]*?(?=\n## |\s*$)/, "").trim();
+  if (!hasMdSection(content)) return;
+  const cleaned = removeMdSection(content);
   if (cleaned) {
     writeFileSync(instructionsPath, cleaned + "\n", "utf-8");
     console.log(`  engram section removed from ${resolve(instructionsPath)}`);
@@ -1570,13 +1635,20 @@ function installOpenCodePlugin(projectDir: string): void {
     return;
   }
 
-  const pluginPath = join(projectDir, ".opencode", "plugins", "engram.js");
+  const pluginPath = join(projectDir, OPENCODE_PLUGIN_ENTRY);
   mkdirSync(dirname(pluginPath), { recursive: true });
   writeFileSync(pluginPath, OPENCODE_PLUGIN_JS, "utf-8");
+  // Replace a legacy install in place so upgrades do not leave both files.
+  const legacyPluginPath = join(projectDir, LEGACY_OPENCODE_PLUGIN_ENTRY);
+  if (pluginPath !== legacyPluginPath && existsSync(legacyPluginPath)) {
+    unlinkSync(legacyPluginPath);
+  }
   console.log(`  ${OPENCODE_PLUGIN_ENTRY}  ->  tool.execute.before hook written`);
 
   const { config, sourcePath } = loadOpenCodeConfig(projectDir);
-  const plugins = Array.isArray(config.plugin) ? [...config.plugin] : [];
+  const plugins = (Array.isArray(config.plugin) ? [...config.plugin] : []).filter(
+    (entry) => entry !== LEGACY_OPENCODE_PLUGIN_ENTRY,
+  );
   const alreadyRegistered = plugins.includes(OPENCODE_PLUGIN_ENTRY);
   if (!alreadyRegistered) {
     plugins.push(OPENCODE_PLUGIN_ENTRY);
@@ -1596,10 +1668,12 @@ function installOpenCodePlugin(projectDir: string): void {
 }
 
 function uninstallOpenCodePlugin(projectDir: string): void {
-  const pluginPath = join(projectDir, ".opencode", "plugins", "engram.js");
-  if (existsSync(pluginPath)) {
-    unlinkSync(pluginPath);
-    console.log(`  ${OPENCODE_PLUGIN_ENTRY}  ->  removed`);
+  for (const entry of [OPENCODE_PLUGIN_ENTRY, LEGACY_OPENCODE_PLUGIN_ENTRY]) {
+    const pluginPath = join(projectDir, entry);
+    if (existsSync(pluginPath)) {
+      unlinkSync(pluginPath);
+      console.log(`  ${entry}  ->  removed`);
+    }
   }
 
   const configPath = existsSync(opencodeConfigPath(projectDir))
@@ -1615,9 +1689,10 @@ function uninstallOpenCodePlugin(projectDir: string): void {
   }
 
   const plugins = Array.isArray(config.plugin) ? [...config.plugin] : [];
-  if (!plugins.includes(OPENCODE_PLUGIN_ENTRY)) return;
-
-  const filtered = plugins.filter((entry) => entry !== OPENCODE_PLUGIN_ENTRY);
+  const filtered = plugins.filter(
+    (entry) => entry !== OPENCODE_PLUGIN_ENTRY && entry !== LEGACY_OPENCODE_PLUGIN_ENTRY,
+  );
+  if (filtered.length === plugins.length) return;
   if (filtered.length === 0) {
     delete config.plugin;
   } else {
@@ -1646,13 +1721,21 @@ function writeGlobalSkill(platformName: string): string {
   mkdirSync(dirname(skillDst), { recursive: true });
   writeFileAtomic(skillDst, loadSkillContent(platformName));
   writeFileSync(join(dirname(skillDst), ".engram_version"), VERSION, "utf-8");
+  // Replace a legacy skill file in place so upgrades do not leave both names.
+  for (const legacyDst of legacySkillDestinations(skillDst)) {
+    if (existsSync(legacyDst)) unlinkSync(legacyDst);
+    const legacyVersion = join(dirname(legacyDst), ".engram_version");
+    if (legacyVersion !== join(dirname(skillDst), ".engram_version") && existsSync(legacyVersion)) {
+      unlinkSync(legacyVersion);
+    }
+  }
   console.log(`  skill installed  ->  ${skillDst}`);
 
   if (cfg.claude_md) {
     const claudeMd = join(homedir(), ".claude", "CLAUDE.md");
     if (existsSync(claudeMd)) {
       const content = readFileSync(claudeMd, "utf-8");
-      if (content.includes("engram")) {
+      if (content.includes("# engram") || content.includes(SKILL_REGISTRATION_LEGACY_HEADER)) {
         console.log(`  CLAUDE.md        ->  already registered (no change)`);
       } else {
         writeFileSync(claudeMd, content.trimEnd() + SKILL_REGISTRATION, "utf-8");
@@ -1805,8 +1888,8 @@ function removeProjectClaudeMdRegistration(projectDir: string): void {
   const claudeMd = join(projectDir, ".claude", "CLAUDE.md");
   if (!existsSync(claudeMd)) return;
   const content = readFileSync(claudeMd, "utf-8");
-  if (!content.includes("# engram")) return;
-  const cleaned = content.replace(/\n*# engram\n[\s\S]*?(?=\n# |\s*$)/, "").trimEnd();
+  if (!content.includes("# engram") && !content.includes(SKILL_REGISTRATION_LEGACY_HEADER)) return;
+  const cleaned = content.replace(/\n*# (engram|engram)\n[\s\S]*?(?=\n# |\s*$)/, "").trimEnd();
   if (cleaned) {
     writeFileSync(claudeMd, cleaned + "\n", "utf-8");
     console.log(`  CLAUDE.md        ->  engram skill registration removed from ${claudeMd}`);
@@ -1821,14 +1904,14 @@ function writeProjectClaudeSkillRegistration(projectDir: string): void {
   const projectRegistration =
     "\n# engram\n" +
     "- **engram** (`.claude/skills/engram/SKILL.md`) " +
-    "- any input to knowledge graph. Trigger: `/engram`\n" +
+    "- any input to knowledge graph. Trigger: `/engram` (alias `/engram`)\n" +
     "When the user types `/engram`, invoke the Skill tool " +
     'with `skill: "engram"` before doing anything else.\n';
 
   const claudeMd = join(projectDir, ".claude", "CLAUDE.md");
   if (existsSync(claudeMd)) {
     const content = readFileSync(claudeMd, "utf-8");
-    if (content.includes("engram")) {
+    if (content.includes("# engram") || content.includes("# engram")) {
       console.log(`  CLAUDE.md        ->  already registered (no change)`);
     } else {
       writeFileSync(claudeMd, content.trimEnd() + projectRegistration, "utf-8");
@@ -2048,11 +2131,11 @@ function claudeInstall(projectDir: string = "."): void {
   const target = join(projectDir, "CLAUDE.md");
   if (existsSync(target)) {
     const content = readFileSync(target, "utf-8");
-    const updated = replaceOrAppendSection(content, MD_MARKER, CLAUDE_MD_SECTION);
+    const updated = replaceOrAppendMdSection(content, CLAUDE_MD_SECTION);
     writeFileSync(target, updated, "utf-8");
     if (updated === content) {
       console.log(`engram section already current in ${resolve(target)}`);
-    } else if (content.includes(MD_MARKER)) {
+    } else if (hasMdSection(content)) {
       console.log(`engram section refreshed in ${resolve(target)}`);
     } else {
       console.log(`engram section written to ${resolve(target)}`);
@@ -2073,10 +2156,10 @@ function claudeUninstall(projectDir: string = ".", { skipSkillTree = false }: { 
     console.log("No CLAUDE.md found in current directory - nothing to do");
   } else {
     const content = readFileSync(target, "utf-8");
-    if (!content.includes(MD_MARKER)) {
+    if (!hasMdSection(content)) {
       console.log("engram section not found in CLAUDE.md - nothing to do");
     } else {
-      const cleaned = content.replace(/\n*## engram\n[\s\S]*?(?=\n## |\s*$)/, "").trim();
+      const cleaned = removeMdSection(content);
       if (cleaned) {
         writeFileSync(target, cleaned + "\n", "utf-8");
         console.log(`engram section removed from ${resolve(target)}`);
@@ -2103,11 +2186,11 @@ export function geminiInstall(projectDir: string = "."): void {
   const target = join(projectDir, "GEMINI.md");
   if (existsSync(target)) {
     const content = readFileSync(target, "utf-8");
-    const updated = replaceOrAppendSection(content, MD_MARKER, GEMINI_MD_SECTION);
+    const updated = replaceOrAppendMdSection(content, GEMINI_MD_SECTION);
     writeFileSync(target, updated, "utf-8");
     if (updated === content) {
       console.log(`engram section already current in ${resolve(target)}`);
-    } else if (content.includes(MD_MARKER)) {
+    } else if (hasMdSection(content)) {
       console.log(`engram section refreshed in ${resolve(target)}`);
     } else {
       console.log(`engram section written to ${resolve(target)}`);
@@ -2131,10 +2214,10 @@ export function geminiUninstall(projectDir: string = "."): void {
     console.log("No GEMINI.md found in current directory - nothing to do");
   } else {
     const content = readFileSync(target, "utf-8");
-    if (!content.includes(MD_MARKER)) {
+    if (!hasMdSection(content)) {
       console.log("engram section not found in GEMINI.md - nothing to do");
     } else {
-      const cleaned = content.replace(/\n*## engram\n[\s\S]*?(?=\n## |\s*$)/, "").trim();
+      const cleaned = removeMdSection(content);
       if (cleaned) {
         writeFileSync(target, cleaned + "\n", "utf-8");
         console.log(`engram section removed from ${resolve(target)}`);
@@ -2165,7 +2248,11 @@ export function installCodexHook(projectDir: string): void {
 
   const hooks = (existing.hooks ?? {}) as Record<string, unknown>;
   const preTool = (hooks.PreToolUse ?? []) as Array<Record<string, unknown>>;
-  const filtered = preTool.filter((h) => !JSON.stringify(h).includes("engram"));
+  // Drop both the current engram hook and legacy engram hooks (replace, not duplicate).
+  const filtered = preTool.filter((h) => {
+    const serialized = JSON.stringify(h);
+    return !serialized.includes("engram") && !serialized.includes("engram");
+  });
 
   filtered.push({
     matcher: "Bash",
@@ -2189,7 +2276,10 @@ function uninstallCodexHook(projectDir: string): void {
   try { existing = JSON.parse(readFileSync(hooksPath, "utf-8")); } catch { return; }
   const hooks = (existing.hooks ?? {}) as Record<string, unknown>;
   const preTool = (hooks.PreToolUse ?? []) as Array<Record<string, unknown>>;
-  const filtered = preTool.filter((h) => !JSON.stringify(h).includes("engram"));
+  const filtered = preTool.filter((h) => {
+    const serialized = JSON.stringify(h);
+    return !serialized.includes("engram") && !serialized.includes("engram");
+  });
   (hooks as Record<string, unknown>).PreToolUse = filtered;
   existing.hooks = hooks;
   writeFileSync(hooksPath, JSON.stringify(existing, null, 2), "utf-8");
@@ -2202,11 +2292,11 @@ export function agentsInstall(projectDir: string, platformName: string): void {
   const section = getAgentsMdSection(platformName);
   if (existsSync(target)) {
     const content = readFileSync(target, "utf-8");
-    const updated = replaceOrAppendSection(content, MD_MARKER, section);
+    const updated = replaceOrAppendMdSection(content, section);
     writeFileSync(target, updated, "utf-8");
     if (updated === content) {
       console.log(`engram section already current in ${resolve(target)}`);
-    } else if (content.includes(MD_MARKER)) {
+    } else if (hasMdSection(content)) {
       console.log(`engram section refreshed in ${resolve(target)}`);
     } else {
       console.log(`engram section written to ${resolve(target)}`);
@@ -2238,10 +2328,10 @@ function agentsUninstall(projectDir: string, platformName: string): void {
     console.log("No AGENTS.md found in current directory - nothing to do");
   } else {
     const content = readFileSync(target, "utf-8");
-    if (!content.includes(MD_MARKER)) {
+    if (!hasMdSection(content)) {
       console.log("engram section not found in AGENTS.md - nothing to do");
     } else {
-      const cleaned = content.replace(/\n*## engram\n[\s\S]*?(?=\n## |\s*$)/, "").trim();
+      const cleaned = removeMdSection(content);
       if (cleaned) {
         writeFileSync(target, cleaned + "\n", "utf-8");
         console.log(`engram section removed from ${resolve(target)}`);
@@ -2262,6 +2352,21 @@ function agentsUninstall(projectDir: string, platformName: string): void {
 // ---------------------------------------------------------------------------
 // Check skill versions
 // ---------------------------------------------------------------------------
+
+/**
+ * Legacy skill destinations replaced by `skillDst` on upgrade (and removed
+ * on uninstall): `skills/engram/SKILL.md` supersedes `skills/engram/SKILL.md`,
+ * `commands/engram.toml` supersedes `commands/engram.toml`.
+ */
+function legacySkillDestinations(skillDst: string): string[] {
+  if (skillDst.endsWith("skills/engram/SKILL.md")) {
+    return [skillDst.replace("skills/engram/SKILL.md", "skills/engram/SKILL.md")];
+  }
+  if (skillDst.endsWith("commands/engram.toml")) {
+    return [skillDst.replace("commands/engram.toml", "commands/engram.toml")];
+  }
+  return [];
+}
 
 function checkSkillVersion(skillDst: string): void {
   const versionFile = join(dirname(skillDst), ".engram_version");
@@ -2368,8 +2473,12 @@ export async function main(): Promise<void> {
   const program = new Command();
   program
     .name("engram")
-    .description("AI coding assistant skill - turn any folder into a queryable knowledge graph")
-    .version(VERSION);
+    .description("Engram — agent memory substrate: turn any folder into a queryable knowledge graph")
+    .version(VERSION)
+    .addHelpText(
+      "after",
+      "\nCompat: the `engram` bin, ENGRAM_* env vars, .engram/ state dir, engram.yaml, engram_*_v1 schema ids, and engram_* tables remain accepted as deprecated aliases.",
+    );
 
   program
     .command("install")
@@ -2389,7 +2498,7 @@ export async function main(): Promise<void> {
   program
     .command("uninstall")
     .description("Remove engram from all detected platform integrations")
-    .option("--purge", "Also delete .engram/ and .engram/")
+    .option("--purge", "Also delete .engram/, .engram/ and .engram/")
     .option("--project", "Remove only project-scoped install files")
     .option("--platform <platform>", "Target platform (project-scoped uninstall)")
     .action((opts) => {
@@ -2612,7 +2721,7 @@ export async function main(): Promise<void> {
     console.log(JSON.stringify(planLifecyclePrune("."), null, 2));
   });
 
-  // Agent-stats commands are registered by the extracted h2a module, not Engram.
+  // Agent-stats commands are registered by the extracted h2a module, not Engram core.
   function registerPrCommands(name: "pr" | "prs"): void {
     program.command(`${name} [selector]`)
       .description("Inspect local GitHub pull requests through gh and git worktree data")
@@ -3225,7 +3334,7 @@ export async function main(): Promise<void> {
       // full scene). Never blocks the default studio.
       let studioStore: import("./ontology-studio.js").StudioStore | undefined;
       const storeBackendId =
-        opts.store ?? process.env.ENGRAM_STORE ?? projectConfig.storage?.mirrors?.[0]?.backend;
+        opts.store ?? engramEnv("ENGRAM_STORE", "ENGRAM_STORE") ?? projectConfig.storage?.mirrors?.[0]?.backend;
       if (storeBackendId) {
         try {
           const { resolveStoreConfig } = await import("./storage/config.js");
@@ -5944,7 +6053,7 @@ export async function main(): Promise<void> {
     .option("--all", "Alias for --scope all")
     .action(async (opts) => {
       const { rebuildCode } = await import("./watch.js");
-      const changedFiles = (process.env.ENGRAM_CHANGED ?? "")
+      const changedFiles = (engramEnv("ENGRAM_CHANGED", "ENGRAM_CHANGED") ?? "")
         .split(/\r?\n/)
         .map((p) => p.trim())
         .filter(Boolean);

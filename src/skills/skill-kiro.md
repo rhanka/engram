@@ -6,7 +6,9 @@ trigger: /engram
 
 # /engram
 
-Use engram to build, update, and query the project knowledge graph stored in `.engram/`.
+> Alias: `/engram` still triggers this skill (deprecated alias for `/engram`).
+
+Use Engram to build, update, and query the project knowledge graph stored in `.engram/`.
 
 ## Usage
 
@@ -36,6 +38,7 @@ engram export obsidian --graph .engram/graph.json --descriptions .engram/wiki/de
 - Wiki descriptions are explicit opt-in: first run `engram wiki describe --graph .engram/graph.json --mode assistant --targets all` or `--mode direct --backend <provider>`, then render wiki or Obsidian with `--descriptions .engram/wiki/descriptions.json`. Sidecars live under `.engram/wiki/descriptions/`, record graph hash, prompt/generator provenance, evidence refs, and cache keys, may reuse existing generated sidecars, omit `insufficient_evidence` descriptions from rendered pages, and never mutate `.engram/graph.json`.
 - `engram cite .` (alias `ground-citations`) grounds per-entity `node.citations[]` (`{quote, source_file, source_location}`) by scanning the corpus — heuristic + no-key by default (`--mode heuristic|assistant|api`), anti-hallucination (every quote a verified verbatim substring of the source), opt-in and symmetric to `describe`/`label`. Run it BEFORE the studio/wiki export for non-null citations.
 - Before proposing or committing `.engram` artifacts, run `engram portable-check .engram`; commit-safe graph artifacts must use repo-relative paths, and never commit `.engram/branch.json`, `.engram/worktree.json`, `.engram/needs_update`, or `.engram/cache/`. If a repo already tracks any of them, first add them to `.gitignore`, then propose `git rm --cached .engram/branch.json .engram/worktree.json .engram/needs_update` and `git rm -r --cached .engram/cache`; never mutate git state without asking.
+- An existing `.engram/` state dir is still read as a legacy fallback; new writes go to `.engram/`.
 - After modifying code files, run `npx engram hook-rebuild` to keep the graph current.
 
 ## CRG Review Workflow
@@ -76,7 +79,7 @@ Do not add embeddings, databases, a resident LLM backend, or a forked OCR/PDF pi
 ## Minimal Execution
 
 ```bash
-command -v engram >/dev/null 2>&1 || npm install -g @sentropic/engram
+command -v engram >/dev/null 2>&1 || command -v engram >/dev/null 2>&1 || npm install -g @sentropic/engram
 engram . --wiki
 ```
 
