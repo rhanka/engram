@@ -19,6 +19,9 @@ function refuse<T>(operation: MemoryOperation, code: "STORE_UNAVAILABLE" | "CAPA
  * the in-process mark below, never on this constant. `adapter_build_digest` is a build-time constant.
  */
 export const ENGRAM_MEMORY_ADAPTER_IDENTITY: CapabilityAttestationIdentityV1 = {
+  // Engram rename: the adapter_id VALUE is deliberately kept as "engram-memory/fenced-store" (a stable declared
+  // identity) for back-compat — it is informational (never compared for admission, never in a digest), so a
+  // consumer that read it before the rename still sees the same value. Only the constant's NAME changed.
   adapter_id: "engram-memory/fenced-store",
   adapter_version: "1",
   adapter_build_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000001",
