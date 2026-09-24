@@ -72,6 +72,7 @@ describe("skill cache examples", () => {
       expect(content).toContain("Use when user asks any question about a codebase");
       expect(content).toContain("project content, architecture, or file relationships");
       expect(content).toContain(".engram/");
+      expect(content).toContain("An existing `.engram/` state dir is still read as a legacy fallback");
     }
   });
 
@@ -118,6 +119,7 @@ describe("skill cache examples", () => {
       expect(content).toContain("engram state prune");
       expect(content).toContain("engram migrate-state --dry-run");
       expect(content).toContain("git mv -f .engram .engram");
+      expect(content).toContain("An existing `.engram/` state dir is still read as a legacy fallback");
     }
   });
 
