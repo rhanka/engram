@@ -49,6 +49,7 @@ import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communit
 import { safeExecGit } from "./git.js";
 import { safeGitRevParse } from "./git.js";
 import { engramEnv } from "./env.js";
+import { schemaIdAccepted } from "./schema-ids.js";
 import { discoverProjectConfig, loadProjectConfig } from "./project-config.js";
 import { loadOntologyProfile } from "./ontology-profile.js";
 import { loadProfileRegistries } from "./profile-registry.js";
@@ -326,7 +327,7 @@ function loadWikiDescriptionSidecarIndex(inputPath?: string): WikiDescriptionSid
   if (!isJsonRecord(value)) {
     throw new Error("wiki description sidecar index must be a JSON object");
   }
-  if (value.schema !== "engram_wiki_description_index_v1") {
+  if (!schemaIdAccepted(value.schema, "engram_wiki_description_index_v1")) {
     throw new Error("wiki description sidecar index schema must be engram_wiki_description_index_v1");
   }
   if (!isJsonRecord(value.nodes)) {
