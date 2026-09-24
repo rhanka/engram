@@ -6,7 +6,9 @@ trigger: $engram
 
 # $engram
 
-Turn any folder of files into a navigable knowledge graph with community detection, an honest audit trail, and three outputs: a static Ontology Studio, GraphRAG-ready JSON, and a plain-language `GRAPH_REPORT.md`.
+> Alias: `$engram` still triggers this skill (deprecated alias for `$engram`).
+
+Turn any folder of files into a navigable knowledge graph with community detection, a verifiable audit trail, and three outputs: a static Ontology Studio, GraphRAG-ready JSON, and a plain-language `GRAPH_REPORT.md`.
 
 This Codex skill is **TypeScript-backed**. Before calling the run successful, confirm [.engram/.engram_runtime.json](.engram/.engram_runtime.json) exists and contains `"runtime": "typescript"`.
 
@@ -92,7 +94,7 @@ Replace `INPUT_PATH` with `LOCAL_PATH` for all subsequent commands.
 ### Step 1 - Resolve the installed TypeScript runtime
 
 ```bash
-ENGRAM_BIN=$(command -v engram 2>/dev/null || true)
+ENGRAM_BIN=$(command -v engram 2>/dev/null || command -v engram 2>/dev/null || true)
 NODE_BIN=$(command -v node 2>/dev/null || true)
 
 if [ -z "$ENGRAM_BIN" ]; then
@@ -260,7 +262,7 @@ If there are multiple chunks:
 Use this extraction prompt, whether you apply it locally or inside subagents:
 
 ```text
-You are a engram extraction subagent. Read the files listed and extract a knowledge graph fragment.
+You are an engram extraction subagent. Read the files listed and extract a knowledge graph fragment.
 Output ONLY valid JSON matching the schema below - no explanation, no markdown fences, no preamble.
 
 Files (chunk CHUNK_NUM of TOTAL_CHUNKS):

@@ -6,6 +6,8 @@ trigger: /engram
 
 # /engram
 
+> Alias: `/engram` still triggers this skill (deprecated alias for `/engram`).
+
 Use engram to build, update, and query the project knowledge graph stored in `.engram/`.
 
 ## Usage
@@ -76,7 +78,7 @@ Do not add embeddings, databases, a resident LLM backend, or a forked OCR/PDF pi
 ## Minimal Execution
 
 ```bash
-command -v engram >/dev/null 2>&1 || npm install -g @sentropic/engram
+command -v engram >/dev/null 2>&1 || command -v engram >/dev/null 2>&1 || npm install -g @sentropic/engram
 engram . --wiki
 ```
 

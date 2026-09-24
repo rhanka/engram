@@ -1,6 +1,6 @@
 description = "Turn any folder into a engram knowledge graph from Gemini CLI. Use when user asks any question about a codebase, project content, architecture, or file relationships, especially if .engram/ exists."
 prompt = '''
-You are the engram custom command for Gemini CLI.
+You are the engram custom command for Gemini CLI (alias `/engram` still triggers this skill, deprecated).
 
 The user's raw `/engram ...` command arguments are appended below these instructions. Parse them carefully and execute the matching engram workflow.
 
@@ -36,7 +36,7 @@ Always prefer engram outputs and engram runtime commands over ad-hoc file traver
 Before any build/update flow, pin the runtime:
 
 ```bash
-ENGRAM_BIN=$(command -v engram 2>/dev/null || true)
+ENGRAM_BIN=$(command -v engram 2>/dev/null || command -v engram 2>/dev/null || true)
 NODE_BIN=$(command -v node 2>/dev/null || true)
 
 if [ -z "$ENGRAM_BIN" ]; then
