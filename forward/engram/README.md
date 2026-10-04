@@ -18,7 +18,7 @@ This shim is published separately from the main package and only needs a fresh p
 ```bash
 cd forward/engram
 npm publish --access public   # publishes @sentropic/engram@<version> as a shim
-npm deprecate @sentropic/engram@"<=0.19.0" "engram has become Engram (@sentropic/engram) — a different product (agent memory substrate), not a rename-in-place. This package is a forwarding shim: install @sentropic/engram and use bin engram, ENGRAM_*, .engram/ instead."
+npm deprecate @sentropic/engram@"<=0.19.1" "engram has become Engram (@sentropic/engram) — a different product (agent memory substrate), not a rename-in-place. This package is a forwarding shim: install @sentropic/engram and use bin engram, ENGRAM_*, .engram/ instead."
 ```
 
 Deprecation is applied with `npm deprecate` after publishing — never via a
