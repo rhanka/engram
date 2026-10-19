@@ -144,8 +144,7 @@ describe("graph store registry", () => {
     });
 
     await expect(resolveGraphStore("fake-neo4j", {})).rejects.toThrow(
-      "store 'fake-neo4j' requires engram-test-missing-driver. " +
-        "Run: npm install engram-test-missing-driver",
+      "store 'fake-neo4j': the host must inject engram-test-missing-driver via deps.driverModule",
     );
   });
 
