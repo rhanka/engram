@@ -1,0 +1,778 @@
+{
+  "profileId": "bpmn@2",
+  "usableTypeCount": 108,
+  "byType": {
+    "Interface": [
+      "documentation",
+      "operations"
+    ],
+    "Operation": [
+      "documentation",
+      "inMessageRef",
+      "outMessageRef",
+      "errorRef"
+    ],
+    "EndPoint": [
+      "documentation"
+    ],
+    "Auditing": [
+      "documentation"
+    ],
+    "GlobalTask": [
+      "documentation",
+      "supportedInterfaceRef",
+      "ioSpecification",
+      "ioBinding",
+      "resources"
+    ],
+    "Monitoring": [
+      "documentation"
+    ],
+    "Performer": [
+      "documentation",
+      "resourceRef",
+      "resourceParameterBindings",
+      "resourceAssignmentExpression"
+    ],
+    "Process": [
+      "documentation",
+      "supportedInterfaceRef",
+      "ioSpecification",
+      "ioBinding",
+      "auditing",
+      "monitoring",
+      "properties",
+      "laneSets",
+      "flowElements",
+      "artifacts",
+      "resources",
+      "correlationSubscriptions",
+      "supports"
+    ],
+    "LaneSet": [
+      "documentation",
+      "lanes"
+    ],
+    "Lane": [
+      "documentation",
+      "flowNodeRef",
+      "childLaneSet"
+    ],
+    "GlobalManualTask": [
+      "documentation",
+      "supportedInterfaceRef",
+      "ioSpecification",
+      "ioBinding",
+      "resources"
+    ],
+    "ManualTask": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "ioSpecification",
+      "properties",
+      "dataInputAssociations",
+      "dataOutputAssociations",
+      "resources",
+      "loopCharacteristics"
+    ],
+    "UserTask": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "ioSpecification",
+      "properties",
+      "dataInputAssociations",
+      "dataOutputAssociations",
+      "resources",
+      "loopCharacteristics",
+      "renderings"
+    ],
+    "Rendering": [
+      "documentation"
+    ],
+    "HumanPerformer": [
+      "documentation",
+      "resourceRef",
+      "resourceParameterBindings",
+      "resourceAssignmentExpression"
+    ],
+    "PotentialOwner": [
+      "documentation",
+      "resourceRef",
+      "resourceParameterBindings",
+      "resourceAssignmentExpression"
+    ],
+    "GlobalUserTask": [
+      "documentation",
+      "supportedInterfaceRef",
+      "ioSpecification",
+      "ioBinding",
+      "resources",
+      "renderings"
+    ],
+    "EventBasedGateway": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing"
+    ],
+    "ComplexGateway": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "activationCondition"
+    ],
+    "ExclusiveGateway": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing"
+    ],
+    "InclusiveGateway": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing"
+    ],
+    "ParallelGateway": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing"
+    ],
+    "Relationship": [
+      "documentation",
+      "source",
+      "target"
+    ],
+    "Documentation": [],
+    "IntermediateCatchEvent": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "properties",
+      "dataOutputs",
+      "dataOutputAssociations",
+      "outputSet",
+      "eventDefinitions",
+      "eventDefinitionRef"
+    ],
+    "IntermediateThrowEvent": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "properties",
+      "dataInputs",
+      "dataInputAssociations",
+      "inputSet",
+      "eventDefinitions",
+      "eventDefinitionRef"
+    ],
+    "EndEvent": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "properties",
+      "dataInputs",
+      "dataInputAssociations",
+      "inputSet",
+      "eventDefinitions",
+      "eventDefinitionRef"
+    ],
+    "StartEvent": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "properties",
+      "dataOutputs",
+      "dataOutputAssociations",
+      "outputSet",
+      "eventDefinitions",
+      "eventDefinitionRef"
+    ],
+    "BoundaryEvent": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "properties",
+      "dataOutputs",
+      "dataOutputAssociations",
+      "outputSet",
+      "eventDefinitions",
+      "eventDefinitionRef"
+    ],
+    "CancelEventDefinition": [
+      "documentation"
+    ],
+    "ErrorEventDefinition": [
+      "documentation"
+    ],
+    "TerminateEventDefinition": [
+      "documentation"
+    ],
+    "EscalationEventDefinition": [
+      "documentation"
+    ],
+    "Escalation": [
+      "documentation"
+    ],
+    "CompensateEventDefinition": [
+      "documentation"
+    ],
+    "TimerEventDefinition": [
+      "documentation",
+      "timeDate",
+      "timeDuration",
+      "timeCycle"
+    ],
+    "LinkEventDefinition": [
+      "documentation",
+      "source",
+      "target"
+    ],
+    "MessageEventDefinition": [
+      "documentation",
+      "operationRef"
+    ],
+    "ConditionalEventDefinition": [
+      "documentation",
+      "condition"
+    ],
+    "SignalEventDefinition": [
+      "documentation"
+    ],
+    "Signal": [
+      "documentation"
+    ],
+    "ImplicitThrowEvent": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "properties",
+      "dataInputs",
+      "dataInputAssociations",
+      "inputSet",
+      "eventDefinitions",
+      "eventDefinitionRef"
+    ],
+    "DataState": [
+      "documentation"
+    ],
+    "DataInput": [
+      "documentation",
+      "dataState"
+    ],
+    "DataOutput": [
+      "documentation",
+      "dataState"
+    ],
+    "InputSet": [
+      "documentation",
+      "dataInputRefs",
+      "optionalInputRefs",
+      "whileExecutingInputRefs",
+      "outputSetRefs"
+    ],
+    "OutputSet": [
+      "documentation",
+      "dataOutputRefs",
+      "optionalOutputRefs",
+      "whileExecutingOutputRefs",
+      "inputSetRefs"
+    ],
+    "Property": [
+      "documentation",
+      "dataState"
+    ],
+    "DataInputAssociation": [
+      "documentation",
+      "sourceRef",
+      "targetRef",
+      "transformation",
+      "assignment"
+    ],
+    "DataOutputAssociation": [
+      "documentation",
+      "sourceRef",
+      "targetRef",
+      "transformation",
+      "assignment"
+    ],
+    "InputOutputSpecification": [
+      "documentation",
+      "dataInputs",
+      "dataOutputs",
+      "inputSets",
+      "outputSets"
+    ],
+    "DataObject": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "dataState"
+    ],
+    "InputOutputBinding": [],
+    "Assignment": [
+      "documentation",
+      "from",
+      "to"
+    ],
+    "DataStore": [
+      "documentation",
+      "dataState"
+    ],
+    "DataStoreReference": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "dataState"
+    ],
+    "DataObjectReference": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "dataState"
+    ],
+    "ConversationLink": [
+      "documentation"
+    ],
+    "ConversationAssociation": [
+      "documentation"
+    ],
+    "CallConversation": [
+      "documentation",
+      "participantRef",
+      "correlationKeys"
+    ],
+    "Conversation": [
+      "documentation",
+      "participantRef",
+      "correlationKeys"
+    ],
+    "SubConversation": [
+      "documentation",
+      "participantRef",
+      "correlationKeys",
+      "conversationNodes"
+    ],
+    "GlobalConversation": [
+      "documentation",
+      "participants",
+      "messageFlows",
+      "artifacts",
+      "conversations",
+      "conversationAssociations",
+      "messageFlowAssociations",
+      "correlationKeys",
+      "conversationLinks"
+    ],
+    "PartnerEntity": [
+      "documentation",
+      "participantRef"
+    ],
+    "PartnerRole": [
+      "documentation",
+      "participantRef"
+    ],
+    "CorrelationProperty": [
+      "documentation",
+      "correlationPropertyRetrievalExpression"
+    ],
+    "Error": [
+      "documentation"
+    ],
+    "CorrelationKey": [
+      "documentation",
+      "correlationPropertyRef"
+    ],
+    "Expression": [
+      "documentation"
+    ],
+    "FormalExpression": [
+      "documentation"
+    ],
+    "Message": [
+      "documentation"
+    ],
+    "ItemDefinition": [
+      "documentation"
+    ],
+    "SequenceFlow": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "conditionExpression"
+    ],
+    "CorrelationPropertyRetrievalExpression": [
+      "documentation",
+      "messagePath"
+    ],
+    "CorrelationPropertyBinding": [
+      "documentation",
+      "dataPath"
+    ],
+    "Resource": [
+      "documentation",
+      "resourceParameters"
+    ],
+    "ResourceParameter": [
+      "documentation"
+    ],
+    "CorrelationSubscription": [
+      "documentation",
+      "correlationPropertyBinding"
+    ],
+    "MessageFlow": [
+      "documentation"
+    ],
+    "MessageFlowAssociation": [
+      "documentation"
+    ],
+    "Participant": [
+      "documentation",
+      "interfaceRef",
+      "participantMultiplicity"
+    ],
+    "ParticipantMultiplicity": [
+      "documentation"
+    ],
+    "Collaboration": [
+      "documentation",
+      "participants",
+      "messageFlows",
+      "artifacts",
+      "conversations",
+      "conversationAssociations",
+      "messageFlowAssociations",
+      "correlationKeys",
+      "conversationLinks"
+    ],
+    "TextAnnotation": [
+      "documentation",
+      "text"
+    ],
+    "Group": [
+      "documentation"
+    ],
+    "Association": [
+      "documentation"
+    ],
+    "Category": [
+      "documentation",
+      "categoryValue"
+    ],
+    "CategoryValue": [
+      "documentation"
+    ],
+    "ServiceTask": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "ioSpecification",
+      "properties",
+      "dataInputAssociations",
+      "dataOutputAssociations",
+      "resources",
+      "loopCharacteristics"
+    ],
+    "SubProcess": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "ioSpecification",
+      "properties",
+      "dataInputAssociations",
+      "dataOutputAssociations",
+      "resources",
+      "loopCharacteristics",
+      "laneSets",
+      "flowElements",
+      "artifacts"
+    ],
+    "MultiInstanceLoopCharacteristics": [
+      "documentation",
+      "loopCardinality",
+      "loopDataInputRef",
+      "loopDataOutputRef",
+      "inputDataItem",
+      "outputDataItem",
+      "complexBehaviorDefinition",
+      "completionCondition"
+    ],
+    "StandardLoopCharacteristics": [
+      "documentation",
+      "loopCondition"
+    ],
+    "CallActivity": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "ioSpecification",
+      "properties",
+      "dataInputAssociations",
+      "dataOutputAssociations",
+      "resources",
+      "loopCharacteristics"
+    ],
+    "Task": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "ioSpecification",
+      "properties",
+      "dataInputAssociations",
+      "dataOutputAssociations",
+      "resources",
+      "loopCharacteristics"
+    ],
+    "SendTask": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "ioSpecification",
+      "properties",
+      "dataInputAssociations",
+      "dataOutputAssociations",
+      "resources",
+      "loopCharacteristics"
+    ],
+    "ReceiveTask": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "ioSpecification",
+      "properties",
+      "dataInputAssociations",
+      "dataOutputAssociations",
+      "resources",
+      "loopCharacteristics"
+    ],
+    "ScriptTask": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "ioSpecification",
+      "properties",
+      "dataInputAssociations",
+      "dataOutputAssociations",
+      "resources",
+      "loopCharacteristics",
+      "script"
+    ],
+    "BusinessRuleTask": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "ioSpecification",
+      "properties",
+      "dataInputAssociations",
+      "dataOutputAssociations",
+      "resources",
+      "loopCharacteristics"
+    ],
+    "AdHocSubProcess": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "ioSpecification",
+      "properties",
+      "dataInputAssociations",
+      "dataOutputAssociations",
+      "resources",
+      "loopCharacteristics",
+      "laneSets",
+      "flowElements",
+      "artifacts",
+      "completionCondition"
+    ],
+    "Transaction": [
+      "documentation",
+      "auditing",
+      "monitoring",
+      "categoryValueRef",
+      "incoming",
+      "outgoing",
+      "ioSpecification",
+      "properties",
+      "dataInputAssociations",
+      "dataOutputAssociations",
+      "resources",
+      "loopCharacteristics",
+      "laneSets",
+      "flowElements",
+      "artifacts"
+    ],
+    "GlobalScriptTask": [
+      "documentation",
+      "supportedInterfaceRef",
+      "ioSpecification",
+      "ioBinding",
+      "resources"
+    ],
+    "GlobalBusinessRuleTask": [
+      "documentation",
+      "supportedInterfaceRef",
+      "ioSpecification",
+      "ioBinding",
+      "resources"
+    ],
+    "ComplexBehaviorDefinition": [
+      "documentation",
+      "condition",
+      "event"
+    ],
+    "ResourceRole": [
+      "documentation",
+      "resourceRef",
+      "resourceParameterBindings",
+      "resourceAssignmentExpression"
+    ],
+    "ResourceParameterBinding": [
+      "documentation",
+      "expression"
+    ],
+    "ResourceAssignmentExpression": [
+      "documentation",
+      "expression"
+    ],
+    "Import": [],
+    "Definitions": [
+      "imports",
+      "rootElements",
+      "relationships"
+    ]
+  },
+  "staticInversions": [
+    {
+      "first": "CallableElement.ioSpecification",
+      "second": "CallableElement.supportedInterfaceRef",
+      "affectedTypes": [
+        "GlobalTask",
+        "Process",
+        "GlobalManualTask",
+        "GlobalUserTask",
+        "GlobalScriptTask",
+        "GlobalBusinessRuleTask"
+      ]
+    },
+    {
+      "first": "TimerEventDefinition.timeCycle",
+      "second": "TimerEventDefinition.timeDuration",
+      "affectedTypes": [
+        "TimerEventDefinition"
+      ]
+    },
+    {
+      "first": "LinkEventDefinition.target",
+      "second": "LinkEventDefinition.source",
+      "affectedTypes": [
+        "LinkEventDefinition"
+      ]
+    },
+    {
+      "first": "OutputSet.inputSetRefs",
+      "second": "OutputSet.optionalOutputRefs",
+      "affectedTypes": [
+        "OutputSet"
+      ]
+    },
+    {
+      "first": "OutputSet.inputSetRefs",
+      "second": "OutputSet.whileExecutingOutputRefs",
+      "affectedTypes": [
+        "OutputSet"
+      ]
+    },
+    {
+      "first": "ItemAwareElement.dataState",
+      "second": "FlowElement.auditing",
+      "affectedTypes": [
+        "DataStoreReference",
+        "DataObjectReference"
+      ]
+    },
+    {
+      "first": "ItemAwareElement.dataState",
+      "second": "FlowElement.monitoring",
+      "affectedTypes": [
+        "DataStoreReference",
+        "DataObjectReference"
+      ]
+    },
+    {
+      "first": "ItemAwareElement.dataState",
+      "second": "FlowElement.categoryValueRef",
+      "affectedTypes": [
+        "DataStoreReference",
+        "DataObjectReference"
+      ]
+    }
+  ]
+}

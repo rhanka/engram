@@ -1,0 +1,416 @@
+{
+  "profileId": "bpmn@2",
+  "counts": {
+    "usableContainment": 85,
+    "slotNamed": 25,
+    "flagged": 21,
+    "localSchema": 4,
+    "typeNamed": 60,
+    "typeMatchesSlotName": 16,
+    "mixed": 0
+  },
+  "slotNamed": [
+    {
+      "slotId": "Lane.childLaneSet",
+      "rule": "flagged:xsi:type"
+    },
+    {
+      "slotId": "ComplexGateway.activationCondition",
+      "rule": "flagged:xsi:type"
+    },
+    {
+      "slotId": "TimerEventDefinition.timeDate",
+      "rule": "flagged:xsi:type"
+    },
+    {
+      "slotId": "TimerEventDefinition.timeCycle",
+      "rule": "flagged:xsi:type"
+    },
+    {
+      "slotId": "TimerEventDefinition.timeDuration",
+      "rule": "flagged:xsi:type"
+    },
+    {
+      "slotId": "ConditionalEventDefinition.condition",
+      "rule": "flagged:xsi:type"
+    },
+    {
+      "slotId": "DataAssociation.transformation",
+      "rule": "flagged:property"
+    },
+    {
+      "slotId": "Assignment.from",
+      "rule": "flagged:xsi:type"
+    },
+    {
+      "slotId": "Assignment.to",
+      "rule": "flagged:xsi:type"
+    },
+    {
+      "slotId": "SequenceFlow.conditionExpression",
+      "rule": "flagged:xsi:type"
+    },
+    {
+      "slotId": "CallableElement.ioSpecification",
+      "rule": "flagged:property"
+    },
+    {
+      "slotId": "CallableElement.ioBinding",
+      "rule": "flagged:property"
+    },
+    {
+      "slotId": "CorrelationPropertyRetrievalExpression.messagePath",
+      "rule": "local-schema-element"
+    },
+    {
+      "slotId": "CorrelationPropertyBinding.dataPath",
+      "rule": "local-schema-element"
+    },
+    {
+      "slotId": "Activity.ioSpecification",
+      "rule": "flagged:property"
+    },
+    {
+      "slotId": "MultiInstanceLoopCharacteristics.loopCardinality",
+      "rule": "flagged:xsi:type"
+    },
+    {
+      "slotId": "MultiInstanceLoopCharacteristics.inputDataItem",
+      "rule": "flagged:property"
+    },
+    {
+      "slotId": "MultiInstanceLoopCharacteristics.outputDataItem",
+      "rule": "flagged:property"
+    },
+    {
+      "slotId": "MultiInstanceLoopCharacteristics.completionCondition",
+      "rule": "flagged:xsi:type"
+    },
+    {
+      "slotId": "StandardLoopCharacteristics.loopCondition",
+      "rule": "flagged:xsi:type"
+    },
+    {
+      "slotId": "AdHocSubProcess.completionCondition",
+      "rule": "flagged:xsi:type"
+    },
+    {
+      "slotId": "ComplexBehaviorDefinition.condition",
+      "rule": "local-schema-element"
+    },
+    {
+      "slotId": "ComplexBehaviorDefinition.event",
+      "rule": "local-schema-element"
+    },
+    {
+      "slotId": "ResourceParameterBinding.expression",
+      "rule": "flagged:xsi:type"
+    },
+    {
+      "slotId": "ResourceAssignmentExpression.expression",
+      "rule": "flagged:xsi:type"
+    }
+  ],
+  "typeNamed": [
+    {
+      "slotId": "Interface.operations",
+      "tagName": "operation",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "GlobalTask.resources",
+      "tagName": "resourceRole",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Process.auditing",
+      "tagName": "auditing",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "Process.monitoring",
+      "tagName": "monitoring",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "Process.properties",
+      "tagName": "property",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Process.laneSets",
+      "tagName": "laneSet",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Process.flowElements",
+      "tagName": "flowElement",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Process.artifacts",
+      "tagName": "artifact",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Process.resources",
+      "tagName": "resourceRole",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Process.correlationSubscriptions",
+      "tagName": "correlationSubscription",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "LaneSet.lanes",
+      "tagName": "lane",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "UserTask.renderings",
+      "tagName": "rendering",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "GlobalUserTask.renderings",
+      "tagName": "rendering",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "BaseElement.documentation",
+      "tagName": "documentation",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "Event.properties",
+      "tagName": "property",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "ThrowEvent.dataInputs",
+      "tagName": "dataInput",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "ThrowEvent.dataInputAssociations",
+      "tagName": "dataInputAssociation",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "ThrowEvent.inputSet",
+      "tagName": "inputSet",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "ThrowEvent.eventDefinitions",
+      "tagName": "eventDefinition",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "CatchEvent.dataOutputs",
+      "tagName": "dataOutput",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "CatchEvent.dataOutputAssociations",
+      "tagName": "dataOutputAssociation",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "CatchEvent.outputSet",
+      "tagName": "outputSet",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "CatchEvent.eventDefinitions",
+      "tagName": "eventDefinition",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "ItemAwareElement.dataState",
+      "tagName": "dataState",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "DataAssociation.assignment",
+      "tagName": "assignment",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "InputOutputSpecification.dataInputs",
+      "tagName": "dataInput",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "InputOutputSpecification.dataOutputs",
+      "tagName": "dataOutput",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "InputOutputSpecification.inputSets",
+      "tagName": "inputSet",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "InputOutputSpecification.outputSets",
+      "tagName": "outputSet",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "SubConversation.conversationNodes",
+      "tagName": "conversationNode",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "ConversationNode.correlationKeys",
+      "tagName": "correlationKey",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "CorrelationProperty.correlationPropertyRetrievalExpression",
+      "tagName": "correlationPropertyRetrievalExpression",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "FlowElement.auditing",
+      "tagName": "auditing",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "FlowElement.monitoring",
+      "tagName": "monitoring",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "FlowElementsContainer.laneSets",
+      "tagName": "laneSet",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "FlowElementsContainer.flowElements",
+      "tagName": "flowElement",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Resource.resourceParameters",
+      "tagName": "resourceParameter",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "CorrelationSubscription.correlationPropertyBinding",
+      "tagName": "correlationPropertyBinding",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "Participant.participantMultiplicity",
+      "tagName": "participantMultiplicity",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "Collaboration.participants",
+      "tagName": "participant",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Collaboration.messageFlows",
+      "tagName": "messageFlow",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Collaboration.artifacts",
+      "tagName": "artifact",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Collaboration.conversations",
+      "tagName": "conversationNode",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Collaboration.conversationAssociations",
+      "tagName": "conversationAssociation",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Collaboration.messageFlowAssociations",
+      "tagName": "messageFlowAssociation",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Collaboration.correlationKeys",
+      "tagName": "correlationKey",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Collaboration.conversationLinks",
+      "tagName": "conversationLink",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Category.categoryValue",
+      "tagName": "categoryValue",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "Activity.properties",
+      "tagName": "property",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Activity.dataInputAssociations",
+      "tagName": "dataInputAssociation",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Activity.dataOutputAssociations",
+      "tagName": "dataOutputAssociation",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Activity.resources",
+      "tagName": "resourceRole",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Activity.loopCharacteristics",
+      "tagName": "loopCharacteristics",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "SubProcess.artifacts",
+      "tagName": "artifact",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "MultiInstanceLoopCharacteristics.complexBehaviorDefinition",
+      "tagName": "complexBehaviorDefinition",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "ResourceRole.resourceParameterBindings",
+      "tagName": "resourceParameterBinding",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "ResourceRole.resourceAssignmentExpression",
+      "tagName": "resourceAssignmentExpression",
+      "matchesSlotName": true
+    },
+    {
+      "slotId": "Definitions.imports",
+      "tagName": "import",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Definitions.rootElements",
+      "tagName": "rootElement",
+      "matchesSlotName": false
+    },
+    {
+      "slotId": "Definitions.relationships",
+      "tagName": "relationship",
+      "matchesSlotName": false
+    }
+  ]
+}

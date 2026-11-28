@@ -10,6 +10,8 @@ export const BPMN_MODDLE_VERSION = "10.3.1" as const;
 export const BPMN_MODDLE_VENDOR_DIR = resolve(
   fileURLToPath(new URL("./vendor/bpmn-moddle-10.3.1", import.meta.url)),
 );
+export const OMG_BPMN_VENDOR_DIR = resolve(fileURLToPath(new URL("./vendor/omg-bpmn-20", import.meta.url)));
+export const OMG_BPMN_PINS_SHA256 = "5c416ff8517768ed041832378b0ecd8b61a9276b5bf8c5e265b13d35f51fd712" as const;
 
 /** Recorded SHA-256 digests of the vendored bpmn-moddle 10.3.1 files (spec §2.2). */
 export const BPMN_LICENSE_SHA256 =
@@ -55,6 +57,11 @@ export const BPMN_VENDORED_FILES: readonly VendoredFilePin[] = [
   { path: "resources/bpmn/json/di.json", bytes: 4866, sha256: BPMN_RESOURCE_SHA256["resources/bpmn/json/di.json"] },
 ] as const;
 
+export const OMG_XSD_FILES: readonly VendoredFilePin[] = [
+  { path: "BPMN20.xsd", bytes: 1941, sha256: "a07c159cb0594573dd7c97b1370dd116112378f377e43c89a8bf512ac5030705" },
+  { path: "Semantic.xsd", bytes: 62507, sha256: "c4318842f7d2bbc262d7954c9452c501db16f0868eac0b8732ec5d7fb384d9a7" },
+] as const;
+
 export interface PinVerificationResult {
   readonly ok: boolean;
   readonly mismatches: readonly string[];
@@ -85,6 +92,13 @@ function checkManifest(dir: string, expected: readonly VendoredFilePin[], pinsSh
     manifest = JSON.parse(buf.toString("utf8")) as Record<string, unknown>;
   } catch { mismatches.push("pins-json-invalid"); }
   return { files, mismatches, manifest };
+}
+/** Verifies vendored OMG BPMN 2.0 XSD files and omg-bpmn-20/PINS.json (§2.2). */
+export function verifyOmgXsdPins(omgDir: string = OMG_BPMN_VENDOR_DIR) {
+  const { mismatches, manifest } = checkManifest(omgDir, OMG_XSD_FILES, OMG_BPMN_PINS_SHA256);
+  if (manifest && (manifest["standard"] !== "OMG BPMN 2.0"
+      || canonicalBytes(manifest["files"]) !== canonicalBytes(OMG_XSD_FILES))) mismatches.push("pins-json-mismatch");
+  return { ok: mismatches.length === 0, mismatches };
 }
 
 /** Verifies vendored file bytes, PINS.json, and `resourcesDigest` against the §2.2 pins. */
