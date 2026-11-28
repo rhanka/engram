@@ -79,7 +79,7 @@ export function generateProfile(desc: BpmnDescriptor, tables: BpmnProfileTables,
   const portTypes: PortTypeDeclaration[] = [];
   const k3Relations: RelationTypeDeclaration[] = [];
   const slotRelations: RelationTypeDeclaration[] = [];
-  const relSlots = new Set<string>();
+  const heldRelationSlots = new Set<string>();
   for (const t of desc.types) {
     const cls = classOf.get(t.name);
     if (cls === "K-2" || cls === "K-3") {
@@ -110,11 +110,11 @@ export function generateProfile(desc: BpmnDescriptor, tables: BpmnProfileTables,
     for (const p of t.properties ?? []) {
       const slot = `${t.name}.${p.name}`;
       if (skipSlot(t.name, p)) continue;
+      const targets = kindsOf(usableSub(p.type));
+      if (!targets.length || (p.isReference && targets.length === 1)) continue;
       const allHolders = usable.filter((u) => !isK3Endpoint(u.name, p.name) &&
         flattenTypeSlots(desc, u.name).some((s) => s.declaringType === t.name && s.name === p.name));
-      const targets = allHolders.length ? kindsOf(usableSub(p.type)) : [];
-      if (!targets.length || (p.isReference && targets.length === 1)) continue;
-      relSlots.add(slot);
+      for (const u of allHolders) heldRelationSlots.add(`${u.name}|${slot}`);
       const holders = allHolders.filter((u) => !exclPer.has(`${u.name}|${slot}`));
       if (!holders.length) continue;
       const [rA, rB] = p.isReference ? ["holder", "referent"] : ["parent", "child"];
@@ -125,11 +125,9 @@ export function generateProfile(desc: BpmnDescriptor, tables: BpmnProfileTables,
       });
     }
   }
-  const usableNames = new Set(usable.map((u) => u.name));
-  for (const e of tables.excluded.perType) {
-    if (!relSlots.has(e.slot) || !usableNames.has(e.type)
-      || !flattenTypeSlots(desc, e.type).some((s) => `${s.declaringType}.${s.name}` === e.slot)) {
-      failProfile("INVALID_TABLES", `perType exclusion ${e.type}|${e.slot} must target a held relation slot`);
+  for (const key of exclPer) {
+    if (!heldRelationSlots.has(key)) {
+      failProfile("INVALID_TABLES", `perType exclusion ${key} must target a held relation slot`);
     }
   }
   const hasCont = slotRelations.some((r) => r.hierarchy !== undefined);

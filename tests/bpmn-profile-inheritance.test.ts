@@ -124,4 +124,70 @@ describe("BPMN inheritance and slot carriers", () => {
       expect(generate).toThrowError(/^INVALID_DESCRIPTOR: duplicate property Node\.name$/);
     }
   });
+
+  it("uses the descriptor prefix for a usable child and both containment hierarchy references", () => {
+    const [desc, tables] = inputs([{ name: "Parent", properties: [{ name: "child", type: "Child" }] },
+      { name: "Child" }]);
+    const profile = generateProfile({ ...desc, prefix: "acme" }, tables);
+    expect(profile.relationTypes).toStrictEqual([{
+      id: "acme:Parent.child", label: "acme:Parent.child", direction: "directed",
+      attributes: [{ name: "index", kind: "quantity", required: true, units: ["unit"], integer: true, min: 0 }],
+      roles: [
+        { role: "parent", cardinality: { min: 1, max: 1 }, targets: ["entity"], entityTypes: ["acme:Parent"] },
+        { role: "child", cardinality: { min: 1, max: 1 }, targets: ["entity"], entityTypes: ["acme:Child"] },
+      ],
+      hierarchy: { id: "acme:containment", shape: "tree", parentRole: "parent", childRole: "child" },
+    }]);
+    expect(profile.constraints).toStrictEqual([{ kind: "acyclic-hierarchy", hierarchyId: "acme:containment" }]);
+    expect(validateProfile(profile, "scoped-constraints@1")).toStrictEqual([]);
+  });
+
+  it("enumerates both concrete targets for port-only Element references", () => {
+    const profile = generateProfile(...inputs([
+      { name: "DataInput", properties: [{ name: "peer", type: "Element", isReference: true }] },
+      { name: "DataOutput", properties: [{ name: "peers", type: "Element", isReference: true, isMany: true }] },
+    ], [], ["DataInput", "DataOutput"]));
+    expect(profile.portTypes[0]?.attributes).toStrictEqual([
+      { name: "peer", kind: "reference", refKind: "port", targetTypes: ["p:DataInput", "p:DataOutput"] },
+    ]);
+    expect(profile.portTypes[1]?.attributes).toStrictEqual([{
+      name: "peers", kind: "collection", maxItems: 10000,
+      item: { kind: "reference", refKind: "port", targetTypes: ["p:DataInput", "p:DataOutput"] },
+    }]);
+    expect(validateProfile(profile, "scoped-constraints@1")).toStrictEqual([]);
+  });
+
+  it.each(["sourceRef", "targetRef"])("refuses the globally excluded inherited %s endpoint", (name) => {
+    const [desc, tables] = inputs([
+      { name: "Node" }, { name: "Common", isAbstract: true, properties: [
+        { name: "sourceRef", type: "Node", isReference: true }, { name: "targetRef", type: "Node", isReference: true },
+      ] }, { name: "Link", superClass: ["Common"] },
+    ], ["Link"]);
+    const excluded = { global: [{ slot: `Common.${name}` }], perType: [] };
+    expect(() => generateProfile(desc, { ...tables, excluded })).toThrowError(
+      new BpmnProfileGenerationError("MISSING_K3_ENDPOINT", "Link requires sourceRef and targetRef"),
+    );
+  });
+
+  it("omits relations declared by an uninhabited holder", () => {
+    const profile = generateProfile(...inputs([
+      { name: "NoInstances", isAbstract: true, properties: [{ name: "child", type: "Child" }] }, { name: "Child" },
+    ]));
+    expect(profile.relationTypes).toStrictEqual([]);
+    expect(profile.constraints).toStrictEqual([]);
+  });
+
+  it("refuses an inherited endpoint as a per-type slot relation exclusion", () => {
+    const [desc, tables] = inputs([
+      { name: "Node" }, { name: "Common", isAbstract: true, properties: [
+        { name: "sourceRef", type: "Element", isReference: true },
+        { name: "targetRef", type: "Node", isReference: true },
+      ] }, { name: "EntityConnection", superClass: ["Common"] }, { name: "Link", superClass: ["Common"] },
+    ], ["Link"]);
+    const excluded = { global: [], perType: [{ type: "Link", slot: "Common.sourceRef" }] };
+    expect(() => generateProfile(desc, { ...tables, excluded })).toThrowError(
+      new BpmnProfileGenerationError("INVALID_TABLES",
+        "perType exclusion Link|Common.sourceRef must target a held relation slot"),
+    );
+  });
 });
