@@ -1,0 +1,114 @@
+{
+  "profileId": "bpmn@2",
+  "counts": {
+    "global": 16,
+    "virtual": 10,
+    "perType": 2
+  },
+  "virtual": [
+    "DataInput.inputSetRef",
+    "DataInput.inputSetWithOptional",
+    "DataInput.inputSetWithWhileExecuting",
+    "DataOutput.outputSetRef",
+    "DataOutput.outputSetWithOptional",
+    "DataOutput.outputSetWithWhileExecuting",
+    "FlowNode.lanes",
+    "InteractionNode.incomingConversationLinks",
+    "InteractionNode.outgoingConversationLinks",
+    "CategoryValue.categorizedFlowElements"
+  ],
+  "global": [
+    {
+      "slot": "Definitions.diagrams",
+      "category": "decision",
+      "reason": "presentation:bpmndi-diagram"
+    },
+    {
+      "slot": "BaseElement.extensionElements",
+      "category": "decision",
+      "reason": "no-extension"
+    },
+    {
+      "slot": "BaseElement.extensionDefinitions",
+      "category": "decision",
+      "reason": "no-extension"
+    },
+    {
+      "slot": "Definitions.extensions",
+      "category": "decision",
+      "reason": "no-extension"
+    },
+    {
+      "slot": "Activity.boundaryEventRefs",
+      "category": "schema-or-reader",
+      "reason": "unexpected-element-in-tActivity"
+    },
+    {
+      "slot": "ItemDefinition.import",
+      "category": "schema-or-reader",
+      "reason": "disallowed-attribute-and-no-target-id"
+    },
+    {
+      "slot": "Transaction.protocol",
+      "category": "schema-or-reader",
+      "reason": "disallowed-attribute-in-tTransaction"
+    },
+    {
+      "slot": "Participant.endPointRefs",
+      "category": "schema-or-reader",
+      "reason": "schema-name-dropped-by-reader"
+    },
+    {
+      "slot": "ConversationNode.messageFlowRefs",
+      "category": "schema-or-reader",
+      "reason": "schema-name-dropped-by-reader"
+    },
+    {
+      "slot": "ParticipantAssociation.innerParticipantRef",
+      "category": "schema-or-reader",
+      "reason": "schema-child-dropped-by-reader"
+    },
+    {
+      "slot": "ParticipantAssociation.outerParticipantRef",
+      "category": "schema-or-reader",
+      "reason": "schema-child-dropped-by-reader"
+    },
+    {
+      "slot": "GlobalScriptTask.script",
+      "category": "schema-or-reader",
+      "reason": "schema-child-dropped-by-reader"
+    },
+    {
+      "slot": "Lane.partitionElement",
+      "category": "schema-or-reader",
+      "reason": "abstract-tBaseElement-loses-subtype"
+    },
+    {
+      "slot": "Collaboration.participantAssociations",
+      "category": "no-usable-value",
+      "reason": "admits-only-out-ParticipantAssociation"
+    },
+    {
+      "slot": "CallConversation.participantAssociations",
+      "category": "no-usable-value",
+      "reason": "admits-only-out-ParticipantAssociation"
+    },
+    {
+      "slot": "Collaboration.choreographyRef",
+      "category": "no-usable-value",
+      "reason": "admits-only-out-Choreography"
+    }
+  ],
+  "perType": [
+    {
+      "type": "Definitions",
+      "slot": "BaseElement.documentation",
+      "reason": "schema:absent-on-tDefinitions"
+    },
+    {
+      "type": "Documentation",
+      "slot": "BaseElement.documentation",
+      "reason": "schema:wildcard-max-one"
+    }
+  ]
+}

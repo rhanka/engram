@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { canonicalBytes, sha256Hex } from "../src/ontology-guardian/canonical.js";
 import {
   BPMN_LICENSE_SHA256,
+  BPMN_MODDLE_PINS_SHA256,
   BPMN_MODDLE_VENDOR_DIR,
   BPMN_MODDLE_VERSION,
   BPMN_PROFILE_ID,
@@ -23,10 +24,26 @@ const VENDOR_DIR = resolve(
   fileURLToPath(new URL("../src/bpmn-profile/vendor/bpmn-moddle-10.3.1", import.meta.url)),
 );
 const EXPECTED_RESOURCES = [
-  { path: "resources/bpmn/json/bpmn.json", bytes: 60407, sha256: "ae16ae96f24115f461ac6f57133546b88306fb37542f2d70c49f67b14d9400e7" },
-  { path: "resources/bpmn/json/bpmndi.json", bytes: 4077, sha256: "047c57936c9c9cce6d5d9da7c07e80fbdcb8dfa00ac734f60e97b680f44d03aa" },
-  { path: "resources/bpmn/json/dc.json", bytes: 1774, sha256: "91e124b7af094303e60af5f493e56587705af34de926a43915f469bbbbce42e9" },
-  { path: "resources/bpmn/json/di.json", bytes: 4866, sha256: "dfe43b92531ea584c90a043c66c43ec2caeafc9473b11b00609cc679ddf74057" },
+  {
+    path: "resources/bpmn/json/bpmn.json",
+    bytes: 60407,
+    sha256: "ae16ae96f24115f461ac6f57133546b88306fb37542f2d70c49f67b14d9400e7",
+  },
+  {
+    path: "resources/bpmn/json/bpmndi.json",
+    bytes: 4077,
+    sha256: "047c57936c9c9cce6d5d9da7c07e80fbdcb8dfa00ac734f60e97b680f44d03aa",
+  },
+  {
+    path: "resources/bpmn/json/dc.json",
+    bytes: 1774,
+    sha256: "91e124b7af094303e60af5f493e56587705af34de926a43915f469bbbbce42e9",
+  },
+  {
+    path: "resources/bpmn/json/di.json",
+    bytes: 4866,
+    sha256: "dfe43b92531ea584c90a043c66c43ec2caeafc9473b11b00609cc679ddf74057",
+  },
 ] as const;
 const EXPECTED_LICENSE = {
   path: "LICENSE",
@@ -35,6 +52,9 @@ const EXPECTED_LICENSE = {
 } as const;
 const EXPECTED_RESOURCES_DIGEST =
   "2c117c6928ba7c37e075d3a2684ea897f8b10fac68c3255fcb78dbecff12e308";
+const EXPECTED_MODDLE_PINS_BYTES = 977;
+const EXPECTED_MODDLE_PINS_SHA256 =
+  "bc313b94cb2ce7587e676831800d68014742469fe4fbb28335b39ac8f2a6216f";
 
 describe("bpmn@2 vendored bpmn-moddle 10.3.1 pins (§2.2)", () => {
   it("exports bpmn@2 identity and §2.2 pin constants", () => {
@@ -42,14 +62,21 @@ describe("bpmn@2 vendored bpmn-moddle 10.3.1 pins (§2.2)", () => {
     expect(BPMN_MODDLE_VERSION).toBe("10.3.1");
     expect(BPMN_MODDLE_VENDOR_DIR).toBe(VENDOR_DIR);
     expect(BPMN_LICENSE_SHA256).toBe(EXPECTED_LICENSE.sha256);
-    expect(BPMN_RESOURCE_SHA256).toEqual(Object.fromEntries(EXPECTED_RESOURCES.map((e) => [e.path, e.sha256])));
+    expect(BPMN_MODDLE_PINS_SHA256).toBe(EXPECTED_MODDLE_PINS_SHA256);
+    expect(BPMN_RESOURCE_SHA256).toEqual(
+      Object.fromEntries(EXPECTED_RESOURCES.map((entry) => [entry.path, entry.sha256])),
+    );
     expect(RESOURCES_DIGEST).toBe(EXPECTED_RESOURCES_DIGEST);
     expect(resourcesDigest).toBe(EXPECTED_RESOURCES_DIGEST);
-    expect(MODDLE_TEST_PIN).toEqual({ id: "bpmn-moddle", version: "10.3.1", contentDigest: EXPECTED_RESOURCES_DIGEST });
+    expect(MODDLE_TEST_PIN).toEqual({
+      id: "bpmn-moddle",
+      version: "10.3.1",
+      contentDigest: EXPECTED_RESOURCES_DIGEST,
+    });
     expect(BPMN_VENDORED_FILES).toHaveLength(5);
   });
 
-  it("recomputes every sha256, PINS.json entry, and RFC 8785 resourcesDigest from vendored bytes", () => {
+  it("recomputes every sha256, PINS.json digest, and resourcesDigest from vendored bytes", () => {
     const pairs = EXPECTED_RESOURCES.map((expected) => {
       const buf = readFileSync(join(VENDOR_DIR, expected.path));
       const sha256 = createHash("sha256").update(buf).digest("hex");
@@ -65,20 +92,30 @@ describe("bpmn@2 vendored bpmn-moddle 10.3.1 pins (§2.2)", () => {
     expect(sha256Hex(canonicalBytes(sorted))).toBe(EXPECTED_RESOURCES_DIGEST);
     expect(computeResourcesDigest([...pairs].reverse())).toBe(EXPECTED_RESOURCES_DIGEST);
 
-    const pinsJson = JSON.parse(readFileSync(join(VENDOR_DIR, "PINS.json"), "utf8")) as {
-      package: string; version: string; resourcesDigest: string; files: unknown[];
+    const pinsBuf = readFileSync(join(VENDOR_DIR, "PINS.json"));
+    expect(pinsBuf.byteLength).toBe(EXPECTED_MODDLE_PINS_BYTES);
+    expect(createHash("sha256").update(pinsBuf).digest("hex")).toBe(EXPECTED_MODDLE_PINS_SHA256);
+    const pinsJson = JSON.parse(pinsBuf.toString("utf8")) as {
+      package: string;
+      version: string;
+      license: string;
+      resourcesDigest: string;
+      files: unknown[];
     };
     expect(pinsJson.package).toBe("bpmn-moddle");
     expect(pinsJson.version).toBe("10.3.1");
+    expect(pinsJson.license).toBe("MIT");
     expect(pinsJson.resourcesDigest).toBe(EXPECTED_RESOURCES_DIGEST);
     expect(pinsJson.files).toEqual([EXPECTED_LICENSE, ...EXPECTED_RESOURCES]);
 
     expect(verifyVendoredPins(VENDOR_DIR)).toMatchObject({
-      ok: true, mismatches: [], resourcesDigest: EXPECTED_RESOURCES_DIGEST,
+      ok: true,
+      mismatches: [],
+      resourcesDigest: EXPECTED_RESOURCES_DIGEST,
     });
   });
 
-  it("fails on a single-byte change to any vendored file on a /tmp copy", () => {
+  it("fails on a single-byte change to vendored files, PINS.json fields, or whitespace", () => {
     const scratch = mkdtempSync(join(tmpdir(), "bpmn-pins-mut-"));
     try {
       cpSync(VENDOR_DIR, scratch, { recursive: true });
@@ -91,15 +128,28 @@ describe("bpmn@2 vendored bpmn-moddle 10.3.1 pins (§2.2)", () => {
         const result = verifyVendoredPins(scratch);
         expect(result.ok, entry.path).toBe(false);
         expect(result.mismatches.some((msg) => msg.includes(entry.path)), entry.path).toBe(true);
-        if (entry.path !== EXPECTED_LICENSE.path) expect(result.resourcesDigest).not.toBe(EXPECTED_RESOURCES_DIGEST);
+        if (entry.path !== EXPECTED_LICENSE.path) {
+          expect(result.resourcesDigest).not.toBe(EXPECTED_RESOURCES_DIGEST);
+        }
         writeFileSync(target, original);
       }
       const pinsTarget = join(scratch, "PINS.json");
       const origPins = readFileSync(pinsTarget);
-      const mutPins = Buffer.from(origPins);
-      mutPins[20] = (mutPins[20] ?? 0) ^ 0x01;
-      writeFileSync(pinsTarget, mutPins);
-      expect(verifyVendoredPins(scratch).ok).toBe(false);
+      for (const offset of [20, 67, 2]) {
+        const mutPins = Buffer.from(origPins);
+        mutPins[offset] = (mutPins[offset] ?? 0) ^ 0x01;
+        writeFileSync(pinsTarget, mutPins);
+        expect(verifyVendoredPins(scratch).ok, `PINS.json offset ${offset}`).toBe(false);
+        writeFileSync(pinsTarget, origPins);
+      }
+      for (const [label, from, to] of [
+        ["license", '"MIT"', '"BSD"'],
+        ["whitespace", '  "package"', '   "package"'],
+      ] as const) {
+        writeFileSync(pinsTarget, origPins.toString("utf8").replace(from, to), "utf8");
+        expect(verifyVendoredPins(scratch).ok, `PINS.json ${label}`).toBe(false);
+        writeFileSync(pinsTarget, origPins);
+      }
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }

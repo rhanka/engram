@@ -1,0 +1,1472 @@
+{
+  "profileId": "bpmn@2",
+  "counts": {
+    "record-key": 1,
+    "scalar-attribute": 106,
+    "reference-attribute": 73,
+    "endpoint": 8,
+    "containment-relation": 90,
+    "reference-relation": 8,
+    "derived": 2,
+    "none": 30,
+    "total": 318
+  },
+  "referenceAttributeKinds": {
+    "entity": 60,
+    "port": 6,
+    "relation": 7
+  },
+  "containmentCounts": {
+    "declared": 85,
+    "unused": 5
+  },
+  "referenceRelationCounts": {
+    "declared": 7,
+    "out": 1
+  },
+  "slots": [
+    {
+      "slot": "Interface.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Interface.operations",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Interface.implementationRef",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Operation.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Operation.inMessageRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Operation.outMessageRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Operation.errorRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Operation.implementationRef",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "GlobalTask.resources",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Process.processType",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Process.isClosed",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Process.auditing",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Process.monitoring",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Process.properties",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Process.laneSets",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Process.flowElements",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Process.artifacts",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Process.resources",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Process.correlationSubscriptions",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Process.supports",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Process.definitionalCollaborationRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Process.isExecutable",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "LaneSet.lanes",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "LaneSet.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Lane.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Lane.partitionElementRef",
+      "carrier": "reference-relation",
+      "declared": true
+    },
+    {
+      "slot": "Lane.partitionElement",
+      "carrier": "none"
+    },
+    {
+      "slot": "Lane.flowNodeRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Lane.childLaneSet",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "UserTask.renderings",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "UserTask.implementation",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "GlobalUserTask.implementation",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "GlobalUserTask.renderings",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Gateway.gatewayDirection",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "EventBasedGateway.instantiate",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "EventBasedGateway.eventGatewayType",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ComplexGateway.activationCondition",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "ComplexGateway.default",
+      "carrier": "reference-attribute",
+      "refKind": "relation"
+    },
+    {
+      "slot": "ExclusiveGateway.default",
+      "carrier": "reference-attribute",
+      "refKind": "relation"
+    },
+    {
+      "slot": "InclusiveGateway.default",
+      "carrier": "reference-attribute",
+      "refKind": "relation"
+    },
+    {
+      "slot": "Relationship.type",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Relationship.direction",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Relationship.source",
+      "carrier": "reference-relation",
+      "declared": true
+    },
+    {
+      "slot": "Relationship.target",
+      "carrier": "reference-relation",
+      "declared": true
+    },
+    {
+      "slot": "BaseElement.id",
+      "carrier": "record-key"
+    },
+    {
+      "slot": "BaseElement.documentation",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "BaseElement.extensionDefinitions",
+      "carrier": "none"
+    },
+    {
+      "slot": "BaseElement.extensionElements",
+      "carrier": "none"
+    },
+    {
+      "slot": "Extension.mustUnderstand",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Extension.definition",
+      "carrier": "none"
+    },
+    {
+      "slot": "ExtensionDefinition.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ExtensionDefinition.extensionAttributeDefinitions",
+      "carrier": "containment-relation",
+      "declared": false
+    },
+    {
+      "slot": "ExtensionAttributeDefinition.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ExtensionAttributeDefinition.type",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ExtensionAttributeDefinition.isReference",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ExtensionAttributeDefinition.extensionDefinition",
+      "carrier": "none"
+    },
+    {
+      "slot": "ExtensionElements.valueRef",
+      "carrier": "reference-relation",
+      "declared": false
+    },
+    {
+      "slot": "ExtensionElements.values",
+      "carrier": "containment-relation",
+      "declared": false
+    },
+    {
+      "slot": "ExtensionElements.extensionAttributeDefinition",
+      "carrier": "none"
+    },
+    {
+      "slot": "Documentation.text",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Documentation.textFormat",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Event.properties",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "StartEvent.isInterrupting",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ThrowEvent.dataInputs",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "ThrowEvent.dataInputAssociations",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "ThrowEvent.inputSet",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "ThrowEvent.eventDefinitions",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "ThrowEvent.eventDefinitionRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "CatchEvent.parallelMultiple",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "CatchEvent.dataOutputs",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "CatchEvent.dataOutputAssociations",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "CatchEvent.outputSet",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "CatchEvent.eventDefinitions",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "CatchEvent.eventDefinitionRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "BoundaryEvent.cancelActivity",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "BoundaryEvent.attachedToRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "ErrorEventDefinition.errorRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "EscalationEventDefinition.escalationRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Escalation.structureRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Escalation.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Escalation.escalationCode",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "CompensateEventDefinition.waitForCompletion",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "CompensateEventDefinition.activityRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "TimerEventDefinition.timeDate",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "TimerEventDefinition.timeCycle",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "TimerEventDefinition.timeDuration",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "LinkEventDefinition.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "LinkEventDefinition.target",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "LinkEventDefinition.source",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "MessageEventDefinition.messageRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "MessageEventDefinition.operationRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "ConditionalEventDefinition.condition",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "SignalEventDefinition.signalRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Signal.structureRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Signal.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "DataState.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ItemAwareElement.itemSubjectRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "ItemAwareElement.dataState",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "DataAssociation.sourceRef",
+      "carrier": "reference-relation",
+      "declared": true
+    },
+    {
+      "slot": "DataAssociation.targetRef",
+      "carrier": "reference-relation",
+      "declared": true
+    },
+    {
+      "slot": "DataAssociation.transformation",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "DataAssociation.assignment",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "DataInput.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "DataInput.isCollection",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "DataInput.inputSetRef",
+      "carrier": "none"
+    },
+    {
+      "slot": "DataInput.inputSetWithOptional",
+      "carrier": "none"
+    },
+    {
+      "slot": "DataInput.inputSetWithWhileExecuting",
+      "carrier": "none"
+    },
+    {
+      "slot": "DataOutput.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "DataOutput.isCollection",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "DataOutput.outputSetRef",
+      "carrier": "none"
+    },
+    {
+      "slot": "DataOutput.outputSetWithOptional",
+      "carrier": "none"
+    },
+    {
+      "slot": "DataOutput.outputSetWithWhileExecuting",
+      "carrier": "none"
+    },
+    {
+      "slot": "InputSet.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "InputSet.dataInputRefs",
+      "carrier": "reference-attribute",
+      "refKind": "port"
+    },
+    {
+      "slot": "InputSet.optionalInputRefs",
+      "carrier": "reference-attribute",
+      "refKind": "port"
+    },
+    {
+      "slot": "InputSet.whileExecutingInputRefs",
+      "carrier": "reference-attribute",
+      "refKind": "port"
+    },
+    {
+      "slot": "InputSet.outputSetRefs",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "OutputSet.dataOutputRefs",
+      "carrier": "reference-attribute",
+      "refKind": "port"
+    },
+    {
+      "slot": "OutputSet.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "OutputSet.inputSetRefs",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "OutputSet.optionalOutputRefs",
+      "carrier": "reference-attribute",
+      "refKind": "port"
+    },
+    {
+      "slot": "OutputSet.whileExecutingOutputRefs",
+      "carrier": "reference-attribute",
+      "refKind": "port"
+    },
+    {
+      "slot": "Property.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "InputOutputSpecification.dataInputs",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "InputOutputSpecification.dataOutputs",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "InputOutputSpecification.inputSets",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "InputOutputSpecification.outputSets",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "DataObject.isCollection",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "InputOutputBinding.inputDataRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "InputOutputBinding.outputDataRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "InputOutputBinding.operationRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Assignment.from",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Assignment.to",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "DataStore.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "DataStore.capacity",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "DataStore.isUnlimited",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "DataStoreReference.dataStoreRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "DataObjectReference.dataObjectRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "ConversationLink.sourceRef",
+      "carrier": "endpoint"
+    },
+    {
+      "slot": "ConversationLink.targetRef",
+      "carrier": "endpoint"
+    },
+    {
+      "slot": "ConversationLink.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ConversationAssociation.innerConversationNodeRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "ConversationAssociation.outerConversationNodeRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "CallConversation.calledCollaborationRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "CallConversation.participantAssociations",
+      "carrier": "none"
+    },
+    {
+      "slot": "SubConversation.conversationNodes",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "ConversationNode.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ConversationNode.participantRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "ConversationNode.messageFlowRefs",
+      "carrier": "none"
+    },
+    {
+      "slot": "ConversationNode.correlationKeys",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "PartnerEntity.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "PartnerEntity.participantRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "PartnerRole.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "PartnerRole.participantRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "CorrelationProperty.correlationPropertyRetrievalExpression",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "CorrelationProperty.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "CorrelationProperty.type",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Error.structureRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Error.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Error.errorCode",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "CorrelationKey.correlationPropertyRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "CorrelationKey.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Expression.body",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "FormalExpression.language",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "FormalExpression.evaluatesToTypeRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Message.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Message.itemRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "ItemDefinition.itemKind",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ItemDefinition.structureRef",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ItemDefinition.isCollection",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ItemDefinition.import",
+      "carrier": "none"
+    },
+    {
+      "slot": "FlowElement.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "FlowElement.auditing",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "FlowElement.monitoring",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "FlowElement.categoryValueRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "SequenceFlow.isImmediate",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "SequenceFlow.conditionExpression",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "SequenceFlow.sourceRef",
+      "carrier": "endpoint"
+    },
+    {
+      "slot": "SequenceFlow.targetRef",
+      "carrier": "endpoint"
+    },
+    {
+      "slot": "FlowElementsContainer.laneSets",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "FlowElementsContainer.flowElements",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "CallableElement.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "CallableElement.ioSpecification",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "CallableElement.supportedInterfaceRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "CallableElement.ioBinding",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "FlowNode.incoming",
+      "carrier": "derived"
+    },
+    {
+      "slot": "FlowNode.outgoing",
+      "carrier": "derived"
+    },
+    {
+      "slot": "FlowNode.lanes",
+      "carrier": "none"
+    },
+    {
+      "slot": "CorrelationPropertyRetrievalExpression.messagePath",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "CorrelationPropertyRetrievalExpression.messageRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "CorrelationPropertyBinding.dataPath",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "CorrelationPropertyBinding.correlationPropertyRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Resource.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Resource.resourceParameters",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "ResourceParameter.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ResourceParameter.isRequired",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ResourceParameter.type",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "CorrelationSubscription.correlationKeyRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "CorrelationSubscription.correlationPropertyBinding",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "MessageFlow.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "MessageFlow.sourceRef",
+      "carrier": "endpoint"
+    },
+    {
+      "slot": "MessageFlow.targetRef",
+      "carrier": "endpoint"
+    },
+    {
+      "slot": "MessageFlow.messageRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "MessageFlowAssociation.innerMessageFlowRef",
+      "carrier": "reference-attribute",
+      "refKind": "relation"
+    },
+    {
+      "slot": "MessageFlowAssociation.outerMessageFlowRef",
+      "carrier": "reference-attribute",
+      "refKind": "relation"
+    },
+    {
+      "slot": "InteractionNode.incomingConversationLinks",
+      "carrier": "none"
+    },
+    {
+      "slot": "InteractionNode.outgoingConversationLinks",
+      "carrier": "none"
+    },
+    {
+      "slot": "Participant.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Participant.interfaceRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Participant.participantMultiplicity",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Participant.endPointRefs",
+      "carrier": "none"
+    },
+    {
+      "slot": "Participant.processRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "ParticipantAssociation.innerParticipantRef",
+      "carrier": "none"
+    },
+    {
+      "slot": "ParticipantAssociation.outerParticipantRef",
+      "carrier": "none"
+    },
+    {
+      "slot": "ParticipantMultiplicity.minimum",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ParticipantMultiplicity.maximum",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Collaboration.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Collaboration.isClosed",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Collaboration.participants",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Collaboration.messageFlows",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Collaboration.artifacts",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Collaboration.conversations",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Collaboration.conversationAssociations",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Collaboration.participantAssociations",
+      "carrier": "none"
+    },
+    {
+      "slot": "Collaboration.messageFlowAssociations",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Collaboration.correlationKeys",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Collaboration.choreographyRef",
+      "carrier": "none"
+    },
+    {
+      "slot": "Collaboration.conversationLinks",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "ChoreographyActivity.participantRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "ChoreographyActivity.initiatingParticipantRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "ChoreographyActivity.correlationKeys",
+      "carrier": "containment-relation",
+      "declared": false
+    },
+    {
+      "slot": "ChoreographyActivity.loopType",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "CallChoreography.calledChoreographyRef",
+      "carrier": "none"
+    },
+    {
+      "slot": "CallChoreography.participantAssociations",
+      "carrier": "containment-relation",
+      "declared": false
+    },
+    {
+      "slot": "SubChoreography.artifacts",
+      "carrier": "containment-relation",
+      "declared": false
+    },
+    {
+      "slot": "ChoreographyTask.messageFlowRef",
+      "carrier": "reference-attribute",
+      "refKind": "relation"
+    },
+    {
+      "slot": "GlobalChoreographyTask.initiatingParticipantRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "TextAnnotation.text",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "TextAnnotation.textFormat",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Group.categoryValueRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "Association.associationDirection",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Association.sourceRef",
+      "carrier": "endpoint"
+    },
+    {
+      "slot": "Association.targetRef",
+      "carrier": "endpoint"
+    },
+    {
+      "slot": "Category.categoryValue",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Category.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "CategoryValue.categorizedFlowElements",
+      "carrier": "none"
+    },
+    {
+      "slot": "CategoryValue.value",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Activity.isForCompensation",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Activity.default",
+      "carrier": "reference-attribute",
+      "refKind": "relation"
+    },
+    {
+      "slot": "Activity.ioSpecification",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Activity.boundaryEventRefs",
+      "carrier": "none"
+    },
+    {
+      "slot": "Activity.properties",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Activity.dataInputAssociations",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Activity.dataOutputAssociations",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Activity.startQuantity",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Activity.resources",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Activity.completionQuantity",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Activity.loopCharacteristics",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "ServiceTask.implementation",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ServiceTask.operationRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "SubProcess.triggeredByEvent",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "SubProcess.artifacts",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "MultiInstanceLoopCharacteristics.isSequential",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "MultiInstanceLoopCharacteristics.behavior",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "MultiInstanceLoopCharacteristics.loopCardinality",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "MultiInstanceLoopCharacteristics.loopDataInputRef",
+      "carrier": "reference-relation",
+      "declared": true
+    },
+    {
+      "slot": "MultiInstanceLoopCharacteristics.loopDataOutputRef",
+      "carrier": "reference-relation",
+      "declared": true
+    },
+    {
+      "slot": "MultiInstanceLoopCharacteristics.inputDataItem",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "MultiInstanceLoopCharacteristics.outputDataItem",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "MultiInstanceLoopCharacteristics.complexBehaviorDefinition",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "MultiInstanceLoopCharacteristics.completionCondition",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "MultiInstanceLoopCharacteristics.oneBehaviorEventRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "MultiInstanceLoopCharacteristics.noneBehaviorEventRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "StandardLoopCharacteristics.testBefore",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "StandardLoopCharacteristics.loopCondition",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "StandardLoopCharacteristics.loopMaximum",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "CallActivity.calledElement",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "SendTask.implementation",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "SendTask.operationRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "SendTask.messageRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "ReceiveTask.implementation",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ReceiveTask.instantiate",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ReceiveTask.operationRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "ReceiveTask.messageRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "ScriptTask.scriptFormat",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ScriptTask.script",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "BusinessRuleTask.implementation",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "AdHocSubProcess.completionCondition",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "AdHocSubProcess.ordering",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "AdHocSubProcess.cancelRemainingInstances",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Transaction.protocol",
+      "carrier": "none"
+    },
+    {
+      "slot": "Transaction.method",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "GlobalScriptTask.scriptLanguage",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "GlobalScriptTask.script",
+      "carrier": "none"
+    },
+    {
+      "slot": "GlobalBusinessRuleTask.implementation",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ComplexBehaviorDefinition.condition",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "ComplexBehaviorDefinition.event",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "ResourceRole.resourceRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "ResourceRole.resourceParameterBindings",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "ResourceRole.resourceAssignmentExpression",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "ResourceRole.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "ResourceParameterBinding.expression",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "ResourceParameterBinding.parameterRef",
+      "carrier": "reference-attribute",
+      "refKind": "entity"
+    },
+    {
+      "slot": "ResourceAssignmentExpression.expression",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Import.importType",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Import.location",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Import.namespace",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Definitions.name",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Definitions.targetNamespace",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Definitions.expressionLanguage",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Definitions.typeLanguage",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Definitions.imports",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Definitions.extensions",
+      "carrier": "none"
+    },
+    {
+      "slot": "Definitions.rootElements",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Definitions.diagrams",
+      "carrier": "none"
+    },
+    {
+      "slot": "Definitions.exporter",
+      "carrier": "scalar-attribute"
+    },
+    {
+      "slot": "Definitions.relationships",
+      "carrier": "containment-relation",
+      "declared": true
+    },
+    {
+      "slot": "Definitions.exporterVersion",
+      "carrier": "scalar-attribute"
+    }
+  ]
+}
