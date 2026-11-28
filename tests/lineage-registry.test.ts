@@ -968,4 +968,387 @@ describe("lineage registry (Lot 0.4)", () => {
       "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION@registries.ext_reg.node_type",
     ]);
   });
+
+  it(
+    "verifies Ed25519 signatures over exact signed bytes, canonical base64, active keys and closed wire schema",
+    () => {
+    const ctx = { trustRoot: TRUST_ROOT, clock: fixedClock() };
+    const base = signedMandate({
+      expiresAt: TOMORROW,
+      mandatedRole: "CONDUCTOR",
+      signedWith: (env) => {
+        env.type = "register";
+        env.actor = { ...(env.actor as Loose), mandate: "parent:mandate:0" };
+        env.target = { instance: "track:publisher", role: "CONDUCTOR", scope: "scope:workspace" };
+        env.contractId = "contract:1";
+        env.policyIds = ["policy:a", "policy:b"];
+        env.body = { ...(env.body as Loose), authorityId: "auth:1" };
+      },
+    });
+
+    // Valid delegated PRINCIPAL -> CONDUCTOR mandate verifies and returns deeply frozen mandate projection.
+    const ok = verifySignedH2AMandate(
+      { ...base, lineage: "track", callerProvider: LINEAGE_SOLE_AUTHOR_PROVIDER.track },
+      ctx,
+    );
+    expect(ok).toMatchObject({ ok: true, status: "verified", envelopeDigest: base.envelopeDigest });
+    if (!ok.ok) return;
+    expect(ok.mandate.role).toBe("PRINCIPAL");
+    expect(ok.signerIds).toEqual([PRINCIPAL.keyId]);
+    expect(Object.isFrozen(ok.mandate)).toBe(true);
+    expect(Object.isFrozen(ok.mandate.rights)).toBe(true);
+    expect(Object.isFrozen(ok.mandate.signatures)).toBe(true);
+    expect(Object.isFrozen(ok.mandate.signatures[0])).toBe(true);
+
+    // 1. Separate 1-byte payload tamper (with and without recomputed envelopeDigest, plus optional field tamper).
+    const payloadTampered = tampered(base.wireEnvelope, (copy) => {
+      (copy.body as Loose).scope = "scope:workspacf";
+    });
+    const { signatures: _s, ...tamperedSigningView } = payloadTampered;
+    const recomputedDigest = sha256(jcs(tamperedSigningView));
+    expect(sites(verifySignedH2AMandate({ wireEnvelope: payloadTampered, envelopeDigest: base.envelopeDigest }, ctx)))
+      .toEqual([`${MANDATE}@request.envelopeDigest`]);
+    expect(sites(verifySignedH2AMandate({ wireEnvelope: payloadTampered }, ctx))).toEqual([
+      `${MANDATE}@request.wireEnvelope.signatures[0]`,
+    ]);
+    expect(sites(verifySignedH2AMandate({ wireEnvelope: payloadTampered, envelopeDigest: recomputedDigest }, ctx)))
+      .toEqual([`${MANDATE}@request.wireEnvelope.signatures[0]`]);
+    const optionalTampered = tampered(base.wireEnvelope, (copy) => {
+      copy.contractId = "contract:2";
+    });
+    expect(sites(verifySignedH2AMandate({ wireEnvelope: optionalTampered }, ctx))).toEqual([
+      `${MANDATE}@request.wireEnvelope.signatures[0]`,
+    ]);
+
+    // 2. Separate 1-byte signature tamper & canonical base64 malleability checks.
+    const origSig = base.wireEnvelope.signatures[0]!.value;
+    const rawSig = Buffer.from(origSig, "base64");
+    rawSig[0] = rawSig[0]! ^ 0x01;
+    const sigByteTampered = tampered(base.wireEnvelope, (copy) => {
+      (copy.signatures as Loose[])[0]!.value = rawSig.toString("base64");
+    });
+    expect(sites(verifySignedH2AMandate({ wireEnvelope: sigByteTampered }, ctx))).toEqual([
+      `${MANDATE}@request.wireEnvelope.signatures[0]`,
+    ]);
+
+    // Flip 1 spare padding bit in the 86th base64 char (non-canonical base64 decoding to the exact same 64 bytes).
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const idx85 = alphabet.indexOf(origSig[85]!);
+    const nonCanonicalChar = alphabet[idx85 ^ 0x01]!;
+    const nonCanonicalSig = `${origSig.slice(0, 85)}${nonCanonicalChar}==`;
+    expect(Buffer.from(nonCanonicalSig, "base64").equals(Buffer.from(origSig, "base64"))).toBe(true);
+    const fixedB64UrlSig = `${Buffer.alloc(64, 0xfb).toString("base64url")}==`;
+    expect(fixedB64UrlSig).toMatch(/^[A-Za-z0-9_-]{86}==$/);
+    expect(fixedB64UrlSig).toContain("-");
+    expect(fixedB64UrlSig).toContain("_");
+    const badBase64Vectors: ReadonlyArray<readonly [string, string]> = [
+      ["spare padding bit set", nonCanonicalSig],
+      ["leading/trailing whitespace", ` ${origSig}\n`],
+      ["stripped padding", origSig.slice(0, -2)],
+      ["base64url alphabet", fixedB64UrlSig],
+      ["63-byte base64", Buffer.alloc(63, 1).toString("base64")],
+    ];
+    for (const [label, value] of badBase64Vectors) {
+      const bad = tampered(base.wireEnvelope, (copy) => {
+        (copy.signatures as Loose[])[0]!.value = value;
+      });
+      expect(sites(verifySignedH2AMandate({ wireEnvelope: bad }, ctx)), label).toEqual([
+        `${MANDATE}@request.wireEnvelope.signatures[0].value`,
+      ]);
+    }
+
+    // 3. Separate 1-byte active key tamper, swapped keypair, RSA key, revoked, wrong instance, bad trust entries.
+    const keyAttackRoots: ReadonlyArray<readonly [string, KeyTable]> = [
+      [
+        "1-byte SPKI public key flip",
+        { [PRINCIPAL.keyId]: { publicKeyPem: flipSpkiPublicKeyBit(PRINCIPAL.publicKeyPem) } },
+      ],
+      ["swapped Ed25519 keypair under same keyId", { [PRINCIPAL.keyId]: { publicKeyPem: STRANGER.publicKeyPem } }],
+      ["RSA public key instead of Ed25519", { [PRINCIPAL.keyId]: { publicKeyPem: RSA_PUBLIC_PEM } }],
+      ["corrupted PEM string", { [PRINCIPAL.keyId]: { publicKeyPem: "not-a-pem" } }],
+      ["unknown keyId", {}],
+      ["revoked key", { [PRINCIPAL.keyId]: { publicKeyPem: PRINCIPAL.publicKeyPem, revoked: true } }],
+      ["instance mismatch", { [PRINCIPAL.keyId]: { publicKeyPem: PRINCIPAL.publicKeyPem, instance: "h2a:other" } }],
+      ["non-boolean revoked", { [PRINCIPAL.keyId]: { publicKeyPem: PRINCIPAL.publicKeyPem, revoked: "no" } }],
+      ["non-string instance", { [PRINCIPAL.keyId]: { publicKeyPem: PRINCIPAL.publicKeyPem, instance: 123 } }],
+      ["unknown key on trusted key entry", { [PRINCIPAL.keyId]: { publicKeyPem: PRINCIPAL.publicKeyPem, evil: 1 } }],
+      ["revoked Proxy key entry", { [PRINCIPAL.keyId]: revokedProxy() }],
+    ];
+    for (const [label, table] of keyAttackRoots) {
+      const res = verifySignedH2AMandate(base, { trustRoot: trustRootOf(table), clock: fixedClock() });
+      expect(res.ok, label).toBe(false);
+      expect(sites(res), label).toEqual([`${MANDATE}@request.wireEnvelope.signatures[0]`]);
+    }
+    const throwingTrustRoot = { resolvePublicKey: () => { throw new Error("hsm-offline"); } };
+    expect(sites(verifySignedH2AMandate(base, { trustRoot: throwingTrustRoot, clock: fixedClock() }))).toEqual([
+      `${MANDATE}@request.wireEnvelope.signatures[0]`,
+    ]);
+    // Missing trustRoot fails closed.
+    expect(sites(verifySignedH2AMandate(base, { clock: fixedClock() }))).toEqual([
+      `${MANDATE}@request.wireEnvelope.signatures[0]`,
+    ]);
+
+    // 4. Multi-sig: 2 valid cosigners pass; 1 valid + 1 revoked refuses at signatures[1]; dup signer refuses.
+    const dual = signedMandate({ expiresAt: TOMORROW }, COSIGNER);
+    const dualOk = verifySignedH2AMandate(dual, ctx);
+    expect(dualOk.ok && dualOk.signerIds).toEqual([PRINCIPAL.keyId, COSIGNER.keyId]);
+
+    const dualRevoked = signedMandate({ expiresAt: TOMORROW }, REVOKED);
+    expect(sites(verifySignedH2AMandate(dualRevoked, ctx))).toEqual([`${MANDATE}@request.wireEnvelope.signatures[1]`]);
+
+    const dupSigner = signedMandate({ expiresAt: TOMORROW }, PRINCIPAL);
+    expect(sites(verifySignedH2AMandate(dupSigner, ctx))).toEqual([`${MANDATE}@request.wireEnvelope.signatures[1]`]);
+
+    // 5. Wire closed schema, Spec 6A enums, NFC check, conditions refusal, distinct rights/policyIds, non-empty lists.
+    const schemaRefusals: ReadonlyArray<readonly [string, H2AWireMandateEnvelope, string]> = [
+      [
+        "unknown top key",
+        tampered(base.wireEnvelope, (c) => { c.evilTop = 1; }),
+        `${MANDATE}@request.wireEnvelope.evilTop`,
+      ],
+      [
+        "unknown top undefined",
+        tampered(base.wireEnvelope, (c) => { c.evilTop = undefined; }),
+        `${MANDATE}@request.wireEnvelope.evilTop`,
+      ],
+      [
+        "unknown actor key",
+        tampered(base.wireEnvelope, (c) => { (c.actor as Loose).evil = 1; }),
+        `${MANDATE}@request.wireEnvelope.actor.evil`,
+      ],
+      [
+        "unknown target key",
+        tampered(base.wireEnvelope, (c) => { (c.target as Loose).evil = 1; }),
+        `${MANDATE}@request.wireEnvelope.target.evil`,
+      ],
+      [
+        "unknown body key / conditions",
+        tampered(base.wireEnvelope, (c) => { (c.body as Loose).conditions = { x: 1 }; }),
+        `${MANDATE}@request.wireEnvelope.body.conditions`,
+      ],
+      [
+        "unknown sig key",
+        tampered(base.wireEnvelope, (c) => { (c.signatures as Loose[])[0]!.evil = 1; }),
+        `${MANDATE}@request.wireEnvelope.signatures[0].evil`,
+      ],
+      [
+        "non-spec envelope type",
+        signedMandate({ signedWith: (e) => { e.type = "NOT_A_SPEC_TYPE"; } }).wireEnvelope,
+        `${MANDATE}@request.wireEnvelope.type`,
+      ],
+      [
+        "wrong protocol",
+        signedMandate({ signedWith: (e) => { e.protocol = "other"; } }).wireEnvelope,
+        `${MANDATE}@request.wireEnvelope.protocol`,
+      ],
+      [
+        "wrong version",
+        signedMandate({ signedWith: (e) => { e.version = "0.2"; } }).wireEnvelope,
+        `${MANDATE}@request.wireEnvelope.version`,
+      ],
+      [
+        "wrong artifactKind",
+        signedMandate({ signedWith: (e) => { e.artifactKind = "DECISION"; } }).wireEnvelope,
+        `${MANDATE}@request.wireEnvelope.artifactKind`,
+      ],
+      [
+        "wrong body.kind",
+        signedMandate({ signedWith: (e) => { (e.body as Loose).kind = "DECISION"; } }).wireEnvelope,
+        `${MANDATE}@request.wireEnvelope.body.kind`,
+      ],
+      [
+        "disallowed issuer role",
+        signedMandate({ role: "AGENTS" }).wireEnvelope,
+        `${MANDATE}@request.wireEnvelope.actor.role`,
+      ],
+      [
+        "disallowed body role",
+        signedMandate({ mandatedRole: "UNKNOWN_ROLE" }).wireEnvelope,
+        `${MANDATE}@request.wireEnvelope.body.role`,
+      ],
+      [
+        "bad actor.mandate type",
+        tampered(base.wireEnvelope, (c) => { (c.actor as Loose).mandate = 123; }),
+        `${MANDATE}@request.wireEnvelope.actor.mandate`,
+      ],
+      [
+        "bad target type",
+        tampered(base.wireEnvelope, (c) => { c.target = 123; }),
+        `${MANDATE}@request.wireEnvelope.target`,
+      ],
+      [
+        "bad contractId null",
+        tampered(base.wireEnvelope, (c) => { c.contractId = null; }),
+        `${MANDATE}@request.wireEnvelope.contractId`,
+      ],
+      [
+        "bad policyIds element",
+        tampered(base.wireEnvelope, (c) => { c.policyIds = [123]; }),
+        `${MANDATE}@request.wireEnvelope.policyIds[0]`,
+      ],
+      [
+        "duplicate policyIds",
+        tampered(base.wireEnvelope, (c) => { c.policyIds = ["p1", "p1"]; }),
+        `${MANDATE}@request.wireEnvelope.policyIds[1]`,
+      ],
+      [
+        "bad authorityId",
+        tampered(base.wireEnvelope, (c) => { (c.body as Loose).authorityId = 999; }),
+        `${MANDATE}@request.wireEnvelope.body.authorityId`,
+      ],
+      [
+        "empty rights",
+        signedMandate({ rights: [] }).wireEnvelope,
+        `${MANDATE}@request.wireEnvelope.body.rights`,
+      ],
+      [
+        "duplicate rights",
+        signedMandate({ rights: ["session:write", "session:write"] }).wireEnvelope,
+        `${MANDATE}@request.wireEnvelope.body.rights[1]`,
+      ],
+      [
+        "empty signatures",
+        tampered(base.wireEnvelope, (c) => { c.signatures = []; }),
+        `${MANDATE}@request.wireEnvelope.signatures`,
+      ],
+      [
+        "null signature element",
+        tampered(base.wireEnvelope, (c) => { c.signatures = [null]; }),
+        `${MANDATE}@request.wireEnvelope.signatures[0]`,
+      ],
+      [
+        "wrong sig alg",
+        tampered(base.wireEnvelope, (c) => { (c.signatures as Loose[])[0]!.alg = "none"; }),
+        `${MANDATE}@request.wireEnvelope.signatures[0].alg`,
+      ],
+      [
+        "non-NFC NFD string",
+        signedMandate({ signedWith: (e) => { e.id = "env:e\u0301"; } }).wireEnvelope,
+        `${MANDATE}@request.wireEnvelope.id`,
+      ],
+    ];
+    for (const [label, wireEnvelope, expected] of schemaRefusals) {
+      expect(sites(verifySignedH2AMandate({ wireEnvelope }, ctx)), label).toEqual([expected]);
+    }
+
+    // 6. verifySignedH2AMandate request-level contracts: absent/null/undefined lineage, provider & archi/engram rules.
+    const noExpiry = signedMandate({});
+    expect(verifySignedH2AMandate(noExpiry, { trustRoot: TRUST_ROOT }).ok).toBe(true);
+    expect(sites(verifySignedH2AMandate({ ...noExpiry, lineage: undefined }, { trustRoot: TRUST_ROOT }))).toEqual([]);
+    expect(sites(verifySignedH2AMandate({ ...noExpiry, lineage: null }, ctx))).toEqual([`${IDENTITY}@request.lineage`]);
+    expect(sites(verifySignedH2AMandate({ ...noExpiry, callerProvider: "sentropic.track" }, ctx))).toEqual([
+      `${SYNTAX}@request.callerProvider`,
+    ]);
+    expect(sites(verifySignedH2AMandate({ envelopeDigest: base.envelopeDigest }, ctx))).toEqual([
+      `${MANDATE}@request.envelopeDigest`,
+    ]);
+    expect(sites(verifySignedH2AMandate({}, ctx))).toEqual([`${MANDATE}@request.wireEnvelope`]);
+    expect(sites(verifySignedH2AMandate({ writerMandateId: "m1" }, ctx))).toEqual([
+      `${MANDATE}@request.writerMandateId`,
+    ]);
+    expect(sites(verifySignedH2AMandate({ writerMandate: {} }, ctx))).toEqual([`${MANDATE}@request.writerMandate`]);
+    expect(sites(verifySignedH2AMandate({ ...base, lineage: "archi", callerProvider: "engram" }, ctx))).toEqual([
+      `${SOLE_AUTHOR}@request.wireEnvelope`,
+    ]);
+    expect(sites(verifySignedH2AMandate({ ...base, lineage: "engram", callerProvider: "engram" }, ctx))).toEqual([
+      `${SOLE_AUTHOR}@request.wireEnvelope`,
+    ]);
+    expect(sites(verifySignedH2AMandate({ ...base, lineage: "track", callerProvider: "sentropic.h2a" }, ctx))).toEqual([
+      `${SOLE_AUTHOR}@request.callerProvider`,
+    ]);
+    expect(sites(verifySignedH2AMandate({ ...base, lineage: "track" }, ctx))).toEqual([
+      `${SOLE_AUTHOR}@request.callerProvider`,
+    ]);
+  });
+
+  it("reads time only from injected clock once per operation, never Date.now, with strict ISO 8601 UTC", async () => {
+    // Prove neither lot code nor Lot 0.2 validateAuth ever touches Date.now (closes R3 B-1 CI time-bomb).
+    const dateNowSpy = vi.spyOn(Date, "now").mockImplementation(() => {
+      throw new Error("wall-clock Date.now must never be called");
+    });
+
+    const pastClock = "2020-01-01T00:00:00.000Z";
+    const pastExpiry = "2020-06-01T00:00:00.000Z";
+    const pastMandate = signedMandate({
+      expiresAt: pastExpiry,
+      signedWith: (env) => { env.createdAt = pastClock; },
+    });
+
+    // Counting clock proves clock.now() is invoked exactly once per track registration (no TOCTOU double-read).
+    let clockReads = 0;
+    const singleReadClock = {
+      now: () => {
+        clockReads += 1;
+        return clockReads === 1 ? pastClock : "2020-12-31T23:59:59.999Z";
+      },
+    };
+    const store = await opened({ clock: singleReadClock });
+    const reg = await store.registerTemplateVersion(trackRequest(trackTemplate(), pastMandate));
+    expect(reg.status).toBe("accepted");
+    expect(clockReads).toBe(1);
+    expect(dateNowSpy).not.toHaveBeenCalled();
+    if (reg.status === "accepted") {
+      expect(reg.record.registeredAtIso).toBe(pastClock);
+    }
+
+    // verifySignedH2AMandate also never calls Date.now and reads clock once on expiring mandates.
+    let mandateClockReads = 0;
+    const mandateOk = verifySignedH2AMandate(pastMandate, {
+      trustRoot: TRUST_ROOT,
+      clock: { now: () => (++mandateClockReads, pastClock) },
+    });
+    expect(mandateOk.ok).toBe(true);
+    expect(mandateClockReads).toBe(1);
+    expect(dateNowSpy).not.toHaveBeenCalled();
+
+    // Missing clock refuses registration and refuses expiring mandate verification.
+    const noClockStore = await opened({ clock: undefined });
+    expect(sites(await noClockStore.registerTemplateVersion(trackRequest()))).toEqual([`${SYNTAX}@options.clock`]);
+    expect(sites(verifySignedH2AMandate(TRACK_MANDATE, { trustRoot: TRUST_ROOT }))).toEqual([
+      `${SYNTAX}@context.clock`,
+    ]);
+
+    // Strict ISO 8601 UTC format rejects permissive V8 Date.parse inputs, non-strings, out-of-range numbers, overflows.
+    const badTimestamps: readonly unknown[] = [
+      "2024-03-01",
+      "2024-03-01T12:00:00Z",
+      "2024-03-01T12:00:00.000+00:00",
+      "2024-02-30T00:00:00.000Z",
+      "2024-03-01T24:00:00.000Z",
+      "+010000-01-01T00:00:00.000Z",
+      "-000001-01-01T00:00:00.000Z",
+      "garbage 1",
+      "foo 2026",
+      "-12345",
+      "+12345",
+      12345,
+      8_640_000_000_000_001,
+      1e20,
+      -1e20,
+      null,
+      undefined,
+    ];
+    for (const bad of badTimestamps) {
+      const badClockStore = await opened({ clock: { now: () => bad } });
+      expect(sites(await badClockStore.registerTemplateVersion(trackRequest())), String(bad)).toEqual([
+        `${SYNTAX}@options.clock.now`,
+      ]);
+      const badCreatedAt = tampered(TRACK_MANDATE.wireEnvelope, (c) => { c.createdAt = bad; });
+      expect(
+        sites(verifySignedH2AMandate({ wireEnvelope: badCreatedAt }, { trustRoot: TRUST_ROOT, clock: fixedClock() })),
+        `createdAt=${String(bad)}`,
+      ).toEqual([`${MANDATE}@request.wireEnvelope.createdAt`]);
+      if (bad !== undefined) {
+        const badExpiresAt = tampered(TRACK_MANDATE.wireEnvelope, (c) => { (c.body as Loose).expiresAt = bad; });
+        expect(
+          sites(verifySignedH2AMandate({ wireEnvelope: badExpiresAt }, { trustRoot: TRUST_ROOT, clock: fixedClock() })),
+          `expiresAt=${String(bad)}`,
+        ).toEqual([`${MANDATE}@request.wireEnvelope.body.expiresAt`]);
+      }
+    }
+    const throwingClockStore = await opened({ clock: { now: () => { throw new Error("clock-broken"); } } });
+    expect(sites(await throwingClockStore.registerTemplateVersion(trackRequest()))).toEqual([
+      `${SYNTAX}@options.clock.now`,
+    ]);
+  });
 });
