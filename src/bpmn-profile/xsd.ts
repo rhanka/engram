@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SCALAR_TYPES, flattenTypeSlots, isSubtypeOf,
+import { SCALAR_TYPES, flattenTypeSlots, createSubtypeLookup,
   type BpmnDescriptor, type ExcludedSlotsTable, type TiersTable } from "./descriptor.js";
 import { OMG_BPMN_VENDOR_DIR } from "./pins.js";
 type Dict = Record<string, string>;
@@ -50,6 +50,7 @@ function flattenXsd(s: OmgSchema, n: string): { attrs: Dict[]; elems: Dict[]; mi
 }
 /** Derives the 50 required slots and 2 exclusive choice groups from the OMG schema (§4.2). */
 export function deriveRequiredAndChoices(schema: OmgSchema, desc: BpmnDescriptor, tiers: TiersTable) {
+  const isSubtype = createSubtypeLookup(desc);
   const coreSet = new Set(tiers.core), usable = [...tiers.core, ...tiers.extended], els = schema.elements;
   const match = (dn: string, xn: string) => (desc.types.find((t) => t.name === dn)?.properties ?? []).find((p) =>
     p.name === xn || p.name === `${xn}s` || (p.isMany && p.type === els.get(xn)?.attrs["type"]?.slice(1)))?.name ?? xn;
@@ -59,7 +60,7 @@ export function deriveRequiredAndChoices(schema: OmgSchema, desc: BpmnDescriptor
   const col = (dn: string, n: XsdNode): string[] => n.tag === "xsd:element" ? [match(dn, aid(n.attrs))]
     : n.tag === "xsd:sequence" ? n.children.flatMap((c) => col(dn, c)) : [];
   for (const [ctName, ct] of schema.complexTypes) {
-    const dn = ctName.slice(1), sub = usable.filter((u) => isSubtypeOf(desc, u, dn)),
+    const dn = ctName.slice(1), sub = usable.filter((u) => isSubtype(u, dn)),
       tg = !sub.length ? "out" : sub.some((u) => coreSet.has(u)) ? "core" : "extended";
     const add = (xsdName: string, kind: "attribute" | "element", minOccurs: number, location: string) => reqs.push({
       slotId: `${dn}.${match(dn, xsdName)}`, xsdName, kind, minOccurs, tierGroup: tg, usable: tg !== "out", location });
@@ -78,16 +79,17 @@ export function deriveRequiredAndChoices(schema: OmgSchema, desc: BpmnDescriptor
 /** Derives W-2 slot-named slots, W-4 child order, and X-6 schema carriers in one pass. */
 export function deriveSchemaTables(schema: OmgSchema, desc: BpmnDescriptor,
   tiers: TiersTable, excluded: ExcludedSlotsTable) {
+  const isSubtype = createSubtypeLookup(desc);
   type C = "attribute" | "containment" | "element" | "body" | "none";
   const outSet = new Set(tiers.out), enums = new Set(desc.enumerations.map((e) => e.name)),
     concrete = desc.types.filter((t) => !t.isAbstract), excl = new Set([
       ...excluded.global.map((e) => e.slot), ...excluded.perType.map((e) => `${e.type}|${e.slot}`)]);
-  const findPos = (elems: Dict[], st: string): number => concrete.filter((c) => isSubtypeOf(desc, c.name, st))
+  const findPos = (elems: Dict[], st: string): number => concrete.filter((c) => isSubtype(c.name, st))
     .flatMap((u) => schema.typeToElements.get(`t${u.name}`) ?? []).reduce((a, en) => a >= 0 ? a : elems.findIndex(
       (e) => e["ref"] && (e["ref"] === en || schema.subGroups.get(e["ref"])?.has(en))), -1);
   const cells: { type: string; slot: string; raw: C; active: C; status: "usable" | "excluded" | "out" }[] = [],
     byType: Record<string, string[]> = {}, invMap = new Map<string, string[]>(),
-    cont = new Map<string, { name: string; type: string; ser?: string; m: number }>();
+    cont = new Map<string, { name: string; type: string; ser: string | undefined; m: number }>();
   for (const t of concrete) {
     const xsd = flattenXsd(schema, `t${t.name}`), isOut = outSet.has(t.name),
       posList: { name: string; id: string; g10: number; pos: number }[] = [];

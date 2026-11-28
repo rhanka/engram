@@ -23,10 +23,26 @@ const PORT_TYPES = new Set(["DataInput", "DataOutput"]);
 export function loadBpmnDescriptor(vendorDir: string = BPMN_MODDLE_VENDOR_DIR): BpmnDescriptor {
   return JSON.parse(readFileSync(join(vendorDir, "resources/bpmn/json/bpmn.json"), "utf8")) as BpmnDescriptor;
 }
+/** Indexes ancestry for one descriptor read or generation. Each reachable type is expanded once per subtype. */
+export function createSubtypeLookup(desc: BpmnDescriptor) {
+  const parents = new Map(desc.types.map((t) => [t.name, t.superClass]));
+  const ancestry = new Map<string, Set<string>>();
+  return (sub: string, sup: string): boolean => {
+    let reached = ancestry.get(sub);
+    if (!reached) {
+      reached = new Set([sub]);
+      // Set iteration visits parents added during the walk and skips shared ancestors.
+      for (const name of reached) {
+        for (const parent of parents.get(name) ?? []) reached.add(parent);
+      }
+      ancestry.set(sub, reached);
+    }
+    return reached.has(sup);
+  };
+}
 /** Returns true when `sub` equals or inherits from `sup` in `descriptor`. */
 export function isSubtypeOf(desc: BpmnDescriptor, sub: string, sup: string): boolean {
-  return sub === sup || (desc.types.find((t) => t.name === sub)?.superClass ?? [])
-    .some((p) => isSubtypeOf(desc, p, sup));
+  return createSubtypeLookup(desc)(sub, sup);
 }
 /** Flattens slots of `typeName` per G-9 (`replaces`) and G-10 (`superClass` depth-first). */
 export function flattenTypeSlots(desc: BpmnDescriptor, typeName: string): FlattenedSlot[] {
@@ -87,6 +103,7 @@ export function deriveClasses(desc: BpmnDescriptor, tiers: TiersTable) {
 /** Derives §3.11 carriers over all 318 own properties. */
 export function deriveSlotCarriers(desc: BpmnDescriptor, tiers: TiersTable,
   excl: ExcludedSlotsTable, ct: ReturnType<typeof deriveClasses>) {
+  const isSubtype = createSubtypeLookup(desc);
   const outSet = new Set(tiers.out), exclSet = new Set(excl.global.map((e) => e.slot)),
     enums = new Set(desc.enumerations.map((e) => e.name)), usable = desc.types.filter(
       (t) => !t.isAbstract && !outSet.has(t.name)), classOf = new Map<string, TypeClass>();
@@ -103,10 +120,10 @@ export function deriveSlotCarriers(desc: BpmnDescriptor, tiers: TiersTable,
     if (SCALAR_TYPES.has(p.type) || enums.has(p.type)) return { slot, carrier: "scalar-attribute" };
     const hasH = usable.some((u) => flattenTypeSlots(desc, u.name)
       .some((s) => s.declaringType === t.name && s.name === p.name));
-    if (!p.isReference) { const declared = hasH && usable.some((u) => isSubtypeOf(desc, u.name, p.type));
+    if (!p.isReference) { const declared = hasH && usable.some((u) => isSubtype(u.name, p.type));
       cont[declared ? "declared" : "unused"]++; return { slot, carrier: "containment-relation", declared }; }
     const kinds = p.type === "Element" ? ["entity", "port", "relation"] : [...new Set(usable
-      .filter((u) => isSubtypeOf(desc, u.name, p.type)).map((u) => kindOf(classOf.get(u.name)!)))];
+      .filter((u) => isSubtype(u.name, p.type)).map((u) => kindOf(classOf.get(u.name)!)))];
     if (classOf.get(t.name) === "K-3" && (p.name === "sourceRef" || p.name === "targetRef") && kinds.length)
       return { slot, carrier: "endpoint" };
     if (kinds.length === 1) { refKinds[kinds[0] as keyof typeof refKinds]++;
