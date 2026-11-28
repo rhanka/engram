@@ -46,19 +46,21 @@ export function generateProfile(desc: BpmnDescriptor, tables: BpmnProfileTables,
     return mkRole(role, targets, targets.includes("entity")
       ? (ent.length === allEnt.length ? [qname(declType)] : ent.map((u) => qname(u.name))) : undefined);
   };
-  const toAttr = (declType: string, p: DescriptorProperty): AttributeSchema | undefined => {
+  const skipSlot = (owner: string, p: DescriptorProperty) => p.isVirtual || p.isId
+    || exclGlobal.has(`${owner}.${p.name}`)
+    || (owner === "FlowNode" && (p.name === "incoming" || p.name === "outgoing"));
+  const isK3Endpoint = (holder: string, name: string) =>
+    classOf.get(holder) === "K-3" && (name === "sourceRef" || name === "targetRef");
+  const toAttr = (declType: string, p: DescriptorProperty, holder = declType): AttributeSchema | undefined => {
     const slot = `${declType}.${p.name}`;
-    if (p.isVirtual || p.isId || exclGlobal.has(slot)
-      || (declType === "FlowNode" && (p.name === "incoming" || p.name === "outgoing"))) return undefined;
+    if (skipSlot(declType, p) || isK3Endpoint(holder, p.name)) return undefined;
     const req = reqSet.has(slot) ? { required: true as const } : {};
     const scalar = SCALAR_ATTR.get(p.type);
     if (scalar) return { name: p.name, kind: scalar, ...req };
     if (p.type === "Integer") return { name: p.name, kind: "quantity", units: ["unit"], integer: true, ...req };
     const enumVals = enumMap.get(p.type);
     if (enumVals) return { name: p.name, kind: "enum", values: enumVals, ...req };
-    if (!p.isReference || (classOf.get(declType) === "K-3" && (p.name === "sourceRef" || p.name === "targetRef"))) {
-      return undefined;
-    }
+    if (!p.isReference) return undefined;
     const sub = usableSub(p.type);
     const kinds = kindsOf(sub);
     if (kinds.length !== 1) return undefined;
@@ -82,13 +84,13 @@ export function generateProfile(desc: BpmnDescriptor, tables: BpmnProfileTables,
     const cls = classOf.get(t.name);
     if (cls === "K-2" || cls === "K-3") {
       const flat = flattenTypeSlots(desc, t.name);
-      const attrs = flat.flatMap((s) => toAttr(s.declaringType, s) ?? []);
+      const attrs = flat.flatMap((s) => toAttr(s.declaringType, s, t.name) ?? []);
       if (cls === "K-2") {
         const dir = PORT_DIRS.get(t.name) ?? failProfile("UNKNOWN_PORT_DIRECTION", `no direction for ${t.name}`);
         portTypes.push({ id: qname(t.name), label: t.name, directions: [dir], attributes: attrs });
       } else {
         const isEnd = (s: (typeof flat)[number], endName: string) => s.name === endName && s.isReference
-          && !s.isMany && !s.isVirtual && !exclGlobal.has(`${s.declaringType}.${s.name}`);
+          && !s.isMany && !skipSlot(s.declaringType, s);
         const src = flat.find((s) => isEnd(s, "sourceRef"));
         const tgt = flat.find((s) => isEnd(s, "targetRef"));
         if (!src || !tgt) failProfile("MISSING_K3_ENDPOINT", `${t.name} requires sourceRef and targetRef`);
@@ -107,9 +109,8 @@ export function generateProfile(desc: BpmnDescriptor, tables: BpmnProfileTables,
     }
     for (const p of t.properties ?? []) {
       const slot = `${t.name}.${p.name}`;
-      if (p.isVirtual || exclGlobal.has(slot)) continue;
-      if (cls === "K-3" && (p.name === "sourceRef" || p.name === "targetRef")) continue;
-      const allHolders = usable.filter((u) =>
+      if (skipSlot(t.name, p)) continue;
+      const allHolders = usable.filter((u) => !isK3Endpoint(u.name, p.name) &&
         flattenTypeSlots(desc, u.name).some((s) => s.declaringType === t.name && s.name === p.name));
       const targets = allHolders.length ? kindsOf(usableSub(p.type)) : [];
       if (!targets.length || (p.isReference && targets.length === 1)) continue;

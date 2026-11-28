@@ -52,4 +52,76 @@ describe("BPMN inheritance and slot carriers", () => {
     expect(isSubtypeOf(desc, "Leaf", "Root")).toBe(false);
     expect(isSubtypeOf(desc, "Leaf", "Other")).toBe(true);
   });
+
+  it("omits record keys and both derived FlowNode slots even for targets of several kinds", () => {
+    const profile = generateProfile(...inputs([
+      { name: "FlowNode", properties: [
+        { name: "id", type: "FlowNode", isId: true },
+        { name: "incoming", type: "Element", isReference: true, isMany: true },
+        { name: "outgoing", type: "Element", isReference: true, isMany: true },
+      ] },
+      { name: "DataInput" },
+      { name: "Other", properties: [{ name: "incoming", type: "Element", isReference: true }] },
+    ], [], ["DataInput"]));
+    expect(profile.entityTypes[0]?.attributes).toStrictEqual([]);
+    expect(profile.relationTypes.map((relation) => relation.id)).toStrictEqual(["p:Other.incoming"]);
+    expect(profile.constraints).toStrictEqual([]);
+    expect(validateProfile(profile, "scoped-constraints@1")).toStrictEqual([]);
+  });
+
+  it("carries inherited K-3 endpoints only as roles while preserving ordinary entity references", () => {
+    const profile = generateProfile(...inputs([
+      { name: "Node" },
+      { name: "Connection", isAbstract: true, properties: [
+        { name: "sourceRef", type: "Node", isReference: true },
+        { name: "targetRef", type: "Node", isReference: true },
+        { name: "label", type: "String" },
+      ] },
+      { name: "Link", superClass: ["Connection"], properties: [{ name: "enabled", type: "Boolean" }] },
+      { name: "EntityConnection", superClass: ["Connection"] },
+    ], ["Link"]));
+    expect(profile.relationTypes).toStrictEqual([{
+      id: "p:Link", label: "Link", direction: "directed",
+      roles: [
+        { role: "source", cardinality: { min: 1, max: 1 }, targets: ["entity"], entityTypes: ["p:Node"] },
+        { role: "target", cardinality: { min: 1, max: 1 }, targets: ["entity"], entityTypes: ["p:Node"] },
+      ],
+      attributes: [{ name: "label", kind: "text" }, { name: "enabled", kind: "boolean" }],
+    }]);
+    expect(profile.entityTypes.find((type) => type.id === "p:Connection")?.attributes).toStrictEqual([
+      { name: "sourceRef", kind: "reference", refKind: "entity", targetTypes: ["p:Node"] },
+      { name: "targetRef", kind: "reference", refKind: "entity", targetTypes: ["p:Node"] },
+      { name: "label", kind: "text" },
+    ]);
+    expect(validateProfile(profile, "scoped-constraints@1")).toStrictEqual([]);
+  });
+
+  it("restricts a multi-kind endpoint slot relation to holders that use it as a reference", () => {
+    const profile = generateProfile(...inputs([
+      { name: "Node" },
+      { name: "Connection", isAbstract: true, properties: [
+        { name: "sourceRef", type: "Element", isReference: true },
+        { name: "targetRef", type: "Node", isReference: true },
+      ] },
+      { name: "Link", superClass: ["Connection"] },
+      { name: "EntityConnection", superClass: ["Connection"] },
+    ], ["Link"]));
+    expect(profile.relationTypes.map((relation) => relation.id)).toStrictEqual(["p:Link", "p:Connection.sourceRef"]);
+    expect(profile.relationTypes[1]?.roles).toStrictEqual([
+      { role: "holder", cardinality: { min: 1, max: 1 }, targets: ["entity"], entityTypes: ["p:Connection"] },
+      { role: "referent", cardinality: { min: 1, max: 1 }, targets: ["entity", "relation"] },
+    ]);
+    expect(validateProfile(profile, "scoped-constraints@1")).toStrictEqual([]);
+  });
+
+  it("refuses duplicate own names before filtering virtual or excluded slots", () => {
+    const [desc, tables] = inputs([{ name: "Node", properties: [
+      { name: "name", type: "String" }, { name: "name", type: "Boolean", isVirtual: true },
+    ] }]);
+    for (const global of [[], [{ slot: "Node.name" }]]) {
+      const generate = () => generateProfile(desc, { ...tables, excluded: { global, perType: [] } });
+      expect(generate).toThrowError(BpmnProfileGenerationError);
+      expect(generate).toThrowError(/^INVALID_DESCRIPTOR: duplicate property Node\.name$/);
+    }
+  });
 });

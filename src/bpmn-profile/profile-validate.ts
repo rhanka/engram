@@ -108,12 +108,15 @@ export function prepareProfileInputs(desc: BpmnDescriptor, tables: BpmnProfileTa
         failProfile("INVALID_SUPERTYPE_CLASS", `${t.name} inherits from K-2/K-3 ${sup}`);
       }
     }
+    const propertyNames = new Set<string>();
     for (const p of t.properties ?? []) {
       if (!p || typeof p.name !== "string" || !p.name
         || ![p.isMany, p.isReference, p.isVirtual, p.isId].every(optBool)) {
         failProfile("INVALID_DESCRIPTOR", `malformed property on ${t.name}`);
       }
       const slot = `${t.name}.${p.name}`;
+      if (propertyNames.has(p.name)) failProfile("INVALID_DESCRIPTOR", `duplicate property ${slot}`);
+      propertyNames.add(p.name);
       ownSlots.add(slot);
       if (p.isVirtual || exclGlobal.has(slot)) continue;
       if (p.type === "Real") failProfile("UNSUPPORTED_SCALAR_TYPE", `Real on ${slot}`);
