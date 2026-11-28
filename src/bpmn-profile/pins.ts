@@ -14,6 +14,7 @@ export const BPMN_MODDLE_VENDOR_DIR = resolve(
 /** Recorded SHA-256 digests of the vendored bpmn-moddle 10.3.1 files (spec §2.2). */
 export const BPMN_LICENSE_SHA256 =
   "3082b548bd9c98364ebbed1cbd40bfe1721c7edf2376f26f25fb06c729cc077a" as const;
+export const BPMN_MODDLE_PINS_SHA256 = "bc313b94cb2ce7587e676831800d68014742469fe4fbb28335b39ac8f2a6216f" as const;
 
 export const BPMN_RESOURCE_SHA256 = {
   "resources/bpmn/json/bpmn.json":
@@ -46,8 +47,10 @@ export interface VendoredFilePin {
 
 export const BPMN_VENDORED_FILES: readonly VendoredFilePin[] = [
   { path: "LICENSE", bytes: 1087, sha256: BPMN_LICENSE_SHA256 },
-  { path: "resources/bpmn/json/bpmn.json", bytes: 60407, sha256: BPMN_RESOURCE_SHA256["resources/bpmn/json/bpmn.json"] },
-  { path: "resources/bpmn/json/bpmndi.json", bytes: 4077, sha256: BPMN_RESOURCE_SHA256["resources/bpmn/json/bpmndi.json"] },
+  { path: "resources/bpmn/json/bpmn.json", bytes: 60407,
+    sha256: BPMN_RESOURCE_SHA256["resources/bpmn/json/bpmn.json"] },
+  { path: "resources/bpmn/json/bpmndi.json", bytes: 4077,
+    sha256: BPMN_RESOURCE_SHA256["resources/bpmn/json/bpmndi.json"] },
   { path: "resources/bpmn/json/dc.json", bytes: 1774, sha256: BPMN_RESOURCE_SHA256["resources/bpmn/json/dc.json"] },
   { path: "resources/bpmn/json/di.json", bytes: 4866, sha256: BPMN_RESOURCE_SHA256["resources/bpmn/json/di.json"] },
 ] as const;
@@ -67,36 +70,32 @@ export function computeResourcesDigest(entries: readonly Pick<VendoredFilePin, "
   return sha256Hex(canonicalBytes(sorted));
 }
 
+function checkManifest(dir: string, expected: readonly VendoredFilePin[], pinsSha: string) {
+  const mismatches: string[] = [], files: VendoredFilePin[] = [];
+  for (const exp of expected) try {
+    const buf = readFileSync(join(dir, exp.path)), sha256 = createHash("sha256").update(buf).digest("hex");
+    files.push({ path: exp.path, bytes: buf.byteLength, sha256 });
+    if (buf.byteLength !== exp.bytes) mismatches.push(`bytes-mismatch:${exp.path}`);
+    if (sha256 !== exp.sha256) mismatches.push(`sha256-mismatch:${exp.path}`);
+  } catch { mismatches.push(`missing-file:${exp.path}`); }
+  let manifest: Record<string, unknown> | null = null;
+  try {
+    const buf = readFileSync(join(dir, "PINS.json"));
+    if (createHash("sha256").update(buf).digest("hex") !== pinsSha) mismatches.push("pins-json-sha256-mismatch");
+    manifest = JSON.parse(buf.toString("utf8")) as Record<string, unknown>;
+  } catch { mismatches.push("pins-json-invalid"); }
+  return { files, mismatches, manifest };
+}
+
 /** Verifies vendored file bytes, PINS.json, and `resourcesDigest` against the §2.2 pins. */
 export function verifyVendoredPins(vendorDir: string = BPMN_MODDLE_VENDOR_DIR): PinVerificationResult {
-  const mismatches: string[] = [];
-  const files: VendoredFilePin[] = [];
-  for (const expected of BPMN_VENDORED_FILES) {
-    try {
-      const buf = readFileSync(join(vendorDir, expected.path));
-      const sha256 = createHash("sha256").update(buf).digest("hex");
-      files.push({ path: expected.path, bytes: buf.byteLength, sha256 });
-      if (buf.byteLength !== expected.bytes) mismatches.push(`bytes-mismatch:${expected.path}`);
-      if (sha256 !== expected.sha256) mismatches.push(`sha256-mismatch:${expected.path}`);
-    } catch {
-      mismatches.push(`missing-file:${expected.path}`);
-    }
-  }
-  const resourceEntries = files.filter((entry) => entry.path.startsWith("resources/"));
-  const actualDigest = computeResourcesDigest(resourceEntries);
+  const { files, mismatches, manifest } = checkManifest(vendorDir, BPMN_VENDORED_FILES, BPMN_MODDLE_PINS_SHA256);
+  const actualDigest = computeResourcesDigest(files.filter((entry) => entry.path.startsWith("resources/")));
   if (actualDigest !== RESOURCES_DIGEST) mismatches.push("resources-digest-mismatch");
-  try {
-    const manifest = JSON.parse(readFileSync(join(vendorDir, "PINS.json"), "utf8")) as Record<string, unknown>;
-    if (
-      manifest["package"] !== "bpmn-moddle" ||
-      manifest["version"] !== BPMN_MODDLE_VERSION ||
-      manifest["resourcesDigest"] !== RESOURCES_DIGEST ||
-      canonicalBytes(manifest["files"]) !== canonicalBytes(BPMN_VENDORED_FILES)
-    ) {
-      mismatches.push("pins-json-mismatch");
-    }
-  } catch {
-    mismatches.push("pins-json-invalid");
+  if (manifest && (manifest["package"] !== "bpmn-moddle" || manifest["version"] !== BPMN_MODDLE_VERSION
+      || manifest["license"] !== "MIT" || manifest["resourcesDigest"] !== RESOURCES_DIGEST
+      || canonicalBytes(manifest["files"]) !== canonicalBytes(BPMN_VENDORED_FILES))) {
+    mismatches.push("pins-json-mismatch");
   }
   return { ok: mismatches.length === 0, mismatches, resourcesDigest: actualDigest, files };
 }
