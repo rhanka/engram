@@ -12,6 +12,19 @@ import {
   validateRawSessionEventEnvelope,
   validateSessionExtractionProposalBatch,
 } from "@sentropic/engram/session-front-contracts";
+import * as rootNamespace from "@sentropic/engram";
+import * as lineageRegistryNamespace from "@sentropic/engram/lineage-registry";
+import {
+  ARCHI_V1_BOOTSTRAP_KEY,
+  ARCHI_V1_BOOTSTRAP_RECORD,
+  LINEAGE_REGISTRATION_RIGHTS,
+  LINEAGE_REGISTRY_PORT_VERSION,
+  LINEAGE_SOLE_AUTHOR_PROVIDER,
+  createInMemoryLineageRegistryStorage,
+  createLineageRegistryStore,
+  openLineageRegistryStore,
+  verifySignedH2AMandate,
+} from "@sentropic/engram/lineage-registry";
 
 for (const [name, value] of Object.entries({
   classifyRouteFailure,
@@ -80,3 +93,119 @@ if (declaration.includes("$1")) {
 }
 
 console.log("session-front-contracts declarations verified");
+
+for (const [name, value] of Object.entries({
+  createInMemoryLineageRegistryStorage,
+  createLineageRegistryStore,
+  openLineageRegistryStore,
+  verifySignedH2AMandate,
+})) {
+  if (typeof value !== "function") {
+    throw new Error(`Missing ESM lineage-registry export: ${name}`);
+  }
+}
+const EXPECTED_LINEAGE_EXPORTS = [
+  "ARCHI_V1_BOOTSTRAP_KEY",
+  "ARCHI_V1_BOOTSTRAP_RECORD",
+  "LINEAGE_REGISTRATION_RIGHTS",
+  "LINEAGE_REGISTRY_PORT_VERSION",
+  "LINEAGE_SOLE_AUTHOR_PROVIDER",
+  "createInMemoryLineageRegistryStorage",
+  "createLineageRegistryStore",
+  "openLineageRegistryStore",
+  "verifySignedH2AMandate",
+];
+const actualLineageExports = Object.keys(lineageRegistryNamespace).sort();
+if (JSON.stringify(actualLineageExports) !== JSON.stringify(EXPECTED_LINEAGE_EXPORTS)) {
+  throw new Error(`Unexpected lineage-registry exports: ${actualLineageExports.join(", ")}`);
+}
+const FORBIDDEN_INTERNAL_EXPORTS = [
+  "admitMandateCheck",
+  "admitOptions",
+  "admitRegistration",
+  "admitRow",
+  "admitStoredRow",
+  "brandsAreRequired",
+  "executeRegisterTemplateVersion",
+  "verifyAdmittedMandate",
+];
+const FORBIDDEN_INTERNAL_TYPES = [
+  "Admitted",
+  "AdmittedStoredRow",
+  "ReadData",
+  "SignedEnvelope",
+];
+for (const internalName of [...FORBIDDEN_INTERNAL_EXPORTS, "hydrate", "persist"]) {
+  if (internalName in lineageRegistryNamespace || internalName in rootNamespace) {
+    throw new Error(`Internal symbol ${internalName} leaked onto packed runtime surface`);
+  }
+}
+if (ARCHI_V1_BOOTSTRAP_KEY.templateId !== "archi" || ARCHI_V1_BOOTSTRAP_KEY.templateVersion !== "1.0.0") {
+  throw new Error("lineage-registry bootstrap key differs from contract");
+}
+if (ARCHI_V1_BOOTSTRAP_RECORD.locked !== true || LINEAGE_REGISTRY_PORT_VERSION !== "engram.lineage-registry/v1") {
+  throw new Error("lineage-registry bootstrap record or port version differs from contract");
+}
+if (
+  LINEAGE_SOLE_AUTHOR_PROVIDER.track !== "sentropic.track" ||
+  LINEAGE_REGISTRATION_RIGHTS.h2a !== "engram:register-template:h2a"
+) {
+  throw new Error("lineage-registry author provider or rights constants differ from contract");
+}
+const openedRegistry = await openLineageRegistryStore();
+if (!openedRegistry.ok) {
+  throw new Error("lineage-registry failed to bootstrap archi@1");
+}
+const bootstrappedArchi1 = await openedRegistry.store.resolveTemplateVersion(ARCHI_V1_BOOTSTRAP_KEY);
+if (!bootstrappedArchi1.ok || bootstrappedArchi1.record.locked !== true) {
+  throw new Error("lineage-registry archi@1 bootstrap lock check failed");
+}
+
+function readDeclarationClosure(entryRel) {
+  const seen = new Set();
+  const queue = [new URL(entryRel, installedRoot)];
+  let combined = "";
+  while (queue.length > 0) {
+    const target = queue.pop();
+    if (seen.has(target.href)) continue;
+    seen.add(target.href);
+    const text = readFileSync(target, "utf8");
+    if (text.includes("$1")) {
+      throw new Error(`Installed ${target.pathname} carries $1 alias drift`);
+    }
+    combined += `\n${text}`;
+    for (const m of text.matchAll(/from\s+["'](\.[^"']+)["']/g)) {
+      const rel = m[1].endsWith(".js") ? m[1].replace(/\.js$/, ".d.ts") : `${m[1]}.d.ts`;
+      queue.push(new URL(rel, target));
+    }
+  }
+  return combined;
+}
+
+const lineageDecl = readDeclarationClosure("dist/lineage-registry.d.ts");
+const rootDecl = readDeclarationClosure("dist/index.d.ts");
+for (const name of [
+  "ARCHI_V1_BOOTSTRAP_KEY",
+  "ARCHI_V1_BOOTSTRAP_RECORD",
+  "LINEAGE_REGISTRATION_RIGHTS",
+  "LINEAGE_REGISTRY_PORT_VERSION",
+  "LINEAGE_SOLE_AUTHOR_PROVIDER",
+  "createInMemoryLineageRegistryStorage",
+  "createLineageRegistryStore",
+  "openLineageRegistryStore",
+  "verifySignedH2AMandate",
+  "LineageRegistryStore",
+  "H2AMandateTrustRootPort",
+]) {
+  if (!lineageDecl.includes(name)) {
+    throw new Error(`Installed lineage-registry declarations miss ${name}`);
+  }
+}
+for (const internalName of [...FORBIDDEN_INTERNAL_EXPORTS, ...FORBIDDEN_INTERNAL_TYPES]) {
+  const pattern = new RegExp(`\\b${internalName}\\b`);
+  if (pattern.test(lineageDecl) || pattern.test(rootDecl)) {
+    throw new Error(`Installed declarations leaked internal symbol ${internalName}`);
+  }
+}
+
+console.log("ESM lineage-registry runtime exports and declarations verified");
