@@ -91,7 +91,9 @@ describe("shared provenance registry (L4)", () => {
     const manifest = JSON.parse(readFileSync(join(root, "candidate-manifest.json"), "utf8")) as {
       exports: Record<string, Record<string, string>>;
     };
-    expect(Object.keys(pkg.exports).sort()).toEqual([...Object.keys(manifest.exports), "./session-front-contracts"].sort());
+    expect(Object.keys(pkg.exports).sort()).toEqual(
+      [...Object.keys(manifest.exports), "./session-front-contracts", "./lineage-registry"].sort(),
+    );
     expect(pkg.exports["./archi"]).toEqual({
       types: "./dist/archi.d.ts",
       import: "./dist/archi.js",
@@ -103,6 +105,10 @@ describe("shared provenance registry (L4)", () => {
     expect(pkg.exports["./session-front-contracts"]).toEqual({
       types: "./dist/session-front-contracts.d.ts",
       import: "./dist/session-front-contracts.js",
+    });
+    expect(pkg.exports["./lineage-registry"]).toEqual({
+      types: "./dist/lineage-registry.d.ts",
+      import: "./dist/lineage-registry.js",
     });
     for (const [key, value] of Object.entries(manifest.exports)) {
       expect(pkg.exports[key], `exports[${key}]`).toEqual(value);
