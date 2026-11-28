@@ -1351,4 +1351,953 @@ describe("lineage registry (Lot 0.4)", () => {
       `${SYNTAX}@options.clock.now`,
     ]);
   });
+
+  it("reads every input once, blocks Proxies/getters/revoked Proxies, enforces closed schemas and bounds", async () => {
+    const store = await opened();
+
+    // 1. Round-1 B-1 TOCTOU Proxy on req.template: descriptor for `lineage` read once; never bypasses mandate gate.
+    let lineageReads = 0;
+    const baseDoc = trackTemplate();
+    const toctouTemplate = new Proxy(baseDoc as unknown as Loose, {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === "lineage") {
+          lineageReads += 1;
+          return {
+            configurable: true,
+            enumerable: true,
+            writable: true,
+            value: lineageReads === 1 ? "engram" : "track",
+          };
+        }
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    const toctouRes = await store.registerTemplateVersion(engramRequest(toctouTemplate));
+    expect(lineageReads).toBe(1);
+    expect(toctouRes.status).toBe("refused-metamodel-invalid");
+    // Because it was projected once with lineage: "engram", track-pr-slice is refused (never stored as track!).
+    expect(sites(toctouRes)).toEqual(["MM_FILE_SHAPE_LINEAGE_FORBIDDEN@file_projections.pr_slice.kind"]);
+
+    // 2. Single-read counting Proxies across all top-level and nested inputs (get === 0, descriptor read <= 1 each).
+    const countedTemplate = counting(trackTemplate() as unknown as Loose);
+    const countedProv = counting({ ...PROVENANCE });
+    const countedActor = counting({ ...TRACK_MANDATE.wireEnvelope.actor });
+    const countedRights = counting([...TRACK_MANDATE.wireEnvelope.body.rights]);
+    const countedBody = counting({ ...TRACK_MANDATE.wireEnvelope.body, rights: countedRights.proxy });
+    const countedSigs = counting([...TRACK_MANDATE.wireEnvelope.signatures]);
+    const countedWire = counting({
+      ...TRACK_MANDATE.wireEnvelope,
+      actor: countedActor.proxy,
+      body: countedBody.proxy,
+      signatures: countedSigs.proxy,
+    });
+    const countedReq = counting(
+      trackRequest(countedTemplate.proxy, { provenance: countedProv.proxy, wireEnvelope: countedWire.proxy }),
+    );
+    const regOk = await store.registerTemplateVersion(countedReq.proxy);
+    expect(regOk.status).toBe("accepted");
+    for (const [label, seen] of [
+      ["request", countedReq],
+      ["template", countedTemplate],
+      ["provenance", countedProv],
+      ["wireEnvelope", countedWire],
+      ["actor", countedActor],
+      ["body", countedBody],
+      ["rights", countedRights],
+      ["signatures", countedSigs],
+    ] as const) {
+      expect(seen.traps.get ?? 0, `${label} get`).toBe(0);
+      expect(seen.traps.ownKeys, `${label} ownKeys`).toBe(1);
+      for (const [trap, n] of Object.entries(seen.traps)) {
+        if (trap.startsWith("descriptor:")) expect(n, `${label} ${trap}`).toBe(1);
+      }
+    }
+    expect(countedRights.traps["descriptor:length"]).toBe(1);
+
+    // 2-read port Proxies on options.{storage,trustRoot,clock}: each method read once at open, never re-read.
+    const backing = tableStorage();
+    let getRowReads = 0;
+    let trustReads = 0;
+    let clockMethodReads = 0;
+    const storageProxy = new Proxy(backing.storage, {
+      get(target, key, receiver) {
+        if (key === "getRow") {
+          getRowReads += 1;
+          return getRowReads === 1 ? target.getRow : undefined;
+        }
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    const trustProxy = new Proxy(TRUST_ROOT, {
+      get(target, key) {
+        if (key === "resolvePublicKey") {
+          trustReads += 1;
+          return trustReads === 1 ? target.resolvePublicKey : undefined;
+        }
+        return undefined;
+      },
+    });
+    const clockProxy = new Proxy(fixedClock(), {
+      get(target, key) {
+        if (key === "now") {
+          clockMethodReads += 1;
+          return clockMethodReads === 1 ? target.now : undefined;
+        }
+        return undefined;
+      },
+    });
+    const portStore = await opened({ storage: storageProxy, trustRoot: trustProxy, clock: clockProxy });
+    expect((await portStore.registerTemplateVersion(trackRequest())).status).toBe("accepted");
+    expect(getRowReads).toBe(1);
+    expect(trustReads).toBe(1);
+    expect(clockMethodReads).toBe(1);
+
+    // 3. Getters are refused without EVER executing (0 calls).
+    let getterFired = 0;
+    const withGetter = (base: Loose, prop: string): Loose => {
+      const obj = { ...base };
+      Object.defineProperty(obj, prop, {
+        enumerable: true,
+        configurable: true,
+        get() {
+          getterFired += 1;
+          return "evil";
+        },
+      });
+      return obj;
+    };
+    const getterArr = [0];
+    Object.defineProperty(getterArr, "0", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterFired += 1;
+        return "evil";
+      },
+    });
+    expect(sites(await openLineageRegistryStore(withGetter({}, "clock")))).toEqual([`${SYNTAX}@options.clock`]);
+    expect(sites(await store.registerTemplateVersion(withGetter(trackRequest(), "originTxId")))).toEqual([
+      `${SYNTAX}@request.originTxId`,
+    ]);
+    expect(sites(await store.resolveTemplateVersion(withGetter(ARCHI_V1_BOOTSTRAP_KEY as unknown as Loose, "lineage"))))
+      .toEqual([`${SYNTAX}@lookup.lineage`]);
+    expect(sites(await store.listTemplates(withGetter({}, "lineage")))).toEqual([`${SYNTAX}@filter.lineage`]);
+    expect(sites(verifySignedH2AMandate(withGetter(TRACK_MANDATE as unknown as Loose, "wireEnvelope")))).toEqual([
+      `${SYNTAX}@request.wireEnvelope`,
+    ]);
+    expect(
+      sites(await store.registerTemplateVersion(trackRequest(trackTemplate(), { declaredRenames: getterArr }))),
+    ).toEqual([`${SYNTAX}@request.declaredRenames[0]`]);
+    expect(getterFired).toBe(0);
+
+    // 4. Revoked Proxies and throwing Proxies NEVER throw past any public entry, with exact refusal codes.
+    for (const [kind, hostile] of [["revoked", revokedProxy()], ["throwing", throwingProxy()]] as const) {
+      const hostileChecks: ReadonlyArray<readonly [string, unknown, string, string]> = [
+        ["open(hostile)", await openLineageRegistryStore(hostile), "refused-metamodel-invalid", `${SYNTAX}@options`],
+        [
+          "open(storage)",
+          await openLineageRegistryStore({ storage: hostile }),
+          "refused-metamodel-invalid",
+          `${SYNTAX}@options`,
+        ],
+        [
+          "open(trustRoot)",
+          await openLineageRegistryStore({ trustRoot: hostile }),
+          "refused-metamodel-invalid",
+          `${SYNTAX}@options`,
+        ],
+        [
+          "open(clock)",
+          await openLineageRegistryStore({ clock: hostile }),
+          "refused-metamodel-invalid",
+          `${SYNTAX}@options`,
+        ],
+        [
+          "register(hostile)",
+          await store.registerTemplateVersion(hostile),
+          "refused-metamodel-invalid",
+          `${SYNTAX}@request`,
+        ],
+        [
+          "register(template)",
+          await store.registerTemplateVersion(trackRequest(hostile)),
+          "refused-metamodel-invalid",
+          `${SYNTAX}@request`,
+        ],
+        [
+          "register(wireEnvelope)",
+          await store.registerTemplateVersion(trackRequest(trackTemplate(), { wireEnvelope: hostile })),
+          "refused-metamodel-invalid",
+          `${SYNTAX}@request`,
+        ],
+        [
+          "register(wire.actor)",
+          await store.registerTemplateVersion(
+            trackRequest(trackTemplate(), { wireEnvelope: { ...TRACK_MANDATE.wireEnvelope, actor: hostile } }),
+          ),
+          "refused-metamodel-invalid",
+          `${SYNTAX}@request`,
+        ],
+        [
+          "register(wire.body)",
+          await store.registerTemplateVersion(
+            trackRequest(trackTemplate(), { wireEnvelope: { ...TRACK_MANDATE.wireEnvelope, body: hostile } }),
+          ),
+          "refused-metamodel-invalid",
+          `${SYNTAX}@request`,
+        ],
+        [
+          "register(expectedDigests)",
+          await store.registerTemplateVersion(trackRequest(trackTemplate(), { expectedDigests: hostile })),
+          "refused-metamodel-invalid",
+          `${SYNTAX}@request`,
+        ],
+        [
+          "register(mappingFile)",
+          await store.registerTemplateVersion(trackRequest(trackTemplate(), { mappingFile: hostile })),
+          "refused-metamodel-invalid",
+          `${SYNTAX}@request`,
+        ],
+        [
+          "register(declaredRenames)",
+          await store.registerTemplateVersion(trackRequest(trackTemplate(), { declaredRenames: hostile })),
+          "refused-metamodel-invalid",
+          `${SYNTAX}@request`,
+        ],
+        [
+          "resolve(hostile)",
+          await store.resolveTemplateVersion(hostile),
+          "refused-metamodel-invalid",
+          `${SYNTAX}@lookup`,
+        ],
+        ["list(hostile)", await store.listTemplates(hostile), "refused-metamodel-invalid", `${SYNTAX}@filter`],
+        ["verify(hostile)", verifySignedH2AMandate(hostile), "refused-mandate-invalid", `${SYNTAX}@request`],
+        [
+          "verify(context)",
+          verifySignedH2AMandate(TRACK_MANDATE, hostile),
+          "refused-mandate-invalid",
+          `${SYNTAX}@context`,
+        ],
+        [
+          "verify(wire.actor)",
+          verifySignedH2AMandate({ wireEnvelope: { ...TRACK_MANDATE.wireEnvelope, actor: hostile } }),
+          "refused-mandate-invalid",
+          `${SYNTAX}@request`,
+        ],
+        [
+          "verify(wire.body)",
+          verifySignedH2AMandate({ wireEnvelope: { ...TRACK_MANDATE.wireEnvelope, body: hostile } }),
+          "refused-mandate-invalid",
+          `${SYNTAX}@request`,
+        ],
+      ];
+      for (const [label, res, status, expected] of hostileChecks) {
+        expect((res as { readonly status: string }).status, `${kind} ${label}`).toBe(status);
+        expect(sites(res), `${kind} ${label}`).toEqual([expected]);
+      }
+    }
+
+    // Array masquerading as a port is refused.
+    const arrClock = Object.assign([], { now: () => NOW });
+    expect(sites(await openLineageRegistryStore({ clock: arrClock }))).toEqual([`${SYNTAX}@options.clock`]);
+
+    // createLineageRegistryStore with bad options returns structured refusals on every method without throwing.
+    const badStore = createLineageRegistryStore({ clock: "bad" });
+    expect(sites(await badStore.ensureBootstrapped())).toEqual([`${SYNTAX}@options.clock`]);
+    expect(sites(await badStore.resolveTemplateVersion(ARCHI_V1_BOOTSTRAP_KEY))).toEqual([`${SYNTAX}@options.clock`]);
+    expect(sites(await badStore.listTemplates())).toEqual([`${SYNTAX}@options.clock`]);
+    expect(sites(await badStore.registerTemplateVersion(trackRequest()))).toEqual([`${SYNTAX}@options.clock`]);
+
+    // 5. Unknown keys (with value AND with undefined) refused on every closed schema.
+    expect(sites(await openLineageRegistryStore({ evil: 1 }))).toEqual([`${SYNTAX}@options.evil`]);
+    expect(sites(await openLineageRegistryStore({ evil: undefined }))).toEqual([`${SYNTAX}@options.evil`]);
+    expect(sites(await store.registerTemplateVersion(trackRequest(trackTemplate(), { evil: 1 })))).toEqual([
+      `${SYNTAX}@request.evil`,
+    ]);
+    expect(sites(await store.registerTemplateVersion(trackRequest(trackTemplate(), { evil: undefined })))).toEqual([
+      `${SYNTAX}@request.evil`,
+    ]);
+    expect(
+      sites(
+        await store.registerTemplateVersion(
+          trackRequest(trackTemplate(), { provenance: { ...PROVENANCE, evil: undefined } }),
+        ),
+      ),
+    ).toEqual([`${SYNTAX}@request.provenance.evil`]);
+    expect(
+      sites(
+        await store.registerTemplateVersion(
+          trackRequest(trackTemplate(), { expectedDigests: { evil: undefined } }),
+        ),
+      ),
+    ).toEqual([`${SYNTAX}@request.expectedDigests.evil`]);
+    expect(sites(await store.resolveTemplateVersion({ ...ARCHI_V1_BOOTSTRAP_KEY, evil: 1 }))).toEqual([
+      `${SYNTAX}@lookup.evil`,
+    ]);
+    expect(sites(await store.resolveTemplateVersion({ ...ARCHI_V1_BOOTSTRAP_KEY, evil: undefined }))).toEqual([
+      `${SYNTAX}@lookup.evil`,
+    ]);
+    expect(sites(await store.listTemplates({ evil: 1 }))).toEqual([`${SYNTAX}@filter.evil`]);
+    expect(sites(await store.listTemplates({ evil: undefined }))).toEqual([`${SYNTAX}@filter.evil`]);
+    expect(sites(verifySignedH2AMandate({ ...TRACK_MANDATE, evil: 1 }))).toEqual([`${SYNTAX}@request.evil`]);
+    expect(sites(verifySignedH2AMandate(TRACK_MANDATE, { trustRoot: TRUST_ROOT, evil: 1 }))).toEqual([
+      `${SYNTAX}@context.evil`,
+    ]);
+
+    // absent / undefined / null distinction on options, filter, lookup, request fields.
+    expect(sites(await openLineageRegistryStore(null))).toEqual([`${SYNTAX}@options`]);
+    expect(sites(await openLineageRegistryStore({ storage: null }))).toEqual([`${SYNTAX}@options.storage`]);
+    expect(sites(await openLineageRegistryStore({ trustRoot: null }))).toEqual([`${SYNTAX}@options.trustRoot`]);
+    expect(sites(await openLineageRegistryStore({ clock: null }))).toEqual([`${SYNTAX}@options.clock`]);
+    expect((await store.listTemplates(undefined)).ok).toBe(true);
+    expect((await store.listTemplates({})).ok).toBe(true);
+    expect((await store.listTemplates({ templateId: undefined })).ok).toBe(true);
+    expect(sites(await store.listTemplates(null))).toEqual([`${SYNTAX}@filter`]);
+    expect(sites(await store.listTemplates({ lineage: null }))).toEqual([`${IDENTITY}@filter.lineage`]);
+    expect(sites(await store.listTemplates({ templateId: "bad id!" }))).toEqual([`${IDENTITY}@filter.templateId`]);
+    expect(sites(await store.resolveTemplateVersion({ ...ARCHI_V1_BOOTSTRAP_KEY, templateVersion: "1.0" }))).toEqual([
+      `${NOT_SEMVER}@lookup.templateVersion`,
+    ]);
+    expect(sites(await store.registerTemplateVersion(trackRequest(trackTemplate(), { provenance: null })))).toEqual([
+      `${SYNTAX}@request.provenance`,
+    ]);
+    expect(sites(await store.registerTemplateVersion(trackRequest(trackTemplate(), { originTxId: 12345 })))).toEqual([
+      `${SYNTAX}@request.originTxId`,
+    ]);
+    expect(sites(await store.registerTemplateVersion(trackRequest(trackTemplate(), { declaredRenames: 123 })))).toEqual(
+      [`${SYNTAX}@request.declaredRenames`],
+    );
+    expect(
+      sites(await store.registerTemplateVersion(trackRequest({ ...trackTemplate(), lineage: null }))),
+    ).toEqual([`${IDENTITY}@lineage`]);
+    // Explicit undefined optional field on JS template object is stripped cleanly per JSON semantics (R1 m-2).
+    const withOptUndef = { ...trackTemplate(), id: "sentropic.opt-undef", default_language: undefined };
+    expect((await store.registerTemplateVersion(trackRequest(withOptUndef))).status).toBe("accepted");
+
+    // 6. MappingFile closed schema & all 7 entry kinds (R3 M-2 #1).
+    const hex64 = "a".repeat(64);
+    const validMapBase = { mappingId: "m1", version: "2.0.0", contentDigest: hex64, entries: [] };
+    const badMaps: ReadonlyArray<readonly [string, unknown, string]> = [
+      ["null mappingFile", null, `${SYNTAX}@request.mappingFile`],
+      [
+        "missing mappingId",
+        { version: "2.0.0", contentDigest: hex64, entries: [] },
+        `${SYNTAX}@request.mappingFile.mappingId`,
+      ],
+      [
+        "missing version",
+        { mappingId: "m1", contentDigest: hex64, entries: [] },
+        `${SYNTAX}@request.mappingFile.version`,
+      ],
+      [
+        "missing contentDigest",
+        { mappingId: "m1", version: "2.0.0", entries: [] },
+        `${SYNTAX}@request.mappingFile.contentDigest`,
+      ],
+      [
+        "missing entries",
+        { mappingId: "m1", version: "2.0.0", contentDigest: hex64 },
+        `${SYNTAX}@request.mappingFile.entries`,
+      ],
+      ["non-array entries", { ...validMapBase, entries: "not-array" }, `${SYNTAX}@request.mappingFile.entries`],
+      ["null entry element", { ...validMapBase, entries: [null] }, `${SYNTAX}@request.mappingFile.entries[0]`],
+      ["empty mappingId", { ...validMapBase, mappingId: "" }, `${SYNTAX}@request.mappingFile.mappingId`],
+      ["bad version", { ...validMapBase, version: "not-ver" }, `${SYNTAX}@request.mappingFile.version`],
+      [
+        "bad contentDigest",
+        { ...validMapBase, contentDigest: "not-hex" },
+        `${SYNTAX}@request.mappingFile.contentDigest`,
+      ],
+      ["extra top key", { ...validMapBase, evil: 1 }, `${SYNTAX}@request.mappingFile.evil`],
+      [
+        "unknown entry kind",
+        { ...validMapBase, entries: [{ kind: "bogus" }] },
+        `${SYNTAX}@request.mappingFile.entries[0].kind`,
+      ],
+      [
+        "rename missing from",
+        { ...validMapBase, entries: [{ kind: "rename", to: "b" }] },
+        `${SYNTAX}@request.mappingFile.entries[0].from`,
+      ],
+      [
+        "endpoint bad role",
+        { ...validMapBase, entries: [{ kind: "endpoint", from: "a", to: "b", role: 999 }] },
+        `${SYNTAX}@request.mappingFile.entries[0].role`,
+      ],
+      [
+        "cardinality bad types",
+        { ...validMapBase, entries: [{ kind: "cardinality", subject: "s", chosenMin: "0", chosenMax: 1 }] },
+        `${SYNTAX}@request.mappingFile.entries[0].chosenMin`,
+      ],
+      [
+        "hierarchy bad shape",
+        {
+          ...validMapBase,
+          entries: [{ kind: "hierarchy", relationId: "r", chosenShape: "graph", parentRole: "p", childRole: "c" }],
+        },
+        `${SYNTAX}@request.mappingFile.entries[0].chosenShape`,
+      ],
+      [
+        "severity bad field",
+        {
+          ...validMapBase,
+          entries: [{ kind: "severity", ruleId: "r", phase: "p", readinessPolicy: "rp", chosenSeverity: {} }],
+        },
+        `${SYNTAX}@request.mappingFile.entries[0].chosenSeverity`,
+      ],
+      [
+        "entry extra key",
+        { ...validMapBase, entries: [{ kind: "type", from: "a", to: "b", extra: 1 }] },
+        `${SYNTAX}@request.mappingFile.entries[0].extra`,
+      ],
+    ];
+    for (const [label, mappingFile, expected] of badMaps) {
+      const res = await store.registerTemplateVersion(trackRequest(trackTemplate(), { mappingFile }));
+      expect(sites(res), label).toEqual([expected]);
+    }
+    // Valid MappingFile exercising all 7 kinds passes entry admission cleanly.
+    const allKindsMap: MappingFile = {
+      mappingId: "m-all",
+      version: "2.0.0",
+      contentDigest: hex64,
+      entries: [
+        { kind: "rename", from: "a", to: "b" },
+        { kind: "type", from: "c", to: "d" },
+        { kind: "vocabulary", from: "e", to: "f" },
+        { kind: "endpoint", from: "g", to: "h", role: "source" },
+        { kind: "cardinality", subject: "rel.out", chosenMin: 0, chosenMax: 5 },
+        { kind: "hierarchy", relationId: "h", chosenShape: "tree", parentRole: "target", childRole: "source" },
+        { kind: "severity", ruleId: "r", phase: "p", readinessPolicy: "rp", chosenSeverity: "error" },
+      ],
+    };
+    expect((await store.registerTemplateVersion(trackRequest(trackTemplate(), { mappingFile: allKindsMap }))).status)
+      .toBe("accepted");
+
+    // 7. Plain-data guards: prototype, symbols, __proto__, non-enum, SubArr, sparse, NaN, surrogates, cycles, bounds.
+    class CustomBox { x = 1; }
+    class SubArr extends Array<unknown> {}
+    const symObj = { ...ARCHI_V1_BOOTSTRAP_KEY, [Symbol("s")]: 1 };
+    const protoObj = JSON.parse('{"lineage":"archi","templateId":"archi","templateVersion":"1.0.0","__proto__":{}}');
+    const nonEnumObj: Loose = { lineage: "archi", templateId: "archi" };
+    Object.defineProperty(nonEnumObj, "templateVersion", { value: "1.0.0", enumerable: false });
+    const protoArr = ["ok"];
+    Object.defineProperty(protoArr, "__proto__", { value: {}, enumerable: true });
+    const extraPropArr = Object.assign(["ok"], { evilProp: 1 });
+    const sparseArr: unknown[] = [];
+    sparseArr[2] = { from: "a", to: "b" };
+    const cyclic: Loose = { ...trackTemplate() };
+    cyclic.self = cyclic;
+    let deep: Loose = { leaf: "x" };
+    for (let i = 0; i < 260; i += 1) deep = { child: deep };
+
+    expect(sites(await store.resolveTemplateVersion(new CustomBox()))).toEqual([`${SYNTAX}@lookup`]);
+    expect(sites(await store.resolveTemplateVersion(symObj))).toEqual([`${SYNTAX}@lookup`]);
+    expect(sites(await store.resolveTemplateVersion(protoObj))).toEqual([`${PROTO_KEY}@lookup.__proto__`]);
+    expect(sites(await store.registerTemplateVersion(trackRequest('{"__proto__":{}}')))).toEqual([
+      `${PROTO_KEY}@__proto__`,
+    ]);
+    expect(sites(await store.resolveTemplateVersion(nonEnumObj))).toEqual([`${SYNTAX}@lookup.templateVersion`]);
+    expect(
+      sites(await store.registerTemplateVersion(trackRequest(trackTemplate(), { declaredRenames: new SubArr() }))),
+    ).toEqual([`${SYNTAX}@request.declaredRenames`]);
+    expect(
+      sites(await store.registerTemplateVersion(trackRequest(trackTemplate(), { declaredRenames: protoArr }))),
+    ).toEqual([`${PROTO_KEY}@request.declaredRenames.__proto__`]);
+    expect(
+      sites(await store.registerTemplateVersion(trackRequest(trackTemplate(), { declaredRenames: extraPropArr }))),
+    ).toEqual([`${SYNTAX}@request.declaredRenames`]);
+    expect(
+      sites(await store.registerTemplateVersion(trackRequest(trackTemplate(), { declaredRenames: sparseArr }))),
+    ).toEqual([`${SYNTAX}@request.declaredRenames`]);
+    expect(
+      sites(
+        await store.registerTemplateVersion(
+          trackRequest({ ...trackTemplate(), presentation: { items: [undefined] } }),
+        ),
+      ),
+    ).toEqual([`${SYNTAX}@request.template.presentation.items[0]`]);
+    expect(
+      sites(await store.registerTemplateVersion(trackRequest({ ...trackTemplate(), badNum: Number.NaN }))),
+    ).toEqual([`${SYNTAX}@request.template.badNum`]);
+    expect(
+      sites(await store.registerTemplateVersion(trackRequest(trackTemplate(), { originTxId: "bad\uD800surrogate" }))),
+    ).toEqual([`${SYNTAX}@request.originTxId`]);
+    expect(
+      sites(
+        await store.registerTemplateVersion(
+          trackRequest(trackTemplate(), { provenance: { ...PROVENANCE, sourceRepo: "a\uDC00b" } }),
+        ),
+      ),
+    ).toEqual([`${SYNTAX}@request.provenance.sourceRepo`]);
+    expect(sites(await store.resolveTemplateVersion({ ["k\uD800"]: 1 }))).toEqual([`${SYNTAX}@lookup`]);
+    expect(sites(await store.registerTemplateVersion(trackRequest(cyclic)))).toEqual([
+      `${SYNTAX}@request.template.self`,
+    ]);
+    expect(sites(await store.resolveTemplateVersion(deep))).toEqual([`${SYNTAX}@lookup${".child".repeat(257)}`]);
+
+    // MAX_TEXT (string & member name), MAX_SIZE (charge & array fast-size), MAX_BYTES (pre-parse).
+    expect(
+      sites(await store.registerTemplateVersion(trackRequest(trackTemplate(), { originTxId: "a".repeat(65537) }))),
+    ).toEqual([`${SYNTAX}@request.originTxId`]);
+    const longKeyObj: Loose = { ["k".repeat(65537)]: 1 };
+    expect(sites(await store.resolveTemplateVersion(longKeyObj))).toEqual([`${SYNTAX}@lookup`]);
+    // Kills charge() MAX_SIZE directly: 200 strings of 50,000 chars = 10M (> 2^23) with no later arrays.
+    const hugeStrings = new Array<string>(200).fill("a".repeat(50_000));
+    expect(sites(await store.resolveTemplateVersion({ a: hugeStrings }))).toEqual([`${SYNTAX}@lookup`]);
+    // Kills readElements fast-size bound: 200 x 6000 numbers = 1.2M values (> 2^23 / 8).
+    const chunk = new Array<number>(6000).fill(1);
+    const hugeNonTemplate = new Array<unknown>(200).fill(chunk);
+    expect(
+      sites(await store.registerTemplateVersion(trackRequest(trackTemplate(), { declaredRenames: hugeNonTemplate }))),
+    ).toEqual([`${SYNTAX}@request`]);
+    // MAX_BYTES enforced before YAML/JSON parsing on string templates (ASCII and multi-byte UTF-8).
+    const hugeRaw = " ".repeat(2 ** 23 + 1);
+    expect(sites(await store.registerTemplateVersion(trackRequest(hugeRaw)))).toEqual([`${SYNTAX}@request.template`]);
+    const hugeMultiByteRaw = "€".repeat(3_000_000);
+    expect(sites(await store.registerTemplateVersion(trackRequest(hugeMultiByteRaw)))).toEqual([
+      `${SYNTAX}@request.template`,
+    ]);
+  });
+
+  it(
+    "binds stored rows to keys/filters, re-validates on hydration, and resists storage tampering and faults",
+    async () => {
+    // 1. Key, bootstrap, and filter substitution attacks (R3 B-2 #1).
+    const { store, table } = await populated();
+    const validTrackRow = table.rows.get(keyTextOf(TRACK_KEY))!;
+    const validBridgeRow = table.rows.get(keyTextOf(BRIDGE_KEY))!;
+
+    // Substitute valid v1 row at archi@1 bootstrap slot -> openLineageRegistryStore refuses.
+    const subBootTable = tableStorage();
+    subBootTable.rows.set(keyTextOf(ARCHI_V1_BOOTSTRAP_KEY), validTrackRow);
+    const subBoot = await openLineageRegistryStore({ storage: subBootTable.storage, clock: fixedClock() });
+    expect(subBoot.ok).toBe(false);
+    expect(subBoot.status).toBe("refused-integrity-mismatch");
+    expect(sites(subBoot)).toEqual([`${INTEGRITY}@storedRow.lineage`]);
+
+    // storage.getRow returns archi@1 when asked for a different key -> resolveTemplateVersion refuses.
+    table.answers.getRow = (key) =>
+      key.lineage === "h2a" ? ARCHI_V1_BOOTSTRAP_RECORD : table.rows.get(keyTextOf(key)) ?? null;
+    const wrongKeyRes = await store.resolveTemplateVersion({
+      lineage: "h2a",
+      templateId: "nonexistent.mandate",
+      templateVersion: "9.9.9",
+    });
+    expect(wrongKeyRes.ok).toBe(false);
+    expect(wrongKeyRes.status).toBe("refused-integrity-mismatch");
+    expect(sites(wrongKeyRes)).toEqual([`${INTEGRITY}@storedRow.lineage`]);
+    table.answers.getRow = undefined;
+
+    // storage.listRows ignores filter -> listTemplates refuses.
+    table.answers.listRows = () => [ARCHI_V1_BOOTSTRAP_RECORD];
+    const ignoredFilter = await store.listTemplates({ lineage: "track", templateId: TRACK_ID });
+    expect(ignoredFilter.ok).toBe(false);
+    expect(ignoredFilter.status).toBe("refused-integrity-mismatch");
+    expect(sites(ignoredFilter)).toEqual([`${INTEGRITY}@storedRows[0].lineage`]);
+
+    // storage.listRows returns duplicate keys -> refuses.
+    table.answers.listRows = () => [ARCHI_V1_BOOTSTRAP_RECORD, ARCHI_V1_BOOTSTRAP_RECORD];
+    expect(sites(await store.listTemplates())).toEqual([`${INTEGRITY}@storedRows[1]`]);
+
+    // storage.listRows omits archi@1 when filter includes it -> refuses.
+    table.answers.listRows = () => [validTrackRow];
+    expect(sites(await store.listTemplates())).toEqual([`${INTEGRITY}@storage.listRows`]);
+
+    // storage.listRows returns non-array, SubArr, __proto__ array, extra-prop array, revoked Proxy -> all refuse.
+    class SubArr extends Array<unknown> {}
+    const protoList = [ARCHI_V1_BOOTSTRAP_RECORD];
+    Object.defineProperty(protoList, "__proto__", { value: {}, enumerable: true });
+    const extraList = Object.assign([ARCHI_V1_BOOTSTRAP_RECORD], { evil: 1 });
+    const badLists: ReadonlyArray<readonly [string, unknown, string]> = [
+      ["null list", null, `${INTEGRITY}@storage.listRows`],
+      ["SubArr list", new SubArr(ARCHI_V1_BOOTSTRAP_RECORD), `${INTEGRITY}@storage.listRows`],
+      ["__proto__ list", protoList, `${INTEGRITY}@storage.listRows.__proto__`],
+      ["extra-prop list", extraList, `${INTEGRITY}@storage.listRows`],
+      ["revoked Proxy list", revokedProxy(), `${INTEGRITY}@storage.listRows`],
+    ];
+    for (const [label, badList, expected] of badLists) {
+      table.answers.listRows = () => badList;
+      const res = await store.listTemplates();
+      expect(res.ok, label).toBe(false);
+      expect(res.status, label).toBe("refused-integrity-mismatch");
+      expect(sites(res), label).toEqual([expected]);
+    }
+    table.answers.listRows = undefined;
+
+    // 2. pinnedRawBytes Proxy/subclass/detached/size/UTF-8 and pinnedBundleJson size/surrogate guards (R3 B-2, m-3).
+    class EvilU8 extends Uint8Array {
+      override get byteLength(): number {
+        return 1;
+      }
+      override [Symbol.iterator](): ArrayIterator<number> {
+        throw new Error("iterator-must-not-run");
+      }
+    }
+    const detachedBuf = new ArrayBuffer(8);
+    const detachedU8 = new Uint8Array(detachedBuf);
+    structuredClone(detachedBuf, { transfer: [detachedBuf] });
+    const badBytesCases: ReadonlyArray<readonly [string, unknown]> = [
+      ["throwing Proxy", throwingProxy(new Uint8Array([1]))],
+      ["revoked Proxy", revokedProxy(new Uint8Array([1]))],
+      ["Uint8Array subclass", new EvilU8(validTrackRow.pinnedRawBytes)],
+      ["huge plain Uint8Array (> MAX_BYTES)", new Uint8Array(2 ** 23 + 1)],
+      ["detached ArrayBuffer Uint8Array", detachedU8],
+      ["invalid UTF-8 bytes", new Uint8Array([0xff, 0xfe])],
+    ];
+    for (const [label, badBytes] of badBytesCases) {
+      const t = tableStorage();
+      const s = await opened({ storage: t.storage });
+      await s.registerTemplateVersion(trackRequest());
+      t.corrupt(TRACK_KEY, (row) => {
+        row.pinnedRawBytes = badBytes;
+        if (label === "invalid UTF-8 bytes") {
+          row.rawSha256 = sha256(badBytes as Uint8Array);
+        }
+      });
+      const res = await s.resolveTemplateVersion(TRACK_KEY);
+      expect(res.ok, label).toBe(false);
+      expect(res.status, label).toBe("refused-integrity-mismatch");
+      expect(sites(res), label).toEqual([`${INTEGRITY}@storedRow.pinnedRawBytes`]);
+    }
+    // Huge (ASCII or multi-byte UTF-8) or lone-surrogate pinnedBundleJson refused at admitRow BEFORE storage/hydration.
+    const sizeCheckMem = createInMemoryLineageRegistryStorage();
+    sizeCheckMem.putRow({ ...ARCHI_V1_BOOTSTRAP_RECORD, pinnedBundleJson: " ".repeat(2 ** 23 + 1) });
+    sizeCheckMem.putRow({ ...ARCHI_V1_BOOTSTRAP_RECORD, pinnedBundleJson: "€".repeat(3_000_000) });
+    expect(sizeCheckMem.getRow(ARCHI_V1_BOOTSTRAP_KEY)).toBeNull();
+    for (const badBundle of [" ".repeat(2 ** 23 + 1), "€".repeat(3_000_000), '{"bad":"\uD800"}']) {
+      const t = tableStorage();
+      const s = await opened({ storage: t.storage });
+      await s.registerTemplateVersion(trackRequest());
+      t.corrupt(TRACK_KEY, (row) => { row.pinnedBundleJson = badBundle; });
+      const res = await s.resolveTemplateVersion(TRACK_KEY);
+      expect(res.ok).toBe(false);
+      expect(sites(res)).toEqual([`${INTEGRITY}@storedRow.pinnedBundleJson`]);
+    }
+
+    // 3. 2-read TOCTOU Proxy on storedRow.nodeTypeIds (R2 B-1): read once, never throws, never brands [123].
+    let nodeIdReads = 0;
+    const toctouNodeIds = new Proxy(["RiskEntry", "WorkItem"], {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === "0") {
+          nodeIdReads += 1;
+          return { configurable: true, enumerable: true, writable: true, value: nodeIdReads === 1 ? "RiskEntry" : 123 };
+        }
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    const toctouTable = tableStorage();
+    const toctouStore = await opened({ storage: toctouTable.storage });
+    await toctouStore.registerTemplateVersion(trackRequest());
+    toctouTable.corrupt(TRACK_KEY, (row) => { row.nodeTypeIds = toctouNodeIds; });
+    expect((await toctouStore.resolveTemplateVersion(TRACK_KEY)).ok).toBe(true);
+    expect(nodeIdReads).toBe(1);
+    toctouTable.corrupt(TRACK_KEY, (row) => { row.nodeTypeIds = throwingProxy(["RiskEntry", "WorkItem"]); });
+    expect(sites(await toctouStore.resolveTemplateVersion(TRACK_KEY))).toEqual([`${INTEGRITY}@storedRow`]);
+
+    // 4. Stored archi@1 tamper vectors: raw bytes (with updated rawSha256), locked, nodeTypeIds, bundle, provenance.
+    const archi1Tampers: ReadonlyArray<readonly [string, (row: Loose) => void, string]> = [
+      [
+        "poisoned archi@1 raw bytes with updated rawSha256",
+        (row) => {
+          const poisoned = jcs({ ...ARCHI1_DECLARATION, notes: ["POISONED"] });
+          row.pinnedRawBytes = utf8(poisoned);
+          row.rawSha256 = sha256(poisoned);
+        },
+        `${INTEGRITY}@storedRow.rawSha256`,
+      ],
+      [
+        "1-byte archi@1 raw bytes flip keeping columns",
+        (row) => {
+          const copy = (row.pinnedRawBytes as Uint8Array).slice();
+          copy[0] = copy[0]! ^ 0x01;
+          row.pinnedRawBytes = copy;
+        },
+        `${INTEGRITY}@storedRow.pinnedRawBytes`,
+      ],
+      ["archi@1 locked=false", (row) => { row.locked = false; }, `${INTEGRITY}@storedRow.locked`],
+      ["archi@1 nodeTypeIds", (row) => { row.nodeTypeIds = ["evil_entity"]; }, `${INTEGRITY}@storedRow.nodeTypeIds`],
+      [
+        "archi@1 pinnedBundleJson altered documentProjection",
+        (row) => {
+          const b = JSON.parse(row.pinnedBundleJson as string);
+          b.documentProjection = { ...b.documentProjection, notes: ["tampered"] };
+          row.pinnedBundleJson = jcs(b);
+        },
+        `${INTEGRITY}@storedRow.pinnedBundleJson`,
+      ],
+      [
+        "archi@1 pinnedBundleJson extra key",
+        (row) => {
+          const b = JSON.parse(row.pinnedBundleJson as string);
+          b.injected = true;
+          row.pinnedBundleJson = jcs(b);
+        },
+        `${INTEGRITY}@storedRow.pinnedBundleJson`,
+      ],
+    ];
+    for (const [label, mutate, expected] of archi1Tampers) {
+      const t = tableStorage();
+      const s = await opened({ storage: t.storage });
+      t.corrupt(ARCHI_V1_BOOTSTRAP_KEY, mutate);
+      const res = await s.resolveTemplateVersion(ARCHI_V1_BOOTSTRAP_KEY);
+      expect(res.ok, label).toBe(false);
+      expect(res.status, label).toBe("refused-integrity-mismatch");
+      expect(sites(res), label).toEqual([expected]);
+    }
+
+    // 5. Stored v1 & bridge row single-defect tampers across all 5 digests, metadata, bundles, mandates, closed row.
+    const fakeSha = `sha256:${"f".repeat(64)}`;
+    const v1Tampers: ReadonlyArray<readonly [string, LineageRegistryKey, (row: Loose) => void, string]> = [
+      ["rawSha256", TRACK_KEY, (r) => { r.rawSha256 = fakeSha; }, `${INTEGRITY}@storedRow.rawSha256`],
+      [
+        "corrupted unparseable bytes caught by rawSha256 before parsing",
+        TRACK_KEY,
+        (r) => { r.pinnedRawBytes = utf8("{{{corrupt"); },
+        `${INTEGRITY}@storedRow.rawSha256`,
+      ],
+      [
+        "templateDigestSha256",
+        TRACK_KEY,
+        (r) => { r.templateDigestSha256 = fakeSha; },
+        `${INTEGRITY}@storedRow.templateDigestSha256`,
+      ],
+      [
+        "presentationDigest",
+        TRACK_KEY,
+        (r) => { r.presentationDigest = fakeSha; },
+        `${INTEGRITY}@storedRow.presentationDigest`,
+      ],
+      ["pinsDigest", TRACK_KEY, (r) => { r.pinsDigest = fakeSha; }, `${INTEGRITY}@storedRow.pinsDigest`],
+      ["bundleDigest", TRACK_KEY, (r) => { r.bundleDigest = fakeSha; }, `${INTEGRITY}@storedRow.bundleDigest`],
+      [
+        "mappingDigestSha256",
+        TRACK_KEY,
+        (r) => { r.mappingDigestSha256 = fakeSha; },
+        `${INTEGRITY}@storedRow.mappingDigestSha256`,
+      ],
+      [
+        "metamodelVersion legacy-v0",
+        TRACK_KEY,
+        (r) => { r.metamodelVersion = "engram.metamodel/legacy-v0"; },
+        `${INTEGRITY}@storedRow.metamodelVersion`,
+      ],
+      ["locked true on v1", TRACK_KEY, (r) => { r.locked = true; }, `${INTEGRITY}@storedRow.locked`],
+      [
+        "nodeTypeIds tampered",
+        TRACK_KEY,
+        (r) => { r.nodeTypeIds = ["InjectedType"]; },
+        `${INTEGRITY}@storedRow.nodeTypeIds`,
+      ],
+      ["parentPin tampered", TRACK_KEY, (r) => { r.parentPin = ARCHI_V1_PIN; }, `${INTEGRITY}@storedRow.parentPin`],
+      ["mappingPin tampered", TRACK_KEY, (r) => { r.mappingPin = ARCHI_V1_PIN; }, `${INTEGRITY}@storedRow.mappingPin`],
+      [
+        "v1 bundle leading whitespace",
+        TRACK_KEY,
+        (r) => { r.pinnedBundleJson = ` ${r.pinnedBundleJson as string}`; },
+        `${INTEGRITY}@storedRow.pinnedBundleJson`,
+      ],
+      [
+        "v1 bundle extra key / __proto__",
+        TRACK_KEY,
+        (r) => { r.pinnedBundleJson = `{"__proto__":{},${(r.pinnedBundleJson as string).slice(1)}`; },
+        `${INTEGRITY}@storedRow.pinnedBundleJson`,
+      ],
+      [
+        "v1 bundle presentationHash deleted",
+        TRACK_KEY,
+        (r) => {
+          const b = JSON.parse(r.pinnedBundleJson as string);
+          delete b.presentationHash;
+          r.pinnedBundleJson = jcs(b);
+        },
+        `${INTEGRITY}@storedRow.pinnedBundleJson`,
+      ],
+      [
+        "v1 bundle profile altered",
+        TRACK_KEY,
+        (r) => {
+          const b = JSON.parse(r.pinnedBundleJson as string);
+          b.profile = { ...b.profile, id: "tampered" };
+          r.pinnedBundleJson = jcs(b);
+        },
+        `${INTEGRITY}@storedRow.pinnedBundleJson`,
+      ],
+      [
+        "bridge composedLineagePins null",
+        BRIDGE_KEY,
+        (r) => { r.composedLineagePins = null; },
+        `${INTEGRITY}@storedRow.composedLineagePins`,
+      ],
+      [
+        "bridge composedLineagePins single-defect extra undefined key",
+        BRIDGE_KEY,
+        (r) => {
+          const pin = validBridgeRow.composedLineagePins[0] as unknown as Loose;
+          r.composedLineagePins = [{ ...pin, evilPin: undefined }];
+        },
+        `${INTEGRITY}@storedRow.composedLineagePins[0].evilPin`,
+      ],
+      [
+        "bridge bundle registries tampered",
+        BRIDGE_KEY,
+        (r) => {
+          const b = JSON.parse(r.pinnedBundleJson as string);
+          b.registries = {};
+          r.pinnedBundleJson = jcs(b);
+        },
+        `${INTEGRITY}@storedRow.pinnedBundleJson`,
+      ],
+      [
+        "bridge bundle composedLineagePins tampered",
+        BRIDGE_KEY,
+        (r) => {
+          const b = JSON.parse(r.pinnedBundleJson as string);
+          b.composedLineagePins = [];
+          r.pinnedBundleJson = jcs(b);
+        },
+        `${INTEGRITY}@storedRow.pinnedBundleJson`,
+      ],
+      [
+        "deleted writerMandate on track",
+        TRACK_KEY,
+        (r) => { r.writerMandate = null; },
+        `${INTEGRITY}@storedRow.writerMandate`,
+      ],
+      [
+        "injected writerMandate on engram",
+        BRIDGE_KEY,
+        (r) => { r.writerMandate = validTrackRow.writerMandate; },
+        `${INTEGRITY}@storedRow.writerMandate`,
+      ],
+      [
+        "stored writerMandate session-only right",
+        TRACK_KEY,
+        (r) => { r.writerMandate = { ...(r.writerMandate as Loose), rights: ["session:write"] }; },
+        `${INTEGRITY}@storedRow.writerMandate.rights`,
+      ],
+      [
+        "stored writerMandate alg=none",
+        TRACK_KEY,
+        (r) => {
+          const m = structuredClone(r.writerMandate) as Loose;
+          (m.signatures as Loose[])[0]!.alg = "none";
+          r.writerMandate = m;
+        },
+        `${INTEGRITY}@storedRow.writerMandate.signatures[0].alg`,
+      ],
+      [
+        "stored writerMandate expiresAt === registeredAtIso",
+        TRACK_KEY,
+        (r) => { r.writerMandate = { ...(r.writerMandate as Loose), expiresAt: NOW }; },
+        `${INTEGRITY}@storedRow.writerMandate.expiresAt`,
+      ],
+      [
+        "numeric registeredAtIso",
+        TRACK_KEY,
+        (r) => { r.registeredAtIso = 12345; },
+        `${INTEGRITY}@storedRow.registeredAtIso`,
+      ],
+      ["extra column on storedRow", TRACK_KEY, (r) => { r.evilCol = 1; }, `${INTEGRITY}@storedRow.evilCol`],
+      [
+        "extra undefined column on storedRow",
+        TRACK_KEY,
+        (r) => { r.evilCol = undefined; },
+        `${INTEGRITY}@storedRow.evilCol`,
+      ],
+    ];
+    for (const [label, key, mutate, expected] of v1Tampers) {
+      const pop = await populated();
+      pop.table.corrupt(key, mutate);
+      const res = await pop.store.resolveTemplateVersion(key);
+      expect(res.ok, label).toBe(false);
+      expect(res.status, label).toBe("refused-integrity-mismatch");
+      expect(sites(res), label).toEqual([expected]);
+    }
+
+    // 6. Invalid metamodel documents inside pinnedRawBytes (with matching rawSha256) never hydrate (kills M59, M60).
+    const invalidDocs: ReadonlyArray<readonly [string, unknown]> = [
+      ["bad id_prefix + dangling relation + D7 PII", {
+        metamodel_version: "engram.metamodel/v1",
+        lineage: "track",
+        id: TRACK_ID,
+        version: "1.0.0",
+        node_types: { Bad: { id_prefix: "123-BAD", definition: "Contact admin@secret-corp.com" } },
+        relation_types: { r: { source_types: ["NonExistent"], target_types: ["Bad"] } },
+      }],
+      ["null node_types", {
+        metamodel_version: "engram.metamodel/v1",
+        lineage: "track",
+        id: TRACK_ID,
+        version: "1.0.0",
+        node_types: null,
+      }],
+      ["external registry target caught exclusively by composition gate", bridgeTemplate((tpl) => {
+        (tpl.registries as Loose).ext_reg = {
+          source: "registries/ext.csv",
+          id_column: "id",
+          label_column: "label",
+          node_type: "archi_v1:actor",
+        };
+      })],
+    ];
+    for (const [label, badDoc] of invalidDocs) {
+      const pop = await populated();
+      const targetKey = label.includes("composition gate") ? BRIDGE_KEY : TRACK_KEY;
+      const raw = jcs(badDoc);
+      pop.table.corrupt(targetKey, (row) => {
+        row.pinnedRawBytes = utf8(raw);
+        row.rawSha256 = sha256(raw);
+      });
+      const res = await pop.store.resolveTemplateVersion(targetKey);
+      expect(res.ok, label).toBe(false);
+      expect(res.status, label).toBe("refused-integrity-mismatch");
+      expect(sites(res), label).toEqual([`${INTEGRITY}@storedRow.pinnedRawBytes`]);
+    }
+
+    // 7. Failing/misbehaving storage ports never throw or reject; read-back verifies persistence (kills M62, M65).
+    const throwingStorage: LineageRegistryStoragePort = {
+      getRow: () => { throw new Error("db-down"); },
+      putRow: () => Promise.reject(new Error("write-failed")),
+      listRows: () => Promise.reject(new Error("list-failed")),
+    };
+    const openFail = await openLineageRegistryStore({ storage: throwingStorage, clock: fixedClock() });
+    expect(openFail.ok).toBe(false);
+    expect(openFail.status).toBe("refused-integrity-mismatch");
+    expect(sites(openFail)).toEqual([`${INTEGRITY}@storage.getRow`]);
+
+    // Storage that silently ignores bootstrap putRow refuses open.
+    const dropSeed = tableStorage();
+    dropSeed.answers.putRow = () => undefined;
+    const dropSeedRes = await openLineageRegistryStore({ storage: dropSeed.storage, clock: fixedClock() });
+    expect(dropSeedRes.ok).toBe(false);
+    expect(sites(dropSeedRes)).toEqual([`${INTEGRITY}@storage.putRow`]);
+
+    // Storage that silently mutates a written row refuses registerTemplateVersion on read-back.
+    const corruptWrite = tableStorage();
+    const cwStore = await opened({ storage: corruptWrite.storage });
+    corruptWrite.answers.putRow = (row) => {
+      corruptWrite.rows.set(keyTextOf(row), { ...row, originTxId: "tampered-tx" });
+    };
+    const cwRes = await cwStore.registerTemplateVersion(trackRequest());
+    expect(cwRes.status).toBe("refused-integrity-mismatch");
+    expect(sites(cwRes)).toEqual([`${INTEGRITY}@storage.putRow`]);
+
+    // 8. createInMemoryLineageRegistryStorage: single-read, isolated copies, never throws on Proxies/invalid inputs.
+    const mem = createInMemoryLineageRegistryStorage();
+    const countedRow = counting({ ...ARCHI_V1_BOOTSTRAP_RECORD } as unknown as Loose);
+    mem.putRow(countedRow.proxy as unknown as LineageRegistryStoredRow);
+    expect(countedRow.traps.get ?? 0).toBe(0);
+    expect(countedRow.traps["descriptor:lineage"]).toBe(1);
+    const fetched = mem.getRow(ARCHI_V1_BOOTSTRAP_KEY) as LineageRegistryStoredRow | null;
+    expect(fetched).not.toBeNull();
+    fetched!.pinnedRawBytes[0] = 0;
+    const fetchedAgain = mem.getRow(ARCHI_V1_BOOTSTRAP_KEY) as LineageRegistryStoredRow | null;
+    expect(fetchedAgain!.pinnedRawBytes[0]).toBe(ARCHI_V1_BOOTSTRAP_RECORD.pinnedRawBytes[0]);
+    for (const hostile of [null, undefined, revokedProxy(), throwingProxy(), { ...ARCHI_V1_BOOTSTRAP_KEY, extra: 1 }]) {
+      expect(mem.getRow(hostile as LineageRegistryKey)).toBeNull();
+      expect(() => mem.putRow(hostile as LineageRegistryStoredRow)).not.toThrow();
+      if (hostile !== undefined) expect(mem.listRows(hostile as ListTemplatesFilter)).toEqual([]);
+    }
+    expect(Object.isFrozen(mem.listRows())).toBe(true);
+  });
 });
