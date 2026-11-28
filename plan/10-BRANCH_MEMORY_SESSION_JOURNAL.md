@@ -63,12 +63,14 @@ A row of a sibling spec that the 12-file rule splits keeps its identifier with a
 | 13 | 2 | **1-E4**: derived worktree graph (E, package `@sentropic/engram-live`) | 8 | Row 4; plan/09 strict-check baseline green | Neon | New emitted module of the neutral live package, with both of its guards | B |
 | — | 2 | Checkpoint **R-E1**: engram release with the session-front contracts | — | Rows 4, 7, 11, 11b, 12 | Conductor | Release operation, not a build | B |
 | 14 | 3 | **SJ-0s**: no-Python guard (S, root) | 6 | Row 0; the reclaim record of the Disk rule; may start during step 1 | Hydrogen | One Make target under a named scope exception, one script, CI wiring | C |
+| 14b | 3 | **SJ-0s-2**: no-Python guard over Python invocations (S, root) | 6 | Row 14 | Hydrogen | Calls to Python in shell scripts, the `Makefile`, workflows, Dockerfiles and images; amendment of 28/11 | C |
 | 15 | 3 | **6A-S0a-P1**: call context through the transport (S, `mcp-platform`) | 9 | Rows 0b, 14; may start during step 1 | Neon | Cross-package contract of the platform transport | C |
 | 15b | 3 | **6A-S0a-P2**: the `v2` projection of the memory contract (S, `mcp-platform`) | 10 | Row 15 | Neon | Cross-package contract of the platform, frozen with the broker | C |
 | 16 | 3 | **6A-S0a-B**: `v2` projection through the broker (S, `mcp-broker`) | 6 | Row 15b | Neon | Dispatch authorization of a published package | C |
 | 17 | 3 | **SJ-7a**: the binding in the `v2` projection (S, `mcp-platform`) | 12 | Rows 14, 15b, 16 | Neon | Cross-package contract that engram and cluster-mesh both import; published; at the 12-file limit | C |
-| 17b | 3 | **P1-RP**: broker baseline and immutable P1 rotation (S) | 10 | Rows 15, 15b, 16, 17, stacked | Neon | Two-package qualification and immutable archive history | C |
-| — | 3 | Checkpoint **R-P1**: `@sentropic/mcp-platform` `0.4.x` with the binding | — | Rows 15, 15b, 16, 17, 17b | Conductor (S) | Release operation, not a build | C |
+| 17a | 3 | **PKG-R**: refresh of the cluster-mesh packaging fixture on the final platform bytes (S, `cluster-mesh`) | 3 | Rows 15, 15b, 16, 17 | Neon | One bounded refresh, before row 17b; amendment of 28/11 | C |
+| 17b | 3 | **P1-RP**: broker baseline and immutable P1 rotation (S) | 10 | Rows 15, 15b, 16, 17, 17a, stacked | Neon | Two-package qualification and immutable archive history | C |
+| — | 3 | Checkpoint **R-P1**: `@sentropic/mcp-platform` `0.4.x` with the binding | — | Rows 15, 15b, 16, 17, 17a, 17b | Conductor (S) | Release operation, not a build | C |
 | 18 | 3 | **6A-S0b**: SQLite kernel pre-lot (S, `cluster-mesh`) | 6 | Row 14; the writer handoff (external) | Neon | Storage kernel: fenced writers and scoped outbox | C |
 | 18b | 3 | **PIN-E0**: engram pin on the published `0.28.0`, the pin part of `6A-S1a` (S) | 12 | Row 14 | Neon | One version moved through four areas of the repository, under a named exception | C |
 | 19 | 3 | **6A-S1a-1**: binding declarations and C6 inventory (S) | 10 | Rows 15b, 16, 18, 18b | Neon | Public declaration and semantic contract digests | C |
@@ -188,7 +190,7 @@ Every gate command is literal and runnable from its stated repository root, with
 | Checkpoint | Content | Condition | Unblocks |
 |---|---|---|---|
 | **R-E1** | `@sentropic/engram` with the session-front contracts, the SDK isolation, the privacy modules and the platform pins on R-P1. It does not carry row 13, which belongs to another package (below) | Rows 4, 7, 11, 11c, 11b, 12 green; the procedure of row 7 followed | Rows 27, 28 |
-| **R-P1** | `@sentropic/mcp-platform` `0.4.x` with the call context, the `v2` projection and `session_binding`; `@sentropic/mcp-broker` if row 16 changed its source | Rows 15, 15b, 16, 17, 17b green; the hosted `memory-l5-qualification` job green on the head of row 17b | Rows 11b, 26, 40b |
+| **R-P1** | `@sentropic/mcp-platform` `0.4.x` with the call context, the `v2` projection and `session_binding`; `@sentropic/mcp-broker` if row 16 changed its source | Rows 15, 15b, 16, 17, 17a, 17b green; the hosted `memory-l5-qualification` job green on the head of row 17b | Rows 11b, 26, 40b |
 | **R-S0** | cluster-mesh with the memory namespace, the mandate verifier, the MCP composition, and the legacy memory port removed | Rows 18, 18b, 19, 19b, 20–25 green | Row 40b |
 | **R-E2** | engram with `noteSessionEvent`, the disclosure rule and the read-only delivery | Rows 30, 31 green | Rows 39, 40, 47b, 79 |
 | **R-E3** | engram with the `v2` search, the commit on the note, the extraction pipeline and the shadow output | Rows 32–38 green | Rows 52, 53, 53b, 71 |
@@ -628,6 +630,15 @@ Every path of this step is a proposal, confirmed by the sentropic conductor at b
 - Allowed (6, S): S:`Makefile`, S:`scripts/check-no-python.mjs` (new), S:`scripts/no-python-allowlist.json` (new), S:`.github/workflows/ci.yml`, S:`scripts/check-no-python.test.mjs` (new), and S:`BRANCH.md`.
 - Gate: `make scope-check ENV=test-cluster-mesh && make check-no-python ENV=test-cluster-mesh` (SJ:654). Rollback: revert the lot.
 
+#### Row 14b · SJ-0s-2 — No-Python guard over Python invocations — sentropic, root
+
+- Allowed verification: `V-S`, `V-S-CM`.
+- Source: amendment of 28/11, from the review of row 14 (S PR #1087, merge `d6b9fb24d2`): row 14 checks Python file names only, to stay within its size limit.
+- [ ] RED: through `make check-no-python`, a call to Python in a shell script, the root `Makefile`, a workflow, a Dockerfile or an image reference outside the allowlist fails and names the path and line.
+- [ ] RED: the repository as it is passes.
+- Allowed (6, S): S:`scripts/check-no-python.mjs`, S:`scripts/check-no-python.test.mjs`, S:`scripts/no-python-allowlist.json`, S:`Makefile` (only if the target changes), S:`.github/workflows/ci.yml` (only if the wiring changes), and S:`BRANCH.md`.
+- Gate: `make scope-check ENV=test-cluster-mesh && make check-no-python ENV=test-cluster-mesh`. Rollback: revert the lot.
+
 #### Rows 15 and 15b · 6A-S0a-P1, 6A-S0a-P2 — Call context, then the `v2` projection — sentropic, `mcp-platform`
 
 - Allowed verification: `V-S`, `V-S-P1`.
@@ -657,6 +668,15 @@ Every path of this step is a proposal, confirmed by the sentropic conductor at b
 - [ ] Implement, the public surface: `SessionContextBindingV1` and the `v2` profile identifiers become names of the public entry. That entry exports by name, the frozen inventory refuses any export it does not list, and the API report of the entry is verified strictly (“Packed-surface rule”, mcp-platform), so the barrel, the inventory and the report change with the contract, in this row.
 - Allowed (12, S): S:`packages/mcp-platform/src/memory/contracts.ts`, S:`…/memory/frozen-context.ts`, S:`…/memory/context-projection.ts`, S:`…/memory/context-validation.ts`, S:`…/memory/invocation-context.ts`, S:`…/memory/index.ts`, S:`tools/memory-mcp-l5/exports-v1.json`, S:`packages/mcp-platform/etc/mcp-platform-memory.api.md`, S:`packages/mcp-platform/tests/memory-session-binding-v2.spec.ts` (new), S:`packages/mcp-platform/package.json`, S:`package-lock.json`, S:`BRANCH.md`.
 - Gate: `make scope-check ENV=test-mcp-platform && make api-extract-mcp-platform API_EXTRACT_LOCAL=1 ENV=test-mcp-platform && make test-mcp-platform SCOPE="tests/memory-session-binding-v2.spec.ts" ENV=test-mcp-platform && make typecheck ENV=test-typecheck && make api-extract-mcp-platform ENV=test-mcp-platform && make memory-l5-lint ENV=test-mcp-platform && make pack-mcp-platform ENV=test-mcp-platform && make check-no-python ENV=test-mcp-platform`. Both reports are declared generated Allowed inputs/outputs in V-S-P1; if the root API report also needs a persistent change, the 12-file list would become 13: stop and split a report/export companion within the platform stack before acceptance. Row 17b waits for it, then R-P1.
+
+#### Row 17a · PKG-R — Refresh of the cluster-mesh packaging fixture — sentropic, `cluster-mesh`
+
+- Allowed verification: `V-S`, `V-S-CM`.
+- Source: amendment of 28/11, from the review F6 of row 15 (S `.h2a/reviews/pr1088-opus.md`): no row owns S:`packages/cluster-mesh/tests/packaging/fixtures/selected/package.json` and its lock, and every platform version or content change turns the source and lazy lanes of cluster-mesh red.
+- [ ] Implement: one refresh on the final platform bytes of rows 15 to 17, with `make -f packages/cluster-mesh/packaging.mk refresh-lazy-package-lock ENV=test-cluster-mesh`; no other change.
+- [ ] GUARD: the refreshed fixture names the exact platform version of the stack head, and the source and lazy lanes of cluster-mesh are green on it.
+- Allowed (3, S): S:`packages/cluster-mesh/tests/packaging/fixtures/selected/package.json`, its S:`package-lock.json`, and S:`BRANCH.md`.
+- Gate: `make scope-check ENV=test-cluster-mesh` and the cluster-mesh source and lazy packaging lanes. Rollback: revert the lot.
 
 #### Row 17b · P1-RP — `MCP-L5` re-pin for the platform stack — sentropic
 
