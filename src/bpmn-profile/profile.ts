@@ -1,5 +1,5 @@
 import {
-  flattenTypeSlots, isSubtypeOf, type BpmnDescriptor, type DescriptorProperty, type DescriptorType,
+  createSubtypeLookup, flattenTypeSlots, type BpmnDescriptor, type DescriptorProperty, type DescriptorType,
 } from "./descriptor.js";
 import { BPMN_MODDLE_VERSION, OMG_BPMN_PINS_SHA256, RESOURCES_DIGEST } from "./pins.js";
 import {
@@ -31,7 +31,8 @@ export function generateProfile(desc: BpmnDescriptor, tables: BpmnProfileTables,
   const kindOf = (n: string): EndpointTargetKind =>
     classOf.get(n) === "K-2" ? "port" : classOf.get(n) === "K-3" ? "relation" : "entity";
   const kindsOf = (list: readonly DescriptorType[]) => KINDS.filter((k) => list.some((u) => kindOf(u.name) === k));
-  const usableSub = (t: string) => t === "Element" ? usable : usable.filter((u) => isSubtypeOf(desc, u.name, t));
+  const isSubtype = createSubtypeLookup(desc);
+  const usableSub = (t: string) => t === "Element" ? usable : usable.filter((u) => isSubtype(u.name, t));
   const mkRole = (role: string, targets: EndpointTargetKind[], entityTypes?: string[]): RelationRoleDeclaration =>
     ({ role, cardinality: { min: 1, max: 1 }, targets, ...(entityTypes ? { entityTypes } : {}) });
   const targetRole = (role: string, type: string) => {
