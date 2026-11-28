@@ -1,0 +1,33 @@
+{
+  "package": "bpmn-moddle",
+  "version": "10.3.1",
+  "license": "MIT",
+  "resourcesDigest": "2c117c6928ba7c37e075d3a2684ea897f8b10fac68c3255fcb78dbecff12e308",
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1087,
+      "sha256": "3082b548bd9c98364ebbed1cbd40bfe1721c7edf2376f26f25fb06c729cc077a"
+    },
+    {
+      "path": "resources/bpmn/json/bpmn.json",
+      "bytes": 60407,
+      "sha256": "ae16ae96f24115f461ac6f57133546b88306fb37542f2d70c49f67b14d9400e7"
+    },
+    {
+      "path": "resources/bpmn/json/bpmndi.json",
+      "bytes": 4077,
+      "sha256": "047c57936c9c9cce6d5d9da7c07e80fbdcb8dfa00ac734f60e97b680f44d03aa"
+    },
+    {
+      "path": "resources/bpmn/json/dc.json",
+      "bytes": 1774,
+      "sha256": "91e124b7af094303e60af5f493e56587705af34de926a43915f469bbbbce42e9"
+    },
+    {
+      "path": "resources/bpmn/json/di.json",
+      "bytes": 4866,
+      "sha256": "dfe43b92531ea584c90a043c66c43ec2caeafc9473b11b00609cc679ddf74057"
+    }
+  ]
+}
