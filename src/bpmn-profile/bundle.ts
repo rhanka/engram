@@ -1,5 +1,6 @@
 import { canonicalBytes, sha256Hex } from "../ontology-guardian/canonical.js";
-import type { PublicRuleSheetRef } from "../ontology-guardian/catalog.js";
+import type { OntologyPayload, PublicRuleSheetRef, RegistryEnvelope } from "../ontology-guardian/catalog.js";
+import { DIAGRAM_SEMANTIC_SCHEMA } from "../ontology-guardian/diagram-schemas.js";
 import { contentDiagramDigest, pinsDigestOf } from "../ontology-guardian/digests.js";
 import type { OntologyRecord, Pin } from "../ontology-guardian/types.js";
 import { loadBpmnDescriptor } from "./descriptor.js";
@@ -46,3 +47,34 @@ const shared = {
 export const RECORD_BPMN_V2 = deepFreeze({
   ...shared, id: BPMN_V2_PIN.id, version: BPMN_V2_PIN.version, profileRef: { canonicalRef, contentDigest },
 } as const satisfies OntologyRecord);
+
+export const PAYLOAD_BPMN_V2 = deepFreeze({
+  ...shared, canonicalRef, profilePin: BPMN_V2_PIN, stack, ruleSheets,
+  provenance: {
+    sourceRef: "spec/SPEC_ENGRAM_BPMN_PROFILE.md", sourceRevision: "d722426ef7d3e0620255ab65545a50b28d104aec",
+  },
+  conflictPolicy: "engram:g0-conflicts@1",
+  compatibility: {
+    renderer: "transitional:ds-diagram-core-executor-unqualified",
+    adapter: "transitional:ds-schema-adapter-unqualified",
+  },
+  receipts: [], migrations: [], linkedTools: [],
+  artifactBinding: { artifactKind: "base", basePin: BPMN_V2_PIN, bijectionEvidence: { evidenceState: "unresolved" } },
+} as const satisfies OntologyPayload);
+
+const schema = DIAGRAM_SEMANTIC_SCHEMA;
+export const ENVELOPE_BPMN_V2 = deepFreeze({
+  format: "sentropic.registry-entry/v1", contractVersion: "1.1.4", kind: "ontology",
+  id: "engram-bpmn-2", name: declaration.id, description: "Generated BPMN 2.0 diagram profile (draft).",
+  entryVersion: "1", publisher: { packageName: "engram-diagram-lot", packageVersion: "0.1.0" },
+  compatibility: {
+    entryContract: "1.1.4", packages: [], schemaProfiles: [`${schema.pin.id}/${schema.pin.version}`],
+    requiredHostFeatures: ["ontology-descriptors"], optionalHostFeatures: [],
+  },
+  parameters: { schemaVersion: schema.pin.version, schema: { $ref: `engram:${schema.pin.id}` }, defaults: {} },
+  bindings: [{ key: "profile", contract: `engram:diagram-profile/1#sha256=${schema.digest}`, required: true }],
+  assets: [{
+    role: "profile-data", path: "profiles/bpmn-2.json", mediaType: "application/json", sha256: BPMN_V2.artifactDigest,
+  }],
+  ontology: PAYLOAD_BPMN_V2,
+} as const satisfies RegistryEnvelope);
