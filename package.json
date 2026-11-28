@@ -63,6 +63,10 @@
     "./archi-mermaid": {
       "types": "./dist/archi-mermaid.d.ts",
       "import": "./dist/archi-mermaid.js"
+    },
+    "./lineage-registry": {
+      "types": "./dist/lineage-registry.d.ts",
+      "import": "./dist/lineage-registry.js"
     }
   },
   "bin": {

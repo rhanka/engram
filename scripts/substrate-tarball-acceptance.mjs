@@ -754,6 +754,69 @@ export async function runTarballAcceptance({ repoRoot = REPO_ROOT } = {}) {
     verifyInstalledTypes(consumerDir);
     verifyInstalledSemantics(consumerDir, repoRoot);
 
+    const lineageProbe = join(consumerDir, "lineage-registry-probe.mjs");
+    writeFileSync(
+      lineageProbe,
+      [
+        `import {`,
+        `  ARCHI_V1_BOOTSTRAP_KEY,`,
+        `  openLineageRegistryStore,`,
+        `} from "${PACKAGE_NAME}/lineage-registry";`,
+        `const opened = await openLineageRegistryStore();`,
+        `if (!opened.ok) throw new Error("installed lineage registry failed to open");`,
+        `const archi1 = await opened.store.resolveTemplateVersion(ARCHI_V1_BOOTSTRAP_KEY);`,
+        `if (!archi1.ok || !archi1.record.locked) throw new Error("installed archi@1 bootstrap missing");`,
+        `const denied = await opened.store.registerTemplateVersion({`,
+        `  callerProvider: "engram",`,
+        `  provenance: { sourceRepo: "engram", sourcePath: "archi.yaml", sourceRevision: "rev-1" },`,
+        `  originTxId: "tx:tarball-probe-1",`,
+        `  template: { metamodel_version: "engram.metamodel/v1", lineage: "archi", id: "archi", version: "1.0.0",`,
+        `    node_types: { actor: { definition: "x" } } },`,
+        `});`,
+        `if (denied.status !== "refused-metamodel-invalid") throw new Error("archi@1 lock failed");`,
+        `if (denied.diagnostics[0]?.code !== "MM_AUTH_LINEAGE_SOLE_AUTHOR_VIOLATION") {`,
+        `  throw new Error("archi@1 lock returned wrong diagnostic code");`,
+        `}`,
+      ].join("\n"),
+    );
+    execFileSync(process.execPath, [lineageProbe], { cwd: consumerDir, stdio: "pipe" });
+    const declClosure = (() => {
+      const seen = new Set();
+      const queue = [join(installedDir, "dist", "lineage-registry.d.ts")];
+      let combined = "";
+      while (queue.length > 0) {
+        const file = queue.pop();
+        if (seen.has(file)) continue;
+        seen.add(file);
+        const text = readText(file);
+        if (!text || text.includes("$1")) {
+          throw new Error(`installed declaration ${file} missing or carries $1 alias drift`);
+        }
+        combined += `\n${text}`;
+        for (const match of text.matchAll(/from\s+["'](\.[^"']+)["']/g)) {
+          const rawRel = match[1].endsWith(".js") ? match[1].replace(/\.js$/, ".d.ts") : `${match[1]}.d.ts`;
+          queue.push(resolve(dirname(file), rawRel));
+        }
+      }
+      return combined;
+    })();
+    if (!declClosure.includes("openLineageRegistryStore") || !declClosure.includes("LineageRegistryStore")) {
+      throw new Error("installed lineage-registry declaration closure misses expected exports");
+    }
+    for (const internalName of [
+      "Admitted",
+      "admitRegistration",
+      "admitRow",
+      "admitOptions",
+      "brandsAreRequired",
+      "hydrate",
+      "persist",
+    ]) {
+      if (new RegExp(`\\b${internalName}\\b`).test(declClosure)) {
+        throw new Error(`installed lineage-registry declarations leaked internal symbol ${internalName}`);
+      }
+    }
+
     const entries = publishedEntryFiles(installedDir, installedManifest);
     const report = [];
     for (const { entry, file } of entries) {
