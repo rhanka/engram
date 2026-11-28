@@ -636,4 +636,336 @@ describe("lineage registry (Lot 0.4)", () => {
     expect(sites(underMandate)).toEqual([`${SOLE_AUTHOR}@request.wireEnvelope`]);
     expect(table.calls.putRow).toBe(2);
   });
+
+  it(
+    "a signed mandate with the matching registration right registers a track or an h2a template, and a bare " +
+      "mandate id, an expired or tampered signature, a session-only right or a cross-author write is refused",
+    async () => {
+      const table = tableStorage();
+      const store = await opened({ storage: table.storage });
+
+      // Track registers a track template under a mandate a PRINCIPAL signed, with no engram code about Track.
+      const track = await store.registerTemplateVersion(trackRequest());
+      expect(track).toMatchObject({ status: "accepted", changeClass: "initial", idempotent: false });
+      if (track.status !== "accepted") return;
+      expect(track.record.writerMandate).toEqual({
+        mandateId: "mandate:1",
+        instance: "track:publisher",
+        role: "PRINCIPAL",
+        scope: "scope:workspace",
+        rights: ["engram:register-template:track"],
+        expiresAt: TOMORROW,
+        envelopeDigest: TRACK_MANDATE.envelopeDigest,
+        signatures: TRACK_MANDATE.wireEnvelope.signatures,
+      });
+      expect(track.record).toMatchObject({ lineage: "track", registeredAtIso: NOW, provenance: PROVENANCE });
+
+      // h2a registers an h2a template under a mandate an EXECUTIF signed, with a key bound to that instance.
+      const h2aRequest: Loose = {
+        template: h2aTemplate(),
+        callerProvider: LINEAGE_SOLE_AUTHOR_PROVIDER.h2a,
+        provenance: PROVENANCE,
+        originTxId: "tx:h2a:1",
+        ...H2A_MANDATE,
+      };
+      const h2a = await store.registerTemplateVersion(h2aRequest);
+      expect(h2a).toMatchObject({ status: "accepted", changeClass: "initial" });
+      expect(h2a.status === "accepted" && h2a.record.writerMandate).toMatchObject({
+        role: "EXECUTIF",
+        rights: ["engram:register-template:h2a"],
+      });
+      expect(table.calls.putRow).toBe(3);
+
+      const next = {
+        ...trackTemplate("1.0.1"),
+        parent_pin: { id: TRACK_ID, version: "1.0.0", contentDigest: "0".repeat(64) },
+      };
+      const { wireEnvelope } = TRACK_MANDATE;
+      const flipped = Buffer.from(wireEnvelope.signatures[0]!.value, "base64");
+      flipped[10] = flipped[10]! ^ 0x01;
+      const badSigWire = tampered(wireEnvelope, (copy) => {
+        (copy.signatures as Loose[])[0]!.value = flipped.toString("base64");
+      });
+      const refusals: ReadonlyArray<readonly [string, Loose, string]> = [
+        [
+          "a bare mandate id",
+          trackRequest(next, { wireEnvelope: undefined, envelopeDigest: undefined, writerMandateId: "mandate:1" }),
+          `${MANDATE}@request.writerMandateId`,
+        ],
+        [
+          "an unsigned writerMandate projection",
+          trackRequest(next, { wireEnvelope: undefined, envelopeDigest: undefined, writerMandate: { mandateId: "m" } }),
+          `${MANDATE}@request.writerMandate`,
+        ],
+        [
+          "no mandate",
+          trackRequest(next, { wireEnvelope: undefined, envelopeDigest: undefined }),
+          `${MANDATE}@request.wireEnvelope`,
+        ],
+        [
+          "an expired mandate",
+          trackRequest(next, signedMandate({ expiresAt: A_MILLISECOND_EARLIER })),
+          `${MANDATE}@request.wireEnvelope.body.expiresAt`,
+        ],
+        [
+          "a mandate expiring at the instant read",
+          trackRequest(next, signedMandate({ expiresAt: NOW })),
+          `${MANDATE}@request.wireEnvelope.body.expiresAt`,
+        ],
+        [
+          "a tampered signature",
+          trackRequest(next, { wireEnvelope: badSigWire }),
+          `${MANDATE}@request.wireEnvelope.signatures[0]`,
+        ],
+        [
+          "a session-only right",
+          trackRequest(next, signedMandate({ rights: ["session:write", "attester-comprehension"] })),
+          `${MANDATE}@request.wireEnvelope.body.rights`,
+        ],
+        [
+          "the right of another lineage",
+          trackRequest(next, signedMandate({ rights: [LINEAGE_REGISTRATION_RIGHTS.h2a] })),
+          `${SOLE_AUTHOR}@request.wireEnvelope.body.rights`,
+        ],
+        [
+          "a track mandate on an h2a template",
+          { ...h2aRequest, template: { ...h2aTemplate(), version: "1.0.1" }, ...TRACK_MANDATE },
+          `${SOLE_AUTHOR}@request.wireEnvelope.body.rights`,
+        ],
+        [
+          "the h2a provider writing track",
+          trackRequest(next, { callerProvider: LINEAGE_SOLE_AUTHOR_PROVIDER.h2a }),
+          `${SOLE_AUTHOR}@request.callerProvider`,
+        ],
+        [
+          "engram writing track",
+          trackRequest(next, { callerProvider: "engram" }),
+          `${SOLE_AUTHOR}@request.callerProvider`,
+        ],
+        [
+          "an unattributed caller",
+          trackRequest(next, { callerProvider: undefined }),
+          `${SOLE_AUTHOR}@request.callerProvider`,
+        ],
+      ];
+      for (const [what, request, expected] of refusals) {
+        const refused = await store.registerTemplateVersion(request);
+        expect(refused.status, what).toBe("refused-metamodel-invalid");
+        expect(sites(refused), what).toEqual([expected]);
+      }
+      // A refusal changes nothing: the storage holds archi@1 and the two accepted templates.
+      expect(table.calls.putRow).toBe(3);
+      expect([...table.rows.keys()].sort()).toEqual([
+        "archi|archi|1.0.0",
+        "h2a|sentropic.h2a-roles-and-activities|1.0.0",
+        `track|${TRACK_ID}|1.0.0`,
+      ]);
+
+      // The boundary, from the other side: a mandate expiring one millisecond after the instant read is valid.
+      const justValid = await opened();
+      const accepted = await justValid.registerTemplateVersion(
+        trackRequest(trackTemplate(), signedMandate({ expiresAt: A_MILLISECOND_LATER })),
+      );
+      expect(accepted.status).toBe("accepted");
+    },
+  );
+
+  it("three versions of one template coexist and resolve by lineage, id, version and digest", async () => {
+    const table = tableStorage();
+    const store = await opened({ storage: table.storage });
+
+    // 1. Register v1.0.0 as raw YAML/JSON text (pinned verbatim) with expectedDigests.
+    const v1Doc = trackTemplate("1.0.0");
+    const v1RawText = `  ${JSON.stringify(v1Doc, null, 2)}  \n`;
+    const v1Reg = await store.registerTemplateVersion(
+      trackRequest(v1RawText, {
+        expectedDigests: {
+          templateDigestSha256: templateDigestOf(v1Doc),
+          rawSha256: sha256(utf8(v1RawText)),
+        },
+      }),
+    );
+    expect(v1Reg).toMatchObject({ status: "accepted", changeClass: "initial", idempotent: false });
+    if (v1Reg.status !== "accepted") return;
+    expect(textOf(v1Reg.record.pinnedRawBytes)).toBe(v1RawText);
+    expect(v1Reg.rawSha256).toBe(sha256(utf8(v1RawText)));
+    const v1Pin = {
+      id: TRACK_ID,
+      version: "1.0.0",
+      contentDigest: v1Reg.templateDigestSha256.slice("sha256:".length),
+    };
+
+    // Idempotent re-registration succeeds with idempotent: true and zero extra storage writes.
+    const putsBeforeIdem = table.calls.putRow;
+    const v1Again = await store.registerTemplateVersion(trackRequest(v1Doc));
+    expect(v1Again).toMatchObject({
+      status: "accepted",
+      changeClass: "idempotent",
+      idempotent: true,
+      templateDigestSha256: v1Reg.templateDigestSha256,
+    });
+    expect(table.calls.putRow).toBe(putsBeforeIdem);
+
+    // Same version with altered semantic or presentation digest refuses MM_VERSION_IMMUTABLE_CONFLICT.
+    const v1AltSem = structuredClone(v1Doc) as unknown as Loose;
+    (v1AltSem.node_types as Loose).ExtraNode = { definition: "Divergent." };
+    expect(sites(await store.registerTemplateVersion(trackRequest(v1AltSem)))).toEqual([
+      "MM_VERSION_IMMUTABLE_CONFLICT@version",
+    ]);
+    const v1AltPres = structuredClone(v1Doc) as unknown as Loose;
+    ((v1AltPres.node_types as Loose).WorkItem as Loose).visual_encoding = {
+      shape: "box",
+      fill: "hollow",
+      border: "bold",
+      color_hex: "#991122",
+    };
+    expect(sites(await store.registerTemplateVersion(trackRequest(v1AltPres)))).toEqual([
+      "MM_VERSION_IMMUTABLE_CONFLICT@version",
+    ]);
+
+    // 2. Register v1.1.0 (additive minor bump) and refuse additive under patch bump (Lot 0.3 SemVer gate).
+    const v11Doc = structuredClone(trackTemplate("1.1.0")) as unknown as Loose;
+    v11Doc.parent_pin = v1Pin;
+    (v11Doc.node_types as Loose).MilestoneNote = { definition: "Additive milestone note.", id_prefix: "MN" };
+    const badPatch = { ...v11Doc, version: "1.0.1" };
+    expect(sites(await store.registerTemplateVersion(trackRequest(badPatch)))).toEqual([
+      "MM_VERSION_MINOR_REQUIRED_FOR_ADDITIVE@version",
+    ]);
+    const v11Reg = await store.registerTemplateVersion(trackRequest(v11Doc));
+    expect(v11Reg).toMatchObject({ status: "accepted", changeClass: "minor", idempotent: false });
+    if (v11Reg.status !== "accepted") return;
+
+    // 3. Register v2.0.0 (breaking rename with MappingFile); refuse breaking under minor and unmapped rename.
+    const { doc: v2Doc, mappingFile } = trackV2WithRename(v11Reg.templateDigestSha256);
+    const badMinor = { ...v2Doc, version: "1.2.0" };
+    expect(sites(await store.registerTemplateVersion(trackRequest(badMinor, { mappingFile })))).toEqual([
+      "MM_VERSION_MAJOR_REQUIRED_FOR_BREAKING@version",
+    ]);
+    const unmappedV2 = await store.registerTemplateVersion(trackRequest({ ...v2Doc, mapping_pin: undefined }));
+    expect(sites(unmappedV2)).toEqual(["MM_VERSION_UNMAPPED_BREAKING_RENAME@mapping_pin"]);
+    const v2Reg = await store.registerTemplateVersion(
+      trackRequest(v2Doc, {
+        mappingFile,
+        declaredRenames: [{ from: "node_types.RiskEntry", to: "node_types.HazardEntry" }],
+      }),
+    );
+    expect(v2Reg).toMatchObject({ status: "accepted", changeClass: "major", idempotent: false });
+    if (v2Reg.status !== "accepted") return;
+    expect(v2Reg.record.mappingDigestSha256).toBe(`sha256:${mappingFile.contentDigest}`);
+    expect(v2Reg.record.mappingPin).toEqual(v2Doc.mapping_pin);
+
+    // 4. Register v1.10.0 on the same stream to prove numeric SemVer ordering (1.1.0 < 1.10.0 < 2.0.0).
+    const v110Doc = structuredClone(v11Doc);
+    v110Doc.version = "1.10.0";
+    v110Doc.parent_pin = {
+      id: TRACK_ID,
+      version: "1.1.0",
+      contentDigest: v11Reg.templateDigestSha256.slice("sha256:".length),
+    };
+    (v110Doc.node_types as Loose).ReleaseNote = { definition: "Additive release note.", id_prefix: "RN" };
+    const v110Reg = await store.registerTemplateVersion(trackRequest(v110Doc));
+    expect(v110Reg).toMatchObject({ status: "accepted", changeClass: "minor" });
+    if (v110Reg.status !== "accepted") return;
+
+    // 5. All versions coexist and resolve concurrently by (lineage, id, version, templateDigestSha256).
+    const [r1, r11, r2] = await Promise.all([
+      store.resolveTemplateVersion({
+        lineage: "track",
+        templateId: TRACK_ID,
+        templateVersion: "1.0.0",
+        templateDigestSha256: v1Reg.templateDigestSha256,
+      }),
+      store.resolveTemplateVersion({
+        lineage: "track",
+        templateId: TRACK_ID,
+        templateVersion: "1.1.0",
+        templateDigestSha256: v11Reg.templateDigestSha256,
+      }),
+      store.resolveTemplateVersion({
+        lineage: "track",
+        templateId: TRACK_ID,
+        templateVersion: "2.0.0",
+        templateDigestSha256: v2Reg.templateDigestSha256,
+      }),
+    ]);
+    expect(r1.ok && r1.record.templateDigestSha256).toBe(v1Reg.templateDigestSha256);
+    expect(r11.ok && r11.record.templateDigestSha256).toBe(v11Reg.templateDigestSha256);
+    expect(r2.ok && r2.record.templateDigestSha256).toBe(v2Reg.templateDigestSha256);
+
+    // Listing sorts by exact SemVer precedence (1.0.0, 1.1.0, 1.10.0, 2.0.0 — not lexicographic 1.10.0 < 1.1.0).
+    const trackList = await store.listTemplates({ lineage: "track", templateId: TRACK_ID });
+    expect(trackList.ok && trackList.records.map((rec) => rec.templateVersion)).toEqual([
+      "1.0.0",
+      "1.1.0",
+      "1.10.0",
+      "2.0.0",
+    ]);
+
+    // Wrong digest assertion, malformed lookup digest, and unknown version refuse with exact codes.
+    const wrongDigest = await store.resolveTemplateVersion({
+      lineage: "track",
+      templateId: TRACK_ID,
+      templateVersion: "1.0.0",
+      templateDigestSha256: v2Reg.templateDigestSha256,
+    });
+    expect(wrongDigest.ok).toBe(false);
+    expect(wrongDigest.status).toBe("refused-integrity-mismatch");
+    expect(sites(wrongDigest)).toEqual([`${INTEGRITY}@lookup.templateDigestSha256`]);
+
+    const badDigestFmt = await store.resolveTemplateVersion({
+      lineage: "track",
+      templateId: TRACK_ID,
+      templateVersion: "1.0.0",
+      templateDigestSha256: "not-a-sha256",
+    });
+    expect(badDigestFmt.ok).toBe(false);
+    expect(badDigestFmt.status).toBe("refused-metamodel-invalid");
+    expect(sites(badDigestFmt)).toEqual([`${INTEGRITY}@lookup.templateDigestSha256`]);
+
+    const missing = await store.resolveTemplateVersion({
+      lineage: "track",
+      templateId: TRACK_ID,
+      templateVersion: "9.9.9",
+    });
+    expect(missing.ok).toBe(false);
+    expect(missing.status).toBe("not-found");
+    expect(sites(missing)).toEqual([`${NOT_REGISTERED}@lookup`]);
+
+    // 6. Cross-lineage bridge composition: pins archi@1 + track@1.0.0; Lot 0.3 composition refusals live.
+    const bridge = bridgeTemplate((tpl) => {
+      (tpl.composed_lineage_pins as Loose[]).push({
+        importAlias: "track_v1",
+        lineage: "track",
+        templateId: TRACK_ID,
+        templateVersion: "1.0.0",
+        templateDigestSha256: v1Reg.templateDigestSha256,
+      });
+      (tpl.relation_types as Loose).tracks = {
+        description: "Links bridge note to track WorkItem.",
+        source_types: ["BridgeNote"],
+        target_types: ["track_v1:WorkItem"],
+      };
+    });
+    const bridgeReg = await store.registerTemplateVersion(engramRequest(bridge));
+    expect(bridgeReg).toMatchObject({ status: "accepted", changeClass: "initial" });
+    if (bridgeReg.status === "accepted") {
+      const bundle = JSON.parse(bridgeReg.record.pinnedBundleJson);
+      expect(bundle.composedLineagePins).toHaveLength(2);
+      expect(bundle.registries.bridge_notes).toMatchObject({ registryId: "bridge_notes", recordCount: null });
+    }
+
+    // Lot 0.3-exclusive composition refusal via store: unreferenced registry targeting external <alias>:<TypeId>.
+    const badBridge = bridgeTemplate((tpl) => {
+      tpl.id = "bad-override-bridge";
+      (tpl.registries as Loose).ext_reg = {
+        source: "registries/ext.csv",
+        id_column: "id",
+        label_column: "label",
+        node_type: "archi_v1:actor",
+      };
+    });
+    expect(sites(await store.registerTemplateVersion(engramRequest(badBridge)))).toEqual([
+      "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION@registries.ext_reg.node_type",
+    ]);
+  });
 });
