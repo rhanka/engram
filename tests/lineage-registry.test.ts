@@ -2300,4 +2300,81 @@ describe("lineage registry (Lot 0.4)", () => {
     }
     expect(Object.isFrozen(mem.listRows())).toBe(true);
   });
+
+  it(
+    "enforces branded internals at compile time (@ts-expect-error negative control) and exact 8-file public API",
+    () => {
+      // 1. Verify R-1: no 9th file src/lineage-registry/index.ts exists; exact 9 public runtime exports, 0 internals.
+      const storePath = fileURLToPath(new URL("../src/lineage-registry/store.ts", import.meta.url));
+      const tsconfigPath = fileURLToPath(new URL("../tsconfig.json", import.meta.url));
+      const forbiddenIndexPath = fileURLToPath(new URL("../src/lineage-registry/index.ts", import.meta.url));
+      expect(existsSync(forbiddenIndexPath)).toBe(false);
+
+      const expectedRuntimeExports = [
+        "ARCHI_V1_BOOTSTRAP_KEY",
+        "ARCHI_V1_BOOTSTRAP_RECORD",
+        "LINEAGE_REGISTRATION_RIGHTS",
+        "LINEAGE_REGISTRY_PORT_VERSION",
+        "LINEAGE_SOLE_AUTHOR_PROVIDER",
+        "createInMemoryLineageRegistryStorage",
+        "createLineageRegistryStore",
+        "openLineageRegistryStore",
+        "verifySignedH2AMandate",
+      ];
+      expect(Object.keys(registryApi).sort()).toEqual(expectedRuntimeExports);
+      for (const name of expectedRuntimeExports) {
+        expect(name in rootApi, `rootApi.${name}`).toBe(true);
+      }
+      expect(LINEAGE_REGISTRY_PORT_VERSION).toBe("engram.lineage-registry/v1");
+
+      // 2. Compile-time brand proof: baseline store.ts compiles with 0 errors (all @ts-expect-error consumed),
+      //    and stripping @ts-expect-error from brandsAreRequired triggers exact TS2345/TS2322 on every single line.
+      const source = readFileSync(storePath, "utf8");
+      const proofStart = source.indexOf("function brandsAreRequired(");
+      expect(proofStart).toBeGreaterThan(0);
+      const lines = source.split("\n");
+      const expectedErrorLines: number[] = [];
+      for (let i = 0; i < lines.length; i += 1) {
+        if (lines[i]!.includes("// @ts-expect-error")) expectedErrorLines.push(i + 2);
+      }
+      expect(expectedErrorLines.length).toBeGreaterThanOrEqual(24);
+
+      const cfg = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
+      const parsed = ts.parseJsonConfigFileContent(cfg.config, ts.sys, dirname(tsconfigPath));
+      const compileStore = (overrideText?: string) => {
+        const options: ts.CompilerOptions = { ...parsed.options, types: ["node"], noEmit: true };
+        const host = ts.createCompilerHost(options);
+        if (overrideText !== undefined) {
+          const origGetSourceFile = host.getSourceFile.bind(host);
+          host.getSourceFile = (fileName, languageVersion, onError, shouldCreate) => {
+            if (fileName === storePath) {
+              return ts.createSourceFile(fileName, overrideText, languageVersion, true);
+            }
+            return origGetSourceFile(fileName, languageVersion, onError, shouldCreate);
+          };
+        }
+        const program = ts.createProgram([storePath], options, host);
+        return ts
+          .getPreEmitDiagnostics(program, program.getSourceFile(storePath))
+          .filter((d) => d.file?.fileName === storePath);
+      };
+
+      const baselineDiagnostics = compileStore();
+      expect(baselineDiagnostics).toEqual([]);
+
+      const stripped =
+        source.slice(0, proofStart) +
+        source
+          .slice(proofStart)
+          .replace(/^\s*\/\/ @ts-expect-error.*$/gm, "  // directive stripped for negative control");
+      const strippedDiagnostics = compileStore(stripped);
+      const actualErrorLines = strippedDiagnostics
+        .map((d) => (d.file && d.start !== undefined ? d.file.getLineAndCharacterOfPosition(d.start).line + 1 : -1))
+        .sort((a, b) => a - b);
+      expect(actualErrorLines).toEqual(expectedErrorLines);
+      for (const diag of strippedDiagnostics) {
+        expect([2322, 2345, 2769]).toContain(diag.code);
+      }
+    },
+  );
 });
