@@ -1,0 +1,16 @@
+{
+  "standard": "OMG BPMN 2.0",
+  "edition": "2010-05-01",
+  "files": [
+    {
+      "path": "BPMN20.xsd",
+      "bytes": 1941,
+      "sha256": "a07c159cb0594573dd7c97b1370dd116112378f377e43c89a8bf512ac5030705"
+    },
+    {
+      "path": "Semantic.xsd",
+      "bytes": 62507,
+      "sha256": "c4318842f7d2bbc262d7954c9452c501db16f0868eac0b8732ec5d7fb384d9a7"
+    }
+  ]
+}

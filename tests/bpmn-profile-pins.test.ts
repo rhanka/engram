@@ -14,14 +14,21 @@ import {
   BPMN_RESOURCE_SHA256,
   BPMN_VENDORED_FILES,
   MODDLE_TEST_PIN,
+  OMG_BPMN_PINS_SHA256,
+  OMG_BPMN_VENDOR_DIR,
+  OMG_XSD_FILES,
   RESOURCES_DIGEST,
   computeResourcesDigest,
   resourcesDigest,
+  verifyOmgXsdPins,
   verifyVendoredPins,
 } from "../src/bpmn-profile/pins.js";
 
 const VENDOR_DIR = resolve(
   fileURLToPath(new URL("../src/bpmn-profile/vendor/bpmn-moddle-10.3.1", import.meta.url)),
+);
+const OMG_DIR = resolve(
+  fileURLToPath(new URL("../src/bpmn-profile/vendor/omg-bpmn-20", import.meta.url)),
 );
 const EXPECTED_RESOURCES = [
   {
@@ -50,11 +57,26 @@ const EXPECTED_LICENSE = {
   bytes: 1087,
   sha256: "3082b548bd9c98364ebbed1cbd40bfe1721c7edf2376f26f25fb06c729cc077a",
 } as const;
+const EXPECTED_OMG_XSDS = [
+  {
+    path: "BPMN20.xsd",
+    bytes: 1941,
+    sha256: "a07c159cb0594573dd7c97b1370dd116112378f377e43c89a8bf512ac5030705",
+  },
+  {
+    path: "Semantic.xsd",
+    bytes: 62507,
+    sha256: "c4318842f7d2bbc262d7954c9452c501db16f0868eac0b8732ec5d7fb384d9a7",
+  },
+] as const;
 const EXPECTED_RESOURCES_DIGEST =
   "2c117c6928ba7c37e075d3a2684ea897f8b10fac68c3255fcb78dbecff12e308";
 const EXPECTED_MODDLE_PINS_BYTES = 977;
 const EXPECTED_MODDLE_PINS_SHA256 =
   "bc313b94cb2ce7587e676831800d68014742469fe4fbb28335b39ac8f2a6216f";
+const EXPECTED_OMG_PINS_BYTES = 370;
+const EXPECTED_OMG_PINS_SHA256 =
+  "5c416ff8517768ed041832378b0ecd8b61a9276b5bf8c5e265b13d35f51fd712";
 
 describe("bpmn@2 vendored bpmn-moddle 10.3.1 pins (§2.2)", () => {
   it("exports bpmn@2 identity and §2.2 pin constants", () => {
@@ -150,6 +172,45 @@ describe("bpmn@2 vendored bpmn-moddle 10.3.1 pins (§2.2)", () => {
         expect(verifyVendoredPins(scratch).ok, `PINS.json ${label}`).toBe(false);
         writeFileSync(pinsTarget, origPins);
       }
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("bpmn@2 vendored OMG BPMN 2.0 XSD pins (§2.2)", () => {
+  it("verifies BPMN20.xsd, Semantic.xsd, and omg-bpmn-20/PINS.json digests", () => {
+    expect(OMG_BPMN_VENDOR_DIR).toBe(OMG_DIR);
+    expect(OMG_BPMN_PINS_SHA256).toBe(EXPECTED_OMG_PINS_SHA256);
+    expect(OMG_XSD_FILES).toEqual(EXPECTED_OMG_XSDS);
+    for (const expected of EXPECTED_OMG_XSDS) {
+      const buf = readFileSync(join(OMG_DIR, expected.path));
+      expect(buf.byteLength, expected.path).toBe(expected.bytes);
+      expect(createHash("sha256").update(buf).digest("hex"), expected.path).toBe(expected.sha256);
+    }
+    const pinsBuf = readFileSync(join(OMG_DIR, "PINS.json"));
+    expect(pinsBuf.byteLength).toBe(EXPECTED_OMG_PINS_BYTES);
+    expect(createHash("sha256").update(pinsBuf).digest("hex")).toBe(EXPECTED_OMG_PINS_SHA256);
+    expect(verifyOmgXsdPins(OMG_DIR)).toEqual({ ok: true, mismatches: [] });
+  });
+
+  it("fails on a single-byte change to BPMN20.xsd, Semantic.xsd, or omg-bpmn-20/PINS.json", () => {
+    const scratch = mkdtempSync(join(tmpdir(), "omg-pins-mut-"));
+    try {
+      cpSync(OMG_DIR, scratch, { recursive: true });
+      for (const rel of ["BPMN20.xsd", "Semantic.xsd", "PINS.json"]) {
+        const target = join(scratch, rel);
+        const orig = readFileSync(target);
+        const mut = Buffer.from(orig);
+        mut[2] = (mut[2] ?? 0) ^ 0x01;
+        writeFileSync(target, mut);
+        expect(verifyOmgXsdPins(scratch).ok, rel).toBe(false);
+        writeFileSync(target, orig);
+      }
+      const omgPins = join(scratch, "PINS.json");
+      const origOmgPins = readFileSync(omgPins, "utf8");
+      writeFileSync(omgPins, origOmgPins.replace('  "standard"', '   "standard"'), "utf8");
+      expect(verifyOmgXsdPins(scratch).ok, "omg PINS.json whitespace").toBe(false);
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
