@@ -268,6 +268,7 @@
     "@google-cloud/spanner": "^8.0.0",
     "@sentropic/design-system-themes": "^0.11.0",
     "@sentropic/design-system-tokens": "^0.11.0",
+    "@sentropic/diagram-core": "0.7.0",
     "@sentropic/llm-mesh": "0.38.10",
     "@sentropic/mcp-broker": "0.1.0",
     "@sentropic/mcp-platform": "0.4.0",

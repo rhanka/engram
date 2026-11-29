@@ -1,0 +1,493 @@
+{
+  "profileId": "bpmn@2",
+  "counts": {
+    "total": 50,
+    "usable": 45,
+    "core": 15,
+    "extended": 30,
+    "out": 5,
+    "exclusiveGroups": 2
+  },
+  "requiredSlots": [
+    {
+      "slotId": "Definitions.targetNamespace",
+      "xsdName": "targetNamespace",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "core",
+      "usable": true,
+      "location": "BPMN20.xsd:22"
+    },
+    {
+      "slotId": "Import.namespace",
+      "xsdName": "namespace",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "BPMN20.xsd:32"
+    },
+    {
+      "slotId": "Import.location",
+      "xsdName": "location",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "BPMN20.xsd:33"
+    },
+    {
+      "slotId": "Import.importType",
+      "xsdName": "importType",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "BPMN20.xsd:34"
+    },
+    {
+      "slotId": "Assignment.from",
+      "xsdName": "from",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "core",
+      "usable": true,
+      "location": "Semantic.xsd:59"
+    },
+    {
+      "slotId": "Assignment.to",
+      "xsdName": "to",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "core",
+      "usable": true,
+      "location": "Semantic.xsd:60"
+    },
+    {
+      "slotId": "Association.sourceRef",
+      "xsdName": "sourceRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "core",
+      "usable": true,
+      "location": "Semantic.xsd:70"
+    },
+    {
+      "slotId": "Association.targetRef",
+      "xsdName": "targetRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "core",
+      "usable": true,
+      "location": "Semantic.xsd:71"
+    },
+    {
+      "slotId": "BoundaryEvent.attachedToRef",
+      "xsdName": "attachedToRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "core",
+      "usable": true,
+      "location": "Semantic.xsd:117"
+    },
+    {
+      "slotId": "ChoreographyActivity.initiatingParticipantRef",
+      "xsdName": "initiatingParticipantRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "out",
+      "usable": false,
+      "location": "Semantic.xsd:241"
+    },
+    {
+      "slotId": "ChoreographyActivity.participantRef",
+      "xsdName": "participantRef",
+      "kind": "element",
+      "minOccurs": 2,
+      "tierGroup": "out",
+      "usable": false,
+      "location": "Semantic.xsd:238"
+    },
+    {
+      "slotId": "ChoreographyTask.messageFlowRef",
+      "xsdName": "messageFlowRef",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "out",
+      "usable": false,
+      "location": "Semantic.xsd:261"
+    },
+    {
+      "slotId": "ComplexBehaviorDefinition.condition",
+      "xsdName": "condition",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:304"
+    },
+    {
+      "slotId": "ConditionalEventDefinition.condition",
+      "xsdName": "condition",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "core",
+      "usable": true,
+      "location": "Semantic.xsd:328"
+    },
+    {
+      "slotId": "ConversationAssociation.innerConversationNodeRef",
+      "xsdName": "innerConversationNodeRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:345"
+    },
+    {
+      "slotId": "ConversationAssociation.outerConversationNodeRef",
+      "xsdName": "outerConversationNodeRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:346"
+    },
+    {
+      "slotId": "ConversationLink.sourceRef",
+      "xsdName": "sourceRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:356"
+    },
+    {
+      "slotId": "ConversationLink.targetRef",
+      "xsdName": "targetRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:357"
+    },
+    {
+      "slotId": "CorrelationProperty.correlationPropertyRetrievalExpression",
+      "xsdName": "correlationPropertyRetrievalExpression",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:393"
+    },
+    {
+      "slotId": "CorrelationPropertyBinding.correlationPropertyRef",
+      "xsdName": "correlationPropertyRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:408"
+    },
+    {
+      "slotId": "CorrelationPropertyBinding.dataPath",
+      "xsdName": "dataPath",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:406"
+    },
+    {
+      "slotId": "CorrelationPropertyRetrievalExpression.messageRef",
+      "xsdName": "messageRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:420"
+    },
+    {
+      "slotId": "CorrelationPropertyRetrievalExpression.messagePath",
+      "xsdName": "messagePath",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:418"
+    },
+    {
+      "slotId": "CorrelationSubscription.correlationKeyRef",
+      "xsdName": "correlationKeyRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:432"
+    },
+    {
+      "slotId": "DataAssociation.targetRef",
+      "xsdName": "targetRef",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "core",
+      "usable": true,
+      "location": "Semantic.xsd:443"
+    },
+    {
+      "slotId": "Interface.name",
+      "xsdName": "name",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:871"
+    },
+    {
+      "slotId": "Interface.operations",
+      "xsdName": "operation",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:869"
+    },
+    {
+      "slotId": "InputOutputBinding.operationRef",
+      "xsdName": "operationRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:895"
+    },
+    {
+      "slotId": "InputOutputBinding.inputDataRef",
+      "xsdName": "inputDataRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:896"
+    },
+    {
+      "slotId": "InputOutputBinding.outputDataRef",
+      "xsdName": "outputDataRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:897"
+    },
+    {
+      "slotId": "InputOutputSpecification.inputSets",
+      "xsdName": "inputSet",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "core",
+      "usable": true,
+      "location": "Semantic.xsd:909"
+    },
+    {
+      "slotId": "InputOutputSpecification.outputSets",
+      "xsdName": "outputSet",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "core",
+      "usable": true,
+      "location": "Semantic.xsd:910"
+    },
+    {
+      "slotId": "LinkEventDefinition.name",
+      "xsdName": "name",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "core",
+      "usable": true,
+      "location": "Semantic.xsd:969"
+    },
+    {
+      "slotId": "MessageFlow.sourceRef",
+      "xsdName": "sourceRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "core",
+      "usable": true,
+      "location": "Semantic.xsd:1015"
+    },
+    {
+      "slotId": "MessageFlow.targetRef",
+      "xsdName": "targetRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "core",
+      "usable": true,
+      "location": "Semantic.xsd:1016"
+    },
+    {
+      "slotId": "MessageFlowAssociation.innerMessageFlowRef",
+      "xsdName": "innerMessageFlowRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:1026"
+    },
+    {
+      "slotId": "MessageFlowAssociation.outerMessageFlowRef",
+      "xsdName": "outerMessageFlowRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:1027"
+    },
+    {
+      "slotId": "Operation.name",
+      "xsdName": "name",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:1078"
+    },
+    {
+      "slotId": "Operation.inMessageRef",
+      "xsdName": "inMessageRef",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:1074"
+    },
+    {
+      "slotId": "ParticipantAssociation.innerParticipantRef",
+      "xsdName": "innerParticipantRef",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "out",
+      "usable": false,
+      "location": "Semantic.xsd:1126"
+    },
+    {
+      "slotId": "ParticipantAssociation.outerParticipantRef",
+      "xsdName": "outerParticipantRef",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "out",
+      "usable": false,
+      "location": "Semantic.xsd:1127"
+    },
+    {
+      "slotId": "Relationship.type",
+      "xsdName": "type",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:1245"
+    },
+    {
+      "slotId": "Relationship.source",
+      "xsdName": "source",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:1242"
+    },
+    {
+      "slotId": "Relationship.target",
+      "xsdName": "target",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:1243"
+    },
+    {
+      "slotId": "Resource.name",
+      "xsdName": "name",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:1274"
+    },
+    {
+      "slotId": "ResourceAssignmentExpression.expression",
+      "xsdName": "expression",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:1284"
+    },
+    {
+      "slotId": "ResourceParameterBinding.parameterRef",
+      "xsdName": "parameterRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:1308"
+    },
+    {
+      "slotId": "ResourceParameterBinding.expression",
+      "xsdName": "expression",
+      "kind": "element",
+      "minOccurs": 1,
+      "tierGroup": "extended",
+      "usable": true,
+      "location": "Semantic.xsd:1306"
+    },
+    {
+      "slotId": "SequenceFlow.sourceRef",
+      "xsdName": "sourceRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "core",
+      "usable": true,
+      "location": "Semantic.xsd:1373"
+    },
+    {
+      "slotId": "SequenceFlow.targetRef",
+      "xsdName": "targetRef",
+      "kind": "attribute",
+      "minOccurs": 1,
+      "tierGroup": "core",
+      "usable": true,
+      "location": "Semantic.xsd:1374"
+    }
+  ],
+  "exclusiveGroups": [
+    {
+      "declaringType": "ResourceRole",
+      "location": "Semantic.xsd:1317",
+      "branches": [
+        [
+          "resourceRef",
+          "resourceParameterBindings"
+        ],
+        [
+          "resourceAssignmentExpression"
+        ]
+      ]
+    },
+    {
+      "declaringType": "TimerEventDefinition",
+      "location": "Semantic.xsd:1520",
+      "branches": [
+        [
+          "timeDate"
+        ],
+        [
+          "timeDuration"
+        ],
+        [
+          "timeCycle"
+        ]
+      ]
+    }
+  ]
+}
