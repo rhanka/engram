@@ -3,7 +3,15 @@ import { canonicalise, contentDiagramDigest, validateProfile } from "@sentropic/
 import { describe, expect, it, vi } from "vitest";
 import { BPMN_V2, BPMN_V2_PIN, ENVELOPE_BPMN_V2, PAYLOAD_BPMN_V2, RECORD_BPMN_V2 } from "../src/bpmn-profile/bundle.js";
 import { checkAdmission, deriveRequirements, type AdmissionEntry } from "../src/ontology-guardian/admission.js";
-import type { PublicRuleSheetRef } from "../src/ontology-guardian/catalog.js";
+
+function isDeepFrozen(value: unknown): boolean {
+  if (value === null || typeof value !== "object") return true;
+  if (!Object.isFrozen(value)) return false;
+  for (const child of Object.values(value as Record<string, unknown>)) {
+    if (!isDeepFrozen(child)) return false;
+  }
+  return true;
+}
 
 // The content vector is §3.11. The full asset also covers the name, major and notes.
 const CONTENT = "c03a1571360e3bc5502b3569a644412fbb6469e92eaa70ccad50b29873a22547";
@@ -89,15 +97,17 @@ describe("bpmn@2 draft profile bundle (§8.1)", () => {
   });
 
   it("keeps shared catalog bytes and their pins immutable", () => {
-    expect(Object.isFrozen(BPMN_V2.declaration.relationTypes[0]?.roles[0]?.cardinality)).toBe(true);
-    expect(Object.isFrozen(RECORD_BPMN_V2.profileRef)).toBe(true);
-    expect(Object.isFrozen(PAYLOAD_BPMN_V2.stack[0])).toBe(true);
-    expect(Object.isFrozen(ENVELOPE_BPMN_V2.assets[0])).toBe(true);
+    expect(isDeepFrozen(BPMN_V2)).toBe(true);
+    expect(isDeepFrozen(BPMN_V2_PIN)).toBe(true);
+    expect(isDeepFrozen(RECORD_BPMN_V2)).toBe(true);
+    expect(isDeepFrozen(PAYLOAD_BPMN_V2)).toBe(true);
+    expect(isDeepFrozen(ENVELOPE_BPMN_V2)).toBe(true);
+    expect(isDeepFrozen(Object.freeze({ nested: { mutable: true } }))).toBe(false);
   });
 
   it("refuses the actual draft and still requires a receipt with test-only resolved evidence", () => {
     const payload = ENVELOPE_BPMN_V2.ontology;
-    const sheets: readonly PublicRuleSheetRef[] = payload.ruleSheets;
+    expect(payload.ruleSheets).toStrictEqual([]);
     const entry: AdmissionEntry = {
       family: "DIA", generatedBpmn: true, artifactKind: payload.artifactKind, profileShape: payload.profileShape,
       // Qualification context for the existing G0 evaluator, outside the serialized §8.1 objects.
@@ -108,8 +118,7 @@ describe("bpmn@2 draft profile bundle (§8.1)", () => {
       },
       stack: payload.stack, pinsDigest: payload.digests.pinsDigest, resultEvidence: payload.digests.resultEvidence,
       profilePin: payload.profilePin, corpusDigest: payload.corpusRef.digest, visibility: payload.visibility,
-      selections: sheets.flatMap((sheet) => sheet.selections), ruleSheetPins: sheets.map((sheet) => sheet.sheetPin),
-      ruleSheetRuleIds: sheets.map((sheet) => sheet.ruleIds),
+      selections: [], ruleSheetPins: [], ruleSheetRuleIds: [],
     };
     expect(deriveRequirements(entry)).toStrictEqual([
       { receiptKind: "bpmn-parity", libraryId: "canvas", libraryVersion: "1.0.0", proofSet: "published-corpus" },
