@@ -2680,3 +2680,122 @@ describe("BD-9 tree-28: Case F parsed trim, 0-cash seat, C-SC02/SC14 and DualHi 
     ]);
   });
 });
+
+describe("BD-9 tree-29: orchestrator Case F byte-for-byte SVG and complete result", () => {
+  it("renders end-to-end Case F Chart 2 SVG byte-for-byte with all fold invariants", () => {
+    const EXP_F_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1014" width="1440" height="1014" role='
+      + '"img" aria-labelledby="fig-office-city-cost-title" aria-describedby="fig-office-city-cost-desc" font-family="v'
+      + "ar(--st-font-sans, Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'DejaVu Sans', sans-serif)"
+      + '"><title id="fig-office-city-cost-title">office municipality — F1 vs Cost</title><desc id="fig-office-city-'
+      + 'cost-desc">office municipality — F1 vs Cost (Unweighted sample, blind [p4], CAD): 3 plotted, 2 null F1, 2 '
+      + '0-cash, 1 missing source.</desc>'
+      + `<style>${SVG_THEME_CSS}</style>`
+      + '<rect width="1440" height="1014" fill="var(--st-semantic-surface-default, #ffffff)"/><text x="720" y="24" font'
+      + '-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)">office munic'
+      + 'ipality — F1 vs Cost</text><text x="720" y="44" font-size="12" font-weight="400" text-anchor="middle" '
+      + 'fill="var(--st-semantic-text-secondary, #475569)">Unweighted sample · blind [p4] · c-fold · CAD</text>'
+      + '<line x1="231.69" y1="58" x2="231.69" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" '
+      + 'stroke-width="1"/><text x="231.69" y="836" font-size="11" font-weight="400" text-anchor="middle" fill="var('
+      + '--st-semantic-text-secondary, #475569)">0.01</text><line x1="540.13" y1="58" x2="540.13" y2="818" stroke="'
+      + 'var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="540.13" y="836" font-size="11" '
+      + 'font-weight="400" text-anchor="middle" fill='
+      + '"var(--st-semantic-text-secondary, #475569)">0.02</text><line x1="947.87" y1="58" x2="947.87" y2="818" stroke='
+      + '"var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="947.87" y="836" font-size="11" font-wei'
+      + 'ght="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.05</text><line x1="1256.31"'
+      + ' y1="58" x2="1256.31" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="1'
+      + '256.31" y="836" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, '
+      + '#475569)">0.1</text><line x1="78" y1="780" x2="1410" y2="780" stroke="var(--st-semantic-border-subtle, #e2e8f0'
+      + ')" stroke-width="1"/><text x="70" y="784" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-se'
+      + 'mantic-text-secondary, #475569)">0.56</text><line x1="78" y1="704" x2="1410" y2="704" stroke="var(--st-semanti'
+      + 'c-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="708" font-size="11" font-weight="400" text-anchor'
+      + '="end" fill="var(--st-semantic-text-secondary, #475569)">0.58</text><line x1="78" y1="628" x2="1410" y2="628" '
+      + 'stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="632" font-size="11" font-'
+      + 'weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.60</text><line x1="78" y1="'
+      + '552" x2="1410" y2="552" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="5'
+      + '56" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.62<'
+      + '/text><line x1="78" y1="476" x2="1410" y2="476" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-widt'
+      + 'h="1"/><text x="70" y="480" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-se'
+      + 'condary, #475569)">0.64</text><line x1="78" y1="400" x2="1410" y2="400" stroke="var(--st-semantic-border-subtl'
+      + 'e, #e2e8f0)" stroke-width="1"/><text x="70" y="404" font-size="11" font-weight="400" text-anchor="end" fill="v'
+      + 'ar(--st-semantic-text-secondary, #475569)">0.66</text><line x1="78" y1="324" x2="1410" y2="324" stroke="var(--'
+      + 'st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="328" font-size="11" font-weight="400" t'
+      + 'ext-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.68</text><line x1="78" y1="248" x2="1410"'
+      + ' y2="248" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="252" font-size='
+      + '"11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.70</text><line x1'
+      + '="78" y1="172" x2="1410" y2="172" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x'
+      + '="70" y="176" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #4755'
+      + '69)">0.72</text><line x1="78" y1="96" x2="1410" y2="96" stroke="var(--st-semantic-border-subtle, #e2e8f0)" str'
+      + 'oke-width="1"/><text x="70" y="100" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic'
+      + '-text-secondary, #475569)">0.74</text><rect x="78" y="58" width="1332" height="760" fill="none" stroke="var(--'
+      + 'st-semantic-border-strong, #94a3b8)" stroke-width="1"/><text x="744" y="862" font-size="13" font-weight="700" '
+      + 'text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)">Cost per supplied ID, CAD (log scale)</te'
+      + 'xt><text x="20" y="438" font-size="13" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-pri'
+      + 'mary, #0f172a)" transform="rotate(-90 20 438)">F1 (Unweighted sample · blind [p4])</text><rect x="535.63"'
+      + ' y="547.5" width="9" height="9" fill="var(--st-semantic-data-category5, #59A14F)" stroke="var(--st-semantic-te'
+      + 'xt-primary, #0f172a)" stroke-width="1"/><rect x="943.37" y="699.5" width="9" height="9" fill="var(--st-semant'
+      + 'ic-data-category1, #4E79A7)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><g><rect x="'
+      + '227.19" y="167.5" width="9" height="9" fill="var(--st-semantic-surface-default, #ffffff)" stroke="var(--st-se'
+      + 'mantic-data-category2, #F28E2B)" stroke-width="1.9"/><circle cx="231.69" cy="172" r="9" fill="none" stroke="'
+      + 'var(--st-semantic-text-primary, #0f172a)" stroke-width="2.4"/></g><rect x="227.19" y="167.5" width="9" heig'
+      + 'ht="9" fill="var(--st-semantic-data-category2, #F28E2B)" stroke="var(--st-semantic-text-primary, #0f172a)" st'
+      + 'roke-width="2.4"/><path d="M242.19 172 L245.69 172" fill="none" stroke="var(--st-semantic-data-category2, '
+      + '#F28E2B)" stroke-width="1"/><text x="247.69" y="176.03" font-size="11.5" font-weight="700" text-anchor="start"'
+      + ' fill="var(--st-semantic-data-category2, #F28E2B)">DH</text><path d="M547.63 552 L551.13 552" fill="none" '
+      + 'stroke="var(--st-semantic-data-category5, #59A14F)" stroke-width="1"/><text x="553.13" y="556.03" '
+      + 'font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category5, #59A14F)">AZ'
+      + '</text><path d="M955.37 704 L958.87 704" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7)" '
+      + 'stroke-width="1"/><text x="960.87" y="708.03" font-size="11.5" font-weight="400" text-anchor="start" '
+      + 'fill="var(--st-semantic-data-category1, #4E79A7)">UP</text><circle cx="83" cy="886" r="5" '
+      + 'fill="var(--st-semantic-data-category2, #F28E2B)" stroke="var(--st-semantic-text-primary, #0f172a)" '
+      + 'stroke-width="1"/><text x="93" y="890" font-size="11.5" font-weight="400" text-an'
+      + 'chor="start" fill="var(--st-semantic-text-primary, #0f172a)">Anthropic</text><circle cx="174.82" cy="886" r="5'
+      + '" fill="var(--st-semantic-data-category4, #76B7B2)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-w'
+      + 'idth="1"/><text x="184.82" y="890" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-seman'
+      + 'tic-text-primary, #0f172a)">Cohere</text><circle cx="253.19" cy="886" r="5" fill="var(--st-semantic-data-categ'
+      + 'ory5, #59A14F)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="263.19" y="890" f'
+      + 'ont-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Google</'
+      + 'text><circle cx="328.44" cy="886" r="5" fill="var(--st-semantic-data-category3, #E15759)" stroke="var(--st-sem'
+      + 'antic-text-primary, #0f172a)" stroke-width="1"/><text x="338.44" y="890" font-size="11.5" font-weight="400" te'
+      + 'xt-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Meta</text><circle cx="392.89" cy="886" r="5'
+      + '" fill="var(--st-semantic-data-category7, #B07AA1)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-w'
+      + 'idth="1"/><text x="402.89" y="890" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-seman'
+      + 'tic-text-primary, #0f172a)">Mistral</text><circle cx="470.8" cy="886" r="5" fill="var(--st-semantic-data-categ'
+      + 'ory1, #4E79A7)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="480.8" y="890" fo'
+      + 'nt-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">OpenAI</t'
+      + 'ext><circle cx="547.09" cy="886" r="5" fill="var(--st-semantic-data-category8, #FF9DA7)" stroke="var(--st-sema'
+      + 'ntic-text-primary, #0f172a)" stroke-width="1"/><text x="557.09" y="890" font-size="11.5" font-weight="400" tex'
+      + 't-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Zhipu</text><rect x="78.95" y="903.95" width='
+      + '"8.1" height="8.1" fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #'
+      + '0f172a)" stroke-width="1"/><text x="93" y="912" font-size="11.5" font-weight="400" text-anchor="start" fill="v'
+      + 'ar(--st-semantic-text-primary, #0f172a)">square: claude-sonnet-5, gemini-4-argon, gpt-6.2-sol</text><circle cx'
+      + '="424.83" cy="908" r="4.5" fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-pr'
+      + 'imary, #0f172a)" stroke-width="1"/><text x="434.83" y="912" font-size="11.5" font-weight="400" text-anchor="st'
+      + 'art" fill="var(--st-semantic-text-primary, #0f172a)">API cost (filled)</text><circle cx="554.6" cy="908" r="4.'
+      + '5" fill="var(--st-semantic-surface-default, #ffffff)" stroke="var(--st-semantic-text-secondary, #475569)" stro'
+      + 'ke-width="1.9"/><text x="564.6" y="912" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-'
+      + 'semantic-text-primary, #0f172a)">Seat measured (solid hollow)</text><circle cx="759.01" cy="908" r="4.5" fill='
+      + '"var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="2'
+      + '.4"/><text x="769.01" y="912" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-t'
+      + 'ext-primary, #0f172a)">Highlighted</text><text x="78" y="934" font-size="11.5" font-weight="400" text-anchor="'
+      + 'start" fill="var(--st-semantic-text-secondary, #475569)">Estimator: Unweighted sample · Partition: blind '
+      + '[p4] · Currency: CAD</text><text x="78" y="952" font-size="11.5" font-weight="400" text-anchor="start" '
+      + 'fill="var(--st-semantic-text-secondary, #475569)">Omitted (null F1): NFZ, NFM</text><text x="78" y="970" '
+      + 'font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Omit'
+      + 'ted (0-cash): UZ, ZS</text><text x="78" y="988" font-size="11.5" font-weight="400" text-anchor="start" fill="'
+      + 'var(--st-semantic-text-secondary, #475569)">Omitted (missing source): MU</text></svg>';
+    const fIn = makeOrchFInput(), outF = renderF1CostChart(fIn);
+    expect(outF.svg).toBe(EXP_F_SVG);
+    expect(outF).toEqual({
+      svg: EXP_F_SVG, slug: "office-city", field: "office.city", estimator: "unweighted", currency: "CAD",
+      costBasisLabel: "supplied_id", width: 1440, height: 1014, plotHeight: 760,
+      bounds: { logXMin: -2.15, logXMax: -0.85, yMin: 0.55, yMax: 0.75, hasPositiveCosts: true },
+      xTicks: EXP_D_TICKS, plottedArms: mapCostArms(fIn.results.records, "office.city", EXP_F_ARM_ROWS),
+      nullMetricArms: fIn.results.records.slice(6, 8), zeroCashArms: fIn.results.records.slice(3, 5),
+      missingSourceArms: [fIn.results.records[5]!], labelResult: EXP_F_LABELS, legendFootnotes: [],
+      legendNotes: [
+        "Estimator: Unweighted sample · Partition: blind [p4] · Currency: CAD",
+        "Omitted (null F1): NFZ, NFM", "Omitted (0-cash): UZ, ZS", "Omitted (missing source): MU",
+      ],
+    });
+  });
+});
