@@ -292,6 +292,111 @@ function compileOwnerPolicy(raw: OwnerTablePolicy | undefined): AdmittedOwnerPol
   })) as AdmittedOwnerPolicy;
 }
 
+function matchesPrivateTermPolicy(
+  nfcLower: string,
+  nfdStripped: string,
+  entries: readonly CompiledPrivateHash[],
+): boolean {
+  if (entries.length === 0) return false;
+  const tokens = new Set<string>();
+  for (const variant of [nfcLower, nfdStripped]) {
+    for (const tok of variant.split(/[^\p{L}\p{N}_-]+/u)) if (tok.length > 0) tokens.add(tok);
+    for (const tok of variant.split(/[^\p{L}\p{N}]+/u)) if (tok.length > 0) tokens.add(tok);
+  }
+  for (const { salt, targetHash } of entries) {
+    for (const tok of tokens) {
+      if (salt !== "") {
+        if (sha256Hex(`${salt}:${tok}`) === targetHash || sha256Hex(`${salt}${tok}`) === targetHash) return true;
+      } else if (sha256Hex(tok) === targetHash) return true;
+    }
+  }
+  return false;
+}
+
+function auditOwnerVisibleString(
+  text: string,
+  path: string,
+  ownerField: string,
+  policy: AdmittedOwnerPolicy,
+  sites: ProjSite[],
+): void {
+  for (const [re, expected] of OWNER_REGEX_CHECKS) {
+    if (re.test(text)) sites.push({ code: PRIVACY_CODE, path, expected });
+  }
+  if (WP_CHECKED_OWNER_FIELDS.has(ownerField) && WP_INTERNAL_RE.test(text)) {
+    sites.push({ code: PRIVACY_CODE, path, expected: "not contain an internal WP token in owner-visible text" });
+  }
+  const nfcLower = text.normalize("NFC").toLowerCase();
+  const nfdStripped = text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+  if (TRACK_BANNED_STEMS.some((stem) => nfcLower.includes(stem) || nfdStripped.includes(stem))) {
+    sites.push({ code: PRIVACY_CODE, path, expected: "not contain a Track banned stem in owner-visible text" });
+  }
+  if (matchesPrivateTermPolicy(nfcLower, nfdStripped, policy)) {
+    sites.push({ code: PRIVACY_CODE, path, expected: "not match OwnerTablePolicy.privateTermHashes" });
+  }
+}
+
+function auditOwnerFields(
+  value: Plain,
+  path: string,
+  ownerField: string | null,
+  policy: AdmittedOwnerPolicy,
+  sites: ProjSite[],
+): void {
+  if (typeof value === "string") {
+    if (ownerField !== null) auditOwnerVisibleString(value, path, ownerField, policy, sites);
+    return;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, idx) => auditOwnerFields(item, `${path}[${idx}]`, ownerField, policy, sites));
+    return;
+  }
+  if (isPlainRecord(value)) {
+    for (const key of Object.keys(value).sort()) {
+      const nextField = OWNER_VISIBLE_FIELD_NAMES.has(key) ? key : ownerField;
+      auditOwnerFields(value[key], `${path}.${key}`, nextField, policy, sites);
+    }
+  }
+}
+
+function screenDocWithD7(
+  doc: Record<string, JsonValue>,
+  privacy: ProjectionPrivacyOptions | undefined,
+  lineage: LineageId,
+  subject: string,
+  sites: ProjSite[],
+): void {
+  const sink = { diagnostics: [] as MetamodelDiagnostic[], lineage, subject };
+  validatePrivacyDenylist(doc, privacy === undefined ? undefined : { privacy }, sink);
+  for (const diag of sink.diagnostics) {
+    sites.push({ code: diag.code, path: diag.path, expected: "pass D7 confidentiality deny-list" });
+  }
+}
+
+// --- `track.ontology.yaml` parser (reusing lot 0.2 `parseAndProjectInput`) ---
+
+const TRACK_ONTOLOGY_YAML_SPEC = recSpec<Code>({
+  profile: req(TRACK_REF_SPEC),
+  overrides: opt(JSON_RECORD_SPEC),
+  harnessAutonomyOverrides: opt(JSON_RECORD_SPEC),
+});
+
+function parseTrackOntologyYaml(rawYaml: string, diagPath: string): { readonly profile: TrackTemplateRef } {
+  const sink = { diagnostics: [] as MetamodelDiagnostic[], lineage: "track" as const, subject: diagPath };
+  const parsed = parseAndProjectInput(rawYaml, sink);
+  if (parsed === null) {
+    throw new Refused<Code>(sink.diagnostics.map((d) => ({
+      code: d.code,
+      path: d.path === "template"
+        ? diagPath
+        : d.path.startsWith("[") ? `${diagPath}${d.path}` : `${diagPath}.${d.path}`,
+      expected: d.message,
+    })));
+  }
+  const { data } = readRecord(parsed.doc, diagPath, [], reading(diagPath));
+  return admitData<{ readonly profile: TrackTemplateRef }, Code>(TRACK_ONTOLOGY_YAML_SPEC, data, diagPath, SYNTAX);
+}
+
 // --- Track wire event framing, Track `SnapshotV1` types & serialization ---
 
 export interface TrackEventCore {
