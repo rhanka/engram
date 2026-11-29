@@ -328,6 +328,96 @@ function makeTrackTemplateV2(v1Digest: Sha256Digest): MetamodelTemplateDocument 
   };
 }
 
+function makeH2aTemplate(options?: {
+  readonly id?: string;
+  readonly format?: "json" | "yaml";
+  readonly collideLink?: boolean;
+  readonly collideTiers?: boolean;
+  readonly omitProofSources?: boolean;
+  readonly omitCreateLevel?: boolean;
+  readonly omitOverlayPrecedence?: boolean;
+  readonly cyclicStages?: boolean;
+}): MetamodelTemplateDocument {
+  const format = options?.format ?? "json";
+  const ext = format === "yaml" ? "yaml" : "json";
+  const repoTpl = options?.collideLink
+    ? ".h2a/engram-harness-link.json"
+    : `.h2a/overlays/repo/harness-overlay.${ext}`;
+  const wsTpl = options?.collideTiers ? repoTpl : `.h2a/overlays/workspaces/{workspaceId}/{memberId}.${ext}`;
+  const sm = options?.cyclicStages
+    ? {
+        states: ["s1", "s2", "closed"],
+        initial_state: "s1",
+        terminal_states: ["closed"],
+        transitions: [
+          { from: ["s1"], to: ["s2"] },
+          { from: ["s2"], to: ["s1"] },
+          { from: ["s2"], to: ["closed"] },
+        ],
+      }
+    : {
+        states: ["scoped", "in-implementation", "verified", "closed"],
+        initial_state: "scoped",
+        terminal_states: ["closed"],
+        transitions: [
+          { from: ["scoped"], to: ["in-implementation"] },
+          { from: ["in-implementation"], to: ["verified"] },
+          { from: ["verified"], to: ["closed"] },
+        ],
+      };
+  return {
+    metamodel_version: "engram.metamodel/v1",
+    lineage: "h2a",
+    id: options?.id ?? "synth.h2a-harness",
+    version: "1.0.0",
+    default_language: "en",
+    composed_lineage_pins: [],
+    node_types: {
+      H2aOverlayRule: {
+        definition: "Synthetic generic harness rule.",
+        attributes: { summary: { kind: "string", required: true } },
+        state_machine: sm,
+      },
+    },
+    domain_policies: {
+      levels: [
+        { id: "task", rank: 1 },
+        { id: "story", rank: 2 },
+        { id: "epic", rank: 3 },
+      ],
+      autonomy_policy: {
+        actor_classes: ["human", "agent", "automation"],
+        max_autonomous_create_rank: 3,
+        ...(options?.omitCreateLevel ? {} : { max_autonomous_create_level: "epic" }),
+        autonomous_stage_ceiling_by_level: options?.cyclicStages
+          ? { task: "s1", story: "s1" }
+          : { task: "verified", story: "in-implementation" },
+        mandated_act_operations: ["register-template"],
+        ...(options?.omitProofSources ? {} : { mandated_act_proof_sources: ["ed25519-envelope", "signed-receipt"] }),
+        own_act_human_operations: ["accept-release"],
+        ...(options?.omitOverlayPrecedence ? {} : { overlay_precedence: "tighten-only" as const }),
+      },
+    },
+    file_projections: {
+      default_harness_overlay: {
+        kind: "h2a-harness-overlay",
+        root_dir: ".h2a",
+        relative_path_template: repoTpl,
+        relative_path_templates: {
+          repo: repoTpl,
+          workspace: wsTpl,
+          worktree: `.h2a/overlays/worktrees/{worktreeSlug}.${ext}`,
+        },
+        precedence: "tighten-only",
+        format,
+        include_node_types: ["H2aOverlayRule"],
+        order_by: ["entity_id"],
+        projected_fields: ["entityId", "nodeType", "ruleKind", "summary"],
+      },
+    },
+  };
+}
+
 async function registerDoc(
   store: LineageRegistryStore,
   doc: MetamodelTemplateDocument,
