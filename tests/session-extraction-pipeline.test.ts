@@ -827,3 +827,125 @@ function once<T extends object>(object: T) {
     },
   });
 }
+
+it("reads a shared object and a proxied array once and refuses hostile port data without a write", async () => {
+  const { resolveTemplateVersion } = await registerTemplate();
+  const batch = batchFor("session-llm");
+  const attrs = once(item.attributes);
+  const proposal = {
+    ...batch,
+    candidates: batch.candidates.map((candidate) => ({
+      ...candidate,
+      attributes: attrs,
+    })),
+  };
+  const oneRead = capture("session-llm", proposal);
+  const { ports, writes } = capture();
+  const stop = failure("CANCELLED", "Caller cancelled.");
+  const recorded = await runSessionExtraction(
+    once({
+      ...slice,
+      rawEvents: once([...rawEvents]),
+    }),
+    {
+      ...oneRead.ports,
+      resolveTemplateVersion,
+      recordExtraction: async () => stop as never,
+    },
+  );
+  expect(recorded).toStrictEqual(stop);
+  const revoked = Proxy.revocable({}, {});
+  revoked.revoke();
+  for (const value of [
+    {
+      ok: true,
+      value: revoked.proxy,
+    },
+    {
+      get ok() {
+        throw Error("unreadable");
+      },
+    },
+    {
+      ok: false,
+      error: { code: "unknown" },
+    },
+    {
+      ok: true,
+      value: batch,
+      extra: true,
+    },
+  ]) {
+    const strategy = {
+      ...ports.strategy,
+      extractSlice: async () => value as never,
+    };
+    expect(
+      await runSessionExtraction(slice, {
+        ...ports,
+        resolveTemplateVersion,
+        strategy,
+      }),
+    ).toStrictEqual(failure("INVALID_SCHEMA", "Invalid extraction port result."));
+  }
+  for (const key of ["extractSlice", "resolveTemplateVersion", "recordExtraction"]) {
+    const fail = async () => {
+      throw revoked.proxy;
+    };
+    const change =
+      key === "extractSlice"
+        ? {
+            strategy: {
+              ...ports.strategy,
+              extractSlice: fail,
+            },
+          }
+        : { [key]: fail };
+    expect(
+      await runSessionExtraction(slice, {
+        ...ports,
+        resolveTemplateVersion,
+        ...change,
+      }),
+    ).toStrictEqual(failure("STORE_UNAVAILABLE", "Session extraction could not complete.", true));
+  }
+  expect(writes).toStrictEqual([]);
+});
+
+it("refuses a front receipt that promotes a project or substitutes a domain", async () => {
+  const { resolveTemplateVersion } = await registerTemplate();
+  const { ports } = capture();
+  for (const change of [
+    { reviewStatus: "accepted-harness-local" },
+    {
+      domain: "harness",
+      verdictAuthority: "h2a",
+      reviewStatus: "accepted-harness-local",
+    },
+    { verdictAuthority: "h2a" },
+    { extra: "accepted_current" },
+  ]) {
+    const recordExtraction: SessionExtractionPorts["recordExtraction"] = async (batch) => {
+      const result = await ports.recordExtraction(batch);
+      if (!result.ok) return result;
+      const outcomes = result.value.outcomes.map((outcome) => ({
+        ...outcome,
+        ...change,
+      }));
+      return {
+        ok: true,
+        value: {
+          ...result.value,
+          outcomes,
+        },
+      } as typeof result;
+    };
+    expect(
+      await runSessionExtraction(slice, {
+        ...ports,
+        resolveTemplateVersion,
+        recordExtraction,
+      }),
+    ).toStrictEqual(failure("INVALID_SCHEMA", "Invalid session extraction receipt."));
+  }
+});
