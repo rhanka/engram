@@ -3723,6 +3723,80 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
       expect(r.ok).toBe(false);
       if (!r.ok) expect(diagSites(r)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@input.verdictLedger"]);
     }
+
+    // m9 & m-5: 4-form tests (absent, undefined, null, "unknown", non-default) with full literal results.
+    const expSingleHeadObj = { streamLength: 0, lastContentHash: null };
+    const expSingleHeadBytes = `${jcs(expSingleHeadObj)}\n`;
+    const expSingleStateBytes = `${jcs({ streamLength: 0, state: { decisions: [], items: [] } })}\n`;
+    const expSingleFp = sha256(jcs({
+      templateRef: singleRef, eventJournalSha256: sha256(""),
+      stateSnapshotSha256: sha256(expSingleStateBytes), head: expSingleHeadObj,
+    }));
+    const expSingleLinkBytes = `${jcs({
+      schema: "engram.track-pr-link-fingerprint/v1", producer: "engram", acceptor: "track-control",
+      registryAuthority: "engram", contentMode: "both", templateRef: singleRef,
+      eventJournalPath: ".track/events.jsonl", eventJournalSha256: sha256(""),
+      stateSnapshotPath: ".track/state.snapshot.json", stateSnapshotSchema: "track.state-snapshot/v1",
+      stateSnapshotSha256: sha256(expSingleStateBytes), headPath: ".track/head.json",
+      head: expSingleHeadObj, linkFingerprint: expSingleFp,
+    })}\n`;
+    const expSingleTrackRes = (wroteToDisk: boolean) => ({
+      ok: true, producer: "engram", acceptor: "track-control", registryAuthority: "engram", contentMode: "both",
+      templateRef: singleRef, eventJournalPath: ".track/events.jsonl", eventJournalSha256: sha256(""),
+      stateSnapshotPath: ".track/state.snapshot.json", stateSnapshotSchema: "track.state-snapshot/v1",
+      stateSnapshotSha256: sha256(expSingleStateBytes), headPath: ".track/head.json", head: expSingleHeadObj,
+      linkSidecarPath: ".track/engram-link.json", linkFingerprint: expSingleFp,
+      contentDigestSha256: sha256(expSingleLinkBytes),
+      files: {
+        ".track/events.jsonl": "", ".track/head.json": expSingleHeadBytes,
+        ".track/state.snapshot.json": expSingleStateBytes, ".track/engram-link.json": expSingleLinkBytes,
+      },
+      wroteToDisk, excludedRecordIds: [],
+    });
+
+    const rProjAbsent = await serializeProjectPrSlice({ ...trackBase, targetRootDir: fDir, writeToDisk: false });
+    expect(rProjAbsent).toEqual(expSingleTrackRes(false));
+    const rProjUndef = await serializeProjectPrSlice({
+      ...trackBase, targetRootDir: fDir, projectionId: undefined, writeToDisk: false,
+    });
+    expect(rProjUndef).toEqual(expSingleTrackRes(false));
+    const rProjNull = await serializeProjectPrSlice({
+      ...trackBase, targetRootDir: fDir, projectionId: null, writeToDisk: false,
+    });
+    expect(rProjNull.ok).toBe(false);
+    if (!rProjNull.ok) expect(diagSites(rProjNull)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@input.projectionId"]);
+    const rProjUnknown = await serializeProjectPrSlice({
+      ...trackBase, targetRootDir: fDir, projectionId: "unknown", writeToDisk: false,
+    });
+    expect(rProjUnknown.ok).toBe(false);
+    if (!rProjUnknown.ok) {
+      expect(diagSites(rProjUnknown)).toEqual(["MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@template.file_projections.unknown"]);
+    }
+    // Absent projectionId on multi-projection template refuses.
+    const mDir = makeTempRepo();
+    writeOntologyYaml(mDir, multiRef);
+    const rMultiAbsent = await serializeProjectPrSlice({
+      ...trackBase, targetRootDir: mDir, templateRef: multiRef, writeToDisk: false,
+    });
+    expect(rMultiAbsent.ok).toBe(false);
+    if (!rMultiAbsent.ok) {
+      expect(diagSites(rMultiAbsent)).toEqual(["MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@input.projectionId"]);
+    }
+
+    // 4-form writeToDisk (absent -> true, undefined -> true, false -> no write, null/"unknown" -> refused).
+    const wDir1 = makeTempRepo();
+    writeOntologyYaml(wDir1, singleRef);
+    const rWFalse = await serializeProjectPrSlice({ ...trackBase, targetRootDir: wDir1, writeToDisk: false });
+    expect(rWFalse).toEqual(expSingleTrackRes(false));
+    expect(existsSync(join(wDir1, ".track/events.jsonl"))).toBe(false);
+    const rWUndef = await serializeProjectPrSlice({ ...trackBase, targetRootDir: wDir1, writeToDisk: undefined });
+    expect(rWUndef).toEqual(expSingleTrackRes(true));
+    expect(existsSync(join(wDir1, ".track/events.jsonl"))).toBe(true);
+    for (const badW of [null, "unknown"]) {
+      const r = await serializeProjectPrSlice({ ...trackBase, targetRootDir: wDir1, writeToDisk: badW });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(diagSites(r)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@input.writeToDisk"]);
+    }
   });
 
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
