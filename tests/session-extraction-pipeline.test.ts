@@ -1626,3 +1626,151 @@ async function modelFixture(document: MetamodelTemplateDocument) {
     });
   };
 }
+
+it("checks all ten attribute kinds, inclusive bounds, defaults and nested collection items", async () => {
+  const attributes = {
+    title: {
+      kind: "string",
+      minLength: 2,
+      maxLength: 3,
+      pattern: "^x",
+    },
+    free: { kind: "string" },
+    score: {
+      kind: "number",
+      min: -2,
+      max: 4,
+    },
+    count: {
+      kind: "integer",
+      min: -1,
+      max: 1,
+    },
+    unbounded: { kind: "number" },
+    values: {
+      kind: "collection",
+      minItems: 1,
+      maxItems: 2,
+      item: { kind: "integer" },
+    },
+    list: {
+      kind: "collection",
+      item: { kind: "boolean" },
+    },
+    enabled: { kind: "boolean" },
+    category: {
+      kind: "enum",
+      values: ["a", "b"],
+    },
+    link: {
+      kind: "ref",
+      targetTypes: ["item"],
+    },
+    when: { kind: "timestamp" },
+    hash: { kind: "digest" },
+    details: {
+      kind: "record",
+      attributes: {
+        done: {
+          kind: "boolean",
+          required: true,
+        },
+      },
+    },
+  } as const;
+  const run = await modelFixture({
+    ...template,
+    node_types: { item: { attributes } },
+  });
+  const cases: [string, unknown[], unknown[]][] = [
+    ["title", ["xy", "xyz"], ["x", "xyzz", "zz", 1]],
+    ["free", ["", "abc"], [false]],
+    ["score", [-2, 0.5, 4], [-2.1, 4.1, "1"]],
+    ["count", [-1, 0, 1], [-2, 2, 0.5]],
+    ["unbounded", [-7, 9], [false]],
+    ["values", [[1], [1, 2]], [[], [1, 2, 3], [1.5], {}]],
+    ["list", [[], [false, true]], [[1]]],
+    ["enabled", [true, false], [0, "true"]],
+    ["category", ["a", "b"], ["c", 1]],
+    ["link", ["candidate-1"], [" ", "", 1]],
+    ["when", [instant], ["yesterday", "2025-02-30T00:00:00.000Z"]],
+    ["hash", [rawEvents[0]!.citation.content_digest], ["sha256:0", 1]],
+    [
+      "details",
+      [{ done: false }],
+      [
+        null,
+        [],
+        {},
+        { done: 1 },
+        {
+          done: true,
+          extra: 1,
+        },
+      ],
+    ],
+  ];
+  for (const [field, allowed, refused] of cases) {
+    for (const value of allowed)
+      expect(
+        await run([
+          {
+            ...item,
+            attributes: { [field]: value },
+          },
+        ]),
+        field,
+      ).toStrictEqual(reachedRecorder);
+    for (const value of refused)
+      expect(
+        await run([
+          {
+            ...item,
+            attributes: { [field]: value },
+          },
+        ]),
+        field,
+      ).toStrictEqual(badCandidate);
+  }
+});
+
+it("refuses conflicting relation attributes before recording the merged extraction", async () => {
+  const follows = {
+    ...template.relation_types.follows,
+    attributes: { weight: { kind: "integer" as const } },
+  };
+  const run = await modelFixture({
+    ...template,
+    relation_types: { follows },
+  });
+  const edge = {
+    relationTypeId: "follows",
+    targetRef: "next",
+    attributes: { weight: 1 },
+  };
+  const next = {
+    ...item,
+    localCandidateKey: "next",
+  };
+  const first = {
+    ...item,
+    candidateRelations: [edge, edge],
+  };
+  expect(await run([first, next])).toStrictEqual(reachedRecorder);
+  const conflicting = {
+    ...first,
+    candidateRelations: [
+      edge,
+      {
+        ...edge,
+        attributes: { weight: 2 },
+      },
+    ],
+  };
+  const message =
+    "Conflicting extraction fragments: " +
+    '[{"field":"attributes","id":"first\\u0000next\\u0000follows\\u0000sess_pseudo:123","kind":"edge",' +
+    '"resolved":"{\\"weight\\":1}","sourceFiles":["sess_pseudo:123"],' +
+    '"values":["{\\"weight\\":1}","{\\"weight\\":2}"]}]';
+  expect(await run([conflicting, next])).toStrictEqual(failure("DIGEST_CONFLICT", message));
+});
