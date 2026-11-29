@@ -1,3 +1,4 @@
+import { sessionExtractionRunner } from "./session-extraction-adapter.js";
 import {
   EXTRACTION_CACHE_ENTRY_SCHEMA_V2,
   EXTRACTION_KEY_SCHEMA_V1,
@@ -251,6 +252,12 @@ export interface HeadlessBatchResult {
   readonly suggestedExitCode: 0 | 64 | 65 | 75;
 }
 
+export type {
+  SessionExtractionPorts,
+  SessionExtractionSliceInput,
+  SessionExtractionStrategyPort,
+} from "./session-extraction-adapter.js";
+export const runSessionExtraction = sessionExtractionRunner(revalidateFullBundleAndRederiveProfile);
 export { projectTrackReview, type ProjectReviewState } from "./session-extraction-adapter.js";
 
 export const EXTRACTION_SCHEMA_V1 = "engram_extraction_v1" as const;

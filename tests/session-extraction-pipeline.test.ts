@@ -114,3 +114,41 @@ it("rejects missing, undefined and unknown verdicts, surplus fields and unreadab
   });
   expect(reads).toStrictEqual(["verdictAuthority", "proposalDisposition", "verdict"]);
 });
+
+const instant = "2025-01-15T12:00:00.000Z";
+const scope = {
+  tenantId: "tenant",
+  workspaceId: "workspace",
+};
+const session = {
+  ...scope,
+  derivedWorktreeId: "wt:" + "1".repeat(64),
+  sessionPseudoId: "sess_pseudo:123",
+};
+const template = {
+  metamodel_version: "engram.metamodel/v1",
+  lineage: "track",
+  id: "work",
+  version: "1.0.0",
+  node_types: {
+    item: {
+      definition: "Work item",
+      attributes: {
+        title: {
+          kind: "string",
+          required: true,
+        },
+        details: {
+          kind: "record",
+          attributes: { done: { kind: "boolean" } },
+        },
+      },
+    },
+  },
+  relation_types: {
+    follows: {
+      source_types: ["item"],
+      target_types: ["item"],
+    },
+  },
+} as const;

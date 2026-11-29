@@ -796,3 +796,73 @@ function checkReceipt(
     return invalid("Invalid session extraction receipt.");
   }
 }
+
+async function recordChecked(
+  slice: AdmittedSlice,
+  batch: CheckedBatch,
+  profiles: ReadonlyMap<string, ActiveProfile>,
+  ports: SessionExtractionPorts,
+): Promise<Result<SessionExtractionReceipt>> {
+  const merged = mergeCandidates(slice, batch.candidates, profiles);
+  if (!merged.ok) return merged;
+  const recorded = readReply(
+    await ports.recordExtraction(
+      deepFreeze({
+        ...batch,
+        candidates: merged.value,
+        extractor: {
+          ...batch.extractor,
+          llmMeshAttemptRef: ports.attemptRef,
+        },
+      }),
+    ),
+  );
+  return recorded.ok ? checkReceipt(recorded.value, batch) : recorded;
+}
+
+/** Bind the existing full-bundle verifier without publishing it as a separate package entry. */
+export function sessionExtractionRunner(revalidate: RevalidateBundle) {
+  return async (
+    input: SessionExtractionSliceInput,
+    capabilities: SessionExtractionPorts,
+  ): Promise<Result<SessionExtractionReceipt>> => {
+    let slice: AdmittedSlice;
+    let ports: SessionExtractionPorts;
+    try {
+      slice = admitSlice(input);
+      ports = admitPorts(capabilities);
+    } catch {
+      return invalid("Invalid session extraction input.");
+    }
+    try {
+      const profiles = await registeredProfiles(slice, ports.resolveTemplateVersion, revalidate);
+      if (!profiles.ok) return profiles;
+      const proposal = readReply(await ports.strategy.extractSlice(slice));
+      if (!proposal.ok) return proposal;
+      const checked = admitBatch(proposal.value, slice, ports);
+      if (!checked.ok) return deepFreeze(checked);
+      return await recordChecked(slice, checked.value, profiles.value, ports);
+    } catch {
+      return refusal("STORE_UNAVAILABLE", "Session extraction could not complete.", true);
+    }
+  };
+}
+
+function admissionProof(
+  raw: SessionExtractionSliceInput,
+  batch: SessionExtractionProposalBatch,
+  slice: AdmittedSlice,
+  checked: CheckedBatch,
+  profiles: Map<string, ActiveProfile>,
+  ports: SessionExtractionPorts,
+) {
+  // @ts-expect-error a pending project review cannot also be an accepted_current record
+  const impossible: ProjectReviewState = {
+    reviewStatus: "proposed",
+    substrateState: "accepted_current",
+  };
+  // @ts-expect-error the store boundary requires a slice admitted before routing
+  void recordChecked(raw, checked, profiles, ports);
+  // @ts-expect-error a wire batch has not been bound to the scope and routed attempt
+  void recordChecked(slice, batch, profiles, ports);
+}
