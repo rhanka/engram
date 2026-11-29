@@ -2209,6 +2209,117 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
       expect(r.ok).toBe(false);
       if (!r.ok) expect(diagSites(r)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@input.verdictLedger"]);
     }
+
+    // Cross-lineage .track refusals (m-6: policy and decisions only, overlayDelta deleted):
+    // keys (HM01), prose (HM02/03), encoded path (HM02/03), policy (HM08), decisions (HM09).
+    const mkCrossDec = (fields: Record<string, unknown>) => ({
+      decisions: [{ entityId: "d-x", nodeType: "H2aOverlayRule", fields }],
+    });
+    const crossCases: ReadonlyArray<readonly [Record<string, unknown>, string]> = [
+      [
+        mkCrossDec({ targetPath: ".track/events.jsonl" }),
+        `${CROSS}@input.overlays.repo.decisions[0].fields.targetPath`,
+      ],
+      [mkCrossDec({ manifest: "track.ontology.yaml" }), `${CROSS}@input.overlays.repo.decisions[0].fields.manifest`],
+      [
+        mkCrossDec({ ref: { lineage: "track", templateId: "synth.track-domain" } }),
+        `${CROSS}@input.overlays.repo.decisions[0].fields.ref.lineage`,
+      ],
+      [
+        mkCrossDec({ override: { verdictAuthority: "track" } }),
+        `${CROSS}@input.overlays.repo.decisions[0].fields.override.verdictAuthority`,
+      ],
+      [mkCrossDec({ trackTemplateRef: "x" }), `${CROSS}@input.overlays.repo.decisions[0].fields.trackTemplateRef`],
+      [mkCrossDec({ ".track/x": "ok" }), `${CROSS}@input.overlays.repo.decisions[0].fields..track/x`],
+      [mkCrossDec({ summary: "see .track/x for details" }), `${CROSS}@input.overlays.repo.decisions[0].fields.summary`],
+      [mkCrossDec({ summary: "%2etrack/events.jsonl" }), `${CROSS}@input.overlays.repo.decisions[0].fields.summary`],
+      [
+        { policy: { mandated_act_operations: ["register-template", ".track/write"] } },
+        `${CROSS}@input.overlays.repo.policy.mandated_act_operations[1]`,
+      ],
+      [
+        mkCrossDec({ summary: "edit .track/head.json" }),
+        `${CROSS}@input.overlays.repo.decisions[0].fields.summary`,
+      ],
+    ];
+    for (const [repoOverride, expectedSite] of crossCases) {
+      const bad = await serializeH2aHarnessOverlay({
+        ...fullReq,
+        overlays: { repo: { ...fullReq.overlays.repo, ...repoOverride } },
+        writeToDisk: false,
+      });
+      expect(bad.ok).toBe(false);
+      if (!bad.ok) expect(diagSites(bad)).toEqual([expectedSite]);
+    }
+    const rClosedDelta = await serializeH2aHarnessOverlay({
+      ...fullReq,
+      overlays: { repo: { ...fullReq.overlays.repo, overlayDelta: { note: "rejected" } } },
+      writeToDisk: false,
+    });
+    expect(rClosedDelta.ok).toBe(false);
+    if (!rClosedDelta.ok) {
+      expect(diagSites(rClosedDelta)).toEqual([`${CROSS}@input.overlays.repo.overlayDelta`]);
+    }
+
+    // Never replace or target a recorded Track verdict (including blocked Track verdict: Probe R8 / N14).
+    const blkTrackRes = ledger.recordVerdict({
+      verdictId: "vt-blk-1", targetRecordId: "track-blk-1", gateScope: "project-domain",
+      verdictAuthority: "track", origin: "track-analyst", engineKind: "rules-decision-engine",
+      verdict: "block", proposalDisposition: "refused", appliedRuleIds: ["d1"],
+      rationale: "blocked by track", templateRef: trackRef,
+    });
+    expect(blkTrackRes.ok).toBe(true);
+    for (const targetRec of ["track-rec-1", "track-blk-1"]) {
+      const touchVerdict = await serializeH2aHarnessOverlay({
+        ...fullReq,
+        overlays: { repo: { policy: repoPolicy, decisions: [mkDec("dec-v", targetRec)] } },
+        writeToDisk: false,
+      });
+      expect(touchVerdict.ok).toBe(false);
+      if (!touchVerdict.ok) {
+        expect(diagSites(touchVerdict)).toEqual([`${CROSS}@input.overlays.repo.decisions[0].targetRecordId`]);
+      }
+    }
+    expect(ledger.getEffectiveTrackStatus("track-rec-1")).toEqual(statusBefore);
+    expect(existsSync(join(repoDir, ".track"))).toBe(false);
+
+    // HM13: overlay path colliding with .h2a/engram-harness-link.json refuses.
+    const colDoc = makeH2aTemplate({ id: "synth.h2a-collide", collideLink: true });
+    const colDigest = await registerDoc(store, colDoc, "tx-col");
+    const rCol = await serializeH2aHarnessOverlay({
+      ...fullReq,
+      harnessTemplateEnvelope: {
+        lineage: "h2a", templateId: colDoc.id, templateVersion: colDoc.version, templateDigestSha256: colDigest,
+      },
+      overlays: { repo: { policy: repoPolicy, decisions: [] } },
+      writeToDisk: false,
+    });
+    expect(rCol.ok).toBe(false);
+    if (!rCol.ok) {
+      expect(diagSites(rCol)).toEqual(["MM_FILE_SHAPE_PATH_ESCAPE@file_projections.default_harness_overlay"]);
+    }
+
+    // HM14: distinct tier paths enforced when repo and workspace resolve to the same path.
+    const dupTierDoc = makeH2aTemplate({ id: "synth.h2a-duptier", collideTiers: true });
+    const dupTierDigest = await registerDoc(store, dupTierDoc, "tx-dupt");
+    const rDupTier = await serializeH2aHarnessOverlay({
+      ...fullReq,
+      harnessTemplateEnvelope: {
+        lineage: "h2a",
+        templateId: dupTierDoc.id,
+        templateVersion: dupTierDoc.version,
+        templateDigestSha256: dupTierDigest,
+      },
+      overlays: {
+        repo: { policy: repoPolicy, decisions: [] },
+        workspace: { policy: { actor_classes: ["human"] }, decisions: [] },
+      },
+      writeToDisk: false,
+    });
+    expect(rDupTier.ok).toBe(false);
+    if (!rDupTier.ok) {
+      expect(diagSites(rDupTier)).toEqual(["MM_FILE_SHAPE_PATH_ESCAPE@file_projections.default_harness_overlay"]);
+    }
   });
 
   it("matches Track track-owner-table-policy/v1 exactly and screens snapshots with owner-table and D7", async () => {
