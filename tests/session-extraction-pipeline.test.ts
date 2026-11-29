@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { expect, it } from "vitest";
 import { projectTrackReview } from "../src/extraction-batch.js";
-import { scanInstalledClosure } from "../scripts/substrate-tarball-acceptance.mjs";
+import { clusterMeshIsolation, scanInstalledClosure } from "../scripts/substrate-tarball-acceptance.mjs";
 import { createLineageRegistryStore } from "../src/lineage-registry/store.js";
 import { bundleProfile } from "../src/profile-bundle.js";
 import { canonicalBytes } from "../src/ontology-guardian/canonical.js";
@@ -2004,6 +2004,110 @@ function probeEntries(file: string) {
     sources,
   };
 }
+
+it("parses each TypeScript source kind and refuses unreadable syntax in source and packed JavaScript", () => {
+  const root = mkdtempSync(join(tmpdir(), "engram-extraction-syntax-"));
+  try {
+    for (const ext of ["ts", "mts", "cts", "js", "mjs", "cjs"]) {
+      const file = "probe." + ext;
+      const path = join(root, file);
+      const entries = probeEntries(file);
+      const typed = ext.endsWith("ts");
+      const generic = "const seenKeys = new Set<string>();";
+      const edge = 'export async function load() { return import("@ai-sdk/openai"); }';
+      writeFileSync(path, typed ? generic + "\n" + edge : edge);
+      writeFileSync(path + ".map", '{"sources":[]}');
+      const scan = () =>
+        clusterMeshIsolation(root, entries.manifest, typed ? entries.sources : undefined);
+      if (ext === "cts") {
+        expect(scanInstalledClosure([path], root, true)).toStrictEqual([
+          {
+            file: path,
+            specifier: "@ai-sdk/openai",
+            kind: "provider-access",
+          },
+        ]);
+      }
+      expect(scan()).toStrictEqual({
+        ...isolation,
+        violations: [file + ": @ai-sdk/openai"],
+      });
+      writeFileSync(path, "const value = ;");
+      expect(scan).toThrowError(new Error("Cannot parse " + path + " (TS1109)."));
+    }
+    const entries = probeEntries("shared.mjs");
+    writeFileSync(join(root, "shared.mjs"), "export {};");
+    writeFileSync(join(root, "shared.mjs.map"), '{"sources":["../node_modules/ai/index.js"]}');
+    expect(clusterMeshIsolation(root, entries.manifest)).toStrictEqual({
+      ...isolation,
+      violations: ["shared.mjs: ../node_modules/ai/index.js"],
+    });
+  } finally {
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
+  }
+});
+
+it("detects key reads, writes, destructuring, helpers and reflection in source and installed files", () => {
+  const root = mkdtempSync(join(tmpdir(), "engram-extraction-env-"));
+  const cases: [string, string | null][] = [
+    ["void process.env.ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"],
+    ['process["env"]["GOOGLE_GENERATIVE_AI_API_KEY"] = "value"', "GOOGLE_GENERATIVE_AI_API_KEY"],
+    ["void process.env[key]", "computed process.env key"],
+    ["process.env[key] = value", "computed process.env key"],
+    ["delete globalThis.process.env.GEMINI_API_KEY", "GEMINI_API_KEY"],
+    ["({ MISTRAL_API_KEY } = process.env)", "MISTRAL_API_KEY"],
+    ["({ MISTRAL_API_KEY: dest } = process.env)", "MISTRAL_API_KEY"],
+    ["const { COHERE_API_KEY: key } = process.env", "COHERE_API_KEY"],
+    ["const { env: { OPENAI_API_KEY } } = process", "OPENAI_API_KEY"],
+    ['const p = require("node:process"); void p.env.COHERE_API_KEY', "COHERE_API_KEY"],
+    ['const { env: e } = require("process"); e.MISTRAL_API_KEY = value', "MISTRAL_API_KEY"],
+    ['import { env as e } from "node:process"; void e.ANTHROPIC_API_KEY', "ANTHROPIC_API_KEY"],
+    ['import * as proc from "process"; Reflect.get(proc.env, key)', "computed process.env key"],
+    ['Reflect.set(process.env, "OPENAI_API_KEY", value)', "OPENAI_API_KEY"],
+    ["Object.getOwnPropertyDescriptor(process.env, key)", "computed process.env key"],
+    [
+      'Object.defineProperty(process.env, "GOOGLE_GENERATIVE_AI_API_KEY", desc)',
+      "GOOGLE_GENERATIVE_AI_API_KEY",
+    ],
+    ['engramEnv("OPENAI_API_KEY")', "OPENAI_API_KEY"],
+    [
+      "function read() { return credentials[key]; } const credentials = globalThis.process.env",
+      "computed process.env key",
+    ],
+    ['process.env["PATH"]; engramEnv("ENGRAM_LAYOUT")', null],
+  ];
+  try {
+    const installed: { file: string; specifier: string; kind: string }[] = [];
+    const paths: string[] = [];
+    for (const [index, [code, key]] of cases.entries()) {
+      const file = "probe-" + index + ".mjs";
+      const path = join(root, file);
+      paths.push(path);
+      writeFileSync(path, code + ";\n");
+      const entries = probeEntries(file);
+      const violations = key === null ? [] : [file + ": " + key];
+      expect(clusterMeshIsolation(root, entries.manifest, entries.sources), code).toStrictEqual({
+        ...isolation,
+        violations,
+      });
+      if (key !== null)
+        installed.push({
+          file: path,
+          specifier: key,
+          kind: "provider-access",
+        });
+    }
+    expect(scanInstalledClosure(paths.reverse(), root, true)).toStrictEqual(installed);
+  } finally {
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
+  }
+});
 
 it("distinguishes nullable registry columns, optional mandate expiry and both sides of the returned pin", async () => {
   const found = await (await registerTemplate()).resolveTemplateVersion(pin);
