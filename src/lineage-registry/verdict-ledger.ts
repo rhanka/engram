@@ -670,3 +670,97 @@ const findLast = <T>(items: readonly T[], pred: (item: T) => boolean): T | undef
   for (let i = items.length - 1; i >= 0; i -= 1) if (pred(items[i]!)) return items[i];
   return undefined;
 };
+
+function storeControlVerdict(
+  state: LedgerState,
+  verdict: AdmittedVerdict,
+  now: Instant,
+): Extract<RecordControlVerdictResult, { readonly ok: true }> {
+  const sameId = state.byVerdictId.get(verdict.verdictId);
+  if (sameId !== undefined) {
+    if (sameId.verdictDigest === verdict.verdictDigest) {
+      return Object.freeze({ ok: true, status: "idempotent", record: sameId });
+    }
+    refuse(DUP_CONFLICT, "verdict.verdictId", "not reuse an existing verdictId with different payload");
+  }
+  const history = state.byTarget.get(verdict.targetRecordId) ?? [];
+  const recorded: RecordedControlVerdict = Object.freeze({ ...verdict, recordedAtIso: now.iso });
+  state.byVerdictId.set(recorded.verdictId, recorded);
+  state.byTarget.set(recorded.targetRecordId, [...history, recorded]);
+  return Object.freeze({ ok: true, status: "recorded", record: recorded });
+}
+
+function resolveEffectiveStatus(
+  state: LedgerState,
+  targetRecordId: AdmittedTargetId,
+): Extract<EffectiveTrackStatusResult, { readonly ok: true }> {
+  const history = state.byTarget.get(targetRecordId) ?? [];
+  const track = findLast(history, (entry) => entry.verdictAuthority === "track") ?? null;
+  const engram = findLast(history, (entry) => entry.verdictAuthority === "engram") ?? null;
+  const reviewStatus: TrackReviewStatus = track !== null ? track.reviewStatus : "proposed";
+  const engramBlocked = engram?.verdict === "block";
+  const acceptedForProjection = track !== null && track.acceptedForProjection && !engramBlocked;
+  return Object.freeze({
+    ok: true,
+    targetRecordId,
+    reviewStatus,
+    engramBlocked,
+    acceptedForProjection,
+    authoritativeTrackVerdict: track,
+    engramVerdict: engram,
+    history: Object.freeze([...history]),
+  });
+}
+
+const replayKey = (prBranchName: string, linkFingerprint: Sha256Digest): string =>
+  `${prBranchName}\0${linkFingerprint}`;
+
+function storeReplayVerdict(
+  state: LedgerState,
+  replay: AdmittedReplay,
+  now: Instant,
+): Extract<RecordReplayVerdictResult, { readonly ok: true }> {
+  const key = replayKey(replay.prBranchName, replay.linkFingerprint);
+  const existing = state.byReplayKey.get(key);
+  if (existing !== undefined) {
+    if (existing.replayDigest === replay.replayDigest) {
+      return Object.freeze({ ok: true, status: "idempotent", record: existing });
+    }
+    refuse(IMMUTABLE, "replay.linkFingerprint", "not overwrite or repair a recorded Track replay verdict");
+  }
+  const recorded: RecordedReplayVerdict = Object.freeze({ ...replay, recordedAtIso: now.iso });
+  state.byReplayKey.set(key, recorded);
+  return Object.freeze({ ok: true, status: "recorded", record: recorded });
+}
+
+function lookupReplayVerdict(state: LedgerState, query: AdmittedReplayQuery): RecordedReplayVerdict | null {
+  return state.byReplayKey.get(replayKey(query.prBranchName, query.linkFingerprint)) ?? null;
+}
+
+function runLedgerEntry<T>(
+  clockResult: Entered<ClockPort, VerdictLedgerDiagnostic>,
+  root: string,
+  fn: (clock: ClockPort) => T,
+): T | { readonly ok: false; readonly diagnostics: readonly VerdictLedgerDiagnostic[] } {
+  if (!clockResult.ok) return Object.freeze({ ok: false as const, diagnostics: clockResult.diagnostics });
+  const res = enterLedger(root, () => fn(clockResult.value), "track");
+  return res.ok ? res.value : Object.freeze({ ok: false, diagnostics: res.diagnostics });
+}
+
+/** Creates an isolated, immutable control-verdict and pre-merge replay ledger using the injected clock alone. */
+export function createVerdictLedger(options: unknown): VerdictLedger {
+  const clockResult = admitLedgerOptions(options);
+  const state: LedgerState = { byVerdictId: new Map(), byTarget: new Map(), byReplayKey: new Map() };
+  return Object.freeze({
+    recordVerdict: (input: unknown): RecordControlVerdictResult =>
+      runLedgerEntry(clockResult, "verdict", (c) => storeControlVerdict(state, admitControlVerdict(input), readNow(c))),
+    getEffectiveTrackStatus: (targetRecordId: unknown): EffectiveTrackStatusResult =>
+      runLedgerEntry(clockResult, "targetRecordId", () => resolveEffectiveStatus(state, admitTargetId(targetRecordId))),
+    recordReplayVerdict: (input: unknown): RecordReplayVerdictResult =>
+      runLedgerEntry(clockResult, "replay", (c) => storeReplayVerdict(state, admitReplayVerdict(input), readNow(c))),
+    getReplayVerdict: (query: unknown): GetReplayVerdictResult =>
+      runLedgerEntry(clockResult, "query", () =>
+        Object.freeze({ ok: true as const, record: lookupReplayVerdict(state, admitReplayQuery(query)) }),
+      ),
+  });
+}
