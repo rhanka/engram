@@ -726,7 +726,7 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     "without proposed writes or harness decisions, under the owner-table policy and the deny-list, " +
     "and regenerates over a tampered file";
 
-  it.fails(RED1_TITLE, async () => {
+  it(RED1_TITLE, async () => {
     const repoDir = makeTempRepo();
     const store = await openTestRegistry();
     const v1Doc = makeTrackTemplateV1();
@@ -930,9 +930,120 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     expect(reqOnlyRes.ok).toBe(true);
     expect(defSecRes.ok).toBe(true);
     if (!stateRes.ok || !reportRes.ok || !reportNoOutRes.ok || !reqOnlyRes.ok || !defSecRes.ok) return;
+
+    expect(stateRes.excludedRecordIds).toEqual(["ev-proposed", "ev-harness"]);
+    expect(stateRes.wroteToDisk).toBe(true);
+
+    const ev1Core = (records[0] as Extract<LiveRegistryTrackRecord, { readonly kind: "event" }>).event;
+    const ev2Core = (records[1] as Extract<LiveRegistryTrackRecord, { readonly kind: "event" }>).event;
+    const h1 = sha256(jcs(ev1Core));
+    const h2 = sha256(jcs(ev2Core));
+    const expectedJsonl =
+      `${jcs({ ...ev1Core, seq: 1, prevHash: null, contentHash: h1 })}\n` +
+      `${jcs({ ...ev2Core, seq: 1, prevHash: h1, contentHash: h2 })}\n`;
+    const expectedHead = `${jcs({ streamLength: 2, lastContentHash: h2 })}\n`;
+    const expectedStateSnap = `${jcs({
+      streamLength: 2,
+      state: {
+        decisions: [],
+        items: [{
+          id: ULID_2, ownerSummary: "Onboarding", realization: "in-progress", stage: "scoped", status: "on-track",
+        }],
+      },
+    })}\n`;
+    const expectedReportSnapObj = {
+      schema: "track.snapshot/v1",
+      baseline: { input: "HEAD", resolvedCommit: HEAD_SHA },
+      report: {
+        buckets: {
+          AWAITED: [rowWait],
+          DONE: [rowDone],
+          DROPPED: [rowDrop],
+          "TO-DO": [rowTodo],
+        },
+        decisions: [decisionRow],
+        wpTree: [wpNode],
+        outsideRollup: [rowTodo],
+      },
+      wpTotals,
+      coverage,
+      directives: [directive],
+      directivesProjection: { kind: "rule-derived-facts", order: "aggregate-id-then-id" },
+      recentEvents: [
+        { aggregateId: ULID_1, eventId: ULID_1, kind: "workspace.ontology-bound", position: 1 },
+        { aggregateId: ULID_2, eventId: ULID_2, kind: "item.created", position: 2 },
+      ],
+      recentEventsProjection: { content: "position-event-id-kind-aggregate-id", limit: 200, order: "append-order" },
+    };
+    const expectedReportSnap = `${jcs(expectedReportSnapObj)}\n`;
+    const expectedNoOutsideSnap = `${jcs({
+      ...expectedReportSnapObj,
+      report: {
+        buckets: expectedReportSnapObj.report.buckets,
+        decisions: expectedReportSnapObj.report.decisions,
+        wpTree: expectedReportSnapObj.report.wpTree,
+      },
+    })}\n`;
+    const expectedStateFp = sha256(jcs({
+      templateRef: ref,
+      eventJournalSha256: sha256(expectedJsonl),
+      stateSnapshotSha256: sha256(expectedStateSnap),
+      head: { streamLength: 2, lastContentHash: h2 },
+    }));
+    const expectedStateLink = `${jcs({
+      schema: "engram.track-pr-link-fingerprint/v1",
+      producer: "engram",
+      acceptor: "track-control",
+      registryAuthority: "engram",
+      contentMode: "both",
+      templateRef: ref,
+      eventJournalPath: ".track/events.jsonl",
+      eventJournalSha256: sha256(expectedJsonl),
+      stateSnapshotPath: ".track/state.snapshot.json",
+      stateSnapshotSchema: "track.state-snapshot/v1",
+      stateSnapshotSha256: sha256(expectedStateSnap),
+      headPath: ".track/head.json",
+      head: { streamLength: 2, lastContentHash: h2 },
+      linkFingerprint: expectedStateFp,
+    })}\n`;
+    const expectedReportFp = sha256(jcs({
+      templateRef: ref,
+      eventJournalSha256: sha256(expectedJsonl),
+      stateSnapshotSha256: sha256(expectedReportSnap),
+      head: { streamLength: 2, lastContentHash: h2 },
+    }));
+    const expectedReportLink = `${jcs({
+      schema: "engram.track-pr-link-fingerprint/v1",
+      producer: "engram",
+      acceptor: "track-control",
+      registryAuthority: "engram",
+      contentMode: "both",
+      templateRef: ref,
+      eventJournalPath: ".track/events.jsonl",
+      eventJournalSha256: sha256(expectedJsonl),
+      stateSnapshotPath: ".track/report.snapshot.json",
+      stateSnapshotSchema: "track.snapshot/v1",
+      stateSnapshotSha256: sha256(expectedReportSnap),
+      headPath: ".track/head.json",
+      head: { streamLength: 2, lastContentHash: h2 },
+      linkFingerprint: expectedReportFp,
+    })}\n`;
+
+    expect(readFileSync(join(repoDir, ".track/events.jsonl"), "utf8")).toBe(expectedJsonl);
+    expect(readFileSync(join(repoDir, ".track/head.json"), "utf8")).toBe(expectedHead);
+    expect(readFileSync(join(repoDir, ".track/state.snapshot.json"), "utf8")).toBe(expectedStateSnap);
+    expect(readFileSync(join(repoDir, ".track/report.snapshot.json"), "utf8")).toBe(expectedReportSnap);
+    expect(reportNoOutRes.files[".track/report.snapshot.json"]).toBe(expectedNoOutsideSnap);
+    expect(readFileSync(join(repoDir, ".track/report.required.json"), "utf8")).toBe(expectedNoOutsideSnap);
+    expect(readFileSync(join(repoDir, ".track/report.default.json"), "utf8")).toBe(expectedNoOutsideSnap);
+    expect(existsSync(join(repoDir, ".track/report.minimal.json"))).toBe(false);
+    expect(readFileSync(join(repoDir, ".track/engram-link.json"), "utf8")).toBe(expectedStateLink);
+    expect(readFileSync(join(repoDir, ".track/report-link.json"), "utf8")).toBe(expectedReportLink);
+    expect(stateRes.linkFingerprint).toBe(expectedStateFp);
+    expect(reportRes.linkFingerprint).toBe(expectedReportFp);
   });
 
-  it.fails("the unmodified serializer produces the projection of a v2 template", async () => {
+  it("the unmodified serializer produces the projection of a v2 template", async () => {
     const repoDir = makeTempRepo();
     const store = await openTestRegistry();
     const v1Doc = makeTrackTemplateV1();
