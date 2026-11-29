@@ -1,7 +1,8 @@
 import type { PointMetrics } from "./metrics-unweighted.js";
-import type { BenchResultRecord, BenchResultsFile, EffortLevel } from "./results-types.js";
+import type { BenchResultRecord, BenchResultsFile, EffortLevel, EstimatorKind } from "./results-types.js";
 import type { GlyphShape, GlyphState } from "./svg-primitives.js";
-import type { LabelLayout } from "./label-placer.js";
+import type { LabelLayout, LabelTieFootnote, PlaceLabelsResult } from "./label-placer.js";
+import type { IsoF1Curve } from "./chart-pr-iso.js";
 
 export const ISO_F1_LEVELS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9] as const;
 export const ISO_F1_STEP = 0.001;
@@ -80,4 +81,22 @@ export interface PrecisionRecallChartInput {
   readonly fontSize?: number;
   readonly language?: PrecisionRecallLanguage;
   readonly title?: string;
+}
+
+export interface PrecisionRecallChartResult {
+  readonly svg: string;
+  readonly slug: string;
+  readonly field: string;
+  readonly estimator: EstimatorKind;
+  readonly width: number;
+  readonly height: number;
+  readonly plotHeight: number;
+  readonly bounds: PrecisionRecallBounds;
+  readonly isoCurves: readonly IsoF1Curve[];
+  readonly plottedArms: readonly PlottedPrArm[];
+  readonly nullMetricArms: readonly BenchResultRecord[];
+  readonly outOfViewportArms: readonly BenchResultRecord[];
+  readonly labelResult: PlaceLabelsResult;
+  readonly legendFootnotes: readonly LabelTieFootnote[];
+  readonly legendNotes: readonly string[];
 }
