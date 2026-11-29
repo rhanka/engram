@@ -3606,6 +3606,125 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     if (!rSizeOver.ok) expect(diagSites(rSizeOver)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@verdict"]);
   });
 
+  it("blocks symlink escapes and enforces 4-form optional inputs (m9)", async () => {
+    const store = await openTestRegistry();
+    const singleDoc = makeTrackTemplateV1({ id: "synth.track-single", singleProjection: true });
+    const singleDigest = await registerDoc(store, singleDoc, "tx-s1");
+    const singleRef: TrackTemplateRef = {
+      lineage: "track",
+      templateId: singleDoc.id,
+      templateVersion: singleDoc.version,
+      templateDigestSha256: singleDigest,
+    };
+    const multiDoc = makeTrackTemplateV1({ id: "synth.track-multi" });
+    const multiDigest = await registerDoc(store, multiDoc, "tx-s2");
+    const multiRef: TrackTemplateRef = {
+      lineage: "track", templateId: multiDoc.id, templateVersion: multiDoc.version, templateDigestSha256: multiDigest,
+    };
+    const h2aDoc = makeH2aTemplate();
+    const h2aDigest = await registerDoc(store, h2aDoc, "tx-s3");
+    const h2aRef: H2aTemplateRef = {
+      lineage: "h2a", templateId: h2aDoc.id, templateVersion: h2aDoc.version, templateDigestSha256: h2aDigest,
+    };
+    const ledger = createVerdictLedger({ clock: { now: () => NOW } });
+
+    // Declared symlink hardening across root, .track, leaf, dangling leaf, and .h2a.
+    const outside = makeTempRepo();
+    const linkHost = makeTempRepo();
+    const symRoot = join(linkHost, "sym-root");
+    symlinkSync(outside, symRoot);
+    const trackBase = {
+      registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      prBranchName: "feat/s", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA, mandateId: "m-s",
+      templateRef: singleRef, records: [] as LiveRegistryTrackRecord[],
+    };
+    const rSymRoot = await serializeProjectPrSlice({ ...trackBase, targetRootDir: symRoot });
+    expect(rSymRoot.ok).toBe(false);
+    if (!rSymRoot.ok) {
+      expect(diagSites(rSymRoot)).toEqual(["MM_FILE_SHAPE_PATH_ESCAPE@input.targetRootDir"]);
+      expect(rSymRoot.diagnostics[0]!.message).toBe(
+        "input.targetRootDir must be a real directory, not a symbolic link or file",
+      );
+    }
+
+    // m-4: non-symlink filesystem I/O failure reports a distinct I/O expected reason (ENOENT vs symlink).
+    const missingRoot = join(linkHost, "does-not-exist");
+    const rMissingRoot = await serializeProjectPrSlice({ ...trackBase, targetRootDir: missingRoot });
+    expect(rMissingRoot.ok).toBe(false);
+    if (!rMissingRoot.ok) {
+      expect(diagSites(rMissingRoot)).toEqual(["MM_FILE_SHAPE_PATH_ESCAPE@input.targetRootDir"]);
+      expect(rMissingRoot.diagnostics[0]!.message).toBe(
+        "input.targetRootDir must complete filesystem I/O (ENOENT) without error",
+      );
+    }
+
+    const symTrackDir = makeTempRepo();
+    writeOntologyYaml(symTrackDir, singleRef);
+    symlinkSync(outside, join(symTrackDir, ".track"));
+    const rSymTrack = await serializeProjectPrSlice({ ...trackBase, targetRootDir: symTrackDir });
+    expect(rSymTrack.ok).toBe(false);
+    if (!rSymTrack.ok) expect(diagSites(rSymTrack)).toEqual(["MM_FILE_SHAPE_PATH_ESCAPE@eventJournalPath"]);
+
+    const symFileDir = makeTempRepo();
+    writeOntologyYaml(symFileDir, singleRef);
+    mkdirSync(join(symFileDir, ".track"));
+    writeFileSync(join(outside, "victim.txt"), "SENTINEL", "utf8");
+    symlinkSync(join(outside, "victim.txt"), join(symFileDir, ".track/events.jsonl"));
+    const rSymFile = await serializeProjectPrSlice({ ...trackBase, targetRootDir: symFileDir });
+    expect(rSymFile.ok).toBe(false);
+    if (!rSymFile.ok) expect(diagSites(rSymFile)).toEqual(["MM_FILE_SHAPE_PATH_ESCAPE@eventJournalPath"]);
+    expect(readFileSync(join(outside, "victim.txt"), "utf8")).toBe("SENTINEL");
+
+    const dangDir = makeTempRepo();
+    writeOntologyYaml(dangDir, singleRef);
+    mkdirSync(join(dangDir, ".track"));
+    symlinkSync(join(outside, "no-such-file"), join(dangDir, ".track/events.jsonl"));
+    const rDang = await serializeProjectPrSlice({ ...trackBase, targetRootDir: dangDir });
+    expect(rDang.ok).toBe(false);
+    if (!rDang.ok) expect(diagSites(rDang)).toEqual(["MM_FILE_SHAPE_PATH_ESCAPE@eventJournalPath"]);
+
+    // Preflight leaf check: an in-tree symlink on head.json stops before writing events.jsonl.
+    const inTreeSymDir = makeTempRepo();
+    writeOntologyYaml(inTreeSymDir, singleRef);
+    mkdirSync(join(inTreeSymDir, ".track"));
+    writeFileSync(join(inTreeSymDir, "innocent.txt"), "KEEP", "utf8");
+    symlinkSync(join(inTreeSymDir, "innocent.txt"), join(inTreeSymDir, ".track/head.json"));
+    const rInTreeSym = await serializeProjectPrSlice({ ...trackBase, targetRootDir: inTreeSymDir });
+    expect(rInTreeSym.ok).toBe(false);
+    if (!rInTreeSym.ok) expect(diagSites(rInTreeSym)).toEqual(["MM_FILE_SHAPE_PATH_ESCAPE@headPath"]);
+    expect(existsSync(join(inTreeSymDir, ".track/events.jsonl"))).toBe(false);
+    expect(readFileSync(join(inTreeSymDir, "innocent.txt"), "utf8")).toBe("KEEP");
+
+    const symH2aDir = makeTempRepo();
+    symlinkSync(outside, join(symH2aDir, ".h2a"));
+    const rSymH2a = await serializeH2aHarnessOverlay({
+      targetRootDir: symH2aDir, registry: store, verdictLedger: ledger, harnessTemplateEnvelope: h2aRef,
+      overlays: { repo: { policy: { actor_classes: ["human"] }, decisions: [] } },
+    });
+    expect(rSymH2a.ok).toBe(false);
+    if (!rSymH2a.ok) expect(diagSites(rSymH2a)).toEqual(["MM_FILE_SHAPE_PATH_ESCAPE@repoOverlay"]);
+
+    const fDir = makeTempRepo();
+    writeOntologyYaml(fDir, singleRef);
+
+    // m-7: all 4 forms (absent, stated undefined, null, "unknown") of verdictLedger on Track slice.
+    const trackNoLedBase = {
+      targetRootDir: fDir, registry: store, tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      prBranchName: "feat/s", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA, mandateId: "m-s",
+      templateRef: singleRef, records: [] as LiveRegistryTrackRecord[], writeToDisk: false,
+    };
+    for (const badTrackLed of [
+      trackNoLedBase,
+      { ...trackNoLedBase, verdictLedger: undefined },
+      { ...trackNoLedBase, verdictLedger: null },
+      { ...trackNoLedBase, verdictLedger: "unknown" },
+    ]) {
+      const r = await serializeProjectPrSlice(badTrackLed);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(diagSites(r)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@input.verdictLedger"]);
+    }
+  });
+
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
     const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
     const cfg = ts.readConfigFile(join(repoRoot, "tsconfig.json"), ts.sys.readFile);
