@@ -17,6 +17,7 @@ import { renderCostEffortSeries, renderSeatApiLinks } from "../src/bench-dossier
 import { collectCostShapeAndStateSwatches } from "../src/bench-dossier/chart-cost-swatches.js";
 import { renderCostLegend } from "../src/bench-dossier/chart-cost-legend.js";
 import { buildCostCopy, costLayerRank } from "../src/bench-dossier/chart-cost-copy.js";
+import { buildCostPlotScene, costMarkerClearanceRadius } from "../src/bench-dossier/chart-cost-scene.js";
 import type { PlottedCostArm } from "../src/bench-dossier/chart-cost-types.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
@@ -663,5 +664,53 @@ describe("BD-9 tree-10: buildCostCopy 2x2 estimator x language, 3 costBasisLabel
       costLayerRank(makeCostRecord({ isCascade: true })),
       costLayerRank(makeCostRecord({ isHighlighted: true })),
     ]).toEqual([0, 1, 2, 3]);
+  });
+});
+
+describe("BD-9 tree-11: buildCostPlotScene seat-only anchor, clearance radii and marker layering", () => {
+  it("anchors seat-only arms on seat, computes outerRing/star radii and sorts marker z-order", () => {
+    expect([
+      costMarkerClearanceRadius("circle", true), costMarkerClearanceRadius("star", false),
+      costMarkerClearanceRadius("star", true), costMarkerClearanceRadius("square", false),
+    ]).toEqual([9, 7.5, 9, 6]);
+    const seatOnlyHi = makeCostRecord({
+      armId: "sh", provider: "Google", model: "gemini-4-argon", modelLabel: "SeatHi", isHighlighted: true, f1: 0.65,
+    }, {
+      apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "unpriced-mission",
+      seatStatus: "measured", seatMethod: "weekly_burn_delta", seatUnknownReason: null,
+      seatCostPerItem: 0.005, seatSharePerItem: 0.0002,
+    });
+    const dualEq = makeCostRecord({ armId: "de", modelLabel: "DualEq", f1: 0.55 }, {
+      apiEquivalentPerItem: 0.01, seatStatus: "estimated", seatMethod: "api_cost_proportional",
+      seatUnknownReason: null, seatCostPerItem: 0.01,
+    });
+    const cas = makeCostRecord({
+      armId: "cp", provider: "Cascades", model: "cp", modelLabel: "CP", isCascade: true, effort: "cascade", f1: 0.72,
+    }, { apiEquivalentPerItem: 0.03 });
+    const inc = makeCostRecord({
+      armId: "inc", provider: "Anthropic", model: "claude-opus-5", modelLabel: "Inc", incomplete: true, f1: 0.5,
+    }, { apiEquivalentPerItem: 0.02 });
+    const prim = [seatOnlyHi, dualEq, cas, inc];
+    const scene = buildCostPlotScene(prim, prim, computeF1CostBounds(prim), 13);
+    expect(scene.plottedArms.map((a) => [a.record.armId, a.anchor, a.apiState, a.seatState, a.x, a.y])).toEqual([
+      ["sh", "seat", null, "seat_measured_hollow", 569.6643677285117, 329.42857142857133],
+      ["de", "api", "api_filled", "seat_estimated_hollow_dotted", 744, 600.8571428571427],
+      ["cp", "api", "api_filled", null, 1020.3154396898219, 139.42857142857144],
+      ["inc", "api", "incomplete_hollow_dashed", null, 918.3356322714883, 736.5714285714284],
+    ]);
+    expect(scene.markersXml).toBe(
+      '<circle cx="918.34" cy="736.57" r="5" fill="var(--st-semantic-surface-default, #ffffff)"'
+      + ' stroke="var(--st-semantic-data-category2, #F28E2B)" stroke-width="1.9" stroke-dasharray="3.5 2"/>'
+      + '<circle cx="744" cy="600.86" r="5" fill="var(--st-semantic-surface-default, #ffffff)"'
+      + ' stroke="var(--st-semantic-data-category1, #4E79A7)" stroke-width="1.9" stroke-dasharray="2 2"/>'
+      + '<circle cx="744" cy="600.86" r="5" fill="var(--st-semantic-data-category1, #4E79A7)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/>'
+      + '<polygon points="1020.32,131.93 1022.3,136.7 1027.45,137.11 1023.53,140.47 1024.72,145.5 1020.32,142.8'
+      + ' 1015.91,145.5 1017.11,140.47 1013.18,137.11 1018.33,136.7" fill="var(--st-semantic-feedback-error,'
+      + ' #dc2626)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/>'
+      + '<g><rect x="565.16" y="324.93" width="9" height="9" fill="var(--st-semantic-surface-default, #ffffff)"'
+      + ' stroke="var(--st-semantic-data-category5, #59A14F)" stroke-width="1.9"/><circle cx="569.66" cy="329.43"'
+      + ' r="9" fill="none" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="2.4"/></g>',
+    );
   });
 });
