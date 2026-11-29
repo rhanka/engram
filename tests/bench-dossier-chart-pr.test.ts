@@ -13,6 +13,7 @@ import { buildPrTicks, renderEffortSeries, renderPrAxesAndIso } from "../src/ben
 import {
   collectProviderSwatches, collectShapeAndStateSwatches, wrapLegendLine,
 } from "../src/bench-dossier/chart-pr-swatches.js";
+import { renderPrLegend } from "../src/bench-dossier/chart-pr-legend.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
   try { fn(); } catch (err) {
@@ -496,5 +497,62 @@ describe("BD-8 tree-08..09: legend swatches, exact-width wrapping and EN/FR .dra
       ["Courbes iso-F1 (0.1-0.9)", '<path d="M80 896 L92 896" fill="none"'
         + ' stroke="var(--st-semantic-text-muted, #64748b)" stroke-width="1" stroke-dasharray="4 3"/>'],
     ]);
+  });
+});
+
+describe("BD-8 tree-10..11: legend layout, empty/narrow row guards and symmetric EN/FR notes", () => {
+  it("renders legend rows, handles narrow/empty row heights and emits EN/FR out-of-viewport notes", () => {
+    const a = makePrRecord({ armId: "a1", provider: "OpenAI", model: "gpt-6-astra", modelLabel: "Astra" });
+    const c = makePrRecord({
+      armId: "c1", provider: "Cascades", model: "cp", modelLabel: "CP", isCascade: true,
+      incomplete: true, isHighlighted: true,
+    });
+    const n = makePrRecord({ armId: "n1", modelLabel: "NullArm", precision: null, f1: null });
+    const o = makePrRecord({ armId: "o1", modelLabel: "OutArm", recall: 0.1234, precision: 0.4567 });
+    const plotted = [
+      { record: a, recall: 0.4, precision: 0.5, f1: 0.44, x: 300, y: 300,
+        color: "#4E79A7", shape: "circle" as const, state: "api_filled" as const, effort: "low" as const },
+      { record: c, recall: 0.5, precision: 0.6, f1: 0.55, x: 400, y: 200,
+        color: "#dc2626", shape: "star" as const, state: "incomplete_hollow_dashed" as const,
+        effort: "cascade" as const },
+    ];
+    const leg = renderPrLegend({
+      ml: 78, totalWidth: 320, legendTop: 890, primaryRecords: [c, a, n, o], plottedArms: plotted,
+      nullMetricArms: [n], outOfViewportArms: [o],
+      bounds: { xMin: 0.2, xMax: 0.8, yMin: 0.2, yMax: 0.8, explicit: true },
+      tieFootnotes: [{ id: 1, tag: "#1", names: ["A", "B", "C", "D"], items: [], text: "#1: A / B / C / D" }],
+      estimatorLabel: "Horvitz–Thompson weighted", partitionTag: "eval [pass1]",
+      hasEffortPaths: true, isoCount: 5, language: "en",
+    });
+    expect(leg.legendNotes).toEqual([
+      "Estimator: Horvitz–Thompson weighted · Partition: eval [pass1]",
+      "#1: A / B / C / D", "Omitted (null precision/recall): NullArm", "Out of viewport: OutArm (R 0.123, P 0.457)",
+    ]);
+    expect(leg.legendHeight).toBe(266);
+    const enEmpty = renderPrLegend({
+      ml: 78, totalWidth: 1440, legendTop: 890, primaryRecords: [], plottedArms: [],
+      nullMetricArms: [], outOfViewportArms: [],
+      bounds: { xMin: 0.2, xMax: 0.8, yMin: 0.2, yMax: 0.8, explicit: false }, tieFootnotes: [],
+      estimatorLabel: "Unweighted sample", partitionTag: "eval", hasEffortPaths: false, isoCount: 0, language: "en",
+    });
+    expect(enEmpty).toEqual({
+      legendNotes: ["Estimator: Unweighted sample · Partition: eval", "No numeric primary records in viewport."],
+      legendHeight: 44,
+      legendXml: '<text x="78" y="890" font-size="11.5" font-weight="400" text-anchor="start"'
+        + ' fill="var(--st-semantic-text-secondary, #475569)">Estimator: Unweighted sample · Partition: eval</text>'
+        + '<text x="78" y="908" font-size="11.5" font-weight="400" text-anchor="start"'
+        + ' fill="var(--st-semantic-text-secondary, #475569)">No numeric primary records in viewport.</text>',
+    });
+    const frOutEmpty = renderPrLegend({
+      ml: 78, totalWidth: 1440, legendTop: 890, primaryRecords: [n, o], plottedArms: [],
+      nullMetricArms: [n], outOfViewportArms: [o],
+      bounds: { xMin: 0.2, xMax: 0.8, yMin: 0.2, yMax: 0.8, explicit: true }, tieFootnotes: [],
+      estimatorLabel: "Échantillon non pondéré", partitionTag: "sealed",
+      hasEffortPaths: false, isoCount: 0, language: "fr",
+    });
+    expect([frOutEmpty.legendHeight, frOutEmpty.legendNotes]).toEqual([102, [
+      "Estimateur : Échantillon non pondéré · Partition : sealed", "Omis (précision/rappel nul) : NullArm",
+      "Hors cadre : OutArm (R 0.123, P 0.457)", "Aucun bras numérique dans le cadre.",
+    ]]);
   });
 });
