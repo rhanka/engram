@@ -49,9 +49,9 @@ export function generateProfile(desc: BpmnDescriptor, tables: BpmnProfileTables,
   const skipSlot = (owner: string, p: DescriptorProperty) => p.isVirtual || p.isId
     || exclGlobal.has(`${owner}.${p.name}`)
     || (owner === "FlowNode" && (p.name === "incoming" || p.name === "outgoing"));
-  const isK3Endpoint = (holder: string, name: string) =>
-    classOf.get(holder) === "K-3" && (name === "sourceRef" || name === "targetRef");
-  const toAttr = (declType: string, p: DescriptorProperty, holder = declType): AttributeSchema | undefined => {
+  const isK3Endpoint = (holder: string | undefined, name: string) =>
+    holder !== undefined && classOf.get(holder) === "K-3" && (name === "sourceRef" || name === "targetRef");
+  const toAttr = (declType: string, p: DescriptorProperty, holder?: string): AttributeSchema | undefined => {
     const slot = `${declType}.${p.name}`;
     if (skipSlot(declType, p) || isK3Endpoint(holder, p.name)) return undefined;
     const req = reqSet.has(slot) ? { required: true as const } : {};
