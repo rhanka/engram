@@ -372,3 +372,59 @@ describe("BD-8 tree-06: axis ticks across all steps and IEEE float edges", () =>
     expect(buildPrTicks(-0.02, -0.01)).toEqual([]);
   });
 });
+
+describe("BD-8 tree-07: widened renderPrAxesAndIso, XML escaping and effort series", () => {
+  it("renders exact axes, widened centering, plotHeight, escaped yTitle and groups effort series", () => {
+    const bSmall = { xMin: 0.485, xMax: 0.502, yMin: 0.755, yMax: 0.775, explicit: true };
+    const axXml = renderPrAxesAndIso({
+      bounds: bSmall, layout: PR_DEFAULT_LAYOUT, plotHeight: 900, totalWidth: 1600,
+      isoCurves: buildIsoF1Curves(bSmall), title: "T <1&2>", subtitle: "Sub", xTitle: "X", yTitle: "Précision <A&B>",
+    });
+    expect(axXml).toBe(
+      '<text x="800" y="24" font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-se'
+      + 'mantic-text-primary, #0f172a)">T &lt;1&amp;2&gt;</text><text x="800" y="44" font-size="12" font-weight="400"'
+      + ' text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Sub</text><line x1="469.76" y1="58" '
+      + 'x2="469.76" y2="958" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="469.76" y'
+      + '="976" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569'
+      + ')">0.49</text><line x1="1253.29" y1="58" x2="1253.29" y2="958" stroke="var(--st-semantic-border-subtle, #e2e'
+      + '8f0)" stroke-width="1"/><text x="1253.29" y="976" font-size="11" font-weight="400" text-anchor="middle" fill'
+      + '="var(--st-semantic-text-secondary, #475569)">0.50</text><line x1="78" y1="733" x2="1410" y2="733" stroke="v'
+      + 'ar(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="737" font-size="11" font-weight='
+      + '"400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.76</text><line x1="78" y1="283" '
+      + 'x2="1410" y2="283" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="287"'
+      + ' font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.77</'
+      + 'text><rect x="78" y="58" width="1332" height="900" fill="none" stroke="var(--st-semantic-border-strong, #94a'
+      + '3b8)" stroke-width="1"/><text x="744" y="1002" font-size="13" font-weight="700" text-anchor="middle" fill="v'
+      + 'ar(--st-semantic-text-primary, #0f172a)">X</text><text x="20" y="508" font-size="13" font-weight="700" text-'
+      + 'anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)" transform="rotate(-90 20 508)">Précision &'
+      + 'lt;A&amp;B&gt;</text><path d="M428.53 58 L506.88 152.76 L585.23 246.54 L663.59 339.34 L741.94 431.18 L820.29'
+      + ' 522.07 L898.64 612.04 L977 701.09 L1055.35 789.24" fill="none" stroke="var(--st-semantic-text-muted, #64748'
+      + 'b)" stroke-width="1" stroke-dasharray="4 3" opacity="0.65"/><text x="1059.35" y="786.24" font-size="10" font'
+      + '-weight="400" text-anchor="start" fill="var(--st-semantic-text-muted, #64748b)">F1=0.6</text>'
+    );
+    const mkArm = (over: Partial<BenchResultRecord>, x: number, y: number, color = "#59A14F") => ({
+      record: makePrRecord(over), recall: over.recall ?? 0.4, precision: over.precision ?? 0.5, f1: 0.44,
+      x, y, color, shape: "square" as const, state: "api_filled" as const, effort: over.effort ?? "low",
+    });
+    const effort = renderEffortSeries([
+      mkArm({ armId: "g2", provider: "Google", model: "gemini-4-argon-high", effort: "high" }, 300, 200),
+      mkArm({ armId: "g1", provider: "Google", model: "gemini-4-argon-low", effort: "low" }, 200, 300),
+      mkArm({ armId: "g3", provider: "Google", model: "gemini-4-argon-max", effort: "max", incomplete: true },
+        400, 100),
+      mkArm({ armId: "c1", provider: "Cascades", model: "c2", isCascade: true, effort: "low" }, 500, 150, "#dc2626"),
+      mkArm({ armId: "c2", provider: "Cascades", model: "c2", isCascade: true, effort: "high" }, 550, 120, "#dc2626"),
+      mkArm({ armId: "e1", provider: "Anthropic", model: "ec", effort: "cascade" }, 600, 110, "#F28E2B"),
+      mkArm({ armId: "e2", provider: "Anthropic", model: "ec", effort: "cascade" }, 620, 130, "#F28E2B"),
+      mkArm({ armId: "z1", provider: "zai", model: "zai-glm-5.3", effort: "low" }, 100, 400, "#FF9DA7"),
+      mkArm({ armId: "z2", provider: "Zhipu", model: "zai-glm-5.3", effort: "high" }, 150, 350, "#FF9DA7"),
+    ]);
+    expect(effort.effortSegments).toEqual([
+      { x1: 200, y1: 300, x2: 300, y2: 200 }, { x1: 100, y1: 400, x2: 150, y2: 350 },
+    ]);
+    expect(effort.effortPathsXml).toBe(
+      '<path d="M200 300 L300 200" fill="none" stroke="#59A14F" stroke-width="1.3" stroke-dasharray="4 2"'
+      + ' opacity="0.8"/><path d="M100 400 L150 350" fill="none" stroke="#FF9DA7" stroke-width="1.3"'
+      + ' stroke-dasharray="4 2" opacity="0.8"/>',
+    );
+  });
+});
