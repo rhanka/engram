@@ -1963,6 +1963,138 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
         ],
       },
     })}\n`);
+
+    // PR24 + N09-N12 + m-5: report_slice sorting (buckets, outsideRollup, decisions, wpTree nodes/leaves, directives
+    // sorted by aggregateId then id) asserted as exact literal snapshot bytes.
+    const rowZ = makeReportRow("z-row", "Z", "TO-DO", "to-do");
+    const rowA = makeReportRow("a-row", "A", "TO-DO", "to-do");
+    const decZ = {
+      id: "dec-z", title: "Z dec", workspace: "ws1", decisionKind: "arch", realization: "done", outcome: "approved",
+      structure: "structured" as const,
+    };
+    const decA = {
+      id: "dec-a", title: "A dec", workspace: "ws1", decisionKind: "arch", realization: "done", outcome: "approved",
+      structure: "structured" as const,
+    };
+    const mkLeaf = (id: string) => ({
+      id, title: `Leaf ${id}`, kind: "task", workspace: "ws1", bucket: "TO-DO" as const,
+      realization: "to-do", acceptance: "unknown", specStatus: "specified", openBlockers: [],
+    });
+    const leafZ = mkLeaf("leaf-z");
+    const leafA = mkLeaf("leaf-a");
+    const wpChildZ = {
+      id: "wp-child-z", title: "Child Z", label: "WPZ.2", done: 0, active: 0, dropped: 0, pct: "n/a" as const,
+      leaves: [], children: [],
+    };
+    const wpChildA = {
+      id: "wp-child-a", title: "Child A", label: "WPZ.1", done: 0, active: 0, dropped: 0, pct: "n/a" as const,
+      leaves: [], children: [],
+    };
+    const wpNodeZ = {
+      id: "wp-z", title: "WP Z", label: "WPZ", done: 0, active: 2, dropped: 0, pct: 0,
+      leaves: [leafZ, leafA], children: [wpChildZ, wpChildA],
+    };
+    const wpNodeA = {
+      id: "wp-a", title: "WP A", label: "WPA", done: 0, active: 0, dropped: 0, pct: "n/a" as const,
+      leaves: [], children: [],
+    };
+    // N09: id order ("d-1" < "d-9") is OPPOSITE to aggregateId order ("a-agg" < "b-agg").
+    const dirB = { id: "d-1", source: "rule-derived" as const, kind: "k", aggregateId: "b-agg", text: "Second" };
+    const dirA = { id: "d-9", source: "rule-derived" as const, kind: "k", aggregateId: "a-agg", text: "First" };
+    const repSort = await serializeProjectPrSlice({
+      targetRootDir: dir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/sort", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-sort", templateRef: ref, projectionId: "report_slice", writeToDisk: false,
+      records: [
+        {
+          recordId: "row-z", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+          domain: "project", templateRef: ref, kind: "report-row", row: rowZ, outsideRollup: true,
+        },
+        {
+          recordId: "row-a", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+          domain: "project", templateRef: ref, kind: "report-row", row: rowA, outsideRollup: true,
+        },
+        {
+          recordId: "dir-z", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+          domain: "project", templateRef: ref, kind: "directive", directive: dirB,
+        },
+        {
+          recordId: "dir-a", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+          domain: "project", templateRef: ref, kind: "directive", directive: dirA,
+        },
+        {
+          recordId: "sum-sort", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+          domain: "project", templateRef: ref, kind: "report-summary",
+          baseline: { input: "HEAD", resolvedCommit: HEAD_SHA },
+          wpTotals: { done: 0, active: 2, dropped: 0, pct: 0 },
+          coverage: { projected: 2, rendered: 2, omitted: [], aggregated: [] },
+          decisions: [decZ, decA],
+          wpTree: [wpNodeZ, wpNodeA],
+        },
+      ],
+    });
+    expect(repSort.ok).toBe(true);
+    if (!repSort.ok) return;
+    expect(repSort.files[".track/report.snapshot.json"]).toBe(`${jcs({
+      schema: "track.snapshot/v1",
+      baseline: { input: "HEAD", resolvedCommit: HEAD_SHA },
+      report: {
+        buckets: { AWAITED: [], DONE: [], DROPPED: [], "TO-DO": [rowA, rowZ] },
+        decisions: [decA, decZ],
+        wpTree: [wpNodeA, { ...wpNodeZ, leaves: [leafA, leafZ], children: [wpChildA, wpChildZ] }],
+        outsideRollup: [rowA, rowZ],
+      },
+      wpTotals: { done: 0, active: 2, dropped: 0, pct: 0 },
+      coverage: { projected: 2, rendered: 2, omitted: [], aggregated: [] },
+      directives: [dirA, dirB],
+      directivesProjection: { kind: "rule-derived-facts", order: "aggregate-id-then-id" },
+      recentEvents: [],
+      recentEventsProjection: { content: "position-event-id-kind-aggregate-id", limit: 200, order: "append-order" },
+    })}\n`);
+
+    // M4' Probe R4 (N13): Track block, Track flag-for-borne-review, and engram block are excluded from the slice.
+    const exclLedger = createVerdictLedger({ clock: { now: () => NOW } });
+    acceptInLedger(exclLedger, "ok-b", ref, "ex-b");
+    const trkEx = {
+      gateScope: "project-domain" as const, verdictAuthority: "track" as const, origin: "track-analyst" as const,
+      engineKind: "rules-decision-engine" as const, appliedRuleIds: ["r1"], rationale: "r", templateRef: ref,
+    };
+    exclLedger.recordVerdict({
+      ...trkEx, verdictId: "ex-rej", targetRecordId: "rev-rej", verdict: "block", proposalDisposition: "refused",
+    });
+    exclLedger.recordVerdict({
+      ...trkEx, verdictId: "ex-flg", targetRecordId: "rev-flag",
+      verdict: "flag-for-borne-review", proposalDisposition: "stays-proposed",
+    });
+    acceptInLedger(exclLedger, "rev-engblk", ref, "ex-eb1");
+    exclLedger.recordVerdict({
+      verdictId: "ex-eb2", targetRecordId: "rev-engblk", gateScope: "metamodel-and-privacy",
+      verdictAuthority: "engram", origin: "engram-front", engineKind: "rules-decision-engine",
+      verdict: "block", proposalDisposition: "refused", appliedRuleIds: ["d7"], rationale: "pii",
+      metamodelVersion: "engram.metamodel/v1",
+    });
+    const okBoundRec = mkEv("ok-b", 1, ULID_1, "workspace", ULID_1);
+    const rExcl = await serializeProjectPrSlice({
+      targetRootDir: dir, registry: store, verdictLedger: exclLedger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/excl", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-excl", templateRef: ref, projectionId: "state_slice", writeToDisk: false,
+      records: [
+        okBoundRec,
+        mkEv("rev-rej", 2, ULID_2, "item", ULID_2),
+        mkEv("rev-flag", 3, ULID_3, "item", ULID_3),
+        mkEv("rev-engblk", 4, ULID_4, "item", ULID_4),
+      ],
+    });
+    expect(rExcl.ok).toBe(true);
+    if (rExcl.ok) {
+      const bEv = (okBoundRec as Extract<LiveRegistryTrackRecord, { readonly kind: "event" }>).event;
+      const bHash = sha256(jcs(bEv));
+      expect(rExcl.excludedRecordIds).toEqual(["rev-rej", "rev-flag", "rev-engblk"]);
+      expect(rExcl.head).toEqual({ streamLength: 1, lastContentHash: bHash });
+      expect(rExcl.files[".track/events.jsonl"]).toBe(
+        `${jcs({ ...bEv, seq: 1, prevHash: null, contentHash: bHash })}\n`,
+      );
+    }
   });
 
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
