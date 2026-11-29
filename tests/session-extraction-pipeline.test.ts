@@ -398,3 +398,108 @@ it("a project candidate with an unknown template reference fails REGISTRY_VERSIO
   expect(await runSessionExtraction(slice, foreignPorts)).toStrictEqual(unknownPin);
   expect(foreign.writes).toStrictEqual([]);
 });
+
+const projectReceipts = {
+  "light-permanent-llm": {
+    status: "committed",
+    batchCursor: "1",
+    outcomes: [
+      {
+        localCandidateKey: "first",
+        candidateId: "candidate_6jl433inizei7g272a2itxumk7v6imtz2zvl3z2o26wuxf3fagia",
+        domain: "project",
+        reviewStatus: "proposed",
+        verdictAuthority: "track",
+        recordDigest: "sha256:f257cded0d46488f9b5fd03489de8c57ebe43279d66abde74ed7ad4b97650190",
+      },
+    ],
+    d7BlockedKeys: ["private"],
+    sourceDispositions: {
+      a: "proposed",
+      b: "proposed",
+      c: "withheld_d7",
+      d: "empty_verified",
+    },
+    transactionReceiptDigest: "sha256:e9237e3db3e15818878c605fe72e9fe47507eb236ea2e1de06f018ae43e7dcb6",
+  },
+  "session-llm": {
+    status: "committed",
+    batchCursor: "1",
+    outcomes: [
+      {
+        localCandidateKey: "first",
+        candidateId: "candidate_7kag5j3z7xiwsvbwix2lntllwhxotcth2hr2wwouglp4rkxeg3oa",
+        domain: "project",
+        reviewStatus: "proposed",
+        verdictAuthority: "track",
+        recordDigest: "sha256:fa806ea779fdd169543645f4b6cd6bb1eee98a67d1e3ab59d432dfc8aae436dc",
+      },
+    ],
+    d7BlockedKeys: ["private"],
+    sourceDispositions: {
+      a: "proposed",
+      b: "proposed",
+      c: "withheld_d7",
+      d: "empty_verified",
+    },
+    transactionReceiptDigest: "sha256:73284c4a0b70c0adb90653af1978792bc8a44829a5cea9da284a26a4d8238543",
+  },
+  "specialized-model": {
+    status: "committed",
+    batchCursor: "1",
+    outcomes: [
+      {
+        localCandidateKey: "first",
+        candidateId: "candidate_qsht7fv2isy5dxqtb33lavtxulvugq265nepbtz53niq3vmxdfnq",
+        domain: "project",
+        reviewStatus: "proposed",
+        verdictAuthority: "track",
+        recordDigest: "sha256:848f3f96ba44b1d1de130ef6b05677a2eb43435eeb48f0cf3ddb510dd597195b",
+      },
+    ],
+    d7BlockedKeys: ["private"],
+    sourceDispositions: {
+      a: "proposed",
+      b: "proposed",
+      c: "withheld_d7",
+      d: "empty_verified",
+    },
+    transactionReceiptDigest: "sha256:5f049b305535988f01f39ed4189b5f942746ffd7d9e564d182e2fc98beddc4ff",
+  },
+} as const;
+
+it(
+  "the three extraction backends run through recordExtraction with their attempt reference, " +
+    "the five-state review bijection and the source dispositions",
+  async () => {
+    const { resolveTemplateVersion } = await registerTemplate();
+    for (const kind of ["light-permanent-llm", "session-llm", "specialized-model"] as const) {
+      const batch = batchFor(kind);
+      const { ports, writes, calls } = capture(kind, batch);
+      const actual = await runSessionExtraction(slice, {
+        ...ports,
+        resolveTemplateVersion,
+      });
+      const [a, b, c] = rawEvents.map((event) => event.citation);
+      const first = {
+        ...item,
+        citations: [a!, b!],
+      };
+      const second = {
+        ...batch.candidates[1]!,
+        citations: [c!],
+      };
+      expect(actual).toStrictEqual({
+        ok: true,
+        value: projectReceipts[kind],
+      });
+      expect(writes).toStrictEqual([
+        {
+          ...batch,
+          candidates: [first, second],
+        },
+      ]);
+      expect(calls).toStrictEqual([slice]);
+    }
+  },
+);
