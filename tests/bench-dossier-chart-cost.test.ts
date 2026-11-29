@@ -1596,3 +1596,135 @@ describe("BD-9 tree-19: Case D expanded plot height bounds, ticks and 16 plotted
     ]);
   });
 });
+
+const EXP_D_LABELS_P1 = [
+  {
+    clusterIndex: 0, x: 231.69230769230762, y: 563.6363636363636,
+    color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+    displayText: "T0 / T1 (+2 tied, see #1)",
+    parts: [
+      { text: "T0", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false },
+      { text: "T1", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false },
+      { text: "T2", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false },
+      { text: "T3", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false },
+    ],
+    tieCount: 4, tieFootnoteId: 1, tieNoteSuffix: " (+2 tied, see #1)", mode: "column",
+    box: { x1: 1426, y1: 821.5, x2: 2633.3, y2: 930.5 }, textX: 1428, textY: 912.75, distance: null,
+    angleIndex: null, leader: null,
+    columnPolyline: [[231.69230769230762, 563.6363636363636], [1414, 876], [1424, 876]],
+    svg: '<polyline points="231.69,563.64 1414,876 1424,876" fill="none" stroke="var(--st-semantic-text-muted, #6'
+      + '4748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="912.75" font-size="105" font-weight="400" te'
+      + 'xt-anchor="start"><tspan fill="var(--st-semantic-data-category1, #4E79A7)">T0</tspan><tspan fill="var(--'
+      + 'st-semantic-text-secondary, #475569)"> / </tspan><tspan fill="var(--st-semantic-data-category1, #4E79A7)'
+      + '">T1</tspan><tspan fill="var(--st-semantic-text-secondary, #475569)"> (+2 tied, see #1)</tspan></text>',
+  },
+  {
+    clusterIndex: 1, x: 274.1038897159658, y: 493.40909090909093,
+    color: "var(--st-semantic-data-category5, #59A14F)", highlighted: true, radius: 6, priority: 2,
+    displayText: "D0",
+    parts: [{ text: "D0", color: "var(--st-semantic-data-category5, #59A14F)", highlighted: true }],
+    tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+    box: { x1: 123.67861027433696, y1: 378.90909090909093, x2: 264.57761027433696, y2: 487.90909090909093 },
+    textX: 125.67861027433696, textY: 470.15909090909093, distance: 5, angleIndex: 14,
+    leader: {
+      sx: 268.21103257310864, sy: 488.7696691031029, tx: 264.57761027433696, ty: 485.90909090909093,
+      length: 12.124355652982157,
+    },
+    columnPolyline: null,
+    svg: '<path d="M268.21 488.77 L264.58 485.91" fill="none" stroke="var(--st-semantic-data-category5, #59A14F)"'
+      + ' stroke-width="1"/><text x="125.68" y="470.16" font-size="105" font-weight="700" text-anchor="start" fil'
+      + 'l="var(--st-semantic-data-category5, #59A14F)">D0</text>',
+  },
+  {
+    clusterIndex: 2, x: 278.1309290337135, y: 479.3636363636364,
+    color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+    displayText: "D1",
+    parts: [{ text: "D1", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+    tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+    box: { x1: 286.6309290337135, y1: 355.6412044993009, x2: 391.43092903371354, y2: 464.6412044993009 },
+    textX: 288.6309290337135, textY: 446.8912044993009, distance: 11, angleIndex: 20,
+    leader: {
+      sx: 281.529347810907, sy: 472.6777744285663, tx: 286.6309290337135, ty: 462.6412044993009,
+      length: 18.75872403596104,
+    },
+    columnPolyline: null,
+    svg: '<path d="M281.53 472.68 L286.63 462.64" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7)"'
+      + ' stroke-width="1"/><text x="288.63" y="446.89" font-size="105" font-weight="400" text-anchor="start" fil'
+      + 'l="var(--st-semantic-data-category1, #4E79A7)">D1</text>',
+  },
+  {
+    clusterIndex: 3, x: 282.1218509205246, y: 493.40909090909093,
+    color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+    displayText: "D2",
+    parts: [{ text: "D2", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+    tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+    box: { x1: 290.6218509205246, y1: 508.1315227734264, x2: 423.77185092052457, y2: 617.1315227734265 },
+    textX: 292.6218509205246, textY: 599.3815227734265, distance: 11, angleIndex: 4,
+    leader: {
+      sx: 285.52026969771805, sy: 500.094952844161, tx: 290.6218509205246, ty: 510.1315227734264,
+      length: 18.75872403596104,
+    },
+    columnPolyline: null,
+    svg: '<path d="M285.52 500.09 L290.62 510.13" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7)"'
+      + ' stroke-width="1"/><text x="292.62" y="599.38" font-size="105" font-weight="400" text-anchor="start" fil'
+      + 'l="var(--st-semantic-data-category1, #4E79A7)">D2</text>',
+  },
+  {
+    clusterIndex: 4, x: 286.07729747685767, y: 479.3636363636364,
+    color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+    displayText: "D3",
+    parts: [{ text: "D3", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+    tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+    box: { x1: 80.18116355896481, y1: 521.3636363636364, x2: 213.33116355896482, y2: 630.3636363636364 },
+    textX: 82.18116355896481, textY: 612.6136363636364, distance: 78, angleIndex: 10,
+    leader: {
+      sx: 279.65985315779517, sy: 483.24518353090514, tx: 213.33116355896482, ty: 523.3636363636364,
+      length: 85.01764522732913,
+    },
+    columnPolyline: null,
+    svg: '<path d="M279.66 483.25 L213.33 523.36" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7)"'
+      + ' stroke-width="1"/><text x="82.18" y="612.61" font-size="105" font-weight="400" text-anchor="start" fill'
+      + '="var(--st-semantic-data-category1, #4E79A7)">D3</text>',
+  },
+  {
+    clusterIndex: 5, x: 289.99789383090865, y: 493.40909090909093,
+    color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+    displayText: "D4",
+    parts: [{ text: "D4", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+    tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "column",
+    box: { x1: 1426, y1: 385.5, x2: 1559.15, y2: 494.5 }, textX: 1428, textY: 476.75, distance: null,
+    angleIndex: null, leader: null,
+    columnPolyline: [[289.99789383090865, 493.40909090909093], [1414, 440], [1424, 440]],
+    svg: '<polyline points="290,493.41 1414,440 1424,440" fill="none" stroke="var(--st-semantic-text-muted, #6474'
+      + '8b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="476.75" font-size="105" font-weight="400" text-'
+      + 'anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">D4</text>',
+  },
+  {
+    clusterIndex: 6, x: 293.8842487315468, y: 479.3636363636364,
+    color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+    displayText: "D5",
+    parts: [{ text: "D5", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+    tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+    box: { x1: 392.40868301303175, y1: 398.46409376317916, x2: 525.5586830130318, y2: 507.46409376317916 },
+    textX: 394.40868301303175, textY: 489.71409376317916, distance: 96, angleIndex: 23,
+    leader: {
+      sx: 301.3842487315468, sy: 479.3636363636364, tx: 392.40868301303175, ty: 479.3636363636364,
+      length: 98.52443428148496,
+    },
+    columnPolyline: null,
+    svg: '<path d="M301.38 479.36 L392.41 479.36" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7)"'
+      + ' stroke-width="1"/><text x="394.41" y="489.71" font-size="105" font-weight="400" text-anchor="start" fil'
+      + 'l="var(--st-semantic-data-category1, #4E79A7)">D5</text>',
+  },
+];
+
+describe("BD-9 tree-20: Case D 4-way tie and greedy vs column labels 0..6", () => {
+  it("merges 4-way tie #1 and places first 7 clusters identically", () => {
+    const dIn = makeOrchDInput();
+    const ext = extractCostFieldRecords(dIn.results, dIn.field);
+    const scene = buildCostPlotScene(
+      ext.primaryRecords, ext.plottableArms, computeF1CostBounds(ext.plottableArms), dIn.fontSize!,
+    );
+    expect(scene.labelResult.labels.slice(0, 7)).toEqual(EXP_D_LABELS_P1);
+  });
+});
