@@ -1,0 +1,13 @@
+{
+  "corpus": "engram:bpmn-neutral-corpus/1",
+  "fixtures": [
+    {
+      "path": "example-neutral-as-is.json",
+      "sha256": "18cb94d92d8d2f34c60971b307a0582999a2b6ba83b63e9b8b08b1c1f04f18f4"
+    },
+    {
+      "path": "example-neutral-to-be.json",
+      "sha256": "3a7cb62dab4e36465eff00314e82f4e1a54a6c885ae8f3646ad57f7134a6eeee"
+    }
+  ]
+}
