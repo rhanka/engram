@@ -1895,3 +1895,96 @@ it("checks endpoints, in/out cardinality and state axes after merging", async ()
     ]),
   ).toStrictEqual(badCandidate);
 });
+
+it("requires a terminal disposition per source and an exhaustive disjoint partition of candidate keys", async () => {
+  const { resolveTemplateVersion } = await registerTemplate();
+  const { ports } = capture();
+  const receipt = projectReceipts["session-llm"];
+  const run = (value: unknown) =>
+    runSessionExtraction(slice, {
+      ...ports,
+      resolveTemplateVersion,
+      recordExtraction: async () =>
+        ({
+          ok: true,
+          value,
+        }) as never,
+    });
+  for (const [path, value] of [
+    ["status", "pending"],
+    ["batchCursor", "01"],
+    ["batchCursor", "18446744073709551616"],
+    ["outcomes", {}],
+    ["d7BlockedKeys", {}],
+    ["transactionReceiptDigest", "bad"],
+    ["sourceDispositions.d", absent],
+    ["sourceDispositions.e", "proposed"],
+    ["sourceDispositions.a", "pending_extraction"],
+    ["outcomes.0.localCandidateKey", ""],
+    ["outcomes.0.candidateId", ""],
+    ["outcomes.0.recordDigest", "bad"],
+    ["outcomes.0.localCandidateKey", "foreign"],
+    ["outcomes", []],
+    ["d7BlockedKeys", []],
+    ["outcomes", [...receipt.outcomes, ...receipt.outcomes]],
+    ["d7BlockedKeys", ["private", "private"]],
+    ["d7BlockedKeys", ["first", "private"]],
+    ["d7BlockedKeys", ["foreign"]],
+  ] as const)
+    expect(await run(change(receipt, path, value)), path).toStrictEqual(badReceipt);
+  const duplicate = {
+    ...receipt,
+    status: "duplicate_exact",
+    batchCursor: "18446744073709551615",
+  };
+  expect(await run(duplicate)).toStrictEqual({
+    ok: true,
+    value: duplicate,
+  });
+});
+
+it("distinguishes nullable registry columns, optional mandate expiry and both sides of the returned pin", async () => {
+  const found = await (await registerTemplate()).resolveTemplateVersion(pin);
+  if (!found.ok) throw Error("Missing registered document");
+  const { ports } = capture();
+  const run = (reply: unknown) =>
+    runSessionExtraction(slice, {
+      ...ports,
+      resolveTemplateVersion: async () => reply as never,
+      strategy: {
+        ...ports.strategy,
+        extractSlice: async () => reachedRecorder as never,
+      },
+    });
+  for (const field of [
+    "mappingDigestSha256",
+    "mappingPin",
+    "parentPin",
+    "writerMandate",
+    "writerMandate.role",
+  ]) {
+    for (const value of fourForms) {
+      const expected = value === null ? reachedRecorder : badReply;
+      expect(await run(change(found, "record." + field, value)), field).toStrictEqual(expected);
+    }
+  }
+  for (const value of [...fourForms, instant]) {
+    const expected = value === absent || value === instant ? reachedRecorder : badReply;
+    expect(await run(change(found, "record.writerMandate.expiresAt", value))).toStrictEqual(expected);
+  }
+  for (const value of fourForms) {
+    expect(await run(change(found, "record.document", value))).toStrictEqual(
+      value === null ? unknownPin : badReply,
+    );
+  }
+  for (const [field, other] of [
+    ["lineage", "h2a"],
+    ["templateId", "another"],
+    ["templateVersion", "2.0.0"],
+    ["templateDigestSha256", rawEvents[0]!.citation.content_digest],
+  ]) {
+    for (const parent of ["record.", "record.templateEnvelope."]) {
+      expect(await run(change(found, parent + field, other))).toStrictEqual(unknownPin);
+    }
+  }
+});
