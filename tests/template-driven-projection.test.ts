@@ -1672,6 +1672,82 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     if (!ghostBase.ok) expect(diagSites(ghostBase)).toEqual(["MM_COMPOSE_TARGET_NOT_REGISTERED@input.baseTemplateRef"]);
   });
 
+  const RED3_TITLE =
+    "the .h2a overlay projection is tighten-only, refuses a delta that touches .track or a " +
+    "Track template reference, and never replaces a recorded Track verdict";
+
+  it.fails(RED3_TITLE, async () => {
+    const repoDir = makeTempRepo();
+    const store = await openTestRegistry();
+    const h2aDoc = makeH2aTemplate({ format: "json" });
+    const h2aDigest = await registerDoc(store, h2aDoc, "tx-h2a");
+    const h2aRef: H2aTemplateRef = {
+      lineage: "h2a", templateId: h2aDoc.id, templateVersion: h2aDoc.version, templateDigestSha256: h2aDigest,
+    };
+    const trackRef: TrackTemplateRef = {
+      lineage: "track", templateId: "synth.track-domain", templateVersion: "1.0.0",
+      templateDigestSha256: `sha256:${"a".repeat(64)}`,
+    };
+    const ledger = createVerdictLedger({ clock: { now: () => NOW } });
+    acceptInLedger(ledger, "track-rec-1", trackRef, "vt-1");
+    const statusBefore = ledger.getEffectiveTrackStatus("track-rec-1");
+
+    // Master ceiling comes from registered h2a template (B1):
+    // actors:[human,agent,automation], max_rank:3, max_level:epic, stages:{task:verified,story:in-implementation},
+    // mandated:[register-template], proofs:[ed25519-envelope,signed-receipt], own_human:[accept-release]
+    const repoPolicy: GenericAutonomyPolicyOverlay = {
+      actor_classes: ["human", "agent"],
+      max_autonomous_create_rank: 2,
+      max_autonomous_create_level: "story",
+      autonomous_stage_ceiling_by_level: { task: "in-implementation", story: "scoped" },
+      mandated_act_operations: ["register-template", "publish-overlay"],
+      mandated_act_proof_sources: ["ed25519-envelope"],
+      own_act_human_operations: ["accept-release", "approve-budget"],
+      overlay_precedence: "tighten-only",
+    };
+    const wsPolicy: GenericAutonomyPolicyOverlay = {
+      actor_classes: ["human"],
+      max_autonomous_create_rank: 2,
+      autonomous_stage_ceiling_by_level: { task: "scoped" },
+      mandated_act_operations: ["register-template", "publish-overlay", "modify-ci"],
+    };
+    const wtPolicy: GenericAutonomyPolicyOverlay = {
+      max_autonomous_create_rank: 1,
+      max_autonomous_create_level: "task",
+      own_act_human_operations: ["accept-release", "approve-budget", "merge-main"],
+    };
+
+    const mkDec = (entityId: string, targetRecordId?: string) => ({
+      entityId,
+      nodeType: "H2aOverlayRule",
+      fields: { ruleKind: "autonomy-cap", summary: `Rule ${entityId}`, ignoredExtra: "dropped" },
+      ...(targetRecordId === undefined ? {} : { targetRecordId }),
+    });
+
+    const fullReq = {
+      targetRootDir: repoDir,
+      registry: store,
+      verdictLedger: ledger,
+      harnessTemplateEnvelope: h2aRef,
+      overlays: {
+        repo: { policy: repoPolicy, decisions: [mkDec("dec-b"), mkDec("dec-a")] },
+        workspace: {
+          policy: wsPolicy,
+          decisions: [mkDec("dec-ws")],
+          pathVars: { workspaceId: "main-ws", memberId: "dev-01" },
+        },
+        worktree: {
+          policy: wtPolicy,
+          decisions: [mkDec("dec-wt")],
+          pathVars: { worktreeSlug: "wt-feat" },
+        },
+      },
+    };
+    const res = await serializeH2aHarnessOverlay(fullReq);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+  });
+
   it("matches Track track-owner-table-policy/v1 exactly and screens snapshots with owner-table and D7", async () => {
     expect([...OWNER_VISIBLE_FIELD_NAMES].sort()).toEqual(["facts", "nextAction", "ownerRequest", "ownerSummary"]);
     const store = await openTestRegistry();
