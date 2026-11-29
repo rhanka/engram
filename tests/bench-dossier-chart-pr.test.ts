@@ -1160,3 +1160,104 @@ describe("BD-8 tree-15..27: full-SVG orchestrator proofs across estimators, stat
     expect(bU.svg).toBe(expBU);
   });
 });
+
+describe("BD-8 tree-18: barrel surface, 2x2 copy matrix and Check 6/8 defaults", () => {
+  it("exports full chart-pr barrel, 4-cell estimator x language matrix and default/non-default options", async () => {
+    const chartPr = await import("../src/bench-dossier/chart-pr.js");
+    expect(Object.keys(chartPr).sort()).toEqual([
+      "ISO_F1_ASYMPTOTE_EPS", "ISO_F1_LEVELS", "ISO_F1_STEP", "PR_AUTO_PADDING", "PR_BOUNDS_MAX", "PR_BOUNDS_MIN",
+      "PR_DEFAULT_LAYOUT", "PR_LABEL_FONT_SIZE", "PR_LANGUAGES", "PR_MARKER_SIZE", "PrecisionRecallChartError",
+      "armLayerRank", "buildIsoF1Curves", "buildPrCopy", "buildPrPlotScene", "buildPrTicks", "clipCurveSamples",
+      "collectProviderSwatches", "collectShapeAndStateSwatches", "computePrecisionRecallBounds",
+      "createPrCoordinateMappers", "extractFieldRecords", "failPr", "parsePrecisionRecallInput",
+      "parsePrecisionRecallViewport", "prArmClearanceRadius", "renderEffortSeries", "renderPrAxesAndIso",
+      "renderPrLegend", "renderPrecisionRecallChart", "wrapLegendLine",
+    ]);
+    expect([
+      chartPr.ISO_F1_LEVELS, chartPr.PrecisionRecallChartError, chartPr.extractFieldRecords,
+      chartPr.parsePrecisionRecallViewport, chartPr.buildIsoF1Curves, chartPr.buildPrTicks,
+      chartPr.collectProviderSwatches, chartPr.renderPrLegend, chartPr.buildPrCopy,
+      chartPr.buildPrPlotScene, chartPr.renderPrecisionRecallChart,
+    ]).toEqual([
+      ISO_F1_LEVELS, PrecisionRecallChartError, extractFieldRecords,
+      parsePrecisionRecallViewport, buildIsoF1Curves, buildPrTicks,
+      collectProviderSwatches, renderPrLegend, buildPrCopy,
+      buildPrPlotScene, renderPrecisionRecallChart,
+    ]);
+    expect(buildPrCopy({
+      fieldDisplay: "municipalité", estimator: "weighted", partition: "eval", goldenLabel: "pass1",
+      campaignId: "lotb", bounds: { xMin: 0.2, xMax: 0.8, yMin: 0.3, yMax: 0.9, explicit: true },
+      customTitle: null, language: "fr", plottedCount: 5, nullCount: 1, outCount: 2,
+    })).toEqual({
+      estimatorLabel: "Pondéré Horvitz–Thompson", partitionTag: "eval [pass1]",
+      title: "municipalité — Précision et rappel",
+      subtitle: "Pondéré Horvitz–Thompson · eval [pass1] · lotb · R[0.2, 0.8] P[0.3, 0.9]",
+      xTitle: "Rappel (Pondéré Horvitz–Thompson · eval [pass1])",
+      yTitle: "Précision (Pondéré Horvitz–Thompson)",
+      description: "municipalité — Précision et rappel (Pondéré Horvitz–Thompson, eval [pass1]) :"
+        + " 5 tracés, 1 nuls, 2 hors cadre.",
+    });
+    expect(buildPrCopy({
+      fieldDisplay: "office city", estimator: "unweighted", partition: "sealed",
+      campaignId: "lotb", bounds: { xMin: -0.02, xMax: 1.02, yMin: -0.02, yMax: 1.02, explicit: false },
+      customTitle: "Custom EN", language: "en", plottedCount: 3, nullCount: 0, outCount: 0,
+    })).toEqual({
+      estimatorLabel: "Unweighted sample", partitionTag: "sealed", title: "Custom EN",
+      subtitle: "Unweighted sample · sealed · lotb",
+      xTitle: "Recall (Unweighted sample · sealed)", yTitle: "Precision (Unweighted sample)",
+      description: "Custom EN (Unweighted sample, sealed): 3 plotted, 0 null, 0 out of viewport.",
+    });
+    const zoomed = { xMin: 0.2, xMax: 0.8, yMin: 0.4, yMax: 0.8, explicit: true };
+    const uCurves = buildIsoF1Curves(zoomed, undefined);
+    expect([uCurves.map((c) => c.f1), uCurves[1]?.rStart, uCurves[1]?.rEnd, uCurves[1]?.segments[0]?.length,
+      uCurves[1]?.segments[0]?.[0], uCurves[1]?.segments[0]?.[133], uCurves[1]?.labelPos]).toEqual([
+      [0.3, 0.4, 0.5, 0.6, 0.7], 0.32 / 1.2, 0.8, 134,
+      { r: 0.32 / 1.2, p: 0.8, x: 225.99999999999994, y: 58 },
+      { r: 0.39966666666666667, p: 0.40033388981636064, x: 521.26, y: 817.3656093489149 },
+      { x: 525.26, y: 814, text: "F1=0.4", anchor: "start" },
+    ]);
+    const customLayout = { ml: 40, mt: 30, baseIw: 600, baseIh: 400, baseMr: 20 };
+    const cF4 = buildIsoF1Curves(zoomed, customLayout)[1]!;
+    expect([cF4.rStart, cF4.rEnd, cF4.segments[0]!.length, cF4.segments[0]![0], cF4.segments[0]![133],
+      cF4.labelPos]).toEqual([
+      0.26666666666666666, 0.8, 134, { r: 0.26666666666666666, p: 0.8, x: 106.66666666666664, y: 30 },
+      { r: 0.39966666666666667, p: 0.40033388981636064, x: 239.66666666666663, y: 429.6661101836394 },
+      { x: 243.66666666666663, y: 426, text: "F1=0.4", anchor: "start" },
+    ]);
+    const cShort = buildIsoF1Curves({ xMin: 0.2, xMax: 0.273, yMin: 0.4, yMax: 0.8, explicit: true }, customLayout)[1]!;
+    expect([cShort.labelPos, cShort.pathData]).toEqual([
+      { x: 636, y: 79.05479452054794, text: "F1=0.4", anchor: "end" },
+      "M587.95 30 L596.16 38.87 L604.38 47.48 L612.6 55.84 L620.82 63.96 L629.04 71.86 L637.26 79.54 L640 82.05",
+    ]);
+    expect(buildIsoF1Curves({ xMin: 0.2, xMax: 0.268, yMin: 0, yMax: 0.8, explicit: true }, customLayout)[3]?.labelPos)
+      .toEqual({ x: 636, y: 42, text: "F1=0.4", anchor: "end" });
+    const ticks25 = [
+      { value: 0, label: "0.00" }, { value: 0.25, label: "0.25" }, { value: 0.5, label: "0.50" },
+      { value: 0.75, label: "0.75" }, { value: 1, label: "1.00" },
+    ];
+    expect(buildPrTicks(0, 2.5)).toEqual(ticks25);
+    expect(buildPrTicks(0, 3)).toEqual(ticks25);
+    expect(buildPrTicks(-0.02, 1.02)).toEqual([
+      { value: 0, label: "0.0" }, { value: 0.1, label: "0.1" }, { value: 0.2, label: "0.2" },
+      { value: 0.3, label: "0.3" }, { value: 0.4, label: "0.4" }, { value: 0.5, label: "0.5" },
+      { value: 0.6, label: "0.6" }, { value: 0.7, label: "0.7" }, { value: 0.8, label: "0.8" },
+      { value: 0.9, label: "0.9" }, { value: 1, label: "1.0" },
+    ]);
+    const a1 = makePrRecord({ armId: "a1", provider: " OpenAI ", model: "gpt-6-astra" });
+    const a2 = makePrRecord({ armId: "a2", provider: "openai", model: "gpt-5.6-sol" });
+    const z1 = makePrRecord({ armId: "z1", provider: "Zhipu", model: "zai-glm-5.3" });
+    const z2 = makePrRecord({ armId: "z2", provider: "zai", model: "zai-glm-5.3" });
+    const g1 = makePrRecord({ armId: "g1", provider: "Google", model: "gemini-4-argon" });
+    const c1 = makePrRecord({ armId: "c1", provider: "Cascades", model: "cp", isCascade: true });
+    expect(collectProviderSwatches([c1, a1, a2, z1, z2, g1]).map((it) => it.label))
+      .toEqual(["Google", "OpenAI", "Zhipu", "Cascades"]);
+    expect(collectProviderSwatches([a2, a1]).map((it) => it.label)).toEqual(["openai"]);
+    const sceneRes = makeOrchResults(true);
+    const scenePrimary = sceneRes.records.filter((r) => r.field === "office.city");
+    const sceneInVp = scenePrimary.filter((r) => r.recall !== null && r.recall >= 0.485);
+    expect(buildPrPlotScene(scenePrimary, sceneInVp, { xMin: 0.485, xMax: 0.499, yMin: 0.755, yMax: 0.775,
+      explicit: true }, 13).plottedArms.map((a) => a.f1)).toEqual([
+      0.5989915645392329, 0.5960414342629483, 0.5941163257119936, 0.5991394016549968, 0.5992871917263325,
+    ]);
+  });
+});
