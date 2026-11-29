@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BenchInterval, BenchResultRecord } from "../src/bench-dossier/results-types.js";
+import type { BenchResultsFile } from "../src/bench-dossier/results-types.js";
 import { BenchResultsValidationError } from "../src/bench-dossier/results-guards.js";
 import { SvgPrimitiveError } from "../src/bench-dossier/svg-primitives.js";
 import {
@@ -86,6 +87,150 @@ describe("BD-9 tree-02: primary record extraction and fallback bounds", () => {
     expect([computeF1CostBounds([makeCostRecord()]), computeF1CostBounds([])]).toEqual([
       { logXMin: -2.15, logXMax: -1.85, yMin: 0.515454545455, yMax: 0.575454545455, hasPositiveCosts: true },
       { logXMin: -4, logXMax: 0, yMin: -0.02, yMax: 1.02, hasPositiveCosts: false },
+    ]);
+  });
+});
+
+function makeCostResults(
+  records: BenchResultRecord[] = [makeCostRecord()], over: Partial<BenchResultsFile["corpus"]> = {},
+): BenchResultsFile {
+  return {
+    schemaId: "urn:engram:bench-results:1.0.0", schemaVersion: 1, generatedAt: "2026-11-29T12:00:00Z",
+    campaignId: "lotb-eval", corpus: {
+      partition: "eval", primaryEstimator: "unweighted", costBasisLabel: "extracted_packet", currency: "CAD",
+      goldenMissionSha256: "b".repeat(64), candidateMissionSha256: "c".repeat(64), fieldShapeVerified: true,
+      goldenSha256: "d".repeat(64), goldenIds: 20, fields: ["office.city"], annotatorCount: 3,
+      krippendorffAlphaByField: { "office.city": 0.8 }, ...over,
+    },
+    supportFloors: { recallMinPositives: 30, precisionMinPredictions: 30, failureCeiling: 0.05 }, records,
+  };
+}
+
+const WEIGHTED_IV: BenchInterval = {
+  estimator: "weighted", method: "design_bootstrap_95", clustering: "group_resampled",
+  valid: true, low: 0.32, high: 0.72,
+};
+
+function makeEstCostRec(
+  over: Partial<BenchResultRecord> = {},
+  costOver: Partial<BenchResultRecord["cost"]> = {},
+  weighted = false,
+): BenchResultRecord {
+  const rec = makeCostRecord(over, costOver);
+  if (!weighted) return rec;
+  const p = rec.precision, r = rec.recall, f1 = rec.f1;
+  return {
+    ...rec, unweighted: {
+      precision: 0.11, recall: 0.12, f1: 0.115, precisionInterval: UNWEIGHTED_IV, recallInterval: UNWEIGHTED_IV,
+    },
+    weighted: {
+      scheme: "ht_v1", deff: 1.14, nEff: 18, precision: p, recall: r, f1,
+      precisionInterval: WEIGHTED_IV, recallInterval: WEIGHTED_IV,
+    },
+    precisionInterval: WEIGHTED_IV, recallInterval: WEIGHTED_IV,
+  };
+}
+
+describe("BD-9 tree-03: partitioning, C_+ seat bounds and index-1 invariants", () => {
+  it("partitions seat-only, 0-cash, missing-source and null-F1 arms with 4-edge bounds", () => {
+    const apiSeat = makeCostRecord({ armId: "as", f1: 0.995 }, {
+      apiEquivalentPerItem: 0.015, seatStatus: "measured", seatMethod: "weekly_burn_delta",
+      seatUnknownReason: null, seatCostPerItem: 0.002, seatSharePerItem: 0.0001,
+    });
+    const seatOnlyUnk = makeCostRecord({ armId: "su", f1: 0.005 }, {
+      apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "unpriced-mission",
+      seatStatus: "estimated", seatMethod: "api_cost_proportional", seatUnknownReason: null, seatCostPerItem: 0.25,
+    });
+    const seatOnlyZero = makeCostRecord({ armId: "sz", f1: 0.55 }, {
+      apiEquivalentTotal: 0, apiEquivalentPerItem: 0, seatStatus: "measured", seatMethod: "weekly_burn_delta",
+      seatUnknownReason: null, seatCostPerItem: 0.005, seatSharePerItem: 0.0002,
+    });
+    const zeroUnk = makeCostRecord({ armId: "zu", f1: 0.5 }, { apiEquivalentTotal: 0, apiEquivalentPerItem: 0 });
+    const zeroBoth = makeCostRecord({ armId: "zb", f1: 0.5 }, {
+      apiEquivalentTotal: 0, apiEquivalentPerItem: 0, seatStatus: "measured",
+      seatMethod: "weekly_burn_delta", seatUnknownReason: null, seatCostPerItem: 0, seatSharePerItem: 0,
+    });
+    const missUnk = makeCostRecord({ armId: "mu", f1: 0.4 }, {
+      apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "missing-usage",
+    });
+    const zeroSeat = makeCostRecord({ armId: "mz", f1: 0.4 }, {
+      apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "unpriced-mission",
+      seatStatus: "measured", seatMethod: "weekly_burn_delta", seatUnknownReason: null,
+      seatCostPerItem: 0, seatSharePerItem: 0,
+    });
+    const nilF1 = makeCostRecord({ armId: "nf", f1: null }, { apiEquivalentPerItem: 0.05 });
+    const sec = makeCostRecord({ armId: "as", comparator: "alt", isPrimaryComparator: false, f1: 0.1 }, {
+      currency: "USD",
+    });
+    const other = makeCostRecord({ armId: "of", field: "office.province", f1: 0.1 }, { apiEquivalentPerItem: 50 });
+    const res = extractCostFieldRecords(makeCostResults([
+      apiSeat, seatOnlyUnk, seatOnlyZero, zeroUnk, zeroBoth, missUnk, zeroSeat, nilF1, sec, other,
+    ], { fields: ["office.city", "office.province"] }), "office.city");
+    expect([extractCostFieldRecords(makeCostResults(), "office.city").plottableArms.length,
+      res.primaryRecords.length, res.plottableArms, res.nullMetricArms, res.zeroCashArms,
+      res.missingSourceArms]).toEqual([
+      1, 8, [apiSeat, seatOnlyUnk, seatOnlyZero], [nilF1], [zeroUnk, zeroBoth, zeroSeat], [missUnk],
+    ]);
+    expect(computeF1CostBounds(res.plottableArms)).toEqual({
+      logXMin: -3.15, logXMax: 0.15, yMin: -0.02, yMax: 1.02, hasPositiveCosts: true,
+    });
+    expect(computeF1CostBounds([nilF1, zeroUnk])).toEqual({
+      logXMin: -4, logXMax: 0, yMin: -0.02, yMax: 1.02, hasPositiveCosts: false,
+    });
+  });
+
+  it("refuses unknown field, index-1 comparator, currency, cost/seat and N3 mismatches", () => {
+    const msg = (fn: () => unknown): string => {
+      try { fn(); } catch (err) { return (err as Error).message; }
+      throw new Error("expected error");
+    };
+    expect([
+      catchCode(() => extractCostFieldRecords(makeCostResults(), "unknown")),
+      msg(() => extractCostFieldRecords(makeCostResults(), "bad.field")),
+      catchCode(() => extractCostFieldRecords(makeCostResults([
+        makeCostRecord({ armId: "a" }),
+        makeCostRecord({ armId: "b", isPrimaryComparator: false }),
+        makeCostRecord({ armId: "b", comparator: "alt", isPrimaryComparator: false }),
+      ]), "office.city")),
+      catchCode(() => extractCostFieldRecords(makeCostResults([
+        makeCostRecord({ armId: "a" }),
+        makeCostRecord({ armId: "a", comparator: "alt", isPrimaryComparator: true }),
+      ]), "office.city")),
+      catchCode(() => extractCostFieldRecords(makeCostResults([
+        makeCostRecord({ armId: "a" }),
+        makeCostRecord({ armId: "b" }, { currency: "USD" }),
+      ]), "office.city")),
+      msg(() => extractCostFieldRecords(makeCostResults([
+        makeCostRecord({ armId: "a" }),
+        makeCostRecord({ armId: "b" }, { currency: "USD" }),
+      ]), "office.city")),
+      catchCode(() => extractCostFieldRecords(makeCostResults([
+        makeCostRecord({ armId: "a" }),
+        makeCostRecord({ armId: "b" }, { costUnknownReason: "missing-usage", apiEquivalentPerItem: 0.01 }),
+      ]), "office.city")),
+      catchCode(() => extractCostFieldRecords(makeCostResults([
+        makeCostRecord({ armId: "a" }),
+        makeCostRecord({ armId: "b" }, { costUnknownReason: null, apiEquivalentPerItem: "unknown" }),
+      ]), "office.city")),
+      catchCode(() => extractCostFieldRecords(makeCostResults([
+        makeCostRecord({ armId: "a" }),
+        makeCostRecord({ armId: "b" }, { seatStatus: "measured", seatCostPerItem: "unknown" }),
+      ]), "office.city")),
+      catchCode(() => extractCostFieldRecords(makeCostResults([
+        makeCostRecord({ armId: "a" }),
+        makeCostRecord({ armId: "b" }, { seatStatus: "unknown", seatCostPerItem: 0.01 }),
+      ]), "office.city")),
+    ]).toEqual([
+      ["F1CostChartError", "UNKNOWN_FIELD", "$.field"],
+      "UNKNOWN_FIELD at $.field: bad.field",
+      ["F1CostChartError", "PRIMARY_COMPARATOR", "$.records[1].isPrimaryComparator"],
+      ["F1CostChartError", "PRIMARY_COMPARATOR", "$.records[1].isPrimaryComparator"],
+      ["F1CostChartError", "CURRENCY_MISMATCH", "$.records[1].cost.currency"],
+      "CURRENCY_MISMATCH at $.records[1].cost.currency: expected CAD",
+      ["F1CostChartError", "COST_CONSISTENCY", "$.records[1].cost.apiEquivalentPerItem"],
+      ["F1CostChartError", "COST_CONSISTENCY", "$.records[1].cost.apiEquivalentPerItem"],
+      ["F1CostChartError", "SEAT_CONSISTENCY", "$.records[1].cost.seatCostPerItem"],
+      ["F1CostChartError", "SEAT_CONSISTENCY", "$.records[1].cost.seatCostPerItem"],
     ]);
   });
 });
