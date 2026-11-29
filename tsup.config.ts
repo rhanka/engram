@@ -15,7 +15,12 @@ const jsonPdfjsGlyphs = {
 // Resolve that helper while bundling; the published closure stays inspectable.
 const literalFileTypeImports = {
   name: "literal-file-type-imports",
-  setup(build: { onLoad: (filter: { filter: RegExp }, load: (args: { path: string }) => Promise<{ contents: string; loader: "js" }>) => void }) {
+  setup(build: {
+    onLoad: (
+      filter: { filter: RegExp },
+      load: (args: { path: string }) => Promise<{ contents: string; loader: "js" }>,
+    ) => void;
+  }) {
     build.onLoad({ filter: /[\\/]file-type[\\/]source[\\/]index\.js$/ }, async ({ path }) => {
       const source = await readFile(path, "utf8");
       const helper = "function importAtRuntime(specifier) {\n\treturn import(specifier);\n}";
@@ -34,6 +39,8 @@ const optionalRuntimeDeps = [
   "@sentropic/agent-stats-core",
   "@sentropic/agent-stats-core/*",
   "@sentropic/engram/mcp-memory",
+  "@sentropic/llm-mesh",
+  "@sentropic/llm-mesh/*",
   "@sentropic/mcp-broker",
   "@sentropic/mcp-broker/*",
   "@sentropic/mcp-platform",
