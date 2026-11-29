@@ -9,6 +9,7 @@ import {
   F1CostChartError, failCost,
 } from "../src/bench-dossier/chart-cost-types.js";
 import { computeF1CostBounds, extractCostFieldRecords } from "../src/bench-dossier/chart-cost-bounds.js";
+import { parseF1CostInput } from "../src/bench-dossier/chart-cost-input.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
   try { fn(); } catch (err) {
@@ -290,5 +291,57 @@ describe("BD-9 tree-04: N3 estimator pairing at records[1] and seat-driven decad
     expect(computeF1CostBounds([seatMin, seatMax])).toEqual({
       logXMin: -4.15, logXMax: 1.15, yMin: 0.37, yMax: 0.73, hasPositiveCosts: true,
     });
+  });
+});
+
+describe("BD-9 tree-05: parseF1CostInput defaults and Check 4/8/9 negatives", () => {
+  it("resolves absent, undefined and explicit non-default inputs and refuses malformed slots", () => {
+    const base = { results: makeCostResults([makeCostRecord({ f1: 0.6 })]), field: "office.city" };
+    const def = parseF1CostInput(base);
+    const undef = parseF1CostInput({ ...base, fontSize: undefined, language: undefined, title: undefined });
+    const custom = parseF1CostInput({ ...base, fontSize: 13, language: "fr", title: "  Titre Coût  " });
+    expect([def.fontSize, def.language, def.title, def.bounds.hasPositiveCosts, def.plottableArms.length]).toEqual([
+      11.5, "en", null, true, 1,
+    ]);
+    expect([undef.fontSize, undef.language, undef.title, undef.field]).toEqual([11.5, "en", null, "office.city"]);
+    expect([custom.fontSize, custom.language, custom.title, custom.bounds]).toEqual([
+      13, "fr", "Titre Coût", { logXMin: -2.15, logXMax: -1.85, yMin: 0.57, yMax: 0.63, hasPositiveCosts: true },
+    ]);
+    for (const [bad, exp] of [
+      [null, ["BenchResultsValidationError", "NOT_OBJECT", "$"]],
+      [{ field: "office.city" }, ["BenchResultsValidationError", "MISSING_KEY", "$.results"]],
+      [{ results: makeCostResults() }, ["BenchResultsValidationError", "MISSING_KEY", "$.field"]],
+      [{ ...base, extra: 1 }, ["BenchResultsValidationError", "UNKNOWN_KEY", "$.extra"]],
+      [{ ...base, results: {} }, ["BenchResultsValidationError", "MISSING_KEY", "$.schemaId"]],
+      [{ ...base, results: makeCostResults([], { costBasisLabel: "unknown" as never }) },
+        ["BenchResultsValidationError", "BAD_ENUM", "$.corpus.costBasisLabel"]],
+      [{ ...base, results: makeCostResults([makeCostRecord(), { ...makeCostRecord(), f1: "unknown" as never }]) },
+        ["BenchResultsValidationError", "WRONG_TYPE", "$.records[1].f1"]],
+      [{ ...base, results: makeCostResults([makeCostRecord(), makeCostRecord({}, { apiEquivalentPerItem: -1 })]) },
+        ["BenchResultsValidationError", "NEGATIVE", "$.records[1].cost.apiEquivalentPerItem"]],
+      [{ ...base, results: makeCostResults([
+        makeCostRecord(), makeCostRecord({}, { seatCostPerItem: null as never }),
+      ]) }, ["BenchResultsValidationError", "WRONG_TYPE", "$.records[1].cost.seatCostPerItem"]],
+      [{ ...base, field: undefined }, ["SvgPrimitiveError", "EMPTY_STRING", "$.field"]],
+      [{ ...base, field: "" }, ["SvgPrimitiveError", "EMPTY_STRING", "$.field"]],
+      [{ ...base, field: "   " }, ["SvgPrimitiveError", "EMPTY_STRING", "$.field"]],
+      [{ ...base, field: null }, ["SvgPrimitiveError", "EMPTY_STRING", "$.field"]],
+      [{ ...base, field: "unknown" }, ["F1CostChartError", "UNKNOWN_FIELD", "$.field"]],
+      [{ ...base, fontSize: null }, ["SvgPrimitiveError", "BAD_NUMBER", "$.fontSize"]],
+      [{ ...base, fontSize: "unknown" }, ["SvgPrimitiveError", "BAD_NUMBER", "$.fontSize"]],
+      [{ ...base, fontSize: Number.NaN }, ["SvgPrimitiveError", "BAD_NUMBER", "$.fontSize"]],
+      [{ ...base, fontSize: Number.POSITIVE_INFINITY }, ["SvgPrimitiveError", "BAD_NUMBER", "$.fontSize"]],
+      [{ ...base, fontSize: 0 }, ["SvgPrimitiveError", "NON_POSITIVE", "$.fontSize"]],
+      [{ ...base, fontSize: -2 }, ["SvgPrimitiveError", "NON_POSITIVE", "$.fontSize"]],
+      [{ ...base, language: null }, ["SvgPrimitiveError", "BAD_ENUM", "$.language"]],
+      [{ ...base, language: "unknown" }, ["SvgPrimitiveError", "BAD_ENUM", "$.language"]],
+      [{ ...base, language: "de" }, ["SvgPrimitiveError", "BAD_ENUM", "$.language"]],
+      [{ ...base, title: null }, ["SvgPrimitiveError", "EMPTY_STRING", "$.title"]],
+      [{ ...base, title: "" }, ["SvgPrimitiveError", "EMPTY_STRING", "$.title"]],
+      [{ ...base, title: "   " }, ["SvgPrimitiveError", "EMPTY_STRING", "$.title"]],
+      [{ ...base, title: 123 }, ["SvgPrimitiveError", "EMPTY_STRING", "$.title"]],
+    ] as const) {
+      expect(catchCode(() => parseF1CostInput(bad as never))).toEqual(exp);
+    }
   });
 });
