@@ -1835,6 +1835,124 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     expect(readFileSync(join(repoDir, ".h2a/engram-harness-link.json"), "utf8")).toBe(expLinkBytes);
     expect(res.linkFingerprint).toBe(expLinkFp);
 
+    // M3: tampered on-disk link file with forged worktree entry is OVERWRITTEN, never merged.
+    const forgedEntries = [
+      ...expLinkEntries,
+      {
+        tier: "worktree",
+        relativePath: ".h2a/overlays/worktrees/forged.json",
+        contentSha256: `sha256:${"f".repeat(64)}`,
+        decisionCount: 99,
+      },
+    ];
+    const forgedLink = `${jcs({
+      schema: "engram.h2a-harness-link-fingerprint/v1",
+      harnessTemplateEnvelope: h2aRef,
+      overlays: forgedEntries,
+      linkFingerprint: sha256(jcs({ harnessTemplateEnvelope: h2aRef, overlays: forgedEntries })),
+    })}\n`;
+    writeFileSync(join(repoDir, ".h2a/engram-harness-link.json"), forgedLink, "utf8");
+    const repoOnlyRes = await serializeH2aHarnessOverlay({
+      ...fullReq,
+      overlays: { repo: fullReq.overlays.repo },
+    });
+    const expRepoOnlyEntries = [expLinkEntries[0]!];
+    const expRepoOnlyFp = sha256(jcs({ harnessTemplateEnvelope: h2aRef, overlays: expRepoOnlyEntries }));
+    const expRepoOnlyLink = `${jcs({
+      schema: "engram.h2a-harness-link-fingerprint/v1",
+      harnessTemplateEnvelope: h2aRef,
+      overlays: expRepoOnlyEntries,
+      linkFingerprint: expRepoOnlyFp,
+    })}\n`;
+    expect(repoOnlyRes).toEqual({
+      ok: true,
+      overlays: [{
+        tier: "repo",
+        relativePath: ".h2a/overlays/repo/harness-overlay.json",
+        bytes: expRepoBytes,
+        contentSha256: sha256(expRepoBytes),
+        decisionCount: 2,
+        effectiveAutonomyPolicy: expRepoPolicy,
+      }],
+      effectiveAutonomyPolicy: expRepoPolicy,
+      linkSidecarPath: ".h2a/engram-harness-link.json",
+      linkSidecarBytes: expRepoOnlyLink,
+      linkFingerprint: expRepoOnlyFp,
+      files: {
+        ".h2a/overlays/repo/harness-overlay.json": expRepoBytes,
+        ".h2a/engram-harness-link.json": expRepoOnlyLink,
+      },
+      wroteToDisk: true,
+    });
+    expect(readFileSync(join(repoDir, ".h2a/engram-harness-link.json"), "utf8")).toBe(expRepoOnlyLink);
+
+    // B1: caller cannot supply masterBaseline; omitted repo or workspace parent is refused.
+    const CROSS = "MM_OVERLAY_CROSS_LINEAGE_MUTATION_FORBIDDEN";
+    const rSuppliedBase = await serializeH2aHarnessOverlay({
+      ...fullReq, masterBaseline: repoPolicy, writeToDisk: false,
+    });
+    expect(rSuppliedBase.ok).toBe(false);
+    if (!rSuppliedBase.ok) {
+      expect(diagSites(rSuppliedBase)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@input.masterBaseline"]);
+    }
+
+    const rNoRepo = await serializeH2aHarnessOverlay({
+      ...fullReq, overlays: { workspace: fullReq.overlays.workspace }, writeToDisk: false,
+    });
+    expect(rNoRepo.ok).toBe(false);
+    if (!rNoRepo.ok) expect(diagSites(rNoRepo)).toEqual([`${CROSS}@input.overlays.repo`]);
+
+    const rNoWs = await serializeH2aHarnessOverlay({
+      ...fullReq,
+      overlays: { repo: fullReq.overlays.repo, worktree: fullReq.overlays.worktree },
+      writeToDisk: false,
+    });
+    expect(rNoWs.ok).toBe(false);
+    if (!rNoWs.ok) expect(diagSites(rNoWs)).toEqual([`${CROSS}@input.overlays.workspace`]);
+
+    // B1 & B1' & HM04b: worktree looser than repo (across workspace inheriting repo) refused via lot 0.2 order.
+    const relaxCases: ReadonlyArray<readonly [GenericAutonomyPolicyOverlay, string]> = [
+      [{ actor_classes: ["human", "agent"] }, `${CROSS}@input.overlays.worktree.policy.actor_classes`],
+      [{ max_autonomous_create_rank: 3 }, `${CROSS}@input.overlays.worktree.policy.max_autonomous_create_rank`],
+      [{ max_autonomous_create_level: "epic" }, `${CROSS}@input.overlays.worktree.policy.max_autonomous_create_level`],
+      [
+        { autonomous_stage_ceiling_by_level: { task: "verified" } },
+        `${CROSS}@input.overlays.worktree.policy.autonomous_stage_ceiling_by_level.task`,
+      ],
+      [
+        { mandated_act_operations: ["register-template"] },
+        `${CROSS}@input.overlays.worktree.policy.mandated_act_operations`,
+      ],
+      [
+        { mandated_act_operations: ["register-template", "other-op"] },
+        `${CROSS}@input.overlays.worktree.policy.mandated_act_operations`,
+      ],
+      [
+        { mandated_act_proof_sources: ["ed25519-envelope", "signed-receipt"] },
+        `${CROSS}@input.overlays.worktree.policy.mandated_act_proof_sources`,
+      ],
+      [
+        { own_act_human_operations: ["accept-release"] },
+        `${CROSS}@input.overlays.worktree.policy.own_act_human_operations`,
+      ],
+    ];
+    for (const [badWtPolicy, expectedSite] of relaxCases) {
+      const bad = await serializeH2aHarnessOverlay({
+        ...fullReq,
+        overlays: {
+          repo: fullReq.overlays.repo,
+          workspace: {
+            policy: { actor_classes: ["human"] },
+            decisions: [],
+            pathVars: { workspaceId: "w", memberId: "m" },
+          },
+          worktree: { policy: badWtPolicy, decisions: [], pathVars: { worktreeSlug: "wt" } },
+        },
+        writeToDisk: false,
+      });
+      expect(bad.ok).toBe(false);
+      if (!bad.ok) expect(diagSites(bad)).toEqual([expectedSite]);
+    }
   });
 
   it("matches Track track-owner-table-policy/v1 exactly and screens snapshots with owner-table and D7", async () => {
