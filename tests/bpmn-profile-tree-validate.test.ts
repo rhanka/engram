@@ -19,6 +19,7 @@ import {
   checkRootOrder,
   computeFlowMaps,
 } from "../src/bpmn-profile/tree-normal-order.js";
+import { validateBpmnTree, validateTreeNormalForm } from "../src/bpmn-profile/tree-normal-form.js";
 
 function deepFreeze<T>(value: T): T {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
@@ -1913,5 +1914,585 @@ describe("bpmn@2 normal-form order and stability helpers N-3, N-5, N-6 (L2a-2a)"
     expect(out).toStrictEqual([
       { code: "N-6", level: "error", path: "$.rootElements[1]", message: "rootElements order violation" },
     ]);
+  });
+});
+
+describe("bpmn@2 normal form validator N-1 to N-7 and full validateBpmnTree (L2a-2b)", () => {
+  it("accepts both §6.7 neutral examples, as-is -> to-be stability, non-default values, and ordering", () => {
+    expect(validateTreeNormalForm(AS_IS_TREE)).toStrictEqual({ valid: true, findings: [] });
+    expect(validateTreeNormalForm(TO_BE_TREE)).toStrictEqual({ valid: true, findings: [] });
+    expect(validateBpmnTree(AS_IS_TREE)).toStrictEqual({ valid: true, findings: [] });
+    expect(validateBpmnTree(TO_BE_TREE)).toStrictEqual({ valid: true, findings: [] });
+    expect(validateBpmnTree(TO_BE_TREE, { previousTree: AS_IS_TREE })).toStrictEqual({
+      valid: true, findings: [],
+    });
+
+    const richNormal = makeMinimalProcessTree({
+      imports: [{
+        $type: "bpmn:Import", namespace: "https://example.org/x", location: "x.bpmn", importType: "urn:bpmn",
+      }],
+      rootElements: [
+        { $type: "bpmn:Collaboration", id: "Col_1" },
+        {
+          $type: "bpmn:Process",
+          id: "Proc_1",
+          name: "   ",
+          flowElements: [
+            {
+              $type: "bpmn:StartEvent",
+              id: "SE_1",
+              isInterrupting: false,
+              parallelMultiple: false,
+              outgoing: ["SF_1"],
+            },
+            {
+              $type: "bpmn:ScriptTask",
+              id: "ST_1",
+              isForCompensation: false,
+              startQuantity: 2,
+              completionQuantity: 1,
+              script: " return 1; ",
+              incoming: ["SF_1"],
+            },
+            { $type: "bpmn:SequenceFlow", id: "SF_1", sourceRef: "SE_1", targetRef: "ST_1" },
+            {
+              $type: "bpmn:AdHocSubProcess",
+              id: "AH_1",
+              isForCompensation: false,
+              startQuantity: 1,
+              completionQuantity: 1,
+              triggeredByEvent: false,
+              cancelRemainingInstances: false,
+              resources: [{
+                $type: "bpmn:ResourceRole",
+                id: "RR_1",
+                resourceAssignmentExpression: {
+                  $type: "bpmn:ResourceAssignmentExpression",
+                  id: "RAE_1",
+                  expression: { $type: "bpmn:FormalExpression", id: "FE_1", body: " ok " },
+                },
+              }],
+            },
+          ],
+          artifacts: [
+            { $type: "bpmn:TextAnnotation", id: "TA_1", text: " note ", textFormat: "text/plain" },
+          ],
+        },
+        { $type: "bpmn:Message", id: "Msg_1" },
+      ],
+    });
+    expect(validateBpmnTree(richNormal)).toStrictEqual({ valid: true, findings: [] });
+  });
+
+  it("refuses N-1 (missing defaults, undefined defaults, empty arrays) and N-2 (id presence/absence)", () => {
+    const missingDefault = cloneMutable(AS_IS_TREE) as Record<string, unknown>;
+    delete missingDefault["expressionLanguage"];
+    expect(validateBpmnTree(missingDefault)).toStrictEqual({
+      valid: false,
+      findings: [{ code: "N-1", level: "error", path: "$.expressionLanguage",
+        message: "default not explicit on Definitions.expressionLanguage" }],
+    });
+
+    const undefDefault = cloneMutable(AS_IS_TREE) as Record<string, unknown>;
+    undefDefault["typeLanguage"] = undefined;
+    expect(validateTreeNormalForm(undefDefault)).toStrictEqual({
+      valid: false,
+      findings: [{ code: "N-1", level: "error", path: "$.typeLanguage",
+        message: "default not explicit on Definitions.typeLanguage" }],
+    });
+
+    const nestedDefaultMissing = makeMinimalProcessTree({}, {
+      flowElements: [{
+        $type: "bpmn:ManualTask", id: "MT_1", isForCompensation: false, completionQuantity: 1,
+      }],
+    });
+    expect(validateBpmnTree(nestedDefaultMissing)).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-1", level: "error", path: "$.rootElements[0].flowElements[0].startQuantity",
+        message: "default not explicit on Activity.startQuantity",
+      }],
+    });
+
+    const emptyArr = cloneMutable(AS_IS_TREE) as Record<string, unknown>;
+    emptyArr["imports"] = [];
+    expect(validateBpmnTree(emptyArr)).toStrictEqual({
+      valid: false,
+      findings: [{ code: "N-1", level: "error", path: "$.imports", message: "empty array must be omitted" }],
+    });
+
+    const missingNestedId = cloneMutable(AS_IS_TREE) as Record<string, unknown>;
+    const proc = (missingNestedId["rootElements"] as Record<string, unknown>[])[1]!;
+    const expr = ((proc["flowElements"] as Record<string, unknown>[])[14]!)["conditionExpression"] as Record<
+      string, unknown
+    >;
+    delete expr["id"];
+    expect(validateBpmnTree(missingNestedId)).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-2", level: "error", path: "$.rootElements[1].flowElements[14].conditionExpression.id",
+        message: "id-bearing element requires an id",
+      }],
+    });
+
+    const undefId = makeMinimalProcessTree({}, {
+      flowElements: [{
+        $type: "bpmn:ManualTask", id: undefined, isForCompensation: false, startQuantity: 1, completionQuantity: 1,
+      }],
+    });
+    expect(validateTreeNormalForm(undefId)).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-2", level: "error", path: "$.rootElements[0].flowElements[0].id",
+        message: "id-bearing element requires an id",
+      }],
+    });
+
+    const idOnImport = makeMinimalProcessTree({
+      imports: [{ $type: "bpmn:Import", id: "Imp_1", namespace: "u", location: "l", importType: "t" }],
+    });
+    expect(validateTreeNormalForm(idOnImport)).toStrictEqual({
+      valid: false,
+      findings: [{ code: "N-2", level: "error", path: "$.imports[0].id",
+        message: "value without identity must not carry id" }],
+    });
+
+    const idOnIoBinding = makeMinimalProcessTree({}, {
+      ioBinding: [{
+        $type: "bpmn:InputOutputBinding", id: "IOB_1", operationRef: "Op_1",
+        inputDataRef: "DI_1", outputDataRef: "DO_1",
+      }],
+    });
+    expect(validateTreeNormalForm(idOnIoBinding)).toStrictEqual({
+      valid: false,
+      findings: [{ code: "N-2", level: "error", path: "$.rootElements[0].ioBinding[0].id",
+        message: "value without identity must not carry id" }],
+    });
+  });
+
+  it("refuses N-3 incoming/outgoing mismatches (missing, wrong order, extra, sub-process, outside)", () => {
+    const missingIn = cloneMutable(AS_IS_TREE) as Record<string, unknown>;
+    const proc1 = (missingIn["rootElements"] as Record<string, unknown>[])[1]!;
+    delete ((proc1["flowElements"] as Record<string, unknown>[])[1]!)["incoming"];
+    expect(validateBpmnTree(missingIn)).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-3", level: "error", path: "$.rootElements[1].flowElements[1].incoming",
+        message: "incoming must match flowElements order",
+      }],
+    });
+
+    const missingOut = cloneMutable(AS_IS_TREE) as Record<string, unknown>;
+    const proc2 = (missingOut["rootElements"] as Record<string, unknown>[])[1]!;
+    delete ((proc2["flowElements"] as Record<string, unknown>[])[0]!)["outgoing"];
+    expect(validateBpmnTree(missingOut)).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-3", level: "error", path: "$.rootElements[1].flowElements[0].outgoing",
+        message: "outgoing must match flowElements order",
+      }],
+    });
+
+    const swappedOut = cloneMutable(AS_IS_TREE) as Record<string, unknown>;
+    const proc3 = (swappedOut["rootElements"] as Record<string, unknown>[])[1]!;
+    ((proc3["flowElements"] as Record<string, unknown>[])[3]!)["outgoing"] = [
+      "Flow_Approved_No", "Flow_Approved_Yes",
+    ];
+    expect(validateBpmnTree(swappedOut)).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-3", level: "error", path: "$.rootElements[1].flowElements[3].outgoing",
+        message: "outgoing must match flowElements order",
+      }],
+    });
+
+    const spuriousIn = cloneMutable(AS_IS_TREE) as Record<string, unknown>;
+    const proc4 = (spuriousIn["rootElements"] as Record<string, unknown>[])[1]!;
+    ((proc4["flowElements"] as Record<string, unknown>[])[0]!)["incoming"] = ["Flow_Need_FillForm"];
+    expect(validateBpmnTree(spuriousIn)).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-3", level: "error", path: "$.rootElements[1].flowElements[0].incoming",
+        message: "incoming must be omitted when empty",
+      }],
+    });
+
+    const subMissingIn = cloneMutable(TO_BE_TREE) as Record<string, unknown>;
+    const subProc = ((subMissingIn["rootElements"] as Record<string, unknown>[])[1]!["flowElements"] as Record<
+      string, unknown
+    >[])[4]!;
+    delete ((subProc["flowElements"] as Record<string, unknown>[])[1]!)["incoming"];
+    expect(validateBpmnTree(subMissingIn)).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-3", level: "error",
+        path: "$.rootElements[1].flowElements[4].flowElements[1].incoming",
+        message: "incoming must match flowElements order",
+      }],
+    });
+
+    const outsideFlowNode = makeMinimalProcessTree({}, {
+      flowElements: [{
+        $type: "bpmn:AdHocSubProcess",
+        id: "AH_1",
+        isForCompensation: false,
+        startQuantity: 1,
+        completionQuantity: 1,
+        triggeredByEvent: false,
+        cancelRemainingInstances: false,
+        completionCondition: { $type: "bpmn:Expression", id: "E1", body: "done" },
+        loopCharacteristics: {
+          $type: "bpmn:MultiInstanceLoopCharacteristics",
+          id: "MI_1",
+          isSequential: false,
+          behavior: "All",
+          complexBehaviorDefinition: [{
+            $type: "bpmn:ComplexBehaviorDefinition",
+            id: "CBD_1",
+            condition: { $type: "bpmn:FormalExpression", id: "FE_1", body: "true" },
+            event: { $type: "bpmn:ImplicitThrowEvent", id: "ITE_1", incoming: ["Flow_Ghost"] },
+          }],
+        },
+      }],
+    });
+    expect(validateTreeNormalForm(outsideFlowNode)).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-3", level: "error",
+        path: "$.rootElements[0].flowElements[0].loopCharacteristics.complexBehaviorDefinition[0].event.incoming",
+        message: "incoming must be omitted when empty",
+      }],
+    });
+  });
+
+  it("refuses N-4 ($attrs, namespace decls, generic markers), N-5 id reuse, N-6 order, and N-7 strings", () => {
+    const withXmlnsAttr = cloneMutable(AS_IS_TREE) as Record<string, unknown>;
+    withXmlnsAttr["$attrs"] = { "xmlns:bpmn": "http://www.omg.org/spec/BPMN/20100524/MODEL" };
+    expect(validateTreeNormalForm(withXmlnsAttr)).toStrictEqual({
+      valid: false,
+      findings: [{ code: "N-4", level: "error", path: "$.$attrs", message: "$attrs is not allowed in normal form" }],
+    });
+    expect(validateBpmnTree(withXmlnsAttr)).toStrictEqual({
+      valid: false,
+      findings: [
+        { code: "S-3", level: "error", path: "$.$attrs", message: "$attrs is not allowed" },
+        { code: "N-4", level: "error", path: "$.$attrs", message: "$attrs is not allowed in normal form" },
+      ],
+    });
+
+    for (const [key, expectedPath, message] of [
+      ["xmlns:acme", "$.xmlns:acme", "XML xmlns:acme"],
+      ["xmlns", "$.xmlns", "XML xmlns"],
+      ["xsi:type", "$.xsi:type", "XML xsi:type"],
+      ["$body", "$", "generic element"],
+      ["$children", "$", "generic element"],
+    ] as const) {
+      const obj = cloneMutable(AS_IS_TREE) as Record<string, unknown>;
+      obj[key] = "v";
+      expect(validateTreeNormalForm(obj)).toStrictEqual({
+        valid: false,
+        findings: [{ code: "N-4", level: "error", path: expectedPath, message }],
+      });
+    }
+    expect(validateTreeNormalForm({ $type: "acme:Defs", id: "D1" })).toStrictEqual({
+      valid: false,
+      findings: [{ code: "N-4", level: "error", path: "$.$type", message: "generic type acme:Defs" }],
+    });
+    const nestedXsi = makeMinimalProcessTree({}, {
+      flowElements: [{
+        $type: "bpmn:UserTask", id: "UT_1", isForCompensation: false, startQuantity: 1, completionQuantity: 1,
+        "xsi:type": "bpmn:tUserTask",
+      }],
+    });
+    expect(validateTreeNormalForm(nestedXsi)).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-4", level: "error", path: "$.rootElements[0].flowElements[0].xsi:type", message: "XML xsi:type",
+      }],
+    });
+
+    const changedType = cloneMutable(TO_BE_TREE) as Record<string, unknown>;
+    const sub = ((changedType["rootElements"] as Record<string, unknown>[])[1]!["flowElements"] as Record<
+      string, unknown
+    >[])[4]!;
+    ((sub["flowElements"] as Record<string, unknown>[])[1]!)["$type"] = "bpmn:ServiceTask";
+    expect(validateBpmnTree(changedType, { previousTree: AS_IS_TREE })).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-5", level: "error",
+        path: "$.rootElements[1].flowElements[4].flowElements[1].id",
+        message: "id Task_ReviewRequest changed type from bpmn:UserTask to bpmn:ServiceTask",
+      }],
+    });
+
+    const procBeforeCollab = makeMinimalProcessTree({
+      rootElements: [
+        { $type: "bpmn:Process", id: "P1" },
+        { $type: "bpmn:Collaboration", id: "C1" },
+      ],
+    });
+    expect(validateBpmnTree(procBeforeCollab)).toStrictEqual({
+      valid: false,
+      findings: [{ code: "N-6", level: "error", path: "$.rootElements[1]", message: "rootElements order violation" }],
+    });
+
+    const msgBeforeProc = makeMinimalProcessTree({
+      rootElements: [
+        { $type: "bpmn:Collaboration", id: "C1" },
+        { $type: "bpmn:Message", id: "M1" },
+        { $type: "bpmn:Process", id: "P1" },
+      ],
+    });
+    expect(validateBpmnTree(msgBeforeProc)).toStrictEqual({
+      valid: false,
+      findings: [{ code: "N-6", level: "error", path: "$.rootElements[2]", message: "rootElements order violation" }],
+    });
+
+    const emptyName = cloneMutable(AS_IS_TREE) as Record<string, unknown>;
+    emptyName["name"] = "";
+    expect(validateBpmnTree(emptyName)).toStrictEqual({
+      valid: false,
+      findings: [{ code: "N-7", level: "error", path: "$.name", message: "empty string is not allowed" }],
+    });
+
+    const wsBody = cloneMutable(AS_IS_TREE) as Record<string, unknown>;
+    const pWs = (wsBody["rootElements"] as Record<string, unknown>[])[1]!;
+    ((pWs["documentation"] as Record<string, unknown>[])[0]!)["text"] = "   \t\n";
+    expect(validateBpmnTree(wsBody)).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-7", level: "error", path: "$.rootElements[1].documentation[0].text", message: "blank element text",
+      }],
+    });
+
+    const wsChildText = makeMinimalProcessTree({}, {
+      artifacts: [{ $type: "bpmn:TextAnnotation", id: "TA_1", text: "   ", textFormat: "text/plain" }],
+    });
+    expect(validateBpmnTree(wsChildText)).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-7", level: "error", path: "$.rootElements[0].artifacts[0].text", message: "blank element text",
+      }],
+    });
+
+    const wsScript = makeMinimalProcessTree({}, {
+      flowElements: [{
+        $type: "bpmn:ScriptTask", id: "ST_1", isForCompensation: false, startQuantity: 1,
+        completionQuantity: 1, script: " \t ",
+      }],
+    });
+    expect(validateBpmnTree(wsScript)).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-7", level: "error", path: "$.rootElements[0].flowElements[0].script", message: "blank element text",
+      }],
+    });
+  });
+
+  it("reproduces all ten X-12 controls and adversarial boundaries", () => {
+    const run = (mutate: (doc: Record<string, unknown>) => void) => {
+      const doc = cloneMutable(AS_IS_TREE) as Record<string, unknown>;
+      mutate(doc);
+      return validateBpmnTree(doc);
+    };
+
+    expect(run((d) => { d["name"] = null; })).toStrictEqual({
+      valid: false, findings: [{ code: "S-8", level: "error", path: "$.name", message: "null value is not allowed" }],
+    });
+    expect(run((d) => { d["colour"] = "red"; })).toStrictEqual({
+      valid: false, findings: [{ code: "S-3", level: "error", path: "$.colour", message: "unknown slot" }],
+    });
+    expect(run((d) => { d["documentation"] = [{ $type: "bpmn:Documentation", id: "D_x", text: "x" }]; }))
+      .toStrictEqual({
+        valid: false,
+        findings: [{ code: "S-3", level: "error", path: "$.documentation", message: "excluded slot" }],
+      });
+    expect(run((d) => { ((d["rootElements"] as Record<string, unknown>[])[2]!)["id"] = "_m"; })).toStrictEqual({
+      valid: false,
+      findings: [
+        { code: "S-7", level: "error", path: "$.rootElements[0].messageFlows[0].messageRef",
+          message: "Message_PurchaseOrder resolves to nothing" },
+        { code: "S-7", level: "error", path: "$.rootElements[1].flowElements[5].messageRef",
+          message: "Message_PurchaseOrder resolves to nothing" },
+        { code: "S-5", level: "error", path: "$.rootElements[2].id", message: "invalid id _m" },
+      ],
+    });
+    expect(run((d) => {
+      const c = (d["rootElements"] as Record<string, unknown>[])[0]!;
+      ((c["participants"] as Record<string, unknown>[])[0]!)["processRef"] = "Nope";
+    })).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "S-7", level: "error", path: "$.rootElements[0].participants[0].processRef",
+        message: "Nope resolves to nothing",
+      }],
+    });
+    expect(run((d) => { delete d["expressionLanguage"]; })).toStrictEqual({
+      valid: false,
+      findings: [{ code: "N-1", level: "error", path: "$.expressionLanguage",
+        message: "default not explicit on Definitions.expressionLanguage" }],
+    });
+    expect(run((d) => { delete d["targetNamespace"]; })).toStrictEqual({
+      valid: false,
+      findings: [{ code: "S-11", level: "error", path: "$.targetNamespace",
+        message: "required slot Definitions.targetNamespace" }],
+    });
+    expect(run((d) => { d["name"] = ""; })).toStrictEqual({
+      valid: false,
+      findings: [{ code: "N-7", level: "error", path: "$.name", message: "empty string is not allowed" }],
+    });
+    expect(run((d) => {
+      (d["rootElements"] as Record<string, unknown>[]).push({ $type: "bpmn:Choreography", id: "Ch" });
+    })).toStrictEqual({
+      valid: false,
+      findings: [{ code: "S-2", level: "error", path: "$.rootElements[4]", message: "out type bpmn:Choreography" }],
+    });
+    expect(run((d) => { d["name"] = "Bad\u0007Name"; })).toStrictEqual({
+      valid: false,
+      findings: [{ code: "S-9", level: "error", path: "$.name", message: "invalid XML 1.0 character" }],
+    });
+
+    // Adversarial boundary checks: XML 1.0 edge code points, safe int, usable=false, minOccurs=2, Element slot
+    expect(isXmlCharData(" \uD7FF\uE000\uFFFD\uD800\uDC00\uDBFF\uDFFF")).toBe(true);
+    expect(isXmlCharData("\u0008")).toBe(false);
+    expect(isXmlCharData("\u000E")).toBe(false);
+    expect(isXmlCharData("\uD800\uDBFF")).toBe(false);
+    expect(isXmlCharData("\uD800\uE000")).toBe(false);
+    expect(validateTreeStructure(makeMinimalProcessTree({}, {
+      flowElements: [{ $type: "bpmn:Task", id: "T1", startQuantity: Number.MAX_SAFE_INTEGER + 1 }],
+    }))).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "S-4", level: "error", path: "$.rootElements[0].flowElements[0].startQuantity",
+        message: "expected Integer",
+      }],
+    });
+
+    const synInputs = deepFreeze({
+      descriptor: {
+        name: "Syn", uri: "urn:syn", prefix: "acme", xml: { tagAlias: "lowerCase", typePrefix: "t" },
+        enumerations: [],
+        types: [
+          {
+            name: "Definitions",
+            properties: [
+              { name: "id", type: "String", isId: true },
+              { name: "anyChild", type: "Element" },
+              { name: "items", type: "Item", isMany: true },
+              { name: "tags", type: "String", isAttr: true, isMany: true },
+              { name: "lines", type: "String", isMany: true },
+              { name: "unusedReq", type: "String" },
+            ],
+          },
+          { name: "Item", properties: [{ name: "id", type: "String", isId: true }] },
+        ],
+      },
+      tiers: { core: ["Definitions", "Item"], extended: [], out: [] },
+      excluded: { global: [], perType: [] },
+      requiredSlots: {
+        requiredSlots: [
+          { slotId: "Definitions.items", minOccurs: 2, usable: true },
+          { slotId: "Definitions.unusedReq", minOccurs: 1, usable: false },
+        ],
+        exclusiveGroups: [],
+      },
+    });
+    expect(validateBpmnTree({
+      $type: "acme:Definitions",
+      id: "D1",
+      anyChild: { $type: "acme:Item", id: "I0" },
+      items: [{ $type: "acme:Item", id: "I1" }],
+      tags: ["ok", ""],
+      lines: ["ok", "   "],
+    }, { inputs: synInputs })).toStrictEqual({
+      valid: false,
+      findings: [
+        { code: "S-11", level: "error", path: "$.items", message: "requires at least 2 item(s)" },
+        { code: "N-7", level: "error", path: "$.tags", message: "empty string is not allowed" },
+        { code: "N-7", level: "error", path: "$.lines", message: "blank element text" },
+      ],
+    });
+    expect(validateBpmnTree({
+      $type: "acme:Definitions",
+      id: "D1",
+      anyChild: { $type: "acme:Item", id: "I0" },
+      items: [{ $type: "acme:Item", id: "I1" }, { $type: "acme:Item", id: "I2" }],
+    }, { inputs: synInputs })).toStrictEqual({ valid: true, findings: [] });
+
+    // Kill M13 (falsy defaults: false / 0), M17 (collectTreeIds cycle), $type: null, $attrs S-8/S-9
+    const cyc: Record<string, unknown> = {
+      $type: "bpmn:SubProcess", id: "Sub_1", isForCompensation: false,
+      startQuantity: 1, completionQuantity: 1, triggeredByEvent: false,
+    };
+    cyc["flowElements"] = [cyc];
+    const cycDoc = makeMinimalProcessTree({}, { flowElements: [cyc] });
+    expect(collectTreeIds(cycDoc, createTreeIndex())).toStrictEqual([
+      { id: "Defs_1", path: "$", type: "bpmn:Definitions" },
+      { id: "Proc_1", path: "$.rootElements[0]", type: "bpmn:Process" },
+      { id: "Sub_1", path: "$.rootElements[0].flowElements[0]", type: "bpmn:SubProcess" },
+    ]);
+    expect(validateTreeNormalForm(cycDoc)).toStrictEqual({ valid: true, findings: [] });
+
+    const sharedBadImp = { $type: "bpmn:Import", namespace: "u", location: "l", importType: "" };
+    expect(validateTreeNormalForm(makeMinimalProcessTree({ imports: [sharedBadImp, sharedBadImp] }))).toStrictEqual({
+      valid: false,
+      findings: [
+        { code: "N-7", level: "error", path: "$.imports[0].importType", message: "empty string is not allowed" },
+        { code: "N-7", level: "error", path: "$.imports[1].importType", message: "empty string is not allowed" },
+      ],
+    });
+
+    const missingFalsyDefaults = makeMinimalProcessTree({}, {
+      flowElements: [
+        { $type: "bpmn:DataObject", id: "DO_1" },
+        { $type: "bpmn:StartEvent", id: "SE_1", isInterrupting: true },
+      ],
+    });
+    expect(validateTreeNormalForm(missingFalsyDefaults)).toStrictEqual({
+      valid: false,
+      findings: [
+        { code: "N-1", level: "error", path: "$.rootElements[0].flowElements[0].isCollection",
+          message: "default not explicit on DataObject.isCollection" },
+        { code: "N-1", level: "error", path: "$.rootElements[0].flowElements[1].parallelMultiple",
+          message: "default not explicit on CatchEvent.parallelMultiple" },
+      ],
+    });
+    const multMissingZeroDefault = makeMinimalProcessTree({
+      rootElements: [{
+        $type: "bpmn:Collaboration",
+        id: "C1",
+        participants: [{
+          $type: "bpmn:Participant",
+          id: "P1",
+          participantMultiplicity: { $type: "bpmn:ParticipantMultiplicity", id: "PM_1", maximum: 1 },
+        }],
+      }],
+    });
+    expect(validateTreeNormalForm(multMissingZeroDefault)).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-1", level: "error", path: "$.rootElements[0].participants[0].participantMultiplicity.minimum",
+        message: "default not explicit on ParticipantMultiplicity.minimum",
+      }],
+    });
+
+    expect(validateTreeStructure({ $type: null })).toStrictEqual({
+      valid: false, findings: [{ code: "S-8", level: "error", path: "$.$type", message: "null value is not allowed" }],
+    });
+    expect(validateTreeStructure(makeMinimalProcessTree({}, { flowElements: [{ $type: null }] }))).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "S-8", level: "error", path: "$.rootElements[0].flowElements[0].$type",
+        message: "null value is not allowed",
+      }],
+    });
+    expect(validateTreeStructure(makeMinimalProcessTree({ $attrs: { a: null, b: "\u0007" } }))).toStrictEqual({
+      valid: false,
+      findings: [
+        { code: "S-3", level: "error", path: "$.$attrs", message: "$attrs is not allowed" },
+        { code: "S-8", level: "error", path: "$.$attrs.a", message: "null value is not allowed" },
+        { code: "S-9", level: "error", path: "$.$attrs.b", message: "invalid XML 1.0 character" },
+      ],
+    });
   });
 });
