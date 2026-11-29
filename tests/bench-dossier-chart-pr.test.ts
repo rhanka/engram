@@ -204,3 +204,102 @@ describe("BD-8 tree-03: viewport parser, input defaults and Check 8 / Check 9 ne
     }
   });
 });
+
+describe("BD-8 tree-04: N3 estimator pairing, intervals, comparator indices and 4-edge bounds", () => {
+  it("enforces N3 weighted/unweighted pairing, tolerance, null-vs-0, intervals and comparator indices", () => {
+    const weightedRec = makePrRecord({
+      unweighted: {
+        precision: 0.12, recall: 0.21, f1: 0.15, precisionInterval: UNWEIGHTED_IV, recallInterval: UNWEIGHTED_IV,
+      },
+      weighted: {
+        scheme: "ht_v1", deff: 1.14, nEff: 18, precision: 0.82, recall: 0.64, f1: 0.72,
+        precisionInterval: WEIGHTED_IV, recallInterval: WEIGHTED_IV,
+      },
+      precision: 0.82, recall: 0.64, f1: 0.72, precisionInterval: WEIGHTED_IV, recallInterval: WEIGHTED_IV,
+    });
+    const secRec = makePrRecord({ comparator: "alt", isPrimaryComparator: false, precision: 0.1, recall: 0.1 });
+    const otherField = makePrRecord({ field: "office.province", isPrimaryComparator: true, precision: 0.9 });
+    const wFile = makePrResults([weightedRec, secRec, otherField], {
+      primaryEstimator: "weighted", fields: ["office.city", "office.province"],
+    });
+    const wOut = extractFieldRecords(wFile, "office.city");
+    expect([wOut.primaryRecords.length, wOut.numericArms[0]?.precision, wOut.numericArms[0]?.recall])
+      .toEqual([1, 0.82, 0.64]);
+    const tolOut = extractFieldRecords(makePrResults([{ ...weightedRec, precision: 0.82 + 5e-13 }], {
+      primaryEstimator: "weighted",
+    }), "office.city");
+    expect(tolOut.numericArms[0]?.precision).toBe(0.82 + 5e-13);
+    const unwWithWeighted = makePrRecord({
+      weighted: {
+        scheme: "ht_v1", deff: 1.1, nEff: 18, precision: 0.91, recall: 0.91, f1: 0.91,
+        precisionInterval: WEIGHTED_IV, recallInterval: WEIGHTED_IV,
+      },
+    });
+    expect(extractFieldRecords(makePrResults([unwWithWeighted]), "office.city").numericArms[0]?.precision).toBe(0.5);
+    const nullBoth = makePrRecord({ armId: "nb", precision: null, recall: null, f1: null });
+    const nullPOnly = makePrRecord({ armId: "np", precision: null, recall: 0.3, f1: null });
+    const nullRes = extractFieldRecords(makePrResults([nullBoth, nullPOnly]), "office.city");
+    expect([nullRes.numericArms, nullRes.nullMetricArms]).toEqual([[], [nullBoth, nullPOnly]]);
+    expect(catchCode(() => extractFieldRecords(
+      makePrResults([makePrRecord({ isPrimaryComparator: false })]), "office.city",
+    ))).toEqual(["PrecisionRecallChartError", "PRIMARY_COMPARATOR", "$.records[0].isPrimaryComparator"]);
+    expect(catchCode(() => extractFieldRecords(
+      makePrResults([makePrRecord({ armId: "a" }), makePrRecord({ armId: "b", isPrimaryComparator: false })]),
+      "office.city",
+    ))).toEqual(["PrecisionRecallChartError", "PRIMARY_COMPARATOR", "$.records[1].isPrimaryComparator"]);
+    expect(catchCode(() => extractFieldRecords(
+      makePrResults([makePrRecord(), makePrRecord({ comparator: "alt", isPrimaryComparator: true })]), "office.city",
+    ))).toEqual(["PrecisionRecallChartError", "PRIMARY_COMPARATOR", "$.records[1].isPrimaryComparator"]);
+    const wMismatchCases: [Partial<BenchResultRecord>, string][] = [
+      [{ weighted: null }, "$.records[0].weighted"],
+      [{ precision: 0.5 }, "$.records[0].precision"],
+      [{ recall: 0.4 }, "$.records[0].recall"],
+      [{ f1: null }, "$.records[0].f1"],
+      [{ weighted: { ...weightedRec.weighted!, f1: 0 }, f1: null }, "$.records[0].f1"],
+      [{ precision: 0.82 + 1e-10 }, "$.records[0].precision"],
+      [{ precisionInterval: UNWEIGHTED_IV }, "$.records[0].precisionInterval.estimator"],
+      [{ recallInterval: UNWEIGHTED_IV }, "$.records[0].recallInterval.estimator"],
+      [{ precisionInterval: { ...WEIGHTED_IV, low: 0.1 } }, "$.records[0].precisionInterval"],
+      [{ recallInterval: { ...WEIGHTED_IV, high: 0.9 } }, "$.records[0].recallInterval"],
+    ];
+    for (const [patch, path] of wMismatchCases) {
+      const bad = makePrResults([{ ...weightedRec, ...patch }], { primaryEstimator: "weighted" });
+      expect(catchCode(() => extractFieldRecords(bad, "office.city")))
+        .toEqual(["PrecisionRecallChartError", "ESTIMATOR_MISMATCH", path]);
+    }
+    const baseUnw = makePrRecord();
+    const uMismatchCases: [Partial<BenchResultRecord>, string][] = [
+      [{ precision: 0.51 }, "$.records[0].precision"],
+      [{ recall: 0.41 }, "$.records[0].recall"],
+      [{ f1: 0.99 }, "$.records[0].f1"],
+      [{ unweighted: { ...baseUnw.unweighted, f1: 0 }, f1: null }, "$.records[0].f1"],
+      [{ precisionInterval: WEIGHTED_IV }, "$.records[0].precisionInterval.estimator"],
+      [{ recallInterval: WEIGHTED_IV }, "$.records[0].recallInterval.estimator"],
+      [{ precisionInterval: { ...UNWEIGHTED_IV, low: 0.1 } }, "$.records[0].precisionInterval"],
+      [{ recallInterval: { ...UNWEIGHTED_IV, high: 0.9 } }, "$.records[0].recallInterval"],
+    ];
+    for (const [patch, path] of uMismatchCases) {
+      expect(catchCode(() => extractFieldRecords(makePrResults([{ ...baseUnw, ...patch }]), "office.city")))
+        .toEqual(["PrecisionRecallChartError", "ESTIMATOR_MISMATCH", path]);
+    }
+    const interior = [
+      makePrRecord({ armId: "a1", recall: 0.2, precision: 0.3 }),
+      makePrRecord({ armId: "a2", recall: 0.7, precision: 0.8 }),
+    ];
+    expect(computePrecisionRecallBounds(interior, null).bounds).toEqual({
+      xMin: 0.17, xMax: 0.73, yMin: 0.27, yMax: 0.83, explicit: false,
+    });
+    const vp = { rMin: 0.2, rMax: 0.7, pMin: 0.3, pMax: 0.8 };
+    const part = computePrecisionRecallBounds([
+      makePrRecord({ armId: "in1", recall: 0.2, precision: 0.3 }),
+      makePrRecord({ armId: "in2", recall: 0.7, precision: 0.8 }),
+      makePrRecord({ armId: "o1", recall: 0.199, precision: 0.5 }),
+      makePrRecord({ armId: "o2", recall: 0.701, precision: 0.5 }),
+      makePrRecord({ armId: "o3", recall: 0.5, precision: 0.299 }),
+      makePrRecord({ armId: "o4", recall: 0.5, precision: 0.801 }),
+    ], vp);
+    expect([part.inViewportArms.map((r) => r.armId), part.outOfViewportArms.map((r) => r.armId)]).toEqual([
+      ["in1", "in2"], ["o1", "o2", "o3", "o4"],
+    ]);
+  });
+});
