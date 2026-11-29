@@ -15,6 +15,7 @@ import {
 } from "../src/bench-dossier/chart-cost-axes.js";
 import { renderCostEffortSeries, renderSeatApiLinks } from "../src/bench-dossier/chart-cost-series.js";
 import { collectCostShapeAndStateSwatches } from "../src/bench-dossier/chart-cost-swatches.js";
+import { renderCostLegend } from "../src/bench-dossier/chart-cost-legend.js";
 import type { PlottedCostArm } from "../src/bench-dossier/chart-cost-types.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
@@ -532,6 +533,72 @@ describe("BD-9 tree-08: cost shape and state swatches in EN and FR", () => {
       mk("gpt-6-astra", "circle", null, "seat_measured_hollow", null, 200),
     ], true, "fr").map((s) => s.label)).toEqual([
       "circle: gpt-6-astra", "Siège mesuré (creux plein)", "Progression d'effort",
+    ]);
+  });
+});
+
+describe("BD-9 tree-09: renderCostLegend bilingual notes, wrap and empty height", () => {
+  it("renders separate 0-cash, missing-source and null-F1 notes, empty state and narrow wraps", () => {
+    const emptyEn = renderCostLegend({
+      ml: 78, totalWidth: 1440, legendTop: 890, primaryRecords: [], plottedArms: [],
+      nullMetricArms: [], zeroCashArms: [], missingSourceArms: [], tieFootnotes: [],
+      estimatorLabel: "Unweighted sample", partitionTag: "eval", currency: "CAD",
+      hasEffortPaths: false, language: "en",
+    });
+    expect([emptyEn.legendHeight, emptyEn.legendNotes, emptyEn.legendXml]).toEqual([
+      44,
+      ["Estimator: Unweighted sample · Partition: eval · Currency: CAD",
+        "No primary records with positive cost and numeric F1."],
+      '<text x="78" y="890" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">'
+      + 'Estimator: Unweighted sample · Partition: eval · Currency: CAD</text>'
+      + '<text x="78" y="908" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">'
+      + 'No primary records with positive cost and numeric F1.</text>',
+    ]);
+    const emptyFr = renderCostLegend({
+      ml: 78, totalWidth: 120, legendTop: 890,
+      primaryRecords: [makeCostRecord({ armId: "p1", provider: "OpenAI", modelLabel: "P1" })],
+      plottedArms: [], nullMetricArms: [makeCostRecord({ modelLabel: "N1" })],
+      zeroCashArms: [makeCostRecord({ modelLabel: "Z1" })],
+      missingSourceArms: [makeCostRecord({ modelLabel: "M1" })],
+      tieFootnotes: [{ id: 1, tag: "#1", names: ["A", "B"], items: [], text: "#1: A / B" }],
+      estimatorLabel: "Pondéré Horvitz–Thompson", partitionTag: "sealed [p2]", currency: "USD",
+      hasEffortPaths: false, language: "fr",
+    });
+    expect([emptyFr.legendHeight, emptyFr.legendNotes]).toEqual([
+      192,
+      [
+        "Estimateur : Pondéré Horvitz–Thompson · Partition : sealed [p2] · Devise : USD",
+        "#1: A / B",
+        "Omis (F1 nul) : N1",
+        "Omis (coût nul) : Z1",
+        "Omis (source manquante) : M1",
+        "Aucun bras à coût positif et F1 numérique.",
+      ],
+    ]);
+    const pArm: PlottedCostArm = {
+      record: makeCostRecord({ armId: "a", modelLabel: "A" }), f1: 0.5, apiCost: 0.01, seatCost: null,
+      anchor: "api", apiX: 300, seatX: null, x: 300, y: 200, color: "var(--st-semantic-data-category1, #4E79A7)",
+      shape: "circle", apiState: "api_filled", seatState: null, effort: "low",
+    };
+    const fullEn = renderCostLegend({
+      ml: 78, totalWidth: 260, legendTop: 890,
+      primaryRecords: [pArm.record, makeCostRecord({ armId: "g", provider: "Google" })],
+      plottedArms: [pArm], nullMetricArms: [makeCostRecord({ modelLabel: "NilF1" })],
+      zeroCashArms: [makeCostRecord({ modelLabel: "ZeroC" })],
+      missingSourceArms: [makeCostRecord({ modelLabel: "MissC" })],
+      tieFootnotes: [], estimatorLabel: "Unweighted sample", partitionTag: "eval", currency: "CAD",
+      hasEffortPaths: false, language: "en",
+    });
+    expect([fullEn.legendHeight, fullEn.legendNotes]).toEqual([
+      164,
+      [
+        "Estimator: Unweighted sample · Partition: eval · Currency: CAD",
+        "Omitted (null F1): NilF1",
+        "Omitted (0-cash): ZeroC",
+        "Omitted (missing source): MissC",
+      ],
     ]);
   });
 });
