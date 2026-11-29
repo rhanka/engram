@@ -16,6 +16,7 @@ import {
 import { renderCostEffortSeries, renderSeatApiLinks } from "../src/bench-dossier/chart-cost-series.js";
 import { collectCostShapeAndStateSwatches } from "../src/bench-dossier/chart-cost-swatches.js";
 import { renderCostLegend } from "../src/bench-dossier/chart-cost-legend.js";
+import { buildCostCopy, costLayerRank } from "../src/bench-dossier/chart-cost-copy.js";
 import type { PlottedCostArm } from "../src/bench-dossier/chart-cost-types.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
@@ -600,5 +601,67 @@ describe("BD-9 tree-09: renderCostLegend bilingual notes, wrap and empty height"
         "Omitted (missing source): MissC",
       ],
     ]);
+  });
+});
+
+describe("BD-9 tree-10: buildCostCopy 2x2 estimator x language, 3 costBasisLabels and costLayerRank", () => {
+  it("covers full estimator x language matrix, all costBasisLabels, currencies and z-order ranks", () => {
+    expect(buildCostCopy({
+      fieldDisplay: "municipalité", estimator: "weighted", partition: "eval", goldenLabel: "pass1",
+      campaignId: "lotb", currency: "CAD", costBasisLabel: "extracted_packet", customTitle: null,
+      language: "fr", plottedCount: 5, nullCount: 1, zeroCashCount: 2, missingSourceCount: 3,
+    })).toEqual({
+      estimatorLabel: "Pondéré Horvitz–Thompson", partitionTag: "eval [pass1]",
+      title: "municipalité — F1 et coût",
+      subtitle: "Pondéré Horvitz–Thompson · eval [pass1] · lotb · CAD",
+      xTitle: "Coût par dossier extrait, CAD (échelle log)",
+      yTitle: "F1 (Pondéré Horvitz–Thompson · eval [pass1])",
+      description: "municipalité — F1 et coût (Pondéré Horvitz–Thompson, eval [pass1], CAD) :"
+        + " 5 tracés, 1 F1 nul, 2 à coût nul, 3 source manquante.",
+    });
+    expect(buildCostCopy({
+      fieldDisplay: "office city", estimator: "unweighted", partition: "sealed",
+      campaignId: "c1", currency: "USD", costBasisLabel: "attempted_id", customTitle: "Custom EN",
+      language: "en", plottedCount: 4, nullCount: 0, zeroCashCount: 1, missingSourceCount: 2,
+    })).toEqual({
+      estimatorLabel: "Unweighted sample", partitionTag: "sealed", title: "Custom EN",
+      subtitle: "Unweighted sample · sealed · c1 · USD",
+      xTitle: "Cost per attempted ID, USD (log scale)",
+      yTitle: "F1 (Unweighted sample · sealed)",
+      description: "Custom EN (Unweighted sample, sealed, USD): 4 plotted, 0 null F1, 1 0-cash, 2 missing source.",
+    });
+    expect([
+      buildCostCopy({
+        fieldDisplay: "postal code", estimator: "weighted", partition: "pilot", campaignId: "c2",
+        currency: "CAD", costBasisLabel: "supplied_id", customTitle: null, language: "en",
+        plottedCount: 2, nullCount: 1, zeroCashCount: 0, missingSourceCount: 1,
+      }).xTitle,
+      buildCostCopy({
+        fieldDisplay: "code postal", estimator: "unweighted", partition: "eval", campaignId: "c2",
+        currency: "USD", costBasisLabel: "attempted_id", customTitle: null, language: "fr",
+        plottedCount: 1, nullCount: 0, zeroCashCount: 0, missingSourceCount: 0,
+      }).xTitle,
+      buildCostCopy({
+        fieldDisplay: "code postal", estimator: "unweighted", partition: "eval", campaignId: "c2",
+        currency: "CAD", costBasisLabel: "supplied_id", customTitle: null, language: "fr",
+        plottedCount: 1, nullCount: 0, zeroCashCount: 0, missingSourceCount: 0,
+      }).xTitle,
+      buildCostCopy({
+        fieldDisplay: "city", estimator: "weighted", partition: "eval", campaignId: "c2",
+        currency: "USD", costBasisLabel: "extracted_packet", customTitle: null, language: "en",
+        plottedCount: 1, nullCount: 0, zeroCashCount: 0, missingSourceCount: 0,
+      }).xTitle,
+    ]).toEqual([
+      "Cost per supplied ID, CAD (log scale)",
+      "Coût par identifiant tenté, USD (échelle log)",
+      "Coût par identifiant fourni, CAD (échelle log)",
+      "Cost per extracted startup packet, USD (log scale)",
+    ]);
+    expect([
+      costLayerRank(makeCostRecord({ incomplete: true, isHighlighted: true })),
+      costLayerRank(makeCostRecord()),
+      costLayerRank(makeCostRecord({ isCascade: true })),
+      costLayerRank(makeCostRecord({ isHighlighted: true })),
+    ]).toEqual([0, 1, 2, 3]);
   });
 });
