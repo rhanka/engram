@@ -24,6 +24,7 @@ import {
 } from "./session-front-contracts.js";
 import {
   isExactSemVer,
+  isSha256Digest,
   isValidPinShape,
   isNonEmptyString,
   TEMPLATE_ID_RE,
@@ -38,7 +39,7 @@ import { validateTemplateAgainstMetamodel } from "./metamodel/validate.js";
 import { ROOT_FIELDS } from "./metamodel/semver-gate.js";
 import { deepFreeze } from "./ontology-profile.js";
 import type { Extraction, NormalizedOntologyProfile } from "./types.js";
-import type { MetamodelTemplateDocument } from "./metamodel/types.js";
+import type { AttributeDecl, MetamodelTemplateDocument } from "./metamodel/types.js";
 
 const TRACK_REVIEW = [
   [
@@ -526,4 +527,88 @@ async function registeredProfiles(
     ok: true,
     value: profiles,
   };
+}
+
+function attributesFit(
+  values: Readonly<Record<string, unknown>>,
+  declarations: Readonly<Record<string, AttributeDecl>>,
+): boolean {
+  return (
+    Object.keys(values).every((key) => Object.hasOwn(declarations, key)) &&
+    Object.entries(declarations).every(([key, declaration]) =>
+      Object.hasOwn(values, key)
+        ? attributeFits(values[key], declaration)
+        : declaration.required !== true,
+    )
+  );
+}
+
+function attributeFits(value: unknown, declaration: AttributeDecl): boolean {
+  switch (declaration.kind) {
+    case "record":
+      return (
+        value !== null &&
+        typeof value === "object" &&
+        !Array.isArray(value) &&
+        attributesFit(value as Record<string, unknown>, declaration.attributes)
+      );
+    case "collection":
+      return (
+        Array.isArray(value) &&
+        value.length >= (declaration.minItems ?? 0) &&
+        value.length <= (declaration.maxItems ?? Infinity) &&
+        value.every((item) => attributeFits(item, declaration.item))
+      );
+    case "boolean":
+      return typeof value === "boolean";
+    case "number":
+    case "integer":
+      return (
+        typeof value === "number" &&
+        (declaration.kind !== "integer" || Number.isSafeInteger(value)) &&
+        value >= (declaration.min ?? -Infinity) &&
+        value <= (declaration.max ?? Infinity)
+      );
+    case "enum":
+      return typeof value === "string" && declaration.values?.includes(value) === true;
+    case "ref":
+      return typeof value === "string" && value.trim().length > 0;
+    case "timestamp":
+      try {
+        assertInstant(value, "attribute");
+      } catch {
+        return false;
+      }
+      break;
+    case "digest":
+      if (!isSha256Digest(value)) return false;
+      break;
+    case "string":
+      break;
+    default:
+      return false;
+  }
+  return (
+    typeof value === "string" &&
+    value.length >= (declaration.minLength ?? 0) &&
+    value.length <= (declaration.maxLength ?? Infinity) &&
+    (declaration.pattern === undefined || new RegExp(declaration.pattern, "u").test(value))
+  );
+}
+
+function candidateFits(candidate: ExtractedCandidateItem, template: MetamodelTemplateDocument): boolean {
+  const { candidateEntityTypeId: type, domain, candidateRelations } = candidate;
+  if (
+    template.lineage !== (domain === "project" ? "track" : "h2a") ||
+    !Object.hasOwn(template.node_types, type)
+  ) {
+    return false;
+  }
+  if (!attributesFit(candidate.attributes, template.node_types[type]!.attributes ?? {})) return false;
+  const relations = template.relation_types ?? {};
+  return candidateRelations.every(
+    ({ relationTypeId, attributes }) =>
+      Object.hasOwn(relations, relationTypeId) &&
+      attributesFit(attributes ?? {}, relations[relationTypeId]!.attributes ?? {}),
+  );
 }
