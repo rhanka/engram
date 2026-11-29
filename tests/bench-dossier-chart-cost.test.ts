@@ -1502,3 +1502,97 @@ describe("BD-9 tree-18: orchestrator Case C FR custom title and Check 6 default 
     expect(renderF1CostChart({ ...bDefIn, fontSize: 11.5, language: "en" })).toEqual(expB);
   });
 });
+
+function makeOrchDInput(): F1CostChartInput {
+  const recs = [
+    ...["T0", "T1", "T2", "T3"].map((lbl, i) => makeEstCostRec({
+      armId: `t${i}`, provider: "OpenAI", model: "gpt-6-astra", modelLabel: lbl, f1: 0.6,
+    }, { apiEquivalentPerItem: 0.01 }, true)),
+    ...Array.from({ length: 12 }, (_, i) => makeEstCostRec({
+      armId: `d${i}`, provider: i === 0 ? "Google" : "OpenAI",
+      model: i === 0 ? "gemini-4-argon" : "gpt-6-astra",
+      effort: i === 1 ? "low" : i === 2 ? "high" : "medium",
+      isHighlighted: i === 0, modelLabel: `D${i}`, f1: 0.605 + (i % 2) * 0.001,
+    }, { apiEquivalentPerItem: 0.011 + i * 0.0001 }, true)),
+  ];
+  return {
+    results: {
+      ...makeCostResults(recs, {
+        partition: "eval", goldenLabel: "p3", primaryEstimator: "weighted", costBasisLabel: "supplied_id",
+        currency: "CAD", fields: ["office.city"],
+        fieldLabels: { "office.city": { en: "office city", fr: "municipalité du bureau" } },
+      }),
+      campaignId: "c-ovf",
+    },
+    field: "office.city", fontSize: 105, language: "fr",
+  };
+}
+
+const EXP_D_TICKS: readonly CostLogTick[] = [
+  { value: 0.01, logValue: -2, label: "0.01" }, { value: 0.02, logValue: -1.6989700043360187, label: "0.02" },
+  { value: 0.05, logValue: -1.3010299956639813, label: "0.05" }, { value: 0.1, logValue: -1, label: "0.1" },
+];
+
+const EXP_D_ARM_ROWS: readonly CostArmRow[] = [
+  ["t0", 0.6, 0.01, null, "api", 231.69230769230762, null,
+    231.69230769230762, 563.6363636363636, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", null, "low"],
+  ["t1", 0.6, 0.01, null, "api", 231.69230769230762, null,
+    231.69230769230762, 563.6363636363636, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", null, "low"],
+  ["t2", 0.6, 0.01, null, "api", 231.69230769230762, null,
+    231.69230769230762, 563.6363636363636, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", null, "low"],
+  ["t3", 0.6, 0.01, null, "api", 231.69230769230762, null,
+    231.69230769230762, 563.6363636363636, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", null, "low"],
+  ["d0", 0.605, 0.011, null, "api", 274.1038897159658, null,
+    274.1038897159658, 493.40909090909093, "var(--st-semantic-data-category5, #59A14F)",
+    "square", "highlighted", null, "medium"],
+  ["d1", 0.606, 0.011099999999999999, null, "api", 278.1309290337135, null,
+    278.1309290337135, 479.3636363636364, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", null, "low"],
+  ["d2", 0.605, 0.0112, null, "api", 282.1218509205246, null,
+    282.1218509205246, 493.40909090909093, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", null, "high"],
+  ["d3", 0.606, 0.0113, null, "api", 286.07729747685767, null,
+    286.07729747685767, 479.3636363636364, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", null, "medium"],
+  ["d4", 0.605, 0.011399999999999999, null, "api", 289.99789383090865, null,
+    289.99789383090865, 493.40909090909093, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", null, "medium"],
+  ["d5", 0.606, 0.0115, null, "api", 293.8842487315468, null,
+    293.8842487315468, 479.3636363636364, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", null, "medium"],
+  ["d6", 0.605, 0.0116, null, "api", 297.73695511558117, null,
+    297.73695511558117, 493.40909090909093, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", null, "medium"],
+  ["d7", 0.606, 0.011699999999999999, null, "api", 301.55659065068255, null,
+    301.55659065068255, 479.3636363636364, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", null, "medium"],
+  ["d8", 0.605, 0.0118, null, "api", 305.3437182551993, null,
+    305.3437182551993, 493.40909090909093, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", null, "medium"],
+  ["d9", 0.606, 0.011899999999999999, null, "api", 309.09888659603916, null,
+    309.09888659603916, 479.3636363636364, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", null, "medium"],
+  ["d10", 0.605, 0.012, null, "api", 312.8226305657202, null,
+    312.8226305657202, 493.40909090909093, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", null, "medium"],
+  ["d11", 0.606, 0.0121, null, "api", 316.51547173962416, null,
+    316.51547173962416, 479.3636363636364, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", null, "medium"],
+];
+
+describe("BD-9 tree-19: Case D expanded plot height bounds, ticks and 16 plotted arms", () => {
+  it("computes Case D bounds, 1-2-5 ticks and expanded-height plotted arms", () => {
+    const dIn = makeOrchDInput();
+    const ext = extractCostFieldRecords(dIn.results, dIn.field);
+    const bounds = computeF1CostBounds(ext.plottableArms);
+    const scene = buildCostPlotScene(ext.primaryRecords, ext.plottableArms, bounds, dIn.fontSize!);
+    expect([bounds, buildLogCostTicks(bounds.logXMin, bounds.logXMax), scene.plottedArms]).toEqual([
+      { logXMin: -2.15, logXMax: -0.85, yMin: 0.57, yMax: 0.636, hasPositiveCosts: true }, EXP_D_TICKS,
+      mapCostArms(dIn.results.records, "office.city", EXP_D_ARM_ROWS),
+    ]);
+  });
+});
