@@ -1,4 +1,9 @@
-import { decodeStrictObject, privacyRefusal } from "../engram-memory/dist/privacy/pseudonym.js";
+import {
+  decodeStrictJsonValue,
+  decodeStrictObject,
+  decodeStrictShallowEnvelope,
+  privacyRefusal,
+} from "../engram-memory/dist/privacy/pseudonym.js";
 import {
   assertDigest,
   assertExactKeys,
@@ -18,9 +23,12 @@ import {
 } from "./session-front-contracts.js";
 import { isExactSemVer, TEMPLATE_ID_RE } from "./metamodel/validate-common.js";
 import type { LineageRegistryStore } from "./lineage-registry/ports.js";
-import { canonicalBytes } from "./ontology-guardian/canonical.js";
+import { canonicalBytes, parseCanonicalJsonObject } from "./ontology-guardian/canonical.js";
+import { stableForHash, toInternalDigest } from "./ontology-guardian/digests.js";
+import { NEUTRAL_MEMORY_ERROR_CODES } from "./mcp/memory/errors.js";
 import { deepFreeze } from "./ontology-profile.js";
-import type { Extraction } from "./types.js";
+import type { Extraction, NormalizedOntologyProfile } from "./types.js";
+import type { MetamodelTemplateDocument } from "./metamodel/types.js";
 
 const TRACK_REVIEW = [
   [
@@ -230,6 +238,113 @@ function admitSlice(input: unknown): AdmittedSlice {
     known.add(key);
   }
   return deepFreeze(data) as unknown as AdmittedSlice;
+}
+
+function admitPorts(input: unknown): SessionExtractionPorts {
+  const keys = ["strategy", "attemptRef", "resolveTemplateVersion", "recordExtraction"];
+  const ports = decodeStrictShallowEnvelope(snapshot(input), "ports", keys, keys);
+  const fields = ["adapterId", "backendKind", "extractSlice"];
+  const strategy = decodeStrictShallowEnvelope(ports.strategy, "strategy", fields, fields);
+  requireValue(
+    typeof ports.resolveTemplateVersion === "function" && typeof ports.recordExtraction === "function",
+  );
+  requireValue(typeof strategy.extractSlice === "function");
+  requireValue(
+    ["light-permanent-llm", "session-llm", "specialized-model"].includes(strategy.backendKind as string),
+  );
+  assertOpaque(strategy.adapterId, "adapterId");
+  assertOpaque(ports.attemptRef, "attemptRef");
+  return deepFreeze({
+    ...ports,
+    strategy,
+  }) as unknown as SessionExtractionPorts;
+}
+
+/** Both injected operations return the neutral Result envelope. Read port-owned data before inspecting it. */
+function readReply<T>(raw: Result<T>): Result<T> {
+  try {
+    const data = deepFreeze(decodeStrictJsonValue(snapshot(raw))) as unknown as Result<T>;
+    if (data.ok === true) {
+      closed(data, ["ok", "value"]);
+      return data;
+    }
+    closed(data, ["ok", "error"]);
+    const error = data.error;
+    closed(error, ["operation", "code", "message", "retryable"], ["error_receipt_digest", "denial"]);
+    requireValue(
+      data.ok === false &&
+        error.operation === "capture" &&
+        NEUTRAL_MEMORY_ERROR_CODES.includes(error.code),
+    );
+    requireValue(typeof error.message === "string" && typeof error.retryable === "boolean");
+    if (Object.hasOwn(error, "error_receipt_digest"))
+      assertDigest(error.error_receipt_digest, "error_receipt_digest");
+    if (Object.hasOwn(error, "denial")) requireValue(error.denial === true);
+    return data;
+  } catch {
+    return invalid("Invalid extraction port result.");
+  }
+}
+
+type RevalidateBundle = (
+  input: unknown,
+) =>
+  | { readonly ok: true; readonly rederivedProfile: NormalizedOntologyProfile }
+  | { readonly ok: false };
+interface ActiveProfile {
+  readonly profile: NormalizedOntologyProfile;
+  readonly template: MetamodelTemplateDocument;
+}
+const bundleFields = [
+  "schema",
+  "digest",
+  "profileId",
+  "profileVersion",
+  "profileHash",
+  "profile",
+  "documentProjection",
+  "extensions",
+  "registries",
+  "registriesMode",
+];
+
+function checkBundle(
+  active: SessionExtractionSliceInput["activeTemplateBundles"][number],
+  template: MetamodelTemplateDocument,
+  revalidate: RevalidateBundle,
+): Result<ActiveProfile> {
+  const malformed = () => invalid("Invalid full template bundle.");
+  try {
+    const parsed = parseCanonicalJsonObject(active.profileBundleJson);
+    if (!parsed.ok) return malformed();
+    const bundle = parsed.value;
+    closed(bundle, bundleFields, ["presentationHash"]);
+    const result = revalidate(bundle);
+    if (!result.ok || canonicalBytes(bundle.profile) !== canonicalBytes(result.rederivedProfile))
+      return malformed();
+    const ref = active.templateRef;
+    if (
+      bundle.profileId !== ref.templateId ||
+      bundle.profileVersion !== ref.templateVersion ||
+      bundle.profileHash !== toInternalDigest(ref.templateDigestSha256)
+    )
+      return unavailable();
+    for (const registry of Object.values(bundle.registries as Record<string, unknown>)) {
+      closed(registry, ["registryId", "binding", "recordCount", "recordsDigest"]);
+    }
+    const { presentation_hash: _presentationHash, ...authored } = template;
+    if (canonicalBytes(bundle.documentProjection) !== canonicalBytes(stableForHash(authored)))
+      return unavailable();
+    return {
+      ok: true,
+      value: {
+        profile: result.rederivedProfile,
+        template,
+      },
+    };
+  } catch {
+    return malformed();
+  }
 }
 
 function shallowRecord(raw: unknown, read = (value: unknown) => value): Record<string, unknown> {
