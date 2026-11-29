@@ -1544,6 +1544,127 @@ function admitH2aOverlayInput(raw: unknown): Entered<AdmittedH2aOverlayInput, Me
   }, "h2a");
 }
 
+async function runH2aOverlayProjection(
+  admitted: AdmittedH2aOverlayInput,
+): Promise<Extract<SerializeH2aHarnessOverlayResult, { readonly ok: true }>> {
+  const { rootDir, registry, verdictLedger, data, writeToDisk } = admitted;
+  const doc = await resolveTemplateDoc(registry, data.harnessTemplateEnvelope, "input.harnessTemplateEnvelope");
+  const collectedStates = new Set<string>();
+  const nodeSink = { diagnostics: [] as MetamodelDiagnostic[], lineage: "h2a" as const, subject: "node_types" };
+  const knownNodeTypes = validateNodeTypes(
+    doc as unknown as Record<string, JsonValue>,
+    { pinByAlias: new Map(), targetByAlias: new Map() },
+    nodeSink,
+    collectedStates,
+  );
+  validateHardening(doc.hardening as JsonValue, nodeSink, collectedStates);
+  collectProjectedStages(doc as unknown as Record<string, JsonValue>, collectedStates);
+  const { key: declKey, decl } = selectProjectionDecl<H2aOverlayFileProjectionDecl>(
+    doc, data.projectionId, "h2a", "h2a-harness-overlay", LINEAGE_FORBIDDEN, knownNodeTypes,
+  );
+  const dp = doc.domain_policies;
+  if (!isPlainRecord(dp) || !isPlainRecord(dp.autonomy_policy)) {
+    refuse(DOMAIN_POLICY, `template.${AP_PREFIX}`, "declare the master autonomy_policy ceiling");
+  }
+  const masterApErrors = collectApValidationSites(dp, collectedStates, "template", DOMAIN_POLICY);
+  if (masterApErrors.length > 0) throw new Refused<Code>(masterApErrors);
+  const allowedNodes = new Set(decl.include_node_types);
+  const chain: ReadonlyArray<readonly [H2aOverlayTier, H2aOverlayTierInput]> = [
+    ["repo", data.overlays.repo],
+    ...(data.overlays.workspace === undefined ? [] : ([["workspace", data.overlays.workspace]] as const)),
+    ...(data.overlays.worktree === undefined ? [] : ([["worktree", data.overlays.worktree]] as const)),
+  ];
+  const sites: ProjSite[] = [];
+  let effective: GenericAutonomyPolicyOverlay = canonicalizeAutonomyPolicy(
+    dropUndefinedKeys(dp.autonomy_policy) as PlainRecord,
+  );
+  const projectedTiers: ProjectedH2aOverlayTier[] = [];
+  const overlayDocs: PlainRecord[] = [];
+  const seenPaths = new Set<string>();
+
+  for (const [tier, tierInput] of chain) {
+    const tierPath = `input.overlays.${tier}`;
+    scanOverlayForTrackCrossLineage(tierInput as unknown as Plain, tierPath, sites);
+    tierInput.decisions.forEach((dec, i) => {
+      if (!allowedNodes.has(dec.nodeType)) {
+        sites.push({ code: LINEAGE_FORBIDDEN, path: `${tierPath}.decisions[${i}].nodeType`, expected: "be declared" });
+      }
+      if (dec.targetRecordId === undefined) return;
+      const status = readLedgerStatus(verdictLedger, dec.targetRecordId, `${tierPath}.decisions[${i}].targetRecordId`);
+      if (status.authoritativeTrackVerdict !== null) {
+        sites.push({
+          code: CROSS_LINEAGE, path: `${tierPath}.decisions[${i}].targetRecordId`,
+          expected: "never target or replace a recorded Track verdict",
+        });
+      }
+    });
+    effective = applyAutonomyTier(
+      doc, effective as unknown as PlainRecord, tierInput.policy as unknown as PlainRecord,
+      collectedStates, `${tierPath}.policy`, sites,
+    );
+    const projectedDecisions = Object.freeze(
+      [...tierInput.decisions].sort((a, b) => ordinalCompare(a.entityId, b.entityId)).map((dec) => {
+        const src: Readonly<Record<string, Plain>> = {
+          ...(dec.fields as unknown as Readonly<Record<string, Plain>>),
+          entityId: dec.entityId, nodeType: dec.nodeType,
+        };
+        const out: Record<string, Plain> = {};
+        for (const f of decl.projected_fields) if (Object.hasOwn(src, f)) out[f] = src[f]!;
+        return Object.freeze(out);
+      }),
+    );
+    const overlayDoc: PlainRecord = Object.freeze({
+      schema: "h2a.harness-overlay/v1", tier, precedence: "tighten-only",
+      harnessTemplateEnvelope: data.harnessTemplateEnvelope as unknown as Plain,
+      effectiveAutonomyPolicy: effective as unknown as Plain, decisions: projectedDecisions,
+    });
+    overlayDocs.push(overlayDoc);
+    const rawTpl = decl.relative_path_templates ? decl.relative_path_templates[tier] : decl.relative_path_template;
+    const relPath = substitutePathTemplate(
+      rawTpl, tierInput.pathVars ?? {}, ".h2a", true, `file_projections.${declKey}.relative_path_template`,
+    );
+    if (relPath === H2A_LINK_SIDECAR_PATH) {
+      refuse(PATH_ESCAPE, `file_projections.${declKey}`, "not collide with .h2a/engram-harness-link.json");
+    }
+    if (seenPaths.has(relPath)) refuse(PATH_ESCAPE, `file_projections.${declKey}`, "map tiers to distinct paths");
+    seenPaths.add(relPath);
+    const bytes = decl.format === "yaml"
+      ? ((s) => (s.endsWith("\n") ? s : `${s}\n`))(stringifyYaml(overlayDoc, { sortMapEntries: true }))
+      : `${canonicalBytes(overlayDoc)}\n`;
+    projectedTiers.push(Object.freeze({
+      tier, relativePath: relPath, bytes, contentSha256: sha256Of(bytes),
+      decisionCount: projectedDecisions.length, effectiveAutonomyPolicy: effective,
+    }));
+  }
+  screenDocWithD7(
+    { overlays: overlayDocs as unknown as JsonValue },
+    data.privacy, "h2a", "serializeH2aHarnessOverlay", sites,
+  );
+  if (sites.length > 0) throw new Refused<Code>(sites);
+  const linkEntries = Object.freeze(projectedTiers.map((t) => Object.freeze({
+    tier: t.tier, relativePath: t.relativePath, contentSha256: t.contentSha256, decisionCount: t.decisionCount,
+  })));
+  const linkFingerprint = jcsDigestOf({
+    harnessTemplateEnvelope: data.harnessTemplateEnvelope, overlays: linkEntries,
+  });
+  const linkSidecarBytes = `${canonicalBytes({
+    schema: "engram.h2a-harness-link-fingerprint/v1",
+    harnessTemplateEnvelope: data.harnessTemplateEnvelope, overlays: linkEntries, linkFingerprint,
+  })}\n`;
+  const fileMap: Record<string, string> = { [H2A_LINK_SIDECAR_PATH]: linkSidecarBytes };
+  const toWrite = projectedTiers.map((t) => {
+    fileMap[t.relativePath] = t.bytes;
+    return { relPath: t.relativePath as ConfinedPath, content: t.bytes, diagPath: `${t.tier}Overlay` };
+  });
+  toWrite.push({ relPath: H2A_LINK_SIDECAR_PATH, content: linkSidecarBytes, diagPath: "linkSidecarPath" });
+  if (writeToDisk) writeConfinedFiles(rootDir, toWrite);
+  return Object.freeze({
+    ok: true, overlays: Object.freeze(projectedTiers), effectiveAutonomyPolicy: effective,
+    linkSidecarPath: ".h2a/engram-harness-link.json", linkSidecarBytes, linkFingerprint,
+    files: Object.freeze(fileMap), wroteToDisk: writeToDisk,
+  });
+}
+
 export async function serializeH2aHarnessOverlay(_input: unknown): Promise<SerializeH2aHarnessOverlayResult> {
   return Object.freeze({ ok: false, diagnostics: Object.freeze([]) });
 }
