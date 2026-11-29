@@ -21,11 +21,18 @@ import {
   type Result,
   type SessionExtractionProposalBatch,
 } from "./session-front-contracts.js";
-import { isExactSemVer, TEMPLATE_ID_RE } from "./metamodel/validate-common.js";
+import {
+  isExactSemVer,
+  isValidPinShape,
+  isNonEmptyString,
+  TEMPLATE_ID_RE,
+  VALID_LINEAGES,
+} from "./metamodel/validate-common.js";
 import type { LineageRegistryStore } from "./lineage-registry/ports.js";
 import { canonicalBytes, parseCanonicalJsonObject } from "./ontology-guardian/canonical.js";
 import { stableForHash, toInternalDigest } from "./ontology-guardian/digests.js";
 import { NEUTRAL_MEMORY_ERROR_CODES } from "./mcp/memory/errors.js";
+import { isMetamodelDiagnosticCode } from "./metamodel/diagnostics.js";
 import { deepFreeze } from "./ontology-profile.js";
 import type { Extraction, NormalizedOntologyProfile } from "./types.js";
 import type { MetamodelTemplateDocument } from "./metamodel/types.js";
@@ -345,6 +352,91 @@ function checkBundle(
   } catch {
     return malformed();
   }
+}
+
+function checkEnvelope(value: unknown, extra: readonly string[] = []): void {
+  closed(value, [...pinKeys, ...extra]);
+  requireValue(typeof value.lineage === "string" && VALID_LINEAGES.has(value.lineage));
+  requireValue(typeof value.templateId === "string" && TEMPLATE_ID_RE.test(value.templateId));
+  requireValue(isExactSemVer(value.templateVersion));
+  assertDigest(value.templateDigestSha256, "templateDigestSha256");
+}
+
+function checkDiagnostic(value: unknown): void {
+  closed(value, ["code", "severity", "lineage", "subject", "path", "message"]);
+  requireValue(isMetamodelDiagnosticCode(value.code));
+  requireValue(value.severity === "error" || value.severity === "warning");
+  requireValue(
+    value.lineage === null || (typeof value.lineage === "string" && VALID_LINEAGES.has(value.lineage)),
+  );
+  requireValue([value.subject, value.path, value.message].every((field) => typeof field === "string"));
+}
+
+function checkMandate(value: unknown): void {
+  closed(
+    value,
+    ["mandateId", "instance", "role", "scope", "rights", "envelopeDigest", "signatures"],
+    ["expiresAt"],
+  );
+  requireValue([value.mandateId, value.instance, value.scope].every(isNonEmptyString));
+  const roles = ["PRINCIPAL", "EXECUTIF", "CONDUCTOR", "AGENTS", "CONTROL", "MANDATAIRE"];
+  requireValue(value.role === null || (typeof value.role === "string" && roles.includes(value.role)));
+  requireValue(Array.isArray(value.rights) && value.rights.every(isNonEmptyString));
+  assertDigest(value.envelopeDigest, "envelopeDigest");
+  if (Object.hasOwn(value, "expiresAt")) assertInstant(value.expiresAt, "expiresAt");
+  requireValue(Array.isArray(value.signatures) && value.signatures.length > 0);
+  for (const signature of value.signatures) {
+    closed(signature, ["by", "alg", "value"]);
+    requireValue(
+      isNonEmptyString(signature.by) && signature.alg === "ed25519" && isNonEmptyString(signature.value),
+    );
+  }
+}
+
+const registryDigests = ["presentationDigest", "rawSha256", "pinsDigest", "bundleDigest"];
+const registryFields = [
+  ...pinKeys,
+  ...registryDigests,
+  "metamodelVersion",
+  "mappingDigestSha256",
+  "parentPin",
+  "mappingPin",
+  "composedLineagePins",
+  "nodeTypeIds",
+  "locked",
+  "pinnedRawBytes",
+  "pinnedBundleJson",
+  "provenance",
+  "writerMandate",
+  "registeredAtIso",
+  "originTxId",
+  "templateEnvelope",
+  "document",
+];
+
+function checkRecord(record: Record<string, unknown>): void {
+  requireValue(
+    ["engram.metamodel/legacy-v0", "engram.metamodel/v1"].includes(record.metamodelVersion as string),
+  );
+  for (const key of registryDigests) assertDigest(record[key], key);
+  if (record.mappingDigestSha256 !== null)
+    assertDigest(record.mappingDigestSha256, "mappingDigestSha256");
+  for (const pin of [record.parentPin, record.mappingPin]) {
+    if (pin === null) continue;
+    requireValue(isValidPinShape(pin));
+  }
+  requireValue(Array.isArray(record.composedLineagePins));
+  for (const pin of record.composedLineagePins) {
+    checkEnvelope(pin, ["importAlias"]);
+    requireValue(isNonEmptyString(pin.importAlias));
+  }
+  requireValue(Array.isArray(record.nodeTypeIds) && record.nodeTypeIds.every(isNonEmptyString));
+  requireValue(typeof record.locked === "boolean" && typeof record.pinnedBundleJson === "string");
+  closed(record.provenance, ["sourceRepo", "sourcePath", "sourceRevision"]);
+  requireValue(Object.values(record.provenance).every(isNonEmptyString));
+  if (record.writerMandate !== null) checkMandate(record.writerMandate);
+  assertInstant(record.registeredAtIso, "registeredAtIso");
+  requireValue(isNonEmptyString(record.originTxId));
 }
 
 function shallowRecord(raw: unknown, read = (value: unknown) => value): Record<string, unknown> {
