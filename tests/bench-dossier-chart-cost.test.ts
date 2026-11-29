@@ -234,3 +234,61 @@ describe("BD-9 tree-03: partitioning, C_+ seat bounds and index-1 invariants", (
     ]);
   });
 });
+
+describe("BD-9 tree-04: N3 estimator pairing at records[1] and seat-driven decade bounds", () => {
+  it("enforces N3 weighted/unweighted pairing at records[1], 1e-12 tolerance, null-vs-0 and seat C_+ bounds", () => {
+    const okW = makeEstCostRec({ armId: "ok" }, {}, true);
+    const badW = makeEstCostRec({ armId: "bad" }, {}, true);
+    expect(extractCostFieldRecords(makeCostResults([
+      okW, { ...badW, f1: badW.f1! + 5e-13 },
+    ], { primaryEstimator: "weighted" }), "office.city").plottableArms[1]?.f1).toBe(badW.f1! + 5e-13);
+    for (const [patch, path] of [
+      [{ weighted: null }, "$.records[1].weighted"],
+      [{ precision: 0.1 }, "$.records[1].precision"],
+      [{ recall: 0.1 }, "$.records[1].recall"],
+      [{ f1: 0.1 }, "$.records[1].f1"],
+      [{ weighted: { ...badW.weighted!, f1: 0 }, f1: null }, "$.records[1].f1"],
+      [{ weighted: { ...badW.weighted!, f1: null }, f1: 0 }, "$.records[1].f1"],
+      [{ precisionInterval: UNWEIGHTED_IV }, "$.records[1].precisionInterval.estimator"],
+      [{ recallInterval: UNWEIGHTED_IV }, "$.records[1].recallInterval.estimator"],
+      [{ precisionInterval: { ...WEIGHTED_IV, method: "wilson_95_unweighted" } }, "$.records[1].precisionInterval"],
+      [{ precisionInterval: { ...WEIGHTED_IV, clustering: "independent_site" } }, "$.records[1].precisionInterval"],
+      [{ precisionInterval: { ...WEIGHTED_IV, valid: false } }, "$.records[1].precisionInterval"],
+      [{ precisionInterval: { ...WEIGHTED_IV, low: 0.1 } }, "$.records[1].precisionInterval"],
+      [{ recallInterval: { ...WEIGHTED_IV, high: 0.9 } }, "$.records[1].recallInterval"],
+    ] as [Partial<BenchResultRecord>, string][]) {
+      expect(catchCode(() => extractCostFieldRecords(
+        makeCostResults([okW, { ...badW, ...patch }], { primaryEstimator: "weighted" }), "office.city",
+      ))).toEqual(["F1CostChartError", "ESTIMATOR_MISMATCH", path]);
+    }
+    const okU = makeEstCostRec({ armId: "ok" }, {}, false);
+    const badU = makeEstCostRec({ armId: "bad" }, {}, false);
+    for (const [patch, path] of [
+      [{ precision: 0.1 }, "$.records[1].precision"],
+      [{ recall: 0.1 }, "$.records[1].recall"],
+      [{ f1: 0.1 }, "$.records[1].f1"],
+      [{ unweighted: { ...badU.unweighted, f1: 0 }, f1: null }, "$.records[1].f1"],
+      [{ unweighted: { ...badU.unweighted, f1: null }, f1: 0 }, "$.records[1].f1"],
+      [{ precisionInterval: WEIGHTED_IV }, "$.records[1].precisionInterval.estimator"],
+      [{ recallInterval: WEIGHTED_IV }, "$.records[1].recallInterval.estimator"],
+      [{ precisionInterval: { ...UNWEIGHTED_IV, method: "design_bootstrap_95" } }, "$.records[1].precisionInterval"],
+      [{ precisionInterval: { ...UNWEIGHTED_IV, low: 0.1 } }, "$.records[1].precisionInterval"],
+      [{ recallInterval: { ...UNWEIGHTED_IV, high: 0.9 } }, "$.records[1].recallInterval"],
+    ] as [Partial<BenchResultRecord>, string][]) {
+      expect(catchCode(() => extractCostFieldRecords(
+        makeCostResults([okU, { ...badU, ...patch }]), "office.city",
+      ))).toEqual(["F1CostChartError", "ESTIMATOR_MISMATCH", path]);
+    }
+    const seatMin = makeCostRecord({ armId: "sm", f1: 0.4 }, {
+      apiEquivalentTotal: 0, apiEquivalentPerItem: 0, seatStatus: "measured",
+      seatMethod: "weekly_burn_delta", seatUnknownReason: null, seatCostPerItem: 0.0002, seatSharePerItem: 0.0001,
+    });
+    const seatMax = makeCostRecord({ armId: "sx", f1: 0.7 }, {
+      apiEquivalentPerItem: 0.02, seatStatus: "estimated", seatMethod: "api_cost_proportional",
+      seatUnknownReason: null, seatCostPerItem: 2.5,
+    });
+    expect(computeF1CostBounds([seatMin, seatMax])).toEqual({
+      logXMin: -4.15, logXMax: 1.15, yMin: 0.37, yMax: 0.73, hasPositiveCosts: true,
+    });
+  });
+});
