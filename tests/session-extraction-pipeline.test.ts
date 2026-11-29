@@ -59,3 +59,58 @@ it("a project candidate never enters accepted_current without a Track control ve
     }
   }
 });
+
+it("rejects missing, undefined and unknown verdicts, surplus fields and unreadable objects", () => {
+  const base = {
+    verdictAuthority: "track",
+    proposalDisposition: "stays-proposed",
+  };
+  const revoked = Proxy.revocable({}, {});
+  revoked.revoke();
+  for (const value of [
+    base,
+    {
+      ...base,
+      verdict: undefined,
+    },
+    {
+      ...base,
+      verdict: "unknown",
+    },
+    {
+      ...base,
+      verdict: null,
+      state: "accepted_current",
+    },
+    revoked.proxy,
+    {
+      ...base,
+      get verdict() {
+        throw new Error("unreadable");
+      },
+    },
+  ]) {
+    expect(projectTrackReview(value)).toStrictEqual(invalidVerdict);
+  }
+  const reads: PropertyKey[] = [];
+  const control = new Proxy(
+    {
+      ...base,
+      verdict: null,
+    },
+    {
+      getOwnPropertyDescriptor(target, key) {
+        reads.push(key);
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    },
+  );
+  expect(projectTrackReview(control)).toStrictEqual({
+    ok: true,
+    value: {
+      reviewStatus: "proposed",
+      substrateState: "pending",
+    },
+  });
+  expect(reads).toStrictEqual(["verdictAuthority", "proposalDisposition", "verdict"]);
+});
