@@ -1470,6 +1470,80 @@ function collectApValidationSites(
     }));
 }
 
+function applyAutonomyTier(
+  masterDoc: PlainRecord,
+  parentPolicy: PlainRecord,
+  tierPolicy: PlainRecord,
+  collectedStates: ReadonlySet<string>,
+  tierPolicyPath: string,
+  sites: ProjSite[],
+): GenericAutonomyPolicyOverlay {
+  const cleanTier = dropUndefinedKeys(tierPolicy) as PlainRecord;
+  const merged = dropUndefinedKeys({ ...parentPolicy, ...cleanTier }) as PlainRecord;
+  const masterDp = masterDoc.domain_policies as PlainRecord;
+  const parentDoc: PlainRecord = { ...masterDoc, domain_policies: { ...masterDp, autonomy_policy: parentPolicy } };
+  const candDp: PlainRecord = { ...masterDp, autonomy_policy: merged };
+  const candDoc: PlainRecord = { ...masterDoc, domain_policies: candDp };
+  const before = sites.length;
+  const fwd = classifyV1Compatibility(parentDoc, candDoc);
+  for (const r of fwd.refusals) {
+    sites.push({
+      code: isApPath(r.path) ? CROSS_LINEAGE : r.code,
+      path: remapPolicyPath(tierPolicyPath, r.path),
+      expected: `satisfy Metamodel v1 autonomy_policy (${r.message})`,
+    });
+  }
+  if (sites.length === before) {
+    const rev = classifyV1Compatibility(candDoc, parentDoc);
+    const revNonBreaking = new Set(rev.deltas.filter((d) => d.kind === "non-breaking").map((d) => d.path));
+    for (const d of fwd.deltas) {
+      if (!isApPath(d.path)) continue;
+      const addsNewCap =
+        d.before === undefined &&
+        (d.path === `${AP_PREFIX}.max_autonomous_create_level` || d.path === `${AP_PREFIX}.overlay_precedence`);
+      if (d.kind === "non-breaking" || (!revNonBreaking.has(d.path) && !addsNewCap)) {
+        sites.push({
+          code: CROSS_LINEAGE,
+          path: remapPolicyPath(tierPolicyPath, d.path),
+          expected: `tighten or preserve parent autonomy_policy (${d.code})`,
+        });
+      }
+    }
+  }
+  if (sites.length === before) {
+    sites.push(...collectApValidationSites(candDp, collectedStates, tierPolicyPath, CROSS_LINEAGE));
+  }
+  return canonicalizeAutonomyPolicy(merged);
+}
+
+type AdmittedH2aOverlayInput = Admitted<"h2a-overlay-input", {
+  readonly rootDir: SafeRootDir;
+  readonly registry: RegistryPort;
+  readonly verdictLedger: LedgerPort;
+  readonly data: Omit<SerializeH2aHarnessOverlayInput, "registry" | "verdictLedger">;
+  readonly writeToDisk: boolean;
+}>;
+
+function admitH2aOverlayInput(raw: unknown): Entered<AdmittedH2aOverlayInput, MetamodelDiagnostic> {
+  return enterProj("input", () => {
+    const { data, apart } = readRecord(raw, "input", ["registry", "verdictLedger"], reading("input"));
+    const settled = admitData<Omit<SerializeH2aHarnessOverlayInput, "registry" | "verdictLedger">, Code>(
+      H2A_OVERLAY_DATA_SPEC, data, "input", SYNTAX,
+    );
+    if (settled.overlays.worktree !== undefined && settled.overlays.workspace === undefined) {
+      refuse(CROSS_LINEAGE, "input.overlays.workspace", "be stated whenever worktree overlay is present");
+    }
+    const { registry, verdictLedger } = captureProjectionPorts(apart);
+    return Object.freeze({
+      rootDir: admitRootDir(settled.targetRootDir, "input.targetRootDir"),
+      registry,
+      verdictLedger,
+      data: settled,
+      writeToDisk: settled.writeToDisk ?? true,
+    }) as AdmittedH2aOverlayInput;
+  }, "h2a");
+}
+
 export async function serializeH2aHarnessOverlay(_input: unknown): Promise<SerializeH2aHarnessOverlayResult> {
   return Object.freeze({ ok: false, diagnostics: Object.freeze([]) });
 }
