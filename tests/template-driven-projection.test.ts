@@ -9,7 +9,7 @@ import {
   createConfidentialityDenyListV1,
   hashConfidentialTermV1,
   PII_CATEGORY_RULES_V1,
-} from "../engram-memory/dist/privacy/deny-list.js";
+} from "../src/metamodel/validate-privacy.js";
 import {
   OWNER_VISIBLE_FIELD_NAMES,
   serializeH2aHarnessOverlay,
