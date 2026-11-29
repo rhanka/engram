@@ -1579,6 +1579,109 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     if (!ghostBase.ok) expect(diagSites(ghostBase)).toEqual(["MM_COMPOSE_TARGET_NOT_REGISTERED@input.baseTemplateRef"]);
   });
 
+  it("matches Track track-owner-table-policy/v1 exactly and screens snapshots with owner-table and D7", async () => {
+    expect([...OWNER_VISIBLE_FIELD_NAMES].sort()).toEqual(["facts", "nextAction", "ownerRequest", "ownerSummary"]);
+    const store = await openTestRegistry();
+    const v1Doc = makeTrackTemplateV1();
+    const v1Digest = await registerDoc(store, v1Doc, "tx-ot");
+    const ref: TrackTemplateRef = {
+      lineage: "track", templateId: v1Doc.id, templateVersion: v1Doc.version, templateDigestSha256: v1Digest,
+    };
+    const ledger = createVerdictLedger({ clock: { now: () => NOW } });
+    acceptInLedger(ledger, "p-b", ref, "vp-1");
+    acceptInLedger(ledger, "p-e", ref, "vp-2");
+    acceptInLedger(ledger, "p-ent", ref, "vp-3");
+    acceptInLedger(ledger, "p-row", ref, "vp-4");
+    acceptInLedger(ledger, "p-sum", ref, "vp-5");
+
+    const policy = {
+      salt: "s",
+      privateTermHashes: [
+        sha256HexRaw("s:helios"),
+        sha256HexRaw("scobalt"),
+        `alt:${sha256HexRaw("alt:orion")}`,
+        { salt: "obj", hash: sha256HexRaw("obj:vega") },
+        { hash: sha256HexRaw("s:altair") },
+      ],
+    };
+    const unsaltedPolicy = { privateTermHashes: [sha256HexRaw("polaris"), { hash: sha256HexRaw("sirius") }] };
+    const emptySaltPolicy = { salt: "", privateTermHashes: [sha256HexRaw("helios")] };
+    const entryEmptySaltPolicy = { salt: "top", privateTermHashes: [{ salt: "", hash: sha256HexRaw("helios") }] };
+    const spaceSaltPolicy = { privateTermHashes: [` :${sha256HexRaw(" :helios")}`] };
+    // M5' & N04: build the banned stems from byte arrays so no source line spells them in clear.
+    const stem1 = Buffer.from([0x68, 0x6f, 0x6e, 0x6e, 0xc3, 0xaa, 0x74]).toString("utf8");
+    const stem2 = Buffer.from([0x68, 0x6f, 0x6e, 0x6e, 0x65, 0x74]).toString("utf8");
+    const stem3 = Buffer.from([0x68, 0x6f, 0x6e, 0x65, 0x73, 0x74, 0x6c, 0x79]).toString("utf8");
+    const stemNfd = Buffer.from([0x68, 0x6f, 0x6e, 0x6e, 0x65, 0xcc, 0x81, 0x74]).toString("utf8");
+    const boundRec: LiveRegistryTrackRecord = {
+      recordId: "p-b", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      domain: "project", templateRef: ref, kind: "event", streamSeq: 1,
+      event: {
+        id: ULID_1, type: "workspace.ontology-bound", aggregate: "workspace", aggregateId: ULID_1,
+        at: NOW, by: "human:lead", payload: { profile: { ...ref } },
+      },
+    };
+    const runWith = async (
+      payload: Record<string, unknown>,
+      otPolicy: unknown,
+      extraRecs: readonly LiveRegistryTrackRecord[] = [],
+      projectionId = "state_slice",
+    ) => {
+      const dir = makeTempRepo();
+      writeOntologyYaml(dir, ref);
+      const res = await serializeProjectPrSlice({
+        targetRootDir: dir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+        derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/ot", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+        mandateId: "m-ot", templateRef: ref, projectionId, ownerTablePolicy: otPolicy,
+        records: [
+          boundRec,
+          {
+            recordId: "p-e", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+            domain: "project", templateRef: ref, kind: "event", streamSeq: 2,
+            event: {
+              id: ULID_2, type: "item.created", aggregate: "item", aggregateId: ULID_2,
+              at: NOW, by: "human:lead", payload: payload as Record<string, never>,
+            },
+          },
+          ...extraRecs,
+        ],
+      });
+      return { res, hasTrack: existsSync(join(dir, ".track")) };
+    };
+
+    const violations: ReadonlyArray<readonly [string, Record<string, unknown>, unknown, string]> = [
+      [
+        "sha256 colon digest",
+        { ownerSummary: `Hash sha256:${"a".repeat(16)}` },
+        policy,
+        "events[1].payload.ownerSummary",
+      ],
+      [
+        "sha256 equals digest",
+        { ownerSummary: `Hash sha256=${"b".repeat(16)}` },
+        policy,
+        "events[1].payload.ownerSummary",
+      ],
+      ["ULID", { ownerRequest: `Linked to ${ULID_1}` }, policy, "events[1].payload.ownerRequest"],
+      ["commit hash", { nextAction: "Check revision a1b2c3d" }, policy, "events[1].payload.nextAction"],
+      ["jargon aggregateId", { facts: "Inspect aggregateId value" }, policy, "events[1].payload.facts"],
+      ["jargon tmux", { facts: "Restart tmux pane" }, policy, "events[1].payload.facts"],
+      ["jargon claude:", { facts: "Run claude:opus now" }, policy, "events[1].payload.facts"],
+      // m-1: WP token check applies to facts and nextAction (as Track's Fait / A faire columns).
+      ["WP internal token in facts", { facts: "Finish WP-12 today" }, policy, "events[1].payload.facts"],
+      ["WP internal token in nextAction", { nextAction: "Close WP-7 now" }, policy, "events[1].payload.nextAction"],
+      ["private path /home", { facts: "See /home/alice/secret.txt" }, policy, "events[1].payload.facts"],
+      ["private path /Users", { facts: "See /Users/alice/secret.txt" }, policy, "events[1].payload.facts"],
+      ["private path /var/folders", { facts: "See /var/folders/x/y" }, policy, "events[1].payload.facts"],
+    ];
+    for (const [label, payload, otPol, expPath] of violations) {
+      const { res, hasTrack } = await runWith(payload, otPol);
+      expect(res.ok, label).toBe(false);
+      if (!res.ok) expect(diagSites(res), label).toEqual([`MM_PRIVACY_DENYLIST_VIOLATION@${expPath}`]);
+      expect(hasTrack, label).toBe(false);
+    }
+  });
+
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
     const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
     const cfg = ts.readConfigFile(join(repoRoot, "tsconfig.json"), ts.sys.readFile);
