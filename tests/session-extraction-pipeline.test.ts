@@ -1774,3 +1774,124 @@ it("refuses conflicting relation attributes before recording the merged extracti
     '"values":["{\\"weight\\":1}","{\\"weight\\":2}"]}]';
   expect(await run([conflicting, next])).toStrictEqual(failure("DIGEST_CONFLICT", message));
 });
+
+it("checks endpoints, in/out cardinality and state axes after merging", async () => {
+  const node_types = {
+    item: {
+      attributes: { stage: { kind: "string" as const } },
+      state_machines: {
+        stage: {
+          states: ["open", "closed"],
+          initial_state: "open",
+          transitions: [
+            {
+              from: ["open"],
+              to: ["closed"],
+            },
+          ],
+        },
+      },
+    },
+    other: { definition: "Other" },
+  };
+  const follows = {
+    source_types: ["item"],
+    target_types: ["item"],
+    cardinality: {
+      in: {
+        min: 0,
+        max: 1,
+      },
+      out: {
+        min: 0,
+        max: 1,
+      },
+    },
+  };
+  const run = await modelFixture({
+    ...template,
+    node_types,
+    relation_types: { follows },
+  });
+  const edge = {
+    relationTypeId: "follows",
+    targetRef: "next",
+  };
+  const next = {
+    ...item,
+    attributes: {},
+    localCandidateKey: "next",
+  };
+  const first = {
+    ...item,
+    attributes: {},
+    candidateRelations: [edge],
+  };
+  const third = {
+    ...next,
+    localCandidateKey: "third",
+  };
+  expect(await run([first, next])).toStrictEqual(reachedRecorder);
+  expect(
+    await run([
+      {
+        ...first,
+        candidateEntityTypeId: "other",
+      },
+      next,
+    ]),
+  ).toStrictEqual(badCandidate);
+  expect(
+    await run([
+      first,
+      {
+        ...next,
+        candidateEntityTypeId: "other",
+      },
+    ]),
+  ).toStrictEqual(badCandidate);
+  expect(
+    await run([
+      first,
+      next,
+      {
+        ...third,
+        candidateRelations: [edge],
+      },
+    ]),
+  ).toStrictEqual(badCandidate);
+  expect(
+    await run([
+      {
+        ...first,
+        candidateRelations: [
+          edge,
+          {
+            ...edge,
+            targetRef: "third",
+          },
+        ],
+      },
+      next,
+      third,
+    ]),
+  ).toStrictEqual(badCandidate);
+  expect(
+    await run([
+      {
+        ...first,
+        attributes: { stage: "open" },
+      },
+      next,
+    ]),
+  ).toStrictEqual(reachedRecorder);
+  expect(
+    await run([
+      {
+        ...first,
+        attributes: { stage: "other" },
+      },
+      next,
+    ]),
+  ).toStrictEqual(badCandidate);
+});
