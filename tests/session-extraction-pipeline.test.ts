@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { expect, it } from "vitest";
 import { projectTrackReview } from "../src/extraction-batch.js";
@@ -947,5 +948,142 @@ it("refuses a front receipt that promotes a project or substitutes a domain", as
         recordExtraction,
       }),
     ).toStrictEqual(failure("INVALID_SCHEMA", "Invalid session extraction receipt."));
+  }
+});
+
+it("routes a harness template to h2a and merges repeated relations with the committed citations", async () => {
+  const { resolveTemplateVersion } = await registerTemplate("h2a");
+  const harness = bundleProfile(
+    canonicalBytes({
+      ...template,
+      lineage: "h2a",
+    }),
+    {},
+  );
+  if (!harness.ok) throw Error("Invalid harness fixture");
+  const ref = {
+    ...pin,
+    lineage: "h2a",
+    templateDigestSha256: fromInternalDigest(harness.bundle.profileHash),
+  } as const;
+  const input = {
+    ...slice,
+    activeTemplateBundles: [
+      {
+        domain: "harness",
+        templateRef: ref,
+        profileBundleJson: canonicalBytes(harness.bundle),
+      },
+    ],
+  } satisfies SessionExtractionSliceInput;
+  const relation = {
+    relationTypeId: "follows",
+    targetRef: "next",
+  };
+  const base = {
+    ...item,
+    domain: "harness",
+    templateRef: ref,
+  } as const;
+  const batch = {
+    ...batchFor("specialized-model"),
+    candidates: [
+      {
+        ...base,
+        candidateRelations: [relation, relation],
+      },
+      {
+        ...base,
+        localCandidateKey: "next",
+      },
+    ],
+  };
+  const { ports, writes } = capture("specialized-model", batch);
+  const result = await runSessionExtraction(input, {
+    ...ports,
+    resolveTemplateVersion,
+  });
+  const citations = [rawEvents[0]!.citation, rawEvents[1]!.citation];
+  const candidates = [
+    {
+      ...base,
+      candidateRelations: [relation],
+      citations,
+    },
+    {
+      ...base,
+      localCandidateKey: "next",
+      citations,
+    },
+  ];
+  expect(result).toStrictEqual({
+    ok: true,
+    value: {
+      status: "committed",
+      batchCursor: "1",
+      outcomes: [
+        {
+          localCandidateKey: "first",
+          candidateId: "candidate_al74fydvgvgu57ew6spsm2pwq4jft2ty7yu56eya7ehfb5wz2bsa",
+          domain: "harness",
+          reviewStatus: "proposed",
+          verdictAuthority: "h2a",
+          recordDigest: "sha256:02ffc2e075354d4efc96f49f2669f6871259ea78fe29df1300f90e50f6d9d064",
+        },
+        {
+          localCandidateKey: "next",
+          candidateId: "candidate_cnnyvup3lwcmuacdrjcn2y2ilt7k3mwsmtpam7ppvdeqm3gakw6a",
+          domain: "harness",
+          reviewStatus: "proposed",
+          verdictAuthority: "h2a",
+          recordDigest: "sha256:135b8ad1fb5d84ca00438a44dd63485cfeadb2d264de067defa8c9066cc055bc",
+        },
+      ],
+      d7BlockedKeys: [],
+      sourceDispositions: {
+        a: "proposed",
+        b: "proposed",
+        c: "empty_verified",
+        d: "empty_verified",
+      },
+      transactionReceiptDigest:
+        "sha256:caa321534730622a4867eaa89d2dcc68faa8c7960506c457bc0a9a55a098b962",
+    },
+  });
+  expect(writes).toStrictEqual([
+    {
+      ...batch,
+      candidates,
+    },
+  ]);
+});
+
+const absent = Symbol("absent");
+const fourForms = [absent, null, undefined, "unknown"] as const;
+const badInput = failure("INVALID_SCHEMA", "Invalid session extraction input.");
+const badReply = failure("INVALID_SCHEMA", "Invalid extraction port result.");
+const badReceipt = failure("INVALID_SCHEMA", "Invalid session extraction receipt.");
+const badCandidate = failure("INVALID_SCHEMA", "Candidate does not fit its registered template.");
+const reachedRecorder = failure("CANCELLED", "Reached recorder.");
+
+/** Change exactly one wire field, retaining explicit undefined separately from omission. */
+function change<T>(fixture: T, path: string, value: unknown): T {
+  const [key, ...rest] = path.split(".");
+  const copy = Array.isArray(fixture) ? [...fixture] : { ...fixture };
+  if (rest.length) copy[key!] = change(copy[key!], rest.join("."), value);
+  else if (value === absent) delete copy[key!];
+  else copy[key!] = value;
+  return copy as T;
+}
+
+it("requires Track authority and a disposition on every control", () => {
+  const proposed = {
+    verdictAuthority: "track",
+    proposalDisposition: "stays-proposed",
+    verdict: null,
+  };
+  for (const field of ["verdictAuthority", "proposalDisposition"]) {
+    for (const value of fourForms)
+      expect(projectTrackReview(change(proposed, field, value))).toStrictEqual(invalidVerdict);
   }
 });
