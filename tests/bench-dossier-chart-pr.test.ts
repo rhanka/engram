@@ -14,6 +14,7 @@ import {
   collectProviderSwatches, collectShapeAndStateSwatches, wrapLegendLine,
 } from "../src/bench-dossier/chart-pr-swatches.js";
 import { renderPrLegend } from "../src/bench-dossier/chart-pr-legend.js";
+import { armLayerRank, buildPrCopy } from "../src/bench-dossier/chart-pr-copy.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
   try { fn(); } catch (err) {
@@ -584,5 +585,45 @@ describe("BD-8 tree-10..11: legend layout, empty/narrow row guards and symmetric
     }).legendNotes).toEqual([
       "Estimator: Unweighted sample · Partition: eval", "No numeric primary records in viewport.",
     ]);
+  });
+});
+
+describe("BD-8 tree-12: bilingual copy builder and deterministic marker z-order", () => {
+  it("builds EN/FR copy with estimator, partition, goldenLabel, viewport and ranks marker layers", () => {
+    const en = buildPrCopy({
+      fieldDisplay: "office municipality", estimator: "weighted", partition: "eval", goldenLabel: "pass1",
+      campaignId: "lotb", bounds: { xMin: 0.2, xMax: 0.8, yMin: 0.3, yMax: 0.9, explicit: true },
+      customTitle: null, language: "en", plottedCount: 5, nullCount: 1, outCount: 2,
+    });
+    expect(en).toEqual({
+      estimatorLabel: "Horvitz–Thompson weighted", partitionTag: "eval [pass1]",
+      title: "office municipality — Precision vs Recall",
+      subtitle: "Horvitz–Thompson weighted · eval [pass1] · lotb · R[0.2, 0.8] P[0.3, 0.9]",
+      xTitle: "Recall (Horvitz–Thompson weighted · eval [pass1])",
+      yTitle: "Precision (Horvitz–Thompson weighted)",
+      description: "office municipality — Precision vs Recall (Horvitz–Thompson weighted, eval [pass1]):"
+        + " 5 plotted, 1 null, 2 out of viewport.",
+    });
+    const fr = buildPrCopy({
+      fieldDisplay: "municipalité", estimator: "unweighted", partition: "sealed",
+      campaignId: "lotb", bounds: { xMin: -0.02, xMax: 1.02, yMin: -0.02, yMax: 1.02, explicit: false },
+      customTitle: "Titre perso", language: "fr", plottedCount: 3, nullCount: 0, outCount: 0,
+    });
+    expect(fr).toEqual({
+      estimatorLabel: "Échantillon non pondéré", partitionTag: "sealed", title: "Titre perso",
+      subtitle: "Échantillon non pondéré · sealed · lotb",
+      xTitle: "Rappel (Échantillon non pondéré · sealed)", yTitle: "Précision (Échantillon non pondéré)",
+      description: "Titre perso (Échantillon non pondéré, sealed) : 3 tracés, 0 nuls, 0 hors cadre.",
+    });
+    const mk = (over: Partial<BenchResultRecord>) => ({
+      record: makePrRecord(over), recall: 0.4, precision: 0.5, f1: 0.44, x: 10, y: 20,
+      color: "#111", shape: "circle" as const, state: "api_filled" as const, effort: "low" as const,
+    });
+    expect([
+      armLayerRank(mk({ incomplete: true, isHighlighted: true })),
+      armLayerRank(mk({ incomplete: false, isHighlighted: false, isCascade: false })),
+      armLayerRank(mk({ incomplete: false, isHighlighted: false, isCascade: true })),
+      armLayerRank(mk({ incomplete: false, isHighlighted: true, isCascade: false })),
+    ]).toEqual([0, 1, 2, 3]);
   });
 });
