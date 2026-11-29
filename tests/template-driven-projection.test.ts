@@ -3797,6 +3797,85 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
       expect(r.ok).toBe(false);
       if (!r.ok) expect(diagSites(r)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@input.writeToDisk"]);
     }
+
+    // m9 & m-5: 4-form H2A projectionId, writeToDisk, overlays.workspace, and policy optional fields.
+    const hDir = makeTempRepo();
+    const hBase = {
+      targetRootDir: hDir, registry: store, verdictLedger: ledger, harnessTemplateEnvelope: h2aRef,
+      overlays: { repo: { policy: { actor_classes: ["human"] }, decisions: [] } },
+    };
+    const expHFsPolicy: GenericAutonomyPolicyOverlay = {
+      actor_classes: ["human"],
+      autonomous_stage_ceiling_by_level: { story: "in-implementation", task: "verified" },
+      mandated_act_operations: ["register-template"],
+      mandated_act_proof_sources: ["ed25519-envelope", "signed-receipt"],
+      max_autonomous_create_level: "epic",
+      max_autonomous_create_rank: 3,
+      overlay_precedence: "tighten-only",
+      own_act_human_operations: ["accept-release"],
+    };
+    const expHFsBytes = `${jcs({
+      schema: "h2a.harness-overlay/v1", tier: "repo", precedence: "tighten-only",
+      harnessTemplateEnvelope: h2aRef, effectiveAutonomyPolicy: expHFsPolicy, decisions: [],
+    })}\n`;
+    const expHFsEntries = [{
+      tier: "repo", relativePath: ".h2a/overlays/repo/harness-overlay.json",
+      contentSha256: sha256(expHFsBytes), decisionCount: 0,
+    }];
+    const expHFsFp = sha256(jcs({ harnessTemplateEnvelope: h2aRef, overlays: expHFsEntries }));
+    const expHFsLink = `${jcs({
+      schema: "engram.h2a-harness-link-fingerprint/v1", harnessTemplateEnvelope: h2aRef,
+      overlays: expHFsEntries, linkFingerprint: expHFsFp,
+    })}\n`;
+    const expHFsRes = {
+      ok: true,
+      overlays: [{
+        tier: "repo", relativePath: ".h2a/overlays/repo/harness-overlay.json",
+        bytes: expHFsBytes, contentSha256: sha256(expHFsBytes),
+        decisionCount: 0, effectiveAutonomyPolicy: expHFsPolicy,
+      }],
+      effectiveAutonomyPolicy: expHFsPolicy,
+      linkSidecarPath: ".h2a/engram-harness-link.json",
+      linkSidecarBytes: expHFsLink,
+      linkFingerprint: expHFsFp,
+      files: {
+        ".h2a/overlays/repo/harness-overlay.json": expHFsBytes,
+        ".h2a/engram-harness-link.json": expHFsLink,
+      },
+      wroteToDisk: false,
+    };
+    const rHProjAbs = await serializeH2aHarnessOverlay({ ...hBase, writeToDisk: false });
+    expect(rHProjAbs).toEqual(expHFsRes);
+    const rHProjUnd = await serializeH2aHarnessOverlay({ ...hBase, projectionId: undefined, writeToDisk: false });
+    expect(rHProjUnd).toEqual(expHFsRes);
+    const rHProjNull = await serializeH2aHarnessOverlay({ ...hBase, projectionId: null, writeToDisk: false });
+    expect(rHProjNull.ok).toBe(false);
+    if (!rHProjNull.ok) expect(diagSites(rHProjNull)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@input.projectionId"]);
+    const rHProjUnk = await serializeH2aHarnessOverlay({ ...hBase, projectionId: "unknown", writeToDisk: false });
+    expect(rHProjUnk.ok).toBe(false);
+    if (!rHProjUnk.ok) {
+      expect(diagSites(rHProjUnk)).toEqual(["MM_FILE_SHAPE_LINEAGE_FORBIDDEN@template.file_projections.unknown"]);
+    }
+    for (const badWs of [null, "unknown"]) {
+      const r = await serializeH2aHarnessOverlay({
+        ...hBase, overlays: { ...hBase.overlays, workspace: badWs }, writeToDisk: false,
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(diagSites(r)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@input.overlays.workspace"]);
+    }
+    for (const badPrec of [null, "unknown"]) {
+      const r = await serializeH2aHarnessOverlay({
+        ...hBase,
+        overlays: { repo: { policy: { overlay_precedence: badPrec }, decisions: [] } },
+        writeToDisk: false,
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(diagSites(r)).toEqual([
+          "MM_OVERLAY_CROSS_LINEAGE_MUTATION_FORBIDDEN@input.overlays.repo.policy.overlay_precedence",
+        ]);
+      }
+    }
   });
 
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
