@@ -13,6 +13,8 @@ import { parseF1CostInput } from "../src/bench-dossier/chart-cost-input.js";
 import {
   buildLogCostTicks, createCostCoordinateMappers, renderCostAxes,
 } from "../src/bench-dossier/chart-cost-axes.js";
+import { renderCostEffortSeries, renderSeatApiLinks } from "../src/bench-dossier/chart-cost-series.js";
+import type { PlottedCostArm } from "../src/bench-dossier/chart-cost-types.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
   try { fn(); } catch (err) {
@@ -379,5 +381,101 @@ describe("BD-9 tree-06: log10 mappers and 1-2-5 decade ticks", () => {
     expect(buildLogCostTicks(-0.15, 1.15).map((t) => [t.value, t.label])).toEqual([
       [1, "1"], [2, "2"], [5, "5"], [10, "10"],
     ]);
+  });
+});
+
+describe("BD-9 tree-07: renderCostAxes, horizontal seat->API links and effort series", () => {
+  it("renders widened/escaped axes, horizontal seat->API links and separate API/seat effort paths", () => {
+    const axesSvg = renderCostAxes({
+      bounds: { logXMin: -2, logXMax: -1, yMin: 0.2, yMax: 0.8, hasPositiveCosts: true },
+      layout: { ml: 78, mt: 58, baseIw: 1000, baseIh: 500, baseMr: 30 },
+      plotHeight: 600, totalWidth: 1600, xTicks: buildLogCostTicks(-2, -1),
+      title: "T <1>", subtitle: "S & 2", xTitle: "Cost <CAD>", yTitle: "F1 <A&B>",
+    });
+    expect(axesSvg).toBe(
+      '<text x="800" y="24" font-size="16" font-weight="700" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">T &lt;1&gt;</text>'
+      + '<text x="800" y="44" font-size="12" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">S &amp; 2</text>'
+      + '<line x1="78" y1="58" x2="78" y2="658" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="78" y="676" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.01</text>'
+      + '<line x1="379.03" y1="58" x2="379.03" y2="658" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="379.03" y="676" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.02</text>'
+      + '<line x1="776.97" y1="58" x2="776.97" y2="658" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="776.97" y="676" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.05</text>'
+      + '<line x1="1078" y1="58" x2="1078" y2="658" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="1078" y="676" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.1</text>'
+      + '<line x1="78" y1="658" x2="1078" y2="658" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="70" y="662" font-size="11" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.2</text>'
+      + '<line x1="78" y1="558" x2="1078" y2="558" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="70" y="562" font-size="11" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.3</text>'
+      + '<line x1="78" y1="458" x2="1078" y2="458" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="70" y="462" font-size="11" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.4</text>'
+      + '<line x1="78" y1="358" x2="1078" y2="358" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="70" y="362" font-size="11" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.5</text>'
+      + '<line x1="78" y1="258" x2="1078" y2="258" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="70" y="262" font-size="11" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.6</text>'
+      + '<line x1="78" y1="158" x2="1078" y2="158" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="70" y="162" font-size="11" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.7</text>'
+      + '<line x1="78" y1="58" x2="1078" y2="58" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="70" y="62" font-size="11" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.8</text>'
+      + '<rect x="78" y="58" width="1000" height="600" fill="none"'
+      + ' stroke="var(--st-semantic-border-strong, #94a3b8)" stroke-width="1"/>'
+      + '<text x="578" y="702" font-size="13" font-weight="700" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Cost &lt;CAD&gt;</text>'
+      + '<text x="20" y="358" font-size="13" font-weight="700" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)" transform="rotate(-90 20 358)">F1 &lt;A&amp;B&gt;</text>',
+    );
+    const mkArm = (
+      id: string, provider: string, model: string, effort: PlottedCostArm["effort"],
+      apiX: number | null, seatX: number | null, y: number, color: string,
+      over: Partial<BenchResultRecord> = {},
+    ): PlottedCostArm => ({
+      record: makeCostRecord({ armId: id, provider, model, effort, ...over }),
+      f1: 0.5, apiCost: apiX ? 0.01 : null, seatCost: seatX ? 0.005 : null,
+      anchor: apiX !== null ? "api" : "seat", apiX, seatX, x: apiX ?? seatX!, y,
+      color, shape: "circle", apiState: apiX ? "api_filled" : null, seatState: seatX ? "seat_measured_hollow" : null,
+      effort,
+    });
+    const arms: PlottedCostArm[] = [
+      mkArm("z1", "zai", "zai-glm-5-3-high", "high", 500, 300, 200, "c&1"),
+      mkArm("z2", "Zhipu", "zai-glm-5-3-low", "low", 400, 200, 300, "c&1"),
+      mkArm("eq", "OpenAI", "gpt-6-astra", "medium", 600, 600, 250, "c2"),
+      mkArm("inc", "zai", "zai-glm-5-3-max", "max", 550, 350, 150, "c&1", { incomplete: true }),
+      mkArm("cas", "Cascades", "cp", "cascade", 700, null, 180, "c3", { isCascade: true }),
+    ];
+    expect(renderSeatApiLinks(arms)).toEqual({
+      linkPathsXml:
+        '<path d="M300 200 L500 200" fill="none" stroke="c&amp;1" stroke-width="1.5" opacity="0.75"/>'
+        + '<path d="M200 300 L400 300" fill="none" stroke="c&amp;1" stroke-width="1.5" opacity="0.75"/>'
+        + '<path d="M350 150 L550 150" fill="none" stroke="c&amp;1" stroke-width="1.5" opacity="0.75"/>',
+      linkSegments: [
+        { x1: 300, y1: 200, x2: 500, y2: 200 },
+        { x1: 200, y1: 300, x2: 400, y2: 300 },
+        { x1: 350, y1: 150, x2: 550, y2: 150 },
+      ],
+    });
+    expect(renderCostEffortSeries(arms)).toEqual({
+      effortPathsXml:
+        '<path d="M400 300 L500 200" fill="none" stroke="c&amp;1" stroke-width="1.3" stroke-dasharray="4 2"'
+        + ' opacity="0.8"/>'
+        + '<path d="M200 300 L300 200" fill="none" stroke="c&amp;1" stroke-width="1.3" stroke-dasharray="4 2"'
+        + ' opacity="0.8"/>',
+      effortSegments: [
+        { x1: 400, y1: 300, x2: 500, y2: 200 },
+        { x1: 200, y1: 300, x2: 300, y2: 200 },
+      ],
+    });
   });
 });
