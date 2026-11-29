@@ -439,3 +439,136 @@ export const TRACK_REF_SPEC = recSpec<
   templateVersion: req(SEMVER_SPEC, "MM_VERSION_NOT_EXACT_SEMVER"),
   templateDigestSha256: req(SHA256_SPEC, "MM_DIGEST_MISMATCH"),
 });
+
+// --- Verdict ledger contract and implementation ---
+
+function readNow(clock: ClockPort): Instant {
+  let answered: unknown;
+  try {
+    answered = clock.now();
+  } catch {
+    return refuse(CLOCK_INVALID, "options.clock.now", "return without throwing");
+  }
+  const instant = typeof answered === "string" ? instantOf(answered) : null;
+  return instant ?? refuse(CLOCK_INVALID, "options.clock.now", `answer ${INSTANT_FORM}`);
+}
+
+export type TrackTemplateRef = OntologyTemplateEnvelopeRef & { readonly lineage: "track" };
+export type ControlGateOrigin = "engram-front" | "track-analyst";
+export type ControlEngineKind = "rules-decision-engine" | "fast-llm" | "control-agent";
+export type GateScope = "project-domain" | "metamodel-and-privacy";
+export type VerdictAuthority = "track" | "engram";
+export interface VerdictLedgerOptions { readonly clock: LineageRegistryClock }
+
+export interface RecordControlVerdictInput {
+  readonly verdictId: string;
+  readonly targetRecordId: string;
+  readonly gateScope: GateScope;
+  readonly verdictAuthority: VerdictAuthority;
+  readonly origin: ControlGateOrigin;
+  readonly engineKind: ControlEngineKind;
+  readonly verdict: TrackControlVerdictKind;
+  readonly proposalDisposition: ProposalDisposition;
+  readonly appliedRuleIds: readonly string[];
+  readonly rationale: string;
+  readonly templateRef?: TrackTemplateRef;
+  readonly metamodelVersion?: "engram.metamodel/v1";
+}
+export interface RecordedControlVerdict extends RecordControlVerdictInput {
+  readonly reviewStatus: TrackReviewStatus;
+  readonly acceptedForProjection: boolean;
+  readonly recordedAtIso: string;
+  readonly verdictDigest: Sha256Digest;
+}
+export type RecordControlVerdictResult =
+  | { readonly ok: true; readonly status: "recorded" | "idempotent"; readonly record: RecordedControlVerdict }
+  | { readonly ok: false; readonly diagnostics: readonly VerdictLedgerDiagnostic[] };
+
+export type EffectiveTrackStatusResult =
+  | {
+      readonly ok: true;
+      readonly targetRecordId: string;
+      readonly reviewStatus: TrackReviewStatus;
+      readonly engramBlocked: boolean;
+      readonly acceptedForProjection: boolean;
+      readonly authoritativeTrackVerdict: RecordedControlVerdict | null;
+      readonly engramVerdict: RecordedControlVerdict | null;
+      readonly history: readonly RecordedControlVerdict[];
+    }
+  | { readonly ok: false; readonly diagnostics: readonly VerdictLedgerDiagnostic[] };
+
+export interface RecordReplayVerdictInput {
+  readonly prBranchName: string;
+  readonly linkFingerprint: Sha256Digest;
+  readonly verdictAuthority: "track";
+  readonly templateConformant: boolean;
+  readonly verdict: "match" | "mismatch";
+  readonly acceptance: "accepted" | "refused";
+  readonly mismatches: readonly string[];
+}
+export interface RecordedReplayVerdict extends RecordReplayVerdictInput {
+  readonly recordedAtIso: string;
+  readonly replayDigest: Sha256Digest;
+}
+export type RecordReplayVerdictResult =
+  | { readonly ok: true; readonly status: "recorded" | "idempotent"; readonly record: RecordedReplayVerdict }
+  | { readonly ok: false; readonly diagnostics: readonly VerdictLedgerDiagnostic[] };
+export interface ReplayVerdictQuery {
+  readonly prBranchName: string;
+  readonly linkFingerprint: Sha256Digest;
+}
+export type GetReplayVerdictResult =
+  | { readonly ok: true; readonly record: RecordedReplayVerdict | null }
+  | { readonly ok: false; readonly diagnostics: readonly VerdictLedgerDiagnostic[] };
+
+export interface VerdictLedger {
+  recordVerdict(input: unknown): RecordControlVerdictResult;
+  getEffectiveTrackStatus(targetRecordId: unknown): EffectiveTrackStatusResult;
+  recordReplayVerdict(input: unknown): RecordReplayVerdictResult;
+  getReplayVerdict(query: unknown): GetReplayVerdictResult;
+}
+
+const VERDICT_INPUT_SPEC = recSpec<Code>({
+  verdictId: req(NON_EMPTY),
+  targetRecordId: req(NON_EMPTY),
+  gateScope: req(oneOf("project-domain", "metamodel-and-privacy"), AUTH_SCOPE),
+  verdictAuthority: req(oneOf("track", "engram"), AUTH_SCOPE),
+  origin: req(oneOf("engram-front", "track-analyst")),
+  engineKind: req(oneOf("rules-decision-engine", "fast-llm", "control-agent")),
+  verdict: req(oneOf("allow", "flag-for-borne-review", "block"), INVALID_PAIR),
+  proposalDisposition: req(oneOf("accepted", "stays-proposed", "refused"), INVALID_PAIR),
+  appliedRuleIds: req({ is: "list", of: NON_EMPTY, nonEmpty: true, distinct: true }),
+  rationale: req(NON_EMPTY),
+  templateRef: opt(TRACK_REF_SPEC),
+  metamodelVersion: opt(oneOf("engram.metamodel/v1"), AUTH_SCOPE),
+});
+
+const REPLAY_INPUT_SPEC = recSpec<Code>({
+  prBranchName: req(NON_EMPTY),
+  linkFingerprint: req(SHA256_SPEC, "MM_DIGEST_MISMATCH"),
+  verdictAuthority: req(oneOf("track"), AUTH_SCOPE),
+  templateConformant: req(FLAG_SPEC),
+  verdict: req(oneOf("match", "mismatch"), INVALID_PAIR),
+  acceptance: req(oneOf("accepted", "refused"), INVALID_PAIR),
+  mismatches: req({ is: "list", of: NON_EMPTY }),
+});
+
+const REPLAY_QUERY_SPEC = recSpec<Code>({
+  prBranchName: req(NON_EMPTY),
+  linkFingerprint: req(SHA256_SPEC, "MM_DIGEST_MISMATCH"),
+});
+
+const canonicalVerdictDigest = (payload: unknown): Sha256Digest => `sha256:${digestOfPreimage(payload)}`;
+const admit = <S>(spec: RecordSpec<Code>, data: ReadData, root: string): S =>
+  admitData<S, Code>(spec, data, root, SYNTAX);
+
+type SettledControlVerdict = RecordControlVerdictInput & {
+  readonly reviewStatus: TrackReviewStatus;
+  readonly acceptedForProjection: boolean;
+  readonly verdictDigest: Sha256Digest;
+};
+type AdmittedVerdict = Admitted<"control-verdict", SettledControlVerdict>;
+type SettledReplay = RecordReplayVerdictInput & { readonly replayDigest: Sha256Digest };
+type AdmittedReplay = Admitted<"replay-verdict", SettledReplay>;
+type AdmittedReplayQuery = Admitted<"replay-query", ReplayVerdictQuery>;
+type AdmittedTargetId = Admitted<"target-id", string>;
