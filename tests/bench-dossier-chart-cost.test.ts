@@ -2478,3 +2478,61 @@ describe("BD-9 tree-26: scene C-SC02, C-SC14, DualHi outerRing and C2-SC08 coinc
     });
   });
 });
+
+describe("BD-9 tree-27: renderCostLegend right-margin and exact-boundary row wrap (C-L01, C2-L02)", () => {
+  it("wraps legend rows at exact totalWidth - 30 boundary", () => {
+    const legBase = {
+      ml: 78, legendTop: 890,
+      primaryRecords: [
+        makeCostRecord({ armId: "o", provider: "OpenAI" }),
+        makeCostRecord({ armId: "z", provider: "Zhipu" }),
+      ],
+      plottedArms: [], nullMetricArms: [], zeroCashArms: [], missingSourceArms: [], tieFootnotes: [],
+      estimatorLabel: "Unweighted sample", partitionTag: "eval", currency: "CAD" as const,
+      hasEffortPaths: false, language: "en" as const,
+    };
+    const legNotes = [
+      "Estimator: Unweighted sample · Partition: eval · Currency: CAD",
+      "No primary records with positive cost and numeric F1.",
+    ];
+    const legTail = '<text x="78" y="912" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">Estimator: Unweighted sample ·</text>'
+      + '<text x="78" y="930" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">Partition: eval · Currency: CAD</text>'
+      + '<text x="78" y="948" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">No primary records with positive</text>'
+      + '<text x="78" y="966" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">cost and numeric F1.</text>';
+    const legWrapTail = '<text x="78" y="934" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">Estimator: Unweighted sample ·</text>'
+      + '<text x="78" y="952" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">Partition: eval · Currency: CAD</text>'
+      + '<text x="78" y="970" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">No primary records with positive</text>'
+      + '<text x="78" y="988" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">cost and numeric F1.</text>';
+    expect([renderCostLegend({ ...legBase, totalWidth: 253 }), renderCostLegend({ ...legBase, totalWidth: 252 })])
+      .toEqual([
+        {
+          legendHeight: 102, legendNotes: legNotes,
+          legendXml: '<circle cx="83" cy="886" r="5" fill="var(--st-semantic-data-category1, #4E79A7)"'
+            + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="93" y="890"'
+            + ' font-size="11.5" font-weight="400" text-anchor="start"'
+            + ' fill="var(--st-semantic-text-primary, #0f172a)">OpenAI</text><circle cx="159.29" cy="886" r="5"'
+            + ' fill="var(--st-semantic-data-category8, #FF9DA7)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+            + ' stroke-width="1"/><text x="169.29" y="890" font-size="11.5" font-weight="400" text-anchor="start"'
+            + ` fill="var(--st-semantic-text-primary, #0f172a)">Zhipu</text>${legTail}`,
+        },
+        {
+          legendHeight: 124, legendNotes: legNotes,
+          legendXml: '<circle cx="83" cy="886" r="5" fill="var(--st-semantic-data-category1, #4E79A7)"'
+            + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="93" y="890"'
+            + ' font-size="11.5" font-weight="400" text-anchor="start"'
+            + ' fill="var(--st-semantic-text-primary, #0f172a)">OpenAI</text><circle cx="83" cy="908" r="5"'
+            + ' fill="var(--st-semantic-data-category8, #FF9DA7)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+            + ' stroke-width="1"/><text x="93" y="912" font-size="11.5" font-weight="400" text-anchor="start"'
+            + ` fill="var(--st-semantic-text-primary, #0f172a)">Zhipu</text>${legWrapTail}`,
+        },
+      ]);
+  });
+});
