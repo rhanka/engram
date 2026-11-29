@@ -1,5 +1,5 @@
 import { canonicalBytes, sha256Hex } from "../ontology-guardian/canonical.js";
-import type { OntologyPayload, PublicRuleSheetRef, RegistryEnvelope } from "../ontology-guardian/catalog.js";
+import type { OntologyPayload, RegistryEnvelope } from "../ontology-guardian/catalog.js";
 import { DIAGRAM_SEMANTIC_SCHEMA } from "../ontology-guardian/diagram-schemas.js";
 import { contentDiagramDigest, pinsDigestOf } from "../ontology-guardian/digests.js";
 import type { OntologyRecord, Pin } from "../ontology-guardian/types.js";
@@ -33,13 +33,13 @@ export const BPMN_V2_PIN = deepFreeze({
 const canonicalRef = `engram:${declaration.id}`;
 const stack = [BPMN_V2_PIN] as const;
 // L2e-5 supplies the unit sheet and its selections. Only existing sheets enter the draft pins digest.
-const ruleSheets: readonly PublicRuleSheetRef[] = [];
+const ruleSheets = [] as const;
 const shared = {
   namespace: "diagram", owner: "engram", lifecycle: "draft", completeness: declaration.completeness,
   visibility: "public", profileShape: "diagram-profile", artifactKind: "base",
   // §6.7 pins the two neutral examples by raw SHA-256. L3a/L3b extend the corpus manifest.
   corpusRef: { ref: draftCorpus.corpus, digest: sha256Hex(canonicalBytes(draftCorpus)) },
-  digests: { contentDigest, pinsDigest: pinsDigestOf({ layers: stack, ruleSheets: ruleSheets.map((s) => s.sheetPin) }),
+  digests: { contentDigest, pinsDigest: pinsDigestOf({ layers: stack }),
     resultEvidence: { evidenceState: "unresolved" } },
   lineage: { parents: [], mappings: [], migrations: [] }, consumers: [],
 } as const;
