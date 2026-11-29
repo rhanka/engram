@@ -554,5 +554,35 @@ describe("BD-8 tree-10..11: legend layout, empty/narrow row guards and symmetric
       "Estimateur : Échantillon non pondéré · Partition : sealed", "Omis (précision/rappel nul) : NullArm",
       "Hors cadre : OutArm (R 0.123, P 0.457)", "Aucun bras numérique dans le cadre.",
     ]]);
+    const narrow = renderPrLegend({
+      ml: 78, totalWidth: 120, legendTop: 890, primaryRecords: [a], plottedArms: [],
+      nullMetricArms: [], outOfViewportArms: [],
+      bounds: { xMin: 0.2, xMax: 0.8, yMin: 0.2, yMax: 0.8, explicit: false }, tieFootnotes: [],
+      estimatorLabel: "Unweighted sample", partitionTag: "eval", hasEffortPaths: false, isoCount: 0, language: "en",
+    });
+    expect(narrow).toEqual({
+      legendNotes: ["Estimator: Unweighted sample · Partition: eval", "No numeric primary records in viewport."],
+      legendHeight: 102,
+      legendXml: '<circle cx="83" cy="886" r="5" fill="var(--st-semantic-data-category1, #4E79A7)"'
+        + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/>'
+        + '<text x="93" y="890" font-size="11.5" font-weight="400" text-anchor="start"'
+        + ' fill="var(--st-semantic-text-primary, #0f172a)">OpenAI</text>'
+        + '<text x="78" y="912" font-size="11.5" font-weight="400" text-anchor="start"'
+        + ' fill="var(--st-semantic-text-secondary, #475569)">Estimator: Unweighted sample ·</text>'
+        + '<text x="78" y="930" font-size="11.5" font-weight="400" text-anchor="start"'
+        + ' fill="var(--st-semantic-text-secondary, #475569)">Partition: eval</text>'
+        + '<text x="78" y="948" font-size="11.5" font-weight="400" text-anchor="start"'
+        + ' fill="var(--st-semantic-text-secondary, #475569)">No numeric primary records in</text>'
+        + '<text x="78" y="966" font-size="11.5" font-weight="400" text-anchor="start"'
+        + ' fill="var(--st-semantic-text-secondary, #475569)">viewport.</text>',
+    });
+    expect(renderPrLegend({
+      ml: 78, totalWidth: 1440, legendTop: 890, primaryRecords: [a, o], plottedArms: [],
+      nullMetricArms: [], outOfViewportArms: [o],
+      bounds: { xMin: 0.2, xMax: 0.8, yMin: 0.2, yMax: 0.8, explicit: false }, tieFootnotes: [],
+      estimatorLabel: "Unweighted sample", partitionTag: "eval", hasEffortPaths: false, isoCount: 0, language: "en",
+    }).legendNotes).toEqual([
+      "Estimator: Unweighted sample · Partition: eval", "No numeric primary records in viewport.",
+    ]);
   });
 });
