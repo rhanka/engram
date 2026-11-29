@@ -9,6 +9,7 @@ import {
 import { computePrecisionRecallBounds, extractFieldRecords } from "../src/bench-dossier/chart-pr-bounds.js";
 import { parsePrecisionRecallInput, parsePrecisionRecallViewport } from "../src/bench-dossier/chart-pr-input.js";
 import { buildIsoF1Curves, clipCurveSamples, createPrCoordinateMappers } from "../src/bench-dossier/chart-pr-iso.js";
+import { buildPrTicks, renderEffortSeries, renderPrAxesAndIso } from "../src/bench-dossier/chart-pr-axes.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
   try { fn(); } catch (err) {
@@ -346,5 +347,28 @@ describe("BD-8 tree-05: iso-F1 top-edge r_start, exact coordinates, clipping and
     expect([asym[0]?.rStart, asym[0]?.rEnd, asym[8]?.labelPos]).toEqual([
       0.052000000000000005, 1, { x: 1379.8823529411764, y: 808.6310919634255, text: "F1=0.9", anchor: "end" },
     ]);
+  });
+});
+
+describe("BD-8 tree-06: axis ticks across all steps and IEEE float edges", () => {
+  it("builds readable ticks across all steps and IEEE rounding boundaries", () => {
+    expect(buildPrTicks(-0.02, 1.02).map((t) => t.label)).toEqual([
+      "0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0",
+    ]);
+    expect(buildPrTicks(0.01, 0.08).map((t) => t.label)).toEqual([
+      "0.01", "0.02", "0.03", "0.04", "0.05", "0.06", "0.07", "0.08",
+    ]);
+    expect(buildPrTicks(0.14, 0.28).map((t) => t.label)).toEqual([
+      "0.14", "0.16", "0.18", "0.20", "0.22", "0.24", "0.26", "0.28",
+    ]);
+    expect(buildPrTicks(0.21, 0.29).map((t) => t.label)).toEqual([
+      "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28", "0.29",
+    ]);
+    expect(buildPrTicks(0.1, 0.45).map((t) => t.label)).toEqual([
+      "0.10", "0.15", "0.20", "0.25", "0.30", "0.35", "0.40", "0.45",
+    ]);
+    expect(buildPrTicks(0, 1.5).map((t) => t.label)).toEqual(["0.0", "0.2", "0.4", "0.6", "0.8", "1.0"]);
+    expect(buildPrTicks(0.95, 1.02).map((t) => t.label)).toEqual(["0.95", "0.96", "0.97", "0.98", "0.99", "1.00"]);
+    expect(buildPrTicks(-0.02, -0.01)).toEqual([]);
   });
 });
