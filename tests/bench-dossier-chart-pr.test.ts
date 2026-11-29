@@ -480,5 +480,21 @@ describe("BD-8 tree-08..09: legend swatches, exact-width wrapping and EN/FR .dra
       ["Iso-F1 (0.1-0.9)", '<path d="M80 896 L92 896" fill="none"'
         + ' stroke="var(--st-semantic-text-muted, #64748b)" stroke-width="1" stroke-dasharray="4 3"/>'],
     ]);
+    expect(collectShapeAndStateSwatches(plotted, true, 3, "fr").map((it) => [it.label, it.draw(80, 900)])).toEqual([
+      ["circle: claude-opus-5, gpt-6-astra", '<circle cx="85" cy="896" r="4.5"'
+        + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+        + ' stroke-width="1"/>'],
+      ["star: Cascade", '<polygon points="85,889.25 86.79,893.54 91.42,893.91 87.89,896.94 88.97,901.46 85,899.04'
+        + ' 81.03,901.46 82.11,896.94 78.58,893.91 83.21,893.54" fill="var(--st-semantic-text-secondary, #475569)"'
+        + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/>'],
+      ["Incomplet", '<circle cx="85" cy="896" r="4.5" fill="var(--st-semantic-surface-default, #ffffff)"'
+        + ' stroke="var(--st-semantic-text-secondary, #475569)" stroke-width="1.9" stroke-dasharray="3.5 2"/>'],
+      ["Mis en avant", '<circle cx="85" cy="896" r="4.5" fill="var(--st-semantic-text-secondary, #475569)"'
+        + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="2.4"/>'],
+      ["Progression d'effort", '<path d="M80 896 L92 896" fill="none"'
+        + ' stroke="var(--st-semantic-text-secondary, #475569)" stroke-width="1.3" stroke-dasharray="4 2"/>'],
+      ["Courbes iso-F1 (0.1-0.9)", '<path d="M80 896 L92 896" fill="none"'
+        + ' stroke="var(--st-semantic-text-muted, #64748b)" stroke-width="1" stroke-dasharray="4 3"/>'],
+    ]);
   });
 });
