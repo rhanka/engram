@@ -5,8 +5,14 @@ import { createLineageRegistryStore } from "../src/lineage-registry/store.js";
 import { bundleProfile } from "../src/profile-bundle.js";
 import { canonicalBytes } from "../src/ontology-guardian/canonical.js";
 import { fromInternalDigest } from "../src/ontology-guardian/digests.js";
-import { EXTRACTION_SEMANTICS_VERSION, type SessionExtractionSliceInput } from "../src/extraction-batch.js";
 import {
+  EXTRACTION_SEMANTICS_VERSION,
+  runSessionExtraction,
+  type SessionExtractionPorts,
+  type SessionExtractionSliceInput,
+} from "../src/extraction-batch.js";
+import {
+  createEngramSessionIngestFront,
   type ExtractedCandidateItem,
   type ExtractionBackendKind,
   type SessionExtractionProposalBatch,
@@ -299,3 +305,96 @@ function batchFor(kind: ExtractionBackendKind): SessionExtractionProposalBatch {
     ],
   };
 }
+
+function capture(kind: ExtractionBackendKind = "session-llm", batch = batchFor(kind)) {
+  const writes: SessionExtractionProposalBatch[] = [];
+  const calls: SessionExtractionSliceInput[] = [];
+  const front = createEngramSessionIngestFront({
+    clock: { now: () => Date.parse(instant) },
+    getReadySlices: () => ({ readySlices: [] }),
+    authorize: () => ({
+      ok: true,
+      value: { hasMemoryIdentity: true },
+    }),
+    screenCandidate: ({ candidate }) => ({
+      ok: true,
+      value: candidate.attributes.title === "private" ? "withheld" : "allow",
+    }),
+    store: {
+      transact: (_scope, apply) =>
+        apply({
+          cursor: "1",
+          readReplay: async () => undefined,
+          write: async () => {},
+          readEvent: async (id) =>
+            rawEvents.some((event) => event.eventRecordId === id)
+              ? {
+                  scope,
+                  disposition: "pending_extraction",
+                }
+              : undefined,
+        }),
+    },
+  });
+  const ports: SessionExtractionPorts = {
+    strategy: {
+      backendKind: kind,
+      adapterId: "adapter",
+      extractSlice: async (input) => {
+        calls.push(input);
+        return {
+          ok: true,
+          value: batch,
+        };
+      },
+    },
+    attemptRef: "attempt-" + kind,
+    resolveTemplateVersion: createLineageRegistryStore().resolveTemplateVersion,
+    recordExtraction: (proposal) => {
+      writes.push(proposal);
+      return front.recordExtraction(proposal);
+    },
+  };
+  return {
+    calls,
+    writes,
+    ports,
+  };
+}
+
+const failure = (code: string, message: string, retryable = false) => ({
+  ok: false,
+  error: {
+    code,
+    message,
+    operation: "capture",
+    retryable,
+  },
+});
+const unknownPin = failure("REGISTRY_VERSION_UNAVAILABLE", "Unknown template pin.");
+
+it("a project candidate with an unknown template reference fails REGISTRY_VERSION_UNAVAILABLE", async () => {
+  const { ports, writes, calls } = capture();
+  expect(await runSessionExtraction(slice, ports)).toStrictEqual(unknownPin);
+  expect([calls, writes]).toStrictEqual([[], []]);
+  const registry = await registerTemplate();
+  const batch = batchFor("session-llm");
+  const foreign = capture("session-llm", {
+    ...batch,
+    candidates: [
+      {
+        ...item,
+        templateRef: {
+          ...pin,
+          templateId: "other",
+        },
+      },
+    ],
+  });
+  const foreignPorts = {
+    ...foreign.ports,
+    resolveTemplateVersion: registry.resolveTemplateVersion,
+  };
+  expect(await runSessionExtraction(slice, foreignPorts)).toStrictEqual(unknownPin);
+  expect(foreign.writes).toStrictEqual([]);
+});
