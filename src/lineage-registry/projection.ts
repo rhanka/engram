@@ -81,6 +81,125 @@ async function runAsyncEntry<AdmittedVal, OkRes>(
   }
 }
 
+// --- Path confinement and declared symlink / O_NOFOLLOW hardening ---
+
+const SAFE_SEGMENT_RE = /^[a-zA-Z0-9._-]{1,64}$/;
+type ConfinedPath = Admitted<"confined-path", string>;
+type SafeRootDir = Admitted<"root-dir", string>;
+
+function fsIoExpected(err: unknown, symlinkExpected: string): string {
+  const ioCode = (err as NodeJS.ErrnoException | null)?.code;
+  return ioCode === "ELOOP"
+    ? symlinkExpected
+    : `complete filesystem I/O (${ioCode ?? "UNKNOWN"}) without error`;
+}
+
+function fsOrRefuse<T>(diagPath: string, symlinkExpected: string, fn: () => T): T {
+  try {
+    return fn();
+  } catch (err) {
+    return refuse(PATH_ESCAPE, diagPath, fsIoExpected(err, symlinkExpected));
+  }
+}
+
+function admitRootDir(rawDir: string, path: string): SafeRootDir {
+  if (rawDir.length === 0 || rawDir.includes("\0") || !isAbsolute(rawDir)) {
+    refuse(PATH_ESCAPE, path, "be an existing absolute directory path");
+  }
+  const st = fsOrRefuse(path, "reference an existing directory", () => lstatSync(rawDir));
+  if (!st.isDirectory()) {
+    refuse(PATH_ESCAPE, path, "be a real directory, not a symbolic link or file");
+  }
+  return rawDir as SafeRootDir;
+}
+
+function substitutePathTemplate(
+  rawTemplate: string,
+  vars: Readonly<Record<string, string | undefined>>,
+  rootPrefix: ".track" | ".h2a",
+  forbidTrack: boolean,
+  diagPath: string,
+): ConfinedPath {
+  const substituted = rawTemplate.replace(/\{([A-Za-z][A-Za-z0-9_-]{0,63})\}/g, (_m, key: string) => {
+    const val = Object.hasOwn(vars, key) ? vars[key] : undefined;
+    if (val === undefined || val === "." || val === ".." || !SAFE_SEGMENT_RE.test(val)) {
+      refuse(PATH_ESCAPE, diagPath, `resolve safe segment for placeholder {${key}}`);
+    }
+    return val;
+  });
+  if (substituted.includes("{") || substituted.includes("}")) {
+    refuse(PATH_ESCAPE, diagPath, "have no unresolved or malformed placeholders");
+  }
+  const canonical = canonicalizeConfinedPath(substituted);
+  if (forbidTrack && canonical.touchesTrack) {
+    refuse(CROSS_LINEAGE, diagPath, "never target .track/ or track.ontology.yaml");
+  }
+  if (!canonical.safe || !canonical.normalized.startsWith(`${rootPrefix}/`)) {
+    refuse(PATH_ESCAPE, diagPath, `stay strictly confined under ${rootPrefix}/`);
+  }
+  return canonical.normalized as ConfinedPath;
+}
+
+function assertNoSymlinkPath(rootDir: SafeRootDir, relPath: string, diagPath: string): string {
+  const realRoot = fsOrRefuse(diagPath, "resolve real root directory", () => realpathSync(rootDir));
+  const segs = relPath.split("/");
+  let cur = rootDir as string;
+  for (let i = 0; i < segs.length; i += 1) {
+    cur = join(cur, segs[i]!);
+    let st;
+    try {
+      st = lstatSync(cur);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") break;
+      refuse(PATH_ESCAPE, diagPath, fsIoExpected(err, "be accessible inside targetRootDir"));
+    }
+    const isLeaf = i === segs.length - 1;
+    if (!isLeaf && !st.isDirectory()) refuse(PATH_ESCAPE, diagPath, "have real directory path segments");
+    if (isLeaf && !st.isFile()) refuse(PATH_ESCAPE, diagPath, "target a regular file, not a symlink or directory");
+    const rel = relative(realRoot, fsOrRefuse(diagPath, "resolve inside targetRootDir", () => realpathSync(cur)));
+    if (rel.startsWith("..") || isAbsolute(rel)) refuse(PATH_ESCAPE, diagPath, "resolve inside targetRootDir");
+  }
+  return join(rootDir, relPath);
+}
+
+function readConfinedTextFile(rootDir: SafeRootDir, relPath: string, diagPath: string): string | null {
+  const abs = assertNoSymlinkPath(rootDir, relPath, diagPath);
+  try {
+    const fd = openSync(abs, constants.O_RDONLY | constants.O_NOFOLLOW);
+    try {
+      return readFileSync(fd, "utf8");
+    } finally {
+      closeSync(fd);
+    }
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    refuse(PATH_ESCAPE, diagPath, fsIoExpected(err, "be readable as a regular file without symlinks"));
+  }
+}
+
+function writeConfinedFiles(
+  rootDir: SafeRootDir,
+  files: ReadonlyArray<{ readonly relPath: ConfinedPath; readonly content: string; readonly diagPath: string }>,
+): void {
+  const targets = files.map((file) => ({ ...file, abs: assertNoSymlinkPath(rootDir, file.relPath, file.diagPath) }));
+  for (const target of targets) {
+    fsOrRefuse(target.diagPath, "create confined parent directory", () =>
+      mkdirSync(dirname(target.abs), { recursive: true }),
+    );
+    fsOrRefuse(target.diagPath, "write regular file without symlinks", () => {
+      const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW;
+      const fd = openSync(target.abs, flags, 0o644);
+      try {
+        writeSync(fd, target.content, null, "utf8");
+      } finally {
+        closeSync(fd);
+      }
+    });
+  }
+}
+
+// --- Track `track-owner-table-policy/v1` gate (exact contract of packages/track/src/report/owner-table.ts) ---
+
 /** The four owner-visible fields designated by Spec 0 §4.2 (S0:786). */
 export const OWNER_VISIBLE_FIELD_NAMES: ReadonlySet<string> = new Set([
   "ownerRequest", "ownerSummary", "facts", "nextAction",
