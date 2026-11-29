@@ -1773,6 +1773,104 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
       },
       wroteToDisk: true, excludedRecordIds: [],
     });
+
+    // PR12: owner-table violation inside state snapshot entity.
+    const { res: rSnapOwner } = await runWith({ note: "clean" }, policy, [
+      {
+        recordId: "p-ent", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "state-entity", collection: "items", entityId: ULID_2,
+        entity: { status: "on-track", stage: "scoped", ownerSummary: "Deploy helios now" },
+      },
+    ]);
+    expect(rSnapOwner.ok).toBe(false);
+    if (!rSnapOwner.ok) {
+      expect(diagSites(rSnapOwner)).toEqual(["MM_PRIVACY_DENYLIST_VIOLATION@snapshot.state.items[0].ownerSummary"]);
+    }
+
+    // PR13: D7 PII in state-entity and in report-row, plus custom D7 salted deny-list.
+    const { res: rSnapD7 } = await runWith({ note: "clean" }, policy, [
+      {
+        recordId: "p-ent", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "state-entity", collection: "items", entityId: ULID_2,
+        entity: { status: "on-track", stage: "scoped", note: "Contact bob@example.com" },
+      },
+    ]);
+    expect(rSnapD7.ok).toBe(false);
+    if (!rSnapD7.ok) expect(diagSites(rSnapD7)).toEqual(["MM_PRIVACY_DENYLIST_VIOLATION@snapshot.state.items[0].note"]);
+
+    const { res: rRepD7 } = await runWith(
+      { note: "clean" },
+      policy,
+      [
+        {
+          recordId: "p-row", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+          domain: "project", templateRef: ref, kind: "report-row",
+          row: makeReportRow(ULID_2, "Notify carol@example.com", "TO-DO", "in-progress"),
+        },
+        {
+          recordId: "p-sum", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+          domain: "project", templateRef: ref, kind: "report-summary",
+          baseline: { input: "HEAD", resolvedCommit: HEAD_SHA },
+          wpTotals: { done: 0, active: 1, dropped: 0, pct: 0 },
+          coverage: { projected: 1, rendered: 1, omitted: [], aggregated: [] },
+          decisions: [], wpTree: [],
+        },
+      ],
+      "report_slice",
+    );
+    expect(rRepD7.ok).toBe(false);
+    if (!rRepD7.ok) {
+      expect(diagSites(rRepD7)).toEqual(["MM_PRIVACY_DENYLIST_VIOLATION@snapshot.report.buckets.TO-DO[0].title"]);
+    }
+
+    const d7Hash = hashConfidentialTermV1({ term: "zephyr", salt: "d7-salt" });
+    expect(d7Hash.ok).toBe(true);
+    if (!d7Hash.ok) return;
+    const customList = createConfidentialityDenyListV1({
+      version: "custom-d7/v1",
+      saltedTermHashes: [d7Hash.value],
+      deterministicPatterns: [],
+      piiCategoryRules: [...PII_CATEGORY_RULES_V1],
+    });
+    expect(customList.ok).toBe(true);
+    if (!customList.ok) return;
+    const customDir = makeTempRepo();
+    writeOntologyYaml(customDir, ref);
+    const rCustomD7 = await serializeProjectPrSlice({
+      targetRootDir: customDir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/d7", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-d7", templateRef: ref, projectionId: "state_slice",
+      privacy: { denyList: customList.value, termSalt: "d7-salt" },
+      records: [
+        boundRec,
+        {
+          recordId: "p-e", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+          domain: "project", templateRef: ref, kind: "event", streamSeq: 2,
+          event: {
+            id: ULID_2, type: "item.created", aggregate: "item", aggregateId: ULID_2,
+            at: NOW, by: "human:lead", payload: { note: "Launch zephyr soon" },
+          },
+        },
+      ],
+    });
+    expect(rCustomD7.ok).toBe(false);
+    if (!rCustomD7.ok) expect(diagSites(rCustomD7)).toEqual(["MM_PRIVACY_DENYLIST_VIOLATION@events[1].payload.note"]);
+
+    // Invalid OwnerTablePolicy entry shapes fail closed.
+    const badPolRes = await runWith({ note: "clean" }, { privateTermHashes: ["not-64-hex"] });
+    expect(badPolRes.res.ok).toBe(false);
+    if (!badPolRes.res.ok) {
+      expect(diagSites(badPolRes.res)).toEqual([
+        "MM_PRIVACY_DENYLIST_VIOLATION@input.ownerTablePolicy.privateTermHashes[0]",
+      ]);
+    }
+    const badObjPol = await runWith({ note: "clean" }, { privateTermHashes: [{ hash: sha256HexRaw("x"), extra: 1 }] });
+    expect(badObjPol.res.ok).toBe(false);
+    if (!badObjPol.res.ok) {
+      expect(diagSites(badObjPol.res)).toEqual([
+        "MM_PRIVACY_DENYLIST_VIOLATION@input.ownerTablePolicy.privateTermHashes[0].extra",
+      ]);
+    }
   });
 
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
