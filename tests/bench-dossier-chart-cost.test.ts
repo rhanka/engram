@@ -10,6 +10,9 @@ import {
 } from "../src/bench-dossier/chart-cost-types.js";
 import { computeF1CostBounds, extractCostFieldRecords } from "../src/bench-dossier/chart-cost-bounds.js";
 import { parseF1CostInput } from "../src/bench-dossier/chart-cost-input.js";
+import {
+  buildLogCostTicks, createCostCoordinateMappers, renderCostAxes,
+} from "../src/bench-dossier/chart-cost-axes.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
   try { fn(); } catch (err) {
@@ -343,5 +346,38 @@ describe("BD-9 tree-05: parseF1CostInput defaults and Check 4/8/9 negatives", ()
     ] as const) {
       expect(catchCode(() => parseF1CostInput(bad as never))).toEqual(exp);
     }
+  });
+});
+
+describe("BD-9 tree-06: log10 mappers and 1-2-5 decade ticks", () => {
+  it("maps log10 costs, fallback [-4, 0] ticks, negative/positive decades and sub-1e-6 ticks", () => {
+    const { mapX, mapY } = createCostCoordinateMappers(
+      { logXMin: -3, logXMax: 0, yMin: 0.2, yMax: 0.8, hasPositiveCosts: true },
+      { ml: 100, mt: 50, baseIw: 900, baseIh: 600, baseMr: 20 },
+    );
+    expect([mapX(0.001), mapX(0.01), mapX(0.1), mapX(1), mapY(0.2), mapY(0.5), mapY(0.8)]).toEqual([
+      100, 400, 700, 1000, 650, 350.00000000000006, 50,
+    ]);
+    expect(buildLogCostTicks(-4, 0)).toEqual([
+      { value: 0.0001, logValue: -4, label: "0.0001" },
+      { value: 0.0002, logValue: Math.log10(0.0002), label: "0.0002" },
+      { value: 0.0005, logValue: Math.log10(0.0005), label: "0.0005" },
+      { value: 0.001, logValue: -3, label: "0.001" },
+      { value: 0.002, logValue: Math.log10(0.002), label: "0.002" },
+      { value: 0.005, logValue: Math.log10(0.005), label: "0.005" },
+      { value: 0.01, logValue: -2, label: "0.01" },
+      { value: 0.02, logValue: Math.log10(0.02), label: "0.02" },
+      { value: 0.05, logValue: Math.log10(0.05), label: "0.05" },
+      { value: 0.1, logValue: -1, label: "0.1" },
+      { value: 0.2, logValue: Math.log10(0.2), label: "0.2" },
+      { value: 0.5, logValue: Math.log10(0.5), label: "0.5" },
+      { value: 1, logValue: 0, label: "1" },
+    ]);
+    expect(buildLogCostTicks(-7.15, -5.85).map((t) => [t.value, t.label])).toEqual([
+      [1e-7, "1e-7"], [2e-7, "2e-7"], [5e-7, "5e-7"], [1e-6, "0.000001"],
+    ]);
+    expect(buildLogCostTicks(-0.15, 1.15).map((t) => [t.value, t.label])).toEqual([
+      [1, "1"], [2, "2"], [5, "5"], [10, "10"],
+    ]);
   });
 });
