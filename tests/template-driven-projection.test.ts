@@ -279,6 +279,106 @@ function makeTrackTemplateV1(options?: {
   };
 }
 
+function makeTrackTemplateV2(v1Digest: Sha256Digest): MetamodelTemplateDocument {
+  const v1 = makeTrackTemplateV1();
+  const stateV1 = v1.file_projections!.state_slice as Extract<
+    NonNullable<MetamodelTemplateDocument["file_projections"]>[string],
+    { readonly kind: "track-pr-slice" }
+  >;
+  const reportV1 = v1.file_projections!.report_slice as typeof stateV1;
+  const journalV2 = {
+    ...stateV1.event_journal,
+    aggregates: [...stateV1.event_journal.aggregates, "milestone"],
+    event_types: [...stateV1.event_journal.event_types, "milestone.created"],
+  };
+  return {
+    ...v1,
+    version: "2.0.0",
+    parent_pin: { id: v1.id, version: v1.version, contentDigest: v1Digest.slice("sha256:".length) },
+    node_types: {
+      ...v1.node_types,
+      Milestone: {
+        definition: "Synthetic release milestone.",
+        attributes: { label: { kind: "string", required: true } },
+      },
+    },
+    file_projections: {
+      state_slice: {
+        ...stateV1,
+        event_journal: journalV2,
+        state_snapshot: {
+          ...stateV1.state_snapshot,
+          include_collections: ["items", "decisions", "milestones"],
+          remaining_work_realizations: ["to-do", "in-progress", "in-verification"],
+        },
+      },
+      report_slice: {
+        ...reportV1,
+        event_journal: journalV2,
+        state_snapshot: {
+          ...reportV1.state_snapshot,
+          include_collections: ["items", "decisions", "milestones"],
+          remaining_work_realizations: ["to-do", "in-progress", "in-verification"],
+        },
+      },
+    },
+  };
+}
+
+async function registerDoc(
+  store: LineageRegistryStore,
+  doc: MetamodelTemplateDocument,
+  txId: string,
+): Promise<Sha256Digest> {
+  const isTrack = doc.lineage === "track";
+  const mandate = makeSignedMandate(isTrack ? LINEAGE_REGISTRATION_RIGHTS.track : LINEAGE_REGISTRATION_RIGHTS.h2a);
+  const res = await store.registerTemplateVersion({
+    template: doc,
+    callerProvider: isTrack ? "sentropic.track" : "sentropic.h2a",
+    provenance: { sourceRepo: "h2a", sourcePath: `templates/${doc.id}.yaml`, sourceRevision: "rev-1" },
+    originTxId: txId,
+    wireEnvelope: mandate.wireEnvelope,
+    envelopeDigest: mandate.envelopeDigest,
+  });
+  if (res.status !== "accepted") throw new Error(`Registration failed: ${JSON.stringify(res.diagnostics)}`);
+  return res.templateDigestSha256;
+}
+
+function acceptInLedger(ledger: VerdictLedger, recordId: string, ref: TrackTemplateRef, verdictId: string): void {
+  const res = ledger.recordVerdict({
+    verdictId,
+    targetRecordId: recordId,
+    gateScope: "project-domain",
+    verdictAuthority: "track",
+    origin: "track-analyst",
+    engineKind: "rules-decision-engine",
+    verdict: "allow",
+    proposalDisposition: "accepted",
+    appliedRuleIds: ["d1-bounded"],
+    rationale: "accepted by track control",
+    templateRef: ref,
+  });
+  if (!res.ok) throw new Error(`Verdict failed: ${JSON.stringify(res.diagnostics)}`);
+}
+
+function makeReportRow(
+  id: string,
+  title: string,
+  bucket: SnapshotReportRow["bucket"],
+  realization: string,
+): SnapshotReportRow {
+  return {
+    id,
+    title,
+    kind: "task",
+    workspace: "ws1",
+    bucket,
+    realization,
+    acceptance: bucket === "DONE" ? "pass" : "unknown",
+    detail: { acceptanceLabel: bucket === "DONE" ? "recette OK" : "recette non évaluée" },
+  };
+}
+
 describe("Lot 0.5 template-driven projection and verdict ledger", () => {
   it("enforces Track bijection, order-independent Track/engram verdicts, Track rules and replay non-repair", () => {
     expect(TRACK_VERDICT_REVIEW_STATUS_BIJECTION).toEqual([
