@@ -13,6 +13,12 @@ import {
 import { collectTreeIds, createTreeIndex, getTreeIndex, resolveNodeType } from "../src/bpmn-profile/tree-index.js";
 import { checkRawTreeValues, checkSlotScalar, isXmlCharData } from "../src/bpmn-profile/tree-scalars.js";
 import { validateTreeStructure } from "../src/bpmn-profile/tree-validate.js";
+import {
+  checkFlowEnds,
+  checkIdStability,
+  checkRootOrder,
+  computeFlowMaps,
+} from "../src/bpmn-profile/tree-normal-order.js";
 
 function deepFreeze<T>(value: T): T {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
@@ -1838,5 +1844,74 @@ describe("bpmn@2 tree structural validator S-1 to S-11 (L2a-1d)", () => {
         valid: false,
         findings: [{ code: "S-4", level: "error", path: "$.r", message: "unsupported scalar type Real" }],
       });
+  });
+});
+
+describe("bpmn@2 normal-form order and stability helpers N-3, N-5, N-6 (L2a-2a)", () => {
+  it("computes flowMaps and checks incoming/outgoing order symmetrically", () => {
+    const index = createTreeIndex();
+    const out: TreeFinding[] = [];
+    const emit = (code: TreeFinding["code"], path: string, message: string) => {
+      out.push({ code, level: "error", path, message });
+    };
+    const proc = (AS_IS_TREE.rootElements as Record<string, unknown>[])[1]!;
+    const maps = computeFlowMaps(proc, index);
+    expect(maps.expOut.get("Gateway_Approved")).toStrictEqual(["Flow_Approved_Yes", "Flow_Approved_No"]);
+    expect(maps.expIn.get("Gateway_Approved")).toStrictEqual(["Flow_Review_Approved"]);
+
+    const toBeProc = (TO_BE_TREE.rootElements as Record<string, unknown>[])[1]!;
+    const mergeNode = (toBeProc["flowElements"] as Record<string, unknown>[])[10]!;
+    expect(mergeNode["id"]).toBe("Gateway_ApprovalMerge");
+    const toBeMaps = computeFlowMaps(toBeProc, index);
+    checkFlowEnds(mergeNode, "$.merge", emit, toBeMaps);
+    expect(out).toStrictEqual([]);
+
+    const swappedMerge = { ...mergeNode, incoming: ["Flow_Approved_Yes", "Flow_NeedsApproval_No"] };
+    checkFlowEnds(swappedMerge, "$.merge", emit, toBeMaps);
+    const shortIn = { ...mergeNode, incoming: ["Flow_NeedsApproval_No"] };
+    checkFlowEnds(shortIn, "$.short", emit, toBeMaps);
+    const scalarIn = { ...mergeNode, incoming: "ab" };
+    checkFlowEnds(scalarIn, "$.scalar", emit, toBeMaps);
+    checkFlowEnds({ $type: "bpmn:Task", incoming: ["Flow_Ghost"] }, "$.noid", emit, toBeMaps);
+    const noIdMaps = computeFlowMaps({
+      $type: "bpmn:Process",
+      flowElements: [
+        { $type: "bpmn:SequenceFlow", sourceRef: "A", targetRef: "B" },
+        { $type: "bpmn:Task", id: "T_fake", sourceRef: "A", targetRef: "B" },
+      ],
+    }, index);
+    expect(noIdMaps.expOut.size).toBe(0);
+    expect(noIdMaps.expIn.size).toBe(0);
+    expect(out).toStrictEqual([
+      { code: "N-3", level: "error", path: "$.merge.incoming", message: "incoming must match flowElements order" },
+      { code: "N-3", level: "error", path: "$.short.incoming", message: "incoming must match flowElements order" },
+      { code: "N-3", level: "error", path: "$.scalar.incoming", message: "incoming must match flowElements order" },
+    ]);
+  });
+
+  it("checks rootElements order (including GlobalConversation) and N-5 id stability", () => {
+    const index = createTreeIndex();
+    const out: TreeFinding[] = [];
+    const emit = (code: TreeFinding["code"], path: string, message: string) => {
+      out.push({ code, level: "error", path, message });
+    };
+    checkRootOrder({
+      $type: "bpmn:Definitions",
+      rootElements: [
+        { $type: "bpmn:GlobalConversation", id: "GC_1" },
+        { $type: "bpmn:Process", id: "P1" },
+        { $type: "bpmn:Message", id: "M1" },
+      ],
+    }, index, emit);
+    checkIdStability(TO_BE_TREE, AS_IS_TREE, index, emit);
+    expect(out).toStrictEqual([]);
+
+    checkRootOrder({
+      $type: "bpmn:Definitions",
+      rootElements: [{ $type: "bpmn:Process", id: "P1" }, { $type: "bpmn:GlobalConversation", id: "GC_1" }],
+    }, index, emit);
+    expect(out).toStrictEqual([
+      { code: "N-6", level: "error", path: "$.rootElements[1]", message: "rootElements order violation" },
+    ]);
   });
 });
