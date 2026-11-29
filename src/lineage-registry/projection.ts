@@ -976,6 +976,115 @@ const PR_SLICE_DATA_SPEC = recSpec<Code>({
   writeToDisk: opt(FLAG_SPEC),
 });
 
+// --- Single-read closed port-answer admission (M4) ---
+
+type RegistryPort = Admitted<"registry-port", { readonly resolveTemplateVersion: (lookup: unknown) => unknown }>;
+type LedgerPort = Admitted<"ledger-port", { readonly getEffectiveTrackStatus: (id: unknown) => unknown }>;
+
+function captureProjectionPorts(apart: ReadonlyMap<string, unknown>): {
+  readonly registry: RegistryPort; readonly verdictLedger: LedgerPort;
+} {
+  return {
+    registry: capturePort(apart.get("registry"), ["resolveTemplateVersion"], "input.registry", SYNTAX) as RegistryPort,
+    verdictLedger: capturePort(
+      apart.get("verdictLedger"), ["getEffectiveTrackStatus"], "input.verdictLedger", SYNTAX,
+    ) as LedgerPort,
+  };
+}
+
+const JSON_ANY: Spec<never> = checkSpec((v) => v !== undefined, "be plain JSON");
+
+const REGISTRY_STORED_OPT_KEYS = [
+  "lineage", "templateId", "templateVersion", "metamodelVersion", "templateDigestSha256",
+  "presentationDigest", "rawSha256", "pinsDigest", "bundleDigest", "mappingDigestSha256",
+  "parentPin", "mappingPin", "composedLineagePins", "nodeTypeIds", "locked",
+  "pinnedBundleJson", "provenance", "writerMandate", "registeredAtIso", "originTxId",
+] as const;
+const REGISTRY_RECORD_SPEC: RecordSpec<Code> = recSpec<Code>({
+  ...Object.fromEntries(REGISTRY_STORED_OPT_KEYS.map((k) => [k, opt(JSON_ANY, DIGEST_MISMATCH)])),
+  templateEnvelope: req(ONTOLOGY_REF_SPEC, DIGEST_MISMATCH),
+  document: req(JSON_RECORD_SPEC, DIGEST_MISMATCH),
+});
+const REGISTRY_OK_OUTER_SPEC = recSpec<Code>({
+  ok: req(checkSpec((v) => v === true, "be true"), DIGEST_MISMATCH),
+  status: req(oneOf("found"), DIGEST_MISMATCH),
+});
+const REGISTRY_FAIL_OUTER_SPEC = recSpec<Code>({
+  ok: req(checkSpec((v) => v === false, "be false"), DIGEST_MISMATCH),
+  status: req(oneOf("not-found", "refused-integrity-mismatch", "refused-metamodel-invalid"), DIGEST_MISMATCH),
+  diagnostics: opt(listOf(JSON_ANY), DIGEST_MISMATCH),
+});
+
+async function resolveTemplateDoc(
+  registry: RegistryPort,
+  ref: OntologyTemplateEnvelopeRef,
+  path: string,
+): Promise<PlainRecord> {
+  let rawRes: unknown;
+  try {
+    rawRes = await registry.resolveTemplateVersion({
+      lineage: ref.lineage, templateId: ref.templateId,
+      templateVersion: ref.templateVersion, templateDigestSha256: ref.templateDigestSha256,
+    });
+  } catch {
+    return refuse(NOT_REGISTERED, path, "resolve cleanly from LineageRegistryStore");
+  }
+  const { data: outer, apart: outerApart } = readRecord(rawRes, path, ["record"], reading(path));
+  if (outer.ok === false) {
+    if (outerApart.has("record")) refuse(DIGEST_MISMATCH, `${path}.record`, "not be stated when ok is false");
+    const failed = admitData<{ readonly status: string }, Code>(REGISTRY_FAIL_OUTER_SPEC, outer, path, DIGEST_MISMATCH);
+    return refuse(
+      failed.status === "not-found" ? NOT_REGISTERED : DIGEST_MISMATCH,
+      path, "name a registered template version matching templateDigestSha256",
+    );
+  }
+  admitData(REGISTRY_OK_OUTER_SPEC, outer, path, DIGEST_MISMATCH);
+  const rawRecord = outerApart.get("record");
+  if (rawRecord === undefined) return refuse(DIGEST_MISMATCH, `${path}.record`, "be stated");
+  const recPath = `${path}.record`;
+  const { data: recData, apart: recApart } = readRecord(rawRecord, recPath, ["pinnedRawBytes"], reading(recPath));
+  const rawBytes = recApart.get("pinnedRawBytes");
+  if (rawBytes !== undefined && !(rawBytes instanceof Uint8Array)) {
+    refuse(DIGEST_MISMATCH, `${recPath}.pinnedRawBytes`, "be a Uint8Array when stated");
+  }
+  const rec = admitData<
+    { readonly templateEnvelope: OntologyTemplateEnvelopeRef; readonly document: PlainRecord },
+    Code
+  >(REGISTRY_RECORD_SPEC, recData, recPath, DIGEST_MISMATCH);
+  if (!sameRef(rec.templateEnvelope, ref)) {
+    refuse(DIGEST_MISMATCH, path, "resolve to the exact requested templateRef and digest");
+  }
+  return rec.document;
+}
+
+const LEDGER_STATUS_SPEC = recSpec<Code>({
+  ok: req(checkSpec((v) => v === true, "be true")),
+  acceptedForProjection: req(FLAG_SPEC),
+  authoritativeTrackVerdict: req({ is: "orNull", of: JSON_RECORD_SPEC }),
+  targetRecordId: opt(NON_EMPTY),
+  reviewStatus: opt(oneOf(
+    "proposed", "recorded-bounded-type", "promotion-draft-awaiting-third-party", "approved", "rejected",
+  )),
+  engramBlocked: opt(FLAG_SPEC),
+  engramVerdict: opt({ is: "orNull", of: JSON_RECORD_SPEC }),
+  history: opt(listOf(JSON_RECORD_SPEC)),
+});
+
+function readLedgerStatus(
+  ledger: LedgerPort,
+  recordId: string,
+  path: string,
+): { readonly acceptedForProjection: boolean; readonly authoritativeTrackVerdict: PlainRecord | null } {
+  let rawRes: unknown;
+  try {
+    rawRes = ledger.getEffectiveTrackStatus(recordId);
+  } catch {
+    return refuse(SYNTAX, path, "query VerdictLedger without throwing");
+  }
+  const { data } = readRecord(rawRes, path, [], reading(path));
+  return admitData(LEDGER_STATUS_SPEC, data, path, SYNTAX);
+}
+
 export async function serializeProjectPrSlice(_input: unknown): Promise<SerializeProjectPrSliceResult> {
   return Object.freeze({ ok: false, diagnostics: Object.freeze([]) });
 }
