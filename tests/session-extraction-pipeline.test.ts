@@ -503,3 +503,122 @@ it(
     }
   },
 );
+
+it("binds every source, scope coordinate, kind, adapter and attempt to the routed batch", async () => {
+  const { resolveTemplateVersion } = await registerTemplate();
+  const batch = batchFor("session-llm");
+  for (const change of [
+    { tenantId: "elsewhere" },
+    { workspaceId: "elsewhere" },
+    { derivedWorktreeId: "wt:" + "2".repeat(64) },
+    { sessionPseudoId: "sess_pseudo:456" },
+    { sourceEventRecordIds: ["a", "b", "c"] },
+    { sourceEventRecordIds: ["a", "b", "c", "d", "e"] },
+  ]) {
+    const { ports, writes } = capture("session-llm", {
+      ...batch,
+      ...change,
+    });
+    expect(
+      await runSessionExtraction(slice, {
+        ...ports,
+        resolveTemplateVersion,
+      }),
+    ).toStrictEqual(failure("INVALID_SCHEMA", "Extraction does not match its committed slice."));
+    expect(writes).toStrictEqual([]);
+  }
+  for (const change of [
+    { kind: "specialized-model" as const },
+    { modelOrAdapterId: "different" },
+    { llmMeshAttemptRef: "different" },
+    { extractionSemanticsVersion: "different" },
+  ]) {
+    const { ports, writes } = capture("session-llm", {
+      ...batch,
+      extractor: {
+        ...batch.extractor,
+        ...change,
+      },
+    });
+    expect(
+      await runSessionExtraction(slice, {
+        ...ports,
+        resolveTemplateVersion,
+      }),
+    ).toStrictEqual(failure("INVALID_SCHEMA", "Extraction does not match its mesh attempt."));
+    expect(writes).toStrictEqual([]);
+  }
+});
+
+it("validates nested candidate attributes, relations and citations against their template and events", async () => {
+  const { resolveTemplateVersion } = await registerTemplate();
+  const batch = batchFor("session-llm");
+  for (const change of [
+    { attributes: {} },
+    {
+      attributes: {
+        title: "ok",
+        details: { extra: true },
+      },
+    },
+    {
+      attributes: {
+        extra: true,
+        title: "ok",
+      },
+    },
+    { attributes: { title: 9 } },
+    { candidateEntityTypeId: "toString" },
+    { domain: "harness" as const },
+    {
+      candidateRelations: [
+        {
+          relationTypeId: "other",
+          targetRef: "first",
+        },
+      ],
+    },
+    {
+      candidateRelations: [
+        {
+          relationTypeId: "follows",
+          targetRef: "first",
+          attributes: { extra: true },
+        },
+      ],
+    },
+  ]) {
+    const { ports, writes } = capture("session-llm", {
+      ...batch,
+      candidates: [
+        {
+          ...item,
+          ...change,
+        },
+      ],
+    });
+    expect(
+      await runSessionExtraction(slice, {
+        ...ports,
+        resolveTemplateVersion,
+      }),
+    ).toStrictEqual(failure("INVALID_SCHEMA", "Candidate does not fit its registered template."));
+    expect(writes).toStrictEqual([]);
+  }
+  const { ports, writes } = capture("session-llm", {
+    ...batch,
+    candidates: [
+      {
+        ...item,
+        citations: [rawEvents[3]!.citation],
+      },
+    ],
+  });
+  expect(
+    await runSessionExtraction(slice, {
+      ...ports,
+      resolveTemplateVersion,
+    }),
+  ).toStrictEqual(failure("INVALID_SCHEMA", "Ungrounded citation."));
+  expect(writes).toStrictEqual([]);
+});
