@@ -11,6 +11,7 @@ import {
   type TreeValidationResult,
 } from "../src/bpmn-profile/tree-types.js";
 import { collectTreeIds, createTreeIndex, getTreeIndex, resolveNodeType } from "../src/bpmn-profile/tree-index.js";
+import { checkRawTreeValues, checkSlotScalar, isXmlCharData } from "../src/bpmn-profile/tree-scalars.js";
 
 function deepFreeze<T>(value: T): T {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
@@ -1134,5 +1135,99 @@ describe("bpmn@2 tree index and type resolution (L2a-1b)", () => {
     expect(largeIds[99_999]).toStrictEqual({
       id: "D_99997", path: "$.rootElements[0].documentation[99997]", type: "bpmn:Documentation",
     });
+  });
+});
+
+describe("bpmn@2 scalar, XML 1.0 character, id, and reference checks (L2a-1c)", () => {
+  it("accepts valid XML 1.0 data including tab/LF/CR and surrogate pairs while refusing control/surrogates", () => {
+    expect(isXmlCharData("")).toBe(true);
+    expect(isXmlCharData("ok\t\n\r\u00e9\u4e2d\uD83D\uDE00\uFFFD")).toBe(true);
+    for (const bad of ["\u0000", "\u0007", "\u000B", "\u000C", "\u001F", "\uD800", "\uD800x", "\uDC00", "\uDFFF",
+      "\uFFFE", "\uFFFF"]) {
+      expect(isXmlCharData(bad), JSON.stringify(bad)).toBe(false);
+    }
+  });
+
+  it("checks raw nested values for S-8 null and S-9 XML characters without looping on cycles", () => {
+    const out: TreeFinding[] = [];
+    const emit = (code: TreeFinding["code"], path: string, message: string) => {
+      out.push({ code, level: "error", path, message });
+    };
+    const cyc: Record<string, unknown> = { ok: "yes", bad: null, arr: ["\u0007"] };
+    cyc["self"] = cyc;
+    const arrCyc: unknown[] = ["\u0007"];
+    arrCyc.push(arrCyc);
+    cyc["arrCyc"] = arrCyc;
+    const sharedObj = { bad: null };
+    const sharedArr = [null];
+    cyc["d1"] = sharedObj;
+    cyc["d2"] = sharedObj;
+    cyc["a1"] = sharedArr;
+    cyc["a2"] = sharedArr;
+    cyc["bad\u0007key"] = "ok";
+    checkRawTreeValues(cyc, "$.extra", emit, new Set());
+    expect(out).toStrictEqual([
+      { code: "S-8", level: "error", path: "$.extra.bad", message: "null value is not allowed" },
+      { code: "S-9", level: "error", path: "$.extra.arr[0]", message: "invalid XML 1.0 character" },
+      { code: "S-9", level: "error", path: "$.extra.arrCyc[0]", message: "invalid XML 1.0 character" },
+      { code: "S-8", level: "error", path: "$.extra.d1.bad", message: "null value is not allowed" },
+      { code: "S-8", level: "error", path: "$.extra.d2.bad", message: "null value is not allowed" },
+      { code: "S-8", level: "error", path: "$.extra.a1[0]", message: "null value is not allowed" },
+      { code: "S-8", level: "error", path: "$.extra.a2[0]", message: "null value is not allowed" },
+      { code: "S-9", level: "error", path: "$.extra.bad\u0007key", message: "invalid XML 1.0 character in key" },
+    ]);
+  });
+
+  it("validates S-4 scalars, S-5 ids, S-7 references, and S-9 string characters", () => {
+    const index = createTreeIndex();
+    const docIds = new Set(["Task_1"]);
+    const seenIds = new Set<string>();
+    const out: TreeFinding[] = [];
+    const ctx = {
+      index, docIds, seenIds,
+      emit: (code: TreeFinding["code"], path: string, message: string) => {
+        out.push({ code, level: "error", path, message });
+      },
+    };
+    checkSlotScalar("Task_1", { name: "id", type: "String", isId: true, declaringType: "BaseElement" }, "$.id", ctx);
+    checkSlotScalar("Task_1", { name: "id", type: "String", isId: true, declaringType: "BaseElement" }, "$.x.id", ctx);
+    checkSlotScalar("_bad", { name: "id", type: "String", isId: true, declaringType: "BaseElement" }, "$.y.id", ctx);
+    checkSlotScalar(1, { name: "id", type: "String", isId: true, declaringType: "BaseElement" }, "$.z.id", ctx);
+    checkSlotScalar("A\u0007", { name: "id", type: "String", isId: true, declaringType: "BaseElement" }, "$.w.id", ctx);
+    checkSlotScalar("Task_1", {
+      name: "sourceRef", type: "FlowNode", isReference: true, declaringType: "SequenceFlow",
+    }, "$.sf.sourceRef", ctx);
+    checkSlotScalar("Nope", {
+      name: "targetRef", type: "FlowNode", isReference: true, declaringType: "SequenceFlow",
+    }, "$.sf.targetRef", ctx);
+    checkSlotScalar("A\u0007", {
+      name: "targetRef", type: "FlowNode", isReference: true, declaringType: "SequenceFlow",
+    }, "$.sf.badRef", ctx);
+    checkSlotScalar(1.5, { name: "startQuantity", type: "Integer", declaringType: "Activity" }, "$.t.sq", ctx);
+    checkSlotScalar("Diverging", {
+      name: "gatewayDirection", type: "GatewayDirection", declaringType: "Gateway",
+    }, "$.g.gd", ctx);
+    checkSlotScalar("Bad", {
+      name: "gatewayDirection", type: "GatewayDirection", declaringType: "Gateway",
+    }, "$.g.gd2", ctx);
+    checkSlotScalar("A\u0007", {
+      name: "gatewayDirection", type: "GatewayDirection", declaringType: "Gateway",
+    }, "$.g.gd3", ctx);
+    checkSlotScalar("1.5\u0007", { name: "r", type: "Real", declaringType: "Custom" }, "$.c.r", ctx);
+    expect(out).toStrictEqual([
+      { code: "S-5", level: "error", path: "$.x.id", message: "duplicate id Task_1" },
+      { code: "S-5", level: "error", path: "$.y.id", message: "invalid id _bad" },
+      { code: "S-5", level: "error", path: "$.z.id", message: "id must be a string" },
+      { code: "S-9", level: "error", path: "$.w.id", message: "invalid XML 1.0 character" },
+      { code: "S-5", level: "error", path: "$.w.id", message: "invalid id A\u0007" },
+      { code: "S-7", level: "error", path: "$.sf.targetRef", message: "Nope resolves to nothing" },
+      { code: "S-9", level: "error", path: "$.sf.badRef", message: "invalid XML 1.0 character" },
+      { code: "S-7", level: "error", path: "$.sf.badRef", message: "A\u0007 resolves to nothing" },
+      { code: "S-4", level: "error", path: "$.t.sq", message: "expected Integer" },
+      { code: "S-4", level: "error", path: "$.g.gd2", message: "invalid literal Bad for GatewayDirection" },
+      { code: "S-9", level: "error", path: "$.g.gd3", message: "invalid XML 1.0 character" },
+      { code: "S-4", level: "error", path: "$.g.gd3", message: "invalid literal A\u0007 for GatewayDirection" },
+      { code: "S-4", level: "error", path: "$.c.r", message: "unsupported scalar type Real" },
+    ]);
   });
 });
