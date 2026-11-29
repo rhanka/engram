@@ -1366,6 +1366,110 @@ export type SerializeH2aHarnessOverlayResult =
     }
   | { readonly ok: false; readonly diagnostics: readonly MetamodelDiagnostic[] };
 
+const H2A_LINK_SIDECAR_PATH = ".h2a/engram-harness-link.json" as ConfinedPath;
+const TRACK_TEXT_RE = /(?:^|[\s"'`/:\\])\.track(?:[/\\]|$)|track\.ontology\.yaml|track-pr-slice/i;
+const TRACK_KEY_RE = /^(?:trackTemplateRef|track_template|trackVerdict|track_verdict|targetTrackTemplate)$/i;
+const AP_PREFIX = "domain_policies.autonomy_policy";
+const AP_SET_KEYS = [
+  "actor_classes", "mandated_act_operations", "mandated_act_proof_sources", "own_act_human_operations",
+] as const;
+
+const H2A_TIER_SPEC = recSpec<Code>({
+  policy: req(JSON_RECORD_SPEC, CROSS_LINEAGE),
+  decisions: req(listOf(recSpec<Code>({
+    ...reqStrs("entityId", "nodeType"),
+    fields: req(JSON_RECORD_SPEC),
+    targetRecordId: opt(NON_EMPTY),
+  }), { distinct: "entityId" })),
+  pathVars: opt({ is: "map", of: NON_EMPTY }, PATH_ESCAPE),
+});
+const H2A_OVERLAY_DATA_SPEC = recSpec<Code>({
+  targetRootDir: req(NON_EMPTY, PATH_ESCAPE),
+  harnessTemplateEnvelope: req(recSpec<Code>({
+    ...TRACK_REF_SPEC.fields,
+    lineage: req(oneOf("h2a"), "MM_IDENTITY_MISSING_REQUIRED"),
+  })),
+  projectionId: opt(NON_EMPTY),
+  overlays: req(recSpec<Code>({
+    repo: req(H2A_TIER_SPEC, CROSS_LINEAGE),
+    workspace: opt(H2A_TIER_SPEC),
+    worktree: opt(H2A_TIER_SPEC),
+  })),
+  privacy: opt(PRIVACY_OPTIONS_SPEC, PRIVACY_CODE),
+  writeToDisk: opt(FLAG_SPEC),
+});
+
+function scanOverlayForTrackCrossLineage(value: Plain, path: string, sites: ProjSite[]): void {
+  if (typeof value === "string") {
+    if (canonicalizeConfinedPath(value).touchesTrack || TRACK_TEXT_RE.test(value)) {
+      sites.push({ code: CROSS_LINEAGE, path, expected: "never reference .track/ or Track templates" });
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, idx) => scanOverlayForTrackCrossLineage(item, `${path}[${idx}]`, sites));
+    return;
+  }
+  if (!isPlainRecord(value)) return;
+  if (value.lineage === "track") {
+    sites.push({ code: CROSS_LINEAGE, path: `${path}.lineage`, expected: "never target lineage 'track'" });
+  }
+  if (value.verdictAuthority === "track") {
+    sites.push({ code: CROSS_LINEAGE, path: `${path}.verdictAuthority`, expected: "never replace a Track verdict" });
+  }
+  for (const key of Object.keys(value).sort()) {
+    const childPath = `${path}.${key}`;
+    if (TRACK_KEY_RE.test(key) || canonicalizeConfinedPath(key).touchesTrack || TRACK_TEXT_RE.test(key)) {
+      sites.push({ code: CROSS_LINEAGE, path: childPath, expected: "never target Track paths or template keys" });
+    }
+    scanOverlayForTrackCrossLineage(value[key], childPath, sites);
+  }
+}
+
+const isApPath = (path: string): boolean => path === AP_PREFIX || path.startsWith(`${AP_PREFIX}.`);
+
+const remapPolicyPath = (tierPolicyPath: string, diagPath: string): string =>
+  diagPath === AP_PREFIX
+    ? tierPolicyPath
+    : diagPath.startsWith(`${AP_PREFIX}.`)
+      ? `${tierPolicyPath}.${diagPath.slice(AP_PREFIX.length + 1)}`
+      : `template.${diagPath}`;
+
+function dropUndefinedKeys(value: Plain): Plain {
+  if (Array.isArray(value)) return Object.freeze(value.map(dropUndefinedKeys));
+  if (!isPlainRecord(value)) return value;
+  const out: Record<string, Plain> = {};
+  for (const [k, v] of Object.entries(value)) if (v !== undefined) out[k] = dropUndefinedKeys(v);
+  return Object.freeze(out);
+}
+
+function canonicalizeAutonomyPolicy(raw: PlainRecord): GenericAutonomyPolicyOverlay {
+  const out: Record<string, Plain> = { ...raw };
+  for (const k of AP_SET_KEYS) {
+    if (Array.isArray(out[k])) {
+      out[k] = Object.freeze([...new Set(out[k] as readonly string[])].sort(ordinalCompare));
+    }
+  }
+  return Object.freeze(out) as unknown as GenericAutonomyPolicyOverlay;
+}
+
+function collectApValidationSites(
+  dp: PlainRecord,
+  collectedStates: ReadonlySet<string>,
+  targetPrefix: string,
+  code: Code,
+): ProjSite[] {
+  const sink = { diagnostics: [] as MetamodelDiagnostic[], lineage: "h2a" as const, subject: "domain_policies" };
+  validateDomainPolicies(dp as unknown as JsonValue, collectedStates, sink);
+  return sink.diagnostics
+    .filter((d) => isApPath(d.path))
+    .map((d) => ({
+      code,
+      path: targetPrefix === "template" ? `template.${d.path}` : remapPolicyPath(targetPrefix, d.path),
+      expected: `pass Metamodel v1 autonomy_policy validation (${d.message})`,
+    }));
+}
+
 export async function serializeH2aHarnessOverlay(_input: unknown): Promise<SerializeH2aHarnessOverlayResult> {
   return Object.freeze({ ok: false, diagnostics: Object.freeze([]) });
 }
