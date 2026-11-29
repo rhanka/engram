@@ -154,6 +154,131 @@ const ALL_REPORT_SECTIONS = [
   ...REQUIRED_REPORT_SECTIONS.slice(4),
 ] as const;
 
+function makeTrackTemplateV1(options?: {
+  readonly id?: string;
+  readonly singleProjection?: boolean;
+  readonly reportSections?: readonly string[];
+  readonly collidingPaths?: boolean;
+  readonly eventTypes?: readonly string[];
+}): MetamodelTemplateDocument {
+  const envelope = {
+    core_fields: ["id", "type", "aggregate", "aggregateId", "at", "by", "payload"] as const,
+    optional_core_fields: ["prov", "clientToken", "cmdId", "cmd"] as const,
+    frame_fields: ["seq", "prevHash", "contentHash"] as const,
+  };
+  const journal = {
+    relative_path_template: ".track/events.jsonl",
+    format: "track-events-jsonl/v1" as const,
+    forbid_header_lines: true as const,
+    aggregates: ["workspace", "item", "decision"],
+    event_types: options?.eventTypes ?? ["workspace.ontology-bound", "item.created", "decision.recorded"],
+    order_by: ["stream_seq"] as const,
+    frame_integrity: "positional-prevhash-and-aggregate-seq" as const,
+    envelope_contract: envelope,
+  };
+  const ownerInputs = {
+    required_folded_collections: ["items", "decisions"],
+    required_event_stream_lookbacks: ["item.created"],
+    options_fields: ["baselineCommit", "workspace", "now", "policy"],
+    confidentiality_policy_contract: "track-owner-table-policy/v1" as const,
+  };
+  const stateSlice = {
+    kind: "track-pr-slice" as const,
+    content_mode: "both" as const,
+    root_dir: ".track" as const,
+    event_journal: journal,
+    head_anchor: { relative_path_template: ".track/head.json", format: "track-head/v1" as const },
+    state_snapshot: {
+      relative_path_template: options?.collidingPaths ? ".track/head.json" : ".track/state.snapshot.json",
+      schema: "track.state-snapshot/v1" as const,
+      include_collections: ["items", "decisions"],
+      status_vocabulary: ["on-track", "waiting", "done"],
+      stage_vocabulary: ["scoped", "in-implementation", "closed"],
+      remaining_work_realizations: ["to-do", "in-progress"],
+    },
+    owner_table_inputs: ownerInputs,
+    link_fingerprint_sidecar: {
+      relative_path_template: ".track/engram-link.json",
+      schema: "engram.track-pr-link-fingerprint/v1" as const,
+      hash_algorithm: "sha256-rfc8785" as const,
+    },
+  };
+  const reportSlice = {
+    ...stateSlice,
+    state_snapshot: {
+      ...stateSlice.state_snapshot,
+      relative_path_template: ".track/report.snapshot.json",
+      schema: "track.snapshot/v1" as const,
+      ...(options?.reportSections === undefined ? {} : { report_sections: options.reportSections }),
+    },
+    link_fingerprint_sidecar: {
+      ...stateSlice.link_fingerprint_sidecar,
+      relative_path_template: ".track/report-link.json",
+    },
+  };
+  return {
+    metamodel_version: "engram.metamodel/v1",
+    lineage: "track",
+    id: options?.id ?? "synth.track-domain",
+    version: "1.0.0",
+    default_language: "en",
+    composed_lineage_pins: [],
+    node_types: {
+      WorkItem: {
+        definition: "Synthetic tracked work item.",
+        attributes: { title: { kind: "string", required: true } },
+      },
+    },
+    file_projections: options?.singleProjection
+      ? { state_slice: stateSlice }
+      : {
+          state_slice: stateSlice,
+          report_slice: {
+            ...reportSlice,
+            state_snapshot: {
+              ...reportSlice.state_snapshot,
+              report_sections: options?.reportSections ?? [...ALL_REPORT_SECTIONS],
+            },
+          },
+          report_required_only: {
+            ...reportSlice,
+            state_snapshot: {
+              ...reportSlice.state_snapshot,
+              relative_path_template: ".track/report.required.json",
+              report_sections: [...REQUIRED_REPORT_SECTIONS],
+            },
+            link_fingerprint_sidecar: {
+              ...stateSlice.link_fingerprint_sidecar,
+              relative_path_template: ".track/report-required-link.json",
+            },
+          },
+          report_default_sections: {
+            ...reportSlice,
+            state_snapshot: {
+              ...reportSlice.state_snapshot,
+              relative_path_template: ".track/report.default.json",
+            },
+            link_fingerprint_sidecar: {
+              ...stateSlice.link_fingerprint_sidecar,
+              relative_path_template: ".track/report-default-link.json",
+            },
+          },
+          report_minimal: {
+            ...reportSlice,
+            state_snapshot: {
+              ...reportSlice.state_snapshot,
+              relative_path_template: ".track/report.minimal.json",
+              report_sections: ["baseline", "report.buckets", "wpTotals", "coverage", "directives", "recentEvents"],
+            },
+            link_fingerprint_sidecar: {
+              ...stateSlice.link_fingerprint_sidecar,
+              relative_path_template: ".track/report-minimal-link.json",
+            },
+          },
+        },
+  };
+}
+
 describe("Lot 0.5 template-driven projection and verdict ledger", () => {
   it("enforces Track bijection, order-independent Track/engram verdicts, Track rules and replay non-repair", () => {
     expect(TRACK_VERDICT_REVIEW_STATUS_BIJECTION).toEqual([
