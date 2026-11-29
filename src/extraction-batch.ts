@@ -251,6 +251,8 @@ export interface HeadlessBatchResult {
   readonly suggestedExitCode: 0 | 64 | 65 | 75;
 }
 
+export { projectTrackReview, type ProjectReviewState } from "./session-extraction-adapter.js";
+
 export const EXTRACTION_SCHEMA_V1 = "engram_extraction_v1" as const;
 
 export interface AdaptedHeadlessLlmClient extends HeadlessLlmClient {

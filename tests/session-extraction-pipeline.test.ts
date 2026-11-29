@@ -1,6 +1,61 @@
 import { expect, it } from "vitest";
+import { projectTrackReview } from "../src/extraction-batch.js";
 import { EXTRACTION_SEMANTICS_VERSION } from "../src/extraction-batch.js";
 
 it("pins the extraction semantics version", () => {
   expect(EXTRACTION_SEMANTICS_VERSION).toBe("engram-extraction-semantics/1");
+});
+
+const invalidVerdict = {
+  ok: false,
+  error: {
+    code: "INVALID_SCHEMA",
+    operation: "capture",
+    message: "Invalid Track control verdict.",
+    retryable: false,
+  },
+};
+
+it("a project candidate never enters accepted_current without a Track control verdict", () => {
+  const dispositions = ["stays-proposed", "accepted", "refused"];
+  const states = [
+    ["proposed", "pending"],
+    ["recorded-bounded-type", "accepted_current"],
+    ["promotion-draft-awaiting-third-party", "pending"],
+    ["approved", "accepted_current"],
+    ["rejected", "rejected"],
+  ];
+  const combinations = [
+    [null, [0, -1, -1]],
+    ["allow", [-1, 1, -1]],
+    ["flag-for-borne-review", [2, 3, -1]],
+    ["block", [-1, -1, 4]],
+  ] as const;
+  for (const [verdict, indices] of combinations) {
+    for (const [i, proposalDisposition] of dispositions.entries()) {
+      const expected = states[indices[i]!];
+      const record = {
+        verdictAuthority: "track",
+        verdict,
+        proposalDisposition,
+      };
+      expect(projectTrackReview(record)).toStrictEqual(
+        expected
+          ? {
+              ok: true,
+              value: {
+                reviewStatus: expected[0],
+                substrateState: expected[1],
+              },
+            }
+          : invalidVerdict,
+      );
+      expect(
+        projectTrackReview({
+          ...record,
+          verdictAuthority: "engram",
+        }),
+      ).toStrictEqual(invalidVerdict);
+    }
+  }
 });
