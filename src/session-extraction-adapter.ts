@@ -39,6 +39,8 @@ import { validateTemplateAgainstMetamodel } from "./metamodel/validate.js";
 import { ROOT_FIELDS } from "./metamodel/semver-gate.js";
 import { deepFreeze } from "./ontology-profile.js";
 import type { Extraction, NormalizedOntologyProfile } from "./types.js";
+import { mergeExtractionsWithCitations } from "./extract-git.js";
+import { validateProfileExtraction } from "./profile-validate.js";
 import type { AttributeDecl, MetamodelTemplateDocument } from "./metamodel/types.js";
 
 const TRACK_REVIEW = [
@@ -611,4 +613,98 @@ function candidateFits(candidate: ExtractedCandidateItem, template: MetamodelTem
       Object.hasOwn(relations, relationTypeId) &&
       attributesFit(attributes ?? {}, relations[relationTypeId]!.attributes ?? {}),
   );
+}
+
+function mergeCandidates(
+  slice: AdmittedSlice,
+  candidates: readonly ExtractedCandidateItem[],
+  profiles: ReadonlyMap<string, ActiveProfile>,
+): Result<ExtractedCandidateItem[]> {
+  const events = new Map(slice.rawEvents.map((event) => [event.eventRecordId, event.citation]));
+  const byKey = new Map(candidates.map((item) => [item.localCandidateKey, item]));
+  const byCitation = new Map(slice.rawEvents.map(({ citation }) => [citation.citation_id, citation]));
+  const groups = new Map<ActiveProfile, Extraction[]>();
+  for (const item of candidates) {
+    const active = profiles.get(canonicalBytes(item.templateRef));
+    if (!active) return unavailable();
+    if (!candidateFits(item, active.template))
+      return invalid("Candidate does not fit its registered template.");
+    const grounded = item.sourceEventRecordIds.map((id) => events.get(id)!);
+    const allowed = new Set(grounded.map((citation) => canonicalBytes(citation)));
+    if (item.citations.some((cite) => !allowed.has(canonicalBytes(cite))))
+      return invalid("Ungrounded citation.");
+    // The toolkit keys citations by document hash and locator. Use the committed citation ID in its page
+    // slot and restore the complete session-db or file locator from the committed view after merging.
+    const citations = grounded.map((cite) => ({
+      source_file: cite.source_ref,
+      docSha: toInternalDigest(cite.content_digest),
+      page: cite.citation_id,
+    }));
+    const common = {
+      source_file: slice.sessionPseudoId,
+      citations,
+    };
+    const id = item.localCandidateKey;
+    const chunks = groups.get(active) ?? [];
+    chunks.push({
+      nodes: [
+        {
+          ...common,
+          id,
+          label: id,
+          file_type: "memory",
+          node_type: item.candidateEntityTypeId,
+          attributes: item.attributes,
+        },
+      ],
+      edges: item.candidateRelations.map(({ relationTypeId, targetRef, attributes }) => ({
+        ...common,
+        source: id,
+        target: targetRef,
+        relation: relationTypeId,
+        confidence: "EXTRACTED",
+        ...(attributes === undefined ? {} : { attributes }),
+      })),
+      input_tokens: 0,
+      output_tokens: 0,
+    });
+    groups.set(active, chunks);
+  }
+  const merged = new Map<string, ExtractedCandidateItem>();
+  for (const [{ profile, template }, chunks] of groups) {
+    const { extraction, conflicts } = mergeExtractionsWithCitations(chunks);
+    if (conflicts.length) {
+      const message = "Conflicting extraction fragments: " + canonicalBytes(conflicts);
+      return refusal("DIGEST_CONFLICT", message);
+    }
+    if (
+      !validateProfileExtraction(extraction, {
+        profile,
+        metamodelTemplate: template,
+      }).valid
+    ) {
+      return invalid("Candidate does not fit its registered template.");
+    }
+    for (const node of extraction.nodes) {
+      const item = byKey.get(node.id)!;
+      const relations = extraction.edges
+        .filter((edge) => edge.source === node.id)
+        .map((edge) => ({
+          relationTypeId: edge.relation,
+          targetRef: edge.target,
+          ...(edge.attributes === undefined
+            ? {}
+            : { attributes: edge.attributes as Readonly<Record<string, unknown>> }),
+        }));
+      merged.set(node.id, {
+        ...item,
+        candidateRelations: relations,
+        citations: node.citations!.map((cite) => byCitation.get(String(cite.page))!),
+      });
+    }
+  }
+  return {
+    ok: true,
+    value: candidates.map((item) => merged.get(item.localCandidateKey)!),
+  };
 }
