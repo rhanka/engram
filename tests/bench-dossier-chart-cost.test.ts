@@ -2017,3 +2017,78 @@ describe("BD-9 tree-22: orchestrator Case D overflow FR weighted and 4-way tie #
     });
   });
 });
+
+describe("BD-9 tree-23: bounds cost/null filter, series cascade/provider, swatch & obstacle invariants", () => {
+  it("filters unplottable bounds inputs, cascade/cross-provider series, and equal-X/incomplete swatches", () => {
+    expect([
+      computeF1CostBounds([
+        makeCostRecord({ f1: 0.95 }, { apiEquivalentPerItem: 0 }),
+        makeCostRecord({ f1: null }, { apiEquivalentPerItem: 0.05 }),
+        makeCostRecord({ f1: 0.55 }, { apiEquivalentPerItem: 0.01 }),
+      ]),
+      computeF1CostBounds([makeCostRecord({ f1: null }, { apiEquivalentPerItem: 0.05 })]),
+    ]).toEqual([
+      { logXMin: -2.15, logXMax: -1.85, yMin: 0.52, yMax: 0.58, hasPositiveCosts: true },
+      { logXMin: -4, logXMax: 0, yMin: -0.02, yMax: 1.02, hasPositiveCosts: false },
+    ]);
+    const mkPlotArm = (over: Partial<BenchResultRecord>, extra: Partial<PlottedCostArm> = {}): PlottedCostArm => ({
+      record: makeCostRecord(over), f1: 0.6, apiCost: 0.01, seatCost: null, anchor: "api", apiX: 744, seatX: null,
+      x: 744, y: 438, color: "var(--st-semantic-data-category1, #4E79A7)", shape: "circle",
+      apiState: "api_filled", seatState: null, effort: over.effort ?? "low", ...extra,
+    });
+    expect(renderCostEffortSeries([
+      mkPlotArm({ armId: "c1", model: "cas", isCascade: true, effort: "low" }, { apiX: 500, x: 500 }),
+      mkPlotArm({ armId: "c2", model: "cas", isCascade: true, effort: "high" }, { apiX: 800, x: 800 }),
+      mkPlotArm({ armId: "e1", model: "ecas", effort: "cascade" }, { apiX: 520, x: 520 }),
+      mkPlotArm({ armId: "e2", model: "ecas", effort: "cascade" }, { apiX: 820, x: 820 }),
+      mkPlotArm({ armId: "p1", provider: "OpenAI", model: "gpt-6-astra-low", effort: "low" },
+        { apiX: 600, x: 600 }),
+      mkPlotArm({ armId: "p2", provider: "Anthropic", model: "gpt-6-astra-high", effort: "high" },
+        { apiX: 900, x: 900 }),
+    ])).toEqual({ effortPathsXml: "", effortSegments: [] });
+    const eqDual = mkPlotArm({ armId: "eq", modelLabel: "EQ" },
+      { seatCost: 0.01, seatX: 744, seatState: "seat_measured_hollow" });
+    const incApi = mkPlotArm({ armId: "ia", modelLabel: "IA", incomplete: true },
+      { apiState: "incomplete_hollow_dashed" });
+    expect([
+      collectCostShapeAndStateSwatches([eqDual], false, "en").map((s) => s.label),
+      collectCostShapeAndStateSwatches([incApi], false, "en").map((s) => s.label),
+      costLayerRank(makeCostRecord({ isCascade: true, isHighlighted: true })),
+      costLayerRank(makeCostRecord({ isCascade: true })),
+    ]).toEqual([
+      ["circle: gpt-6-astra", "API cost (filled)", "Seat measured (solid hollow)"],
+      ["circle: gpt-6-astra", "Incomplete"], 3, 2,
+    ]);
+  });
+
+  it("applies outerRing obstacle radius 9 on highlighted seat and excludes seat-anchor obstacles from density", () => {
+    const hiDual = makeCostRecord({ armId: "hd", modelLabel: "H", isHighlighted: true, f1: 0.6 }, {
+      apiEquivalentPerItem: 0.1, seatStatus: "measured", seatMethod: "weekly_burn_delta",
+      seatUnknownReason: null, seatCostPerItem: 0.01, seatSharePerItem: 0.001,
+    });
+    const nb = makeCostRecord({ armId: "nb", provider: "Google", model: "gemini-4-argon", modelLabel: "MM", f1: 0.6 },
+      { apiEquivalentPerItem: 0.0085 });
+    const sc1 = buildCostPlotScene([hiDual, nb], [hiDual, nb], computeF1CostBounds([hiDual, nb]), 11.5);
+    expect(sc1.labelResult.labels.map((l) => [l.displayText, l.angleIndex, l.distance, l.box])).toEqual([
+      ["H", 0, 5, { x1: 1334.1304347826087, y1: 430.25, x2: 1346.1758347826087, y2: 445.75 }],
+      ["MM", 3, 5, {
+        x1: 710.9025263545468, y1: 445.77817459305203, x2: 734.6825263545468, y2: 461.27817459305203,
+      }],
+    ]);
+    const a0 = makeCostRecord({ armId: "a0", modelLabel: "P0", f1: 0.6 }, { apiEquivalentPerItem: 0.01 });
+    const s1 = makeCostRecord({
+      armId: "s1", provider: "Google", model: "gemini-4-argon", modelLabel: "S1", f1: 0.601,
+    }, {
+      apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "unpriced-mission",
+      seatStatus: "measured", seatMethod: "weekly_burn_delta", seatUnknownReason: null,
+      seatCostPerItem: 0.01, seatSharePerItem: 0.001,
+    });
+    const far = makeCostRecord({ armId: "far", modelLabel: "F", f1: 0.6 }, { apiEquivalentPerItem: 0.1 });
+    const sc2 = buildCostPlotScene([a0, s1, far], [a0, s1, far], computeF1CostBounds([a0, s1, far]), 11.5);
+    expect(sc2.labelResult.labels.map((l) => [l.displayText, l.angleIndex, l.distance, l.box])).toEqual([
+      ["P0", 2, 5, { x1: 241.21858713393644, y1: 449.7295081967213, x2: 259.36358713393645, y2: 465.2295081967213 }],
+      ["S1", 14, 5, { x1: 207.12602825067881, y1: 410.7704918032787, x2: 222.1660282506788, y2: 426.2704918032787 }],
+      ["F", 0, 5, { x1: 1267.3076923076924, y1: 436.4795081967213, x2: 1278.8976923076923, y2: 451.9795081967213 }],
+    ]);
+  });
+});
