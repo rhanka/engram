@@ -8,6 +8,7 @@ import {
 } from "../src/bench-dossier/chart-pr-types.js";
 import { computePrecisionRecallBounds, extractFieldRecords } from "../src/bench-dossier/chart-pr-bounds.js";
 import { parsePrecisionRecallInput, parsePrecisionRecallViewport } from "../src/bench-dossier/chart-pr-input.js";
+import { buildIsoF1Curves, clipCurveSamples, createPrCoordinateMappers } from "../src/bench-dossier/chart-pr-iso.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
   try { fn(); } catch (err) {
@@ -300,6 +301,50 @@ describe("BD-8 tree-04: N3 estimator pairing, intervals, comparator indices and 
     ], vp);
     expect([part.inViewportArms.map((r) => r.armId), part.outOfViewportArms.map((r) => r.armId)]).toEqual([
       ["in1", "in2"], ["o1", "o2", "o3", "o4"],
+    ]);
+  });
+});
+
+describe("BD-8 tree-05: iso-F1 top-edge r_start, exact coordinates, clipping and label clamps", () => {
+  it("computes exact top-edge r_start, exact pathData and clips symmetric [yClipMin, yMax] tolerances", () => {
+    const zoomed = { xMin: 0.2, xMax: 0.8, yMin: 0.4, yMax: 0.8, explicit: true };
+    const curves = buildIsoF1Curves(zoomed);
+    expect(curves.map((curve) => curve.f1)).toEqual([0.3, 0.4, 0.5, 0.6, 0.7]);
+    const f4 = curves[1]!;
+    expect([f4.rStart, f4.rEnd, f4.segments.length, f4.segments[0]!.length]).toEqual([0.32 / 1.2, 0.8, 1, 134]);
+    expect(f4.segments[0]![0]).toEqual({ r: 0.32 / 1.2, p: 0.8, x: 225.99999999999994, y: 58 });
+    expect(f4.segments[0]![133]).toEqual({
+      r: 0.39966666666666667, p: 0.40033388981636064, x: 521.26, y: 817.3656093489149,
+    });
+    expect(f4.labelPos).toEqual({ x: 525.26, y: 814, text: "F1=0.4", anchor: "start" });
+    const shortF4 = buildIsoF1Curves({ xMin: 0.2, xMax: 0.273, yMin: 0.4, yMax: 0.8, explicit: true })[1]!;
+    expect(shortF4.pathData).toBe("M1294.44 58 L1312.68 74.85 L1330.93 91.2 L1349.18 107.09 L1367.42 122.53"
+      + " L1385.67 137.53 L1403.92 152.13 L1410 156.9");
+    expect(buildIsoF1Curves({ xMin: 0, xMax: 1, yMin: 0, yMax: 0.3, explicit: true }).map((c) => c.f1))
+      .toEqual([0.1, 0.2, 0.3, 0.4]);
+    expect(buildIsoF1Curves({ xMin: 0, xMax: 1, yMin: 0, yMax: 0.15, explicit: true }).map((c) => c.f1))
+      .toEqual([0.1, 0.2]);
+    const b = { xMin: 0.1, xMax: 0.9, yMin: 0.2, yMax: 0.8, explicit: true };
+    const { mapX, mapY } = createPrCoordinateMappers(b, PR_DEFAULT_LAYOUT);
+    const clipped = clipCurveSamples([
+      { r: 0.1, p: 0.9 }, { r: 0.2, p: 0.5 }, { r: 0.3, p: 0.3 }, { r: 0.4, p: 0.1 },
+      { r: 0.5, p: Number.NaN }, { r: 0.6, p: 0.2 }, { r: 0.7, p: 0.7 }, { r: 0.8, p: 0.1 }, { r: 0.9, p: 0.4 },
+    ], b, mapX, mapY);
+    expect([clipped.segments.length, clipped.pathData]).toEqual([
+      2, "M244.5 438 L411 691.33 M910.5 818 L1077 184.67",
+    ]);
+    const lowEps = clipCurveSamples([{ r: 0.2, p: 0.5 }, { r: 0.4, p: 0.2 - 5e-13 }], b, mapX, mapY);
+    expect([lowEps.segments[0]?.[1]?.p, lowEps.pathData]).toEqual([0.2, "M244.5 438 L577.5 818"]);
+    expect(clipCurveSamples([{ r: 0.2, p: 0.5 }, { r: 0.4, p: 0.2 - 2e-12 }], b, mapX, mapY).segments).toEqual([]);
+    const negBounds = { xMin: -0.02, xMax: 0.9, yMin: -0.02, yMax: 0.9, explicit: true };
+    const negM = createPrCoordinateMappers(negBounds, PR_DEFAULT_LAYOUT);
+    expect(clipCurveSamples([{ r: 0.1, p: 0.5 }, { r: 0.2, p: 0.4 }, { r: 0.3, p: -0.01 }],
+      negBounds, negM.mapX, negM.mapY).segments[0]?.map((pt) => pt.r)).toEqual([0.1, 0.2]);
+    const topClamp = buildIsoF1Curves({ xMin: 0.2, xMax: 0.268, yMin: 0, yMax: 0.8, explicit: true });
+    expect(topClamp[3]?.labelPos).toEqual({ x: 1406, y: 70, text: "F1=0.4", anchor: "end" });
+    const asym = buildIsoF1Curves({ xMin: 0, xMax: 1.02, yMin: -0.02, yMax: 100, explicit: false });
+    expect([asym[0]?.rStart, asym[0]?.rEnd, asym[8]?.labelPos]).toEqual([
+      0.052000000000000005, 1, { x: 1379.8823529411764, y: 808.6310919634255, text: "F1=0.9", anchor: "end" },
     ]);
   });
 });
