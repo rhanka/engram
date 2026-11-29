@@ -1,3 +1,4 @@
+import { sessionExtractionRunner } from "./session-extraction-adapter.js";
 import {
   EXTRACTION_CACHE_ENTRY_SCHEMA_V2,
   EXTRACTION_KEY_SCHEMA_V1,
@@ -51,7 +52,10 @@ import type {
 
 /** Prepared replacement for the accepted-chunk merge at production intake.
  * Lot A passes the run's build context here when activating that call site. */
-export function mergeAcceptedChunksPrepared(acceptedChunks: readonly Extraction[], context: { root?: string } = {}): MergeExtractionsResult {
+export function mergeAcceptedChunksPrepared(
+  acceptedChunks: readonly Extraction[],
+  context: { root?: string } = {},
+): MergeExtractionsResult {
   return mergeExtractionsWithCitationsPrepared(acceptedChunks, { root: context.root });
 }
 import {
@@ -71,11 +75,11 @@ import type {
   ProfileCompatibilityResult,
   ProfileNonBreakingChange,
 } from "./profile-bundle.js";
-import { parseJsonFromLlmText } from "./llm-execution.js";
+import { parseJsonFromLlmText } from "./llm-json-port.js";
 import type {
   TextJsonGenerationClient,
   TextJsonGenerationInput,
-} from "./llm-execution.js";
+} from "./llm-json-port.js";
 import { canonicalBytes } from "./ontology-guardian/canonical.js";
 import { stableForHash } from "./ontology-guardian/digests.js";
 import { isDigest } from "./ontology-guardian/types.js";
@@ -247,6 +251,14 @@ export interface HeadlessBatchResult {
   };
   readonly suggestedExitCode: 0 | 64 | 65 | 75;
 }
+
+export type {
+  SessionExtractionPorts,
+  SessionExtractionSliceInput,
+  SessionExtractionStrategyPort,
+} from "./session-extraction-adapter.js";
+export const runSessionExtraction = sessionExtractionRunner(revalidateFullBundleAndRederiveProfile);
+export { projectTrackReview, type ProjectReviewState } from "./session-extraction-adapter.js";
 
 export const EXTRACTION_SCHEMA_V1 = "engram_extraction_v1" as const;
 
@@ -515,7 +527,8 @@ function revalidateFullBundleAndRederiveProfile(
     } catch (err) {
       return {
         ok: false,
-        reason: `profileBundle.documentProjection failed profile validation: ${err instanceof Error ? err.message : String(err)}`,
+        reason: `profileBundle.documentProjection failed profile validation: ` +
+          `${err instanceof Error ? err.message : String(err)}`,
         diagnostic: "invalid_profile_bundle",
       };
     }
@@ -532,7 +545,8 @@ function revalidateFullBundleAndRederiveProfile(
     if (!rederivedRes.ok) {
       return {
         ok: false,
-        reason: `profileBundle.documentProjection failed normalization: ${rederivedRes.errors[0]?.message ?? rederivedRes.refusalCode}`,
+        reason: `profileBundle.documentProjection failed normalization: ` +
+          `${rederivedRes.errors[0]?.message ?? rederivedRes.refusalCode}`,
         diagnostic: "invalid_profile_bundle",
       };
     }
@@ -606,6 +620,8 @@ function revalidateFullBundleAndRederiveProfile(
       profileId: rawBundle.profileId,
       profileVersion: rawBundle.profileVersion,
       profileHash: rawBundle.profileHash,
+      ...(Object.hasOwn(rawBundle, "presentationHash")
+        ? { presentationHash: rawBundle.presentationHash as Digest } : {}),
       profile: rederivedProfile,
       documentProjection: docProj.value,
       extensions: rawBundle.extensions,
@@ -2177,7 +2193,8 @@ async function extractDocumentBatchInternal(
       modelSource: initialModelSource,
       latencyMs: clampLatency(startMs, clock.nowMs()),
       refusalCode: "invalid_document_input",
-      refusalReason: "document.sourceFile must be non-empty and pages must have unique non-negative integer page numbers",
+      refusalReason:
+        "document.sourceFile must be non-empty and pages must have unique non-negative integer page numbers",
       diagnostics: ["invalid_document_input"],
       exitCode: 65,
     });
@@ -2830,7 +2847,8 @@ async function extractDocumentBatchInternal(
       finalReceipt = withReceiptDiagnostics(finalReceipt, covDiags);
     }
   }
-  // Case 4: Rows 7 (`coverage_unavailable`), 8 (`abandoned`), 11 (`unsupported_client`), 23 (`client_configuration_error`) -> no coverage transition
+  // Case 4: Rows 7 (`coverage_unavailable`), 8 (`abandoned`), 11 (`unsupported_client`),
+  // 23 (`client_configuration_error`) -> no coverage transition
   else if (
     produceEndedRow === 7 ||
     produceEndedRow === 8 ||
@@ -2839,7 +2857,8 @@ async function extractDocumentBatchInternal(
   ) {
     finalExitCode = produceSuggestedExit;
   }
-  // Case 5: Row 19 (`invalid_extraction_payload` when `produce` succeeded at Row 22 but `getOrExtract` failed projection)
+  // Case 5: Row 19 (`invalid_extraction_payload` when `produce` succeeded at Row 22
+  // but `getOrExtract` failed projection)
   else if (
     produceEndedRow === 22 &&
     cacheResult.status === "refused" &&

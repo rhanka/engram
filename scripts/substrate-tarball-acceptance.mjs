@@ -40,9 +40,13 @@ import {
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { builtinModules } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { verifyInstalledSemantics, verifyInstalledTypes, verifyLockedClosure } from "./substrate-installed-acceptance.mjs";
+import {
+  verifyInstalledSemantics,
+  verifyInstalledTypes,
+  verifyLockedClosure,
+} from "./substrate-installed-acceptance.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = dirname(HERE);
@@ -61,9 +65,12 @@ function packageRoot(specifier) {
 }
 
 /** Parse real syntax: string-prefixed expressions are computed too. */
-export function staticEdges(content) {
+export function staticEdges(content, inspect, file = "closure.js") {
   const ts = createRequire(import.meta.url)("typescript");
-  const source = ts.createSourceFile("closure.js", content, ts.ScriptTarget.ESNext, true, ts.ScriptKind.JS);
+  const kind = /\.[cm]?ts$/i.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.JS;
+  const source = ts.createSourceFile(file, content, ts.ScriptTarget.ESNext, true, kind);
+  const [diagnostic] = source.parseDiagnostics;
+  if (diagnostic) throw new Error(`Cannot parse ${file} (TS${diagnostic.code}).`);
   const edges = [];
   const add = (target, condition) => edges.push({
     specifier: target && ts.isStringLiteralLike(target) ? target.text : target?.getText(source) ?? "(computed-target)",
@@ -71,16 +78,205 @@ export function staticEdges(content) {
     condition,
   });
   const visit = (node) => {
+    inspect?.(node, ts);
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-      if (node.moduleSpecifier) add(node.moduleSpecifier, "import");
+      const clause = node.importClause ?? node.exportClause;
+      const names = clause?.namedBindings ?? clause;
+      const onlyTypes = names?.elements?.length && !clause?.name && names.elements.every((item) => item.isTypeOnly);
+      if (node.moduleSpecifier && !node.isTypeOnly && !clause?.isTypeOnly && !onlyTypes) {
+        add(node.moduleSpecifier, "import");
+      }
     } else if (ts.isCallExpression(node)) {
       if (node.expression.kind === ts.SyntaxKind.ImportKeyword) add(node.arguments[0], "import");
-      else if (ts.isIdentifier(node.expression) && node.expression.text === "require") add(node.arguments[0], "require");
+      else if (ts.isIdentifier(node.expression) && (node.expression.text === "require"
+        || (inspect && node.expression.text === "__require"))) {
+        add(node.arguments[0], "require");
+      }
     }
     ts.forEachChild(node, visit);
   };
   visit(source);
   return edges;
+}
+
+const MESH_SUBPATHS = [
+  "./session-front-contracts",
+  "./extraction-batch",
+  "./profile-bundle",
+  "./llm-mesh",
+  "./memory-substrate",
+  "./mcp-memory",
+  "./metamodel",
+];
+const PROVIDER_MODULE =
+  /(?:^|\/)(?:llm-execution|node-descriptions|community-labeling|pdf-ocr)(?:\.[cm]?[jt]s)?$/;
+const PROVIDER_PACKAGE = /^(?:@ai-sdk\/|(?:ai|mistral-ocr)(?:\/|$))/;
+
+const PACKED_SDK = /(?:^|\/)node_modules\/(?:@ai-sdk\/|(?:ai|mistral-ocr)\/)/;
+
+function member(node, ts) {
+  if (ts.isPropertyAccessExpression(node)) return node.name.text;
+  if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
+    return node.argumentExpression.text;
+  }
+}
+
+function meshEdges(content, report, file) {
+  const ts = createRequire(import.meta.url)("typescript");
+  const environments = new Set();
+  const processNames = new Set(["process"]);
+  const violations = new Set();
+  const processModule = (name) => name === "process" || name === "node:process";
+  const isProcess = (node, ts) =>
+    node &&
+    ((ts.isIdentifier(node) && processNames.has(node.text)) ||
+      (member(node, ts) === "process" && node.expression.getText() === "globalThis") ||
+      (ts.isCallExpression(node) &&
+        ["require", "__require"].includes(node.expression.getText()) &&
+        processModule(node.arguments[0]?.text)));
+  const isEnv = (node, ts) =>
+    node &&
+    ((ts.isIdentifier(node) && environments.has(node.text)) ||
+      (member(node, ts) === "env" && isProcess(node.expression, ts)));
+  const check = (key) => {
+    if (key === undefined) violations.add("computed process.env key");
+    else if (key.endsWith("_API_KEY")) violations.add(key);
+  };
+  function bind(target, env) {
+    if (ts.isIdentifier(target)) {
+      (env ? environments : processNames).add(target.text);
+      return;
+    }
+    const fields = ts.isObjectBindingPattern(target) ? target.elements : target.properties;
+    for (const field of fields ?? []) {
+      const name = field.propertyName ?? field.name;
+      const key =
+        name && ts.isComputedPropertyName(name)
+          ? ts.isStringLiteralLike(name.expression)
+            ? name.expression.text
+            : undefined
+          : name?.text;
+      if (env) check(key);
+      else if (key === "env") {
+        const local = ts.isBindingElement(field) ? field.name : (field.initializer ?? field.name);
+        if (local) bind(local, true);
+      }
+    }
+  }
+  const access = [];
+  const bindingsToCheck = [];
+  const edges = staticEdges(
+    content,
+    (node) => {
+      if (ts.isImportDeclaration(node) && processModule(node.moduleSpecifier.text)) {
+        const bindings = node.importClause?.namedBindings;
+        if (node.importClause?.name) processNames.add(node.importClause.name.text);
+        if (bindings && ts.isNamespaceImport(bindings)) processNames.add(bindings.name.text);
+        for (const binding of bindings?.elements ?? []) {
+          if ((binding.propertyName ?? binding.name).text === "env") environments.add(binding.name.text);
+        }
+      }
+      if (ts.isVariableDeclaration(node) && node.initializer)
+        bindingsToCheck.push([node.name, node.initializer]);
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+        bindingsToCheck.push([node.left, node.right]);
+      }
+      if (
+        ts.isPropertyAccessExpression(node) ||
+        ts.isElementAccessExpression(node) ||
+        ts.isCallExpression(node)
+      ) {
+        access.push(node);
+      }
+    },
+    file,
+  );
+  // A function may refer to an alias declared later in the module.
+  let previousSize;
+  do {
+    previousSize = environments.size + processNames.size;
+    for (const [target, source] of bindingsToCheck) {
+      if (isEnv(source, ts)) bind(target, true);
+      else if (isProcess(source, ts)) bind(target, false);
+    }
+  } while (environments.size + processNames.size !== previousSize);
+  for (const node of access) {
+    if (!ts.isCallExpression(node)) {
+      if (isEnv(node.expression, ts)) check(member(node, ts));
+      continue;
+    }
+    for (const arg of node.arguments) {
+      if (ts.isStringLiteralLike(arg)) check(arg.text);
+    }
+    if (isEnv(node.arguments[0], ts)) {
+      const method = node.expression.getText();
+      if (
+        [
+          "Reflect.get",
+          "Reflect.set",
+          "Reflect.deleteProperty",
+          "Reflect.defineProperty",
+          "Object.getOwnPropertyDescriptor",
+          "Object.defineProperty",
+        ].includes(method)
+      ) {
+        const key = node.arguments[1];
+        check(key && ts.isStringLiteralLike(key) ? key.text : undefined);
+      }
+    }
+  }
+  violations.forEach(report);
+  return edges;
+}
+
+/** Inspect the source entries or the ESM entries and shared chunks of the actual package. */
+export function clusterMeshIsolation(root, manifest, sourceEntries) {
+  const checked = [];
+  const missing = [];
+  const violations = new Set();
+  const visited = new Set();
+  const queue = [];
+  for (const subpath of MESH_SUBPATHS) {
+    if (subpath === "./metamodel" && !Object.hasOwn(manifest.exports, subpath)) {
+      missing.push(subpath);
+      continue;
+    }
+    const entry = sourceEntries ? sourceEntries[subpath.slice(2)] : manifest.exports[subpath]?.import;
+    if (!entry || !manifest.exports[subpath]) throw new Error(`Missing cluster-mesh entry ${subpath}`);
+    checked.push(subpath);
+    queue.push(resolve(root, entry));
+  }
+  while (queue.length) {
+    const file = queue.pop();
+    if (visited.has(file)) continue;
+    visited.add(file);
+    const name = relative(root, file);
+    if (PROVIDER_MODULE.test(name)) violations.add(name);
+    const edges = meshEdges(
+      readFileSync(file, "utf8"),
+      (key) => violations.add(`${name}: ${key}`),
+      file,
+    );
+    if (!sourceEntries) {
+      const map = JSON.parse(readFileSync(file + ".map", "utf8"));
+      for (const source of map.sources) {
+        if (PROVIDER_MODULE.test(source) || PACKED_SDK.test(source))
+          violations.add(`${name}: ${source}`);
+      }
+    }
+    for (const { specifier, dynamic } of edges) {
+      if (dynamic || PROVIDER_PACKAGE.test(specifier)) violations.add(`${name}: ${specifier}`);
+      if (specifier.startsWith(".")) {
+        const path = resolve(dirname(file), specifier);
+        queue.push(sourceEntries && !existsSync(path) ? path.replace(/\.([cm]?)js$/, ".$1ts") : path);
+      }
+    }
+  }
+  return {
+    checked,
+    missing,
+    violations: [...violations].sort(),
+  };
 }
 
 function readText(file) {
@@ -108,15 +304,22 @@ function nearestPackageDir(file, stopAt) {
  * scan: every resolved dependency file is read and followed. Returns
  * findings; callers decide the verdict per entry (see header).
  */
-export function scanInstalledClosure(entryFiles, consumerDir) {
+export function scanInstalledClosure(entryFiles, consumerDir, mesh = false) {
   // Node's parent-aware ESM resolver requires this flag on Node 20/22.
   // One worker owns the whole walk; resolution never falls back to the consumer root.
-  return JSON.parse(execFileSync(process.execPath, ["--experimental-import-meta-resolve", fileURLToPath(import.meta.url), "--scan-closure"], {
-    input: JSON.stringify({ entryFiles, consumerDir }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
+  const args = ["--experimental-import-meta-resolve", fileURLToPath(import.meta.url), "--scan-closure"];
+  return JSON.parse(execFileSync(process.execPath, args, {
+    input: JSON.stringify({
+      entryFiles,
+      consumerDir,
+      mesh,
+    }),
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
   }));
 }
 
-function scanClosure(entryFiles, consumerDir) {
+function scanClosure(entryFiles, consumerDir, mesh) {
   const findings = [];
   const seenFiles = new Set();
   const seenPackages = new Set();
@@ -129,8 +332,18 @@ function scanClosure(entryFiles, consumerDir) {
   const queue = [...entryFiles];
   for (const packageDir of ownedPackages) {
     const metadata = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
-    if (metadata.gypfile === true) findings.push({ file: join(packageDir, "package.json"), specifier: packageDir, kind: "gypfile" });
-    if (existsSync(join(packageDir, "binding.gyp"))) findings.push({ file: join(packageDir, "binding.gyp"), specifier: packageDir, kind: "lifecycle-scripts" });
+    if (metadata.gypfile === true)
+      findings.push({
+        file: join(packageDir, "package.json"),
+        specifier: packageDir,
+        kind: "gypfile",
+      });
+    if (existsSync(join(packageDir, "binding.gyp")))
+      findings.push({
+        file: join(packageDir, "binding.gyp"),
+        specifier: packageDir,
+        kind: "lifecycle-scripts",
+      });
   }
   let steps = 0;
   while (queue.length > 0) {
@@ -141,19 +354,26 @@ function scanClosure(entryFiles, consumerDir) {
       findings.push({ file, specifier: file, kind: "native-addon" });
       continue;
     }
-    if (!/\.(?:js|cjs|mjs)$/.test(file)) continue;
+    if (!/\.[cm]?[jt]s$/i.test(file)) continue;
     if (++steps > 20000) {
       findings.push({ file, specifier: "(traversal-cap)", kind: "computed-target" });
       break;
     }
     const content = readText(file);
-    if (content === undefined) continue;
-    for (const edge of staticEdges(content)) {
+    if (content === undefined) throw new Error(`Unreadable closure file ${file}.`);
+    const refuseProvider = (specifier) => findings.push({
+      file,
+      specifier,
+      kind: "provider-access",
+    });
+    const edges = mesh ? meshEdges(content, refuseProvider, file) : staticEdges(content, undefined, file);
+    for (const edge of edges) {
       if (edge.dynamic) {
         findings.push({ file, specifier: edge.specifier, kind: "computed-target" });
         continue;
       }
       const specifier = edge.specifier;
+      if (mesh && (PROVIDER_PACKAGE.test(specifier) || PROVIDER_MODULE.test(specifier))) refuseProvider(specifier);
       if (specifier.includes("cluster-mesh")) {
         findings.push({ file, specifier, kind: "cluster-mesh" });
         continue;
@@ -187,11 +407,20 @@ function scanClosure(entryFiles, consumerDir) {
         if (manifest !== undefined) {
           try {
             const metadata = JSON.parse(manifest);
-            if (metadata.gypfile === true) findings.push({ file: join(packageDir, "package.json"), specifier: packageDir, kind: "gypfile" });
+            if (metadata.gypfile === true)
+              findings.push({
+                file: join(packageDir, "package.json"),
+                specifier: packageDir,
+                kind: "gypfile",
+              });
             const scripts = metadata.scripts ?? {};
             for (const name of Object.keys(scripts)) {
               if (LIFECYCLE_SCRIPTS.has(name)) {
-                findings.push({ file: join(packageDir, "package.json"), specifier: `${packageDir}#${name}`, kind: "lifecycle-scripts" });
+                findings.push({
+                  file: join(packageDir, "package.json"),
+                  specifier: `${packageDir}#${name}`,
+                  kind: "lifecycle-scripts",
+                });
               }
             }
           } catch {
@@ -212,6 +441,7 @@ function scanClosure(entryFiles, consumerDir) {
 export function fatalFindings(findings) {
   return findings.filter((finding) =>
     finding.kind === "forbidden-package"
+    || finding.kind === "provider-access"
     || finding.kind === "native-addon"
     || finding.kind === "cluster-mesh"
     || finding.kind === "lifecycle-scripts"
@@ -223,7 +453,8 @@ export function fatalFindings(findings) {
 export function stableStringify(value) {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-  return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
+  const members = Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`);
+  return `{${members.join(",")}}`;
 }
 
 export function storageError(code, message) {
@@ -301,13 +532,17 @@ export function createTarballAcceptanceBackend({ scope, contractDigest }) {
   }
 
   function applyUnit(options, unit) {
-    if (unit.appends.length > options.limits.maxAppends) throw storageError("limit-exceeded", "unit exceeds maxAppends");
-    if (unit.records.length > options.limits.maxRecords) throw storageError("limit-exceeded", "unit exceeds maxRecords");
-    if (encodedBytes(unit) > options.limits.maxEncodedBytes) throw storageError("limit-exceeded", "unit exceeds maxEncodedBytes");
+    if (unit.appends.length > options.limits.maxAppends)
+      throw storageError("limit-exceeded", "unit exceeds maxAppends");
+    if (unit.records.length > options.limits.maxRecords)
+      throw storageError("limit-exceeded", "unit exceeds maxRecords");
+    if (encodedBytes(unit) > options.limits.maxEncodedBytes)
+      throw storageError("limit-exceeded", "unit exceeds maxEncodedBytes");
     if (options.idempotencyKey !== undefined) {
       const prior = core.commitResults.get(options.idempotencyKey);
       if (prior !== undefined) {
-        if (prior.unitHash !== unitHash(unit)) throw storageError("digest-conflict", "commit identity bound to a different unit");
+        if (prior.unitHash !== unitHash(unit))
+          throw storageError("digest-conflict", "commit identity bound to a different unit");
         return { commitId: options.idempotencyKey, journalCursor: core.allocation };
       }
     }
@@ -344,7 +579,12 @@ export function createTarballAcceptanceBackend({ scope, contractDigest }) {
           }
           continue;
         }
-        core.records.set(mapKey, { kind: record.kind, key: record.key, value: record.value, contentHash: record.contentHash });
+        core.records.set(mapKey, {
+          kind: record.kind,
+          key: record.key,
+          value: record.value,
+          contentHash: record.contentHash,
+        });
       }
       for (const append of unit.appends) {
         if (append.chain !== "memory-journal") throw storageError("invalid-schema", "unknown chain");
@@ -365,7 +605,8 @@ export function createTarballAcceptanceBackend({ scope, contractDigest }) {
         const body = JSON.parse(append.value.data);
         const next = BigInt(core.allocation) + 1n;
         if (next > MAX_U64) throw storageError("limit-exceeded", "journal cursor is exhausted");
-        if (body.cursor !== next.toString()) throw storageError("cas-conflict", "append cursor does not extend the allocation");
+        if (body.cursor !== next.toString())
+          throw storageError("cas-conflict", "append cursor does not extend the allocation");
         core.allocation = next.toString();
         core.head = append.hash;
         core.eventsById.set(append.id, { hash: append.hash, value: append.value, cursor: body.cursor });
@@ -378,7 +619,12 @@ export function createTarballAcceptanceBackend({ scope, contractDigest }) {
         if (prior !== undefined && BigInt(update.version) <= BigInt(prior.version)) {
           throw storageError("cas-conflict", "stale aggregate version");
         }
-        core.aggregates.set(mapKey, { kind: update.kind, key: update.key, version: update.version, value: update.value });
+        core.aggregates.set(mapKey, {
+          kind: update.kind,
+          key: update.key,
+          version: update.version,
+          value: update.value,
+        });
       }
       for (const write of unit.indexWrites) {
         core.indexes.set(`${write.index}\0${write.key}`, write.value);
@@ -410,15 +656,20 @@ export function createTarballAcceptanceBackend({ scope, contractDigest }) {
       contractVersion: "memory-binding-v1",
       contractDigest,
       schemaVersions: ["memory-journal-1", "memory-record-2", "memory-lifecycle-event-2", "memory-checkpoint-1"],
-      requiredProfiles: ["atomic-units-v1", "immutable-chains-v1", "immutable-boundaries-v1", "scope-outbox-v1", "fenced-writers-v1"],
+      requiredProfiles: ["atomic-units-v1", "immutable-chains-v1",
+        "immutable-boundaries-v1", "scope-outbox-v1",
+        "fenced-writers-v1"],
       optionalProfiles: ["leased-snapshots-v1"],
       chainKinds: ["memory-journal"],
-      queryNames: ["memory-journal-page", "memory-record-by-id", "memory-accepted-snapshot", "memory-outbox-page", "scope-chain-index"],
+      queryNames: ["memory-journal-page", "memory-record-by-id",
+        "memory-accepted-snapshot", "memory-outbox-page", "scope-chain-index"],
       boundaries: ["scope-root", "exact-cursor"],
       pageLimits: { maxRecords: 2000, maxEncodedBytes: 1048576 },
     },
     backend: "memory",
-    profiles: ["atomic-units-v1", "immutable-chains-v1", "immutable-boundaries-v1", "scope-outbox-v1", "fenced-writers-v1", "leased-snapshots-v1"]
+    profiles: ["atomic-units-v1", "immutable-chains-v1",
+      "immutable-boundaries-v1", "scope-outbox-v1",
+      "fenced-writers-v1", "leased-snapshots-v1"]
       .map((name) => ({ name, version: "1", digest: profileDigest(name) })),
     async transact(options, operation) {
       checkGrant(options.grant, "write");
@@ -450,7 +701,12 @@ export function createTarballAcceptanceBackend({ scope, contractDigest }) {
         },
         findIdempotency: async (selector) => {
           const found = core.commitResults.get(selector.commitIdentity);
-          return found === undefined ? null : { key: selector.commitIdentity, intentHash: found.intentHash, moduleResult: found.moduleResult };
+          if (found === undefined) return null;
+          return {
+            key: selector.commitIdentity,
+            intentHash: found.intentHash,
+            moduleResult: found.moduleResult,
+          };
         },
         apply: async (unit) => {
           staged.push(unit);
@@ -500,8 +756,11 @@ export function createTarballAcceptanceBackend({ scope, contractDigest }) {
           return { format: "utf8", data: JSON.stringify(records) };
         }
         case "memory-record-by-id": {
-          const found = [...core.records.values()].find((record) => record.key === JSON.stringify(["memory-record-v1", body.record_id]));
-          return { format: "utf8", data: JSON.stringify(found === undefined ? { found: false } : { found: true, value: found.value }) };
+          const found = [...core.records.values()].find(
+            (record) => record.key === JSON.stringify(["memory-record-v1", body.record_id])
+          );
+          const data = found === undefined ? { found: false } : { found: true, value: found.value };
+          return { format: "utf8", data: JSON.stringify(data) };
         }
         case "memory-accepted-snapshot": {
           const documents = [];
@@ -524,11 +783,16 @@ export function createTarballAcceptanceBackend({ scope, contractDigest }) {
             batches.push(batch);
             if (batches.length >= 2000) break;
           }
-          batches.sort((a, b) => (BigInt(a.through_cursor_inclusive) === BigInt(b.through_cursor_inclusive) ? 0 : BigInt(a.through_cursor_inclusive) < BigInt(b.through_cursor_inclusive) ? -1 : 1));
+          batches.sort((a, b) => {
+            const left = BigInt(a.through_cursor_inclusive);
+            const right = BigInt(b.through_cursor_inclusive);
+            return left === right ? 0 : left < right ? -1 : 1;
+          });
           return { format: "utf8", data: JSON.stringify(batches) };
         }
         case "scope-chain-index": {
-          return { format: "utf8", data: JSON.stringify({ chain: "memory-journal", head: core.head, allocation: core.allocation }) };
+          const data = { chain: "memory-journal", head: core.head, allocation: core.allocation };
+          return { format: "utf8", data: JSON.stringify(data) };
         }
         default:
           throw storageError("capability-unavailable", `unknown query ${name}`);
@@ -553,7 +817,8 @@ export function createTarballAcceptanceBackend({ scope, contractDigest }) {
       if (core.boundStore !== undefined && core.boundStore !== input.store_id) {
         throw storageError("fence-conflict", "scope journal is bound to another store_id");
       }
-      if (core.holder !== undefined) throw storageError("fence-conflict", "a live canonical holder already owns this journal");
+      if (core.holder !== undefined)
+        throw storageError("fence-conflict", "a live canonical holder already owns this journal");
       core.boundStore = input.store_id;
       core.epochCounter += 1n;
       const epoch = core.epochCounter.toString();
@@ -610,7 +875,9 @@ export function tarballAcceptanceBackendSources(repoRoot) {
   const ts = createRequire(import.meta.url)("typescript");
   const text = readText(join(repoRoot, "scripts", "substrate-tarball-acceptance.mjs"));
   if (text === undefined) throw new Error("backend source unreadable");
-  const source = ts.createSourceFile("tarball-acceptance-backend.mjs", text, ts.ScriptTarget.ESNext, true, ts.ScriptKind.JS);
+  const source = ts.createSourceFile(
+    "tarball-acceptance-backend.mjs", text, ts.ScriptTarget.ESNext, true, ts.ScriptKind.JS,
+  );
   const out = {};
   for (const name of ["storageError", "stableStringify", "profileDigest", "createTarballAcceptanceBackend"]) {
     const statement = source.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === name);
@@ -672,7 +939,9 @@ function publishedEntryFiles(installedDir, manifest) {
   const add = (entry, mapping) => {
     if (typeof mapping === "string") entries.push({ entry, file: join(installedDir, mapping) });
     else if (mapping !== null && typeof mapping === "object") {
-      for (const [condition, target] of Object.entries(mapping)) if (condition !== "types") add(condition === "import" ? entry : `${entry}#${condition}`, target);
+      for (const [condition, target] of Object.entries(mapping)) {
+        if (condition !== "types") add(condition === "import" ? entry : `${entry}#${condition}`, target);
+      }
     }
   };
   for (const [entry, mapping] of Object.entries(manifest.exports)) add(entry, mapping);
@@ -697,24 +966,38 @@ export async function runTarballAcceptance({ repoRoot = REPO_ROOT } = {}) {
   const packDir = mkdtempSync(join(tmpdir(), "substrate-tarball-"));
   const consumerDir = mkdtempSync(join(tmpdir(), "substrate-consumer-"));
   try {
-    const packOutput = execFileSync(npmBin, ["pack", "--offline", "--ignore-scripts", "--silent", "--pack-destination", packDir], { cwd: repoRoot, encoding: "utf8" });
+    const args = ["pack", "--offline", "--ignore-scripts", "--silent", "--pack-destination", packDir];
+    const packOutput = execFileSync(npmBin, args, { cwd: repoRoot, encoding: "utf8" });
     const tarballName = packOutput.split("\n").map((line) => line.trim()).filter((line) => line.endsWith(".tgz")).pop();
     if (!tarballName) throw new Error("npm pack printed no tarball name");
     const tarball = join(packDir, tarballName);
-    writeFileSync(join(consumerDir, "package.json"), JSON.stringify({ name: "substrate-acceptance-consumer", version: "0.0.0", type: "module" }));
+    const consumer = {
+      name: "substrate-acceptance-consumer",
+      version: "0.0.0",
+      type: "module",
+    };
+    writeFileSync(join(consumerDir, "package.json"), JSON.stringify(consumer));
     copyFileSync(tarball, join(consumerDir, "engram.tgz"));
     copyFileSync(join(repoRoot, "scripts/fixtures/substrate-consumer/package.json"), join(consumerDir, "package.json"));
-    const lock = JSON.parse(readFileSync(join(repoRoot, "scripts/fixtures/substrate-consumer/package-lock.json"), "utf8"));
+    const lockFile = join(repoRoot, "scripts/fixtures/substrate-consumer/package-lock.json");
+    const lock = JSON.parse(readFileSync(lockFile, "utf8"));
     // Only the local artifact changes per build. Every third-party version,
     // nested placement and integrity is committed, independent of cache contents.
-    lock.packages[`node_modules/${PACKAGE_NAME}`].integrity = `sha512-${createHash("sha512").update(readFileSync(tarball)).digest("base64")}`;
+    const integrity = createHash("sha512").update(readFileSync(tarball)).digest("base64");
+    lock.packages[`node_modules/${PACKAGE_NAME}`].integrity = `sha512-${integrity}`;
     writeFileSync(join(consumerDir, "package-lock.json"), JSON.stringify(lock));
-    execFileSync(npmBin, ["ci", "--offline", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: consumerDir, stdio: "pipe" });
+    execFileSync(npmBin, ["ci", "--offline", "--ignore-scripts", "--no-audit", "--no-fund"], {
+      cwd: consumerDir,
+      stdio: "pipe",
+    });
     verifyLockedClosure(consumerDir, lock);
     console.log("locked consumer: npm ci --offline (lifecycle scripts disabled)");
     const installedDir = join(consumerDir, "node_modules", PACKAGE_NAME);
     const installedManifest = JSON.parse(readFileSync(join(installedDir, "package.json"), "utf8"));
     if (installedManifest.version !== EXPECTED_VERSION) throw new Error("installed version mismatch");
+    const mesh = clusterMeshIsolation(installedDir, installedManifest);
+    if (mesh.violations.length) throw new Error(JSON.stringify(mesh.violations));
+    console.log("packed cluster-mesh isolation", mesh.checked, "source-gap", mesh.missing);
     const consumerEntry = join(consumerDir, "public-entry.mjs");
     writeFileSync(consumerEntry, `export * from "${PACKAGE_NAME}/memory-substrate";`);
     const namespace = await import(pathToFileURL(consumerEntry).href);
@@ -748,7 +1031,8 @@ export async function runTarballAcceptance({ repoRoot = REPO_ROOT } = {}) {
       throw new Error("installed returned instant differs from persisted receipt bytes");
     }
     const journal = await opened.value.readJournal({ after: "0", limit: 2000 });
-    if (!journal.ok || journal.value.length !== 1) throw new Error("installed journal does not hold the committed event");
+    if (!journal.ok || journal.value.length !== 1)
+      throw new Error("installed journal does not hold the committed event");
     await opened.value.close();
 
     verifyInstalledTypes(consumerDir);
@@ -820,14 +1104,18 @@ export async function runTarballAcceptance({ repoRoot = REPO_ROOT } = {}) {
     const entries = publishedEntryFiles(installedDir, installedManifest);
     const report = [];
     for (const { entry, file } of entries) {
-      const findings = scanInstalledClosure([file], consumerDir);
+      const findings = scanInstalledClosure([file], consumerDir, MESH_SUBPATHS.includes(entry));
       const fatal = fatalFindings(findings);
       const computed = findings.filter((finding) => finding.kind === "computed-target");
       report.push({ entry, files: file, computedTargets: computed.length, fatal });
-      console.log(`tarball-acceptance closure ${entry}: ${fatal.length ? `${fatal.length} fatal findings` : "no fatal findings"}, computed-targets=${computed.length}`);
+      const status = fatal.length ? `${fatal.length} fatal findings` : "no fatal findings";
+      console.log(`tarball-acceptance closure ${entry}: ${status}, computed-targets=${computed.length}`);
     }
     const blocked = report.filter((row) => row.fatal.length > 0);
-    if (blocked.length) throw new Error(`installed closure refused: ${JSON.stringify(blocked.map(({ entry, fatal }) => ({ entry, findings: fatal.slice(0, 3) })))}`);
+    if (blocked.length) {
+      const summary = blocked.map(({ entry, fatal }) => ({ entry, findings: fatal.slice(0, 3) }));
+      throw new Error(`installed closure refused: ${JSON.stringify(summary)}`);
+    }
     const summary = {
       package: `${PACKAGE_NAME}@${EXPECTED_VERSION}`,
       npm: npmVersion,
@@ -847,8 +1135,8 @@ export async function runTarballAcceptance({ repoRoot = REPO_ROOT } = {}) {
 
 const invokedAsScript = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invokedAsScript && process.argv[2] === "--scan-closure") {
-  const { entryFiles, consumerDir } = JSON.parse(readFileSync(0, "utf8"));
-  console.log(JSON.stringify(scanClosure(entryFiles, consumerDir)));
+  const { entryFiles, consumerDir, mesh } = JSON.parse(readFileSync(0, "utf8"));
+  console.log(JSON.stringify(scanClosure(entryFiles, consumerDir, mesh)));
 } else if (invokedAsScript) {
   runTarballAcceptance().then(
     () => {},
