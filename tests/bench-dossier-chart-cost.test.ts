@@ -14,6 +14,7 @@ import {
   buildLogCostTicks, createCostCoordinateMappers, renderCostAxes,
 } from "../src/bench-dossier/chart-cost-axes.js";
 import { renderCostEffortSeries, renderSeatApiLinks } from "../src/bench-dossier/chart-cost-series.js";
+import { collectCostShapeAndStateSwatches } from "../src/bench-dossier/chart-cost-swatches.js";
 import type { PlottedCostArm } from "../src/bench-dossier/chart-cost-types.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
@@ -477,5 +478,60 @@ describe("BD-9 tree-07: renderCostAxes, horizontal seat->API links and effort se
         { x1: 200, y1: 300, x2: 300, y2: 200 },
       ],
     });
+  });
+});
+
+describe("BD-9 tree-08: cost shape and state swatches in EN and FR", () => {
+  it("collects sorted model shapes, cost/seat/link/effort states and exact draw SVGs in EN and FR", () => {
+    const mk = (
+      model: string, shape: PlottedCostArm["shape"], apiState: PlottedCostArm["apiState"],
+      seatState: PlottedCostArm["seatState"], apiX: number | null, seatX: number | null,
+      over: Partial<BenchResultRecord> = {},
+    ): PlottedCostArm => ({
+      record: makeCostRecord({ model, ...over }), f1: 0.5, apiCost: apiX ? 0.01 : null,
+      seatCost: seatX ? 0.005 : null, anchor: apiX ? "api" : "seat", apiX, seatX, x: apiX ?? seatX!, y: 100,
+      color: "var(--st-semantic-data-category1, #4E79A7)", shape, apiState, seatState, effort: "low",
+    });
+    const arms: PlottedCostArm[] = [
+      mk("gpt-6-astra-low", "circle", "api_filled", "seat_measured_hollow", 300, 200),
+      mk("claude-opus-5", "circle", "highlighted", "seat_estimated_hollow_dotted", 400, 250, { isHighlighted: true }),
+      mk("cp", "star", "incomplete_hollow_dashed", null, 500, null, { incomplete: true, isCascade: true }),
+    ];
+    const sec = "var(--st-semantic-text-secondary, #475569)";
+    const pri = "var(--st-semantic-text-primary, #0f172a)";
+    const def = "var(--st-semantic-surface-default, #ffffff)";
+    expect(collectCostShapeAndStateSwatches(arms, true, "en").map((s) => [s.label, s.draw(80, 900)])).toEqual([
+      ["circle: claude-opus-5, gpt-6-astra",
+        `<circle cx="85" cy="896" r="4.5" fill="${sec}" stroke="${pri}" stroke-width="1"/>`],
+      ["star: Cascade",
+        '<polygon points="85,889.25 86.79,893.54 91.42,893.91 87.89,896.94 88.97,901.46'
+        + ` 85,899.04 81.03,901.46 82.11,896.94 78.58,893.91 83.21,893.54" fill="${sec}" stroke="${pri}"`
+        + ' stroke-width="1"/>'],
+      ["API cost (filled)", `<circle cx="85" cy="896" r="4.5" fill="${sec}" stroke="${pri}" stroke-width="1"/>`],
+      ["Seat measured (solid hollow)",
+        `<circle cx="85" cy="896" r="4.5" fill="${def}" stroke="${sec}" stroke-width="1.9"/>`],
+      ["Seat estimated (dotted hollow)",
+        `<circle cx="85" cy="896" r="4.5" fill="${def}" stroke="${sec}" stroke-width="1.9"`
+        + ' stroke-dasharray="2 2"/>'],
+      ["Seat → API link",
+        `<path d="M80 896 L92 896" fill="none" stroke="${sec}" stroke-width="1.5" opacity="0.75"/>`],
+      ["Incomplete",
+        `<circle cx="85" cy="896" r="4.5" fill="${def}" stroke="${sec}" stroke-width="1.9" stroke-dasharray="3.5 2"/>`],
+      ["Highlighted", `<circle cx="85" cy="896" r="4.5" fill="${sec}" stroke="${pri}" stroke-width="2.4"/>`],
+      ["Effort progression", `<path d="M80 896 L92 896" fill="none" stroke="${sec}"`
+        + ' stroke-width="1.3" stroke-dasharray="4 2"/>'],
+    ]);
+    expect(collectCostShapeAndStateSwatches([arms[0]!], false, "fr").map((s) => s.label)).toEqual([
+      "circle: gpt-6-astra", "Coût API (plein)", "Siège mesuré (creux plein)", "Lien siège → API",
+    ]);
+    expect(collectCostShapeAndStateSwatches([arms[1]!, arms[2]!], false, "fr").map((s) => s.label)).toEqual([
+      "circle: claude-opus-5", "star: Cascade", "Coût API (plein)", "Siège estimé (creux pointillé)",
+      "Lien siège → API", "Incomplet", "Mis en avant",
+    ]);
+    expect(collectCostShapeAndStateSwatches([
+      mk("gpt-6-astra", "circle", null, "seat_measured_hollow", null, 200),
+    ], true, "fr").map((s) => s.label)).toEqual([
+      "circle: gpt-6-astra", "Siège mesuré (creux plein)", "Progression d'effort",
+    ]);
   });
 });
