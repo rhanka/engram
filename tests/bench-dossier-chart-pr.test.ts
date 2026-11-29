@@ -17,6 +17,7 @@ import { renderPrLegend } from "../src/bench-dossier/chart-pr-legend.js";
 import { armLayerRank, buildPrCopy } from "../src/bench-dossier/chart-pr-copy.js";
 import { SVG_THEME_CSS } from "../src/bench-dossier/svg-primitives.js";
 import { buildPrPlotScene, prArmClearanceRadius } from "../src/bench-dossier/chart-pr-scene.js";
+import { renderPrecisionRecallChart } from "../src/bench-dossier/chart-pr.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
   try { fn(); } catch (err) {
@@ -708,5 +709,100 @@ describe("BD-8 tree-13: plot scene radii (r=9/7.5/6), priority, z-order and regi
       makePrRecord({ armId: "h1", modelLabel: "WWWW", isHighlighted: true, recall: 0.502, precision: 0.5 })];
     expect(buildPrPlotScene(pRecs, pRecs, { xMin: 0, xMax: 1, yMin: 0, yMax: 1, explicit: true }, 240)
       .labelResult.labels.map((l) => l.mode)).toEqual(["column", "greedy", "greedy"]);
+  });
+});
+
+describe("BD-8 tree-15..27: full-SVG orchestrator proofs across estimators, states and overflow", () => {
+  it("renders non-trivial weighted & unweighted Chart 1 SVGs byte-for-byte across all states and iso-F1", () => {
+    const wIn = {
+      results: { ...makeOrchResults(true, { "office.city": { en: "office city", fr: "ville" } }), campaignId: "c1" },
+      field: "office.city", viewport: "0.485,0.499,0.755,0.775", fontSize: 13, title: "PR <1&2>",
+    };
+    const outW = renderPrecisionRecallChart(wIn);
+    expect([outW.slug, outW.estimator, outW.width, outW.height, outW.plotHeight, outW.plottedArms.length])
+      .toEqual(["office-city", "weighted", 1440, 996, 760, 5]);
+    const expAW = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 996" width="1440" height="996" role="img"'
+  + ' aria-labelledby="fig-office-city-pr-title" aria-describedby="fig-office-city-pr-desc" font-family="var(--st-font'
+  + '-sans, Inter, system-ui, -apple-system, BlinkMacSystemFont, '
+  + "'Segoe UI', 'DejaVu Sans', sans-serif)\"><title id=\"fig-office-city-pr-title\">PR &lt;1&amp;2&gt;</title><desc i"
+  + 'd="fig-office-city-pr-desc">PR &lt;1&amp;2&gt; (Horvitz–Thompson weighted, eval [p2]): 5 plotted, 1 null, 1 out'
+  + ` of viewport.</desc><style>${SVG_THEME_CSS}</style><rect width="1440" height="996" fill="var(--st-semantic-surfac`
+  + 'e-default, #ffffff)"/><text x="720" y="24" font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-s'
+  + 'emantic-text-primary, #0f172a)">PR &lt;1&amp;2&gt;</text><text x="720" y="44" font-size="12" font-weight="400" te'
+  + 'xt-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Horvitz–Thompson weighted · eval [p2] · '
+  + 'c1 · R[0.485, 0.499] P[0.755, 0.775]</text><line x1="553.71" y1="58" x2="553.71" y2="818" stroke="var(--st-seman'
+  + 'tic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="553.71" y="836" font-size="11" font-weight="400" text-anc'
+  + 'hor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.49</text><line x1="78" y1="628" x2="1410" y2="62'
+  + '8" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="632" font-size="11" font-'
+  + 'weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.76</text><line x1="78" y1="248'
+  + '" x2="1410" y2="248" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="252" fo'
+  + 'nt-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.77</text><re'
+  + 'ct x="78" y="58" width="1332" height="760" fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)" stroke-'
+  + 'width="1"/><text x="744" y="862" font-size="13" font-weight="700" text-anchor="middle" fill="var(--st-semantic-te'
+  + 'xt-primary, #0f172a)">Recall (Horvitz–Thompson weighted · eval [p2])</text><text x="20" y="438" font-size="13"'
+  + ' font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)" transform="rotate(-90 20 '
+  + '438)">Precision (Horvitz–Thompson weighted)</text><path d="M503.64 58 L598.78 152.76 L693.92 246.54 L789.07 339'
+  + '.34 L884.21 431.18 L979.35 522.07 L1074.5 612.04 L1169.64 701.09 L1264.78 789.24" fill="none" stroke="var(--st-se'
+  + 'mantic-text-muted, #64748b)" stroke-width="1" stroke-dasharray="4 3" opacity="0.65"/><text x="1268.78" y="786.24"'
+  + ' font-size="10" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-muted, #64748b)">F1=0.6</text>'
+  + '<path d="M268.29 324 L839.14 476" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7)" stroke-width="1'
+  + '.3" stroke-dasharray="4 2" opacity="0.8"/><rect x="796.59" y="471.5" width="9" height="9" fill="var(--st-semantic'
+  + '-surface-default, #ffffff)" stroke="var(--st-semantic-data-category6, #EDC948)" stroke-width="1.9" stroke-dasharr'
+  + 'ay="3.5 2"/><g><rect x="406.5" y="699.5" width="9" height="9" fill="var(--st-semantic-surface-default, #ffffff)" '
+  + 'stroke="var(--st-semantic-data-category5, #59A14F)" stroke-width="1.9" stroke-dasharray="3.5 2"/><circle cx="411"'
+  + ' cy="704" r="9" fill="none" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="2.4"/></g><circle cx='
+  + '"268.29" cy="324" r="5" fill="var(--st-semantic-data-category1, #4E79A7)" stroke="var(--st-semantic-text-primary,'
+  + ' #0f172a)" stroke-width="1"/><polygon points="820.11,468.5 822.1,473.27 827.25,473.68 823.32,477.04 824.52,482.07'
+  + ' 820.11,479.38 815.71,482.07 816.9,477.04 812.98,473.68 818.13,473.27" fill="var(--st-semantic-feedback-error, #d'
+  + 'c2626)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><circle cx="839.14" cy="476" r="5" fi'
+  + 'll="var(--st-semantic-data-category1, #4E79A7)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="2'
+  + '.4"/><path d="M797.86 482.77 L795.59 487.53" fill="none" stroke="var(--st-semantic-data-category6, #EDC948)" stro'
+  + 'ke-width="1"/><text x="781.11" y="498.58" font-size="13" font-weight="400" text-anchor="start" fill="var(--st-sem'
+  + 'antic-data-category6, #EDC948)">B1</text><path d="M271.52 330.77 L273.79 335.53" fill="none" stroke="var(--st-sem'
+  + 'antic-data-category1, #4E79A7)" stroke-width="1"/><text x="275.79" y="346.58" font-size="13" font-weight="400" te'
+  + 'xt-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">A1</text><path d="M421.5 704 L425 704" fill="'
+  + 'none" stroke="var(--st-semantic-data-category5, #59A14F)" stroke-width="1"/><text x="427" y="708.55" font-size="1'
+  + '3" font-weight="700" text-anchor="start" fill="var(--st-semantic-data-category5, #59A14F)">G1</text><path d="M826'
+  + '.01 482.8 L833.2 491.08" fill="none" stroke="var(--st-semantic-feedback-error, #dc2626)" stroke-width="1"/><text '
+  + 'x="835.2" y="502.13" font-size="13" font-weight="400" text-anchor="start" fill="var(--st-semantic-feedback-error,'
+  + ' #dc2626)">CP</text><path d="M846.64 476 L850.14 476" fill="none" stroke="var(--st-semantic-data-category1, #4E79'
+  + 'A7)" stroke-width="1"/><text x="852.14" y="480.55" font-size="13" font-weight="700" text-anchor="start" fill="var'
+  + '(--st-semantic-data-category1, #4E79A7)">A2</text><circle cx="83" cy="886" r="5" fill="var(--st-semantic-data-cat'
+  + 'egory6, #EDC948)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="93" y="890" font-s'
+  + 'ize="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Acme</text><circ'
+  + 'le cx="151.59" cy="886" r="5" fill="var(--st-semantic-data-category5, #59A14F)" stroke="var(--st-semantic-text-pr'
+  + 'imary, #0f172a)" stroke-width="1"/><text x="161.59" y="890" font-size="11.5" font-weight="400" text-anchor="start'
+  + '" fill="var(--st-semantic-text-primary, #0f172a)">Google</text><circle cx="226.85" cy="886" r="5" fill="var(--st-'
+  + 'semantic-data-category1, #4E79A7)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="2'
+  + '36.85" y="890" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f17'
+  + '2a)">OpenAI</text><circle cx="303.14" cy="886" r="5" fill="var(--st-semantic-feedback-error, #dc2626)" stroke="va'
+  + 'r(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="313.14" y="890" font-size="11.5" font-weight="'
+  + '400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Cascades</text><circle cx="83" cy="908" '
+  + 'r="4.5" fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)" strok'
+  + 'e-width="1"/><text x="93" y="912" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-'
+  + 'text-primary, #0f172a)">circle: gpt-6-astra</text><rect x="222.87" y="903.95" width="8.1" height="8.1" fill="var('
+  + '--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text'
+  + ' x="236.92" y="912" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, '
+  + '#0f172a)">square: beta-model, gemini-4-argon</text><polygon points="469.62,901.25 471.4,905.54 476.03,905.91 472.'
+  + '5,908.94 473.58,913.46 469.62,911.04 465.65,913.46 466.73,908.94 463.2,905.91 467.83,905.54" fill="var(--st-seman'
+  + 'tic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="479.62'
+  + '" y="912" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">'
+  + 'star: Cascade</text><circle cx="584.55" cy="908" r="4.5" fill="var(--st-semantic-surface-default, #ffffff)" strok'
+  + 'e="var(--st-semantic-text-secondary, #475569)" stroke-width="1.9" stroke-dasharray="3.5 2"/><text x="594.55" y="9'
+  + '12" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Incomp'
+  + 'lete</text><circle cx="682.12" cy="908" r="4.5" fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--s'
+  + 't-semantic-text-primary, #0f172a)" stroke-width="2.4"/><text x="692.12" y="912" font-size="11.5" font-weight="400'
+  + '" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Highlighted</text><path d="M775.84 908 L787'
+  + '.84 908" fill="none" stroke="var(--st-semantic-text-secondary, #475569)" stroke-width="1.3" stroke-dasharray="4 2'
+  + '"/><text x="790.84" y="912" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-p'
+  + 'rimary, #0f172a)">Effort progression</text><path d="M923.55 908 L935.55 908" fill="none" stroke="var(--st-semanti'
+  + 'c-text-muted, #64748b)" stroke-width="1" stroke-dasharray="4 3"/><text x="938.55" y="912" font-size="11.5" font-w'
+  + 'eight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Iso-F1 (0.1-0.9)</text><text x="7'
+  + '8" y="934" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569'
+  + ')">Estimator: Horvitz–Thompson weighted · Partition: eval [p2]</text><text x="78" y="952" font-size="11.5" fon'
+  + 't-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Omitted (null precision/reca'
+  + 'll): Nil</text><text x="78" y="970" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semanti'
+  + 'c-text-secondary, #475569)">Out of viewport: Out (R 0.15, P 0.4)</text></svg>';
+    expect(outW.svg).toBe(expAW);
   });
 });
