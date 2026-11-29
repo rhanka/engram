@@ -1047,6 +1047,113 @@ describe("BD-8 tree-15..27: full-SVG orchestrator proofs across estimators, stat
   + 'ht="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Hors cadre : Out (R 0.15, P 0.4)</'
   + 'text></svg>';
     expect(uOut.svg).toBe(expAU);
+    const EXP_LABELS_115 = {
+      labels: [
+        { clusterIndex: 0, x: 801.0857142857132, y: 476,
+          color: "var(--st-semantic-data-category6, #EDC948)", highlighted: false, radius: 6, priority: 0,
+          displayText: "B1",
+          parts: [{ text: "B1", color: "var(--st-semantic-data-category6, #EDC948)", highlighted: false }],
+          tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+          box: { x1: 780.5457142857132, y1: 485.52627944162884,
+            x2: 795.5857142857132, y2: 501.02627944162884 },
+          textX: 782.5457142857132, textY: 497.3012794416288, distance: 5, angleIndex: 8,
+          leader: { sx: 797.8558062362586, sy: 482.7688768634145,
+            tx: 795.5857142857132, ty: 487.52627944162884, length: 12.771261400758961 },
+          columnPolyline: null,
+          svg: "<path d=\"M797.86 482.77 L795.59 487.53\" fill=\"none\" stroke=\"var(--st-semantic-data-category6"
+            + ", #EDC948)\" stroke-width=\"1\"/><text x=\"782.55\" y=\"497.3\" font-size=\"11.5\" font-weight=\"4"
+            + "00\" text-anchor=\"start\" fill=\"var(--st-semantic-data-category6, #EDC948)\">B1</text>",
+        },
+        { clusterIndex: 1, x: 268.2857142857143, y: 324,
+          color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+          displayText: "A1",
+          parts: [{ text: "A1", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+          tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+          box: { x1: 273.7857142857143, y1: 333.52627944162884,
+            x2: 288.8257142857143, y2: 349.02627944162884 },
+          textX: 275.7857142857143, textY: 345.3012794416288, distance: 5, angleIndex: 4,
+          leader: { sx: 271.51562233516887, sy: 330.7688768634145,
+            tx: 273.7857142857143, ty: 335.52627944162884, length: 12.771261400758961 },
+          columnPolyline: null,
+          svg: "<path d=\"M271.52 330.77 L273.79 335.53\" fill=\"none\" stroke=\"var(--st-semantic-data-category1"
+            + ", #4E79A7)\" stroke-width=\"1\"/><text x=\"275.79\" y=\"345.3\" font-size=\"11.5\" font-weight=\"4"
+            + "00\" text-anchor=\"start\" fill=\"var(--st-semantic-data-category1, #4E79A7)\">A1</text>",
+        },
+        { clusterIndex: 2, x: 411, y: 704,
+          color: "var(--st-semantic-data-category5, #59A14F)", highlighted: true, radius: 9, priority: 2,
+          displayText: "G1",
+          parts: [{ text: "G1", color: "var(--st-semantic-data-category5, #59A14F)", highlighted: true }],
+          tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+          box: { x1: 425, y1: 696.25,
+            x2: 440.7024, y2: 711.75 },
+          textX: 427, textY: 708.025, distance: 5, angleIndex: 0,
+          leader: { sx: 421.5, sy: 704,
+            tx: 425, ty: 704, length: 14 },
+          columnPolyline: null,
+          svg: "<path d=\"M421.5 704 L425 704\" fill=\"none\" stroke=\"var(--st-semantic-data-category5, #59A14F)"
+            + "\" stroke-width=\"1\"/><text x=\"427\" y=\"708.02\" font-size=\"11.5\" font-weight=\"700\" text-a"
+            + "nchor=\"start\" fill=\"var(--st-semantic-data-category5, #59A14F)\">G1</text>",
+        },
+        { clusterIndex: 3, x: 820.1142857142878, y: 476,
+          color: "var(--st-semantic-feedback-error, #dc2626)", highlighted: false, radius: 7.5, priority: 1,
+          displayText: "CP",
+          parts: [{ text: "CP", color: "var(--st-semantic-feedback-error, #dc2626)", highlighted: false }],
+          tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+          box: { x1: 833.195761166239, y1: 489.0814754519511,
+            x2: 852.3757611662389, y2: 504.5814754519511 },
+          textX: 835.195761166239, textY: 500.8564754519511, distance: 11, angleIndex: 3,
+          leader: { sx: 826.0114567161258, sy: 482.7987774029659,
+            tx: 833.195761166239, ty: 491.0814754519511, length: 19.964365800290413 },
+          columnPolyline: null,
+          svg: "<path d=\"M826.01 482.8 L833.2 491.08\" fill=\"none\" stroke=\"var(--st-semantic-feedback-error, "
+            + "#dc2626)\" stroke-width=\"1\"/><text x=\"835.2\" y=\"500.86\" font-size=\"11.5\" font-weight=\"400"
+            + "\" text-anchor=\"start\" fill=\"var(--st-semantic-feedback-error, #dc2626)\">CP</text>",
+        },
+        { clusterIndex: 4, x: 839.1428571428571, y: 476,
+          color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: true, radius: 6, priority: 2,
+          displayText: "A2",
+          parts: [{ text: "A2", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: true }],
+          tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+          box: { x1: 850.1428571428571, y1: 468.25,
+            x2: 869.1365571428571, y2: 483.75 },
+          textX: 852.1428571428571, textY: 480.025, distance: 5, angleIndex: 0,
+          leader: { sx: 846.6428571428571, sy: 476,
+            tx: 850.1428571428571, ty: 476, length: 11 },
+          columnPolyline: null,
+          svg: "<path d=\"M846.64 476 L850.14 476\" fill=\"none\" stroke=\"var(--st-semantic-data-category1, #4E7"
+            + "9A7)\" stroke-width=\"1\"/><text x=\"852.14\" y=\"480.02\" font-size=\"11.5\" font-weight=\"700\""
+            + " text-anchor=\"start\" fill=\"var(--st-semantic-data-category1, #4E79A7)\">A2</text>",
+        },
+      ],
+      tieFootnotes: [],
+      plotHeight: 760, rightMargin: 30, columnX: 1428,
+      totalWidth: 1440, fallbackCount: 0, labelOverlaps: 0, markerOverlaps: 0,
+      svg: "<path d=\"M797.86 482.77 L795.59 487.53\" fill=\"none\" stroke=\"var(--st-semantic-data-category6, #E"
+        + "DC948)\" stroke-width=\"1\"/><text x=\"782.55\" y=\"497.3\" font-size=\"11.5\" font-weight=\"400\" te"
+        + "xt-anchor=\"start\" fill=\"var(--st-semantic-data-category6, #EDC948)\">B1</text><path d=\"M271.52 33"
+        + "0.77 L273.79 335.53\" fill=\"none\" stroke=\"var(--st-semantic-data-category1, #4E79A7)\" stroke-widt"
+        + "h=\"1\"/><text x=\"275.79\" y=\"345.3\" font-size=\"11.5\" font-weight=\"400\" text-anchor=\"start\" f"
+        + "ill=\"var(--st-semantic-data-category1, #4E79A7)\">A1</text><path d=\"M421.5 704 L425 704\" fill=\"no"
+        + "ne\" stroke=\"var(--st-semantic-data-category5, #59A14F)\" stroke-width=\"1\"/><text x=\"427\" y=\"708"
+        + ".02\" font-size=\"11.5\" font-weight=\"700\" text-anchor=\"start\" fill=\"var(--st-semantic-data-categ"
+        + "ory5, #59A14F)\">G1</text><path d=\"M826.01 482.8 L833.2 491.08\" fill=\"none\" stroke=\"var(--st-sema"
+        + "ntic-feedback-error, #dc2626)\" stroke-width=\"1\"/><text x=\"835.2\" y=\"500.86\" font-size=\"11.5\""
+        + " font-weight=\"400\" text-anchor=\"start\" fill=\"var(--st-semantic-feedback-error, #dc2626)\">CP</tex"
+        + "t><path d=\"M846.64 476 L850.14 476\" fill=\"none\" stroke=\"var(--st-semantic-data-category1, #4E79A"
+        + "7)\" stroke-width=\"1\"/><text x=\"852.14\" y=\"480.02\" font-size=\"11.5\" font-weight=\"700\" text-"
+        + "anchor=\"start\" fill=\"var(--st-semantic-data-category1, #4E79A7)\">A2</text>",
+    };
+    const uRecs = makeOrchResults(false).records;
+    expect(uOut).toEqual({
+      svg: expAU, slug: "office-city", field: "office.city", estimator: "unweighted",
+      width: 1440, height: 996, plotHeight: 760,
+      bounds: { xMin: 0.485, xMax: 0.499, yMin: 0.755, yMax: 0.775, explicit: true },
+      isoCurves: EXP_ISO_SMALL, plottedArms: mapExpArms(uRecs, EXP_SMALL_ARM_ROWS),
+      nullMetricArms: [uRecs[6]!], outOfViewportArms: [uRecs[5]!],
+      labelResult: EXP_LABELS_115, legendFootnotes: [],
+      legendNotes: ["Estimateur : Échantillon non pondéré · Partition : eval [p2]",
+        "Omis (précision/rappel nul) : Nil", "Hors cadre : Out (R 0.15, P 0.4)"],
+    });
   });
   it("renders non-trivial weighted & unweighted overflow SVGs with expanded width, plotHeight and ties", () => {
     const mkSpec = (weighted: boolean) => makePrResults([
