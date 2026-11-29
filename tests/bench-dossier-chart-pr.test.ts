@@ -18,6 +18,8 @@ import { armLayerRank, buildPrCopy } from "../src/bench-dossier/chart-pr-copy.js
 import { SVG_THEME_CSS } from "../src/bench-dossier/svg-primitives.js";
 import { buildPrPlotScene, prArmClearanceRadius } from "../src/bench-dossier/chart-pr-scene.js";
 import { renderPrecisionRecallChart } from "../src/bench-dossier/chart-pr.js";
+import type { EffortLevel } from "../src/bench-dossier/results-types.js";
+import type { GlyphShape, GlyphState } from "../src/bench-dossier/svg-primitives.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
   try { fn(); } catch (err) {
@@ -713,6 +715,37 @@ describe("BD-8 tree-13: plot scene radii (r=9/7.5/6), priority, z-order and regi
 });
 
 describe("BD-8 tree-15..27: full-SVG orchestrator proofs across estimators, states and overflow", () => {
+  const EXP_ISO_SMALL = [{
+    f1: 0.6, rStart: 0.4894736842105262, rEnd: 0.499,
+    segments: [[
+      { r: 0.4894736842105262, p: 0.775,
+        x: 503.63909774435336, y: 58 },
+      { r: 0.49047368421052623, p: 0.7725062171870684,
+        x: 598.7819548872105, y: 152.76374689140323 },
+      { r: 0.49147368421052623, p: 0.770038482682793,
+        x: 693.9248120300676, y: 246.5376580538683 },
+      { r: 0.49247368421052623, p: 0.7675963904840034,
+        x: 789.0676691729249, y: 339.337161607871 },
+      { r: 0.49347368421052623, p: 0.7651795429815018,
+        x: 884.210526315782, y: 431.1773667029316 },
+      { r: 0.49447368421052623, p: 0.7627875507442491,
+        x: 979.3533834586392, y: 522.0730717185352 },
+      { r: 0.49547368421052623, p: 0.7604200323101777,
+        x: 1074.4962406014963, y: 612.0387722132461 },
+      { r: 0.49647368421052623, p: 0.7580766139833915,
+        x: 1169.6390977443534, y: 701.0886686311215 },
+      { r: 0.49747368421052623, p: 0.7557569296375268,
+        x: 1264.7819548872105, y: 789.2366737739807 },
+    ]],
+    labelPos: { x: 1268.7819548872105, y: 786.2366737739807, text: "F1=0.6", anchor: "start" as const },
+    pathData: "M503.64 58 L598.78 152.76 L693.92 246.54 L789.07 339.34 L884.21 431.18 L979.35 522.07 L1074.5 61"
+      + "2.04 L1169.64 701.09 L1264.78 789.24",
+  }];
+  const mapExpArms = (recs: readonly BenchResultRecord[], rows: readonly (readonly [
+    number, number, number, number, number, number, string, GlyphShape, GlyphState, EffortLevel,
+  ])[]) => rows.map(([idx, recall, precision, f1, x, y, color, shape, state, effort]) => ({
+    record: recs[idx]!, recall, precision, f1, x, y, color, shape, state, effort,
+  }));
   it("renders non-trivial weighted & unweighted Chart 1 SVGs byte-for-byte across all states and iso-F1", () => {
     const wIn = {
       results: { ...makeOrchResults(true, { "office.city": { en: "office city", fr: "ville" } }), campaignId: "c1" },
@@ -804,6 +837,21 @@ describe("BD-8 tree-15..27: full-SVG orchestrator proofs across estimators, stat
   + 'll): Nil</text><text x="78" y="970" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semanti'
   + 'c-text-secondary, #475569)">Out of viewport: Out (R 0.15, P 0.4)</text></svg>';
     expect(outW.svg).toBe(expAW);
+    const EXP_SMALL_ARM_ROWS = [
+      [0, 0.4926, 0.764, 0.5989915645392329, 801.0857142857132, 476,
+        "var(--st-semantic-data-category6, #EDC948)", "square", "incomplete_hollow_dashed", "low"],
+      [1, 0.487, 0.768, 0.5960414342629483, 268.2857142857143, 324,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "low"],
+      [2, 0.4885, 0.758, 0.5941163257119936, 411, 704,
+        "var(--st-semantic-data-category5, #59A14F)", "square", "incomplete_hollow_dashed", "low"],
+      [3, 0.4928, 0.764, 0.5991394016549968, 820.1142857142878, 476,
+        "var(--st-semantic-feedback-error, #dc2626)", "star", "api_filled", "cascade"],
+      [4, 0.493, 0.764, 0.5992871917263325, 839.1428571428571, 476,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "highlighted", "high"],
+    ] as const;
+    expect([outW.isoCurves, outW.plottedArms]).toEqual([
+      EXP_ISO_SMALL, mapExpArms(wIn.results.records, EXP_SMALL_ARM_ROWS),
+    ]);
     expect(outW.svg).toBe(renderPrecisionRecallChart(wIn).svg);
     const uOut = renderPrecisionRecallChart({
       results: { ...makeOrchResults(false, { "office.city": { en: "office city", fr: "ville" } }), campaignId: "c1" },
