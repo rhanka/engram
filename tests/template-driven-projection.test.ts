@@ -3327,6 +3327,139 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     if (!rLedOkFalseTrack.ok) {
       expect(diagSites(rLedOkFalseTrack)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@input.records[0].ok"]);
     }
+
+    // M4: getter-backed malicious registry answer & unknown-key ledger answer are refused without running getters.
+    let portGetterRan = false;
+    const badRegAnswer = {
+      ok: true,
+      status: "found",
+      record: {
+        templateEnvelope: ref,
+        get document() {
+          portGetterRan = true;
+          return v1Doc;
+        },
+      },
+    };
+    const rBadPort = await serializeProjectPrSlice({
+      targetRootDir: dir,
+      registry: { resolveTemplateVersion: async () => badRegAnswer } as unknown as LineageRegistryStore,
+      verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      prBranchName: "feat/m4", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA, mandateId: "m-m4",
+      templateRef: ref, records: [], writeToDisk: false,
+    });
+    expect(rBadPort.ok).toBe(false);
+    if (!rBadPort.ok) {
+      expect(diagSites(rBadPort)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@input.templateRef.record.document"]);
+    }
+    expect(portGetterRan).toBe(false);
+
+    // M4_01: registry answer whose templateEnvelope digest disagrees with requested ref is refused.
+    const wrongEnvReg = {
+      resolveTemplateVersion: async () => ({
+        ok: true,
+        status: "found",
+        record: {
+          templateEnvelope: { ...ref, templateDigestSha256: `sha256:${"0".repeat(64)}` },
+          document: v1Doc,
+        },
+      }),
+    } as unknown as LineageRegistryStore;
+    const rWrongEnv = await serializeProjectPrSlice({
+      targetRootDir: dir, registry: wrongEnvReg, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/m4", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-m4", templateRef: ref, records: [], writeToDisk: false,
+    });
+    expect(rWrongEnv.ok).toBe(false);
+    if (!rWrongEnv.ok) expect(diagSites(rWrongEnv)).toEqual(["MM_DIGEST_MISMATCH@input.templateRef"]);
+
+    // M4 on h2a ledger answer: counting proxy & unknown key refusal.
+    const h2aLedProxy = countingProxy({ ok: true, acceptedForProjection: false, authoritativeTrackVerdict: null });
+    const rH2aPort = await serializeH2aHarnessOverlay({
+      targetRootDir: dir, registry: store,
+      verdictLedger: { getEffectiveTrackStatus: () => h2aLedProxy.proxy } as unknown as VerdictLedger,
+      harnessTemplateEnvelope: h2aRef, writeToDisk: false,
+      overlays: {
+        repo: {
+          policy: { actor_classes: ["human"] },
+          decisions: [{
+            entityId: "d1", nodeType: "H2aOverlayRule", fields: { summary: "ok" }, targetRecordId: "rec-x",
+          }],
+        },
+      },
+    });
+    const expH2aPortPolicy: GenericAutonomyPolicyOverlay = {
+      actor_classes: ["human"],
+      autonomous_stage_ceiling_by_level: { story: "in-implementation", task: "verified" },
+      mandated_act_operations: ["register-template"],
+      mandated_act_proof_sources: ["ed25519-envelope", "signed-receipt"],
+      max_autonomous_create_level: "epic",
+      max_autonomous_create_rank: 3,
+      overlay_precedence: "tighten-only",
+      own_act_human_operations: ["accept-release"],
+    };
+    const expH2aPortBytes = `${jcs({
+      schema: "h2a.harness-overlay/v1",
+      tier: "repo",
+      precedence: "tighten-only",
+      harnessTemplateEnvelope: h2aRef,
+      effectiveAutonomyPolicy: expH2aPortPolicy,
+      decisions: [{ entityId: "d1", nodeType: "H2aOverlayRule", summary: "ok" }],
+    })}\n`;
+    const expH2aPortEntries = [{
+      tier: "repo", relativePath: ".h2a/overlays/repo/harness-overlay.json",
+      contentSha256: sha256(expH2aPortBytes), decisionCount: 1,
+    }];
+    const expH2aPortFp = sha256(jcs({ harnessTemplateEnvelope: h2aRef, overlays: expH2aPortEntries }));
+    const expH2aPortLink = `${jcs({
+      schema: "engram.h2a-harness-link-fingerprint/v1",
+      harnessTemplateEnvelope: h2aRef,
+      overlays: expH2aPortEntries,
+      linkFingerprint: expH2aPortFp,
+    })}\n`;
+    expect(rH2aPort).toEqual({
+      ok: true,
+      overlays: [{
+        tier: "repo", relativePath: ".h2a/overlays/repo/harness-overlay.json",
+        bytes: expH2aPortBytes, contentSha256: sha256(expH2aPortBytes),
+        decisionCount: 1, effectiveAutonomyPolicy: expH2aPortPolicy,
+      }],
+      effectiveAutonomyPolicy: expH2aPortPolicy,
+      linkSidecarPath: ".h2a/engram-harness-link.json",
+      linkSidecarBytes: expH2aPortLink,
+      linkFingerprint: expH2aPortFp,
+      files: {
+        ".h2a/overlays/repo/harness-overlay.json": expH2aPortBytes,
+        ".h2a/engram-harness-link.json": expH2aPortLink,
+      },
+      wroteToDisk: false,
+    });
+    expect(h2aLedProxy.gets).toEqual([]);
+    expect(h2aLedProxy.descs).toEqual({ acceptedForProjection: 1, authoritativeTrackVerdict: 1, ok: 1 });
+
+    const rBadLedKey = await serializeH2aHarnessOverlay({
+      targetRootDir: dir, registry: store,
+      verdictLedger: {
+        getEffectiveTrackStatus: () => ({
+          ok: true, acceptedForProjection: false, authoritativeTrackVerdict: null, extra: 1,
+        }),
+      } as unknown as VerdictLedger,
+      harnessTemplateEnvelope: h2aRef, writeToDisk: false,
+      overlays: {
+        repo: {
+          policy: { actor_classes: ["human"] },
+          decisions: [{
+            entityId: "d1", nodeType: "H2aOverlayRule", fields: { summary: "ok" }, targetRecordId: "rec-x",
+          }],
+        },
+      },
+    });
+    expect(rBadLedKey.ok).toBe(false);
+    if (!rBadLedKey.ok) {
+      expect(diagSites(rBadLedKey)).toEqual([
+        "MM_SYNTAX_NON_PLAIN_OBJECT@input.overlays.repo.decisions[0].targetRecordId.extra",
+      ]);
+    }
   });
 
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
