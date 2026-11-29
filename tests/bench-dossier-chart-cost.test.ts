@@ -18,6 +18,7 @@ import { collectCostShapeAndStateSwatches } from "../src/bench-dossier/chart-cos
 import { renderCostLegend } from "../src/bench-dossier/chart-cost-legend.js";
 import { buildCostCopy, costLayerRank } from "../src/bench-dossier/chart-cost-copy.js";
 import { buildCostPlotScene, costMarkerClearanceRadius } from "../src/bench-dossier/chart-cost-scene.js";
+import { renderF1CostChart } from "../src/bench-dossier/chart-cost.js";
 import type { PlottedCostArm } from "../src/bench-dossier/chart-cost-types.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
@@ -712,5 +713,33 @@ describe("BD-9 tree-11: buildCostPlotScene seat-only anchor, clearance radii and
       + ' stroke="var(--st-semantic-data-category5, #59A14F)" stroke-width="1.9"/><circle cx="569.66" cy="329.43"'
       + ' r="9" fill="none" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="2.4"/></g>',
     );
+  });
+});
+
+describe("BD-9 tree-12: chart-cost barrel surface and leaf identity", () => {
+  it("exports complete chart-cost barrel keys and exact leaf identities", async () => {
+    const chartCost = await import("../src/bench-dossier/chart-cost.js");
+    expect(Object.keys(chartCost).sort()).toEqual([
+      "COST_DECADE_PAD", "COST_DEFAULT_LAYOUT", "COST_EMPTY_LOG_MAX", "COST_EMPTY_LOG_MIN",
+      "COST_LABEL_FONT_SIZE", "COST_LANGUAGES", "COST_MARKER_SIZE", "COST_TICK_MULTIPLIERS",
+      "COST_Y_AUTO_PADDING", "COST_Y_MAX", "COST_Y_MIN", "F1CostChartError",
+      "buildCostCopy", "buildCostPlotScene", "buildLogCostTicks", "collectCostShapeAndStateSwatches",
+      "computeF1CostBounds", "costLayerRank", "costMarkerClearanceRadius", "createCostCoordinateMappers",
+      "extractCostFieldRecords", "failCost", "parseF1CostInput", "renderCostAxes",
+      "renderCostEffortSeries", "renderCostLegend", "renderF1CostChart", "renderSeatApiLinks",
+    ]);
+    expect([
+      chartCost.COST_DEFAULT_LAYOUT, chartCost.F1CostChartError, chartCost.extractCostFieldRecords,
+      chartCost.computeF1CostBounds, chartCost.parseF1CostInput, chartCost.buildLogCostTicks,
+      chartCost.renderCostAxes, chartCost.renderSeatApiLinks, chartCost.renderCostEffortSeries,
+      chartCost.collectCostShapeAndStateSwatches, chartCost.renderCostLegend,
+      chartCost.buildCostCopy, chartCost.buildCostPlotScene, chartCost.renderF1CostChart,
+    ]).toEqual([
+      COST_DEFAULT_LAYOUT, F1CostChartError, extractCostFieldRecords,
+      computeF1CostBounds, parseF1CostInput, buildLogCostTicks,
+      renderCostAxes, renderSeatApiLinks, renderCostEffortSeries,
+      collectCostShapeAndStateSwatches, renderCostLegend,
+      buildCostCopy, buildCostPlotScene, renderF1CostChart,
+    ]);
   });
 });
