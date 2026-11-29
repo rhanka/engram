@@ -1673,6 +1673,51 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
       ["private path /home", { facts: "See /home/alice/secret.txt" }, policy, "events[1].payload.facts"],
       ["private path /Users", { facts: "See /Users/alice/secret.txt" }, policy, "events[1].payload.facts"],
       ["private path /var/folders", { facts: "See /var/folders/x/y" }, policy, "events[1].payload.facts"],
+      ["banned stem 1 NFC", { ownerSummary: `Soyons ${stem1}es ici` }, policy, "events[1].payload.ownerSummary"],
+      ["banned stem 2", { ownerSummary: `Avec ${stem2}ete totale` }, policy, "events[1].payload.ownerSummary"],
+      ["banned stem 3", { ownerSummary: `${stem3} it ships` }, policy, "events[1].payload.ownerSummary"],
+      ["banned stem NFD (N04)", { ownerSummary: `Restons ${stemNfd}es` }, policy, "events[1].payload.ownerSummary"],
+      ["salted s:tok", { ownerSummary: "Ship the Helios feature" }, policy, "events[1].payload.ownerSummary"],
+      ["salted s+tok (N01)", { ownerSummary: "Ship cobalt release" }, policy, "events[1].payload.ownerSummary"],
+      ["NFD mark-stripped (N02)", { ownerSummary: "Livrer hélios demain" }, policy, "events[1].payload.ownerSummary"],
+      ["hyphen split token (N03)", { ownerSummary: "Module projet-helios" }, policy, "events[1].payload.ownerSummary"],
+      ["inline salt:hex", { ownerSummary: "Launch orion pilot" }, policy, "events[1].payload.ownerSummary"],
+      ["object {salt,hash}", { ownerSummary: "Launch vega pilot" }, policy, "events[1].payload.ownerSummary"],
+      [
+        "object inherits top salt (N05)",
+        { ownerSummary: "Launch altair pilot" },
+        policy,
+        "events[1].payload.ownerSummary",
+      ],
+      [
+        "unsalted string hash",
+        { ownerSummary: "Launch polaris pilot" },
+        unsaltedPolicy,
+        "events[1].payload.ownerSummary",
+      ],
+      [
+        "unsalted object hash",
+        { ownerSummary: "Launch sirius pilot" },
+        unsaltedPolicy,
+        "events[1].payload.ownerSummary",
+      ],
+      // m-2: empty top salt, empty entry salt overriding top salt, and untrimmed whitespace inline salt.
+      ["m-2 empty top salt", { ownerSummary: "Ship helios" }, emptySaltPolicy, "events[1].payload.ownerSummary"],
+      ["m-2 empty entry salt", { ownerSummary: "Ship helios" }, entryEmptySaltPolicy, "events[1].payload.ownerSummary"],
+      ["m-2 untrimmed salt", { ownerSummary: "Ship helios" }, spaceSaltPolicy, "events[1].payload.ownerSummary"],
+      // PR10: nested owner field inheritance (facts WP token + ownerSummary private term).
+      [
+        "nested facts WP field",
+        { facts: { detail: ["Check WP-99 status"] } },
+        policy,
+        "events[1].payload.facts.detail[0]",
+      ],
+      [
+        "nested ownerSummary field",
+        { ownerSummary: { detail: ["Ship helios now"] } },
+        policy,
+        "events[1].payload.ownerSummary.detail[0]",
+      ],
     ];
     for (const [label, payload, otPol, expPath] of violations) {
       const { res, hasTrack } = await runWith(payload, otPol);
@@ -1680,6 +1725,54 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
       if (!res.ok) expect(diagSites(res), label).toEqual([`MM_PRIVACY_DENYLIST_VIOLATION@${expPath}`]);
       expect(hasTrack, label).toBe(false);
     }
+
+    // Track negative conformance (B2 Probe P5 + m-1 Probe R5 + m-5 full literal result):
+    // 40-digit number, LOT-3, WP in ownerRequest/ownerSummary, and non-owner field are ACCEPTED.
+    const okNonMatchPayload = {
+      ownerRequest: "Finish WP-12 today",
+      ownerSummary: `Ticket ${"1".repeat(40)}, LOT-3 and WP-12 ready`,
+      title: `Internal WP-12 ${ULID_1} tmux`,
+    };
+    const { res: okNonMatch } = await runWith(okNonMatchPayload, policy);
+    const nmEv1 = {
+      id: ULID_1, type: "workspace.ontology-bound", aggregate: "workspace", aggregateId: ULID_1,
+      at: NOW, by: "human:lead", payload: { profile: { ...ref } },
+    };
+    const nmEv2 = {
+      id: ULID_2, type: "item.created", aggregate: "item", aggregateId: ULID_2,
+      at: NOW, by: "human:lead", payload: okNonMatchPayload,
+    };
+    const nmH1 = sha256(jcs(nmEv1));
+    const nmH2 = sha256(jcs(nmEv2));
+    const nmJsonl =
+      `${jcs({ ...nmEv1, seq: 1, prevHash: null, contentHash: nmH1 })}\n` +
+      `${jcs({ ...nmEv2, seq: 1, prevHash: nmH1, contentHash: nmH2 })}\n`;
+    const nmHeadObj = { streamLength: 2, lastContentHash: nmH2 };
+    const nmHead = `${jcs(nmHeadObj)}\n`;
+    const nmState = `${jcs({ streamLength: 2, state: { decisions: [], items: [] } })}\n`;
+    const nmFp = sha256(jcs({
+      templateRef: ref, eventJournalSha256: sha256(nmJsonl),
+      stateSnapshotSha256: sha256(nmState), head: nmHeadObj,
+    }));
+    const nmLink = `${jcs({
+      schema: "engram.track-pr-link-fingerprint/v1", producer: "engram", acceptor: "track-control",
+      registryAuthority: "engram", contentMode: "both", templateRef: ref,
+      eventJournalPath: ".track/events.jsonl", eventJournalSha256: sha256(nmJsonl),
+      stateSnapshotPath: ".track/state.snapshot.json", stateSnapshotSchema: "track.state-snapshot/v1",
+      stateSnapshotSha256: sha256(nmState), headPath: ".track/head.json", head: nmHeadObj, linkFingerprint: nmFp,
+    })}\n`;
+    expect(okNonMatch).toEqual({
+      ok: true, producer: "engram", acceptor: "track-control", registryAuthority: "engram", contentMode: "both",
+      templateRef: ref, eventJournalPath: ".track/events.jsonl", eventJournalSha256: sha256(nmJsonl),
+      stateSnapshotPath: ".track/state.snapshot.json", stateSnapshotSchema: "track.state-snapshot/v1",
+      stateSnapshotSha256: sha256(nmState), headPath: ".track/head.json", head: nmHeadObj,
+      linkSidecarPath: ".track/engram-link.json", linkFingerprint: nmFp, contentDigestSha256: sha256(nmLink),
+      files: {
+        ".track/events.jsonl": nmJsonl, ".track/head.json": nmHead,
+        ".track/state.snapshot.json": nmState, ".track/engram-link.json": nmLink,
+      },
+      wroteToDisk: true, excludedRecordIds: [],
+    });
   });
 
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
