@@ -206,3 +206,116 @@ function readElements(raw: object, path: string, state: Reading): readonly unkno
   }
   return elements;
 }
+
+function readScalar(raw: unknown, path: string, state: Reading): Plain {
+  charge(state, 8);
+  if (raw === null || raw === undefined || typeof raw === "boolean") return raw;
+  if (typeof raw === "number") return Number.isFinite(raw) ? raw : refuse(SYNTAX, path, "be a finite number");
+  if (typeof raw === "string") {
+    if (raw.length > MAX_TEXT) refuse(SYNTAX, path, `not exceed ${MAX_TEXT} characters`);
+    if (!isWellFormed(raw)) refuse(SYNTAX, path, "be well-formed Unicode");
+    charge(state, raw.length);
+    return raw;
+  }
+  return refuse(SYNTAX, path, "be plain scalar data");
+}
+
+export const stated = (holder: PlainRecord, name: string): boolean =>
+  Object.hasOwn(holder, name) && holder[name] !== undefined;
+export const isPlainRecord = (value: Plain): value is PlainRecord =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function readPlain(raw: unknown, path: string, state: Reading): Plain {
+  if (typeof raw !== "object" || raw === null) return readScalar(raw, path, state);
+  charge(state, 8);
+  if (state.inside.has(raw)) refuse(SYNTAX, path, "not contain a cycle");
+  if (state.inside.size === MAX_DEPTH) refuse(SYNTAX, path, `not nest deeper than ${MAX_DEPTH} levels`);
+  state.inside.add(raw);
+  let out: Plain;
+  if (Array.isArray(raw)) {
+    out = Object.freeze(
+      readElements(raw, path, state).map((item, idx) => {
+        if (item === undefined) refuse(SYNTAX, `${path}[${idx}]`, "be stated");
+        return readPlain(item, `${path}[${idx}]`, state);
+      }),
+    );
+  } else {
+    const rec: Record<string, Plain> = {};
+    for (const [name, member] of readMembers(raw, path, state)) {
+      rec[name] = readPlain(member, `${path}.${name}`, state);
+    }
+    out = Object.freeze(rec);
+  }
+  state.inside.delete(raw);
+  return out;
+}
+
+export function readRecord(
+  raw: unknown,
+  root: string,
+  apart: readonly string[],
+  state: Reading,
+): { readonly data: ReadData; readonly apart: ReadonlyMap<string, unknown> } {
+  charge(state, 8);
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return refuse(SYNTAX, root, "be a plain object");
+  state.inside.add(raw);
+  const data: Record<string, Plain> = {};
+  const unread = new Map<string, unknown>();
+  for (const [name, member] of readMembers(raw, root, state)) {
+    if (apart.includes(name)) unread.set(name, member);
+    else data[name] = readPlain(member, `${root}.${name}`, state);
+  }
+  state.inside.delete(raw);
+  return { data: Object.freeze(data) as ReadData, apart: unread };
+}
+
+export interface Field<C extends string = string> {
+  readonly spec: Spec<C>;
+  readonly required?: true;
+  readonly code?: C;
+}
+export interface RecordSpec<C extends string = string> {
+  readonly is: "record";
+  readonly fields: Readonly<Record<string, Field<C>>>;
+}
+export type Spec<C extends string = string> =
+  | { readonly is: "check"; readonly holds: (value: Plain) => boolean; readonly expected: string }
+  | { readonly is: "list"; readonly of: Spec<C>; readonly nonEmpty?: true; readonly distinct?: true | string }
+  | { readonly is: "map"; readonly of: Spec<C> }
+  | RecordSpec<C>
+  | { readonly is: "tagged"; readonly tag: string; readonly cases: Readonly<Record<string, RecordSpec<C>>> }
+  | { readonly is: "orNull"; readonly of: Spec<C> }
+  | { readonly is: "stringOrRecord"; readonly str: Spec<C>; readonly rec: RecordSpec<C>; readonly expected: string }
+  | { readonly is: "lazy"; readonly of: () => Spec<C> };
+
+export const checkSpec = <C extends string = never>(holds: (v: Plain) => boolean, expected: string): Spec<C> => ({
+  is: "check", holds, expected,
+});
+export const textSpec = <C extends string = never>(holds: (v: string) => boolean, expected: string): Spec<C> =>
+  checkSpec((v) => typeof v === "string" && holds(v), expected);
+export const oneOf = <C extends string = never>(...values: readonly string[]): Spec<C> =>
+  textSpec((v) => values.includes(v), `be one of: ${values.join(", ")}`);
+export const FLAG_SPEC: Spec<never> = checkSpec((v) => typeof v === "boolean", "be a boolean");
+export const NUM_SPEC: Spec<never> = checkSpec((v) => typeof v === "number", "be a finite number");
+export const INT_SPEC: Spec<never> = checkSpec(
+  (v) => typeof v === "number" && Number.isSafeInteger(v),
+  "be a safe integer",
+);
+export const NON_NEG_INT_SPEC: Spec<never> = checkSpec(
+  (v) => typeof v === "number" && Number.isSafeInteger(v) && v >= 0,
+  "be an integer >= 0",
+);
+export const POS_INT_SPEC: Spec<never> = checkSpec(
+  (v) => typeof v === "number" && Number.isSafeInteger(v) && v >= 1,
+  "be an integer >= 1",
+);
+export const JSON_RECORD_SPEC: Spec<never> = checkSpec(isPlainRecord, "be a plain JSON object");
+export const recSpec = <C extends string>(fields: Readonly<Record<string, Field<C>>>): RecordSpec<C> => ({
+  is: "record", fields,
+});
+export const listOf = <C extends string>(
+  of: Spec<C>,
+  opts?: { readonly nonEmpty?: true; readonly distinct?: true | string },
+): Spec<C> => ({ is: "list", of, ...opts });
+export const req = <C extends string>(spec: Spec<C>, code?: C): Field<C> => ({ spec, required: true, code });
+export const opt = <C extends string>(spec: Spec<C>, code?: C): Field<C> => ({ spec, code });
