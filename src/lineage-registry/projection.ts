@@ -1,0 +1,97 @@
+import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, writeSync } from "node:fs";
+import { dirname, isAbsolute, join, relative } from "node:path";
+import { stringify as stringifyYaml } from "yaml";
+import type { ConfidentialityDenyListV1 } from "../../engram-memory/dist/privacy/deny-list.js";
+import type { JsonValue } from "../json-value.js";
+import type { LineageId, OntologyTemplateEnvelopeRef, Sha256Digest } from "../metamodel-contracts.js";
+import {
+  createMetamodelDiagnostic, type MetamodelDiagnostic, type MetamodelDiagnosticCode,
+} from "../metamodel/diagnostics.js";
+import { classifyV1Compatibility } from "../metamodel/semver-gate.js";
+import type {
+  DomainPoliciesDecl, H2aOverlayFileProjectionDecl, TrackPrFileProjectionDecl,
+} from "../metamodel/types.js";
+import { collectProjectedStages, validateDomainPolicies } from "../metamodel/validate-domain-policies.js";
+import { validateNodeTypes } from "../metamodel/validate-nodes.js";
+import { validatePrivacyDenylist } from "../metamodel/validate-privacy.js";
+import { canonicalizeConfinedPath, validateFileProjectionsAndOverlay } from "../metamodel/validate-projections.js";
+import { validateHardening } from "../metamodel/validate-state-machines.js";
+import { parseAndProjectInput } from "../metamodel/validate-syntax.js";
+import { canonicalBytes, digestOfPreimage, sha256Hex } from "../ontology-guardian/canonical.js";
+import type { LineageRegistryStore } from "./ports.js";
+import {
+  admitData, capturePort, checkSpec, enterWith, FLAG_SPEC, INSTANT_SPEC, INT_SPEC, isPlainRecord,
+  JSON_RECORD_SPEC, LINEAGE_SPEC, listOf, NON_EMPTY, NON_NEG_INT_SPEC, NUM_SPEC, oneOf, opt, optStrs, POS_INT_SPEC,
+  reading, readRecord, recSpec, refuse, Refused, req, reqStrs, stated, textSpec, TRACK_REF_SPEC,
+  type Admitted, type Entered, type Field, type Plain, type PlainRecord, type ReadData, type RecordSpec,
+  type Site, type Spec, type TrackTemplateRef, type VerdictLedger,
+} from "./verdict-ledger.js";
+
+type Code = MetamodelDiagnosticCode;
+type ProjSite = Site<Code>;
+
+const SYNTAX: Code = "MM_SYNTAX_NON_PLAIN_OBJECT";
+const PATH_ESCAPE: Code = "MM_FILE_SHAPE_PATH_ESCAPE";
+const CROSS_LINEAGE: Code = "MM_OVERLAY_CROSS_LINEAGE_MUTATION_FORBIDDEN";
+const PRIVACY_CODE: Code = "MM_PRIVACY_DENYLIST_VIOLATION";
+const D29_INCOMPLETE: Code = "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR";
+const DIGEST_MISMATCH: Code = "MM_DIGEST_MISMATCH";
+const NOT_REGISTERED: Code = "MM_COMPOSE_TARGET_NOT_REGISTERED";
+const LINEAGE_FORBIDDEN: Code = "MM_FILE_SHAPE_LINEAGE_FORBIDDEN";
+const DOMAIN_POLICY: Code = "MM_DOMAIN_POLICY_INVALID";
+
+const ordinalCompare = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
+const sha256Of = (bytes: string): Sha256Digest => `sha256:${sha256Hex(bytes)}`;
+const jcsDigestOf = (value: unknown): Sha256Digest => `sha256:${digestOfPreimage(value)}`;
+const sameRef = (a: OntologyTemplateEnvelopeRef, b: OntologyTemplateEnvelopeRef): boolean =>
+  a.lineage === b.lineage && a.templateId === b.templateId &&
+  a.templateVersion === b.templateVersion && a.templateDigestSha256 === b.templateDigestSha256;
+
+const diagnose = (site: ProjSite, lineage: LineageId | null, subject: string): MetamodelDiagnostic =>
+  createMetamodelDiagnostic({
+    code: site.code, severity: "error", path: site.path, lineage, subject,
+    message: `${site.path} must ${site.expected}`,
+  });
+
+const enterProj = <Value>(
+  root: string,
+  read: () => Value,
+  lineage: LineageId | null = null,
+): Entered<Value, MetamodelDiagnostic> => enterWith(root, read, SYNTAX, (site) => diagnose(site, lineage, root));
+
+async function runAsyncEntry<AdmittedVal, OkRes>(
+  admitted: Entered<AdmittedVal, MetamodelDiagnostic>,
+  lineage: LineageId,
+  subject: string,
+  fallbackPath: string,
+  run: (val: AdmittedVal) => Promise<OkRes>,
+): Promise<OkRes | { readonly ok: false; readonly diagnostics: readonly MetamodelDiagnostic[] }> {
+  if (!admitted.ok) return Object.freeze({ ok: false as const, diagnostics: admitted.diagnostics });
+  try {
+    return await run(admitted.value);
+  } catch (thrown) {
+    const sites: readonly ProjSite[] =
+      thrown instanceof Refused
+        ? (thrown.sites as readonly ProjSite[])
+        : [{ code: SYNTAX, path: fallbackPath, expected: `complete ${subject} without failure` }];
+    return Object.freeze({
+      ok: false as const,
+      diagnostics: Object.freeze(sites.map((s) => diagnose(s, lineage, subject))),
+    });
+  }
+}
+
+/** The four owner-visible fields designated by Spec 0 §4.2 (S0:786). */
+export const OWNER_VISIBLE_FIELD_NAMES: ReadonlySet<string> = new Set([
+  "ownerRequest", "ownerSummary", "facts", "nextAction",
+]);
+
+export interface OwnerTablePolicy {
+  readonly salt?: string;
+  readonly privateTermHashes?: readonly (string | { readonly salt?: string; readonly hash: string })[];
+}
+
+export interface ProjectionPrivacyOptions {
+  readonly denyList?: ConfidentialityDenyListV1;
+  readonly termSalt?: string;
+}
