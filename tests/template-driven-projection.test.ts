@@ -1676,7 +1676,7 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     "the .h2a overlay projection is tighten-only, refuses a delta that touches .track or a " +
     "Track template reference, and never replaces a recorded Track verdict";
 
-  it.fails(RED3_TITLE, async () => {
+  it(RED3_TITLE, async () => {
     const repoDir = makeTempRepo();
     const store = await openTestRegistry();
     const h2aDoc = makeH2aTemplate({ format: "json" });
@@ -1746,6 +1746,95 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     const res = await serializeH2aHarnessOverlay(fullReq);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
+
+    const expRepoPolicy = {
+      actor_classes: ["agent", "human"],
+      autonomous_stage_ceiling_by_level: { story: "scoped", task: "in-implementation" },
+      mandated_act_operations: ["publish-overlay", "register-template"],
+      mandated_act_proof_sources: ["ed25519-envelope"],
+      max_autonomous_create_level: "story",
+      max_autonomous_create_rank: 2,
+      overlay_precedence: "tighten-only",
+      own_act_human_operations: ["accept-release", "approve-budget"],
+    };
+    const expWsPolicy = {
+      ...expRepoPolicy,
+      actor_classes: ["human"],
+      autonomous_stage_ceiling_by_level: { task: "scoped" },
+      mandated_act_operations: ["modify-ci", "publish-overlay", "register-template"],
+    };
+    const expWtPolicy = {
+      ...expWsPolicy,
+      max_autonomous_create_level: "task",
+      max_autonomous_create_rank: 1,
+      own_act_human_operations: ["accept-release", "approve-budget", "merge-main"],
+    };
+    const expRepoBytes = `${jcs({
+      schema: "h2a.harness-overlay/v1",
+      tier: "repo",
+      precedence: "tighten-only",
+      harnessTemplateEnvelope: h2aRef,
+      effectiveAutonomyPolicy: expRepoPolicy,
+      decisions: [
+        { entityId: "dec-a", nodeType: "H2aOverlayRule", ruleKind: "autonomy-cap", summary: "Rule dec-a" },
+        { entityId: "dec-b", nodeType: "H2aOverlayRule", ruleKind: "autonomy-cap", summary: "Rule dec-b" },
+      ],
+    })}\n`;
+    const expWsBytes = `${jcs({
+      schema: "h2a.harness-overlay/v1",
+      tier: "workspace",
+      precedence: "tighten-only",
+      harnessTemplateEnvelope: h2aRef,
+      effectiveAutonomyPolicy: expWsPolicy,
+      decisions: [
+        { entityId: "dec-ws", nodeType: "H2aOverlayRule", ruleKind: "autonomy-cap", summary: "Rule dec-ws" },
+      ],
+    })}\n`;
+    const expWtBytes = `${jcs({
+      schema: "h2a.harness-overlay/v1",
+      tier: "worktree",
+      precedence: "tighten-only",
+      harnessTemplateEnvelope: h2aRef,
+      effectiveAutonomyPolicy: expWtPolicy,
+      decisions: [
+        { entityId: "dec-wt", nodeType: "H2aOverlayRule", ruleKind: "autonomy-cap", summary: "Rule dec-wt" },
+      ],
+    })}\n`;
+    const expLinkEntries = [
+      {
+        tier: "repo",
+        relativePath: ".h2a/overlays/repo/harness-overlay.json",
+        contentSha256: sha256(expRepoBytes),
+        decisionCount: 2,
+      },
+      {
+        tier: "workspace",
+        relativePath: ".h2a/overlays/workspaces/main-ws/dev-01.json",
+        contentSha256: sha256(expWsBytes),
+        decisionCount: 1,
+      },
+      {
+        tier: "worktree",
+        relativePath: ".h2a/overlays/worktrees/wt-feat.json",
+        contentSha256: sha256(expWtBytes),
+        decisionCount: 1,
+      },
+    ];
+    const expLinkFp = sha256(jcs({ harnessTemplateEnvelope: h2aRef, overlays: expLinkEntries }));
+    const expLinkBytes = `${jcs({
+      schema: "engram.h2a-harness-link-fingerprint/v1",
+      harnessTemplateEnvelope: h2aRef,
+      overlays: expLinkEntries,
+      linkFingerprint: expLinkFp,
+    })}\n`;
+
+    // M7: literal byte expectations for every overlay artifact and the link file.
+    expect(readFileSync(join(repoDir, ".h2a/overlays/repo/harness-overlay.json"), "utf8")).toBe(expRepoBytes);
+    expect(readFileSync(join(repoDir, ".h2a/overlays/workspaces/main-ws/dev-01.json"), "utf8")).toBe(expWsBytes);
+    expect(readFileSync(join(repoDir, ".h2a/overlays/worktrees/wt-feat.json"), "utf8")).toBe(expWtBytes);
+    expect(readFileSync(join(repoDir, ".h2a/engram-harness-link.json"), "utf8")).toBe(expLinkBytes);
+    expect(res.linkFingerprint).toBe(expLinkFp);
+
   });
 
   it("matches Track track-owner-table-policy/v1 exactly and screens snapshots with owner-table and D7", async () => {
