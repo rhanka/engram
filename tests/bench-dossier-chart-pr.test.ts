@@ -2703,5 +2703,137 @@ describe("BD-8 tree-32..36: full-SVG overflow geometry with multi-gridline Y, is
       },
     ];
     expect(ovf2.labelResult.labels.slice(0, 6)).toEqual(EXP_OVF2_LABELS_A);
+    const EXP_OVF2_LABELS_B = [
+      { clusterIndex: 6, x: 313.3200000000014, y: 1082.4888888888888,
+        color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+        displayText: "M6",
+        parts: [{ text: "M6", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+        tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "column",
+        box: { x1: 1426, y1: 712.5,
+          x2: 1580.15, y2: 821.5 },
+        textX: 1428, textY: 803.75, distance: null, angleIndex: null,
+        leader: null,
+        columnPolyline: [[313.3200000000014,1082.4888888888888],[1414,767],[1424,767]],
+        svg: '<polyline points="313.32,1082.49 1414,767 1424,767" fill="none" stroke="var(--st-semantic-text-muted, '
+          + '#64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="803.75" font-size="105" font-weight="400" '
+          + 'text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">M6</text>',
+      },
+      { clusterIndex: 7, x: 315.5400000000012, y: 1081.337777777778,
+        color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+        displayText: "M7",
+        parts: [{ text: "M7", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+        tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "column",
+        box: { x1: 1426, y1: 276.5,
+          x2: 1580.15, y2: 385.5 },
+        textX: 1428, textY: 367.75, distance: null, angleIndex: null,
+        leader: null,
+        columnPolyline: [[315.5400000000012,1081.337777777778],[1414,331],[1424,331]],
+        svg: '<polyline points="315.54,1081.34 1414,331 1424,331" fill="none" stroke="var(--st-semantic-text-muted, '
+          + '#64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="367.75" font-size="105" font-weight="400" '
+          + 'text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">M7</text>',
+      },
+      { clusterIndex: 8, x: 317.76000000000096, y: 1082.4888888888888,
+        color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+        displayText: "M8",
+        parts: [{ text: "M8", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+        tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "column",
+        box: { x1: 1426, y1: 821.5,
+          x2: 1580.15, y2: 930.5 },
+        textX: 1428, textY: 912.75, distance: null, angleIndex: null,
+        leader: null,
+        columnPolyline: [[317.76000000000096,1082.4888888888888],[1414,876],[1424,876]],
+        svg: '<polyline points="317.76,1082.49 1414,876 1424,876" fill="none" stroke="var(--st-semantic-text-muted, '
+          + '#64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="912.75" font-size="105" font-weight="400" '
+          + 'text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">M8</text>',
+      },
+      { clusterIndex: 9, x: 319.9800000000007, y: 1081.337777777778,
+        color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+        displayText: "M9",
+        parts: [{ text: "M9", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+        tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "column",
+        box: { x1: 1426, y1: 385.5,
+          x2: 1580.15, y2: 494.5 },
+        textX: 1428, textY: 476.75, distance: null, angleIndex: null,
+        leader: null,
+        columnPolyline: [[319.9800000000007,1081.337777777778],[1414,440],[1424,440]],
+        svg: '<polyline points="319.98,1081.34 1414,440 1424,440" fill="none" stroke="var(--st-semantic-text-muted, '
+          + '#64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="476.75" font-size="105" font-weight="400" '
+          + 'text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">M9</text>',
+      },
+      { clusterIndex: 10, x: 322.2000000000005, y: 1082.4888888888888,
+        color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+        displayText: "M10",
+        parts: [{ text: "M10", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+        tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "column",
+        box: { x1: 1426, y1: 930.5,
+          x2: 1611.65, y2: 1039.5 },
+        textX: 1428, textY: 1021.75, distance: null, angleIndex: null,
+        leader: null,
+        columnPolyline: [[322.2000000000005,1082.4888888888888],[1414,985],[1424,985]],
+        svg: '<polyline points="322.2,1082.49 1414,985 1424,985" fill="none" stroke="var(--st-semantic-text-muted, #'
+          + '64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="1021.75" font-size="105" font-weight="400" '
+          + 'text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">M10</text>',
+      },
+      { clusterIndex: 11, x: 1187.9999999999995, y: 173.11111111111063,
+        color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+        displayText: "Hi",
+        parts: [{ text: "Hi", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+        tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+        box: { x1: 1198.9999999999995, y1: 118.61111111111063,
+          x2: 1303.7999999999995, y2: 227.61111111111063 },
+        textX: 1200.9999999999995, textY: 209.86111111111063, distance: 5, angleIndex: 0,
+        leader: { sx: 1195.4999999999995, sy: 173.11111111111063,
+          tx: 1198.9999999999995, ty: 173.11111111111063, length: 11 },
+        columnPolyline: null,
+        svg: '<path d="M1195.5 173.11 L1199 173.11" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7)" '
+          + 'stroke-width="1"/><text x="1201" y="209.86" font-size="105" font-weight="400" text-anchor="start" fill="'
+          + 'var(--st-semantic-data-category1, #4E79A7)">Hi</text>',
+      },
+    ];
+    const EXP_LABELS_OVF2 = {
+      labels: [...EXP_OVF2_LABELS_A, ...EXP_OVF2_LABELS_B],
+      tieFootnotes: [], plotHeight: 1036, rightMargin: 213.65, columnX: 1428, totalWidth: 1623.65,
+      fallbackCount: 9, labelOverlaps: 0, markerOverlaps: 0,
+      svg: '<path d="M293.89 1078.13 L285.28 1071.99" fill="none" stroke="var(--st-semantic-data-category5, #59A14F)'
+        + '" stroke-width="1"/><text x="124.12" y="1056.24" font-size="105" font-weight="700" text-anchor="start" fil'
+        + 'l="var(--st-semantic-data-category5, #59A14F)">M0</text><path d="M305.91 1074.81 L353.22 991" fill="none" '
+        + 'stroke="var(--st-semantic-data-category1, #4E79A7)" stroke-width="1"/><text x="355.22" y="975.25" font-siz'
+        + 'e="105" font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">M1</text><'
+        + 'polyline points="304.44,1082.49 1414,549 1424,549" fill="none" stroke="var(--st-semantic-text-muted, #6474'
+        + '8b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="585.75" font-size="105" font-weight="400" text-an'
+        + 'chor="start" fill="var(--st-semantic-data-category1, #4E79A7)">M2</text><polyline points="306.66,1081.34 1'
+        + '414,113 1424,113" fill="none" stroke="var(--st-semantic-text-muted, #64748b)" stroke-width="0.8" opacity="'
+        + '0.7"/><text x="1428" y="149.75" font-size="105" font-weight="400" text-anchor="start" fill="var(--st-seman'
+        + 'tic-data-category1, #4E79A7)">M3</text><polyline points="308.88,1082.49 1414,658 1424,658" fill="none" str'
+        + 'oke="var(--st-semantic-text-muted, #64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="694.75" f'
+        + 'ont-size="105" font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">M4<'
+        + '/text><polyline points="311.1,1081.34 1414,222 1424,222" fill="none" stroke="var(--st-semantic-text-muted,'
+        + ' #64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="258.75" font-size="105" font-weight="400" t'
+        + 'ext-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">M5</text><polyline points="313.32,108'
+        + '2.49 1414,767 1424,767" fill="none" stroke="var(--st-semantic-text-muted, #64748b)" stroke-width="0.8" opa'
+        + 'city="0.7"/><text x="1428" y="803.75" font-size="105" font-weight="400" text-anchor="start" fill="var(--st'
+        + '-semantic-data-category1, #4E79A7)">M6</text><polyline points="315.54,1081.34 1414,331 1424,331" fill="non'
+        + 'e" stroke="var(--st-semantic-text-muted, #64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="367'
+        + '.75" font-size="105" font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7'
+        + ')">M7</text><polyline points="317.76,1082.49 1414,876 1424,876" fill="none" stroke="var(--st-semantic-text'
+        + '-muted, #64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="912.75" font-size="105" font-weight='
+        + '"400" text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">M8</text><polyline points="319'
+        + '.98,1081.34 1414,440 1424,440" fill="none" stroke="var(--st-semantic-text-muted, #64748b)" stroke-width="0'
+        + '.8" opacity="0.7"/><text x="1428" y="476.75" font-size="105" font-weight="400" text-anchor="start" fill="v'
+        + 'ar(--st-semantic-data-category1, #4E79A7)">M9</text><polyline points="322.2,1082.49 1414,985 1424,985" fil'
+        + 'l="none" stroke="var(--st-semantic-text-muted, #64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" '
+        + 'y="1021.75" font-size="105" font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category1, '
+        + '#4E79A7)">M10</text><path d="M1195.5 173.11 L1199 173.11" fill="none" stroke="var(--st-semantic-data-categ'
+        + 'ory1, #4E79A7)" stroke-width="1"/><text x="1201" y="209.86" font-size="105" font-weight="400" text-anchor='
+        + '"start" fill="var(--st-semantic-data-category1, #4E79A7)">Hi</text>',
+    };
+    expect(ovf2).toEqual({
+      svg: expOvf2, slug: "office-city", field: "office.city", estimator: "unweighted",
+      width: 1623.65, height: 1236, plotHeight: 1036,
+      bounds: { xMin: 0.52, xMax: 0.58, yMin: 0.52, yMax: 0.7, explicit: true },
+      isoCurves: EXP_ISO_OVF2, plottedArms: mapOvf2Arms(ovf2Res.records, EXP_OVF2_ARM_ROWS),
+      nullMetricArms: [], outOfViewportArms: [], labelResult: EXP_LABELS_OVF2, legendFootnotes: [],
+      legendNotes: ["Estimator: Unweighted sample · Partition: sealed"],
+    });
   });
 });
