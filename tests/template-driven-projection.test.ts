@@ -1352,6 +1352,90 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
       acceptInLedger(ledger, id, id.startsWith("v1-") ? v1Ref : v2Ref, v);
     }
 
+    // M3' & M4' (N22-N26): template-driven contrast — v1 refuses v2 aggregate/event_type/collection & bad vocab.
+    const v1Dir = makeTempRepo();
+    writeOntologyYaml(v1Dir, v1Ref);
+    const v1Bound: LiveRegistryTrackRecord = {
+      recordId: "v1-b", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      domain: "project", templateRef: v1Ref, kind: "event", streamSeq: 1,
+      event: {
+        id: ULID_1, type: "workspace.ontology-bound", aggregate: "workspace", aggregateId: ULID_1,
+        at: NOW, by: "human:lead", payload: { profile: { ...v1Ref } },
+      },
+    };
+    const v1ContrastCases: ReadonlyArray<readonly [readonly LiveRegistryTrackRecord[], string]> = [
+      [
+        [
+          v1Bound,
+          {
+            recordId: "v1-bad-agg", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+            domain: "project", templateRef: v1Ref, kind: "event", streamSeq: 2,
+            event: {
+              id: ULID_2, type: "item.created", aggregate: "milestone", aggregateId: ULID_2,
+              at: NOW, by: "human:lead", payload: {},
+            },
+          },
+        ],
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@events[1].aggregate",
+      ],
+      [
+        [
+          v1Bound,
+          {
+            recordId: "v1-bad-type", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+            domain: "project", templateRef: v1Ref, kind: "event", streamSeq: 2,
+            event: {
+              id: ULID_2, type: "milestone.created", aggregate: "item", aggregateId: ULID_2,
+              at: NOW, by: "human:lead", payload: {},
+            },
+          },
+        ],
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@events[1].type",
+      ],
+      [
+        [
+          v1Bound,
+          {
+            recordId: "v1-bad-col", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+            domain: "project", templateRef: v1Ref, kind: "state-entity", collection: "milestones", entityId: ULID_2,
+            entity: { status: "on-track", stage: "scoped" },
+          },
+        ],
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@entities[0].collection",
+      ],
+      [
+        [
+          v1Bound,
+          {
+            recordId: "v1-bad-st", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+            domain: "project", templateRef: v1Ref, kind: "state-entity", collection: "items", entityId: ULID_2,
+            entity: { status: "archived", stage: "scoped" },
+          },
+        ],
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@entities[0].entity.status",
+      ],
+      [
+        [
+          v1Bound,
+          {
+            recordId: "v1-bad-stg", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+            domain: "project", templateRef: v1Ref, kind: "state-entity", collection: "items", entityId: ULID_2,
+            entity: { status: "on-track", stage: "deployed" },
+          },
+        ],
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@entities[0].entity.stage",
+      ],
+    ];
+    for (const [recs, expSite] of v1ContrastCases) {
+      const rV1 = await serializeProjectPrSlice({
+        targetRootDir: v1Dir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+        derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/v1-chk", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+        mandateId: "m-v1", templateRef: v1Ref, projectionId: "state_slice", writeToDisk: false, records: recs,
+      });
+      expect(rV1.ok).toBe(false);
+      if (!rV1.ok) expect(diagSites(rV1)).toEqual([expSite]);
+    }
+
     // Now project v2 with the unmodified serializer and assert EVERY artifact's literal bytes (M7).
     const inVerRow = makeReportRow(ULID_3, "Audit milestone", "TO-DO", "in-verification");
     const v2Summary = {
