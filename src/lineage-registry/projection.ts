@@ -839,6 +839,143 @@ export type SerializeProjectPrSliceResult =
     }
   | { readonly ok: false; readonly diagnostics: readonly MetamodelDiagnostic[] };
 
+const SLUG_SPEC = textSpec((v) => v !== "." && v !== ".." && /^[a-z0-9._-]{1,64}$/.test(v), "be a safe slug");
+const WORKTREE_SPEC = textSpec((v) => /^wt:[0-9a-f]{64}$/.test(v), "match wt:<64 lowercase hex digits>");
+const COMMIT_SPEC = textSpec((v) => /^[0-9a-f]{7,40}$/.test(v), "be a 7..40 lowercase hex commit SHA");
+const BUCKET_SPEC = oneOf("AWAITED", "DROPPED", "DONE", "TO-DO");
+const PCT_SPEC = checkSpec(
+  (v) => v === "n/a" || (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100),
+  "be a percentage 0..100 or 'n/a'",
+);
+const ONTOLOGY_REF_SPEC = recSpec<Code>({
+  ...TRACK_REF_SPEC.fields,
+  lineage: req(LINEAGE_SPEC, "MM_IDENTITY_MISSING_REQUIRED"),
+});
+const WP_COUNTS_FIELDS: Readonly<Record<string, Field<Code>>> = {
+  done: req(NON_NEG_INT_SPEC),
+  active: req(NON_NEG_INT_SPEC),
+  dropped: req(NON_NEG_INT_SPEC),
+  pct: req(PCT_SPEC),
+};
+const REPORT_ITEM_BASE: Readonly<Record<string, Field<Code>>> = {
+  ...reqStrs("id", "title", "kind", "workspace", "realization", "acceptance"),
+  bucket: req(BUCKET_SPEC),
+  priority: opt(NUM_SPEC),
+  ...optStrs("accountable", "engagementRef"),
+};
+const SNAPSHOT_REPORT_ROW_SPEC = recSpec<Code>({
+  ...REPORT_ITEM_BASE,
+  ...optStrs("role", "wpId", "wpLabel"),
+  detail: req(recSpec<Code>(reqStrs("acceptanceLabel"))),
+});
+const SNAPSHOT_DECISION_ROW_SPEC = recSpec<Code>({
+  ...reqStrs("id", "title", "workspace", "decisionKind", "realization", "outcome"),
+  structure: req(oneOf("structured", "unstructured")),
+  structured: opt(FLAG_SPEC),
+  ...optStrs("accountable"),
+  optionCount: opt(NON_NEG_INT_SPEC),
+  openQuestionCount: opt(NON_NEG_INT_SPEC),
+  hasRecommendation: opt(FLAG_SPEC),
+});
+const SNAPSHOT_WP_NODE_SPEC: Spec<Code> = recSpec<Code>({
+  ...reqStrs("id", "title", "label"),
+  ...WP_COUNTS_FIELDS,
+  ...optStrs("code", "role"),
+  terminal: opt(FLAG_SPEC),
+  partial: opt(FLAG_SPEC),
+  leaves: req(listOf(recSpec<Code>({
+    ...REPORT_ITEM_BASE,
+    specStatus: req(NON_EMPTY),
+    awaitedOnDecision: opt(FLAG_SPEC),
+    openBlockers: req(listOf(recSpec<Code>({
+      ...reqStrs("blockerId", "kind", "reason"),
+      ...optStrs("ref", "scope", "resolutionRule", "engagementRef"),
+    }))),
+  }))),
+  children: req(listOf({ is: "lazy", of: () => SNAPSHOT_WP_NODE_SPEC })),
+});
+
+const LIVE_RECORD_BASE_FIELDS: Readonly<Record<string, Field<Code>>> = {
+  ...reqStrs("recordId", "tenantId", "workspaceId"),
+  derivedWorktreeId: req(WORKTREE_SPEC),
+  domain: req(oneOf("project", "harness")),
+  templateRef: req(ONTOLOGY_REF_SPEC),
+};
+const LIVE_RECORD_SPEC: Spec<Code> = {
+  is: "tagged",
+  tag: "kind",
+  cases: {
+    event: recSpec<Code>({
+      ...LIVE_RECORD_BASE_FIELDS,
+      kind: req(oneOf("event")),
+      streamSeq: req(POS_INT_SPEC),
+      event: req(recSpec<Code>({
+        ...reqStrs("id", "type", "aggregate", "aggregateId", "by"),
+        at: req(INSTANT_SPEC),
+        payload: req(JSON_RECORD_SPEC),
+        prov: opt(recSpec<Code>({
+          ...reqStrs("transport", "auth"),
+          proposed: req(FLAG_SPEC),
+          ...optStrs("principal", "sig"),
+        })),
+        ...optStrs("clientToken", "cmdId"),
+        cmd: opt(recSpec<Code>({ i: req(INT_SPEC), n: req(INT_SPEC) })),
+      })),
+    }),
+    "state-entity": recSpec<Code>({
+      ...LIVE_RECORD_BASE_FIELDS,
+      kind: req(oneOf("state-entity")),
+      ...reqStrs("collection", "entityId"),
+      entity: req(JSON_RECORD_SPEC),
+    }),
+    "report-row": recSpec<Code>({
+      ...LIVE_RECORD_BASE_FIELDS,
+      kind: req(oneOf("report-row")),
+      row: req(SNAPSHOT_REPORT_ROW_SPEC),
+      outsideRollup: opt(FLAG_SPEC),
+    }),
+    "report-summary": recSpec<Code>({
+      ...LIVE_RECORD_BASE_FIELDS,
+      kind: req(oneOf("report-summary")),
+      baseline: opt(recSpec<Code>(reqStrs("input", "resolvedCommit"))),
+      wpTotals: req(recSpec<Code>(WP_COUNTS_FIELDS)),
+      coverage: req(recSpec<Code>({
+        projected: req(NON_NEG_INT_SPEC),
+        rendered: req(NON_NEG_INT_SPEC),
+        omitted: req(listOf(recSpec<Code>(reqStrs("label", "reason")))),
+        aggregated: req(listOf(NON_EMPTY)),
+      })),
+      decisions: opt(listOf(SNAPSHOT_DECISION_ROW_SPEC)),
+      wpTree: opt(listOf(SNAPSHOT_WP_NODE_SPEC)),
+    }),
+    directive: recSpec<Code>({
+      ...LIVE_RECORD_BASE_FIELDS,
+      kind: req(oneOf("directive")),
+      directive: req(recSpec<Code>({
+        ...reqStrs("id", "kind", "text"),
+        source: req(oneOf("rule-derived")),
+        ...optStrs("aggregateId"),
+      })),
+    }),
+  },
+};
+
+const PR_SLICE_DATA_SPEC = recSpec<Code>({
+  targetRootDir: req(NON_EMPTY, PATH_ESCAPE),
+  ...reqStrs("tenantId", "workspaceId", "prBranchName", "mandateId"),
+  derivedWorktreeId: req(WORKTREE_SPEC),
+  prBranchSlug: opt(SLUG_SPEC, PATH_ESCAPE),
+  baseCommitSha: req(COMMIT_SPEC),
+  headCommitSha: req(COMMIT_SPEC),
+  templateRef: req(TRACK_REF_SPEC),
+  baseTemplateRef: opt(TRACK_REF_SPEC),
+  ...optStrs("mappingRef", "projectionId"),
+  records: req(listOf(LIVE_RECORD_SPEC, { distinct: "recordId" })),
+  ownerTablePolicy: opt(OWNER_POLICY_SPEC, PRIVACY_CODE),
+  privacy: opt(PRIVACY_OPTIONS_SPEC, PRIVACY_CODE),
+  writeToDisk: opt(FLAG_SPEC),
+});
+
 export async function serializeProjectPrSlice(_input: unknown): Promise<SerializeProjectPrSliceResult> {
   return Object.freeze({ ok: false, diagnostics: Object.freeze([]) });
 }
