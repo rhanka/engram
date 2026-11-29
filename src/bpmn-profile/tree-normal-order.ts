@@ -50,7 +50,9 @@ export function checkFlowEnds(
 
 /** Checks N-6 rootElements order: collaboration, processes, then shared definitions. */
 export function checkRootOrder(tree: unknown, index: BpmnTreeIndex, emit: EmitTreeFinding): void {
-  if (!isPlainObject(tree) || resolveNodeType(tree, index).localType !== "Definitions") return;
+  if (!isPlainObject(tree)) return;
+  const root = resolveNodeType(tree, index);
+  if (root.kind !== "valid" || root.localType !== "Definitions") return;
   const elems = tree["rootElements"];
   if (!Array.isArray(elems)) return;
   let maxRank = 0;
