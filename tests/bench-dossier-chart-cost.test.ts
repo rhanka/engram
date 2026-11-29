@@ -20,6 +20,7 @@ import { buildCostCopy, costLayerRank } from "../src/bench-dossier/chart-cost-co
 import { buildCostPlotScene, costMarkerClearanceRadius } from "../src/bench-dossier/chart-cost-scene.js";
 import { renderF1CostChart } from "../src/bench-dossier/chart-cost.js";
 import type { PlottedCostArm } from "../src/bench-dossier/chart-cost-types.js";
+import { SVG_THEME_CSS } from "../src/bench-dossier/svg-primitives.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
   try { fn(); } catch (err) {
@@ -741,5 +742,149 @@ describe("BD-9 tree-12: chart-cost barrel surface and leaf identity", () => {
       collectCostShapeAndStateSwatches, renderCostLegend,
       buildCostCopy, buildCostPlotScene, renderF1CostChart,
     ]);
+  });
+});
+
+describe("BD-9 tree-13: orchestrator Case A empty positive costs [-4, 0]", () => {
+  it("renders empty-C_+ Chart 2 SVG byte-for-byte with fallback bounds and complete result", () => {
+    const EXP_A_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1010" width="1440" height="1010" rol'
+      + 'e="img" aria-labelledby="fig-office-postal-code-cost-title" aria-describedby="fig-office-postal-code-cost-de'
+      + "sc\" font-family=\"var(--st-font-sans, Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Dej"
+      + "aVu Sans', sans-serif)\"><title id=\"fig-office-postal-code-cost-title\">postal code — F1 vs Cost</title><"
+      + 'desc id="fig-office-postal-code-cost-desc">postal code — F1 vs Cost (Unweighted sample, sealed, USD): 0 pl'
+      + 'otted, 3 null F1, 1 0-cash, 2 missing source.</desc>'
+      + `<style>${SVG_THEME_CSS}</style>`
+      + '<rect width="1440" height="1010" fill="var(--st-semantic-surface-default, #ffffff)"/><text x="720" y="24" fo'
+      + 'nt-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)">postal c'
+      + 'ode — F1 vs Cost</text><text x="720" y="44" font-size="12" font-weight="400" text-anchor="middle" fill="va'
+      + 'r(--st-semantic-text-secondary, #475569)">Unweighted sample · sealed · c-empty · USD</text><line x1="78" '
+      + 'y1="58" x2="78" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="78" y'
+      + '="836" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569'
+      + ')">0.0001</text><line x1="178.24" y1="58" x2="178.24" y2="818" stroke="var(--st-semantic-border-subtle, #e2e'
+      + '8f0)" stroke-width="1"/><text x="178.24" y="836" font-size="11" font-weight="400" text-anchor="middle" fill='
+      + '"var(--st-semantic-text-secondary, #475569)">0.0002</text><line x1="310.76" y1="58" x2="310.76" y2="818" str'
+      + 'oke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="310.76" y="836" font-size="11" fo'
+      + 'nt-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.0005</text><line x1'
+      + '="411" y1="58" x2="411" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text '
+      + 'x="411" y="836" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary'
+      + ', #475569)">0.001</text><line x1="511.24" y1="58" x2="511.24" y2="818" stroke="var(--st-semantic-border-subt'
+      + 'le, #e2e8f0)" stroke-width="1"/><text x="511.24" y="836" font-size="11" font-weight="400" text-anchor="middl'
+      + 'e" fill="var(--st-semantic-text-secondary, #475569)">0.002</text><line x1="643.76" y1="58" x2="643.76" y2="8'
+      + '18" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="643.76" y="836" font-size='
+      + '"11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.005</text><l'
+      + 'ine x1="744" y1="58" x2="744" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="744" y="836" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-sec'
+      + 'ondary, #475569)">0.01</text><line x1="844.24" y1="58" x2="844.24" y2="818" stroke="var(--st-semantic-border'
+      + '-subtle, #e2e8f0)" stroke-width="1"/><text x="844.24" y="836" font-size="11" font-weight="400" text-anchor="'
+      + 'middle" fill="var(--st-semantic-text-secondary, #475569)">0.02</text><line x1="976.76" y1="58" x2="976.76" y'
+      + '2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="976.76" y="836" font-s'
+      + 'ize="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.05</text'
+      + '><line x1="1077" y1="58" x2="1077" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width='
+      + '"1"/><text x="1077" y="836" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-te'
+      + 'xt-secondary, #475569)">0.1</text><line x1="1177.24" y1="58" x2="1177.24" y2="818" stroke="var(--st-semantic'
+      + '-border-subtle, #e2e8f0)" stroke-width="1"/><text x="1177.24" y="836" font-size="11" font-weight="400" text-'
+      + 'anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.2</text><line x1="1309.76" y1="58" x2="1'
+      + '309.76" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="1309.76" y="8'
+      + '36" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">'
+      + '0.5</text><line x1="1410" y1="58" x2="1410" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stro'
+      + 'ke-width="1"/><text x="1410" y="836" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-se'
+      + 'mantic-text-secondary, #475569)">1</text><line x1="78" y1="803.38" x2="1410" y2="803.38" stroke="var(--st-se'
+      + 'mantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="807.38" font-size="11" font-weight="400" t'
+      + 'ext-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.0</text><line x1="78" y1="730.31" x2="1'
+      + '410" y2="730.31" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="734.31'
+      + '" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.1</'
+      + 'text><line x1="78" y1="657.23" x2="1410" y2="657.23" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stro'
+      + 'ke-width="1"/><text x="70" y="661.23" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-sema'
+      + 'ntic-text-secondary, #475569)">0.2</text><line x1="78" y1="584.15" x2="1410" y2="584.15" stroke="var(--st-se'
+      + 'mantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="588.15" font-size="11" font-weight="400" t'
+      + 'ext-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.3</text><line x1="78" y1="511.08" x2="1'
+      + '410" y2="511.08" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="515.08'
+      + '" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.4</'
+      + 'text><line x1="78" y1="438" x2="1410" y2="438" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-wid'
+      + 'th="1"/><text x="70" y="442" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text'
+      + '-secondary, #475569)">0.5</text><line x1="78" y1="364.92" x2="1410" y2="364.92" stroke="var(--st-semantic-bo'
+      + 'rder-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="368.92" font-size="11" font-weight="400" text-ancho'
+      + 'r="end" fill="var(--st-semantic-text-secondary, #475569)">0.6</text><line x1="78" y1="291.85" x2="1410" y2="'
+      + '291.85" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="295.85" font-si'
+      + 'ze="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.7</text><lin'
+      + 'e x1="78" y1="218.77" x2="1410" y2="218.77" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width='
+      + '"1"/><text x="70" y="222.77" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text'
+      + '-secondary, #475569)">0.8</text><line x1="78" y1="145.69" x2="1410" y2="145.69" stroke="var(--st-semantic-bo'
+      + 'rder-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="149.69" font-size="11" font-weight="400" text-ancho'
+      + 'r="end" fill="var(--st-semantic-text-secondary, #475569)">0.9</text><line x1="78" y1="72.62" x2="1410" y2="7'
+      + '2.62" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="76.62" font-size='
+      + '"11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">1.0</text><rect x'
+      + '="78" y="58" width="1332" height="760" fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)" stroke'
+      + '-width="1"/><text x="744" y="862" font-size="13" font-weight="700" text-anchor="middle" fill="var(--st-seman'
+      + 'tic-text-primary, #0f172a)">Cost per supplied ID, USD (log scale)</text><text x="20" y="438" font-size="13" '
+      + 'font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)" transform="rotate(-90'
+      + ' 20 438)">F1 (Unweighted sample · sealed)</text><circle cx="83" cy="886" r="5" fill="var(--st-semantic-data'
+      + '-category1, #4E79A7)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="93" y="89'
+      + '0" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Op'
+      + 'enAI</text><text x="78" y="912" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semant'
+      + 'ic-text-secondary, #475569)">Estimator: Unweighted sample · Partition: sealed · Currency: USD</text><text '
+      + 'x="78" y="930" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary'
+      + ', #475569)">Omitted (null F1): N1, N2, N3</text><text x="78" y="948" font-size="11.5" font-weight="400" text'
+      + '-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Omitted (0-cash): Z1</text><text x="78" y='
+      + '"966" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569'
+      + ')">Omitted (missing source): M1, M2</text><text x="78" y="984" font-size="11.5" font-weight="400" text-ancho'
+      + 'r="start" fill="var(--st-semantic-text-secondary, #475569)">No primary records with positive cost and numeri'
+      + 'c F1.</text></svg>';
+    const aRecs = [
+      makeCostRecord({ armId: "z1", field: "office.postal_code", modelLabel: "Z1", f1: 0.5 },
+        { currency: "USD", apiEquivalentTotal: 0, apiEquivalentPerItem: 0 }),
+      makeCostRecord({ armId: "m1", field: "office.postal_code", modelLabel: "M1", f1: 0.4 },
+        { currency: "USD", apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown",
+          costUnknownReason: "missing-usage" }),
+      makeCostRecord({ armId: "m2", field: "office.postal_code", modelLabel: "M2", f1: 0.3 },
+        { currency: "USD", apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown",
+          costUnknownReason: "unpriced-mission" }),
+      makeCostRecord({ armId: "n1", field: "office.postal_code", modelLabel: "N1", f1: null }, { currency: "USD" }),
+      makeCostRecord({ armId: "n2", field: "office.postal_code", modelLabel: "N2", f1: null }, { currency: "USD" }),
+      makeCostRecord({ armId: "n3", field: "office.postal_code", modelLabel: "N3", f1: null }, { currency: "USD" }),
+    ];
+    const aIn = {
+      results: {
+        ...makeCostResults(aRecs, {
+          partition: "sealed", primaryEstimator: "unweighted", costBasisLabel: "supplied_id", currency: "USD",
+          fields: ["office.postal_code"], fieldLabels: { "office.postal_code": { en: "postal code", fr: "code" } },
+          krippendorffAlphaByField: { "office.postal_code": 0.9 },
+        }),
+        campaignId: "c-empty",
+      },
+      field: "office.postal_code",
+    };
+    const outA = renderF1CostChart(aIn);
+    expect(outA.svg).toBe(EXP_A_SVG);
+    expect(renderF1CostChart(aIn).svg).toBe(EXP_A_SVG);
+    expect(outA).toEqual({
+      svg: EXP_A_SVG, slug: "office-postal-code", field: "office.postal_code", estimator: "unweighted",
+      currency: "USD", costBasisLabel: "supplied_id", width: 1440, height: 1010, plotHeight: 760,
+      bounds: { logXMin: -4, logXMax: 0, yMin: -0.02, yMax: 1.02, hasPositiveCosts: false },
+      xTicks: [
+        { value: 0.0001, logValue: -4, label: "0.0001" },
+        { value: 0.0002, logValue: -3.6989700043360187, label: "0.0002" },
+        { value: 0.0005, logValue: -3.3010299956639813, label: "0.0005" },
+        { value: 0.001, logValue: -3, label: "0.001" },
+        { value: 0.002, logValue: -2.6989700043360187, label: "0.002" },
+        { value: 0.005, logValue: -2.3010299956639813, label: "0.005" },
+        { value: 0.01, logValue: -2, label: "0.01" }, { value: 0.02, logValue: -1.6989700043360187, label: "0.02" },
+        { value: 0.05, logValue: -1.3010299956639813, label: "0.05" }, { value: 0.1, logValue: -1, label: "0.1" },
+        { value: 0.2, logValue: -0.6989700043360187, label: "0.2" },
+        { value: 0.5, logValue: -0.3010299956639812, label: "0.5" }, { value: 1, logValue: 0, label: "1" },
+      ],
+      plottedArms: [], nullMetricArms: aRecs.slice(3, 6), zeroCashArms: [aRecs[0]!],
+      missingSourceArms: [aRecs[1]!, aRecs[2]!],
+      labelResult: {
+        labels: [], tieFootnotes: [], plotHeight: 760, rightMargin: 30, columnX: 1428,
+        totalWidth: 1440, fallbackCount: 0, labelOverlaps: 0, markerOverlaps: 0, svg: "",
+      },
+      legendFootnotes: [],
+      legendNotes: [
+        "Estimator: Unweighted sample · Partition: sealed · Currency: USD",
+        "Omitted (null F1): N1, N2, N3", "Omitted (0-cash): Z1", "Omitted (missing source): M1, M2",
+        "No primary records with positive cost and numeric F1.",
+      ],
+    });
   });
 });
