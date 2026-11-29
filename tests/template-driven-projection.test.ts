@@ -831,6 +831,45 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
           at: NOW, by: "agent:a1", payload: { ownerSummary: "Unapproved draft" },
         },
       },
+      {
+        recordId: "ev-harness", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "harness", templateRef: ref, kind: "event", streamSeq: 4,
+        event: {
+          id: ULID_4, type: "decision.recorded", aggregate: "decision", aggregateId: ULID_4,
+          at: NOW, by: "human:lead", payload: { ownerSummary: "Harness rule decision" },
+        },
+      },
+      {
+        recordId: "ent-item", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "state-entity", collection: "items", entityId: ULID_2,
+        entity: { status: "on-track", stage: "scoped", realization: "in-progress", ownerSummary: "Onboarding" },
+      },
+      {
+        recordId: "row-todo", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "report-row", row: rowTodo, outsideRollup: true,
+      },
+      {
+        recordId: "row-done", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "report-row", row: rowDone,
+      },
+      {
+        recordId: "row-drop", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "report-row", row: rowDrop,
+      },
+      {
+        recordId: "row-wait", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "report-row", row: rowWait,
+      },
+      {
+        recordId: "sum-1", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "report-summary",
+        baseline: { input: "HEAD", resolvedCommit: HEAD_SHA },
+        wpTotals, coverage, decisions: [decisionRow], wpTree: [wpNode],
+      },
+      {
+        recordId: "dir-1", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "directive", directive,
+      },
     ];
 
     const ownerTablePolicy = { salt: "s", privateTermHashes: [sha256HexRaw("s:helios")] };
@@ -848,6 +887,49 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     const minimalRes = await serializeProjectPrSlice({ ...baseReq, projectionId: "report_minimal" });
     expect(stateRes.ok).toBe(true);
     expect(reportRes.ok).toBe(true);
+    expect(reqOnlyRefused.ok).toBe(false);
+    if (!reqOnlyRefused.ok) {
+      expect(diagSites(reqOnlyRefused)).toEqual([
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@" +
+          "template.file_projections.report_required_only.state_snapshot.report_sections",
+      ]);
+    }
+    expect(defSecRefused.ok).toBe(false);
+    if (!defSecRefused.ok) {
+      expect(diagSites(defSecRefused)).toEqual([
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@" +
+          "template.file_projections.report_default_sections.state_snapshot.report_sections",
+      ]);
+    }
+    // M2': partial report_sections under track.snapshot/v1 is refused at selection.
+    expect(minimalRes.ok).toBe(false);
+    if (!minimalRes.ok) {
+      expect(diagSites(minimalRes)).toEqual([
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@template.file_projections.report_minimal.state_snapshot.report_sections",
+      ]);
+    }
+    // B-2: with no outsideRollup row, all three full declarations omit report.outsideRollup (Track's rule).
+    const recordsNoOutside: LiveRegistryTrackRecord[] = records.map((rec) =>
+      rec.recordId === "row-todo"
+        ? {
+            recordId: "row-todo", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+            domain: "project", templateRef: ref, kind: "report-row", row: rowTodo,
+          }
+        : rec,
+    );
+    const reportNoOutRes = await serializeProjectPrSlice({
+      ...baseReq, projectionId: "report_slice", records: recordsNoOutside, writeToDisk: false,
+    });
+    const reqOnlyRes = await serializeProjectPrSlice({
+      ...baseReq, projectionId: "report_required_only", records: recordsNoOutside,
+    });
+    const defSecRes = await serializeProjectPrSlice({
+      ...baseReq, projectionId: "report_default_sections", records: recordsNoOutside,
+    });
+    expect(reportNoOutRes.ok).toBe(true);
+    expect(reqOnlyRes.ok).toBe(true);
+    expect(defSecRes.ok).toBe(true);
+    if (!stateRes.ok || !reportRes.ok || !reportNoOutRes.ok || !reqOnlyRes.ok || !defSecRes.ok) return;
   });
 
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
