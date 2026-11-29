@@ -1675,3 +1675,55 @@ export function serializeH2aHarnessOverlay(input: unknown): Promise<SerializeH2a
     admitH2aOverlayInput(input), "h2a", "serializeH2aHarnessOverlay", "overlay", runH2aOverlayProjection,
   );
 }
+
+/** Compile-time proof that no internal projection function accepts an unbranded caller value. Never called. */
+function brandsAreRequired(
+  raw: {
+    readonly rootDir: string;
+    readonly relPath: string;
+    readonly data: PlainRecord;
+    readonly ownerPolicy: readonly CompiledPrivateHash[];
+    readonly registry: LineageRegistryStore;
+    readonly ledger: VerdictLedger;
+    readonly trackRef: TrackTemplateRef;
+    readonly trackInput: SerializeProjectPrSliceInput;
+    readonly h2aInput: SerializeH2aHarnessOverlayInput;
+  },
+  admitted: {
+    readonly rootDir: SafeRootDir;
+    readonly relPath: ConfinedPath;
+    readonly ownerPolicy: AdmittedOwnerPolicy;
+    readonly registry: RegistryPort;
+    readonly ledger: LedgerPort;
+  },
+): void {
+  // @ts-expect-error unbranded rootDir cannot enter assertNoSymlinkPath
+  assertNoSymlinkPath(raw.rootDir, raw.relPath, "p");
+  // @ts-expect-error unbranded rootDir cannot enter readConfinedTextFile
+  readConfinedTextFile(raw.rootDir, raw.relPath, "p");
+  // @ts-expect-error unbranded rootDir cannot write files
+  writeConfinedFiles(raw.rootDir, [{ relPath: admitted.relPath, content: "", diagPath: "p" }]);
+  // @ts-expect-error unbranded relative path cannot be written by writeConfinedFiles
+  writeConfinedFiles(admitted.rootDir, [{ relPath: raw.relPath, content: "", diagPath: "p" }]);
+  // @ts-expect-error unbranded owner policy cannot audit owner-visible text
+  auditOwnerVisibleString("ok", "p", "facts", raw.ownerPolicy, []);
+  // @ts-expect-error unbranded owner policy cannot audit nested owner fields
+  auditOwnerFields(raw.data, "p", "facts", raw.ownerPolicy, []);
+  // @ts-expect-error unbranded registry cannot resolve template documents
+  void resolveTemplateDoc(raw.registry, raw.trackRef, "p");
+  // @ts-expect-error unbranded ledger cannot be queried for Track status
+  readLedgerStatus(raw.ledger, "r1", "p");
+  // @ts-expect-error unbranded Track slice input cannot execute projection
+  void runTrackSliceProjection(raw.trackInput);
+  // @ts-expect-error unbranded Track slice input cannot filter live records
+  filterAcceptedTrackRecords(raw.trackInput, "track.snapshot/v1");
+  // @ts-expect-error unbranded h2a input cannot execute overlay projection
+  void runH2aOverlayProjection(raw.h2aInput);
+  // @ts-expect-error unbranded plain record cannot enter admitData
+  admitData(ONTOLOGY_REF_SPEC, raw.data, "ref", SYNTAX);
+  // @ts-expect-error ConfinedPath brand cannot be forged from a raw string
+  const forgedPath: ConfinedPath = raw.relPath;
+  // @ts-expect-error SafeRootDir brand cannot be forged from a raw string
+  const forgedRoot: SafeRootDir = raw.rootDir;
+  void [forgedPath, forgedRoot, admitted.ownerPolicy, admitted.registry, admitted.ledger];
+}
