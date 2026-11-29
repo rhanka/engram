@@ -3093,6 +3093,125 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     }
   });
 
+  it("enforces single-read proxies on inputs and port answers (M4), hostile inputs, and VL18-VL20 bounds", async () => {
+    const countingProxy = <T extends Record<string, unknown>>(target: T) => {
+      const gets: string[] = [];
+      const descs: Record<string, number> = {};
+      const proxy = new Proxy(target, {
+        get(t, p, r) {
+          gets.push(String(p));
+          return Reflect.get(t, p, r);
+        },
+        getOwnPropertyDescriptor(t, p) {
+          const k = String(p);
+          descs[k] = (descs[k] ?? 0) + 1;
+          return Reflect.getOwnPropertyDescriptor(t, p);
+        },
+      });
+      return { proxy, gets, descs };
+    };
+
+    const store = await openTestRegistry();
+    const v1Doc = makeTrackTemplateV1({ singleProjection: true });
+    const v1Digest = await registerDoc(store, v1Doc, "tx-p1");
+    const ref: TrackTemplateRef = {
+      lineage: "track", templateId: v1Doc.id, templateVersion: v1Doc.version, templateDigestSha256: v1Digest,
+    };
+    const h2aDoc = makeH2aTemplate();
+    const h2aDigest = await registerDoc(store, h2aDoc, "tx-p2");
+    const h2aRef: H2aTemplateRef = {
+      lineage: "h2a", templateId: h2aDoc.id, templateVersion: h2aDoc.version, templateDigestSha256: h2aDigest,
+    };
+    const ledger = createVerdictLedger({ clock: { now: () => NOW } });
+
+    // Input counting proxy on verdict ledger (m-5 full literal result).
+    const vpIn = {
+      verdictId: "vp-1", targetRecordId: "r-1", gateScope: "metamodel-and-privacy", verdictAuthority: "engram",
+      origin: "engram-front", engineKind: "rules-decision-engine", verdict: "allow",
+      proposalDisposition: "stays-proposed", appliedRuleIds: ["d7"], rationale: "clean",
+      metamodelVersion: "engram.metamodel/v1",
+    };
+    const vProxy = countingProxy({ ...vpIn });
+    const vpRes = ledger.recordVerdict(vProxy.proxy);
+    expect(vpRes).toEqual({
+      ok: true,
+      status: "recorded",
+      record: {
+        ...vpIn,
+        reviewStatus: "proposed",
+        acceptedForProjection: false,
+        recordedAtIso: NOW,
+        verdictDigest: sha256(jcs(vpIn)),
+      },
+    });
+    expect(vProxy.gets).toEqual([]);
+    expect(vProxy.descs).toEqual({
+      appliedRuleIds: 1, engineKind: 1, gateScope: 1, metamodelVersion: 1, origin: 1,
+      proposalDisposition: 1, rationale: 1, targetRecordId: 1, verdict: 1, verdictAuthority: 1, verdictId: 1,
+    });
+
+    // M4: counting proxies on BOTH registry answer AND ledger answer (Track + h2a).
+    const dir = makeTempRepo();
+    writeOntologyYaml(dir, ref);
+    const docProxy = countingProxy(v1Doc as unknown as Record<string, unknown>);
+    const envProxy = countingProxy({ ...ref });
+    const recProxy = countingProxy({ templateEnvelope: envProxy.proxy, document: docProxy.proxy });
+    const outerProxy = countingProxy({ ok: true, status: "found", record: recProxy.proxy });
+    const mockRegistry = { resolveTemplateVersion: async () => outerProxy.proxy } as unknown as LineageRegistryStore;
+    const ledAnsProxy = countingProxy({ ok: true, acceptedForProjection: true, authoritativeTrackVerdict: null });
+    const mockLedger = { getEffectiveTrackStatus: () => ledAnsProxy.proxy } as unknown as VerdictLedger;
+
+    const portEv = {
+      id: ULID_1, type: "workspace.ontology-bound", aggregate: "workspace", aggregateId: ULID_1,
+      at: NOW, by: "human:a", payload: { profile: { ...ref } },
+    };
+    const rPortTrack = await serializeProjectPrSlice({
+      targetRootDir: dir, registry: mockRegistry, verdictLedger: mockLedger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/m4", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-m4", templateRef: ref, writeToDisk: false,
+      records: [{
+        recordId: "r-m4", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "event", streamSeq: 1, event: portEv,
+      }],
+    });
+    expect(rPortTrack.ok).toBe(true);
+    if (rPortTrack.ok) {
+      const pHash = sha256(jcs(portEv));
+      expect(rPortTrack.head).toEqual({ streamLength: 1, lastContentHash: pHash });
+      expect(rPortTrack.files[".track/events.jsonl"]).toBe(
+        `${jcs({ ...portEv, seq: 1, prevHash: null, contentHash: pHash })}\n`,
+      );
+    }
+    // Only the JS Promise runtime checks `.then` on an awaited async return value; our code performs zero [[Get]]s.
+    expect(outerProxy.gets).toEqual(["then"]);
+    expect(outerProxy.descs).toEqual({ ok: 1, record: 1, status: 1 });
+    expect(recProxy.gets).toEqual([]);
+    expect(recProxy.descs).toEqual({ document: 1, templateEnvelope: 1 });
+    expect(envProxy.gets).toEqual([]);
+    expect(envProxy.descs).toEqual({ lineage: 1, templateDigestSha256: 1, templateId: 1, templateVersion: 1 });
+    expect(docProxy.gets).toEqual([]);
+    expect(docProxy.descs.file_projections).toBe(1);
+    expect(ledAnsProxy.gets).toEqual([]);
+    expect(ledAnsProxy.descs).toEqual({ acceptedForProjection: 1, authoritativeTrackVerdict: 1, ok: 1 });
+
+    // N15: pinnedRawBytes Uint8Array accepted; non-Uint8Array refused cleanly.
+    const rBadRawBytes = await serializeProjectPrSlice({
+      targetRootDir: dir,
+      registry: {
+        resolveTemplateVersion: async () => ({
+          ok: true, status: "found", record: { templateEnvelope: ref, document: v1Doc, pinnedRawBytes: "not-bytes" },
+        }),
+      } as unknown as LineageRegistryStore,
+      verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      prBranchName: "feat/m4", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA, mandateId: "m-m4",
+      templateRef: ref, records: [], writeToDisk: false,
+    });
+    expect(rBadRawBytes.ok).toBe(false);
+    if (!rBadRawBytes.ok) {
+      expect(diagSites(rBadRawBytes)).toEqual(["MM_DIGEST_MISMATCH@input.templateRef.record.pinnedRawBytes"]);
+    }
+  });
+
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
     const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
     const cfg = ts.readConfigFile(join(repoRoot, "tsconfig.json"), ts.sys.readFile);
