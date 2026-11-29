@@ -515,6 +515,100 @@ export interface SnapshotDirective {
   readonly text: string;
 }
 
+function validateCmdBatches(events: readonly TrackEventCore[], pathPrefix: string, code: Code): void {
+  let active: { readonly cmdId: string; expected: number; readonly n: number } | null = null;
+  const closed = new Set<string>();
+  for (let idx = 0; idx < events.length; idx += 1) {
+    const ev = events[idx]!;
+    const at = `${pathPrefix}[${idx}]`;
+    const hasId = ev.cmdId !== undefined;
+    const hasCmd = ev.cmd !== undefined;
+    if (hasId !== hasCmd) refuse(code, at, "state both cmdId and cmd together or omit both");
+    if (active !== null) {
+      if (!hasId || ev.cmdId !== active.cmdId || ev.cmd!.n !== active.n || ev.cmd!.i !== active.expected) {
+        refuse(code, at, `continue contiguous cmdId batch '${active.cmdId}' at index ${active.expected}/${active.n}`);
+      }
+      active.expected += 1;
+      if (active.expected === active.n) {
+        closed.add(active.cmdId);
+        active = null;
+      }
+    } else if (hasId) {
+      const cmd = ev.cmd!;
+      if (cmd.n < 1 || cmd.i < 0 || cmd.i >= cmd.n) refuse(code, `${at}.cmd`, "have 0 <= i < n and n >= 1");
+      if (closed.has(ev.cmdId!)) refuse(code, `${at}.cmdId`, "not repeat a closed cmdId batch");
+      if (cmd.i !== 0) refuse(code, `${at}.cmd.i`, "start a new cmdId batch at index 0");
+      if (cmd.n === 1) closed.add(ev.cmdId!);
+      else active = { cmdId: ev.cmdId!, expected: 1, n: cmd.n };
+    }
+  }
+  if (active !== null) {
+    refuse(code, pathPrefix, `complete contiguous cmdId batch '${active.cmdId}' (expected ${active.n} events)`);
+  }
+}
+
+function verifyOntologyBoundPayload(
+  payload: Readonly<Record<string, JsonValue>>,
+  expected: TrackTemplateRef,
+  diagPath: string,
+): void {
+  const rawProfile = payload.profile as Plain;
+  const candidate = (isPlainRecord(rawProfile) ? rawProfile : payload) as unknown as OntologyTemplateEnvelopeRef;
+  if (!sameRef(candidate, expected)) {
+    refuse(DIGEST_MISMATCH, diagPath, "match the active track.ontology.yaml templateRef");
+  }
+}
+
+function frameTrackEvents(
+  indexed: ReadonlyArray<{ readonly streamSeq: number; readonly event: TrackEventCore }>,
+  decl: TrackPrFileProjectionDecl,
+  templateRef: TrackTemplateRef,
+) {
+  const sorted = [...indexed].sort((a, b) => a.streamSeq - b.streamSeq);
+  for (let i = 1; i < sorted.length; i += 1) {
+    if (sorted[i]!.streamSeq === sorted[i - 1]!.streamSeq) {
+      refuse(D29_INCOMPLETE, `events[${i}].streamSeq`, "be strictly unique per event");
+    }
+  }
+  const allowedAgg = new Set(decl.event_journal.aggregates);
+  const allowedTypes = new Set(decl.event_journal.event_types);
+  const cores = Object.freeze(sorted.map((item) => item.event));
+  validateCmdBatches(cores, "events", D29_INCOMPLETE);
+  let sawBound = false;
+  const seqByAgg = new Map<string, number>();
+  const framed: FramedTrackEvent[] = [];
+  for (let i = 0; i < cores.length; i += 1) {
+    const core = cores[i]!;
+    if (!allowedAgg.has(core.aggregate)) {
+      refuse(D29_INCOMPLETE, `events[${i}].aggregate`, "be declared in template event_journal.aggregates");
+    }
+    if (!allowedTypes.has(core.type)) {
+      refuse(D29_INCOMPLETE, `events[${i}].type`, "be declared in template event_journal.event_types");
+    }
+    if (core.type === "workspace.ontology-bound") {
+      verifyOntologyBoundPayload(core.payload, templateRef, `events[${i}].payload`);
+      sawBound = true;
+    }
+    const aggKey = `${core.aggregate}\0${core.aggregateId}`;
+    const seq = (seqByAgg.get(aggKey) ?? 0) + 1;
+    seqByAgg.set(aggKey, seq);
+    const prevHash = i === 0 ? null : framed[i - 1]!.contentHash;
+    framed.push(Object.freeze({ ...core, seq, prevHash, contentHash: jcsDigestOf(core) }));
+  }
+  if (framed.length > 0 && allowedTypes.has("workspace.ontology-bound") && !sawBound) {
+    refuse(D29_INCOMPLETE, "events", "include a concordant workspace.ontology-bound event");
+  }
+  const eventJournalBytes = framed.map((ev) => `${canonicalBytes(ev)}\n`).join("");
+  const head: TrackHeadV1 = Object.freeze({
+    streamLength: framed.length,
+    lastContentHash: framed.length === 0 ? null : framed[framed.length - 1]!.contentHash,
+  });
+  return Object.freeze({
+    cores, events: Object.freeze(framed), eventJournalBytes,
+    eventJournalSha256: sha256Of(eventJournalBytes), head, headBytes: `${canonicalBytes(head)}\n`,
+  });
+}
+
 export interface SnapshotBaseline {
   readonly input: string;
   readonly resolvedCommit: string;
