@@ -10,6 +10,7 @@ import {
   type TreeFinding,
   type TreeValidationResult,
 } from "../src/bpmn-profile/tree-types.js";
+import { collectTreeIds, createTreeIndex, getTreeIndex, resolveNodeType } from "../src/bpmn-profile/tree-index.js";
 
 function deepFreeze<T>(value: T): T {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
@@ -995,5 +996,143 @@ describe("bpmn@2 tree validator contracts and §6.7 neutral examples (L2a-1a)", 
     const sampleFinding: TreeFinding = { code: "S-1", level: "error", path: "$", message: "bad root" };
     const sampleResult: TreeValidationResult = { valid: false, findings: [sampleFinding] };
     expect(sampleResult.findings[0]?.code).toBe("S-1");
+  });
+});
+
+describe("bpmn@2 tree index and type resolution (L2a-1b)", () => {
+  it("indexes 108 usable concrete types, 9 enums, exclusions, defaults, required slots, and choices", () => {
+    const index = createTreeIndex();
+    expect(index.prefix).toBe("bpmn");
+    expect(index.enums.size).toBe(9);
+    expect(index.allTypes.size).toBe(137);
+    expect(index.abstractTypes.size).toBe(17);
+    expect(index.outTypes.size).toBe(12);
+    expect(index.typeMap.size).toBe(108);
+
+    const defs = index.typeMap.get("Definitions")!;
+    expect(defs.excluded.has("documentation")).toBe(true);
+    expect(defs.excluded.has("diagrams")).toBe(true);
+    expect(defs.excluded.has("extensions")).toBe(true);
+    expect(defs.slots.has("documentation")).toBe(false);
+    expect(defs.required.map((r) => r.slot.name)).toStrictEqual(["targetNamespace"]);
+    expect(defs.defaults.map((d) => d.name)).toStrictEqual(["expressionLanguage", "typeLanguage"]);
+
+    const proc = index.typeMap.get("Process")!;
+    expect(proc.slots.has("documentation")).toBe(true);
+    expect(proc.slots.get("flowElements")?.declaringType).toBe("Process");
+    expect(proc.slots.get("laneSets")?.declaringType).toBe("Process");
+
+    const doc = index.typeMap.get("Documentation")!;
+    expect(doc.excluded.has("documentation")).toBe(true);
+    expect(doc.defaults.map((d) => d.name)).toStrictEqual(["textFormat"]);
+
+    const ioSpec = index.typeMap.get("InputOutputSpecification")!;
+    expect(ioSpec.required.map((r) => [r.slot.name, r.minOccurs])).toStrictEqual([
+      ["inputSets", 1],
+      ["outputSets", 1],
+    ]);
+
+    const potOwner = index.typeMap.get("PotentialOwner")!;
+    expect(potOwner.groups).toStrictEqual([{
+      declaringType: "ResourceRole",
+      branches: [["resourceRef", "resourceParameterBindings"], ["resourceAssignmentExpression"]],
+    }]);
+    expect(index.typeMap.get("Import")?.idSlot).toBeUndefined();
+    expect(index.typeMap.get("StartEvent")?.idSlot?.name).toBe("id");
+    expect(getTreeIndex()).toBe(getTreeIndex());
+  });
+
+  it("resolves node $type arms and collects document ids without mutating inputs", () => {
+    const index = createTreeIndex();
+    expect(resolveNodeType({}, index)).toStrictEqual({ kind: "invalid-type", localType: undefined, info: undefined });
+    expect(resolveNodeType({ $type: null }, index)).toStrictEqual({
+      kind: "invalid-type", localType: undefined, info: undefined,
+    });
+    expect(resolveNodeType({ $type: "acme:Task" }, index)).toStrictEqual({
+      kind: "bad-prefix", localType: undefined, info: undefined,
+    });
+    expect(resolveNodeType({ $type: "bpmn:Missing" }, index)).toStrictEqual({
+      kind: "unknown", localType: "Missing", info: undefined,
+    });
+    expect(resolveNodeType({ $type: "bpmn:FlowNode" }, index)).toStrictEqual({
+      kind: "abstract", localType: "FlowNode", info: undefined,
+    });
+    expect(resolveNodeType({ $type: "bpmn:Choreography" }, index)).toStrictEqual({
+      kind: "out", localType: "Choreography", info: undefined,
+    });
+    expect(resolveNodeType({ $type: "bpmn:UserTask" }, index)).toStrictEqual({
+      kind: "valid", localType: "UserTask", info: index.typeMap.get("UserTask"),
+    });
+    expect(collectTreeIds(AS_IS_TREE, index)).toHaveLength(38);
+    expect(collectTreeIds(TO_BE_TREE, index)).toHaveLength(73);
+
+    const custom = createTreeIndex(deepFreeze({
+      descriptor: {
+        name: "Custom", uri: "urn:custom", prefix: "acme", xml: { tagAlias: "lowerCase", typePrefix: "t" },
+        enumerations: [],
+        types: [{ name: "Definitions", properties: [{ name: "id", type: "String", isId: true }] }],
+      },
+      tiers: { core: ["Definitions"], extended: [], out: [] },
+      excluded: { global: [], perType: [] },
+      requiredSlots: { requiredSlots: [], exclusiveGroups: [] },
+    }));
+    expect(custom.prefix).toBe("acme");
+    expect(resolveNodeType({ $type: "bpmn:Definitions" }, custom).kind).toBe("bad-prefix");
+    expect(resolveNodeType({ $type: "acme:Definitions" }, custom).kind).toBe("valid");
+    expect(getTreeIndex({ inputs: {
+      descriptor: {
+        name: "Custom", uri: "urn:custom", prefix: "acme", xml: { tagAlias: "lowerCase", typePrefix: "t" },
+        enumerations: [],
+        types: [{ name: "Definitions", properties: [{ name: "id", type: "String", isId: true }] }],
+      },
+      tiers: { core: ["Definitions"], extended: [], out: [] },
+      excluded: { global: [], perType: [] },
+      requiredSlots: { requiredSlots: [], exclusiveGroups: [] },
+    } }).prefix).toBe("acme");
+
+    const ordered = {
+      $type: "bpmn:Definitions",
+      id: "D1",
+      rootElements: [{
+        $type: "bpmn:Process",
+        id: "P1",
+        laneSets: [{ $type: "bpmn:LaneSet", id: "LS_1" }],
+        flowElements: [{ $type: "bpmn:Task", id: "T1" }, { $type: "bpmn:Task", id: "T2" }],
+      }],
+    };
+    expect(collectTreeIds(ordered, index)).toStrictEqual([
+      { id: "D1", path: "$", type: "bpmn:Definitions" },
+      { id: "P1", path: "$.rootElements[0]", type: "bpmn:Process" },
+      { id: "LS_1", path: "$.rootElements[0].laneSets[0]", type: "bpmn:LaneSet" },
+      { id: "T1", path: "$.rootElements[0].flowElements[0]", type: "bpmn:Task" },
+      { id: "T2", path: "$.rootElements[0].flowElements[1]", type: "bpmn:Task" },
+    ]);
+
+    let cur: Record<string, unknown> = { $type: "bpmn:Process", id: "N_1" };
+    const deep: Record<string, unknown> = { $type: "bpmn:Definitions", id: "D_0", rootElements: [cur] };
+    for (let d = 2; d <= 65; d++) {
+      const nxt = { $type: d === 65 ? "bpmn:StartEvent" : "bpmn:SubProcess", id: `N_${d}` };
+      cur["flowElements"] = [nxt];
+      cur = nxt;
+    }
+    const deepIds = collectTreeIds(deep, index);
+    expect(deepIds).toHaveLength(65);
+    expect(deepIds[64]).toStrictEqual({
+      id: "N_64", path: `$.rootElements[0]${".flowElements[0]".repeat(63)}`, type: "bpmn:SubProcess",
+    });
+
+    const largeDocs = Array.from({ length: 99_998 }, (_, i) => ({
+      $type: "bpmn:Documentation", id: `D_${i}`, text: "x",
+    }));
+    const largeTree = {
+      $type: "bpmn:Definitions",
+      id: "D_0",
+      rootElements: [{ $type: "bpmn:Process", id: "P_0", documentation: largeDocs }],
+    };
+    const largeIds = collectTreeIds(largeTree, index);
+    expect(largeIds).toHaveLength(100_000);
+    expect(largeIds[99_999]).toStrictEqual({
+      id: "D_99997", path: "$.rootElements[0].documentation[99997]", type: "bpmn:Documentation",
+    });
   });
 });
