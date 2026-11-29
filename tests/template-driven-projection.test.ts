@@ -1041,6 +1041,152 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     expect(readFileSync(join(repoDir, ".track/report-link.json"), "utf8")).toBe(expectedReportLink);
     expect(stateRes.linkFingerprint).toBe(expectedStateFp);
     expect(reportRes.linkFingerprint).toBe(expectedReportFp);
+
+    // m-7 (R-M2c, R-M2d): duplicate and unknown report_sections names are refused cleanly.
+    for (const [tplId, badSections] of [
+      ["synth.track-dup-sec", [...REQUIRED_REPORT_SECTIONS, "baseline"]],
+      ["synth.track-unk-sec", [...REQUIRED_REPORT_SECTIONS, "report.bogus"]],
+    ] as const) {
+      const badDoc = makeTrackTemplateV1({ id: tplId, reportSections: badSections });
+      const badDig = await registerDoc(store, badDoc, `tx-${tplId}`);
+      const badRef: TrackTemplateRef = {
+        lineage: "track", templateId: badDoc.id, templateVersion: badDoc.version, templateDigestSha256: badDig,
+      };
+      const badDir = makeTempRepo();
+      writeOntologyYaml(badDir, badRef);
+      const rBadSec = await serializeProjectPrSlice({
+        ...baseReq, targetRootDir: badDir, templateRef: badRef, projectionId: "report_slice",
+        writeToDisk: false, records: [],
+      });
+      expect(rBadSec.ok).toBe(false);
+      if (!rBadSec.ok) {
+        expect(diagSites(rBadSec)).toEqual([
+          "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@template.file_projections.report_slice.state_snapshot.report_sections",
+        ]);
+      }
+    }
+
+    // M3', B-2 & m-2: verbatim Track CLI `track snapshot --require-accepted --format json` fixture.
+    // Produced by `@sentropic/track` on a 5-event log (WP1 + specified/done leaf with unverified acceptance).
+    const cliDoc = makeTrackTemplateV1({
+      id: "synth.track-cli-req-acc",
+      eventTypes: ["item.created", "spec.transition", "realization.transition"],
+    });
+    const cliDigest = await registerDoc(store, cliDoc, "tx-cli-req-acc");
+    const cliRef: TrackTemplateRef = {
+      lineage: "track", templateId: cliDoc.id, templateVersion: cliDoc.version, templateDigestSha256: cliDigest,
+    };
+    const cliDir = makeTempRepo();
+    writeOntologyYaml(cliDir, cliRef);
+    const cliCommit = "eda7ae4e787c5d97d72da25560363a4b7c2dcb46";
+    const cliWpId = "01M8M88MHZE5VCTS7YWHB8EYAW";
+    const cliLeafId = "01M8M88MP92Y15HKZEKYKASPBE";
+    const cliProv = { auth: "local-user", proposed: false, transport: "cli" };
+    const cliEventCores = [
+      {
+        id: "01M8M88MJ1ZVZ2SYHGWG4XMC4V", type: "item.created", aggregate: "item", aggregateId: cliWpId,
+        at: "2026-11-29T18:14:50.177Z", by: "human:lead",
+        payload: { kind: "feature", role: "workpackage", title: "Onboarding package", workspace: "ws1" },
+        prov: cliProv,
+      },
+      {
+        id: "01M8M88MPAAJ3ZQYQB0M8Z98MH", type: "item.created", aggregate: "item", aggregateId: cliLeafId,
+        at: "2026-11-29T18:14:50.314Z", by: "human:lead",
+        payload: { kind: "feature", parentId: cliWpId, title: "Done awaiting formal acceptance", workspace: "ws1" },
+        prov: cliProv,
+      },
+      {
+        id: "01M8M88MTR61Y2D9VSVXCBPBM0", type: "spec.transition", aggregate: "item", aggregateId: cliLeafId,
+        at: "2026-11-29T18:14:50.456Z", by: "human:lead", payload: { to: "specified" }, prov: cliProv,
+      },
+      {
+        id: "01M8M88MYWQ5JM1Y0T5EFXTDDS", type: "realization.transition", aggregate: "item", aggregateId: cliLeafId,
+        at: "2026-11-29T18:14:50.588Z", by: "human:lead", payload: { to: "in-progress" }, prov: cliProv,
+      },
+      {
+        id: "01M8M88N3FFXATTKXZB5MBR72D", type: "realization.transition", aggregate: "item", aggregateId: cliLeafId,
+        at: "2026-11-29T18:14:50.734Z", by: "human:lead", payload: { to: "done" }, prov: cliProv,
+      },
+    ] as const;
+    const cliRow: SnapshotReportRow = {
+      id: cliLeafId, title: "Done awaiting formal acceptance", kind: "feature", workspace: "ws1",
+      bucket: "TO-DO", realization: "done", acceptance: "unknown", wpId: cliWpId, wpLabel: "WP1",
+      detail: { acceptanceLabel: "recette non évaluée" },
+    };
+    const cliRecords: LiveRegistryTrackRecord[] = [
+      ...cliEventCores.map((event, idx): LiveRegistryTrackRecord => ({
+        recordId: `cli-ev-${idx + 1}`, tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: cliRef, kind: "event", streamSeq: idx + 1, event,
+      })),
+      {
+        recordId: "cli-row-1", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: cliRef, kind: "report-row", row: cliRow,
+      },
+      {
+        recordId: "cli-dir-1", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: cliRef, kind: "directive",
+        directive: {
+          id: `item:${cliLeafId}`, source: "rule-derived", kind: "inspect-fallback",
+          aggregateId: cliLeafId, text: "action (subagent): Inspecter l’état puis décider la suite",
+        },
+      },
+      {
+        recordId: "cli-sum-1", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: cliRef, kind: "report-summary",
+        baseline: { input: cliCommit, resolvedCommit: cliCommit },
+        wpTotals: { active: 1, done: 0, dropped: 0, pct: 0 },
+        coverage: { aggregated: [], omitted: [], projected: 1, rendered: 1 },
+        decisions: [],
+        wpTree: [{
+          id: cliWpId, title: "Onboarding package", label: "WP1", active: 1, done: 0, dropped: 0, pct: 0,
+          leaves: [{
+            id: cliLeafId, title: "Done awaiting formal acceptance", bucket: "TO-DO", kind: "feature",
+            workspace: "ws1", realization: "done", acceptance: "unknown", specStatus: "specified", openBlockers: [],
+          }],
+          children: [],
+        }],
+      },
+    ];
+    for (const r of cliRecords) acceptInLedger(ledger, r.recordId, cliRef, `v-${r.recordId}`);
+    const reqAccRes = await serializeProjectPrSlice({
+      ...baseReq, targetRootDir: cliDir, templateRef: cliRef, projectionId: "report_slice",
+      writeToDisk: false, records: cliRecords,
+    });
+    const verbatimTrackCliSnapshot = [
+      `{"baseline":{"input":"${cliCommit}","resolvedCommit":"${cliCommit}"},`,
+      `"coverage":{"aggregated":[],"omitted":[],"projected":1,"rendered":1},`,
+      `"directives":[{"aggregateId":"${cliLeafId}","id":"item:${cliLeafId}",`,
+      `"kind":"inspect-fallback","source":"rule-derived",`,
+      `"text":"action (subagent): Inspecter l’état puis décider la suite"}],`,
+      `"directivesProjection":{"kind":"rule-derived-facts","order":"aggregate-id-then-id"},`,
+      `"recentEvents":[`,
+      `{"aggregateId":"${cliWpId}","eventId":"01M8M88MJ1ZVZ2SYHGWG4XMC4V","kind":"item.created","position":1},`,
+      `{"aggregateId":"${cliLeafId}","eventId":"01M8M88MPAAJ3ZQYQB0M8Z98MH","kind":"item.created","position":2},`,
+      `{"aggregateId":"${cliLeafId}","eventId":"01M8M88MTR61Y2D9VSVXCBPBM0","kind":"spec.transition","position":3},`,
+      `{"aggregateId":"${cliLeafId}","eventId":"01M8M88MYWQ5JM1Y0T5EFXTDDS",`,
+      `"kind":"realization.transition","position":4},`,
+      `{"aggregateId":"${cliLeafId}","eventId":"01M8M88N3FFXATTKXZB5MBR72D",`,
+      `"kind":"realization.transition","position":5}],`,
+      `"recentEventsProjection":{"content":"position-event-id-kind-aggregate-id","limit":200,"order":"append-order"},`,
+      `"report":{"buckets":{"AWAITED":[],"DONE":[],"DROPPED":[],`,
+      `"TO-DO":[{"acceptance":"unknown","bucket":"TO-DO",`,
+      `"detail":{"acceptanceLabel":"recette non évaluée"},"id":"${cliLeafId}","kind":"feature",`,
+      `"realization":"done","title":"Done awaiting formal acceptance","workspace":"ws1",`,
+      `"wpId":"${cliWpId}","wpLabel":"WP1"}]},"decisions":[],`,
+      `"wpTree":[{"active":1,"children":[],"done":0,"dropped":0,"id":"${cliWpId}","label":"WP1",`,
+      `"leaves":[{"acceptance":"unknown","bucket":"TO-DO","id":"${cliLeafId}","kind":"feature",`,
+      `"openBlockers":[],"realization":"done","specStatus":"specified",`,
+      `"title":"Done awaiting formal acceptance","workspace":"ws1"}],"pct":0,"title":"Onboarding package"}]},`,
+      `"schema":"track.snapshot/v1","wpTotals":{"active":1,"done":0,"dropped":0,"pct":0}}\n`,
+    ].join("");
+    const verbatimTrackCliHead =
+      `{"lastContentHash":"sha256:f72a63458b59bfd7b6f4ca4bd1aca871f498e1c3ba4463d5617ce6e5844576a4",` +
+      `"streamLength":5}\n`;
+    expect(reqAccRes.ok).toBe(true);
+    if (reqAccRes.ok) {
+      expect(reqAccRes.files[".track/head.json"]).toBe(verbatimTrackCliHead);
+      expect(reqAccRes.files[".track/report.snapshot.json"]).toBe(verbatimTrackCliSnapshot);
+    }
   });
 
   it("the unmodified serializer produces the projection of a v2 template", async () => {
