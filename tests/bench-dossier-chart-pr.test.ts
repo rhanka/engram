@@ -2202,5 +2202,111 @@ describe("BD-8 tree-28..30: auto-range default mode, counts, EN fieldLabels and 
     expect([autoOut.isoCurves, autoOut.plottedArms]).toEqual([
       EXP_ISO_AUTO, mapAutoArms(autoRes.records, EXP_AUTO_ARM_ROWS),
     ]);
+    const EXP_AUTO_LABELS = {
+      labels: [
+      { clusterIndex: 0, x: 796.4727272727266, y: 427.14285714285717,
+        color: "var(--st-semantic-data-category6, #EDC948)", highlighted: false, radius: 6, priority: 0,
+        displayText: "B1",
+        parts: [{ text: "B1", color: "var(--st-semantic-data-category6, #EDC948)", highlighted: false }],
+        tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+        box: { x1: 770.807543183547, y1: 422.2398666389849,
+          x2: 785.8475431835469, y2: 437.7398666389849 },
+        textX: 772.807543183547, textY: 434.01486663898487, distance: 5, angleIndex: 11,
+        leader: { sx: 788.9727272727266, sy: 427.14285714285717,
+          tx: 785.8475431835469, ty: 427.14285714285717, length: 10.625184089179697 },
+        columnPolyline: null,
+        svg: '<path d="M788.97 427.14 L785.85 427.14" fill="none" stroke="var(--st-semantic-data-category6, #EDC948)'
+          + '" stroke-width="1"/><text x="772.81" y="434.01" font-size="11.5" font-weight="400" text-anchor="start" f'
+          + 'ill="var(--st-semantic-data-category6, #EDC948)">B1</text>',
+      },
+      { clusterIndex: 1, x: 683.4545454545448, y: 383.7142857142857,
+        color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+        displayText: "A1",
+        parts: [{ text: "A1", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+        tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+        box: { x1: 688.9545454545448, y1: 393.24056515591457,
+          x2: 703.9945454545448, y2: 408.74056515591457 },
+        textX: 690.9545454545448, textY: 405.01556515591454, distance: 5, angleIndex: 4,
+        leader: { sx: 686.6844535039994, sy: 390.4831625777002,
+          tx: 688.9545454545448, ty: 395.24056515591457, length: 12.771261400758961 },
+        columnPolyline: null,
+        svg: '<path d="M686.68 390.48 L688.95 395.24" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7)'
+          + '" stroke-width="1"/><text x="690.95" y="405.02" font-size="11.5" font-weight="400" text-anchor="start" f'
+          + 'ill="var(--st-semantic-data-category1, #4E79A7)">A1</text>',
+      },
+      { clusterIndex: 2, x: 713.7272727272722, y: 492.2857142857143,
+        color: "var(--st-semantic-data-category5, #59A14F)", highlighted: true, radius: 9, priority: 2,
+        displayText: "G1",
+        parts: [{ text: "G1", color: "var(--st-semantic-data-category5, #59A14F)", highlighted: true }],
+        tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+        box: { x1: 727.7272727272722, y1: 484.5357142857143,
+          x2: 743.4296727272722, y2: 500.0357142857143 },
+        textX: 729.7272727272722, textY: 496.31071428571425, distance: 5, angleIndex: 0,
+        leader: { sx: 724.2272727272722, sy: 492.2857142857143,
+          tx: 727.7272727272722, ty: 492.2857142857143, length: 14 },
+        columnPolyline: null,
+        svg: '<path d="M724.23 492.29 L727.73 492.29" fill="none" stroke="var(--st-semantic-data-category5, #59A14F)'
+          + '" stroke-width="1"/><text x="729.73" y="496.31" font-size="11.5" font-weight="700" text-anchor="start" f'
+          + 'ill="var(--st-semantic-data-category5, #59A14F)">G1</text>',
+      },
+      { clusterIndex: 3, x: 800.5090909090908, y: 427.14285714285717,
+        color: "var(--st-semantic-feedback-error, #dc2626)", highlighted: false, radius: 7.5, priority: 1,
+        displayText: "CP",
+        parts: [{ text: "CP", color: "var(--st-semantic-feedback-error, #dc2626)", highlighted: false }],
+        tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+        box: { x1: 809.7590909090908, y1: 443.1643271128693,
+          x2: 828.9390909090907, y2: 458.6643271128693 },
+        textX: 811.7590909090908, textY: 454.93932711286925, distance: 11, angleIndex: 4,
+        leader: { sx: 804.6188323101981, sy: 435.14973079091885,
+          tx: 809.7590909090908, ty: 445.1643271128693, length: 20.256748995829717 },
+        columnPolyline: null,
+        svg: '<path d="M804.62 435.15 L809.76 445.16" fill="none" stroke="var(--st-semantic-feedback-error, #dc2626)'
+          + '" stroke-width="1"/><text x="811.76" y="454.94" font-size="11.5" font-weight="400" text-anchor="start" f'
+          + 'ill="var(--st-semantic-feedback-error, #dc2626)">CP</text>',
+      },
+      { clusterIndex: 4, x: 804.545454545454, y: 427.14285714285717,
+        color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: true, radius: 6, priority: 2,
+        displayText: "A2",
+        parts: [{ text: "A2", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: true }],
+        tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+        box: { x1: 815.545454545454, y1: 419.39285714285717,
+          x2: 834.539154545454, y2: 434.89285714285717 },
+        textX: 817.545454545454, textY: 431.16785714285714, distance: 5, angleIndex: 0,
+        leader: { sx: 812.045454545454, sy: 427.14285714285717,
+          tx: 815.545454545454, ty: 427.14285714285717, length: 11 },
+        columnPolyline: null,
+        svg: '<path d="M812.05 427.14 L815.55 427.14" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7)'
+          + '" stroke-width="1"/><text x="817.55" y="431.17" font-size="11.5" font-weight="700" text-anchor="start" f'
+          + 'ill="var(--st-semantic-data-category1, #4E79A7)">A2</text>',
+      },
+      ],
+      tieFootnotes: [], plotHeight: 760, rightMargin: 30, columnX: 1428, totalWidth: 1440,
+      fallbackCount: 0, labelOverlaps: 0, markerOverlaps: 0,
+      svg: '<path d="M788.97 427.14 L785.85 427.14" fill="none" stroke="var(--st-semantic-data-category6, #EDC948)" '
+        + 'stroke-width="1"/><text x="772.81" y="434.01" font-size="11.5" font-weight="400" text-anchor="start" fill='
+        + '"var(--st-semantic-data-category6, #EDC948)">B1</text><path d="M686.68 390.48 L688.95 395.24" fill="none" '
+        + 'stroke="var(--st-semantic-data-category1, #4E79A7)" stroke-width="1"/><text x="690.95" y="405.02" font-siz'
+        + 'e="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">A1</text>'
+        + '<path d="M724.23 492.29 L727.73 492.29" fill="none" stroke="var(--st-semantic-data-category5, #59A14F)" st'
+        + 'roke-width="1"/><text x="729.73" y="496.31" font-size="11.5" font-weight="700" text-anchor="start" fill="v'
+        + 'ar(--st-semantic-data-category5, #59A14F)">G1</text><path d="M804.62 435.15 L809.76 445.16" fill="none" st'
+        + 'roke="var(--st-semantic-feedback-error, #dc2626)" stroke-width="1"/><text x="811.76" y="454.94" font-size='
+        + '"11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-feedback-error, #dc2626)">CP</text><p'
+        + 'ath d="M812.05 427.14 L815.55 427.14" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7)" stro'
+        + 'ke-width="1"/><text x="817.55" y="431.17" font-size="11.5" font-weight="700" text-anchor="start" fill="var'
+        + '(--st-semantic-data-category1, #4E79A7)">A2</text>',
+    };
+    expect(autoOut).toEqual({
+      svg: expAuto, slug: "office-city", field: "office.city", estimator: "unweighted",
+      width: 1440, height: 978, plotHeight: 760,
+      bounds: { xMin: 0.457, xMax: 0.523, yMin: 0.728, yMax: 0.798, explicit: false },
+      isoCurves: EXP_ISO_AUTO, plottedArms: mapAutoArms(autoRes.records, EXP_AUTO_ARM_ROWS),
+      nullMetricArms: [autoRes.records[5]!, autoRes.records[7]!], outOfViewportArms: [],
+      labelResult: EXP_AUTO_LABELS, legendFootnotes: [],
+      legendNotes: [
+        "Estimator: Unweighted sample · Partition: sealed [p2]",
+        "Omitted (null precision/recall): Nil, Nil2",
+      ],
+    });
   });
 });
