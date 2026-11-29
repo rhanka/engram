@@ -1665,6 +1665,13 @@ async function runH2aOverlayProjection(
   });
 }
 
-export async function serializeH2aHarnessOverlay(_input: unknown): Promise<SerializeH2aHarnessOverlayResult> {
-  return Object.freeze({ ok: false, diagnostics: Object.freeze([]) });
+/**
+ * Materializes a template-anchored tighten-only `.h2a/` overlay chain without touching `.track/` (D31/Point 4B).
+ * `.h2a/engram-harness-link.json` is the sole manifest of active overlays; earlier tier files on disk are not
+ * deleted automatically.
+ */
+export function serializeH2aHarnessOverlay(input: unknown): Promise<SerializeH2aHarnessOverlayResult> {
+  return runAsyncEntry(
+    admitH2aOverlayInput(input), "h2a", "serializeH2aHarnessOverlay", "overlay", runH2aOverlayProjection,
+  );
 }
