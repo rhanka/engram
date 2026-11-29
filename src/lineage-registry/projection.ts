@@ -215,6 +215,83 @@ export interface ProjectionPrivacyOptions {
   readonly termSalt?: string;
 }
 
+const TRACK_BANNED_STEMS: readonly string[] = Object.freeze([
+  Buffer.from([0x68, 0x6f, 0x6e, 0x6e, 0xc3, 0xaa, 0x74]).toString("utf8"),
+  Buffer.from([0x68, 0x6f, 0x6e, 0x6e, 0x65, 0x74]).toString("utf8"),
+  Buffer.from([0x68, 0x6f, 0x6e, 0x65, 0x73, 0x74, 0x6c, 0x79]).toString("utf8"),
+]);
+
+const HEX64_RE = /^[0-9a-f]{64}$/iu;
+const WP_INTERNAL_RE = /\bWP-?\d+\b/u;
+const WP_CHECKED_OWNER_FIELDS: ReadonlySet<string> = new Set(["facts", "nextAction"]);
+const OWNER_REGEX_CHECKS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\bsha256[:=][0-9a-f]{8,}\b/iu, "not contain a sha256 digest in owner-visible text"],
+  [/\b[0-9A-HJKMNP-TV-Z]{26}\b/u, "not contain an internal ULID in owner-visible text"],
+  [
+    /\b(?=[0-9a-f]{7,40}\b)(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/iu,
+    "not contain a commit hash in owner-visible text",
+  ],
+  [
+    new RegExp(
+      "\\b(?:worktrees?|subagents?|bwrap|tmux|pty-host|events\\.jsonl|aggregateId" +
+        "|specStatus|realizedCommit|lanes?|shards?)\\b|(?:^|[^\\p{L}\\p{N}])claude:[a-z0-9_.:-]+",
+      "iu",
+    ),
+    "not contain internal jargon in owner-visible text",
+  ],
+  [/(?:^|[\s(])\/(?:home|Users|tmp|var\/folders)\/[^\s)]+/iu, "not contain a private filesystem path"],
+];
+const ANY_STR: Spec<never> = checkSpec((v) => typeof v === "string", "be a string");
+
+function parseTrackHashString(entry: string): { readonly salt?: string; readonly hash: string } | null {
+  if (HEX64_RE.test(entry)) return { hash: entry.toLowerCase() };
+  const colonIdx = entry.lastIndexOf(":");
+  if (colonIdx > 0 && HEX64_RE.test(entry.slice(colonIdx + 1))) {
+    return { salt: entry.slice(0, colonIdx), hash: entry.slice(colonIdx + 1).toLowerCase() };
+  }
+  return null;
+}
+
+const OWNER_POLICY_SPEC = recSpec<Code>({
+  salt: opt(ANY_STR, PRIVACY_CODE),
+  privateTermHashes: opt(listOf<Code>({
+    is: "stringOrRecord",
+    str: textSpec((v) => parseTrackHashString(v) !== null, "be 64 hex digits or '<salt>:<64 hex digits>'"),
+    rec: recSpec<Code>({
+      salt: opt(ANY_STR, PRIVACY_CODE),
+      hash: req(textSpec((v) => HEX64_RE.test(v), "be 64 hex digits"), PRIVACY_CODE),
+    }),
+    expected: "be a 64-hex hash string, 'salt:hex', or { salt?, hash }",
+  }), PRIVACY_CODE),
+});
+
+const PRIVACY_OPTIONS_SPEC = recSpec<Code>({
+  denyList: opt(recSpec<Code>({
+    version: req(NON_EMPTY, PRIVACY_CODE),
+    digestSha256: req(NON_EMPTY, PRIVACY_CODE),
+    saltedTermHashes: req(listOf(NON_EMPTY), PRIVACY_CODE),
+    deterministicPatterns: req(listOf(NON_EMPTY), PRIVACY_CODE),
+    piiCategoryRules: req(listOf(NON_EMPTY), PRIVACY_CODE),
+  }), PRIVACY_CODE),
+  termSalt: opt(NON_EMPTY, PRIVACY_CODE),
+});
+
+interface CompiledPrivateHash {
+  readonly salt: string;
+  readonly targetHash: string;
+}
+type AdmittedOwnerPolicy = Admitted<"owner-policy", readonly CompiledPrivateHash[]>;
+
+function compileOwnerPolicy(raw: OwnerTablePolicy | undefined): AdmittedOwnerPolicy {
+  const defaultSalt = raw?.salt ?? "";
+  return Object.freeze((raw?.privateTermHashes ?? []).map((entry) => {
+    const parsed = typeof entry === "string"
+      ? parseTrackHashString(entry)!
+      : { salt: entry.salt, hash: entry.hash.toLowerCase() };
+    return Object.freeze({ salt: parsed.salt ?? defaultSalt, targetHash: parsed.hash });
+  })) as AdmittedOwnerPolicy;
+}
+
 // --- Track wire event framing, Track `SnapshotV1` types & serialization ---
 
 export interface TrackEventCore {
