@@ -3210,6 +3210,123 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     if (!rBadRawBytes.ok) {
       expect(diagSites(rBadRawBytes)).toEqual(["MM_DIGEST_MISMATCH@input.templateRef.record.pinnedRawBytes"]);
     }
+    const expEmptyTrackRes = (
+      envRef: TrackTemplateRef,
+      wroteToDisk: boolean,
+      excludedRecordIds: readonly string[] = [],
+    ) => {
+      const headObj = { streamLength: 0, lastContentHash: null };
+      const headBytes = `${jcs(headObj)}\n`;
+      const stateBytes = `${jcs({ streamLength: 0, state: { decisions: [], items: [] } })}\n`;
+      const fp = sha256(jcs({
+        templateRef: envRef, eventJournalSha256: sha256(""),
+        stateSnapshotSha256: sha256(stateBytes), head: headObj,
+      }));
+      const linkBytes = `${jcs({
+        schema: "engram.track-pr-link-fingerprint/v1", producer: "engram", acceptor: "track-control",
+        registryAuthority: "engram", contentMode: "both", templateRef: envRef,
+        eventJournalPath: ".track/events.jsonl", eventJournalSha256: sha256(""),
+        stateSnapshotPath: ".track/state.snapshot.json", stateSnapshotSchema: "track.state-snapshot/v1",
+        stateSnapshotSha256: sha256(stateBytes), headPath: ".track/head.json", head: headObj, linkFingerprint: fp,
+      })}\n`;
+      return {
+        ok: true, producer: "engram", acceptor: "track-control", registryAuthority: "engram", contentMode: "both",
+        templateRef: envRef, eventJournalPath: ".track/events.jsonl", eventJournalSha256: sha256(""),
+        stateSnapshotPath: ".track/state.snapshot.json", stateSnapshotSchema: "track.state-snapshot/v1",
+        stateSnapshotSha256: sha256(stateBytes), headPath: ".track/head.json", head: headObj,
+        linkSidecarPath: ".track/engram-link.json", linkFingerprint: fp, contentDigestSha256: sha256(linkBytes),
+        files: {
+          ".track/events.jsonl": "", ".track/head.json": headBytes,
+          ".track/state.snapshot.json": stateBytes, ".track/engram-link.json": linkBytes,
+        },
+        wroteToDisk, excludedRecordIds,
+      };
+    };
+
+    const rOkRawBytes = await serializeProjectPrSlice({
+      targetRootDir: dir,
+      registry: {
+        resolveTemplateVersion: async () => ({
+          ok: true, status: "found",
+          record: { templateEnvelope: ref, document: v1Doc, pinnedRawBytes: new Uint8Array([1, 2]) },
+        }),
+      } as unknown as LineageRegistryStore,
+      verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      prBranchName: "feat/m4", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA, mandateId: "m-m4",
+      templateRef: ref, records: [], writeToDisk: false,
+    });
+    expect(rOkRawBytes).toEqual(expEmptyTrackRes(ref, false));
+
+    // m-7 (T13, T14): integrity-mismatch code and forbidden record on ok:false registry answers.
+    const rIntMismatch = await serializeProjectPrSlice({
+      targetRootDir: dir,
+      registry: {
+        resolveTemplateVersion: async () => ({ ok: false, status: "refused-integrity-mismatch" }),
+      } as unknown as LineageRegistryStore,
+      verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      prBranchName: "feat/m4", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA, mandateId: "m-m4",
+      templateRef: ref, records: [], writeToDisk: false,
+    });
+    expect(rIntMismatch.ok).toBe(false);
+    if (!rIntMismatch.ok) expect(diagSites(rIntMismatch)).toEqual(["MM_DIGEST_MISMATCH@input.templateRef"]);
+
+    const rFailWithRec = await serializeProjectPrSlice({
+      targetRootDir: dir,
+      registry: {
+        resolveTemplateVersion: async () => ({
+          ok: false, status: "not-found", record: { templateEnvelope: ref, document: v1Doc },
+        }),
+      } as unknown as LineageRegistryStore,
+      verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      prBranchName: "feat/m4", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA, mandateId: "m-m4",
+      templateRef: ref, records: [], writeToDisk: false,
+    });
+    expect(rFailWithRec.ok).toBe(false);
+    if (!rFailWithRec.ok) expect(diagSites(rFailWithRec)).toEqual(["MM_DIGEST_MISMATCH@input.templateRef.record"]);
+
+    // m-7 (T15): projectionId naming a projection of the wrong kind is refused cleanly.
+    const wrongKindDoc = {
+      ...structuredClone(v1Doc),
+      file_projections: {
+        ...structuredClone(v1Doc.file_projections),
+        wrong_kind: structuredClone(h2aDoc.file_projections!.default_harness_overlay),
+      },
+    };
+    const rWrongKind = await serializeProjectPrSlice({
+      targetRootDir: dir,
+      registry: {
+        resolveTemplateVersion: async () => ({
+          ok: true, status: "found", record: { templateEnvelope: ref, document: wrongKindDoc },
+        }),
+      } as unknown as LineageRegistryStore,
+      verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      prBranchName: "feat/m4", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA, mandateId: "m-m4",
+      templateRef: ref, projectionId: "wrong_kind", records: [], writeToDisk: false,
+    });
+    expect(rWrongKind.ok).toBe(false);
+    if (!rWrongKind.ok) {
+      expect(diagSites(rWrongKind)).toEqual([
+        "MM_FILE_SHAPE_LINEAGE_FORBIDDEN@template.file_projections.wrong_kind.kind",
+      ]);
+    }
+
+    // m-7 (T12): ledger answer with ok:false is refused cleanly (not treated as a boolean flag).
+    const rLedOkFalseTrack = await serializeProjectPrSlice({
+      targetRootDir: dir, registry: store,
+      verdictLedger: {
+        getEffectiveTrackStatus: () => ({ ok: false, acceptedForProjection: true, authoritativeTrackVerdict: null }),
+      } as unknown as VerdictLedger,
+      tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/m4",
+      baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA, mandateId: "m-m4", templateRef: ref, writeToDisk: false,
+      records: [{
+        recordId: "r-t12", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "event", streamSeq: 1, event: portEv,
+      }],
+    });
+    expect(rLedOkFalseTrack.ok).toBe(false);
+    if (!rLedOkFalseTrack.ok) {
+      expect(diagSites(rLedOkFalseTrack)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@input.records[0].ok"]);
+    }
   });
 
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
