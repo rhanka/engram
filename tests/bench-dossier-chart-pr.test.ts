@@ -1261,3 +1261,103 @@ describe("BD-8 tree-18: barrel surface, 2x2 copy matrix and Check 6/8 defaults",
     ]);
   });
 });
+
+describe("BD-8 tree-19: negatives on every viewport key, input field and non-zero record index", () => {
+  it("refuses every viewport key, nested input field and non-zero records[1] mismatch symmetrically", () => {
+    for (const bad of [",1,0,1", "0, ,0,1", "0,1, ,1", "0,1,0,", "NaN,1,0,1", "0,NaN,0,1", "0,1,Infinity,1",
+      "0,1,0,-Infinity"]) {
+      expect(catchCode(() => parsePrecisionRecallViewport(bad)))
+        .toEqual(["PrecisionRecallChartError", "BAD_VIEWPORT", "$.viewport"]);
+    }
+    const validVp = { rMin: 0, rMax: 1, pMin: 0, pMax: 1 };
+    for (const key of ["rMin", "rMax", "pMin", "pMax"] as const) {
+      const missing = { ...validVp };
+      delete (missing as Record<string, unknown>)[key];
+      expect(catchCode(() => parsePrecisionRecallViewport(missing)))
+        .toEqual(["BenchResultsValidationError", "MISSING_KEY", `$.viewport.${key}`]);
+      for (const badVal of [undefined, null, "unknown"]) {
+        expect(catchCode(() => parsePrecisionRecallViewport({ ...validVp, [key]: badVal })))
+          .toEqual(["BenchResultsValidationError", "WRONG_TYPE", `$.viewport.${key}`]);
+      }
+      for (const nonFin of [Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(catchCode(() => parsePrecisionRecallViewport({ ...validVp, [key]: nonFin })))
+          .toEqual(["BenchResultsValidationError", "NON_FINITE", `$.viewport.${key}`]);
+      }
+      for (const oob of [-0.021, 1.021]) {
+        expect(catchCode(() => parsePrecisionRecallViewport({ ...validVp, [key]: oob })))
+          .toEqual(["PrecisionRecallChartError", "VIEWPORT_RANGE", `$.viewport.${key}`]);
+      }
+    }
+    for (const [strVp, code, path] of [
+      ["-0.021,1,0,1", "VIEWPORT_RANGE", "$.viewport.rMin"],
+      ["0,1.021,0,1", "VIEWPORT_RANGE", "$.viewport.rMax"],
+      ["0.5,0.5,0,1", "VIEWPORT_ORDER", "$.viewport.rMin"],
+      ["0,1,0.5,0.5", "VIEWPORT_ORDER", "$.viewport.pMin"],
+    ] as const) {
+      expect(catchCode(() => parsePrecisionRecallViewport(strVp))).toEqual(["PrecisionRecallChartError", code, path]);
+    }
+    const baseIn = { results: makePrResults(), field: "office.city" };
+    for (const [bad, exp] of [
+      [{ ...baseIn, results: makePrResults([makePrRecord()], { partition: "unknown" as never }) },
+        ["BenchResultsValidationError", "BAD_ENUM", "$.corpus.partition"]],
+      [{ ...baseIn, results: makePrResults([makePrRecord(), {
+        ...makePrRecord(), unweighted: { ...makePrRecord().unweighted, precision: "unknown" as never },
+      }]) },
+        ["BenchResultsValidationError", "WRONG_TYPE", "$.records[1].unweighted.precision"]],
+      [{ ...baseIn, results: makePrResults([makePrRecord(), { ...makePrRecord(), precision: "unknown" as never }]) },
+        ["BenchResultsValidationError", "WRONG_TYPE", "$.records[1].precision"]],
+      [{ ...baseIn, viewport: { rMin: 0, rMax: "unknown", pMin: 0, pMax: 1 } as never },
+        ["BenchResultsValidationError", "WRONG_TYPE", "$.viewport.rMax"]],
+      [{ ...baseIn, viewport: { rMin: 0, rMax: 1, pMin: "unknown", pMax: 1 } as never },
+        ["BenchResultsValidationError", "WRONG_TYPE", "$.viewport.pMin"]],
+      [{ ...baseIn, field: 123 as never }, ["SvgPrimitiveError", "EMPTY_STRING", "$.field"]],
+      [{ ...baseIn, fontSize: Number.POSITIVE_INFINITY }, ["SvgPrimitiveError", "BAD_NUMBER", "$.fontSize"]],
+    ] as const) {
+      expect(catchCode(() => parsePrecisionRecallInput(bad as never))).toEqual(exp);
+    }
+    expect(catchCode(() => extractFieldRecords(makePrResults(), "unknown")))
+      .toEqual(["PrecisionRecallChartError", "UNKNOWN_FIELD", "$.field"]);
+    const zeroRec = makePrRecord({ armId: "zero", precision: 0, recall: 0, f1: 0 });
+    const zeroOut = extractFieldRecords(makePrResults([zeroRec]), "office.city");
+    expect([zeroOut.numericArms, zeroOut.nullMetricArms]).toEqual([[zeroRec], []]);
+    const okW = makeEstRecord({ armId: "arm-ok" }, true);
+    const badW = makeEstRecord({ armId: "arm-bad" }, true);
+    for (const [patch, path] of [
+      [{ weighted: null }, "$.records[1].weighted"],
+      [{ precision: 0.5 }, "$.records[1].precision"],
+      [{ recall: 0.4 }, "$.records[1].recall"],
+      [{ f1: 0.1 }, "$.records[1].f1"],
+      [{ weighted: { ...badW.weighted!, f1: 0 }, f1: null }, "$.records[1].f1"],
+      [{ weighted: { ...badW.weighted!, f1: null }, f1: 0 }, "$.records[1].f1"],
+      [{ precisionInterval: UNWEIGHTED_IV }, "$.records[1].precisionInterval.estimator"],
+      [{ recallInterval: UNWEIGHTED_IV }, "$.records[1].recallInterval.estimator"],
+      [{ precisionInterval: { ...WEIGHTED_IV, method: "wilson_95_unweighted" } }, "$.records[1].precisionInterval"],
+      [{ precisionInterval: { ...WEIGHTED_IV, clustering: "independent_site" } }, "$.records[1].precisionInterval"],
+      [{ precisionInterval: { ...WEIGHTED_IV, valid: false } }, "$.records[1].precisionInterval"],
+      [{ precisionInterval: { ...WEIGHTED_IV, low: 0.1 } }, "$.records[1].precisionInterval"],
+      [{ recallInterval: { ...WEIGHTED_IV, high: 0.9 } }, "$.records[1].recallInterval"],
+    ] as [Partial<BenchResultRecord>, string][]) {
+      expect(catchCode(() => extractFieldRecords(
+        makePrResults([okW, { ...badW, ...patch }], { primaryEstimator: "weighted" }), "office.city",
+      ))).toEqual(["PrecisionRecallChartError", "ESTIMATOR_MISMATCH", path]);
+    }
+    const okU = makePrRecord({ armId: "arm-ok" });
+    const badU = makePrRecord({ armId: "arm-bad" });
+    for (const [patch, path] of [
+      [{ precision: 0.51 }, "$.records[1].precision"],
+      [{ recall: 0.41 }, "$.records[1].recall"],
+      [{ f1: 0.99 }, "$.records[1].f1"],
+      [{ unweighted: { ...badU.unweighted, f1: 0 }, f1: null }, "$.records[1].f1"],
+      [{ unweighted: { ...badU.unweighted, f1: null }, f1: 0 }, "$.records[1].f1"],
+      [{ precisionInterval: WEIGHTED_IV }, "$.records[1].precisionInterval.estimator"],
+      [{ recallInterval: WEIGHTED_IV }, "$.records[1].recallInterval.estimator"],
+      [{ precisionInterval: { ...UNWEIGHTED_IV, method: "design_bootstrap_95" } }, "$.records[1].precisionInterval"],
+      [{ precisionInterval: { ...UNWEIGHTED_IV, low: 0.1 } }, "$.records[1].precisionInterval"],
+      [{ recallInterval: { ...UNWEIGHTED_IV, high: 0.9 } }, "$.records[1].recallInterval"],
+    ] as [Partial<BenchResultRecord>, string][]) {
+      expect(catchCode(() => extractFieldRecords(
+        makePrResults([okU, { ...badU, ...patch }]), "office.city",
+      ))).toEqual(["PrecisionRecallChartError", "ESTIMATOR_MISMATCH", path]);
+    }
+  });
+});
