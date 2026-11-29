@@ -764,3 +764,42 @@ export function createVerdictLedger(options: unknown): VerdictLedger {
       ),
   });
 }
+
+/** Compile-time proof that no internal ledger function accepts an unbranded caller value. Never called. */
+function brandsAreRequired(
+  state: LedgerState,
+  raw: {
+    readonly verdict: SettledControlVerdict;
+    readonly replay: SettledReplay;
+    readonly query: ReplayVerdictQuery;
+    readonly targetId: string;
+    readonly data: PlainRecord;
+    readonly clock: LineageRegistryClock;
+    readonly instant: { readonly iso: string; readonly ms: number };
+  },
+  admitted: {
+    readonly verdict: AdmittedVerdict;
+    readonly replay: AdmittedReplay;
+    readonly instant: Instant;
+  },
+): void {
+  // @ts-expect-error unbranded control verdict cannot be stored
+  storeControlVerdict(state, raw.verdict, admitted.instant);
+  // @ts-expect-error unbranded instant cannot timestamp a control verdict
+  storeControlVerdict(state, admitted.verdict, raw.instant);
+  // @ts-expect-error unbranded target id cannot resolve effective Track status
+  resolveEffectiveStatus(state, raw.targetId);
+  // @ts-expect-error unbranded replay verdict cannot be stored
+  storeReplayVerdict(state, raw.replay, admitted.instant);
+  // @ts-expect-error unbranded instant cannot timestamp a replay verdict
+  storeReplayVerdict(state, admitted.replay, raw.instant);
+  // @ts-expect-error unbranded replay query cannot look up a replay verdict
+  lookupReplayVerdict(state, raw.query);
+  // @ts-expect-error unbranded clock cannot be read via readNow
+  readNow(raw.clock);
+  // @ts-expect-error unbranded plain record cannot enter admitData
+  admitData(REPLAY_QUERY_SPEC, raw.data, "query", SYNTAX);
+  // @ts-expect-error Instant brand cannot be forged from a plain object
+  const forgedInstant: Instant = raw.instant;
+  void forgedInstant;
+}
