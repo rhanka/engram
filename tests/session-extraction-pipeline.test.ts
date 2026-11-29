@@ -1,6 +1,17 @@
+import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { expect, it } from "vitest";
 import { projectTrackReview } from "../src/extraction-batch.js";
-import { EXTRACTION_SEMANTICS_VERSION } from "../src/extraction-batch.js";
+import { createLineageRegistryStore } from "../src/lineage-registry/store.js";
+import { bundleProfile } from "../src/profile-bundle.js";
+import { canonicalBytes } from "../src/ontology-guardian/canonical.js";
+import { fromInternalDigest } from "../src/ontology-guardian/digests.js";
+import { EXTRACTION_SEMANTICS_VERSION, type SessionExtractionSliceInput } from "../src/extraction-batch.js";
+import {
+  type ExtractedCandidateItem,
+  type ExtractionBackendKind,
+  type SessionExtractionProposalBatch,
+} from "../src/session-front-contracts.js";
+import type { MetamodelTemplateDocument } from "../src/metamodel/types.js";
 
 it("pins the extraction semantics version", () => {
   expect(EXTRACTION_SEMANTICS_VERSION).toBe("engram-extraction-semantics/1");
@@ -152,3 +163,139 @@ const template = {
     },
   },
 } as const;
+const full = bundleProfile(canonicalBytes(template), {});
+if (!full.ok) throw Error(JSON.stringify(full));
+const pin = {
+  lineage: "track",
+  templateId: "work",
+  templateVersion: "1.0.0",
+  templateDigestSha256: fromInternalDigest(full.bundle.profileHash),
+} as const;
+const active = {
+  domain: "project",
+  templateRef: pin,
+  profileBundleJson: canonicalBytes(full.bundle),
+} as const;
+
+async function registerTemplate(
+  lineage: "track" | "h2a" = "track",
+  document: MetamodelTemplateDocument = template,
+) {
+  const key = createPrivateKey({
+    key: Buffer.from("302e020100300506032b657004220420" + "12".repeat(32), "hex"),
+    format: "der",
+    type: "pkcs8",
+  });
+  const publicKeyPem = createPublicKey(key).export({
+    format: "pem",
+    type: "spki",
+  });
+  const registry = createLineageRegistryStore({
+    clock: { now: () => instant },
+    trustRoot: { resolvePublicKey: () => ({ publicKeyPem }) },
+  });
+  const unsigned = {
+    protocol: "sentropic.h2a",
+    version: "0.1",
+    id: "mandate-event",
+    type: "event",
+    artifactKind: "MANDATE",
+    createdAt: instant,
+    actor: {
+      instance: "issuer",
+      role: "PRINCIPAL",
+      scope: "workspace",
+    },
+    body: {
+      kind: "MANDATE",
+      id: "mandate",
+      instance: "publisher",
+      role: "AGENTS",
+      scope: "workspace",
+      rights: ["engram:register-template:" + lineage],
+    },
+  };
+  const signature = sign(null, Buffer.from(canonicalBytes(unsigned)), key).toString("base64");
+  const result = await registry.registerTemplateVersion({
+    template: {
+      ...document,
+      lineage,
+    },
+    callerProvider: "sentropic." + lineage,
+    originTxId: "tx-1",
+    provenance: {
+      sourceRepo: "track",
+      sourcePath: "track.ontology.yaml",
+      sourceRevision: "rev-1",
+    },
+    wireEnvelope: {
+      ...unsigned,
+      signatures: [
+        {
+          by: "issuer-key",
+          alg: "ed25519",
+          value: signature,
+        },
+      ],
+    },
+  });
+  if (result.status !== "accepted") throw Error(JSON.stringify(result));
+  return registry;
+}
+
+const rawEvents = ["a", "b", "c", "d"].map((id) => ({
+  eventRecordId: id,
+  citation: {
+    citation_id: id,
+    source_ref: id,
+    locator: {
+      scheme: "session-db",
+      value: "entry-" + id,
+    },
+    content_digest: `sha256:${id.repeat(64)}` as const,
+  },
+}));
+const slice: SessionExtractionSliceInput = {
+  ...session,
+  rawEvents,
+  activeTemplateBundles: [active],
+  d6ContentAuthorized: false,
+};
+const item: ExtractedCandidateItem = {
+  localCandidateKey: "first",
+  domain: "project",
+  templateRef: pin,
+  candidateEntityTypeId: "item",
+  attributes: { title: "first" },
+  validTime: { t: 1 },
+  sourceEventRecordIds: ["b", "a"],
+  candidateRelations: [],
+  citations: [],
+};
+function batchFor(kind: ExtractionBackendKind): SessionExtractionProposalBatch {
+  return {
+    ...session,
+    schemaVersion: "engram.session-extraction/v1",
+    idempotencyKey: "extraction-session-" + kind,
+    purposeRef: "memory.capture.session/v1",
+    retention: { derivative_rule: "retain" },
+    authorization: { credential: "capture-grant" },
+    deadlineAt: "2025-01-16T12:00:00.000Z",
+    extractor: {
+      kind,
+      modelOrAdapterId: "adapter",
+      llmMeshAttemptRef: "attempt-" + kind,
+      extractionSemanticsVersion: "engram-extraction-semantics/1",
+    },
+    sourceEventRecordIds: ["a", "b", "c", "d"],
+    candidates: [
+      item,
+      {
+        ...item,
+        localCandidateKey: "private",
+        attributes: { title: "private" },
+        sourceEventRecordIds: ["c"],
+      },
+    ],
+  };
+}
