@@ -10,6 +10,9 @@ import { computePrecisionRecallBounds, extractFieldRecords } from "../src/bench-
 import { parsePrecisionRecallInput, parsePrecisionRecallViewport } from "../src/bench-dossier/chart-pr-input.js";
 import { buildIsoF1Curves, clipCurveSamples, createPrCoordinateMappers } from "../src/bench-dossier/chart-pr-iso.js";
 import { buildPrTicks, renderEffortSeries, renderPrAxesAndIso } from "../src/bench-dossier/chart-pr-axes.js";
+import {
+  collectProviderSwatches, collectShapeAndStateSwatches, wrapLegendLine,
+} from "../src/bench-dossier/chart-pr-swatches.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
   try { fn(); } catch (err) {
@@ -426,5 +429,56 @@ describe("BD-8 tree-07: widened renderPrAxesAndIso, XML escaping and effort seri
       + ' opacity="0.8"/><path d="M100 400 L150 350" fill="none" stroke="#FF9DA7" stroke-width="1.3"'
       + ' stroke-dasharray="4 2" opacity="0.8"/>',
     );
+  });
+});
+
+describe("BD-8 tree-08..09: legend swatches, exact-width wrapping and EN/FR .draw() SVGs", () => {
+  it("wraps lines on exact > boundary and produces exact provider/shape/state .draw() SVGs", () => {
+    expect(wrapLegendLine("one two three four five", 90)).toEqual(["one two three", "four five"]);
+    expect(wrapLegendLine("one two three four five", 55)).toEqual(["one two", "three", "four", "five"]);
+    expect(wrapLegendLine("a b", 20.56)).toEqual(["a b"]);
+    expect(wrapLegendLine("a b", 20.55)).toEqual(["a", "b"]);
+    expect(wrapLegendLine("a b", 20.56, 14)).toEqual(["a", "b"]);
+    expect(wrapLegendLine("   ", 90)).toEqual([]);
+    const a = makePrRecord({ armId: "a1", provider: " OpenAI ", model: "gpt-6-astra", modelLabel: "Astra" });
+    const g = makePrRecord({ armId: "g1", provider: "Google", model: "gemini-4-argon", modelLabel: "Argon" });
+    const ant = makePrRecord({ armId: "an1", provider: "Anthropic", model: "claude-opus-5", modelLabel: "Opus" });
+    const c = makePrRecord({
+      armId: "c1", provider: "Cascades", model: "cp", modelLabel: "CP", isCascade: true,
+      incomplete: true, isHighlighted: true,
+    });
+    expect(collectProviderSwatches([c, a, g]).map((it) => [it.label, it.draw(80, 900)])).toEqual([
+      ["Google", '<circle cx="85" cy="896" r="5" fill="var(--st-semantic-data-category5, #59A14F)"'
+        + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/>'],
+      ["OpenAI", '<circle cx="85" cy="896" r="5" fill="var(--st-semantic-data-category1, #4E79A7)"'
+        + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/>'],
+      ["Cascades", '<circle cx="85" cy="896" r="5" fill="var(--st-semantic-feedback-error, #dc2626)"'
+        + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/>'],
+    ]);
+    const plotted = [
+      { record: a, recall: 0.4, precision: 0.5, f1: 0.44, x: 300, y: 300,
+        color: "#4E79A7", shape: "circle" as const, state: "api_filled" as const, effort: "low" as const },
+      { record: ant, recall: 0.45, precision: 0.55, f1: 0.49, x: 350, y: 250,
+        color: "#F28E2B", shape: "circle" as const, state: "api_filled" as const, effort: "low" as const },
+      { record: c, recall: 0.5, precision: 0.6, f1: 0.55, x: 400, y: 200,
+        color: "#dc2626", shape: "star" as const, state: "incomplete_hollow_dashed" as const,
+        effort: "cascade" as const },
+    ];
+    expect(collectShapeAndStateSwatches(plotted, true, 3, "en").map((it) => [it.label, it.draw(80, 900)])).toEqual([
+      ["circle: claude-opus-5, gpt-6-astra", '<circle cx="85" cy="896" r="4.5"'
+        + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+        + ' stroke-width="1"/>'],
+      ["star: Cascade", '<polygon points="85,889.25 86.79,893.54 91.42,893.91 87.89,896.94 88.97,901.46 85,899.04'
+        + ' 81.03,901.46 82.11,896.94 78.58,893.91 83.21,893.54" fill="var(--st-semantic-text-secondary, #475569)"'
+        + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/>'],
+      ["Incomplete", '<circle cx="85" cy="896" r="4.5" fill="var(--st-semantic-surface-default, #ffffff)"'
+        + ' stroke="var(--st-semantic-text-secondary, #475569)" stroke-width="1.9" stroke-dasharray="3.5 2"/>'],
+      ["Highlighted", '<circle cx="85" cy="896" r="4.5" fill="var(--st-semantic-text-secondary, #475569)"'
+        + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="2.4"/>'],
+      ["Effort progression", '<path d="M80 896 L92 896" fill="none"'
+        + ' stroke="var(--st-semantic-text-secondary, #475569)" stroke-width="1.3" stroke-dasharray="4 2"/>'],
+      ["Iso-F1 (0.1-0.9)", '<path d="M80 896 L92 896" fill="none"'
+        + ' stroke="var(--st-semantic-text-muted, #64748b)" stroke-width="1" stroke-dasharray="4 3"/>'],
+    ]);
   });
 });
