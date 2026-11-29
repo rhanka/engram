@@ -2222,3 +2222,114 @@ describe("BD-9 tree-24: orchestrator Case E fractional totalWidth fmtSvgNum roun
     });
   });
 });
+
+describe("BD-9 tree-25: barrel domain ticks, EQ-3 copy, C-B30, MINOR 3 and C-I02", () => {
+  it("pins barrel buildLogCostTicks boundaries and barrel buildCostCopy EQ-3 domain", async () => {
+    const barrel = await import("../src/bench-dossier/chart-cost.js");
+    expect(barrel.buildLogCostTicks(-3.5, -2)).toEqual([
+      { value: 0.0005, logValue: -3.3010299956639813, label: "0.0005" },
+      { value: 0.001, logValue: -3, label: "0.001" },
+      { value: 0.002, logValue: -2.6989700043360187, label: "0.002" },
+      { value: 0.005, logValue: -2.3010299956639813, label: "0.005" },
+      { value: 0.01, logValue: -2, label: "0.01" },
+    ]);
+    expect(barrel.buildLogCostTicks(-1.5, -5e-13)).toEqual([
+      { value: 0.05, logValue: -1.3010299956639813, label: "0.05" },
+      { value: 0.1, logValue: -1, label: "0.1" },
+      { value: 0.2, logValue: -0.6989700043360187, label: "0.2" },
+      { value: 0.5, logValue: -0.3010299956639812, label: "0.5" },
+      { value: 1, logValue: 0, label: "1" },
+    ]);
+    expect(barrel.buildLogCostTicks(Math.log10(0.02) + 5e-13, -1)).toEqual([
+      { value: 0.02, logValue: -1.6989700043360187, label: "0.02" },
+      { value: 0.05, logValue: -1.3010299956639813, label: "0.05" },
+      { value: 0.1, logValue: -1, label: "0.1" },
+    ]);
+    expect(barrel.buildLogCostTicks(-1.5, 0.5)).toEqual([
+      { value: 0.05, logValue: -1.3010299956639813, label: "0.05" },
+      { value: 0.1, logValue: -1, label: "0.1" },
+      { value: 0.2, logValue: -0.6989700043360187, label: "0.2" },
+      { value: 0.5, logValue: -0.3010299956639812, label: "0.5" },
+      { value: 1, logValue: 0, label: "1" },
+      { value: 2, logValue: 0.3010299956639812, label: "2" },
+    ]);
+    expect([
+      barrel.buildLogCostTicks(Math.log10(0.02) + 2e-12, -1),
+      barrel.buildLogCostTicks(-1.5, -2e-12),
+      barrel.buildLogCostTicks(0, 0),
+      barrel.buildLogCostTicks(1, -1),
+    ]).toEqual([
+      [{ value: 0.05, logValue: -1.3010299956639813, label: "0.05" }, { value: 0.1, logValue: -1, label: "0.1" }],
+      [
+        { value: 0.05, logValue: -1.3010299956639813, label: "0.05" },
+        { value: 0.1, logValue: -1, label: "0.1" },
+        { value: 0.2, logValue: -0.6989700043360187, label: "0.2" },
+        { value: 0.5, logValue: -0.3010299956639812, label: "0.5" },
+      ],
+      [{ value: 1, logValue: 0, label: "1" }],
+      [],
+    ]);
+    expect(barrel.buildCostCopy({
+      fieldDisplay: "office city", estimator: "unweighted", partition: "eval", campaignId: "c1", currency: "CAD",
+      costBasisLabel: "extracted_packet", customTitle: "", language: "en",
+      plottedCount: 1, nullCount: 2, zeroCashCount: 3, missingSourceCount: 4,
+    })).toEqual({
+      estimatorLabel: "Unweighted sample", partitionTag: "eval", title: "",
+      subtitle: "Unweighted sample · eval · c1 · CAD",
+      xTitle: "Cost per extracted startup packet, CAD (log scale)", yTitle: "F1 (Unweighted sample · eval)",
+      description: " (Unweighted sample, eval, CAD): 1 plotted, 2 null F1, 3 0-cash, 4 missing source.",
+    });
+    expect(barrel.buildCostCopy({
+      fieldDisplay: "ville", estimator: "weighted", partition: "sealed", goldenLabel: "", campaignId: "c2",
+      currency: "USD", costBasisLabel: "supplied_id", customTitle: "   ", language: "fr",
+      plottedCount: 0, nullCount: 0, zeroCashCount: 1, missingSourceCount: 0,
+    })).toEqual({
+      estimatorLabel: "Pondéré Horvitz–Thompson", partitionTag: "sealed", title: "   ",
+      subtitle: "Pondéré Horvitz–Thompson · sealed · c2 · USD",
+      xTitle: "Coût par identifiant fourni, USD (échelle log)", yTitle: "F1 (Pondéré Horvitz–Thompson · sealed)",
+      description:
+        "    (Pondéré Horvitz–Thompson, sealed, USD) : 0 tracés, 0 F1 nul, 1 à coût nul, 0 source manquante.",
+    });
+  });
+
+  it("excludes null-F1 0-cash/unknown arms (C-B30), classifies measured 0-seat as 0-cash and trims field", () => {
+    const nilPos = makeCostRecord({
+      armId: "np", provider: "Anthropic", model: "claude-opus-5", modelLabel: "NP", effort: "high", f1: null,
+    }, { apiEquivalentPerItem: 0.05 });
+    const nilZeroApi = makeCostRecord({
+      armId: "nz", provider: "Google", model: "gemini-4-argon", modelLabel: "NZ", effort: "medium", f1: null,
+    }, { apiEquivalentTotal: 0, apiEquivalentPerItem: 0 });
+    const nilZeroSeat = makeCostRecord({
+      armId: "ns", provider: "Meta", model: "muse-spark-1.3", modelLabel: "NS", effort: "xhigh", f1: null,
+    }, {
+      apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "unpriced-mission",
+      seatStatus: "measured", seatMethod: "weekly_burn_delta", seatUnknownReason: null,
+      seatCostPerItem: 0, seatSharePerItem: 0,
+    });
+    const nilMiss = makeCostRecord({
+      armId: "nm", provider: "Mistral", model: "mistral-small-2603", modelLabel: "NM", effort: "max", f1: null,
+    }, { apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "missing-usage" });
+    const measuredZeroSeat = makeCostRecord({
+      armId: "zs", provider: "Cohere", model: "command-a", modelLabel: "ZS", effort: "minimal", f1: 0.42,
+    }, {
+      apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "unpriced-mission",
+      seatStatus: "measured", seatMethod: "weekly_burn_delta", seatUnknownReason: null,
+      seatCostPerItem: 0, seatSharePerItem: 0,
+    });
+    const missUnk = makeCostRecord({
+      armId: "mu", provider: "Zhipu", model: "zai-glm-5-3", modelLabel: "MU", effort: "off", f1: 0.38,
+    }, { apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "missing-usage" });
+    const recs = [nilPos, nilZeroApi, nilZeroSeat, nilMiss, measuredZeroSeat, missUnk];
+    expect(extractCostFieldRecords(makeCostResults(recs), "office.city")).toEqual({
+      primaryRecords: recs, plottableArms: [], nullMetricArms: [nilPos, nilZeroApi, nilZeroSeat, nilMiss],
+      zeroCashArms: [measuredZeroSeat], missingSourceArms: [missUnk],
+    });
+    const trimmed = parseF1CostInput({
+      results: makeCostResults([makeCostRecord({ f1: 0.65 }, { apiEquivalentPerItem: 0.02 })]),
+      field: "  office.city  ",
+    });
+    expect([trimmed.field, trimmed.plottableArms.length, trimmed.bounds]).toEqual([
+      "office.city", 1, { logXMin: -2.15, logXMax: -0.85, yMin: 0.62, yMax: 0.68, hasPositiveCosts: true },
+    ]);
+  });
+});
