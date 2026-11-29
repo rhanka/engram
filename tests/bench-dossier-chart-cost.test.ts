@@ -1728,3 +1728,148 @@ describe("BD-9 tree-20: Case D 4-way tie and greedy vs column labels 0..6", () =
     expect(scene.labelResult.labels.slice(0, 7)).toEqual(EXP_D_LABELS_P1);
   });
 });
+
+const EXP_D_LABELS = {
+  labels: [
+    ...EXP_D_LABELS_P1,
+    {
+      clusterIndex: 7, x: 297.73695511558117, y: 493.40909090909093,
+      color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+      displayText: "D6",
+      parts: [{ text: "D6", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "column",
+      box: { x1: 1426, y1: 494.5, x2: 1559.15, y2: 603.5 }, textX: 1428, textY: 585.75, distance: null,
+      angleIndex: null, leader: null,
+      columnPolyline: [[297.73695511558117, 493.40909090909093], [1414, 549], [1424, 549]],
+      svg: '<polyline points="297.74,493.41 1414,549 1424,549" fill="none" stroke="var(--st-semantic-text-muted, #6'
+        + '4748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="585.75" font-size="105" font-weight="400" te'
+        + 'xt-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">D6</text>',
+    },
+    {
+      clusterIndex: 8, x: 301.55659065068255, y: 479.3636363636364,
+      color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+      displayText: "D7",
+      parts: [{ text: "D7", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "column",
+      box: { x1: 1426, y1: 58.5, x2: 1559.15, y2: 167.5 }, textX: 1428, textY: 149.75, distance: null,
+      angleIndex: null, leader: null,
+      columnPolyline: [[301.55659065068255, 479.3636363636364], [1414, 113], [1424, 113]],
+      svg: '<polyline points="301.56,479.36 1414,113 1424,113" fill="none" stroke="var(--st-semantic-text-muted, #6'
+        + '4748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="149.75" font-size="105" font-weight="400" te'
+        + 'xt-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">D7</text>',
+    },
+    {
+      clusterIndex: 9, x: 305.3437182551993, y: 493.40909090909093,
+      color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+      displayText: "D8",
+      parts: [{ text: "D8", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "column",
+      box: { x1: 1426, y1: 603.5, x2: 1559.15, y2: 712.5 }, textX: 1428, textY: 694.75, distance: null,
+      angleIndex: null, leader: null,
+      columnPolyline: [[305.3437182551993, 493.40909090909093], [1414, 658], [1424, 658]],
+      svg: '<polyline points="305.34,493.41 1414,658 1424,658" fill="none" stroke="var(--st-semantic-text-muted, #6'
+        + '4748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="694.75" font-size="105" font-weight="400" te'
+        + 'xt-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">D8</text>',
+    },
+    {
+      clusterIndex: 10, x: 309.09888659603916, y: 479.3636363636364,
+      color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+      displayText: "D9",
+      parts: [{ text: "D9", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "column",
+      box: { x1: 1426, y1: 167.5, x2: 1559.15, y2: 276.5 }, textX: 1428, textY: 258.75, distance: null,
+      angleIndex: null, leader: null,
+      columnPolyline: [[309.09888659603916, 479.3636363636364], [1414, 222], [1424, 222]],
+      svg: '<polyline points="309.1,479.36 1414,222 1424,222" fill="none" stroke="var(--st-semantic-text-muted, #64'
+        + '748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="258.75" font-size="105" font-weight="400" tex'
+        + 't-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">D9</text>',
+    },
+    {
+      clusterIndex: 11, x: 312.8226305657202, y: 493.40909090909093,
+      color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+      displayText: "D10",
+      parts: [{ text: "D10", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "column",
+      box: { x1: 1426, y1: 712.5, x2: 1590.65, y2: 821.5 }, textX: 1428, textY: 803.75, distance: null,
+      angleIndex: null, leader: null,
+      columnPolyline: [[312.8226305657202, 493.40909090909093], [1414, 767], [1424, 767]],
+      svg: '<polyline points="312.82,493.41 1414,767 1424,767" fill="none" stroke="var(--st-semantic-text-muted, #6'
+        + '4748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="803.75" font-size="105" font-weight="400" te'
+        + 'xt-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">D10</text>',
+    },
+    {
+      clusterIndex: 12, x: 316.51547173962416, y: 479.3636363636364,
+      color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+      displayText: "D11",
+      parts: [{ text: "D11", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "column",
+      box: { x1: 1426, y1: 276.5, x2: 1562.3, y2: 385.5 }, textX: 1428, textY: 367.75, distance: null,
+      angleIndex: null, leader: null,
+      columnPolyline: [[316.51547173962416, 479.3636363636364], [1414, 331], [1424, 331]],
+      svg: '<polyline points="316.52,479.36 1414,331 1424,331" fill="none" stroke="var(--st-semantic-text-muted, #6'
+        + '4748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="367.75" font-size="105" font-weight="400" te'
+        + 'xt-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">D11</text>',
+    },
+  ],
+  tieFootnotes: [
+    {
+      id: 1, tag: "#1", names: ["T0", "T1", "T2", "T3"],
+      items: [
+        { text: "T0", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false },
+        { text: "T1", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false },
+        { text: "T2", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false },
+        { text: "T3", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false },
+      ],
+      text: "#1: T0 / T1 / T2 / T3",
+    },
+  ],
+  plotHeight: 927, rightMargin: 1235.3000000000002, columnX: 1428, totalWidth: 2645.3,
+  fallbackCount: 8, labelOverlaps: 0, markerOverlaps: 0,
+  svg: '<polyline points="231.69,563.64 1414,876 1424,876" fill="none" stroke="var(--st-semantic-text-muted, #64748'
+    + 'b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="912.75" font-size="105" font-weight="400" text-ancho'
+    + 'r="start"><tspan fill="var(--st-semantic-data-category1, #4E79A7)">T0</tspan><tspan fill="var(--st-semantic-'
+    + 'text-secondary, #475569)"> / </tspan><tspan fill="var(--st-semantic-data-category1, #4E79A7)">T1</tspan><tsp'
+    + 'an fill="var(--st-semantic-text-secondary, #475569)"> (+2 tied, see #1)</tspan></text><path d="M268.21 488.7'
+    + '7 L264.58 485.91" fill="none" stroke="var(--st-semantic-data-category5, #59A14F)" stroke-width="1"/><text x='
+    + '"125.68" y="470.16" font-size="105" font-weight="700" text-anchor="start" fill="var(--st-semantic-data-categ'
+    + 'ory5, #59A14F)">D0</text><path d="M281.53 472.68 L286.63 462.64" fill="none" stroke="var(--st-semantic-data-'
+    + 'category1, #4E79A7)" stroke-width="1"/><text x="288.63" y="446.89" font-size="105" font-weight="400" text-an'
+    + 'chor="start" fill="var(--st-semantic-data-category1, #4E79A7)">D1</text><path d="M285.52 500.09 L290.62 510.'
+    + '13" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7)" stroke-width="1"/><text x="292.62" y="59'
+    + '9.38" font-size="105" font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)'
+    + '">D2</text><path d="M279.66 483.25 L213.33 523.36" fill="none" stroke="var(--st-semantic-data-category1, #4E'
+    + '79A7)" stroke-width="1"/><text x="82.18" y="612.61" font-size="105" font-weight="400" text-anchor="start" fi'
+    + 'll="var(--st-semantic-data-category1, #4E79A7)">D3</text><polyline points="290,493.41 1414,440 1424,440" fil'
+    + 'l="none" stroke="var(--st-semantic-text-muted, #64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y='
+    + '"476.75" font-size="105" font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category1, #4E79'
+    + 'A7)">D4</text><path d="M301.38 479.36 L392.41 479.36" fill="none" stroke="var(--st-semantic-data-category1, '
+    + '#4E79A7)" stroke-width="1"/><text x="394.41" y="489.71" font-size="105" font-weight="400" text-anchor="start'
+    + '" fill="var(--st-semantic-data-category1, #4E79A7)">D5</text><polyline points="297.74,493.41 1414,549 1424,5'
+    + '49" fill="none" stroke="var(--st-semantic-text-muted, #64748b)" stroke-width="0.8" opacity="0.7"/><text x="1'
+    + '428" y="585.75" font-size="105" font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category1'
+    + ', #4E79A7)">D6</text><polyline points="301.56,479.36 1414,113 1424,113" fill="none" stroke="var(--st-semanti'
+    + 'c-text-muted, #64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="149.75" font-size="105" font-wei'
+    + 'ght="400" text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">D7</text><polyline points="3'
+    + '05.34,493.41 1414,658 1424,658" fill="none" stroke="var(--st-semantic-text-muted, #64748b)" stroke-width="0.'
+    + '8" opacity="0.7"/><text x="1428" y="694.75" font-size="105" font-weight="400" text-anchor="start" fill="var('
+    + '--st-semantic-data-category1, #4E79A7)">D8</text><polyline points="309.1,479.36 1414,222 1424,222" fill="non'
+    + 'e" stroke="var(--st-semantic-text-muted, #64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="258.7'
+    + '5" font-size="105" font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">D'
+    + '9</text><polyline points="312.82,493.41 1414,767 1424,767" fill="none" stroke="var(--st-semantic-text-muted,'
+    + ' #64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="803.75" font-size="105" font-weight="400" tex'
+    + 't-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">D10</text><polyline points="316.52,479.36'
+    + ' 1414,331 1424,331" fill="none" stroke="var(--st-semantic-text-muted, #64748b)" stroke-width="0.8" opacity="'
+    + '0.7"/><text x="1428" y="367.75" font-size="105" font-weight="400" text-anchor="start" fill="var(--st-semanti'
+    + 'c-data-category1, #4E79A7)">D11</text>',
+};
+
+describe("BD-9 tree-21: Case D complete overflow label result and tie footnotes", () => {
+  it("scales plot height to 927, places all 8 column fallbacks and builds tie #1 footnote", () => {
+    const dIn = makeOrchDInput();
+    const ext = extractCostFieldRecords(dIn.results, dIn.field);
+    const scene = buildCostPlotScene(
+      ext.primaryRecords, ext.plottableArms, computeF1CostBounds(ext.plottableArms), dIn.fontSize!,
+    );
+    expect(scene.labelResult).toEqual(EXP_D_LABELS);
+  });
+});
