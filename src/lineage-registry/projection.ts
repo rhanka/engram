@@ -1301,6 +1301,9 @@ async function runTrackSliceProjection(
   });
 }
 
-export async function serializeProjectPrSlice(_input: unknown): Promise<SerializeProjectPrSliceResult> {
-  return Object.freeze({ ok: false, diagnostics: Object.freeze([]) });
+/** Materializes a deterministic template-driven `.track/` PR slice from engram's live registry (D28/D29/D34). */
+export function serializeProjectPrSlice(input: unknown): Promise<SerializeProjectPrSliceResult> {
+  return runAsyncEntry(
+    admitTrackSliceInput(input), "track", "serializeProjectPrSlice", "projection", runTrackSliceProjection,
+  );
 }
