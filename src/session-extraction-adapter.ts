@@ -1,3 +1,4 @@
+import { types } from "node:util";
 import {
   decodeStrictJsonValue,
   decodeStrictObject,
@@ -33,6 +34,8 @@ import { canonicalBytes, parseCanonicalJsonObject } from "./ontology-guardian/ca
 import { stableForHash, toInternalDigest } from "./ontology-guardian/digests.js";
 import { NEUTRAL_MEMORY_ERROR_CODES } from "./mcp/memory/errors.js";
 import { isMetamodelDiagnosticCode } from "./metamodel/diagnostics.js";
+import { validateTemplateAgainstMetamodel } from "./metamodel/validate.js";
+import { ROOT_FIELDS } from "./metamodel/semver-gate.js";
 import { deepFreeze } from "./ontology-profile.js";
 import type { Extraction, NormalizedOntologyProfile } from "./types.js";
 import type { MetamodelTemplateDocument } from "./metamodel/types.js";
@@ -454,4 +457,73 @@ function shallowRecord(raw: unknown, read = (value: unknown) => value): Record<s
     });
   }
   return Object.freeze(record);
+}
+
+/** Read only data descriptors. Registry bytes are an opaque column and never cross into extraction. */
+function readRegistryReply(raw: unknown, key: string): Result<MetamodelTemplateDocument> {
+  try {
+    const reply = shallowRecord(raw);
+    // A nested member pointing back to either envelope is a cycle, even across the opaque byte column.
+    const seen = new WeakMap<object, object | null>([[raw as object, null]]);
+    if (reply.ok === false) {
+      closed(reply, ["ok", "status", "diagnostics"]);
+      requireValue(
+        ["not-found", "refused-integrity-mismatch", "refused-metamodel-invalid"].includes(
+          reply.status as string,
+        ),
+      );
+      const diagnostics = decodeStrictJsonValue(snapshot(reply.diagnostics, seen));
+      requireValue(Array.isArray(diagnostics));
+      diagnostics.forEach(checkDiagnostic);
+      return unavailable();
+    }
+    closed(reply, ["ok", "status", "record"]);
+    requireValue(reply.ok === true && reply.status === "found");
+    requireValue(reply.record !== raw);
+    const row = shallowRecord(reply.record);
+    seen.set(reply.record as object, null);
+    closed(row, registryFields);
+    const { pinnedRawBytes, ...members } = row;
+    requireValue(types.isUint8Array(pinnedRawBytes));
+    const record = decodeStrictJsonValue(snapshot(members, seen)) as Record<string, unknown>;
+    checkRecord(record);
+    checkEnvelope(record.templateEnvelope);
+    const recordPin = Object.fromEntries(pinKeys.map((name) => [name, record[name]]));
+    checkEnvelope(recordPin);
+    if (record.document === null) return unavailable();
+    closed(
+      record.document,
+      ["id", "version", "lineage", "metamodel_version", "node_types"],
+      ROOT_FIELDS,
+    );
+    const checked = validateTemplateAgainstMetamodel(record.document);
+    requireValue(checked.status === "accepted");
+    if (canonicalBytes(record.templateEnvelope) !== key || canonicalBytes(recordPin) !== key) return unavailable();
+    return {
+      ok: true,
+      value: checked.template,
+    };
+  } catch {
+    return invalid("Invalid extraction port result.");
+  }
+}
+
+async function registeredProfiles(
+  slice: AdmittedSlice,
+  resolve: SessionExtractionPorts["resolveTemplateVersion"],
+  revalidate: RevalidateBundle,
+): Promise<Result<Map<string, ActiveProfile>>> {
+  const profiles = new Map<string, ActiveProfile>();
+  for (const active of slice.activeTemplateBundles) {
+    const key = canonicalBytes(active.templateRef);
+    const registered = readRegistryReply(await resolve(active.templateRef), key);
+    if (!registered.ok) return registered;
+    const checked = checkBundle(active, registered.value, revalidate);
+    if (!checked.ok) return checked;
+    profiles.set(key, checked.value);
+  }
+  return {
+    ok: true,
+    value: profiles,
+  };
 }
