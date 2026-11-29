@@ -65,9 +65,12 @@ function packageRoot(specifier) {
 }
 
 /** Parse real syntax: string-prefixed expressions are computed too. */
-export function staticEdges(content) {
+export function staticEdges(content, inspect, file = "closure.js") {
   const ts = createRequire(import.meta.url)("typescript");
-  const source = ts.createSourceFile("closure.js", content, ts.ScriptTarget.ESNext, true, ts.ScriptKind.JS);
+  const kind = /\.[cm]?ts$/i.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.JS;
+  const source = ts.createSourceFile(file, content, ts.ScriptTarget.ESNext, true, kind);
+  const [diagnostic] = source.parseDiagnostics;
+  if (diagnostic) throw new Error(`Cannot parse ${file} (TS${diagnostic.code}).`);
   const edges = [];
   const add = (target, condition) => edges.push({
     specifier: target && ts.isStringLiteralLike(target) ? target.text : target?.getText(source) ?? "(computed-target)",
@@ -75,17 +78,154 @@ export function staticEdges(content) {
     condition,
   });
   const visit = (node) => {
+    inspect?.(node, ts);
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-      if (node.moduleSpecifier) add(node.moduleSpecifier, "import");
+      const clause = node.importClause ?? node.exportClause;
+      const names = clause?.namedBindings ?? clause;
+      const onlyTypes = names?.elements?.length && !clause?.name && names.elements.every((item) => item.isTypeOnly);
+      if (node.moduleSpecifier && !node.isTypeOnly && !clause?.isTypeOnly && !onlyTypes) {
+        add(node.moduleSpecifier, "import");
+      }
     } else if (ts.isCallExpression(node)) {
       if (node.expression.kind === ts.SyntaxKind.ImportKeyword) add(node.arguments[0], "import");
-      else if (ts.isIdentifier(node.expression) && node.expression.text === "require") {
+      else if (ts.isIdentifier(node.expression) && (node.expression.text === "require"
+        || (inspect && node.expression.text === "__require"))) {
         add(node.arguments[0], "require");
       }
     }
     ts.forEachChild(node, visit);
   };
   visit(source);
+  return edges;
+}
+
+const MESH_SUBPATHS = [
+  "./session-front-contracts",
+  "./extraction-batch",
+  "./profile-bundle",
+  "./llm-mesh",
+  "./memory-substrate",
+  "./mcp-memory",
+  "./metamodel",
+];
+const PROVIDER_MODULE =
+  /(?:^|\/)(?:llm-execution|node-descriptions|community-labeling|pdf-ocr)(?:\.[cm]?[jt]s)?$/;
+const PROVIDER_PACKAGE = /^(?:@ai-sdk\/|(?:ai|mistral-ocr)(?:\/|$))/;
+
+const PACKED_SDK = /(?:^|\/)node_modules\/(?:@ai-sdk\/|(?:ai|mistral-ocr)\/)/;
+
+function member(node, ts) {
+  if (ts.isPropertyAccessExpression(node)) return node.name.text;
+  if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
+    return node.argumentExpression.text;
+  }
+}
+
+function meshEdges(content, report, file) {
+  const ts = createRequire(import.meta.url)("typescript");
+  const environments = new Set();
+  const processNames = new Set(["process"]);
+  const violations = new Set();
+  const processModule = (name) => name === "process" || name === "node:process";
+  const isProcess = (node, ts) =>
+    node &&
+    ((ts.isIdentifier(node) && processNames.has(node.text)) ||
+      (member(node, ts) === "process" && node.expression.getText() === "globalThis") ||
+      (ts.isCallExpression(node) &&
+        ["require", "__require"].includes(node.expression.getText()) &&
+        processModule(node.arguments[0]?.text)));
+  const isEnv = (node, ts) =>
+    node &&
+    ((ts.isIdentifier(node) && environments.has(node.text)) ||
+      (member(node, ts) === "env" && isProcess(node.expression, ts)));
+  const check = (key) => {
+    if (key === undefined) violations.add("computed process.env key");
+    else if (key.endsWith("_API_KEY")) violations.add(key);
+  };
+  function bind(target, env) {
+    if (ts.isIdentifier(target)) {
+      (env ? environments : processNames).add(target.text);
+      return;
+    }
+    const fields = ts.isObjectBindingPattern(target) ? target.elements : target.properties;
+    for (const field of fields ?? []) {
+      const name = field.propertyName ?? field.name;
+      const key =
+        name && ts.isComputedPropertyName(name)
+          ? ts.isStringLiteralLike(name.expression)
+            ? name.expression.text
+            : undefined
+          : name?.text;
+      if (env) check(key);
+      else if (key === "env") {
+        const local = ts.isBindingElement(field) ? field.name : (field.initializer ?? field.name);
+        if (local) bind(local, true);
+      }
+    }
+  }
+  const access = [];
+  const bindingsToCheck = [];
+  const edges = staticEdges(
+    content,
+    (node) => {
+      if (ts.isImportDeclaration(node) && processModule(node.moduleSpecifier.text)) {
+        const bindings = node.importClause?.namedBindings;
+        if (node.importClause?.name) processNames.add(node.importClause.name.text);
+        if (bindings && ts.isNamespaceImport(bindings)) processNames.add(bindings.name.text);
+        for (const binding of bindings?.elements ?? []) {
+          if ((binding.propertyName ?? binding.name).text === "env") environments.add(binding.name.text);
+        }
+      }
+      if (ts.isVariableDeclaration(node) && node.initializer)
+        bindingsToCheck.push([node.name, node.initializer]);
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+        bindingsToCheck.push([node.left, node.right]);
+      }
+      if (
+        ts.isPropertyAccessExpression(node) ||
+        ts.isElementAccessExpression(node) ||
+        ts.isCallExpression(node)
+      ) {
+        access.push(node);
+      }
+    },
+    file,
+  );
+  // A function may refer to an alias declared later in the module.
+  let previousSize;
+  do {
+    previousSize = environments.size + processNames.size;
+    for (const [target, source] of bindingsToCheck) {
+      if (isEnv(source, ts)) bind(target, true);
+      else if (isProcess(source, ts)) bind(target, false);
+    }
+  } while (environments.size + processNames.size !== previousSize);
+  for (const node of access) {
+    if (!ts.isCallExpression(node)) {
+      if (isEnv(node.expression, ts)) check(member(node, ts));
+      continue;
+    }
+    for (const arg of node.arguments) {
+      if (ts.isStringLiteralLike(arg)) check(arg.text);
+    }
+    if (isEnv(node.arguments[0], ts)) {
+      const method = node.expression.getText();
+      if (
+        [
+          "Reflect.get",
+          "Reflect.set",
+          "Reflect.deleteProperty",
+          "Reflect.defineProperty",
+          "Object.getOwnPropertyDescriptor",
+          "Object.defineProperty",
+        ].includes(method)
+      ) {
+        const key = node.arguments[1];
+        check(key && ts.isStringLiteralLike(key) ? key.text : undefined);
+      }
+    }
+  }
+  violations.forEach(report);
   return edges;
 }
 
