@@ -40,7 +40,7 @@ import {
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { builtinModules } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   verifyInstalledSemantics,
@@ -229,6 +229,56 @@ function meshEdges(content, report, file) {
   return edges;
 }
 
+/** Inspect the source entries or the ESM entries and shared chunks of the actual package. */
+export function clusterMeshIsolation(root, manifest, sourceEntries) {
+  const checked = [];
+  const missing = [];
+  const violations = new Set();
+  const visited = new Set();
+  const queue = [];
+  for (const subpath of MESH_SUBPATHS) {
+    if (subpath === "./metamodel" && !Object.hasOwn(manifest.exports, subpath)) {
+      missing.push(subpath);
+      continue;
+    }
+    const entry = sourceEntries ? sourceEntries[subpath.slice(2)] : manifest.exports[subpath]?.import;
+    if (!entry || !manifest.exports[subpath]) throw new Error(`Missing cluster-mesh entry ${subpath}`);
+    checked.push(subpath);
+    queue.push(resolve(root, entry));
+  }
+  while (queue.length) {
+    const file = queue.pop();
+    if (visited.has(file)) continue;
+    visited.add(file);
+    const name = relative(root, file);
+    if (PROVIDER_MODULE.test(name)) violations.add(name);
+    const edges = meshEdges(
+      readFileSync(file, "utf8"),
+      (key) => violations.add(`${name}: ${key}`),
+      file,
+    );
+    if (!sourceEntries) {
+      const map = JSON.parse(readFileSync(file + ".map", "utf8"));
+      for (const source of map.sources) {
+        if (PROVIDER_MODULE.test(source) || PACKED_SDK.test(source))
+          violations.add(`${name}: ${source}`);
+      }
+    }
+    for (const { specifier, dynamic } of edges) {
+      if (dynamic || PROVIDER_PACKAGE.test(specifier)) violations.add(`${name}: ${specifier}`);
+      if (specifier.startsWith(".")) {
+        const path = resolve(dirname(file), specifier);
+        queue.push(sourceEntries && !existsSync(path) ? path.replace(/\.([cm]?)js$/, ".$1ts") : path);
+      }
+    }
+  }
+  return {
+    checked,
+    missing,
+    violations: [...violations].sort(),
+  };
+}
+
 function readText(file) {
   try {
     return readFileSync(file, "utf8");
@@ -254,16 +304,22 @@ function nearestPackageDir(file, stopAt) {
  * scan: every resolved dependency file is read and followed. Returns
  * findings; callers decide the verdict per entry (see header).
  */
-export function scanInstalledClosure(entryFiles, consumerDir) {
+export function scanInstalledClosure(entryFiles, consumerDir, mesh = false) {
   // Node's parent-aware ESM resolver requires this flag on Node 20/22.
   // One worker owns the whole walk; resolution never falls back to the consumer root.
   const args = ["--experimental-import-meta-resolve", fileURLToPath(import.meta.url), "--scan-closure"];
   return JSON.parse(execFileSync(process.execPath, args, {
-    input: JSON.stringify({ entryFiles, consumerDir }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
+    input: JSON.stringify({
+      entryFiles,
+      consumerDir,
+      mesh,
+    }),
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
   }));
 }
 
-function scanClosure(entryFiles, consumerDir) {
+function scanClosure(entryFiles, consumerDir, mesh) {
   const findings = [];
   const seenFiles = new Set();
   const seenPackages = new Set();
@@ -298,19 +354,26 @@ function scanClosure(entryFiles, consumerDir) {
       findings.push({ file, specifier: file, kind: "native-addon" });
       continue;
     }
-    if (!/\.(?:js|cjs|mjs)$/.test(file)) continue;
+    if (!/\.[cm]?[jt]s$/i.test(file)) continue;
     if (++steps > 20000) {
       findings.push({ file, specifier: "(traversal-cap)", kind: "computed-target" });
       break;
     }
     const content = readText(file);
-    if (content === undefined) continue;
-    for (const edge of staticEdges(content)) {
+    if (content === undefined) throw new Error(`Unreadable closure file ${file}.`);
+    const refuseProvider = (specifier) => findings.push({
+      file,
+      specifier,
+      kind: "provider-access",
+    });
+    const edges = mesh ? meshEdges(content, refuseProvider, file) : staticEdges(content, undefined, file);
+    for (const edge of edges) {
       if (edge.dynamic) {
         findings.push({ file, specifier: edge.specifier, kind: "computed-target" });
         continue;
       }
       const specifier = edge.specifier;
+      if (mesh && (PROVIDER_PACKAGE.test(specifier) || PROVIDER_MODULE.test(specifier))) refuseProvider(specifier);
       if (specifier.includes("cluster-mesh")) {
         findings.push({ file, specifier, kind: "cluster-mesh" });
         continue;
@@ -378,6 +441,7 @@ function scanClosure(entryFiles, consumerDir) {
 export function fatalFindings(findings) {
   return findings.filter((finding) =>
     finding.kind === "forbidden-package"
+    || finding.kind === "provider-access"
     || finding.kind === "native-addon"
     || finding.kind === "cluster-mesh"
     || finding.kind === "lifecycle-scripts"
@@ -931,6 +995,9 @@ export async function runTarballAcceptance({ repoRoot = REPO_ROOT } = {}) {
     const installedDir = join(consumerDir, "node_modules", PACKAGE_NAME);
     const installedManifest = JSON.parse(readFileSync(join(installedDir, "package.json"), "utf8"));
     if (installedManifest.version !== EXPECTED_VERSION) throw new Error("installed version mismatch");
+    const mesh = clusterMeshIsolation(installedDir, installedManifest);
+    if (mesh.violations.length) throw new Error(JSON.stringify(mesh.violations));
+    console.log("packed cluster-mesh isolation", mesh.checked, "source-gap", mesh.missing);
     const consumerEntry = join(consumerDir, "public-entry.mjs");
     writeFileSync(consumerEntry, `export * from "${PACKAGE_NAME}/memory-substrate";`);
     const namespace = await import(pathToFileURL(consumerEntry).href);
@@ -1037,7 +1104,7 @@ export async function runTarballAcceptance({ repoRoot = REPO_ROOT } = {}) {
     const entries = publishedEntryFiles(installedDir, installedManifest);
     const report = [];
     for (const { entry, file } of entries) {
-      const findings = scanInstalledClosure([file], consumerDir);
+      const findings = scanInstalledClosure([file], consumerDir, MESH_SUBPATHS.includes(entry));
       const fatal = fatalFindings(findings);
       const computed = findings.filter((finding) => finding.kind === "computed-target");
       report.push({ entry, files: file, computedTargets: computed.length, fatal });
@@ -1068,8 +1135,8 @@ export async function runTarballAcceptance({ repoRoot = REPO_ROOT } = {}) {
 
 const invokedAsScript = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invokedAsScript && process.argv[2] === "--scan-closure") {
-  const { entryFiles, consumerDir } = JSON.parse(readFileSync(0, "utf8"));
-  console.log(JSON.stringify(scanClosure(entryFiles, consumerDir)));
+  const { entryFiles, consumerDir, mesh } = JSON.parse(readFileSync(0, "utf8"));
+  console.log(JSON.stringify(scanClosure(entryFiles, consumerDir, mesh)));
 } else if (invokedAsScript) {
   runTarballAcceptance().then(
     () => {},

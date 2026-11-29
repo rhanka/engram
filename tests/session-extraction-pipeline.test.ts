@@ -1,7 +1,10 @@
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { expect, it } from "vitest";
 import { projectTrackReview } from "../src/extraction-batch.js";
+import { scanInstalledClosure } from "../scripts/substrate-tarball-acceptance.mjs";
 import { createLineageRegistryStore } from "../src/lineage-registry/store.js";
 import { bundleProfile } from "../src/profile-bundle.js";
 import { canonicalBytes } from "../src/ontology-guardian/canonical.js";
@@ -132,6 +135,21 @@ it("rejects missing, undefined and unknown verdicts, surplus fields and unreadab
   });
   expect(reads).toStrictEqual(["verdictAuthority", "proposalDisposition", "verdict"]);
 });
+
+const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+const meshEntries = [
+  "./session-front-contracts",
+  "./extraction-batch",
+  "./profile-bundle",
+  "./llm-mesh",
+  "./memory-substrate",
+  "./mcp-memory",
+];
+const isolation = {
+  checked: meshEntries,
+  missing: ["./metamodel"],
+  violations: [],
+};
 
 const instant = "2025-01-15T12:00:00.000Z";
 const scope = {
@@ -622,6 +640,41 @@ it("validates nested candidate attributes, relations and citations against their
     }),
   ).toStrictEqual(failure("INVALID_SCHEMA", "Ungrounded citation."));
   expect(writes).toStrictEqual([]);
+});
+
+it("finds provider access one installed dependency beyond an exported chunk", () => {
+  const scratch = mkdtempSync(join(tmpdir(), "engram-extraction-closure-"));
+  try {
+    const pkg = join(scratch, "node_modules", "neutral-host");
+    mkdirSync(pkg, { recursive: true });
+    const testPackage = {
+      name: "neutral-host",
+      type: "module",
+      exports: "./host.js",
+    };
+    writeFileSync(join(pkg, "package.json"), JSON.stringify(testPackage));
+    const dep = join(pkg, "host.js");
+    writeFileSync(dep, 'export * from "mistral-ocr";\nvoid process.env.HOST_API_KEY;');
+    const entry = join(scratch, "entry.mjs");
+    writeFileSync(entry, 'import "neutral-host";');
+    expect(scanInstalledClosure([entry], scratch, true)).toStrictEqual([
+      {
+        file: dep,
+        specifier: "HOST_API_KEY",
+        kind: "provider-access",
+      },
+      {
+        file: dep,
+        specifier: "mistral-ocr",
+        kind: "provider-access",
+      },
+    ]);
+  } finally {
+    rmSync(scratch, {
+      recursive: true,
+      force: true,
+    });
+  }
 });
 
 it("rejects mismatched domain lineages and malformed input before routing", async () => {
@@ -1942,6 +1995,15 @@ it("requires a terminal disposition per source and an exhaustive disjoint partit
     value: duplicate,
   });
 });
+
+function probeEntries(file: string) {
+  const exports = Object.fromEntries(meshEntries.map((entry) => [entry, { import: file }]));
+  const sources = Object.fromEntries(meshEntries.map((entry) => [entry.slice(2), file]));
+  return {
+    manifest: { exports },
+    sources,
+  };
+}
 
 it("distinguishes nullable registry columns, optional mandate expiry and both sides of the returned pin", async () => {
   const found = await (await registerTemplate()).resolveTemplateVersion(pin);
