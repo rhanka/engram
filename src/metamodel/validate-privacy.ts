@@ -1,5 +1,6 @@
 import {
   createConfidentialityDenyListV1,
+  hashConfidentialTermV1,
   PII_CATEGORY_RULES_V1,
   screenForDenyListV1,
   type ConfidentialityDenyListV1,
@@ -10,7 +11,7 @@ import type { MetamodelValidationContext } from "./types.js";
 import { addError, isSha256Digest, type ValidationSink } from "./validate-common.js";
 
 // Re-exported for metamodel unit tests so they avoid importing engram-memory directly.
-export { createConfidentialityDenyListV1 };
+export { createConfidentialityDenyListV1, hashConfidentialTermV1, PII_CATEGORY_RULES_V1 };
 
 const COMPOSED_PIN_DIGEST_PATH_RE = /^composed_lineage_pins\[\d+\]\.templateDigestSha256$/;
 
