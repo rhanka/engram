@@ -2198,6 +2198,91 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
       aggregateId: ULID_2,
     }));
     expect(snap201.recentEvents).toEqual(expectedRecent200);
+
+    // PR15: template mapping two .track/ artifacts to the same path refuses.
+    const colDoc = makeTrackTemplateV1({ id: "synth.track-collide", singleProjection: true, collidingPaths: true });
+    const colDigest = await registerDoc(store, colDoc, "tx-col-t");
+    const colRef: TrackTemplateRef = {
+      lineage: "track", templateId: colDoc.id, templateVersion: colDoc.version, templateDigestSha256: colDigest,
+    };
+    const colDir = makeTempRepo();
+    writeOntologyYaml(colDir, colRef);
+    const rColPath = await serializeProjectPrSlice({
+      targetRootDir: colDir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/c", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-c", templateRef: colRef, records: [], writeToDisk: false,
+    });
+    expect(rColPath.ok).toBe(false);
+    if (!rColPath.ok) expect(diagSites(rColPath)).toEqual(["MM_FILE_SHAPE_PATH_ESCAPE@file_projections"]);
+
+    // Contiguous cmdId batches (valid literal bytes + 5 invalid forms including N16 repeated closed cmdId).
+    const cmdEv = (recordId: string, streamSeq: number, id: string, extra: Record<string, unknown>) => ({
+      recordId, tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      domain: "project" as const, templateRef: ref, kind: "event" as const, streamSeq,
+      event: {
+        id, type: "item.created", aggregate: "item", aggregateId: ULID_2, at: NOW, by: "human:a", payload: {}, ...extra,
+      },
+    });
+    const cmdRec1 = cmdEv("e-i1a", 2, ULID_2, { cmdId: "c1", cmd: { i: 0, n: 2 } });
+    const cmdRec2 = cmdEv("e-i1b", 3, ULID_3, { cmdId: "c1", cmd: { i: 1, n: 2 } });
+    const okCmd = await serializeProjectPrSlice({
+      targetRootDir: dir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/cmd", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-cmd", templateRef: ref, projectionId: "state_slice", writeToDisk: false,
+      records: [okBoundRec, cmdRec1, cmdRec2],
+    });
+    expect(okCmd.ok).toBe(true);
+    if (okCmd.ok) {
+      const c0 = (okBoundRec as Extract<LiveRegistryTrackRecord, { readonly kind: "event" }>).event;
+      const ch0 = sha256(jcs(c0));
+      const ch1 = sha256(jcs(cmdRec1.event));
+      const ch2 = sha256(jcs(cmdRec2.event));
+      expect(okCmd.head).toEqual({ streamLength: 3, lastContentHash: ch2 });
+      expect(okCmd.files[".track/events.jsonl"]).toBe(
+        `${jcs({ ...c0, seq: 1, prevHash: null, contentHash: ch0 })}\n` +
+        `${jcs({ ...cmdRec1.event, seq: 1, prevHash: ch0, contentHash: ch1 })}\n` +
+        `${jcs({ ...cmdRec2.event, seq: 2, prevHash: ch1, contentHash: ch2 })}\n`,
+      );
+    }
+    const badCmds: ReadonlyArray<readonly [LiveRegistryTrackRecord[], string]> = [
+      [
+        [okBoundRec, cmdEv("e-i1a", 2, ULID_2, { cmdId: "c1" })],
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@events[1]",
+      ],
+      [
+        [okBoundRec, cmdEv("e-i1a", 2, ULID_2, { cmd: { i: 0, n: 1 } })],
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@events[1]",
+      ],
+      [
+        [okBoundRec, cmdEv("e-i1a", 2, ULID_2, { cmdId: "c1", cmd: { i: 0, n: 2 } })],
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@events",
+      ],
+      [
+        [
+          okBoundRec,
+          cmdEv("e-i1a", 2, ULID_2, { cmdId: "c1", cmd: { i: 0, n: 2 } }),
+          cmdEv("e-i1b", 3, ULID_3, { cmdId: "c2", cmd: { i: 0, n: 1 } }),
+        ],
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@events[2]",
+      ],
+      [
+        [
+          okBoundRec,
+          cmdEv("e-i1a", 2, ULID_2, { cmdId: "c1", cmd: { i: 0, n: 1 } }),
+          cmdEv("e-i1b", 3, ULID_3, { cmdId: "c1", cmd: { i: 0, n: 1 } }),
+        ],
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@events[2].cmdId",
+      ],
+    ];
+    for (const [recs, exp] of badCmds) {
+      const bad = await serializeProjectPrSlice({
+        targetRootDir: dir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+        derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/cmd", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+        mandateId: "m-cmd", templateRef: ref, projectionId: "state_slice", writeToDisk: false, records: recs,
+      });
+      expect(bad.ok).toBe(false);
+      if (!bad.ok) expect(diagSites(bad)).toEqual([exp]);
+    }
   });
 
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
