@@ -66,7 +66,8 @@ if (installedManifest.dependencies && "@sentropic/llm-mesh" in installedManifest
 }
 if (installedManifest.peerDependencies?.["@sentropic/llm-mesh"] !== ">=0.38.0 <0.40.0") {
   throw new Error(
-    `Installed @sentropic/engram peerDependencies["@sentropic/llm-mesh"] drifted: ${String(installedManifest.peerDependencies?.["@sentropic/llm-mesh"])}`,
+    `Installed @sentropic/engram peerDependencies["@sentropic/llm-mesh"] drifted: ` +
+      `${String(installedManifest.peerDependencies?.["@sentropic/llm-mesh"])}`,
   );
 }
 if (installedManifest.peerDependenciesMeta?.["@sentropic/llm-mesh"]?.optional !== true) {
@@ -209,3 +210,28 @@ for (const internalName of [...FORBIDDEN_INTERNAL_EXPORTS, ...FORBIDDEN_INTERNAL
 }
 
 console.log("ESM lineage-registry runtime exports and declarations verified");
+
+const extraction = await import("@sentropic/engram/extraction-batch");
+const { deepStrictEqual } = await import("node:assert");
+const proposed = {
+  verdictAuthority: "track",
+  verdict: null,
+  proposalDisposition: "stays-proposed",
+};
+deepStrictEqual(extraction.projectTrackReview(proposed), {
+  ok: true,
+  value: {
+    reviewStatus: "proposed",
+    substrateState: "pending",
+  },
+});
+deepStrictEqual(await extraction.runSessionExtraction(null, {}), {
+  ok: false,
+  error: {
+    operation: "capture",
+    code: "INVALID_SCHEMA",
+    message: "Invalid session extraction input.",
+    retryable: false,
+  },
+});
+console.log("ESM session extraction and Track review verified");
