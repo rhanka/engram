@@ -622,3 +622,95 @@ it("validates nested candidate attributes, relations and citations against their
   ).toStrictEqual(failure("INVALID_SCHEMA", "Ungrounded citation."));
   expect(writes).toStrictEqual([]);
 });
+
+it("rejects mismatched domain lineages and malformed input before routing", async () => {
+  const { ports, calls, writes } = capture();
+  const badInput = failure("INVALID_SCHEMA", "Invalid session extraction input.");
+  const { d6ContentAuthorized: _auth, ...withoutFlag } = slice;
+  const revoked = Proxy.revocable({}, {});
+  revoked.revoke();
+  for (const input of [
+    withoutFlag,
+    ...[null, undefined, "unknown"].map((flag) => ({
+      ...slice,
+      d6ContentAuthorized: flag,
+    })),
+    {
+      ...slice,
+      activeTemplateBundles: [
+        {
+          ...active,
+          domain: "harness",
+        },
+      ],
+    },
+    {
+      ...slice,
+      activeTemplateBundles: [
+        {
+          ...active,
+          templateRef: {
+            ...pin,
+            lineage: "h2a",
+          },
+        },
+      ],
+    },
+    {
+      ...slice,
+      activeTemplateBundles: [
+        {
+          ...active,
+          templateRef: {
+            ...pin,
+            extra: true,
+          },
+        },
+      ],
+    },
+    {
+      ...slice,
+      rawEvents: [revoked.proxy],
+    },
+    revoked.proxy,
+    {
+      ...slice,
+      get tenantId() {
+        throw Error("unreadable");
+      },
+    },
+    {
+      ...slice,
+      rawEvents: [
+        {
+          ...rawEvents[0],
+          citation: {
+            ...rawEvents[0]!.citation,
+            locator: {
+              ...rawEvents[0]!.citation.locator,
+              extra: true,
+            },
+          },
+        },
+      ],
+    },
+  ]) {
+    expect(await runSessionExtraction(input as SessionExtractionSliceInput, ports)).toStrictEqual(
+      badInput,
+    );
+  }
+  for (const other of [
+    revoked.proxy,
+    {
+      ...ports,
+      strategy: revoked.proxy,
+    },
+    {
+      ...ports,
+      extra: "method",
+    },
+  ]) {
+    expect(await runSessionExtraction(slice, other as SessionExtractionPorts)).toStrictEqual(badInput);
+  }
+  expect([calls, writes]).toStrictEqual([[], []]);
+});
