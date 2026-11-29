@@ -2536,3 +2536,147 @@ describe("BD-9 tree-27: renderCostLegend right-margin and exact-boundary row wra
       ]);
   });
 });
+
+function makeOrchFInput(): F1CostChartInput {
+  const recs = [
+    makeCostRecord({
+      armId: "dh", provider: "Anthropic", model: "claude-sonnet-5", modelLabel: "DH",
+      effort: "high", isHighlighted: true, f1: 0.72,
+    }, {
+      apiEquivalentPerItem: 0.01, seatStatus: "measured", seatMethod: "weekly_burn_delta",
+      seatUnknownReason: null, seatCostPerItem: 0.01, seatSharePerItem: 0.001,
+    }),
+    makeCostRecord({
+      armId: "az", provider: "Google", model: "gemini-4-argon", modelLabel: "AZ", effort: "medium", f1: 0.62,
+    }, {
+      apiEquivalentPerItem: 0.02, seatStatus: "measured", seatMethod: "weekly_burn_delta",
+      seatUnknownReason: null, seatCostPerItem: 0, seatSharePerItem: 0,
+    }),
+    makeCostRecord({
+      armId: "up", provider: "OpenAI", model: "gpt-6.2-sol", modelLabel: "UP", effort: "xhigh", f1: 0.58,
+    }, { apiEquivalentPerItem: 0.05 }),
+    makeCostRecord({
+      armId: "uz", provider: "OpenAI", model: "gpt-5.0-alpha", modelLabel: "UZ", effort: "low", f1: 0.4,
+    }, { apiEquivalentTotal: 0, apiEquivalentPerItem: 0 }),
+    makeCostRecord({
+      armId: "zs", provider: "Meta", model: "muse-spark-1.3", modelLabel: "ZS", effort: "minimal", f1: 0.44,
+    }, {
+      apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "unpriced-mission",
+      seatStatus: "measured", seatMethod: "weekly_burn_delta", seatUnknownReason: null,
+      seatCostPerItem: 0, seatSharePerItem: 0,
+    }),
+    makeCostRecord({
+      armId: "mu", provider: "Mistral", model: "mistral-small-2603", modelLabel: "MU", effort: "off", f1: 0.39,
+    }, { apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "missing-usage" }),
+    makeCostRecord({
+      armId: "nfz", provider: "Cohere", model: "command-a", modelLabel: "NFZ", effort: "max", f1: null,
+    }, { apiEquivalentTotal: 0, apiEquivalentPerItem: 0 }),
+    makeCostRecord({
+      armId: "nfm", provider: "Zhipu", model: "zai-glm-5-3", modelLabel: "NFM", effort: "high", f1: null,
+    }, { apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "missing-usage" }),
+  ];
+  return {
+    results: {
+      ...makeCostResults(recs, {
+        partition: "blind", goldenLabel: "p4", primaryEstimator: "unweighted",
+        costBasisLabel: "supplied_id", currency: "CAD", fields: ["office.city"],
+        fieldLabels: { "office.city": { en: "office municipality", fr: "municipalité" } },
+      }),
+      campaignId: "c-fold",
+    },
+    field: "  office.city  ",
+  };
+}
+
+const EXP_F_ARM_ROWS: readonly CostArmRow[] = [
+  ["dh", 0.72, 0.01, 0.01, "api", 231.69230769230762, 231.69230769230762, 231.69230769230762,
+    172.0000000000001, "var(--st-semantic-data-category2, #F28E2B)",
+    "square", "highlighted", "seat_measured_hollow", "high"],
+  ["az", 0.62, 0.02, null, "api", 540.1322724803254, null, 540.1322724803254,
+    552.0000000000002, "var(--st-semantic-data-category5, #59A14F)",
+    "square", "api_filled", null, "medium"],
+  ["up", 0.58, 0.05, null, "api", 947.8677275196745, null, 947.8677275196745,
+    704.0000000000003, "var(--st-semantic-data-category1, #4E79A7)",
+    "square", "api_filled", null, "xhigh"],
+];
+
+const EXP_F_LABELS = {
+  labels: [
+    {
+      clusterIndex: 0, x: 231.69230769230762, y: 172.0000000000001,
+      color: "var(--st-semantic-data-category2, #F28E2B)", highlighted: true, radius: 9, priority: 2,
+      displayText: "DH",
+      parts: [{ text: "DH", color: "var(--st-semantic-data-category2, #F28E2B)", highlighted: true }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+      box: { x1: 245.69230769230762, y1: 164.2500000000001, x2: 265.7831076923076, y2: 179.7500000000001 },
+      textX: 247.69230769230762, textY: 176.02500000000012, distance: 5, angleIndex: 0,
+      leader: {
+        sx: 242.19230769230762, sy: 172.0000000000001, tx: 245.69230769230762, ty: 172.0000000000001, length: 14,
+      },
+      columnPolyline: null,
+      svg: '<path d="M242.19 172 L245.69 172" fill="none" stroke="var(--st-semantic-data-category2, #F28E2B)"'
+        + ' stroke-width="1"/><text x="247.69" y="176.03" font-size="11.5" font-weight="700" text-anchor="start"'
+        + ' fill="var(--st-semantic-data-category2, #F28E2B)">DH</text>',
+    },
+    {
+      clusterIndex: 1, x: 540.1322724803254, y: 552.0000000000002,
+      color: "var(--st-semantic-data-category5, #59A14F)", highlighted: false, radius: 6, priority: 0,
+      displayText: "AZ",
+      parts: [{ text: "AZ", color: "var(--st-semantic-data-category5, #59A14F)", highlighted: false }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+      box: { x1: 551.1322724803254, y1: 544.2500000000002, x2: 570.3122724803253, y2: 559.7500000000002 },
+      textX: 553.1322724803254, textY: 556.0250000000002, distance: 5, angleIndex: 0,
+      leader: {
+        sx: 547.6322724803254, sy: 552.0000000000002, tx: 551.1322724803254, ty: 552.0000000000002, length: 11,
+      },
+      columnPolyline: null,
+      svg: '<path d="M547.63 552 L551.13 552" fill="none" stroke="var(--st-semantic-data-category5, #59A14F)"'
+        + ' stroke-width="1"/><text x="553.13" y="556.03" font-size="11.5" font-weight="400" text-anchor="start"'
+        + ' fill="var(--st-semantic-data-category5, #59A14F)">AZ</text>',
+    },
+    {
+      clusterIndex: 2, x: 947.8677275196745, y: 704.0000000000003,
+      color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+      displayText: "UP",
+      parts: [{ text: "UP", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+      box: { x1: 958.8677275196745, y1: 696.2500000000003, x2: 978.0477275196745, y2: 711.7500000000003 },
+      textX: 960.8677275196745, textY: 708.0250000000003, distance: 5, angleIndex: 0,
+      leader: {
+        sx: 955.3677275196745, sy: 704.0000000000003, tx: 958.8677275196745, ty: 704.0000000000003, length: 11,
+      },
+      columnPolyline: null,
+      svg: '<path d="M955.37 704 L958.87 704" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7)"'
+        + ' stroke-width="1"/><text x="960.87" y="708.03" font-size="11.5" font-weight="400" text-anchor="start"'
+        + ' fill="var(--st-semantic-data-category1, #4E79A7)">UP</text>',
+    },
+  ] as const,
+  tieFootnotes: [], plotHeight: 760, rightMargin: 30, columnX: 1428, totalWidth: 1440,
+  fallbackCount: 0, labelOverlaps: 0, markerOverlaps: 0,
+  svg: '<path d="M242.19 172 L245.69 172" fill="none" stroke="var(--st-semantic-data-category2, #F28E2B)"'
+    + ' stroke-width="1"/><text x="247.69" y="176.03" font-size="11.5" font-weight="700" text-anchor="start"'
+    + ' fill="var(--st-semantic-data-category2, #F28E2B)">DH</text><path d="M547.63 552 L551.13 552" fill="none"'
+    + ' stroke="var(--st-semantic-data-category5, #59A14F)" stroke-width="1"/><text x="553.13" y="556.03"'
+    + ' font-size="11.5" font-weight="400" text-anchor="start"'
+    + ' fill="var(--st-semantic-data-category5, #59A14F)">AZ</text><path d="M955.37 704 L958.87 704" fill="none"'
+    + ' stroke="var(--st-semantic-data-category1, #4E79A7)" stroke-width="1"/><text x="960.87" y="708.03"'
+    + ' font-size="11.5" font-weight="400" text-anchor="start"'
+    + ' fill="var(--st-semantic-data-category1, #4E79A7)">UP</text>',
+};
+
+describe("BD-9 tree-28: Case F parsed trim, 0-cash seat, C-SC02/SC14 and DualHi scene", () => {
+  it("parses trimmed field, partitions 0-cash measured seat and builds Case F scene", () => {
+    const fIn = makeOrchFInput(), parsed = parseF1CostInput(fIn);
+    const scene = buildCostPlotScene(
+      parsed.primaryRecords, parsed.plottableArms, parsed.bounds, parsed.fontSize,
+    );
+    expect([
+      parsed.field, parsed.nullMetricArms, parsed.zeroCashArms, parsed.missingSourceArms,
+      parsed.bounds, scene.plottedArms, scene.labelResult,
+    ]).toEqual([
+      "office.city", fIn.results.records.slice(6, 8), fIn.results.records.slice(3, 5), [fIn.results.records[5]!],
+      { logXMin: -2.15, logXMax: -0.85, yMin: 0.55, yMax: 0.75, hasPositiveCosts: true },
+      mapCostArms(fIn.results.records, "office.city", EXP_F_ARM_ROWS), EXP_F_LABELS,
+    ]);
+  });
+});
