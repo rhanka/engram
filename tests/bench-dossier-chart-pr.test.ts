@@ -15,6 +15,8 @@ import {
 } from "../src/bench-dossier/chart-pr-swatches.js";
 import { renderPrLegend } from "../src/bench-dossier/chart-pr-legend.js";
 import { armLayerRank, buildPrCopy } from "../src/bench-dossier/chart-pr-copy.js";
+import { SVG_THEME_CSS } from "../src/bench-dossier/svg-primitives.js";
+import { buildPrPlotScene, prArmClearanceRadius } from "../src/bench-dossier/chart-pr-scene.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
   try { fn(); } catch (err) {
@@ -625,5 +627,66 @@ describe("BD-8 tree-12: bilingual copy builder and deterministic marker z-order"
       armLayerRank(mk({ incomplete: false, isHighlighted: false, isCascade: true })),
       armLayerRank(mk({ incomplete: false, isHighlighted: true, isCascade: false })),
     ]).toEqual([0, 1, 2, 3]);
+  });
+});
+
+function makeEstRecord(over: Partial<BenchResultRecord>, weighted: boolean): BenchResultRecord {
+  const precision = over.precision === undefined ? 0.76 : over.precision;
+  const recall = over.recall === undefined ? 0.49 : over.recall;
+  const f1 = over.f1 === undefined ? (precision !== null && recall !== null
+    ? (2 * precision * recall) / (precision + recall) : null) : over.f1;
+  const iv = weighted ? WEIGHTED_IV : UNWEIGHTED_IV;
+  return makePrRecord({
+    unweighted: weighted
+      ? { precision: precision === null ? null : Number((precision * 0.5).toFixed(4)),
+          recall: recall === null ? null : Number((recall * 0.5).toFixed(4)),
+          f1: f1 === null ? null : Number((f1 * 0.5).toFixed(4)),
+          precisionInterval: UNWEIGHTED_IV, recallInterval: UNWEIGHTED_IV }
+      : { precision, recall, f1, precisionInterval: UNWEIGHTED_IV, recallInterval: UNWEIGHTED_IV },
+    weighted: weighted
+      ? { scheme: "ht_v1", deff: 1.1, nEff: 18, precision, recall, f1,
+          precisionInterval: WEIGHTED_IV, recallInterval: WEIGHTED_IV }
+      : null,
+    precision, recall, f1, precisionInterval: iv, recallInterval: iv, ...over,
+  });
+}
+
+function makeOrchResults(weighted: boolean, fieldLabels?: BenchResultsFile["corpus"]["fieldLabels"]): BenchResultsFile {
+  return makePrResults([
+    makeEstRecord({ armId: "iu", provider: "Acme", model: "beta-model", modelLabel: "B1", incomplete: true,
+      recall: 0.4926, precision: 0.764 }, weighted),
+    makeEstRecord({ armId: "a1", recall: 0.487, precision: 0.768, effort: "low", modelLabel: "A1" }, weighted),
+    makeEstRecord({ armId: "ih", provider: "Google", model: "gemini-4-argon", modelLabel: "G1", incomplete: true,
+      isHighlighted: true, recall: 0.4885, precision: 0.758 }, weighted),
+    makeEstRecord({ armId: "c1", provider: "Cascades", model: "cp", modelLabel: "CP", isCascade: true,
+      effort: "cascade", recall: 0.4928, precision: 0.764 }, weighted),
+    makeEstRecord({ armId: "a2", recall: 0.4930, precision: 0.764, effort: "high", isHighlighted: true,
+      modelLabel: "A2" }, weighted),
+    makeEstRecord({ armId: "ac1", provider: "Acme", model: "alpha-model", modelLabel: "Out", recall: 0.15,
+      precision: 0.4 }, weighted),
+    makeEstRecord({ armId: "nr", recall: null, precision: 0.76, f1: null, modelLabel: "Nil" }, weighted),
+    makeEstRecord({ armId: "other", field: "office.province", recall: 0.49, precision: 0.76 }, weighted),
+  ], {
+    primaryEstimator: weighted ? "weighted" : "unweighted", goldenLabel: "p2",
+    fields: ["office.city", "office.province"],
+    krippendorffAlphaByField: { "office.city": 0.8, "office.province": 0.7 },
+    ...(fieldLabels ? { fieldLabels } : {}),
+  });
+}
+
+describe("BD-8 tree-13: plot scene radii (r=9/7.5/6), priority, z-order and registry scope", () => {
+  it("computes spec marker clearance radii, preserves primaryRecords shape scope and orders markers", () => {
+    const res = makeOrchResults(true);
+    const bounds = { xMin: 0.485, xMax: 0.499, yMin: 0.755, yMax: 0.775, explicit: true };
+    const primary = res.records.filter((r) => r.field === "office.city");
+    const inVp = primary.filter((r) => r.recall !== null && r.recall >= 0.485);
+    const scene = buildPrPlotScene(primary, inVp, bounds, 13);
+    expect(scene.plottedArms.map((arm) => [arm.record.armId, arm.shape, prArmClearanceRadius(arm)])).toEqual([
+      ["iu", "square", 6], ["a1", "circle", 6], ["ih", "square", 9], ["c1", "star", 7.5], ["a2", "circle", 6],
+    ]);
+    expect(scene.labelResult.labels.map((l) => [l.displayText, l.mode, l.distance, l.angleIndex, l.highlighted]))
+      .toEqual([["B1", "greedy", 5, 8, false], ["A1", "greedy", 5, 4, false], ["G1", "greedy", 5, 0, true],
+        ["CP", "greedy", 11, 3, false], ["A2", "greedy", 5, 0, true]]);
+    expect([scene.hasEffortPaths, scene.isoCurves.map((c) => c.f1)]).toEqual([true, [0.6]]);
   });
 });
