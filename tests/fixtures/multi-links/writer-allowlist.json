@@ -522,6 +522,15 @@
     "count": 1
   },
   {
+    "file": "src/session-extraction-adapter.ts",
+    "line": 664,
+    "owner": "mergeCandidates",
+    "kind": "edge-row-constructor",
+    "fingerprint": "12513a40371cad4959fe7e9552e963f97dadb8fe6acfec02b857a605a795af3f",
+    "reason": "Individual fresh producer append upstream of batch/build reducers; no stored record rewritten",
+    "count": 1
+  },
+  {
     "file": "src/storage/postgres.ts",
     "line": 320,
     "owner": "tombstoneRecordFromRow",
