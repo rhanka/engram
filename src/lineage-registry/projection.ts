@@ -218,3 +218,96 @@ export interface SnapshotBaseline {
   readonly input: string;
   readonly resolvedCommit: string;
 }
+
+// --- Public Track PR slice input/output types and closed tagged schemas ---
+
+interface LiveRecordBase {
+  readonly recordId: string;
+  readonly tenantId: string;
+  readonly workspaceId: string;
+  readonly derivedWorktreeId: string;
+  readonly domain: "project" | "harness";
+  readonly templateRef: OntologyTemplateEnvelopeRef;
+}
+
+export type LiveRegistryTrackRecord =
+  | (LiveRecordBase & {
+      readonly kind: "event";
+      readonly streamSeq: number;
+      readonly event: TrackEventCore;
+    })
+  | (LiveRecordBase & {
+      readonly kind: "state-entity";
+      readonly collection: string;
+      readonly entityId: string;
+      readonly entity: Readonly<Record<string, JsonValue>>;
+    })
+  | (LiveRecordBase & {
+      readonly kind: "report-row";
+      readonly row: SnapshotReportRow;
+      readonly outsideRollup?: boolean;
+    })
+  | (LiveRecordBase & {
+      readonly kind: "report-summary";
+      readonly baseline?: SnapshotBaseline;
+      readonly wpTotals: WpTotals;
+      readonly coverage: ReportCoverage;
+      readonly decisions?: readonly SnapshotDecisionRow[];
+      readonly wpTree?: readonly SnapshotWpNode[];
+    })
+  | (LiveRecordBase & {
+      readonly kind: "directive";
+      readonly directive: SnapshotDirective;
+    });
+
+export interface SerializeProjectPrSliceInput {
+  readonly targetRootDir: string;
+  readonly registry: LineageRegistryStore;
+  readonly verdictLedger: VerdictLedger;
+  readonly tenantId: string;
+  readonly workspaceId: string;
+  readonly derivedWorktreeId: string;
+  readonly prBranchName: string;
+  readonly prBranchSlug?: string;
+  readonly baseCommitSha: string;
+  readonly headCommitSha: string;
+  readonly mandateId: string;
+  readonly templateRef: TrackTemplateRef;
+  readonly baseTemplateRef?: TrackTemplateRef;
+  readonly mappingRef?: string;
+  readonly projectionId?: string;
+  readonly records: readonly LiveRegistryTrackRecord[];
+  readonly ownerTablePolicy?: OwnerTablePolicy;
+  readonly privacy?: ProjectionPrivacyOptions;
+  readonly writeToDisk?: boolean;
+}
+
+export type SerializeProjectPrSliceResult =
+  | {
+      readonly ok: true;
+      readonly producer: "engram";
+      readonly acceptor: "track-control";
+      readonly registryAuthority: "engram";
+      readonly contentMode: "both";
+      readonly templateRef: TrackTemplateRef;
+      readonly baseTemplateRef?: TrackTemplateRef;
+      readonly mappingRef?: string;
+      readonly eventJournalPath: string;
+      readonly eventJournalSha256: Sha256Digest;
+      readonly stateSnapshotPath: string;
+      readonly stateSnapshotSchema: "track.state-snapshot/v1" | "track.snapshot/v1";
+      readonly stateSnapshotSha256: Sha256Digest;
+      readonly headPath: string;
+      readonly head: TrackHeadV1;
+      readonly linkSidecarPath: string;
+      readonly linkFingerprint: Sha256Digest;
+      readonly contentDigestSha256: Sha256Digest;
+      readonly files: Readonly<Record<string, string>>;
+      readonly wroteToDisk: boolean;
+      readonly excludedRecordIds: readonly string[];
+    }
+  | { readonly ok: false; readonly diagnostics: readonly MetamodelDiagnostic[] };
+
+export async function serializeProjectPrSlice(_input: unknown): Promise<SerializeProjectPrSliceResult> {
+  return Object.freeze({ ok: false, diagnostics: Object.freeze([]) });
+}
