@@ -1378,3 +1378,127 @@ describe("BD-9 tree-17: Case C seat-estimated arms, link direction and FR labels
     ]);
   });
 });
+
+describe("BD-9 tree-18: orchestrator Case C FR custom title and Check 6 default equivalence", () => {
+  it("renders Case C Chart 2 SVG byte-for-byte with absent fieldLabels and exact Check 6 defaults", () => {
+    const EXP_C_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 996" width="1440" height="996" role='
+      + '"img" aria-labelledby="fig-office-full-address-cost-title" aria-describedby="fig-office-full-address-cost-de'
+      + "sc\" font-family=\"var(--st-font-sans, Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Dej"
+      + "aVu Sans', sans-serif)\"><title id=\"fig-office-full-address-cost-title\">F1 &amp; Coût &lt;USD&gt;</title>"
+      + '<desc id="fig-office-full-address-cost-desc">F1 &amp; Coût &lt;USD&gt; (Échantillon non pondéré, pilot ['
+      + 'pass1], USD) : 2 tracés, 2 F1 nul, 1 à coût nul, 0 source manquante.</desc>'
+      + `<style>${SVG_THEME_CSS}</style>`
+      + '<rect width="1440" height="996" fill="var(--st-semantic-surface-default, #ffffff)"/><text x="720" y="24" fon'
+      + 't-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)">F1 &amp; '
+      + 'Coût &lt;USD&gt;</text><text x="720" y="44" font-size="12" font-weight="400" text-anchor="middle" fill="var'
+      + '(--st-semantic-text-secondary, #475569)">Échantillon non pondéré · pilot [pass1] · c-fr · USD</text><l'
+      + 'ine x1="164.87" y1="58" x2="164.87" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width'
+      + '="1"/><text x="164.87" y="836" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic'
+      + '-text-secondary, #475569)">0.001</text><line x1="339.21" y1="58" x2="339.21" y2="818" stroke="var(--st-seman'
+      + 'tic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="339.21" y="836" font-size="11" font-weight="400" tex'
+      + 't-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.002</text><line x1="569.66" y1="58" x2'
+      + '="569.66" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="569.66" y="'
+      + '836" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)"'
+      + '>0.005</text><line x1="744" y1="58" x2="744" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" str'
+      + 'oke-width="1"/><text x="744" y="836" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-se'
+      + 'mantic-text-secondary, #475569)">0.01</text><line x1="918.34" y1="58" x2="918.34" y2="818" stroke="var(--st-'
+      + 'semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="918.34" y="836" font-size="11" font-weight="400'
+      + '" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.02</text><line x1="1148.79" y1="5'
+      + '8" x2="1148.79" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="1148.'
+      + '79" y="836" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #4'
+      + '75569)">0.05</text><line x1="1323.13" y1="58" x2="1323.13" y2="818" stroke="var(--st-semantic-border-subtle,'
+      + ' #e2e8f0)" stroke-width="1"/><text x="1323.13" y="836" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.1</text><line x1="78" y1="763.71" x2="1410" y2="763.71"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="767.71" font-size="11"'
+      + ' font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.42</text><line x1="'
+      + '78" y1="655.14" x2="1410" y2="655.14" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><'
+      + 'text x="70" y="659.14" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secon'
+      + 'dary, #475569)">0.44</text><line x1="78" y1="546.57" x2="1410" y2="546.57" stroke="var(--st-semantic-border-'
+      + 'subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="550.57" font-size="11" font-weight="400" text-anchor="en'
+      + 'd" fill="var(--st-semantic-text-secondary, #475569)">0.46</text><line x1="78" y1="438" x2="1410" y2="438" st'
+      + 'roke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="442" font-size="11" font-'
+      + 'weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.48</text><line x1="78" y1'
+      + '="329.43" x2="1410" y2="329.43" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x'
+      + '="70" y="333.43" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, '
+      + '#475569)">0.50</text><line x1="78" y1="220.86" x2="1410" y2="220.86" stroke="var(--st-semantic-border-subtle'
+      + ', #e2e8f0)" stroke-width="1"/><text x="70" y="224.86" font-size="11" font-weight="400" text-anchor="end" fil'
+      + 'l="var(--st-semantic-text-secondary, #475569)">0.52</text><line x1="78" y1="112.29" x2="1410" y2="112.29" st'
+      + 'roke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="116.29" font-size="11" fo'
+      + 'nt-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.54</text><rect x="78" '
+      + 'y="58" width="1332" height="760" fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)" stroke-width'
+      + '="1"/><text x="744" y="862" font-size="13" font-weight="700" text-anchor="middle" fill="var(--st-semantic-te'
+      + 'xt-primary, #0f172a)">Coût par identifiant tenté, USD (échelle log)</text><text x="20" y="438" font-size='
+      + '"13" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)" transform="rotat'
+      + 'e(-90 20 438)">F1 (Échantillon non pondéré · pilot [pass1])</text><path d="M918.34 220.86 L687.88 220.86'
+      + '" fill="none" stroke="var(--st-semantic-data-category3, #E15759)" stroke-width="1.5" opacity="0.75"/><circle'
+      + ' cx="569.66" cy="655.14" r="5" fill="var(--st-semantic-surface-default, #ffffff)" stroke="var(--st-semantic-'
+      + 'data-category7, #B07AA1)" stroke-width="1.9" stroke-dasharray="3.5 2"/><circle cx="918.34" cy="220.86" r="5"'
+      + ' fill="var(--st-semantic-surface-default, #ffffff)" stroke="var(--st-semantic-data-category3, #E15759)" stro'
+      + 'ke-width="1.9" stroke-dasharray="2 2"/><circle cx="687.88" cy="220.86" r="5" fill="var(--st-semantic-data-ca'
+      + 'tegory3, #E15759)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><path d="M693.77 225.'
+      + '5 L697.4 228.36" fill="none" stroke="var(--st-semantic-data-category3, #E15759)" stroke-width="1"/><text x="'
+      + '699.4" y="239.41" font-size="13" font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category'
+      + '3, #E15759)">MuseL</text><path d="M577.16 655.14 L580.66 655.14" fill="none" stroke="var(--st-semantic-data-'
+      + 'category7, #B07AA1)" stroke-width="1"/><text x="582.66" y="659.69" font-size="13" font-weight="400" text-anc'
+      + 'hor="start" fill="var(--st-semantic-data-category7, #B07AA1)">MistralS</text><circle cx="83" cy="886" r="5" '
+      + 'fill="var(--st-semantic-data-category3, #E15759)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-w'
+      + 'idth="1"/><text x="93" y="890" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semanti'
+      + 'c-text-primary, #0f172a)">Meta</text><circle cx="147.45" cy="886" r="5" fill="var(--st-semantic-data-categor'
+      + 'y7, #B07AA1)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="157.45" y="890" f'
+      + 'ont-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Mistra'
+      + 'l</text><circle cx="225.35" cy="886" r="5" fill="var(--st-semantic-data-category1, #4E79A7)" stroke="var(--s'
+      + 't-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="235.35" y="890" font-size="11.5" font-weight="'
+      + '400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">OpenAI</text><circle cx="83" cy="90'
+      + '8" r="4.5" fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a'
+      + ')" stroke-width="1"/><text x="93" y="912" font-size="11.5" font-weight="400" text-anchor="start" fill="var(-'
+      + '-st-semantic-text-primary, #0f172a)">circle: mistral-small-4, muse-spark-1.3</text><circle cx="346.29" cy="9'
+      + '08" r="4.5" fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172'
+      + 'a)" stroke-width="1"/><text x="356.29" y="912" font-size="11.5" font-weight="400" text-anchor="start" fill="'
+      + 'var(--st-semantic-text-primary, #0f172a)">Coût API (plein)</text><circle cx="473.64" cy="908" r="4.5" fill='
+      + '"var(--st-semantic-surface-default, #ffffff)" stroke="var(--st-semantic-text-secondary, #475569)" stroke-wid'
+      + 'th="1.9" stroke-dasharray="2 2"/><text x="483.64" y="912" font-size="11.5" font-weight="400" text-anchor="st'
+      + 'art" fill="var(--st-semantic-text-primary, #0f172a)">Siège estimé (creux pointillé)</text><path d="M673.5'
+      + '1 908 L685.51 908" fill="none" stroke="var(--st-semantic-text-secondary, #475569)" stroke-width="1.5" opacit'
+      + 'y="0.75"/><text x="688.51" y="912" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-sem'
+      + 'antic-text-primary, #0f172a)">Lien siège → API</text><circle cx="805.86" cy="908" r="4.5" fill="var(--st-'
+      + 'semantic-surface-default, #ffffff)" stroke="var(--st-semantic-text-secondary, #475569)" stroke-width="1.9" s'
+      + 'troke-dasharray="3.5 2"/><text x="815.86" y="912" font-size="11.5" font-weight="400" text-anchor="start" fil'
+      + 'l="var(--st-semantic-text-primary, #0f172a)">Incomplet</text><text x="78" y="934" font-size="11.5" font-weig'
+      + 'ht="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Estimateur : Échantillon non'
+      + ' pondéré · Partition : pilot [pass1] · Devise : USD</text><text x="78" y="952" font-size="11.5" font-wei'
+      + 'ght="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Omis (F1 nul) : N1, N2</text'
+      + '><text x="78" y="970" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-se'
+      + 'condary, #475569)">Omis (coût nul) : Z1</text></svg>';
+    const cIn = makeOrchCInput(), outC = renderF1CostChart(cIn);
+    expect([outC.svg, renderF1CostChart(cIn).svg]).toEqual([EXP_C_SVG, EXP_C_SVG]);
+    expect(outC).toEqual({
+      svg: EXP_C_SVG, slug: "office-full-address", field: "office.full_address", estimator: "unweighted",
+      currency: "USD", costBasisLabel: "attempted_id", width: 1440, height: 996, plotHeight: 760,
+      bounds: { logXMin: -3.15, logXMax: -0.85, yMin: 0.41, yMax: 0.55, hasPositiveCosts: true },
+      xTicks: EXP_B_TICKS, plottedArms: mapCostArms(cIn.results.records, "office.full_address", EXP_C_ARM_ROWS),
+      nullMetricArms: cIn.results.records.slice(2, 4), zeroCashArms: [cIn.results.records[4]!],
+      missingSourceArms: [], labelResult: EXP_C_LABELS, legendFootnotes: [],
+      legendNotes: [
+        "Estimateur : Échantillon non pondéré · Partition : pilot [pass1] · Devise : USD",
+        "Omis (F1 nul) : N1, N2", "Omis (coût nul) : Z1",
+      ],
+    });
+    const bDefIn = makeOrchBInput();
+    const expB = {
+      svg: EXP_B_SVG, slug: "office-city", field: "office.city", estimator: "weighted", currency: "CAD",
+      costBasisLabel: "extracted_packet", width: 1440, height: 1036, plotHeight: 760,
+      bounds: { logXMin: -3.15, logXMax: -0.85, yMin: 0.47, yMax: 0.84, hasPositiveCosts: true },
+      xTicks: EXP_B_TICKS, plottedArms: mapCostArms(bDefIn.results.records, "office.city", EXP_B_ARM_ROWS),
+      nullMetricArms: [bDefIn.results.records[6]!], zeroCashArms: bDefIn.results.records.slice(7, 9),
+      missingSourceArms: bDefIn.results.records.slice(9, 12), labelResult: EXP_B_LABELS, legendFootnotes: [],
+      legendNotes: [
+        "Estimator: Horvitz–Thompson weighted · Partition: eval [pass2] · Currency: CAD",
+        "Omitted (null F1): Nil1", "Omitted (0-cash): Z1, Z2", "Omitted (missing source): M1, M2, M3",
+      ],
+    };
+    expect(renderF1CostChart({
+      ...bDefIn, fontSize: undefined, language: undefined, title: undefined,
+    })).toEqual(expB);
+    expect(renderF1CostChart({ ...bDefIn, fontSize: 11.5, language: "en" })).toEqual(expB);
+  });
+});
