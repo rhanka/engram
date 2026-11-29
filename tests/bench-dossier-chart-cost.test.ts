@@ -2333,3 +2333,148 @@ describe("BD-9 tree-25: barrel domain ticks, EQ-3 copy, C-B30, MINOR 3 and C-I02
     ]);
   });
 });
+
+describe("BD-9 tree-26: scene C-SC02, C-SC14, DualHi outerRing and C2-SC08 coincident obstacle", () => {
+  it("guards seat=0, primaryRecords shapes, DualHi outerRing and coincident seat obstacle", () => {
+    const apiPosZeroSeat = makeCostRecord({
+      armId: "az", provider: "Anthropic", model: "claude-sonnet-5", modelLabel: "AZ", effort: "high", f1: 0.62,
+    }, {
+      apiEquivalentPerItem: 0.01, seatStatus: "measured", seatMethod: "weekly_burn_delta",
+      seatUnknownReason: null, seatCostPerItem: 0, seatSharePerItem: 0,
+    });
+    const unpinnedZero = makeCostRecord({
+      armId: "uz", provider: "OpenAI", model: "gpt-5.0-alpha", modelLabel: "UZ", effort: "low", f1: 0.4,
+    }, { apiEquivalentTotal: 0, apiEquivalentPerItem: 0 });
+    const unpinnedPlot = makeCostRecord({
+      armId: "up", provider: "OpenAI", model: "gpt-6.2-sol", modelLabel: "UP", effort: "medium", f1: 0.58,
+    }, { apiEquivalentPerItem: 0.03 });
+    const sc1 = buildCostPlotScene(
+      [apiPosZeroSeat, unpinnedZero, unpinnedPlot], [apiPosZeroSeat, unpinnedPlot],
+      computeF1CostBounds([apiPosZeroSeat, unpinnedPlot]), 11.5,
+    );
+    expect([sc1.plottedArms, sc1.markersXml]).toEqual([
+      mapCostArms([apiPosZeroSeat, unpinnedPlot], "office.city", [
+        ["az", 0.62, 0.01, null, "api", 231.69230769230762, null, 231.69230769230762, 286.00000000000034,
+          "var(--st-semantic-data-category2, #F28E2B)", "square", "api_filled", null, "high"],
+        ["up", 0.58, 0.03, null, "api", 720.5580856050694, null, 720.5580856050694, 590.0000000000006,
+          "var(--st-semantic-data-category1, #4E79A7)", "square", "api_filled", null, "medium"],
+      ]),
+      '<rect x="227.19" y="281.5" width="9" height="9" fill="var(--st-semantic-data-category2, #F28E2B)"'
+        + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/>'
+        + '<rect x="716.06" y="585.5" width="9" height="9" fill="var(--st-semantic-data-category1, #4E79A7)"'
+        + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/>',
+    ]);
+    const de = makeCostRecord({ armId: "de", modelLabel: "DE12345", f1: 0.55 }, {
+      apiEquivalentPerItem: 0.01, seatStatus: "measured", seatMethod: "weekly_burn_delta",
+      seatUnknownReason: null, seatCostPerItem: 0.01, seatSharePerItem: 0.001,
+    });
+    const n1 = makeCostRecord({
+      armId: "n1", provider: "Google", model: "gemini-4-argon", modelLabel: "N1", f1: 0.55,
+    }, { apiEquivalentPerItem: 0.0118 });
+    const n3 = makeCostRecord({
+      armId: "n3", provider: "Mistral", model: "mistral-small-2603", modelLabel: "N3", f1: 0.547,
+    }, { apiEquivalentPerItem: 0.0118 });
+    const dh = makeCostRecord({
+      armId: "dh", provider: "Anthropic", model: "claude-sonnet-5", modelLabel: "DH", isHighlighted: true, f1: 0.72,
+    }, {
+      apiEquivalentPerItem: 0.01, seatStatus: "measured", seatMethod: "weekly_burn_delta",
+      seatUnknownReason: null, seatCostPerItem: 0.01, seatSharePerItem: 0.001,
+    });
+    const fr = makeCostRecord({
+      armId: "fr", provider: "Zhipu", model: "zai-glm-5-3", modelLabel: "Far", f1: 0.62,
+    }, { apiEquivalentPerItem: 0.08 });
+    const sc2 = buildCostPlotScene([de, n1, n3, dh, fr], [de, n1, n3, dh, fr],
+      computeF1CostBounds([de, n1, n3, dh, fr]), 11.5);
+    const l0 = '<path d="M239.19 710.36 L242.32 710.36" fill="none" stroke="var(--st-semantic-data-category1,'
+      + ' #4E79A7)" stroke-width="1"/><text x="244.32" y="717.23" font-size="11.5" font-weight="400"'
+      + ' text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">DE12345</text>';
+    const l1 = '<path d="M299.45 705.72 L295.82 702.86" fill="none" stroke="var(--st-semantic-data-category5,'
+      + ' #59A14F)" stroke-width="1"/><text x="282.78" y="701.14" font-size="11.5" font-weight="400"'
+      + ' text-anchor="start" fill="var(--st-semantic-data-category5, #59A14F)">N1</text>';
+    const l2 = '<path d="M311.24 724.79 L314.87 727.65" fill="none" stroke="var(--st-semantic-data-category7,'
+      + ' #B07AA1)" stroke-width="1"/><text x="316.87" y="737.42" font-size="11.5" font-weight="400"'
+      + ' text-anchor="start" fill="var(--st-semantic-data-category7, #B07AA1)">N3</text>';
+    const l3 = '<path d="M242.19 155.85 L245.69 155.85" fill="none" stroke="var(--st-semantic-data-category2,'
+      + ' #F28E2B)" stroke-width="1"/><text x="247.69" y="159.88" font-size="11.5" font-weight="700"'
+      + ' text-anchor="start" fill="var(--st-semantic-data-category2, #F28E2B)">DH</text>';
+    const l4 = '<path d="M1164.51 482.03 L1168.01 482.03" fill="none" stroke="var(--st-semantic-data-category8,'
+      + ' #FF9DA7)" stroke-width="1"/><text x="1170.01" y="486.06" font-size="11.5" font-weight="400"'
+      + ' text-anchor="start" fill="var(--st-semantic-data-category8, #FF9DA7)">Far</text>';
+    expect(sc2.labelResult).toEqual({
+      labels: [
+        {
+          clusterIndex: 0, x: 231.69230769230762, y: 710.3605150214592,
+          color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+          displayText: "DE12345",
+          parts: [{ text: "DE12345", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+          tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+          box: { x1: 242.31749178148738, y1: 705.4575245175869, x2: 291.16749178148734, y2: 720.9575245175869 },
+          textX: 244.31749178148738, textY: 717.2325245175869, distance: 5, angleIndex: 1,
+          leader: {
+            sx: 239.19230769230762, sy: 710.3605150214592, tx: 242.31749178148738, ty: 710.3605150214592,
+            length: 10.625184089179754,
+          },
+          columnPolyline: null, svg: l0,
+        },
+        {
+          clusterIndex: 1, x: 305.3437182551993, y: 710.3605150214592,
+          color: "var(--st-semantic-data-category5, #59A14F)", highlighted: false, radius: 6, priority: 0,
+          displayText: "N1",
+          parts: [{ text: "N1", color: "var(--st-semantic-data-category5, #59A14F)", highlighted: false }],
+          tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+          box: { x1: 280.7774388135704, y1: 689.3605150214592, x2: 295.81743881357045, y2: 704.8605150214592 },
+          textX: 282.7774388135704, textY: 701.1355150214591, distance: 5, angleIndex: 14,
+          leader: {
+            sx: 299.4508611123421, sy: 705.7210932154711, tx: 295.81743881357045, ty: 702.8605150214592,
+            length: 12.124355652982157,
+          },
+          columnPolyline: null, svg: l1,
+        },
+        {
+          clusterIndex: 2, x: 305.3437182551993, y: 720.145922746781,
+          color: "var(--st-semantic-data-category7, #B07AA1)", highlighted: false, radius: 6, priority: 0,
+          displayText: "N3",
+          parts: [{ text: "N3", color: "var(--st-semantic-data-category7, #B07AA1)", highlighted: false }],
+          tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+          box: { x1: 314.86999769682814, y1: 725.645922746781, x2: 333.0149976968281, y2: 741.145922746781 },
+          textX: 316.86999769682814, textY: 737.420922746781, distance: 5, angleIndex: 2,
+          leader: {
+            sx: 311.23657539805646, sy: 724.7853445527691, tx: 314.86999769682814, ty: 727.645922746781,
+            length: 12.124355652982157,
+          },
+          columnPolyline: null, svg: l2,
+        },
+        {
+          clusterIndex: 3, x: 231.69230769230762, y: 155.85407725321897,
+          color: "var(--st-semantic-data-category2, #F28E2B)", highlighted: true, radius: 9, priority: 2,
+          displayText: "DH",
+          parts: [{ text: "DH", color: "var(--st-semantic-data-category2, #F28E2B)", highlighted: true }],
+          tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+          box: { x1: 245.69230769230762, y1: 148.10407725321897, x2: 265.7831076923076, y2: 163.60407725321897 },
+          textX: 247.69230769230762, textY: 159.87907725321898, distance: 5, angleIndex: 0,
+          leader: {
+            sx: 242.19230769230762, sy: 155.85407725321897, tx: 245.69230769230762, ty: 155.85407725321897,
+            length: 14,
+          },
+          columnPolyline: null, svg: l3,
+        },
+        {
+          clusterIndex: 4, x: 1157.0122020563606, y: 482.03433476394855,
+          color: "var(--st-semantic-data-category8, #FF9DA7)", highlighted: false, radius: 6, priority: 0,
+          displayText: "Far",
+          parts: [{ text: "Far", color: "var(--st-semantic-data-category8, #FF9DA7)", highlighted: false }],
+          tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+          box: { x1: 1168.0122020563606, y1: 474.28433476394855, x2: 1192.7122020563606, y2: 489.78433476394855 },
+          textX: 1170.0122020563606, textY: 486.0593347639485, distance: 5, angleIndex: 0,
+          leader: {
+            sx: 1164.5122020563606, sy: 482.03433476394855, tx: 1168.0122020563606, ty: 482.03433476394855,
+            length: 11,
+          },
+          columnPolyline: null, svg: l4,
+        },
+      ],
+      tieFootnotes: [], plotHeight: 760, rightMargin: 30, columnX: 1428, totalWidth: 1440,
+      fallbackCount: 0, labelOverlaps: 0, markerOverlaps: 0, svg: l0 + l1 + l2 + l3 + l4,
+    });
+  });
+});
