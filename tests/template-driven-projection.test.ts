@@ -1,4 +1,8 @@
 import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createVerdictLedger,
@@ -369,4 +373,52 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     expect(rThrow.ok).toBe(false);
     if (!rThrow.ok) expect(diagSites(rThrow)).toEqual(["VL_CLOCK_INVALID@options.clock.now"]);
   });
+
+  it("proves @ts-expect-error brand proofs fail when stripped", () => {
+    const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+    const cfg = ts.readConfigFile(join(repoRoot, "tsconfig.json"), ts.sys.readFile);
+    const parsed = ts.parseJsonConfigFileContent(cfg.config, ts.sys, repoRoot);
+    const options: ts.CompilerOptions = { ...parsed.options, types: ["node"], noEmit: true };
+
+    const checkFile = (relPath: string, expectedCount: number) => {
+      const absPath = join(repoRoot, relPath);
+      const source = readFileSync(absPath, "utf8");
+      const proofStart = source.indexOf("function brandsAreRequired(");
+      expect(proofStart).toBeGreaterThan(0);
+      const lines = source.split("\n");
+      const expectedErrorLines: number[] = [];
+      for (let i = 0; i < lines.length; i += 1) {
+        if (lines[i]!.includes("// @ts-expect-error")) expectedErrorLines.push(i + 2);
+      }
+      expect(expectedErrorLines.length).toBe(expectedCount);
+
+      const compile = (overrideText?: string) => {
+        const host = ts.createCompilerHost(options);
+        if (overrideText !== undefined) {
+          const orig = host.getSourceFile.bind(host);
+          host.getSourceFile = (fileName, languageVersion, onError, shouldCreate) =>
+            fileName === absPath
+              ? ts.createSourceFile(fileName, overrideText, languageVersion, true)
+              : orig(fileName, languageVersion, onError, shouldCreate);
+        }
+        const program = ts.createProgram([absPath], options, host);
+        return ts
+          .getPreEmitDiagnostics(program, program.getSourceFile(absPath))
+          .filter((d) => d.file?.fileName === absPath);
+      };
+
+      expect(compile()).toEqual([]);
+      const stripped =
+        source.slice(0, proofStart) +
+        source.slice(proofStart).replace(/^\s*\/\/ @ts-expect-error.*$/gm, "  // directive stripped");
+      const diags = compile(stripped);
+      const actualLines = diags
+        .map((d) => (d.file && d.start !== undefined ? d.file.getLineAndCharacterOfPosition(d.start).line + 1 : -1))
+        .sort((a, b) => a - b);
+      expect(actualLines).toEqual(expectedErrorLines);
+      expect(diags.every((d) => d.code === 2322 || d.code === 2345)).toBe(true);
+    };
+
+    checkFile("src/lineage-registry/verdict-ledger.ts", 9);
+  }, 60_000);
 });
