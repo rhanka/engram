@@ -1422,3 +1422,84 @@ it("distinguishes malformed registry data from a valid negative lookup and a mis
   ).toStrictEqual(unknownPin);
   expect([calls, writes]).toStrictEqual([[], []]);
 });
+
+it("returns detached frozen plain records on success and on refusal", async () => {
+  const { ports } = capture();
+  const { resolveTemplateVersion } = await registerTemplate();
+  const mutable = structuredClone(projectReceipts["session-llm"]);
+  const recordExtraction: SessionExtractionPorts["recordExtraction"] = async (batch) => {
+    expect(Object.isFrozen(batch)).toBe(true);
+    expect(Object.isFrozen(batch.candidates[0]?.citations)).toBe(true);
+    return {
+      ok: true,
+      value: mutable,
+    };
+  };
+  const strategy = {
+    ...ports.strategy,
+    async extractSlice(input: SessionExtractionSliceInput) {
+      expect(Object.isFrozen(input.rawEvents[0]?.citation.locator)).toBe(true);
+      return ports.strategy.extractSlice(input);
+    },
+  };
+  const result = await runSessionExtraction(slice, {
+    ...ports,
+    strategy,
+    resolveTemplateVersion,
+    recordExtraction,
+  });
+  expect(result).toStrictEqual({
+    ok: true,
+    value: projectReceipts["session-llm"],
+  });
+  if (!result.ok) throw Error("Missing receipt");
+  for (const record of [
+    result,
+    result.value,
+    result.value.sourceDispositions,
+    result.value.outcomes[0],
+  ]) {
+    expect(Object.getPrototypeOf(record)).toBe(Object.prototype);
+  }
+  for (const part of [
+    result,
+    result.value,
+    result.value.outcomes,
+    result.value.outcomes[0],
+    result.value.d7BlockedKeys,
+    result.value.sourceDispositions,
+  ])
+    expect(Object.isFrozen(part)).toBe(true);
+  expect(Reflect.set(mutable.outcomes[0]!, "candidateId", "changed")).toBe(true);
+  expect(Reflect.set(result.value.outcomes[0]!, "candidateId", "changed")).toBe(false);
+  expect(result.value).toStrictEqual(projectReceipts["session-llm"]);
+  const refusal = await runSessionExtraction(slice, {
+    ...ports,
+    resolveTemplateVersion,
+    recordExtraction: async () => reachedRecorder as never,
+  });
+  expect(refusal).toStrictEqual(reachedRecorder);
+  if (refusal.ok) throw Error("Expected refusal");
+  expect(Object.getPrototypeOf(refusal.error)).toBe(Object.prototype);
+  expect([Object.isFrozen(refusal), Object.isFrozen(refusal.error)]).toStrictEqual([true, true]);
+});
+
+it("rejects sparse arrays, misplaced length descriptors and cycles without inspecting accessors", async () => {
+  const { ports } = capture();
+  const hostile = new Proxy([rawEvents[0]], {
+    ownKeys: () => ["length", "1"],
+    getOwnPropertyDescriptor(target, key) {
+      return key === "1"
+        ? Reflect.getOwnPropertyDescriptor(target, "0")
+        : Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  const reordered = new Proxy([...rawEvents], { ownKeys: () => ["length", "0", "1", "2", "3"] });
+  const cyclic: unknown[] = [];
+  cyclic.push(cyclic);
+  for (const events of [hostile, reordered, Array(1), cyclic]) {
+    expect(await runSessionExtraction(change(slice, "rawEvents", events), ports)).toStrictEqual(
+      badInput,
+    );
+  }
+});
