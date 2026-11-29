@@ -2092,3 +2092,133 @@ describe("BD-9 tree-23: bounds cost/null filter, series cascade/provider, swatch
     ]);
   });
 });
+
+describe("BD-9 tree-24: orchestrator Case E fractional totalWidth fmtSvgNum rounding", () => {
+  it("rounds fractional rightMargin width to 1905.32 while preserving exact SVG and result", () => {
+    const EXP_E_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1905.32 960" width="1905.32" height="960"'
+      + ' role="img" aria-labelledby="fig-office-city-cost-title" aria-describedby="fig-office-city-cost-desc" font-f'
+      + "amily=\"var(--st-font-sans, Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'DejaVu Sans', "
+      + 'sans-serif)"><title id="fig-office-city-cost-title">office.city — F1 vs Cost</title><desc id="fig-office-c'
+      + 'ity-cost-desc">office.city — F1 vs Cost (Unweighted sample, eval, CAD): 2 plotted, 0 null F1, 0 0-cash, 0 '
+      + 'missing source.</desc>'
+      + `<style>${SVG_THEME_CSS}</style>`
+      + '<rect width="1905.32" height="960" fill="var(--st-semantic-surface-default, #ffffff)"/><text x="952.66" y="2'
+      + '4" font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)">off'
+      + 'ice.city — F1 vs Cost</text><text x="952.66" y="44" font-size="12" font-weight="400" text-anchor="middle" '
+      + 'fill="var(--st-semantic-text-secondary, #475569)">Unweighted sample · eval · w · CAD</text><line x1="231.'
+      + '69" y1="58" x2="231.69" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text '
+      + 'x="231.69" y="836" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-second'
+      + 'ary, #475569)">0.01</text><line x1="540.13" y1="58" x2="540.13" y2="818" stroke="var(--st-semantic-border-su'
+      + 'btle, #e2e8f0)" stroke-width="1"/><text x="540.13" y="836" font-size="11" font-weight="400" text-anchor="mid'
+      + 'dle" fill="var(--st-semantic-text-secondary, #475569)">0.02</text><line x1="947.87" y1="58" x2="947.87" y2="'
+      + '818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="947.87" y="836" font-size'
+      + '="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.05</text><l'
+      + 'ine x1="1256.31" y1="58" x2="1256.31" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-wid'
+      + 'th="1"/><text x="1256.31" y="836" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-seman'
+      + 'tic-text-secondary, #475569)">0.1</text><line x1="78" y1="770.5" x2="1410" y2="770.5" stroke="var(--st-seman'
+      + 'tic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="774.5" font-size="11" font-weight="400" text-'
+      + 'anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.48</text><line x1="78" y1="675.5" x2="1410"'
+      + ' y2="675.5" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="679.5" font'
+      + '-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.50</text>'
+      + '<line x1="78" y1="580.5" x2="1410" y2="580.5" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-widt'
+      + 'h="1"/><text x="70" y="584.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-tex'
+      + 't-secondary, #475569)">0.52</text><line x1="78" y1="485.5" x2="1410" y2="485.5" stroke="var(--st-semantic-bo'
+      + 'rder-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="489.5" font-size="11" font-weight="400" text-anchor'
+      + '="end" fill="var(--st-semantic-text-secondary, #475569)">0.54</text><line x1="78" y1="390.5" x2="1410" y2="3'
+      + '90.5" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="394.5" font-size='
+      + '"11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.56</text><line '
+      + 'x1="78" y1="295.5" x2="1410" y2="295.5" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/'
+      + '><text x="70" y="299.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-seco'
+      + 'ndary, #475569)">0.58</text><line x1="78" y1="200.5" x2="1410" y2="200.5" stroke="var(--st-semantic-border-s'
+      + 'ubtle, #e2e8f0)" stroke-width="1"/><text x="70" y="204.5" font-size="11" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.60</text><line x1="78" y1="105.5" x2="1410" y2="105.5" '
+      + 'stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="109.5" font-size="11" f'
+      + 'ont-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.62</text><rect x="78"'
+      + ' y="58" width="1332" height="760" fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)" stroke-widt'
+      + 'h="1"/><text x="744" y="862" font-size="13" font-weight="700" text-anchor="middle" fill="var(--st-semantic-t'
+      + 'ext-primary, #0f172a)">Cost per supplied ID, CAD (log scale)</text><text x="20" y="438" font-size="13" font-'
+      + 'weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)" transform="rotate(-90 20 4'
+      + '38)">F1 (Unweighted sample · eval)</text><path d="M231.69 675.5 L540.13 200.5" fill="none" stroke="var(--st'
+      + '-semantic-data-category1, #4E79A7)" stroke-width="1.3" stroke-dasharray="4 2" opacity="0.8"/><circle cx="231'
+      + '.69" cy="675.5" r="5" fill="var(--st-semantic-data-category1, #4E79A7)" stroke="var(--st-semantic-text-prima'
+      + 'ry, #0f172a)" stroke-width="1"/><circle cx="540.13" cy="200.5" r="5" fill="var(--st-semantic-data-category1,'
+      + ' #4E79A7)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><path d="M238.12 671.64 L320.'
+      + '03 622.5" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7)" stroke-width="1"/><text x="322.03"'
+      + ' y="569.85" font-size="351" font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category1, #4'
+      + 'E79A7)">WW</text><polyline points="540.13,200.5 1414,236 1424,236" fill="none" stroke="var(--st-semantic-tex'
+      + 't-muted, #64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="358.85" font-size="351" font-weight="'
+      + '400" text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">XX</text><circle cx="83" cy="886"'
+      + ' r="5" fill="var(--st-semantic-data-category1, #4E79A7)" stroke="var(--st-semantic-text-primary, #0f172a)" s'
+      + 'troke-width="1"/><text x="93" y="890" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-'
+      + 'semantic-text-primary, #0f172a)">OpenAI</text><circle cx="83" cy="908" r="4.5" fill="var(--st-semantic-text-'
+      + 'secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="93" y="912'
+      + '" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">cir'
+      + 'cle: gpt-6-astra</text><circle cx="226.92" cy="908" r="4.5" fill="var(--st-semantic-text-secondary, #475569)'
+      + '" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="236.92" y="912" font-size="11'
+      + '.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">API cost (filled)<'
+      + '/text><path d="M351.69 908 L363.69 908" fill="none" stroke="var(--st-semantic-text-secondary, #475569)" stro'
+      + 'ke-width="1.3" stroke-dasharray="4 2"/><text x="366.69" y="912" font-size="11.5" font-weight="400" text-anch'
+      + 'or="start" fill="var(--st-semantic-text-primary, #0f172a)">Effort progression</text><text x="78" y="934" fon'
+      + 't-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Estima'
+      + 'tor: Unweighted sample · Partition: eval · Currency: CAD</text></svg>';
+    const eRecs = [
+      makeCostRecord({ armId: "a", modelLabel: "WW", f1: 0.5 }, { apiEquivalentPerItem: 0.01 }),
+      makeCostRecord({ armId: "b", modelLabel: "XX", f1: 0.6 }, { apiEquivalentPerItem: 0.02 }),
+    ];
+    const eRows: readonly CostArmRow[] = [
+      ["a", 0.5, 0.01, null, "api", 231.69230769230762, null, 231.69230769230762, 675.4999999999999,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", null, "low"],
+      ["b", 0.6, 0.02, null, "api", 540.1322724803254, null, 540.1322724803254, 200.5000000000001,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", null, "low"],
+    ];
+    const eIn: F1CostChartInput = {
+      results: { ...makeCostResults(eRecs, { costBasisLabel: "supplied_id" }), campaignId: "w" },
+      field: "office.city", fontSize: 351,
+    };
+    const outE = renderF1CostChart(eIn), s0 = '<path d="M238.12 671.64 L320.03 622.5" fill="none" stroke="var(--st-'
+      + 'semantic-data-category1, #4E79A7)" stroke-width="1"/><text x="322.03" y="569.85" font-size="351" '
+      + 'font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">WW</text>';
+    const s1 = '<polyline points="540.13,200.5 1414,236 1424,236" fill="none" stroke="var(--st-semantic-text-muted,'
+      + ' #64748b)" stroke-width="0.8" opacity="0.7"/><text x="1428" y="358.85" font-size="351" font-weight="400" '
+      + 'text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">XX</text>';
+    expect(outE.svg).toBe(EXP_E_SVG);
+    expect(outE).toEqual({
+      svg: EXP_E_SVG, slug: "office-city", field: "office.city", estimator: "unweighted", currency: "CAD",
+      costBasisLabel: "supplied_id", width: 1905.32, height: 960, plotHeight: 760,
+      bounds: { logXMin: -2.15, logXMax: -0.85, yMin: 0.47, yMax: 0.63, hasPositiveCosts: true },
+      xTicks: EXP_D_TICKS, plottedArms: mapCostArms(eRecs, "office.city", eRows),
+      nullMetricArms: [], zeroCashArms: [], missingSourceArms: [], legendFootnotes: [],
+      legendNotes: ["Estimator: Unweighted sample · Partition: eval · Currency: CAD"],
+      labelResult: {
+        labels: [
+          {
+            clusterIndex: 0, x: 231.69230769230762, y: 675.4999999999999,
+            color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+            displayText: "WW",
+            parts: [{ text: "WW", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+            tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+            box: { x1: 320.02689887832037, y1: 269.4999999999999, x2: 927.7468988783204, y2: 624.4999999999999 },
+            textX: 322.02689887832037, textY: 569.8499999999999, distance: 96, angleIndex: 22,
+            leader: {
+              sx: 238.12352887633082, sy: 671.6413222365463, tx: 320.02689887832037, ty: 622.4999999999999,
+              length: 103.01456207740729,
+            },
+            columnPolyline: null, svg: s0,
+          },
+          {
+            clusterIndex: 1, x: 540.1322724803254, y: 200.5000000000001,
+            color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false, radius: 6, priority: 0,
+            displayText: "XX",
+            parts: [{ text: "XX", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+            tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "column",
+            box: { x1: 1426, y1: 58.5, x2: 1893.3200000000002, y2: 413.5 },
+            textX: 1428, textY: 358.85, distance: null, angleIndex: null, leader: null,
+            columnPolyline: [[540.1322724803254, 200.5000000000001], [1414, 236], [1424, 236]], svg: s1,
+          },
+        ],
+        tieFootnotes: [], plotHeight: 760, rightMargin: 495.32000000000005, columnX: 1428,
+        totalWidth: 1905.3200000000002, fallbackCount: 1, labelOverlaps: 0, markerOverlaps: 0, svg: s0 + s1,
+      },
+    });
+  });
+});
