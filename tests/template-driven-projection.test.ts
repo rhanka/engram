@@ -2095,6 +2095,120 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
       writeToDisk: false,
     });
     expect(rAddPrec).toEqual(expSingleH2aRes(noPrecRef, expFullMasterPolicy));
+
+    // m-7 (T10): duplicate operations allowed by lot 0.2 are deduplicated and sorted in projected overlay.
+    const rDupOps = await serializeH2aHarnessOverlay({
+      ...fullReq,
+      overlays: {
+        repo: {
+          policy: {
+            mandated_act_operations: ["register-template", "publish-overlay", "publish-overlay"],
+            own_act_human_operations: ["accept-release", "accept-release"],
+          },
+          decisions: [],
+        },
+      },
+      writeToDisk: false,
+    });
+    expect(rDupOps).toEqual(expSingleH2aRes(h2aRef, {
+      ...expFullMasterPolicy,
+      mandated_act_operations: ["publish-overlay", "register-template"],
+    }));
+
+    // m-7 (R-B1g, R-B1h): invalid or missing master autonomy_policy refuses with MM_DOMAIN_POLICY_INVALID.
+    const badMasterApDoc = structuredClone(h2aDoc) as unknown as Record<string, unknown>;
+    (
+      (badMasterApDoc.domain_policies as Record<string, Record<string, unknown>>).autonomy_policy!
+    ).actor_classes = [];
+    const rBadMasterAp = await serializeH2aHarnessOverlay({
+      ...fullReq,
+      registry: {
+        resolveTemplateVersion: async () => ({
+          ok: true, status: "found", record: { templateEnvelope: h2aRef, document: badMasterApDoc },
+        }),
+      } as unknown as LineageRegistryStore,
+      overlays: { repo: { policy: {}, decisions: [] } },
+      writeToDisk: false,
+    });
+    expect(rBadMasterAp.ok).toBe(false);
+    if (!rBadMasterAp.ok) {
+      expect(diagSites(rBadMasterAp)).toEqual([
+        "MM_DOMAIN_POLICY_INVALID@template.domain_policies.autonomy_policy.actor_classes",
+      ]);
+    }
+    const noMasterApDoc = structuredClone(h2aDoc) as unknown as Record<string, unknown>;
+    delete (noMasterApDoc.domain_policies as Record<string, unknown>).autonomy_policy;
+    const rNoMasterAp = await serializeH2aHarnessOverlay({
+      ...fullReq,
+      registry: {
+        resolveTemplateVersion: async () => ({
+          ok: true, status: "found", record: { templateEnvelope: h2aRef, document: noMasterApDoc },
+        }),
+      } as unknown as LineageRegistryStore,
+      overlays: { repo: { policy: {}, decisions: [] } },
+      writeToDisk: false,
+    });
+    expect(rNoMasterAp.ok).toBe(false);
+    if (!rNoMasterAp.ok) {
+      expect(diagSites(rNoMasterAp)).toEqual(["MM_DOMAIN_POLICY_INVALID@template.domain_policies.autonomy_policy"]);
+    }
+
+    // HM14: invalid h2a declaration precedence is refused via lot 0.2 validateFileProjectionsAndOverlay.
+    const badPrecDoc = structuredClone(h2aDoc) as unknown as Record<string, unknown>;
+    const badProjs = badPrecDoc.file_projections as Record<string, Record<string, unknown>>;
+    badProjs.default_harness_overlay!.precedence = "loosen";
+    const rBadDeclPrec = await serializeH2aHarnessOverlay({
+      ...fullReq,
+      registry: {
+        resolveTemplateVersion: async () => ({
+          ok: true, status: "found", record: { templateEnvelope: h2aRef, document: badPrecDoc },
+        }),
+      } as unknown as LineageRegistryStore,
+      overlays: { repo: { policy: { actor_classes: ["human"] }, decisions: [] } },
+      writeToDisk: false,
+    });
+    expect(rBadDeclPrec.ok).toBe(false);
+    if (!rBadDeclPrec.ok) {
+      expect(diagSites(rBadDeclPrec)).toEqual([
+        `${CROSS}@template.file_projections.default_harness_overlay.precedence`,
+      ]);
+    }
+    // Undeclared nodeType reports the original decision index (not sorted index).
+    const rBadNodeType = await serializeH2aHarnessOverlay({
+      ...fullReq,
+      overlays: {
+        repo: {
+          policy: repoPolicy,
+          decisions: [
+            { entityId: "z-ok", nodeType: "H2aOverlayRule", fields: { summary: "ok" } },
+            { entityId: "a-bad", nodeType: "UnknownNode", fields: { summary: "bad" } },
+          ],
+        },
+      },
+      writeToDisk: false,
+    });
+    expect(rBadNodeType.ok).toBe(false);
+    if (!rBadNodeType.ok) {
+      expect(diagSites(rBadNodeType)).toEqual([
+        "MM_FILE_SHAPE_LINEAGE_FORBIDDEN@input.overlays.repo.decisions[1].nodeType",
+      ]);
+    }
+
+    // M2 & m-7: all 4 forms (absent, stated undefined, null, "unknown") of verdictLedger are refused.
+    const badLedgers: ReadonlyArray<Record<string, unknown>> = [
+      {
+        targetRootDir: repoDir, registry: store,
+        harnessTemplateEnvelope: h2aRef, overlays: { repo: fullReq.overlays.repo },
+      },
+      { ...fullReq, verdictLedger: undefined },
+      { ...fullReq, verdictLedger: null },
+      { ...fullReq, verdictLedger: "unknown" },
+    ];
+    for (const reqNoLedger of badLedgers) {
+      const r = await serializeH2aHarnessOverlay(reqNoLedger);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(diagSites(r)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@input.verdictLedger"]);
+    }
   });
 
   it("matches Track track-owner-table-policy/v1 exactly and screens snapshots with owner-table and D7", async () => {
