@@ -2095,6 +2095,109 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
         `${jcs({ ...bEv, seq: 1, prevHash: null, contentHash: bHash })}\n`,
       );
     }
+
+    // PR07 & N30 (concordant flat payload without .profile wrapper accepted; mismatched refused), PR22, PR23.
+    acceptInLedger(ledger, "flat-bound", ref, "vb-flat");
+    const flatBoundEv = {
+      id: ULID_1, type: "workspace.ontology-bound", aggregate: "workspace", aggregateId: ULID_1,
+      at: NOW, by: "human:lead", payload: { ...ref },
+    };
+    const rFlatBound = await serializeProjectPrSlice({
+      targetRootDir: dir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/flat", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-flat", templateRef: ref, projectionId: "state_slice", writeToDisk: false,
+      records: [{
+        recordId: "flat-bound", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "event", streamSeq: 1, event: flatBoundEv,
+      }],
+    });
+    expect(rFlatBound.ok).toBe(true);
+    if (rFlatBound.ok) {
+      const fHash = sha256(jcs(flatBoundEv));
+      expect(rFlatBound.head).toEqual({ streamLength: 1, lastContentHash: fHash });
+      expect(rFlatBound.files[".track/events.jsonl"]).toBe(
+        `${jcs({ ...flatBoundEv, seq: 1, prevHash: null, contentHash: fHash })}\n`,
+      );
+    }
+
+    acceptInLedger(ledger, "bad-bound", ref, "vb-bad");
+    const rBadBound = await serializeProjectPrSlice({
+      targetRootDir: dir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/b", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-b", templateRef: ref, projectionId: "state_slice", writeToDisk: false,
+      records: [{
+        recordId: "bad-bound", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "event", streamSeq: 1,
+        event: {
+          id: ULID_1, type: "workspace.ontology-bound", aggregate: "workspace", aggregateId: ULID_1,
+          at: NOW, by: "human:lead", payload: { profile: { ...altRef } },
+        },
+      }],
+    });
+    expect(rBadBound.ok).toBe(false);
+    if (!rBadBound.ok) expect(diagSites(rBadBound)).toEqual(["MM_DIGEST_MISMATCH@events[0].payload"]);
+
+    const rSeqZero = await serializeProjectPrSlice({
+      targetRootDir: dir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/b", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-b", templateRef: ref, projectionId: "state_slice", writeToDisk: false,
+      records: [mkEv("ok-b", 0, ULID_1, "workspace", ULID_1)],
+    });
+    expect(rSeqZero.ok).toBe(false);
+    if (!rSeqZero.ok) expect(diagSites(rSeqZero)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@input.records[0].streamSeq"]);
+
+    const rDupSeq = await serializeProjectPrSlice({
+      targetRootDir: dir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/b", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-b", templateRef: ref, projectionId: "state_slice", writeToDisk: false,
+      records: [mkEv("ok-b", 1, ULID_1, "workspace", ULID_1), mkEv("e-i1a", 1, ULID_2, "item", ULID_2)],
+    });
+    expect(rDupSeq.ok).toBe(false);
+    if (!rDupSeq.ok) expect(diagSites(rDupSeq)).toEqual(["MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@events[1].streamSeq"]);
+
+    const rNoBound = await serializeProjectPrSlice({
+      targetRootDir: dir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/b", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-b", templateRef: ref, projectionId: "state_slice", writeToDisk: false,
+      records: [mkEv("e-i1a", 1, ULID_2, "item", ULID_2)],
+    });
+    expect(rNoBound.ok).toBe(false);
+    if (!rNoBound.ok) expect(diagSites(rNoBound)).toEqual(["MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@events"]);
+
+    // PR14: 201 events -> recentEvents holds exactly 200 items with 1-based positions 2..201.
+    const recs201: LiveRegistryTrackRecord[] = [mkEv("ok-b", 1, ULID_1, "workspace", ULID_1)];
+    for (let i = 2; i <= 201; i += 1) {
+      const recId = `ev201-${i}`;
+      acceptInLedger(ledger, recId, ref, `v201-${i}`);
+      recs201.push(mkEv(recId, i, `ev-${String(i).padStart(4, "0")}`, "item", ULID_2));
+    }
+    recs201.push({
+      recordId: "sum-sort", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      domain: "project", templateRef: ref, kind: "report-summary",
+      baseline: { input: "HEAD", resolvedCommit: HEAD_SHA },
+      wpTotals: { done: 0, active: 0, dropped: 0, pct: "n/a" },
+      coverage: { projected: 0, rendered: 0, omitted: [], aggregated: [] },
+      decisions: [], wpTree: [],
+    });
+    const res201 = await serializeProjectPrSlice({
+      targetRootDir: dir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/201", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-201", templateRef: ref, projectionId: "report_slice", writeToDisk: false, records: recs201,
+    });
+    expect(res201.ok).toBe(true);
+    if (!res201.ok) return;
+    const snap201 = JSON.parse(res201.files[".track/report.snapshot.json"]!) as {
+      readonly recentEvents: ReadonlyArray<{
+        readonly position: number; readonly eventId: string; readonly kind: string; readonly aggregateId: string;
+      }>;
+    };
+    const expectedRecent200 = Array.from({ length: 200 }, (_, idx) => ({
+      position: idx + 2,
+      eventId: `ev-${String(idx + 2).padStart(4, "0")}`,
+      kind: "item.created",
+      aggregateId: ULID_2,
+    }));
+    expect(snap201.recentEvents).toEqual(expectedRecent200);
   });
 
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
