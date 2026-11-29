@@ -264,5 +264,109 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
       history: [litTrkAlwB, litEngBlkB],
     });
 
+    // VL13 & VL11: engram block alone stays proposed with engramBlocked:true; second engram verdict appends cleanly.
+    const engAlwOnlyIn = { ...engBase, verdictId: "ve-o1", targetRecordId: "r-only-eng" };
+    const litEngAlwOnly = {
+      ...engAlwOnlyIn, reviewStatus: "proposed", acceptedForProjection: false,
+      recordedAtIso: NOW, verdictDigest: sha256(jcs(engAlwOnlyIn)),
+    };
+    expect(ledger.recordVerdict(engAlwOnlyIn)).toEqual({ ok: true, status: "recorded", record: litEngAlwOnly });
+    expect(ledger.getEffectiveTrackStatus("r-only-eng")).toEqual({
+      ok: true,
+      targetRecordId: "r-only-eng",
+      reviewStatus: "proposed",
+      engramBlocked: false,
+      acceptedForProjection: false,
+      authoritativeTrackVerdict: null,
+      engramVerdict: litEngAlwOnly,
+      history: [litEngAlwOnly],
+    });
+    const engBlkSecIn = {
+      ...engBase,
+      verdictId: "ve-o2",
+      targetRecordId: "r-only-eng",
+      verdict: "block" as const,
+      proposalDisposition: "refused" as const,
+    };
+    const litEngBlkSec = {
+      ...engBlkSecIn, reviewStatus: "rejected", acceptedForProjection: false,
+      recordedAtIso: NOW, verdictDigest: sha256(jcs(engBlkSecIn)),
+    };
+    expect(ledger.recordVerdict(engBlkSecIn)).toEqual({ ok: true, status: "recorded", record: litEngBlkSec });
+    expect(ledger.getEffectiveTrackStatus("r-only-eng")).toEqual({
+      ok: true,
+      targetRecordId: "r-only-eng",
+      reviewStatus: "proposed",
+      engramBlocked: true,
+      acceptedForProjection: false,
+      authoritativeTrackVerdict: null,
+      engramVerdict: litEngBlkSec,
+      history: [litEngAlwOnly, litEngBlkSec],
+    });
+
+    // Pre-merge replay verdicts: literal record, non-repair immutability and exact query.
+    const fp: Sha256Digest = `sha256:${"c".repeat(64)}`;
+    const repOk = {
+      prBranchName: "feat/x",
+      linkFingerprint: fp,
+      verdictAuthority: "track" as const,
+      templateConformant: true,
+      verdict: "match" as const,
+      acceptance: "accepted" as const,
+      mismatches: [] as string[],
+    };
+    const badReplays: ReadonlyArray<readonly [Record<string, unknown>, string]> = [
+      [{ ...repOk, verdictAuthority: "engram" }, "VL_AUTHORITY_SCOPE_MISMATCH@replay.verdictAuthority"],
+      [{ ...repOk, acceptance: "refused" }, "VL_INVALID_VERDICT_DISPOSITION_PAIR@replay.acceptance"],
+      [{ ...repOk, templateConformant: false }, "VL_INVALID_VERDICT_DISPOSITION_PAIR@replay.templateConformant"],
+      [{ ...repOk, mismatches: ["x"] }, "VL_INVALID_VERDICT_DISPOSITION_PAIR@replay.mismatches"],
+      [
+        { ...repOk, verdict: "mismatch", acceptance: "refused" },
+        "VL_INVALID_VERDICT_DISPOSITION_PAIR@replay.mismatches",
+      ],
+      [
+        { ...repOk, verdict: "mismatch", acceptance: "accepted", mismatches: ["x"] },
+        "VL_INVALID_VERDICT_DISPOSITION_PAIR@replay.acceptance",
+      ],
+    ];
+    for (const [payload, expectedSite] of badReplays) {
+      const r = ledger.recordReplayVerdict(payload);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(diagSites(r)).toEqual([expectedSite]);
+    }
+    const refusalPayload = {
+      ...repOk, templateConformant: false, verdict: "mismatch" as const, acceptance: "refused" as const,
+      mismatches: ["truncation"],
+    };
+    const litRefusal = { ...refusalPayload, recordedAtIso: NOW, replayDigest: sha256(jcs(refusalPayload)) };
+    expect(ledger.recordReplayVerdict(refusalPayload)).toEqual({ ok: true, status: "recorded", record: litRefusal });
+    expect(ledger.recordReplayVerdict(refusalPayload)).toEqual({ ok: true, status: "idempotent", record: litRefusal });
+    const repairAttempt = ledger.recordReplayVerdict(repOk);
+    expect(repairAttempt.ok).toBe(false);
+    if (!repairAttempt.ok) {
+      expect(diagSites(repairAttempt)).toEqual(["VL_TRACK_VERDICT_IMMUTABLE@replay.linkFingerprint"]);
+    }
+    expect(ledger.getReplayVerdict({ prBranchName: "feat/x", linkFingerprint: fp })).toEqual({
+      ok: true, record: litRefusal,
+    });
+    expect(ledger.getReplayVerdict({ prBranchName: "feat/none", linkFingerprint: fp })).toEqual({
+      ok: true, record: null,
+    });
+
+    // Injected clock guards (absent, null, undefined, unknown, throwing, rollover).
+    for (const badOpt of [{}, { clock: null }, { clock: undefined }, { clock: "unknown" }]) {
+      const r = createVerdictLedger(badOpt).recordVerdict(engBase);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(diagSites(r)).toEqual(["VL_CLOCK_INVALID@options.clock"]);
+    }
+    for (const badIso of ["2026-02-30T00:00:00.000Z", "2026-05-01T10:00:00Z", "unknown"]) {
+      const r = createVerdictLedger({ clock: { now: () => badIso } }).recordVerdict(engBase);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(diagSites(r)).toEqual(["VL_CLOCK_INVALID@options.clock.now"]);
+    }
+    const throwClock = createVerdictLedger({ clock: { now: () => { throw new Error("clock-down"); } } });
+    const rThrow = throwClock.recordVerdict(engBase);
+    expect(rThrow.ok).toBe(false);
+    if (!rThrow.ok) expect(diagSites(rThrow)).toEqual(["VL_CLOCK_INVALID@options.clock.now"]);
   });
 });
