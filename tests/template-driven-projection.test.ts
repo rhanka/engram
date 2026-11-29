@@ -3460,6 +3460,120 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
         "MM_SYNTAX_NON_PLAIN_OBJECT@input.overlays.repo.decisions[0].targetRecordId.extra",
       ]);
     }
+
+    // Hostile inputs across all entries with exact expected diagnostic sites (m6).
+    let getterRan = false;
+    const withGetter = Object.defineProperty({}, "verdictId", {
+      enumerable: true, get: () => { getterRan = true; return "x"; },
+    });
+    const rev = Proxy.revocable({}, {});
+    rev.revoke();
+    const throwing = new Proxy({}, { ownKeys: () => { throw new Error("boom"); } });
+    const protoObj = JSON.parse("{\"__proto__\":{\"polluted\":true}}") as unknown;
+    const cyc: Record<string, unknown> = {};
+    cyc.self = cyc;
+    const customProto = Object.create({ inherited: true }) as unknown;
+    const hostileVectors: ReadonlyArray<readonly [unknown, string, string]> = [
+      [withGetter, "MM_SYNTAX_NON_PLAIN_OBJECT@verdict.verdictId", "MM_SYNTAX_NON_PLAIN_OBJECT@input.verdictId"],
+      [rev.proxy, "MM_SYNTAX_NON_PLAIN_OBJECT@verdict", "MM_SYNTAX_NON_PLAIN_OBJECT@input"],
+      [throwing, "MM_SYNTAX_NON_PLAIN_OBJECT@verdict", "MM_SYNTAX_NON_PLAIN_OBJECT@input"],
+      [protoObj, "MM_SYNTAX_FORBIDDEN_PROTO_KEY@verdict.__proto__", "MM_SYNTAX_FORBIDDEN_PROTO_KEY@input.__proto__"],
+      [cyc, "MM_SYNTAX_NON_PLAIN_OBJECT@verdict.self", "MM_SYNTAX_NON_PLAIN_OBJECT@input.self"],
+      [customProto, "MM_SYNTAX_NON_PLAIN_OBJECT@verdict", "MM_SYNTAX_NON_PLAIN_OBJECT@input"],
+    ];
+    for (const [hostile, expLedger, expProj] of hostileVectors) {
+      const rL = ledger.recordVerdict(hostile);
+      expect(rL.ok).toBe(false);
+      if (!rL.ok) expect(diagSites(rL)).toEqual([expLedger]);
+      const rT = await serializeProjectPrSlice(hostile);
+      expect(rT.ok).toBe(false);
+      if (!rT.ok) expect(diagSites(rT)).toEqual([expProj]);
+      const rH = await serializeH2aHarnessOverlay(hostile);
+      expect(rH.ok).toBe(false);
+      if (!rH.ok) expect(diagSites(rH)).toEqual([expProj]);
+    }
+    expect(getterRan).toBe(false);
+    expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+
+    // YAML __proto__ in map and sequence.
+    for (const [yamlText, expSite] of [
+      ["__proto__:\n  polluted: true\n", "MM_SYNTAX_FORBIDDEN_PROTO_KEY@track.ontology.yaml.__proto__"],
+      ["- __proto__:\n    x: 1\n", "MM_SYNTAX_FORBIDDEN_PROTO_KEY@track.ontology.yaml[0].__proto__"],
+    ] as const) {
+      const pDir = makeTempRepo();
+      writeFileSync(join(pDir, "track.ontology.yaml"), yamlText, "utf8");
+      const r = await serializeProjectPrSlice({
+        targetRootDir: pDir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+        derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/p", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+        mandateId: "m-p", templateRef: ref, records: [], writeToDisk: false,
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(diagSites(r)).toEqual([expSite]);
+    }
+
+    // VL18-VL20: both sides of unified bounds (MAX_DEPTH=256, MAX_TEXT=2^16, MAX_SIZE=2^23).
+    expect([MAX_DEPTH, MAX_TEXT, MAX_SIZE]).toEqual([256, 65536, 8388608]);
+    // Text bound: exactly 65536 chars passes (m-5 full literal result), 65537 chars refuses.
+    const textOkIn = {
+      verdictId: "vt-txt-ok", targetRecordId: "r-txt", gateScope: "metamodel-and-privacy", verdictAuthority: "engram",
+      origin: "engram-front", engineKind: "rules-decision-engine", verdict: "allow",
+      proposalDisposition: "stays-proposed", appliedRuleIds: ["d7"], rationale: "a".repeat(MAX_TEXT),
+      metamodelVersion: "engram.metamodel/v1",
+    };
+    const rTextOk = ledger.recordVerdict(textOkIn);
+    expect(rTextOk).toEqual({
+      ok: true,
+      status: "recorded",
+      record: {
+        ...textOkIn,
+        reviewStatus: "proposed",
+        acceptedForProjection: false,
+        recordedAtIso: NOW,
+        verdictDigest: sha256(jcs(textOkIn)),
+      },
+    });
+    const rTextOver = ledger.recordVerdict({
+      verdictId: "vt-txt-bad", targetRecordId: "r-txt", gateScope: "metamodel-and-privacy", verdictAuthority: "engram",
+      origin: "engram-front", engineKind: "rules-decision-engine", verdict: "allow",
+      proposalDisposition: "stays-proposed", appliedRuleIds: ["d7"], rationale: "a".repeat(MAX_TEXT + 1),
+      metamodelVersion: "engram.metamodel/v1",
+    });
+    expect(rTextOver.ok).toBe(false);
+    if (!rTextOver.ok) expect(diagSites(rTextOver)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@verdict.rationale"]);
+
+    // Depth bound: 100 levels passes (kills MAX_DEPTH->4, m-5 full literal result), 257 levels refuses.
+    const nest = (depth: number): Record<string, unknown> => {
+      let cur: Record<string, unknown> = { leaf: "ok" };
+      for (let i = 0; i < depth; i += 1) cur = { a: cur };
+      return cur;
+    };
+    const rDepthOk = await serializeProjectPrSlice({
+      targetRootDir: dir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/d", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-d", templateRef: ref, writeToDisk: false,
+      records: [{
+        recordId: "r-dep-ok", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "state-entity", collection: "items", entityId: "e-1",
+        entity: nest(100) as Record<string, never>,
+      }],
+    });
+    expect(rDepthOk).toEqual(expEmptyTrackRes(ref, false, ["r-dep-ok"]));
+    const rDepthOver = await serializeProjectPrSlice({
+      targetRootDir: dir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/d", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-d", templateRef: ref, writeToDisk: false,
+      records: [{
+        recordId: "r-dep-bad", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "state-entity", collection: "items", entityId: "e-1",
+        entity: nest(256) as Record<string, never>,
+      }],
+    });
+    expect(rDepthOver.ok).toBe(false);
+    if (!rDepthOver.ok) {
+      const deepPath = `input.records[0].entity${".a".repeat(253)}`;
+      expect(diagSites(rDepthOver)).toEqual([`MM_SYNTAX_NON_PLAIN_OBJECT@${deepPath}`]);
+      expect(rDepthOver.diagnostics[0]!.message).toBe(`${deepPath} must not nest deeper than 256 levels`);
+    }
   });
 
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
