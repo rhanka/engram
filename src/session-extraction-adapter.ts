@@ -9,11 +9,13 @@ import {
   assertDigest,
   assertExactKeys,
   assertInstant,
+  isCanonicalCursor,
   assertOpaque,
   assertString,
 } from "../engram-memory/dist/validation.js";
 import {
   isValidWorktreeId,
+  validateSessionExtractionProposalBatch,
   type CitationV1,
   type EngramSessionIngestFrontPort,
   type ExtractedCandidateItem,
@@ -21,6 +23,7 @@ import {
   type OntologyTemplateEnvelopeRef,
   type Result,
   type SessionExtractionProposalBatch,
+  type SessionExtractionReceipt,
 } from "./session-front-contracts.js";
 import {
   isExactSemVer,
@@ -38,6 +41,7 @@ import { isMetamodelDiagnosticCode } from "./metamodel/diagnostics.js";
 import { validateTemplateAgainstMetamodel } from "./metamodel/validate.js";
 import { ROOT_FIELDS } from "./metamodel/semver-gate.js";
 import { deepFreeze } from "./ontology-profile.js";
+import { EXTRACTION_SEMANTICS_VERSION } from "./extraction-cache.js";
 import type { Extraction, NormalizedOntologyProfile } from "./types.js";
 import { mergeExtractionsWithCitations } from "./extract-git.js";
 import { validateProfileExtraction } from "./profile-validate.js";
@@ -707,4 +711,88 @@ function mergeCandidates(
     ok: true,
     value: candidates.map((item) => merged.get(item.localCandidateKey)!),
   };
+}
+
+function admitBatch(
+  input: unknown,
+  slice: AdmittedSlice,
+  ports: SessionExtractionPorts,
+): Result<CheckedBatch> {
+  const checked = validateSessionExtractionProposalBatch(input);
+  if (!checked.ok) return checked;
+  const batch = checked.value;
+  const { kind, modelOrAdapterId, llmMeshAttemptRef, extractionSemanticsVersion } = batch.extractor;
+  if (
+    kind !== ports.strategy.backendKind ||
+    modelOrAdapterId !== ports.strategy.adapterId ||
+    llmMeshAttemptRef !== ports.attemptRef ||
+    extractionSemanticsVersion !== EXTRACTION_SEMANTICS_VERSION
+  ) {
+    return invalid("Extraction does not match its mesh attempt.");
+  }
+  const expected = slice.rawEvents.map((event) => event.eventRecordId).sort();
+  if (
+    !scopeKeys.every((key) => slice[key] === batch[key]) ||
+    canonicalBytes(expected) !== canonicalBytes([...batch.sourceEventRecordIds].sort())
+  ) {
+    return invalid("Extraction does not match its committed slice.");
+  }
+  return {
+    ok: true,
+    value: batch as CheckedBatch,
+  };
+}
+
+function checkReceipt(
+  receipt: SessionExtractionReceipt,
+  batch: CheckedBatch,
+): Result<SessionExtractionReceipt> {
+  try {
+    closed(receipt, [
+      "status",
+      "batchCursor",
+      "outcomes",
+      "d7BlockedKeys",
+      "sourceDispositions",
+      "transactionReceiptDigest",
+    ]);
+    requireValue(receipt.status === "committed" || receipt.status === "duplicate_exact");
+    requireValue(isCanonicalCursor(receipt.batchCursor));
+    requireValue(Array.isArray(receipt.outcomes) && Array.isArray(receipt.d7BlockedKeys));
+    assertDigest(receipt.transactionReceiptDigest, "transactionReceiptDigest");
+    closed(receipt.sourceDispositions, batch.sourceEventRecordIds);
+    const terminal = ["proposed", "empty_verified", "withheld_d7"];
+    requireValue(Object.values(receipt.sourceDispositions).every((value) => terminal.includes(value)));
+    const pending = new Map(batch.candidates.map((item) => [item.localCandidateKey, item.domain]));
+    for (const item of receipt.outcomes) {
+      closed(item, [
+        "localCandidateKey",
+        "candidateId",
+        "domain",
+        "reviewStatus",
+        "verdictAuthority",
+        "recordDigest",
+      ]);
+      assertOpaque(item.localCandidateKey, "localCandidateKey");
+      requireValue(
+        pending.get(item.localCandidateKey) === item.domain && pending.delete(item.localCandidateKey),
+      );
+      assertOpaque(item.candidateId, "candidateId");
+      assertDigest(item.recordDigest, "recordDigest");
+      requireValue(
+        item.domain === "project"
+          ? item.verdictAuthority === "track" && item.reviewStatus === "proposed"
+          : item.verdictAuthority === "h2a" &&
+              (item.reviewStatus === "proposed" || item.reviewStatus === "accepted-harness-local"),
+      );
+    }
+    for (const key of receipt.d7BlockedKeys) requireValue(pending.delete(key));
+    requireValue(pending.size === 0);
+    return Object.freeze({
+      ok: true,
+      value: receipt,
+    });
+  } catch {
+    return invalid("Invalid session extraction receipt.");
+  }
 }
