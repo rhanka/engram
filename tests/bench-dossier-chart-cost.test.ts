@@ -21,6 +21,9 @@ import { buildCostPlotScene, costMarkerClearanceRadius } from "../src/bench-doss
 import { renderF1CostChart } from "../src/bench-dossier/chart-cost.js";
 import type { PlottedCostArm } from "../src/bench-dossier/chart-cost-types.js";
 import { SVG_THEME_CSS } from "../src/bench-dossier/svg-primitives.js";
+import type { CostLogTick, F1CostChartInput } from "../src/bench-dossier/chart-cost-types.js";
+import type { EffortLevel } from "../src/bench-dossier/results-types.js";
+import type { GlyphShape, GlyphState } from "../src/bench-dossier/svg-primitives.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
   try { fn(); } catch (err) {
@@ -886,5 +889,116 @@ describe("BD-9 tree-13: orchestrator Case A empty positive costs [-4, 0]", () =>
         "No primary records with positive cost and numeric F1.",
       ],
     });
+  });
+});
+
+type CostArmRow = readonly [
+  string, number, number | null, number | null, "api" | "seat", number | null, number | null,
+  number, number, string, GlyphShape, GlyphState | null, GlyphState | null, EffortLevel,
+];
+
+function mapCostArms(
+  recs: readonly BenchResultRecord[], field: string, rows: readonly CostArmRow[],
+): PlottedCostArm[] {
+  return rows.map(([
+    id, f1, apiCost, seatCost, anchor, apiX, seatX, x, y, color, shape, apiState, seatState, effort,
+  ]) => ({
+    record: recs.find((r) => r.isPrimaryComparator && r.field === field && r.armId === id)!,
+    f1, apiCost, seatCost, anchor, apiX, seatX, x, y, color, shape, apiState, seatState, effort,
+  }));
+}
+
+function makeOrchBInput(): F1CostChartInput {
+  const recs = [
+    makeEstCostRec({ armId: "a1", provider: "OpenAI", model: "gpt-6-astra-low", modelLabel: "AstraL", effort: "low",
+      f1: 0.62 }, { apiEquivalentPerItem: 0.01, seatStatus: "measured", seatMethod: "weekly_burn_delta",
+      seatUnknownReason: null, seatCostPerItem: 0.002, seatSharePerItem: 0.0001 }, true),
+    makeEstCostRec({ armId: "a2", provider: "OpenAI", model: "gpt-6-astra-high", modelLabel: "AstraH", effort: "high",
+      isHighlighted: true, f1: 0.78 }, { apiEquivalentPerItem: 0.04 }, true),
+    makeEstCostRec({ armId: "s1", provider: "Google", model: "gemini-4-argon-low", modelLabel: "ArgonL", effort: "low",
+      isHighlighted: true, f1: 0.58 }, { apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown",
+      costUnknownReason: "unpriced-mission", seatStatus: "measured", seatMethod: "weekly_burn_delta",
+      seatUnknownReason: null, seatCostPerItem: 0.004, seatSharePerItem: 0.0002 }, true),
+    makeEstCostRec({ armId: "s2", provider: "Google", model: "gemini-4-argon-high", modelLabel: "ArgonH",
+      effort: "high", f1: 0.71 }, { apiEquivalentTotal: 0, apiEquivalentPerItem: 0, seatStatus: "estimated",
+      seatMethod: "api_cost_proportional", seatUnknownReason: null, seatCostPerItem: 0.012 }, true),
+    makeEstCostRec({ armId: "cp", provider: "Cascades", model: "cp", modelLabel: "CP", effort: "cascade",
+      isCascade: true, f1: 0.81 }, { apiEquivalentPerItem: 0.08 }, true),
+    makeEstCostRec({ armId: "inc", provider: "Anthropic", model: "claude-opus-5", modelLabel: "OpusI", effort: "medium",
+      incomplete: true, isHighlighted: true, f1: 0.5 }, { apiEquivalentPerItem: 0.02 }, true),
+    makeEstCostRec({ armId: "nf1", modelLabel: "Nil1", f1: null }, {}, true),
+    makeEstCostRec({ armId: "zc1", modelLabel: "Z1", f1: 0.45 },
+      { apiEquivalentTotal: 0, apiEquivalentPerItem: 0 }, true),
+    makeEstCostRec({ armId: "zc2", modelLabel: "Z2", f1: 0.44 },
+      { apiEquivalentTotal: 0, apiEquivalentPerItem: 0 }, true),
+    makeEstCostRec({ armId: "ms1", modelLabel: "M1", f1: 0.41 },
+      { apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "missing-usage" }, true),
+    makeEstCostRec({ armId: "ms2", modelLabel: "M2", f1: 0.42 },
+      { apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "missing-usage" }, true),
+    makeEstCostRec({ armId: "ms3", modelLabel: "M3", f1: 0.43 },
+      { apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "unpriced-mission" }, true),
+    makeEstCostRec({ armId: "a1", comparator: "alt", isPrimaryComparator: false, f1: 0.1 }, {}, true),
+    makeEstCostRec({ armId: "other", field: "office.province", f1: 0.9 }, {}, true),
+  ];
+  return {
+    results: {
+      ...makeCostResults(recs, {
+        partition: "eval", goldenLabel: "pass2", primaryEstimator: "weighted", costBasisLabel: "extracted_packet",
+        currency: "CAD", fields: ["office.city", "office.province"],
+        fieldLabels: { "office.city": { en: "office city", fr: "ville" } },
+        krippendorffAlphaByField: { "office.city": 0.8, "office.province": 0.8 },
+      }),
+      campaignId: "c-rich",
+    },
+    field: "office.city",
+  };
+}
+
+const EXP_B_TICKS: readonly CostLogTick[] = [
+  { value: 0.001, logValue: -3, label: "0.001" },
+  { value: 0.002, logValue: -2.6989700043360187, label: "0.002" },
+  { value: 0.005, logValue: -2.3010299956639813, label: "0.005" },
+  { value: 0.01, logValue: -2, label: "0.01" },
+  { value: 0.02, logValue: -1.6989700043360187, label: "0.02" },
+  { value: 0.05, logValue: -1.3010299956639813, label: "0.05" },
+  { value: 0.1, logValue: -1, label: "0.1" },
+];
+
+const EXP_B_ARM_ROWS: readonly CostArmRow[] = [
+  ["a1", 0.62, 0.01, 0.002, "api", 744, 339.20519748887955,
+    744, 509.8918918918918, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "api_filled", "seat_measured_hollow", "low"],
+  ["a2", 0.78, 0.04, null, "api", 1092.6712645429766, null,
+    1092.6712645429766, 181.2432432432431, "var(--st-semantic-data-category1, #4E79A7)",
+    "circle", "highlighted", null, "high"],
+  ["s1", 0.58, null, 0.004, "seat", null, 513.5408297603678,
+    513.5408297603678, 592.0540540540541, "var(--st-semantic-data-category5, #59A14F)",
+    "square", null, "seat_measured_hollow", "low"],
+  ["s2", 0.71, null, 0.012, "seat", null, 789.8562694501896,
+    789.8562694501896, 325.027027027027, "var(--st-semantic-data-category5, #59A14F)",
+    "square", null, "seat_estimated_hollow_dotted", "high"],
+  ["cp", 0.81, 0.08, null, "api", 1267.0068968144647, null,
+    1267.0068968144647, 119.62162162162144, "var(--st-semantic-feedback-error, #dc2626)",
+    "star", "api_filled", null, "cascade"],
+  ["inc", 0.5, 0.02, null, "api", 918.3356322714883, null,
+    918.3356322714883, 756.3783783783783, "var(--st-semantic-data-category2, #F28E2B)",
+    "circle", "incomplete_hollow_dashed", null, "medium"],
+];
+
+describe("BD-9 tree-14: Case B bounds, ticks, scene arms and partitioning", () => {
+  it("computes exact Case B bounds, 1-2-5 ticks, partitions and plotted arms", () => {
+    const bIn = makeOrchBInput();
+    const ext = extractCostFieldRecords(bIn.results, bIn.field);
+    const bBounds = computeF1CostBounds(ext.plottableArms);
+    const scene = buildCostPlotScene(ext.primaryRecords, ext.plottableArms, bBounds, COST_LABEL_FONT_SIZE);
+    expect([
+      ext.nullMetricArms, ext.zeroCashArms, ext.missingSourceArms,
+      bBounds, buildLogCostTicks(bBounds.logXMin, bBounds.logXMax),
+      scene.plottedArms, scene.hasEffortPaths,
+    ]).toEqual([
+      [bIn.results.records[6]!], bIn.results.records.slice(7, 9), bIn.results.records.slice(9, 12),
+      { logXMin: -3.15, logXMax: -0.85, yMin: 0.47, yMax: 0.84, hasPositiveCosts: true }, EXP_B_TICKS,
+      mapCostArms(bIn.results.records, "office.city", EXP_B_ARM_ROWS), true,
+    ]);
   });
 });
