@@ -3924,5 +3924,6 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     };
 
     checkFile("src/lineage-registry/verdict-ledger.ts", 9);
+    checkFile("src/lineage-registry/projection.ts", 14);
   }, 60_000);
 });
