@@ -714,3 +714,116 @@ it("rejects mismatched domain lineages and malformed input before routing", asyn
   }
   expect([calls, writes]).toStrictEqual([[], []]);
 });
+
+it("checks full canonical bundles and their fields before exposing a slice to inference", async () => {
+  const { resolveTemplateVersion } = await registerTemplate();
+  const { ports, calls, writes } = capture();
+  const bundle = JSON.parse(active.profileBundleJson);
+  const bad = failure("INVALID_SCHEMA", "Invalid full template bundle.");
+  for (const profileBundleJson of [
+    "null",
+    "{",
+    JSON.stringify(bundle, null, 2),
+    canonicalBytes({
+      ...bundle,
+      registriesMode: "bindings-only",
+    }),
+    canonicalBytes({
+      ...bundle,
+      extra: 1,
+    }),
+    canonicalBytes({
+      ...bundle,
+      presentationHash: "0".repeat(64),
+    }),
+    canonicalBytes({
+      ...bundle,
+      profile: {
+        ...bundle.profile,
+        extra: true,
+      },
+    }),
+    canonicalBytes({
+      ...bundle,
+      documentProjection: {
+        ...bundle.documentProjection,
+        id: "other",
+      },
+    }),
+  ]) {
+    const input = {
+      ...slice,
+      activeTemplateBundles: [
+        {
+          ...active,
+          profileBundleJson,
+        },
+      ],
+    };
+    expect(
+      await runSessionExtraction(input, {
+        ...ports,
+        resolveTemplateVersion,
+      }),
+    ).toStrictEqual(bad);
+  }
+  const found = await resolveTemplateVersion(pin);
+  if (!found.ok) throw Error("Missing registered template");
+  const otherPin = {
+    ...pin,
+    templateDigestSha256: rawEvents[0]!.citation.content_digest,
+  };
+  const otherSlice = {
+    ...slice,
+    activeTemplateBundles: [
+      {
+        ...active,
+        templateRef: otherPin,
+      },
+    ],
+  };
+  const other = {
+    ...found,
+    record: {
+      ...found.record,
+      templateEnvelope: otherPin,
+    },
+  };
+  const empty = capture("session-llm", {
+    ...batchFor("session-llm"),
+    candidates: [],
+  });
+  expect(
+    await runSessionExtraction(otherSlice, {
+      ...empty.ports,
+      resolveTemplateVersion: async () => other,
+    }),
+  ).toStrictEqual(unknownPin);
+  expect(
+    await runSessionExtraction(slice, {
+      ...ports,
+      resolveTemplateVersion: async () => other,
+    }),
+  ).toStrictEqual(unknownPin);
+  expect([calls, writes, empty.calls, empty.writes]).toStrictEqual([[], [], [], []]);
+});
+
+function once<T extends object>(object: T) {
+  const reads: PropertyKey[] = [];
+  return new Proxy(object, {
+    ownKeys(target) {
+      if (reads.includes("keys")) throw Error("repeated enumeration");
+      reads.push("keys");
+      return Reflect.ownKeys(target);
+    },
+    getOwnPropertyDescriptor(target, key) {
+      if (reads.includes(key)) throw Error("repeated descriptor");
+      reads.push(key);
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+    get(_target, key) {
+      if (key === "then") return undefined;
+      throw Error("use the descriptor snapshot");
+    },
+  });
+}
