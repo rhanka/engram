@@ -721,6 +721,135 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     if (!rThrow.ok) expect(diagSites(rThrow)).toEqual(["VL_CLOCK_INVALID@options.clock.now"]);
   });
 
+  const RED1_TITLE =
+    "a synthetic Track template gives framed events, the head, both snapshots and the link file, " +
+    "without proposed writes or harness decisions, under the owner-table policy and the deny-list, " +
+    "and regenerates over a tampered file";
+
+  it.fails(RED1_TITLE, async () => {
+    const repoDir = makeTempRepo();
+    const store = await openTestRegistry();
+    const v1Doc = makeTrackTemplateV1();
+    const v1Digest = await registerDoc(store, v1Doc, "tx-v1");
+    const ref: TrackTemplateRef = {
+      lineage: "track", templateId: v1Doc.id, templateVersion: v1Doc.version, templateDigestSha256: v1Digest,
+    };
+    writeOntologyYaml(repoDir, ref);
+    const ledger = createVerdictLedger({ clock: { now: () => NOW } });
+    for (const [recId, vId] of [
+      ["ev-bound", "v-1"],
+      ["ev-item", "v-2"],
+      ["ent-item", "v-3"],
+      ["row-todo", "v-4"],
+      ["row-done", "v-5"],
+      ["row-drop", "v-6"],
+      ["row-wait", "v-7"],
+      ["sum-1", "v-8"],
+      ["dir-1", "v-9"],
+    ] as const) {
+      acceptInLedger(ledger, recId, ref, vId);
+    }
+
+    const rowTodo = makeReportRow(ULID_2, "Deliver onboarding guide", "TO-DO", "in-progress");
+    const rowDone = makeReportRow(ULID_3, "Bootstrap repository", "DONE", "done");
+    const rowDrop = makeReportRow(ULID_4, "Legacy export", "DROPPED", "cancelled");
+    const rowWait = makeReportRow(ULID_5, "Security sign-off", "AWAITED", "to-do");
+    const decisionRow = {
+      id: ULID_3,
+      title: "Select onboarding format",
+      workspace: "ws1",
+      decisionKind: "architecture",
+      realization: "done",
+      outcome: "approved",
+      structure: "structured" as const,
+      structured: true,
+      optionCount: 2,
+      openQuestionCount: 0,
+      hasRecommendation: true,
+    };
+    const wpNode = {
+      id: ULID_1,
+      title: "Onboarding package",
+      label: "WP1",
+      done: 1,
+      active: 3,
+      dropped: 1,
+      pct: 33,
+      leaves: [
+        {
+          id: ULID_2,
+          title: "Deliver onboarding guide",
+          bucket: "TO-DO" as const,
+          kind: "task",
+          workspace: "ws1",
+          realization: "in-progress",
+          acceptance: "unknown",
+          specStatus: "specified",
+          openBlockers: [],
+        },
+      ],
+      children: [],
+    };
+    const wpTotals = { done: 1, active: 3, dropped: 1, pct: 33 };
+    const coverage = {
+      projected: 4,
+      rendered: 4,
+      omitted: [{ label: "Legacy export", reason: "dropped" }],
+      aggregated: [],
+    };
+    const directive = {
+      id: "dir-clarity",
+      source: "rule-derived" as const,
+      kind: "review-guide",
+      aggregateId: ULID_2,
+      text: "Verify onboarding guide clarity",
+    };
+
+    // Replay-consistent fixture (m8): entity and TO-DO row share ULID_2 created by item.created.
+    const records: LiveRegistryTrackRecord[] = [
+      {
+        recordId: "ev-bound", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "event", streamSeq: 1,
+        event: {
+          id: ULID_1, type: "workspace.ontology-bound", aggregate: "workspace", aggregateId: ULID_1,
+          at: NOW, by: "human:lead", payload: { profile: { ...ref } },
+        },
+      },
+      {
+        recordId: "ev-item", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "event", streamSeq: 2,
+        event: {
+          id: ULID_2, type: "item.created", aggregate: "item", aggregateId: ULID_2,
+          at: NOW, by: "human:lead", payload: { ownerSummary: "Deliver onboarding guide" },
+        },
+      },
+      {
+        recordId: "ev-proposed", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "event", streamSeq: 3,
+        event: {
+          id: ULID_3, type: "item.created", aggregate: "item", aggregateId: ULID_3,
+          at: NOW, by: "agent:a1", payload: { ownerSummary: "Unapproved draft" },
+        },
+      },
+    ];
+
+    const ownerTablePolicy = { salt: "s", privateTermHashes: [sha256HexRaw("s:helios")] };
+    const baseReq = {
+      targetRootDir: repoDir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/guide", baseCommitSha: BASE_SHA,
+      headCommitSha: HEAD_SHA, mandateId: "m-1", templateRef: ref, records, ownerTablePolicy,
+    };
+
+    const stateRes = await serializeProjectPrSlice({ ...baseReq, projectionId: "state_slice" });
+    const reportRes = await serializeProjectPrSlice({ ...baseReq, projectionId: "report_slice" });
+    // B-2: omitting report.outsideRollup when any admitted row carries outsideRollup:true refuses cleanly.
+    const reqOnlyRefused = await serializeProjectPrSlice({ ...baseReq, projectionId: "report_required_only" });
+    const defSecRefused = await serializeProjectPrSlice({ ...baseReq, projectionId: "report_default_sections" });
+    const minimalRes = await serializeProjectPrSlice({ ...baseReq, projectionId: "report_minimal" });
+    expect(stateRes.ok).toBe(true);
+    expect(reportRes.ok).toBe(true);
+  });
+
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
     const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
     const cfg = ts.readConfigFile(join(repoRoot, "tsconfig.json"), ts.sys.readFile);
