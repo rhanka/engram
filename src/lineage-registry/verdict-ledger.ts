@@ -572,3 +572,101 @@ type SettledReplay = RecordReplayVerdictInput & { readonly replayDigest: Sha256D
 type AdmittedReplay = Admitted<"replay-verdict", SettledReplay>;
 type AdmittedReplayQuery = Admitted<"replay-query", ReplayVerdictQuery>;
 type AdmittedTargetId = Admitted<"target-id", string>;
+
+function admitControlVerdict(raw: unknown): AdmittedVerdict {
+  const { data } = readRecord(raw, "verdict", [], reading("verdict"));
+  const v = admit<RecordControlVerdictInput>(VERDICT_INPUT_SPEC, data, "verdict");
+  if (v.gateScope === "project-domain" && v.verdictAuthority !== "track") {
+    refuse(AUTH_SCOPE, "verdict.verdictAuthority", "be 'track' when gateScope is 'project-domain'");
+  }
+  if (v.gateScope === "metamodel-and-privacy" && v.verdictAuthority !== "engram") {
+    refuse(AUTH_SCOPE, "verdict.verdictAuthority", "be 'engram' when gateScope is 'metamodel-and-privacy'");
+  }
+  let reviewStatus: TrackReviewStatus;
+  let acceptedForProjection: boolean;
+  if (v.verdictAuthority === "track") {
+    if (v.templateRef === undefined) refuse(AUTH_SCOPE, "verdict.templateRef", "be stated for project-domain verdicts");
+    if (v.metamodelVersion !== undefined) {
+      refuse(AUTH_SCOPE, "verdict.metamodelVersion", "not be stated for project-domain verdicts");
+    }
+    const row = TRACK_VERDICT_REVIEW_STATUS_BIJECTION.find(
+      (entry) => entry.verdict === v.verdict && entry.proposalDisposition === v.proposalDisposition,
+    );
+    if (row === undefined) refuse(INVALID_PAIR, "verdict", "match a valid Track (verdict, proposalDisposition) pair");
+    reviewStatus = row.reviewStatus;
+    acceptedForProjection = row.acceptedForProjection;
+  } else {
+    if (v.metamodelVersion !== "engram.metamodel/v1") {
+      refuse(AUTH_SCOPE, "verdict.metamodelVersion", "be 'engram.metamodel/v1' for metamodel-and-privacy verdicts");
+    }
+    if (v.templateRef !== undefined) refuse(AUTH_SCOPE, "verdict.templateRef", "not be stated for engram verdicts");
+    if (v.verdict === "allow" && v.proposalDisposition === "stays-proposed") {
+      reviewStatus = "proposed";
+      acceptedForProjection = false;
+    } else if (v.verdict === "block" && v.proposalDisposition === "refused") {
+      reviewStatus = "rejected";
+      acceptedForProjection = false;
+    } else {
+      refuse(INVALID_PAIR, "verdict", "be ('allow','stays-proposed') or ('block','refused') for engram authority");
+    }
+  }
+  return Object.freeze({
+    ...v, reviewStatus, acceptedForProjection, verdictDigest: canonicalVerdictDigest(v),
+  }) as AdmittedVerdict;
+}
+
+function admitReplayVerdict(raw: unknown): AdmittedReplay {
+  const { data } = readRecord(raw, "replay", [], reading("replay"));
+  const r = admit<RecordReplayVerdictInput>(REPLAY_INPUT_SPEC, data, "replay");
+  if (r.verdict === "match") {
+    if (r.acceptance !== "accepted") {
+      refuse(INVALID_PAIR, "replay.acceptance", "be 'accepted' when replay.verdict is 'match'");
+    }
+    if (!r.templateConformant) {
+      refuse(INVALID_PAIR, "replay.templateConformant", "be true when replay.verdict is 'match'");
+    }
+    if (r.mismatches.length > 0) {
+      refuse(INVALID_PAIR, "replay.mismatches", "be empty when replay.verdict is 'match'");
+    }
+  } else {
+    if (r.acceptance !== "refused") {
+      refuse(INVALID_PAIR, "replay.acceptance", "be 'refused' when replay.verdict is 'mismatch'");
+    }
+    if (r.templateConformant && r.mismatches.length === 0) {
+      refuse(INVALID_PAIR, "replay.mismatches", "state at least one mismatch or non-conformance on 'mismatch'");
+    }
+  }
+  return Object.freeze({ ...r, replayDigest: canonicalVerdictDigest(r) }) as AdmittedReplay;
+}
+
+function admitReplayQuery(raw: unknown): AdmittedReplayQuery {
+  const { data } = readRecord(raw, "query", [], reading("query"));
+  return admit<ReplayVerdictQuery>(REPLAY_QUERY_SPEC, data, "query") as AdmittedReplayQuery;
+}
+
+function admitTargetId(raw: unknown): AdmittedTargetId {
+  const val = readScalar(raw, "targetRecordId", reading("targetRecordId"));
+  if (typeof val !== "string" || val.trim().length === 0) {
+    refuse(SYNTAX, "targetRecordId", "be a non-empty string");
+  }
+  return val as AdmittedTargetId;
+}
+
+function admitLedgerOptions(raw: unknown): Entered<ClockPort, VerdictLedgerDiagnostic> {
+  return enterLedger("options", () => {
+    const { data, apart } = readRecord(raw, "options", ["clock"], reading("options"));
+    admit(recSpec<Code>({}), data, "options");
+    return capturePort(apart.get("clock"), ["now"], "options.clock", CLOCK_INVALID) as ClockPort;
+  });
+}
+
+interface LedgerState {
+  readonly byVerdictId: Map<string, RecordedControlVerdict>;
+  readonly byTarget: Map<string, RecordedControlVerdict[]>;
+  readonly byReplayKey: Map<string, RecordedReplayVerdict>;
+}
+
+const findLast = <T>(items: readonly T[], pred: (item: T) => boolean): T | undefined => {
+  for (let i = items.length - 1; i >= 0; i -= 1) if (pred(items[i]!)) return items[i];
+  return undefined;
+};
