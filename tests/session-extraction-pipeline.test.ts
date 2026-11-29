@@ -1237,3 +1237,47 @@ it("admits both neutral result ports only through a closed capture envelope", as
     }
   }
 });
+
+it("reads the registry envelope, hydrated record and shared document data by descriptor once", async () => {
+  const { ports } = capture();
+  const registry = await registerTemplate();
+  const found = await registry.resolveTemplateVersion(pin);
+  if (!found.ok || !found.record.document) throw Error("Missing registered document");
+  const attr = once({ kind: "boolean" as const });
+  const original = found.record.document;
+  const document = once({
+    ...original,
+    node_types: {
+      ...original.node_types,
+      item: {
+        ...original.node_types.item,
+        attributes: {
+          ...original.node_types.item!.attributes,
+          details: {
+            kind: "record" as const,
+            attributes: { done: attr },
+          },
+        },
+      },
+    },
+  });
+  const record = once({
+    ...found.record,
+    templateEnvelope: once({ ...found.record.templateEnvelope }),
+    document,
+  });
+  const resolveTemplateVersion = async () =>
+    once({
+      ...found,
+      record,
+    });
+  expect(
+    await runSessionExtraction(slice, {
+      ...ports,
+      resolveTemplateVersion,
+    }),
+  ).toStrictEqual({
+    ok: true,
+    value: projectReceipts["session-llm"],
+  });
+});
