@@ -104,7 +104,9 @@ export function validateTreeNormalForm(
 /** Validates a BPMN semantic tree against both S-1..S-11 and N-1..N-7 rules. */
 export function validateBpmnTree(tree: unknown, options?: NormalFormValidationOptions): TreeValidationResult {
   const index = getTreeIndex(options);
-  const shared = options ? { ...options, index } : { index };
+  const shared: NormalFormValidationOptions = options?.previousTree !== undefined
+    ? { index, previousTree: options.previousTree }
+    : { index };
   const structural = validateTreeStructure(tree, shared);
   const normalForm = validateTreeNormalForm(tree, shared);
   const findings = [...structural.findings, ...normalForm.findings];
