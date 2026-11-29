@@ -2351,3 +2351,57 @@ describe("BD-8 tree-31: iso-F1 rEnd clamp (F-ISO03) and MINOR 4 nit assertions",
     ]);
   });
 });
+
+describe("BD-8 tree-32..36: full-SVG overflow geometry with multi-gridline Y, iso-F1 and effort", () => {
+  it("scales Y gridlines, iso-F1 curves, effort paths and markers to expanded plotHeight", () => {
+    const ovf2Res = makePrResults([
+      ...Array.from({ length: 11 }, (_, i) => makeEstRecord({
+        armId: `m${i}`, provider: i === 0 ? "Google" : "OpenAI",
+        model: i === 0 ? "gemini-4-argon" : "gpt-6-astra",
+        effort: i === 1 ? "low" : i === 2 ? "high" : "medium",
+        isHighlighted: i === 0, modelLabel: `M${i}`,
+        recall: 0.53 + i * 0.0001, precision: 0.522 + (i % 2) * 0.0002,
+      }, false)),
+      makeEstRecord({ armId: "hi", provider: "OpenAI", model: "gpt-6-astra", effort: "max",
+        modelLabel: "Hi", recall: 0.57, precision: 0.68 }, false),
+    ], { fields: ["office.city"], krippendorffAlphaByField: { "office.city": 0.8 }, partition: "sealed" });
+    const ovf2 = renderPrecisionRecallChart({
+      results: { ...ovf2Res, campaignId: "c3" }, field: "office.city",
+      viewport: "0.52,0.58,0.52,0.70", fontSize: 105,
+    });
+    const EXP_OVF2_ARM_ROWS = [
+      [0, 0.53, 0.522, 0.5259695817490494, 300.0000000000004, 1082.4888888888888,
+        "var(--st-semantic-data-category5, #59A14F)", "square", "highlighted", "medium"],
+      [1, 0.5301, 0.5222, 0.5261203459089613, 302.2200000000002, 1081.337777777778,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "low"],
+      [2, 0.5302, 0.522, 0.5260680478996389, 304.43999999999994, 1082.4888888888888,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "high"],
+      [3, 0.5303, 0.5222, 0.5262188313539192, 306.6599999999997, 1081.337777777778,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "medium"],
+      [4, 0.5304, 0.522, 0.5261664766248575, 308.8799999999994, 1082.4888888888888,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "medium"],
+      [5, 0.5305, 0.5222, 0.5263172793768405, 311.0999999999992, 1081.337777777778,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "medium"],
+      [6, 0.5306000000000001, 0.522, 0.5262648679460384, 313.3200000000014, 1082.4888888888888,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "medium"],
+      [7, 0.5307000000000001, 0.5222, 0.5264156899990502, 315.5400000000012, 1081.337777777778,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "medium"],
+      [8, 0.5308, 0.522, 0.5263632218844986, 317.76000000000096, 1082.4888888888888,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "medium"],
+      [9, 0.5309, 0.5222, 0.5265140632418572, 319.9800000000007, 1081.337777777778,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "medium"],
+      [10, 0.531, 0.522, 0.5264615384615385, 322.2000000000005, 1082.4888888888888,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "medium"],
+      [11, 0.57, 0.68, 0.62016, 1187.9999999999995, 173.11111111111063,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "max"],
+    ] as const;
+    const mapOvf2Arms = (recs: readonly BenchResultRecord[], rows: readonly (readonly [
+      number, number, number, number, number, number, string, GlyphShape, GlyphState, EffortLevel,
+    ])[]) => rows.map(([idx, recall, precision, f1, x, y, color, shape, state, effort]) => ({
+      record: recs[idx]!, recall, precision, f1, x, y, color, shape, state, effort,
+    }));
+    expect([ovf2.width, ovf2.height, ovf2.plotHeight, ovf2.plottedArms]).toEqual([
+      1623.65, 1236, 1036, mapOvf2Arms(ovf2Res.records, EXP_OVF2_ARM_ROWS),
+    ]);
+  });
+});
