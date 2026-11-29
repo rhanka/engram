@@ -1160,6 +1160,147 @@ function admitTrackSliceInput(raw: unknown): Entered<AdmittedTrackSliceInput, Me
   }, "track");
 }
 
+function filterAcceptedTrackRecords(
+  admitted: AdmittedTrackSliceInput,
+  snapshotSchema: TrackPrFileProjectionDecl["state_snapshot"]["schema"],
+) {
+  const { data, verdictLedger } = admitted;
+  const events: Array<Extract<LiveRegistryTrackRecord, { readonly kind: "event" }>> = [];
+  const entities: Array<Extract<LiveRegistryTrackRecord, { readonly kind: "state-entity" }>> = [];
+  const reportRows: Array<Extract<LiveRegistryTrackRecord, { readonly kind: "report-row" }>> = [];
+  const reportSummaries: Array<Extract<LiveRegistryTrackRecord, { readonly kind: "report-summary" }>> = [];
+  const directives: SnapshotDirective[] = [];
+  const excludedRecordIds: string[] = [];
+  for (let i = 0; i < data.records.length; i += 1) {
+    const rec = data.records[i]!;
+    const inScope =
+      rec.tenantId === data.tenantId && rec.workspaceId === data.workspaceId &&
+      rec.derivedWorktreeId === data.derivedWorktreeId && rec.domain === "project" &&
+      sameRef(rec.templateRef, data.templateRef);
+    if (!inScope) {
+      excludedRecordIds.push(rec.recordId);
+      continue;
+    }
+    if (!readLedgerStatus(verdictLedger, rec.recordId, `input.records[${i}]`).acceptedForProjection) {
+      if (
+        snapshotSchema === "track.snapshot/v1" &&
+        (rec.kind === "report-row" || rec.kind === "report-summary" || rec.kind === "directive")
+      ) {
+        refuse(D29_INCOMPLETE, `input.records[${i}]`, "be accepted for projection under track.snapshot/v1");
+      }
+      excludedRecordIds.push(rec.recordId);
+      continue;
+    }
+    if (rec.kind === "event") events.push(rec);
+    else if (rec.kind === "state-entity") entities.push(rec);
+    else if (rec.kind === "report-row") reportRows.push(rec);
+    else if (rec.kind === "report-summary") reportSummaries.push(rec);
+    else directives.push(rec.directive);
+  }
+  return Object.freeze({
+    events: Object.freeze(events),
+    entities: Object.freeze(entities),
+    reportRows: Object.freeze(reportRows),
+    reportSummaries: Object.freeze(reportSummaries),
+    directives: Object.freeze(directives),
+    excludedRecordIds: Object.freeze(excludedRecordIds),
+  });
+}
+
+async function runTrackSliceProjection(
+  admitted: AdmittedTrackSliceInput,
+): Promise<Extract<SerializeProjectPrSliceResult, { readonly ok: true }>> {
+  const { rootDir, registry, data, ownerPolicy, writeToDisk } = admitted;
+  const rawYaml = readConfinedTextFile(rootDir, "track.ontology.yaml", "track.ontology.yaml");
+  if (rawYaml === null) refuse(NOT_REGISTERED, "track.ontology.yaml", "exist at targetRootDir/track.ontology.yaml");
+  const manifest = parseTrackOntologyYaml(rawYaml, "track.ontology.yaml");
+  if (!sameRef(manifest.profile, data.templateRef)) {
+    refuse(DIGEST_MISMATCH, "track.ontology.yaml.profile", "match input.templateRef exactly");
+  }
+  const doc = await resolveTemplateDoc(registry, data.templateRef, "input.templateRef");
+  if (data.baseTemplateRef !== undefined) {
+    await resolveTemplateDoc(registry, data.baseTemplateRef, "input.baseTemplateRef");
+  }
+  const { key: declKey, decl } = selectProjectionDecl<TrackPrFileProjectionDecl>(
+    doc, data.projectionId, "track", "track-pr-slice", D29_INCOMPLETE, new Set(),
+  );
+  if (decl.state_snapshot.schema === "track.snapshot/v1" && decl.state_snapshot.report_sections !== undefined) {
+    const declared = new Set(decl.state_snapshot.report_sections);
+    const hasInvalid = decl.state_snapshot.report_sections.some((s) => !VALID_REPORT_SECTION_SET.has(s));
+    const hasMissing = REQUIRED_REPORT_SECTIONS.some((s) => !declared.has(s));
+    if (hasInvalid || hasMissing || declared.size !== decl.state_snapshot.report_sections.length) {
+      refuse(
+        D29_INCOMPLETE,
+        `template.file_projections.${declKey}.state_snapshot.report_sections`,
+        "declare every required track.snapshot/v1 section (only report.outsideRollup is optional)",
+      );
+    }
+  }
+  const filtered = filterAcceptedTrackRecords(admitted, decl.state_snapshot.schema);
+  const stream = frameTrackEvents(filtered.events, decl, data.templateRef);
+  const snapshot = decl.state_snapshot.schema === "track.state-snapshot/v1"
+    ? buildStateSnapshot(decl, stream.head.streamLength, filtered.entities)
+    : buildReportSnapshot(declKey, decl, stream.events, filtered);
+  const snapshotBytes = `${canonicalBytes(snapshot)}\n`;
+  const snapshotSha256 = sha256Of(snapshotBytes);
+  const sites: ProjSite[] = [];
+  auditOwnerFields(stream.cores as unknown as Plain, "events", null, ownerPolicy, sites);
+  auditOwnerFields(snapshot, "snapshot", null, ownerPolicy, sites);
+  screenDocWithD7(
+    { events: stream.cores as unknown as JsonValue, snapshot: snapshot as unknown as JsonValue },
+    data.privacy, "track", "serializeProjectPrSlice", sites,
+  );
+  if (sites.length > 0) throw new Refused<Code>(sites);
+  const pathVars = { prBranchSlug: data.prBranchSlug, streamLength: String(stream.head.streamLength) };
+  const resolveTrackPath = (tpl: string, diagPath: string): ConfinedPath =>
+    substitutePathTemplate(tpl, pathVars, ".track", false, diagPath);
+  const eventJournalPath = resolveTrackPath(
+    decl.event_journal.relative_path_template, "event_journal.relative_path_template",
+  );
+  const headPath = resolveTrackPath(decl.head_anchor.relative_path_template, "head_anchor.relative_path_template");
+  const stateSnapshotPath = resolveTrackPath(
+    decl.state_snapshot.relative_path_template, "state_snapshot.relative_path_template",
+  );
+  const linkSidecarPath = resolveTrackPath(
+    decl.link_fingerprint_sidecar.relative_path_template, "link_fingerprint_sidecar",
+  );
+  if (new Set([eventJournalPath, headPath, stateSnapshotPath, linkSidecarPath]).size !== 4) {
+    refuse(PATH_ESCAPE, "file_projections", "map all four .track/ artifacts to distinct paths");
+  }
+  const linkFingerprint = jcsDigestOf({
+    templateRef: data.templateRef, eventJournalSha256: stream.eventJournalSha256,
+    stateSnapshotSha256: snapshotSha256, head: stream.head,
+  });
+  const sharedFields = {
+    producer: "engram" as const, acceptor: "track-control" as const,
+    registryAuthority: "engram" as const, contentMode: "both" as const, templateRef: data.templateRef,
+    ...(data.baseTemplateRef === undefined ? {} : { baseTemplateRef: data.baseTemplateRef }),
+    ...(data.mappingRef === undefined ? {} : { mappingRef: data.mappingRef }),
+    eventJournalPath, eventJournalSha256: stream.eventJournalSha256,
+    stateSnapshotPath, stateSnapshotSchema: decl.state_snapshot.schema, stateSnapshotSha256: snapshotSha256,
+    headPath, head: stream.head, linkFingerprint,
+  };
+  const sidecarBytes = `${canonicalBytes({ schema: "engram.track-pr-link-fingerprint/v1", ...sharedFields })}\n`;
+  const fileMap: Record<string, string> = {
+    [eventJournalPath]: stream.eventJournalBytes,
+    [headPath]: stream.headBytes,
+    [stateSnapshotPath]: snapshotBytes,
+    [linkSidecarPath]: sidecarBytes,
+  };
+  if (writeToDisk) {
+    writeConfinedFiles(rootDir, [
+      { relPath: eventJournalPath, content: stream.eventJournalBytes, diagPath: "eventJournalPath" },
+      { relPath: headPath, content: stream.headBytes, diagPath: "headPath" },
+      { relPath: stateSnapshotPath, content: snapshotBytes, diagPath: "stateSnapshotPath" },
+      { relPath: linkSidecarPath, content: sidecarBytes, diagPath: "linkSidecarPath" },
+    ]);
+  }
+  return Object.freeze({
+    ok: true, ...sharedFields, linkSidecarPath, contentDigestSha256: sha256Of(sidecarBytes),
+    files: Object.freeze(fileMap), wroteToDisk: writeToDisk, excludedRecordIds: filtered.excludedRecordIds,
+  });
+}
+
 export async function serializeProjectPrSlice(_input: unknown): Promise<SerializeProjectPrSliceResult> {
   return Object.freeze({ ok: false, diagnostics: Object.freeze([]) });
 }
