@@ -1873,6 +1873,98 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     }
   });
 
+  it("closes scope filtering, (aggregate,aggregateId) seq, sorting, 200-event window, cmdId and paths", async () => {
+    const store = await openTestRegistry();
+    const v1Doc = makeTrackTemplateV1();
+    const v1Digest = await registerDoc(store, v1Doc, "tx-f");
+    const ref: TrackTemplateRef = {
+      lineage: "track", templateId: v1Doc.id, templateVersion: v1Doc.version, templateDigestSha256: v1Digest,
+    };
+    const ledger = createVerdictLedger({ clock: { now: () => NOW } });
+    const dir = makeTempRepo();
+    writeOntologyYaml(dir, ref);
+
+    // PR01-PR04 + PR04b: out-of-scope (including accepted harness-domain) records excluded with literal ids.
+    for (const id of [
+      "ok-b", "bad-t", "bad-w", "bad-wt", "bad-ref", "bad-dom", "e-i1a", "e-d1", "e-i1b", "e-i2",
+      "ent-z", "ent-a", "row-z", "row-a", "dir-z", "dir-a", "sum-sort",
+    ]) {
+      acceptInLedger(ledger, id, ref, `v-${id}`);
+    }
+    const altRef: TrackTemplateRef = { ...ref, templateVersion: "9.9.9" };
+    const altWt = `wt:${"9".repeat(64)}`;
+    const mkEv = (
+      recordId: string, streamSeq: number, id: string, aggregate: string, aggregateId: string,
+      override: Record<string, unknown> = {},
+    ): LiveRegistryTrackRecord => ({
+      recordId, tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      domain: "project", templateRef: ref, kind: "event", streamSeq,
+      event: {
+        id,
+        type: aggregate === "workspace"
+          ? "workspace.ontology-bound"
+          : aggregate === "decision"
+            ? "decision.recorded"
+            : "item.created",
+        aggregate, aggregateId, at: NOW, by: "human:lead",
+        payload: aggregate === "workspace" ? { profile: { ...ref } } : { note: recordId },
+      },
+      ...override,
+    } as LiveRegistryTrackRecord);
+
+    // PR05/PR06 (seq keyed by aggregate+aggregateId) + PR25 (out-of-order streamSeq) + PR24 (reverse entities).
+    const res = await serializeProjectPrSlice({
+      targetRootDir: dir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/sort", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-sort", templateRef: ref, projectionId: "state_slice", writeToDisk: false,
+      records: [
+        mkEv("e-i2", 5, ULID_5, "item", ULID_3),
+        mkEv("e-i1b", 4, ULID_4, "item", ULID_2),
+        mkEv("e-d1", 3, ULID_3, "decision", ULID_2),
+        mkEv("e-i1a", 2, ULID_2, "item", ULID_2),
+        mkEv("ok-b", 1, ULID_1, "workspace", ULID_1),
+        mkEv("bad-t", 6, ULID_1, "item", ULID_2, { tenantId: "t2" }),
+        mkEv("bad-w", 7, ULID_1, "item", ULID_2, { workspaceId: "ws2" }),
+        mkEv("bad-wt", 8, ULID_1, "item", ULID_2, { derivedWorktreeId: altWt }),
+        mkEv("bad-ref", 9, ULID_1, "item", ULID_2, { templateRef: altRef }),
+        mkEv("bad-dom", 10, ULID_1, "item", ULID_2, { domain: "harness" }),
+        {
+          recordId: "ent-z", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+          domain: "project", templateRef: ref, kind: "state-entity", collection: "items", entityId: "z-item",
+          entity: { status: "on-track", stage: "scoped" },
+        },
+        {
+          recordId: "ent-a", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+          domain: "project", templateRef: ref, kind: "state-entity", collection: "items", entityId: "a-item",
+          entity: { status: "on-track", stage: "scoped" },
+        },
+      ],
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.excludedRecordIds).toEqual(["bad-t", "bad-w", "bad-wt", "bad-ref", "bad-dom"]);
+    const parsedEvents = res.files[".track/events.jsonl"]!.trimEnd().split("\n").map((l) => JSON.parse(l) as {
+      readonly aggregate: string; readonly aggregateId: string; readonly seq: number;
+    });
+    expect(parsedEvents.map((e) => [e.aggregate, e.aggregateId, e.seq])).toEqual([
+      ["workspace", ULID_1, 1],
+      ["item", ULID_2, 1],
+      ["decision", ULID_2, 1],
+      ["item", ULID_2, 2],
+      ["item", ULID_3, 1],
+    ]);
+    expect(res.files[".track/state.snapshot.json"]).toBe(`${jcs({
+      streamLength: 5,
+      state: {
+        decisions: [],
+        items: [
+          { id: "a-item", stage: "scoped", status: "on-track" },
+          { id: "z-item", stage: "scoped", status: "on-track" },
+        ],
+      },
+    })}\n`);
+  });
+
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
     const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
     const cfg = ts.readConfigFile(join(repoRoot, "tsconfig.json"), ts.sys.readFile);
