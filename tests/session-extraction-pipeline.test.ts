@@ -1281,3 +1281,144 @@ it("reads the registry envelope, hydrated record and shared document data by des
     value: projectReceipts["session-llm"],
   });
 });
+
+it("distinguishes malformed registry data from a valid negative lookup and a mismatched projection", async () => {
+  const { ports, calls, writes } = capture();
+  const found = await (await registerTemplate()).resolveTemplateVersion(pin);
+  if (!found.ok) throw Error("Missing registered document");
+  const diagnostic = {
+    code: "MM_DIGEST_MISMATCH",
+    severity: "error",
+    lineage: "track",
+    path: "lookup",
+    subject: "work",
+    message: "Mismatch",
+  };
+  const negative = {
+    ok: false,
+    status: "not-found",
+    diagnostics: [diagnostic],
+  };
+  const run = (reply: unknown) =>
+    runSessionExtraction(slice, {
+      ...ports,
+      resolveTemplateVersion: async () => reply as never,
+    });
+  const cyclic: Record<string, unknown> = {};
+  cyclic.self = cyclic;
+  const revoked = Proxy.revocable({}, {});
+  revoked.revoke();
+  for (const raw of [
+    {},
+    { ok: true },
+    { ok: 1 },
+    {
+      ...found,
+      extra: true,
+    },
+    {
+      ...negative,
+      record: found.record,
+    },
+    {
+      ...negative,
+      diagnostics: absent,
+    },
+    {
+      ...negative,
+      status: "missing",
+    },
+    {
+      ...found,
+      status: "not-found",
+    },
+    {
+      ...found,
+      record: revoked.proxy,
+    },
+    {
+      ...found,
+      record: {},
+    },
+  ]) {
+    expect(await run(raw)).toStrictEqual(badReply);
+  }
+  const fields: [string, unknown][] = [
+    ["extra", 1],
+    ["pinnedRawBytes", []],
+    ["registeredAtIso", "yesterday"],
+    ["originTxId", ""],
+    ["templateEnvelope", null],
+    ["templateEnvelope.extra", 1],
+    ["templateEnvelope.templateId", ":invalid"],
+    ["templateEnvelope.templateVersion", "*"],
+    ["templateEnvelope.lineage", "unregistered"],
+    ["templateEnvelope.templateDigestSha256", "bad"],
+    ["document", cyclic],
+    ["document", undefined],
+    ["document", "not an object"],
+    ["document.extra", true],
+    ["document.node_types.item.attributes.title.kind", "opaque"],
+    ["document.node_types.item.attributes.title.extra", true],
+    ["document.presentation", { invalid: -0 }],
+    ["document.node_types.item.attributes.title.required", "yes"],
+    ["templateId", ":invalid"],
+    ["templateVersion", "~1.0.0"],
+    ["lineage", "unknown"],
+    ["templateDigestSha256", "invalid"],
+    ["presentationDigest", "bad"],
+    ["rawSha256", "bad"],
+    ["pinsDigest", "bad"],
+    ["bundleDigest", "bad"],
+    ["mappingDigestSha256", "bad"],
+    ["parentPin", {}],
+    ["mappingPin", {}],
+    ["composedLineagePins", [pin]],
+    [
+      "composedLineagePins",
+      [{
+        ...pin,
+        importAlias: "lib",
+        templateVersion: "^1.0.0",
+      }],
+    ],
+    ["nodeTypeIds", [null]],
+    ["metamodelVersion", "v3"],
+    ["locked", 0],
+    ["pinnedBundleJson", null],
+    ["provenance.extra", 1],
+    ["provenance.sourceRepo", ""],
+    ["provenance.sourcePath", ""],
+    ["provenance.sourceRevision", ""],
+    ["writerMandate.extra", 1],
+    ["writerMandate.scope", ""],
+    ["writerMandate.role", "unknown"],
+    ["writerMandate.mandateId", ""],
+    ["writerMandate.instance", ""],
+    ["writerMandate.rights", [null]],
+    ["writerMandate.signatures", []],
+    ["writerMandate.signatures.0.alg", "unknown"],
+    ["writerMandate.signatures.0.by", ""],
+    ["writerMandate.signatures.0.value", ""],
+    ["writerMandate.envelopeDigest", "bad"],
+    ["writerMandate.expiresAt", "yesterday"],
+  ];
+  for (const [path, value] of fields)
+    expect(await run(change(found, "record." + path, value)), path).toStrictEqual(badReply);
+  for (const path of ["code", "severity", "lineage", "message", "subject", "path", "extra"]) {
+    expect(await run(change(negative, "diagnostics.0." + path, 10)), path).toStrictEqual(badReply);
+  }
+  for (const status of ["not-found", "refused-integrity-mismatch", "refused-metamodel-invalid"]) {
+    expect(
+      await run({
+        ...negative,
+        status,
+      }),
+    ).toStrictEqual(unknownPin);
+  }
+  expect(await run(change(found, "record.document", null))).toStrictEqual(unknownPin);
+  expect(
+    await run(change(found, "record.document.node_types.item.definition", "Another document")),
+  ).toStrictEqual(unknownPin);
+  expect([calls, writes]).toStrictEqual([[], []]);
+});
