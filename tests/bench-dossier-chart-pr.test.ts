@@ -688,5 +688,25 @@ describe("BD-8 tree-13: plot scene radii (r=9/7.5/6), priority, z-order and regi
       .toEqual([["B1", "greedy", 5, 8, false], ["A1", "greedy", 5, 4, false], ["G1", "greedy", 5, 0, true],
         ["CP", "greedy", 11, 3, false], ["A2", "greedy", 5, 0, true]]);
     expect([scene.hasEffortPaths, scene.isoCurves.map((c) => c.f1)]).toEqual([true, [0.6]]);
+    expect(scene.markersXml).toBe(
+      '<rect x="796.59" y="471.5" width="9" height="9" fill="var(--st-semantic-surface-default, #ffffff)"'
+      + ' stroke="var(--st-semantic-data-category6, #EDC948)" stroke-width="1.9" stroke-dasharray="3.5 2"/>'
+      + '<g><rect x="406.5" y="699.5" width="9" height="9" fill="var(--st-semantic-surface-default, #ffffff)"'
+      + ' stroke="var(--st-semantic-data-category5, #59A14F)" stroke-width="1.9" stroke-dasharray="3.5 2"/>'
+      + '<circle cx="411" cy="704" r="9" fill="none" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="2.4"/></g>'
+      + '<circle cx="268.29" cy="324" r="5" fill="var(--st-semantic-data-category1, #4E79A7)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/>'
+      + '<polygon points="820.11,468.5 822.1,473.27 827.25,473.68 823.32,477.04 824.52,482.07 820.11,479.38'
+      + ' 815.71,482.07 816.9,477.04 812.98,473.68 818.13,473.27" fill="var(--st-semantic-feedback-error, #dc2626)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/>'
+      + '<circle cx="839.14" cy="476" r="5" fill="var(--st-semantic-data-category1, #4E79A7)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="2.4"/>',
+    );
+    const pRecs = [makePrRecord({ armId: "n1", modelLabel: "WWWW", recall: 0.498, precision: 0.5 }),
+      makePrRecord({ armId: "c1", modelLabel: "WWWW", isCascade: true, recall: 0.5, precision: 0.5 }),
+      makePrRecord({ armId: "h1", modelLabel: "WWWW", isHighlighted: true, recall: 0.502, precision: 0.5 })];
+    expect(buildPrPlotScene(pRecs, pRecs, { xMin: 0, xMax: 1, yMin: 0, yMax: 1, explicit: true }, 240)
+      .labelResult.labels.map((l) => l.mode)).toEqual(["column", "greedy", "greedy"]);
   });
 });
