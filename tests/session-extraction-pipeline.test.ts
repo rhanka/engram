@@ -1503,3 +1503,126 @@ it("rejects sparse arrays, misplaced length descriptors and cycles without inspe
     );
   }
 });
+
+it("binds both bundle identity fields to the active pin and accepts only closed full registry snapshots", async () => {
+  const { ports, calls, writes } = capture();
+  const found = await (await registerTemplate()).resolveTemplateVersion(pin);
+  if (!found.ok) throw Error("Missing registered document");
+  for (const [field, different] of [
+    ["templateId", "other"],
+    ["templateVersion", "2.0.0"],
+  ]) {
+    const ref = change(pin, field!, different);
+    const input = change(slice, "activeTemplateBundles.0.templateRef", ref);
+    const record = change(change(found.record, field!, different), "templateEnvelope", ref);
+    const resolveTemplateVersion = async () => ({
+      ...found,
+      record,
+    });
+    expect(
+      await runSessionExtraction(input, {
+        ...ports,
+        resolveTemplateVersion,
+      }),
+    ).toStrictEqual(unknownPin);
+  }
+  const document = {
+    ...template,
+    registries: {
+      work: {
+        source: "work.csv",
+        id_column: "id",
+        label_column: "title",
+        alias_columns: [],
+        node_type: "item",
+      },
+    },
+  };
+  const full = bundleProfile(canonicalBytes(document), { work: [] });
+  if (!full.ok) throw Error(JSON.stringify(full));
+  const { resolveTemplateVersion } = await registerTemplate("track", document);
+  const templateRef = {
+    ...pin,
+    templateDigestSha256: fromInternalDigest(full.bundle.profileHash),
+  };
+  const registeredSlice = {
+    ...slice,
+    activeTemplateBundles: [
+      {
+        ...active,
+        templateRef,
+        profileBundleJson: canonicalBytes(full.bundle),
+      },
+    ],
+  };
+  const strategy = {
+    ...ports.strategy,
+    extractSlice: async () => reachedRecorder as never,
+  };
+  expect(
+    await runSessionExtraction(registeredSlice, {
+      ...ports,
+      resolveTemplateVersion,
+      strategy,
+    }),
+  ).toStrictEqual(reachedRecorder);
+  for (const [path, value] of [
+    ["extra", true],
+    ["registryId", "other"],
+    ["recordCount", -1],
+    ["recordsDigest", "invalid"],
+    ["binding.extra", true],
+    ["binding.source", "different.csv"],
+  ] as const) {
+    const bundle = change(full.bundle, "registries.work." + path, value);
+    const input = change(
+      registeredSlice,
+      "activeTemplateBundles.0.profileBundleJson",
+      canonicalBytes(bundle),
+    );
+    expect(
+      await runSessionExtraction(input, {
+        ...ports,
+        resolveTemplateVersion,
+        strategy,
+      }),
+      path,
+    ).toStrictEqual(failure("INVALID_SCHEMA", "Invalid full template bundle."));
+  }
+  expect([calls, writes]).toStrictEqual([[], []]);
+});
+
+async function modelFixture(document: MetamodelTemplateDocument) {
+  const full = bundleProfile(canonicalBytes(document), {});
+  if (!full.ok) throw Error(JSON.stringify(full));
+  const templateRef = {
+    ...pin,
+    templateDigestSha256: fromInternalDigest(full.bundle.profileHash),
+  };
+  const input = {
+    ...slice,
+    activeTemplateBundles: [
+      {
+        ...active,
+        templateRef,
+        profileBundleJson: canonicalBytes(full.bundle),
+      },
+    ],
+  };
+  const { resolveTemplateVersion } = await registerTemplate("track", document);
+  return async (items: readonly ExtractedCandidateItem[]) => {
+    const candidates = items.map((candidate) => ({
+      ...candidate,
+      templateRef,
+    }));
+    const { ports } = capture("session-llm", {
+      ...batchFor("session-llm"),
+      candidates,
+    });
+    return runSessionExtraction(input, {
+      ...ports,
+      resolveTemplateVersion,
+      recordExtraction: async () => reachedRecorder as never,
+    });
+  };
+}
