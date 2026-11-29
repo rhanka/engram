@@ -7,6 +7,7 @@ import {
   PR_DEFAULT_LAYOUT, PR_LANGUAGES, PR_LABEL_FONT_SIZE, PR_MARKER_SIZE, PrecisionRecallChartError, failPr,
 } from "../src/bench-dossier/chart-pr-types.js";
 import { computePrecisionRecallBounds, extractFieldRecords } from "../src/bench-dossier/chart-pr-bounds.js";
+import { parsePrecisionRecallInput, parsePrecisionRecallViewport } from "../src/bench-dossier/chart-pr-input.js";
 
 function catchCode(fn: () => unknown): readonly [string, string, string] {
   try { fn(); } catch (err) {
@@ -114,5 +115,92 @@ describe("BD-8 tree-02: field extraction, null-metric filtering and 4-edge auto-
       .toEqual({ xMin: 0.47, xMax: 0.53, yMin: -0.02, yMax: 0.035, explicit: false });
     expect(computePrecisionRecallBounds([], null).bounds)
       .toEqual({ xMin: -0.02, xMax: 1.02, yMin: -0.02, yMax: 1.02, explicit: false });
+  });
+});
+
+describe("BD-8 tree-03: viewport parser, input defaults and Check 8 / Check 9 negatives", () => {
+  it("parses absent, undefined, object, string viewports and input defaults vs non-defaults", () => {
+    expect(parsePrecisionRecallViewport(undefined)).toBeNull();
+    expect(parsePrecisionRecallViewport(" -0.02 , 1.02 , 0.1 , 0.9 "))
+      .toEqual({ rMin: -0.02, rMax: 1.02, pMin: 0.1, pMax: 0.9 });
+    expect(parsePrecisionRecallViewport({ rMin: 0, rMax: 0.8, pMin: 0.2, pMax: 1 }))
+      .toEqual({ rMin: 0, rMax: 0.8, pMin: 0.2, pMax: 1 });
+    const base = { results: makePrResults([makePrRecord({ recall: 0.4, precision: 0.5 })]), field: "office.city" };
+    const def = parsePrecisionRecallInput(base);
+    expect([def.fontSize, def.language, def.title, def.bounds.explicit]).toEqual([11.5, "en", null, false]);
+    const undef = parsePrecisionRecallInput({
+      ...base, viewport: undefined, fontSize: undefined, language: undefined, title: undefined,
+    });
+    expect([undef.fontSize, undef.language, undef.title, undef.bounds.explicit]).toEqual([11.5, "en", null, false]);
+    const custom = parsePrecisionRecallInput({
+      ...base, viewport: "0.3,0.6,0.4,0.8", fontSize: 13, language: "fr", title: "Titre",
+    });
+    expect([custom.fontSize, custom.language, custom.title, custom.bounds, custom.inViewportArms.length]).toEqual([
+      13, "fr", "Titre", { xMin: 0.3, xMax: 0.6, yMin: 0.4, yMax: 0.8, explicit: true }, 1,
+    ]);
+  });
+
+  it("refuses malformed viewports, Check 8 undefined/null slots and symmetric range/order violations", () => {
+    for (const [bad, exp] of [
+      ["", ["PrecisionRecallChartError", "BAD_VIEWPORT", "$.viewport"]],
+      ["   ", ["PrecisionRecallChartError", "BAD_VIEWPORT", "$.viewport"]],
+      ["unknown", ["PrecisionRecallChartError", "BAD_VIEWPORT", "$.viewport"]],
+      ["0,1,0", ["PrecisionRecallChartError", "BAD_VIEWPORT", "$.viewport"]],
+      ["0,1,0,1,2", ["PrecisionRecallChartError", "BAD_VIEWPORT", "$.viewport"]],
+      ["0,1,0,", ["PrecisionRecallChartError", "BAD_VIEWPORT", "$.viewport"]],
+      ["0,1,   ,1", ["PrecisionRecallChartError", "BAD_VIEWPORT", "$.viewport"]],
+      ["0,NaN,0,1", ["PrecisionRecallChartError", "BAD_VIEWPORT", "$.viewport"]],
+      ["0,Infinity,0,1", ["PrecisionRecallChartError", "BAD_VIEWPORT", "$.viewport"]],
+      ["-Infinity,1,0,1", ["PrecisionRecallChartError", "BAD_VIEWPORT", "$.viewport"]],
+      [null, ["BenchResultsValidationError", "NOT_OBJECT", "$.viewport"]],
+      [[0, 1, 0, 1], ["BenchResultsValidationError", "NOT_OBJECT", "$.viewport"]],
+      [{ rMin: 0, rMax: 1, pMin: 0 }, ["BenchResultsValidationError", "MISSING_KEY", "$.viewport.pMax"]],
+      [{ rMin: 0, rMax: 1, pMin: 0, pMax: 1, x: 1 }, ["BenchResultsValidationError", "UNKNOWN_KEY", "$.viewport.x"]],
+      [{ rMin: undefined, rMax: 1, pMin: 0, pMax: 1 },
+        ["BenchResultsValidationError", "WRONG_TYPE", "$.viewport.rMin"]],
+      [{ rMin: null, rMax: 1, pMin: 0, pMax: 1 }, ["BenchResultsValidationError", "WRONG_TYPE", "$.viewport.rMin"]],
+      [{ rMin: "unknown", rMax: 1, pMin: 0, pMax: 1 },
+        ["BenchResultsValidationError", "WRONG_TYPE", "$.viewport.rMin"]],
+      [{ rMin: 0, rMax: 1, pMin: 0, pMax: "unknown" },
+        ["BenchResultsValidationError", "WRONG_TYPE", "$.viewport.pMax"]],
+      [{ rMin: -0.021, rMax: 1, pMin: 0, pMax: 1 }, ["PrecisionRecallChartError", "VIEWPORT_RANGE", "$.viewport.rMin"]],
+      [{ rMin: 0, rMax: 1.021, pMin: 0, pMax: 1 }, ["PrecisionRecallChartError", "VIEWPORT_RANGE", "$.viewport.rMax"]],
+      [{ rMin: 0, rMax: 1, pMin: -0.021, pMax: 1 }, ["PrecisionRecallChartError", "VIEWPORT_RANGE", "$.viewport.pMin"]],
+      [{ rMin: 0, rMax: 1, pMin: 0, pMax: 1.021 }, ["PrecisionRecallChartError", "VIEWPORT_RANGE", "$.viewport.pMax"]],
+      [{ rMin: 0.5, rMax: 0.5, pMin: 0, pMax: 1 }, ["PrecisionRecallChartError", "VIEWPORT_ORDER", "$.viewport.rMin"]],
+      [{ rMin: 0.6, rMax: 0.4, pMin: 0, pMax: 1 }, ["PrecisionRecallChartError", "VIEWPORT_ORDER", "$.viewport.rMin"]],
+      [{ rMin: 0, rMax: 1, pMin: 0.5, pMax: 0.5 }, ["PrecisionRecallChartError", "VIEWPORT_ORDER", "$.viewport.pMin"]],
+      [{ rMin: 0, rMax: 1, pMin: 0.7, pMax: 0.2 }, ["PrecisionRecallChartError", "VIEWPORT_ORDER", "$.viewport.pMin"]],
+    ] as const) {
+      expect(catchCode(() => parsePrecisionRecallViewport(bad))).toEqual(exp);
+    }
+    const base = { results: makePrResults(), field: "office.city" };
+    for (const [bad, exp] of [
+      [null, ["BenchResultsValidationError", "NOT_OBJECT", "$"]],
+      [{ field: "office.city" }, ["BenchResultsValidationError", "MISSING_KEY", "$.results"]],
+      [{ results: makePrResults() }, ["BenchResultsValidationError", "MISSING_KEY", "$.field"]],
+      [{ ...base, extra: 1 }, ["BenchResultsValidationError", "UNKNOWN_KEY", "$.extra"]],
+      [{ ...base, results: {} }, ["BenchResultsValidationError", "MISSING_KEY", "$.schemaId"]],
+      [{ ...base, field: undefined }, ["SvgPrimitiveError", "EMPTY_STRING", "$.field"]],
+      [{ ...base, field: "" }, ["SvgPrimitiveError", "EMPTY_STRING", "$.field"]],
+      [{ ...base, field: "  " }, ["SvgPrimitiveError", "EMPTY_STRING", "$.field"]],
+      [{ ...base, field: null }, ["SvgPrimitiveError", "EMPTY_STRING", "$.field"]],
+      [{ ...base, field: "unknown" }, ["PrecisionRecallChartError", "UNKNOWN_FIELD", "$.field"]],
+      [{ ...base, viewport: null }, ["BenchResultsValidationError", "NOT_OBJECT", "$.viewport"]],
+      [{ ...base, fontSize: null }, ["SvgPrimitiveError", "BAD_NUMBER", "$.fontSize"]],
+      [{ ...base, fontSize: "unknown" }, ["SvgPrimitiveError", "BAD_NUMBER", "$.fontSize"]],
+      [{ ...base, fontSize: Number.NaN }, ["SvgPrimitiveError", "BAD_NUMBER", "$.fontSize"]],
+      [{ ...base, fontSize: 0 }, ["SvgPrimitiveError", "NON_POSITIVE", "$.fontSize"]],
+      [{ ...base, fontSize: -2 }, ["SvgPrimitiveError", "NON_POSITIVE", "$.fontSize"]],
+      [{ ...base, language: null }, ["SvgPrimitiveError", "BAD_ENUM", "$.language"]],
+      [{ ...base, language: "unknown" }, ["SvgPrimitiveError", "BAD_ENUM", "$.language"]],
+      [{ ...base, language: "de" }, ["SvgPrimitiveError", "BAD_ENUM", "$.language"]],
+      [{ ...base, title: null }, ["SvgPrimitiveError", "EMPTY_STRING", "$.title"]],
+      [{ ...base, title: "" }, ["SvgPrimitiveError", "EMPTY_STRING", "$.title"]],
+      [{ ...base, title: "   " }, ["SvgPrimitiveError", "EMPTY_STRING", "$.title"]],
+      [{ ...base, title: 123 }, ["SvgPrimitiveError", "EMPTY_STRING", "$.title"]],
+    ] as const) {
+      expect(catchCode(() => parsePrecisionRecallInput(bad as never))).toEqual(exp);
+    }
   });
 });
