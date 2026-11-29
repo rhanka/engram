@@ -1,9 +1,27 @@
 import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { afterEach, describe, expect, it } from "vitest";
+import {
+  createConfidentialityDenyListV1,
+  hashConfidentialTermV1,
+  PII_CATEGORY_RULES_V1,
+} from "../engram-memory/dist/privacy/deny-list.js";
+import {
+  OWNER_VISIBLE_FIELD_NAMES,
+  serializeProjectPrSlice,
+  type LiveRegistryTrackRecord,
+  type SnapshotReportRow,
+} from "../src/lineage-registry/projection.js";
+import {
+  LINEAGE_REGISTRATION_RIGHTS,
+  openLineageRegistryStore,
+  type H2AWireMandateEnvelope,
+  type LineageRegistryStore,
+} from "../src/lineage-registry/store.js";
 import {
   createVerdictLedger,
   MAX_DEPTH,
@@ -15,8 +33,40 @@ import {
   type VerdictLedger,
 } from "../src/lineage-registry/verdict-ledger.js";
 import type { Sha256Digest } from "../src/metamodel-contracts.js";
+import type { MetamodelTemplateDocument } from "../src/metamodel/types.js";
 
 const NOW = "2026-05-01T10:00:00.000Z";
+const EXPIRES = "2026-06-01T10:00:00.000Z";
+const WORKTREE_ID = `wt:${"1".repeat(64)}`;
+const BASE_SHA = "1111111111111111111111111111111111111111";
+const HEAD_SHA = "2222222222222222222222222222222222222222";
+const ULID_1 = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+const ULID_2 = "01ARZ3NDEKTSV4RRFFQ69G5FAW";
+const ULID_3 = "01ARZ3NDEKTSV4RRFFQ69G5FAX";
+const ULID_4 = "01ARZ3NDEKTSV4RRFFQ69G5FAY";
+const ULID_5 = "01ARZ3NDEKTSV4RRFFQ69G5FAZ";
+
+// Deterministic Ed25519 key from fixed 32-byte seed (zero random bytes).
+const SIGNER_PRIV = createPrivateKey({
+  key: Buffer.from(
+    "302e020100300506032b657004220420000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "hex",
+  ),
+  format: "der",
+  type: "pkcs8",
+});
+const SIGNER_PUB_PEM = createPublicKey(SIGNER_PRIV).export({ type: "spki", format: "pem" }).toString();
+
+const tempDirs: string[] = [];
+function makeTempRepo(): string {
+  const dir = mkdtempSync(join(tmpdir(), "engram-lot05-"));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) rmSync(tempDirs.pop()!, { recursive: true, force: true });
+}, 60_000);
 
 function jcs(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -31,6 +81,78 @@ const sha256 = (bytes: string): Sha256Digest => `sha256:${sha256HexRaw(bytes)}`;
 const diagSites = (
   res: { readonly diagnostics?: ReadonlyArray<{ readonly code: string; readonly path: string }> },
 ): string[] => (res.diagnostics ?? []).map((d) => `${d.code}@${d.path}`);
+
+function makeSignedMandate(right: string): {
+  readonly wireEnvelope: H2AWireMandateEnvelope;
+  readonly envelopeDigest: Sha256Digest;
+} {
+  const unsigned = {
+    protocol: "sentropic.h2a",
+    version: "0.1",
+    id: `env:${right}`,
+    type: "event",
+    artifactKind: "MANDATE",
+    createdAt: NOW,
+    actor: { instance: "h2a:principal", role: "PRINCIPAL", scope: "scope:ws" },
+    body: {
+      kind: "MANDATE",
+      id: `mandate:${right}`,
+      instance: "publisher:1",
+      role: "AGENTS",
+      scope: "scope:ws",
+      rights: [right],
+      expiresAt: EXPIRES,
+    },
+  };
+  const bytes = jcs(unsigned);
+  const sig = sign(null, Buffer.from(bytes, "utf8"), SIGNER_PRIV).toString("base64");
+  return {
+    wireEnvelope: {
+      ...unsigned,
+      signatures: [{ by: "key:principal", alg: "ed25519", value: sig }],
+    } as unknown as H2AWireMandateEnvelope,
+    envelopeDigest: sha256(bytes),
+  };
+}
+
+async function openTestRegistry(): Promise<LineageRegistryStore> {
+  const res = await openLineageRegistryStore({
+    clock: { now: () => NOW },
+    trustRoot: { resolvePublicKey: (id: string) => (id === "key:principal" ? { publicKeyPem: SIGNER_PUB_PEM } : null) },
+  });
+  if (!res.ok) throw new Error("Failed to open test registry");
+  return res.store;
+}
+
+function writeOntologyYaml(dir: string, ref: TrackTemplateRef): void {
+  const yaml = [
+    "profile:",
+    `  lineage: ${ref.lineage}`,
+    `  templateId: ${ref.templateId}`,
+    `  templateVersion: "${ref.templateVersion}"`,
+    `  templateDigestSha256: "${ref.templateDigestSha256}"`,
+    "",
+  ].join("\n");
+  writeFileSync(join(dir, "track.ontology.yaml"), yaml, "utf8");
+}
+
+const REQUIRED_REPORT_SECTIONS = [
+  "baseline",
+  "report.buckets",
+  "report.decisions",
+  "report.wpTree",
+  "wpTotals",
+  "coverage",
+  "directives",
+  "directivesProjection",
+  "recentEvents",
+  "recentEventsProjection",
+] as const;
+const ALL_REPORT_SECTIONS = [
+  ...REQUIRED_REPORT_SECTIONS.slice(0, 4),
+  "report.outsideRollup",
+  ...REQUIRED_REPORT_SECTIONS.slice(4),
+] as const;
 
 describe("Lot 0.5 template-driven projection and verdict ledger", () => {
   it("enforces Track bijection, order-independent Track/engram verdicts, Track rules and replay non-repair", () => {
