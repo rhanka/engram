@@ -1492,6 +1492,91 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     expect(st.ok).toBe(true);
     expect(rp.ok).toBe(true);
     if (!st.ok || !rp.ok) return;
+
+    const h1 = sha256(jcs(v2Ev1));
+    const h2 = sha256(jcs(v2Ev2));
+    const expV2Jsonl =
+      `${jcs({ ...v2Ev1, seq: 1, prevHash: null, contentHash: h1 })}\n` +
+      `${jcs({ ...v2Ev2, seq: 1, prevHash: h1, contentHash: h2 })}\n`;
+    const expV2Head = `${jcs({ streamLength: 2, lastContentHash: h2 })}\n`;
+    const expV2State = `${jcs({
+      streamLength: 2,
+      state: {
+        decisions: [],
+        items: [{
+          id: ULID_3, realization: "in-verification", stage: "in-implementation", status: "waiting", title: "Audit",
+        }],
+        milestones: [{ id: ULID_2, label: "Launch", stage: "in-implementation", status: "on-track" }],
+      },
+    })}\n`;
+    const expV2Report = `${jcs({
+      schema: "track.snapshot/v1",
+      baseline: { input: HEAD_SHA, resolvedCommit: HEAD_SHA },
+      report: {
+        buckets: { AWAITED: [], DONE: [], DROPPED: [], "TO-DO": [inVerRow] },
+        decisions: [],
+        wpTree: [],
+      },
+      wpTotals: v2Summary.wpTotals,
+      coverage: v2Summary.coverage,
+      directives: [],
+      directivesProjection: { kind: "rule-derived-facts", order: "aggregate-id-then-id" },
+      recentEvents: [
+        { aggregateId: ULID_1, eventId: ULID_1, kind: "workspace.ontology-bound", position: 1 },
+        { aggregateId: ULID_2, eventId: ULID_2, kind: "milestone.created", position: 2 },
+      ],
+      recentEventsProjection: { content: "position-event-id-kind-aggregate-id", limit: 200, order: "append-order" },
+    })}\n`;
+    const expV2Fp = sha256(jcs({
+      templateRef: v2Ref,
+      eventJournalSha256: sha256(expV2Jsonl),
+      stateSnapshotSha256: sha256(expV2State),
+      head: { streamLength: 2, lastContentHash: h2 },
+    }));
+    const expV2Link = `${jcs({
+      schema: "engram.track-pr-link-fingerprint/v1",
+      producer: "engram",
+      acceptor: "track-control",
+      registryAuthority: "engram",
+      contentMode: "both",
+      templateRef: v2Ref,
+      baseTemplateRef: v1Ref,
+      mappingRef: "map:v1-v2",
+      eventJournalPath: ".track/events.jsonl",
+      eventJournalSha256: sha256(expV2Jsonl),
+      stateSnapshotPath: ".track/state.snapshot.json",
+      stateSnapshotSchema: "track.state-snapshot/v1",
+      stateSnapshotSha256: sha256(expV2State),
+      headPath: ".track/head.json",
+      head: { streamLength: 2, lastContentHash: h2 },
+      linkFingerprint: expV2Fp,
+    })}\n`;
+
+    expect(readFileSync(join(repoDir, ".track/events.jsonl"), "utf8")).toBe(expV2Jsonl);
+    expect(readFileSync(join(repoDir, ".track/head.json"), "utf8")).toBe(expV2Head);
+    expect(readFileSync(join(repoDir, ".track/state.snapshot.json"), "utf8")).toBe(expV2State);
+    expect(readFileSync(join(repoDir, ".track/report.snapshot.json"), "utf8")).toBe(expV2Report);
+    expect(readFileSync(join(repoDir, ".track/engram-link.json"), "utf8")).toBe(expV2Link);
+
+    // Symmetric migration guards + PR09 (unregistered baseTemplateRef).
+    const noBase = await serializeProjectPrSlice({
+      ...reqBase, baseTemplateRef: undefined, projectionId: "state_slice", writeToDisk: false,
+    });
+    expect(noBase.ok).toBe(false);
+    if (!noBase.ok) expect(diagSites(noBase)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@input.mappingRef"]);
+    const sameBase = await serializeProjectPrSlice({
+      ...reqBase, baseTemplateRef: v2Ref, projectionId: "state_slice", writeToDisk: false,
+    });
+    expect(sameBase.ok).toBe(false);
+    if (!sameBase.ok) expect(diagSites(sameBase)).toEqual(["MM_DIGEST_MISMATCH@input.baseTemplateRef"]);
+    const ghostBase = await serializeProjectPrSlice({
+      ...reqBase,
+      baseTemplateRef: { ...v1Ref, templateVersion: "0.9.0" },
+      projectionId: "state_slice",
+      writeToDisk: false,
+    });
+    expect(ghostBase.ok).toBe(false);
+    if (!ghostBase.ok) expect(diagSites(ghostBase)).toEqual(["MM_COMPOSE_TARGET_NOT_REGISTERED@input.baseTemplateRef"]);
   });
 
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
