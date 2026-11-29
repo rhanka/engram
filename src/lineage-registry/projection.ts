@@ -95,3 +95,126 @@ export interface ProjectionPrivacyOptions {
   readonly denyList?: ConfidentialityDenyListV1;
   readonly termSalt?: string;
 }
+
+// --- Track wire event framing, Track `SnapshotV1` types & serialization ---
+
+export interface TrackEventCore {
+  readonly id: string;
+  readonly type: string;
+  readonly aggregate: string;
+  readonly aggregateId: string;
+  readonly at: string;
+  readonly by: string;
+  readonly payload: Readonly<Record<string, JsonValue>>;
+  readonly prov?: {
+    readonly transport: string;
+    readonly proposed: boolean;
+    readonly auth: string;
+    readonly principal?: string;
+    readonly sig?: string;
+  };
+  readonly clientToken?: string;
+  readonly cmdId?: string;
+  readonly cmd?: { readonly i: number; readonly n: number };
+}
+
+export interface FramedTrackEvent extends TrackEventCore {
+  readonly seq: number;
+  readonly prevHash: Sha256Digest | null;
+  readonly contentHash: Sha256Digest;
+}
+
+export interface TrackHeadV1 {
+  readonly streamLength: number;
+  readonly lastContentHash: Sha256Digest | null;
+}
+
+export type TrackBucket = "AWAITED" | "DROPPED" | "DONE" | "TO-DO";
+
+interface SnapshotItemBase {
+  readonly id: string;
+  readonly title: string;
+  readonly kind: string;
+  readonly workspace: string;
+  readonly bucket: TrackBucket;
+  readonly realization: string;
+  readonly acceptance: string;
+  readonly priority?: number;
+  readonly accountable?: string;
+  readonly engagementRef?: string;
+}
+
+export interface SnapshotReportRow extends SnapshotItemBase {
+  readonly role?: string;
+  readonly wpId?: string;
+  readonly wpLabel?: string;
+  readonly detail: { readonly acceptanceLabel: string };
+}
+
+export interface SnapshotDecisionRow {
+  readonly id: string;
+  readonly title: string;
+  readonly workspace: string;
+  readonly decisionKind: string;
+  readonly realization: string;
+  readonly outcome: string;
+  readonly structure: "structured" | "unstructured";
+  readonly structured?: boolean;
+  readonly accountable?: string;
+  readonly optionCount?: number;
+  readonly openQuestionCount?: number;
+  readonly hasRecommendation?: boolean;
+}
+
+export interface SnapshotWpLeaf extends SnapshotItemBase {
+  readonly specStatus: string;
+  readonly awaitedOnDecision?: boolean;
+  readonly openBlockers: ReadonlyArray<{
+    readonly blockerId: string;
+    readonly kind: string;
+    readonly reason: string;
+    readonly ref?: string;
+    readonly scope?: string;
+    readonly resolutionRule?: string;
+    readonly engagementRef?: string;
+  }>;
+}
+
+export interface WpTotals {
+  readonly done: number;
+  readonly active: number;
+  readonly dropped: number;
+  readonly pct: number | "n/a";
+}
+
+export interface SnapshotWpNode extends WpTotals {
+  readonly id: string;
+  readonly title: string;
+  readonly label: string;
+  readonly leaves: readonly SnapshotWpLeaf[];
+  readonly children: readonly SnapshotWpNode[];
+  readonly code?: string;
+  readonly role?: string;
+  readonly terminal?: boolean;
+  readonly partial?: boolean;
+}
+
+export interface ReportCoverage {
+  readonly projected: number;
+  readonly rendered: number;
+  readonly omitted: ReadonlyArray<{ readonly label: string; readonly reason: string }>;
+  readonly aggregated: readonly string[];
+}
+
+export interface SnapshotDirective {
+  readonly id: string;
+  readonly source: "rule-derived";
+  readonly kind: string;
+  readonly aggregateId?: string;
+  readonly text: string;
+}
+
+export interface SnapshotBaseline {
+  readonly input: string;
+  readonly resolvedCommit: string;
+}
