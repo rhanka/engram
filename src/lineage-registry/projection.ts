@@ -1307,3 +1307,65 @@ export function serializeProjectPrSlice(input: unknown): Promise<SerializeProjec
     admitTrackSliceInput(input), "track", "serializeProjectPrSlice", "projection", runTrackSliceProjection,
   );
 }
+
+// --- Generic template-anchored `.h2a/` tighten-only overlay engine (S0:322-331, S0:576, S0:911) ---
+
+export type H2aOverlayTier = "repo" | "workspace" | "worktree";
+export type H2aTemplateRef = OntologyTemplateEnvelopeRef & { readonly lineage: "h2a" };
+
+/** S0 `domain_policies.autonomy_policy` ceiling shape narrowed tighten-only across repo <= workspace <= worktree. */
+export type GenericAutonomyPolicyOverlay = Partial<NonNullable<DomainPoliciesDecl["autonomy_policy"]>>;
+
+export interface H2aOverlayDecisionInput {
+  readonly entityId: string;
+  readonly nodeType: string;
+  readonly fields: Readonly<Record<string, JsonValue>>;
+  readonly targetRecordId?: string;
+}
+
+export interface H2aOverlayTierInput {
+  readonly policy: GenericAutonomyPolicyOverlay;
+  readonly decisions: readonly H2aOverlayDecisionInput[];
+  readonly pathVars?: Readonly<Record<string, string>>;
+}
+
+export interface SerializeH2aHarnessOverlayInput {
+  readonly targetRootDir: string;
+  readonly registry: LineageRegistryStore;
+  readonly verdictLedger: VerdictLedger;
+  readonly harnessTemplateEnvelope: H2aTemplateRef;
+  readonly projectionId?: string;
+  readonly overlays: {
+    readonly repo: H2aOverlayTierInput;
+    readonly workspace?: H2aOverlayTierInput;
+    readonly worktree?: H2aOverlayTierInput;
+  };
+  readonly privacy?: ProjectionPrivacyOptions;
+  readonly writeToDisk?: boolean;
+}
+
+export interface ProjectedH2aOverlayTier {
+  readonly tier: H2aOverlayTier;
+  readonly relativePath: string;
+  readonly bytes: string;
+  readonly contentSha256: Sha256Digest;
+  readonly decisionCount: number;
+  readonly effectiveAutonomyPolicy: GenericAutonomyPolicyOverlay;
+}
+
+export type SerializeH2aHarnessOverlayResult =
+  | {
+      readonly ok: true;
+      readonly overlays: readonly ProjectedH2aOverlayTier[];
+      readonly effectiveAutonomyPolicy: GenericAutonomyPolicyOverlay;
+      readonly linkSidecarPath: ".h2a/engram-harness-link.json";
+      readonly linkSidecarBytes: string;
+      readonly linkFingerprint: Sha256Digest;
+      readonly files: Readonly<Record<string, string>>;
+      readonly wroteToDisk: boolean;
+    }
+  | { readonly ok: false; readonly diagnostics: readonly MetamodelDiagnostic[] };
+
+export async function serializeH2aHarnessOverlay(_input: unknown): Promise<SerializeH2aHarnessOverlayResult> {
+  return Object.freeze({ ok: false, diagnostics: Object.freeze([]) });
+}

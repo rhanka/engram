@@ -12,7 +12,10 @@ import {
 } from "../engram-memory/dist/privacy/deny-list.js";
 import {
   OWNER_VISIBLE_FIELD_NAMES,
+  serializeH2aHarnessOverlay,
   serializeProjectPrSlice,
+  type GenericAutonomyPolicyOverlay,
+  type H2aTemplateRef,
   type LiveRegistryTrackRecord,
   type SnapshotReportRow,
 } from "../src/lineage-registry/projection.js";
