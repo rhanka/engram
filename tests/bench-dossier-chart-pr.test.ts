@@ -2310,3 +2310,44 @@ describe("BD-8 tree-28..30: auto-range default mode, counts, EN fieldLabels and 
     });
   });
 });
+
+describe("BD-8 tree-31: iso-F1 rEnd clamp (F-ISO03) and MINOR 4 nit assertions", () => {
+  it("clamps iso-F1 grid to rEnd, pins right-label threshold, firstIdx and detail messages", () => {
+    const iso06 = buildIsoF1Curves({ xMin: 0, xMax: 0.6, yMin: 0, yMax: 1, explicit: true })
+      .find((c) => c.f1 === 0.4)!;
+    expect([iso06.segments[0]?.length, iso06.segments[0]?.[350]]).toEqual([
+      351, { r: 0.6, p: 0.3, x: 1410, y: 590 },
+    ]);
+    const iso21 = buildIsoF1Curves({ xMin: 0, xMax: 0.21, yMin: 0, yMax: 0.15, explicit: true })[0]!;
+    expect(iso21.segments.at(-1)?.at(-1)).toEqual({
+      r: 0.21, p: 0.06562500000000002, x: 1410, y: 485.49999999999994,
+    });
+    expect(buildIsoF1Curves({ xMin: 0, xMax: 0.619, yMin: 0.12, yMax: 0.8, explicit: true })[1]?.labelPos).toEqual({
+      x: 1363.5776598199861, y: 814, text: "F1=0.2", anchor: "end",
+    });
+    expect(catchCode(() => extractFieldRecords(makePrResults([
+      makePrRecord({ armId: "a" }),
+      makePrRecord({ armId: "b", isPrimaryComparator: false }),
+      makePrRecord({ armId: "b", comparator: "alt", isPrimaryComparator: false }),
+    ]), "office.city"))).toEqual([
+      "PrecisionRecallChartError", "PRIMARY_COMPARATOR", "$.records[1].isPrimaryComparator",
+    ]);
+    const catchMsg = (fn: () => unknown): string => {
+      try { fn(); } catch (err) { return (err as Error).message; }
+      throw new Error("expected error");
+    };
+    expect([
+      catchMsg(() => extractFieldRecords(makePrResults(), "bad.field")),
+      catchMsg(() => parsePrecisionRecallViewport("bad")),
+      catchMsg(() => parsePrecisionRecallViewport({ rMin: -0.1, rMax: 1, pMin: 0, pMax: 1 })),
+      catchMsg(() => parsePrecisionRecallViewport({ rMin: 0.6, rMax: 0.4, pMin: 0, pMax: 1 })),
+      catchMsg(() => parsePrecisionRecallViewport({ rMin: 0, rMax: 1, pMin: 0.8, pMax: 0.2 })),
+    ]).toEqual([
+      "UNKNOWN_FIELD at $.field: bad.field",
+      "BAD_VIEWPORT at $.viewport: expected rMin,rMax,pMin,pMax",
+      "VIEWPORT_RANGE at $.viewport.rMin: outside [-0.02, 1.02]",
+      "VIEWPORT_ORDER at $.viewport.rMin: rMin must be < rMax",
+      "VIEWPORT_ORDER at $.viewport.pMin: pMin must be < pMax",
+    ]);
+  });
+});
