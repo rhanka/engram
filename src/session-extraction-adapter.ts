@@ -1,5 +1,24 @@
 import { decodeStrictObject, privacyRefusal } from "../engram-memory/dist/privacy/pseudonym.js";
-import { type Result } from "./session-front-contracts.js";
+import {
+  assertDigest,
+  assertExactKeys,
+  assertInstant,
+  assertOpaque,
+  assertString,
+} from "../engram-memory/dist/validation.js";
+import {
+  isValidWorktreeId,
+  type CitationV1,
+  type EngramSessionIngestFrontPort,
+  type ExtractedCandidateItem,
+  type ExtractionBackendKind,
+  type OntologyTemplateEnvelopeRef,
+  type Result,
+  type SessionExtractionProposalBatch,
+} from "./session-front-contracts.js";
+import { isExactSemVer, TEMPLATE_ID_RE } from "./metamodel/validate-common.js";
+import type { LineageRegistryStore } from "./lineage-registry/ports.js";
+import { canonicalBytes } from "./ontology-guardian/canonical.js";
 import { deepFreeze } from "./ontology-profile.js";
 import type { Extraction } from "./types.js";
 
@@ -80,6 +99,46 @@ export function projectTrackReview(input: unknown): Result<ProjectReviewState> {
   return invalid("Invalid Track control verdict.");
 }
 
+export interface SessionExtractionSliceInput {
+  readonly tenantId: string;
+  readonly workspaceId: string;
+  readonly derivedWorktreeId: string;
+  readonly sessionPseudoId: string;
+  readonly rawEvents: readonly {
+    readonly eventRecordId: string;
+    readonly citation: CitationV1;
+    readonly boundedTurnText?: string;
+  }[];
+  readonly activeTemplateBundles: readonly {
+    readonly domain: ExtractedCandidateItem["domain"];
+    readonly templateRef: OntologyTemplateEnvelopeRef;
+    readonly profileBundleJson: string;
+  }[];
+  readonly d6ContentAuthorized: boolean;
+}
+
+export interface SessionExtractionStrategyPort {
+  readonly backendKind: ExtractionBackendKind;
+  readonly adapterId: string;
+  extractSlice(input: SessionExtractionSliceInput): Promise<Result<SessionExtractionProposalBatch>>;
+}
+
+export interface SessionExtractionPorts {
+  readonly strategy: SessionExtractionStrategyPort;
+  /** PreparedRouteAttempt.attemptRef from the mesh host. */
+  readonly attemptRef: string;
+  readonly resolveTemplateVersion: LineageRegistryStore["resolveTemplateVersion"];
+  readonly recordExtraction: EngramSessionIngestFrontPort["recordExtraction"];
+}
+
+declare const admitted: unique symbol;
+type AdmittedSlice = SessionExtractionSliceInput & { readonly [admitted]: "slice" };
+type CheckedBatch = SessionExtractionProposalBatch & { readonly [admitted]: "batch" };
+
+const scopeKeys = ["tenantId", "workspaceId", "derivedWorktreeId", "sessionPseudoId"] as const;
+const pinKeys = ["lineage", "templateId", "templateVersion", "templateDigestSha256"];
+const unavailable = () => refusal("REGISTRY_VERSION_UNAVAILABLE", "Unknown template pin.");
+
 function requireValue(condition: unknown): asserts condition {
   if (!condition) throw new Error("Invalid extraction input");
 }
@@ -114,6 +173,63 @@ function snapshot(raw: unknown, seen = new WeakMap<object, object | null>()): un
   }
   seen.set(raw, copy);
   return Object.freeze(copy);
+}
+
+function closed(
+  value: unknown,
+  required: readonly string[],
+  optional: readonly string[] = [],
+): asserts value is Record<string, unknown> {
+  assertExactKeys(value, "extraction", [...required, ...optional], required);
+}
+
+function admitSlice(input: unknown): AdmittedSlice {
+  const keys = [...scopeKeys, "rawEvents", "activeTemplateBundles", "d6ContentAuthorized"];
+  const data = decodeStrictObject(snapshot(input), "slice", keys, keys);
+  for (const field of scopeKeys) assertOpaque(data[field], field);
+  requireValue(isValidWorktreeId(data.derivedWorktreeId));
+  requireValue(/^sess_pseudo:[0-9a-f]+$/.test(String(data.sessionPseudoId)));
+  requireValue(typeof data.d6ContentAuthorized === "boolean");
+  requireValue(Array.isArray(data.rawEvents) && data.rawEvents.length > 0);
+  const events = new Set<string>();
+  const citations = new Set<string>();
+  for (const event of data.rawEvents) {
+    closed(event, ["eventRecordId", "citation"], ["boundedTurnText"]);
+    assertOpaque(event.eventRecordId, "eventRecordId");
+    const cite = event.citation;
+    closed(cite, ["citation_id", "source_ref", "locator", "content_digest"], ["observed_at"]);
+    assertOpaque(cite.citation_id, "citation_id");
+    assertOpaque(cite.source_ref, "source_ref");
+    assertDigest(cite.content_digest, "content_digest");
+    closed(cite.locator, ["scheme", "value"]);
+    assertOpaque(cite.locator.scheme, "locator.scheme");
+    assertOpaque(cite.locator.value, "locator.value");
+    if (Object.hasOwn(cite, "observed_at")) assertInstant(cite.observed_at, "observed_at");
+    if (Object.hasOwn(event, "boundedTurnText"))
+      assertString(event.boundedTurnText, "boundedTurnText", 0, 65_536);
+    requireValue(!events.has(event.eventRecordId) && !citations.has(cite.citation_id));
+    events.add(event.eventRecordId);
+    citations.add(cite.citation_id);
+  }
+  requireValue(Array.isArray(data.activeTemplateBundles));
+  const known = new Set<string>();
+  for (const bundle of data.activeTemplateBundles) {
+    closed(bundle, ["domain", "templateRef", "profileBundleJson"]);
+    const pin = bundle.templateRef;
+    closed(pin, pinKeys);
+    requireValue(
+      (bundle.domain === "project" && pin.lineage === "track") ||
+        (bundle.domain === "harness" && pin.lineage === "h2a"),
+    );
+    requireValue(typeof pin.templateId === "string" && TEMPLATE_ID_RE.test(pin.templateId));
+    requireValue(isExactSemVer(pin.templateVersion));
+    assertDigest(pin.templateDigestSha256, "templateDigestSha256");
+    requireValue(typeof bundle.profileBundleJson === "string");
+    const key = canonicalBytes(pin);
+    requireValue(!known.has(key));
+    known.add(key);
+  }
+  return deepFreeze(data) as unknown as AdmittedSlice;
 }
 
 function shallowRecord(raw: unknown, read = (value: unknown) => value): Record<string, unknown> {
