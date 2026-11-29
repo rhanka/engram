@@ -3574,6 +3574,36 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
       expect(diagSites(rDepthOver)).toEqual([`MM_SYNTAX_NON_PLAIN_OBJECT@${deepPath}`]);
       expect(rDepthOver.diagnostics[0]!.message).toBe(`${deepPath} must not nest deeper than 256 levels`);
     }
+
+    // Size bound: 4 KB passes (kills MAX_SIZE->2048, m-5 full literal result), > 8 MiB refuses.
+    const bigChunk = "x".repeat(65_000);
+    const sizeOkIn = {
+      verdictId: "vt-sz-ok", targetRecordId: "r-sz", gateScope: "metamodel-and-privacy", verdictAuthority: "engram",
+      origin: "engram-front", engineKind: "rules-decision-engine", verdict: "allow",
+      proposalDisposition: "stays-proposed", appliedRuleIds: ["a".repeat(2048), "b".repeat(2048)],
+      rationale: "ok", metamodelVersion: "engram.metamodel/v1",
+    };
+    const rSizeOk = ledger.recordVerdict(sizeOkIn);
+    expect(rSizeOk).toEqual({
+      ok: true,
+      status: "recorded",
+      record: {
+        ...sizeOkIn,
+        reviewStatus: "proposed",
+        acceptedForProjection: false,
+        recordedAtIso: NOW,
+        verdictDigest: sha256(jcs(sizeOkIn)),
+      },
+    });
+    const rSizeOver = ledger.recordVerdict({
+      verdictId: "vt-sz-bad", targetRecordId: "r-sz", gateScope: "metamodel-and-privacy", verdictAuthority: "engram",
+      origin: "engram-front", engineKind: "rules-decision-engine", verdict: "allow",
+      proposalDisposition: "stays-proposed",
+      appliedRuleIds: Array.from({ length: 130 }, (_, i) => `${i}:${bigChunk}`),
+      rationale: "ok", metamodelVersion: "engram.metamodel/v1",
+    });
+    expect(rSizeOver.ok).toBe(false);
+    if (!rSizeOver.ok) expect(diagSites(rSizeOver)).toEqual(["MM_SYNTAX_NON_PLAIN_OBJECT@verdict"]);
   });
 
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
