@@ -1049,6 +1049,41 @@ describe("bpmn@2 tree index and type resolution (L2a-1b)", () => {
     expect(index.typeMap.get("Import")?.idSlot).toBeUndefined();
     expect(index.typeMap.get("StartEvent")?.idSlot?.name).toBe("id");
     expect(getTreeIndex()).toBe(getTreeIndex());
+
+    const cached = getTreeIndex();
+    expect(Object.isFrozen(cached)).toBe(true);
+    for (const info of cached.typeMap.values()) {
+      expect(Object.isFrozen(info), info.name).toBe(true);
+      expect(Object.isFrozen(info.required), `${info.name}.required`).toBe(true);
+      for (const req of info.required) {
+        expect(Object.isFrozen(req), `${info.name}.required[]`).toBe(true);
+        expect(Object.isFrozen(req.slot), `${info.name}.required[].slot`).toBe(true);
+      }
+      expect(Object.isFrozen(info.defaults), `${info.name}.defaults`).toBe(true);
+      for (const def of info.defaults) expect(Object.isFrozen(def), `${info.name}.defaults[]`).toBe(true);
+      expect(Object.isFrozen(info.groups), `${info.name}.groups`).toBe(true);
+      for (const grp of info.groups) {
+        expect(Object.isFrozen(grp), `${info.name}.groups[]`).toBe(true);
+        expect(Object.isFrozen(grp.branches), `${info.name}.branches`).toBe(true);
+        for (const br of grp.branches) expect(Object.isFrozen(br), `${info.name}.branch`).toBe(true);
+      }
+    }
+    const mutableInputs = {
+      descriptor: {
+        name: "M", uri: "urn:m", prefix: "m", xml: { tagAlias: "lowerCase", typePrefix: "t" },
+        enumerations: [],
+        types: [{
+          name: "Definitions",
+          properties: [{ name: "id", type: "String", isId: true }, { name: "a", type: "String" }],
+        }],
+      },
+      tiers: { core: ["Definitions"], extended: [], out: [] },
+      excluded: { global: [], perType: [] },
+      requiredSlots: { requiredSlots: [], exclusiveGroups: [{ declaringType: "Definitions", branches: [["a"]] }] },
+    };
+    const fromMut = createTreeIndex(mutableInputs);
+    expect(Object.isFrozen(fromMut.typeMap.get("Definitions")!.groups[0]!.branches[0])).toBe(true);
+    expect(Object.isFrozen(mutableInputs.requiredSlots.exclusiveGroups[0]!.branches[0])).toBe(false);
   });
 
   it("resolves node $type arms and collects document ids without mutating inputs", () => {
@@ -1143,6 +1178,34 @@ describe("bpmn@2 tree index and type resolution (L2a-1b)", () => {
     expect(largeIds[99_999]).toStrictEqual({
       id: "D_99997", path: "$.rootElements[0].documentation[99997]", type: "bpmn:Documentation",
     });
+    const overDocs = Array.from({ length: 99_999 }, (_, i) => ({
+      $type: "bpmn:Documentation", id: `D_${i}`, text: "x",
+    }));
+    const overTree = {
+      $type: "bpmn:Definitions",
+      id: "D_0",
+      rootElements: [{ $type: "bpmn:Process", id: "P_0", documentation: overDocs }],
+    };
+    expect(collectTreeIds(overTree, index)).toHaveLength(100_000);
+
+    const invalidPadding = Array.from({ length: 11 }, (_, s) => ({
+      $type: "bpmn:SubProcess",
+      id: `Sub_Pad_${s}`,
+      flowElements: Array.from({ length: 9_100 }, () => ({ $type: "bpmn:Unknown" })),
+    }));
+    const paddedTree = {
+      $type: "bpmn:Definitions",
+      id: "Defs_Pad",
+      rootElements: [
+        ...invalidPadding,
+        { $type: "bpmn:Process", id: "Proc_Last" },
+      ],
+    };
+    const paddedIds = collectTreeIds(paddedTree, index);
+    expect(paddedIds).toHaveLength(13);
+    expect(paddedIds.at(-1)).toStrictEqual({
+      id: "Proc_Last", path: "$.rootElements[11]", type: "bpmn:Process",
+    });
   });
 });
 
@@ -1184,6 +1247,104 @@ describe("bpmn@2 scalar, XML 1.0 character, id, and reference checks (L2a-1c)", 
       { code: "S-8", level: "error", path: "$.extra.a2[0]", message: "null value is not allowed" },
       { code: "S-9", level: "error", path: "$.extra.bad\u0007key", message: "invalid XML 1.0 character in key" },
     ]);
+
+    let raw64: Record<string, unknown> = { ok: "leaf" };
+    for (let i = 0; i < 64; i++) raw64 = { nested: raw64 };
+    const out64: TreeFinding[] = [];
+    checkRawTreeValues(raw64, "$.extra", (c, p, m) => out64.push({ code: c, level: "error", path: p, message: m }),
+      new Set());
+    expect(out64).toStrictEqual([]);
+
+    const out65: TreeFinding[] = [];
+    checkRawTreeValues({ nested: raw64 }, "$.extra",
+      (c, p, m) => out65.push({ code: c, level: "error", path: p, message: m }), new Set());
+    expect(out65).toStrictEqual([{
+      code: "S-10", level: "error", path: `$.extra${".nested".repeat(65)}`, message: "depth exceeds 64",
+    }]);
+
+    let raw63: Record<string, unknown> = { ok: "leaf" };
+    for (let i = 0; i < 63; i++) raw63 = { nested: raw63 };
+    expect(validateTreeStructure(makeMinimalProcessTree({ extra: raw63 }))).toStrictEqual({
+      valid: false,
+      findings: [{ code: "S-3", level: "error", path: "$.extra", message: "unknown slot" }],
+    });
+    expect(validateTreeStructure(makeMinimalProcessTree({ extra: raw64 }))).toStrictEqual({
+      valid: false,
+      findings: [
+        { code: "S-3", level: "error", path: "$.extra", message: "unknown slot" },
+        { code: "S-10", level: "error", path: `$.extra${".nested".repeat(64)}`, message: "depth exceeds 64" },
+      ],
+    });
+
+    let raw15k: Record<string, unknown> = { ok: "leaf" };
+    for (let i = 0; i < 15_000; i++) raw15k = { next: raw15k };
+    expect(validateTreeStructure(makeMinimalProcessTree({ extra: raw15k }))).toStrictEqual({
+      valid: false,
+      findings: [
+        { code: "S-3", level: "error", path: "$.extra", message: "unknown slot" },
+        { code: "S-10", level: "error", path: `$.extra${".next".repeat(64)}`, message: "depth exceeds 64" },
+      ],
+    });
+
+    let dag: Record<string, unknown> = { ok: "leaf" };
+    for (let i = 0; i < 20; i++) dag = { a: dag, b: dag };
+    expect(validateTreeStructure(makeMinimalProcessTree({ extra: dag }))).toStrictEqual({
+      valid: false,
+      findings: [
+        { code: "S-3", level: "error", path: "$.extra", message: "unknown slot" },
+        { code: "S-10", level: "error", path: "$.extra.a.a.a.a.b.a.a.a.a.a.b.a.a.a.b.b.a.a.a.a",
+          message: "document exceeds 100000 nodes" },
+      ],
+    });
+
+    const raw99k = Array.from({ length: 99_999 }, () => "x");
+    const outRawOk: TreeFinding[] = [];
+    checkRawTreeValues(raw99k, "$.extra", (c, p, m) => outRawOk.push({ code: c, level: "error", path: p, message: m }),
+      new Set());
+    expect(outRawOk).toStrictEqual([]);
+
+    const raw100k = Array.from({ length: 100_000 }, () => "x");
+    const outRawOver: TreeFinding[] = [];
+    checkRawTreeValues(raw100k, "$.extra",
+      (c, p, m) => outRawOver.push({ code: c, level: "error", path: p, message: m }), new Set());
+    expect(outRawOver).toStrictEqual([{
+      code: "S-10", level: "error", path: "$.extra[99999]", message: "document exceeds 100000 nodes",
+    }]);
+
+    const nearLimit = makeNodeCountTree(99_990) as Record<string, unknown>;
+    nearLimit["extra"] = Array.from({ length: 20 }, () => "x");
+    expect(validateTreeStructure(nearLimit)).toStrictEqual({
+      valid: false,
+      findings: [{ code: "S-3", level: "error", path: "$.extra", message: "unknown slot" }],
+    });
+
+    const p9Tree = {
+      $type: "bpmn:Definitions",
+      id: "Defs_P9",
+      targetNamespace: "https://example.org/p9",
+      rootElements: [
+        {
+          $type: "bpmn:Collaboration",
+          id: "Collab_P9",
+          participants: [{ $type: "bpmn:Participant", id: "Part_P9", processRef: "Proc_Last" }],
+        },
+        {
+          $type: "bpmn:Process",
+          id: "Proc_Pad",
+          flowElements: Array.from({ length: 11 }, (_, s) => ({
+            $type: "bpmn:SubProcess",
+            id: `Sub_P9_${s}`,
+            flowElements: Array.from({ length: 9_100 }, () => ({ $type: "bpmn:Unknown" })),
+          })),
+        },
+        { $type: "bpmn:Process", id: "Proc_Last" },
+      ],
+    };
+    const p9Res = validateTreeStructure(p9Tree);
+    expect(p9Res.valid).toBe(false);
+    expect(p9Res.findings.some((f) => f.code === "S-7")).toBe(false);
+    expect(p9Res.findings.every((f) => f.code === "S-2")).toBe(true);
+    expect(p9Res.findings).toHaveLength(100_100);
   });
 
   it("validates S-4 scalars, S-5 ids, S-7 references, and S-9 string characters", () => {

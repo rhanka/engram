@@ -42,6 +42,7 @@ export function validateTreeStructure(tree: unknown, options?: TreeValidationOpt
   const docIds = new Set(collectTreeIds(tree, index).map((entry) => entry.id));
   const scalarCtx = { index, docIds, seenIds: new Set<string>(), emit };
   const ancestors = new Set<object>();
+  const rawState = { visits: 0, limitHit: false };
   let nodeCount = 0;
   let nodeLimitHit = false;
 
@@ -103,7 +104,7 @@ export function validateTreeStructure(tree: unknown, options?: TreeValidationOpt
           : info.excluded.has(key) ? "excluded slot"
           : key === "$body" || key === "$children" ? "generic element" : "unknown slot";
         emit("S-3", slotPath, msg);
-        checkRawTreeValues(val, slotPath, emit, ancestors);
+        checkRawTreeValues(val, slotPath, emit, ancestors, depth + 1, rawState);
         continue;
       }
       if (val === null) { emit("S-8", slotPath, "null value is not allowed"); continue; }

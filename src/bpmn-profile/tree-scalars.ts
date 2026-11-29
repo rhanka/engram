@@ -1,12 +1,19 @@
 import { SCALAR_TYPES, type FlattenedSlot } from "./descriptor.js";
 import {
   BPMN_ID_PATTERN,
+  MAX_CONTAINMENT_DEPTH,
+  MAX_DOCUMENT_NODES,
   isPlainObject,
   type BpmnTreeIndex,
   type BpmnTreeRuleCode,
 } from "./tree-types.js";
 
 export type EmitTreeFinding = (code: BpmnTreeRuleCode, path: string, message: string) => void;
+
+export interface RawCheckState {
+  visits: number;
+  limitHit: boolean;
+}
 
 export interface ScalarCheckContext {
   readonly index: BpmnTreeIndex;
@@ -32,13 +39,21 @@ export function isXmlCharData(value: string): boolean {
   return true;
 }
 
-/** Checks S-8 null and S-9 XML 1.0 character rules inside unmapped or excluded subtrees. */
+/** Checks S-8 null, S-9 XML chars, and S-10 depth/visit limits inside unmapped or excluded subtrees. */
 export function checkRawTreeValues(
   val: unknown,
   path: string,
   emit: EmitTreeFinding,
   ancestors: Set<object>,
+  depth = 0,
+  state: RawCheckState = { visits: 0, limitHit: false },
 ): void {
+  if (state.limitHit) return;
+  if (++state.visits > MAX_DOCUMENT_NODES) {
+    state.limitHit = true;
+    emit("S-10", path, `document exceeds ${MAX_DOCUMENT_NODES} nodes`);
+    return;
+  }
   if (val === null) {
     emit("S-8", path, "null value is not allowed");
     return;
@@ -47,18 +62,26 @@ export function checkRawTreeValues(
     if (!isXmlCharData(val)) emit("S-9", path, "invalid XML 1.0 character");
     return;
   }
-  if (Array.isArray(val) && !ancestors.has(val)) {
-    ancestors.add(val);
-    for (let i = 0; i < val.length; i++) checkRawTreeValues(val[i], `${path}[${i}]`, emit, ancestors);
-    ancestors.delete(val);
-  } else if (isPlainObject(val) && !ancestors.has(val)) {
-    ancestors.add(val);
-    for (const [k, v] of Object.entries(val)) {
-      if (!isXmlCharData(k)) emit("S-9", `${path}.${k}`, "invalid XML 1.0 character in key");
-      checkRawTreeValues(v, `${path}.${k}`, emit, ancestors);
-    }
-    ancestors.delete(val);
+  const isArr = Array.isArray(val);
+  if (!isArr && !isPlainObject(val)) return;
+  if (ancestors.has(val)) return;
+  if (depth > MAX_CONTAINMENT_DEPTH) {
+    emit("S-10", path, `depth exceeds ${MAX_CONTAINMENT_DEPTH}`);
+    return;
   }
+  ancestors.add(val);
+  if (isArr) {
+    for (let i = 0; i < val.length && !state.limitHit; i++) {
+      checkRawTreeValues(val[i], `${path}[${i}]`, emit, ancestors, depth + 1, state);
+    }
+  } else {
+    for (const [k, v] of Object.entries(val)) {
+      if (state.limitHit) break;
+      if (!isXmlCharData(k)) emit("S-9", `${path}.${k}`, "invalid XML 1.0 character in key");
+      checkRawTreeValues(v, `${path}.${k}`, emit, ancestors, depth + 1, state);
+    }
+  }
+  ancestors.delete(val);
 }
 
 /** Validates scalar, enum, id (S-5), and reference (S-7) slot values. */
