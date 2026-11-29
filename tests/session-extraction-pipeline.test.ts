@@ -1087,3 +1087,153 @@ it("requires Track authority and a disposition on every control", () => {
       expect(projectTrackReview(change(proposed, field, value))).toStrictEqual(invalidVerdict);
   }
 });
+
+it("rejects one malformed committed event, citation, template pin or capability before lookup", async () => {
+  const { ports, calls, writes } = capture();
+  const lookups: unknown[] = [];
+  const guarded = {
+    ...ports,
+    resolveTemplateVersion: async (key: unknown) => {
+      lookups.push(key);
+      return ports.resolveTemplateVersion(key);
+    },
+  };
+  const invalidFields: [string, unknown][] = [
+    ["extra", 0],
+    ["tenantId", ""],
+    ["workspaceId", ""],
+    ["derivedWorktreeId", "wt:12"],
+    ["sessionPseudoId", "sess_pseudo:xyz"],
+    ["rawEvents", []],
+    ["rawEvents", {}],
+    ["rawEvents.0.extra", 1],
+    ["rawEvents.0.eventRecordId", ""],
+    ["rawEvents.1.eventRecordId", "a"],
+    ["rawEvents.1.citation.citation_id", "a"],
+    ["rawEvents.0.citation.citation_id", ""],
+    ["rawEvents.0.citation.source_ref", ""],
+    ["rawEvents.0.citation.content_digest", "sha256:0"],
+    ["rawEvents.0.citation.extra", 1],
+    ["rawEvents.0.citation.locator.scheme", ""],
+    ["rawEvents.0.citation.locator.value", ""],
+    ["activeTemplateBundles", {}],
+    ["activeTemplateBundles", [active, active]],
+    ["activeTemplateBundles.0.extra", 1],
+    ["activeTemplateBundles.0.templateRef.templateId", "1 work"],
+    ["activeTemplateBundles.0.templateRef.templateVersion", "^1.0.0"],
+    ["activeTemplateBundles.0.templateRef.templateDigestSha256", "bad"],
+    ["activeTemplateBundles.0.profileBundleJson", false],
+  ];
+  for (const [field, value] of invalidFields) {
+    expect(await runSessionExtraction(change(slice, field, value), guarded), field).toStrictEqual(
+      badInput,
+    );
+  }
+  for (const field of [
+    "strategy.backendKind",
+    "strategy.adapterId",
+    "attemptRef",
+    "strategy.extractSlice",
+    "recordExtraction",
+    "resolveTemplateVersion",
+  ]) {
+    for (const value of [...fourForms, ""]) {
+      if (value === "unknown" && ["strategy.adapterId", "attemptRef"].includes(field)) continue;
+      expect(await runSessionExtraction(slice, change(guarded, field, value)), field).toStrictEqual(
+        badInput,
+      );
+    }
+  }
+  expect([lookups, calls, writes]).toStrictEqual([[], [], []]);
+});
+
+it("bounds UTF-8 turn text and forwards its observation time and D6 authorization", async () => {
+  const { ports } = capture();
+  const inputs: SessionExtractionSliceInput[] = [];
+  const strategy = {
+    ...ports.strategy,
+    extractSlice: async (input: SessionExtractionSliceInput) => {
+      inputs.push(input);
+      return reachedRecorder as never;
+    },
+  };
+  const base = {
+    ...slice,
+    activeTemplateBundles: [],
+  };
+  const checks: [string, unknown, boolean][] = [
+    ["d6ContentAuthorized", true, true],
+    ["d6ContentAuthorized", false, true],
+    ...fourForms.map((value): [string, unknown, boolean] => ["d6ContentAuthorized", value, false]),
+    ["rawEvents.0.boundedTurnText", absent, true],
+    ["rawEvents.0.boundedTurnText", null, false],
+    ["rawEvents.0.boundedTurnText", undefined, false],
+    ["rawEvents.0.boundedTurnText", "unknown", true],
+    ["rawEvents.0.boundedTurnText", "", true],
+    ["rawEvents.0.boundedTurnText", "é".repeat(32_768), true],
+    ["rawEvents.0.boundedTurnText", "é".repeat(32_768) + "x", false],
+    ["rawEvents.0.citation.observed_at", absent, true],
+    ["rawEvents.0.citation.observed_at", null, false],
+    ["rawEvents.0.citation.observed_at", undefined, false],
+    ["rawEvents.0.citation.observed_at", "unknown", false],
+    ["rawEvents.0.citation.observed_at", "2025-02-30T00:00:00.000Z", false],
+    ["rawEvents.0.citation.observed_at", instant, true],
+  ];
+  for (const [field, value, admitted] of checks) {
+    inputs.length = 0;
+    const input = change(base, field, value);
+    expect(
+      await runSessionExtraction(input, {
+        ...ports,
+        strategy,
+      }),
+      field,
+    ).toStrictEqual(admitted ? reachedRecorder : badInput);
+    expect(inputs).toStrictEqual(admitted ? [input] : []);
+  }
+});
+
+it("admits both neutral result ports only through a closed capture envelope", async () => {
+  const { ports } = capture();
+  const { resolveTemplateVersion } = await registerTemplate();
+  const base = failure("CANCELLED", "Caller cancelled.", true);
+  const digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const changes: [string, unknown, boolean][] = [
+    ["ok", null, false],
+    ["extra", true, false],
+    ["error.extra", false, false],
+    ["error.operation", "read", false],
+    ["error.code", "unknown", false],
+    ["error.message", null, false],
+    ["error.retryable", "yes", false],
+    ["error.error_receipt_digest", absent, true],
+    ["error.error_receipt_digest", null, false],
+    ["error.error_receipt_digest", undefined, false],
+    ["error.error_receipt_digest", "unknown", false],
+    ["error.error_receipt_digest", digest, true],
+    ["error.denial", absent, true],
+    ["error.denial", true, true],
+    ["error.denial", false, false],
+    ["error.denial", null, false],
+    ["error.denial", undefined, false],
+    ["error.denial", "unknown", false],
+  ];
+  for (const [field, value, valid] of changes) {
+    const reply = change(base, field, value);
+    const send = async () => reply as never;
+    const strategy = {
+      ...ports.strategy,
+      extractSlice: send,
+    };
+    for (const overrides of [{ strategy }, { recordExtraction: send }]) {
+      expect(
+        await runSessionExtraction(slice, {
+          ...ports,
+          resolveTemplateVersion,
+          ...overrides,
+        }),
+        field,
+      ).toStrictEqual(valid ? reply : badReply);
+    }
+  }
+});
