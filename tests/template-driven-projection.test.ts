@@ -133,5 +133,136 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
       expect(r.ok).toBe(false);
       if (!r.ok) expect(diagSites(r)).toEqual([expectedSite]);
     }
+
+    // M6 & m-5 & N36: literal record expectations per verdict kind (never self-referential *.record).
+    const draftIn = {
+      ...trackBase,
+      verdictId: "v-draft",
+      targetRecordId: "r-promo",
+      verdict: "flag-for-borne-review" as const,
+      proposalDisposition: "stays-proposed" as const,
+    };
+    const litDraft = {
+      ...draftIn,
+      reviewStatus: "promotion-draft-awaiting-third-party",
+      acceptedForProjection: false,
+      recordedAtIso: NOW,
+      verdictDigest: sha256(jcs(draftIn)),
+    };
+    expect(ledger.recordVerdict(draftIn)).toEqual({ ok: true, status: "recorded", record: litDraft });
+    expect(ledger.recordVerdict(draftIn)).toEqual({ ok: true, status: "idempotent", record: litDraft });
+    const dupConflict = ledger.recordVerdict({ ...draftIn, rationale: "tampered" });
+    expect(dupConflict.ok).toBe(false);
+    if (!dupConflict.ok) expect(diagSites(dupConflict)).toEqual(["VL_DUPLICATE_VERDICT_ID_CONFLICT@verdict.verdictId"]);
+
+    const appIn = {
+      ...trackBase,
+      verdictId: "v-app",
+      targetRecordId: "r-promo",
+      verdict: "flag-for-borne-review" as const,
+      proposalDisposition: "accepted" as const,
+    };
+    const litApp = {
+      ...appIn,
+      reviewStatus: "approved",
+      acceptedForProjection: true,
+      recordedAtIso: NOW,
+      verdictDigest: sha256(jcs(appIn)),
+    };
+    expect(ledger.recordVerdict(appIn)).toEqual({ ok: true, status: "recorded", record: litApp });
+    expect(ledger.getEffectiveTrackStatus("r-promo")).toEqual({
+      ok: true,
+      targetRecordId: "r-promo",
+      reviewStatus: "approved",
+      engramBlocked: false,
+      acceptedForProjection: true,
+      authoritativeTrackVerdict: litApp,
+      engramVerdict: null,
+      history: [litDraft, litApp],
+    });
+    const revIn = {
+      ...trackBase,
+      verdictId: "v-rev",
+      targetRecordId: "r-promo",
+      verdict: "block" as const,
+      proposalDisposition: "refused" as const,
+    };
+    const litRev = {
+      ...revIn,
+      reviewStatus: "rejected",
+      acceptedForProjection: false,
+      recordedAtIso: NOW,
+      verdictDigest: sha256(jcs(revIn)),
+    };
+    expect(ledger.recordVerdict(revIn)).toEqual({ ok: true, status: "recorded", record: litRev });
+    expect(ledger.getEffectiveTrackStatus("r-promo")).toEqual({
+      ok: true,
+      targetRecordId: "r-promo",
+      reviewStatus: "rejected",
+      engramBlocked: false,
+      acceptedForProjection: false,
+      authoritativeTrackVerdict: litRev,
+      engramVerdict: null,
+      history: [litDraft, litApp, litRev],
+    });
+
+    // M5: arrival order of engram block vs Track allow gives identical eligibility & literal records.
+    const engBlkAIn = {
+      ...engBase,
+      verdictId: "ve-a",
+      targetRecordId: "r-ord-a",
+      verdict: "block" as const,
+      proposalDisposition: "refused" as const,
+    };
+    const trkAlwAIn = { ...trackBase, verdictId: "vt-a", targetRecordId: "r-ord-a" };
+    const trkAlwBIn = { ...trackBase, verdictId: "vt-b", targetRecordId: "r-ord-b" };
+    const engBlkBIn = {
+      ...engBase,
+      verdictId: "ve-b",
+      targetRecordId: "r-ord-b",
+      verdict: "block" as const,
+      proposalDisposition: "refused" as const,
+    };
+    const litEngBlkA = {
+      ...engBlkAIn, reviewStatus: "rejected", acceptedForProjection: false,
+      recordedAtIso: NOW, verdictDigest: sha256(jcs(engBlkAIn)),
+    };
+    const litTrkAlwA = {
+      ...trkAlwAIn, reviewStatus: "recorded-bounded-type", acceptedForProjection: true,
+      recordedAtIso: NOW, verdictDigest: sha256(jcs(trkAlwAIn)),
+    };
+    const litTrkAlwB = {
+      ...trkAlwBIn, reviewStatus: "recorded-bounded-type", acceptedForProjection: true,
+      recordedAtIso: NOW, verdictDigest: sha256(jcs(trkAlwBIn)),
+    };
+    const litEngBlkB = {
+      ...engBlkBIn, reviewStatus: "rejected", acceptedForProjection: false,
+      recordedAtIso: NOW, verdictDigest: sha256(jcs(engBlkBIn)),
+    };
+    expect(ledger.recordVerdict(engBlkAIn)).toEqual({ ok: true, status: "recorded", record: litEngBlkA });
+    expect(ledger.recordVerdict(trkAlwAIn)).toEqual({ ok: true, status: "recorded", record: litTrkAlwA });
+    expect(ledger.recordVerdict(trkAlwBIn)).toEqual({ ok: true, status: "recorded", record: litTrkAlwB });
+    expect(ledger.recordVerdict(engBlkBIn)).toEqual({ ok: true, status: "recorded", record: litEngBlkB });
+    expect(ledger.getEffectiveTrackStatus("r-ord-a")).toEqual({
+      ok: true,
+      targetRecordId: "r-ord-a",
+      reviewStatus: "recorded-bounded-type",
+      engramBlocked: true,
+      acceptedForProjection: false,
+      authoritativeTrackVerdict: litTrkAlwA,
+      engramVerdict: litEngBlkA,
+      history: [litEngBlkA, litTrkAlwA],
+    });
+    expect(ledger.getEffectiveTrackStatus("r-ord-b")).toEqual({
+      ok: true,
+      targetRecordId: "r-ord-b",
+      reviewStatus: "recorded-bounded-type",
+      engramBlocked: true,
+      acceptedForProjection: false,
+      authoritativeTrackVerdict: litTrkAlwB,
+      engramVerdict: litEngBlkB,
+      history: [litTrkAlwB, litEngBlkB],
+    });
+
   });
 });
