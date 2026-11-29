@@ -1280,3 +1280,101 @@ describe("BD-9 tree-16: orchestrator Case B weighted CAD extracted_packet [pass2
     });
   });
 });
+
+function makeOrchCInput(): F1CostChartInput {
+  const recs = [
+    makeCostRecord({ armId: "u1", field: "office.full_address", provider: "Meta", model: "muse-spark-1-3-low",
+      modelLabel: "MuseL", effort: "low", f1: 0.52 }, { currency: "USD", apiEquivalentPerItem: 0.008,
+      seatStatus: "estimated", seatMethod: "api_cost_proportional", seatUnknownReason: null, seatCostPerItem: 0.02 }),
+    makeCostRecord({ armId: "u2", field: "office.full_address", provider: "Mistral", model: "mistral-small-2603",
+      modelLabel: "MistralS", effort: "medium", incomplete: true, f1: 0.44 }, { currency: "USD",
+      apiEquivalentTotal: "unknown", apiEquivalentPerItem: "unknown", costUnknownReason: "unpriced-mission",
+      seatStatus: "estimated", seatMethod: "api_cost_proportional", seatUnknownReason: null, seatCostPerItem: 0.005 }),
+    makeCostRecord({ armId: "n1", field: "office.full_address", modelLabel: "N1", f1: null }, { currency: "USD" }),
+    makeCostRecord({ armId: "n2", field: "office.full_address", modelLabel: "N2", f1: null }, { currency: "USD" }),
+    makeCostRecord({ armId: "z1", field: "office.full_address", modelLabel: "Z1", f1: 0.3 },
+      { currency: "USD", apiEquivalentTotal: 0, apiEquivalentPerItem: 0 }),
+  ];
+  return {
+    results: {
+      ...makeCostResults(recs, {
+        partition: "pilot", goldenLabel: "pass1", primaryEstimator: "unweighted", costBasisLabel: "attempted_id",
+        currency: "USD", fields: ["office.full_address"], krippendorffAlphaByField: { "office.full_address": 0.7 },
+      }),
+      campaignId: "c-fr",
+    },
+    field: "office.full_address", fontSize: 13, language: "fr", title: "F1 & Coût <USD>",
+  };
+}
+
+const EXP_C_ARM_ROWS: readonly CostArmRow[] = [
+  ["u1", 0.52, 0.008, 0.02, "api", 687.8764620318561, 918.3356322714883,
+    687.8764620318561, 220.857142857143, "var(--st-semantic-data-category3, #E15759)",
+    "circle", "api_filled", "seat_estimated_hollow_dotted", "low"],
+  ["u2", 0.44, null, 0.005, "seat", null, 569.6643677285117,
+    569.6643677285117, 655.1428571428571, "var(--st-semantic-data-category7, #B07AA1)",
+    "circle", null, "incomplete_hollow_dashed", "medium"],
+];
+
+const EXP_C_LABELS = {
+  labels: [
+    {
+      clusterIndex: 0, x: 687.8764620318561, y: 220.857142857143,
+      color: "var(--st-semantic-data-category3, #E15759)", highlighted: false, radius: 6, priority: 0,
+      displayText: "MuseL",
+      parts: [{ text: "MuseL", color: "var(--st-semantic-data-category3, #E15759)", highlighted: false }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+      box: { x1: 697.402741473485, y1: 226.357142857143, x2: 743.392741473485, y2: 243.357142857143 },
+      textX: 699.402741473485, textY: 239.40714285714301, distance: 5, angleIndex: 2,
+      leader: {
+        sx: 693.7693191747132, sy: 225.49656466313107, tx: 697.402741473485, ty: 228.357142857143,
+        length: 12.124355652982157,
+      },
+      columnPolyline: null,
+      svg: '<path d="M693.77 225.5 L697.4 228.36" fill="none" stroke="var(--st-semantic-data-category3, #E15759)" s'
+        + 'troke-width="1"/><text x="699.4" y="239.41" font-size="13" font-weight="400" text-anchor="start" fill="v'
+        + 'ar(--st-semantic-data-category3, #E15759)">MuseL</text>',
+    },
+    {
+      clusterIndex: 1, x: 569.6643677285117, y: 655.1428571428571,
+      color: "var(--st-semantic-data-category7, #B07AA1)", highlighted: false, radius: 6, priority: 0,
+      displayText: "MistralS",
+      parts: [{ text: "MistralS", color: "var(--st-semantic-data-category7, #B07AA1)", highlighted: false }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+      box: { x1: 580.6643677285117, y1: 646.6428571428571, x2: 638.3543677285116, y2: 663.6428571428571 },
+      textX: 582.6643677285117, textY: 659.6928571428571, distance: 5, angleIndex: 0,
+      leader: {
+        sx: 577.1643677285117, sy: 655.1428571428571, tx: 580.6643677285117, ty: 655.1428571428571, length: 11,
+      },
+      columnPolyline: null,
+      svg: '<path d="M577.16 655.14 L580.66 655.14" fill="none" stroke="var(--st-semantic-data-category7, #B07AA1)"'
+        + ' stroke-width="1"/><text x="582.66" y="659.69" font-size="13" font-weight="400" text-anchor="start" fill'
+        + '="var(--st-semantic-data-category7, #B07AA1)">MistralS</text>',
+    },
+  ] as const,
+  tieFootnotes: [],
+  plotHeight: 760, rightMargin: 30, columnX: 1428, totalWidth: 1440,
+  fallbackCount: 0, labelOverlaps: 0, markerOverlaps: 0,
+  svg: '<path d="M693.77 225.5 L697.4 228.36" fill="none" stroke="var(--st-semantic-data-category3, #E15759)" strok'
+    + 'e-width="1"/><text x="699.4" y="239.41" font-size="13" font-weight="400" text-anchor="start" fill="var(--st-'
+    + 'semantic-data-category3, #E15759)">MuseL</text><path d="M577.16 655.14 L580.66 655.14" fill="none" stroke="v'
+    + 'ar(--st-semantic-data-category7, #B07AA1)" stroke-width="1"/><text x="582.66" y="659.69" font-size="13" font'
+    + '-weight="400" text-anchor="start" fill="var(--st-semantic-data-category7, #B07AA1)">MistralS</text>',
+};
+
+describe("BD-9 tree-17: Case C seat-estimated arms, link direction and FR labels", () => {
+  it("computes Case C scene arms with reversed seat->API link and label placement", () => {
+    const cIn = makeOrchCInput();
+    const ext = extractCostFieldRecords(cIn.results, cIn.field);
+    const scene = buildCostPlotScene(
+      ext.primaryRecords, ext.plottableArms, computeF1CostBounds(ext.plottableArms), cIn.fontSize!,
+    );
+    expect([
+      scene.plottedArms, scene.labelResult, scene.linkPathsXml,
+    ]).toEqual([
+      mapCostArms(cIn.results.records, "office.full_address", EXP_C_ARM_ROWS), EXP_C_LABELS,
+      '<path d="M918.34 220.86 L687.88 220.86" fill="none" stroke="var(--st-semantic-data-category3, #E15759)"'
+        + ' stroke-width="1.5" opacity="0.75"/>',
+    ]);
+  });
+});
