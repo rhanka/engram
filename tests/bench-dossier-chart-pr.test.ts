@@ -1735,6 +1735,76 @@ describe("BD-8 tree-15..27: full-SVG orchestrator proofs across estimators, stat
       + 'ont-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Out of viewport: OutB'
       + ' (R 0.1, P 0.2)</text></svg>';
     expect(bU.svg).toBe(expBU);
+    const EXP_ISO_OVF = [
+      { f1: 0.6, rStart: 0.4894736842105262, rEnd: 0.499,
+        segments: [[
+          { r: 0.4894736842105262, p: 0.775, x: 503.63909774435336, y: 58 },
+          { r: 0.49047368421052623, p: 0.7725062171870684, x: 598.7819548872105, y: 169.34740259739885 },
+          { r: 0.49147368421052623, p: 0.770038482682793, x: 693.9248120300676, y: 279.53174821329526 },
+          { r: 0.49247368421052623, p: 0.7675963904840034, x: 789.0676691729249, y: 388.5711648892484 },
+          { r: 0.49347368421052623, p: 0.7651795429815018, x: 884.210526315782, y: 496.4834058759446 },
+          { r: 0.49447368421052623, p: 0.7627875507442491, x: 979.3533834586392, y: 603.2858592692787 },
+          { r: 0.49547368421052623, p: 0.7604200323101777, x: 1074.4962406014963, y: 708.9955573505642 },
+          { r: 0.49647368421052623, p: 0.7580766139833915, x: 1169.6390977443534, y: 813.6291856415678 },
+          { r: 0.49747368421052623, p: 0.7557569296375268, x: 1264.7819548872105, y: 917.2030916844272 },
+        ]],
+        labelPos: { x: 1268.7819548872105, y: 914.2030916844272, text: "F1=0.6", anchor: "start" as const },
+        pathData: 'M503.64 58 L598.78 169.35 L693.92 279.53 L789.07 388.57 L884.21 496.48 L979.35 603.29 L1074.5 709 '
+          + 'L1169.64 813.63 L1264.78 917.2',
+      },
+    ];
+    const EXP_OVF_ARM_ROWS = [
+      [0, 0.4852, 0.7555, 0.5909061013943742, 97.0285714285746, 928.6750000000025,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "low"],
+      [1, 0.4852, 0.7555, 0.5909061013943742, 97.0285714285746, 928.6750000000025,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "low"],
+      [2, 0.4852, 0.7555, 0.5909061013943742, 97.0285714285746, 928.6750000000025,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "low"],
+      [3, 0.4852, 0.7555, 0.5909061013943742, 97.0285714285746, 928.6750000000025,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "low"],
+      [4, 0.4853, 0.7552, 0.5908884482063684, 106.54285714285925, 942.070000000001,
+        "var(--st-semantic-feedback-error, #dc2626)", "star", "api_filled", "cascade"],
+      [5, 0.48533, 0.75524, 0.5909229292986289, 109.39714285714254, 940.2839999999992,
+        "var(--st-semantic-data-category5, #59A14F)", "square", "incomplete_hollow_dashed", "low"],
+      [6, 0.48536, 0.7552, 0.5909329206164958, 112.2514285714311, 942.070000000001,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "high"],
+      [7, 0.48539, 0.75524, 0.5909674014009012, 115.10571428571438, 940.2839999999992,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "low"],
+      [8, 0.48542, 0.7552, 0.5909773887249923, 117.96000000000296, 942.070000000001,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "low"],
+      [9, 0.48545, 0.75524, 0.5910118692018151, 120.81428571428626, 940.2839999999992,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "low"],
+      [10, 0.48548, 0.7552, 0.5910218525324822, 123.66857142857481, 942.070000000001,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "low"],
+      [11, 0.48551, 0.75524, 0.5910563327019948, 126.5228571428581, 940.2839999999992,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "low"],
+      [12, 0.48554, 0.7552, 0.5910663120395893, 129.37714285714665, 942.070000000001,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "low"],
+      [13, 0.48557, 0.75524, 0.591100791902064, 132.23142857142994, 940.2839999999992,
+        "var(--st-semantic-data-category1, #4E79A7)", "circle", "api_filled", "low"],
+    ] as const;
+    const bWRecs = mkSpec(true).records;
+    const bURecs = mkSpec(false).records;
+    expect(bW).toEqual({
+      svg: expBW, slug: "office-city", field: "office.city", estimator: "weighted",
+      width: 2473.4, height: 1147, plotHeight: 893,
+      bounds: { xMin: 0.485, xMax: 0.499, yMin: 0.755, yMax: 0.775, explicit: true },
+      isoCurves: EXP_ISO_OVF, plottedArms: mapExpArms(bWRecs, EXP_OVF_ARM_ROWS),
+      nullMetricArms: [bWRecs[15]!], outOfViewportArms: [bWRecs[14]!],
+      labelResult: EXP_LABELS_OVF, legendFootnotes: EXP_TIE_1,
+      legendNotes: ["Estimator: Horvitz–Thompson weighted · Partition: eval", "#1: T0 / T1 / T2 / T3",
+        "Omitted (null precision/recall): NilB", "Out of viewport: OutB (R 0.1, P 0.2)"],
+    });
+    expect(bU).toEqual({
+      svg: expBU, slug: "office-city", field: "office.city", estimator: "unweighted",
+      width: 2473.4, height: 1147, plotHeight: 893,
+      bounds: { xMin: 0.485, xMax: 0.499, yMin: 0.755, yMax: 0.775, explicit: true },
+      isoCurves: EXP_ISO_OVF, plottedArms: mapExpArms(bURecs, EXP_OVF_ARM_ROWS),
+      nullMetricArms: [bURecs[15]!], outOfViewportArms: [bURecs[14]!],
+      labelResult: EXP_LABELS_OVF, legendFootnotes: EXP_TIE_1,
+      legendNotes: ["Estimator: Unweighted sample · Partition: eval", "#1: T0 / T1 / T2 / T3",
+        "Omitted (null precision/recall): NilB", "Out of viewport: OutB (R 0.1, P 0.2)"],
+    });
   });
 });
 
