@@ -1,9 +1,12 @@
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { expect, it } from "vitest";
 import { projectTrackReview } from "../src/extraction-batch.js";
+import { build } from "tsup";
+import config from "../tsup.config.js";
 import { clusterMeshIsolation, scanInstalledClosure } from "../scripts/substrate-tarball-acceptance.mjs";
 import { createLineageRegistryStore } from "../src/lineage-registry/store.js";
 import { bundleProfile } from "../src/profile-bundle.js";
@@ -150,6 +153,85 @@ const isolation = {
   missing: ["./metamodel"],
   violations: [],
 };
+
+it(
+  "no public subpath that cluster-mesh consumes reaches llm-execution, an AI SDK, mistral-ocr or an API-key " +
+    "environment read, by import graph and by packed chunk",
+  async () => {
+    if (!Array.isArray(config)) throw Error("Missing build targets");
+    const esm = config[0]!;
+    for (const target of config.slice(0, 2)) {
+      const mesh = (target.external ?? []).filter((name) => String(name).startsWith("@sentropic/llm-mesh"));
+      expect(mesh).toStrictEqual(["@sentropic/llm-mesh", "@sentropic/llm-mesh/*"]);
+    }
+    expect(clusterMeshIsolation(".", manifest, esm.entry)).toStrictEqual(isolation);
+    const scratch = mkdtempSync(join(tmpdir(), "engram-extraction-pack-"));
+    try {
+      const staging = join(scratch, "staging");
+      mkdirSync(staging);
+      writeFileSync(join(staging, "package.json"), JSON.stringify(manifest));
+      await build({
+        ...esm,
+        outDir: join(staging, "dist"),
+        config: false,
+        dts: false,
+        silent: true,
+      });
+      const archive = execFileSync(
+        "npm",
+        ["pack", "--offline", "--ignore-scripts", "--silent", "--pack-destination", scratch],
+        {
+          cwd: staging,
+          encoding: "utf8",
+        },
+      ).trim();
+      execFileSync("tar", ["-xzf", join(scratch, archive), "-C", scratch]);
+      const packed = join(scratch, "package");
+      const inventory = JSON.parse(readFileSync(join(packed, "package.json"), "utf8"));
+      expect(clusterMeshIsolation(packed, inventory)).toStrictEqual(isolation);
+      const chunk = join(packed, "dist", "session-probe.js");
+      appendFileSync(
+        join(packed, inventory.exports["./llm-mesh"].import),
+        '\nimport "./session-probe.js";',
+      );
+      writeFileSync(
+        chunk,
+        [
+          'export * from "ai";',
+          'require("mistral-ocr");',
+          'import("@ai-sdk/example");',
+          "const env = process.env;",
+          "void env.FIRST_API_KEY;",
+          'process["env"]["SECOND_API_KEY"] = "changed";',
+          "const { THIRD_API_KEY } = process.env;",
+        ].join("\n"),
+      );
+      const sources = ["../src/node-descriptions.ts", "../node_modules/ai/a.js"];
+      writeFileSync(chunk + ".map", JSON.stringify({ sources }));
+      const hits = [
+        "../node_modules/ai/a.js",
+        "../src/node-descriptions.ts",
+        "@ai-sdk/example",
+        "FIRST_API_KEY",
+        "SECOND_API_KEY",
+        "THIRD_API_KEY",
+        "ai",
+        "mistral-ocr",
+      ];
+      expect(clusterMeshIsolation(packed, inventory)).toStrictEqual({
+        ...isolation,
+        violations: hits.map((hit) => "dist/session-probe.js: " + hit),
+      });
+      process.stdout.write("source-gap: ./metamodel\n");
+    } finally {
+      rmSync(scratch, {
+        recursive: true,
+        force: true,
+      });
+    }
+  },
+  120_000,
+);
 
 const instant = "2025-01-15T12:00:00.000Z";
 const scope = {
