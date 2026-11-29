@@ -1953,6 +1953,148 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
       expect(bad.ok).toBe(false);
       if (!bad.ok) expect(diagSites(bad)).toEqual([expectedSite]);
     }
+    // B1' Probes R1 & R2 + N07, N08, N31: lot 0.2 single-order refusals on repo tier against master.
+    const repoBadCases: ReadonlyArray<readonly [Record<string, unknown>, string]> = [
+      [{ max_autonomous_create_rank: 4 }, `${CROSS}@input.overlays.repo.policy.max_autonomous_create_rank`],
+      [
+        { autonomous_stage_ceiling_by_level: { epic: "closed" } },
+        `${CROSS}@input.overlays.repo.policy.autonomous_stage_ceiling_by_level.epic`,
+      ],
+      [
+        { autonomous_stage_ceiling_by_level: { saga: "scoped" } },
+        `${CROSS}@input.overlays.repo.policy.autonomous_stage_ceiling_by_level.saga`,
+      ],
+      [
+        { max_autonomous_create_level: "undeclared" },
+        `${CROSS}@input.overlays.repo.policy.max_autonomous_create_level`,
+      ],
+      [
+        { max_autonomous_create_rank: 1, max_autonomous_create_level: "story" },
+        `${CROSS}@input.overlays.repo.policy.max_autonomous_create_level`,
+      ],
+      [{ actor_classes: ["human", "rogue-bot"] }, `${CROSS}@input.overlays.repo.policy.actor_classes`],
+      [{ actor_classes: [] }, `${CROSS}@input.overlays.repo.policy.actor_classes`],
+      [{ actor_classes: ["human", "human"] }, `${CROSS}@input.overlays.repo.policy.actor_classes`],
+      [{ unknown_policy_key: 1 }, `${CROSS}@input.overlays.repo.policy.unknown_policy_key`],
+    ];
+    for (const [badRepoPolicy, expectedSite] of repoBadCases) {
+      const rBad = await serializeH2aHarnessOverlay({
+        ...fullReq,
+        overlays: { repo: { policy: badRepoPolicy, decisions: [] } },
+        writeToDisk: false,
+      });
+      expect(rBad.ok).toBe(false);
+      if (!rBad.ok) expect(diagSites(rBad)).toEqual([expectedSite]);
+    }
+    // B1' Probe R2 axis 2: adding mandated_act_proof_sources when master states none is a lot 0.2 widening -> refused.
+    const npDoc = makeH2aTemplate({ id: "synth.h2a-noproofs", omitProofSources: true });
+    const npDigest = await registerDoc(store, npDoc, "tx-h2a-np");
+    const rAddProof = await serializeH2aHarnessOverlay({
+      ...fullReq,
+      harnessTemplateEnvelope: {
+        lineage: "h2a", templateId: npDoc.id, templateVersion: npDoc.version, templateDigestSha256: npDigest,
+      },
+      overlays: { repo: { policy: { mandated_act_proof_sources: ["any-proof"] }, decisions: [] } },
+      writeToDisk: false,
+    });
+    expect(rAddProof.ok).toBe(false);
+    if (!rAddProof.ok) {
+      expect(diagSites(rAddProof)).toEqual([`${CROSS}@input.overlays.repo.policy.mandated_act_proof_sources`]);
+    }
+    // N06: cyclic state machine (s1 <-> s2) refuses non-strict stage jump s1 -> s2.
+    const cycDoc = makeH2aTemplate({ id: "synth.h2a-cyclic", cyclicStages: true });
+    const cycDigest = await registerDoc(store, cycDoc, "tx-h2a-cyc");
+    const rCycStage = await serializeH2aHarnessOverlay({
+      ...fullReq,
+      harnessTemplateEnvelope: {
+        lineage: "h2a", templateId: cycDoc.id, templateVersion: cycDoc.version, templateDigestSha256: cycDigest,
+      },
+      overlays: { repo: { policy: { autonomous_stage_ceiling_by_level: { task: "s2" } }, decisions: [] } },
+      writeToDisk: false,
+    });
+    expect(rCycStage.ok).toBe(false);
+    if (!rCycStage.ok) {
+      expect(diagSites(rCycStage)).toEqual([
+        `${CROSS}@input.overlays.repo.policy.autonomous_stage_ceiling_by_level.task`,
+      ]);
+    }
+    // m-1 & m-7 (R-B1d): adding max_autonomous_create_level or overlay_precedence when parent omits it succeeds.
+    const expSingleH2aRes = (
+      envRef: H2aTemplateRef,
+      effPol: GenericAutonomyPolicyOverlay,
+      decisions: readonly Record<string, unknown>[] = [],
+      wroteToDisk = false,
+    ) => {
+      const bytes = `${jcs({
+        schema: "h2a.harness-overlay/v1",
+        tier: "repo",
+        precedence: "tighten-only",
+        harnessTemplateEnvelope: envRef,
+        effectiveAutonomyPolicy: effPol,
+        decisions,
+      })}\n`;
+      const contentSha256 = sha256(bytes);
+      const entries = [{
+        tier: "repo", relativePath: ".h2a/overlays/repo/harness-overlay.json",
+        contentSha256, decisionCount: decisions.length,
+      }];
+      const linkFingerprint = sha256(jcs({ harnessTemplateEnvelope: envRef, overlays: entries }));
+      const linkSidecarBytes = `${jcs({
+        schema: "engram.h2a-harness-link-fingerprint/v1",
+        harnessTemplateEnvelope: envRef,
+        overlays: entries,
+        linkFingerprint,
+      })}\n`;
+      return {
+        ok: true,
+        overlays: [{
+          tier: "repo", relativePath: ".h2a/overlays/repo/harness-overlay.json",
+          bytes, contentSha256, decisionCount: decisions.length, effectiveAutonomyPolicy: effPol,
+        }],
+        effectiveAutonomyPolicy: effPol,
+        linkSidecarPath: ".h2a/engram-harness-link.json",
+        linkSidecarBytes,
+        linkFingerprint,
+        files: {
+          ".h2a/overlays/repo/harness-overlay.json": bytes,
+          ".h2a/engram-harness-link.json": linkSidecarBytes,
+        },
+        wroteToDisk,
+      };
+    };
+    const expFullMasterPolicy: GenericAutonomyPolicyOverlay = {
+      actor_classes: ["agent", "automation", "human"],
+      autonomous_stage_ceiling_by_level: { story: "in-implementation", task: "verified" },
+      mandated_act_operations: ["register-template"],
+      mandated_act_proof_sources: ["ed25519-envelope", "signed-receipt"],
+      max_autonomous_create_level: "epic",
+      max_autonomous_create_rank: 3,
+      overlay_precedence: "tighten-only",
+      own_act_human_operations: ["accept-release"],
+    };
+    const noLvlDoc = makeH2aTemplate({ id: "synth.h2a-nolvl", omitCreateLevel: true });
+    const noLvlDigest = await registerDoc(store, noLvlDoc, "tx-h2a-nolvl");
+    const noLvlRef: H2aTemplateRef = {
+      lineage: "h2a", templateId: noLvlDoc.id, templateVersion: noLvlDoc.version, templateDigestSha256: noLvlDigest,
+    };
+    const rAddLvl = await serializeH2aHarnessOverlay({
+      ...fullReq, harnessTemplateEnvelope: noLvlRef,
+      overlays: { repo: { policy: { max_autonomous_create_level: "epic" }, decisions: [] } },
+      writeToDisk: false,
+    });
+    expect(rAddLvl).toEqual(expSingleH2aRes(noLvlRef, expFullMasterPolicy));
+
+    const noPrecDoc = makeH2aTemplate({ id: "synth.h2a-noprec", omitOverlayPrecedence: true });
+    const noPrecDigest = await registerDoc(store, noPrecDoc, "tx-h2a-noprec");
+    const noPrecRef: H2aTemplateRef = {
+      lineage: "h2a", templateId: noPrecDoc.id, templateVersion: noPrecDoc.version, templateDigestSha256: noPrecDigest,
+    };
+    const rAddPrec = await serializeH2aHarnessOverlay({
+      ...fullReq, harnessTemplateEnvelope: noPrecRef,
+      overlays: { repo: { policy: { overlay_precedence: "tighten-only" }, decisions: [] } },
+      writeToDisk: false,
+    });
+    expect(rAddPrec).toEqual(expSingleH2aRes(noPrecRef, expFullMasterPolicy));
   });
 
   it("matches Track track-owner-table-policy/v1 exactly and screens snapshots with owner-table and D7", async () => {
