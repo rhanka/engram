@@ -1187,6 +1187,144 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
       expect(reqAccRes.files[".track/head.json"]).toBe(verbatimTrackCliHead);
       expect(reqAccRes.files[".track/report.snapshot.json"]).toBe(verbatimTrackCliSnapshot);
     }
+
+    // M-1: under track.snapshot/v1, unaccepted in-scope report-row/report-summary/directive refuse the slice;
+    // out-of-scope report records stay excluded, and track.state-snapshot/v1 excludes unaccepted report records.
+    const unaccRowRec: LiveRegistryTrackRecord = {
+      recordId: "row-unacc", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      domain: "project", templateRef: ref, kind: "report-row", row: rowTodo,
+    };
+    const unaccSumRec: LiveRegistryTrackRecord = {
+      recordId: "sum-unacc", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      domain: "project", templateRef: ref, kind: "report-summary",
+      baseline: { input: "HEAD", resolvedCommit: HEAD_SHA },
+      wpTotals, coverage, decisions: [decisionRow], wpTree: [wpNode],
+    };
+    const unaccDirRec: LiveRegistryTrackRecord = {
+      recordId: "dir-unacc", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+      domain: "project", templateRef: ref, kind: "directive", directive,
+    };
+    for (const [m1Recs, expSite] of [
+      [[records[0]!, unaccRowRec, records[9]!], "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@input.records[1]"],
+      [[records[0]!, unaccSumRec], "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@input.records[1]"],
+      [[records[0]!, records[9]!, unaccDirRec], "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@input.records[2]"],
+    ] as const) {
+      const rM1 = await serializeProjectPrSlice({
+        ...baseReq, projectionId: "report_slice", writeToDisk: false, records: m1Recs,
+      });
+      expect(rM1.ok).toBe(false);
+      if (!rM1.ok) expect(diagSites(rM1)).toEqual([expSite]);
+    }
+    const rM1State = await serializeProjectPrSlice({
+      ...baseReq, projectionId: "state_slice", writeToDisk: false,
+      records: [records[0]!, records[1]!, records[4]!, unaccRowRec],
+    });
+    expect(rM1State.ok).toBe(true);
+    if (rM1State.ok) {
+      expect(rM1State.excludedRecordIds).toEqual(["row-unacc"]);
+      expect(rM1State.files[".track/state.snapshot.json"]).toBe(expectedStateSnap);
+    }
+    const rM1Oos = await serializeProjectPrSlice({
+      ...baseReq, projectionId: "report_slice", writeToDisk: false,
+      records: [
+        ...records,
+        { ...unaccRowRec, recordId: "oos-row", tenantId: "t2" },
+        { ...unaccSumRec, recordId: "oos-sum", workspaceId: "ws2" },
+        { ...unaccDirRec, recordId: "oos-dir", domain: "harness" },
+      ],
+    });
+    expect(rM1Oos.ok).toBe(true);
+    if (rM1Oos.ok) {
+      expect(rM1Oos.excludedRecordIds).toEqual(["ev-proposed", "ev-harness", "oos-row", "oos-sum", "oos-dir"]);
+      expect(rM1Oos.files[".track/report.snapshot.json"]).toBe(expectedReportSnap);
+    }
+
+    // B3', N20, N21 & Design Note #2: missing, duplicate or incomplete Track report-summary refuses cleanly.
+    acceptInLedger(ledger, "sum-2", ref, "v-sum2");
+    const sumRec = records[9]! as Extract<LiveRegistryTrackRecord, { readonly kind: "report-summary" }>;
+    const summaryCases: ReadonlyArray<readonly [readonly LiveRegistryTrackRecord[], string]> = [
+      [[records[0]!], "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@reportSummary"],
+      [[records[0]!, sumRec, { ...sumRec, recordId: "sum-2" }], "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@reportSummary"],
+      [
+        [records[0]!, { ...sumRec, baseline: undefined }],
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@reportSummary.baseline",
+      ],
+      [
+        [records[0]!, { ...sumRec, decisions: undefined }],
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@reportSummary.decisions",
+      ],
+      [
+        [records[0]!, { ...sumRec, wpTree: undefined }],
+        "MM_FILE_SHAPE_INCOMPLETE_D29_PAIR@reportSummary.wpTree",
+      ],
+    ];
+    for (const [sumRecs, expSite] of summaryCases) {
+      const rSum = await serializeProjectPrSlice({
+        ...baseReq, projectionId: "report_slice", writeToDisk: false, records: sumRecs,
+      });
+      expect(rSum.ok).toBe(false);
+      if (!rSum.ok) expect(diagSites(rSum)).toEqual([expSite]);
+    }
+
+    // Inside RED 1 (M7): OwnerTablePolicy refusal, D7 refusal, and track.ontology.yaml mismatch fail closed.
+    const gateDir = makeTempRepo();
+    writeOntologyYaml(gateDir, ref);
+    const badOwnerRecs: LiveRegistryTrackRecord[] = [
+      records[0]!,
+      {
+        recordId: "ev-item", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "event", streamSeq: 2,
+        event: {
+          id: ULID_2, type: "item.created", aggregate: "item", aggregateId: ULID_2,
+          at: NOW, by: "human:lead", payload: { ownerSummary: "Ship the helios feature" },
+        },
+      },
+    ];
+    const rPriv = await serializeProjectPrSlice({
+      ...baseReq, targetRootDir: gateDir, projectionId: "state_slice", records: badOwnerRecs,
+    });
+    expect(rPriv.ok).toBe(false);
+    if (!rPriv.ok) expect(diagSites(rPriv)).toEqual(["MM_PRIVACY_DENYLIST_VIOLATION@events[1].payload.ownerSummary"]);
+    expect(existsSync(join(gateDir, ".track"))).toBe(false);
+
+    const badD7Recs: LiveRegistryTrackRecord[] = [
+      records[0]!,
+      {
+        recordId: "ev-item", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: ref, kind: "event", streamSeq: 2,
+        event: {
+          id: ULID_2, type: "item.created", aggregate: "item", aggregateId: ULID_2,
+          at: NOW, by: "human:lead", payload: { note: "Email alice@example.com now" },
+        },
+      },
+    ];
+    const rD7 = await serializeProjectPrSlice({
+      ...baseReq, targetRootDir: gateDir, projectionId: "state_slice", records: badD7Recs,
+    });
+    expect(rD7.ok).toBe(false);
+    if (!rD7.ok) expect(diagSites(rD7)).toEqual(["MM_PRIVACY_DENYLIST_VIOLATION@events[1].payload.note"]);
+    expect(existsSync(join(gateDir, ".track"))).toBe(false);
+
+    // PR08: fail closed when track.ontology.yaml disagrees with input.templateRef.
+    const mismatchDir = makeTempRepo();
+    writeOntologyYaml(mismatchDir, { ...ref, templateVersion: "9.9.9" });
+    const rMismatch = await serializeProjectPrSlice({
+      ...baseReq, targetRootDir: mismatchDir, projectionId: "state_slice",
+    });
+    expect(rMismatch.ok).toBe(false);
+    if (!rMismatch.ok) expect(diagSites(rMismatch)).toEqual(["MM_DIGEST_MISMATCH@track.ontology.yaml.profile"]);
+    expect(existsSync(join(mismatchDir, ".track"))).toBe(false);
+
+    // D28 tamper and clean regeneration from live registry (literal bytes asserted).
+    const tamperedBytes = "{\"tampered\":true}\n";
+    writeFileSync(join(repoDir, ".track/events.jsonl"), tamperedBytes, "utf8");
+    expect(readFileSync(join(repoDir, ".track/events.jsonl"), "utf8")).toBe(tamperedBytes);
+    const regen = await serializeProjectPrSlice({ ...baseReq, projectionId: "state_slice" });
+    expect(regen.ok).toBe(true);
+    expect(readFileSync(join(repoDir, ".track/events.jsonl"), "utf8")).toBe(expectedJsonl);
+    expect(readFileSync(join(repoDir, ".track/head.json"), "utf8")).toBe(expectedHead);
+    expect(readFileSync(join(repoDir, ".track/state.snapshot.json"), "utf8")).toBe(expectedStateSnap);
+    expect(readFileSync(join(repoDir, ".track/engram-link.json"), "utf8")).toBe(expectedStateLink);
   });
 
   it("the unmodified serializer produces the projection of a v2 template", async () => {
