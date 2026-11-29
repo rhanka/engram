@@ -1002,3 +1002,131 @@ describe("BD-9 tree-14: Case B bounds, ticks, scene arms and partitioning", () =
     ]);
   });
 });
+
+const EXP_B_LABELS = {
+  labels: [
+    {
+      clusterIndex: 0, x: 744, y: 509.8918918918918, color: "var(--st-semantic-data-category1, #4E79A7)",
+      highlighted: false, radius: 6, priority: 0, displayText: "AstraL",
+      parts: [{ text: "AstraL", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: false }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+      box: { x1: 755, y1: 502.1418918918918, x2: 797.295, y2: 517.6418918918919 }, textX: 757,
+      textY: 513.9168918918919, distance: 5, angleIndex: 0,
+      leader: { sx: 751.5, sy: 509.8918918918918, tx: 755, ty: 509.8918918918918, length: 11 },
+      columnPolyline: null,
+      svg: '<path d="M751.5 509.89 L755 509.89" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7)" str'
+        + 'oke-width="1"/><text x="757" y="513.92" font-size="11.5" font-weight="400" text-anchor="start" fill="var'
+        + '(--st-semantic-data-category1, #4E79A7)">AstraL</text>',
+    },
+    {
+      clusterIndex: 1, x: 1092.6712645429766, y: 181.2432432432431,
+      color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: true, radius: 6, priority: 2,
+      displayText: "AstraH",
+      parts: [{ text: "AstraH", color: "var(--st-semantic-data-category1, #4E79A7)", highlighted: true }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+      box: { x1: 1103.6712645429766, y1: 173.4932432432431, x2: 1148.2639645429765, y2: 188.9932432432431 },
+      textX: 1105.6712645429766, textY: 185.26824324324312, distance: 5, angleIndex: 0,
+      leader: {
+        sx: 1100.1712645429766, sy: 181.2432432432431, tx: 1103.6712645429766, ty: 181.2432432432431, length: 11,
+      },
+      columnPolyline: null,
+      svg: '<path d="M1100.17 181.24 L1103.67 181.24" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7'
+        + ')" stroke-width="1"/><text x="1105.67" y="185.27" font-size="11.5" font-weight="700" text-anchor="start"'
+        + ' fill="var(--st-semantic-data-category1, #4E79A7)">AstraH</text>',
+    },
+    {
+      clusterIndex: 2, x: 513.5408297603678, y: 592.0540540540541,
+      color: "var(--st-semantic-data-category5, #59A14F)", highlighted: true, radius: 9, priority: 2,
+      displayText: "ArgonL",
+      parts: [{ text: "ArgonL", color: "var(--st-semantic-data-category5, #59A14F)", highlighted: true }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+      box: { x1: 527.5408297603678, y1: 584.3040540540541, x2: 575.4248297603679, y2: 599.8040540540541 },
+      textX: 529.5408297603678, textY: 596.079054054054, distance: 5, angleIndex: 0,
+      leader: {
+        sx: 524.0408297603678, sy: 592.0540540540541, tx: 527.5408297603678, ty: 592.0540540540541, length: 14,
+      },
+      columnPolyline: null,
+      svg: '<path d="M524.04 592.05 L527.54 592.05" fill="none" stroke="var(--st-semantic-data-category5, #59A14F)"'
+        + ' stroke-width="1"/><text x="529.54" y="596.08" font-size="11.5" font-weight="700" text-anchor="start" fi'
+        + 'll="var(--st-semantic-data-category5, #59A14F)">ArgonL</text>',
+    },
+    {
+      clusterIndex: 3, x: 789.8562694501896, y: 325.027027027027,
+      color: "var(--st-semantic-data-category5, #59A14F)", highlighted: false, radius: 6, priority: 0,
+      displayText: "ArgonH",
+      parts: [{ text: "ArgonH", color: "var(--st-semantic-data-category5, #59A14F)", highlighted: false }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+      box: { x1: 800.8562694501896, y1: 317.277027027027, x2: 846.2562694501896, y2: 332.777027027027 },
+      textX: 802.8562694501896, textY: 329.05202702702695, distance: 5, angleIndex: 0,
+      leader: {
+        sx: 797.3562694501896, sy: 325.027027027027, tx: 800.8562694501896, ty: 325.027027027027, length: 11,
+      },
+      columnPolyline: null,
+      svg: '<path d="M797.36 325.03 L800.86 325.03" fill="none" stroke="var(--st-semantic-data-category5, #59A14F)"'
+        + ' stroke-width="1"/><text x="802.86" y="329.05" font-size="11.5" font-weight="400" text-anchor="start" fi'
+        + 'll="var(--st-semantic-data-category5, #59A14F)">ArgonH</text>',
+    },
+    {
+      clusterIndex: 4, x: 1267.0068968144647, y: 119.62162162162144,
+      color: "var(--st-semantic-feedback-error, #dc2626)", highlighted: false, radius: 7.5, priority: 1,
+      displayText: "CP",
+      parts: [{ text: "CP", color: "var(--st-semantic-feedback-error, #dc2626)", highlighted: false }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+      box: { x1: 1279.5068968144647, y1: 111.87162162162144, x2: 1298.6868968144647, y2: 127.37162162162144 },
+      textX: 1281.5068968144647, textY: 123.64662162162145, distance: 5, angleIndex: 0,
+      leader: {
+        sx: 1276.0068968144647, sy: 119.62162162162144, tx: 1279.5068968144647, ty: 119.62162162162144,
+        length: 12.5,
+      },
+      columnPolyline: null,
+      svg: '<path d="M1276.01 119.62 L1279.51 119.62" fill="none" stroke="var(--st-semantic-feedback-error, #dc2626'
+        + ')" stroke-width="1"/><text x="1281.51" y="123.65" font-size="11.5" font-weight="400" text-anchor="start"'
+        + ' fill="var(--st-semantic-feedback-error, #dc2626)">CP</text>',
+    },
+    {
+      clusterIndex: 5, x: 918.3356322714883, y: 756.3783783783783,
+      color: "var(--st-semantic-data-category2, #F28E2B)", highlighted: true, radius: 9, priority: 2,
+      displayText: "OpusI",
+      parts: [{ text: "OpusI", color: "var(--st-semantic-data-category2, #F28E2B)", highlighted: true }],
+      tieCount: 1, tieFootnoteId: null, tieNoteSuffix: null, mode: "greedy",
+      box: { x1: 932.3356322714883, y1: 748.6283783783783, x2: 968.8829322714882, y2: 764.1283783783783 },
+      textX: 934.3356322714883, textY: 760.4033783783783, distance: 5, angleIndex: 0,
+      leader: {
+        sx: 928.8356322714883, sy: 756.3783783783783, tx: 932.3356322714883, ty: 756.3783783783783, length: 14,
+      },
+      columnPolyline: null,
+      svg: '<path d="M928.84 756.38 L932.34 756.38" fill="none" stroke="var(--st-semantic-data-category2, #F28E2B)"'
+        + ' stroke-width="1"/><text x="934.34" y="760.4" font-size="11.5" font-weight="700" text-anchor="start" fil'
+        + 'l="var(--st-semantic-data-category2, #F28E2B)">OpusI</text>',
+    },
+  ] as const,
+  tieFootnotes: [],
+  plotHeight: 760, rightMargin: 30, columnX: 1428, totalWidth: 1440,
+  fallbackCount: 0, labelOverlaps: 0, markerOverlaps: 0,
+  svg: '<path d="M751.5 509.89 L755 509.89" fill="none" stroke="var(--st-semantic-data-category1, #4E79A7)" stroke-'
+    + 'width="1"/><text x="757" y="513.92" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-se'
+    + 'mantic-data-category1, #4E79A7)">AstraL</text><path d="M1100.17 181.24 L1103.67 181.24" fill="none" stroke="'
+    + 'var(--st-semantic-data-category1, #4E79A7)" stroke-width="1"/><text x="1105.67" y="185.27" font-size="11.5" '
+    + 'font-weight="700" text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">AstraH</text><path d'
+    + '="M524.04 592.05 L527.54 592.05" fill="none" stroke="var(--st-semantic-data-category5, #59A14F)" stroke-widt'
+    + 'h="1"/><text x="529.54" y="596.08" font-size="11.5" font-weight="700" text-anchor="start" fill="var(--st-sem'
+    + 'antic-data-category5, #59A14F)">ArgonL</text><path d="M797.36 325.03 L800.86 325.03" fill="none" stroke="var'
+    + '(--st-semantic-data-category5, #59A14F)" stroke-width="1"/><text x="802.86" y="329.05" font-size="11.5" font'
+    + '-weight="400" text-anchor="start" fill="var(--st-semantic-data-category5, #59A14F)">ArgonH</text><path d="M1'
+    + '276.01 119.62 L1279.51 119.62" fill="none" stroke="var(--st-semantic-feedback-error, #dc2626)" stroke-width='
+    + '"1"/><text x="1281.51" y="123.65" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-sema'
+    + 'ntic-feedback-error, #dc2626)">CP</text><path d="M928.84 756.38 L932.34 756.38" fill="none" stroke="var(--st'
+    + '-semantic-data-category2, #F28E2B)" stroke-width="1"/><text x="934.34" y="760.4" font-size="11.5" font-weigh'
+    + 't="700" text-anchor="start" fill="var(--st-semantic-data-category2, #F28E2B)">OpusI</text>',
+};
+
+describe("BD-9 tree-15: Case B label placement geometry and non-overlap", () => {
+  it("places all Case B labels greedily with zero fallback or overlaps", () => {
+    const bIn = makeOrchBInput();
+    const ext = extractCostFieldRecords(bIn.results, bIn.field);
+    const scene = buildCostPlotScene(
+      ext.primaryRecords, ext.plottableArms, computeF1CostBounds(ext.plottableArms), COST_LABEL_FONT_SIZE,
+    );
+    expect(scene.labelResult).toEqual(EXP_B_LABELS);
+  });
+});
