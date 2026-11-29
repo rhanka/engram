@@ -1085,6 +1085,81 @@ function readLedgerStatus(
   return admitData(LEDGER_STATUS_SPEC, data, path, SYNTAX);
 }
 
+function selectProjectionDecl<T extends TrackPrFileProjectionDecl | H2aOverlayFileProjectionDecl>(
+  doc: PlainRecord,
+  projectionId: string | undefined,
+  lineage: "track" | "h2a",
+  expectedKind: "track-pr-slice" | "h2a-harness-overlay",
+  missingCode: Code,
+  knownNodeTypes: ReadonlySet<string>,
+): { readonly key: string; readonly decl: T } {
+  const projs = doc.file_projections;
+  if (!isPlainRecord(projs)) {
+    refuse(missingCode, "template.file_projections", `declare at least one ${expectedKind} projection`);
+  }
+  let key: string;
+  let entry: PlainRecord;
+  if (projectionId !== undefined) {
+    const raw = stated(projs, projectionId) ? projs[projectionId] : undefined;
+    if (!isPlainRecord(raw)) refuse(missingCode, `template.file_projections.${projectionId}`, "exist in template");
+    if (raw.kind !== expectedKind) {
+      refuse(LINEAGE_FORBIDDEN, `template.file_projections.${projectionId}.kind`, `be '${expectedKind}'`);
+    }
+    key = projectionId;
+    entry = raw;
+  } else {
+    const matches = Object.entries(projs).filter(([, e]) => isPlainRecord(e) && e.kind === expectedKind);
+    if (matches.length !== 1) {
+      refuse(missingCode, "input.projectionId", `select one ${expectedKind} when template declares zero or multiple`);
+    }
+    key = matches[0]![0];
+    entry = matches[0]![1] as PlainRecord;
+  }
+  const sink = { diagnostics: [] as MetamodelDiagnostic[], lineage, subject: "file_projections" };
+  validateFileProjectionsAndOverlay(
+    { file_projections: { [key]: entry } } as unknown as Record<string, JsonValue>,
+    lineage, knownNodeTypes, undefined, sink,
+  );
+  if (sink.diagnostics.length > 0) {
+    throw new Refused<Code>(sink.diagnostics.map((d) => ({
+      code: d.code, path: `template.${d.path}`, expected: `pass Metamodel v1 validation (${d.message})`,
+    })));
+  }
+  return { key, decl: entry as unknown as T };
+}
+
+// --- Track slice admission and execution ---
+
+type AdmittedTrackSliceInput = Admitted<"track-slice-input", {
+  readonly rootDir: SafeRootDir;
+  readonly registry: RegistryPort;
+  readonly verdictLedger: LedgerPort;
+  readonly data: Omit<SerializeProjectPrSliceInput, "registry" | "verdictLedger">;
+  readonly ownerPolicy: AdmittedOwnerPolicy;
+  readonly writeToDisk: boolean;
+}>;
+
+function admitTrackSliceInput(raw: unknown): Entered<AdmittedTrackSliceInput, MetamodelDiagnostic> {
+  return enterProj("input", () => {
+    const { data, apart } = readRecord(raw, "input", ["registry", "verdictLedger"], reading("input"));
+    const settled = admitData<Omit<SerializeProjectPrSliceInput, "registry" | "verdictLedger">, Code>(
+      PR_SLICE_DATA_SPEC, data, "input", SYNTAX,
+    );
+    if (settled.mappingRef !== undefined && settled.baseTemplateRef === undefined) {
+      refuse(SYNTAX, "input.mappingRef", "only be stated alongside input.baseTemplateRef");
+    }
+    if (settled.baseTemplateRef !== undefined && sameRef(settled.baseTemplateRef, settled.templateRef)) {
+      refuse(DIGEST_MISMATCH, "input.baseTemplateRef", "differ from input.templateRef");
+    }
+    const { registry, verdictLedger } = captureProjectionPorts(apart);
+    return Object.freeze({
+      rootDir: admitRootDir(settled.targetRootDir, "input.targetRootDir"),
+      registry, verdictLedger, data: settled,
+      ownerPolicy: compileOwnerPolicy(settled.ownerTablePolicy), writeToDisk: settled.writeToDisk ?? true,
+    }) as AdmittedTrackSliceInput;
+  }, "track");
+}
+
 export async function serializeProjectPrSlice(_input: unknown): Promise<SerializeProjectPrSliceResult> {
   return Object.freeze({ ok: false, diagnostics: Object.freeze([]) });
 }
