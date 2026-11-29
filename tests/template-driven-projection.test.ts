@@ -2320,6 +2320,71 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     if (!rDupTier.ok) {
       expect(diagSites(rDupTier)).toEqual(["MM_FILE_SHAPE_PATH_ESCAPE@file_projections.default_harness_overlay"]);
     }
+
+    // HM17: D7 privacy deny-list screens h2a overlay decisions.
+    const rH2aD7 = await serializeH2aHarnessOverlay({
+      ...fullReq,
+      overlays: {
+        repo: {
+          policy: repoPolicy,
+          decisions: [{ entityId: "d-pii", nodeType: "H2aOverlayRule", fields: { summary: "Email dave@example.com" } }],
+        },
+      },
+      writeToDisk: false,
+    });
+    expect(rH2aD7.ok).toBe(false);
+    if (!rH2aD7.ok) {
+      expect(diagSites(rH2aD7)).toEqual(["MM_PRIVACY_DENYLIST_VIOLATION@overlays[0].decisions[0].summary"]);
+    }
+
+    // YAML format produces exact literal YAML bytes (not compared to own output) and regenerates over tamper.
+    const yamlDir = makeTempRepo();
+    const yamlDoc = makeH2aTemplate({ id: "synth.h2a-yaml", format: "yaml" });
+    const yamlDigest = await registerDoc(store, yamlDoc, "tx-yaml");
+    const yamlRef: H2aTemplateRef = {
+      lineage: "h2a", templateId: yamlDoc.id, templateVersion: yamlDoc.version, templateDigestSha256: yamlDigest,
+    };
+    const yamlReq = {
+      targetRootDir: yamlDir, registry: store, verdictLedger: ledger, harnessTemplateEnvelope: yamlRef,
+      overlays: { repo: { policy: { actor_classes: ["human"] }, decisions: [] } },
+    };
+    const yRes = await serializeH2aHarnessOverlay(yamlReq);
+    expect(yRes.ok).toBe(true);
+    const expectedYaml = [
+      "decisions: []",
+      "effectiveAutonomyPolicy:",
+      "  actor_classes:",
+      "    - human",
+      "  autonomous_stage_ceiling_by_level:",
+      "    story: in-implementation",
+      "    task: verified",
+      "  mandated_act_operations:",
+      "    - register-template",
+      "  mandated_act_proof_sources:",
+      "    - ed25519-envelope",
+      "    - signed-receipt",
+      "  max_autonomous_create_level: epic",
+      "  max_autonomous_create_rank: 3",
+      "  overlay_precedence: tighten-only",
+      "  own_act_human_operations:",
+      "    - accept-release",
+      "harnessTemplateEnvelope:",
+      "  lineage: h2a",
+      `  templateDigestSha256: ${yamlDigest}`,
+      "  templateId: synth.h2a-yaml",
+      "  templateVersion: 1.0.0",
+      "precedence: tighten-only",
+      "schema: h2a.harness-overlay/v1",
+      "tier: repo",
+      "",
+    ].join("\n");
+    const yamlPath = join(yamlDir, ".h2a/overlays/repo/harness-overlay.yaml");
+    expect(readFileSync(yamlPath, "utf8")).toBe(expectedYaml);
+    writeFileSync(yamlPath, "tampered: true\n", "utf8");
+    expect(readFileSync(yamlPath, "utf8")).toBe("tampered: true\n");
+    const yRegen = await serializeH2aHarnessOverlay(yamlReq);
+    expect(yRegen.ok).toBe(true);
+    expect(readFileSync(yamlPath, "utf8")).toBe(expectedYaml);
   });
 
   it("matches Track track-owner-table-policy/v1 exactly and screens snapshots with owner-table and D7", async () => {
