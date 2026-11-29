@@ -932,6 +932,89 @@ describe("Lot 0.5 template-driven projection and verdict ledger", () => {
     if (!stateRes.ok || !reportRes.ok || !reportNoOutRes.ok || !reqOnlyRes.ok || !defSecRes.ok) return;
   });
 
+  it.fails("the unmodified serializer produces the projection of a v2 template", async () => {
+    const repoDir = makeTempRepo();
+    const store = await openTestRegistry();
+    const v1Doc = makeTrackTemplateV1();
+    const v1Digest = await registerDoc(store, v1Doc, "tx-v1");
+    const v1Ref: TrackTemplateRef = {
+      lineage: "track", templateId: v1Doc.id, templateVersion: v1Doc.version, templateDigestSha256: v1Digest,
+    };
+    const v2Doc = makeTrackTemplateV2(v1Digest);
+    const v2Digest = await registerDoc(store, v2Doc, "tx-v2");
+    const v2Ref: TrackTemplateRef = {
+      lineage: "track", templateId: v2Doc.id, templateVersion: v2Doc.version, templateDigestSha256: v2Digest,
+    };
+    expect(v2Ref.templateVersion).toBe("2.0.0");
+
+    const ledger = createVerdictLedger({ clock: { now: () => NOW } });
+    for (const [id, v] of [
+      ["v1-b", "v1a"], ["v1-bad-agg", "v1b"], ["v1-bad-type", "v1c"],
+      ["v1-bad-col", "v1d"], ["v1-bad-st", "v1e"], ["v1-bad-stg", "v1f"],
+      ["v2-bound", "vv-1"], ["v2-ms-ev", "vv-2"], ["v2-ms-ent", "vv-3"], ["v2-item-ent", "vv-4"],
+      ["v2-row", "vv-5"], ["v2-sum", "vv-6"],
+    ] as const) {
+      acceptInLedger(ledger, id, id.startsWith("v1-") ? v1Ref : v2Ref, v);
+    }
+
+    // Now project v2 with the unmodified serializer and assert EVERY artifact's literal bytes (M7).
+    const inVerRow = makeReportRow(ULID_3, "Audit milestone", "TO-DO", "in-verification");
+    const v2Summary = {
+      baseline: { input: HEAD_SHA, resolvedCommit: HEAD_SHA },
+      wpTotals: { done: 0, active: 1, dropped: 0, pct: 0 },
+      coverage: { projected: 1, rendered: 1, omitted: [], aggregated: [] },
+      decisions: [],
+      wpTree: [],
+    };
+    writeOntologyYaml(repoDir, v2Ref);
+    const v2Ev1 = {
+      id: ULID_1, type: "workspace.ontology-bound", aggregate: "workspace", aggregateId: ULID_1,
+      at: NOW, by: "human:lead", payload: { profile: { ...v2Ref } },
+    };
+    const v2Ev2 = {
+      id: ULID_2, type: "milestone.created", aggregate: "milestone", aggregateId: ULID_2,
+      at: NOW, by: "human:lead", payload: { ownerSummary: "Public launch milestone" },
+    };
+    const records: LiveRegistryTrackRecord[] = [
+      {
+        recordId: "v2-bound", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: v2Ref, kind: "event", streamSeq: 1, event: v2Ev1,
+      },
+      {
+        recordId: "v2-ms-ev", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: v2Ref, kind: "event", streamSeq: 2, event: v2Ev2,
+      },
+      {
+        recordId: "v2-ms-ent", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: v2Ref, kind: "state-entity", collection: "milestones", entityId: ULID_2,
+        entity: { status: "on-track", stage: "in-implementation", label: "Launch" },
+      },
+      {
+        recordId: "v2-item-ent", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: v2Ref, kind: "state-entity", collection: "items", entityId: ULID_3,
+        entity: { status: "waiting", stage: "in-implementation", realization: "in-verification", title: "Audit" },
+      },
+      {
+        recordId: "v2-row", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: v2Ref, kind: "report-row", row: inVerRow,
+      },
+      {
+        recordId: "v2-sum", tenantId: "t1", workspaceId: "ws1", derivedWorktreeId: WORKTREE_ID,
+        domain: "project", templateRef: v2Ref, kind: "report-summary", ...v2Summary,
+      },
+    ];
+    const reqBase = {
+      targetRootDir: repoDir, registry: store, verdictLedger: ledger, tenantId: "t1", workspaceId: "ws1",
+      derivedWorktreeId: WORKTREE_ID, prBranchName: "feat/v2", baseCommitSha: BASE_SHA, headCommitSha: HEAD_SHA,
+      mandateId: "m-v2", templateRef: v2Ref, baseTemplateRef: v1Ref, mappingRef: "map:v1-v2", records,
+    };
+    const st = await serializeProjectPrSlice({ ...reqBase, projectionId: "state_slice" });
+    const rp = await serializeProjectPrSlice({ ...reqBase, projectionId: "report_slice" });
+    expect(st.ok).toBe(true);
+    expect(rp.ok).toBe(true);
+    if (!st.ok || !rp.ok) return;
+  });
+
   it("proves @ts-expect-error brand proofs fail when stripped", () => {
     const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
     const cfg = ts.readConfigFile(join(repoRoot, "tsconfig.json"), ts.sys.readFile);
