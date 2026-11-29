@@ -319,3 +319,123 @@ export const listOf = <C extends string>(
 ): Spec<C> => ({ is: "list", of, ...opts });
 export const req = <C extends string>(spec: Spec<C>, code?: C): Field<C> => ({ spec, required: true, code });
 export const opt = <C extends string>(spec: Spec<C>, code?: C): Field<C> => ({ spec, code });
+
+function settle<C extends string>(spec: Spec<C>, value: Plain, path: string, code: C, sites: Site<C>[]): Plain {
+  const fail = (expected: string): Plain => (sites.push({ code, path, expected }), value);
+  switch (spec.is) {
+    case "check":
+      return spec.holds(value) ? value : fail(spec.expected);
+    case "orNull":
+      return value === null ? null : settle(spec.of, value, path, code, sites);
+    case "lazy":
+      return settle(spec.of(), value, path, code, sites);
+    case "stringOrRecord":
+      if (typeof value === "string") return settle(spec.str, value, path, code, sites);
+      return isPlainRecord(value) ? settle(spec.rec, value, path, code, sites) : fail(spec.expected);
+    case "map": {
+      if (!isPlainRecord(value)) return fail("be a plain object");
+      const out: Record<string, Plain> = {};
+      for (const key of Object.keys(value)) {
+        if (stated(value, key)) out[key] = settle(spec.of, value[key], `${path}.${key}`, code, sites);
+      }
+      return Object.freeze(out);
+    }
+    case "list": {
+      if (!Array.isArray(value)) return fail("be an array");
+      if (spec.nonEmpty === true && value.length === 0) return fail("hold at least one entry");
+      const seen = new Set<Plain>();
+      return Object.freeze(value.map((entry, idx) => {
+        const at = `${path}[${idx}]`;
+        const before = sites.length;
+        const settled = settle(spec.of, entry, at, code, sites);
+        if (spec.distinct === undefined || sites.length !== before) return settled;
+        const key = spec.distinct === true ? settled : (settled as PlainRecord)[spec.distinct];
+        if (seen.has(key)) sites.push({ code, path: at, expected: `not repeat an entry of ${path}` });
+        seen.add(key);
+        return settled;
+      }));
+    }
+    case "tagged": {
+      const tag = isPlainRecord(value) ? value[spec.tag] : undefined;
+      const chosen = typeof tag === "string" && Object.hasOwn(spec.cases, tag) ? spec.cases[tag] : undefined;
+      if (chosen !== undefined) return settle(chosen, value, path, code, sites);
+      if (!isPlainRecord(value)) return fail("be a plain object");
+      sites.push({ code, path: `${path}.${spec.tag}`, expected: `be one of: ${Object.keys(spec.cases).join(", ")}` });
+      return value;
+    }
+    case "record": {
+      if (!isPlainRecord(value)) return fail("be a plain object");
+      for (const key of Object.keys(value)) {
+        if (!Object.hasOwn(spec.fields, key)) {
+          sites.push({ code, path: `${path}.${key}`, expected: "not be stated: closed schema" });
+        }
+      }
+      const out: Record<string, Plain> = {};
+      for (const [key, field] of Object.entries(spec.fields)) {
+        const at = `${path}.${key}`;
+        if (stated(value, key)) out[key] = settle(field.spec, value[key], at, field.code ?? code, sites);
+        else if (field.required === true) sites.push({ code: field.code ?? code, path: at, expected: "be stated" });
+      }
+      return Object.freeze(out);
+    }
+  }
+}
+
+export function admitData<Shape, C extends string>(spec: RecordSpec<C>, data: ReadData, root: string, code: C): Shape {
+  const sites: Site<C>[] = [];
+  const settled = settle(spec, data, root, code, sites);
+  if (sites.length > 0) throw new Refused<C>(sites);
+  return settled as unknown as Shape;
+}
+
+export function capturePort<Method extends string, C extends string>(
+  raw: unknown,
+  methods: readonly Method[],
+  path: string,
+  code: C,
+): Readonly<Record<Method, (...args: unknown[]) => unknown>> {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return refuse(code, path, `be an object exposing ${methods.join(", ")}`);
+  }
+  const out = {} as Record<Method, (...args: unknown[]) => unknown>;
+  for (const name of methods) {
+    const fn: unknown = Reflect.get(raw, name);
+    if (typeof fn !== "function") return refuse(code, `${path}.${name}`, "be a function");
+    out[name] = (...args) => Reflect.apply(fn, raw, args);
+  }
+  return Object.freeze(out);
+}
+
+const INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const INSTANT_FORM = "an ISO 8601 UTC instant of the form YYYY-MM-DDTHH:mm:ss.sssZ";
+type Instant = Admitted<"instant", { readonly iso: string; readonly ms: number }>;
+type ClockPort = Admitted<"clock", { readonly now: () => unknown }>;
+
+function instantOf(statedIso: string): Instant | null {
+  if (!INSTANT_RE.test(statedIso)) return null;
+  const ms = Date.parse(statedIso);
+  if (Number.isNaN(ms) || new Date(ms).toISOString() !== statedIso) return null;
+  return { iso: statedIso, ms } as Instant;
+}
+
+export const INSTANT_SPEC: Spec<never> = textSpec((v) => instantOf(v) !== null, `be ${INSTANT_FORM}`);
+export const SHA256_SPEC: Spec<never> = textSpec(isSha256Digest, "be sha256:<64 lowercase hex digits>");
+export const NON_EMPTY: Spec<never> = textSpec((v) => v.trim().length > 0, "be a non-empty string");
+export const reqStrs = <C extends string = never>(...keys: readonly string[]): Readonly<Record<string, Field<C>>> =>
+  Object.fromEntries(keys.map((k) => [k, req<C>(NON_EMPTY)]));
+export const optStrs = <C extends string = never>(...keys: readonly string[]): Readonly<Record<string, Field<C>>> =>
+  Object.fromEntries(keys.map((k) => [k, opt<C>(NON_EMPTY)]));
+export const TEMPLATE_ID_SPEC: Spec<never> = textSpec((v) => TEMPLATE_ID_RE.test(v), "be a valid template identifier");
+export const SEMVER_SPEC: Spec<never> = textSpec(isExactSemVer, "be exact SemVer MAJOR.MINOR.PATCH");
+export const LINEAGE_SPEC: Spec<never> = textSpec(
+  (v) => VALID_LINEAGES.has(v),
+  "be one of: archi, h2a, track, engram",
+);
+export const TRACK_REF_SPEC = recSpec<
+  "MM_IDENTITY_MISSING_REQUIRED" | "MM_VERSION_NOT_EXACT_SEMVER" | "MM_DIGEST_MISMATCH"
+>({
+  lineage: req(oneOf("track"), "MM_IDENTITY_MISSING_REQUIRED"),
+  templateId: req(TEMPLATE_ID_SPEC, "MM_IDENTITY_MISSING_REQUIRED"),
+  templateVersion: req(SEMVER_SPEC, "MM_VERSION_NOT_EXACT_SEMVER"),
+  templateDigestSha256: req(SHA256_SPEC, "MM_DIGEST_MISMATCH"),
+});
