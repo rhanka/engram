@@ -1988,3 +1988,70 @@ it("distinguishes nullable registry columns, optional mandate expiry and both si
     }
   }
 });
+
+it("admits only canonical data and data descriptors at both reply boundaries", async () => {
+  const found = await (await registerTemplate()).resolveTemplateVersion(pin);
+  if (!found.ok) throw Error("Missing registered document");
+  const { ports } = capture();
+  const resolveTemplateVersion = async () => found;
+  const invalidMetadata = change(found, "record.pinnedBundleJson", "\udc00");
+  expect(
+    await runSessionExtraction(slice, {
+      ...ports,
+      resolveTemplateVersion: async () => invalidMetadata,
+    }),
+  ).toStrictEqual(badReply);
+  let accessorReads = 0;
+  const throwing = Object.defineProperty({ ...found.record }, "document", {
+    enumerable: true,
+    get() {
+      accessorReads++;
+      throw Error("Unreadable document");
+    },
+  });
+  expect(
+    await runSessionExtraction(slice, {
+      ...ports,
+      resolveTemplateVersion: async () => ({
+        ...found,
+        record: throwing,
+      }),
+    }),
+  ).toStrictEqual(badReply);
+  expect(accessorReads).toBe(0);
+  const cyclicRecord = { ...found.record };
+  let enumerations = 0;
+  const record = new Proxy(cyclicRecord, {
+    ownKeys(target) {
+      enumerations++;
+      return Reflect.ownKeys(target);
+    },
+  });
+  Reflect.set(cyclicRecord, "document", record);
+  const cyclicReply = {
+    ...found,
+    record,
+  };
+  expect(await runSessionExtraction(slice, {
+    ...ports,
+    resolveTemplateVersion: async () => cyclicReply,
+  })).toStrictEqual(badReply);
+  expect(enumerations).toBe(1);
+  for (const invalid of [Symbol(), 1n, -0, Infinity, NaN]) {
+    const value = change(batchFor("session-llm"), "candidates.0.attributes.title", invalid);
+    const strategy = {
+      ...ports.strategy,
+      extractSlice: async () => ({
+        ok: true as const,
+        value,
+      }),
+    };
+    expect(
+      await runSessionExtraction(slice, {
+        ...ports,
+        resolveTemplateVersion,
+        strategy,
+      }),
+    ).toStrictEqual(badReply);
+  }
+});
