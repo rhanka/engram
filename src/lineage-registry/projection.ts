@@ -614,6 +614,142 @@ export interface SnapshotBaseline {
   readonly resolvedCommit: string;
 }
 
+const REQUIRED_REPORT_SECTIONS = [
+  "baseline", "report.buckets", "report.decisions", "report.wpTree",
+  "wpTotals", "coverage", "directives", "directivesProjection", "recentEvents", "recentEventsProjection",
+] as const;
+const VALID_REPORT_SECTIONS = [...REQUIRED_REPORT_SECTIONS, "report.outsideRollup"] as const;
+const VALID_REPORT_SECTION_SET: ReadonlySet<string> = new Set(VALID_REPORT_SECTIONS);
+const SNAPSHOT_EVENT_LIMIT = 200;
+
+function stableWpTree(nodes: readonly SnapshotWpNode[]): readonly SnapshotWpNode[] {
+  return Object.freeze(
+    [...nodes]
+      .map((node) => Object.freeze({
+        ...node,
+        leaves: Object.freeze([...node.leaves].sort((a, b) => ordinalCompare(a.id, b.id))),
+        children: stableWpTree(node.children),
+      }))
+      .sort((a, b) => ordinalCompare(a.id, b.id)),
+  );
+}
+
+function buildStateSnapshot(
+  decl: TrackPrFileProjectionDecl,
+  streamLength: number,
+  entities: ReadonlyArray<{
+    readonly collection: string; readonly entityId: string; readonly entity: Readonly<Record<string, JsonValue>>;
+  }>,
+): PlainRecord {
+  const allowedCols = new Set(decl.state_snapshot.include_collections);
+  const statuses = new Set(decl.state_snapshot.status_vocabulary);
+  const stages = new Set(decl.state_snapshot.stage_vocabulary);
+  const byCol = new Map<string, Array<{
+    readonly entityId: string; readonly entity: Readonly<Record<string, JsonValue>>;
+  }>>();
+  for (const col of decl.state_snapshot.include_collections) byCol.set(col, []);
+  for (let i = 0; i < entities.length; i += 1) {
+    const item = entities[i]!;
+    if (!allowedCols.has(item.collection)) {
+      refuse(D29_INCOMPLETE, `entities[${i}].collection`, "be declared in state_snapshot.include_collections");
+    }
+    if (typeof item.entity.status === "string" && !statuses.has(item.entity.status)) {
+      refuse(D29_INCOMPLETE, `entities[${i}].entity.status`, "be declared in state_snapshot.status_vocabulary");
+    }
+    if (typeof item.entity.stage === "string" && !stages.has(item.entity.stage)) {
+      refuse(D29_INCOMPLETE, `entities[${i}].entity.stage`, "be declared in state_snapshot.stage_vocabulary");
+    }
+    byCol.get(item.collection)!.push(item);
+  }
+  const stateCols: Record<string, Plain> = {};
+  for (const col of decl.state_snapshot.include_collections) {
+    const sorted = [...byCol.get(col)!].sort((a, b) => ordinalCompare(a.entityId, b.entityId));
+    stateCols[col] = Object.freeze(sorted.map((s) => Object.freeze({ id: s.entityId, ...s.entity }) as Plain));
+  }
+  return Object.freeze({ streamLength, state: Object.freeze(stateCols) });
+}
+
+interface FilteredReportInputs {
+  readonly reportRows: ReadonlyArray<{ readonly row: SnapshotReportRow; readonly outsideRollup?: boolean }>;
+  readonly reportSummaries: ReadonlyArray<{
+    readonly baseline?: SnapshotBaseline;
+    readonly wpTotals: WpTotals;
+    readonly coverage: ReportCoverage;
+    readonly decisions?: readonly SnapshotDecisionRow[];
+    readonly wpTree?: readonly SnapshotWpNode[];
+  }>;
+  readonly directives: readonly SnapshotDirective[];
+}
+
+function buildReportSnapshot(
+  declKey: string,
+  decl: TrackPrFileProjectionDecl,
+  events: readonly FramedTrackEvent[],
+  filtered: FilteredReportInputs,
+): PlainRecord {
+  const sections = new Set<string>(decl.state_snapshot.report_sections ?? REQUIRED_REPORT_SECTIONS);
+  const buckets: Record<TrackBucket, SnapshotReportRow[]> = { AWAITED: [], DROPPED: [], DONE: [], "TO-DO": [] };
+  const outsideRollup: SnapshotReportRow[] = [];
+  for (const { row, outsideRollup: isOutside } of filtered.reportRows) {
+    buckets[row.bucket].push(row);
+    if (isOutside) outsideRollup.push(row);
+  }
+  if (outsideRollup.length > 0 && !sections.has("report.outsideRollup")) {
+    refuse(
+      D29_INCOMPLETE,
+      `template.file_projections.${declKey}.state_snapshot.report_sections`,
+      "declare report.outsideRollup when any admitted report-row carries outsideRollup: true",
+    );
+  }
+  if (filtered.reportSummaries.length > 1) {
+    refuse(D29_INCOMPLETE, "reportSummary", "provide at most one Track-produced report-summary record");
+  }
+  const summary = filtered.reportSummaries[0];
+  if (summary === undefined) {
+    refuse(D29_INCOMPLETE, "reportSummary", "provide a Track-produced report-summary record for track.snapshot/v1");
+  }
+  if (summary.baseline === undefined) {
+    refuse(D29_INCOMPLETE, "reportSummary.baseline", "state the Track-produced baseline pair");
+  }
+  if (summary.decisions === undefined) {
+    refuse(D29_INCOMPLETE, "reportSummary.decisions", "state Track-produced report.decisions");
+  }
+  if (summary.wpTree === undefined) {
+    refuse(D29_INCOMPLETE, "reportSummary.wpTree", "state Track-produced report.wpTree");
+  }
+  const byId = <T extends { readonly id: string }>(arr: readonly T[]) =>
+    Object.freeze([...arr].sort((a, b) => ordinalCompare(a.id, b.id))) as unknown as Plain;
+  const reportObj: Record<string, Plain> = {
+    buckets: Object.freeze({
+      AWAITED: byId(buckets.AWAITED), DROPPED: byId(buckets.DROPPED),
+      DONE: byId(buckets.DONE), "TO-DO": byId(buckets["TO-DO"]),
+    }),
+    decisions: byId(summary.decisions),
+    wpTree: stableWpTree(summary.wpTree) as unknown as Plain,
+    ...(outsideRollup.length > 0 ? { outsideRollup: byId(outsideRollup) } : {}),
+  };
+  const startIdx = Math.max(0, events.length - SNAPSHOT_EVENT_LIMIT);
+  return Object.freeze({
+    schema: "track.snapshot/v1",
+    baseline: Object.freeze({ input: summary.baseline.input, resolvedCommit: summary.baseline.resolvedCommit }),
+    report: Object.freeze(reportObj),
+    wpTotals: summary.wpTotals as unknown as Plain,
+    coverage: summary.coverage as unknown as Plain,
+    directives: Object.freeze(
+      [...filtered.directives].sort(
+        (a, b) => ordinalCompare(a.aggregateId ?? "", b.aggregateId ?? "") || ordinalCompare(a.id, b.id),
+      ),
+    ) as unknown as Plain,
+    directivesProjection: Object.freeze({ kind: "rule-derived-facts", order: "aggregate-id-then-id" }),
+    recentEvents: Object.freeze(events.slice(startIdx).map((ev, offset) => Object.freeze({
+      position: startIdx + offset + 1, eventId: ev.id, kind: ev.type, aggregateId: ev.aggregateId,
+    }))),
+    recentEventsProjection: Object.freeze({
+      limit: SNAPSHOT_EVENT_LIMIT, order: "append-order", content: "position-event-id-kind-aggregate-id",
+    }),
+  });
+}
+
 // --- Public Track PR slice input/output types and closed tagged schemas ---
 
 interface LiveRecordBase {
