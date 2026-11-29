@@ -1121,8 +1121,20 @@ describe("bpmn@2 tree index and type resolution (L2a-1b)", () => {
       requiredSlots: { requiredSlots: [], exclusiveGroups: [] },
     }));
     expect(custom.prefix).toBe("acme");
+    expect(getTreeIndex({ index: custom })).toBe(custom);
     expect(resolveNodeType({ $type: "bpmn:Definitions" }, custom).kind).toBe("bad-prefix");
     expect(resolveNodeType({ $type: "acme:Definitions" }, custom).kind).toBe("valid");
+    expect(validateBpmnTree({ $type: "acme:Definitions", id: "D1" }, { index: custom })).toStrictEqual({
+      valid: true, findings: [],
+    });
+
+    const emptyIdTree = makeMinimalProcessTree({}, {
+      flowElements: [{ $type: "bpmn:Task", id: "" }],
+    });
+    expect(collectTreeIds(emptyIdTree, index)).toStrictEqual([
+      { id: "Defs_1", path: "$", type: "bpmn:Definitions" },
+      { id: "Proc_1", path: "$.rootElements[0]", type: "bpmn:Process" },
+    ]);
     expect(getTreeIndex({ inputs: {
       descriptor: {
         name: "Custom", uri: "urn:custom", prefix: "acme", xml: { tagAlias: "lowerCase", typePrefix: "t" },
@@ -1316,6 +1328,29 @@ describe("bpmn@2 scalar, XML 1.0 character, id, and reference checks (L2a-1c)", 
     expect(validateTreeStructure(nearLimit)).toStrictEqual({
       valid: false,
       findings: [{ code: "S-3", level: "error", path: "$.extra", message: "unknown slot" }],
+    });
+
+    expect(validateTreeStructure(makeMinimalProcessTree({
+      extra1: Array.from({ length: 100_000 }, () => "x"),
+      extra2: ["y"],
+    }))).toStrictEqual({
+      valid: false,
+      findings: [
+        { code: "S-3", level: "error", path: "$.extra1", message: "unknown slot" },
+        { code: "S-10", level: "error", path: "$.extra1[99999]", message: "document exceeds 100000 nodes" },
+        { code: "S-3", level: "error", path: "$.extra2", message: "unknown slot" },
+      ],
+    });
+    expect(validateTreeStructure(makeMinimalProcessTree({
+      extra1: Array.from({ length: 60_000 }, () => "x"),
+      extra2: Array.from({ length: 60_000 }, () => "y"),
+    }))).toStrictEqual({
+      valid: false,
+      findings: [
+        { code: "S-3", level: "error", path: "$.extra1", message: "unknown slot" },
+        { code: "S-3", level: "error", path: "$.extra2", message: "unknown slot" },
+        { code: "S-10", level: "error", path: "$.extra2[39998]", message: "document exceeds 100000 nodes" },
+      ],
     });
 
     const p9Tree = {
@@ -2075,6 +2110,37 @@ describe("bpmn@2 normal-form order and stability helpers N-3, N-5, N-6 (L2a-2a)"
     expect(out).toStrictEqual([
       { code: "N-6", level: "error", path: "$.rootElements[1]", message: "rootElements order violation" },
     ]);
+
+    const nonDefsOut: TreeFinding[] = [];
+    const emitNonDefs = (code: TreeFinding["code"], path: string, message: string) => {
+      nonDefsOut.push({ code, level: "error", path, message });
+    };
+    checkRootOrder({
+      $type: "bpmn:Process",
+      id: "P_root",
+      rootElements: [{ $type: "bpmn:Process", id: "P1" }, { $type: "bpmn:Collaboration", id: "C1" }],
+    }, index, emitNonDefs);
+    expect(nonDefsOut).toStrictEqual([]);
+
+    const outDefsIndex = createTreeIndex(deepFreeze({
+      descriptor: {
+        name: "OutDefs", uri: "urn:out", prefix: "bpmn", xml: { tagAlias: "lowerCase", typePrefix: "t" },
+        enumerations: [],
+        types: [
+          { name: "Definitions", properties: [{ name: "rootElements", type: "Element", isMany: true }] },
+          { name: "Collaboration", properties: [] },
+          { name: "Process", properties: [] },
+        ],
+      },
+      tiers: { core: ["Collaboration", "Process"], extended: [], out: ["Definitions"] },
+      excluded: { global: [], perType: [] },
+      requiredSlots: { requiredSlots: [], exclusiveGroups: [] },
+    }));
+    checkRootOrder({
+      $type: "bpmn:Definitions",
+      rootElements: [{ $type: "bpmn:Process" }, { $type: "bpmn:Collaboration" }],
+    }, outDefsIndex, emitNonDefs);
+    expect(nonDefsOut).toStrictEqual([]);
   });
 });
 
@@ -2654,6 +2720,159 @@ describe("bpmn@2 normal form validator N-1 to N-7 and full validateBpmnTree (L2a
         { code: "S-8", level: "error", path: "$.$attrs.a", message: "null value is not allowed" },
         { code: "S-9", level: "error", path: "$.$attrs.b", message: "invalid XML 1.0 character" },
       ],
+    });
+
+    let tierReads = 0;
+    const countedDesc = {
+      name: "Counted", uri: "urn:cnt", prefix: "acme", xml: { tagAlias: "lowerCase", typePrefix: "t" },
+      enumerations: [],
+      types: [{ name: "Definitions", properties: [{ name: "id", type: "String", isId: true }] }],
+    };
+    const countedInputs: Parameters<typeof createTreeIndex>[0] = {
+      descriptor: countedDesc,
+      get tiers() {
+        tierReads++;
+        return { core: ["Definitions"], extended: [], out: [] };
+      },
+      excluded: { global: [], perType: [] },
+      requiredSlots: { requiredSlots: [], exclusiveGroups: [] },
+    };
+    expect(validateBpmnTree({ $type: "acme:Definitions", id: "D1" }, { inputs: countedInputs })).toStrictEqual({
+      valid: true, findings: [],
+    });
+    expect(tierReads).toBe(1);
+
+    expect(validateTreeStructure(makeMinimalProcessTree({
+      rootElements: [
+        { $type: "bpmn:Collaboration", id: "C1",
+          participants: [{ $type: "bpmn:Participant", id: "P1", processRef: "" }] },
+        { $type: "bpmn:Process", id: "Proc_1", flowElements: [{ $type: "bpmn:Task", id: "" }] },
+      ],
+    }))).toStrictEqual({
+      valid: false,
+      findings: [
+        { code: "S-7", level: "error", path: "$.rootElements[0].participants[0].processRef",
+          message: " resolves to nothing" },
+        { code: "S-5", level: "error", path: "$.rootElements[1].flowElements[0].id", message: "invalid id " },
+      ],
+    });
+
+    for (const k4BadId of [undefined, ""]) {
+      expect(validateTreeNormalForm(makeMinimalProcessTree({
+        imports: [{ $type: "bpmn:Import", id: k4BadId, namespace: "u", location: "l", importType: "t" }],
+      }))).toStrictEqual({
+        valid: false,
+        findings: [{ code: "N-2", level: "error", path: "$.imports[0].id",
+          message: "value without identity must not carry id" }],
+      });
+    }
+    expect(validateTreeNormalForm(makeMinimalProcessTree({}, {
+      ioBinding: [{
+        $type: "bpmn:InputOutputBinding", id: "", operationRef: "Op_1", inputDataRef: "DI_1", outputDataRef: "DO_1",
+      }],
+    }))).toStrictEqual({
+      valid: false,
+      findings: [{ code: "N-2", level: "error", path: "$.rootElements[0].ioBinding[0].id",
+        message: "value without identity must not carry id" }],
+    });
+
+    expect(validateTreeNormalForm(makeMinimalProcessTree({
+      rootElements: { $type: "bpmn:Process" },
+    }))).toStrictEqual({ valid: true, findings: [] });
+
+    const deepValidRoot: Record<string, unknown> = {
+      $type: "bpmn:Definitions",
+      id: "Defs_Deep",
+      targetNamespace: "https://example.org/deep",
+      expressionLanguage: "http://www.w3.org/1999/XPath",
+      typeLanguage: "http://www.w3.org/2001/XMLSchema",
+    };
+    let deepCur: Record<string, unknown> = { $type: "bpmn:Process", id: "D_1", isExecutable: false };
+    deepValidRoot["rootElements"] = [deepCur];
+    for (let d = 2; d <= 65; d++) {
+      const nxt: Record<string, unknown> = d === 65
+        ? { $type: "bpmn:StartEvent", id: "D_65", isInterrupting: true, parallelMultiple: false, $attrs: { a: "1" } }
+        : { $type: "bpmn:SubProcess", id: `D_${d}`, isForCompensation: false, startQuantity: 1,
+          completionQuantity: 1, triggeredByEvent: false };
+      deepCur["flowElements"] = [nxt];
+      deepCur = nxt;
+    }
+    expect(validateTreeNormalForm(deepValidRoot)).toStrictEqual({ valid: true, findings: [] });
+
+    const nfProcs = Array.from({ length: 20 }, (_, p) => {
+      const count = p < 19 ? 5000 : 4980;
+      const docs = Array.from({ length: count }, (__, i) => (p === 19 && i === 4979
+        ? { $type: "bpmn:Documentation", text: "x", textFormat: "text/plain", $attrs: { a: "1" } }
+        : { $type: "bpmn:Documentation", id: `Doc_${p}_${i}`, text: "x", textFormat: "text/plain" }));
+      return { $type: "bpmn:Process", id: `Proc_${p}`, isExecutable: false, documentation: docs };
+    });
+    const nf100k = {
+      $type: "bpmn:Definitions",
+      id: "Defs_100k",
+      targetNamespace: "https://example.org/100k",
+      expressionLanguage: "http://www.w3.org/1999/XPath",
+      typeLanguage: "http://www.w3.org/2001/XMLSchema",
+      rootElements: nfProcs,
+    };
+    expect(validateTreeNormalForm(nf100k)).toStrictEqual({ valid: true, findings: [] });
+
+    const altFlowInputs = deepFreeze({
+      descriptor: {
+        name: "AltFlow", uri: "urn:alt", prefix: "bpmn", xml: { tagAlias: "lowerCase", typePrefix: "t" },
+        enumerations: [],
+        types: [
+          { name: "Definitions", properties: [
+            { name: "id", type: "String", isId: true },
+            { name: "rootElements", type: "Process", isMany: true },
+          ] },
+          { name: "FlowNode", isAbstract: true, properties: [
+            { name: "id", type: "String", isId: true },
+            { name: "outgoing", type: "SequenceFlow", isReference: true, isMany: true },
+          ] },
+          { name: "StartEvent", superClass: ["FlowNode"] },
+          { name: "SequenceFlow", properties: [
+            { name: "id", type: "String", isId: true },
+            { name: "sourceRef", type: "FlowNode", isReference: true },
+            { name: "targetRef", type: "FlowNode", isReference: true },
+          ] },
+          { name: "Process", properties: [
+            { name: "id", type: "String", isId: true },
+            { name: "flowElements", type: "SequenceFlow", isMany: true },
+            { name: "altNodes", type: "FlowNode", isMany: true },
+          ] },
+        ],
+      },
+      tiers: { core: ["Definitions", "Process", "StartEvent", "SequenceFlow"], extended: [], out: [] },
+      excluded: { global: [], perType: [] },
+      requiredSlots: { requiredSlots: [], exclusiveGroups: [] },
+    });
+    const altBase = {
+      $type: "bpmn:Definitions",
+      id: "D1",
+      rootElements: [{
+        $type: "bpmn:Process",
+        id: "P1",
+        flowElements: [{ $type: "bpmn:SequenceFlow", id: "SF_1", sourceRef: "SE_1", targetRef: "SE_1" }],
+        altNodes: [{ $type: "bpmn:StartEvent", id: "SE_1" }],
+      }],
+    };
+    expect(validateTreeNormalForm(altBase, { inputs: altFlowInputs })).toStrictEqual({ valid: true, findings: [] });
+    const altBadOut = {
+      $type: "bpmn:Definitions",
+      id: "D1",
+      rootElements: [{
+        $type: "bpmn:Process",
+        id: "P1",
+        flowElements: [{ $type: "bpmn:SequenceFlow", id: "SF_1", sourceRef: "SE_1", targetRef: "SE_1" }],
+        altNodes: [{ $type: "bpmn:StartEvent", id: "SE_1", outgoing: ["SF_1"] }],
+      }],
+    };
+    expect(validateTreeNormalForm(altBadOut, { inputs: altFlowInputs })).toStrictEqual({
+      valid: false,
+      findings: [{
+        code: "N-3", level: "error", path: "$.rootElements[0].altNodes[0].outgoing",
+        message: "outgoing must be omitted when empty",
+      }],
     });
   });
 });
