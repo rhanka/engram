@@ -43,15 +43,22 @@ export function createTreeIndex(inputs?: TreeSchemaInputs): BpmnTreeIndex {
         excluded.add(s.name);
         continue;
       }
-      slots.set(s.name, s);
+      slots.set(s.name, Object.freeze(s));
       if (s.isId) idSlot = s;
       const minOccurs = reqMin.get(slotId);
-      if (minOccurs !== undefined) required.push({ slot: s, minOccurs });
+      if (minOccurs !== undefined) required.push(Object.freeze({ slot: s, minOccurs }));
       if (s.default !== undefined) defaults.push(s);
     }
-    const groups = src.requiredSlots.exclusiveGroups
-      .filter((g) => isSubtype(t.name, g.declaringType))
-      .map((g) => ({ declaringType: g.declaringType, branches: g.branches }));
+    Object.freeze(required);
+    Object.freeze(defaults);
+    const groups = Object.freeze(
+      src.requiredSlots.exclusiveGroups
+        .filter((g) => isSubtype(t.name, g.declaringType))
+        .map((g) => Object.freeze({
+          declaringType: g.declaringType,
+          branches: Object.freeze(g.branches.map((b) => Object.freeze([...b]))),
+        })),
+    );
     typeMap.set(t.name, Object.freeze({ name: t.name, slots, excluded, idSlot, required, defaults, groups }));
   }
   return Object.freeze({ prefix: src.descriptor.prefix, isSubtype, enums, allTypes, abstractTypes, outTypes, typeMap });
@@ -86,12 +93,14 @@ export function collectTreeIds(root: unknown, index: BpmnTreeIndex): readonly Co
   if (!isPlainObject(root)) return [];
   const seen = new Set<object>(), out: CollectedTreeId[] = [];
   const stack: { node: Record<string, unknown>; path: string; depth: number }[] = [{ node: root, path: "$", depth: 0 }];
-  while (stack.length > 0 && seen.size < MAX_DOCUMENT_NODES) {
+  let validCount = 0;
+  while (stack.length > 0 && validCount < MAX_DOCUMENT_NODES) {
     const { node, path, depth } = stack.pop()!;
     if (seen.has(node)) continue;
     seen.add(node);
     const res = resolveNodeType(node, index);
     if (res.kind !== "valid" || !res.info) continue;
+    validCount++;
     const idName = res.info.idSlot?.name;
     if (idName !== undefined && typeof node[idName] === "string" && (node[idName] as string).length > 0) {
       out.push({ id: node[idName] as string, path, type: node["$type"] as string });
