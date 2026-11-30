@@ -140,6 +140,106 @@ function hasModelAttribution(modelRef: unknown, sources: unknown): boolean {
   );
 }
 
+function isTargetScopeAllowed(
+  caller: SessionContextEngineKeyV1,
+  target: SessionContextRightsScopeV1,
+): boolean {
+  if (
+    target.tenantId !== caller.tenantId ||
+    target.workspaceId !== caller.workspaceId ||
+    target.derivedWorktreeId !== caller.derivedWorktreeId
+  ) {
+    return false;
+  }
+  if (caller.roleRef !== undefined) {
+    return target.roleRef !== undefined
+      ? target.roleRef === caller.roleRef
+      : target.sessionPseudoId === undefined;
+  }
+  return (
+    target.roleRef === undefined &&
+    (target.sessionPseudoId === undefined || target.sessionPseudoId === caller.sessionId)
+  );
+}
+
+function decodeEventIdList(raw: unknown, maxLen: number): readonly string[] {
+  if (!Array.isArray(raw) || raw.length > maxLen) throw new Error("Invalid event id list");
+  if (!raw.every((id) => isValidEventId(id))) throw new Error("Invalid event id");
+  return [...raw];
+}
+
+function decodeExistingIdsOption(rawOptions: unknown): ReadonlySet<string> | undefined {
+  if (rawOptions === undefined) return undefined;
+  const opts = decodeStrictObject(
+    snapshot(rawOptions),
+    "options",
+    ["existingEventRecordIds"],
+    [],
+  );
+  if (!Object.hasOwn(opts, "existingEventRecordIds")) return undefined;
+  return new Set(decodeEventIdList(opts.existingEventRecordIds, 1024));
+}
+
+function decodeEngineKey(raw: unknown): SessionContextEngineKeyV1 {
+  assertExactKeys(
+    raw,
+    "key",
+    ["tenantId", "workspaceId", "derivedWorktreeId", "sessionId", "roleRef"],
+    ["tenantId", "workspaceId", "derivedWorktreeId", "sessionId"],
+  );
+  if (
+    !isValidEventId(raw.tenantId) ||
+    !isValidEventId(raw.workspaceId) ||
+    !isValidWorktreeId(raw.derivedWorktreeId) ||
+    !isValidEventId(raw.sessionId) ||
+    (Object.hasOwn(raw, "roleRef") && !isValidEventId(raw.roleRef))
+  ) {
+    throw new Error("Invalid key");
+  }
+  return {
+    tenantId: raw.tenantId,
+    workspaceId: raw.workspaceId,
+    derivedWorktreeId: raw.derivedWorktreeId,
+    ...(Object.hasOwn(raw, "roleRef") ? { roleRef: raw.roleRef as string } : {}),
+    sessionId: raw.sessionId,
+  };
+}
+
+function decodeScopeRecord(raw: unknown): Readonly<Record<string, SessionContextRightsScopeV1>> {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Invalid scopes");
+  const out: Record<string, SessionContextRightsScopeV1> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (!isValidEventId(k, MAX_SELECTOR_REF_BYTES)) throw new Error("Invalid scopeKey");
+    assertExactKeys(
+      v,
+      "scope",
+      ["tenantId", "workspaceId", "derivedWorktreeId", "roleRef", "mandateDigest", "sessionPseudoId"],
+      ["tenantId", "workspaceId", "derivedWorktreeId"],
+    );
+    if (
+      !isValidEventId(v.tenantId) ||
+      !isValidEventId(v.workspaceId) ||
+      !isValidWorktreeId(v.derivedWorktreeId) ||
+      (Object.hasOwn(v, "roleRef") && !isValidEventId(v.roleRef)) ||
+      (Object.hasOwn(v, "sessionPseudoId") && !isValidEventId(v.sessionPseudoId))
+    ) {
+      throw new Error("Invalid scope");
+    }
+    if (Object.hasOwn(v, "mandateDigest")) assertDigest(v.mandateDigest, "mandateDigest");
+    out[k] = {
+      tenantId: v.tenantId,
+      workspaceId: v.workspaceId,
+      derivedWorktreeId: v.derivedWorktreeId,
+      ...(Object.hasOwn(v, "roleRef") ? { roleRef: v.roleRef as string } : {}),
+      ...(Object.hasOwn(v, "mandateDigest") ? { mandateDigest: v.mandateDigest as Sha256Digest } : {}),
+      ...(Object.hasOwn(v, "sessionPseudoId")
+        ? { sessionPseudoId: v.sessionPseudoId as string }
+        : {}),
+    };
+  }
+  return out;
+}
+
 export interface SessionContextEngineKeyV1 { readonly tenantId: string; readonly workspaceId: string; readonly derivedWorktreeId: string; readonly roleRef?: string; readonly sessionId: string; }
 
 export interface SessionContextReaderV1 {
