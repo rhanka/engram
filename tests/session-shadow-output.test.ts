@@ -1547,4 +1547,145 @@ describe("SJ-10: the shadow's output in the journal", () => {
       );
     }
   });
+
+  it("accepts Row 9 refusal reasons on unattributed amendments and propagates gate failures", async () => {
+    const h = makeHarness();
+    const ev = await h.front.recordSessionEvent(speechEnvelope(1, "verdict accept"));
+    expect(ev.ok).toBe(true);
+    if (!ev.ok) return;
+    const evId = ev.value.eventRecordId;
+    const match = { kind: "text" as const, text: "keep verdict accept" };
+    const keepId = deriveSessionContextSelectorId(match);
+    const slice = makeSlice([evId]);
+    const validShadowAmend: SessionContextAmendmentV1 = {
+      op: "keep",
+      by: "shadow",
+      authorModelRef: SHADOW_MODEL,
+      sourceEventRecordIds: [evId],
+      basedOnVersion: 1,
+      match,
+    };
+    const basePorts: SessionExtractionPorts = {
+      strategy: {
+        backendKind: "light-permanent-llm",
+        adapterId: SHADOW_MODEL,
+        extractSlice: async () => ({ ok: true, value: makeBatch([evId], "noop-ok") }),
+      },
+      attemptRef: "attempt-sj10",
+      resolveTemplateVersion: async () => ({ ok: false, status: "not-found", diagnostics: [] }),
+      recordExtraction: h.front.recordExtraction,
+    };
+    const unattributedAmend: SessionContextAmendmentV1 = {
+      op: "keep",
+      by: "shadow",
+      sourceEventRecordIds: [evId],
+      basedOnVersion: 1,
+      match,
+    };
+    for (const allowedReason of [
+      "unattributed",
+      "outside_rights",
+      "journal_off",
+      "invalid_amendment",
+    ] as const) {
+      const res = await runSessionExtraction(slice, {
+        ...basePorts,
+        strategy: {
+          ...basePorts.strategy,
+          extractSlice: async () => ({
+            ok: true,
+            value: makeBatch([evId], `unattr-${allowedReason}`, [unattributedAmend]),
+          }),
+        },
+        applyContextAmendments: async () => ({
+          ok: true,
+          value: [{ selectorId: keepId, verdict: "refused", reason: allowedReason }],
+        }),
+      });
+      expect(res.ok, allowedReason).toBe(true);
+      if (res.ok) {
+        expect(Object.isFrozen(res), allowedReason).toBe(true);
+        expect(res.value.contextAmendmentVerdicts, allowedReason).toStrictEqual([
+          { selectorId: keepId, verdict: "refused", reason: allowedReason },
+        ]);
+      }
+    }
+
+    const embeddedNotArray = await runSessionExtraction(slice, {
+      ...basePorts,
+      strategy: {
+        ...basePorts.strategy,
+        extractSlice: async () => ({
+          ok: true,
+          value: makeBatch([evId], "embedded-array-like", [validShadowAmend]),
+        }),
+      },
+      recordExtraction: async (batch) => {
+        const res = await h.front.recordExtraction(batch);
+        if (!res.ok) return res;
+        return {
+          ok: true,
+          value: {
+            ...res.value,
+            contextAmendmentVerdicts: {
+              length: 1,
+              "0": { selectorId: keepId, verdict: "accepted" },
+            } as never,
+          },
+        };
+      },
+    });
+    expect(embeddedNotArray).toStrictEqual(
+      captureFailure("INVALID_SCHEMA", "Invalid session extraction receipt."),
+    );
+
+    const model256 = `p:${"m".repeat(254)}`;
+    const ok256 = await runSessionExtraction(slice, {
+      ...basePorts,
+      strategy: {
+        ...basePorts.strategy,
+        extractSlice: async () => ({
+          ok: true,
+          value: makeBatch([evId], "model-256", [{ ...validShadowAmend, authorModelRef: model256 }]),
+        }),
+      },
+      applyContextAmendments: async () => ({
+        ok: true,
+        value: [{ selectorId: keepId, verdict: "accepted" }],
+      }),
+    });
+    expect(ok256.ok).toBe(true);
+    expect(Object.isFrozen(ok256)).toBe(true);
+
+    const gateFailure = captureFailure("STORE_UNAVAILABLE", "Gate busy.", true);
+    const propagated = await runSessionExtraction(slice, {
+      ...basePorts,
+      strategy: {
+        ...basePorts.strategy,
+        extractSlice: async () => ({
+          ok: true,
+          value: makeBatch([evId], "gate-fail", [validShadowAmend]),
+        }),
+      },
+      applyContextAmendments: async () => gateFailure as never,
+    });
+    expect(propagated).toStrictEqual(gateFailure);
+
+    const thrownGate = await runSessionExtraction(slice, {
+      ...basePorts,
+      strategy: {
+        ...basePorts.strategy,
+        extractSlice: async () => ({
+          ok: true,
+          value: makeBatch([evId], "gate-throw", [validShadowAmend]),
+        }),
+      },
+      applyContextAmendments: async () => {
+        throw new Error("gate crashed");
+      },
+    });
+    expect(thrownGate).toStrictEqual(
+      captureFailure("STORE_UNAVAILABLE", "Session extraction could not complete.", true),
+    );
+  });
 });
