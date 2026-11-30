@@ -297,7 +297,7 @@ export interface ExtractedCandidateItem {
   };
 }
 
-export interface SessionExtractionProposalBatch {
+export interface SessionExtractionProposalBatch extends SessionExtractionBatchFieldsV1 {
   readonly schemaVersion: 'engram.session-extraction/v1';
   readonly idempotencyKey: string;            // 16..256 UTF-8 bytes (`idem:v1:<64hex>`)
   readonly tenantId: string;
@@ -338,7 +338,7 @@ export interface RecordedExtractionOutcome {
   readonly recordDigest: Sha256Digest;
 }
 
-export interface SessionExtractionReceipt {
+export interface SessionExtractionReceipt extends SessionExtractionReceiptFieldsV1 {
   readonly status: 'committed' | 'duplicate_exact';
   readonly batchCursor: Cursor;
   readonly outcomes: readonly RecordedExtractionOutcome[];
@@ -768,10 +768,64 @@ export function validateRawSessionEventEnvelope(input: unknown): Result<RawSessi
   });
 }
 
+function checkContextAmendments(value: unknown): void {
+  list(value, "contextAmendments");
+  requireValue(value.length <= 256, "contextAmendments");
+  for (const amendment of value) {
+    assertObject(amendment, "contextAmendment");
+    if (amendment.op === "keep") {
+      shape(
+        amendment,
+        "contextAmendment",
+        ["op", "by", "sourceEventRecordIds", "basedOnVersion", "match"],
+        ["authorModelRef"],
+      );
+      assertObject(amendment.match, "contextAmendment.match");
+      if (amendment.match.kind === "text") {
+        shape(amendment.match, "contextAmendment.match", ["kind", "text"]);
+        assertString(amendment.match.text, "contextAmendment.match.text", 1, 8_192);
+      } else if (amendment.match.kind === "ref") {
+        shape(amendment.match, "contextAmendment.match", ["kind", "ref"]);
+        assertString(amendment.match.ref, "contextAmendment.match.ref", 1, 4_096);
+      } else {
+        throw new SchemaFailure("contextAmendment.match.kind is invalid");
+      }
+    } else if (amendment.op === "drop") {
+      shape(
+        amendment,
+        "contextAmendment",
+        ["op", "by", "sourceEventRecordIds", "basedOnVersion", "selectorId"],
+        ["authorModelRef"],
+      );
+      requireValue(
+        typeof amendment.selectorId === "string" && /^scs_[0-9a-f]{64}$/.test(amendment.selectorId),
+        "contextAmendment.selectorId",
+      );
+    } else {
+      throw new SchemaFailure("contextAmendment.op is invalid");
+    }
+    choice(amendment.by, "contextAmendment.by", ["shadow"]);
+    checkSources(amendment.sourceEventRecordIds);
+    requireValue(
+      amendment.sourceEventRecordIds.length <= 256,
+      "contextAmendment.sourceEventRecordIds",
+    );
+    integer(amendment.basedOnVersion, "contextAmendment.basedOnVersion", 0);
+    if (Object.hasOwn(amendment, "authorModelRef")) {
+      assertString(amendment.authorModelRef, "contextAmendment.authorModelRef", 0, 512);
+    }
+  }
+}
+
 /** Strict, side-effect-free validation of the wire extraction batch. */
 export function validateSessionExtractionProposalBatch(input: unknown): Result<SessionExtractionProposalBatch> {
   return validated(input, (value) => {
-    shape(value, "batch", [...commonFields, "sourceEventRecordIds", "extractor", "candidates"]);
+    shape(
+      value,
+      "batch",
+      [...commonFields, "sourceEventRecordIds", "extractor", "candidates"],
+      ["contextAmendments"],
+    );
     choice(value.schemaVersion, "schemaVersion", ["engram.session-extraction/v1"]);
     checkCommon(value);
     checkSources(value.sourceEventRecordIds);
@@ -789,6 +843,9 @@ export function validateSessionExtractionProposalBatch(input: unknown): Result<S
       requireValue(candidate.sourceEventRecordIds.length >= 1, "sourceEventRecordIds");
       for (const id of candidate.sourceEventRecordIds) requireValue(batchIds.has(id), "sourceEventRecordIds");
     }
+    if (Object.hasOwn(value, "contextAmendments")) {
+      checkContextAmendments(value.contextAmendments);
+    }
   });
 }
 
@@ -801,7 +858,17 @@ export interface SessionTrackScopeRefV1 { readonly repoKey: string; readonly wor
 export interface SessionContextQueryV1 { readonly schemaVersion: "engram.session-context-query/v1"; readonly queryId: string; readonly version: number; readonly digest: Sha256Digest; readonly tenantId: string; readonly workspaceId: string; readonly derivedWorktreeId: string; readonly roleRef?: string; readonly mandateDigest?: Sha256Digest; readonly objectiveLoopId?: string; readonly trackScope: readonly SessionTrackScopeRefV1[]; readonly ontologies: readonly OntologyTemplateEnvelopeRef[]; readonly pinnedEventRecordIds: readonly string[]; readonly selectors: readonly SessionContextSelectorV1[]; }
 export interface SessionContextWatermarkV1 { readonly queryId: string; readonly queryVersion: number; readonly cursor: Cursor; }
 export interface SessionContextRequestV1 { readonly held?: SessionContextWatermarkV1; readonly reset?: "compaction" | "clear" | "restart"; readonly hostSignal?: string; readonly loop?: { readonly objectiveLoopId: string; readonly trackScope: readonly SessionTrackScopeRefV1[] }; }
-export interface SessionContextItemRefV1 { readonly ref: string; readonly digest: Sha256Digest; readonly slice: RawSessionEventReceipt["readySlices"][number]; readonly change: "added" | "withdrawn"; readonly disclosure: "text" | "reference"; readonly authoredBy: "code" | "shadow" | "main_model" | "dreaming"; readonly authorModelRef?: string; readonly sourceEventRecordIds: readonly string[]; }
+export interface SessionContextItemRefV1 {
+  readonly ref: string;
+  readonly digest: Sha256Digest;
+  readonly slice: RawSessionEventReceipt["readySlices"][number];
+  readonly change: "added" | "withdrawn";
+  readonly disclosure: "text" | "reference";
+  readonly authoredBy: "code" | "shadow" | "main_model" | "dreaming";
+  readonly authorModelRef?: string;
+  readonly sourceEventRecordIds: readonly string[];
+  readonly disagreement?: true;
+}
 export interface SessionContextDeliveryV1 { readonly mode: "diff" | "full"; readonly watermark: SessionContextWatermarkV1; readonly queryDigest: Sha256Digest; readonly byteLength: number; readonly items: readonly SessionContextItemRefV1[]; readonly annotatedThroughOrdinal?: number; readonly overflow?: "pinned_request_over_ceiling"; }
 export interface SessionContextPolicyV1 { readonly journalEnabled: boolean; readonly maxSelectors: number; readonly viewMaxTokens: number; readonly rebuildAtTokens: number; }
 
@@ -816,4 +883,13 @@ export interface SessionJournalEnvelopeFieldsV1 {
 
 export interface SessionJournalReceiptFieldsV1 {
   readonly contextDelivery?: SessionContextDeliveryV1;
+}
+
+// ── Block A (SJ-10): extraction batch and receipt members (S1-f).
+export interface SessionExtractionBatchFieldsV1 {
+  readonly contextAmendments?: readonly SessionContextAmendmentV1[];
+}
+
+export interface SessionExtractionReceiptFieldsV1 {
+  readonly contextAmendmentVerdicts?: readonly SessionContextGateVerdictV1[];
 }
