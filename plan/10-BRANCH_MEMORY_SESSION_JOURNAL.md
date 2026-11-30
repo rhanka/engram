@@ -73,6 +73,7 @@ A row of a sibling spec that the 12-file rule splits keeps its identifier with a
 | — | 3 | Checkpoint **R-P1**: `@sentropic/mcp-platform` `0.4.x` with the binding | — | Rows 15, 15b, 16, 17, 17a, 17b | Conductor (S) | Release operation, not a build | C |
 | 18 | 3 | **6A-S0b**: SQLite kernel pre-lot (S, `cluster-mesh`) | 6 | Row 14; the writer handoff (external) | Neon | Storage kernel: fenced writers and scoped outbox | C |
 | 18b | 3 | **PIN-E0**: engram pin on the published `0.28.0`, the pin part of `6A-S1a` (S) | 12 | Row 14 | Neon | One version moved through four areas of the repository, under a named exception | C |
+| 18b-2 | 3 | **PIN-E0-PKG**: cluster-mesh packaging fixture and API lock follow the engram 0.28.0 pin (S) | 4 | Row 18b, stacked | Neon | Generated fixture and locks only; amendment of 29/11 | C |
 | 19 | 3 | **6A-S1a-1**: binding declarations and C6 inventory (S) | 10 | Rows 15b, 16, 18, 18b | Neon | Public declaration and semantic contract digests | C |
 | 19b | 3 | **6A-S1a-2**: backend migration and durable qualification (S) | 8 | Row 19 | Neon | Storage authority and crash recovery on both backends | C |
 | 20 | 3 | **6A-S1b**: mandate trust root and verifier (S, `cluster-mesh`) | 8 | Row 19b | Neon | Signature verification and key revocation; writes vector V-mandate | C |
@@ -765,6 +766,15 @@ Record that output and the final `ENV=test-mcp-platform` qualification command i
 - Allowed (12, S): S:`Makefile` (lines 1282 and 1318), S:`packages/cluster-mesh/package.json`, S:`packages/cluster-mesh/src/modules/catalog.ts`, S:`package.json`, S:`package-lock.json`, S:`.github/workflows/ci.yml`, S:`packages/cluster-mesh/tests/storage/cold-workspace.sh`, S:`scripts/ci/tool-locks.json`, S:`scripts/ci/publishable-ci-wiring.test.mjs`, S:`packages/cluster-mesh/tests/engram-memory/intent-carriage.spec.ts`, S:`packages/cluster-mesh/tests/mcp-memory.spec.ts`, S:`BRANCH.md`.
 - Forbidden: any Make target, recipe, Dockerfile or harness rule change (`S1:1675`).
 - Gate: `make scope-check ENV=test-cluster-mesh && make test-cluster-mesh ENV=test-cluster-mesh && make typecheck-cluster-mesh ENV=test-cluster-mesh && make pack-cluster-mesh ENV=test-cluster-mesh && make -f packages/cluster-mesh/packaging.mk test-lazy-package ENV=test-cluster-mesh && make memory-l5-lint ENV=test-cluster-mesh && make check-no-python ENV=test-cluster-mesh`. The installed-peer/export guards execute in `tests/engram-memory/intent-carriage.spec.ts`; the partial-provider fixture executes in `tests/mcp-memory.spec.ts`. The hosted P1 qualification must pass, with a bounded companion if its inputs changed. Revert pin and locks together on rollback.
+
+#### Row 18b-2 · PIN-E0-PKG — Packaging fixture and API lock follow the engram pin — sentropic
+
+- Allowed verification: `V-S`, `V-S-CM`, `V-S-PACK`.
+- Source: amendment of 29/11, from the attempt of row 18b on 28/11 (sentropic `.tmp/rv/sj-row18b.md`): moving engram to `0.28.0` fails the cluster-mesh packaging guards deterministically (`prepare-artifacts.spec.ts:51`, `:108`, selected-fixture alignment and peerDependencies) and the CI lock check on `api/package-lock.json:152`, `:173`. Row 18b already lists 12 files, so these three cannot join it.
+- [ ] Implement: refresh the selected packaging fixture and its lock, and the API lock, on the engram `0.28.0` pin of row 18b; no other change. Stacked on row 18b; any row that depends on 18b also requires 18b-2.
+- [ ] GUARD: the cluster-mesh packaging specs and the CI lock check pass on the stacked head.
+- Allowed (4, S): S:`packages/cluster-mesh/tests/packaging/fixtures/selected/package.json`, its S:`package-lock.json`, S:`api/package-lock.json`, and S:`BRANCH.md`.
+- Gate: `make scope-check ENV=test-cluster-mesh && make -f packages/cluster-mesh/packaging.mk test-lazy-package ENV=test-cluster-mesh` and the CI lock check. Rollback: revert the lot with row 18b.
 
 #### Row 19 · 6A-S1a-1 — `memory-binding-v2` declarations and C6 inventory — sentropic, `cluster-mesh`
 
