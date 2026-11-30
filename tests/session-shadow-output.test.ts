@@ -2103,4 +2103,138 @@ describe("SJ-10: the shadow's output in the journal", () => {
     ]);
     expect(seq.value.query.version).toBe(5);
   });
+
+  const buildIsolationFixture = async () => {
+    const h = makeHarness();
+    const evOwnRole = await h.front.recordSessionEvent(
+      speechEnvelope(1, "own role", { reset: "restart" }, SESSION_ID, true),
+    );
+    const evPeerRole = await h.front.recordSessionEvent(
+      speechEnvelope(1, "peer same role", undefined, PEER_SESSION, true),
+    );
+    const evUnassigned = await h.front.recordSessionEvent(
+      speechEnvelope(1, "unassigned priv", undefined, UNASSIGNED_SESSION, false),
+    );
+    const evOtherUnassigned = await h.front.recordSessionEvent(
+      speechEnvelope(1, "other unassigned", undefined, OTHER_SESSION, false),
+    );
+    const evForeignRole = await h.front.recordSessionEvent(
+      speechEnvelope(1, "foreign role", undefined, FOREIGN_ROLE_SESSION, true, { role: OTHER_ROLE }),
+    );
+    const evForeignWt = await h.front.recordSessionEvent(
+      speechEnvelope(1, "foreign wt", undefined, FOREIGN_WT_SESSION, true, { worktreeId: OTHER_WORKTREE }),
+    );
+    const evForeignWtCtx = await h.front.recordSessionEvent(
+      speechEnvelope(2, "foreign wt ctx", { reset: "restart" }, FOREIGN_WT_SESSION, true, {
+        worktreeId: OTHER_WORKTREE,
+      }),
+    );
+    if (
+      !evOwnRole.ok ||
+      !evPeerRole.ok ||
+      !evUnassigned.ok ||
+      !evOtherUnassigned.ok ||
+      !evForeignRole.ok ||
+      !evForeignWt.ok ||
+      !evForeignWtCtx.ok
+    ) {
+      throw new Error("Isolation fixture setup failed");
+    }
+    h.seedForeignEvent("raw_unknown_sess", TENANT_ID, WORKSPACE_ID, "sess_pseudo:9999");
+    h.seedForeignEvent("raw_ws_level", TENANT_ID, WORKSPACE_ID);
+    h.seedForeignEvent("raw_cross_tenant_same_sess", OTHER_TENANT, WORKSPACE_ID, SESSION_ID);
+    h.seedForeignEvent("raw_own_untracked", TENANT_ID, WORKSPACE_ID, "sess_pseudo:aaaa");
+    h.seedForeignEvent("raw_own_untracked_amend", TENANT_ID, WORKSPACE_ID, "sess_pseudo:bbbb");
+    await h.engine.noteSessionEvent({
+      tenantId: OTHER_TENANT,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      roleRef: ROLE_REF,
+      sessionId: "sess_pseudo:cccc",
+    });
+    await h.engine.noteSessionEvent({
+      tenantId: TENANT_ID,
+      workspaceId: "workspace-foreign",
+      derivedWorktreeId: WORKTREE_ID,
+      roleRef: ROLE_REF,
+      sessionId: "sess_pseudo:dddd",
+    });
+    h.seedForeignEvent("raw_t1_with_t2_sess", TENANT_ID, WORKSPACE_ID, "sess_pseudo:cccc");
+    h.seedForeignEvent("raw_w1_with_w2_sess", TENANT_ID, WORKSPACE_ID, "sess_pseudo:dddd");
+
+    const unauthorized = captureFailure(
+      "UNAUTHORIZED",
+      "Cited session event is outside the authorized scope.",
+    );
+    const checkIsolation = async (
+      label: string,
+      key: SessionContextEngineKeyV1,
+      eventId: string,
+      allowed: boolean,
+    ) => {
+      const itemRes = await h.engine.recordAuthoredViewItem({
+        key,
+        tier: 5,
+        entry: {
+          ref: `iso:${label}`,
+          text: `claim ${label}`,
+          authoredBy: "shadow",
+          authorModelRef: SHADOW_MODEL,
+          sourceEventRecordIds: [eventId],
+        },
+      });
+      if (allowed) {
+        expect(itemRes.ok, `item:${label}`).toBe(true);
+      } else {
+        expect(itemRes, `item:${label}`).toStrictEqual(unauthorized);
+      }
+      const match = { kind: "text" as const, text: `amend ${label}` };
+      const selectorId = deriveSessionContextSelectorId(match);
+      const amendRes = await h.engine.applyContextAmendments({
+        key,
+        amendments: [
+          {
+            op: "keep",
+            by: "shadow",
+            authorModelRef: SHADOW_MODEL,
+            sourceEventRecordIds: [eventId],
+            basedOnVersion: 1,
+            match,
+          },
+        ],
+      });
+      expect(amendRes.ok, `amend:${label}`).toBe(true);
+      if (!amendRes.ok) return;
+      expect(amendRes.value.verdicts, `amend:${label}`).toStrictEqual([
+        allowed ? { selectorId, verdict: "accepted" } : { selectorId, verdict: "refused", reason: "outside_rights" },
+      ]);
+    };
+    return {
+      h,
+      checkIsolation,
+      evOwnRole: evOwnRole.value.eventRecordId,
+      evPeerRole: evPeerRole.value.eventRecordId,
+      evUnassigned: evUnassigned.value.eventRecordId,
+      evOtherUnassigned: evOtherUnassigned.value.eventRecordId,
+      evForeignRole: evForeignRole.value.eventRecordId,
+      evForeignWt: evForeignWt.value.eventRecordId,
+      evForeignWtCtx: evForeignWtCtx.value.eventRecordId,
+    };
+  };
+
+  it("enforces role-scoped isolation against unassigned, foreign-role, and foreign-worktree events", async () => {
+    const f = await buildIsolationFixture();
+    const roleKey = makeKey();
+    await f.checkIsolation("role-own", roleKey, f.evOwnRole, true);
+    await f.checkIsolation("role-peer-same-wt", roleKey, f.evPeerRole, true);
+    await f.checkIsolation("role-ws-level", roleKey, "raw_ws_level", true);
+    await f.checkIsolation("role-vs-unassigned", roleKey, f.evUnassigned, false);
+    await f.checkIsolation("role-vs-foreign-role", roleKey, f.evForeignRole, false);
+    await f.checkIsolation("role-vs-foreign-wt", roleKey, f.evForeignWt, false);
+    await f.checkIsolation("role-vs-foreign-wt-ctx", roleKey, f.evForeignWtCtx, false);
+    await f.checkIsolation("role-vs-unknown-sess", roleKey, "raw_unknown_sess", false);
+    await f.checkIsolation("role-vs-cross-tenant-sess", roleKey, "raw_cross_tenant_same_sess", false);
+    await f.checkIsolation("role-vs-cross-tenant-key", roleKey, "raw_t1_with_t2_sess", false);
+    await f.checkIsolation("role-vs-cross-ws-key", roleKey, "raw_w1_with_w2_sess", false);
+  });
 });
