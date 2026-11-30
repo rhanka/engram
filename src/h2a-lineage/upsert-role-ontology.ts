@@ -513,3 +513,150 @@ function admitUpsertInput(raw: unknown): Entered<AdmittedUpsertInput, MetamodelD
     return Object.freeze({ ...settled, rawTemplateUtf8: rawText }) as AdmittedUpsertInput;
   });
 }
+
+const DENY_LIST_SPEC = recSpec<MetamodelDiagnosticCode>({
+  version: req(NON_EMPTY),
+  digestSha256: req(SHA256_SPEC),
+  saltedTermHashes: req(listOf(SHA256_SPEC)),
+  deterministicPatterns: req(listOf(NON_EMPTY)),
+  piiCategoryRules: req(listOf(oneOf(...PII_CATEGORY_RULES_V1), { distinct: true })),
+});
+const PRIVACY_SPEC = recSpec<MetamodelDiagnosticCode>({
+  termSalt: opt(NON_EMPTY),
+  denyList: opt(DENY_LIST_SPEC),
+});
+
+function admitUpsertOptions(raw: unknown): Entered<AdmittedUpsertOptions, MetamodelDiagnostic> {
+  return enterMeta("options", () => {
+    const portKeys = ["registry", "trustRoot", "clock", "privacy"] as const;
+    const { data, apart } = readRecord(raw, "options", portKeys, reading("options"));
+    admitData(recSpec<MetamodelDiagnosticCode>({}), data, "options", MM_SYNTAX);
+    const regMethods = ["registerTemplateVersion", "resolveTemplateVersion", "listTemplates"] as const;
+    const registry = capturePort(apart.get("registry"), regMethods, "options.registry", MM_SYNTAX);
+    const trust = capturePort(apart.get("trustRoot"), ["resolvePublicKey"], "options.trustRoot", MM_MANDATE);
+    const clk = capturePort(apart.get("clock"), ["now"], "options.clock", MM_SYNTAX);
+    const rawPriv = apart.get("privacy");
+    let privacy: MetamodelPrivacyContext | undefined;
+    if (rawPriv !== undefined) {
+      const p = readRecord(rawPriv, "options.privacy", ["customMatcher"], reading("options.privacy"));
+      const settledPriv = admitData<
+        { readonly termSalt?: string; readonly denyList?: ConfidentialityDenyListV1 },
+        MetamodelDiagnosticCode
+      >(PRIVACY_SPEC, p.data, "options.privacy", MM_SYNTAX);
+      const customMatcher = p.apart.get("customMatcher");
+      if (customMatcher !== undefined && typeof customMatcher !== "function") {
+        refuse<MetamodelDiagnosticCode>(MM_SYNTAX, "options.privacy.customMatcher", "be a function");
+      }
+      let validatedDenyList: ConfidentialityDenyListV1 | undefined;
+      if (settledPriv.denyList !== undefined) {
+        const checked = validateConfidentialityDenyListV1(settledPriv.denyList);
+        if (!checked.ok) {
+          refuse<MetamodelDiagnosticCode>(
+            "MM_PRIVACY_DENYLIST_VIOLATION",
+            "options.privacy.denyList",
+            `be a valid ConfidentialityDenyListV1 (${checked.error.message})`,
+          );
+        }
+        if (checked.value.saltedTermHashes.length > 0 && settledPriv.termSalt === undefined) {
+          refuse<MetamodelDiagnosticCode>(
+            "MM_PRIVACY_DENYLIST_VIOLATION",
+            "options.privacy.termSalt",
+            "be stated when denyList declares saltedTermHashes",
+          );
+        }
+        validatedDenyList = checked.value;
+      }
+      privacy = Object.freeze({
+        ...(settledPriv.termSalt === undefined ? {} : { termSalt: settledPriv.termSalt }),
+        ...(validatedDenyList === undefined ? {} : { denyList: validatedDenyList }),
+        ...(customMatcher === undefined
+          ? {}
+          : { customMatcher: customMatcher as MetamodelPrivacyContext["customMatcher"] }),
+      });
+    }
+    return Object.freeze({
+      registry,
+      trustRoot: { resolvePublicKey: (keyId: string) => trust.resolvePublicKey(keyId) },
+      clock: { now: () => clk.now() },
+      privacy,
+    }) as AdmittedUpsertOptions;
+  });
+}
+
+type VerifiedMandateAuth = Admitted<"verified-auth", { readonly signerIds: readonly string[] }>;
+
+function verifySoleAuthorAndMandate(
+  input: AdmittedUpsertInput,
+  opts: AdmittedUpsertOptions,
+): Entered<VerifiedMandateAuth, MetamodelDiagnostic> {
+  const pre = enterMeta("input", () => {
+    if (input.callerProvider !== H2A_SOLE_AUTHOR_PROVIDER) {
+      refuse<MetamodelDiagnosticCode>(MM_SOLE, "input.callerProvider", `be ${H2A_SOLE_AUTHOR_PROVIDER}`);
+    }
+    if (input.templateEnvelope.lineage !== H2A_LINEAGE_ID) {
+      refuse<MetamodelDiagnosticCode>(MM_SOLE, "input.templateEnvelope.lineage", "be h2a");
+    }
+    const env = input.writerMandate as unknown as PlainRecord;
+    const actor = ownData(env, "actor");
+    if (actor.ok) {
+      const role = ownData(actor.value, "role");
+      if (role.ok && typeof role.value === "string" && (H2A_ROLES as readonly string[]).includes(role.value)) {
+        if (!canSignArtifactKind(role.value, "MANDATE")) {
+          refuse<MetamodelDiagnosticCode>(MM_SOLE, "input.writerMandate.actor.role", "be PRINCIPAL or EXECUTIF");
+        }
+      }
+    }
+    const body = ownData(env, "body");
+    if (body.ok) {
+      const id = ownData(body.value, "id");
+      if (id.ok && typeof id.value === "string" && id.value !== input.writerMandateId) {
+        refuse<MetamodelDiagnosticCode>(MM_MANDATE, "input.writerMandateId", "equal writerMandate.body.id");
+      }
+      const rights = ownData(body.value, "rights");
+      const strRights = rights.ok && Array.isArray(rights.value) &&
+        rights.value.every((r) => typeof r === "string" && r.trim().length > 0);
+      if (strRights && !rights.value.includes(H2A_REGISTRATION_RIGHT)) {
+        refuse<MetamodelDiagnosticCode>(MM_SOLE, "input.writerMandate.body.rights", `grant ${H2A_REGISTRATION_RIGHT}`);
+      }
+    }
+    return true as const;
+  }, input.templateEnvelope.templateId);
+  if (!pre.ok) return pre;
+
+  const checked = verifySignedH2AMandate(
+    {
+      wireEnvelope: input.writerMandate,
+      ...(input.envelopeDigest === undefined ? {} : { envelopeDigest: input.envelopeDigest }),
+      lineage: H2A_LINEAGE_ID,
+      callerProvider: input.callerProvider,
+    },
+    { trustRoot: opts.trustRoot, clock: opts.clock },
+  );
+  if (!checked.ok) {
+    const mapped = checked.diagnostics.map((d) =>
+      metaDiag(
+        d.code,
+        d.path
+          .replace(/^request\.wireEnvelope/, "input.writerMandate")
+          .replace(/^request\./, "input.")
+          .replace(/^context\./, "options."),
+        H2A_LINEAGE_ID,
+        input.templateEnvelope.templateId,
+        d.message,
+      ),
+    );
+    return { ok: false, diagnostics: Object.freeze(mapped) };
+  }
+  return { ok: true, value: Object.freeze({ signerIds: checked.signerIds }) as VerifiedMandateAuth };
+}
+
+type AdmittedTemplateDoc = Admitted<
+  "template-doc",
+  {
+    readonly doc: Readonly<Record<string, JsonValue>>;
+    readonly trackAliases: ReadonlySet<string>;
+    readonly trackRelations: ReadonlySet<string>;
+  }
+>;
+
+const FORBIDDEN_OVERRIDE_KEYS = new Set(["extends", "inherits", "override_node_types", "external_overrides"]);
