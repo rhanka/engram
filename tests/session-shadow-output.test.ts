@@ -2237,4 +2237,71 @@ describe("SJ-10: the shadow's output in the journal", () => {
     await f.checkIsolation("role-vs-cross-tenant-key", roleKey, "raw_t1_with_t2_sess", false);
     await f.checkIsolation("role-vs-cross-ws-key", roleKey, "raw_w1_with_w2_sess", false);
   });
+
+  it("enforces unassigned-session isolation, escalation refusal, and moved-session contextRecord checks", async () => {
+    const f = await buildIsolationFixture();
+    const roleKey = makeKey();
+    const unassignedKey: SessionContextEngineKeyV1 = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      sessionId: UNASSIGNED_SESSION,
+    };
+    await f.checkIsolation("unassigned-own", unassignedKey, f.evUnassigned, true);
+    await f.checkIsolation("unassigned-ws-level", unassignedKey, "raw_ws_level", true);
+    await f.checkIsolation("unassigned-vs-other", unassignedKey, f.evOtherUnassigned, false);
+    await f.checkIsolation("unassigned-vs-role", unassignedKey, f.evOwnRole, false);
+    await f.checkIsolation("unassigned-vs-foreign-wt", unassignedKey, f.evForeignWt, false);
+    await f.checkIsolation("unassigned-vs-unknown", unassignedKey, "raw_unknown_sess", false);
+    await f.checkIsolation(
+      "same-session-role-escalation",
+      makeKey({ sessionId: UNASSIGNED_SESSION }),
+      f.evUnassigned,
+      false,
+    );
+    await f.checkIsolation(
+      "unassigned-same-session-vs-role",
+      {
+        tenantId: TENANT_ID,
+        workspaceId: WORKSPACE_ID,
+        derivedWorktreeId: WORKTREE_ID,
+        sessionId: SESSION_ID,
+      },
+      f.evOwnRole,
+      false,
+    );
+    const evMovedRole = await f.h.front.recordSessionEvent(
+      speechEnvelope(3, "session moved to wt A", undefined, FOREIGN_WT_SESSION, true, {
+        worktreeId: WORKTREE_ID,
+      }),
+    );
+    expect(evMovedRole.ok).toBe(true);
+    await f.checkIsolation("role-vs-foreign-wt-ctx-after-move", roleKey, f.evForeignWtCtx, false);
+    await f.checkIsolation(
+      "untracked-own-session",
+      makeKey({ sessionId: "sess_pseudo:aaaa" }),
+      "raw_own_untracked",
+      true,
+    );
+    const untrackedAmendMatch = { kind: "text" as const, text: "untracked own amend" };
+    const untrackedAmend = await f.h.engine.applyContextAmendments({
+      key: makeKey({ sessionId: "sess_pseudo:bbbb" }),
+      amendments: [
+        {
+          op: "keep",
+          by: "shadow",
+          authorModelRef: SHADOW_MODEL,
+          sourceEventRecordIds: ["raw_own_untracked_amend"],
+          basedOnVersion: 1,
+          match: untrackedAmendMatch,
+        },
+      ],
+    });
+    expect(untrackedAmend.ok).toBe(true);
+    if (untrackedAmend.ok) {
+      expect(untrackedAmend.value.verdicts).toStrictEqual([
+        { selectorId: deriveSessionContextSelectorId(untrackedAmendMatch), verdict: "accepted" },
+      ]);
+    }
+  });
 });
