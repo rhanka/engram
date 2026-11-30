@@ -240,6 +240,136 @@ function decodeScopeRecord(raw: unknown): Readonly<Record<string, SessionContext
   return out;
 }
 
+/** Validate a stored session context selector, enforcing shadow model and event attribution (SJ-10 t1). */
+export function admitShadowSelector(
+  input: unknown,
+  options?: { readonly existingEventRecordIds?: readonly string[] },
+): Result<AdmittedSessionContextSelectorV1> {
+  try {
+    const existingIds = decodeExistingIdsOption(options);
+    const data = decodeStrictObject(
+      snapshot(input),
+      "selector",
+      ["selectorId", "match", "by", "sourceEventRecordIds", "authorModelRef"],
+      ["selectorId", "match", "by", "sourceEventRecordIds"],
+    );
+    const expectedId = deriveSessionContextSelectorId(data.match as never);
+    if (data.selectorId !== expectedId || (data.by !== "agent" && data.by !== "shadow")) {
+      return shadowRefusal("INVALID_SCHEMA", "Invalid session context selector.");
+    }
+    const sourceEventRecordIds = decodeEventIdList(data.sourceEventRecordIds, 256);
+    const hasModel = Object.hasOwn(data, "authorModelRef");
+    if (hasModel && !isValidModelRef(data.authorModelRef)) {
+      return shadowRefusal(
+        "INVALID_SCHEMA",
+        data.by === "shadow"
+          ? "Shadow selector requires authorModelRef and at least one cited event."
+          : "Invalid session context selector.",
+      );
+    }
+    if (data.by === "shadow" && (!hasModel || sourceEventRecordIds.length === 0)) {
+      return shadowRefusal(
+        "INVALID_SCHEMA",
+        "Shadow selector requires authorModelRef and at least one cited event.",
+      );
+    }
+    if (existingIds !== undefined && sourceEventRecordIds.some((id) => !existingIds.has(id))) {
+      return shadowRefusal("NOT_FOUND", "Selector cites an unknown event.");
+    }
+    const selector: SessionContextSelectorV1 = {
+      selectorId: expectedId,
+      match: data.match as SessionContextSelectorV1["match"],
+      by: data.by,
+      ...(hasModel ? { authorModelRef: data.authorModelRef as string } : {}),
+      sourceEventRecordIds,
+    };
+    return deepFreeze({ ok: true as const, value: selector }) as Result<AdmittedSessionContextSelectorV1>;
+  } catch {
+    return shadowRefusal("INVALID_SCHEMA", "Invalid session context selector.");
+  }
+}
+
+/** Validate an authored context view item, enforcing model and event attribution (SJ-10 t1). */
+export function admitAuthoredViewEntry(
+  input: unknown,
+  options?: { readonly existingEventRecordIds?: readonly string[] },
+): Result<AdmittedSessionContextViewEntryV1> {
+  try {
+    const existingIds = decodeExistingIdsOption(options);
+    const data = decodeStrictObject(
+      snapshot(input),
+      "viewEntry",
+      [
+        "ref",
+        "text",
+        "digest",
+        "slice",
+        "disclosure",
+        "authoredBy",
+        "authorModelRef",
+        "sourceEventRecordIds",
+        "subject",
+      ],
+      ["ref", "text", "authoredBy", "sourceEventRecordIds"],
+    );
+    if (!isValidEventId(data.ref, MAX_SELECTOR_REF_BYTES)) {
+      return shadowRefusal("INVALID_SCHEMA", "Invalid authored view item.");
+    }
+    assertString(data.text, "text", 1, 65_536);
+    if (Object.hasOwn(data, "digest")) assertDigest(data.digest, "digest");
+    if (
+      (Object.hasOwn(data, "slice") &&
+        (typeof data.slice !== "string" ||
+          !(SESSION_CONTEXT_SLICE_ORDER as readonly string[]).includes(data.slice))) ||
+      (Object.hasOwn(data, "disclosure") &&
+        data.disclosure !== "text" &&
+        data.disclosure !== "reference") ||
+      typeof data.authoredBy !== "string" ||
+      !(VALID_AUTHORS as readonly string[]).includes(data.authoredBy) ||
+      (Object.hasOwn(data, "subject") && !isValidEventId(data.subject, 256))
+    ) {
+      return shadowRefusal("INVALID_SCHEMA", "Invalid authored view item.");
+    }
+    const authoredBy = data.authoredBy as SessionContextItemRefV1["authoredBy"];
+    const sourceEventRecordIds = decodeEventIdList(data.sourceEventRecordIds, 256);
+    const hasModel = Object.hasOwn(data, "authorModelRef");
+    if (authoredBy === "code" && hasModel) {
+      return shadowRefusal("INVALID_SCHEMA", "Code-authored item must not set authorModelRef.");
+    }
+    if (authoredBy === "shadow" || authoredBy === "main_model") {
+      if (!hasModel || !hasModelAttribution(data.authorModelRef, sourceEventRecordIds)) {
+        return shadowRefusal(
+          "INVALID_SCHEMA",
+          "Model-authored item requires authorModelRef and at least one cited event.",
+        );
+      }
+    } else if (hasModel && !isValidModelRef(data.authorModelRef)) {
+      return shadowRefusal("INVALID_SCHEMA", "Invalid authored view item.");
+    } else if (authoredBy === "dreaming" && sourceEventRecordIds.length === 0) {
+      return shadowRefusal("INVALID_SCHEMA", "Dreaming item requires at least one cited event.");
+    }
+    if (existingIds !== undefined && sourceEventRecordIds.some((id) => !existingIds.has(id))) {
+      return shadowRefusal("NOT_FOUND", "Item cites an unknown event.");
+    }
+    const entry: SessionContextAuthoredItemInputV1 = {
+      ref: data.ref,
+      text: data.text,
+      ...(Object.hasOwn(data, "digest") ? { digest: data.digest as Sha256Digest } : {}),
+      ...(Object.hasOwn(data, "slice") ? { slice: data.slice as SessionContextSliceV1 } : {}),
+      ...(Object.hasOwn(data, "disclosure")
+        ? { disclosure: data.disclosure as SessionContextItemRefV1["disclosure"] }
+        : {}),
+      authoredBy,
+      ...(hasModel ? { authorModelRef: data.authorModelRef as string } : {}),
+      sourceEventRecordIds,
+      ...(Object.hasOwn(data, "subject") ? { subject: data.subject as string } : {}),
+    };
+    return deepFreeze({ ok: true as const, value: entry }) as Result<AdmittedSessionContextViewEntryV1>;
+  } catch {
+    return shadowRefusal("INVALID_SCHEMA", "Invalid authored view item.");
+  }
+}
+
 export interface SessionContextEngineKeyV1 { readonly tenantId: string; readonly workspaceId: string; readonly derivedWorktreeId: string; readonly roleRef?: string; readonly sessionId: string; }
 
 export interface SessionContextReaderV1 {
@@ -824,4 +954,16 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
       return seen.get(JSON.stringify([keyString, sessionId]))?.watermark ?? { queryId: head.queryId, queryVersion: head.version, cursor: "0" };
     },
   };
+}
+
+function shadowAdmissionProof(
+  rawSelector: SessionContextSelectorV1,
+  rawEntry: SessionContextAuthoredItemInputV1,
+): void {
+  // @ts-expect-error raw selector has not passed shadow attribution admission
+  const selector: AdmittedSessionContextSelectorV1 = rawSelector;
+  // @ts-expect-error raw view entry has not passed model attribution admission
+  const entry: AdmittedSessionContextViewEntryV1 = rawEntry;
+  void selector;
+  void entry;
 }
