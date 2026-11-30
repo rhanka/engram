@@ -2302,3 +2302,152 @@ describe("BD-10 tree-28: 2x2 overview default 2000x1500 weighted FR full SVG, re
     });
   });
 });
+
+function makeOvCaseG() {
+  const mk = (over: Partial<BenchResultRecord>) => makeBarRecord({
+    field: "office.province", precisionInterval: CLUSTERED_NONE_IV, recallInterval: CLUSTERED_NONE_IV, ...over,
+  });
+  const b1 = mk({ armId: "a1", provider: "Anthropic", model: "claude-opus-5", modelLabel: "OpusIn", effort: "medium",
+    precision: 0.03, recall: 0.05, f1: 0.0375, accepted: 20, failed: 0 });
+  const b2 = mk({ armId: "g2", provider: "Google", model: "gemini-4-argon", modelLabel: "ArgOut", effort: "high",
+    precision: 0.8, recall: 0.5, f1: 0.615, accepted: 20, failed: 0, unverifiedQuotesNulled: 2 });
+  const r1: BenchResultRecord = { ...b1, cost: { ...b1.cost, currency: "USD" } };
+  const r2: BenchResultRecord = { ...b2, cost: { ...b2.cost, currency: "USD", apiEquivalentTotal: 0,
+    apiEquivalentPerItem: 0, seatStatus: "measured", seatMethod: "weekly_burn_delta", seatUnknownReason: null,
+    seatSharePerItem: 0.002, seatCostPerItem: 0.04, seatPlan: "Pro", seatMonthlyPrice: 20, seatLimitScale: 1,
+    seatPlanSource: "bill", seatPlanAsOf: "2026-11-20" } };
+  const results = { ...makeBarResults([r1, r2], { partition: "sealed", currency: "USD", fields: ["office.province"],
+    krippendorffAlphaByField: { "office.province": 0.9 } }), campaignId: "ov-1600" };
+  return { r1, r2, results };
+}
+
+const OV_G_PR_BODY = '<rect width="1440" height="978" fill="var(--st-semantic-surface-default, #ffffff)"/><text'
+  + ' x="720" y="24" font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary,'
+  + ' #0f172a)">office.province — Precision vs Recall</text><text x="720" y="44" font-size="12" font-weight="400"'
+  + ' text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Unweighted sample · sealed · ov-1600'
+  + ' · R[0.02, 0.08] P[0.01, 0.04]</text><line x1="78" y1="58" x2="78" y2="818"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="78" y="836" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.02</text><line'
+  + ' x1="300" y1="58" x2="300" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="300" y="836" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">0.03</text><line x1="522" y1="58" x2="522" y2="818" stroke="var(--st-semantic-border-subtle,'
+  + ' #e2e8f0)" stroke-width="1"/><text x="522" y="836" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.04</text><line x1="744" y1="58" x2="744" y2="818"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="744" y="836" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.05</text><line'
+  + ' x1="966" y1="58" x2="966" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="966" y="836" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">0.06</text><line x1="1188" y1="58" x2="1188" y2="818" stroke="var(--st-semantic-border-subtle,'
+  + ' #e2e8f0)" stroke-width="1"/><text x="1188" y="836" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.07</text><line x1="1410" y1="58" x2="1410" y2="818"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="1410" y="836" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.08</text><line'
+  + ' x1="78" y1="818" x2="1410" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="70" y="822" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">0.01</text><line x1="78" y1="564.67" x2="1410" y2="564.67" stroke="var(--st-semantic-border-subtle,'
+  + ' #e2e8f0)" stroke-width="1"/><text x="70" y="568.67" font-size="11" font-weight="400" text-anchor="end"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.02</text><line x1="78" y1="311.33" x2="1410" y2="311.33"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="315.33" font-size="11"'
+  + ' font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.03</text><line x1="78"'
+  + ' y1="58" x2="1410" y2="58" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70"'
+  + ' y="62" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">0.04</text><rect x="78" y="58" width="1332" height="760" fill="none"'
+  + ' stroke="var(--st-semantic-border-strong, #94a3b8)" stroke-width="1"/><text x="744" y="862" font-size="13"'
+  + ' font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)">Recall (Unweighted'
+  + ' sample · sealed)</text><text x="20" y="438" font-size="13" font-weight="700" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)" transform="rotate(-90 20 438)">Precision (Unweighted sample)'
+  + '</text><circle cx="744" cy="311.33" r="5" fill="var(--st-semantic-data-category2, #F28E2B)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><path d="M751.5 311.33 L755 311.33"'
+  + ' fill="none" stroke="var(--st-semantic-data-category2, #F28E2B)" stroke-width="1"/><text x="757" y="315.88"'
+  + ' font-size="13" font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category2, #F28E2B)">OpusIn'
+  + '</text><circle cx="83" cy="886" r="5" fill="var(--st-semantic-data-category2, #F28E2B)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="93" y="890" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Anthropic</text><circle'
+  + ' cx="174.82" cy="886" r="5" fill="var(--st-semantic-data-category5, #59A14F)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="184.82" y="890" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Google</text><circle'
+  + ' cx="83" cy="908" r="4.5" fill="var(--st-semantic-text-secondary, #475569)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="93" y="912" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">circle: claude-opus-5'
+  + '</text><text x="78" y="934" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">Estimator: Unweighted sample · Partition: sealed</text><text'
+  + ' x="78" y="952" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">Out of viewport: ArgOut (R 0.5, P 0.8)</text>';
+
+const OV_G_COST_BODY = '<rect width="1440" height="960" fill="var(--st-semantic-surface-default, #ffffff)"/>'
+  + '<text x="720" y="24" font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary,'
+  + ' #0f172a)">office.province — F1 vs Cost</text><text x="720" y="44" font-size="12" font-weight="400"'
+  + ' text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Unweighted sample · sealed · ov-1600'
+  + ' · USD</text><line x1="231.69" y1="58" x2="231.69" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="231.69" y="836" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.01</text><line x1="540.13" y1="58" x2="540.13" y2="818"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="540.13" y="836" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.02</text><line'
+  + ' x1="947.87" y1="58" x2="947.87" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+  + '<text x="947.87" y="836" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.05</text><line x1="1256.31" y1="58" x2="1256.31" y2="818"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="1256.31" y="836" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.1</text><line'
+  + ' x1="78" y1="707.73" x2="1410" y2="707.73" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+  + '<text x="70" y="711.73" font-size="11" font-weight="400" text-anchor="end"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.1</text><line x1="78" y1="588.51" x2="1410" y2="588.51"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="592.51" font-size="11"'
+  + ' font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.2</text><line x1="78"'
+  + ' y1="469.29" x2="1410" y2="469.29" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="70" y="473.29" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">0.3</text><line x1="78" y1="350.08" x2="1410" y2="350.08" stroke="var(--st-semantic-border-subtle,'
+  + ' #e2e8f0)" stroke-width="1"/><text x="70" y="354.08" font-size="11" font-weight="400" text-anchor="end"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.4</text><line x1="78" y1="230.86" x2="1410" y2="230.86"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="234.86" font-size="11"'
+  + ' font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.5</text><line x1="78"'
+  + ' y1="111.65" x2="1410" y2="111.65" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="70" y="115.65" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">0.6</text><rect x="78" y="58" width="1332" height="760" fill="none"'
+  + ' stroke="var(--st-semantic-border-strong, #94a3b8)" stroke-width="1"/><text x="744" y="862" font-size="13"'
+  + ' font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)">Cost per extracted'
+  + ' startup packet, USD (log scale)</text><text x="20" y="438" font-size="13" font-weight="700"'
+  + ' text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)" transform="rotate(-90 20 438)">F1'
+  + ' (Unweighted sample · sealed)</text><rect x="844.07" y="89.26" width="9" height="9"'
+  + ' fill="var(--st-semantic-surface-default, #ffffff)" stroke="var(--st-semantic-data-category5, #59A14F)"'
+  + ' stroke-width="1.9"/><circle cx="231.69" cy="782.24" r="5" fill="var(--st-semantic-data-category2, #F28E2B)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><path d="M239.19 782.24 L242.69 782.24"'
+  + ' fill="none" stroke="var(--st-semantic-data-category2, #F28E2B)" stroke-width="1"/><text x="244.69" y="786.79"'
+  + ' font-size="13" font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category2, #F28E2B)">OpusIn'
+  + '</text><path d="M856.07 93.76 L859.57 93.76" fill="none" stroke="var(--st-semantic-data-category5, #59A14F)"'
+  + ' stroke-width="1"/><text x="861.57" y="98.31" font-size="13" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-data-category5, #59A14F)">ArgOut</text><circle cx="83" cy="886" r="5"'
+  + ' fill="var(--st-semantic-data-category2, #F28E2B)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="93" y="890" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Anthropic</text><circle cx="174.82" cy="886" r="5"'
+  + ' fill="var(--st-semantic-data-category5, #59A14F)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="184.82" y="890" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Google</text><circle cx="83" cy="908" r="4.5"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="93" y="912" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">circle: claude-opus-5</text><rect x="239.08" y="903.95"'
+  + ' width="8.1" height="8.1" fill="var(--st-semantic-text-secondary, #475569)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="253.13" y="912" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">square: gemini-4-argon'
+  + '</text><circle cx="416.25" cy="908" r="4.5" fill="var(--st-semantic-text-secondary, #475569)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="426.25" y="912" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">API cost (filled)</text>'
+  + '<circle cx="546.02" cy="908" r="4.5" fill="var(--st-semantic-surface-default, #ffffff)"'
+  + ' stroke="var(--st-semantic-text-secondary, #475569)" stroke-width="1.9"/><text x="556.02" y="912"'
+  + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Seat'
+  + ' measured (solid hollow)</text><text x="78" y="934" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">Estimator: Unweighted sample · Partition: sealed ·'
+  + ' Currency: USD</text>';
+
+describe("BD-10 tree-29: Case G PR (viewport & empty iso) and Cost panels for 1600x1200 overview", () => {
+  it("verifies Case G top panels with explicit viewport forwarding and zero isoCurves", () => {
+    const { r2, results } = makeOvCaseG();
+    const pr = renderPrecisionRecallChart({
+      results, field: "office.province", viewport: "0.02,0.08,0.01,0.04", fontSize: 13,
+    });
+    const cost = renderF1CostChart({ results, field: "office.province", fontSize: 13 });
+    expect([pr.isoCurves, pr.outOfViewportArms, pr.bounds, pr.height, cost.legendNotes]).toEqual([
+      [], [r2], { xMin: 0.02, xMax: 0.08, yMin: 0.01, yMax: 0.04, explicit: true }, 978,
+      ["Estimator: Unweighted sample · Partition: sealed · Currency: USD"],
+    ]);
+  });
+});
