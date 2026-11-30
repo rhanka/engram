@@ -2558,4 +2558,57 @@ describe("SJ-10: the shadow's output in the journal", () => {
       captureFailure("INVALID_SCHEMA", "Invalid extraction port result."),
     );
   });
+
+  it("folds Row 37 Carbon MINOR 2(c) rejected harness receipt vector", async () => {
+    const h = makeHarness();
+    const ev = await h.front.recordSessionEvent(speechEnvelope(1, "r37 minor 2c"));
+    expect(ev.ok).toBe(true);
+    if (!ev.ok) return;
+    const evId = ev.value.eventRecordId;
+    const baseSlice = makeSlice([evId]);
+    const { pin, bundleJson, registry } = await buildHarnessFixture();
+    const sliceWithBundle: SessionExtractionSliceInput = {
+      ...baseSlice,
+      activeTemplateBundles: [{ domain: "harness", templateRef: pin, profileBundleJson: bundleJson }],
+    };
+    const harnessCand: ExtractedCandidateItem = {
+      localCandidateKey: "h-1",
+      domain: "harness",
+      templateRef: pin,
+      candidateEntityTypeId: "item",
+      candidateRelations: [],
+      attributes: { title: "rule" },
+      validTime: { t: 1 },
+      sourceEventRecordIds: [evId],
+      citations: [baseSlice.rawEvents[0]!.citation],
+    };
+    const harnessBatch = makeBatch([evId], "minor-harness-rejected", undefined, [harnessCand]);
+    const rejectedHarnessRes = await runSessionExtraction(sliceWithBundle, {
+      strategy: {
+        backendKind: "light-permanent-llm",
+        adapterId: SHADOW_MODEL,
+        extractSlice: async () => ({ ok: true, value: harnessBatch }),
+      },
+      attemptRef: "attempt-sj10",
+      resolveTemplateVersion: registry.resolveTemplateVersion,
+      recordExtraction: async (batch) => {
+        const res = await h.front.recordExtraction(batch);
+        if (!res.ok) return res;
+        return {
+          ok: true,
+          value: {
+            ...res.value,
+            outcomes: res.value.outcomes.map((o) => ({
+              ...o,
+              reviewStatus:
+                "rejected" as unknown as SessionExtractionReceipt["outcomes"][number]["reviewStatus"],
+            })),
+          },
+        };
+      },
+    });
+    expect(rejectedHarnessRes).toStrictEqual(
+      captureFailure("INVALID_SCHEMA", "Invalid session extraction receipt."),
+    );
+  });
 });
