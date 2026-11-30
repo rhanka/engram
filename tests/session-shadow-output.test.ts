@@ -1688,4 +1688,74 @@ describe("SJ-10: the shadow's output in the journal", () => {
       captureFailure("STORE_UNAVAILABLE", "Session extraction could not complete.", true),
     );
   });
+
+  it("enforces recordAuthoredViewItem shadowMode, nested key, tier, and sourceSessionId schema guards", async () => {
+    for (const badMode of ["unknown", null, "", 42]) {
+      expect(() =>
+        createSessionContextEngineV1({
+          store: makeStore().store,
+          actorRef: ACTOR_ID,
+          cloneId: CLONE_ID,
+          now: () => FIXED_NOW,
+          shadowMode: badMode as never,
+        }),
+      ).toThrow("shadowMode must be llm, heuristic, finetuned, rl, or off.");
+    }
+
+    const h = makeHarness();
+    const codeItem = {
+      ref: "code:tier",
+      text: "ok",
+      authoredBy: "code" as const,
+      sourceEventRecordIds: [],
+    };
+    const badItemErr = captureFailure("INVALID_SCHEMA", "Invalid authored view item.");
+    for (const badTier of [2, 4, 6, null, undefined, "unknown", ABSENT]) {
+      const payload = change({ key: makeKey(), tier: 5, entry: codeItem }, "tier", badTier);
+      expect(await h.engine.recordAuthoredViewItem(payload as never)).toStrictEqual(badItemErr);
+    }
+    for (const badSource of ["", " s", "s\x01", "s".repeat(513), null, undefined, 42]) {
+      expect(
+        await h.engine.recordAuthoredViewItem({
+          key: makeKey(),
+          tier: 5,
+          entry: codeItem,
+          sourceSessionId: badSource as never,
+        }),
+      ).toStrictEqual(badItemErr);
+    }
+    for (const badKey of [
+      change(makeKey(), "tenantId", ""),
+      change(makeKey(), "tenantId", " t"),
+      change(makeKey(), "tenantId", null),
+      change(makeKey(), "tenantId", ABSENT),
+      change(makeKey(), "workspaceId", ""),
+      change(makeKey(), "workspaceId", " w"),
+      change(makeKey(), "workspaceId", ABSENT),
+      change(makeKey(), "derivedWorktreeId", "wt:short"),
+      change(makeKey(), "derivedWorktreeId", `wt:${"A".repeat(64)}`),
+      change(makeKey(), "derivedWorktreeId", ABSENT),
+      change(makeKey(), "sessionId", ""),
+      change(makeKey(), "sessionId", " s"),
+      change(makeKey(), "sessionId", ABSENT),
+      change(makeKey(), "roleRef", ""),
+      change(makeKey(), "roleRef", " r"),
+      change(makeKey(), "roleRef", null),
+      change(makeKey(), "roleRef", undefined),
+      { ...makeKey(), extra: 1 },
+      makeRevokedProxy(),
+    ]) {
+      expect(
+        await h.engine.recordAuthoredViewItem({ key: badKey as never, tier: 5, entry: codeItem }),
+      ).toStrictEqual(badItemErr);
+    }
+    expect(await h.engine.recordAuthoredViewItem(makeRevokedProxy() as never)).toStrictEqual(badItemErr);
+    const minKeyRes = await h.engine.recordAuthoredViewItem({
+      key: { tenantId: "t", workspaceId: "w", derivedWorktreeId: WORKTREE_ID, roleRef: "r", sessionId: "s" },
+      tier: 5,
+      entry: { ref: "k", text: "v", authoredBy: "code", sourceEventRecordIds: [] },
+    });
+    expect(minKeyRes.ok).toBe(true);
+    expect(Object.isFrozen(minKeyRes)).toBe(true);
+  });
 });
