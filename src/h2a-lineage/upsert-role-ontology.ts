@@ -1274,3 +1274,90 @@ function sanitizeSeedNodesForPrivacy(nodes: readonly H2aSeedGraphNode[]): JsonVa
     return { entityId: node.entityId, entityTypeId: node.entityTypeId, payload };
   });
 }
+
+interface SeedNodeIndex {
+  readonly nodeById: ReadonlyMap<string, H2aSeedGraphNode>;
+  readonly extTrack: ReadonlySet<string>;
+  readonly noTrackPin: ReadonlySet<string>;
+  readonly subParent: ReadonlyMap<string, string>;
+  readonly instKey: ReadonlyMap<string, string>;
+  readonly roleCode: ReadonlyMap<string, string>;
+}
+
+function indexSeedNodes(
+  nodes: readonly H2aSeedGraphNode[],
+  docNodes: Readonly<Record<string, unknown>>,
+): SeedNodeIndex {
+  const nodeById = new Map<string, H2aSeedGraphNode>();
+  const extTrack = new Set<string>();
+  const noTrackPin = new Set<string>();
+  const subParent = new Map<string, string>();
+  const instKey = new Map<string, string>();
+  const roleCode = new Map<string, string>();
+  const authCaps = new Map<string, ReadonlySet<string>>();
+  const subs: Array<{ readonly idx: number; readonly node: H2aSeedGraphNode }> = [];
+
+  nodes.forEach((node, idx) => {
+    const base = `input.seedGraphNodes[${idx}]`;
+    const pPath = `${base}.payload`;
+    if (node.entityTypeId.includes(":")) {
+      refuse<MetamodelDiagnosticCode>("MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION", `${base}.entityTypeId`, "be local");
+    }
+    if (!Object.hasOwn(docNodes, node.entityTypeId)) {
+      refuse<MetamodelDiagnosticCode>("MM_REL_UNKNOWN_ENDPOINT_TYPE", `${base}.entityTypeId`, "exist in node_types");
+    }
+    const nodeDecl = docNodes[node.entityTypeId];
+    if (isRecord(nodeDecl) && !hasValidIdPrefix(node.entityId, nodeDecl.id_prefix)) {
+      refuse<MetamodelDiagnosticCode>(
+        "MM_NODE_INVALID_IDENTIFIER",
+        `${base}.entityId`,
+        `start with ${String(nodeDecl.id_prefix)}:`,
+      );
+    }
+    nodeById.set(node.entityId, node);
+    const pl = node.payload;
+    if (node.entityTypeId === "H2aHarnessSkillGraph") {
+      validateSkillSeedNode(node, pPath, extTrack, noTrackPin);
+    } else if (node.entityTypeId === "H2aStandardRole") {
+      if (typeof pl.roleCode === "string") roleCode.set(node.entityId, pl.roleCode);
+    } else if (node.entityTypeId === "H2aActorInstance") {
+      if (typeof pl.instanceKey !== "string" || pl.instanceKey.trim().length === 0) {
+        refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", `${pPath}.instanceKey`, "be non-empty string");
+      }
+      if (!isStrList(pl.capabilities)) {
+        refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", `${pPath}.capabilities`, "be string array");
+      }
+      if (pl.declaredCapabilities !== undefined && !isStrList(pl.declaredCapabilities)) {
+        refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", `${pPath}.declaredCapabilities`, "be strings");
+      }
+      if (Object.hasOwn(pl, "authorizationInput") && pl.authorizationInput !== false) {
+        refuse<MetamodelDiagnosticCode>("MM_DOMAIN_POLICY_INVALID", `${pPath}.authorizationInput`, "be false");
+      }
+      instKey.set(node.entityId, pl.instanceKey);
+      authCaps.set(pl.instanceKey, new Set(pl.capabilities));
+    } else if (node.entityTypeId === "H2aSubagentBinding") {
+      subs.push({ idx, node });
+    }
+  });
+  validateSubagentSeedNodes(subs, authCaps, instKey, subParent);
+
+  const instKeySet = new Set(instKey.values());
+  nodes.forEach((node, idx) => {
+    const nodeDecl = docNodes[node.entityTypeId];
+    if (!isRecord(nodeDecl) || nodeDecl.attributes === undefined) return;
+    const allowNullKey =
+      node.entityTypeId === "H2aHarnessSkillGraph" && node.payload.packageOwner === "@sentropic/track"
+        ? "skillArtifactDigest"
+        : null;
+    validateDeclaredAttributes(
+      node.payload,
+      nodeDecl.attributes,
+      `input.seedGraphNodes[${idx}].payload`,
+      0,
+      { nodeById, docNodes, instKeySet, nodeTypeId: node.entityTypeId, allowParentInstanceRef: false },
+      allowNullKey,
+    );
+  });
+
+  return { nodeById, extTrack, noTrackPin, subParent, instKey, roleCode };
+}
