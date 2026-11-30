@@ -3385,4 +3385,127 @@ describe("four-state inputs, non-default shadowing, and standalone symmetric gua
       );
     }
   });
+
+  it("refuses failing ports and corrupt registry, trust, and clock entries", async () => {
+    const rolesDoc = makeRolesTemplate();
+    const baseIn = buildUpsertInput(rolesDoc);
+    const R = H2A_ROLES_TEMPLATE_ID;
+    const okArchi = { ok: true, status: "found", record: { ...ARCHI_V1_BOOTSTRAP_RECORD } };
+    const stubReg = (over: Partial<Record<string, (...args: unknown[]) => unknown>>) => ({
+      resolveTemplateVersion: async () => okArchi,
+      registerTemplateVersion: async () => ({
+        status: "accepted",
+        rawSha256: baseIn.templateEnvelope.templateDigestSha256,
+        templateDigestSha256: baseIn.templateEnvelope.templateDigestSha256,
+        presentationDigest: baseIn.templateEnvelope.templateDigestSha256,
+        pinsDigest: baseIn.templateEnvelope.templateDigestSha256,
+        bundleDigest: baseIn.templateEnvelope.templateDigestSha256,
+        idempotent: false,
+        warnings: [],
+      }),
+      listTemplates: async () => ({ ok: true, status: "ok", records: [] }),
+      ...over,
+    });
+    const runOpts = (over: Record<string, unknown>) =>
+      upsertRoleOntologyGraph(baseIn, {
+        registry: stubReg({}),
+        trustRoot: TRUST_ROOT,
+        clock: { now: () => NOW },
+        ...over,
+      });
+
+    const throwArr = new Proxy([], { get() { throw new Error("boom"); } });
+    expect(
+      await verifyArchiV1Unchanged({
+        resolveTemplateVersion: async () => ({
+          ok: true, status: "found", record: { ...ARCHI_V1_BOOTSTRAP_RECORD, nodeTypeIds: throwArr },
+        }),
+      }),
+    ).toEqual(archiRefused("archi", "archi@1 bootstrap record must be readable"));
+
+    const regPath = "options.registry.registerTemplateVersion";
+    expect(
+      await runOpts({ registry: stubReg({ registerTemplateVersion: () => { throw new Error("sync"); } }) }),
+    ).toEqual(refused("refused-metamodel-invalid", "MM_DIGEST_MISMATCH", regPath, R, "must not throw"));
+    expect(
+      await runOpts({ registry: stubReg({ registerTemplateVersion: async () => Promise.reject(new Error("async")) }) }),
+    ).toEqual(refused("refused-metamodel-invalid", "MM_DIGEST_MISMATCH", regPath, R, "must not throw"));
+    expect(
+      await runOpts({
+        registry: stubReg({ registerTemplateVersion: async () => ({ status: "refused", diagnostics: [null] }) }),
+      }),
+    ).toEqual(refused("refused-metamodel-invalid", "MM_DIGEST_MISMATCH", regPath, R, "refused write"));
+    expect(
+      await runOpts({
+        registry: stubReg({ registerTemplateVersion: async () => ({ status: "accepted", idempotent: false }) }),
+      }),
+    ).toEqual(refused("refused-metamodel-invalid", "MM_DIGEST_MISMATCH", regPath, R, "invalid receipt"));
+    expect(
+      await runOpts({
+        registry: stubReg({
+          registerTemplateVersion: async () => ({
+            status: "accepted",
+            rawSha256: baseIn.templateEnvelope.templateDigestSha256,
+            templateDigestSha256: baseIn.templateEnvelope.templateDigestSha256,
+            presentationDigest: baseIn.templateEnvelope.templateDigestSha256,
+            pinsDigest: baseIn.templateEnvelope.templateDigestSha256,
+            bundleDigest: baseIn.templateEnvelope.templateDigestSha256,
+            idempotent: false,
+            warnings: throwArr,
+          }),
+        }),
+      }),
+    ).toEqual(refused("refused-metamodel-invalid", "MM_DIGEST_MISMATCH", regPath, R, "readable receipt"));
+
+    let calls = 0;
+    const postTamper = stubReg({
+      resolveTemplateVersion: async () => (++calls === 1 ? okArchi : { ok: false, status: "not-found" }),
+    });
+    expect(await runOpts({ registry: postTamper })).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_DIGEST_MISMATCH",
+        "archi",
+        "archi",
+        "archi@1 bootstrap record must be present and valid",
+        "archi",
+      ),
+    );
+    expect(await runOpts({ trustRoot: { resolvePublicKey: () => { throw new Error("boom"); } } })).toEqual(
+      refused(
+        "refused-unauthorized",
+        "MM_AUTH_MANDATE_MISSING_OR_INVALID",
+        "input.writerMandate.signatures[0]",
+        R,
+        "request.wireEnvelope.signatures[0] must be a signature of the signed bytes by a trusted key of the issuer",
+      ),
+    );
+    const clkMsg = "context.clock.now must answer an ISO 8601 UTC instant of the form YYYY-MM-DDTHH:mm:ss.sssZ";
+    for (const badClock of [{ now: () => { throw new Error("boom"); } }, { now: () => "not-an-iso" }]) {
+      expect(await runOpts({ clock: badClock })).toEqual(
+        refused("refused-metamodel-invalid", "MM_SYNTAX_NON_PLAIN_OBJECT", "options.clock.now", R, clkMsg),
+      );
+    }
+    expect(await runOpts({ privacy: { customMatcher: () => { throw new Error("boom"); } } })).toEqual(
+      refused("refused-metamodel-invalid", "MM_PRIVACY_DENYLIST_VIOLATION", "options.privacy", R, "must not throw"),
+    );
+    for (const badArchiReg of [
+      stubReg({ resolveTemplateVersion: () => { throw new Error("sync-archi"); } }),
+      stubReg({ resolveTemplateVersion: async () => Promise.reject(new Error("async-archi")) }),
+    ]) {
+      expect(await runOpts({ registry: badArchiReg })).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_DIGEST_MISMATCH",
+          "registry.resolveTemplateVersion",
+          "archi",
+          "registry.resolveTemplateVersion must resolve archi@1",
+          "archi",
+        ),
+      );
+    }
+
+    // Major 1a: options.privacy & options.privacy.denyList settled once at entry with closed schema & validation
+    },
+  );
 });
