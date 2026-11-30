@@ -4106,4 +4106,150 @@ describe("four-state inputs, non-default shadowing, and standalone symmetric gua
       ),
     );
   });
+
+  it("enforces auth-before-templateId ordering, control-char, parent-id, and pre-registry guards", async () => {
+    expect(parseSubagentAddress("h2a:p\x00~leaf")).toEqual(
+      guardRefused("H2A_SUBAGENT_INVALID_ADDRESS", "address", "address must be a well-formed subagent address"),
+    );
+    expect(parseSubagentAddress("h2a:p~leaf\n")).toEqual(
+      guardRefused("H2A_SUBAGENT_INVALID_ADDRESS", "address", "address must be a well-formed subagent address"),
+    );
+
+    const parRaw = { instanceKey: "h2a:p", role: "AGENTS" as const, capabilities: ["cap:a"], scopes: ["s:1"] };
+    expect(
+      resolveSubagentRoleInheritance(
+        { id: "h2a:other~leaf", parentInstance: "h2a:p", name: "leaf", createdAt: NOW },
+        parRaw,
+      ),
+    ).toEqual(
+      guardRefused(
+        "H2A_SUBAGENT_PARENT_MISMATCH",
+        "binding.parentInstance",
+        "binding.parentInstance must match id prefix",
+      ),
+    );
+
+    let registerCalls = 0;
+    let trustCalls = 0;
+    const spyReg = {
+      resolveTemplateVersion: async () => ({ ok: true, status: "found", record: { ...ARCHI_V1_BOOTSTRAP_RECORD } }),
+      registerTemplateVersion: async () => { registerCalls += 1; return { status: "refused" }; },
+      listTemplates: async () => ({ ok: true, status: "ok", records: [] }),
+    };
+    const spyOpts = {
+      registry: spyReg,
+      trustRoot: { resolvePublicKey: (k: string) => { trustCalls += 1; return TRUST_ROOT.resolvePublicKey(k); } },
+      clock: { now: () => NOW },
+    };
+    const rolesDoc = makeRolesTemplate();
+    const R = H2A_ROLES_TEMPLATE_ID;
+    const engramNoMandate = {
+      ...buildUpsertInput(rolesDoc, { callerProvider: "sentropic.engram" }),
+      writerMandate: {} as unknown as H2AWireMandateEnvelope,
+      envelopeDigest: undefined,
+    };
+    expect(await upsertRoleOntologyGraph(engramNoMandate, spyOpts)).toEqual(
+      refused(
+        "refused-unauthorized",
+        "MM_AUTH_LINEAGE_SOLE_AUTHOR_VIOLATION",
+        "input.callerProvider",
+        R,
+        "input.callerProvider must be sentropic.h2a",
+      ),
+    );
+    expect(trustCalls).toBe(0);
+
+    // Blocker 2a: forged/unsigned or CONDUCTOR caller probing unknown templateId gets refused-unauthorized FIRST
+    const rogueId = "sentropic.h2a-rogue-stream";
+    const rogueDoc = { ...rolesDoc, id: rogueId };
+    const forgedRogue = {
+      ...buildUpsertInput(rogueDoc),
+      writerMandate: { bogus: "forged-unsigned" } as unknown as H2AWireMandateEnvelope,
+      envelopeDigest: undefined,
+    };
+    const mCode = "MM_AUTH_MANDATE_MISSING_OR_INVALID" as const;
+    const bogusMsg = "request.wireEnvelope.bogus must not be stated: no such member in the closed schema";
+    expect(await upsertRoleOntologyGraph(forgedRogue, spyOpts)).toEqual({
+      status: "refused-unauthorized",
+      diagnostics: [
+        metaErr(mCode, "input.writerMandate.bogus", rogueId, bogusMsg),
+        metaErr(mCode, "input.writerMandate.protocol", rogueId, "request.wireEnvelope.protocol must be stated"),
+        metaErr(mCode, "input.writerMandate.version", rogueId, "request.wireEnvelope.version must be stated"),
+        metaErr(mCode, "input.writerMandate.id", rogueId, "request.wireEnvelope.id must be stated"),
+        metaErr(mCode, "input.writerMandate.type", rogueId, "request.wireEnvelope.type must be stated"),
+        metaErr(mCode, "input.writerMandate.artifactKind", rogueId, "request.wireEnvelope.artifactKind must be stated"),
+        metaErr(mCode, "input.writerMandate.createdAt", rogueId, "request.wireEnvelope.createdAt must be stated"),
+        metaErr(mCode, "input.writerMandate.actor", rogueId, "request.wireEnvelope.actor must be stated"),
+        metaErr(mCode, "input.writerMandate.body", rogueId, "request.wireEnvelope.body must be stated"),
+        metaErr(mCode, "input.writerMandate.signatures", rogueId, "request.wireEnvelope.signatures must be stated"),
+      ],
+    });
+    expect(trustCalls).toBe(0);
+    expect(registerCalls).toBe(0);
+
+    const conductorRogue = buildUpsertInput(rogueDoc, { by: CONDUCTOR_SIGNER, role: "CONDUCTOR" });
+    expect(await upsertRoleOntologyGraph(conductorRogue, spyOpts)).toEqual(
+      refused(
+        "refused-unauthorized",
+        "MM_AUTH_LINEAGE_SOLE_AUTHOR_VIOLATION",
+        "input.writerMandate.actor.role",
+        rogueId,
+        "input.writerMandate.actor.role must be PRINCIPAL or EXECUTIF",
+      ),
+    );
+    expect(trustCalls).toBe(0);
+    expect(registerCalls).toBe(0);
+
+    // Valid PRINCIPAL-signed caller with rogue templateId passes auth (trustCalls=1) and fails in admitTemplateBinding
+    expect(await upsertRoleOntologyGraph(buildUpsertInput(rogueDoc), spyOpts)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_IDENTITY_MISSING_REQUIRED",
+        "input.templateEnvelope.templateId",
+        rogueId,
+        "input.templateEnvelope.templateId must be one of: " +
+          "sentropic.h2a-roles-and-activities, sentropic.h2a-harness-and-skills",
+      ),
+    );
+    expect(trustCalls).toBe(1);
+    expect(registerCalls).toBe(0);
+
+    const redefNodeDoc = {
+      ...rolesDoc,
+      node_types: {
+        ...(rolesDoc.node_types as Record<string, unknown>),
+        "track_domain:WorkPackage": { definition: "x" },
+      },
+    };
+    expect(await upsertRoleOntologyGraph(buildUpsertInput(redefNodeDoc), spyOpts)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+        "node_types.track_domain:WorkPackage",
+        R,
+        "node_types.track_domain:WorkPackage must be local",
+      ),
+    );
+    expect(registerCalls).toBe(0);
+
+    const inhNodeDoc = {
+      ...rolesDoc,
+      node_types: {
+        ...(rolesDoc.node_types as Record<string, unknown>),
+        H2aStandardRole: { definition: "x", id_prefix: "h2a_role", inherits: "track_domain:WorkPackage" },
+      },
+    };
+    expect(await upsertRoleOntologyGraph(buildUpsertInput(inhNodeDoc), spyOpts)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+        "node_types.H2aStandardRole.inherits",
+        R,
+        "node_types.H2aStandardRole.inherits must not override external types",
+      ),
+    );
+    expect(registerCalls).toBe(0);
+  });
 });
+
+void ARCHI_V1_BOOTSTRAP_KEY;
