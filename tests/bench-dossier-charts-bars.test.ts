@@ -19,6 +19,7 @@ import {
 } from "../src/bench-dossier/charts-bars-legend.js";
 import { collectRecallLegendItems } from "../src/bench-dossier/charts-bars-swatches.js";
 import { collectAcceptanceLegendItems } from "../src/bench-dossier/charts-bars-acc-legend.js";
+import { buildRecallPlotScene, resolveRecallWhisker } from "../src/bench-dossier/charts-bars-recall-scene.js";
 import type { PlottedAcceptanceArm, PlottedRecallBarArm } from "../src/bench-dossier/charts-bars-types.js";
 
 function catchBar(fn: () => unknown): readonly [string, string, string, string] {
@@ -731,6 +732,56 @@ describe("BD-10 tree-12: Chart 4 acceptance legend swatches, #509/quote-drop and
       [],
       ["Estimator: Unweighted sample · Partition: eval", "No primary records for field."],
       ["Estimateur : Échantillon non pondéré · Partition : eval", "Aucun enregistrement primaire pour ce champ."],
+    ]);
+  });
+});
+
+describe("BD-10 tree-13: conditional recall whiskers and buildRecallPlotScene", () => {
+  it("resolves estimator-paired whiskers (never siteRecallInterval fallback) and builds recall scene", () => {
+    const oU = makeBarRecord({
+      armId: "u-ok", modelLabel: "UW", recall: 0.5, f1: 0.6, recallInterval: UNWEIGHTED_WILSON_IV,
+    });
+    const oClus = makeBarRecord({
+      armId: "u-clus", provider: "Google", model: "gemini-4-argon", modelLabel: "Clus", recall: 0.7, f1: 0.65,
+      recallInterval: CLUSTERED_NONE_IV, precisionInterval: CLUSTERED_NONE_IV,
+    });
+    const oCp = makeBarRecord({
+      armId: "u-cp", provider: "Anthropic", model: "claude-opus-5", modelLabel: "CP1", recall: 0.4, f1: null,
+      precision: null, recallInterval: {
+        estimator: "unweighted", method: "clopper_pearson_95_one_sided", clustering: "independent_site",
+        valid: true, low: 0.25, high: null,
+      },
+    });
+    const oNull = makeBarRecord({
+      armId: "u-nil", provider: "Zhipu", model: "zai-glm-5-3", modelLabel: "NilR", recall: null, f1: null,
+      recallInterval: UNWEIGHTED_WILSON_IV,
+    });
+    const oW = makeBarRecord({ armId: "w-1", recall: 0.6, recallInterval: BOOTSTRAP_IV }, true);
+    expect([
+      resolveRecallWhisker(oU, "unweighted"),
+      resolveRecallWhisker(oU, "weighted"),
+      resolveRecallWhisker(oClus, "unweighted"),
+      resolveRecallWhisker(oCp, "unweighted"),
+      resolveRecallWhisker(oNull, "unweighted"),
+      resolveRecallWhisker(oW, "weighted"),
+    ]).toEqual([
+      { low: 0.28, high: 0.72, oneSided: false, method: "wilson_95_unweighted" },
+      null,
+      null,
+      { low: 0.25, high: 1, oneSided: true, method: "clopper_pearson_95_one_sided" },
+      null,
+      { low: 0.34, high: 0.76, oneSided: false, method: "design_bootstrap_95" },
+    ]);
+    const scene = buildRecallPlotScene([oU, oClus, oCp, oNull], 11.5, "unweighted");
+    expect([
+      scene.plottedArms.map((a) => [a.record.armId, a.whisker?.method ?? null, a.barWidth, a.f1X]),
+      scene.nullRecallArms.map((r) => r.armId),
+      scene.whiskerCount,
+    ]).toEqual([
+      [["u-clus", null, 560, 770], ["u-ok", "wilson_95_unweighted", 400, 730],
+        ["u-cp", "clopper_pearson_95_one_sided", 320, null], ["u-nil", null, 0, null]],
+      ["u-nil"],
+      2,
     ]);
   });
 });
