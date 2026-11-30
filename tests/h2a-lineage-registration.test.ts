@@ -2709,3 +2709,151 @@ describe("symmetric guards, injected clock, crypto, and D7 privacy", () => {
     }
   });
 });
+
+describe("four-state inputs, non-default shadowing, and standalone symmetric guards", () => {
+  it("treats absent, undefined, null, and 'unknown' distinctly across subagent bindings", () => {
+    const parent = {
+      instanceKey: "h2a:p1",
+      role: "AGENTS" as const,
+      capabilities: ["cap:b", "cap:a"],
+      declaredCapabilities: ["cap:decl"],
+      scopes: ["sc:2", "sc:1"],
+    };
+    const mkBind = (extra?: Record<string, unknown>) => ({
+      id: "h2a:p1~leaf",
+      parentInstance: "h2a:p1",
+      name: "leaf",
+      createdAt: NOW,
+      ...extra,
+    });
+    for (const form of [mkBind(), mkBind({ capabilities: undefined, scopes: undefined, requestedRole: undefined })]) {
+      expect(resolveSubagentRoleInheritance(form, parent)).toEqual({
+        ok: true,
+        id: "h2a:p1~leaf",
+        parentInstance: "h2a:p1",
+        name: "leaf",
+        effectiveRole: "AGENTS",
+        effectiveCapabilities: ["cap:a", "cap:b"],
+        effectiveScopes: ["sc:1", "sc:2"],
+        ignoredDeclaredCapabilities: ["cap:decl"],
+      });
+    }
+    expect(resolveSubagentRoleInheritance(mkBind({ capabilities: [], scopes: [], requestedRole: "AGENTS" }), parent))
+      .toEqual({
+        ok: true,
+        id: "h2a:p1~leaf",
+        parentInstance: "h2a:p1",
+        name: "leaf",
+        effectiveRole: "AGENTS",
+        effectiveCapabilities: [],
+        effectiveScopes: [],
+        ignoredDeclaredCapabilities: ["cap:decl"],
+      });
+
+    // Kills C15 & parent four-state checks
+    const { scopes: _dropSc, declaredCapabilities: _dropDc, ...parentNoOpt } = parent;
+    for (const pForm of [parentNoOpt, { ...parentNoOpt, scopes: undefined, declaredCapabilities: undefined }]) {
+      expect(resolveSubagentRoleInheritance(mkBind(), pForm)).toEqual({
+        ok: true,
+        id: "h2a:p1~leaf",
+        parentInstance: "h2a:p1",
+        name: "leaf",
+        effectiveRole: "AGENTS",
+        effectiveCapabilities: ["cap:a", "cap:b"],
+        effectiveScopes: [],
+        ignoredDeclaredCapabilities: [],
+      });
+    }
+    const scopeMsg = "binding.scopes[0] must be within parent scopes";
+    expect(resolveSubagentRoleInheritance(mkBind({ scopes: ["sc:1"] }), parentNoOpt)).toEqual(
+      guardRefused("H2A_SUBAGENT_SCOPES_EXCEED_PARENT", "binding.scopes[0]", scopeMsg),
+    );
+    for (const bad of [null, "unknown"]) {
+      expect(resolveSubagentRoleInheritance(mkBind(), { ...parentNoOpt, scopes: bad })).toEqual(
+        guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "parent.scopes", "parent.scopes must be an array"),
+      );
+      expect(resolveSubagentRoleInheritance(mkBind(), { ...parentNoOpt, declaredCapabilities: bad })).toEqual(
+        guardRefused(
+          "MM_SYNTAX_NON_PLAIN_OBJECT",
+          "parent.declaredCapabilities",
+          "parent.declaredCapabilities must be an array",
+        ),
+      );
+    }
+
+    // Kills C12 (parent.role absent/undefined/null/"unknown" -> MM_SYNTAX_NON_PLAIN_OBJECT, distinct from role guard)
+    const { role: _dropRole, ...parentNoRole } = parent;
+    expect(resolveSubagentRoleInheritance(mkBind(), parentNoRole)).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "parent.role", "parent.role must be stated"),
+    );
+    expect(resolveSubagentRoleInheritance(mkBind(), { ...parentNoRole, role: undefined })).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "parent.role", "parent.role must be stated"),
+    );
+    const roleEnumMsg = "parent.role must be one of: PRINCIPAL, EXECUTIF, CONDUCTOR, AGENTS, CONTROL, MANDATAIRE";
+    for (const badRole of [null, "unknown"]) {
+      expect(resolveSubagentRoleInheritance(mkBind(), { ...parentNoRole, role: badRole })).toEqual(
+        guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "parent.role", roleEnumMsg),
+      );
+    }
+
+    // Kills C11 (binding.createdAt)
+    const { createdAt: _dropAt, ...bindNoAt } = mkBind();
+    expect(resolveSubagentRoleInheritance(bindNoAt, parent)).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "binding.createdAt", "binding.createdAt must be stated"),
+    );
+    const instantMsg = "binding.createdAt must be an ISO 8601 UTC instant of the form YYYY-MM-DDTHH:mm:ss.sssZ";
+    for (const badAt of [null, "unknown", "2025-02-31T00:00:00.000Z"]) {
+      expect(resolveSubagentRoleInheritance(mkBind({ createdAt: badAt }), parent)).toEqual(
+        guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "binding.createdAt", instantMsg),
+      );
+    }
+
+    for (const bad of [null, "unknown"]) {
+      expect(resolveSubagentRoleInheritance(mkBind({ capabilities: bad }), parent)).toEqual(
+        guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "binding.capabilities", "binding.capabilities must be an array"),
+      );
+    }
+    expect(resolveSubagentRoleInheritance(mkBind({ scopes: null }), parent)).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "binding.scopes", "binding.scopes must be an array"),
+    );
+    expect(resolveSubagentRoleInheritance(mkBind({ scopes: ["unknown"] }), parent)).toEqual(
+      guardRefused("H2A_SUBAGENT_SCOPES_EXCEED_PARENT", "binding.scopes[0]", scopeMsg),
+    );
+    expect(resolveSubagentRoleInheritance(mkBind({ requestedRole: null }), parent)).toEqual(
+      guardRefused(
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "binding.requestedRole",
+        "binding.requestedRole must be a non-empty string",
+      ),
+    );
+    for (const badReqRole of ["unknown", "PRINCIPAL"]) {
+      expect(resolveSubagentRoleInheritance(mkBind({ requestedRole: badReqRole }), parent)).toEqual(
+        guardRefused(
+          "H2A_SUBAGENT_ROLE_OVERRIDE_FORBIDDEN",
+          "binding.requestedRole",
+          "binding.requestedRole must be AGENTS",
+        ),
+      );
+    }
+    expect(resolveSubagentRoleInheritance(mkBind({ parentInstance: "h2a:wrong" }), parent)).toEqual(
+      guardRefused(
+        "H2A_SUBAGENT_PARENT_MISMATCH",
+        "binding.parentInstance",
+        "binding.parentInstance must match id prefix",
+      ),
+    );
+    expect(resolveSubagentRoleInheritance(mkBind({ name: "wrong" }), parent)).toEqual(
+      guardRefused("H2A_SUBAGENT_INVALID_ADDRESS", "binding.name", "binding.name must match id leaf segment"),
+    );
+    expect(resolveSubagentRoleInheritance(mkBind(), { ...parent, instanceKey: "h2a:other" })).toEqual(
+      guardRefused(
+        "H2A_SUBAGENT_PARENT_MISMATCH",
+        "binding.parentInstance",
+        "binding.parentInstance must match parent key",
+      ),
+    );
+
+    // Four states + C16 (custom array prototype) + C17 (blank element) on evaluateActorCapabilities
+    },
+  );
+});
