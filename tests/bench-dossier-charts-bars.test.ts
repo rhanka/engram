@@ -3102,3 +3102,38 @@ describe("BD-10 tree-35: overview error propagation and bar boundary/sort/whiske
     expect(sortAcceptanceRecords([sF2, sF1N2, sF1N1, sF1N1b]).map((r) => r.armId)).toEqual(["n1", "n1b", "n2", "f2"]);
   });
 });
+
+describe("BD-10 tree-36: kill sort-rate, tie-order, legend-first-wrap and acceptance requireCounts", () => {
+  it("kills primary acceptance rate vs count, recall index tie, wide first swatch and renderAcceptanceChart counts",
+    () => {
+      const rHiRate = makeBarRecord({ armId: "hi100", attempted: 10, accepted: 10, failed: 0 });
+      const rLoRate = makeBarRecord({ armId: "lo90", attempted: 20, accepted: 18, failed: 2 });
+      const t1 = makeBarRecord({ armId: "t1", recall: 0.5, f1: 0.5, precision: 0.5 });
+      const t2 = makeBarRecord({ armId: "t2", recall: 0.5, f1: 0.5, precision: 0.5 });
+      const badCnt = makeBarResults([
+        makeBarRecord({ armId: "a0" }), makeBarRecord({ armId: "a1", accepted: 19, failed: 0 }),
+      ]);
+      const wideLeg = renderBarLegendShell({
+        ml: 250, totalWidth: 300, legendTop: 120, primaryRecords: [], legendNotes: [], extraSwatches: [
+          { label: "WideFirstSwatch", draw: () => "" }, { label: "Second", draw: () => "" },
+        ],
+      });
+      expect([
+        sortAcceptanceRecords([rLoRate, rHiRate]).map((r) => r.armId),
+        sortRecallRecords([t1, t2]).map((r) => r.armId),
+        wideLeg.legendHeight,
+        catchBar(() => renderAcceptanceChart({ results: badCnt, field: "office.city" })),
+        catchBar(() => renderAcceptanceChart({
+          results: makeBarResults([makeBarRecord({ armId: "a0", attempted: 19, accepted: 19, failed: 0 })]),
+          field: "office.city",
+        })),
+      ]).toEqual([
+        ["hi100", "lo90"],
+        ["t1", "t2"],
+        52,
+        ["BarChartError", "COUNT_IDENTITY", "$.records[1].accepted", "COUNT_IDENTITY at $.records[1].accepted"],
+        ["BarChartError", "ATTEMPTED_MISMATCH", "$.records[0].attempted",
+          "ATTEMPTED_MISMATCH at $.records[0].attempted"],
+      ]);
+    });
+});
