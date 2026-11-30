@@ -1223,3 +1223,149 @@ describe("BD-10 tree-19: Chart 3 orchestrator unweighted clustered EN sealed exa
     });
   });
 });
+
+describe("BD-10 tree-20: Chart 3 orchestrator weighted HT FR eval bootstrap exact SVG and result", () => {
+  it("renders weighted HT FR Chart 3 with bootstrap whiskers, zai alias and field fallback", () => {
+    const wIv1: BenchInterval = { ...BOOTSTRAP_IV, low: 0.68, high: 0.88 };
+    const wIv2: BenchInterval = { ...BOOTSTRAP_IV, low: 0.42, high: 0.66 };
+    const wZero: BenchInterval = {
+      estimator: "weighted", method: "none", clustering: "group_resampled", valid: false, low: null, high: null,
+    };
+    const r1 = makeBarRecord({ armId: "c1", field: "office.full_address", provider: "Cohere", model: "command-a",
+      modelLabel: "Cohere HT", effort: "high", isHighlighted: true, recall: 0.78, precision: 0.84, f1: 0.809,
+      recallInterval: wIv1 }, true);
+    const r2 = makeBarRecord({ armId: "z1", field: "office.full_address", provider: "Zhipu", model: "zai-glm-5-3",
+      modelLabel: "GLM HT", effort: "medium", recall: 0.54, precision: 0.62, f1: 0.577, recallInterval: wIv2 }, true);
+    const r3 = makeBarRecord({ armId: "g1", field: "office.full_address", provider: "Google",
+      model: "gemini-4-hydrogen", modelLabel: "Hydro0CI", recall: 0.3, precision: 0.4, f1: 0.343,
+      recallInterval: wZero }, true);
+    const res = { ...makeBarResults([
+      r3, makeBarRecord({ armId: "c1", field: "office.full_address", comparator: "alt",
+        isPrimaryComparator: false, recall: 0.1 }, true), r1,
+      makeBarRecord({ armId: "c1", field: "office.city", recall: 0.99 }, true), r2,
+    ], { partition: "eval", goldenLabel: "pass2", primaryEstimator: "weighted",
+      fields: ["office.city", "office.full_address"],
+      krippendorffAlphaByField: { "office.city": 0.8, "office.full_address": 0.85 } }), campaignId: "lotb-ht-fr" };
+    const out = renderRecallSortedChart({
+      results: res, field: "office.full_address", fontSize: 13, language: "fr", title: undefined,
+    });
+    const EXP_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 278" width="1300" height="278"'
+      + ' role="img" aria-labelledby="fig-office-full-address-recall-title" aria-describedby="fig-office-full-address-'
+      + 'recall-desc" font-family="var(--st-font-sans, Inter, system-ui, -apple-system, BlinkMacSystemFont, \'Segoe'
+      + ' UI\', \'DejaVu Sans\', sans-serif)"><title id="fig-office-full-address-recall-title">office.full_address —'
+      + ' Rappel trié et F1</title><desc id="fig-office-full-address-recall-desc">office.full_address —'
+      + ' Rappel trié et F1 (Pondéré Horvitz–Thompson, eval [pass2]) : 3 bras, 2 intervalles, 0 rappels nuls.'
+      + '</desc><style>'
+      + `${SVG_THEME_CSS}`
+      + '</style><rect width="1300" height="278" fill="var(--st-semantic-surface-default, #ffffff)"/><text x="650"'
+      + ' y="24" font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">office.full_address — Rappel trié et F1</text><text x="650" y="44" font-size="12"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Pondéré'
+      + ' Horvitz–Thompson · eval [pass2] · lotb-ht-fr</text><line x1="250" y1="58" x2="250" y2="124"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="250" y="140" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.0</text><line'
+      + ' x1="330" y1="58" x2="330" y2="124" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="330" y="140" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-seco'
+      + 'ndary, #475569)">0.1</text><line x1="410" y1="58" x2="410" y2="124" stroke="var(--st-semantic-border-subtle,'
+      + ' #e2e8f0)" stroke-width="1"/><text x="410" y="140" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.2</text><line x1="490" y1="58" x2="490" y2="124"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="490" y="140" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.3</text><line'
+      + ' x1="570" y1="58" x2="570" y2="124" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="570" y="140" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-seco'
+      + 'ndary, #475569)">0.4</text><line x1="650" y1="58" x2="650" y2="124" stroke="var(--st-semantic-border-subtle,'
+      + ' #e2e8f0)" stroke-width="1"/><text x="650" y="140" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.5</text><line x1="730" y1="58" x2="730" y2="124"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="730" y="140" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.6</text><line'
+      + ' x1="810" y1="58" x2="810" y2="124" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="810" y="140" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-seco'
+      + 'ndary, #475569)">0.7</text><line x1="890" y1="58" x2="890" y2="124" stroke="var(--st-semantic-border-subtle,'
+      + ' #e2e8f0)" stroke-width="1"/><text x="890" y="140" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.8</text><line x1="970" y1="58" x2="970" y2="124"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="970" y="140" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.9</text><line'
+      + ' x1="1050" y1="58" x2="1050" y2="124" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="1050" y="140" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-sec'
+      + 'ondary, #475569)">1.0</text><rect x="250" y="58" width="800" height="66" fill="none" stroke="var(--st-semanti'
+      + 'c-border-strong, #94a3b8)" stroke-width="1"/><text x="650" y="164" font-size="13" font-weight="700"'
+      + ' text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)">'
+      + 'Rappel (Pondéré Horvitz–Thompson · eval [pass2])</text>'
+      + '<circle cx="238" cy="69" r="5" fill="var(--st-semantic-data-category4, #76B7B2)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="2.4"/><text x="228" y="73" font-size="13"'
+      + ' font-weight="700" text-anchor="end" fill="var(--st-semantic-text-primary, #0f172a)">Cohere HT</text><rect'
+      + ' x="250" y="61" width="624" height="16" fill="var(--st-semantic-data-category4, #76B7B2)" fill-opacity="0.78"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1.4"/><path d="M794 65 V73 M794 69 H954 M954'
+      + ' 65 V73" fill="none" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1.5"/><circle cx="897.2"'
+      + ' cy="69" r="3.8" fill="var(--st-semantic-text-primary, #0f172a)" stroke="var(--st-semantic-surface-default,'
+      + ' #ffffff)" stroke-width="1.2"/><text x="1060" y="73" font-size="11" font-weight="700" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">R 0.780 · F1 0.809</text><circle cx="238" cy="91" r="5"'
+      + ' fill="var(--st-semantic-data-category8, #FF9DA7)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="228" y="95" font-size="13" font-weight="400" text-anchor="end" fill="var(--st-sem'
+      + 'antic-text-primary, #0f172a)">GLM HT</text><rect x="250" y="83" width="432" height="16" fill="var(--st-semant'
+      + 'ic-data-category8, #FF9DA7)" fill-opacity="0.78"/><path d="M586 87 V95 M586 91 H778 M778 87 V95" fill="none"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1.5"/><circle cx="711.6" cy="91" r="3.8"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)" stroke="var(--st-semantic-surface-default, #ffffff)"'
+      + ' stroke-width="1.2"/><text x="1060" y="95" font-size="11" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">R 0.540 · F1 0.577</text><polygon points="238,107.2'
+      + ' 243.02,115.9 232.98,115.9" fill="var(--st-semantic-data-category5, #59A14F)" stroke="var(--st-semantic-text-'
+      + 'primary, #0f172a)" stroke-width="1"/><text x="228" y="117" font-size="13" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Hydro0CI</text><rect x="250" y="105" width="240" height="16"'
+      + ' fill="var(--st-semantic-data-category5, #59A14F)" fill-opacity="0.78"/><circle cx="524.4" cy="113" r="3.8"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)" stroke="var(--st-semantic-surface-default, #ffffff)"'
+      + ' stroke-width="1.2"/><text x="1060" y="117" font-size="11" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">R 0.300 · F1 0.343</text><circle cx="255" cy="186" r="5"'
+      + ' fill="var(--st-semantic-data-category4, #76B7B2)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="265" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Cohere</text><circle cx="333.37" cy="186" r="5"'
+      + ' fill="var(--st-semantic-data-category5, #59A14F)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="343.37" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Google</text><circle cx="408.63" cy="186" r="5"'
+      + ' fill="var(--st-semantic-data-category8, #FF9DA7)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="418.63" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Zhipu</text><circle cx="255" cy="208" r="4.5"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="265" y="212" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">circle: command-a, zai-glm-5.3</text><polygon'
+      + ' points="471.71,202.78 476.23,210.61 467.19,210.61" fill="var(--st-semantic-text-secondary, #475569)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="481.71" y="212"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">triangle: gemini-4-hydrogen</text><circle cx="668.3" cy="208" r="4.5" fill="var(--st-semantic-text'
+      + '-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="2.4"/><text x="678.3"'
+      + ' y="212" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">Mis en avant</text><circle cx="775.87" cy="208" r="3.8" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)" stroke="var(--st-semantic-surface-default, #ffffff)" stroke-width="1.2"/><text x="785.87" y="212"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">F1'
+      + '</text><path d="M819.91 205 V211 M819.91 208 H831.91 M831.91 205 V211" fill="none" stroke="var(--st-semantic-'
+      + 'text-primary, #0f172a)" stroke-width="1.5"/><text x="834.91" y="212" font-size="11.5" font-weight="400"'
+      + ' text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Bootstrap stratifié par grappe 95 %'
+      + '</text><text x="250" y="234" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-t'
+      + 'ext-secondary, #475569)">Estimateur : Pondéré Horvitz–Thompson ·'
+      + ' Partition : eval [pass2]</text><text x="250"'
+      + ' y="252" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary,'
+      + ' #475569)">IC omis (support nul/invalide) : Hydro0CI</text></svg>';
+    expect(out.svg).toBe(EXP_SVG);
+    expect(out).toEqual({
+      svg: EXP_SVG, slug: "office-full-address", field: "office.full_address", estimator: "weighted", width: 1300,
+      height: 278, layout: { ml: 250, mt: 58, iw: 800, mr: 250, totalWidth: 1300, plotHeight: 66 },
+      plottedArms: [
+        { record: r1, recall: 0.78, precision: 0.84, f1: 0.809,
+          whisker: { low: 0.68, high: 0.88, oneSided: false, method: "design_bootstrap_95" }, barWidth: 624, f1X: 897.2,
+          whiskerLowX: 794, whiskerHighX: 954, y: 58, rowCenterY: 69, color: "var(--st-semantic-data-category4,"
+          + " #76B7B2)", shape: "circle", state: "highlighted", effort: "high", rightText: "R 0.780 · F1 0.809" },
+        { record: r2, recall: 0.54, precision: 0.62, f1: 0.577,
+          whisker: { low: 0.42, high: 0.66, oneSided: false, method: "design_bootstrap_95" }, barWidth: 432,
+          f1X: 711.5999999999999, whiskerLowX: 586, whiskerHighX: 778, y: 80, rowCenterY: 91,
+          color: "var(--st-semantic-data-category8, #FF9DA7)", shape: "circle", state: "api_filled", effort: "medium",
+          rightText: "R 0.540 · F1 0.577" },
+        { record: r3, recall: 0.3, precision: 0.4, f1: 0.343, whisker: null, barWidth: 240, f1X: 524.4000000000001,
+          whiskerLowX: null, whiskerHighX: null, y: 102, rowCenterY: 113, color: "var(--st-semantic-data-category5,"
+          + " #59A14F)", shape: "triangle", state: "api_filled", effort: "low", rightText: "R 0.300 · F1 0.343" },
+      ],
+      nullRecallArms: [], whiskerCount: 2, legendNotes: [
+        "Estimateur : Pondéré Horvitz–Thompson · Partition : eval [pass2]",
+        "IC omis (support nul/invalide) : Hydro0CI",
+      ],
+    });
+  });
+});
