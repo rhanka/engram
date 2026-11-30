@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   createEngramSessionIngestFront,
@@ -28,6 +28,11 @@ import {
 } from "../src/session-context/engine.js";
 import { deriveSessionContextSelectorId } from "../src/session-context/gate.js";
 import { SESSION_SHADOW_MODES as ADAPTER_SHADOW_MODES } from "../src/session-extraction-adapter.js";
+import { createLineageRegistryStore } from "../src/lineage-registry/store.js";
+import { bundleProfile } from "../src/profile-bundle.js";
+import { canonicalBytes } from "../src/ontology-guardian/canonical.js";
+import { fromInternalDigest } from "../src/ontology-guardian/digests.js";
+import type { MetamodelTemplateDocument } from "../src/metamodel/types.js";
 
 const TENANT_ID = "tenant-sj10";
 const WORKSPACE_ID = "workspace-sj10";
@@ -2431,5 +2436,126 @@ describe("SJ-10: the shadow's output in the journal", () => {
     ]) {
       expect(await runSessionExtraction(hostileSlice, basePorts)).toStrictEqual(badInput);
     }
+  });
+
+  const buildHarnessFixture = async () => {
+    const template: MetamodelTemplateDocument = {
+      id: "work",
+      version: "1.0.0",
+      lineage: "h2a",
+      metamodel_version: "engram.metamodel/v1",
+      node_types: {
+        item: {
+          definition: "Tracked harness item",
+          attributes: { title: { kind: "string", required: true } },
+        },
+      },
+    };
+    const bundled = bundleProfile(canonicalBytes(template), {});
+    if (!bundled.ok) throw new Error("Invalid bundle");
+    const pin = {
+      lineage: "h2a" as const,
+      templateId: "work",
+      templateVersion: "1.0.0",
+      templateDigestSha256: fromInternalDigest(bundled.bundle.profileHash),
+    };
+    const key = createPrivateKey({
+      key: Buffer.from("302e020100300506032b657004220420" + "12".repeat(32), "hex"),
+      format: "der",
+      type: "pkcs8",
+    });
+    const publicKeyPem = createPublicKey(key).export({ format: "pem", type: "spki" });
+    const registry = createLineageRegistryStore({
+      clock: { now: () => FIXED_NOW },
+      trustRoot: { resolvePublicKey: () => ({ publicKeyPem }) },
+    });
+    const unsigned = {
+      protocol: "sentropic.h2a",
+      version: "0.1",
+      id: "mandate-event",
+      type: "event",
+      artifactKind: "MANDATE",
+      createdAt: FIXED_NOW,
+      actor: { instance: "issuer", role: "PRINCIPAL", scope: "workspace" },
+      body: {
+        kind: "MANDATE",
+        id: "mandate",
+        instance: "publisher",
+        role: "AGENTS",
+        scope: "workspace",
+        rights: ["engram:register-template:h2a"],
+      },
+    };
+    const sig = sign(null, Buffer.from(canonicalBytes(unsigned)), key).toString("base64");
+    const reg = await registry.registerTemplateVersion({
+      template,
+      callerProvider: "sentropic.h2a",
+      originTxId: "tx-1",
+      provenance: { sourceRepo: "h2a", sourcePath: "work.json", sourceRevision: "rev-1" },
+      wireEnvelope: {
+        ...unsigned,
+        signatures: [{ by: "issuer-key", alg: "ed25519", value: sig }],
+      },
+    });
+    expect(reg.status).toBe("accepted");
+    return { pin, bundleJson: canonicalBytes(bundled.bundle), registry };
+  };
+
+  it("folds Row 37 Carbon MINOR 2(a)-(b) diagnostic warning and empty importAlias vectors", async () => {
+    const h = makeHarness();
+    const ev = await h.front.recordSessionEvent(speechEnvelope(1, "r37 minor 2ab"));
+    expect(ev.ok).toBe(true);
+    if (!ev.ok) return;
+    const evId = ev.value.eventRecordId;
+    const { pin, bundleJson, registry } = await buildHarnessFixture();
+    const sliceWithBundle: SessionExtractionSliceInput = {
+      ...makeSlice([evId]),
+      activeTemplateBundles: [{ domain: "harness", templateRef: pin, profileBundleJson: bundleJson }],
+    };
+    const basePorts: SessionExtractionPorts = {
+      strategy: {
+        backendKind: "light-permanent-llm",
+        adapterId: SHADOW_MODEL,
+        extractSlice: async () => ({ ok: true, value: makeBatch([evId], "minor2ab-noop") }),
+      },
+      attemptRef: "attempt-sj10",
+      resolveTemplateVersion: async () => ({ ok: false, status: "not-found", diagnostics: [] }),
+      recordExtraction: h.front.recordExtraction,
+    };
+
+    const warnDiagRes = await runSessionExtraction(sliceWithBundle, {
+      ...basePorts,
+      resolveTemplateVersion: async () => ({
+        ok: false,
+        status: "not-found",
+        diagnostics: [
+          {
+            code: "MM_COMPOSE_TARGET_NOT_REGISTERED",
+            severity: "warning",
+            lineage: null,
+            subject: "work",
+            path: "/",
+            message: "Template absent",
+          },
+        ],
+      }),
+    });
+    expect(warnDiagRes).toStrictEqual(
+      captureFailure("REGISTRY_VERSION_UNAVAILABLE", "Unknown template pin."),
+    );
+
+    const found = await registry.resolveTemplateVersion(pin);
+    expect(found.ok).toBe(true);
+    if (!found.ok) return;
+    const emptyAliasRes = await runSessionExtraction(sliceWithBundle, {
+      ...basePorts,
+      resolveTemplateVersion: async () => ({
+        ...found,
+        record: { ...found.record, composedLineagePins: [{ ...pin, importAlias: "" }] },
+      }),
+    });
+    expect(emptyAliasRes).toStrictEqual(
+      captureFailure("INVALID_SCHEMA", "Invalid extraction port result."),
+    );
   });
 });
