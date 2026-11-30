@@ -2114,4 +2114,93 @@ describe("symmetric guards, injected clock, crypto, and D7 privacy", () => {
     );
     },
   );
+
+  it(
+    "enforces symmetric composed pin digest guards and multi-byte template bounds",
+    async () => {
+      const { store, trackDigest } = await openRegistryWithTrack("sentropic.agile-product");
+      let clockIso = NOW;
+      const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => clockIso } };
+      const rolesDoc = makeRolesTemplate();
+      const baseIn = buildUpsertInput(rolesDoc);
+      const R = H2A_ROLES_TEMPLATE_ID;
+    expect(
+      await upsertRoleOntologyGraph(
+        { ...baseIn, composedLineagePins: [...baseIn.composedLineagePins, { ...ARCHI_PIN, importAlias: "extra" }] },
+        opts,
+      ),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_COMPOSE_DIGEST_MISMATCH",
+        "input.composedLineagePins",
+        R,
+        "input.composedLineagePins must match template",
+      ),
+    );
+    expect(
+      await upsertRoleOntologyGraph(
+        { ...baseIn, composedLineagePins: [{ ...ARCHI_PIN, importAlias: "wrong_alias" }] },
+        opts,
+      ),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_COMPOSE_DIGEST_MISMATCH",
+        "input.composedLineagePins[0]",
+        R,
+        "input.composedLineagePins[0] must match pin",
+      ),
+    );
+
+    // Kills C30: duplicate [pinA, pinA] vs [pinA, pinB]
+    const pinB = {
+      importAlias: "archi_alt",
+      lineage: "archi" as const,
+      templateId: "archi",
+      templateVersion: "2.0.0",
+      templateDigestSha256: SKILL_DIGEST,
+    };
+    const twoPinIn = buildUpsertInput(makeRolesTemplate({ composed_lineage_pins: [ARCHI_PIN, pinB] }));
+    expect(
+      await upsertRoleOntologyGraph({ ...twoPinIn, composedLineagePins: [ARCHI_PIN, ARCHI_PIN] }, opts),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_COMPOSE_DIGEST_MISMATCH",
+        "input.composedLineagePins[1]",
+        R,
+        "input.composedLineagePins[1] must match pin",
+      ),
+    );
+
+    // Roles stream forbids Track pin (with or without importAlias — Blocker 2c) and file_projections
+    for (const trackPin of [
+      {
+        importAlias: "track_domain",
+        lineage: "track" as const,
+        templateId: "sentropic.agile-product",
+        templateVersion: "1.0.0",
+        templateDigestSha256: trackDigest,
+      },
+      {
+        lineage: "track" as const,
+        templateId: "sentropic.agile-product",
+        templateVersion: "1.0.0",
+        templateDigestSha256: trackDigest,
+      },
+    ]) {
+      const rolesWithTrack = makeRolesTemplate({ composed_lineage_pins: [ARCHI_PIN, trackPin] });
+      expect(await upsertRoleOntologyGraph(buildUpsertInput(rolesWithTrack), opts)).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_DOMAIN_POLICY_INVALID",
+          "composed_lineage_pins",
+          R,
+          "composed_lineage_pins must omit track pins",
+        ),
+      );
+    }
+    },
+  );
 });
