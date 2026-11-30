@@ -2379,4 +2379,57 @@ describe("SJ-10: the shadow's output in the journal", () => {
     expect(afterProxy.value.annotatedThroughOrdinal).toBe(7);
     expect(afterProxy.value.watermark.cursor).toBe("12");
   });
+
+  it("folds Row 37 Carbon MINOR 1 adapter snapshot and shallowRecord vectors", async () => {
+    const h = makeHarness();
+    const ev = await h.front.recordSessionEvent(speechEnvelope(1, "r37 minor 1"));
+    expect(ev.ok).toBe(true);
+    if (!ev.ok) return;
+    const evId = ev.value.eventRecordId;
+    const baseSlice = makeSlice([evId]);
+    const basePorts: SessionExtractionPorts = {
+      strategy: {
+        backendKind: "light-permanent-llm",
+        adapterId: SHADOW_MODEL,
+        extractSlice: async () => ({ ok: true, value: makeBatch([evId], "minor1-noop") }),
+      },
+      attemptRef: "attempt-sj10",
+      resolveTemplateVersion: async () => ({ ok: false, status: "not-found", diagnostics: [] }),
+      recordExtraction: h.front.recordExtraction,
+    };
+
+    const sparseEndLen = new Proxy([baseSlice.rawEvents[0]], {
+      ownKeys: () => ["1", "length"],
+      getOwnPropertyDescriptor(target, key) {
+        return key === "1"
+          ? Reflect.getOwnPropertyDescriptor(target, "0")
+          : Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    const swappedEndLen = new Proxy([baseSlice.rawEvents[0], baseSlice.rawEvents[0]], {
+      ownKeys: () => ["1", "0", "length"],
+    });
+    const nonEnumElem = Object.defineProperty([...baseSlice.rawEvents], "0", {
+      value: baseSlice.rawEvents[0],
+      enumerable: false,
+    });
+    const subArray = Object.setPrototypeOf([...baseSlice.rawEvents], Object.prototype);
+    const nonPlainSlice = Object.assign(new (class SliceBox {})(), baseSlice);
+    const nonEnumObj = Object.defineProperty({ ...baseSlice }, "tenantId", {
+      value: TENANT_ID,
+      enumerable: false,
+    });
+    const badInput = captureFailure("INVALID_SCHEMA", "Invalid session extraction input.");
+    for (const hostileSlice of [
+      change(baseSlice, "rawEvents", sparseEndLen),
+      change(baseSlice, "rawEvents", swappedEndLen),
+      change(baseSlice, "rawEvents", nonEnumElem),
+      change(baseSlice, "rawEvents", subArray),
+      new Date() as unknown as SessionExtractionSliceInput,
+      nonPlainSlice,
+      nonEnumObj,
+    ]) {
+      expect(await runSessionExtraction(hostileSlice, basePorts)).toStrictEqual(badInput);
+    }
+  });
 });
