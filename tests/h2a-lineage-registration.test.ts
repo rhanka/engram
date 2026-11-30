@@ -2588,4 +2588,124 @@ describe("symmetric guards, injected clock, crypto, and D7 privacy", () => {
 
     },
   );
+
+  it(
+    "refuses Track overrides and harness skill seed negatives",
+    async () => {
+      const { store, trackDigest } = await openRegistryWithTrack("sentropic.agile-product");
+      const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+      const rolesDoc = makeRolesTemplate();
+      const baseIn = buildUpsertInput(rolesDoc);
+      const R = H2A_ROLES_TEMPLATE_ID;
+      const H = H2A_HARNESS_TEMPLATE_ID;
+
+    // Track overrides, .track/ projection refusal, and skill seed negatives (kills C32-C34)
+    const r1 = await upsertRoleOntologyGraph(baseIn, opts);
+    if (r1.status !== "accepted") throw new Error("roles setup failed");
+    const baseH = makeHarnessTemplate(r1.templateDigestSha256, {
+      templateId: "sentropic.agile-product", digest: trackDigest, wbs: "WorkPackage", item: "UserStory",
+    });
+    const nodeInherits = {
+      ...baseH,
+      node_types: {
+        ...(baseH.node_types as Record<string, unknown>),
+        H2aDevScopeBoundary: { definition: "x", id_prefix: "h2a_devscope", inherits: "track_domain:WorkPackage" },
+      },
+    };
+    expect(await upsertRoleOntologyGraph(buildUpsertInput(nodeInherits), opts)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+        "node_types.H2aDevScopeBoundary.inherits",
+        H,
+        "node_types.H2aDevScopeBoundary.inherits must not override external types",
+      ),
+    );
+    const trackSourceRel = {
+      ...baseH,
+      relation_types: {
+        ...(baseH.relation_types as Record<string, unknown>),
+        governsTrackWbsScope: { source_types: ["track_domain:WorkPackage"], target_types: ["H2aDevScopeBoundary"] },
+      },
+    };
+    expect(await upsertRoleOntologyGraph(buildUpsertInput(trackSourceRel), opts)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+        "relation_types.governsTrackWbsScope",
+        H,
+        "relation_types.governsTrackWbsScope must bind read-only Track targets only on allowed harness/scope relations",
+      ),
+    );
+    const trackProj = {
+      ...baseH,
+      file_projections: {
+        bad: {
+          kind: "h2a-harness-overlay", root_dir: ".track", relative_path_template: ".track/x.json",
+          format: "json", include_node_types: ["H2aHarnessOverlayRuleNode"], order_by: ["entity_id"],
+          projected_fields: ["entityId"],
+        },
+      },
+    };
+    expect(await upsertRoleOntologyGraph(buildUpsertInput(trackProj), opts)).toEqual({
+      status: "refused-metamodel-invalid",
+      diagnostics: [
+        metaErr(
+          "MM_OVERLAY_CROSS_LINEAGE_MUTATION_FORBIDDEN",
+          "file_projections.bad.root_dir",
+          H,
+          "h2a-harness-overlay root_dir must not target Track path .track",
+        ),
+        metaErr(
+          "MM_OVERLAY_CROSS_LINEAGE_MUTATION_FORBIDDEN",
+          "file_projections.bad.relative_path_template",
+          H,
+          "h2a harness overlay must never target Track path .track/x.json",
+        ),
+      ],
+    });
+    const seed = makeHarnessSeedGraph("WorkPackage", "UserStory");
+    const patchNode = (id: string, patch: Record<string, unknown>) =>
+      seed.nodes.map((n) => (n.entityId === id ? { ...n, payload: { ...n.payload, ...patch } } : n));
+    const runSeed = (nodes: readonly H2aSeedGraphNode[]) =>
+      upsertRoleOntologyGraph(buildUpsertInput(baseH, { seedGraphNodes: nodes, seedGraphEdges: seed.edges }), opts);
+    expect(await runSeed(patchNode("h2a_skill:harness/track-report", { requiresTrackPin: false }))).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_DOMAIN_POLICY_INVALID",
+        "input.seedGraphNodes[1].payload.requiresTrackPin",
+        H,
+        "input.seedGraphNodes[1].payload.requiresTrackPin must be true on track-report",
+      ),
+    );
+    const badAnchorName = patchNode("h2a_skill:track/present-decision", { skillNamespaceId: "unknown-track-skill" });
+    expect(await runSeed(badAnchorName)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_ATTR_INVALID_DECLARATION",
+        "input.seedGraphNodes[3].payload.skillNamespaceId",
+        H,
+        "input.seedGraphNodes[3].payload.skillNamespaceId must be a Track anchor",
+      ),
+    );
+    expect(await runSeed(patchNode("h2a_skill:track/present-decision", { requiresTrackPin: false }))).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_ATTR_INVALID_DECLARATION",
+        "input.seedGraphNodes[3].payload.requiresTrackPin",
+        H,
+        "input.seedGraphNodes[3].payload.requiresTrackPin must be true",
+      ),
+    );
+    for (const [patch, field, expectedMsg] of [
+      [{ skillNamespaceId: "   " }, "skillNamespaceId", "be non-empty string"],
+      [{ packageOwner: "@sentropic/other" }, "packageOwner", "be @sentropic/h2a or @sentropic/track"],
+      [{ requiresTrackPin: "false" }, "requiresTrackPin", "be a boolean"],
+    ] as const) {
+      const path = `input.seedGraphNodes[0].payload.${field}`;
+      expect(await runSeed(patchNode("h2a_skill:harness/plan", patch))).toEqual(
+        refused("refused-metamodel-invalid", "MM_ATTR_INVALID_DECLARATION", path, H, `${path} must ${expectedMsg}`),
+      );
+    }
+  });
 });
