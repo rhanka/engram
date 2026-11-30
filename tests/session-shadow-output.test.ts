@@ -1758,4 +1758,142 @@ describe("SJ-10: the shadow's output in the journal", () => {
     expect(minKeyRes.ok).toBe(true);
     expect(Object.isFrozen(minKeyRes)).toBe(true);
   });
+
+  it("enforces recordAuthoredViewItem tier 3, D6 sourceSessionId disclosure, and conflict guards", async () => {
+    const h = makeHarness();
+    const ev = await h.front.recordSessionEvent(speechEnvelope(1, "item tier and d6"));
+    expect(ev.ok).toBe(true);
+    if (!ev.ok) return;
+    const evId = ev.value.eventRecordId;
+    h.seedForeignEvent("raw_foreign_tenant", OTHER_TENANT, WORKSPACE_ID, OTHER_SESSION);
+    h.seedForeignEvent("raw_foreign_ws", TENANT_ID, "workspace-foreign", OTHER_SESSION);
+
+    const tier3Res = await h.engine.recordAuthoredViewItem({
+      key: makeKey(),
+      tier: 3,
+      entry: {
+        ref: "track:shadow:1",
+        text: "tier three track claim",
+        authoredBy: "shadow",
+        authorModelRef: SHADOW_MODEL,
+        sourceEventRecordIds: [evId],
+      },
+    });
+    expect(tier3Res.ok).toBe(true);
+    expect(Object.isFrozen(tier3Res)).toBe(true);
+    if (!tier3Res.ok) return;
+    expect(Object.isFrozen(tier3Res.value)).toBe(true);
+    const tier3View = h.engine.evaluateView(makeKey());
+    expect(tier3View?.tierByRef?.get("track:shadow:1")).toBe(3);
+    expect(tier3View?.items.find((i) => i.ref === "track:shadow:1")?.slice).toBe("track");
+
+    const ownSourceRes = await h.engine.recordAuthoredViewItem({
+      key: makeKey(),
+      tier: 5,
+      entry: {
+        ref: "disc:own",
+        text: "own session text",
+        authoredBy: "shadow",
+        authorModelRef: SHADOW_MODEL,
+        sourceEventRecordIds: [evId],
+      },
+    });
+    const peerSourceRes = await h.engine.recordAuthoredViewItem({
+      key: makeKey(),
+      tier: 5,
+      entry: {
+        ref: "disc:peer",
+        text: "peer session text",
+        authoredBy: "shadow",
+        authorModelRef: SHADOW_MODEL,
+        sourceEventRecordIds: [evId],
+      },
+      sourceSessionId: OTHER_SESSION,
+    });
+    const unknownSourceRes = await h.engine.recordAuthoredViewItem({
+      key: makeKey(),
+      tier: 5,
+      entry: {
+        ref: "disc:unknown",
+        text: "unknown label session text",
+        authoredBy: "shadow",
+        authorModelRef: SHADOW_MODEL,
+        sourceEventRecordIds: [evId],
+      },
+      sourceSessionId: "unknown",
+    });
+    expect(ownSourceRes.ok && peerSourceRes.ok && unknownSourceRes.ok).toBe(true);
+    const peerCommit = h.commits.find(
+      (c) => c.kind === "event" && c.idempotencyKey.includes(":disc:peer:"),
+    );
+    expect(peerCommit?.kind === "event" ? peerCommit.event.sessionRef : "").toBe(OTHER_SESSION);
+    const evDisc = await h.front.recordSessionEvent(speechEnvelope(2, "check d6", { reset: "restart" }));
+    expect(evDisc.ok).toBe(true);
+    if (!evDisc.ok) return;
+    const discByRef = Object.fromEntries(
+      (evDisc.value.contextDelivery?.items ?? []).map((i) => [i.ref, i.disclosure]),
+    );
+    expect(discByRef).toStrictEqual({
+      "track:shadow:1": "text",
+      "disc:own": "text",
+      "disc:peer": "reference",
+      "disc:unknown": "reference",
+    });
+
+    expect(
+      await h.engine.recordAuthoredViewItem({
+        key: makeKey(),
+        tier: 5,
+        entry: {
+          ref: "shadow:missing",
+          text: "missing cite",
+          authoredBy: "shadow",
+          authorModelRef: SHADOW_MODEL,
+          sourceEventRecordIds: ["raw_absent"],
+        },
+      }),
+    ).toStrictEqual(captureFailure("NOT_FOUND", "Cited session event not found."));
+    for (const [ref, foreignId] of [
+      ["shadow:foreign-tenant", "raw_foreign_tenant"],
+      ["shadow:foreign-ws", "raw_foreign_ws"],
+    ] as const) {
+      expect(
+        await h.engine.recordAuthoredViewItem({
+          key: makeKey(),
+          tier: 5,
+          entry: {
+            ref,
+            text: "foreign cite",
+            authoredBy: "shadow",
+            authorModelRef: SHADOW_MODEL,
+            sourceEventRecordIds: [foreignId],
+          },
+        }),
+      ).toStrictEqual(captureFailure("UNAUTHORIZED", "Cited session event is outside the authorized scope."));
+    }
+
+    const dupEntry = {
+      ref: "shadow:dup",
+      text: "first claim",
+      authoredBy: "shadow" as const,
+      authorModelRef: SHADOW_MODEL,
+      sourceEventRecordIds: [evId],
+    };
+    expect((await h.engine.recordAuthoredViewItem({ key: makeKey(), tier: 5, entry: dupEntry })).ok).toBe(true);
+    expect(
+      await h.engine.recordAuthoredViewItem({ key: makeKey(), tier: 5, entry: dupEntry }),
+    ).toStrictEqual(captureFailure("DIGEST_CONFLICT", "View item ref already exists."));
+
+    await h.engine.noteViewItem(makeKey(), 5, {
+      ref: "replaced:ref",
+      text: "old",
+      replacedAtCursor: "1",
+    });
+    const reused = await h.engine.recordAuthoredViewItem({
+      key: makeKey(),
+      tier: 5,
+      entry: { ref: "replaced:ref", text: "new", authoredBy: "code", sourceEventRecordIds: [] },
+    });
+    expect(reused.ok).toBe(true);
+  });
 });
