@@ -22,6 +22,8 @@ import {
   type ExtractionBackendKind,
   type OntologyTemplateEnvelopeRef,
   type Result,
+  type SessionContextAmendmentV1,
+  type SessionContextGateVerdictV1,
   type SessionExtractionProposalBatch,
   type SessionExtractionReceipt,
 } from "./session-front-contracts.js";
@@ -148,12 +150,28 @@ export interface SessionExtractionStrategyPort {
   extractSlice(input: SessionExtractionSliceInput): Promise<Result<SessionExtractionProposalBatch>>;
 }
 
+export const SESSION_SHADOW_MODES = ["llm", "heuristic", "finetuned", "rl", "off"] as const;
+export type SessionShadowModeV1 = (typeof SESSION_SHADOW_MODES)[number];
+
+export interface SessionExtractionAmendmentDispatch {
+  readonly tenantId: string;
+  readonly workspaceId: string;
+  readonly derivedWorktreeId: string;
+  readonly sessionPseudoId: string;
+  readonly amendments: readonly SessionContextAmendmentV1[];
+  readonly sourceEventRecordIds: readonly string[];
+}
+
 export interface SessionExtractionPorts {
   readonly strategy: SessionExtractionStrategyPort;
   /** PreparedRouteAttempt.attemptRef from the mesh host. */
   readonly attemptRef: string;
   readonly resolveTemplateVersion: LineageRegistryStore["resolveTemplateVersion"];
   readonly recordExtraction: EngramSessionIngestFrontPort["recordExtraction"];
+  readonly shadowMode?: SessionShadowModeV1;
+  readonly applyContextAmendments?: (
+    input: SessionExtractionAmendmentDispatch,
+  ) => Promise<Result<readonly SessionContextGateVerdictV1[]>>;
 }
 
 declare const admitted: unique symbol;
@@ -169,7 +187,7 @@ function requireValue(condition: unknown): asserts condition {
 }
 
 /** Detach each data descriptor once, even when two parts of the input share the same object. */
-function snapshot(raw: unknown, seen = new WeakMap<object, object | null>()): unknown {
+export function snapshot(raw: unknown, seen = new WeakMap<object, object | null>()): unknown {
   if (raw === null || typeof raw !== "object") return raw;
   if (seen.has(raw)) {
     const prior = seen.get(raw);
@@ -741,6 +759,18 @@ function admitBatch(
     ok: true,
     value: batch as CheckedBatch,
   };
+}
+
+const MODEL_REF_RE =
+  /^[^\s:\x00-\x1f\x7f][^:\x00-\x1f\x7f]*:[^\s:\x00-\x1f\x7f][^\x00-\x1f\x7f]*$/;
+
+export function isValidModelRef(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value === value.trim() &&
+    Buffer.byteLength(value, "utf8") <= 256 &&
+    MODEL_REF_RE.test(value)
+  );
 }
 
 function checkReceipt(
