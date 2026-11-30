@@ -117,15 +117,21 @@ function change<T>(fixture: T, path: string, value: unknown): T {
 function makeSingleReadProxy<T extends object>(value: T): {
   readonly proxy: T;
   readonly reads: PropertyKey[];
+  readonly ownKeysCalls: () => number;
 } {
   const reads: PropertyKey[] = [];
+  let ownKeysCount = 0;
   const proxy = new Proxy(value, {
+    ownKeys(target) {
+      ownKeysCount += 1;
+      return Reflect.ownKeys(target);
+    },
     getOwnPropertyDescriptor(target, key) {
       reads.push(key);
       return Reflect.getOwnPropertyDescriptor(target, key);
     },
   });
-  return { proxy, reads };
+  return { proxy, reads, ownKeysCalls: () => ownKeysCount };
 }
 
 function makeRevokedProxy(): unknown {
@@ -457,9 +463,12 @@ describe("SJ-10: the shadow's output in the journal", () => {
       authorModelRef: SHADOW_MODEL,
       sourceEventRecordIds: [evId],
     };
-    const { proxy: selProxy, reads: selReads } = makeSingleReadProxy(validSelector);
+    const { proxy: selProxy, reads: selReads, ownKeysCalls: selOwnKeys } = makeSingleReadProxy(
+      validSelector,
+    );
     const admitted = admitShadowSelector(selProxy, { existingEventRecordIds: [evId] });
     expect(admitted).toStrictEqual({ ok: true, value: validSelector });
+    expect(selOwnKeys()).toBe(1);
     expect(selReads).toStrictEqual(["selectorId", "match", "by", "authorModelRef", "sourceEventRecordIds"]);
     if (!admitted.ok) return;
     expect(Object.isFrozen(admitted)).toBe(true);
@@ -1757,7 +1766,10 @@ describe("SJ-10: the shadow's output in the journal", () => {
         await h.engine.recordAuthoredViewItem({ key: badKey as never, tier: 5, entry: codeItem }),
       ).toStrictEqual(badItemErr);
     }
-    expect(await h.engine.recordAuthoredViewItem(makeRevokedProxy() as never)).toStrictEqual(badItemErr);
+    const invalidItemRes = await h.engine.recordAuthoredViewItem(makeRevokedProxy() as never);
+    expect(invalidItemRes).toStrictEqual(badItemErr);
+    expect(Object.isFrozen(invalidItemRes)).toBe(true);
+    if (!invalidItemRes.ok) expect(Object.isFrozen(invalidItemRes.error)).toBe(true);
     const minKeyRes = await h.engine.recordAuthoredViewItem({
       key: { tenantId: "t", workspaceId: "w", derivedWorktreeId: WORKTREE_ID, roleRef: "r", sessionId: "s" },
       tier: 5,
@@ -1848,36 +1860,40 @@ describe("SJ-10: the shadow's output in the journal", () => {
       "disc:unknown": "reference",
     });
 
-    expect(
-      await h.engine.recordAuthoredViewItem({
-        key: makeKey(),
-        tier: 5,
-        entry: {
-          ref: "shadow:missing",
-          text: "missing cite",
-          authoredBy: "shadow",
-          authorModelRef: SHADOW_MODEL,
-          sourceEventRecordIds: ["raw_absent"],
-        },
-      }),
-    ).toStrictEqual(captureFailure("NOT_FOUND", "Cited session event not found."));
+    const missingRes = await h.engine.recordAuthoredViewItem({
+      key: makeKey(),
+      tier: 5,
+      entry: {
+        ref: "shadow:missing",
+        text: "missing cite",
+        authoredBy: "shadow",
+        authorModelRef: SHADOW_MODEL,
+        sourceEventRecordIds: ["raw_absent"],
+      },
+    });
+    expect(missingRes).toStrictEqual(captureFailure("NOT_FOUND", "Cited session event not found."));
+    expect(Object.isFrozen(missingRes)).toBe(true);
+    if (!missingRes.ok) expect(Object.isFrozen(missingRes.error)).toBe(true);
     for (const [ref, foreignId] of [
       ["shadow:foreign-tenant", "raw_foreign_tenant"],
       ["shadow:foreign-ws", "raw_foreign_ws"],
     ] as const) {
-      expect(
-        await h.engine.recordAuthoredViewItem({
-          key: makeKey(),
-          tier: 5,
-          entry: {
-            ref,
-            text: "foreign cite",
-            authoredBy: "shadow",
-            authorModelRef: SHADOW_MODEL,
-            sourceEventRecordIds: [foreignId],
-          },
-        }),
-      ).toStrictEqual(captureFailure("UNAUTHORIZED", "Cited session event is outside the authorized scope."));
+      const foreignRes = await h.engine.recordAuthoredViewItem({
+        key: makeKey(),
+        tier: 5,
+        entry: {
+          ref,
+          text: "foreign cite",
+          authoredBy: "shadow",
+          authorModelRef: SHADOW_MODEL,
+          sourceEventRecordIds: [foreignId],
+        },
+      });
+      expect(foreignRes).toStrictEqual(
+        captureFailure("UNAUTHORIZED", "Cited session event is outside the authorized scope."),
+      );
+      expect(Object.isFrozen(foreignRes)).toBe(true);
+      if (!foreignRes.ok) expect(Object.isFrozen(foreignRes.error)).toBe(true);
     }
 
     const dupEntry = {
@@ -1888,9 +1904,10 @@ describe("SJ-10: the shadow's output in the journal", () => {
       sourceEventRecordIds: [evId],
     };
     expect((await h.engine.recordAuthoredViewItem({ key: makeKey(), tier: 5, entry: dupEntry })).ok).toBe(true);
-    expect(
-      await h.engine.recordAuthoredViewItem({ key: makeKey(), tier: 5, entry: dupEntry }),
-    ).toStrictEqual(captureFailure("DIGEST_CONFLICT", "View item ref already exists."));
+    const dupRes = await h.engine.recordAuthoredViewItem({ key: makeKey(), tier: 5, entry: dupEntry });
+    expect(dupRes).toStrictEqual(captureFailure("DIGEST_CONFLICT", "View item ref already exists."));
+    expect(Object.isFrozen(dupRes)).toBe(true);
+    if (!dupRes.ok) expect(Object.isFrozen(dupRes.error)).toBe(true);
 
     await h.engine.noteViewItem(makeKey(), 5, {
       ref: "replaced:ref",
@@ -1972,7 +1989,10 @@ describe("SJ-10: the shadow's output in the journal", () => {
       },
       { key: makeKey(), amendments: [], refScopes: { "src/a.ts": { ...validRefScope, extra: 1 } } },
     ]) {
-      expect(await h.engine.applyContextAmendments(badInput as never)).toStrictEqual(badAmendErr);
+      const badRes = await h.engine.applyContextAmendments(badInput as never);
+      expect(badRes).toStrictEqual(badAmendErr);
+      expect(Object.isFrozen(badRes)).toBe(true);
+      if (!badRes.ok) expect(Object.isFrozen(badRes.error)).toBe(true);
     }
 
     for (const form of FOUR_FORMS) {
@@ -2195,6 +2215,8 @@ describe("SJ-10: the shadow's output in the journal", () => {
         expect(itemRes.ok, `item:${label}`).toBe(true);
       } else {
         expect(itemRes, `item:${label}`).toStrictEqual(unauthorized);
+        expect(Object.isFrozen(itemRes), `item-frozen:${label}`).toBe(true);
+        if (!itemRes.ok) expect(Object.isFrozen(itemRes.error), `item-err-frozen:${label}`).toBe(true);
       }
       const match = { kind: "text" as const, text: `amend ${label}` };
       const selectorId = deriveSessionContextSelectorId(match);
@@ -2362,6 +2384,54 @@ describe("SJ-10: the shadow's output in the journal", () => {
     expect(okPair.cursor).toBe("3");
   });
 
+  it("freezes store-returned refusal envelopes in recordAuthoredViewItem and applyContextAmendments", async () => {
+    const busyError = captureFailure("STORE_UNAVAILABLE", "Store busy.", true);
+    const busyEngine = createSessionContextEngineV1({
+      store: {
+        async transact() {
+          return {
+            ok: false,
+            error: { operation: "capture", code: "STORE_UNAVAILABLE", message: "Store busy.", retryable: true },
+          };
+        },
+      },
+      actorRef: ACTOR_ID,
+      cloneId: CLONE_ID,
+      now: () => FIXED_NOW,
+    });
+    const busyItem = await busyEngine.recordAuthoredViewItem({
+      key: makeKey(),
+      tier: 5,
+      entry: {
+        ref: "busy:item",
+        text: "store busy",
+        authoredBy: "shadow",
+        authorModelRef: SHADOW_MODEL,
+        sourceEventRecordIds: ["raw_busy_1"],
+      },
+    });
+    expect(busyItem).toStrictEqual(busyError);
+    expect(Object.isFrozen(busyItem)).toBe(true);
+    if (!busyItem.ok) expect(Object.isFrozen(busyItem.error)).toBe(true);
+
+    const busyAmend = await busyEngine.applyContextAmendments({
+      key: makeKey(),
+      amendments: [
+        {
+          op: "keep",
+          by: "shadow",
+          authorModelRef: SHADOW_MODEL,
+          sourceEventRecordIds: ["raw_busy_1"],
+          basedOnVersion: 1,
+          match: { kind: "text", text: "busy amend" },
+        },
+      ],
+    });
+    expect(busyAmend).toStrictEqual(busyError);
+    expect(Object.isFrozen(busyAmend)).toBe(true);
+    if (!busyAmend.ok) expect(Object.isFrozen(busyAmend.error)).toBe(true);
+  });
+
   it("enforces shadowMode active modes and noteShadowAnnotated Lot 0.3 entry boundaries", async () => {
     const scope = {
       tenantId: TENANT_ID,
@@ -2427,8 +2497,9 @@ describe("SJ-10: the shadow's output in the journal", () => {
     expect(Object.hasOwn(cleanReq.value, "annotatedThroughOrdinal")).toBe(false);
     expect(cleanReq.value.watermark.cursor).toBe("1");
 
-    const { proxy: scopeProxy, reads } = makeSingleReadProxy(scope);
+    const { proxy: scopeProxy, reads, ownKeysCalls } = makeSingleReadProxy(scope);
     hBad.engine.noteShadowAnnotated(scopeProxy, 7, "12");
+    expect(ownKeysCalls()).toBe(1);
     expect(reads).toStrictEqual(["tenantId", "workspaceId", "derivedWorktreeId", "sessionId"]);
     const afterProxy = await hBad.engine.requestContext(makeKey(), { reset: "clear" });
     expect(afterProxy.ok).toBe(true);
