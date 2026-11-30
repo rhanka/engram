@@ -1686,3 +1686,97 @@ async function finalizeUpsertReceipt(
     warnings,
   });
 }
+
+/**
+ * Sole-author `lineage: "h2a"` template registration gate (`S4 §1.5`, `§5.1 Lot 4-E1`).
+ * Reads input and options once, checks closed schemas, verifies Ed25519 mandate and sole authorship,
+ * validates Track pins, external anchors, skill DAG acyclicity, subagents, capabilities, D7 privacy,
+ * and `archi@1` byte-identity before and after persisting to the lineage registry. Never throws or rejects.
+ */
+export async function upsertRoleOntologyGraph(
+  rawInput: unknown,
+  rawOptions: unknown,
+): Promise<UpsertH2aOntologyGraphResult> {
+  const input = admitUpsertInput(rawInput);
+  if (!input.ok) return refuseUpsert(input.diagnostics);
+  const opts = admitUpsertOptions(rawOptions);
+  if (!opts.ok) return refuseUpsert(opts.diagnostics);
+  const auth = verifySoleAuthorAndMandate(input.value, opts.value);
+  if (!auth.ok) return refuseUpsert(auth.diagnostics);
+  const templateDoc = admitTemplateBinding(input.value);
+  if (!templateDoc.ok) return refuseUpsert(templateDoc.diagnostics);
+  const seed = validateSeedGraph(templateDoc.value, input.value, opts.value.privacy);
+  if (!seed.ok) return refuseUpsert(seed.diagnostics);
+  return executeUpsert(input.value, opts.value, auth.value, templateDoc.value, seed.value);
+}
+
+/**
+ * Compile-time proof that nothing past an entry accepts an unbranded or wrong-brand value.
+ * Never called at runtime; every `@ts-expect-error` directive is verified by TypeScript and by negative control.
+ */
+function brandsAreRequired(
+  raw: {
+    readonly binding: H2aSubagentBindingInput;
+    readonly parent: H2aParentActorInput;
+    readonly actor: H2aActorCapabilityInput;
+    readonly reqCaps: readonly string[];
+    readonly registry: CapturedRegistry;
+    readonly input: UpsertH2aOntologyGraphInput;
+    readonly options: Omit<AdmittedUpsertOptions, typeof H2A_ADMITTED>;
+    readonly auth: { readonly signerIds: readonly string[] };
+    readonly templateDoc: Omit<AdmittedTemplateDoc, typeof H2A_ADMITTED>;
+    readonly seed: Omit<AdmittedSeedGraph, typeof H2A_ADMITTED>;
+    readonly parsed: { readonly id: string; readonly parentInstance: string; readonly name: string };
+  },
+  admitted: {
+    readonly binding: AdmittedSubagentBinding;
+    readonly parent: AdmittedParentActor;
+    readonly actor: AdmittedActorCap;
+    readonly reqCaps: AdmittedReqCaps;
+    readonly archiReader: CapturedArchiReader;
+    readonly input: AdmittedUpsertInput;
+    readonly options: AdmittedUpsertOptions;
+    readonly auth: VerifiedMandateAuth;
+    readonly templateDoc: AdmittedTemplateDoc;
+    readonly seed: AdmittedSeedGraph;
+  },
+): void {
+  // @ts-expect-error unbranded binding cannot enter computeSubagentInheritance
+  computeSubagentInheritance(raw.binding, admitted.parent);
+  // @ts-expect-error unbranded parent cannot enter computeSubagentInheritance
+  computeSubagentInheritance(admitted.binding, raw.parent);
+  // @ts-expect-error wrong brand cannot substitute for binding
+  computeSubagentInheritance(admitted.parent, admitted.parent);
+  // @ts-expect-error unbranded actor cannot enter computeActorCapabilities
+  computeActorCapabilities(raw.actor, admitted.reqCaps);
+  // @ts-expect-error unbranded required capabilities cannot enter computeActorCapabilities
+  computeActorCapabilities(admitted.actor, raw.reqCaps);
+  // @ts-expect-error unbranded registry cannot enter checkArchiWithReader
+  void checkArchiWithReader(raw.registry);
+  // @ts-expect-error unbranded input cannot enter verifySoleAuthorAndMandate
+  verifySoleAuthorAndMandate(raw.input, admitted.options);
+  // @ts-expect-error unbranded options cannot enter verifySoleAuthorAndMandate
+  verifySoleAuthorAndMandate(admitted.input, raw.options);
+  // @ts-expect-error unbranded input cannot enter admitTemplateBinding
+  admitTemplateBinding(raw.input);
+  // @ts-expect-error wrong brand cannot enter admitTemplateBinding
+  admitTemplateBinding(admitted.seed);
+  // @ts-expect-error unbranded template doc cannot enter validateSeedGraph
+  validateSeedGraph(raw.templateDoc, admitted.input, undefined);
+  // @ts-expect-error unbranded input cannot enter validateSeedGraph
+  validateSeedGraph(admitted.templateDoc, raw.input, undefined);
+  // @ts-expect-error unbranded input cannot enter executeUpsert
+  void executeUpsert(raw.input, admitted.options, admitted.auth, admitted.templateDoc, admitted.seed);
+  // @ts-expect-error unbranded options cannot enter executeUpsert
+  void executeUpsert(admitted.input, raw.options, admitted.auth, admitted.templateDoc, admitted.seed);
+  // @ts-expect-error unbranded auth cannot enter executeUpsert
+  void executeUpsert(admitted.input, admitted.options, raw.auth, admitted.templateDoc, admitted.seed);
+  // @ts-expect-error unbranded template doc cannot enter executeUpsert
+  void executeUpsert(admitted.input, admitted.options, admitted.auth, raw.templateDoc, admitted.seed);
+  // @ts-expect-error unbranded seed graph cannot enter executeUpsert
+  void executeUpsert(admitted.input, admitted.options, admitted.auth, admitted.templateDoc, raw.seed);
+  // @ts-expect-error forged parsed subagent cannot claim ParsedSubagent brand
+  const forged: ParsedSubagent = raw.parsed;
+  void [forged, admitted.archiReader];
+}
+void brandsAreRequired;
