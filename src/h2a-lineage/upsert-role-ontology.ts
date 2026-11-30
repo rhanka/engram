@@ -660,3 +660,71 @@ type AdmittedTemplateDoc = Admitted<
 >;
 
 const FORBIDDEN_OVERRIDE_KEYS = new Set(["extends", "inherits", "override_node_types", "external_overrides"]);
+
+function validateRelationComposition(
+  doc: Readonly<Record<string, JsonValue>>,
+  subject: string,
+  trackAliases: ReadonlySet<string>,
+  archiAliases: ReadonlySet<string>,
+  trackRelations: Set<string>,
+): void {
+  const parseExtRef = (ep: unknown): readonly [string, string] | null => {
+    if (typeof ep !== "string") return null;
+    const colon = ep.indexOf(":");
+    return colon > 0 ? [ep.slice(0, colon), ep.slice(colon + 1)] : null;
+  };
+  const isTrackRef = (ep: unknown): boolean => {
+    const parsed = parseExtRef(ep);
+    return parsed !== null && trackAliases.has(parsed[0]);
+  };
+  const archiTarget = (ep: unknown): string | null => {
+    const parsed = parseExtRef(ep);
+    return parsed !== null && archiAliases.has(parsed[0]) ? parsed[1] : null;
+  };
+  const rels = doc.relation_types;
+  if (rels && typeof rels === "object" && !Array.isArray(rels)) {
+    for (const [relId, rawRel] of Object.entries(rels)) {
+      if (!rawRel || typeof rawRel !== "object" || Array.isArray(rawRel)) continue;
+      const r = rawRel as Record<string, unknown>;
+      const srcs = Array.isArray(r.source_types) ? r.source_types : [];
+      const tgts = Array.isArray(r.target_types) ? r.target_types : [];
+      if (srcs.some((ep) => archiTarget(ep) !== null)) {
+        refuse<MetamodelDiagnosticCode>(
+          "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+          `relation_types.${relId}`,
+          "not attach outgoing relations from archi@1",
+        );
+      }
+      if (
+        tgts.some((ep) => {
+          const targetKind = archiTarget(ep);
+          return targetKind !== null && !(H2A_ARCHI_ALLOWED_TARGETS as readonly string[]).includes(targetKind);
+        })
+      ) {
+        refuse<MetamodelDiagnosticCode>(
+          "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+          `relation_types.${relId}`,
+          "reference archi@1 only via actor, artifact, runtime, or repo",
+        );
+      }
+      if (srcs.some(isTrackRef) || tgts.some(isTrackRef)) {
+        trackRelations.add(relId);
+        const allowed = (H2A_TRACK_ALLOWED_RELATIONS as readonly string[]).includes(relId);
+        const needSrc = relId === "projectsTrackDecisionOrReport" ? "H2aHarnessSkillGraph" : "H2aDevScopeBoundary";
+        if (
+          !allowed ||
+          srcs.length === 0 ||
+          !srcs.every((s) => s === needSrc) ||
+          tgts.length === 0 ||
+          !tgts.every(isTrackRef)
+        ) {
+          refuse<MetamodelDiagnosticCode>(
+            "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+            `relation_types.${relId}`,
+            "bind read-only Track targets only on allowed harness/scope relations",
+          );
+        }
+      }
+    }
+  }
+}
