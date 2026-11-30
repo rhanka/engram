@@ -234,4 +234,102 @@ describe("h2a lineage contracts and authority matrix", () => {
       "H2A_SUBAGENT_SCOPES_EXCEED_PARENT",
     ]);
   });
+
+  it("parses single, nested, astral, and MAX_TEXT subagent addresses and refuses forbidden forms", () => {
+    expect(parseSubagentAddress("h2a:agent-1~worker")).toEqual({
+      ok: true,
+      id: "h2a:agent-1~worker",
+      parentInstance: "h2a:agent-1",
+      name: "worker",
+      inheritedRole: "AGENTS",
+    });
+    expect(parseSubagentAddress("a~b~c")).toEqual({
+      ok: true,
+      id: "a~b~c",
+      parentInstance: "a~b",
+      name: "c",
+      inheritedRole: "AGENTS",
+    });
+    expect(parseSubagentAddress("h2a:p\uD83D\uDE80~leaf\uD83D\uDE80")).toEqual({
+      ok: true,
+      id: "h2a:p\uD83D\uDE80~leaf\uD83D\uDE80",
+      parentInstance: "h2a:p\uD83D\uDE80",
+      name: "leaf\uD83D\uDE80",
+      inheritedRole: "AGENTS",
+    });
+    const maxParent = "a".repeat(65_531);
+    expect(parseSubagentAddress(`${maxParent}~leaf`)).toEqual({
+      ok: true,
+      id: `${maxParent}~leaf`,
+      parentInstance: maxParent,
+      name: "leaf",
+      inheritedRole: "AGENTS",
+    });
+    expect(parseSubagentAddress(`${"a".repeat(65_532)}~leaf`)).toEqual(
+      guardRefused("H2A_SUBAGENT_INVALID_ADDRESS", "address", "address must be a well-formed subagent address"),
+    );
+    const reMsg = "address must match <parent>~<leaf> via lastIndexOf('~')";
+    for (const bad of ["no-tilde", "~leaf", "parent~", "~", "parent~~"]) {
+      expect(parseSubagentAddress(bad)).toEqual(guardRefused("H2A_SUBAGENT_INVALID_ADDRESS", "address", reMsg));
+    }
+    for (const ch of ["/", "\\", "<", ">", '"', "|", "?", "*"]) {
+      expect(parseSubagentAddress(`a${ch}b~c`)).toEqual(guardRefused("H2A_SUBAGENT_INVALID_ADDRESS", "address", reMsg));
+      expect(parseSubagentAddress(`a~b${ch}c`)).toEqual(guardRefused("H2A_SUBAGENT_INVALID_ADDRESS", "address", reMsg));
+    }
+    const blankMsg = "address must carry non-empty parent and leaf segments";
+    for (const blank of [" ~leaf", "p~ "]) {
+      expect(parseSubagentAddress(blank)).toEqual(guardRefused("H2A_SUBAGENT_INVALID_ADDRESS", "address", blankMsg));
+    }
+    for (const nonStr of [null, undefined]) {
+      expect(parseSubagentAddress(nonStr)).toEqual(
+        guardRefused("H2A_SUBAGENT_INVALID_ADDRESS", "address", "address must be a string"),
+      );
+    }
+  });
+
+  it("enforces AGENTS-only parent role, sorting/dedup, and parent capability and scope ceilings", () => {
+    const parent = {
+      instanceKey: "h2a:root~sub",
+      role: "AGENTS" as const,
+      capabilities: ["test:run", "repo:read", "test:run"],
+      declaredCapabilities: ["engram:register-template:h2a", "admin:all", "admin:all"],
+      scopes: ["scope:ws", "scope:sub", "scope:ws"],
+    };
+    expect(
+      resolveSubagentRoleInheritance(
+        {
+          id: "h2a:root~sub~leaf",
+          parentInstance: "h2a:root~sub",
+          name: "leaf",
+          capabilities: ["test:run", "repo:read", "test:run"],
+          scopes: ["scope:ws", "scope:sub", "scope:sub"],
+          createdAt: NOW,
+        },
+        parent,
+      ),
+    ).toEqual({
+      ok: true,
+      id: "h2a:root~sub~leaf",
+      parentInstance: "h2a:root~sub",
+      name: "leaf",
+      effectiveRole: "AGENTS",
+      effectiveCapabilities: ["repo:read", "test:run"],
+      effectiveScopes: ["scope:sub", "scope:ws"],
+      ignoredDeclaredCapabilities: ["admin:all", "engram:register-template:h2a"],
+    });
+    for (const nonAgentsRole of ["PRINCIPAL", "EXECUTIF", "CONDUCTOR", "CONTROL", "MANDATAIRE"] as const) {
+      expect(
+        resolveSubagentRoleInheritance(
+          { id: "h2a:root~sub~leaf", parentInstance: "h2a:root~sub", name: "leaf", createdAt: NOW },
+          { ...parent, role: nonAgentsRole },
+        ),
+      ).toEqual(
+        guardRefused(
+          "H2A_SUBAGENT_PARENT_NOT_AGENTS",
+          "parent.role",
+          "parent.role must be AGENTS (only AGENTS spawn subagents)",
+        ),
+      );
+    }
+  });
 });
