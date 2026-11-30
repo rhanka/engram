@@ -1173,4 +1173,122 @@ describe("SJ-10: the shadow's output in the journal", () => {
     expect(stepQuiet.value.contextDelivery?.items).toStrictEqual([]);
     expect(stepQuiet.value.contextDelivery?.byteLength).toBe(0);
   });
+
+  it(
+    "handles symmetric disagreement order, agreement, same-author claims, " +
+      "and requestContext diff re-delivery",
+    async () => {
+      const h = makeHarness();
+      const ev = await h.front.recordSessionEvent(speechEnvelope(1, "check symmetry"));
+      expect(ev.ok).toBe(true);
+      if (!ev.ok) return;
+      const evId = ev.value.eventRecordId;
+
+      const sFirst = await h.engine.recordAuthoredViewItem({
+        key: makeKey(),
+        tier: 5,
+        entry: {
+          ref: "sym:shadow",
+          text: "tests failed",
+          slice: "memory",
+          authoredBy: "shadow",
+          authorModelRef: SHADOW_MODEL,
+          sourceEventRecordIds: [evId],
+          subject: "subgoal:sym",
+        },
+      });
+      expect(sFirst.ok).toBe(true);
+      const reqBefore = await h.engine.requestContext(makeKey(), { reset: "restart" });
+      expect(reqBefore.ok).toBe(true);
+      if (!reqBefore.ok) return;
+      expect(
+        reqBefore.value.items.map((i) => ({ ref: i.ref, disagreed: i.disagreement === true })),
+      ).toStrictEqual([{ ref: "sym:shadow", disagreed: false }]);
+
+      const mSecond = await h.engine.recordAuthoredViewItem({
+        key: makeKey(),
+        tier: 5,
+        entry: {
+          ref: "sym:main",
+          text: "tests passed",
+          slice: "memory",
+          authoredBy: "main_model",
+          authorModelRef: MAIN_MODEL,
+          sourceEventRecordIds: [evId],
+          subject: "subgoal:sym",
+        },
+      });
+      expect(mSecond.ok).toBe(true);
+      if (!mSecond.ok) return;
+      expect(mSecond.value.disagreement).toBe(true);
+
+      const reqDiff = await h.engine.requestContext(makeKey(), { held: reqBefore.value.watermark });
+      expect(reqDiff.ok).toBe(true);
+      if (!reqDiff.ok) return;
+      expect(reqDiff.value.mode).toBe("diff");
+      expect(
+        reqDiff.value.items.map((i) => ({ ref: i.ref, authoredBy: i.authoredBy, d: i.disagreement })),
+      ).toStrictEqual([
+        { ref: "sym:shadow", authoredBy: "shadow", d: true },
+        { ref: "sym:main", authoredBy: "main_model", d: true },
+      ]);
+
+      const agreeMain = await h.engine.recordAuthoredViewItem({
+        key: makeKey(),
+        tier: 5,
+        entry: {
+          ref: "agree:main",
+          text: "lint clean",
+          authoredBy: "main_model",
+          authorModelRef: MAIN_MODEL,
+          sourceEventRecordIds: [evId],
+          subject: "subgoal:agree",
+        },
+      });
+      const agreeShadow = await h.engine.recordAuthoredViewItem({
+        key: makeKey(),
+        tier: 5,
+        entry: {
+          ref: "agree:shadow",
+          text: "lint clean",
+          authoredBy: "shadow",
+          authorModelRef: SHADOW_MODEL,
+          sourceEventRecordIds: [evId],
+          subject: "subgoal:agree",
+        },
+      });
+      const same1 = await h.engine.recordAuthoredViewItem({
+        key: makeKey(),
+        tier: 5,
+        entry: {
+          ref: "same:1",
+          text: "draft v1",
+          authoredBy: "shadow",
+          authorModelRef: SHADOW_MODEL,
+          sourceEventRecordIds: [evId],
+          subject: "subgoal:same",
+        },
+      });
+      const same2 = await h.engine.recordAuthoredViewItem({
+        key: makeKey(),
+        tier: 5,
+        entry: {
+          ref: "same:2",
+          text: "draft v2",
+          authoredBy: "shadow",
+          authorModelRef: SHADOW_MODEL,
+          sourceEventRecordIds: [evId],
+          subject: "subgoal:same",
+        },
+      });
+      expect(agreeMain.ok && agreeShadow.ok && same1.ok && same2.ok).toBe(true);
+      if (!agreeMain.ok || !agreeShadow.ok || !same1.ok || !same2.ok) return;
+      expect([
+        Object.hasOwn(agreeMain.value, "disagreement"),
+        Object.hasOwn(agreeShadow.value, "disagreement"),
+        Object.hasOwn(same1.value, "disagreement"),
+        Object.hasOwn(same2.value, "disagreement"),
+      ]).toStrictEqual([false, false, false, false]);
+    },
+  );
 });
