@@ -245,3 +245,97 @@ export function resolveSubagentRoleInheritance(rawBinding: unknown, rawParent: u
   if (!p.ok) return Object.freeze({ ok: false, diagnostics: p.diagnostics });
   return computeSubagentInheritance(b.value, p.value);
 }
+
+type AdmittedActorCap = Admitted<"actor-cap", H2aActorCapabilityInput>;
+type AdmittedReqCaps = Admitted<"req-caps", readonly string[]>;
+
+const ACTOR_CAP_SPEC = recSpec<H2aGuardDiagnosticCode>({
+  instanceKey: req(NON_EMPTY),
+  capabilities: req(STRING_LIST),
+  declaredCapabilities: opt(STRING_LIST),
+  mandateRights: opt(STRING_LIST),
+});
+const REQ_CAPS_SPEC = recSpec<H2aGuardDiagnosticCode>({ items: req(STRING_LIST) });
+const rebaseReqCapsPath = (path: string): string =>
+  path.replace(/^requiredCapabilities\.items(?=$|\.|\[)/, "requiredCapabilities");
+
+function admitRequiredCapabilities(raw: unknown): Entered<AdmittedReqCaps, H2aGuardDiagnostic> {
+  if (raw === undefined) return { ok: true, value: Object.freeze([] as string[]) as AdmittedReqCaps };
+  return enterWith(
+    "requiredCapabilities",
+    () => {
+      const { data } = readRecord({ items: raw }, "requiredCapabilities", [], reading("requiredCapabilities"));
+      const settled = admitData<{ readonly items: readonly string[] }, H2aGuardDiagnosticCode>(
+        REQ_CAPS_SPEC, data, "requiredCapabilities", GUARD_SYNTAX,
+      );
+      return settled.items as AdmittedReqCaps;
+    },
+    GUARD_SYNTAX,
+    (site) => guardDiag({ ...site, path: rebaseReqCapsPath(site.path) }),
+  );
+}
+
+function computeActorCapabilities(
+  actor: AdmittedActorCap,
+  required: AdmittedReqCaps,
+): EvaluateActorCapabilitiesResult {
+  const authoritative = uniqueSorted(actor.capabilities);
+  const declared = uniqueSorted(actor.declaredCapabilities ?? []);
+  const mandateRights = uniqueSorted(actor.mandateRights ?? []);
+  const authSet = new Set(authoritative);
+  const declSet = new Set(declared);
+  const missing = uniqueSorted(required.filter((cap) => !authSet.has(cap)));
+  const blockedDeclaredOnly = uniqueSorted(missing.filter((cap) => declSet.has(cap)));
+  return Object.freeze({
+    ok: true,
+    instanceKey: actor.instanceKey,
+    authoritativeCapabilities: authoritative,
+    declaredCapabilities: declared,
+    mandateRights,
+    authorizationInputForDeclared: false,
+    authorized: missing.length === 0,
+    missingCapabilities: missing,
+    blockedDeclaredOnlyCapabilities: blockedDeclaredOnly,
+  });
+}
+
+/** Enforces the `declaredCapabilities` non-authority firewall (`S4 §1.2.1`, `§2.2`, `§5.1`). */
+export function evaluateActorCapabilities(
+  rawActor: unknown,
+  rawRequiredCapabilities?: unknown,
+): EvaluateActorCapabilitiesResult {
+  const actor = enterGuard("actor", () => {
+    const { data } = readRecord(rawActor, "actor", [], reading("actor"));
+    return admitData<H2aActorCapabilityInput, H2aGuardDiagnosticCode>(
+      ACTOR_CAP_SPEC, data, "actor", GUARD_SYNTAX,
+    ) as AdmittedActorCap;
+  });
+  if (!actor.ok) return Object.freeze({ ok: false, diagnostics: actor.diagnostics });
+  const reqCaps = admitRequiredCapabilities(rawRequiredCapabilities);
+  if (!reqCaps.ok) return Object.freeze({ ok: false, diagnostics: reqCaps.diagnostics });
+  return computeActorCapabilities(actor.value, reqCaps.value);
+}
+
+type CapturedArchiReader = Admitted<
+  "archi-reader",
+  Readonly<Record<"resolveTemplateVersion", (...args: unknown[]) => unknown>>
+>;
+
+function ownData(obj: unknown, key: string): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
+  if (typeof obj !== "object" || obj === null || Array.isArray(obj)) return { ok: false };
+  try {
+    const desc = Reflect.getOwnPropertyDescriptor(obj, key);
+    if (desc === undefined || !("value" in desc) || desc.enumerable !== true) return { ok: false };
+    return { ok: true, value: desc.value };
+  } catch {
+    return { ok: false };
+  }
+}
+
+const metaDiag = (
+  code: MetamodelDiagnosticCode,
+  path: string,
+  lineage: LineageId | null,
+  subject: string,
+  message: string,
+): MetamodelDiagnostic => createMetamodelDiagnostic({ code, severity: "error", path, lineage, subject, message });
