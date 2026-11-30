@@ -3277,4 +3277,112 @@ describe("four-state inputs, non-default shadowing, and standalone symmetric gua
     );
     },
   );
+
+  it(
+    "validates four-state registration fields and envelope digests",
+    async () => {
+      const { store, trackDigest } = await openRegistryWithTrack("sentropic.agile-product");
+      const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+      const rolesDoc = makeRolesTemplate();
+      const R = H2A_ROLES_TEMPLATE_ID;
+      const H = H2A_HARNESS_TEMPLATE_ID;
+
+    const r1 = await upsertRoleOntologyGraph(buildUpsertInput(rolesDoc), opts);
+    if (r1.status !== "accepted") throw new Error("setup failed");
+    const hDoc = makeHarnessTemplate(r1.templateDigestSha256, {
+      templateId: "sentropic.agile-product", digest: trackDigest, wbs: "WorkPackage", item: "UserStory",
+    });
+    const hSeed = makeHarnessSeedGraph("WorkPackage", "UserStory");
+    for (const badTrackDig of [{}, { skillArtifactDigest: undefined }, { skillArtifactDigest: "unknown" }]) {
+      const nodes = hSeed.nodes.map((n) => {
+        if (n.entityId !== "h2a_skill:track/present-decision") return n;
+        const { skillArtifactDigest: _drop, ...rest } = n.payload;
+        return { ...n, payload: { ...rest, ...badTrackDig } };
+      });
+      const code = badTrackDig.skillArtifactDigest === "unknown"
+        ? "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION"
+        : "MM_ATTR_INVALID_DECLARATION";
+      expect(await upsertRoleOntologyGraph(buildUpsertInput(hDoc, { seedGraphNodes: nodes }), opts)).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          code,
+          "input.seedGraphNodes[3].payload.skillArtifactDigest",
+          H,
+          "input.seedGraphNodes[3].payload.skillArtifactDigest must be null for @sentropic/track anchors",
+        ),
+      );
+    }
+    const badH2aDigs = [
+      {},
+      { skillArtifactDigest: undefined },
+      { skillArtifactDigest: null },
+      { skillArtifactDigest: "unknown" },
+    ];
+    for (const badH2aDig of badH2aDigs) {
+      const nodes = hSeed.nodes.map((n) => {
+        if (n.entityId !== "h2a_skill:harness/plan") return n;
+        const { skillArtifactDigest: _drop, ...rest } = n.payload;
+        return { ...n, payload: { ...rest, ...badH2aDig } };
+      });
+      expect(await upsertRoleOntologyGraph(buildUpsertInput(hDoc, { seedGraphNodes: nodes }), opts)).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_ATTR_INVALID_DECLARATION",
+          "input.seedGraphNodes[0].payload.skillArtifactDigest",
+          H,
+          "input.seedGraphNodes[0].payload.skillArtifactDigest must be a Sha256Digest",
+        ),
+      );
+    }
+    const baseIn = buildUpsertInput(rolesDoc);
+    expect(await upsertRoleOntologyGraph({ ...baseIn, seedGraphNodes: null }, opts)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "input.seedGraphNodes",
+        "input",
+        "input.seedGraphNodes must be an array",
+      ),
+    );
+    expect(await upsertRoleOntologyGraph({ ...baseIn, seedGraphEdges: "unknown" }, opts)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "input.seedGraphEdges",
+        "input",
+        "input.seedGraphEdges must be an array",
+      ),
+    );
+    for (const badEnvDig of [null, "unknown"]) {
+      expect(await upsertRoleOntologyGraph({ ...baseIn, envelopeDigest: badEnvDig }, opts)).toEqual(
+        refused(
+          "refused-unauthorized",
+          "MM_AUTH_MANDATE_MISSING_OR_INVALID",
+          "input.envelopeDigest",
+          "input",
+          "input.envelopeDigest must be sha256:<64 lowercase hex digits>",
+        ),
+      );
+    }
+    for (const [rolePatch, expectedMsg] of [
+      [{}, "request.wireEnvelope.actor.role must be stated"],
+      [{ role: undefined }, "request.wireEnvelope.actor.role must be stated"],
+      [{ role: null }, "request.wireEnvelope.actor.role must be one of: PRINCIPAL, EXECUTIF"],
+      [{ role: "unknown" }, "request.wireEnvelope.actor.role must be one of: PRINCIPAL, EXECUTIF"],
+    ] as const) {
+      const { role: _drop, ...actorBase } = baseIn.writerMandate.actor;
+      const env = { ...baseIn.writerMandate, actor: { ...actorBase, ...rolePatch } };
+      expect(
+        await upsertRoleOntologyGraph({ ...baseIn, writerMandate: env, envelopeDigest: undefined }, opts),
+      ).toEqual(
+        refused(
+          "refused-unauthorized",
+          "MM_AUTH_MANDATE_MISSING_OR_INVALID",
+          "input.writerMandate.actor.role",
+          R,
+          expectedMsg,
+        ),
+      );
+    }
+  });
 });
