@@ -2451,3 +2451,104 @@ describe("BD-10 tree-29: Case G PR (viewport & empty iso) and Cost panels for 16
     ]);
   });
 });
+
+const OV_G_REC_BODY = '<rect width="1300" height="256" fill="var(--st-semantic-surface-default, #ffffff)"/>'
+  + '<text x="650" y="24" font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary,'
+  + ' #0f172a)">office.province — Sorted Recall &amp; F1</text><text x="650" y="44" font-size="12"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Unweighted sample ·'
+  + ' sealed · ov-1600</text><line x1="250" y1="58" x2="250" y2="102" stroke="var(--st-semantic-border-subtle,'
+  + ' #e2e8f0)" stroke-width="1"/><text x="250" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.0</text><line x1="330" y1="58" x2="330" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="330" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.1</text><line'
+  + ' x1="410" y1="58" x2="410" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="410" y="118" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">0.2</text><line x1="490" y1="58" x2="490" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="490" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.3</text><line x1="570" y1="58" x2="570" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="570" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.4</text><line'
+  + ' x1="650" y1="58" x2="650" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="650" y="118" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">0.5</text><line x1="730" y1="58" x2="730" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="730" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.6</text><line x1="810" y1="58" x2="810" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="810" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.7</text><line'
+  + ' x1="890" y1="58" x2="890" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="890" y="118" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">0.8</text><line x1="970" y1="58" x2="970" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="970" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.9</text><line x1="1050" y1="58" x2="1050" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="1050" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">1.0</text><rect'
+  + ' x="250" y="58" width="800" height="44" fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)"'
+  + ' stroke-width="1"/><text x="650" y="142" font-size="13" font-weight="700" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Recall (Unweighted sample · sealed)</text><rect x="233.5"'
+  + ' y="64.5" width="9" height="9" fill="var(--st-semantic-data-category5, #59A14F)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="228" y="73" font-size="13"'
+  + ' font-weight="400" text-anchor="end" fill="var(--st-semantic-text-primary, #0f172a)">ArgOut</text><rect x="250"'
+  + ' y="61" width="400" height="16" fill="var(--st-semantic-data-category5, #59A14F)" fill-opacity="0.78"/><circle'
+  + ' cx="742" cy="69" r="3.8" fill="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke="var(--st-semantic-surface-default, #ffffff)" stroke-width="1.2"/><text x="1060" y="73" font-size="11"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">R 0.500 · F1 0.615'
+  + '</text><circle cx="238" cy="91" r="5" fill="var(--st-semantic-data-category2, #F28E2B)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="228" y="95" font-size="13"'
+  + ' font-weight="400" text-anchor="end" fill="var(--st-semantic-text-primary, #0f172a)">OpusIn</text><rect x="250"'
+  + ' y="83" width="40" height="16" fill="var(--st-semantic-data-category2, #F28E2B)" fill-opacity="0.78"/><circle'
+  + ' cx="280" cy="91" r="3.8" fill="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke="var(--st-semantic-surface-default, #ffffff)" stroke-width="1.2"/><text x="1060" y="95" font-size="11"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">R 0.050 · F1 0.037'
+  + '</text><circle cx="255" cy="164" r="5" fill="var(--st-semantic-data-category2, #F28E2B)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="265" y="168" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Anthropic</text><circle'
+  + ' cx="346.82" cy="164" r="5" fill="var(--st-semantic-data-category5, #59A14F)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="356.82" y="168" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Google</text><circle'
+  + ' cx="255" cy="186" r="4.5" fill="var(--st-semantic-text-secondary, #475569)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="265" y="190" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">circle: claude-opus-5'
+  + '</text><rect x="411.08" y="181.95" width="8.1" height="8.1" fill="var(--st-semantic-text-secondary, #475569)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="425.13" y="190" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">square: gemini-4-argon'
+  + '</text><circle cx="588.25" cy="186" r="3.8" fill="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke="var(--st-semantic-surface-default, #ffffff)" stroke-width="1.2"/><text x="598.25" y="190"'
+  + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">F1'
+  + '</text><text x="250" y="212" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">Estimator: Unweighted sample · Partition: sealed</text><text'
+  + ' x="250" y="230" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">CI omitted: clustered multi-record unweighted</text>';
+
+function buildOvGRecallExpected(r1: BenchResultRecord, r2: BenchResultRecord) {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 256" width="1300" height="256"'
+    + ' role="img" aria-labelledby="fig-office-province-recall-title"'
+    + ' aria-describedby="fig-office-province-recall-desc" font-family="var(--st-font-sans, Inter, system-ui,'
+    + ' -apple-system, BlinkMacSystemFont, \'Segoe UI\', \'DejaVu Sans\', sans-serif)"><title'
+    + ' id="fig-office-province-recall-title">office.province — Sorted Recall &amp; F1</title><desc'
+    + ' id="fig-office-province-recall-desc">office.province — Sorted Recall &amp; F1 (Unweighted sample, sealed):'
+    + ` 2 arms, 0 whiskers, 0 null recall.</desc><style>${SVG_THEME_CSS}</style>${OV_G_REC_BODY}</svg>`;
+  return {
+    svg, slug: "office-province", field: "office.province", estimator: "unweighted" as const, width: 1300,
+    height: 256, layout: { ml: 250, mt: 58, iw: 800, mr: 250, totalWidth: 1300, plotHeight: 44 },
+    plottedArms: [
+      { record: r2, recall: 0.5, precision: 0.8, f1: 0.615, whisker: null, barWidth: 400, f1X: 742,
+        whiskerLowX: null, whiskerHighX: null, y: 58, rowCenterY: 69,
+        color: "var(--st-semantic-data-category5, #59A14F)", shape: "square" as const, state: "api_filled" as const,
+        effort: "high" as const, rightText: "R 0.500 · F1 0.615" },
+      { record: r1, recall: 0.05, precision: 0.03, f1: 0.0375, whisker: null, barWidth: 40, f1X: 280,
+        whiskerLowX: null, whiskerHighX: null, y: 80, rowCenterY: 91,
+        color: "var(--st-semantic-data-category2, #F28E2B)", shape: "circle" as const, state: "api_filled" as const,
+        effort: "medium" as const, rightText: "R 0.050 · F1 0.037" },
+    ],
+    nullRecallArms: [], whiskerCount: 0,
+    legendNotes: ["Estimator: Unweighted sample · Partition: sealed", "CI omitted: clustered multi-record unweighted"],
+  };
+}
+
+describe("BD-10 tree-30: Case G Chart 3 Recall panel for 1600x1200 overview", () => {
+  it("renders exact Case G Chart 3 unweighted clustered Recall result", () => {
+    const { r1, r2, results } = makeOvCaseG();
+    expect(renderRecallSortedChart({ results, field: "office.province", fontSize: 13 }))
+      .toEqual(buildOvGRecallExpected(r1, r2));
+  });
+});
