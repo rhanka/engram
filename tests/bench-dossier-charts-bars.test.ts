@@ -478,3 +478,47 @@ describe("BD-10 tree-08: dynamic bar margins, X mapper and linear decimal/percen
     expect(decAxes).toBe(EXP_DEC);
   });
 });
+
+describe("BD-10 tree-09: renderBarAxes percent ticks and asymmetric margin centering", () => {
+  it("renders exact percent axes with asymmetric ml/mr centering title at 690 and xTitle at 720", () => {
+    const pctAxes = renderBarAxes({
+      layout: { ml: 320, mt: 58, iw: 800, mr: 260, totalWidth: 1380, plotHeight: 44 },
+      tickMode: "percent", title: "Acc", subtitle: "Sub", xTitle: "Acceptance",
+    });
+    const EXP_PCT = '<text x="690" y="24" font-size="16" font-weight="700" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Acc</text><text x="690" y="44" font-size="12"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Sub</text>'
+      + '<line x1="320" y1="58" x2="320" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="320" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0%</text><line x1="400" y1="58" x2="400" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="400" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">10%</text>'
+      + '<line x1="480" y1="58" x2="480" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="480" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">20%</text><line x1="560" y1="58" x2="560" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="560" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">30%</text>'
+      + '<line x1="640" y1="58" x2="640" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="640" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">40%</text><line x1="720" y1="58" x2="720" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="720" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">50%</text>'
+      + '<line x1="800" y1="58" x2="800" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="800" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">60%</text><line x1="880" y1="58" x2="880" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="880" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">70%</text>'
+      + '<line x1="960" y1="58" x2="960" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="960" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">80%</text><line x1="1040" y1="58" x2="1040" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="1040" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">90%</text>'
+      + '<line x1="1120" y1="58" x2="1120" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="1120" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">100%</text><rect x="320" y="58" width="800"'
+      + ' height="44" fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)" stroke-width="1"/>'
+      + '<text x="720" y="142" font-size="13" font-weight="700" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Acceptance</text>';
+    expect(pctAxes).toBe(EXP_PCT);
+  });
+});
