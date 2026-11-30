@@ -2304,4 +2304,79 @@ describe("SJ-10: the shadow's output in the journal", () => {
       ]);
     }
   });
+
+  it("enforces shadowMode active modes and noteShadowAnnotated Lot 0.3 entry boundaries", async () => {
+    const scope = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      sessionId: SESSION_ID,
+    };
+    for (const mode of [undefined, "llm", "heuristic", "finetuned", "rl"] as const) {
+      const h = makeHarness(mode === undefined ? undefined : { shadowMode: mode });
+      h.engine.noteShadowAnnotated(scope, 3, "5");
+      const req = await h.engine.requestContext(makeKey(), { reset: "restart" });
+      expect(req.ok, String(mode)).toBe(true);
+      if (!req.ok) return;
+      expect(req.value.annotatedThroughOrdinal, String(mode)).toBe(3);
+      expect(req.value.watermark.cursor, String(mode)).toBe("5");
+    }
+
+    const hZero = makeHarness({ shadowMode: "llm" });
+    hZero.engine.noteShadowAnnotated(scope, 0, "1");
+    const zeroReq = await hZero.engine.requestContext(makeKey(), { reset: "restart" });
+    expect(zeroReq.ok).toBe(true);
+    if (!zeroReq.ok) return;
+    expect(zeroReq.value.annotatedThroughOrdinal).toBe(0);
+    expect(Object.is(zeroReq.value.annotatedThroughOrdinal, 0)).toBe(true);
+
+    const hBad = makeHarness({ shadowMode: "llm" });
+    const getterScope = {
+      ...scope,
+      get tenantId() {
+        throw new Error("hostile getter");
+      },
+    };
+    for (const [badScope, ord, cur] of [
+      [scope, -0, "99"],
+      [scope, -1, "99"],
+      [scope, 1.5, "99"],
+      [scope, Number.NaN, "99"],
+      [scope, Number.MAX_SAFE_INTEGER + 1, "99"],
+      [scope, "1", "99"],
+      [scope, 2, "01"],
+      [scope, 2, "-1"],
+      [scope, 2, "bad"],
+      [scope, 2, ""],
+      [makeRevokedProxy(), 2, "99"],
+      [getterScope, 2, "99"],
+      [null, 2, "99"],
+      [undefined, 2, "99"],
+      ["unknown", 2, "99"],
+      [{ ...scope, extra: 1 }, 2, "99"],
+      [change(scope, "tenantId", ABSENT), 2, "99"],
+      [change(scope, "tenantId", ""), 2, "99"],
+      [change(scope, "workspaceId", " w"), 2, "99"],
+      [change(scope, "derivedWorktreeId", "wt:bad"), 2, "99"],
+      [change(scope, "sessionId", ""), 2, "99"],
+    ] as const) {
+      expect(() =>
+        hBad.engine.noteShadowAnnotated(badScope as never, ord as never, cur as never),
+      ).not.toThrow();
+    }
+    const cleanReq = await hBad.engine.requestContext(makeKey(), { reset: "restart" });
+    expect(cleanReq.ok).toBe(true);
+    if (!cleanReq.ok) return;
+    expect(Object.hasOwn(cleanReq.value, "annotatedThroughOrdinal")).toBe(false);
+    expect(cleanReq.value.watermark.cursor).toBe("1");
+
+    const { proxy: scopeProxy, reads } = makeSingleReadProxy(scope);
+    hBad.engine.noteShadowAnnotated(scopeProxy, 7, "12");
+    expect(reads).toStrictEqual(["tenantId", "workspaceId", "derivedWorktreeId", "sessionId"]);
+    const afterProxy = await hBad.engine.requestContext(makeKey(), { reset: "clear" });
+    expect(afterProxy.ok).toBe(true);
+    if (!afterProxy.ok) return;
+    expect(afterProxy.value.annotatedThroughOrdinal).toBe(7);
+    expect(afterProxy.value.watermark.cursor).toBe("12");
+  });
 });
