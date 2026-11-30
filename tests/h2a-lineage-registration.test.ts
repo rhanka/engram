@@ -1087,3 +1087,113 @@ async function makeStrictSeedCase() {
     upsertRoleOntologyGraph(buildUpsertInput(strictDoc, { seedGraphNodes: nodes, seedGraphEdges: edges }), opts);
   return { opts, R, strictDoc, validNodes, validEdges, runStrict };
 }
+
+describe("h2a lineage registration gate (4-E1)", () => {
+  it(
+    "the two h2a templates register when signed by PRINCIPAL or EXECUTIF with the registration right, " +
+      "and CONDUCTOR, AGENTS, an engram self-write and a Track caller are refused",
+    async () => {
+      const { store, trackDigest } = await openRegistryWithTrack("sentropic.agile-product");
+      const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+      const rolesDoc = makeRolesTemplate();
+      const rolesInput = buildUpsertInput(rolesDoc, { by: PRINCIPAL_SIGNER, role: "PRINCIPAL" });
+      const r1 = await upsertRoleOntologyGraph(rolesInput, opts);
+      expect(r1.status).toBe("accepted");
+      if (r1.status !== "accepted") return;
+      const storedR1 = await store.resolveTemplateVersion({
+        lineage: "h2a",
+        templateId: H2A_ROLES_TEMPLATE_ID,
+        templateVersion: "1.0.0",
+      });
+      expect(storedR1.ok).toBe(true);
+      if (!storedR1.ok || storedR1.status !== "found") return;
+      expect(r1).toEqual({
+        status: "accepted",
+        graphCommitId: expectedCommitId(rolesInput, storedR1.record.bundleDigest),
+        templateEnvelope: rolesInput.templateEnvelope,
+        rawSha256: sha256(rolesInput.rawTemplateUtf8),
+        templateDigestSha256: rolesInput.templateEnvelope.templateDigestSha256,
+        presentationDigest: storedR1.record.presentationDigest,
+        pinsDigest: storedR1.record.pinsDigest,
+        bundleDigest: storedR1.record.bundleDigest,
+        idempotent: false,
+        validatedSeedNodeCount: 0,
+        validatedSeedEdgeCount: 0,
+        warnings: [],
+      });
+      expect(await upsertRoleOntologyGraph(rolesInput, opts)).toEqual({ ...r1, idempotent: true });
+
+      const harnessDoc = makeHarnessTemplate(r1.templateDigestSha256, {
+        templateId: "sentropic.agile-product", digest: trackDigest, wbs: "WorkPackage", item: "UserStory",
+      });
+      const harnessInput = buildUpsertInput(harnessDoc, { by: EXECUTIF_SIGNER, role: "EXECUTIF", mandateId: "m-ex" });
+      const r2 = await upsertRoleOntologyGraph(harnessInput, opts);
+      expect(r2.status).toBe("accepted");
+      if (r2.status !== "accepted") return;
+      const storedR2 = await store.resolveTemplateVersion({
+        lineage: "h2a",
+        templateId: H2A_HARNESS_TEMPLATE_ID,
+        templateVersion: "1.0.0",
+      });
+      expect(storedR2.ok).toBe(true);
+      if (!storedR2.ok || storedR2.status !== "found") return;
+      expect(r2).toEqual({
+        status: "accepted",
+        graphCommitId: expectedCommitId(harnessInput, storedR2.record.bundleDigest),
+        templateEnvelope: harnessInput.templateEnvelope,
+        rawSha256: sha256(harnessInput.rawTemplateUtf8),
+        templateDigestSha256: harnessInput.templateEnvelope.templateDigestSha256,
+        presentationDigest: storedR2.record.presentationDigest,
+        pinsDigest: storedR2.record.pinsDigest,
+        bundleDigest: storedR2.record.bundleDigest,
+        idempotent: false,
+        validatedSeedNodeCount: 0,
+        validatedSeedEdgeCount: 0,
+        warnings: [],
+      });
+
+      const { store: cleanStore } = await openRegistryWithTrack("sentropic.agile-product");
+      const cleanOpts = { registry: cleanStore, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+      const deniedRoles: ReadonlyArray<readonly [TestSigner, string]> = [
+        [CONDUCTOR_SIGNER, "CONDUCTOR"], [AGENTS_SIGNER, "AGENTS"],
+        [CONTROL_SIGNER, "CONTROL"], [MANDATAIRE_SIGNER, "MANDATAIRE"],
+      ];
+      for (const [signer, role] of deniedRoles) {
+        expect(await upsertRoleOntologyGraph(buildUpsertInput(rolesDoc, { by: signer, role }), cleanOpts)).toEqual(
+          refused(
+            "refused-unauthorized",
+            "MM_AUTH_LINEAGE_SOLE_AUTHOR_VIOLATION",
+            "input.writerMandate.actor.role",
+            H2A_ROLES_TEMPLATE_ID,
+            "input.writerMandate.actor.role must be PRINCIPAL or EXECUTIF",
+          ),
+        );
+      }
+      for (const badProvider of ["engram", "@sentropic/engram", "sentropic.track", "dreaming", "unknown"]) {
+        expect(
+          await upsertRoleOntologyGraph(buildUpsertInput(rolesDoc, { callerProvider: badProvider }), cleanOpts),
+        ).toEqual(
+          refused(
+            "refused-unauthorized",
+            "MM_AUTH_LINEAGE_SOLE_AUTHOR_VIOLATION",
+            "input.callerProvider",
+            H2A_ROLES_TEMPLATE_ID,
+            "input.callerProvider must be sentropic.h2a",
+          ),
+        );
+      }
+      for (const badRights of [["session:write"], ["memory:capture"], [LINEAGE_REGISTRATION_RIGHTS.track]]) {
+        expect(await upsertRoleOntologyGraph(buildUpsertInput(rolesDoc, { rights: badRights }), cleanOpts)).toEqual(
+          refused(
+            "refused-unauthorized",
+            "MM_AUTH_LINEAGE_SOLE_AUTHOR_VIOLATION",
+            "input.writerMandate.body.rights",
+            H2A_ROLES_TEMPLATE_ID,
+            "input.writerMandate.body.rights must grant engram:register-template:h2a",
+          ),
+        );
+      }
+      expect(await cleanStore.listTemplates({ lineage: "h2a" })).toEqual({ ok: true, status: "ok", records: [] });
+    },
+  );
+});
