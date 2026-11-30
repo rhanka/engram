@@ -1966,3 +1966,152 @@ describe("seed graph schema, id_prefix, declared attributes, and cardinality enf
     }
   });
 });
+
+describe("symmetric guards, injected clock, crypto, and D7 privacy", () => {
+  it("enforces symmetric writerMandate envelope and template identity guards", async () => {
+    const { store, trackDigest } = await openRegistryWithTrack("sentropic.agile-product");
+    let clockIso = NOW;
+    const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => clockIso } };
+    const rolesDoc = makeRolesTemplate();
+    const baseIn = buildUpsertInput(rolesDoc);
+    const R = H2A_ROLES_TEMPLATE_ID;
+
+    expect(await upsertRoleOntologyGraph({ ...baseIn, writerMandateId: "other-id" }, opts)).toEqual(
+      refused(
+        "refused-unauthorized",
+        "MM_AUTH_MANDATE_MISSING_OR_INVALID",
+        "input.writerMandateId",
+        R,
+        "input.writerMandateId must equal writerMandate.body.id",
+      ),
+    );
+    const diffBody = makeMandate({ mandateId: "body-other" });
+    expect(
+      await upsertRoleOntologyGraph(
+        { ...baseIn, writerMandate: diffBody.wireEnvelope, envelopeDigest: diffBody.envelopeDigest },
+        opts,
+      ),
+    ).toEqual(
+      refused(
+        "refused-unauthorized",
+        "MM_AUTH_MANDATE_MISSING_OR_INVALID",
+        "input.writerMandateId",
+        R,
+        "input.writerMandateId must equal writerMandate.body.id",
+      ),
+    );
+
+    // Kills C26, C29, C27
+    expect(await upsertRoleOntologyGraph({ ...baseIn, metamodelVersion: "engram.metamodel/v2" }, opts)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_IDENTITY_UNKNOWN_METAMODEL_VERSION",
+        "input.metamodelVersion",
+        "input",
+        "input.metamodelVersion must be one of: engram.metamodel/v1",
+      ),
+    );
+    expect(
+      await upsertRoleOntologyGraph(buildUpsertInput({ ...rolesDoc, metamodel_version: "engram.metamodel/v2" }), opts),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_IDENTITY_UNKNOWN_METAMODEL_VERSION",
+        "metamodel_version",
+        R,
+        "metamodel_version must match input",
+      ),
+    );
+    expect(
+      await upsertRoleOntologyGraph(
+        { ...baseIn, composedLineagePins: [{ ...ARCHI_PIN, templateVersion: "^1.0.0" }] },
+        opts,
+      ),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_COMPOSE_FLOATING_VERSION",
+        "input.composedLineagePins[0].templateVersion",
+        "input",
+        "input.composedLineagePins[0].templateVersion must be exact SemVer MAJOR.MINOR.PATCH",
+      ),
+    );
+
+    expect(
+      await upsertRoleOntologyGraph(
+        { ...baseIn, templateEnvelope: { ...baseIn.templateEnvelope, templateId: H2A_HARNESS_TEMPLATE_ID } },
+        opts,
+      ),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_IDENTITY_MISSING_REQUIRED",
+        "id",
+        H2A_HARNESS_TEMPLATE_ID,
+        "id must match input.templateEnvelope.templateId",
+      ),
+    );
+    expect(
+      await upsertRoleOntologyGraph(
+        { ...baseIn, templateEnvelope: { ...baseIn.templateEnvelope, templateVersion: "1.0.1" } },
+        opts,
+      ),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_VERSION_NOT_EXACT_SEMVER",
+        "version",
+        R,
+        "version must match input.templateEnvelope.templateVersion",
+      ),
+    );
+    expect(
+      await upsertRoleOntologyGraph(
+        { ...baseIn, templateEnvelope: { ...baseIn.templateEnvelope, lineage: "track" } },
+        opts,
+      ),
+    ).toEqual(
+      refused(
+        "refused-unauthorized",
+        "MM_AUTH_LINEAGE_SOLE_AUTHOR_VIOLATION",
+        "input.templateEnvelope.lineage",
+        R,
+        "input.templateEnvelope.lineage must be h2a",
+      ),
+    );
+    expect(await upsertRoleOntologyGraph(buildUpsertInput({ ...rolesDoc, lineage: "track" }), opts)).toEqual(
+      refused(
+        "refused-unauthorized",
+        "MM_AUTH_LINEAGE_SOLE_AUTHOR_VIOLATION",
+        "lineage",
+        R,
+        "lineage must be h2a",
+        "track",
+      ),
+    );
+    expect(
+      await upsertRoleOntologyGraph(
+        { ...baseIn, templateEnvelope: { ...baseIn.templateEnvelope, templateDigestSha256: ZERO_SHA } },
+        opts,
+      ),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_DIGEST_MISMATCH",
+        "input.templateEnvelope.templateDigestSha256",
+        R,
+        "input.templateEnvelope.templateDigestSha256 must match digest",
+      ),
+    );
+    expect(await upsertRoleOntologyGraph({ ...baseIn, composedLineagePins: [] }, opts)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_COMPOSE_DIGEST_MISMATCH",
+        "input.composedLineagePins",
+        R,
+        "input.composedLineagePins must match template",
+      ),
+    );
+    },
+  );
+});
