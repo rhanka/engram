@@ -3202,4 +3202,79 @@ describe("four-state inputs, non-default shadowing, and standalone symmetric gua
     }
     },
   );
+
+  it(
+    "rejects unknown endpoints and types and invalid harness digests",
+    async () => {
+      const { store, trackDigest } = await openRegistryWithTrack("sentropic.agile-product");
+      const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+      const rolesDoc = makeRolesTemplate();
+      const rolesSeed = makeRolesSeedGraph();
+      const R = H2A_ROLES_TEMPLATE_ID;
+      const runRoles = (nodes = rolesSeed.nodes, edges = rolesSeed.edges) =>
+        upsertRoleOntologyGraph(buildUpsertInput(rolesDoc, { seedGraphNodes: nodes, seedGraphEdges: edges }), opts);
+      expect(
+        await runRoles(rolesSeed.nodes, [
+          { edgeId: "e:u1", relationTypeId: "parentScope", sourceEntityId: "missing", targetEntityId: "h2a_scope:org" },
+        ]),
+      ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_REL_UNKNOWN_ENDPOINT_TYPE",
+        "input.seedGraphEdges[0].sourceEntityId",
+        R,
+        "input.seedGraphEdges[0].sourceEntityId must match source_types",
+      ),
+    );
+    expect(
+      await runRoles(rolesSeed.nodes, [
+        { edgeId: "e:u2", relationTypeId: "parentScope", sourceEntityId: "h2a_scope:ws", targetEntityId: "missing" },
+      ]),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_REL_UNKNOWN_ENDPOINT_TYPE",
+        "input.seedGraphEdges[0].targetEntityId",
+        R,
+        "input.seedGraphEdges[0].targetEntityId must match target_types",
+      ),
+    );
+    expect(
+      await runRoles(rolesSeed.nodes, [
+        {
+          edgeId: "e:u3",
+          relationTypeId: "noSuchRel",
+          sourceEntityId: "h2a_scope:ws",
+          targetEntityId: "h2a_scope:org",
+        },
+      ]),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_REL_UNKNOWN_ENDPOINT_TYPE",
+        "input.seedGraphEdges[0].relationTypeId",
+        R,
+        "input.seedGraphEdges[0].relationTypeId must exist in template",
+      ),
+    );
+    expect(await runRoles([{ entityId: "x:1", entityTypeId: "archi_v1:actor", payload: {} }], [])).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+        "input.seedGraphNodes[0].entityTypeId",
+        R,
+        "input.seedGraphNodes[0].entityTypeId must be local",
+      ),
+    );
+    expect(await runRoles([{ entityId: "x:1", entityTypeId: "NoSuchType", payload: {} }], [])).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_REL_UNKNOWN_ENDPOINT_TYPE",
+        "input.seedGraphNodes[0].entityTypeId",
+        R,
+        "input.seedGraphNodes[0].entityTypeId must exist in node_types",
+      ),
+    );
+    },
+  );
 });
