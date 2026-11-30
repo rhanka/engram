@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import { canonicalizeJcs } from "../../engram-memory/dist/canonical-json.js";
 import {
+  decodeStrictObject,
+  privacyRefusal,
+} from "../../engram-memory/dist/privacy/pseudonym.js";
+import {
   createSessionFrontEngineV1,
   sessionFrontQueryDigestV1,
   sessionFrontQueryIdV1,
@@ -9,24 +13,132 @@ import {
   type SessionFrontStoreV1,
 } from "../../engram-memory/dist/session-front-engine.js";
 import type { Cursor, Result } from "../../engram-memory/dist/contracts/index.js";
-import { isCanonicalCursor } from "../../engram-memory/dist/validation.js";
-import type {
-  SessionContextDeliveryV1,
-  SessionContextItemRefV1,
-  SessionContextQueryV1,
-  SessionContextRequestV1,
-  SessionContextWatermarkV1,
-  Sha256Digest,
+import {
+  assertDigest,
+  assertExactKeys,
+  assertSafeEpoch,
+  assertString,
+  isCanonicalCursor,
+} from "../../engram-memory/dist/validation.js";
+import { deepFreeze } from "../ontology-profile.js";
+import {
+  isValidModelRef,
+  SESSION_SHADOW_MODES,
+  snapshot,
+  type SessionShadowModeV1,
+} from "../session-extraction-adapter.js";
+import {
+  isValidWorktreeId,
+  type SessionContextAmendmentV1,
+  type SessionContextDeliveryV1,
+  type SessionContextGateVerdictV1,
+  type SessionContextItemRefV1,
+  type SessionContextQueryV1,
+  type SessionContextRequestV1,
+  type SessionContextSelectorV1,
+  type SessionContextWatermarkV1,
+  type Sha256Digest,
 } from "../session-front-contracts.js";
+import {
+  deriveSessionContextSelectorId,
+  evaluateSessionContextAmendment,
+  MAX_SELECTOR_REF_BYTES,
+  type SessionContextGateOptionsV1,
+  type SessionContextRightsScopeV1,
+} from "./gate.js";
 import {
   diffSessionContextViews,
   evaluateSessionContextView,
   resolveViewMaxTokens,
+  SESSION_CONTEXT_SLICE_ORDER,
   type SessionContextEvaluatedViewV1,
   type SessionContextRulesProviderV1,
   type SessionContextSliceV1,
   type SessionContextViewEntryV1,
 } from "./view.js";
+
+export { SESSION_SHADOW_MODES, type SessionShadowModeV1 };
+
+export interface SessionContextAuthoredItemInputV1 {
+  readonly ref: string;
+  readonly text: string;
+  readonly digest?: Sha256Digest;
+  readonly slice?: SessionContextSliceV1;
+  readonly disclosure?: SessionContextItemRefV1["disclosure"];
+  readonly authoredBy: SessionContextItemRefV1["authoredBy"];
+  readonly authorModelRef?: string;
+  readonly sourceEventRecordIds: readonly string[];
+  readonly subject?: string;
+}
+
+export interface SessionContextRecordAuthoredItemInputV1 {
+  readonly key: SessionContextEngineKeyV1;
+  readonly tier: 3 | 5;
+  readonly entry: SessionContextAuthoredItemInputV1;
+  readonly sourceSessionId?: string;
+}
+
+export interface SessionContextRecordAuthoredItemResultV1 {
+  readonly cursor: Cursor;
+  readonly ref: string;
+  readonly disagreement?: true;
+}
+
+export interface SessionContextApplyAmendmentsInputV1 {
+  readonly key: SessionContextEngineKeyV1;
+  readonly amendments: readonly SessionContextAmendmentV1[];
+  readonly journalEnabled?: boolean;
+  readonly maxSelectors?: number;
+  readonly refScopes?: Readonly<Record<string, SessionContextRightsScopeV1>>;
+}
+
+export interface SessionContextApplyAmendmentsResultV1 {
+  readonly verdicts: readonly SessionContextGateVerdictV1[];
+  readonly query: SessionContextQueryV1;
+}
+
+declare const admittedShadowTag: unique symbol;
+export type AdmittedSessionContextSelectorV1 = SessionContextSelectorV1 & {
+  readonly [admittedShadowTag]: "selector";
+};
+export type AdmittedSessionContextViewEntryV1 = SessionContextAuthoredItemInputV1 & {
+  readonly [admittedShadowTag]: "item";
+};
+
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
+const VALID_AUTHORS: readonly SessionContextItemRefV1["authoredBy"][] = [
+  "code",
+  "shadow",
+  "main_model",
+  "dreaming",
+];
+
+function shadowRefusal(
+  code: Parameters<typeof privacyRefusal>[1],
+  message: string,
+  retryable = false,
+): Result<never> {
+  return deepFreeze(privacyRefusal<never>("capture", code, message, retryable));
+}
+
+function isValidEventId(value: unknown, maxBytes = 512): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value === value.trim() &&
+    Buffer.byteLength(value, "utf8") <= maxBytes &&
+    !CONTROL_CHAR_RE.test(value)
+  );
+}
+
+function hasModelAttribution(modelRef: unknown, sources: unknown): boolean {
+  return (
+    isValidModelRef(modelRef) &&
+    Array.isArray(sources) &&
+    sources.length > 0 &&
+    sources.every((id) => isValidEventId(id))
+  );
+}
 
 export interface SessionContextEngineKeyV1 { readonly tenantId: string; readonly workspaceId: string; readonly derivedWorktreeId: string; readonly roleRef?: string; readonly sessionId: string; }
 
