@@ -1,26 +1,59 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  createEngramSessionIngestFront,
   deriveSessionFrontIdempotencyKey,
   validateSessionExtractionProposalBatch,
   type ExtractedCandidateItem,
+  type RawSessionEventEnvelope,
   type SessionContextAmendmentV1,
   type SessionExtractionProposalBatch,
+  type SessionExtractionReceipt,
+  type SessionFrontCommitV1,
+  type SessionFrontStoreV1,
 } from "../src/session-front-contracts.js";
-import { EXTRACTION_SEMANTICS_VERSION } from "../src/extraction-batch.js";
+import {
+  EXTRACTION_SEMANTICS_VERSION,
+  runSessionExtraction,
+  type SessionExtractionPorts,
+  type SessionExtractionSliceInput,
+} from "../src/extraction-batch.js";
 import {
   admitAuthoredViewEntry,
   admitShadowSelector,
+  createSessionContextEngineV1,
+  SESSION_SHADOW_MODES,
+  type SessionContextEngineKeyV1,
+  type SessionShadowModeV1,
 } from "../src/session-context/engine.js";
 import { deriveSessionContextSelectorId } from "../src/session-context/gate.js";
+import { SESSION_SHADOW_MODES as ADAPTER_SHADOW_MODES } from "../src/session-extraction-adapter.js";
 
 const TENANT_ID = "tenant-sj10";
 const WORKSPACE_ID = "workspace-sj10";
+const OTHER_TENANT = "tenant-foreign";
 const WORKTREE_ID = `wt:${"a".repeat(64)}`;
+const OTHER_WORKTREE = `wt:${"b".repeat(64)}`;
+const ROLE_REF = "AGENTS";
+const OTHER_ROLE = "PRINCIPAL";
 const SESSION_ID = "sess_pseudo:0123456789abcdef0123456789abcdef";
+const OTHER_SESSION = "sess_pseudo:fedcba9876543210fedcba9876543210";
+const PEER_SESSION = "sess_pseudo:22223333444455556666777788889999";
+const UNASSIGNED_SESSION = "sess_pseudo:3333444455556666777788889999aaaa";
+const FOREIGN_ROLE_SESSION = "sess_pseudo:444455556666777788889999aaaabbbb";
+const FOREIGN_WT_SESSION = "sess_pseudo:55556666777788889999aaaabbbbcccc";
+const ACTOR_ID = "actor_pseudo:11112222333344445555666677778888";
+const CLONE_ID = "clone:sj10-local";
+const FIXED_NOW = "2026-06-01T00:00:00.000Z";
 const DEADLINE_AT = "2026-06-02T00:00:00.000Z";
 const SHADOW_MODEL = "anthropic:claude-haiku-4";
 const MAIN_MODEL = "anthropic:claude-sonnet-4";
 const CONTENT_DIGEST = `sha256:${"1".repeat(64)}` as const;
+const ABSENT = Symbol("absent");
+const FOUR_FORMS = [ABSENT, null, undefined, "unknown"] as const;
+
+const sha256Text = (text: string) =>
+  `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}` as const;
 
 const captureFailure = (code: string, message: string, retryable = false) => ({
   ok: false,
@@ -56,6 +89,23 @@ function makeBatch(
   };
 }
 
+function change<T>(fixture: T, path: string, value: unknown): T {
+  const [head, ...rest] = path.split(".");
+  const copy = Array.isArray(fixture) ? [...fixture] : { ...(fixture as Record<string, unknown>) };
+  if (rest.length > 0) {
+    (copy as Record<string, unknown>)[head!] = change(
+      (copy as Record<string, unknown>)[head!],
+      rest.join("."),
+      value,
+    );
+  } else if (value === ABSENT) {
+    delete (copy as Record<string, unknown>)[head!];
+  } else {
+    (copy as Record<string, unknown>)[head!] = value;
+  }
+  return copy as T;
+}
+
 function makeSingleReadProxy<T extends object>(value: T): {
   readonly proxy: T;
   readonly reads: PropertyKey[];
@@ -74,6 +124,86 @@ function makeRevokedProxy(): unknown {
   const { proxy, revoke } = Proxy.revocable({}, {});
   revoke();
   return proxy;
+}
+
+function makeStore(): {
+  readonly store: SessionFrontStoreV1;
+  readonly commits: SessionFrontCommitV1[];
+  seedForeignEvent(id: string, tenantId: string, workspaceId: string, sessionRef?: string): void;
+} {
+  const commits: SessionFrontCommitV1[] = [];
+  const events = new Map<
+    string,
+    {
+      readonly scope: { readonly tenantId: string; readonly workspaceId: string };
+      disposition: "pending_extraction" | "proposed" | "empty_verified" | "withheld_d7";
+      readonly ordinal?: number;
+      readonly sessionRef?: string;
+      readonly contextRecord?: Extract<SessionFrontCommitV1, { kind: "event" }>["contextRecord"];
+    }
+  >();
+  return {
+    commits,
+    seedForeignEvent(id, tenantId, workspaceId, sessionRef) {
+      events.set(id, {
+        scope: { tenantId, workspaceId },
+        disposition: "pending_extraction",
+        ...(sessionRef === undefined ? {} : { sessionRef }),
+      });
+    },
+    store: {
+      async transact(_scope, apply) {
+        const staged: SessionFrontCommitV1[] = [];
+        const res = await apply({
+          cursor: String(commits.length + 1),
+          async readReplay(kind, key) {
+            const hit = commits.find((c) => c.kind === kind && c.idempotencyKey === key);
+            return hit
+              ? ({ kind: hit.kind, inputDigest: hit.inputDigest, receipt: hit.receipt } as never)
+              : undefined;
+          },
+          async readEvent(id) {
+            const rec = events.get(id);
+            return rec ? { ...rec } : undefined;
+          },
+          async write(commit) {
+            staged.push(commit);
+          },
+        });
+        if (res.ok) {
+          for (const c of staged) {
+            commits.push(c);
+            if (c.kind === "event") {
+              events.set(c.receipt.eventRecordId, {
+                scope: c.scope,
+                disposition: c.receipt.extractionDisposition,
+                ...(c.ordinal === undefined ? {} : { ordinal: c.ordinal.throughOrdinal }),
+                sessionRef: c.event.sessionRef,
+                ...(c.contextRecord === undefined ? {} : { contextRecord: c.contextRecord }),
+              });
+            } else {
+              for (const [id, disp] of Object.entries(c.receipt.sourceDispositions)) {
+                const prev = events.get(id);
+                if (prev) prev.disposition = disp;
+              }
+            }
+          }
+        }
+        return res;
+      },
+    },
+  };
+}
+
+function makeKey(overrides: Partial<SessionContextEngineKeyV1> = {}): SessionContextEngineKeyV1 {
+  return {
+    tenantId: TENANT_ID,
+    workspaceId: WORKSPACE_ID,
+    derivedWorktreeId: WORKTREE_ID,
+    roleRef: ROLE_REF,
+    sessionId: SESSION_ID,
+    ...overrides,
+  };
 }
 
 describe("SJ-10: the shadow's output in the journal", () => {
