@@ -1651,3 +1651,126 @@ describe("BD-10 tree-22: Chart 4 orchestrator weighted EN #509/drops and distinc
     });
   });
 });
+
+describe("BD-10 tree-23: Chart 4 orchestrator unweighted FR blind zero-accepted & disabled ceiling", () => {
+  it("renders unweighted FR Chart 4 with 0/20 hatch tail, outerRing, disabled ceiling and custom title", () => {
+    const rFull = makeBarRecord({ armId: "g1", provider: "Google", model: "gemini-4-argon", modelLabel: "Argon Ok",
+      accepted: 20, failed: 0 });
+    const rZeroInc = makeBarRecord({ armId: "m1", provider: "Meta", model: "muse-spark-1.3",
+      modelLabel: "Muse ZeroInc", incomplete: true, isHighlighted: true, accepted: 0, failed: 20 });
+    const res = { ...makeBarResults([
+      rZeroInc, makeBarRecord({ armId: "g1", comparator: "alt", isPrimaryComparator: false, accepted: 0, failed: 20 }),
+      makeBarRecord({ armId: "g1", field: "office.province", accepted: 10, failed: 10 }), rFull,
+    ], { partition: "blind", fields: ["office.city", "office.province"],
+      fieldLabels: { "office.city": { en: "office municipality", fr: "municipalité" } },
+      krippendorffAlphaByField: { "office.city": 0.8, "office.province": 0.85 } }),
+    supportFloors: { recallMinPositives: 30, precisionMinPredictions: 30, failureCeiling: 1 },
+    campaignId: "blind-acc-fr" };
+    const out = renderAcceptanceChart({
+      results: res, field: "office.city", fontSize: 12.5, language: "fr", title: "  Acceptation aveugle  ",
+    });
+    const EXP_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 238" width="1300" height="238"'
+      + ' role="img" aria-labelledby="fig-office-city-acceptance-title"'
+      + ' aria-describedby="fig-office-city-acceptance-desc" font-family="var(--st-font-sans, Inter, system-ui,'
+      + ' -apple-system, BlinkMacSystemFont, \'Segoe UI\', \'DejaVu Sans\', sans-serif)"><title'
+      + ' id="fig-office-city-acceptance-title">Acceptation aveugle</title><desc'
+      + ' id="fig-office-city-acceptance-desc">Acceptation aveugle (Échantillon non pondéré, blind) : 2 bras, 0'
+      + ' citations annulées, 0 unités insuffisantes.</desc><style>'
+      + `${SVG_THEME_CSS}`
+      + '</style><rect width="1300" height="238" fill="var(--st-semantic-surface-default, #ffffff)"/><text x="650"'
+      + ' y="24" font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">Acceptation aveugle</text><text x="650" y="44" font-size="12" font-weight="400"'
+      + ' text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Échantillon non pondéré · blind'
+      + ' · blind-acc-fr</text><line x1="250" y1="58" x2="250" y2="102" stroke="var(--st-semantic-border-subtle,'
+      + ' #e2e8f0)" stroke-width="1"/><text x="250" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0%</text><line x1="330" y1="58" x2="330" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="330" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">10%</text><line'
+      + ' x1="410" y1="58" x2="410" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="410" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">20%</text><line x1="490" y1="58" x2="490" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="490" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">30%</text><line'
+      + ' x1="570" y1="58" x2="570" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="570" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">40%</text><line x1="650" y1="58" x2="650" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="650" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">50%</text><line'
+      + ' x1="730" y1="58" x2="730" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="730" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">60%</text><line x1="810" y1="58" x2="810" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="810" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">70%</text><line'
+      + ' x1="890" y1="58" x2="890" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="890" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">80%</text><line x1="970" y1="58" x2="970" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="970" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">90%</text><line'
+      + ' x1="1050" y1="58" x2="1050" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="1050" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">100%</text><rect x="250" y="58" width="800" height="44"'
+      + ' fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)" stroke-width="1"/><text x="650" y="142"'
+      + ' font-size="13" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)">Taux'
+      + ' d&#39;acceptation (Échantillon non pondéré · blind)</text><defs><pattern'
+      + ' id="fig-office-city-acceptance-fail-hatch" width="6" height="6" patternUnits="userSpaceOnUse"'
+      + ' patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--st-semantic-feedback-error, #dc2626)"'
+      + ' fill-opacity="0.18"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--st-semantic-feedback-error, #dc2626)"'
+      + ' stroke-width="2"/></pattern></defs><rect x="233.5" y="64.5" width="9" height="9"'
+      + ' fill="var(--st-semantic-data-category5, #59A14F)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="228" y="73" font-size="12.5" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Argon Ok</text><rect x="250" y="61" width="800" height="16"'
+      + ' fill="var(--st-semantic-data-category5, #59A14F)" fill-opacity="0.82"/><text x="1060" y="73" font-size="11"'
+      + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">20/20 · nulled:0'
+      + '</text><g><circle cx="238" cy="91" r="5" fill="var(--st-semantic-surface-default, #ffffff)"'
+      + ' stroke="var(--st-semantic-data-category3, #E15759)" stroke-width="1.9" stroke-dasharray="3.5 2"/><circle'
+      + ' cx="238" cy="91" r="9" fill="none" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="2.4"/>'
+      + '</g><text x="228" y="95" font-size="12.5" font-weight="700" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Muse ZeroInc</text><rect x="250" y="83" width="800"'
+      + ' height="16" fill="url(#fig-office-city-acceptance-fail-hatch)" stroke="var(--st-semantic-feedback-error,'
+      + ' #dc2626)" stroke-width="0.75"/><text x="1060" y="95" font-size="11" font-weight="700" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0/20 · nulled:0</text><circle cx="255" cy="164" r="5"'
+      + ' fill="var(--st-semantic-data-category5, #59A14F)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="265" y="168" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Google</text><circle cx="330.26" cy="164" r="5"'
+      + ' fill="var(--st-semantic-data-category3, #E15759)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="340.26" y="168" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Meta</text><circle cx="255" cy="186" r="4.5"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="265" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">circle: muse-spark-1.3</text><rect x="417.87" y="181.95"'
+      + ' width="8.1" height="8.1" fill="var(--st-semantic-text-secondary, #475569)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="431.92" y="190"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">square: gemini-4-argon</text><rect x="590.04" y="181" width="12" height="9"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)" fill-opacity="0.82"/><text x="605.04" y="190"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">Accepté</text><rect x="671.86" y="181" width="12" height="9"'
+      + ' fill="url(#fig-office-city-acceptance-fail-hatch)" stroke="var(--st-semantic-feedback-error, #dc2626)"'
+      + ' stroke-width="0.75"/><text x="686.86" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Échecs</text><circle cx="754.18" cy="186" r="4.5"'
+      + ' fill="var(--st-semantic-surface-default, #ffffff)" stroke="var(--st-semantic-text-secondary, #475569)"'
+      + ' stroke-width="1.9" stroke-dasharray="3.5 2"/><text x="764.18" y="190" font-size="11.5" font-weight="400"'
+      + ' text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Incomplet</text><circle cx="845.2"'
+      + ' cy="186" r="4.5" fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary,'
+      + ' #0f172a)" stroke-width="2.4"/><text x="855.2" y="190" font-size="11.5" font-weight="400"'
+      + ' text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Mis en avant</text><text x="250"'
+      + ' y="212" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary,'
+      + ' #475569)">Estimateur : Échantillon non pondéré · Partition : blind</text></svg>';
+    expect(out.svg).toBe(EXP_SVG);
+    expect(out).toEqual({
+      svg: EXP_SVG, slug: "office-city", field: "office.city", estimator: "unweighted", failureCeiling: 1,
+      width: 1300, height: 238, layout: { ml: 250, mt: 58, iw: 800, mr: 250, totalWidth: 1300, plotHeight: 44 },
+      plottedArms: [
+        { record: rFull, accepted: 20, attempted: 20, failed: 0, acceptanceRate: 1, acceptedWidth: 800, failedWidth: 0,
+          y: 58, rowCenterY: 69, color: "var(--st-semantic-data-category5, #59A14F)", shape: "square",
+          state: "api_filled", unverifiedQuotesNulled: 0, unverifiedWholeRecordsDropped: null, insufficient: 0,
+          rightText: "20/20 · nulled:0" },
+        { record: rZeroInc, accepted: 0, attempted: 20, failed: 20, acceptanceRate: 0, acceptedWidth: 0,
+          failedWidth: 800, y: 80, rowCenterY: 91, color: "var(--st-semantic-data-category3, #E15759)",
+          shape: "circle", state: "incomplete_hollow_dashed", unverifiedQuotesNulled: 0,
+          unverifiedWholeRecordsDropped: null, insufficient: 0, rightText: "0/20 · nulled:0" },
+      ],
+      legendNotes: ["Estimateur : Échantillon non pondéré · Partition : blind"],
+    });
+  });
+});
