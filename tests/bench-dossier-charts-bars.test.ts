@@ -3045,3 +3045,60 @@ describe("BD-10 tree-34: 2x2 overview 1500x1125 unweighted scalar FR full SVG & 
     });
   });
 });
+
+describe("BD-10 tree-35: overview error propagation and bar boundary/sort/whisker hardening", () => {
+  it("propagates Cost, PR and Bar errors through renderFieldOverviewSheet and pins boundaries", () => {
+    const ok0 = makeBarRecord({ armId: "a0" });
+    const ok1: BenchResultRecord = { ...ok0, armId: "a1", cost: { ...ok0.cost, currency: "USD" } };
+    const badCcy = makeBarResults([ok0, ok1]);
+    const badCnt = makeBarResults([ok0, makeBarRecord({ armId: "a1", accepted: 19, failed: 0 })]);
+    const badEst = makeBarResults([ok0, { ...ok0, armId: "a1", recall: 0.99 }]);
+    const okRes = makeBarResults([ok0]);
+    expect([
+      catchBar(() => renderFieldOverviewSheet({ results: badCcy, field: "office.city" })),
+      catchBar(() => renderFieldOverviewSheet({ results: okRes, field: "office.city", viewport: "0.8,0.2,0,1" })),
+      catchBar(() => renderFieldOverviewSheet({ results: badCnt, field: "office.city" })),
+      catchBar(() => renderFieldOverviewSheet({ results: badEst, field: "office.city" })),
+      catchBar(() => renderFieldOverviewSheet({ results: okRes, field: "office.city", title: "" })),
+      catchBar(() => renderFieldOverviewSheet({ results: okRes, field: "office.city", sheetSize: "bad" as never })),
+    ]).toEqual([
+      ["F1CostChartError", "CURRENCY_MISMATCH", "$.records[1].cost.currency",
+        "CURRENCY_MISMATCH at $.records[1].cost.currency: expected CAD"],
+      ["PrecisionRecallChartError", "VIEWPORT_ORDER", "$.viewport.rMin",
+        "VIEWPORT_ORDER at $.viewport.rMin: rMin must be < rMax"],
+      ["BarChartError", "COUNT_IDENTITY", "$.records[1].accepted", "COUNT_IDENTITY at $.records[1].accepted"],
+      ["BarChartError", "ESTIMATOR_MISMATCH", "$.records[1].recall", "ESTIMATOR_MISMATCH at $.records[1].recall"],
+      ["SvgPrimitiveError", "EMPTY_STRING", "$.title", "EMPTY_STRING at $.title"],
+      ["SvgPrimitiveError", "BAD_ENUM", "$.sheetSize", "BAD_ENUM at $.sheetSize"],
+    ]);
+    const lowNullIv: BenchInterval = { ...UNWEIGHTED_WILSON_IV, low: null };
+    const wilsonHiNull: BenchInterval = { ...UNWEIGHTED_WILSON_IV, high: null };
+    const cpClosed: BenchInterval = {
+      estimator: "unweighted", method: "clopper_pearson_95_one_sided", clustering: "independent_site",
+      valid: true, low: 0.3, high: 0.9,
+    };
+    expect([
+      resolveRecallWhisker(makeBarRecord({ recallInterval: lowNullIv }), "unweighted"),
+      resolveRecallWhisker(makeBarRecord({ recallInterval: wilsonHiNull }), "unweighted"),
+      resolveRecallWhisker(makeBarRecord({ recallInterval: cpClosed }), "unweighted"),
+    ]).toEqual([null, null, { low: 0.3, high: 0.9, oneSided: true, method: "clopper_pearson_95_one_sided" }]);
+    const dropOnlyArm: PlottedAcceptanceArm = {
+      record: ok0, accepted: 20, attempted: 20, failed: 0, acceptanceRate: 1, acceptedWidth: 800, failedWidth: 0,
+      y: 58, rowCenterY: 69, color: "var(--st-semantic-data-category1, #4E79A7)", shape: "circle",
+      state: "api_filled", unverifiedQuotesNulled: 0, unverifiedWholeRecordsDropped: 2, insufficient: 0,
+      rightText: "20/20 · nulled:0 · dropped:2",
+    };
+    expect([
+      collectAcceptanceLegendItems([dropOnlyArm], "office-city", "acceptance", 0.05, "U", "eval", "en").legendNotes,
+      collectAcceptanceLegendItems([dropOnlyArm], "office-city", "acceptance", 0.05, "U", "eval", "fr").legendNotes,
+    ]).toEqual([
+      ["Estimator: U · Partition: eval", "Quote drops: 0 nulled, 2 whole records dropped"],
+      ["Estimateur : U · Partition : eval", "Rejets de citation : 0 annulées, 2 enregistrements rejetés"],
+    ]);
+    const sF2 = makeBarRecord({ armId: "f2", accepted: 15, attempted: 20, failed: 4, unverifiedQuotesNulled: 0 });
+    const sF1N2 = makeBarRecord({ armId: "n2", accepted: 15, attempted: 20, failed: 2, unverifiedQuotesNulled: 2 });
+    const sF1N1 = makeBarRecord({ armId: "n1", accepted: 15, attempted: 20, failed: 2, unverifiedQuotesNulled: 1 });
+    const sF1N1b = makeBarRecord({ armId: "n1b", accepted: 15, attempted: 20, failed: 2, unverifiedQuotesNulled: 1 });
+    expect(sortAcceptanceRecords([sF2, sF1N2, sF1N1, sF1N1b]).map((r) => r.armId)).toEqual(["n1", "n1b", "n2", "f2"]);
+  });
+});
