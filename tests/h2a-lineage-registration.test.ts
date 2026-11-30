@@ -3973,4 +3973,137 @@ describe("four-state inputs, non-default shadowing, and standalone symmetric gua
     expect(hitDenyP.ownKeysCalls()).toBe(1);
     expect(hitDenyP.getCalls()).toBe(0);
   });
+
+  it("refuses revoked or throwing Proxies, __proto__, sparse arrays, cycles, surrogates, and extra keys", async () => {
+    const bindRaw = { id: "h2a:p~leaf", parentInstance: "h2a:p", name: "leaf", createdAt: NOW };
+    const parRaw = { instanceKey: "h2a:p", role: "AGENTS" as const, capabilities: ["cap:a"], scopes: ["s:1"] };
+    const actRaw = { instanceKey: "h2a:a1", capabilities: ["cap:a"], declaredCapabilities: ["cap:d"] };
+    const { store } = await openRegistryWithTrack("sentropic.agile-product");
+    const baseIn = buildUpsertInput(makeRolesTemplate());
+    const optsRaw = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+
+    const rev = Proxy.revocable({}, {});
+    rev.revoke();
+    const boomP = new Proxy({ x: 1 }, { getOwnPropertyDescriptor() { throw new Error("trap"); } });
+    const readable = "must be readable as plain data";
+    expect(parseSubagentAddress(rev.proxy)).toEqual(
+      guardRefused("H2A_SUBAGENT_INVALID_ADDRESS", "address", "address must be a string"),
+    );
+    expect(resolveSubagentRoleInheritance(rev.proxy, parRaw)).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "binding", `binding ${readable}`),
+    );
+    expect(resolveSubagentRoleInheritance(bindRaw, rev.proxy)).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "parent", `parent ${readable}`),
+    );
+    expect(resolveSubagentRoleInheritance(boomP, parRaw)).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "binding", `binding ${readable}`),
+    );
+    expect(evaluateActorCapabilities(rev.proxy, ["cap:a"])).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "actor", `actor ${readable}`),
+    );
+    expect(evaluateActorCapabilities(actRaw, rev.proxy)).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "requiredCapabilities", `requiredCapabilities ${readable}`),
+    );
+    expect(await verifyArchiV1Unchanged(rev.proxy)).toEqual(archiRefused("registry", `registry ${readable}`));
+    expect(await upsertRoleOntologyGraph(rev.proxy, optsRaw)).toEqual(
+      refused("refused-metamodel-invalid", "MM_SYNTAX_NON_PLAIN_OBJECT", "input", "input", `input ${readable}`),
+    );
+    expect(await upsertRoleOntologyGraph(baseIn, rev.proxy)).toEqual(
+      refused("refused-metamodel-invalid", "MM_SYNTAX_NON_PLAIN_OBJECT", "options", "options", `options ${readable}`),
+    );
+    expect(await upsertRoleOntologyGraph(boomP, optsRaw)).toEqual(
+      refused("refused-metamodel-invalid", "MM_SYNTAX_NON_PLAIN_OBJECT", "input", "input", `input ${readable}`),
+    );
+
+    const protoObj = JSON.parse('{"__proto__":{}}') as Record<string, unknown>;
+    const protoArr: unknown[] = [];
+    Object.defineProperty(protoArr, "__proto__", { value: {}, enumerable: true });
+    const protoMsg = "must not be stated: __proto__ is forbidden";
+    expect(resolveSubagentRoleInheritance(protoObj, parRaw)).toEqual(
+      guardRefused("MM_SYNTAX_FORBIDDEN_PROTO_KEY", "binding.__proto__", `binding.__proto__ ${protoMsg}`),
+    );
+    expect(evaluateActorCapabilities(actRaw, protoArr)).toEqual(
+      guardRefused(
+        "MM_SYNTAX_FORBIDDEN_PROTO_KEY",
+        "requiredCapabilities.__proto__",
+        `requiredCapabilities.__proto__ ${protoMsg}`,
+      ),
+    );
+    expect(await upsertRoleOntologyGraph(protoObj, optsRaw)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_FORBIDDEN_PROTO_KEY",
+        "input.__proto__",
+        "input",
+        `input.__proto__ ${protoMsg}`,
+      ),
+    );
+    expect(evaluateActorCapabilities({ ...actRaw, [Symbol("k")]: 1 })).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "actor", "actor must hold no symbol key"),
+    );
+    expect(resolveSubagentRoleInheritance(new Date(), parRaw)).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "binding", "binding must be a plain object"),
+    );
+    const sparse: string[] = [];
+    sparse[1] = "cap:a";
+    expect(evaluateActorCapabilities(actRaw, sparse)).toEqual(
+      guardRefused(
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "requiredCapabilities",
+        "requiredCapabilities must be a dense array holding its elements alone",
+      ),
+    );
+    const cyc: Record<string, unknown> = { ...bindRaw };
+    cyc.self = cyc;
+    expect(resolveSubagentRoleInheritance(cyc, parRaw)).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "binding.self", "binding.self must not contain a cycle"),
+    );
+    expect(parseSubagentAddress("h2a:p~\uD800bad")).toEqual(
+      guardRefused("H2A_SUBAGENT_INVALID_ADDRESS", "address", "address must be a well-formed subagent address"),
+    );
+    expect(evaluateActorCapabilities(actRaw, ["bad\uDC00"])).toEqual(
+      guardRefused(
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "requiredCapabilities[0]",
+        "requiredCapabilities[0] must be well-formed Unicode",
+      ),
+    );
+    expect(await upsertRoleOntologyGraph({ ...baseIn, rawTemplateUtf8: "bad\uD800" }, optsRaw)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_PARSE_ERROR",
+        "input.rawTemplateUtf8",
+        "input",
+        "input.rawTemplateUtf8 must be non-empty UTF-8 text",
+      ),
+    );
+    const closedMsg = "must not be stated: closed schema";
+    expect(resolveSubagentRoleInheritance({ ...bindRaw, extra: 1 }, parRaw)).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "binding.extra", `binding.extra ${closedMsg}`),
+    );
+    expect(resolveSubagentRoleInheritance(bindRaw, { ...parRaw, extra: 1 })).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "parent.extra", `parent.extra ${closedMsg}`),
+    );
+    expect(evaluateActorCapabilities({ ...actRaw, extra: 1 })).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "actor.extra", `actor.extra ${closedMsg}`),
+    );
+    expect(await upsertRoleOntologyGraph({ ...baseIn, extra: 1 }, optsRaw)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "input.extra",
+        "input",
+        `input.extra ${closedMsg}`,
+      ),
+    );
+    expect(await upsertRoleOntologyGraph(baseIn, { ...optsRaw, extra: 1 })).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "options.extra",
+        "options",
+        `options.extra ${closedMsg}`,
+      ),
+    );
+  });
 });
