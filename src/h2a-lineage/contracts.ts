@@ -106,3 +106,75 @@ export function canSignArtifactKind(role: unknown, artifactKind: unknown): boole
   if (!(H2A_ARTIFACT_KINDS as readonly string[]).includes(artifactKind)) return false;
   return H2A_AUTHORITY_MATRIX[artifactKind as H2AArtifactKind].includes(role as H2ARole);
 }
+
+/** Closed package-owner enum for `H2aHarnessSkillGraph` nodes (`S4 §1.3`). */
+export const H2A_SKILL_PACKAGE_OWNERS = Object.freeze(["@sentropic/h2a", "@sentropic/track"] as const);
+export type H2aSkillPackageOwner = (typeof H2A_SKILL_PACKAGE_OWNERS)[number];
+
+/** The 12 `@sentropic/h2a` skills that stay free of `track_domain:*` pins (`S4 §1.3–1.4`). */
+export const H2A_GENERIC_HARNESS_SKILLS = Object.freeze([
+  "harness/SKILL.md",
+  "harness/using-harness",
+  "harness/brainstorm",
+  "harness/plan",
+  "harness/debug",
+  "harness/test",
+  "harness/review",
+  "harness/security",
+  "harness/adopt",
+  "h2a",
+  "h2a-run",
+  "model-eval",
+] as const);
+
+/** The single `@sentropic/h2a` skill coupled to `lineage: "track"` (`S4 §1.3`). */
+export const H2A_TRACK_COUPLED_H2A_SKILLS = Object.freeze(["harness/track-report"] as const);
+/** All 13 `@sentropic/h2a`-owned skills whose digests and step DAGs live in `lineage: "h2a"`. */
+export const H2A_OWNED_SKILLS = Object.freeze([
+  ...H2A_GENERIC_HARNESS_SKILLS,
+  ...H2A_TRACK_COUPLED_H2A_SKILLS,
+] as const);
+
+/** The 4 external `@sentropic/track` skill anchors (`skillArtifactDigest: null`, zero steps; `S4 §1.3`). */
+export const H2A_EXTERNAL_TRACK_SKILL_ANCHORS = Object.freeze([
+  "propose-workpackages",
+  "present-decision",
+  "branch-lifecycle",
+  "track-operation",
+] as const);
+
+/** Read-only `track_domain:*` cross-lineage relations allowed in `sentropic.h2a-harness-and-skills` (`S4 §1.3`). */
+export const H2A_TRACK_ALLOWED_RELATIONS = Object.freeze([
+  "governsTrackWbsScope",
+  "governsTrackHierarchyTarget",
+  "projectsTrackDecisionOrReport",
+] as const);
+
+/** Closed read-only `archi@1` target kinds allowed as external endpoints in `lineage: "h2a"` (`S4 §1.4`). */
+export const H2A_ARCHI_ALLOWED_TARGETS = Object.freeze(["actor", "artifact", "runtime", "repo"] as const);
+
+/** Canonical subagent address separator (`S4 §1.2.1`, `packages/h2a/src/subagents.ts:25`). */
+export const SUBAGENT_ADDRESS_SEPARATOR = "~" as const;
+/** Canonical subagent address grammar split on `lastIndexOf("~")` (`S4 §1.2.1`, `§5.1`). */
+export const SUBAGENT_ADDRESS_RE = /^[^/\\<>"|?*]+~[^~/\\<>"|?*]+$/;
+/** Mandatory inherited role for every `H2aSubagentBinding` (`DEC-068`, `S4 §1.2.1`, `§5.1`). */
+export const SUBAGENT_INHERITED_ROLE: Extract<H2ARole, "AGENTS"> = "AGENTS";
+
+/** Closed diagnostic codes for standalone subagent and capability guards. */
+export const H2A_GUARD_DIAGNOSTIC_CODES = Object.freeze([
+  "MM_SYNTAX_NON_PLAIN_OBJECT",
+  "MM_SYNTAX_FORBIDDEN_PROTO_KEY",
+  "H2A_SUBAGENT_INVALID_ADDRESS",
+  "H2A_SUBAGENT_PARENT_MISMATCH",
+  "H2A_SUBAGENT_PARENT_NOT_AGENTS",
+  "H2A_SUBAGENT_ROLE_OVERRIDE_FORBIDDEN",
+  "H2A_SUBAGENT_CAPABILITIES_EXCEED_PARENT",
+  "H2A_SUBAGENT_SCOPES_EXCEED_PARENT",
+] as const);
+export type H2aGuardDiagnosticCode = (typeof H2A_GUARD_DIAGNOSTIC_CODES)[number];
+export interface H2aGuardDiagnostic {
+  readonly code: H2aGuardDiagnosticCode;
+  readonly severity: "error";
+  readonly path: string;
+  readonly message: string;
+}
