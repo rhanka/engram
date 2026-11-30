@@ -1,4 +1,5 @@
 import { createSubtypeLookup, flattenTypeSlots, loadBpmnDescriptor, type FlattenedSlot } from "./descriptor.js";
+import { deepFreeze } from "./freeze.js";
 import excludedJson from "./tables/excluded-slots.json" with { type: "json" };
 import requiredJson from "./tables/required-slots.json" with { type: "json" };
 import tiersJson from "./tables/tiers.json" with { type: "json" };
@@ -43,25 +44,22 @@ export function createTreeIndex(inputs?: TreeSchemaInputs): BpmnTreeIndex {
         excluded.add(s.name);
         continue;
       }
-      slots.set(s.name, Object.freeze(s));
-      if (s.isId) idSlot = s;
+      const slot: FlattenedSlot = s.xml ? { ...s, xml: { ...s.xml } } : { ...s };
+      slots.set(slot.name, slot);
+      if (slot.isId) idSlot = slot;
       const minOccurs = reqMin.get(slotId);
-      if (minOccurs !== undefined) required.push(Object.freeze({ slot: s, minOccurs }));
-      if (s.default !== undefined) defaults.push(s);
+      if (minOccurs !== undefined) required.push({ slot, minOccurs });
+      if (slot.default !== undefined) defaults.push(slot);
     }
-    Object.freeze(required);
-    Object.freeze(defaults);
-    const groups = Object.freeze(
-      src.requiredSlots.exclusiveGroups
-        .filter((g) => isSubtype(t.name, g.declaringType))
-        .map((g) => Object.freeze({
-          declaringType: g.declaringType,
-          branches: Object.freeze(g.branches.map((b) => Object.freeze([...b]))),
-        })),
-    );
-    typeMap.set(t.name, Object.freeze({ name: t.name, slots, excluded, idSlot, required, defaults, groups }));
+    const groups = src.requiredSlots.exclusiveGroups
+      .filter((g) => isSubtype(t.name, g.declaringType))
+      .map((g) => ({
+        declaringType: g.declaringType,
+        branches: g.branches.map((b) => [...b]),
+      }));
+    typeMap.set(t.name, { name: t.name, slots, excluded, idSlot, required, defaults, groups });
   }
-  return Object.freeze({ prefix: src.descriptor.prefix, isSubtype, enums, allTypes, abstractTypes, outTypes, typeMap });
+  return deepFreeze({ prefix: src.descriptor.prefix, isSubtype, enums, allTypes, abstractTypes, outTypes, typeMap });
 }
 
 /** Returns the caller-supplied index or the lazily cached default BPMN index. */

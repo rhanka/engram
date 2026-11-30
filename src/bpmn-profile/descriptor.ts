@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { deepFreeze } from "./freeze.js";
 import { BPMN_MODDLE_VENDOR_DIR } from "./pins.js";
 
 export interface DescriptorProperty {
@@ -17,7 +18,7 @@ export interface FlattenedSlot extends DescriptorProperty { declaringType: strin
 export type TiersTable = { core: string[]; extended: string[]; out: string[] };
 export type ExcludedSlotsTable = { global: { slot: string }[]; perType: { type: string; slot: string }[] };
 export type TypeClass = "K-1" | "K-2" | "K-3" | "K-4";
-export const SCALAR_TYPES = new Set(["String", "Boolean", "Integer", "Real"]);
+export const SCALAR_TYPES = deepFreeze(new Set(["String", "Boolean", "Integer", "Real"]));
 const PORT_TYPES = new Set(["DataInput", "DataOutput"]);
 /** Reads the vendored bpmn.json descriptor (spec §2.2, §3.1). */
 export function loadBpmnDescriptor(vendorDir: string = BPMN_MODDLE_VENDOR_DIR): BpmnDescriptor {

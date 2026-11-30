@@ -1,4 +1,5 @@
 import { loadBpmnDescriptor, type BpmnDescriptor, type FlattenedSlot } from "./descriptor.js";
+import { deepFreeze } from "./freeze.js";
 import childOrderJson from "./tables/child-order.json" with { type: "json" };
 import slotNamedJson from "./tables/slot-named-slots.json" with { type: "json" };
 import type { BpmnTreeIndex, BpmnTreeRuleCode, TreeFinding, TreeValidationOptions } from "./tree-types.js";
@@ -71,12 +72,12 @@ export function createLowerTables(inputs?: LowerTablesInputs): BpmnLowerTables {
   const slotNamed = inputs?.slotNamed ?? slotNamedJson;
   const childOrderByType = new Map<string, readonly string[]>();
   for (const [typeName, slots] of Object.entries(childOrder.byType)) {
-    childOrderByType.set(typeName, Object.freeze([...slots]));
+    childOrderByType.set(typeName, [...slots]);
   }
   const localSchemaSlots = new Set(
     slotNamed.slotNamed.filter((entry) => entry.rule === "local-schema-element").map((entry) => entry.slotId),
   );
-  return Object.freeze({
+  return deepFreeze({
     nsUri: desc.uri,
     typePrefix: desc.xml.typePrefix,
     childOrderByType,
