@@ -4,21 +4,13 @@ import { DIAGRAM_SEMANTIC_SCHEMA } from "../ontology-guardian/diagram-schemas.js
 import { contentDiagramDigest, pinsDigestOf } from "../ontology-guardian/digests.js";
 import type { OntologyRecord, Pin } from "../ontology-guardian/types.js";
 import { loadBpmnDescriptor } from "./descriptor.js";
+import { deepFreeze } from "./freeze.js";
 import { generateProfile } from "./profile.js";
 import classes from "./tables/classes.json" with { type: "json" };
 import draftCorpus from "./tables/draft-corpus.json" with { type: "json" };
 import excluded from "./tables/excluded-slots.json" with { type: "json" };
 import requiredSlots from "./tables/required-slots.json" with { type: "json" };
 import tiers from "./tables/tiers.json" with { type: "json" };
-
-// The catalog owns these JSON objects. Freezing children keeps embedded declarations and stored digests in sync.
-function deepFreeze<T>(value: T): T {
-  if (value && typeof value === "object" && !Object.isFrozen(value)) {
-    for (const child of Object.values(value)) deepFreeze(child);
-    Object.freeze(value);
-  }
-  return value;
-}
 
 const declaration = generateProfile(loadBpmnDescriptor(), { classes, excluded, requiredSlots, tiers });
 const contentDigest = contentDiagramDigest({ ...declaration, profile: declaration.id });
