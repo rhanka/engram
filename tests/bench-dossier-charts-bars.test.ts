@@ -7,7 +7,9 @@ import {
   BAR_CHART_TOP_MARGIN, BAR_CHART_WIDTH, BAR_GLYPH_SIZE, BAR_GUTTER_FONT_SIZE, BAR_LANGUAGES,
   BAR_LABEL_FONT_SIZE, BarChartError, RECALL_DOT_RADIUS, failBar,
 } from "../src/bench-dossier/charts-bars-types.js";
-import { extractBarFieldRecords } from "../src/bench-dossier/charts-bars-input.js";
+import {
+  extractBarFieldRecords, parseBarChartInput, sortAcceptanceRecords, sortRecallRecords,
+} from "../src/bench-dossier/charts-bars-input.js";
 
 function catchBar(fn: () => unknown): readonly [string, string, string, string] {
   try { fn(); } catch (err) {
@@ -120,5 +122,54 @@ describe("BD-10 tree-02: primary bar extraction for weighted and unweighted reco
       extractBarFieldRecords(resU, "office.city", { requireCounts: true }),
       extractBarFieldRecords(resW, "office.city"),
     ]).toEqual([[rA], [rW]]);
+  });
+});
+
+describe("BD-10 tree-03: parseBarChartInput defaults and deterministic recall/acceptance sorting", () => {
+  it("parses absent/undefined/explicit defaults and sorts recall and acceptance with full tie-breakers", () => {
+    const rA = makeBarRecord({
+      armId: "a", recall: 0.7, f1: 0.65, precision: 0.6, accepted: 18, failed: 2,
+      unverifiedQuotesNulled: 3, unverifiedWholeRecordsDropped: 2,
+    });
+    const rB = makeBarRecord({
+      armId: "b", recall: 0.7, f1: 0.72, precision: 0.75, accepted: 18, failed: 2,
+      unverifiedQuotesNulled: 3, unverifiedWholeRecordsDropped: 1,
+    });
+    const rC = makeBarRecord({
+      armId: "c", recall: 0.7, f1: 0.72, precision: 0.78, accepted: 18, failed: 2,
+      unverifiedQuotesNulled: 1, unverifiedWholeRecordsDropped: null,
+    });
+    const rF = makeBarRecord({
+      armId: "f", recall: 0.7, f1: 0.72, precision: null, accepted: 20, failed: 0,
+    });
+    const rNull = makeBarRecord({
+      armId: "nil", recall: null, f1: null, precision: 0.9, accepted: 19, failed: 1,
+      recallInterval: CLUSTERED_NONE_IV, precisionInterval: CLUSTERED_NONE_IV,
+    });
+    const rNull2 = makeBarRecord({
+      armId: "nil2", recall: null, f1: 0.4, precision: 0.8, accepted: 19, failed: 1,
+      recallInterval: CLUSTERED_NONE_IV, precisionInterval: CLUSTERED_NONE_IV,
+    });
+    const rInc = makeBarRecord({
+      armId: "inc", incomplete: true, recall: 0.95, f1: 0.9, accepted: 20, failed: 0,
+    });
+    const res = makeBarResults([rNull, rA, rB, rInc, rC, rNull2, rF]);
+    const dAbs = parseBarChartInput({ results: res, field: "  office.city  " }, { requireCounts: true });
+    const dUnd = parseBarChartInput({
+      results: res, field: "office.city", fontSize: undefined, language: undefined, title: undefined,
+    });
+    const dExp = parseBarChartInput({
+      results: res, field: "office.city", fontSize: 13.5, language: "fr", title: "  Titre  ",
+    });
+    expect([
+      dAbs.field, dAbs.fontSize, dAbs.language, dAbs.title, dAbs.primaryRecords.length,
+      dUnd.fontSize, dUnd.language, dUnd.title, dExp.fontSize, dExp.language, dExp.title,
+    ]).toEqual(["office.city", 11.5, "en", null, 7, 11.5, "en", null, 13.5, "fr", "Titre"]);
+    expect(sortRecallRecords([rNull, rA, rB, rInc, rC, rNull2, rF]).map((r) => r.armId))
+      .toEqual(["c", "b", "f", "a", "nil2", "nil", "inc"]);
+    expect(sortAcceptanceRecords([rNull, rA, rB, rInc, rC, rF]).map((r) => r.armId))
+      .toEqual(["f", "nil", "c", "b", "a", "inc"]);
+    const z0 = makeBarRecord({ armId: "z0", attempted: 0, accepted: 0, failed: 0 });
+    expect(sortAcceptanceRecords([z0, rF]).map((r) => r.armId)).toEqual(["f", "z0"]);
   });
 });
