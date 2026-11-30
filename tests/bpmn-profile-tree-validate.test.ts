@@ -1052,8 +1052,16 @@ describe("bpmn@2 tree index and type resolution (L2a-1b)", () => {
 
     const cached = getTreeIndex();
     expect(Object.isFrozen(cached)).toBe(true);
+    let frozenXmlCount = 0;
     for (const info of cached.typeMap.values()) {
       expect(Object.isFrozen(info), info.name).toBe(true);
+      for (const slot of info.slots.values()) {
+        expect(Object.isFrozen(slot), `${info.name}.${slot.name}`).toBe(true);
+        if (slot.xml !== undefined) {
+          frozenXmlCount++;
+          expect(Object.isFrozen(slot.xml), `${info.name}.${slot.name}.xml`).toBe(true);
+        }
+      }
       expect(Object.isFrozen(info.required), `${info.name}.required`).toBe(true);
       for (const req of info.required) {
         expect(Object.isFrozen(req), `${info.name}.required[]`).toBe(true);
@@ -1068,22 +1076,32 @@ describe("bpmn@2 tree index and type resolution (L2a-1b)", () => {
         for (const br of grp.branches) expect(Object.isFrozen(br), `${info.name}.branch`).toBe(true);
       }
     }
+    expect(frozenXmlCount).toBe(43);
+    const mutableSlotXml = { serialize: "property" };
     const mutableInputs = {
       descriptor: {
         name: "M", uri: "urn:m", prefix: "m", xml: { tagAlias: "lowerCase", typePrefix: "t" },
         enumerations: [],
-        types: [{
-          name: "Definitions",
-          properties: [{ name: "id", type: "String", isId: true }, { name: "a", type: "String" }],
-        }],
+        types: [
+          {
+            name: "Definitions",
+            properties: [
+              { name: "id", type: "String", isId: true },
+              { name: "a", type: "Sub", xml: mutableSlotXml },
+            ],
+          },
+          { name: "Sub", properties: [{ name: "id", type: "String", isId: true }] },
+        ],
       },
-      tiers: { core: ["Definitions"], extended: [], out: [] },
+      tiers: { core: ["Definitions", "Sub"], extended: [], out: [] },
       excluded: { global: [], perType: [] },
       requiredSlots: { requiredSlots: [], exclusiveGroups: [{ declaringType: "Definitions", branches: [["a"]] }] },
     };
     const fromMut = createTreeIndex(mutableInputs);
     expect(Object.isFrozen(fromMut.typeMap.get("Definitions")!.groups[0]!.branches[0])).toBe(true);
+    expect(Object.isFrozen(fromMut.typeMap.get("Definitions")!.slots.get("a")!.xml)).toBe(true);
     expect(Object.isFrozen(mutableInputs.requiredSlots.exclusiveGroups[0]!.branches[0])).toBe(false);
+    expect(Object.isFrozen(mutableSlotXml)).toBe(false);
   });
 
   it("resolves node $type arms and collects document ids without mutating inputs", () => {
@@ -1350,6 +1368,18 @@ describe("bpmn@2 scalar, XML 1.0 character, id, and reference checks (L2a-1c)", 
         { code: "S-3", level: "error", path: "$.extra1", message: "unknown slot" },
         { code: "S-3", level: "error", path: "$.extra2", message: "unknown slot" },
         { code: "S-10", level: "error", path: "$.extra2[39998]", message: "document exceeds 100000 nodes" },
+      ],
+    });
+    expect(validateTreeStructure(makeMinimalProcessTree({
+      extra: {
+        fill: Array.from({ length: 100_000 }, () => "x"),
+        "bad\u0007key": "ok",
+      },
+    }))).toStrictEqual({
+      valid: false,
+      findings: [
+        { code: "S-3", level: "error", path: "$.extra", message: "unknown slot" },
+        { code: "S-10", level: "error", path: "$.extra.fill[99998]", message: "document exceeds 100000 nodes" },
       ],
     });
 
