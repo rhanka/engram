@@ -1590,4 +1590,59 @@ describe("h2a lineage composition, archi@1, external anchors, and cycles (RED 2)
       );
     },
   );
+
+  it(
+    "cyclic skill step graphs are refused, including the precedesStep hierarchy fallback",
+    async () => {
+      const { store, trackDigest } = await openRegistryWithTrack("sentropic.agile-product");
+      const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+      const r1 = await upsertRoleOntologyGraph(buildUpsertInput(makeRolesTemplate()), opts);
+      if (r1.status !== "accepted") throw new Error("setup failed");
+      const baseHDoc = makeHarnessTemplate(r1.templateDigestSha256, {
+        templateId: "sentropic.agile-product", digest: trackDigest, wbs: "WorkPackage", item: "UserStory",
+      });
+      const baseSeed = makeHarnessSeedGraph("WorkPackage", "UserStory");
+      const runH = (doc: Record<string, unknown>, nodes = baseSeed.nodes, edges = baseSeed.edges) =>
+        upsertRoleOntologyGraph(buildUpsertInput(doc, { seedGraphNodes: nodes, seedGraphEdges: edges }), opts);
+      const H = H2A_HARNESS_TEMPLATE_ID;
+      const cycEdge = (id: string, src: string, tgt: string): H2aSeedGraphEdge => ({
+        edgeId: id, relationTypeId: "precedesStep", sourceEntityId: src, targetEntityId: tgt,
+      });
+      for (const extra of [
+        cycEdge("e:c1", "h2a_step:s1", "h2a_step:s1"),
+        cycEdge("e:c2", "h2a_step:s2", "h2a_step:s1"),
+        cycEdge("e:c3", "h2a_step:s3", "h2a_step:s1"),
+      ]) {
+        expect(await runH(baseHDoc, baseSeed.nodes, [...baseSeed.edges, extra])).toEqual(
+          refused(
+            "refused-metamodel-invalid",
+            "MM_REL_INVALID_HIERARCHY",
+            "input.seedGraphEdges",
+            H,
+            "input.seedGraphEdges must be acyclic on precedesStep",
+          ),
+        );
+      }
+
+      // Kills C43: precedesStep cycle refused even when template omits hierarchy on precedesStep
+      const noHierDoc = {
+        ...baseHDoc,
+        relation_types: {
+          ...(baseHDoc.relation_types as Record<string, unknown>),
+          precedesStep: { source_types: ["H2aSkillStepNode"], target_types: ["H2aSkillStepNode"] },
+        },
+      };
+      expect(
+        await runH(noHierDoc, baseSeed.nodes, [...baseSeed.edges, cycEdge("e:fb", "h2a_step:s2", "h2a_step:s1")]),
+      ).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_REL_INVALID_HIERARCHY",
+          "input.seedGraphEdges",
+          H,
+          "input.seedGraphEdges must be acyclic on precedesStep",
+        ),
+      );
+    },
+  );
 });
