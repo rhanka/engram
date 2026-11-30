@@ -17,6 +17,8 @@ import { computeBarMargins, createBarXMapper, renderBarAxes } from "../src/bench
 import {
   collectBarFamilySwatches, collectSharedStateSwatches, renderBarLegendShell,
 } from "../src/bench-dossier/charts-bars-legend.js";
+import { collectRecallLegendItems } from "../src/bench-dossier/charts-bars-swatches.js";
+import type { PlottedRecallBarArm } from "../src/bench-dossier/charts-bars-types.js";
 
 function catchBar(fn: () => unknown): readonly [string, string, string, string] {
   try { fn(); } catch (err) {
@@ -590,6 +592,73 @@ describe("BD-10 tree-10: bar legend shell wrapping at totalWidth - 30 and shared
       ],
       ["Incomplete", "Highlighted"],
       ["Incomplet", "Mis en avant"],
+    ]);
+  });
+});
+
+describe("BD-10 tree-11: Chart 3 recall legend swatches, CI methods and omitted notes", () => {
+  it("emits EN/FR recall CI swatches (bootstrap, Wilson, one-sided) and clustered/zero-support/null notes", () => {
+    const oRec = makeBarRecord({ armId: "o", provider: "OpenAI", model: "gpt-6-astra" });
+    const mkArm = (over: Partial<PlottedRecallBarArm>): PlottedRecallBarArm => ({
+      record: oRec, recall: 0.5, precision: 0.6, f1: 0.54, whisker: null, barWidth: 400, f1X: 682,
+      whiskerLowX: null, whiskerHighX: null, y: 58, rowCenterY: 69,
+      color: "var(--st-semantic-data-category1, #4E79A7)", shape: "circle", state: "api_filled", effort: "low",
+      rightText: "R 0.500 · F1 0.540", ...over,
+    });
+    const clusRec = makeBarRecord({
+      armId: "c1", modelLabel: "Clus", recallInterval: CLUSTERED_NONE_IV, precisionInterval: CLUSTERED_NONE_IV,
+    });
+    const nilRec = makeBarRecord({
+      armId: "n1", modelLabel: "NilR", recall: null, f1: null,
+      recallInterval: { ...CLUSTERED_NONE_IV, clustering: "independent_site" },
+      precisionInterval: { ...CLUSTERED_NONE_IV, clustering: "independent_site" },
+    });
+    const zeroCiRec = makeBarRecord({
+      armId: "z0", modelLabel: "ZeroCI", recall: 0, f1: null,
+      recallInterval: { ...CLUSTERED_NONE_IV, clustering: "independent_site" },
+      precisionInterval: { ...CLUSTERED_NONE_IV, clustering: "independent_site" },
+    });
+    const rClus = collectRecallLegendItems([
+      mkArm({ record: clusRec }), mkArm({ record: nilRec, recall: null, f1: null }),
+      mkArm({ record: zeroCiRec, recall: 0, f1: null }),
+    ], "Unweighted sample", "eval", "en");
+    const rFullFr = collectRecallLegendItems([
+      mkArm({
+        record: makeBarRecord({ incomplete: true, isHighlighted: true }),
+        whisker: { low: 0.3, high: 0.7, oneSided: false, method: "design_bootstrap_95" },
+      }),
+      mkArm({ whisker: { low: 0.2, high: 0.8, oneSided: false, method: "wilson_95_unweighted" } }),
+      mkArm({ whisker: { low: 0.4, high: 1, oneSided: true, method: "clopper_pearson_95_one_sided" } }),
+    ], "Pondéré Horvitz–Thompson", "eval [pass2]", "fr");
+    const rEmptyFr = collectRecallLegendItems([], "Échantillon non pondéré", "sealed", "fr");
+    const wSvg = '<path d="M80 113 V119 M80 116 H92 M92 113 V119" fill="none"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1.5"/>';
+    expect([
+      rClus.swatches.map((s) => [s.label, s.draw(80, 120)]), rClus.legendNotes,
+      rFullFr.swatches.map((s) => s.label),
+      [rFullFr.swatches[4]!.draw(80, 120), rFullFr.swatches[5]!.draw(80, 120), rFullFr.swatches[6]!.draw(80, 120)],
+      rFullFr.legendNotes, rEmptyFr.legendNotes,
+    ]).toEqual([
+      [
+        ["circle: gpt-6-astra", '<circle cx="85" cy="116" r="4.5" fill="var(--st-semantic-text-secondary, #475569)"'
+          + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/>'],
+        ["F1", '<circle cx="85" cy="116" r="3.8" fill="var(--st-semantic-text-primary, #0f172a)"'
+          + ' stroke="var(--st-semantic-surface-default, #ffffff)" stroke-width="1.2"/>'],
+      ],
+      [
+        "Estimator: Unweighted sample · Partition: eval",
+        "CI omitted: clustered multi-record unweighted",
+        "CI omitted (zero-support/invalid): ZeroCI",
+        "Null recall: NilR",
+      ],
+      [
+        "circle: gpt-6-astra", "Incomplet", "Mis en avant", "F1",
+        "Bootstrap stratifié par grappe 95 %", "Wilson 95 % descriptif, niveau site",
+        "Clopper–Pearson unilatéral 95 %",
+      ],
+      [wSvg, wSvg, wSvg],
+      ["Estimateur : Pondéré Horvitz–Thompson · Partition : eval [pass2]"],
+      ["Estimateur : Échantillon non pondéré · Partition : sealed", "Aucun enregistrement primaire pour ce champ."],
     ]);
   });
 });
