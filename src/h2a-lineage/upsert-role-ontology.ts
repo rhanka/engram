@@ -1201,3 +1201,76 @@ function validateDeclaredAttributes(
     });
   }
 }
+
+function validateRelationCardinalities(
+  nodes: readonly H2aSeedGraphNode[],
+  docRels: Readonly<Record<string, unknown>>,
+  outCounts: ReadonlyMap<string, ReadonlyMap<string, number>>,
+  inCounts: ReadonlyMap<string, ReadonlyMap<string, number>>,
+): void {
+  for (const [relId, rawRel] of Object.entries(docRels)) {
+    if (!isRecord(rawRel) || !isRecord(rawRel.cardinality)) continue;
+    const card = rawRel.cardinality;
+    const srcs = Array.isArray(rawRel.source_types) ? (rawRel.source_types as readonly string[]) : [];
+    const tgts = Array.isArray(rawRel.target_types) ? (rawRel.target_types as readonly string[]) : [];
+    if (isRecord(card.out)) {
+      const min = typeof card.out.min === "number" ? card.out.min : 0;
+      const max = card.out.max;
+      const relOut = outCounts.get(relId);
+      for (const node of nodes) {
+        if (!srcs.includes(node.entityTypeId)) continue;
+        const deg = relOut?.get(node.entityId) ?? 0;
+        if (deg < min || (typeof max === "number" && deg > max)) {
+          refuse<MetamodelDiagnosticCode>(
+            "MM_REL_INVALID_CARDINALITY",
+            "input.seedGraphEdges",
+            `satisfy ${relId} out cardinality for ${node.entityId}`,
+          );
+        }
+      }
+    }
+    if (isRecord(card.in)) {
+      const min = typeof card.in.min === "number" ? card.in.min : 0;
+      const max = card.in.max;
+      const relIn = inCounts.get(relId);
+      const checked = new Set<string>();
+      for (const node of nodes) {
+        if (!tgts.includes(node.entityTypeId)) continue;
+        checked.add(node.entityId);
+        const deg = relIn?.get(node.entityId) ?? 0;
+        if (deg < min || (typeof max === "number" && deg > max)) {
+          refuse<MetamodelDiagnosticCode>(
+            "MM_REL_INVALID_CARDINALITY",
+            "input.seedGraphEdges",
+            `satisfy ${relId} in cardinality for ${node.entityId}`,
+          );
+        }
+      }
+      if (relIn !== undefined) {
+        for (const [targetId, deg] of relIn.entries()) {
+          if (checked.has(targetId)) continue;
+          if (deg < min || (typeof max === "number" && deg > max)) {
+            refuse<MetamodelDiagnosticCode>(
+              "MM_REL_INVALID_CARDINALITY",
+              "input.seedGraphEdges",
+              `satisfy ${relId} in cardinality for ${targetId}`,
+            );
+          }
+        }
+      }
+    }
+  }
+}
+
+function sanitizeSeedNodesForPrivacy(nodes: readonly H2aSeedGraphNode[]): JsonValue {
+  return nodes.map((node) => {
+    const rawPl = node.payload as Record<string, JsonValue>;
+    let payload: Record<string, JsonValue> = rawPl;
+    if (node.entityTypeId === "H2aHarnessSkillGraph" && isSha256Digest(rawPl.skillArtifactDigest)) {
+      payload = { ...rawPl, skillArtifactDigest: "" };
+    } else if (node.entityTypeId === "H2aHarnessOverlayRuleNode" && isSha256Digest(rawPl.mandateDigest)) {
+      payload = { ...rawPl, mandateDigest: "" };
+    }
+    return { entityId: node.entityId, entityTypeId: node.entityTypeId, payload };
+  });
+}
