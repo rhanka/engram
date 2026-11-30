@@ -2479,4 +2479,113 @@ describe("symmetric guards, injected clock, crypto, and D7 privacy", () => {
 
     },
   );
+
+  it(
+    "exempts exact digest paths with empty string on skill and overlay nodes",
+    async () => {
+      const salt = "salt-4e1";
+      const secretHash = hashConfidentialTermV1({ term: "TopSecretProject", salt });
+      const exemptWordHash = hashConfidentialTermV1({ term: "exempt", salt });
+      if (!secretHash.ok || !exemptWordHash.ok) throw new Error("term hash failed");
+      const deny = createConfidentialityDenyListV1({
+        version: "test.d7/v1",
+        saltedTermHashes: [secretHash.value, exemptWordHash.value],
+        deterministicPatterns: [],
+        piiCategoryRules: [...PII_CATEGORY_RULES_V1],
+      });
+      if (!deny.ok) throw new Error("deny-list init failed");
+      const rolesDoc = makeRolesTemplate();
+      const baseIn = buildUpsertInput(rolesDoc);
+      const R = H2A_ROLES_TEMPLATE_ID;
+      const H = H2A_HARNESS_TEMPLATE_ID;
+
+    // Major 1c: exact digest exemptions use "" (not "exempt") on H2aHarnessSkillGraph & H2aHarnessOverlayRuleNode ONLY
+    const { store: exStore, trackDigest: exTrackDig } = await openRegistryWithTrack("sentropic.agile-product");
+    const exR1 = await upsertRoleOntologyGraph(baseIn, {
+      registry: exStore, trustRoot: TRUST_ROOT, clock: { now: () => NOW },
+    });
+    if (exR1.status !== "accepted") throw new Error("exempt setup failed");
+    const exBaseH = makeHarnessTemplate(exR1.templateDigestSha256, {
+      templateId: "sentropic.agile-product", digest: exTrackDig, wbs: "WorkPackage", item: "UserStory",
+    });
+    const digestOrExempt = (value: string) =>
+      value === "exempt" || value.startsWith("sha256:") ? "digest-or-exempt" : null;
+    const exemptOpts = {
+      registry: exStore,
+      trustRoot: TRUST_ROOT,
+      clock: { now: () => NOW },
+      privacy: { denyList: deny.value, termSalt: salt, customMatcher: digestOrExempt },
+    };
+    const exemptSeedNodes: H2aSeedGraphNode[] = [
+      {
+        entityId: "h2a_skill:harness/plan",
+        entityTypeId: "H2aHarnessSkillGraph",
+        payload: {
+          skillNamespaceId: "harness/plan",
+          packageOwner: "@sentropic/h2a",
+          requiresTrackPin: false,
+          skillArtifactDigest: SKILL_DIGEST,
+        },
+      },
+      {
+        entityId: "h2a_ovl:r1",
+        entityTypeId: "H2aHarnessOverlayRuleNode",
+        payload: { tier: "repo", mandateDigest: MANDATE_DIGEST },
+      },
+    ];
+    const exIn = buildUpsertInput(exBaseH, { seedGraphNodes: exemptSeedNodes });
+    const exOk = await upsertRoleOntologyGraph(exIn, exemptOpts);
+    expect(exOk.status).toBe("accepted");
+    if (exOk.status === "accepted") {
+      expect(exOk.graphCommitId).toBe(expectedCommitId(exIn, exOk.bundleDigest));
+    }
+    expect(
+      await upsertRoleOntologyGraph(
+        buildUpsertInput(rolesDoc, {
+          seedGraphNodes: [
+            { entityId: "h2a_scope:s1", entityTypeId: "H2aScope", payload: { skillArtifactDigest: SKILL_DIGEST } },
+          ],
+        }),
+        exemptOpts,
+      ),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_PRIVACY_DENYLIST_VIOLATION",
+        "input.seedGraphNodes[0].payload.skillArtifactDigest",
+        R,
+        "Template value violates D7 confidentiality deny-list (digest-or-exempt)",
+      ),
+    );
+    const exemptScopePair: H2aSeedGraphNode[] = [
+      { entityId: "h2a_scope:org", entityTypeId: "H2aScope", payload: { scopeId: "org" } },
+      { entityId: "h2a_scope:ws", entityTypeId: "H2aScope", payload: { scopeId: "ws" } },
+    ];
+    const exemptSecretEdge: H2aSeedGraphEdge = {
+      edgeId: "e:sec",
+      relationTypeId: "parentScope",
+      sourceEntityId: "h2a_scope:ws",
+      targetEntityId: "h2a_scope:org",
+      attributes: { note: "TopSecretProject" },
+    };
+    expect(
+      await upsertRoleOntologyGraph(
+        buildUpsertInput(rolesDoc, {
+          seedGraphNodes: exemptScopePair,
+          seedGraphEdges: [{ ...exemptSecretEdge, attributes: { skillArtifactDigest: SKILL_DIGEST } }],
+        }),
+        exemptOpts,
+      ),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_PRIVACY_DENYLIST_VIOLATION",
+        "input.seedGraphEdges[0].attributes.skillArtifactDigest",
+        R,
+        "Template value violates D7 confidentiality deny-list (digest-or-exempt)",
+      ),
+    );
+
+    },
+  );
 });
