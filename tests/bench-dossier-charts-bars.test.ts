@@ -25,13 +25,19 @@ import {
   buildAcceptancePlotScene, buildFailHatchDefs,
 } from "../src/bench-dossier/charts-bars-acceptance-scene.js";
 import { renderAcceptanceChart } from "../src/bench-dossier/charts-bars-acceptance.js";
+import {
+  OVERVIEW_SHEET_PRESETS, OVERVIEW_SHEET_SIZES, extractOverviewPanelBody, parseOverviewSheetInput,
+} from "../src/bench-dossier/charts-bars-overview.js";
+import { PrecisionRecallChartError } from "../src/bench-dossier/chart-pr-types.js";
+import { F1CostChartError } from "../src/bench-dossier/chart-cost-types.js";
 import { SVG_THEME_CSS } from "../src/bench-dossier/svg-primitives.js";
 import type { PlottedAcceptanceArm, PlottedRecallBarArm } from "../src/bench-dossier/charts-bars-types.js";
 
 function catchBar(fn: () => unknown): readonly [string, string, string, string] {
   try { fn(); } catch (err) {
     if (err instanceof BarChartError || err instanceof SvgPrimitiveError
-      || err instanceof BenchResultsValidationError) return [err.name, err.code, err.path, err.message] as const;
+      || err instanceof BenchResultsValidationError || err instanceof PrecisionRecallChartError
+      || err instanceof F1CostChartError) return [err.name, err.code, err.path, err.message] as const;
     throw err;
   }
   throw new Error("expected error");
@@ -972,5 +978,55 @@ describe("BD-10 tree-16: renderAcceptanceChart orchestrator empty-field exact SV
         "Aucun enregistrement primaire pour ce champ.",
       ],
     });
+  });
+});
+
+describe("BD-10 tree-17: 2x2 overview presets, panel body scoping and input validation", () => {
+  it("validates presets, scopes panel IDs without duplicates and parses sheetSize/viewport", () => {
+    expect([Object.isFrozen(OVERVIEW_SHEET_PRESETS), OVERVIEW_SHEET_PRESETS, OVERVIEW_SHEET_SIZES]).toEqual([
+      true,
+      {
+        "2000x1500": { width: 2000, height: 1500 },
+        "1600x1200": { width: 1600, height: 1200 },
+        "1500x1125": { width: 1500, height: 1125 },
+      },
+      ["2000x1500", "1600x1200", "1500x1125"],
+    ]);
+    const samplePanel = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10">'
+      + '<title id="fig-office-city-acceptance-title">T</title><desc id="fig-office-city-acceptance-desc">D</desc>'
+      + '<style>:root{}</style><defs><pattern id="fig-office-city-acceptance-fail-hatch"></pattern></defs>'
+      + '<rect fill="url(#fig-office-city-acceptance-fail-hatch)"/></svg>';
+    expect(extractOverviewPanelBody(samplePanel, "office-city")).toBe(
+      '<defs><pattern id="fig-office-city-overview-sub-acceptance-fail-hatch"></pattern></defs>'
+      + '<rect fill="url(#fig-office-city-overview-sub-acceptance-fail-hatch)"/>',
+    );
+    expect(catchBar(() => extractOverviewPanelBody("<svg></svg>", "office-city"))).toEqual([
+      "BarChartError", "INVALID_PANEL_SVG", "$.panelSvg", "INVALID_PANEL_SVG at $.panelSvg",
+    ]);
+    const res = makeBarResults([makeBarRecord()]);
+    const pAbs = parseOverviewSheetInput({ results: res, field: "  office.city  " });
+    const pUnd = parseOverviewSheetInput({
+      results: res, field: "office.city", sheetSize: undefined, viewport: undefined,
+      fontSize: undefined, language: undefined, title: undefined,
+    });
+    const pExp = parseOverviewSheetInput({
+      results: res, field: "office.city", sheetSize: "1600x1200", viewport: "0.1,0.9,0.2,0.8",
+      fontSize: 13, language: "fr", title: "  Vue  ",
+    });
+    expect([
+      pAbs.field, pAbs.sheetSize, pAbs.viewport, pAbs.fontSize, pAbs.language, pAbs.title,
+      pUnd.sheetSize, pUnd.viewport,
+      pExp.sheetSize, pExp.viewport, pExp.fontSize, pExp.language, pExp.title,
+      catchBar(() => parseOverviewSheetInput({ results: res, field: "office.city", sheetSize: "800x600" as never })),
+      catchBar(() => parseOverviewSheetInput({ results: res, field: "office.city", extra: 1 } as never)),
+      catchBar(() => parseOverviewSheetInput({ results: res, field: "office.city", viewport: "0.9,0.1,0,1" })),
+    ]).toEqual([
+      "office.city", "2000x1500", null, 11.5, "en", null, "2000x1500", null,
+      "1600x1200", { rMin: 0.1, rMax: 0.9, pMin: 0.2, pMax: 0.8 }, 13, "fr", "Vue",
+      ["SvgPrimitiveError", "BAD_ENUM", "$.sheetSize", "BAD_ENUM at $.sheetSize"],
+      ["BenchResultsValidationError", "UNKNOWN_KEY", "$.extra", "UNKNOWN_KEY at $.extra"],
+      ["PrecisionRecallChartError", "VIEWPORT_ORDER", "$.viewport.rMin",
+        "VIEWPORT_ORDER at $.viewport.rMin: rMin must be < rMax"],
+    ]);
   });
 });
