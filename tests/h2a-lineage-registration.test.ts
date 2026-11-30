@@ -1,3 +1,8 @@
+import { createHash, createPrivateKey, createPublicKey, sign, type KeyObject } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import {
   H2A_ARCHI_ALLOWED_TARGETS,
@@ -15,6 +20,7 @@ import {
   H2A_OWNED_SKILLS,
   H2A_REGISTRATION_RIGHT,
   H2A_ROLES,
+  H2A_ROLES_TEMPLATE_ID,
   H2A_SKILL_PACKAGE_OWNERS,
   H2A_SOLE_AUTHOR_PROVIDER,
   H2A_TRACK_ALLOWED_RELATIONS,
@@ -23,7 +29,80 @@ import {
   SUBAGENT_ADDRESS_SEPARATOR,
   SUBAGENT_INHERITED_ROLE,
   canSignArtifactKind,
+  type H2aGuardDiagnosticCode,
+  type H2aSeedGraphEdge,
+  type H2aSeedGraphNode,
+  type UpsertH2aOntologyGraphInput,
 } from "../src/h2a-lineage/contracts.js";
+import {
+  ARCHI_V1_BOOTSTRAP_KEY,
+  ARCHI_V1_BOOTSTRAP_RECORD,
+  LINEAGE_REGISTRATION_RIGHTS,
+  openLineageRegistryStore,
+  type H2AWireMandateEnvelope,
+  type LineageRegistryStore,
+} from "../src/lineage-registry/store.js";
+import type { LineageId, Sha256Digest } from "../src/metamodel-contracts.js";
+import type { MetamodelDiagnosticCode } from "../src/metamodel/diagnostics.js";
+import type { MetamodelTemplateDocument } from "../src/metamodel/types.js";
+import {
+  createConfidentialityDenyListV1,
+  hashConfidentialTermV1,
+  PII_CATEGORY_RULES_V1,
+} from "../src/metamodel/validate-privacy.js";
+import {
+  evaluateActorCapabilities,
+  parseSubagentAddress,
+  resolveSubagentRoleInheritance,
+  upsertRoleOntologyGraph,
+  verifyArchiV1Unchanged,
+} from "../src/h2a-lineage/upsert-role-ontology.js";
+
+const NOW = "2025-05-15T10:00:00.000Z";
+const PLUS_1MS = "2025-05-15T10:00:00.001Z";
+const MINUS_1MS = "2025-05-15T09:59:59.999Z";
+const EXPIRES = "2025-06-15T10:00:00.000Z";
+const PKCS8_ED25519_PREFIX = "302e020100300506032b657004220420";
+const SKILL_DIGEST: Sha256Digest = `sha256:${"a".repeat(64)}`;
+const MANDATE_DIGEST: Sha256Digest = `sha256:${"b".repeat(64)}`;
+const ZERO_SHA: Sha256Digest = `sha256:${"0".repeat(64)}`;
+
+const guardRefused = (code: H2aGuardDiagnosticCode, path: string, message: string) => ({
+  ok: false as const,
+  diagnostics: [{ code, severity: "error" as const, path, message }],
+});
+
+const archiRefused = (path: string, message: string) => ({
+  ok: false as const,
+  status: "refused-integrity-mismatch" as const,
+  diagnostics: [
+    {
+      code: "MM_DIGEST_MISMATCH" as const,
+      severity: "error" as const,
+      path,
+      lineage: "archi" as const,
+      subject: "archi",
+      message,
+    },
+  ],
+});
+
+const metaErr = (
+  code: MetamodelDiagnosticCode,
+  path: string,
+  subject: string,
+  message: string,
+  lineage: LineageId | null = "h2a",
+) => ({ code, severity: "error" as const, path, lineage, subject, message });
+
+const refused = (
+  status: "refused-unauthorized" | "refused-metamodel-invalid",
+  code: MetamodelDiagnosticCode,
+  path: string,
+  subject: string,
+  message: string,
+  lineage: LineageId | null = "h2a",
+) => ({ status, diagnostics: [metaErr(code, path, subject, message, lineage)] });
 
 describe("h2a lineage contracts and authority matrix", () => {
   it("pins sole-author constants, canonical streams, all 9 authority rows, and 6x8 canSignArtifactKind", () => {
