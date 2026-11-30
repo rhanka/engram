@@ -2,7 +2,8 @@ import { loadBpmnDescriptor, type BpmnDescriptor, type FlattenedSlot } from "./d
 import { deepFreeze } from "./freeze.js";
 import childOrderJson from "./tables/child-order.json" with { type: "json" };
 import slotNamedJson from "./tables/slot-named-slots.json" with { type: "json" };
-import type { BpmnTreeIndex, BpmnTreeRuleCode, TreeFinding, TreeValidationOptions } from "./tree-types.js";
+import type { NormalFormValidationOptions } from "./tree-normal-form.js";
+import type { BpmnTreeIndex, BpmnTreeRuleCode, TreeFinding } from "./tree-types.js";
 
 export type LoweringErrorCode =
   | BpmnTreeRuleCode
@@ -37,9 +38,9 @@ export interface SlotNamedTable {
 }
 
 export interface LowerTablesInputs {
-  readonly descriptor?: BpmnDescriptor;
-  readonly childOrder?: ChildOrderTable;
-  readonly slotNamed?: SlotNamedTable;
+  readonly descriptor?: BpmnDescriptor | undefined;
+  readonly childOrder?: ChildOrderTable | undefined;
+  readonly slotNamed?: SlotNamedTable | undefined;
 }
 
 export interface BpmnLowerTables {
@@ -49,13 +50,13 @@ export interface BpmnLowerTables {
   readonly localSchemaSlots: ReadonlySet<string>;
 }
 
-export interface LowerToSemanticXmlOptions extends TreeValidationOptions {
-  readonly lowerTables?: BpmnLowerTables;
-  readonly lowerInputs?: LowerTablesInputs;
-  readonly collectWarnings?: (
+export interface LowerToSemanticXmlOptions extends NormalFormValidationOptions {
+  readonly lowerTables?: BpmnLowerTables | undefined;
+  readonly lowerInputs?: LowerTablesInputs | undefined;
+  readonly collectWarnings?: ((
     tree: Record<string, unknown>,
     index: BpmnTreeIndex,
-  ) => readonly LoweringDiagnostic[];
+  ) => readonly LoweringDiagnostic[]) | undefined;
 }
 
 export interface LowerToSemanticXmlResult {

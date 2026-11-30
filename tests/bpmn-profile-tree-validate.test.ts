@@ -1370,6 +1370,18 @@ describe("bpmn@2 scalar, XML 1.0 character, id, and reference checks (L2a-1c)", 
         { code: "S-10", level: "error", path: "$.extra2[39998]", message: "document exceeds 100000 nodes" },
       ],
     });
+    expect(validateTreeStructure(makeMinimalProcessTree({
+      extra: {
+        fill: Array.from({ length: 100_000 }, () => "x"),
+        "bad\u0007key": "ok",
+      },
+    }))).toStrictEqual({
+      valid: false,
+      findings: [
+        { code: "S-3", level: "error", path: "$.extra", message: "unknown slot" },
+        { code: "S-10", level: "error", path: "$.extra.fill[99998]", message: "document exceeds 100000 nodes" },
+      ],
+    });
 
     const p9Tree = {
       $type: "bpmn:Definitions",
