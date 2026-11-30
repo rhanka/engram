@@ -18,7 +18,8 @@ import {
   collectBarFamilySwatches, collectSharedStateSwatches, renderBarLegendShell,
 } from "../src/bench-dossier/charts-bars-legend.js";
 import { collectRecallLegendItems } from "../src/bench-dossier/charts-bars-swatches.js";
-import type { PlottedRecallBarArm } from "../src/bench-dossier/charts-bars-types.js";
+import { collectAcceptanceLegendItems } from "../src/bench-dossier/charts-bars-acc-legend.js";
+import type { PlottedAcceptanceArm, PlottedRecallBarArm } from "../src/bench-dossier/charts-bars-types.js";
 
 function catchBar(fn: () => unknown): readonly [string, string, string, string] {
   try { fn(); } catch (err) {
@@ -659,6 +660,77 @@ describe("BD-10 tree-11: Chart 3 recall legend swatches, CI methods and omitted 
       [wSvg, wSvg, wSvg],
       ["Estimateur : Pondéré Horvitz–Thompson · Partition : eval [pass2]"],
       ["Estimateur : Échantillon non pondéré · Partition : sealed", "Aucun enregistrement primaire pour ce champ."],
+    ]);
+  });
+});
+
+describe("BD-10 tree-12: Chart 4 acceptance legend swatches, #509/quote-drop and ceiling notes", () => {
+  it("builds EN/FR acceptance swatches and ceiling/quote-drop/#509 legend notes", () => {
+    const oRec = makeBarRecord({ armId: "o", provider: "OpenAI", model: "gpt-6-astra" });
+    const mkAcc = (over: Partial<PlottedAcceptanceArm>): PlottedAcceptanceArm => ({
+      record: oRec, accepted: 20, attempted: 20, failed: 0, acceptanceRate: 1, acceptedWidth: 800, failedWidth: 0,
+      y: 58, rowCenterY: 69, color: "var(--st-semantic-data-category1, #4E79A7)", shape: "circle",
+      state: "api_filled", unverifiedQuotesNulled: 0, unverifiedWholeRecordsDropped: null, insufficient: 0,
+      rightText: "20/20 · nulled:0", ...over,
+    });
+    const aFail = mkAcc({
+      record: makeBarRecord({
+        armId: "af", modelLabel: "FailA", incomplete: true, isHighlighted: true, accepted: 18, failed: 2,
+      }),
+      accepted: 18, failed: 2, acceptanceRate: 0.9, acceptedWidth: 720, failedWidth: 80,
+      unverifiedQuotesNulled: 3, unverifiedWholeRecordsDropped: 2, insufficient: 4,
+    });
+    const aNul = mkAcc({
+      record: makeBarRecord({ armId: "an", modelLabel: "NulA", accepted: 20, failed: 0 }),
+      unverifiedQuotesNulled: 1, unverifiedWholeRecordsDropped: null,
+    });
+    const accEn = collectAcceptanceLegendItems(
+      [aFail, aNul], "office-city", "acceptance", 0.05, "Unweighted sample", "eval", "en",
+    );
+    const accFr = collectAcceptanceLegendItems(
+      [aFail], "office-city", "overview", 0.05, "Pondéré Horvitz–Thompson", "eval [pass1]", "fr",
+    );
+    const accDis = collectAcceptanceLegendItems(
+      [aNul], "office-city", "acceptance", 1, "Unweighted sample", "eval", "en",
+    );
+    const accEmpty = collectAcceptanceLegendItems(
+      [], "office-city", "acceptance", 0, "Unweighted sample", "eval", "en",
+    );
+    const accEmptyFr = collectAcceptanceLegendItems(
+      [], "office-city", "acceptance", 0, "Échantillon non pondéré", "eval", "fr",
+    );
+    expect([
+      accEn.swatches.map((s) => s.label),
+      accEn.swatches[1]!.draw(80, 120), accEn.swatches[2]!.draw(80, 120), accEn.swatches[5]!.draw(80, 120),
+      accEn.legendNotes, accFr.swatches.map((s) => s.label), accFr.legendNotes,
+      accDis.swatches.map((s) => s.label), accDis.legendNotes,
+      accEmpty.swatches, accEmpty.legendNotes, accEmptyFr.legendNotes,
+    ]).toEqual([
+      ["circle: gpt-6-astra", "Accepted", "Failed tail", "Incomplete", "Highlighted", "Acceptance ceiling (95%)"],
+      '<rect x="80" y="111" width="12" height="9" fill="var(--st-semantic-text-secondary, #475569)"'
+        + ' fill-opacity="0.82"/>',
+      '<rect x="80" y="111" width="12" height="9" fill="url(#fig-office-city-acceptance-fail-hatch)"'
+        + ' stroke="var(--st-semantic-feedback-error, #dc2626)" stroke-width="0.75"/>',
+      '<path d="M86 111 V120" fill="none" stroke="var(--st-semantic-feedback-error, #dc2626)"'
+        + ' stroke-width="1.4" stroke-dasharray="4 3"/>',
+      [
+        "Estimator: Unweighted sample · Partition: eval",
+        "Above 5% failure ceiling: FailA",
+        "Golden #509 insufficient: FailA (4)",
+        "Quote drops: 4 nulled, 2 whole records dropped",
+      ],
+      ["circle: gpt-6-astra", "Accepté", "Échecs", "Incomplet", "Mis en avant", "Plafond d'acceptation (95 %)"],
+      [
+        "Estimateur : Pondéré Horvitz–Thompson · Partition : eval [pass1]",
+        "Au-dessus du plafond (5 %) : FailA",
+        "Unités #509 insuffisantes : FailA (4)",
+        "Rejets de citation : 3 annulées, 2 enregistrements rejetés",
+      ],
+      ["circle: gpt-6-astra", "Accepted"],
+      ["Estimator: Unweighted sample · Partition: eval", "Quote drops: 1 nulled"],
+      [],
+      ["Estimator: Unweighted sample · Partition: eval", "No primary records for field."],
+      ["Estimateur : Échantillon non pondéré · Partition : eval", "Aucun enregistrement primaire pour ce champ."],
     ]);
   });
 });
