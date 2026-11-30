@@ -24,6 +24,7 @@ import { renderRecallSortedChart } from "../src/bench-dossier/charts-bars-recall
 import {
   buildAcceptancePlotScene, buildFailHatchDefs,
 } from "../src/bench-dossier/charts-bars-acceptance-scene.js";
+import { renderAcceptanceChart } from "../src/bench-dossier/charts-bars-acceptance.js";
 import { SVG_THEME_CSS } from "../src/bench-dossier/svg-primitives.js";
 import type { PlottedAcceptanceArm, PlottedRecallBarArm } from "../src/bench-dossier/charts-bars-types.js";
 
@@ -897,5 +898,79 @@ describe("BD-10 tree-15: Chart 4 acceptance scene, distinct fail hatch and ceili
       ],
       EXP_NO_FAIL,
     ]);
+  });
+});
+
+describe("BD-10 tree-16: renderAcceptanceChart orchestrator empty-field exact SVG and result", () => {
+  it("renders empty-field Chart 4 SVG byte-for-byte with complete AcceptanceChartResult", () => {
+    const emptyRes = makeBarResults([], {
+      partition: "pilot", primaryEstimator: "weighted",
+      fieldLabels: { "office.city": { en: "office municipality", fr: "municipalité" } },
+    });
+    const out = renderAcceptanceChart({ results: emptyRes, field: "office.city", language: "fr" });
+    const EXP_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 212" width="1300" height="212"'
+      + ' role="img" aria-labelledby="fig-office-city-acceptance-title"'
+      + ' aria-describedby="fig-office-city-acceptance-desc" font-family="var(--st-font-sans, Inter,'
+      + ' system-ui, -apple-system, BlinkMacSystemFont, \'Segoe UI\', \'DejaVu Sans\', sans-serif)">'
+      + '<title id="fig-office-city-acceptance-title">municipalité — Acceptation et rejets</title>'
+      + '<desc id="fig-office-city-acceptance-desc">municipalité — Acceptation et rejets'
+      + ' (Pondéré Horvitz–Thompson, pilot) : 0 bras, 0 citations annulées, 0 unités insuffisantes.</desc>'
+      + `<style>${SVG_THEME_CSS}</style>`
+      + '<rect width="1300" height="212" fill="var(--st-semantic-surface-default, #ffffff)"/><text x="650" y="24"'
+      + ' font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)">'
+      + 'municipalité — Acceptation et rejets</text><text x="650" y="44" font-size="12" font-weight="400"'
+      + ' text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Pondéré Horvitz–Thompson · pilot'
+      + ' · lotb-eval</text><line x1="250" y1="58" x2="250" y2="80" stroke="var(--st-semantic-border-subtle,'
+      + ' #e2e8f0)" stroke-width="1"/><text x="250" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0%</text><line x1="330" y1="58" x2="330" y2="80"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="330" y="96" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">10%</text>'
+      + '<line x1="410" y1="58" x2="410" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="410" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">20%</text><line x1="490" y1="58" x2="490" y2="80"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="490" y="96" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">30%</text>'
+      + '<line x1="570" y1="58" x2="570" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="570" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">40%</text><line x1="650" y1="58" x2="650" y2="80"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="650" y="96" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">50%</text>'
+      + '<line x1="730" y1="58" x2="730" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="730" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">60%</text><line x1="810" y1="58" x2="810" y2="80"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="810" y="96" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">70%</text>'
+      + '<line x1="890" y1="58" x2="890" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="890" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">80%</text><line x1="970" y1="58" x2="970" y2="80"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="970" y="96" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">90%</text>'
+      + '<line x1="1050" y1="58" x2="1050" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="1050" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">100%</text><rect x="250" y="58" width="800"'
+      + ' height="22" fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)" stroke-width="1"/>'
+      + '<text x="650" y="120" font-size="13" font-weight="700" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Taux d&#39;acceptation (Pondéré Horvitz–Thompson'
+      + ' · pilot)</text><line x1="1010" y1="58" x2="1010" y2="80"'
+      + ' stroke="var(--st-semantic-feedback-error, #dc2626)" stroke-width="1.4" stroke-dasharray="4 3"/>'
+      + '<path d="M256 137 V146" fill="none" stroke="var(--st-semantic-feedback-error, #dc2626)"'
+      + ' stroke-width="1.4" stroke-dasharray="4 3"/><text x="265" y="146" font-size="11.5" font-weight="400"'
+      + ' text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Plafond d&#39;acceptation (95 %)'
+      + '</text><text x="250" y="168" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">Estimateur : Pondéré Horvitz–Thompson · Partition :'
+      + ' pilot</text><text x="250" y="186" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">Aucun enregistrement primaire pour ce champ.'
+      + '</text></svg>';
+    expect(out.svg).toBe(EXP_SVG);
+    expect(out).toEqual({
+      svg: EXP_SVG, slug: "office-city", field: "office.city", estimator: "weighted", failureCeiling: 0.05,
+      width: 1300, height: 212,
+      layout: { ml: 250, mt: 58, iw: 800, mr: 250, totalWidth: 1300, plotHeight: 22 },
+      plottedArms: [],
+      legendNotes: [
+        "Estimateur : Pondéré Horvitz–Thompson · Partition : pilot",
+        "Aucun enregistrement primaire pour ce champ.",
+      ],
+    });
   });
 });
