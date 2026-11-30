@@ -2250,3 +2250,55 @@ describe("BD-10 tree-27: Case F Chart 4 Acceptance panel for 2000x1500 FR overvi
     expect(acc).toEqual(buildOvFAccExpected(r1, r2));
   });
 });
+
+describe("BD-10 tree-28: 2x2 overview default 2000x1500 weighted FR full SVG, result and IDs", () => {
+  it("renders complete 2000x1500 FR overview SVG and zero duplicate IDs across all 5 field SVGs", () => {
+    const { r1, r2, results } = makeOvCaseF();
+    const out = renderFieldOverviewSheet({ results, field: "office.city", language: "fr" });
+    const outUnd = renderFieldOverviewSheet({
+      results, field: "office.city", sheetSize: undefined, viewport: undefined,
+      fontSize: undefined, language: "fr", title: undefined,
+    });
+    const EXP_OV = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1500" width="2000" height="1500"'
+      + ' role="img" aria-labelledby="fig-office-city-overview-title"'
+      + ' aria-describedby="fig-office-city-overview-desc" font-family="var(--st-font-sans, Inter, system-ui,'
+      + ' -apple-system, BlinkMacSystemFont, \'Segoe UI\', \'DejaVu Sans\', sans-serif)"><title'
+      + ' id="fig-office-city-overview-title">municipalité — Vue d&#39;ensemble 2×2</title><desc'
+      + ' id="fig-office-city-overview-desc">municipalité — Vue d&#39;ensemble 2×2'
+      + ' (Pondéré Horvitz–Thompson, eval [pass2]) : 4 graphiques (2000x1500).</desc>'
+      + `<style>${SVG_THEME_CSS}</style><rect width="2000" height="1500"`
+      + ' fill="var(--st-semantic-surface-default, #ffffff)"/><text x="16" y="28" font-size="18" font-weight="700"'
+      + ' text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">municipalité — Vue d&#39;ensemble'
+      + ' 2×2</text><text x="16" y="46" font-size="12" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">Pondéré Horvitz–Thompson · eval [pass2] · ov-ht-fr ·'
+      + ' 2000x1500</text><line x1="16" y1="54" x2="1984" y2="54" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ` stroke-width="1"/><g transform="translate(16,94.5) scale(0.68)">${OV_F_PR_BODY}</g><rect x="16" y="70"`
+      + ' width="978" height="701" fill="none" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ` stroke-width="1"/><g transform="translate(1006,94.5) scale(0.68)">${OV_F_COST_BODY}</g><rect x="1006"`
+      + ' y="70" width="978" height="701" fill="none" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ` stroke-width="1"/><g transform="translate(16,1043.98) scale(0.75)">${OV_F_REC_BODY}</g><rect x="16"`
+      + ' y="783" width="978" height="701" fill="none" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><g transform="translate(1006,1025.33) scale(0.74)">'
+      + `${makeOvFAccBody("fig-office-city-overview-sub-acceptance-fail-hatch")}</g><rect x="1006" y="783" width="978"`
+      + ' height="701" fill="none" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/></svg>';
+    const ids = [out.panels.pr.svg, out.panels.cost.svg, out.panels.recall.svg, out.panels.acceptance.svg, out.svg]
+      .flatMap((s) => [...s.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+    expect([out.svg, outUnd.svg, new Set(ids).size, ids]).toEqual([EXP_OV, EXP_OV, 12, [
+      "fig-office-city-pr-title", "fig-office-city-pr-desc", "fig-office-city-cost-title", "fig-office-city-cost-desc",
+      "fig-office-city-recall-title", "fig-office-city-recall-desc", "fig-office-city-acceptance-title",
+      "fig-office-city-acceptance-desc", "fig-office-city-acceptance-fail-hatch", "fig-office-city-overview-title",
+      "fig-office-city-overview-desc", "fig-office-city-overview-sub-acceptance-fail-hatch",
+    ]]);
+    expect(out).toEqual({
+      svg: EXP_OV, slug: "office-city", field: "office.city", estimator: "weighted", sheetSize: "2000x1500",
+      width: 2000, height: 1500, panels: {
+        pr: { ...renderPrecisionRecallChart({ results, field: "office.city", fontSize: 11.5, language: "fr" }),
+          svg: EXP_F_PR_SVG },
+        cost: { ...renderF1CostChart({ results, field: "office.city", fontSize: 11.5, language: "fr" }),
+          svg: EXP_F_COST_SVG },
+        recall: buildOvFRecallExpected(r1, r2),
+        acceptance: buildOvFAccExpected(r1, r2),
+      },
+    });
+  });
+});
