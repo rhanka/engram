@@ -1477,4 +1477,117 @@ describe("h2a lineage composition, archi@1, external anchors, and cycles (RED 2)
 
     },
   );
+
+  it(
+    "archi@1 source endpoints, disallowed archi targets, mixed Track targets, and Track redefinitions are refused",
+    async () => {
+      const { store, trackDigest } = await openRegistryWithTrack("sentropic.agile-product");
+      const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+      const r1 = await upsertRoleOntologyGraph(buildUpsertInput(makeRolesTemplate()), opts);
+      if (r1.status !== "accepted") throw new Error("setup failed");
+      const baseHDoc = makeHarnessTemplate(r1.templateDigestSha256, {
+        templateId: "sentropic.agile-product", digest: trackDigest, wbs: "WorkPackage", item: "UserStory",
+      });
+      const baseSeed = makeHarnessSeedGraph("WorkPackage", "UserStory");
+      const runH = (doc: Record<string, unknown>, nodes = baseSeed.nodes, edges = baseSeed.edges) =>
+        upsertRoleOntologyGraph(buildUpsertInput(doc, { seedGraphNodes: nodes, seedGraphEdges: edges }), opts);
+      const H = H2A_HARNESS_TEMPLATE_ID;
+      const trackRelMsg = "must bind read-only Track targets only on allowed harness/scope relations";
+
+      // Blocker 2c: archi_v1:* source endpoint, disallowed archi_v1 target, mixed Track target_types
+      const archiSrcDoc = {
+        ...baseHDoc,
+        relation_types: {
+          ...(baseHDoc.relation_types as Record<string, unknown>),
+          archiSourceMut: { source_types: ["archi_v1:actor"], target_types: ["H2aHarnessSkillGraph"] },
+        },
+      };
+      expect(await runH(archiSrcDoc, [], [])).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+          "relation_types.archiSourceMut",
+          H,
+          "relation_types.archiSourceMut must not attach outgoing relations from archi@1",
+        ),
+      );
+      const archiBadTgtDoc = {
+        ...baseHDoc,
+        relation_types: {
+          ...(baseHDoc.relation_types as Record<string, unknown>),
+          archiStoreRef: { source_types: ["H2aMasterHarnessRule"], target_types: ["archi_v1:store"] },
+        },
+      };
+      expect(await runH(archiBadTgtDoc, [], [])).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+          "relation_types.archiStoreRef",
+          H,
+          "relation_types.archiStoreRef must reference archi@1 only via actor, artifact, runtime, or repo",
+        ),
+      );
+      const mixedTrackTgtDoc = {
+        ...baseHDoc,
+        relation_types: {
+          ...(baseHDoc.relation_types as Record<string, unknown>),
+          governsTrackWbsScope: {
+            source_types: ["H2aDevScopeBoundary"],
+            target_types: ["track_domain:WorkPackage", "H2aSkillStepNode"],
+          },
+        },
+      };
+      expect(await runH(mixedTrackTgtDoc, [], [])).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+          "relation_types.governsTrackWbsScope",
+          H,
+          `relation_types.governsTrackWbsScope ${trackRelMsg}`,
+        ),
+      );
+
+      const redefNodeDoc = {
+        ...baseHDoc,
+        node_types: {
+          ...(baseHDoc.node_types as Record<string, unknown>),
+          "track_domain:WorkPackage": { definition: "x" },
+        },
+      };
+      expect(await runH(redefNodeDoc, [], [])).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+          "node_types.track_domain:WorkPackage",
+          H,
+          "node_types.track_domain:WorkPackage must be local",
+        ),
+      );
+      expect(await runH({ ...baseHDoc, extends: "track_domain" }, [], [])).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+          "extends",
+          H,
+          "extends must not override external types",
+        ),
+      );
+      const badRelDoc = {
+        ...baseHDoc,
+        relation_types: {
+          ...(baseHDoc.relation_types as Record<string, unknown>),
+          customTrackMut: { source_types: ["H2aDevScopeBoundary"], target_types: ["track_domain:WorkPackage"] },
+        },
+      };
+      expect(await runH(badRelDoc, [], [])).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+          "relation_types.customTrackMut",
+          H,
+          `relation_types.customTrackMut ${trackRelMsg}`,
+        ),
+      );
+    },
+  );
 });
