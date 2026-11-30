@@ -7,7 +7,10 @@ import {
   type SessionExtractionProposalBatch,
 } from "../src/session-front-contracts.js";
 import { EXTRACTION_SEMANTICS_VERSION } from "../src/extraction-batch.js";
-import { admitShadowSelector } from "../src/session-context/engine.js";
+import {
+  admitAuthoredViewEntry,
+  admitShadowSelector,
+} from "../src/session-context/engine.js";
 import { deriveSessionContextSelectorId } from "../src/session-context/gate.js";
 
 const TENANT_ID = "tenant-sj10";
@@ -330,5 +333,108 @@ describe("SJ-10: the shadow's output in the journal", () => {
     expect(
       admitShadowSelector(validSelector, { existingEventRecordIds: [evId, "x".repeat(512)] }).ok,
     ).toBe(true);
+  });
+
+  it("refuses unattributed, code-with-model, dreaming-uncited, and malformed authored view items", () => {
+    const evId = "raw_ev_1";
+    const codeItem = {
+      ref: "code:1",
+      text: "x".repeat(65_536),
+      slice: "track" as const,
+      disclosure: "text" as const,
+      authoredBy: "code" as const,
+      sourceEventRecordIds: [],
+      subject: "s".repeat(256),
+    };
+    const admittedCode = admitAuthoredViewEntry(codeItem);
+    expect(admittedCode).toStrictEqual({ ok: true, value: codeItem });
+    expect(Object.isFrozen(admittedCode)).toBe(true);
+    if (admittedCode.ok) expect(Object.isFrozen(admittedCode.value)).toBe(true);
+
+    const minItem = {
+      ref: "r",
+      text: "a",
+      digest: CONTENT_DIGEST,
+      slice: "git" as const,
+      disclosure: "reference" as const,
+      authoredBy: "code" as const,
+      sourceEventRecordIds: [],
+      subject: "s",
+    };
+    expect(admitAuthoredViewEntry(minItem)).toStrictEqual({ ok: true, value: minItem });
+    expect(admitAuthoredViewEntry({ ...minItem, ref: "p".repeat(600) }).ok).toBe(true);
+    expect(admitAuthoredViewEntry({ ...minItem, ref: "p".repeat(4_096) }).ok).toBe(true);
+    expect(admitAuthoredViewEntry({ ...minItem, ref: "p".repeat(4_097) })).toStrictEqual(
+      captureFailure("INVALID_SCHEMA", "Invalid authored view item."),
+    );
+
+    expect(
+      admitAuthoredViewEntry({ ...codeItem, authorModelRef: SHADOW_MODEL }),
+    ).toStrictEqual(captureFailure("INVALID_SCHEMA", "Code-authored item must not set authorModelRef."));
+    expect(
+      admitAuthoredViewEntry({
+        ref: "dream:1",
+        text: "recalled",
+        authoredBy: "dreaming",
+        sourceEventRecordIds: [],
+      }),
+    ).toStrictEqual(captureFailure("INVALID_SCHEMA", "Dreaming item requires at least one cited event."));
+    expect(
+      admitAuthoredViewEntry({
+        ref: "dream:1",
+        text: "recalled",
+        authoredBy: "dreaming",
+        sourceEventRecordIds: [evId],
+      }).ok,
+    ).toBe(true);
+    expect(
+      admitAuthoredViewEntry({
+        ref: "dream:2",
+        text: "recalled with model",
+        authoredBy: "dreaming",
+        authorModelRef: SHADOW_MODEL,
+        sourceEventRecordIds: [evId],
+      }),
+    ).toStrictEqual({
+      ok: true,
+      value: {
+        ref: "dream:2",
+        text: "recalled with model",
+        authoredBy: "dreaming",
+        authorModelRef: SHADOW_MODEL,
+        sourceEventRecordIds: [evId],
+      },
+    });
+    for (const badDreamModel of ["", "unknown", null, undefined, "bad-model", `${SHADOW_MODEL} `]) {
+      expect(
+        admitAuthoredViewEntry({
+          ref: "dream:bad",
+          text: "recalled",
+          authoredBy: "dreaming",
+          authorModelRef: badDreamModel,
+          sourceEventRecordIds: [evId],
+        }),
+      ).toStrictEqual(captureFailure("INVALID_SCHEMA", "Invalid authored view item."));
+    }
+    for (const badEntry of [
+      makeRevokedProxy(),
+      { ...codeItem, ref: "" },
+      { ...codeItem, ref: " padded" },
+      { ...codeItem, ref: "bad\x01ref" },
+      { ...codeItem, text: "" },
+      { ...codeItem, text: "x".repeat(65_537) },
+      { ...codeItem, subject: "" },
+      { ...codeItem, subject: " padded" },
+      { ...codeItem, subject: "s".repeat(257) },
+      { ...codeItem, slice: ["memory"] },
+      { ...codeItem, slice: "unknown" },
+      { ...codeItem, authoredBy: ["code"] },
+      { ...codeItem, disclosure: "unknown" },
+      { ...codeItem, digest: "bad" },
+    ]) {
+      expect(admitAuthoredViewEntry(badEntry)).toStrictEqual(
+        captureFailure("INVALID_SCHEMA", "Invalid authored view item."),
+      );
+    }
   });
 });
