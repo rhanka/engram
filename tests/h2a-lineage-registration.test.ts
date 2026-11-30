@@ -1,15 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
+  H2A_ARCHI_ALLOWED_TARGETS,
   H2A_ARTIFACT_KINDS,
   H2A_AUTHORITY_KEYS,
   H2A_AUTHORITY_MATRIX,
   H2A_CANONICAL_TEMPLATE_IDS,
+  H2A_EXTERNAL_TRACK_SKILL_ANCHORS,
+  H2A_GENERIC_HARNESS_SKILLS,
+  H2A_GUARD_DIAGNOSTIC_CODES,
+  H2A_HARNESS_TEMPLATE_ID,
   H2A_LINEAGE_ID,
   H2A_MANDATE_SIGNER_ROLES,
   H2A_METAMODEL_VERSION,
+  H2A_OWNED_SKILLS,
   H2A_REGISTRATION_RIGHT,
   H2A_ROLES,
+  H2A_SKILL_PACKAGE_OWNERS,
   H2A_SOLE_AUTHOR_PROVIDER,
+  H2A_TRACK_ALLOWED_RELATIONS,
+  H2A_TRACK_COUPLED_H2A_SKILLS,
+  SUBAGENT_ADDRESS_RE,
+  SUBAGENT_ADDRESS_SEPARATOR,
+  SUBAGENT_INHERITED_ROLE,
   canSignArtifactKind,
 } from "../src/h2a-lineage/contracts.js";
 
@@ -81,5 +93,66 @@ describe("h2a lineage contracts and authority matrix", () => {
     for (const badKind of ["unknown", "toString", "__proto__", "", null, undefined]) {
       expect(canSignArtifactKind("PRINCIPAL", badKind)).toBe(false);
     }
+  });
+
+  it("pins exact 13 h2a skills, 4 Track anchors, Track/archi constants, and guard codes", () => {
+    expect(H2A_SKILL_PACKAGE_OWNERS).toEqual(["@sentropic/h2a", "@sentropic/track"]);
+    expect(H2A_GENERIC_HARNESS_SKILLS).toEqual([
+      "harness/SKILL.md",
+      "harness/using-harness",
+      "harness/brainstorm",
+      "harness/plan",
+      "harness/debug",
+      "harness/test",
+      "harness/review",
+      "harness/security",
+      "harness/adopt",
+      "h2a",
+      "h2a-run",
+      "model-eval",
+    ]);
+    expect(H2A_TRACK_COUPLED_H2A_SKILLS).toEqual(["harness/track-report"]);
+    expect(H2A_OWNED_SKILLS).toEqual([
+      "harness/SKILL.md",
+      "harness/using-harness",
+      "harness/brainstorm",
+      "harness/plan",
+      "harness/debug",
+      "harness/test",
+      "harness/review",
+      "harness/security",
+      "harness/adopt",
+      "h2a",
+      "h2a-run",
+      "model-eval",
+      "harness/track-report",
+    ]);
+    expect(H2A_EXTERNAL_TRACK_SKILL_ANCHORS).toEqual([
+      "propose-workpackages",
+      "present-decision",
+      "branch-lifecycle",
+      "track-operation",
+    ]);
+    expect(H2A_TRACK_ALLOWED_RELATIONS).toEqual([
+      "governsTrackWbsScope",
+      "governsTrackHierarchyTarget",
+      "projectsTrackDecisionOrReport",
+    ]);
+    expect(H2A_ARCHI_ALLOWED_TARGETS).toEqual(["actor", "artifact", "runtime", "repo"]);
+    expect(SUBAGENT_ADDRESS_SEPARATOR).toBe("~");
+    expect(SUBAGENT_INHERITED_ROLE).toBe("AGENTS");
+    expect(SUBAGENT_ADDRESS_RE.test("parent~leaf")).toBe(true);
+    expect(SUBAGENT_ADDRESS_RE.test("a~b~c")).toBe(true);
+    expect(SUBAGENT_ADDRESS_RE.test("no-tilde")).toBe(false);
+    expect(H2A_GUARD_DIAGNOSTIC_CODES).toEqual([
+      "MM_SYNTAX_NON_PLAIN_OBJECT",
+      "MM_SYNTAX_FORBIDDEN_PROTO_KEY",
+      "H2A_SUBAGENT_INVALID_ADDRESS",
+      "H2A_SUBAGENT_PARENT_MISMATCH",
+      "H2A_SUBAGENT_PARENT_NOT_AGENTS",
+      "H2A_SUBAGENT_ROLE_OVERRIDE_FORBIDDEN",
+      "H2A_SUBAGENT_CAPABILITIES_EXCEED_PARENT",
+      "H2A_SUBAGENT_SCOPES_EXCEED_PARENT",
+    ]);
   });
 });
