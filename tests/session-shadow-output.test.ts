@@ -7,6 +7,7 @@ import {
   type SessionExtractionProposalBatch,
 } from "../src/session-front-contracts.js";
 import { EXTRACTION_SEMANTICS_VERSION } from "../src/extraction-batch.js";
+import { admitShadowSelector } from "../src/session-context/engine.js";
 import { deriveSessionContextSelectorId } from "../src/session-context/gate.js";
 
 const TENANT_ID = "tenant-sj10";
@@ -15,6 +16,7 @@ const WORKTREE_ID = `wt:${"a".repeat(64)}`;
 const SESSION_ID = "sess_pseudo:0123456789abcdef0123456789abcdef";
 const DEADLINE_AT = "2026-06-02T00:00:00.000Z";
 const SHADOW_MODEL = "anthropic:claude-haiku-4";
+const MAIN_MODEL = "anthropic:claude-sonnet-4";
 const CONTENT_DIGEST = `sha256:${"1".repeat(64)}` as const;
 
 const captureFailure = (code: string, message: string, retryable = false) => ({
@@ -49,6 +51,26 @@ function makeBatch(
     deadlineAt: DEADLINE_AT,
     ...(contextAmendments === undefined ? {} : { contextAmendments }),
   };
+}
+
+function makeSingleReadProxy<T extends object>(value: T): {
+  readonly proxy: T;
+  readonly reads: PropertyKey[];
+} {
+  const reads: PropertyKey[] = [];
+  const proxy = new Proxy(value, {
+    getOwnPropertyDescriptor(target, key) {
+      reads.push(key);
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  return { proxy, reads };
+}
+
+function makeRevokedProxy(): unknown {
+  const { proxy, revoke } = Proxy.revocable({}, {});
+  revoke();
+  return proxy;
 }
 
 describe("SJ-10: the shadow's output in the journal", () => {
@@ -181,5 +203,132 @@ describe("SJ-10: the shadow's output in the journal", () => {
       expect(res.ok, label).toBe(false);
       if (!res.ok) expect(res.error.code, label).toBe("INVALID_SCHEMA");
     }
+  });
+
+  it("refuses unattributed and hostile shadow selectors with single-read closed-schema checks", () => {
+    const match = { kind: "text" as const, text: "proxy check" };
+    const selectorId = deriveSessionContextSelectorId(match);
+    const evId = "raw_ev_1";
+    const validSelector = {
+      selectorId,
+      match,
+      by: "shadow" as const,
+      authorModelRef: SHADOW_MODEL,
+      sourceEventRecordIds: [evId],
+    };
+    const { proxy: selProxy, reads: selReads } = makeSingleReadProxy(validSelector);
+    const admitted = admitShadowSelector(selProxy, { existingEventRecordIds: [evId] });
+    expect(admitted).toStrictEqual({ ok: true, value: validSelector });
+    expect(selReads).toStrictEqual(["selectorId", "match", "by", "authorModelRef", "sourceEventRecordIds"]);
+    if (!admitted.ok) return;
+    expect(Object.isFrozen(admitted)).toBe(true);
+    expect(Object.getPrototypeOf(admitted.value)).toBe(Object.prototype);
+    expect(Object.isFrozen(admitted.value)).toBe(true);
+
+    const cyclic: Record<string, unknown> = { ...validSelector };
+    cyclic.self = cyclic;
+    const nonEnum = Object.defineProperty({ ...validSelector }, "by", {
+      value: "shadow",
+      enumerable: false,
+    });
+    const reordered = new Proxy([evId], { ownKeys: () => ["0", "length"] });
+    const badOrder = new Proxy(["a", "b"], { ownKeys: () => ["1", "0", "length"] });
+    const sparseLen = new Proxy(["a"], {
+      ownKeys: () => ["1", "length"],
+      getOwnPropertyDescriptor(target, key) {
+        return key === "1"
+          ? Reflect.getOwnPropertyDescriptor(target, "0")
+          : Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    const nonEnumArr = Object.defineProperty([evId], "0", { value: evId, enumerable: false });
+    const subArr = Object.setPrototypeOf([evId], Object.prototype);
+    const nonPlainSel = Object.assign(new (class SelectorBox {})(), validSelector);
+    expect(admitShadowSelector({ ...validSelector, sourceEventRecordIds: reordered }).ok).toBe(true);
+    for (const hostile of [
+      makeRevokedProxy(),
+      new Date(),
+      nonPlainSel,
+      cyclic,
+      nonEnum,
+      { ...validSelector, get by() { throw new Error("boom"); } },
+      { ...validSelector, sourceEventRecordIds: badOrder },
+      { ...validSelector, sourceEventRecordIds: sparseLen },
+      { ...validSelector, sourceEventRecordIds: nonEnumArr },
+      { ...validSelector, sourceEventRecordIds: subArr },
+      { ...validSelector, selectorId: deriveSessionContextSelectorId({ kind: "text", text: "other" }) },
+      { ...validSelector, by: "agent", authorModelRef: "bad-model" },
+      { ...validSelector, authorModelRef: `${SHADOW_MODEL} ` },
+      { ...validSelector, authorModelRef: ` ${SHADOW_MODEL}` },
+      { ...validSelector, authorModelRef: `p:${"a".repeat(255)}` },
+      { ...validSelector, authorModelRef: `p:${"\u00e9".repeat(128)}` },
+      { ...validSelector, authorModelRef: ":model" },
+      { ...validSelector, authorModelRef: "provider:" },
+      { ...validSelector, sourceEventRecordIds: ["bad\x01id"] },
+      { ...validSelector, sourceEventRecordIds: [" raw_ev_1"] },
+      { ...validSelector, sourceEventRecordIds: ["raw_ev_1 "] },
+      { ...validSelector, sourceEventRecordIds: ["x".repeat(513)] },
+      { ...validSelector, sourceEventRecordIds: Array.from({ length: 257 }, (_, i) => `e${i}`) },
+    ]) {
+      expect(admitShadowSelector(hostile).ok).toBe(false);
+    }
+    expect(
+      admitShadowSelector({ ...validSelector, sourceEventRecordIds: ["e"] }, { existingEventRecordIds: ["e"] }),
+    ).toStrictEqual({ ok: true, value: { ...validSelector, sourceEventRecordIds: ["e"] } });
+    expect(
+      admitShadowSelector({
+        ...validSelector,
+        sourceEventRecordIds: Array.from({ length: 256 }, (_, i) => `e${i}`),
+      }).ok,
+    ).toBe(true);
+    expect(
+      admitShadowSelector({ ...validSelector, authorModelRef: `p:${"a".repeat(254)}` }).ok,
+    ).toBe(true);
+    expect(
+      admitShadowSelector({ ...validSelector, authorModelRef: `p:${"\u00e9".repeat(127)}` }).ok,
+    ).toBe(true);
+    expect(
+      admitShadowSelector({ selectorId, match, by: "agent", sourceEventRecordIds: [] }).ok,
+    ).toBe(true);
+    expect(
+      admitShadowSelector({
+        selectorId,
+        match,
+        by: "agent",
+        authorModelRef: MAIN_MODEL,
+        sourceEventRecordIds: [],
+      }),
+    ).toStrictEqual({
+      ok: true,
+      value: {
+        selectorId,
+        match,
+        by: "agent",
+        authorModelRef: MAIN_MODEL,
+        sourceEventRecordIds: [],
+      },
+    });
+    const exact1024 = [evId, ...Array.from({ length: 1023 }, (_, i) => `e${i}`)];
+    expect(admitShadowSelector(validSelector, { existingEventRecordIds: exact1024 }).ok).toBe(true);
+    expect(admitShadowSelector(validSelector, {}).ok).toBe(true);
+    for (const badOpts of [
+      { existingEventRecordIds: Array.from({ length: 1025 }, (_, i) => `e${i}`) },
+      { existingEventRecordIds: [evId], extra: 1 },
+      { extra: 1 },
+      { existingEventRecordIds: null },
+      { existingEventRecordIds: undefined },
+      { existingEventRecordIds: "unknown" },
+      { existingEventRecordIds: [" spaced"] },
+      null,
+      "unknown",
+      makeRevokedProxy(),
+    ]) {
+      expect(admitShadowSelector(validSelector, badOpts as never)).toStrictEqual(
+        captureFailure("INVALID_SCHEMA", "Invalid session context selector."),
+      );
+    }
+    expect(
+      admitShadowSelector(validSelector, { existingEventRecordIds: [evId, "x".repeat(512)] }).ok,
+    ).toBe(true);
   });
 });
