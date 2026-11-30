@@ -27,6 +27,7 @@ import {
 import { renderAcceptanceChart } from "../src/bench-dossier/charts-bars-acceptance.js";
 import {
   OVERVIEW_SHEET_PRESETS, OVERVIEW_SHEET_SIZES, extractOverviewPanelBody, parseOverviewSheetInput,
+  renderFieldOverviewSheet,
 } from "../src/bench-dossier/charts-bars-overview.js";
 import { PrecisionRecallChartError } from "../src/bench-dossier/chart-pr-types.js";
 import { F1CostChartError } from "../src/bench-dossier/chart-cost-types.js";
@@ -1027,6 +1028,50 @@ describe("BD-10 tree-17: 2x2 overview presets, panel body scoping and input vali
       ["BenchResultsValidationError", "UNKNOWN_KEY", "$.extra", "UNKNOWN_KEY at $.extra"],
       ["PrecisionRecallChartError", "VIEWPORT_ORDER", "$.viewport.rMin",
         "VIEWPORT_ORDER at $.viewport.rMin: rMin must be < rMax"],
+    ]);
+  });
+});
+
+describe("BD-10 tree-18: charts-bars barrel surface, leaf identities and sheetSize null/unknown", () => {
+  it("exports exact 42-key sorted barrel, leaf identities and sheetSize null/unknown negatives", async () => {
+    const bars = await import("../src/bench-dossier/charts-bars.js");
+    expect(Object.keys(bars).sort()).toEqual([
+      "BAR_CHART_INNER_WIDTH", "BAR_CHART_LEFT_MARGIN", "BAR_CHART_RIGHT_MARGIN", "BAR_CHART_ROW_HEIGHT",
+      "BAR_CHART_TOP_MARGIN", "BAR_CHART_WIDTH", "BAR_GLYPH_SIZE", "BAR_GUTTER_FONT_SIZE",
+      "BAR_LABEL_FONT_SIZE", "BAR_LANGUAGES", "BarChartError", "OVERVIEW_SHEET_PRESETS",
+      "OVERVIEW_SHEET_SIZES", "RECALL_DOT_RADIUS", "buildAcceptanceCopy", "buildAcceptancePlotScene",
+      "buildFailHatchDefs", "buildRecallCopy", "buildRecallPlotScene", "collectAcceptanceLegendItems",
+      "collectBarFamilySwatches", "collectRecallLegendItems", "collectSharedStateSwatches", "computeBarMargins",
+      "createBarXMapper", "extractBarFieldRecords", "extractOverviewPanelBody", "failBar",
+      "formatAcceptanceRightGutter", "formatRecallRightGutter", "parseBarChartInput", "parseOverviewSheetInput",
+      "renderAcceptanceChart", "renderBarAxes", "renderBarLegendShell", "renderFieldOverviewSheet",
+      "renderRecallSortedChart", "resolveBarHeaderLabels", "resolveBarTitle", "resolveRecallWhisker",
+      "sortAcceptanceRecords", "sortRecallRecords",
+    ]);
+    expect([
+      bars.BAR_CHART_WIDTH, bars.BarChartError, bars.extractBarFieldRecords, bars.parseBarChartInput,
+      bars.sortRecallRecords, bars.sortAcceptanceRecords, bars.buildRecallCopy, bars.buildAcceptanceCopy,
+      bars.computeBarMargins, bars.renderBarAxes, bars.renderBarLegendShell, bars.collectRecallLegendItems,
+      bars.collectAcceptanceLegendItems, bars.resolveRecallWhisker, bars.buildRecallPlotScene,
+      bars.renderRecallSortedChart, bars.buildAcceptancePlotScene, bars.renderAcceptanceChart,
+      bars.extractOverviewPanelBody, bars.parseOverviewSheetInput, bars.renderFieldOverviewSheet,
+    ]).toEqual([
+      BAR_CHART_WIDTH, BarChartError, extractBarFieldRecords, parseBarChartInput,
+      sortRecallRecords, sortAcceptanceRecords, buildRecallCopy, buildAcceptanceCopy,
+      computeBarMargins, renderBarAxes, renderBarLegendShell, collectRecallLegendItems,
+      collectAcceptanceLegendItems, resolveRecallWhisker, buildRecallPlotScene,
+      renderRecallSortedChart, buildAcceptancePlotScene, renderAcceptanceChart,
+      extractOverviewPanelBody, parseOverviewSheetInput, renderFieldOverviewSheet,
+    ]);
+    const res = makeBarResults([makeBarRecord()]);
+    expect([
+      catchBar(() => parseOverviewSheetInput({ results: res, field: "office.city", sheetSize: null as never })),
+      catchBar(() => parseOverviewSheetInput({ results: res, field: "office.city", sheetSize: "unknown" as never })),
+      parseOverviewSheetInput({ results: res, field: "office.city", sheetSize: "1500x1125" }).sheetSize,
+    ]).toEqual([
+      ["SvgPrimitiveError", "BAD_ENUM", "$.sheetSize", "BAD_ENUM at $.sheetSize"],
+      ["SvgPrimitiveError", "BAD_ENUM", "$.sheetSize", "BAD_ENUM at $.sheetSize"],
+      "1500x1125",
     ]);
   });
 });
