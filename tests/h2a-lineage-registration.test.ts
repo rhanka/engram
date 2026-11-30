@@ -3856,4 +3856,121 @@ describe("four-state inputs, non-default shadowing, and standalone symmetric gua
 
     },
   );
+
+  it(
+    "never invokes getters across entry readers",
+    async () => {
+      const countProxy = <T extends object>(target: T, maxOwnKeys?: number) => {
+        let getCalls = 0;
+        let ownKeysCalls = 0;
+        const descCounts: Record<string, number> = {};
+        const proxy = new Proxy(target, {
+          get(t, prop, r) {
+            getCalls += 1;
+            return Reflect.get(t, prop, r);
+          },
+          ownKeys(t) {
+            ownKeysCalls += 1;
+            if (maxOwnKeys !== undefined && ownKeysCalls > maxOwnKeys) throw new Error("ownKeys read more than once");
+            return Reflect.ownKeys(t);
+          },
+          getOwnPropertyDescriptor(t, prop) {
+            if (typeof prop === "string") descCounts[prop] = (descCounts[prop] ?? 0) + 1;
+            return Reflect.getOwnPropertyDescriptor(t, prop);
+          },
+        });
+        return { proxy, getCalls: () => getCalls, ownKeysCalls: () => ownKeysCalls, descCounts };
+      };
+      const bindRaw = { id: "h2a:p~leaf", parentInstance: "h2a:p", name: "leaf", createdAt: NOW };
+      const parRaw = { instanceKey: "h2a:p", role: "AGENTS" as const, capabilities: ["cap:a"], scopes: ["s:1"] };
+      const actRaw = { instanceKey: "h2a:a1", capabilities: ["cap:a"], declaredCapabilities: ["cap:d"] };
+      const { store } = await openRegistryWithTrack("sentropic.agile-product");
+      const denyRes = createConfidentialityDenyListV1({
+        version: "proxy.d7/v1",
+        saltedTermHashes: [],
+        deterministicPatterns: ["never-matches-xyz"],
+        piiCategoryRules: ["email"],
+      });
+      if (!denyRes.ok) throw new Error("deny init failed");
+      const baseIn = buildUpsertInput(makeRolesTemplate(), {
+        seedGraphNodes: [{ entityId: "h2a_scope:org", entityTypeId: "H2aScope", payload: { scopeId: "org" } }],
+      });
+    let fired = 0;
+    const withGetter = <T extends object>(base: T, key: string) => {
+      const clone = { ...base };
+      Object.defineProperty(clone, key, { enumerable: true, configurable: true, get() { fired += 1; return "x"; } });
+      return clone;
+    };
+    const arrWithGetter = ["cap:a"];
+    Object.defineProperty(arrWithGetter, "0", { enumerable: true, get() { fired += 1; return "cap:a"; } });
+    const dataProp = "must be an enumerable data property";
+    const plainOpts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+    expect(resolveSubagentRoleInheritance(withGetter(bindRaw, "name"), parRaw)).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "binding.name", `binding.name ${dataProp}`),
+    );
+    expect(resolveSubagentRoleInheritance(bindRaw, withGetter(parRaw, "role"))).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "parent.role", `parent.role ${dataProp}`),
+    );
+    expect(evaluateActorCapabilities(withGetter(actRaw, "instanceKey"), ["cap:a"])).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "actor.instanceKey", `actor.instanceKey ${dataProp}`),
+    );
+    expect(evaluateActorCapabilities(actRaw, arrWithGetter)).toEqual(
+      guardRefused(
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "requiredCapabilities[0]",
+        "requiredCapabilities[0] must be an enumerable data element",
+      ),
+    );
+    expect(await upsertRoleOntologyGraph(withGetter(baseIn, "originTxId"), plainOpts)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "input.originTxId",
+        "input",
+        `input.originTxId ${dataProp}`,
+      ),
+    );
+    expect(await upsertRoleOntologyGraph(baseIn, withGetter(plainOpts, "clock"))).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "options.clock",
+        "options",
+        `options.clock ${dataProp}`,
+      ),
+    );
+    const getterDenyOpts = { ...plainOpts, privacy: { denyList: withGetter(denyRes.value, "version") } };
+    expect(await upsertRoleOntologyGraph(baseIn, getterDenyOpts)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "options.privacy.denyList.version",
+        "options",
+        `options.privacy.denyList.version ${dataProp}`,
+      ),
+    );
+    expect(fired).toBe(0);
+
+    // Single-read Proxy on options.privacy.denyList STILL fires ownKeys only once even on a D7 hit
+    const hitDenyP = countProxy(denyRes.value, 1);
+    const hitIn = buildUpsertInput(makeRolesTemplate(), {
+      seedGraphNodes: [{ entityId: "h2a_scope:leak", entityTypeId: "H2aScope", payload: { note: "a@b.example" } }],
+    });
+    expect(
+      await upsertRoleOntologyGraph(hitIn, {
+        ...plainOpts,
+        privacy: { denyList: hitDenyP.proxy },
+      }),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_PRIVACY_DENYLIST_VIOLATION",
+        "input.seedGraphNodes[0].payload.note",
+        H2A_ROLES_TEMPLATE_ID,
+        "Template value violates D7 confidentiality deny-list (pii:email)",
+      ),
+    );
+    expect(hitDenyP.ownKeysCalls()).toBe(1);
+    expect(hitDenyP.getCalls()).toBe(0);
+  });
 });
