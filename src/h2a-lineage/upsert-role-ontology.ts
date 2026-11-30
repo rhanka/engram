@@ -840,3 +840,130 @@ function admitTemplateBinding(input: AdmittedUpsertInput): Entered<AdmittedTempl
     return out as AdmittedTemplateDoc;
   }, subject);
 }
+
+const isStrList = (v: unknown): v is readonly string[] =>
+  Array.isArray(v) && v.every((s) => typeof s === "string" && s.trim().length > 0);
+
+function validateSkillSeedNode(
+  node: H2aSeedGraphNode,
+  pPath: string,
+  externalTrackSkillIds: Set<string>,
+  noTrackPinSkillIds: Set<string>,
+): void {
+  const pl = node.payload;
+  const ns = pl.skillNamespaceId;
+  const owner = pl.packageOwner;
+  const reqPin = pl.requiresTrackPin;
+  if (typeof ns !== "string" || ns.trim().length === 0) {
+    refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", `${pPath}.skillNamespaceId`, "be non-empty string");
+  }
+  if (typeof owner !== "string" || !(H2A_SKILL_PACKAGE_OWNERS as readonly string[]).includes(owner)) {
+    refuse<MetamodelDiagnosticCode>(
+      "MM_ATTR_INVALID_DECLARATION",
+      `${pPath}.packageOwner`,
+      "be @sentropic/h2a or @sentropic/track",
+    );
+  }
+  if (typeof reqPin !== "boolean") {
+    refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", `${pPath}.requiresTrackPin`, "be a boolean");
+  }
+  if (owner === "@sentropic/track") {
+    if (!(H2A_EXTERNAL_TRACK_SKILL_ANCHORS as readonly string[]).includes(ns)) {
+      refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", `${pPath}.skillNamespaceId`, "be a Track anchor");
+    }
+    if (reqPin !== true) {
+      refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", `${pPath}.requiresTrackPin`, "be true");
+    }
+    if (!Object.hasOwn(pl, "skillArtifactDigest") || pl.skillArtifactDigest !== null) {
+      const code: MetamodelDiagnosticCode =
+        typeof pl.skillArtifactDigest === "string"
+          ? "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION"
+          : "MM_ATTR_INVALID_DECLARATION";
+      refuse<MetamodelDiagnosticCode>(code, `${pPath}.skillArtifactDigest`, "be null for @sentropic/track anchors");
+    }
+    externalTrackSkillIds.add(node.entityId);
+    return;
+  }
+  if ((H2A_EXTERNAL_TRACK_SKILL_ANCHORS as readonly string[]).includes(ns)) {
+    refuse<MetamodelDiagnosticCode>(
+      "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+      `${pPath}.skillNamespaceId`,
+      "not claim @sentropic/track skill under @sentropic/h2a",
+    );
+  }
+  if (!(H2A_OWNED_SKILLS as readonly string[]).includes(ns)) {
+    refuse<MetamodelDiagnosticCode>(
+      "MM_ATTR_INVALID_DECLARATION",
+      `${pPath}.skillNamespaceId`,
+      "be one of the 13 @sentropic/h2a skills",
+    );
+  }
+  if (!isSha256Digest(pl.skillArtifactDigest)) {
+    refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", `${pPath}.skillArtifactDigest`, "be a Sha256Digest");
+  }
+  if ((H2A_GENERIC_HARNESS_SKILLS as readonly string[]).includes(ns) && reqPin !== false) {
+    refuse<MetamodelDiagnosticCode>(
+      "MM_DOMAIN_POLICY_INVALID",
+      `${pPath}.requiresTrackPin`,
+      "be false on generic skill",
+    );
+  }
+  if ((H2A_TRACK_COUPLED_H2A_SKILLS as readonly string[]).includes(ns) && reqPin !== true) {
+    refuse<MetamodelDiagnosticCode>(
+      "MM_DOMAIN_POLICY_INVALID",
+      `${pPath}.requiresTrackPin`,
+      "be true on track-report",
+    );
+  }
+  if (reqPin === false) noTrackPinSkillIds.add(node.entityId);
+}
+
+function validateSubagentSeedNodes(
+  pending: ReadonlyArray<{ readonly idx: number; readonly node: H2aSeedGraphNode }>,
+  authCapsByInstance: Map<string, ReadonlySet<string>>,
+  instanceKeyById: Map<string, string>,
+  subagentParentById: Map<string, string>,
+): void {
+  const tildeCount = (v: unknown): number =>
+    typeof v === "string" ? v.split(SUBAGENT_ADDRESS_SEPARATOR).length - 1 : 0;
+  const ordered = [...pending].sort((a, b) => tildeCount(a.node.payload.id) - tildeCount(b.node.payload.id));
+  for (const { idx, node } of ordered) {
+    const pPath = `input.seedGraphNodes[${idx}].payload`;
+    const pl = node.payload;
+    const parsed = parseSubagentAddress(pl.id);
+    if (!parsed.ok) {
+      refuse<MetamodelDiagnosticCode>("MM_NODE_INVALID_IDENTIFIER", `${pPath}.id`, "be a valid <parent>~<leaf> id");
+    }
+    if (pl.parentInstance !== parsed.parentInstance) {
+      refuse<MetamodelDiagnosticCode>("MM_NODE_INVALID_IDENTIFIER", `${pPath}.parentInstance`, "match id prefix");
+    }
+    if (pl.name !== parsed.name) {
+      refuse<MetamodelDiagnosticCode>("MM_NODE_INVALID_IDENTIFIER", `${pPath}.name`, "match id leaf segment");
+    }
+    if (pl.role !== undefined && pl.role !== SUBAGENT_INHERITED_ROLE) {
+      refuse<MetamodelDiagnosticCode>("MM_DOMAIN_POLICY_INVALID", `${pPath}.role`, "be AGENTS");
+    }
+    const parentCaps = authCapsByInstance.get(parsed.parentInstance);
+    if (pl.capabilities !== undefined) {
+      if (!isStrList(pl.capabilities)) {
+        refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", `${pPath}.capabilities`, "be string array");
+      }
+      if (parentCaps !== undefined) {
+        pl.capabilities.forEach((cap, cIdx) => {
+          if (!parentCaps.has(cap)) {
+            refuse<MetamodelDiagnosticCode>(
+              "MM_DOMAIN_POLICY_INVALID",
+              `${pPath}.capabilities[${cIdx}]`,
+              "be within parent authoritative capabilities",
+            );
+          }
+        });
+      }
+      authCapsByInstance.set(parsed.id, new Set(pl.capabilities));
+    } else if (parentCaps !== undefined) {
+      authCapsByInstance.set(parsed.id, parentCaps);
+    }
+    instanceKeyById.set(node.entityId, parsed.id);
+    subagentParentById.set(node.entityId, parsed.parentInstance);
+  }
+}
