@@ -2125,3 +2125,128 @@ describe("BD-10 tree-26: Case F Chart 3 Recall panel for 2000x1500 FR overview",
     expect(rec).toEqual(buildOvFRecallExpected(r1, r2));
   });
 });
+
+function makeOvFAccBody(hatchId: string): string {
+  return '<rect width="1320" height="292" fill="var(--st-semantic-surface-default, #ffffff)"/>'
+  + '<text x="660" y="24" font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary,'
+  + ' #0f172a)">municipalité — Acceptation et rejets</text><text x="660" y="44" font-size="12" font-weight="400"'
+  + ' text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Pondéré Horvitz–Thompson · eval'
+  + ' [pass2] · ov-ht-fr</text><line x1="250" y1="58" x2="250" y2="102" stroke="var(--st-semantic-border-subtle,'
+  + ' #e2e8f0)" stroke-width="1"/><text x="250" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0%</text><line x1="330" y1="58" x2="330" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="330" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">10%</text><line'
+  + ' x1="410" y1="58" x2="410" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="410" y="118" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">20%</text><line x1="490" y1="58" x2="490" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="490" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">30%</text><line x1="570" y1="58" x2="570" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="570" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">40%</text><line'
+  + ' x1="650" y1="58" x2="650" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="650" y="118" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">50%</text><line x1="730" y1="58" x2="730" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="730" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">60%</text><line x1="810" y1="58" x2="810" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="810" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">70%</text><line'
+  + ' x1="890" y1="58" x2="890" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="890" y="118" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">80%</text><line x1="970" y1="58" x2="970" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="970" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">90%</text><line x1="1050" y1="58" x2="1050" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="1050" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">100%</text><rect'
+  + ' x="250" y="58" width="800" height="44" fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)"'
+  + ' stroke-width="1"/><text x="650" y="142" font-size="13" font-weight="700" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Taux d&#39;acceptation (Pondéré Horvitz–Thompson · eval'
+  + ` [pass2])</text><defs><pattern id="${hatchId}" width="6" height="6"`
+  + ' patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6"'
+  + ' fill="var(--st-semantic-feedback-error, #dc2626)" fill-opacity="0.18"/><line x1="0" y1="0" x2="0" y2="6"'
+  + ' stroke="var(--st-semantic-feedback-error, #dc2626)" stroke-width="2"/></pattern></defs><circle cx="238" cy="69"'
+  + ' r="5" fill="var(--st-semantic-data-category1, #4E79A7)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="228" y="73" font-size="11.5" font-weight="400" text-anchor="end"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Astra</text><rect x="250" y="61" width="720" height="16"'
+  + ' fill="var(--st-semantic-data-category1, #4E79A7)" fill-opacity="0.82"/><rect x="970" y="61" width="80"'
+  + ` height="16" fill="url(#${hatchId})" stroke="var(--st-semantic-feedback-error,`
+  + ' #dc2626)" stroke-width="0.75"/><text x="1060" y="73" font-size="11" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">18/20 · nulled:1</text><polygon points="238,83.5'
+  + ' 239.98,88.27 245.13,88.68 241.21,92.04 242.41,97.07 238,94.38 233.59,97.07 234.79,92.04 230.87,88.68'
+  + ' 236.02,88.27" fill="var(--st-semantic-feedback-error, #dc2626)" stroke="var(--st-semantic-text-primary,'
+  + ' #0f172a)" stroke-width="2.4"/><text x="228" y="95" font-size="11.5" font-weight="700" text-anchor="end"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Casc</text><rect x="250" y="83" width="640" height="16"'
+  + ' fill="var(--st-semantic-feedback-error, #dc2626)" fill-opacity="0.82" stroke="var(--st-semantic-text-primary,'
+  + ' #0f172a)" stroke-width="1.4"/><rect x="890" y="83" width="160" height="16"'
+  + ` fill="url(#${hatchId})" stroke="var(--st-semantic-feedback-error, #dc2626)"`
+  + ' stroke-width="0.75"/><text x="1060" y="95" font-size="11" font-weight="700" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">16/20 · nulled:0 · dropped:1 · gold-insuff:2</text><line'
+  + ' x1="1010" y1="58" x2="1010" y2="102" stroke="var(--st-semantic-feedback-error, #dc2626)" stroke-width="1.4"'
+  + ' stroke-dasharray="4 3"/><circle cx="255" cy="164" r="5" fill="var(--st-semantic-data-category1, #4E79A7)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="265" y="168" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">OpenAI</text><circle'
+  + ' cx="331.29" cy="164" r="5" fill="var(--st-semantic-feedback-error, #dc2626)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="341.29" y="168" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Cascades</text><circle'
+  + ' cx="255" cy="186" r="4.5" fill="var(--st-semantic-text-secondary, #475569)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="265" y="190" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">circle: gpt-6-astra'
+  + '</text><polygon points="398.92,179.25 400.7,183.54 405.33,183.91 401.8,186.94 402.88,191.46 398.92,189.04'
+  + ' 394.95,191.46 396.03,186.94 392.5,183.91 397.13,183.54" fill="var(--st-semantic-text-secondary, #475569)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="408.92" y="190" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">star: Cascade</text><rect'
+  + ' x="508.85" y="181" width="12" height="9" fill="var(--st-semantic-text-secondary, #475569)"'
+  + ' fill-opacity="0.82"/><text x="523.85" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Accepté</text><rect x="590.66" y="181" width="12" height="9"'
+  + ` fill="url(#${hatchId})" stroke="var(--st-semantic-feedback-error, #dc2626)"`
+  + ' stroke-width="0.75"/><text x="605.66" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Échecs</text><circle cx="672.99" cy="186" r="4.5"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="2.4"/><text x="682.99" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Mis en avant</text><path d="M781.57 181 V190" fill="none"'
+  + ' stroke="var(--st-semantic-feedback-error, #dc2626)" stroke-width="1.4" stroke-dasharray="4 3"/><text x="790.57"'
+  + ' y="190" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+  + ' #0f172a)">Plafond d&#39;acceptation (95 %)</text><text x="250" y="212" font-size="11.5" font-weight="400"'
+  + ' text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Estimateur : Pondéré Horvitz–Thompson'
+  + ' · Partition : eval [pass2]</text><text x="250" y="230" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">Au-dessus du plafond (5 %) : Astra, Casc</text><text x="250"'
+  + ' y="248" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">Unités #509 insuffisantes : Casc (2)</text><text x="250" y="266" font-size="11.5" font-weight="400"'
+  + ' text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Rejets de citation : 1 annulées, 1'
+  + ' enregistrements rejetés</text>';
+}
+
+function buildOvFAccExpected(r1: BenchResultRecord, r2: BenchResultRecord) {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 292" width="1320" height="292"'
+    + ' role="img" aria-labelledby="fig-office-city-acceptance-title"'
+    + ' aria-describedby="fig-office-city-acceptance-desc" font-family="var(--st-font-sans, Inter, system-ui,'
+    + ' -apple-system, BlinkMacSystemFont, \'Segoe UI\', \'DejaVu Sans\', sans-serif)"><title'
+    + ' id="fig-office-city-acceptance-title">municipalité — Acceptation et rejets</title><desc'
+    + ' id="fig-office-city-acceptance-desc">municipalité — Acceptation et rejets (Pondéré Horvitz–Thompson,'
+    + ` eval [pass2]) : 2 bras, 1 citations annulées, 2 unités insuffisantes.</desc><style>${SVG_THEME_CSS}</style>`
+    + `${makeOvFAccBody("fig-office-city-acceptance-fail-hatch")}</svg>`;
+  return {
+    svg, slug: "office-city", field: "office.city", estimator: "weighted" as const, failureCeiling: 0.05,
+    width: 1320, height: 292, layout: { ml: 250, mt: 58, iw: 800, mr: 270, totalWidth: 1320, plotHeight: 44 },
+    plottedArms: [
+      { record: r1, accepted: 18, attempted: 20, failed: 2, acceptanceRate: 0.9, acceptedWidth: 720, failedWidth: 80,
+        y: 58, rowCenterY: 69, color: "var(--st-semantic-data-category1, #4E79A7)", shape: "circle" as const,
+        state: "api_filled" as const, unverifiedQuotesNulled: 1, unverifiedWholeRecordsDropped: null, insufficient: 0,
+        rightText: "18/20 · nulled:1" },
+      { record: r2, accepted: 16, attempted: 20, failed: 4, acceptanceRate: 0.8, acceptedWidth: 640, failedWidth: 160,
+        y: 80, rowCenterY: 91, color: "var(--st-semantic-feedback-error, #dc2626)", shape: "star" as const,
+        state: "highlighted" as const, unverifiedQuotesNulled: 0, unverifiedWholeRecordsDropped: 1, insufficient: 2,
+        rightText: "16/20 · nulled:0 · dropped:1 · gold-insuff:2" },
+    ],
+    legendNotes: ["Estimateur : Pondéré Horvitz–Thompson · Partition : eval [pass2]",
+      "Au-dessus du plafond (5 %) : Astra, Casc", "Unités #509 insuffisantes : Casc (2)",
+      "Rejets de citation : 1 annulées, 1 enregistrements rejetés"],
+  };
+}
+
+describe("BD-10 tree-27: Case F Chart 4 Acceptance panel for 2000x1500 FR overview", () => {
+  it("renders exact Case F Chart 4 Acceptance result matching overview bottom-right panel", () => {
+    const { r1, r2, results } = makeOvCaseF();
+    const acc = renderAcceptanceChart({ results, field: "office.city", fontSize: 11.5, language: "fr" });
+    expect(acc).toEqual(buildOvFAccExpected(r1, r2));
+  });
+});
