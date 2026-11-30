@@ -13,6 +13,7 @@ import {
 import {
   buildAcceptanceCopy, buildRecallCopy, formatAcceptanceRightGutter, formatRecallRightGutter,
 } from "../src/bench-dossier/charts-bars-copy.js";
+import { computeBarMargins, createBarXMapper, renderBarAxes } from "../src/bench-dossier/charts-bars-axes.js";
 
 function catchBar(fn: () => unknown): readonly [string, string, string, string] {
   try { fn(); } catch (err) {
@@ -416,5 +417,64 @@ describe("BD-10 tree-07: acceptance EN/FR 2x2 copy matrix and #509/quote-drop gu
         accepted: 17, attempted: 20, unverifiedQuotesNulled: 3, unverifiedWholeRecordsDropped: 2, insufficient: 5,
       }),
     ]).toEqual(["18/20 · nulled:0", "18/20 · nulled:2", "17/20 · nulled:3 · dropped:2 · gold-insuff:5"]);
+  });
+});
+
+describe("BD-10 tree-08: dynamic bar margins, X mapper and linear decimal/percent axes", () => {
+  it("computes default 1300 and overflow-expanded margins and renders decimal/percent bar axes", () => {
+    const emptyLayout = computeBarMargins([], [], 11.5);
+    const stdLayout = computeBarMargins(
+      [{ text: "Astra low", highlighted: false }, { text: "Cascade", highlighted: true }],
+      [{ text: "R 0.750 · F1 0.800", highlighted: false }, { text: "18/20 · nulled:2", highlighted: true }], 11.5,
+    );
+    const wideLayout = computeBarMargins(
+      [{ text: "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", highlighted: true }],
+      [{ text: "1000/1000 · nulled:999 · dropped:999 · gold-insuff:999", highlighted: true }], 13,
+    );
+    expect([emptyLayout, stdLayout, wideLayout]).toEqual([
+      { ml: 250, mt: 58, iw: 800, mr: 250, totalWidth: 1300, plotHeight: 22 },
+      { ml: 250, mt: 58, iw: 800, mr: 250, totalWidth: 1300, plotHeight: 44 },
+      { ml: 461, mt: 58, iw: 800, mr: 336, totalWidth: 1597, plotHeight: 22 },
+    ]);
+    const mapX = createBarXMapper(stdLayout.ml, stdLayout.iw);
+    expect([mapX(0), mapX(0.5), mapX(1)]).toEqual([250, 650, 1050]);
+    const decAxes = renderBarAxes({
+      layout: emptyLayout, tickMode: "decimal", title: "T <1>", subtitle: "S", xTitle: "Recall",
+    });
+    const EXP_DEC = '<text x="650" y="24" font-size="16" font-weight="700" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">T &lt;1&gt;</text><text x="650" y="44" font-size="12"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">S</text>'
+      + '<line x1="250" y1="58" x2="250" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="250" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.0</text><line x1="330" y1="58" x2="330" y2="80"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="330" y="96" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.1</text>'
+      + '<line x1="410" y1="58" x2="410" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="410" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.2</text><line x1="490" y1="58" x2="490" y2="80"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="490" y="96" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.3</text>'
+      + '<line x1="570" y1="58" x2="570" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="570" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.4</text><line x1="650" y1="58" x2="650" y2="80"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="650" y="96" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.5</text>'
+      + '<line x1="730" y1="58" x2="730" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="730" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.6</text><line x1="810" y1="58" x2="810" y2="80"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="810" y="96" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.7</text>'
+      + '<line x1="890" y1="58" x2="890" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="890" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.8</text><line x1="970" y1="58" x2="970" y2="80"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="970" y="96" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.9</text>'
+      + '<line x1="1050" y1="58" x2="1050" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="1050" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">1.0</text><rect x="250" y="58" width="800"'
+      + ' height="22" fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)" stroke-width="1"/>'
+      + '<text x="650" y="120" font-size="13" font-weight="700" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Recall</text>';
+    expect(decAxes).toBe(EXP_DEC);
   });
 });
