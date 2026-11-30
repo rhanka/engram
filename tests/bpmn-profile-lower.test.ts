@@ -15,6 +15,7 @@ import {
   type LoweringErrorCode,
 } from "../src/bpmn-profile/lower-tables.js";
 import { getTreeIndex } from "../src/bpmn-profile/tree-index.js";
+import type { TreeFinding } from "../src/bpmn-profile/tree-types.js";
 import { canonicalBytes, sha256Hex } from "../src/ontology-guardian/canonical.js";
 
 function deepFreeze<T>(value: T): T {
@@ -1363,6 +1364,27 @@ describe("bpmn@2 lowering tables, escaping, and tag resolution (L2b-1)", () => {
         requiredSlots: { requiredSlots: [], exclusiveGroups: [] },
       },
     }).nsUri).toBe("urn:custom");
+    const overrideRes = getLowerTables({
+      inputs: {
+        descriptor: {
+          ...customInputs.descriptor!,
+          uri: "urn:from-inputs",
+          xml: { tagAlias: "lowerCase", typePrefix: "i" },
+        },
+        tiers: { core: [], extended: [], out: [] },
+        excluded: { global: [], perType: [] },
+        requiredSlots: { requiredSlots: [], exclusiveGroups: [] },
+      },
+      lowerInputs: {
+        descriptor: {
+          ...customInputs.descriptor!,
+          uri: "urn:from-lower",
+          xml: { tagAlias: "lowerCase", typePrefix: "l" },
+        },
+      },
+    });
+    expect(overrideRes.nsUri).toBe("urn:from-lower");
+    expect(overrideRes.typePrefix).toBe("l");
 
     const err = new BpmnLoweringError("S-1", "bad tree");
     expect(err).toBeInstanceOf(Error);
@@ -1375,6 +1397,12 @@ describe("bpmn@2 lowering tables, escaping, and tag resolution (L2b-1)", () => {
   it("escapes W-7 XML text and attribute values and formats scalars deterministically", () => {
     expect(escapeXmlText("a & b < c > d \"q\"\t\n\r")).toBe("a &amp; b &lt; c &gt; d \"q\"\t\n&#xD;");
     expect(escapeXmlAttr("a & b < c > d \"q\"\t\n\r")).toBe("a &amp; b &lt; c &gt; d &quot;q&quot;&#x9;&#xA;&#xD;");
+    expect(escapeXmlText("a & 1 & <b < c> > d \"q\" \"r\"\t\t\n\n\r\r")).toBe(
+      "a &amp; 1 &amp; &lt;b &lt; c&gt; &gt; d \"q\" \"r\"\t\t\n\n&#xD;&#xD;",
+    );
+    expect(escapeXmlAttr("a & 1 & <b < c> > d \"q\" \"r\"\t\t\n\n\r\r")).toBe(
+      "a &amp; 1 &amp; &lt;b &lt; c&gt; &gt; d &quot;q&quot; &quot;r&quot;&#x9;&#x9;&#xA;&#xA;&#xD;&#xD;",
+    );
     expect(formatXmlScalar(false)).toBe("false");
     expect(formatXmlScalar(true)).toBe("true");
     expect(formatXmlScalar(0)).toBe("0");
@@ -1477,7 +1505,12 @@ function makeBaseDoc(
   };
 }
 
-function expectLoweringCode(fn: () => unknown, code: LoweringErrorCode): void {
+function expectLoweringCode(
+  fn: () => unknown,
+  code: LoweringErrorCode,
+  expectedMessage: string,
+  expectedFindings: readonly TreeFinding[] = [],
+): void {
   let caught: unknown;
   try {
     fn();
@@ -1485,7 +1518,10 @@ function expectLoweringCode(fn: () => unknown, code: LoweringErrorCode): void {
     caught = err;
   }
   expect(caught).toBeInstanceOf(BpmnLoweringError);
-  expect((caught as BpmnLoweringError).code).toBe(code);
+  const err = caught as BpmnLoweringError;
+  expect(err.code).toBe(code);
+  expect(err.message).toBe(expectedMessage);
+  expect(err.findings).toStrictEqual(expectedFindings);
 }
 
 describe("bpmn@2 lowerToSemanticXml (W-1 to W-7, L-1 to L-7, L2b-2)", () => {
@@ -1528,45 +1564,216 @@ describe("bpmn@2 lowerToSemanticXml (W-1 to W-7, L-1 to L-7, L2b-2)", () => {
   });
 
   it("refuses invalid trees and unmapped child slots with typed codes (L-1, W-4)", () => {
-    expectLoweringCode(() => lowerToSemanticXml({ $type: "bpmn:Process", id: "P1" }), "S-1");
-    expectLoweringCode(() => lowerToSemanticXml(makeBaseDoc({
-      rootElements: [{ $type: "bpmn:Choreography", id: "Ch_1" }],
-    })), "S-2");
-    expectLoweringCode(() => lowerToSemanticXml(makeBaseDoc({ $attrs: { a: "1" } })), "S-3");
-    expectLoweringCode(() => lowerToSemanticXml(makeBaseDoc({ name: null })), "S-8");
-    expectLoweringCode(() => lowerToSemanticXml(makeBaseDoc({ name: "Bad\u0007" })), "S-9");
+    expectLoweringCode(
+      () => lowerToSemanticXml({ $type: "bpmn:Process", id: "P1" }),
+      "S-1",
+      "S-1: root must be a bpmn:Definitions object",
+      [{ code: "S-1", level: "error", path: "$", message: "root must be a bpmn:Definitions object" }],
+    );
+    expectLoweringCode(
+      () => lowerToSemanticXml(makeBaseDoc({ rootElements: [{ $type: "bpmn:Choreography", id: "Ch_1" }] })),
+      "S-2",
+      "S-2: out type bpmn:Choreography",
+      [{ code: "S-2", level: "error", path: "$.rootElements[0]", message: "out type bpmn:Choreography" }],
+    );
+    expectLoweringCode(
+      () => lowerToSemanticXml(makeBaseDoc({ $attrs: { a: "1" } })),
+      "S-3",
+      "S-3: $attrs is not allowed",
+      [
+        { code: "S-3", level: "error", path: "$.$attrs", message: "$attrs is not allowed" },
+        { code: "N-4", level: "error", path: "$.$attrs", message: "$attrs is not allowed in normal form" },
+      ],
+    );
+    expectLoweringCode(
+      () => lowerToSemanticXml(makeBaseDoc({ name: 42 })),
+      "S-4",
+      "S-4: expected String",
+      [{ code: "S-4", level: "error", path: "$.name", message: "expected String" }],
+    );
+    expectLoweringCode(
+      () => lowerToSemanticXml(makeBaseDoc({ id: "_bad" })),
+      "S-5",
+      "S-5: invalid id _bad",
+      [{ code: "S-5", level: "error", path: "$.id", message: "invalid id _bad" }],
+    );
+    expectLoweringCode(
+      () => lowerToSemanticXml(makeBaseDoc({ name: ["bad"] })),
+      "S-6",
+      "S-6: single-valued slot must not hold an array",
+      [{ code: "S-6", level: "error", path: "$.name", message: "single-valued slot must not hold an array" }],
+    );
+    expectLoweringCode(
+      () => lowerToSemanticXml(makeBaseDoc({
+        rootElements: [
+          {
+            $type: "bpmn:Collaboration",
+            id: "C_1",
+            isClosed: false,
+            participants: [{ $type: "bpmn:Participant", id: "Part_1", processRef: "Missing_Proc" }],
+          },
+          { $type: "bpmn:Process", id: "Proc_1", isExecutable: false },
+        ],
+      })),
+      "S-7",
+      "S-7: Missing_Proc resolves to nothing",
+      [{
+        code: "S-7",
+        level: "error",
+        path: "$.rootElements[0].participants[0].processRef",
+        message: "Missing_Proc resolves to nothing",
+      }],
+    );
+    expectLoweringCode(
+      () => lowerToSemanticXml(makeBaseDoc({ name: null })),
+      "S-8",
+      "S-8: null value is not allowed",
+      [{ code: "S-8", level: "error", path: "$.name", message: "null value is not allowed" }],
+    );
+    expectLoweringCode(
+      () => lowerToSemanticXml(makeBaseDoc({ name: "Bad\u0007" })),
+      "S-9",
+      "S-9: invalid XML 1.0 character",
+      [{ code: "S-9", level: "error", path: "$.name", message: "invalid XML 1.0 character" }],
+    );
+    expectLoweringCode(
+      () => lowerToSemanticXml(makeBaseDoc({}, {
+        documentation: Array.from({ length: 10_001 }, (_, i) => ({
+          $type: "bpmn:Documentation", id: `D_${i}`, textFormat: "text/plain",
+        })),
+      })),
+      "S-10",
+      "S-10: array exceeds 10000 items",
+      [{
+        code: "S-10",
+        level: "error",
+        path: "$.rootElements[0].documentation",
+        message: "array exceeds 10000 items",
+      }],
+    );
     expectLoweringCode(() => {
       const bad = makeBaseDoc();
       delete bad["targetNamespace"];
       return lowerToSemanticXml(bad);
-    }, "S-11");
+    }, "S-11", "S-11: required slot Definitions.targetNamespace", [{
+      code: "S-11",
+      level: "error",
+      path: "$.targetNamespace",
+      message: "required slot Definitions.targetNamespace",
+    }]);
     expectLoweringCode(() => {
       const bad = makeBaseDoc();
       delete bad["expressionLanguage"];
       return lowerToSemanticXml(bad);
-    }, "N-1");
-    expectLoweringCode(() => lowerToSemanticXml(makeBaseDoc({}, {
-      flowElements: [{ $type: "bpmn:Task", isForCompensation: false, startQuantity: 1, completionQuantity: 1 }],
-    })), "N-2");
-    expectLoweringCode(() => lowerToSemanticXml(makeBaseDoc({
-      imports: [{ $type: "bpmn:Import", id: "I_1", namespace: "u", location: "l", importType: "t" }],
-    })), "S-3");
-    expectLoweringCode(() => lowerToSemanticXml(makeBaseDoc({}, {
-      flowElements: [
-        { $type: "bpmn:StartEvent", id: "SE_1", isInterrupting: true, parallelMultiple: false },
-        { $type: "bpmn:SequenceFlow", id: "SF_1", sourceRef: "SE_1", targetRef: "SE_1" },
+    }, "N-1", "N-1: default not explicit on Definitions.expressionLanguage", [{
+      code: "N-1",
+      level: "error",
+      path: "$.expressionLanguage",
+      message: "default not explicit on Definitions.expressionLanguage",
+    }]);
+    expectLoweringCode(
+      () => lowerToSemanticXml(makeBaseDoc({}, {
+        flowElements: [{ $type: "bpmn:Task", isForCompensation: false, startQuantity: 1, completionQuantity: 1 }],
+      })),
+      "N-2",
+      "N-2: id-bearing element requires an id",
+      [{
+        code: "N-2",
+        level: "error",
+        path: "$.rootElements[0].flowElements[0].id",
+        message: "id-bearing element requires an id",
+      }],
+    );
+    expectLoweringCode(
+      () => lowerToSemanticXml(makeBaseDoc({
+        imports: [{ $type: "bpmn:Import", id: "I_1", namespace: "u", location: "l", importType: "t" }],
+      })),
+      "S-3",
+      "S-3: unknown slot",
+      [
+        { code: "S-3", level: "error", path: "$.imports[0].id", message: "unknown slot" },
+        { code: "N-2", level: "error", path: "$.imports[0].id", message: "value without identity must not carry id" },
       ],
-    })), "N-3");
-    expectLoweringCode(() => lowerToSemanticXml(makeBaseDoc({ "xmlns:acme": "urn:acme" })), "S-3");
-    expectLoweringCode(() => lowerToSemanticXml(makeBaseDoc({
-      rootElements: [
-        { $type: "bpmn:Process", id: "P1", isExecutable: false },
-        { $type: "bpmn:Collaboration", id: "C1", isClosed: false },
+    );
+    expectLoweringCode(
+      () => lowerToSemanticXml(makeBaseDoc({}, {
+        flowElements: [
+          { $type: "bpmn:StartEvent", id: "SE_1", isInterrupting: true, parallelMultiple: false },
+          { $type: "bpmn:SequenceFlow", id: "SF_1", sourceRef: "SE_1", targetRef: "SE_1" },
+        ],
+      })),
+      "N-3",
+      "N-3: incoming must match flowElements order",
+      [
+        {
+          code: "N-3",
+          level: "error",
+          path: "$.rootElements[0].flowElements[0].incoming",
+          message: "incoming must match flowElements order",
+        },
+        {
+          code: "N-3",
+          level: "error",
+          path: "$.rootElements[0].flowElements[0].outgoing",
+          message: "outgoing must match flowElements order",
+        },
       ],
-    })), "N-6");
-    expectLoweringCode(() => lowerToSemanticXml(makeBaseDoc({}, {
-      documentation: [{ $type: "bpmn:Documentation", id: "D1", text: "   ", textFormat: "text/plain" }],
-    })), "N-7");
+    );
+    expectLoweringCode(
+      () => lowerToSemanticXml(makeBaseDoc({ "xmlns:acme": "urn:acme" })),
+      "S-3",
+      "S-3: unknown slot",
+      [
+        { code: "S-3", level: "error", path: "$.xmlns:acme", message: "unknown slot" },
+        { code: "N-4", level: "error", path: "$.xmlns:acme", message: "XML xmlns:acme" },
+      ],
+    );
+    const prevSame = makeBaseDoc({}, {
+      flowElements: [{
+        $type: "bpmn:UserTask", id: "UT_1", isForCompensation: false, startQuantity: 1, completionQuantity: 1,
+      }],
+    });
+    const curChanged = makeBaseDoc({}, {
+      flowElements: [{
+        $type: "bpmn:ServiceTask", id: "UT_1", isForCompensation: false, startQuantity: 1, completionQuantity: 1,
+      }],
+    });
+    expect(lowerToSemanticXml(prevSame, { previousTree: prevSame }).diagnostics).toStrictEqual([]);
+    expectLoweringCode(
+      () => lowerToSemanticXml(curChanged, { previousTree: prevSame }),
+      "N-5",
+      "N-5: id UT_1 changed type from bpmn:UserTask to bpmn:ServiceTask",
+      [{
+        code: "N-5",
+        level: "error",
+        path: "$.rootElements[0].flowElements[0].id",
+        message: "id UT_1 changed type from bpmn:UserTask to bpmn:ServiceTask",
+      }],
+    );
+    expectLoweringCode(
+      () => lowerToSemanticXml(makeBaseDoc({
+        rootElements: [
+          { $type: "bpmn:Process", id: "P1", isExecutable: false },
+          { $type: "bpmn:Collaboration", id: "C1", isClosed: false },
+        ],
+      })),
+      "N-6",
+      "N-6: rootElements order violation",
+      [{ code: "N-6", level: "error", path: "$.rootElements[1]", message: "rootElements order violation" }],
+    );
+    expectLoweringCode(
+      () => lowerToSemanticXml(makeBaseDoc({}, {
+        documentation: [{ $type: "bpmn:Documentation", id: "D1", text: "   ", textFormat: "text/plain" }],
+      })),
+      "N-7",
+      "N-7: blank element text",
+      [{
+        code: "N-7",
+        level: "error",
+        path: "$.rootElements[0].documentation[0].text",
+        message: "blank element text",
+      }],
+    );
 
     const baseTables = getLowerTables();
     const noDefsOrder = new Map(baseTables.childOrderByType);
@@ -1576,6 +1783,7 @@ describe("bpmn@2 lowerToSemanticXml (W-1 to W-7, L-1 to L-7, L2b-2)", () => {
         lowerTables: { ...baseTables, childOrderByType: noDefsOrder },
       }),
       "MISSING_CHILD_ORDER",
+      "MISSING_CHILD_ORDER: no schema child order for Definitions",
     );
 
     const missingSlotOrder = new Map(baseTables.childOrderByType);
@@ -1585,6 +1793,21 @@ describe("bpmn@2 lowerToSemanticXml (W-1 to W-7, L-1 to L-7, L2b-2)", () => {
         lowerTables: { ...baseTables, childOrderByType: missingSlotOrder },
       }),
       "UNMAPPED_CHILD_SLOT",
+      "UNMAPPED_CHILD_SLOT: no schema child position for Definitions.rootElements",
+    );
+
+    const absentOptionalOmitted = new Map(baseTables.childOrderByType);
+    absentOptionalOmitted.set("Definitions", ["rootElements"]);
+    expect(lowerToSemanticXml(makeBaseDoc(), {
+      lowerTables: { ...baseTables, childOrderByType: absentOptionalOmitted },
+    }).xml).toBe(
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+        "<bpmn:definitions xmlns:bpmn=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" " +
+        "id=\"Defs_1\" targetNamespace=\"https://example.org/bpmn\" " +
+        "expressionLanguage=\"http://www.w3.org/1999/XPath\" " +
+        "typeLanguage=\"http://www.w3.org/2001/XMLSchema\">\n" +
+        "  <bpmn:process id=\"Proc_1\" isExecutable=\"false\" />\n" +
+        "</bpmn:definitions>\n",
     );
   });
 
@@ -1675,7 +1898,7 @@ describe("bpmn@2 lowerToSemanticXml (W-1 to W-7, L-1 to L-7, L2b-2)", () => {
     ].join("\n") + "\n");
 
     const mixedAndLocalTree = makeBaseDoc({
-      name: "Attr \"q\" & <tag>\t\n\r",
+      name: "Attr \"q\" \"r\" & 1 & <tag < 2> >\t\t\n\n\r\r",
       rootElements: [
         {
           $type: "bpmn:Process",
@@ -1688,7 +1911,7 @@ describe("bpmn@2 lowerToSemanticXml (W-1 to W-7, L-1 to L-7, L2b-2)", () => {
               isForCompensation: false,
               startQuantity: 1,
               completionQuantity: 1,
-              script: "a & b < c > d\r\n\"q\"",
+              script: "a & 1 & <b < c> > d\r\r\n\n\"q\"",
               loopCharacteristics: {
                 $type: "bpmn:MultiInstanceLoopCharacteristics",
                 id: "MI_1",
@@ -1721,7 +1944,7 @@ describe("bpmn@2 lowerToSemanticXml (W-1 to W-7, L-1 to L-7, L2b-2)", () => {
                   { $type: "bpmn:Documentation", id: "D1", text: "Note", textFormat: "text/plain" },
                   { $type: "bpmn:Documentation", id: "D2", text: "Two", textFormat: "text/plain" },
                 ],
-                body: "x > 1 && y < \"2\"",
+                body: "x > 1 > 0 && y < 2 < 3 \"q\"\r\r",
               },
             },
           ],
@@ -1754,7 +1977,8 @@ describe("bpmn@2 lowerToSemanticXml (W-1 to W-7, L-1 to L-7, L2b-2)", () => {
       "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
       "<bpmn:definitions xmlns:bpmn=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" " +
         "xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" " +
-        "id=\"Defs_1\" name=\"Attr &quot;q&quot; &amp; &lt;tag&gt;&#x9;&#xA;&#xD;\" " +
+        "id=\"Defs_1\" name=\"Attr &quot;q&quot; &quot;r&quot; &amp; 1 &amp; &lt;tag &lt; 2&gt; &gt;" +
+        "&#x9;&#x9;&#xA;&#xA;&#xD;&#xD;\" " +
         "targetNamespace=\"https://example.org/bpmn\" " +
         "expressionLanguage=\"http://www.w3.org/1999/XPath\" typeLanguage=\"http://www.w3.org/2001/XMLSchema\">",
       "  <bpmn:process id=\"Proc_1\" isExecutable=\"false\">",
@@ -1767,7 +1991,7 @@ describe("bpmn@2 lowerToSemanticXml (W-1 to W-7, L-1 to L-7, L2b-2)", () => {
       "          <bpmn:event id=\"ITE_CBD\" />",
       "        </bpmn:complexBehaviorDefinition>",
       "      </bpmn:multiInstanceLoopCharacteristics>",
-      "      <bpmn:script>a &amp; b &lt; c &gt; d&#xD;\n\"q\"</bpmn:script>",
+      "      <bpmn:script>a &amp; 1 &amp; &lt;b &lt; c&gt; &gt; d&#xD;&#xD;\n\n\"q\"</bpmn:script>",
       "    </bpmn:scriptTask>",
       "    <bpmn:endEvent id=\"EE_1\">",
       "      <bpmn:incoming>SF_1</bpmn:incoming>",
@@ -1776,7 +2000,7 @@ describe("bpmn@2 lowerToSemanticXml (W-1 to W-7, L-1 to L-7, L2b-2)", () => {
       "      <bpmn:conditionExpression xsi:type=\"bpmn:tFormalExpression\" id=\"FE_Mix\" " +
         "language=\"urn:l\"><bpmn:documentation id=\"D1\" textFormat=\"text/plain\">Note</bpmn:documentation>" +
         "<bpmn:documentation id=\"D2\" textFormat=\"text/plain\">Two</bpmn:documentation>" +
-        "x &gt; 1 &amp;&amp; y &lt; \"2\"</bpmn:conditionExpression>",
+        "x &gt; 1 &gt; 0 &amp;&amp; y &lt; 2 &lt; 3 \"q\"&#xD;&#xD;</bpmn:conditionExpression>",
       "    </bpmn:sequenceFlow>",
       "    <bpmn:textAnnotation id=\"TA_1\" textFormat=\"text/plain\">",
       "      <bpmn:documentation id=\"D_TA\" textFormat=\"text/plain\">Doc</bpmn:documentation>",
@@ -1794,20 +2018,23 @@ describe("bpmn@2 lowerToSemanticXml (W-1 to W-7, L-1 to L-7, L2b-2)", () => {
 
     const inlineDesc = {
       name: "Inline",
-      uri: "urn:inline",
+      uri: "urn:inline&\"ns\"",
       prefix: "acme",
-      xml: { tagAlias: "lowerCase", typePrefix: "t" },
-      enumerations: [],
+      xml: { tagAlias: "lowerCase", typePrefix: "t&\"x\"" },
+      enumerations: [{ name: "Mode", literalValues: [{ name: "Fast" }, { name: "Safe" }] }],
       types: [
         { name: "Definitions", properties: [
           { name: "id", type: "String", isId: true, isAttr: true },
+          { name: "note", type: "String" },
+          { name: "mode", type: "Mode" },
           { name: "body", type: "String", isBody: true },
-          { name: "wrap", type: "Wrap" },
+          { name: "wrap", type: "Wrap", xml: { serialize: "xsi:type" } },
         ] },
         { name: "Wrap", properties: [
           { name: "id", type: "String", isId: true, isAttr: true },
           { name: "leaf", type: "Leaf" },
         ] },
+        { name: "SubWrap", superClass: ["Wrap"], properties: [] },
         { name: "Leaf", properties: [] },
       ],
     };
@@ -1816,38 +2043,53 @@ describe("bpmn@2 lowerToSemanticXml (W-1 to W-7, L-1 to L-7, L2b-2)", () => {
       descriptor: inlineDesc,
       get tiers() {
         tierReads++;
-        return { core: ["Definitions", "Wrap", "Leaf"], extended: [], out: [] };
+        return { core: ["Definitions", "Wrap", "SubWrap", "Leaf"], extended: [], out: [] };
       },
       excluded: { global: [], perType: [] },
       requiredSlots: { requiredSlots: [], exclusiveGroups: [] },
     };
     const inlineTables = createLowerTables({
       descriptor: inlineDesc,
-      childOrder: { byType: { Definitions: ["wrap"], Wrap: ["leaf"], Leaf: [] } },
+      childOrder: {
+        byType: { Definitions: ["note", "mode", "wrap"], Wrap: ["leaf"], SubWrap: ["leaf"], Leaf: [] },
+      },
       slotNamed: { slotNamed: [] },
     });
     const inlineRes = lowerToSemanticXml({
       $type: "acme:Definitions",
       id: "D1",
+      note: "n1",
+      mode: "Fast",
       body: "txt",
-      wrap: { $type: "acme:Wrap", id: "W1", leaf: { $type: "acme:Leaf" } },
-    }, { inputs: inlineInputs, lowerTables: inlineTables });
+      wrap: { $type: "acme:SubWrap", id: "W1", leaf: { $type: "acme:Leaf" } },
+    }, { inputs: inlineInputs, lowerTables: inlineTables, previousTree: { $type: "acme:Definitions", id: "D1" } });
     expect(tierReads).toBe(1);
     expect(inlineRes.xml).toBe(
       "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
-        "<acme:definitions xmlns:acme=\"urn:inline\" id=\"D1\">" +
-        "<acme:wrap id=\"W1\"><acme:leaf /></acme:wrap>txt</acme:definitions>\n",
+        "<acme:definitions xmlns:acme=\"urn:inline&amp;&quot;ns&quot;\" " +
+        "xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" id=\"D1\">" +
+        "<acme:note>n1</acme:note><acme:mode>Fast</acme:mode>" +
+        "<acme:wrap xsi:type=\"acme:t&amp;&quot;x&quot;SubWrap\" id=\"W1\">" +
+        "<acme:leaf /></acme:wrap>txt</acme:definitions>\n",
     );
   });
 
   it("runs without @sentropic/diagram-core at runtime and preserves diagnostics and profiles (L-6, L-7)", async () => {
     const beforeDigest = BPMN_V2.contentDigest;
+    const seenArgs: { tree?: unknown; index?: unknown } = {};
+    const defaultIndex = getTreeIndex();
     const withWarn = lowerToSemanticXml(AS_IS_TREE, {
-      collectWarnings: () => [
-        { code: "C-21", level: "warn", path: "$.rootElements[0]", message: "extended type" },
-        { code: "IGN", level: "error" as "warn", path: "$", message: "filtered out" },
-      ] satisfies readonly LoweringDiagnostic[],
+      collectWarnings: (treeArg, indexArg) => {
+        seenArgs.tree = treeArg;
+        seenArgs.index = indexArg;
+        return [
+          { code: "C-21", level: "warn", path: "$.rootElements[0]", message: "extended type" },
+          { code: "IGN", level: "error" as "warn", path: "$", message: "filtered out" },
+        ] satisfies readonly LoweringDiagnostic[];
+      },
     });
+    expect(seenArgs.tree).toBe(AS_IS_TREE);
+    expect(seenArgs.index).toBe(defaultIndex);
     expect(withWarn.xml).toBe(GOLDEN_AS_IS_XML);
     expect(withWarn.diagnostics).toStrictEqual([
       { code: "C-21", level: "warn", path: "$.rootElements[0]", message: "extended type" },
