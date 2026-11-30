@@ -332,4 +332,131 @@ describe("h2a lineage contracts and authority matrix", () => {
       );
     }
   });
+
+  it("declared capabilities give no authority, and a subagent inherits the AGENTS role by the last tilde", () => {
+    const actor = {
+      instanceKey: "h2a:dev~seat",
+      capabilities: ["test:run", "repo:read", "repo:read"],
+      declaredCapabilities: ["mandate:sign", "engram:register-template:h2a", "repo:read", "mandate:sign"],
+      mandateRights: ["session:write", "memory:read", "session:write"],
+    };
+    expect(evaluateActorCapabilities(actor, ["engram:register-template:h2a", "repo:read"])).toEqual({
+      ok: true,
+      instanceKey: "h2a:dev~seat",
+      authoritativeCapabilities: ["repo:read", "test:run"],
+      declaredCapabilities: ["engram:register-template:h2a", "mandate:sign", "repo:read"],
+      mandateRights: ["memory:read", "session:write"],
+      authorizationInputForDeclared: false,
+      authorized: false,
+      missingCapabilities: ["engram:register-template:h2a"],
+      blockedDeclaredOnlyCapabilities: ["engram:register-template:h2a"],
+    });
+    expect(evaluateActorCapabilities(actor, ["test:run", "repo:read", "repo:read"])).toEqual({
+      ok: true,
+      instanceKey: "h2a:dev~seat",
+      authoritativeCapabilities: ["repo:read", "test:run"],
+      declaredCapabilities: ["engram:register-template:h2a", "mandate:sign", "repo:read"],
+      mandateRights: ["memory:read", "session:write"],
+      authorizationInputForDeclared: false,
+      authorized: true,
+      missingCapabilities: [],
+      blockedDeclaredOnlyCapabilities: [],
+    });
+    const astralActor = { instanceKey: "h2a:a\uD83D\uDE80", capabilities: ["cap:\uD83D\uDE80"] };
+    expect(evaluateActorCapabilities(astralActor, ["cap:\uD83D\uDE80"])).toEqual({
+      ok: true,
+      instanceKey: "h2a:a\uD83D\uDE80",
+      authoritativeCapabilities: ["cap:\uD83D\uDE80"],
+      declaredCapabilities: [],
+      mandateRights: [],
+      authorizationInputForDeclared: false,
+      authorized: true,
+      missingCapabilities: [],
+      blockedDeclaredOnlyCapabilities: [],
+    });
+    const parentActor = {
+      instanceKey: actor.instanceKey,
+      role: "AGENTS" as const,
+      capabilities: actor.capabilities,
+      declaredCapabilities: actor.declaredCapabilities,
+      scopes: ["scope:b", "scope:a", "scope:b"],
+    };
+    expect(
+      resolveSubagentRoleInheritance(
+        {
+          id: "h2a:dev~seat~helper",
+          parentInstance: "h2a:dev~seat",
+          name: "helper",
+          capabilities: ["mandate:sign"],
+          createdAt: NOW,
+        },
+        parentActor,
+      ),
+    ).toEqual(
+      guardRefused(
+        "H2A_SUBAGENT_CAPABILITIES_EXCEED_PARENT",
+        "binding.capabilities[0]",
+        "binding.capabilities[0] must be within parent authoritative capabilities",
+      ),
+    );
+    expect(
+      resolveSubagentRoleInheritance(
+        { id: "h2a:dev~seat~helper", parentInstance: "h2a:dev~seat", name: "helper", createdAt: NOW },
+        parentActor,
+      ),
+    ).toEqual({
+      ok: true,
+      id: "h2a:dev~seat~helper",
+      parentInstance: "h2a:dev~seat",
+      name: "helper",
+      effectiveRole: "AGENTS",
+      effectiveCapabilities: ["repo:read", "test:run"],
+      effectiveScopes: ["scope:a", "scope:b"],
+      ignoredDeclaredCapabilities: ["engram:register-template:h2a", "mandate:sign", "repo:read"],
+    });
+  });
+
+  it("verifies archi@1 byte-identity and refuses tampered bytes, digests, status, or kinds", async () => {
+    const opened = await openLineageRegistryStore({ clock: { now: () => NOW } });
+    expect(opened.ok).toBe(true);
+    if (!opened.ok) return;
+    expect(await verifyArchiV1Unchanged(opened.store)).toEqual({
+      ok: true,
+      status: "byte-identical",
+      templateDigestSha256: ARCHI_V1_BOOTSTRAP_RECORD.templateDigestSha256,
+      rawSha256: ARCHI_V1_BOOTSTRAP_RECORD.rawSha256,
+      byteLength: ARCHI_V1_BOOTSTRAP_RECORD.pinnedRawBytes.byteLength,
+    });
+    const badBytes = ARCHI_V1_BOOTSTRAP_RECORD.pinnedRawBytes.slice();
+    badBytes[0] = badBytes[0]! ^ 0x01;
+    const fake = (patch: Record<string, unknown>, envPatch?: Record<string, unknown>) => ({
+      resolveTemplateVersion: async () => ({
+        ok: true,
+        status: "found",
+        record: { ...ARCHI_V1_BOOTSTRAP_RECORD, ...patch },
+        ...envPatch,
+      }),
+    });
+    expect(await verifyArchiV1Unchanged(fake({ pinnedRawBytes: badBytes }))).toEqual(
+      archiRefused("archi.pinnedRawBytes", "archi@1 raw bytes must remain byte-identical"),
+    );
+    for (const field of ["templateDigestSha256", "rawSha256", "pinsDigest", "bundleDigest"] as const) {
+      expect(await verifyArchiV1Unchanged(fake({ [field]: ZERO_SHA }))).toEqual(
+        archiRefused("archi.digests", "archi@1 digests must remain identical to ARCHI_V1_PIN"),
+      );
+    }
+    expect(await verifyArchiV1Unchanged(fake({}, { status: "not-found" }))).toEqual(
+      archiRefused("archi", "archi@1 bootstrap record must be present and valid"),
+    );
+    expect(await verifyArchiV1Unchanged(fake({}, { ok: false }))).toEqual(
+      archiRefused("archi", "archi@1 bootstrap record must be present and valid"),
+    );
+    expect(await verifyArchiV1Unchanged(fake({ nodeTypeIds: ["actor"] }))).toEqual(
+      archiRefused("archi.nodeTypeIds", "archi@1 must keep its exact 11 entity kinds unchanged"),
+    );
+    const swappedTypes = ["tampered", ...ARCHI_V1_BOOTSTRAP_RECORD.nodeTypeIds.slice(1)];
+    expect(await verifyArchiV1Unchanged(fake({ nodeTypeIds: swappedTypes }))).toEqual(
+      archiRefused("archi.nodeTypeIds", "archi@1 must keep its exact 11 entity kinds unchanged"),
+    );
+  });
 });
