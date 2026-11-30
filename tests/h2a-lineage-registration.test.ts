@@ -643,3 +643,111 @@ function makeTrackTemplate(
     },
   };
 }
+
+function makeRolesTemplate(extra?: Record<string, unknown>): Record<string, unknown> {
+  return {
+    metamodel_version: "engram.metamodel/v1",
+    lineage: "h2a",
+    id: H2A_ROLES_TEMPLATE_ID,
+    version: "1.0.0",
+    default_language: "en",
+    composed_lineage_pins: [ARCHI_PIN],
+    node_types: {
+      H2aStandardRole: { definition: "Standard h2a role.", id_prefix: "h2a_role" },
+      HumanClassicRole: { definition: "Classic human role.", id_prefix: "hum_role" },
+      H2aActorInstance: { definition: "Actor instance.", id_prefix: "h2a_inst" },
+      H2aSubagentBinding: { definition: "Subagent binding.", id_prefix: "h2a_sub" },
+      H2aScope: { definition: "Scope node.", id_prefix: "h2a_scope" },
+      H2aArtifactAuthorityRule: { definition: "Authority matrix row.", id_prefix: "h2a_auth" },
+      H2aMultiHumanMode: { definition: "Multi-human mode.", id_prefix: "h2a_mh" },
+      H2aTypicalActivity: { definition: "Typical activity.", id_prefix: "h2a_act" },
+    },
+    relation_types: {
+      holdsStandardRole: {
+        source_types: ["H2aActorInstance", "H2aSubagentBinding"],
+        target_types: ["H2aStandardRole"],
+      },
+      boundToParentAgent: {
+        source_types: ["H2aSubagentBinding"],
+        target_types: ["H2aActorInstance", "H2aSubagentBinding"],
+        hierarchy: { id: "subagent-tree", shape: "tree", parent_role: "target", child_role: "source" },
+      },
+      parentScope: {
+        source_types: ["H2aScope"],
+        target_types: ["H2aScope"],
+        hierarchy: { id: "h2a-scope-tree", shape: "tree", parent_role: "target", child_role: "source" },
+      },
+      actsAsArchiActor: { source_types: ["H2aStandardRole", "H2aActorInstance"], target_types: ["archi_v1:actor"] },
+    },
+    ...extra,
+  };
+}
+
+async function openRegistryWithTrack(
+  trackId: "sentropic.agile-product" | "sentropic.programme-wbs" = "sentropic.agile-product",
+  nowIso: string = NOW,
+): Promise<{ readonly store: LineageRegistryStore; readonly trackDigest: Sha256Digest }> {
+  const opened = await openLineageRegistryStore({ trustRoot: TRUST_ROOT, clock: { now: () => nowIso } });
+  if (!opened.ok) throw new Error("failed to open test registry");
+  const trackDoc = makeTrackTemplate(trackId);
+  const trackMandate = makeMandate({
+    rights: [LINEAGE_REGISTRATION_RIGHTS.track],
+    mandateId: `m-track-${trackId}`,
+  });
+  const reg = await opened.store.registerTemplateVersion({
+    template: trackDoc,
+    callerProvider: "sentropic.track",
+    provenance: { sourceRepo: "h2a", sourcePath: `packages/track/${trackId}.json`, sourceRevision: "rev-track-1" },
+    originTxId: `tx-track-${trackId}`,
+    wireEnvelope: trackMandate.wireEnvelope,
+    envelopeDigest: trackMandate.envelopeDigest,
+  });
+  if (reg.status !== "accepted") throw new Error("track seed failed");
+  return { store: opened.store, trackDigest: reg.templateDigestSha256 };
+}
+
+function buildUpsertInput(
+  doc: Record<string, unknown>,
+  opts?: {
+    readonly by?: TestSigner;
+    readonly role?: string;
+    readonly rights?: readonly string[];
+    readonly callerProvider?: string;
+    readonly mandateId?: string;
+    readonly expiresAt?: string | null;
+    readonly seedGraphNodes?: readonly H2aSeedGraphNode[];
+    readonly seedGraphEdges?: readonly H2aSeedGraphEdge[];
+    readonly originTxId?: string;
+  },
+): UpsertH2aOntologyGraphInput {
+  const mandateId = opts?.mandateId ?? "m-h2a-1";
+  const m = makeMandate({
+    by: opts?.by,
+    role: opts?.role,
+    rights: opts?.rights,
+    mandateId,
+    expiresAt: opts?.expiresAt,
+  });
+  const pins = Array.isArray(doc.composed_lineage_pins)
+    ? (doc.composed_lineage_pins as UpsertH2aOntologyGraphInput["composedLineagePins"])
+    : [];
+  return {
+    writerMandateId: mandateId,
+    writerMandate: m.wireEnvelope,
+    envelopeDigest: m.envelopeDigest,
+    callerProvider: opts?.callerProvider ?? H2A_SOLE_AUTHOR_PROVIDER,
+    metamodelVersion: H2A_METAMODEL_VERSION,
+    templateEnvelope: {
+      lineage: H2A_LINEAGE_ID,
+      templateId: String(doc.id),
+      templateVersion: String(doc.version),
+      templateDigestSha256: digestOfTemplate(doc),
+    },
+    composedLineagePins: pins,
+    rawTemplateUtf8: `${jcs(doc)}\n`,
+    provenance: { sourceRepo: "h2a", sourcePath: `packages/h2a/ontology/${String(doc.id)}.json`, sourceRevision: "r1" },
+    originTxId: opts?.originTxId ?? `tx-${String(doc.id)}`,
+    ...(opts?.seedGraphNodes === undefined ? {} : { seedGraphNodes: opts.seedGraphNodes }),
+    ...(opts?.seedGraphEdges === undefined ? {} : { seedGraphEdges: opts.seedGraphEdges }),
+  };
+}
