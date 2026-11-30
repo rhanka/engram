@@ -2014,3 +2014,114 @@ describe("BD-10 tree-25: Case F Chart 2 Cost panel for 2000x1500 FR overview", (
     ]);
   });
 });
+
+const OV_F_REC_BODY = '<rect width="1300" height="238" fill="var(--st-semantic-surface-default, #ffffff)"/>'
+  + '<text x="650" y="24" font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary,'
+  + ' #0f172a)">municipalité — Rappel trié et F1</text><text x="650" y="44" font-size="12" font-weight="400"'
+  + ' text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Pondéré Horvitz–Thompson · eval'
+  + ' [pass2] · ov-ht-fr</text><line x1="250" y1="58" x2="250" y2="102" stroke="var(--st-semantic-border-subtle,'
+  + ' #e2e8f0)" stroke-width="1"/><text x="250" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.0</text><line x1="330" y1="58" x2="330" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="330" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.1</text><line'
+  + ' x1="410" y1="58" x2="410" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="410" y="118" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">0.2</text><line x1="490" y1="58" x2="490" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="490" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.3</text><line x1="570" y1="58" x2="570" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="570" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.4</text><line'
+  + ' x1="650" y1="58" x2="650" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="650" y="118" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">0.5</text><line x1="730" y1="58" x2="730" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="730" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.6</text><line x1="810" y1="58" x2="810" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="810" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.7</text><line'
+  + ' x1="890" y1="58" x2="890" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="890" y="118" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">0.8</text><line x1="970" y1="58" x2="970" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="970" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.9</text><line x1="1050" y1="58" x2="1050" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="1050" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">1.0</text><rect'
+  + ' x="250" y="58" width="800" height="44" fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)"'
+  + ' stroke-width="1"/><text x="650" y="142" font-size="13" font-weight="700" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Rappel (Pondéré Horvitz–Thompson · eval [pass2])</text>'
+  + '<circle cx="238" cy="69" r="5" fill="var(--st-semantic-data-category1, #4E79A7)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="228" y="73" font-size="11.5"'
+  + ' font-weight="400" text-anchor="end" fill="var(--st-semantic-text-primary, #0f172a)">Astra</text><rect x="250"'
+  + ' y="61" width="600" height="16" fill="var(--st-semantic-data-category1, #4E79A7)" fill-opacity="0.78"/><path'
+  + ' d="M746 65 V73 M746 69 H938 M938 65 V73" fill="none" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1.5"/><circle cx="887.6" cy="69" r="3.8" fill="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke="var(--st-semantic-surface-default, #ffffff)" stroke-width="1.2"/><text x="1060" y="73" font-size="11"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">R 0.750 · F1 0.797'
+  + '</text><polygon points="238,83.5 239.98,88.27 245.13,88.68 241.21,92.04 242.41,97.07 238,94.38 233.59,97.07'
+  + ' 234.79,92.04 230.87,88.68 236.02,88.27" fill="var(--st-semantic-feedback-error, #dc2626)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="2.4"/><text x="228" y="95" font-size="11.5"'
+  + ' font-weight="700" text-anchor="end" fill="var(--st-semantic-text-primary, #0f172a)">Casc</text><rect x="250"'
+  + ' y="83" width="520" height="16" fill="var(--st-semantic-feedback-error, #dc2626)" fill-opacity="0.78"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1.4"/><path d="M650 87 V95 M650 91 H874 M874 87'
+  + ' V95" fill="none" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1.5"/><circle cx="806.8"'
+  + ' cy="91" r="3.8" fill="var(--st-semantic-text-primary, #0f172a)" stroke="var(--st-semantic-surface-default,'
+  + ' #ffffff)" stroke-width="1.2"/><text x="1060" y="95" font-size="11" font-weight="700" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">R 0.650 · F1 0.696</text><circle cx="255" cy="164" r="5"'
+  + ' fill="var(--st-semantic-data-category1, #4E79A7)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="265" y="168" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">OpenAI</text><circle cx="331.29" cy="164" r="5"'
+  + ' fill="var(--st-semantic-feedback-error, #dc2626)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="341.29" y="168" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Cascades</text><circle cx="255" cy="186" r="4.5"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="265" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">circle: gpt-6-astra</text><polygon points="398.92,179.25'
+  + ' 400.7,183.54 405.33,183.91 401.8,186.94 402.88,191.46 398.92,189.04 394.95,191.46 396.03,186.94 392.5,183.91'
+  + ' 397.13,183.54" fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary,'
+  + ' #0f172a)" stroke-width="1"/><text x="408.92" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">star: Cascade</text><circle cx="513.85" cy="186" r="4.5"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="2.4"/><text x="523.85" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Mis en avant</text><circle cx="621.43" cy="186" r="3.8"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)" stroke="var(--st-semantic-surface-default, #ffffff)"'
+  + ' stroke-width="1.2"/><text x="631.43" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">F1</text><path d="M665.47 183 V189 M665.47 186 H677.47 M677.47'
+  + ' 183 V189" fill="none" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1.5"/><text x="680.47"'
+  + ' y="190" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+  + ' #0f172a)">Bootstrap stratifié par grappe 95 %</text><text x="250" y="212" font-size="11.5" font-weight="400"'
+  + ' text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Estimateur : Pondéré Horvitz–Thompson'
+  + ' · Partition : eval [pass2]</text>';
+
+function buildOvFRecallExpected(r1: BenchResultRecord, r2: BenchResultRecord) {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 238" width="1300" height="238"'
+    + ' role="img" aria-labelledby="fig-office-city-recall-title" aria-describedby="fig-office-city-recall-desc"'
+    + ' font-family="var(--st-font-sans, Inter, system-ui, -apple-system, BlinkMacSystemFont, \'Segoe UI\', \'DejaVu'
+    + ' Sans\', sans-serif)"><title id="fig-office-city-recall-title">municipalité — Rappel trié et F1</title>'
+    + '<desc id="fig-office-city-recall-desc">municipalité — Rappel trié et F1 (Pondéré Horvitz–Thompson, eval'
+    + ` [pass2]) : 2 bras, 2 intervalles, 0 rappels nuls.</desc><style>${SVG_THEME_CSS}</style>${OV_F_REC_BODY}</svg>`;
+  return {
+    svg, slug: "office-city", field: "office.city", estimator: "weighted" as const, width: 1300, height: 238,
+    layout: { ml: 250, mt: 58, iw: 800, mr: 250, totalWidth: 1300, plotHeight: 44 },
+    plottedArms: [
+      { record: r1, recall: 0.75, precision: 0.85, f1: 0.797,
+        whisker: { low: 0.62, high: 0.86, oneSided: false, method: "design_bootstrap_95" as const }, barWidth: 600,
+        f1X: 887.6, whiskerLowX: 746, whiskerHighX: 938, y: 58, rowCenterY: 69,
+        color: "var(--st-semantic-data-category1, #4E79A7)", shape: "circle" as const, state: "api_filled" as const,
+        effort: "high" as const, rightText: "R 0.750 · F1 0.797" },
+      { record: r2, recall: 0.65, precision: 0.75, f1: 0.696,
+        whisker: { low: 0.5, high: 0.78, oneSided: false, method: "design_bootstrap_95" as const }, barWidth: 520,
+        f1X: 806.8, whiskerLowX: 650, whiskerHighX: 874, y: 80, rowCenterY: 91,
+        color: "var(--st-semantic-feedback-error, #dc2626)", shape: "star" as const, state: "highlighted" as const,
+        effort: "cascade" as const, rightText: "R 0.650 · F1 0.696" },
+    ],
+    nullRecallArms: [], whiskerCount: 2,
+    legendNotes: ["Estimateur : Pondéré Horvitz–Thompson · Partition : eval [pass2]"],
+  };
+}
+
+describe("BD-10 tree-26: Case F Chart 3 Recall panel for 2000x1500 FR overview", () => {
+  it("renders exact Case F Chart 3 Recall result matching overview bottom-left panel", () => {
+    const { r1, r2, results } = makeOvCaseF();
+    const rec = renderRecallSortedChart({ results, field: "office.city", fontSize: 11.5, language: "fr" });
+    expect(rec).toEqual(buildOvFRecallExpected(r1, r2));
+  });
+});
