@@ -1515,3 +1515,139 @@ describe("BD-10 tree-21: Chart 3 orchestrator unweighted scalar EN pilot Wilson 
     });
   });
 });
+
+describe("BD-10 tree-22: Chart 4 orchestrator weighted EN #509/drops and distinct hatch", () => {
+  it("renders weighted EN Chart 4 with Cascade hatch fill, #509 gutter, ceiling boundary and mr > 250", () => {
+    const rBound = makeBarRecord({ armId: "g1", field: "office.full_address", provider: "Google",
+      model: "gemini-4-argon", modelLabel: "Argon Bound", accepted: 19, failed: 1, unverifiedQuotesNulled: 1,
+      unverifiedWholeRecordsDropped: 0, insufficient: 0 }, true);
+    const rCas = makeBarRecord({ armId: "cas", field: "office.full_address", provider: "Cascades",
+      model: "cas-addr", modelLabel: "Cascade #509", effort: "cascade", isCascade: true, accepted: 16, failed: 4,
+      unverifiedQuotesNulled: 2, unverifiedWholeRecordsDropped: 3, insufficient: 5 }, true);
+    const res = { ...makeBarResults([rCas, rBound], {
+      partition: "eval", goldenLabel: "pass1", primaryEstimator: "weighted",
+      fields: ["office.city", "office.full_address"],
+      fieldLabels: { "office.full_address": { en: "office full address", fr: "adresse complète" } },
+      krippendorffAlphaByField: { "office.city": 0.8, "office.full_address": 0.85 },
+    }), campaignId: "lotb-acc-509" };
+    const out = renderAcceptanceChart({ results: res, field: "office.full_address" });
+    const EXP_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1309 292" width="1309" height="292"'
+      + ' role="img" aria-labelledby="fig-office-full-address-acceptance-title"'
+      + ' aria-describedby="fig-office-full-address-acceptance-desc" font-family="var(--st-font-sans, Inter,'
+      + ' system-ui, -apple-system, BlinkMacSystemFont, \'Segoe UI\', \'DejaVu Sans\', sans-serif)"><title'
+      + ' id="fig-office-full-address-acceptance-title">office full address — Acceptance &amp; Drops</title><desc'
+      + ' id="fig-office-full-address-acceptance-desc">office full address — Acceptance &amp; Drops'
+      + ' (Horvitz–Thompson weighted, eval [pass1]): 2 arms, 3 nulled quotes, 5 insufficient units.</desc><style>'
+      + `${SVG_THEME_CSS}`
+      + '</style><rect width="1309" height="292" fill="var(--st-semantic-surface-default, #ffffff)"/><text x="654.5"'
+      + ' y="24" font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">office full address — Acceptance &amp; Drops</text><text x="654.5" y="44" font-size="12"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Horvitz–Thompson'
+      + ' weighted · eval [pass1] · lotb-acc-509</text><line x1="250" y1="58" x2="250" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="250" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0%</text><line'
+      + ' x1="330" y1="58" x2="330" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="330" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">10%</text><line x1="410" y1="58" x2="410" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="410" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">20%</text><line'
+      + ' x1="490" y1="58" x2="490" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="490" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">30%</text><line x1="570" y1="58" x2="570" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="570" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">40%</text><line'
+      + ' x1="650" y1="58" x2="650" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="650" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">50%</text><line x1="730" y1="58" x2="730" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="730" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">60%</text><line'
+      + ' x1="810" y1="58" x2="810" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="810" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">70%</text><line x1="890" y1="58" x2="890" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="890" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">80%</text><line'
+      + ' x1="970" y1="58" x2="970" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="970" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">90%</text><line x1="1050" y1="58" x2="1050" y2="102"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="1050" y="118" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">100%</text><rect'
+      + ' x="250" y="58" width="800" height="44" fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)"'
+      + ' stroke-width="1"/><text x="650" y="142" font-size="13" font-weight="700" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Acceptance rate (Horvitz–Thompson weighted · eval'
+      + ' [pass1])</text><defs><pattern id="fig-office-full-address-acceptance-fail-hatch" width="6" height="6"'
+      + ' patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6"'
+      + ' fill="var(--st-semantic-feedback-error, #dc2626)" fill-opacity="0.18"/><line x1="0" y1="0" x2="0" y2="6"'
+      + ' stroke="var(--st-semantic-feedback-error, #dc2626)" stroke-width="2"/></pattern></defs><rect x="233.5"'
+      + ' y="64.5" width="9" height="9" fill="var(--st-semantic-data-category5, #59A14F)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="228" y="73" font-size="11.5"'
+      + ' font-weight="400" text-anchor="end" fill="var(--st-semantic-text-primary, #0f172a)">Argon Bound</text><rect'
+      + ' x="250" y="61" width="760" height="16" fill="var(--st-semantic-data-category5, #59A14F)"'
+      + ' fill-opacity="0.82"/><rect x="1010" y="61" width="40" height="16"'
+      + ' fill="url(#fig-office-full-address-acceptance-fail-hatch)" stroke="var(--st-semantic-feedback-error,'
+      + ' #dc2626)" stroke-width="0.75"/><text x="1060" y="73" font-size="11" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">19/20 · nulled:1</text><polygon points="238,83.5'
+      + ' 239.98,88.27 245.13,88.68 241.21,92.04 242.41,97.07 238,94.38 233.59,97.07 234.79,92.04 230.87,88.68'
+      + ' 236.02,88.27" fill="var(--st-semantic-feedback-error, #dc2626)" stroke="var(--st-semantic-text-primary,'
+      + ' #0f172a)" stroke-width="1"/><text x="228" y="95" font-size="11.5" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Cascade #509</text><rect x="250" y="83" width="640"'
+      + ' height="16" fill="var(--st-semantic-feedback-error, #dc2626)" fill-opacity="0.82"/><rect x="890" y="83"'
+      + ' width="160" height="16" fill="url(#fig-office-full-address-acceptance-fail-hatch)"'
+      + ' stroke="var(--st-semantic-feedback-error, #dc2626)" stroke-width="0.75"/><text x="1060" y="95"'
+      + ' font-size="11" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary,'
+      + ' #475569)">16/20 · nulled:2 · dropped:3 · gold-insuff:5</text><line x1="1010" y1="58" x2="1010" y2="102"'
+      + ' stroke="var(--st-semantic-feedback-error, #dc2626)" stroke-width="1.4" stroke-dasharray="4 3"/><circle'
+      + ' cx="255" cy="164" r="5" fill="var(--st-semantic-data-category5, #59A14F)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="265" y="168" font-size="11.5"'
+      + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Google</text><circle'
+      + ' cx="330.26" cy="164" r="5" fill="var(--st-semantic-feedback-error, #dc2626)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="340.26" y="168"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">Cascades</text><rect x="250.95" y="181.95" width="8.1" height="8.1"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="265" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">square: gemini-4-argon</text><polygon points="428.13,179.25'
+      + ' 429.91,183.54 434.54,183.91 431.01,186.94 432.09,191.46 428.13,189.04 424.16,191.46 425.24,186.94'
+      + ' 421.71,183.91 426.34,183.54" fill="var(--st-semantic-text-secondary, #475569)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="438.13" y="190"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">star: Cascade</text><rect x="538.06" y="181" width="12" height="9"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)" fill-opacity="0.82"/><text x="553.06" y="190"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">Accepted</text><rect x="626.43" y="181" width="12" height="9"'
+      + ' fill="url(#fig-office-full-address-acceptance-fail-hatch)" stroke="var(--st-semantic-feedback-error,'
+      + ' #dc2626)" stroke-width="0.75"/><text x="641.43" y="190" font-size="11.5" font-weight="400"'
+      + ' text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Failed tail</text><path d="M724.94 181'
+      + ' V190" fill="none" stroke="var(--st-semantic-feedback-error, #dc2626)" stroke-width="1.4"'
+      + ' stroke-dasharray="4 3"/><text x="733.94" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Acceptance ceiling (95%)</text><text x="250" y="212"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary,'
+      + ' #475569)">Estimator: Horvitz–Thompson weighted · Partition: eval [pass1]</text><text x="250" y="230"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary,'
+      + ' #475569)">Above 5% failure ceiling: Cascade #509</text><text x="250" y="248" font-size="11.5"'
+      + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Golden #509'
+      + ' insufficient: Cascade #509 (5)</text><text x="250" y="266" font-size="11.5" font-weight="400"'
+      + ' text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Quote drops: 3 nulled, 3 whole'
+      + ' records dropped</text></svg>';
+    expect(out.svg).toBe(EXP_SVG);
+    expect(out).toEqual({
+      svg: EXP_SVG, slug: "office-full-address", field: "office.full_address", estimator: "weighted",
+      failureCeiling: 0.05, width: 1309, height: 292,
+      layout: { ml: 250, mt: 58, iw: 800, mr: 259, totalWidth: 1309, plotHeight: 44 },
+      plottedArms: [
+        { record: rBound, accepted: 19, attempted: 20, failed: 1, acceptanceRate: 0.95, acceptedWidth: 760,
+          failedWidth: 40, y: 58, rowCenterY: 69, color: "var(--st-semantic-data-category5, #59A14F)",
+          shape: "square", state: "api_filled", unverifiedQuotesNulled: 1, unverifiedWholeRecordsDropped: 0,
+          insufficient: 0, rightText: "19/20 · nulled:1" },
+        { record: rCas, accepted: 16, attempted: 20, failed: 4, acceptanceRate: 0.8, acceptedWidth: 640,
+          failedWidth: 160, y: 80, rowCenterY: 91, color: "var(--st-semantic-feedback-error, #dc2626)",
+          shape: "star", state: "api_filled", unverifiedQuotesNulled: 2, unverifiedWholeRecordsDropped: 3,
+          insufficient: 5, rightText: "16/20 · nulled:2 · dropped:3 · gold-insuff:5" },
+      ],
+      legendNotes: [
+        "Estimator: Horvitz–Thompson weighted · Partition: eval [pass1]",
+        "Above 5% failure ceiling: Cascade #509", "Golden #509 insufficient: Cascade #509 (5)",
+        "Quote drops: 3 nulled, 3 whole records dropped",
+      ],
+    });
+  });
+});
