@@ -2335,6 +2335,72 @@ describe("SJ-10: the shadow's output in the journal", () => {
     }
   });
 
+  it(
+    "preserves isolation across repeated refused escalation, downgrade, conflict, and accepted transition",
+    async () => {
+    const f = await buildIsolationFixture();
+    const roleKey = makeKey();
+    const unassignedKey: SessionContextEngineKeyV1 = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      sessionId: UNASSIGNED_SESSION,
+    };
+    const escalatedKey = makeKey({ sessionId: UNASSIGNED_SESSION });
+    await f.checkIsolation("escalate-first", escalatedKey, f.evUnassigned, false);
+    await f.checkIsolation("escalate-repeat", escalatedKey, f.evUnassigned, false);
+    await f.checkIsolation("escalate-peer", roleKey, f.evUnassigned, false);
+    await f.checkIsolation("escalate-owner-kept", unassignedKey, f.evUnassigned, true);
+
+    const conflictSeed = await f.h.engine.recordAuthoredViewItem({
+      key: roleKey,
+      tier: 5,
+      entry: { ref: "conflict:seed", text: "existing", authoredBy: "code", sourceEventRecordIds: [] },
+    });
+    expect(conflictSeed.ok).toBe(true);
+    const conflictEscalation = await f.h.engine.recordAuthoredViewItem({
+      key: escalatedKey,
+      tier: 5,
+      entry: { ref: "conflict:seed", text: "dup", authoredBy: "code", sourceEventRecordIds: [] },
+    });
+    expect(conflictEscalation).toStrictEqual(
+      captureFailure("DIGEST_CONFLICT", "View item ref already exists."),
+    );
+    expect(Object.isFrozen(conflictEscalation)).toBe(true);
+    if (!conflictEscalation.ok) expect(Object.isFrozen(conflictEscalation.error)).toBe(true);
+    await f.checkIsolation("after-conflict-owner-kept", unassignedKey, f.evUnassigned, true);
+    await f.checkIsolation("after-conflict-peer-denied", roleKey, f.evUnassigned, false);
+
+    const unassignedPeerKey: SessionContextEngineKeyV1 = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      sessionId: PEER_SESSION,
+    };
+    await f.checkIsolation("downgrade-first", unassignedPeerKey, f.evPeerRole, false);
+    await f.checkIsolation("downgrade-repeat", unassignedPeerKey, f.evPeerRole, false);
+    await f.checkIsolation("downgrade-peer-kept", roleKey, f.evPeerRole, true);
+
+    const acceptedEscalation = await f.h.engine.applyContextAmendments({
+      key: escalatedKey,
+      amendments: [
+        {
+          op: "keep",
+          by: "agent",
+          sourceEventRecordIds: [],
+          basedOnVersion: 1,
+          match: { kind: "text", text: "agent seed on escalated key" },
+        },
+      ],
+    });
+    expect(acceptedEscalation.ok).toBe(true);
+    if (acceptedEscalation.ok) {
+      expect(acceptedEscalation.value.verdicts[0]?.verdict).toBe("accepted");
+    }
+    await f.checkIsolation("after-accepted-escalation-self", escalatedKey, f.evUnassigned, false);
+    await f.checkIsolation("after-accepted-escalation-peer", roleKey, f.evUnassigned, false);
+  });
+
   it("rejects unpaired UTF-16 surrogates in isValidModelRef and noteViewItem while keeping valid pairs", async () => {
     for (const badModel of [
       "anthropic:\uD800",
