@@ -3746,4 +3746,114 @@ describe("four-state inputs, non-default shadowing, and standalone symmetric gua
       expect(okPriv.status).toBe("accepted");
     }
   });
+
+  it("reads inputs and options.privacy.denyList once via Proxy without firing getters across all entries", async () => {
+    const countProxy = <T extends object>(target: T, maxOwnKeys?: number) => {
+      let getCalls = 0;
+      let ownKeysCalls = 0;
+      const descCounts: Record<string, number> = {};
+      const proxy = new Proxy(target, {
+        get(t, prop, r) {
+          getCalls += 1;
+          return Reflect.get(t, prop, r);
+        },
+        ownKeys(t) {
+          ownKeysCalls += 1;
+          if (maxOwnKeys !== undefined && ownKeysCalls > maxOwnKeys) throw new Error("ownKeys read more than once");
+          return Reflect.ownKeys(t);
+        },
+        getOwnPropertyDescriptor(t, prop) {
+          if (typeof prop === "string") descCounts[prop] = (descCounts[prop] ?? 0) + 1;
+          return Reflect.getOwnPropertyDescriptor(t, prop);
+        },
+      });
+      return { proxy, getCalls: () => getCalls, ownKeysCalls: () => ownKeysCalls, descCounts };
+    };
+    const allOnce = (obj: object, counts: Record<string, number>) =>
+      Object.fromEntries(Object.keys(obj).map((k) => [k, counts[k] ?? 0]));
+    const onesFor = (obj: object) => Object.fromEntries(Object.keys(obj).map((k) => [k, 1]));
+
+    const bindRaw = { id: "h2a:p~leaf", parentInstance: "h2a:p", name: "leaf", createdAt: NOW };
+    const parRaw = { instanceKey: "h2a:p", role: "AGENTS" as const, capabilities: ["cap:a"], scopes: ["s:1"] };
+    const bP = countProxy(bindRaw, 1);
+    const pP = countProxy(parRaw, 1);
+    expect(resolveSubagentRoleInheritance(bP.proxy, pP.proxy)).toEqual({
+      ok: true,
+      id: "h2a:p~leaf",
+      parentInstance: "h2a:p",
+      name: "leaf",
+      effectiveRole: "AGENTS",
+      effectiveCapabilities: ["cap:a"],
+      effectiveScopes: ["s:1"],
+      ignoredDeclaredCapabilities: [],
+    });
+    expect(bP.getCalls()).toBe(0);
+    expect(pP.getCalls()).toBe(0);
+    expect(allOnce(bindRaw, bP.descCounts)).toEqual(onesFor(bindRaw));
+    expect(allOnce(parRaw, pP.descCounts)).toEqual(onesFor(parRaw));
+
+    const actRaw = { instanceKey: "h2a:a1", capabilities: ["cap:a"], declaredCapabilities: ["cap:d"] };
+    const reqArr = ["cap:a"];
+    const aP = countProxy(actRaw, 1);
+    const rP = countProxy(reqArr, 1);
+    expect(evaluateActorCapabilities(aP.proxy, rP.proxy)).toEqual({
+      ok: true,
+      instanceKey: "h2a:a1",
+      authoritativeCapabilities: ["cap:a"],
+      declaredCapabilities: ["cap:d"],
+      mandateRights: [],
+      authorizationInputForDeclared: false,
+      authorized: true,
+      missingCapabilities: [],
+      blockedDeclaredOnlyCapabilities: [],
+    });
+    expect(aP.getCalls()).toBe(0);
+    expect(rP.getCalls()).toBe(0);
+    expect(allOnce(actRaw, aP.descCounts)).toEqual(onesFor(actRaw));
+    expect(rP.descCounts).toEqual({ length: 1, "0": 1 });
+
+    const { store } = await openRegistryWithTrack("sentropic.agile-product");
+    const regPortP = countProxy({ resolveTemplateVersion: store.resolveTemplateVersion });
+    expect(await verifyArchiV1Unchanged(regPortP.proxy)).toEqual({
+      ok: true,
+      status: "byte-identical",
+      templateDigestSha256: ARCHI_V1_BOOTSTRAP_RECORD.templateDigestSha256,
+      rawSha256: ARCHI_V1_BOOTSTRAP_RECORD.rawSha256,
+      byteLength: ARCHI_V1_BOOTSTRAP_RECORD.pinnedRawBytes.byteLength,
+    });
+    expect(regPortP.getCalls()).toBe(1);
+
+    const denyRes = createConfidentialityDenyListV1({
+      version: "proxy.d7/v1",
+      saltedTermHashes: [],
+      deterministicPatterns: ["never-matches-xyz"],
+      piiCategoryRules: ["email"],
+    });
+    if (!denyRes.ok) throw new Error("deny init failed");
+    const denyP = countProxy(denyRes.value, 1);
+    const privRaw = { denyList: denyP.proxy, termSalt: "salt-proxy" };
+    const privP = countProxy(privRaw, 1);
+    const baseIn = buildUpsertInput(makeRolesTemplate(), {
+      seedGraphNodes: [{ entityId: "h2a_scope:org", entityTypeId: "H2aScope", payload: { scopeId: "org" } }],
+    });
+    const optsRaw = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW }, privacy: privP.proxy };
+    const inP = countProxy(baseIn, 1);
+    const optP = countProxy(optsRaw, 1);
+    const okRes = await upsertRoleOntologyGraph(inP.proxy, optP.proxy);
+    expect(okRes.status).toBe("accepted");
+    if (okRes.status === "accepted") {
+      expect(okRes.graphCommitId).toBe(expectedCommitId(baseIn, okRes.bundleDigest));
+    }
+    expect(inP.getCalls()).toBe(0);
+    expect(optP.getCalls()).toBe(0);
+    expect(privP.getCalls()).toBe(0);
+    expect(denyP.getCalls()).toBe(0);
+    expect(denyP.ownKeysCalls()).toBe(1);
+    expect(allOnce(baseIn, inP.descCounts)).toEqual(onesFor(baseIn));
+    expect(allOnce(optsRaw, optP.descCounts)).toEqual(onesFor(optsRaw));
+    expect(allOnce(privRaw, privP.descCounts)).toEqual(onesFor(privRaw));
+    expect(allOnce(denyRes.value, denyP.descCounts)).toEqual(onesFor(denyRes.value));
+
+    },
+  );
 });
