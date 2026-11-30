@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { canonicalizeJcs } from "../../engram-memory/dist/canonical-json.js";
+import { decodeStrictObject } from "../../engram-memory/dist/privacy/pseudonym.js";
 import {
   createSessionFrontEngineV1,
   sessionFrontQueryDigestV1,
@@ -9,24 +10,357 @@ import {
   type SessionFrontStoreV1,
 } from "../../engram-memory/dist/session-front-engine.js";
 import type { Cursor, Result } from "../../engram-memory/dist/contracts/index.js";
-import { isCanonicalCursor } from "../../engram-memory/dist/validation.js";
-import type {
-  SessionContextDeliveryV1,
-  SessionContextItemRefV1,
-  SessionContextQueryV1,
-  SessionContextRequestV1,
-  SessionContextWatermarkV1,
-  Sha256Digest,
+import {
+  assertDigest,
+  assertExactKeys,
+  assertSafeEpoch,
+  assertString,
+  isCanonicalCursor,
+} from "../../engram-memory/dist/validation.js";
+import { deepFreeze } from "../ontology-profile.js";
+import {
+  isValidModelRef,
+  refusal as shadowRefusal,
+  SESSION_SHADOW_MODES,
+  snapshot,
+  UNPAIRED_SURROGATE_RE,
+  type SessionShadowModeV1,
+} from "../session-extraction-adapter.js";
+import {
+  isValidWorktreeId,
+  type SessionContextAmendmentV1,
+  type SessionContextDeliveryV1,
+  type SessionContextGateVerdictV1,
+  type SessionContextItemRefV1,
+  type SessionContextQueryV1,
+  type SessionContextRequestV1,
+  type SessionContextSelectorV1,
+  type SessionContextWatermarkV1,
+  type Sha256Digest,
 } from "../session-front-contracts.js";
+import {
+  deriveSessionContextSelectorId,
+  evaluateSessionContextAmendment,
+  MAX_SELECTOR_REF_BYTES,
+  type SessionContextGateOptionsV1,
+  type SessionContextRightsScopeV1,
+} from "./gate.js";
 import {
   diffSessionContextViews,
   evaluateSessionContextView,
   resolveViewMaxTokens,
+  SESSION_CONTEXT_SLICE_ORDER,
   type SessionContextEvaluatedViewV1,
   type SessionContextRulesProviderV1,
   type SessionContextSliceV1,
   type SessionContextViewEntryV1,
 } from "./view.js";
+
+export { SESSION_SHADOW_MODES, type SessionShadowModeV1 };
+
+export interface SessionContextAuthoredItemInputV1 {
+  readonly ref: string;
+  readonly text: string;
+  readonly digest?: Sha256Digest;
+  readonly slice?: SessionContextSliceV1;
+  readonly disclosure?: SessionContextItemRefV1["disclosure"];
+  readonly authoredBy: SessionContextItemRefV1["authoredBy"];
+  readonly authorModelRef?: string;
+  readonly sourceEventRecordIds: readonly string[];
+  readonly subject?: string;
+}
+
+export interface SessionContextRecordAuthoredItemInputV1 {
+  readonly key: SessionContextEngineKeyV1;
+  readonly tier: 3 | 5;
+  readonly entry: SessionContextAuthoredItemInputV1;
+  readonly sourceSessionId?: string;
+}
+
+export interface SessionContextRecordAuthoredItemResultV1 {
+  readonly cursor: Cursor;
+  readonly ref: string;
+  readonly disagreement?: true;
+}
+
+export interface SessionContextApplyAmendmentsInputV1 {
+  readonly key: SessionContextEngineKeyV1;
+  readonly amendments: readonly SessionContextAmendmentV1[];
+  readonly journalEnabled?: boolean;
+  readonly maxSelectors?: number;
+  readonly refScopes?: Readonly<Record<string, SessionContextRightsScopeV1>>;
+}
+
+export interface SessionContextApplyAmendmentsResultV1 {
+  readonly verdicts: readonly SessionContextGateVerdictV1[];
+  readonly query: SessionContextQueryV1;
+}
+
+declare const admittedShadowTag: unique symbol;
+export type AdmittedSessionContextSelectorV1 = SessionContextSelectorV1 & {
+  readonly [admittedShadowTag]: "selector";
+};
+export type AdmittedSessionContextViewEntryV1 = SessionContextAuthoredItemInputV1 & {
+  readonly [admittedShadowTag]: "item";
+};
+
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
+const VALID_AUTHORS: readonly SessionContextItemRefV1["authoredBy"][] = [
+  "code",
+  "shadow",
+  "main_model",
+  "dreaming",
+];
+
+function isValidEventId(value: unknown, maxBytes = 512): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value === value.trim() &&
+    Buffer.byteLength(value, "utf8") <= maxBytes &&
+    !UNPAIRED_SURROGATE_RE.test(value) &&
+    !CONTROL_CHAR_RE.test(value)
+  );
+}
+
+function hasModelAttribution(modelRef: unknown, sources: unknown): boolean {
+  return (
+    isValidModelRef(modelRef) &&
+    Array.isArray(sources) &&
+    sources.length > 0 &&
+    sources.every((id) => isValidEventId(id))
+  );
+}
+
+function isTargetScopeAllowed(
+  caller: SessionContextEngineKeyV1,
+  target: SessionContextRightsScopeV1,
+): boolean {
+  if (
+    target.tenantId !== caller.tenantId ||
+    target.workspaceId !== caller.workspaceId ||
+    target.derivedWorktreeId !== caller.derivedWorktreeId
+  ) {
+    return false;
+  }
+  if (caller.roleRef !== undefined) {
+    return target.roleRef !== undefined
+      ? target.roleRef === caller.roleRef
+      : target.sessionPseudoId === undefined;
+  }
+  return (
+    target.roleRef === undefined &&
+    (target.sessionPseudoId === undefined || target.sessionPseudoId === caller.sessionId)
+  );
+}
+
+function decodeEventIdList(raw: unknown, maxLen: number): readonly string[] {
+  if (!Array.isArray(raw) || raw.length > maxLen) throw new Error("Invalid event id list");
+  if (!raw.every((id) => isValidEventId(id))) throw new Error("Invalid event id");
+  return [...raw];
+}
+
+function decodeExistingIdsOption(rawOptions: unknown): ReadonlySet<string> | undefined {
+  if (rawOptions === undefined) return undefined;
+  const opts = decodeStrictObject(
+    snapshot(rawOptions),
+    "options",
+    ["existingEventRecordIds"],
+    [],
+  );
+  if (!Object.hasOwn(opts, "existingEventRecordIds")) return undefined;
+  return new Set(decodeEventIdList(opts.existingEventRecordIds, 1024));
+}
+
+function decodeEngineKey(raw: unknown): SessionContextEngineKeyV1 {
+  assertExactKeys(
+    raw,
+    "key",
+    ["tenantId", "workspaceId", "derivedWorktreeId", "sessionId", "roleRef"],
+    ["tenantId", "workspaceId", "derivedWorktreeId", "sessionId"],
+  );
+  if (
+    !isValidEventId(raw.tenantId) ||
+    !isValidEventId(raw.workspaceId) ||
+    !isValidWorktreeId(raw.derivedWorktreeId) ||
+    !isValidEventId(raw.sessionId) ||
+    (Object.hasOwn(raw, "roleRef") && !isValidEventId(raw.roleRef))
+  ) {
+    throw new Error("Invalid key");
+  }
+  return {
+    tenantId: raw.tenantId,
+    workspaceId: raw.workspaceId,
+    derivedWorktreeId: raw.derivedWorktreeId,
+    ...(Object.hasOwn(raw, "roleRef") ? { roleRef: raw.roleRef as string } : {}),
+    sessionId: raw.sessionId,
+  };
+}
+
+function decodeScopeRecord(raw: unknown): Readonly<Record<string, SessionContextRightsScopeV1>> {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Invalid scopes");
+  const out: Record<string, SessionContextRightsScopeV1> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (!isValidEventId(k, MAX_SELECTOR_REF_BYTES)) throw new Error("Invalid scopeKey");
+    assertExactKeys(
+      v,
+      "scope",
+      ["tenantId", "workspaceId", "derivedWorktreeId", "roleRef", "mandateDigest", "sessionPseudoId"],
+      ["tenantId", "workspaceId", "derivedWorktreeId"],
+    );
+    if (
+      !isValidEventId(v.tenantId) ||
+      !isValidEventId(v.workspaceId) ||
+      !isValidWorktreeId(v.derivedWorktreeId) ||
+      (Object.hasOwn(v, "roleRef") && !isValidEventId(v.roleRef)) ||
+      (Object.hasOwn(v, "sessionPseudoId") && !isValidEventId(v.sessionPseudoId))
+    ) {
+      throw new Error("Invalid scope");
+    }
+    if (Object.hasOwn(v, "mandateDigest")) assertDigest(v.mandateDigest, "mandateDigest");
+    out[k] = {
+      tenantId: v.tenantId,
+      workspaceId: v.workspaceId,
+      derivedWorktreeId: v.derivedWorktreeId,
+      ...(Object.hasOwn(v, "roleRef") ? { roleRef: v.roleRef as string } : {}),
+      ...(Object.hasOwn(v, "mandateDigest") ? { mandateDigest: v.mandateDigest as Sha256Digest } : {}),
+      ...(Object.hasOwn(v, "sessionPseudoId")
+        ? { sessionPseudoId: v.sessionPseudoId as string }
+        : {}),
+    };
+  }
+  return out;
+}
+
+/** Validate a stored session context selector, enforcing shadow model and event attribution (SJ-10 t1). */
+export function admitShadowSelector(
+  input: unknown,
+  options?: { readonly existingEventRecordIds?: readonly string[] },
+): Result<AdmittedSessionContextSelectorV1> {
+  try {
+    const existingIds = decodeExistingIdsOption(options);
+    const data = decodeStrictObject(
+      snapshot(input),
+      "selector",
+      ["selectorId", "match", "by", "sourceEventRecordIds", "authorModelRef"],
+      ["selectorId", "match", "by", "sourceEventRecordIds"],
+    );
+    const expectedId = deriveSessionContextSelectorId(data.match as never);
+    if (data.selectorId !== expectedId || (data.by !== "agent" && data.by !== "shadow")) {
+      return shadowRefusal("INVALID_SCHEMA", "Invalid session context selector.");
+    }
+    const sourceEventRecordIds = decodeEventIdList(data.sourceEventRecordIds, 256);
+    const hasModel = Object.hasOwn(data, "authorModelRef");
+    if (hasModel && !isValidModelRef(data.authorModelRef)) {
+      return shadowRefusal(
+        "INVALID_SCHEMA",
+        data.by === "shadow"
+          ? "Shadow selector requires authorModelRef and at least one cited event."
+          : "Invalid session context selector.",
+      );
+    }
+    if (data.by === "shadow" && (!hasModel || sourceEventRecordIds.length === 0)) {
+      return shadowRefusal(
+        "INVALID_SCHEMA",
+        "Shadow selector requires authorModelRef and at least one cited event.",
+      );
+    }
+    if (existingIds !== undefined && sourceEventRecordIds.some((id) => !existingIds.has(id))) {
+      return shadowRefusal("NOT_FOUND", "Selector cites an unknown event.");
+    }
+    const selector: SessionContextSelectorV1 = {
+      selectorId: expectedId,
+      match: data.match as SessionContextSelectorV1["match"],
+      by: data.by,
+      ...(hasModel ? { authorModelRef: data.authorModelRef as string } : {}),
+      sourceEventRecordIds,
+    };
+    return deepFreeze({ ok: true as const, value: selector }) as Result<AdmittedSessionContextSelectorV1>;
+  } catch {
+    return shadowRefusal("INVALID_SCHEMA", "Invalid session context selector.");
+  }
+}
+
+/** Validate an authored context view item, enforcing model and event attribution (SJ-10 t1). */
+export function admitAuthoredViewEntry(
+  input: unknown,
+  options?: { readonly existingEventRecordIds?: readonly string[] },
+): Result<AdmittedSessionContextViewEntryV1> {
+  try {
+    const existingIds = decodeExistingIdsOption(options);
+    const data = decodeStrictObject(
+      snapshot(input),
+      "viewEntry",
+      [
+        "ref",
+        "text",
+        "digest",
+        "slice",
+        "disclosure",
+        "authoredBy",
+        "authorModelRef",
+        "sourceEventRecordIds",
+        "subject",
+      ],
+      ["ref", "text", "authoredBy", "sourceEventRecordIds"],
+    );
+    if (!isValidEventId(data.ref, MAX_SELECTOR_REF_BYTES)) {
+      return shadowRefusal("INVALID_SCHEMA", "Invalid authored view item.");
+    }
+    assertString(data.text, "text", 1, 65_536);
+    if (Object.hasOwn(data, "digest")) assertDigest(data.digest, "digest");
+    if (
+      (Object.hasOwn(data, "slice") &&
+        (typeof data.slice !== "string" ||
+          !(SESSION_CONTEXT_SLICE_ORDER as readonly string[]).includes(data.slice))) ||
+      (Object.hasOwn(data, "disclosure") &&
+        data.disclosure !== "text" &&
+        data.disclosure !== "reference") ||
+      typeof data.authoredBy !== "string" ||
+      !(VALID_AUTHORS as readonly string[]).includes(data.authoredBy) ||
+      (Object.hasOwn(data, "subject") && !isValidEventId(data.subject, 256))
+    ) {
+      return shadowRefusal("INVALID_SCHEMA", "Invalid authored view item.");
+    }
+    const authoredBy = data.authoredBy as SessionContextItemRefV1["authoredBy"];
+    const sourceEventRecordIds = decodeEventIdList(data.sourceEventRecordIds, 256);
+    const hasModel = Object.hasOwn(data, "authorModelRef");
+    if (authoredBy === "code" && hasModel) {
+      return shadowRefusal("INVALID_SCHEMA", "Code-authored item must not set authorModelRef.");
+    }
+    if (authoredBy === "shadow" || authoredBy === "main_model") {
+      if (!hasModel || !hasModelAttribution(data.authorModelRef, sourceEventRecordIds)) {
+        return shadowRefusal(
+          "INVALID_SCHEMA",
+          "Model-authored item requires authorModelRef and at least one cited event.",
+        );
+      }
+    } else if (hasModel && !isValidModelRef(data.authorModelRef)) {
+      return shadowRefusal("INVALID_SCHEMA", "Invalid authored view item.");
+    } else if (authoredBy === "dreaming" && sourceEventRecordIds.length === 0) {
+      return shadowRefusal("INVALID_SCHEMA", "Dreaming item requires at least one cited event.");
+    }
+    if (existingIds !== undefined && sourceEventRecordIds.some((id) => !existingIds.has(id))) {
+      return shadowRefusal("NOT_FOUND", "Item cites an unknown event.");
+    }
+    const entry: SessionContextAuthoredItemInputV1 = {
+      ref: data.ref,
+      text: data.text,
+      ...(Object.hasOwn(data, "digest") ? { digest: data.digest as Sha256Digest } : {}),
+      ...(Object.hasOwn(data, "slice") ? { slice: data.slice as SessionContextSliceV1 } : {}),
+      ...(Object.hasOwn(data, "disclosure")
+        ? { disclosure: data.disclosure as SessionContextItemRefV1["disclosure"] }
+        : {}),
+      authoredBy,
+      ...(hasModel ? { authorModelRef: data.authorModelRef as string } : {}),
+      sourceEventRecordIds,
+      ...(Object.hasOwn(data, "subject") ? { subject: data.subject as string } : {}),
+    };
+    return deepFreeze({ ok: true as const, value: entry }) as Result<AdmittedSessionContextViewEntryV1>;
+  } catch {
+    return shadowRefusal("INVALID_SCHEMA", "Invalid authored view item.");
+  }
+}
 
 export interface SessionContextEngineKeyV1 { readonly tenantId: string; readonly workspaceId: string; readonly derivedWorktreeId: string; readonly roleRef?: string; readonly sessionId: string; }
 
@@ -53,6 +387,12 @@ export interface SessionContextEngineV1 {
     entry: SessionContextViewEntryV1,
     sourceSessionId?: string,
   ): Promise<{ readonly cursor: string }>;
+  recordAuthoredViewItem(
+    input: SessionContextRecordAuthoredItemInputV1,
+  ): Promise<Result<SessionContextRecordAuthoredItemResultV1>>;
+  applyContextAmendments(
+    input: SessionContextApplyAmendmentsInputV1,
+  ): Promise<Result<SessionContextApplyAmendmentsResultV1>>;
   noteShadowAnnotated(
     scope: {
       readonly tenantId: string;
@@ -74,18 +414,39 @@ export interface SessionContextEngineV1 {
   lastWatermark(sessionId: string): Promise<SessionContextWatermarkV1>;
 }
 
-export function createSessionContextEngineV1(options: { readonly store: SessionFrontStoreV1; readonly actorRef: string; readonly cloneId: string; readonly now?: () => string; readonly viewMaxTokens?: number; readonly maxTokensOverride?: number; readonly rulesProvider?: SessionContextRulesProviderV1; readonly countTokens?: (text: string) => number }): SessionContextEngineV1 {
+export function createSessionContextEngineV1(options: {
+  readonly store: SessionFrontStoreV1;
+  readonly actorRef: string;
+  readonly cloneId: string;
+  readonly now?: () => string;
+  readonly viewMaxTokens?: number;
+  readonly maxTokensOverride?: number;
+  readonly rulesProvider?: SessionContextRulesProviderV1;
+  readonly countTokens?: (text: string) => number;
+  readonly shadowMode?: SessionShadowModeV1;
+}): SessionContextEngineV1 {
+  const shadowMode = options.shadowMode;
+  if (
+    shadowMode !== undefined &&
+    !(SESSION_SHADOW_MODES as readonly string[]).includes(shadowMode)
+  ) {
+    throw new RangeError("shadowMode must be llm, heuristic, finetuned, rl, or off.");
+  }
   const effectiveMaxTokens = resolveViewMaxTokens(options.viewMaxTokens, options.maxTokensOverride);
   const l0 = createSessionFrontEngineV1(options.store);
   const now = options.now ?? (() => new Date().toISOString());
   const queries = new Map<string, SessionContextQueryV1[]>();
   const decisions = new Map<string, { ref: string; text: string; digest: Sha256Digest; cursor: string; source: string; replacedAtCursor?: string }[]>();
-  const extraItems = new Map<string, { tier: 3 | 5; source: string; entry: SessionContextViewEntryV1 }[]>();
+  const extraItems = new Map<
+    string,
+    { tier: 3 | 5; source: string; subject?: string; entry: SessionContextViewEntryV1 }[]
+  >();
   const pinned = new Map<string, { readonly text: string; readonly source: string }>();
   const annotations = new Map<string, { readonly cursor: Cursor; readonly ordinal: number }[]>();
   const slotEventIds = new Map<string, Set<string>>();
   const seen = new Map<string, { watermark: SessionContextWatermarkV1; refs: Set<string> }>();
   const keyOfSession = new Map<string, string>();
+  const sessionKeysBySpace = new Map<string, Set<string>>();
   const persisted = new Set<string>();
   const chains = new Map<string, Promise<void>>();
   let cursor = "0";
@@ -141,6 +502,120 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
   const keyOf = (key: SessionContextEngineKeyV1): string => canonicalizeJcs({ tenantId: key.tenantId, workspaceId: key.workspaceId, worktreeId: key.derivedWorktreeId, ...(key.roleRef === undefined ? { kind: "session", sessionId: key.sessionId } : { kind: "role", roleRef: key.roleRef }) });
   const latest = (keyString: string): SessionContextQueryV1 | undefined => { const vs = queries.get(keyString); return vs === undefined || vs.length === 0 ? undefined : vs[vs.length - 1]!; };
   const versionsOf = (queryId: string): SessionContextQueryV1[] => { for (const vs of queries.values()) if (vs[0]?.queryId === queryId) return vs; return []; };
+  const spaceSessionKey = (tenantId: string, workspaceId: string, sessionId: string): string =>
+    JSON.stringify([tenantId, workspaceId, sessionId]);
+  const bindSession = (key: SessionContextEngineKeyV1, keyString: string): void => {
+    keyOfSession.set(key.sessionId, keyString);
+    const spaceKey = spaceSessionKey(key.tenantId, key.workspaceId, key.sessionId);
+    const observed = sessionKeysBySpace.get(spaceKey) ?? new Set<string>();
+    observed.add(keyString);
+    sessionKeysBySpace.set(spaceKey, observed);
+  };
+  const closedEventScope = (record: {
+    readonly scope: SessionFrontScopeV1;
+    readonly sessionRef?: string;
+  }): SessionContextRightsScopeV1 => ({
+    tenantId: record.scope.tenantId,
+    workspaceId: record.scope.workspaceId,
+    derivedWorktreeId: "",
+    ...(record.sessionRef === undefined ? {} : { sessionPseudoId: record.sessionRef }),
+  });
+  const resolveEventScope = (
+    record: {
+      readonly scope: SessionFrontScopeV1;
+      readonly sessionRef?: string;
+      readonly contextRecord?: SessionFrontContextRecordV1;
+    },
+    callerKey: SessionContextEngineKeyV1,
+  ): SessionContextRightsScopeV1 => {
+    if (record.contextRecord !== undefined) {
+      const queryFromRecord = versionsOf(record.contextRecord.answeredWatermark.queryId)[0];
+      if (
+        queryFromRecord === undefined ||
+        queryFromRecord.tenantId !== record.scope.tenantId ||
+        queryFromRecord.workspaceId !== record.scope.workspaceId
+      ) {
+        return closedEventScope(record);
+      }
+      return {
+        tenantId: record.scope.tenantId,
+        workspaceId: record.scope.workspaceId,
+        derivedWorktreeId: queryFromRecord.derivedWorktreeId,
+        ...(queryFromRecord.roleRef === undefined ? {} : { roleRef: queryFromRecord.roleRef }),
+        ...(record.sessionRef === undefined ? {} : { sessionPseudoId: record.sessionRef }),
+      };
+    }
+    if (record.sessionRef !== undefined) {
+      const observed = sessionKeysBySpace.get(
+        spaceSessionKey(record.scope.tenantId, record.scope.workspaceId, record.sessionRef),
+      );
+      if (observed !== undefined) {
+        if (observed.size !== 1) return closedEventScope(record);
+        const ownerQuery = latest([...observed][0]!)!;
+        return {
+          tenantId: record.scope.tenantId,
+          workspaceId: record.scope.workspaceId,
+          derivedWorktreeId: ownerQuery.derivedWorktreeId,
+          ...(ownerQuery.roleRef === undefined ? {} : { roleRef: ownerQuery.roleRef }),
+          sessionPseudoId: record.sessionRef,
+        };
+      }
+      if (
+        record.scope.tenantId === callerKey.tenantId &&
+        record.scope.workspaceId === callerKey.workspaceId &&
+        record.sessionRef === callerKey.sessionId
+      ) {
+        return {
+          tenantId: record.scope.tenantId,
+          workspaceId: record.scope.workspaceId,
+          derivedWorktreeId: callerKey.derivedWorktreeId,
+          ...(callerKey.roleRef === undefined ? {} : { roleRef: callerKey.roleRef }),
+          sessionPseudoId: record.sessionRef,
+        };
+      }
+      return closedEventScope(record);
+    }
+    return {
+      tenantId: record.scope.tenantId,
+      workspaceId: record.scope.workspaceId,
+      derivedWorktreeId: callerKey.derivedWorktreeId,
+    };
+  };
+  const disagreedRefsAt = (keyString: string, at: Cursor): ReadonlySet<string> => {
+    const atBig = BigInt(at);
+    const bySubject = new Map<
+      string,
+      {
+        readonly ref: string;
+        readonly authoredBy: SessionContextItemRefV1["authoredBy"];
+        readonly digest: Sha256Digest;
+      }[]
+    >();
+    for (const item of extraItems.get(keyString) ?? []) {
+      if (item.subject === undefined) continue;
+      if (item.entry.cursor !== undefined && BigInt(item.entry.cursor) > atBig) continue;
+      const bucket = bySubject.get(item.subject) ?? [];
+      bucket.push({
+        ref: item.entry.ref,
+        authoredBy: item.entry.authoredBy ?? "code",
+        digest: item.entry.digest ?? textDigest(item.entry.text),
+      });
+      bySubject.set(item.subject, bucket);
+    }
+    const flagged = new Set<string>();
+    for (const group of bySubject.values()) {
+      for (const item of group) {
+        if (
+          group.some(
+            (other) => other.authoredBy !== item.authoredBy && other.digest !== item.digest,
+          )
+        ) {
+          flagged.add(item.ref);
+        }
+      }
+    }
+    return flagged;
+  };
   const viewAt = (
     keyString: string,
     version: number,
@@ -150,9 +625,19 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
   ): SessionContextEvaluatedViewV1 => {
     const query = (queries.get(keyString) ?? []).find((entry) => entry.version === version) ?? latest(keyString)!;
     const extras = extraItems.get(keyString) ?? [];
+    const disagreed = disagreedRefsAt(keyString, at);
     const disclosureOf = (source: string | undefined, authoredBy: SessionContextItemRefV1["authoredBy"] = "code") =>
       disclose ? { disclosure: disclose(source, authoredBy) } : {};
-    return evaluateSessionContextView({
+    const projectExtra = (item: {
+      readonly tier: 3 | 5;
+      readonly source: string;
+      readonly entry: SessionContextViewEntryV1;
+    }): SessionContextViewEntryV1 => ({
+      ...item.entry,
+      ...(disagreed.has(item.entry.ref) ? { text: `[disagreement] ${item.entry.text}` } : {}),
+      ...disclosureOf(item.source, item.entry.authoredBy),
+    });
+    const evaluated = evaluateSessionContextView({
       query,
       cursor: at,
       pinnedRequests: query.pinnedEventRecordIds.flatMap((ref) => {
@@ -168,17 +653,20 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
         ...disclosureOf(decision.source),
         ...(decision.replacedAtCursor === undefined ? {} : { replacedAtCursor: decision.replacedAtCursor }),
       })),
-      trackItems: extras
-        .filter((item) => item.tier === 3)
-        .map((item) => ({ ...item.entry, ...disclosureOf(item.source, item.entry.authoredBy) })),
+      trackItems: extras.filter((item) => item.tier === 3).map(projectExtra),
       rulesProvider: options.rulesProvider,
-      selectorItems: extras
-        .filter((item) => item.tier === 5)
-        .map((item) => ({ ...item.entry, ...disclosureOf(item.source, item.entry.authoredBy) })),
+      selectorItems: extras.filter((item) => item.tier === 5).map(projectExtra),
       viewMaxTokens: effectiveMaxTokens,
       maxTokensOverride: override,
       countTokens: options.countTokens,
     });
+    if (disagreed.size === 0) return evaluated;
+    return {
+      ...evaluated,
+      items: evaluated.items.map((item) =>
+        disagreed.has(item.ref) ? { ...item, disagreement: true as const } : item,
+      ),
+    };
   };
   const readable = (
     held: unknown,
@@ -238,17 +726,20 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
     persisted.add(mark);
     if (BigInt(receipt.value.cursor) > BigInt(cursor)) cursor = receipt.value.cursor;
   };
-  const ensureQuery = async (key: SessionContextEngineKeyV1): Promise<SessionContextQueryV1> => {
+  const ensureQuery = async (
+    key: SessionContextEngineKeyV1,
+    bind = true,
+  ): Promise<SessionContextQueryV1> => {
     const keyString = keyOf(key);
     const head = latest(keyString);
     if (head !== undefined) {
-      keyOfSession.set(key.sessionId, keyString);
+      if (bind) bindSession(key, keyString);
       return head;
     }
     const full = buildInitialQuery(key);
     await persistQuery(key, full);
     queries.set(keyString, [full]);
-    keyOfSession.set(key.sessionId, keyString);
+    if (bind) bindSession(key, keyString);
     return full;
   };
   const recordNeutral = async (key: SessionContextEngineKeyV1, idempotencyKey: string, sessionRef: string, payload: Readonly<Record<string, unknown>> & { readonly kind: string }): Promise<string> => {
@@ -299,7 +790,13 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
       target.replacedAtCursor = committed; list.push({ ref, text: replacementText, digest, cursor: committed, source: sourceSessionId ?? key.sessionId }); decisions.set(keyString, list);
       return { cursor: committed, ref };
     }); },
-    noteViewItem(key, tier, entry, sourceSessionId) {
+    async noteViewItem(key, tier, entry, sourceSessionId) {
+      if (
+        (entry.authoredBy === "shadow" || entry.authoredBy === "main_model") &&
+        !hasModelAttribution(entry.authorModelRef, entry.sourceEventRecordIds)
+      ) {
+        throw new RangeError("Model-authored item requires authorModelRef and at least one cited event.");
+      }
       return enqueue(keyOf(key), async () => {
         const head = await ensureQuery(key);
         const keyString = keyOf(key);
@@ -317,8 +814,281 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
         return { cursor: committed };
       });
     },
-    noteShadowAnnotated(scope, throughOrdinal, atCursor) {
-      if (!Number.isSafeInteger(throughOrdinal) || throughOrdinal < 0 || !isCanonicalCursor(atCursor)) return;
+    async recordAuthoredViewItem(rawInput) {
+      let key: SessionContextEngineKeyV1;
+      let tier: 3 | 5;
+      let entry: AdmittedSessionContextViewEntryV1;
+      let sourceSessionId: string | undefined;
+      try {
+        const obj = decodeStrictObject(
+          snapshot(rawInput),
+          "recordAuthoredViewItem",
+          ["key", "tier", "entry", "sourceSessionId"],
+          ["key", "tier", "entry"],
+        );
+        key = decodeEngineKey(obj.key);
+        if (obj.tier !== 3 && obj.tier !== 5) {
+          return shadowRefusal("INVALID_SCHEMA", "Invalid authored view item.");
+        }
+        tier = obj.tier;
+        if (Object.hasOwn(obj, "sourceSessionId")) {
+          if (!isValidEventId(obj.sourceSessionId)) {
+            return shadowRefusal("INVALID_SCHEMA", "Invalid authored view item.");
+          }
+          sourceSessionId = obj.sourceSessionId;
+        }
+        const admitted = admitAuthoredViewEntry(obj.entry);
+        if (!admitted.ok) return admitted;
+        entry = admitted.value;
+      } catch {
+        return shadowRefusal("INVALID_SCHEMA", "Invalid authored view item.");
+      }
+      const keyString = keyOf(key);
+      return enqueue(keyString, async () => {
+        try {
+          if (entry.sourceEventRecordIds.length > 0) {
+            const scope: SessionFrontScopeV1 = {
+              tenantId: key.tenantId,
+              workspaceId: key.workspaceId,
+            };
+            const verified = await options.store.transact(scope, async (tx) => {
+              for (const id of entry.sourceEventRecordIds) {
+                const record = await tx.readEvent(id);
+                if (!record) {
+                  return shadowRefusal("NOT_FOUND", "Cited session event not found.");
+                }
+                const eventScope = resolveEventScope(record, key);
+                if (!isTargetScopeAllowed(key, eventScope)) {
+                  return shadowRefusal(
+                    "UNAUTHORIZED",
+                    "Cited session event is outside the authorized scope.",
+                  );
+                }
+              }
+              return { ok: true as const, value: true };
+            });
+            if (!verified.ok) return deepFreeze(verified);
+          }
+          const list = extraItems.get(keyString) ?? [];
+          if (
+            list.some(
+              (item) => item.entry.ref === entry.ref && item.entry.replacedAtCursor === undefined,
+            )
+          ) {
+            return shadowRefusal("DIGEST_CONFLICT", "View item ref already exists.");
+          }
+          const head = await ensureQuery(key, false);
+          const digest = entry.digest ?? textDigest(entry.text);
+          const source = sourceSessionId ?? key.sessionId;
+          const committed = await recordNeutral(
+            key,
+            `sj10:item:${head.queryId}:${entry.ref}:${list.length + 1}`,
+            source,
+            { kind: "session_context_item", tier, textDigest: digest },
+          );
+          const viewEntry: SessionContextViewEntryV1 = {
+            ref: entry.ref,
+            text: entry.text,
+            digest,
+            ...(entry.slice === undefined ? {} : { slice: entry.slice }),
+            ...(entry.disclosure === undefined ? {} : { disclosure: entry.disclosure }),
+            authoredBy: entry.authoredBy,
+            ...(entry.authorModelRef === undefined ? {} : { authorModelRef: entry.authorModelRef }),
+            sourceEventRecordIds: [...entry.sourceEventRecordIds],
+            cursor: committed,
+          };
+          list.push({
+            tier,
+            source,
+            ...(entry.subject === undefined ? {} : { subject: entry.subject }),
+            entry: viewEntry,
+          });
+          extraItems.set(keyString, list);
+          bindSession(key, keyString);
+          const disagreed = disagreedRefsAt(keyString, committed).has(entry.ref);
+          return deepFreeze({
+            ok: true as const,
+            value: {
+              cursor: committed,
+              ref: entry.ref,
+              ...(disagreed ? { disagreement: true as const } : {}),
+            },
+          });
+        } catch {
+          return shadowRefusal(
+            "STORE_UNAVAILABLE",
+            "Session storage could not record authored view item.",
+            true,
+          );
+        }
+      });
+    },
+    async applyContextAmendments(rawInput) {
+      let key: SessionContextEngineKeyV1;
+      let amendments: readonly SessionContextAmendmentV1[];
+      let journalEnabled: boolean | undefined;
+      let maxSelectors: number | undefined;
+      let refScopes: Readonly<Record<string, SessionContextRightsScopeV1>> | undefined;
+      try {
+        const obj = decodeStrictObject(
+          snapshot(rawInput),
+          "applyContextAmendments",
+          ["key", "amendments", "journalEnabled", "maxSelectors", "refScopes"],
+          ["key", "amendments"],
+        );
+        if (hasNull(obj)) {
+          return shadowRefusal("INVALID_SCHEMA", "Invalid context amendments input.");
+        }
+        key = decodeEngineKey(obj.key);
+        if (
+          !Array.isArray(obj.amendments) ||
+          obj.amendments.length > 256 ||
+          obj.amendments.some((item) => item === null || typeof item !== "object" || Array.isArray(item))
+        ) {
+          return shadowRefusal("INVALID_SCHEMA", "Invalid context amendments input.");
+        }
+        amendments = obj.amendments as unknown as readonly SessionContextAmendmentV1[];
+        if (Object.hasOwn(obj, "journalEnabled")) {
+          if (typeof obj.journalEnabled !== "boolean") {
+            return shadowRefusal("INVALID_SCHEMA", "Invalid context amendments input.");
+          }
+          journalEnabled = obj.journalEnabled;
+        }
+        if (Object.hasOwn(obj, "maxSelectors")) {
+          assertSafeEpoch(obj.maxSelectors, "maxSelectors");
+          if (obj.maxSelectors < 0) {
+            return shadowRefusal("INVALID_SCHEMA", "Invalid context amendments input.");
+          }
+          maxSelectors = obj.maxSelectors;
+        }
+        if (Object.hasOwn(obj, "refScopes")) {
+          refScopes = decodeScopeRecord(obj.refScopes);
+        }
+      } catch {
+        return shadowRefusal("INVALID_SCHEMA", "Invalid context amendments input.");
+      }
+      const keyString = keyOf(key);
+      return enqueue(keyString, async () => {
+        try {
+          const citedIds = new Set<string>();
+          for (const amendment of amendments) {
+            const ids = (amendment as { sourceEventRecordIds?: unknown }).sourceEventRecordIds;
+            if (Array.isArray(ids)) {
+              for (const id of ids) {
+                if (typeof id === "string" && id.length > 0) citedIds.add(id);
+              }
+            }
+          }
+          const resolvedEventScopes = new Map<string, SessionContextRightsScopeV1>();
+          if (citedIds.size > 0) {
+            const scope: SessionFrontScopeV1 = {
+              tenantId: key.tenantId,
+              workspaceId: key.workspaceId,
+            };
+            const lookedUp = await options.store.transact(scope, async (tx) => {
+              for (const id of citedIds) {
+                const record = await tx.readEvent(id);
+                if (!record) continue;
+                resolvedEventScopes.set(id, resolveEventScope(record, key));
+              }
+              return { ok: true as const, value: true };
+            });
+            if (!lookedUp.ok) return deepFreeze(lookedUp);
+          }
+          let current = latest(keyString) ?? buildInitialQuery(key);
+          const gateOptions: SessionContextGateOptionsV1 = {
+            ...(journalEnabled === undefined ? {} : { journalEnabled }),
+            ...(maxSelectors === undefined ? {} : { maxSelectors }),
+            callerScope: {
+              tenantId: current.tenantId,
+              workspaceId: current.workspaceId,
+              derivedWorktreeId: current.derivedWorktreeId,
+              ...(current.roleRef === undefined ? {} : { roleRef: current.roleRef }),
+              sessionPseudoId: key.sessionId,
+            },
+            ...(refScopes === undefined ? {} : { refScopes }),
+            eventScopes: resolvedEventScopes,
+          };
+          const verdicts: SessionContextGateVerdictV1[] = [];
+          for (const amendment of amendments) {
+            const evaluated = evaluateSessionContextAmendment(current, amendment, gateOptions);
+            verdicts.push(
+              evaluated.verdict.verdict === "refused"
+                ? {
+                    selectorId: evaluated.verdict.selectorId,
+                    verdict: "refused",
+                    reason: evaluated.verdict.reason,
+                  }
+                : {
+                    selectorId: evaluated.verdict.selectorId,
+                    verdict: evaluated.verdict.verdict,
+                  },
+            );
+            if (evaluated.verdict.verdict === "accepted") {
+              await ensureQuery(key, false);
+              await persistQuery(key, evaluated.query);
+              queries.get(keyString)!.push(evaluated.query);
+              bindSession(key, keyString);
+              current = evaluated.query;
+            }
+          }
+          return deepFreeze({
+            ok: true as const,
+            value: {
+              verdicts,
+              query: current,
+            },
+          });
+        } catch {
+          return shadowRefusal(
+            "STORE_UNAVAILABLE",
+            "Session storage could not apply context amendments.",
+            true,
+          );
+        }
+      });
+    },
+    noteShadowAnnotated(rawScope, throughOrdinal, atCursor) {
+      if (shadowMode === "off") return;
+      if (
+        typeof throughOrdinal !== "number" ||
+        Object.is(throughOrdinal, -0) ||
+        !Number.isSafeInteger(throughOrdinal) ||
+        throughOrdinal < 0 ||
+        !isCanonicalCursor(atCursor)
+      ) {
+        return;
+      }
+      let scope: {
+        readonly tenantId: string;
+        readonly workspaceId: string;
+        readonly derivedWorktreeId: string;
+        readonly sessionId: string;
+      };
+      try {
+        const obj = decodeStrictObject(
+          snapshot(rawScope),
+          "shadowScope",
+          ["tenantId", "workspaceId", "derivedWorktreeId", "sessionId"],
+          ["tenantId", "workspaceId", "derivedWorktreeId", "sessionId"],
+        );
+        if (
+          !isValidEventId(obj.tenantId) ||
+          !isValidEventId(obj.workspaceId) ||
+          !isValidWorktreeId(obj.derivedWorktreeId) ||
+          !isValidEventId(obj.sessionId)
+        ) {
+          return;
+        }
+        scope = {
+          tenantId: obj.tenantId,
+          workspaceId: obj.workspaceId,
+          derivedWorktreeId: obj.derivedWorktreeId,
+          sessionId: obj.sessionId,
+        };
+      } catch {
+        return;
+      }
       const key = JSON.stringify([scope.tenantId, scope.workspaceId, scope.derivedWorktreeId, scope.sessionId]);
       const list = annotations.get(key) ?? [];
       list.push({ cursor: atCursor, ordinal: throughOrdinal });
@@ -355,6 +1125,7 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
             }
           }
           seen.set(slot, { watermark, refs: nextRefs });
+          const annotatedThroughOrdinal = annotatedAt(key, cursor);
           return {
             ok: true,
             value: {
@@ -363,6 +1134,7 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
               queryDigest: head.digest,
               byteLength: items.reduce((n, item) => n + Buffer.byteLength(rawTexts.get(item.ref) ?? "", "utf8"), 0),
               items,
+              ...(annotatedThroughOrdinal === undefined ? {} : { annotatedThroughOrdinal }),
               ...(overflow === undefined ? {} : { overflow }),
             },
           };
@@ -376,6 +1148,11 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
         const heldRefs = isReadable
           ? new Set(viewAt(keyString, held.queryVersion, held.cursor).items.map((item) => item.ref))
           : new Set(seen.get(slot)!.refs);
+        const nowDisagreed = disagreedRefsAt(keyString, cursor);
+        const heldDisagreed = disagreedRefsAt(keyString, baselineCursor);
+        for (const ref of nowDisagreed) {
+          if (!heldDisagreed.has(ref)) heldRefs.delete(ref);
+        }
         const allDecisions = decisions.get(keyString) ?? [];
         for (const d of allDecisions) {
           if (d.source === key.sessionId && (d.replacedAtCursor === undefined || BigInt(d.replacedAtCursor) > BigInt(baselineCursor))) {
@@ -532,6 +1309,11 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
                   ),
                 )
               : new Set(prev.refs);
+            const nowDisagreed = disagreedRefsAt(keyString, at);
+            const heldDisagreed = disagreedRefsAt(keyString, baseCursor);
+            for (const ref of nowDisagreed) {
+              if (!heldDisagreed.has(ref)) heldRefs.delete(ref);
+            }
             for (const decision of allDecisions) {
               if (
                 decision.source === target.sessionRef &&
@@ -612,4 +1394,16 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
       return seen.get(JSON.stringify([keyString, sessionId]))?.watermark ?? { queryId: head.queryId, queryVersion: head.version, cursor: "0" };
     },
   };
+}
+
+function shadowAdmissionProof(
+  rawSelector: SessionContextSelectorV1,
+  rawEntry: SessionContextAuthoredItemInputV1,
+): void {
+  // @ts-expect-error raw selector has not passed shadow attribution admission
+  const selector: AdmittedSessionContextSelectorV1 = rawSelector;
+  // @ts-expect-error raw view entry has not passed model attribution admission
+  const entry: AdmittedSessionContextViewEntryV1 = rawEntry;
+  void selector;
+  void entry;
 }
