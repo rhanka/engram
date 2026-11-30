@@ -416,13 +416,33 @@ export interface SessionContextEngineV1 {
   lastWatermark(sessionId: string): Promise<SessionContextWatermarkV1>;
 }
 
-export function createSessionContextEngineV1(options: { readonly store: SessionFrontStoreV1; readonly actorRef: string; readonly cloneId: string; readonly now?: () => string; readonly viewMaxTokens?: number; readonly maxTokensOverride?: number; readonly rulesProvider?: SessionContextRulesProviderV1; readonly countTokens?: (text: string) => number }): SessionContextEngineV1 {
+export function createSessionContextEngineV1(options: {
+  readonly store: SessionFrontStoreV1;
+  readonly actorRef: string;
+  readonly cloneId: string;
+  readonly now?: () => string;
+  readonly viewMaxTokens?: number;
+  readonly maxTokensOverride?: number;
+  readonly rulesProvider?: SessionContextRulesProviderV1;
+  readonly countTokens?: (text: string) => number;
+  readonly shadowMode?: SessionShadowModeV1;
+}): SessionContextEngineV1 {
+  const shadowMode = options.shadowMode;
+  if (
+    shadowMode !== undefined &&
+    !(SESSION_SHADOW_MODES as readonly string[]).includes(shadowMode)
+  ) {
+    throw new RangeError("shadowMode must be llm, heuristic, finetuned, rl, or off.");
+  }
   const effectiveMaxTokens = resolveViewMaxTokens(options.viewMaxTokens, options.maxTokensOverride);
   const l0 = createSessionFrontEngineV1(options.store);
   const now = options.now ?? (() => new Date().toISOString());
   const queries = new Map<string, SessionContextQueryV1[]>();
   const decisions = new Map<string, { ref: string; text: string; digest: Sha256Digest; cursor: string; source: string; replacedAtCursor?: string }[]>();
-  const extraItems = new Map<string, { tier: 3 | 5; source: string; entry: SessionContextViewEntryV1 }[]>();
+  const extraItems = new Map<
+    string,
+    { tier: 3 | 5; source: string; subject?: string; entry: SessionContextViewEntryV1 }[]
+  >();
   const pinned = new Map<string, { readonly text: string; readonly source: string }>();
   const annotations = new Map<string, { readonly cursor: Cursor; readonly ordinal: number }[]>();
   const slotEventIds = new Map<string, Set<string>>();
@@ -483,6 +503,41 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
   const keyOf = (key: SessionContextEngineKeyV1): string => canonicalizeJcs({ tenantId: key.tenantId, workspaceId: key.workspaceId, worktreeId: key.derivedWorktreeId, ...(key.roleRef === undefined ? { kind: "session", sessionId: key.sessionId } : { kind: "role", roleRef: key.roleRef }) });
   const latest = (keyString: string): SessionContextQueryV1 | undefined => { const vs = queries.get(keyString); return vs === undefined || vs.length === 0 ? undefined : vs[vs.length - 1]!; };
   const versionsOf = (queryId: string): SessionContextQueryV1[] => { for (const vs of queries.values()) if (vs[0]?.queryId === queryId) return vs; return []; };
+  const disagreedRefsAt = (keyString: string, at: Cursor): ReadonlySet<string> => {
+    const atBig = BigInt(at);
+    const bySubject = new Map<
+      string,
+      {
+        readonly ref: string;
+        readonly authoredBy: SessionContextItemRefV1["authoredBy"];
+        readonly digest: Sha256Digest;
+      }[]
+    >();
+    for (const item of extraItems.get(keyString) ?? []) {
+      if (item.subject === undefined) continue;
+      if (item.entry.cursor !== undefined && BigInt(item.entry.cursor) > atBig) continue;
+      const bucket = bySubject.get(item.subject) ?? [];
+      bucket.push({
+        ref: item.entry.ref,
+        authoredBy: item.entry.authoredBy ?? "code",
+        digest: item.entry.digest ?? textDigest(item.entry.text),
+      });
+      bySubject.set(item.subject, bucket);
+    }
+    const flagged = new Set<string>();
+    for (const group of bySubject.values()) {
+      for (const item of group) {
+        if (
+          group.some(
+            (other) => other.authoredBy !== item.authoredBy && other.digest !== item.digest,
+          )
+        ) {
+          flagged.add(item.ref);
+        }
+      }
+    }
+    return flagged;
+  };
   const viewAt = (
     keyString: string,
     version: number,
@@ -492,9 +547,19 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
   ): SessionContextEvaluatedViewV1 => {
     const query = (queries.get(keyString) ?? []).find((entry) => entry.version === version) ?? latest(keyString)!;
     const extras = extraItems.get(keyString) ?? [];
+    const disagreed = disagreedRefsAt(keyString, at);
     const disclosureOf = (source: string | undefined, authoredBy: SessionContextItemRefV1["authoredBy"] = "code") =>
       disclose ? { disclosure: disclose(source, authoredBy) } : {};
-    return evaluateSessionContextView({
+    const projectExtra = (item: {
+      readonly tier: 3 | 5;
+      readonly source: string;
+      readonly entry: SessionContextViewEntryV1;
+    }): SessionContextViewEntryV1 => ({
+      ...item.entry,
+      ...(disagreed.has(item.entry.ref) ? { text: `[disagreement] ${item.entry.text}` } : {}),
+      ...disclosureOf(item.source, item.entry.authoredBy),
+    });
+    const evaluated = evaluateSessionContextView({
       query,
       cursor: at,
       pinnedRequests: query.pinnedEventRecordIds.flatMap((ref) => {
@@ -510,17 +575,20 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
         ...disclosureOf(decision.source),
         ...(decision.replacedAtCursor === undefined ? {} : { replacedAtCursor: decision.replacedAtCursor }),
       })),
-      trackItems: extras
-        .filter((item) => item.tier === 3)
-        .map((item) => ({ ...item.entry, ...disclosureOf(item.source, item.entry.authoredBy) })),
+      trackItems: extras.filter((item) => item.tier === 3).map(projectExtra),
       rulesProvider: options.rulesProvider,
-      selectorItems: extras
-        .filter((item) => item.tier === 5)
-        .map((item) => ({ ...item.entry, ...disclosureOf(item.source, item.entry.authoredBy) })),
+      selectorItems: extras.filter((item) => item.tier === 5).map(projectExtra),
       viewMaxTokens: effectiveMaxTokens,
       maxTokensOverride: override,
       countTokens: options.countTokens,
     });
+    if (disagreed.size === 0) return evaluated;
+    return {
+      ...evaluated,
+      items: evaluated.items.map((item) =>
+        disagreed.has(item.ref) ? { ...item, disagreement: true as const } : item,
+      ),
+    };
   };
   const readable = (
     held: unknown,
@@ -641,7 +709,13 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
       target.replacedAtCursor = committed; list.push({ ref, text: replacementText, digest, cursor: committed, source: sourceSessionId ?? key.sessionId }); decisions.set(keyString, list);
       return { cursor: committed, ref };
     }); },
-    noteViewItem(key, tier, entry, sourceSessionId) {
+    async noteViewItem(key, tier, entry, sourceSessionId) {
+      if (
+        (entry.authoredBy === "shadow" || entry.authoredBy === "main_model") &&
+        !hasModelAttribution(entry.authorModelRef, entry.sourceEventRecordIds)
+      ) {
+        throw new RangeError("Model-authored item requires authorModelRef and at least one cited event.");
+      }
       return enqueue(keyOf(key), async () => {
         const head = await ensureQuery(key);
         const keyString = keyOf(key);
@@ -659,8 +733,47 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
         return { cursor: committed };
       });
     },
-    noteShadowAnnotated(scope, throughOrdinal, atCursor) {
-      if (!Number.isSafeInteger(throughOrdinal) || throughOrdinal < 0 || !isCanonicalCursor(atCursor)) return;
+    noteShadowAnnotated(rawScope, throughOrdinal, atCursor) {
+      if (shadowMode === "off") return;
+      if (
+        typeof throughOrdinal !== "number" ||
+        Object.is(throughOrdinal, -0) ||
+        !Number.isSafeInteger(throughOrdinal) ||
+        throughOrdinal < 0 ||
+        !isCanonicalCursor(atCursor)
+      ) {
+        return;
+      }
+      let scope: {
+        readonly tenantId: string;
+        readonly workspaceId: string;
+        readonly derivedWorktreeId: string;
+        readonly sessionId: string;
+      };
+      try {
+        const obj = decodeStrictObject(
+          snapshot(rawScope),
+          "shadowScope",
+          ["tenantId", "workspaceId", "derivedWorktreeId", "sessionId"],
+          ["tenantId", "workspaceId", "derivedWorktreeId", "sessionId"],
+        );
+        if (
+          !isValidEventId(obj.tenantId) ||
+          !isValidEventId(obj.workspaceId) ||
+          !isValidWorktreeId(obj.derivedWorktreeId) ||
+          !isValidEventId(obj.sessionId)
+        ) {
+          return;
+        }
+        scope = {
+          tenantId: obj.tenantId,
+          workspaceId: obj.workspaceId,
+          derivedWorktreeId: obj.derivedWorktreeId,
+          sessionId: obj.sessionId,
+        };
+      } catch {
+        return;
+      }
       const key = JSON.stringify([scope.tenantId, scope.workspaceId, scope.derivedWorktreeId, scope.sessionId]);
       const list = annotations.get(key) ?? [];
       list.push({ cursor: atCursor, ordinal: throughOrdinal });
@@ -697,6 +810,7 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
             }
           }
           seen.set(slot, { watermark, refs: nextRefs });
+          const annotatedThroughOrdinal = annotatedAt(key, cursor);
           return {
             ok: true,
             value: {
@@ -705,6 +819,7 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
               queryDigest: head.digest,
               byteLength: items.reduce((n, item) => n + Buffer.byteLength(rawTexts.get(item.ref) ?? "", "utf8"), 0),
               items,
+              ...(annotatedThroughOrdinal === undefined ? {} : { annotatedThroughOrdinal }),
               ...(overflow === undefined ? {} : { overflow }),
             },
           };
@@ -718,6 +833,11 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
         const heldRefs = isReadable
           ? new Set(viewAt(keyString, held.queryVersion, held.cursor).items.map((item) => item.ref))
           : new Set(seen.get(slot)!.refs);
+        const nowDisagreed = disagreedRefsAt(keyString, cursor);
+        const heldDisagreed = disagreedRefsAt(keyString, baselineCursor);
+        for (const ref of nowDisagreed) {
+          if (!heldDisagreed.has(ref)) heldRefs.delete(ref);
+        }
         const allDecisions = decisions.get(keyString) ?? [];
         for (const d of allDecisions) {
           if (d.source === key.sessionId && (d.replacedAtCursor === undefined || BigInt(d.replacedAtCursor) > BigInt(baselineCursor))) {
@@ -874,6 +994,11 @@ export function createSessionContextEngineV1(options: { readonly store: SessionF
                   ),
                 )
               : new Set(prev.refs);
+            const nowDisagreed = disagreedRefsAt(keyString, at);
+            const heldDisagreed = disagreedRefsAt(keyString, baseCursor);
+            for (const ref of nowDisagreed) {
+              if (!heldDisagreed.has(ref)) heldRefs.delete(ref);
+            }
             for (const decision of allDecisions) {
               if (
                 decision.source === target.sessionRef &&
