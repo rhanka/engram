@@ -1441,3 +1441,117 @@ function validateSeedEdges(
     incCount(inCounts, edge.relationTypeId, edge.targetEntityId);
   });
 }
+
+function validateSeedGraph(
+  templateDoc: AdmittedTemplateDoc,
+  input: AdmittedUpsertInput,
+  privacy: MetamodelPrivacyContext | undefined,
+): Entered<AdmittedSeedGraph, MetamodelDiagnostic> {
+  const nodes = input.seedGraphNodes ?? [];
+  const edges = input.seedGraphEdges ?? [];
+  const subject = input.templateEnvelope.templateId;
+  const entered = enterMeta("input", () => {
+    const rawNodes = templateDoc.doc.node_types;
+    const docNodes = rawNodes && typeof rawNodes === "object" && !Array.isArray(rawNodes)
+      ? (rawNodes as Record<string, unknown>) : {};
+    const rawRels = templateDoc.doc.relation_types;
+    const docRels = rawRels && typeof rawRels === "object" && !Array.isArray(rawRels)
+      ? (rawRels as Record<string, unknown>) : {};
+    const index = indexSeedNodes(nodes, docNodes);
+    const instKeySet = new Set(index.instKey.values());
+    const actorRoles = new Map<string, Set<string>>();
+    const outCounts = new Map<string, Map<string, number>>();
+    const inCounts = new Map<string, Map<string, number>>();
+    validateSeedEdges(
+      edges,
+      index,
+      docRels,
+      docNodes,
+      instKeySet,
+      templateDoc.trackRelations,
+      actorRoles,
+      outCounts,
+      inCounts,
+    );
+
+    edges.forEach((edge, idx) => {
+      if (edge.relationTypeId !== "boundToParentAgent") return;
+      const base = `input.seedGraphEdges[${idx}]`;
+      if (index.subParent.has(edge.sourceEntityId)) {
+        if (index.instKey.get(edge.targetEntityId) !== index.subParent.get(edge.sourceEntityId)) {
+          refuse<MetamodelDiagnosticCode>("MM_NODE_INVALID_IDENTIFIER", `${base}.targetEntityId`, "match parent");
+        }
+      }
+      const tgtNode = index.nodeById.get(edge.targetEntityId);
+      if (tgtNode?.entityTypeId === "H2aActorInstance") {
+        const roles = actorRoles.get(edge.targetEntityId);
+        if (roles === undefined || [...roles].some((r) => r !== SUBAGENT_INHERITED_ROLE)) {
+          refuse<MetamodelDiagnosticCode>(
+            "MM_DOMAIN_POLICY_INVALID",
+            `${base}.targetEntityId`,
+            "bind only to a parent actor holding AGENTS role",
+          );
+        }
+      }
+    });
+
+    validateRelationCardinalities(nodes, docRels, outCounts, inCounts);
+
+    const checkedH = new Set<string>();
+    for (const [relId, rawRel] of Object.entries(docRels)) {
+      const h = rawRel && typeof rawRel === "object" ? (rawRel as Record<string, unknown>).hierarchy : undefined;
+      if (h && typeof h === "object" && !Array.isArray(h)) {
+        const hr = h as Record<string, unknown>;
+        const validShape = hr.shape === "dag" || hr.shape === "tree";
+        const validParent = hr.parent_role === "source" || hr.parent_role === "target";
+        if (validShape && validParent) {
+          assertAcyclicEdges(edges, relId, hr.shape as "dag" | "tree", hr.parent_role as "source" | "target");
+          checkedH.add(relId);
+        }
+      }
+    }
+    if (!checkedH.has("precedesStep")) assertAcyclicEdges(edges, "precedesStep", "dag", "source");
+    return Object.freeze({
+      nodeCount: nodes.length,
+      edgeCount: edges.length,
+      seedDigest: digestOfPreimage({ seedGraphNodes: nodes, seedGraphEdges: edges }),
+    }) as AdmittedSeedGraph;
+  }, subject);
+  if (!entered.ok) return entered;
+  if (nodes.length > 0 || edges.length > 0) {
+    const privDiags = runPrivacyCheck(
+      { seedGraphNodes: sanitizeSeedNodesForPrivacy(nodes), seedGraphEdges: edges as unknown as JsonValue },
+      privacy,
+      subject,
+    );
+    if (privDiags.length > 0) {
+      const prefixed = privDiags.map((d) =>
+        metaDiag(
+          d.code,
+          d.path.startsWith("seedGraph") ? `input.${d.path}` : d.path,
+          d.lineage,
+          d.subject,
+          d.message,
+        ),
+      );
+      return { ok: false, diagnostics: Object.freeze(prefixed) };
+    }
+  }
+  return entered;
+}
+
+function runPrivacyCheck(
+  doc: Record<string, JsonValue>,
+  privacy: MetamodelPrivacyContext | undefined,
+  subject: string,
+): readonly MetamodelDiagnostic[] {
+  const privSink: ValidationSink = { diagnostics: [], lineage: H2A_LINEAGE_ID, subject };
+  try {
+    validatePrivacyDenylist(doc, privacy === undefined ? undefined : { privacy }, privSink);
+    return Object.freeze([...privSink.diagnostics]);
+  } catch {
+    return Object.freeze([
+      metaDiag("MM_PRIVACY_DENYLIST_VIOLATION", "options.privacy", H2A_LINEAGE_ID, subject, "must not throw"),
+    ]);
+  }
+}
