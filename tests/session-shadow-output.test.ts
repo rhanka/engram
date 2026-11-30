@@ -1291,4 +1291,149 @@ describe("SJ-10: the shadow's output in the journal", () => {
       ]).toStrictEqual([false, false, false, false]);
     },
   );
+
+  it("enforces extraction adapter shadowMode, embedded receipts, and optional gate port dispatch", async () => {
+    expect(SESSION_SHADOW_MODES).toStrictEqual(["llm", "heuristic", "finetuned", "rl", "off"]);
+    expect(SESSION_SHADOW_MODES).toBe(ADAPTER_SHADOW_MODES);
+
+    const h = makeHarness();
+    const ev = await h.front.recordSessionEvent(speechEnvelope(1, "adapter checks"));
+    expect(ev.ok).toBe(true);
+    if (!ev.ok) return;
+    const evId = ev.value.eventRecordId;
+    const match = { kind: "text" as const, text: "keep adapter rule" };
+    const keepId = deriveSessionContextSelectorId(match);
+    const dropId = deriveSessionContextSelectorId({ kind: "text", text: "drop adapter rule" });
+    const slice = makeSlice([evId]);
+    const noAmendBatch = makeBatch([evId], "adapter-no-amend");
+
+    let gateCalled = 0;
+    const basePorts: SessionExtractionPorts = {
+      strategy: {
+        backendKind: "light-permanent-llm",
+        adapterId: SHADOW_MODEL,
+        extractSlice: async () => ({ ok: true, value: noAmendBatch }),
+      },
+      attemptRef: "attempt-sj10",
+      resolveTemplateVersion: async () => ({ ok: false, status: "not-found", diagnostics: [] }),
+      recordExtraction: h.front.recordExtraction,
+      applyContextAmendments: async () => {
+        gateCalled += 1;
+        return { ok: true, value: [] };
+      },
+    };
+    for (const mode of ["llm", "heuristic", "finetuned", "rl"] as const) {
+      gateCalled = 0;
+      const batch = makeBatch([evId], `mode-${mode}`);
+      const res = await runSessionExtraction(slice, {
+        ...basePorts,
+        shadowMode: mode,
+        strategy: { ...basePorts.strategy, extractSlice: async () => ({ ok: true, value: batch }) },
+      });
+      expect(res.ok, mode).toBe(true);
+      expect(gateCalled, mode).toBe(0);
+    }
+    for (const value of [null, undefined, "unknown", "", 42]) {
+      expect(
+        await runSessionExtraction(slice, { ...basePorts, shadowMode: value as never }),
+      ).toStrictEqual(captureFailure("INVALID_SCHEMA", "Invalid session extraction input."));
+      expect(
+        await runSessionExtraction(slice, { ...basePorts, applyContextAmendments: value as never }),
+      ).toStrictEqual(captureFailure("INVALID_SCHEMA", "Invalid session extraction input."));
+    }
+
+    const { applyContextAmendments: _omit, ...portsWithoutGate } = basePorts;
+    const unexpectedNoGate = await runSessionExtraction(slice, {
+      ...portsWithoutGate,
+      recordExtraction: async (batch) => {
+        const res = await h.front.recordExtraction(batch);
+        if (!res.ok) return res;
+        return { ok: true, value: { ...res.value, contextAmendmentVerdicts: [] } };
+      },
+    });
+    expect(unexpectedNoGate).toStrictEqual(
+      captureFailure("INVALID_SCHEMA", "Invalid session extraction receipt."),
+    );
+
+    const validShadowAmend: SessionContextAmendmentV1 = {
+      op: "keep",
+      by: "shadow",
+      authorModelRef: SHADOW_MODEL,
+      sourceEventRecordIds: [evId],
+      basedOnVersion: 1,
+      match,
+    };
+    const validDropAmend: SessionContextAmendmentV1 = {
+      op: "drop",
+      by: "shadow",
+      authorModelRef: SHADOW_MODEL,
+      sourceEventRecordIds: [evId],
+      basedOnVersion: 1,
+      selectorId: dropId,
+    };
+    const missingEmbedded = await runSessionExtraction(slice, {
+      ...portsWithoutGate,
+      strategy: {
+        ...basePorts.strategy,
+        extractSlice: async () => ({
+          ok: true,
+          value: makeBatch([evId], "adapter-embedded-missing", [validShadowAmend]),
+        }),
+      },
+    });
+    expect(missingEmbedded).toStrictEqual(
+      captureFailure("INVALID_SCHEMA", "Invalid session extraction receipt."),
+    );
+    const badEmbedded = await runSessionExtraction(slice, {
+      ...portsWithoutGate,
+      strategy: {
+        ...basePorts.strategy,
+        extractSlice: async () => ({
+          ok: true,
+          value: makeBatch([evId], "adapter-embedded-bad", [validShadowAmend]),
+        }),
+      },
+      recordExtraction: async (batch) => {
+        const res = await h.front.recordExtraction(batch);
+        if (!res.ok) return res;
+        return {
+          ok: true,
+          value: { ...res.value, contextAmendmentVerdicts: [{ selectorId: dropId, verdict: "accepted" }] },
+        };
+      },
+    });
+    expect(badEmbedded).toStrictEqual(
+      captureFailure("INVALID_SCHEMA", "Invalid session extraction receipt."),
+    );
+    const goodEmbedded = await runSessionExtraction(slice, {
+      ...portsWithoutGate,
+      strategy: {
+        ...basePorts.strategy,
+        extractSlice: async () => ({
+          ok: true,
+          value: makeBatch([evId], "adapter-embedded-ok", [validShadowAmend, validDropAmend]),
+        }),
+      },
+      recordExtraction: async (batch) => {
+        const res = await h.front.recordExtraction(batch);
+        if (!res.ok) return res;
+        return {
+          ok: true,
+          value: {
+            ...res.value,
+            contextAmendmentVerdicts: [
+              { selectorId: keepId, verdict: "accepted" },
+              { selectorId: dropId, verdict: "no_change" },
+            ],
+          },
+        };
+      },
+    });
+    expect(goodEmbedded.ok).toBe(true);
+    if (!goodEmbedded.ok) return;
+    expect(goodEmbedded.value.contextAmendmentVerdicts).toStrictEqual([
+      { selectorId: keepId, verdict: "accepted" },
+      { selectorId: dropId, verdict: "no_change" },
+    ]);
+  });
 });
