@@ -2856,4 +2856,60 @@ describe("four-state inputs, non-default shadowing, and standalone symmetric gua
     // Four states + C16 (custom array prototype) + C17 (blank element) on evaluateActorCapabilities
     },
   );
+
+  it("treats absent, undefined, null, and 'unknown' distinctly across actor capabilities", () => {
+    const baseActor = { instanceKey: "h2a:a1", capabilities: ["cap:a"] };
+    for (const aForm of [baseActor, { ...baseActor, declaredCapabilities: undefined, mandateRights: undefined }]) {
+      expect(evaluateActorCapabilities(aForm, undefined)).toEqual({
+        ok: true,
+        instanceKey: "h2a:a1",
+        authoritativeCapabilities: ["cap:a"],
+        declaredCapabilities: [],
+        mandateRights: [],
+        authorizationInputForDeclared: false,
+        authorized: true,
+        missingCapabilities: [],
+        blockedDeclaredOnlyCapabilities: [],
+      });
+    }
+    for (const bad of [null, "unknown"]) {
+      expect(evaluateActorCapabilities({ ...baseActor, declaredCapabilities: bad })).toEqual(
+        guardRefused(
+          "MM_SYNTAX_NON_PLAIN_OBJECT",
+          "actor.declaredCapabilities",
+          "actor.declaredCapabilities must be an array",
+        ),
+      );
+      expect(evaluateActorCapabilities({ ...baseActor, mandateRights: bad })).toEqual(
+        guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "actor.mandateRights", "actor.mandateRights must be an array"),
+      );
+      expect(evaluateActorCapabilities(baseActor, bad)).toEqual(
+        guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "requiredCapabilities", "requiredCapabilities must be an array"),
+      );
+    }
+    const customProtoArr = Object.setPrototypeOf(["cap:a"], Object.create(Array.prototype));
+    expect(evaluateActorCapabilities(baseActor, customProtoArr)).toEqual(
+      guardRefused("MM_SYNTAX_NON_PLAIN_OBJECT", "requiredCapabilities", "requiredCapabilities must be a plain array"),
+    );
+    for (const blankArr of [[""], ["   "]]) {
+      expect(evaluateActorCapabilities(baseActor, blankArr)).toEqual(
+        guardRefused(
+          "MM_SYNTAX_NON_PLAIN_OBJECT",
+          "requiredCapabilities[0]",
+          "requiredCapabilities[0] must be a non-empty string",
+        ),
+      );
+    }
+    expect(evaluateActorCapabilities(baseActor, ["unknown"])).toEqual({
+      ok: true,
+      instanceKey: "h2a:a1",
+      authoritativeCapabilities: ["cap:a"],
+      declaredCapabilities: [],
+      mandateRights: [],
+      authorizationInputForDeclared: false,
+      authorized: false,
+      missingCapabilities: ["unknown"],
+      blockedDeclaredOnlyCapabilities: [],
+    });
+  });
 });
