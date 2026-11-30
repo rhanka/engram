@@ -565,3 +565,81 @@ function expectedCommitId(input: UpsertH2aOntologyGraphInput, bundleDigest: Sha2
   };
   return `h2a_commit_${sha256HexLocal(jcs(preimage)).slice(0, 32)}`;
 }
+
+function semanticProjection(value: unknown, path: readonly string[] = []): unknown {
+  if (Array.isArray(value)) return value.map((item, idx) => semanticProjection(item, [...path, String(idx)]));
+  if (value === null || typeof value !== "object") return value;
+  const kept = Object.entries(value).filter(([k]) => {
+    const excluded = ["sourcePath", "profile_hash", "presentation", "presentation_hash"];
+    if (path.length === 0 && excluded.includes(k)) return false;
+    return !(path.length === 2 && path[0] === "node_types" && k === "visual_encoding");
+  });
+  return Object.fromEntries(kept.map(([k, v]) => [k, semanticProjection(v, [...path, k])]));
+}
+
+const digestOfTemplate = (doc: unknown): Sha256Digest => sha256(jcs(semanticProjection(doc)));
+
+function makeMandate(opts?: {
+  readonly by?: TestSigner;
+  readonly role?: string;
+  readonly rights?: readonly string[];
+  readonly mandateId?: string;
+  readonly expiresAt?: string | null;
+}) {
+  const by = opts?.by ?? PRINCIPAL_SIGNER;
+  const expiresAt = opts?.expiresAt === undefined ? EXPIRES : opts.expiresAt;
+  const unsigned: Record<string, unknown> = {
+    protocol: "sentropic.h2a",
+    version: "0.1",
+    id: `env:${opts?.mandateId ?? "m-h2a-1"}`,
+    type: "register",
+    artifactKind: "MANDATE",
+    createdAt: NOW,
+    actor: { instance: by.instance, role: opts?.role ?? "PRINCIPAL", scope: "scope:org" },
+    body: {
+      kind: "MANDATE",
+      id: opts?.mandateId ?? "m-h2a-1",
+      instance: "h2a:publisher",
+      role: "AGENTS",
+      scope: "scope:org",
+      rights: [...(opts?.rights ?? [H2A_REGISTRATION_RIGHT])],
+      ...(expiresAt === null ? {} : { expiresAt }),
+    },
+  };
+  const bytes = jcs(unsigned);
+  const sig = sign(null, Buffer.from(bytes, "utf8"), by.privateKey).toString("base64");
+  const wireEnvelope = {
+    ...unsigned,
+    signatures: [{ by: by.keyId, alg: "ed25519", value: sig }],
+  } as unknown as H2AWireMandateEnvelope;
+  return { wireEnvelope, envelopeDigest: sha256(bytes) };
+}
+
+const ARCHI_PIN = {
+  importAlias: "archi_v1",
+  lineage: "archi" as const,
+  templateId: "archi",
+  templateVersion: "1.0.0",
+  templateDigestSha256: ARCHI_V1_BOOTSTRAP_RECORD.templateDigestSha256,
+};
+
+function makeTrackTemplate(
+  templateId: "sentropic.agile-product" | "sentropic.programme-wbs",
+): MetamodelTemplateDocument {
+  const isAgile = templateId === "sentropic.agile-product";
+  const wbsType = isAgile ? "WorkPackage" : "ProgrammeWbs";
+  const itemType = isAgile ? "UserStory" : "Deliverable";
+  return {
+    metamodel_version: "engram.metamodel/v1",
+    lineage: "track",
+    id: templateId,
+    version: "1.0.0",
+    default_language: "en",
+    composed_lineage_pins: [],
+    node_types: {
+      [wbsType]: { definition: "Track WBS container.", id_prefix: "WBS" },
+      [itemType]: { definition: "Track hierarchy item.", id_prefix: "ITM" },
+      TrackDecision: { definition: "Track project decision.", id_prefix: "DEC" },
+    },
+  };
+}
