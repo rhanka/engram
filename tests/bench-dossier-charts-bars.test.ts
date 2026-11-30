@@ -173,3 +173,75 @@ describe("BD-10 tree-03: parseBarChartInput defaults and deterministic recall/ac
     expect(sortAcceptanceRecords([z0, rF]).map((r) => r.armId)).toEqual(["f", "z0"]);
   });
 });
+
+describe("BD-10 tree-04: negatives across every field, non-zero records[1] and symmetric invariants", () => {
+  it("refuses closed inputs, unknown field, non-zero comparator/count/estimator mismatches", () => {
+    const baseRes = makeBarResults([makeBarRecord({ armId: "a" }), makeBarRecord({ armId: "b" })]);
+    const baseIn = { results: baseRes, field: "office.city" };
+    expect([
+      catchBar(() => parseBarChartInput(null as never)),
+      catchBar(() => parseBarChartInput({ ...baseIn, extra: 1 } as never)),
+      catchBar(() => parseBarChartInput({ field: "office.city" } as never)),
+      catchBar(() => parseBarChartInput({ results: baseRes } as never)),
+      catchBar(() => parseBarChartInput({ ...baseIn, field: "  " })),
+      catchBar(() => parseBarChartInput({ ...baseIn, field: 123 as never })),
+      catchBar(() => parseBarChartInput({ ...baseIn, fontSize: null as never })),
+      catchBar(() => parseBarChartInput({ ...baseIn, fontSize: "unknown" as never })),
+      catchBar(() => parseBarChartInput({ ...baseIn, fontSize: 0 })),
+      catchBar(() => parseBarChartInput({ ...baseIn, fontSize: Number.POSITIVE_INFINITY })),
+      catchBar(() => parseBarChartInput({ ...baseIn, language: "de" as never })),
+      catchBar(() => parseBarChartInput({ ...baseIn, language: null as never })),
+      catchBar(() => parseBarChartInput({ ...baseIn, title: "   " })),
+      catchBar(() => parseBarChartInput({ ...baseIn, title: null as never })),
+      catchBar(() => parseBarChartInput({ ...baseIn, results: makeBarResults(
+        [makeBarRecord(), { ...makeBarRecord(), precision: "unknown" as never }],
+      ) })),
+      catchBar(() => extractBarFieldRecords(baseRes, "office.unknown")),
+      catchBar(() => extractBarFieldRecords(makeBarResults([
+        makeBarRecord({ armId: "a" }),
+        makeBarRecord({ armId: "b", isPrimaryComparator: false }),
+        makeBarRecord({ armId: "b", comparator: "alt", isPrimaryComparator: false }),
+      ]), "office.city")),
+      catchBar(() => extractBarFieldRecords(makeBarResults([
+        makeBarRecord({ armId: "a" }),
+        makeBarRecord({ armId: "b", isPrimaryComparator: true }),
+        makeBarRecord({ armId: "b", comparator: "alt", isPrimaryComparator: true }),
+      ]), "office.city")),
+      catchBar(() => extractBarFieldRecords(makeBarResults([
+        makeBarRecord({ armId: "a" }), makeBarRecord({ armId: "b", attempted: 19, accepted: 19, failed: 0 }),
+      ]), "office.city", { requireCounts: true })),
+      catchBar(() => extractBarFieldRecords(makeBarResults([
+        makeBarRecord({ armId: "a" }), makeBarRecord({ armId: "b", attempted: 20, accepted: 19, failed: 0 }),
+      ]), "office.city", { requireCounts: true })),
+      catchBar(() => extractBarFieldRecords(makeBarResults([
+        makeBarRecord({ armId: "a", attempted: 0, accepted: 0, failed: 0 }),
+      ], { goldenIds: 0 }), "office.city", { requireCounts: true })),
+    ]).toEqual([
+      ["BenchResultsValidationError", "NOT_OBJECT", "$", "NOT_OBJECT at $"],
+      ["BenchResultsValidationError", "UNKNOWN_KEY", "$.extra", "UNKNOWN_KEY at $.extra"],
+      ["BenchResultsValidationError", "MISSING_KEY", "$.results", "MISSING_KEY at $.results"],
+      ["BenchResultsValidationError", "MISSING_KEY", "$.field", "MISSING_KEY at $.field"],
+      ["SvgPrimitiveError", "EMPTY_STRING", "$.field", "EMPTY_STRING at $.field"],
+      ["SvgPrimitiveError", "EMPTY_STRING", "$.field", "EMPTY_STRING at $.field"],
+      ["SvgPrimitiveError", "BAD_NUMBER", "$.fontSize", "BAD_NUMBER at $.fontSize"],
+      ["SvgPrimitiveError", "BAD_NUMBER", "$.fontSize", "BAD_NUMBER at $.fontSize"],
+      ["SvgPrimitiveError", "NON_POSITIVE", "$.fontSize", "NON_POSITIVE at $.fontSize"],
+      ["SvgPrimitiveError", "BAD_NUMBER", "$.fontSize", "BAD_NUMBER at $.fontSize"],
+      ["SvgPrimitiveError", "BAD_ENUM", "$.language", "BAD_ENUM at $.language"],
+      ["SvgPrimitiveError", "BAD_ENUM", "$.language", "BAD_ENUM at $.language"],
+      ["SvgPrimitiveError", "EMPTY_STRING", "$.title", "EMPTY_STRING at $.title"],
+      ["SvgPrimitiveError", "EMPTY_STRING", "$.title", "EMPTY_STRING at $.title"],
+      ["BenchResultsValidationError", "WRONG_TYPE", "$.records[1].precision",
+        "WRONG_TYPE at $.records[1].precision"],
+      ["BarChartError", "UNKNOWN_FIELD", "$.field", "UNKNOWN_FIELD at $.field: office.unknown"],
+      ["BarChartError", "PRIMARY_COMPARATOR", "$.records[1].isPrimaryComparator",
+        "PRIMARY_COMPARATOR at $.records[1].isPrimaryComparator"],
+      ["BarChartError", "PRIMARY_COMPARATOR", "$.records[2].isPrimaryComparator",
+        "PRIMARY_COMPARATOR at $.records[2].isPrimaryComparator"],
+      ["BarChartError", "ATTEMPTED_MISMATCH", "$.records[1].attempted",
+        "ATTEMPTED_MISMATCH at $.records[1].attempted"],
+      ["BarChartError", "COUNT_IDENTITY", "$.records[1].accepted", "COUNT_IDENTITY at $.records[1].accepted"],
+      ["BarChartError", "COUNT_IDENTITY", "$.records[0].accepted", "COUNT_IDENTITY at $.records[0].accepted"],
+    ]);
+  });
+});
