@@ -3012,4 +3012,103 @@ describe("four-state inputs, non-default shadowing, and standalone symmetric gua
 
     },
   );
+
+  it(
+    "rejects duplicate IDs and invalid subagent and actor seed payloads",
+    async () => {
+      const { store } = await openRegistryWithTrack("sentropic.agile-product");
+      const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+      const rolesDoc = makeRolesTemplate();
+      const rolesSeed = makeRolesSeedGraph();
+      const R = H2A_ROLES_TEMPLATE_ID;
+      const runRoles = (nodes = rolesSeed.nodes, edges = rolesSeed.edges) =>
+        upsertRoleOntologyGraph(buildUpsertInput(rolesDoc, { seedGraphNodes: nodes, seedGraphEdges: edges }), opts);
+      const patchRolesNode = (id: string, patch: Record<string, unknown>) =>
+        rolesSeed.nodes.map((n) => (n.entityId === id ? { ...n, payload: { ...n.payload, ...patch } } : n));
+
+    // Kills C35-C41
+    expect(await runRoles(patchRolesNode("h2a_sub:child", { id: "no-tilde" }))).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_NODE_INVALID_IDENTIFIER",
+        "input.seedGraphNodes[3].payload.id",
+        R,
+        "input.seedGraphNodes[3].payload.id must be a valid <parent>~<leaf> id",
+      ),
+    );
+    expect(await runRoles(patchRolesNode("h2a_sub:child", { parentInstance: "h2a:wrong" }))).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_NODE_INVALID_IDENTIFIER",
+        "input.seedGraphNodes[3].payload.parentInstance",
+        R,
+        "input.seedGraphNodes[3].payload.parentInstance must match id prefix",
+      ),
+    );
+    expect(await runRoles(patchRolesNode("h2a_sub:child", { name: "wrong" }))).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_NODE_INVALID_IDENTIFIER",
+        "input.seedGraphNodes[3].payload.name",
+        R,
+        "input.seedGraphNodes[3].payload.name must match id leaf segment",
+      ),
+    );
+    expect(await runRoles(patchRolesNode("h2a_sub:child", { role: "PRINCIPAL" }))).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_DOMAIN_POLICY_INVALID",
+        "input.seedGraphNodes[3].payload.role",
+        R,
+        "input.seedGraphNodes[3].payload.role must be AGENTS",
+      ),
+    );
+    expect(await runRoles(patchRolesNode("h2a_sub:child", { capabilities: ["   "] }))).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_ATTR_INVALID_DECLARATION",
+        "input.seedGraphNodes[3].payload.capabilities",
+        R,
+        "input.seedGraphNodes[3].payload.capabilities must be string array",
+      ),
+    );
+    expect(await runRoles(patchRolesNode("h2a_inst:root", { instanceKey: "   " }))).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_ATTR_INVALID_DECLARATION",
+        "input.seedGraphNodes[2].payload.instanceKey",
+        R,
+        "input.seedGraphNodes[2].payload.instanceKey must be non-empty string",
+      ),
+    );
+    expect(await runRoles(patchRolesNode("h2a_inst:root", { capabilities: "not-array" }))).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_ATTR_INVALID_DECLARATION",
+        "input.seedGraphNodes[2].payload.capabilities",
+        R,
+        "input.seedGraphNodes[2].payload.capabilities must be string array",
+      ),
+    );
+    expect(await runRoles(patchRolesNode("h2a_inst:root", { declaredCapabilities: [""] }))).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_ATTR_INVALID_DECLARATION",
+        "input.seedGraphNodes[2].payload.declaredCapabilities",
+        R,
+        "input.seedGraphNodes[2].payload.declaredCapabilities must be strings",
+      ),
+    );
+    expect(await runRoles(patchRolesNode("h2a_inst:root", { authorizationInput: true }))).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_DOMAIN_POLICY_INVALID",
+        "input.seedGraphNodes[2].payload.authorizationInput",
+        R,
+        "input.seedGraphNodes[2].payload.authorizationInput must be false",
+      ),
+    );
+
+    },
+  );
 });
