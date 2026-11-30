@@ -934,4 +934,128 @@ describe("SJ-10: the shadow's output in the journal", () => {
       ]);
     },
   );
+
+  it("t3: a shadow late by k steps shows in annotatedThroughOrdinal", async () => {
+    const h = makeHarness();
+    const pinnedText = "Owner requirement: preserve deterministic retries";
+    await h.engine.notePinnedRequest(makeKey(), pinnedText);
+    const ev1 = await h.front.recordSessionEvent(speechEnvelope(1, "step-1", { reset: "restart" }));
+    const ev2 = await h.front.recordSessionEvent(speechEnvelope(2, "step-2"));
+    const ev3 = await h.front.recordSessionEvent(speechEnvelope(3, "step-3"));
+    const ev4 = await h.front.recordSessionEvent(speechEnvelope(4, "step-4"));
+    expect(ev1.ok && ev2.ok && ev3.ok && ev4.ok).toBe(true);
+    if (!ev1.ok || !ev2.ok || !ev3.ok || !ev4.ok) return;
+    expect(Object.hasOwn(ev1.value.contextDelivery!, "annotatedThroughOrdinal")).toBe(false);
+
+    const extLateBy3 = await h.front.recordExtraction(
+      makeBatch([ev1.value.eventRecordId, ev2.value.eventRecordId], "t3-through-2"),
+    );
+    expect(extLateBy3.ok).toBe(true);
+
+    const decisionText = "Code decision at step 5: enforce max 3 retries";
+    await h.engine.noteDecision(makeKey(), decisionText, OTHER_SESSION);
+    const ev5 = await h.front.recordSessionEvent(
+      speechEnvelope(5, "step-5", { held: ev1.value.contextDelivery!.watermark }),
+    );
+    expect(ev5.ok).toBe(true);
+    if (!ev5.ok) return;
+    expect(ev5.value.contextDelivery?.annotatedThroughOrdinal).toBe(2);
+    expect(ev5.value.contextDelivery?.items.map((item) => item.digest)).toStrictEqual([
+      sha256Text(decisionText),
+    ]);
+
+    const directLate = await h.engine.requestContext(makeKey(), { reset: "clear" });
+    expect(directLate.ok).toBe(true);
+    if (!directLate.ok) return;
+    expect(directLate.value.annotatedThroughOrdinal).toBe(2);
+    expect(directLate.value.items.map((item) => item.digest)).toStrictEqual([
+      sha256Text(pinnedText),
+      sha256Text(decisionText),
+    ]);
+
+    const extLateBy1 = await h.front.recordExtraction(
+      makeBatch([ev4.value.eventRecordId], "t3-through-4"),
+    );
+    expect(extLateBy1.ok).toBe(true);
+    const ev6 = await h.front.recordSessionEvent(
+      speechEnvelope(6, "step-6", { held: ev5.value.contextDelivery!.watermark }),
+    );
+    expect(ev6.ok).toBe(true);
+    if (!ev6.ok) return;
+    expect(ev6.value.contextDelivery?.annotatedThroughOrdinal).toBe(4);
+
+    const recomputedStep5 = await h.engine.recomputeDelivery({
+      scope: { tenantId: TENANT_ID, workspaceId: WORKSPACE_ID },
+      eventRecordId: ev5.value.eventRecordId,
+    });
+    expect(recomputedStep5.ok).toBe(true);
+    if (!recomputedStep5.ok) return;
+    expect(recomputedStep5.value.contextDelivery.annotatedThroughOrdinal).toBe(2);
+  });
+
+  it("t4: mode off makes no model call between two steps, and annotatedThroughOrdinal is absent", async () => {
+    const h = makeHarness({ shadowMode: "off" });
+    const pinnedText = "Build view cleanly with shadow off";
+    await h.engine.notePinnedRequest(makeKey(), pinnedText);
+    const ev1 = await h.front.recordSessionEvent(speechEnvelope(1, "step-1", { reset: "restart" }));
+    expect(ev1.ok).toBe(true);
+    if (!ev1.ok) return;
+    expect(Object.hasOwn(ev1.value.contextDelivery!, "annotatedThroughOrdinal")).toBe(false);
+
+    let resolveCalls = 0;
+    let modelCalls = 0;
+    let recordCalls = 0;
+    let amendCalls = 0;
+    const offResult = await runSessionExtraction(makeSlice([ev1.value.eventRecordId]), {
+      strategy: {
+        backendKind: "light-permanent-llm",
+        adapterId: SHADOW_MODEL,
+        extractSlice: async () => {
+          modelCalls += 1;
+          return { ok: true, value: makeBatch([ev1.value.eventRecordId], "t4-off") };
+        },
+      },
+      attemptRef: "attempt-sj10",
+      resolveTemplateVersion: async () => {
+        resolveCalls += 1;
+        return { ok: false, status: "not-found", diagnostics: [] };
+      },
+      recordExtraction: async (batch) => {
+        recordCalls += 1;
+        return h.front.recordExtraction(batch);
+      },
+      shadowMode: "off",
+      applyContextAmendments: async () => {
+        amendCalls += 1;
+        return { ok: true, value: [] };
+      },
+    });
+    expect(offResult).toStrictEqual(
+      captureFailure("CAPABILITY_UNAVAILABLE", "Shadow annotation mode is off."),
+    );
+    expect([resolveCalls, modelCalls, recordCalls, amendCalls]).toStrictEqual([0, 0, 0, 0]);
+    expect(Object.isFrozen(offResult)).toBe(true);
+
+    h.engine.noteShadowAnnotated(
+      {
+        tenantId: TENANT_ID,
+        workspaceId: WORKSPACE_ID,
+        derivedWorktreeId: WORKTREE_ID,
+        sessionId: SESSION_ID,
+      },
+      1,
+      ev1.value.cursor,
+    );
+    const ev2 = await h.front.recordSessionEvent(
+      speechEnvelope(2, "step-2", { held: ev1.value.contextDelivery!.watermark }),
+    );
+    expect(ev2.ok).toBe(true);
+    if (!ev2.ok) return;
+    expect(Object.hasOwn(ev2.value.contextDelivery!, "annotatedThroughOrdinal")).toBe(false);
+    const direct = await h.engine.requestContext(makeKey(), { reset: "clear" });
+    expect(direct.ok).toBe(true);
+    if (!direct.ok) return;
+    expect(Object.hasOwn(direct.value, "annotatedThroughOrdinal")).toBe(false);
+    expect(direct.value.items.map((item) => item.digest)).toStrictEqual([sha256Text(pinnedText)]);
+  });
 });
