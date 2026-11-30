@@ -2203,4 +2203,89 @@ describe("symmetric guards, injected clock, crypto, and D7 privacy", () => {
     }
     },
   );
+
+  it(
+    "refuses roles file projections and enforces injected clock expiry with astral-safe templates",
+    async () => {
+      const { store } = await openRegistryWithTrack("sentropic.agile-product");
+      let clockIso = NOW;
+      const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => clockIso } };
+      const rolesDoc = makeRolesTemplate();
+      const baseIn = buildUpsertInput(rolesDoc);
+      const R = H2A_ROLES_TEMPLATE_ID;
+    const rolesWithProj = makeRolesTemplate({
+      file_projections: {
+        bad: {
+          kind: "h2a-harness-overlay", root_dir: ".h2a", relative_path_template: ".h2a/o.json",
+          format: "json", include_node_types: ["H2aStandardRole"], order_by: ["entity_id"], projected_fields: ["x"],
+        },
+      },
+    });
+    expect(await upsertRoleOntologyGraph(buildUpsertInput(rolesWithProj), opts)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_FILE_SHAPE_LINEAGE_FORBIDDEN",
+        "file_projections",
+        R,
+        "file_projections must be omitted",
+      ),
+    );
+
+    // Multi-byte UTF-8 > 8 MiB refused even when UTF-16 length <= 8 MiB (kills C23)
+    expect(await upsertRoleOntologyGraph({ ...baseIn, rawTemplateUtf8: "€".repeat(2_800_000) }, opts)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_PARSE_ERROR",
+        "input.rawTemplateUtf8",
+        "input",
+        "input.rawTemplateUtf8 must be non-empty UTF-8 text",
+      ),
+    );
+
+    // Valid astral UTF-16 surrogate pair in rawTemplateUtf8 accepted (kills C09)
+    const astralDoc = makeRolesTemplate({
+      node_types: {
+        ...(rolesDoc.node_types as Record<string, unknown>),
+        H2aScope: { definition: "Scope \uD83D\uDE80 ok", id_prefix: "h2a_scope" },
+      },
+    });
+    const astralIn = buildUpsertInput(astralDoc);
+    const astralRes = await upsertRoleOntologyGraph(astralIn, opts);
+    expect(astralRes.status).toBe("accepted");
+    if (astralRes.status === "accepted") {
+      expect(astralRes.graphCommitId).toBe(expectedCommitId(astralIn, astralRes.bundleDigest));
+    }
+
+    // Injected clock expiry boundary
+    const { store: expStore } = await openRegistryWithTrack("sentropic.agile-product");
+    const expOpts = { registry: expStore, trustRoot: TRUST_ROOT, clock: { now: () => clockIso } };
+    const expMsg = "request.wireEnvelope.body.expiresAt must be later than the instant the clock reads";
+    for (const badExp of [NOW, MINUS_1MS]) {
+      expect(await upsertRoleOntologyGraph(buildUpsertInput(rolesDoc, { expiresAt: badExp }), expOpts)).toEqual(
+        refused(
+          "refused-unauthorized",
+          "MM_AUTH_MANDATE_MISSING_OR_INVALID",
+          "input.writerMandate.body.expiresAt",
+          R,
+          expMsg,
+        ),
+      );
+    }
+    const expPlus1 = buildUpsertInput(rolesDoc, { expiresAt: PLUS_1MS });
+    const okExp = await upsertRoleOntologyGraph(expPlus1, expOpts);
+    expect(okExp.status).toBe("accepted");
+    if (okExp.status === "accepted") {
+      expect(okExp.graphCommitId).toBe(expectedCommitId(expPlus1, okExp.bundleDigest));
+    }
+    clockIso = PLUS_1MS;
+    expect(await upsertRoleOntologyGraph(expPlus1, expOpts)).toEqual(
+      refused(
+        "refused-unauthorized",
+        "MM_AUTH_MANDATE_MISSING_OR_INVALID",
+        "input.writerMandate.body.expiresAt",
+        R,
+        expMsg,
+      ),
+    );
+  });
 });
