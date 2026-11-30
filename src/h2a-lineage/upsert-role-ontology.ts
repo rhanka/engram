@@ -967,3 +967,110 @@ function validateSubagentSeedNodes(
     subagentParentById.set(node.entityId, parsed.parentInstance);
   }
 }
+
+type AdmittedSeedGraph = Admitted<
+  "seed-graph",
+  { readonly nodeCount: number; readonly edgeCount: number; readonly seedDigest: string }
+>;
+
+function assertAcyclicEdges(
+  edges: readonly H2aSeedGraphEdge[],
+  relId: string,
+  shape: "dag" | "tree",
+  parentRole: "source" | "target",
+): void {
+  const adj = new Map<string, string[]>();
+  const parentCount = new Map<string, number>();
+  for (const edge of edges) {
+    if (edge.relationTypeId !== relId) continue;
+    const from = parentRole === "source" ? edge.sourceEntityId : edge.targetEntityId;
+    const to = parentRole === "source" ? edge.targetEntityId : edge.sourceEntityId;
+    if (from === to) {
+      refuse<MetamodelDiagnosticCode>("MM_REL_INVALID_HIERARCHY", "input.seedGraphEdges", `be acyclic on ${relId}`);
+    }
+    const list = adj.get(from) ?? [];
+    list.push(to);
+    adj.set(from, list);
+    if (shape === "tree") {
+      const next = (parentCount.get(to) ?? 0) + 1;
+      if (next > 1) {
+        refuse<MetamodelDiagnosticCode>("MM_REL_INVALID_HIERARCHY", "input.seedGraphEdges", `be a tree on ${relId}`);
+      }
+      parentCount.set(to, next);
+    }
+  }
+  const color = new Map<string, number>();
+  for (const start of adj.keys()) {
+    if ((color.get(start) ?? 0) !== 0) continue;
+    const stack: Array<{ readonly id: string; idx: number }> = [{ id: start, idx: 0 }];
+    color.set(start, 1);
+    while (stack.length > 0) {
+      const top = stack[stack.length - 1]!;
+      const nexts = adj.get(top.id) ?? [];
+      if (top.idx >= nexts.length) {
+        color.set(top.id, 2);
+        stack.pop();
+        continue;
+      }
+      const nb = nexts[top.idx++]!;
+      const c = color.get(nb) ?? 0;
+      if (c === 1) {
+        refuse<MetamodelDiagnosticCode>("MM_REL_INVALID_HIERARCHY", "input.seedGraphEdges", `be acyclic on ${relId}`);
+      }
+      if (c === 0) {
+        color.set(nb, 1);
+        stack.push({ id: nb, idx: 0 });
+      }
+    }
+  }
+}
+
+const RFC3339_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|([+-])(\d{2}):(\d{2}))$/;
+
+function isValidRfc3339Timestamp(value: string): boolean {
+  const m = RFC3339_RE.exec(value);
+  if (m === null) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const hour = Number(m[4]);
+  const min = Number(m[5]);
+  const sec = Number(m[6]);
+  if (month < 1 || month > 12 || hour > 23 || min > 59 || sec > 59) return false;
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return false;
+  if (m[7] !== undefined && (Number(m[8]) > 23 || Number(m[9]) > 59)) return false;
+  return !Number.isNaN(Date.parse(value));
+}
+
+function hasValidIdPrefix(entityId: string, rawPrefix: unknown): boolean {
+  if (typeof rawPrefix !== "string" || rawPrefix.length === 0) return true;
+  const expected = `${rawPrefix}:`;
+  return entityId.startsWith(expected) && entityId.slice(expected.length).trim().length > 0;
+}
+
+const isValidExternalTargetId = (entityId: string, extType: string): boolean =>
+  extType.includes(":") &&
+  entityId.startsWith(`${extType}:`) &&
+  entityId.slice(extType.length + 1).trim().length > 0;
+
+interface AttrValidationCtx {
+  readonly nodeById: ReadonlyMap<string, H2aSeedGraphNode>;
+  readonly docNodes: Readonly<Record<string, unknown>>;
+  readonly instKeySet: ReadonlySet<string>;
+  readonly nodeTypeId: string | null;
+  readonly allowParentInstanceRef: boolean;
+}
+
+function isValidRefTarget(val: string, targets: readonly string[], ctx: AttrValidationCtx): boolean {
+  const localNode = ctx.nodeById.get(val);
+  if (localNode !== undefined) return targets.includes(localNode.entityTypeId);
+  if (targets.some((t) => isValidExternalTargetId(val, t))) return true;
+  if (ctx.allowParentInstanceRef && targets.includes("H2aActorInstance") && ctx.instKeySet.has(val)) return true;
+  return targets.some((t) => {
+    if (t.includes(":")) return false;
+    const decl = Object.hasOwn(ctx.docNodes, t) ? ctx.docNodes[t] : undefined;
+    return isRecord(decl) && typeof decl.id_prefix === "string" && decl.id_prefix.length > 0 &&
+      hasValidIdPrefix(val, decl.id_prefix);
+  });
+}
