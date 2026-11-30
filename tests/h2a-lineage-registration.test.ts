@@ -990,3 +990,100 @@ function makeRolesSeedGraph(): {
     ],
   };
 }
+
+async function makeStrictSeedCase() {
+  const { store } = await openRegistryWithTrack("sentropic.agile-product");
+  const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+  const R = H2A_ROLES_TEMPLATE_ID;
+  const strictDoc = makeRolesTemplate({
+    node_types: {
+      H2aStandardRole: {
+        definition: "Standard h2a role.",
+        id_prefix: "h2a_role",
+        attributes: {
+          roleCode: { kind: "enum", values: ["PRINCIPAL", "EXECUTIF", "AGENTS"], required: true },
+          canSignMandateArtifact: { kind: "boolean", required: true },
+          label: { kind: "string", minLength: 2, maxLength: 10, pattern: "^[A-Z]+$" },
+          weight: { kind: "number", min: 0.5, max: 10.5 },
+          rank: { kind: "integer", min: 1, max: 6 },
+          createdAt: { kind: "timestamp" },
+          specDigest: { kind: "digest" },
+          tags: { kind: "collection", minItems: 1, maxItems: 2, item: { kind: "string", minLength: 1 } },
+          meta: { kind: "record", attributes: { owner: { kind: "string", required: true } } },
+        },
+      },
+      H2aActorInstance: {
+        definition: "Actor instance.",
+        id_prefix: "h2a_inst",
+        attributes: {
+          instanceKey: { kind: "string", required: true },
+          capabilities: { kind: "collection", item: { kind: "string" }, required: true },
+          primaryRoleRef: { kind: "ref", targetTypes: ["H2aStandardRole"] },
+          archiRef: { kind: "ref", targetTypes: ["archi_v1:actor"] },
+        },
+      },
+      H2aScope: { definition: "Scope node.", id_prefix: "h2a_scope" },
+    },
+    relation_types: {
+      holdsStandardRole: {
+        source_types: ["H2aActorInstance"],
+        target_types: ["H2aStandardRole"],
+        cardinality: { out: { min: 1, max: 1 }, in: { min: 1, max: 2 } },
+        attributes: {
+          grantReason: { kind: "string", required: true },
+          priority: { kind: "integer", min: 1, max: 5 },
+        },
+      },
+      actsAsArchiActor: {
+        source_types: ["H2aActorInstance"],
+        target_types: ["archi_v1:actor"],
+        cardinality: { out: { min: 0, max: "many" }, in: { min: 0, max: 1 } },
+      },
+    },
+  });
+  const validNodes: H2aSeedGraphNode[] = [
+    {
+      entityId: "h2a_role:AGENTS",
+      entityTypeId: "H2aStandardRole",
+      payload: {
+        roleCode: "AGENTS",
+        canSignMandateArtifact: false,
+        label: "AGENT",
+        weight: 2.5,
+        rank: 4,
+        createdAt: "2025-05-15T10:00:00Z",
+        specDigest: SKILL_DIGEST,
+        tags: ["core"],
+        meta: { owner: "h2a" },
+      },
+    },
+    {
+      entityId: "h2a_inst:a1",
+      entityTypeId: "H2aActorInstance",
+      payload: {
+        instanceKey: "h2a:a1",
+        capabilities: ["repo:read"],
+        primaryRoleRef: "h2a_role:AGENTS",
+        archiRef: "archi_v1:actor:eng",
+      },
+    },
+  ];
+  const validEdges: H2aSeedGraphEdge[] = [
+    {
+      edgeId: "e:r1",
+      relationTypeId: "holdsStandardRole",
+      sourceEntityId: "h2a_inst:a1",
+      targetEntityId: "h2a_role:AGENTS",
+      attributes: { grantReason: "org-ratified", priority: 2 },
+    },
+    {
+      edgeId: "e:arch1",
+      relationTypeId: "actsAsArchiActor",
+      sourceEntityId: "h2a_inst:a1",
+      targetEntityId: "archi_v1:actor:eng",
+    },
+  ];
+  const runStrict = (nodes: readonly H2aSeedGraphNode[], edges: readonly H2aSeedGraphEdge[]) =>
+    upsertRoleOntologyGraph(buildUpsertInput(strictDoc, { seedGraphNodes: nodes, seedGraphEdges: edges }), opts);
+  return { opts, R, strictDoc, validNodes, validEdges, runStrict };
+}
