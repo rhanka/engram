@@ -459,4 +459,109 @@ describe("h2a lineage contracts and authority matrix", () => {
       archiRefused("archi.nodeTypeIds", "archi@1 must keep its exact 11 entity kinds unchanged"),
     );
   });
+
+  it("proves branded internals at compile time via @ts-expect-error negative control", () => {
+    const targetPath = fileURLToPath(new URL("../src/h2a-lineage/upsert-role-ontology.ts", import.meta.url));
+    const tsconfigPath = fileURLToPath(new URL("../tsconfig.json", import.meta.url));
+    const source = readFileSync(targetPath, "utf8");
+    const proofStart = source.indexOf("function brandsAreRequired(");
+    expect(proofStart).toBeGreaterThan(0);
+    const lines = source.split("\n");
+    const expectedErrorLines: number[] = [];
+    for (let i = 0; i < lines.length; i += 1) {
+      if (lines[i]!.includes("// @ts-expect-error")) expectedErrorLines.push(i + 2);
+    }
+    expect(expectedErrorLines.length).toBe(18);
+    const cfg = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
+    const parsed = ts.parseJsonConfigFileContent(cfg.config, ts.sys, dirname(tsconfigPath));
+    const compile = (overrideText?: string) => {
+      const options: ts.CompilerOptions = { ...parsed.options, types: ["node"], noEmit: true };
+      const host = ts.createCompilerHost(options);
+      if (overrideText !== undefined) {
+        const orig = host.getSourceFile.bind(host);
+        host.getSourceFile = (fileName, lang, onErr, create) =>
+          fileName === targetPath
+            ? ts.createSourceFile(fileName, overrideText, lang, true)
+            : orig(fileName, lang, onErr, create);
+      }
+      const prog = ts.createProgram([targetPath], options, host);
+      return ts
+        .getPreEmitDiagnostics(prog, prog.getSourceFile(targetPath))
+        .filter((d) => d.file?.fileName === targetPath);
+    };
+    expect(compile()).toEqual([]);
+    const stripped =
+      source.slice(0, proofStart) +
+      source.slice(proofStart).replace(/^\s*\/\/ @ts-expect-error.*$/gm, "  // stripped");
+    const strippedDiags = compile(stripped);
+    const actualErrorLines = strippedDiags
+      .map((d) => (d.file && d.start !== undefined ? d.file.getLineAndCharacterOfPosition(d.start).line + 1 : -1))
+      .sort((a, b) => a - b);
+    expect(actualErrorLines).toEqual(expectedErrorLines);
+    expect(strippedDiags.every((d) => d.code === 2322 || d.code === 2345)).toBe(true);
+  });
 });
+
+interface TestSigner {
+  readonly keyId: string;
+  readonly instance: string;
+  readonly privateKey: KeyObject;
+  readonly publicKeyPem: string;
+}
+
+function deterministicSigner(keyId: string, instance: string, seedByteHex: string): TestSigner {
+  const der = Buffer.from(PKCS8_ED25519_PREFIX + seedByteHex.repeat(32), "hex");
+  const privateKey = createPrivateKey({ key: der, format: "der", type: "pkcs8" });
+  const publicKeyPem = createPublicKey(privateKey).export({ type: "spki", format: "pem" }).toString();
+  return { keyId, instance, privateKey, publicKeyPem };
+}
+
+const PRINCIPAL_SIGNER = deterministicSigner("key:principal", "h2a:principal", "11");
+const EXECUTIF_SIGNER = deterministicSigner("key:executif", "h2a:executif", "22");
+const CONDUCTOR_SIGNER = deterministicSigner("key:conductor", "h2a:conductor", "33");
+const AGENTS_SIGNER = deterministicSigner("key:agents", "h2a:agents", "44");
+const CONTROL_SIGNER = deterministicSigner("key:control", "h2a:control", "55");
+const MANDATAIRE_SIGNER = deterministicSigner("key:mandataire", "h2a:mandataire", "66");
+const REVOKED_SIGNER = deterministicSigner("key:revoked", "h2a:principal", "77");
+const WRONG_INST_SIGNER = deterministicSigner("key:wrong-inst", "h2a:principal", "88");
+const STRANGER_SIGNER = deterministicSigner("key:stranger", "h2a:principal", "99");
+
+const TRUST_ROOT = {
+  resolvePublicKey: (keyId: string) => {
+    const table: Record<string, { publicKeyPem: string; revoked?: boolean; instance?: string }> = {
+      [PRINCIPAL_SIGNER.keyId]: { publicKeyPem: PRINCIPAL_SIGNER.publicKeyPem, instance: PRINCIPAL_SIGNER.instance },
+      [EXECUTIF_SIGNER.keyId]: { publicKeyPem: EXECUTIF_SIGNER.publicKeyPem, instance: EXECUTIF_SIGNER.instance },
+      [CONDUCTOR_SIGNER.keyId]: { publicKeyPem: CONDUCTOR_SIGNER.publicKeyPem, instance: CONDUCTOR_SIGNER.instance },
+      [AGENTS_SIGNER.keyId]: { publicKeyPem: AGENTS_SIGNER.publicKeyPem, instance: AGENTS_SIGNER.instance },
+      [CONTROL_SIGNER.keyId]: { publicKeyPem: CONTROL_SIGNER.publicKeyPem, instance: CONTROL_SIGNER.instance },
+      [MANDATAIRE_SIGNER.keyId]: { publicKeyPem: MANDATAIRE_SIGNER.publicKeyPem, instance: MANDATAIRE_SIGNER.instance },
+      [REVOKED_SIGNER.keyId]: { publicKeyPem: REVOKED_SIGNER.publicKeyPem, revoked: true },
+      [WRONG_INST_SIGNER.keyId]: { publicKeyPem: WRONG_INST_SIGNER.publicKeyPem, instance: "h2a:other" },
+    };
+    return Object.hasOwn(table, keyId) ? table[keyId]! : null;
+  },
+};
+
+function jcs(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(jcs).join(",")}]`;
+  const entries = Object.entries(value).filter(([, v]) => v !== undefined);
+  entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${jcs(v)}`).join(",")}}`;
+}
+
+const sha256HexLocal = (bytes: string): string => createHash("sha256").update(bytes, "utf8").digest("hex");
+const sha256 = (bytes: string): Sha256Digest => `sha256:${sha256HexLocal(bytes)}`;
+
+function expectedCommitId(input: UpsertH2aOntologyGraphInput, bundleDigest: Sha256Digest): string {
+  const seedDigest = sha256HexLocal(
+    jcs({ seedGraphNodes: input.seedGraphNodes ?? [], seedGraphEdges: input.seedGraphEdges ?? [] }),
+  );
+  const preimage = {
+    originTxId: input.originTxId,
+    templateEnvelope: input.templateEnvelope,
+    bundleDigest,
+    seedDigest,
+  };
+  return `h2a_commit_${sha256HexLocal(jcs(preimage)).slice(0, 32)}`;
+}
