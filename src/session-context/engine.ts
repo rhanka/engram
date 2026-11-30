@@ -503,6 +503,52 @@ export function createSessionContextEngineV1(options: {
   const keyOf = (key: SessionContextEngineKeyV1): string => canonicalizeJcs({ tenantId: key.tenantId, workspaceId: key.workspaceId, worktreeId: key.derivedWorktreeId, ...(key.roleRef === undefined ? { kind: "session", sessionId: key.sessionId } : { kind: "role", roleRef: key.roleRef }) });
   const latest = (keyString: string): SessionContextQueryV1 | undefined => { const vs = queries.get(keyString); return vs === undefined || vs.length === 0 ? undefined : vs[vs.length - 1]!; };
   const versionsOf = (queryId: string): SessionContextQueryV1[] => { for (const vs of queries.values()) if (vs[0]?.queryId === queryId) return vs; return []; };
+  const resolveEventScope = (
+    record: {
+      readonly scope: SessionFrontScopeV1;
+      readonly sessionRef?: string;
+      readonly contextRecord?: SessionFrontContextRecordV1;
+    },
+    callerKey: SessionContextEngineKeyV1,
+  ): SessionContextRightsScopeV1 => {
+    const queryFromRecord =
+      record.contextRecord !== undefined
+        ? versionsOf(record.contextRecord.answeredWatermark.queryId)[0]
+        : undefined;
+    const sessionKeyString =
+      record.sessionRef !== undefined ? keyOfSession.get(record.sessionRef) : undefined;
+    const queryFromSession =
+      sessionKeyString !== undefined ? latest(sessionKeyString) : undefined;
+    const ownerQuery = queryFromRecord ?? queryFromSession;
+    if (
+      ownerQuery !== undefined &&
+      ownerQuery.tenantId === record.scope.tenantId &&
+      ownerQuery.workspaceId === record.scope.workspaceId
+    ) {
+      return {
+        tenantId: record.scope.tenantId,
+        workspaceId: record.scope.workspaceId,
+        derivedWorktreeId: ownerQuery.derivedWorktreeId,
+        ...(ownerQuery.roleRef === undefined ? {} : { roleRef: ownerQuery.roleRef }),
+        ...(record.sessionRef === undefined ? {} : { sessionPseudoId: record.sessionRef }),
+      };
+    }
+    if (record.sessionRef !== undefined && record.sessionRef === callerKey.sessionId) {
+      return {
+        tenantId: record.scope.tenantId,
+        workspaceId: record.scope.workspaceId,
+        derivedWorktreeId: callerKey.derivedWorktreeId,
+        ...(callerKey.roleRef === undefined ? {} : { roleRef: callerKey.roleRef }),
+        sessionPseudoId: record.sessionRef,
+      };
+    }
+    return {
+      tenantId: record.scope.tenantId,
+      workspaceId: record.scope.workspaceId,
+      derivedWorktreeId: callerKey.derivedWorktreeId,
+      ...(record.sessionRef === undefined ? {} : { sessionPseudoId: record.sessionRef }),
+    };
+  };
   const disagreedRefsAt = (keyString: string, at: Cursor): ReadonlySet<string> => {
     const atBig = BigInt(at);
     const bySubject = new Map<
