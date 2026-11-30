@@ -2912,4 +2912,104 @@ describe("four-state inputs, non-default shadowing, and standalone symmetric gua
       blockedDeclaredOnlyCapabilities: [],
     });
   });
+
+  it("reverses seed edge order and binds subagents only to AGENTS parents", async () => {
+    const { store, trackDigest } = await openRegistryWithTrack("sentropic.agile-product");
+    const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+    const rolesDoc = makeRolesTemplate();
+    const rolesSeed = makeRolesSeedGraph();
+    const R = H2A_ROLES_TEMPLATE_ID;
+    const H = H2A_HARNESS_TEMPLATE_ID;
+    const runRoles = (nodes = rolesSeed.nodes, edges = rolesSeed.edges) =>
+      upsertRoleOntologyGraph(buildUpsertInput(rolesDoc, { seedGraphNodes: nodes, seedGraphEdges: edges }), opts);
+
+    // Reversed edge order (boundToParentAgent before holdsStandardRole) succeeds
+    const revIn = buildUpsertInput(rolesDoc, {
+      seedGraphNodes: rolesSeed.nodes,
+      seedGraphEdges: [...rolesSeed.edges].reverse(),
+    });
+    const revOk = await upsertRoleOntologyGraph(revIn, opts);
+    expect(revOk.status).toBe("accepted");
+    if (revOk.status === "accepted") {
+      expect(revOk.graphCommitId).toBe(expectedCommitId(revIn, revOk.bundleDigest));
+    }
+
+    // Blocker 1b: boundToParentAgent targeting non-AGENTS, dual-role, or unassigned H2aActorInstance is refused
+    const parentAgentsMsg = "must bind only to a parent actor holding AGENTS role";
+    const prinParentEdges = rolesSeed.edges.map((e) =>
+      e.edgeId === "e:root-role" ? { ...e, targetEntityId: "h2a_role:PRINCIPAL" } : e,
+    );
+    expect(await runRoles(rolesSeed.nodes, prinParentEdges)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_DOMAIN_POLICY_INVALID",
+        "input.seedGraphEdges[2].targetEntityId",
+        R,
+        `input.seedGraphEdges[2].targetEntityId ${parentAgentsMsg}`,
+      ),
+    );
+    const dualRoleEdges: H2aSeedGraphEdge[] = [
+      ...rolesSeed.edges,
+      {
+        edgeId: "e:root-prin",
+        relationTypeId: "holdsStandardRole",
+        sourceEntityId: "h2a_inst:root",
+        targetEntityId: "h2a_role:PRINCIPAL",
+      },
+    ];
+    expect(await runRoles(rolesSeed.nodes, dualRoleEdges)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_DOMAIN_POLICY_INVALID",
+        "input.seedGraphEdges[2].targetEntityId",
+        R,
+        `input.seedGraphEdges[2].targetEntityId ${parentAgentsMsg}`,
+      ),
+    );
+    const unassignedParentEdges = rolesSeed.edges.filter((e) => e.edgeId !== "e:root-role");
+    expect(await runRoles(rolesSeed.nodes, unassignedParentEdges)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_DOMAIN_POLICY_INVALID",
+        "input.seedGraphEdges[1].targetEntityId",
+        R,
+        `input.seedGraphEdges[1].targetEntityId ${parentAgentsMsg}`,
+      ),
+    );
+
+    // Kills C24 & C25: duplicate entityId & duplicate edgeId
+    expect(await runRoles([rolesSeed.nodes[0]!, rolesSeed.nodes[0]!], [])).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "input.seedGraphNodes[1]",
+        "input",
+        "input.seedGraphNodes[1] must not repeat an entry of input.seedGraphNodes",
+      ),
+    );
+    expect(await runRoles(rolesSeed.nodes, [rolesSeed.edges[0]!, rolesSeed.edges[0]!])).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "input.seedGraphEdges[1]",
+        "input",
+        "input.seedGraphEdges[1] must not repeat an entry of input.seedGraphEdges",
+      ),
+    );
+
+    const reversedBadSub = [...rolesSeed.nodes].reverse().map((n) =>
+      n.entityId === "h2a_sub:grand" ? { ...n, payload: { ...n.payload, capabilities: ["mandate:sign"] } } : n,
+    );
+    expect(await runRoles(reversedBadSub)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_DOMAIN_POLICY_INVALID",
+        "input.seedGraphNodes[2].payload.capabilities[0]",
+        R,
+        "input.seedGraphNodes[2].payload.capabilities[0] must be within parent authoritative capabilities",
+      ),
+    );
+
+    },
+  );
 });
