@@ -178,3 +178,140 @@ export interface H2aGuardDiagnostic {
   readonly path: string;
   readonly message: string;
 }
+
+export type H2aCanonicalTemplateId = (typeof H2A_CANONICAL_TEMPLATE_IDS)[number];
+export type SignedH2AMandateWireEnvelope = H2AWireMandateEnvelope;
+export type H2aTemplateEnvelopeRef = OntologyTemplateEnvelopeRef & { readonly lineage: "h2a" };
+export type H2aCompositionPinInput = OntologyTemplateEnvelopeRef & { readonly importAlias?: string };
+
+export interface H2aSeedGraphNode {
+  readonly entityId: string;
+  readonly entityTypeId: string;
+  readonly payload: Readonly<Record<string, unknown>>;
+}
+
+export interface H2aSeedGraphEdge {
+  readonly edgeId: string;
+  readonly relationTypeId: string;
+  readonly sourceEntityId: string;
+  readonly targetEntityId: string;
+  readonly attributes?: Readonly<Record<string, unknown>>;
+}
+
+export interface UpsertH2aOntologyGraphInput {
+  readonly writerMandateId: string;
+  readonly writerMandate: SignedH2AMandateWireEnvelope;
+  readonly callerProvider: string;
+  readonly metamodelVersion: "engram.metamodel/v1";
+  readonly templateEnvelope: H2aTemplateEnvelopeRef;
+  readonly composedLineagePins: readonly H2aCompositionPinInput[];
+  readonly rawTemplateUtf8: string;
+  readonly provenance: LineageRegistryProvenance;
+  readonly originTxId: string;
+  readonly envelopeDigest?: Sha256Digest;
+  readonly seedGraphNodes?: readonly H2aSeedGraphNode[];
+  readonly seedGraphEdges?: readonly H2aSeedGraphEdge[];
+}
+
+export interface UpsertH2aOntologyGraphOptions {
+  readonly registry: LineageRegistryStore;
+  readonly trustRoot: H2AMandateTrustRootPort;
+  readonly clock: LineageRegistryClock;
+  readonly privacy?: MetamodelPrivacyContext;
+}
+
+export type UpsertH2aOntologyGraphResult =
+  | {
+      readonly status: "accepted";
+      readonly graphCommitId: string;
+      readonly templateEnvelope: H2aTemplateEnvelopeRef;
+      readonly rawSha256: Sha256Digest;
+      readonly templateDigestSha256: Sha256Digest;
+      readonly presentationDigest: Sha256Digest;
+      readonly pinsDigest: Sha256Digest;
+      readonly bundleDigest: Sha256Digest;
+      readonly idempotent: boolean;
+      readonly validatedSeedNodeCount: number;
+      readonly validatedSeedEdgeCount: number;
+      readonly warnings: readonly MetamodelDiagnostic[];
+    }
+  | {
+      readonly status: "refused-metamodel-invalid" | "refused-unauthorized";
+      readonly diagnostics: readonly MetamodelDiagnostic[];
+    };
+
+export type ParseSubagentAddressResult =
+  | {
+      readonly ok: true;
+      readonly id: string;
+      readonly parentInstance: string;
+      readonly name: string;
+      readonly inheritedRole: "AGENTS";
+    }
+  | { readonly ok: false; readonly diagnostics: readonly H2aGuardDiagnostic[] };
+
+export interface H2aSubagentBindingInput {
+  readonly id: string;
+  readonly parentInstance: string;
+  readonly name: string;
+  readonly capabilities?: readonly string[];
+  readonly scopes?: readonly string[];
+  readonly requestedRole?: H2ARole;
+  readonly createdAt: string;
+}
+
+export interface H2aParentActorInput {
+  readonly instanceKey: string;
+  readonly role: H2ARole;
+  readonly capabilities: readonly string[];
+  readonly declaredCapabilities?: readonly string[];
+  readonly scopes?: readonly string[];
+}
+
+export type ResolveSubagentRoleResult =
+  | {
+      readonly ok: true;
+      readonly id: string;
+      readonly parentInstance: string;
+      readonly name: string;
+      readonly effectiveRole: "AGENTS";
+      readonly effectiveCapabilities: readonly string[];
+      readonly effectiveScopes: readonly string[];
+      readonly ignoredDeclaredCapabilities: readonly string[];
+    }
+  | { readonly ok: false; readonly diagnostics: readonly H2aGuardDiagnostic[] };
+
+export interface H2aActorCapabilityInput {
+  readonly instanceKey: string;
+  readonly capabilities: readonly string[];
+  readonly declaredCapabilities?: readonly string[];
+  readonly mandateRights?: readonly string[];
+}
+
+export type EvaluateActorCapabilitiesResult =
+  | {
+      readonly ok: true;
+      readonly instanceKey: string;
+      readonly authoritativeCapabilities: readonly string[];
+      readonly declaredCapabilities: readonly string[];
+      readonly mandateRights: readonly string[];
+      readonly authorizationInputForDeclared: false;
+      readonly authorized: boolean;
+      readonly missingCapabilities: readonly string[];
+      readonly blockedDeclaredOnlyCapabilities: readonly string[];
+    }
+  | { readonly ok: false; readonly diagnostics: readonly H2aGuardDiagnostic[] };
+
+export type VerifyArchiV1Result =
+  | {
+      readonly ok: true;
+      readonly status: "byte-identical";
+      readonly templateDigestSha256: Sha256Digest;
+      readonly rawSha256: Sha256Digest;
+      readonly byteLength: number;
+    }
+  | {
+      readonly ok: false;
+      readonly status: "refused-integrity-mismatch";
+      readonly diagnostics: readonly MetamodelDiagnostic[];
+    };
