@@ -20,6 +20,8 @@ import {
 import { collectRecallLegendItems } from "../src/bench-dossier/charts-bars-swatches.js";
 import { collectAcceptanceLegendItems } from "../src/bench-dossier/charts-bars-acc-legend.js";
 import { buildRecallPlotScene, resolveRecallWhisker } from "../src/bench-dossier/charts-bars-recall-scene.js";
+import { renderRecallSortedChart } from "../src/bench-dossier/charts-bars-recall.js";
+import { SVG_THEME_CSS } from "../src/bench-dossier/svg-primitives.js";
 import type { PlottedAcceptanceArm, PlottedRecallBarArm } from "../src/bench-dossier/charts-bars-types.js";
 
 function catchBar(fn: () => unknown): readonly [string, string, string, string] {
@@ -783,5 +785,69 @@ describe("BD-10 tree-13: conditional recall whiskers and buildRecallPlotScene", 
       ["u-nil"],
       2,
     ]);
+  });
+});
+
+describe("BD-10 tree-14: renderRecallSortedChart orchestrator empty-field exact SVG and result", () => {
+  it("renders empty-field Chart 3 SVG byte-for-byte with complete RecallSortedChartResult", () => {
+    const emptyRes = makeBarResults([], {
+      partition: "sealed", primaryEstimator: "unweighted",
+      fieldLabels: { "office.city": { en: "office municipality", fr: "municipalité" } },
+    });
+    const out = renderRecallSortedChart({ results: emptyRes, field: "office.city" });
+    const EXP_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 190" width="1300" height="190"'
+      + ' role="img" aria-labelledby="fig-office-city-recall-title" aria-describedby="fig-office-city-recall-desc"'
+      + ' font-family="var(--st-font-sans, Inter, system-ui, -apple-system, BlinkMacSystemFont, \'Segoe UI\','
+      + ' \'DejaVu Sans\', sans-serif)"><title id="fig-office-city-recall-title">office municipality — Sorted'
+      + ' Recall &amp; F1</title><desc id="fig-office-city-recall-desc">office municipality — Sorted Recall &amp;'
+      + ' F1 (Unweighted sample, sealed): 0 arms, 0 whiskers, 0 null recall.</desc>'
+      + `<style>${SVG_THEME_CSS}</style>`
+      + '<rect width="1300" height="190" fill="var(--st-semantic-surface-default, #ffffff)"/><text x="650" y="24"'
+      + ' font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)">'
+      + 'office municipality — Sorted Recall &amp; F1</text><text x="650" y="44" font-size="12" font-weight="400"'
+      + ' text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Unweighted sample · sealed ·'
+      + ' lotb-eval</text><line x1="250" y1="58" x2="250" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)'
+      + '" stroke-width="1"/><text x="250" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.0</text><line x1="330" y1="58" x2="330" y2="80"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="330" y="96" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.1</text>'
+      + '<line x1="410" y1="58" x2="410" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="410" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.2</text><line x1="490" y1="58" x2="490" y2="80"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="490" y="96" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.3</text>'
+      + '<line x1="570" y1="58" x2="570" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="570" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.4</text><line x1="650" y1="58" x2="650" y2="80"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="650" y="96" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.5</text>'
+      + '<line x1="730" y1="58" x2="730" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="730" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.6</text><line x1="810" y1="58" x2="810" y2="80"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="810" y="96" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.7</text>'
+      + '<line x1="890" y1="58" x2="890" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="890" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.8</text><line x1="970" y1="58" x2="970" y2="80"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="970" y="96" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.9</text>'
+      + '<line x1="1050" y1="58" x2="1050" y2="80" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+      + ' stroke-width="1"/><text x="1050" y="96" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">1.0</text><rect x="250" y="58" width="800"'
+      + ' height="22" fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)" stroke-width="1"/>'
+      + '<text x="650" y="120" font-size="13" font-weight="700" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Recall (Unweighted sample · sealed)</text>'
+      + '<text x="250" y="146" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">Estimator: Unweighted sample · Partition: sealed</text>'
+      + '<text x="250" y="164" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">No primary records for field.</text></svg>';
+    expect(out.svg).toBe(EXP_SVG);
+    expect(out).toEqual({
+      svg: EXP_SVG, slug: "office-city", field: "office.city", estimator: "unweighted",
+      width: 1300, height: 190,
+      layout: { ml: 250, mt: 58, iw: 800, mr: 250, totalWidth: 1300, plotHeight: 22 },
+      plottedArms: [], nullRecallArms: [], whiskerCount: 0,
+      legendNotes: ["Estimator: Unweighted sample · Partition: sealed", "No primary records for field."],
+    });
   });
 });
