@@ -1436,4 +1436,115 @@ describe("SJ-10: the shadow's output in the journal", () => {
       { selectorId: dropId, verdict: "no_change" },
     ]);
   });
+
+  it("refuses malformed, array-like, or lying amendment verdicts", async () => {
+    const h = makeHarness();
+    const ev = await h.front.recordSessionEvent(speechEnvelope(1, "verdict guards"));
+    expect(ev.ok).toBe(true);
+    if (!ev.ok) return;
+    const evId = ev.value.eventRecordId;
+    const match = { kind: "text" as const, text: "keep verdict guard" };
+    const keepId = deriveSessionContextSelectorId(match);
+    const dropId = deriveSessionContextSelectorId({ kind: "text", text: "drop verdict guard" });
+    const slice = makeSlice([evId]);
+    const validShadowAmend: SessionContextAmendmentV1 = {
+      op: "keep",
+      by: "shadow",
+      authorModelRef: SHADOW_MODEL,
+      sourceEventRecordIds: [evId],
+      basedOnVersion: 1,
+      match,
+    };
+    const validDropAmend: SessionContextAmendmentV1 = {
+      op: "drop",
+      by: "shadow",
+      authorModelRef: SHADOW_MODEL,
+      sourceEventRecordIds: [evId],
+      basedOnVersion: 1,
+      selectorId: dropId,
+    };
+    const basePorts: SessionExtractionPorts = {
+      strategy: {
+        backendKind: "light-permanent-llm",
+        adapterId: SHADOW_MODEL,
+        extractSlice: async () => ({ ok: true, value: makeBatch([evId], "noop") }),
+      },
+      attemptRef: "attempt-sj10",
+      resolveTemplateVersion: async () => ({ ok: false, status: "not-found", diagnostics: [] }),
+      recordExtraction: h.front.recordExtraction,
+    };
+    const badCases: readonly [string, SessionContextAmendmentV1[], unknown][] = [
+      [
+        "array-like non-array verdicts",
+        [validShadowAmend],
+        { length: 1, "0": { selectorId: keepId, verdict: "accepted" } },
+      ],
+      [
+        "extra verdict",
+        [validShadowAmend],
+        [
+          { selectorId: keepId, verdict: "accepted" },
+          { selectorId: dropId, verdict: "no_change" },
+        ],
+      ],
+      ["wrong selectorId", [validShadowAmend], [{ selectorId: dropId, verdict: "accepted" }]],
+      ["wrong drop selectorId", [validDropAmend], [{ selectorId: keepId, verdict: "no_change" }]],
+      ["extra key on verdict", [validShadowAmend], [{ selectorId: keepId, verdict: "accepted", extra: 1 }]],
+      ["unknown verdict string", [validShadowAmend], [{ selectorId: keepId, verdict: "unknown" }]],
+      ["refused without reason", [validShadowAmend], [{ selectorId: keepId, verdict: "refused" }]],
+      [
+        "refused trimmed reason",
+        [validShadowAmend],
+        [{ selectorId: keepId, verdict: "refused", reason: " unattributed " }],
+      ],
+      ["accepted with reason", [validShadowAmend], [{ selectorId: keepId, verdict: "accepted", reason: "extra" }]],
+      ["no_change with reason", [validShadowAmend], [{ selectorId: keepId, verdict: "no_change", reason: "extra" }]],
+      [
+        "lying accepted missing modelRef",
+        [{ op: "keep", by: "shadow", sourceEventRecordIds: [evId], basedOnVersion: 1, match }],
+        [{ selectorId: keepId, verdict: "accepted" }],
+      ],
+      [
+        "lying no_change missing modelRef",
+        [{ op: "keep", by: "shadow", sourceEventRecordIds: [evId], basedOnVersion: 1, match }],
+        [{ selectorId: keepId, verdict: "no_change" }],
+      ],
+      [
+        "lying accepted trailing whitespace modelRef",
+        [{ ...validShadowAmend, authorModelRef: `${SHADOW_MODEL} ` }],
+        [{ selectorId: keepId, verdict: "accepted" }],
+      ],
+      [
+        "lying accepted 257-byte modelRef",
+        [{ ...validShadowAmend, authorModelRef: `p:${"m".repeat(255)}` }],
+        [{ selectorId: keepId, verdict: "accepted" }],
+      ],
+      [
+        "lying accepted empty sources",
+        [{ ...validShadowAmend, sourceEventRecordIds: [] }],
+        [{ selectorId: keepId, verdict: "accepted" }],
+      ],
+      [
+        "lying selector_ceiling on unattributed",
+        [{ op: "keep", by: "shadow", sourceEventRecordIds: [evId], basedOnVersion: 1, match }],
+        [{ selectorId: keepId, verdict: "refused", reason: "selector_ceiling" }],
+      ],
+      [
+        "lying unknown reason on unattributed",
+        [{ op: "keep", by: "shadow", sourceEventRecordIds: [evId], basedOnVersion: 1, match }],
+        [{ selectorId: keepId, verdict: "refused", reason: "unknown" }],
+      ],
+    ];
+    for (const [label, amends, returnedVerdicts] of badCases) {
+      const batch = makeBatch([evId], `bad-v-${label}`, amends);
+      const res = await runSessionExtraction(slice, {
+        ...basePorts,
+        strategy: { ...basePorts.strategy, extractSlice: async () => ({ ok: true, value: batch }) },
+        applyContextAmendments: async () => ({ ok: true, value: returnedVerdicts as never }),
+      });
+      expect(res, label).toStrictEqual(
+        captureFailure("INVALID_SCHEMA", "Invalid session extraction receipt."),
+      );
+    }
+  });
 });
