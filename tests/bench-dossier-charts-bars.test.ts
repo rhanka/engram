@@ -3250,3 +3250,98 @@ describe("BD-10 tree-37: bold right-gutter margins, estimator tolerance and requ
     ]);
   });
 });
+
+describe("BD-10 tree-38: F1 swatches, quote-drop fields and zero failure ceilings", () => {
+  it("omits F1 swatches for all-null F1, spans zero dropped counts and skips zero ceilings", () => {
+    const nilF1 = [makeBarRecord({ armId: "n1", f1: null }),
+      makeBarRecord({ armId: "n2", f1: null, provider: "Zhipu", model: "zai-glm-5-3", modelLabel: "GlmNil" })];
+    const oneF1 = [makeBarRecord({ armId: "y1", recall: 0.6 })];
+    const nilScene = buildRecallPlotScene(nilF1, 11.5, "unweighted");
+    const bothScene = buildRecallPlotScene([...nilF1, ...oneF1], 11.5, "unweighted");
+    const labels = (arms: typeof nilScene.plottedArms) => collectRecallLegendItems(arms, "U", "eval", "en")
+      .swatches.map((s) => s.label);
+    const zeroDropped = [makeBarRecord({ armId: "d1", unverifiedQuotesNulled: 2, unverifiedWholeRecordsDropped: 0 }),
+      makeBarRecord({ armId: "d2", unverifiedQuotesNulled: 0, unverifiedWholeRecordsDropped: 0 })];
+    const dz = buildAcceptancePlotScene(zeroDropped, "office-city", "acceptance", 0, 11.5);
+    const ceilScene = buildAcceptancePlotScene([makeBarRecord({ armId: "c0" })], "office-city", "acceptance", 0, 11.5);
+    const ceilOn = buildAcceptancePlotScene([makeBarRecord({ armId: "c1" })], "office-city", "acceptance", 0.05, 11.5);
+    expect([
+      labels(nilScene.plottedArms).includes("F1"), labels(bothScene.plottedArms).includes("F1"),
+      collectAcceptanceLegendItems(dz.plottedArms, "office-city", "acceptance", 0, "U", "eval", "en").legendNotes,
+      ceilScene.barsXml.includes('stroke-dasharray="4 3"'), ceilOn.barsXml.includes('stroke-dasharray="4 3"'),
+    ]).toEqual([
+      false, true,
+      ["Estimator: U · Partition: eval", "Quote drops: 2 nulled, 0 whole records dropped"],
+      false, true,
+    ]);
+  });
+  it("pins zero-attempt rate, hatch conjuncts, invalid whiskers, panel scopes and overview counts", () => {
+    const zeroAttempt = buildAcceptancePlotScene(
+      [makeBarRecord({ armId: "za", attempted: 0, accepted: 0, failed: 0 })], "office-city", "acceptance", 0, 11.5);
+    const fullFailed = buildAcceptancePlotScene(
+      [makeBarRecord({ armId: "fw", attempted: 20, accepted: 20, failed: 5 })], "office-city", "acceptance", 0, 11.5);
+    const partNoFail = buildAcceptancePlotScene(
+      [makeBarRecord({ armId: "pf", attempted: 20, accepted: 10, failed: 0 })], "office-city", "acceptance", 0, 11.5);
+    const hatchHit = buildAcceptancePlotScene(
+      [makeBarRecord({ armId: "hh", attempted: 20, accepted: 15, failed: 5 })], "office-city", "acceptance", 0, 11.5);
+    const needle = 'fill="url(#fig-office-city-acceptance-fail-hatch)"';
+    const multi = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10">'
+      + '<title id="fig-office-city-recall-title">T</title><desc id="fig-office-city-recall-desc">D</desc>'
+      + '<style>:root{}</style><defs><pattern id="fig-office-city-acceptance-fail-hatch"></pattern>'
+      + '<pattern id="fig-office-city-recall-fill"></pattern></defs>'
+      + '<rect fill="url(#fig-office-city-acceptance-fail-hatch)"/></svg>';
+    const badCnt = makeBarResults([
+      makeBarRecord({ armId: "a0" }), makeBarRecord({ armId: "a1", accepted: 19, failed: 0 }),
+    ]);
+    const invalidIv: BenchInterval = { ...UNWEIGHTED_WILSON_IV, valid: false };
+    const siteBad = buildRecallPlotScene(
+      [makeBarRecord({ armId: "si", recallInterval: invalidIv })], 11.5, "unweighted");
+    const clusValid = buildRecallPlotScene([makeBarRecord({
+      armId: "cv", recallInterval: { ...UNWEIGHTED_WILSON_IV, clustering: "clustered_record_invalid" },
+    })], 11.5, "unweighted");
+    expect([
+      zeroAttempt.plottedArms.map((a) => [a.acceptanceRate, a.acceptedWidth, a.failedWidth]),
+      fullFailed.barsXml.includes(needle), partNoFail.barsXml.includes(needle),
+      hatchHit.barsXml.includes(needle),
+      extractOverviewPanelBody(multi, "office-city"),
+      catchBar(() => parseOverviewSheetInput({ results: badCnt, field: "office.city" })),
+      parseOverviewSheetInput({ results: makeBarResults([makeBarRecord()]), field: "office.city" }).sheetSize,
+      [resolveRecallWhisker(makeBarRecord({ recallInterval: invalidIv }), "unweighted"),
+        resolveRecallWhisker(makeBarRecord(), "unweighted")],
+      collectRecallLegendItems(siteBad.plottedArms, "U", "eval", "en").legendNotes,
+      collectRecallLegendItems(clusValid.plottedArms, "U", "eval", "en").legendNotes,
+    ]).toEqual([
+      [[0, 0, 800]], false, false, true,
+      '<defs><pattern id="fig-office-city-overview-sub-acceptance-fail-hatch"></pattern>'
+      + '<pattern id="fig-office-city-overview-sub-recall-fill"></pattern></defs>'
+      + '<rect fill="url(#fig-office-city-overview-sub-acceptance-fail-hatch)"/>',
+      ["BarChartError", "COUNT_IDENTITY", "$.records[1].accepted", "COUNT_IDENTITY at $.records[1].accepted"],
+      "2000x1500",
+      [null, { low: 0.28, high: 0.72, oneSided: false, method: "wilson_95_unweighted" }],
+      ["Estimator: U · Partition: eval", "CI omitted (zero-support/invalid): Astra low"],
+      ["Estimator: U · Partition: eval"],
+    ]);
+  });
+  it("pins the exact legend wrap boundary and the conditional max insufficient total", () => {
+    const wA = 22 + estimateTextWidthPx("OpenAI", 11.5, false) + 12;
+    const wB = 22 + estimateTextWidthPx("Zhipu", 11.5, false) + 12;
+    const bound = renderBarLegendShell({
+      ml: 250, totalWidth: 250 + wA + wB + 30, legendTop: 120, primaryRecords: [], legendNotes: [],
+      extraSwatches: [{ label: "OpenAI", draw: () => "" }, { label: "Zhipu", draw: () => "" }],
+    });
+    const twoInsuff = [
+      makeBarRecord({ armId: "i5", modelLabel: "Ins5", insufficient: 5, accepted: 18, failed: 2 }),
+      makeBarRecord({ armId: "i2", modelLabel: "Ins2", insufficient: 2, accepted: 19, failed: 1 }),
+    ];
+    const out = renderAcceptanceChart({ results: makeBarResults(twoInsuff), field: "office.city" });
+    const descNeedle = "2 arms, 0 nulled quotes, 5 insufficient units.";
+    expect([
+      bound.legendHeight, bound.legendXml,
+      out.svg.includes(descNeedle), out.svg.includes("7 insufficient units."),
+    ]).toEqual([30,
+      '<text x="265" y="120" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">OpenAI</text><text x="341.29" y="120" font-size="11.5"'
+      + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Zhipu</text>',
+      true, false]);
+  });
+});
