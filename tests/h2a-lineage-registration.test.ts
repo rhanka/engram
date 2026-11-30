@@ -1375,4 +1375,106 @@ describe("h2a lineage composition, archi@1, external anchors, and cycles (RED 2)
       );
     },
   );
+
+  it(
+    "claiming a @sentropic/track skill under @sentropic/h2a or attaching steps to anchors is refused",
+    async () => {
+      const { store, trackDigest } = await openRegistryWithTrack("sentropic.agile-product");
+      const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+      const r1 = await upsertRoleOntologyGraph(buildUpsertInput(makeRolesTemplate()), opts);
+      if (r1.status !== "accepted") throw new Error("setup failed");
+      const baseHDoc = makeHarnessTemplate(r1.templateDigestSha256, {
+        templateId: "sentropic.agile-product", digest: trackDigest, wbs: "WorkPackage", item: "UserStory",
+      });
+      const baseSeed = makeHarnessSeedGraph("WorkPackage", "UserStory");
+      const runH = (doc: Record<string, unknown>, nodes = baseSeed.nodes, edges = baseSeed.edges) =>
+        upsertRoleOntologyGraph(buildUpsertInput(doc, { seedGraphNodes: nodes, seedGraphEdges: edges }), opts);
+      const H = H2A_HARNESS_TEMPLATE_ID;
+
+      // Blocker 2b: hijacking @sentropic/track skill under @sentropic/h2a & non-hasEntryStep anchor/step edges
+      for (const anchor of H2A_EXTERNAL_TRACK_SKILL_ANCHORS) {
+        const hijackNodes: H2aSeedGraphNode[] = [
+          {
+            entityId: `h2a_skill:hijack-${anchor}`,
+            entityTypeId: "H2aHarnessSkillGraph",
+            payload: {
+              skillNamespaceId: anchor,
+              packageOwner: "@sentropic/h2a",
+              requiresTrackPin: true,
+              skillArtifactDigest: SKILL_DIGEST,
+            },
+          },
+        ];
+        expect(await runH(baseHDoc, hijackNodes, [])).toEqual(
+          refused(
+            "refused-metamodel-invalid",
+            "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+            "input.seedGraphNodes[0].payload.skillNamespaceId",
+            H,
+            "input.seedGraphNodes[0].payload.skillNamespaceId " +
+              "must not claim @sentropic/track skill under @sentropic/h2a",
+          ),
+        );
+      }
+      expect(
+        await runH(
+          baseHDoc,
+          [
+            {
+              entityId: "h2a_skill:unknown",
+              entityTypeId: "H2aHarnessSkillGraph",
+              payload: {
+                skillNamespaceId: "harness/not-in-h2a",
+                packageOwner: "@sentropic/h2a",
+                requiresTrackPin: false,
+                skillArtifactDigest: SKILL_DIGEST,
+              },
+            },
+          ],
+          [],
+        ),
+      ).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_ATTR_INVALID_DECLARATION",
+          "input.seedGraphNodes[0].payload.skillNamespaceId",
+          H,
+          "input.seedGraphNodes[0].payload.skillNamespaceId must be one of the 13 @sentropic/h2a skills",
+        ),
+      );
+      const customStepDoc = {
+        ...baseHDoc,
+        relation_types: {
+          ...(baseHDoc.relation_types as Record<string, unknown>),
+          customAnchorStep: { source_types: ["H2aHarnessSkillGraph"], target_types: ["H2aSkillStepNode"] },
+          customStepToAnchor: { source_types: ["H2aSkillStepNode"], target_types: ["H2aHarnessSkillGraph"] },
+        },
+      };
+      for (const badCustomEdge of [
+        {
+          edgeId: "e:cust1",
+          relationTypeId: "customAnchorStep",
+          sourceEntityId: "h2a_skill:track/propose-workpackages",
+          targetEntityId: "h2a_step:s1",
+        },
+        {
+          edgeId: "e:cust2",
+          relationTypeId: "customStepToAnchor",
+          sourceEntityId: "h2a_step:s1",
+          targetEntityId: "h2a_skill:track/propose-workpackages",
+        },
+      ]) {
+        expect(await runH(customStepDoc, baseSeed.nodes, [...baseSeed.edges, badCustomEdge])).toEqual(
+          refused(
+            "refused-metamodel-invalid",
+            "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+            "input.seedGraphEdges[6]",
+            H,
+            "input.seedGraphEdges[6] must not attach H2aSkillStepNode to a @sentropic/track anchor",
+          ),
+        );
+      }
+
+    },
+  );
 });
