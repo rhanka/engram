@@ -1,16 +1,21 @@
 import { describe, expect, it } from "vitest";
+import type { BenchInterval, BenchResultRecord, BenchResultsFile } from "../src/bench-dossier/results-types.js";
+import { BenchResultsValidationError } from "../src/bench-dossier/results-guards.js";
+import { SvgPrimitiveError } from "../src/bench-dossier/svg-primitives.js";
 import {
   BAR_CHART_INNER_WIDTH, BAR_CHART_LEFT_MARGIN, BAR_CHART_RIGHT_MARGIN, BAR_CHART_ROW_HEIGHT,
   BAR_CHART_TOP_MARGIN, BAR_CHART_WIDTH, BAR_GLYPH_SIZE, BAR_GUTTER_FONT_SIZE, BAR_LANGUAGES,
   BAR_LABEL_FONT_SIZE, BarChartError, RECALL_DOT_RADIUS, failBar,
 } from "../src/bench-dossier/charts-bars-types.js";
+import { extractBarFieldRecords } from "../src/bench-dossier/charts-bars-input.js";
 
 function catchBar(fn: () => unknown): readonly [string, string, string, string] {
   try { fn(); } catch (err) {
-    if (err instanceof BarChartError) return [err.name, err.code, err.path, err.message] as const;
+    if (err instanceof BarChartError || err instanceof SvgPrimitiveError
+      || err instanceof BenchResultsValidationError) return [err.name, err.code, err.path, err.message] as const;
     throw err;
   }
-  throw new Error("expected BarChartError");
+  throw new Error("expected error");
 }
 
 describe("BD-10 tree-01: charts-bars types, constants and error metadata", () => {
@@ -32,5 +37,88 @@ describe("BD-10 tree-01: charts-bars types, constants and error metadata", () =>
       ["BarChartError", "ESTIMATOR_MISMATCH", "$.records[1].recallInterval",
         "ESTIMATOR_MISMATCH at $.records[1].recallInterval: wrong estimator"],
     ]);
+  });
+});
+
+const UNWEIGHTED_WILSON_IV: BenchInterval = {
+  estimator: "unweighted", method: "wilson_95_unweighted", clustering: "independent_site",
+  valid: true, low: 0.28, high: 0.72,
+};
+const CLUSTERED_NONE_IV: BenchInterval = {
+  estimator: "unweighted", method: "none", clustering: "clustered_record_invalid", valid: false, low: null, high: null,
+};
+const BOOTSTRAP_IV: BenchInterval = {
+  estimator: "weighted", method: "design_bootstrap_95", clustering: "group_resampled",
+  valid: true, low: 0.34, high: 0.76,
+};
+
+function makeBarRecord(over: Partial<BenchResultRecord> = {}, weighted = false): BenchResultRecord {
+  const precision = over.precision === undefined ? 0.6 : over.precision;
+  const recall = over.recall === undefined ? 0.5 : over.recall;
+  const f1 = over.f1 === undefined ? (precision !== null && recall !== null
+    ? (2 * precision * recall) / (precision + recall) : null) : over.f1;
+  const pIv = over.precisionInterval ?? (weighted ? BOOTSTRAP_IV : UNWEIGHTED_WILSON_IV);
+  const rIv = over.recallInterval ?? (weighted ? BOOTSTRAP_IV : UNWEIGHTED_WILSON_IV);
+  return {
+    armId: "arm-astra-low", armMissionSha256: "a".repeat(64), missingDigestAllowed: false, provider: "OpenAI",
+    model: "gpt-6-astra", modelLabel: "Astra low", proseName: "OpenAI Astra low", effort: "low", isCascade: false,
+    isHighlighted: false, incomplete: false, field: "office.city", comparator: "generic", isPrimaryComparator: true,
+    attempted: 20, accepted: 20, failed: 0, failuresByCode: {}, unverifiedQuotesNulled: 0,
+    unverifiedWholeRecordsDropped: null, goldPositive: 10, goldAbsent: 10, tp: 5, fp: 3, fpOnPresent: 3,
+    fpOnAbsent: 0, fpElementsOnAbsent: 0, fn: 5, tn: 10, failedOnAbsent: 0, unresolved: 0, insufficient: 0,
+    abstentionSpecificity: 1, sitePresence: {
+      goldPresentSites: 10, goldAbsentSites: 10, unresolvedSites: 0, insufficientSites: 0, tpSites: 5, fnSites: 5,
+      wrongValueOnPresentSites: 2, fpOnAbsentSites: 0, tnSites: 10, failedOnAbsentSites: 0, siteRecall: 0.5,
+      siteRecallInterval: UNWEIGHTED_WILSON_IV, siteAbstentionSpecificity: 1,
+      siteAbstentionInterval: UNWEIGHTED_WILSON_IV,
+    },
+    unweighted: weighted
+      ? {
+        precision: 0.1, recall: 0.2, f1: 0.13, precisionInterval: CLUSTERED_NONE_IV,
+        recallInterval: CLUSTERED_NONE_IV,
+      }
+      : { precision, recall, f1, precisionInterval: pIv, recallInterval: rIv },
+    weighted: weighted ? {
+      scheme: "ht_v1", deff: 1.14, nEff: 18, precision, recall, f1, precisionInterval: pIv, recallInterval: rIv,
+    } : null,
+    precision, recall, f1, precisionInterval: pIv, recallInterval: rIv,
+    indeterminate: { precision: false, recall: false, f1: false }, calls: 20, callsPerItem: 1,
+    tokens: { input: 100, output: 50, reasoning: 0, cached: "unknown", total: 150 }, cost: {
+      currency: "CAD", costBasisItems: 20, costUnknownReason: null, apiEquivalentTotal: 0.2,
+      apiEquivalentPerItem: 0.01, tariffStatus: "primary", tariffSource: "src", tariffAsOf: "2026-11-20",
+      fxApplied: null, seatStatus: "unknown", seatMethod: "unknown", seatUnknownReason: "missing-observation",
+      seatSharePerItem: "unknown", seatCostPerItem: "unknown", seatPlan: null, seatMonthlyPrice: null,
+      seatLimitScale: null, seatPlanSource: null, seatPlanAsOf: null,
+    }, ...over,
+  };
+}
+
+function makeBarResults(
+  records: BenchResultRecord[] = [makeBarRecord()], over: Partial<BenchResultsFile["corpus"]> = {},
+): BenchResultsFile {
+  return {
+    schemaId: "urn:engram:bench-results:1.0.0", schemaVersion: 1, generatedAt: "2026-11-29T12:00:00Z",
+    campaignId: "lotb-eval", corpus: {
+      partition: "eval", primaryEstimator: "unweighted", costBasisLabel: "extracted_packet", currency: "CAD",
+      goldenMissionSha256: "b".repeat(64), candidateMissionSha256: "c".repeat(64), fieldShapeVerified: true,
+      goldenSha256: "d".repeat(64), goldenIds: 20, fields: ["office.city"], annotatorCount: 3,
+      krippendorffAlphaByField: { "office.city": 0.8 }, ...over,
+    },
+    supportFloors: { recallMinPositives: 30, precisionMinPredictions: 30, failureCeiling: 0.05 }, records,
+  };
+}
+
+describe("BD-10 tree-02: primary bar extraction for weighted and unweighted records", () => {
+  it("extracts primary records for target field under both unweighted and weighted estimators", () => {
+    const rA = makeBarRecord({ armId: "a", recall: 0.7, accepted: 18, failed: 2 });
+    const rSec = makeBarRecord({ armId: "a", comparator: "alt", isPrimaryComparator: false, recall: 0.1 });
+    const rOther = makeBarRecord({ armId: "a", field: "office.province", recall: 0.99 });
+    const resU = makeBarResults([rA, rSec, rOther], { fields: ["office.city", "office.province"] });
+    const rW = makeBarRecord({ armId: "w", recall: 0.8 }, true);
+    const resW = makeBarResults([rW], { primaryEstimator: "weighted" });
+    expect([
+      extractBarFieldRecords(resU, "office.city", { requireCounts: true }),
+      extractBarFieldRecords(resW, "office.city"),
+    ]).toEqual([[rA], [rW]]);
   });
 });
