@@ -1555,3 +1555,134 @@ function runPrivacyCheck(
     ]);
   }
 }
+
+function readReceiptDiagnostics(raw: unknown): readonly MetamodelDiagnostic[] | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const out: MetamodelDiagnostic[] = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const el = raw[i];
+    const code = ownData(el, "code");
+    const path = ownData(el, "path");
+    const msg = ownData(el, "message");
+    if (!code.ok || typeof code.value !== "string" || !path.ok || typeof path.value !== "string" || !msg.ok) {
+      return null;
+    }
+    out.push(el as MetamodelDiagnostic);
+  }
+  return Object.freeze(out);
+}
+
+const isAuthCode = (code: MetamodelDiagnosticCode): boolean =>
+  code === MM_MANDATE || code === MM_SOLE;
+
+function refuseUpsert(diagnostics: readonly MetamodelDiagnostic[]): UpsertH2aOntologyGraphResult {
+  const unauthorized = diagnostics.some((d) => isAuthCode(d.code));
+  return Object.freeze({
+    status: unauthorized ? ("refused-unauthorized" as const) : ("refused-metamodel-invalid" as const),
+    diagnostics: Object.freeze([...diagnostics]),
+  });
+}
+
+async function executeUpsert(
+  input: AdmittedUpsertInput,
+  opts: AdmittedUpsertOptions,
+  _auth: VerifiedMandateAuth,
+  templateDoc: AdmittedTemplateDoc,
+  seed: AdmittedSeedGraph,
+): Promise<UpsertH2aOntologyGraphResult> {
+  const subject = input.templateEnvelope.templateId;
+  const privDiags = runPrivacyCheck(templateDoc.doc as Record<string, JsonValue>, opts.privacy, subject);
+  if (privDiags.length > 0) return refuseUpsert(privDiags);
+  const archiReader = opts.registry as unknown as CapturedArchiReader;
+  const preArchi = await checkArchiWithReader(archiReader);
+  if (!preArchi.ok) return refuseUpsert(preArchi.diagnostics);
+
+  let regRaw: unknown;
+  try {
+    regRaw = await opts.registry.registerTemplateVersion({
+      template: input.rawTemplateUtf8,
+      callerProvider: input.callerProvider,
+      provenance: input.provenance,
+      originTxId: input.originTxId,
+      wireEnvelope: input.writerMandate,
+      ...(input.envelopeDigest === undefined ? {} : { envelopeDigest: input.envelopeDigest }),
+      expectedDigests: { templateDigestSha256: input.templateEnvelope.templateDigestSha256 },
+    });
+  } catch {
+    return refuseUpsert([
+      metaDiag(MM_DIGEST, "options.registry.registerTemplateVersion", H2A_LINEAGE_ID, subject, "must not throw"),
+    ]);
+  }
+  try {
+    return await finalizeUpsertReceipt(regRaw, archiReader, input, seed, subject);
+  } catch {
+    return refuseUpsert([
+      metaDiag(MM_DIGEST, "options.registry.registerTemplateVersion", H2A_LINEAGE_ID, subject, "readable receipt"),
+    ]);
+  }
+}
+
+async function finalizeUpsertReceipt(
+  regRaw: unknown,
+  archiReader: CapturedArchiReader,
+  input: AdmittedUpsertInput,
+  seed: AdmittedSeedGraph,
+  subject: string,
+): Promise<UpsertH2aOntologyGraphResult> {
+  const statusField = ownData(regRaw, "status");
+  if (!statusField.ok || statusField.value !== "accepted") {
+    const diagField = ownData(regRaw, "diagnostics");
+    const validDiags = diagField.ok ? readReceiptDiagnostics(diagField.value) : null;
+    return refuseUpsert(
+      validDiags ?? [
+        metaDiag(MM_DIGEST, "options.registry.registerTemplateVersion", H2A_LINEAGE_ID, subject, "refused write"),
+      ],
+    );
+  }
+  const postArchi = await checkArchiWithReader(archiReader);
+  if (!postArchi.ok) return refuseUpsert(postArchi.diagnostics);
+
+  const strDigest = (key: string): Sha256Digest | null => {
+    const f = ownData(regRaw, key);
+    return f.ok && isSha256Digest(f.value) ? f.value : null;
+  };
+  const rawSha256 = strDigest("rawSha256");
+  const templateDigestSha256 = strDigest("templateDigestSha256");
+  const presentationDigest = strDigest("presentationDigest");
+  const pinsDigest = strDigest("pinsDigest");
+  const bundleDigest = strDigest("bundleDigest");
+  const idemField = ownData(regRaw, "idempotent");
+  const warnField = ownData(regRaw, "warnings");
+  if (
+    rawSha256 === null || templateDigestSha256 === null || presentationDigest === null ||
+    pinsDigest === null || bundleDigest === null || !idemField.ok || typeof idemField.value !== "boolean"
+  ) {
+    return refuseUpsert([
+      metaDiag(MM_DIGEST, "options.registry.registerTemplateVersion", H2A_LINEAGE_ID, subject, "invalid receipt"),
+    ]);
+  }
+  const warnings = warnField.ok && Array.isArray(warnField.value)
+    ? Object.freeze([...(warnField.value as readonly MetamodelDiagnostic[])])
+    : Object.freeze([]);
+  const graphCommitId = `h2a_commit_${digestOfPreimage({
+    originTxId: input.originTxId,
+    templateEnvelope: input.templateEnvelope,
+    bundleDigest,
+    seedDigest: seed.seedDigest,
+  }).slice(0, 32)}`;
+
+  return Object.freeze({
+    status: "accepted" as const,
+    graphCommitId,
+    templateEnvelope: Object.freeze({ ...input.templateEnvelope }),
+    rawSha256,
+    templateDigestSha256,
+    presentationDigest,
+    pinsDigest,
+    bundleDigest,
+    idempotent: idemField.value,
+    validatedSeedNodeCount: seed.nodeCount,
+    validatedSeedEdgeCount: seed.edgeCount,
+    warnings,
+  });
+}
