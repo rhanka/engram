@@ -142,3 +142,106 @@ export function parseSubagentAddress(rawAddress: unknown): ParseSubagentAddressR
   if (!entered.ok) return Object.freeze({ ok: false, diagnostics: entered.diagnostics });
   return Object.freeze({ ok: true, ...entered.value, inheritedRole: SUBAGENT_INHERITED_ROLE });
 }
+
+type AdmittedSubagentBinding = Admitted<"subagent-binding", H2aSubagentBindingInput>;
+type AdmittedParentActor = Admitted<"parent-actor", H2aParentActorInput>;
+
+const STRING_LIST = listOf<H2aGuardDiagnosticCode>(NON_EMPTY);
+const SUBAGENT_BINDING_SPEC = recSpec<H2aGuardDiagnosticCode>({
+  id: req(NON_EMPTY, "H2A_SUBAGENT_INVALID_ADDRESS"),
+  parentInstance: req(NON_EMPTY, "H2A_SUBAGENT_PARENT_MISMATCH"),
+  name: req(NON_EMPTY, "H2A_SUBAGENT_INVALID_ADDRESS"),
+  capabilities: opt(STRING_LIST),
+  scopes: opt(STRING_LIST),
+  requestedRole: opt(NON_EMPTY),
+  createdAt: req(INSTANT_SPEC),
+});
+const PARENT_ACTOR_SPEC = recSpec<H2aGuardDiagnosticCode>({
+  instanceKey: req(NON_EMPTY),
+  role: req(oneOf(...H2A_ROLES)),
+  capabilities: req(STRING_LIST),
+  declaredCapabilities: opt(STRING_LIST),
+  scopes: opt(STRING_LIST),
+});
+
+function computeSubagentInheritance(
+  binding: AdmittedSubagentBinding,
+  parent: AdmittedParentActor,
+): ResolveSubagentRoleResult {
+  const checked = enterGuard("binding", () => {
+    const parsed = parseSubagentParts(binding.id, "binding.id");
+    if (parsed.parentInstance !== binding.parentInstance) {
+      refuse<H2aGuardDiagnosticCode>("H2A_SUBAGENT_PARENT_MISMATCH", "binding.parentInstance", "match id prefix");
+    }
+    if (parsed.name !== binding.name) {
+      refuse<H2aGuardDiagnosticCode>("H2A_SUBAGENT_INVALID_ADDRESS", "binding.name", "match id leaf segment");
+    }
+    if (binding.parentInstance !== parent.instanceKey) {
+      refuse<H2aGuardDiagnosticCode>("H2A_SUBAGENT_PARENT_MISMATCH", "binding.parentInstance", "match parent key");
+    }
+    if (parent.role !== SUBAGENT_INHERITED_ROLE) {
+      refuse<H2aGuardDiagnosticCode>(
+        "H2A_SUBAGENT_PARENT_NOT_AGENTS",
+        "parent.role",
+        "be AGENTS (only AGENTS spawn subagents)",
+      );
+    }
+    if (binding.requestedRole !== undefined && binding.requestedRole !== SUBAGENT_INHERITED_ROLE) {
+      refuse<H2aGuardDiagnosticCode>("H2A_SUBAGENT_ROLE_OVERRIDE_FORBIDDEN", "binding.requestedRole", "be AGENTS");
+    }
+    const parentCaps = new Set(parent.capabilities);
+    if (binding.capabilities !== undefined) {
+      binding.capabilities.forEach((cap, idx) => {
+        if (!parentCaps.has(cap)) {
+          refuse<H2aGuardDiagnosticCode>(
+            "H2A_SUBAGENT_CAPABILITIES_EXCEED_PARENT",
+            `binding.capabilities[${idx}]`,
+            "be within parent authoritative capabilities",
+          );
+        }
+      });
+    }
+    const parentScopes = new Set(parent.scopes ?? []);
+    if (binding.scopes !== undefined) {
+      binding.scopes.forEach((sc, idx) => {
+        if (!parentScopes.has(sc)) {
+          refuse<H2aGuardDiagnosticCode>(
+            "H2A_SUBAGENT_SCOPES_EXCEED_PARENT",
+            `binding.scopes[${idx}]`,
+            "be within parent scopes",
+          );
+        }
+      });
+    }
+    return Object.freeze({
+      ok: true as const,
+      id: parsed.id,
+      parentInstance: parsed.parentInstance,
+      name: parsed.name,
+      effectiveRole: SUBAGENT_INHERITED_ROLE,
+      effectiveCapabilities: uniqueSorted(binding.capabilities ?? parent.capabilities),
+      effectiveScopes: uniqueSorted(binding.scopes ?? parent.scopes ?? []),
+      ignoredDeclaredCapabilities: uniqueSorted(parent.declaredCapabilities ?? []),
+    });
+  });
+  return checked.ok ? checked.value : Object.freeze({ ok: false, diagnostics: checked.diagnostics });
+}
+
+/** Resolves subagent `AGENTS` role inheritance and authoritative capability/scope ceilings (`S4 §1.2.1`, `§5.1`). */
+export function resolveSubagentRoleInheritance(rawBinding: unknown, rawParent: unknown): ResolveSubagentRoleResult {
+  const b = enterGuard("binding", () => {
+    const { data } = readRecord(rawBinding, "binding", [], reading("binding"));
+    return admitData<H2aSubagentBindingInput, H2aGuardDiagnosticCode>(
+      SUBAGENT_BINDING_SPEC, data, "binding", GUARD_SYNTAX,
+    ) as AdmittedSubagentBinding;
+  });
+  if (!b.ok) return Object.freeze({ ok: false, diagnostics: b.diagnostics });
+  const p = enterGuard("parent", () => {
+    const { data } = readRecord(rawParent, "parent", [], reading("parent"));
+    return admitData<H2aParentActorInput, H2aGuardDiagnosticCode>(
+      PARENT_ACTOR_SPEC, data, "parent", GUARD_SYNTAX,
+    ) as AdmittedParentActor;
+  });
+  if (!p.ok) return Object.freeze({ ok: false, diagnostics: p.diagnostics });
+  return computeSubagentInheritance(b.value, p.value);
+}
