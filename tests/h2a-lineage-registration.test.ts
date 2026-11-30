@@ -3646,4 +3646,104 @@ describe("four-state inputs, non-default shadowing, and standalone symmetric gua
     );
     },
   );
+
+  it(
+    "screens empty and duplicate deny-list rules and probes absent privacy forms",
+    async () => {
+      const rolesDoc = makeRolesTemplate();
+      const baseIn = buildUpsertInput(rolesDoc);
+      const R = H2A_ROLES_TEMPLATE_ID;
+      const okArchi = { ok: true, status: "found", record: { ...ARCHI_V1_BOOTSTRAP_RECORD } };
+      const stubReg = (over: Partial<Record<string, (...args: unknown[]) => unknown>>) => ({
+        resolveTemplateVersion: async () => okArchi,
+        registerTemplateVersion: async () => ({
+          status: "accepted",
+          rawSha256: baseIn.templateEnvelope.templateDigestSha256,
+          templateDigestSha256: baseIn.templateEnvelope.templateDigestSha256,
+          presentationDigest: baseIn.templateEnvelope.templateDigestSha256,
+          pinsDigest: baseIn.templateEnvelope.templateDigestSha256,
+          bundleDigest: baseIn.templateEnvelope.templateDigestSha256,
+          idempotent: false,
+          warnings: [],
+        }),
+        listTemplates: async () => ({ ok: true, status: "ok", records: [] }),
+        ...over,
+      });
+      const runOpts = (over: Record<string, unknown>) =>
+        upsertRoleOntologyGraph(baseIn, {
+          registry: stubReg({}),
+          trustRoot: TRUST_ROOT,
+          clock: { now: () => NOW },
+          ...over,
+        });
+      const validDenyRes = createConfidentialityDenyListV1({
+        version: "entry.d7/v1",
+        saltedTermHashes: [],
+        deterministicPatterns: ["forbidden-token"],
+        piiCategoryRules: ["email"],
+      });
+      if (!validDenyRes.ok) throw new Error("deny-list init failed");
+      const validDeny = validDenyRes.value;
+      expect(
+        await runOpts({
+          privacy: {
+            denyList: { ...validDeny, saltedTermHashes: [], deterministicPatterns: [], piiCategoryRules: [] },
+          },
+        }),
+      ).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_PRIVACY_DENYLIST_VIOLATION",
+          "options.privacy.denyList",
+          "options",
+          "options.privacy.denyList must be a valid ConfidentialityDenyListV1 " +
+            "(confidentiality deny-list must declare at least one rule)",
+        ),
+      );
+    expect(await runOpts({ privacy: { denyList: { ...validDeny, piiCategoryRules: ["email", "email"] } } })).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "options.privacy.denyList.piiCategoryRules[1]",
+        "options",
+        "options.privacy.denyList.piiCategoryRules[1] must not repeat an entry of " +
+          "options.privacy.denyList.piiCategoryRules",
+      ),
+    );
+    expect(await runOpts({ privacy: { denyList: { ...validDeny, piiCategoryRules: ["unknown"] } } })).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "options.privacy.denyList.piiCategoryRules[0]",
+        "options",
+        "options.privacy.denyList.piiCategoryRules[0] must be one of: " +
+          "email, phone, national-id, iban, secret-token, private-key, client-program-code",
+      ),
+    );
+    // Entry check on options.privacy.denyList runs BEFORE auth (fails even with bad callerProvider)
+    expect(
+      await upsertRoleOntologyGraph(
+        { ...baseIn, callerProvider: "sentropic.engram" },
+        {
+          registry: stubReg({}),
+          trustRoot: TRUST_ROOT,
+          clock: { now: () => NOW },
+          privacy: { denyList: { ...validDeny, undeclaredExtra: 1 } },
+        },
+      ),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "options.privacy.denyList.undeclaredExtra",
+        "options",
+        "options.privacy.denyList.undeclaredExtra must not be stated: closed schema",
+      ),
+    );
+    // Empty privacy object & explicit undefined fields succeed cleanly (default D7 rules still apply)
+    for (const privForm of [{}, { denyList: undefined, termSalt: undefined }]) {
+      const okPriv = await runOpts({ privacy: privForm });
+      expect(okPriv.status).toBe("accepted");
+    }
+  });
 });
