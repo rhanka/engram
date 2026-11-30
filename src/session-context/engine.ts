@@ -398,6 +398,9 @@ export interface SessionContextEngineV1 {
   recordAuthoredViewItem(
     input: SessionContextRecordAuthoredItemInputV1,
   ): Promise<Result<SessionContextRecordAuthoredItemResultV1>>;
+  applyContextAmendments(
+    input: SessionContextApplyAmendmentsInputV1,
+  ): Promise<Result<SessionContextApplyAmendmentsResultV1>>;
   noteShadowAnnotated(
     scope: {
       readonly tenantId: string;
@@ -885,6 +888,129 @@ export function createSessionContextEngineV1(options: {
           return shadowRefusal(
             "STORE_UNAVAILABLE",
             "Session storage could not record authored view item.",
+            true,
+          );
+        }
+      });
+    },
+    async applyContextAmendments(rawInput) {
+      let key: SessionContextEngineKeyV1;
+      let amendments: readonly SessionContextAmendmentV1[];
+      let journalEnabled: boolean | undefined;
+      let maxSelectors: number | undefined;
+      let refScopes: Readonly<Record<string, SessionContextRightsScopeV1>> | undefined;
+      try {
+        const obj = decodeStrictObject(
+          snapshot(rawInput),
+          "applyContextAmendments",
+          ["key", "amendments", "journalEnabled", "maxSelectors", "refScopes"],
+          ["key", "amendments"],
+        );
+        if (hasNull(obj)) {
+          return shadowRefusal("INVALID_SCHEMA", "Invalid context amendments input.");
+        }
+        key = decodeEngineKey(obj.key);
+        if (
+          !Array.isArray(obj.amendments) ||
+          obj.amendments.length > 256 ||
+          obj.amendments.some((item) => item === null || typeof item !== "object" || Array.isArray(item))
+        ) {
+          return shadowRefusal("INVALID_SCHEMA", "Invalid context amendments input.");
+        }
+        amendments = obj.amendments as unknown as readonly SessionContextAmendmentV1[];
+        if (Object.hasOwn(obj, "journalEnabled")) {
+          if (typeof obj.journalEnabled !== "boolean") {
+            return shadowRefusal("INVALID_SCHEMA", "Invalid context amendments input.");
+          }
+          journalEnabled = obj.journalEnabled;
+        }
+        if (Object.hasOwn(obj, "maxSelectors")) {
+          assertSafeEpoch(obj.maxSelectors, "maxSelectors");
+          if (obj.maxSelectors < 0) {
+            return shadowRefusal("INVALID_SCHEMA", "Invalid context amendments input.");
+          }
+          maxSelectors = obj.maxSelectors;
+        }
+        if (Object.hasOwn(obj, "refScopes")) {
+          refScopes = decodeScopeRecord(obj.refScopes);
+        }
+      } catch {
+        return shadowRefusal("INVALID_SCHEMA", "Invalid context amendments input.");
+      }
+      const keyString = keyOf(key);
+      return enqueue(keyString, async () => {
+        try {
+          const citedIds = new Set<string>();
+          for (const amendment of amendments) {
+            const ids = (amendment as { sourceEventRecordIds?: unknown }).sourceEventRecordIds;
+            if (Array.isArray(ids)) {
+              for (const id of ids) {
+                if (typeof id === "string" && id.length > 0) citedIds.add(id);
+              }
+            }
+          }
+          const resolvedEventScopes = new Map<string, SessionContextRightsScopeV1>();
+          if (citedIds.size > 0) {
+            const scope: SessionFrontScopeV1 = {
+              tenantId: key.tenantId,
+              workspaceId: key.workspaceId,
+            };
+            const lookedUp = await options.store.transact(scope, async (tx) => {
+              for (const id of citedIds) {
+                const record = await tx.readEvent(id);
+                if (!record) continue;
+                resolvedEventScopes.set(id, resolveEventScope(record, key));
+              }
+              return { ok: true as const, value: true };
+            });
+            if (!lookedUp.ok) return deepFreeze(lookedUp);
+          }
+          let current = await ensureQuery(key);
+          const gateOptions: SessionContextGateOptionsV1 = {
+            ...(journalEnabled === undefined ? {} : { journalEnabled }),
+            ...(maxSelectors === undefined ? {} : { maxSelectors }),
+            callerScope: {
+              tenantId: current.tenantId,
+              workspaceId: current.workspaceId,
+              derivedWorktreeId: current.derivedWorktreeId,
+              ...(current.roleRef === undefined ? {} : { roleRef: current.roleRef }),
+              sessionPseudoId: key.sessionId,
+            },
+            ...(refScopes === undefined ? {} : { refScopes }),
+            eventScopes: resolvedEventScopes,
+          };
+          const verdicts: SessionContextGateVerdictV1[] = [];
+          for (const amendment of amendments) {
+            const evaluated = evaluateSessionContextAmendment(current, amendment, gateOptions);
+            verdicts.push(
+              evaluated.verdict.verdict === "refused"
+                ? {
+                    selectorId: evaluated.verdict.selectorId,
+                    verdict: "refused",
+                    reason: evaluated.verdict.reason,
+                  }
+                : {
+                    selectorId: evaluated.verdict.selectorId,
+                    verdict: evaluated.verdict.verdict,
+                  },
+            );
+            if (evaluated.verdict.verdict === "accepted") {
+              await persistQuery(key, evaluated.query);
+              queries.get(keyString)!.push(evaluated.query);
+              current = evaluated.query;
+            }
+          }
+          return deepFreeze({
+            ok: true as const,
+            value: {
+              verdicts,
+              query: current,
+            },
+          });
+        } catch {
+          return shadowRefusal(
+            "STORE_UNAVAILABLE",
+            "Session storage could not apply context amendments.",
             true,
           );
         }
