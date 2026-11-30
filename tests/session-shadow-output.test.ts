@@ -27,7 +27,10 @@ import {
   type SessionShadowModeV1,
 } from "../src/session-context/engine.js";
 import { deriveSessionContextSelectorId } from "../src/session-context/gate.js";
-import { SESSION_SHADOW_MODES as ADAPTER_SHADOW_MODES } from "../src/session-extraction-adapter.js";
+import {
+  isValidModelRef,
+  SESSION_SHADOW_MODES as ADAPTER_SHADOW_MODES,
+} from "../src/session-extraction-adapter.js";
 import { createLineageRegistryStore } from "../src/lineage-registry/store.js";
 import { bundleProfile } from "../src/profile-bundle.js";
 import { canonicalBytes } from "../src/ontology-guardian/canonical.js";
@@ -2308,6 +2311,55 @@ describe("SJ-10: the shadow's output in the journal", () => {
         { selectorId: deriveSessionContextSelectorId(untrackedAmendMatch), verdict: "accepted" },
       ]);
     }
+  });
+
+  it("rejects unpaired UTF-16 surrogates in isValidModelRef and noteViewItem while keeping valid pairs", async () => {
+    for (const badModel of [
+      "anthropic:\uD800",
+      "anthropic:\uDC00",
+      "\uD800:model",
+      "anthropic:\uDC00\uD800",
+    ]) {
+      expect(isValidModelRef(badModel), badModel).toBe(false);
+    }
+    const validPairModel = "anthropic:m-\uD83D\uDE00";
+    expect(isValidModelRef(validPairModel)).toBe(true);
+
+    const h = makeHarness();
+    const ev = await h.front.recordSessionEvent(speechEnvelope(1, "surrogate guard"));
+    expect(ev.ok).toBe(true);
+    if (!ev.ok) return;
+    const evId = ev.value.eventRecordId;
+    for (const badModel of ["anthropic:\uD800", "anthropic:\uDC00", "anthropic:\uDC00\uD800"]) {
+      await expect(
+        h.engine.noteViewItem(makeKey(), 5, {
+          ref: "sur:bad-model",
+          text: "bad model",
+          authoredBy: "shadow",
+          authorModelRef: badModel,
+          sourceEventRecordIds: [evId],
+        }),
+      ).rejects.toThrow("Model-authored item requires authorModelRef and at least one cited event.");
+    }
+    for (const badEventId of ["ev:\uD800", "ev:\uDC00", "ev:\uDC00\uD800"]) {
+      await expect(
+        h.engine.noteViewItem(makeKey(), 5, {
+          ref: "sur:bad-ev",
+          text: "bad event id",
+          authoredBy: "shadow",
+          authorModelRef: SHADOW_MODEL,
+          sourceEventRecordIds: [badEventId],
+        }),
+      ).rejects.toThrow("Model-authored item requires authorModelRef and at least one cited event.");
+    }
+    const okPair = await h.engine.noteViewItem(makeKey(), 5, {
+      ref: "sur:ok-pair",
+      text: "valid surrogate pair",
+      authoredBy: "shadow",
+      authorModelRef: validPairModel,
+      sourceEventRecordIds: ["ev:\uD83D\uDE00"],
+    });
+    expect(okPair.cursor).toBe("3");
   });
 
   it("enforces shadowMode active modes and noteShadowAnnotated Lot 0.3 entry boundaries", async () => {

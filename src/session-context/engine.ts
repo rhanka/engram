@@ -1,9 +1,6 @@
 import { createHash } from "node:crypto";
 import { canonicalizeJcs } from "../../engram-memory/dist/canonical-json.js";
-import {
-  decodeStrictObject,
-  privacyRefusal,
-} from "../../engram-memory/dist/privacy/pseudonym.js";
+import { decodeStrictObject } from "../../engram-memory/dist/privacy/pseudonym.js";
 import {
   createSessionFrontEngineV1,
   sessionFrontQueryDigestV1,
@@ -23,8 +20,10 @@ import {
 import { deepFreeze } from "../ontology-profile.js";
 import {
   isValidModelRef,
+  refusal as shadowRefusal,
   SESSION_SHADOW_MODES,
   snapshot,
+  UNPAIRED_SURROGATE_RE,
   type SessionShadowModeV1,
 } from "../session-extraction-adapter.js";
 import {
@@ -113,20 +112,13 @@ const VALID_AUTHORS: readonly SessionContextItemRefV1["authoredBy"][] = [
   "dreaming",
 ];
 
-function shadowRefusal(
-  code: Parameters<typeof privacyRefusal>[1],
-  message: string,
-  retryable = false,
-): Result<never> {
-  return deepFreeze(privacyRefusal<never>("capture", code, message, retryable));
-}
-
 function isValidEventId(value: unknown, maxBytes = 512): value is string {
   return (
     typeof value === "string" &&
     value.length > 0 &&
     value === value.trim() &&
     Buffer.byteLength(value, "utf8") <= maxBytes &&
+    !UNPAIRED_SURROGATE_RE.test(value) &&
     !CONTROL_CHAR_RE.test(value)
   );
 }
