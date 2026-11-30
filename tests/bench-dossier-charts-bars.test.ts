@@ -14,6 +14,9 @@ import {
   buildAcceptanceCopy, buildRecallCopy, formatAcceptanceRightGutter, formatRecallRightGutter,
 } from "../src/bench-dossier/charts-bars-copy.js";
 import { computeBarMargins, createBarXMapper, renderBarAxes } from "../src/bench-dossier/charts-bars-axes.js";
+import {
+  collectBarFamilySwatches, collectSharedStateSwatches, renderBarLegendShell,
+} from "../src/bench-dossier/charts-bars-legend.js";
 
 function catchBar(fn: () => unknown): readonly [string, string, string, string] {
   try { fn(); } catch (err) {
@@ -520,5 +523,73 @@ describe("BD-10 tree-09: renderBarAxes percent ticks and asymmetric margin cente
       + '<text x="720" y="142" font-size="13" font-weight="700" text-anchor="middle"'
       + ' fill="var(--st-semantic-text-primary, #0f172a)">Acceptance</text>';
     expect(pctAxes).toBe(EXP_PCT);
+  });
+});
+
+describe("BD-10 tree-10: bar legend shell wrapping at totalWidth - 30 and shared swatches", () => {
+  it("wraps legend rows at exact totalWidth - 30 boundary and builds shared family/state swatches", () => {
+    const oRec = makeBarRecord({ armId: "o", provider: "OpenAI", model: "gpt-6-astra" });
+    const zRec = makeBarRecord({ armId: "z", provider: "Zhipu", model: "zai-glm-5-3" });
+    const n250 = ["Estimator: Unweighted sample · Partition: eval", "No primary records for field."];
+    const wFit = renderBarLegendShell({
+      ml: 250, totalWidth: 425, legendTop: 140, primaryRecords: [oRec, zRec], extraSwatches: [], legendNotes: n250,
+    });
+    const wWrap = renderBarLegendShell({
+      ml: 250, totalWidth: 424, legendTop: 140, primaryRecords: [oRec, zRec], extraSwatches: [], legendNotes: n250,
+    });
+    const notesTailFit = '<text x="250" y="162" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">Estimator: Unweighted sample ·</text>'
+      + '<text x="250" y="180" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">Partition: eval</text>'
+      + '<text x="250" y="198" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">No primary records for field.</text>';
+    const notesTailWrap = '<text x="250" y="184" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">Estimator: Unweighted sample ·</text>'
+      + '<text x="250" y="202" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">Partition: eval</text>'
+      + '<text x="250" y="220" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">No primary records for field.</text>';
+    expect([wFit, wWrap]).toEqual([
+      {
+        legendHeight: 84, legendNotes: n250,
+        legendXml: '<circle cx="255" cy="136" r="5" fill="var(--st-semantic-data-category1, #4E79A7)"'
+          + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="265" y="140"'
+          + ' font-size="11.5" font-weight="400" text-anchor="start"'
+          + ' fill="var(--st-semantic-text-primary, #0f172a)">OpenAI</text><circle cx="331.29" cy="136" r="5"'
+          + ' fill="var(--st-semantic-data-category8, #FF9DA7)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+          + ' stroke-width="1"/><text x="341.29" y="140" font-size="11.5" font-weight="400" text-anchor="start"'
+          + ` fill="var(--st-semantic-text-primary, #0f172a)">Zhipu</text>${notesTailFit}`,
+      },
+      {
+        legendHeight: 106, legendNotes: n250,
+        legendXml: '<circle cx="255" cy="136" r="5" fill="var(--st-semantic-data-category1, #4E79A7)"'
+          + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="265" y="140"'
+          + ' font-size="11.5" font-weight="400" text-anchor="start"'
+          + ' fill="var(--st-semantic-text-primary, #0f172a)">OpenAI</text><circle cx="255" cy="158" r="5"'
+          + ' fill="var(--st-semantic-data-category8, #FF9DA7)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+          + ' stroke-width="1"/><text x="265" y="162" font-size="11.5" font-weight="400" text-anchor="start"'
+          + ` fill="var(--st-semantic-text-primary, #0f172a)">Zhipu</text>${notesTailWrap}`,
+      },
+    ]);
+    const starRec = makeBarRecord({
+      armId: "c", provider: "Cascades", model: "cp", isCascade: true, incomplete: true, isHighlighted: true,
+    });
+    const fams = collectBarFamilySwatches([{ record: oRec, shape: "circle" }, { record: starRec, shape: "star" }]);
+    expect([
+      fams.map((s) => [s.label, s.draw(250, 140)]),
+      collectSharedStateSwatches([{ record: oRec }, { record: starRec }], "en").map((s) => s.label),
+      collectSharedStateSwatches([{ record: starRec }], "fr").map((s) => s.label),
+    ]).toEqual([
+      [
+        ["circle: gpt-6-astra", '<circle cx="255" cy="136" r="4.5" fill="var(--st-semantic-text-secondary, #475569)"'
+          + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/>'],
+        ["star: Cascade", '<polygon points="255,129.25 256.79,133.54 261.42,133.91 257.89,136.94 258.97,141.46'
+          + ' 255,139.04 251.03,141.46 252.11,136.94 248.58,133.91 253.21,133.54"'
+          + ' fill="var(--st-semantic-text-secondary, #475569)"'
+          + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/>'],
+      ],
+      ["Incomplete", "Highlighted"],
+      ["Incomplet", "Mis en avant"],
+    ]);
   });
 });
