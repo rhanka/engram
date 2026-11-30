@@ -3111,4 +3111,95 @@ describe("four-state inputs, non-default shadowing, and standalone symmetric gua
 
     },
   );
+
+  it(
+    "rejects misbound role edges, scope cycles, and empty external target suffixes",
+    async () => {
+      const { store } = await openRegistryWithTrack("sentropic.agile-product");
+      const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+      const rolesDoc = makeRolesTemplate();
+      const rolesSeed = makeRolesSeedGraph();
+      const R = H2A_ROLES_TEMPLATE_ID;
+      const runRoles = (nodes = rolesSeed.nodes, edges = rolesSeed.edges) =>
+        upsertRoleOntologyGraph(buildUpsertInput(rolesDoc, { seedGraphNodes: nodes, seedGraphEdges: edges }), opts);
+      const badRoleEdge = rolesSeed.edges.map((e) =>
+        e.edgeId === "e:role" ? { ...e, targetEntityId: "h2a_role:PRINCIPAL" } : e,
+      );
+    expect(await runRoles(rolesSeed.nodes, badRoleEdge)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_DOMAIN_POLICY_INVALID",
+        "input.seedGraphEdges[1].targetEntityId",
+        R,
+        "input.seedGraphEdges[1].targetEntityId must bind to AGENTS",
+      ),
+    );
+    const badBoundEdge = rolesSeed.edges.map((e) =>
+      e.edgeId === "e:sub2" ? { ...e, targetEntityId: "h2a_inst:root" } : e,
+    );
+    expect(await runRoles(rolesSeed.nodes, badBoundEdge)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_NODE_INVALID_IDENTIFIER",
+        "input.seedGraphEdges[3].targetEntityId",
+        R,
+        "input.seedGraphEdges[3].targetEntityId must match parent",
+      ),
+    );
+    expect(
+      await runRoles(rolesSeed.nodes, [
+        ...rolesSeed.edges,
+        {
+          edgeId: "e:sc-cyc",
+          relationTypeId: "parentScope",
+          sourceEntityId: "h2a_scope:org",
+          targetEntityId: "h2a_scope:ws",
+        },
+      ]),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_REL_INVALID_HIERARCHY",
+        "input.seedGraphEdges",
+        R,
+        "input.seedGraphEdges must be acyclic on parentScope",
+      ),
+    );
+    expect(
+      await runRoles(rolesSeed.nodes, [
+        ...rolesSeed.edges,
+        {
+          edgeId: "e:dup-p",
+          relationTypeId: "parentScope",
+          sourceEntityId: "h2a_scope:ws",
+          targetEntityId: "h2a_scope:org",
+        },
+      ]),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_REL_INVALID_HIERARCHY",
+        "input.seedGraphEdges",
+        R,
+        "input.seedGraphEdges must be a tree on parentScope",
+      ),
+    );
+
+    // Kills C42 (empty & whitespace external target suffix)
+    for (const badExtTarget of ["archi_v1:actor:", "archi_v1:actor:   "]) {
+      const badExtEdges = rolesSeed.edges.map((e) =>
+        e.edgeId === "e:archi" ? { ...e, targetEntityId: badExtTarget } : e,
+      );
+      expect(await runRoles(rolesSeed.nodes, badExtEdges)).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_REL_UNKNOWN_ENDPOINT_TYPE",
+          "input.seedGraphEdges[5].targetEntityId",
+          R,
+          "input.seedGraphEdges[5].targetEntityId must match target_types",
+        ),
+      );
+    }
+    },
+  );
 });
