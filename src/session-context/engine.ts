@@ -395,6 +395,9 @@ export interface SessionContextEngineV1 {
     entry: SessionContextViewEntryV1,
     sourceSessionId?: string,
   ): Promise<{ readonly cursor: string }>;
+  recordAuthoredViewItem(
+    input: SessionContextRecordAuthoredItemInputV1,
+  ): Promise<Result<SessionContextRecordAuthoredItemResultV1>>;
   noteShadowAnnotated(
     scope: {
       readonly tenantId: string;
@@ -777,6 +780,114 @@ export function createSessionContextEngineV1(options: {
         list.push({ tier, source, entry: { ...entry, digest, cursor: committed } });
         extraItems.set(keyString, list);
         return { cursor: committed };
+      });
+    },
+    async recordAuthoredViewItem(rawInput) {
+      let key: SessionContextEngineKeyV1;
+      let tier: 3 | 5;
+      let entry: AdmittedSessionContextViewEntryV1;
+      let sourceSessionId: string | undefined;
+      try {
+        const obj = decodeStrictObject(
+          snapshot(rawInput),
+          "recordAuthoredViewItem",
+          ["key", "tier", "entry", "sourceSessionId"],
+          ["key", "tier", "entry"],
+        );
+        key = decodeEngineKey(obj.key);
+        if (obj.tier !== 3 && obj.tier !== 5) {
+          return shadowRefusal("INVALID_SCHEMA", "Invalid authored view item.");
+        }
+        tier = obj.tier;
+        if (Object.hasOwn(obj, "sourceSessionId")) {
+          if (!isValidEventId(obj.sourceSessionId)) {
+            return shadowRefusal("INVALID_SCHEMA", "Invalid authored view item.");
+          }
+          sourceSessionId = obj.sourceSessionId;
+        }
+        const admitted = admitAuthoredViewEntry(obj.entry);
+        if (!admitted.ok) return admitted;
+        entry = admitted.value;
+      } catch {
+        return shadowRefusal("INVALID_SCHEMA", "Invalid authored view item.");
+      }
+      const keyString = keyOf(key);
+      return enqueue(keyString, async () => {
+        try {
+          if (entry.sourceEventRecordIds.length > 0) {
+            const scope: SessionFrontScopeV1 = {
+              tenantId: key.tenantId,
+              workspaceId: key.workspaceId,
+            };
+            const verified = await options.store.transact(scope, async (tx) => {
+              for (const id of entry.sourceEventRecordIds) {
+                const record = await tx.readEvent(id);
+                if (!record) {
+                  return shadowRefusal("NOT_FOUND", "Cited session event not found.");
+                }
+                const eventScope = resolveEventScope(record, key);
+                if (!isTargetScopeAllowed(key, eventScope)) {
+                  return shadowRefusal(
+                    "UNAUTHORIZED",
+                    "Cited session event is outside the authorized scope.",
+                  );
+                }
+              }
+              return { ok: true as const, value: true };
+            });
+            if (!verified.ok) return deepFreeze(verified);
+          }
+          const head = await ensureQuery(key);
+          const list = extraItems.get(keyString) ?? [];
+          if (
+            list.some(
+              (item) => item.entry.ref === entry.ref && item.entry.replacedAtCursor === undefined,
+            )
+          ) {
+            return shadowRefusal("DIGEST_CONFLICT", "View item ref already exists.");
+          }
+          const digest = entry.digest ?? textDigest(entry.text);
+          const source = sourceSessionId ?? key.sessionId;
+          const committed = await recordNeutral(
+            key,
+            `sj10:item:${head.queryId}:${entry.ref}:${list.length + 1}`,
+            source,
+            { kind: "session_context_item", tier, textDigest: digest },
+          );
+          const viewEntry: SessionContextViewEntryV1 = {
+            ref: entry.ref,
+            text: entry.text,
+            digest,
+            ...(entry.slice === undefined ? {} : { slice: entry.slice }),
+            ...(entry.disclosure === undefined ? {} : { disclosure: entry.disclosure }),
+            authoredBy: entry.authoredBy,
+            ...(entry.authorModelRef === undefined ? {} : { authorModelRef: entry.authorModelRef }),
+            sourceEventRecordIds: [...entry.sourceEventRecordIds],
+            cursor: committed,
+          };
+          list.push({
+            tier,
+            source,
+            ...(entry.subject === undefined ? {} : { subject: entry.subject }),
+            entry: viewEntry,
+          });
+          extraItems.set(keyString, list);
+          const disagreed = disagreedRefsAt(keyString, committed).has(entry.ref);
+          return deepFreeze({
+            ok: true as const,
+            value: {
+              cursor: committed,
+              ref: entry.ref,
+              ...(disagreed ? { disagreement: true as const } : {}),
+            },
+          });
+        } catch {
+          return shadowRefusal(
+            "STORE_UNAVAILABLE",
+            "Session storage could not record authored view item.",
+            true,
+          );
+        }
       });
     },
     noteShadowAnnotated(rawScope, throughOrdinal, atCursor) {
