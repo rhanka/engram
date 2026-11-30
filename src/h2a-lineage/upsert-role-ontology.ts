@@ -1361,3 +1361,83 @@ function indexSeedNodes(
 
   return { nodeById, extTrack, noTrackPin, subParent, instKey, roleCode };
 }
+
+function validateSeedEdges(
+  edges: readonly H2aSeedGraphEdge[],
+  index: SeedNodeIndex,
+  docRels: Readonly<Record<string, unknown>>,
+  docNodes: Readonly<Record<string, unknown>>,
+  instKeySet: ReadonlySet<string>,
+  trackRelations: ReadonlySet<string>,
+  actorRoles: Map<string, Set<string>>,
+  outCounts: Map<string, Map<string, number>>,
+  inCounts: Map<string, Map<string, number>>,
+): void {
+  const incCount = (outer: Map<string, Map<string, number>>, relId: string, entityId: string) => {
+    let inner = outer.get(relId);
+    if (inner === undefined) {
+      inner = new Map<string, number>();
+      outer.set(relId, inner);
+    }
+    inner.set(entityId, (inner.get(entityId) ?? 0) + 1);
+  };
+  edges.forEach((edge, idx) => {
+    const base = `input.seedGraphEdges[${idx}]`;
+    const rel = Object.hasOwn(docRels, edge.relationTypeId)
+      ? (docRels[edge.relationTypeId] as Record<string, unknown>)
+      : null;
+    if (!rel || typeof rel !== "object") {
+      refuse<MetamodelDiagnosticCode>("MM_REL_UNKNOWN_ENDPOINT_TYPE", `${base}.relationTypeId`, "exist in template");
+    }
+    const srcs = Array.isArray(rel.source_types) ? (rel.source_types as string[]) : [];
+    const tgts = Array.isArray(rel.target_types) ? (rel.target_types as string[]) : [];
+    const srcNode = index.nodeById.get(edge.sourceEntityId);
+    if (!srcNode || !srcs.includes(srcNode.entityTypeId)) {
+      refuse<MetamodelDiagnosticCode>("MM_REL_UNKNOWN_ENDPOINT_TYPE", `${base}.sourceEntityId`, "match source_types");
+    }
+    const tgtNode = index.nodeById.get(edge.targetEntityId);
+    const extOk = tgtNode === undefined && tgts.some((t) => isValidExternalTargetId(edge.targetEntityId, t));
+    if (!extOk && (!tgtNode || !tgts.includes(tgtNode.entityTypeId))) {
+      refuse<MetamodelDiagnosticCode>("MM_REL_UNKNOWN_ENDPOINT_TYPE", `${base}.targetEntityId`, "match target_types");
+    }
+    if (rel.attributes !== undefined) {
+      validateDeclaredAttributes(
+        edge.attributes ?? {},
+        rel.attributes,
+        `${base}.attributes`,
+        0,
+        { nodeById: index.nodeById, docNodes, instKeySet, nodeTypeId: null, allowParentInstanceRef: false },
+        null,
+      );
+    }
+    const touchesExtTrackStep =
+      (index.extTrack.has(edge.sourceEntityId) && tgtNode?.entityTypeId === "H2aSkillStepNode") ||
+      (index.extTrack.has(edge.targetEntityId) && srcNode.entityTypeId === "H2aSkillStepNode");
+    if (touchesExtTrackStep) {
+      refuse<MetamodelDiagnosticCode>(
+        "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+        base,
+        "not attach H2aSkillStepNode to a @sentropic/track anchor",
+      );
+    }
+    if (trackRelations.has(edge.relationTypeId) && index.noTrackPin.has(edge.sourceEntityId)) {
+      refuse<MetamodelDiagnosticCode>("MM_DOMAIN_POLICY_INVALID", base, "keep requiresTrackPin:false off Track");
+    }
+    if (edge.relationTypeId === "holdsStandardRole") {
+      const heldRole = index.roleCode.get(edge.targetEntityId) ?? "";
+      if (index.subParent.has(edge.sourceEntityId) && heldRole !== SUBAGENT_INHERITED_ROLE) {
+        refuse<MetamodelDiagnosticCode>("MM_DOMAIN_POLICY_INVALID", `${base}.targetEntityId`, "bind to AGENTS");
+      }
+      if (srcNode.entityTypeId === "H2aActorInstance") {
+        let held = actorRoles.get(edge.sourceEntityId);
+        if (held === undefined) {
+          held = new Set<string>();
+          actorRoles.set(edge.sourceEntityId, held);
+        }
+        held.add(heldRole);
+      }
+    }
+    incCount(outCounts, edge.relationTypeId, edge.sourceEntityId);
+    incCount(inCounts, edge.relationTypeId, edge.targetEntityId);
+  });
+}
