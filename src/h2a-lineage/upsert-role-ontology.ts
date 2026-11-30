@@ -422,3 +422,94 @@ export async function verifyArchiV1Unchanged(rawRegistry: unknown): Promise<Veri
   }
   return checkArchiWithReader(captured.value);
 }
+
+const MAX_TEMPLATE_BYTES = 2 ** 23;
+const MM_SYNTAX: MetamodelDiagnosticCode = "MM_SYNTAX_NON_PLAIN_OBJECT";
+const MM_IDENTITY: MetamodelDiagnosticCode = "MM_IDENTITY_MISSING_REQUIRED";
+const MM_MANDATE: MetamodelDiagnosticCode = "MM_AUTH_MANDATE_MISSING_OR_INVALID";
+const MM_SOLE: MetamodelDiagnosticCode = "MM_AUTH_LINEAGE_SOLE_AUTHOR_VIOLATION";
+const MM_DIGEST: MetamodelDiagnosticCode = "MM_DIGEST_MISMATCH";
+
+const PROVENANCE_SPEC = recSpec<MetamodelDiagnosticCode>({
+  sourceRepo: req(NON_EMPTY),
+  sourcePath: req(NON_EMPTY),
+  sourceRevision: req(NON_EMPTY),
+});
+const TEMPLATE_ENV_SPEC = recSpec<MetamodelDiagnosticCode>({
+  lineage: req(LINEAGE_SPEC, MM_IDENTITY),
+  templateId: req(TEMPLATE_ID_SPEC, MM_IDENTITY),
+  templateVersion: req(SEMVER_SPEC, "MM_VERSION_NOT_EXACT_SEMVER"),
+  templateDigestSha256: req(SHA256_SPEC, MM_DIGEST),
+});
+const COMP_PIN_SPEC = recSpec<MetamodelDiagnosticCode>({
+  importAlias: opt(NON_EMPTY, "MM_COMPOSE_UNKNOWN_EXTERNAL_TYPE"),
+  lineage: req(LINEAGE_SPEC, "MM_COMPOSE_TARGET_NOT_REGISTERED"),
+  templateId: req(TEMPLATE_ID_SPEC, "MM_COMPOSE_TARGET_NOT_REGISTERED"),
+  templateVersion: req(SEMVER_SPEC, "MM_COMPOSE_FLOATING_VERSION"),
+  templateDigestSha256: req(SHA256_SPEC, "MM_COMPOSE_INVALID_DIGEST"),
+});
+const SEED_NODE_SPEC = recSpec<MetamodelDiagnosticCode>({
+  entityId: req(NON_EMPTY, "MM_NODE_INVALID_IDENTIFIER"),
+  entityTypeId: req(NON_EMPTY, "MM_NODE_INVALID_IDENTIFIER"),
+  payload: req(JSON_RECORD_SPEC, "MM_ATTR_INVALID_DECLARATION"),
+});
+const SEED_EDGE_SPEC = recSpec<MetamodelDiagnosticCode>({
+  edgeId: req(NON_EMPTY, "MM_NODE_INVALID_IDENTIFIER"),
+  relationTypeId: req(NON_EMPTY, "MM_REL_UNKNOWN_ENDPOINT_TYPE"),
+  sourceEntityId: req(NON_EMPTY, "MM_REL_UNKNOWN_ENDPOINT_TYPE"),
+  targetEntityId: req(NON_EMPTY, "MM_REL_UNKNOWN_ENDPOINT_TYPE"),
+  attributes: opt(JSON_RECORD_SPEC, "MM_ATTR_INVALID_DECLARATION"),
+});
+const UPSERT_INPUT_SPEC = recSpec<MetamodelDiagnosticCode>({
+  writerMandateId: req(NON_EMPTY, MM_MANDATE),
+  writerMandate: req(JSON_RECORD_SPEC, MM_MANDATE),
+  callerProvider: req(NON_EMPTY, MM_MANDATE),
+  metamodelVersion: req(oneOf(H2A_METAMODEL_VERSION), "MM_IDENTITY_UNKNOWN_METAMODEL_VERSION"),
+  templateEnvelope: req(TEMPLATE_ENV_SPEC),
+  composedLineagePins: req(listOf(COMP_PIN_SPEC)),
+  provenance: req(PROVENANCE_SPEC),
+  originTxId: req(NON_EMPTY),
+  envelopeDigest: opt(SHA256_SPEC, MM_MANDATE),
+  seedGraphNodes: opt(listOf(SEED_NODE_SPEC, { distinct: "entityId" })),
+  seedGraphEdges: opt(listOf(SEED_EDGE_SPEC, { distinct: "edgeId" })),
+});
+
+type AdmittedUpsertInput = Admitted<"upsert-input", UpsertH2aOntologyGraphInput>;
+type CapturedRegistry = Readonly<
+  Record<"registerTemplateVersion" | "resolveTemplateVersion" | "listTemplates", (...args: unknown[]) => unknown>
+>;
+type AdmittedUpsertOptions = Admitted<
+  "upsert-options",
+  {
+    readonly registry: CapturedRegistry;
+    readonly trustRoot: { readonly resolvePublicKey: (keyId: string) => unknown };
+    readonly clock: { readonly now: () => unknown };
+    readonly privacy: MetamodelPrivacyContext | undefined;
+  }
+>;
+
+const enterMeta = <V>(root: string, read: () => V, subject = root): Entered<V, MetamodelDiagnostic> =>
+  enterWith(
+    root,
+    read,
+    MM_SYNTAX,
+    (s) => metaDiag(s.code, s.path, H2A_LINEAGE_ID, subject, `${s.path} must ${s.expected}`),
+  );
+
+function admitUpsertInput(raw: unknown): Entered<AdmittedUpsertInput, MetamodelDiagnostic> {
+  return enterMeta("input", () => {
+    const { data, apart } = readRecord(raw, "input", ["rawTemplateUtf8"], reading("input"));
+    const settled = admitData<Omit<UpsertH2aOntologyGraphInput, "rawTemplateUtf8">, MetamodelDiagnosticCode>(
+      UPSERT_INPUT_SPEC, data, "input", MM_SYNTAX,
+    );
+    const rawText = apart.get("rawTemplateUtf8");
+    if (
+      typeof rawText !== "string" || rawText.trim().length === 0 ||
+      rawText.length > MAX_TEMPLATE_BYTES || Buffer.byteLength(rawText, "utf8") > MAX_TEMPLATE_BYTES ||
+      !isWellFormedText(rawText)
+    ) {
+      refuse<MetamodelDiagnosticCode>("MM_SYNTAX_PARSE_ERROR", "input.rawTemplateUtf8", "be non-empty UTF-8 text");
+    }
+    return Object.freeze({ ...settled, rawTemplateUtf8: rawText }) as AdmittedUpsertInput;
+  });
+}
