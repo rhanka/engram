@@ -1646,3 +1646,125 @@ describe("h2a lineage composition, archi@1, external anchors, and cycles (RED 2)
     },
   );
 });
+
+describe("seed graph schema, id_prefix, declared attributes, and cardinality enforcement (Blocker 2d)", () => {
+  it("validates id_prefix and declared node attributes against the normalized template", async () => {
+      const { opts, R, strictDoc, validNodes, validEdges, runStrict } = await makeStrictSeedCase();
+
+    for (const badId of ["wrong:AGENTS", "h2a_role:", "h2a_role:   "]) {
+      expect(await runStrict([{ ...validNodes[0]!, entityId: badId }], [])).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_NODE_INVALID_IDENTIFIER",
+          "input.seedGraphNodes[0].entityId",
+          R,
+          "input.seedGraphNodes[0].entityId must start with h2a_role:",
+        ),
+      );
+    }
+
+    const p0 = validNodes[0]!.payload;
+    const attrCases: ReadonlyArray<readonly [Record<string, unknown>, string, string]> = [
+      [{ ...p0, undeclaredField: 999 }, "undeclaredField", "be declared in attributes"],
+      [{ roleCode: "AGENTS" }, "canSignMandateArtifact", "be stated"],
+      [{ ...p0, roleCode: "SUPERADMIN" }, "roleCode", "be a declared enum value"],
+      [{ ...p0, canSignMandateArtifact: "not-a-boolean" }, "canSignMandateArtifact", "be a boolean"],
+      [{ ...p0, label: "A" }, "label", "have length >= 2"],
+      [{ ...p0, label: "ABCDEFGHIJK" }, "label", "have length <= 10"],
+      [{ ...p0, label: "lower" }, "label", "match pattern ^[A-Z]+$"],
+      [{ ...p0, weight: 0.1 }, "weight", "be >= 0.5"],
+      [{ ...p0, weight: 11 }, "weight", "be <= 10.5"],
+      [{ ...p0, rank: 2.5 }, "rank", "be an integer"],
+      [{ ...p0, rank: 0 }, "rank", "be >= 1"],
+      [{ ...p0, rank: 7 }, "rank", "be <= 6"],
+      [{ ...p0, createdAt: "2025-02-29T10:00:00Z" }, "createdAt", "be a valid RFC 3339 timestamp"],
+      [{ ...p0, specDigest: "not-a-digest" }, "specDigest", "be a valid digest"],
+      [{ ...p0, tags: [] }, "tags", "have >= 1 items"],
+      [{ ...p0, tags: ["a", "b", "c"] }, "tags", "have <= 2 items"],
+      [{ ...p0, tags: [""] }, "tags[0]", "have length >= 1"],
+      [{ ...p0, meta: {} }, "meta.owner", "be stated"],
+      [{ ...p0, meta: { owner: "h2a", extra: 1 } }, "meta.extra", "be declared in attributes"],
+    ];
+    for (const [badPayload, subPath, expectedMsg] of attrCases) {
+      const path = `input.seedGraphNodes[0].payload.${subPath}`;
+      expect(await runStrict([{ ...validNodes[0]!, payload: badPayload }, validNodes[1]!], validEdges)).toEqual(
+        refused("refused-metamodel-invalid", "MM_ATTR_INVALID_DECLARATION", path, R, `${path} must ${expectedMsg}`),
+      );
+    }
+
+    },
+  );
+
+  it(
+    "validates ref targets and edge attributes against declared types",
+    async () => {
+      const { opts, R, strictDoc, validNodes, validEdges, runStrict } = await makeStrictSeedCase();
+
+    expect(
+      await runStrict(
+        [
+          validNodes[0]!,
+          { ...validNodes[1]!, payload: { ...validNodes[1]!.payload, primaryRoleRef: "h2a_scope:org" } },
+          { entityId: "h2a_scope:org", entityTypeId: "H2aScope", payload: {} },
+        ],
+        validEdges,
+      ),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_ATTR_INVALID_DECLARATION",
+        "input.seedGraphNodes[1].payload.primaryRoleRef",
+        R,
+        "input.seedGraphNodes[1].payload.primaryRoleRef must reference a declared target type",
+      ),
+    );
+    expect(
+      await runStrict(
+        [validNodes[0]!, { ...validNodes[1]!, payload: { ...validNodes[1]!.payload, archiRef: "archi_v1:actor:" } }],
+        validEdges,
+      ),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_ATTR_INVALID_DECLARATION",
+        "input.seedGraphNodes[1].payload.archiRef",
+        R,
+        "input.seedGraphNodes[1].payload.archiRef must reference a declared target type",
+      ),
+    );
+
+    expect(await runStrict(validNodes, [{ ...validEdges[0]!, attributes: undefined }])).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_ATTR_INVALID_DECLARATION",
+        "input.seedGraphEdges[0].attributes.grantReason",
+        R,
+        "input.seedGraphEdges[0].attributes.grantReason must be stated",
+      ),
+    );
+    expect(
+      await runStrict(validNodes, [{ ...validEdges[0]!, attributes: { grantReason: "ok", priority: 9 } }]),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_ATTR_INVALID_DECLARATION",
+        "input.seedGraphEdges[0].attributes.priority",
+        R,
+        "input.seedGraphEdges[0].attributes.priority must be <= 5",
+      ),
+    );
+    expect(
+      await runStrict(validNodes, [{ ...validEdges[0]!, attributes: { grantReason: "ok", bogus: true } }]),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_ATTR_INVALID_DECLARATION",
+        "input.seedGraphEdges[0].attributes.bogus",
+        R,
+        "input.seedGraphEdges[0].attributes.bogus must be declared in attributes",
+      ),
+    );
+
+    },
+  );
+});
