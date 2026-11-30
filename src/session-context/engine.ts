@@ -446,6 +446,7 @@ export function createSessionContextEngineV1(options: {
   const slotEventIds = new Map<string, Set<string>>();
   const seen = new Map<string, { watermark: SessionContextWatermarkV1; refs: Set<string> }>();
   const keyOfSession = new Map<string, string>();
+  const sessionKeysBySpace = new Map<string, Set<string>>();
   const persisted = new Set<string>();
   const chains = new Map<string, Promise<void>>();
   let cursor = "0";
@@ -501,6 +502,24 @@ export function createSessionContextEngineV1(options: {
   const keyOf = (key: SessionContextEngineKeyV1): string => canonicalizeJcs({ tenantId: key.tenantId, workspaceId: key.workspaceId, worktreeId: key.derivedWorktreeId, ...(key.roleRef === undefined ? { kind: "session", sessionId: key.sessionId } : { kind: "role", roleRef: key.roleRef }) });
   const latest = (keyString: string): SessionContextQueryV1 | undefined => { const vs = queries.get(keyString); return vs === undefined || vs.length === 0 ? undefined : vs[vs.length - 1]!; };
   const versionsOf = (queryId: string): SessionContextQueryV1[] => { for (const vs of queries.values()) if (vs[0]?.queryId === queryId) return vs; return []; };
+  const spaceSessionKey = (tenantId: string, workspaceId: string, sessionId: string): string =>
+    JSON.stringify([tenantId, workspaceId, sessionId]);
+  const bindSession = (key: SessionContextEngineKeyV1, keyString: string): void => {
+    keyOfSession.set(key.sessionId, keyString);
+    const spaceKey = spaceSessionKey(key.tenantId, key.workspaceId, key.sessionId);
+    const observed = sessionKeysBySpace.get(spaceKey) ?? new Set<string>();
+    observed.add(keyString);
+    sessionKeysBySpace.set(spaceKey, observed);
+  };
+  const closedEventScope = (record: {
+    readonly scope: SessionFrontScopeV1;
+    readonly sessionRef?: string;
+  }): SessionContextRightsScopeV1 => ({
+    tenantId: record.scope.tenantId,
+    workspaceId: record.scope.workspaceId,
+    derivedWorktreeId: "",
+    ...(record.sessionRef === undefined ? {} : { sessionPseudoId: record.sessionRef }),
+  });
   const resolveEventScope = (
     record: {
       readonly scope: SessionFrontScopeV1;
@@ -509,42 +528,57 @@ export function createSessionContextEngineV1(options: {
     },
     callerKey: SessionContextEngineKeyV1,
   ): SessionContextRightsScopeV1 => {
-    const queryFromRecord =
-      record.contextRecord !== undefined
-        ? versionsOf(record.contextRecord.answeredWatermark.queryId)[0]
-        : undefined;
-    const sessionKeyString =
-      record.sessionRef !== undefined ? keyOfSession.get(record.sessionRef) : undefined;
-    const queryFromSession =
-      sessionKeyString !== undefined ? latest(sessionKeyString) : undefined;
-    const ownerQuery = queryFromRecord ?? queryFromSession;
-    if (
-      ownerQuery !== undefined &&
-      ownerQuery.tenantId === record.scope.tenantId &&
-      ownerQuery.workspaceId === record.scope.workspaceId
-    ) {
+    if (record.contextRecord !== undefined) {
+      const queryFromRecord = versionsOf(record.contextRecord.answeredWatermark.queryId)[0];
+      if (
+        queryFromRecord === undefined ||
+        queryFromRecord.tenantId !== record.scope.tenantId ||
+        queryFromRecord.workspaceId !== record.scope.workspaceId
+      ) {
+        return closedEventScope(record);
+      }
       return {
         tenantId: record.scope.tenantId,
         workspaceId: record.scope.workspaceId,
-        derivedWorktreeId: ownerQuery.derivedWorktreeId,
-        ...(ownerQuery.roleRef === undefined ? {} : { roleRef: ownerQuery.roleRef }),
+        derivedWorktreeId: queryFromRecord.derivedWorktreeId,
+        ...(queryFromRecord.roleRef === undefined ? {} : { roleRef: queryFromRecord.roleRef }),
         ...(record.sessionRef === undefined ? {} : { sessionPseudoId: record.sessionRef }),
       };
     }
-    if (record.sessionRef !== undefined && record.sessionRef === callerKey.sessionId) {
-      return {
-        tenantId: record.scope.tenantId,
-        workspaceId: record.scope.workspaceId,
-        derivedWorktreeId: callerKey.derivedWorktreeId,
-        ...(callerKey.roleRef === undefined ? {} : { roleRef: callerKey.roleRef }),
-        sessionPseudoId: record.sessionRef,
-      };
+    if (record.sessionRef !== undefined) {
+      const observed = sessionKeysBySpace.get(
+        spaceSessionKey(record.scope.tenantId, record.scope.workspaceId, record.sessionRef),
+      );
+      if (observed !== undefined) {
+        if (observed.size !== 1) return closedEventScope(record);
+        const ownerQuery = latest([...observed][0]!)!;
+        return {
+          tenantId: record.scope.tenantId,
+          workspaceId: record.scope.workspaceId,
+          derivedWorktreeId: ownerQuery.derivedWorktreeId,
+          ...(ownerQuery.roleRef === undefined ? {} : { roleRef: ownerQuery.roleRef }),
+          sessionPseudoId: record.sessionRef,
+        };
+      }
+      if (
+        record.scope.tenantId === callerKey.tenantId &&
+        record.scope.workspaceId === callerKey.workspaceId &&
+        record.sessionRef === callerKey.sessionId
+      ) {
+        return {
+          tenantId: record.scope.tenantId,
+          workspaceId: record.scope.workspaceId,
+          derivedWorktreeId: callerKey.derivedWorktreeId,
+          ...(callerKey.roleRef === undefined ? {} : { roleRef: callerKey.roleRef }),
+          sessionPseudoId: record.sessionRef,
+        };
+      }
+      return closedEventScope(record);
     }
     return {
       tenantId: record.scope.tenantId,
       workspaceId: record.scope.workspaceId,
       derivedWorktreeId: callerKey.derivedWorktreeId,
-      ...(record.sessionRef === undefined ? {} : { sessionPseudoId: record.sessionRef }),
     };
   };
   const disagreedRefsAt = (keyString: string, at: Cursor): ReadonlySet<string> => {
@@ -692,17 +726,20 @@ export function createSessionContextEngineV1(options: {
     persisted.add(mark);
     if (BigInt(receipt.value.cursor) > BigInt(cursor)) cursor = receipt.value.cursor;
   };
-  const ensureQuery = async (key: SessionContextEngineKeyV1): Promise<SessionContextQueryV1> => {
+  const ensureQuery = async (
+    key: SessionContextEngineKeyV1,
+    bind = true,
+  ): Promise<SessionContextQueryV1> => {
     const keyString = keyOf(key);
     const head = latest(keyString);
     if (head !== undefined) {
-      keyOfSession.set(key.sessionId, keyString);
+      if (bind) bindSession(key, keyString);
       return head;
     }
     const full = buildInitialQuery(key);
     await persistQuery(key, full);
     queries.set(keyString, [full]);
-    keyOfSession.set(key.sessionId, keyString);
+    if (bind) bindSession(key, keyString);
     return full;
   };
   const recordNeutral = async (key: SessionContextEngineKeyV1, idempotencyKey: string, sessionRef: string, payload: Readonly<Record<string, unknown>> & { readonly kind: string }): Promise<string> => {
@@ -832,7 +869,6 @@ export function createSessionContextEngineV1(options: {
             });
             if (!verified.ok) return deepFreeze(verified);
           }
-          const head = await ensureQuery(key);
           const list = extraItems.get(keyString) ?? [];
           if (
             list.some(
@@ -841,6 +877,7 @@ export function createSessionContextEngineV1(options: {
           ) {
             return shadowRefusal("DIGEST_CONFLICT", "View item ref already exists.");
           }
+          const head = await ensureQuery(key, false);
           const digest = entry.digest ?? textDigest(entry.text);
           const source = sourceSessionId ?? key.sessionId;
           const committed = await recordNeutral(
@@ -867,6 +904,7 @@ export function createSessionContextEngineV1(options: {
             entry: viewEntry,
           });
           extraItems.set(keyString, list);
+          bindSession(key, keyString);
           const disagreed = disagreedRefsAt(keyString, committed).has(entry.ref);
           return deepFreeze({
             ok: true as const,
@@ -957,7 +995,7 @@ export function createSessionContextEngineV1(options: {
             });
             if (!lookedUp.ok) return deepFreeze(lookedUp);
           }
-          let current = await ensureQuery(key);
+          let current = latest(keyString) ?? buildInitialQuery(key);
           const gateOptions: SessionContextGateOptionsV1 = {
             ...(journalEnabled === undefined ? {} : { journalEnabled }),
             ...(maxSelectors === undefined ? {} : { maxSelectors }),
@@ -987,8 +1025,10 @@ export function createSessionContextEngineV1(options: {
                   },
             );
             if (evaluated.verdict.verdict === "accepted") {
+              await ensureQuery(key, false);
               await persistQuery(key, evaluated.query);
               queries.get(keyString)!.push(evaluated.query);
+              bindSession(key, keyString);
               current = evaluated.query;
             }
           }
