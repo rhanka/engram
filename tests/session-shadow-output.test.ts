@@ -1976,4 +1976,131 @@ describe("SJ-10: the shadow's output in the journal", () => {
       }
     }
   });
+
+  it("enforces applyContextAmendments 4096-byte refScopes, 256-amendment bound, and chaining", async () => {
+    const h = makeHarness();
+    const ev = await h.front.recordSessionEvent(speechEnvelope(1, "amend bounds"));
+    expect(ev.ok).toBe(true);
+    if (!ev.ok) return;
+    const evId = ev.value.eventRecordId;
+    h.seedForeignEvent("raw_foreign_ws", TENANT_ID, "workspace-foreign", OTHER_SESSION);
+
+    const match = { kind: "text" as const, text: "chain check" };
+    const selectorId = deriveSessionContextSelectorId(match);
+    const shadowKeepV1: SessionContextAmendmentV1 = {
+      op: "keep",
+      by: "shadow",
+      authorModelRef: SHADOW_MODEL,
+      sourceEventRecordIds: [evId],
+      basedOnVersion: 1,
+      match,
+    };
+    const validRefScope = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      roleRef: ROLE_REF,
+      sessionPseudoId: SESSION_ID,
+      mandateDigest: CONTENT_DIGEST,
+    };
+    const longRef600 = `dir/${"a".repeat(596)}`;
+    const longRef4096 = `${"b".repeat(4_096)}`;
+    const longRefApplied = await h.engine.applyContextAmendments({
+      key: makeKey(),
+      amendments: [{ ...shadowKeepV1, match: { kind: "ref", ref: longRef600 } }],
+      refScopes: {
+        r: { tenantId: TENANT_ID, workspaceId: WORKSPACE_ID, derivedWorktreeId: WORKTREE_ID },
+        [longRef600]: {
+          tenantId: TENANT_ID,
+          workspaceId: WORKSPACE_ID,
+          derivedWorktreeId: WORKTREE_ID,
+          roleRef: ROLE_REF,
+        },
+        [longRef4096]: validRefScope,
+      },
+    });
+    expect(longRefApplied.ok).toBe(true);
+    if (!longRefApplied.ok) return;
+    expect(longRefApplied.value.verdicts).toStrictEqual([
+      { selectorId: deriveSessionContextSelectorId({ kind: "ref", ref: longRef600 }), verdict: "accepted" },
+    ]);
+
+    const mandateMismatch = await h.engine.applyContextAmendments({
+      key: makeKey(),
+      amendments: [{ ...shadowKeepV1, basedOnVersion: 2, match: { kind: "ref", ref: "src/mandated.ts" } }],
+      refScopes: { "src/mandated.ts": validRefScope },
+    });
+    expect(mandateMismatch.ok).toBe(true);
+    if (!mandateMismatch.ok) return;
+    expect(mandateMismatch.value.verdicts).toStrictEqual([
+      {
+        selectorId: deriveSessionContextSelectorId({ kind: "ref", ref: "src/mandated.ts" }),
+        verdict: "refused",
+        reason: "outside_rights",
+      },
+    ]);
+
+    const ceilingZero = await h.engine.applyContextAmendments({
+      key: makeKey(),
+      maxSelectors: 0,
+      amendments: [shadowKeepV1],
+    });
+    expect(ceilingZero.ok).toBe(true);
+    if (ceilingZero.ok) {
+      expect(ceilingZero.value.verdicts).toStrictEqual([
+        { selectorId, verdict: "refused", reason: "selector_ceiling" },
+      ]);
+    }
+    const journalOff = await h.engine.applyContextAmendments({
+      key: makeKey(),
+      journalEnabled: false,
+      amendments: [shadowKeepV1],
+    });
+    expect(journalOff.ok).toBe(true);
+    if (journalOff.ok) {
+      expect(journalOff.value.verdicts).toStrictEqual([
+        { selectorId, verdict: "refused", reason: "journal_off" },
+      ]);
+    }
+    const foreignWs = await h.engine.applyContextAmendments({
+      key: makeKey(),
+      amendments: [{ ...shadowKeepV1, sourceEventRecordIds: ["raw_foreign_ws"] }],
+    });
+    expect(foreignWs.ok).toBe(true);
+    if (foreignWs.ok) {
+      expect(foreignWs.value.verdicts).toStrictEqual([
+        { selectorId, verdict: "refused", reason: "outside_rights" },
+      ]);
+    }
+
+    const batch256 = await h.engine.applyContextAmendments({
+      key: makeKey(),
+      amendments: Array.from({ length: 256 }, () => shadowKeepV1),
+    });
+    expect(batch256.ok).toBe(true);
+    expect(Object.isFrozen(batch256)).toBe(true);
+    if (!batch256.ok) return;
+    expect(Object.isFrozen(batch256.value)).toBe(true);
+    expect(Object.isFrozen(batch256.value.verdicts)).toBe(true);
+    expect(batch256.value.verdicts.length).toBe(256);
+    expect(batch256.value.verdicts[0]).toStrictEqual({ selectorId, verdict: "accepted" });
+    expect(batch256.value.verdicts[255]).toStrictEqual({ selectorId, verdict: "no_change" });
+
+    const secondMatch = { kind: "text" as const, text: "second depends on v3" };
+    const thirdMatch = { kind: "text" as const, text: "third depends on v4" };
+    const seq = await h.engine.applyContextAmendments({
+      key: makeKey(),
+      amendments: [
+        { ...shadowKeepV1, basedOnVersion: 3, match: secondMatch },
+        { ...shadowKeepV1, basedOnVersion: 4, match: thirdMatch },
+      ],
+    });
+    expect(seq.ok).toBe(true);
+    if (!seq.ok) return;
+    expect(seq.value.verdicts).toStrictEqual([
+      { selectorId: deriveSessionContextSelectorId(secondMatch), verdict: "accepted" },
+      { selectorId: deriveSessionContextSelectorId(thirdMatch), verdict: "accepted" },
+    ]);
+    expect(seq.value.query.version).toBe(5);
+  });
 });
