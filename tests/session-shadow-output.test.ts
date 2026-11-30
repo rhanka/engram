@@ -1058,4 +1058,119 @@ describe("SJ-10: the shadow's output in the journal", () => {
     expect(Object.hasOwn(direct.value, "annotatedThroughOrdinal")).toBe(false);
     expect(direct.value.items.map((item) => item.digest)).toStrictEqual([sha256Text(pinnedText)]);
   });
+
+  it("t5: when the shadow and the main model disagree both items stay, flagged, each with its authoredBy", async () => {
+    const h = makeHarness();
+    const ev1 = await h.front.recordSessionEvent(speechEnvelope(1, "verify auth", { reset: "restart" }));
+    expect(ev1.ok).toBe(true);
+    if (!ev1.ok) return;
+    const evId = ev1.value.eventRecordId;
+
+    const mainText = "auth migration succeeded";
+    const shadowText = "auth migration failed on token check";
+    const mainRes = await h.engine.recordAuthoredViewItem({
+      key: makeKey(),
+      tier: 5,
+      entry: {
+        ref: "claim:auth:main",
+        text: mainText,
+        slice: "memory",
+        authoredBy: "main_model",
+        authorModelRef: MAIN_MODEL,
+        sourceEventRecordIds: [evId],
+        subject: "subgoal:auth",
+      },
+    });
+    expect(mainRes.ok).toBe(true);
+    if (!mainRes.ok) return;
+    expect(mainRes.value).toStrictEqual({ cursor: mainRes.value.cursor, ref: "claim:auth:main" });
+    expect(Object.hasOwn(mainRes.value, "disagreement")).toBe(false);
+
+    const stepBefore = await h.front.recordSessionEvent(
+      speechEnvelope(2, "after main claim", { held: ev1.value.contextDelivery!.watermark }),
+    );
+    expect(stepBefore.ok).toBe(true);
+    if (!stepBefore.ok) return;
+    const unflaggedMain = {
+      ref: "claim:auth:main",
+      digest: sha256Text(mainText),
+      slice: "memory",
+      change: "added",
+      disclosure: "text",
+      authoredBy: "main_model",
+      authorModelRef: MAIN_MODEL,
+      sourceEventRecordIds: [evId],
+    };
+    expect(stepBefore.value.contextDelivery?.items).toStrictEqual([unflaggedMain]);
+
+    const shadowRes = await h.engine.recordAuthoredViewItem({
+      key: makeKey(),
+      tier: 5,
+      entry: {
+        ref: "claim:auth:shadow",
+        text: shadowText,
+        slice: "memory",
+        authoredBy: "shadow",
+        authorModelRef: SHADOW_MODEL,
+        sourceEventRecordIds: [evId],
+        subject: "subgoal:auth",
+      },
+    });
+    expect(shadowRes.ok).toBe(true);
+    if (!shadowRes.ok) return;
+    expect(shadowRes.value).toStrictEqual({
+      cursor: shadowRes.value.cursor,
+      ref: "claim:auth:shadow",
+      disagreement: true,
+    });
+
+    const expectedDisagreedItems = [
+      { ...unflaggedMain, disagreement: true },
+      {
+        ref: "claim:auth:shadow",
+        digest: sha256Text(shadowText),
+        slice: "memory",
+        change: "added",
+        disclosure: "text",
+        authoredBy: "shadow",
+        authorModelRef: SHADOW_MODEL,
+        sourceEventRecordIds: [evId],
+        disagreement: true,
+      },
+    ];
+    const expectedPayload =
+      `claim:auth:main: [disagreement] ${mainText}\n` +
+      `claim:auth:shadow: [disagreement] ${shadowText}`;
+
+    const fullView = h.engine.evaluateView(makeKey());
+    expect(fullView?.items).toStrictEqual(expectedDisagreedItems);
+    expect(fullView?.readySlicePayloads).toStrictEqual({ memory: expectedPayload });
+
+    const stepAfter = await h.front.recordSessionEvent(
+      speechEnvelope(3, "after shadow disagreement", {
+        held: stepBefore.value.contextDelivery!.watermark,
+      }),
+    );
+    expect(stepAfter.ok).toBe(true);
+    if (!stepAfter.ok) return;
+    expect(stepAfter.value.contextDelivery?.mode).toBe("diff");
+    expect(stepAfter.value.contextDelivery?.items).toStrictEqual(expectedDisagreedItems);
+    expect(stepAfter.value.readySlicePayloads).toStrictEqual({ memory: expectedPayload });
+
+    const recBefore = await h.engine.recomputeDelivery({
+      scope: { tenantId: TENANT_ID, workspaceId: WORKSPACE_ID },
+      eventRecordId: stepBefore.value.eventRecordId,
+    });
+    expect(recBefore.ok).toBe(true);
+    if (!recBefore.ok) return;
+    expect(recBefore.value.contextDelivery.items).toStrictEqual([unflaggedMain]);
+
+    const stepQuiet = await h.front.recordSessionEvent(
+      speechEnvelope(4, "quiet step", { held: stepAfter.value.contextDelivery!.watermark }),
+    );
+    expect(stepQuiet.ok).toBe(true);
+    if (!stepQuiet.ok) return;
+    expect(stepQuiet.value.contextDelivery?.items).toStrictEqual([]);
+    expect(stepQuiet.value.contextDelivery?.byteLength).toBe(0);
+  });
 });
