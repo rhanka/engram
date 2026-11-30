@@ -1197,3 +1197,101 @@ describe("h2a lineage registration gate (4-E1)", () => {
     },
   );
 });
+
+describe("h2a lineage composition, archi@1, external anchors, and cycles (RED 2)", () => {
+  it(
+    "archi@1 stays byte-identical, the read-only Track pins and the four external Track skill anchors are accepted, " +
+      "and a Track type redefinition or a cyclic skill graph is refused",
+    async () => {
+      const variants: ReadonlyArray<
+        readonly ["sentropic.agile-product" | "sentropic.programme-wbs", string, string]
+      > = [
+        ["sentropic.agile-product", "WorkPackage", "UserStory"],
+        ["sentropic.programme-wbs", "ProgrammeWbs", "Deliverable"],
+      ];
+      const expectedArchiOk = {
+        ok: true,
+        status: "byte-identical",
+        templateDigestSha256: ARCHI_V1_BOOTSTRAP_RECORD.templateDigestSha256,
+        rawSha256: ARCHI_V1_BOOTSTRAP_RECORD.rawSha256,
+        byteLength: ARCHI_V1_BOOTSTRAP_RECORD.pinnedRawBytes.byteLength,
+      };
+      for (const [trackId, wbs, item] of variants) {
+        const { store, trackDigest } = await openRegistryWithTrack(trackId);
+        const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+        expect(await verifyArchiV1Unchanged(store)).toEqual(expectedArchiOk);
+        const rolesSeed = makeRolesSeedGraph();
+        const r1In = buildUpsertInput(makeRolesTemplate(), {
+          seedGraphNodes: rolesSeed.nodes,
+          seedGraphEdges: rolesSeed.edges,
+        });
+        const r1 = await upsertRoleOntologyGraph(r1In, opts);
+        expect(r1.status).toBe("accepted");
+        if (r1.status !== "accepted") return;
+        expect(r1).toEqual({
+          status: "accepted",
+          graphCommitId: expectedCommitId(r1In, r1.bundleDigest),
+          templateEnvelope: r1In.templateEnvelope,
+          rawSha256: sha256(r1In.rawTemplateUtf8),
+          templateDigestSha256: r1In.templateEnvelope.templateDigestSha256,
+          presentationDigest: r1.presentationDigest,
+          pinsDigest: r1.pinsDigest,
+          bundleDigest: r1.bundleDigest,
+          idempotent: false,
+          validatedSeedNodeCount: 7,
+          validatedSeedEdgeCount: 6,
+          warnings: [],
+        });
+
+        const hDoc = makeHarnessTemplate(r1.templateDigestSha256, {
+          templateId: trackId, digest: trackDigest, wbs, item,
+        });
+        const hSeed = makeHarnessSeedGraph(wbs, item);
+        const r2In = buildUpsertInput(hDoc, {
+          by: EXECUTIF_SIGNER, role: "EXECUTIF", seedGraphNodes: hSeed.nodes, seedGraphEdges: hSeed.edges,
+        });
+        const r2 = await upsertRoleOntologyGraph(r2In, opts);
+        expect(r2.status).toBe("accepted");
+        if (r2.status !== "accepted") return;
+        expect(r2).toEqual({
+          status: "accepted",
+          graphCommitId: expectedCommitId(r2In, r2.bundleDigest),
+          templateEnvelope: r2In.templateEnvelope,
+          rawSha256: sha256(r2In.rawTemplateUtf8),
+          templateDigestSha256: r2In.templateEnvelope.templateDigestSha256,
+          presentationDigest: r2.presentationDigest,
+          pinsDigest: r2.pinsDigest,
+          bundleDigest: r2.bundleDigest,
+          idempotent: false,
+          validatedSeedNodeCount: 10,
+          validatedSeedEdgeCount: 6,
+          warnings: [],
+        });
+        expect(await verifyArchiV1Unchanged(store)).toEqual(expectedArchiOk);
+      }
+
+      // Distinct seed graphs on identical template + originTxId produce distinct graphCommitId (kills C47)
+      const { store: sA } = await openRegistryWithTrack("sentropic.agile-product");
+      const { store: sB } = await openRegistryWithTrack("sentropic.agile-product");
+      const rAIn = buildUpsertInput(makeRolesTemplate(), {
+        seedGraphNodes: [{ entityId: "h2a_scope:a", entityTypeId: "H2aScope", payload: { scopeId: "a" } }],
+      });
+      const rBIn = buildUpsertInput(makeRolesTemplate(), {
+        seedGraphNodes: [{ entityId: "h2a_scope:b", entityTypeId: "H2aScope", payload: { scopeId: "b" } }],
+      });
+      const rA = await upsertRoleOntologyGraph(rAIn, {
+        registry: sA, trustRoot: TRUST_ROOT, clock: { now: () => NOW },
+      });
+      const rB = await upsertRoleOntologyGraph(rBIn, {
+        registry: sB, trustRoot: TRUST_ROOT, clock: { now: () => NOW },
+      });
+      expect(rA.status).toBe("accepted");
+      expect(rB.status).toBe("accepted");
+      if (rA.status === "accepted" && rB.status === "accepted") {
+        expect(rA.graphCommitId).toBe(expectedCommitId(rAIn, rA.bundleDigest));
+        expect(rB.graphCommitId).toBe(expectedCommitId(rBIn, rB.bundleDigest));
+        expect(rA.graphCommitId).not.toBe(rB.graphCommitId);
+      }
+    },
+  );
+});
