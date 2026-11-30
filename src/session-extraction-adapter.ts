@@ -48,6 +48,7 @@ import type { Extraction, NormalizedOntologyProfile } from "./types.js";
 import { mergeExtractionsWithCitations } from "./extract-git.js";
 import { validateProfileExtraction } from "./profile-validate.js";
 import type { AttributeDecl, MetamodelTemplateDocument } from "./metamodel/types.js";
+import { deriveSessionContextSelectorId } from "./session-context/gate.js";
 
 const TRACK_REVIEW = [
   [
@@ -176,7 +177,9 @@ export interface SessionExtractionPorts {
 
 declare const admitted: unique symbol;
 type AdmittedSlice = SessionExtractionSliceInput & { readonly [admitted]: "slice" };
+type AdmittedPorts = SessionExtractionPorts & { readonly [admitted]: "ports" };
 type CheckedBatch = SessionExtractionProposalBatch & { readonly [admitted]: "batch" };
+type CheckedVerdicts = readonly SessionContextGateVerdictV1[] & { readonly [admitted]: "verdicts" };
 
 const scopeKeys = ["tenantId", "workspaceId", "derivedWorktreeId", "sessionPseudoId"] as const;
 const pinKeys = ["lineage", "templateId", "templateVersion", "templateDigestSha256"];
@@ -275,9 +278,10 @@ function admitSlice(input: unknown): AdmittedSlice {
   return deepFreeze(data) as unknown as AdmittedSlice;
 }
 
-function admitPorts(input: unknown): SessionExtractionPorts {
-  const keys = ["strategy", "attemptRef", "resolveTemplateVersion", "recordExtraction"];
-  const ports = decodeStrictShallowEnvelope(snapshot(input), "ports", keys, keys);
+function admitPorts(input: unknown): AdmittedPorts {
+  const required = ["strategy", "attemptRef", "resolveTemplateVersion", "recordExtraction"];
+  const allowed = [...required, "shadowMode", "applyContextAmendments"];
+  const ports = decodeStrictShallowEnvelope(snapshot(input), "ports", allowed, required);
   const fields = ["adapterId", "backendKind", "extractSlice"];
   const strategy = decodeStrictShallowEnvelope(ports.strategy, "strategy", fields, fields);
   requireValue(
@@ -289,10 +293,19 @@ function admitPorts(input: unknown): SessionExtractionPorts {
   );
   assertOpaque(strategy.adapterId, "adapterId");
   assertOpaque(ports.attemptRef, "attemptRef");
+  if (Object.hasOwn(ports, "shadowMode")) {
+    requireValue(
+      typeof ports.shadowMode === "string" &&
+        (SESSION_SHADOW_MODES as readonly string[]).includes(ports.shadowMode),
+    );
+  }
+  if (Object.hasOwn(ports, "applyContextAmendments")) {
+    requireValue(typeof ports.applyContextAmendments === "function");
+  }
   return deepFreeze({
     ...ports,
     strategy,
-  }) as unknown as SessionExtractionPorts;
+  }) as unknown as AdmittedPorts;
 }
 
 /** Both injected operations return the neutral Result envelope. Read port-owned data before inspecting it. */
@@ -773,19 +786,65 @@ export function isValidModelRef(value: unknown): value is string {
   );
 }
 
+function checkAmendmentVerdicts(
+  raw: unknown,
+  amendments: readonly SessionContextAmendmentV1[],
+): CheckedVerdicts {
+  requireValue(Array.isArray(raw) && raw.length === amendments.length);
+  for (let index = 0; index < amendments.length; index += 1) {
+    const amendment = amendments[index]!;
+    const verdict = raw[index];
+    closed(verdict, ["selectorId", "verdict"], ["reason"]);
+    const expectedId =
+      amendment.op === "keep"
+        ? deriveSessionContextSelectorId(amendment.match)
+        : amendment.selectorId;
+    requireValue(verdict.selectorId === expectedId);
+    requireValue(
+      verdict.verdict === "accepted" ||
+        verdict.verdict === "no_change" ||
+        verdict.verdict === "refused",
+    );
+    if (verdict.verdict === "refused") {
+      requireValue(Object.hasOwn(verdict, "reason"));
+      assertOpaque(verdict.reason, "verdict.reason");
+      requireValue(verdict.reason === verdict.reason.trim());
+    } else {
+      requireValue(!Object.hasOwn(verdict, "reason"));
+    }
+    if (
+      amendment.by === "shadow" &&
+      (!isValidModelRef(amendment.authorModelRef) ||
+        amendment.sourceEventRecordIds.length === 0)
+    ) {
+      requireValue(
+        verdict.verdict === "refused" &&
+          (verdict.reason === "unattributed" ||
+            verdict.reason === "outside_rights" ||
+            verdict.reason === "journal_off" ||
+            verdict.reason === "invalid_amendment"),
+      );
+    }
+  }
+  return raw as unknown as CheckedVerdicts;
+}
+
 function checkReceipt(
   receipt: SessionExtractionReceipt,
   batch: CheckedBatch,
+  expectEmbeddedVerdicts: boolean,
 ): Result<SessionExtractionReceipt> {
   try {
-    closed(receipt, [
+    const fields = [
       "status",
       "batchCursor",
       "outcomes",
       "d7BlockedKeys",
       "sourceDispositions",
       "transactionReceiptDigest",
-    ]);
+      ...(expectEmbeddedVerdicts ? ["contextAmendmentVerdicts"] : []),
+    ];
+    closed(receipt, fields);
     requireValue(receipt.status === "committed" || receipt.status === "duplicate_exact");
     requireValue(isCanonicalCursor(receipt.batchCursor));
     requireValue(Array.isArray(receipt.outcomes) && Array.isArray(receipt.d7BlockedKeys));
@@ -818,6 +877,9 @@ function checkReceipt(
     }
     for (const key of receipt.d7BlockedKeys) requireValue(pending.delete(key));
     requireValue(pending.size === 0);
+    if (expectEmbeddedVerdicts) {
+      checkAmendmentVerdicts(receipt.contextAmendmentVerdicts, batch.contextAmendments!);
+    }
     return Object.freeze({
       ok: true,
       value: receipt,
@@ -827,11 +889,24 @@ function checkReceipt(
   }
 }
 
+function attachVerdicts(
+  receipt: SessionExtractionReceipt,
+  verdicts: CheckedVerdicts,
+): Result<SessionExtractionReceipt> {
+  return deepFreeze({
+    ok: true as const,
+    value: {
+      ...receipt,
+      contextAmendmentVerdicts: verdicts,
+    },
+  });
+}
+
 async function recordChecked(
   slice: AdmittedSlice,
   batch: CheckedBatch,
   profiles: ReadonlyMap<string, ActiveProfile>,
-  ports: SessionExtractionPorts,
+  ports: AdmittedPorts,
 ): Promise<Result<SessionExtractionReceipt>> {
   const merged = mergeCandidates(slice, batch.candidates, profiles);
   if (!merged.ok) return merged;
@@ -847,7 +922,30 @@ async function recordChecked(
       }),
     ),
   );
-  return recorded.ok ? checkReceipt(recorded.value, batch) : recorded;
+  if (!recorded.ok) return recorded;
+  const hasAmendments = batch.contextAmendments !== undefined;
+  const useGatePort = hasAmendments && ports.applyContextAmendments !== undefined;
+  const checkedReceipt = checkReceipt(recorded.value, batch, hasAmendments && !useGatePort);
+  if (!checkedReceipt.ok || !useGatePort) return checkedReceipt;
+  const gated = readReply(
+    await ports.applyContextAmendments!(
+      deepFreeze({
+        tenantId: slice.tenantId,
+        workspaceId: slice.workspaceId,
+        derivedWorktreeId: slice.derivedWorktreeId,
+        sessionPseudoId: slice.sessionPseudoId,
+        amendments: batch.contextAmendments!,
+        sourceEventRecordIds: batch.sourceEventRecordIds,
+      }),
+    ),
+  );
+  if (!gated.ok) return gated;
+  try {
+    const verdicts = checkAmendmentVerdicts(gated.value, batch.contextAmendments!);
+    return attachVerdicts(checkedReceipt.value, verdicts);
+  } catch {
+    return invalid("Invalid session extraction receipt.");
+  }
 }
 
 /** Bind the existing full-bundle verifier without publishing it as a separate package entry. */
@@ -857,12 +955,15 @@ export function sessionExtractionRunner(revalidate: RevalidateBundle) {
     capabilities: SessionExtractionPorts,
   ): Promise<Result<SessionExtractionReceipt>> => {
     let slice: AdmittedSlice;
-    let ports: SessionExtractionPorts;
+    let ports: AdmittedPorts;
     try {
       slice = admitSlice(input);
       ports = admitPorts(capabilities);
     } catch {
       return invalid("Invalid session extraction input.");
+    }
+    if (ports.shadowMode === "off") {
+      return refusal("CAPABILITY_UNAVAILABLE", "Shadow annotation mode is off.");
     }
     try {
       const profiles = await registeredProfiles(slice, ports.resolveTemplateVersion, revalidate);
@@ -880,11 +981,14 @@ export function sessionExtractionRunner(revalidate: RevalidateBundle) {
 
 function admissionProof(
   raw: SessionExtractionSliceInput,
+  rawPorts: SessionExtractionPorts,
   batch: SessionExtractionProposalBatch,
+  receipt: SessionExtractionReceipt,
+  rawVerdicts: readonly SessionContextGateVerdictV1[],
   slice: AdmittedSlice,
   checked: CheckedBatch,
   profiles: Map<string, ActiveProfile>,
-  ports: SessionExtractionPorts,
+  ports: AdmittedPorts,
 ) {
   // @ts-expect-error a pending project review cannot also be an accepted_current record
   const impossible: ProjectReviewState = {
@@ -895,4 +999,8 @@ function admissionProof(
   void recordChecked(raw, checked, profiles, ports);
   // @ts-expect-error a wire batch has not been bound to the scope and routed attempt
   void recordChecked(slice, batch, profiles, ports);
+  // @ts-expect-error raw capability ports have not passed closed-schema admission
+  void recordChecked(slice, checked, profiles, rawPorts);
+  // @ts-expect-error raw gate verdicts have not been bound to the batch amendments
+  void attachVerdicts(receipt, rawVerdicts);
 }
