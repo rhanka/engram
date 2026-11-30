@@ -3508,4 +3508,142 @@ describe("four-state inputs, non-default shadowing, and standalone symmetric gua
     // Major 1a: options.privacy & options.privacy.denyList settled once at entry with closed schema & validation
     },
   );
+
+  it(
+    "refuses invalid options.privacy.denyList entries at the gate",
+    async () => {
+      const rolesDoc = makeRolesTemplate();
+      const baseIn = buildUpsertInput(rolesDoc);
+      const R = H2A_ROLES_TEMPLATE_ID;
+      const okArchi = { ok: true, status: "found", record: { ...ARCHI_V1_BOOTSTRAP_RECORD } };
+      const stubReg = (over: Partial<Record<string, (...args: unknown[]) => unknown>>) => ({
+        resolveTemplateVersion: async () => okArchi,
+        registerTemplateVersion: async () => ({
+          status: "accepted",
+          rawSha256: baseIn.templateEnvelope.templateDigestSha256,
+          templateDigestSha256: baseIn.templateEnvelope.templateDigestSha256,
+          presentationDigest: baseIn.templateEnvelope.templateDigestSha256,
+          pinsDigest: baseIn.templateEnvelope.templateDigestSha256,
+          bundleDigest: baseIn.templateEnvelope.templateDigestSha256,
+          idempotent: false,
+          warnings: [],
+        }),
+        listTemplates: async () => ({ ok: true, status: "ok", records: [] }),
+        ...over,
+      });
+      const runOpts = (over: Record<string, unknown>) =>
+        upsertRoleOntologyGraph(baseIn, {
+          registry: stubReg({}),
+          trustRoot: TRUST_ROOT,
+          clock: { now: () => NOW },
+          ...over,
+        });
+    const validDenyRes = createConfidentialityDenyListV1({
+      version: "entry.d7/v1",
+      saltedTermHashes: [],
+      deterministicPatterns: ["forbidden-token"],
+      piiCategoryRules: ["email"],
+    });
+    if (!validDenyRes.ok) throw new Error("deny-list init failed");
+    const validDeny = validDenyRes.value;
+    const revDeny = Proxy.revocable({}, {});
+    revDeny.revoke();
+    expect(await runOpts({ privacy: { denyList: revDeny.proxy } })).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "options",
+        "options",
+        "options must be readable as plain data",
+      ),
+    );
+    for (const badPriv of [null, "unknown"]) {
+      expect(await runOpts({ privacy: badPriv })).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_SYNTAX_NON_PLAIN_OBJECT",
+          "options.privacy",
+          "options",
+          "options.privacy must be a plain object",
+        ),
+      );
+    }
+    expect(await runOpts({ privacy: { customMatcher: "bad" } })).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "options.privacy.customMatcher",
+        "options",
+        "options.privacy.customMatcher must be a function",
+      ),
+    );
+    for (const badDeny of [null, "unknown"]) {
+      expect(await runOpts({ privacy: { denyList: badDeny } })).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_SYNTAX_NON_PLAIN_OBJECT",
+          "options.privacy.denyList",
+          "options",
+          "options.privacy.denyList must be a plain object",
+        ),
+      );
+    }
+    expect(await runOpts({ privacy: { termSalt: null } })).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "options.privacy.termSalt",
+        "options",
+        "options.privacy.termSalt must be a non-empty string",
+      ),
+    );
+    expect(await runOpts({ privacy: { denyList: { ...validDeny, undeclaredExtra: 123 } } })).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_SYNTAX_NON_PLAIN_OBJECT",
+        "options.privacy.denyList.undeclaredExtra",
+        "options",
+        "options.privacy.denyList.undeclaredExtra must not be stated: closed schema",
+      ),
+    );
+    expect(await runOpts({ privacy: { denyList: { ...validDeny, digestSha256: ZERO_SHA } } })).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_PRIVACY_DENYLIST_VIOLATION",
+        "options.privacy.denyList",
+        "options",
+        "options.privacy.denyList must be a valid ConfidentialityDenyListV1 " +
+          "(confidentiality deny-list digest does not bind its rules)",
+      ),
+    );
+    expect(await runOpts({ privacy: { denyList: { ...validDeny, deterministicPatterns: ["[unclosed"] } } })).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_PRIVACY_DENYLIST_VIOLATION",
+        "options.privacy.denyList",
+        "options",
+        "options.privacy.denyList must be a valid ConfidentialityDenyListV1 " +
+          "(deterministicPatterns[0] is not a valid RegExp)",
+      ),
+    );
+    const saltedHash = hashConfidentialTermV1({ term: "Secret", salt: "s1" });
+    if (!saltedHash.ok) throw new Error("hash failed");
+    const saltedDeny = createConfidentialityDenyListV1({
+      version: "s.d7/v1",
+      saltedTermHashes: [saltedHash.value],
+      deterministicPatterns: [],
+      piiCategoryRules: [],
+    });
+    if (!saltedDeny.ok) throw new Error("deny failed");
+    expect(await runOpts({ privacy: { denyList: saltedDeny.value } })).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_PRIVACY_DENYLIST_VIOLATION",
+        "options.privacy.termSalt",
+        "options",
+        "options.privacy.termSalt must be stated when denyList declares saltedTermHashes",
+      ),
+    );
+    },
+  );
 });
