@@ -245,3 +245,55 @@ describe("BD-10 tree-04: negatives across every field, non-zero records[1] and s
     ]);
   });
 });
+
+describe("BD-10 tree-05: symmetric N3 estimator mismatches at records[1] and sort rate tie-breakers", () => {
+  it("refuses every weighted and unweighted mismatch at records[1] and pins rate-vs-accepted sort", () => {
+    const okW = makeBarRecord({ armId: "w-ok" }, true);
+    const badW = makeBarRecord({ armId: "w-bad" }, true);
+    for (const [patch, path] of [
+      [{ weighted: null }, "$.records[1].weighted"],
+      [{ precision: 0.5 }, "$.records[1].precision"],
+      [{ recall: 0.4 }, "$.records[1].recall"],
+      [{ f1: 0.1 }, "$.records[1].f1"],
+      [{ weighted: { ...badW.weighted!, f1: 0 }, f1: null }, "$.records[1].f1"],
+      [{ weighted: { ...badW.weighted!, f1: null }, f1: 0 }, "$.records[1].f1"],
+      [{ precisionInterval: UNWEIGHTED_WILSON_IV }, "$.records[1].precisionInterval.estimator"],
+      [{ recallInterval: UNWEIGHTED_WILSON_IV }, "$.records[1].recallInterval.estimator"],
+      [{ precisionInterval: { ...BOOTSTRAP_IV, method: "wilson_95_unweighted" } }, "$.records[1].precisionInterval"],
+      [{ precisionInterval: { ...BOOTSTRAP_IV, clustering: "independent_site" } }, "$.records[1].precisionInterval"],
+      [{ precisionInterval: { ...BOOTSTRAP_IV, valid: false } }, "$.records[1].precisionInterval"],
+      [{ precisionInterval: { ...BOOTSTRAP_IV, low: 0.1 } }, "$.records[1].precisionInterval"],
+      [{ recallInterval: { ...BOOTSTRAP_IV, high: 0.9 } }, "$.records[1].recallInterval"],
+    ] as [Partial<BenchResultRecord>, string][]) {
+      expect(catchBar(() => extractBarFieldRecords(
+        makeBarResults([okW, { ...badW, ...patch }], { primaryEstimator: "weighted" }), "office.city",
+      ))).toEqual(["BarChartError", "ESTIMATOR_MISMATCH", path, `ESTIMATOR_MISMATCH at ${path}`]);
+    }
+    const okU = makeBarRecord({ armId: "u-ok" });
+    const badU = makeBarRecord({ armId: "u-bad" });
+    for (const [patch, path] of [
+      [{ precision: 0.51 }, "$.records[1].precision"],
+      [{ recall: 0.41 }, "$.records[1].recall"],
+      [{ f1: 0.99 }, "$.records[1].f1"],
+      [{ unweighted: { ...badU.unweighted, f1: 0 }, f1: null }, "$.records[1].f1"],
+      [{ unweighted: { ...badU.unweighted, f1: null }, f1: 0 }, "$.records[1].f1"],
+      [{ precisionInterval: BOOTSTRAP_IV }, "$.records[1].precisionInterval.estimator"],
+      [{ recallInterval: BOOTSTRAP_IV }, "$.records[1].recallInterval.estimator"],
+      [{ recallInterval: { ...UNWEIGHTED_WILSON_IV, method: "design_bootstrap_95" } }, "$.records[1].recallInterval"],
+      [{ recallInterval: { ...UNWEIGHTED_WILSON_IV, low: 0.1 } }, "$.records[1].recallInterval"],
+      [{ recallInterval: { ...UNWEIGHTED_WILSON_IV, high: 0.9 } }, "$.records[1].recallInterval"],
+    ] as [Partial<BenchResultRecord>, string][]) {
+      expect(catchBar(() => extractBarFieldRecords(
+        makeBarResults([okU, { ...badU, ...patch }]), "office.city",
+      ))).toEqual(["BarChartError", "ESTIMATOR_MISMATCH", path, `ESTIMATOR_MISMATCH at ${path}`]);
+    }
+    const rSmall = makeBarRecord({ armId: "s9", attempted: 10, accepted: 9, failed: 1 });
+    const rLarge = makeBarRecord({ armId: "l18", attempted: 20, accepted: 18, failed: 2 });
+    const rLarge2 = makeBarRecord({ armId: "l18-2", attempted: 20, accepted: 18, failed: 2 });
+    const rDrop0 = makeBarRecord({
+      armId: "d0", attempted: 20, accepted: 18, failed: 2, unverifiedWholeRecordsDropped: 0,
+    });
+    expect(sortAcceptanceRecords([rSmall, rLarge, rLarge2, rDrop0]).map((r) => r.armId))
+      .toEqual(["l18", "l18-2", "d0", "s9"]);
+  });
+});
