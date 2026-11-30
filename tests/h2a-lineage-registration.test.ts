@@ -1889,4 +1889,80 @@ describe("seed graph schema, id_prefix, declared attributes, and cardinality enf
 
     },
   );
+
+  it(
+    "refuses invalid regex patterns and accepts null digests on Track anchors",
+    async () => {
+      const { store } = await openRegistryWithTrack("sentropic.agile-product");
+      const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+      const R = H2A_ROLES_TEMPLATE_ID;
+
+    // Invalid regex pattern on attribute returns MM_REGEX_INVALID_UNICODE without throwing
+    const badPatDoc = makeRolesTemplate({
+      node_types: {
+        H2aScope: {
+          definition: "Scope.",
+          id_prefix: "h2a_scope",
+          attributes: { code: { kind: "string", pattern: "[unclosed" } },
+        },
+      },
+    });
+    expect(
+      await upsertRoleOntologyGraph(
+        buildUpsertInput(badPatDoc, {
+          seedGraphNodes: [{ entityId: "h2a_scope:x", entityTypeId: "H2aScope", payload: { code: "abc" } }],
+        }),
+        opts,
+      ),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_REGEX_INVALID_UNICODE",
+        "input.seedGraphNodes[0].payload.code",
+        R,
+        "input.seedGraphNodes[0].payload.code must match a valid Unicode RegExp",
+      ),
+    );
+
+    // @sentropic/track anchor with skillArtifactDigest: null passes declared optional digest attribute on harness
+    const { store: hStore, trackDigest: hTrackDig } = await openRegistryWithTrack("sentropic.agile-product");
+    const hOpts = { registry: hStore, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+    const rRole = await upsertRoleOntologyGraph(buildUpsertInput(makeRolesTemplate()), hOpts);
+    if (rRole.status !== "accepted") throw new Error("setup failed");
+    const strictH = makeHarnessTemplate(
+      rRole.templateDigestSha256,
+      { templateId: "sentropic.agile-product", digest: hTrackDig, wbs: "WorkPackage", item: "UserStory" },
+      {
+        node_types: {
+          ...(makeHarnessTemplate(rRole.templateDigestSha256).node_types as Record<string, unknown>),
+          H2aHarnessSkillGraph: {
+            definition: "Skill graph.",
+            id_prefix: "h2a_skill",
+            attributes: {
+              skillNamespaceId: { kind: "string", required: true },
+              packageOwner: { kind: "enum", values: ["@sentropic/h2a", "@sentropic/track"], required: true },
+              requiresTrackPin: { kind: "boolean", required: true },
+              skillArtifactDigest: { kind: "digest", required: false },
+            },
+          },
+        },
+      },
+    );
+    const anchorNode: H2aSeedGraphNode = {
+      entityId: "h2a_skill:track/propose-workpackages",
+      entityTypeId: "H2aHarnessSkillGraph",
+      payload: {
+        skillNamespaceId: "propose-workpackages",
+        packageOwner: "@sentropic/track",
+        requiresTrackPin: true,
+        skillArtifactDigest: null,
+      },
+    };
+    const strictHIn = buildUpsertInput(strictH, { seedGraphNodes: [anchorNode] });
+    const strictHRes = await upsertRoleOntologyGraph(strictHIn, hOpts);
+    expect(strictHRes.status).toBe("accepted");
+    if (strictHRes.status === "accepted") {
+      expect(strictHRes.graphCommitId).toBe(expectedCommitId(strictHIn, strictHRes.bundleDigest));
+    }
+  });
 });
