@@ -1920,3 +1920,97 @@ describe("BD-10 tree-24: Case F fixture and Chart 1 panel for 2000x1500 FR overv
     ]);
   });
 });
+
+const OV_F_COST_BODY = '<rect width="1440" height="960" fill="var(--st-semantic-surface-default, #ffffff)"/>'
+  + '<text x="720" y="24" font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary,'
+  + ' #0f172a)">municipalité — F1 et coût</text><text x="720" y="44" font-size="12" font-weight="400"'
+  + ' text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Pondéré Horvitz–Thompson · eval'
+  + ' [pass2] · ov-ht-fr · CAD</text><line x1="231.69" y1="58" x2="231.69" y2="818"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="231.69" y="836" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.01</text><line'
+  + ' x1="540.13" y1="58" x2="540.13" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+  + '<text x="540.13" y="836" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.02</text><line x1="947.87" y1="58" x2="947.87" y2="818"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="947.87" y="836" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.05</text><line'
+  + ' x1="1256.31" y1="58" x2="1256.31" y2="818" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="1256.31" y="836" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.1</text><line x1="78" y1="751.91" x2="1410" y2="751.91"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="755.91" font-size="11"'
+  + ' font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.68</text><line x1="78"'
+  + ' y1="657.5" x2="1410" y2="657.5" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="70" y="661.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">0.70</text><line x1="78" y1="563.09" x2="1410" y2="563.09" stroke="var(--st-semantic-border-subtle,'
+  + ' #e2e8f0)" stroke-width="1"/><text x="70" y="567.09" font-size="11" font-weight="400" text-anchor="end"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.72</text><line x1="78" y1="468.68" x2="1410" y2="468.68"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="472.68" font-size="11"'
+  + ' font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.74</text><line x1="78"'
+  + ' y1="374.27" x2="1410" y2="374.27" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="70" y="378.27" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">0.76</text><line x1="78" y1="279.86" x2="1410" y2="279.86" stroke="var(--st-semantic-border-subtle,'
+  + ' #e2e8f0)" stroke-width="1"/><text x="70" y="283.86" font-size="11" font-weight="400" text-anchor="end"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0.78</text><line x1="78" y1="185.45" x2="1410" y2="185.45"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="70" y="189.45" font-size="11"'
+  + ' font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary, #475569)">0.80</text><line x1="78"'
+  + ' y1="91.04" x2="1410" y2="91.04" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="70" y="95.04" font-size="11" font-weight="400" text-anchor="end" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">0.82</text><rect x="78" y="58" width="1332" height="760" fill="none"'
+  + ' stroke="var(--st-semantic-border-strong, #94a3b8)" stroke-width="1"/><text x="744" y="862" font-size="13"'
+  + ' font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary, #0f172a)">Coût par identifiant'
+  + ' tenté, CAD (échelle log)</text><text x="20" y="438" font-size="13" font-weight="700" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)" transform="rotate(-90 20 438)">F1 (Pondéré Horvitz–Thompson'
+  + ' · eval [pass2])</text><circle cx="540.13" cy="199.61" r="5" fill="var(--st-semantic-data-category1, #4E79A7)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><polygon points="947.87,668.89'
+  + ' 949.85,673.65 955,674.07 951.08,677.43 952.28,682.45 947.87,679.76 943.46,682.45 944.66,677.43 940.73,674.07'
+  + ' 945.88,673.65" fill="var(--st-semantic-feedback-error, #dc2626)" stroke="var(--st-semantic-text-primary,'
+  + ' #0f172a)" stroke-width="2.4"/><path d="M547.63 199.61 L551.13 199.61" fill="none"'
+  + ' stroke="var(--st-semantic-data-category1, #4E79A7)" stroke-width="1"/><text x="553.13" y="203.64"'
+  + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-data-category1, #4E79A7)">Astra'
+  + '</text><path d="M956.87 676.39 L960.37 676.39" fill="none" stroke="var(--st-semantic-feedback-error, #dc2626)"'
+  + ' stroke-width="1"/><text x="962.37" y="680.41" font-size="11.5" font-weight="700" text-anchor="start"'
+  + ' fill="var(--st-semantic-feedback-error, #dc2626)">Casc</text><circle cx="83" cy="886" r="5"'
+  + ' fill="var(--st-semantic-data-category1, #4E79A7)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="93" y="890" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">OpenAI</text><circle cx="159.29" cy="886" r="5"'
+  + ' fill="var(--st-semantic-feedback-error, #dc2626)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="169.29" y="890" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Cascades</text><circle cx="83" cy="908" r="4.5"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="93" y="912" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">circle: gpt-6-astra</text><polygon points="226.92,901.25'
+  + ' 228.7,905.54 233.33,905.91 229.8,908.94 230.88,913.46 226.92,911.04 222.95,913.46 224.03,908.94 220.5,905.91'
+  + ' 225.13,905.54" fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary,'
+  + ' #0f172a)" stroke-width="1"/><text x="236.92" y="912" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">star: Cascade</text><circle cx="341.85" cy="908" r="4.5"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="351.85" y="912" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Coût API (plein)</text><circle cx="469.21" cy="908" r="4.5"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="2.4"/><text x="479.21" y="912" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Mis en avant</text><text x="78" y="934" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Estimateur : Pondéré'
+  + ' Horvitz–Thompson · Partition : eval [pass2] · Devise : CAD</text>';
+
+const EXP_F_COST_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 960" width="1440" height="960"'
+  + ' role="img" aria-labelledby="fig-office-city-cost-title" aria-describedby="fig-office-city-cost-desc"'
+  + ' font-family="var(--st-font-sans, Inter, system-ui, -apple-system, BlinkMacSystemFont, \'Segoe UI\', \'DejaVu'
+  + ' Sans\', sans-serif)"><title id="fig-office-city-cost-title">municipalité — F1 et coût</title><desc'
+  + ' id="fig-office-city-cost-desc">municipalité — F1 et coût'
+  + ' (Pondéré Horvitz–Thompson, eval [pass2], CAD) : 2'
+  + ` tracés, 0 F1 nul, 0 à coût nul, 0 source manquante.</desc><style>${SVG_THEME_CSS}</style>`
+  + `${OV_F_COST_BODY}</svg>`;
+
+describe("BD-10 tree-25: Case F Chart 2 Cost panel for 2000x1500 FR overview", () => {
+  it("renders exact Case F Chart 2 F1-Cost SVG matching overview top-right panel", () => {
+    const { results } = makeOvCaseF();
+    const cost = renderF1CostChart({ results, field: "office.city", fontSize: 11.5, language: "fr" });
+    expect([cost.svg, cost.bounds, cost.xTicks, cost.costBasisLabel, cost.currency, cost.legendNotes]).toEqual([
+      EXP_F_COST_SVG, { logXMin: -2.15, logXMax: -0.85, yMin: 0.666, yMax: 0.827, hasPositiveCosts: true },
+      [
+        { value: 0.01, logValue: -2, label: "0.01" }, { value: 0.02, logValue: -1.6989700043360187, label: "0.02" },
+        { value: 0.05, logValue: -1.3010299956639813, label: "0.05" }, { value: 0.1, logValue: -1, label: "0.1" },
+      ],
+      "attempted_id", "CAD", ["Estimateur : Pondéré Horvitz–Thompson · Partition : eval [pass2] · Devise : CAD"],
+    ]);
+  });
+});
