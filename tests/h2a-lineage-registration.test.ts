@@ -751,3 +751,93 @@ function buildUpsertInput(
     ...(opts?.seedGraphEdges === undefined ? {} : { seedGraphEdges: opts.seedGraphEdges }),
   };
 }
+
+function makeHarnessTemplate(
+  rolesDigest: Sha256Digest,
+  trackPin?: {
+    readonly templateId: string;
+    readonly digest: Sha256Digest;
+    readonly wbs: string;
+    readonly item: string;
+  },
+  extra?: Record<string, unknown>,
+): Record<string, unknown> {
+  const pins: Array<Record<string, unknown>> = [
+    {
+      importAlias: "h2a_roles",
+      lineage: "h2a",
+      templateId: H2A_ROLES_TEMPLATE_ID,
+      templateVersion: "1.0.0",
+      templateDigestSha256: rolesDigest,
+    },
+    ARCHI_PIN,
+  ];
+  const rels: Record<string, unknown> = {
+    hasEntryStep: { source_types: ["H2aHarnessSkillGraph"], target_types: ["H2aSkillStepNode"] },
+    precedesStep: {
+      source_types: ["H2aSkillStepNode"],
+      target_types: ["H2aSkillStepNode"],
+      hierarchy: { id: "skill-step-dag", shape: "dag", parent_role: "source", child_role: "target" },
+    },
+    invocableByRole: { source_types: ["H2aHarnessSkillGraph"], target_types: ["h2a_roles:H2aStandardRole"] },
+    packagedAsSkillArtifact: { source_types: ["H2aHarnessSkillGraph"], target_types: ["archi_v1:artifact"] },
+    guardedByHookRuntime: { source_types: ["H2aMasterHarnessRule"], target_types: ["archi_v1:runtime"] },
+    scopedToArchiRepo: { source_types: ["H2aHarnessOverlayRuleNode"], target_types: ["archi_v1:repo"] },
+  };
+  if (trackPin !== undefined) {
+    pins.push({
+      importAlias: "track_domain",
+      lineage: "track",
+      templateId: trackPin.templateId,
+      templateVersion: "1.0.0",
+      templateDigestSha256: trackPin.digest,
+    });
+    rels.governsTrackWbsScope = {
+      source_types: ["H2aDevScopeBoundary"],
+      target_types: [`track_domain:${trackPin.wbs}`],
+    };
+    rels.governsTrackHierarchyTarget = {
+      source_types: ["H2aDevScopeBoundary"],
+      target_types: [`track_domain:${trackPin.item}`],
+    };
+    rels.projectsTrackDecisionOrReport = {
+      source_types: ["H2aHarnessSkillGraph"],
+      target_types: ["track_domain:TrackDecision"],
+    };
+  }
+  return {
+    metamodel_version: "engram.metamodel/v1",
+    lineage: "h2a",
+    id: H2A_HARNESS_TEMPLATE_ID,
+    version: "1.0.0",
+    default_language: "en",
+    composed_lineage_pins: pins,
+    node_types: {
+      H2aMasterHarnessProfile: { definition: "Master harness profile.", id_prefix: "h2a_prof" },
+      H2aHarnessSkillGraph: { definition: "Harness skill graph.", id_prefix: "h2a_skill" },
+      H2aSkillStepNode: { definition: "Skill step node.", id_prefix: "h2a_step" },
+      H2aMasterHarnessRule: { definition: "Master harness rule.", id_prefix: "h2a_rule" },
+      H2aDevScopeBoundary: { definition: "Dev scope boundary.", id_prefix: "h2a_devscope" },
+      H2aHarnessOverlayRuleNode: { definition: "Overlay rule node.", id_prefix: "h2a_ovl" },
+    },
+    relation_types: rels,
+    file_projections: {
+      default_harness_overlay: {
+        kind: "h2a-harness-overlay",
+        root_dir: ".h2a",
+        relative_path_template: ".h2a/overlays/repo/harness-overlay.json",
+        relative_path_templates: {
+          repo: ".h2a/overlays/repo/harness-overlay.json",
+          workspace: ".h2a/overlays/workspaces/{workspaceScopeSlug}/{developerPseudoId}.json",
+          worktree: ".h2a/overlays/worktrees/{derivedWorktreeHex}.json",
+        },
+        precedence: "tighten-only",
+        format: "json",
+        include_node_types: ["H2aHarnessOverlayRuleNode"],
+        order_by: ["entity_id"],
+        projected_fields: ["entityId", "ruleKind", "summary", "constraint", "mandateDigest", "recordedInEngramTxId"],
+      },
+    },
+    ...extra,
+  };
+}
