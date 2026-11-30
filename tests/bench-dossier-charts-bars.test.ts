@@ -2923,3 +2923,125 @@ describe("BD-10 tree-33: Case H Cost (supplied_id/estimated) and Recall (Wilson)
     ]);
   });
 });
+
+function makeOvHAccBody(hatchId: string): string {
+  return '<rect width="1300" height="292" fill="var(--st-semantic-surface-default, #ffffff)"/><text x="650" y="24"'
+  + ' font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary,'
+  + ' #0f172a)">municipalité — Acceptation et rejets</text><text x="650" y="44" font-size="12" font-weight="400"'
+  + ' text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Échantillon non pondéré · pilot ·'
+  + ' ov-1500</text><line x1="250" y1="58" x2="250" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="250" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0%</text><line x1="330" y1="58" x2="330" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="330" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">10%</text><line'
+  + ' x1="410" y1="58" x2="410" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="410" y="118" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">20%</text><line x1="490" y1="58" x2="490" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="490" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">30%</text><line x1="570" y1="58" x2="570" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="570" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">40%</text><line'
+  + ' x1="650" y1="58" x2="650" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="650" y="118" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">50%</text><line x1="730" y1="58" x2="730" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="730" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">60%</text><line x1="810" y1="58" x2="810" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="810" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">70%</text><line'
+  + ' x1="890" y1="58" x2="890" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="890" y="118" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">80%</text><line x1="970" y1="58" x2="970" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="970" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">90%</text><line x1="1050" y1="58" x2="1050" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="1050" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">100%</text><rect'
+  + ' x="250" y="58" width="800" height="44" fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)"'
+  + ' stroke-width="1"/><text x="650" y="142" font-size="13" font-weight="700" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Taux d&#39;acceptation (Échantillon non pondéré · pilot)'
+  + `</text><defs><pattern id="${hatchId}" width="6" height="6"`
+  + ' patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6"'
+  + ' fill="var(--st-semantic-feedback-error, #dc2626)" fill-opacity="0.18"/><line x1="0" y1="0" x2="0" y2="6"'
+  + ' stroke="var(--st-semantic-feedback-error, #dc2626)" stroke-width="2"/></pattern></defs><circle cx="238" cy="69"'
+  + ' r="5" fill="var(--st-semantic-data-category8, #FF9DA7)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="228" y="73" font-size="11.5" font-weight="400" text-anchor="end"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">GlmOk</text><rect x="250" y="61" width="800" height="16"'
+  + ' fill="var(--st-semantic-data-category8, #FF9DA7)" fill-opacity="0.82"/><text x="1060" y="73" font-size="11"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">20/20 · nulled:0'
+  + '</text><circle cx="238" cy="91" r="5" fill="var(--st-semantic-data-category7, #B07AA1)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="228" y="95" font-size="11.5"'
+  + ' font-weight="400" text-anchor="end" fill="var(--st-semantic-text-primary, #0f172a)">MisEst</text><rect x="250"'
+  + ' y="83" width="680" height="16" fill="var(--st-semantic-data-category7, #B07AA1)" fill-opacity="0.82"/><rect'
+  + ` x="930" y="83" width="120" height="16" fill="url(#${hatchId})"`
+  + ' stroke="var(--st-semantic-feedback-error, #dc2626)" stroke-width="0.75"/><text x="1060" y="95" font-size="11"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">17/20 · nulled:1 ·'
+  + ' gold-insuff:1</text><line x1="1010" y1="58" x2="1010" y2="102" stroke="var(--st-semantic-feedback-error,'
+  + ' #dc2626)" stroke-width="1.4" stroke-dasharray="4 3"/><circle cx="255" cy="164" r="5"'
+  + ' fill="var(--st-semantic-data-category7, #B07AA1)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="265" y="168" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Mistral</text><circle cx="332.9" cy="164" r="5"'
+  + ' fill="var(--st-semantic-data-category8, #FF9DA7)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="342.9" y="168" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Zhipu</text><circle cx="255" cy="186" r="4.5"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="265" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">circle: mistral-small-4, zai-glm-5.3</text><rect x="490.52"'
+  + ' y="181" width="12" height="9" fill="var(--st-semantic-text-secondary, #475569)" fill-opacity="0.82"/><text'
+  + ' x="505.52" y="190" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+  + ' #0f172a)">Accepté</text><rect x="572.33" y="181" width="12" height="9"'
+  + ` fill="url(#${hatchId})" stroke="var(--st-semantic-feedback-error, #dc2626)"`
+  + ' stroke-width="0.75"/><text x="587.33" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Échecs</text><path d="M655.66 181 V190" fill="none"'
+  + ' stroke="var(--st-semantic-feedback-error, #dc2626)" stroke-width="1.4" stroke-dasharray="4 3"/><text x="664.66"'
+  + ' y="190" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+  + ' #0f172a)">Plafond d&#39;acceptation (95 %)</text><text x="250" y="212" font-size="11.5" font-weight="400"'
+  + ' text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Estimateur : Échantillon non pondéré'
+  + ' · Partition : pilot</text><text x="250" y="230" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">Au-dessus du plafond (5 %) : MisEst</text><text x="250"'
+  + ' y="248" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">Unités #509 insuffisantes : MisEst (1)</text><text x="250" y="266" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Rejets de citation : 1'
+  + ' annulées</text>';
+}
+
+describe("BD-10 tree-34: 2x2 overview 1500x1125 unweighted scalar FR full SVG & result", () => {
+  it("renders complete 1500x1125 FR overview SVG with Wilson whiskers and hatch scoping", () => {
+    const { results } = makeOvCaseH();
+    const out = renderFieldOverviewSheet({
+      results, field: "office.city", sheetSize: "1500x1125", viewport: undefined, language: "fr",
+    });
+    const EXP_OV_H = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1125" width="1500" height="1125"'
+      + ' role="img" aria-labelledby="fig-office-city-overview-title"'
+      + ' aria-describedby="fig-office-city-overview-desc" font-family="var(--st-font-sans, Inter, system-ui,'
+      + ' -apple-system, BlinkMacSystemFont, \'Segoe UI\', \'DejaVu Sans\', sans-serif)"><title'
+      + ' id="fig-office-city-overview-title">municipalité — Vue d&#39;ensemble 2×2</title><desc'
+      + ' id="fig-office-city-overview-desc">municipalité — Vue d&#39;ensemble 2×2'
+      + ' (Échantillon non pondéré, pilot) : 4 graphiques (1500x1125).</desc><style>'
+      + `${SVG_THEME_CSS}`
+      + '</style><rect width="1500" height="1125" fill="var(--st-semantic-surface-default, #ffffff)"/><text x="16"'
+      + ' y="28" font-size="18" font-weight="700" text-anchor="start" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">municipalité — Vue d&#39;ensemble 2×2</text>'
+      + '<text x="16" y="46" font-size="12" font-weight="400"'
+      + ' text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Échantillon non pondéré · pilot ·'
+      + ' ov-1500 · 1500x1125</text><line x1="16" y1="54" x2="1484" y2="54" stroke="var(--st-semantic-border-subtle,'
+      + ' #e2e8f0)" stroke-width="1"/><g transform="translate(16,84.08) scale(0.51)">'
+      + `${OV_H_PR_BODY}</g><rect x="16" y="70" width="728" height="513.5" fill="none"`
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><g transform="translate(756,84.08)'
+      + ` scale(0.51)">${OV_H_COST_BODY}</g><rect x="756" y="70" width="728" height="513.5" fill="none"`
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><g transform="translate(16,785.61)'
+      + ` scale(0.56)">${OV_H_REC_BODY}</g><rect x="16" y="595.5" width="728" height="513.5" fill="none"`
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><g transform="translate(756,770.49)'
+      + ` scale(0.56)">${makeOvHAccBody("fig-office-city-overview-sub-acceptance-fail-hatch")}</g>`
+      + '<rect x="756" y="595.5" width="728" height="513.5" fill="none"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/></svg>';
+    expect(out.svg).toBe(EXP_OV_H);
+    expect(out).toEqual({
+      svg: EXP_OV_H, slug: "office-city", field: "office.city", estimator: "unweighted", sheetSize: "1500x1125",
+      width: 1500, height: 1125, panels: {
+        pr: renderPrecisionRecallChart({ results, field: "office.city", fontSize: 11.5, language: "fr" }),
+        cost: renderF1CostChart({ results, field: "office.city", fontSize: 11.5, language: "fr" }),
+        recall: renderRecallSortedChart({ results, field: "office.city", fontSize: 11.5, language: "fr" }),
+        acceptance: renderAcceptanceChart({ results, field: "office.city", fontSize: 11.5, language: "fr" }),
+      },
+    });
+  });
+});
