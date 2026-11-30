@@ -808,4 +808,130 @@ describe("SJ-10: the shadow's output in the journal", () => {
       expect(applied.value.query.selectors).toStrictEqual([]);
     },
   );
+
+  it(
+    "t2: a shadow amendment in the batch goes through the gate of row 9, " +
+      "and the extraction receipt lists its verdict",
+    async () => {
+      const h = makeHarness();
+      const ev = await h.front.recordSessionEvent(speechEnvelope(1, "pin retry budget"));
+      expect(ev.ok).toBe(true);
+      if (!ev.ok) return;
+      const evId = ev.value.eventRecordId;
+      h.seedForeignEvent("raw_foreign_1", OTHER_TENANT, WORKSPACE_ID, OTHER_SESSION);
+
+      const agentMatch = { kind: "text" as const, text: "agent pinned selector" };
+      const agentSelectorId = deriveSessionContextSelectorId(agentMatch);
+      const agentSeed = await h.engine.applyContextAmendments({
+        key: makeKey(),
+        amendments: [
+          { op: "keep", by: "agent", sourceEventRecordIds: [], basedOnVersion: 1, match: agentMatch },
+        ],
+      });
+      expect(agentSeed.ok).toBe(true);
+      if (!agentSeed.ok) return;
+      expect(agentSeed.value.query.version).toBe(2);
+
+      const keepMatch = { kind: "text" as const, text: "retry budget limit" };
+      const keepId = deriveSessionContextSelectorId(keepMatch);
+      const refMatch = { kind: "ref" as const, ref: "src/retry.ts" };
+      const refId = deriveSessionContextSelectorId(refMatch);
+      const unattributedMatch = { kind: "text" as const, text: "unattributed shadow" };
+      const foreignMatch = { kind: "text" as const, text: "foreign cited event" };
+      const shadowV2 = {
+        by: "shadow" as const,
+        authorModelRef: SHADOW_MODEL,
+        sourceEventRecordIds: [evId],
+        basedOnVersion: 2,
+      };
+      const amendments: readonly SessionContextAmendmentV1[] = [
+        { op: "keep", ...shadowV2, match: keepMatch },
+        { op: "keep", ...shadowV2, match: keepMatch },
+        { op: "keep", ...shadowV2, match: refMatch },
+        { op: "keep", by: "shadow", sourceEventRecordIds: [evId], basedOnVersion: 2, match: unattributedMatch },
+        { op: "keep", ...shadowV2, sourceEventRecordIds: ["raw_foreign_1"], match: foreignMatch },
+        { op: "drop", ...shadowV2, selectorId: agentSelectorId },
+        { op: "drop", ...shadowV2, selectorId: keepId },
+      ];
+      const batch = makeBatch([evId], "t2-full-gate", amendments);
+      expect(validateSessionExtractionProposalBatch(batch)).toStrictEqual({ ok: true, value: batch });
+
+      const dispatches: unknown[] = [];
+      const result = await runSessionExtraction(makeSlice([evId]), {
+        strategy: {
+          backendKind: "light-permanent-llm",
+          adapterId: SHADOW_MODEL,
+          extractSlice: async () => ({ ok: true, value: batch }),
+        },
+        attemptRef: "attempt-sj10",
+        resolveTemplateVersion: async () => ({ ok: false, status: "not-found", diagnostics: [] }),
+        recordExtraction: h.front.recordExtraction,
+        shadowMode: "llm",
+        applyContextAmendments: async (dispatch) => {
+          dispatches.push(dispatch);
+          const applied = await h.engine.applyContextAmendments({
+            key: makeKey(),
+            amendments: dispatch.amendments,
+            refScopes: {
+              "src/retry.ts": {
+                tenantId: TENANT_ID,
+                workspaceId: WORKSPACE_ID,
+                derivedWorktreeId: WORKTREE_ID,
+                roleRef: ROLE_REF,
+              },
+            },
+          });
+          return applied.ok ? { ok: true, value: applied.value.verdicts } : applied;
+        },
+      });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.value.contextAmendmentVerdicts).toStrictEqual([
+        { selectorId: keepId, verdict: "accepted" },
+        { selectorId: keepId, verdict: "no_change" },
+        { selectorId: refId, verdict: "accepted" },
+        { selectorId: deriveSessionContextSelectorId(unattributedMatch), verdict: "refused", reason: "unattributed" },
+        { selectorId: deriveSessionContextSelectorId(foreignMatch), verdict: "refused", reason: "outside_rights" },
+        { selectorId: agentSelectorId, verdict: "refused", reason: "outside_rights" },
+        { selectorId: keepId, verdict: "accepted" },
+      ]);
+      expect(Object.isFrozen(result)).toBe(true);
+      expect(Object.isFrozen(result.value)).toBe(true);
+      expect(Object.isFrozen(result.value.contextAmendmentVerdicts)).toBe(true);
+      expect(Object.isFrozen(result.value.contextAmendmentVerdicts![0])).toBe(true);
+      expect(Object.getPrototypeOf(result.value)).toBe(Object.prototype);
+      expect(dispatches).toStrictEqual([
+        {
+          tenantId: TENANT_ID,
+          workspaceId: WORKSPACE_ID,
+          derivedWorktreeId: WORKTREE_ID,
+          sessionPseudoId: SESSION_ID,
+          amendments,
+          sourceEventRecordIds: [evId],
+        },
+      ]);
+
+      const queryId = agentSeed.value.query.queryId;
+      expect(h.engine.getQuery(queryId, 5)?.selectors).toStrictEqual([
+        { selectorId: agentSelectorId, match: agentMatch, by: "agent", sourceEventRecordIds: [] },
+        {
+          selectorId: refId,
+          match: refMatch,
+          by: "shadow",
+          authorModelRef: SHADOW_MODEL,
+          sourceEventRecordIds: [evId],
+        },
+      ]);
+      const queryCommits = h.commits.filter(
+        (c) => c.kind === "event" && c.event.payload.kind === "session_context_query",
+      );
+      expect(queryCommits.map((c) => (c.kind === "event" ? c.idempotencyKey : ""))).toStrictEqual([
+        `sj1a:${queryId}:v1`,
+        `sj1a:${queryId}:v2`,
+        `sj1a:${queryId}:v3`,
+        `sj1a:${queryId}:v4`,
+        `sj1a:${queryId}:v5`,
+      ]);
+    },
+  );
 });
