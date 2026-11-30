@@ -1369,3 +1369,149 @@ describe("BD-10 tree-20: Chart 3 orchestrator weighted HT FR eval bootstrap exac
     });
   });
 });
+
+describe("BD-10 tree-21: Chart 3 orchestrator unweighted scalar EN pilot Wilson + CP exact SVG", () => {
+  it("renders Wilson & one-sided Clopper-Pearson whiskers, zero recall and trimmed custom title", () => {
+    const ivW: BenchInterval = { ...UNWEIGHTED_WILSON_IV, low: 0.5, high: 0.78 };
+    const ivCp: BenchInterval = {
+      estimator: "unweighted", method: "clopper_pearson_95_one_sided", clustering: "independent_site",
+      valid: true, low: 0.25, high: null,
+    };
+    const ivZero: BenchInterval = {
+      estimator: "unweighted", method: "none", clustering: "independent_site", valid: false, low: null, high: null,
+    };
+    const r1 = makeBarRecord({ armId: "o1", field: "office.province", provider: "OpenAI", model: "gpt-5.6-sol",
+      modelLabel: "Sol Wilson", effort: "high", recall: 0.65, precision: 0.72, f1: 0.683, recallInterval: ivW });
+    const r2 = makeBarRecord({ armId: "a2", field: "office.province", provider: "Anthropic",
+      model: "claude-fable-5-2", modelLabel: "Fable CP", effort: "medium", recall: 0.45, precision: 0.55, f1: 0.495,
+      recallInterval: ivCp });
+    const r3 = makeBarRecord({ armId: "m3", field: "office.province", provider: "Meta", model: "muse-spark-1.3",
+      modelLabel: "Muse Zero", recall: 0, precision: 0, f1: null, recallInterval: ivZero });
+    const res = { ...makeBarResults([r3, r1, r2], { partition: "pilot", currency: "USD",
+      fields: ["office.province"], krippendorffAlphaByField: { "office.province": 0.9 } }),
+    campaignId: "pilot-wilson" };
+    const out = renderRecallSortedChart({
+      results: res, field: "office.province",
+      fontSize: undefined, language: undefined, title: "  Province Custom Title  ",
+    });
+    const EXP_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 278" width="1300" height="278"'
+      + ' role="img" aria-labelledby="fig-office-province-recall-title"'
+      + ' aria-describedby="fig-office-province-recall-desc" font-family="var(--st-font-sans, Inter, system-ui,'
+      + ' -apple-system, BlinkMacSystemFont, \'Segoe UI\', \'DejaVu Sans\', sans-serif)"><title'
+      + ' id="fig-office-province-recall-title">Province Custom Title</title><desc'
+      + ' id="fig-office-province-recall-desc">Province Custom Title (Unweighted sample, pilot): 3 arms, 2 whiskers,'
+      + ' 0 null recall.</desc><style>'
+      + `${SVG_THEME_CSS}`
+      + '</style><rect width="1300" height="278" fill="var(--st-semantic-surface-default, #ffffff)"/><text x="650"'
+      + ' y="24" font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">Province Custom Title</text><text x="650" y="44" font-size="12" font-weight="400"'
+      + ' text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Unweighted sample · pilot ·'
+      + ' pilot-wilson</text><line x1="250" y1="58" x2="250" y2="124" stroke="var(--st-semantic-border-subtle,'
+      + ' #e2e8f0)" stroke-width="1"/><text x="250" y="140" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.0</text><line x1="330" y1="58" x2="330" y2="124"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="330" y="140" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.1</text><line'
+      + ' x1="410" y1="58" x2="410" y2="124" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="410" y="140" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.2</text><line x1="490" y1="58" x2="490" y2="124"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="490" y="140" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.3</text><line'
+      + ' x1="570" y1="58" x2="570" y2="124" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="570" y="140" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.4</text><line x1="650" y1="58" x2="650" y2="124"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="650" y="140" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.5</text><line'
+      + ' x1="730" y1="58" x2="730" y2="124" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="730" y="140" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.6</text><line x1="810" y1="58" x2="810" y2="124"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="810" y="140" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.7</text><line'
+      + ' x1="890" y1="58" x2="890" y2="124" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="890" y="140" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.8</text><line x1="970" y1="58" x2="970" y2="124"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="970" y="140" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.9</text><line'
+      + ' x1="1050" y1="58" x2="1050" y2="124" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="1050" y="140" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">1.0</text><rect x="250" y="58" width="800" height="66"'
+      + ' fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)" stroke-width="1"/><text x="650" y="164"'
+      + ' font-size="13" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">Recall (Unweighted sample · pilot)</text><rect x="233.5" y="64.5" width="9" height="9"'
+      + ' fill="var(--st-semantic-data-category1, #4E79A7)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="228" y="73" font-size="11.5" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Sol Wilson</text><rect x="250" y="61" width="520"'
+      + ' height="16" fill="var(--st-semantic-data-category1, #4E79A7)" fill-opacity="0.78"/><path d="M650 65 V73'
+      + ' M650 69 H874 M874 65 V73" fill="none" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1.5"/><circle cx="796.4" cy="69" r="3.8" fill="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke="var(--st-semantic-surface-default, #ffffff)" stroke-width="1.2"/><text x="1060" y="73"'
+      + ' font-size="11" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">R'
+      + ' 0.650 · F1 0.683</text><polygon points="238,85.2 243.8,91 238,96.8 232.2,91"'
+      + ' fill="var(--st-semantic-data-category2, #F28E2B)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="228" y="95" font-size="11.5" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Fable CP</text><rect x="250" y="83" width="360" height="16"'
+      + ' fill="var(--st-semantic-data-category2, #F28E2B)" fill-opacity="0.78"/><path d="M450 87 V95 M450 91 H1050"'
+      + ' fill="none" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1.5"/><circle cx="646" cy="91"'
+      + ' r="3.8" fill="var(--st-semantic-text-primary, #0f172a)" stroke="var(--st-semantic-surface-default,'
+      + ' #ffffff)" stroke-width="1.2"/><text x="1060" y="95" font-size="11" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">R 0.450 · F1 0.495</text><circle cx="238" cy="113" r="5"'
+      + ' fill="var(--st-semantic-data-category3, #E15759)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="228" y="117" font-size="11.5" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Muse Zero</text><text x="1060" y="117" font-size="11"'
+      + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">R 0.000 · F1 n/a'
+      + '</text><circle cx="255" cy="186" r="5" fill="var(--st-semantic-data-category2, #F28E2B)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="265" y="190" font-size="11.5"'
+      + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Anthropic</text>'
+      + '<circle cx="346.82" cy="186" r="5" fill="var(--st-semantic-data-category3, #E15759)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="356.82" y="190"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Meta'
+      + '</text><circle cx="411.27" cy="186" r="5" fill="var(--st-semantic-data-category1, #4E79A7)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="421.27" y="190"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">OpenAI</text><circle cx="255" cy="208" r="4.5" fill="var(--st-semantic-text-secondary, #475569)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="265" y="212" font-size="11.5"'
+      + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">circle:'
+      + ' muse-spark-1.3</text><rect x="417.87" y="203.95" width="8.1" height="8.1"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="431.92" y="212" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">square: gpt-5.6-sol</text><polygon points="568.94,202.78'
+      + ' 574.16,208 568.94,213.22 563.72,208" fill="var(--st-semantic-text-secondary, #475569)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="578.94" y="212"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">diamond: claude-fable-5.2</text><circle cx="755.52" cy="208" r="3.8"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)" stroke="var(--st-semantic-surface-default, #ffffff)"'
+      + ' stroke-width="1.2"/><text x="765.52" y="212" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">F1</text><path d="M799.56 205 V211 M799.56 208 H811.56'
+      + ' M811.56 205 V211" fill="none" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1.5"/><text'
+      + ' x="814.56" y="212" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">descriptive 95% Wilson, site-level</text><path d="M1026.73'
+      + ' 205 V211 M1026.73 208 H1038.73 M1038.73 205 V211" fill="none" stroke="var(--st-semantic-text-primary,'
+      + ' #0f172a)" stroke-width="1.5"/><text x="1041.73" y="212" font-size="11.5" font-weight="400"'
+      + ' text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">one-sided 95% Clopper–Pearson</text>'
+      + '<text x="250" y="234" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">Estimator: Unweighted sample · Partition: pilot</text>'
+      + '<text x="250" y="252" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">CI omitted (zero-support/invalid): Muse Zero</text></svg>';
+    expect(out.svg).toBe(EXP_SVG);
+    expect(out).toEqual({
+      svg: EXP_SVG, slug: "office-province", field: "office.province", estimator: "unweighted", width: 1300,
+      height: 278, layout: { ml: 250, mt: 58, iw: 800, mr: 250, totalWidth: 1300, plotHeight: 66 },
+      plottedArms: [
+        { record: r1, recall: 0.65, precision: 0.72, f1: 0.683,
+          whisker: { low: 0.5, high: 0.78, oneSided: false, method: "wilson_95_unweighted" }, barWidth: 520,
+          f1X: 796.4000000000001, whiskerLowX: 650, whiskerHighX: 874, y: 58, rowCenterY: 69,
+          color: "var(--st-semantic-data-category1, #4E79A7)", shape: "square", state: "api_filled", effort: "high",
+          rightText: "R 0.650 · F1 0.683" },
+        { record: r2, recall: 0.45, precision: 0.55, f1: 0.495,
+          whisker: { low: 0.25, high: 1, oneSided: true, method: "clopper_pearson_95_one_sided" }, barWidth: 360,
+          f1X: 646, whiskerLowX: 450, whiskerHighX: 1050, y: 80, rowCenterY: 91,
+          color: "var(--st-semantic-data-category2, #F28E2B)", shape: "diamond", state: "api_filled",
+          effort: "medium", rightText: "R 0.450 · F1 0.495" },
+        { record: r3, recall: 0, precision: 0, f1: null, whisker: null, barWidth: 0, f1X: null, whiskerLowX: null,
+          whiskerHighX: null, y: 102, rowCenterY: 113, color: "var(--st-semantic-data-category3, #E15759)",
+          shape: "circle", state: "api_filled", effort: "low", rightText: "R 0.000 · F1 n/a" },
+      ],
+      nullRecallArms: [], whiskerCount: 2,
+      legendNotes: ["Estimator: Unweighted sample · Partition: pilot", "CI omitted (zero-support/invalid): Muse Zero"],
+    });
+  });
+});
