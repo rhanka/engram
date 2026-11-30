@@ -34,6 +34,7 @@ import { PrecisionRecallChartError } from "../src/bench-dossier/chart-pr-types.j
 import { renderF1CostChart } from "../src/bench-dossier/chart-cost.js";
 import { F1CostChartError } from "../src/bench-dossier/chart-cost-types.js";
 import { SVG_THEME_CSS } from "../src/bench-dossier/svg-primitives.js";
+import { estimateTextWidthPx } from "../src/bench-dossier/label-placer.js";
 import type { PlottedAcceptanceArm, PlottedRecallBarArm } from "../src/bench-dossier/charts-bars-types.js";
 
 function catchBar(fn: () => unknown): readonly [string, string, string, string] {
@@ -3003,9 +3004,65 @@ function makeOvHAccBody(hatchId: string): string {
   + ' annulées</text>';
 }
 
+function buildOvHRecallExpected(r1: BenchResultRecord, r2: BenchResultRecord) {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 238" width="1300" height="238"'
+    + ' role="img" aria-labelledby="fig-office-city-recall-title" aria-describedby="fig-office-city-recall-desc"'
+    + ' font-family="var(--st-font-sans, Inter, system-ui, -apple-system, BlinkMacSystemFont, \'Segoe UI\', \'DejaVu'
+    + ' Sans\', sans-serif)"><title id="fig-office-city-recall-title">municipalité — Rappel trié et F1</title>'
+    + '<desc id="fig-office-city-recall-desc">municipalité — Rappel trié et F1'
+    + ' (Échantillon non pondéré, pilot) : 2 bras, 2 intervalles, 0 rappels nuls.</desc>'
+    + `<style>${SVG_THEME_CSS}</style>${OV_H_REC_BODY}</svg>`;
+  return {
+    svg, slug: "office-city", field: "office.city", estimator: "unweighted" as const, width: 1300, height: 238,
+    layout: { ml: 250, mt: 58, iw: 800, mr: 250, totalWidth: 1300, plotHeight: 44 },
+    plottedArms: [
+      { record: r2, recall: 0.05, precision: 0.015, f1: 0.023076923076923078,
+        whisker: { low: 0.02, high: 0.22, oneSided: false, method: "wilson_95_unweighted" as const },
+        barWidth: 40, f1X: 268.46153846153845, whiskerLowX: 266, whiskerHighX: 426, y: 58, rowCenterY: 69,
+        color: "var(--st-semantic-data-category8, #FF9DA7)", shape: "circle" as const, state: "api_filled" as const,
+        effort: "low" as const, rightText: "R 0.050 · F1 0.023" },
+      { record: r1, recall: 0.03, precision: 0.02, f1: 0.023999999999999997,
+        whisker: { low: 0.01, high: 0.18, oneSided: false, method: "wilson_95_unweighted" as const },
+        barWidth: 24, f1X: 269.2, whiskerLowX: 258, whiskerHighX: 394, y: 80, rowCenterY: 91,
+        color: "var(--st-semantic-data-category7, #B07AA1)", shape: "circle" as const, state: "api_filled" as const,
+        effort: "low" as const, rightText: "R 0.030 · F1 0.024" },
+    ],
+    nullRecallArms: [], whiskerCount: 2,
+    legendNotes: ["Estimateur : Échantillon non pondéré · Partition : pilot"],
+  };
+}
+
+function buildOvHAccExpected(r1: BenchResultRecord, r2: BenchResultRecord) {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 292" width="1300" height="292"'
+    + ' role="img" aria-labelledby="fig-office-city-acceptance-title"'
+    + ' aria-describedby="fig-office-city-acceptance-desc" font-family="var(--st-font-sans, Inter, system-ui,'
+    + ' -apple-system, BlinkMacSystemFont, \'Segoe UI\', \'DejaVu Sans\', sans-serif)"><title'
+    + ' id="fig-office-city-acceptance-title">municipalité — Acceptation et rejets</title><desc'
+    + ' id="fig-office-city-acceptance-desc">municipalité — Acceptation et rejets (Échantillon non pondéré,'
+    + ' pilot) : 2 bras, 1 citations annulées, 1 unités insuffisantes.</desc>'
+    + `<style>${SVG_THEME_CSS}</style>${makeOvHAccBody("fig-office-city-acceptance-fail-hatch")}</svg>`;
+  return {
+    svg, slug: "office-city", field: "office.city", estimator: "unweighted" as const, failureCeiling: 0.05,
+    width: 1300, height: 292, layout: { ml: 250, mt: 58, iw: 800, mr: 250, totalWidth: 1300, plotHeight: 44 },
+    plottedArms: [
+      { record: r2, accepted: 20, attempted: 20, failed: 0, acceptanceRate: 1, acceptedWidth: 800, failedWidth: 0,
+        y: 58, rowCenterY: 69, color: "var(--st-semantic-data-category8, #FF9DA7)", shape: "circle" as const,
+        state: "api_filled" as const, unverifiedQuotesNulled: 0, unverifiedWholeRecordsDropped: null,
+        insufficient: 0, rightText: "20/20 · nulled:0" },
+      { record: r1, accepted: 17, attempted: 20, failed: 3, acceptanceRate: 0.85, acceptedWidth: 680,
+        failedWidth: 120, y: 80, rowCenterY: 91, color: "var(--st-semantic-data-category7, #B07AA1)",
+        shape: "circle" as const, state: "api_filled" as const, unverifiedQuotesNulled: 1,
+        unverifiedWholeRecordsDropped: null, insufficient: 1, rightText: "17/20 · nulled:1 · gold-insuff:1" },
+    ],
+    legendNotes: ["Estimateur : Échantillon non pondéré · Partition : pilot",
+      "Au-dessus du plafond (5 %) : MisEst", "Unités #509 insuffisantes : MisEst (1)",
+      "Rejets de citation : 1 annulées"],
+  };
+}
+
 describe("BD-10 tree-34: 2x2 overview 1500x1125 unweighted scalar FR full SVG & result", () => {
   it("renders complete 1500x1125 FR overview SVG with Wilson whiskers and hatch scoping", () => {
-    const { results } = makeOvCaseH();
+    const { r1, r2, results } = makeOvCaseH();
     const out = renderFieldOverviewSheet({
       results, field: "office.city", sheetSize: "1500x1125", viewport: undefined, language: "fr",
     });
@@ -3039,8 +3096,8 @@ describe("BD-10 tree-34: 2x2 overview 1500x1125 unweighted scalar FR full SVG & 
       width: 1500, height: 1125, panels: {
         pr: renderPrecisionRecallChart({ results, field: "office.city", fontSize: 11.5, language: "fr" }),
         cost: renderF1CostChart({ results, field: "office.city", fontSize: 11.5, language: "fr" }),
-        recall: renderRecallSortedChart({ results, field: "office.city", fontSize: 11.5, language: "fr" }),
-        acceptance: renderAcceptanceChart({ results, field: "office.city", fontSize: 11.5, language: "fr" }),
+        recall: buildOvHRecallExpected(r1, r2),
+        acceptance: buildOvHAccExpected(r1, r2),
       },
     });
   });
@@ -3136,4 +3193,60 @@ describe("BD-10 tree-36: kill sort-rate, tie-order, legend-first-wrap and accept
           "ATTEMPTED_MISMATCH at $.records[0].attempted"],
       ]);
     });
+});
+
+describe("BD-10 tree-37: bold right-gutter margins, estimator tolerance and requireCounts-off inputs", () => {
+  it("measures highlighted right entries exactly and keeps bold text inside the viewBox", () => {
+    const cf = "16/20 · nulled:0 · dropped:1 · gold-insuff:2";
+    const cen = "1650/1705 · nulled:120 · dropped:45 · gold-insuff:12";
+    const laid = (text: string, bold: boolean) => computeBarMargins(
+      [{ text: "Casc", highlighted: false }], [{ text, highlighted: bold }], 11.5);
+    const [cfPlain, cfBold, cenBold] = [laid(cf, false), laid(cf, true), laid(cen, true)];
+    expect([cfPlain, cfBold, cenBold]).toEqual([
+      { ml: 250, mt: 58, iw: 800, mr: 256, totalWidth: 1306, plotHeight: 22 },
+      { ml: 250, mt: 58, iw: 800, mr: 270, totalWidth: 1320, plotHeight: 22 },
+      { ml: 250, mt: 58, iw: 800, mr: 317, totalWidth: 1367, plotHeight: 22 },
+    ]);
+    const fitPad = (l: ReturnType<typeof computeBarMargins>, text: string) =>
+      l.totalWidth - (l.ml + l.iw + 10) - estimateTextWidthPx(text, 11, true);
+    expect([fitPad(cfBold, cf), fitPad(cenBold, cen)]).toEqual([10.790199999999885, 10.916999999999803]);
+  });
+  it("pins sameNum tolerance, requireCounts-off counts and 0/0 acceptance rate fallbacks", () => {
+    const base = makeBarRecord({ armId: "tol" });
+    const tol = { ...base, recall: base.recall! + 5e-13 };
+    const tooFar = { ...base, recall: base.recall! + 5e-9 };
+    const offCount = makeBarRecord({ armId: "off", attempted: 19, accepted: 19, failed: 0 });
+    const q25 = makeBarRecord({ armId: "q25", attempted: 20, accepted: 5, failed: 15 });
+    const z0 = makeBarRecord({ armId: "z0", attempted: 0, accepted: 0, failed: 0 });
+    expect([
+      extractBarFieldRecords(makeBarResults([tol]), "office.city"),
+      catchBar(() => extractBarFieldRecords(makeBarResults([tooFar]), "office.city")),
+      extractBarFieldRecords(makeBarResults([offCount]), "office.city"),
+      parseBarChartInput({ results: makeBarResults([offCount]), field: "office.city" }).primaryRecords.length,
+      renderRecallSortedChart({ results: makeBarResults([offCount]), field: "office.city" }).plottedArms.length,
+      catchBar(() => parseBarChartInput(
+        { results: makeBarResults([offCount]), field: "office.city" }, { requireCounts: true })),
+      [sortAcceptanceRecords([z0, q25]).map((r) => r.armId), sortAcceptanceRecords([q25, z0]).map((r) => r.armId)],
+    ]).toEqual([
+      [tol],
+      ["BarChartError", "ESTIMATOR_MISMATCH", "$.records[0].recall", "ESTIMATOR_MISMATCH at $.records[0].recall"],
+      [offCount], 1, 1,
+      ["BarChartError", "ATTEMPTED_MISMATCH", "$.records[0].attempted",
+        "ATTEMPTED_MISMATCH at $.records[0].attempted"],
+      [["q25", "z0"], ["q25", "z0"]],
+    ]);
+  });
+  it("centres the 35-arm recall and acceptance panels horizontally inside its taller cells", () => {
+    const recs = Array.from({ length: 35 }, (_, i) => makeBarRecord({
+      armId: `t${i}`, recall: Math.min(0.99, 0.2 + i * 0.01), precision: 0.5,
+    }));
+    const out = renderFieldOverviewSheet({ results: makeBarResults(recs), field: "office.city" });
+    const transforms = [...out.svg.matchAll(/<g transform="([^"]+)">/g)].map((m) => m[1]);
+    expect([out.width, out.height, out.panels.recall.width, out.panels.recall.height,
+      out.panels.acceptance.width, out.panels.acceptance.height, transforms]).toEqual([
+      2000, 1500, 1300, 964, 1300, 964,
+      ["translate(16,94.5) scale(0.68)", "translate(1006,94.5) scale(0.68)",
+        "translate(32.33,783) scale(0.73)", "translate(1022.33,783) scale(0.73)"],
+    ]);
+  });
 });
