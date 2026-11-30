@@ -339,3 +339,86 @@ const metaDiag = (
   subject: string,
   message: string,
 ): MetamodelDiagnostic => createMetamodelDiagnostic({ code, severity: "error", path, lineage, subject, message });
+
+const archiMismatch = (path: string, message: string): VerifyArchiV1Result =>
+  Object.freeze({
+    ok: false,
+    status: "refused-integrity-mismatch",
+    diagnostics: Object.freeze([metaDiag("MM_DIGEST_MISMATCH", path, "archi", "archi", message)]),
+  });
+
+async function checkArchiWithReader(reader: CapturedArchiReader): Promise<VerifyArchiV1Result> {
+  let resolved: unknown;
+  try {
+    resolved = await reader.resolveTemplateVersion(ARCHI_V1_BOOTSTRAP_KEY);
+  } catch {
+    return archiMismatch("registry.resolveTemplateVersion", "registry.resolveTemplateVersion must resolve archi@1");
+  }
+  try {
+    return verifyArchiResolved(resolved);
+  } catch {
+    return archiMismatch("archi", "archi@1 bootstrap record must be readable");
+  }
+}
+
+function verifyArchiResolved(resolved: unknown): VerifyArchiV1Result {
+  const okField = ownData(resolved, "ok");
+  const statusField = ownData(resolved, "status");
+  const recField = ownData(resolved, "record");
+  if (!okField.ok || okField.value !== true || !statusField.ok || statusField.value !== "found" || !recField.ok) {
+    return archiMismatch("archi", "archi@1 bootstrap record must be present and valid");
+  }
+  const rec = recField.value;
+  const expected = ARCHI_V1_BOOTSTRAP_RECORD;
+  const expectedPinDigest = fromInternalDigest(ARCHI_V1_PIN.contentDigest);
+  const bytesField = ownData(rec, "pinnedRawBytes");
+  if (
+    !bytesField.ok ||
+    !(bytesField.value instanceof Uint8Array) ||
+    Buffer.compare(bytesField.value, expected.pinnedRawBytes) !== 0
+  ) {
+    return archiMismatch("archi.pinnedRawBytes", "archi@1 raw bytes must remain byte-identical");
+  }
+  const tDigest = ownData(rec, "templateDigestSha256");
+  const rDigest = ownData(rec, "rawSha256");
+  const pDigest = ownData(rec, "pinsDigest");
+  const bDigest = ownData(rec, "bundleDigest");
+  if (
+    !tDigest.ok || tDigest.value !== expected.templateDigestSha256 || tDigest.value !== expectedPinDigest ||
+    !rDigest.ok || rDigest.value !== expected.rawSha256 ||
+    !pDigest.ok || pDigest.value !== expected.pinsDigest ||
+    !bDigest.ok || bDigest.value !== expected.bundleDigest
+  ) {
+    return archiMismatch("archi.digests", "archi@1 digests must remain identical to ARCHI_V1_PIN");
+  }
+  const typesField = ownData(rec, "nodeTypeIds");
+  const types = typesField.ok && Array.isArray(typesField.value) ? typesField.value : null;
+  if (
+    types === null ||
+    types.length !== expected.nodeTypeIds.length ||
+    types.some((t, idx) => t !== expected.nodeTypeIds[idx])
+  ) {
+    return archiMismatch("archi.nodeTypeIds", "archi@1 must keep its exact 11 entity kinds unchanged");
+  }
+  return Object.freeze({
+    ok: true,
+    status: "byte-identical",
+    templateDigestSha256: expected.templateDigestSha256,
+    rawSha256: expected.rawSha256,
+    byteLength: expected.pinnedRawBytes.byteLength,
+  });
+}
+
+/** Verifies `archi@1` (`ARCHI_V1_PIN`) remains byte-identical inside the lineage registry (`S4 §1.4`, `§5.1`). */
+export async function verifyArchiV1Unchanged(rawRegistry: unknown): Promise<VerifyArchiV1Result> {
+  const captured = enterWith<CapturedArchiReader, MetamodelDiagnosticCode, MetamodelDiagnostic>(
+    "registry",
+    () => capturePort(rawRegistry, ["resolveTemplateVersion"], "registry", "MM_DIGEST_MISMATCH") as CapturedArchiReader,
+    "MM_DIGEST_MISMATCH",
+    (site) => metaDiag(site.code, site.path, "archi", "archi", `${site.path} must ${site.expected}`),
+  );
+  if (!captured.ok) {
+    return Object.freeze({ ok: false, status: "refused-integrity-mismatch", diagnostics: captured.diagnostics });
+  }
+  return checkArchiWithReader(captured.value);
+}
