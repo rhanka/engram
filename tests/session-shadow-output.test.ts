@@ -143,7 +143,13 @@ function makeRevokedProxy(): unknown {
 function makeStore(): {
   readonly store: SessionFrontStoreV1;
   readonly commits: SessionFrontCommitV1[];
-  seedForeignEvent(id: string, tenantId: string, workspaceId: string, sessionRef?: string): void;
+  seedForeignEvent(
+    id: string,
+    tenantId: string,
+    workspaceId: string,
+    sessionRef?: string,
+    contextRecord?: Extract<SessionFrontCommitV1, { kind: "event" }>["contextRecord"],
+  ): void;
 } {
   const commits: SessionFrontCommitV1[] = [];
   const events = new Map<
@@ -158,11 +164,12 @@ function makeStore(): {
   >();
   return {
     commits,
-    seedForeignEvent(id, tenantId, workspaceId, sessionRef) {
+    seedForeignEvent(id, tenantId, workspaceId, sessionRef, contextRecord) {
       events.set(id, {
         scope: { tenantId, workspaceId },
         disposition: "pending_extraction",
         ...(sessionRef === undefined ? {} : { sessionRef }),
+        ...(contextRecord === undefined ? {} : { contextRecord }),
       });
     },
     store: {
@@ -2399,6 +2406,84 @@ describe("SJ-10: the shadow's output in the journal", () => {
     }
     await f.checkIsolation("after-accepted-escalation-self", escalatedKey, f.evUnassigned, false);
     await f.checkIsolation("after-accepted-escalation-peer", roleKey, f.evUnassigned, false);
+  });
+
+  it("enforces fail-closed isolation after worktree move, role switch, and unassigned contextRecord", async () => {
+    const f = await buildIsolationFixture();
+    const roleKey = makeKey();
+    const evMovedWt = await f.h.front.recordSessionEvent(
+      speechEnvelope(3, "wt move", undefined, FOREIGN_WT_SESSION, true, { worktreeId: WORKTREE_ID }),
+    );
+    expect(evMovedWt.ok).toBe(true);
+    if (!evMovedWt.ok) return;
+    await f.checkIsolation("wt-move-no-ctx-peer", roleKey, f.evForeignWt, false);
+    await f.checkIsolation(
+      "wt-move-no-ctx-self",
+      makeKey({ sessionId: FOREIGN_WT_SESSION }),
+      f.evForeignWt,
+      false,
+    );
+    await f.checkIsolation(
+      "wt-move-new-no-ctx-old-wt",
+      makeKey({ derivedWorktreeId: OTHER_WORKTREE }),
+      evMovedWt.value.eventRecordId,
+      false,
+    );
+    await f.checkIsolation("wt-move-ctx-peer", roleKey, f.evForeignWtCtx, false);
+    await f.checkIsolation(
+      "wt-move-ctx-origin-wt",
+      makeKey({ derivedWorktreeId: OTHER_WORKTREE, sessionId: "sess_pseudo:7777" }),
+      f.evForeignWtCtx,
+      true,
+    );
+
+    const evUnassignedCtx = await f.h.front.recordSessionEvent(
+      speechEnvelope(2, "unassigned with ctx", { reset: "restart" }, UNASSIGNED_SESSION, false),
+    );
+    expect(evUnassignedCtx.ok).toBe(true);
+    if (!evUnassignedCtx.ok) return;
+    await f.checkIsolation("role-vs-unassigned-ctx", roleKey, evUnassignedCtx.value.eventRecordId, false);
+    await f.checkIsolation(
+      "other-unassigned-vs-unassigned-ctx",
+      {
+        tenantId: TENANT_ID,
+        workspaceId: WORKSPACE_ID,
+        derivedWorktreeId: WORKTREE_ID,
+        sessionId: OTHER_SESSION,
+      },
+      evUnassignedCtx.value.eventRecordId,
+      false,
+    );
+    await f.checkIsolation(
+      "own-unassigned-ctx",
+      {
+        tenantId: TENANT_ID,
+        workspaceId: WORKSPACE_ID,
+        derivedWorktreeId: WORKTREE_ID,
+        sessionId: UNASSIGNED_SESSION,
+      },
+      evUnassignedCtx.value.eventRecordId,
+      true,
+    );
+
+    const evSwitchedRole = await f.h.front.recordSessionEvent(
+      speechEnvelope(2, "role switch", undefined, FOREIGN_ROLE_SESSION, true, { role: "AGENTS" }),
+    );
+    expect(evSwitchedRole.ok).toBe(true);
+    if (!evSwitchedRole.ok) return;
+    await f.checkIsolation("role-switch-no-ctx-peer", roleKey, f.evForeignRole, false);
+    await f.checkIsolation(
+      "role-switch-no-ctx-self",
+      makeKey({ sessionId: FOREIGN_ROLE_SESSION }),
+      f.evForeignRole,
+      false,
+    );
+    await f.checkIsolation(
+      "role-switch-new-no-ctx-old-role",
+      makeKey({ roleRef: OTHER_ROLE }),
+      evSwitchedRole.value.eventRecordId,
+      false,
+    );
   });
 
   it("rejects unpaired UTF-16 surrogates in isValidModelRef and noteViewItem while keeping valid pairs", async () => {
