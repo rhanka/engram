@@ -2552,3 +2552,136 @@ describe("BD-10 tree-30: Case G Chart 3 Recall panel for 1600x1200 overview", ()
       .toEqual(buildOvGRecallExpected(r1, r2));
   });
 });
+
+const OV_G_ACC_BODY = '<rect width="1300" height="256" fill="var(--st-semantic-surface-default, #ffffff)"/>'
+  + '<text x="650" y="24" font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary,'
+  + ' #0f172a)">office.province — Acceptance &amp; Drops</text><text x="650" y="44" font-size="12"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Unweighted sample ·'
+  + ' sealed · ov-1600</text><line x1="250" y1="58" x2="250" y2="102" stroke="var(--st-semantic-border-subtle,'
+  + ' #e2e8f0)" stroke-width="1"/><text x="250" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">0%</text><line x1="330" y1="58" x2="330" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="330" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">10%</text><line'
+  + ' x1="410" y1="58" x2="410" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="410" y="118" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">20%</text><line x1="490" y1="58" x2="490" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="490" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">30%</text><line x1="570" y1="58" x2="570" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="570" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">40%</text><line'
+  + ' x1="650" y1="58" x2="650" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="650" y="118" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">50%</text><line x1="730" y1="58" x2="730" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="730" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">60%</text><line x1="810" y1="58" x2="810" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="810" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">70%</text><line'
+  + ' x1="890" y1="58" x2="890" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text'
+  + ' x="890" y="118" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">80%</text><line x1="970" y1="58" x2="970" y2="102" stroke="var(--st-semantic-border-subtle, #e2e8f0)"'
+  + ' stroke-width="1"/><text x="970" y="118" font-size="11" font-weight="400" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">90%</text><line x1="1050" y1="58" x2="1050" y2="102"'
+  + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="1050" y="118" font-size="11"'
+  + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">100%</text><rect'
+  + ' x="250" y="58" width="800" height="44" fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)"'
+  + ' stroke-width="1"/><text x="650" y="142" font-size="13" font-weight="700" text-anchor="middle"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Acceptance rate (Unweighted sample · sealed)</text><circle'
+  + ' cx="238" cy="69" r="5" fill="var(--st-semantic-data-category2, #F28E2B)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="228" y="73" font-size="13"'
+  + ' font-weight="400" text-anchor="end" fill="var(--st-semantic-text-primary, #0f172a)">OpusIn</text><rect x="250"'
+  + ' y="61" width="800" height="16" fill="var(--st-semantic-data-category2, #F28E2B)" fill-opacity="0.82"/><text'
+  + ' x="1060" y="73" font-size="11" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary,'
+  + ' #475569)">20/20 · nulled:0</text><rect x="233.5" y="86.5" width="9" height="9"'
+  + ' fill="var(--st-semantic-data-category5, #59A14F)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="228" y="95" font-size="13" font-weight="400" text-anchor="end"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">ArgOut</text><rect x="250" y="83" width="800" height="16"'
+  + ' fill="var(--st-semantic-data-category5, #59A14F)" fill-opacity="0.82"/><text x="1060" y="95" font-size="11"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">20/20 · nulled:2'
+  + '</text><line x1="1010" y1="58" x2="1010" y2="102" stroke="var(--st-semantic-feedback-error, #dc2626)"'
+  + ' stroke-width="1.4" stroke-dasharray="4 3"/><circle cx="255" cy="164" r="5"'
+  + ' fill="var(--st-semantic-data-category2, #F28E2B)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="265" y="168" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Anthropic</text><circle cx="346.82" cy="164" r="5"'
+  + ' fill="var(--st-semantic-data-category5, #59A14F)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="356.82" y="168" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Google</text><circle cx="255" cy="186" r="4.5"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+  + ' stroke-width="1"/><text x="265" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">circle: claude-opus-5</text><rect x="411.08" y="181.95"'
+  + ' width="8.1" height="8.1" fill="var(--st-semantic-text-secondary, #475569)"'
+  + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="425.13" y="190" font-size="11.5"'
+  + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">square: gemini-4-argon'
+  + '</text><rect x="583.25" y="181" width="12" height="9" fill="var(--st-semantic-text-secondary, #475569)"'
+  + ' fill-opacity="0.82"/><text x="598.25" y="190" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-primary, #0f172a)">Accepted</text><path d="M677.63 181 V190" fill="none"'
+  + ' stroke="var(--st-semantic-feedback-error, #dc2626)" stroke-width="1.4" stroke-dasharray="4 3"/><text x="686.63"'
+  + ' y="190" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+  + ' #0f172a)">Acceptance ceiling (95%)</text><text x="250" y="212" font-size="11.5" font-weight="400"'
+  + ' text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Estimator: Unweighted sample ·'
+  + ' Partition: sealed</text><text x="250" y="230" font-size="11.5" font-weight="400" text-anchor="start"'
+  + ' fill="var(--st-semantic-text-secondary, #475569)">Quote drops: 2 nulled</text>';
+
+function buildOvGAccExpected(r1: BenchResultRecord, r2: BenchResultRecord) {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 256" width="1300" height="256"'
+    + ' role="img" aria-labelledby="fig-office-province-acceptance-title"'
+    + ' aria-describedby="fig-office-province-acceptance-desc" font-family="var(--st-font-sans, Inter, system-ui,'
+    + ' -apple-system, BlinkMacSystemFont, \'Segoe UI\', \'DejaVu Sans\', sans-serif)"><title'
+    + ' id="fig-office-province-acceptance-title">office.province — Acceptance &amp; Drops</title><desc'
+    + ' id="fig-office-province-acceptance-desc">office.province — Acceptance &amp; Drops (Unweighted sample, sealed)'
+    + `: 2 arms, 2 nulled quotes, 0 insufficient units.</desc><style>${SVG_THEME_CSS}</style>${OV_G_ACC_BODY}</svg>`;
+  return {
+    svg, slug: "office-province", field: "office.province", estimator: "unweighted" as const, failureCeiling: 0.05,
+    width: 1300, height: 256, layout: { ml: 250, mt: 58, iw: 800, mr: 250, totalWidth: 1300, plotHeight: 44 },
+    plottedArms: [
+      { record: r1, accepted: 20, attempted: 20, failed: 0, acceptanceRate: 1, acceptedWidth: 800, failedWidth: 0,
+        y: 58, rowCenterY: 69, color: "var(--st-semantic-data-category2, #F28E2B)", shape: "circle" as const,
+        state: "api_filled" as const, unverifiedQuotesNulled: 0, unverifiedWholeRecordsDropped: null, insufficient: 0,
+        rightText: "20/20 · nulled:0" },
+      { record: r2, accepted: 20, attempted: 20, failed: 0, acceptanceRate: 1, acceptedWidth: 800, failedWidth: 0,
+        y: 80, rowCenterY: 91, color: "var(--st-semantic-data-category5, #59A14F)", shape: "square" as const,
+        state: "api_filled" as const, unverifiedQuotesNulled: 2, unverifiedWholeRecordsDropped: null, insufficient: 0,
+        rightText: "20/20 · nulled:2" },
+    ],
+    legendNotes: ["Estimator: Unweighted sample · Partition: sealed", "Quote drops: 2 nulled"],
+  };
+}
+
+describe("BD-10 tree-31: 2x2 overview 1600x1200 unweighted EN sealed viewport & custom title", () => {
+  it("renders complete 1600x1200 EN overview SVG and forwards explicit viewport and fontSize", () => {
+    const { r1, r2, results } = makeOvCaseG();
+    const out = renderFieldOverviewSheet({
+      results, field: "office.province", sheetSize: "1600x1200", viewport: "0.02,0.08,0.01,0.04",
+      fontSize: 13, title: "  Province 1600 Sheet  ",
+    });
+    const EXP_OV_G = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1200" width="1600" height="1200"'
+      + ' role="img" aria-labelledby="fig-office-province-overview-title"'
+      + ' aria-describedby="fig-office-province-overview-desc" font-family="var(--st-font-sans, Inter, system-ui,'
+      + ' -apple-system, BlinkMacSystemFont, \'Segoe UI\', \'DejaVu Sans\', sans-serif)"><title'
+      + ' id="fig-office-province-overview-title">Province 1600 Sheet</title><desc'
+      + ' id="fig-office-province-overview-desc">Province 1600 Sheet (Unweighted sample, sealed): 4 charts'
+      + ` (1600x1200).</desc><style>${SVG_THEME_CSS}</style><rect width="1600" height="1200"`
+      + ' fill="var(--st-semantic-surface-default, #ffffff)"/><text x="16" y="28" font-size="18" font-weight="700"'
+      + ' text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Province 1600 Sheet</text><text x="16"'
+      + ' y="46" font-size="12" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary,'
+      + ' #475569)">Unweighted sample · sealed · ov-1600 · 1600x1200</text><line x1="16" y1="54" x2="1584" y2="54"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><g transform="translate(16,81.3)'
+      + ` scale(0.54)">${OV_G_PR_BODY}</g><rect x="16" y="70" width="778" height="551" fill="none"`
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><g transform="translate(806,86.17)'
+      + ` scale(0.54)">${OV_G_COST_BODY}</g><rect x="806" y="70" width="778" height="551" fill="none"`
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><g transform="translate(16,831.9)'
+      + ` scale(0.6)">${OV_G_REC_BODY}</g><rect x="16" y="633" width="778" height="551" fill="none"`
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><g transform="translate(806,831.9)'
+      + ` scale(0.6)">${OV_G_ACC_BODY}</g><rect x="806" y="633" width="778" height="551" fill="none"`
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/></svg>';
+    expect(out.svg).toBe(EXP_OV_G);
+    expect(out).toEqual({
+      svg: EXP_OV_G, slug: "office-province", field: "office.province", estimator: "unweighted", sheetSize: "1600x1200",
+      width: 1600, height: 1200, panels: {
+        pr: renderPrecisionRecallChart({ results, field: "office.province", viewport: "0.02,0.08,0.01,0.04",
+          fontSize: 13 }),
+        cost: renderF1CostChart({ results, field: "office.province", fontSize: 13 }),
+        recall: buildOvGRecallExpected(r1, r2), acceptance: buildOvGAccExpected(r1, r2),
+      },
+    });
+  });
+});
