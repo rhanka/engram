@@ -10,6 +10,9 @@ import {
 import {
   extractBarFieldRecords, parseBarChartInput, sortAcceptanceRecords, sortRecallRecords,
 } from "../src/bench-dossier/charts-bars-input.js";
+import {
+  buildRecallCopy, formatRecallRightGutter,
+} from "../src/bench-dossier/charts-bars-copy.js";
 
 function catchBar(fn: () => unknown): readonly [string, string, string, string] {
   try { fn(); } catch (err) {
@@ -295,5 +298,61 @@ describe("BD-10 tree-05: symmetric N3 estimator mismatches at records[1] and sor
     });
     expect(sortAcceptanceRecords([rSmall, rLarge, rLarge2, rDrop0]).map((r) => r.armId))
       .toEqual(["l18", "l18-2", "d0", "s9"]);
+  });
+});
+
+describe("BD-10 tree-06: EN/FR 2x2 copy matrix, customTitle edge cases and right gutters", () => {
+  it("covers full estimator x language matrix, empty customTitle and exact gutter formatting", () => {
+    expect([
+      buildRecallCopy({
+        fieldDisplay: "municipalité", estimator: "weighted", partition: "eval", goldenLabel: "pass2",
+        campaignId: "lotb", customTitle: null, language: "fr", armCount: 6, whiskerCount: 6, nullRecallCount: 1,
+      }),
+      buildRecallCopy({
+        fieldDisplay: "office city", estimator: "unweighted", partition: "sealed",
+        campaignId: "c1", customTitle: "   ", language: "en", armCount: 4, whiskerCount: 0, nullRecallCount: 0,
+      }),
+      buildRecallCopy({
+        fieldDisplay: "ville", estimator: "unweighted", partition: "pilot",
+        campaignId: "c2", customTitle: "Custom FR", language: "fr", armCount: 2, whiskerCount: 2, nullRecallCount: 0,
+      }),
+      buildRecallCopy({
+        fieldDisplay: "office province", estimator: "weighted", partition: "blind", goldenLabel: "p1",
+        campaignId: "c3", customTitle: "", language: "en", armCount: 3, whiskerCount: 3, nullRecallCount: 1,
+      }),
+    ]).toEqual([
+      {
+        estimatorLabel: "Pondéré Horvitz–Thompson", partitionTag: "eval [pass2]",
+        title: "municipalité — Rappel trié et F1", subtitle: "Pondéré Horvitz–Thompson · eval [pass2] · lotb",
+        xTitle: "Rappel (Pondéré Horvitz–Thompson · eval [pass2])",
+        description: "municipalité — Rappel trié et F1 (Pondéré Horvitz–Thompson, eval [pass2]) :"
+          + " 6 bras, 6 intervalles, 1 rappels nuls.",
+      },
+      {
+        estimatorLabel: "Unweighted sample", partitionTag: "sealed",
+        title: "office city — Sorted Recall & F1", subtitle: "Unweighted sample · sealed · c1",
+        xTitle: "Recall (Unweighted sample · sealed)",
+        description: "office city — Sorted Recall & F1 (Unweighted sample, sealed):"
+          + " 4 arms, 0 whiskers, 0 null recall.",
+      },
+      {
+        estimatorLabel: "Échantillon non pondéré", partitionTag: "pilot",
+        title: "Custom FR", subtitle: "Échantillon non pondéré · pilot · c2",
+        xTitle: "Rappel (Échantillon non pondéré · pilot)",
+        description: "Custom FR (Échantillon non pondéré, pilot) : 2 bras, 2 intervalles, 0 rappels nuls.",
+      },
+      {
+        estimatorLabel: "Horvitz–Thompson weighted", partitionTag: "blind [p1]",
+        title: "office province — Sorted Recall & F1", subtitle: "Horvitz–Thompson weighted · blind [p1] · c3",
+        xTitle: "Recall (Horvitz–Thompson weighted · blind [p1])",
+        description: "office province — Sorted Recall & F1 (Horvitz–Thompson weighted, blind [p1]):"
+          + " 3 arms, 3 whiskers, 1 null recall.",
+      },
+    ]);
+    expect([
+      formatRecallRightGutter({ recall: 0.75, f1: 0.8 }),
+      formatRecallRightGutter({ recall: 0, f1: null }),
+      formatRecallRightGutter({ recall: null, f1: null }),
+    ]).toEqual(["R 0.750 · F1 0.800", "R 0.000 · F1 n/a", "R n/a · F1 n/a"]);
   });
 });
