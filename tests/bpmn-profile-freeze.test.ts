@@ -9,6 +9,7 @@ import {
 import { SCALAR_TYPES } from "../src/bpmn-profile/descriptor.js";
 import { deepFreeze } from "../src/bpmn-profile/freeze.js";
 import { createLowerTables, getLowerTables } from "../src/bpmn-profile/lower-tables.js";
+import { BPMN_DI_ROOT_XMLNS, BPMN_ROOT_XMLNS } from "../src/bpmn-profile/nx.js";
 import {
   BPMN_RESOURCE_SHA256,
   BPMN_VENDORED_FILES,
@@ -80,11 +81,18 @@ describe("bpmn@2 shared deepFreeze and every-depth table immutability (DESIGN-NO
     expect(deepFreeze(cyc)).toBe(cyc);
     expect(findUnfrozenPath(cyc)).toBeNull();
 
-    const mapVal = new Map<string, { items: string[] }>([["k", { items: ["a"] }]]);
+    const mapVal = new Map<{ id: string }, { items: string[] }>([[{ id: "k" }, { items: ["a"] }]]);
     const setVal = new Set<{ flag: boolean }>([{ flag: true }]);
-    const box = { mapVal, setVal };
+    const dateVal = new Date(0);
+    const box = { mapVal, setVal, dateVal };
     expect(deepFreeze(box)).toBe(box);
-    expect(findUnfrozenPath(box)).toBeNull();
+    expect(deepFreeze(dateVal)).toBe(dateVal);
+    expect(Object.isFrozen(box)).toBe(true);
+    expect(Object.isFrozen(dateVal)).toBe(false);
+    expect(Object.isFrozen(box.mapVal)).toBe(true);
+    expect(Object.isFrozen(box.setVal)).toBe(true);
+    expect(findUnfrozenPath(box.mapVal)).toBeNull();
+    expect(findUnfrozenPath(box.setVal)).toBeNull();
   });
 
   it("deep-freezes every exported table, cached index, lowering table, and bundle at every depth", () => {
@@ -108,6 +116,8 @@ describe("bpmn@2 shared deepFreeze and every-depth table immutability (DESIGN-NO
       ["createTreeIndex()", freshIndex],
       ["getLowerTables()", cachedLower],
       ["createLowerTables()", freshLower],
+      ["BPMN_ROOT_XMLNS", BPMN_ROOT_XMLNS],
+      ["BPMN_DI_ROOT_XMLNS", BPMN_DI_ROOT_XMLNS],
     ];
     for (const [label, target] of targets) {
       expect(findUnfrozenPath(target, label)).toBeNull();
