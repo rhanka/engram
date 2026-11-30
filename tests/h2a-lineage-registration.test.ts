@@ -1767,4 +1767,126 @@ describe("seed graph schema, id_prefix, declared attributes, and cardinality enf
 
     },
   );
+
+  it(
+    "enforces relation cardinalities and accepts the strict seed graph",
+    async () => {
+      const { opts, R, strictDoc, validNodes, validEdges, runStrict } = await makeStrictSeedCase();
+
+    expect(await runStrict(validNodes, [])).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_REL_INVALID_CARDINALITY",
+        "input.seedGraphEdges",
+        R,
+        "input.seedGraphEdges must satisfy holdsStandardRole out cardinality for h2a_inst:a1",
+      ),
+    );
+    const twoRoleNodes: H2aSeedGraphNode[] = [
+      ...validNodes,
+      {
+        entityId: "h2a_role:PRINCIPAL",
+        entityTypeId: "H2aStandardRole",
+        payload: { roleCode: "PRINCIPAL", canSignMandateArtifact: true },
+      },
+    ];
+    expect(
+      await runStrict(twoRoleNodes, [
+        validEdges[0]!,
+        {
+          edgeId: "e:r2",
+          relationTypeId: "holdsStandardRole",
+          sourceEntityId: "h2a_inst:a1",
+          targetEntityId: "h2a_role:PRINCIPAL",
+          attributes: { grantReason: "dup" },
+        },
+      ]),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_REL_INVALID_CARDINALITY",
+        "input.seedGraphEdges",
+        R,
+        "input.seedGraphEdges must satisfy holdsStandardRole out cardinality for h2a_inst:a1",
+      ),
+    );
+    expect(await runStrict(twoRoleNodes, [validEdges[0]!])).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_REL_INVALID_CARDINALITY",
+        "input.seedGraphEdges",
+        R,
+        "input.seedGraphEdges must satisfy holdsStandardRole in cardinality for h2a_role:PRINCIPAL",
+      ),
+    );
+    const threeInstNodes: H2aSeedGraphNode[] = [
+      ...validNodes,
+      {
+        entityId: "h2a_inst:a2",
+        entityTypeId: "H2aActorInstance",
+        payload: { instanceKey: "h2a:a2", capabilities: ["x"] },
+      },
+      {
+        entityId: "h2a_inst:a3",
+        entityTypeId: "H2aActorInstance",
+        payload: { instanceKey: "h2a:a3", capabilities: ["x"] },
+      },
+    ];
+    expect(
+      await runStrict(threeInstNodes, [
+        validEdges[0]!,
+        { ...validEdges[0]!, edgeId: "e:r2", sourceEntityId: "h2a_inst:a2" },
+        { ...validEdges[0]!, edgeId: "e:r3", sourceEntityId: "h2a_inst:a3" },
+      ]),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_REL_INVALID_CARDINALITY",
+        "input.seedGraphEdges",
+        R,
+        "input.seedGraphEdges must satisfy holdsStandardRole in cardinality for h2a_role:AGENTS",
+      ),
+    );
+    expect(
+      await runStrict(validNodes, [
+        ...validEdges,
+        {
+          edgeId: "e:arch2",
+          relationTypeId: "actsAsArchiActor",
+          sourceEntityId: "h2a_inst:a1",
+          targetEntityId: "archi_v1:actor:eng",
+        },
+      ]),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_REL_INVALID_CARDINALITY",
+        "input.seedGraphEdges",
+        R,
+        "input.seedGraphEdges must satisfy actsAsArchiActor in cardinality for archi_v1:actor:eng",
+      ),
+    );
+
+    const strictIn = buildUpsertInput(strictDoc, { seedGraphNodes: validNodes, seedGraphEdges: validEdges });
+    const okStrict = await upsertRoleOntologyGraph(strictIn, opts);
+    expect(okStrict.status).toBe("accepted");
+    if (okStrict.status === "accepted") {
+      expect(okStrict).toEqual({
+        status: "accepted",
+        graphCommitId: expectedCommitId(strictIn, okStrict.bundleDigest),
+        templateEnvelope: strictIn.templateEnvelope,
+        rawSha256: sha256(strictIn.rawTemplateUtf8),
+        templateDigestSha256: strictIn.templateEnvelope.templateDigestSha256,
+        presentationDigest: okStrict.presentationDigest,
+        pinsDigest: okStrict.pinsDigest,
+        bundleDigest: okStrict.bundleDigest,
+        idempotent: false,
+        validatedSeedNodeCount: 2,
+        validatedSeedEdgeCount: 2,
+        warnings: [],
+      });
+    }
+
+    },
+  );
 });
