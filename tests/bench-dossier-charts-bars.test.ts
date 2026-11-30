@@ -1075,3 +1075,151 @@ describe("BD-10 tree-18: charts-bars barrel surface, leaf identities and sheetSi
     ]);
   });
 });
+
+describe("BD-10 tree-19: Chart 3 orchestrator unweighted clustered EN sealed exact SVG and result", () => {
+  it("renders unweighted clustered Chart 3 with long-label margin, star, null recall and outerRing", () => {
+    const mkC = (over: Partial<BenchResultRecord>) =>
+      makeBarRecord({ recallInterval: CLUSTERED_NONE_IV, precisionInterval: CLUSTERED_NONE_IV, ...over });
+    const rHi = mkC({ armId: "a1", modelLabel: "Astra ultra long label for ml expansion check", effort: "xhigh",
+      isHighlighted: true, recall: 0.85, precision: 0.9, f1: 0.874 });
+    const rCas = mkC({ armId: "cas", provider: "Cascades", model: "cascade-city", modelLabel: "Cascade",
+      effort: "cascade", isCascade: true, recall: 0.72, precision: 0.8, f1: 0.758 });
+    const rNil = mkC({ armId: "mis", provider: "Mistral", model: "mistral-small-2603", modelLabel: "MisNil",
+      recall: null, precision: 0.75, f1: null });
+    const rInc = mkC({ armId: "opu", provider: "Anthropic", model: "claude-opus-5", modelLabel: "OpusInc",
+      effort: "high", incomplete: true, isHighlighted: true, recall: 0.92, precision: 0.95, f1: 0.935 });
+    const res = { ...makeBarResults([
+      rNil, rInc, mkC({ armId: "a1", comparator: "alt", isPrimaryComparator: false, recall: 0.1 }),
+      rCas, mkC({ armId: "a1", field: "office.province", recall: 0.99 }), rHi,
+    ], { partition: "sealed", goldenLabel: "g1", fields: ["office.province", "office.city"],
+      fieldLabels: { "office.city": { en: "office municipality", fr: "municipalité" } } }),
+    campaignId: "lotb-sealed" };
+    const out = renderRecallSortedChart({ results: res, field: "office.city" });
+    const EXP_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1352 318" width="1352" height="318"'
+      + ' role="img" aria-labelledby="fig-office-city-recall-title" aria-describedby="fig-office-city-recall-desc"'
+      + ' font-family="var(--st-font-sans, Inter, system-ui, -apple-system, BlinkMacSystemFont, \'Segoe UI\', \'DejaVu'
+      + ' Sans\', sans-serif)"><title id="fig-office-city-recall-title">office municipality — Sorted Recall &amp; F1'
+      + '</title><desc id="fig-office-city-recall-desc">office municipality — Sorted Recall &amp; F1 (Unweighted'
+      + ' sample, sealed [g1]): 4 arms, 0 whiskers, 1 null recall.</desc><style>'
+      + `${SVG_THEME_CSS}`
+      + '</style><rect width="1352" height="318" fill="var(--st-semantic-surface-default, #ffffff)"/><text x="676"'
+      + ' y="24" font-size="16" font-weight="700" text-anchor="middle" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">office municipality — Sorted Recall &amp; F1</text><text x="676" y="44" font-size="12"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">Unweighted sample ·'
+      + ' sealed [g1] · lotb-sealed</text><line x1="302" y1="58" x2="302" y2="146" stroke="var(--st-semantic-border-su'
+      + 'btle, #e2e8f0)" stroke-width="1"/><text x="302" y="162" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.0</text><line x1="382" y1="58" x2="382" y2="146"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="382" y="162" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.1</text><line'
+      + ' x1="462" y1="58" x2="462" y2="146" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="462" y="162" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-seco'
+      + 'ndary, #475569)">0.2</text><line x1="542" y1="58" x2="542" y2="146" stroke="var(--st-semantic-border-subtle,'
+      + ' #e2e8f0)" stroke-width="1"/><text x="542" y="162" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.3</text><line x1="622" y1="58" x2="622" y2="146"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="622" y="162" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.4</text><line'
+      + ' x1="702" y1="58" x2="702" y2="146" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="702" y="162" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-seco'
+      + 'ndary, #475569)">0.5</text><line x1="782" y1="58" x2="782" y2="146" stroke="var(--st-semantic-border-subtle,'
+      + ' #e2e8f0)" stroke-width="1"/><text x="782" y="162" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.6</text><line x1="862" y1="58" x2="862" y2="146"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="862" y="162" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">0.7</text><line'
+      + ' x1="942" y1="58" x2="942" y2="146" stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/>'
+      + '<text x="942" y="162" font-size="11" font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-seco'
+      + 'ndary, #475569)">0.8</text><line x1="1022" y1="58" x2="1022" y2="146" stroke="var(--st-semantic-border-subtle'
+      + ', #e2e8f0)" stroke-width="1"/><text x="1022" y="162" font-size="11" font-weight="400" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">0.9</text><line x1="1102" y1="58" x2="1102" y2="146"'
+      + ' stroke="var(--st-semantic-border-subtle, #e2e8f0)" stroke-width="1"/><text x="1102" y="162" font-size="11"'
+      + ' font-weight="400" text-anchor="middle" fill="var(--st-semantic-text-secondary, #475569)">1.0</text><rect'
+      + ' x="302" y="58" width="800" height="88" fill="none" stroke="var(--st-semantic-border-strong, #94a3b8)"'
+      + ' stroke-width="1"/><text x="702" y="186" font-size="13" font-weight="700" text-anchor="middle"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Recall (Unweighted sample · sealed [g1])</text><circle'
+      + ' cx="290" cy="69" r="5" fill="var(--st-semantic-data-category1, #4E79A7)" stroke="var(--st-semantic-text-prim'
+      + 'ary, #0f172a)" stroke-width="2.4"/><text x="280" y="73" font-size="11.5" font-weight="700" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Astra ultra long label for ml expansion check</text><rect'
+      + ' x="302" y="61" width="680" height="16" fill="var(--st-semantic-data-category1, #4E79A7)" fill-opacity="0.78"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1.4"/><circle cx="1001.2" cy="69" r="3.8"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)" stroke="var(--st-semantic-surface-default, #ffffff)"'
+      + ' stroke-width="1.2"/><text x="1112" y="73" font-size="11" font-weight="700" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">R 0.850 · F1 0.874</text><polygon points="290,83.5'
+      + ' 291.98,88.27 297.13,88.68 293.21,92.04 294.41,97.07 290,94.38 285.59,97.07 286.79,92.04 282.87,88.68'
+      + ' 288.02,88.27" fill="var(--st-semantic-feedback-error, #dc2626)" stroke="var(--st-semantic-text-primary,'
+      + ' #0f172a)" stroke-width="1"/><text x="280" y="95" font-size="11.5" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Cascade</text><rect x="302" y="83" width="576" height="16"'
+      + ' fill="var(--st-semantic-feedback-error, #dc2626)" fill-opacity="0.78"/><circle cx="908.4" cy="91" r="3.8"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)" stroke="var(--st-semantic-surface-default, #ffffff)"'
+      + ' stroke-width="1.2"/><text x="1112" y="95" font-size="11" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">R 0.720 · F1 0.758</text><circle cx="290" cy="113" r="5"'
+      + ' fill="var(--st-semantic-data-category7, #B07AA1)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="280" y="117" font-size="11.5" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">MisNil</text><text x="1112" y="117" font-size="11"'
+      + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">R n/a · F1 n/a'
+      + '</text><g><circle cx="290" cy="135" r="5" fill="var(--st-semantic-surface-default, #ffffff)"'
+      + ' stroke="var(--st-semantic-data-category2, #F28E2B)" stroke-width="1.9" stroke-dasharray="3.5 2"/><circle'
+      + ' cx="290" cy="135" r="9" fill="none" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="2.4"/>'
+      + '</g><text x="280" y="139" font-size="11.5" font-weight="700" text-anchor="end" fill="var(--st-semantic-text-p'
+      + 'rimary, #0f172a)">OpusInc</text><rect x="302" y="127" width="736" height="16" fill="var(--st-semantic-surface'
+      + '-default, #ffffff)" stroke="var(--st-semantic-data-category2, #F28E2B)" stroke-width="1.5" stroke-dasharray="'
+      + '3.5 2"/><circle cx="1050" cy="135" r="3.8" fill="var(--st-semantic-text-primary, #0f172a)" stroke="var(--st-s'
+      + 'emantic-surface-default, #ffffff)" stroke-width="1.2"/><text x="1112" y="139" font-size="11"'
+      + ' font-weight="700" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">R 0.920 · F1 0.935'
+      + '</text><circle cx="307" cy="208" r="5" fill="var(--st-semantic-data-category2, #F28E2B)" stroke="var(--st-sem'
+      + 'antic-text-primary, #0f172a)" stroke-width="1"/><text x="317" y="212" font-size="11.5" font-weight="400"'
+      + ' text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">Anthropic</text><circle cx="398.82"'
+      + ' cy="208" r="5" fill="var(--st-semantic-data-category7, #B07AA1)" stroke="var(--st-semantic-text-primary,'
+      + ' #0f172a)" stroke-width="1"/><text x="408.82" y="212" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Mistral</text><circle cx="476.73" cy="208" r="5"'
+      + ' fill="var(--st-semantic-data-category1, #4E79A7)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="486.73" y="212" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">OpenAI</text><circle cx="553.02" cy="208" r="5"'
+      + ' fill="var(--st-semantic-feedback-error, #dc2626)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="563.02" y="212" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Cascades</text><circle cx="307" cy="230" r="4.5"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="317" y="234" font-size="11.5" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">circle: claude-opus-5, gpt-6-astra, mistral-small-4</text>'
+      + '<polygon points="636.3,223.25 638.08,227.54 642.71,227.91 639.18,230.94 640.26,235.46 636.3,233.04'
+      + ' 632.33,235.46 633.41,230.94 629.88,227.91 634.51,227.54" fill="var(--st-semantic-text-secondary, #475569)"'
+      + ' stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="1"/><text x="646.3" y="234" font-size="11.5"'
+      + ' font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">star: Cascade</text>'
+      + '<circle cx="751.23" cy="230" r="4.5" fill="var(--st-semantic-surface-default, #ffffff)" stroke="var(--st-sema'
+      + 'ntic-text-secondary, #475569)" stroke-width="1.9" stroke-dasharray="3.5 2"/><text x="761.23" y="234"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">Incomplete</text><circle cx="848.8" cy="230" r="4.5" fill="var(--st-semantic-text-secondary,'
+      + ' #475569)" stroke="var(--st-semantic-text-primary, #0f172a)" stroke-width="2.4"/><text x="858.8" y="234"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)">Highlighted</text><circle cx="947.52" cy="230" r="3.8" fill="var(--st-semantic-text-primary,'
+      + ' #0f172a)" stroke="var(--st-semantic-surface-default, #ffffff)" stroke-width="1.2"/><text x="957.52" y="234"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-primary, #0f172a)">F1'
+      + '</text><text x="302" y="256" font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-t'
+      + 'ext-secondary, #475569)">Estimator: Unweighted sample · Partition: sealed [g1]</text><text x="302" y="274"'
+      + ' font-size="11.5" font-weight="400" text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">CI'
+      + ' omitted: clustered multi-record unweighted</text><text x="302" y="292" font-size="11.5" font-weight="400"'
+      + ' text-anchor="start" fill="var(--st-semantic-text-secondary, #475569)">Null recall: MisNil</text></svg>';
+    expect(out.svg).toBe(EXP_SVG);
+    expect(out).toEqual({
+      svg: EXP_SVG, slug: "office-city", field: "office.city", estimator: "unweighted", width: 1352, height: 318,
+      layout: { ml: 302, mt: 58, iw: 800, mr: 250, totalWidth: 1352, plotHeight: 88 },
+      plottedArms: [
+        { record: rHi, recall: 0.85, precision: 0.9, f1: 0.874, whisker: null, barWidth: 680, f1X: 1001.2,
+          whiskerLowX: null, whiskerHighX: null, y: 58, rowCenterY: 69, color: "var(--st-semantic-data-category1,"
+          + " #4E79A7)", shape: "circle", state: "highlighted", effort: "xhigh", rightText: "R 0.850 · F1 0.874" },
+        { record: rCas, recall: 0.72, precision: 0.8, f1: 0.758, whisker: null, barWidth: 576, f1X: 908.4,
+          whiskerLowX: null, whiskerHighX: null, y: 80, rowCenterY: 91, color: "var(--st-semantic-feedback-error,"
+          + " #dc2626)", shape: "star", state: "api_filled", effort: "cascade", rightText: "R 0.720 · F1 0.758" },
+        { record: rNil, recall: null, precision: 0.75, f1: null, whisker: null, barWidth: 0, f1X: null,
+          whiskerLowX: null, whiskerHighX: null, y: 102, rowCenterY: 113, color: "var(--st-semantic-data-category7,"
+          + " #B07AA1)", shape: "circle", state: "api_filled", effort: "low", rightText: "R n/a · F1 n/a" },
+        { record: rInc, recall: 0.92, precision: 0.95, f1: 0.935, whisker: null, barWidth: 736, f1X: 1050,
+          whiskerLowX: null, whiskerHighX: null, y: 124, rowCenterY: 135, color: "var(--st-semantic-data-category2,"
+          + " #F28E2B)", shape: "circle", state: "incomplete_hollow_dashed", effort: "high",
+          rightText: "R 0.920 · F1 0.935" },
+      ],
+      nullRecallArms: [rNil], whiskerCount: 0, legendNotes: [
+        "Estimator: Unweighted sample · Partition: sealed [g1]",
+        "CI omitted: clustered multi-record unweighted", "Null recall: MisNil",
+      ],
+    });
+  });
+});
