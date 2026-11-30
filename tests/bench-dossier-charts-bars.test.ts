@@ -21,6 +21,9 @@ import { collectRecallLegendItems } from "../src/bench-dossier/charts-bars-swatc
 import { collectAcceptanceLegendItems } from "../src/bench-dossier/charts-bars-acc-legend.js";
 import { buildRecallPlotScene, resolveRecallWhisker } from "../src/bench-dossier/charts-bars-recall-scene.js";
 import { renderRecallSortedChart } from "../src/bench-dossier/charts-bars-recall.js";
+import {
+  buildAcceptancePlotScene, buildFailHatchDefs,
+} from "../src/bench-dossier/charts-bars-acceptance-scene.js";
 import { SVG_THEME_CSS } from "../src/bench-dossier/svg-primitives.js";
 import type { PlottedAcceptanceArm, PlottedRecallBarArm } from "../src/bench-dossier/charts-bars-types.js";
 
@@ -849,5 +852,50 @@ describe("BD-10 tree-14: renderRecallSortedChart orchestrator empty-field exact 
       plottedArms: [], nullRecallArms: [], whiskerCount: 0,
       legendNotes: ["Estimator: Unweighted sample · Partition: sealed", "No primary records for field."],
     });
+  });
+});
+
+describe("BD-10 tree-15: Chart 4 acceptance scene, distinct fail hatch and ceiling line", () => {
+  it("renders distinct hatch fill for Cascade/Meta failures, incomplete/0-accepted bars and ceiling", () => {
+    expect(buildFailHatchDefs("office-city", "acceptance")).toBe(
+      '<defs><pattern id="fig-office-city-acceptance-fail-hatch" width="6" height="6"'
+      + ' patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6"'
+      + ' fill="var(--st-semantic-feedback-error, #dc2626)" fill-opacity="0.18"/>'
+      + '<line x1="0" y1="0" x2="0" y2="6" stroke="var(--st-semantic-feedback-error, #dc2626)"'
+      + ' stroke-width="2"/></pattern></defs>',
+    );
+    const casFail = makeBarRecord({
+      armId: "cp", provider: "Cascades", model: "cp", modelLabel: "CP", isCascade: true, effort: "cascade",
+      isHighlighted: true, accepted: 15, failed: 5, unverifiedQuotesNulled: 2,
+      unverifiedWholeRecordsDropped: 1, insufficient: 3,
+    });
+    const incZero = makeBarRecord({
+      armId: "iz", provider: "Meta", model: "muse-spark-1.3", modelLabel: "MetaInc", incomplete: true,
+      accepted: 0, failed: 20, unverifiedQuotesNulled: 0, unverifiedWholeRecordsDropped: 0, insufficient: 0,
+    });
+    const okFull = makeBarRecord({
+      armId: "ok", provider: "Google", model: "gemini-4-argon", modelLabel: "Argon",
+      accepted: 20, failed: 0, unverifiedQuotesNulled: 1, unverifiedWholeRecordsDropped: null,
+    });
+    const s1 = buildAcceptancePlotScene([casFail, incZero, okFull], "office-city", "acceptance", 0.05, 11.5);
+    const sNoFail = buildAcceptancePlotScene([okFull], "office-city", "acceptance", 1, 11.5);
+    const EXP_NO_FAIL = '<rect x="233.5" y="64.5" width="9" height="9"'
+      + ' fill="var(--st-semantic-data-category5, #59A14F)" stroke="var(--st-semantic-text-primary, #0f172a)"'
+      + ' stroke-width="1"/><text x="228" y="73" font-size="11.5" font-weight="400" text-anchor="end"'
+      + ' fill="var(--st-semantic-text-primary, #0f172a)">Argon</text><rect x="250" y="61" width="800"'
+      + ' height="16" fill="var(--st-semantic-data-category5, #59A14F)" fill-opacity="0.82"/><text x="1060"'
+      + ' y="73" font-size="11" font-weight="400" text-anchor="start"'
+      + ' fill="var(--st-semantic-text-secondary, #475569)">20/20 · nulled:1</text>';
+    expect([
+      s1.plottedArms.map((a) => [a.record.armId, a.acceptanceRate, a.acceptedWidth, a.failedWidth, a.rightText]),
+      sNoFail.barsXml,
+    ]).toEqual([
+      [
+        ["ok", 1, 800, 0, "20/20 · nulled:1"],
+        ["cp", 0.75, 600, 200, "15/20 · nulled:2 · dropped:1 · gold-insuff:3"],
+        ["iz", 0, 0, 800, "0/20 · nulled:0"],
+      ],
+      EXP_NO_FAIL,
+    ]);
   });
 });
