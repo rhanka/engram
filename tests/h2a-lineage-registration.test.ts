@@ -2288,4 +2288,81 @@ describe("symmetric guards, injected clock, crypto, and D7 privacy", () => {
       ),
     );
   });
+
+  it("refuses revoked and tampered mandates and blocks unscreened PII templates", async () => {
+    const { store, trackDigest } = await openRegistryWithTrack("sentropic.agile-product");
+    const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+    const rolesDoc = makeRolesTemplate();
+    const baseIn = buildUpsertInput(rolesDoc);
+    const R = H2A_ROLES_TEMPLATE_ID;
+    const H = H2A_HARNESS_TEMPLATE_ID;
+    const sigMsg =
+      "request.wireEnvelope.signatures[0] must be a signature of the signed bytes by a trusted key of the issuer";
+    for (const signer of [REVOKED_SIGNER, WRONG_INST_SIGNER, STRANGER_SIGNER]) {
+      const signerIn = buildUpsertInput(rolesDoc, { by: signer, role: "PRINCIPAL" });
+      expect(await upsertRoleOntologyGraph(signerIn, opts)).toEqual(
+        refused(
+          "refused-unauthorized",
+          "MM_AUTH_MANDATE_MISSING_OR_INVALID",
+          "input.writerMandate.signatures[0]",
+          R,
+          sigMsg,
+        ),
+      );
+    }
+    const tamperedEnv = { ...baseIn.writerMandate, id: "env:tampered" } as unknown as H2AWireMandateEnvelope;
+    expect(await upsertRoleOntologyGraph({ ...baseIn, writerMandate: tamperedEnv }, opts)).toEqual(
+      refused(
+        "refused-unauthorized",
+        "MM_AUTH_MANDATE_MISSING_OR_INVALID",
+        "input.envelopeDigest",
+        R,
+        "request.envelopeDigest must be the SHA-256 of the signed bytes of wireEnvelope",
+      ),
+    );
+    const tamperedNoDig = { ...baseIn, writerMandate: tamperedEnv, envelopeDigest: undefined };
+    expect(await upsertRoleOntologyGraph(tamperedNoDig, opts)).toEqual(
+      refused(
+        "refused-unauthorized",
+        "MM_AUTH_MANDATE_MISSING_OR_INVALID",
+        "input.writerMandate.signatures[0]",
+        R,
+        sigMsg,
+      ),
+    );
+
+    // Major 1b: unconditional template D7 screening when options.privacy is omitted (before registry write)
+    let spyRegCalls = 0;
+    const spyReg = {
+      resolveTemplateVersion: store.resolveTemplateVersion,
+      registerTemplateVersion: async (...args: unknown[]) => {
+        spyRegCalls += 1;
+        return store.registerTemplateVersion(args[0] as Parameters<LineageRegistryStore["registerTemplateVersion"]>[0]);
+      },
+      listTemplates: store.listTemplates,
+    };
+    const piiTplDoc = makeRolesTemplate({
+      node_types: {
+        ...(rolesDoc.node_types as Record<string, unknown>),
+        H2aScope: { definition: "Contact admin@secret-corp.com", id_prefix: "h2a_scope" },
+      },
+    });
+    expect(
+      await upsertRoleOntologyGraph(buildUpsertInput(piiTplDoc), {
+        registry: spyReg,
+        trustRoot: TRUST_ROOT,
+        clock: { now: () => NOW },
+      }),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_PRIVACY_DENYLIST_VIOLATION",
+        "node_types.H2aScope.definition",
+        R,
+        "Template value violates D7 confidentiality deny-list (pii:email)",
+      ),
+    );
+    expect(spyRegCalls).toBe(0);
+    },
+  );
 });
