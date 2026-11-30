@@ -2365,4 +2365,118 @@ describe("symmetric guards, injected clock, crypto, and D7 privacy", () => {
     expect(spyRegCalls).toBe(0);
     },
   );
+
+  it(
+    "screens salted deny-list hits on seed nodes and edges and honors termSalt",
+    async () => {
+      const { store } = await openRegistryWithTrack("sentropic.agile-product");
+      const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+      const rolesDoc = makeRolesTemplate();
+      const R = H2A_ROLES_TEMPLATE_ID;
+
+    // Custom salted deny-list screening on seed nodes (input. prefix), seed edges (C44), and template
+    const salt = "salt-4e1";
+    const secretHash = hashConfidentialTermV1({ term: "TopSecretProject", salt });
+    const exemptWordHash = hashConfidentialTermV1({ term: "exempt", salt });
+    if (!secretHash.ok || !exemptWordHash.ok) throw new Error("term hash failed");
+    const deny = createConfidentialityDenyListV1({
+      version: "test.d7/v1",
+      saltedTermHashes: [secretHash.value, exemptWordHash.value],
+      deterministicPatterns: [],
+      piiCategoryRules: [...PII_CATEGORY_RULES_V1],
+    });
+    if (!deny.ok) throw new Error("deny-list init failed");
+    const privOpts = { ...opts, privacy: { denyList: deny.value, termSalt: salt } };
+    const secretNode: H2aSeedGraphNode = {
+      entityId: "h2a_scope:s1", entityTypeId: "H2aScope", payload: { note: "TopSecretProject" },
+    };
+    const secretNodeIn = buildUpsertInput(rolesDoc, { seedGraphNodes: [secretNode] });
+    expect(await upsertRoleOntologyGraph(secretNodeIn, privOpts)).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_PRIVACY_DENYLIST_VIOLATION",
+        "input.seedGraphNodes[0].payload.note",
+        R,
+        "Template value violates D7 confidentiality deny-list (salted-term)",
+      ),
+    );
+    // Non-default termSalt ("unknown") does not match salt-4e1 hash, proving termSalt is respected
+    const { store: sSalt } = await openRegistryWithTrack("sentropic.agile-product");
+    const wrongSaltIn = buildUpsertInput(rolesDoc, { seedGraphNodes: [secretNode] });
+    const wrongSaltRes = await upsertRoleOntologyGraph(wrongSaltIn, {
+      registry: sSalt,
+      trustRoot: TRUST_ROOT,
+      clock: { now: () => NOW },
+      privacy: { denyList: deny.value, termSalt: "unknown" },
+    });
+    expect(wrongSaltRes.status).toBe("accepted");
+    if (wrongSaltRes.status === "accepted") {
+      expect(wrongSaltRes.graphCommitId).toBe(expectedCommitId(wrongSaltIn, wrongSaltRes.bundleDigest));
+    }
+
+    // Kills C44: seedGraphEdges[0].attributes screened by both custom salted deny-list and default PII
+    const scopePair: H2aSeedGraphNode[] = [
+      { entityId: "h2a_scope:org", entityTypeId: "H2aScope", payload: { scopeId: "org" } },
+      { entityId: "h2a_scope:ws", entityTypeId: "H2aScope", payload: { scopeId: "ws" } },
+    ];
+    const secretEdge: H2aSeedGraphEdge = {
+      edgeId: "e:sec",
+      relationTypeId: "parentScope",
+      sourceEntityId: "h2a_scope:ws",
+      targetEntityId: "h2a_scope:org",
+      attributes: { note: "TopSecretProject" },
+    };
+    expect(
+      await upsertRoleOntologyGraph(
+        buildUpsertInput(rolesDoc, { seedGraphNodes: scopePair, seedGraphEdges: [secretEdge] }),
+        privOpts,
+      ),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_PRIVACY_DENYLIST_VIOLATION",
+        "input.seedGraphEdges[0].attributes.note",
+        R,
+        "Template value violates D7 confidentiality deny-list (salted-term)",
+      ),
+    );
+    const piiEdge: H2aSeedGraphEdge = { ...secretEdge, attributes: { note: "leak@secret-corp.com" } };
+    expect(
+      await upsertRoleOntologyGraph(
+        buildUpsertInput(rolesDoc, { seedGraphNodes: scopePair, seedGraphEdges: [piiEdge] }),
+        opts,
+      ),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_PRIVACY_DENYLIST_VIOLATION",
+        "input.seedGraphEdges[0].attributes.note",
+        R,
+        "Template value violates D7 confidentiality deny-list (pii:email)",
+      ),
+    );
+    expect(
+      await upsertRoleOntologyGraph(
+        buildUpsertInput(
+          makeRolesTemplate({
+            node_types: {
+              ...(rolesDoc.node_types as Record<string, unknown>),
+              H2aScope: { definition: "TopSecretProject", id_prefix: "h2a_scope" },
+            },
+          }),
+        ),
+        privOpts,
+      ),
+    ).toEqual(
+      refused(
+        "refused-metamodel-invalid",
+        "MM_PRIVACY_DENYLIST_VIOLATION",
+        "node_types.H2aScope.definition",
+        R,
+        "Template value violates D7 confidentiality deny-list (salted-term)",
+      ),
+    );
+
+    },
+  );
 });
