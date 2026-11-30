@@ -47,3 +47,37 @@ export function buildRecallCopy(
 export const formatRecallRightGutter = (record: Pick<BenchResultRecord, "recall" | "f1">): string =>
   `R ${record.recall === null ? "n/a" : record.recall.toFixed(3)}`
   + ` · F1 ${record.f1 === null ? "n/a" : record.f1.toFixed(3)}`;
+
+/** Build deterministic EN/FR copy for Chart 4 (acceptance). */
+export function buildAcceptanceCopy(
+  opts: BarCopyBaseInput & {
+    readonly armCount: number; readonly insufficientTotal: number; readonly nulledTotal: number;
+  },
+) {
+  const { fr, estimatorLabel, partitionTag } = resolveBarHeaderLabels(
+    opts.estimator, opts.partition, opts.language, opts.goldenLabel,
+  );
+  const title = resolveBarTitle(opts.customTitle,
+    fr ? `${opts.fieldDisplay} — Acceptation et rejets` : `${opts.fieldDisplay} — Acceptance & Drops`);
+  const subtitle = `${estimatorLabel} · ${partitionTag} · ${opts.campaignId}`;
+  const xTitle = fr ? `Taux d'acceptation (${estimatorLabel} · ${partitionTag})`
+    : `Acceptance rate (${estimatorLabel} · ${partitionTag})`;
+  const description = fr
+    ? `${title} (${estimatorLabel}, ${partitionTag}) : ${opts.armCount} bras,`
+      + ` ${opts.nulledTotal} citations annulées, ${opts.insufficientTotal} unités insuffisantes.`
+    : `${title} (${estimatorLabel}, ${partitionTag}): ${opts.armCount} arms,`
+      + ` ${opts.nulledTotal} nulled quotes, ${opts.insufficientTotal} insufficient units.`;
+  return { estimatorLabel, partitionTag, title, subtitle, xTitle, description } as const;
+}
+
+/** Format Chart 4 right-gutter text with #509 insufficient and quote-drop counters. */
+export function formatAcceptanceRightGutter(record: Pick<BenchResultRecord,
+  "accepted" | "attempted" | "unverifiedQuotesNulled" | "unverifiedWholeRecordsDropped" | "insufficient"
+>): string {
+  const parts = [`${record.accepted}/${record.attempted}`, `nulled:${record.unverifiedQuotesNulled}`];
+  if (record.unverifiedWholeRecordsDropped !== null && record.unverifiedWholeRecordsDropped > 0) {
+    parts.push(`dropped:${record.unverifiedWholeRecordsDropped}`);
+  }
+  if (record.insufficient > 0) parts.push(`gold-insuff:${record.insufficient}`);
+  return parts.join(" · ");
+}

@@ -11,7 +11,7 @@ import {
   extractBarFieldRecords, parseBarChartInput, sortAcceptanceRecords, sortRecallRecords,
 } from "../src/bench-dossier/charts-bars-input.js";
 import {
-  buildRecallCopy, formatRecallRightGutter,
+  buildAcceptanceCopy, buildRecallCopy, formatAcceptanceRightGutter, formatRecallRightGutter,
 } from "../src/bench-dossier/charts-bars-copy.js";
 
 function catchBar(fn: () => unknown): readonly [string, string, string, string] {
@@ -354,5 +354,67 @@ describe("BD-10 tree-06: EN/FR 2x2 copy matrix, customTitle edge cases and right
       formatRecallRightGutter({ recall: 0, f1: null }),
       formatRecallRightGutter({ recall: null, f1: null }),
     ]).toEqual(["R 0.750 · F1 0.800", "R 0.000 · F1 n/a", "R n/a · F1 n/a"]);
+  });
+});
+
+describe("BD-10 tree-07: acceptance EN/FR 2x2 copy matrix and #509/quote-drop gutter", () => {
+  it("covers full acceptance estimator x language matrix and nulled/dropped/insufficient gutters", () => {
+    expect([
+      buildAcceptanceCopy({
+        fieldDisplay: "adresse", estimator: "weighted", partition: "eval", goldenLabel: "pass1",
+        campaignId: "lotb", customTitle: "", language: "fr", armCount: 5, insufficientTotal: 4, nulledTotal: 7,
+      }),
+      buildAcceptanceCopy({
+        fieldDisplay: "address", estimator: "unweighted", partition: "eval",
+        campaignId: "c4", customTitle: "Custom Acc", language: "en", armCount: 2, insufficientTotal: 0, nulledTotal: 1,
+      }),
+      buildAcceptanceCopy({
+        fieldDisplay: "ville", estimator: "unweighted", partition: "sealed",
+        campaignId: "c5", customTitle: null, language: "fr", armCount: 3, insufficientTotal: 1, nulledTotal: 0,
+      }),
+      buildAcceptanceCopy({
+        fieldDisplay: "city", estimator: "weighted", partition: "pilot", goldenLabel: "p2",
+        campaignId: "c6", customTitle: "  ", language: "en", armCount: 4, insufficientTotal: 2, nulledTotal: 3,
+      }),
+    ]).toEqual([
+      {
+        estimatorLabel: "Pondéré Horvitz–Thompson", partitionTag: "eval [pass1]",
+        title: "adresse — Acceptation et rejets", subtitle: "Pondéré Horvitz–Thompson · eval [pass1] · lotb",
+        xTitle: "Taux d'acceptation (Pondéré Horvitz–Thompson · eval [pass1])",
+        description: "adresse — Acceptation et rejets (Pondéré Horvitz–Thompson, eval [pass1]) :"
+          + " 5 bras, 7 citations annulées, 4 unités insuffisantes.",
+      },
+      {
+        estimatorLabel: "Unweighted sample", partitionTag: "eval",
+        title: "Custom Acc", subtitle: "Unweighted sample · eval · c4",
+        xTitle: "Acceptance rate (Unweighted sample · eval)",
+        description: "Custom Acc (Unweighted sample, eval): 2 arms, 1 nulled quotes, 0 insufficient units.",
+      },
+      {
+        estimatorLabel: "Échantillon non pondéré", partitionTag: "sealed",
+        title: "ville — Acceptation et rejets", subtitle: "Échantillon non pondéré · sealed · c5",
+        xTitle: "Taux d'acceptation (Échantillon non pondéré · sealed)",
+        description: "ville — Acceptation et rejets (Échantillon non pondéré, sealed) :"
+          + " 3 bras, 0 citations annulées, 1 unités insuffisantes.",
+      },
+      {
+        estimatorLabel: "Horvitz–Thompson weighted", partitionTag: "pilot [p2]",
+        title: "city — Acceptance & Drops", subtitle: "Horvitz–Thompson weighted · pilot [p2] · c6",
+        xTitle: "Acceptance rate (Horvitz–Thompson weighted · pilot [p2])",
+        description: "city — Acceptance & Drops (Horvitz–Thompson weighted, pilot [p2]):"
+          + " 4 arms, 3 nulled quotes, 2 insufficient units.",
+      },
+    ]);
+    expect([
+      formatAcceptanceRightGutter({
+        accepted: 18, attempted: 20, unverifiedQuotesNulled: 0, unverifiedWholeRecordsDropped: null, insufficient: 0,
+      }),
+      formatAcceptanceRightGutter({
+        accepted: 18, attempted: 20, unverifiedQuotesNulled: 2, unverifiedWholeRecordsDropped: 0, insufficient: 0,
+      }),
+      formatAcceptanceRightGutter({
+        accepted: 17, attempted: 20, unverifiedQuotesNulled: 3, unverifiedWholeRecordsDropped: 2, insufficient: 5,
+      }),
+    ]).toEqual(["18/20 · nulled:0", "18/20 · nulled:2", "17/20 · nulled:3 · dropped:2 · gold-insuff:5"]);
   });
 });
