@@ -206,6 +206,106 @@ function makeKey(overrides: Partial<SessionContextEngineKeyV1> = {}): SessionCon
   };
 }
 
+function makeHarness(options?: { readonly shadowMode?: SessionShadowModeV1 }) {
+  const backed = makeStore();
+  const engine = createSessionContextEngineV1({
+    store: backed.store,
+    actorRef: ACTOR_ID,
+    cloneId: CLONE_ID,
+    now: () => FIXED_NOW,
+    ...(options?.shadowMode === undefined ? {} : { shadowMode: options.shadowMode }),
+  });
+  const front = createEngramSessionIngestFront({
+    store: backed.store,
+    authorize: () => ({ ok: true, value: { hasMemoryIdentity: true } }),
+    getReadySlices: () => ({ readySlices: [] }),
+    screenCandidate: () => ({ ok: true, value: "allow" }),
+    clock: { now: () => Date.parse(FIXED_NOW) },
+    journalPolicy: { journalEnabled: true },
+    contextEngine: engine,
+  });
+  return { ...backed, engine, front };
+}
+
+function speechEnvelope(
+  ordinal: number,
+  text: string,
+  contextRequest?: RawSessionEventEnvelope["contextRequest"],
+  sessionId = SESSION_ID,
+  withMandate = true,
+  options?: {
+    readonly worktreeId?: string;
+    readonly role?: "AGENTS" | "PRINCIPAL";
+  },
+): RawSessionEventEnvelope {
+  const worktreeId = options?.worktreeId ?? WORKTREE_ID;
+  const role = options?.role ?? "AGENTS";
+  return {
+    schemaVersion: "engram.session-event/v1",
+    idempotencyKey: deriveSessionFrontIdempotencyKey({
+      sourceKind: "speech_turn",
+      sourceId: `sj10-${worktreeId}-${role}-${sessionId}-step-${ordinal}`,
+    }),
+    tenantId: TENANT_ID,
+    workspaceId: WORKSPACE_ID,
+    derivedWorktreeId: worktreeId,
+    cloneId: CLONE_ID,
+    sessionPseudoId: sessionId,
+    actorPseudoId: ACTOR_ID,
+    mandateRef: withMandate
+      ? {
+          mandateId: `mandate-${role.toLowerCase()}`,
+          instance: "inst-sj10",
+          role,
+          scope: `${TENANT_ID}/${WORKSPACE_ID}`,
+          rights: ["memory:context:assemble"],
+          envelopeDigest: CONTENT_DIGEST,
+          signatures: [{ by: "key-1", alg: "ed25519", value: "sig-1" }],
+        }
+      : null,
+    purposeRef: "memory.capture.session/v1",
+    retention: { derivative_rule: "retain" },
+    occurredAt: FIXED_NOW,
+    payload: {
+      kind: "speech_turn",
+      speakerRole: "owner",
+      hostId: "claude",
+      deliveryPath: "push-hook",
+      sessionCitation: {
+        sessionId,
+        entryId: `entry-${ordinal}`,
+        ordinal,
+        contentDigest: CONTENT_DIGEST,
+      },
+      boundedTurnText: text,
+      triggerTurnSweep: true,
+    },
+    ...(contextRequest === undefined ? {} : { contextRequest }),
+    authorization: { credential: "grant-sj10" },
+    deadlineAt: DEADLINE_AT,
+  };
+}
+
+function makeSlice(eventIds: readonly string[]): SessionExtractionSliceInput {
+  return {
+    tenantId: TENANT_ID,
+    workspaceId: WORKSPACE_ID,
+    derivedWorktreeId: WORKTREE_ID,
+    sessionPseudoId: SESSION_ID,
+    rawEvents: eventIds.map((eventRecordId, index) => ({
+      eventRecordId,
+      citation: {
+        citation_id: `cite-${index + 1}`,
+        source_ref: "session-db",
+        locator: { scheme: "session", value: `entry-${index + 1}` },
+        content_digest: CONTENT_DIGEST,
+      },
+    })),
+    activeTemplateBundles: [],
+    d6ContentAuthorized: false,
+  };
+}
+
 describe("SJ-10: the shadow's output in the journal", () => {
   it("accepts optional contextAmendments on SessionExtractionProposalBatch", () => {
     const base = makeBatch(["ev-1"], "s1f-base");
