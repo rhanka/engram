@@ -2486,6 +2486,77 @@ describe("SJ-10: the shadow's output in the journal", () => {
     );
   });
 
+  it("preserves peer isolation under cross-space collision, bad contextRecord, and fresh binding", async () => {
+    const f = await buildIsolationFixture();
+    const roleKey = makeKey();
+    const otherTenantQ = await f.h.engine.noteSessionEvent({
+      tenantId: OTHER_TENANT,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      roleRef: ROLE_REF,
+      sessionId: PEER_SESSION,
+    });
+    const otherWsQ = await f.h.engine.noteSessionEvent({
+      tenantId: TENANT_ID,
+      workspaceId: "workspace-foreign",
+      derivedWorktreeId: WORKTREE_ID,
+      roleRef: ROLE_REF,
+      sessionId: PEER_SESSION,
+    });
+    await f.checkIsolation("peer-after-cross-space-collision", roleKey, f.evPeerRole, true);
+
+    f.h.seedForeignEvent("raw_cross_ws_same_sess", TENANT_ID, "workspace-foreign", SESSION_ID);
+    await f.checkIsolation("role-vs-cross-ws-same-sess", roleKey, "raw_cross_ws_same_sess", false);
+
+    const makeCtx = (queryId: string) => ({
+      request: { reset: "restart" },
+      answeredWatermark: { queryId, queryVersion: 1, cursor: "1" },
+    });
+    f.h.seedForeignEvent("raw_ctx_unknown", TENANT_ID, WORKSPACE_ID, SESSION_ID, makeCtx("query_missing"));
+    f.h.seedForeignEvent(
+      "raw_ctx_other_tenant",
+      TENANT_ID,
+      WORKSPACE_ID,
+      SESSION_ID,
+      makeCtx(otherTenantQ.queryId),
+    );
+    f.h.seedForeignEvent(
+      "raw_ctx_other_ws",
+      TENANT_ID,
+      WORKSPACE_ID,
+      SESSION_ID,
+      makeCtx(otherWsQ.queryId),
+    );
+    await f.checkIsolation("ctx-unknown-query", roleKey, "raw_ctx_unknown", false);
+    await f.checkIsolation("ctx-other-tenant-query", roleKey, "raw_ctx_other_tenant", false);
+    await f.checkIsolation("ctx-other-ws-query", roleKey, "raw_ctx_other_ws", false);
+
+    f.h.seedForeignEvent("raw_fresh_amend", TENANT_ID, WORKSPACE_ID, "sess_pseudo:eeee");
+    const freshAmend = await f.h.engine.applyContextAmendments({
+      key: makeKey({ sessionId: "sess_pseudo:eeee" }),
+      amendments: [
+        {
+          op: "keep",
+          by: "agent",
+          sourceEventRecordIds: [],
+          basedOnVersion: 1,
+          match: { kind: "text", text: "bind fresh amend session" },
+        },
+      ],
+    });
+    expect(freshAmend.ok).toBe(true);
+    await f.checkIsolation("peer-cites-fresh-amend-session", roleKey, "raw_fresh_amend", true);
+
+    f.h.seedForeignEvent("raw_fresh_item", TENANT_ID, WORKSPACE_ID, "sess_pseudo:ffff");
+    const freshItem = await f.h.engine.recordAuthoredViewItem({
+      key: makeKey({ sessionId: "sess_pseudo:ffff" }),
+      tier: 5,
+      entry: { ref: "fresh:item:bind", text: "bind fresh item session", authoredBy: "code", sourceEventRecordIds: [] },
+    });
+    expect(freshItem.ok).toBe(true);
+    await f.checkIsolation("peer-cites-fresh-item-session", roleKey, "raw_fresh_item", true);
+  });
+
   it("rejects unpaired UTF-16 surrogates in isValidModelRef and noteViewItem while keeping valid pairs", async () => {
     for (const badModel of [
       "anthropic:\uD800",
