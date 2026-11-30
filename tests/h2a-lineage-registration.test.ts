@@ -841,3 +841,152 @@ function makeHarnessTemplate(
     ...extra,
   };
 }
+
+function makeHarnessSeedGraph(
+  wbsType: string,
+  itemType: string,
+): { readonly nodes: readonly H2aSeedGraphNode[]; readonly edges: readonly H2aSeedGraphEdge[] } {
+  const nodes: H2aSeedGraphNode[] = [
+    {
+      entityId: "h2a_skill:harness/plan",
+      entityTypeId: "H2aHarnessSkillGraph",
+      payload: {
+        skillNamespaceId: "harness/plan",
+        packageOwner: "@sentropic/h2a",
+        requiresTrackPin: false,
+        skillArtifactDigest: SKILL_DIGEST,
+      },
+    },
+    {
+      entityId: "h2a_skill:harness/track-report",
+      entityTypeId: "H2aHarnessSkillGraph",
+      payload: {
+        skillNamespaceId: "harness/track-report",
+        packageOwner: "@sentropic/h2a",
+        requiresTrackPin: true,
+        skillArtifactDigest: SKILL_DIGEST,
+      },
+    },
+    ...H2A_EXTERNAL_TRACK_SKILL_ANCHORS.map((anchor) => ({
+      entityId: `h2a_skill:track/${anchor}`,
+      entityTypeId: "H2aHarnessSkillGraph",
+      payload: {
+        skillNamespaceId: anchor,
+        packageOwner: "@sentropic/track",
+        requiresTrackPin: true,
+        skillArtifactDigest: null,
+      },
+    })),
+    { entityId: "h2a_step:s1", entityTypeId: "H2aSkillStepNode", payload: { stepOrder: 1 } },
+    { entityId: "h2a_step:s2", entityTypeId: "H2aSkillStepNode", payload: { stepOrder: 2 } },
+    { entityId: "h2a_step:s3", entityTypeId: "H2aSkillStepNode", payload: { stepOrder: 3 } },
+    { entityId: "h2a_devscope:main", entityTypeId: "H2aDevScopeBoundary", payload: { allowed: ["src/**"] } },
+  ];
+  const edges: H2aSeedGraphEdge[] = [
+    {
+      edgeId: "e:entry",
+      relationTypeId: "hasEntryStep",
+      sourceEntityId: "h2a_skill:harness/plan",
+      targetEntityId: "h2a_step:s1",
+    },
+    { edgeId: "e:step1", relationTypeId: "precedesStep", sourceEntityId: "h2a_step:s1", targetEntityId: "h2a_step:s2" },
+    { edgeId: "e:step2", relationTypeId: "precedesStep", sourceEntityId: "h2a_step:s2", targetEntityId: "h2a_step:s3" },
+    {
+      edgeId: "e:wbs",
+      relationTypeId: "governsTrackWbsScope",
+      sourceEntityId: "h2a_devscope:main",
+      targetEntityId: `track_domain:${wbsType}:wp-1`,
+    },
+    {
+      edgeId: "e:hier",
+      relationTypeId: "governsTrackHierarchyTarget",
+      sourceEntityId: "h2a_devscope:main",
+      targetEntityId: `track_domain:${itemType}:item-1`,
+    },
+    {
+      edgeId: "e:rep",
+      relationTypeId: "projectsTrackDecisionOrReport",
+      sourceEntityId: "h2a_skill:harness/track-report",
+      targetEntityId: "track_domain:TrackDecision:dec-1",
+    },
+  ];
+  return { nodes, edges };
+}
+
+function makeRolesSeedGraph(): {
+  readonly nodes: readonly H2aSeedGraphNode[];
+  readonly edges: readonly H2aSeedGraphEdge[];
+} {
+  return {
+    nodes: [
+      { entityId: "h2a_role:AGENTS", entityTypeId: "H2aStandardRole", payload: { roleCode: "AGENTS" } },
+      { entityId: "h2a_role:PRINCIPAL", entityTypeId: "H2aStandardRole", payload: { roleCode: "PRINCIPAL" } },
+      {
+        entityId: "h2a_inst:root",
+        entityTypeId: "H2aActorInstance",
+        payload: {
+          instanceKey: "h2a:root",
+          capabilities: ["repo:read", "test:run"],
+          declaredCapabilities: ["mandate:sign", "admin:all"],
+          authorizationInput: false,
+        },
+      },
+      {
+        entityId: "h2a_sub:child",
+        entityTypeId: "H2aSubagentBinding",
+        payload: {
+          id: "h2a:root~child",
+          parentInstance: "h2a:root",
+          name: "child",
+          role: "AGENTS",
+          capabilities: ["test:run"],
+        },
+      },
+      {
+        entityId: "h2a_sub:grand",
+        entityTypeId: "H2aSubagentBinding",
+        payload: { id: "h2a:root~child~grand", parentInstance: "h2a:root~child", name: "grand" },
+      },
+      { entityId: "h2a_scope:org", entityTypeId: "H2aScope", payload: { scopeId: "org" } },
+      { entityId: "h2a_scope:ws", entityTypeId: "H2aScope", payload: { scopeId: "ws" } },
+    ],
+    edges: [
+      {
+        edgeId: "e:root-role",
+        relationTypeId: "holdsStandardRole",
+        sourceEntityId: "h2a_inst:root",
+        targetEntityId: "h2a_role:AGENTS",
+      },
+      {
+        edgeId: "e:role",
+        relationTypeId: "holdsStandardRole",
+        sourceEntityId: "h2a_sub:child",
+        targetEntityId: "h2a_role:AGENTS",
+      },
+      {
+        edgeId: "e:sub1",
+        relationTypeId: "boundToParentAgent",
+        sourceEntityId: "h2a_sub:child",
+        targetEntityId: "h2a_inst:root",
+      },
+      {
+        edgeId: "e:sub2",
+        relationTypeId: "boundToParentAgent",
+        sourceEntityId: "h2a_sub:grand",
+        targetEntityId: "h2a_sub:child",
+      },
+      {
+        edgeId: "e:sc",
+        relationTypeId: "parentScope",
+        sourceEntityId: "h2a_scope:ws",
+        targetEntityId: "h2a_scope:org",
+      },
+      {
+        edgeId: "e:archi",
+        relationTypeId: "actsAsArchiActor",
+        sourceEntityId: "h2a_inst:root",
+        targetEntityId: "archi_v1:actor:owner",
+      },
+    ],
+  };
+}
