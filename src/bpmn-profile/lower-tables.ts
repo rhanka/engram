@@ -1,7 +1,9 @@
 import { loadBpmnDescriptor, type BpmnDescriptor, type FlattenedSlot } from "./descriptor.js";
+import { deepFreeze } from "./freeze.js";
 import childOrderJson from "./tables/child-order.json" with { type: "json" };
 import slotNamedJson from "./tables/slot-named-slots.json" with { type: "json" };
-import type { BpmnTreeIndex, BpmnTreeRuleCode, TreeFinding, TreeValidationOptions } from "./tree-types.js";
+import type { NormalFormValidationOptions } from "./tree-normal-form.js";
+import type { BpmnTreeIndex, BpmnTreeRuleCode, TreeFinding } from "./tree-types.js";
 
 export type LoweringErrorCode =
   | BpmnTreeRuleCode
@@ -36,9 +38,9 @@ export interface SlotNamedTable {
 }
 
 export interface LowerTablesInputs {
-  readonly descriptor?: BpmnDescriptor;
-  readonly childOrder?: ChildOrderTable;
-  readonly slotNamed?: SlotNamedTable;
+  readonly descriptor?: BpmnDescriptor | undefined;
+  readonly childOrder?: ChildOrderTable | undefined;
+  readonly slotNamed?: SlotNamedTable | undefined;
 }
 
 export interface BpmnLowerTables {
@@ -48,13 +50,13 @@ export interface BpmnLowerTables {
   readonly localSchemaSlots: ReadonlySet<string>;
 }
 
-export interface LowerToSemanticXmlOptions extends TreeValidationOptions {
-  readonly lowerTables?: BpmnLowerTables;
-  readonly lowerInputs?: LowerTablesInputs;
-  readonly collectWarnings?: (
+export interface LowerToSemanticXmlOptions extends NormalFormValidationOptions {
+  readonly lowerTables?: BpmnLowerTables | undefined;
+  readonly lowerInputs?: LowerTablesInputs | undefined;
+  readonly collectWarnings?: ((
     tree: Record<string, unknown>,
     index: BpmnTreeIndex,
-  ) => readonly LoweringDiagnostic[];
+  ) => readonly LoweringDiagnostic[]) | undefined;
 }
 
 export interface LowerToSemanticXmlResult {
@@ -71,12 +73,12 @@ export function createLowerTables(inputs?: LowerTablesInputs): BpmnLowerTables {
   const slotNamed = inputs?.slotNamed ?? slotNamedJson;
   const childOrderByType = new Map<string, readonly string[]>();
   for (const [typeName, slots] of Object.entries(childOrder.byType)) {
-    childOrderByType.set(typeName, Object.freeze([...slots]));
+    childOrderByType.set(typeName, [...slots]);
   }
   const localSchemaSlots = new Set(
     slotNamed.slotNamed.filter((entry) => entry.rule === "local-schema-element").map((entry) => entry.slotId),
   );
-  return Object.freeze({
+  return deepFreeze({
     nsUri: desc.uri,
     typePrefix: desc.xml.typePrefix,
     childOrderByType,

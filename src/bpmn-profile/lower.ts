@@ -20,7 +20,10 @@ export function lowerToSemanticXml(
   options?: LowerToSemanticXmlOptions,
 ): LowerToSemanticXmlResult {
   const index = getTreeIndex(options);
-  const validation = validateBpmnTree(tree, { index });
+  const validation = validateBpmnTree(
+    tree,
+    options?.previousTree !== undefined ? { index, previousTree: options.previousTree } : { index },
+  );
   if (!validation.valid) {
     const first = validation.findings[0]!;
     throw new BpmnLoweringError(first.code, first.message, validation.findings);
