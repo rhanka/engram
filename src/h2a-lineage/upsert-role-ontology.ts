@@ -1074,3 +1074,130 @@ function isValidRefTarget(val: string, targets: readonly string[], ctx: AttrVali
       hasValidIdPrefix(val, decl.id_prefix);
   });
 }
+
+function validateAttrValue(
+  val: unknown,
+  rawDecl: unknown,
+  path: string,
+  depth: number,
+  ctx: AttrValidationCtx,
+): void {
+  if (depth > 16 || !isRecord(rawDecl) || typeof rawDecl.kind !== "string") {
+    refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, "match a valid attribute declaration");
+  }
+  const kind = rawDecl.kind;
+  if (kind === "string" || kind === "timestamp" || kind === "digest") {
+    if (typeof val !== "string") refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, `be a ${kind}`);
+    if (kind === "timestamp" && !isValidRfc3339Timestamp(val)) {
+      refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, "be a valid RFC 3339 timestamp");
+    }
+    if (kind === "digest" && !isSha256Digest(val) && !isDigest(val)) {
+      refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, "be a valid digest");
+    }
+    if (typeof rawDecl.minLength === "number" && val.length < rawDecl.minLength) {
+      refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, `have length >= ${rawDecl.minLength}`);
+    }
+    if (typeof rawDecl.maxLength === "number" && val.length > rawDecl.maxLength) {
+      refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, `have length <= ${rawDecl.maxLength}`);
+    }
+    if (typeof rawDecl.pattern === "string") {
+      let re: RegExp;
+      try {
+        re = new RegExp(rawDecl.pattern, "u");
+      } catch {
+        refuse<MetamodelDiagnosticCode>("MM_REGEX_INVALID_UNICODE", path, "match a valid Unicode RegExp");
+      }
+      if (!re.test(val)) {
+        refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, `match pattern ${rawDecl.pattern}`);
+      }
+    }
+    return;
+  }
+  if (kind === "number" || kind === "integer") {
+    if (typeof val !== "number" || !Number.isFinite(val)) {
+      refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, `be a finite ${kind}`);
+    }
+    if (kind === "integer" && !Number.isInteger(val)) {
+      refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, "be an integer");
+    }
+    if (typeof rawDecl.min === "number" && val < rawDecl.min) {
+      refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, `be >= ${rawDecl.min}`);
+    }
+    if (typeof rawDecl.max === "number" && val > rawDecl.max) {
+      refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, `be <= ${rawDecl.max}`);
+    }
+    return;
+  }
+  if (kind === "boolean") {
+    if (typeof val !== "boolean") refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, "be a boolean");
+    return;
+  }
+  if (kind === "enum") {
+    if (typeof val !== "string" || !Array.isArray(rawDecl.values) || !rawDecl.values.includes(val)) {
+      refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, "be a declared enum value");
+    }
+    return;
+  }
+  if (kind === "ref") {
+    if (typeof val !== "string" || val.trim().length === 0) {
+      refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, "be a non-empty ref");
+    }
+    if (Array.isArray(rawDecl.targetTypes) && rawDecl.targetTypes.length > 0) {
+      if (!isValidRefTarget(val, rawDecl.targetTypes as readonly string[], ctx)) {
+        refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, "reference a declared target type");
+      }
+    }
+    return;
+  }
+  if (kind === "collection") {
+    if (!Array.isArray(val)) refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, "be an array");
+    if (typeof rawDecl.minItems === "number" && val.length < rawDecl.minItems) {
+      refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, `have >= ${rawDecl.minItems} items`);
+    }
+    if (typeof rawDecl.maxItems === "number" && val.length > rawDecl.maxItems) {
+      refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, `have <= ${rawDecl.maxItems} items`);
+    }
+    val.forEach((item, i) => validateAttrValue(item, rawDecl.item, `${path}[${i}]`, depth + 1, ctx));
+    return;
+  }
+  if (kind === "record") {
+    if (!isRecord(val)) refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, "be a plain object");
+    validateDeclaredAttributes(val, rawDecl.attributes, path, depth + 1, ctx, null);
+    return;
+  }
+  refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, "declare a supported attribute kind");
+}
+
+function validateDeclaredAttributes(
+  obj: Readonly<Record<string, unknown>>,
+  rawAttrs: unknown,
+  path: string,
+  depth: number,
+  ctx: AttrValidationCtx,
+  allowNullKey: string | null,
+): void {
+  if (rawAttrs === undefined) return;
+  if (!isRecord(rawAttrs)) {
+    refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", path, "have a plain attributes map");
+  }
+  for (const key of Object.keys(obj)) {
+    if (!Object.hasOwn(rawAttrs, key)) {
+      refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", `${path}.${key}`, "be declared in attributes");
+    }
+  }
+  for (const [attrName, attrDecl] of Object.entries(rawAttrs)) {
+    const attrPath = `${path}.${attrName}`;
+    const present = Object.hasOwn(obj, attrName) && obj[attrName] !== undefined;
+    const reqFlag = isRecord(attrDecl) && attrDecl.required === true;
+    if (!present) {
+      if (reqFlag) refuse<MetamodelDiagnosticCode>("MM_ATTR_INVALID_DECLARATION", attrPath, "be stated");
+      continue;
+    }
+    const val = obj[attrName];
+    if (allowNullKey === attrName && val === null && !reqFlag) continue;
+    validateAttrValue(val, attrDecl, attrPath, depth, {
+      ...ctx,
+      allowParentInstanceRef: ctx.nodeTypeId === "H2aSubagentBinding" && attrName === "parentInstance",
+    });
+  }
+}
