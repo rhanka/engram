@@ -728,3 +728,115 @@ function validateRelationComposition(
     }
   }
 }
+
+function admitTemplateBinding(input: AdmittedUpsertInput): Entered<AdmittedTemplateDoc, MetamodelDiagnostic> {
+  const subject = input.templateEnvelope.templateId;
+  const sink: ValidationSink = { diagnostics: [], lineage: H2A_LINEAGE_ID, subject };
+  const projected = projectDocument(input.rawTemplateUtf8, sink);
+  if (projected === null) return { ok: false, diagnostics: Object.freeze([...sink.diagnostics]) };
+  const identity = validateIdentity(projected, sink);
+  if (identity.lineage !== H2A_LINEAGE_ID) {
+    const code: MetamodelDiagnosticCode = identity.lineage === null ? MM_IDENTITY : MM_SOLE;
+    return {
+      ok: false,
+      diagnostics: Object.freeze([metaDiag(code, "lineage", identity.lineage, subject, "lineage must be h2a")]),
+    };
+  }
+  return enterMeta("template", () => {
+    if (!(H2A_CANONICAL_TEMPLATE_IDS as readonly string[]).includes(subject)) {
+      refuse<MetamodelDiagnosticCode>(
+        MM_IDENTITY,
+        "input.templateEnvelope.templateId",
+        `be one of: ${H2A_CANONICAL_TEMPLATE_IDS.join(", ")}`,
+      );
+    }
+    const doc = projected as Readonly<Record<string, JsonValue>>;
+    if (doc.metamodel_version !== input.metamodelVersion) {
+      refuse<MetamodelDiagnosticCode>("MM_IDENTITY_UNKNOWN_METAMODEL_VERSION", "metamodel_version", "match input");
+    }
+    if (identity.id !== subject) {
+      refuse<MetamodelDiagnosticCode>(MM_IDENTITY, "id", "match input.templateEnvelope.templateId");
+    }
+    if (identity.version !== input.templateEnvelope.templateVersion) {
+      refuse<MetamodelDiagnosticCode>(
+        "MM_VERSION_NOT_EXACT_SEMVER",
+        "version",
+        "match input.templateEnvelope.templateVersion",
+      );
+    }
+    if (semanticProfileDigest(doc) !== input.templateEnvelope.templateDigestSha256) {
+      refuse<MetamodelDiagnosticCode>(MM_DIGEST, "input.templateEnvelope.templateDigestSha256", "match digest");
+    }
+    const rawPins = doc.composed_lineage_pins;
+    if (rawPins !== undefined && !Array.isArray(rawPins)) {
+      refuse<MetamodelDiagnosticCode>("MM_COMPOSE_FLOATING_VERSION", "composed_lineage_pins", "be an array");
+    }
+    const docPins = Array.isArray(rawPins) ? rawPins : [];
+    if (input.composedLineagePins.length !== docPins.length) {
+      refuse<MetamodelDiagnosticCode>("MM_COMPOSE_DIGEST_MISMATCH", "input.composedLineagePins", "match template");
+    }
+    const used = new Set<number>();
+    const trackAliases = new Set<string>();
+    const archiAliases = new Set<string>();
+    let hasTrackPin = false;
+    for (const rawPin of docPins) {
+      const dp = rawPin as Record<string, unknown> | null;
+      if (!dp || typeof dp !== "object") continue;
+      if (dp.lineage === "track") {
+        hasTrackPin = true;
+        if (typeof dp.importAlias === "string") trackAliases.add(dp.importAlias);
+      } else if (dp.lineage === "archi" && typeof dp.importAlias === "string") {
+        archiAliases.add(dp.importAlias);
+      }
+    }
+    input.composedLineagePins.forEach((pin, idx) => {
+      const match = docPins.findIndex((raw, j) => {
+        if (used.has(j) || typeof raw !== "object" || raw === null) return false;
+        const dp = raw as Record<string, unknown>;
+        return dp.lineage === pin.lineage && dp.templateId === pin.templateId &&
+          dp.templateVersion === pin.templateVersion && dp.templateDigestSha256 === pin.templateDigestSha256 &&
+          (pin.importAlias === undefined || dp.importAlias === pin.importAlias);
+      });
+      if (match < 0) {
+        refuse<MetamodelDiagnosticCode>("MM_COMPOSE_DIGEST_MISMATCH", `input.composedLineagePins[${idx}]`, "match pin");
+      }
+      used.add(match);
+    });
+    if (subject === H2A_ROLES_TEMPLATE_ID) {
+      if (hasTrackPin) {
+        refuse<MetamodelDiagnosticCode>("MM_DOMAIN_POLICY_INVALID", "composed_lineage_pins", "omit track pins");
+      }
+      if (doc.file_projections !== undefined) {
+        refuse<MetamodelDiagnosticCode>("MM_FILE_SHAPE_LINEAGE_FORBIDDEN", "file_projections", "be omitted");
+      }
+    }
+    for (const key of Object.keys(doc)) {
+      if (FORBIDDEN_OVERRIDE_KEYS.has(key)) {
+        refuse<MetamodelDiagnosticCode>("MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION", key, "not override external types");
+      }
+    }
+    const nodes = doc.node_types;
+    if (nodes && typeof nodes === "object" && !Array.isArray(nodes)) {
+      for (const [ntId, rawNt] of Object.entries(nodes)) {
+        if (ntId.includes(":")) {
+          refuse<MetamodelDiagnosticCode>("MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION", `node_types.${ntId}`, "be local");
+        }
+        if (rawNt && typeof rawNt === "object" && !Array.isArray(rawNt)) {
+          for (const k of Object.keys(rawNt)) {
+            if (FORBIDDEN_OVERRIDE_KEYS.has(k)) {
+              refuse<MetamodelDiagnosticCode>(
+                "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+                `node_types.${ntId}.${k}`,
+                "not override external types",
+              );
+            }
+          }
+        }
+      }
+    }
+    const trackRelations = new Set<string>();
+    validateRelationComposition(doc, subject, trackAliases, archiAliases, trackRelations);
+    const out: Omit<AdmittedTemplateDoc, typeof H2A_ADMITTED> = Object.freeze({ doc, trackAliases, trackRelations });
+    return out as AdmittedTemplateDoc;
+  }, subject);
+}
