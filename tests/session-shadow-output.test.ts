@@ -667,4 +667,145 @@ describe("SJ-10: the shadow's output in the journal", () => {
       );
     }
   });
+
+  it(
+    "t1: a shadow item or selector with no authorModelRef or no cited event is refused, " +
+      "and for an amendment the verdict is refused unattributed",
+    async () => {
+      const h = makeHarness();
+      const ev = await h.front.recordSessionEvent(speechEnvelope(1, "pin retry cap"));
+      expect(ev.ok).toBe(true);
+      if (!ev.ok) return;
+      const evId = ev.value.eventRecordId;
+      const match = { kind: "text" as const, text: "keep retry cap" };
+      const selectorId = deriveSessionContextSelectorId(match);
+      const validSelector = {
+        selectorId,
+        match,
+        by: "shadow" as const,
+        authorModelRef: SHADOW_MODEL,
+        sourceEventRecordIds: [evId],
+      };
+
+      const shadowSelectorErr = captureFailure(
+        "INVALID_SCHEMA",
+        "Shadow selector requires authorModelRef and at least one cited event.",
+      );
+      expect(admitShadowSelector(change(validSelector, "authorModelRef", ABSENT))).toStrictEqual(
+        shadowSelectorErr,
+      );
+      expect(admitShadowSelector(change(validSelector, "authorModelRef", ""))).toStrictEqual(
+        shadowSelectorErr,
+      );
+      expect(admitShadowSelector(change(validSelector, "authorModelRef", "unknown"))).toStrictEqual(
+        shadowSelectorErr,
+      );
+      expect(admitShadowSelector(change(validSelector, "authorModelRef", null))).toStrictEqual(
+        shadowSelectorErr,
+      );
+      expect(admitShadowSelector(change(validSelector, "authorModelRef", undefined))).toStrictEqual(
+        captureFailure("INVALID_SCHEMA", "Invalid session context selector."),
+      );
+      expect(admitShadowSelector(change(validSelector, "sourceEventRecordIds", []))).toStrictEqual(
+        shadowSelectorErr,
+      );
+      expect(
+        admitShadowSelector(validSelector, { existingEventRecordIds: ["raw_other"] }),
+      ).toStrictEqual(captureFailure("NOT_FOUND", "Selector cites an unknown event."));
+
+      const validShadowItem = {
+        ref: "shadow:fact:1",
+        text: "retry cap is 3",
+        slice: "memory" as const,
+        authoredBy: "shadow" as const,
+        authorModelRef: SHADOW_MODEL,
+        sourceEventRecordIds: [evId],
+      };
+      expect(
+        admitAuthoredViewEntry(validShadowItem, { existingEventRecordIds: [evId] }),
+      ).toStrictEqual({ ok: true, value: validShadowItem });
+
+      const modelItemErr = captureFailure(
+        "INVALID_SCHEMA",
+        "Model-authored item requires authorModelRef and at least one cited event.",
+      );
+      for (const author of ["shadow", "main_model"] as const) {
+        const base = { ...validShadowItem, authoredBy: author };
+        expect(admitAuthoredViewEntry(change(base, "authorModelRef", ABSENT))).toStrictEqual(
+          modelItemErr,
+        );
+        expect(admitAuthoredViewEntry(change(base, "authorModelRef", ""))).toStrictEqual(
+          modelItemErr,
+        );
+        expect(admitAuthoredViewEntry(change(base, "authorModelRef", "unknown"))).toStrictEqual(
+          modelItemErr,
+        );
+        expect(admitAuthoredViewEntry(change(base, "authorModelRef", null))).toStrictEqual(
+          modelItemErr,
+        );
+        expect(admitAuthoredViewEntry(change(base, "authorModelRef", undefined))).toStrictEqual(
+          captureFailure("INVALID_SCHEMA", "Invalid authored view item."),
+        );
+        expect(admitAuthoredViewEntry(change(base, "sourceEventRecordIds", []))).toStrictEqual(
+          modelItemErr,
+        );
+        expect(
+          admitAuthoredViewEntry(base, { existingEventRecordIds: ["raw_other"] }),
+        ).toStrictEqual(captureFailure("NOT_FOUND", "Item cites an unknown event."));
+        await expect(
+          h.engine.noteViewItem(makeKey(), 5, {
+            ref: `direct:${author}`,
+            text: "unattributed",
+            authoredBy: author,
+            sourceEventRecordIds: [evId],
+          }),
+        ).rejects.toThrow("Model-authored item requires authorModelRef and at least one cited event.");
+      }
+
+      const applied = await h.engine.applyContextAmendments({
+        key: makeKey(),
+        amendments: [
+          { op: "keep", by: "shadow", sourceEventRecordIds: [evId], basedOnVersion: 1, match },
+          { op: "keep", by: "shadow", authorModelRef: "", sourceEventRecordIds: [evId], basedOnVersion: 1, match },
+          {
+            op: "keep",
+            by: "shadow",
+            authorModelRef: "unknown",
+            sourceEventRecordIds: [evId],
+            basedOnVersion: 1,
+            match,
+          },
+          {
+            op: "keep",
+            by: "shadow",
+            authorModelRef: SHADOW_MODEL,
+            sourceEventRecordIds: [],
+            basedOnVersion: 1,
+            match,
+          },
+          {
+            op: "keep",
+            by: "shadow",
+            authorModelRef: SHADOW_MODEL,
+            sourceEventRecordIds: ["raw_missing"],
+            basedOnVersion: 1,
+            match,
+          },
+          { op: "drop", by: "shadow", sourceEventRecordIds: [evId], basedOnVersion: 1, selectorId },
+        ],
+      });
+      expect(applied.ok).toBe(true);
+      if (!applied.ok) return;
+      expect(applied.value.verdicts).toStrictEqual([
+        { selectorId, verdict: "refused", reason: "unattributed" },
+        { selectorId, verdict: "refused", reason: "unattributed" },
+        { selectorId, verdict: "refused", reason: "unattributed" },
+        { selectorId, verdict: "refused", reason: "unattributed" },
+        { selectorId, verdict: "refused", reason: "unattributed" },
+        { selectorId, verdict: "refused", reason: "unattributed" },
+      ]);
+      expect(applied.value.query.version).toBe(1);
+      expect(applied.value.query.selectors).toStrictEqual([]);
+    },
+  );
 });
