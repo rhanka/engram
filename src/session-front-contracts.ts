@@ -4,6 +4,11 @@ import {
   assertDigest, assertExactKeys, assertInstant, assertObject, assertOpaque,
   assertSafeEpoch, assertString, assertValidTime, SchemaFailure,
 } from "../engram-memory/dist/validation.js";
+import {
+  isValidSessionContextSelectorId,
+  MAX_SELECTOR_REF_BYTES,
+  MAX_SELECTOR_TEXT_BYTES,
+} from "./session-context/gate.js";
 import type {
   H2AMandateEnvelope,
   OntologyTemplateEnvelopeRef,
@@ -783,10 +788,20 @@ function checkContextAmendments(value: unknown): void {
       assertObject(amendment.match, "contextAmendment.match");
       if (amendment.match.kind === "text") {
         shape(amendment.match, "contextAmendment.match", ["kind", "text"]);
-        assertString(amendment.match.text, "contextAmendment.match.text", 1, 8_192);
+        assertString(
+          amendment.match.text,
+          "contextAmendment.match.text",
+          1,
+          MAX_SELECTOR_TEXT_BYTES,
+        );
       } else if (amendment.match.kind === "ref") {
         shape(amendment.match, "contextAmendment.match", ["kind", "ref"]);
-        assertString(amendment.match.ref, "contextAmendment.match.ref", 1, 4_096);
+        assertString(
+          amendment.match.ref,
+          "contextAmendment.match.ref",
+          1,
+          MAX_SELECTOR_REF_BYTES,
+        );
       } else {
         throw new SchemaFailure("contextAmendment.match.kind is invalid");
       }
@@ -798,7 +813,7 @@ function checkContextAmendments(value: unknown): void {
         ["authorModelRef"],
       );
       requireValue(
-        typeof amendment.selectorId === "string" && /^scs_[0-9a-f]{64}$/.test(amendment.selectorId),
+        isValidSessionContextSelectorId(amendment.selectorId),
         "contextAmendment.selectorId",
       );
     } else {

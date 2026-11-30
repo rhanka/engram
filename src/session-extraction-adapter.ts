@@ -95,7 +95,7 @@ const TRACK_REVIEW = [
 
 export type ProjectReviewState = (typeof TRACK_REVIEW)[number][2];
 
-function refusal(
+export function refusal(
   code: Parameters<typeof privacyRefusal>[1],
   message: string,
   retryable = false,
@@ -774,6 +774,8 @@ function admitBatch(
   };
 }
 
+export const UNPAIRED_SURROGATE_RE =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 const MODEL_REF_RE =
   /^[^\s:\x00-\x1f\x7f][^:\x00-\x1f\x7f]*:[^\s:\x00-\x1f\x7f][^\x00-\x1f\x7f]*$/;
 
@@ -782,6 +784,7 @@ export function isValidModelRef(value: unknown): value is string {
     typeof value === "string" &&
     value === value.trim() &&
     Buffer.byteLength(value, "utf8") <= 256 &&
+    !UNPAIRED_SURROGATE_RE.test(value) &&
     MODEL_REF_RE.test(value)
   );
 }
