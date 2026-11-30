@@ -1896,4 +1896,84 @@ describe("SJ-10: the shadow's output in the journal", () => {
     });
     expect(reused.ok).toBe(true);
   });
+
+  it("enforces applyContextAmendments nested key, refScopes, and four-form schema guards", async () => {
+    const h = makeHarness();
+    const ev = await h.front.recordSessionEvent(speechEnvelope(1, "amend schema guards"));
+    expect(ev.ok).toBe(true);
+    if (!ev.ok) return;
+    const evId = ev.value.eventRecordId;
+
+    const match = { kind: "text" as const, text: "schema check" };
+    const shadowKeepV1: SessionContextAmendmentV1 = {
+      op: "keep",
+      by: "shadow",
+      authorModelRef: SHADOW_MODEL,
+      sourceEventRecordIds: [evId],
+      basedOnVersion: 1,
+      match,
+    };
+    const badAmendErr = captureFailure("INVALID_SCHEMA", "Invalid context amendments input.");
+    const validRefScope = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      roleRef: ROLE_REF,
+      sessionPseudoId: SESSION_ID,
+      mandateDigest: CONTENT_DIGEST,
+    };
+    for (const badInput of [
+      makeRevokedProxy(),
+      { key: makeKey(), amendments: [{ ...shadowKeepV1, authorModelRef: null }] },
+      { key: makeKey(), amendments: Array.from({ length: 257 }, () => shadowKeepV1) },
+      { key: makeKey(), amendments: [[]] },
+      { key: makeKey(), amendments: ["unknown"] },
+      { key: makeKey(), amendments: [42] },
+      { key: makeKey(), amendments: "unknown" },
+      { key: makeKey(), maxSelectors: -1, amendments: [] },
+      { key: change(makeKey(), "tenantId", ""), amendments: [] },
+      { key: change(makeKey(), "workspaceId", " w"), amendments: [] },
+      { key: change(makeKey(), "derivedWorktreeId", "wt:bad"), amendments: [] },
+      { key: change(makeKey(), "sessionId", ""), amendments: [] },
+      { key: change(makeKey(), "roleRef", ""), amendments: [] },
+      { key: { ...makeKey(), extra: 1 }, amendments: [] },
+      { key: makeKey(), amendments: [], refScopes: [] },
+      { key: makeKey(), amendments: [], refScopes: { "": validRefScope } },
+      { key: makeKey(), amendments: [], refScopes: { " pad": validRefScope } },
+      { key: makeKey(), amendments: [], refScopes: { ["p".repeat(4_097)]: validRefScope } },
+      { key: makeKey(), amendments: [], refScopes: { "src/a.ts": "bad" } },
+      { key: makeKey(), amendments: [], refScopes: { "src/a.ts": change(validRefScope, "tenantId", "") } },
+      { key: makeKey(), amendments: [], refScopes: { "src/a.ts": change(validRefScope, "workspaceId", "") } },
+      {
+        key: makeKey(),
+        amendments: [],
+        refScopes: { "src/a.ts": change(validRefScope, "derivedWorktreeId", "wt:bad") },
+      },
+      { key: makeKey(), amendments: [], refScopes: { "src/a.ts": change(validRefScope, "roleRef", "") } },
+      { key: makeKey(), amendments: [], refScopes: { "src/a.ts": change(validRefScope, "roleRef", " r") } },
+      { key: makeKey(), amendments: [], refScopes: { "src/a.ts": change(validRefScope, "sessionPseudoId", "") } },
+      {
+        key: makeKey(),
+        amendments: [],
+        refScopes: { "src/a.ts": change(validRefScope, "mandateDigest", "bad") },
+      },
+      {
+        key: makeKey(),
+        amendments: [],
+        refScopes: { "src/a.ts": change(validRefScope, "mandateDigest", "unknown") },
+      },
+      { key: makeKey(), amendments: [], refScopes: { "src/a.ts": { ...validRefScope, extra: 1 } } },
+    ]) {
+      expect(await h.engine.applyContextAmendments(badInput as never)).toStrictEqual(badAmendErr);
+    }
+
+    for (const form of FOUR_FORMS) {
+      if (form === ABSENT) continue;
+      for (const field of ["journalEnabled", "maxSelectors", "refScopes"] as const) {
+        expect(
+          await h.engine.applyContextAmendments({ key: makeKey(), amendments: [], [field]: form } as never),
+        ).toStrictEqual(badAmendErr);
+      }
+    }
+  });
 });
