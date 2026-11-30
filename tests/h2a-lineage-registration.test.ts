@@ -1294,4 +1294,85 @@ describe("h2a lineage composition, archi@1, external anchors, and cycles (RED 2)
       }
     },
   );
+
+  it(
+    "harness generic skills stay free of Track pins and @sentropic/track anchors keep null digests with zero steps",
+    async () => {
+      const { store, trackDigest } = await openRegistryWithTrack("sentropic.agile-product");
+      const opts = { registry: store, trustRoot: TRUST_ROOT, clock: { now: () => NOW } };
+      const r1 = await upsertRoleOntologyGraph(buildUpsertInput(makeRolesTemplate()), opts);
+      if (r1.status !== "accepted") throw new Error("setup failed");
+      const baseHDoc = makeHarnessTemplate(r1.templateDigestSha256, {
+        templateId: "sentropic.agile-product", digest: trackDigest, wbs: "WorkPackage", item: "UserStory",
+      });
+      const baseSeed = makeHarnessSeedGraph("WorkPackage", "UserStory");
+      const runH = (doc: Record<string, unknown>, nodes = baseSeed.nodes, edges = baseSeed.edges) =>
+        upsertRoleOntologyGraph(buildUpsertInput(doc, { seedGraphNodes: nodes, seedGraphEdges: edges }), opts);
+      const H = H2A_HARNESS_TEMPLATE_ID;
+      const trackRelMsg = "must bind read-only Track targets only on allowed harness/scope relations";
+
+      const badPlanPin = baseSeed.nodes.map((n) =>
+        n.entityId === "h2a_skill:harness/plan" ? { ...n, payload: { ...n.payload, requiresTrackPin: true } } : n,
+      );
+      expect(await runH(baseHDoc, badPlanPin)).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_DOMAIN_POLICY_INVALID",
+          "input.seedGraphNodes[0].payload.requiresTrackPin",
+          H,
+          "input.seedGraphNodes[0].payload.requiresTrackPin must be false on generic skill",
+        ),
+      );
+      const badPlanEdge = [
+        ...baseSeed.edges,
+        {
+          edgeId: "e:badplan",
+          relationTypeId: "projectsTrackDecisionOrReport",
+          sourceEntityId: "h2a_skill:harness/plan",
+          targetEntityId: "track_domain:TrackDecision:dec-2",
+        },
+      ];
+      expect(await runH(baseHDoc, baseSeed.nodes, badPlanEdge)).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_DOMAIN_POLICY_INVALID",
+          "input.seedGraphEdges[6]",
+          H,
+          "input.seedGraphEdges[6] must keep requiresTrackPin:false off Track",
+        ),
+      );
+      const frozenAnchor = baseSeed.nodes.map((n) =>
+        n.entityId === "h2a_skill:track/present-decision"
+          ? { ...n, payload: { ...n.payload, skillArtifactDigest: SKILL_DIGEST } }
+          : n,
+      );
+      expect(await runH(baseHDoc, frozenAnchor)).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+          "input.seedGraphNodes[3].payload.skillArtifactDigest",
+          H,
+          "input.seedGraphNodes[3].payload.skillArtifactDigest must be null for @sentropic/track anchors",
+        ),
+      );
+      const anchorStep = [
+        ...baseSeed.edges,
+        {
+          edgeId: "e:badstep",
+          relationTypeId: "hasEntryStep",
+          sourceEntityId: "h2a_skill:track/present-decision",
+          targetEntityId: "h2a_step:s1",
+        },
+      ];
+      expect(await runH(baseHDoc, baseSeed.nodes, anchorStep)).toEqual(
+        refused(
+          "refused-metamodel-invalid",
+          "MM_COMPOSE_EXTERNAL_TYPE_REDEFINITION",
+          "input.seedGraphEdges[6]",
+          H,
+          "input.seedGraphEdges[6] must not attach H2aSkillStepNode to a @sentropic/track anchor",
+        ),
+      );
+    },
+  );
 });
