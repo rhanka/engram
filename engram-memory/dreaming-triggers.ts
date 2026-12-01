@@ -319,3 +319,87 @@ function checkCommitTargets(rec: ReadDreamingRecord): void {
     }
   }
 }
+
+function checkCommitCandidates(rec: ReadDreamingRecord): import(
+  "./dreaming-contracts.js"
+).DreamingCommitPreconditionOutcomeV1 {
+  const rawCands = rec.candidates!;
+  if (!Array.isArray(rawCands)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", "commit.candidates", "must be a list");
+  }
+  const cands = rawCands as readonly PlainDreamingValue[];
+  const admitted: string[] = [];
+  const dropped: {
+    readonly candidate_id: string;
+    readonly reason: "omitted_source_invalidated";
+    readonly invalidated_source_record_ids: readonly string[];
+  }[] = [];
+  for (let i = 0; i < cands.length; i += 1) {
+    const cand = cands[i]!;
+    if (!isPlainDreamingRecord(cand)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", `commit.candidates[${i}]`, "must be a record");
+    }
+    assertClosedKeys(cand, `commit.candidates[${i}]`, COMMIT_CAND_KEYS, COMMIT_CAND_REQUIRED);
+    const cid = parseNonBlankId(cand.candidate_id!, `commit.candidates[${i}].candidate_id`);
+    const rawCits = cand.citations!;
+    if (!Array.isArray(rawCits)) {
+      refuseDreaming(
+        "DREAMING_INVALID_SCHEMA",
+        `commit.candidates[${i}].citations`,
+        "must be a list",
+      );
+    }
+    const cits = rawCits as readonly PlainDreamingValue[];
+    const bad: string[] = [];
+    for (let j = 0; j < cits.length; j += 1) {
+      const cit = cits[j]!;
+      if (!isPlainDreamingRecord(cit)) {
+        refuseDreaming(
+          "DREAMING_INVALID_SCHEMA",
+          `commit.candidates[${i}].citations[${j}]`,
+          "must be a record",
+        );
+      }
+      assertClosedKeys(
+        cit,
+        `commit.candidates[${i}].citations[${j}]`,
+        COMMIT_CIT_KEYS,
+        COMMIT_CIT_REQUIRED,
+      );
+      const sid = parseNonBlankId(
+        cit.source_record_id!,
+        `commit.candidates[${i}].citations[${j}].source_record_id`,
+      );
+      const live = parseLiveStatus(
+        cit.live_status!,
+        `commit.candidates[${i}].citations[${j}].live_status`,
+      );
+      const denied = cit.deny_list_matched!;
+      if (typeof denied !== "boolean") {
+        refuseDreaming(
+          "DREAMING_INVALID_SCHEMA",
+          `commit.candidates[${i}].citations[${j}].deny_list_matched`,
+          "must be boolean",
+        );
+      }
+      if (live !== "active" || denied === true) {
+        bad.push(sid);
+      }
+    }
+    if (bad.length > 0) {
+      dropped.push(
+        Object.freeze({
+          candidate_id: cid,
+          reason: "omitted_source_invalidated" as const,
+          invalidated_source_record_ids: Object.freeze([...bad].sort()),
+        }),
+      );
+    } else {
+      admitted.push(cid);
+    }
+  }
+  return Object.freeze({
+    admitted_candidate_ids: Object.freeze([...admitted].sort()),
+    dropped_candidates: Object.freeze(dropped),
+  });
+}
