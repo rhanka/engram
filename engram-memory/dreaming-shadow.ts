@@ -919,11 +919,25 @@ export type ShadowVerifierVerdictKindV1 =
 
 export type AdmittedShadowDraftV1 = ShadowAdmitted<"shadow_draft", {
   readonly draft_id: string;
+  readonly pass_idempotency_key: IdempotencyKey;
+  readonly trigger: DreamingPassExecutionTriggerKindV1;
   readonly target_domain: ShadowLessonTargetDomainV1;
   readonly verification_status: ShadowDraftVerificationStatusV1;
   readonly statement: string;
-  readonly drafter_model_family: CanonicalModelFamilyIdV1;
   readonly citations: readonly CitationV1[];
+  readonly watch_signature: {
+    readonly cited_path_fingerprints: readonly Digest[];
+    readonly cited_symbol_or_rule_keys: readonly string[];
+    readonly predicted_failure_codes: readonly string[];
+  };
+  readonly drafter_receipt: {
+    readonly provider_id: string;
+    readonly model_family: Exclude<CanonicalModelFamilyIdV1, "unknown">;
+    readonly served_model_id: string;
+    readonly route_attempt_digest: Digest;
+  };
+  readonly draft_digest: Digest;
+  readonly drafter_model_family: CanonicalModelFamilyIdV1;
 }>;
 
 const WATCH_KEYS = new Set(["cited_path_fingerprints",
@@ -1009,9 +1023,10 @@ const DRAFT_KEYS = new Set(["schema_version", "draft_id",
   "pass_idempotency_key", "trigger", "target_domain",
   "verification_status", "statement", "citations", "watch_signature",
   "drafter_receipt", "draft_digest", "drafter_model_family"]);
-const DRAFT_REQUIRED = ["schema_version", "draft_id", "target_domain",
-  "verification_status", "statement", "drafter_model_family",
-  "citations"];
+const DRAFT_REQUIRED = ["schema_version", "draft_id",
+  "pass_idempotency_key", "trigger", "target_domain",
+  "verification_status", "statement", "citations", "watch_signature",
+  "drafter_receipt", "draft_digest"];
 
 export function validateShadowLessonDraftV1(input: unknown)
   : DreamingResultV1<AdmittedShadowDraftV1> {
@@ -1034,12 +1049,32 @@ export function validateShadowLessonDraftV1(input: unknown)
     }
     const statement = parseShadowStatement(rec.statement!,
       "draft.statement");
-    const drafter = parseFamily(rec.drafter_model_family!,
-      "draft.drafter_model_family");
-    if (drafter === "unknown") {
-      refuseDreaming("DREAMING_INVALID_SCHEMA",
-        "draft.drafter_model_family", "drafter family unknown is refused",
-        "unknown_drafter_family");
+    const pass_idempotency_key = parseNonBlankId(
+      rec.pass_idempotency_key!, "draft.pass_idempotency_key");
+    const trigger = rec.trigger!;
+    if (trigger !== "nightly" && trigger !== "mid-day" &&
+      trigger !== "context-saturation" && trigger !== "weekly" &&
+      trigger !== "monthly" && trigger !== "cross-repository" &&
+      trigger !== "late-sync-amendment") {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "draft.trigger",
+        "draft trigger must be a dreaming pass trigger");
+    }
+    const watch_signature = parseWatchSignature(rec.watch_signature!,
+      "draft.watch_signature");
+    const drafter_receipt = parseDrafterReceipt(rec.drafter_receipt!,
+      "draft.drafter_receipt");
+    const draft_digest = parseDigest(rec.draft_digest!,
+      "draft.draft_digest");
+    const drafter = drafter_receipt.model_family;
+    if (Object.hasOwn(rec, "drafter_model_family")) {
+      const stated = parseFamily(rec.drafter_model_family!,
+        "draft.drafter_model_family");
+      if (stated !== drafter) {
+        refuseDreaming("DREAMING_INVALID_SCHEMA",
+          "draft.drafter_model_family",
+          "drafter family must match the drafter receipt",
+          "drafter_family_incoherent");
+      }
     }
     const rawCites = rec.citations!;
     if (!Array.isArray(rawCites) || rawCites.length < 1 ||
@@ -1061,36 +1096,13 @@ export function validateShadowLessonDraftV1(input: unknown)
         "draft needs >= 2 distinct citations or one owner correction",
         "citation_floor_unmet");
     }
-    // Full §2.2 keys: accepted and validated when present; the lot
-    // requires the subset above, downstream lots bind the rest.
-    if (Object.hasOwn(rec, "pass_idempotency_key")) {
-      parseNonBlankId(rec.pass_idempotency_key!,
-        "draft.pass_idempotency_key");
-    }
-    if (Object.hasOwn(rec, "trigger")) {
-      const trigger = rec.trigger!;
-      if (trigger !== "nightly" && trigger !== "mid-day" &&
-        trigger !== "context-saturation" && trigger !== "weekly" &&
-        trigger !== "monthly" && trigger !== "cross-repository" &&
-        trigger !== "late-sync-amendment") {
-        refuseDreaming("DREAMING_INVALID_SCHEMA", "draft.trigger",
-          "draft trigger must be a dreaming pass trigger");
-      }
-    }
-    if (Object.hasOwn(rec, "watch_signature")) {
-      parseWatchSignature(rec.watch_signature!,
-        "draft.watch_signature");
-    }
-    if (Object.hasOwn(rec, "drafter_receipt")) {
-      parseDrafterReceipt(rec.drafter_receipt!,
-        "draft.drafter_receipt");
-    }
-    if (Object.hasOwn(rec, "draft_digest")) {
-      parseDigest(rec.draft_digest!, "draft.draft_digest");
-    }
-    return Object.freeze({ draft_id, target_domain,
+    return Object.freeze({ draft_id,
+      pass_idempotency_key: pass_idempotency_key as IdempotencyKey,
+      trigger: trigger as DreamingPassExecutionTriggerKindV1,
+      target_domain,
       verification_status: status as ShadowDraftVerificationStatusV1,
-      statement, drafter_model_family: drafter, citations,
+      statement, citations, watch_signature, drafter_receipt,
+      draft_digest, drafter_model_family: drafter,
     }) as AdmittedShadowDraftV1;
   });
 }
