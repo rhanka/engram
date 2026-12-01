@@ -444,3 +444,133 @@ function disclosureBrandsAreRequired(
   evaluateAdmittedDisclosure(rawRequest);
 }
 void disclosureBrandsAreRequired;
+
+export const DEFAULT_EXTERNAL_MAX_EXTRACT_BYTES = 4_096;
+const MAX_EXTERNAL_EXTRACT_CEILING = 65_536;
+
+export interface SessionPiiArmorResultV1 {
+  readonly verdict: "allow" | "withheld";
+  readonly text?: string;
+  readonly stamp?: PiiArmorStampV1;
+  readonly redactionReceipt?: PiiArmorRedactionReceiptV1;
+  readonly sourceScopeRef?: string;
+  readonly targetScopeRef?: string;
+  readonly authorizationReceiptDigest?: Sha256Digest;
+  readonly payloadDigest?: Sha256Digest;
+  readonly reason?: string;
+}
+
+export type SessionPiiArmorCallbackV1 = (input: {
+  readonly ref: string;
+  readonly text: string;
+  readonly digest: Sha256Digest;
+  readonly slice: SessionContextSliceV1;
+  readonly maxExtractBytes: number;
+  readonly binding: SessionContextBindingV1;
+  readonly denyList: ConfidentialityDenyListV1;
+}) => Promise<Result<SessionPiiArmorResultV1>> | Result<SessionPiiArmorResultV1>;
+
+interface SessionExternalScreeningBaseV1 {
+  readonly denyList: ConfidentialityDenyListV1;
+  readonly termSalt?: string;
+  readonly maxExtractBytes?: number;
+}
+
+export type SessionExternalScreeningConfigV1 =
+  | (SessionExternalScreeningBaseV1 & {
+      readonly expectedPolicy?: PiiArmorExpectedPolicyV1;
+      readonly armorText?: undefined;
+    })
+  | (SessionExternalScreeningBaseV1 & {
+      readonly expectedPolicy: PiiArmorExpectedPolicyV1;
+      readonly armorText: SessionPiiArmorCallbackV1;
+    });
+
+export interface SessionExternalTextScreenInputV1 {
+  readonly ref: string;
+  readonly text: string;
+  readonly digest: Sha256Digest;
+  readonly slice: SessionContextSliceV1;
+  readonly binding: SessionContextBindingV1;
+  readonly screening?: SessionExternalScreeningConfigV1;
+}
+
+export type SessionExternalTextScreenOutcomeV1 =
+  | {
+      readonly disclosure: "text";
+      readonly text: string;
+      readonly piiArmorStamp?: PiiArmorStampV1;
+    }
+  | {
+      readonly disclosure: "reference";
+      readonly withheldReason:
+        | "screening_unavailable"
+        | "withheld_d7"
+        | "withheld_pii_armor"
+        | "extract_over_limit";
+      readonly matchedRules: readonly string[];
+    };
+
+export type AdmittedExternalScreeningConfig = AdmittedDisclosureValue<
+  "screening-config",
+  {
+    readonly denyList: ConfidentialityDenyListV1;
+    readonly termSalt?: string;
+    readonly maxExtractBytes: number;
+    readonly expectedPolicy?: PiiArmorExpectedPolicyV1;
+    readonly armorText?: SessionPiiArmorCallbackV1;
+  }
+>;
+
+const SCREENING_CONFIG_KEYS: ReadonlySet<string> = new Set([
+  "denyList",
+  "termSalt",
+  "maxExtractBytes",
+  "expectedPolicy",
+  "armorText",
+]);
+const SCREENING_APART_KEYS: ReadonlySet<string> = new Set(["armorText"]);
+const EXPECTED_POLICY_KEYS: ReadonlySet<string> = new Set([
+  "policyVersion",
+  "d7BlacklistVersion",
+  "d7BlacklistDigest",
+]);
+const DENY_LIST_KEYS: ReadonlySet<string> = new Set([
+  "version",
+  "digestSha256",
+  "saltedTermHashes",
+  "deterministicPatterns",
+  "piiCategoryRules",
+]);
+
+function snapshotDenyListOnce(raw: unknown, label: string): unknown {
+  const { fields } = readClosedObjectOnce(raw, label, DENY_LIST_KEYS);
+  const readStrings = (value: unknown, field: string): readonly string[] => {
+    const items = readDenseArrayOnce(value, field);
+    const out: string[] = [];
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index];
+      if (typeof item !== "string") {
+        throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${field}[${index}] must be a string.`);
+      }
+      out.push(item);
+    }
+    return out;
+  };
+  if (typeof fields.version !== "string") {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${label}.version must be a string.`);
+  }
+  if (typeof fields.digestSha256 !== "string") {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${label}.digestSha256 must be a string.`);
+  }
+  return {
+    version: fields.version,
+    digestSha256: fields.digestSha256,
+    saltedTermHashes: readStrings(fields.saltedTermHashes, `${label}.saltedTermHashes`),
+    deterministicPatterns: readStrings(
+      fields.deterministicPatterns,
+      `${label}.deterministicPatterns`,
+    ),
+    piiCategoryRules: readStrings(fields.piiCategoryRules, `${label}.piiCategoryRules`),
+  };
+}
