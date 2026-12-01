@@ -620,12 +620,143 @@ async function applyExternalDeliveryScreening(input: ScreenedPackInput): Promise
         screenedLocal += 1;
         continue;
       }
+      const outcome = await screenAdmittedItemForExternalReader({
+        ref: item.ref,
+        text: origText,
+        digest: item.digest,
+        slice,
+        binding,
+        screening,
+      });
+      if (outcome.disclosure === "text") {
+        const newLine = formatDeliveryLine(item, outcome.text);
+        const origLineBytes = Buffer.byteLength(formatDeliveryLine(item, origText), "utf8");
+        const newLineBytes = Buffer.byteLength(newLine, "utf8");
+        const globalIndex = updatedItems.length;
+        updatedItems.push(item);
+        lines.push(newLine);
+        rawTexts.set(item.ref, outcome.text);
+        sliceHasScreened = true;
+        if (newLineBytes > origLineBytes) {
+          expanded.push({
+            slice,
+            local: screenedLocal,
+            globalIndex,
+            item,
+            newLineBytes,
+            newLineTokens: tokensForText(newLine),
+          });
+        }
+        screenedLocal += 1;
+      } else {
+        const downgraded: SessionContextItemRefV1 = { ...item, disclosure: "reference" };
+        updatedItems.push(downgraded);
+        lines.push(formatDeliveryLine(downgraded, ""));
+        rawTexts.set(item.ref, "");
+        sliceHasScreened = true;
+        screenedLocal += 1;
+      }
     }
     if (sliceHasScreened) {
       readySlices.push(slice);
       sliceLines.set(slice, lines);
     }
   }
+  const payloadOf = (slice: SessionContextSliceV1): string => sliceLines.get(slice)!.join("\n");
+  const totalBytes = (): number =>
+    readySlices.reduce((sum, slice) => sum + Buffer.byteLength(payloadOf(slice), "utf8"), 0);
+  const totalTokens = (): number =>
+    readySlices.reduce((sum, slice) => sum + tokensForText(payloadOf(slice)), 0);
+  let byteLength = totalBytes();
+  const overCeiling = (): boolean =>
+    countTokens === undefined ? byteLength > ceilingBytes : totalTokens() > effectiveMaxTokens;
+  if (overCeiling() && expanded.length > 0) {
+    expanded.sort((a, b) => b.globalIndex - a.globalIndex);
+    for (const candidate of expanded) {
+      if (!overCeiling()) break;
+      const downgraded: SessionContextItemRefV1 = { ...candidate.item, disclosure: "reference" };
+      const refLine = formatDeliveryLine(downgraded, "");
+      const saves =
+        countTokens === undefined
+          ? Buffer.byteLength(refLine, "utf8") < candidate.newLineBytes
+          : tokensForText(refLine) < (candidate.newLineTokens ?? tokensForText(refLine));
+      if (saves) {
+        updatedItems[candidate.globalIndex] = downgraded;
+        sliceLines.get(candidate.slice)![candidate.local] = refLine;
+        rawTexts.set(candidate.item.ref, "");
+        byteLength = totalBytes();
+      }
+    }
+  }
+  const nowItems: SessionContextItemRefV1[] = [];
+  const rawTextByRef = new Map<string, string>();
+  const tierByRef = new Map<string, 1 | 2 | 3 | 5 | 6>();
+  const heldRefs = new Set<string>();
+  const withdrawnEntries: {
+    readonly ref: string;
+    readonly text: string;
+    readonly digest: Sha256Digest;
+    readonly slice: SessionContextSliceV1;
+  }[] = [];
+  for (const item of updatedItems) {
+    if (item.change === "withdrawn") {
+      heldRefs.add(item.ref);
+      withdrawnEntries.push({ ref: item.ref, text: "", digest: item.digest, slice: item.slice });
+      continue;
+    }
+    nowItems.push(item);
+    if (tier1Set.has(item.ref)) {
+      tierByRef.set(item.ref, 1);
+    } else if (item.ref.startsWith("decision:")) {
+      tierByRef.set(item.ref, 2);
+    } else {
+      tierByRef.set(item.ref, 3);
+    }
+    if (item.disclosure === "text") {
+      rawTextByRef.set(item.ref, rawTexts.get(item.ref) ?? "");
+    } else {
+      rawTextByRef.set(item.ref, "");
+    }
+  }
+  const totalDec = genuineDecN + unattestedDec;
+  const totalOm = genuineOmN + unattestedOm;
+  if (totalDec > 0) {
+    const ref = `pointer:decisions:${totalDec}`;
+    const body = canonicalDecisionPointerText(totalDec);
+    const pointerItem: SessionContextItemRefV1 = {
+      ref,
+      digest: sha256Text(body),
+      slice: "memory",
+      change: "added",
+      disclosure: "text",
+      authoredBy: "code",
+      sourceEventRecordIds: [],
+    };
+    if (!tierByRef.has(ref)) {
+      nowItems.push(pointerItem);
+      tierByRef.set(ref, 6);
+      rawTextByRef.set(ref, "");
+    }
+  }
+  if (totalOm > 0) {
+    const ref = `pointer:omitted:${totalOm}`;
+    const body = canonicalOmittedPointerText(totalOm);
+    const pointerItem: SessionContextItemRefV1 = {
+      ref,
+      digest: sha256Text(body),
+      slice: "memory",
+      change: "added",
+      disclosure: "text",
+      authoredBy: "code",
+      sourceEventRecordIds: [],
+    };
+    if (!tierByRef.has(ref)) {
+      nowItems.push(pointerItem);
+      tierByRef.set(ref, 6);
+      rawTextByRef.set(ref, "");
+    }
+  }
+    // __SJ2C_TAIL2__
   return undefined;
 }
 
