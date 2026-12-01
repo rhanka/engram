@@ -285,16 +285,23 @@ export {
 } from "./dreaming-triggers.js";
 export {
   CANONICAL_MODEL_FAMILIES_V1,
+  SHADOW_GATE_STATES_V1,
   SHADOW_MIN_CANARIES,
   SHADOW_MIN_RESOLVED,
   SHADOW_MIN_VERIFIED_PASS,
   SHADOW_MIN_WINDOWS,
+  SHADOW_NEUTRAL_DOMAINS_V1,
   SHADOW_WILSON_THRESHOLD,
   SHADOW_WILSON_Z_95,
   computeWilsonLcb95V1,
+  isProspectiveConfirmationCountedV1,
   verifyShadowVerifierPairingV1,
+  type AdmittedProspectiveV1,
   type AdmittedShadowPairingV1,
   type AdmittedWilsonV1,
   type CanonicalModelFamilyIdV1,
   type ShadowAdmitted,
+  type ShadowGateStateV1,
+  type ShadowLessonTargetDomainV1,
+  type ShadowNeutralDomainV1,
 } from "./dreaming-shadow.js";

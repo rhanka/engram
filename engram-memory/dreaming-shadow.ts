@@ -103,9 +103,22 @@ export function verifyShadowVerifierPairingV1(input: unknown)
   });
 }
 
+export const SHADOW_NEUTRAL_DOMAINS_V1 = ["engram-permanent-lesson",
+  "track-typed-proposal", "track-template-request",
+  "spec-amendment-draft"] as const;
+export type ShadowNeutralDomainV1 =
+  (typeof SHADOW_NEUTRAL_DOMAINS_V1)[number];
+export type ShadowLessonTargetDomainV1 = string;
+export const SHADOW_GATE_STATES_V1 = ["shadow_below_threshold",
+  "threshold_met_eligible", "shadow_circuit_broken"] as const;
+export type ShadowGateStateV1 = (typeof SHADOW_GATE_STATES_V1)[number];
+
 export type AdmittedWilsonV1 = ShadowAdmitted<"wilson", {
   readonly confirmed: number; readonly resolved: number;
   readonly lcb_0_95: number; readonly meets_threshold: boolean;
+}>;
+export type AdmittedProspectiveV1 = ShadowAdmitted<"prospective", {
+  readonly counts_toward_confirmed: boolean;
 }>;
 
 const WILSON_KEYS = new Set(["confirmed", "resolved"]);
@@ -142,6 +155,51 @@ export function computeWilsonLcb95V1(input: unknown)
   });
 }
 
+const PROSPECTIVE_KEYS = new Set(["confirmation_kind",
+  "error_observed_on_cited_path", "fix_concordance_verified",
+  "verifier_score_0_to_100"]);
+const PROSPECTIVE_REQUIRED = [...PROSPECTIVE_KEYS];
+
+function parseBool(value: PlainDreamingValue, path: string): boolean {
+  if (typeof value !== "boolean") {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path,
+      `${path} must be a boolean`);
+  }
+  return value;
+}
+
+export function isProspectiveConfirmationCountedV1(input: unknown)
+  : DreamingResultV1<AdmittedProspectiveV1> {
+  return enterDreaming("prospective", () => {
+    const rec = readRootRecordOnce(input, "prospective");
+    assertClosedKeys(rec, "prospective", PROSPECTIVE_KEYS,
+      PROSPECTIVE_REQUIRED);
+    const kind = rec.confirmation_kind!;
+    if (kind !== "owner_or_pr_or_track" && kind !== "error_fix") {
+      refuseDreaming("DREAMING_INVALID_SCHEMA",
+        "prospective.confirmation_kind",
+        "must be a confirmation kind");
+    }
+    const observed = parseBool(rec.error_observed_on_cited_path!,
+      "prospective.error_observed_on_cited_path");
+    const concord = parseBool(rec.fix_concordance_verified!,
+      "prospective.fix_concordance_verified");
+    const score = parseIntInRange(rec.verifier_score_0_to_100!,
+      "prospective.verifier_score_0_to_100", 0, 100);
+    const tier2ok = concord === true && score >= 80;
+    if (kind === "owner_or_pr_or_track" && tier2ok === true) {
+      return Object.freeze({ counts_toward_confirmed: true as const,
+      }) as AdmittedProspectiveV1;
+    }
+    if (kind === "error_fix" && observed === true && tier2ok === true) {
+      return Object.freeze({ counts_toward_confirmed: true as const,
+      }) as AdmittedProspectiveV1;
+    }
+    return Object.freeze({ counts_toward_confirmed: false as const,
+    }) as AdmittedProspectiveV1;
+  });
+}
+
 /** Proof that the pairing and wilson brands cannot be forged. */
 function pairingBrandIsRequired(): void {
   // @ts-expect-error unbranded pairing cannot be forged structurally
@@ -151,5 +209,7 @@ function pairingBrandIsRequired(): void {
   // @ts-expect-error unbranded wilson cannot be forged structurally
   const w: AdmittedWilsonV1 = { confirmed: 24, resolved: 24,
     lcb_0_95: 0.8617, meets_threshold: true };
-  void [p, w, pairingBrandIsRequired];
+  // @ts-expect-error unbranded prospective cannot be forged
+  const q: AdmittedProspectiveV1 = { counts_toward_confirmed: true };
+  void [p, w, q, pairingBrandIsRequired];
 }
