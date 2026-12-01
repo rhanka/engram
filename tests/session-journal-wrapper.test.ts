@@ -1802,6 +1802,130 @@ describe("tests/session-journal-wrapper.test.ts", () => {
         ),
       );
 
+      // (2d) Throwing getters on rawOutcome.ok, value, stamp, and redactionReceipt never throw.
+      let getterHits = 0;
+      const throwingGetter = (key: string) =>
+        Object.defineProperty({}, key, {
+          enumerable: true,
+          get() {
+            getterHits += 1;
+            throw new Error(`getter boom on ${key}`);
+          },
+        });
+      const validBundle = mintArmorBundle({
+        text: "safe summary",
+        sourceRecordDigest: srcDigest,
+        authorizationReceiptDigest: POLICY_DIGEST,
+        denyList: denyV1,
+      });
+      const hostileReturns: readonly unknown[] = [
+        throwingGetter("ok"),
+        Object.defineProperty({ ok: true }, "value", {
+          enumerable: true,
+          get() {
+            getterHits += 1;
+            throw new Error("getter boom on value");
+          },
+        }),
+        {
+          ok: true,
+          value: {
+            verdict: "allow",
+            text: "safe summary",
+            ...validBundle,
+            stamp: throwingGetter("policyVersion"),
+          },
+        },
+        {
+          ok: true,
+          value: {
+            verdict: "allow",
+            text: "safe summary",
+            ...validBundle,
+            redactionReceipt: throwingGetter("sourceRecordDigest"),
+          },
+        },
+        { ok: true, value: { verdict: "allow", text: "safe summary", ...validBundle, sourceScopeRef: 123 } },
+        { ok: true, value: { verdict: "withheld" }, error: "unexpected" },
+      ];
+      for (const ret of hostileReturns) {
+        expect(
+          await screenDisclosedTextForExternalReader({
+            ref: "rec_getter",
+            text: srcText,
+            digest: srcDigest,
+            slice: "memory",
+            binding: extAuthB,
+            screening: {
+              denyList: denyV1,
+              expectedPolicy: expectedV1,
+              armorText: () => ret as never,
+            },
+          }),
+        ).toEqual({
+          ok: true,
+          value: {
+            disclosure: "reference",
+            withheldReason: "withheld_pii_armor",
+            matchedRules: ["pii-armor:invalid-result"],
+          },
+        });
+      }
+      expect(getterHits).toBe(0);
+
+      // (2e) Invalid withheld reasons (high/low surrogate, control char, NFD, >256 UTF-8 B) sanitize.
+      const badReasons = [
+        "bad\uD800reason",
+        "bad\uDC00reason",
+        "bad\nreason",
+        "cafe\u0301",
+        "é".repeat(129),
+      ];
+      for (const reason of badReasons) {
+        expect(
+          await screenDisclosedTextForExternalReader({
+            ref: "rec_bad_reason",
+            text: srcText,
+            digest: srcDigest,
+            slice: "memory",
+            binding: extAuthB,
+            screening: {
+              denyList: denyV1,
+              expectedPolicy: expectedV1,
+              armorText: () => ({ ok: true, value: { verdict: "withheld", reason } }),
+            },
+          }),
+        ).toEqual({
+          ok: true,
+          value: {
+            disclosure: "reference",
+            withheldReason: "withheld_pii_armor",
+            matchedRules: ["pii-armor:withheld"],
+          },
+        });
+      }
+      const exact256Reason = "é".repeat(128);
+      expect(
+        await screenDisclosedTextForExternalReader({
+          ref: "rec_ok_reason_256",
+          text: srcText,
+          digest: srcDigest,
+          slice: "memory",
+          binding: extAuthB,
+          screening: {
+            denyList: denyV1,
+            expectedPolicy: expectedV1,
+            armorText: () => ({ ok: true, value: { verdict: "withheld", reason: exact256Reason } }),
+          },
+        }),
+      ).toEqual({
+        ok: true,
+        value: {
+          disclosure: "reference",
+          withheldReason: "withheld_pii_armor",
+          matchedRules: [exact256Reason],
+        },
+      });
     },
   );
 
