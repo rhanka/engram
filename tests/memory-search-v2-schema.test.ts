@@ -720,6 +720,105 @@ describe("tests/memory-search-v2-schema.test.ts", () => {
     expect(validateSessionContextVerdictWireV1(longReason).ok).toBe(false);
   });
 
+  it("B1: the wire snapshot refuses __proto__, symbol keys, accessors and non-dense arrays", () => {
+    const base = { query: "retry policy and backoff", purpose_ref: "memory.recall.contextual/v1" };
+    const hostileTop = JSON.parse(
+      '{"query":"retry policy and backoff","purpose_ref":"memory.recall.contextual/v1","__proto__":{"x":1}}',
+    );
+    const topRes = validateSearchInputV2(hostileTop);
+    expect(topRes.ok).toBe(false);
+    if (!topRes.ok) expect(topRes.code).toBe("INVALID_SCHEMA");
+    expect("x" in {}).toBe(false);
+    const hostileMatch = JSON.parse(
+      '{"op":"keep","by":"agent","source_event_record_ids":["ev_0001"],'
+      + '"based_on_version":3,"match":{"kind":"text","text":"retry","__proto__":{"x":1}}}',
+    );
+    expect(validateSessionContextAmendmentWireV1(hostileMatch).ok).toBe(false);
+    const hostileHistory = JSON.parse(
+      `{"event_record_id":"ev_1","digest":"${DIGEST}","locator":"s:1",`
+      + `"line_start":0,"line_end":0,"disclosure":"text","text":"t","__proto__":{"x":1}}`,
+    );
+    expect(validateSessionHistoryMatchWireV1(hostileHistory).ok).toBe(false);
+    const fullQueryJson = JSON.stringify(makeFullQuery()).replace(
+      `"selector_id":"${SCS_C}"`,
+      `"__proto__":{"x":1},"selector_id":"${SCS_C}"`,
+    );
+    expect(validateSessionContextQueryWireV1(JSON.parse(fullQueryJson)).ok).toBe(false);
+    const symInput = { ...base, [Symbol("sj5a")]: 1 };
+    expect(validateSearchInputV2(symInput).ok).toBe(false);
+    let reads = 0;
+    const sneaky: Record<string, unknown> = { ...base };
+    Object.defineProperty(sneaky, "limit", {
+      get() { reads += 1; return 10; },
+      enumerable: true,
+      configurable: true,
+    });
+    expect(validateSearchInputV2(sneaky).ok).toBe(false);
+    expect(reads).toBe(0);
+    const keepBase = {
+      op: "keep",
+      by: "agent",
+      source_event_record_ids: ["ev_0001"],
+      based_on_version: 3,
+      match: { kind: "text", text: "retry" },
+    };
+    const extraKeySources: Record<string, unknown> = { 0: "ev_0001", extra: "ev_0002" };
+    expect(
+      validateSessionContextAmendmentWireV1({ ...keepBase, source_event_record_ids: extraKeySources }).ok,
+    ).toBe(false);
+    const sparseSources = ["ev_0001"];
+    sparseSources.length = 2;
+    expect(
+      validateSessionContextAmendmentWireV1({ ...keepBase, source_event_record_ids: sparseSources }).ok,
+    ).toBe(false);
+  });
+
+  it("B2: selector text and ref match the gate ceilings", () => {
+    const keepFor = (text: string) => ({
+      op: "keep",
+      by: "agent",
+      source_event_record_ids: ["ev_0001"],
+      based_on_version: 3,
+      match: { kind: "text", text },
+    });
+    expect(validateSessionContextAmendmentWireV1(keepFor("x".repeat(8192))).ok).toBe(true);
+    expect(validateSessionContextAmendmentWireV1(keepFor("x".repeat(8193))).ok).toBe(false);
+    expect(validateSessionContextAmendmentWireV1(keepFor("x".repeat(9000))).ok).toBe(false);
+    expect(validateSessionContextAmendmentWireV1(keepFor("x".repeat(65536))).ok).toBe(false);
+    const keepRefFor = (ref: string) => ({ ...keepFor("retry"), match: { kind: "ref", ref } });
+    expect(validateSessionContextAmendmentWireV1(keepRefFor("r".repeat(4096))).ok).toBe(true);
+    expect(validateSessionContextAmendmentWireV1(keepRefFor("r".repeat(4097))).ok).toBe(false);
+    expect(validateSessionContextAmendmentWireV1(keepRefFor("r".repeat(513))).ok).toBe(true);
+    const full = makeFullQuery();
+    const longTextSel = {
+      selector_id: SCS_A,
+      match: { kind: "text", text: "x".repeat(8193) },
+      by: "agent",
+      source_event_record_ids: [],
+    };
+    expect(validateSessionContextQueryWireV1({ ...full, selectors: [longTextSel] }).ok).toBe(false);
+    const longRefSel = {
+      selector_id: SCS_A,
+      match: { kind: "ref", ref: "r".repeat(4097) },
+      by: "agent",
+      source_event_record_ids: [],
+    };
+    expect(validateSessionContextQueryWireV1({ ...full, selectors: [longRefSel] }).ok).toBe(false);
+    const historyFor = (text: string) => ({
+      event_record_id: "ev_1",
+      digest: DIGEST,
+      locator: "session-db:1",
+      line_start: 0,
+      line_end: 0,
+      disclosure: "text",
+      text,
+    });
+    expect(validateSessionHistoryMatchWireV1(historyFor("x".repeat(65536))).ok).toBe(true);
+    expect(validateSessionHistoryMatchWireV1(historyFor("x".repeat(65537))).ok).toBe(false);
+    expect(validateSessionContextAmendmentWireV1(keepFor("e\u0301")).ok).toBe(false);
+    expect(validateSessionContextAmendmentWireV1(keepFor("\u00e9")).ok).toBe(true);
+  });
+
   it("guards: no clock, randomness or process IO in the v2 path", () => {
     const sources = [
       "../src/session-front-contracts.ts",
