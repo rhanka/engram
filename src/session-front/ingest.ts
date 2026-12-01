@@ -1,6 +1,7 @@
 import {
   validateRawSessionEventEnvelope,
   validateSessionExtractionProposalBatch,
+  type EngramSessionIngestFrontPort,
   type ExtractedCandidateItem,
   type RawSessionEventEnvelope,
   type RawSessionEventReceipt,
@@ -8,7 +9,10 @@ import {
   type SessionExtractionProposalBatch,
   type SessionExtractionReceipt,
 } from "../session-front-contracts.js";
-import type { SessionContextEngineKeyV1, SessionContextEngineV1 } from "../session-context/engine.js";
+import type {
+  SessionContextEngineKeyV1,
+  SessionContextEngineV1,
+} from "../session-context/engine.js";
 import {
   createSessionFrontEngineV1,
   type SessionFrontCandidateV1,
@@ -42,6 +46,8 @@ export interface EngramSessionIngestFrontOptionsV1 {
     | Partial<SessionContextPolicyV1>
     | ((scope: SessionFrontScopeV1) => Promise<Partial<SessionContextPolicyV1> | undefined> | Partial<SessionContextPolicyV1> | undefined);
   readonly contextEngine?: SessionContextEngineV1;
+  readonly maxTokensOverride?: number;
+  readonly countTokens?: (text: string) => number;
 }
 
 const KNOWN_SLICES = ["track", "git", "architecture", "rules", "memory"] as const;
@@ -163,11 +169,13 @@ async function checkJournalEnabled(
   options: EngramSessionIngestFrontOptionsV1,
   scope: SessionFrontScopeV1,
   hasRequest: boolean,
-): Promise<Result<never> | undefined> {
+): Promise<Result<{ readonly viewMaxTokens?: number }>> {
   const unavailable = (): Result<never> =>
     fail("CAPABILITY_UNAVAILABLE", "Session journal is not enabled for this workspace.");
   if (options.journalPolicy === undefined) {
-    return options.contextEngine !== undefined || hasRequest ? unavailable() : undefined;
+    return options.contextEngine !== undefined || hasRequest
+      ? unavailable()
+      : { ok: true, value: {} };
   }
   try {
     const policy =
@@ -181,7 +189,10 @@ async function checkJournalEnabled(
       policy.journalEnabled === true &&
       (!hasRequest || options.contextEngine !== undefined)
     ) {
-      return undefined;
+      const vmt = policy.viewMaxTokens;
+      const viewMaxTokens =
+        typeof vmt === "number" && Number.isSafeInteger(vmt) && vmt >= 1 ? vmt : undefined;
+      return { ok: true, value: viewMaxTokens === undefined ? {} : { viewMaxTokens } };
     }
     return unavailable();
   } catch {
@@ -189,14 +200,70 @@ async function checkJournalEnabled(
   }
 }
 
+const FACTS_SLOT_KEY = "__engram_sj2c_facts_v1__";
+
+interface IngestFactsSlotV1 {
+  readonly eventRecordId: string;
+  readonly sessionPseudoId: string;
+  readonly store: SessionFrontStoreV1;
+  readonly contextEngine?: SessionContextEngineV1;
+  readonly viewMaxTokens?: number;
+  readonly maxTokensOverride?: number;
+  readonly countTokens?: (text: string) => number;
+}
+
+function factsSlotMap(): Map<string, unknown> | undefined {
+  try {
+    const g = globalThis as unknown as Record<string, unknown>;
+    const existing = g[FACTS_SLOT_KEY];
+    if (existing instanceof Map) return existing as Map<string, unknown>;
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function factsSlotKey(tenantId: string, workspaceId: string, idempotencyKey: string): string {
+  return JSON.stringify([tenantId, workspaceId, idempotencyKey]);
+}
+
 /**
  * Product adapter implementing `EngramSessionIngestFrontPort` over the neutral
  * L0 engine. The store travels through the injected port; this module keeps no
  * native, database, or model-SDK import.
  */
-export function createEngramSessionIngestFront(options: EngramSessionIngestFrontOptionsV1) {
+export function createEngramSessionIngestFront(
+  options: EngramSessionIngestFrontOptionsV1,
+): EngramSessionIngestFrontPort {
   const engine = createSessionFrontEngineV1(options.store);
-  return {
+  const fillFactsSlot = (
+    body: RawSessionEventEnvelope,
+    eventRecordId: string,
+    viewMaxTokens: number | undefined,
+  ): void => {
+    try {
+      const map = factsSlotMap();
+      if (map === undefined) return;
+      const slotKey = factsSlotKey(body.tenantId, body.workspaceId, body.idempotencyKey);
+      if (!map.has(slotKey)) return;
+      const facts: IngestFactsSlotV1 = {
+        eventRecordId,
+        sessionPseudoId: body.sessionPseudoId,
+        store: options.store,
+        ...(options.contextEngine === undefined ? {} : { contextEngine: options.contextEngine }),
+        ...(viewMaxTokens === undefined ? {} : { viewMaxTokens }),
+        ...(options.maxTokensOverride === undefined
+          ? {}
+          : { maxTokensOverride: options.maxTokensOverride }),
+        ...(options.countTokens === undefined ? {} : { countTokens: options.countTokens }),
+      };
+      map.set(slotKey, facts);
+    } catch {
+      return;
+    }
+  };
+  const port: EngramSessionIngestFrontPort = {
+    version: 1 as const,
     async recordSessionEvent(envelope: RawSessionEventEnvelope): Promise<Result<RawSessionEventReceipt>> {
       try {
         const valid = validateRawSessionEventEnvelope(envelope);
@@ -206,12 +273,13 @@ export function createEngramSessionIngestFront(options: EngramSessionIngestFront
         const identity = await checkIdentity(options.authorize, valid.value);
         if (identity) return identity;
         const body = valid.value;
-        const disabled = await checkJournalEnabled(
+        const policyCheck = await checkJournalEnabled(
           options,
           { tenantId: body.tenantId, workspaceId: body.workspaceId },
           body.contextRequest !== undefined,
         );
-        if (disabled) return disabled;
+        if (!policyCheck.ok) return policyCheck;
+        const viewMaxTokens = policyCheck.value.viewMaxTokens;
         const slices = await resolveDelivery(options.getReadySlices);
         if (!slices.ok) return slices;
         const key = options.contextEngine ? envelopeKey(body) : undefined;
@@ -263,6 +331,7 @@ export function createEngramSessionIngestFront(options: EngramSessionIngestFront
               })
             : undefined;
         if (delivered && !delivered.ok) return delivered;
+        fillFactsSlot(body, receipt.eventRecordId, viewMaxTokens);
         const readySlices = delivered
           ? delivered.value.readySlices
           : options.contextEngine
@@ -274,7 +343,7 @@ export function createEngramSessionIngestFront(options: EngramSessionIngestFront
             ? undefined
             : slices.value.readySlicePayloads;
         return {
-          ok: true,
+          ok: true as const,
           value: {
             status: receipt.status,
             eventRecordId: receipt.eventRecordId,
@@ -307,8 +376,12 @@ export function createEngramSessionIngestFront(options: EngramSessionIngestFront
         const identity = await checkIdentity(options.authorize, valid.value);
         if (identity) return identity;
         const body = valid.value;
-        const disabled = await checkJournalEnabled(options, { tenantId: body.tenantId, workspaceId: body.workspaceId }, false);
-        if (disabled) return disabled;
+        const policyCheck = await checkJournalEnabled(
+          options,
+          { tenantId: body.tenantId, workspaceId: body.workspaceId },
+          false,
+        );
+        if (!policyCheck.ok) return policyCheck;
         const input: SessionFrontExtractionInputV1<SessionFrontCandidateV1> = {
           scope: { tenantId: body.tenantId, workspaceId: body.workspaceId },
           idempotencyKey: body.idempotencyKey,
@@ -375,4 +448,5 @@ export function createEngramSessionIngestFront(options: EngramSessionIngestFront
       }
     },
   };
+  return port;
 }
