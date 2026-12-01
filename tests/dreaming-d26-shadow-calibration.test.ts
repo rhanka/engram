@@ -481,10 +481,34 @@ describe("d26 emission gate", () => {
     expect(res.ok).toBe(false);
     if (res.ok === false) {
       expect(res.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
-      expect([
-        "emission.gate",
-        "emission.gate_state",
-      ]).toContain(res.refusal.path);
+      expect(res.refusal.path).toBe("emission.gate_state");
+    }
+  });
+
+  it("a forged minimal gate is refused", () => {
+    const res = isShadowEmissionAllowedV1(freeze({ gate:
+      { tenant_id: "tenant-a", workspace_id: "workspace-a",
+        lineage: "lineage-a", target_domain: "engram-permanent-lesson",
+        drafter_model_family: "anthropic",
+        gate_state: "threshold_met_eligible" },
+      candidate_kind: "non_shadow" }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
+      expect(res.refusal.path).toBe("emission.gate.policy_profile_id");
+    }
+  });
+
+  it("a flipped below-threshold gate is refused", () => {
+    const res = isShadowEmissionAllowedV1(freeze({ gate:
+      { ...(belowGate() as Record<string, unknown>),
+        gate_state: "threshold_met_eligible" },
+      candidate_kind: "non_shadow" }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
+      expect(res.refusal.path).toBe("emission.gate.gate_state");
+      expect(res.refusal.reason).toBe("gate_incoherent");
     }
   });
 
@@ -998,7 +1022,52 @@ describe("d26 mutant pins", () => {
         clause1_sample_windows: true, clause2_lcb: true,
         clause3_canaries: true, clause4_discrimination: true,
         clause5_no_boundary: true, lcb_0_95: expect.closeTo(0.862, 3),
-        evaluated_at: "2026-11-14T09:00:00.000Z" });
+        evaluated_at: "2026-11-14T09:00:00.000Z",
+        prior_gate_state: "shadow_below_threshold" });
+    }
+  });
+
+  it("a retained gate stays eligible inside the hysteresis band", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      n_confirmed: 29, n_refuted: 1,
+      prior_gate_state: "threshold_met_eligible",
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.clause2_lcb).toBe(false);
+      expect(res.value.gate_state).toBe("threshold_met_eligible");
+      expect(res.value.prior_gate_state).toBe("threshold_met_eligible");
+    }
+  });
+
+  it("the same ledger stays below without a prior eligible gate", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      n_confirmed: 29, n_refuted: 1,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.gate_state).toBe("shadow_below_threshold");
+    }
+  });
+
+  it("a prior eligible gate still demotes below the retention floor", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      n_confirmed: 10, n_refuted: 10,
+      prior_gate_state: "threshold_met_eligible",
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.gate_state).toBe("shadow_below_threshold");
+    }
+  });
+
+  it("an invalid prior gate state is refused", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      prior_gate_state: "pending_committee",
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("gate.prior_gate_state");
     }
   });
 });
