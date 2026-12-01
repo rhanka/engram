@@ -42,6 +42,29 @@ import {
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PLATFORM_PACKAGE = "@sentropic/mcp-platform";
 const EXPECTED_PLATFORM_VERSION = "0.4.3";
+const TENANT_ID = "tenant-sj2c";
+const WORKSPACE_ID = "workspace-sj2c";
+const WORKTREE_ID = `wt:${"a".repeat(64)}`;
+const OTHER_WORKTREE_ID = `wt:${"c".repeat(64)}`;
+const SESSION_A = "sess_pseudo:aaaa000011112222";
+const SESSION_B = "sess_pseudo:bbbb000033334444";
+const ACTOR_A = "actor_pseudo:1111222233334444";
+const CLONE_ID = "clone:sj2c-local";
+const NOW = "2026-11-29T12:00:00.000Z";
+const DEADLINE = "2026-11-29T12:05:00.000Z";
+const PAST_DEADLINE = "2026-11-29T11:59:00.000Z";
+const MANDATE_DIGEST = `sha256:${"b".repeat(64)}` as Sha256Digest;
+const OTHER_DIGEST = `sha256:${"d".repeat(64)}` as Sha256Digest;
+const POLICY_DIGEST = `sha256:${"e".repeat(64)}` as Sha256Digest;
+const CREDENTIAL = "verified-sj2c-credential";
+
+function sha256(text: string): Sha256Digest {
+  return `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}` as Sha256Digest;
+}
+
+function captureError<C extends string>(code: C, message: string, retryable = false) {
+  return { ok: false as const, error: { operation: "capture" as const, code, message, retryable } };
+}
 
 function collectFiles(dir: string, exts: readonly string[]): string[] {
   const out: string[] = [];
@@ -54,6 +77,77 @@ function collectFiles(dir: string, exts: readonly string[]): string[] {
     }
   }
   return out;
+}
+
+interface ProxyStats {
+  ownKeys: number;
+  gets: number;
+}
+
+function makeSingleReadProxy<T>(
+  value: T,
+  statsMap = new Map<string, ProxyStats>(),
+  path = "$",
+): { readonly proxy: T; readonly stats: ReadonlyMap<string, ProxyStats> } {
+  if (value === null || typeof value !== "object") return { proxy: value, stats: statsMap };
+  const stats: ProxyStats = { ownKeys: 0, gets: 0 };
+  statsMap.set(path, stats);
+  const clone: Record<PropertyKey, unknown> | unknown[] = Array.isArray(value)
+    ? value.map((item, idx) => makeSingleReadProxy(item, statsMap, `${path}[${idx}]`).proxy)
+    : Object.fromEntries(
+        Object.entries(value as Record<string, unknown>).map(([k, v]) => [
+          k,
+          makeSingleReadProxy(v, statsMap, `${path}.${k}`).proxy,
+        ]),
+      );
+  const proxy = new Proxy(clone, {
+    ownKeys(target) {
+      stats.ownKeys += 1;
+      if (stats.ownKeys > 1) throw new Error(`ownKeys read twice at ${path}`);
+      return Reflect.ownKeys(target);
+    },
+    get(target, prop, receiver) {
+      stats.gets += 1;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  return { proxy: proxy as T, stats: statsMap };
+}
+
+function makeMandate(
+  role: "AGENTS" | "PRINCIPAL" | null = "AGENTS",
+  envelopeDigest: Sha256Digest = MANDATE_DIGEST,
+) {
+  return {
+    mandateId: `mandate-${role ?? "none"}`,
+    instance: "instance-sj2c",
+    role,
+    scope: "scope-sj2c",
+    rights: ["memory:context:assemble"],
+    envelopeDigest,
+    signatures: [{ by: "issuer-sj2c", alg: "ed25519", value: "sig-sj2c" }],
+  } as const;
+}
+
+function speechPayload(
+  sessionId: string,
+  ordinal: number,
+  boundedTurnText = "default-turn-text",
+): RawSessionEventPayload {
+  return {
+    kind: "speech_turn",
+    speakerRole: "owner",
+    hostId: "claude",
+    deliveryPath: "push-hook",
+    sessionCitation: {
+      sessionId,
+      entryId: `entry-${sessionId}-${ordinal}`,
+      ordinal,
+      contentDigest: sha256(`${sessionId}:${ordinal}`),
+    },
+    boundedTurnText,
+    triggerTurnSweep: true,
+  };
 }
 
 describe("tests/session-journal-wrapper.test.ts", () => {
