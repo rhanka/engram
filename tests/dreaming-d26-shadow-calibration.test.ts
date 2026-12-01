@@ -159,6 +159,7 @@ describe("d26 wilson threshold", () => {
       expect(res.value.resolved).toBe(20);
       expect(res.value.meets_threshold).toBe(false);
       expect(res.value.lcb_0_95 < 0.85).toBe(true);
+      expect(Math.round(res.value.lcb_0_95 * 10000) / 10000).toBe(0.8389);
     }
   });
 
@@ -168,6 +169,16 @@ describe("d26 wilson threshold", () => {
     if (res.ok === true) {
       expect(res.value.meets_threshold).toBe(true);
       expect(res.value.lcb_0_95 >= 0.85).toBe(true);
+      expect(Math.round(res.value.lcb_0_95 * 10000) / 10000).toBe(0.862);
+    }
+  });
+
+  it("34 of 35 reaches the threshold", () => {
+    const res = computeWilsonLcb95V1(freeze({ confirmed: 34, resolved: 35 }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.meets_threshold).toBe(true);
+      expect(Math.round(res.value.lcb_0_95 * 10000) / 10000).toBe(0.8547);
     }
   });
 });
@@ -209,6 +220,19 @@ describe("d26 prospective concordance", () => {
     expect(res.ok).toBe(true);
     if (res.ok === true) {
       expect(res.value.counts_toward_confirmed).toBe(true);
+    }
+  });
+
+  it("a tier-2 score of 79 never counts toward confirmed", () => {
+    const res = isProspectiveConfirmationCountedV1(freeze({
+      confirmation_kind: "error_fix",
+      error_observed_on_cited_path: true,
+      fix_concordance_verified: true,
+      verifier_score_0_to_100: 79,
+    }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.counts_toward_confirmed).toBe(false);
     }
   });
 });
@@ -312,6 +336,18 @@ describe("d26 calibration gate", () => {
     expect(res.ok).toBe(true);
     if (res.ok === true) {
       expect(res.value.meets_threshold).toBe(false);
+      expect(Math.round(res.value.lcb_0_95 * 10000) / 10000).toBe(0.8333);
+    }
+  });
+
+  it("a 0.96 pass rate leaves clause 4 false", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      n_drafts: 31, n_verified_pass: 30, n_confirmed: 24, n_refuted: 0,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.clause4_discrimination).toBe(false);
+      expect(res.value.gate_state).toBe("shadow_below_threshold");
     }
   });
 
