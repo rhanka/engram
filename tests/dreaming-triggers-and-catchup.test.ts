@@ -705,4 +705,91 @@ describe("dreaming triggers and catch-up", () => {
       "commit.live_scheduler_fencing_epoch",
     );
   });
+
+  it("idempotency keys, jitter and commit preconditions are deterministic and closed", () => {
+    const passBody = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_scope_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      trigger: "nightly",
+      canonical_window_id: "local-day:2026-11-14",
+      from_journal_cursor: "100",
+      through_journal_cursor: "120",
+      policy_digest: "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    });
+    const k1 = computeDreamingPassIdempotencyKeyV1(passBody);
+    const k2 = computeDreamingPassIdempotencyKeyV1(passBody);
+    expect(k1).toEqual(k2);
+    expect(k1.ok).toBe(true);
+    if (k1.ok === true) {
+      expect(k1.value.startsWith("idem:dream:v1:")).toBe(true);
+    }
+    const badFrom = freeze({ ...passBody, from_journal_cursor: "130", through_journal_cursor: "120" });
+    expectRefusal(
+      computeDreamingPassIdempotencyKeyV1(badFrom) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_CURSOR_REGRESSION",
+      "pass_key.from_journal_cursor",
+    );
+    const jitterIn = freeze({
+      tenant_id: "tenant-a",
+      workspace_scope_key: "workspace-a",
+      trigger: "weekly",
+      max_schedule_jitter_ms: 3600000,
+    });
+    const j1 = computeDreamingScheduleJitterMsV1(jitterIn);
+    const j2 = computeDreamingScheduleJitterMsV1(jitterIn);
+    expect(j1).toEqual(j2);
+    expect(j1.ok).toBe(true);
+    const trackBad = freeze({
+      plane: "embedded-local",
+      acquired_storage_fencing_epoch: 7,
+      live_storage_fencing_epoch: 7,
+      targets: [{ record_id: "r1", operation: "mutate", track_controlled: true }],
+      candidates: [],
+    });
+    expectRefusal(
+      evaluateDreamingCommitPreconditionV1(trackBad) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "TRACK_CONTROLLED_IMMUTABLE",
+      "commit.targets[0].operation",
+    );
+    const dropCase = freeze({
+      plane: "embedded-local",
+      acquired_storage_fencing_epoch: 7,
+      live_storage_fencing_epoch: 7,
+      targets: [],
+      candidates: [
+        {
+          candidate_id: "c1",
+          citations: [
+            { source_record_id: "s1", live_status: "tombstoned", deny_list_matched: false },
+            { source_record_id: "s2", live_status: "active", deny_list_matched: true },
+          ],
+        },
+        {
+          candidate_id: "c2",
+          citations: [{ source_record_id: "s3", live_status: "active", deny_list_matched: false }],
+        },
+      ],
+    });
+    const dc = evaluateDreamingCommitPreconditionV1(dropCase);
+    expect(dc.ok).toBe(true);
+    if (dc.ok === true) {
+      expect(dc.value).toEqual({
+        admitted_candidate_ids: ["c2"],
+        dropped_candidates: [
+          {
+            candidate_id: "c1",
+            reason: "omitted_source_invalidated",
+            invalidated_source_record_ids: ["s1", "s2"],
+          },
+        ],
+      });
+    }
+  });
 });
