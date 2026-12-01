@@ -1,0 +1,2318 @@
+{
+  "schema": "graphlm_wire_vectors_v1",
+  "frame": {
+    "messages": {
+      "genesis": {
+        "envelope": {
+          "domain": "graphlm/session-handoff/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "operation": "advanceFrame",
+            "task": "task-7",
+            "branch": "branch-main",
+            "operationId": "advance-1",
+            "expectedParent": null,
+            "observedEventIds": [
+              "event:7",
+              "event:8"
+            ],
+            "delta": {
+              "bindings": [
+                {
+                  "scope": "repo/demo",
+                  "name": "backend",
+                  "type": "backend",
+                  "value": "Blue"
+                },
+                {
+                  "scope": "repo/demo/dispatch",
+                  "name": "backend",
+                  "type": "backend",
+                  "value": "Green"
+                }
+              ],
+              "plan": [
+                {
+                  "stepId": "step-1",
+                  "action": "check-default"
+                },
+                {
+                  "stepId": "step-2",
+                  "action": "read-value"
+                }
+              ],
+              "nextStep": "step-2",
+              "decisions": [
+                {
+                  "decisionId": "decision:8",
+                  "authority": "owner",
+                  "timeMs": "1700000000000",
+                  "option": "Blue",
+                  "status": "chosen"
+                }
+              ],
+              "artifacts": [
+                {
+                  "blobDigest": "sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65",
+                  "begin": "4",
+                  "end": "33",
+                  "sliceDigest": "sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70"
+                }
+              ],
+              "lastTool": {
+                "operationId": "tool-1",
+                "receiptDigest": "sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7"
+              }
+            },
+            "visibleThrough": "8"
+          },
+          "bodyDigest": "sha256:bd158a7f471bb7b9755ada0eedc6a7ee84c2fd972c142c9c8e748b296fbaa0be"
+        },
+        "canonicalPreimage": "{\"branch\":\"branch-main\",\"delta\":{\"artifacts\":[{\"begin\":\"4\",\"blobDigest\":\"sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65\",\"end\":\"33\",\"sliceDigest\":\"sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70\"}],\"bindings\":[{\"name\":\"backend\",\"scope\":\"repo/demo\",\"type\":\"backend\",\"value\":\"Blue\"},{\"name\":\"backend\",\"scope\":\"repo/demo/dispatch\",\"type\":\"backend\",\"value\":\"Green\"}],\"decisions\":[{\"authority\":\"owner\",\"decisionId\":\"decision:8\",\"option\":\"Blue\",\"status\":\"chosen\",\"timeMs\":\"1700000000000\"}],\"lastTool\":{\"operationId\":\"tool-1\",\"receiptDigest\":\"sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7\"},\"nextStep\":\"step-2\",\"plan\":[{\"action\":\"check-default\",\"stepId\":\"step-1\"},{\"action\":\"read-value\",\"stepId\":\"step-2\"}]},\"expectedParent\":null,\"kind\":\"request\",\"observedEventIds\":[\"event:7\",\"event:8\"],\"operation\":\"advanceFrame\",\"operationId\":\"advance-1\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"task\":\"task-7\",\"visibleThrough\":\"8\"}"
+      },
+      "genesisReply": {
+        "envelope": {
+          "domain": "graphlm/session-handoff/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "task": "task-7",
+            "branch": "branch-main",
+            "operationId": "advance-1",
+            "payloadDigest": "sha256:bd158a7f471bb7b9755ada0eedc6a7ee84c2fd972c142c9c8e748b296fbaa0be",
+            "committedParent": null,
+            "committedRoot": "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+            "eventCursor": "9",
+            "artifacts": [
+              {
+                "blobDigest": "sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65",
+                "begin": "4",
+                "end": "33",
+                "sliceDigest": "sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70"
+              }
+            ],
+            "toolReceiptDigest": "sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7",
+            "status": "committed"
+          },
+          "bodyDigest": "sha256:3de37b1483713606ed6b860a4bd3763a60a33974661286ab9657650529177993"
+        },
+        "canonicalPreimage": "{\"artifacts\":[{\"begin\":\"4\",\"blobDigest\":\"sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65\",\"end\":\"33\",\"sliceDigest\":\"sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70\"}],\"branch\":\"branch-main\",\"committedParent\":null,\"committedRoot\":\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"eventCursor\":\"9\",\"kind\":\"receipt\",\"operationId\":\"advance-1\",\"payloadDigest\":\"sha256:bd158a7f471bb7b9755ada0eedc6a7ee84c2fd972c142c9c8e748b296fbaa0be\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"status\":\"committed\",\"task\":\"task-7\",\"toolReceiptDigest\":\"sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7\"}"
+      },
+      "successor": {
+        "envelope": {
+          "domain": "graphlm/session-handoff/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "operation": "advanceFrame",
+            "task": "task-7",
+            "branch": "branch-main",
+            "operationId": "advance-2",
+            "expectedParent": "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+            "observedEventIds": [
+              "event:9"
+            ],
+            "delta": {
+              "bindings": [],
+              "plan": [
+                {
+                  "stepId": "step-1",
+                  "action": "check-default"
+                },
+                {
+                  "stepId": "step-2",
+                  "action": "read-value"
+                }
+              ],
+              "nextStep": null,
+              "decisions": [
+                {
+                  "decisionId": "decision:8",
+                  "authority": "owner",
+                  "timeMs": "1700000000000",
+                  "option": "Blue",
+                  "status": "chosen"
+                }
+              ],
+              "artifacts": [
+                {
+                  "blobDigest": "sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65",
+                  "begin": "4",
+                  "end": "33",
+                  "sliceDigest": "sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70"
+                }
+              ],
+              "lastTool": {
+                "operationId": "tool-2",
+                "receiptDigest": null,
+                "intentDigest": "sha256:a8c76f12038ee5d251f480ade193117cfda60bab1be5f551a6cddca243c400c5"
+              }
+            },
+            "visibleThrough": "9"
+          },
+          "bodyDigest": "sha256:9fd23f413b81891b8ece531872fa8af97cdd59c3a49c7b48ecb1e83c79d82c3a"
+        },
+        "canonicalPreimage": "{\"branch\":\"branch-main\",\"delta\":{\"artifacts\":[{\"begin\":\"4\",\"blobDigest\":\"sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65\",\"end\":\"33\",\"sliceDigest\":\"sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70\"}],\"bindings\":[],\"decisions\":[{\"authority\":\"owner\",\"decisionId\":\"decision:8\",\"option\":\"Blue\",\"status\":\"chosen\",\"timeMs\":\"1700000000000\"}],\"lastTool\":{\"intentDigest\":\"sha256:a8c76f12038ee5d251f480ade193117cfda60bab1be5f551a6cddca243c400c5\",\"operationId\":\"tool-2\",\"receiptDigest\":null},\"nextStep\":null,\"plan\":[{\"action\":\"check-default\",\"stepId\":\"step-1\"},{\"action\":\"read-value\",\"stepId\":\"step-2\"}]},\"expectedParent\":\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"kind\":\"request\",\"observedEventIds\":[\"event:9\"],\"operation\":\"advanceFrame\",\"operationId\":\"advance-2\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"task\":\"task-7\",\"visibleThrough\":\"9\"}"
+      },
+      "successorReply": {
+        "envelope": {
+          "domain": "graphlm/session-handoff/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "task": "task-7",
+            "branch": "branch-main",
+            "operationId": "advance-2",
+            "payloadDigest": "sha256:9fd23f413b81891b8ece531872fa8af97cdd59c3a49c7b48ecb1e83c79d82c3a",
+            "committedParent": "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+            "committedRoot": "sha256:76cc2d512c936b9514974ff3578d8d8575838786241ec48ab4f8513b107b3401",
+            "eventCursor": "10",
+            "artifacts": [
+              {
+                "blobDigest": "sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65",
+                "begin": "4",
+                "end": "33",
+                "sliceDigest": "sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70"
+              }
+            ],
+            "toolReceiptDigest": null,
+            "status": "committed"
+          },
+          "bodyDigest": "sha256:ffa0fd10377a84a31a41ce63f4fb9d90384a26bc282e5bb2c0a3b0d7ba795d23"
+        },
+        "canonicalPreimage": "{\"artifacts\":[{\"begin\":\"4\",\"blobDigest\":\"sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65\",\"end\":\"33\",\"sliceDigest\":\"sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70\"}],\"branch\":\"branch-main\",\"committedParent\":\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"committedRoot\":\"sha256:76cc2d512c936b9514974ff3578d8d8575838786241ec48ab4f8513b107b3401\",\"eventCursor\":\"10\",\"kind\":\"receipt\",\"operationId\":\"advance-2\",\"payloadDigest\":\"sha256:9fd23f413b81891b8ece531872fa8af97cdd59c3a49c7b48ecb1e83c79d82c3a\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"status\":\"committed\",\"task\":\"task-7\",\"toolReceiptDigest\":null}"
+      },
+      "racingWriter": {
+        "envelope": {
+          "domain": "graphlm/session-handoff/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "operation": "advanceFrame",
+            "task": "task-7",
+            "branch": "branch-main",
+            "operationId": "advance-3",
+            "expectedParent": "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+            "observedEventIds": [
+              "event:7",
+              "event:8"
+            ],
+            "delta": {
+              "bindings": [
+                {
+                  "scope": "repo/demo",
+                  "name": "backend",
+                  "type": "backend",
+                  "value": "Blue"
+                },
+                {
+                  "scope": "repo/demo/dispatch",
+                  "name": "backend",
+                  "type": "backend",
+                  "value": "Green"
+                }
+              ],
+              "plan": [
+                {
+                  "stepId": "step-1",
+                  "action": "check-default"
+                },
+                {
+                  "stepId": "step-2",
+                  "action": "read-value"
+                }
+              ],
+              "nextStep": "step-2",
+              "decisions": [
+                {
+                  "decisionId": "decision:8",
+                  "authority": "owner",
+                  "timeMs": "1700000000000",
+                  "option": "Blue",
+                  "status": "chosen"
+                }
+              ],
+              "artifacts": [
+                {
+                  "blobDigest": "sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65",
+                  "begin": "4",
+                  "end": "33",
+                  "sliceDigest": "sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70"
+                }
+              ],
+              "lastTool": {
+                "operationId": "tool-1",
+                "receiptDigest": "sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7"
+              }
+            },
+            "visibleThrough": "9"
+          },
+          "bodyDigest": "sha256:e917829f65e28fb56ffea82ed8cc92661c319defd48869451790379c30d3368a"
+        },
+        "canonicalPreimage": "{\"branch\":\"branch-main\",\"delta\":{\"artifacts\":[{\"begin\":\"4\",\"blobDigest\":\"sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65\",\"end\":\"33\",\"sliceDigest\":\"sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70\"}],\"bindings\":[{\"name\":\"backend\",\"scope\":\"repo/demo\",\"type\":\"backend\",\"value\":\"Blue\"},{\"name\":\"backend\",\"scope\":\"repo/demo/dispatch\",\"type\":\"backend\",\"value\":\"Green\"}],\"decisions\":[{\"authority\":\"owner\",\"decisionId\":\"decision:8\",\"option\":\"Blue\",\"status\":\"chosen\",\"timeMs\":\"1700000000000\"}],\"lastTool\":{\"operationId\":\"tool-1\",\"receiptDigest\":\"sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7\"},\"nextStep\":\"step-2\",\"plan\":[{\"action\":\"check-default\",\"stepId\":\"step-1\"},{\"action\":\"read-value\",\"stepId\":\"step-2\"}]},\"expectedParent\":\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"kind\":\"request\",\"observedEventIds\":[\"event:7\",\"event:8\"],\"operation\":\"advanceFrame\",\"operationId\":\"advance-3\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"task\":\"task-7\",\"visibleThrough\":\"9\"}"
+      },
+      "racingConflict": {
+        "envelope": {
+          "domain": "graphlm/session-handoff/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "task": "task-7",
+            "branch": "branch-main",
+            "operationId": "advance-3",
+            "payloadDigest": "sha256:e917829f65e28fb56ffea82ed8cc92661c319defd48869451790379c30d3368a",
+            "committedParent": null,
+            "committedRoot": null,
+            "eventCursor": null,
+            "artifacts": [],
+            "toolReceiptDigest": null,
+            "status": "conflict"
+          },
+          "bodyDigest": "sha256:b9cc0b749f314b03153f78bcf5d0a9cd8e8b2086047a0ecdba1b299c73e1c926"
+        },
+        "canonicalPreimage": "{\"artifacts\":[],\"branch\":\"branch-main\",\"committedParent\":null,\"committedRoot\":null,\"eventCursor\":null,\"kind\":\"receipt\",\"operationId\":\"advance-3\",\"payloadDigest\":\"sha256:e917829f65e28fb56ffea82ed8cc92661c319defd48869451790379c30d3368a\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"status\":\"conflict\",\"task\":\"task-7\",\"toolReceiptDigest\":null}"
+      },
+      "conflictingRetry": {
+        "envelope": {
+          "domain": "graphlm/session-handoff/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "operation": "advanceFrame",
+            "task": "task-7",
+            "branch": "branch-main",
+            "operationId": "advance-1",
+            "expectedParent": null,
+            "observedEventIds": [
+              "event:7",
+              "event:8"
+            ],
+            "delta": {
+              "bindings": [
+                {
+                  "scope": "repo/demo",
+                  "name": "backend",
+                  "type": "backend",
+                  "value": "Blue"
+                },
+                {
+                  "scope": "repo/demo/dispatch",
+                  "name": "backend",
+                  "type": "backend",
+                  "value": "Green"
+                }
+              ],
+              "plan": [
+                {
+                  "stepId": "step-1",
+                  "action": "check-default"
+                },
+                {
+                  "stepId": "step-2",
+                  "action": "read-value"
+                }
+              ],
+              "nextStep": "step-1",
+              "decisions": [
+                {
+                  "decisionId": "decision:8",
+                  "authority": "owner",
+                  "timeMs": "1700000000000",
+                  "option": "Blue",
+                  "status": "chosen"
+                }
+              ],
+              "artifacts": [
+                {
+                  "blobDigest": "sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65",
+                  "begin": "4",
+                  "end": "33",
+                  "sliceDigest": "sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70"
+                }
+              ],
+              "lastTool": {
+                "operationId": "tool-1",
+                "receiptDigest": "sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7"
+              }
+            },
+            "visibleThrough": "8"
+          },
+          "bodyDigest": "sha256:b3e12f22edde404c7a71ac6ca364f17e9824304882ac7ea9d0b02e7a0d95c3e4"
+        },
+        "canonicalPreimage": "{\"branch\":\"branch-main\",\"delta\":{\"artifacts\":[{\"begin\":\"4\",\"blobDigest\":\"sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65\",\"end\":\"33\",\"sliceDigest\":\"sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70\"}],\"bindings\":[{\"name\":\"backend\",\"scope\":\"repo/demo\",\"type\":\"backend\",\"value\":\"Blue\"},{\"name\":\"backend\",\"scope\":\"repo/demo/dispatch\",\"type\":\"backend\",\"value\":\"Green\"}],\"decisions\":[{\"authority\":\"owner\",\"decisionId\":\"decision:8\",\"option\":\"Blue\",\"status\":\"chosen\",\"timeMs\":\"1700000000000\"}],\"lastTool\":{\"operationId\":\"tool-1\",\"receiptDigest\":\"sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7\"},\"nextStep\":\"step-1\",\"plan\":[{\"action\":\"check-default\",\"stepId\":\"step-1\"},{\"action\":\"read-value\",\"stepId\":\"step-2\"}]},\"expectedParent\":null,\"kind\":\"request\",\"observedEventIds\":[\"event:7\",\"event:8\"],\"operation\":\"advanceFrame\",\"operationId\":\"advance-1\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"task\":\"task-7\",\"visibleThrough\":\"8\"}"
+      },
+      "retryConflict": {
+        "envelope": {
+          "domain": "graphlm/session-handoff/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "task": "task-7",
+            "branch": "branch-main",
+            "operationId": "advance-1",
+            "payloadDigest": "sha256:b3e12f22edde404c7a71ac6ca364f17e9824304882ac7ea9d0b02e7a0d95c3e4",
+            "committedParent": null,
+            "committedRoot": null,
+            "eventCursor": null,
+            "artifacts": [],
+            "toolReceiptDigest": null,
+            "status": "conflict"
+          },
+          "bodyDigest": "sha256:f4a949379c9f1d9bb5b23c24920f523b09428bddddf646b7bd6317b75eb3ffae"
+        },
+        "canonicalPreimage": "{\"artifacts\":[],\"branch\":\"branch-main\",\"committedParent\":null,\"committedRoot\":null,\"eventCursor\":null,\"kind\":\"receipt\",\"operationId\":\"advance-1\",\"payloadDigest\":\"sha256:b3e12f22edde404c7a71ac6ca364f17e9824304882ac7ea9d0b02e7a0d95c3e4\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"status\":\"conflict\",\"task\":\"task-7\",\"toolReceiptDigest\":null}"
+      }
+    },
+    "artifactBytesBase64url": "77u_Ly8gY2hlY2twb2ludCDwn5SRZcyBDQpyZWFkeQ0K",
+    "acceptance": [
+      "publish-genesis",
+      "publish-successor",
+      "exact-genesis-retry",
+      "reject-conflicting-retry",
+      "reject-racing-successor"
+    ]
+  },
+  "query": {
+    "messages": {
+      "read": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "32",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "addressF32Le": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8",
+            "relationBiases": [
+              {
+                "predicate": "default_backend",
+                "direction": "forward",
+                "bias": 0.5
+              }
+            ],
+            "frontier": [
+              "dispatch"
+            ],
+            "limits": {
+              "k": 3,
+              "visits": "8",
+              "bytes": "128",
+              "deadlineMs": "200"
+            }
+          },
+          "bodyDigest": "sha256:4e35cec7534435fdb62fc0d92e14c540a553fd28f0f29791667e8e768d112c0b"
+        },
+        "canonicalPreimage": "{\"addressF32Le\":\"AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"frontier\":[\"dispatch\"],\"kind\":\"request\",\"limits\":{\"bytes\":\"128\",\"deadlineMs\":\"200\",\"k\":3,\"visits\":\"8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"32\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"relationBiases\":[{\"bias\":0.5,\"direction\":\"forward\",\"predicate\":\"default_backend\"}],\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\"}"
+      },
+      "readReply": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "32",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "requestDigest": "sha256:4e35cec7534435fdb62fc0d92e14c540a553fd28f0f29791667e8e768d112c0b",
+            "selected": [
+              {
+                "logicalId": "sha256:3ee19ccb689db225000c2a45ab079c9a4b9651622e045f5190446efb45caae5a",
+                "score": 0.75,
+                "evidence": [
+                  {
+                    "evidenceId": "sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b",
+                    "handle": "fixture-evidence:sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b"
+                  }
+                ]
+              },
+              {
+                "logicalId": "sha256:dddc5e57630702b9ab1950be77d2588c7b00a730d799539bc44ae8bc1ae3c3df",
+                "score": 0.75,
+                "evidence": [
+                  {
+                    "evidenceId": "sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75",
+                    "handle": "fixture-evidence:sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75"
+                  }
+                ]
+              }
+            ],
+            "visits": "8",
+            "bytes": "16",
+            "status": "ok",
+            "error": null,
+            "revalidation": "eligible",
+            "coverage": "complete",
+            "bindingLimit": null
+          },
+          "bodyDigest": "sha256:9071990c93cbce80e85ad8ca5f584df8b477d8a28e0088158be19ef7079b68e6"
+        },
+        "canonicalPreimage": "{\"bindingLimit\":null,\"bytes\":\"16\",\"coverage\":\"complete\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"error\":null,\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"kind\":\"receipt\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"32\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requestDigest\":\"sha256:4e35cec7534435fdb62fc0d92e14c540a553fd28f0f29791667e8e768d112c0b\",\"requiredFeatures\":[],\"revalidation\":\"eligible\",\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"selected\":[{\"evidence\":[{\"evidenceId\":\"sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b\",\"handle\":\"fixture-evidence:sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b\"}],\"logicalId\":\"sha256:3ee19ccb689db225000c2a45ab079c9a4b9651622e045f5190446efb45caae5a\",\"score\":0.75},{\"evidence\":[{\"evidenceId\":\"sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75\",\"handle\":\"fixture-evidence:sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75\"}],\"logicalId\":\"sha256:dddc5e57630702b9ab1950be77d2588c7b00a730d799539bc44ae8bc1ae3c3df\",\"score\":0.75}],\"status\":\"ok\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\",\"visits\":\"8\"}"
+      },
+      "withdrawnReply": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "32",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "requestDigest": "sha256:4e35cec7534435fdb62fc0d92e14c540a553fd28f0f29791667e8e768d112c0b",
+            "selected": [
+              {
+                "logicalId": "sha256:dddc5e57630702b9ab1950be77d2588c7b00a730d799539bc44ae8bc1ae3c3df",
+                "score": 0.75,
+                "evidence": [
+                  {
+                    "evidenceId": "sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75",
+                    "handle": "fixture-evidence:sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75"
+                  }
+                ]
+              }
+            ],
+            "visits": "4",
+            "bytes": "8",
+            "status": "ok",
+            "error": null,
+            "revalidation": "eligible",
+            "coverage": "complete",
+            "bindingLimit": null
+          },
+          "bodyDigest": "sha256:e52e2bb406a64879d2ee8783de52f1e3a0b1e54c7cad2ecfd45696544bf89a6e"
+        },
+        "canonicalPreimage": "{\"bindingLimit\":null,\"bytes\":\"8\",\"coverage\":\"complete\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"error\":null,\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"kind\":\"receipt\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"32\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requestDigest\":\"sha256:4e35cec7534435fdb62fc0d92e14c540a553fd28f0f29791667e8e768d112c0b\",\"requiredFeatures\":[],\"revalidation\":\"eligible\",\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"selected\":[{\"evidence\":[{\"evidenceId\":\"sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75\",\"handle\":\"fixture-evidence:sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75\"}],\"logicalId\":\"sha256:dddc5e57630702b9ab1950be77d2588c7b00a730d799539bc44ae8bc1ae3c3df\",\"score\":0.75}],\"status\":\"ok\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\",\"visits\":\"4\"}"
+      },
+      "emptyReply": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "32",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "requestDigest": "sha256:4e35cec7534435fdb62fc0d92e14c540a553fd28f0f29791667e8e768d112c0b",
+            "selected": [],
+            "visits": "4",
+            "bytes": "0",
+            "status": "empty",
+            "error": null,
+            "revalidation": "eligible",
+            "coverage": "complete",
+            "bindingLimit": null
+          },
+          "bodyDigest": "sha256:7c87a12db94454c3c2c427c7b95a83574e3412c9c9c47113733e50eec3fd5907"
+        },
+        "canonicalPreimage": "{\"bindingLimit\":null,\"bytes\":\"0\",\"coverage\":\"complete\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"error\":null,\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"kind\":\"receipt\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"32\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requestDigest\":\"sha256:4e35cec7534435fdb62fc0d92e14c540a553fd28f0f29791667e8e768d112c0b\",\"requiredFeatures\":[],\"revalidation\":\"eligible\",\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"selected\":[],\"status\":\"empty\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\",\"visits\":\"4\"}"
+      },
+      "byteCapped": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "32",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "addressF32Le": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8",
+            "relationBiases": [
+              {
+                "predicate": "default_backend",
+                "direction": "forward",
+                "bias": 0.5
+              }
+            ],
+            "frontier": [
+              "dispatch"
+            ],
+            "limits": {
+              "k": 3,
+              "visits": "8",
+              "bytes": "12",
+              "deadlineMs": "200"
+            }
+          },
+          "bodyDigest": "sha256:926242f549bf045ab764f615b44b82f5b70b6707c25dfb1c7272cc9ad759fdc5"
+        },
+        "canonicalPreimage": "{\"addressF32Le\":\"AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"frontier\":[\"dispatch\"],\"kind\":\"request\",\"limits\":{\"bytes\":\"12\",\"deadlineMs\":\"200\",\"k\":3,\"visits\":\"8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"32\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"relationBiases\":[{\"bias\":0.5,\"direction\":\"forward\",\"predicate\":\"default_backend\"}],\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\"}"
+      },
+      "truncatedReply": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "32",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "requestDigest": "sha256:926242f549bf045ab764f615b44b82f5b70b6707c25dfb1c7272cc9ad759fdc5",
+            "selected": [
+              {
+                "logicalId": "sha256:3ee19ccb689db225000c2a45ab079c9a4b9651622e045f5190446efb45caae5a",
+                "score": 0.75,
+                "evidence": [
+                  {
+                    "evidenceId": "sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b",
+                    "handle": "fixture-evidence:sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b"
+                  }
+                ]
+              }
+            ],
+            "visits": "4",
+            "bytes": "8",
+            "status": "truncated",
+            "error": null,
+            "revalidation": "eligible",
+            "coverage": "partial",
+            "bindingLimit": "bytes"
+          },
+          "bodyDigest": "sha256:52da1483c26fcd4f7e8283e7ff76f6bde425dd84f6899c1af8e33d7af7084ebe"
+        },
+        "canonicalPreimage": "{\"bindingLimit\":\"bytes\",\"bytes\":\"8\",\"coverage\":\"partial\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"error\":null,\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"kind\":\"receipt\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"32\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requestDigest\":\"sha256:926242f549bf045ab764f615b44b82f5b70b6707c25dfb1c7272cc9ad759fdc5\",\"requiredFeatures\":[],\"revalidation\":\"eligible\",\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"selected\":[{\"evidence\":[{\"evidenceId\":\"sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b\",\"handle\":\"fixture-evidence:sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b\"}],\"logicalId\":\"sha256:3ee19ccb689db225000c2a45ab079c9a4b9651622e045f5190446efb45caae5a\",\"score\":0.75}],\"status\":\"truncated\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\",\"visits\":\"4\"}"
+      },
+      "wrongScorer": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "32",
+            "depth": 2,
+            "scorerDigest": "sha256:e2e004cb4d33ce0a1d4d357a52da7fc2195f30353cd3c7167540d5a4bfeaa20e",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "addressF32Le": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8",
+            "relationBiases": [
+              {
+                "predicate": "default_backend",
+                "direction": "forward",
+                "bias": 0.5
+              }
+            ],
+            "frontier": [
+              "dispatch"
+            ],
+            "limits": {
+              "k": 3,
+              "visits": "8",
+              "bytes": "128",
+              "deadlineMs": "200"
+            }
+          },
+          "bodyDigest": "sha256:0c77363296c43d3b106caed366adfd1c75e4b5fa9726b4ccb3e3ae9817e1dbfe"
+        },
+        "canonicalPreimage": "{\"addressF32Le\":\"AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"frontier\":[\"dispatch\"],\"kind\":\"request\",\"limits\":{\"bytes\":\"128\",\"deadlineMs\":\"200\",\"k\":3,\"visits\":\"8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"32\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"relationBiases\":[{\"bias\":0.5,\"direction\":\"forward\",\"predicate\":\"default_backend\"}],\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:e2e004cb4d33ce0a1d4d357a52da7fc2195f30353cd3c7167540d5a4bfeaa20e\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\"}"
+      },
+      "wrongScorerReply": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "32",
+            "depth": 2,
+            "scorerDigest": "sha256:e2e004cb4d33ce0a1d4d357a52da7fc2195f30353cd3c7167540d5a4bfeaa20e",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "requestDigest": "sha256:0c77363296c43d3b106caed366adfd1c75e4b5fa9726b4ccb3e3ae9817e1dbfe",
+            "selected": [],
+            "visits": "0",
+            "bytes": "0",
+            "status": "error",
+            "error": "wrong-scorer",
+            "revalidation": "unchecked",
+            "coverage": "unknown",
+            "bindingLimit": null
+          },
+          "bodyDigest": "sha256:38a97caa4f4a7475485d69ad25a3f1999f85a0a1f25707910a57ef9b148aa55b"
+        },
+        "canonicalPreimage": "{\"bindingLimit\":null,\"bytes\":\"0\",\"coverage\":\"unknown\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"error\":\"wrong-scorer\",\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"kind\":\"receipt\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"32\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requestDigest\":\"sha256:0c77363296c43d3b106caed366adfd1c75e4b5fa9726b4ccb3e3ae9817e1dbfe\",\"requiredFeatures\":[],\"revalidation\":\"unchecked\",\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:e2e004cb4d33ce0a1d4d357a52da7fc2195f30353cd3c7167540d5a4bfeaa20e\",\"selected\":[],\"status\":\"error\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\",\"visits\":\"0\"}"
+      },
+      "laterPrefix": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "33",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "addressF32Le": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8",
+            "relationBiases": [
+              {
+                "predicate": "default_backend",
+                "direction": "forward",
+                "bias": 0.5
+              }
+            ],
+            "frontier": [
+              "dispatch"
+            ],
+            "limits": {
+              "k": 3,
+              "visits": "8",
+              "bytes": "128",
+              "deadlineMs": "200"
+            }
+          },
+          "bodyDigest": "sha256:0cf2d7fb1c637dae778dad5e3f4ccc67499c3391b990590d8c2526fc2fa4af33"
+        },
+        "canonicalPreimage": "{\"addressF32Le\":\"AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"frontier\":[\"dispatch\"],\"kind\":\"request\",\"limits\":{\"bytes\":\"128\",\"deadlineMs\":\"200\",\"k\":3,\"visits\":\"8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"33\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"relationBiases\":[{\"bias\":0.5,\"direction\":\"forward\",\"predicate\":\"default_backend\"}],\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\"}"
+      },
+      "laterPrefixReply": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "33",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "requestDigest": "sha256:0cf2d7fb1c637dae778dad5e3f4ccc67499c3391b990590d8c2526fc2fa4af33",
+            "selected": [],
+            "visits": "0",
+            "bytes": "0",
+            "status": "error",
+            "error": "later-prefix",
+            "revalidation": "unchecked",
+            "coverage": "unknown",
+            "bindingLimit": null
+          },
+          "bodyDigest": "sha256:08eddcd31fe47625fd4ae296e779aac14013744f7642774a43c23579f80a6901"
+        },
+        "canonicalPreimage": "{\"bindingLimit\":null,\"bytes\":\"0\",\"coverage\":\"unknown\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"error\":\"later-prefix\",\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"kind\":\"receipt\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"33\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requestDigest\":\"sha256:0cf2d7fb1c637dae778dad5e3f4ccc67499c3391b990590d8c2526fc2fa4af33\",\"requiredFeatures\":[],\"revalidation\":\"unchecked\",\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"selected\":[],\"status\":\"error\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\",\"visits\":\"0\"}"
+      },
+      "deadline": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "32",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "addressF32Le": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8",
+            "relationBiases": [
+              {
+                "predicate": "default_backend",
+                "direction": "forward",
+                "bias": 0.5
+              }
+            ],
+            "frontier": [
+              "dispatch"
+            ],
+            "limits": {
+              "k": 3,
+              "visits": "8",
+              "bytes": "128",
+              "deadlineMs": "0"
+            }
+          },
+          "bodyDigest": "sha256:43716bf38694a8ac2f7dacb277b3e6488ddac791bf5086223016d8a69b19a8d9"
+        },
+        "canonicalPreimage": "{\"addressF32Le\":\"AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"frontier\":[\"dispatch\"],\"kind\":\"request\",\"limits\":{\"bytes\":\"128\",\"deadlineMs\":\"0\",\"k\":3,\"visits\":\"8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"32\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"relationBiases\":[{\"bias\":0.5,\"direction\":\"forward\",\"predicate\":\"default_backend\"}],\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\"}"
+      },
+      "deadlineReply": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "32",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "requestDigest": "sha256:43716bf38694a8ac2f7dacb277b3e6488ddac791bf5086223016d8a69b19a8d9",
+            "selected": [],
+            "visits": "0",
+            "bytes": "0",
+            "status": "error",
+            "error": "deadline",
+            "revalidation": "unchecked",
+            "coverage": "unknown",
+            "bindingLimit": null
+          },
+          "bodyDigest": "sha256:cbdb88d46b3bc42165b13084e740b342a7e3f48edc718c26ba6341be6f617131"
+        },
+        "canonicalPreimage": "{\"bindingLimit\":null,\"bytes\":\"0\",\"coverage\":\"unknown\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"error\":\"deadline\",\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"kind\":\"receipt\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"32\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requestDigest\":\"sha256:43716bf38694a8ac2f7dacb277b3e6488ddac791bf5086223016d8a69b19a8d9\",\"requiredFeatures\":[],\"revalidation\":\"unchecked\",\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"selected\":[],\"status\":\"error\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\",\"visits\":\"0\"}"
+      },
+      "revokedReply": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "32",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "requestDigest": "sha256:4e35cec7534435fdb62fc0d92e14c540a553fd28f0f29791667e8e768d112c0b",
+            "selected": [],
+            "visits": "0",
+            "bytes": "0",
+            "status": "error",
+            "error": "revoked-lease",
+            "revalidation": "revoked",
+            "coverage": "unknown",
+            "bindingLimit": null
+          },
+          "bodyDigest": "sha256:66656ead8c9e4a91fa36af30cbb857a19ac69dfc2c70bfd101ccf9c7ca35a354"
+        },
+        "canonicalPreimage": "{\"bindingLimit\":null,\"bytes\":\"0\",\"coverage\":\"unknown\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"error\":\"revoked-lease\",\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"kind\":\"receipt\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"32\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requestDigest\":\"sha256:4e35cec7534435fdb62fc0d92e14c540a553fd28f0f29791667e8e768d112c0b\",\"requiredFeatures\":[],\"revalidation\":\"revoked\",\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"selected\":[],\"status\":\"error\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\",\"visits\":\"0\"}"
+      }
+    },
+    "context": {
+      "prefixFence": "32",
+      "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+      "expectedSelection": [
+        {
+          "logicalId": "sha256:3ee19ccb689db225000c2a45ab079c9a4b9651622e045f5190446efb45caae5a",
+          "score": 0.75,
+          "evidence": [
+            {
+              "evidenceId": "sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b",
+              "handle": "fixture-evidence:sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b"
+            }
+          ]
+        },
+        {
+          "logicalId": "sha256:dddc5e57630702b9ab1950be77d2588c7b00a730d799539bc44ae8bc1ae3c3df",
+          "score": 0.75,
+          "evidence": [
+            {
+              "evidenceId": "sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75",
+              "handle": "fixture-evidence:sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75"
+            }
+          ]
+        }
+      ],
+      "withheldLogicalId": "sha256:3ee19ccb689db225000c2a45ab079c9a4b9651622e045f5190446efb45caae5a",
+      "prefix": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "prefixDigest": "sha256:23b22df6bf551a4e788327db3b3d3d96e1eca49078d2c6bd0049da2d390eca8b",
+      "suffixes": [
+        "future answer A",
+        "future answer B"
+      ]
+    }
+  },
+  "learning": {
+    "messages": {
+      "observed": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "exposed",
+            "assignmentProbability": 0.75,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": {
+              "cursor": "41",
+              "reference": "sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8"
+            },
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83"
+          },
+          "bodyDigest": "sha256:25032cc1167932049ab71f88c087f7575c585c41b6875b983493adb1dc5f7c5c"
+        },
+        "canonicalPreimage": "{\"assignment\":\"exposed\",\"assignmentProbability\":0.75,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"request\",\"outcome\":{\"cursor\":\"41\",\"reference\":\"sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      },
+      "observedReply": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "exposed",
+            "assignmentProbability": 0.75,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": {
+              "cursor": "41",
+              "reference": "sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8"
+            },
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83",
+            "requestDigest": "sha256:25032cc1167932049ab71f88c087f7575c585c41b6875b983493adb1dc5f7c5c",
+            "outcomeStatus": "observed",
+            "eligibility": "eligible",
+            "affectedManifests": []
+          },
+          "bodyDigest": "sha256:f3fb1ab095ab5b572589431af210e6d7d6fefb9af6d49cdce08e4ceaad2608be"
+        },
+        "canonicalPreimage": "{\"affectedManifests\":[],\"assignment\":\"exposed\",\"assignmentProbability\":0.75,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"eligibility\":\"eligible\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"receipt\",\"outcome\":{\"cursor\":\"41\",\"reference\":\"sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8\"},\"outcomeStatus\":\"observed\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requestDigest\":\"sha256:25032cc1167932049ab71f88c087f7575c585c41b6875b983493adb1dc5f7c5c\",\"requiredFeatures\":[],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      },
+      "changedOutcome": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "exposed",
+            "assignmentProbability": 0.75,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": {
+              "cursor": "42",
+              "reference": "sha256:5aad0503d39891851776d4dee30056ad88512b5a4b53c962bf4172e5db122557"
+            },
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83"
+          },
+          "bodyDigest": "sha256:5e6a33673423cb327a78316742609a498acd8b19ae13b905249be5ad8d0404a4"
+        },
+        "canonicalPreimage": "{\"assignment\":\"exposed\",\"assignmentProbability\":0.75,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"request\",\"outcome\":{\"cursor\":\"42\",\"reference\":\"sha256:5aad0503d39891851776d4dee30056ad88512b5a4b53c962bf4172e5db122557\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      },
+      "changedOutcomeReply": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "exposed",
+            "assignmentProbability": 0.75,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": {
+              "cursor": "42",
+              "reference": "sha256:5aad0503d39891851776d4dee30056ad88512b5a4b53c962bf4172e5db122557"
+            },
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83",
+            "requestDigest": "sha256:5e6a33673423cb327a78316742609a498acd8b19ae13b905249be5ad8d0404a4",
+            "outcomeStatus": "observed",
+            "eligibility": "eligible",
+            "affectedManifests": []
+          },
+          "bodyDigest": "sha256:2d952a52c1ddce3f973daeadd3eaa1c8e1fb3bf3ae6b75c04a6b12666c84ac08"
+        },
+        "canonicalPreimage": "{\"affectedManifests\":[],\"assignment\":\"exposed\",\"assignmentProbability\":0.75,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"eligibility\":\"eligible\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"receipt\",\"outcome\":{\"cursor\":\"42\",\"reference\":\"sha256:5aad0503d39891851776d4dee30056ad88512b5a4b53c962bf4172e5db122557\"},\"outcomeStatus\":\"observed\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requestDigest\":\"sha256:5e6a33673423cb327a78316742609a498acd8b19ae13b905249be5ad8d0404a4\",\"requiredFeatures\":[],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      },
+      "missingOutcome": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "exposed",
+            "assignmentProbability": 0.75,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": null,
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83"
+          },
+          "bodyDigest": "sha256:26358de5318f1bb060e15fff4231c83f463f93ff87b793865143679f0bab3733"
+        },
+        "canonicalPreimage": "{\"assignment\":\"exposed\",\"assignmentProbability\":0.75,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"request\",\"outcome\":null,\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      },
+      "censoredReply": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "exposed",
+            "assignmentProbability": 0.75,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": null,
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83",
+            "requestDigest": "sha256:26358de5318f1bb060e15fff4231c83f463f93ff87b793865143679f0bab3733",
+            "outcomeStatus": "unknown",
+            "eligibility": "censored",
+            "affectedManifests": []
+          },
+          "bodyDigest": "sha256:0c4d92ad6800e0aee71bd60b888d3c649e91c615dcdd65310b41b9dad8221daf"
+        },
+        "canonicalPreimage": "{\"affectedManifests\":[],\"assignment\":\"exposed\",\"assignmentProbability\":0.75,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"eligibility\":\"censored\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"receipt\",\"outcome\":null,\"outcomeStatus\":\"unknown\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requestDigest\":\"sha256:26358de5318f1bb060e15fff4231c83f463f93ff87b793865143679f0bab3733\",\"requiredFeatures\":[],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      },
+      "withheld": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "withheld",
+            "assignmentProbability": 0.25,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": {
+              "cursor": "41",
+              "reference": "sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8"
+            },
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83"
+          },
+          "bodyDigest": "sha256:97f87517076de9f84ccfec11dd9e2f2ca0dd10ec542d964e2c5ccfd2690e9cad"
+        },
+        "canonicalPreimage": "{\"assignment\":\"withheld\",\"assignmentProbability\":0.25,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"request\",\"outcome\":{\"cursor\":\"41\",\"reference\":\"sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      },
+      "withheldReply": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "withheld",
+            "assignmentProbability": 0.25,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": {
+              "cursor": "41",
+              "reference": "sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8"
+            },
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83",
+            "requestDigest": "sha256:97f87517076de9f84ccfec11dd9e2f2ca0dd10ec542d964e2c5ccfd2690e9cad",
+            "outcomeStatus": "observed",
+            "eligibility": "withheld",
+            "affectedManifests": []
+          },
+          "bodyDigest": "sha256:d447aab990bac1a0133c29a340294d73ee2609a2295ab98d81c35bc42955bb51"
+        },
+        "canonicalPreimage": "{\"affectedManifests\":[],\"assignment\":\"withheld\",\"assignmentProbability\":0.25,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"eligibility\":\"withheld\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"receipt\",\"outcome\":{\"cursor\":\"41\",\"reference\":\"sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8\"},\"outcomeStatus\":\"observed\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requestDigest\":\"sha256:97f87517076de9f84ccfec11dd9e2f2ca0dd10ec542d964e2c5ccfd2690e9cad\",\"requiredFeatures\":[],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      },
+      "revokedReply": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "exposed",
+            "assignmentProbability": 0.75,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": {
+              "cursor": "41",
+              "reference": "sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8"
+            },
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83",
+            "requestDigest": "sha256:25032cc1167932049ab71f88c087f7575c585c41b6875b983493adb1dc5f7c5c",
+            "outcomeStatus": "observed",
+            "eligibility": "revoked",
+            "affectedManifests": [
+              "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83"
+            ]
+          },
+          "bodyDigest": "sha256:acccc8077bc0bcc9d5d47e0abfe879ff872bae9eed6b6c5c27bde105ef21222b"
+        },
+        "canonicalPreimage": "{\"affectedManifests\":[\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\"],\"assignment\":\"exposed\",\"assignmentProbability\":0.75,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"eligibility\":\"revoked\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"receipt\",\"outcome\":{\"cursor\":\"41\",\"reference\":\"sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8\"},\"outcomeStatus\":\"observed\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requestDigest\":\"sha256:25032cc1167932049ab71f88c087f7575c585c41b6875b983493adb1dc5f7c5c\",\"requiredFeatures\":[],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      },
+      "expiredReply": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "exposed",
+            "assignmentProbability": 0.75,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": {
+              "cursor": "41",
+              "reference": "sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8"
+            },
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83",
+            "requestDigest": "sha256:25032cc1167932049ab71f88c087f7575c585c41b6875b983493adb1dc5f7c5c",
+            "outcomeStatus": "observed",
+            "eligibility": "expired",
+            "affectedManifests": []
+          },
+          "bodyDigest": "sha256:eb17423b69abbd5fa2a2209dace1012e6159eaaa87e003e0c0cedc9f8c8b5273"
+        },
+        "canonicalPreimage": "{\"affectedManifests\":[],\"assignment\":\"exposed\",\"assignmentProbability\":0.75,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"eligibility\":\"expired\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"receipt\",\"outcome\":{\"cursor\":\"41\",\"reference\":\"sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8\"},\"outcomeStatus\":\"observed\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requestDigest\":\"sha256:25032cc1167932049ab71f88c087f7575c585c41b6875b983493adb1dc5f7c5c\",\"requiredFeatures\":[],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      },
+      "earlyOutcome": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "exposed",
+            "assignmentProbability": 0.75,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": {
+              "cursor": "40",
+              "reference": "sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8"
+            },
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83"
+          },
+          "bodyDigest": "sha256:080285d817859834005ca58e72329b7f0ef6e229fca5c65fdff2c7d6cc0deaf7"
+        },
+        "canonicalPreimage": "{\"assignment\":\"exposed\",\"assignmentProbability\":0.75,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"request\",\"outcome\":{\"cursor\":\"40\",\"reference\":\"sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      },
+      "repeatedRoots": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "exposed",
+            "assignmentProbability": 0.75,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": {
+              "cursor": "41",
+              "reference": "sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8"
+            },
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83"
+          },
+          "bodyDigest": "sha256:bb6c821f934d961dd1062168e363f154c5305c11f7c02dc56f3dd07577e7590b"
+        },
+        "canonicalPreimage": "{\"assignment\":\"exposed\",\"assignmentProbability\":0.75,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"request\",\"outcome\":{\"cursor\":\"41\",\"reference\":\"sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      },
+      "invalidProbability": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "exposed",
+            "assignmentProbability": 0,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": {
+              "cursor": "41",
+              "reference": "sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8"
+            },
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83"
+          },
+          "bodyDigest": "sha256:c4b5bf517e8b481ee44bd6f0e106df1276a8ba6c5a3429df0b42bc4036b27155"
+        },
+        "canonicalPreimage": "{\"assignment\":\"exposed\",\"assignmentProbability\":0,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"request\",\"outcome\":{\"cursor\":\"41\",\"reference\":\"sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      }
+    },
+    "context": {
+      "nowMs": "1700000000050",
+      "features": {
+        "cutoff": "40",
+        "tokens": [
+          1,
+          471,
+          9
+        ],
+        "selected": [
+          "sha256:3ee19ccb689db225000c2a45ab079c9a4b9651622e045f5190446efb45caae5a"
+        ]
+      },
+      "withdrawnRoot": "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+      "independentRoot": "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce",
+      "affectedManifests": [
+        "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83"
+      ]
+    }
+  },
+  "negatives": {
+    "frame": {
+      "wrongEnvelope": {
+        "envelope": {
+          "domain": "graphlm/session-handoff/v2",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "operation": "advanceFrame",
+            "task": "task-7",
+            "branch": "branch-main",
+            "operationId": "advance-1",
+            "expectedParent": null,
+            "observedEventIds": [
+              "event:7",
+              "event:8"
+            ],
+            "delta": {
+              "bindings": [
+                {
+                  "scope": "repo/demo",
+                  "name": "backend",
+                  "type": "backend",
+                  "value": "Blue"
+                },
+                {
+                  "scope": "repo/demo/dispatch",
+                  "name": "backend",
+                  "type": "backend",
+                  "value": "Green"
+                }
+              ],
+              "plan": [
+                {
+                  "stepId": "step-1",
+                  "action": "check-default"
+                },
+                {
+                  "stepId": "step-2",
+                  "action": "read-value"
+                }
+              ],
+              "nextStep": "step-2",
+              "decisions": [
+                {
+                  "decisionId": "decision:8",
+                  "authority": "owner",
+                  "timeMs": "1700000000000",
+                  "option": "Blue",
+                  "status": "chosen"
+                }
+              ],
+              "artifacts": [
+                {
+                  "blobDigest": "sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65",
+                  "begin": "4",
+                  "end": "33",
+                  "sliceDigest": "sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70"
+                }
+              ],
+              "lastTool": {
+                "operationId": "tool-1",
+                "receiptDigest": "sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7"
+              }
+            },
+            "visibleThrough": "8"
+          },
+          "bodyDigest": "sha256:eb9681381a3f2d546ba3b88f1ddfdfa45053f30e518cdcd5878a38f2fe65d222"
+        },
+        "canonicalPreimage": "{\"branch\":\"branch-main\",\"delta\":{\"artifacts\":[{\"begin\":\"4\",\"blobDigest\":\"sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65\",\"end\":\"33\",\"sliceDigest\":\"sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70\"}],\"bindings\":[{\"name\":\"backend\",\"scope\":\"repo/demo\",\"type\":\"backend\",\"value\":\"Blue\"},{\"name\":\"backend\",\"scope\":\"repo/demo/dispatch\",\"type\":\"backend\",\"value\":\"Green\"}],\"decisions\":[{\"authority\":\"owner\",\"decisionId\":\"decision:8\",\"option\":\"Blue\",\"status\":\"chosen\",\"timeMs\":\"1700000000000\"}],\"lastTool\":{\"operationId\":\"tool-1\",\"receiptDigest\":\"sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7\"},\"nextStep\":\"step-2\",\"plan\":[{\"action\":\"check-default\",\"stepId\":\"step-1\"},{\"action\":\"read-value\",\"stepId\":\"step-2\"}]},\"expectedParent\":null,\"kind\":\"request\",\"observedEventIds\":[\"event:7\",\"event:8\"],\"operation\":\"advanceFrame\",\"operationId\":\"advance-1\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"task\":\"task-7\",\"visibleThrough\":\"8\"}"
+      },
+      "wrongHash": {
+        "envelope": {
+          "domain": "graphlm/session-handoff/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "operation": "advanceFrame",
+            "task": "task-7",
+            "branch": "branch-main",
+            "operationId": "advance-1",
+            "expectedParent": null,
+            "observedEventIds": [
+              "event:7",
+              "event:8"
+            ],
+            "delta": {
+              "bindings": [
+                {
+                  "scope": "repo/demo",
+                  "name": "backend",
+                  "type": "backend",
+                  "value": "Blue"
+                },
+                {
+                  "scope": "repo/demo/dispatch",
+                  "name": "backend",
+                  "type": "backend",
+                  "value": "Green"
+                }
+              ],
+              "plan": [
+                {
+                  "stepId": "step-1",
+                  "action": "check-default"
+                },
+                {
+                  "stepId": "step-2",
+                  "action": "read-value"
+                }
+              ],
+              "nextStep": "step-2",
+              "decisions": [
+                {
+                  "decisionId": "decision:8",
+                  "authority": "owner",
+                  "timeMs": "1700000000000",
+                  "option": "Blue",
+                  "status": "chosen"
+                }
+              ],
+              "artifacts": [
+                {
+                  "blobDigest": "sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65",
+                  "begin": "4",
+                  "end": "33",
+                  "sliceDigest": "sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70"
+                }
+              ],
+              "lastTool": {
+                "operationId": "tool-1",
+                "receiptDigest": "sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7"
+              }
+            },
+            "visibleThrough": "8"
+          },
+          "bodyDigest": "sha256:95b948e8773048ebf11dc15c8182354efdd84b1a098109005841110e7319af17"
+        },
+        "canonicalPreimage": "{\"branch\":\"branch-main\",\"delta\":{\"artifacts\":[{\"begin\":\"4\",\"blobDigest\":\"sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65\",\"end\":\"33\",\"sliceDigest\":\"sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70\"}],\"bindings\":[{\"name\":\"backend\",\"scope\":\"repo/demo\",\"type\":\"backend\",\"value\":\"Blue\"},{\"name\":\"backend\",\"scope\":\"repo/demo/dispatch\",\"type\":\"backend\",\"value\":\"Green\"}],\"decisions\":[{\"authority\":\"owner\",\"decisionId\":\"decision:8\",\"option\":\"Blue\",\"status\":\"chosen\",\"timeMs\":\"1700000000000\"}],\"lastTool\":{\"operationId\":\"tool-1\",\"receiptDigest\":\"sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7\"},\"nextStep\":\"step-2\",\"plan\":[{\"action\":\"check-default\",\"stepId\":\"step-1\"},{\"action\":\"read-value\",\"stepId\":\"step-2\"}]},\"expectedParent\":null,\"kind\":\"request\",\"observedEventIds\":[\"event:7\",\"event:8\"],\"operation\":\"advanceFrame\",\"operationId\":\"advance-1\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"task\":\"task-7\",\"visibleThrough\":\"8\"}"
+      },
+      "unknownFeature": {
+        "envelope": {
+          "domain": "graphlm/session-handoff/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [
+              "future-required"
+            ],
+            "kind": "request",
+            "operation": "advanceFrame",
+            "task": "task-7",
+            "branch": "branch-main",
+            "operationId": "advance-1",
+            "expectedParent": null,
+            "observedEventIds": [
+              "event:7",
+              "event:8"
+            ],
+            "delta": {
+              "bindings": [
+                {
+                  "scope": "repo/demo",
+                  "name": "backend",
+                  "type": "backend",
+                  "value": "Blue"
+                },
+                {
+                  "scope": "repo/demo/dispatch",
+                  "name": "backend",
+                  "type": "backend",
+                  "value": "Green"
+                }
+              ],
+              "plan": [
+                {
+                  "stepId": "step-1",
+                  "action": "check-default"
+                },
+                {
+                  "stepId": "step-2",
+                  "action": "read-value"
+                }
+              ],
+              "nextStep": "step-2",
+              "decisions": [
+                {
+                  "decisionId": "decision:8",
+                  "authority": "owner",
+                  "timeMs": "1700000000000",
+                  "option": "Blue",
+                  "status": "chosen"
+                }
+              ],
+              "artifacts": [
+                {
+                  "blobDigest": "sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65",
+                  "begin": "4",
+                  "end": "33",
+                  "sliceDigest": "sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70"
+                }
+              ],
+              "lastTool": {
+                "operationId": "tool-1",
+                "receiptDigest": "sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7"
+              }
+            },
+            "visibleThrough": "8"
+          },
+          "bodyDigest": "sha256:793995a9115b0fd40d3b614eeb7236b5eb1d7bf908e1464fa09a62986f63d3c4"
+        },
+        "canonicalPreimage": "{\"branch\":\"branch-main\",\"delta\":{\"artifacts\":[{\"begin\":\"4\",\"blobDigest\":\"sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65\",\"end\":\"33\",\"sliceDigest\":\"sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70\"}],\"bindings\":[{\"name\":\"backend\",\"scope\":\"repo/demo\",\"type\":\"backend\",\"value\":\"Blue\"},{\"name\":\"backend\",\"scope\":\"repo/demo/dispatch\",\"type\":\"backend\",\"value\":\"Green\"}],\"decisions\":[{\"authority\":\"owner\",\"decisionId\":\"decision:8\",\"option\":\"Blue\",\"status\":\"chosen\",\"timeMs\":\"1700000000000\"}],\"lastTool\":{\"operationId\":\"tool-1\",\"receiptDigest\":\"sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7\"},\"nextStep\":\"step-2\",\"plan\":[{\"action\":\"check-default\",\"stepId\":\"step-1\"},{\"action\":\"read-value\",\"stepId\":\"step-2\"}]},\"expectedParent\":null,\"kind\":\"request\",\"observedEventIds\":[\"event:7\",\"event:8\"],\"operation\":\"advanceFrame\",\"operationId\":\"advance-1\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[\"future-required\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"task\":\"task-7\",\"visibleThrough\":\"8\"}"
+      },
+      "reversedRange": {
+        "envelope": {
+          "domain": "graphlm/session-handoff/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "operation": "advanceFrame",
+            "task": "task-7",
+            "branch": "branch-main",
+            "operationId": "advance-1",
+            "expectedParent": null,
+            "observedEventIds": [
+              "event:7",
+              "event:8"
+            ],
+            "delta": {
+              "bindings": [
+                {
+                  "scope": "repo/demo",
+                  "name": "backend",
+                  "type": "backend",
+                  "value": "Blue"
+                },
+                {
+                  "scope": "repo/demo/dispatch",
+                  "name": "backend",
+                  "type": "backend",
+                  "value": "Green"
+                }
+              ],
+              "plan": [
+                {
+                  "stepId": "step-1",
+                  "action": "check-default"
+                },
+                {
+                  "stepId": "step-2",
+                  "action": "read-value"
+                }
+              ],
+              "nextStep": "step-2",
+              "decisions": [
+                {
+                  "decisionId": "decision:8",
+                  "authority": "owner",
+                  "timeMs": "1700000000000",
+                  "option": "Blue",
+                  "status": "chosen"
+                }
+              ],
+              "artifacts": [
+                {
+                  "blobDigest": "sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65",
+                  "begin": "4",
+                  "end": "1",
+                  "sliceDigest": "sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70"
+                }
+              ],
+              "lastTool": {
+                "operationId": "tool-1",
+                "receiptDigest": "sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7"
+              }
+            },
+            "visibleThrough": "8"
+          },
+          "bodyDigest": "sha256:b11ab95b66f2d38a1f3e3cccd72e7bb2966900f66c53cdcdf8398e185c1a73e3"
+        },
+        "canonicalPreimage": "{\"branch\":\"branch-main\",\"delta\":{\"artifacts\":[{\"begin\":\"4\",\"blobDigest\":\"sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65\",\"end\":\"1\",\"sliceDigest\":\"sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70\"}],\"bindings\":[{\"name\":\"backend\",\"scope\":\"repo/demo\",\"type\":\"backend\",\"value\":\"Blue\"},{\"name\":\"backend\",\"scope\":\"repo/demo/dispatch\",\"type\":\"backend\",\"value\":\"Green\"}],\"decisions\":[{\"authority\":\"owner\",\"decisionId\":\"decision:8\",\"option\":\"Blue\",\"status\":\"chosen\",\"timeMs\":\"1700000000000\"}],\"lastTool\":{\"operationId\":\"tool-1\",\"receiptDigest\":\"sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7\"},\"nextStep\":\"step-2\",\"plan\":[{\"action\":\"check-default\",\"stepId\":\"step-1\"},{\"action\":\"read-value\",\"stepId\":\"step-2\"}]},\"expectedParent\":null,\"kind\":\"request\",\"observedEventIds\":[\"event:7\",\"event:8\"],\"operation\":\"advanceFrame\",\"operationId\":\"advance-1\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"task\":\"task-7\",\"visibleThrough\":\"8\"}"
+      },
+      "conflictingRetryAcknowledged": {
+        "envelope": {
+          "domain": "graphlm/session-handoff/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "task": "task-7",
+            "branch": "branch-main",
+            "operationId": "advance-1",
+            "payloadDigest": "sha256:b3e12f22edde404c7a71ac6ca364f17e9824304882ac7ea9d0b02e7a0d95c3e4",
+            "committedParent": null,
+            "committedRoot": "sha256:508c55b65d01d3b90d8f560304d0307bc36ae2836272181694bb5fb835905334",
+            "eventCursor": "10",
+            "artifacts": [
+              {
+                "blobDigest": "sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65",
+                "begin": "4",
+                "end": "33",
+                "sliceDigest": "sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70"
+              }
+            ],
+            "toolReceiptDigest": "sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7",
+            "status": "committed"
+          },
+          "bodyDigest": "sha256:6609077bda0ad27b5a618aec27665bb757a32d86110c98b68465d75d56336783"
+        },
+        "canonicalPreimage": "{\"artifacts\":[{\"begin\":\"4\",\"blobDigest\":\"sha256:54d7017371a0e6a0b3d6422531e76ebca32d351bd7a5c8bcde5c19dfa3de3d65\",\"end\":\"33\",\"sliceDigest\":\"sha256:65b4e378a984614b4cb016ae99f0dd3f9544a3b6069768a1557299020f9f2d70\"}],\"branch\":\"branch-main\",\"committedParent\":null,\"committedRoot\":\"sha256:508c55b65d01d3b90d8f560304d0307bc36ae2836272181694bb5fb835905334\",\"eventCursor\":\"10\",\"kind\":\"receipt\",\"operationId\":\"advance-1\",\"payloadDigest\":\"sha256:b3e12f22edde404c7a71ac6ca364f17e9824304882ac7ea9d0b02e7a0d95c3e4\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"status\":\"committed\",\"task\":\"task-7\",\"toolReceiptDigest\":\"sha256:23e9ae053738cf04d88437581c8e2f18fd27703f92c151f9d8321fb8b7ee47b7\"}"
+      }
+    },
+    "query": {
+      "wrongEnvelope": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v2",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "32",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "addressF32Le": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8",
+            "relationBiases": [
+              {
+                "predicate": "default_backend",
+                "direction": "forward",
+                "bias": 0.5
+              }
+            ],
+            "frontier": [
+              "dispatch"
+            ],
+            "limits": {
+              "k": 3,
+              "visits": "8",
+              "bytes": "128",
+              "deadlineMs": "200"
+            }
+          },
+          "bodyDigest": "sha256:57eb26a89a51b53669242b64fd7fdc444302e66675d766f662777b31338da210"
+        },
+        "canonicalPreimage": "{\"addressF32Le\":\"AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"frontier\":[\"dispatch\"],\"kind\":\"request\",\"limits\":{\"bytes\":\"128\",\"deadlineMs\":\"200\",\"k\":3,\"visits\":\"8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"32\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"relationBiases\":[{\"bias\":0.5,\"direction\":\"forward\",\"predicate\":\"default_backend\"}],\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\"}"
+      },
+      "wrongHash": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "32",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "addressF32Le": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8",
+            "relationBiases": [
+              {
+                "predicate": "default_backend",
+                "direction": "forward",
+                "bias": 0.5
+              }
+            ],
+            "frontier": [
+              "dispatch"
+            ],
+            "limits": {
+              "k": 3,
+              "visits": "8",
+              "bytes": "128",
+              "deadlineMs": "200"
+            }
+          },
+          "bodyDigest": "sha256:c0e7ace24bb6ce9fb13290704afb711225f38539dee389e5505a961aa5add9f4"
+        },
+        "canonicalPreimage": "{\"addressF32Le\":\"AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"frontier\":[\"dispatch\"],\"kind\":\"request\",\"limits\":{\"bytes\":\"128\",\"deadlineMs\":\"200\",\"k\":3,\"visits\":\"8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"32\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"relationBiases\":[{\"bias\":0.5,\"direction\":\"forward\",\"predicate\":\"default_backend\"}],\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\"}"
+      },
+      "unknownFeature": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [
+              "future-required"
+            ],
+            "kind": "request",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "32",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "addressF32Le": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8",
+            "relationBiases": [
+              {
+                "predicate": "default_backend",
+                "direction": "forward",
+                "bias": 0.5
+              }
+            ],
+            "frontier": [
+              "dispatch"
+            ],
+            "limits": {
+              "k": 3,
+              "visits": "8",
+              "bytes": "128",
+              "deadlineMs": "200"
+            }
+          },
+          "bodyDigest": "sha256:9beb352f31846ad49cc42105d297a628f6da3b3002911f7f852f5a4e0df93ed0"
+        },
+        "canonicalPreimage": "{\"addressF32Le\":\"AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"frontier\":[\"dispatch\"],\"kind\":\"request\",\"limits\":{\"bytes\":\"128\",\"deadlineMs\":\"200\",\"k\":3,\"visits\":\"8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"32\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"relationBiases\":[{\"bias\":0.5,\"direction\":\"forward\",\"predicate\":\"default_backend\"}],\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requiredFeatures\":[\"future-required\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\"}"
+      },
+      "nonfiniteAddress": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "32",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "addressF32Le": "AACAfwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8",
+            "relationBiases": [
+              {
+                "predicate": "default_backend",
+                "direction": "forward",
+                "bias": 0.5
+              }
+            ],
+            "frontier": [
+              "dispatch"
+            ],
+            "limits": {
+              "k": 3,
+              "visits": "8",
+              "bytes": "128",
+              "deadlineMs": "200"
+            }
+          },
+          "bodyDigest": "sha256:e5f975c6b66336cb2777d6111e547b2b4f7fe092a13a5f921916b7c973525a30"
+        },
+        "canonicalPreimage": "{\"addressF32Le\":\"AACAfwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"frontier\":[\"dispatch\"],\"kind\":\"request\",\"limits\":{\"bytes\":\"128\",\"deadlineMs\":\"200\",\"k\":3,\"visits\":\"8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"32\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"relationBiases\":[{\"bias\":0.5,\"direction\":\"forward\",\"predicate\":\"default_backend\"}],\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\"}"
+      },
+      "overflowFence": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "18446744073709551616",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "addressF32Le": "AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8",
+            "relationBiases": [
+              {
+                "predicate": "default_backend",
+                "direction": "forward",
+                "bias": 0.5
+              }
+            ],
+            "frontier": [
+              "dispatch"
+            ],
+            "limits": {
+              "k": 3,
+              "visits": "8",
+              "bytes": "128",
+              "deadlineMs": "200"
+            }
+          },
+          "bodyDigest": "sha256:f7d02b5b7055bfb9340934628527491721c48c937c1832ecb12684153aeeb65f"
+        },
+        "canonicalPreimage": "{\"addressF32Le\":\"AACAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"frontier\":[\"dispatch\"],\"kind\":\"request\",\"limits\":{\"bytes\":\"128\",\"deadlineMs\":\"200\",\"k\":3,\"visits\":\"8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"18446744073709551616\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"relationBiases\":[{\"bias\":0.5,\"direction\":\"forward\",\"predicate\":\"default_backend\"}],\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requiredFeatures\":[],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\"}"
+      },
+      "laterPrefixDisclosure": {
+        "envelope": {
+          "domain": "graphlm/latent-query/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "receipt",
+            "release": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+            "frameRoot": null,
+            "validTimeMs": "1700000000000",
+            "systemCursors": [
+              {
+                "authority": "fixture-publisher",
+                "cursor": "10"
+              }
+            ],
+            "fieldViewDigest": "sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b",
+            "prefixFence": "33",
+            "depth": 2,
+            "scorerDigest": "sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349",
+            "encoderDigest": "sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce",
+            "requestDigest": "sha256:0cf2d7fb1c637dae778dad5e3f4ccc67499c3391b990590d8c2526fc2fa4af33",
+            "selected": [
+              {
+                "logicalId": "sha256:3ee19ccb689db225000c2a45ab079c9a4b9651622e045f5190446efb45caae5a",
+                "score": 0.75,
+                "evidence": [
+                  {
+                    "evidenceId": "sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b",
+                    "handle": "fixture-evidence:sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b"
+                  }
+                ]
+              },
+              {
+                "logicalId": "sha256:dddc5e57630702b9ab1950be77d2588c7b00a730d799539bc44ae8bc1ae3c3df",
+                "score": 0.75,
+                "evidence": [
+                  {
+                    "evidenceId": "sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75",
+                    "handle": "fixture-evidence:sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75"
+                  }
+                ]
+              }
+            ],
+            "visits": "4",
+            "bytes": "16",
+            "status": "ok",
+            "error": null,
+            "revalidation": "eligible",
+            "coverage": "complete",
+            "bindingLimit": null
+          },
+          "bodyDigest": "sha256:ad6f336314b8f0ca8dddb62fafdf0be1095286382296b49c27faf69239522945"
+        },
+        "canonicalPreimage": "{\"bindingLimit\":null,\"bytes\":\"16\",\"coverage\":\"complete\",\"depth\":2,\"encoderDigest\":\"sha256:a9da7348f58549731e06d24359af68b84cde7e4bf252f94f182b1d3f98d52fce\",\"error\":null,\"fieldViewDigest\":\"sha256:d193bd315f8ff990a7d9569f514c47fa1d5f24f5cc47c15920eb0e3090f9b43b\",\"frameRoot\":null,\"kind\":\"receipt\",\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"prefixFence\":\"33\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"release\":\"sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d\",\"requestDigest\":\"sha256:0cf2d7fb1c637dae778dad5e3f4ccc67499c3391b990590d8c2526fc2fa4af33\",\"requiredFeatures\":[],\"revalidation\":\"eligible\",\"schemaMajor\":1,\"scope\":\"repo/demo\",\"scorerDigest\":\"sha256:25a083eb1262f6073ceef063fbfa86c4c2b6cd3a4f1daeda6d51b72008312349\",\"selected\":[{\"evidence\":[{\"evidenceId\":\"sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b\",\"handle\":\"fixture-evidence:sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b\"}],\"logicalId\":\"sha256:3ee19ccb689db225000c2a45ab079c9a4b9651622e045f5190446efb45caae5a\",\"score\":0.75},{\"evidence\":[{\"evidenceId\":\"sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75\",\"handle\":\"fixture-evidence:sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75\"}],\"logicalId\":\"sha256:dddc5e57630702b9ab1950be77d2588c7b00a730d799539bc44ae8bc1ae3c3df\",\"score\":0.75}],\"status\":\"ok\",\"systemCursors\":[{\"authority\":\"fixture-publisher\",\"cursor\":\"10\"}],\"validTimeMs\":\"1700000000000\",\"visits\":\"4\"}"
+      }
+    },
+    "learning": {
+      "wrongEnvelope": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v2",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "exposed",
+            "assignmentProbability": 0.75,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": {
+              "cursor": "41",
+              "reference": "sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8"
+            },
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83"
+          },
+          "bodyDigest": "sha256:72b1dfe78fa2ba19356c176750e80503cdb8406ac67b6854ee31a560d860262d"
+        },
+        "canonicalPreimage": "{\"assignment\":\"exposed\",\"assignmentProbability\":0.75,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"request\",\"outcome\":{\"cursor\":\"41\",\"reference\":\"sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      },
+      "wrongHash": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [],
+            "kind": "request",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "exposed",
+            "assignmentProbability": 0.75,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": {
+              "cursor": "41",
+              "reference": "sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8"
+            },
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83"
+          },
+          "bodyDigest": "sha256:6f9820db377525fdabd8014f9c5bd0067184bc2ee417f670870dfca5e2e9943a"
+        },
+        "canonicalPreimage": "{\"assignment\":\"exposed\",\"assignmentProbability\":0.75,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"request\",\"outcome\":{\"cursor\":\"41\",\"reference\":\"sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      },
+      "unknownFeature": {
+        "envelope": {
+          "domain": "graphlm/learning-receipt/v1",
+          "body": {
+            "schemaMajor": 1,
+            "producer": "graphlm-local-fixture",
+            "scope": "repo/demo",
+            "purpose": "fixture-memory",
+            "policyDigest": "sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254",
+            "requiredFeatures": [
+              "future-required"
+            ],
+            "kind": "request",
+            "group": "group-fixture",
+            "roots": [
+              "sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f",
+              "sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce"
+            ],
+            "episodeId": "episode-1",
+            "assignment": "exposed",
+            "assignmentProbability": 0.75,
+            "baseDigest": "sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87",
+            "trainingPurpose": "fixture-replay",
+            "split": "train",
+            "expiresMs": "1700000000100",
+            "featureCutoff": "40",
+            "featureDigest": "sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3",
+            "outcome": {
+              "cursor": "41",
+              "reference": "sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8"
+            },
+            "dependentManifest": "sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83"
+          },
+          "bodyDigest": "sha256:12d4dac48aace3478dd1eb441dc6ffb5374ba9a89a7061c0438e5a70014f9749"
+        },
+        "canonicalPreimage": "{\"assignment\":\"exposed\",\"assignmentProbability\":0.75,\"baseDigest\":\"sha256:ccea83f7cd7f1a1d92ac2fd0396a6916882a506234ab468a92d09621f6e95b87\",\"dependentManifest\":\"sha256:07d3e007a6afb34ce760630b79e2e566d2a8060f0d9ebf021387465812606b83\",\"episodeId\":\"episode-1\",\"expiresMs\":\"1700000000100\",\"featureCutoff\":\"40\",\"featureDigest\":\"sha256:3357844547958c833742cfa27a1e59b3857bc579627e28fdf8b71db310c125b3\",\"group\":\"group-fixture\",\"kind\":\"request\",\"outcome\":{\"cursor\":\"41\",\"reference\":\"sha256:35c13d2307b06633dbb66fed8edfe97f6dc0bd664fa26beccbc52904a677baf8\"},\"policyDigest\":\"sha256:e5f8b5273e2b1563b3be9cc5c00680b76b5a2c0a8139044d608a85481c481254\",\"producer\":\"graphlm-local-fixture\",\"purpose\":\"fixture-memory\",\"requiredFeatures\":[\"future-required\"],\"roots\":[\"sha256:0df35fc640268eebd53ea2ae3b4dac8e433503d2094cc23c697c33f947d0781f\",\"sha256:4928fee11a0a928f435fe9d92eba202f8693a39004f849e763b607853676f6ce\"],\"schemaMajor\":1,\"scope\":\"repo/demo\",\"split\":\"train\",\"trainingPurpose\":\"fixture-replay\"}"
+      }
+    }
+  }
+}

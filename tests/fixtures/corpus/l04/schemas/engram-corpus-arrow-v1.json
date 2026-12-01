@@ -1,0 +1,891 @@
+{
+  "schema": "engram_corpus_arrow_v1",
+  "schemaMajor": 1,
+  "description": "Release profile_digest is SHA-256 of this file's exact bytes.",
+  "format": {
+    "container": "Arrow IPC File",
+    "metadataVersion": "V5",
+    "endianness": "little",
+    "compression": "none",
+    "maxBatchRows": 64,
+    "shardCount": 2
+  },
+  "schemaMetadata": {
+    "engram.contract": "engram_corpus_arrow_v1",
+    "engram.schema_major": "1",
+    "engram.ipc": "file-v5-le-uncompressed"
+  },
+  "dynamicSchemaMetadata": {
+    "engram.table": "table name",
+    "engram.required_features": "JCS array of requiredFeatures in declared order"
+  },
+  "fieldMetadata": {
+    "engram.unit": "unit when specified",
+    "engram.logical_type": "logicalType when specified"
+  },
+  "requiredFeatures": [
+    "directed-assertion-occurrences",
+    "exact-utf8-rendition-spans",
+    "explicit-score-basis",
+    "split-and-fragment-lineage",
+    "typed-object-union"
+  ],
+  "partition": "Sort each table by the UTF-8 bytes of the JCS primary-key array. Place row i in shard i mod 2 (zero-based). Keep sorted order within each shard. An empty shard still has an IPC file with the table schema. Physical placement is excluded from logical identity.",
+  "logicalState": "JCS object keyed by table name, with full rows sorted by the same primary key. JSON digests are sha256:<hex>, binary is unpadded base64url, Int64/UInt64 are decimal strings and JCS columns are parsed JSON values. Hash with engram-corpus/logical-state/v1 and NUL separator.",
+  "identity": {
+    "algorithm": "SHA256(UTF8(domain) || NUL || UTF8(RFC8785(preimage)))",
+    "typedObject": {
+      "entity": "[\"entity\", object_entity_id]",
+      "literal": "[\"literal\", [\"base64url\", literal_bytes], literal_datatype, literal_unit, literal_language]"
+    },
+    "qualifiers": "Order by name in deterministic order. Preserve any semantically ordered values. The golden rows have no qualifiers.",
+    "preimages": {
+      "engram-corpus/slot/v1": "[scope_ref, subject_id, predicate, qualifiers] for declared single-valued predicates",
+      "engram-corpus/fact/v1": "[scope_ref, subject_id, predicate, typedObject, qualifiers] with effective oriented endpoints",
+      "engram-corpus/assertion/v1": "[fact_key, source_ref, evidence_version, fragment.producer, fragment.derivation_version, occurrence] where evidence_version is the primary evidence ID",
+      "engram-corpus/evidence/v1": "[source_ref, source_sha256, text_sha256, conversion, start, end, role] or [\"unanchored\", source_ref, source_sha256, text_sha256, conversion, locator, role, citation]",
+      "engram-corpus/rendition/v1": "[source_ref, text_sha256, conversion]"
+    }
+  },
+  "joins": [
+    "renditions.source_ref -> sources.source_ref",
+    "entity_mappings.(scope_ref,canonical_id) -> entities.(scope_ref,entity_id) when resolved",
+    "mentions.evidence_id -> evidence.evidence_id; each candidate ID joins entities in mention scope",
+    "assertions.(scope_ref,subject_id) and nonnull (scope_ref,object_entity_id) -> entities.(scope_ref,entity_id)",
+    "assertions.source_ref -> sources.source_ref; source_revision must match its source_version",
+    "evidence.rendition_id -> renditions.rendition_id for the same evidence.source_ref; source/text digests agree with source/rendition",
+    "assertion_evidence.assertion_id -> assertions.assertion_id; evidence_id -> evidence.evidence_id",
+    "hyperedge_members.hyperedge_id -> hyperedges.hyperedge_id; member_id -> entities.entity_id in hyperedge scope; nonnull evidence_id -> evidence.evidence_id",
+    "fragments.source_ref -> sources.source_ref; input_sha256 agrees with raw_sha256",
+    "assertions, mentions, entity_mappings, hyperedges and coverage.fragment_id -> fragments.fragment_id",
+    "coverage.source_ref -> sources.source_ref and agrees with fragments.source_ref; grouping uses inherited split"
+  ],
+  "invariants": [
+    "All primary keys are unique across a release. Source references include a stable repository/path namespace. Preserve revision-bound origin references outside assertion identity.",
+    "Rows store effective source-to-target order and direction=forward. Reciprocal observations exchange endpoints. object_kind selects entity or literal, never both. Keep exact typed lexical bytes.",
+    "Validity is source_revision (source_version only) or interval_ms (inclusive signed milliseconds with optional end); absent world time for revision-only code.",
+    "For exact evidence both offsets and slice digest are present; unanchored locators have all three null. Verify UTF-8 boundaries, ordered in-bounds range and slice digest.",
+    "Nullable confidence preserves zero. Allowed score origins: producer, default, aggregate, unknown. calibration is none. Grounding score is independent of extraction score.",
+    "Hyperedge role/ordinal nulls preserve missing source information. Unknown required semantics are rejected. Permitted extension payloads are attached to their producing fragments."
+  ],
+  "goldenRows": {
+    "path": "fixtures/graph/expected.json",
+    "pointer": "/releases",
+    "member": "rows",
+    "releases": [
+      "A",
+      "B"
+    ],
+    "shardsPerTable": 2
+  },
+  "tables": [
+    {
+      "group": "source_entity",
+      "name": "sources",
+      "primaryKey": [
+        "source_ref"
+      ],
+      "fields": [
+        {
+          "name": "source_ref",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "uri",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "source_version",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "tree",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "blob",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "raw_sha256",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "permitted_use",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "family_id",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "dedup_clusters",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "rfc8785"
+        },
+        {
+          "name": "split",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "cutoff_ref",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "derived_from",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "rfc8785"
+        },
+        {
+          "name": "exclusion_refs",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "rfc8785"
+        }
+      ]
+    },
+    {
+      "group": "source_entity",
+      "name": "renditions",
+      "primaryKey": [
+        "rendition_id"
+      ],
+      "fields": [
+        {
+          "name": "rendition_id",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "source_ref",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "text_sha256",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "conversion",
+          "type": "Utf8",
+          "nullable": true,
+          "unit": null,
+          "logicalType": "rfc8785"
+        },
+        {
+          "name": "byte_length",
+          "type": "UInt64",
+          "nullable": false,
+          "unit": "bytes"
+        },
+        {
+          "name": "bytes",
+          "type": "Binary",
+          "nullable": false,
+          "unit": "original bytes"
+        }
+      ]
+    },
+    {
+      "group": "source_entity",
+      "name": "entities",
+      "primaryKey": [
+        "scope_ref",
+        "entity_id"
+      ],
+      "fields": [
+        {
+          "name": "scope_ref",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "entity_id",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "display_name",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        }
+      ]
+    },
+    {
+      "group": "source_entity",
+      "name": "entity_mappings",
+      "primaryKey": [
+        "mapping_id"
+      ],
+      "fields": [
+        {
+          "name": "mapping_id",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "scope_ref",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "producer_entity_id",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "kind",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "canonical_id",
+          "type": "Utf8",
+          "nullable": true,
+          "unit": null
+        },
+        {
+          "name": "surface",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "mapping_version",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "fragment_id",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        }
+      ]
+    },
+    {
+      "group": "source_entity",
+      "name": "mentions",
+      "primaryKey": [
+        "mention_id"
+      ],
+      "fields": [
+        {
+          "name": "mention_id",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "scope_ref",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "evidence_id",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "candidate_ids",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "rfc8785"
+        },
+        {
+          "name": "status",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "fragment_id",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        }
+      ]
+    },
+    {
+      "group": "assertion_evidence",
+      "name": "assertions",
+      "primaryKey": [
+        "assertion_id"
+      ],
+      "fields": [
+        {
+          "name": "assertion_id",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "fact_key",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "slot_key",
+          "type": "FixedSizeBinary[32]",
+          "nullable": true,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "scope_ref",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "subject_id",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "predicate",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "direction",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "object_kind",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "object_entity_id",
+          "type": "Utf8",
+          "nullable": true,
+          "unit": null
+        },
+        {
+          "name": "literal_bytes",
+          "type": "Binary",
+          "nullable": true,
+          "unit": null
+        },
+        {
+          "name": "literal_datatype",
+          "type": "Utf8",
+          "nullable": true,
+          "unit": null
+        },
+        {
+          "name": "literal_unit",
+          "type": "Utf8",
+          "nullable": true,
+          "unit": null
+        },
+        {
+          "name": "literal_language",
+          "type": "Utf8",
+          "nullable": true,
+          "unit": null
+        },
+        {
+          "name": "qualifiers",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "rfc8785"
+        },
+        {
+          "name": "edge_key",
+          "type": "Utf8",
+          "nullable": true,
+          "unit": null
+        },
+        {
+          "name": "origin_refs",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "rfc8785"
+        },
+        {
+          "name": "source_ref",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "evidence_version",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "occurrence",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "fragment_id",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "validity_kind",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "source_version",
+          "type": "Utf8",
+          "nullable": true,
+          "unit": null
+        },
+        {
+          "name": "valid_from_ms",
+          "type": "Int64",
+          "nullable": true,
+          "unit": "unix milliseconds inclusive"
+        },
+        {
+          "name": "valid_to_ms",
+          "type": "Int64",
+          "nullable": true,
+          "unit": "unix milliseconds inclusive"
+        },
+        {
+          "name": "basis_label",
+          "type": "Utf8",
+          "nullable": true,
+          "unit": null
+        },
+        {
+          "name": "raw_score",
+          "type": "Float64",
+          "nullable": true,
+          "unit": "uncalibrated producer scale"
+        },
+        {
+          "name": "score_origin",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "calibration",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "review_status",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        }
+      ]
+    },
+    {
+      "group": "assertion_evidence",
+      "name": "evidence",
+      "primaryKey": [
+        "evidence_id"
+      ],
+      "fields": [
+        {
+          "name": "evidence_id",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "source_ref",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "rendition_id",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "source_sha256",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "text_sha256",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "role",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "start",
+          "type": "UInt64",
+          "nullable": true,
+          "unit": "utf8_byte inclusive"
+        },
+        {
+          "name": "end",
+          "type": "UInt64",
+          "nullable": true,
+          "unit": "utf8_byte exclusive"
+        },
+        {
+          "name": "slice_sha256",
+          "type": "FixedSizeBinary[32]",
+          "nullable": true,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "locator",
+          "type": "Utf8",
+          "nullable": true,
+          "unit": null,
+          "logicalType": "rfc8785"
+        },
+        {
+          "name": "citation",
+          "type": "Utf8",
+          "nullable": true,
+          "unit": null
+        },
+        {
+          "name": "grounding_score",
+          "type": "Float64",
+          "nullable": true,
+          "unit": "uncalibrated grounding scale"
+        }
+      ]
+    },
+    {
+      "group": "assertion_evidence",
+      "name": "assertion_evidence",
+      "primaryKey": [
+        "assertion_id",
+        "ordinal"
+      ],
+      "fields": [
+        {
+          "name": "assertion_id",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "evidence_id",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "ordinal",
+          "type": "UInt32",
+          "nullable": false,
+          "unit": "zero-based citation order"
+        }
+      ]
+    },
+    {
+      "group": "hyperedge_membership",
+      "name": "hyperedges",
+      "primaryKey": [
+        "hyperedge_id"
+      ],
+      "fields": [
+        {
+          "name": "hyperedge_id",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "scope_ref",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "producer_hyperedge_id",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "kind",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "membership_semantics",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "fragment_id",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        }
+      ]
+    },
+    {
+      "group": "hyperedge_membership",
+      "name": "hyperedge_members",
+      "primaryKey": [
+        "hyperedge_id",
+        "member_id"
+      ],
+      "fields": [
+        {
+          "name": "hyperedge_id",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "member_id",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "role",
+          "type": "Utf8",
+          "nullable": true,
+          "unit": null
+        },
+        {
+          "name": "ordinal",
+          "type": "UInt32",
+          "nullable": true,
+          "unit": "zero-based source order"
+        },
+        {
+          "name": "evidence_id",
+          "type": "FixedSizeBinary[32]",
+          "nullable": true,
+          "unit": null,
+          "logicalType": "sha256"
+        }
+      ]
+    },
+    {
+      "group": "lineage_coverage",
+      "name": "fragments",
+      "primaryKey": [
+        "fragment_id"
+      ],
+      "fields": [
+        {
+          "name": "fragment_id",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "producer",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "derivation_version",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "source_ref",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "input_sha256",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "profile_digest",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "grammar_digest",
+          "type": "FixedSizeBinary[32]",
+          "nullable": true,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "config_digest",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "prompt_digest",
+          "type": "FixedSizeBinary[32]",
+          "nullable": true,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "review_basis",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "extension_payload",
+          "type": "Utf8",
+          "nullable": true,
+          "unit": null,
+          "logicalType": "rfc8785"
+        }
+      ]
+    },
+    {
+      "group": "lineage_coverage",
+      "name": "coverage",
+      "primaryKey": [
+        "source_ref",
+        "fragment_id"
+      ],
+      "fields": [
+        {
+          "name": "source_ref",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "fragment_id",
+          "type": "FixedSizeBinary[32]",
+          "nullable": false,
+          "unit": null,
+          "logicalType": "sha256"
+        },
+        {
+          "name": "scope_ref",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "split_component",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "status",
+          "type": "Utf8",
+          "nullable": false,
+          "unit": null
+        },
+        {
+          "name": "exclusion_reason",
+          "type": "Utf8",
+          "nullable": true,
+          "unit": null
+        },
+        {
+          "name": "assertion_count",
+          "type": "UInt32",
+          "nullable": false,
+          "unit": "rows"
+        },
+        {
+          "name": "unresolved_count",
+          "type": "UInt32",
+          "nullable": false,
+          "unit": "rows"
+        }
+      ]
+    }
+  ]
+}
