@@ -929,6 +929,134 @@ describe("tests/memory-search-v2-schema.test.ts", () => {
     }
   });
 
+  it("N2: wire integers refuse -0 and unsafe integers", () => {
+    const line = {
+      event_record_id: "ev_1",
+      digest: DIGEST,
+      locator: "session-db:1",
+      line_start: 0,
+      line_end: 0,
+      disclosure: "reference",
+    };
+    expect(validateSessionHistoryMatchWireV1({ ...line, line_start: -0 }).ok).toBe(false);
+    expect(validateSessionHistoryMatchWireV1({ ...line, line_end: 2 ** 60 }).ok).toBe(false);
+    expect(
+      validateSessionHistoryMatchWireV1({
+        ...line,
+        line_start: Number.MAX_SAFE_INTEGER,
+        line_end: Number.MAX_SAFE_INTEGER,
+      }).ok,
+    ).toBe(true);
+    const query = makeMinimalQuery();
+    expect(validateSessionContextQueryWireV1({ ...query, version: -0 }).ok).toBe(false);
+    expect(validateSessionContextQueryWireV1({ ...query, version: 2 ** 60 }).ok).toBe(false);
+    expect(
+      validateSessionContextQueryWireV1({ ...query, version: Number.MAX_SAFE_INTEGER }).ok,
+    ).toBe(true);
+    const keep = {
+      op: "keep",
+      by: "agent",
+      source_event_record_ids: ["ev_1"],
+      match: { kind: "text", text: "t" },
+      based_on_version: 0,
+    };
+    expect(validateSessionContextAmendmentWireV1({ ...keep, based_on_version: -0 }).ok).toBe(false);
+    expect(validateSessionContextAmendmentWireV1({ ...keep, based_on_version: 2 ** 60 }).ok).toBe(false);
+  });
+
+  it("N3: author_model_ref requires provider:model", () => {
+    const keep = {
+      op: "keep",
+      by: "agent",
+      source_event_record_ids: ["ev_1"],
+      based_on_version: 0,
+      match: { kind: "text", text: "t" },
+    };
+    expect(validateSessionContextAmendmentWireV1({ ...keep, author_model_ref: "notamodel" }).ok)
+      .toBe(false);
+    expect(validateSessionContextAmendmentWireV1({ ...keep, author_model_ref: "provider:model" }).ok)
+      .toBe(true);
+    const shadow = { ...keep, by: "shadow", author_model_ref: "provider:model" };
+    expect(validateSessionContextAmendmentWireV1(shadow).ok).toBe(true);
+    expect(validateSessionContextAmendmentWireV1({ ...shadow, author_model_ref: "notamodel" }).ok)
+      .toBe(false);
+    const selFor = (model?: string) => ({
+      selector_id: SCS_A,
+      match: { kind: "text", text: "t" },
+      by: "agent",
+      ...(model === undefined ? {} : { author_model_ref: model }),
+      source_event_record_ids: [],
+    });
+    const query = makeMinimalQuery();
+    expect(validateSessionContextQueryWireV1({ ...query, selectors: [selFor("notamodel")] }).ok)
+      .toBe(false);
+    expect(validateSessionContextQueryWireV1({ ...query, selectors: [selFor("provider:model")] }).ok)
+      .toBe(true);
+  });
+
+  it("N4: v2 arrays are bounded", () => {
+    const full = makeFullQuery();
+    expect(validateSessionContextQueryWireV1({
+      ...full,
+      track_scope: Array.from({ length: 65 }, () => full.track_scope[0]),
+    }).ok).toBe(false);
+    expect(validateSessionContextQueryWireV1({
+      ...full,
+      ontologies: Array.from({ length: 65 }, () => full.ontologies[0]),
+    }).ok).toBe(false);
+    expect(validateSessionContextQueryWireV1({
+      ...full,
+      pinned_event_record_ids: Array.from({ length: 257 }, () => "ev_1"),
+    }).ok).toBe(false);
+    expect(validateSessionContextQueryWireV1({
+      ...full,
+      selectors: Array.from({ length: 65 }, () => full.selectors[0]),
+    }).ok).toBe(false);
+    expect(validateSessionContextQueryWireV1({
+      ...full,
+      selectors: Array.from({ length: 64 }, () => full.selectors[0]),
+    }).ok).toBe(true);
+    const match = {
+      event_record_id: "ev_1",
+      digest: DIGEST,
+      locator: "session-db:1",
+      line_start: 0,
+      line_end: 0,
+      disclosure: "reference",
+    };
+    const rankReceipt = {
+      request_digest: DIGEST,
+      authorization_receipt_digest: DIGEST,
+      profile: "offline_lexical_v1",
+      profile_version: "profile:sj5a",
+      profile_config_digest: DIGEST,
+      valid_as_of: 1,
+      system_as_of: "0",
+      snapshot_id: "snapshot:sj5a",
+      snapshot_digest: DIGEST,
+      candidate_count: 0,
+      candidate_ids_digest: DIGEST,
+      scoring_formula_ref: "scoring:sj5a",
+      ordered_ids_digest: DIGEST,
+      revalidation_receipt_digest: DIGEST,
+      projection_receipt_digests: [],
+      issued_at: "2026-11-29T12:00:00.000Z",
+      receipt_digest: DIGEST,
+    };
+    const pageFor = (history_matches: unknown[]) => ({
+      records: [],
+      rank_receipt: rankReceipt,
+      response_digest: DIGEST,
+      history_matches,
+    });
+    expect(validateSearchOutputV2(pageFor(Array.from({ length: 51 }, () => match))).ok).toBe(false);
+    expect(validateSearchOutputV2(pageFor(Array.from({ length: 50 }, () => match))).ok).toBe(true);
+    expect(SEARCH_RESULT_PAYLOAD_V2_SCHEMA.properties.history_matches.maxItems).toBe(50);
+    expect(SESSION_CONTEXT_QUERY_WIRE_V2_SCHEMA.properties.selectors.maxItems).toBe(64);
+    expect(SESSION_CONTEXT_QUERY_WIRE_V2_SCHEMA.properties.track_scope.maxItems).toBe(64);
+    expect(SESSION_CONTEXT_QUERY_WIRE_V2_SCHEMA.properties.version.maximum).toBe(9007199254740991);
+  });
+
   it("guards: no clock, randomness or process IO in the v2 path", () => {
     const sources = [
       "../src/session-front-contracts.ts",
