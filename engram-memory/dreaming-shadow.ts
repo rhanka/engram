@@ -220,7 +220,7 @@ export function computeWilsonLcb95V1(input: unknown)
 
 const PROSPECTIVE_KEYS = new Set(["confirmation_kind",
   "error_observed_on_cited_path", "fix_concordance_verified",
-  "verifier_score_0_to_100"]);
+  "citation_overlap_verified", "verifier_score_0_to_100"]);
 const PROSPECTIVE_REQUIRED = [...PROSPECTIVE_KEYS];
 
 function parseBool(value: PlainDreamingValue, path: string): boolean {
@@ -247,14 +247,17 @@ export function isProspectiveConfirmationCountedV1(input: unknown)
       "prospective.error_observed_on_cited_path");
     const concord = parseBool(rec.fix_concordance_verified!,
       "prospective.fix_concordance_verified");
+    const overlap = parseBool(rec.citation_overlap_verified!,
+      "prospective.citation_overlap_verified");
     const score = parseIntInRange(rec.verifier_score_0_to_100!,
       "prospective.verifier_score_0_to_100", 0, 100);
-    const tier2ok = concord === true && score >= 80;
-    if (kind === "owner_or_pr_or_track" && tier2ok === true) {
+    if (kind === "owner_or_pr_or_track" && overlap === true &&
+      score >= 80) {
       return Object.freeze({ counts_toward_confirmed: true as const,
       }) as AdmittedProspectiveV1;
     }
-    if (kind === "error_fix" && observed === true && tier2ok === true) {
+    if (kind === "error_fix" && observed === true && concord === true &&
+      score >= 80) {
       return Object.freeze({ counts_toward_confirmed: true as const,
       }) as AdmittedProspectiveV1;
     }
