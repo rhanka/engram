@@ -3,7 +3,16 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  const readdirSync = (...args: [string]): string[] => {
+    const out = actual.readdirSync(args[0]) as string[];
+    return args[0].endsWith("contracts") ? [...out].sort().reverse() : out;
+  };
+  return { ...actual, readdirSync };
+});
 import {
   CorpusAssetError,
   loadLock,
@@ -323,6 +332,16 @@ describe("contract assets", () => {
     } finally {
       rmSync(dirUnknown, { recursive: true, force: true });
     }
+    const dirStray = scratchTree();
+    try {
+      const lock = readLock(dirStray) as { files: { upstream: string; vendored: string }[] };
+      lock.files[0]!.vendored = "tests/fixtures/corpus/l04/stray.json";
+      writeFileSync(join(dirStray, LOCK_REL), `${JSON.stringify(lock, null, 2)}\n`);
+      expect(() => loadLock(dirStray)).toThrow(/corpus-lock-invalid/);
+      expect(() => verifyContractAssets(dirStray)).toThrow(/corpus-lock-invalid/);
+    } finally {
+      rmSync(dirStray, { recursive: true, force: true });
+    }
   });
 
   it("a malformed lock and a missing or malformed inventory fail closed with CorpusAssetError", () => {
@@ -387,6 +406,67 @@ describe("contract assets", () => {
       }
     } finally {
       rmSync(kit, { recursive: true, force: true });
+      rmSync(outsideDir, { recursive: true, force: true });
+    }
+  });
+
+  it("staging into a kit with a symlinked directory is refused and writes nothing outside", () => {
+    const kit = mkdtempSync(join(tmpdir(), "corpus-kit-"));
+    const outsideDir = mkdtempSync(join(tmpdir(), "corpus-outside-"));
+    try {
+      symlinkSync(outsideDir, join(kit, "l04"));
+      try {
+        stageKitTree({ repoRoot: REPO, kitDir: kit });
+        expect.unreachable("symlinked staging dir must throw");
+      } catch (error) {
+        expect((error as CorpusAssetError).code).toBe("corpus-path-escape");
+      }
+      expect(readdirSync(outsideDir)).toEqual([]);
+    } finally {
+      rmSync(kit, { recursive: true, force: true });
+      rmSync(outsideDir, { recursive: true, force: true });
+    }
+  });
+
+  it("a kit inventory with malformed entries fails closed with corpus-inventory-invalid", () => {
+    const kit = mkdtempSync(join(tmpdir(), "corpus-kit-"));
+    try {
+      stageKitTree({ repoRoot: REPO, kitDir: kit });
+      for (const bad of [[null], [{ path: 42, bytes: 1, sha256: "00".repeat(32) }], [{ path: "l04/x", bytes: "1", sha256: "00".repeat(32) }]]) {
+        writeFileSync(join(kit, "inventory.json"), JSON.stringify(bad));
+        try {
+          readKitAsset(kit, "l04/schemas/source-plan-v1.json");
+          expect.unreachable("malformed inventory must throw");
+        } catch (error) {
+          expect(error).toBeInstanceOf(CorpusAssetError);
+          expect((error as CorpusAssetError).code).toBe("corpus-inventory-invalid");
+        }
+      }
+    } finally {
+      rmSync(kit, { recursive: true, force: true });
+    }
+  });
+
+  it("a vendored file replaced by a symlink outside is refused as corpus-path-escape", () => {
+    const dir = scratchTree();
+    const outsideDir = mkdtempSync(join(tmpdir(), "corpus-outside-"));
+    try {
+      const lock = loadLock(dir);
+      const entry = lock.files[0]!;
+      const target = join(dir, entry.vendored);
+      const bytes = readFileSync(target);
+      const secretPath = join(outsideDir, "secret.json");
+      writeFileSync(secretPath, bytes);
+      rmSync(target);
+      symlinkSync(secretPath, target);
+      try {
+        verifyContractAssets(dir);
+        expect.unreachable("symlinked source must throw");
+      } catch (error) {
+        expect((error as CorpusAssetError).code).toBe("corpus-path-escape");
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
       rmSync(outsideDir, { recursive: true, force: true });
     }
   });
