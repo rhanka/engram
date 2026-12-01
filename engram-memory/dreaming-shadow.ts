@@ -43,8 +43,9 @@ export type AdmittedShadowPairingV1 = ShadowAdmitted<"shadow_pairing", {
 }>;
 
 const PAIRING_KEYS = new Set(["drafter_model_family", "verifier_model_family",
-  "available_families"]);
-const PAIRING_REQUIRED = [...PAIRING_KEYS];
+  "available_families", "drafter_provider_id", "verifier_provider_id"]);
+const PAIRING_REQUIRED = ["drafter_model_family", "verifier_model_family",
+  "available_families"];
 
 function parseFamily(value: PlainDreamingValue, path: string)
   : CanonicalModelFamilyIdV1 {
@@ -119,6 +120,24 @@ export function verifyShadowVerifierPairingV1(input: unknown)
         verifier_model_family: verifier, quarantined: true as const,
         verification_status: "pending_independent_family" as const,
       }) as AdmittedShadowPairingV1;
+    }
+    let drafter_provider: string | undefined;
+    if (Object.hasOwn(rec, "drafter_provider_id")) {
+      drafter_provider = parseNonBlankId(rec.drafter_provider_id!,
+        "pairing.drafter_provider_id");
+    }
+    let verifier_provider: string | undefined;
+    if (Object.hasOwn(rec, "verifier_provider_id")) {
+      verifier_provider = parseNonBlankId(rec.verifier_provider_id!,
+        "pairing.verifier_provider_id");
+    }
+    if (drafter_provider !== undefined &&
+      verifier_provider !== undefined &&
+      drafter_provider === verifier_provider) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA",
+        "pairing.verifier_provider_id",
+        "verifier provider must differ from drafter provider",
+        "provider_collusion");
     }
     if (verifier === drafter) {
       refuseDreaming("DREAMING_INVALID_SCHEMA",
@@ -786,12 +805,16 @@ export type AdmittedShadowDraftV1 = ShadowAdmitted<"shadow_draft", {
   readonly verification_status: ShadowDraftVerificationStatusV1;
   readonly statement: string;
   readonly drafter_model_family: CanonicalModelFamilyIdV1;
+  readonly citations: readonly CitationV1[];
 }>;
 
 const DRAFT_KEYS = new Set(["schema_version", "draft_id",
-  "target_domain", "verification_status", "statement",
-  "drafter_model_family"]);
-const DRAFT_REQUIRED = [...DRAFT_KEYS];
+  "pass_idempotency_key", "trigger", "target_domain",
+  "verification_status", "statement", "citations", "watch_signature",
+  "drafter_receipt", "draft_digest", "drafter_model_family"]);
+const DRAFT_REQUIRED = ["schema_version", "draft_id", "target_domain",
+  "verification_status", "statement", "drafter_model_family",
+  "citations"];
 
 export function validateShadowLessonDraftV1(input: unknown)
   : DreamingResultV1<AdmittedShadowDraftV1> {
@@ -821,9 +844,29 @@ export function validateShadowLessonDraftV1(input: unknown)
         "draft.drafter_model_family", "drafter family unknown is refused",
         "unknown_drafter_family");
     }
+    const rawCites = rec.citations!;
+    if (!Array.isArray(rawCites) || rawCites.length < 1 ||
+      rawCites.length > 100) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "draft.citations",
+        "draft citations must hold [1, 100] citations");
+    }
+    // Citation floor (§2.2): >= 2 distinct primary citations, or a
+    // single verified owner correction.
+    const citations = Object.freeze(
+      (rawCites as readonly PlainDreamingValue[]).map((entry, index) =>
+        parseCitationV1(entry, `draft.citations[${index}]`)));
+    const distinct = new Set(citations.map((entry) =>
+      entry.content_digest));
+    const ownerSingle = citations.length === 1 &&
+      citations[0]!.locator.scheme === "owner_decision";
+    if (distinct.size < 2 && !ownerSingle) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "draft.citations",
+        "draft needs >= 2 distinct citations or one owner correction",
+        "citation_floor_unmet");
+    }
     return Object.freeze({ draft_id, target_domain,
       verification_status: status as ShadowDraftVerificationStatusV1,
-      statement, drafter_model_family: drafter,
+      statement, drafter_model_family: drafter, citations,
     }) as AdmittedShadowDraftV1;
   });
 }
@@ -909,7 +952,7 @@ function shadowBrandsAreRequired(): void {
   const d: AdmittedShadowDraftV1 = { draft_id: "d",
     target_domain: "engram-permanent-lesson",
     verification_status: "pending_verification", statement: "s",
-    drafter_model_family: "anthropic" };
+    drafter_model_family: "anthropic", citations: [] };
   // @ts-expect-error unbranded receipt cannot be forged structurally
   const r: AdmittedShadowReceiptV1 = { draft_id: "d", verdict: "pass",
     verifier_score_0_to_100: 90, verifier_model_family: "google" };
