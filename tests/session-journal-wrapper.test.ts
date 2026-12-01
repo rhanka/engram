@@ -2007,6 +2007,44 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     expect(outC5.recorded.value.contextDelivery.overflow).toBeUndefined();
     expect(seenC5).toEqual([tier5Refs[0], tier5Refs[1], tier5Refs[2]]);
 
+    // (c-d7) Withholding all seven decisions keeps B7 reference + pointer:decisions:6, 218 bytes.
+    const hD7 = createHarness(
+      {},
+      {
+        externalScreening: {
+          denyList: createConfidentialityDenyListV1({
+            version: "d7-t3f-ok",
+            saltedTermHashes: [],
+            deterministicPatterns: ["ok"],
+            piiCategoryRules: ["secret-token"],
+          }).value!,
+        },
+      },
+      { viewMaxTokens: 85 },
+    );
+    for (let i = 1; i <= 7; i += 1) {
+      await hD7.contextEngine.noteDecision(keyB, `ok${i}`, SESSION_B);
+    }
+    const qD7 = await hD7.contextEngine.prepareQuery(keyA);
+    const qidD7 = qD7.queryId;
+    const rD77 = `decision:${qidD7}:${sha256("ok7").slice(7, 15)}:7`;
+    const outD7 = await hD7.journal.noteSessionEvent(
+      makeEnvelope({ sourceId: "t3f-c-d7", contextRequest: { reset: "restart" } }),
+      { binding: extAuthB },
+    );
+    expect(outD7.recorded.ok).toBe(true);
+    if (!outD7.recorded.ok || !outD7.recorded.value.contextDelivery) return;
+    const ptrD7 = "pointer:decisions:6";
+    expect(outD7.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([rD77, ptrD7]);
+    expect(outD7.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+      "reference",
+      "text",
+    ]);
+    const expectedD7Payload =
+      `${rD77}: [reference] (${sha256("ok7")})\n${ptrD7}: ${decisionPtrText(6)}`;
+    expect(outD7.recorded.value.readySlicePayloads).toEqual({ memory: expectedD7Payload });
+    expect(outD7.recorded.value.contextDelivery.byteLength).toBe(218);
+    expect(outD7.recorded.value.contextDelivery.overflow).toBeUndefined();
   });
 
   it(
