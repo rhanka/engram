@@ -2358,6 +2358,93 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       }),
     ).toStrictEqual({ ok: true, value: { disclosure: "text", text: "t" } });
 
+    // Single-defect negative vectors on screening & expectedPolicy fields.
+    const maxBytesMsg = "screenInput.screening.maxExtractBytes must be an integer between 1 and 65536.";
+    const badScreens: ReadonlyArray<readonly [string, unknown, string]> = [
+      ["null", null, "screenInput.screening must be a plain object."],
+      ["unknown", "unknown", "screenInput.screening must be a plain object."],
+      ["denyList null", { denyList: null }, "screenInput.screening.denyList is required."],
+      ["max 0", { denyList, maxExtractBytes: 0 }, maxBytesMsg],
+      ["max 12.5", { denyList, maxExtractBytes: 12.5 }, maxBytesMsg],
+      ["max -0", { denyList, maxExtractBytes: -0 }, maxBytesMsg],
+      ["max 65537", { denyList, maxExtractBytes: 65_537 }, maxBytesMsg],
+      ["max unknown", { denyList, maxExtractBytes: "unknown" }, maxBytesMsg],
+      ["termSalt null", { denyList, termSalt: null }, "screenInput.screening.termSalt must be a valid opaque ref."],
+      [
+        "expectedPolicy null",
+        { denyList, expectedPolicy: null },
+        "screenInput.screening.expectedPolicy must be a plain object.",
+      ],
+      [
+        "expectedPolicy unknown",
+        { denyList, expectedPolicy: "unknown" },
+        "screenInput.screening.expectedPolicy must be a plain object.",
+      ],
+      [
+        "expectedPolicy policyVersion blank",
+        {
+          denyList,
+          expectedPolicy: {
+            policyVersion: "  ",
+            d7BlacklistVersion: denyList.version,
+            d7BlacklistDigest: denyList.digestSha256,
+          },
+        },
+        "screenInput.screening.expectedPolicy.policyVersion must be a valid opaque ref.",
+      ],
+      [
+        "expectedPolicy policyVersion null",
+        {
+          denyList,
+          expectedPolicy: {
+            policyVersion: null,
+            d7BlacklistVersion: denyList.version,
+            d7BlacklistDigest: denyList.digestSha256,
+          },
+        },
+        "screenInput.screening.expectedPolicy.policyVersion must be a valid opaque ref.",
+      ],
+      [
+        "expectedPolicy d7Version blank",
+        {
+          denyList,
+          expectedPolicy: {
+            policyVersion: "v1",
+            d7BlacklistVersion: "  ",
+            d7BlacklistDigest: denyList.digestSha256,
+          },
+        },
+        "screenInput.screening.expectedPolicy.d7BlacklistVersion must be a valid opaque ref.",
+      ],
+      [
+        "expectedPolicy d7Digest bad",
+        {
+          denyList,
+          expectedPolicy: {
+            policyVersion: "v1",
+            d7BlacklistVersion: denyList.version,
+            d7BlacklistDigest: "bad",
+          },
+        },
+        "screenInput.screening.expectedPolicy.d7BlacklistDigest must be a sha256 digest.",
+      ],
+      ["armorText unknown", { denyList, armorText: "unknown" }, "screenInput.screening.armorText must be a function."],
+    ];
+    for (const [label, badScreen, message] of badScreens) {
+      expect(
+        await screenDisclosedTextForExternalReader({ ...baseScreenReq, screening: badScreen as never }),
+        label,
+      ).toStrictEqual(captureError("INVALID_SCHEMA", message));
+    }
+    expect(
+      await screenDisclosedTextForExternalReader({
+        ...baseScreenReq,
+        screening: { denyList: { ...denyList, digestSha256: OTHER_DIGEST } },
+      }),
+    ).toStrictEqual(
+      captureError("INVALID_DIGEST", "confidentiality deny-list digest does not bind its rules"),
+    );
+
   });
 
   it(
