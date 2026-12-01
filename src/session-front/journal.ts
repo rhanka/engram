@@ -894,7 +894,6 @@ async function executeNoteSessionEvent(
   if (hasReader) {
     openJournalFactsSlot(envelope.tenantId, envelope.workspaceId, envelope.idempotencyKey);
   }
-  let slotFacts: JournalFactsV1 | undefined;
   let recorded: Result<RawSessionEventReceipt>;
   try {
     recorded = await config.ingest.recordSessionEvent(envelope);
@@ -918,7 +917,6 @@ async function executeNoteSessionEvent(
   if (hasReader) {
     facts = takeJournalFacts(envelope.tenantId, envelope.workspaceId, envelope.idempotencyKey);
   }
-  void slotFacts;
   try {
     if (!recorded.ok) return { recorded };
     if (!hasReader || facts === undefined) return { recorded };
@@ -926,8 +924,16 @@ async function executeNoteSessionEvent(
     if (facts.eventRecordId !== recorded.value.eventRecordId) return { recorded };
     if (facts.sessionPseudoId !== envelope.sessionPseudoId) return { recorded };
     const engine = config.contextEngine ?? facts.contextEngine;
-    if (engine === undefined) return { recorded };
-    if (envelope.contextRequest === undefined && plan.screenExternal) return { recorded };
+    if (
+      engine === undefined ||
+      typeof (engine as { recomputeDelivery?: unknown }).recomputeDelivery !== "function" ||
+      typeof (engine as { getQuery?: unknown }).getQuery !== "function"
+    ) {
+      return { recorded };
+    }
+    if (envelope.contextRequest === undefined && plan.screenExternal) {
+      return { recorded };
+    }
     if (!plan.screenExternal) {
       const renderedLocal = await engine.recomputeDelivery({
         scope: { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId },
@@ -950,7 +956,9 @@ async function executeNoteSessionEvent(
       };
       return { recorded };
     }
-    if (host.binding === undefined || config.externalScreening === undefined) return { recorded };
+    if (host.binding === undefined || config.externalScreening === undefined) {
+      return { recorded };
+    }
     const scope = { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId };
     let renderedR;
     try {
