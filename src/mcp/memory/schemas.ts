@@ -4269,10 +4269,8 @@ export function validateSessionHistoryMatchWireV1(
   const locErr = validateOpaqueRefField(match.locator, `${path}.locator`);
   if (locErr) return locErr;
   for (const key of ['line_start', 'line_end'] as const) {
-    const line = match[key];
-    if (typeof line !== 'number' || !Number.isInteger(line) || line < 0) {
-      return fail(`${path}.${key}`, `${key} must be an integer >= 0`);
-    }
+    const lineErr = validateWireIntegerField(match[key], `${path}.${key}`, 0);
+    if (lineErr) return lineErr;
   }
   if ((match.line_end as number) < (match.line_start as number)) {
     return fail(`${path}.line_end`, 'line_end must not precede line_start');
@@ -4379,9 +4377,9 @@ function validateSelectorMatchWireV1(match: Record<string, unknown>, path: strin
   const hasRef = 'ref' in match;
   const hasDigest = 'text_digest' in match;
   const textOk = match.kind === 'text' && hasText && !hasRef && !hasDigest &&
-    validateHistoryTextField(match.text, `${path}.match`) === null;
+    validateSelectorTextField(match.text, `${path}.match`) === null;
   const refOk = match.kind === 'ref' && hasRef && !hasText && !hasDigest &&
-    validateOpaqueRefField(match.ref, `${path}.match`) === null;
+    validateOpaqueRefField(match.ref, `${path}.match`, MAX_SELECTOR_REF_BYTES) === null;
   const withheldOk = match.kind === 'withheld' && hasDigest && !hasText && !hasRef &&
     validateDigestField(match.text_digest, `${path}.match`) === null;
   return [textOk, refOk, withheldOk].filter((branch) => branch).length === 1;
@@ -4410,17 +4408,18 @@ function validateSelectorWireV1(value: unknown, path: string): SchemaValidationF
     return fail(`${path}.by`, "by must be 'agent' or 'shadow'");
   }
   if (selector.by === 'shadow') {
-    const modelErr = validateOpaqueRefField(selector.author_model_ref, `${path}.author_model_ref`);
+    const modelErr = validateModelRefField(selector.author_model_ref, `${path}.author_model_ref`);
     if (modelErr) return modelErr;
   } else if ('author_model_ref' in selector) {
-    const modelErr = validateOpaqueRefField(selector.author_model_ref, `${path}.author_model_ref`);
+    const modelErr = validateModelRefField(selector.author_model_ref, `${path}.author_model_ref`);
     if (modelErr) return modelErr;
   }
   const sources = selector.source_event_record_ids;
   if (!Array.isArray(sources) || sources.length > 256) {
     return fail(`${path}.source_event_record_ids`, 'source_event_record_ids must be an array of 0..256 refs');
   }
-  for (let i = 0; i < sources.length; i++) {
+  const sourcesLen = sources.length;
+  for (let i = 0; i < sourcesLen; i++) {
     const sourceErr = validateOpaqueRefField(sources[i], `${path}.source_event_record_ids[${i}]`);
     if (sourceErr) return sourceErr;
   }
@@ -4454,9 +4453,8 @@ export function validateSessionContextQueryWireV1(
   }
   const idErr = validateOpaqueRefField(query.query_id, `${path}.query_id`);
   if (idErr) return idErr;
-  if (typeof query.version !== 'number' || !Number.isInteger(query.version) || query.version < 1) {
-    return fail(`${path}.version`, 'version must be an integer >= 1');
-  }
+  const versionErr = validateWireIntegerField(query.version, `${path}.version`, 1);
+  if (versionErr) return versionErr;
   const digErr = validateDigestField(query.digest, `${path}.digest`);
   if (digErr) return digErr;
   for (const key of ['tenant_id', 'workspace_id', 'derived_worktree_id'] as const) {
