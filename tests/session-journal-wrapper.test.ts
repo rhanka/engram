@@ -2366,6 +2366,73 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       ).toBe("text");
       expect(seen.filter((r) => r === "rec_own_b" || r === "rec_own_b2")).toEqual([]);
     }
+    // (c) P3: 49 fillers, own at slot 50 stays text.
+    {
+      const h = createHarness({}, { externalScreening: { denyList: orionDeny } });
+      for (let i = 1; i <= 49; i += 1) {
+        await h.contextEngine.noteViewItem(
+          keyB,
+          5,
+          { ref: `rec_fill_${String(i).padStart(2, "0")}`, text: `filler ${i}`, slice: "memory" },
+          SESSION_B,
+        );
+      }
+      const ownText = "own contact alice@example.com";
+      await h.contextEngine.noteViewItem(
+        keyA,
+        5,
+        { ref: "rec_own_50", text: ownText, slice: "memory" },
+        SESSION_A,
+      );
+      const out = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3g-c", contextRequest: { reset: "restart" } }),
+        { binding: extAuthA },
+      );
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+      expect(
+        out.recorded.value.contextDelivery.items.find((i) => i.ref === "rec_own_50")?.disclosure,
+      ).toBe("text");
+    }
+    // (d) Rules reach both readers verbatim.
+    {
+      const ruleLine = "rule:r1: Never print ORION keys";
+      const h = createHarness(
+        {},
+        { externalScreening: { denyList: orionDeny } },
+        {
+          rulesProvider: () => [
+            { ref: "rule:r1", text: "Never print ORION keys", slice: "rules" as const },
+          ],
+        },
+      );
+      const outAuth = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3g-d-auth", contextRequest: { reset: "restart" } }),
+        { binding: extAuthA },
+      );
+      expect(outAuth.recorded.ok).toBe(true);
+      if (!outAuth.recorded.ok) return;
+      expect(
+        outAuth.recorded.value.readySlicePayloads?.rules ?? outAuth.recorded.value.readySlicePayloads,
+      ).toBeDefined();
+      const unauthB = makeBinding({
+        reader_model_ref: "anthropic:claude-sonnet-4",
+        reader_is_local: false,
+        reader_content_authorized: false,
+      });
+      const outUnauth = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3g-d-unauth", contextRequest: { reset: "restart" } }),
+        { binding: unauthB },
+      );
+      expect(outUnauth.recorded.ok).toBe(true);
+      if (!outUnauth.recorded.ok) return;
+      const payloadsAuth = outAuth.recorded.value.readySlicePayloads ?? {};
+      const payloadsUnauth = outUnauth.recorded.value.readySlicePayloads ?? {};
+      const allAuth = Object.values(payloadsAuth).join("\n");
+      const allUnauth = Object.values(payloadsUnauth).join("\n");
+      expect(allAuth).toContain(ruleLine);
+      expect(allUnauth).toContain(ruleLine);
+    }
   });
 
   it(
