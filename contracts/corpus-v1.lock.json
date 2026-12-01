@@ -1,0 +1,35 @@
+{
+  "lock": "engram-corpus-v1",
+  "rights": {
+    "decision": "Q3 A",
+    "decided": "2026-11-30",
+    "decided_by": "owner",
+    "licence": "MIT",
+    "grant_commit": "72b61133ba9852889795b78e2d0a60cab38d05d2",
+    "grant_branch": "feat/graphlm-pilot",
+    "licensed_patterns": ["schemas/*.json", "fixtures/graph/*.json", "fixtures/memory/*.json"],
+    "excluded": ["fixtures/corpus/*"],
+    "destinations": ["engram git repository", "public npm tarball", "private kit"],
+    "permitted_derivation": "P14 producer-release schema from schemas/fixture-release-v1.json"
+  },
+  "origin": "https://github.com/rhanka/graphlm.git",
+  "content_pin": "0118045b379cf3a724ce8401ba319e3b82f5af4a",
+  "notice": {
+    "upstream": "LICENSE-CONTRACTS",
+    "source_commit": "72b61133ba9852889795b78e2d0a60cab38d05d2",
+    "bytes": 1322,
+    "blob": "711282fa4c10174efa35fbbc58b28baafa5b2e36",
+    "sha256": "2b192876418bd4f3e0a80605de53759b022ba3d23c48a7e906514ad83fb22e01"
+  },
+  "files": [
+    {"upstream": "schemas/engram-corpus-arrow-v1.json", "vendored": "tests/fixtures/corpus/l04/schemas/engram-corpus-arrow-v1.json", "bytes": 23503, "blob": "df1168396166883f3daed5027d9203b298f8e1ee", "sha256": "cddedf778f355e820b9f2f7776f9c9803c7b4a3ce4c5c03da33217c15be872a3"},
+    {"upstream": "schemas/fixture-release-v1.json", "vendored": "tests/fixtures/corpus/l04/schemas/fixture-release-v1.json", "bytes": 11276, "blob": "40c973ec786a0e5554818af6a150e045030929c8", "sha256": "08c829ecdcb6c242458f719e48f3d2ba84f7bc98a1e3d957a33a9da92d509338"},
+    {"upstream": "schemas/source-plan-v1.json", "vendored": "tests/fixtures/corpus/l04/schemas/source-plan-v1.json", "bytes": 13397, "blob": "9e94e1f69c9ed153fe75ae1e4f544e7fbaf02d92", "sha256": "f30de83684fa142f8132cb0ade7a442aebb8c5038163fc2bacd8d091fbe42e87"},
+    {"upstream": "fixtures/graph/rows.json", "vendored": "tests/fixtures/corpus/l04/fixtures/graph/rows.json", "bytes": 7845, "blob": "2c2ef12ce0c2386a49fb9a39eed055eab309e750", "sha256": "3a861f1a5990a697e9f590a97f0fcf99da06ec0355e089894ec3f185f2f0d214"},
+    {"upstream": "fixtures/graph/expected.json", "vendored": "tests/fixtures/corpus/l04/fixtures/graph/expected.json", "bytes": 72891, "blob": "ca1624ee3bb1edbebe07e434d995d2903a834669", "sha256": "6ed44f7ea425308ab4d13d69e7ac692253b6fe3e86e44bca73a0ae5230114168"},
+    {"upstream": "schemas/session-handoff-v1.json", "vendored": "tests/fixtures/corpus/l04/schemas/session-handoff-v1.json", "bytes": 11196, "blob": "f4c6e72562547af7b3c5124159125be16ef4a777", "sha256": "c57d88331e3fdb033027daa226bd72f14161ea74581bb2c12e57a374b96f114f"},
+    {"upstream": "schemas/latent-query-v1.json", "vendored": "tests/fixtures/corpus/l04/schemas/latent-query-v1.json", "bytes": 11770, "blob": "e8a9ad7552325fcaec8ab2b221fc037195b572f7", "sha256": "0dc5216bc874f1b63ddcb5188a6f60b6adb0eab27421c877700b1a3d3a0f61ef"},
+    {"upstream": "schemas/learning-receipt-v1.json", "vendored": "tests/fixtures/corpus/l04/schemas/learning-receipt-v1.json", "bytes": 8189, "blob": "9009be2ae30531396d53fcaddddafda14e6465fc", "sha256": "b81abbc3b269cf036805eb626ff1316b5b5f1e450fc9e1e39d265e5eb4449008"},
+    {"upstream": "fixtures/memory/wire-vectors.json", "vendored": "tests/fixtures/corpus/l04/fixtures/memory/wire-vectors.json", "bytes": 159232, "blob": "db8a6419b4e871e65cbf02b318b390092bdcdffe", "sha256": "bf558abde910adcc90b2c82026552be06dfe2debb4627289f155977b320790fa"}
+  ]
+}
