@@ -1234,3 +1234,80 @@ describe("proactive role GUARD: a proposal changes nothing", () => {
   });
 });
 
+describe("proactive role plan titles row 62", () => {
+  it("a raw event with a null mandate is committed first, queues the analysis, and gives an advisory proposal by deterministic scoring, in under 25 ms and with no model call", () => {
+    const event = baseEvent({
+      activity: baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true }),
+    });
+    const tie = countingPort();
+    const out = analyzedOk(event, baseContext({ tieBreak: tie.port }));
+    expect(tie.calls()).toBe(0);
+    expect(out.receipt.h2aProactiveRoleAnalysisQueued).toBe(true);
+    expect(out.receipt.elapsedMs).toBe(10);
+    expect(out.proposal.status).toBe("proposed-advisory-only");
+    expect(out.proposal.proposedRoleId).toBe("AGENTS");
+    expect(out.proposal.confidenceBps).toBe(9_000);
+    expect(out.proposal.engineKind).toBe("deterministic-rules-v1");
+  });
+
+  it("self-declared capabilities do not change the score, a subagent session is clamped to AGENTS within its parent's scopes, and an unauthenticated activity never proposes PRINCIPAL or EXECUTIF", () => {
+    const activity = baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true });
+    const plain = scoreProactiveRoles(admittedEvent({ activity }));
+    const boastful = scoreProactiveRoles(admittedEvent({
+      activity,
+      declaredCapabilities: ["PRINCIPAL", "EXECUTIF"],
+    }));
+    expect(boastful).toEqual(plain);
+    const clamped = analyzedOk(baseEvent({
+      activity: baseActivity({ orchestratesMultiInstance: true }),
+      actorAddress: "parent-inst~child",
+      parentScopes: ["scope-a"],
+      ruleScope: {
+        ...(baseEvent().ruleScope as Record<string, unknown>),
+        allowedScopes: ["scope-a"],
+      },
+    }), baseContext());
+    expect(clamped.proposal.proposedRoleId).toBe("AGENTS");
+    expect(clamped.proposal.candidateInstanceRoleDelta.scopes).toEqual(["scope-a"]);
+    const capped = analyzedOk(baseEvent({
+      activity: baseActivity({ issuesMandate: true }),
+      verifiedPrincipalMatch: false,
+    }), baseContext());
+    expect(capped.proposal.proposedRoleId).toBe("AGENTS");
+    expect((capped.proposal.proposedRoleId === "PRINCIPAL")).toBe(false);
+    expect((capped.proposal.proposedRoleId === "EXECUTIF")).toBe(false);
+  });
+
+  it("with the stage-2 opt-in an ambiguous top-2 margin calls the injected tie-break port when it is healthy, and falls back to stage 1 with no retry otherwise", () => {
+    const healthy = tieBreakPort({ ok: true, roleId: "CONDUCTOR" });
+    const accepted = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: healthy.port }),
+    );
+    expect(healthy.calls()).toBe(1);
+    expect(accepted.proposal.proposedRoleId).toBe("CONDUCTOR");
+    expect(accepted.proposal.engineKind).toBe("llm-mesh-decision-v1");
+    const degraded = tieBreakPort({ ok: true, roleId: "CONDUCTOR" });
+    const fallback = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, degradedActive: true, tieBreak: degraded.port }),
+    );
+    expect(degraded.calls()).toBe(0);
+    expect(fallback.proposal.proposedRoleId).toBe("EXECUTIF");
+    expect(fallback.proposal.engineKind).toBe("deterministic-rules-v1");
+  });
+
+  it("creating a proposal never changes a role binding, a mandate or a D18 access", () => {
+    const event = deepFreeze(baseEvent({
+      activity: baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true }),
+    }));
+    const context = deepFreeze(baseContext());
+    const beforeEvent = JSON.parse(JSON.stringify(event));
+    const out = analyzedOk(event as Record<string, unknown>, context as Record<string, unknown>);
+    expect(JSON.parse(JSON.stringify(event))).toEqual(beforeEvent);
+    expect(out.proposal.status).toBe("proposed-advisory-only");
+    expect(out.proposal.authoritativeDecisionOwner).toBe("h2a");
+    expect("mandate" in out.proposal).toBe(false);
+    expect("instance" in out.proposal.candidateInstanceRoleDelta).toBe(false);
+  });
+});
