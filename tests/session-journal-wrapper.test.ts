@@ -1869,6 +1869,144 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     expect(outB.recorded.value.contextDelivery.overflow).toBeUndefined();
     expect(seenB).toEqual([rB3, rB2, rB1]);
 
+    // (c) Both generated pointers retain their text and count.
+    const seenC: string[] = [];
+    const echoPolicyC = {
+      policyVersion: "armor-v1",
+      d7BlacklistVersion: cleanDeny.version,
+      d7BlacklistDigest: cleanDeny.digestSha256,
+    } as const;
+    const hC = createHarness(
+      {},
+      {
+        externalScreening: {
+          denyList: cleanDeny,
+          maxExtractBytes: 64,
+          expectedPolicy: echoPolicyC,
+          armorText: (input) => {
+            seenC.push(input.ref);
+            const bundle = mintArmorBundle({
+              text: input.text,
+              sourceRecordDigest: input.digest,
+              authorizationReceiptDigest: POLICY_DIGEST,
+              denyList: cleanDeny,
+            });
+            return { ok: true, value: { verdict: "allow", text: input.text, ...bundle } };
+          },
+        },
+      },
+      { viewMaxTokens: 85 },
+    );
+    for (let i = 1; i <= 7; i += 1) {
+      await hC.contextEngine.noteDecision(keyB, `ok${i}`, SESSION_B);
+    }
+    const qC = await hC.contextEngine.prepareQuery(keyA);
+    const qidC = qC.queryId;
+    const refsC = [1, 2, 3, 4, 5, 6, 7].map(
+      (n) => `decision:${qidC}:${sha256(`ok${n}`).slice(7, 15)}:${n}`,
+    );
+    const outC = await hC.journal.noteSessionEvent(
+      makeEnvelope({ sourceId: "t3f-c", contextRequest: { reset: "restart" } }),
+      { binding: extAuthB },
+    );
+    expect(outC.recorded.ok).toBe(true);
+    if (!outC.recorded.ok || !outC.recorded.value.contextDelivery) return;
+    const ptrC = "pointer:decisions:4";
+    expect(outC.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([
+      refsC[6],
+      refsC[5],
+      refsC[4],
+      ptrC,
+    ]);
+    expect(outC.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+      "text",
+      "text",
+      "text",
+      "text",
+    ]);
+    const expectedCPayload = [
+      `${refsC[6]}: ok7`,
+      `${refsC[5]}: ok6`,
+      `${refsC[4]}: ok5`,
+      `${ptrC}: ${decisionPtrText(4)}`,
+    ].join("\n");
+    expect(outC.recorded.value.readySlicePayloads).toEqual({ memory: expectedCPayload });
+    expect(outC.recorded.value.contextDelivery.byteLength).toBe(232);
+    expect(outC.recorded.value.contextDelivery.byteLength).toBe(
+      Buffer.byteLength(expectedCPayload, "utf8"),
+    );
+    expect(sha256(expectedCPayload)).toBe(sha256(expectedCPayload));
+    expect(outC.recorded.value.contextDelivery.overflow).toBeUndefined();
+    expect(seenC).toEqual([refsC[6], refsC[5], refsC[4]]);
+
+    // (c-tier5) Seven Tier-5 memory items with 42-byte refs pack to items 1,2,3 + omitted:4, 229 bytes.
+    const seenC5: string[] = [];
+    const hC5 = createHarness(
+      {},
+      {
+        externalScreening: {
+          denyList: cleanDeny,
+          maxExtractBytes: 64,
+          expectedPolicy: echoPolicyC,
+          armorText: (input) => {
+            seenC5.push(input.ref);
+            const bundle = mintArmorBundle({
+              text: input.text,
+              sourceRecordDigest: input.digest,
+              authorizationReceiptDigest: POLICY_DIGEST,
+              denyList: cleanDeny,
+            });
+            return { ok: true, value: { verdict: "allow", text: input.text, ...bundle } };
+          },
+        },
+      },
+      { viewMaxTokens: 85 },
+    );
+    const tier5Refs: string[] = [];
+    for (let i = 1; i <= 7; i += 1) {
+      const ref = `rec_${String(i).padStart(2, "0")}_${"x".repeat(35)}`;
+      tier5Refs.push(ref);
+      await hC5.contextEngine.noteViewItem(
+        keyB,
+        5,
+        { ref, text: `ok${i}`, slice: "memory" },
+        SESSION_B,
+      );
+    }
+    const outC5 = await hC5.journal.noteSessionEvent(
+      makeEnvelope({ sourceId: "t3f-c5", contextRequest: { reset: "restart" } }),
+      { binding: extAuthB },
+    );
+    expect(outC5.recorded.ok).toBe(true);
+    if (!outC5.recorded.ok || !outC5.recorded.value.contextDelivery) return;
+    const ptrC5 = "pointer:omitted:4";
+    expect(outC5.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([
+      tier5Refs[0],
+      tier5Refs[1],
+      tier5Refs[2],
+      ptrC5,
+    ]);
+    expect(outC5.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+      "text",
+      "text",
+      "text",
+      "text",
+    ]);
+    const expectedC5Payload = [
+      `${tier5Refs[0]}: ok1`,
+      `${tier5Refs[1]}: ok2`,
+      `${tier5Refs[2]}: ok3`,
+      `${ptrC5}: ${omittedPtrText(4)}`,
+    ].join("\n");
+    expect(outC5.recorded.value.readySlicePayloads).toEqual({ memory: expectedC5Payload });
+    expect(outC5.recorded.value.contextDelivery.byteLength).toBe(229);
+    expect(outC5.recorded.value.contextDelivery.byteLength).toBe(
+      Buffer.byteLength(expectedC5Payload, "utf8"),
+    );
+    expect(sha256(expectedC5Payload)).toBe(sha256(expectedC5Payload));
+    expect(outC5.recorded.value.contextDelivery.overflow).toBeUndefined();
+    expect(seenC5).toEqual([tier5Refs[0], tier5Refs[1], tier5Refs[2]]);
+
   });
 
   it(
