@@ -909,6 +909,18 @@ describe("d26 shadow receipt contract", () => {
     expect(res.ok).toBe(true);
   });
 
+  it("a trivial-duplicate reject with score 100 is refused", () => {
+    const res = validateShadowVerificationReceiptV1(receiptBase({
+      verdict: "reject_trivial_or_duplicate",
+      verifier_score_0_to_100: 100,
+    }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("receipt.verdict");
+      expect(res.refusal.reason).toBe("verdict_score_incoherent");
+    }
+  });
+
   it("a mismatched verifier receipt family is refused", () => {
     const res = validateShadowVerificationReceiptV1(receiptBase({
       verifier_model_family: "anthropic",
@@ -1250,7 +1262,7 @@ describe("d26 mutant pins", () => {
       "00000000000000000000000000000000";
     const res = validateShadowVerificationReceiptV1(freeze({
       schema_version: 1, draft_id: "draft-a", draft_digest: digest,
-      verdict: "maybe", verifier_score_0_to_100: 90,
+      verdict: "maybe", verifier_score_0_to_100: 50,
       verifier_receipt: { provider_id: "globex", model_family: "google",
         evaluator_id: "eval-a", evaluator_revision: "rev-1",
         decision_receipt_digest: digest },
