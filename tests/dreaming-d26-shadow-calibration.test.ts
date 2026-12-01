@@ -756,13 +756,23 @@ describe("d26 shadow draft contract", () => {
 });
 
 describe("d26 shadow receipt contract", () => {
+  const digestA = "sha256:00000000000000000000000000000000" +
+    "00000000000000000000000000000000";
+  const digestB = "sha256:11111111111111111111111111111111" +
+    "11111111111111111111111111111111";
   function receiptBase(overrides: Record<string, unknown> = {}): unknown {
     return freeze({
       schema_version: 1,
       draft_id: "draft-a",
+      draft_digest: digestA,
       verdict: "pass",
       verifier_score_0_to_100: 90,
+      verifier_receipt: { provider_id: "globex",
+        model_family: "google", evaluator_id: "eval-a",
+        evaluator_revision: "rev-1", decision_receipt_digest: digestB },
       verifier_model_family: "google",
+      verified_at: "2026-11-14T09:00:00.000Z",
+      receipt_digest: digestB,
       ...overrides,
     });
   }
@@ -789,6 +799,67 @@ describe("d26 shadow receipt contract", () => {
       verifier_model_family: "unknown",
     }));
     expect(res.ok).toBe(false);
+  });
+
+  it("a full spec receipt is admitted", () => {
+    const res = validateShadowVerificationReceiptV1(receiptBase({}));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.draft_id).toBe("draft-a");
+      expect(res.value.verdict).toBe("pass");
+    }
+  });
+
+  it("a reject with score 100 is refused", () => {
+    const res = validateShadowVerificationReceiptV1(receiptBase({
+      verdict: "reject_hallucinated_citation",
+      verifier_score_0_to_100: 100,
+    }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("receipt.verdict");
+      expect(res.refusal.reason).toBe("verdict_score_incoherent");
+    }
+  });
+
+  it("a forced-zero reject with score 50 is refused", () => {
+    const res = validateShadowVerificationReceiptV1(receiptBase({
+      verdict: "reject_hallucinated_citation",
+      verifier_score_0_to_100: 50,
+    }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("receipt.verdict");
+      expect(res.refusal.reason).toBe("verdict_score_incoherent");
+    }
+  });
+
+  it("a forced-zero reject with score 0 is admitted", () => {
+    const res = validateShadowVerificationReceiptV1(receiptBase({
+      verdict: "reject_contradicts_ratified",
+      verifier_score_0_to_100: 0,
+    }));
+    expect(res.ok).toBe(true);
+  });
+
+  it("a trivial-duplicate reject below 80 is admitted", () => {
+    const res = validateShadowVerificationReceiptV1(receiptBase({
+      verdict: "reject_trivial_or_duplicate",
+      verifier_score_0_to_100: 50,
+    }));
+    expect(res.ok).toBe(true);
+  });
+
+  it("a mismatched verifier receipt family is refused", () => {
+    const res = validateShadowVerificationReceiptV1(receiptBase({
+      verifier_model_family: "anthropic",
+    }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe(
+        "receipt.verifier_receipt.model_family");
+      expect(res.refusal.reason).toBe("verdict_family_incoherent");
+    }
   });
 });
 
@@ -1083,9 +1154,16 @@ describe("d26 mutant pins", () => {
   });
 
   it("an invalid receipt verdict is refused", () => {
+    const digest = "sha256:00000000000000000000000000000000" +
+      "00000000000000000000000000000000";
     const res = validateShadowVerificationReceiptV1(freeze({
-      schema_version: 1, draft_id: "draft-a", verdict: "maybe",
-      verifier_score_0_to_100: 90, verifier_model_family: "google" }));
+      schema_version: 1, draft_id: "draft-a", draft_digest: digest,
+      verdict: "maybe", verifier_score_0_to_100: 90,
+      verifier_receipt: { provider_id: "globex", model_family: "google",
+        evaluator_id: "eval-a", evaluator_revision: "rev-1",
+        decision_receipt_digest: digest },
+      verifier_model_family: "google",
+      verified_at: "2026-11-14T09:00:00.000Z", receipt_digest: digest }));
     expect(res.ok).toBe(false);
     if (res.ok === false) {
       expect(res.refusal.path).toBe("receipt.verdict");
