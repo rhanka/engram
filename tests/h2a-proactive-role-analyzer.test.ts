@@ -477,6 +477,30 @@ describe("proactive role RED3: stage-2 tie-break with zero-retry fallback", () =
     expect(executiveOut.proposal.confidenceBps).toBe(9_000);
   });
 
+  it("keeps the subagent clamp through an ambiguous stage-2 margin with no port call", () => {
+    for (const roleId of ["EXECUTIF", "CONDUCTOR"] as const) {
+      const tie = tieBreakPort({ ok: true, roleId });
+      const out = analyzedOk(
+        baseEvent({
+          verifiedPrincipalMatch: true,
+          activity: baseActivity({ issuesMandate: true, orchestratesMultiInstance: true }),
+          actorAddress: "parent-inst~child",
+          parentScopes: ["scope-a"],
+          ruleScope: {
+            ...(baseEvent().ruleScope as Record<string, unknown>),
+            allowedScopes: ["scope-a"],
+          },
+        }),
+        baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: tie.port }),
+      );
+      expect(tie.calls()).toBe(0); // Kills mutant: stage-2 bypasses the subagent clamp
+      expect(out.proposal.proposedRoleId).toBe("AGENTS");
+      expect(out.proposal.engineKind).toBe("deterministic-rules-v1");
+      expect(out.proposal.confidenceBps).toBe(9_000);
+      expect(out.proposal.rationale).toBe("stage1:AGENTS:executive-mandate+conduct-orchestration+subagent-clamp");
+    }
+  });
+
   it("falls back when the port crowns outside the ambiguous top-2", () => {
     const outside = tieBreakPort({ ok: true, roleId: "AGENTS" });
     const out = analyzedOk(
@@ -1096,7 +1120,7 @@ describe("proactive role alternatives: each predicate stands alone", () => {
     expect(out.proposal.proposedRuleScope.recommendedSkillGraphIds).toEqual(["harness/test"]);
   });
 
-  it("holds CONTROL pure and drops it on impure mandate, signing, and code edits", () => {
+  it("holds CONTROL pure and drops it on mandate, signing, planning, reconcile, orchestrate, edits", () => {
     const pure = analyzedOk(baseEvent({
       activity: baseActivity({ verificationCategory: "security" }),
     }), baseContext());
@@ -1116,12 +1140,29 @@ describe("proactive role alternatives: each predicate stands alone", () => {
     }), baseContext());
     expect(impureMandate.proposal.proposedRoleId).toBe("MANDATAIRE");
     expect(impureMandate.proposal.confidenceBps).toBe(6_000);
-    expect(impureMandate.proposal.rationale).toBe("stage1:MANDATAIRE:executive-mandate+decision-dossier+ceiling-unauthenticated");
+    const mandateRationale =
+      "stage1:MANDATAIRE:executive-mandate+decision-dossier+ceiling-unauthenticated";
+    expect(impureMandate.proposal.rationale).toBe(mandateRationale);
     const impureOrchestration = analyzedOk(baseEvent({
       activity: baseActivity({ verificationCategory: "security", orchestratesMultiInstance: true }),
     }), baseContext());
     expect(impureOrchestration.proposal.proposedRoleId).toBe("CONDUCTOR");
     expect(impureOrchestration.proposal.confidenceBps).toBe(8_000);
+    const signingOnly = baseActivity({ verificationCategory: "security", signsNormativeArtifact: true });
+    expect(scoreProactiveRoles(admittedEvent({ activity: signingOnly })).CONTROL).toBe(0); // Kills T7
+    const impureSigning = analyzedOk(baseEvent({ activity: signingOnly }), baseContext());
+    expect(impureSigning.proposal.proposedRoleId).toBe("AGENTS");
+    expect(impureSigning.proposal.confidenceBps).toBe(4_000);
+    const planningOnly = baseActivity({ verificationCategory: "security", plansWorkpackage: true });
+    expect(scoreProactiveRoles(admittedEvent({ activity: planningOnly })).CONTROL).toBe(0); // Kills T8
+    const impurePlanning = analyzedOk(baseEvent({ activity: planningOnly }), baseContext());
+    expect(impurePlanning.proposal.proposedRoleId).toBe("CONDUCTOR");
+    expect(impurePlanning.proposal.confidenceBps).toBe(8_000);
+    const reconcileOnly = baseActivity({ verificationCategory: "security", reconcilesMultiPeerReview: true });
+    expect(scoreProactiveRoles(admittedEvent({ activity: reconcileOnly })).CONTROL).toBe(0); // Kills T13
+    const impureReconcile = analyzedOk(baseEvent({ activity: reconcileOnly }), baseContext());
+    expect(impureReconcile.proposal.proposedRoleId).toBe("CONDUCTOR");
+    expect(impureReconcile.proposal.confidenceBps).toBe(8_000);
   });
 
   it("bounds the analysis under 25 ms on both sides of the budget", () => {
