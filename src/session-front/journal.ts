@@ -485,7 +485,6 @@ async function applyExternalDeliveryScreening(input: ScreenedPackInput): Promise
     if (rItem !== undefined && rItem.disclosure === "reference") return false;
     return true;
   };
-
   for (const slice of SESSION_CONTEXT_SLICE_ORDER) {
     const indices = bySlice.get(slice);
     if (indices === undefined || indices.length === 0) continue;
@@ -1149,141 +1148,7 @@ async function applyExternalDeliveryScreeningLegacy(
   let byteLength = totalBytes();
   const overCeiling = (): boolean =>
     countTokens === undefined ? byteLength > ceilingBytes : totalTokens() > effectiveMaxTokens;
-  if (overCeiling() && expanded.length > 0) {
-    expanded.sort((a, b) => b.globalIndex - a.globalIndex);
-    for (const candidate of expanded) {
-      if (!overCeiling()) break;
-      const downgraded: SessionContextItemRefV1 = { ...candidate.item, disclosure: "reference" };
-      const refLine = formatDeliveryLine(downgraded, "");
-      const saves =
-        countTokens === undefined
-          ? Buffer.byteLength(refLine, "utf8") < candidate.newLineBytes
-          : tokensForText(refLine) < (candidate.newLineTokens ?? tokensForText(refLine));
-      if (saves) {
-        updatedItems[candidate.globalIndex] = downgraded;
-        sliceLines.get(candidate.slice)![candidate.local] = refLine;
-        rawTexts.set(candidate.item.ref, "");
-        byteLength = totalBytes();
-      }
-    }
-  }
-  const nowItems: SessionContextItemRefV1[] = [];
-  const rawTextByRef = new Map<string, string>();
-  const tierByRef = new Map<string, 1 | 2 | 3 | 5 | 6>();
-  const heldRefs = new Set<string>();
-  const withdrawnEntries: {
-    readonly ref: string;
-    readonly text: string;
-    readonly digest: Sha256Digest;
-    readonly slice: SessionContextSliceV1;
-  }[] = [];
-  for (const item of updatedItems) {
-    if (item.change === "withdrawn") {
-      heldRefs.add(item.ref);
-      withdrawnEntries.push({ ref: item.ref, text: "", digest: item.digest, slice: item.slice });
-      continue;
-    }
-    const decCount = parsePointerCount(item.ref, "pointer:decisions:");
-    const omCount = parsePointerCount(item.ref, "pointer:omitted:");
-    if (decCount > 0 || omCount > 0) {
-      nowItems.push(item);
-      tierByRef.set(item.ref, 6);
-      rawTextByRef.set(item.ref, rawTexts.get(item.ref) ?? "");
-      continue;
-    }
-    if (item.ref.startsWith("pointer:")) {
-      continue;
-    }
-    nowItems.push(item);
-    if (item.ref.startsWith("pinned:")) {
-      tierByRef.set(item.ref, 1);
-    } else if (item.ref.startsWith("decision:")) {
-      tierByRef.set(item.ref, 2);
-    } else {
-      tierByRef.set(item.ref, 3);
-    }
-    if (item.disclosure === "text") {
-      rawTextByRef.set(item.ref, rawTexts.get(item.ref) ?? "");
-    } else {
-      rawTextByRef.set(item.ref, "");
-    }
-  }
-  const packOnce = (
-    tiers: Map<string, 1 | 2 | 3 | 5 | 6>,
-  ): ReturnType<typeof diffSessionContextViews> =>
-    diffSessionContextViews({
-      nowView: {
-        items: nowItems,
-        readySlices: [],
-        readySlicePayloads: {},
-        byteLength: 0,
-        tokenCount: 0,
-        rawTextByRef,
-        tierByRef: tiers,
-        omittedDecisionCount: 0,
-        omittedItemCount: 0,
-      },
-      heldRefs,
-      ...(withdrawnEntries.length === 0 ? {} : { withdrawnEntries }),
-      viewMaxTokens: effectiveMaxTokens,
-      ...(countTokens === undefined ? {} : { countTokens }),
-    });
-  let repacked = packOnce(tierByRef);
-  if (repacked.overflow === "pinned_request_over_ceiling") {
-    const tier1Refs = nowItems
-      .filter((i) => tierByRef.get(i.ref) === 1)
-      .map((i) => i.ref);
-    const hasVerbatimTier1 = repacked.items.some(
-      (i) => tierByRef.get(i.ref) === 1 && i.disclosure === "text",
-    );
-    if (!hasVerbatimTier1) {
-      const { overflow: _drop, ...rest } = repacked;
-      repacked = rest;
-    } else {
-      const refPins = tier1Refs.filter((ref) =>
-        repacked.items.some((i) => i.ref === ref && i.disclosure === "reference"),
-      );
-      if (refPins.length > 0) {
-        const moved = new Map(tierByRef);
-        for (const ref of refPins) moved.set(ref, 3);
-        repacked = packOnce(moved);
-        const stillVerbatim = repacked.items.some(
-          (i) => moved.get(i.ref) === 1 && i.disclosure === "text",
-        );
-        if (!stillVerbatim && repacked.overflow !== undefined) {
-          const { overflow: _drop2, ...rest2 } = repacked;
-          repacked = rest2;
-        }
-      }
-    }
-  }
-  if (repacked.items.length === 0) {
-    const { readySlicePayloads: _prevPayloads, ...restReceipt } = receipt;
-    const { overflow: _prevOverflow, ...restDelivery } = delivery;
-    return {
-      ...restReceipt,
-      readySlices: [],
-      contextDelivery: {
-        ...restDelivery,
-        byteLength: 0,
-        items: [],
-        ...(repacked.overflow === undefined ? {} : { overflow: repacked.overflow }),
-      } as SessionContextDeliveryV1,
-    };
-  }
-  const { readySlicePayloads: _prevPayloads2, ...restReceipt2 } = receipt;
-  const { overflow: _prevOverflow2, ...restDelivery2 } = delivery;
-  return {
-    ...restReceipt2,
-    readySlices: [...repacked.readySlices],
-    ...(repacked.readySlices.length > 0 ? { readySlicePayloads: { ...repacked.readySlicePayloads } } : {}),
-    contextDelivery: {
-      ...restDelivery2,
-      byteLength: repacked.byteLength,
-      items: [...repacked.items],
-      ...(repacked.overflow === undefined ? {} : { overflow: repacked.overflow }),
-    } as SessionContextDeliveryV1,
-  };
+  return receipt;
 }
 
 interface JournalDeliveryPlan {
@@ -1410,6 +1275,14 @@ async function executeNoteSessionEvent(
     if (renderedA.value.contextDelivery === undefined) return { recorded };
     const rDel = renderedR.value.contextDelivery;
     const aDel = renderedA.value.contextDelivery;
+    if (
+      rDel.watermark.queryId !== aDel.watermark.queryId ||
+      rDel.watermark.queryVersion !== aDel.watermark.queryVersion ||
+      rDel.watermark.cursor !== aDel.watermark.cursor ||
+      rDel.queryDigest !== aDel.queryDigest
+    ) {
+      return { recorded };
+    }
     const seenA = new Map<string, Sha256Digest>();
     for (const item of aDel.items) {
       const prev = seenA.get(item.ref);
