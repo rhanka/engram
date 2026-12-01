@@ -175,4 +175,34 @@ describe("d26 prospective concordance", () => {
   });
 });
 
-void [gateBase, clockAt, evaluateShadowCalibrationGateV1];
+describe("d26 calibration gate", () => {
+  it("20 of 20 confirmed stays below threshold", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      n_confirmed: 20, n_refuted: 0,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.gate_state).toBe("shadow_below_threshold");
+      expect(res.value.clause1_sample_windows).toBe(true);
+      expect(res.value.clause2_lcb).toBe(false);
+      expect(res.value.clause3_canaries).toBe(true);
+      expect(res.value.evaluated_at).toBe("2026-11-14T09:00:00.000Z");
+    }
+  });
+
+  it("24 of 24 with passes windows canaries reaches eligible", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({}),
+      clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.gate_state).toBe("threshold_met_eligible");
+      expect(res.value.clause1_sample_windows).toBe(true);
+      expect(res.value.clause2_lcb).toBe(true);
+      expect(res.value.clause3_canaries).toBe(true);
+      expect(res.value.clause4_discrimination).toBe(true);
+      expect(res.value.clause5_no_boundary).toBe(true);
+      expect(res.value.tenant_id).toBe("tenant-a");
+      expect(res.value.workspace_id).toBe("workspace-a");
+    }
+  });
+});
