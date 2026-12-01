@@ -240,6 +240,130 @@ function mintArmorBundle(args: {
   };
 }
 
+function createStore() {
+  const commits: SessionFrontCommitV1[] = [];
+  const store: SessionFrontStoreV1 = {
+    async transact(scopeArg, apply) {
+      const writes: SessionFrontCommitV1[] = [];
+      const outcome = await apply({
+        cursor: String(commits.length + 1),
+        async readReplay(kind, key) {
+          return commits.find(
+            (c) =>
+              c.kind === kind &&
+              c.idempotencyKey === key &&
+              c.scope.tenantId === scopeArg.tenantId &&
+              c.scope.workspaceId === scopeArg.workspaceId,
+          );
+        },
+        async readEvent(id) {
+          const entry = commits.find((c) => c.kind === "event" && c.receipt.eventRecordId === id);
+          if (entry?.kind !== "event") return undefined;
+          return {
+            scope: entry.scope,
+            disposition: entry.receipt.extractionDisposition,
+            ...(entry.ordinal === undefined ? {} : { ordinal: entry.ordinal.throughOrdinal }),
+            sessionRef: entry.event.sessionRef,
+            ...(entry.contextRecord === undefined
+              ? {}
+              : { contextRecord: structuredClone(entry.contextRecord) }),
+          };
+        },
+        async write(commit) {
+          writes.push(structuredClone(commit));
+        },
+      });
+      if (outcome.ok) commits.push(...writes);
+      return outcome;
+    },
+  };
+  return { store, commits };
+}
+
+function createHarness(
+  frontOverrides: Partial<EngramSessionIngestFrontOptionsV1> = {},
+  journalOverrides: Omit<EngramSessionJournalOptionsV1, "ingest"> = {},
+  engineOverrides: { readonly viewMaxTokens?: number } = {},
+) {
+  const { store, commits } = createStore();
+  let sliceCalls = 0;
+  const contextEngine = createSessionContextEngineV1({
+    store,
+    actorRef: ACTOR_A,
+    cloneId: CLONE_ID,
+    now: () => NOW,
+    ...(engineOverrides.viewMaxTokens === undefined
+      ? {}
+      : { viewMaxTokens: engineOverrides.viewMaxTokens }),
+  });
+  const front = createEngramSessionIngestFront({
+    store,
+    clock: { now: () => Date.parse(NOW) },
+    authorize: async ({ input }) => ({
+      ok: true,
+      value: { hasMemoryIdentity: input.authorization.credential === CREDENTIAL },
+    }),
+    getReadySlices: () => {
+      sliceCalls += 1;
+      return { readySlices: [] };
+    },
+    screenCandidate: () => ({ ok: true, value: "allow" }),
+    journalPolicy: {
+      journalEnabled: true,
+      ...(engineOverrides.viewMaxTokens === undefined
+        ? {}
+        : { viewMaxTokens: engineOverrides.viewMaxTokens }),
+    },
+    contextEngine,
+    ...frontOverrides,
+  });
+  const journal = createEngramSessionJournalPort({ ingest: front, ...journalOverrides });
+  return { store, front, journal, contextEngine, commits, getSliceCalls: () => sliceCalls };
+}
+
+async function seedSharedView(h: ReturnType<typeof createHarness>) {
+  const keyA: SessionContextEngineKeyV1 = {
+    tenantId: TENANT_ID,
+    workspaceId: WORKSPACE_ID,
+    derivedWorktreeId: WORKTREE_ID,
+    roleRef: "AGENTS",
+    sessionId: SESSION_A,
+  };
+  const keyB: SessionContextEngineKeyV1 = { ...keyA, sessionId: SESSION_B };
+  const q1 = await h.contextEngine.noteSessionEvent(keyA);
+  const pinnedText = "Keep retry limit at 5";
+  const q2 = await h.contextEngine.notePinnedRequest(keyA, pinnedText);
+  const ownText = "own-session note: deterministic clock";
+  await h.contextEngine.noteDecision(keyA, ownText, SESSION_A);
+  const otherText = "other-session decision: backoff factor 2";
+  await h.contextEngine.noteDecision(keyB, otherText, SESSION_B);
+  const dreamText = "dreaming recall: verify digest always";
+  await h.contextEngine.noteViewItem(
+    keyA,
+    5,
+    {
+      ref: "rec_dream_01",
+      text: dreamText,
+      slice: "memory",
+      authoredBy: "dreaming",
+      sourceEventRecordIds: ["raw_dream_src_1"],
+    },
+    SESSION_A,
+  );
+  return {
+    keyA,
+    keyB,
+    pinnedRef: `pinned:${q1.queryId}:v${q2.version}`,
+    pinnedText,
+    ownRef: `decision:${q1.queryId}:${sha256(ownText).slice(7, 15)}:1`,
+    ownText,
+    otherRef: `decision:${q1.queryId}:${sha256(otherText).slice(7, 15)}:2`,
+    otherText,
+    dreamRef: "rec_dream_01",
+    dreamText,
+  };
+}
+
 describe("tests/session-journal-wrapper.test.ts", () => {
   it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
