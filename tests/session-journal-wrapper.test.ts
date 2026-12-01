@@ -1944,7 +1944,7 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     expect(outC.recorded.value.contextDelivery.overflow).toBeUndefined();
     expect(seenC).toEqual([refsC[6], refsC[5], refsC[4]]);
 
-    // (c-tier5) Seven Tier-5 memory items with 42-byte refs pack to items 1,2,3 + omitted:4, 229 bytes.
+    // (c-tier5) R holds item 1 only (D2): item 1 as text and pointer:omitted:6, 133 bytes.
     const seenC5: string[] = [];
     const hC5 = createHarness(
       {},
@@ -1984,33 +1984,28 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     );
     expect(outC5.recorded.ok).toBe(true);
     if (!outC5.recorded.ok || !outC5.recorded.value.contextDelivery) return;
-    const ptrC5 = "pointer:omitted:4";
+    const ptrC5 = "pointer:omitted:6";
     expect(outC5.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([
       tier5Refs[0],
-      tier5Refs[1],
-      tier5Refs[2],
       ptrC5,
     ]);
     expect(outC5.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
       "text",
       "text",
-      "text",
-      "text",
     ]);
-    const expectedC5Payload = [
-      `${tier5Refs[0]}: ok1`,
-      `${tier5Refs[1]}: ok2`,
-      `${tier5Refs[2]}: ok3`,
-      `${ptrC5}: ${omittedPtrText(4)}`,
-    ].join("\n");
+    const expectedC5Payload = [`${tier5Refs[0]}: ok1`, `${ptrC5}: ${omittedPtrText(6)}`].join(
+      "\n",
+    );
     expect(outC5.recorded.value.readySlicePayloads).toEqual({ memory: expectedC5Payload });
-    expect(outC5.recorded.value.contextDelivery.byteLength).toBe(229);
+    expect(outC5.recorded.value.contextDelivery.byteLength).toBe(133);
     expect(outC5.recorded.value.contextDelivery.byteLength).toBe(
       Buffer.byteLength(expectedC5Payload, "utf8"),
     );
-    expect(sha256(expectedC5Payload)).toBe(sha256(expectedC5Payload));
+    expect(outC5.recorded.value.contextDelivery.items[1]?.digest).toBe(
+      sha256(omittedPtrText(6)),
+    );
     expect(outC5.recorded.value.contextDelivery.overflow).toBeUndefined();
-    expect(seenC5).toEqual([tier5Refs[0], tier5Refs[1], tier5Refs[2]]);
+    expect(seenC5).toEqual([tier5Refs[0]]);
 
     // (c-d7) Withholding all seven decisions keeps B7 reference + pointer:decisions:6, 218 bytes.
     const hD7 = createHarness(

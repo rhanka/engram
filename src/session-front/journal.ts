@@ -1396,64 +1396,75 @@ async function executeNoteSessionEvent(
     }
     if (!renderedR.ok) return { recorded };
     if (renderedR.value.contextDelivery === undefined) return { recorded };
-    const renderedA = await engine.recomputeDelivery({
-      scope: { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId },
-      eventRecordId: facts.eventRecordId,
-      reader: { isLocal: false, contentAuthorized: true },
-    });
+    let renderedA;
+    try {
+      renderedA = await engine.recomputeDelivery({
+        scope,
+        eventRecordId: facts.eventRecordId,
+        reader: { isLocal: false, contentAuthorized: true },
+      });
+    } catch {
+      return { recorded };
+    }
     if (!renderedA.ok) return { recorded };
     if (renderedA.value.contextDelivery === undefined) return { recorded };
+    const rDel = renderedR.value.contextDelivery;
     const aDel = renderedA.value.contextDelivery;
-    const screenedReceipt = {
-      ...recorded.value,
-      readySlices: [...renderedA.value.readySlices],
-      ...(renderedA.value.readySlicePayloads
-        ? { readySlicePayloads: { ...renderedA.value.readySlicePayloads } }
-        : {}),
-      contextDelivery: aDel,
-    };
-    recorded = { ok: true, value: screenedReceipt };
-    const slotFactsTake = facts;
-    void slotFactsTake;
-    if (false) {
-      slotFacts = takeJournalFacts(envelope.tenantId, envelope.workspaceId, envelope.idempotencyKey);
-      if (slotFacts === undefined && plan.screenExternal) return { recorded };
+    const seenA = new Map<string, Sha256Digest>();
+    for (const item of aDel.items) {
+      const prev = seenA.get(item.ref);
+      if (prev !== undefined) return { recorded };
+      seenA.set(item.ref, item.digest);
     }
-    if (
-      recorded.ok &&
-      plan.screenExternal &&
-      host.binding !== undefined &&
-      config.externalScreening !== undefined &&
-      recorded.value.contextDelivery !== undefined
-    ) {
-      const delivery = recorded.value.contextDelivery;
-      const provenance: ProvenanceContextV1 = {
-        scope: { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId },
-        watermark: {
-          queryId: delivery.watermark.queryId,
-          queryVersion: delivery.watermark.queryVersion,
-          cursor: delivery.watermark.cursor,
-        },
-        ...(engine === undefined ? {} : { getQuery: engine.getQuery.bind(engine) }),
-        ...(facts.store === undefined ? {} : { store: facts.store }),
-      };
-      const screened = await applyExternalDeliveryScreeningLegacy(
-        recorded.value,
-        envelope.sessionPseudoId,
-        host.binding,
-        config.externalScreening,
-        provenance,
-        {
-          ...(facts.viewMaxTokens === undefined ? {} : { viewMaxTokens: facts.viewMaxTokens }),
-          ...(facts.maxTokensOverride === undefined
-            ? {}
-            : { maxTokensOverride: facts.maxTokensOverride }),
-          ...(facts.countTokens === undefined ? {} : { countTokens: facts.countTokens }),
-        },
-      );
-      return { recorded: { ok: true, value: screened } };
+    for (const rItem of rDel.items) {
+      const aDigest = seenA.get(rItem.ref);
+      if (aDigest !== undefined && aDigest !== rItem.digest) return { recorded };
     }
-    return { recorded };
+    const query = engine.getQuery(aDel.watermark.queryId, aDel.watermark.queryVersion);
+    if (query === undefined) return { recorded };
+    const rRefs = new Set(rDel.items.map((i) => i.ref));
+    for (const item of aDel.items) {
+      if (query.pinnedEventRecordIds.includes(item.ref) && !rRefs.has(item.ref)) {
+        return { recorded };
+      }
+    }
+    const decisionRefs: string[] = [];
+    for (const item of aDel.items) {
+      if (
+        item.change === "added" &&
+        item.disclosure === "text" &&
+        item.ref.startsWith("decision:") &&
+        !rRefs.has(item.ref) &&
+        !decisionRefs.includes(item.ref)
+      ) {
+        decisionRefs.push(item.ref);
+      }
+    }
+    const decisionSessions = await lookupDecisionProducers(
+      facts.store,
+      scope,
+      aDel.watermark.cursor,
+      decisionRefs,
+    );
+    const screened = await applyExternalDeliveryScreening({
+      recorded: recorded.value,
+      renderedA: {
+        readySlices: [...renderedA.value.readySlices],
+        ...(renderedA.value.readySlicePayloads
+          ? { readySlicePayloads: { ...renderedA.value.readySlicePayloads } }
+          : {}),
+        contextDelivery: aDel,
+      },
+      renderedR: { contextDelivery: rDel },
+      query,
+      envelopeSessionPseudoId: envelope.sessionPseudoId,
+      binding: host.binding,
+      screening: config.externalScreening,
+      facts,
+      decisionSessions,
+    });
+    if (screened === undefined) return { recorded };
+    return { recorded: { ok: true, value: screened } };
   } catch {
     return {
       recorded: {
