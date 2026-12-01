@@ -510,3 +510,134 @@ export function createDreamingSchedulePolicyV1(input: unknown): DreamingResultV1
 export function verifyDreamingSchedulePolicyV1(rawPolicy: unknown): DreamingResultV1<AdmittedSchedulePolicyV1> {
   return enterDreaming("policy", () => verifyPolicyRecord(readRootRecordOnce(rawPolicy, "policy"), "policy"));
 }
+
+export interface GraphSyncHighWaterCursorV1 {
+  readonly workspace_id: string;
+  readonly through_cursor: Cursor;
+  readonly kernel_tx_digest: Digest;
+  readonly synced_at: Instant;
+}
+
+export interface GraphSyncBarrierReceiptV1 {
+  readonly schema_version: 1;
+  readonly tenant_id: string;
+  readonly synced_workspace_ids: readonly string[];
+  readonly high_water_cursors: readonly GraphSyncHighWaterCursorV1[];
+  readonly lagging_replica_ids: readonly string[];
+  readonly kernel_fencing_epoch: number;
+  readonly barrier_digest: Digest;
+}
+
+export type GraphSyncBarrierInputV1 = Omit<
+  GraphSyncBarrierReceiptV1,
+  "schema_version" | "barrier_digest"
+>;
+
+export type AdmittedSyncBarrierV1 =
+  DreamingAdmitted<"sync_barrier", GraphSyncBarrierReceiptV1>;
+
+const BARRIER_DOMAIN = "engram-memory/dreaming-sync-barrier/v1\0";
+const BARRIER_INPUT_KEYS = new Set([
+  "tenant_id", "synced_workspace_ids", "high_water_cursors",
+  "lagging_replica_ids", "kernel_fencing_epoch",
+]);
+const BARRIER_INPUT_REQUIRED = [...BARRIER_INPUT_KEYS];
+const BARRIER_WIRE_KEYS = new Set(["schema_version", "barrier_digest", ...BARRIER_INPUT_KEYS]);
+const BARRIER_WIRE_REQUIRED = [...BARRIER_WIRE_KEYS];
+const HWC_KEYS = new Set(["workspace_id", "through_cursor", "kernel_tx_digest", "synced_at"]);
+const HWC_REQUIRED = [...HWC_KEYS];
+
+export function parseSortedUniqueIds(
+  value: PlainDreamingValue, path: string, min: number, max: number,
+  code: DreamingErrorCodeV1 = "DREAMING_INVALID_SCHEMA", reason?: string,
+): readonly string[] {
+  if (!Array.isArray(value) || value.length < min || value.length > max) {
+    refuseDreaming(code, path, `${path} must have [${min}, ${max}] entries`, reason);
+  }
+  const out: string[] = [];
+  for (let i = 0; i < value.length; i += 1) {
+    const id = parseNonBlankId(value[i]!, `${path}[${i}]`, code, reason);
+    if (i > 0 && out[i - 1]! >= id) {
+      refuseDreaming(code, `${path}[${i}]`, `${path} must be strictly sorted and unique`, reason);
+    }
+    out.push(id);
+  }
+  return Object.freeze(out);
+}
+
+function parseBarrierBody(
+  rec: ReadDreamingRecord, path: string, code: DreamingErrorCodeV1, reason?: string,
+): Omit<GraphSyncBarrierReceiptV1, "barrier_digest"> {
+  const tenant_id = parseNonBlankId(rec.tenant_id!, `${path}.tenant_id`, code, reason);
+  const synced_workspace_ids = parseSortedUniqueIds(
+    rec.synced_workspace_ids!, `${path}.synced_workspace_ids`, 1, 1_000, code, reason,
+  );
+  const rawHwc = rec.high_water_cursors!;
+  if (!Array.isArray(rawHwc) || rawHwc.length !== synced_workspace_ids.length) {
+    refuseDreaming(code, `${path}.high_water_cursors`, "must match synced_workspace_ids length", reason);
+  }
+  const high_water_cursors: GraphSyncHighWaterCursorV1[] = [];
+  for (let i = 0; i < rawHwc.length; i += 1) {
+    const itemPath = `${path}.high_water_cursors[${i}]`;
+    const entry = rawHwc[i]!;
+    if (!isPlainDreamingRecord(entry)) refuseDreaming(code, itemPath, "must be a plain object", reason);
+    assertClosedKeys(entry, itemPath, HWC_KEYS, HWC_REQUIRED, code, reason);
+    const workspace_id = parseNonBlankId(entry.workspace_id!, `${itemPath}.workspace_id`, code, reason);
+    if (workspace_id !== synced_workspace_ids[i]) {
+      refuseDreaming(code, `${itemPath}.workspace_id`, "must align 1-to-1 with synced_workspace_ids", reason);
+    }
+    const { cursor: through_cursor } = parseCursorBigInt(
+      entry.through_cursor!, `${itemPath}.through_cursor`, code, reason,
+    );
+    const kernel_tx_digest = parseDigest(entry.kernel_tx_digest!, `${itemPath}.kernel_tx_digest`, code, reason);
+    const { iso: synced_at } = parseInstantMs(entry.synced_at!, `${itemPath}.synced_at`, code, reason);
+    high_water_cursors.push(Object.freeze({ workspace_id, through_cursor, kernel_tx_digest, synced_at }));
+  }
+  const lagging_replica_ids = parseSortedUniqueIds(
+    rec.lagging_replica_ids!, `${path}.lagging_replica_ids`, 0, 1_000, code, reason,
+  );
+  const kernel_fencing_epoch = parseIntInRange(
+    rec.kernel_fencing_epoch!, `${path}.kernel_fencing_epoch`, 1, Number.MAX_SAFE_INTEGER, code, reason,
+  );
+  return Object.freeze({
+    schema_version: 1 as const,
+    tenant_id,
+    synced_workspace_ids,
+    high_water_cursors: Object.freeze(high_water_cursors),
+    lagging_replica_ids,
+    kernel_fencing_epoch,
+  });
+}
+
+export function verifyBarrierRecord(
+  rec: ReadDreamingRecord, path: string, failCode: DreamingErrorCodeV1 = "DREAMING_INVALID_SCHEMA",
+): AdmittedSyncBarrierV1 {
+  const schemaReason = failCode === "MISSING_GRAPH_SYNC_BARRIER" ? "barrier_schema_invalid" : undefined;
+  assertClosedKeys(rec, path, BARRIER_WIRE_KEYS, BARRIER_WIRE_REQUIRED, failCode, schemaReason);
+  if (rec.schema_version !== 1) {
+    refuseDreaming(failCode, `${path}.schema_version`, "schema_version must be 1", schemaReason);
+  }
+  const body = parseBarrierBody(rec, path, failCode, schemaReason);
+  const stated = parseDigest(rec.barrier_digest!, `${path}.barrier_digest`, failCode, schemaReason);
+  const expected = `sha256:${sha256JcsHex(body, BARRIER_DOMAIN)}` as Digest;
+  if (stated !== expected) {
+    refuseDreaming(
+      "MISSING_GRAPH_SYNC_BARRIER", `${path}.barrier_digest`, "barrier_digest mismatch", "barrier_digest_mismatch",
+    );
+  }
+  return Object.freeze({ ...body, barrier_digest: stated }) as AdmittedSyncBarrierV1;
+}
+
+export function createGraphSyncBarrierReceiptV1(input: unknown): DreamingResultV1<AdmittedSyncBarrierV1> {
+  return enterDreaming("barrier", () => {
+    const rec = readRootRecordOnce(input, "barrier");
+    assertClosedKeys(rec, "barrier", BARRIER_INPUT_KEYS, BARRIER_INPUT_REQUIRED);
+    const body = parseBarrierBody(rec, "barrier", "DREAMING_INVALID_SCHEMA");
+    const barrier_digest = `sha256:${sha256JcsHex(body, BARRIER_DOMAIN)}` as Digest;
+    return Object.freeze({ ...body, barrier_digest }) as AdmittedSyncBarrierV1;
+  });
+}
+
+export function verifyGraphSyncBarrierReceiptV1(rawBarrier: unknown): DreamingResultV1<AdmittedSyncBarrierV1> {
+  return enterDreaming("barrier", () => verifyBarrierRecord(readRootRecordOnce(rawBarrier, "barrier"), "barrier"));
+}
