@@ -9,6 +9,27 @@ import {
   toSessionContextWire,
   type SessionContextAmendmentV1,
 } from "../src/session-front-contracts.js";
+import {
+  MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2,
+  MEMORY_MCP_WIRE_PROFILE_ID_V2,
+} from "../src/mcp/memory/contracts.js";
+import {
+  MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V1,
+  MEMORY_MCP_WIRE_PROFILE_ID_V1,
+  SESSION_CONTEXT_AMENDMENT_WIRE_V2_SCHEMA,
+  SESSION_CONTEXT_QUERY_WIRE_V2_SCHEMA,
+  SESSION_CONTEXT_VERDICT_WIRE_V2_SCHEMA,
+  SESSION_HISTORY_MATCH_WIRE_V2_SCHEMA,
+  ENGRAM_MEMORY_SEARCH_INPUT_V2_SCHEMA,
+  ENGRAM_MEMORY_SEARCH_OUTPUT_V2_SCHEMA,
+  SEARCH_RESULT_PAYLOAD_V2_SCHEMA,
+  validateMemoryToolSchemaDialectV1 as admitV1,
+  validateMemoryToolSchemaDialectV2 as admitV2,
+} from "../src/mcp/memory/schemas.js";
+import {
+  MEMORY_TOOLS_PROFILE_ID_V2 as PLATFORM_TOOLS_PROFILE_ID_V2,
+  MEMORY_WIRE_PROFILE_ID_V2 as PLATFORM_WIRE_PROFILE_ID_V2,
+} from "@sentropic/mcp-platform/memory";
 import { MEMORY_FROZEN_PROFILE_BINDINGS_V1 } from "../src/mcp-memory/profiles.js";
 import {
   validateSearchInputV1,
@@ -134,5 +155,53 @@ describe("tests/memory-search-v2-schema.test.ts", () => {
     const keepBefore = JSON.stringify(keepJournal);
     toSessionContextWire(keepJournal);
     expect(JSON.stringify(keepJournal)).toBe(keepBefore);
+  });
+
+  it("t2: every v2 schema passes the tool-schema dialect", () => {
+    const v2Schemas = [
+      ENGRAM_MEMORY_SEARCH_INPUT_V2_SCHEMA,
+      SEARCH_RESULT_PAYLOAD_V2_SCHEMA,
+      ENGRAM_MEMORY_SEARCH_OUTPUT_V2_SCHEMA,
+      SESSION_HISTORY_MATCH_WIRE_V2_SCHEMA,
+      SESSION_CONTEXT_QUERY_WIRE_V2_SCHEMA,
+      SESSION_CONTEXT_VERDICT_WIRE_V2_SCHEMA,
+      SESSION_CONTEXT_AMENDMENT_WIRE_V2_SCHEMA,
+    ];
+    for (const schema of v2Schemas) {
+      expect(admitV1(schema).ok).toBe(true);
+      expect(
+        admitV2(schema, {
+          wireProfileId: MEMORY_MCP_WIRE_PROFILE_ID_V2,
+          schemaProfileId: MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2,
+        }).ok,
+      ).toBe(true);
+    }
+  });
+
+  it("t6: the v2 wire and tool-schema profile ids equal the platform's, admitted for v2 only", () => {
+    expect(MEMORY_MCP_WIRE_PROFILE_ID_V2).toBe("sentropic.engram.memory-wire/v2");
+    expect(MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2).toBe(
+      "sentropic.engram.memory-tools/2020-12-v2",
+    );
+    expect(MEMORY_MCP_WIRE_PROFILE_ID_V2).toBe(PLATFORM_WIRE_PROFILE_ID_V2);
+    expect(MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2).toBe(PLATFORM_TOOLS_PROFILE_ID_V2);
+    expect(
+      admitV2(ENGRAM_MEMORY_SEARCH_INPUT_V2_SCHEMA, {
+        wireProfileId: MEMORY_MCP_WIRE_PROFILE_ID_V1,
+        schemaProfileId: MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V1,
+      }).ok,
+    ).toBe(false);
+    expect(
+      admitV1(ENGRAM_MEMORY_SEARCH_INPUT_V2_SCHEMA, {
+        wireProfileId: MEMORY_MCP_WIRE_PROFILE_ID_V2,
+        schemaProfileId: MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2,
+      }).ok,
+    ).toBe(false);
+    expect(
+      admitV1(ENGRAM_MEMORY_SEARCH_INPUT_V2_SCHEMA, {
+        wireProfileId: MEMORY_MCP_WIRE_PROFILE_ID_V1,
+        schemaProfileId: MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V1,
+      }).ok,
+    ).toBe(true);
   });
 });
