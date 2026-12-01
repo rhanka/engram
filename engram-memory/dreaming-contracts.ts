@@ -371,3 +371,142 @@ export function assertValidIanaTimezone(value: PlainDreamingValue, path: string)
   }
   return tz;
 }
+
+export interface DreamingPassSchedulePolicyV1 {
+  readonly schema_version: 1;
+  readonly policy_profile_id: string;
+  readonly local_iana_timezone: string;
+  readonly local_nightly_hour: number;
+  readonly local_midday_window_hours: readonly [number, number];
+  readonly min_quiescence_before_scheduled_ms: number;
+  readonly saturation_token_ratio_threshold: number;
+  readonly saturation_min_turn_delta: number;
+  readonly saturation_min_byte_delta: number;
+  readonly remote_weekly_utc_day_hour: readonly [number, number];
+  readonly remote_monthly_utc_day_hour: readonly [number, number];
+  readonly remote_cross_repo_utc_day_hour: readonly [number, number];
+  readonly max_schedule_jitter_ms: number;
+  readonly max_concurrent_remote_passes_global: number;
+  readonly max_concurrent_remote_passes_per_tenant: number;
+  readonly max_late_sync_revisions_per_window: number;
+  readonly max_amended_windows_per_cycle: number;
+  readonly policy_digest: Digest;
+}
+
+export type DreamingPassSchedulePolicyInputV1 =
+  Pick<DreamingPassSchedulePolicyV1, "policy_profile_id" | "local_iana_timezone">
+  & Partial<Omit<
+    DreamingPassSchedulePolicyV1,
+    "schema_version" | "policy_profile_id" | "local_iana_timezone" | "policy_digest"
+  >>;
+
+export type AdmittedSchedulePolicyV1 =
+  DreamingAdmitted<"schedule_policy", DreamingPassSchedulePolicyV1>;
+
+const POLICY_DOMAIN = "engram-memory/dreaming-schedule-policy/v1\0";
+const POLICY_INPUT_KEYS = new Set([
+  "policy_profile_id", "local_iana_timezone", "local_nightly_hour", "local_midday_window_hours",
+  "min_quiescence_before_scheduled_ms", "saturation_token_ratio_threshold",
+  "saturation_min_turn_delta", "saturation_min_byte_delta", "remote_weekly_utc_day_hour",
+  "remote_monthly_utc_day_hour", "remote_cross_repo_utc_day_hour", "max_schedule_jitter_ms",
+  "max_concurrent_remote_passes_global", "max_concurrent_remote_passes_per_tenant",
+  "max_late_sync_revisions_per_window", "max_amended_windows_per_cycle",
+]);
+const POLICY_WIRE_KEYS = new Set(["schema_version", "policy_digest", ...POLICY_INPUT_KEYS]);
+const POLICY_WIRE_REQUIRED = [...POLICY_WIRE_KEYS];
+
+function parseTuple2(
+  value: PlainDreamingValue, path: string, min0: number, max0: number, min1: number, max1: number,
+): readonly [number, number] {
+  if (!Array.isArray(value) || value.length !== 2) badSchema(path, `${path} must be a 2-tuple`);
+  const a = parseIntInRange(value[0]!, `${path}[0]`, min0, max0);
+  const b = parseIntInRange(value[1]!, `${path}[1]`, min1, max1);
+  return Object.freeze([a, b] as const);
+}
+
+function parsePolicyBody(
+  rec: ReadDreamingRecord, path: string, allowDefaults: boolean,
+): Omit<DreamingPassSchedulePolicyV1, "policy_digest"> {
+  const d = DREAMING_POLICY_DEFAULTS_V1;
+  const optInt = (k: string, def: number, min: number, max: number): number =>
+    Object.hasOwn(rec, k) ? parseIntInRange(rec[k]!, `${path}.${k}`, min, max)
+      : allowDefaults ? def : badSchema(`${path}.${k}`, `${path}.${k} is required`);
+  const optTuple = (
+    k: string, def: readonly [number, number], min0: number, max0: number, min1: number, max1: number,
+  ): readonly [number, number] =>
+    Object.hasOwn(rec, k) ? parseTuple2(rec[k]!, `${path}.${k}`, min0, max0, min1, max1)
+      : allowDefaults ? def : badSchema(`${path}.${k}`, `${path}.${k} is required`);
+  const midday = optTuple("local_midday_window_hours", d.local_midday_window_hours, 0, 23, 1, 24);
+  if (midday[0] >= midday[1]) {
+    badSchema(`${path}.local_midday_window_hours`, "start hour must be strictly less than end hour");
+  }
+  const satRaw = Object.hasOwn(rec, "saturation_token_ratio_threshold")
+    ? rec.saturation_token_ratio_threshold! : d.saturation_token_ratio_threshold;
+  if (
+    typeof satRaw !== "number"
+    || satRaw < d.saturation_token_ratio_min
+    || satRaw > d.saturation_token_ratio_max
+  ) {
+    badSchema(`${path}.saturation_token_ratio_threshold`, "must be in [0.70, 0.95]");
+  }
+  const maxGlobal = optInt(
+    "max_concurrent_remote_passes_global", d.max_concurrent_remote_passes_global, 1, 10_000,
+  );
+  const maxTenant = optInt(
+    "max_concurrent_remote_passes_per_tenant", d.max_concurrent_remote_passes_per_tenant, 1, 10_000,
+  );
+  if (maxTenant > maxGlobal) {
+    badSchema(`${path}.max_concurrent_remote_passes_per_tenant`, "per-tenant cap cannot exceed global cap");
+  }
+  return Object.freeze({
+    schema_version: 1 as const,
+    policy_profile_id: parseNonBlankId(rec.policy_profile_id!, `${path}.policy_profile_id`),
+    local_iana_timezone: assertValidIanaTimezone(rec.local_iana_timezone!, `${path}.local_iana_timezone`),
+    local_nightly_hour: optInt("local_nightly_hour", d.local_nightly_hour, 0, 23),
+    local_midday_window_hours: midday,
+    min_quiescence_before_scheduled_ms: optInt(
+      "min_quiescence_before_scheduled_ms", d.min_quiescence_before_scheduled_ms, 0, 86_400_000,
+    ),
+    saturation_token_ratio_threshold: satRaw,
+    saturation_min_turn_delta: optInt("saturation_min_turn_delta", d.saturation_min_turn_delta, 1, 100_000),
+    saturation_min_byte_delta: optInt("saturation_min_byte_delta", d.saturation_min_byte_delta, 1, 100_000_000),
+    remote_weekly_utc_day_hour: optTuple("remote_weekly_utc_day_hour", d.remote_weekly_utc_day_hour, 0, 6, 0, 23),
+    remote_monthly_utc_day_hour: optTuple("remote_monthly_utc_day_hour", d.remote_monthly_utc_day_hour, 1, 28, 0, 23),
+    remote_cross_repo_utc_day_hour: optTuple(
+      "remote_cross_repo_utc_day_hour", d.remote_cross_repo_utc_day_hour, 0, 6, 0, 23,
+    ),
+    max_schedule_jitter_ms: optInt("max_schedule_jitter_ms", d.max_schedule_jitter_ms, 1, 86_400_000),
+    max_concurrent_remote_passes_global: maxGlobal,
+    max_concurrent_remote_passes_per_tenant: maxTenant,
+    max_late_sync_revisions_per_window: optInt(
+      "max_late_sync_revisions_per_window", d.max_late_sync_revisions_per_window, 1, 100,
+    ),
+    max_amended_windows_per_cycle: optInt("max_amended_windows_per_cycle", d.max_amended_windows_per_cycle, 1, 100),
+  });
+}
+
+export function verifyPolicyRecord(rec: ReadDreamingRecord, path: string): AdmittedSchedulePolicyV1 {
+  assertClosedKeys(rec, path, POLICY_WIRE_KEYS, POLICY_WIRE_REQUIRED);
+  if (rec.schema_version !== 1) badSchema(`${path}.schema_version`, "schema_version must be 1");
+  const body = parsePolicyBody(rec, path, false);
+  const expected = `sha256:${sha256JcsHex(body, POLICY_DOMAIN)}` as Digest;
+  const stated = parseDigest(rec.policy_digest!, `${path}.policy_digest`);
+  if (stated !== expected) {
+    refuseDreaming("DREAMING_INVALID_POLICY_DIGEST", `${path}.policy_digest`, "policy_digest mismatch");
+  }
+  return Object.freeze({ ...body, policy_digest: stated }) as AdmittedSchedulePolicyV1;
+}
+
+export function createDreamingSchedulePolicyV1(input: unknown): DreamingResultV1<AdmittedSchedulePolicyV1> {
+  return enterDreaming("policy", () => {
+    const rec = readRootRecordOnce(input, "policy");
+    assertClosedKeys(rec, "policy", POLICY_INPUT_KEYS, ["policy_profile_id", "local_iana_timezone"]);
+    const body = parsePolicyBody(rec, "policy", true);
+    const policy_digest = `sha256:${sha256JcsHex(body, POLICY_DOMAIN)}` as Digest;
+    return Object.freeze({ ...body, policy_digest }) as AdmittedSchedulePolicyV1;
+  });
+}
+
+export function verifyDreamingSchedulePolicyV1(rawPolicy: unknown): DreamingResultV1<AdmittedSchedulePolicyV1> {
+  return enterDreaming("policy", () => verifyPolicyRecord(readRootRecordOnce(rawPolicy, "policy"), "policy"));
+}
