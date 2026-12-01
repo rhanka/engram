@@ -13,6 +13,10 @@ import {
   type PlainDreamingRecord,
   type PlainDreamingValue,
 } from "./dreaming-contracts.js";
+import type { CitationV1, Digest, IdempotencyKey, Instant } from
+  "./contracts/index.js";
+import type { DreamingPassExecutionTriggerKindV1 } from
+  "./dreaming-contracts.js";
 
 export const SHADOW_WILSON_Z_95 = 1.96;
 export const SHADOW_WILSON_THRESHOLD = 0.85;
@@ -271,7 +275,61 @@ export function isProspectiveConfirmationCountedV1(input: unknown)
   });
 }
 
-export type AdmittedGateV1 = ShadowAdmitted<"gate", {
+/** Blind-verifier criterion registered for Tier-2 execution (§2.2). */
+export const SHADOW_BLIND_CRITERION_V1 =
+  "engram.dreaming.shadow-lesson-verify/v1" as const;
+
+/** Tier-1 shadow draft, verbatim §2.2 contract (S3:385). */
+export interface ShadowLessonDraftV1 {
+  readonly schema_version: 1;
+  readonly draft_id: string;
+  readonly pass_idempotency_key: IdempotencyKey;
+  readonly trigger: DreamingPassExecutionTriggerKindV1;
+  readonly target_domain: ShadowLessonTargetDomainV1;
+  readonly verification_status: ShadowDraftVerificationStatusV1;
+  readonly statement: string;
+  readonly citations: readonly CitationV1[];
+  readonly watch_signature: {
+    readonly cited_path_fingerprints: readonly Digest[];
+    readonly cited_symbol_or_rule_keys: readonly string[];
+    readonly predicted_failure_codes: readonly string[];
+  };
+  readonly drafter_receipt: {
+    readonly provider_id: string;
+    readonly model_family: Exclude<CanonicalModelFamilyIdV1, "unknown">;
+    readonly served_model_id: string;
+    readonly route_attempt_digest: Digest;
+  };
+  readonly draft_digest: Digest;
+}
+
+/** Tier-2 verification receipt, verbatim §2.2 contract (S3:385). */
+export interface ShadowVerificationReceiptV1 {
+  readonly schema_version: 1;
+  readonly draft_id: string;
+  readonly draft_digest: Digest;
+  readonly verdict: ShadowVerifierVerdictKindV1;
+  readonly verifier_score_0_to_100: number;
+  readonly verifier_receipt: {
+    readonly provider_id: string;
+    readonly model_family: Exclude<CanonicalModelFamilyIdV1, "unknown">;
+    readonly evaluator_id: string;
+    readonly evaluator_revision: string;
+    readonly decision_receipt_digest: Digest;
+  };
+  readonly verified_at: Instant;
+  readonly receipt_digest: Digest;
+}
+
+/** Blind Tier-2 verifier port shape (execution belongs to 3-S1b). */
+export interface ShadowLessonVerifierPortV1 {
+  readonly evaluator_id: string;
+  readonly evaluator_revision: string;
+  readonly criterion: typeof SHADOW_BLIND_CRITERION_V1;
+}
+
+/** Persisted per-scope calibration aggregate (§2.3). */
+export interface DreamingShadowGateStateV1 {
   readonly tenant_id: string; readonly workspace_id: string;
   readonly lineage: string;
   readonly target_domain: ShadowLessonTargetDomainV1;
@@ -285,7 +343,10 @@ export type AdmittedGateV1 = ShadowAdmitted<"gate", {
   readonly clause5_no_boundary: boolean;
   readonly lcb_0_95: number; readonly evaluated_at: string;
   readonly prior_gate_state: ShadowGateStateV1;
-}>;
+}
+
+export type AdmittedGateV1 =
+  ShadowAdmitted<"gate", DreamingShadowGateStateV1>;
 
 const GATE_KEYS = new Set(["tenant_id", "workspace_id", "lineage",
   "target_domain", "policy_profile_id", "drafter_model_family",
