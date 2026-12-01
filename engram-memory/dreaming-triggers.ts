@@ -675,3 +675,128 @@ function parseSaturationEvent(
     lastOrd,
   };
 }
+
+function localDateParts(ms: number, tz: string): { readonly ymd: string; readonly hour: number } {
+  const dtf = new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+  const parts = dtf.formatToParts(new Date(ms));
+  const get = (t: string): string => parts.find((p) => p.type === t)?.value ?? "00";
+  const ymd = `${get("year")}-${get("month")}-${get("day")}`;
+  const hour = Number(get("hour") === "24" ? "00" : get("hour"));
+  return { ymd, hour };
+}
+
+function addDaysYmd(ymd: string, delta: number): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d!));
+  dt.setUTCDate(dt.getUTCDate() + delta);
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getUTCDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
+}
+
+function listMissedLocalDays(lastWin: string | undefined, currentWin: string): string[] {
+  const cur = currentWin.replace("local-day:", "");
+  if (lastWin === undefined) return [currentWin];
+  const last = lastWin.replace("local-day:", "");
+  if (last >= cur) return [];
+  const out: string[] = [];
+  let day = addDaysYmd(last, 1);
+  let guard = 0;
+  while (day <= cur && guard < 400) {
+    out.push(`local-day:${day}`);
+    day = addDaysYmd(day, 1);
+    guard += 1;
+  }
+  return out;
+}
+
+function isoWeekParts(ms: number): { readonly year: number; readonly week: number } {
+  const dt = new Date(ms);
+  const day = (dt.getUTCDay() + 6) % 7;
+  const thursday = new Date(dt);
+  thursday.setUTCDate(dt.getUTCDate() - day + 3);
+  const year = thursday.getUTCFullYear();
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const janDay = (jan4.getUTCDay() + 6) % 7;
+  const week1 = new Date(jan4);
+  week1.setUTCDate(jan4.getUTCDate() - janDay + 3);
+  const week = 1 + Math.round((thursday.getTime() - week1.getTime()) / 604800000);
+  return { year, week };
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+function currentLocalDayWindow(
+  nowMs: number,
+  tz: string,
+  nightlyHour: number,
+): string {
+  const { ymd, hour } = localDateParts(nowMs, tz);
+  const boundary = hour < nightlyHour ? addDaysYmd(ymd, -1) : ymd;
+  return `local-day:${boundary}`;
+}
+
+function currentMiddayWindow(nowMs: number, tz: string): string {
+  return `local-midday:${localDateParts(nowMs, tz).ymd}`;
+}
+
+function makeScopeDigest(workspaceId: string): Digest {
+  return `sha256:${sha256JcsHex([workspaceId])}` as Digest;
+}
+
+function makePassKeyBody(
+  plane: string,
+  tenant: string,
+  scopeDigest: Digest,
+  trigger: string,
+  windowId: string,
+  from: string,
+  through: string,
+  policyDigest: Digest,
+): string {
+  const body = {
+    plane,
+    tenant_id: tenant,
+    workspace_scope_digest: scopeDigest,
+    trigger,
+    canonical_window_id: windowId,
+    from_journal_cursor: from,
+    through_journal_cursor: through,
+    policy_digest: policyDigest,
+  };
+  return `idem:dream:v1:${sha256JcsHex(body)}`;
+}
+
+function makeEmptyReceipt(
+  plane: "embedded-local" | "external-host",
+  trigger: import("./dreaming-contracts.js").DreamingTriggerKindV1,
+  windowId: string,
+  coalesced: readonly string[],
+  through: string,
+  nowIso: string,
+): import("./dreaming-contracts.js").DreamingEmptyWindowReceiptV1 {
+  const body = {
+    schema_version: 1 as const,
+    plane,
+    trigger,
+    canonical_window_id: windowId,
+    coalesced_window_ids: coalesced,
+    through_cursor: through,
+    model_calls: 0 as const,
+    recorded_at: nowIso,
+  };
+  const digest = `sha256:${sha256JcsHex(body)}` as Digest;
+  return Object.freeze({ ...body, receipt_digest: digest });
+}
