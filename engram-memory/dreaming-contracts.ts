@@ -1,4 +1,6 @@
-import type { Digest, IdempotencyKey, Instant } from "./contracts/index.js";
+import { createHash } from "node:crypto";
+import { canonicalizeJcs } from "./canonical-json.js";
+import type { ClockPort, Cursor, Digest, IdempotencyKey, Instant } from "./contracts/index.js";
 
 export const WORKSPACE_DREAMING_TRIGGER_KINDS_V1 = [
   "nightly", "mid-day", "context-saturation", "weekly", "monthly",
@@ -247,4 +249,125 @@ export function readPlainOnce(
   } finally {
     state.inside.delete(raw);
   }
+}
+
+const INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const DIGEST_RE = /^sha256:[0-9a-f]{64}$/;
+const CURSOR_RE = /^(0|[1-9][0-9]*)$/;
+const MAX_U64 = 18_446_744_073_709_551_615n;
+
+export function isPlainDreamingRecord(value: PlainDreamingValue): value is PlainDreamingRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function readRootRecordOnce(raw: unknown, root: string): ReadDreamingRecord {
+  const plain = readPlainOnce(raw, root);
+  if (!isPlainDreamingRecord(plain)) badSchema(root, `${root} must be a plain object`);
+  return plain as ReadDreamingRecord;
+}
+
+export function assertClosedKeys(
+  rec: PlainDreamingRecord, path: string, allowed: ReadonlySet<string>, required: readonly string[],
+  code: DreamingErrorCodeV1 = "DREAMING_INVALID_SCHEMA", reason?: string,
+): void {
+  for (const key of Object.keys(rec)) {
+    if (!allowed.has(key)) refuseDreaming(code, `${path}.${key}`, `${path}.${key} is not allowed`, reason);
+  }
+  for (const key of required) {
+    if (!Object.hasOwn(rec, key)) refuseDreaming(code, `${path}.${key}`, `${path}.${key} is required`, reason);
+  }
+}
+
+export function parseInstantMs(
+  value: PlainDreamingValue, path: string,
+  code: DreamingErrorCodeV1 = "DREAMING_INVALID_SCHEMA", reason?: string,
+): { readonly iso: Instant; readonly ms: number } {
+  if (typeof value !== "string" || !INSTANT_RE.test(value)) {
+    refuseDreaming(code, path, `${path} must be an RFC 3339 UTC ms instant`, reason);
+  }
+  const ms = Date.parse(value);
+  if (!Number.isSafeInteger(ms) || new Date(ms).toISOString() !== value) {
+    refuseDreaming(code, path, `${path} must be a valid RFC 3339 UTC ms instant`, reason);
+  }
+  return Object.freeze({ iso: value, ms });
+}
+
+export function readClockInstantOnce(rawClock: unknown, path = "clock"): AdmittedClockInstantV1 {
+  if (typeof rawClock !== "object" || rawClock === null || Array.isArray(rawClock)) {
+    refuseDreaming("DREAMING_INVALID_CLOCK", path, `${path} must be a ClockPort object`);
+  }
+  let nowFn: unknown;
+  try { nowFn = Reflect.get(rawClock, "now"); } catch {
+    refuseDreaming("DREAMING_INVALID_CLOCK", `${path}.now`, `${path}.now threw on read`);
+  }
+  if (typeof nowFn !== "function") {
+    refuseDreaming("DREAMING_INVALID_CLOCK", `${path}.now`, `${path}.now must be a function`);
+  }
+  let rawNow: unknown;
+  try { rawNow = Reflect.apply(nowFn, rawClock as ClockPort, []); } catch {
+    refuseDreaming("DREAMING_INVALID_CLOCK", `${path}.now`, `${path}.now() threw`);
+  }
+  if (typeof rawNow !== "string") {
+    refuseDreaming("DREAMING_INVALID_CLOCK", `${path}.now`, `${path}.now() must return a string`);
+  }
+  return parseInstantMs(rawNow, `${path}.now`, "DREAMING_INVALID_CLOCK") as AdmittedClockInstantV1;
+}
+
+export function parseNonBlankId(
+  value: PlainDreamingValue, path: string,
+  code: DreamingErrorCodeV1 = "DREAMING_INVALID_SCHEMA", reason?: string,
+): string {
+  if (typeof value !== "string" || value.trim().length === 0 || value.includes("\0") || value.length > 512) {
+    refuseDreaming(code, path, `${path} must be a non-blank identifier`, reason);
+  }
+  return value;
+}
+
+export function parseDigest(
+  value: PlainDreamingValue, path: string,
+  code: DreamingErrorCodeV1 = "DREAMING_INVALID_SCHEMA", reason?: string,
+): Digest {
+  if (typeof value !== "string" || !DIGEST_RE.test(value)) {
+    refuseDreaming(code, path, `${path} must be a sha256:<64 hex> digest`, reason);
+  }
+  return value as Digest;
+}
+
+export function parseCursorBigInt(
+  value: PlainDreamingValue, path: string,
+  code: DreamingErrorCodeV1 = "DREAMING_INVALID_SCHEMA", reason?: string,
+): { readonly cursor: Cursor; readonly n: bigint } {
+  if (typeof value !== "string" || !CURSOR_RE.test(value)) {
+    refuseDreaming(code, path, `${path} must be a canonical unsigned u64 cursor`, reason);
+  }
+  const n = BigInt(value);
+  if (n > MAX_U64) refuseDreaming(code, path, `${path} exceeds u64 max cursor`, reason);
+  return { cursor: value, n };
+}
+
+export function parseIntInRange(
+  value: PlainDreamingValue, path: string, min: number, max: number,
+  code: DreamingErrorCodeV1 = "DREAMING_INVALID_SCHEMA", reason?: string,
+): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min || value > max) {
+    refuseDreaming(code, path, `${path} must be an integer in [${min}, ${max}]`, reason);
+  }
+  return value;
+}
+
+export function sha256JcsHex(value: unknown, domain?: string): string {
+  const hash = createHash("sha256");
+  if (domain !== undefined) hash.update(domain, "utf8");
+  hash.update(canonicalizeJcs(value), "utf8");
+  return hash.digest("hex");
+}
+
+export function assertValidIanaTimezone(value: PlainDreamingValue, path: string): string {
+  const tz = parseNonBlankId(value, path, "DREAMING_INVALID_TIMEZONE");
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+  } catch {
+    refuseDreaming("DREAMING_INVALID_TIMEZONE", path, `${path} is not a recognized IANA timezone`);
+  }
+  return tz;
 }
