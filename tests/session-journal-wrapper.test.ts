@@ -858,6 +858,138 @@ describe("tests/session-journal-wrapper.test.ts", () => {
         { ref: s.dreamRef, disclosure: "text", change: "added" },
       ]);
 
+      // Withdrawn item in diff passes through intact while replacement is screened.
+      const replacementText = "replaced backoff factor 3";
+      const replaced = await h.contextEngine.replaceDecision(
+        s.keyB,
+        s.otherRef,
+        replacementText,
+        SESSION_B,
+      );
+      const diffOut = await h.journal.noteSessionEvent(
+        makeEnvelope({
+          sourceId: "t3-ext-withdrawn",
+          payload: speechPayload(SESSION_A, 2, "check diff"),
+          contextRequest: { held: outExt.recorded.value.contextDelivery.watermark },
+        }),
+        { binding: extAuthB },
+      );
+      expect(diffOut.recorded.ok).toBe(true);
+      if (!diffOut.recorded.ok || !diffOut.recorded.value.contextDelivery) return;
+      const expectedDiffMem = [
+        `${replaced.ref}: ${replacementText}`,
+        `${s.otherRef}: [withdrawn] (${sha256(s.otherText)})`,
+      ].join("\n");
+      expect(diffOut.recorded.value.readySlices).toEqual(["memory"]);
+      expect(diffOut.recorded.value.readySlicePayloads).toEqual({ memory: expectedDiffMem });
+      expect(diffOut.recorded.value.contextDelivery.byteLength).toBe(
+        Buffer.byteLength(expectedDiffMem, "utf8"),
+      );
+      expect(
+        diffOut.recorded.value.contextDelivery.items.map((i) => ({
+          ref: i.ref,
+          change: i.change,
+          disclosure: i.disclosure,
+        })),
+      ).toEqual([
+        { ref: replaced.ref, change: "added", disclosure: "text" },
+        { ref: s.otherRef, change: "withdrawn", disclosure: "text" },
+      ]);
+
+      // Withdrawn tombstone is never passed to external screening even when screening withholds added items.
+      const expectedPolicy = {
+        policyVersion: "armor-v1",
+        d7BlacklistVersion: denyList.version,
+        d7BlacklistDigest: denyList.digestSha256,
+      } as const;
+      const armoredRefs: string[] = [];
+      const hWithdrawnArmor = createHarness(
+        {},
+        {
+          externalScreening: {
+            denyList,
+            termSalt,
+            expectedPolicy,
+            armorText: (input) => {
+              armoredRefs.push(input.ref);
+              return { ok: true, value: { verdict: "withheld" } };
+            },
+          },
+        },
+      );
+      const sw = await seedSharedView(hWithdrawnArmor);
+      const baseW = await hWithdrawnArmor.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3-w-base", contextRequest: { reset: "restart" } }),
+        { binding: extAuthB },
+      );
+      expect(baseW.recorded.ok).toBe(true);
+      if (!baseW.recorded.ok || !baseW.recorded.value.contextDelivery) return;
+      armoredRefs.length = 0;
+      const repW = await hWithdrawnArmor.contextEngine.replaceDecision(
+        sw.keyB,
+        sw.otherRef,
+        "replacement text",
+        SESSION_B,
+      );
+      const diffW = await hWithdrawnArmor.journal.noteSessionEvent(
+        makeEnvelope({
+          sourceId: "t3-w-diff",
+          payload: speechPayload(SESSION_A, 2, "after replace"),
+          contextRequest: { held: baseW.recorded.value.contextDelivery.watermark },
+        }),
+        { binding: extAuthB },
+      );
+      expect(diffW.recorded.ok).toBe(true);
+      if (!diffW.recorded.ok || !diffW.recorded.value.contextDelivery) return;
+      expect(armoredRefs).toEqual([repW.ref]);
+      expect(
+        diffW.recorded.value.contextDelivery.items.map((i) => ({
+          ref: i.ref,
+          change: i.change,
+          disclosure: i.disclosure,
+        })),
+      ).toEqual([
+        { ref: repW.ref, change: "added", disclosure: "reference" },
+        { ref: sw.otherRef, change: "withdrawn", disclosure: "text" },
+      ]);
+
+      // Missing externalScreening fails closed for authorized external reader; local gets text.
+      const hNoScreen = createHarness();
+      const s2 = await seedSharedView(hNoScreen);
+      const closedExt = await hNoScreen.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3-noscreen-ext", contextRequest: { reset: "restart" } }),
+        { binding: extAuthB },
+      );
+      expect(closedExt.recorded.ok).toBe(true);
+      if (!closedExt.recorded.ok || !closedExt.recorded.value.contextDelivery) return;
+      expect(
+        closedExt.recorded.value.contextDelivery.items.map((i) => ({
+          ref: i.ref,
+          disclosure: i.disclosure,
+        })),
+      ).toEqual([
+        { ref: s2.pinnedRef, disclosure: "text" },
+        { ref: s2.otherRef, disclosure: "reference" },
+        { ref: s2.ownRef, disclosure: "text" },
+        { ref: s2.dreamRef, disclosure: "reference" },
+      ]);
+      const localOut = await hNoScreen.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3-local", contextRequest: { reset: "restart" } }),
+        { binding: localB },
+      );
+      expect(localOut.recorded.ok).toBe(true);
+      if (!localOut.recorded.ok || !localOut.recorded.value.contextDelivery) return;
+      expect(
+        localOut.recorded.value.contextDelivery.items.map((i) => ({
+          ref: i.ref,
+          disclosure: i.disclosure,
+        })),
+      ).toEqual([
+        { ref: s2.pinnedRef, disclosure: "text" },
+        { ref: s2.otherRef, disclosure: "text" },
+        { ref: s2.ownRef, disclosure: "text" },
+        { ref: s2.dreamRef, disclosure: "text" },
+      ]);
     },
   );
 
