@@ -283,7 +283,11 @@ function createStore() {
 function createHarness(
   frontOverrides: Partial<EngramSessionIngestFrontOptionsV1> = {},
   journalOverrides: Omit<EngramSessionJournalOptionsV1, "ingest"> = {},
-  engineOverrides: { readonly viewMaxTokens?: number } = {},
+  engineOverrides: {
+    readonly viewMaxTokens?: number;
+    readonly maxTokensOverride?: number;
+    readonly countTokens?: (text: string) => number;
+  } = {},
 ) {
   const { store, commits } = createStore();
   let sliceCalls = 0;
@@ -295,6 +299,10 @@ function createHarness(
     ...(engineOverrides.viewMaxTokens === undefined
       ? {}
       : { viewMaxTokens: engineOverrides.viewMaxTokens }),
+    ...(engineOverrides.maxTokensOverride === undefined
+      ? {}
+      : { maxTokensOverride: engineOverrides.maxTokensOverride }),
+    ...(engineOverrides.countTokens === undefined ? {} : { countTokens: engineOverrides.countTokens }),
   });
   const front = createEngramSessionIngestFront({
     store,
@@ -1549,6 +1557,41 @@ describe("tests/session-journal-wrapper.test.ts", () => {
         "reference",
         "text",
       ]);
+
+      // (R16) Two expanded extracts: tail (older) downgrades first, newer stays text, 294 bytes.
+      const armor120 = "R".repeat(120);
+      const hR16 = createHarness(
+        {},
+        {
+          externalScreening: {
+            denyList,
+            expectedPolicy,
+            armorText: (input) => {
+              const bundle = mintArmorBundle({
+                text: armor120,
+                sourceRecordDigest: input.digest,
+                authorizationReceiptDigest: POLICY_DIGEST,
+                denyList,
+              });
+              return { ok: true, value: { verdict: "allow", text: armor120, ...bundle } };
+            },
+          },
+        },
+        { viewMaxTokens: 100 },
+      );
+      await hR16.contextEngine.noteDecision(keyB, "s1", SESSION_B);
+      await hR16.contextEngine.noteDecision(keyB, "s2", SESSION_B);
+      const r16Out = await hR16.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3d-r16", contextRequest: { reset: "restart" } }),
+        { binding: extAuthB },
+      );
+      expect(r16Out.recorded.ok).toBe(true);
+      if (!r16Out.recorded.ok || !r16Out.recorded.value.contextDelivery) return;
+      expect(r16Out.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+        "text",
+        "reference",
+      ]);
+      expect(r16Out.recorded.value.contextDelivery.byteLength).toBe(294);
     },
   );
 
@@ -1846,6 +1889,15 @@ describe("tests/session-journal-wrapper.test.ts", () => {
           },
         },
         { ok: true, value: { verdict: "allow", text: "safe summary", ...validBundle, sourceScopeRef: 123 } },
+        {
+          ok: true,
+          value: {
+            verdict: "allow",
+            text: "safe summary",
+            ...validBundle,
+            stamp: { ...validBundle.stamp, policyVersion: 123 },
+          },
+        },
         { ok: true, value: { verdict: "withheld" }, error: "unexpected" },
       ];
       for (const ret of hostileReturns) {
@@ -2445,6 +2497,27 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       captureError("INVALID_DIGEST", "confidentiality deny-list digest does not bind its rules"),
     );
 
+    // (R02) Non-string denyList element reports the full path with final period.
+    expect(
+      await screenDisclosedTextForExternalReader({
+        ...baseScreenReq,
+        screening: {
+          denyList: {
+            version: denyList.version,
+            digestSha256: denyList.digestSha256,
+            saltedTermHashes: [123],
+            deterministicPatterns: [],
+            piiCategoryRules: [],
+          },
+        },
+      }),
+    ).toStrictEqual(
+      captureError(
+        "INVALID_SCHEMA",
+        "screenInput.screening.denyList.saltedTermHashes[0] must be a string.",
+      ),
+    );
+
     // 4-form positive controls for optional journalOptions fields.
     const undefOptPort = createEngramSessionJournalPort({
       ingest: h.front,
@@ -3012,6 +3085,18 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     expect(await h.journal.noteSessionEvent(sparseEnv, {})).toStrictEqual({
       recorded: captureError("INVALID_SCHEMA", "array must be dense"),
     });
+
+    // (R20) NFC-colliding enumerable envelope keys refuse with zero commits.
+    const commitsBefore = h.commits.length;
+    const nfcEnv = {
+      ...makeEnvelope({ sourceId: "t11-nfc-env" }),
+      ["caf\u00e9"]: 1,
+      ["cafe\u0301"]: 2,
+    };
+    expect(await h.journal.noteSessionEvent(nfcEnv as never, {})).toStrictEqual({
+      recorded: captureError("INVALID_SCHEMA", "invalid or duplicate property"),
+    });
+    expect(h.commits.length).toBe(commitsBefore);
 
     // Lone high surrogate text on screenDisclosedTextForExternalReader is refused INVALID_SCHEMA.
     const extAuthB = makeBinding({
