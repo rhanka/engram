@@ -1,0 +1,298 @@
+{
+  "schema": "graphlm_fixture_rows_v1",
+  "source_plan": {
+    "scope_ref": "repo/demo",
+    "purpose_ref": "fixture-eval",
+    "permitted_use": "synthetic-conformance",
+    "family_id": "demo",
+    "split": "test",
+    "cutoff_ref": "fixture-cutoff-v1",
+    "grouping": "fixture-family-and-dedup-v1",
+    "exclusions": []
+  },
+  "ontology": {
+    "single_valued": [
+      "default_backend",
+      "backend_value"
+    ]
+  },
+  "releases": {
+    "A": {
+      "revision": "fixture-revision-A",
+      "tree": "fixture-tree-A",
+      "visible_through": "10",
+      "sources": [
+        {
+          "source_ref": "repo/demo/src/dispatch.ts",
+          "path": "src/dispatch.ts",
+          "text": "﻿// 🔭 é\r\nexport const dispatch = () => Blue(Blue());\r\nexport const Blue = () => \"🔑é\";\r\n",
+          "dedup_clusters": [
+            "demo-code"
+          ],
+          "extractor": "ast",
+          "grammar": "fixture-ts-grammar-v1"
+        },
+        {
+          "source_ref": "repo/demo/src/bindings.ts",
+          "path": "src/bindings.ts",
+          "text": "export const bindings = { dispatch: \"Blue\", Blue: \"dispatch\" };\r\n",
+          "dedup_clusters": [
+            "demo-semantic"
+          ],
+          "extractor": "semantic",
+          "prompt": "fixture-link-prompt-v1"
+        }
+      ],
+      "observations": [
+        {
+          "subject_id": "dispatch",
+          "predicate": "default_backend",
+          "object": {
+            "entity": "Blue"
+          },
+          "occurrence": "primary-call",
+          "evidence": [
+            {
+              "source_ref": "repo/demo/src/dispatch.ts",
+              "role": "callee",
+              "range": [
+                "46",
+                "50"
+              ],
+              "grounding_score": 0.9
+            }
+          ],
+          "label": "EXTRACTED",
+          "score": 0,
+          "score_origin": "producer"
+        },
+        {
+          "subject_id": "dispatch",
+          "predicate": "default_backend",
+          "object": {
+            "entity": "Blue"
+          },
+          "occurrence": "semantic-binding",
+          "evidence": [
+            {
+              "source_ref": "repo/demo/src/bindings.ts",
+              "role": "quote",
+              "range": [
+                "37",
+                "41"
+              ]
+            }
+          ],
+          "label": "EXTRACTED",
+          "score": null,
+          "score_origin": "unknown"
+        },
+        {
+          "subject_id": "Blue",
+          "predicate": "backend_value",
+          "object": {
+            "lexical": "🔑é",
+            "datatype": "xsd:string",
+            "unit": null,
+            "language": null
+          },
+          "occurrence": "return-literal",
+          "evidence": [
+            {
+              "source_ref": "repo/demo/src/dispatch.ts",
+              "role": "quote",
+              "range": [
+                "88",
+                "95"
+              ]
+            }
+          ],
+          "label": "EXTRACTED",
+          "score": 0.8,
+          "score_origin": "producer"
+        },
+        {
+          "subject_id": "Blue",
+          "predicate": "default_backend",
+          "object": {
+            "entity": "dispatch"
+          },
+          "occurrence": "reverse-binding",
+          "evidence": [
+            {
+              "source_ref": "repo/demo/src/bindings.ts",
+              "role": "quote",
+              "range": [
+                "51",
+                "59"
+              ]
+            },
+            {
+              "source_ref": "repo/demo/src/bindings.ts",
+              "role": "quote",
+              "range": [
+                "37",
+                "41"
+              ]
+            }
+          ],
+          "label": "AMBIGUOUS",
+          "score": 0.25,
+          "score_origin": "aggregate"
+        }
+      ],
+      "unanchored": {
+        "source_ref": "repo/demo/src/bindings.ts",
+        "role": "mention",
+        "range": null,
+        "locator": {
+          "line": 1
+        },
+        "citation": "dispatch"
+      },
+      "withdrawal": null
+    },
+    "B": {
+      "revision": "fixture-revision-B",
+      "tree": "fixture-tree-B",
+      "visible_through": "11",
+      "sources": [
+        {
+          "source_ref": "repo/demo/src/dispatch.ts",
+          "path": "src/dispatch.ts",
+          "text": "﻿// 🔭 é\r\nexport const dispatch = () => Green(Green());\r\nexport const Green = () => 1;\r\n",
+          "dedup_clusters": [
+            "demo-code"
+          ],
+          "extractor": "ast",
+          "grammar": "fixture-ts-grammar-v1"
+        },
+        {
+          "source_ref": "repo/demo/src/bindings.ts",
+          "path": "src/bindings.ts",
+          "text": "export const bindings = { dispatch: \"Green\", Green: \"dispatch\" };\r\n",
+          "dedup_clusters": [
+            "demo-semantic"
+          ],
+          "extractor": "semantic",
+          "prompt": "fixture-link-prompt-v1"
+        }
+      ],
+      "observations": [
+        {
+          "subject_id": "dispatch",
+          "predicate": "default_backend",
+          "object": {
+            "entity": "Green"
+          },
+          "occurrence": "primary-call",
+          "evidence": [
+            {
+              "source_ref": "repo/demo/src/dispatch.ts",
+              "role": "callee",
+              "range": [
+                "46",
+                "51"
+              ]
+            }
+          ],
+          "label": "EXTRACTED",
+          "score": 0,
+          "score_origin": "producer"
+        },
+        {
+          "subject_id": "dispatch",
+          "predicate": "default_backend",
+          "object": {
+            "entity": "Green"
+          },
+          "occurrence": "semantic-binding",
+          "evidence": [
+            {
+              "source_ref": "repo/demo/src/bindings.ts",
+              "role": "quote",
+              "range": [
+                "37",
+                "42"
+              ]
+            }
+          ],
+          "label": "EXTRACTED",
+          "score": null,
+          "score_origin": "unknown"
+        },
+        {
+          "subject_id": "Green",
+          "predicate": "backend_value",
+          "object": {
+            "lexical": "1",
+            "datatype": "xsd:integer",
+            "unit": null,
+            "language": null
+          },
+          "occurrence": "return-literal",
+          "evidence": [
+            {
+              "source_ref": "repo/demo/src/dispatch.ts",
+              "role": "quote",
+              "range": [
+                "90",
+                "91"
+              ]
+            }
+          ],
+          "label": "EXTRACTED",
+          "score": 1,
+          "score_origin": "default"
+        },
+        {
+          "subject_id": "Green",
+          "predicate": "default_backend",
+          "object": {
+            "entity": "dispatch"
+          },
+          "occurrence": "reverse-binding",
+          "evidence": [
+            {
+              "source_ref": "repo/demo/src/bindings.ts",
+              "role": "quote",
+              "range": [
+                "53",
+                "61"
+              ]
+            },
+            {
+              "source_ref": "repo/demo/src/bindings.ts",
+              "role": "quote",
+              "range": [
+                "37",
+                "42"
+              ]
+            }
+          ],
+          "label": "AMBIGUOUS",
+          "score": 0.25,
+          "score_origin": "aggregate"
+        }
+      ],
+      "unanchored": {
+        "source_ref": "repo/demo/src/bindings.ts",
+        "role": "mention",
+        "range": null,
+        "locator": {
+          "line": 1
+        },
+        "citation": "dispatch"
+      },
+      "withdrawal": {
+        "parent": "A",
+        "assertion_occurrences": [
+          "primary-call",
+          "semantic-binding",
+          "return-literal",
+          "reverse-binding"
+        ]
+      }
+    }
+  }
+}
