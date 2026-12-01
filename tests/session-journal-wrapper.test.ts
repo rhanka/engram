@@ -2611,6 +2611,136 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       expect(discs[decIdx]).toBe("text");
       expect(discs[pinIdx]).toBe("reference");
     }
+    // (h) W09/W21: store double past watermark or other tenant counts own as omitted.
+    for (const mode of ["future", "tenant"] as const) {
+      const echoPolicyH = {
+        policyVersion: "armor-v1",
+        d7BlacklistVersion: cleanDeny.version,
+        d7BlacklistDigest: cleanDeny.digestSha256,
+      } as const;
+      const seenHArmor: string[] = [];
+      const base = createHarness(
+        {},
+        {
+          externalScreening: {
+            denyList: cleanDeny,
+            expectedPolicy: echoPolicyH,
+            armorText: (input) => {
+              seenHArmor.push(input.ref);
+              const bundle = mintArmorBundle({
+                text: input.text,
+                sourceRecordDigest: input.digest,
+                authorizationReceiptDigest: POLICY_DIGEST,
+                denyList: cleanDeny,
+              });
+              return { ok: true, value: { verdict: "allow", text: input.text, ...bundle } };
+            },
+          },
+        },
+        { viewMaxTokens: 100 },
+      );
+      const ownText = "own-session contact alice@example.com";
+      await base.contextEngine.noteDecision(keyA, ownText, SESSION_A);
+      await base.contextEngine.noteDecision(keyB, "ok1", SESSION_B);
+      await base.contextEngine.noteDecision(keyB, "ok2", SESSION_B);
+      await base.contextEngine.noteDecision(keyB, "ok3", SESSION_B);
+      const q = await base.contextEngine.prepareQuery(keyA);
+      const qid = q.queryId;
+      const rOwn = `decision:${qid}:${sha256(ownText).slice(7, 15)}:1`;
+      const rB1 = `decision:${qid}:${sha256("ok1").slice(7, 15)}:2`;
+      const rB2 = `decision:${qid}:${sha256("ok2").slice(7, 15)}:3`;
+      const rB3 = `decision:${qid}:${sha256("ok3").slice(7, 15)}:4`;
+      const failKey = `sj1a:${rOwn}`;
+      const realStore = base.store;
+      const doubleStore: SessionFrontStoreV1 = {
+        transact: async (scopeArg, apply) =>
+          realStore.transact(scopeArg, async (tx) => {
+            const wrapped = {
+              ...tx,
+              cursor: tx.cursor,
+              readReplay: async (kind: "event", key: string) => {
+                const found = await tx.readReplay(kind, key);
+                if (key !== failKey || found === undefined || found.kind !== "event") {
+                  return found;
+                }
+                if (mode === "future") {
+                  return {
+                    ...found,
+                    receipt: { ...found.receipt, cursor: "999999999999" },
+                  };
+                }
+                return found;
+              },
+              readEvent: async (id: string) => {
+                const evt = await tx.readEvent(id);
+                if (evt === undefined) return undefined;
+                if (mode !== "tenant") return evt;
+                const replayForId = await tx.readReplay("event", failKey);
+                if (
+                  replayForId !== undefined &&
+                  replayForId.kind === "event" &&
+                  replayForId.receipt.eventRecordId === id
+                ) {
+                  return {
+                    ...evt,
+                    scope: { tenantId: "tenant-other", workspaceId: evt.scope.workspaceId },
+                  };
+                }
+                return evt;
+              },
+            };
+            return apply(wrapped as never);
+          }),
+      };
+      const seenDouble: string[] = [];
+      const front2 = createEngramSessionIngestFront({
+        store: doubleStore,
+        clock: { now: () => Date.parse(NOW) },
+        authorize: async () => ({ ok: true, value: { hasMemoryIdentity: true } }),
+        getReadySlices: () => ({ readySlices: [] }),
+        screenCandidate: () => ({ ok: true, value: "allow" }),
+        journalPolicy: { journalEnabled: true, viewMaxTokens: 100 },
+        contextEngine: base.contextEngine,
+      });
+      const journal2 = createEngramSessionJournalPort({
+        ingest: front2,
+        externalScreening: {
+          denyList: cleanDeny,
+          expectedPolicy: echoPolicyH,
+          armorText: (input) => {
+            seenDouble.push(input.ref);
+            const bundle = mintArmorBundle({
+              text: input.text,
+              sourceRecordDigest: input.digest,
+              authorizationReceiptDigest: POLICY_DIGEST,
+              denyList: cleanDeny,
+            });
+            return { ok: true, value: { verdict: "allow", text: input.text, ...bundle } };
+          },
+        },
+      });
+      const out = await journal2.noteSessionEvent(
+        makeEnvelope({ sourceId: `t3g-h-${mode}`, contextRequest: { reset: "restart" } }),
+        { binding: extAuthA },
+      );
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+      const refsOut = out.recorded.value.contextDelivery.items.map((i) => i.ref);
+      expect(refsOut).toEqual([rB3, rB2, rB1, "pointer:decisions:1"]);
+      expect(out.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+        "text",
+        "text",
+        "text",
+        "text",
+      ]);
+      expect(out.recorded.value.contextDelivery.byteLength).toBe(232);
+      expect(seenDouble).toEqual([rB3, rB2, rB1]);
+      void rOwn;
+      void seenHArmor;
+    }
+    void decisionPtr;
+    void keyA;
+    void keyB;
   });
 
   it(
