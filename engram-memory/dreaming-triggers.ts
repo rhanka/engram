@@ -887,3 +887,106 @@ function evaluateLocalNightly(opts: {
     catchup: nightlyMissed.length > 1,
   };
 }
+
+function evaluateLocalMidday(opts: {
+  readonly policy: AdmittedSchedulePolicyV1;
+  readonly clockMs: number;
+  readonly clockIso: string;
+  readonly activity: {
+    readonly current: string;
+    readonly turns: number;
+    readonly bytes: number;
+    readonly closed: number;
+    readonly closedToday: number;
+  };
+  readonly quiescence: number;
+  readonly needQuiescence: number;
+  readonly middayWm:
+    | { readonly det: string; readonly syn: string; readonly win: string | undefined }
+    | undefined;
+  readonly nightlyMissed: readonly string[];
+  readonly nightlyCatchup: boolean;
+  readonly tenant: string;
+  readonly scopeDigest: Digest;
+  readonly policyDigest: Digest;
+  readonly scheduled: import("./dreaming-contracts.js").DreamingScheduledPassV1[];
+  readonly emptyReceipts: import("./dreaming-contracts.js").DreamingEmptyWindowReceiptV1[];
+  readonly deferred: import("./dreaming-contracts.js").DreamingDeferredTriggerV1[];
+  readonly superseded: import("./dreaming-contracts.js").DreamingSupersededWindowV1[];
+}): void {
+  const middayCurrent = currentMiddayWindow(opts.clockMs, opts.policy.local_iana_timezone);
+  const middayMissed = (() => {
+    const last = opts.middayWm?.win;
+    if (last === undefined) return opts.nightlyMissed.length > 0 ? [middayCurrent] : [];
+    const lastDate = last.replace("local-midday:", "");
+    const curDate = middayCurrent.replace("local-midday:", "");
+    if (lastDate >= curDate) return [];
+    const out: string[] = [];
+    let day = addDaysYmd(lastDate, 1);
+    let guard = 0;
+    while (day <= curDate && guard < 400) {
+      out.push(`local-midday:${day}`);
+      day = addDaysYmd(day, 1);
+      guard += 1;
+    }
+    return out;
+  })();
+  if (middayMissed.length > 0 && opts.nightlyCatchup) {
+    for (const wid of middayMissed) {
+      opts.superseded.push({ trigger: "mid-day", window_id: wid, reason: "superseded_by_nightly" });
+    }
+    return;
+  }
+  if (opts.nightlyMissed.length !== 0 && opts.nightlyCatchup) return;
+  const { hour } = localDateParts(opts.clockMs, opts.policy.local_iana_timezone);
+  const [start, end] = opts.policy.local_midday_window_hours;
+  const inWindow = hour >= start && hour < end;
+  const burst = opts.clockMs - 0 >= 14_400_000 && opts.activity.closedToday >= 3;
+  const hit = opts.activity.turns >= 24 || opts.activity.bytes >= 65536 || opts.activity.closed >= 1;
+  const midMin = opts.middayWm === undefined
+    ? "0"
+    : (BigInt(opts.middayWm.det) < BigInt(opts.middayWm.syn)
+      ? opts.middayWm.det
+      : opts.middayWm.syn);
+  const done = opts.middayWm?.win === middayCurrent;
+  if (done || !hit || (!inWindow && !burst)) return;
+  if (BigInt(opts.activity.current) === BigInt(midMin) && middayMissed.length > 0) {
+    opts.emptyReceipts.push(
+      makeEmptyReceipt("embedded-local", "mid-day", middayCurrent, middayMissed, opts.activity.current, opts.clockIso),
+    );
+    return;
+  }
+  if (opts.quiescence < opts.needQuiescence) {
+    opts.deferred.push({
+      trigger: "mid-day",
+      reason: "quiescence_not_met",
+      remaining_quiescence_ms: opts.needQuiescence - opts.quiescence,
+    });
+    return;
+  }
+  opts.scheduled.push(
+    Object.freeze({
+      plane: "embedded-local" as const,
+      trigger: "mid-day" as const,
+      priority: "interactive" as const,
+      canonical_window_id: middayCurrent,
+      coalesced_window_ids: Object.freeze([middayCurrent]),
+      is_catchup: false,
+      from_journal_cursor: midMin,
+      through_journal_cursor: opts.activity.current,
+      idempotency_key: makePassKeyBody(
+        "embedded-local",
+        opts.tenant,
+        opts.scopeDigest,
+        "mid-day",
+        middayCurrent,
+        midMin,
+        opts.activity.current,
+        opts.policyDigest,
+      ) as import("./dreaming-contracts.js").AdmittedPassIdempotencyKeyV1,
+      trigger_reason: (inWindow ? "midday_window_activity" : "inter_session_burst") as
+        | "midday_window_activity"
+        | "inter_session_burst",
+    }),
+  );
+}
