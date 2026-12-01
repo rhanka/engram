@@ -792,4 +792,35 @@ describe("dreaming triggers and catch-up", () => {
       });
     }
   });
+
+  it("absent and undefined barriers fail closed with distinct reasons", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const base = {
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["weekly"],
+    };
+    const absent = freeze({ ...base });
+    const rAbsent = evaluateDreamingTriggersV1(absent, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(rAbsent.ok).toBe(false);
+    if (rAbsent.ok === false) {
+      expect(rAbsent.refusal).toEqual({
+        code: "MISSING_GRAPH_SYNC_BARRIER",
+        path: "trigger.sync_barrier",
+        message: "barrier absent",
+      });
+    }
+    const undef = { ...base, sync_barrier: undefined };
+    const rUndef = evaluateDreamingTriggersV1(undef, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(rUndef.ok).toBe(false);
+    if (rUndef.ok === false) {
+      expect(rUndef.refusal).toEqual({
+        code: "DREAMING_INVALID_SCHEMA",
+        path: "trigger.sync_barrier",
+        message: "trigger.sync_barrier must be valid JSON data",
+      });
+    }
+  });
 });
