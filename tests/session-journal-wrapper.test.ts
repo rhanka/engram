@@ -683,6 +683,89 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     }
   });
 
+  it("t4: no binding, or a binding with no reader fact, is external and not authorized", async () => {
+    const noFactClosed = makeBinding();
+    const noFactClaimingTrue = makeBinding({
+      reader_is_local: true,
+      reader_content_authorized: true,
+    });
+    const noFactExplicitUndef = makeBinding({
+      reader_model_ref: undefined,
+      reader_is_local: true,
+      reader_content_authorized: true,
+    });
+    const expectedClass = {
+      ok: true,
+      value: {
+        readerClass: "external_unauthorized",
+        hasReaderFact: false,
+        isLocal: false,
+        contentAuthorized: false,
+      },
+    };
+    for (const b of [undefined, noFactClosed, noFactClaimingTrue, noFactExplicitUndef]) {
+      expect(classifySessionReader(b)).toEqual(expectedClass);
+      expect(
+        decideSessionDisclosure({
+          transport: "journal_ingest",
+          currentSessionPseudoId: SESSION_A,
+          sourceSessionPseudoId: SESSION_B,
+          ...(b === undefined ? {} : { binding: b }),
+        }),
+      ).toEqual({
+        ok: true,
+        value: {
+          transport: "journal_ingest",
+          disclosure: "reference",
+          readerClass: "external_unauthorized",
+          isOwnSession: false,
+          requiresExternalScreening: false,
+        },
+      });
+    }
+    const h = createHarness();
+    const s = await seedSharedView(h);
+    const out = await h.journal.noteSessionEvent(
+      makeEnvelope({ sourceId: "t4-ev-1", contextRequest: { reset: "restart" } }),
+      { binding: noFactClaimingTrue },
+    );
+    expect(out.recorded.ok).toBe(true);
+    if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+    const expectedMemory = [
+      `${s.otherRef}: [reference] (${sha256(s.otherText)})`,
+      `${s.ownRef}: ${s.ownText}`,
+      `${s.dreamRef}: [reference] (${sha256(s.dreamText)})`,
+    ].join("\n");
+    expect(out.recorded.value.readySlicePayloads).toEqual({
+      track: `${s.pinnedRef}: ${s.pinnedText}`,
+      memory: expectedMemory,
+    });
+  });
+
+  it("t6: recordSessionEvent alone equals noteSessionEvent with no host fact", async () => {
+    const hDirect = createHarness();
+    const hWrapped = createHarness();
+    await seedSharedView(hDirect);
+    await seedSharedView(hWrapped);
+
+    const env1 = makeEnvelope({ sourceId: "t6-ev-1", contextRequest: { reset: "restart" } });
+    const rDirect1 = await hDirect.front.recordSessionEvent(env1);
+    const rWrapped1 = await hWrapped.journal.noteSessionEvent(env1, {});
+    expect(rWrapped1).toEqual({ recorded: rDirect1 });
+    expect(hWrapped.commits).toEqual(hDirect.commits);
+    if (!rDirect1.ok || !rDirect1.value.contextDelivery) return;
+
+    const env2 = makeEnvelope({
+      sourceId: "t6-ev-2",
+      payload: speechPayload(SESSION_A, 2, "follow up"),
+      contextRequest: { held: rDirect1.value.contextDelivery.watermark },
+    });
+    const rDirect2 = await hDirect.front.recordSessionEvent(env2);
+    const rWrapped2 = await hWrapped.journal.noteSessionEvent(env2, { binding: undefined });
+    expect(rWrapped2).toEqual({ recorded: rDirect2 });
+    expect(hWrapped.commits).toEqual(hDirect.commits);
+  });
+
   it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
       "nothing from the platform",
