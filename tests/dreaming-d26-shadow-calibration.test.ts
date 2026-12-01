@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildShadowVerifierInputV1,
   computeWilsonLcb95V1,
   evaluateShadowCalibrationGateV1,
   isProspectiveConfirmationCountedV1,
@@ -277,5 +278,96 @@ describe("d26 emission gate", () => {
     if (res.ok === true) {
       expect(res.value.allowed).toBe(true);
     }
+  });
+});
+
+describe("d26 blind verifier input", () => {
+  it("carries only statement domain and digests", () => {
+    const digest = "sha256:00000000000000000000000000000000" +
+      "00000000000000000000000000000000";
+    const res = buildShadowVerifierInputV1(freeze({ statement:
+      "lesson-a", target_domain: "engram-permanent-lesson",
+      citation_digests: [digest] }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value).toEqual({ statement: "lesson-a",
+        target_domain: "engram-permanent-lesson",
+        citation_digests: [digest] });
+    }
+  });
+
+  it("refuses a Tier-1 prompt key", () => {
+    const digest = "sha256:00000000000000000000000000000000" +
+      "00000000000000000000000000000000";
+    const res = buildShadowVerifierInputV1(freeze({ statement: "s",
+      target_domain: "engram-permanent-lesson",
+      citation_digests: [digest], prompt: "leak" }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
+      expect(res.refusal.path).toBe("blind.prompt");
+    }
+  });
+});
+
+describe("d26 input safety", () => {
+  it("each input is read once and never throws past the entry", () => {
+    const valid = gateBase();
+    const throwing = new Proxy(valid as Record<string, unknown>, {
+      getOwnPropertyDescriptor() { throw new Error("boom"); },
+      ownKeys() { throw new Error("boom"); },
+      getPrototypeOf() { throw new Error("boom"); },
+    });
+    const r1 = evaluateShadowCalibrationGateV1(throwing,
+      clockAt("2026-11-14T09:00:00.000Z"));
+    expect(r1.ok).toBe(false);
+    const withGetter = { ...(valid as Record<string, unknown>) };
+    Object.defineProperty(withGetter, "tenant_id", { enumerable: true,
+      configurable: true, get() { throw new Error("getter boom"); } });
+    const r2 = evaluateShadowCalibrationGateV1(withGetter,
+      clockAt("2026-11-14T09:00:00.000Z"));
+    expect(r2.ok).toBe(false);
+    const { proxy, revoke } = Proxy.revocable(valid, {});
+    revoke();
+    const r3 = evaluateShadowCalibrationGateV1(proxy,
+      clockAt("2026-11-14T09:00:00.000Z"));
+    expect(r3.ok).toBe(false);
+  });
+
+  it("absent null undefined and unknown tenant ids differ", () => {
+    const base = gateBase() as Record<string, unknown>;
+    const tmp = { ...base };
+    delete tmp.tenant_id;
+    expectRefusal(evaluateShadowCalibrationGateV1(freeze(tmp),
+      clockAt("2026-11-14T09:00:00.000Z")) as { readonly ok: boolean;
+      readonly refusal?: { readonly code: string; readonly path: string } },
+      "DREAMING_INVALID_SCHEMA", "gate.tenant_id");
+    expectRefusal(evaluateShadowCalibrationGateV1(
+      freeze({ ...base, tenant_id: null }),
+      clockAt("2026-11-14T09:00:00.000Z")) as { readonly ok: boolean;
+      readonly refusal?: { readonly code: string; readonly path: string } },
+      "DREAMING_INVALID_SCHEMA", "gate.tenant_id");
+    expectRefusal(evaluateShadowCalibrationGateV1(
+      { ...base, tenant_id: undefined },
+      clockAt("2026-11-14T09:00:00.000Z")) as { readonly ok: boolean;
+      readonly refusal?: { readonly code: string; readonly path: string } },
+      "DREAMING_INVALID_SCHEMA", "gate.tenant_id");
+    const unk = evaluateShadowCalibrationGateV1(
+      freeze({ ...base, tenant_id: "unknown" }),
+      clockAt("2026-11-14T09:00:00.000Z"));
+    expect(unk.ok).toBe(true);
+  });
+
+  it("symmetric cross-field guards hold on both counts", () => {
+    expectRefusal(evaluateShadowCalibrationGateV1(gateBase({
+      n_confirmed: 31, n_refuted: 0,
+    }), clockAt("2026-11-14T09:00:00.000Z")) as { readonly ok: boolean;
+      readonly refusal?: { readonly code: string; readonly path: string } },
+      "DREAMING_INVALID_SCHEMA", "gate.n_confirmed");
+    expectRefusal(evaluateShadowCalibrationGateV1(gateBase({
+      n_confirmed: 0, n_refuted: 31,
+    }), clockAt("2026-11-14T09:00:00.000Z")) as { readonly ok: boolean;
+      readonly refusal?: { readonly code: string; readonly path: string } },
+      "DREAMING_INVALID_SCHEMA", "gate.n_refuted");
   });
 });
