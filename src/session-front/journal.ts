@@ -897,6 +897,11 @@ async function executeNoteSessionEvent(
     if (disagreement !== undefined) return { recorded: disagreement };
   }
   const plan = resolveDeliveryPlan(envelope, host, config);
+  const hasReader = plan.reader !== undefined;
+  if (hasReader) {
+    openJournalFactsSlot(envelope.tenantId, envelope.workspaceId, envelope.idempotencyKey);
+  }
+  let slotFacts: JournalFactsV1 | undefined;
   try {
     const handle = getIngestInternalHandle(config.ingest);
     const engine = config.contextEngine ?? handle?.contextEngine;
@@ -938,6 +943,14 @@ async function executeNoteSessionEvent(
           },
         };
       }
+    }
+    if (hasReader) {
+      slotFacts = takeJournalFacts(
+        envelope.tenantId,
+        envelope.workspaceId,
+        envelope.idempotencyKey,
+      );
+      if (slotFacts === undefined && plan.screenExternal) return { recorded };
     }
     if (
       recorded.ok &&

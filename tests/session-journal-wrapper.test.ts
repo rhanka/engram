@@ -3525,44 +3525,45 @@ describe("tests/session-journal-wrapper.test.ts", () => {
         ].join("\n"),
       );
 
-      // 4) Custom port returning a corrupted readySlicePayloads fails closed (withholds text).
-      const corruptPort = createEngramSessionJournalPort({
+      // 4) No facts: custom port and receipt-of-another-event pass through untouched.
+      const customReceipt = {
+        ok: true as const,
+        value: {
+          status: "recorded" as const,
+          eventRecordId: "raw_custom_1",
+          recordDigest: MANDATE_DIGEST,
+          cursor: "1",
+          extractionDisposition: "pending_extraction" as const,
+          syncState: "synced" as const,
+          readySlices: ["memory" as const],
+          readySlicePayloads: { memory: "unparseable-corrupt-line" },
+          contextDelivery: {
+            mode: "full" as const,
+            watermark: { queryId: "q1", queryVersion: 1, cursor: "1" },
+            queryDigest: MANDATE_DIGEST,
+            byteLength: 24,
+            items: [
+              {
+                ref: "rec_corrupt",
+                digest: POLICY_DIGEST,
+                slice: "memory" as const,
+                change: "added" as const,
+                disclosure: "text" as const,
+                authoredBy: "code" as const,
+                sourceEventRecordIds: [],
+              },
+            ],
+          },
+          h2aProactiveRoleAnalysisQueued: false,
+          extractionSweepScheduled: false,
+          transactionReceiptDigest: OTHER_DIGEST,
+        },
+      };
+      const customPort = createEngramSessionJournalPort({
         ingest: {
           version: 1,
           async recordSessionEvent() {
-            return {
-              ok: true,
-              value: {
-                status: "recorded",
-                eventRecordId: "raw_corrupt_1",
-                recordDigest: MANDATE_DIGEST,
-                cursor: "1",
-                extractionDisposition: "pending_extraction",
-                syncState: "synced",
-                readySlices: ["memory"],
-                readySlicePayloads: { memory: "unparseable-corrupt-line" },
-                contextDelivery: {
-                  mode: "full",
-                  watermark: { queryId: "q1", queryVersion: 1, cursor: "1" },
-                  queryDigest: MANDATE_DIGEST,
-                  byteLength: 24,
-                  items: [
-                    {
-                      ref: "rec_corrupt",
-                      digest: POLICY_DIGEST,
-                      slice: "memory",
-                      change: "added",
-                      disclosure: "text",
-                      authoredBy: "code",
-                      sourceEventRecordIds: [],
-                    },
-                  ],
-                },
-                h2aProactiveRoleAnalysisQueued: false,
-                extractionSweepScheduled: false,
-                transactionReceiptDigest: OTHER_DIGEST,
-              },
-            };
+            return customReceipt;
           },
           async recordExtraction() {
             return captureError("CAPABILITY_UNAVAILABLE", "off");
@@ -3570,19 +3571,32 @@ describe("tests/session-journal-wrapper.test.ts", () => {
         },
         externalScreening: { denyList },
       });
-      const corruptOut = await corruptPort.noteSessionEvent(
-        makeEnvelope({ sourceId: "t10-corrupt", contextRequest: { reset: "restart" } }),
-        { binding: extAuthB },
-      );
-      expect(corruptOut.recorded.ok).toBe(true);
-      if (!corruptOut.recorded.ok || !corruptOut.recorded.value.contextDelivery) return;
-      const expectedLine = `rec_corrupt: [reference] (${POLICY_DIGEST})`;
-      expect(corruptOut.recorded.value.readySlicePayloads).toEqual({ memory: expectedLine });
-      expect(corruptOut.recorded.value.contextDelivery.byteLength).toBe(
-        Buffer.byteLength(expectedLine, "utf8"),
-      );
-      expect(corruptOut.recorded.value.contextDelivery.items[0]?.disclosure).toBe("reference");
+      const customEnv = makeEnvelope({ sourceId: "t10-custom", contextRequest: { reset: "restart" } });
+      const customOut = await customPort.noteSessionEvent(customEnv, { binding: extAuthB });
+      expect(customOut).toEqual({ recorded: customReceipt });
+      const hOther = createHarness({}, { externalScreening: { denyList } });
+      const otherEnv1 = makeEnvelope({ sourceId: "t10-other-1", contextRequest: { reset: "restart" } });
+      const otherDirect1 = await hOther.front.recordSessionEvent(otherEnv1);
+      expect(otherDirect1.ok).toBe(true);
+      if (!otherDirect1.ok) return;
+      const otherPort = createEngramSessionJournalPort({
+        ingest: {
+          version: 1,
+          async recordSessionEvent() {
+            return otherDirect1;
+          },
+          async recordExtraction() {
+            return captureError("CAPABILITY_UNAVAILABLE", "off");
+          },
+        },
+        contextEngine: hOther.contextEngine,
+        externalScreening: { denyList },
+      });
+      const otherEnv2 = makeEnvelope({ sourceId: "t10-other-2", contextRequest: { reset: "restart" } });
+      const otherOut = await otherPort.noteSessionEvent(otherEnv2, { binding: extAuthB });
+      expect(otherOut).toEqual({ recorded: otherDirect1 });
 
+      // 5) Custom port throwing unexpectedly returns STORE_UNAVAILABLE without rejecting.
       // 5) Custom port throwing unexpectedly returns STORE_UNAVAILABLE without rejecting.
       const throwPort = createEngramSessionJournalPort({
         ingest: {
