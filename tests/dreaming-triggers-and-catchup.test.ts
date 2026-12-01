@@ -867,4 +867,39 @@ describe("dreaming triggers and catch-up", () => {
       expect(res.value.absorbed_windows[0]!.reason).toBe("cycle_window_cap_exceeded");
     }
   });
+
+  it("quiescence uses the injected policy threshold, not a default", () => {
+    const policy = makePolicy({
+      local_iana_timezone: "UTC",
+      local_nightly_hour: 2,
+      min_quiescence_before_scheduled_ms: 60000,
+    });
+    const input = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: {
+        current_journal_cursor: "150",
+        noted_turns_since_cursor: 5,
+        noted_turn_text_bytes_since_cursor: 1000,
+        closed_sessions_since_cursor: 0,
+        closed_sessions_today: 0,
+        last_interactive_activity_at: "2026-11-14T08:58:20.000Z",
+      },
+      watermarks: {
+        nightly: {
+          trigger: "nightly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "local-day:2026-11-13",
+        },
+      },
+    });
+    const res = evaluateDreamingTriggersV1(input, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.scheduled_passes.length).toBe(1);
+    }
+  });
 });
