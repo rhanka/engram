@@ -1554,3 +1554,48 @@ function evaluateRemoteWeeklyMonthly(opts: {
     }
   }
 }
+
+function parseRemoteWatermarks(wmRaw: PlainDreamingValue | undefined): {
+  readonly weekly:
+    | { readonly det: string; readonly syn: string; readonly win: string | undefined }
+    | undefined;
+  readonly monthly:
+    | { readonly det: string; readonly syn: string; readonly win: string | undefined }
+    | undefined;
+  readonly cross:
+    | { readonly det: string; readonly syn: string; readonly win: string | undefined }
+    | undefined;
+} {
+  let weekly:
+    | { readonly det: string; readonly syn: string; readonly win: string | undefined }
+    | undefined;
+  let monthly:
+    | { readonly det: string; readonly syn: string; readonly win: string | undefined }
+    | undefined;
+  let cross:
+    | { readonly det: string; readonly syn: string; readonly win: string | undefined }
+    | undefined;
+  if (wmRaw === undefined) return { weekly, monthly, cross };
+  if (wmRaw === null || typeof wmRaw === "undefined" || wmRaw === "unknown") {
+    refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.watermarks", "watermarks invalid");
+  }
+  if (!isPlainDreamingRecord(wmRaw)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", "trigger.watermarks", "must be a record");
+  }
+  assertClosedKeys(wmRaw, "trigger.watermarks", REMOTE_WM_KEYS, []);
+  for (const k of ["nightly", "midday", "context_saturation"]) {
+    if (Object.hasOwn(wmRaw, k)) {
+      refuseDreaming("DREAMING_PLANE_TRIGGER_MISMATCH", `trigger.watermarks.${k}`, "remote forbids");
+    }
+  }
+  if (Object.hasOwn(wmRaw, "weekly")) {
+    weekly = parseWatermarkRow(wmRaw.weekly!, "trigger.watermarks.weekly");
+  }
+  if (Object.hasOwn(wmRaw, "monthly")) {
+    monthly = parseWatermarkRow(wmRaw.monthly!, "trigger.watermarks.monthly");
+  }
+  if (Object.hasOwn(wmRaw, "cross_repository")) {
+    cross = parseWatermarkRow(wmRaw.cross_repository!, "trigger.watermarks.cross_repository");
+  }
+  return { weekly, monthly, cross };
+}
