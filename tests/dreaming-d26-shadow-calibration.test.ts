@@ -244,6 +244,32 @@ describe("d26 calibration gate", () => {
     }
   });
 
+  it("the gate output carries the full calibration partition", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      policy_profile_id: "profile-b",
+      drafter_model_family: "google",
+      verifier_evaluator_id: "eval-b",
+      target_domain: "track-typed-proposal",
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.policy_profile_id).toBe("profile-b");
+      expect(res.value.drafter_model_family).toBe("google");
+      expect(res.value.verifier_evaluator_id).toBe("eval-b");
+      expect(res.value.target_domain).toBe("track-typed-proposal");
+    }
+  });
+
+  it("an unknown gate drafter family is refused", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      drafter_model_family: "unknown",
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("gate.drafter_model_family");
+    }
+  });
+
   it("one canary false pass demotes to circuit broken", () => {
     const res = evaluateShadowCalibrationGateV1(gateBase({
       canary_false_pass_count: 1,

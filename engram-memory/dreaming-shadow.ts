@@ -261,6 +261,9 @@ export type AdmittedGateV1 = ShadowAdmitted<"gate", {
   readonly tenant_id: string; readonly workspace_id: string;
   readonly lineage: string;
   readonly target_domain: ShadowLessonTargetDomainV1;
+  readonly policy_profile_id: string;
+  readonly drafter_model_family: CanonicalModelFamilyIdV1;
+  readonly verifier_evaluator_id: string;
   readonly gate_state: ShadowGateStateV1;
   readonly clause1_sample_windows: boolean;
   readonly clause2_lcb: boolean; readonly clause3_canaries: boolean;
@@ -289,10 +292,18 @@ export function evaluateShadowCalibrationGateV1(input: unknown,
     const lineage = parseNonBlankId(rec.lineage!, "gate.lineage");
     const target_domain = parseTargetDomain(rec.target_domain!,
       "gate.target_domain");
-    parseNonBlankId(rec.policy_profile_id!, "gate.policy_profile_id");
-    parseFamily(rec.drafter_model_family!, "gate.drafter_model_family");
-    parseNonBlankId(rec.verifier_evaluator_id!,
-      "gate.verifier_evaluator_id");
+    const policy_profile_id = parseNonBlankId(rec.policy_profile_id!,
+      "gate.policy_profile_id");
+    const gate_drafter = parseFamily(rec.drafter_model_family!,
+      "gate.drafter_model_family");
+    if (gate_drafter === "unknown") {
+      refuseDreaming("DREAMING_INVALID_SCHEMA",
+        "gate.drafter_model_family",
+        "gate drafter family unknown is refused",
+        "unknown_drafter_family");
+    }
+    const verifier_evaluator_id = parseNonBlankId(
+      rec.verifier_evaluator_id!, "gate.verifier_evaluator_id");
     const n_drafts = parseIntInRange(rec.n_drafts!, "gate.n_drafts",
       0, 1_000_000);
     const n_verified_pass = parseIntInRange(rec.n_verified_pass!,
@@ -353,7 +364,9 @@ export function evaluateShadowCalibrationGateV1(input: unknown,
       gate_state = "threshold_met_eligible";
     }
     return Object.freeze({ tenant_id, workspace_id, lineage,
-      target_domain, gate_state, clause1_sample_windows: c1,
+      target_domain, policy_profile_id,
+      drafter_model_family: gate_drafter,
+      verifier_evaluator_id, gate_state, clause1_sample_windows: c1,
       clause2_lcb: c2, clause3_canaries: c3, clause4_discrimination: c4,
       clause5_no_boundary: c5, lcb_0_95, evaluated_at: at.iso,
     }) as AdmittedGateV1;
@@ -561,6 +574,8 @@ function shadowBrandsAreRequired(): void {
   // @ts-expect-error unbranded gate cannot be forged structurally
   const g: AdmittedGateV1 = { tenant_id: "t", workspace_id: "w",
     lineage: "l", target_domain: "engram-permanent-lesson",
+    policy_profile_id: "p", drafter_model_family: "anthropic",
+    verifier_evaluator_id: "e",
     gate_state: "threshold_met_eligible", clause1_sample_windows: true,
     clause2_lcb: true, clause3_canaries: true,
     clause4_discrimination: true, clause5_no_boundary: true,
