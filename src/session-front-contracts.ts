@@ -23,6 +23,7 @@ import type {
   Result,
   RetentionV1,
 } from '../engram-memory/dist/contracts/index.js';
+import type { SessionContextBindingV1 } from "@sentropic/mcp-platform/memory";
 
 export type {
   H2AMandateEnvelope,
@@ -39,6 +40,7 @@ export type {
   Result,
   RetentionV1,
 } from '../engram-memory/dist/contracts/index.js';
+export type { SessionContextBindingV1 } from "@sentropic/mcp-platform/memory";
 
 export interface SessionDbCitationTuple {
   readonly sessionId: string;               // Neutral session-db session identifier (pseudonymized as sessionPseudoId in projections per D33)
@@ -648,32 +650,51 @@ function decodeStrictJson(v: unknown, seen = new WeakSet<object>()): unknown {
     }
     return v;
   }
-  if (typeof v !== "object" || seen.has(v) || Object.getOwnPropertySymbols(v).length > 0) {
+  if (typeof v !== "object" || seen.has(v)) {
     throw new SchemaFailure("non-canonical JSON value");
   }
   seen.add(v);
   try {
     if (Array.isArray(v)) {
-      if (Object.getPrototypeOf(v) !== Array.prototype || Object.getOwnPropertyNames(v).length !== v.length + 1) {
+      if (Reflect.getPrototypeOf(v) !== Array.prototype) {
         throw new SchemaFailure("array must be dense");
       }
-      return Array.from({ length: v.length }, (_, i) => {
-        const descriptor = Object.getOwnPropertyDescriptor(v, String(i));
+      const ownKeys = Reflect.ownKeys(v);
+      const count = ownKeys.length - 1;
+      if (count < 0 || ownKeys[count] !== "length") {
+        throw new SchemaFailure("array must be dense");
+      }
+      const lenDesc = Reflect.getOwnPropertyDescriptor(v, "length");
+      if (!lenDesc || lenDesc.value !== count) {
+        throw new SchemaFailure("array must be dense");
+      }
+      const out: unknown[] = [];
+      for (let i = 0; i < count; i += 1) {
+        const key = ownKeys[i];
+        if (key !== String(i)) {
+          throw new SchemaFailure("array must be dense");
+        }
+        const descriptor = Reflect.getOwnPropertyDescriptor(v, key);
         if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
           throw new SchemaFailure("array element must be enumerable data");
         }
-        return decodeStrictJson(descriptor.value, seen);
-      });
+        out.push(decodeStrictJson(descriptor.value, seen));
+      }
+      return out;
     }
-    const proto = Object.getPrototypeOf(v);
+    const proto = Reflect.getPrototypeOf(v);
     if (proto !== Object.prototype && proto !== null) {
       throw new SchemaFailure("value is not a plain object");
     }
+    const ownKeys = Reflect.ownKeys(v);
     const out: Record<string, unknown> = {};
-    for (const rawKey of Object.getOwnPropertyNames(v)) {
+    for (const rawKey of ownKeys) {
+      if (typeof rawKey !== "string") {
+        throw new SchemaFailure("non-canonical JSON value");
+      }
       assertNoUnpairedSurrogates(rawKey, "key");
       const key = rawKey.normalize("NFC");
-      const descriptor = Object.getOwnPropertyDescriptor(v, rawKey);
+      const descriptor = Reflect.getOwnPropertyDescriptor(v, rawKey);
       if (
         rawKey === "__proto__" ||
         key === "__proto__" ||
@@ -907,4 +928,34 @@ export interface SessionExtractionBatchFieldsV1 {
 
 export interface SessionExtractionReceiptFieldsV1 {
   readonly contextAmendmentVerdicts?: readonly SessionContextGateVerdictV1[];
+}
+
+// ── Block B (SJ-2c): read-only delivery type, host facts, outcome, journal wrapper.
+/** D18: what a session without a memory identity receives. Never recorded. */
+export interface SessionReadOnlyDeliveryV1 {
+  readonly policyDigest: Sha256Digest;
+  readonly allowedSlices: readonly ("track" | "git" | "architecture" | "rules")[];
+  readonly readySlicePayloads: Partial<Record<"track" | "git" | "architecture" | "rules", string>>;
+  readonly contextDelivery: SessionContextDeliveryV1;
+}
+
+/** Host-verified facts of one journal call. A separate argument: no request body can carry them. */
+export interface SessionJournalHostFactsV1 {
+  readonly binding?: SessionContextBindingV1;
+  readonly readOnlyPolicy?: Pick<SessionReadOnlyDeliveryV1, "policyDigest" | "allowedSlices">;
+}
+
+export interface SessionJournalOutcomeV1 {
+  readonly recorded: Result<RawSessionEventReceipt>;
+  readonly readOnlyDelivery?: SessionReadOnlyDeliveryV1;
+}
+
+/** The one wrapper around the frozen Spec 1 port. */
+export interface EngramSessionJournalPortV1 {
+  readonly version: 1;
+  readonly ingest: EngramSessionIngestFrontPort;
+  noteSessionEvent(
+    envelope: RawSessionEventEnvelope,
+    host: SessionJournalHostFactsV1,
+  ): Promise<SessionJournalOutcomeV1>;
 }
