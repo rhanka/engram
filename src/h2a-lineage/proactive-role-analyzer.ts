@@ -36,6 +36,7 @@ import {
   PROACTIVE_ROLE_TOP1_FLOOR_BPS,
   type H2aRoleTieBreakPortV1,
   type ProactiveTieBreakCandidateV1,
+  type ProactiveTieBreakRequestV1,
 } from "./role-decision-port.js";
 
 declare const PROPOSAL_ID_BRAND: unique symbol;
@@ -211,6 +212,9 @@ const entered = <V>(root: string, read: () => V): Entered<V> => {
   return { ok: false, refusal: head };
 };
 
+const CLOCK_INVALID: Code = "PROACTIVE_ROLE_INVALID_CLOCK";
+const NO_TRIGGER: Code = "PROACTIVE_ROLE_NO_TRIGGER";
+
 const rejectUndefined = (data: Record<string, unknown>, root: string): void => {
   for (const key of Object.keys(data)) {
     if (data[key] === undefined) refuse<Code>(SCHEMA, `${root}.${key}`, "be stated or omitted, never undefined");
@@ -369,3 +373,87 @@ const matchedAlternatives = (
   if (matched.length === 0) matched.push("base");
   return Object.freeze(matched);
 };
+
+export interface AdmittedClock {
+  readonly now: () => unknown;
+}
+export interface AdmittedTieBreak {
+  readonly isHealthy: () => unknown;
+  readonly decide: (request: ProactiveTieBreakRequestV1) => unknown;
+}
+export interface AdmittedContext {
+  readonly stage2OptIn: boolean;
+  readonly clusterHealthy: boolean;
+  readonly degradedActive: boolean;
+  readonly clock: AdmittedClock;
+  readonly tieBreak?: AdmittedTieBreak;
+}
+
+/** Single-read admission of the analysis context: injected clock plus Stage-2 flags (`S4 §2.2`). */
+export function admitProactiveContext(rawContext: unknown): Entered<AdmittedContext> {
+  return entered("context", () => {
+    const { data, apart } = readRecord(rawContext, "context", ["clock", "tieBreak"], reading("context"));
+    rejectUndefined(data as Record<string, unknown>, "context");
+    const settled = admitData<
+      { readonly stage2OptIn?: boolean; readonly clusterHealthy?: boolean; readonly degradedActive?: boolean },
+      Code
+    >(CONTEXT_SPEC, data, "context", SCHEMA);
+    const rawClock = apart.get("clock");
+    if (typeof rawClock !== "object" || rawClock === null || Array.isArray(rawClock)) {
+      refuse<Code>(SCHEMA, "context.clock", "be an object exposing now");
+    }
+    const clock = capturePort(rawClock, ["now"], "context.clock", CLOCK_INVALID);
+    const rawTie = apart.get("tieBreak");
+    let tieBreak: AdmittedTieBreak | undefined;
+    if (rawTie !== undefined) {
+      if (typeof rawTie !== "object" || rawTie === null || Array.isArray(rawTie)) {
+        refuse<Code>(SCHEMA, "context.tieBreak", "be an object exposing isHealthy, decide");
+      }
+      const port = capturePort(rawTie, ["isHealthy", "decide"], "context.tieBreak", SCHEMA);
+      tieBreak = {
+        isHealthy: () => port.isHealthy(),
+        decide: (request) => port.decide(request),
+      };
+    }
+    return Object.freeze({
+      stage2OptIn: settled.stage2OptIn ?? false,
+      clusterHealthy: settled.clusterHealthy ?? false,
+      degradedActive: settled.degradedActive ?? false,
+      clock: { now: () => clock.now() },
+      ...(tieBreak === undefined ? {} : { tieBreak }),
+    });
+  });
+}
+
+const CLOCK_AT_SPEC = recSpec<Code>({ at: req<Code>(INSTANT_SPEC) });
+
+/** The only clock read: `now()` twice per analysis, never the wall clock (`S4 §2.2`). */
+export function readClockMs(clock: AdmittedClock): { readonly iso: string; readonly ms: number } {
+  let answered: unknown;
+  try {
+    answered = clock.now();
+  } catch {
+    refuse<Code>(CLOCK_INVALID, "context.clock.now", "return an instant without throwing");
+  }
+  const checked = entered("context.clock.now", () => {
+    const { data } = readRecord({ at: answered }, "context.clock.now", [], reading("context.clock.now"));
+    return admitData<{ readonly at: string }, Code>(CLOCK_AT_SPEC, data, "context.clock.now", SCHEMA);
+  });
+  if (!checked.ok) {
+    refuse<Code>(CLOCK_INVALID, "context.clock.now", "be an ISO 8601 UTC instant of the set form");
+  }
+  const ms = Date.parse((checked.value as { readonly at: string }).at);
+  return { iso: (checked.value as { readonly at: string }).at, ms };
+}
+
+const sha256Digest = (bytes: string): Sha256Digest =>
+  `sha256:${createHash("sha256").update(bytes, "utf8").digest("hex")}` as Sha256Digest;
+
+const toProposalId = (hex32: string): ProposalId => {
+  const id = `prp:${hex32}`;
+  if (!PROPOSAL_ID_RE.test(id)) throw new Error("proactive-role-analyzer: proposal id shape");
+  return id as ProposalId;
+};
+
+const uniqueSorted = (items: readonly string[]): readonly string[] =>
+  Object.freeze([...new Set(items)].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)));
