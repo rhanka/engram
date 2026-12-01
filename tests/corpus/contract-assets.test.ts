@@ -186,4 +186,97 @@ describe("contract assets", () => {
     }
   });
 
+  it("a kit inventory that names a path outside the kit root is refused with corpus-path-escape", () => {
+    const kit = mkdtempSync(join(tmpdir(), "corpus-kit-"));
+    const relTarget = join(dirname(kit), "outside.json");
+    const absDir = mkdtempSync(join(tmpdir(), "corpus-abs-"));
+    const absTarget = join(absDir, "outside.json");
+    try {
+      stageKitTree({ repoRoot: REPO, kitDir: kit });
+      const relBytes = Buffer.from('{"outside":true}\n', "utf8");
+      writeFileSync(relTarget, relBytes);
+      const absBytes = Buffer.from('{"abs":true}\n', "utf8");
+      writeFileSync(absTarget, absBytes);
+      const inventory = JSON.parse(readFileSync(join(kit, "inventory.json"), "utf8")) as { path: string; bytes: number; sha256: string }[];
+      inventory.push({ path: "../outside.json", bytes: 1, sha256: "00".repeat(32) });
+      writeFileSync(join(kit, "inventory.json"), `${JSON.stringify(inventory, null, 2)}\n`);
+      const relEntry = { path: "../outside.json", bytes: relBytes.length, sha256: sha256Of(relBytes) };
+      const absEntry = { path: absTarget, bytes: absBytes.length, sha256: sha256Of(absBytes) };
+      const fixed = (JSON.parse(readFileSync(join(kit, "inventory.json"), "utf8")) as typeof inventory).filter((e) => e.path !== "../outside.json");
+      fixed.push(relEntry, absEntry);
+      writeFileSync(join(kit, "inventory.json"), `${JSON.stringify(fixed, null, 2)}\n`);
+      try {
+        readKitAsset(kit, "../outside.json");
+        expect.unreachable("relative escape must throw");
+      } catch (error) {
+        expect((error as CorpusAssetError).code).toBe("corpus-path-escape");
+      }
+      try {
+        readKitAsset(kit, absTarget);
+        expect.unreachable("absolute escape must throw");
+      } catch (error) {
+        expect((error as CorpusAssetError).code).toBe("corpus-path-escape");
+      }
+    } finally {
+      rmSync(relTarget, { force: true });
+      rmSync(absDir, { recursive: true, force: true });
+      rmSync(kit, { recursive: true, force: true });
+    }
+  });
+
+  it("staging refuses a mutated source tree and names the vendored path", () => {
+    const lock = loadLock(REPO);
+    const entry = lock.files[2]?.vendored ?? lock.files[0]?.vendored ?? "";
+    const dir = scratchTree();
+    const kit = mkdtempSync(join(tmpdir(), "corpus-kit-"));
+    try {
+      const target = join(dir, entry);
+      const bytes = readFileSync(target);
+      bytes[0] = bytes[0] === 0 ? 1 : 0;
+      writeFileSync(target, bytes);
+      expect(() => stageKitTree({ repoRoot: dir, kitDir: kit })).toThrow(entry);
+      expect(readdirSync(kit)).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(kit, { recursive: true, force: true });
+    }
+  });
+
+  it("staging copies contracts schemas and caller extra pairs with verified readback in sorted order", () => {
+    const dir = scratchTree();
+    const kit = mkdtempSync(join(tmpdir(), "corpus-kit-"));
+    try {
+      writeFileSync(join(dir, "contracts/engram-z-probe.json"), '{"z":1}\n');
+      writeFileSync(join(dir, "contracts/engram-a-probe.json"), '{"a":1}\n');
+      const extraSource = "tests/fixtures/corpus/l04/schemas/source-plan-v1.json";
+      const inventory = stageKitTree({ repoRoot: dir, kitDir: kit, extra: [{ source: extraSource, kitPath: "extras/copied.json" }] });
+      const probeZ = inventory.find((c) => c.path === "schemas/engram-z-probe.json");
+      const probeA = inventory.find((c) => c.path === "schemas/engram-a-probe.json");
+      expect(probeZ?.bytes).toBeGreaterThan(0);
+      expect(probeA?.bytes).toBeGreaterThan(0);
+      const names = inventory.filter((c) => c.path.startsWith("schemas/engram-")).map((c) => c.path);
+      expect(names.indexOf("schemas/engram-a-probe.json")).toBeLessThan(names.indexOf("schemas/engram-z-probe.json"));
+      const extra = inventory.find((c) => c.path === "extras/copied.json");
+      expect(extra?.bytes).toBeGreaterThan(0);
+      expect(readKitAsset(kit, "schemas/engram-a-probe.json").toString("utf8")).toBe('{"a":1}\n');
+      expect(readKitAsset(kit, "extras/copied.json").toString("utf8")).toBe(readFileSync(join(dir, extraSource), "utf8"));
+      expect(inventory).toHaveLength(14);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(kit, { recursive: true, force: true });
+    }
+  });
+
+  it("reading without ENGRAM_CORPUS_KIT refuses and names the asset", () => {
+    delete process.env.ENGRAM_CORPUS_KIT;
+    try {
+      readKitAssetFromEnv("l04/schemas/source-plan-v1.json");
+      expect.unreachable("unset kit must throw");
+    } catch (error) {
+      expect(String(error)).toMatch(/corpus-kit-unset/);
+      expect(String(error)).toMatch(/l04\/schemas\/source-plan-v1\.json/);
+      expect((error as CorpusAssetError).code).toBe("corpus-kit-unset");
+    }
+  });
+
 });
