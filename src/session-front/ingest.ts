@@ -1,4 +1,5 @@
 import {
+  isValidProactiveRoleProposalId,
   validateRawSessionEventEnvelope,
   validateSessionExtractionProposalBatch,
   type EngramSessionIngestFrontPort,
@@ -32,6 +33,11 @@ export interface SessionFrontReadySlicesV1 {
   readonly degradedBanner?: string;
 }
 
+export interface ProactiveRoleProposalSignalScopeV1 {
+  readonly tenantId: string;
+  readonly workspaceId: string;
+}
+
 export interface EngramSessionIngestFrontOptionsV1 {
   readonly store: SessionFrontStoreV1;
   readonly authorize: (input: {
@@ -48,6 +54,15 @@ export interface EngramSessionIngestFrontOptionsV1 {
   readonly contextEngine?: SessionContextEngineV1;
   readonly maxTokensOverride?: number;
   readonly countTokens?: (text: string) => number;
+  /**
+   * SJ-16e signal port (S1-i). Read per event through an own-property
+   * descriptor read that never invokes a getter (fail-closed); a
+   * prototype-inherited port is ignored by design. Suppression is once per
+   * front instance (in-memory `signaled` set); a new front re-signals.
+   */
+  readonly getPendingProactiveRoleProposalId?: (
+    scope: ProactiveRoleProposalSignalScopeV1,
+  ) => string | undefined | Promise<string | undefined>;
 }
 
 const KNOWN_SLICES = ["track", "git", "architecture", "rules", "memory"] as const;
@@ -55,6 +70,45 @@ type KnownSlice = (typeof KNOWN_SLICES)[number];
 
 function isKnownSlice(value: unknown): value is KnownSlice {
   return typeof value === "string" && (KNOWN_SLICES as readonly string[]).includes(value);
+}
+
+function signalKey(tenantId: string, workspaceId: string, proposalId: string): string {
+  return JSON.stringify([tenantId, workspaceId, proposalId]);
+}
+
+function readSignalPort(
+  options: EngramSessionIngestFrontOptionsV1,
+): EngramSessionIngestFrontOptionsV1["getPendingProactiveRoleProposalId"] | undefined {
+  const desc = Reflect.getOwnPropertyDescriptor(options, "getPendingProactiveRoleProposalId");
+  if (desc === undefined) return undefined;
+  if (!("value" in desc)) return undefined;
+  const port = (desc as { readonly value: unknown }).value;
+  if (port === undefined) return undefined;
+  if (typeof port !== "function") return undefined;
+  return port as NonNullable<EngramSessionIngestFrontOptionsV1["getPendingProactiveRoleProposalId"]>;
+}
+
+async function resolvePendingSignal(
+  options: EngramSessionIngestFrontOptionsV1,
+  tenantId: string,
+  workspaceId: string,
+  signaled: Set<string>,
+): Promise<string | undefined> {
+  try {
+    const port = readSignalPort(options);
+    if (port === undefined) return undefined;
+    const scope = Object.freeze({ tenantId, workspaceId });
+    const answered = await port(scope);
+    if (!isValidProactiveRoleProposalId(answered)) return undefined;
+    const key = signalKey(tenantId, workspaceId, answered);
+    if (signaled.has(key)) return undefined;
+    // Atomic test-and-mark: no await between has and add, so concurrent
+    // records resolve one winner (BLOCKER-1).
+    signaled.add(key);
+    return answered;
+  } catch {
+    return undefined;
+  }
 }
 
 function fail(code: MemoryErrorV1["code"], message: string, retryable = false): Result<never> {
@@ -236,6 +290,8 @@ export function createEngramSessionIngestFront(
   options: EngramSessionIngestFrontOptionsV1,
 ): EngramSessionIngestFrontPort {
   const engine = createSessionFrontEngineV1(options.store);
+  // SJ-16e once-per-front-instance suppression (MAJOR-1); bounded by distinct proposal ids.
+  const signaled = new Set<string>();
   const fillFactsSlot = (
     body: RawSessionEventEnvelope,
     eventRecordId: string,
@@ -332,34 +388,56 @@ export function createEngramSessionIngestFront(
             : undefined;
         if (delivered && !delivered.ok) return delivered;
         fillFactsSlot(body, receipt.eventRecordId, viewMaxTokens);
-        const readySlices = delivered
+        // Snapshot every receipt input before resolving/marking the signal, so a
+        // throwing engine getter fails with STORE_UNAVAILABLE without consuming
+        // the once-only signal (MAJOR-2). No signaled mark exists above this point.
+        const readySlicesSnapshot = delivered
           ? delivered.value.readySlices
           : options.contextEngine
             ? []
             : slices.value.readySlices;
-        const readySlicePayloads = delivered
+        const readySlicePayloadsSnapshot = delivered
           ? delivered.value.readySlicePayloads
           : options.contextEngine
             ? undefined
             : slices.value.readySlicePayloads;
+        const readySlicesCopy = [...readySlicesSnapshot];
+        const readySlicePayloadsCopy =
+          readySlicePayloadsSnapshot === undefined ? undefined : { ...readySlicePayloadsSnapshot };
+        const contextDeliverySnapshot = delivered ? delivered.value.contextDelivery : undefined;
+        const receiptStatus = receipt.status;
+        const receiptEventRecordId = receipt.eventRecordId;
+        const receiptRecordDigest = receipt.recordDigest;
+        const receiptCursor = receipt.cursor;
+        const receiptExtractionDisposition = receipt.extractionDisposition;
+        const receiptRoleAnalysisQueued = receipt.roleAnalysisQueued;
+        const receiptExtractionSweepScheduled = receipt.extractionSweepScheduled;
+        const receiptTransactionDigest = receipt.transactionReceiptDigest;
+        const deliverySyncState = slices.value.delivery.syncState;
+        const deliveryDegradedBanner =
+          slices.value.delivery.syncState === "queued-degraded"
+            ? slices.value.delivery.degradedBanner
+            : undefined;
+        const pending = await resolvePendingSignal(options, body.tenantId, body.workspaceId, signaled);
         return {
           ok: true as const,
           value: {
-            status: receipt.status,
-            eventRecordId: receipt.eventRecordId,
-            recordDigest: receipt.recordDigest,
-            cursor: receipt.cursor,
-            extractionDisposition: receipt.extractionDisposition,
-            syncState: slices.value.delivery.syncState,
-            ...(slices.value.delivery.syncState === "queued-degraded" && {
-              degradedBanner: slices.value.delivery.degradedBanner,
+            status: receiptStatus,
+            eventRecordId: receiptEventRecordId,
+            recordDigest: receiptRecordDigest,
+            cursor: receiptCursor,
+            extractionDisposition: receiptExtractionDisposition,
+            syncState: deliverySyncState,
+            ...(deliverySyncState === "queued-degraded" && {
+              degradedBanner: deliveryDegradedBanner,
             }),
-            readySlices: [...readySlices],
-            ...(readySlicePayloads && { readySlicePayloads: { ...readySlicePayloads } }),
-            ...(delivered && { contextDelivery: delivered.value.contextDelivery }),
-            h2aProactiveRoleAnalysisQueued: receipt.roleAnalysisQueued,
-            extractionSweepScheduled: receipt.extractionSweepScheduled,
-            transactionReceiptDigest: receipt.transactionReceiptDigest,
+            readySlices: readySlicesCopy,
+            ...(readySlicePayloadsCopy !== undefined && { readySlicePayloads: readySlicePayloadsCopy }),
+            ...(contextDeliverySnapshot !== undefined && { contextDelivery: contextDeliverySnapshot }),
+            ...(pending !== undefined ? { pendingProactiveRoleProposalId: pending } : {}),
+            h2aProactiveRoleAnalysisQueued: receiptRoleAnalysisQueued,
+            extractionSweepScheduled: receiptExtractionSweepScheduled,
+            transactionReceiptDigest: receiptTransactionDigest,
           },
         };
       } catch {
