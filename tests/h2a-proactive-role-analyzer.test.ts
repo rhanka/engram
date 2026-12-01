@@ -163,22 +163,26 @@ describe("proactive role trigger alternatives", () => {
     expect(isUnassignedTrigger(admittedEvent({ mandate: { role: null } }))).toBe(true);
   }); // Kills mutant: drop mandate.role === null
 
-  it("fires on a mandate_binding that asks for analysis", () => {
-    const value = admittedEvent({
-      mandate: null,
-      payloadKind: "mandate_binding",
-      unboundRoleAnalysisRequested: true,
-    });
-    expect(isUnassignedTrigger(value)).toBe(true); // Kills mutant: drop binding alternative
+  it("never lets the request flag gate a null mandate, on any payload kind", () => {
+    for (const payloadKind of ["session-event", "mandate_binding"] as const) {
+      for (const unboundRoleAnalysisRequested of [true, false]) {
+        const value = admittedEvent({ mandate: null, payloadKind, unboundRoleAnalysisRequested });
+        expect(isUnassignedTrigger(value)).toBe(true); // Kills mutant: flag gates null mandates
+      }
+    }
   });
 
-  it("stays quiet on a bound mandate even when analysis is requested", () => {
-    const value = admittedEvent({
-      mandate: { role: "AGENTS" },
-      payloadKind: "mandate_binding",
-      unboundRoleAnalysisRequested: true,
-    });
-    expect(isUnassignedTrigger(value)).toBe(false); // Kills mutant: trigger on any mandate_binding
+  it("stays quiet on a bound mandate on any kind, whether or not analysis is requested", () => {
+    for (const payloadKind of ["session-event", "mandate_binding"] as const) {
+      for (const unboundRoleAnalysisRequested of [true, false]) {
+        const value = admittedEvent({
+          mandate: { role: "AGENTS" },
+          payloadKind,
+          unboundRoleAnalysisRequested,
+        });
+        expect(isUnassignedTrigger(value)).toBe(false); // Kills mutant: kind or flag triggers bound
+      }
+    }
   });
 });
 

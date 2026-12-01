@@ -271,15 +271,14 @@ export function admitProactiveEvent(rawEvent: unknown): Entered<AdmittedEvent> {
 }
 
 /**
- * Unassigned-role trigger as three independent alternatives (`S4 §2.1`):
- * null mandate, null mandate role, or a mandate_binding asking for analysis.
+ * Unassigned-role trigger as two live alternatives (`S4 §2.1`): a null mandate,
+ * or a null mandate role. The listed `mandate_binding` + `requested` case is
+ * subsumed by the null-mandate alternative, so the request flag never gates a
+ * null mandate and never triggers a bound one.
  */
 export function isUnassignedTrigger(admitted: AdmittedEvent): boolean {
   if (admitted.mandate === null) return true;
-  if (admitted.mandate.role === null) return true;
-  return admitted.payloadKind === "mandate_binding" &&
-    admitted.mandate === null &&
-    admitted.unboundRoleAnalysisRequested === true;
+  return admitted.mandate.role === null;
 }
 
 /** Static `refs_safe` choice summaries for Stage-2 options (`S4 §2.2`). */
