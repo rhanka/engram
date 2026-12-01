@@ -1182,3 +1182,73 @@ function evaluateLocal(
     readonly superseded: import("./dreaming-contracts.js").DreamingSupersededWindowV1[];
   };
 }
+
+function parseRemoteTriggers(value: PlainDreamingValue, path: string): string[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path, `${path} must be a non-empty list`);
+  }
+  const out: string[] = [];
+  for (let i = 0; i < (value as readonly unknown[]).length; i += 1) {
+    out.push(parseRemoteTrigger((value as readonly PlainDreamingValue[])[i]!, `${path}[${i}]`));
+  }
+  return out;
+}
+
+function parseLateSlices(
+  value: PlainDreamingValue,
+  path: string,
+): {
+  readonly base: string;
+  readonly prev: number;
+  readonly prior: string;
+  readonly next: string;
+  readonly admitted: number;
+  readonly closedMs: number;
+  readonly closedIso: string;
+}[] {
+  if (!Array.isArray(value)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path, `${path} must be a list`);
+  }
+  const arr = value as readonly PlainDreamingValue[];
+  const out: {
+    readonly base: string;
+    readonly prev: number;
+    readonly prior: string;
+    readonly next: string;
+    readonly admitted: number;
+    readonly closedMs: number;
+    readonly closedIso: string;
+  }[] = [];
+  for (let i = 0; i < arr.length; i += 1) {
+    const item = arr[i]!;
+    if (!isPlainDreamingRecord(item)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}[${i}]`, "must be a record");
+    }
+    const allowed = new Set([
+      "base_window_id",
+      "previous_revision",
+      "prior_through_cursor",
+      "new_through_cursor",
+      "admitted_record_count",
+      "window_closed_at",
+    ]);
+    const required = [...allowed];
+    assertClosedKeys(item, `${path}[${i}]`, allowed, required);
+    const base = parseNonBlankId(item.base_window_id!, `${path}[${i}].base_window_id`);
+    const prev = parseIntInRange(item.previous_revision!, `${path}[${i}].previous_revision`, 0, 100);
+    const prior = parseCursorBigInt(item.prior_through_cursor!, `${path}[${i}].prior_through_cursor`).cursor;
+    const next = parseCursorBigInt(item.new_through_cursor!, `${path}[${i}].new_through_cursor`).cursor;
+    if (BigInt(prior) > BigInt(next)) {
+      refuseDreaming("DREAMING_CURSOR_REGRESSION", `${path}[${i}].new_through_cursor`, "must advance");
+    }
+    const admitted = parseIntInRange(
+      item.admitted_record_count!,
+      `${path}[${i}].admitted_record_count`,
+      0,
+      1000000000,
+    );
+    const closed = parseInstantMs(item.window_closed_at!, `${path}[${i}].window_closed_at`);
+    out.push({ base, prev, prior, next, admitted, closedMs: closed.ms, closedIso: closed.iso });
+  }
+  return out;
+}
