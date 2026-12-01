@@ -195,7 +195,9 @@ export interface AdmittedEvent {
 
 const diag = (code: Code, path: string, expected: string): ProactiveRoleRefusal =>
   Object.freeze({ code, path, message: `${path} must ${expected}` });
-type Entered<V> = { readonly ok: true; readonly value: V } | { readonly ok: false; readonly refusal: ProactiveRoleRefusal };
+type Entered<V> =
+  | { readonly ok: true; readonly value: V }
+  | { readonly ok: false; readonly refusal: ProactiveRoleRefusal };
 const entered = <V>(root: string, read: () => V): Entered<V> => {
   const settled = enterWith<V, Code, ProactiveRoleRefusal>(
     root,

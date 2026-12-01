@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  admitProactiveEvent,
+  isUnassignedTrigger,
+} from "../src/h2a-lineage/proactive-role-analyzer.js";
+import {
   PROACTIVE_ROLE_AMBIGUITY_MARGIN_BPS,
   PROACTIVE_ROLE_MAX_TIEBREAK_OPTIONS,
   PROACTIVE_ROLE_MIN_TIEBREAK_OPTIONS,
@@ -8,6 +12,65 @@ import {
   PROACTIVE_TIEBREAK_REFUSAL_CODES,
   isAmbiguousTopTwo,
 } from "../src/h2a-lineage/role-decision-port.js";
+
+const ROLES_DIGEST = "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+const HARNESS_DIGEST = "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+
+function baseActivity(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    editsCode: false,
+    runsTestRunner: false,
+    insideFeatureBranch: false,
+    orchestratesMultiInstance: false,
+    plansWorkpackage: false,
+    reconcilesMultiPeerReview: false,
+    verificationCategory: "none",
+    presentsDecisionDossier: false,
+    signsNormativeArtifact: false,
+    issuesMandate: false,
+    ...overrides,
+  };
+}
+
+function baseEvent(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    tenantId: "tenant-a",
+    workspaceId: "workspace-a",
+    derivedWorktreeId: `wt:${"a".repeat(64)}`,
+    sessionPseudoId: "sess_pseudo_1",
+    actorPseudoId: "actor_pseudo_1",
+    occurredAt: "2026-11-15T10:00:00.000Z",
+    mandate: null,
+    payloadKind: "session-event",
+    unboundRoleAnalysisRequested: false,
+    parentScopes: [],
+    declaredCapabilities: [],
+    activity: baseActivity(),
+    ruleScope: {
+      allowedScopes: ["workspace-a"],
+      allowedPathGlobs: ["src/**"],
+      skillGraphIds: ["harness/test"],
+      overlayPaths: [".h2a/overlays/repo/harness-overlay.json"],
+      harnessTemplate: {
+        templateId: "sentropic.h2a-harness-and-skills",
+        templateVersion: "1.0.0",
+        templateDigestSha256: HARNESS_DIGEST,
+      },
+    },
+    roleTemplate: {
+      templateId: "sentropic.h2a-roles-and-activities",
+      templateVersion: "1.0.0",
+      templateDigestSha256: ROLES_DIGEST,
+    },
+    ...overrides,
+  };
+}
+
+function admittedEvent(overrides: Record<string, unknown> = {}) {
+  const admitted = admitProactiveEvent(baseEvent(overrides));
+  if (admitted.ok !== true) throw new Error(`fixture must admit: ${JSON.stringify(admitted)}`);
+  return admitted.value;
+}
 
 describe("proactive role tie-break port", () => {
   it("pins the Stage-2 gate constants of S4 section 2.2 and OQ-S4-2", () => {
@@ -35,5 +98,33 @@ describe("proactive role tie-break port", () => {
     expect(isAmbiguousTopTwo(9_000, 8_999)).toBe(true);
     expect(isAmbiguousTopTwo(Number.NaN, 0)).toBe(false);
     expect(isAmbiguousTopTwo(4_500.5, 4_000)).toBe(false);
+  });
+});
+
+describe("proactive role trigger alternatives", () => {
+  it("fires on a null mandate with a session-event payload", () => {
+    expect(isUnassignedTrigger(admittedEvent())).toBe(true); // Kills mutant: drop mandate === null
+  });
+
+  it("fires on a null mandate role with a bound-looking payload", () => {
+    expect(isUnassignedTrigger(admittedEvent({ mandate: { role: null } }))).toBe(true);
+  }); // Kills mutant: drop mandate.role === null
+
+  it("fires on a mandate_binding that asks for analysis", () => {
+    const value = admittedEvent({
+      mandate: null,
+      payloadKind: "mandate_binding",
+      unboundRoleAnalysisRequested: true,
+    });
+    expect(isUnassignedTrigger(value)).toBe(true); // Kills mutant: drop binding alternative
+  });
+
+  it("stays quiet on a bound mandate even when analysis is requested", () => {
+    const value = admittedEvent({
+      mandate: { role: "AGENTS" },
+      payloadKind: "mandate_binding",
+      unboundRoleAnalysisRequested: true,
+    });
+    expect(isUnassignedTrigger(value)).toBe(false); // Kills mutant: trigger on any mandate_binding
   });
 });
