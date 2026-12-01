@@ -395,6 +395,16 @@ describe("proactive role RED2: capabilities, subagent clamp, ceiling", () => {
     "event.ruleScope.allowedScopes", "intersect parentScopes for a subagent session");
   });
 
+  it("refuses empty scopes without the subagent message when no clamp applies", () => {
+    expectRefusal(analyzeProactiveRole(baseEvent({
+      ruleScope: {
+        ...(baseEvent().ruleScope as Record<string, unknown>),
+        allowedScopes: [],
+      },
+    }), baseContext()), "PROACTIVE_ROLE_INVALID_SCHEMA",
+    "event.ruleScope.allowedScopes", "be non-empty"); // Kills mutant: one message for both branches
+  });
+
   it("never proposes PRINCIPAL or EXECUTIF from unauthenticated activity", () => {
     const activity = baseActivity({ issuesMandate: true });
     const capped = analyzedOk(baseEvent({ activity, verifiedPrincipalMatch: false }), baseContext());
@@ -1019,7 +1029,7 @@ describe("proactive role alternatives: each predicate stands alone", () => {
     });
   });
 
-  it("seeds the proposal id from the event digest and its occurrence instant", () => {
+  it("seeds the proposal id from the record digest and the proposal body digest", () => {
     const activity = baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true });
     const firstEvent = baseEvent({ activity });
     const secondEvent = baseEvent({ activity, occurredAt: "2026-11-15T10:00:01.000Z" });
@@ -1063,7 +1073,7 @@ describe("proactive role alternatives: each predicate stands alone", () => {
       createdAt: "2026-11-15T10:00:00.010Z",
     } as const;
     const expectedFirstId = `prp_${sha256Of(`${firstRecord}|${digestOf(expectedFirstBody)}`).slice(0, 32)}`;
-    expect(first.proposal.proposalId).toBe(expectedFirstId); // Kills mutant: drop instant
+    expect(first.proposal.proposalId).toBe(expectedFirstId); // Pins: distinct records, distinct ids
     expect(secondRecord).toEqual(digestOf(secondAdmitted));
     expect(firstRecord === secondRecord).toBe(false);
     expect(first.proposal.proposalId === second.proposal.proposalId).toBe(false);

@@ -560,7 +560,10 @@ const buildRuleScope = (event: AdmittedEvent): ProposedRuleScopeV1 => {
     ? uniqueSorted(event.parentScopes.filter((scope) => event.ruleScope.allowedScopes.includes(scope)))
     : uniqueSorted(event.ruleScope.allowedScopes);
   if (recommendedScopes.length === 0) {
-    refuse<Code>(SCHEMA, "event.ruleScope.allowedScopes", "intersect parentScopes for a subagent session");
+    if (subagent) {
+      refuse<Code>(SCHEMA, "event.ruleScope.allowedScopes", "intersect parentScopes for a subagent session");
+    }
+    refuse<Code>(SCHEMA, "event.ruleScope.allowedScopes", "be non-empty");
   }
   const forbidden = touchesForbiddenPaths(event.activity);
   return Object.freeze({
