@@ -459,6 +459,121 @@ describe("proactive role RED3: stage-2 tie-break with zero-retry fallback", () =
   });
 });
 
+const refusedEvent = (override: Record<string, unknown>) =>
+  analyzeProactiveRole(baseEvent(override), baseContext());
+
+describe("proactive role schema vectors: event scalars and mandate", () => {
+  it("refuses a blank, null, or undefined tenantId and accepts the literal unknown", () => {
+    expectRefusal(refusedEvent({ tenantId: "" }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "event.tenantId", "be a non-empty string"); // Kills mutant: drop tenantId check
+    expectRefusal(refusedEvent({ tenantId: null }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "event.tenantId", "be a non-empty string");
+    const noKey = baseEvent();
+    delete noKey.tenantId;
+    expectRefusal(analyzeProactiveRole(noKey, baseContext()), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "event.tenantId", "be stated");
+    expect(analyzeProactiveRole(baseEvent({ tenantId: "unknown" }), baseContext()).ok).toBe(true);
+  });
+
+  it("refuses malformed worktree, instant, and payload kinds", () => {
+    expectRefusal(refusedEvent({ derivedWorktreeId: "wt:abc" }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "event.derivedWorktreeId", "be a worktree id of the form wt:<64 lowercase hex>");
+    expectRefusal(refusedEvent({ derivedWorktreeId: "unknown" }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "event.derivedWorktreeId", "be a worktree id of the form wt:<64 lowercase hex>");
+    expectRefusal(refusedEvent({ occurredAt: "15/11/2026" }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "event.occurredAt", "be an ISO 8601 UTC instant of the form YYYY-MM-DDTHH:mm:ss.sssZ");
+    expectRefusal(refusedEvent({ payloadKind: "unknown" }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "event.payloadKind", "be one of: session-event, mandate_binding");
+    expectRefusal(refusedEvent({ unboundRoleAnalysisRequested: "unknown" }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "event.unboundRoleAnalysisRequested", "be a boolean");
+  });
+
+  it("treats mandate absent, null, undefined, and unknown as four distinct inputs", () => {
+    const noKey = baseEvent();
+    delete noKey.mandate;
+    expectRefusal(analyzeProactiveRole(noKey, baseContext()), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "event.mandate", "be stated");
+    expect(analyzeProactiveRole(baseEvent({ mandate: null }), baseContext()).ok).toBe(true);
+    expectRefusal(refusedEvent({ mandate: undefined }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "event.mandate", "be stated or omitted, never undefined");
+    expectRefusal(refusedEvent({ mandate: "unknown" }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "event.mandate", "be a plain object");
+    expectRefusal(refusedEvent({ mandate: { role: "unknown" } }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "event.mandate.role", "be one of: PRINCIPAL, EXECUTIF, CONDUCTOR, AGENTS, CONTROL, MANDATAIRE");
+  });
+
+  it("refuses a bound mandate with the stable no-trigger code", () => {
+    expectRefusal(refusedEvent({ mandate: { role: "AGENTS" } }), "PROACTIVE_ROLE_NO_TRIGGER",
+      "event.mandate", "be null or carry a null role for D16"); // Kills mutant: analyze bound sessions
+  });
+
+  it("refuses non-boolean activity flags and unknown verification categories", () => {
+    const noFlag = baseEvent({ activity: baseActivity({ editsCode: undefined }) });
+    delete (noFlag.activity as Record<string, unknown>).editsCode;
+    expectRefusal(analyzeProactiveRole(noFlag, baseContext()), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "event.activity.editsCode", "be stated");
+    expectRefusal(refusedEvent({ activity: baseActivity({ editsCode: null }) }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "event.activity.editsCode", "be a boolean");
+    expectRefusal(refusedEvent({ activity: baseActivity({ editsCode: "unknown" }) }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "event.activity.editsCode", "be a boolean");
+    expectRefusal(refusedEvent({ activity: baseActivity({ verificationCategory: "unknown" }) }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "event.activity.verificationCategory",
+      "be one of: none, static, security, ci, uat, integration, e2e");
+  });
+
+  it("screens rule-scope arrays, overlay escapes, and template pins", () => {
+    const scope = (patch: Record<string, unknown>) => ({
+      ...(baseEvent().ruleScope as Record<string, unknown>),
+      ...patch,
+    });
+    expectRefusal(refusedEvent({ ruleScope: scope({ allowedScopes: "unknown" }) }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "event.ruleScope.allowedScopes", "be an array");
+    expectRefusal(refusedEvent({ ruleScope: scope({ allowedScopes: [""] }) }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "event.ruleScope.allowedScopes[0]", "be a non-empty string");
+    expectRefusal(refusedEvent({ ruleScope: scope({ overlayPaths: ["../escape.json"] }) }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "event.ruleScope.overlayPaths[0]",
+      "stay under .h2a/overlays/ without escape");
+    expectRefusal(refusedEvent({ ruleScope: scope({ overlayPaths: [".h2a/policies/x.json"] }) }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "event.ruleScope.overlayPaths[0]",
+      "stay under .h2a/overlays/ without escape");
+    const harness = (templateId: string) => ({
+      ...(baseEvent().ruleScope as Record<string, unknown>),
+      harnessTemplate: {
+        templateId,
+        templateVersion: "1.0.0",
+        templateDigestSha256: HARNESS_DIGEST,
+      },
+    });
+    expectRefusal(refusedEvent({ ruleScope: harness("sentropic.other") }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "event.ruleScope.harnessTemplate.templateId",
+      "be sentropic.h2a-harness-and-skills");
+    expectRefusal(refusedEvent({
+      roleTemplate: {
+        templateId: "sentropic.h2a-roles-and-activities",
+        templateVersion: "unknown",
+        templateDigestSha256: ROLES_DIGEST,
+      },
+    }), "PROACTIVE_ROLE_INVALID_SCHEMA", "event.roleTemplate.templateVersion",
+      "be exact SemVer MAJOR.MINOR.PATCH");
+    expectRefusal(refusedEvent({
+      roleTemplate: {
+        templateId: "sentropic.h2a-roles-and-activities",
+        templateVersion: "1.0.0",
+        templateDigestSha256: "sha256:xyz",
+      },
+    }), "PROACTIVE_ROLE_INVALID_SCHEMA", "event.roleTemplate.templateDigestSha256",
+      "be sha256:<64 lowercase hex digits>");
+  });
+
+  it("refuses extra keys and __proto__ at the event root", () => {
+    expectRefusal(refusedEvent({ extra: 1 }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "event.extra", "not be stated: closed schema");
+    const proto: Record<string, unknown> = JSON.parse('{"__proto__":{"x":1}}');
+    expectRefusal(refusedEvent(proto), "MM_SYNTAX_FORBIDDEN_PROTO_KEY",
+      "event.__proto__", "not be stated: __proto__ is forbidden");
+  });
+});
+
 describe("proactive role GUARD: a proposal changes nothing", () => {
   it("leaves the event, context, role binding, mandate and D18 access untouched", () => {
     const event = deepFreeze(baseEvent({
