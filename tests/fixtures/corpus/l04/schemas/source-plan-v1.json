@@ -1,0 +1,592 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:graphlm:schema:source-plan:v1",
+  "title": "GraphLM source plan v1",
+  "description": "The extraction input is this manifest, its feature artifacts for the authorized split, and applicable notices. Consumers must verify artifact digests, cutoff windows, family and clone-cluster joins, and exact byte ranges. A separate restricted ledger binds this manifest by SHA-256.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "cutoffs",
+    "profile",
+    "profileSha256",
+    "byteToToken",
+    "repositories",
+    "families",
+    "cloneClusters",
+    "splits",
+    "sources",
+    "exclusions",
+    "checks"
+  ],
+  "properties": {
+    "schema": {
+      "const": "graphlm_source_plan_v1"
+    },
+    "cutoffs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "train",
+        "dev",
+        "test"
+      ],
+      "properties": {
+        "train": {
+          "$ref": "#/$defs/time"
+        },
+        "dev": {
+          "$ref": "#/$defs/time"
+        },
+        "test": {
+          "$ref": "#/$defs/time"
+        }
+      }
+    },
+    "profile": {
+      "$ref": "#/$defs/profile"
+    },
+    "profileSha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "byteToToken": {
+      "$ref": "#/$defs/byteToToken"
+    },
+    "repositories": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "$ref": "#/$defs/repository"
+      }
+    },
+    "families": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "$ref": "#/$defs/family"
+      }
+    },
+    "cloneClusters": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "$ref": "#/$defs/cloneCluster"
+      }
+    },
+    "splits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "train",
+        "dev",
+        "test"
+      ],
+      "properties": {
+        "train": {
+          "$ref": "#/$defs/splitCounts"
+        },
+        "dev": {
+          "$ref": "#/$defs/splitCounts"
+        },
+        "test": {
+          "$ref": "#/$defs/splitCounts"
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "exclusions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hiddenTest",
+        "laterFix",
+        "completionSuffix",
+        "outsideAllowlist",
+        "grammarRejected"
+      ],
+      "properties": {
+        "hiddenTest": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "laterFix": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "completionSuffix": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "outsideAllowlist": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "grammarRejected": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "crossSplitFamilies",
+        "crossSplitCloneClusters",
+        "forbiddenVisibleBlobs",
+        "sourceCanaryHits",
+        "canariesScanned"
+      ],
+      "properties": {
+        "crossSplitFamilies": {
+          "const": 0
+        },
+        "crossSplitCloneClusters": {
+          "const": 0
+        },
+        "forbiddenVisibleBlobs": {
+          "const": 0
+        },
+        "sourceCanaryHits": {
+          "const": 0
+        },
+        "canariesScanned": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "gitOid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "repositoryId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "path": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_.-]+(?:/[a-zA-Z0-9_.-]+)*$"
+    },
+    "sourceId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*/[a-zA-Z0-9_.-]+(?:/[a-zA-Z0-9_.-]+)*$"
+    },
+    "split": {
+      "enum": [
+        "train",
+        "dev",
+        "test"
+      ]
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cloneAlgorithm",
+        "cloneLimitations",
+        "minDeclarationTokens",
+        "grammars",
+        "grammarLockSha256",
+        "parserAdapterSha256",
+        "plannerSha256",
+        "schemaSha256",
+        "extractionProducer"
+      ],
+      "properties": {
+        "cloneAlgorithm": {
+          "const": "exact-blob-normalized-ast-token-v1"
+        },
+        "cloneLimitations": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minDeclarationTokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "grammars": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "typescript",
+            "rust"
+          ],
+          "properties": {
+            "typescript": {
+              "$ref": "#/$defs/digest"
+            },
+            "rust": {
+              "$ref": "#/$defs/digest"
+            }
+          }
+        },
+        "grammarLockSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "parserAdapterSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "plannerSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "schemaSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "extractionProducer": {
+          "type": "null",
+          "description": "L13 binds the independent producer to the source-plan digest when extraction occurs."
+        }
+      }
+    },
+    "byteToToken": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tokenizerRevision",
+        "tokenizerSha256",
+        "encoding",
+        "span",
+        "interval",
+        "flags"
+      ],
+      "properties": {
+        "tokenizerRevision": {
+          "$ref": "#/$defs/gitOid"
+        },
+        "tokenizerSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "encoding": {
+          "const": "graphlm tokenize --ordinary"
+        },
+        "span": {
+          "type": "string",
+          "minLength": 1
+        },
+        "interval": {
+          "type": "string",
+          "minLength": 1
+        },
+        "flags": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "notice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "gitBlob",
+        "sha256",
+        "artifact"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "gitBlob": {
+          "$ref": "#/$defs/gitOid"
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "artifact": {
+          "$ref": "#/$defs/path"
+        }
+      }
+    },
+    "lineage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "relation",
+        "repository"
+      ],
+      "properties": {
+        "relation": {
+          "enum": [
+            "fork",
+            "mirror",
+            "renamed",
+            "generated"
+          ]
+        },
+        "repository": {
+          "$ref": "#/$defs/repositoryId"
+        }
+      }
+    },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "uri",
+        "commit",
+        "tree",
+        "committedAt",
+        "cutoff",
+        "split",
+        "family",
+        "license",
+        "permittedUse",
+        "notices",
+        "lineage"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/repositoryId"
+        },
+        "uri": {
+          "type": "string",
+          "pattern": "^(?:https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\\.git|fixture:[a-z0-9-]+)$"
+        },
+        "commit": {
+          "$ref": "#/$defs/gitOid"
+        },
+        "tree": {
+          "$ref": "#/$defs/gitOid"
+        },
+        "committedAt": {
+          "$ref": "#/$defs/time"
+        },
+        "cutoff": {
+          "$ref": "#/$defs/time"
+        },
+        "split": {
+          "$ref": "#/$defs/split"
+        },
+        "family": {
+          "$ref": "#/$defs/repositoryId"
+        },
+        "license": {
+          "enum": [
+            "MIT",
+            "Apache-2.0 OR MIT",
+            "MIT OR CC0-1.0",
+            "fixture-only"
+          ]
+        },
+        "permittedUse": {
+          "enum": [
+            "graphlm-pilot",
+            "rehearsal"
+          ]
+        },
+        "notices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/notice"
+          }
+        },
+        "lineage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/lineage"
+          }
+        }
+      }
+    },
+    "family": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "split",
+        "repositories"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/repositoryId"
+        },
+        "split": {
+          "$ref": "#/$defs/split"
+        },
+        "repositories": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/repositoryId"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "cloneCluster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "sources",
+        "matches"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/sourceId"
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/sourceId"
+          },
+          "uniqueItems": true
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "raw",
+              "ast",
+              "tokens"
+            ]
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "splitCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "families",
+        "repositories",
+        "sources"
+      ],
+      "properties": {
+        "families": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "repositories": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "sources": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "repository",
+        "split",
+        "path",
+        "language",
+        "artifact",
+        "byteRange",
+        "sliceSha256",
+        "view",
+        "family",
+        "cloneCluster"
+      ],
+      "if": {
+        "properties": { "view": { "const": "base" } }
+      },
+      "then": {
+        "required": ["gitBlob", "rawSha256"],
+        "properties": {
+          "gitBlob": { "$ref": "#/$defs/gitOid" },
+          "rawSha256": {
+            "$ref": "#/$defs/digest",
+            "description": "Digest of the full blob for a base view."
+          }
+        }
+      },
+      "else": {
+        "properties": { "gitBlob": false, "rawSha256": false }
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/sourceId"
+        },
+        "repository": {
+          "$ref": "#/$defs/repositoryId"
+        },
+        "split": {
+          "$ref": "#/$defs/split"
+        },
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "gitBlob": true,
+        "rawSha256": true,
+        "language": {
+          "enum": [
+            "typescript",
+            "rust"
+          ]
+        },
+        "artifact": {
+          "$ref": "#/$defs/path",
+          "description": "Split-scoped relative path to the exact allowed bytes. Resolve only beneath features/<split>/."
+        },
+        "byteRange": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "prefixItems": [
+            {
+              "const": 0
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          ],
+          "description": "Zero-based half-open UTF-8 byte range in the base blob. The artifact holds precisely this slice."
+        },
+        "sliceSha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "view": {
+          "enum": [
+            "base",
+            "prefix"
+          ]
+        },
+        "family": {
+          "$ref": "#/$defs/repositoryId"
+        },
+        "cloneCluster": {
+          "$ref": "#/$defs/sourceId"
+        }
+      }
+    }
+  }
+}
