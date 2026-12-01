@@ -1491,3 +1491,66 @@ function evaluateRemoteLateSync(opts: {
   }
   for (const a of absorbedRev) opts.absorbed.push(a);
 }
+
+function evaluateRemoteWeeklyMonthly(opts: {
+  readonly clockMs: number;
+  readonly triggers: readonly string[];
+  readonly barrier: AdmittedSyncBarrierV1;
+  readonly weeklyWm:
+    | { readonly det: string; readonly syn: string; readonly win: string | undefined }
+    | undefined;
+  readonly monthlyWm:
+    | { readonly det: string; readonly syn: string; readonly win: string | undefined }
+    | undefined;
+  readonly crossWm:
+    | { readonly det: string; readonly syn: string; readonly win: string | undefined }
+    | undefined;
+  readonly syncThrough: string;
+  readonly tenant: string;
+  readonly scopeDigest: Digest;
+  readonly policyDigest: Digest;
+  readonly clockIso: string;
+  readonly scheduled: import("./dreaming-contracts.js").DreamingScheduledPassV1[];
+  readonly emptyReceipts: import("./dreaming-contracts.js").DreamingEmptyWindowReceiptV1[];
+}): void {
+  const base = {
+    syncThrough: opts.syncThrough,
+    tenant: opts.tenant,
+    scopeDigest: opts.scopeDigest,
+    policyDigest: opts.policyDigest,
+    clockIso: opts.clockIso,
+    scheduled: opts.scheduled,
+    emptyReceipts: opts.emptyReceipts,
+  };
+  for (const kind of opts.triggers) {
+    if (kind === "weekly") {
+      const cur = currentWeekWindow(opts.clockMs, "iso-week");
+      pushWeeklyLikeRemote({
+        ...base,
+        kind: "weekly",
+        current: cur,
+        missed: listMissedPrefixed(opts.weeklyWm?.win, cur, "iso-week"),
+        wm: opts.weeklyWm,
+      });
+    } else if (kind === "monthly") {
+      const cur = currentMonthWindow(opts.clockMs);
+      pushWeeklyLikeRemote({
+        ...base,
+        kind: "monthly",
+        current: cur,
+        missed: listMissedMonths(opts.monthlyWm?.win, cur),
+        wm: opts.monthlyWm,
+      });
+    } else if (kind === "cross-repository") {
+      if (opts.barrier.synced_workspace_ids.length < 3) continue;
+      const cur = currentWeekWindow(opts.clockMs, "cross-repo");
+      pushWeeklyLikeRemote({
+        ...base,
+        kind: "cross-repository",
+        current: cur,
+        missed: listMissedPrefixed(opts.crossWm?.win, cur, "cross-repo"),
+        wm: opts.crossWm,
+      });
+    }
+  }
+}
