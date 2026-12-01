@@ -225,8 +225,6 @@ export {
   LOCAL_DREAMING_TRIGGER_KINDS_V1,
   REMOTE_DREAMING_TRIGGER_KINDS_V1,
   WORKSPACE_DREAMING_TRIGGER_KINDS_V1,
-  createDreamingSchedulePolicyV1,
-  createGraphSyncBarrierReceiptV1,
   verifyDreamingSchedulePolicyV1,
   verifyGraphSyncBarrierReceiptV1,
   type AdmittedArtifactIdempotencyKeyV1,

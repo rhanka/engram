@@ -45,6 +45,9 @@ export const DREAMING_SOURCE_LIVE_STATUSES_V1 = [
 ] as const;
 export type DreamingSourceLiveStatusV1 = (typeof DREAMING_SOURCE_LIVE_STATUSES_V1)[number];
 
+/** DREAMING_WATERMARK_AHEAD_OF_CLOCK covers watermark-ahead-of-cursor
+ * comparisons (stored deterministic/synthesis cursors beyond the evaluated
+ * journal or barrier cursor), not wall-clock comparisons. */
 export const DREAMING_ERROR_CODES_V1 = [
   "DREAMING_INVALID_SCHEMA", "DREAMING_FORBIDDEN_PROTO_KEY", "DREAMING_INVALID_CLOCK",
   "DREAMING_INVALID_TIMEZONE", "DREAMING_INVALID_POLICY_DIGEST", "DREAMING_PLANE_TRIGGER_MISMATCH",
@@ -382,6 +385,11 @@ export interface DreamingPassSchedulePolicyV1 {
   readonly saturation_token_ratio_threshold: number;
   readonly saturation_min_turn_delta: number;
   readonly saturation_min_byte_delta: number;
+  readonly midday_min_noted_turns_delta: number;
+  readonly midday_min_noted_text_bytes_delta: number;
+  readonly midday_min_closed_sessions_delta: number;
+  readonly midday_burst_min_elapsed_ms: number;
+  readonly midday_burst_min_closed_sessions_today: number;
   readonly remote_weekly_utc_day_hour: readonly [number, number];
   readonly remote_monthly_utc_day_hour: readonly [number, number];
   readonly remote_cross_repo_utc_day_hour: readonly [number, number];
@@ -390,6 +398,9 @@ export interface DreamingPassSchedulePolicyV1 {
   readonly max_concurrent_remote_passes_per_tenant: number;
   readonly max_late_sync_revisions_per_window: number;
   readonly max_amended_windows_per_cycle: number;
+  readonly min_cross_repo_workspaces: number;
+  readonly max_cross_repo_workspaces: number;
+  readonly max_coalesced_windows: number;
   readonly policy_digest: Digest;
 }
 
@@ -407,10 +418,15 @@ const POLICY_DOMAIN = "engram-memory/dreaming-schedule-policy/v1\0";
 const POLICY_INPUT_KEYS = new Set([
   "policy_profile_id", "local_iana_timezone", "local_nightly_hour", "local_midday_window_hours",
   "min_quiescence_before_scheduled_ms", "saturation_token_ratio_threshold",
-  "saturation_min_turn_delta", "saturation_min_byte_delta", "remote_weekly_utc_day_hour",
+  "saturation_min_turn_delta", "saturation_min_byte_delta",
+  "midday_min_noted_turns_delta", "midday_min_noted_text_bytes_delta",
+  "midday_min_closed_sessions_delta", "midday_burst_min_elapsed_ms",
+  "midday_burst_min_closed_sessions_today",
+  "remote_weekly_utc_day_hour",
   "remote_monthly_utc_day_hour", "remote_cross_repo_utc_day_hour", "max_schedule_jitter_ms",
   "max_concurrent_remote_passes_global", "max_concurrent_remote_passes_per_tenant",
   "max_late_sync_revisions_per_window", "max_amended_windows_per_cycle",
+  "min_cross_repo_workspaces", "max_cross_repo_workspaces", "max_coalesced_windows",
 ]);
 const POLICY_WIRE_KEYS = new Set(["schema_version", "policy_digest", ...POLICY_INPUT_KEYS]);
 const POLICY_WIRE_REQUIRED = [...POLICY_WIRE_KEYS];
@@ -458,6 +474,15 @@ function parsePolicyBody(
   if (maxTenant > maxGlobal) {
     badSchema(`${path}.max_concurrent_remote_passes_per_tenant`, "per-tenant cap cannot exceed global cap");
   }
+  const minCrossCheck = Object.hasOwn(rec, "min_cross_repo_workspaces")
+    ? parseIntInRange(rec.min_cross_repo_workspaces!, `${path}.min_cross_repo_workspaces`, 1, 1_000)
+    : d.min_cross_repo_workspaces;
+  const maxCrossCheck = Object.hasOwn(rec, "max_cross_repo_workspaces")
+    ? parseIntInRange(rec.max_cross_repo_workspaces!, `${path}.max_cross_repo_workspaces`, 1, 1_000)
+    : d.max_cross_repo_workspaces;
+  if (minCrossCheck > maxCrossCheck) {
+    badSchema(`${path}.min_cross_repo_workspaces`, "cross-repo floor cannot exceed ceiling");
+  }
   return Object.freeze({
     schema_version: 1 as const,
     policy_profile_id: parseNonBlankId(rec.policy_profile_id!, `${path}.policy_profile_id`),
@@ -470,6 +495,21 @@ function parsePolicyBody(
     saturation_token_ratio_threshold: satRaw,
     saturation_min_turn_delta: optInt("saturation_min_turn_delta", d.saturation_min_turn_delta, 1, 100_000),
     saturation_min_byte_delta: optInt("saturation_min_byte_delta", d.saturation_min_byte_delta, 1, 100_000_000),
+    midday_min_noted_turns_delta: optInt(
+      "midday_min_noted_turns_delta", d.midday_min_noted_turns_delta, 1, 100_000,
+    ),
+    midday_min_noted_text_bytes_delta: optInt(
+      "midday_min_noted_text_bytes_delta", d.midday_min_noted_text_bytes_delta, 1, 100_000_000,
+    ),
+    midday_min_closed_sessions_delta: optInt(
+      "midday_min_closed_sessions_delta", d.midday_min_closed_sessions_delta, 1, 100_000,
+    ),
+    midday_burst_min_elapsed_ms: optInt(
+      "midday_burst_min_elapsed_ms", d.midday_burst_min_elapsed_ms, 3_600_000, 86_400_000,
+    ),
+    midday_burst_min_closed_sessions_today: optInt(
+      "midday_burst_min_closed_sessions_today", d.midday_burst_min_closed_sessions_today, 1, 100_000,
+    ),
     remote_weekly_utc_day_hour: optTuple("remote_weekly_utc_day_hour", d.remote_weekly_utc_day_hour, 0, 6, 0, 23),
     remote_monthly_utc_day_hour: optTuple("remote_monthly_utc_day_hour", d.remote_monthly_utc_day_hour, 1, 28, 0, 23),
     remote_cross_repo_utc_day_hour: optTuple(
@@ -482,6 +522,15 @@ function parsePolicyBody(
       "max_late_sync_revisions_per_window", d.max_late_sync_revisions_per_window, 1, 100,
     ),
     max_amended_windows_per_cycle: optInt("max_amended_windows_per_cycle", d.max_amended_windows_per_cycle, 1, 100),
+    min_cross_repo_workspaces: optInt(
+      "min_cross_repo_workspaces", d.min_cross_repo_workspaces, 1, 1_000,
+    ),
+    max_cross_repo_workspaces: optInt(
+      "max_cross_repo_workspaces", d.max_cross_repo_workspaces, 1, 1_000,
+    ),
+    max_coalesced_windows: optInt(
+      "max_coalesced_windows", d.max_coalesced_windows, 1, 10_000,
+    ),
   });
 }
 
@@ -694,6 +743,11 @@ export interface DreamingLocalTriggerInputV1 {
   readonly context_saturation_event?: DreamingContextSaturationEventV1;
 }
 
+/** Canonical remote window ids carry an explicit revision suffix:
+ * non-amendment weekly/monthly/cross-repository passes use `:rev0`
+ * (for example `iso-week:2026-W46:rev0`), and late-sync amendments use
+ * `:rev<n>` with n >= 1. Watermark window ids accept both the suffixed
+ * and the legacy unsuffixed forms. */
 export interface DreamingRemoteTriggerInputV1 {
   readonly plane: "external-host";
   readonly tenant_id: string;
