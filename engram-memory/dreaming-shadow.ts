@@ -931,7 +931,9 @@ const WATCH_KEYS = new Set(["cited_path_fingerprints",
 const WATCH_REQUIRED = [...WATCH_KEYS];
 
 function parseWatchSignature(value: PlainDreamingValue, path: string)
-  : void {
+  : { readonly cited_path_fingerprints: readonly Digest[];
+    readonly cited_symbol_or_rule_keys: readonly string[];
+    readonly predicted_failure_codes: readonly string[] } {
   if (!isPlainDreamingRecord(value)) {
     refuseDreaming("DREAMING_INVALID_SCHEMA", path,
       `${path} must be a plain watch signature object`);
@@ -943,23 +945,32 @@ function parseWatchSignature(value: PlainDreamingValue, path: string)
       `${path}.cited_path_fingerprints`,
       "watch fingerprints must hold [1, 100] digests");
   }
+  const fingerprints: Digest[] = [];
   for (let i = 0; i < (fps as readonly unknown[]).length; i += 1) {
-    parseDigest((fps as readonly PlainDreamingValue[])[i]!,
-      `${path}.cited_path_fingerprints[${i}]`);
+    fingerprints.push(parseDigest(
+      (fps as readonly PlainDreamingValue[])[i]!,
+      `${path}.cited_path_fingerprints[${i}]`));
   }
+  const out: Record<string, readonly string[]> = {};
   for (const key of ["cited_symbol_or_rule_keys",
     "predicted_failure_codes"] as const) {
     const list = value[key]!;
-    if (!Array.isArray(list) || list.length < 1 ||
-      list.length > 100) {
+    if (!Array.isArray(list) || list.length < 1 || list.length > 100) {
       refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.${key}`,
         `${path}.${key} must hold [1, 100] entries`);
     }
+    const ids: string[] = [];
     for (let i = 0; i < (list as readonly unknown[]).length; i += 1) {
-      parseNonBlankId((list as readonly PlainDreamingValue[])[i]!,
-        `${path}.${key}[${i}]`);
+      ids.push(parseNonBlankId(
+        (list as readonly PlainDreamingValue[])[i]!,
+        `${path}.${key}[${i}]`));
     }
+    out[key] = Object.freeze(ids);
   }
+  return Object.freeze({ cited_path_fingerprints:
+    Object.freeze(fingerprints),
+    cited_symbol_or_rule_keys: out["cited_symbol_or_rule_keys"]!,
+    predicted_failure_codes: out["predicted_failure_codes"]! });
 }
 
 const DRAFTER_RECEIPT_KEYS = new Set(["provider_id", "model_family",
@@ -967,23 +978,31 @@ const DRAFTER_RECEIPT_KEYS = new Set(["provider_id", "model_family",
 const DRAFTER_RECEIPT_REQUIRED = [...DRAFTER_RECEIPT_KEYS];
 
 function parseDrafterReceipt(value: PlainDreamingValue, path: string)
-  : void {
+  : { readonly provider_id: string;
+    readonly model_family: Exclude<CanonicalModelFamilyIdV1, "unknown">;
+    readonly served_model_id: string;
+    readonly route_attempt_digest: Digest } {
   if (!isPlainDreamingRecord(value)) {
     refuseDreaming("DREAMING_INVALID_SCHEMA", path,
       `${path} must be a plain drafter receipt object`);
   }
   assertClosedKeys(value, path, DRAFTER_RECEIPT_KEYS,
     DRAFTER_RECEIPT_REQUIRED);
-  parseNonBlankId(value.provider_id!, `${path}.provider_id`);
+  const provider_id = parseNonBlankId(value.provider_id!,
+    `${path}.provider_id`);
   const family = parseFamily(value.model_family!,
     `${path}.model_family`);
   if (family === "unknown") {
     refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.model_family`,
       "drafter family unknown is refused", "unknown_drafter_family");
   }
-  parseNonBlankId(value.served_model_id!, `${path}.served_model_id`);
-  parseDigest(value.route_attempt_digest!,
+  const served_model_id = parseNonBlankId(value.served_model_id!,
+    `${path}.served_model_id`);
+  const route_attempt_digest = parseDigest(value.route_attempt_digest!,
     `${path}.route_attempt_digest`);
+  return Object.freeze({ provider_id,
+    model_family: family as Exclude<CanonicalModelFamilyIdV1, "unknown">,
+    served_model_id, route_attempt_digest });
 }
 
 const DRAFT_KEYS = new Set(["schema_version", "draft_id",
