@@ -10,6 +10,13 @@
  */
 
 import type { H2AMandateEnvelope } from '../../metamodel-contracts.js';
+import type {
+  SessionContextAmendmentV1,
+  SessionContextGateVerdictV1,
+  SessionContextQueryV1,
+  SessionContextWire,
+  SessionHistoryMatchV1,
+} from '../../session-front-contracts.js';
 
 import type {
   AdmissionDecision,
@@ -393,6 +400,23 @@ export type SearchPageV1 = {
 };
 
 export type SearchOutputV1 = SearchPageV1;
+export type SearchInputV2 = SearchInputV1 & {
+  readonly session_context?: 'history' | 'keep' | 'drop';
+};
+
+export type SearchPageV2 = SearchPageV1 & {
+  readonly history_matches?: readonly SessionContextWire<SessionHistoryMatchV1>[];
+  readonly session_context_query?: SessionContextWire<SessionContextQueryV1>;
+  readonly session_context_amendment?: SessionContextWire<SessionContextAmendmentV1>;
+  readonly session_context_verdict?: SessionContextWire<SessionContextGateVerdictV1>;
+};
+
+export const MEMORY_MCP_WIRE_PROFILE_ID_V2 =
+  'sentropic.engram.memory-wire/v2' as const;
+
+export const MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2 =
+  'sentropic.engram.memory-tools/2020-12-v2' as const;
+
 export type GetOutputV1 = MemoryReadPacketV1;
 
 export type CaptureOutputV1 = {
