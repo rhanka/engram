@@ -92,7 +92,7 @@ async function resolvePendingSignal(
   options: EngramSessionIngestFrontOptionsV1,
   tenantId: string,
   workspaceId: string,
-  signaled: ReadonlySet<string>,
+  signaled: Set<string>,
 ): Promise<string | undefined> {
   try {
     const port = readSignalPort(options);
@@ -100,7 +100,11 @@ async function resolvePendingSignal(
     const scope = Object.freeze({ tenantId, workspaceId });
     const answered = await port(scope);
     if (!isValidProactiveRoleProposalId(answered)) return undefined;
-    if (signaled.has(signalKey(tenantId, workspaceId, answered))) return undefined;
+    const key = signalKey(tenantId, workspaceId, answered);
+    if (signaled.has(key)) return undefined;
+    // Atomic test-and-mark: no await between has and add, so concurrent
+    // records resolve one winner (BLOCKER-1).
+    signaled.add(key);
     return answered;
   } catch {
     return undefined;
@@ -384,37 +388,53 @@ export function createEngramSessionIngestFront(
             : undefined;
         if (delivered && !delivered.ok) return delivered;
         fillFactsSlot(body, receipt.eventRecordId, viewMaxTokens);
-        const pending = await resolvePendingSignal(options, body.tenantId, body.workspaceId, signaled);
-        if (pending !== undefined) signaled.add(signalKey(body.tenantId, body.workspaceId, pending));
-        const readySlices = delivered
+        // Snapshot every receipt input before resolving/marking the signal, so a
+        // throwing engine getter fails with STORE_UNAVAILABLE without consuming
+        // the once-only signal (MAJOR-2). No signaled mark exists above this point.
+        const readySlicesSnapshot = delivered
           ? delivered.value.readySlices
           : options.contextEngine
             ? []
             : slices.value.readySlices;
-        const readySlicePayloads = delivered
+        const readySlicePayloadsSnapshot = delivered
           ? delivered.value.readySlicePayloads
           : options.contextEngine
             ? undefined
             : slices.value.readySlicePayloads;
+        const contextDeliverySnapshot = delivered ? delivered.value.contextDelivery : undefined;
+        const receiptStatus = receipt.status;
+        const receiptEventRecordId = receipt.eventRecordId;
+        const receiptRecordDigest = receipt.recordDigest;
+        const receiptCursor = receipt.cursor;
+        const receiptExtractionDisposition = receipt.extractionDisposition;
+        const receiptRoleAnalysisQueued = receipt.roleAnalysisQueued;
+        const receiptExtractionSweepScheduled = receipt.extractionSweepScheduled;
+        const receiptTransactionDigest = receipt.transactionReceiptDigest;
+        const deliverySyncState = slices.value.delivery.syncState;
+        const deliveryDegradedBanner =
+          slices.value.delivery.syncState === "queued-degraded"
+            ? slices.value.delivery.degradedBanner
+            : undefined;
+        const pending = await resolvePendingSignal(options, body.tenantId, body.workspaceId, signaled);
         return {
           ok: true as const,
           value: {
-            status: receipt.status,
-            eventRecordId: receipt.eventRecordId,
-            recordDigest: receipt.recordDigest,
-            cursor: receipt.cursor,
-            extractionDisposition: receipt.extractionDisposition,
-            syncState: slices.value.delivery.syncState,
-            ...(slices.value.delivery.syncState === "queued-degraded" && {
-              degradedBanner: slices.value.delivery.degradedBanner,
+            status: receiptStatus,
+            eventRecordId: receiptEventRecordId,
+            recordDigest: receiptRecordDigest,
+            cursor: receiptCursor,
+            extractionDisposition: receiptExtractionDisposition,
+            syncState: deliverySyncState,
+            ...(deliverySyncState === "queued-degraded" && {
+              degradedBanner: deliveryDegradedBanner,
             }),
-            readySlices: [...readySlices],
-            ...(readySlicePayloads && { readySlicePayloads: { ...readySlicePayloads } }),
-            ...(delivered && { contextDelivery: delivered.value.contextDelivery }),
+            readySlices: [...readySlicesSnapshot],
+            ...(readySlicePayloadsSnapshot && { readySlicePayloads: { ...readySlicePayloadsSnapshot } }),
+            ...(contextDeliverySnapshot !== undefined && { contextDelivery: contextDeliverySnapshot }),
             ...(pending !== undefined ? { pendingProactiveRoleProposalId: pending } : {}),
-            h2aProactiveRoleAnalysisQueued: receipt.roleAnalysisQueued,
-            extractionSweepScheduled: receipt.extractionSweepScheduled,
-            transactionReceiptDigest: receipt.transactionReceiptDigest,
+            h2aProactiveRoleAnalysisQueued: receiptRoleAnalysisQueued,
+            extractionSweepScheduled: receiptExtractionSweepScheduled,
+            transactionReceiptDigest: receiptTransactionDigest,
           },
         };
       } catch {

@@ -417,6 +417,34 @@ describe("tests/session-proactive-role-signal.test.ts", () => {
     expect(none.pendingProactiveRoleProposalId).not.toBe(null);
   });
 
+  it("signals concurrent records exactly once (BLOCKER-1)", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let enteredResolve!: () => void;
+    const bothEntered = new Promise<void>((resolve) => {
+      enteredResolve = resolve;
+    });
+    let entries = 0;
+    const { front } = createHarness({
+      getPendingProactiveRoleProposalId: async () => {
+        entries += 1;
+        if (entries === 2) enteredResolve();
+        await gate;
+        return ID_A;
+      },
+    });
+    const pendingOne = front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-conc-1" }));
+    const pendingTwo = front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-conc-2" }));
+    await bothEntered;
+    release();
+    const first = successful(await pendingOne);
+    const second = successful(await pendingTwo);
+    const carriers = [first, second].filter((r) => "pendingProactiveRoleProposalId" in r);
+    expect(carriers.length).toBe(1);
+    expect(carriers[0]!.pendingProactiveRoleProposalId).toBe(ID_A);
+  });
 
   it("scopes once-only suppression to one front instance (MAJOR-1)", async () => {
     const port = (): string => ID_A;
@@ -428,6 +456,57 @@ describe("tests/session-proactive-role-signal.test.ts", () => {
     expect(second.pendingProactiveRoleProposalId).toBe(ID_A);
   });
 
+  it("keeps the signal when receipt assembly data throws after the commit (MAJOR-2)", async () => {
+    const cleanDelivery = {
+      mode: "full",
+      watermark: { queryId: "q-sj16e", queryVersion: 1, cursor: "1" },
+      queryDigest: DIGEST,
+      byteLength: 0,
+      items: [],
+    };
+    let failNextRecompute = true;
+    const stubEngine = {
+      prepareQuery: async () => ({ queryId: "q-sj16e", version: 1 }),
+      noteSessionEvent: async () => ({ queryId: "q-sj16e", version: 1 }),
+      recomputeDelivery: async () => {
+        if (failNextRecompute) {
+          failNextRecompute = false;
+          return {
+            ok: true as const,
+            value: {
+              get readySlices(): readonly ["track"] {
+                throw new Error("slice boom");
+              },
+              readySlicePayloads: {},
+              contextDelivery: cleanDelivery,
+            },
+          };
+        }
+        return {
+          ok: true as const,
+          value: {
+            readySlices: ["track"] as const,
+            readySlicePayloads: undefined,
+            contextDelivery: cleanDelivery,
+          },
+        };
+      },
+    };
+    const { front } = createHarness({
+      getPendingProactiveRoleProposalId: () => ID_A,
+      journalPolicy: { journalEnabled: true },
+      contextEngine: stubEngine as unknown as EngramSessionIngestFrontOptionsV1["contextEngine"],
+    });
+    const withRequest = (sourceId: string): RawSessionEventEnvelope => ({
+      ...makeEnvelope({ sourceId }),
+      contextRequest: { reset: "restart" },
+    });
+    const failed = await front.recordSessionEvent(withRequest("sj16e-postmark-first"));
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) expect(failed.error.code).toBe("STORE_UNAVAILABLE");
+    const next = successful(await front.recordSessionEvent(withRequest("sj16e-postmark-next")));
+    expect(next.pendingProactiveRoleProposalId).toBe(ID_A);
+  });
 
   it("isolates the signal by tenant even for the same workspace and proposal (MINOR-1)", async () => {
     const { front } = createHarness({ getPendingProactiveRoleProposalId: () => ID_A });
