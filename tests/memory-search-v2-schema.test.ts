@@ -727,7 +727,11 @@ describe("tests/memory-search-v2-schema.test.ts", () => {
     );
     const topRes = validateSearchInputV2(hostileTop);
     expect(topRes.ok).toBe(false);
-    if (!topRes.ok) expect(topRes.code).toBe("INVALID_SCHEMA");
+    if (!topRes.ok) {
+      expect(topRes.code).toBe("INVALID_SCHEMA");
+      expect(topRes.field).toBe("");
+      expect(topRes.message).toBe("Expected SearchInputV2 object");
+    }
     expect("x" in {}).toBe(false);
     const hostileMatch = JSON.parse(
       '{"op":"keep","by":"agent","source_event_record_ids":["ev_0001"],'
@@ -771,6 +775,89 @@ describe("tests/memory-search-v2-schema.test.ts", () => {
     expect(
       validateSessionContextAmendmentWireV1({ ...keepBase, source_event_record_ids: sparseSources }).ok,
     ).toBe(false);
+    const holePlusFoo: unknown[] = new Array(1);
+    (holePlusFoo as unknown as Record<string, unknown>).foo = "smuggled";
+    const holeFooRes = validateSessionContextAmendmentWireV1({
+      ...keepBase,
+      source_event_record_ids: holePlusFoo,
+    });
+    expect(holeFooRes.ok).toBe(false);
+    if (!holeFooRes.ok) {
+      expect(holeFooRes.code).toBe("INVALID_SCHEMA");
+      expect(holeFooRes.field).toBe("session_context_amendment");
+      expect(holeFooRes.message).toBe("Expected SessionContextAmendmentV1 wire object");
+    }
+    const nonCanonicalIndex: unknown[] = new Array(2);
+    nonCanonicalIndex[0] = "ev_0001";
+    (nonCanonicalIndex as unknown as Record<string, unknown>)["01"] = "ev_0002";
+    const zeroOneRes = validateSessionContextAmendmentWireV1({
+      ...keepBase,
+      source_event_record_ids: nonCanonicalIndex,
+    });
+    expect(zeroOneRes.ok).toBe(false);
+    if (!zeroOneRes.ok) {
+      expect(zeroOneRes.code).toBe("INVALID_SCHEMA");
+      expect(zeroOneRes.field).toBe("session_context_amendment");
+      expect(zeroOneRes.message).toBe("Expected SessionContextAmendmentV1 wire object");
+    }
+    const hugeIndex: unknown[] = new Array(1);
+    (hugeIndex as unknown as Record<string, unknown>)["4294967294"] = "ev_0001";
+    const hugeRes = validateSessionContextAmendmentWireV1({
+      ...keepBase,
+      source_event_record_ids: hugeIndex,
+    });
+    expect(hugeRes.ok).toBe(false);
+    if (!hugeRes.ok) {
+      expect(hugeRes.code).toBe("INVALID_SCHEMA");
+      expect(hugeRes.field).toBe("session_context_amendment");
+      expect(hugeRes.message).toBe("Expected SessionContextAmendmentV1 wire object");
+    }
+    const lyingSources = new Proxy(["ev_0001"], {
+      get(t, p, r) {
+        if (p === "length") return 2;
+        return Reflect.get(t, p, r);
+      },
+      ownKeys() { return ["length", "0", "4294967294"]; },
+      getOwnPropertyDescriptor(t, p) {
+        if (p === "length") return Reflect.getOwnPropertyDescriptor(t, p);
+        if (p === "0") return { enumerable: true, configurable: true, writable: true, value: "ev_0001" };
+        if (p === "1" || p === "4294967294") {
+          return { enumerable: true, configurable: true, writable: true, value: "ev_0002" };
+        }
+        return undefined;
+      },
+    });
+    const lyingRes = validateSessionContextAmendmentWireV1({
+      ...keepBase,
+      source_event_record_ids: lyingSources,
+    });
+    expect(lyingRes.ok).toBe(false);
+    if (!lyingRes.ok) {
+      expect(lyingRes.code).toBe("INVALID_SCHEMA");
+      expect(lyingRes.field).toBe("session_context_amendment");
+      expect(lyingRes.message).toBe("Expected SessionContextAmendmentV1 wire object");
+    }
+    const lyingZeroOne = new Proxy(["ev_0001", "ev_0002"], {
+      get(t, p, r) {
+        return Reflect.get(t, p, r);
+      },
+      ownKeys() { return ["length", "0", "01"]; },
+      getOwnPropertyDescriptor(t, p) {
+        if (p === "length" || p === "0" || p === "1") return Reflect.getOwnPropertyDescriptor(t, p);
+        if (p === "01") return { enumerable: true, configurable: true, writable: true, value: "ev_0003" };
+        return undefined;
+      },
+    });
+    const lyingZeroOneRes = validateSessionContextAmendmentWireV1({
+      ...keepBase,
+      source_event_record_ids: lyingZeroOne,
+    });
+    expect(lyingZeroOneRes.ok).toBe(false);
+    if (!lyingZeroOneRes.ok) {
+      expect(lyingZeroOneRes.code).toBe("INVALID_SCHEMA");
+      expect(lyingZeroOneRes.field).toBe("session_context_amendment");
+      expect(lyingZeroOneRes.message).toBe("Expected SessionContextAmendmentV1 wire object");
+    }
   });
 
   it("B2: selector text and ref match the gate ceilings", () => {

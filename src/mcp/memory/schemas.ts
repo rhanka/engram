@@ -4095,17 +4095,24 @@ function snapshotWireInput(value: unknown): { readonly ok: true; readonly value:
       if (ownKeys.length !== len + 1) {
         throw new Error('wire input array must be dense JSON');
       }
-      ancestors.add(node);
-      const items: unknown[] = [];
+      // Gate-style canonical-index check before any assignment: every
+      // non-`length` key must be a canonical index below `len`. This refuses
+      // count-preserving hole-plus-extra-key shapes (`foo`, `'01'`,
+      // `'4294967294'`) without building a huge sparse array first.
       for (const key of ownKeys) {
         if (typeof key !== 'string') throw new Error('wire input must not carry symbol keys');
-        if (key !== 'length') {
-          const desc = Object.getOwnPropertyDescriptor(node, key);
-          if (!desc || !desc.enumerable || !('value' in desc)) {
-            throw new Error('wire input must be plain JSON data');
-          }
-          items[Number(key)] = walk(desc.value);
+        if (key === 'length') continue;
+        if (!/^(0|[1-9][0-9]*)$/.test(key)) throw new Error('wire input array must be dense JSON');
+        if (Number(key) >= len) throw new Error('wire input array must be dense JSON');
+      }
+      ancestors.add(node);
+      const items: unknown[] = [];
+      for (let i = 0; i < len; i += 1) {
+        const desc = Object.getOwnPropertyDescriptor(node, String(i));
+        if (!desc || !desc.enumerable || !('value' in desc)) {
+          throw new Error('wire input must be plain JSON data');
         }
+        items.push(walk(desc.value));
       }
       ancestors.delete(node);
       return items;
