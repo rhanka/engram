@@ -63,6 +63,83 @@ const V1_TOOL_SCHEMA_PROFILE_SHA256 =
 const V1_PARAMETER_PROFILE_SHA256 =
   "c9edd6402957c92f96c7461f30f29b64801c6f17c224c4258984e6ee3beaca47";
 const DIGEST = `sha256:${"a".repeat(64)}`;
+const SCS_A = `scs_${"a".repeat(64)}`;
+const SCS_B = `scs_${"b".repeat(64)}`;
+const SCS_C = `scs_${"c".repeat(64)}`;
+
+function makeMinimalQuery() {
+  return {
+    schema_version: "engram.session-context-query/v1",
+    query_id: "query_sj5a_min",
+    version: 1,
+    digest: DIGEST,
+    tenant_id: "tenant-sj5a",
+    workspace_id: "workspace-sj5a",
+    derived_worktree_id: `wt:${"d".repeat(64)}`,
+    track_scope: [],
+    ontologies: [],
+    pinned_event_record_ids: [],
+    selectors: [],
+  };
+}
+
+function makeFullQuery() {
+  return {
+    schema_version: "engram.session-context-query/v1",
+    query_id: "query_sj5a_full",
+    version: 1,
+    digest: DIGEST,
+    tenant_id: "tenant-sj5a",
+    workspace_id: "workspace-sj5a",
+    derived_worktree_id: `wt:${"d".repeat(64)}`,
+    role_ref: "role:sj5a",
+    mandate_digest: DIGEST,
+    objective_loop_id: "loop:sj5a",
+    track_scope: [
+      {
+        repo_key: "repo-sj5a",
+        workspace: "workspace-sj5a",
+        aggregate_id: "agg-sj5a",
+        role: "role-sj5a",
+        aggregate_kind: "kind-sj5a",
+        baseline_commit: "commit-sj5a",
+        decision_gate_id: "gate-sj5a",
+        decision_gate_digest: DIGEST,
+      },
+    ],
+    ontologies: [
+      {
+        lineage: "lineage-sj5a",
+        template_id: "template-sj5a",
+        template_version: "3",
+        template_digest_sha256: DIGEST,
+      },
+    ],
+    pinned_event_record_ids: ["ev_0001", "ev_0002"],
+    selectors: [
+      {
+        selector_id: SCS_A,
+        match: { kind: "text", text: "retry policy and backoff" },
+        by: "agent",
+        source_event_record_ids: [],
+      },
+      {
+        selector_id: SCS_B,
+        match: { kind: "ref", ref: "memory:recall runbook" },
+        by: "agent",
+        source_event_record_ids: ["ev_0001"],
+      },
+      {
+        selector_id: SCS_C,
+        match: { kind: "withheld", text_digest: DIGEST },
+        by: "shadow",
+        author_model_ref: "provider:model",
+        source_event_record_ids: ["ev_0001"],
+      },
+    ],
+  };
+}
+
 describe("tests/memory-search-v2-schema.test.ts", () => {
   it("t1: with v2 off the v1 manifest and schema digests are byte-identical,"
     + " and session_context is INVALID_SCHEMA", () => {
