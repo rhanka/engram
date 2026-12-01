@@ -1,6 +1,7 @@
 import {
   assertClosedKeys,
   enterDreaming,
+  parseDigest,
   parseIntInRange,
   parseNonBlankId,
   readClockInstantOnce,
@@ -341,6 +342,49 @@ export function isShadowEmissionAllowedV1(input: unknown)
   });
 }
 
+export type AdmittedBlindInputV1 = ShadowAdmitted<"blind", {
+  readonly statement: string; readonly target_domain: string;
+  readonly citation_digests: readonly string[];
+}>;
+
+const BLIND_KEYS = new Set(["statement", "target_domain",
+  "citation_digests"]);
+const BLIND_REQUIRED = [...BLIND_KEYS];
+
+export function buildShadowVerifierInputV1(input: unknown)
+  : DreamingResultV1<AdmittedBlindInputV1> {
+  return enterDreaming("blind", () => {
+    const rec = readRootRecordOnce(input, "blind");
+    assertClosedKeys(rec, "blind", BLIND_KEYS, BLIND_REQUIRED);
+    const statement = parseNonBlankId(rec.statement!, "blind.statement");
+    if (statement.length > 2048) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "blind.statement",
+        "statement exceeds 2048 chars");
+    }
+    const target_domain = parseNonBlankId(rec.target_domain!,
+      "blind.target_domain");
+    const raw = rec.citation_digests!;
+    if (!Array.isArray(raw) || raw.length < 1 || raw.length > 100) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA",
+        "blind.citation_digests", "must hold [1, 100] digests");
+    }
+    const digests: string[] = [];
+    for (let i = 0; i < (raw as readonly unknown[]).length; i += 1) {
+      const d = parseDigest(
+        (raw as readonly PlainDreamingValue[])[i]!,
+        `blind.citation_digests[${i}]`);
+      if (i > 0 && digests[i - 1]! >= d) {
+        refuseDreaming("DREAMING_INVALID_SCHEMA",
+          `blind.citation_digests[${i}]`, "must be sorted and unique");
+      }
+      digests.push(d);
+    }
+    return Object.freeze({ statement, target_domain,
+      citation_digests: Object.freeze(digests),
+    }) as AdmittedBlindInputV1;
+  });
+}
+
 /** Proof that the shadow brands cannot be forged. */
 function shadowBrandsAreRequired(): void {
   // @ts-expect-error unbranded pairing cannot be forged structurally
@@ -362,5 +406,8 @@ function shadowBrandsAreRequired(): void {
   // @ts-expect-error unbranded emission cannot be forged
   const e: AdmittedEmissionV1 = { allowed: true,
     candidate_kind: "shadow", gate_state: "shadow_below_threshold" };
-  void [p, w, q, g, e, shadowBrandsAreRequired];
+  // @ts-expect-error unbranded blind input cannot be forged
+  const b: AdmittedBlindInputV1 = { statement: "s",
+    target_domain: "engram-permanent-lesson", citation_digests: [] };
+  void [p, w, q, g, e, b, shadowBrandsAreRequired];
 }
