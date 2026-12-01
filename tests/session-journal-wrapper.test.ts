@@ -767,6 +767,101 @@ describe("tests/session-journal-wrapper.test.ts", () => {
   });
 
   it(
+    "t3: text for an authorized external reader still passes the deny-list and the PII armor, " +
+      "and a hit is withheld",
+    async () => {
+      const termSalt = "sj2c-salt-v1";
+      const hashed = hashConfidentialTermV1({ term: "orion", salt: termSalt });
+      expect(hashed.ok).toBe(true);
+      if (!hashed.ok) return;
+      const builtList = createConfidentialityDenyListV1({
+        version: "d7-sj2c-v1",
+        saltedTermHashes: [hashed.value],
+        deterministicPatterns: ["INTERNAL-ONLY-[0-9]+"],
+        piiCategoryRules: ["secret-token"],
+      });
+      expect(builtList.ok).toBe(true);
+      if (!builtList.ok) return;
+      const denyList = builtList.value;
+      const extAuthB = makeBinding({
+        reader_model_ref: "anthropic:claude-sonnet-4",
+        reader_is_local: false,
+        reader_content_authorized: true,
+        content_policy_digest: POLICY_DIGEST,
+      });
+      const localB = makeBinding({
+        reader_model_ref: "ollama:qwen3",
+        reader_is_local: true,
+        reader_content_authorized: false,
+      });
+
+      const h = createHarness({}, { externalScreening: { denyList, termSalt, maxExtractBytes: 64 } });
+      const s = await seedSharedView(h);
+      const d7SaltText = "project ORION rollout";
+      await h.contextEngine.noteDecision(s.keyB, d7SaltText, SESSION_B);
+      const d7RegexText = "flag INTERNAL-ONLY-42 enabled";
+      await h.contextEngine.noteDecision(s.keyB, d7RegexText, SESSION_B);
+      const d8PiiText = "contact alice@example.com now";
+      await h.contextEngine.noteDecision(s.keyB, d8PiiText, SESSION_B);
+      const overMaxText = "x".repeat(65);
+      await h.contextEngine.noteDecision(s.keyB, overMaxText, SESSION_B);
+      const utf8Text = "décision café résumé";
+      await h.contextEngine.noteDecision(s.keyB, utf8Text, SESSION_B);
+      const qid = s.pinnedRef.split(":")[1]!;
+      const refSalt = `decision:${qid}:${sha256(d7SaltText).slice(7, 15)}:3`;
+      const refRegex = `decision:${qid}:${sha256(d7RegexText).slice(7, 15)}:4`;
+      const refPii = `decision:${qid}:${sha256(d8PiiText).slice(7, 15)}:5`;
+      const refOver = `decision:${qid}:${sha256(overMaxText).slice(7, 15)}:6`;
+      const refUtf8 = `decision:${qid}:${sha256(utf8Text).slice(7, 15)}:7`;
+
+      const outExt = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3-ext", contextRequest: { reset: "restart" } }),
+        { binding: extAuthB },
+      );
+      expect(outExt.recorded.ok).toBe(true);
+      if (!outExt.recorded.ok || !outExt.recorded.value.contextDelivery) return;
+      const expectedTrack = `${s.pinnedRef}: ${s.pinnedText}`;
+      const expectedMemory = [
+        `${refUtf8}: ${utf8Text}`,
+        `${refOver}: [reference] (${sha256(overMaxText)})`,
+        `${refPii}: [reference] (${sha256(d8PiiText)})`,
+        `${refRegex}: [reference] (${sha256(d7RegexText)})`,
+        `${refSalt}: [reference] (${sha256(d7SaltText)})`,
+        `${s.otherRef}: ${s.otherText}`,
+        `${s.ownRef}: ${s.ownText}`,
+        `${s.dreamRef}: ${s.dreamText}`,
+      ].join("\n");
+      const exactBytes =
+        Buffer.byteLength(expectedTrack, "utf8") + Buffer.byteLength(expectedMemory, "utf8");
+      expect(exactBytes).toBeGreaterThan(expectedTrack.length + expectedMemory.length);
+      expect(outExt.recorded.value.readySlices).toEqual(["track", "memory"]);
+      expect(outExt.recorded.value.readySlicePayloads).toEqual({
+        track: expectedTrack,
+        memory: expectedMemory,
+      });
+      expect(outExt.recorded.value.contextDelivery.byteLength).toBe(exactBytes);
+      expect(
+        outExt.recorded.value.contextDelivery.items.map((i) => ({
+          ref: i.ref,
+          disclosure: i.disclosure,
+          change: i.change,
+        })),
+      ).toEqual([
+        { ref: s.pinnedRef, disclosure: "text", change: "added" },
+        { ref: refUtf8, disclosure: "text", change: "added" },
+        { ref: refOver, disclosure: "reference", change: "added" },
+        { ref: refPii, disclosure: "reference", change: "added" },
+        { ref: refRegex, disclosure: "reference", change: "added" },
+        { ref: refSalt, disclosure: "reference", change: "added" },
+        { ref: s.otherRef, disclosure: "text", change: "added" },
+        { ref: s.ownRef, disclosure: "text", change: "added" },
+        { ref: s.dreamRef, disclosure: "text", change: "added" },
+      ]);
+
+    },
+  );
+
+  it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
       "nothing from the platform",
     () => {
