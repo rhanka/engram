@@ -1113,6 +1113,15 @@ export type AdmittedShadowReceiptV1 = ShadowAdmitted<"shadow_receipt", {
   readonly verdict: ShadowVerifierVerdictKindV1;
   readonly verifier_score_0_to_100: number;
   readonly verifier_model_family: CanonicalModelFamilyIdV1;
+  readonly verifier_receipt: {
+    readonly provider_id: string;
+    readonly model_family: Exclude<CanonicalModelFamilyIdV1, "unknown">;
+    readonly evaluator_id: string;
+    readonly evaluator_revision: string;
+    readonly decision_receipt_digest: Digest;
+  };
+  readonly verified_at: Instant;
+  readonly receipt_digest: Digest;
 }>;
 
 const VERIFIER_RECEIPT_KEYS = new Set(["provider_id", "model_family",
@@ -1120,33 +1129,43 @@ const VERIFIER_RECEIPT_KEYS = new Set(["provider_id", "model_family",
 const VERIFIER_RECEIPT_REQUIRED = [...VERIFIER_RECEIPT_KEYS];
 
 function parseVerifierReceipt(value: PlainDreamingValue, path: string)
-  : CanonicalModelFamilyIdV1 {
+  : { readonly provider_id: string;
+    readonly model_family: Exclude<CanonicalModelFamilyIdV1, "unknown">;
+    readonly evaluator_id: string;
+    readonly evaluator_revision: string;
+    readonly decision_receipt_digest: Digest } {
   if (!isPlainDreamingRecord(value)) {
     refuseDreaming("DREAMING_INVALID_SCHEMA", path,
       `${path} must be a plain verifier receipt object`);
   }
   assertClosedKeys(value, path, VERIFIER_RECEIPT_KEYS,
     VERIFIER_RECEIPT_REQUIRED);
-  parseNonBlankId(value.provider_id!, `${path}.provider_id`);
+  const provider_id = parseNonBlankId(value.provider_id!,
+    `${path}.provider_id`);
   const family = parseFamily(value.model_family!,
     `${path}.model_family`);
   if (family === "unknown") {
     refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.model_family`,
       "verifier family unknown is refused", "unknown_verifier_family");
   }
-  parseNonBlankId(value.evaluator_id!, `${path}.evaluator_id`);
-  parseNonBlankId(value.evaluator_revision!,
+  const evaluator_id = parseNonBlankId(value.evaluator_id!,
+    `${path}.evaluator_id`);
+  const evaluator_revision = parseNonBlankId(value.evaluator_revision!,
     `${path}.evaluator_revision`);
-  parseDigest(value.decision_receipt_digest!,
-    `${path}.decision_receipt_digest`);
-  return family;
+  const decision_receipt_digest = parseDigest(
+    value.decision_receipt_digest!, `${path}.decision_receipt_digest`);
+  return Object.freeze({ provider_id,
+    model_family: family as Exclude<CanonicalModelFamilyIdV1, "unknown">,
+    evaluator_id, evaluator_revision, decision_receipt_digest });
 }
 
 const RECEIPT_KEYS = new Set(["schema_version", "draft_id",
   "draft_digest", "verdict", "verifier_score_0_to_100",
   "verifier_receipt", "verifier_model_family", "verified_at",
   "receipt_digest"]);
-const RECEIPT_REQUIRED = [...RECEIPT_KEYS];
+const RECEIPT_REQUIRED = ["schema_version", "draft_id",
+  "draft_digest", "verdict", "verifier_score_0_to_100",
+  "verifier_receipt", "verified_at", "receipt_digest"];
 
 export function validateShadowVerificationReceiptV1(input: unknown)
   : DreamingResultV1<AdmittedShadowReceiptV1> {
@@ -1169,12 +1188,18 @@ export function validateShadowVerificationReceiptV1(input: unknown)
     }
     const score = parseIntInRange(rec.verifier_score_0_to_100!,
       "receipt.verifier_score_0_to_100", 0, 100);
-    const verifier = parseFamily(rec.verifier_model_family!,
-      "receipt.verifier_model_family");
-    if (verifier === "unknown") {
-      refuseDreaming("DREAMING_INVALID_SCHEMA",
-        "receipt.verifier_model_family",
-        "verifier family unknown is refused", "unknown_verifier_family");
+    const verifier_receipt = parseVerifierReceipt(rec.verifier_receipt!,
+      "receipt.verifier_receipt");
+    const verifier = verifier_receipt.model_family;
+    if (Object.hasOwn(rec, "verifier_model_family")) {
+      const stated = parseFamily(rec.verifier_model_family!,
+        "receipt.verifier_model_family");
+      if (stated !== verifier) {
+        refuseDreaming("DREAMING_INVALID_SCHEMA",
+          "receipt.verifier_model_family",
+          "verifier family must match the verifier receipt",
+          "verdict_family_incoherent");
+      }
     }
     if (verdict === "pass" && score < 80) {
       refuseDreaming("DREAMING_INVALID_SCHEMA", "receipt.verdict",
@@ -1195,19 +1220,15 @@ export function validateShadowVerificationReceiptV1(input: unknown)
         "a forced-zero reject verdict requires score 0",
         "verdict_score_incoherent");
     }
-    const receiptFamily = parseVerifierReceipt(rec.verifier_receipt!,
-      "receipt.verifier_receipt");
-    if (receiptFamily !== verifier) {
-      refuseDreaming("DREAMING_INVALID_SCHEMA",
-        "receipt.verifier_receipt.model_family",
-        "verifier receipt family must match the verifier family",
-        "verdict_family_incoherent");
-    }
-    parseInstantMs(rec.verified_at!, "receipt.verified_at").iso;
-    parseDigest(rec.receipt_digest!, "receipt.receipt_digest");
+    const verified_at =
+      parseInstantMs(rec.verified_at!, "receipt.verified_at").iso;
+    const receipt_digest = parseDigest(rec.receipt_digest!,
+      "receipt.receipt_digest");
     return Object.freeze({ draft_id, draft_digest,
       verdict: verdict as ShadowVerifierVerdictKindV1,
       verifier_score_0_to_100: score, verifier_model_family: verifier,
+      verifier_receipt, verified_at: verified_at as Instant,
+      receipt_digest,
     }) as AdmittedShadowReceiptV1;
   });
 }

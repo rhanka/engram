@@ -867,7 +867,6 @@ describe("d26 shadow receipt contract", () => {
       verifier_receipt: { provider_id: "globex",
         model_family: "google", evaluator_id: "eval-a",
         evaluator_revision: "rev-1", decision_receipt_digest: digestB },
-      verifier_model_family: "google",
       verified_at: "2026-11-14T09:00:00.000Z",
       receipt_digest: digestB,
       ...overrides,
@@ -898,12 +897,33 @@ describe("d26 shadow receipt contract", () => {
     expect(res.ok).toBe(false);
   });
 
-  it("a full spec receipt is admitted", () => {
+  it("a verbatim spec receipt is admitted", () => {
     const res = validateShadowVerificationReceiptV1(receiptBase({}));
     expect(res.ok).toBe(true);
     if (res.ok === true) {
       expect(res.value.draft_id).toBe("draft-a");
       expect(res.value.verdict).toBe("pass");
+      expect(res.value.verifier_model_family).toBe("google");
+      expect(res.value.verifier_receipt.model_family).toBe("google");
+      expect(res.value.receipt_digest).toBe(digestB);
+    }
+  });
+
+  it("a matching top-level verifier family is admitted", () => {
+    const res = validateShadowVerificationReceiptV1(receiptBase({
+      verifier_model_family: "google",
+    }));
+    expect(res.ok).toBe(true);
+  });
+
+  it("a contradicting top-level verifier family is refused", () => {
+    const res = validateShadowVerificationReceiptV1(receiptBase({
+      verifier_model_family: "anthropic",
+    }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("receipt.verifier_model_family");
+      expect(res.refusal.reason).toBe("verdict_family_incoherent");
     }
   });
 
@@ -959,15 +979,17 @@ describe("d26 shadow receipt contract", () => {
     }
   });
 
-  it("a mismatched verifier receipt family is refused", () => {
+  it("an unknown nested verifier family is refused", () => {
     const res = validateShadowVerificationReceiptV1(receiptBase({
-      verifier_model_family: "anthropic",
+      verifier_receipt: { provider_id: "globex",
+        model_family: "unknown", evaluator_id: "eval-a",
+        evaluator_revision: "rev-1", decision_receipt_digest: digestB },
     }));
     expect(res.ok).toBe(false);
     if (res.ok === false) {
       expect(res.refusal.path).toBe(
         "receipt.verifier_receipt.model_family");
-      expect(res.refusal.reason).toBe("verdict_family_incoherent");
+      expect(res.refusal.reason).toBe("unknown_verifier_family");
     }
   });
 });
