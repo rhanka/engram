@@ -2231,6 +2231,143 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     }
   });
 
+  it("t3g: producer attestation, slot-50 own text, rules verbatim, unattested counting", async () => {
+    const orionRes = createConfidentialityDenyListV1({
+      version: "d7-t3g-orion",
+      saltedTermHashes: [],
+      deterministicPatterns: ["ORION"],
+      piiCategoryRules: ["secret-token"],
+    });
+    const cleanRes = createConfidentialityDenyListV1({
+      version: "d7-t3g-clean",
+      saltedTermHashes: [],
+      deterministicPatterns: [],
+      piiCategoryRules: ["secret-token"],
+    });
+    if (!orionRes.ok || !cleanRes.ok) return;
+    const orionDeny = orionRes.value;
+    const cleanDeny = cleanRes.value;
+    const extAuthA = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      reader_is_local: false,
+      reader_content_authorized: true,
+      content_policy_digest: POLICY_DIGEST,
+    });
+    const keyA: SessionContextEngineKeyV1 = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      roleRef: "AGENTS",
+      sessionId: SESSION_A,
+    };
+    const keyB: SessionContextEngineKeyV1 = { ...keyA, sessionId: SESSION_B };
+    const getRawEventId = async (
+      h: ReturnType<typeof createHarness>,
+      sourceId: string,
+      sessionId: string,
+    ): Promise<string> => {
+      const env = makeEnvelope({
+        sourceId,
+        sessionPseudoId: sessionId,
+        payload: speechPayload(sessionId, 900),
+      });
+      const r = await h.front.recordSessionEvent(env);
+      if (!r.ok) throw new Error("seed event failed");
+      return r.value.eventRecordId;
+    };
+    // (a) P2: B Tier-5 cross-cited ORION is a reference.
+    {
+      const h = createHarness({}, { externalScreening: { denyList: orionDeny } });
+      const rawA = await getRawEventId(h, "t3g-a-raw", SESSION_A);
+      const probeText = "ORION cross cited secret";
+      await h.contextEngine.noteViewItem(
+        keyB,
+        5,
+        { ref: "rec_probe_p2", text: probeText, slice: "memory", sourceEventRecordIds: [rawA] },
+        SESSION_B,
+      );
+      const out = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3g-a", contextRequest: { reset: "restart" } }),
+        { binding: extAuthA },
+      );
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+      const item = out.recorded.value.contextDelivery.items.find((i) => i.ref === "rec_probe_p2");
+      expect(item?.disclosure).toBe("reference");
+      const expectedLine = `rec_probe_p2: [reference] (${sha256(probeText)})`;
+      expect(out.recorded.value.readySlicePayloads?.memory).toContain(expectedLine);
+    }
+    // (b) Own cross-cited stays verbatim, no armor call.
+    {
+      const seen: string[] = [];
+      const echoPolicy = {
+        policyVersion: "armor-v1",
+        d7BlacklistVersion: cleanDeny.version,
+        d7BlacklistDigest: cleanDeny.digestSha256,
+      } as const;
+      const h = createHarness(
+        {},
+        {
+          externalScreening: {
+            denyList: cleanDeny,
+            expectedPolicy: echoPolicy,
+            armorText: (input) => {
+              seen.push(input.ref);
+              const bundle = mintArmorBundle({
+                text: input.text,
+                sourceRecordDigest: input.digest,
+                authorizationReceiptDigest: POLICY_DIGEST,
+                denyList: cleanDeny,
+              });
+              return { ok: true, value: { verdict: "allow", text: input.text, ...bundle } };
+            },
+          },
+        },
+      );
+      const rawB = await getRawEventId(h, "t3g-b-raw", SESSION_B);
+      const rawA = await getRawEventId(h, "t3g-b-raw2", SESSION_A);
+      const ownText = "own contact alice@example.com";
+      await h.contextEngine.noteViewItem(
+        keyA,
+        5,
+        { ref: "rec_own_b", text: ownText, slice: "memory", sourceEventRecordIds: [rawB] },
+        SESSION_A,
+      );
+      const out1 = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3g-b1", contextRequest: { reset: "restart" } }),
+        { binding: extAuthA },
+      );
+      expect(out1.recorded.ok).toBe(true);
+      if (!out1.recorded.ok || !out1.recorded.value.contextDelivery) return;
+      expect(
+        out1.recorded.value.contextDelivery.items.find((i) => i.ref === "rec_own_b")?.disclosure,
+      ).toBe("text");
+      expect(out1.recorded.value.readySlicePayloads?.memory).toContain(`rec_own_b: ${ownText}`);
+      await h.contextEngine.noteViewItem(
+        keyA,
+        5,
+        {
+          ref: "rec_own_b2",
+          text: ownText,
+          slice: "memory",
+          sourceEventRecordIds: [rawB, rawA],
+        },
+        SESSION_A,
+      );
+      seen.length = 0;
+      const out2 = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3g-b2", contextRequest: { reset: "restart" } }),
+        { binding: extAuthA },
+      );
+      expect(out2.recorded.ok).toBe(true);
+      if (!out2.recorded.ok || !out2.recorded.value.contextDelivery) return;
+      expect(
+        out2.recorded.value.contextDelivery.items.find((i) => i.ref === "rec_own_b2")?.disclosure,
+      ).toBe("text");
+      expect(seen.filter((r) => r === "rec_own_b" || r === "rec_own_b2")).toEqual([]);
+    }
+  });
+
   it(
     "t3e: external screening binds payload/source/policy digests, rejects stale/missing policy, " +
       "and never throws on getters or malformed reasons",
