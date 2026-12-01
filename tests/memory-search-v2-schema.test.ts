@@ -12,7 +12,19 @@ import {
 import {
   MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2,
   MEMORY_MCP_WIRE_PROFILE_ID_V2,
+  type SearchInputV2,
 } from "../src/mcp/memory/contracts.js";
+import {
+  createEngramMemoryProviderV1,
+  McpMemoryPreflightError,
+  type McpMemoryProviderOptions,
+} from "../src/mcp-memory/index.js";
+import {
+  validateMemoryHostProfileBindingsV1,
+  type MemoryHostProfileBindingsV1,
+} from "../src/mcp/memory/receipts.js";
+import { validBindings } from "./fixtures/memory-mcp-sol-rules.js";
+import type { SessionHistoryMatchV1 } from "../src/session-front-contracts.js";
 import {
   MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V1,
   MEMORY_MCP_WIRE_PROFILE_ID_V1,
@@ -362,4 +374,106 @@ describe("tests/memory-search-v2-schema.test.ts", () => {
     void _dropped;
     void _id;
   });
+
+  it("t4: session_context with page_cursor is INVALID_SCHEMA, no next_page_cursor is issued", () => {
+    const base = { query: "retry policy and backoff", purpose_ref: "memory.recall.contextual/v1" };
+    expect(validateSearchInputV2(base).ok).toBe(true);
+    for (const sessionContext of ["history", "keep", "drop"] as const) {
+      expect(validateSearchInputV2({ ...base, session_context: sessionContext }).ok).toBe(true);
+    }
+    expect(validateSearchInputV2({ ...base, session_context: "archive" }).ok).toBe(false);
+    const withCursor = { ...base, session_context: "history", page_cursor: "cursor:0001" };
+    const cursorRes = validateSearchInputV2(withCursor);
+    expect(cursorRes.ok).toBe(false);
+    if (!cursorRes.ok) {
+      expect(cursorRes.code).toBe("INVALID_SCHEMA");
+      expect(cursorRes.field).toBe("page_cursor");
+    }
+    const rankReceipt = {
+      request_digest: DIGEST,
+      authorization_receipt_digest: DIGEST,
+      profile: "offline_lexical_v1",
+      profile_version: "profile:sj5a",
+      profile_config_digest: DIGEST,
+      valid_as_of: 1,
+      system_as_of: "0",
+      snapshot_id: "snapshot:sj5a",
+      snapshot_digest: DIGEST,
+      candidate_count: 0,
+      candidate_ids_digest: DIGEST,
+      scoring_formula_ref: "scoring:sj5a",
+      ordered_ids_digest: DIGEST,
+      revalidation_receipt_digest: DIGEST,
+      projection_receipt_digests: [],
+      issued_at: "2026-11-29T12:00:00.000Z",
+      receipt_digest: DIGEST,
+    };
+    const cursorOnlyPage = {
+      records: [],
+      rank_receipt: rankReceipt,
+      response_digest: DIGEST,
+      next_page_cursor: "cursor:0001",
+    };
+    expect(validateSearchOutputV2(cursorOnlyPage).ok).toBe(true);
+    const cursorWirePage = { ...cursorOnlyPage, history_matches: [] };
+    const pageRes = validateSearchOutputV2(cursorWirePage);
+    expect(pageRes.ok).toBe(false);
+    if (!pageRes.ok) {
+      expect(pageRes.code).toBe("INVALID_SCHEMA");
+      expect(pageRes.field).toBe("output.value.next_page_cursor");
+    }
+  });
+
+  it("t7: binding the v2 profile set without a co-signature receipt throws preflight", () => {
+    const v2Bindings = {
+      ...MEMORY_FROZEN_PROFILE_BINDINGS_V1,
+      wireProfileId: MEMORY_MCP_WIRE_PROFILE_ID_V2,
+      toolSchemaProfileId: MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2,
+    };
+    expect(validateMemoryHostProfileBindingsV1(v2Bindings).ok).toBe(false);
+    expect(validateMemoryHostProfileBindingsV1(MEMORY_FROZEN_PROFILE_BINDINGS_V1).ok).toBe(true);
+    const options = {
+      readFacets: {},
+      writeFacets: {},
+      readHost: {},
+      writeHost: {},
+      policyId: "policy:sj5a",
+      hostBindings: { ...validBindings, profileBindings: v2Bindings },
+      plan: {},
+      sourceId: "mcp:engram-memory",
+      generation: "1",
+    };
+    let thrown: unknown;
+    try {
+      createEngramMemoryProviderV1(options as unknown as McpMemoryProviderOptions);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(McpMemoryPreflightError);
+    expect((thrown as McpMemoryPreflightError).code).toBe("MCP_MEMORY_PREFLIGHT_FAILED");
+  });
 });
+
+const badWireBinding: MemoryHostProfileBindingsV1 = {
+  ...MEMORY_FROZEN_PROFILE_BINDINGS_V1,
+  // @ts-expect-error the v2 wire id is not a v1 host binding
+  wireProfileId: "sentropic.engram.memory-wire/v2",
+};
+const badHistoryMatch: SessionHistoryMatchV1 = {
+  event_record_id: "ev_1",
+  // @ts-expect-error a bare digest is not a session digest
+  digest: "not-a-digest",
+  locator: "session-db:1",
+  lineStart: 0,
+  lineEnd: 0,
+  disclosure: "text",
+  text: "t",
+};
+const badSearchInput: SearchInputV2 = {
+  query: "q",
+  purpose_ref: "memory.recall.contextual/v1",
+  // @ts-expect-error session_context admits only history, keep and drop
+  session_context: "archive",
+};
+
+void [badWireBinding, badHistoryMatch, badSearchInput];
