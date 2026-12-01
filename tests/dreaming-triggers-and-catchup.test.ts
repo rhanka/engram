@@ -536,4 +536,48 @@ describe("dreaming triggers and catch-up", () => {
       expect(rr.value.scheduled_passes[0]!.is_catchup).toBe(true);
     }
   });
+
+  it("each input is read once and never throws past the entry", () => {
+    const valid = localInput();
+    const throwingProxy = new Proxy(valid as Record<string, unknown>, {
+      getOwnPropertyDescriptor() {
+        throw new Error("proxy boom");
+      },
+      ownKeys() {
+        throw new Error("proxy boom");
+      },
+      getPrototypeOf() {
+        throw new Error("proxy boom");
+      },
+    });
+    const r1 = evaluateDreamingTriggersV1(throwingProxy, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(r1.ok).toBe(false);
+    const withGetter = {
+      ...(valid as Record<string, unknown>),
+      tenant_id: undefined,
+    };
+    Object.defineProperty(withGetter, "tenant_id", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        throw new Error("getter boom");
+      },
+    });
+    const r2 = evaluateDreamingTriggersV1(withGetter, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(r2.ok).toBe(false);
+    const { proxy, revoke } = Proxy.revocable(valid, {});
+    revoke();
+    const r3 = evaluateDreamingTriggersV1(proxy, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(r3.ok).toBe(false);
+    const badClock = {
+      now() {
+        throw new Error("clock boom");
+      },
+    };
+    const r4 = evaluateDreamingTriggersV1(valid, badClock);
+    expect(r4.ok).toBe(false);
+    if (r4.ok === false) {
+      expect(r4.refusal.code).toBe("DREAMING_INVALID_CLOCK");
+    }
+  });
 });
