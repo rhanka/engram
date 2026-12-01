@@ -246,3 +246,76 @@ export function computeDreamingScheduleJitterMsV1(
     return Object.freeze({ jitter_ms });
   });
 }
+
+const COMMIT_ROOT_KEYS = new Set([
+  "plane",
+  "acquired_storage_fencing_epoch",
+  "live_storage_fencing_epoch",
+  "acquired_scheduler_fencing_epoch",
+  "live_scheduler_fencing_epoch",
+  "targets",
+  "candidates",
+]);
+const COMMIT_ROOT_REQUIRED = [
+  "plane",
+  "acquired_storage_fencing_epoch",
+  "live_storage_fencing_epoch",
+  "targets",
+  "candidates",
+];
+const COMMIT_TARGET_KEYS = new Set(["record_id", "operation", "track_controlled"]);
+const COMMIT_TARGET_REQUIRED = [...COMMIT_TARGET_KEYS];
+const COMMIT_CAND_KEYS = new Set(["candidate_id", "citations"]);
+const COMMIT_CAND_REQUIRED = [...COMMIT_CAND_KEYS];
+const COMMIT_CIT_KEYS = new Set(["source_record_id", "live_status", "deny_list_matched"]);
+const COMMIT_CIT_REQUIRED = [...COMMIT_CIT_KEYS];
+
+function parseCommitOperation(value: PlainDreamingValue, path: string): string {
+  if (value !== "mutate" && value !== "supersede" && value !== "propose_separate") {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path, `${path} must be a commit operation`);
+  }
+  return value;
+}
+
+function parseLiveStatus(value: PlainDreamingValue, path: string): string {
+  if (
+    value !== "active" &&
+    value !== "tombstoned" &&
+    value !== "withdrawn" &&
+    value !== "rejected"
+  ) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path, `${path} must be a live status`);
+  }
+  return value;
+}
+
+function checkCommitTargets(rec: ReadDreamingRecord): void {
+  const rawTargets = rec.targets!;
+  if (!Array.isArray(rawTargets)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", "commit.targets", "must be a list");
+  }
+  const targets = rawTargets as readonly PlainDreamingValue[];
+  for (let i = 0; i < targets.length; i += 1) {
+    const item = targets[i]!;
+    if (!isPlainDreamingRecord(item)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", `commit.targets[${i}]`, "must be a record");
+    }
+    assertClosedKeys(item, `commit.targets[${i}]`, COMMIT_TARGET_KEYS, COMMIT_TARGET_REQUIRED);
+    const op = parseCommitOperation(item.operation!, `commit.targets[${i}].operation`);
+    const controlled = item.track_controlled!;
+    if (typeof controlled !== "boolean") {
+      refuseDreaming(
+        "DREAMING_INVALID_SCHEMA",
+        `commit.targets[${i}].track_controlled`,
+        "must be boolean",
+      );
+    }
+    if (controlled === true && (op === "mutate" || op === "supersede")) {
+      refuseDreaming(
+        "TRACK_CONTROLLED_IMMUTABLE",
+        `commit.targets[${i}].operation`,
+        "track-controlled records admit propose_separate only",
+      );
+    }
+  }
+}
