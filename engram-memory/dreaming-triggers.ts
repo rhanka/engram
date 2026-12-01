@@ -554,3 +554,124 @@ function parseActivity(
   const parsed = parseInstantMs(rawLast, `${path}.last_interactive_activity_at`);
   return { current, turns, bytes, closed, closedToday, lastMs: parsed.ms, hasLast: true };
 }
+
+function parseWatermarkRow(
+  value: PlainDreamingValue,
+  path: string,
+): { readonly det: string; readonly syn: string; readonly win: string | undefined } {
+  if (!isPlainDreamingRecord(value)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path, `${path} must be a record`);
+  }
+  const allowed = new Set([
+    "trigger",
+    "last_completed_window_id",
+    "deterministic_through_cursor",
+    "model_synthesis_through_cursor",
+    "last_pass_at",
+  ]);
+  const required = ["trigger", "deterministic_through_cursor", "model_synthesis_through_cursor"];
+  assertClosedKeys(value, path, allowed, required);
+  const det = parseCursorBigInt(
+    value.deterministic_through_cursor!,
+    `${path}.deterministic_through_cursor`,
+  ).cursor;
+  const syn = parseCursorBigInt(
+    value.model_synthesis_through_cursor!,
+    `${path}.model_synthesis_through_cursor`,
+  ).cursor;
+  const winRaw = Object.hasOwn(value, "last_completed_window_id")
+    ? value.last_completed_window_id!
+    : undefined;
+  const win = winRaw === undefined
+    ? undefined
+    : parseNonBlankId(winRaw, `${path}.last_completed_window_id`);
+  return { det, syn, win };
+}
+
+function parseSaturationEvent(
+  value: PlainDreamingValue,
+  path: string,
+): {
+  readonly session: string;
+  readonly recorded: boolean;
+  readonly sweep: boolean;
+  readonly ratio: number;
+  readonly ordinal: number;
+  readonly cursor: string;
+  readonly turns: number;
+  readonly bytes: number;
+  readonly lastOrd: number | undefined;
+} {
+  if (!isPlainDreamingRecord(value)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path, `${path} must be a record`);
+  }
+  const allowed = new Set([
+    "session_id",
+    "event_recorded",
+    "extraction_sweep_scheduled",
+    "observed_token_ratio",
+    "through_ordinal",
+    "event_cursor",
+    "turns_since_last_saturation",
+    "bytes_since_last_saturation",
+    "last_saturation_ordinal",
+  ]);
+  const required = [
+    "session_id",
+    "event_recorded",
+    "extraction_sweep_scheduled",
+    "observed_token_ratio",
+    "through_ordinal",
+    "event_cursor",
+    "turns_since_last_saturation",
+    "bytes_since_last_saturation",
+  ];
+  assertClosedKeys(value, path, allowed, required);
+  const session = parseNonBlankId(value.session_id!, `${path}.session_id`);
+  const recorded = value.event_recorded!;
+  const sweep = value.extraction_sweep_scheduled!;
+  if (typeof recorded !== "boolean" || typeof sweep !== "boolean") {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.event_recorded`, "must be booleans");
+  }
+  const ratioRaw = value.observed_token_ratio!;
+  if (typeof ratioRaw !== "number" || !Number.isFinite(ratioRaw)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.observed_token_ratio`, "must be number");
+  }
+  const ordinal = parseIntInRange(value.through_ordinal!, `${path}.through_ordinal`, 0, 9007199254740991);
+  const cursor = parseCursorBigInt(value.event_cursor!, `${path}.event_cursor`).cursor;
+  const turns = parseIntInRange(
+    value.turns_since_last_saturation!,
+    `${path}.turns_since_last_saturation`,
+    0,
+    1000000000,
+  );
+  const bytes = parseIntInRange(
+    value.bytes_since_last_saturation!,
+    `${path}.bytes_since_last_saturation`,
+    0,
+    1000000000,
+  );
+  const lastRaw = Object.hasOwn(value, "last_saturation_ordinal")
+    ? value.last_saturation_ordinal!
+    : undefined;
+  if (lastRaw === null) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.last_saturation_ordinal`, "must be int");
+  }
+  if (typeof lastRaw === "string" && lastRaw === "unknown") {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.last_saturation_ordinal`, "must be int");
+  }
+  const lastOrd = lastRaw === undefined
+    ? undefined
+    : parseIntInRange(lastRaw, `${path}.last_saturation_ordinal`, 0, 9007199254740991);
+  return {
+    session,
+    recorded: recorded as boolean,
+    sweep: sweep as boolean,
+    ratio: ratioRaw as number,
+    ordinal,
+    cursor,
+    turns,
+    bytes,
+    lastOrd,
+  };
+}
