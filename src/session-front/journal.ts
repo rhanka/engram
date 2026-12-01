@@ -234,3 +234,81 @@ function checkEnvelopeBindingAgreement(
   }
   return undefined;
 }
+
+function formatDeliveryLine(item: SessionContextItemRefV1, text: string): string {
+  if (item.change === "withdrawn") return `${item.ref}: [withdrawn] (${item.digest})`;
+  if (item.disclosure === "reference") return `${item.ref}: [reference] (${item.digest})`;
+  return `${item.ref}: ${text}`;
+}
+
+function extractSliceTexts(
+  items: readonly SessionContextItemRefV1[],
+  payload: string | undefined,
+): readonly string[] | undefined {
+  if (items.length === 0) return [];
+  if (typeof payload !== "string") return undefined;
+  const out: string[] = [];
+  let pos = 0;
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index]!;
+    if (item.change === "withdrawn" || item.disclosure === "reference") {
+      const literal = formatDeliveryLine(item, "");
+      if (!payload.startsWith(literal, pos)) return undefined;
+      pos += literal.length;
+      if (index + 1 < items.length) {
+        if (payload[pos] !== "\n") return undefined;
+        pos += 1;
+      }
+      out.push("");
+      continue;
+    }
+    const prefix = `${item.ref}: `;
+    if (!payload.startsWith(prefix, pos)) return undefined;
+    const start = pos + prefix.length;
+    if (index === items.length - 1) {
+      out.push(payload.slice(start));
+      pos = payload.length;
+      continue;
+    }
+    const nextItem = items[index + 1]!;
+    const sep = `\n${nextItem.ref}: `;
+    const matches: number[] = [];
+    for (let idx = payload.indexOf(sep, start); idx !== -1; idx = payload.indexOf(sep, idx + 1)) {
+      matches.push(idx);
+    }
+    if (matches.length === 0) return undefined;
+    const chosen =
+      matches.length === 1
+        ? matches[0]!
+        : (matches.find((idx) => sha256Text(payload.slice(start, idx)) === item.digest) ??
+            matches[0]!);
+    out.push(payload.slice(start, chosen));
+    pos = chosen + 1;
+  }
+  return pos === payload.length ? out : undefined;
+}
+
+async function resolveBaselineTextRefs(
+  engine: SessionContextEngineV1 | undefined,
+  scope: { readonly tenantId: string; readonly workspaceId: string },
+  eventRecordId: string,
+): Promise<ReadonlySet<string>> {
+  if (engine === undefined) return new Set<string>();
+  const baseline = await engine.recomputeDelivery({ scope, eventRecordId });
+  if (!baseline.ok) return new Set<string>();
+  const ownRefs = new Set<string>();
+  for (const item of baseline.value.contextDelivery.items) {
+    if (item.change === "added" && item.disclosure === "text") {
+      ownRefs.add(item.ref);
+    }
+  }
+  return ownRefs;
+}
+
+interface ExpandedScreenedItem {
+  readonly slice: SessionContextSliceV1;
+  readonly local: number;
+  readonly globalIndex: number;
+  readonly item: SessionContextItemRefV1;
+  readonly newLineBytes: number;
+}
