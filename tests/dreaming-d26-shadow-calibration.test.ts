@@ -767,6 +767,80 @@ describe("d26 input safety", () => {
     expect(unk.ok).toBe(true);
   });
 
+  it("every entry refuses hostile inputs without throwing", () => {
+    const digest = "sha256:00000000000000000000000000000000" +
+      "00000000000000000000000000000000";
+    const clock = clockAt("2026-11-14T09:00:00.000Z");
+    const cases: Array<[string,
+      (input: unknown) => { readonly ok: boolean },
+      Record<string, unknown>]> = [
+      ["pairing", verifyShadowVerifierPairingV1, {
+        drafter_model_family: "anthropic",
+        verifier_model_family: "google",
+        available_families: ["anthropic", "google"],
+      }],
+      ["wilson", computeWilsonLcb95V1, { confirmed: 24, resolved: 24 }],
+      ["prospective", isProspectiveConfirmationCountedV1, {
+        confirmation_kind: "error_fix",
+        error_observed_on_cited_path: true,
+        fix_concordance_verified: true,
+        citation_overlap_verified: false,
+        verifier_score_0_to_100: 85,
+      }],
+      ["blind", buildShadowVerifierInputV1, { statement: "lesson-a",
+        target_domain: "engram-permanent-lesson",
+        citation_digests: [digest] }],
+      ["draft", validateShadowLessonDraftV1, { schema_version: 1,
+        draft_id: "draft-a", target_domain: "engram-permanent-lesson",
+        verification_status: "pending_verification", statement: "lesson-a",
+        drafter_model_family: "anthropic" }],
+      ["receipt", validateShadowVerificationReceiptV1, {
+        schema_version: 1, draft_id: "draft-a", verdict: "pass",
+        verifier_score_0_to_100: 90, verifier_model_family: "google" }],
+      ["gate", (input) => evaluateShadowCalibrationGateV1(input, clock),
+        gateBase() as Record<string, unknown>],
+    ];
+    const elig = evaluateShadowCalibrationGateV1(gateBase(), clock);
+    expect(elig.ok).toBe(true);
+    if (elig.ok !== true) throw new Error("gate fixture must admit");
+    cases.push(["emission", isShadowEmissionAllowedV1, {
+      gate: elig.value as unknown as Record<string, unknown>,
+      candidate_kind: "non_shadow",
+    }]);
+    for (const [name, call, valid] of cases) {
+      const throwing = new Proxy(valid, {
+        getOwnPropertyDescriptor() { throw new Error("boom"); },
+        ownKeys() { throw new Error("boom"); },
+        getPrototypeOf() { throw new Error("boom"); },
+      });
+      expect(call(throwing).ok, `${name} throwing proxy`).toBe(false);
+      const withGetter = { ...valid };
+      Object.defineProperty(withGetter, Object.keys(valid)[0]!, {
+        enumerable: true, configurable: true,
+        get() { throw new Error("getter boom"); },
+      });
+      expect(call(withGetter).ok, `${name} throwing getter`).toBe(false);
+      const { proxy, revoke } = Proxy.revocable(valid, {});
+      revoke();
+      expect(call(proxy).ok, `${name} revoked proxy`).toBe(false);
+    }
+  });
+
+  it("hostile clocks refuse cleanly", () => {
+    expect(evaluateShadowCalibrationGateV1(gateBase(), null).ok).toBe(
+      false);
+    const throwingGetter = {
+      get now(): () => string { throw new Error("clock boom"); },
+    };
+    expect(evaluateShadowCalibrationGateV1(gateBase(),
+      throwingGetter).ok).toBe(false);
+    const { proxy, revoke } = Proxy.revocable(
+      { now: () => "2026-11-14T09:00:00.000Z" }, {});
+    revoke();
+    expect(evaluateShadowCalibrationGateV1(gateBase(), proxy).ok).toBe(
+      false);
+  });
+
   it("symmetric cross-field guards hold on both counts", () => {
     expectRefusal(evaluateShadowCalibrationGateV1(gateBase({
       n_confirmed: 31, n_refuted: 0,
