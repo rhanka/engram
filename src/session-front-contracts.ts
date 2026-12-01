@@ -959,3 +959,19 @@ export interface EngramSessionJournalPortV1 {
     host: SessionJournalHostFactsV1,
   ): Promise<SessionJournalOutcomeV1>;
 }
+
+export {
+  createEngramSessionJournalPort,
+  type EngramSessionJournalOptionsV1,
+} from "./session-front/journal.js";
+export {
+  decideSessionDisclosure,
+  type SessionDisclosureDecisionV1,
+  type SessionDisclosureInputV1,
+  type SessionDisclosureReaderClassV1,
+  type SessionDisclosureReaderKindV1,
+  type SessionDisclosureTransportV1,
+  type SessionExternalScreeningConfigV1,
+  type SessionPiiArmorCallbackV1,
+  type SessionPiiArmorResultV1,
+} from "./session-context/disclosure.js";

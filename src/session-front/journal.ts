@@ -549,3 +549,61 @@ async function executeNoteSessionEvent(
 }
 
 /** Creates the one journal wrapper around the frozen Spec 1 ingest front (SJ-2c). */
+export function createEngramSessionJournalPort(
+  options: EngramSessionJournalOptionsV1,
+): EngramSessionJournalPortV1 {
+  const config = admitJournalConfig(options);
+  if (!config.ok) {
+    const refusedIngest: EngramSessionIngestFrontPort = Object.freeze({
+      version: 1 as const,
+      recordSessionEvent: async () => config,
+      recordExtraction: async () => config,
+    });
+    return Object.freeze({
+      version: 1 as const,
+      ingest: refusedIngest,
+      noteSessionEvent: async () => ({ recorded: config }),
+    });
+  }
+  return Object.freeze({
+    version: 1 as const,
+    ingest: config.value.ingest,
+    async noteSessionEvent(
+      envelope: RawSessionEventEnvelope,
+      host: SessionJournalHostFactsV1,
+    ): Promise<SessionJournalOutcomeV1> {
+      const admittedHost = admitHostFacts(host);
+      if (!admittedHost.ok) return { recorded: admittedHost };
+      const admittedEnvelope = validateRawSessionEventEnvelope(envelope);
+      if (!admittedEnvelope.ok) return { recorded: admittedEnvelope };
+      return executeNoteSessionEvent(
+        config.value,
+        admittedEnvelope.value as AdmittedEnvelope,
+        admittedHost.value,
+      );
+    },
+  });
+}
+
+function journalBrandsAreRequired(
+  rawOptions: EngramSessionJournalOptionsV1,
+  rawEnvelope: RawSessionEventEnvelope,
+  rawHost: SessionJournalHostFactsV1,
+  rawBinding: SessionContextBindingV1,
+  admittedConfig: AdmittedJournalConfig,
+  admittedEnvelope: AdmittedEnvelope,
+  admittedHost: AdmittedHostFacts,
+  admittedBinding: AdmittedSessionBinding,
+): void {
+  // @ts-expect-error raw options must cross admitJournalConfig first
+  void executeNoteSessionEvent(rawOptions, admittedEnvelope, admittedHost);
+  // @ts-expect-error raw envelope must cross validateRawSessionEventEnvelope first
+  void executeNoteSessionEvent(admittedConfig, rawEnvelope, admittedHost);
+  // @ts-expect-error raw host facts must cross admitHostFacts first
+  void executeNoteSessionEvent(admittedConfig, admittedEnvelope, rawHost);
+  // @ts-expect-error raw binding must cross admitSessionBinding first
+  checkEnvelopeBindingAgreement(admittedEnvelope, rawBinding);
+  // @ts-expect-error raw envelope must not reach checkEnvelopeBindingAgreement
+  checkEnvelopeBindingAgreement(rawEnvelope, admittedBinding);
+}
+void journalBrandsAreRequired;
