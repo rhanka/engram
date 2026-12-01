@@ -477,3 +477,94 @@ const badSearchInput: SearchInputV2 = {
 };
 
 void [badWireBinding, badHistoryMatch, badSearchInput];
+
+interface ProxyStats {
+  ownKeys: number;
+  gets: number;
+}
+
+function makeSingleReadProxy<T>(
+  value: T,
+  stats: Map<string, ProxyStats> = new Map(),
+  path = "$",
+): { readonly proxy: T; readonly stats: ReadonlyMap<string, ProxyStats> } {
+  if (value === null || typeof value !== "object") return { proxy: value, stats };
+  if (Array.isArray(value)) {
+    const items = value.map((item, index) => makeSingleReadProxy(item, stats, `${path}[${index}]`).proxy);
+    return { proxy: items as unknown as T, stats };
+  }
+  const entry: ProxyStats = { ownKeys: 0, gets: 0 };
+  stats.set(path, entry);
+  const clone: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    clone[key] = makeSingleReadProxy(item, stats, `${path}.${key}`).proxy;
+  }
+  const proxy = new Proxy(clone, {
+    ownKeys(target) {
+      entry.ownKeys += 1;
+      if (entry.ownKeys > 1) throw new Error(`ownKeys read twice at ${path}`);
+      return Reflect.ownKeys(target);
+    },
+    get(target, prop, receiver) {
+      entry.gets += 1;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  return { proxy: proxy as T, stats };
+}
+
+describe("tests/memory-search-v2-schema-robustness.test.ts", () => {
+  it("robustness: single-read proxies pass, hostile and revoked inputs never throw", () => {
+    const input = {
+      query: "retry policy and backoff",
+      purpose_ref: "memory.recall.contextual/v1",
+      limit: 10,
+      capability_policy: { minimum_channels: "lexical", network: "forbid" },
+      session_context: "keep",
+    };
+    const { proxy, stats } = makeSingleReadProxy(input);
+    expect(validateSearchInputV2(proxy).ok).toBe(true);
+    expect(stats.get("$")?.ownKeys).toBe(1);
+    expect(stats.get("$.capability_policy")?.ownKeys).toBe(1);
+    expect((stats.get("$")?.gets ?? 0) + (stats.get("$.capability_policy")?.gets ?? 0)).toBe(7);
+    const hostile = new Proxy({}, { ownKeys() { throw new Error("hostile"); } });
+    expect(validateSearchInputV2(hostile).ok).toBe(false);
+    const getterInput = {
+      purpose_ref: "memory.recall.contextual/v1",
+      get query(): string { throw new Error("getter"); },
+    };
+    expect(validateSearchInputV2(getterInput).ok).toBe(false);
+    const { proxy: doomed, revoke } = Proxy.revocable({ query: "q", purpose_ref: "p" }, {});
+    revoke();
+    expect(validateSearchInputV2(doomed).ok).toBe(false);
+    const keepJournal = {
+      op: "keep",
+      by: "agent",
+      sourceEventRecordIds: ["ev_0001"],
+      basedOnVersion: 3,
+      match: { kind: "text", text: "retry policy and backoff" },
+    };
+    const keepWire = {
+      op: "keep",
+      by: "agent",
+      source_event_record_ids: ["ev_0001"],
+      based_on_version: 3,
+      match: { kind: "text", text: "retry policy and backoff" },
+    };
+    const { proxy: codecProxy, stats: codecStats } = makeSingleReadProxy(keepJournal);
+    expect(toSessionContextWire(codecProxy)).toEqual(keepWire);
+    expect(codecStats.get("$")?.ownKeys).toBe(1);
+    expect(codecStats.get("$.match")?.ownKeys).toBe(1);
+    const { proxy: doomedCodec, revoke: revokeCodec } = Proxy.revocable<Record<string, unknown>>(
+      { op: "keep" },
+      {},
+    );
+    revokeCodec();
+    expect(() => toSessionContextWire(doomedCodec)).toThrow(
+      "Session-context input is not convertible JSON",
+    );
+    expect(() => fromSessionContextWire(doomedCodec)).toThrow(
+      "Session-context wire input is not convertible JSON",
+    );
+  });
+});
