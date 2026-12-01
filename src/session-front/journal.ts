@@ -924,18 +924,22 @@ async function executeNoteSessionEvent(
     if (facts.eventRecordId !== recorded.value.eventRecordId) return { recorded };
     if (facts.sessionPseudoId !== envelope.sessionPseudoId) return { recorded };
     const engine = config.contextEngine ?? facts.contextEngine;
-    if (
-      engine === undefined ||
-      typeof (engine as { recomputeDelivery?: unknown }).recomputeDelivery !== "function" ||
-      typeof (engine as { getQuery?: unknown }).getQuery !== "function"
-    ) {
-      return { recorded };
-    }
+    if (engine === null || typeof engine !== "object") return { recorded };
+    const recomputeProp = readDataPropertyOnChain(engine, "recomputeDelivery");
+    const getQueryProp = readDataPropertyOnChain(engine, "getQuery");
+    if (!recomputeProp.found || typeof recomputeProp.value !== "function") return { recorded };
+    if (!getQueryProp.found || typeof getQueryProp.value !== "function") return { recorded };
+    const recomputeFn = recomputeProp.value;
+    const getQueryFn = getQueryProp.value;
+    const recomputeDelivery: SessionContextEngineV1["recomputeDelivery"] = (input) =>
+      Reflect.apply(recomputeFn, engine, [input]);
+    const getQuery: SessionContextEngineV1["getQuery"] = (queryId, version) =>
+      Reflect.apply(getQueryFn, engine, [queryId, version]);
     if (envelope.contextRequest === undefined && plan.screenExternal) {
       return { recorded };
     }
     if (!plan.screenExternal) {
-      const renderedLocal = await engine.recomputeDelivery({
+      const renderedLocal = await recomputeDelivery({
         scope: { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId },
         eventRecordId: facts.eventRecordId,
         reader: plan.reader,
@@ -962,7 +966,7 @@ async function executeNoteSessionEvent(
     const scope = { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId };
     let renderedR;
     try {
-      renderedR = await engine.recomputeDelivery({
+      renderedR = await recomputeDelivery({
         scope,
         eventRecordId: facts.eventRecordId,
       });
@@ -973,7 +977,7 @@ async function executeNoteSessionEvent(
     if (renderedR.value.contextDelivery === undefined) return { recorded };
     let renderedA;
     try {
-      renderedA = await engine.recomputeDelivery({
+      renderedA = await recomputeDelivery({
         scope,
         eventRecordId: facts.eventRecordId,
         reader: { isLocal: false, contentAuthorized: true },
@@ -1003,7 +1007,7 @@ async function executeNoteSessionEvent(
       const aDigest = seenA.get(rItem.ref);
       if (aDigest !== undefined && aDigest !== rItem.digest) return { recorded };
     }
-    const query = engine.getQuery(aDel.watermark.queryId, aDel.watermark.queryVersion);
+    const query = getQuery(aDel.watermark.queryId, aDel.watermark.queryVersion);
     if (query === undefined) return { recorded };
     const rRefs = new Set(rDel.items.map((i) => i.ref));
     for (const item of aDel.items) {
@@ -1049,17 +1053,7 @@ async function executeNoteSessionEvent(
     if (screened === undefined) return { recorded };
     return { recorded: { ok: true, value: screened } };
   } catch {
-    return {
-      recorded: {
-        ok: false,
-        error: {
-          operation: "capture",
-          code: "STORE_UNAVAILABLE",
-          message: "Session journal could not complete the write.",
-          retryable: true,
-        },
-      },
-    };
+    return { recorded };
   }
 }
 
