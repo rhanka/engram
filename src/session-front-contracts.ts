@@ -886,8 +886,8 @@ export function validateSessionExtractionProposalBatch(input: unknown): Result<S
 }
 
 // ── Block A (SJ-1a): selector, Track scope reference, query, watermark,
-// request, item reference, delivery, policy. One definition per symbol;
-// amendments, the wire codec and history matches belong to later lots.
+// request, item reference, delivery, policy. One definition per symbol.
+// SJ-5a adds the history match and the wire form below; the codec follows.
 export type SessionContextSelectorMatchV1 = { readonly kind: "text"; readonly text: string } | { readonly kind: "ref"; readonly ref: string } | { readonly kind: "withheld"; readonly textDigest: Sha256Digest };
 export interface SessionContextSelectorV1 { readonly selectorId: string; readonly match: SessionContextSelectorMatchV1; readonly by: "agent" | "shadow"; readonly authorModelRef?: string; readonly sourceEventRecordIds: readonly string[]; }
 export interface SessionTrackScopeRefV1 { readonly repoKey: string; readonly workspace: string; readonly aggregateId: string; readonly role: string; readonly aggregateKind: string; readonly baselineCommit?: string; readonly decisionGateId?: string; readonly decisionGateDigest?: Sha256Digest; }
@@ -929,6 +929,29 @@ export interface SessionExtractionBatchFieldsV1 {
 export interface SessionExtractionReceiptFieldsV1 {
   readonly contextAmendmentVerdicts?: readonly SessionContextGateVerdictV1[];
 }
+
+// ── Block A (SJ-5a): history match and wire form. One definition per symbol.
+export interface SessionHistoryMatchV1 {
+  readonly eventRecordId: string;
+  readonly digest: Sha256Digest;
+  readonly locator: string;
+  readonly lineStart: number;
+  readonly lineEnd: number;
+  readonly disclosure: "text" | "reference";
+  readonly text?: string;
+}
+
+/** Wire key: camelCase to snake_case, one underscore per uppercase letter. */
+export type SnakeKey<S extends string> = S extends `${infer H}${infer T}`
+  ? `${H extends Lowercase<H> ? H : `_${Lowercase<H>}`}${SnakeKey<T>}`
+  : S;
+
+/** Wire form of T: every property name in snake_case, at every depth. */
+export type SessionContextWire<T> = T extends readonly (infer U)[]
+  ? readonly SessionContextWire<U>[]
+  : T extends object
+    ? { readonly [K in keyof T as SnakeKey<K & string>]: SessionContextWire<T[K]> }
+    : T;
 
 // ── Block B (SJ-2c): read-only delivery type, host facts, outcome, journal wrapper.
 /** D18: what a session without a memory identity receives. Never recorded. */
