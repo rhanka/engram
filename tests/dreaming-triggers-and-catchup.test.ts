@@ -361,4 +361,68 @@ describe("dreaming triggers and catch-up", () => {
       expect(r3.value.scheduled_passes).toEqual([]);
     }
   });
+
+  it("the remote triggers fail closed without a valid barrier receipt", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const base = {
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["weekly"],
+    };
+    const absent = freeze({ ...base });
+    expectRefusal(
+      evaluateDreamingTriggersV1(absent, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "MISSING_GRAPH_SYNC_BARRIER",
+      "trigger.sync_barrier",
+    );
+    const withNull = freeze({ ...base, sync_barrier: null });
+    expectRefusal(
+      evaluateDreamingTriggersV1(withNull, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "MISSING_GRAPH_SYNC_BARRIER",
+      "trigger.sync_barrier",
+    );
+    const withUndef = { ...base, sync_barrier: undefined };
+    expectRefusal(
+      evaluateDreamingTriggersV1(withUndef, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.sync_barrier",
+    );
+    const withUnknown = freeze({ ...base, sync_barrier: "unknown" });
+    expectRefusal(
+      evaluateDreamingTriggersV1(withUnknown, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "MISSING_GRAPH_SYNC_BARRIER",
+      "trigger.sync_barrier",
+    );
+    const tampered = makeBarrier() as Record<string, unknown>;
+    const badDigest = freeze({
+      ...base,
+      sync_barrier: {
+        ...tampered,
+        barrier_digest:
+          "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      },
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(badDigest, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "MISSING_GRAPH_SYNC_BARRIER",
+      "trigger.sync_barrier",
+    );
+  });
 });
