@@ -418,6 +418,82 @@ async function lookupDecisionProducers(
   }
 }
 
+async function applyExternalDeliveryScreening(input: ScreenedPackInput): Promise<RawSessionEventReceipt | undefined> {
+  const { recorded, renderedA, renderedR, query, envelopeSessionPseudoId, binding, screening, facts } = input;
+  const { decisionSessions } = input;
+  const delivery = renderedA.contextDelivery;
+  const rDelivery = renderedR.contextDelivery;
+  if (delivery.items.length === 0) {
+    const { readySlicePayloads: _prevPayloads, ...restReceipt } = recorded;
+    const { overflow: _prevOverflow, ...restDelivery } = delivery;
+    return {
+      ...restReceipt,
+      readySlices: [],
+      contextDelivery: {
+        ...restDelivery,
+        byteLength: 0,
+        items: [],
+      } as SessionContextDeliveryV1,
+    };
+  }
+  const bySlice = new Map<SessionContextSliceV1, number[]>();
+  for (let index = 0; index < delivery.items.length; index += 1) {
+    const item = delivery.items[index]!;
+    const bucket = bySlice.get(item.slice) ?? [];
+    bucket.push(index);
+    bySlice.set(item.slice, bucket);
+  }
+  const rByRef = new Map<string, SessionContextItemRefV1>();
+  for (const rItem of rDelivery.items) {
+    if (!rByRef.has(rItem.ref)) rByRef.set(rItem.ref, rItem);
+  }
+  const tier1Set = new Set<string>(query.pinnedEventRecordIds);
+  const updatedItems: SessionContextItemRefV1[] = [];
+  const readySlices: SessionContextSliceV1[] = [];
+  const sliceLines = new Map<SessionContextSliceV1, string[]>();
+  const rawTexts = new Map<string, string>();
+  const expanded: ExpandedScreenedItem[] = [];
+  const effectiveMaxTokens = resolveViewMaxTokens(facts.viewMaxTokens, facts.maxTokensOverride);
+  const ceilingBytes = effectiveMaxTokens * DEFAULT_BYTES_PER_TOKEN;
+  const countTokens = facts.countTokens;
+  const tokensForText = (text: string): number =>
+    countTokens === undefined ? Math.ceil(Buffer.byteLength(text, "utf8") / 3) : countTokens(text);
+  let genuineDecN = 0;
+  let genuineOmN = 0;
+  let seenDecPointer = false;
+  let seenOmPointer = false;
+  let unattestedDec = 0;
+  let unattestedOm = 0;
+  const isGenuinePointer = (
+    item: SessionContextItemRefV1,
+    body: string,
+    kind: "decisions" | "omitted",
+    n: number,
+  ): boolean => {
+    if (item.slice !== "memory") return false;
+    if (item.change !== "added") return false;
+    if (item.disclosure !== "text") return false;
+    if ((item.authoredBy ?? "code") !== "code") return false;
+    if (item.authorModelRef !== undefined) return false;
+    if ((item.sourceEventRecordIds?.length ?? 0) !== 0) return false;
+    const canonical =
+      kind === "decisions" ? canonicalDecisionPointerText(n) : canonicalOmittedPointerText(n);
+    if (body !== canonical) return false;
+    if (item.digest !== sha256Text(body)) return false;
+    if (kind === "decisions" ? seenDecPointer : seenOmPointer) return false;
+    const rItem = rByRef.get(item.ref);
+    if (rItem !== undefined && rItem.disclosure === "reference") return false;
+    return true;
+  };
+
+  for (const slice of SESSION_CONTEXT_SLICE_ORDER) {
+    const indices = bySlice.get(slice);
+    if (indices === undefined || indices.length === 0) continue;
+    void indices;
+  }
+  return undefined;
+}
+
 function parsePointerCount(ref: string, prefix: string): number {
   if (!ref.startsWith(prefix)) return 0;
   const n = Number(ref.slice(prefix.length));
