@@ -470,7 +470,10 @@ describe("dreaming triggers and catch-up", () => {
       expect(nightly.length).toBe(1);
       expect(nightly[0]!.is_catchup).toBe(true);
       expect(nightly[0]!.coalesced_window_ids.length).toBe(3);
-      expect(lr.value.superseded_windows.length).toBeGreaterThan(0);
+      expect(lr.value.superseded_windows).toEqual([
+        { trigger: "mid-day", window_id: "local-midday:2026-11-13", reason: "superseded_by_nightly" },
+        { trigger: "mid-day", window_id: "local-midday:2026-11-14", reason: "superseded_by_nightly" },
+      ]);
     }
     const localEmpty = freeze({
       plane: "embedded-local",
@@ -722,7 +725,33 @@ describe("dreaming triggers and catch-up", () => {
     expect(k1).toEqual(k2);
     expect(k1.ok).toBe(true);
     if (k1.ok === true) {
-      expect(k1.value.startsWith("idem:dream:v1:")).toBe(true);
+      expect(k1.value).toBe("idem:dream:v1:3b1910f3265d323c1a496131e5f85963cea2b89e2c4a52173e0eaf1e1258c316");
+    }
+    const artifactBody = freeze({
+      pass_idempotency_key: "idem:dream:v1:3b1910f3265d323c1a496131e5f85963cea2b89e2c4a52173e0eaf1e1258c316",
+      artifact_kind: "recall-boost",
+      canonical_subject_key: "c0",
+      sorted_citation_digests: [
+        "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      ],
+    });
+    const a1 = computeDreamingArtifactIdempotencyKeyV1(artifactBody);
+    expect(a1.ok).toBe(true);
+    if (a1.ok === true) {
+      expect(a1.value).toBe("idem:dream-item:v1:9b2b1f3296cba2a9056a775ab52e0856d623190eb39310674261d6c444e3d38a");
+    }
+    const extinctionBody = freeze({
+      target_domain: "d",
+      canonical_subject_key: "c0",
+      sorted_citation_digests: [
+        "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      ],
+      track_template_version: "v1",
+    });
+    const e1 = computeDreamingRefusalExtinctionDigestV1(extinctionBody);
+    expect(e1.ok).toBe(true);
+    if (e1.ok === true) {
+      expect(e1.value).toBe("sha256:3f6915b430ba6cc70363287f4f5d44d6bf3ce47852774e083804ad6c90c4be85");
     }
     const badFrom = freeze({ ...passBody, from_journal_cursor: "130", through_journal_cursor: "120" });
     expectRefusal(
@@ -743,6 +772,7 @@ describe("dreaming triggers and catch-up", () => {
     const j2 = computeDreamingScheduleJitterMsV1(jitterIn);
     expect(j1).toEqual(j2);
     expect(j1.ok).toBe(true);
+    if (j1.ok === true) expect(j1.value.jitter_ms).toBe(175980);
     const trackBad = freeze({
       plane: "embedded-local",
       acquired_storage_fencing_epoch: 7,
@@ -966,7 +996,7 @@ describe("dreaming triggers and catch-up", () => {
     }
   });
 
-  it("mid-day burst reads last_pass_at and never compares against the epoch", () => {
+  it("mid-day burst is independent of the hit; absent last_pass_at never bursts (S3:269-270)", () => {
     const policy = makePolicy({
       local_iana_timezone: "UTC",
       local_nightly_hour: 2,
@@ -975,7 +1005,7 @@ describe("dreaming triggers and catch-up", () => {
     });
     const baseActivity = {
       current_journal_cursor: "200",
-      noted_turns_since_cursor: 24,
+      noted_turns_since_cursor: 0,
       noted_turn_text_bytes_since_cursor: 0,
       closed_sessions_since_cursor: 0,
       closed_sessions_today: 3,
@@ -1040,6 +1070,42 @@ describe("dreaming triggers and catch-up", () => {
     expect(rOld.ok).toBe(true);
     if (rOld.ok === true) {
       const burst = rOld.value.scheduled_passes.filter((p) => p.trigger === "mid-day");
+      expect(burst.length).toBe(1);
+      expect(burst[0]!.trigger_reason).toBe("inter_session_burst");
+    }
+    const inWindowBurst = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: baseActivity,
+      watermarks: {
+        nightly: { ...nightlyWin, last_pass_at: "2026-11-14T08:00:00.000Z" },
+        midday: { ...middayWin, last_pass_at: "2026-11-14T08:00:00.000Z" },
+      },
+    });
+    const rInWindow = evaluateDreamingTriggersV1(inWindowBurst, clockAt("2026-11-14T13:00:00.000Z"));
+    expect(rInWindow.ok).toBe(true);
+    if (rInWindow.ok === true) {
+      const burst = rInWindow.value.scheduled_passes.filter((p) => p.trigger === "mid-day");
+      expect(burst.length).toBe(1);
+      expect(burst[0]!.trigger_reason).toBe("inter_session_burst");
+    }
+    const exact = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: baseActivity,
+      watermarks: {
+        nightly: { ...nightlyWin, last_pass_at: "2026-11-14T05:00:00.000Z" },
+        midday: { ...middayWin, last_pass_at: "2026-11-14T05:00:00.000Z" },
+      },
+    });
+    const rExact = evaluateDreamingTriggersV1(exact, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(rExact.ok).toBe(true);
+    if (rExact.ok === true) {
+      const burst = rExact.value.scheduled_passes.filter((p) => p.trigger === "mid-day");
       expect(burst.length).toBe(1);
       expect(burst[0]!.trigger_reason).toBe("inter_session_burst");
     }
@@ -1176,6 +1242,60 @@ describe("dreaming triggers and catch-up", () => {
       "DREAMING_INVALID_SCHEMA",
       "trigger.watermarks.nightly.trigger",
     );
+  });
+
+  it("remote weekly emits spec jitter, offset, not-before and barrier digest", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const barrier = makeBarrier({
+      tenant_id: "tenant-a",
+      synced_workspace_ids: ["workspace-a"],
+      high_water_cursors: [
+        {
+          workspace_id: "workspace-a",
+          through_cursor: "200",
+          kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          synced_at: "2026-11-14T09:00:00.000Z",
+        },
+      ],
+    });
+    const jitterIn = freeze({
+      tenant_id: "tenant-a",
+      workspace_scope_key: "workspace-a",
+      trigger: "weekly",
+      max_schedule_jitter_ms: 3600000,
+    });
+    const j = computeDreamingScheduleJitterMsV1(jitterIn);
+    expect(j.ok).toBe(true);
+    if (j.ok === true) expect(j.value.jitter_ms).toBe(175980);
+    const input = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["weekly"],
+      sync_barrier: barrier,
+      watermarks: {
+        weekly: {
+          trigger: "weekly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "iso-week:2026-W40",
+        },
+      },
+    });
+    const res = evaluateDreamingTriggersV1(input, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.scheduled_passes.length).toBe(1);
+      const pass = res.value.scheduled_passes[0]!;
+      expect(pass.schedule_offset_ms).toBe(175980);
+      expect(pass.not_before_at).toBe("2026-11-09T03:02:55.980Z");
+      expect(pass.barrier_digest).toBe((barrier as { readonly barrier_digest: string }).barrier_digest);
+      expect(pass.canonical_window_id.endsWith(":rev0")).toBe(true);
+      expect(pass.idempotency_key).toBe(
+        "idem:dream:v1:02761d40824507b4f3af9f36c77ec95fae460276711de647b820153e9eef3183",
+      );
+    }
   });
 
   it("invalid last_pass_at is refused instead of silently ignored", () => {
