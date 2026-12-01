@@ -1,6 +1,7 @@
 import {
   validateRawSessionEventEnvelope,
   validateSessionExtractionProposalBatch,
+  type EngramSessionIngestFrontPort,
   type ExtractedCandidateItem,
   type RawSessionEventEnvelope,
   type RawSessionEventReceipt,
@@ -8,7 +9,11 @@ import {
   type SessionExtractionProposalBatch,
   type SessionExtractionReceipt,
 } from "../session-front-contracts.js";
-import type { SessionContextEngineKeyV1, SessionContextEngineV1 } from "../session-context/engine.js";
+import type {
+  SessionContextEngineKeyV1,
+  SessionContextEngineV1,
+  SessionContextReaderV1,
+} from "../session-context/engine.js";
 import {
   createSessionFrontEngineV1,
   type SessionFrontCandidateV1,
@@ -163,11 +168,13 @@ async function checkJournalEnabled(
   options: EngramSessionIngestFrontOptionsV1,
   scope: SessionFrontScopeV1,
   hasRequest: boolean,
-): Promise<Result<never> | undefined> {
+): Promise<Result<{ readonly viewMaxTokens?: number }>> {
   const unavailable = (): Result<never> =>
     fail("CAPABILITY_UNAVAILABLE", "Session journal is not enabled for this workspace.");
   if (options.journalPolicy === undefined) {
-    return options.contextEngine !== undefined || hasRequest ? unavailable() : undefined;
+    return options.contextEngine !== undefined || hasRequest
+      ? unavailable()
+      : { ok: true, value: {} };
   }
   try {
     const policy =
@@ -181,7 +188,10 @@ async function checkJournalEnabled(
       policy.journalEnabled === true &&
       (!hasRequest || options.contextEngine !== undefined)
     ) {
-      return undefined;
+      const vmt = policy.viewMaxTokens;
+      const viewMaxTokens =
+        typeof vmt === "number" && Number.isSafeInteger(vmt) && vmt >= 1 ? vmt : undefined;
+      return { ok: true, value: viewMaxTokens === undefined ? {} : { viewMaxTokens } };
     }
     return unavailable();
   } catch {
@@ -189,31 +199,59 @@ async function checkJournalEnabled(
   }
 }
 
+export interface IngestRecordWithReaderResultV1 {
+  readonly result: Result<RawSessionEventReceipt>;
+  readonly viewMaxTokens?: number;
+}
+
+export interface IngestInternalHandleV1 {
+  readonly originalRecordSessionEvent: EngramSessionIngestFrontPort["recordSessionEvent"];
+  readonly contextEngine?: SessionContextEngineV1;
+  readonly recordWithReader: (
+    envelope: RawSessionEventEnvelope,
+    reader?: SessionContextReaderV1,
+  ) => Promise<IngestRecordWithReaderResultV1>;
+}
+
+const INGEST_HANDLES = new WeakMap<EngramSessionIngestFrontPort, IngestInternalHandleV1>();
+
+export function getIngestInternalHandle(
+  port: EngramSessionIngestFrontPort,
+): IngestInternalHandleV1 | undefined {
+  return INGEST_HANDLES.get(port);
+}
+
 /**
  * Product adapter implementing `EngramSessionIngestFrontPort` over the neutral
  * L0 engine. The store travels through the injected port; this module keeps no
  * native, database, or model-SDK import.
  */
-export function createEngramSessionIngestFront(options: EngramSessionIngestFrontOptionsV1) {
+export function createEngramSessionIngestFront(
+  options: EngramSessionIngestFrontOptionsV1,
+): EngramSessionIngestFrontPort {
   const engine = createSessionFrontEngineV1(options.store);
-  return {
-    async recordSessionEvent(envelope: RawSessionEventEnvelope): Promise<Result<RawSessionEventReceipt>> {
+  const internal = {
+    async recordWithReader(
+      envelope: RawSessionEventEnvelope,
+      reader?: SessionContextReaderV1,
+    ): Promise<IngestRecordWithReaderResultV1> {
       try {
         const valid = validateRawSessionEventEnvelope(envelope);
-        if (!valid.ok) return valid;
+        if (!valid.ok) return { result: valid };
         const late = checkDeadline(valid.value.deadlineAt, options.clock);
-        if (late) return late;
+        if (late) return { result: late };
         const identity = await checkIdentity(options.authorize, valid.value);
-        if (identity) return identity;
+        if (identity) return { result: identity };
         const body = valid.value;
-        const disabled = await checkJournalEnabled(
+        const policyCheck = await checkJournalEnabled(
           options,
           { tenantId: body.tenantId, workspaceId: body.workspaceId },
           body.contextRequest !== undefined,
         );
-        if (disabled) return disabled;
+        if (!policyCheck.ok) return { result: policyCheck };
+        const viewMaxTokens = policyCheck.value.viewMaxTokens;
         const slices = await resolveDelivery(options.getReadySlices);
-        if (!slices.ok) return slices;
+        if (!slices.ok) return { result: slices };
         const key = options.contextEngine ? envelopeKey(body) : undefined;
         const preparedQuery =
           body.contextRequest !== undefined && options.contextEngine && key
@@ -250,7 +288,7 @@ export function createEngramSessionIngestFront(options: EngramSessionIngestFront
             : body.payload.kind === "context_saturation",
         };
         const recorded = await engine.recordEvent(input, slices.value.delivery, contextQuery);
-        if (!recorded.ok) return recorded;
+        if (!recorded.ok) return { result: recorded };
         const receipt = recorded.value;
         if (options.contextEngine && key) {
           await options.contextEngine.noteSessionEvent(key);
@@ -260,9 +298,10 @@ export function createEngramSessionIngestFront(options: EngramSessionIngestFront
             ? await options.contextEngine.recomputeDelivery({
                 scope: input.scope,
                 eventRecordId: receipt.eventRecordId,
+                ...(reader === undefined ? {} : { reader }),
               })
             : undefined;
-        if (delivered && !delivered.ok) return delivered;
+        if (delivered && !delivered.ok) return { result: delivered };
         const readySlices = delivered
           ? delivered.value.readySlices
           : options.contextEngine
@@ -274,28 +313,37 @@ export function createEngramSessionIngestFront(options: EngramSessionIngestFront
             ? undefined
             : slices.value.readySlicePayloads;
         return {
-          ok: true,
-          value: {
-            status: receipt.status,
-            eventRecordId: receipt.eventRecordId,
-            recordDigest: receipt.recordDigest,
-            cursor: receipt.cursor,
-            extractionDisposition: receipt.extractionDisposition,
-            syncState: slices.value.delivery.syncState,
-            ...(slices.value.delivery.syncState === "queued-degraded" && {
-              degradedBanner: slices.value.delivery.degradedBanner,
-            }),
-            readySlices: [...readySlices],
-            ...(readySlicePayloads && { readySlicePayloads: { ...readySlicePayloads } }),
-            ...(delivered && { contextDelivery: delivered.value.contextDelivery }),
-            h2aProactiveRoleAnalysisQueued: receipt.roleAnalysisQueued,
-            extractionSweepScheduled: receipt.extractionSweepScheduled,
-            transactionReceiptDigest: receipt.transactionReceiptDigest,
+          ...(viewMaxTokens === undefined ? {} : { viewMaxTokens }),
+          result: {
+            ok: true,
+            value: {
+              status: receipt.status,
+              eventRecordId: receipt.eventRecordId,
+              recordDigest: receipt.recordDigest,
+              cursor: receipt.cursor,
+              extractionDisposition: receipt.extractionDisposition,
+              syncState: slices.value.delivery.syncState,
+              ...(slices.value.delivery.syncState === "queued-degraded" && {
+                degradedBanner: slices.value.delivery.degradedBanner,
+              }),
+              readySlices: [...readySlices],
+              ...(readySlicePayloads && { readySlicePayloads: { ...readySlicePayloads } }),
+              ...(delivered && { contextDelivery: delivered.value.contextDelivery }),
+              h2aProactiveRoleAnalysisQueued: receipt.roleAnalysisQueued,
+              extractionSweepScheduled: receipt.extractionSweepScheduled,
+              transactionReceiptDigest: receipt.transactionReceiptDigest,
+            },
           },
         };
       } catch {
-        return fail("STORE_UNAVAILABLE", "Session front could not complete the write.", true);
+        return { result: fail("STORE_UNAVAILABLE", "Session front could not complete the write.", true) };
       }
+    },
+  };
+  const port: EngramSessionIngestFrontPort = {
+    version: 1 as const,
+    async recordSessionEvent(envelope: RawSessionEventEnvelope): Promise<Result<RawSessionEventReceipt>> {
+      return (await internal.recordWithReader(envelope, undefined)).result;
     },
 
     async recordExtraction(batch: SessionExtractionProposalBatch): Promise<Result<SessionExtractionReceipt>> {
@@ -307,8 +355,12 @@ export function createEngramSessionIngestFront(options: EngramSessionIngestFront
         const identity = await checkIdentity(options.authorize, valid.value);
         if (identity) return identity;
         const body = valid.value;
-        const disabled = await checkJournalEnabled(options, { tenantId: body.tenantId, workspaceId: body.workspaceId }, false);
-        if (disabled) return disabled;
+        const policyCheck = await checkJournalEnabled(
+          options,
+          { tenantId: body.tenantId, workspaceId: body.workspaceId },
+          false,
+        );
+        if (!policyCheck.ok) return policyCheck;
         const input: SessionFrontExtractionInputV1<SessionFrontCandidateV1> = {
           scope: { tenantId: body.tenantId, workspaceId: body.workspaceId },
           idempotencyKey: body.idempotencyKey,
@@ -375,4 +427,10 @@ export function createEngramSessionIngestFront(options: EngramSessionIngestFront
       }
     },
   };
+  INGEST_HANDLES.set(port, {
+    originalRecordSessionEvent: port.recordSessionEvent,
+    ...(options.contextEngine === undefined ? {} : { contextEngine: options.contextEngine }),
+    recordWithReader: internal.recordWithReader,
+  });
+  return port;
 }
