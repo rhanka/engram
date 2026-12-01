@@ -243,4 +243,111 @@ describe("tests/session-proactive-role-signal.test.ts", () => {
     expect(replay.pendingProactiveRoleProposalId).toBe(undefined);
   });
 
+  it("reads each public input once and never throws past the entry", async () => {
+    const { front } = createHarness({ getPendingProactiveRoleProposalId: () => ID_A });
+    const valid = makeEnvelope({ sourceId: "sj16e-once-valid" });
+    const throwingProxy = new Proxy(valid as unknown as Record<string, unknown>, {
+      getOwnPropertyDescriptor() {
+        throw new Error("proxy boom");
+      },
+      ownKeys() {
+        throw new Error("proxy boom");
+      },
+      getPrototypeOf() {
+        throw new Error("proxy boom");
+      },
+    });
+    const refused = await front.recordSessionEvent(throwingProxy as unknown as typeof valid);
+    expect(refused.ok).toBe(false);
+    let getterHits = 0;
+    const withGetter = { ...(valid as unknown as Record<string, unknown>) };
+    Object.defineProperty(withGetter, "tenantId", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterHits += 1;
+        throw new Error("getter boom");
+      },
+    });
+    const refusedGetter = await front.recordSessionEvent(withGetter as unknown as typeof valid);
+    expect(refusedGetter.ok).toBe(false);
+    expect(getterHits).toBe(0);
+    const { proxy, revoke } = Proxy.revocable(valid, {});
+    revoke();
+    const refusedRevoked = await front.recordSessionEvent(proxy);
+    expect(refusedRevoked.ok).toBe(false);
+  });
+
+  it("fails closed on hostile signal ports without losing the record", async () => {
+    let getterHits = 0;
+    const hostileOptions = {};
+    Object.defineProperty(hostileOptions, "getPendingProactiveRoleProposalId", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterHits += 1;
+        throw new Error("getter boom");
+      },
+    });
+    const { front: getterFront } = createHarness(hostileOptions);
+    const getterReceipt = successful(
+      await getterFront.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-hostile-getter" })),
+    );
+    expect("pendingProactiveRoleProposalId" in getterReceipt).toBe(false);
+    expect(getterHits).toBe(0);
+    const { proxy: revokedPort, revoke } = Proxy.revocable(() => ID_A, {});
+    revoke();
+    const { front: revokedFront } = createHarness({
+      getPendingProactiveRoleProposalId: revokedPort as unknown as () => string,
+    });
+    const revokedReceipt = successful(
+      await revokedFront.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-hostile-revoked" })),
+    );
+    expect("pendingProactiveRoleProposalId" in revokedReceipt).toBe(false);
+    const { front: throwingFront } = createHarness({
+      getPendingProactiveRoleProposalId: () => {
+        throw new Error("port boom");
+      },
+    });
+    const throwingReceipt = successful(
+      await throwingFront.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-hostile-throw" })),
+    );
+    expect("pendingProactiveRoleProposalId" in throwingReceipt).toBe(false);
+  });
+
+  it("keeps a closed envelope schema and stable refusal codes", async () => {
+    const { front } = createHarness({ getPendingProactiveRoleProposalId: () => ID_A });
+    const withExtra = {
+      ...makeEnvelope({ sourceId: "sj16e-closed-extra" }),
+      pendingProactiveRoleProposalId: ID_A,
+    };
+    expect(await front.recordSessionEvent(withExtra)).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_SCHEMA" },
+    });
+    const { front: badAuth } = createHarness({
+      authorize: async () => ({ ok: true, value: { hasMemoryIdentity: false } }),
+      getPendingProactiveRoleProposalId: () => ID_A,
+    });
+    expect(await badAuth.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-closed-auth" }))).toMatchObject({
+      ok: false,
+      error: { code: "UNAUTHORIZED" },
+    });
+    const okReceipt = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-closed-ok" })));
+    const allowedKeys = new Set([
+      "status",
+      "eventRecordId",
+      "recordDigest",
+      "cursor",
+      "extractionDisposition",
+      "syncState",
+      "readySlices",
+      "h2aProactiveRoleAnalysisQueued",
+      "extractionSweepScheduled",
+      "transactionReceiptDigest",
+      "pendingProactiveRoleProposalId",
+    ]);
+    for (const key of Object.keys(okReceipt)) expect(allowedKeys.has(key)).toBe(true);
+  });
+
 });
