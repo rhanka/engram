@@ -1,6 +1,4 @@
-import { createHash } from "node:crypto";
-import { canonicalizeJcs } from "./canonical-json.js";
-import type { ClockPort, Cursor, Digest, IdempotencyKey, Instant } from "./contracts/index.js";
+import type { Digest, IdempotencyKey, Instant } from "./contracts/index.js";
 
 export const WORKSPACE_DREAMING_TRIGGER_KINDS_V1 = [
   "nightly", "mid-day", "context-saturation", "weekly", "monthly",
@@ -172,4 +170,81 @@ function chargeRead(state: ReadState, cost: number): void {
 
 function forbidProto(path: string): never {
   refuseDreaming("DREAMING_FORBIDDEN_PROTO_KEY", `${path}.__proto__`, "__proto__ is forbidden");
+}
+
+function readArrayOnce(raw: readonly unknown[], path: string, state: ReadState): PlainDreamingValue {
+  if (Reflect.getPrototypeOf(raw) !== Array.prototype) badSchema(path, `${path} must be a plain array`);
+  const keys = Reflect.ownKeys(raw);
+  if (keys.includes("__proto__")) forbidProto(path);
+  if (keys.some((key) => typeof key !== "string")) badSchema(path, `${path} forbids symbol keys`);
+  const count = keys.length - 1;
+  const lenDesc = Reflect.getOwnPropertyDescriptor(raw, "length");
+  if (!lenDesc || lenDesc.value !== count || keys[count] !== "length") {
+    badSchema(path, `${path} must be a dense array`);
+  }
+  chargeRead(state, count * 8);
+  const out: PlainDreamingValue[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const desc = keys[i] === String(i) ? Reflect.getOwnPropertyDescriptor(raw, String(i)) : undefined;
+    if (!desc || !("value" in desc) || desc.enumerable !== true) {
+      badSchema(`${path}[${i}]`, "must be enumerable data element");
+    }
+    out.push(readPlainOnce(desc.value, `${path}[${i}]`, state));
+  }
+  return Object.freeze(out);
+}
+
+function readObjectOnce(raw: object, path: string, state: ReadState): PlainDreamingValue {
+  const proto = Reflect.getPrototypeOf(raw);
+  if (proto !== Object.prototype && proto !== null) badSchema(path, `${path} must be a plain object`);
+  const names: string[] = [];
+  for (const key of Reflect.ownKeys(raw)) {
+    if (typeof key !== "string") badSchema(path, `${path} forbids symbol keys`);
+    names.push(key);
+  }
+  chargeRead(state, names.length * 8);
+  const out = Object.create(null) as Record<string, PlainDreamingValue>;
+  for (const rawKey of names.sort()) {
+    if (rawKey.length > MAX_TEXT_CHARS) badSchema(path, `${path} key exceeds max length`);
+    if (!isWellFormedUnicode(rawKey)) badSchema(path, `${path} key must be well-formed Unicode`);
+    const key = rawKey.normalize("NFC");
+    if (rawKey === "__proto__" || key === "__proto__") forbidProto(path);
+    if (Object.hasOwn(out, key)) badSchema(`${path}.${key}`, `${path} has duplicate NFC key`);
+    chargeRead(state, rawKey.length);
+    const desc = Reflect.getOwnPropertyDescriptor(raw, rawKey);
+    if (!desc || !("value" in desc) || desc.enumerable !== true) {
+      badSchema(`${path}.${key}`, "must be enumerable data property");
+    }
+    out[key] = readPlainOnce(desc.value, `${path}.${key}`, state);
+  }
+  return Object.freeze(out);
+}
+
+export function readPlainOnce(
+  raw: unknown,
+  path: string,
+  state: ReadState = { root: path, size: 0, inside: new Set() },
+): PlainDreamingValue {
+  chargeRead(state, 8);
+  if (raw === null || typeof raw === "boolean") return raw;
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw) || Object.is(raw, -0)) badSchema(path, `${path} must be finite`);
+    if (Number.isInteger(raw) && !Number.isSafeInteger(raw)) badSchema(path, `${path} exceeds safe int`);
+    return raw;
+  }
+  if (typeof raw === "string") {
+    if (raw.length > MAX_TEXT_CHARS) badSchema(path, `${path} exceeds max text length`);
+    if (!isWellFormedUnicode(raw)) badSchema(path, `${path} must be well-formed Unicode`);
+    chargeRead(state, raw.length);
+    return raw.normalize("NFC");
+  }
+  if (typeof raw !== "object") badSchema(path, `${path} must be valid JSON data`);
+  if (state.inside.has(raw)) badSchema(path, `${path} must not contain cycles`);
+  if (state.inside.size >= MAX_DEPTH) badSchema(path, `${path} exceeds nesting depth`);
+  state.inside.add(raw);
+  try {
+    return Array.isArray(raw) ? readArrayOnce(raw, path, state) : readObjectOnce(raw, path, state);
+  } finally {
+    state.inside.delete(raw);
+  }
 }
