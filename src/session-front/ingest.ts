@@ -1,4 +1,5 @@
 import {
+  isValidProactiveRoleProposalId,
   validateRawSessionEventEnvelope,
   validateSessionExtractionProposalBatch,
   type EngramSessionIngestFrontPort,
@@ -32,6 +33,11 @@ export interface SessionFrontReadySlicesV1 {
   readonly degradedBanner?: string;
 }
 
+export interface ProactiveRoleProposalSignalScopeV1 {
+  readonly tenantId: string;
+  readonly workspaceId: string;
+}
+
 export interface EngramSessionIngestFrontOptionsV1 {
   readonly store: SessionFrontStoreV1;
   readonly authorize: (input: {
@@ -48,6 +54,9 @@ export interface EngramSessionIngestFrontOptionsV1 {
   readonly contextEngine?: SessionContextEngineV1;
   readonly maxTokensOverride?: number;
   readonly countTokens?: (text: string) => number;
+  readonly getPendingProactiveRoleProposalId?: (
+    scope: ProactiveRoleProposalSignalScopeV1,
+  ) => string | undefined | Promise<string | undefined>;
 }
 
 const KNOWN_SLICES = ["track", "git", "architecture", "rules", "memory"] as const;
@@ -55,6 +64,41 @@ type KnownSlice = (typeof KNOWN_SLICES)[number];
 
 function isKnownSlice(value: unknown): value is KnownSlice {
   return typeof value === "string" && (KNOWN_SLICES as readonly string[]).includes(value);
+}
+
+function signalKey(tenantId: string, workspaceId: string, proposalId: string): string {
+  return JSON.stringify([tenantId, workspaceId, proposalId]);
+}
+
+function readSignalPort(
+  options: EngramSessionIngestFrontOptionsV1,
+): EngramSessionIngestFrontOptionsV1["getPendingProactiveRoleProposalId"] | undefined {
+  const desc = Reflect.getOwnPropertyDescriptor(options, "getPendingProactiveRoleProposalId");
+  if (desc === undefined) return undefined;
+  if (!("value" in desc)) return undefined;
+  const port = (desc as { readonly value: unknown }).value;
+  if (port === undefined) return undefined;
+  if (typeof port !== "function") return undefined;
+  return port as NonNullable<EngramSessionIngestFrontOptionsV1["getPendingProactiveRoleProposalId"]>;
+}
+
+async function resolvePendingSignal(
+  options: EngramSessionIngestFrontOptionsV1,
+  tenantId: string,
+  workspaceId: string,
+  signaled: ReadonlySet<string>,
+): Promise<string | undefined> {
+  try {
+    const port = readSignalPort(options);
+    if (port === undefined) return undefined;
+    const scope = Object.freeze({ tenantId, workspaceId });
+    const answered = await port(scope);
+    if (!isValidProactiveRoleProposalId(answered)) return undefined;
+    if (signaled.has(signalKey(tenantId, workspaceId, answered))) return undefined;
+    return answered;
+  } catch {
+    return undefined;
+  }
 }
 
 function fail(code: MemoryErrorV1["code"], message: string, retryable = false): Result<never> {
@@ -236,6 +280,7 @@ export function createEngramSessionIngestFront(
   options: EngramSessionIngestFrontOptionsV1,
 ): EngramSessionIngestFrontPort {
   const engine = createSessionFrontEngineV1(options.store);
+  const signaled = new Set<string>();
   const fillFactsSlot = (
     body: RawSessionEventEnvelope,
     eventRecordId: string,
@@ -332,6 +377,8 @@ export function createEngramSessionIngestFront(
             : undefined;
         if (delivered && !delivered.ok) return delivered;
         fillFactsSlot(body, receipt.eventRecordId, viewMaxTokens);
+        const pending = await resolvePendingSignal(options, body.tenantId, body.workspaceId, signaled);
+        if (pending !== undefined) signaled.add(signalKey(body.tenantId, body.workspaceId, pending));
         const readySlices = delivered
           ? delivered.value.readySlices
           : options.contextEngine
@@ -357,6 +404,7 @@ export function createEngramSessionIngestFront(
             readySlices: [...readySlices],
             ...(readySlicePayloads && { readySlicePayloads: { ...readySlicePayloads } }),
             ...(delivered && { contextDelivery: delivered.value.contextDelivery }),
+            ...(pending !== undefined ? { pendingProactiveRoleProposalId: pending } : {}),
             h2aProactiveRoleAnalysisQueued: receipt.roleAnalysisQueued,
             extractionSweepScheduled: receipt.extractionSweepScheduled,
             transactionReceiptDigest: receipt.transactionReceiptDigest,
