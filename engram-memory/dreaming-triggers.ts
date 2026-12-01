@@ -1710,3 +1710,27 @@ export function evaluateDreamingTriggersV1(
     });
   });
 }
+
+/** Compile-time proof that trigger helpers require branded inputs. Never called. */
+function triggerBrandsAreRequired(
+  rawRec: PlainDreamingRecord,
+  rawPolicy: import("./dreaming-contracts.js").DreamingPassSchedulePolicyV1,
+  rawBarrier: import("./dreaming-contracts.js").GraphSyncBarrierReceiptV1,
+  rawInstant: { readonly iso: string; readonly ms: number },
+): void {
+  // @ts-expect-error unbranded record cannot enter local evaluation
+  const r: ReadDreamingRecord = rawRec;
+  void r;
+  // @ts-expect-error unbranded record cannot enter barrier gate
+  requireBarrier(rawRec, "weekly");
+  // @ts-expect-error schedule policy brand cannot be forged for local evaluation
+  const p: AdmittedSchedulePolicyV1 = rawPolicy;
+  void p;
+  // @ts-expect-error sync barrier brand cannot be forged for remote evaluation
+  const b: AdmittedSyncBarrierV1 = rawBarrier;
+  void b;
+  // @ts-expect-error clock brand cannot be forged
+  const t: AdmittedClockInstantV1 = rawInstant;
+  void t;
+  void triggerBrandsAreRequired;
+}
