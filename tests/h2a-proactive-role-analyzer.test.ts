@@ -540,6 +540,9 @@ describe("proactive role schema vectors: event scalars and mandate", () => {
     expectRefusal(refusedEvent({ ruleScope: scope({ overlayPaths: [".h2a/policies/x.json"] }) }),
       "PROACTIVE_ROLE_INVALID_SCHEMA", "event.ruleScope.overlayPaths[0]",
       "stay under .h2a/overlays/ without escape");
+    expectRefusal(refusedEvent({ ruleScope: scope({ overlayPaths: [".h2a/overlays/../policies/x.json"] }) }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "event.ruleScope.overlayPaths[0]",
+      "stay under .h2a/overlays/ without escape"); // Kills mutant: prefix check alone
     const harness = (templateId: string) => ({
       ...(baseEvent().ruleScope as Record<string, unknown>),
       harnessTemplate: {
