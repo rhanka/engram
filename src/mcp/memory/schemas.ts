@@ -849,7 +849,129 @@ const SESSION_ONTOLOGY_WIRE_V2_SCHEMA = {
   },
 } as const;
 
-// SJ-5a: query, verdict and amendment wire schemas follow in the next commit.
+export const SESSION_CONTEXT_QUERY_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'schema_version', 'query_id', 'version', 'digest', 'tenant_id', 'workspace_id',
+    'derived_worktree_id', 'track_scope', 'ontologies', 'pinned_event_record_ids',
+    'selectors',
+  ],
+  properties: {
+    schema_version: { const: 'engram.session-context-query/v1' },
+    query_id: OPAQUE_REF_SCHEMA,
+    version: { type: 'integer', minimum: 1 },
+    digest: DIGEST_SCHEMA,
+    tenant_id: OPAQUE_REF_SCHEMA,
+    workspace_id: OPAQUE_REF_SCHEMA,
+    derived_worktree_id: OPAQUE_REF_SCHEMA,
+    role_ref: OPAQUE_REF_SCHEMA,
+    mandate_digest: DIGEST_SCHEMA,
+    objective_loop_id: OPAQUE_REF_SCHEMA,
+    track_scope: { type: 'array', items: SESSION_TRACK_SCOPE_WIRE_V2_SCHEMA },
+    ontologies: { type: 'array', items: SESSION_ONTOLOGY_WIRE_V2_SCHEMA },
+    pinned_event_record_ids: { type: 'array', items: OPAQUE_REF_SCHEMA },
+    selectors: { type: 'array', items: SESSION_SELECTOR_WIRE_V2_SCHEMA },
+  },
+} as const;
+
+export const SESSION_CONTEXT_VERDICT_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['selector_id', 'verdict'],
+  properties: {
+    selector_id: { type: 'string', pattern: '^scs_[0-9a-f]{64}$' },
+    verdict: { enum: ['accepted', 'no_change', 'refused'] },
+    reason: { type: 'string', minLength: 1, maxLength: 1024 },
+  },
+} as const;
+
+const SESSION_AMENDMENT_KEEP_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['op', 'by', 'source_event_record_ids', 'based_on_version', 'match'],
+  properties: {
+    op: { const: 'keep' },
+    by: { enum: ['agent', 'shadow'] },
+    author_model_ref: OPAQUE_REF_SCHEMA,
+    source_event_record_ids: { type: 'array', maxItems: 256, items: OPAQUE_REF_SCHEMA },
+    based_on_version: { type: 'integer', minimum: 0 },
+    match: {
+      oneOf: [SESSION_MATCH_TEXT_WIRE_V2_SCHEMA, SESSION_MATCH_REF_WIRE_V2_SCHEMA],
+    },
+  },
+} as const;
+
+const SESSION_AMENDMENT_DROP_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['op', 'by', 'source_event_record_ids', 'based_on_version', 'selector_id'],
+  properties: {
+    op: { const: 'drop' },
+    by: { enum: ['agent', 'shadow'] },
+    author_model_ref: OPAQUE_REF_SCHEMA,
+    source_event_record_ids: { type: 'array', maxItems: 256, items: OPAQUE_REF_SCHEMA },
+    based_on_version: { type: 'integer', minimum: 0 },
+    selector_id: { type: 'string', pattern: '^scs_[0-9a-f]{64}$' },
+  },
+} as const;
+
+export const SESSION_CONTEXT_AMENDMENT_WIRE_V2_SCHEMA = {
+  oneOf: [SESSION_AMENDMENT_KEEP_WIRE_V2_SCHEMA, SESSION_AMENDMENT_DROP_WIRE_V2_SCHEMA],
+} as const;
+
+export const ENGRAM_MEMORY_SEARCH_INPUT_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['query', 'purpose_ref'],
+  properties: {
+    query: {
+      type: 'string',
+      minLength: MEMORY_MCP_LIMITS.QUERY_MIN_UTF8_BYTES,
+      maxLength: MEMORY_MCP_LIMITS.QUERY_MAX_UTF8_BYTES,
+    },
+    purpose_ref: OPAQUE_REF_SCHEMA,
+    limit: {
+      type: 'integer',
+      minimum: MEMORY_MCP_LIMITS.LIMIT_MIN,
+      maximum: MEMORY_MCP_LIMITS.LIMIT_MAX,
+      default: MEMORY_MCP_LIMITS.LIMIT_DEFAULT,
+    },
+    max_packet_bytes: {
+      type: 'integer',
+      minimum: MEMORY_MCP_LIMITS.MAX_PACKET_BYTES_MIN,
+      maximum: MEMORY_MCP_LIMITS.MAX_PACKET_BYTES_MAX,
+      default: MEMORY_MCP_LIMITS.MAX_PACKET_BYTES_DEFAULT,
+    },
+    capability_policy: RECALL_CAPABILITY_POLICY_V1_SCHEMA,
+    page_cursor: OPAQUE_REF_SCHEMA,
+    session_context: { enum: ['history', 'keep', 'drop'] },
+  },
+} as const;
+
+export const SEARCH_RESULT_PAYLOAD_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['records', 'rank_receipt', 'response_digest'],
+  properties: {
+    records: {
+      type: 'array',
+      maxItems: MEMORY_MCP_LIMITS.LIMIT_MAX,
+      items: RECALL_RECORD_PACKET_V3_SCHEMA,
+    },
+    rank_receipt: RANK_RECEIPT_V1_SCHEMA,
+    next_page_cursor: OPAQUE_REF_SCHEMA,
+    response_digest: DIGEST_SCHEMA,
+    history_matches: { type: 'array', items: SESSION_HISTORY_MATCH_WIRE_V2_SCHEMA },
+    session_context_query: SESSION_CONTEXT_QUERY_WIRE_V2_SCHEMA,
+    session_context_amendment: SESSION_CONTEXT_AMENDMENT_WIRE_V2_SCHEMA,
+    session_context_verdict: SESSION_CONTEXT_VERDICT_WIRE_V2_SCHEMA,
+  },
+} as const;
+
+export const ENGRAM_MEMORY_SEARCH_OUTPUT_V2_SCHEMA = buildToolResultEnvelopeSchema(
+  SEARCH_RESULT_PAYLOAD_V2_SCHEMA,
+);
 export const ENGRAM_MEMORY_GET_OUTPUT_SCHEMA = buildToolResultEnvelopeSchema(
   GET_RESULT_PAYLOAD_SCHEMA,
 );
