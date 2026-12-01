@@ -1298,7 +1298,9 @@ describe("d26 mutant pins", () => {
         clause3_canaries: true, clause4_discrimination: true,
         clause5_no_boundary: true, lcb_0_95: expect.closeTo(0.862, 3),
         evaluated_at: "2026-11-14T09:00:00.000Z",
-        prior_gate_state: "shadow_below_threshold" });
+        prior_gate_state: "shadow_below_threshold",
+        gate_digest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) });
+      expect(res.value.gate_digest).toMatch(/^sha256:[0-9a-f]{64}$/);
     }
   });
 
