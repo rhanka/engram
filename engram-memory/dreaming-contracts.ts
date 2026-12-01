@@ -84,3 +84,66 @@ export interface DreamingRefusalV1 {
   readonly message: string;
   readonly reason?: string;
 }
+
+export type DreamingResultV1<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly refusal: DreamingRefusalV1 };
+
+declare const DREAMING_BRAND: unique symbol;
+export type DreamingAdmitted<Kind extends string, Shape> =
+  Shape & { readonly [DREAMING_BRAND]: Kind };
+export type AdmittedClockInstantV1 =
+  DreamingAdmitted<"clock_instant", { readonly iso: Instant; readonly ms: number }>;
+export type AdmittedPassIdempotencyKeyV1 =
+  DreamingAdmitted<"pass_idempotency_key", IdempotencyKey>;
+export type AdmittedArtifactIdempotencyKeyV1 =
+  DreamingAdmitted<"artifact_idempotency_key", IdempotencyKey>;
+export type AdmittedRefusalExtinctionDigestV1 =
+  DreamingAdmitted<"refusal_extinction_digest", Digest>;
+
+export type PlainDreamingValue =
+  | null
+  | boolean
+  | number
+  | string
+  | readonly PlainDreamingValue[]
+  | PlainDreamingRecord;
+export interface PlainDreamingRecord { readonly [key: string]: PlainDreamingValue }
+export type ReadDreamingRecord = DreamingAdmitted<"read_record", PlainDreamingRecord>;
+
+const MAX_DEPTH = 64;
+const MAX_SIZE = 1_048_576;
+const MAX_TEXT_CHARS = 65_536;
+
+export class DreamingRefusalError {
+  constructor(readonly refusal: DreamingRefusalV1) {}
+}
+
+export function refuseDreaming(
+  code: DreamingErrorCodeV1, path: string, message: string, reason?: string,
+): never {
+  const refusal: DreamingRefusalV1 =
+    reason === undefined ? { code, path, message } : { code, path, message, reason };
+  throw new DreamingRefusalError(Object.freeze(refusal));
+}
+
+function badSchema(path: string, message: string): never {
+  refuseDreaming("DREAMING_INVALID_SCHEMA", path, message);
+}
+
+export function enterDreaming<T>(root: string, fn: () => T): DreamingResultV1<T> {
+  try {
+    return Object.freeze({ ok: true as const, value: fn() });
+  } catch (thrown) {
+    if (thrown instanceof DreamingRefusalError) {
+      return Object.freeze({ ok: false as const, refusal: thrown.refusal });
+    }
+    return Object.freeze({
+      ok: false as const,
+      refusal: Object.freeze({
+        code: "DREAMING_INVALID_SCHEMA" as const, path: root,
+        message: `${root} must be readable as plain data`,
+      }),
+    });
+  }
+}
