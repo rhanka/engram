@@ -150,6 +150,96 @@ function speechPayload(
   };
 }
 
+function makeEnvelope(overrides: {
+  readonly sourceId: string;
+  readonly tenantId?: string;
+  readonly workspaceId?: string;
+  readonly derivedWorktreeId?: string;
+  readonly sessionPseudoId?: string;
+  readonly mandateRef?: ReturnType<typeof makeMandate> | null;
+  readonly payload?: RawSessionEventPayload;
+  readonly contextRequest?: SessionContextRequestV1;
+  readonly credential?: string;
+  readonly deadlineAt?: string;
+}): RawSessionEventEnvelope {
+  const sessionPseudoId = overrides.sessionPseudoId ?? SESSION_A;
+  const mandateRef =
+    overrides.mandateRef === undefined ? makeMandate("AGENTS") : overrides.mandateRef;
+  return {
+    schemaVersion: "engram.session-event/v1",
+    idempotencyKey: deriveSessionFrontIdempotencyKey({
+      sourceKind: "sj2c-event",
+      sourceId: overrides.sourceId,
+    }),
+    tenantId: overrides.tenantId ?? TENANT_ID,
+    workspaceId: overrides.workspaceId ?? WORKSPACE_ID,
+    derivedWorktreeId: overrides.derivedWorktreeId ?? WORKTREE_ID,
+    cloneId: CLONE_ID,
+    sessionPseudoId,
+    actorPseudoId: ACTOR_A,
+    mandateRef,
+    purposeRef: "memory.capture.session/v1",
+    retention: { derivative_rule: "retain" },
+    occurredAt: NOW,
+    payload: overrides.payload ?? speechPayload(sessionPseudoId, 1),
+    authorization: { credential: overrides.credential ?? CREDENTIAL },
+    deadlineAt: overrides.deadlineAt ?? DEADLINE,
+    ...(overrides.contextRequest === undefined ? {} : { contextRequest: overrides.contextRequest }),
+  };
+}
+
+function makeBinding(overrides: Partial<SessionContextBindingV1> = {}): SessionContextBindingV1 {
+  return {
+    tenant_id: TENANT_ID,
+    workspace_id: WORKSPACE_ID,
+    derived_worktree_id: WORKTREE_ID,
+    session_pseudo_id: SESSION_A,
+    role_ref: "AGENTS",
+    mandate_digest: MANDATE_DIGEST,
+    reader_is_local: false,
+    reader_content_authorized: false,
+    ...overrides,
+  };
+}
+
+function mintArmorBundle(args: {
+  readonly text: string;
+  readonly sourceRecordDigest: Sha256Digest;
+  readonly authorizationReceiptDigest: Sha256Digest;
+  readonly denyList: ConfidentialityDenyListV1;
+  readonly policyVersion?: string;
+}) {
+  const policyVersion = args.policyVersion ?? "armor-v1";
+  const payloadDigest = sha256(args.text);
+  const body = {
+    policyVersion,
+    d7BlacklistVersion: args.denyList.version,
+    d7BlacklistDigest: args.denyList.digestSha256,
+    sourceScopeRef: "scope:src",
+    targetScopeRef: "scope:ext",
+    boundary: "external-model" as const,
+    authorizationReceiptDigest: args.authorizationReceiptDigest,
+    sourceRecordDigest: args.sourceRecordDigest,
+    portRedactionReceiptDigest: OTHER_DIGEST,
+    outputPayloadDigest: payloadDigest,
+    d33Pseudonymized: true as const,
+  };
+  const rDig = receiptDigest("pii-armor-redaction", body, "receiptDigest");
+  return {
+    payloadDigest,
+    redactionReceipt: { ...body, receiptDigest: rDig },
+    stamp: {
+      policyVersion,
+      redactionReceiptDigest: rDig,
+      d7BlacklistVersion: args.denyList.version,
+      d33Pseudonymized: true as const,
+    },
+    sourceScopeRef: "scope:src",
+    targetScopeRef: "scope:ext",
+    authorizationReceiptDigest: args.authorizationReceiptDigest,
+  };
+}
+
 describe("tests/session-journal-wrapper.test.ts", () => {
   it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
