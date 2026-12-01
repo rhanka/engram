@@ -13,6 +13,8 @@ import {
   type PlainDreamingRecord,
   type PlainDreamingValue,
 } from "./dreaming-contracts.js";
+import { createHash } from "node:crypto";
+import { canonicalizeJcs } from "./canonical-json.js";
 import type { CitationV1, Digest, IdempotencyKey, Instant } from
   "./contracts/index.js";
 import type { DreamingPassExecutionTriggerKindV1 } from
@@ -365,6 +367,28 @@ export interface DreamingShadowGateStateV1 {
   readonly clause5_no_boundary: boolean;
   readonly lcb_0_95: number; readonly evaluated_at: string;
   readonly prior_gate_state: ShadowGateStateV1;
+  readonly gate_digest: Digest;
+}
+
+function computeShadowGateDigestV1(input: {
+  readonly tenant_id: string; readonly workspace_id: string;
+  readonly lineage: string;
+  readonly target_domain: ShadowLessonTargetDomainV1;
+  readonly policy_profile_id: string;
+  readonly drafter_model_family: CanonicalModelFamilyIdV1;
+  readonly verifier_evaluator_id: string;
+  readonly gate_state: ShadowGateStateV1;
+  readonly clause1_sample_windows: boolean;
+  readonly clause2_lcb: boolean; readonly clause3_canaries: boolean;
+  readonly clause4_discrimination: boolean;
+  readonly clause5_no_boundary: boolean;
+  readonly lcb_0_95: number; readonly evaluated_at: string;
+  readonly prior_gate_state: ShadowGateStateV1;
+}): Digest {
+  const hash = createHash("sha256");
+  hash.update("engram.dreaming.shadow-gate/v1\0", "utf8");
+  hash.update(canonicalizeJcs(input), "utf8");
+  return `sha256:${hash.digest("hex")}` as Digest;
 }
 
 export type AdmittedGateV1 =
@@ -489,13 +513,20 @@ export function evaluateShadowCalibrationGateV1(input: unknown,
       c5 === true && lcb_0_95 >= SHADOW_WILSON_RETENTION_FLOOR) {
       gate_state = "threshold_met_eligible";
     }
+    const gate_digest = computeShadowGateDigestV1({ tenant_id,
+      workspace_id, lineage, target_domain, policy_profile_id,
+      drafter_model_family: gate_drafter, verifier_evaluator_id,
+      gate_state, clause1_sample_windows: c1, clause2_lcb: c2,
+      clause3_canaries: c3, clause4_discrimination: c4,
+      clause5_no_boundary: c5, lcb_0_95, evaluated_at: at.iso,
+      prior_gate_state });
     return Object.freeze({ tenant_id, workspace_id, lineage,
       target_domain, policy_profile_id,
       drafter_model_family: gate_drafter,
       verifier_evaluator_id, gate_state, clause1_sample_windows: c1,
       clause2_lcb: c2, clause3_canaries: c3, clause4_discrimination: c4,
       clause5_no_boundary: c5, lcb_0_95, evaluated_at: at.iso,
-      prior_gate_state,
+      prior_gate_state, gate_digest,
     }) as AdmittedGateV1;
   });
 }
@@ -519,7 +550,7 @@ const EMISSION_GATE_KEYS = new Set(["tenant_id", "workspace_id", "lineage",
   "verifier_evaluator_id", "gate_state", "clause1_sample_windows",
   "clause2_lcb", "clause3_canaries", "clause4_discrimination",
   "clause5_no_boundary", "lcb_0_95", "evaluated_at",
-  "prior_gate_state"]);
+  "prior_gate_state", "gate_digest"]);
 const EMISSION_GATE_REQUIRED = [...EMISSION_GATE_KEYS];
 
 function parseEmissionGate(gateRaw: PlainDreamingValue)
@@ -605,12 +636,27 @@ function parseEmissionGate(gateRaw: PlainDreamingValue)
       "a circuit-broken gate must fail a canary or boundary clause",
       "gate_incoherent");
   }
+  const gate_digest = parseDigest(gate.gate_digest!,
+    "emission.gate.gate_digest");
+  const expected = computeShadowGateDigestV1({ tenant_id,
+    workspace_id, lineage, target_domain, policy_profile_id,
+    drafter_model_family, verifier_evaluator_id,
+    gate_state: state as ShadowGateStateV1, clause1_sample_windows: c1,
+    clause2_lcb: c2, clause3_canaries: c3, clause4_discrimination: c4,
+    clause5_no_boundary: c5, lcb_0_95: lcbRaw, evaluated_at,
+    prior_gate_state: priorRaw as ShadowGateStateV1 });
+  if (gate_digest !== expected) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA",
+      "emission.gate.gate_digest",
+      "emission gate digest must match the evaluated gate",
+      "gate_digest_mismatch");
+  }
   return { tenant_id, workspace_id, lineage, target_domain,
     policy_profile_id, drafter_model_family, verifier_evaluator_id,
     gate_state: state as ShadowGateStateV1, clause1_sample_windows: c1,
     clause2_lcb: c2, clause3_canaries: c3, clause4_discrimination: c4,
     clause5_no_boundary: c5, lcb_0_95: lcbRaw, evaluated_at,
-    prior_gate_state: priorRaw as ShadowGateStateV1,
+    prior_gate_state: priorRaw as ShadowGateStateV1, gate_digest,
   } as AdmittedGateV1;
 }
 
