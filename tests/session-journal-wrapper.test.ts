@@ -2582,6 +2582,35 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       const zero = byRef.get("pointer:decisions:0");
       expect(zero?.disclosure).toBe("reference");
     }
+    // (g) W10: fake pin named like a pin is a reference.
+    {
+      const h = createHarness({}, { externalScreening: { denyList: orionDeny } });
+      await h.contextEngine.noteSessionEvent(keyA);
+      const q = await h.contextEngine.prepareQuery(keyA);
+      const qid = q.queryId;
+      await h.contextEngine.noteDecision(keyB, "ok1", SESSION_B);
+      const fakePinRef = `pinned:${qid}:v1`;
+      await h.contextEngine.noteViewItem(
+        keyB,
+        5,
+        { ref: fakePinRef, text: "ORION named like a pin", slice: "memory" },
+        SESSION_B,
+      );
+      const out = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3g-g", contextRequest: { reset: "restart" } }),
+        { binding: extAuthA },
+      );
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+      const refsOut = out.recorded.value.contextDelivery.items.map((i) => i.ref);
+      const discs = out.recorded.value.contextDelivery.items.map((i) => i.disclosure);
+      const decIdx = refsOut.findIndex((r) => r.startsWith("decision:"));
+      const pinIdx = refsOut.indexOf(fakePinRef);
+      expect(decIdx).toBeGreaterThanOrEqual(0);
+      expect(pinIdx).toBeGreaterThanOrEqual(0);
+      expect(discs[decIdx]).toBe("text");
+      expect(discs[pinIdx]).toBe("reference");
+    }
   });
 
   it(
