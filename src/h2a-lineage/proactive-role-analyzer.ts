@@ -148,3 +148,111 @@ const CONTEXT_SPEC = recSpec<Code>({
   clusterHealthy: opt<Code>(BOOL_SPEC),
   degradedActive: opt<Code>(BOOL_SPEC),
 });
+const TRIGGER_PATH = "event.mandate";
+
+export interface AdmittedActivity {
+  readonly editsCode: boolean;
+  readonly runsTestRunner: boolean;
+  readonly insideFeatureBranch: boolean;
+  readonly orchestratesMultiInstance: boolean;
+  readonly plansWorkpackage: boolean;
+  readonly reconcilesMultiPeerReview: boolean;
+  readonly verificationCategory: string;
+  readonly presentsDecisionDossier: boolean;
+  readonly signsNormativeArtifact: boolean;
+  readonly issuesMandate: boolean;
+}
+export interface AdmittedTemplateRef {
+  readonly templateId: string;
+  readonly templateVersion: string;
+  readonly templateDigestSha256: Sha256Digest;
+}
+export interface AdmittedRuleScope {
+  readonly allowedScopes: readonly string[];
+  readonly allowedPathGlobs: readonly string[];
+  readonly skillGraphIds: readonly string[];
+  readonly overlayPaths: readonly string[];
+  readonly harnessTemplate: AdmittedTemplateRef;
+}
+export interface AdmittedEvent {
+  readonly tenantId: string;
+  readonly workspaceId: string;
+  readonly derivedWorktreeId: string;
+  readonly sessionPseudoId: string;
+  readonly actorPseudoId: string;
+  readonly occurredAt: string;
+  readonly mandate: null | { readonly role: null | H2ARole };
+  readonly payloadKind: "session-event" | "mandate_binding";
+  readonly unboundRoleAnalysisRequested: boolean;
+  readonly actorAddress: string;
+  readonly parentScopes: readonly string[];
+  readonly declaredCapabilities: readonly string[];
+  readonly verifiedPrincipalMatch: boolean;
+  readonly activity: AdmittedActivity;
+  readonly ruleScope: AdmittedRuleScope;
+  readonly roleTemplate: AdmittedTemplateRef;
+}
+
+const diag = (code: Code, path: string, expected: string): ProactiveRoleRefusal =>
+  Object.freeze({ code, path, message: `${path} must ${expected}` });
+type Entered<V> = { readonly ok: true; readonly value: V } | { readonly ok: false; readonly refusal: ProactiveRoleRefusal };
+const entered = <V>(root: string, read: () => V): Entered<V> => {
+  const settled = enterWith<V, Code, ProactiveRoleRefusal>(
+    root,
+    read,
+    SCHEMA,
+    (site) => diag(site.code, site.path, site.expected),
+  );
+  if (settled.ok) return { ok: true, value: settled.value };
+  const head = settled.diagnostics[0] ?? diag(SCHEMA, root, "be readable as plain data");
+  return { ok: false, refusal: head };
+};
+
+const rejectUndefined = (data: Record<string, unknown>, root: string): void => {
+  for (const key of Object.keys(data)) {
+    if (data[key] === undefined) refuse<Code>(SCHEMA, `${root}.${key}`, "be stated or omitted, never undefined");
+  }
+};
+
+const checkTemplateId = (ref: { readonly templateId: string }, path: string, expected: string): void => {
+  if (ref.templateId !== expected) refuse<Code>(SCHEMA, `${path}.templateId`, `be ${expected}`);
+};
+
+const checkOverlayPaths = (paths: readonly string[]): void => {
+  paths.forEach((entry, index) => {
+    if (!entry.startsWith(".h2a/overlays/") || entry.includes("..")) {
+      refuse<Code>(SCHEMA, `event.ruleScope.overlayPaths[${index}]`, "stay under .h2a/overlays/ without escape");
+    }
+  });
+};
+
+/** Single-read admission of the raw analysis event (`S4 §2.2` closed schema). */
+export function admitProactiveEvent(rawEvent: unknown): Entered<AdmittedEvent> {
+  return entered("event", () => {
+    const { data } = readRecord(rawEvent, "event", [], reading("event"));
+    rejectUndefined(data as Record<string, unknown>, "event");
+    const settled = admitData<AdmittedEvent, Code>(EVENT_SPEC, data, "event", SCHEMA);
+    checkTemplateId(settled.roleTemplate, "event.roleTemplate", H2A_ROLES_TEMPLATE_ID);
+    checkTemplateId(settled.ruleScope.harnessTemplate, "event.ruleScope.harnessTemplate", H2A_HARNESS_TEMPLATE_ID);
+    checkOverlayPaths(settled.ruleScope.overlayPaths);
+    return Object.freeze({
+      ...settled,
+      actorAddress: settled.actorAddress ?? settled.actorPseudoId,
+      parentScopes: Object.freeze([...(settled.parentScopes ?? [])]),
+      declaredCapabilities: Object.freeze([...(settled.declaredCapabilities ?? [])]),
+      verifiedPrincipalMatch: settled.verifiedPrincipalMatch ?? false,
+    });
+  });
+}
+
+/**
+ * Unassigned-role trigger as three independent alternatives (`S4 §2.1`):
+ * null mandate, null mandate role, or a mandate_binding asking for analysis.
+ */
+export function isUnassignedTrigger(admitted: AdmittedEvent): boolean {
+  if (admitted.mandate === null) return true;
+  if (admitted.mandate.role === null) return true;
+  return admitted.payloadKind === "mandate_binding" &&
+    admitted.mandate === null &&
+    admitted.unboundRoleAnalysisRequested === true;
+}
