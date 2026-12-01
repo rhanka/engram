@@ -1,8 +1,14 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ENGRAM_MEMORY_PROVIDER_MANIFEST,
 } from "../src/mcp/memory/gates.js";
+import {
+  fromSessionContextWire,
+  toSessionContextWire,
+  type SessionContextAmendmentV1,
+} from "../src/session-front-contracts.js";
 import { MEMORY_FROZEN_PROFILE_BINDINGS_V1 } from "../src/mcp-memory/profiles.js";
 import {
   validateSearchInputV1,
@@ -65,5 +71,68 @@ describe("tests/memory-search-v2-schema.test.ts", () => {
       expect(outputRes.code).toBe("INVALID_SCHEMA");
       expect(outputRes.field).toBe("output.value.history_matches");
     }
+  });
+
+  it("t5: the codec round-trips journal form and wire form and refuses an unknown key", () => {
+    const vectorPath = new URL(
+      "./fixtures/session-context/wire-codec.vector.json",
+      import.meta.url,
+    );
+    const vector = JSON.parse(readFileSync(vectorPath, "utf8")) as {
+      readonly format: string;
+      readonly keep: { readonly journal: unknown; readonly wire: unknown };
+      readonly drop: { readonly journal: unknown; readonly wire: unknown };
+    };
+    expect(vector.format).toBe("sentropic.engram.session-context-wire-codec/v1");
+    const keepJournal: SessionContextAmendmentV1 = {
+      op: "keep",
+      by: "agent",
+      sourceEventRecordIds: ["ev_0001"],
+      basedOnVersion: 3,
+      match: { kind: "text", text: "retry policy and backoff" },
+    };
+    const keepWire = {
+      op: "keep",
+      by: "agent",
+      source_event_record_ids: ["ev_0001"],
+      based_on_version: 3,
+      match: { kind: "text", text: "retry policy and backoff" },
+    };
+    const dropJournal: SessionContextAmendmentV1 = {
+      op: "drop",
+      by: "agent",
+      sourceEventRecordIds: ["ev_0007"],
+      basedOnVersion: 3,
+      selectorId: "scs_172c8a1237828e7eeb5c77b8f83adcaf28478d669d1f24dca91b33d7f04228d0",
+    };
+    const dropWire = {
+      op: "drop",
+      by: "agent",
+      source_event_record_ids: ["ev_0007"],
+      based_on_version: 3,
+      selector_id: "scs_172c8a1237828e7eeb5c77b8f83adcaf28478d669d1f24dca91b33d7f04228d0",
+    };
+    expect(vector.keep.journal).toEqual(keepJournal);
+    expect(vector.keep.wire).toEqual(keepWire);
+    expect(vector.drop.journal).toEqual(dropJournal);
+    expect(vector.drop.wire).toEqual(dropWire);
+    const storedMatch = '{"kind":"text","text":"old decision to drop"}';
+    const storedDigest = createHash("sha256").update(storedMatch, "utf8").digest("hex");
+    expect(storedDigest).toBe(
+      "172c8a1237828e7eeb5c77b8f83adcaf28478d669d1f24dca91b33d7f04228d0",
+    );
+    expect(toSessionContextWire(keepJournal)).toEqual(keepWire);
+    expect(fromSessionContextWire(keepWire)).toEqual(keepJournal);
+    expect(toSessionContextWire(dropJournal)).toEqual(dropWire);
+    expect(fromSessionContextWire(dropWire)).toEqual(dropJournal);
+    expect(() => toSessionContextWire({ ...keepJournal, hacker: 1 })).toThrow(
+      "value.hacker is an unknown session-context key",
+    );
+    expect(() => fromSessionContextWire({ ...keepWire, hacker: 1 })).toThrow(
+      "wire.hacker is an unknown session-context key",
+    );
+    const keepBefore = JSON.stringify(keepJournal);
+    toSessionContextWire(keepJournal);
+    expect(JSON.stringify(keepJournal)).toBe(keepBefore);
   });
 });
