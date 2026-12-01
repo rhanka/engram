@@ -233,6 +233,33 @@ export function getIngestReceiptBudget(
   return RECEIPT_BUDGETS.get(receiptValue);
 }
 
+const FACTS_SLOT_KEY = "__engram_sj2c_facts_v1__";
+
+interface IngestFactsSlotV1 {
+  readonly eventRecordId: string;
+  readonly sessionPseudoId: string;
+  readonly store: SessionFrontStoreV1;
+  readonly contextEngine?: SessionContextEngineV1;
+  readonly viewMaxTokens?: number;
+  readonly maxTokensOverride?: number;
+  readonly countTokens?: (text: string) => number;
+}
+
+function factsSlotMap(): Map<string, unknown> | undefined {
+  try {
+    const g = globalThis as unknown as Record<string, unknown>;
+    const existing = g[FACTS_SLOT_KEY];
+    if (existing instanceof Map) return existing as Map<string, unknown>;
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function factsSlotKey(tenantId: string, workspaceId: string, idempotencyKey: string): string {
+  return JSON.stringify([tenantId, workspaceId, idempotencyKey]);
+}
+
 /**
  * Product adapter implementing `EngramSessionIngestFrontPort` over the neutral
  * L0 engine. The store travels through the injected port; this module keeps no
@@ -242,6 +269,32 @@ export function createEngramSessionIngestFront(
   options: EngramSessionIngestFrontOptionsV1,
 ): EngramSessionIngestFrontPort {
   const engine = createSessionFrontEngineV1(options.store);
+  const fillFactsSlot = (
+    body: RawSessionEventEnvelope,
+    eventRecordId: string,
+    viewMaxTokens: number | undefined,
+  ): void => {
+    try {
+      const map = factsSlotMap();
+      if (map === undefined) return;
+      const slotKey = factsSlotKey(body.tenantId, body.workspaceId, body.idempotencyKey);
+      if (!map.has(slotKey)) return;
+      const facts: IngestFactsSlotV1 = {
+        eventRecordId,
+        sessionPseudoId: body.sessionPseudoId,
+        store: options.store,
+        ...(options.contextEngine === undefined ? {} : { contextEngine: options.contextEngine }),
+        ...(viewMaxTokens === undefined ? {} : { viewMaxTokens }),
+        ...(options.maxTokensOverride === undefined
+          ? {}
+          : { maxTokensOverride: options.maxTokensOverride }),
+        ...(options.countTokens === undefined ? {} : { countTokens: options.countTokens }),
+      };
+      map.set(slotKey, facts);
+    } catch {
+      return;
+    }
+  };
   const internal = {
     async recordWithReader(
       envelope: RawSessionEventEnvelope,
@@ -347,6 +400,11 @@ export function createEngramSessionIngestFront(
             },
           },
         };
+        try {
+          fillFactsSlot(body, receipt.eventRecordId, viewMaxTokens);
+        } catch {
+          return out;
+        }
         RECEIPT_BUDGETS.set(
           out.result.value,
           viewMaxTokens === undefined ? {} : { viewMaxTokens },
