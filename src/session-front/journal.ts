@@ -312,3 +312,126 @@ interface ExpandedScreenedItem {
   readonly item: SessionContextItemRefV1;
   readonly newLineBytes: number;
 }
+
+async function applyExternalDeliveryScreening(
+  receipt: RawSessionEventReceipt,
+  binding: AdmittedSessionBinding,
+  screening: AdmittedExternalScreeningConfig,
+  baselineTextRefs: ReadonlySet<string>,
+  policyViewMaxTokens?: number,
+): Promise<RawSessionEventReceipt> {
+  const delivery = receipt.contextDelivery;
+  if (delivery === undefined || delivery.items.length === 0) return receipt;
+  const bySlice = new Map<SessionContextSliceV1, number[]>();
+  for (let index = 0; index < delivery.items.length; index += 1) {
+    const item = delivery.items[index]!;
+    const bucket = bySlice.get(item.slice) ?? [];
+    bucket.push(index);
+    bySlice.set(item.slice, bucket);
+  }
+  const updatedItems: SessionContextItemRefV1[] = [...delivery.items];
+  const readySlices: SessionContextSliceV1[] = [];
+  const sliceLines = new Map<SessionContextSliceV1, string[]>();
+  const expanded: ExpandedScreenedItem[] = [];
+  for (const slice of SESSION_CONTEXT_SLICE_ORDER) {
+    const indices = bySlice.get(slice);
+    if (indices === undefined || indices.length === 0) continue;
+    readySlices.push(slice);
+    const sliceItems = indices.map((index) => delivery.items[index]!);
+    const extracted = extractSliceTexts(sliceItems, receipt.readySlicePayloads?.[slice]);
+    const lines: string[] = [];
+    for (let local = 0; local < sliceItems.length; local += 1) {
+      const item = sliceItems[local]!;
+      const globalIndex = indices[local]!;
+      if (item.change === "withdrawn" || item.disclosure === "reference") {
+        lines.push(formatDeliveryLine(item, ""));
+        continue;
+      }
+      if (extracted === undefined) {
+        const downgraded: SessionContextItemRefV1 = { ...item, disclosure: "reference" };
+        updatedItems[globalIndex] = downgraded;
+        lines.push(formatDeliveryLine(downgraded, ""));
+        continue;
+      }
+      const origText = extracted[local]!;
+      if (baselineTextRefs.has(item.ref)) {
+        lines.push(formatDeliveryLine(item, origText));
+        continue;
+      }
+      const outcome = await screenAdmittedItemForExternalReader({
+        ref: item.ref,
+        text: origText,
+        digest: item.digest,
+        slice,
+        binding,
+        screening,
+      });
+      if (outcome.disclosure === "text") {
+        const newLine = formatDeliveryLine(item, outcome.text);
+        const origLineBytes = Buffer.byteLength(formatDeliveryLine(item, origText), "utf8");
+        const newLineBytes = Buffer.byteLength(newLine, "utf8");
+        lines.push(newLine);
+        if (newLineBytes > origLineBytes) {
+          expanded.push({ slice, local, globalIndex, item, newLineBytes });
+        }
+      } else {
+        const downgraded: SessionContextItemRefV1 = { ...item, disclosure: "reference" };
+        updatedItems[globalIndex] = downgraded;
+        lines.push(formatDeliveryLine(downgraded, ""));
+      }
+    }
+    sliceLines.set(slice, lines);
+  }
+  const effectiveMaxTokens = resolveViewMaxTokens(policyViewMaxTokens);
+  const ceilingBytes = effectiveMaxTokens * DEFAULT_BYTES_PER_TOKEN;
+  const saturated =
+    delivery.overflow === "pinned_request_over_ceiling" ||
+    delivery.items.some(
+      (item) =>
+        item.ref.startsWith("pointer:decisions:") || item.ref.startsWith("pointer:omitted:"),
+    );
+  const maxDeliveryBytes =
+    delivery.overflow === "pinned_request_over_ceiling"
+      ? delivery.byteLength
+      : saturated
+        ? Math.min(ceilingBytes, delivery.byteLength)
+        : ceilingBytes;
+  const payloadOf = (slice: SessionContextSliceV1): string => sliceLines.get(slice)!.join("\n");
+  const totalBytes = (): number =>
+    readySlices.reduce((sum, slice) => sum + Buffer.byteLength(payloadOf(slice), "utf8"), 0);
+  let byteLength = totalBytes();
+  if (byteLength > maxDeliveryBytes && expanded.length > 0) {
+    expanded.sort((a, b) => b.globalIndex - a.globalIndex);
+    for (const candidate of expanded) {
+      if (byteLength <= maxDeliveryBytes) break;
+      const downgraded: SessionContextItemRefV1 = { ...candidate.item, disclosure: "reference" };
+      const refLine = formatDeliveryLine(downgraded, "");
+      if (Buffer.byteLength(refLine, "utf8") < candidate.newLineBytes) {
+        updatedItems[candidate.globalIndex] = downgraded;
+        sliceLines.get(candidate.slice)![candidate.local] = refLine;
+        byteLength = totalBytes();
+      }
+    }
+  }
+  const readySlicePayloads: Partial<Record<SessionContextSliceV1, string>> = {};
+  for (const slice of readySlices) {
+    readySlicePayloads[slice] = payloadOf(slice);
+  }
+  const keepOverflow =
+    delivery.overflow === "pinned_request_over_ceiling" &&
+    (byteLength > ceilingBytes ||
+      updatedItems.some((item) => item.ref.startsWith("pinned:") && item.disclosure === "text"));
+  const { readySlicePayloads: _prevPayloads, ...restReceipt } = receipt;
+  const { overflow: _prevOverflow, ...restDelivery } = delivery;
+  return {
+    ...restReceipt,
+    readySlices,
+    ...(readySlices.length > 0 ? { readySlicePayloads } : {}),
+    contextDelivery: {
+      ...restDelivery,
+      byteLength,
+      items: updatedItems,
+      ...(keepOverflow ? { overflow: "pinned_request_over_ceiling" as const } : {}),
+    },
+  };
+}
