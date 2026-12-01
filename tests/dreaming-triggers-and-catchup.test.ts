@@ -1184,4 +1184,37 @@ describe("dreaming triggers and catch-up", () => {
       local_nightly_hour: 2,
       min_quiescence_before_scheduled_ms: 60000,
     });
+    const input = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: {
+        current_journal_cursor: "200",
+        noted_turns_since_cursor: 24,
+        noted_turn_text_bytes_since_cursor: 0,
+        closed_sessions_since_cursor: 0,
+        closed_sessions_today: 3,
+        last_interactive_activity_at: "2026-11-14T08:00:00.000Z",
+      },
+      watermarks: {
+        nightly: {
+          trigger: "nightly",
+          deterministic_through_cursor: "200",
+          model_synthesis_through_cursor: "200",
+          last_completed_window_id: "local-day:2026-11-14",
+          last_pass_at: "not-a-time",
+        },
+      },
+    });
+    // Kills mutant that drops last_pass_at: a malformed stored cursor must be refused.
+    expectRefusal(
+      evaluateDreamingTriggersV1(input, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.watermarks.nightly.last_pass_at",
+    );
+  });
 });
