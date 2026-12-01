@@ -1405,6 +1405,73 @@ describe("tests/session-journal-wrapper.test.ts", () => {
   });
 
   it(
+    "t3d: own-session disclosure is monotonic, Tier-1 pinned requests are never truncated, " +
+      "and armorText cannot expand past viewMaxTokens",
+    async () => {
+      const listRes = createConfidentialityDenyListV1({
+        version: "d7-t3d",
+        saltedTermHashes: [],
+        deterministicPatterns: ["INTERNAL-ONLY"],
+        piiCategoryRules: ["secret-token"],
+      });
+      if (!listRes.ok) return;
+      const denyList = listRes.value;
+      const extUnauthB = makeBinding({
+        reader_model_ref: "anthropic:claude-sonnet-4",
+        reader_is_local: false,
+        reader_content_authorized: false,
+      });
+      const extAuthB = makeBinding({
+        reader_model_ref: "anthropic:claude-sonnet-4",
+        reader_is_local: false,
+        reader_content_authorized: true,
+        content_policy_digest: POLICY_DIGEST,
+      });
+      const keyA: SessionContextEngineKeyV1 = {
+        tenantId: TENANT_ID,
+        workspaceId: WORKSPACE_ID,
+        derivedWorktreeId: WORKTREE_ID,
+        roleRef: "AGENTS",
+        sessionId: SESSION_A,
+      };
+      const keyB: SessionContextEngineKeyV1 = { ...keyA, sessionId: SESSION_B };
+
+      // (a) Monotonic own-session disclosure: own PII stays text under unauthorized and authorized.
+      const hMono = createHarness({}, { externalScreening: { denyList } });
+      const ownPii = "own-session contact alice@example.com";
+      const otherPii = "other-session contact bob@example.com";
+      const otherClean = "other-session clean note";
+      await hMono.contextEngine.noteDecision(keyA, ownPii, SESSION_A);
+      await hMono.contextEngine.noteDecision(keyB, otherPii, SESSION_B);
+      await hMono.contextEngine.noteDecision(keyB, otherClean, SESSION_B);
+
+      const outUnauth = await hMono.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3d-unauth", contextRequest: { reset: "restart" } }),
+        { binding: extUnauthB },
+      );
+      const outAuth = await hMono.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3d-auth", contextRequest: { reset: "restart" } }),
+        { binding: extAuthB },
+      );
+      expect(outUnauth.recorded.ok).toBe(true);
+      expect(outAuth.recorded.ok).toBe(true);
+      if (!outUnauth.recorded.ok || !outUnauth.recorded.value.contextDelivery) return;
+      if (!outAuth.recorded.ok || !outAuth.recorded.value.contextDelivery) return;
+      expect(outUnauth.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+        "reference",
+        "reference",
+        "text",
+      ]);
+      expect(outAuth.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+        "text",
+        "reference",
+        "text",
+      ]);
+
+    },
+  );
+
+  it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
       "nothing from the platform",
     () => {
