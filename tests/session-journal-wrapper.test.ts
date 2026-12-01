@@ -4410,6 +4410,73 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       await expectRecordedUntouched(seeded, port, `t10c-getter-${prop}`, extAuthB);
       expect([hits, renders]).toEqual([0, 0]);
     }
+    // (c) The ingest meter throws inside the final pack.
+    {
+      let calls = 0;
+      const seeded = await seed({
+        countTokens: () => {
+          calls += 1;
+          throw new Error("boom countTokens");
+        },
+      });
+      await expectRecordedUntouched(seeded, mkPort(seeded.h), "t10c-count", extAuthB);
+      expect(calls).toBe(1);
+    }
+    // (d) An invalid ingest run limit makes resolveViewMaxTokens throw.
+    {
+      const seeded = await seed({ maxTokensOverride: 0 });
+      await expectRecordedUntouched(seeded, mkPort(seeded.h), "t10c-override", extAuthB);
+    }
+    // (e) The local render throws.
+    {
+      const localB = makeBinding({
+        reader_model_ref: "ollama:qwen3",
+        reader_is_local: true,
+        reader_content_authorized: false,
+      });
+      const seeded = await seed();
+      let calls = 0;
+      const double: Engine = {
+        ...seeded.h.contextEngine,
+        recomputeDelivery: async () => {
+          calls += 1;
+          throw new Error("boom local render");
+        },
+      };
+      await expectRecordedUntouched(seeded, mkPort(seeded.h, double), "t10c-local", localB);
+      expect(calls).toBe(1);
+    }
+    // (f) Each engine method is read once through its descriptor and keeps its receiver: a throwing
+    // get trap is never reached, and a class engine with prototype methods still renders.
+    class ClassEngine {
+      constructor(private readonly inner: Engine) {}
+      recomputeDelivery(input: Parameters<Engine["recomputeDelivery"]>[0]) {
+        return this.inner.recomputeDelivery(input);
+      }
+      getQuery(queryId: string, version: number) {
+        return this.inner.getQuery(queryId, version);
+      }
+    }
+    for (const shape of ["proxy", "class"] as const) {
+      const seeded = await seed();
+      const engine =
+        shape === "class"
+          ? (new ClassEngine(seeded.h.contextEngine) as unknown as Engine)
+          : new Proxy(seeded.h.contextEngine, {
+              get() {
+                throw new Error("boom get trap");
+              },
+            });
+      const out = await mkPort(seeded.h, engine).noteSessionEvent(
+        makeEnvelope({ sourceId: `t10c-${shape}`, contextRequest: { reset: "restart" } }),
+        { binding: extAuthB },
+      );
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+      expect(out.recorded.value.readySlicePayloads).toEqual({ memory: `${seeded.decRef}: ok1` });
+      expect(out.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual(["text"]);
+      expect(out.recorded.value.contextDelivery.byteLength).toBe(47);
+    }
   });
 
   it("t11: exact entry refusal messages, key count bound, sparse slice arrays, and surrogate text", async () => {
