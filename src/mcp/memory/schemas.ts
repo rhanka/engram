@@ -802,8 +802,8 @@ export const SESSION_HISTORY_MATCH_WIRE_V2_SCHEMA = {
     event_record_id: OPAQUE_REF_SCHEMA,
     digest: DIGEST_SCHEMA,
     locator: OPAQUE_REF_SCHEMA,
-    line_start: { type: 'integer', minimum: 0 },
-    line_end: { type: 'integer', minimum: 0 },
+    line_start: { type: 'integer', minimum: 0, maximum: 9007199254740991 },
+    line_end: { type: 'integer', minimum: 0, maximum: 9007199254740991 },
     disclosure: { enum: ['text', 'reference'] },
     text: {
       type: 'string',
@@ -869,7 +869,7 @@ export const SESSION_CONTEXT_QUERY_WIRE_V2_SCHEMA = {
   properties: {
     schema_version: { const: 'engram.session-context-query/v1' },
     query_id: OPAQUE_REF_SCHEMA,
-    version: { type: 'integer', minimum: 1 },
+    version: { type: 'integer', minimum: 1, maximum: 9007199254740991 },
     digest: DIGEST_SCHEMA,
     tenant_id: OPAQUE_REF_SCHEMA,
     workspace_id: OPAQUE_REF_SCHEMA,
@@ -877,10 +877,10 @@ export const SESSION_CONTEXT_QUERY_WIRE_V2_SCHEMA = {
     role_ref: OPAQUE_REF_SCHEMA,
     mandate_digest: DIGEST_SCHEMA,
     objective_loop_id: OPAQUE_REF_SCHEMA,
-    track_scope: { type: 'array', items: SESSION_TRACK_SCOPE_WIRE_V2_SCHEMA },
-    ontologies: { type: 'array', items: SESSION_ONTOLOGY_WIRE_V2_SCHEMA },
-    pinned_event_record_ids: { type: 'array', items: OPAQUE_REF_SCHEMA },
-    selectors: { type: 'array', items: SESSION_SELECTOR_WIRE_V2_SCHEMA },
+    track_scope: { type: 'array', maxItems: 64, items: SESSION_TRACK_SCOPE_WIRE_V2_SCHEMA },
+    ontologies: { type: 'array', maxItems: 64, items: SESSION_ONTOLOGY_WIRE_V2_SCHEMA },
+    pinned_event_record_ids: { type: 'array', maxItems: 256, items: OPAQUE_REF_SCHEMA },
+    selectors: { type: 'array', maxItems: 64, items: SESSION_SELECTOR_WIRE_V2_SCHEMA },
   },
 } as const;
 
@@ -904,7 +904,7 @@ const SESSION_AMENDMENT_KEEP_WIRE_V2_SCHEMA = {
     by: { enum: ['agent', 'shadow'] },
     author_model_ref: OPAQUE_REF_SCHEMA,
     source_event_record_ids: { type: 'array', maxItems: 256, items: OPAQUE_REF_SCHEMA },
-    based_on_version: { type: 'integer', minimum: 0 },
+    based_on_version: { type: 'integer', minimum: 0, maximum: 9007199254740991 },
     match: {
       oneOf: [SESSION_MATCH_TEXT_WIRE_V2_SCHEMA, SESSION_MATCH_REF_WIRE_V2_SCHEMA],
     },
@@ -920,7 +920,7 @@ const SESSION_AMENDMENT_DROP_WIRE_V2_SCHEMA = {
     by: { enum: ['agent', 'shadow'] },
     author_model_ref: OPAQUE_REF_SCHEMA,
     source_event_record_ids: { type: 'array', maxItems: 256, items: OPAQUE_REF_SCHEMA },
-    based_on_version: { type: 'integer', minimum: 0 },
+    based_on_version: { type: 'integer', minimum: 0, maximum: 9007199254740991 },
     selector_id: { type: 'string', pattern: '^scs_[0-9a-f]{64}$' },
   },
 } as const;
@@ -971,7 +971,7 @@ export const SEARCH_RESULT_PAYLOAD_V2_SCHEMA = {
     rank_receipt: RANK_RECEIPT_V1_SCHEMA,
     next_page_cursor: OPAQUE_REF_SCHEMA,
     response_digest: DIGEST_SCHEMA,
-    history_matches: { type: 'array', items: SESSION_HISTORY_MATCH_WIRE_V2_SCHEMA },
+    history_matches: { type: 'array', maxItems: 50, items: SESSION_HISTORY_MATCH_WIRE_V2_SCHEMA },
     session_context_query: SESSION_CONTEXT_QUERY_WIRE_V2_SCHEMA,
     session_context_amendment: SESSION_CONTEXT_AMENDMENT_WIRE_V2_SCHEMA,
     session_context_verdict: SESSION_CONTEXT_VERDICT_WIRE_V2_SCHEMA,
