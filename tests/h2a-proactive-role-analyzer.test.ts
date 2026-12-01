@@ -574,6 +574,88 @@ describe("proactive role schema vectors: event scalars and mandate", () => {
   });
 });
 
+const refusedContext = (override: Record<string, unknown>) =>
+  analyzeProactiveRole(baseEvent(), baseContext(override));
+
+describe("proactive role schema vectors: context, clock, and single reads", () => {
+  it("refuses a malformed clock and tie-break port with stable codes", () => {
+    expectRefusal(refusedContext({ clock: null }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "context.clock", "be an object exposing now");
+    expectRefusal(refusedContext({ clock: "unknown" }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "context.clock", "be an object exposing now");
+    expectRefusal(refusedContext({ clock: {} }), "PROACTIVE_ROLE_INVALID_CLOCK",
+      "context.clock.now", "be a function");
+    expectRefusal(refusedContext({ tieBreak: { isHealthy: true } }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "context.tieBreak.isHealthy", "be a function");
+    expectRefusal(refusedContext({ tieBreak: { isHealthy: () => true } }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "context.tieBreak.decide", "be a function");
+    expectRefusal(refusedContext({ tieBreak: "unknown" }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "context.tieBreak", "be an object exposing isHealthy, decide");
+  });
+
+  it("reads each input once and never throws past the entry", () => {
+    const valid = baseEvent();
+    const throwingProxy = new Proxy(valid as Record<string, unknown>, {
+      getOwnPropertyDescriptor() { throw new Error("proxy boom"); },
+      ownKeys() { throw new Error("proxy boom"); },
+      getPrototypeOf() { throw new Error("proxy boom"); },
+    });
+    const r1 = analyzeProactiveRole(throwingProxy, baseContext());
+    expect(r1.ok).toBe(false); // Kills mutant: direct property reads bypassing readRecord
+    const withGetter = { ...(valid as Record<string, unknown>) };
+    Object.defineProperty(withGetter, "tenantId", {
+      enumerable: true,
+      configurable: true,
+      get() { throw new Error("getter boom"); },
+    });
+    expectRefusal(analyzeProactiveRole(withGetter, baseContext()) as {
+      readonly ok: boolean; readonly refusal?: { readonly code: string; readonly path: string };
+    }, "MM_SYNTAX_NON_PLAIN_OBJECT", "event.tenantId", "be an enumerable data property");
+    const { proxy, revoke } = Proxy.revocable(valid, {});
+    revoke();
+    const r3 = analyzeProactiveRole(proxy, baseContext());
+    expect(r3.ok).toBe(false);
+    const badClock = { now() { throw new Error("clock boom"); } };
+    expectRefusal(analyzeProactiveRole(baseEvent(), baseContext({ clock: badClock })),
+      "PROACTIVE_ROLE_INVALID_CLOCK", "context.clock.now", "return an instant without throwing");
+    expectRefusal(analyzeProactiveRole(baseEvent(), baseContext({ clock: { now: () => "junk" } })),
+      "PROACTIVE_ROLE_INVALID_CLOCK", "context.clock.now", "be an ISO 8601 UTC instant of the set form");
+    const boundEvent = baseEvent({ mandate: { role: "AGENTS" } });
+    expectRefusal(analyzeProactiveRole(boundEvent, baseContext({ clock: badClock })),
+      "PROACTIVE_ROLE_INVALID_CLOCK", "context.clock.now", "return an instant without throwing");
+  });
+
+  it("treats optional address and flags as absent, null, undefined, and unknown", () => {
+    expect(admittedEvent().actorAddress).toBe("actor_pseudo_1");
+    expect(admittedEvent().verifiedPrincipalMatch).toBe(false);
+    expectRefusal(refusedEvent({ actorAddress: null }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "event.actorAddress", "be an actor address without path separators");
+    expectRefusal(refusedEvent({ actorAddress: undefined }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "event.actorAddress", "be stated or omitted, never undefined");
+    expect(analyzeProactiveRole(baseEvent({ actorAddress: "unknown" }), baseContext()).ok).toBe(true);
+    expectRefusal(refusedEvent({ verifiedPrincipalMatch: "unknown" }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "event.verifiedPrincipalMatch", "be a boolean");
+    expectRefusal(refusedContext({ stage2OptIn: null }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "context.stage2OptIn", "be a boolean");
+    expectRefusal(refusedContext({ clusterHealthy: "unknown" }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "context.clusterHealthy", "be a boolean");
+    expectRefusal(refusedContext({ degradedActive: undefined }), "PROACTIVE_ROLE_INVALID_SCHEMA",
+      "context.degradedActive", "be stated or omitted, never undefined");
+  });
+
+  it("validates subagent addresses through lastIndexOf and requires parent scopes", () => {
+    expectRefusal(refusedEvent({ actorAddress: "parent~", parentScopes: ["scope-a"] }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "event.actorAddress", "match <parent>~<leaf> via lastIndexOf('~')");
+    expectRefusal(refusedEvent({ actorAddress: "parent~child" }),
+      "PROACTIVE_ROLE_INVALID_SCHEMA", "event.parentScopes",
+      "be non-empty when actorAddress is a subagent address");
+    const nested = admittedEvent({ actorAddress: "grand~parent~child", parentScopes: ["scope-a"] });
+    expect(nested.actorAddress).toBe("grand~parent~child"); // Kills mutant: split on first '~'
+    expect(analyzeProactiveRole(baseEvent({ actorAddress: "plain", parentScopes: [] }),
+      baseContext()).ok).toBe(true);
+  });
+});
+
 describe("proactive role GUARD: a proposal changes nothing", () => {
   it("leaves the event, context, role binding, mandate and D18 access untouched", () => {
     const event = deepFreeze(baseEvent({
