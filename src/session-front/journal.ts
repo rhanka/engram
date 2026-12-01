@@ -41,6 +41,63 @@ import {
 import { getIngestInternalHandle, getIngestReceiptBudget } from "./ingest.js";
 import type { SessionFrontStoreV1 } from "../../engram-memory/dist/session-front-engine.js";
 
+const FACTS_SLOT_KEY = "__engram_sj2c_facts_v1__";
+
+interface JournalFactsV1 {
+  readonly eventRecordId: string;
+  readonly sessionPseudoId: string;
+  readonly store: SessionFrontStoreV1;
+  readonly contextEngine?: SessionContextEngineV1;
+  readonly viewMaxTokens?: number;
+  readonly maxTokensOverride?: number;
+  readonly countTokens?: (text: string) => number;
+}
+
+function journalFactsSlotKey(tenantId: string, workspaceId: string, idempotencyKey: string): string {
+  return JSON.stringify([tenantId, workspaceId, idempotencyKey]);
+}
+
+function openJournalFactsSlot(tenantId: string, workspaceId: string, idempotencyKey: string): void {
+  try {
+    const g = globalThis as unknown as Record<string, unknown>;
+    const existing = g[FACTS_SLOT_KEY];
+    const map =
+      existing instanceof Map ? (existing as Map<string, unknown>) : new Map<string, unknown>();
+    if (!(existing instanceof Map)) g[FACTS_SLOT_KEY] = map;
+    const slotKey = journalFactsSlotKey(tenantId, workspaceId, idempotencyKey);
+    if (!map.has(slotKey)) map.set(slotKey, undefined);
+  } catch {
+    return;
+  }
+}
+
+function takeJournalFacts(
+  tenantId: string,
+  workspaceId: string,
+  idempotencyKey: string,
+): JournalFactsV1 | undefined {
+  try {
+    const g = globalThis as unknown as Record<string, unknown>;
+    const existing = g[FACTS_SLOT_KEY];
+    if (!(existing instanceof Map)) return undefined;
+    const map = existing as Map<string, unknown>;
+    const slotKey = journalFactsSlotKey(tenantId, workspaceId, idempotencyKey);
+    const found = map.get(slotKey) as JournalFactsV1 | undefined;
+    map.delete(slotKey);
+    if (
+      found === undefined ||
+      typeof found.eventRecordId !== "string" ||
+      typeof found.sessionPseudoId !== "string" ||
+      found.store === undefined
+    ) {
+      return undefined;
+    }
+    return found;
+  } catch {
+    return undefined;
+  }
+}
+
 declare const JOURNAL_ADMITTED: unique symbol;
 
 type AdmittedJournal<Kind extends string, Shape> = Shape & {
@@ -290,6 +347,76 @@ function extractSliceTexts(
     pos = chosen + 1;
   }
   return pos === payload.length ? out : undefined;
+}
+
+const POINTER_COUNT_RE = /^[1-9][0-9]{0,15}$/;
+
+function canonicalDecisionPointerText(n: number): string {
+  return `${n} more decisions in scope: search with \`session_context: "history"\``;
+}
+
+function canonicalOmittedPointerText(n: number): string {
+  return `${n} more items did not fit: search with \`session_context: "history"\``;
+}
+
+function parseStrictPointerCount(ref: string, prefix: string): number {
+  if (!ref.startsWith(prefix)) return 0;
+  const tail = ref.slice(prefix.length);
+  if (!POINTER_COUNT_RE.test(tail)) return 0;
+  const n = Number(tail);
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+}
+
+async function lookupDecisionProducers(
+  store: SessionFrontStoreV1,
+  scope: { readonly tenantId: string; readonly workspaceId: string },
+  watermarkCursor: string,
+  refs: readonly string[],
+): Promise<Map<string, string | undefined>> {
+  const out = new Map<string, string | undefined>();
+  for (const ref of refs) out.set(ref, undefined);
+  if (refs.length === 0) return out;
+  try {
+    const resolved = await store.transact<Map<string, string | undefined>>(
+      scope,
+      async (tx) => {
+        const found = new Map<string, string | undefined>();
+        for (const ref of refs) {
+          let session: string | undefined;
+          for (const key of [`sj1c:${ref}`, `sj1a:${ref}`]) {
+            try {
+              const replay = await tx.readReplay("event", key);
+              if (replay === undefined || replay.kind !== "event") continue;
+              try {
+                if (BigInt(replay.receipt.cursor) > BigInt(watermarkCursor)) continue;
+              } catch {
+                continue;
+              }
+              const evt = await tx.readEvent(replay.receipt.eventRecordId);
+              if (evt === undefined) continue;
+              if (
+                evt.scope.tenantId !== scope.tenantId ||
+                evt.scope.workspaceId !== scope.workspaceId
+              ) {
+                continue;
+              }
+              if (typeof evt.sessionRef !== "string" || evt.sessionRef.length === 0) continue;
+              session = evt.sessionRef;
+              break;
+            } catch {
+              continue;
+            }
+          }
+          found.set(ref, session);
+        }
+        return { ok: true as const, value: found };
+      },
+    );
+    if (!resolved.ok) return out;
+    return resolved.value;
+  } catch {
+    return out;
+  }
 }
 
 function parsePointerCount(ref: string, prefix: string): number {
