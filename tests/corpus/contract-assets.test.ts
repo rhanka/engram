@@ -279,4 +279,129 @@ describe("contract assets", () => {
     }
   });
 
+  it("a lock with eight files, a fixtures-corpus upstream, a duplicated entry or an unknown upstream is refused", () => {
+    const readLock = (dir: string): unknown => JSON.parse(readFileSync(join(dir, LOCK_REL), "utf8"));
+    const dir8 = scratchTree();
+    try {
+      const lock = readLock(dir8) as { files: unknown[] };
+      lock.files = lock.files.slice(0, 8);
+      writeFileSync(join(dir8, LOCK_REL), `${JSON.stringify(lock, null, 2)}\n`);
+      expect(() => loadLock(dir8)).toThrow(/corpus-lock-invalid/);
+      expect(() => verifyContractAssets(dir8)).toThrow(/corpus-lock-invalid/);
+    } finally {
+      rmSync(dir8, { recursive: true, force: true });
+    }
+    const dirFx = scratchTree();
+    try {
+      const lock = readLock(dirFx) as { files: { upstream: string; vendored: string }[] };
+      lock.files[0]!.upstream = "fixtures/corpus/canaries.json";
+      lock.files[0]!.vendored = "tests/fixtures/corpus/l04/fixtures/corpus/canaries.json";
+      writeFileSync(join(dirFx, LOCK_REL), `${JSON.stringify(lock, null, 2)}\n`);
+      expect(() => loadLock(dirFx)).toThrow(/never vendored/);
+      expect(() => verifyContractAssets(dirFx)).toThrow(/never vendored/);
+    } finally {
+      rmSync(dirFx, { recursive: true, force: true });
+    }
+    const dirDup = scratchTree();
+    try {
+      const lock = readLock(dirDup) as { files: unknown[] };
+      lock.files[lock.files.length - 1] = lock.files[0];
+      writeFileSync(join(dirDup, LOCK_REL), `${JSON.stringify(lock, null, 2)}\n`);
+      expect(() => loadLock(dirDup)).toThrow(/corpus-lock-invalid/);
+      expect(() => verifyContractAssets(dirDup)).toThrow(/corpus-lock-invalid/);
+    } finally {
+      rmSync(dirDup, { recursive: true, force: true });
+    }
+    const dirUnknown = scratchTree();
+    try {
+      const lock = readLock(dirUnknown) as { files: { upstream: string; vendored: string }[] };
+      lock.files[0]!.upstream = "schemas/training-shards-v1.json";
+      lock.files[0]!.vendored = "tests/fixtures/corpus/l04/schemas/training-shards-v1.json";
+      writeFileSync(join(dirUnknown, LOCK_REL), `${JSON.stringify(lock, null, 2)}\n`);
+      expect(() => loadLock(dirUnknown)).toThrow(/corpus-lock-invalid/);
+      expect(() => verifyContractAssets(dirUnknown)).toThrow(/corpus-lock-invalid/);
+    } finally {
+      rmSync(dirUnknown, { recursive: true, force: true });
+    }
+  });
+
+  it("a malformed lock and a missing or malformed inventory fail closed with CorpusAssetError", () => {
+    const dirBad = scratchTree();
+    try {
+      writeFileSync(join(dirBad, LOCK_REL), "{}\n");
+      try {
+        loadLock(dirBad);
+        expect.unreachable("malformed lock must throw");
+      } catch (error) {
+        expect(error).toBeInstanceOf(CorpusAssetError);
+        expect((error as CorpusAssetError).code).toBe("corpus-lock-invalid");
+      }
+      expect(() => verifyContractAssets(dirBad)).toThrow(/corpus-lock-invalid/);
+    } finally {
+      rmSync(dirBad, { recursive: true, force: true });
+    }
+    const kit = mkdtempSync(join(tmpdir(), "corpus-kit-"));
+    try {
+      stageKitTree({ repoRoot: REPO, kitDir: kit });
+      rmSync(join(kit, "inventory.json"));
+      try {
+        readKitAsset(kit, "l04/schemas/source-plan-v1.json");
+        expect.unreachable("missing inventory must throw");
+      } catch (error) {
+        expect(error).toBeInstanceOf(CorpusAssetError);
+      }
+      writeFileSync(join(kit, "inventory.json"), "{bad json\n");
+      expect(() => readKitAsset(kit, "l04/schemas/source-plan-v1.json")).toThrow(/corpus-inventory-invalid/);
+      stageKitTree({ repoRoot: REPO, kitDir: kit });
+      rmSync(join(kit, "l04/schemas/source-plan-v1.json"));
+      expect(() => readKitAsset(kit, "l04/schemas/source-plan-v1.json")).toThrow(/corpus-asset-missing/);
+    } finally {
+      rmSync(kit, { recursive: true, force: true });
+    }
+  });
+
+  it("kit children named ..foo stay inside while symlinks outside are refused", () => {
+    const kit = mkdtempSync(join(tmpdir(), "corpus-kit-"));
+    const outsideDir = mkdtempSync(join(tmpdir(), "corpus-outside-"));
+    try {
+      stageKitTree({ repoRoot: REPO, kitDir: kit });
+      const dotBytes = Buffer.from('{"dot":true}\n', "utf8");
+      writeFileSync(join(kit, "..foo.json"), dotBytes);
+      const inventory = JSON.parse(readFileSync(join(kit, "inventory.json"), "utf8")) as { path: string; bytes: number; sha256: string }[];
+      inventory.push({ path: "..foo.json", bytes: dotBytes.length, sha256: sha256Of(dotBytes) });
+      writeFileSync(join(kit, "inventory.json"), `${JSON.stringify(inventory, null, 2)}\n`);
+      expect(readKitAsset(kit, "..foo.json").equals(dotBytes)).toBe(true);
+      const secret = Buffer.from('{"secret":true}\n', "utf8");
+      const secretPath = join(outsideDir, "secret.json");
+      writeFileSync(secretPath, secret);
+      rmSync(join(kit, "linked.json"), { force: true });
+      symlinkSync(secretPath, join(kit, "linked.json"));
+      const inventory2 = JSON.parse(readFileSync(join(kit, "inventory.json"), "utf8")) as typeof inventory;
+      inventory2.push({ path: "linked.json", bytes: secret.length, sha256: sha256Of(secret) });
+      writeFileSync(join(kit, "inventory.json"), `${JSON.stringify(inventory2, null, 2)}\n`);
+      try {
+        readKitAsset(kit, "linked.json");
+        expect.unreachable("symlink escape must throw");
+      } catch (error) {
+        expect((error as CorpusAssetError).code).toBe("corpus-path-escape");
+      }
+    } finally {
+      rmSync(kit, { recursive: true, force: true });
+      rmSync(outsideDir, { recursive: true, force: true });
+    }
+  });
+
+  it("the fixture tree holds exactly ten regular files and no fixtures-corpus path", () => {
+    const files = listFilesRecursive(join(REPO, L04_REL));
+    expect(files).toHaveLength(10);
+    for (const full of files) {
+      expect(statSync(full).isFile()).toBe(true);
+      expect(full).not.toMatch(/fixtures\/corpus\/fixtures\/corpus/);
+    }
+    const rels = files.map((f) => f.slice(join(REPO, L04_REL).length + 1));
+    expect(rels).not.toContain("fixtures/corpus/canaries.json");
+    expect(rels.sort()).toEqual(
+      [...EXPECTED_NINE.map((u) => u), "LICENSE-CONTRACTS"].map((p) => (p === "LICENSE-CONTRACTS" ? p : p)).sort(),
+    );
+  });
 });
