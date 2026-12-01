@@ -659,6 +659,115 @@ export function buildShadowVerifierInputV1(input: unknown)
   });
 }
 
+const CITATION_KEYS = new Set(["citation_id", "source_ref", "locator",
+  "content_digest", "observed_at"]);
+const CITATION_REQUIRED = ["citation_id", "source_ref", "locator",
+  "content_digest"];
+const CITATION_LOCATOR_KEYS = new Set(["scheme", "value"]);
+const CITATION_LOCATOR_REQUIRED = [...CITATION_LOCATOR_KEYS];
+
+export function parseCitationV1(value: PlainDreamingValue, path: string)
+  : CitationV1 {
+  if (!isPlainDreamingRecord(value)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path,
+      `${path} must be a plain citation object`);
+  }
+  assertClosedKeys(value, path, CITATION_KEYS, CITATION_REQUIRED);
+  const citation_id = parseNonBlankId(value.citation_id!,
+    `${path}.citation_id`);
+  const source_ref = parseNonBlankId(value.source_ref!,
+    `${path}.source_ref`);
+  const locatorRaw = value.locator!;
+  if (!isPlainDreamingRecord(locatorRaw)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.locator`,
+      `${path}.locator must be a plain locator object`);
+  }
+  assertClosedKeys(locatorRaw, `${path}.locator`, CITATION_LOCATOR_KEYS,
+    CITATION_LOCATOR_REQUIRED);
+  const scheme = parseNonBlankId(locatorRaw.scheme!,
+    `${path}.locator.scheme`);
+  const locatorValue = parseNonBlankId(locatorRaw.value!,
+    `${path}.locator.value`);
+  const content_digest = parseDigest(value.content_digest!,
+    `${path}.content_digest`);
+  if (Object.hasOwn(value, "observed_at")) {
+    const observed_at = parseInstantMs(value.observed_at!,
+      `${path}.observed_at`).iso;
+    return Object.freeze({ citation_id, source_ref,
+      locator: { scheme, value: locatorValue }, content_digest,
+      observed_at });
+  }
+  return Object.freeze({ citation_id, source_ref,
+    locator: { scheme, value: locatorValue }, content_digest });
+}
+
+export const SHADOW_CANARY_MODES_V1 = ["digest_swap", "negation"] as const;
+export type ShadowCanaryModeV1 =
+  (typeof SHADOW_CANARY_MODES_V1)[number];
+
+export type AdmittedShadowCanaryV1 = ShadowAdmitted<"shadow_canary", {
+  readonly statement: string;
+  readonly citations: readonly CitationV1[];
+  readonly mode: ShadowCanaryModeV1;
+}>;
+
+const CANARY_KEYS = new Set(["statement", "citations", "mode",
+  "unrelated_digest"]);
+const CANARY_REQUIRED = ["statement", "citations", "mode"];
+
+/** Pure seeded negative-control canary (§2.2 rule 4, never persisted). */
+export function synthesizeShadowCanaryV1(input: unknown)
+  : DreamingResultV1<AdmittedShadowCanaryV1> {
+  return enterDreaming("canary", () => {
+    const rec = readRootRecordOnce(input, "canary");
+    assertClosedKeys(rec, "canary", CANARY_KEYS, CANARY_REQUIRED);
+    const statement = parseShadowStatement(rec.statement!,
+      "canary.statement");
+    const raw = rec.citations!;
+    if (!Array.isArray(raw) || raw.length < 1 || raw.length > 100) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "canary.citations",
+        "canary citations must hold [1, 100] citations");
+    }
+    const citations = Object.freeze(
+      (raw as readonly PlainDreamingValue[]).map((entry, index) =>
+        parseCitationV1(entry, `canary.citations[${index}]`)));
+    const mode = rec.mode!;
+    if (mode !== "digest_swap" && mode !== "negation") {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "canary.mode",
+        "canary mode must be digest_swap or negation");
+    }
+    const canaryMode = mode as ShadowCanaryModeV1;
+    if (canaryMode === "digest_swap") {
+      if (!Object.hasOwn(rec, "unrelated_digest")) {
+        refuseDreaming("DREAMING_INVALID_SCHEMA",
+          "canary.unrelated_digest",
+          "digest_swap requires an unrelated digest");
+      }
+      const unrelated = parseDigest(rec.unrelated_digest!,
+        "canary.unrelated_digest");
+      if (unrelated === citations[0]!.content_digest) {
+        refuseDreaming("DREAMING_INVALID_SCHEMA",
+          "canary.unrelated_digest",
+          "unrelated digest must differ from the cited digest");
+      }
+      const swapped = Object.freeze({ ...citations[0]!,
+        content_digest: unrelated });
+      const out = Object.freeze([swapped, ...citations.slice(1)]);
+      return Object.freeze({ statement, citations: out,
+        mode: canaryMode,
+      }) as AdmittedShadowCanaryV1;
+    }
+    if (Object.hasOwn(rec, "unrelated_digest")) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA",
+        "canary.unrelated_digest",
+        "negation takes no unrelated digest");
+    }
+    return Object.freeze({ statement: `NEGATED: ${statement}`,
+      citations, mode: canaryMode,
+    }) as AdmittedShadowCanaryV1;
+  });
+}
+
 export const SHADOW_DRAFT_VERIFICATION_STATUSES_V1 = [
   "pending_verification", "pending_independent_family", "verified_pass",
   "verified_rejected"] as const;
@@ -804,5 +913,8 @@ function shadowBrandsAreRequired(): void {
   // @ts-expect-error unbranded receipt cannot be forged structurally
   const r: AdmittedShadowReceiptV1 = { draft_id: "d", verdict: "pass",
     verifier_score_0_to_100: 90, verifier_model_family: "google" };
-  void [p, w, q, g, e, b, d, r, shadowBrandsAreRequired];
+  // @ts-expect-error unbranded canary cannot be forged structurally
+  const c: AdmittedShadowCanaryV1 = { statement: "s", citations: [],
+    mode: "digest_swap" };
+  void [p, w, q, g, e, b, d, r, c, shadowBrandsAreRequired];
 }
