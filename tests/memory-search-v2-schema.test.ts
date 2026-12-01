@@ -25,6 +25,12 @@ import {
   SEARCH_RESULT_PAYLOAD_V2_SCHEMA,
   validateMemoryToolSchemaDialectV1 as admitV1,
   validateMemoryToolSchemaDialectV2 as admitV2,
+  validateSearchInputV2,
+  validateSearchOutputV2,
+  validateSessionContextAmendmentWireV1,
+  validateSessionContextQueryWireV1,
+  validateSessionContextVerdictWireV1,
+  validateSessionHistoryMatchWireV1,
 } from "../src/mcp/memory/schemas.js";
 import {
   MEMORY_TOOLS_PROFILE_ID_V2 as PLATFORM_TOOLS_PROFILE_ID_V2,
@@ -203,5 +209,100 @@ describe("tests/memory-search-v2-schema.test.ts", () => {
         schemaProfileId: MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V1,
       }).ok,
     ).toBe(true);
+  });
+
+  it("t2: every property name of the page is snake_case at every depth, and any null fails", () => {
+    const rankReceipt = {
+      request_digest: DIGEST,
+      authorization_receipt_digest: DIGEST,
+      profile: "offline_lexical_v1",
+      profile_version: "profile:sj5a",
+      profile_config_digest: DIGEST,
+      valid_as_of: 1,
+      system_as_of: "0",
+      snapshot_id: "snapshot:sj5a",
+      snapshot_digest: DIGEST,
+      candidate_count: 0,
+      candidate_ids_digest: DIGEST,
+      scoring_formula_ref: "scoring:sj5a",
+      ordered_ids_digest: DIGEST,
+      revalidation_receipt_digest: DIGEST,
+      projection_receipt_digests: [],
+      issued_at: "2026-11-29T12:00:00.000Z",
+      receipt_digest: DIGEST,
+    };
+    const noRoleQuery = {
+      schema_version: "engram.session-context-query/v1",
+      query_id: "query_sj5a_0001",
+      version: 1,
+      digest: DIGEST,
+      tenant_id: "tenant-sj5a",
+      workspace_id: "workspace-sj5a",
+      derived_worktree_id: `wt:${"a".repeat(64)}`,
+      track_scope: [],
+      ontologies: [],
+      pinned_event_record_ids: [],
+      selectors: [],
+    };
+    const textMatch = {
+      event_record_id: "ev_0001",
+      digest: DIGEST,
+      locator: "session-db:0001",
+      line_start: 12,
+      line_end: 15,
+      disclosure: "text",
+      text: "retry policy and backoff",
+    };
+    const keepWire = {
+      op: "keep",
+      by: "agent",
+      source_event_record_ids: ["ev_0001"],
+      based_on_version: 3,
+      match: { kind: "text", text: "retry policy and backoff" },
+    };
+    const acceptedVerdict = {
+      selector_id: "scs_172c8a1237828e7eeb5c77b8f83adcaf28478d669d1f24dca91b33d7f04228d0",
+      verdict: "accepted",
+    };
+    const page = {
+      records: [],
+      rank_receipt: rankReceipt,
+      response_digest: DIGEST,
+      history_matches: [textMatch],
+      session_context_query: noRoleQuery,
+      session_context_amendment: keepWire,
+      session_context_verdict: acceptedVerdict,
+    };
+    expect(validateSearchOutputV2(page).ok).toBe(true);
+    const camelPage = { ...page, historyMatches: [] };
+    const camelRes = validateSearchOutputV2(camelPage);
+    expect(camelRes.ok).toBe(false);
+    if (!camelRes.ok) {
+      expect(camelRes.code).toBe("INVALID_SCHEMA");
+      expect(camelRes.field).toBe("output.value.historyMatches");
+    }
+    const camelSelector = {
+      selectorId: "scs_172c8a1237828e7eeb5c77b8f83adcaf28478d669d1f24dca91b33d7f04228d0",
+      match: { kind: "text", text: "retry policy and backoff" },
+      by: "agent",
+      source_event_record_ids: [],
+    };
+    const deepRes = validateSessionContextQueryWireV1({ ...noRoleQuery, selectors: [camelSelector] });
+    expect(deepRes.ok).toBe(false);
+    if (!deepRes.ok) {
+      expect(deepRes.code).toBe("INVALID_SCHEMA");
+      expect(deepRes.field).toBe("session_context_query.selectors[0].selectorId");
+    }
+    const nullVerdictPage = { ...page, session_context_verdict: null };
+    const nullRes = validateSearchOutputV2(nullVerdictPage);
+    expect(nullRes.ok).toBe(false);
+    if (!nullRes.ok) {
+      expect(nullRes.code).toBe("INVALID_SCHEMA");
+      expect(nullRes.field).toBe("output.value.session_context_verdict");
+    }
+    const nullTextMatch = { ...textMatch, text: null };
+    const nullMatchRes = validateSessionHistoryMatchWireV1(nullTextMatch);
+    expect(nullMatchRes.ok).toBe(false);
+    if (!nullMatchRes.ok) expect(nullMatchRes.code).toBe("INVALID_SCHEMA");
   });
 });
