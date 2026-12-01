@@ -4290,6 +4290,9 @@ function validateOntologyWireV1(value: unknown, path: string): SchemaValidationF
 }
 
 function validateSelectorMatchWireV1(match: Record<string, unknown>, path: string): boolean {
+  for (const key of Object.keys(match)) {
+    if (key !== 'kind' && key !== 'text' && key !== 'ref' && key !== 'text_digest') return false;
+  }
   const hasText = 'text' in match;
   const hasRef = 'ref' in match;
   const hasDigest = 'text_digest' in match;
@@ -4419,6 +4422,89 @@ export function validateSessionContextQueryWireV1(
     if (selectorErr) return selectorErr;
   }
   return { ok: true, value: query as unknown as SessionContextWire<SessionContextQueryV1> };
+}
+
+function validateAmendmentAuthorWireV1(
+  amendment: Record<string, unknown>,
+  path: string,
+): SchemaValidationFailure | null {
+  if (amendment.by !== 'agent' && amendment.by !== 'shadow') {
+    return fail(`${path}.by`, "by must be 'agent' or 'shadow'");
+  }
+  if (amendment.by === 'shadow') {
+    const modelErr = validateOpaqueRefField(amendment.author_model_ref, `${path}.author_model_ref`);
+    if (modelErr) return modelErr;
+  } else if ('author_model_ref' in amendment) {
+    const modelErr = validateOpaqueRefField(amendment.author_model_ref, `${path}.author_model_ref`);
+    if (modelErr) return modelErr;
+  }
+  const sources = amendment.source_event_record_ids;
+  if (!Array.isArray(sources) || sources.length > 256) {
+    return fail(`${path}.source_event_record_ids`, 'source_event_record_ids must be an array of 0..256 refs');
+  }
+  for (let i = 0; i < sources.length; i++) {
+    const sourceErr = validateOpaqueRefField(sources[i], `${path}.source_event_record_ids[${i}]`);
+    if (sourceErr) return sourceErr;
+  }
+  if (amendment.by === 'shadow' && sources.length === 0) {
+    return fail(`${path}.source_event_record_ids`, 'a shadow amendment cites at least one source event');
+  }
+  if (typeof amendment.based_on_version !== 'number' || !Number.isInteger(amendment.based_on_version) ||
+      amendment.based_on_version < 0) {
+    return fail(`${path}.based_on_version`, 'based_on_version must be an integer >= 0');
+  }
+  return null;
+}
+
+function validateKeepMatchWireV1(match: unknown, path: string): boolean {
+  if (typeof match !== 'object' || match === null || Array.isArray(match)) return false;
+  const candidate = match as Record<string, unknown>;
+  for (const key of Object.keys(candidate)) {
+    if (key !== 'kind' && key !== 'text' && key !== 'ref') return false;
+  }
+  if ('text_digest' in candidate) return false;
+  const hasText = 'text' in candidate;
+  const hasRef = 'ref' in candidate;
+  const textOk = candidate.kind === 'text' && hasText && !hasRef &&
+    validateHistoryTextField(candidate.text, path) === null;
+  const refOk = candidate.kind === 'ref' && hasRef && !hasText &&
+    validateOpaqueRefField(candidate.ref, path) === null;
+  return (textOk ? 1 : 0) + (refOk ? 1 : 0) === 1;
+}
+
+/**
+ * SJ-5a t3: one amendment in wire form. `keep` carries a `text` or `ref`
+ * match and no `selector_id`; `drop` carries a `selector_id` and no `match`;
+ * none, or two, fail.
+ */
+export function validateSessionContextAmendmentWireV1(
+  value: unknown,
+  path = 'session_context_amendment',
+): SchemaValidationResult<SessionContextWire<SessionContextAmendmentV1>> {
+  const snap = snapshotWireInput(value);
+  if (!snap.ok || typeof snap.value !== 'object' || snap.value === null || Array.isArray(snap.value)) {
+    return fail(path, 'Expected SessionContextAmendmentV1 wire object');
+  }
+  const amendment = snap.value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(
+    amendment,
+    ['op', 'by', 'author_model_ref', 'source_event_record_ids', 'based_on_version', 'match', 'selector_id'],
+    path,
+  );
+  if (keyErr) return keyErr;
+  if (amendment.op !== 'keep' && amendment.op !== 'drop') {
+    return fail(`${path}.op`, "op must be 'keep' or 'drop'");
+  }
+  const authorErr = validateAmendmentAuthorWireV1(amendment, path);
+  if (authorErr) return authorErr;
+  const keepValid = amendment.op === 'keep' && 'match' in amendment && !('selector_id' in amendment) &&
+    validateKeepMatchWireV1(amendment.match, `${path}.match`);
+  const dropValid = amendment.op === 'drop' && !('match' in amendment) && 'selector_id' in amendment &&
+    validateSelectorIdField(amendment.selector_id, `${path}.selector_id`) === null;
+  if ((keepValid ? 1 : 0) + (dropValid ? 1 : 0) !== 1) {
+    return fail(path, 'amendment must validate with exactly one branch: keep with a text or ref match, or drop');
+  }
+  return { ok: true, value: amendment as unknown as SessionContextWire<SessionContextAmendmentV1> };
 }
 
 export { DISCLOSABLE_MEMORY_STATES, ENGRAM_MEMORY_TOOL_NAMES };
