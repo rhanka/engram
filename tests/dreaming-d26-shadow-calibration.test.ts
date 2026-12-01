@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  SHADOW_LESSON_TARGET_DOMAINS_V1,
+  SHADOW_NEUTRAL_DOMAINS_V1,
   buildShadowVerifierInputV1,
   computeWilsonLcb95V1,
   evaluateShadowCalibrationGateV1,
@@ -868,5 +870,135 @@ describe("d26 input safety", () => {
     }), clockAt("2026-11-14T09:00:00.000Z")) as { readonly ok: boolean;
       readonly refusal?: { readonly code: string; readonly path: string } },
       "DREAMING_INVALID_SCHEMA", "gate.canary_false_pass_count");
+  });
+});
+
+describe("d26 neutral domains", () => {
+  it("the neutral array carries only the four non-harness domains", () => {
+    expect([...SHADOW_NEUTRAL_DOMAINS_V1]).toEqual([
+      "engram-permanent-lesson", "track-typed-proposal",
+      "track-template-request", "spec-amendment-draft"]);
+    for (const domain of SHADOW_NEUTRAL_DOMAINS_V1) {
+      expect(
+        SHADOW_LESSON_TARGET_DOMAINS_V1 as readonly string[]).toContain(
+        domain);
+    }
+  });
+});
+
+describe("d26 mutant pins", () => {
+  it("an owner confirmation at score 79 does not count", () => {
+    const res = isProspectiveConfirmationCountedV1(freeze({
+      confirmation_kind: "owner_or_pr_or_track",
+      error_observed_on_cited_path: false,
+      fix_concordance_verified: false,
+      citation_overlap_verified: true,
+      verifier_score_0_to_100: 79,
+    }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.counts_toward_confirmed).toBe(false);
+    }
+  });
+
+  it("an error fix at score 80 counts", () => {
+    const res = isProspectiveConfirmationCountedV1(freeze({
+      confirmation_kind: "error_fix",
+      error_observed_on_cited_path: true,
+      fix_concordance_verified: true,
+      citation_overlap_verified: false,
+      verifier_score_0_to_100: 80,
+    }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.counts_toward_confirmed).toBe(true);
+    }
+  });
+
+  it("an error without observation does not count despite concordance", () => {
+    const res = isProspectiveConfirmationCountedV1(freeze({
+      confirmation_kind: "error_fix",
+      error_observed_on_cited_path: false,
+      fix_concordance_verified: true,
+      citation_overlap_verified: false,
+      verifier_score_0_to_100: 90,
+    }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.counts_toward_confirmed).toBe(false);
+    }
+  });
+
+  it("a 0.95 pass rate keeps clause 4 true", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      n_drafts: 40, n_verified_pass: 38, n_confirmed: 24, n_refuted: 0,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.clause4_discrimination).toBe(true);
+      expect(res.value.gate_state).toBe("threshold_met_eligible");
+    }
+  });
+
+  it("one hallucinated citation breaks clause 5 without tripping circuit", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      post_verify_hallucinated_citation_count_50: 1,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.clause5_no_boundary).toBe(false);
+      expect(res.value.gate_state).toBe("shadow_below_threshold");
+    }
+  });
+
+  it("a verifier outside a multi-family inventory is refused", () => {
+    const res = verifyShadowVerifierPairingV1(freeze({ drafter_model_family:
+      "anthropic", verifier_model_family: "mistral", available_families:
+      ["anthropic", "google"] }));
+    expectRefusal(res, "DREAMING_INVALID_SCHEMA",
+      "pairing.verifier_model_family");
+    if (res.ok === false) {
+      expect(res.refusal!.reason).toBe("verifier_unavailable");
+    }
+  });
+
+  it("an invalid draft status is refused", () => {
+    const res = validateShadowLessonDraftV1(freeze({ schema_version: 1,
+      draft_id: "draft-a", target_domain: "engram-permanent-lesson",
+      verification_status: "pending_committee",
+      statement: "lesson-a", drafter_model_family: "anthropic" }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("draft.verification_status");
+    }
+  });
+
+  it("an invalid receipt verdict is refused", () => {
+    const res = validateShadowVerificationReceiptV1(freeze({
+      schema_version: 1, draft_id: "draft-a", verdict: "maybe",
+      verifier_score_0_to_100: 90, verifier_model_family: "google" }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("receipt.verdict");
+    }
+  });
+
+  it("an eligible gate result carries its full partition and reading", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({}),
+      clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value).toEqual({ tenant_id: "tenant-a",
+        workspace_id: "workspace-a", lineage: "lineage-a",
+        target_domain: "engram-permanent-lesson",
+        policy_profile_id: "profile-a",
+        drafter_model_family: "anthropic",
+        verifier_evaluator_id: "eval-a",
+        gate_state: "threshold_met_eligible",
+        clause1_sample_windows: true, clause2_lcb: true,
+        clause3_canaries: true, clause4_discrimination: true,
+        clause5_no_boundary: true, lcb_0_95: expect.closeTo(0.862, 3),
+        evaluated_at: "2026-11-14T09:00:00.000Z" });
+    }
   });
 });
