@@ -1599,3 +1599,114 @@ function parseRemoteWatermarks(wmRaw: PlainDreamingValue | undefined): {
   }
   return { weekly, monthly, cross };
 }
+
+export function evaluateDreamingTriggersV1(
+  input: unknown,
+  clock: unknown,
+): DreamingResultV1<import("./dreaming-contracts.js").DreamingTriggerEvaluationOutcomeV1> {
+  return enterDreaming("trigger", () => {
+    const rec = readRootRecordOnce(input, "trigger");
+    assertClosedKeys(rec, "trigger", TRIGGER_ROOT_KEYS, TRIGGER_ROOT_REQUIRED);
+    const plane = parsePlane(rec.plane!, "trigger.plane");
+    const tenant = parseNonBlankId(rec.tenant_id!, "trigger.tenant_id");
+    const policyRaw = rec.policy!;
+    const policyChecked = verifyDreamingSchedulePolicyV1(policyRaw);
+    if (policyChecked.ok === false) {
+      refuseDreaming(policyChecked.refusal.code, policyChecked.refusal.path, policyChecked.refusal.message);
+    }
+    const policy = (policyChecked as { readonly ok: true; readonly value: AdmittedSchedulePolicyV1 }).value;
+    const instant = readClockInstantOnce(clock, "clock");
+    const clockMs = instant.ms;
+    const clockIso = instant.iso;
+    if (plane === "embedded-local") {
+      if (!Object.hasOwn(rec, "workspace_id")) {
+        refuseDreaming("DREAMING_INVALID_SCHEMA", "trigger.workspace_id", "local requires workspace");
+      }
+      const workspace = parseNonBlankId(rec.workspace_id!, "trigger.workspace_id");
+      const parts = evaluateLocal(rec, tenant, workspace, policy, clockMs, clockIso);
+      return Object.freeze({
+        evaluated_at: clockIso,
+        plane: "embedded-local" as const,
+        scheduled_passes: Object.freeze(parts.scheduled),
+        empty_window_receipts: Object.freeze(parts.emptyReceipts),
+        deferred_triggers: Object.freeze(parts.deferred),
+        superseded_windows: Object.freeze(parts.superseded),
+        absorbed_windows: Object.freeze([]),
+      });
+    }
+    for (const key of ["local_activity", "context_saturation_event"]) {
+      if (Object.hasOwn(rec, key)) {
+        refuseDreaming("DREAMING_PLANE_TRIGGER_MISMATCH", `trigger.${key}`, "remote forbids local key");
+      }
+    }
+    if (!Object.hasOwn(rec, "remote_triggers")) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "trigger.remote_triggers", "remote requires triggers");
+    }
+    const triggers = parseRemoteTriggers(rec.remote_triggers!, "trigger.remote_triggers");
+    const barrier = requireBarrier(rec, triggers[0]!);
+    if (barrier.tenant_id !== tenant) {
+      refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.sync_barrier", "tenant mismatch");
+    }
+    const hasWorkspace = Object.hasOwn(rec, "workspace_id");
+    const workspaceRaw = hasWorkspace ? rec.workspace_id! : undefined;
+    if (workspaceRaw === null || typeof workspaceRaw === "undefined") {
+      refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.workspace_id", "workspace invalid");
+    }
+    if (typeof workspaceRaw !== "undefined" && workspaceRaw === "unknown") {
+      refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.workspace_id", "workspace unknown");
+    }
+    const workspace = typeof workspaceRaw === "undefined"
+      ? barrier.synced_workspace_ids[0]!
+      : parseNonBlankId(workspaceRaw, "trigger.workspace_id");
+    const wmRaw = Object.hasOwn(rec, "watermarks") ? rec.watermarks! : undefined;
+    const parsedWm = parseRemoteWatermarks(wmRaw);
+    const weeklyWm = parsedWm.weekly;
+    const monthlyWm = parsedWm.monthly;
+    const crossWm = parsedWm.cross;
+    const syncThrough = (() => {
+      let max = BigInt(0);
+      for (const hwc of barrier.high_water_cursors) {
+        const n = BigInt(hwc.through_cursor);
+        if (n > max) max = n;
+      }
+      return max.toString();
+    })();
+    const scopeDigestRemote = makeScopeDigest(workspace);
+    const scheduled: import("./dreaming-contracts.js").DreamingScheduledPassV1[] = [];
+    const emptyReceipts: import("./dreaming-contracts.js").DreamingEmptyWindowReceiptV1[] = [];
+    const absorbed: import("./dreaming-contracts.js").DreamingAbsorbedWindowV1[] = [];
+    evaluateRemoteWeeklyMonthly({
+      clockMs,
+      triggers,
+      barrier,
+      weeklyWm,
+      monthlyWm,
+      crossWm,
+      syncThrough,
+      tenant,
+      scopeDigest: scopeDigestRemote,
+      policyDigest: policy.policy_digest,
+      clockIso,
+      scheduled,
+      emptyReceipts,
+    });
+    evaluateRemoteLateSync({
+      rec,
+      policy,
+      tenant,
+      scopeDigest: scopeDigestRemote,
+      triggers,
+      scheduled,
+      absorbed,
+    });
+    return Object.freeze({
+      evaluated_at: clockIso,
+      plane: "external-host" as const,
+      scheduled_passes: Object.freeze(scheduled),
+      empty_window_receipts: Object.freeze(emptyReceipts),
+      deferred_triggers: Object.freeze([]),
+      superseded_windows: Object.freeze([]),
+      absorbed_windows: Object.freeze(absorbed),
+    });
+  });
+}
