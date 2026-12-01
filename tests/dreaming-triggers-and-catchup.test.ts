@@ -1930,9 +1930,41 @@ describe("dreaming triggers and catch-up", () => {
       "DREAMING_INVALID_SCHEMA",
       "commit.candidates[0].citations",
     );
+  });
 
-
-});
+  it("a 400-window backlog is refused instead of silently truncated", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const input = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: {
+        current_journal_cursor: "9999",
+        noted_turns_since_cursor: 0,
+        noted_turn_text_bytes_since_cursor: 0,
+        closed_sessions_since_cursor: 0,
+        closed_sessions_today: 0,
+        last_interactive_activity_at: "2026-11-14T08:00:00.000Z",
+      },
+      watermarks: {
+        nightly: {
+          trigger: "nightly",
+          deterministic_through_cursor: "10",
+          model_synthesis_through_cursor: "10",
+          last_completed_window_id: "local-day:2024-01-01",
+        },
+      },
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(input, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.watermarks.nightly.last_completed_window_id",
+    );
+  });
 
   it("late-sync :rev0 base normalizes to a single :rev1 amendment (MAJOR-2)", () => {
     const policy = makePolicy({
@@ -1978,6 +2010,7 @@ describe("dreaming triggers and catch-up", () => {
       expect(res.value.scheduled_passes[0]!.coalesced_window_ids).toEqual(["iso-week:2026-W40"]);
     }
   });
+
   it("malformed nightly window id is refused (MINOR-2a)", () => {
     const policy = makePolicy({ local_iana_timezone: "UTC" });
     const input = freeze({
@@ -2011,6 +2044,7 @@ describe("dreaming triggers and catch-up", () => {
       "trigger.watermarks.nightly.last_completed_window_id",
     );
   });
+
   it("malformed midday and weekly window ids are refused (MINOR-2b)", () => {
     const policy = makePolicy({ local_iana_timezone: "UTC" });
     const barrier = makeBarrier({ tenant_id: "tenant-a" });
@@ -2071,5 +2105,104 @@ describe("dreaming triggers and catch-up", () => {
       "DREAMING_INVALID_SCHEMA",
       "trigger.watermarks.weekly.last_completed_window_id",
     );
+  });
+
+  it("malformed monthly and cross window ids are refused (MINOR-2c)", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const barrier = makeBarrier({ tenant_id: "tenant-a" });
+    const badMonthly = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["monthly"],
+      sync_barrier: barrier,
+      watermarks: {
+        monthly: {
+          trigger: "monthly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "utc-month:2026-13",
+        },
+      },
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(badMonthly, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.watermarks.monthly.last_completed_window_id",
+    );
+    const badCross = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      policy,
+      remote_triggers: ["cross-repository"],
+      sync_barrier: makeBarrier({
+        tenant_id: "tenant-a",
+        synced_workspace_ids: ["workspace-a", "workspace-b", "workspace-c"],
+        high_water_cursors: ["workspace-a", "workspace-b", "workspace-c"].map((id) => ({
+          workspace_id: id,
+          through_cursor: "200",
+          kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          synced_at: "2026-11-14T09:00:00.000Z",
+        })),
+      }),
+      watermarks: {
+        cross_repository: {
+          trigger: "cross-repository",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "cross-repo:2026-W99",
+        },
+      },
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(badCross, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.watermarks.cross_repository.last_completed_window_id",
+    );
+  });
+
+  it("quiescence-deferred nightly asserts the exact deferred entry", () => {
+    const policy = makePolicy({
+      local_iana_timezone: "UTC",
+      local_nightly_hour: 2,
+      min_quiescence_before_scheduled_ms: 60000,
+    });
+    const input = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: {
+        current_journal_cursor: "150",
+        noted_turns_since_cursor: 0,
+        noted_turn_text_bytes_since_cursor: 0,
+        closed_sessions_since_cursor: 0,
+        closed_sessions_today: 0,
+        last_interactive_activity_at: "2026-11-14T08:59:50.000Z",
+      },
+      watermarks: {
+        nightly: {
+          trigger: "nightly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "local-day:2026-11-13",
+        },
+      },
+    });
+    const res = evaluateDreamingTriggersV1(input, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.scheduled_passes).toEqual([]);
+      expect(res.value.deferred_triggers).toEqual([
+        { trigger: "nightly", reason: "quiescence_not_met", remaining_quiescence_ms: 50000 },
+      ]);
+    }
   });
 });
