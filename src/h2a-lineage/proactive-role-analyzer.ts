@@ -663,3 +663,32 @@ export function analyzeProactiveRole(rawEvent: unknown, rawContext: unknown): An
   if (!pipeline.ok) return pipeline;
   return { ok: true, value: pipeline.value };
 }
+
+/** Compile-time proof that proposal brands cannot be forged from plain strings. */
+export function brandsAreRequired(): void {
+  const seed = toProposalId("c".repeat(32));
+  const good: ProposalId = seed;
+  void good;
+  // @ts-expect-error - a plain string is not a branded ProposalId
+  const badShape: ProposalId = "prp:cccccccccccccccccccccccccccccccc";
+  void badShape;
+  // @ts-expect-error - a number is not a branded ProposalId
+  const badKind: ProposalId = 42;
+  void badKind;
+  const takeDigest = (digest: Sha256Digest): string => digest;
+  // @ts-expect-error - an unprefixed string is not a Sha256Digest
+  takeDigest("cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc");
+  // @ts-expect-error - an empty string is not a Sha256Digest
+  takeDigest("");
+  const takeRole = (role: H2ARole): H2ARole => role;
+  // @ts-expect-error - an unknown string is not a closed H2ARole
+  takeRole("BOSS");
+  const pinned = {
+    templateId: "sentropic.h2a-roles-and-activities",
+    templateVersion: "1.0.0",
+    templateDigestSha256: seed as unknown as Sha256Digest,
+  };
+  // @ts-expect-error - a template ref without lineage is not a lineage-pinned envelope
+  const pin: AdmittedTemplateRef & { readonly lineage: "h2a" } = pinned;
+  void pin;
+}
