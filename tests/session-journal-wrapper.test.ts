@@ -1930,6 +1930,98 @@ describe("tests/session-journal-wrapper.test.ts", () => {
   );
 
   it(
+    "t5: an envelope and a binding that disagree on tenant, workspace, worktree, session or " +
+      "mandate digest are refused UNAUTHORIZED, and nothing is recorded",
+    async () => {
+      const unassignedBinding = makeBinding({ role_ref: undefined, mandate_digest: undefined });
+      const roleNullBinding = makeBinding({ role_ref: undefined, mandate_digest: MANDATE_DIGEST });
+      const msg = (f: string) => `Envelope and binding disagree on ${f}.`;
+      const disagreements: ReadonlyArray<
+        readonly [string, RawSessionEventEnvelope, SessionContextBindingV1, string]
+      > = [
+        ["tenant b", makeEnvelope({ sourceId: "t5-1" }), makeBinding({ tenant_id: "t-other" }), msg("tenant")],
+        ["tenant e", makeEnvelope({ sourceId: "t5-2", tenantId: "t-other" }), makeBinding(), msg("tenant")],
+        ["ws b", makeEnvelope({ sourceId: "t5-3" }), makeBinding({ workspace_id: "w-other" }), msg("workspace")],
+        ["ws e", makeEnvelope({ sourceId: "t5-4", workspaceId: "w-other" }), makeBinding(), msg("workspace")],
+        [
+          "wt b",
+          makeEnvelope({ sourceId: "t5-5" }),
+          makeBinding({ derived_worktree_id: OTHER_WORKTREE_ID }),
+          msg("worktree"),
+        ],
+        [
+          "wt e",
+          makeEnvelope({ sourceId: "t5-6", derivedWorktreeId: OTHER_WORKTREE_ID }),
+          makeBinding(),
+          msg("worktree"),
+        ],
+        ["sess b", makeEnvelope({ sourceId: "t5-7" }), makeBinding({ session_pseudo_id: SESSION_B }), msg("session")],
+        ["sess e", makeEnvelope({ sourceId: "t5-8", sessionPseudoId: SESSION_B }), makeBinding(), msg("session")],
+        [
+          "dig diff",
+          makeEnvelope({ sourceId: "t5-9" }),
+          makeBinding({ mandate_digest: OTHER_DIGEST }),
+          msg("mandate digest"),
+        ],
+        ["dig miss", makeEnvelope({ sourceId: "t5-10" }), unassignedBinding, msg("mandate digest")],
+        ["dig extra", makeEnvelope({ sourceId: "t5-11", mandateRef: null }), makeBinding(), msg("mandate digest")],
+        [
+          "role diff",
+          makeEnvelope({ sourceId: "t5-12", mandateRef: makeMandate("PRINCIPAL") }),
+          makeBinding({ role_ref: "AGENTS" }),
+          msg("mandate role"),
+        ],
+        ["role miss", makeEnvelope({ sourceId: "t5-13" }), roleNullBinding, msg("mandate role")],
+        [
+          "role extra",
+          makeEnvelope({ sourceId: "t5-14", mandateRef: makeMandate(null) }),
+          makeBinding(),
+          msg("mandate role"),
+        ],
+      ];
+
+      const h = createHarness();
+      for (const [label, env, binding, message] of disagreements) {
+        expect(await h.journal.noteSessionEvent(env, { binding }), label).toEqual({
+          recorded: captureError("UNAUTHORIZED", message),
+        });
+      }
+      expect(h.commits.length).toBe(0);
+      expect(h.getSliceCalls()).toBe(0);
+
+      // Positive symmetric controls: unassigned D16 & role:null mandate both record exact Spec 1 results.
+      const hDirect = createHarness();
+      const envD16 = makeEnvelope({ sourceId: "t5-ok-d16", mandateRef: null });
+      const envRoleNull = makeEnvelope({ sourceId: "t5-ok-rolenull", mandateRef: makeMandate(null) });
+      expect(await h.journal.noteSessionEvent(envD16, { binding: unassignedBinding })).toEqual({
+        recorded: await hDirect.front.recordSessionEvent(envD16),
+      });
+      expect(await h.journal.noteSessionEvent(envRoleNull, { binding: roleNullBinding })).toEqual({
+        recorded: await hDirect.front.recordSessionEvent(envRoleNull),
+      });
+
+      // Symmetric session guard on decideSessionDisclosure (both directions).
+      for (const [curr, bSess] of [
+        [SESSION_A, SESSION_B],
+        [SESSION_B, SESSION_A],
+      ] as const) {
+        expect(
+          decideSessionDisclosure({
+            transport: "mcp_search",
+            currentSessionPseudoId: curr,
+            binding: makeBinding({ session_pseudo_id: bSess }),
+          }),
+        ).toEqual(
+          captureError(
+            "UNAUTHORIZED",
+            "disclosureInput.binding.session_pseudo_id disagrees with currentSessionPseudoId.",
+          ),
+        );
+      }
+    },
+  );
+
+  it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
       "nothing from the platform",
     () => {
