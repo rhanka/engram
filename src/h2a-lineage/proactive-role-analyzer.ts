@@ -274,10 +274,11 @@ export function admitProactiveEvent(rawEvent: unknown): Entered<AdmittedEvent> {
     checkTemplateId(settled.roleTemplate, "event.roleTemplate", H2A_ROLES_TEMPLATE_ID);
     checkTemplateId(settled.ruleScope.harnessTemplate, "event.ruleScope.harnessTemplate", H2A_HARNESS_TEMPLATE_ID);
     checkOverlayPaths(settled.ruleScope.overlayPaths);
-    checkSubagentAddress(settled.actorAddress, settled.parentScopes);
+    const effectiveAddress = settled.actorAddress ?? settled.actorPseudoId;
+    checkSubagentAddress(effectiveAddress, settled.parentScopes);
     return Object.freeze({
       ...settled,
-      actorAddress: settled.actorAddress ?? settled.actorPseudoId,
+      actorAddress: effectiveAddress,
       parentScopes: Object.freeze([...(settled.parentScopes ?? [])]),
       declaredCapabilities: Object.freeze([...(settled.declaredCapabilities ?? [])]),
       verifiedPrincipalMatch: settled.verifiedPrincipalMatch ?? false,
@@ -617,15 +618,19 @@ export function decideStageTwo(
   } catch {
     return { ...fallback, calls: 1 };
   }
-  if (!isRecord(verdict)) return { ...fallback, calls: 1 };
-  if (verdict.ok === true) {
-    const roleId: unknown = verdict.roleId;
+  try {
+    if (!isRecord(verdict)) return { ...fallback, calls: 1 };
+    if ((verdict as { readonly ok: unknown }).ok === true) {
+      const roleId: unknown = (verdict as { readonly roleId: unknown }).roleId;
       if (typeof roleId !== "string" || !(H2A_ROLES as readonly string[]).includes(roleId)) {
         return { ...fallback, calls: 1 };
       }
       if (!candidates.some((candidate) => candidate.roleId === roleId)) return { ...fallback, calls: 1 };
       return { role: roleId as H2ARole, engineKind: "llm-mesh-decision-v1", accepted: true, calls: 1 };
     }
+  } catch {
+    return { ...fallback, calls: 1 };
+  }
   return { ...fallback, calls: 1 };
 };
 
@@ -673,7 +678,8 @@ const buildProposal = (
 
 /**
  * Commits the raw event first, queues the analysis, and proposes by deterministic scoring
- * (`S4 §2.1`, `§2.2`): pure, advisory-only, `under 25 ms` of injected clock, zero model calls.
+ * (`S4 §2.1`, `§2.2`): pure, advisory-only, strictly `under 25 ms` of injected clock, zero model
+ * calls. An elapsed `>= 25 ms` refuses instead of proposing.
  */
 export function analyzeProactiveRole(rawEvent: unknown, rawContext: unknown): AnalyzeProactiveRoleResult {
   const event = admitProactiveEvent(rawEvent);
@@ -690,12 +696,16 @@ export function analyzeProactiveRole(rawEvent: unknown, rawContext: unknown): An
     const eventRecordId = `raw_${recordDigest.slice("sha256:".length).slice(0, 32)}`;
     const stage2 = decideStageTwo(context.value, resolved, recordDigest);
     const end = readClockMs(context.value.clock);
+    const elapsedMs = end.ms - start.ms;
+    if (elapsedMs >= 25) {
+      refuse<Code>(CLOCK_INVALID, "context.clock.now", "complete within 25 ms of injected clock");
+    }
     return Object.freeze({
       receipt: Object.freeze({
         eventRecordId,
         recordDigest,
         h2aProactiveRoleAnalysisQueued: true as const,
-        elapsedMs: end.ms - start.ms,
+        elapsedMs,
       }),
       proposal: buildProposal(event.value, resolved, stage2, recordDigest, eventRecordId, end.iso),
     });

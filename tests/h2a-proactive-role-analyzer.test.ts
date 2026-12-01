@@ -569,6 +569,44 @@ describe("proactive role RED3: stage-2 tie-break with zero-retry fallback", () =
     }
   });
 
+  it("falls back when the verdict getter throws or the verdict proxy is revoked", () => {
+    const throwingGetter = {
+      isHealthy: () => true,
+      decide: () => ({
+        get ok() { throw new Error("ok boom"); },
+        roleId: "CONDUCTOR",
+      }),
+    };
+    const onThrowingGetter = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: throwingGetter }),
+    );
+    expect(onThrowingGetter.proposal.proposedRoleId).toBe("EXECUTIF");
+    expect(onThrowingGetter.proposal.engineKind).toBe("deterministic-rules-v1");
+    const throwingRoleGetter = {
+      isHealthy: () => true,
+      decide: () => ({
+        ok: true as const,
+        get roleId(): string { throw new Error("role boom"); },
+      }),
+    };
+    const onThrowingRole = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: throwingRoleGetter }),
+    );
+    expect(onThrowingRole.proposal.proposedRoleId).toBe("EXECUTIF");
+    expect(onThrowingRole.proposal.engineKind).toBe("deterministic-rules-v1");
+    const { proxy, revoke } = Proxy.revocable({ ok: true, roleId: "CONDUCTOR" }, {});
+    revoke();
+    const revokedPort = { isHealthy: () => true, decide: () => proxy };
+    const onRevoked = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: revokedPort }),
+    );
+    expect(onRevoked.proposal.proposedRoleId).toBe("EXECUTIF");
+    expect(onRevoked.proposal.engineKind).toBe("deterministic-rules-v1");
+  });
+
   it("refuses a degenerate candidate set without calling out", () => {
     const tie = tieBreakPort({ ok: true, roleId: "AGENTS" });
     const empty = decideStageTwo(
@@ -958,6 +996,36 @@ describe("proactive role alternatives: each predicate stands alone", () => {
     });
   });
 
+  it("scores PathClass and artifact class evidence instead of ignoring it", () => {
+    const codeActivity = baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true });
+    const allowed = analyzedOk(baseEvent({ activity: codeActivity }), baseContext());
+    expect(allowed.proposal.proposedRoleId).toBe("AGENTS");
+    expect(allowed.proposal.confidenceBps).toBe(9_000);
+    expect(allowed.proposal.rationale).toBe("stage1:AGENTS:code-test-branch");
+    expect(allowed.proposal.proposedRuleScope.recommendedAllowedPathGlobs).toEqual(["src/**"]);
+    const forbidden = analyzedOk(baseEvent({
+      activity: baseActivity({
+        editsCode: true,
+        runsTestRunner: true,
+        insideFeatureBranch: true,
+        pathClasses: ["forbidden"],
+        artifactClasses: ["forbidden-protected"],
+      }),
+    }), baseContext());
+    expect(forbidden.proposal.proposedRoleId).toBe("AGENTS");
+    expect(forbidden.proposal.confidenceBps).toBe(4_000);
+    expect(forbidden.proposal.rationale).toBe("stage1:AGENTS:forbidden-protected-path");
+    expect(forbidden.proposal.proposedRuleScope.recommendedAllowedPathGlobs).toEqual([]);
+    expectRefusal(refusedEvent({
+      activity: baseActivity({ pathClasses: ["bogus"] }),
+    }), "PROACTIVE_ROLE_INVALID_SCHEMA", "event.activity.pathClasses[0]",
+    "be one of: allowed, forbidden, conditional, unknown");
+    expectRefusal(refusedEvent({
+      activity: baseActivity({ artifactClasses: ["bogus"] }),
+    }), "PROACTIVE_ROLE_INVALID_SCHEMA", "event.activity.artifactClasses[0]",
+    "be one of: allowed-source, test, spec-doc, governance-config, forbidden-protected");
+  });
+
   it("keeps the union proposal kind while emitting unassigned sessions only", () => {
     const out = analyzedOk(baseEvent({
       activity: baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true }),
@@ -974,6 +1042,64 @@ describe("proactive role alternatives: each predicate stands alone", () => {
       },
     }), baseContext());
     expect(out.proposal.proposedRuleScope.recommendedSkillGraphIds).toEqual(["harness/test"]);
+  });
+  it("holds CONTROL pure and drops it on impure mandate, signing, and code edits", () => {
+    const pure = analyzedOk(baseEvent({
+      activity: baseActivity({ verificationCategory: "security" }),
+    }), baseContext());
+    expect(pure.proposal.proposedRoleId).toBe("CONTROL");
+    expect(pure.proposal.confidenceBps).toBe(7_000);
+    const impureEdits = analyzedOk(baseEvent({
+      activity: baseActivity({ verificationCategory: "security", editsCode: true }),
+    }), baseContext());
+    expect(impureEdits.proposal.proposedRoleId).toBe("AGENTS"); // Kills mutant: CONTROL allows edits
+    expect(impureEdits.proposal.confidenceBps).toBe(4_000);
+    const impureMandate = analyzedOk(baseEvent({
+      activity: baseActivity({
+        verificationCategory: "security",
+        issuesMandate: true,
+        presentsDecisionDossier: true,
+      }),
+    }), baseContext());
+    expect(impureMandate.proposal.proposedRoleId).toBe("MANDATAIRE");
+    expect(impureMandate.proposal.confidenceBps).toBe(6_000);
+    expect(impureMandate.proposal.rationale).toBe("stage1:MANDATAIRE:executive-mandate+decision-dossier+ceiling-unauthenticated");
+    const impureOrchestration = analyzedOk(baseEvent({
+      activity: baseActivity({ verificationCategory: "security", orchestratesMultiInstance: true }),
+    }), baseContext());
+    expect(impureOrchestration.proposal.proposedRoleId).toBe("CONDUCTOR");
+    expect(impureOrchestration.proposal.confidenceBps).toBe(8_000);
+  });
+
+  it("bounds the analysis under 25 ms on both sides of the budget", () => {
+    const fast = analyzedOk(baseEvent({
+      activity: baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true }),
+    }), baseContext({ clock: clockAt("2026-11-15T10:00:00.000Z", "2026-11-15T10:00:00.024Z") }));
+    expect(fast.receipt.elapsedMs).toBe(24);
+    expect(fast.proposal.proposedRoleId).toBe("AGENTS");
+    expectRefusal(analyzeProactiveRole(baseEvent({
+      activity: baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true }),
+    }), baseContext({ clock: clockAt("2026-11-15T10:00:00.000Z", "2026-11-15T10:00:00.025Z") })),
+    "PROACTIVE_ROLE_INVALID_CLOCK", "context.clock.now", "complete within 25 ms of injected clock");
+  });
+  it("checks the effective subagent address after defaulting the actor pseudo id", () => {
+    expectRefusal(analyzeProactiveRole(baseEvent({
+      actorPseudoId: "par~kid",
+      parentScopes: [],
+    }), baseContext()), "PROACTIVE_ROLE_INVALID_SCHEMA", "event.parentScopes",
+    "be non-empty when actorAddress is a subagent address");
+    const clamped = analyzedOk(baseEvent({
+      actorPseudoId: "par~kid",
+      parentScopes: ["scope-a"],
+      activity: baseActivity({ orchestratesMultiInstance: true }),
+      ruleScope: {
+        ...(baseEvent().ruleScope as Record<string, unknown>),
+        allowedScopes: ["scope-a"],
+      },
+    }), baseContext());
+    expect(clamped.proposal.proposedRoleId).toBe("AGENTS");
+    expect(clamped.proposal.candidateInstanceRoleDelta.scopes).toEqual(["scope-a"]);
+    expect(clamped.proposal.candidateInstanceRoleDelta.rootScope).toBe("scope-a");
   });
 
   it("proves branded internals at compile time via @ts-expect-error", () => {
