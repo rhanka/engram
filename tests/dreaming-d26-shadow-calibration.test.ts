@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { verifyShadowVerifierPairingV1 } from "../engram-memory/dreaming-shadow.js";
+import {
+  computeWilsonLcb95V1,
+  verifyShadowVerifierPairingV1,
+} from "../engram-memory/dreaming-shadow.js";
 
 function freeze<T>(v: T): T {
   return Object.freeze(v) as T;
+}
+
+function expectRefusal(
+  res: { readonly ok: boolean; readonly refusal?: { readonly code: string;
+    readonly path: string } },
+  code: string,
+  path: string,
+): void {
+  expect(res.ok).toBe(false);
+  if (res.ok === false) {
+    expect(res.refusal!.code).toBe(code);
+    expect(res.refusal!.path).toBe(path);
+  }
 }
 
 describe("d26 shadow pairing", () => {
@@ -14,6 +30,76 @@ describe("d26 shadow pairing", () => {
     if (res.ok === false) {
       expect(res.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
       expect(res.refusal.path).toBe("pairing.verifier_model_family");
+      expect(res.refusal.reason).toBe("family_collusion");
+    }
+  });
+
+  it("a verifier of an unknown family is refused", () => {
+    const res = verifyShadowVerifierPairingV1(freeze({ drafter_model_family:
+      "anthropic", verifier_model_family: "unknown", available_families:
+      ["anthropic", "google"] }));
+    expectRefusal(res, "DREAMING_INVALID_SCHEMA",
+      "pairing.verifier_model_family");
+    if (res.ok === false) {
+      expect(res.refusal!.reason).toBe("unknown_verifier_family");
+    }
+  });
+
+  it("a drafter of an unknown family is refused", () => {
+    const res = verifyShadowVerifierPairingV1(freeze({ drafter_model_family:
+      "unknown", verifier_model_family: "google", available_families:
+      ["anthropic", "google"] }));
+    expectRefusal(res, "DREAMING_INVALID_SCHEMA",
+      "pairing.drafter_model_family");
+    if (res.ok === false) {
+      expect(res.refusal!.reason).toBe("unknown_drafter_family");
+    }
+  });
+
+  it("a single-family draft is quarantined", () => {
+    const res = verifyShadowVerifierPairingV1(freeze({ drafter_model_family:
+      "anthropic", verifier_model_family: "google", available_families:
+      ["anthropic"] }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.quarantined).toBe(true);
+      expect(res.value.verification_status).toBe(
+        "pending_independent_family");
+      expect(res.value.drafter_model_family).toBe("anthropic");
+      expect(res.value.verifier_model_family).toBe("google");
+    }
+  });
+
+  it("a disjoint pairing passes without quarantine", () => {
+    const res = verifyShadowVerifierPairingV1(freeze({ drafter_model_family:
+      "anthropic", verifier_model_family: "google", available_families:
+      ["anthropic", "google"] }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.quarantined).toBe(false);
+      expect(res.value.verification_status).toBe("pending_verification");
+    }
+  });
+});
+
+describe("d26 wilson threshold", () => {
+  it("20 of 20 stays below the threshold", () => {
+    const res = computeWilsonLcb95V1(freeze({ confirmed: 20, resolved: 20 }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.confirmed).toBe(20);
+      expect(res.value.resolved).toBe(20);
+      expect(res.value.meets_threshold).toBe(false);
+      expect(res.value.lcb_0_95 < 0.85).toBe(true);
+    }
+  });
+
+  it("24 of 24 reaches the threshold", () => {
+    const res = computeWilsonLcb95V1(freeze({ confirmed: 24, resolved: 24 }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.meets_threshold).toBe(true);
+      expect(res.value.lcb_0_95 >= 0.85).toBe(true);
     }
   });
 });
