@@ -136,8 +136,9 @@ export const SHADOW_LESSON_TARGET_DOMAINS_V1 = ["engram-permanent-lesson",
   "spec-amendment-draft"] as const;
 export type ShadowLessonTargetDomainV1 =
   (typeof SHADOW_LESSON_TARGET_DOMAINS_V1)[number];
-export const SHADOW_NEUTRAL_DOMAINS_V1 =
-  SHADOW_LESSON_TARGET_DOMAINS_V1;
+export const SHADOW_NEUTRAL_DOMAINS_V1 = ["engram-permanent-lesson",
+  "track-typed-proposal", "track-template-request",
+  "spec-amendment-draft"] as const;
 export type ShadowNeutralDomainV1 =
   (typeof SHADOW_NEUTRAL_DOMAINS_V1)[number];
 
