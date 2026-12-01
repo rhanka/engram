@@ -724,6 +724,35 @@ describe("d26 shadow draft contract", () => {
       verifier_provider_id: "globex" }));
     expect(res.ok).toBe(true);
   });
+
+  it("a full spec draft is admitted", () => {
+    const res = validateShadowLessonDraftV1(draftBase({
+      pass_idempotency_key: "pass-a",
+      trigger: "nightly",
+      watch_signature: { cited_path_fingerprints: [digestA],
+        cited_symbol_or_rule_keys: ["sym-a"],
+        predicted_failure_codes: ["E_GATE"] },
+      drafter_receipt: { provider_id: "acme",
+        model_family: "anthropic", served_model_id: "claude-4",
+        route_attempt_digest: digestB },
+      draft_digest: digestB,
+    }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.draft_id).toBe("draft-a");
+      expect(res.value.citations.length).toBe(2);
+    }
+  });
+
+  it("a full spec draft with a bad trigger is refused", () => {
+    const res = validateShadowLessonDraftV1(draftBase({
+      trigger: "someday",
+    }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("draft.trigger");
+    }
+  });
 });
 
 describe("d26 shadow receipt contract", () => {

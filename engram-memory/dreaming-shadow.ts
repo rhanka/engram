@@ -808,6 +808,66 @@ export type AdmittedShadowDraftV1 = ShadowAdmitted<"shadow_draft", {
   readonly citations: readonly CitationV1[];
 }>;
 
+const WATCH_KEYS = new Set(["cited_path_fingerprints",
+  "cited_symbol_or_rule_keys", "predicted_failure_codes"]);
+const WATCH_REQUIRED = [...WATCH_KEYS];
+
+function parseWatchSignature(value: PlainDreamingValue, path: string)
+  : void {
+  if (!isPlainDreamingRecord(value)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path,
+      `${path} must be a plain watch signature object`);
+  }
+  assertClosedKeys(value, path, WATCH_KEYS, WATCH_REQUIRED);
+  const fps = value.cited_path_fingerprints!;
+  if (!Array.isArray(fps) || fps.length < 1 || fps.length > 100) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA",
+      `${path}.cited_path_fingerprints`,
+      "watch fingerprints must hold [1, 100] digests");
+  }
+  for (let i = 0; i < (fps as readonly unknown[]).length; i += 1) {
+    parseDigest((fps as readonly PlainDreamingValue[])[i]!,
+      `${path}.cited_path_fingerprints[${i}]`);
+  }
+  for (const key of ["cited_symbol_or_rule_keys",
+    "predicted_failure_codes"] as const) {
+    const list = value[key]!;
+    if (!Array.isArray(list) || list.length < 1 ||
+      list.length > 100) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.${key}`,
+        `${path}.${key} must hold [1, 100] entries`);
+    }
+    for (let i = 0; i < (list as readonly unknown[]).length; i += 1) {
+      parseNonBlankId((list as readonly PlainDreamingValue[])[i]!,
+        `${path}.${key}[${i}]`);
+    }
+  }
+}
+
+const DRAFTER_RECEIPT_KEYS = new Set(["provider_id", "model_family",
+  "served_model_id", "route_attempt_digest"]);
+const DRAFTER_RECEIPT_REQUIRED = [...DRAFTER_RECEIPT_KEYS];
+
+function parseDrafterReceipt(value: PlainDreamingValue, path: string)
+  : void {
+  if (!isPlainDreamingRecord(value)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path,
+      `${path} must be a plain drafter receipt object`);
+  }
+  assertClosedKeys(value, path, DRAFTER_RECEIPT_KEYS,
+    DRAFTER_RECEIPT_REQUIRED);
+  parseNonBlankId(value.provider_id!, `${path}.provider_id`);
+  const family = parseFamily(value.model_family!,
+    `${path}.model_family`);
+  if (family === "unknown") {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.model_family`,
+      "drafter family unknown is refused", "unknown_drafter_family");
+  }
+  parseNonBlankId(value.served_model_id!, `${path}.served_model_id`);
+  parseDigest(value.route_attempt_digest!,
+    `${path}.route_attempt_digest`);
+}
+
 const DRAFT_KEYS = new Set(["schema_version", "draft_id",
   "pass_idempotency_key", "trigger", "target_domain",
   "verification_status", "statement", "citations", "watch_signature",
@@ -863,6 +923,33 @@ export function validateShadowLessonDraftV1(input: unknown)
       refuseDreaming("DREAMING_INVALID_SCHEMA", "draft.citations",
         "draft needs >= 2 distinct citations or one owner correction",
         "citation_floor_unmet");
+    }
+    // Full §2.2 keys: accepted and validated when present; the lot
+    // requires the subset above, downstream lots bind the rest.
+    if (Object.hasOwn(rec, "pass_idempotency_key")) {
+      parseNonBlankId(rec.pass_idempotency_key!,
+        "draft.pass_idempotency_key");
+    }
+    if (Object.hasOwn(rec, "trigger")) {
+      const trigger = rec.trigger!;
+      if (trigger !== "nightly" && trigger !== "mid-day" &&
+        trigger !== "context-saturation" && trigger !== "weekly" &&
+        trigger !== "monthly" && trigger !== "cross-repository" &&
+        trigger !== "late-sync-amendment") {
+        refuseDreaming("DREAMING_INVALID_SCHEMA", "draft.trigger",
+          "draft trigger must be a dreaming pass trigger");
+      }
+    }
+    if (Object.hasOwn(rec, "watch_signature")) {
+      parseWatchSignature(rec.watch_signature!,
+        "draft.watch_signature");
+    }
+    if (Object.hasOwn(rec, "drafter_receipt")) {
+      parseDrafterReceipt(rec.drafter_receipt!,
+        "draft.drafter_receipt");
+    }
+    if (Object.hasOwn(rec, "draft_digest")) {
+      parseDigest(rec.draft_digest!, "draft.draft_digest");
     }
     return Object.freeze({ draft_id, target_domain,
       verification_status: status as ShadowDraftVerificationStatusV1,
