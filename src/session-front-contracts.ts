@@ -886,8 +886,8 @@ export function validateSessionExtractionProposalBatch(input: unknown): Result<S
 }
 
 // ── Block A (SJ-1a): selector, Track scope reference, query, watermark,
-// request, item reference, delivery, policy. One definition per symbol;
-// amendments, the wire codec and history matches belong to later lots.
+// request, item reference, delivery, policy. One definition per symbol.
+// SJ-5a adds the history match and the wire form below; the codec follows.
 export type SessionContextSelectorMatchV1 = { readonly kind: "text"; readonly text: string } | { readonly kind: "ref"; readonly ref: string } | { readonly kind: "withheld"; readonly textDigest: Sha256Digest };
 export interface SessionContextSelectorV1 { readonly selectorId: string; readonly match: SessionContextSelectorMatchV1; readonly by: "agent" | "shadow"; readonly authorModelRef?: string; readonly sourceEventRecordIds: readonly string[]; }
 export interface SessionTrackScopeRefV1 { readonly repoKey: string; readonly workspace: string; readonly aggregateId: string; readonly role: string; readonly aggregateKind: string; readonly baselineCommit?: string; readonly decisionGateId?: string; readonly decisionGateDigest?: Sha256Digest; }
@@ -928,6 +928,145 @@ export interface SessionExtractionBatchFieldsV1 {
 
 export interface SessionExtractionReceiptFieldsV1 {
   readonly contextAmendmentVerdicts?: readonly SessionContextGateVerdictV1[];
+}
+
+// ── Block A (SJ-5a): history match and wire form. One definition per symbol.
+export interface SessionHistoryMatchV1 {
+  readonly eventRecordId: string;
+  readonly digest: Sha256Digest;
+  readonly locator: string;
+  readonly lineStart: number;
+  readonly lineEnd: number;
+  readonly disclosure: "text" | "reference";
+  readonly text?: string;
+}
+
+/** Wire key: camelCase to snake_case, one underscore per uppercase letter. */
+type SnakeKey<S extends string> = S extends `${infer H}${infer T}`
+  ? `${H extends Lowercase<H> ? H : `_${Lowercase<H>}`}${SnakeKey<T>}`
+  : S;
+
+/** Wire form of T: every property name in snake_case, at every depth. */
+export type SessionContextWire<T> = T extends readonly (infer U)[]
+  ? readonly SessionContextWire<U>[]
+  : T extends object
+    ? { readonly [K in keyof T as SnakeKey<K & string>]: SessionContextWire<T[K]> }
+    : T;
+
+/** Every camelCase journal key the wire codec converts. Unknown keys refuse. */
+const SESSION_CONTEXT_KNOWN_KEYS: ReadonlySet<string> = new Set([
+  "op", "by", "authorModelRef", "sourceEventRecordIds", "basedOnVersion",
+  "match", "kind", "text", "ref", "textDigest", "selectorId", "repoKey",
+  "workspace", "aggregateId", "role", "aggregateKind", "baselineCommit",
+  "decisionGateId", "decisionGateDigest", "schemaVersion", "queryId",
+  "version", "digest", "tenantId", "workspaceId", "derivedWorktreeId",
+  "roleRef", "mandateDigest", "objectiveLoopId", "trackScope", "ontologies",
+  "pinnedEventRecordIds", "selectors", "lineage", "templateId",
+  "templateVersion", "templateDigestSha256", "queryVersion", "cursor",
+  "held", "reset", "hostSignal", "loop", "slice", "change", "disclosure",
+  "authoredBy", "disagreement", "mode", "watermark", "queryDigest",
+  "byteLength", "items", "annotatedThroughOrdinal", "overflow",
+  "journalEnabled", "maxSelectors", "viewMaxTokens", "rebuildAtTokens",
+  "verdict", "reason", "eventRecordId", "locator", "lineStart", "lineEnd",
+  "contextRequest", "contextAmendments", "contextDelivery",
+  "contextAmendmentVerdicts", "pendingProactiveRoleProposalId",
+]);
+
+function camelToWireKey(key: string): string {
+  let out = "";
+  for (const unit of key) {
+    out += unit >= "A" && unit <= "Z" ? `_${unit.toLowerCase()}` : unit;
+  }
+  return out;
+}
+
+/** Every snake_case wire key the codec reads back. Built from the journal set. */
+const SESSION_CONTEXT_WIRE_KEYS: ReadonlySet<string> = new Set(
+  [...SESSION_CONTEXT_KNOWN_KEYS].map(camelToWireKey),
+);
+
+function wireToJournalKey(key: string): string {
+  const parts = key.split("_");
+  let out = parts[0] ?? "";
+  for (let index = 1; index < parts.length; index += 1) {
+    const part = parts[index] ?? "";
+    out += part.slice(0, 1).toUpperCase() + part.slice(1);
+  }
+  return out;
+}
+
+function convertWireValue(
+  fromJournal: boolean,
+  value: unknown,
+  field: string,
+  ancestors: Set<object>,
+): unknown {
+  if (value === null || value === undefined) {
+    throw new SchemaFailure(`${field} must not be null or undefined`);
+  }
+  if (typeof value === "string") {
+    assertNoUnpairedSurrogates(value, field);
+    return value;
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new SchemaFailure(`${field} is not finite JSON`);
+    return value;
+  }
+  if (typeof value === "boolean") return value;
+  if (Array.isArray(value)) {
+    const items: unknown[] = [];
+    const len = value.length;
+    for (let index = 0; index < len; index += 1) {
+      items.push(convertWireValue(fromJournal, value[index], `${field}[${index}]`, ancestors));
+    }
+    return items;
+  }
+  if (typeof value === "object") {
+    if (ancestors.has(value)) throw new SchemaFailure(`${field} is circular JSON`);
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) {
+      throw new SchemaFailure(`${field} must be a plain object`);
+    }
+    const known = fromJournal ? SESSION_CONTEXT_KNOWN_KEYS : SESSION_CONTEXT_WIRE_KEYS;
+    const record = value as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    ancestors.add(value);
+    for (const key of Object.keys(record)) {
+      if (!known.has(key)) throw new SchemaFailure(`${field}.${key} is an unknown session-context key`);
+      const mapped = fromJournal ? camelToWireKey(key) : wireToJournalKey(key);
+      out[mapped] = convertWireValue(fromJournal, record[key], `${field}.${key}`, ancestors);
+    }
+    ancestors.delete(value);
+    return out;
+  }
+  throw new SchemaFailure(`${field} is not JSON data`);
+}
+
+/**
+ * Journal form to wire form. Reads the input once; refuses unknown keys.
+ *
+ * SJ-5a N1: this codec is scoped to the four `SearchPageV2` wire types and
+ * their members (history match, query, amendment, verdict). Closedness per
+ * type is enforced by the wire validators and the gate; keys outside that
+ * scope (for example read-only delivery members) are refused here.
+ */
+export function toSessionContextWire<T>(value: T): SessionContextWire<T> {
+  try {
+    return convertWireValue(true, value, "value", new Set()) as SessionContextWire<T>;
+  } catch (error) {
+    if (error instanceof SchemaFailure) throw error;
+    throw new SchemaFailure("Session-context input is not convertible JSON");
+  }
+}
+
+/** Wire form back to journal form. Reads the input once; refuses unknown keys. */
+export function fromSessionContextWire<T>(wire: SessionContextWire<T>): T {
+  try {
+    return convertWireValue(false, wire, "wire", new Set()) as T;
+  } catch (error) {
+    if (error instanceof SchemaFailure) throw error;
+    throw new SchemaFailure("Session-context wire input is not convertible JSON");
+  }
 }
 
 // ── Block B (SJ-2c): read-only delivery type, host facts, outcome, journal wrapper.

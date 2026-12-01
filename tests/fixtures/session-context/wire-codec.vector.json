@@ -1,0 +1,35 @@
+{
+  "format": "sentropic.engram.session-context-wire-codec/v1",
+  "keep": {
+    "journal": {
+      "op": "keep",
+      "by": "agent",
+      "sourceEventRecordIds": ["ev_0001"],
+      "basedOnVersion": 3,
+      "match": { "kind": "text", "text": "retry policy and backoff" }
+    },
+    "wire": {
+      "op": "keep",
+      "by": "agent",
+      "source_event_record_ids": ["ev_0001"],
+      "based_on_version": 3,
+      "match": { "kind": "text", "text": "retry policy and backoff" }
+    }
+  },
+  "drop": {
+    "journal": {
+      "op": "drop",
+      "by": "agent",
+      "sourceEventRecordIds": ["ev_0007"],
+      "basedOnVersion": 3,
+      "selectorId": "scs_172c8a1237828e7eeb5c77b8f83adcaf28478d669d1f24dca91b33d7f04228d0"
+    },
+    "wire": {
+      "op": "drop",
+      "by": "agent",
+      "source_event_record_ids": ["ev_0007"],
+      "based_on_version": 3,
+      "selector_id": "scs_172c8a1237828e7eeb5c77b8f83adcaf28478d669d1f24dca91b33d7f04228d0"
+    }
+  }
+}
