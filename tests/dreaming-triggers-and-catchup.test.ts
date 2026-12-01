@@ -1528,6 +1528,135 @@ describe("dreaming triggers and catch-up", () => {
       "DREAMING_INVALID_SCHEMA",
       "trigger.remote_triggers[1]",
     );
+  });
+
+  it("monthly fires and empties, cross-repository respects 3 and 30 with dormant 2", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const barrier = makeBarrier({
+      tenant_id: "tenant-a",
+      synced_workspace_ids: ["workspace-a"],
+      high_water_cursors: [
+        {
+          workspace_id: "workspace-a",
+          through_cursor: "200",
+          kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          synced_at: "2026-11-14T09:00:00.000Z",
+        },
+      ],
+    });
+    const monthlyFire = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["monthly"],
+      sync_barrier: barrier,
+      watermarks: {
+        monthly: {
+          trigger: "monthly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "utc-month:2026-09",
+        },
+      },
+    });
+    const rf = evaluateDreamingTriggersV1(monthlyFire, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(rf.ok).toBe(true);
+    if (rf.ok === true) {
+      expect(rf.value.scheduled_passes[0]!.canonical_window_id).toBe("utc-month:2026-11:rev0");
+      expect(rf.value.scheduled_passes[0]!.coalesced_window_ids).toEqual([
+        "utc-month:2026-10:rev0",
+        "utc-month:2026-11:rev0",
+      ]);
+    }
+    const monthlyEmpty = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["monthly"],
+      sync_barrier: barrier,
+      watermarks: {
+        monthly: {
+          trigger: "monthly",
+          deterministic_through_cursor: "200",
+          model_synthesis_through_cursor: "200",
+          last_completed_window_id: "utc-month:2026-10",
+        },
+      },
+    });
+    const re = evaluateDreamingTriggersV1(monthlyEmpty, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(re.ok).toBe(true);
+    if (re.ok === true) {
+      expect(re.value.scheduled_passes).toEqual([]);
+      expect(re.value.empty_window_receipts.length).toBe(1);
+      expect(re.value.empty_window_receipts[0]!.canonical_window_id).toBe("utc-month:2026-11:rev0");
+    }
+    const threeIds = ["workspace-a", "workspace-b", "workspace-c"].sort();
+    const threeBarrier = makeBarrier({
+      tenant_id: "tenant-a",
+      synced_workspace_ids: threeIds,
+      high_water_cursors: threeIds.map((id) => ({
+        workspace_id: id,
+        through_cursor: "200",
+        kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        synced_at: "2026-11-14T09:00:00.000Z",
+      })),
+    });
+    const cross3 = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      policy,
+      remote_triggers: ["cross-repository"],
+      sync_barrier: threeBarrier,
+    });
+    const r3 = evaluateDreamingTriggersV1(cross3, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(r3.ok).toBe(true);
+    if (r3.ok === true) expect(r3.value.scheduled_passes.length).toBe(1);
+    const thirtyIds = Array.from({ length: 30 }, (_, i) => `workspace-${String(i).padStart(2, "0")}`).sort();
+    const thirtyBarrier = makeBarrier({
+      tenant_id: "tenant-a",
+      synced_workspace_ids: thirtyIds,
+      high_water_cursors: thirtyIds.map((id) => ({
+        workspace_id: id,
+        through_cursor: "200",
+        kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        synced_at: "2026-11-14T09:00:00.000Z",
+      })),
+    });
+    const cross30 = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      policy,
+      remote_triggers: ["cross-repository"],
+      sync_barrier: thirtyBarrier,
+    });
+    const r30 = evaluateDreamingTriggersV1(cross30, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(r30.ok).toBe(true);
+    if (r30.ok === true) expect(r30.value.scheduled_passes.length).toBe(1);
+    const twoBarrier = makeBarrier({
+      tenant_id: "tenant-a",
+      synced_workspace_ids: ["workspace-a", "workspace-b"],
+      high_water_cursors: ["workspace-a", "workspace-b"].map((id) => ({
+        workspace_id: id,
+        through_cursor: "200",
+        kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        synced_at: "2026-11-14T09:00:00.000Z",
+      })),
+    });
+    const cross2 = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      policy,
+      remote_triggers: ["cross-repository"],
+      sync_barrier: twoBarrier,
+    });
+    const r2 = evaluateDreamingTriggersV1(cross2, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(r2.ok).toBe(true);
+    if (r2.ok === true) {
+      expect(r2.value.scheduled_passes).toEqual([]);
+      expect(r2.value.empty_window_receipts).toEqual([]);
+    }
 
 
 });
