@@ -133,3 +133,95 @@ export function readClosedObjectOnce(
   }
   return { fields, apart };
 }
+
+export function readDenseArrayOnce(raw: unknown, label: string): readonly unknown[] {
+  if (!Array.isArray(raw) || Reflect.getPrototypeOf(raw) !== Array.prototype) {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${label} must be a plain array.`);
+  }
+  const keys = Reflect.ownKeys(raw);
+  const count = keys.length - 1;
+  if (count < 0 || keys[count] !== "length") {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${label} must be a dense array.`);
+  }
+  const lengthDesc = Reflect.getOwnPropertyDescriptor(raw, "length");
+  if (lengthDesc === undefined || lengthDesc.value !== count) {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${label} must be a dense array.`);
+  }
+  const out: unknown[] = [];
+  for (let index = 0; index < count; index += 1) {
+    if (keys[index] !== String(index)) {
+      throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${label} must be a dense array.`);
+    }
+    const desc = Reflect.getOwnPropertyDescriptor(raw, String(index));
+    if (desc === undefined || desc.enumerable !== true || !("value" in desc)) {
+      throw new DisclosureEntryRefusal(
+        "INVALID_SCHEMA",
+        `${label}[${index}] must be an enumerable data element.`,
+      );
+    }
+    out.push(desc.value);
+  }
+  return out;
+}
+
+export function readOpaqueRef(value: unknown, field: string, maxBytes = 512): string {
+  if (
+    typeof value !== "string" ||
+    !isWellFormedUnicode(value) ||
+    value !== value.normalize("NFC") ||
+    CONTROL_CHAR_RE.test(value) ||
+    value.trim().length === 0 ||
+    Buffer.byteLength(value, "utf8") > maxBytes
+  ) {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${field} must be a valid opaque ref.`);
+  }
+  return value;
+}
+
+const SESSION_PSEUDO_RE = /^sess_pseudo:[0-9a-f]+$/;
+const MODEL_REF_RE =
+  /^[^\s:\x00-\x1f\x7f][^:\x00-\x1f\x7f]*:[^\s:\x00-\x1f\x7f][^\x00-\x1f\x7f]*$/;
+const BINDING_KEYS: ReadonlySet<string> = new Set([
+  "tenant_id",
+  "workspace_id",
+  "derived_worktree_id",
+  "session_pseudo_id",
+  "role_ref",
+  "mandate_digest",
+  "reader_model_ref",
+  "reader_is_local",
+  "reader_content_authorized",
+  "content_policy_digest",
+]);
+
+export function readSha256Digest(value: unknown, field: string): Sha256Digest {
+  try {
+    assertDigest(value, field);
+    return value as Sha256Digest;
+  } catch {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${field} must be a sha256 digest.`);
+  }
+}
+
+export function readSessionPseudoId(value: unknown, field: string): string {
+  const ref = readOpaqueRef(value, field);
+  if (!SESSION_PSEUDO_RE.test(ref)) {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${field} must be a session pseudonym.`);
+  }
+  return ref;
+}
+
+export function readModelRef(value: unknown, field: string): string {
+  const ref = readOpaqueRef(value, field, 256);
+  if (ref !== ref.trim() || !MODEL_REF_RE.test(ref)) {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${field} must be provider:model.`);
+  }
+  return ref;
+}
+
+export function readBoolean(value: unknown, field: string): boolean {
+  if (typeof value !== "boolean") {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${field} must be a boolean.`);
+  }
+  return value;
+}
