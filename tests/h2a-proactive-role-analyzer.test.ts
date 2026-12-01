@@ -1,4 +1,8 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { canonicalizeJcs } from "../engram-memory/dist/canonical-json.js";
 import {
@@ -653,6 +657,121 @@ describe("proactive role schema vectors: context, clock, and single reads", () =
     expect(nested.actorAddress).toBe("grand~parent~child"); // Kills mutant: split on first '~'
     expect(analyzeProactiveRole(baseEvent({ actorAddress: "plain", parentScopes: [] }),
       baseContext()).ok).toBe(true);
+  });
+});
+
+describe("proactive role alternatives: each predicate stands alone", () => {
+  it("scores each conductor alternative independently, suppressed only by code edits", () => {
+    const onlyOrchestrates = analyzedOk(
+      baseEvent({ activity: baseActivity({ orchestratesMultiInstance: true }) }), baseContext());
+    expect(onlyOrchestrates.proposal.proposedRoleId).toBe("CONDUCTOR");
+    expect(onlyOrchestrates.proposal.confidenceBps).toBe(8_000);
+    const onlyPlans = analyzedOk(baseEvent({ activity: baseActivity({ plansWorkpackage: true }) }), baseContext());
+    expect(onlyPlans.proposal.proposedRoleId).toBe("CONDUCTOR");
+    const onlyReconciles = analyzedOk(
+      baseEvent({ activity: baseActivity({ reconcilesMultiPeerReview: true }) }), baseContext());
+    expect(onlyReconciles.proposal.proposedRoleId).toBe("CONDUCTOR");
+    const withEdits = analyzedOk(baseEvent({
+      activity: baseActivity({ orchestratesMultiInstance: true, editsCode: true }),
+    }), baseContext());
+    expect(withEdits.proposal.proposedRoleId).toBe("AGENTS"); // Kills mutant: drop !editsCode
+    expect(withEdits.proposal.confidenceBps).toBe(4_000);
+  });
+
+  it("scores each control category independently, never integration", () => {
+    for (const category of ["security", "static", "ci", "uat"]) {
+      const out = analyzedOk(baseEvent({ activity: baseActivity({ verificationCategory: category }) }), baseContext());
+      expect(out.proposal.proposedRoleId).toBe("CONTROL"); expect(out.proposal.confidenceBps).toBe(7_000);
+    }
+    const integration = analyzedOk(baseEvent({
+      activity: baseActivity({ verificationCategory: "integration" }),
+    }), baseContext());
+    expect(integration.proposal.proposedRoleId).toBe("AGENTS"); // Kills mutant: widen the gate list
+  });
+
+  it("separates dossier presentation from normative signing", () => {
+    const presents = analyzedOk(
+      baseEvent({ activity: baseActivity({ presentsDecisionDossier: true }) }), baseContext());
+    expect(presents.proposal.proposedRoleId).toBe("MANDATAIRE");
+    expect(presents.proposal.confidenceBps).toBe(6_000);
+    const signs = analyzedOk(baseEvent({
+      activity: baseActivity({ presentsDecisionDossier: true, signsNormativeArtifact: true }),
+    }), baseContext());
+    expect(signs.proposal.proposedRoleId).toBe("AGENTS"); // Kills mutant: drop !signs
+  });
+
+  it("resolves an exact top-two tie to AGENTS with no stage-2 call", () => {
+    const tie = tieBreakPort({ ok: true, roleId: "CONDUCTOR" });
+    const out = analyzedOk(baseEvent({
+      verifiedPrincipalMatch: true,
+      activity: baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true, issuesMandate: true }),
+    }), baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: tie.port }));
+    expect(out.proposal.proposedRoleId).toBe("AGENTS"); // Kills mutant: order-dependent tie-break
+    expect(tie.calls()).toBe(0);
+    expect(out.proposal.engineKind).toBe("deterministic-rules-v1");
+    expect(out.proposal.rationale).toBe("stage1:AGENTS:code-test-branch+executive-mandate");
+  });
+
+  it("sends a refs-only tie-break request with the committed state digest", () => {
+    const tie = tieBreakPort({ ok: true, roleId: "CONDUCTOR" });
+    analyzedOk(ambiguousVerifiedEvent(), baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: tie.port }));
+    const admittedLiteral = {
+      ...ambiguousVerifiedEvent(),
+      actorAddress: "actor_pseudo_1",
+      parentScopes: [],
+      declaredCapabilities: [],
+      verifiedPrincipalMatch: true,
+    };
+    const seen = tie.seen() as Record<string, unknown>;
+    expect(seen).toEqual({
+      candidates: [
+        { roleId: "EXECUTIF", description: "mandate issuance and enforcement-plan adoption" },
+        { roleId: "CONDUCTOR", description: "multi-instance orchestration and workpackage planning" },
+        { roleId: "AGENTS", description: "scoped code and test implementation in a feature branch" },
+      ],
+      stateDigest: digestOf(admittedLiteral),
+      contentAuthorized: false,
+      timeoutMs: 300,
+    });
+  });
+
+  it("proves branded internals at compile time via @ts-expect-error", () => {
+    const targetPath = fileURLToPath(new URL("../src/h2a-lineage/proactive-role-analyzer.ts", import.meta.url));
+    const tsconfigPath = fileURLToPath(new URL("../tsconfig.json", import.meta.url));
+    const source = readFileSync(targetPath, "utf8");
+    const proofStart = source.indexOf("export function brandsAreRequired(");
+    expect(proofStart).toBeGreaterThan(0);
+    const lines = source.split("\n");
+    const expectedErrorLines: number[] = [];
+    for (let i = 0; i < lines.length; i += 1) {
+      if (lines[i]!.includes("// @ts-expect-error")) expectedErrorLines.push(i + 2);
+    }
+    expect(expectedErrorLines.length).toBe(6);
+    const cfg = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
+    const parsed = ts.parseJsonConfigFileContent(cfg.config, ts.sys, dirname(tsconfigPath));
+    const compile = (overrideText?: string) => {
+      const options: ts.CompilerOptions = { ...parsed.options, types: ["node"], noEmit: true };
+      const host = ts.createCompilerHost(options);
+      if (overrideText !== undefined) {
+        const orig = host.getSourceFile.bind(host);
+        host.getSourceFile = (fileName, lang, onErr, create) =>
+          fileName === targetPath
+            ? ts.createSourceFile(fileName, overrideText, lang, true)
+            : orig(fileName, lang, onErr, create);
+      }
+      const prog = ts.createProgram([targetPath], options, host);
+      return ts
+        .getPreEmitDiagnostics(prog, prog.getSourceFile(targetPath))
+        .filter((d) => d.file?.fileName === targetPath);
+    };
+    expect(compile()).toEqual([]);
+    const stripped = source.replace(/^\s*\/\/ @ts-expect-error.*$/gm, "  // stripped");
+    const strippedDiags = compile(stripped);
+    const actualErrorLines = strippedDiags
+      .map((d) => (d.file && d.start !== undefined ? d.file.getLineAndCharacterOfPosition(d.start).line + 1 : -1))
+      .sort((x, y) => x - y);
+    expect(actualErrorLines).toEqual(expectedErrorLines);
+    expect(strippedDiags.every((d) => d.code === 2322 || d.code === 2345)).toBe(true);
   });
 });
 
