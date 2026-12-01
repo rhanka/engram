@@ -39,6 +39,7 @@ import {
   type Sha256Digest,
 } from "../session-front-contracts.js";
 import { getIngestInternalHandle, getIngestReceiptBudget } from "./ingest.js";
+import type { SessionFrontStoreV1 } from "../../engram-memory/dist/session-front-engine.js";
 
 declare const JOURNAL_ADMITTED: unique symbol;
 
@@ -289,6 +290,64 @@ function extractSliceTexts(
     pos = chosen + 1;
   }
   return pos === payload.length ? out : undefined;
+}
+
+function parsePointerCount(ref: string, prefix: string): number {
+  if (!ref.startsWith(prefix)) return 0;
+  const n = Number(ref.slice(prefix.length));
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+}
+
+interface ProvenanceContextV1 {
+  readonly scope: { readonly tenantId: string; readonly workspaceId: string };
+  readonly watermark: {
+    readonly queryId: string;
+    readonly queryVersion: number;
+    readonly cursor: string;
+  };
+  readonly getQuery?: (queryId: string, version: number) => SessionContextQueryV1 | undefined;
+  readonly store?: SessionFrontStoreV1;
+}
+
+async function lookupReplaySession(
+  store: SessionFrontStoreV1,
+  scope: { readonly tenantId: string; readonly workspaceId: string },
+  watermarkCursor: string,
+  idempotencyKey: string,
+): Promise<string | undefined> {
+  try {
+    const found = await store.transact<{ found: boolean; sessionRef?: string }>(
+      scope,
+      async (tx) => {
+        const replay = await tx.readReplay("event", idempotencyKey);
+        if (replay === undefined || replay.kind !== "event") {
+          return { ok: true as const, value: { found: false as const } };
+        }
+        try {
+          if (BigInt(replay.receipt.cursor) > BigInt(watermarkCursor)) {
+            return { ok: true as const, value: { found: false as const } };
+          }
+        } catch {
+          return { ok: true as const, value: { found: false as const } };
+        }
+        const evt = await tx.readEvent(replay.receipt.eventRecordId);
+        if (evt === undefined) {
+          return { ok: true as const, value: { found: false as const } };
+        }
+        if (evt.scope.tenantId !== scope.tenantId || evt.scope.workspaceId !== scope.workspaceId) {
+          return { ok: true as const, value: { found: false as const } };
+        }
+        if (typeof evt.sessionRef !== "string" || evt.sessionRef.length === 0) {
+          return { ok: true as const, value: { found: false as const } };
+        }
+        return { ok: true as const, value: { found: true as const, sessionRef: evt.sessionRef } };
+      },
+    );
+    if (!found.ok || !found.value.found || found.value.sessionRef === undefined) return undefined;
+    return found.value.sessionRef;
+  } catch {
+    return undefined;
+  }
 }
 
 async function resolveBaselineTextRefs(
