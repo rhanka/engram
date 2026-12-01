@@ -965,4 +965,104 @@ describe("dreaming triggers and catch-up", () => {
       expect(late.value.evaluated_at).toBe("2026-11-14T10:00:00.000Z");
     }
   });
+
+  it("mid-day burst reads last_pass_at and never compares against the epoch", () => {
+    const policy = makePolicy({
+      local_iana_timezone: "UTC",
+      local_nightly_hour: 2,
+      local_midday_window_hours: [12, 14],
+      min_quiescence_before_scheduled_ms: 60000,
+    });
+    const baseActivity = {
+      current_journal_cursor: "200",
+      noted_turns_since_cursor: 24,
+      noted_turn_text_bytes_since_cursor: 0,
+      closed_sessions_since_cursor: 0,
+      closed_sessions_today: 3,
+      last_interactive_activity_at: "2026-11-14T08:00:00.000Z",
+    };
+    const nightlyWin = {
+      trigger: "nightly",
+      deterministic_through_cursor: "200",
+      model_synthesis_through_cursor: "200",
+      last_completed_window_id: "local-day:2026-11-14",
+    };
+    const middayWin = {
+      trigger: "mid-day",
+      deterministic_through_cursor: "190",
+      model_synthesis_through_cursor: "190",
+      last_completed_window_id: "local-midday:2026-11-13",
+    };
+    const recent = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: baseActivity,
+      watermarks: {
+        nightly: { ...nightlyWin, last_pass_at: "2026-11-14T08:30:00.000Z" },
+        midday: { ...middayWin, last_pass_at: "2026-11-14T08:30:00.000Z" },
+      },
+    });
+    // Kills mutant `clockMs - 0`: 30 min since the stored pass is below the 4 h burst threshold,
+    // and 09:00 UTC is outside the 12:00-14:00 window, so no mid-day pass may fire.
+    const rRecent = evaluateDreamingTriggersV1(recent, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(rRecent.ok).toBe(true);
+    if (rRecent.ok === true) {
+      expect(rRecent.value.scheduled_passes.filter((p) => p.trigger === "mid-day")).toEqual([]);
+    }
+    const absent = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: baseActivity,
+      watermarks: { nightly: nightlyWin, midday: middayWin },
+    });
+    // Kills mutant that fires the burst when no stored pass exists: absent last_pass_at never bursts.
+    const rAbsent = evaluateDreamingTriggersV1(absent, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(rAbsent.ok).toBe(true);
+    if (rAbsent.ok === true) {
+      expect(rAbsent.value.scheduled_passes.filter((p) => p.trigger === "mid-day")).toEqual([]);
+    }
+    const old = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: baseActivity,
+      watermarks: {
+        nightly: { ...nightlyWin, last_pass_at: "2026-11-14T04:00:00.000Z" },
+        midday: { ...middayWin, last_pass_at: "2026-11-14T04:00:00.000Z" },
+      },
+    });
+    const rOld = evaluateDreamingTriggersV1(old, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(rOld.ok).toBe(true);
+    if (rOld.ok === true) {
+      const burst = rOld.value.scheduled_passes.filter((p) => p.trigger === "mid-day");
+      expect(burst.length).toBe(1);
+      expect(burst[0]!.trigger_reason).toBe("inter_session_burst");
+    }
+  });
+
+  it("remote sync uses the selected workspace cursor and refuses an absent workspace", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const barrier = makeBarrier({
+      tenant_id: "tenant-a",
+      synced_workspace_ids: ["workspace-a", "workspace-b"],
+      high_water_cursors: [
+        {
+          workspace_id: "workspace-a",
+          through_cursor: "100",
+          kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          synced_at: "2026-11-14T09:00:00.000Z",
+        },
+        {
+          workspace_id: "workspace-b",
+          through_cursor: "500",
+          kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          synced_at: "2026-11-14T09:00:00.000Z",
+        },
+      ],
+    });
 });
