@@ -450,6 +450,23 @@ describe("tests/memory-search-v2-schema.test.ts", () => {
     }
     expect(thrown).toBeInstanceOf(McpMemoryPreflightError);
     expect((thrown as McpMemoryPreflightError).code).toBe("MCP_MEMORY_PREFLIGHT_FAILED");
+    // M1: the refusal names the host-binding contract, not a later
+    // preflight step. A v1 control with the same stub plan passes the binding
+    // check and fails later at the dispatch plan instead.
+    expect((thrown as Error).message).toMatch(/host-binding contract/);
+    const v1Options = {
+      ...options,
+      hostBindings: { ...validBindings, profileBindings: MEMORY_FROZEN_PROFILE_BINDINGS_V1 },
+    };
+    let v1Thrown: unknown;
+    try {
+      createEngramMemoryProviderV1(v1Options as unknown as McpMemoryProviderOptions);
+    } catch (error) {
+      v1Thrown = error;
+    }
+    expect(v1Thrown).toBeInstanceOf(McpMemoryPreflightError);
+    expect((v1Thrown as Error).message).toMatch(/dispatch plan/);
+    expect((v1Thrown as Error).message).not.toMatch(/host-binding contract/);
   });
 });
 
