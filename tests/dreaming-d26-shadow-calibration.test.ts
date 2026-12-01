@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as shadowIndex from "../engram-memory/index.js";
 import {
   SHADOW_BLIND_CRITERION_V1,
   SHADOW_LESSON_TARGET_DOMAINS_V1,
@@ -1066,7 +1067,8 @@ describe("d26 input safety", () => {
       }],
       ["blind", buildShadowVerifierInputV1, { statement: "lesson-a",
         target_domain: "engram-permanent-lesson",
-        citation_digests: [digest] }],
+        citation_digests: [digest],
+        criterion: SHADOW_BLIND_CRITERION_V1 }],
       ["draft", validateShadowLessonDraftV1, { schema_version: 1,
         draft_id: "draft-a", target_domain: "engram-permanent-lesson",
         verification_status: "pending_verification", statement: "lesson-a",
@@ -1074,6 +1076,12 @@ describe("d26 input safety", () => {
       ["receipt", validateShadowVerificationReceiptV1, {
         schema_version: 1, draft_id: "draft-a", verdict: "pass",
         verifier_score_0_to_100: 90, verifier_model_family: "google" }],
+      ["canary", synthesizeShadowCanaryV1, { statement: "lesson-a",
+        citations: [{ citation_id: "cite-a", source_ref: "rec-a",
+          locator: { scheme: "file", value: "src/x.ts" },
+          content_digest: digest }], mode: "digest_swap",
+        unrelated_digest: "sha256:11111111111111111111111111111111" +
+        "11111111111111111111111111111111" }],
       ["gate", (input) => evaluateShadowCalibrationGateV1(input, clock),
         gateBase() as Record<string, unknown>],
     ];
@@ -1336,5 +1344,71 @@ describe("d26 mutant pins", () => {
     if (res.ok === false) {
       expect(res.refusal.path).toBe("gate.prior_gate_state");
     }
+  });
+});
+describe("d26 quarantine providers", () => {
+  it("a single-family invalid provider is refused", () => {
+    const res = verifyShadowVerifierPairingV1(freeze({
+      drafter_model_family: "anthropic",
+      verifier_model_family: "anthropic",
+      available_families: ["anthropic"],
+      drafter_provider_id: 123 }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("pairing.drafter_provider_id");
+    }
+  });
+});
+
+describe("d26 canary edges", () => {
+  const digestA = "sha256:00000000000000000000000000000000" +
+    "00000000000000000000000000000000";
+  const digestB = "sha256:11111111111111111111111111111111" +
+    "11111111111111111111111111111111";
+  const digestC = "sha256:22222222222222222222222222222222" +
+    "22222222222222222222222222222222";
+
+  it("an overlong negation canary is refused", () => {
+    const res = synthesizeShadowCanaryV1(freeze({ statement: "a".repeat(2048),
+      citations: [{ citation_id: "cite-a", source_ref: "rec-a",
+        locator: { scheme: "file", value: "src/x.ts" },
+        content_digest: digestA }], mode: "negation" }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("canary.statement");
+    }
+  });
+
+  it("a sibling-digest swap is refused", () => {
+    const res = synthesizeShadowCanaryV1(freeze({ statement: "lesson-a",
+      citations: [{ citation_id: "cite-a", source_ref: "rec-a",
+        locator: { scheme: "file", value: "src/x.ts" },
+        content_digest: digestA },
+      { citation_id: "cite-b", source_ref: "rec-b",
+        locator: { scheme: "file", value: "src/y.ts" },
+        content_digest: digestB }],
+      mode: "digest_swap", unrelated_digest: digestB }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("canary.unrelated_digest");
+    }
+  });
+
+  it("an unrelated digest distinct from every citation is admitted", () => {
+    const res = synthesizeShadowCanaryV1(freeze({ statement: "lesson-a",
+      citations: [{ citation_id: "cite-a", source_ref: "rec-a",
+        locator: { scheme: "file", value: "src/x.ts" },
+        content_digest: digestA },
+      { citation_id: "cite-b", source_ref: "rec-b",
+        locator: { scheme: "file", value: "src/y.ts" },
+        content_digest: digestB }],
+      mode: "digest_swap", unrelated_digest: digestC }));
+    expect(res.ok).toBe(true);
+  });
+});
+
+describe("d26 index exports", () => {
+  it("the public index carries no throwing citation parser", () => {
+    expect("parseCitationV1" in shadowIndex).toBe(false);
   });
 });
