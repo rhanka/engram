@@ -1457,72 +1457,7 @@ describe("d26 mutant pins", () => {
     }
   });
 });
-describe("d26 quarantine providers", () => {
-  it("a single-family invalid provider is refused", () => {
-    const res = verifyShadowVerifierPairingV1(freeze({
-      drafter_model_family: "anthropic",
-      verifier_model_family: "anthropic",
-      available_families: ["anthropic"],
-      drafter_provider_id: 123 }));
-    expect(res.ok).toBe(false);
-    if (res.ok === false) {
-      expect(res.refusal.path).toBe("pairing.drafter_provider_id");
-    }
-  });
-});
 
-describe("d26 canary edges", () => {
-  const digestA = "sha256:00000000000000000000000000000000" +
-    "00000000000000000000000000000000";
-  const digestB = "sha256:11111111111111111111111111111111" +
-    "11111111111111111111111111111111";
-  const digestC = "sha256:22222222222222222222222222222222" +
-    "22222222222222222222222222222222";
-
-  it("an overlong negation canary is refused", () => {
-    const res = synthesizeShadowCanaryV1(freeze({ statement: "a".repeat(2048),
-      citations: [{ citation_id: "cite-a", source_ref: "rec-a",
-        locator: { scheme: "file", value: "src/x.ts" },
-        content_digest: digestA }], mode: "negation" }));
-    expect(res.ok).toBe(false);
-    if (res.ok === false) {
-      expect(res.refusal.path).toBe("canary.statement");
-    }
-  });
-
-  it("a sibling-digest swap is refused", () => {
-    const res = synthesizeShadowCanaryV1(freeze({ statement: "lesson-a",
-      citations: [{ citation_id: "cite-a", source_ref: "rec-a",
-        locator: { scheme: "file", value: "src/x.ts" },
-        content_digest: digestA },
-      { citation_id: "cite-b", source_ref: "rec-b",
-        locator: { scheme: "file", value: "src/y.ts" },
-        content_digest: digestB }],
-      mode: "digest_swap", unrelated_digest: digestB }));
-    expect(res.ok).toBe(false);
-    if (res.ok === false) {
-      expect(res.refusal.path).toBe("canary.unrelated_digest");
-    }
-  });
-
-  it("an unrelated digest distinct from every citation is admitted", () => {
-    const res = synthesizeShadowCanaryV1(freeze({ statement: "lesson-a",
-      citations: [{ citation_id: "cite-a", source_ref: "rec-a",
-        locator: { scheme: "file", value: "src/x.ts" },
-        content_digest: digestA },
-      { citation_id: "cite-b", source_ref: "rec-b",
-        locator: { scheme: "file", value: "src/y.ts" },
-        content_digest: digestB }],
-      mode: "digest_swap", unrelated_digest: digestC }));
-    expect(res.ok).toBe(true);
-  });
-});
-
-describe("d26 index exports", () => {
-  it("the public index carries no throwing citation parser", () => {
-    expect("parseCitationV1" in shadowIndex).toBe(false);
-  });
-});
 describe("d26 emission provenance", () => {
   function coherentForgedGate(): unknown {
     return freeze({ tenant_id: "tenant-a",
@@ -1654,3 +1589,69 @@ describe("d26 round-4 mutant pins", () => {
   });
 });
 
+describe("d26 quarantine providers", () => {
+  it("a single-family invalid provider is refused", () => {
+    const res = verifyShadowVerifierPairingV1(freeze({
+      drafter_model_family: "anthropic",
+      verifier_model_family: "anthropic",
+      available_families: ["anthropic"],
+      drafter_provider_id: 123 }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("pairing.drafter_provider_id");
+    }
+  });
+});
+
+describe("d26 canary edges", () => {
+  const digestA = "sha256:00000000000000000000000000000000" +
+    "00000000000000000000000000000000";
+  const digestB = "sha256:11111111111111111111111111111111" +
+    "11111111111111111111111111111111";
+  const digestC = "sha256:22222222222222222222222222222222" +
+    "22222222222222222222222222222222";
+
+  it("an overlong negation canary is refused", () => {
+    const res = synthesizeShadowCanaryV1(freeze({ statement: "a".repeat(2048),
+      citations: [{ citation_id: "cite-a", source_ref: "rec-a",
+        locator: { scheme: "file", value: "src/x.ts" },
+        content_digest: digestA }], mode: "negation" }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("canary.statement");
+    }
+  });
+
+  it("a sibling-digest swap is refused", () => {
+    const res = synthesizeShadowCanaryV1(freeze({ statement: "lesson-a",
+      citations: [{ citation_id: "cite-a", source_ref: "rec-a",
+        locator: { scheme: "file", value: "src/x.ts" },
+        content_digest: digestA },
+      { citation_id: "cite-b", source_ref: "rec-b",
+        locator: { scheme: "file", value: "src/y.ts" },
+        content_digest: digestB }],
+      mode: "digest_swap", unrelated_digest: digestB }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("canary.unrelated_digest");
+    }
+  });
+
+  it("an unrelated digest distinct from every citation is admitted", () => {
+    const res = synthesizeShadowCanaryV1(freeze({ statement: "lesson-a",
+      citations: [{ citation_id: "cite-a", source_ref: "rec-a",
+        locator: { scheme: "file", value: "src/x.ts" },
+        content_digest: digestA },
+      { citation_id: "cite-b", source_ref: "rec-b",
+        locator: { scheme: "file", value: "src/y.ts" },
+        content_digest: digestB }],
+      mode: "digest_swap", unrelated_digest: digestC }));
+    expect(res.ok).toBe(true);
+  });
+});
+
+describe("d26 index exports", () => {
+  it("the public index carries no throwing citation parser", () => {
+    expect("parseCitationV1" in shadowIndex).toBe(false);
+  });
+});
