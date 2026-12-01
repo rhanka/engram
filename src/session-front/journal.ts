@@ -489,7 +489,142 @@ async function applyExternalDeliveryScreening(input: ScreenedPackInput): Promise
   for (const slice of SESSION_CONTEXT_SLICE_ORDER) {
     const indices = bySlice.get(slice);
     if (indices === undefined || indices.length === 0) continue;
-    void indices;
+    const sliceItems = indices.map((index) => delivery.items[index]!);
+    const extracted = extractSliceTexts(sliceItems, renderedA.readySlicePayloads?.[slice]);
+    if (extracted === undefined) return undefined;
+    const lines: string[] = [];
+    let screenedLocal = 0;
+    let sliceHasScreened = false;
+    for (let local = 0; local < sliceItems.length; local += 1) {
+      const item = sliceItems[local]!;
+      const deliveryIndex = indices[local]!;
+      if (item.change === "withdrawn") {
+        const globalIndex = updatedItems.length;
+        updatedItems.push(item);
+        lines.push(formatDeliveryLine(item, ""));
+        rawTexts.set(item.ref, "");
+        sliceHasScreened = true;
+        screenedLocal += 1;
+        void deliveryIndex;
+        void globalIndex;
+        continue;
+      }
+      if (item.disclosure === "reference") {
+        const globalIndex = updatedItems.length;
+        updatedItems.push(item);
+        lines.push(formatDeliveryLine(item, ""));
+        rawTexts.set(item.ref, "");
+        sliceHasScreened = true;
+        screenedLocal += 1;
+        void deliveryIndex;
+        void globalIndex;
+        continue;
+      }
+      const origText = extracted[local]!;
+      const decN = parseStrictPointerCount(item.ref, "pointer:decisions:");
+      const omN = parseStrictPointerCount(item.ref, "pointer:omitted:");
+      if (decN > 0 || omN > 0) {
+        const kind = decN > 0 ? ("decisions" as const) : ("omitted" as const);
+        const n = decN > 0 ? decN : omN;
+        if (isGenuinePointer(item, origText, kind, n)) {
+          if (kind === "decisions") {
+            genuineDecN = n;
+            seenDecPointer = true;
+          } else {
+            genuineOmN = n;
+            seenOmPointer = true;
+          }
+          continue;
+        }
+        if (item.ref.startsWith("pointer:")) {
+          const rPtr = rByRef.get(item.ref);
+          if (rPtr !== undefined && rPtr.digest === item.digest && rPtr.disclosure === "text") {
+            updatedItems.push(item);
+            lines.push(formatDeliveryLine(item, origText));
+            rawTexts.set(item.ref, origText);
+            sliceHasScreened = true;
+            screenedLocal += 1;
+            continue;
+          }
+          if (
+            rPtr !== undefined &&
+            rPtr.digest === item.digest &&
+            rPtr.disclosure === "reference"
+          ) {
+            const downgraded: SessionContextItemRefV1 = { ...item, disclosure: "reference" };
+            updatedItems.push(downgraded);
+            lines.push(formatDeliveryLine(downgraded, ""));
+            rawTexts.set(item.ref, "");
+            sliceHasScreened = true;
+            screenedLocal += 1;
+            continue;
+          }
+        }
+      }
+      const rItem = rByRef.get(item.ref);
+      let own = false;
+      let foreign = false;
+      let unattested = false;
+      let d2Source: string | undefined;
+      if (rItem !== undefined && rItem.digest === item.digest) {
+        if (rItem.disclosure === "text") own = true;
+        else if (rItem.disclosure === "reference") foreign = true;
+        else return undefined;
+      } else if (rItem !== undefined && rItem.digest !== item.digest) {
+        return undefined;
+      } else if (tier1Set.has(item.ref)) {
+        return undefined;
+      } else if (item.ref.startsWith("decision:")) {
+        const found = decisionSessions.get(item.ref);
+        if (found !== undefined) {
+          d2Source = found;
+          if (found === envelopeSessionPseudoId) own = true;
+          else foreign = true;
+        } else {
+          unattested = true;
+        }
+      } else {
+        unattested = true;
+      }
+      if (unattested) {
+        if (item.ref.startsWith("decision:")) unattestedDec += 1;
+        else unattestedOm += 1;
+        continue;
+      }
+      const decided = decideSessionDisclosure({
+        transport: "journal_ingest",
+        currentSessionPseudoId: envelopeSessionPseudoId,
+        ...(own
+          ? { sourceSessionPseudoId: envelopeSessionPseudoId }
+          : d2Source !== undefined
+            ? { sourceSessionPseudoId: d2Source }
+            : {}),
+        authoredBy: item.authoredBy ?? "code",
+        readerKind: "main_model",
+        binding: binding as never,
+      });
+      if (!decided.ok) {
+        const downgraded: SessionContextItemRefV1 = { ...item, disclosure: "reference" };
+        updatedItems.push(downgraded);
+        lines.push(formatDeliveryLine(downgraded, ""));
+        rawTexts.set(item.ref, "");
+        sliceHasScreened = true;
+        screenedLocal += 1;
+        continue;
+      }
+      if (!decided.value.requiresExternalScreening) {
+        updatedItems.push(item);
+        lines.push(formatDeliveryLine(item, origText));
+        rawTexts.set(item.ref, origText);
+        sliceHasScreened = true;
+        screenedLocal += 1;
+        continue;
+      }
+    }
+    if (sliceHasScreened) {
+      readySlices.push(slice);
+      sliceLines.set(slice, lines);
+    }
   }
   return undefined;
 }
