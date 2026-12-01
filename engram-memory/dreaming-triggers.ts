@@ -403,3 +403,63 @@ function checkCommitCandidates(rec: ReadDreamingRecord): import(
     dropped_candidates: Object.freeze(dropped),
   });
 }
+
+export function evaluateDreamingCommitPreconditionV1(
+  input: unknown,
+): DreamingResultV1<
+  import("./dreaming-contracts.js").DreamingCommitPreconditionOutcomeV1
+> {
+  return enterDreaming("commit", () => {
+    const rec = readRootRecordOnce(input, "commit");
+    assertClosedKeys(rec, "commit", COMMIT_ROOT_KEYS, COMMIT_ROOT_REQUIRED);
+    const plane = parsePlane(rec.plane!, "commit.plane");
+    const acquiredStorage = parseIntInRange(
+      rec.acquired_storage_fencing_epoch!,
+      "commit.acquired_storage_fencing_epoch",
+      1,
+      9007199254740991,
+    );
+    const liveStorage = parseIntInRange(
+      rec.live_storage_fencing_epoch!,
+      "commit.live_storage_fencing_epoch",
+      1,
+      9007199254740991,
+    );
+    if (acquiredStorage !== liveStorage) {
+      refuseDreaming("FENCE_LOST", "commit.live_storage_fencing_epoch", "storage fence moved");
+    }
+    const hasAcqSched = Object.hasOwn(rec, "acquired_scheduler_fencing_epoch");
+    const hasLiveSched = Object.hasOwn(rec, "live_scheduler_fencing_epoch");
+    if (hasAcqSched !== hasLiveSched) {
+      refuseDreaming(
+        "DREAMING_INVALID_SCHEMA",
+        "commit.live_scheduler_fencing_epoch",
+        "scheduler epochs must appear together",
+      );
+    }
+    if (hasAcqSched && hasLiveSched) {
+      const acq = parseIntInRange(
+        rec.acquired_scheduler_fencing_epoch!,
+        "commit.acquired_scheduler_fencing_epoch",
+        1,
+        9007199254740991,
+      );
+      const live = parseIntInRange(
+        rec.live_scheduler_fencing_epoch!,
+        "commit.live_scheduler_fencing_epoch",
+        1,
+        9007199254740991,
+      );
+      if (acq !== live) {
+        refuseDreaming(
+          "FENCE_LOST",
+          "commit.live_scheduler_fencing_epoch",
+          "scheduler fence moved",
+        );
+      }
+      void plane;
+    }
+    checkCommitTargets(rec);
+    return checkCommitCandidates(rec);
+  });
+}
