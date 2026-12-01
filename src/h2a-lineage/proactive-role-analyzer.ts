@@ -640,18 +640,17 @@ export function analyzeProactiveRole(rawEvent: unknown, rawContext: unknown): An
   if (!event.ok) return event;
   const context = admitProactiveContext(rawContext);
   if (!context.ok) return context;
-  const start = readClockMs(context.value.clock);
-  if (!isUnassignedTrigger(event.value)) {
-    return { ok: false, refusal: diag(NO_TRIGGER, TRIGGER_PATH, "be null or carry a null role for D16") };
-  }
-  const resolved = resolveProactiveRole(event.value, scoreProactiveRoles(event.value));
-  const recordDigest = sha256Digest(canonicalizeJcs(event.value));
-  const eventRecordId = `raw_${recordDigest.slice("sha256:".length).slice(0, 32)}`;
-  const stage2 = decideStageTwo(context.value, resolved, recordDigest);
-  const end = readClockMs(context.value.clock);
-  return {
-    ok: true,
-    value: Object.freeze({
+  const pipeline = entered("analysis", () => {
+    const start = readClockMs(context.value.clock);
+    if (!isUnassignedTrigger(event.value)) {
+      refuse<Code>(NO_TRIGGER, TRIGGER_PATH, "be null or carry a null role for D16");
+    }
+    const resolved = resolveProactiveRole(event.value, scoreProactiveRoles(event.value));
+    const recordDigest = sha256Digest(canonicalizeJcs(event.value));
+    const eventRecordId = `raw_${recordDigest.slice("sha256:".length).slice(0, 32)}`;
+    const stage2 = decideStageTwo(context.value, resolved, recordDigest);
+    const end = readClockMs(context.value.clock);
+    return Object.freeze({
       receipt: Object.freeze({
         eventRecordId,
         recordDigest,
@@ -659,6 +658,8 @@ export function analyzeProactiveRole(rawEvent: unknown, rawContext: unknown): An
         elapsedMs: end.ms - start.ms,
       }),
       proposal: buildProposal(event.value, resolved, stage2, recordDigest, eventRecordId, end.iso),
-    }),
-  };
+    });
+  });
+  if (!pipeline.ok) return pipeline;
+  return { ok: true, value: pipeline.value };
 }
