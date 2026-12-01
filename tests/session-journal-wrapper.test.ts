@@ -4652,6 +4652,97 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     }
   });
 
+  it("t10d: another receipt or session, divergent R/A watermarks, overflow only in A exit untouched (D6)", async () => {
+    const listRes = createConfidentialityDenyListV1({
+      version: "d7-t10d",
+      saltedTermHashes: [],
+      deterministicPatterns: ["ORION"],
+      piiCategoryRules: ["secret-token"],
+    });
+    if (!listRes.ok) return;
+    const denyList = listRes.value;
+    const extAuthB = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      reader_is_local: false,
+      reader_content_authorized: true,
+      content_policy_digest: POLICY_DIGEST,
+    });
+    const keyB: SessionContextEngineKeyV1 = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      roleRef: "AGENTS",
+      sessionId: SESSION_B,
+    };
+    type Harness = ReturnType<typeof createHarness>;
+    const restart = (sourceId: string) => makeEnvelope({ sourceId, contextRequest: { reset: "restart" } });
+    const refLine = (ref: string, text: string): string => `${ref}: [reference] (${sha256(text)})`;
+
+    // (a) X15: the wrapper records through the front, then answers with another event's receipt.
+    {
+      const h = createHarness({}, { externalScreening: { denyList } });
+      await h.contextEngine.noteDecision(keyB, "ok1", SESSION_B);
+      const q = await h.contextEngine.prepareQuery(keyB);
+      const decRef = `decision:${q.queryId}:${sha256("ok1").slice(7, 15)}:1`;
+      const other = await h.front.recordSessionEvent(restart("t10d-other-1"));
+      expect(other.ok).toBe(true);
+      if (!other.ok) return;
+      const otherCopy: unknown = JSON.parse(JSON.stringify(other));
+      const ownIds: string[] = [];
+      const port = createEngramSessionJournalPort({
+        ingest: {
+          version: 1,
+          async recordSessionEvent(envelope) {
+            const own = await h.front.recordSessionEvent(envelope);
+            if (own.ok) ownIds.push(own.value.eventRecordId);
+            return other;
+          },
+          recordExtraction: (batch) => h.front.recordExtraction(batch),
+        },
+        externalScreening: { denyList },
+      });
+      const env = restart("t10d-other-2");
+      const out = await port.noteSessionEvent(env, { binding: extAuthB });
+      expect(ownIds.length).toBe(1);
+      expect(ownIds[0]).not.toBe(other.value.eventRecordId);
+      expect(h.commits.filter((c) => c.idempotencyKey === env.idempotencyKey).length).toBe(1);
+      expect(out.recorded).toBe(other);
+      expect(out).toEqual({ recorded: otherCopy });
+      expect(other.value.readySlicePayloads).toEqual({ memory: refLine(decRef, "ok1") });
+    }
+    // (a2) Same clause as X15: the wrapper records the event under another session.
+    {
+      const h = createHarness({}, { externalScreening: { denyList } });
+      await h.contextEngine.noteDecision({ ...keyB, sessionId: SESSION_A }, "ok-a", SESSION_A);
+      await h.contextEngine.noteDecision(keyB, "ok1", SESSION_B);
+      const q = await h.contextEngine.prepareQuery(keyB);
+      const refA = `decision:${q.queryId}:${sha256("ok-a").slice(7, 15)}:1`;
+      const refB = `decision:${q.queryId}:${sha256("ok1").slice(7, 15)}:2`;
+      const results: Awaited<ReturnType<Harness["front"]["recordSessionEvent"]>>[] = [];
+      const port = createEngramSessionJournalPort({
+        ingest: {
+          version: 1,
+          async recordSessionEvent(envelope) {
+            const moved = { ...envelope, sessionPseudoId: SESSION_B, payload: speechPayload(SESSION_B, 1) };
+            const result = await h.front.recordSessionEvent(moved);
+            results.push(result);
+            return result;
+          },
+          recordExtraction: (batch) => h.front.recordExtraction(batch),
+        },
+        externalScreening: { denyList },
+      });
+      const out = await port.noteSessionEvent(restart("t10d-session"), { binding: extAuthB });
+      expect(results.length).toBe(1);
+      expect(out.recorded).toBe(results[0]);
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok) return;
+      expect(out.recorded.value.readySlicePayloads).toEqual({
+        memory: `${refB}: ok1\n${refLine(refA, "ok-a")}`,
+      });
+    }
+  });
+
   it("t11: exact entry refusal messages, key count bound, sparse slice arrays, and surrogate text", async () => {
     const baseB = makeBinding();
     const protoB = JSON.parse(
