@@ -336,6 +336,129 @@ describe("proactive role RED2: capabilities, subagent clamp, ceiling", () => {
   });
 });
 
+function tieBreakPort(verdict: unknown, healthy = true) {
+  let calls = 0;
+  let seen: unknown;
+  return {
+    calls: () => calls,
+    seen: () => seen,
+    port: {
+      isHealthy: () => healthy,
+      decide: (request: unknown) => {
+        calls += 1;
+        seen = request;
+        return verdict;
+      },
+    },
+  };
+}
+
+const ambiguousVerifiedEvent = () => baseEvent({
+  verifiedPrincipalMatch: true,
+  activity: baseActivity({ issuesMandate: true, orchestratesMultiInstance: true }),
+});
+
+const ambiguousOpenEvent = () => baseEvent({
+  activity: baseActivity({ presentsDecisionDossier: true, verificationCategory: "security" }),
+});
+
+describe("proactive role RED3: stage-2 tie-break with zero-retry fallback", () => {
+  it("calls the injected port once on an ambiguous margin and takes its verdict", () => {
+    const tie = tieBreakPort({ ok: true, roleId: "CONDUCTOR" });
+    const out = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: tie.port }),
+    );
+    expect(tie.calls()).toBe(1); // Kills mutant: port never called or retried
+    expect(out.proposal.proposedRoleId).toBe("CONDUCTOR");
+    expect(out.proposal.engineKind).toBe("llm-mesh-decision-v1");
+    expect(out.proposal.confidenceBps).toBe(9_000);
+    expect(out.proposal.rationale).toBe("stage1:EXECUTIF:executive-mandate+conduct-orchestration|stage2:CONDUCTOR");
+  });
+
+  it("stays deterministic without a call when the gate is off", () => {
+    const healthy = tieBreakPort({ ok: true, roleId: "CONDUCTOR" });
+    const offOptIn = analyzedOk(ambiguousVerifiedEvent(), baseContext({ tieBreak: healthy.port }));
+    expect(healthy.calls()).toBe(0);
+    expect(offOptIn.proposal.proposedRoleId).toBe("EXECUTIF");
+    const degraded = tieBreakPort({ ok: true, roleId: "CONDUCTOR" });
+    const offDegraded = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, degradedActive: true, tieBreak: degraded.port }),
+    );
+    expect(degraded.calls()).toBe(0); // Kills mutant: degraded path calls out
+    expect(offDegraded.proposal.proposedRoleId).toBe("EXECUTIF");
+    expect(offDegraded.proposal.engineKind).toBe("deterministic-rules-v1");
+    const unhealthy = tieBreakPort({ ok: true, roleId: "CONDUCTOR" }, false);
+    const offHealth = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: unhealthy.port }),
+    );
+    expect(unhealthy.calls()).toBe(0);
+    expect(offHealth.proposal.proposedRoleId).toBe("EXECUTIF");
+  });
+
+  it("falls back with no retry on timeout, throw, or ambiguous dispatch", () => {
+    const timeout = tieBreakPort({ ok: false, code: "TIEBREAK_TIMEOUT" });
+    const onTimeout = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: timeout.port }),
+    );
+    expect(timeout.calls()).toBe(1); // Kills mutant: retry on timeout
+    expect(onTimeout.proposal.proposedRoleId).toBe("EXECUTIF");
+    let throwingCalls = 0;
+    const throwingPort = {
+      isHealthy: () => true,
+      decide: (_request: unknown): unknown => {
+        throwingCalls += 1;
+        throw new Error("mesh down");
+      },
+    };
+    const onThrow = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: throwingPort }),
+    );
+    expect(throwingCalls).toBe(1); // Kills mutant: retry on throw
+    expect(onThrow.proposal.proposedRoleId).toBe("EXECUTIF");
+    const stray = tieBreakPort({ ok: true, roleId: "CONTROL" });
+    const onStray = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: stray.port }),
+    );
+    expect(onStray.proposal.proposedRoleId).toBe("EXECUTIF"); // Kills mutant: off-candidate verdict
+    const malformed = tieBreakPort({ ok: true });
+    const onMalformed = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: malformed.port }),
+    );
+    expect(onMalformed.proposal.engineKind).toBe("deterministic-rules-v1");
+  });
+
+  it("never crowns PRINCIPAL, even when the injected port names it", () => {
+    const refused = tieBreakPort({ ok: true, roleId: "PRINCIPAL" });
+    const openOut = analyzedOk(
+      ambiguousOpenEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: refused.port }),
+    );
+    expect(refused.calls()).toBe(1);
+    expect(openOut.proposal.proposedRoleId).toBe("CONTROL"); // Kills mutant: port crowns PRINCIPAL
+    expect(openOut.proposal.engineKind).toBe("deterministic-rules-v1");
+    const verifiedTie = tieBreakPort({ ok: true, roleId: "PRINCIPAL" });
+    const verifiedOut = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: verifiedTie.port }),
+    );
+    expect(verifiedOut.proposal.proposedRoleId).toBe("EXECUTIF"); // PRINCIPAL never scores, never proposed
+    expect(verifiedOut.proposal.engineKind).toBe("deterministic-rules-v1");
+    const cappedTie = tieBreakPort({ ok: true, roleId: "EXECUTIF" });
+    const cappedOut = analyzedOk(
+      ambiguousOpenEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: cappedTie.port }),
+    );
+    expect(cappedOut.proposal.proposedRoleId).toBe("CONTROL"); // Kills mutant: port crowns capped EXECUTIF
+  });
+});
+
 describe("proactive role GUARD: a proposal changes nothing", () => {
   it("leaves the event, context, role binding, mandate and D18 access untouched", () => {
     const event = deepFreeze(baseEvent({
