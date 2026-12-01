@@ -283,3 +283,10 @@ export {
   evaluateDreamingCommitPreconditionV1,
   evaluateDreamingTriggersV1,
 } from "./dreaming-triggers.js";
+export {
+  CANONICAL_MODEL_FAMILIES_V1,
+  verifyShadowVerifierPairingV1,
+  type AdmittedShadowPairingV1,
+  type CanonicalModelFamilyIdV1,
+  type ShadowAdmitted,
+} from "./dreaming-shadow.js";
