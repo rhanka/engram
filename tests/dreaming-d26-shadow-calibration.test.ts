@@ -315,6 +315,77 @@ describe("d26 emission gate", () => {
   });
 });
 
+describe("d26 closed target domain", () => {
+  it("an open target domain is refused in the gate", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      target_domain: "weekly",
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
+      expect(res.refusal.path).toBe("gate.target_domain");
+    }
+  });
+
+  it("an open target domain is refused in the blind input", () => {
+    const digest = "sha256:00000000000000000000000000000000" +
+      "00000000000000000000000000000000";
+    const res = buildShadowVerifierInputV1(freeze({ statement:
+      "lesson-a", target_domain: "cross-repository",
+      citation_digests: [digest] }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("blind.target_domain");
+    }
+  });
+
+  it("the six spec target domains are admitted", () => {
+    const digest = "sha256:00000000000000000000000000000000" +
+      "00000000000000000000000000000000";
+    for (const domain of ["engram-permanent-lesson",
+      "track-typed-proposal", "track-template-request",
+      "h2a-master-harness-audit", "h2a-repo-overlay-proposal",
+      "spec-amendment-draft"]) {
+      const res = buildShadowVerifierInputV1(freeze({ statement:
+        "lesson-a", target_domain: domain,
+        citation_digests: [digest] }));
+      expect(res.ok).toBe(true);
+    }
+  });
+});
+
+describe("d26 statement byte rule", () => {
+  function blindWith(statement: string): unknown {
+    const digest = "sha256:00000000000000000000000000000000" +
+      "00000000000000000000000000000000";
+    return freeze({ statement, target_domain: "engram-permanent-lesson",
+      citation_digests: [digest] });
+  }
+
+  it("a 600-char statement is admitted", () => {
+    const res = buildShadowVerifierInputV1(blindWith("a".repeat(600)));
+    expect(res.ok).toBe(true);
+  });
+
+  it("a 2049-byte ascii statement is refused", () => {
+    const res = buildShadowVerifierInputV1(blindWith("a".repeat(2049)));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("blind.statement");
+    }
+  });
+
+  it("a multibyte statement over 2048 bytes is refused", () => {
+    const atLimit = buildShadowVerifierInputV1(blindWith("é".repeat(1024)));
+    expect(atLimit.ok).toBe(true);
+    const over = buildShadowVerifierInputV1(blindWith("é".repeat(1025)));
+    expect(over.ok).toBe(false);
+    if (over.ok === false) {
+      expect(over.refusal.path).toBe("blind.statement");
+    }
+  });
+});
+
 describe("d26 blind verifier input", () => {
   it("carries only statement domain and digests", () => {
     const digest = "sha256:00000000000000000000000000000000" +
