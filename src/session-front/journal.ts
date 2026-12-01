@@ -135,3 +135,102 @@ function admitHostFacts(raw: unknown): Result<AdmittedHostFacts> {
     }) as AdmittedHostFacts;
   });
 }
+
+function readDataPropertyOnChain(
+  target: object,
+  key: string,
+): { readonly found: true; readonly value: unknown } | { readonly found: false } {
+  let cursor: object | null = target;
+  for (let hops = 0; cursor !== null && hops < 16; hops += 1) {
+    const desc = Reflect.getOwnPropertyDescriptor(cursor, key);
+    if (desc !== undefined) {
+      return "value" in desc ? { found: true, value: desc.value } : { found: false };
+    }
+    cursor = Reflect.getPrototypeOf(cursor);
+  }
+  return { found: false };
+}
+
+function isValidIngestPort(raw: unknown): raw is EngramSessionIngestFrontPort {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return false;
+  const version = readDataPropertyOnChain(raw, "version");
+  const recordEvent = readDataPropertyOnChain(raw, "recordSessionEvent");
+  const recordExt = readDataPropertyOnChain(raw, "recordExtraction");
+  return (
+    version.found &&
+    version.value === 1 &&
+    recordEvent.found &&
+    typeof recordEvent.value === "function" &&
+    recordExt.found &&
+    typeof recordExt.value === "function"
+  );
+}
+
+function isValidContextEngine(raw: unknown): raw is SessionContextEngineV1 {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return false;
+  const recompute = readDataPropertyOnChain(raw, "recomputeDelivery");
+  return recompute.found && typeof recompute.value === "function";
+}
+
+function admitJournalConfig(raw: unknown): Result<AdmittedJournalConfig> {
+  return enterDisclosure(() => {
+    const { fields, apart } = readClosedObjectOnce(
+      raw,
+      "journalOptions",
+      OPTIONS_KEYS,
+      OPTIONS_APART_KEYS,
+    );
+    const ingest = apart.get("ingest");
+    if (!isValidIngestPort(ingest)) {
+      throw new DisclosureEntryRefusal("INVALID_SCHEMA", "journalOptions.ingest is invalid.");
+    }
+    const contextEngine = apart.get("contextEngine");
+    if (contextEngine !== undefined && !isValidContextEngine(contextEngine)) {
+      throw new DisclosureEntryRefusal(
+        "INVALID_SCHEMA",
+        "journalOptions.contextEngine is invalid.",
+      );
+    }
+    const externalScreening =
+      fields.externalScreening === undefined
+        ? undefined
+        : admitExternalScreeningConfig(
+            fields.externalScreening,
+            "journalOptions.externalScreening",
+          );
+    return Object.freeze({
+      ingest,
+      ...(contextEngine === undefined ? {} : { contextEngine }),
+      ...(externalScreening === undefined ? {} : { externalScreening }),
+    }) as AdmittedJournalConfig;
+  });
+}
+
+function checkEnvelopeBindingAgreement(
+  envelope: AdmittedEnvelope,
+  binding: AdmittedSessionBinding,
+): Result<never> | undefined {
+  if (envelope.tenantId !== binding.tenant_id) {
+    return disclosureFailure("UNAUTHORIZED", "Envelope and binding disagree on tenant.");
+  }
+  if (envelope.workspaceId !== binding.workspace_id) {
+    return disclosureFailure("UNAUTHORIZED", "Envelope and binding disagree on workspace.");
+  }
+  if (envelope.derivedWorktreeId !== binding.derived_worktree_id) {
+    return disclosureFailure("UNAUTHORIZED", "Envelope and binding disagree on worktree.");
+  }
+  if (envelope.sessionPseudoId !== binding.session_pseudo_id) {
+    return disclosureFailure("UNAUTHORIZED", "Envelope and binding disagree on session.");
+  }
+  const envelopeMandateDigest =
+    envelope.mandateRef === null ? undefined : envelope.mandateRef.envelopeDigest;
+  if (envelopeMandateDigest !== binding.mandate_digest) {
+    return disclosureFailure("UNAUTHORIZED", "Envelope and binding disagree on mandate digest.");
+  }
+  const envelopeRole =
+    envelope.mandateRef === null ? undefined : (envelope.mandateRef.role ?? undefined);
+  if (envelopeRole !== binding.role_ref) {
+    return disclosureFailure("UNAUTHORIZED", "Envelope and binding disagree on mandate role.");
+  }
+  return undefined;
+}
