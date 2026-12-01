@@ -54,6 +54,12 @@ export interface EngramSessionIngestFrontOptionsV1 {
   readonly contextEngine?: SessionContextEngineV1;
   readonly maxTokensOverride?: number;
   readonly countTokens?: (text: string) => number;
+  /**
+   * SJ-16e signal port (S1-i). Read per event through an own-property
+   * descriptor read that never invokes a getter (fail-closed); a
+   * prototype-inherited port is ignored by design. Suppression is once per
+   * front instance (in-memory `signaled` set); a new front re-signals.
+   */
   readonly getPendingProactiveRoleProposalId?: (
     scope: ProactiveRoleProposalSignalScopeV1,
   ) => string | undefined | Promise<string | undefined>;
@@ -280,6 +286,7 @@ export function createEngramSessionIngestFront(
   options: EngramSessionIngestFrontOptionsV1,
 ): EngramSessionIngestFrontPort {
   const engine = createSessionFrontEngineV1(options.store);
+  // SJ-16e once-per-front-instance suppression (MAJOR-1); bounded by distinct proposal ids.
   const signaled = new Set<string>();
   const fillFactsSlot = (
     body: RawSessionEventEnvelope,

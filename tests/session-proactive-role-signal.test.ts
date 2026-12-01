@@ -7,6 +7,7 @@ import {
   createEngramSessionIngestFront,
   deriveSessionFrontIdempotencyKey,
   type EngramSessionIngestFrontOptionsV1,
+  type ProactiveRoleProposalSignalScopeV1,
   type RawSessionEventEnvelope,
   type RawSessionEventPayload,
   type SessionDbCitationTuple,
@@ -199,6 +200,8 @@ describe("tests/session-proactive-role-signal.test.ts", () => {
       "prp_SHORT",
       "prp_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
       "prp_gggggggggggggggggggggggggggggggg",
+      `prp_${"a".repeat(31)}`,
+      `prp_${"a".repeat(33)}`,
       42,
       null,
     ];
@@ -350,4 +353,115 @@ describe("tests/session-proactive-role-signal.test.ts", () => {
     for (const key of Object.keys(okReceipt)) expect(allowedKeys.has(key)).toBe(true);
   });
 
+  it("proves branded internals at compile time via @ts-expect-error", () => {
+    const target = fileURLToPath(new URL("../src/session-front-contracts.ts", import.meta.url));
+    const tsconfigPath = fileURLToPath(new URL("../tsconfig.json", import.meta.url));
+    const source = readFileSync(target, "utf8");
+    const proofStart = source.indexOf("export function proactiveRoleSignalBrandsAreRequired(");
+    expect(proofStart).toBeGreaterThan(0);
+    const proofEnd = source.indexOf("\n}\n", proofStart);
+    expect(proofEnd).toBeGreaterThan(proofStart);
+    const proofBody = source.slice(proofStart, proofEnd);
+    const bodyBaseLine = source.slice(0, proofStart).split("\n").length - 1;
+    const lines = proofBody.split("\n");
+    const expectedErrorLines: number[] = [];
+    for (let i = 0; i < lines.length; i += 1) {
+      if (lines[i]!.includes("// @ts-expect-error")) expectedErrorLines.push(bodyBaseLine + i + 2);
+    }
+    expect(expectedErrorLines.length).toBe(4);
+    const cfg = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
+    const parsed = ts.parseJsonConfigFileContent(cfg.config, ts.sys, dirname(tsconfigPath));
+    const compile = (overrideText?: string) => {
+      const options: ts.CompilerOptions = { ...parsed.options, types: ["node"], noEmit: true };
+      const host = ts.createCompilerHost(options);
+      if (overrideText !== undefined) {
+        const orig = host.getSourceFile.bind(host);
+        const patched = (fileName: string, lang: ts.ScriptKind, onErr?: (m: string) => void, create?: () => void) =>
+          fileName === target
+            ? ts.createSourceFile(fileName, overrideText, lang, true)
+            : orig(fileName, lang, onErr, create);
+        host.getSourceFile = patched as typeof host.getSourceFile;
+      }
+      const prog = ts.createProgram([target], options, host);
+      return ts.getPreEmitDiagnostics(prog, prog.getSourceFile(target)).filter((d) => d.file?.fileName === target);
+    };
+    expect(compile()).toEqual([]);
+    const strippedBody = proofBody.replace(/^\s*\/\/ @ts-expect-error.*$/gm, "  // stripped");
+    const stripped = source.slice(0, proofStart) + strippedBody + source.slice(proofEnd);
+    const strippedDiags = compile(stripped);
+    const actualErrorLines = strippedDiags
+      .map((d) => (d.file && d.start !== undefined ? d.file.getLineAndCharacterOfPosition(d.start).line + 1 : -1))
+      .sort((x, y) => x - y);
+    expect(actualErrorLines).toEqual(expectedErrorLines);
+    expect(strippedDiags.every((d) => d.code === 2322 || d.code === 2345)).toBe(true);
+  });
+
+  it("uses no wall clock and keeps ready and none as independent alternatives", async () => {
+    const ingestSource = readFileSync(
+      fileURLToPath(new URL("../src/session-front/ingest.ts", import.meta.url)),
+      "utf8",
+    );
+    expect(ingestSource.includes("Date.now")).toBe(false);
+    expect(ingestSource.includes("performance.now")).toBe(false);
+    expect(ingestSource.includes("Math.random")).toBe(false);
+    const { front } = createHarness({
+      getPendingProactiveRoleProposalId: (scope) =>
+        scope.workspaceId === WORKSPACE_ID ? ID_B : undefined,
+    });
+    const ready = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-alt-ready" })));
+    expect(ready.pendingProactiveRoleProposalId).toBe("prp_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+    const none = successful(
+      await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-alt-none", workspaceId: OTHER_WORKSPACE_ID })),
+    );
+    expect("pendingProactiveRoleProposalId" in none).toBe(false);
+    expect(none.pendingProactiveRoleProposalId).not.toBe(null);
+  });
+
+
+  it("scopes once-only suppression to one front instance (MAJOR-1)", async () => {
+    const port = (): string => ID_A;
+    const { front: firstFront } = createHarness({ getPendingProactiveRoleProposalId: port });
+    const { front: secondFront } = createHarness({ getPendingProactiveRoleProposalId: port });
+    const first = successful(await firstFront.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-inst-1" })));
+    expect(first.pendingProactiveRoleProposalId).toBe(ID_A);
+    const second = successful(await secondFront.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-inst-1" })));
+    expect(second.pendingProactiveRoleProposalId).toBe(ID_A);
+  });
+
+
+  it("isolates the signal by tenant even for the same workspace and proposal (MINOR-1)", async () => {
+    const { front } = createHarness({ getPendingProactiveRoleProposalId: () => ID_A });
+    const first = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-tenant-first" })));
+    expect(first.pendingProactiveRoleProposalId).toBe(ID_A);
+    const otherTenant = successful(
+      await front.recordSessionEvent(
+        makeEnvelope({ sourceId: "sj16e-tenant-second", tenantId: "tenant-sj16e-other" }),
+      ),
+    );
+    expect(otherTenant.pendingProactiveRoleProposalId).toBe(ID_A);
+    const repeat = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-tenant-third" })));
+    expect("pendingProactiveRoleProposalId" in repeat).toBe(false);
+  });
+
+  it("keys the signal by workspace when the port reports one id for two workspaces (MINOR-3)", async () => {
+    const { front } = createHarness({ getPendingProactiveRoleProposalId: () => ID_A });
+    const own = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-ws-own" })));
+    expect(own.pendingProactiveRoleProposalId).toBe(ID_A);
+    const other = successful(
+      await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-ws-other", workspaceId: OTHER_WORKSPACE_ID })),
+    );
+    expect(other.pendingProactiveRoleProposalId).toBe(ID_A);
+    const ownAgain = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-ws-own2" })));
+    expect("pendingProactiveRoleProposalId" in ownAgain).toBe(false);
+    const otherAgain = successful(
+      await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-ws-other2", workspaceId: OTHER_WORKSPACE_ID })),
+    );
+    expect("pendingProactiveRoleProposalId" in otherAgain).toBe(false);
+  });
+
+  it("re-exports the signal scope type from the contracts subpath (MINOR-5)", () => {
+    const scope: ProactiveRoleProposalSignalScopeV1 = { tenantId: TENANT_ID, workspaceId: WORKSPACE_ID };
+    expect(scope.tenantId).toBe(TENANT_ID);
+    expect(scope.workspaceId).toBe(WORKSPACE_ID);
+  });
 });

@@ -362,6 +362,7 @@ export interface EngramSessionIngestFrontPort {
 }
 
 export { createEngramSessionIngestFront, type EngramSessionIngestFrontOptionsV1 } from "./session-front/ingest.js";
+export type { ProactiveRoleProposalSignalScopeV1 } from "./session-front/ingest.js";
 export type {
   SessionFrontCommitV1,
   SessionFrontDeliveryV1,
@@ -919,10 +920,16 @@ export interface SessionJournalEnvelopeFieldsV1 {
 
 export interface SessionJournalReceiptFieldsV1 {
   readonly contextDelivery?: SessionContextDeliveryV1;
-  readonly pendingProactiveRoleProposalId?: string; // SJ-16e t1, t2
+  /**
+   * SJ-16e t1, t2 (S1-i): id of the role proposal ready for this workspace,
+   * named once on the next receipt. Suppression is once per front instance
+   * (in-memory); a new front instance re-signals the same id (MAJOR-1).
+   */
+  readonly pendingProactiveRoleProposalId?: string;
 }
 
 // ── Block A (SJ-16e): pending proactive role proposal signal (S1-i).
+// Grammar mirrors ProposalId in src/h2a-lineage/proactive-role-analyzer.ts:45; keep the two in step.
 declare const PROACTIVE_ROLE_PROPOSAL_ID_BRAND: unique symbol;
 export type ProactiveRoleProposalIdV1 = string & {
   readonly [PROACTIVE_ROLE_PROPOSAL_ID_BRAND]: "proactive-role-proposal-id";
