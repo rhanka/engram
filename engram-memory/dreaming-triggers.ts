@@ -1586,6 +1586,14 @@ function pushWeeklyLikeRemote(opts: {
   if (BigInt(opts.syncThrough) < BigInt(minThrough)) {
     refuseDreaming("DREAMING_CURSOR_REGRESSION", "trigger.watermarks", "sync behind watermark");
   }
+  const jitter = specJitterRawBytes(
+    opts.tenant,
+    opts.scopeKey,
+    opts.kind,
+    opts.policy.max_schedule_jitter_ms,
+  );
+  const notBeforeMs = opts.anchorMs + jitter;
+  const notBeforeIso = new Date(notBeforeMs).toISOString();
   opts.scheduled.push(
     Object.freeze({
       plane: "external-host" as const,
@@ -1606,6 +1614,9 @@ function pushWeeklyLikeRemote(opts: {
         opts.syncThrough,
         opts.policyDigest,
       ) as import("./dreaming-contracts.js").AdmittedPassIdempotencyKeyV1,
+      schedule_offset_ms: jitter,
+      not_before_at: notBeforeIso as import("./dreaming-contracts.js").DreamingScheduledPassV1["not_before_at"],
+      barrier_digest: opts.barrierDigest,
     }),
   );
 }
@@ -1614,7 +1625,9 @@ function evaluateRemoteLateSync(opts: {
   readonly rec: ReadDreamingRecord;
   readonly policy: AdmittedSchedulePolicyV1;
   readonly tenant: string;
+  readonly scopeKey: string;
   readonly scopeDigest: Digest;
+  readonly barrierDigest: Digest;
   readonly triggers: readonly string[];
   readonly scheduled: import("./dreaming-contracts.js").DreamingScheduledPassV1[];
   readonly absorbed: import("./dreaming-contracts.js").DreamingAbsorbedWindowV1[];
@@ -1682,6 +1695,13 @@ function evaluateRemoteLateSync(opts: {
   }
   for (const g of take) {
     const canon = `${g.base}:rev${g.rev}`;
+    const jitter = specJitterRawBytes(
+      opts.tenant,
+      opts.scopeKey,
+      "late-sync-amendment",
+      opts.policy.max_schedule_jitter_ms,
+    );
+    const notBeforeIso = new Date(g.closedMs + jitter).toISOString();
     opts.scheduled.push(
       Object.freeze({
         plane: "external-host" as const,
@@ -1702,6 +1722,9 @@ function evaluateRemoteLateSync(opts: {
           g.through,
           opts.policy.policy_digest,
         ) as import("./dreaming-contracts.js").AdmittedPassIdempotencyKeyV1,
+        schedule_offset_ms: jitter,
+        not_before_at: notBeforeIso as import("./dreaming-contracts.js").DreamingScheduledPassV1["not_before_at"],
+        barrier_digest: opts.barrierDigest,
         coalesced_slice_count: g.count,
         total_admitted_records: g.admitted,
       }),
@@ -1712,6 +1735,7 @@ function evaluateRemoteLateSync(opts: {
 
 function evaluateRemoteWeeklyMonthly(opts: {
   readonly clockMs: number;
+  readonly policy: AdmittedSchedulePolicyV1;
   readonly triggers: readonly string[];
   readonly barrier: AdmittedSyncBarrierV1;
   readonly weeklyWm:
@@ -1723,54 +1747,94 @@ function evaluateRemoteWeeklyMonthly(opts: {
   readonly crossWm:
     | { readonly det: string; readonly syn: string; readonly win: string | undefined }
     | undefined;
-  readonly syncThrough: string;
+  readonly workspaceSyncThrough: string | undefined;
+  readonly workspaceScopeDigest: Digest | undefined;
+  readonly workspaceId: string | undefined;
+  readonly cohortSyncThrough: string;
+  readonly cohortDigest: Digest;
   readonly tenant: string;
-  readonly scopeDigest: Digest;
   readonly policyDigest: Digest;
   readonly clockIso: string;
   readonly scheduled: import("./dreaming-contracts.js").DreamingScheduledPassV1[];
   readonly emptyReceipts: import("./dreaming-contracts.js").DreamingEmptyWindowReceiptV1[];
 }): void {
-  const base = {
-    syncThrough: opts.syncThrough,
-    tenant: opts.tenant,
-    scopeDigest: opts.scopeDigest,
-    policyDigest: opts.policyDigest,
-    clockIso: opts.clockIso,
-    scheduled: opts.scheduled,
-    emptyReceipts: opts.emptyReceipts,
-  };
   for (const kind of opts.triggers) {
     if (kind === "weekly") {
+      if (opts.workspaceSyncThrough === undefined || opts.workspaceScopeDigest === undefined) continue;
       const cur = currentWeekWindow(opts.clockMs, "iso-week");
       pushWeeklyLikeRemote({
-        ...base,
         kind: "weekly",
         current: cur,
-        missed: listMissedPrefixed(opts.weeklyWm?.win, cur, "iso-week"),
+        missed: listMissedPrefixed(
+          opts.weeklyWm?.win,
+          cur,
+          "iso-week",
+          opts.policy.max_coalesced_windows,
+        ),
         wm: opts.weeklyWm,
+        syncThrough: opts.workspaceSyncThrough,
+        tenant: opts.tenant,
+        scopeKey: opts.workspaceId!,
+        scopeDigest: opts.workspaceScopeDigest,
+        policy: opts.policy,
+        policyDigest: opts.policyDigest,
+        barrierDigest: opts.barrier.barrier_digest,
+        anchorMs: weeklyAnchorMs(cur, opts.policy.remote_weekly_utc_day_hour),
+        clockIso: opts.clockIso,
+        scheduled: opts.scheduled,
+        emptyReceipts: opts.emptyReceipts,
       });
     } else if (kind === "monthly") {
+      if (opts.workspaceSyncThrough === undefined || opts.workspaceScopeDigest === undefined) continue;
       const cur = currentMonthWindow(opts.clockMs);
       pushWeeklyLikeRemote({
-        ...base,
         kind: "monthly",
         current: cur,
-        missed: listMissedMonths(opts.monthlyWm?.win, cur),
+        missed: listMissedMonths(
+          opts.monthlyWm?.win,
+          cur,
+          opts.policy.max_coalesced_windows,
+        ),
         wm: opts.monthlyWm,
+        syncThrough: opts.workspaceSyncThrough,
+        tenant: opts.tenant,
+        scopeKey: opts.workspaceId!,
+        scopeDigest: opts.workspaceScopeDigest,
+        policy: opts.policy,
+        policyDigest: opts.policyDigest,
+        barrierDigest: opts.barrier.barrier_digest,
+        anchorMs: monthlyAnchorMs(cur, opts.policy.remote_monthly_utc_day_hour),
+        clockIso: opts.clockIso,
+        scheduled: opts.scheduled,
+        emptyReceipts: opts.emptyReceipts,
       });
     } else if (kind === "cross-repository") {
       if (
-        opts.barrier.synced_workspace_ids.length < 3 ||
-        opts.barrier.synced_workspace_ids.length > 30
+        opts.barrier.synced_workspace_ids.length < opts.policy.min_cross_repo_workspaces ||
+        opts.barrier.synced_workspace_ids.length > opts.policy.max_cross_repo_workspaces
       ) continue;
       const cur = currentWeekWindow(opts.clockMs, "cross-repo");
       pushWeeklyLikeRemote({
-        ...base,
         kind: "cross-repository",
         current: cur,
-        missed: listMissedPrefixed(opts.crossWm?.win, cur, "cross-repo"),
+        missed: listMissedPrefixed(
+          opts.crossWm?.win,
+          cur,
+          "cross-repo",
+          opts.policy.max_coalesced_windows,
+        ),
         wm: opts.crossWm,
+        syncThrough: opts.cohortSyncThrough,
+        tenant: opts.tenant,
+        scopeKey: ":cross-repo",
+        scopeDigest: opts.cohortDigest,
+        policy: opts.policy,
+        policyDigest: opts.policyDigest,
+        barrierDigest: opts.barrier.barrier_digest,
+        anchorMs: weeklyAnchorMs(cur, opts.policy.remote_cross_repo_utc_day_hour),
+        clockIso: opts.clockIso,
+        scheduled: opts.scheduled,
+        emptyReceipts: opts.emptyReceipts,
       });
     }
   }
@@ -1810,13 +1874,17 @@ function parseRemoteWatermarks(wmRaw: PlainDreamingValue | undefined): {
     }
   }
   if (Object.hasOwn(wmRaw, "weekly")) {
-    weekly = parseWatermarkRow(wmRaw.weekly!, "trigger.watermarks.weekly");
+    weekly = parseWatermarkRow(wmRaw.weekly!, "trigger.watermarks.weekly", "weekly");
   }
   if (Object.hasOwn(wmRaw, "monthly")) {
-    monthly = parseWatermarkRow(wmRaw.monthly!, "trigger.watermarks.monthly");
+    monthly = parseWatermarkRow(wmRaw.monthly!, "trigger.watermarks.monthly", "monthly");
   }
   if (Object.hasOwn(wmRaw, "cross_repository")) {
-    cross = parseWatermarkRow(wmRaw.cross_repository!, "trigger.watermarks.cross_repository");
+    cross = parseWatermarkRow(
+      wmRaw.cross_repository!,
+      "trigger.watermarks.cross_repository",
+      "cross-repository",
+    );
   }
   return { weekly, monthly, cross };
 }
