@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { canonicalizeJcs } from "../engram-memory/dist/canonical-json.js";
 import {
   admitProactiveEvent,
+  analyzeProactiveRole,
   isUnassignedTrigger,
 } from "../src/h2a-lineage/proactive-role-analyzer.js";
 import {
@@ -72,6 +75,43 @@ function admittedEvent(overrides: Record<string, unknown> = {}) {
   return admitted.value;
 }
 
+function clockAt(...isos: string[]): { now: () => string } {
+  let calls = 0;
+  return {
+    now: () => {
+      const iso = isos[Math.min(calls, isos.length - 1)] ?? isos[0];
+      calls += 1;
+      return iso as string;
+    },
+  };
+}
+
+function baseContext(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    clock: clockAt("2026-11-15T10:00:00.000Z", "2026-11-15T10:00:00.010Z"),
+    ...overrides,
+  };
+}
+
+function analyzedOk(event: Record<string, unknown>, context: Record<string, unknown>) {
+  const out = analyzeProactiveRole(event, context);
+  if (out.ok !== true) throw new Error(`fixture must analyze: ${JSON.stringify(out)}`);
+  return out.value;
+}
+
+function expectRefusal(
+  out: { readonly ok: boolean; readonly refusal?: { readonly code: string; readonly path: string } },
+  code: string,
+  path: string,
+  expected: string,
+): void {
+  expect(out.ok).toBe(false);
+  if (out.ok === false) expect(out.refusal).toEqual({ code, path, message: `${path} must ${expected}` });
+}
+
+const sha256Of = (bytes: string): string => createHash("sha256").update(bytes, "utf8").digest("hex");
+const digestOf = (value: unknown): `sha256:${string}` => `sha256:${sha256Of(canonicalizeJcs(value))}`;
+
 describe("proactive role tie-break port", () => {
   it("pins the Stage-2 gate constants of S4 section 2.2 and OQ-S4-2", () => {
     expect(PROACTIVE_ROLE_TOP1_FLOOR_BPS).toBe(4_500);
@@ -126,5 +166,88 @@ describe("proactive role trigger alternatives", () => {
       unboundRoleAnalysisRequested: true,
     });
     expect(isUnassignedTrigger(value)).toBe(false); // Kills mutant: trigger on any mandate_binding
+  });
+});
+
+function countingPort() {
+  let calls = 0;
+  return {
+    calls: () => calls,
+    port: {
+      isHealthy: () => true,
+      decide: () => {
+        calls += 1;
+        return { ok: false, code: "TIEBREAK_DEGRADED" };
+      },
+    },
+  };
+}
+
+describe("proactive role RED1: commit first, deterministic proposal", () => {
+  it("commits the null-mandate event first, queues the analysis, and proposes AGENTS by scoring", () => {
+    const event = baseEvent({
+      activity: baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true }),
+    });
+    const tie = countingPort();
+    const first = analyzedOk(event, baseContext({ tieBreak: tie.port }));
+    const second = analyzedOk(baseEvent({
+      activity: baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true }),
+    }), baseContext());
+    expect(second).toEqual(first); // Kills mutant: nondeterministic id or digest
+    expect(tie.calls()).toBe(0); // Kills mutant: model call on the stage-1 path
+    const admittedLiteral = {
+      ...event,
+      actorAddress: "actor_pseudo_1",
+      parentScopes: [],
+      declaredCapabilities: [],
+      verifiedPrincipalMatch: false,
+    };
+    const recordDigest = digestOf(admittedLiteral);
+    const eventRecordId = `raw_${recordDigest.slice("sha256:".length).slice(0, 32)}`;
+    expect(first.receipt).toEqual({
+      eventRecordId,
+      recordDigest,
+      h2aProactiveRoleAnalysisQueued: true,
+      elapsedMs: 10,
+    });
+    const proposalId = `prp:${sha256Of(`${recordDigest}|2026-11-15T10:00:00.000Z`).slice(0, 32)}`;
+    const body = {
+      schemaVersion: "engram.h2a-proactive-role-proposal/v1",
+      proposalKind: "unassigned-session-role",
+      status: "proposed-advisory-only",
+      authoritativeDecisionOwner: "h2a",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      derivedWorktreeId: `wt:${"a".repeat(64)}`,
+      sessionPseudoId: "sess_pseudo_1",
+      actorPseudoId: "actor_pseudo_1",
+      proposedActorClass: "h2a-standard",
+      proposedRoleId: "AGENTS",
+      proposedRuleScope: {
+        masterHarnessPin: {
+          templateId: "sentropic.h2a-harness-and-skills",
+          templateVersion: "1.0.0",
+          templateDigestSha256: HARNESS_DIGEST,
+          lineage: "h2a",
+        },
+        recommendedScopes: ["workspace-a"],
+        recommendedAllowedPathGlobs: ["src/**"],
+        recommendedSkillGraphIds: ["harness/test"],
+        applicableOverlayPaths: [".h2a/overlays/repo/harness-overlay.json"],
+      },
+      rationale: "stage1:AGENTS:code-test-branch",
+      confidenceBps: 9_000,
+      engineKind: "deterministic-rules-v1",
+      roleTemplateEnvelope: {
+        templateId: "sentropic.h2a-roles-and-activities",
+        templateVersion: "1.0.0",
+        templateDigestSha256: ROLES_DIGEST,
+        lineage: "h2a",
+      },
+      supportingEventRecordIds: [eventRecordId],
+      candidateInstanceRoleDelta: { rootScope: "workspace-a", role: "AGENTS", scopes: ["workspace-a"] },
+      createdAt: "2026-11-15T10:00:00.010Z",
+    } as const;
+    expect(first.proposal).toEqual({ ...body, proposalId, proposalDigest: digestOf(body) });
   });
 });
