@@ -1,13 +1,16 @@
 import {
   assertClosedKeys,
   enterDreaming,
+  isPlainDreamingRecord,
   parseDigest,
+  parseInstantMs,
   parseIntInRange,
   parseNonBlankId,
   readClockInstantOnce,
   readRootRecordOnce,
   refuseDreaming,
   type DreamingResultV1,
+  type PlainDreamingRecord,
   type PlainDreamingValue,
 } from "./dreaming-contracts.js";
 
@@ -406,50 +409,100 @@ export type AdmittedEmissionV1 = ShadowAdmitted<"emission", {
 const EMISSION_KEYS = new Set(["gate", "candidate_kind"]);
 const EMISSION_REQUIRED = [...EMISSION_KEYS];
 
+const EMISSION_GATE_KEYS = new Set(["tenant_id", "workspace_id", "lineage",
+  "target_domain", "policy_profile_id", "drafter_model_family",
+  "verifier_evaluator_id", "gate_state", "clause1_sample_windows",
+  "clause2_lcb", "clause3_canaries", "clause4_discrimination",
+  "clause5_no_boundary", "lcb_0_95", "evaluated_at"]);
+const EMISSION_GATE_REQUIRED = [...EMISSION_GATE_KEYS];
+
+function parseEmissionGate(gateRaw: PlainDreamingValue)
+  : AdmittedGateV1 {
+  if (!isPlainDreamingRecord(gateRaw)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", "emission.gate",
+      "emission gate must be an evaluated gate object");
+  }
+  const gate: PlainDreamingRecord = gateRaw;
+  assertClosedKeys(gate, "emission.gate", EMISSION_GATE_KEYS,
+    EMISSION_GATE_REQUIRED);
+  const tenant_id = parseNonBlankId(gate.tenant_id!,
+    "emission.gate.tenant_id");
+  const workspace_id = parseNonBlankId(gate.workspace_id!,
+    "emission.gate.workspace_id");
+  const lineage = parseNonBlankId(gate.lineage!,
+    "emission.gate.lineage");
+  const target_domain = parseTargetDomain(gate.target_domain!,
+    "emission.gate.target_domain");
+  const policy_profile_id = parseNonBlankId(gate.policy_profile_id!,
+    "emission.gate.policy_profile_id");
+  const drafter_model_family = parseFamily(gate.drafter_model_family!,
+    "emission.gate.drafter_model_family");
+  if (drafter_model_family === "unknown") {
+    refuseDreaming("DREAMING_INVALID_SCHEMA",
+      "emission.gate.drafter_model_family",
+      "emission gate drafter family must be known",
+      "unknown_drafter_family");
+  }
+  const verifier_evaluator_id = parseNonBlankId(
+    gate.verifier_evaluator_id!, "emission.gate.verifier_evaluator_id");
+  const state = gate.gate_state!;
+  if (state !== "shadow_below_threshold" &&
+    state !== "threshold_met_eligible" &&
+    state !== "shadow_circuit_broken") {
+    refuseDreaming("DREAMING_INVALID_SCHEMA",
+      "emission.gate.gate_state", "must be a shadow gate state");
+  }
+  const c1 = parseBool(gate.clause1_sample_windows!,
+    "emission.gate.clause1_sample_windows");
+  const c2 = parseBool(gate.clause2_lcb!, "emission.gate.clause2_lcb");
+  const c3 = parseBool(gate.clause3_canaries!,
+    "emission.gate.clause3_canaries");
+  const c4 = parseBool(gate.clause4_discrimination!,
+    "emission.gate.clause4_discrimination");
+  const c5 = parseBool(gate.clause5_no_boundary!,
+    "emission.gate.clause5_no_boundary");
+  const lcbRaw = gate.lcb_0_95!;
+  if (typeof lcbRaw !== "number" || !Number.isFinite(lcbRaw) ||
+    lcbRaw < 0 || lcbRaw > 1) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA",
+      "emission.gate.lcb_0_95",
+      "emission gate lower bound must be a number in [0, 1]");
+  }
+  const evaluated_at = parseInstantMs(gate.evaluated_at!,
+    "emission.gate.evaluated_at").iso;
+  if (c2 !== (lcbRaw >= SHADOW_WILSON_THRESHOLD)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA",
+      "emission.gate.clause2_lcb",
+      "clause 2 must match the carried lower bound",
+      "gate_incoherent");
+  }
+  if (state === "threshold_met_eligible" &&
+    !(c1 && c2 && c3 && c4 && c5)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA",
+      "emission.gate.gate_state",
+      "an eligible gate must satisfy every clause", "gate_incoherent");
+  }
+  if (state === "shadow_circuit_broken" && c3 && c5) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA",
+      "emission.gate.gate_state",
+      "a circuit-broken gate must fail a canary or boundary clause",
+      "gate_incoherent");
+  }
+  return { tenant_id, workspace_id, lineage, target_domain,
+    policy_profile_id, drafter_model_family, verifier_evaluator_id,
+    gate_state: state as ShadowGateStateV1, clause1_sample_windows: c1,
+    clause2_lcb: c2, clause3_canaries: c3, clause4_discrimination: c4,
+    clause5_no_boundary: c5, lcb_0_95: lcbRaw, evaluated_at,
+  } as AdmittedGateV1;
+}
+
 export function isShadowEmissionAllowedV1(input: unknown)
   : DreamingResultV1<AdmittedEmissionV1> {
   return enterDreaming("emission", () => {
     const rec = readRootRecordOnce(input, "emission");
     assertClosedKeys(rec, "emission", EMISSION_KEYS, EMISSION_REQUIRED);
-    const gateRaw = rec.gate!;
-    if (typeof gateRaw !== "object" || gateRaw === null ||
-      Array.isArray(gateRaw)) {
-      refuseDreaming("DREAMING_INVALID_SCHEMA", "emission.gate",
-        "emission gate must be an evaluated gate object");
-    }
-    const gate = gateRaw as unknown as Record<string, unknown>;
-    const tenant = gate["tenant_id"];
-    const workspace = gate["workspace_id"];
-    const lineage = gate["lineage"];
-    if (typeof tenant !== "string" || tenant.trim().length === 0 ||
-      typeof workspace !== "string" || workspace.trim().length === 0 ||
-      typeof lineage !== "string" || lineage.trim().length === 0) {
-      refuseDreaming("DREAMING_INVALID_SCHEMA", "emission.gate",
-        "emission gate must carry its calibration partition");
-    }
-    const domain = gate["target_domain"];
-    if (typeof domain !== "string" ||
-      !(SHADOW_LESSON_TARGET_DOMAINS_V1 as readonly string[])
-        .includes(domain)) {
-      refuseDreaming("DREAMING_INVALID_SCHEMA",
-        "emission.gate.target_domain",
-        "emission gate target domain must be closed");
-    }
-    const gateDrafter = gate["drafter_model_family"];
-    if (typeof gateDrafter !== "string" ||
-      !(CANONICAL_MODEL_FAMILIES_V1 as readonly string[])
-        .includes(gateDrafter) || gateDrafter === "unknown") {
-      refuseDreaming("DREAMING_INVALID_SCHEMA",
-        "emission.gate.drafter_model_family",
-        "emission gate drafter family must be known");
-    }
-    const state = gate["gate_state"];
-    if (state !== "shadow_below_threshold" &&
-      state !== "threshold_met_eligible" &&
-      state !== "shadow_circuit_broken") {
-      refuseDreaming("DREAMING_INVALID_SCHEMA",
-        "emission.gate.gate_state", "must be a shadow gate state");
-    }
+    const gate = parseEmissionGate(rec.gate!);
+    const state = gate.gate_state;
     const kind = rec.candidate_kind!;
     if (kind !== "shadow" && kind !== "non_shadow") {
       refuseDreaming("DREAMING_INVALID_SCHEMA",
