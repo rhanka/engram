@@ -159,6 +159,12 @@ function parseShadowStatement(value: PlainDreamingValue, path: string)
     refuseDreaming("DREAMING_INVALID_SCHEMA", path,
       `${path} must be a non-blank statement`);
   }
+  // The L0 reader already NFC-normalizes every string on entry;
+  // this stays as defense-in-depth for non-reader callers.
+  if (value.normalize("NFC") !== value) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path,
+      `${path} must be NFC-normalized`);
+  }
   const bytes = new TextEncoder().encode(value).length;
   if (bytes > 2048) {
     refuseDreaming("DREAMING_INVALID_SCHEMA", path,
@@ -335,6 +341,15 @@ export function evaluateShadowCalibrationGateV1(input: unknown,
     if (n_refuted > n_verified_pass) {
       refuseDreaming("DREAMING_INVALID_SCHEMA", "gate.n_refuted",
         "refuted must not exceed verified passes");
+    }
+    if (n_verified_pass > n_drafts) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "gate.n_verified_pass",
+        "verified passes must not exceed drafts");
+    }
+    if (canary_false > n_canaries) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA",
+        "gate.canary_false_pass_count",
+        "canary false passes must not exceed canaries");
     }
     const n_resolved = n_confirmed + n_refuted;
     if (n_resolved > n_verified_pass) {
