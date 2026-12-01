@@ -34,6 +34,7 @@ import {
   PROACTIVE_ROLE_MAX_TIEBREAK_OPTIONS,
   PROACTIVE_ROLE_MIN_TIEBREAK_OPTIONS,
   PROACTIVE_ROLE_TIEBREAK_TIMEOUT_MS,
+  PROACTIVE_TIEBREAK_REFUSAL_CODES,
   isAmbiguousTopTwo,
   type ProactiveTieBreakCandidateV1,
   type ProactiveTieBreakRequestV1,
@@ -629,13 +630,25 @@ export function decideStageTwo(
   }
   try {
     if (!isRecord(verdict)) return { ...fallback, calls: 1 };
-    if ((verdict as { readonly ok: unknown }).ok === true) {
-      const roleId: unknown = (verdict as { readonly roleId: unknown }).roleId;
+    const verdictRecord = verdict as Record<string, unknown>;
+    if (verdictRecord.ok === true) {
+      const keys = Object.keys(verdictRecord).sort();
+      if (keys.length !== 2 || keys[0] !== "ok" || keys[1] !== "roleId") return { ...fallback, calls: 1 };
+      const roleId: unknown = verdictRecord.roleId;
       if (typeof roleId !== "string" || !(H2A_ROLES as readonly string[]).includes(roleId)) {
         return { ...fallback, calls: 1 };
       }
       if (!candidates.some((candidate) => candidate.roleId === roleId)) return { ...fallback, calls: 1 };
       return { role: roleId as H2ARole, engineKind: "llm-mesh-decision-v1", accepted: true, calls: 1 };
+    }
+    if (verdictRecord.ok === false) {
+      const keys = Object.keys(verdictRecord).sort();
+      if (keys.length !== 2 || keys[0] !== "code" || keys[1] !== "ok") return { ...fallback, calls: 1 };
+      const code: unknown = verdictRecord.code;
+      if (typeof code !== "string" ||
+        !(PROACTIVE_TIEBREAK_REFUSAL_CODES as readonly string[]).includes(code)) {
+        return { ...fallback, calls: 1 };
+      }
     }
   } catch {
     return { ...fallback, calls: 1 };
@@ -707,6 +720,9 @@ export function analyzeProactiveRole(rawEvent: unknown, rawContext: unknown): An
     const stage2 = decideStageTwo(context.value, resolved, recordDigest);
     const end = readClockMs(context.value.clock);
     const elapsedMs = end.ms - start.ms;
+    if (elapsedMs < 0) {
+      refuse<Code>(CLOCK_INVALID, "context.clock.now", "not move backward between reads");
+    }
     if (elapsedMs >= 25) {
       refuse<Code>(CLOCK_INVALID, "context.clock.now", "complete within 25 ms of injected clock");
     }
