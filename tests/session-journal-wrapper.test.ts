@@ -1687,6 +1687,113 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     expect(outASpy.recorded.value.contextDelivery.byteLength).toBe(218);
     expect(outASpy.recorded.value.contextDelivery.overflow).toBeUndefined();
 
+    // (a-mismatch) 100-token ingest policy with an 8,000-token engine still yields 218.
+    const hMismatch = createHarness(
+      { journalPolicy: { journalEnabled: true, viewMaxTokens: 100 } },
+      { externalScreening: { denyList: orionDeny } },
+      { viewMaxTokens: 8000 },
+    );
+    await hMismatch.contextEngine.noteDecision(keyB, "ORION1", SESSION_B);
+    await hMismatch.contextEngine.noteDecision(keyB, "ORION2", SESSION_B);
+    await hMismatch.contextEngine.noteDecision(keyB, "ORION3", SESSION_B);
+    const qM = await hMismatch.contextEngine.prepareQuery(keyA);
+    const rM3 = `decision:${qM.queryId}:${sha256("ORION3").slice(7, 15)}:3`;
+    const outM = await hMismatch.journal.noteSessionEvent(
+      makeEnvelope({ sourceId: "t3f-a-mismatch", contextRequest: { reset: "restart" } }),
+      { binding: extAuthB },
+    );
+    expect(outM.recorded.ok).toBe(true);
+    if (!outM.recorded.ok || !outM.recorded.value.contextDelivery) return;
+    expect(outM.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([
+      rM3,
+      "pointer:decisions:2",
+    ]);
+    expect(outM.recorded.value.contextDelivery.byteLength).toBe(218);
+    expect(outM.recorded.value.contextDelivery.overflow).toBeUndefined();
+    const origM = hMismatch.front.recordSessionEvent;
+    (hMismatch.front as { recordSessionEvent: typeof origM }).recordSessionEvent = (env) =>
+      origM(env);
+    const outMSpy = await hMismatch.journal.noteSessionEvent(
+      makeEnvelope({ sourceId: "t3f-a-mismatch-spy", contextRequest: { reset: "restart" } }),
+      { binding: extAuthB },
+    );
+    expect(outMSpy.recorded.ok).toBe(true);
+    if (!outMSpy.recorded.ok || !outMSpy.recorded.value.contextDelivery) return;
+    expect(outMSpy.recorded.value.contextDelivery.byteLength).toBe(218);
+
+    // (a-armor) Short clean bodies armored to 250 bytes each still evict two decisions.
+    const armor250 = "R".repeat(250);
+    const expectedArmorPolicy = {
+      policyVersion: "armor-v1",
+      d7BlacklistVersion: cleanDeny.version,
+      d7BlacklistDigest: cleanDeny.digestSha256,
+    } as const;
+    const hArmor = createHarness(
+      { journalPolicy: { journalEnabled: true, viewMaxTokens: 100 } },
+      {
+        externalScreening: {
+          denyList: cleanDeny,
+          expectedPolicy: expectedArmorPolicy,
+          armorText: (input) => {
+            const bundle = mintArmorBundle({
+              text: armor250,
+              sourceRecordDigest: input.digest,
+              authorizationReceiptDigest: POLICY_DIGEST,
+              denyList: cleanDeny,
+            });
+            return { ok: true, value: { verdict: "allow", text: armor250, ...bundle } };
+          },
+        },
+      },
+      { viewMaxTokens: 100 },
+    );
+    await hArmor.contextEngine.noteDecision(keyB, "c1", SESSION_B);
+    await hArmor.contextEngine.noteDecision(keyB, "c2", SESSION_B);
+    await hArmor.contextEngine.noteDecision(keyB, "c3", SESSION_B);
+    const qArm = await hArmor.contextEngine.prepareQuery(keyA);
+    const rArm3 = `decision:${qArm.queryId}:${sha256("c3").slice(7, 15)}:3`;
+    const outArmor = await hArmor.journal.noteSessionEvent(
+      makeEnvelope({ sourceId: "t3f-a-armor", contextRequest: { reset: "restart" } }),
+      { binding: extAuthB },
+    );
+    expect(outArmor.recorded.ok).toBe(true);
+    if (!outArmor.recorded.ok || !outArmor.recorded.value.contextDelivery) return;
+    expect(outArmor.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([
+      rArm3,
+      "pointer:decisions:2",
+    ]);
+    expect(outArmor.recorded.value.contextDelivery.byteLength).toBe(218);
+    expect(outArmor.recorded.value.contextDelivery.overflow).toBeUndefined();
+
+    // (a-run) 1,000-token policy with run limit 300 and a UTF-8-byte counter also yields 218.
+    const byteCounter = (text: string): number => Buffer.byteLength(text, "utf8");
+    const hRun = createHarness(
+      {
+        journalPolicy: { journalEnabled: true, viewMaxTokens: 1000 },
+        maxTokensOverride: 300,
+        countTokens: byteCounter,
+      } as never,
+      { externalScreening: { denyList: orionDeny } },
+      { viewMaxTokens: 1000, maxTokensOverride: 300, countTokens: byteCounter },
+    );
+    await hRun.contextEngine.noteDecision(keyB, "ORION1", SESSION_B);
+    await hRun.contextEngine.noteDecision(keyB, "ORION2", SESSION_B);
+    await hRun.contextEngine.noteDecision(keyB, "ORION3", SESSION_B);
+    const qRun = await hRun.contextEngine.prepareQuery(keyA);
+    const rRun3 = `decision:${qRun.queryId}:${sha256("ORION3").slice(7, 15)}:3`;
+    const outRun = await hRun.journal.noteSessionEvent(
+      makeEnvelope({ sourceId: "t3f-a-run", contextRequest: { reset: "restart" } }),
+      { binding: extAuthB },
+    );
+    expect(outRun.recorded.ok).toBe(true);
+    if (!outRun.recorded.ok || !outRun.recorded.value.contextDelivery) return;
+    expect(outRun.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([
+      rRun3,
+      "pointer:decisions:2",
+    ]);
+    expect(outRun.recorded.value.contextDelivery.byteLength).toBe(218);
+    expect(outRun.recorded.value.contextDelivery.overflow).toBeUndefined();
+
   });
 
   it(
