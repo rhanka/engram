@@ -1,4 +1,8 @@
+import { readFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import ts from "typescript";
 import {
   createEngramSessionIngestFront,
   deriveSessionFrontIdempotencyKey,
@@ -11,8 +15,10 @@ import {
 
 const TENANT_ID = "tenant-sj16e";
 const WORKSPACE_ID = "workspace-sj16e";
+const OTHER_WORKSPACE_ID = "workspace-sj16e-other";
 const WORKTREE_ID = `wt:${"a".repeat(64)}`;
 const SESSION_A = "sess_pseudo:aaaa000011112222";
+const SESSION_B = "sess_pseudo:bbbb000033334444";
 const ACTOR_A = "actor_pseudo:1111222233334444";
 const CLONE_ID = "clone:sj16e-local";
 const NOW = "2026-11-22T17:00:00.000Z";
@@ -20,6 +26,7 @@ const DEADLINE = "2026-11-22T17:05:00.000Z";
 const DIGEST = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const CREDENTIAL = "verified-sj16e-credential";
 const ID_A = "prp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const ID_B = "prp_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
 function citationFor(sessionId: string, ordinal: number): SessionDbCitationTuple {
   return {
@@ -41,21 +48,29 @@ function speechPayload(sessionId: string, ordinal: number): RawSessionEventPaylo
   };
 }
 
-function makeEnvelope(sourceId: string): RawSessionEventEnvelope {
+function makeEnvelope(overrides: {
+  readonly sourceId: string;
+  readonly sessionPseudoId?: string;
+  readonly workspaceId?: string;
+  readonly tenantId?: string;
+}): RawSessionEventEnvelope {
   return {
     schemaVersion: "engram.session-event/v1",
-    idempotencyKey: deriveSessionFrontIdempotencyKey({ sourceKind: "sj16e-event", sourceId }),
-    tenantId: TENANT_ID,
-    workspaceId: WORKSPACE_ID,
+    idempotencyKey: deriveSessionFrontIdempotencyKey({
+      sourceKind: "sj16e-event",
+      sourceId: overrides.sourceId,
+    }),
+    tenantId: overrides.tenantId ?? TENANT_ID,
+    workspaceId: overrides.workspaceId ?? WORKSPACE_ID,
     derivedWorktreeId: WORKTREE_ID,
     cloneId: CLONE_ID,
-    sessionPseudoId: SESSION_A,
+    sessionPseudoId: overrides.sessionPseudoId ?? SESSION_A,
     actorPseudoId: ACTOR_A,
     mandateRef: null,
     purposeRef: "memory.capture.session/v1",
     retention: { derivative_rule: "retain" },
     occurredAt: NOW,
-    payload: speechPayload(SESSION_A, 1),
+    payload: speechPayload(overrides.sessionPseudoId ?? SESSION_A, 1),
     authorization: { credential: CREDENTIAL },
     deadlineAt: DEADLINE,
   };
@@ -64,7 +79,7 @@ function makeEnvelope(sourceId: string): RawSessionEventEnvelope {
 function createHarness(overrides: Partial<EngramSessionIngestFrontOptionsV1> = {}) {
   const commits: SessionFrontCommitV1[] = [];
   let tail = Promise.resolve();
-  const front = createEngramSessionIngestFront({
+  const base: EngramSessionIngestFrontOptionsV1 = {
     store: {
       transact(scopeArg, apply) {
         const completion = tail.then(async () => {
@@ -72,10 +87,18 @@ function createHarness(overrides: Partial<EngramSessionIngestFrontOptionsV1> = {
           const outcome = await apply({
             cursor: String(commits.length + 1),
             async readReplay(kind, idempotencyKey) {
-              return commits.find((c) => c.kind === kind && c.idempotencyKey === idempotencyKey);
+              return commits.find(
+                (c) =>
+                  c.kind === kind &&
+                  c.idempotencyKey === idempotencyKey &&
+                  c.scope.tenantId === scopeArg.tenantId &&
+                  c.scope.workspaceId === scopeArg.workspaceId,
+              );
             },
-            async readEvent() {
-              return undefined;
+            async readEvent(id) {
+              const entry = commits.find((c) => c.kind === "event" && c.receipt.eventRecordId === id);
+              if (entry?.kind !== "event") return undefined;
+              return { scope: entry.scope, disposition: entry.receipt.extractionDisposition };
             },
             async write(commit) {
               writes.push(structuredClone(commit));
@@ -94,8 +117,12 @@ function createHarness(overrides: Partial<EngramSessionIngestFrontOptionsV1> = {
     }),
     getReadySlices: () => ({ readySlices: ["track"] }),
     screenCandidate: () => ({ ok: true, value: "allow" as const }),
-    ...overrides,
-  });
+  };
+  for (const key of Reflect.ownKeys(overrides)) {
+    const desc = Reflect.getOwnPropertyDescriptor(overrides, key);
+    if (desc !== undefined) Reflect.defineProperty(base, key, desc);
+  }
+  const front = createEngramSessionIngestFront(base);
   return { front, commits };
 }
 
@@ -109,23 +136,60 @@ describe("tests/session-proactive-role-signal.test.ts", () => {
     "t1: a proposal ready for the session's workspace is named once, "
       + "in pendingProactiveRoleProposalId of the next receipt",
     async () => {
-      let pending: string | undefined = ID_A;
-      let calls = 0;
-      const { front } = createHarness({
-        getPendingProactiveRoleProposalId: (scope) => {
-          calls += 1;
-          expect(scope).toEqual({ tenantId: TENANT_ID, workspaceId: WORKSPACE_ID });
-          return pending;
-        },
-      });
-      const first = successful(await front.recordSessionEvent(makeEnvelope("sj16e-t1-first")));
-      expect(first.pendingProactiveRoleProposalId).toBe("prp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
-      expect(Object.hasOwn(first, "pendingProactiveRoleProposalId")).toBe(true);
-      expect(calls).toBe(1);
-      const second = successful(await front.recordSessionEvent(makeEnvelope("sj16e-t1-second")));
-      expect(Object.hasOwn(second, "pendingProactiveRoleProposalId")).toBe(false);
-      expect(second.pendingProactiveRoleProposalId).toBe(undefined);
-      expect(calls).toBe(2);
+    let pending: string | undefined = ID_A;
+    let calls = 0;
+    const { front } = createHarness({
+      getPendingProactiveRoleProposalId: (scope) => {
+        calls += 1;
+        expect(scope).toEqual({ tenantId: TENANT_ID, workspaceId: WORKSPACE_ID });
+        return pending;
+      },
+    });
+    const first = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-t1-first" })));
+    expect(first.pendingProactiveRoleProposalId).toBe("prp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    expect(Object.hasOwn(first, "pendingProactiveRoleProposalId")).toBe(true);
+    expect(calls).toBe(1);
+    const second = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-t1-second" })));
+    expect(Object.hasOwn(second, "pendingProactiveRoleProposalId")).toBe(false);
+    expect(second.pendingProactiveRoleProposalId).toBe(undefined);
+    expect(calls).toBe(2);
+    const third = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-t1-third" })));
+    expect(Object.hasOwn(third, "pendingProactiveRoleProposalId")).toBe(false);
+    expect(pending).toBe("prp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     },
   );
+
+  it("t2: with none ready the field is absent, never null", async () => {
+    const { front } = createHarness();
+    const first = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-t2-none" })));
+    expect("pendingProactiveRoleProposalId" in first).toBe(false);
+    expect(Object.hasOwn(first, "pendingProactiveRoleProposalId")).toBe(false);
+    expect(first.pendingProactiveRoleProposalId).toBe(undefined);
+    expect(first.pendingProactiveRoleProposalId).not.toBe(null);
+    const { front: noPort } = createHarness({ getPendingProactiveRoleProposalId: () => undefined });
+    const second = successful(await noPort.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-t2-undef" })));
+    expect("pendingProactiveRoleProposalId" in second).toBe(false);
+    expect(second.pendingProactiveRoleProposalId).toBe(undefined);
+    expect(second.pendingProactiveRoleProposalId).not.toBe(null);
+  });
+
+  it("isolates the signal by workspace and never leaks across tenants", async () => {
+    const { front } = createHarness({
+      getPendingProactiveRoleProposalId: (scope) => {
+        if (scope.workspaceId === WORKSPACE_ID) return ID_A;
+        return undefined;
+      },
+    });
+    const other = successful(
+      await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-iso-other", workspaceId: OTHER_WORKSPACE_ID })),
+    );
+    expect("pendingProactiveRoleProposalId" in other).toBe(false);
+    const own = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-iso-own" })));
+    expect(own.pendingProactiveRoleProposalId).toBe("prp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    const otherAgain = successful(
+      await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-iso-other2", workspaceId: OTHER_WORKSPACE_ID })),
+    );
+    expect("pendingProactiveRoleProposalId" in otherAgain).toBe(false);
+  });
+
 });
