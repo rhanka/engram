@@ -2944,6 +2944,92 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     },
   );
 
+  it("t11: exact entry refusal messages, key count bound, sparse slice arrays, and surrogate text", async () => {
+    const baseB = makeBinding();
+    const protoB = JSON.parse(
+      `{"__proto__":{"p":1},"tenant_id":"${TENANT_ID}","workspace_id":"${WORKSPACE_ID}",` +
+        `"derived_worktree_id":"${WORKTREE_ID}","session_pseudo_id":"${SESSION_A}",` +
+        `"reader_is_local":false,"reader_content_authorized":false}`,
+    ) as unknown;
+    expect(validateSessionContextBinding(protoB)).toStrictEqual(
+      captureError("INVALID_SCHEMA", "binding contains a forbidden key."),
+    );
+    expect(validateSessionContextBinding({ ...baseB, ["cafe\u0301"]: 1 })).toStrictEqual(
+      captureError("INVALID_SCHEMA", "binding contains a forbidden key."),
+    );
+    expect(validateSessionContextBinding({ ...baseB, ["k\uD800"]: 1 })).toStrictEqual(
+      captureError("INVALID_SCHEMA", "binding contains an invalid key."),
+    );
+    expect(validateSessionContextBinding({ ...baseB, [Symbol("s")]: 1 })).toStrictEqual(
+      captureError("INVALID_SCHEMA", "binding contains an invalid key."),
+    );
+
+    // O(1) key-count bound stops before reading descriptors when ownKeys exceeds allowedKeys.size.
+    let descHits = 0;
+    const manyKeyProxy = new Proxy(
+      {},
+      {
+        ownKeys: () => Array.from({ length: 11 }, (_, i) => `k${i}`),
+        getOwnPropertyDescriptor: () => {
+          descHits += 1;
+          return { enumerable: true, configurable: true, value: "x" };
+        },
+      },
+    );
+    expect(validateSessionContextBinding(manyKeyProxy)).toStrictEqual(
+      captureError("INVALID_SCHEMA", "binding contains an unexpected key."),
+    );
+    expect(descHits).toBe(0);
+
+    // Sparse and extra-property arrays on readOnlyPolicy.allowedSlices are refused.
+    const h = createHarness();
+    const sparseSlices = new Array(1);
+    const extraPropSlices = Object.assign(["track"], { extra: 1 });
+    const spoofedKeySlices = new Proxy(["track"], {
+      ownKeys: () => ["bad", "length"],
+    });
+    for (const badSlices of [sparseSlices, extraPropSlices, spoofedKeySlices]) {
+      expect(
+        await h.journal.noteSessionEvent(makeEnvelope({ sourceId: "t11-arr" }), {
+          readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: badSlices as never },
+        }),
+      ).toStrictEqual({
+        recorded: captureError(
+          "INVALID_SCHEMA",
+          "host.readOnlyPolicy.allowedSlices must be a dense array.",
+        ),
+      });
+    }
+
+    // Sparse array inside envelope (mandateRef.rights) is refused by single-read decodeStrictJson.
+    const sparseEnv = makeEnvelope({
+      sourceId: "t11-sparse-env",
+      mandateRef: {
+        ...makeMandate("AGENTS"),
+        rights: new Array(1) as unknown as readonly ["memory:context:assemble"],
+      },
+    });
+    expect(await h.journal.noteSessionEvent(sparseEnv, {})).toStrictEqual({
+      recorded: captureError("INVALID_SCHEMA", "array must be dense"),
+    });
+
+    // Lone high surrogate text on screenDisclosedTextForExternalReader is refused INVALID_SCHEMA.
+    const extAuthB = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      reader_is_local: false,
+      reader_content_authorized: true,
+    });
+    expect(
+      await screenDisclosedTextForExternalReader({
+        ref: "r_sur",
+        text: "bad\uD800text",
+        digest: POLICY_DIGEST,
+        slice: "memory",
+        binding: extAuthB,
+      }),
+    ).toStrictEqual(captureError("INVALID_SCHEMA", "screenInput.text must be valid text."));
+  });
+
   it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
       "nothing from the platform",
