@@ -418,6 +418,33 @@ async function lookupDecisionProducers(
   }
 }
 
+interface ExpandedScreenedItem {
+  readonly slice: SessionContextSliceV1;
+  readonly local: number;
+  readonly globalIndex: number;
+  readonly item: SessionContextItemRefV1;
+  readonly newLineBytes: number;
+  readonly newLineTokens?: number;
+}
+
+interface ScreenedPackInput {
+  readonly recorded: RawSessionEventReceipt;
+  readonly renderedA: {
+    readonly readySlices: readonly SessionContextSliceV1[];
+    readonly readySlicePayloads?: Partial<Record<SessionContextSliceV1, string>>;
+    readonly contextDelivery: SessionContextDeliveryV1;
+  };
+  readonly renderedR: {
+    readonly contextDelivery: SessionContextDeliveryV1;
+  };
+  readonly query: SessionContextQueryV1;
+  readonly envelopeSessionPseudoId: string;
+  readonly binding: AdmittedSessionBinding;
+  readonly screening: AdmittedExternalScreeningConfig;
+  readonly facts: JournalFactsV1;
+  readonly decisionSessions: Map<string, string | undefined>;
+}
+
 async function applyExternalDeliveryScreening(input: ScreenedPackInput): Promise<RawSessionEventReceipt | undefined> {
   const { recorded, renderedA, renderedR, query, envelopeSessionPseudoId, binding, screening, facts } = input;
   const { decisionSessions } = input;
@@ -824,74 +851,6 @@ async function applyExternalDeliveryScreening(input: ScreenedPackInput): Promise
       ...(repacked.overflow === undefined ? {} : { overflow: repacked.overflow }),
     } as SessionContextDeliveryV1,
   };
-}
-
-async function lookupReplaySession(
-  store: SessionFrontStoreV1,
-  scope: { readonly tenantId: string; readonly workspaceId: string },
-  watermarkCursor: string,
-  idempotencyKey: string,
-): Promise<string | undefined> {
-  try {
-    const found = await store.transact<{ found: boolean; sessionRef?: string }>(
-      scope,
-      async (tx) => {
-        const replay = await tx.readReplay("event", idempotencyKey);
-        if (replay === undefined || replay.kind !== "event") {
-          return { ok: true as const, value: { found: false as const } };
-        }
-        try {
-          if (BigInt(replay.receipt.cursor) > BigInt(watermarkCursor)) {
-            return { ok: true as const, value: { found: false as const } };
-          }
-        } catch {
-          return { ok: true as const, value: { found: false as const } };
-        }
-        const evt = await tx.readEvent(replay.receipt.eventRecordId);
-        if (evt === undefined) {
-          return { ok: true as const, value: { found: false as const } };
-        }
-        if (evt.scope.tenantId !== scope.tenantId || evt.scope.workspaceId !== scope.workspaceId) {
-          return { ok: true as const, value: { found: false as const } };
-        }
-        if (typeof evt.sessionRef !== "string" || evt.sessionRef.length === 0) {
-          return { ok: true as const, value: { found: false as const } };
-        }
-        return { ok: true as const, value: { found: true as const, sessionRef: evt.sessionRef } };
-      },
-    );
-    if (!found.ok || !found.value.found || found.value.sessionRef === undefined) return undefined;
-    return found.value.sessionRef;
-  } catch {
-    return undefined;
-  }
-}
-
-interface ExpandedScreenedItem {
-  readonly slice: SessionContextSliceV1;
-  readonly local: number;
-  readonly globalIndex: number;
-  readonly item: SessionContextItemRefV1;
-  readonly newLineBytes: number;
-  readonly newLineTokens?: number;
-}
-
-interface ScreenedPackInput {
-  readonly recorded: RawSessionEventReceipt;
-  readonly renderedA: {
-    readonly readySlices: readonly SessionContextSliceV1[];
-    readonly readySlicePayloads?: Partial<Record<SessionContextSliceV1, string>>;
-    readonly contextDelivery: SessionContextDeliveryV1;
-  };
-  readonly renderedR: {
-    readonly contextDelivery: SessionContextDeliveryV1;
-  };
-  readonly query: SessionContextQueryV1;
-  readonly envelopeSessionPseudoId: string;
-  readonly binding: AdmittedSessionBinding;
-  readonly screening: AdmittedExternalScreeningConfig;
-  readonly facts: JournalFactsV1;
-  readonly decisionSessions: Map<string, string | undefined>;
 }
 
 interface JournalDeliveryPlan {
