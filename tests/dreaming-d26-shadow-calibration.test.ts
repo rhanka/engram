@@ -5,6 +5,8 @@ import {
   evaluateShadowCalibrationGateV1,
   isProspectiveConfirmationCountedV1,
   isShadowEmissionAllowedV1,
+  validateShadowLessonDraftV1,
+  validateShadowVerificationReceiptV1,
   verifyShadowVerifierPairingV1,
 } from "../engram-memory/dreaming-shadow.js";
 
@@ -383,6 +385,89 @@ describe("d26 statement byte rule", () => {
     if (over.ok === false) {
       expect(over.refusal.path).toBe("blind.statement");
     }
+  });
+});
+
+describe("d26 shadow draft contract", () => {
+  function draftBase(overrides: Record<string, unknown> = {}): unknown {
+    return freeze({
+      schema_version: 1,
+      draft_id: "draft-a",
+      target_domain: "engram-permanent-lesson",
+      verification_status: "pending_verification",
+      statement: "lesson-a",
+      drafter_model_family: "anthropic",
+      ...overrides,
+    });
+  }
+
+  it("a well-formed draft is admitted", () => {
+    const res = validateShadowLessonDraftV1(draftBase());
+    expect(res.ok).toBe(true);
+  });
+
+  it("an open draft target domain is refused", () => {
+    const res = validateShadowLessonDraftV1(draftBase({
+      target_domain: "weekly",
+    }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("draft.target_domain");
+    }
+  });
+
+  it("an unknown draft family is refused", () => {
+    const res = validateShadowLessonDraftV1(draftBase({
+      drafter_model_family: "unknown",
+    }));
+    expect(res.ok).toBe(false);
+  });
+
+  it("an overlong draft statement is refused", () => {
+    const res = validateShadowLessonDraftV1(draftBase({
+      statement: "a".repeat(2049),
+    }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("draft.statement");
+    }
+  });
+});
+
+describe("d26 shadow receipt contract", () => {
+  function receiptBase(overrides: Record<string, unknown> = {}): unknown {
+    return freeze({
+      schema_version: 1,
+      draft_id: "draft-a",
+      verdict: "pass",
+      verifier_score_0_to_100: 90,
+      verifier_model_family: "google",
+      ...overrides,
+    });
+  }
+
+  it("a pass with score 80 is admitted", () => {
+    const res = validateShadowVerificationReceiptV1(receiptBase({
+      verifier_score_0_to_100: 80,
+    }));
+    expect(res.ok).toBe(true);
+  });
+
+  it("a pass with score 79 is refused", () => {
+    const res = validateShadowVerificationReceiptV1(receiptBase({
+      verifier_score_0_to_100: 79,
+    }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("receipt.verdict");
+    }
+  });
+
+  it("an unknown verifier family is refused", () => {
+    const res = validateShadowVerificationReceiptV1(receiptBase({
+      verifier_model_family: "unknown",
+    }));
+    expect(res.ok).toBe(false);
   });
 });
 
