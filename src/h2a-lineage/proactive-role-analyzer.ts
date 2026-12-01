@@ -31,10 +31,10 @@ import {
   type H2ARole,
 } from "./contracts.js";
 import {
-  PROACTIVE_ROLE_AMBIGUITY_MARGIN_BPS,
+  PROACTIVE_ROLE_MAX_TIEBREAK_OPTIONS,
+  PROACTIVE_ROLE_MIN_TIEBREAK_OPTIONS,
   PROACTIVE_ROLE_TIEBREAK_TIMEOUT_MS,
-  PROACTIVE_ROLE_TOP1_FLOOR_BPS,
-  type H2aRoleTieBreakPortV1,
+  isAmbiguousTopTwo,
   type ProactiveTieBreakCandidateV1,
   type ProactiveTieBreakRequestV1,
 } from "./role-decision-port.js";
@@ -527,3 +527,137 @@ const buildRuleScope = (event: AdmittedEvent): ProposedRuleScopeV1 => {
     applicableOverlayPaths: uniqueSorted(event.ruleScope.overlayPaths),
   });
 };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const STAGE1: StageTwoOutcome["engineKind"] = "deterministic-rules-v1";
+
+/** Stage-2 gate with zero-retry fallback: one `decide` call at most (`S4 §2.2`, `OQ-S4-2`). */
+export function decideStageTwo(
+  event: AdmittedEvent,
+  context: AdmittedContext,
+  resolved: ResolvedProactiveRole,
+  recordDigest: Sha256Digest,
+): StageTwoOutcome & { readonly calls: number } {
+  const fallback = { role: resolved.role, engineKind: STAGE1, accepted: false as const };
+  if (!context.stage2OptIn || !context.clusterHealthy || context.degradedActive) return { ...fallback, calls: 0 };
+  if (!isAmbiguousTopTwo(resolved.top1Bps, resolved.top2Bps)) return { ...fallback, calls: 0 };
+  const port = context.tieBreak;
+  if (port === undefined) return { ...fallback, calls: 0 };
+  let healthy = false;
+  try {
+    healthy = port.isHealthy() === true;
+  } catch {
+    healthy = false;
+  }
+  if (!healthy) return { ...fallback, calls: 0 };
+  const candidates: ProactiveTieBreakCandidateV1[] = (Object.keys(resolved.scores) as H2ARole[])
+    .filter((role) => resolved.scores[role] > 0)
+    .map((roleId) => ({ roleId, description: ROLE_DESCRIPTIONS[roleId] }));
+  if (
+    candidates.length < PROACTIVE_ROLE_MIN_TIEBREAK_OPTIONS ||
+    candidates.length > PROACTIVE_ROLE_MAX_TIEBREAK_OPTIONS
+  ) {
+    return { ...fallback, calls: 0 };
+  }
+  const request: ProactiveTieBreakRequestV1 = {
+    candidates,
+    stateDigest: recordDigest,
+    contentAuthorized: false,
+    timeoutMs: PROACTIVE_ROLE_TIEBREAK_TIMEOUT_MS,
+  };
+  let verdict: unknown;
+  try {
+    verdict = port.decide(request);
+  } catch {
+    return { ...fallback, calls: 1 };
+  }
+  if (!isRecord(verdict)) return { ...fallback, calls: 1 };
+  if (verdict.ok === true) {
+    const roleId: unknown = verdict.roleId;
+    if (typeof roleId !== "string" || !(H2A_ROLES as readonly string[]).includes(roleId)) {
+      return { ...fallback, calls: 1 };
+    }
+    if (!candidates.some((candidate) => candidate.roleId === roleId)) return { ...fallback, calls: 1 };
+    if (!event.verifiedPrincipalMatch && (roleId === "PRINCIPAL" || roleId === "EXECUTIF")) {
+      return { ...fallback, calls: 1 };
+    }
+    return { role: roleId as H2ARole, engineKind: "llm-mesh-decision-v1", accepted: true, calls: 1 };
+  }
+  return { ...fallback, calls: 1 };
+};
+
+const buildProposal = (
+  event: AdmittedEvent,
+  resolved: ResolvedProactiveRole,
+  stage2: StageTwoOutcome,
+  recordDigest: Sha256Digest,
+  eventRecordId: string,
+  createdAt: string,
+): ProactiveRoleProposalV1 => {
+  const ruleScope = buildRuleScope(event);
+  const role = stage2.accepted ? stage2.role : resolved.role;
+  const rationale = `stage1:${resolved.role}:${resolved.matchedAlternatives.join("+")}` +
+    (stage2.accepted ? `|stage2:${stage2.role}` : "");
+  const body = {
+    schemaVersion: "engram.h2a-proactive-role-proposal/v1",
+    proposalKind: "unassigned-session-role",
+    status: "proposed-advisory-only",
+    authoritativeDecisionOwner: "h2a",
+    tenantId: event.tenantId,
+    workspaceId: event.workspaceId,
+    derivedWorktreeId: event.derivedWorktreeId,
+    sessionPseudoId: event.sessionPseudoId,
+    actorPseudoId: event.actorPseudoId,
+    proposedActorClass: "h2a-standard",
+    proposedRoleId: role,
+    proposedRuleScope: ruleScope,
+    rationale,
+    confidenceBps: resolved.top1Bps,
+    engineKind: stage2.engineKind,
+    roleTemplateEnvelope: { ...event.roleTemplate, lineage: "h2a" as const },
+    supportingEventRecordIds: [eventRecordId],
+    candidateInstanceRoleDelta: {
+      rootScope: ruleScope.recommendedScopes[0] ?? event.workspaceId,
+      role,
+      scopes: ruleScope.recommendedScopes,
+    },
+    createdAt,
+  } as const;
+  const bodyDigest = sha256Digest(canonicalizeJcs(body));
+  const seedHex = sha256Digest(`${recordDigest}|${event.occurredAt}`).slice("sha256:".length).slice(0, 32);
+  return Object.freeze({ ...body, proposalId: toProposalId(seedHex), proposalDigest: bodyDigest });
+};
+
+/**
+ * Commits the raw event first, queues the analysis, and proposes by deterministic scoring
+ * (`S4 §2.1`, `§2.2`): pure, advisory-only, `under 25 ms` of injected clock, zero model calls.
+ */
+export function analyzeProactiveRole(rawEvent: unknown, rawContext: unknown): AnalyzeProactiveRoleResult {
+  const event = admitProactiveEvent(rawEvent);
+  if (!event.ok) return event;
+  const context = admitProactiveContext(rawContext);
+  if (!context.ok) return context;
+  const start = readClockMs(context.value.clock);
+  if (!isUnassignedTrigger(event.value)) {
+    return { ok: false, refusal: diag(NO_TRIGGER, TRIGGER_PATH, "be null or carry a null role for D16") };
+  }
+  const resolved = resolveProactiveRole(event.value, scoreProactiveRoles(event.value));
+  const recordDigest = sha256Digest(canonicalizeJcs(event.value));
+  const eventRecordId = `raw_${recordDigest.slice("sha256:".length).slice(0, 32)}`;
+  const stage2 = decideStageTwo(event.value, context.value, resolved, recordDigest);
+  const end = readClockMs(context.value.clock);
+  return {
+    ok: true,
+    value: Object.freeze({
+      receipt: Object.freeze({
+        eventRecordId,
+        recordDigest,
+        h2aProactiveRoleAnalysisQueued: true as const,
+        elapsedMs: end.ms - start.ms,
+      }),
+      proposal: buildProposal(event.value, resolved, stage2, recordDigest, eventRecordId, end.iso),
+    }),
+  };
+}
