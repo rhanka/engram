@@ -463,3 +463,94 @@ export function evaluateDreamingCommitPreconditionV1(
     return checkCommitCandidates(rec);
   });
 }
+
+const TRIGGER_ROOT_KEYS = new Set([
+  "plane",
+  "tenant_id",
+  "workspace_id",
+  "policy",
+  "local_activity",
+  "watermarks",
+  "context_saturation_event",
+  "remote_triggers",
+  "sync_barrier",
+  "late_sync_slices",
+]);
+const TRIGGER_ROOT_REQUIRED = ["plane", "tenant_id", "policy"];
+const LOCAL_ONLY_KEYS = new Set(["local_activity", "context_saturation_event"]);
+const REMOTE_ONLY_KEYS = new Set(["remote_triggers", "sync_barrier", "late_sync_slices"]);
+const LOCAL_WM_KEYS = new Set(["nightly", "midday", "context_saturation"]);
+const REMOTE_WM_KEYS = new Set(["weekly", "monthly", "cross_repository"]);
+
+function parseActivity(
+  value: PlainDreamingValue,
+  path: string,
+): {
+  readonly current: string;
+  readonly turns: number;
+  readonly bytes: number;
+  readonly closed: number;
+  readonly closedToday: number;
+  readonly lastMs: number | undefined;
+  readonly hasLast: boolean;
+} {
+  if (!isPlainDreamingRecord(value)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path, `${path} must be a record`);
+  }
+  const allowed = new Set([
+    "current_journal_cursor",
+    "noted_turns_since_cursor",
+    "noted_turn_text_bytes_since_cursor",
+    "closed_sessions_since_cursor",
+    "closed_sessions_today",
+    "last_interactive_activity_at",
+  ]);
+  const required = [
+    "current_journal_cursor",
+    "noted_turns_since_cursor",
+    "noted_turn_text_bytes_since_cursor",
+    "closed_sessions_since_cursor",
+    "closed_sessions_today",
+  ];
+  assertClosedKeys(value, path, allowed, required);
+  const current = parseCursorBigInt(
+    value.current_journal_cursor!,
+    `${path}.current_journal_cursor`,
+  ).cursor;
+  const turns = parseIntInRange(
+    value.noted_turns_since_cursor!,
+    `${path}.noted_turns_since_cursor`,
+    0,
+    1000000000,
+  );
+  const bytes = parseIntInRange(
+    value.noted_turn_text_bytes_since_cursor!,
+    `${path}.noted_turn_text_bytes_since_cursor`,
+    0,
+    1000000000,
+  );
+  const closed = parseIntInRange(
+    value.closed_sessions_since_cursor!,
+    `${path}.closed_sessions_since_cursor`,
+    0,
+    1000000000,
+  );
+  const closedToday = parseIntInRange(
+    value.closed_sessions_today!,
+    `${path}.closed_sessions_today`,
+    0,
+    1000000000,
+  );
+  if (!Object.hasOwn(value, "last_interactive_activity_at")) {
+    return { current, turns, bytes, closed, closedToday, lastMs: undefined, hasLast: false };
+  }
+  const rawLast = value.last_interactive_activity_at!;
+  if (rawLast === null) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.last_interactive_activity_at`, "must be time");
+  }
+  if (typeof rawLast === "undefined") {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.last_interactive_activity_at`, "must be time");
+  }
+  const parsed = parseInstantMs(rawLast, `${path}.last_interactive_activity_at`);
+  return { current, turns, bytes, closed, closedToday, lastMs: parsed.ms, hasLast: true };
+}
