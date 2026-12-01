@@ -942,7 +942,7 @@ export interface SessionHistoryMatchV1 {
 }
 
 /** Wire key: camelCase to snake_case, one underscore per uppercase letter. */
-export type SnakeKey<S extends string> = S extends `${infer H}${infer T}`
+type SnakeKey<S extends string> = S extends `${infer H}${infer T}`
   ? `${H extends Lowercase<H> ? H : `_${Lowercase<H>}`}${SnakeKey<T>}`
   : S;
 
@@ -1015,7 +1015,8 @@ function convertWireValue(
   if (typeof value === "boolean") return value;
   if (Array.isArray(value)) {
     const items: unknown[] = [];
-    for (let index = 0; index < value.length; index += 1) {
+    const len = value.length;
+    for (let index = 0; index < len; index += 1) {
       items.push(convertWireValue(fromJournal, value[index], `${field}[${index}]`, ancestors));
     }
     return items;
@@ -1041,7 +1042,14 @@ function convertWireValue(
   throw new SchemaFailure(`${field} is not JSON data`);
 }
 
-/** Journal form to wire form. Reads the input once; refuses unknown keys. */
+/**
+ * Journal form to wire form. Reads the input once; refuses unknown keys.
+ *
+ * SJ-5a N1: this codec is scoped to the four `SearchPageV2` wire types and
+ * their members (history match, query, amendment, verdict). Closedness per
+ * type is enforced by the wire validators and the gate; keys outside that
+ * scope (for example read-only delivery members) are refused here.
+ */
 export function toSessionContextWire<T>(value: T): SessionContextWire<T> {
   try {
     return convertWireValue(true, value, "value", new Set()) as SessionContextWire<T>;
