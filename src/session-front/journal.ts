@@ -562,29 +562,29 @@ async function applyExternalDeliveryScreening(input: ScreenedPackInput): Promise
           }
           continue;
         }
-        if (item.ref.startsWith("pointer:")) {
-          const rPtr = rByRef.get(item.ref);
-          if (rPtr !== undefined && rPtr.digest === item.digest && rPtr.disclosure === "text") {
-            updatedItems.push(item);
-            lines.push(formatDeliveryLine(item, origText));
-            rawTexts.set(item.ref, origText);
-            sliceHasScreened = true;
-            screenedLocal += 1;
-            continue;
-          }
-          if (
-            rPtr !== undefined &&
-            rPtr.digest === item.digest &&
-            rPtr.disclosure === "reference"
-          ) {
-            const downgraded: SessionContextItemRefV1 = { ...item, disclosure: "reference" };
-            updatedItems.push(downgraded);
-            lines.push(formatDeliveryLine(downgraded, ""));
-            rawTexts.set(item.ref, "");
-            sliceHasScreened = true;
-            screenedLocal += 1;
-            continue;
-          }
+      }
+      if (item.ref.startsWith("pointer:")) {
+        const rPtr = rByRef.get(item.ref);
+        if (rPtr !== undefined && rPtr.digest === item.digest && rPtr.disclosure === "text") {
+          updatedItems.push(item);
+          lines.push(formatDeliveryLine(item, origText));
+          rawTexts.set(item.ref, origText);
+          sliceHasScreened = true;
+          screenedLocal += 1;
+          continue;
+        }
+        if (
+          rPtr !== undefined &&
+          rPtr.digest === item.digest &&
+          rPtr.disclosure === "reference"
+        ) {
+          const downgraded: SessionContextItemRefV1 = { ...item, disclosure: "reference" };
+          updatedItems.push(downgraded);
+          lines.push(formatDeliveryLine(downgraded, ""));
+          rawTexts.set(item.ref, "");
+          sliceHasScreened = true;
+          screenedLocal += 1;
+          continue;
         }
       }
       const rItem = rByRef.get(item.ref);
