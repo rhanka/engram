@@ -563,6 +563,112 @@ describe("tests/session-journal-wrapper.test.ts", () => {
           requiresExternalScreening: false,
         },
       },
+      {
+        input: {
+          sourceSessionPseudoId: SESSION_A,
+          readerKind: "shadow" as const,
+          binding: extUnauthB,
+        },
+        want: {
+          disclosure: "reference",
+          readerClass: "external_unauthorized",
+          isOwnSession: true,
+          requiresExternalScreening: false,
+        },
+      },
+      {
+        input: {
+          sourceSessionPseudoId: SESSION_A,
+          readerKind: "dreaming" as const,
+          binding: extUnauthB,
+        },
+        want: {
+          disclosure: "reference",
+          readerClass: "external_unauthorized",
+          isOwnSession: true,
+          requiresExternalScreening: false,
+        },
+      },
+      {
+        input: {
+          sourceSessionPseudoId: SESSION_A,
+          readerKind: "main_model" as const,
+          binding: extAuthB,
+        },
+        want: {
+          disclosure: "text",
+          readerClass: "external_authorized",
+          isOwnSession: true,
+          requiresExternalScreening: false,
+        },
+      },
+      {
+        input: {
+          sourceSessionPseudoId: SESSION_A,
+          readerKind: "shadow" as const,
+          binding: extAuthB,
+        },
+        want: {
+          disclosure: "text",
+          readerClass: "external_authorized",
+          isOwnSession: true,
+          requiresExternalScreening: true,
+        },
+      },
+      {
+        input: {
+          sourceSessionPseudoId: SESSION_A,
+          readerKind: "dreaming" as const,
+          binding: extAuthB,
+        },
+        want: {
+          disclosure: "text",
+          readerClass: "external_authorized",
+          isOwnSession: true,
+          requiresExternalScreening: true,
+        },
+      },
+      {
+        input: {
+          sourceSessionPseudoId: SESSION_A,
+          authoredBy: "dreaming" as const,
+          readerKind: "main_model" as const,
+          binding: extAuthB,
+        },
+        want: {
+          disclosure: "text",
+          readerClass: "external_authorized",
+          isOwnSession: false,
+          requiresExternalScreening: true,
+        },
+      },
+      {
+        input: {
+          sourceSessionPseudoId: SESSION_B,
+          authoredBy: "dreaming" as const,
+          binding: localB,
+        },
+        want: {
+          disclosure: "text",
+          readerClass: "local",
+          isOwnSession: false,
+          requiresExternalScreening: false,
+        },
+      },
+      {
+        input: {
+          sourceSessionPseudoId: SESSION_B,
+          authoredBy: "dreaming" as const,
+          readerKind: "dreaming" as const,
+          binding: extAuthB,
+        },
+        want: {
+          disclosure: "text",
+          readerClass: "external_authorized",
+          isOwnSession: false,
+          requiresExternalScreening: true,
+        },
+      },
     ];
     for (const transport of ["journal_ingest", "mcp_search"] as const) {
       for (const entry of cases) {
