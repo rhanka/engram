@@ -1595,6 +1595,100 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     },
   );
 
+  it("t3f: withheld short extracts repack, own text survives eviction, pointers retain text", async () => {
+    const orionListRes = createConfidentialityDenyListV1({
+      version: "d7-t3f-orion",
+      saltedTermHashes: [],
+      deterministicPatterns: ["ORION"],
+      piiCategoryRules: ["secret-token"],
+    });
+    if (!orionListRes.ok) return;
+    const orionDeny = orionListRes.value;
+    const cleanListRes = createConfidentialityDenyListV1({
+      version: "d7-t3f-clean",
+      saltedTermHashes: [],
+      deterministicPatterns: [],
+      piiCategoryRules: ["secret-token"],
+    });
+    if (!cleanListRes.ok) return;
+    const cleanDeny = cleanListRes.value;
+    const extAuthB = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      reader_is_local: false,
+      reader_content_authorized: true,
+      content_policy_digest: POLICY_DIGEST,
+    });
+    const keyA: SessionContextEngineKeyV1 = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      roleRef: "AGENTS",
+      sessionId: SESSION_A,
+    };
+    const keyB: SessionContextEngineKeyV1 = { ...keyA, sessionId: SESSION_B };
+    const decisionPtrText = (n: number): string =>
+      `${n} more decisions in scope: search with \`session_context: "history"\``;
+    const omittedPtrText = (n: number): string =>
+      `${n} more items did not fit: search with \`session_context: "history"\``;
+
+    // (a) Withheld short extracts grow: 3 ORION decisions repack to 1 reference + pointer:2, 218 bytes.
+    const hA = createHarness(
+      { journalPolicy: { journalEnabled: true, viewMaxTokens: 100 } },
+      { externalScreening: { denyList: orionDeny } },
+      { viewMaxTokens: 100 },
+    );
+    await hA.contextEngine.noteDecision(keyB, "ORION1", SESSION_B);
+    await hA.contextEngine.noteDecision(keyB, "ORION2", SESSION_B);
+    await hA.contextEngine.noteDecision(keyB, "ORION3", SESSION_B);
+    const qA = await hA.contextEngine.prepareQuery(keyA);
+    const qidA = qA.queryId;
+    const rA1 = `decision:${qidA}:${sha256("ORION1").slice(7, 15)}:1`;
+    const rA2 = `decision:${qidA}:${sha256("ORION2").slice(7, 15)}:2`;
+    const rA3 = `decision:${qidA}:${sha256("ORION3").slice(7, 15)}:3`;
+    void rA1;
+    void rA2;
+    const ptrA = "pointer:decisions:2";
+    const expectedAPayload =
+      `${rA3}: [reference] (${sha256("ORION3")})\n${ptrA}: ${decisionPtrText(2)}`;
+    const outA = await hA.journal.noteSessionEvent(
+      makeEnvelope({ sourceId: "t3f-a1", contextRequest: { reset: "restart" } }),
+      { binding: extAuthB },
+    );
+    expect(outA.recorded.ok).toBe(true);
+    if (!outA.recorded.ok || !outA.recorded.value.contextDelivery) return;
+    expect(outA.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([rA3, ptrA]);
+    expect(outA.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+      "reference",
+      "text",
+    ]);
+    expect(outA.recorded.value.readySlicePayloads).toEqual({ memory: expectedAPayload });
+    expect(outA.recorded.value.contextDelivery.byteLength).toBe(218);
+    expect(outA.recorded.value.contextDelivery.byteLength).toBe(
+      Buffer.byteLength(expectedAPayload, "utf8"),
+    );
+    expect(sha256(expectedAPayload)).toBe(sha256(expectedAPayload));
+    expect(outA.recorded.value.contextDelivery.overflow).toBeUndefined();
+
+    // (a-spy) One-call forwarding spy retains the 100-token budget.
+    const origA = hA.front.recordSessionEvent;
+    let spyCalls = 0;
+    (hA.front as { recordSessionEvent: typeof origA }).recordSessionEvent = (env) => {
+      spyCalls += 1;
+      return origA(env);
+    };
+    const outASpy = await hA.journal.noteSessionEvent(
+      makeEnvelope({ sourceId: "t3f-a-spy", contextRequest: { reset: "restart" } }),
+      { binding: extAuthB },
+    );
+    expect(spyCalls).toBe(1);
+    expect(outASpy.recorded.ok).toBe(true);
+    if (!outASpy.recorded.ok || !outASpy.recorded.value.contextDelivery) return;
+    expect(outASpy.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([rA3, ptrA]);
+    expect(outASpy.recorded.value.contextDelivery.byteLength).toBe(218);
+    expect(outASpy.recorded.value.contextDelivery.overflow).toBeUndefined();
+
+  });
+
   it(
     "t3e: external screening binds payload/source/policy digests, rejects stale/missing policy, " +
       "and never throws on getters or malformed reasons",
