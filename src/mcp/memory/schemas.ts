@@ -28,6 +28,8 @@ import {
   MEMORY_MCP_LIMITS,
   TOMBSTONE_ALLOWED_FROM_STATES,
   type AdmissionOutcomeV1,
+  type SearchInputV2,
+  type SearchPageV2,
   type CaptureInputV1,
   type CaptureOutputV1,
   type CapturePayloadInputV1,
@@ -67,6 +69,11 @@ import {
   type WithdrawOutputV1,
 } from './contracts.js';
 import { PUBLIC_MEMORY_ERROR_CODES } from './errors.js';
+
+import {
+  MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2,
+  MEMORY_MCP_WIRE_PROFILE_ID_V2,
+} from './contracts.js';
 
 export {
   CANDIDATE_PAYLOAD_V2_SCHEMA,
@@ -3786,6 +3793,43 @@ export function validateMemoryToolSchemaDialectV1(
   }
 
   return { ok: true, value: schema };
+}
+
+/**
+ * SJ-5a t6: the dialect entry point for `v2` schemas. It admits only the
+ * `v2` wire and tool-schema profile ids: a `v1` id here is refused, and the
+ * `v1` entry point refuses the `v2` ids. Structure is checked by the closed
+ * `v1` dialect, unchanged.
+ */
+export function validateMemoryToolSchemaDialectV2(
+  schema: unknown,
+  options?: {
+    readonly wireProfileId?: string;
+    readonly schemaProfileId?: string;
+  },
+  path = '$',
+): SchemaValidationResult<Record<string, unknown>> {
+  if (
+    options?.wireProfileId !== undefined &&
+    options.wireProfileId !== MEMORY_MCP_WIRE_PROFILE_ID_V2
+  ) {
+    return fail(
+      'wireProfileId',
+      `Unsupported wire profile '${options.wireProfileId}'; ` +
+        `expected '${MEMORY_MCP_WIRE_PROFILE_ID_V2}'`,
+    );
+  }
+  if (
+    options?.schemaProfileId !== undefined &&
+    options.schemaProfileId !== MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2
+  ) {
+    return fail(
+      'schemaProfileId',
+      `Unsupported tool-schema profile '${options.schemaProfileId}'; ` +
+        `expected '${MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2}'`,
+    );
+  }
+  return validateMemoryToolSchemaDialectV1(schema, undefined, path);
 }
 
 export { DISCLOSABLE_MEMORY_STATES, ENGRAM_MEMORY_TOOL_NAMES };
