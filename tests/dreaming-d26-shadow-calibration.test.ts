@@ -634,6 +634,14 @@ describe("d26 statement byte rule", () => {
 });
 
 describe("d26 shadow draft contract", () => {
+  const digestA = "sha256:00000000000000000000000000000000" +
+    "00000000000000000000000000000000";
+  const digestB = "sha256:11111111111111111111111111111111" +
+    "11111111111111111111111111111111";
+  function citation(digest: string, scheme = "file"): unknown {
+    return { citation_id: "cite-a", source_ref: "rec-a",
+      locator: { scheme, value: "src/x.ts" }, content_digest: digest };
+  }
   function draftBase(overrides: Record<string, unknown> = {}): unknown {
     return freeze({
       schema_version: 1,
@@ -642,6 +650,7 @@ describe("d26 shadow draft contract", () => {
       verification_status: "pending_verification",
       statement: "lesson-a",
       drafter_model_family: "anthropic",
+      citations: [citation(digestA), citation(digestB)],
       ...overrides,
     });
   }
@@ -676,6 +685,44 @@ describe("d26 shadow draft contract", () => {
     if (res.ok === false) {
       expect(res.refusal.path).toBe("draft.statement");
     }
+  });
+
+  it("a single bare citation is refused", () => {
+    const res = validateShadowLessonDraftV1(draftBase({
+      citations: [citation(digestA)],
+    }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("draft.citations");
+      expect(res.refusal.reason).toBe("citation_floor_unmet");
+    }
+  });
+
+  it("a single verified owner correction meets the floor", () => {
+    const res = validateShadowLessonDraftV1(draftBase({
+      citations: [citation(digestA, "owner_decision")],
+    }));
+    expect(res.ok).toBe(true);
+  });
+
+  it("a shared provider across tiers is refused", () => {
+    const res = verifyShadowVerifierPairingV1(freeze({ drafter_model_family:
+      "anthropic", verifier_model_family: "google", available_families:
+      ["anthropic", "google"], drafter_provider_id: "acme",
+      verifier_provider_id: "acme" }));
+    expectRefusal(res, "DREAMING_INVALID_SCHEMA",
+      "pairing.verifier_provider_id");
+    if (res.ok === false) {
+      expect(res.refusal!.reason).toBe("provider_collusion");
+    }
+  });
+
+  it("disjoint providers across tiers pass", () => {
+    const res = verifyShadowVerifierPairingV1(freeze({ drafter_model_family:
+      "anthropic", verifier_model_family: "google", available_families:
+      ["anthropic", "google"], drafter_provider_id: "acme",
+      verifier_provider_id: "globex" }));
+    expect(res.ok).toBe(true);
   });
 });
 
@@ -987,10 +1034,19 @@ describe("d26 mutant pins", () => {
   });
 
   it("an invalid draft status is refused", () => {
+    const digest = "sha256:00000000000000000000000000000000" +
+      "00000000000000000000000000000000";
+    const other = "sha256:11111111111111111111111111111111" +
+      "11111111111111111111111111111111";
+    const cites = [{ citation_id: "c", source_ref: "r",
+      locator: { scheme: "file", value: "v" }, content_digest: digest },
+    { citation_id: "c", source_ref: "r",
+      locator: { scheme: "file", value: "v" }, content_digest: other }];
     const res = validateShadowLessonDraftV1(freeze({ schema_version: 1,
       draft_id: "draft-a", target_domain: "engram-permanent-lesson",
       verification_status: "pending_committee",
-      statement: "lesson-a", drafter_model_family: "anthropic" }));
+      statement: "lesson-a", drafter_model_family: "anthropic",
+      citations: cites }));
     expect(res.ok).toBe(false);
     if (res.ok === false) {
       expect(res.refusal.path).toBe("draft.verification_status");
