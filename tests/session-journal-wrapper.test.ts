@@ -1310,6 +1310,98 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       value: { disclosure: "text", text: "clean" },
     });
 
+    // All 7 built-in D8 PII_CATEGORY_RULES_V1 categories withhold cleanly.
+    const piiSamples: ReadonlyArray<readonly [string, string]> = [
+      ["contact alice@example.com", "pii:email"],
+      ["call +1 415-555-0199 now", "pii:phone"],
+      ["record ssn 123-45-6789 here", "pii:national-id"],
+      ["wire FR76 3000 6000 0112 3456 7890 189", "pii:iban"],
+      ["aws key AKIAIOSFODNN7EXAMPLE leaked", "pii:secret-token"],
+      ["-----BEGIN RSA PRIVATE KEY-----", "pii:private-key"],
+      ["work on CLIENT_ACME_01 today", "pii:client-program-code"],
+    ];
+    for (const [sample, rule] of piiSamples) {
+      expect(await screenText("r_pii", sample, extAuthB, { denyList, termSalt: "salt-3c" }), rule).toEqual({
+        ok: true,
+        value: {
+          disclosure: "reference",
+          withheldReason: "withheld_pii_armor",
+          matchedRules: [rule],
+        },
+      });
+    }
+
+    expect(await screenText("r5", "clean", extAuthB, { denyList, termSalt: "salt-3c", expectedPolicy }))
+      .toEqual({
+        ok: true,
+        value: {
+          disclosure: "reference",
+          withheldReason: "withheld_pii_armor",
+          matchedRules: ["pii-armor:stamp-required"],
+        },
+      });
+    expect(await screenText("r6", "clean", extAuthB, { denyList })).toEqual({
+      ok: true,
+      value: { disclosure: "reference", withheldReason: "screening_unavailable", matchedRules: [] },
+    });
+    expect(await screenText("r7", "clean", localB, { denyList, termSalt: "salt-3c" })).toEqual({
+      ok: true,
+      value: { disclosure: "reference", withheldReason: "screening_unavailable", matchedRules: [] },
+    });
+
+    // Post-armor D8 PII hit is withheld.
+    const leakyText = "redacted bob@example.com";
+    const leakyBundle = mintArmorBundle({
+      text: leakyText,
+      sourceRecordDigest: sha256("clean"),
+      authorizationReceiptDigest: POLICY_DIGEST,
+      denyList,
+    });
+    expect(
+      await screenText("r8", "clean", extAuthB, {
+        denyList,
+        termSalt: "salt-3c",
+        expectedPolicy,
+        armorText: () => ({
+          ok: true,
+          value: { verdict: "allow", text: leakyText, ...leakyBundle },
+        }),
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        disclosure: "reference",
+        withheldReason: "withheld_pii_armor",
+        matchedRules: ["pii:email"],
+      },
+    });
+
+    // Post-armor D7 salted-term hit (no PII) is withheld_d7.
+    const d7PostText = "redacted SECRETCODE summary";
+    const d7PostBundle = mintArmorBundle({
+      text: d7PostText,
+      sourceRecordDigest: sha256("clean"),
+      authorizationReceiptDigest: POLICY_DIGEST,
+      denyList,
+    });
+    expect(
+      await screenText("r9", "clean", extAuthB, {
+        denyList,
+        termSalt: "salt-3c",
+        expectedPolicy,
+        armorText: () => ({
+          ok: true,
+          value: { verdict: "allow", text: d7PostText, ...d7PostBundle },
+        }),
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        disclosure: "reference",
+        withheldReason: "withheld_d7",
+        matchedRules: ["salted-term"],
+      },
+    });
   });
 
   it(
