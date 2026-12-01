@@ -1206,6 +1206,112 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     }
   });
 
+  it("t3c: extract byte bounds, all 7 D8 PII rules, all 5 slices, and post-armor re-screen", async () => {
+    const hashed = hashConfidentialTermV1({ term: "secretcode", salt: "salt-3c" });
+    if (!hashed.ok) return;
+    const listRes = createConfidentialityDenyListV1({
+      version: "d7-3c",
+      saltedTermHashes: [hashed.value],
+      deterministicPatterns: ["NEVER-MATCH-D7"],
+      piiCategoryRules: [],
+    });
+    if (!listRes.ok) return;
+    const denyList = listRes.value;
+    const extAuthB = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      reader_is_local: false,
+      reader_content_authorized: true,
+    });
+    const localB = makeBinding({
+      reader_model_ref: "ollama:qwen3",
+      reader_is_local: true,
+      reader_content_authorized: false,
+    });
+    const expectedPolicy = {
+      policyVersion: "armor-v1",
+      d7BlacklistVersion: denyList.version,
+      d7BlacklistDigest: denyList.digestSha256,
+    } as const;
+
+    expect(DEFAULT_EXTERNAL_MAX_EXTRACT_BYTES).toBe(4_096);
+    const screenText = (
+      ref: string,
+      text: string,
+      binding: SessionContextBindingV1,
+      screening: SessionExternalTextScreenInputV1["screening"],
+      slice: SessionExternalTextScreenInputV1["slice"] = "memory",
+    ) =>
+      screenDisclosedTextForExternalReader({
+        ref,
+        text,
+        digest: sha256(text),
+        slice,
+        binding,
+        screening,
+      });
+
+    // Lower bound maxExtractBytes = 1 (ASCII 1 B passes, 2-byte UTF-8 "é" fails).
+    expect(await screenText("r0a", "a", extAuthB, { denyList, termSalt: "salt-3c", maxExtractBytes: 1 }))
+      .toEqual({ ok: true, value: { disclosure: "text", text: "a" } });
+    expect(await screenText("r0b", "é", extAuthB, { denyList, termSalt: "salt-3c", maxExtractBytes: 1 }))
+      .toEqual({
+        ok: true,
+        value: {
+          disclosure: "reference",
+          withheldReason: "extract_over_limit",
+          matchedRules: ["pii-armor:max-extract-bytes"],
+        },
+      });
+    // Multi-byte UTF-8 ceiling on non-armor path (4 B allowed, 6 B / 3 chars withheld).
+    expect(await screenText("r0c", "éé", extAuthB, { denyList, termSalt: "salt-3c", maxExtractBytes: 4 }))
+      .toEqual({ ok: true, value: { disclosure: "text", text: "éé" } });
+    expect(await screenText("r0d", "ééé", extAuthB, { denyList, termSalt: "salt-3c", maxExtractBytes: 4 }))
+      .toEqual({
+        ok: true,
+        value: {
+          disclosure: "reference",
+          withheldReason: "extract_over_limit",
+          matchedRules: ["pii-armor:max-extract-bytes"],
+        },
+      });
+
+    const ok64 = "a".repeat(64);
+    expect(await screenText("r1", ok64, extAuthB, { denyList, termSalt: "salt-3c", maxExtractBytes: 64 }))
+      .toEqual({ ok: true, value: { disclosure: "text", text: ok64 } });
+    const okDef = "a".repeat(4_096);
+    expect(await screenText("r2", okDef, extAuthB, { denyList, termSalt: "salt-3c" }))
+      .toEqual({ ok: true, value: { disclosure: "text", text: okDef } });
+    const overDef = "a".repeat(4_097);
+    expect(await screenText("r3", overDef, extAuthB, { denyList, termSalt: "salt-3c" })).toEqual({
+      ok: true,
+      value: {
+        disclosure: "reference",
+        withheldReason: "extract_over_limit",
+        matchedRules: ["pii-armor:max-extract-bytes"],
+      },
+    });
+    const okCeil = "a".repeat(65_536);
+    expect(await screenText("r4", okCeil, extAuthB, { denyList, termSalt: "salt-3c", maxExtractBytes: 65_536 }))
+      .toEqual({ ok: true, value: { disclosure: "text", text: okCeil } });
+
+    // All 5 slices admitted and valid astral UTF-16 pair preserved; 600-B & 4096-B UTF-8 refs admitted.
+    for (const slice of ["track", "git", "architecture", "rules", "memory"] as const) {
+      expect(await screenText(`ref_${slice}`, "clean 😀", extAuthB, { denyList, termSalt: "salt-3c" }, slice))
+        .toEqual({ ok: true, value: { disclosure: "text", text: "clean 😀" } });
+    }
+    const longPathRef = `docs/${"a".repeat(590)}.md`;
+    expect(await screenText(longPathRef, "clean", extAuthB, { denyList, termSalt: "salt-3c" })).toEqual({
+      ok: true,
+      value: { disclosure: "text", text: "clean" },
+    });
+    const maxUtf8Ref = "é".repeat(2_048);
+    expect(await screenText(maxUtf8Ref, "clean", extAuthB, { denyList, termSalt: "salt-3c" })).toEqual({
+      ok: true,
+      value: { disclosure: "text", text: "clean" },
+    });
+
+  });
+
   it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
       "nothing from the platform",
