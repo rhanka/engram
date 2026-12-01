@@ -585,6 +585,41 @@ function parseActivity(
   return { current, turns, bytes, closed, closedToday, lastMs: parsed.ms, hasLast: true };
 }
 
+function assertWindowIdForTrigger(win: string, expectedTrigger: string, path: string): string {
+  const rev = "(?::rev\\d+)?";
+  if (expectedTrigger === "nightly") {
+    if (!new RegExp(`^local-day:\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])${rev}$`).test(win)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.last_completed_window_id`, "bad nightly window");
+    }
+    return win;
+  }
+  if (expectedTrigger === "mid-day") {
+    if (!new RegExp(`^local-midday:\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])${rev}$`).test(win)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.last_completed_window_id`, "bad mid-day window");
+    }
+    return win;
+  }
+  if (expectedTrigger === "weekly") {
+    if (!new RegExp(`^iso-week:\\d{4}-W(0[1-9]|[1-4]\\d|5[0-3])${rev}$`).test(win)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.last_completed_window_id`, "bad weekly window");
+    }
+    return win;
+  }
+  if (expectedTrigger === "monthly") {
+    if (!new RegExp(`^utc-month:\\d{4}-(0[1-9]|1[0-2])${rev}$`).test(win)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.last_completed_window_id`, "bad monthly window");
+    }
+    return win;
+  }
+  if (expectedTrigger === "cross-repository") {
+    if (!new RegExp(`^cross-repo:\\d{4}-W(0[1-9]|[1-4]\\d|5[0-3])${rev}$`).test(win)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.last_completed_window_id`, "bad cross window");
+    }
+    return win;
+  }
+  return win;
+}
+
 function parseWatermarkRow(
   value: PlainDreamingValue,
   path: string,
@@ -626,9 +661,12 @@ function parseWatermarkRow(
   const winRaw = Object.hasOwn(value, "last_completed_window_id")
     ? value.last_completed_window_id!
     : undefined;
-  const win = winRaw === undefined
+  const winUnchecked = winRaw === undefined
     ? undefined
     : parseNonBlankId(winRaw, `${path}.last_completed_window_id`);
+  const win = winUnchecked === undefined
+    ? undefined
+    : assertWindowIdForTrigger(winUnchecked, expectedTrigger, path);
   const lastRaw = Object.hasOwn(value, "last_pass_at")
     ? value.last_pass_at!
     : undefined;
@@ -1092,7 +1130,7 @@ function evaluateLocalMidday(opts: {
         opts.activity.current,
         opts.policyDigest,
       ) as import("./dreaming-contracts.js").AdmittedPassIdempotencyKeyV1,
-      trigger_reason: (inWindow ? "midday_window_activity" : "inter_session_burst") as
+      trigger_reason: ((inWindow && hit) ? "midday_window_activity" : "inter_session_burst") as
         | "midday_window_activity"
         | "inter_session_burst",
     }),
@@ -1396,7 +1434,7 @@ function mondayOfIsoWeek(year: number, week: number): number {
 
 function parseWeekWindow(win: string): { readonly year: number; readonly week: number } | undefined {
   const base = stripRevision(win);
-  const m = base.match(/(\d{4})-W(\d{2})/);
+  const m = base.match(/:(\d{4})-W(0[1-9]|[1-4]\d|5[0-3])$/);
   if (m === null) return undefined;
   return { year: Number(m[1]), week: Number(m[2]) };
 }
@@ -1424,7 +1462,7 @@ function currentMonthWindow(nowMs: number): string {
 
 function parseMonthWindow(win: string): { readonly year: number; readonly month: number } | undefined {
   const base = stripRevision(win);
-  const m = base.match(/(\d{4})-(\d{2})/);
+  const m = base.match(/:(\d{4})-(0[1-9]|1[0-2])$/);
   if (m === null) return undefined;
   return { year: Number(m[1]), month: Number(m[2]) };
 }
@@ -1641,9 +1679,10 @@ function evaluateRemoteLateSync(opts: {
   const slices = parseLateSlices(rawSlices, "trigger.late_sync_slices");
   const byBase = new Map<string, typeof slices>();
   for (const s of slices) {
-    const list = byBase.get(s.base) ?? [];
+    const key = stripRevision(s.base);
+    const list = byBase.get(key) ?? [];
     list.push(s);
-    byBase.set(s.base, list);
+    byBase.set(key, list);
   }
   const grouped: {
     readonly base: string;
@@ -1936,43 +1975,64 @@ export function evaluateDreamingTriggersV1(
     if (barrier.tenant_id !== tenant) {
       refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.sync_barrier", "tenant mismatch");
     }
+    const needsWorkspace = triggers.some((k) =>
+      k === "weekly" || k === "monthly" || k === "late-sync-amendment"
+    );
     const hasWorkspace = Object.hasOwn(rec, "workspace_id");
     const workspaceRaw = hasWorkspace ? rec.workspace_id! : undefined;
-    if (workspaceRaw === null || typeof workspaceRaw === "undefined") {
+    if (workspaceRaw === null || workspaceRaw === "unknown") {
       refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.workspace_id", "workspace invalid");
     }
-    if (typeof workspaceRaw !== "undefined" && workspaceRaw === "unknown") {
-      refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.workspace_id", "workspace unknown");
+    if (workspaceRaw === undefined && needsWorkspace) {
+      refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.workspace_id", "workspace required");
+    }
+    if (typeof workspaceRaw !== "undefined" && typeof workspaceRaw !== "string") {
+      refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.workspace_id", "workspace invalid");
     }
     const workspace = typeof workspaceRaw === "undefined"
-      ? barrier.synced_workspace_ids[0]!
+      ? undefined
       : parseNonBlankId(workspaceRaw, "trigger.workspace_id");
     const wmRaw = Object.hasOwn(rec, "watermarks") ? rec.watermarks! : undefined;
     const parsedWm = parseRemoteWatermarks(wmRaw);
     const weeklyWm = parsedWm.weekly;
     const monthlyWm = parsedWm.monthly;
     const crossWm = parsedWm.cross;
-    const hwcForWorkspace = barrier.high_water_cursors.find(
-      (entry) => entry.workspace_id === workspace,
-    );
-    if (hwcForWorkspace === undefined) {
-      refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.sync_barrier", "workspace absent");
+    const cohortIds = [...barrier.synced_workspace_ids].sort();
+    const cohortDigest = makeCohortDigest(cohortIds);
+    const cohortThrough = barrier.high_water_cursors
+      .map((e) => BigInt(e.through_cursor))
+      .reduce((a, b) => (a < b ? a : b))
+      .toString();
+    let workspaceSyncThrough: string | undefined;
+    let workspaceScopeDigest: Digest | undefined;
+    if (workspace !== undefined) {
+      const hwcForWorkspace = barrier.high_water_cursors.find(
+        (entry) => entry.workspace_id === workspace,
+      );
+      if (hwcForWorkspace === undefined) {
+        refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.sync_barrier", "workspace absent");
+      }
+      workspaceSyncThrough = (hwcForWorkspace as { readonly through_cursor: string }).through_cursor;
+      workspaceScopeDigest = makeScopeDigest(workspace);
     }
-    const syncThrough = hwcForWorkspace.through_cursor;
-    const scopeDigestRemote = makeScopeDigest(workspace);
+    const scopeDigestRemote = workspaceScopeDigest ?? cohortDigest;
     const scheduled: import("./dreaming-contracts.js").DreamingScheduledPassV1[] = [];
     const emptyReceipts: import("./dreaming-contracts.js").DreamingEmptyWindowReceiptV1[] = [];
     const absorbed: import("./dreaming-contracts.js").DreamingAbsorbedWindowV1[] = [];
     evaluateRemoteWeeklyMonthly({
       clockMs,
+      policy,
       triggers,
       barrier,
       weeklyWm,
       monthlyWm,
       crossWm,
-      syncThrough,
+      workspaceSyncThrough,
+      workspaceScopeDigest,
+      workspaceId: workspace,
+      cohortSyncThrough: cohortThrough,
+      cohortDigest,
       tenant,
-      scopeDigest: scopeDigestRemote,
       policyDigest: policy.policy_digest,
       clockIso,
       scheduled,
@@ -1982,7 +2042,9 @@ export function evaluateDreamingTriggersV1(
       rec,
       policy,
       tenant,
+      scopeKey: workspace ?? ":cross-repo",
       scopeDigest: scopeDigestRemote,
+      barrierDigest: barrier.barrier_digest,
       triggers,
       scheduled,
       absorbed,
