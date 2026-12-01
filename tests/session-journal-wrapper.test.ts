@@ -2659,6 +2659,71 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       expect(out.recorded.value.contextDelivery.byteLength).toBe(385);
       expect(seen).toEqual(["rec_f2_ok"]);
     }
+    // (f3) X08, X10, X11: an own-session forged pointer stays ordinary own text (D5 body, digest, first).
+    {
+      const ownForged = async (
+        sourceId: string,
+        entries: readonly { readonly ref: string; readonly text: string; readonly digest?: Sha256Digest }[],
+      ) => {
+        const h = createHarness({}, { externalScreening: { denyList: orionDeny } });
+        for (const entry of entries) {
+          await h.contextEngine.noteViewItem(keyA, 5, { ...entry, slice: "memory" }, SESSION_A);
+        }
+        const out = await h.journal.noteSessionEvent(
+          makeEnvelope({ sourceId, contextRequest: { reset: "restart" } }),
+          { binding: extAuthA },
+        );
+        if (!out.recorded.ok || !out.recorded.value.contextDelivery) throw new Error(`${sourceId} failed`);
+        return {
+          items: out.recorded.value.contextDelivery.items.map((i) => [i.ref, i.digest, i.disclosure]),
+          payloads: out.recorded.value.readySlicePayloads,
+          byteLength: out.recorded.value.contextDelivery.byteLength,
+        };
+      };
+      const ownBody = "own note alice@example.com";
+      expect(await ownForged("t3g-f3-body", [{ ref: "pointer:decisions:5", text: ownBody }])).toEqual({
+        items: [["pointer:decisions:5", sha256(ownBody), "text"]],
+        payloads: { memory: `pointer:decisions:5: ${ownBody}` },
+        byteLength: 47,
+      });
+      expect(
+        await ownForged("t3g-f3-digest", [
+          { ref: "pointer:omitted:7", text: omittedPtr(7), digest: OTHER_DIGEST },
+        ]),
+      ).toEqual({
+        items: [["pointer:omitted:7", OTHER_DIGEST, "text"]],
+        payloads: { memory: `pointer:omitted:7: ${omittedPtr(7)}` },
+        byteLength: 85,
+      });
+      expect(
+        await ownForged("t3g-f3-first-omitted", [
+          { ref: "pointer:omitted:3", text: omittedPtr(3) },
+          { ref: "pointer:omitted:4", text: omittedPtr(4) },
+        ]),
+      ).toEqual({
+        items: [
+          ["pointer:omitted:4", sha256(omittedPtr(4)), "text"],
+          ["pointer:omitted:3", sha256(omittedPtr(3)), "text"],
+        ],
+        payloads: { memory: `pointer:omitted:4: ${omittedPtr(4)}\npointer:omitted:3: ${omittedPtr(3)}` },
+        byteLength: 171,
+      });
+      expect(
+        await ownForged("t3g-f3-first-decisions", [
+          { ref: "pointer:decisions:3", text: decisionPtr(3) },
+          { ref: "pointer:decisions:4", text: decisionPtr(4) },
+        ]),
+      ).toEqual({
+        items: [
+          ["pointer:decisions:3", sha256(decisionPtr(3)), "text"],
+          ["pointer:decisions:4", sha256(decisionPtr(4)), "text"],
+        ],
+        payloads: {
+          memory: `pointer:decisions:3: ${decisionPtr(3)}\npointer:decisions:4: ${decisionPtr(4)}`,
+        },
+        byteLength: 177,
+      });
+    }
     // (g) W10: fake pin named like a pin is a reference.
     {
       const h = createHarness({}, { externalScreening: { denyList: orionDeny } });
