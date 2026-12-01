@@ -286,6 +286,7 @@ export {
 export {
   CANONICAL_MODEL_FAMILIES_V1,
   SHADOW_DRAFT_VERIFICATION_STATUSES_V1,
+  SHADOW_EMISSION_CANDIDATE_KINDS_V1,
   SHADOW_GATE_STATES_V1,
   SHADOW_LESSON_TARGET_DOMAINS_V1,
   SHADOW_MIN_CANARIES,
@@ -315,6 +316,7 @@ export {
   type CanonicalModelFamilyIdV1,
   type ShadowAdmitted,
   type ShadowDraftVerificationStatusV1,
+  type ShadowEmissionCandidateKindV1,
   type ShadowGateStateV1,
   type ShadowLessonTargetDomainV1,
   type ShadowNeutralDomainV1,

@@ -314,9 +314,48 @@ describe("d26 calibration gate", () => {
 });
 
 describe("d26 emission gate", () => {
-  it("blocks every non-shadow emission below threshold", () => {
+  function eligibleGate(): unknown {
+    const res = evaluateShadowCalibrationGateV1(gateBase({}),
+      clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok !== true) throw new Error("gate fixture must admit");
+    return res.value;
+  }
+
+  function belowGate(): unknown {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      n_confirmed: 20, n_refuted: 0,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok !== true) throw new Error("gate fixture must admit");
+    return res.value;
+  }
+
+  function brokenGate(): unknown {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      canary_false_pass_count: 1,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok !== true) throw new Error("gate fixture must admit");
+    return res.value;
+  }
+
+  it("a raw gate-state literal is refused", () => {
     const res = isShadowEmissionAllowedV1(freeze({ gate_state:
-      "shadow_below_threshold", candidate_kind: "non_shadow" }));
+      "threshold_met_eligible", candidate_kind: "non_shadow" }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
+      expect([
+        "emission.gate",
+        "emission.gate_state",
+      ]).toContain(res.refusal.path);
+    }
+  });
+
+  it("blocks every non-shadow emission below threshold", () => {
+    const res = isShadowEmissionAllowedV1(freeze({ gate: belowGate(),
+      candidate_kind: "non_shadow" }));
     expect(res.ok).toBe(true);
     if (res.ok === true) {
       expect(res.value.allowed).toBe(false);
@@ -325,20 +364,31 @@ describe("d26 emission gate", () => {
   });
 
   it("allows non-shadow emission once eligible", () => {
-    const res = isShadowEmissionAllowedV1(freeze({ gate_state:
-      "threshold_met_eligible", candidate_kind: "non_shadow" }));
+    const res = isShadowEmissionAllowedV1(freeze({ gate: eligibleGate(),
+      candidate_kind: "non_shadow" }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.allowed).toBe(true);
+      expect(res.value.gate_state).toBe("threshold_met_eligible");
+    }
+  });
+
+  it("shadow emission stays allowed below threshold", () => {
+    const res = isShadowEmissionAllowedV1(freeze({ gate: belowGate(),
+      candidate_kind: "shadow" }));
     expect(res.ok).toBe(true);
     if (res.ok === true) {
       expect(res.value.allowed).toBe(true);
     }
   });
 
-  it("shadow emission stays allowed below threshold", () => {
-    const res = isShadowEmissionAllowedV1(freeze({ gate_state:
-      "shadow_below_threshold", candidate_kind: "shadow" }));
+  it("a circuit-broken gate blocks non-shadow emission", () => {
+    const res = isShadowEmissionAllowedV1(freeze({ gate: brokenGate(),
+      candidate_kind: "non_shadow" }));
     expect(res.ok).toBe(true);
     if (res.ok === true) {
-      expect(res.value.allowed).toBe(true);
+      expect(res.value.allowed).toBe(false);
+      expect(res.value.gate_state).toBe("shadow_circuit_broken");
     }
   });
 });
