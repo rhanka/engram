@@ -1676,6 +1676,132 @@ describe("tests/session-journal-wrapper.test.ts", () => {
         },
       });
 
+      // (2a-iv) authorizationReceiptDigest !== binding.content_policy_digest is withheld.
+      const wrongPolicyAuthBundle = mintArmorBundle({
+        text: "safe summary",
+        sourceRecordDigest: srcDigest,
+        authorizationReceiptDigest: OTHER_DIGEST,
+        denyList: denyV1,
+      });
+      expect(
+        await screenDisclosedTextForExternalReader({
+          ref: "rec_wrong_auth",
+          text: srcText,
+          digest: srcDigest,
+          slice: "memory",
+          binding: extAuthB,
+          screening: {
+            denyList: denyV1,
+            expectedPolicy: expectedV1,
+            armorText: () => ({
+              ok: true,
+              value: { verdict: "allow", text: "safe summary", ...wrongPolicyAuthBundle },
+            }),
+          },
+        }),
+      ).toEqual({
+        ok: true,
+        value: {
+          disclosure: "reference",
+          withheldReason: "withheld_pii_armor",
+          matchedRules: ["pii-armor:policy-digest-mismatch"],
+        },
+      });
+
+      // (2a-v) Valid armor result with optional payloadDigest omitted still succeeds via computed sha256(res.text).
+      const validNoPayloadDigest = mintArmorBundle({
+        text: "computed digest summary",
+        sourceRecordDigest: srcDigest,
+        authorizationReceiptDigest: POLICY_DIGEST,
+        denyList: denyV1,
+      });
+      const { payloadDigest: _dropPd, ...validOmittedPd } = validNoPayloadDigest;
+      expect(
+        await screenDisclosedTextForExternalReader({
+          ref: "rec_computed_pd",
+          text: srcText,
+          digest: srcDigest,
+          slice: "memory",
+          binding: extAuthB,
+          screening: {
+            denyList: denyV1,
+            expectedPolicy: expectedV1,
+            armorText: () => ({
+              ok: true,
+              value: { verdict: "allow", text: "computed digest summary", ...validOmittedPd },
+            }),
+          },
+        }),
+      ).toEqual({
+        ok: true,
+        value: {
+          disclosure: "text",
+          text: "computed digest summary",
+          piiArmorStamp: validNoPayloadDigest.stamp,
+        },
+      });
+
+      // (2b) Stale expectedPolicy version or digest alongside newer denyList is refused INVALID_SCHEMA.
+      expect(
+        await screenDisclosedTextForExternalReader({
+          ref: "rec_stale_ver",
+          text: srcText,
+          digest: srcDigest,
+          slice: "memory",
+          binding: extAuthB,
+          screening: { denyList: denyV2, expectedPolicy: expectedV1 },
+        }),
+      ).toEqual(
+        captureError(
+          "INVALID_SCHEMA",
+          "screenInput.screening.expectedPolicy.d7BlacklistVersion must match " +
+            "screenInput.screening.denyList.version.",
+        ),
+      );
+      expect(
+        await screenDisclosedTextForExternalReader({
+          ref: "rec_stale_dig",
+          text: srcText,
+          digest: srcDigest,
+          slice: "memory",
+          binding: extAuthB,
+          screening: {
+            denyList: denyV2,
+            expectedPolicy: {
+              policyVersion: "armor-v1",
+              d7BlacklistVersion: denyV2.version,
+              d7BlacklistDigest: denyV1.digestSha256,
+            },
+          },
+        }),
+      ).toEqual(
+        captureError(
+          "INVALID_SCHEMA",
+          "screenInput.screening.expectedPolicy.d7BlacklistDigest must match " +
+            "screenInput.screening.denyList.digestSha256.",
+        ),
+      );
+
+      // (2c) armorText without expectedPolicy is refused INVALID_SCHEMA.
+      expect(
+        await screenDisclosedTextForExternalReader({
+          ref: "rec_nopolicy",
+          text: srcText,
+          digest: srcDigest,
+          slice: "memory",
+          binding: extAuthB,
+          screening: {
+            denyList: denyV1,
+            armorText: () => ({ ok: true, value: { verdict: "withheld" } }),
+          } as unknown as SessionExternalTextScreenInputV1["screening"],
+        }),
+      ).toEqual(
+        captureError(
+          "INVALID_SCHEMA",
+          "screenInput.screening.armorText requires screenInput.screening.expectedPolicy.",
+        ),
+      );
+
     },
   );
 
