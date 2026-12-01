@@ -1793,6 +1793,143 @@ describe("dreaming triggers and catch-up", () => {
       "FENCE_LOST",
       "commit.live_scheduler_fencing_epoch",
     );
+  });
+
+  it("remote watermarks refuse when either cursor exceeds the barrier", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const barrier = makeBarrier({
+      tenant_id: "tenant-a",
+      synced_workspace_ids: ["workspace-a"],
+      high_water_cursors: [
+        {
+          workspace_id: "workspace-a",
+          through_cursor: "50",
+          kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          synced_at: "2026-11-14T09:00:00.000Z",
+        },
+      ],
+    });
+    const detAhead = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["weekly"],
+      sync_barrier: barrier,
+      watermarks: {
+        weekly: {
+          trigger: "weekly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "50",
+          last_completed_window_id: "iso-week:2026-W40",
+        },
+      },
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(detAhead, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_WATERMARK_AHEAD_OF_CLOCK",
+      "trigger.watermarks",
+    );
+    const synAhead = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["weekly"],
+      sync_barrier: barrier,
+      watermarks: {
+        weekly: {
+          trigger: "weekly",
+          deterministic_through_cursor: "50",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "iso-week:2026-W40",
+        },
+      },
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(synAhead, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_WATERMARK_AHEAD_OF_CLOCK",
+      "trigger.watermarks",
+    );
+  });
+
+  it("null, undefined and unknown saturation events are refused while absent is empty", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const base = {
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: {
+        current_journal_cursor: "130",
+        noted_turns_since_cursor: 0,
+        noted_turn_text_bytes_since_cursor: 0,
+        closed_sessions_since_cursor: 0,
+        closed_sessions_today: 0,
+        last_interactive_activity_at: "2026-11-14T08:00:00.000Z",
+      },
+      watermarks: {
+        nightly: {
+          trigger: "nightly",
+          deterministic_through_cursor: "130",
+          model_synthesis_through_cursor: "130",
+          last_completed_window_id: "local-day:2026-11-14",
+        },
+      },
+    };
+    const absent = evaluateDreamingTriggersV1(freeze({ ...base }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(absent.ok).toBe(true);
+    for (const bad of [null, undefined, "unknown"]) {
+      const input = freeze({ ...base, context_saturation_event: bad });
+      expectRefusal(
+        evaluateDreamingTriggersV1(input, clockAt("2026-11-14T09:00:00.000Z")) as {
+          readonly ok: boolean;
+          readonly refusal?: { readonly code: string; readonly path: string };
+        },
+        "DREAMING_INVALID_SCHEMA",
+        "trigger.context_saturation_event",
+      );
+    }
+  });
+
+  it("short idempotency keys and empty citations are refused", () => {
+    const badKey = freeze({
+      pass_idempotency_key: "idem:dreamXYZ",
+      artifact_kind: "recall-boost",
+      canonical_subject_key: "c0",
+      sorted_citation_digests: [
+        "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      ],
+    });
+    expectRefusal(
+      computeDreamingArtifactIdempotencyKeyV1(badKey) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "artifact_key.pass_idempotency_key",
+    );
+    const emptyCits = freeze({
+      plane: "embedded-local",
+      acquired_storage_fencing_epoch: 7,
+      live_storage_fencing_epoch: 7,
+      targets: [],
+      candidates: [{ candidate_id: "c0", citations: [] }],
+    });
+    expectRefusal(
+      evaluateDreamingCommitPreconditionV1(emptyCits) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "commit.candidates[0].citations",
+    );
 
 
 });
