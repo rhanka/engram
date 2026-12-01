@@ -7,8 +7,20 @@ const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).dig
 function inside(root: string, rel: string): string {
 const base = resolve(root), abs = resolve(root, rel), back = relative(base, abs);
 if (back === "" || back === ".." || back.startsWith(`..${sep}`)) throw new CorpusAssetError("corpus-path-escape", rel, "path leaves its root");
-try { const rb = relative(realpathSync(base), realpathSync(abs)); if (rb === "" || rb === ".." || rb.startsWith(`..${sep}`)) throw new CorpusAssetError("corpus-path-escape", rel, "path leaves its root"); } catch (error) { if (error instanceof CorpusAssetError) throw error; }
+let realBase: string; try { realBase = realpathSync(base); } catch (error) { if (error instanceof CorpusAssetError) throw error; throw new CorpusAssetError("corpus-path-escape", rel, "root is not resolvable"); }
+let cur = abs; let first = true;
+for (;;) {
+try {
+const rb = relative(realBase, realpathSync(cur));
+if (rb === ".." || rb.startsWith(`..${sep}`)) throw new CorpusAssetError("corpus-path-escape", rel, "path leaves its root");
+if (rb === "") { if (first) throw new CorpusAssetError("corpus-path-escape", rel, "path leaves its root"); return abs; }
 return abs;
+} catch (error) {
+if (error instanceof CorpusAssetError) throw error;
+const parent = dirname(cur); if (parent === cur) throw new CorpusAssetError("corpus-path-escape", rel, "path leaves its root");
+cur = parent; first = false;
+}
+}
 }
 function checkBytes(label: string, bytes: Buffer, want: { bytes: number; sha256: string }): CorpusInventoryEntry { if (bytes.length !== want.bytes || sha256(bytes) !== want.sha256) throw new CorpusAssetError("corpus-asset-mismatch", label, `wanted ${want.bytes} bytes ${want.sha256}`); return { path: label, bytes: bytes.length, sha256: sha256(bytes) }; }
 export function loadLock(repoRoot: string): CorpusLock {
@@ -25,7 +37,7 @@ return lock;
 export function verifyContractAssets(repoRoot: string): CorpusInventoryEntry[] {
 const lock = loadLock(repoRoot);
 const entries = [...lock.files, { ...lock.notice, vendored: `tests/fixtures/corpus/l04/${lock.notice.upstream}` }];
-return entries.map((entry) => { let bytes: Buffer; try { bytes = readFileSync(inside(repoRoot, entry.vendored)); } catch (error) { throw new CorpusAssetError("corpus-asset-missing", entry.vendored, String(error)); } return checkBytes(entry.vendored, bytes, entry); });
+return entries.map((entry) => { let bytes: Buffer; try { bytes = readFileSync(inside(repoRoot, entry.vendored)); } catch (error) { if (error instanceof CorpusAssetError) throw error; throw new CorpusAssetError("corpus-asset-missing", entry.vendored, String(error)); } return checkBytes(entry.vendored, bytes, entry); });
 }
 function stageFile(repoRoot: string, kitDir: string, source: string, kitPath: string, out: CorpusInventoryEntry[], want?: { bytes: number; sha256: string }): void {
 const target = inside(kitDir, kitPath); mkdirSync(dirname(target), { recursive: true }); copyFileSync(inside(repoRoot, source), target);
@@ -42,7 +54,7 @@ for (const pair of args.extra ?? []) stageFile(args.repoRoot, args.kitDir, pair.
 writeFileSync(inside(args.kitDir, "inventory.json"), `${JSON.stringify(out, null, 2)}\n`); return out;
 }
 export function readKitAsset(kitRoot: string, assetPath: string): Buffer {
-let inventory: CorpusInventoryEntry[]; try { inventory = JSON.parse(readFileSync(inside(kitRoot, "inventory.json"), "utf8")) as CorpusInventoryEntry[]; if (!Array.isArray(inventory)) throw new Error("inventory is not an array"); } catch (error) { if (error instanceof CorpusAssetError) throw error; throw new CorpusAssetError("corpus-inventory-invalid", "inventory.json", String(error)); }
+let inventory: CorpusInventoryEntry[]; try { inventory = JSON.parse(readFileSync(inside(kitRoot, "inventory.json"), "utf8")) as CorpusInventoryEntry[]; if (!Array.isArray(inventory)) throw new Error("inventory is not an array"); for (const item of inventory) { const entry = item as unknown as { path?: unknown; bytes?: unknown; sha256?: unknown }; if (typeof entry?.path !== "string" || typeof entry?.sha256 !== "string" || typeof entry?.bytes !== "number") throw new Error("inventory entry is malformed"); } } catch (error) { if (error instanceof CorpusAssetError) throw error; throw new CorpusAssetError("corpus-inventory-invalid", "inventory.json", String(error)); }
 const want = inventory.find((item) => item.path === assetPath); if (!want) throw new CorpusAssetError("corpus-asset-unknown", assetPath, "no inventory entry");
 let bytes: Buffer; try { bytes = readFileSync(inside(kitRoot, assetPath)); } catch (error) { if (error instanceof CorpusAssetError) throw error; throw new CorpusAssetError("corpus-asset-missing", assetPath, String(error)); }
 checkBytes(assetPath, bytes, want); return bytes;
