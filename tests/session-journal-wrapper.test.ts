@@ -2628,6 +2628,81 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     }
     expect(({} as Record<string, unknown>).sj2cPolluted).toBeUndefined();
 
+    const h = createHarness();
+    // Hostile options including ingest/contextEngine getters never invoke getters and fail closed.
+    for (const badOpts of [
+      optsWithGetter,
+      revoked,
+      throwingProxy,
+      null,
+      { ingest: revoked },
+      { ingest: ingestVersionGetter },
+      { ingest: h.front, contextEngine: engineGetter },
+    ]) {
+      const port = createEngramSessionJournalPort(badOpts as never);
+      expect(port.version).toBe(1);
+      const out = await port.noteSessionEvent(makeEnvelope({ sourceId: "t9-bad-opts" }), {});
+      expect(out.recorded.ok).toBe(false);
+      if (!out.recorded.ok) expect(out.recorded.error.code).toBe("INVALID_SCHEMA");
+    }
+
+    for (const badHost of [hostWithGetter, revoked, throwingProxy]) {
+      const out = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t9-bad-host" }),
+        badHost as never,
+      );
+      expect(out.recorded.ok).toBe(false);
+      if (!out.recorded.ok) expect(out.recorded.error.code).toBe("INVALID_SCHEMA");
+    }
+    for (const badEnv of [revoked, throwingProxy]) {
+      const out = await h.journal.noteSessionEvent(badEnv as never, {});
+      expect(out.recorded.ok).toBe(false);
+      if (!out.recorded.ok) expect(out.recorded.error.code).toBe("INVALID_SCHEMA");
+    }
+    expect(getterHits).toBe(0);
+    expect(h.commits.length).toBe(0);
+
+    // Positive single-read Proxy (ownKeys === 1, gets === 0) across EVERY entry.
+    const assertSingleRead = (stats: ReadonlyMap<string, ProxyStats>) => {
+      for (const [path, s] of stats) {
+        expect(s.ownKeys, `${path} ownKeys`).toBe(1);
+        expect(s.gets, `${path} gets`).toBe(0);
+      }
+    };
+    const pBind = makeSingleReadProxy(baseB);
+    expect(validateSessionContextBinding(pBind.proxy)).toStrictEqual({ ok: true, value: baseB });
+    assertSingleRead(pBind.stats);
+
+    const pClass = makeSingleReadProxy(baseB);
+    expect(classifySessionReader(pClass.proxy)).toStrictEqual({
+      ok: true,
+      value: {
+        readerClass: "external_unauthorized",
+        hasReaderFact: false,
+        isLocal: false,
+        contentAuthorized: false,
+      },
+    });
+    assertSingleRead(pClass.stats);
+
+    const pDecide = makeSingleReadProxy({
+      transport: "mcp_search" as const,
+      currentSessionPseudoId: SESSION_A,
+      sourceSessionPseudoId: SESSION_A,
+      binding: baseB,
+    });
+    expect(decideSessionDisclosure(pDecide.proxy)).toStrictEqual({
+      ok: true,
+      value: {
+        transport: "mcp_search",
+        disclosure: "text",
+        readerClass: "external_unauthorized",
+        isOwnSession: true,
+        requiresExternalScreening: false,
+      },
+    });
+    assertSingleRead(pDecide.stats);
+
   });
 
   it(
