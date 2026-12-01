@@ -715,3 +715,80 @@ export function admitExternalScreeningConfig(
     ...(rawArmor === undefined ? {} : { armorText: rawArmor as SessionPiiArmorCallbackV1 }),
   }) as AdmittedExternalScreeningConfig;
 }
+
+function withheld(
+  withheldReason: Extract<SessionExternalTextScreenOutcomeV1, { disclosure: "reference" }>["withheldReason"],
+  matchedRules: readonly string[],
+): SessionExternalTextScreenOutcomeV1 {
+  return Object.freeze({
+    disclosure: "reference" as const,
+    withheldReason,
+    matchedRules: Object.freeze([...matchedRules]),
+  });
+}
+
+function screenD7AndBuiltinD8(
+  screening: AdmittedExternalScreeningConfig,
+  text: string,
+): SessionExternalTextScreenOutcomeV1 | undefined {
+  const d7 = screenForDenyListV1(
+    screening.denyList,
+    text,
+    screening.termSalt === undefined ? undefined : { termSalt: screening.termSalt },
+  );
+  if (!d7.ok) return withheld("screening_unavailable", []);
+  if (!d7.value.allowed) return withheld("withheld_d7", d7.value.matchedRules);
+  const pii = screenForDenyListV1(BUILTIN_D8_PII_LIST, text);
+  if (!pii.ok) return withheld("screening_unavailable", []);
+  if (!pii.value.allowed) return withheld("withheld_pii_armor", pii.value.matchedRules);
+  return undefined;
+}
+
+const SLICE_VALUES: ReadonlySet<string> = new Set(SESSION_CONTEXT_SLICE_ORDER);
+const SCREEN_INPUT_KEYS: ReadonlySet<string> = new Set([
+  "ref",
+  "text",
+  "digest",
+  "slice",
+  "binding",
+  "screening",
+]);
+
+type AdmittedExternalTextScreenRequest = AdmittedDisclosureValue<
+  "screen-request",
+  {
+    readonly ref: string;
+    readonly text: string;
+    readonly digest: Sha256Digest;
+    readonly slice: SessionContextSliceV1;
+    readonly binding: AdmittedSessionBinding;
+    readonly reader: SessionReaderClassificationV1;
+    readonly screening?: AdmittedExternalScreeningConfig;
+  }
+>;
+
+function admitExternalTextScreenRequest(raw: unknown): AdmittedExternalTextScreenRequest {
+  const { fields } = readClosedObjectOnce(raw, "screenInput", SCREEN_INPUT_KEYS);
+  const ref = readOpaqueRef(fields.ref, "screenInput.ref", MAX_SELECTOR_REF_BYTES);
+  if (typeof fields.text !== "string" || !isWellFormedUnicode(fields.text)) {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", "screenInput.text must be valid text.");
+  }
+  const digest = readSha256Digest(fields.digest, "screenInput.digest");
+  if (typeof fields.slice !== "string" || !SLICE_VALUES.has(fields.slice)) {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", "screenInput.slice is invalid.");
+  }
+  const binding = admitSessionBinding(fields.binding, "screenInput.binding");
+  const screening =
+    fields.screening === undefined
+      ? undefined
+      : admitExternalScreeningConfig(fields.screening, "screenInput.screening");
+  return Object.freeze({
+    ref,
+    text: fields.text,
+    digest,
+    slice: fields.slice as SessionContextSliceV1,
+    binding,
+    reader: classifyAdmittedReader(binding),
+    ...(screening === undefined ? {} : { screening }),
+  }) as AdmittedExternalTextScreenRequest;
+}
