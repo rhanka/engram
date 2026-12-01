@@ -1338,6 +1338,119 @@ describe("dreaming triggers and catch-up", () => {
     );
   });
 
+  it("context-saturation fires 10s after activity instead of deferring", () => {
+    const policy = makePolicy({
+      local_iana_timezone: "UTC",
+      min_quiescence_before_scheduled_ms: 900000,
+    });
+    const input = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: {
+        current_journal_cursor: "130",
+        noted_turns_since_cursor: 0,
+        noted_turn_text_bytes_since_cursor: 0,
+        closed_sessions_since_cursor: 0,
+        closed_sessions_today: 0,
+        last_interactive_activity_at: "2026-11-14T08:59:50.000Z",
+      },
+      watermarks: {
+        nightly: {
+          trigger: "nightly",
+          deterministic_through_cursor: "130",
+          model_synthesis_through_cursor: "130",
+          last_completed_window_id: "local-day:2026-11-14",
+        },
+      },
+      context_saturation_event: {
+        session_id: "session-a",
+        event_recorded: true,
+        extraction_sweep_scheduled: true,
+        observed_token_ratio: 0.9,
+        through_ordinal: 10,
+        event_cursor: "120",
+        turns_since_last_saturation: 8,
+        bytes_since_last_saturation: 0,
+      },
+    });
+    const res = evaluateDreamingTriggersV1(input, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.scheduled_passes.map((p) => p.trigger)).toEqual(["context-saturation"]);
+      expect(res.value.deferred_triggers).toEqual([]);
+    }
+  });
+
+  it("week 53 enumerates by Monday anchors with exact coalesced arrays", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const barrier = makeBarrier({
+      tenant_id: "tenant-a",
+      synced_workspace_ids: ["workspace-a"],
+      high_water_cursors: [
+        {
+          workspace_id: "workspace-a",
+          through_cursor: "200",
+          kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          synced_at: "2026-11-14T09:00:00.000Z",
+        },
+      ],
+    });
+    const w50 = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["weekly"],
+      sync_barrier: barrier,
+      watermarks: {
+        weekly: {
+          trigger: "weekly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "iso-week:2026-W50",
+        },
+      },
+    });
+    const r50 = evaluateDreamingTriggersV1(w50, clockAt("2026-12-30T12:00:00.000Z"));
+    expect(r50.ok).toBe(true);
+    if (r50.ok === true) {
+      expect(r50.value.scheduled_passes[0]!.canonical_window_id).toBe("iso-week:2026-W53:rev0");
+      expect(r50.value.scheduled_passes[0]!.coalesced_window_ids).toEqual([
+        "iso-week:2026-W51:rev0",
+        "iso-week:2026-W52:rev0",
+        "iso-week:2026-W53:rev0",
+      ]);
+    }
+    const w52 = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["weekly"],
+      sync_barrier: barrier,
+      watermarks: {
+        weekly: {
+          trigger: "weekly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "iso-week:2026-W52",
+        },
+      },
+    });
+    const r52 = evaluateDreamingTriggersV1(w52, clockAt("2027-01-06T12:00:00.000Z"));
+    expect(r52.ok).toBe(true);
+    if (r52.ok === true) {
+      expect(r52.value.scheduled_passes[0]!.canonical_window_id).toBe("iso-week:2027-W01:rev0");
+      expect(r52.value.scheduled_passes[0]!.coalesced_window_ids).toEqual([
+        "iso-week:2026-W53:rev0",
+        "iso-week:2027-W01:rev0",
+      ]);
+    }
+
+});
+
   it("late-sync :rev0 base normalizes to a single :rev1 amendment (MAJOR-2)", () => {
     const policy = makePolicy({
       local_iana_timezone: "UTC",
@@ -1381,5 +1494,38 @@ describe("dreaming triggers and catch-up", () => {
       expect(res.value.scheduled_passes[0]!.canonical_window_id).toBe("iso-week:2026-W40:rev1");
       expect(res.value.scheduled_passes[0]!.coalesced_window_ids).toEqual(["iso-week:2026-W40"]);
     }
+  });
+  it("malformed nightly window id is refused (MINOR-2a)", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const input = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: {
+        current_journal_cursor: "200",
+        noted_turns_since_cursor: 0,
+        noted_turn_text_bytes_since_cursor: 0,
+        closed_sessions_since_cursor: 0,
+        closed_sessions_today: 0,
+        last_interactive_activity_at: "2026-11-14T08:00:00.000Z",
+      },
+      watermarks: {
+        nightly: {
+          trigger: "nightly",
+          deterministic_through_cursor: "200",
+          model_synthesis_through_cursor: "200",
+          last_completed_window_id: "banana",
+        },
+      },
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(input, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.watermarks.nightly.last_completed_window_id",
+    );
   });
 });
