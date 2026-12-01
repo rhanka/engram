@@ -672,7 +672,7 @@ const buildProposal = (
     createdAt,
   } as const;
   const bodyDigest = sha256Digest(canonicalizeJcs(body));
-  const seedHex = sha256Digest(`${recordDigest}|${event.occurredAt}`).slice("sha256:".length).slice(0, 32);
+  const seedHex = sha256Digest(`${recordDigest}|${bodyDigest}`).slice("sha256:".length).slice(0, 32);
   return Object.freeze({ ...body, proposalId: toProposalId(seedHex), proposalDigest: bodyDigest });
 };
 
