@@ -2232,6 +2232,134 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     expect(validateSessionContextBinding(maxModel)).toStrictEqual({ ok: true, value: maxModel });
   });
 
+  it("t8b: host facts, readOnlyPolicy, screening config, screenInput, and journalOptions schemas", async () => {
+    const listRes = createConfidentialityDenyListV1({
+      version: "d7-t8b",
+      saltedTermHashes: [],
+      deterministicPatterns: ["SECRET"],
+      piiCategoryRules: ["secret-token"],
+    });
+    if (!listRes.ok) return;
+    const denyList = listRes.value;
+    const h = createHarness();
+    const hDirect = createHarness();
+
+    // readOnlyPolicy accepts all 4 non-memory slices (including git, architecture) and empty [].
+    const envAll = makeEnvelope({ sourceId: "t8b-all" });
+    const envEmpty = makeEnvelope({ sourceId: "t8b-empty" });
+    expect(
+      await h.journal.noteSessionEvent(envAll, {
+        readOnlyPolicy: {
+          policyDigest: POLICY_DIGEST,
+          allowedSlices: ["track", "git", "architecture", "rules"],
+        },
+      }),
+    ).toEqual({ recorded: await hDirect.front.recordSessionEvent(envAll) });
+    expect(
+      await h.journal.noteSessionEvent(envEmpty, {
+        readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [] },
+      }),
+    ).toEqual({ recorded: await hDirect.front.recordSessionEvent(envEmpty) });
+
+    const badHosts: ReadonlyArray<readonly [unknown, string]> = [
+      [null, "host must be a plain object."],
+      ["unknown", "host must be a plain object."],
+      [{ binding: null }, "host.binding must be a plain object."],
+      [{ binding: "unknown" }, "host.binding must be a plain object."],
+      [{ readOnlyPolicy: null }, "host.readOnlyPolicy must be a plain object."],
+      [{ readOnlyPolicy: "unknown" }, "host.readOnlyPolicy must be a plain object."],
+      [
+        { readOnlyPolicy: { policyDigest: "unknown", allowedSlices: ["track"] } },
+        "host.readOnlyPolicy.policyDigest must be a sha256 digest.",
+      ],
+      [
+        { readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: ["memory"] } },
+        "host.readOnlyPolicy.allowedSlices[0] must be a non-memory slice.",
+      ],
+      [
+        { readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: ["track", "track"] } },
+        "host.readOnlyPolicy.allowedSlices[1] is duplicated.",
+      ],
+      [
+        { readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: ["unknown"] } },
+        "host.readOnlyPolicy.allowedSlices[0] must be a non-memory slice.",
+      ],
+      [{ extra: undefined }, "host.extra is not allowed."],
+    ];
+    for (const [badHost, message] of badHosts) {
+      expect(
+        await h.journal.noteSessionEvent(makeEnvelope({ sourceId: "t8b-bad" }), badHost as never),
+      ).toEqual({ recorded: captureError("INVALID_SCHEMA", message) });
+    }
+
+    const extAuthB = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      reader_is_local: false,
+      reader_content_authorized: true,
+    });
+    const baseScreenReq = {
+      ref: "r",
+      text: "t",
+      digest: sha256("t"),
+      slice: "memory" as const,
+      binding: extAuthB,
+    };
+
+    // Single-defect negative vectors on screenInput fields (4-form: absent, undefined, null, unknown).
+    const badScreenInputs: ReadonlyArray<readonly [string, Record<string, unknown>, string]> = [
+      [
+        "ref absent",
+        { text: "t", digest: sha256("t"), slice: "memory", binding: extAuthB },
+        "screenInput.ref must be a valid opaque ref.",
+      ],
+      ["ref undefined", { ...baseScreenReq, ref: undefined }, "screenInput.ref must be a valid opaque ref."],
+      ["ref null", { ...baseScreenReq, ref: null }, "screenInput.ref must be a valid opaque ref."],
+      ["ref blank", { ...baseScreenReq, ref: "   " }, "screenInput.ref must be a valid opaque ref."],
+      ["ref >4096 utf8", { ...baseScreenReq, ref: "é".repeat(2_049) }, "screenInput.ref must be a valid opaque ref."],
+      [
+        "digest absent",
+        { ref: "r", text: "t", slice: "memory", binding: extAuthB },
+        "screenInput.digest must be a sha256 digest.",
+      ],
+      ["digest undefined", { ...baseScreenReq, digest: undefined }, "screenInput.digest must be a sha256 digest."],
+      ["digest null", { ...baseScreenReq, digest: null }, "screenInput.digest must be a sha256 digest."],
+      ["digest unknown", { ...baseScreenReq, digest: "unknown" }, "screenInput.digest must be a sha256 digest."],
+      [
+        "slice absent",
+        { ref: "r", text: "t", digest: sha256("t"), binding: extAuthB },
+        "screenInput.slice is invalid.",
+      ],
+      ["slice undefined", { ...baseScreenReq, slice: undefined }, "screenInput.slice is invalid."],
+      ["slice null", { ...baseScreenReq, slice: null }, "screenInput.slice is invalid."],
+      ["slice unknown", { ...baseScreenReq, slice: "unknown" }, "screenInput.slice is invalid."],
+      ["text low sur", { ...baseScreenReq, text: "bad\uDC00text" }, "screenInput.text must be valid text."],
+    ];
+    for (const [label, badIn, message] of badScreenInputs) {
+      expect(await screenDisclosedTextForExternalReader(badIn as never), label).toStrictEqual(
+        captureError("INVALID_SCHEMA", message),
+      );
+    }
+
+    // 4-form positive controls for optional screening and expectedPolicy.
+    expect(await screenDisclosedTextForExternalReader(baseScreenReq)).toStrictEqual({
+      ok: true,
+      value: { disclosure: "reference", withheldReason: "screening_unavailable", matchedRules: [] },
+    });
+    expect(
+      await screenDisclosedTextForExternalReader({ ...baseScreenReq, screening: undefined }),
+    ).toStrictEqual({
+      ok: true,
+      value: { disclosure: "reference", withheldReason: "screening_unavailable", matchedRules: [] },
+    });
+    expect(
+      await screenDisclosedTextForExternalReader({
+        ...baseScreenReq,
+        screening: { denyList, expectedPolicy: undefined },
+      }),
+    ).toStrictEqual({ ok: true, value: { disclosure: "text", text: "t" } });
+
+  });
+
   it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
       "nothing from the platform",
