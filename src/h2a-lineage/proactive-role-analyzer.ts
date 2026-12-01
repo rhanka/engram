@@ -457,3 +457,73 @@ const toProposalId = (hex32: string): ProposalId => {
 
 const uniqueSorted = (items: readonly string[]): readonly string[] =>
   Object.freeze([...new Set(items)].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)));
+
+export interface ProposedRuleScopeV1 {
+  readonly masterHarnessPin: AdmittedTemplateRef & { readonly lineage: "h2a" };
+  readonly recommendedScopes: readonly string[];
+  readonly recommendedAllowedPathGlobs: readonly string[];
+  readonly recommendedSkillGraphIds: readonly string[];
+  readonly applicableOverlayPaths: readonly string[];
+}
+export interface ProactiveRoleProposalV1 {
+  readonly schemaVersion: "engram.h2a-proactive-role-proposal/v1";
+  readonly proposalId: ProposalId;
+  readonly proposalKind: "unassigned-session-role";
+  readonly status: "proposed-advisory-only";
+  readonly authoritativeDecisionOwner: "h2a";
+  readonly tenantId: string;
+  readonly workspaceId: string;
+  readonly derivedWorktreeId: string;
+  readonly sessionPseudoId: string;
+  readonly actorPseudoId: string;
+  readonly proposedActorClass: "h2a-standard";
+  readonly proposedRoleId: H2ARole;
+  readonly proposedRuleScope: ProposedRuleScopeV1;
+  readonly rationale: string;
+  readonly confidenceBps: number;
+  readonly engineKind: "deterministic-rules-v1" | "llm-mesh-decision-v1";
+  readonly roleTemplateEnvelope: AdmittedTemplateRef & { readonly lineage: "h2a" };
+  readonly supportingEventRecordIds: readonly string[];
+  readonly candidateInstanceRoleDelta: {
+    readonly rootScope: string;
+    readonly role: H2ARole;
+    readonly scopes: readonly string[];
+  };
+  readonly createdAt: string;
+  readonly proposalDigest: Sha256Digest;
+}
+export interface ProactiveRoleReceiptV1 {
+  readonly eventRecordId: string;
+  readonly recordDigest: Sha256Digest;
+  readonly h2aProactiveRoleAnalysisQueued: true;
+  readonly elapsedMs: number;
+}
+export interface AnalyzeProactiveRoleValue {
+  readonly receipt: ProactiveRoleReceiptV1;
+  readonly proposal: ProactiveRoleProposalV1;
+}
+export type AnalyzeProactiveRoleResult =
+  | { readonly ok: true; readonly value: AnalyzeProactiveRoleValue }
+  | { readonly ok: false; readonly refusal: ProactiveRoleRefusal };
+
+export interface StageTwoOutcome {
+  readonly role: H2ARole;
+  readonly engineKind: "deterministic-rules-v1" | "llm-mesh-decision-v1";
+  readonly accepted: boolean;
+}
+
+const buildRuleScope = (event: AdmittedEvent): ProposedRuleScopeV1 => {
+  const subagent = event.actorAddress.includes(SUBAGENT_ADDRESS_SEPARATOR);
+  const recommendedScopes = subagent
+    ? uniqueSorted(event.parentScopes.filter((scope) => event.ruleScope.allowedScopes.includes(scope)))
+    : uniqueSorted(event.ruleScope.allowedScopes);
+  return Object.freeze({
+    masterHarnessPin: Object.freeze({ ...event.ruleScope.harnessTemplate, lineage: "h2a" as const }),
+    recommendedScopes,
+    recommendedAllowedPathGlobs: uniqueSorted(event.ruleScope.allowedPathGlobs),
+    recommendedSkillGraphIds: uniqueSorted(
+      event.ruleScope.skillGraphIds.filter((skill) => (H2A_OWNED_SKILLS as readonly string[]).includes(skill)),
+    ),
+    applicableOverlayPaths: uniqueSorted(event.ruleScope.overlayPaths),
+  });
+};
