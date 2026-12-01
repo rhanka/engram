@@ -1,0 +1,445 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:graphlm:schema:latent-query:v1",
+  "title": "graphlm/latent-query/v1",
+  "description": "Compute bodyDigest as SHA-256(UTF8(domain) || NUL || UTF8(RFC8785(body))). Required feature names are reserved for future versions. The address decodes to exactly 128 finite f32 little-endian values (512 bytes). Enforce lease and current prefix before returning views. Selection is descending score, then ascending logical digest bytes. Withdrawals invalidate cached entries. Status distinguishes an eligible empty read, truncation and error. A failed revalidation exposes zero selections.",
+  "type": "object",
+  "properties": {
+    "domain": {
+      "const": "graphlm/latent-query/v1"
+    },
+    "body": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/request"
+        },
+        {
+          "$ref": "#/$defs/receipt"
+        }
+      ]
+    },
+    "bodyDigest": {
+      "$ref": "#/$defs/digest"
+    }
+  },
+  "required": [
+    "domain",
+    "body",
+    "bodyDigest"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "u64": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,18}|1[0-7][0-9]{18}|18[0-3][0-9]{17}|184[0-3][0-9]{16}|1844[0-5][0-9]{15}|18446[0-6][0-9]{14}|184467[0-3][0-9]{13}|1844674[0-3][0-9]{12}|184467440[0-6][0-9]{10}|1844674407[0-2][0-9]{9}|18446744073[0-6][0-9]{8}|1844674407370[0-8][0-9]{6}|18446744073709[0-4][0-9]{5}|184467440737095[0-4][0-9]{4}|18446744073709550[0-9]{3}|18446744073709551[0-5][0-9]{2}|1844674407370955160[0-9]{1}|1844674407370955161[0-5])$",
+      "description": "Canonical decimal UInt64. At most 18446744073709551615."
+    },
+    "i64": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-7]|-([1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-8]))$",
+      "description": "Canonical decimal Int64 Unix milliseconds."
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "schemaMajor": {
+          "const": 1
+        },
+        "kind": {
+          "const": "request"
+        },
+        "producer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policyDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "requiredFeatures": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxItems": 0
+        },
+        "release": {
+          "$ref": "#/$defs/digest"
+        },
+        "frameRoot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "validTimeMs": {
+          "$ref": "#/$defs/i64"
+        },
+        "systemCursors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "authority": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cursor": {
+                "$ref": "#/$defs/u64"
+              }
+            },
+            "required": [
+              "authority",
+              "cursor"
+            ],
+            "additionalProperties": false
+          },
+          "uniqueItems": true
+        },
+        "fieldViewDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "prefixFence": {
+          "$ref": "#/$defs/u64"
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "scorerDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "encoderDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "addressF32Le": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]*$",
+          "description": "Canonical unpadded base64url encoding of raw bytes.",
+          "minLength": 683,
+          "maxLength": 683
+        },
+        "relationBiases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "predicate": {
+                "type": "string",
+                "minLength": 1
+              },
+              "direction": {
+                "enum": [
+                  "forward",
+                  "reverse"
+                ]
+              },
+              "bias": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "predicate",
+              "direction",
+              "bias"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "frontier": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "k": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            },
+            "visits": {
+              "$ref": "#/$defs/u64"
+            },
+            "bytes": {
+              "$ref": "#/$defs/u64"
+            },
+            "deadlineMs": {
+              "$ref": "#/$defs/u64"
+            }
+          },
+          "required": [
+            "k",
+            "visits",
+            "bytes",
+            "deadlineMs"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schemaMajor",
+        "kind",
+        "producer",
+        "scope",
+        "purpose",
+        "policyDigest",
+        "requiredFeatures",
+        "release",
+        "frameRoot",
+        "validTimeMs",
+        "systemCursors",
+        "fieldViewDigest",
+        "prefixFence",
+        "depth",
+        "scorerDigest",
+        "encoderDigest",
+        "addressF32Le",
+        "relationBiases",
+        "frontier",
+        "limits"
+      ],
+      "additionalProperties": false
+    },
+    "receipt": {
+      "type": "object",
+      "properties": {
+        "schemaMajor": {
+          "const": 1
+        },
+        "kind": {
+          "const": "receipt"
+        },
+        "producer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policyDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "requiredFeatures": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maxItems": 0
+        },
+        "release": {
+          "$ref": "#/$defs/digest"
+        },
+        "frameRoot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "validTimeMs": {
+          "$ref": "#/$defs/i64"
+        },
+        "systemCursors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "authority": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cursor": {
+                "$ref": "#/$defs/u64"
+              }
+            },
+            "required": [
+              "authority",
+              "cursor"
+            ],
+            "additionalProperties": false
+          },
+          "uniqueItems": true
+        },
+        "fieldViewDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "prefixFence": {
+          "$ref": "#/$defs/u64"
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "scorerDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "encoderDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "requestDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "selected": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "logicalId": {
+                "$ref": "#/$defs/digest"
+              },
+              "score": {
+                "type": "number"
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "evidenceId": {
+                      "$ref": "#/$defs/digest"
+                    },
+                    "handle": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "evidenceId",
+                    "handle"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "logicalId",
+              "score",
+              "evidence"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 32
+        },
+        "visits": {
+          "$ref": "#/$defs/u64"
+        },
+        "bytes": {
+          "$ref": "#/$defs/u64"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "empty",
+            "truncated",
+            "error"
+          ]
+        },
+        "coverage": {
+          "enum": [
+            "complete",
+            "partial",
+            "unknown"
+          ]
+        },
+        "bindingLimit": {
+          "anyOf": [
+            {
+              "enum": [
+                "candidates",
+                "visits",
+                "bytes",
+                "packet"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "anyOf": [
+            {
+              "enum": [
+                "wrong-scorer",
+                "later-prefix",
+                "deadline",
+                "revoked-lease"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revalidation": {
+          "enum": [
+            "eligible",
+            "revoked",
+            "unchecked"
+          ]
+        }
+      },
+      "required": [
+        "schemaMajor",
+        "kind",
+        "producer",
+        "scope",
+        "purpose",
+        "policyDigest",
+        "requiredFeatures",
+        "release",
+        "frameRoot",
+        "validTimeMs",
+        "systemCursors",
+        "fieldViewDigest",
+        "prefixFence",
+        "depth",
+        "scorerDigest",
+        "encoderDigest",
+        "requestDigest",
+        "selected",
+        "visits",
+        "bytes",
+        "status",
+        "coverage",
+        "bindingLimit",
+        "error",
+        "revalidation"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

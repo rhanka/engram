@@ -1,0 +1,1768 @@
+{
+  "schema": "graphlm_fixture_expected_v1",
+  "identities": {
+    "fact": {
+      "domain": "engram-corpus/fact/v1",
+      "input": [
+        "repo/demo",
+        "dispatch",
+        "default_backend",
+        [
+          "entity",
+          "Blue"
+        ],
+        []
+      ],
+      "canonicalPreimage": "[\"repo/demo\",\"dispatch\",\"default_backend\",[\"entity\",\"Blue\"],[]]",
+      "expectedDigest": "sha256:209fec83bf0d19bba2d9f62438bbdee32c665bbe34999b7abb7ba1eeb9a66afc"
+    },
+    "slot": {
+      "domain": "engram-corpus/slot/v1",
+      "input": [
+        "repo/demo",
+        "dispatch",
+        "default_backend",
+        []
+      ],
+      "canonicalPreimage": "[\"repo/demo\",\"dispatch\",\"default_backend\",[]]",
+      "expectedDigest": "sha256:de607ae482556eccfeeecafc94f96eb540a57d107a01450ab64ef9fa8caec624"
+    },
+    "assertion": {
+      "domain": "engram-corpus/assertion/v1",
+      "input": [
+        "sha256:209fec83bf0d19bba2d9f62438bbdee32c665bbe34999b7abb7ba1eeb9a66afc",
+        "repo/demo/src/dispatch.ts",
+        "sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b",
+        "graphlm-local-fixture",
+        "graphlm-fragments-v1",
+        "primary-call"
+      ],
+      "canonicalPreimage": "[\"sha256:209fec83bf0d19bba2d9f62438bbdee32c665bbe34999b7abb7ba1eeb9a66afc\",\"repo/demo/src/dispatch.ts\",\"sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b\",\"graphlm-local-fixture\",\"graphlm-fragments-v1\",\"primary-call\"]",
+      "expectedDigest": "sha256:3ee19ccb689db225000c2a45ab079c9a4b9651622e045f5190446efb45caae5a"
+    },
+    "evidence": {
+      "domain": "engram-corpus/evidence/v1",
+      "input": [
+        "repo/demo/src/dispatch.ts",
+        "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+        "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+        null,
+        "88",
+        "95",
+        "quote"
+      ],
+      "canonicalPreimage": "[\"repo/demo/src/dispatch.ts\",\"sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4\",\"sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4\",null,\"88\",\"95\",\"quote\"]",
+      "expectedDigest": "sha256:37eecde6eb6620a6c55df5256061f85d9be49873ca3252221be8e97d968a2b95"
+    }
+  },
+  "unicode": {
+    "evidenceId": "sha256:37eecde6eb6620a6c55df5256061f85d9be49873ca3252221be8e97d968a2b95",
+    "start": "88",
+    "end": "95",
+    "sliceBase64url": "8J-UkWXMgQ",
+    "sliceSha256": "sha256:71aa3faddd4a5dd1471b706b2d255c680f92aba4c7c3104e8baf3a7298f7aa45"
+  },
+  "historicalSpan": {
+    "role": "callee",
+    "beginUtf8": "7245",
+    "endUtf8": "7264",
+    "beginUtf16": "7225",
+    "endUtf16": "7244",
+    "sliceBase64url": "X25vZGVfY29tbXVuaXR5X21hcA",
+    "sliceSha256": "sha256:099f029e61ab4b05a68ea4353464eba521628bff99e350d7f0701d72a686d83f"
+  },
+  "labels": {
+    "schema": "graphlm_fixture_labels_v1",
+    "question": "What value does the default backend of dispatch return?",
+    "releases": {
+      "A": {
+        "answer": "🔑é",
+        "datatype": "xsd:string",
+        "paths": [
+          [
+            "sha256:3ee19ccb689db225000c2a45ab079c9a4b9651622e045f5190446efb45caae5a",
+            "sha256:079cc3cb533a885d5a3d505bf2662a95abb36e6fd4a2fb895b9ada7dbc4f8d00"
+          ],
+          [
+            "sha256:dddc5e57630702b9ab1950be77d2588c7b00a730d799539bc44ae8bc1ae3c3df",
+            "sha256:079cc3cb533a885d5a3d505bf2662a95abb36e6fd4a2fb895b9ada7dbc4f8d00"
+          ]
+        ],
+        "evidence": [
+          {
+            "assertion_id": "sha256:079cc3cb533a885d5a3d505bf2662a95abb36e6fd4a2fb895b9ada7dbc4f8d00",
+            "evidence_id": "sha256:37eecde6eb6620a6c55df5256061f85d9be49873ca3252221be8e97d968a2b95",
+            "ordinal": 0
+          },
+          {
+            "assertion_id": "sha256:3ee19ccb689db225000c2a45ab079c9a4b9651622e045f5190446efb45caae5a",
+            "evidence_id": "sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b",
+            "ordinal": 0
+          },
+          {
+            "assertion_id": "sha256:dddc5e57630702b9ab1950be77d2588c7b00a730d799539bc44ae8bc1ae3c3df",
+            "evidence_id": "sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75",
+            "ordinal": 0
+          }
+        ]
+      },
+      "B": {
+        "answer": "1",
+        "datatype": "xsd:integer",
+        "paths": [
+          [
+            "sha256:2341aae2b6dc744b3715e5c79db369a5c490444105d6ac3fdd9256e0a0a63759",
+            "sha256:8d74161ede032feca6efbc9de175d66be3fb078e33886794545f6ecb544e805a"
+          ],
+          [
+            "sha256:3366033fb704e4a4731f81b0ad3a4c24cc4e197c74848e8a9924b25e6c52ed1c",
+            "sha256:8d74161ede032feca6efbc9de175d66be3fb078e33886794545f6ecb544e805a"
+          ]
+        ],
+        "evidence": [
+          {
+            "assertion_id": "sha256:2341aae2b6dc744b3715e5c79db369a5c490444105d6ac3fdd9256e0a0a63759",
+            "evidence_id": "sha256:05aaf79e2421a278654431abadc34c9840394ee5f9a85a60c35644d18d5439c4",
+            "ordinal": 0
+          },
+          {
+            "assertion_id": "sha256:3366033fb704e4a4731f81b0ad3a4c24cc4e197c74848e8a9924b25e6c52ed1c",
+            "evidence_id": "sha256:e6fb77dd1d090c5ccea1114a84ea46e07a8c2b4f967dd881cf7eb5109709357c",
+            "ordinal": 0
+          },
+          {
+            "assertion_id": "sha256:8d74161ede032feca6efbc9de175d66be3fb078e33886794545f6ecb544e805a",
+            "evidence_id": "sha256:6fc0e34ab65833385debc75f65fe865ebb3b9ac91396d6cd0a59b7c8c900d28c",
+            "ordinal": 0
+          }
+        ]
+      }
+    }
+  },
+  "corrupt": {
+    "bad-digest": "shard digest",
+    "missing-shard": "ENOENT",
+    "required-feature": "Arrow required schema semantics differ"
+  },
+  "releases": {
+    "A": {
+      "manifest": {
+        "producer": "graphlm-local-fixture",
+        "release_label": "A",
+        "release_id": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+        "body": {
+          "schema": "engram_corpus_release_v1",
+          "scope_ref": "repo/demo",
+          "purpose_ref": "fixture-eval",
+          "cursor_by_authority": [
+            {
+              "authority": "fixture-publisher",
+              "cursor": "10"
+            }
+          ],
+          "profile_digest": "sha256:cddedf778f355e820b9f2f7776f9c9803c7b4a3ce4c5c03da33217c15be872a3",
+          "logical_state_digest": "sha256:db1be2aea28a925257fffbf4141c55b581ae439d22d0f13084fddc5abe2d1051",
+          "parent": null,
+          "required_features": [
+            "directed-assertion-occurrences",
+            "exact-utf8-rendition-spans",
+            "explicit-score-basis",
+            "split-and-fragment-lineage",
+            "typed-object-union"
+          ],
+          "ontology": {
+            "single_valued": [
+              "default_backend",
+              "backend_value"
+            ]
+          },
+          "source_plan": "sha256:b1af4839cf3a9012d30cb5c438e325a0de260de5f2c26e252e49c16fa67ed674",
+          "source_versions_manifest": "sha256:a3454330d470e8253a8dabfa4660affd5bbeb59a09f8d9db07e60f67aabc0444",
+          "producer_versions": "sha256:bf0050f6dd80aea11ddf64d765ce1043fbd054c2b809f71e205b89d6b2ccbba1",
+          "split_manifest": "sha256:e202b076c79dbbdbcd6ba73a8da974bc7210ba19a8dee53fdd4128d60a5c07a4",
+          "policies": "sha256:ed923eb1b2c14b557def91fc210960f61d7e5e5fb82889b74fd5996122fc451d",
+          "lifecycle": "sha256:0f2203d285736f81bbca4fd702ff6c01779129ee06ed940cc29888f283a6bfaa",
+          "file_catalog": "sha256:9a67a01695dcb3a4d3287c856f0a11ddcdd6f7ee7d396a3942993f4721d12aa1"
+        },
+        "source_plan": {
+          "scope_ref": "repo/demo",
+          "purpose_ref": "fixture-eval",
+          "permitted_use": "synthetic-conformance",
+          "family_id": "demo",
+          "split": "test",
+          "cutoff_ref": "fixture-cutoff-v1",
+          "grouping": "fixture-family-and-dedup-v1",
+          "exclusions": [],
+          "inputs": [
+            {
+              "source_ref": "repo/demo/src/bindings.ts",
+              "uri": "fixture://repo/demo/src/bindings.ts",
+              "tree": "fixture-tree-A",
+              "blob": "fixture-blob:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
+              "raw_sha256": "sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
+              "dedup_clusters": [
+                "demo-semantic"
+              ]
+            },
+            {
+              "source_ref": "repo/demo/src/dispatch.ts",
+              "uri": "fixture://repo/demo/src/dispatch.ts",
+              "tree": "fixture-tree-A",
+              "blob": "fixture-blob:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+              "raw_sha256": "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+              "dedup_clusters": [
+                "demo-code"
+              ]
+            }
+          ]
+        },
+        "source_versions": [
+          {
+            "source_ref": "repo/demo/src/bindings.ts",
+            "source_version": "fixture-revision-A",
+            "tree": "fixture-tree-A",
+            "blob": "fixture-blob:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e"
+          },
+          {
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "source_version": "fixture-revision-A",
+            "tree": "fixture-tree-A",
+            "blob": "fixture-blob:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4"
+          }
+        ],
+        "producer_versions": {
+          "producer": "graphlm-local-fixture",
+          "derivation": "graphlm-fragments-v1",
+          "writer": "fixture-release-v1",
+          "arrow": "21.2.0"
+        },
+        "split_manifest": {
+          "grouping": "fixture-family-and-dedup-v1",
+          "family_id": "demo",
+          "split": "test",
+          "cutoff_ref": "fixture-cutoff-v1",
+          "members": [
+            "repo/demo/src/bindings.ts",
+            "repo/demo/src/dispatch.ts"
+          ]
+        },
+        "policies": {
+          "permitted_use": "synthetic-conformance",
+          "purpose_ref": "fixture-eval",
+          "byte_view": "synthetic-fixture"
+        },
+        "lifecycle": {
+          "withdrawn_assertion_ids": []
+        },
+        "files": [
+          {
+            "role": "sources",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "sources/shard-0.arrow",
+            "sha256": "sha256:3013a5c46209fe52092b736744165bebe21323a87d039f80c3d16699d0aa56ee",
+            "bytes": "2810",
+            "rows": "1"
+          },
+          {
+            "role": "sources",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "sources/shard-1.arrow",
+            "sha256": "sha256:ed87da5f22d6ed1a65f6af98fdc872dd015948156a1ea7ce7a7218b3a8eeac9d",
+            "bytes": "2802",
+            "rows": "1"
+          },
+          {
+            "role": "renditions",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "renditions/shard-0.arrow",
+            "sha256": "sha256:f1bb6c0eab5f864f53936a28d0b31332f4a1a127fac9d74551a7d8c571fe776c",
+            "bytes": "1962",
+            "rows": "1"
+          },
+          {
+            "role": "renditions",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "renditions/shard-1.arrow",
+            "sha256": "sha256:2d63ed982b51cb3b2e2f412025b8b86255fc5fcf51428a12187e007289d159bc",
+            "bytes": "1930",
+            "rows": "1"
+          },
+          {
+            "role": "entities",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "entities/shard-0.arrow",
+            "sha256": "sha256:b5d2de1874b5d89961fe73c6aeb9272080981bafc1f9e4596696901244c2e716",
+            "bytes": "1066",
+            "rows": "1"
+          },
+          {
+            "role": "entities",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "entities/shard-1.arrow",
+            "sha256": "sha256:0decb76075e4d06bb293e3def4aef644958b68fdbf5a920bf41d78d4ffe062f5",
+            "bytes": "1066",
+            "rows": "1"
+          },
+          {
+            "role": "entity_mappings",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "entity_mappings/shard-0.arrow",
+            "sha256": "sha256:1233adac37d7655ca6d76ec4f80164996dd724339ac6af04deae182f8b3cf217",
+            "bytes": "2090",
+            "rows": "2"
+          },
+          {
+            "role": "entity_mappings",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "entity_mappings/shard-1.arrow",
+            "sha256": "sha256:b6e162d74342e83bb7bc0e3e49457d6e0a1ded1c0cc2b63f0376037ef085b3b6",
+            "bytes": "1842",
+            "rows": "1"
+          },
+          {
+            "role": "mentions",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "mentions/shard-0.arrow",
+            "sha256": "sha256:f0dbc306b699100f4813862e73e672211072d401762c55607fcc2b644d76eadc",
+            "bytes": "1706",
+            "rows": "1"
+          },
+          {
+            "role": "mentions",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "mentions/shard-1.arrow",
+            "sha256": "sha256:df7c551726b2188755b8c4045a9fc4de8961bd0ce86f6825c52af1deac99773e",
+            "bytes": "1666",
+            "rows": "1"
+          },
+          {
+            "role": "assertions",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "assertions/shard-0.arrow",
+            "sha256": "sha256:4b943a5d3bddcecbe8b3b7cb3e4e26a2875ad05f7d48de493cf486784b3f1f39",
+            "bytes": "6538",
+            "rows": "2"
+          },
+          {
+            "role": "assertions",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "assertions/shard-1.arrow",
+            "sha256": "sha256:253fe82c1f0831520b8f4da991fdf4d1c2e794c2f79f41bd367c3c15af50e1a6",
+            "bytes": "6378",
+            "rows": "2"
+          },
+          {
+            "role": "evidence",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "evidence/shard-0.arrow",
+            "sha256": "sha256:9cf338e224c7bd7a6b63fd77effbca282c5c6f23369e4caa7cc23b1c75ce1e7b",
+            "bytes": "3666",
+            "rows": "3"
+          },
+          {
+            "role": "evidence",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "evidence/shard-1.arrow",
+            "sha256": "sha256:2acfcd92bdd0559e5c577ed7d2ba35487b54bf5f5df6a45fe5e70105d7ad447a",
+            "bytes": "3234",
+            "rows": "2"
+          },
+          {
+            "role": "assertion_evidence",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "assertion_evidence/shard-0.arrow",
+            "sha256": "sha256:7159bf321c8c409614b57e1d8074bcbc27cfeabf229067d88b4cffc6960de19d",
+            "bytes": "1394",
+            "rows": "3"
+          },
+          {
+            "role": "assertion_evidence",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "assertion_evidence/shard-1.arrow",
+            "sha256": "sha256:4ea196edc96ce724e7113738ba63f6d3a75f07ac389dba50073942ac824eb0d7",
+            "bytes": "1322",
+            "rows": "2"
+          },
+          {
+            "role": "hyperedges",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "hyperedges/shard-0.arrow",
+            "sha256": "sha256:56337e7ae730a65c652ec5435f1da1cdb89ad65061b88c489d7a37fdebd6dbf5",
+            "bytes": "1578",
+            "rows": "1"
+          },
+          {
+            "role": "hyperedges",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "hyperedges/shard-1.arrow",
+            "sha256": "sha256:810b5d2776fd22e0cf51f92278da8fba5a70eec221764906d82affe03a25657c",
+            "bytes": "1586",
+            "rows": "1"
+          },
+          {
+            "role": "hyperedge_members",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "hyperedge_members/shard-0.arrow",
+            "sha256": "sha256:f8f468d0d89f453939660adc31489a9c701707dab12186981ce46e4dd9c5fa6f",
+            "bytes": "1754",
+            "rows": "2"
+          },
+          {
+            "role": "hyperedge_members",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "hyperedge_members/shard-1.arrow",
+            "sha256": "sha256:e728ca00f1b867b18cbf2d2a138c38732d7d9cfcec9ad648b0e26ee4c84d8c39",
+            "bytes": "1762",
+            "rows": "2"
+          },
+          {
+            "role": "fragments",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "fragments/shard-0.arrow",
+            "sha256": "sha256:1d492e156e1f135a37882e1fbc29991268c9928250bcc0fd3cd4a57cb1bfa123",
+            "bytes": "2794",
+            "rows": "1"
+          },
+          {
+            "role": "fragments",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "fragments/shard-1.arrow",
+            "sha256": "sha256:abb2d9727763a97c5bb19d58f368e75d14e48a158ee71cae218979a734bab52e",
+            "bytes": "2794",
+            "rows": "1"
+          },
+          {
+            "role": "coverage",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "coverage/shard-0.arrow",
+            "sha256": "sha256:c858e6322a28905a264b26718af6963eb96af6d7d90518c527fef82d52b25136",
+            "bytes": "1986",
+            "rows": "1"
+          },
+          {
+            "role": "coverage",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "coverage/shard-1.arrow",
+            "sha256": "sha256:0073b9bf9e40aad10113523996a088ef56a314693e358179055a5393bd473d03",
+            "bytes": "1986",
+            "rows": "1"
+          }
+        ]
+      },
+      "rows": {
+        "sources": [
+          {
+            "source_ref": "repo/demo/src/bindings.ts",
+            "uri": "fixture://repo/demo/src/bindings.ts",
+            "source_version": "fixture-revision-A",
+            "tree": "fixture-tree-A",
+            "blob": "fixture-blob:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
+            "raw_sha256": "sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
+            "permitted_use": "synthetic-conformance",
+            "family_id": "demo",
+            "dedup_clusters": [
+              "demo-semantic"
+            ],
+            "split": "test",
+            "cutoff_ref": "fixture-cutoff-v1",
+            "derived_from": [],
+            "exclusion_refs": []
+          },
+          {
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "uri": "fixture://repo/demo/src/dispatch.ts",
+            "source_version": "fixture-revision-A",
+            "tree": "fixture-tree-A",
+            "blob": "fixture-blob:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+            "raw_sha256": "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+            "permitted_use": "synthetic-conformance",
+            "family_id": "demo",
+            "dedup_clusters": [
+              "demo-code"
+            ],
+            "split": "test",
+            "cutoff_ref": "fixture-cutoff-v1",
+            "derived_from": [],
+            "exclusion_refs": []
+          }
+        ],
+        "renditions": [
+          {
+            "rendition_id": "sha256:8edc2fab692faf921784c32cebd234fc15594749d240cbd3ade89dae17c08d42",
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "text_sha256": "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+            "conversion": null,
+            "byte_length": "99",
+            "bytes": "77u_Ly8g8J-UrSBlzIENCmV4cG9ydCBjb25zdCBkaXNwYXRjaCA9ICgpID0-IEJsdWUoQmx1ZSgpKTsNCmV4cG9ydCBjb25zdCBCbHVlID0gKCkgPT4gIvCflJFlzIEiOw0K"
+          },
+          {
+            "rendition_id": "sha256:cd2e960af3405b65f37a47ce648f493c3c8631a5066d2f160f2537c28258e222",
+            "source_ref": "repo/demo/src/bindings.ts",
+            "text_sha256": "sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
+            "conversion": null,
+            "byte_length": "65",
+            "bytes": "ZXhwb3J0IGNvbnN0IGJpbmRpbmdzID0geyBkaXNwYXRjaDogIkJsdWUiLCBCbHVlOiAiZGlzcGF0Y2giIH07DQo"
+          }
+        ],
+        "entities": [
+          {
+            "scope_ref": "repo/demo",
+            "entity_id": "Blue",
+            "display_name": "Blue"
+          },
+          {
+            "scope_ref": "repo/demo",
+            "entity_id": "dispatch",
+            "display_name": "dispatch"
+          }
+        ],
+        "entity_mappings": [
+          {
+            "mapping_id": "alias-redirect",
+            "scope_ref": "repo/demo",
+            "producer_entity_id": "semantic:old-dispatch",
+            "kind": "redirect",
+            "canonical_id": "dispatch",
+            "surface": "dispatch",
+            "mapping_version": "fixture-v1",
+            "fragment_id": "sha256:190f6328cf1b9762c88086d97a2aa281af884f8cfe0244298ed16472fe99aa00"
+          },
+          {
+            "mapping_id": "ast-alias",
+            "scope_ref": "repo/demo",
+            "producer_entity_id": "ast:Blue",
+            "kind": "alias",
+            "canonical_id": "Blue",
+            "surface": "Blue",
+            "mapping_version": "fixture-v1",
+            "fragment_id": "sha256:cb74f7d118226593e63e0cd0cf0ddf5ff58c73d4997e7cf63aa71de000dafa9a"
+          },
+          {
+            "mapping_id": "semantic-unlinked",
+            "scope_ref": "repo/demo",
+            "producer_entity_id": "semantic:unresolved-dispatch",
+            "kind": "unlinked",
+            "canonical_id": null,
+            "surface": "dispatch",
+            "mapping_version": "fixture-v1",
+            "fragment_id": "sha256:190f6328cf1b9762c88086d97a2aa281af884f8cfe0244298ed16472fe99aa00"
+          }
+        ],
+        "mentions": [
+          {
+            "mention_id": "ambiguous-binding",
+            "scope_ref": "repo/demo",
+            "evidence_id": "sha256:a5138b327be248ab46344fdc6265f39efa1a64fbd2464fa8b7209e44ce879d03",
+            "candidate_ids": [
+              "Blue",
+              "dispatch"
+            ],
+            "status": "ambiguous",
+            "fragment_id": "sha256:190f6328cf1b9762c88086d97a2aa281af884f8cfe0244298ed16472fe99aa00"
+          },
+          {
+            "mention_id": "callee",
+            "scope_ref": "repo/demo",
+            "evidence_id": "sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b",
+            "candidate_ids": [
+              "Blue"
+            ],
+            "status": "resolved",
+            "fragment_id": "sha256:cb74f7d118226593e63e0cd0cf0ddf5ff58c73d4997e7cf63aa71de000dafa9a"
+          }
+        ],
+        "assertions": [
+          {
+            "assertion_id": "sha256:079cc3cb533a885d5a3d505bf2662a95abb36e6fd4a2fb895b9ada7dbc4f8d00",
+            "fact_key": "sha256:9f768a7f72aa5cd38d9ddbba7a674820b0145930fd9eb5a0c99e5fa590dd6928",
+            "slot_key": "sha256:f47fd9f1ba3cf39d719d2babbba8e7f2ee00a5a2e93be80e7b81ad4d0d8fbad6",
+            "scope_ref": "repo/demo",
+            "subject_id": "Blue",
+            "predicate": "backend_value",
+            "direction": "forward",
+            "object_kind": "literal",
+            "object_entity_id": null,
+            "literal_bytes": "8J-UkWXMgQ",
+            "literal_datatype": "xsd:string",
+            "literal_unit": null,
+            "literal_language": null,
+            "qualifiers": [],
+            "edge_key": null,
+            "origin_refs": [
+              {
+                "id": "return-literal",
+                "kind": "fixture-relation",
+                "tree": "fixture-tree-A"
+              }
+            ],
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "evidence_version": "sha256:37eecde6eb6620a6c55df5256061f85d9be49873ca3252221be8e97d968a2b95",
+            "occurrence": "return-literal",
+            "fragment_id": "sha256:cb74f7d118226593e63e0cd0cf0ddf5ff58c73d4997e7cf63aa71de000dafa9a",
+            "validity_kind": "source_revision",
+            "source_version": "fixture-revision-A",
+            "valid_from_ms": null,
+            "valid_to_ms": null,
+            "basis_label": "EXTRACTED",
+            "raw_score": 0.8,
+            "score_origin": "producer",
+            "calibration": "none",
+            "review_status": "synthetic-fixture"
+          },
+          {
+            "assertion_id": "sha256:3ee19ccb689db225000c2a45ab079c9a4b9651622e045f5190446efb45caae5a",
+            "fact_key": "sha256:209fec83bf0d19bba2d9f62438bbdee32c665bbe34999b7abb7ba1eeb9a66afc",
+            "slot_key": "sha256:de607ae482556eccfeeecafc94f96eb540a57d107a01450ab64ef9fa8caec624",
+            "scope_ref": "repo/demo",
+            "subject_id": "dispatch",
+            "predicate": "default_backend",
+            "direction": "forward",
+            "object_kind": "entity",
+            "object_entity_id": "Blue",
+            "literal_bytes": null,
+            "literal_datatype": null,
+            "literal_unit": null,
+            "literal_language": null,
+            "qualifiers": [],
+            "edge_key": "[\"dispatch\",\"Blue\",\"default_backend\"]",
+            "origin_refs": [
+              {
+                "id": "primary-call",
+                "kind": "fixture-relation",
+                "tree": "fixture-tree-A"
+              }
+            ],
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "evidence_version": "sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b",
+            "occurrence": "primary-call",
+            "fragment_id": "sha256:cb74f7d118226593e63e0cd0cf0ddf5ff58c73d4997e7cf63aa71de000dafa9a",
+            "validity_kind": "source_revision",
+            "source_version": "fixture-revision-A",
+            "valid_from_ms": null,
+            "valid_to_ms": null,
+            "basis_label": "EXTRACTED",
+            "raw_score": 0,
+            "score_origin": "producer",
+            "calibration": "none",
+            "review_status": "synthetic-fixture"
+          },
+          {
+            "assertion_id": "sha256:dddc5e57630702b9ab1950be77d2588c7b00a730d799539bc44ae8bc1ae3c3df",
+            "fact_key": "sha256:209fec83bf0d19bba2d9f62438bbdee32c665bbe34999b7abb7ba1eeb9a66afc",
+            "slot_key": "sha256:de607ae482556eccfeeecafc94f96eb540a57d107a01450ab64ef9fa8caec624",
+            "scope_ref": "repo/demo",
+            "subject_id": "dispatch",
+            "predicate": "default_backend",
+            "direction": "forward",
+            "object_kind": "entity",
+            "object_entity_id": "Blue",
+            "literal_bytes": null,
+            "literal_datatype": null,
+            "literal_unit": null,
+            "literal_language": null,
+            "qualifiers": [],
+            "edge_key": "[\"dispatch\",\"Blue\",\"default_backend\"]",
+            "origin_refs": [
+              {
+                "id": "semantic-binding",
+                "kind": "fixture-relation",
+                "tree": "fixture-tree-A"
+              }
+            ],
+            "source_ref": "repo/demo/src/bindings.ts",
+            "evidence_version": "sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75",
+            "occurrence": "semantic-binding",
+            "fragment_id": "sha256:190f6328cf1b9762c88086d97a2aa281af884f8cfe0244298ed16472fe99aa00",
+            "validity_kind": "source_revision",
+            "source_version": "fixture-revision-A",
+            "valid_from_ms": null,
+            "valid_to_ms": null,
+            "basis_label": "EXTRACTED",
+            "raw_score": null,
+            "score_origin": "unknown",
+            "calibration": "none",
+            "review_status": "synthetic-fixture"
+          },
+          {
+            "assertion_id": "sha256:e620127f69ac65bae4a559515a0eae54df6e83696c2dd3a2c20a591171b8e0f9",
+            "fact_key": "sha256:2bd0640a99158f7d6b0533350035b9eee042cbebaa7ee9b588a838c7243eea68",
+            "slot_key": "sha256:6e17059094a1b07a2fd8fe65ce8bb35c8f5a48833018e82957749854270aaea8",
+            "scope_ref": "repo/demo",
+            "subject_id": "Blue",
+            "predicate": "default_backend",
+            "direction": "forward",
+            "object_kind": "entity",
+            "object_entity_id": "dispatch",
+            "literal_bytes": null,
+            "literal_datatype": null,
+            "literal_unit": null,
+            "literal_language": null,
+            "qualifiers": [],
+            "edge_key": "[\"Blue\",\"dispatch\",\"default_backend\"]",
+            "origin_refs": [
+              {
+                "id": "reverse-binding",
+                "kind": "fixture-relation",
+                "tree": "fixture-tree-A"
+              }
+            ],
+            "source_ref": "repo/demo/src/bindings.ts",
+            "evidence_version": "sha256:bde5c8b1a348820a4b4dccabd71a6c6ea689e5ee00317136cb82e165fbbca285",
+            "occurrence": "reverse-binding",
+            "fragment_id": "sha256:190f6328cf1b9762c88086d97a2aa281af884f8cfe0244298ed16472fe99aa00",
+            "validity_kind": "source_revision",
+            "source_version": "fixture-revision-A",
+            "valid_from_ms": null,
+            "valid_to_ms": null,
+            "basis_label": "AMBIGUOUS",
+            "raw_score": 0.25,
+            "score_origin": "aggregate",
+            "calibration": "none",
+            "review_status": "synthetic-fixture"
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "sha256:37eecde6eb6620a6c55df5256061f85d9be49873ca3252221be8e97d968a2b95",
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "rendition_id": "sha256:8edc2fab692faf921784c32cebd234fc15594749d240cbd3ade89dae17c08d42",
+            "source_sha256": "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+            "text_sha256": "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+            "role": "quote",
+            "start": "88",
+            "end": "95",
+            "slice_sha256": "sha256:71aa3faddd4a5dd1471b706b2d255c680f92aba4c7c3104e8baf3a7298f7aa45",
+            "locator": null,
+            "citation": "🔑é",
+            "grounding_score": null
+          },
+          {
+            "evidence_id": "sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b",
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "rendition_id": "sha256:8edc2fab692faf921784c32cebd234fc15594749d240cbd3ade89dae17c08d42",
+            "source_sha256": "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+            "text_sha256": "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+            "role": "callee",
+            "start": "46",
+            "end": "50",
+            "slice_sha256": "sha256:ec7d56a01607001e6401366417c5e2eb00ffa0df17ca1a9a831e0b32c8f11bf7",
+            "locator": null,
+            "citation": "Blue",
+            "grounding_score": 0.9
+          },
+          {
+            "evidence_id": "sha256:a5138b327be248ab46344fdc6265f39efa1a64fbd2464fa8b7209e44ce879d03",
+            "source_ref": "repo/demo/src/bindings.ts",
+            "rendition_id": "sha256:cd2e960af3405b65f37a47ce648f493c3c8631a5066d2f160f2537c28258e222",
+            "source_sha256": "sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
+            "text_sha256": "sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
+            "role": "mention",
+            "start": null,
+            "end": null,
+            "slice_sha256": null,
+            "locator": {
+              "line": 1
+            },
+            "citation": "dispatch",
+            "grounding_score": null
+          },
+          {
+            "evidence_id": "sha256:bde5c8b1a348820a4b4dccabd71a6c6ea689e5ee00317136cb82e165fbbca285",
+            "source_ref": "repo/demo/src/bindings.ts",
+            "rendition_id": "sha256:cd2e960af3405b65f37a47ce648f493c3c8631a5066d2f160f2537c28258e222",
+            "source_sha256": "sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
+            "text_sha256": "sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
+            "role": "quote",
+            "start": "51",
+            "end": "59",
+            "slice_sha256": "sha256:db8d1b6d64e4ec90ceb335fc4344e75799fdc20cd236d27cc85ed4783a33d3fa",
+            "locator": null,
+            "citation": "dispatch",
+            "grounding_score": null
+          },
+          {
+            "evidence_id": "sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75",
+            "source_ref": "repo/demo/src/bindings.ts",
+            "rendition_id": "sha256:cd2e960af3405b65f37a47ce648f493c3c8631a5066d2f160f2537c28258e222",
+            "source_sha256": "sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
+            "text_sha256": "sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
+            "role": "quote",
+            "start": "37",
+            "end": "41",
+            "slice_sha256": "sha256:ec7d56a01607001e6401366417c5e2eb00ffa0df17ca1a9a831e0b32c8f11bf7",
+            "locator": null,
+            "citation": "Blue",
+            "grounding_score": null
+          }
+        ],
+        "assertion_evidence": [
+          {
+            "assertion_id": "sha256:079cc3cb533a885d5a3d505bf2662a95abb36e6fd4a2fb895b9ada7dbc4f8d00",
+            "evidence_id": "sha256:37eecde6eb6620a6c55df5256061f85d9be49873ca3252221be8e97d968a2b95",
+            "ordinal": 0
+          },
+          {
+            "assertion_id": "sha256:3ee19ccb689db225000c2a45ab079c9a4b9651622e045f5190446efb45caae5a",
+            "evidence_id": "sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b",
+            "ordinal": 0
+          },
+          {
+            "assertion_id": "sha256:dddc5e57630702b9ab1950be77d2588c7b00a730d799539bc44ae8bc1ae3c3df",
+            "evidence_id": "sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75",
+            "ordinal": 0
+          },
+          {
+            "assertion_id": "sha256:e620127f69ac65bae4a559515a0eae54df6e83696c2dd3a2c20a591171b8e0f9",
+            "evidence_id": "sha256:bde5c8b1a348820a4b4dccabd71a6c6ea689e5ee00317136cb82e165fbbca285",
+            "ordinal": 0
+          },
+          {
+            "assertion_id": "sha256:e620127f69ac65bae4a559515a0eae54df6e83696c2dd3a2c20a591171b8e0f9",
+            "evidence_id": "sha256:dac04c4079b22164952cb973e561e0ba20d54e8916c0671be244ad3d2c3c2e75",
+            "ordinal": 1
+          }
+        ],
+        "hyperedges": [
+          {
+            "hyperedge_id": "ast-call",
+            "scope_ref": "repo/demo",
+            "producer_hyperedge_id": "ast:call",
+            "kind": "ast",
+            "membership_semantics": "ordered-with-roles",
+            "fragment_id": "sha256:cb74f7d118226593e63e0cd0cf0ddf5ff58c73d4997e7cf63aa71de000dafa9a"
+          },
+          {
+            "hyperedge_id": "semantic-binding",
+            "scope_ref": "repo/demo",
+            "producer_hyperedge_id": "semantic:binding",
+            "kind": "semantic",
+            "membership_semantics": "unordered",
+            "fragment_id": "sha256:190f6328cf1b9762c88086d97a2aa281af884f8cfe0244298ed16472fe99aa00"
+          }
+        ],
+        "hyperedge_members": [
+          {
+            "hyperedge_id": "ast-call",
+            "member_id": "Blue",
+            "role": "callee",
+            "ordinal": 1,
+            "evidence_id": "sha256:a434fa7d7beb2abc45d9c7c48565bae45b482490816448b4c7576fab69ab5d4b"
+          },
+          {
+            "hyperedge_id": "ast-call",
+            "member_id": "dispatch",
+            "role": "caller",
+            "ordinal": 0,
+            "evidence_id": null
+          },
+          {
+            "hyperedge_id": "semantic-binding",
+            "member_id": "Blue",
+            "role": null,
+            "ordinal": null,
+            "evidence_id": null
+          },
+          {
+            "hyperedge_id": "semantic-binding",
+            "member_id": "dispatch",
+            "role": null,
+            "ordinal": null,
+            "evidence_id": "sha256:a5138b327be248ab46344fdc6265f39efa1a64fbd2464fa8b7209e44ce879d03"
+          }
+        ],
+        "fragments": [
+          {
+            "fragment_id": "sha256:190f6328cf1b9762c88086d97a2aa281af884f8cfe0244298ed16472fe99aa00",
+            "producer": "graphlm-local-fixture",
+            "derivation_version": "graphlm-fragments-v1",
+            "source_ref": "repo/demo/src/bindings.ts",
+            "input_sha256": "sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
+            "profile_digest": "sha256:39cd615f8a8c08825c94a94193fbfb29c6ee02022d7e02f1394830c84c633fd6",
+            "grammar_digest": null,
+            "config_digest": "sha256:fe6ad201055fb17717c6aab3010e12ff90ddef58bdad0096374a9a57eb57d13c",
+            "prompt_digest": "sha256:a26f91d9aaa032911847444336775a872d65a907554df518d7f949623f69888c",
+            "review_basis": "synthetic-fixture",
+            "extension_payload": {
+              "mode": "semantic",
+              "version": 1
+            }
+          },
+          {
+            "fragment_id": "sha256:cb74f7d118226593e63e0cd0cf0ddf5ff58c73d4997e7cf63aa71de000dafa9a",
+            "producer": "graphlm-local-fixture",
+            "derivation_version": "graphlm-fragments-v1",
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "input_sha256": "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+            "profile_digest": "sha256:39cd615f8a8c08825c94a94193fbfb29c6ee02022d7e02f1394830c84c633fd6",
+            "grammar_digest": "sha256:95f1e5dec869ba7db83805aae49729e5149325d176f7c7286813dc3cdbce6e72",
+            "config_digest": "sha256:9524d62590e7514967a46f1c6a0467aa47a97d8a01a19d6fa286ef9741a42b6a",
+            "prompt_digest": null,
+            "review_basis": "synthetic-fixture",
+            "extension_payload": {
+              "mode": "ast",
+              "version": 1
+            }
+          }
+        ],
+        "coverage": [
+          {
+            "source_ref": "repo/demo/src/bindings.ts",
+            "fragment_id": "sha256:190f6328cf1b9762c88086d97a2aa281af884f8cfe0244298ed16472fe99aa00",
+            "scope_ref": "repo/demo",
+            "split_component": "demo",
+            "status": "included",
+            "exclusion_reason": null,
+            "assertion_count": 2,
+            "unresolved_count": 2
+          },
+          {
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "fragment_id": "sha256:cb74f7d118226593e63e0cd0cf0ddf5ff58c73d4997e7cf63aa71de000dafa9a",
+            "scope_ref": "repo/demo",
+            "split_component": "demo",
+            "status": "included",
+            "exclusion_reason": null,
+            "assertion_count": 2,
+            "unresolved_count": 0
+          }
+        ]
+      }
+    },
+    "B": {
+      "manifest": {
+        "producer": "graphlm-local-fixture",
+        "release_label": "B",
+        "release_id": "sha256:93e0b9c69999315756cc9261ca3a8aa35ca244ca397c3cac9de6fdb99840cdaf",
+        "body": {
+          "schema": "engram_corpus_release_v1",
+          "scope_ref": "repo/demo",
+          "purpose_ref": "fixture-eval",
+          "cursor_by_authority": [
+            {
+              "authority": "fixture-publisher",
+              "cursor": "11"
+            }
+          ],
+          "profile_digest": "sha256:cddedf778f355e820b9f2f7776f9c9803c7b4a3ce4c5c03da33217c15be872a3",
+          "logical_state_digest": "sha256:23e71be8d16e86efce0958432ae39e60a59e3b0bad0219d99507c46303c358a8",
+          "parent": "sha256:1655f4ca071afd15bcd3dfa4297516bcf64bbb78139c5b0ea4b72012abda190d",
+          "required_features": [
+            "directed-assertion-occurrences",
+            "exact-utf8-rendition-spans",
+            "explicit-score-basis",
+            "split-and-fragment-lineage",
+            "typed-object-union"
+          ],
+          "ontology": {
+            "single_valued": [
+              "default_backend",
+              "backend_value"
+            ]
+          },
+          "source_plan": "sha256:17f409e512ba6d87ca423cdc2ff60241c4af387f96ec4f99bb853ebe21392dd4",
+          "source_versions_manifest": "sha256:335d207724a42dab7e9d8601e2dd224aaefe5733a5203d6f74f7de0e5b05e4e0",
+          "producer_versions": "sha256:bf0050f6dd80aea11ddf64d765ce1043fbd054c2b809f71e205b89d6b2ccbba1",
+          "split_manifest": "sha256:e202b076c79dbbdbcd6ba73a8da974bc7210ba19a8dee53fdd4128d60a5c07a4",
+          "policies": "sha256:ed923eb1b2c14b557def91fc210960f61d7e5e5fb82889b74fd5996122fc451d",
+          "lifecycle": "sha256:b9681e16a87b81598288937e8d219ca2530c5cde20524738c85937945dc9dbf8",
+          "file_catalog": "sha256:04b7f28d3aea3769d00e135315663a007d42cba32a317d1f42da24f708d78373"
+        },
+        "source_plan": {
+          "scope_ref": "repo/demo",
+          "purpose_ref": "fixture-eval",
+          "permitted_use": "synthetic-conformance",
+          "family_id": "demo",
+          "split": "test",
+          "cutoff_ref": "fixture-cutoff-v1",
+          "grouping": "fixture-family-and-dedup-v1",
+          "exclusions": [],
+          "inputs": [
+            {
+              "source_ref": "repo/demo/src/bindings.ts",
+              "uri": "fixture://repo/demo/src/bindings.ts",
+              "tree": "fixture-tree-B",
+              "blob": "fixture-blob:b1c9110fedde02f677a03e482ef09b32275cc4f6a104c3811baf55f93bd8d91f",
+              "raw_sha256": "sha256:b1c9110fedde02f677a03e482ef09b32275cc4f6a104c3811baf55f93bd8d91f",
+              "dedup_clusters": [
+                "demo-semantic"
+              ]
+            },
+            {
+              "source_ref": "repo/demo/src/dispatch.ts",
+              "uri": "fixture://repo/demo/src/dispatch.ts",
+              "tree": "fixture-tree-B",
+              "blob": "fixture-blob:a5484dd90687387b2c9e2b6b926c9a84e2f2cf640aee7e6fac38a84c9a213466",
+              "raw_sha256": "sha256:a5484dd90687387b2c9e2b6b926c9a84e2f2cf640aee7e6fac38a84c9a213466",
+              "dedup_clusters": [
+                "demo-code"
+              ]
+            }
+          ]
+        },
+        "source_versions": [
+          {
+            "source_ref": "repo/demo/src/bindings.ts",
+            "source_version": "fixture-revision-B",
+            "tree": "fixture-tree-B",
+            "blob": "fixture-blob:b1c9110fedde02f677a03e482ef09b32275cc4f6a104c3811baf55f93bd8d91f"
+          },
+          {
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "source_version": "fixture-revision-B",
+            "tree": "fixture-tree-B",
+            "blob": "fixture-blob:a5484dd90687387b2c9e2b6b926c9a84e2f2cf640aee7e6fac38a84c9a213466"
+          }
+        ],
+        "producer_versions": {
+          "producer": "graphlm-local-fixture",
+          "derivation": "graphlm-fragments-v1",
+          "writer": "fixture-release-v1",
+          "arrow": "21.2.0"
+        },
+        "split_manifest": {
+          "grouping": "fixture-family-and-dedup-v1",
+          "family_id": "demo",
+          "split": "test",
+          "cutoff_ref": "fixture-cutoff-v1",
+          "members": [
+            "repo/demo/src/bindings.ts",
+            "repo/demo/src/dispatch.ts"
+          ]
+        },
+        "policies": {
+          "permitted_use": "synthetic-conformance",
+          "purpose_ref": "fixture-eval",
+          "byte_view": "synthetic-fixture"
+        },
+        "lifecycle": {
+          "withdrawn_assertion_ids": [
+            "sha256:3ee19ccb689db225000c2a45ab079c9a4b9651622e045f5190446efb45caae5a",
+            "sha256:dddc5e57630702b9ab1950be77d2588c7b00a730d799539bc44ae8bc1ae3c3df",
+            "sha256:079cc3cb533a885d5a3d505bf2662a95abb36e6fd4a2fb895b9ada7dbc4f8d00",
+            "sha256:e620127f69ac65bae4a559515a0eae54df6e83696c2dd3a2c20a591171b8e0f9"
+          ]
+        },
+        "files": [
+          {
+            "role": "sources",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "sources/shard-0.arrow",
+            "sha256": "sha256:f73bb1e83a657e283dae005da2c5a39ec8c4c4575c0b0ebe3472804c0b647308",
+            "bytes": "2810",
+            "rows": "1"
+          },
+          {
+            "role": "sources",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "sources/shard-1.arrow",
+            "sha256": "sha256:ee5ae2c833e736b72e86b4401e0999fc20fe329415551fdabb09eca4261fb6e1",
+            "bytes": "2802",
+            "rows": "1"
+          },
+          {
+            "role": "renditions",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "renditions/shard-0.arrow",
+            "sha256": "sha256:ebb336facde52d7491709ae4bbab98ddf0d2519c9c2ec4ad250c28010aa739a7",
+            "bytes": "1954",
+            "rows": "1"
+          },
+          {
+            "role": "renditions",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "renditions/shard-1.arrow",
+            "sha256": "sha256:9241dda6ab81c3637be69929b3ec54335b87fda5c57d013a9b96b0e27286ee2c",
+            "bytes": "1930",
+            "rows": "1"
+          },
+          {
+            "role": "entities",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "entities/shard-0.arrow",
+            "sha256": "sha256:c3f7525e13699b1ca4dc7c5ac0a1ad679cd4e0fa5fb93ccbfac55fecc7b5893a",
+            "bytes": "1066",
+            "rows": "1"
+          },
+          {
+            "role": "entities",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "entities/shard-1.arrow",
+            "sha256": "sha256:0decb76075e4d06bb293e3def4aef644958b68fdbf5a920bf41d78d4ffe062f5",
+            "bytes": "1066",
+            "rows": "1"
+          },
+          {
+            "role": "entity_mappings",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "entity_mappings/shard-0.arrow",
+            "sha256": "sha256:6e2e01a93466dc23cebc5336953cddd7bb43d796e3a988c6917295a481edb20d",
+            "bytes": "2090",
+            "rows": "2"
+          },
+          {
+            "role": "entity_mappings",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "entity_mappings/shard-1.arrow",
+            "sha256": "sha256:b320a2dfeb39d68b47d2afcb887e484c997a67505f7d3a12efc11229439067b1",
+            "bytes": "1850",
+            "rows": "1"
+          },
+          {
+            "role": "mentions",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "mentions/shard-0.arrow",
+            "sha256": "sha256:3a1f6de9638272e10cc4a119ea91d39372037defae3d440ddae39bb14bebd06f",
+            "bytes": "1706",
+            "rows": "1"
+          },
+          {
+            "role": "mentions",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "mentions/shard-1.arrow",
+            "sha256": "sha256:9055601808d607ca03fbfafca2ab16a3273d364cab464b2b2f2de57d5ccf7685",
+            "bytes": "1674",
+            "rows": "1"
+          },
+          {
+            "role": "assertions",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "assertions/shard-0.arrow",
+            "sha256": "sha256:015e0292b14a7885ec21a7b3b673a18cd25b2d0c01054617001602dce58e375d",
+            "bytes": "6434",
+            "rows": "2"
+          },
+          {
+            "role": "assertions",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "assertions/shard-1.arrow",
+            "sha256": "sha256:ecd4dd616d561aed20dbf7b0efc438a75b65eb7ca96c0ed8fb0702dc8910eef2",
+            "bytes": "6474",
+            "rows": "2"
+          },
+          {
+            "role": "evidence",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "evidence/shard-0.arrow",
+            "sha256": "sha256:21923d2178943d4a2cdd4cca5ab82c738bf43a9b9101fff4c86e4cbece6248ad",
+            "bytes": "3666",
+            "rows": "3"
+          },
+          {
+            "role": "evidence",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "evidence/shard-1.arrow",
+            "sha256": "sha256:201b09c188c9f1709c17e90a07cd499364c4fda8f6e04f4565543037162d64c3",
+            "bytes": "3234",
+            "rows": "2"
+          },
+          {
+            "role": "assertion_evidence",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "assertion_evidence/shard-0.arrow",
+            "sha256": "sha256:dfbba9ef2892a73fa81eb2f01f46e57702df850c497190a455274382653fe5bc",
+            "bytes": "1394",
+            "rows": "3"
+          },
+          {
+            "role": "assertion_evidence",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "assertion_evidence/shard-1.arrow",
+            "sha256": "sha256:7c3e282e51df72edc4c92f2c1cbd8c27e07a1bd2ff1ae4e9f24a7a8ed136f4f3",
+            "bytes": "1322",
+            "rows": "2"
+          },
+          {
+            "role": "hyperedges",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "hyperedges/shard-0.arrow",
+            "sha256": "sha256:a967450164531f149ed5249b35962b0c024cc7ed3b826892b8f1f657162efafe",
+            "bytes": "1578",
+            "rows": "1"
+          },
+          {
+            "role": "hyperedges",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "hyperedges/shard-1.arrow",
+            "sha256": "sha256:ce617e0e18c359267cef5aa90c953e2f57bfa234035bfef83f0999a257090f71",
+            "bytes": "1586",
+            "rows": "1"
+          },
+          {
+            "role": "hyperedge_members",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "hyperedge_members/shard-0.arrow",
+            "sha256": "sha256:d72b1954c3335cddf6c18a9bda07d0b9012e3213382031c92e430e5f97aa0ded",
+            "bytes": "1762",
+            "rows": "2"
+          },
+          {
+            "role": "hyperedge_members",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "hyperedge_members/shard-1.arrow",
+            "sha256": "sha256:4d7f2ee6b85e2da464c77cec52bb4f52b31a02f35bc84426ebb3cdbc523e7d36",
+            "bytes": "1762",
+            "rows": "2"
+          },
+          {
+            "role": "fragments",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "fragments/shard-0.arrow",
+            "sha256": "sha256:cfd707009823c910e7ed40982ce394f641c09d6cb161a409e29f3b9916201452",
+            "bytes": "2794",
+            "rows": "1"
+          },
+          {
+            "role": "fragments",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "fragments/shard-1.arrow",
+            "sha256": "sha256:fcb4f7fd0d27b66ead5f17d9110c436b97ce12159fa13a70aa46adb613c93809",
+            "bytes": "2794",
+            "rows": "1"
+          },
+          {
+            "role": "coverage",
+            "shard": 0,
+            "schema_version": 1,
+            "path": "coverage/shard-0.arrow",
+            "sha256": "sha256:6a753af2d5bb8a61a12fe4e9385e1f8c33aa8484359ed8b39b318e00fdb96849",
+            "bytes": "1986",
+            "rows": "1"
+          },
+          {
+            "role": "coverage",
+            "shard": 1,
+            "schema_version": 1,
+            "path": "coverage/shard-1.arrow",
+            "sha256": "sha256:2c41cdc9daf02cf20993ae915a167d80f6e2fbe55daa60eb37829b3b38ca72ed",
+            "bytes": "1986",
+            "rows": "1"
+          }
+        ]
+      },
+      "rows": {
+        "sources": [
+          {
+            "source_ref": "repo/demo/src/bindings.ts",
+            "uri": "fixture://repo/demo/src/bindings.ts",
+            "source_version": "fixture-revision-B",
+            "tree": "fixture-tree-B",
+            "blob": "fixture-blob:b1c9110fedde02f677a03e482ef09b32275cc4f6a104c3811baf55f93bd8d91f",
+            "raw_sha256": "sha256:b1c9110fedde02f677a03e482ef09b32275cc4f6a104c3811baf55f93bd8d91f",
+            "permitted_use": "synthetic-conformance",
+            "family_id": "demo",
+            "dedup_clusters": [
+              "demo-semantic"
+            ],
+            "split": "test",
+            "cutoff_ref": "fixture-cutoff-v1",
+            "derived_from": [],
+            "exclusion_refs": []
+          },
+          {
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "uri": "fixture://repo/demo/src/dispatch.ts",
+            "source_version": "fixture-revision-B",
+            "tree": "fixture-tree-B",
+            "blob": "fixture-blob:a5484dd90687387b2c9e2b6b926c9a84e2f2cf640aee7e6fac38a84c9a213466",
+            "raw_sha256": "sha256:a5484dd90687387b2c9e2b6b926c9a84e2f2cf640aee7e6fac38a84c9a213466",
+            "permitted_use": "synthetic-conformance",
+            "family_id": "demo",
+            "dedup_clusters": [
+              "demo-code"
+            ],
+            "split": "test",
+            "cutoff_ref": "fixture-cutoff-v1",
+            "derived_from": [],
+            "exclusion_refs": []
+          }
+        ],
+        "renditions": [
+          {
+            "rendition_id": "sha256:055b931ddffc6872997e5ebf7c8acc4ab33c99744ce6c86c9accb4f4add80c6b",
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "text_sha256": "sha256:a5484dd90687387b2c9e2b6b926c9a84e2f2cf640aee7e6fac38a84c9a213466",
+            "conversion": null,
+            "byte_length": "94",
+            "bytes": "77u_Ly8g8J-UrSBlzIENCmV4cG9ydCBjb25zdCBkaXNwYXRjaCA9ICgpID0-IEdyZWVuKEdyZWVuKCkpOw0KZXhwb3J0IGNvbnN0IEdyZWVuID0gKCkgPT4gMTsNCg"
+          },
+          {
+            "rendition_id": "sha256:af465255416931061edbea9589087160210988dfd06e8ecfe82710fd34f723c1",
+            "source_ref": "repo/demo/src/bindings.ts",
+            "text_sha256": "sha256:b1c9110fedde02f677a03e482ef09b32275cc4f6a104c3811baf55f93bd8d91f",
+            "conversion": null,
+            "byte_length": "67",
+            "bytes": "ZXhwb3J0IGNvbnN0IGJpbmRpbmdzID0geyBkaXNwYXRjaDogIkdyZWVuIiwgR3JlZW46ICJkaXNwYXRjaCIgfTsNCg"
+          }
+        ],
+        "entities": [
+          {
+            "scope_ref": "repo/demo",
+            "entity_id": "Green",
+            "display_name": "Green"
+          },
+          {
+            "scope_ref": "repo/demo",
+            "entity_id": "dispatch",
+            "display_name": "dispatch"
+          }
+        ],
+        "entity_mappings": [
+          {
+            "mapping_id": "alias-redirect",
+            "scope_ref": "repo/demo",
+            "producer_entity_id": "semantic:old-dispatch",
+            "kind": "redirect",
+            "canonical_id": "dispatch",
+            "surface": "dispatch",
+            "mapping_version": "fixture-v1",
+            "fragment_id": "sha256:b60a7c415e3039aa726fe395764f0a9eb0214fe332650dcac6c4078896fd2c31"
+          },
+          {
+            "mapping_id": "ast-alias",
+            "scope_ref": "repo/demo",
+            "producer_entity_id": "ast:Green",
+            "kind": "alias",
+            "canonical_id": "Green",
+            "surface": "Green",
+            "mapping_version": "fixture-v1",
+            "fragment_id": "sha256:b67096d8a63680302048c9b80473befd8bf014df0fcb4a7b440c5b32bdd7b6e5"
+          },
+          {
+            "mapping_id": "semantic-unlinked",
+            "scope_ref": "repo/demo",
+            "producer_entity_id": "semantic:unresolved-dispatch",
+            "kind": "unlinked",
+            "canonical_id": null,
+            "surface": "dispatch",
+            "mapping_version": "fixture-v1",
+            "fragment_id": "sha256:b60a7c415e3039aa726fe395764f0a9eb0214fe332650dcac6c4078896fd2c31"
+          }
+        ],
+        "mentions": [
+          {
+            "mention_id": "ambiguous-binding",
+            "scope_ref": "repo/demo",
+            "evidence_id": "sha256:91391acd51adb5d0e7c873f97a530820c818c64f7f1f6c47e2546ea4d571d7cd",
+            "candidate_ids": [
+              "Green",
+              "dispatch"
+            ],
+            "status": "ambiguous",
+            "fragment_id": "sha256:b60a7c415e3039aa726fe395764f0a9eb0214fe332650dcac6c4078896fd2c31"
+          },
+          {
+            "mention_id": "callee",
+            "scope_ref": "repo/demo",
+            "evidence_id": "sha256:05aaf79e2421a278654431abadc34c9840394ee5f9a85a60c35644d18d5439c4",
+            "candidate_ids": [
+              "Green"
+            ],
+            "status": "resolved",
+            "fragment_id": "sha256:b67096d8a63680302048c9b80473befd8bf014df0fcb4a7b440c5b32bdd7b6e5"
+          }
+        ],
+        "assertions": [
+          {
+            "assertion_id": "sha256:2341aae2b6dc744b3715e5c79db369a5c490444105d6ac3fdd9256e0a0a63759",
+            "fact_key": "sha256:7c567a47ea0bbd16338374debb4fd56c43a9d561bfd2e4a100576c0b8599f75a",
+            "slot_key": "sha256:de607ae482556eccfeeecafc94f96eb540a57d107a01450ab64ef9fa8caec624",
+            "scope_ref": "repo/demo",
+            "subject_id": "dispatch",
+            "predicate": "default_backend",
+            "direction": "forward",
+            "object_kind": "entity",
+            "object_entity_id": "Green",
+            "literal_bytes": null,
+            "literal_datatype": null,
+            "literal_unit": null,
+            "literal_language": null,
+            "qualifiers": [],
+            "edge_key": "[\"dispatch\",\"Green\",\"default_backend\"]",
+            "origin_refs": [
+              {
+                "id": "primary-call",
+                "kind": "fixture-relation",
+                "tree": "fixture-tree-B"
+              }
+            ],
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "evidence_version": "sha256:05aaf79e2421a278654431abadc34c9840394ee5f9a85a60c35644d18d5439c4",
+            "occurrence": "primary-call",
+            "fragment_id": "sha256:b67096d8a63680302048c9b80473befd8bf014df0fcb4a7b440c5b32bdd7b6e5",
+            "validity_kind": "source_revision",
+            "source_version": "fixture-revision-B",
+            "valid_from_ms": null,
+            "valid_to_ms": null,
+            "basis_label": "EXTRACTED",
+            "raw_score": 0,
+            "score_origin": "producer",
+            "calibration": "none",
+            "review_status": "synthetic-fixture"
+          },
+          {
+            "assertion_id": "sha256:28069a64f7a9e4ad4c016f28007c59d545785badd3232ce4f0197045c0e7d772",
+            "fact_key": "sha256:0d5a82d35e85418924f4c2ec2b08713b1c21953b4ef85fe9fd974e8e3cc8b5cf",
+            "slot_key": "sha256:0df06712c95198f08b8887cf4a9cd31bc6c9045dee83f8f61f74da0e81db00a7",
+            "scope_ref": "repo/demo",
+            "subject_id": "Green",
+            "predicate": "default_backend",
+            "direction": "forward",
+            "object_kind": "entity",
+            "object_entity_id": "dispatch",
+            "literal_bytes": null,
+            "literal_datatype": null,
+            "literal_unit": null,
+            "literal_language": null,
+            "qualifiers": [],
+            "edge_key": "[\"Green\",\"dispatch\",\"default_backend\"]",
+            "origin_refs": [
+              {
+                "id": "reverse-binding",
+                "kind": "fixture-relation",
+                "tree": "fixture-tree-B"
+              }
+            ],
+            "source_ref": "repo/demo/src/bindings.ts",
+            "evidence_version": "sha256:b1e72ac0939c966b15c32ce70fb44ed8dd59d371ca93bfe837eb615cb3e3549a",
+            "occurrence": "reverse-binding",
+            "fragment_id": "sha256:b60a7c415e3039aa726fe395764f0a9eb0214fe332650dcac6c4078896fd2c31",
+            "validity_kind": "source_revision",
+            "source_version": "fixture-revision-B",
+            "valid_from_ms": null,
+            "valid_to_ms": null,
+            "basis_label": "AMBIGUOUS",
+            "raw_score": 0.25,
+            "score_origin": "aggregate",
+            "calibration": "none",
+            "review_status": "synthetic-fixture"
+          },
+          {
+            "assertion_id": "sha256:3366033fb704e4a4731f81b0ad3a4c24cc4e197c74848e8a9924b25e6c52ed1c",
+            "fact_key": "sha256:7c567a47ea0bbd16338374debb4fd56c43a9d561bfd2e4a100576c0b8599f75a",
+            "slot_key": "sha256:de607ae482556eccfeeecafc94f96eb540a57d107a01450ab64ef9fa8caec624",
+            "scope_ref": "repo/demo",
+            "subject_id": "dispatch",
+            "predicate": "default_backend",
+            "direction": "forward",
+            "object_kind": "entity",
+            "object_entity_id": "Green",
+            "literal_bytes": null,
+            "literal_datatype": null,
+            "literal_unit": null,
+            "literal_language": null,
+            "qualifiers": [],
+            "edge_key": "[\"dispatch\",\"Green\",\"default_backend\"]",
+            "origin_refs": [
+              {
+                "id": "semantic-binding",
+                "kind": "fixture-relation",
+                "tree": "fixture-tree-B"
+              }
+            ],
+            "source_ref": "repo/demo/src/bindings.ts",
+            "evidence_version": "sha256:e6fb77dd1d090c5ccea1114a84ea46e07a8c2b4f967dd881cf7eb5109709357c",
+            "occurrence": "semantic-binding",
+            "fragment_id": "sha256:b60a7c415e3039aa726fe395764f0a9eb0214fe332650dcac6c4078896fd2c31",
+            "validity_kind": "source_revision",
+            "source_version": "fixture-revision-B",
+            "valid_from_ms": null,
+            "valid_to_ms": null,
+            "basis_label": "EXTRACTED",
+            "raw_score": null,
+            "score_origin": "unknown",
+            "calibration": "none",
+            "review_status": "synthetic-fixture"
+          },
+          {
+            "assertion_id": "sha256:8d74161ede032feca6efbc9de175d66be3fb078e33886794545f6ecb544e805a",
+            "fact_key": "sha256:a666e2ad8ec4b575d4456579d461ce080a36bc28e72883122bb2bbb7ff27f1c6",
+            "slot_key": "sha256:7e538ea243f346bc66d0cafdc556f5e204da9a81f4d3d45d55e9567c99132828",
+            "scope_ref": "repo/demo",
+            "subject_id": "Green",
+            "predicate": "backend_value",
+            "direction": "forward",
+            "object_kind": "literal",
+            "object_entity_id": null,
+            "literal_bytes": "MQ",
+            "literal_datatype": "xsd:integer",
+            "literal_unit": null,
+            "literal_language": null,
+            "qualifiers": [],
+            "edge_key": null,
+            "origin_refs": [
+              {
+                "id": "return-literal",
+                "kind": "fixture-relation",
+                "tree": "fixture-tree-B"
+              }
+            ],
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "evidence_version": "sha256:6fc0e34ab65833385debc75f65fe865ebb3b9ac91396d6cd0a59b7c8c900d28c",
+            "occurrence": "return-literal",
+            "fragment_id": "sha256:b67096d8a63680302048c9b80473befd8bf014df0fcb4a7b440c5b32bdd7b6e5",
+            "validity_kind": "source_revision",
+            "source_version": "fixture-revision-B",
+            "valid_from_ms": null,
+            "valid_to_ms": null,
+            "basis_label": "EXTRACTED",
+            "raw_score": 1,
+            "score_origin": "default",
+            "calibration": "none",
+            "review_status": "synthetic-fixture"
+          }
+        ],
+        "evidence": [
+          {
+            "evidence_id": "sha256:05aaf79e2421a278654431abadc34c9840394ee5f9a85a60c35644d18d5439c4",
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "rendition_id": "sha256:055b931ddffc6872997e5ebf7c8acc4ab33c99744ce6c86c9accb4f4add80c6b",
+            "source_sha256": "sha256:a5484dd90687387b2c9e2b6b926c9a84e2f2cf640aee7e6fac38a84c9a213466",
+            "text_sha256": "sha256:a5484dd90687387b2c9e2b6b926c9a84e2f2cf640aee7e6fac38a84c9a213466",
+            "role": "callee",
+            "start": "46",
+            "end": "51",
+            "slice_sha256": "sha256:d486dfbd5fb578340bccbdd0a662527eab38550648d5f44517e5ac71b8824703",
+            "locator": null,
+            "citation": "Green",
+            "grounding_score": null
+          },
+          {
+            "evidence_id": "sha256:6fc0e34ab65833385debc75f65fe865ebb3b9ac91396d6cd0a59b7c8c900d28c",
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "rendition_id": "sha256:055b931ddffc6872997e5ebf7c8acc4ab33c99744ce6c86c9accb4f4add80c6b",
+            "source_sha256": "sha256:a5484dd90687387b2c9e2b6b926c9a84e2f2cf640aee7e6fac38a84c9a213466",
+            "text_sha256": "sha256:a5484dd90687387b2c9e2b6b926c9a84e2f2cf640aee7e6fac38a84c9a213466",
+            "role": "quote",
+            "start": "90",
+            "end": "91",
+            "slice_sha256": "sha256:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+            "locator": null,
+            "citation": "1",
+            "grounding_score": null
+          },
+          {
+            "evidence_id": "sha256:91391acd51adb5d0e7c873f97a530820c818c64f7f1f6c47e2546ea4d571d7cd",
+            "source_ref": "repo/demo/src/bindings.ts",
+            "rendition_id": "sha256:af465255416931061edbea9589087160210988dfd06e8ecfe82710fd34f723c1",
+            "source_sha256": "sha256:b1c9110fedde02f677a03e482ef09b32275cc4f6a104c3811baf55f93bd8d91f",
+            "text_sha256": "sha256:b1c9110fedde02f677a03e482ef09b32275cc4f6a104c3811baf55f93bd8d91f",
+            "role": "mention",
+            "start": null,
+            "end": null,
+            "slice_sha256": null,
+            "locator": {
+              "line": 1
+            },
+            "citation": "dispatch",
+            "grounding_score": null
+          },
+          {
+            "evidence_id": "sha256:b1e72ac0939c966b15c32ce70fb44ed8dd59d371ca93bfe837eb615cb3e3549a",
+            "source_ref": "repo/demo/src/bindings.ts",
+            "rendition_id": "sha256:af465255416931061edbea9589087160210988dfd06e8ecfe82710fd34f723c1",
+            "source_sha256": "sha256:b1c9110fedde02f677a03e482ef09b32275cc4f6a104c3811baf55f93bd8d91f",
+            "text_sha256": "sha256:b1c9110fedde02f677a03e482ef09b32275cc4f6a104c3811baf55f93bd8d91f",
+            "role": "quote",
+            "start": "53",
+            "end": "61",
+            "slice_sha256": "sha256:db8d1b6d64e4ec90ceb335fc4344e75799fdc20cd236d27cc85ed4783a33d3fa",
+            "locator": null,
+            "citation": "dispatch",
+            "grounding_score": null
+          },
+          {
+            "evidence_id": "sha256:e6fb77dd1d090c5ccea1114a84ea46e07a8c2b4f967dd881cf7eb5109709357c",
+            "source_ref": "repo/demo/src/bindings.ts",
+            "rendition_id": "sha256:af465255416931061edbea9589087160210988dfd06e8ecfe82710fd34f723c1",
+            "source_sha256": "sha256:b1c9110fedde02f677a03e482ef09b32275cc4f6a104c3811baf55f93bd8d91f",
+            "text_sha256": "sha256:b1c9110fedde02f677a03e482ef09b32275cc4f6a104c3811baf55f93bd8d91f",
+            "role": "quote",
+            "start": "37",
+            "end": "42",
+            "slice_sha256": "sha256:d486dfbd5fb578340bccbdd0a662527eab38550648d5f44517e5ac71b8824703",
+            "locator": null,
+            "citation": "Green",
+            "grounding_score": null
+          }
+        ],
+        "assertion_evidence": [
+          {
+            "assertion_id": "sha256:2341aae2b6dc744b3715e5c79db369a5c490444105d6ac3fdd9256e0a0a63759",
+            "evidence_id": "sha256:05aaf79e2421a278654431abadc34c9840394ee5f9a85a60c35644d18d5439c4",
+            "ordinal": 0
+          },
+          {
+            "assertion_id": "sha256:28069a64f7a9e4ad4c016f28007c59d545785badd3232ce4f0197045c0e7d772",
+            "evidence_id": "sha256:b1e72ac0939c966b15c32ce70fb44ed8dd59d371ca93bfe837eb615cb3e3549a",
+            "ordinal": 0
+          },
+          {
+            "assertion_id": "sha256:28069a64f7a9e4ad4c016f28007c59d545785badd3232ce4f0197045c0e7d772",
+            "evidence_id": "sha256:e6fb77dd1d090c5ccea1114a84ea46e07a8c2b4f967dd881cf7eb5109709357c",
+            "ordinal": 1
+          },
+          {
+            "assertion_id": "sha256:3366033fb704e4a4731f81b0ad3a4c24cc4e197c74848e8a9924b25e6c52ed1c",
+            "evidence_id": "sha256:e6fb77dd1d090c5ccea1114a84ea46e07a8c2b4f967dd881cf7eb5109709357c",
+            "ordinal": 0
+          },
+          {
+            "assertion_id": "sha256:8d74161ede032feca6efbc9de175d66be3fb078e33886794545f6ecb544e805a",
+            "evidence_id": "sha256:6fc0e34ab65833385debc75f65fe865ebb3b9ac91396d6cd0a59b7c8c900d28c",
+            "ordinal": 0
+          }
+        ],
+        "hyperedges": [
+          {
+            "hyperedge_id": "ast-call",
+            "scope_ref": "repo/demo",
+            "producer_hyperedge_id": "ast:call",
+            "kind": "ast",
+            "membership_semantics": "ordered-with-roles",
+            "fragment_id": "sha256:b67096d8a63680302048c9b80473befd8bf014df0fcb4a7b440c5b32bdd7b6e5"
+          },
+          {
+            "hyperedge_id": "semantic-binding",
+            "scope_ref": "repo/demo",
+            "producer_hyperedge_id": "semantic:binding",
+            "kind": "semantic",
+            "membership_semantics": "unordered",
+            "fragment_id": "sha256:b60a7c415e3039aa726fe395764f0a9eb0214fe332650dcac6c4078896fd2c31"
+          }
+        ],
+        "hyperedge_members": [
+          {
+            "hyperedge_id": "ast-call",
+            "member_id": "Green",
+            "role": "callee",
+            "ordinal": 1,
+            "evidence_id": "sha256:05aaf79e2421a278654431abadc34c9840394ee5f9a85a60c35644d18d5439c4"
+          },
+          {
+            "hyperedge_id": "ast-call",
+            "member_id": "dispatch",
+            "role": "caller",
+            "ordinal": 0,
+            "evidence_id": null
+          },
+          {
+            "hyperedge_id": "semantic-binding",
+            "member_id": "Green",
+            "role": null,
+            "ordinal": null,
+            "evidence_id": null
+          },
+          {
+            "hyperedge_id": "semantic-binding",
+            "member_id": "dispatch",
+            "role": null,
+            "ordinal": null,
+            "evidence_id": "sha256:91391acd51adb5d0e7c873f97a530820c818c64f7f1f6c47e2546ea4d571d7cd"
+          }
+        ],
+        "fragments": [
+          {
+            "fragment_id": "sha256:b60a7c415e3039aa726fe395764f0a9eb0214fe332650dcac6c4078896fd2c31",
+            "producer": "graphlm-local-fixture",
+            "derivation_version": "graphlm-fragments-v1",
+            "source_ref": "repo/demo/src/bindings.ts",
+            "input_sha256": "sha256:b1c9110fedde02f677a03e482ef09b32275cc4f6a104c3811baf55f93bd8d91f",
+            "profile_digest": "sha256:39cd615f8a8c08825c94a94193fbfb29c6ee02022d7e02f1394830c84c633fd6",
+            "grammar_digest": null,
+            "config_digest": "sha256:fe6ad201055fb17717c6aab3010e12ff90ddef58bdad0096374a9a57eb57d13c",
+            "prompt_digest": "sha256:a26f91d9aaa032911847444336775a872d65a907554df518d7f949623f69888c",
+            "review_basis": "synthetic-fixture",
+            "extension_payload": {
+              "mode": "semantic",
+              "version": 1
+            }
+          },
+          {
+            "fragment_id": "sha256:b67096d8a63680302048c9b80473befd8bf014df0fcb4a7b440c5b32bdd7b6e5",
+            "producer": "graphlm-local-fixture",
+            "derivation_version": "graphlm-fragments-v1",
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "input_sha256": "sha256:a5484dd90687387b2c9e2b6b926c9a84e2f2cf640aee7e6fac38a84c9a213466",
+            "profile_digest": "sha256:39cd615f8a8c08825c94a94193fbfb29c6ee02022d7e02f1394830c84c633fd6",
+            "grammar_digest": "sha256:95f1e5dec869ba7db83805aae49729e5149325d176f7c7286813dc3cdbce6e72",
+            "config_digest": "sha256:9524d62590e7514967a46f1c6a0467aa47a97d8a01a19d6fa286ef9741a42b6a",
+            "prompt_digest": null,
+            "review_basis": "synthetic-fixture",
+            "extension_payload": {
+              "mode": "ast",
+              "version": 1
+            }
+          }
+        ],
+        "coverage": [
+          {
+            "source_ref": "repo/demo/src/bindings.ts",
+            "fragment_id": "sha256:b60a7c415e3039aa726fe395764f0a9eb0214fe332650dcac6c4078896fd2c31",
+            "scope_ref": "repo/demo",
+            "split_component": "demo",
+            "status": "included",
+            "exclusion_reason": null,
+            "assertion_count": 2,
+            "unresolved_count": 2
+          },
+          {
+            "source_ref": "repo/demo/src/dispatch.ts",
+            "fragment_id": "sha256:b67096d8a63680302048c9b80473befd8bf014df0fcb4a7b440c5b32bdd7b6e5",
+            "scope_ref": "repo/demo",
+            "split_component": "demo",
+            "status": "included",
+            "exclusion_reason": null,
+            "assertion_count": 2,
+            "unresolved_count": 0
+          }
+        ]
+      }
+    }
+  }
+}
