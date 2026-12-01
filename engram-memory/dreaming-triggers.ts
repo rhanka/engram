@@ -1391,3 +1391,103 @@ function pushWeeklyLikeRemote(opts: {
     }),
   );
 }
+
+function evaluateRemoteLateSync(opts: {
+  readonly rec: ReadDreamingRecord;
+  readonly policy: AdmittedSchedulePolicyV1;
+  readonly tenant: string;
+  readonly scopeDigest: Digest;
+  readonly triggers: readonly string[];
+  readonly scheduled: import("./dreaming-contracts.js").DreamingScheduledPassV1[];
+  readonly absorbed: import("./dreaming-contracts.js").DreamingAbsorbedWindowV1[];
+}): void {
+  if (!opts.triggers.includes("late-sync-amendment")) return;
+  const hasSlices = Object.hasOwn(opts.rec, "late_sync_slices");
+  const rawSlices = hasSlices ? opts.rec.late_sync_slices! : [];
+  if (rawSlices === null || typeof rawSlices === "undefined" || rawSlices === "unknown") {
+    refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.late_sync_slices", "slices invalid");
+  }
+  const slices = parseLateSlices(rawSlices, "trigger.late_sync_slices");
+  const byBase = new Map<string, typeof slices>();
+  for (const s of slices) {
+    const list = byBase.get(s.base) ?? [];
+    list.push(s);
+    byBase.set(s.base, list);
+  }
+  const grouped: {
+    readonly base: string;
+    readonly rev: number;
+    readonly from: string;
+    readonly through: string;
+    readonly admitted: number;
+    readonly count: number;
+    readonly closedMs: number;
+  }[] = [];
+  const absorbedRev: import("./dreaming-contracts.js").DreamingAbsorbedWindowV1[] = [];
+  for (const [base, list] of byBase) {
+    const maxPrev = Math.max(...list.map((s) => s.prev));
+    const rev = maxPrev + 1;
+    if (rev > opts.policy.max_late_sync_revisions_per_window) {
+      absorbedRev.push({
+        base_window_id: base,
+        reason: "revision_cap_exceeded",
+        previous_revision: maxPrev,
+        coalesced_slice_count: list.length,
+      });
+      continue;
+    }
+    const minPrior = list.map((s) => BigInt(s.prior)).reduce((a, b) => (a < b ? a : b)).toString();
+    const maxNext = list.map((s) => BigInt(s.next)).reduce((a, b) => (a > b ? a : b)).toString();
+    const admittedSum = list.reduce((a, s) => a + s.admitted, 0);
+    const closedMs = Math.max(...list.map((s) => s.closedMs));
+    grouped.push({
+      base,
+      rev,
+      from: minPrior,
+      through: maxNext,
+      admitted: admittedSum,
+      count: list.length,
+      closedMs,
+    });
+  }
+  grouped.sort((a, b) => b.closedMs - a.closedMs);
+  const cap = opts.policy.max_amended_windows_per_cycle;
+  const take = grouped.slice(0, cap);
+  const rest = grouped.slice(cap);
+  for (const g of rest) {
+    opts.absorbed.push({
+      base_window_id: g.base,
+      reason: "cycle_window_cap_exceeded",
+      previous_revision: g.rev - 1,
+      coalesced_slice_count: g.count,
+    });
+  }
+  for (const g of take) {
+    const canon = `${g.base}:rev${g.rev}`;
+    opts.scheduled.push(
+      Object.freeze({
+        plane: "external-host" as const,
+        trigger: "late-sync-amendment" as const,
+        priority: "backfill" as const,
+        canonical_window_id: canon,
+        coalesced_window_ids: Object.freeze([g.base]),
+        is_catchup: true,
+        from_journal_cursor: g.from,
+        through_journal_cursor: g.through,
+        idempotency_key: makePassKeyBody(
+          "external-host",
+          opts.tenant,
+          opts.scopeDigest,
+          "late-sync-amendment",
+          canon,
+          g.from,
+          g.through,
+          opts.policy.policy_digest,
+        ) as import("./dreaming-contracts.js").AdmittedPassIdempotencyKeyV1,
+        coalesced_slice_count: g.count,
+        total_admitted_records: g.admitted,
+      }),
+    );
+  }
+  for (const a of absorbedRev) opts.absorbed.push(a);
+}
