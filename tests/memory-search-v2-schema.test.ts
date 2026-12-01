@@ -63,7 +63,6 @@ const V1_TOOL_SCHEMA_PROFILE_SHA256 =
 const V1_PARAMETER_PROFILE_SHA256 =
   "c9edd6402957c92f96c7461f30f29b64801c6f17c224c4258984e6ee3beaca47";
 const DIGEST = `sha256:${"a".repeat(64)}`;
-
 describe("tests/memory-search-v2-schema.test.ts", () => {
   it("t1: with v2 off the v1 manifest and schema digests are byte-identical,"
     + " and session_context is INVALID_SCHEMA", () => {
@@ -513,7 +512,7 @@ function makeSingleReadProxy<T>(
   return { proxy: proxy as T, stats };
 }
 
-describe("tests/memory-search-v2-schema-robustness.test.ts", () => {
+describe("tests/memory-search-v2-schema.test.ts", () => {
   it("robustness: single-read proxies pass, hostile and revoked inputs never throw", () => {
     const input = {
       query: "retry policy and backoff",
@@ -526,7 +525,9 @@ describe("tests/memory-search-v2-schema-robustness.test.ts", () => {
     expect(validateSearchInputV2(proxy).ok).toBe(true);
     expect(stats.get("$")?.ownKeys).toBe(1);
     expect(stats.get("$.capability_policy")?.ownKeys).toBe(1);
-    expect((stats.get("$")?.gets ?? 0) + (stats.get("$.capability_policy")?.gets ?? 0)).toBe(7);
+    // The descriptor-based snapshot reads each value once without the `get`
+    // trap: own keys once per level, zero `get` hits.
+    expect((stats.get("$")?.gets ?? 0) + (stats.get("$.capability_policy")?.gets ?? 0)).toBe(0);
     const hostile = new Proxy({}, { ownKeys() { throw new Error("hostile"); } });
     expect(validateSearchInputV2(hostile).ok).toBe(false);
     const getterInput = {

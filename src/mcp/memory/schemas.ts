@@ -75,6 +75,7 @@ import {
   MEMORY_MCP_WIRE_PROFILE_ID_V2,
 } from './contracts.js';
 import {
+  DEFAULT_MAX_SELECTORS,
   isValidSessionContextSelectorId,
   MAX_SELECTOR_REF_BYTES,
   MAX_SELECTOR_TEXT_BYTES,
@@ -4087,18 +4088,46 @@ function snapshotWireInput(value: unknown): { readonly ok: true; readonly value:
     if (typeof node !== 'object') throw new Error('wire input is not JSON data');
     if (ancestors.has(node)) throw new Error('wire input is circular JSON');
     if (Array.isArray(node)) {
+      if (Object.getPrototypeOf(node) !== Array.prototype) throw new Error('wire input array must be dense JSON');
+      const len = node.length;
+      // One key read per node: Reflect.ownKeys trips the single-read trap once.
+      const ownKeys = Reflect.ownKeys(node);
+      if (ownKeys.length !== len + 1) {
+        throw new Error('wire input array must be dense JSON');
+      }
       ancestors.add(node);
       const items: unknown[] = [];
-      for (let i = 0; i < node.length; i++) items.push(walk(node[i]));
+      for (const key of ownKeys) {
+        if (typeof key !== 'string') throw new Error('wire input must not carry symbol keys');
+        if (key !== 'length') {
+          const desc = Object.getOwnPropertyDescriptor(node, key);
+          if (!desc || !desc.enumerable || !('value' in desc)) {
+            throw new Error('wire input must be plain JSON data');
+          }
+          items[Number(key)] = walk(desc.value);
+        }
+      }
       ancestors.delete(node);
       return items;
     }
     const proto = Object.getPrototypeOf(node);
     if (proto !== Object.prototype && proto !== null) throw new Error('wire input must be a plain object');
+    // One key read per node: Reflect.ownKeys trips the single-read trap once.
+    const ownKeys = Reflect.ownKeys(node);
     ancestors.add(node);
-    const record = node as Record<string, unknown>;
     const out: Record<string, unknown> = {};
-    for (const key of Object.keys(record)) out[key] = walk(record[key]);
+    for (const key of ownKeys) {
+      if (typeof key !== 'string') throw new Error('wire input must not carry symbol keys');
+      if (key === '__proto__') throw new Error('wire input must not carry __proto__');
+      const desc = Object.getOwnPropertyDescriptor(node, key);
+      if (!desc || !desc.enumerable || !('value' in desc)) throw new Error('wire input must be plain JSON data');
+      Object.defineProperty(out, key, {
+        value: walk(desc.value),
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    }
     ancestors.delete(node);
     return out;
   };
@@ -4160,6 +4189,59 @@ function validateHistoryTextField(value: unknown, path: string): SchemaValidatio
   }
   return null;
 }
+
+/**
+ * SJ-5a B2: selector `text` matches the journal gate exactly: NFC
+ * non-empty, 1..`MAX_SELECTOR_TEXT_BYTES` UTF-8 bytes (SJ 12, SJ:727).
+ */
+function validateSelectorTextField(value: unknown, path: string): SchemaValidationFailure | null {
+  if (typeof value !== 'string' || !isWellFormedUnicodeAndNfc(value) || value.length === 0) {
+    return fail(path, 'text must be a non-empty NFC well-formed string');
+  }
+  const bytes = utf8ByteLength(value);
+  if (bytes < 1 || bytes > MAX_SELECTOR_TEXT_BYTES) {
+    return fail(path, `text must be within 1..${MAX_SELECTOR_TEXT_BYTES} UTF-8 bytes`);
+  }
+  return null;
+}
+
+const MODEL_REF_RE = /^[^\s:\x00-\x1f\x7f][^:\x00-\x1f\x7f]*:[^\s:\x00-\x1f\x7f][^\x00-\x1f\x7f]*$/;
+
+/**
+ * SJ-5a N3: `author_model_ref` is a `provider:model` ref, enforced as on the
+ * journal side (`src/session-context/gate.ts` `isValidModelRef`).
+ */
+function validateModelRefField(value: unknown, path: string): SchemaValidationFailure | null {
+  if (
+    typeof value !== 'string' ||
+    value !== value.trim() ||
+    !isWellFormedUnicodeAndNfc(value) ||
+    utf8ByteLength(value) > 256 ||
+    !MODEL_REF_RE.test(value)
+  ) {
+    return fail(path, 'author_model_ref must be a provider:model ref');
+  }
+  return null;
+}
+
+/**
+ * SJ-5a N2: wire integers the gate compares numerically are safe integers
+ * and never -0, as the journal side requires (`gate.ts` `basedOnVersion`).
+ */
+function validateWireIntegerField(value: unknown, path: string, minimum: number): SchemaValidationFailure | null {
+  if (typeof value !== 'number' || Object.is(value, -0) || !Number.isSafeInteger(value) || value < minimum) {
+    return fail(path, `expected a safe integer >= ${minimum}`);
+  }
+  return null;
+}
+
+// SJ-5a N4: explicit ceilings for the new v2 arrays, sized from the v1/v2
+// constants and the gate default (`DEFAULT_MAX_SELECTORS`).
+const HISTORY_MATCHES_MAX_ITEMS = MEMORY_MCP_LIMITS.LIMIT_MAX;
+const WIRE_SELECTORS_MAX_ITEMS = DEFAULT_MAX_SELECTORS;
+const WIRE_TRACK_SCOPE_MAX_ITEMS = 64;
+const WIRE_ONTOLOGIES_MAX_ITEMS = 64;
+const WIRE_PINNED_IDS_MAX_ITEMS = 256;
 
 /**
  * SJ-5a t2, t3: one history match in wire form. `text` travels only when
