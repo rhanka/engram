@@ -8,6 +8,7 @@ import {
   evaluateShadowCalibrationGateV1,
   isProspectiveConfirmationCountedV1,
   isShadowEmissionAllowedV1,
+  synthesizeShadowCanaryV1,
   validateShadowLessonDraftV1,
   validateShadowVerificationReceiptV1,
   verifyShadowVerifierPairingV1,
@@ -755,6 +756,60 @@ describe("d26 shadow draft contract", () => {
     expect(res.ok).toBe(false);
     if (res.ok === false) {
       expect(res.refusal.path).toBe("draft.trigger");
+    }
+  });
+});
+
+describe("d26 shadow canary", () => {
+  const digestA = "sha256:00000000000000000000000000000000" +
+    "00000000000000000000000000000000";
+  const digestB = "sha256:11111111111111111111111111111111" +
+    "11111111111111111111111111111111";
+  function canaryCites(): unknown {
+    return [{ citation_id: "cite-a", source_ref: "rec-a",
+      locator: { scheme: "file", value: "src/x.ts" },
+      content_digest: digestA }];
+  }
+
+  it("a digest swap builds a canary that differs only in content", () => {
+    const res = synthesizeShadowCanaryV1(freeze({ statement: "lesson-a",
+      citations: canaryCites(), mode: "digest_swap",
+      unrelated_digest: digestB }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.mode).toBe("digest_swap");
+      expect(res.value.statement).toBe("lesson-a");
+      expect(res.value.citations[0]!.content_digest).toBe(digestB);
+    }
+  });
+
+  it("a swap reusing the cited digest is refused", () => {
+    const res = synthesizeShadowCanaryV1(freeze({ statement: "lesson-a",
+      citations: canaryCites(), mode: "digest_swap",
+      unrelated_digest: digestA }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("canary.unrelated_digest");
+    }
+  });
+
+  it("a negation marks the statement and keeps citations", () => {
+    const res = synthesizeShadowCanaryV1(freeze({ statement: "lesson-a",
+      citations: canaryCites(), mode: "negation" }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.statement).toBe("NEGATED: lesson-a");
+      expect(res.value.citations[0]!.content_digest).toBe(digestA);
+    }
+  });
+
+  it("a negation with an unrelated digest is refused", () => {
+    const res = synthesizeShadowCanaryV1(freeze({ statement: "lesson-a",
+      citations: canaryCites(), mode: "negation",
+      unrelated_digest: digestB }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("canary.unrelated_digest");
     }
   });
 });
