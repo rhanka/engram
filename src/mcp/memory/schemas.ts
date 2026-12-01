@@ -4342,6 +4342,83 @@ function validateSelectorWireV1(value: unknown, path: string): SchemaValidationF
   return null;
 }
 
-// SJ-5a: the query wire validator follows in the next commit.
+/**
+ * SJ-5a t2: one session context query in wire form. Optional members stay
+ * optional: a page for a session with no role carries no `role_ref` and no
+ * `mandate_digest`.
+ */
+export function validateSessionContextQueryWireV1(
+  value: unknown,
+  path = 'session_context_query',
+): SchemaValidationResult<SessionContextWire<SessionContextQueryV1>> {
+  const snap = snapshotWireInput(value);
+  if (!snap.ok || typeof snap.value !== 'object' || snap.value === null || Array.isArray(snap.value)) {
+    return fail(path, 'Expected SessionContextQueryV1 wire object');
+  }
+  const query = snap.value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(
+    query,
+    ['schema_version', 'query_id', 'version', 'digest', 'tenant_id', 'workspace_id', 'derived_worktree_id',
+      'role_ref', 'mandate_digest', 'objective_loop_id', 'track_scope', 'ontologies',
+      'pinned_event_record_ids', 'selectors'],
+    path,
+  );
+  if (keyErr) return keyErr;
+  if (query.schema_version !== 'engram.session-context-query/v1') {
+    return fail(`${path}.schema_version`, "schema_version must be 'engram.session-context-query/v1'");
+  }
+  const idErr = validateOpaqueRefField(query.query_id, `${path}.query_id`);
+  if (idErr) return idErr;
+  if (typeof query.version !== 'number' || !Number.isInteger(query.version) || query.version < 1) {
+    return fail(`${path}.version`, 'version must be an integer >= 1');
+  }
+  const digErr = validateDigestField(query.digest, `${path}.digest`);
+  if (digErr) return digErr;
+  for (const key of ['tenant_id', 'workspace_id', 'derived_worktree_id'] as const) {
+    const fieldErr = validateOpaqueRefField(query[key], `${path}.${key}`);
+    if (fieldErr) return fieldErr;
+  }
+  if ('role_ref' in query) {
+    const roleErr = validateOpaqueRefField(query.role_ref, `${path}.role_ref`);
+    if (roleErr) return roleErr;
+  }
+  if ('mandate_digest' in query) {
+    const mandateErr = validateDigestField(query.mandate_digest, `${path}.mandate_digest`);
+    if (mandateErr) return mandateErr;
+  }
+  if ('objective_loop_id' in query) {
+    const loopErr = validateOpaqueRefField(query.objective_loop_id, `${path}.objective_loop_id`);
+    if (loopErr) return loopErr;
+  }
+  if (!Array.isArray(query.track_scope)) {
+    return fail(`${path}.track_scope`, 'track_scope must be an array');
+  }
+  for (let i = 0; i < query.track_scope.length; i++) {
+    const scopeErr = validateTrackScopeWireV1(query.track_scope[i], `${path}.track_scope[${i}]`);
+    if (scopeErr) return scopeErr;
+  }
+  if (!Array.isArray(query.ontologies)) {
+    return fail(`${path}.ontologies`, 'ontologies must be an array');
+  }
+  for (let i = 0; i < query.ontologies.length; i++) {
+    const ontologyErr = validateOntologyWireV1(query.ontologies[i], `${path}.ontologies[${i}]`);
+    if (ontologyErr) return ontologyErr;
+  }
+  if (!Array.isArray(query.pinned_event_record_ids)) {
+    return fail(`${path}.pinned_event_record_ids`, 'pinned_event_record_ids must be an array');
+  }
+  for (let i = 0; i < query.pinned_event_record_ids.length; i++) {
+    const pinErr = validateOpaqueRefField(query.pinned_event_record_ids[i], `${path}.pinned_event_record_ids[${i}]`);
+    if (pinErr) return pinErr;
+  }
+  if (!Array.isArray(query.selectors)) {
+    return fail(`${path}.selectors`, 'selectors must be an array');
+  }
+  for (let i = 0; i < query.selectors.length; i++) {
+    const selectorErr = validateSelectorWireV1(query.selectors[i], `${path}.selectors[${i}]`);
+    if (selectorErr) return selectorErr;
+  }
+  return { ok: true, value: query as unknown as SessionContextWire<SessionContextQueryV1> };
+}
 
 export { DISCLOSABLE_MEMORY_STATES, ENGRAM_MEMORY_TOOL_NAMES };
