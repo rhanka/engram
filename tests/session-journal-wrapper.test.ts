@@ -2021,6 +2021,134 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     },
   );
 
+  it("t8: closed binding and disclosure schemas enforce exact values, UTF-8 bounds, and 4-form inputs", () => {
+    const baseB = makeBinding();
+    const withPolicyB = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      content_policy_digest: POLICY_DIGEST,
+    });
+
+    // Exact full-value assertions (never bare .ok) including content_policy_digest & null-prototype.
+    expect(validateSessionContextBinding(baseB)).toStrictEqual({ ok: true, value: baseB });
+    expect(validateSessionContextBinding(withPolicyB)).toStrictEqual({
+      ok: true,
+      value: withPolicyB,
+    });
+    expect(validateSessionContextBinding(Object.assign(Object.create(null), baseB))).toStrictEqual({
+      ok: true,
+      value: baseB,
+    });
+    expect(validateSessionContextBinding({ ...baseB, tenant_id: "tenant-😀" })).toStrictEqual({
+      ok: true,
+      value: { ...baseB, tenant_id: "tenant-😀" },
+    });
+
+    // 4 distinct input forms (absent, undefined, null, "unknown") on optional fields.
+    expect(validateSessionContextBinding({ ...baseB, reader_model_ref: undefined })).toStrictEqual({
+      ok: true,
+      value: baseB,
+    });
+    expect(validateSessionContextBinding({ ...baseB, reader_model_ref: null })).toStrictEqual(
+      captureError("INVALID_SCHEMA", "binding.reader_model_ref must be a valid opaque ref."),
+    );
+    expect(validateSessionContextBinding({ ...baseB, reader_model_ref: "unknown" })).toStrictEqual(
+      captureError("INVALID_SCHEMA", "binding.reader_model_ref must be provider:model."),
+    );
+
+    const noRoleB = { ...baseB };
+    delete (noRoleB as Record<string, unknown>).role_ref;
+    expect(validateSessionContextBinding(noRoleB)).toStrictEqual({ ok: true, value: noRoleB });
+    expect(validateSessionContextBinding({ ...baseB, role_ref: undefined })).toStrictEqual({
+      ok: true,
+      value: noRoleB,
+    });
+    expect(validateSessionContextBinding({ ...baseB, role_ref: "unknown" })).toStrictEqual({
+      ok: true,
+      value: { ...baseB, role_ref: "unknown" },
+    });
+    expect(validateSessionContextBinding({ ...baseB, role_ref: null })).toStrictEqual(
+      captureError("INVALID_SCHEMA", "binding.role_ref must be a valid opaque ref."),
+    );
+
+    // 4-form coverage on disclosureInput required & optional fields (transport, currentSession, etc.).
+    for (const badTransport of [undefined, null, "unknown", "http"]) {
+      const input =
+        badTransport === undefined
+          ? { currentSessionPseudoId: SESSION_A }
+          : { transport: badTransport, currentSessionPseudoId: SESSION_A };
+      expect(decideSessionDisclosure(input as never)).toStrictEqual(
+        captureError("INVALID_SCHEMA", "disclosureInput.transport is invalid."),
+      );
+    }
+    expect(
+      decideSessionDisclosure({ transport: undefined, currentSessionPseudoId: SESSION_A } as never),
+    ).toStrictEqual(captureError("INVALID_SCHEMA", "disclosureInput.transport is invalid."));
+
+    for (const badSess of [null, "unknown"]) {
+      const wantMsg =
+        badSess === null
+          ? "disclosureInput.currentSessionPseudoId must be a valid opaque ref."
+          : "disclosureInput.currentSessionPseudoId must be a session pseudonym.";
+      expect(
+        decideSessionDisclosure({ transport: "mcp_search", currentSessionPseudoId: badSess } as never),
+      ).toStrictEqual(captureError("INVALID_SCHEMA", wantMsg));
+    }
+    expect(decideSessionDisclosure({ transport: "mcp_search" } as never)).toStrictEqual(
+      captureError(
+        "INVALID_SCHEMA",
+        "disclosureInput.currentSessionPseudoId must be a valid opaque ref.",
+      ),
+    );
+    expect(
+      decideSessionDisclosure({ transport: "mcp_search", currentSessionPseudoId: undefined } as never),
+    ).toStrictEqual(
+      captureError(
+        "INVALID_SCHEMA",
+        "disclosureInput.currentSessionPseudoId must be a valid opaque ref.",
+      ),
+    );
+
+    const defaultDecision = {
+      ok: true,
+      value: {
+        transport: "mcp_search",
+        disclosure: "reference",
+        readerClass: "external_unauthorized",
+        isOwnSession: false,
+        requiresExternalScreening: false,
+      },
+    };
+    for (const field of ["authoredBy", "readerKind", "sourceSessionPseudoId"] as const) {
+      expect(
+        decideSessionDisclosure({ transport: "mcp_search", currentSessionPseudoId: SESSION_A }),
+      ).toStrictEqual(defaultDecision);
+      expect(
+        decideSessionDisclosure({
+          transport: "mcp_search",
+          currentSessionPseudoId: SESSION_A,
+          [field]: undefined,
+        }),
+      ).toStrictEqual(defaultDecision);
+      for (const bad of [null, "unknown"]) {
+        const expectedMsg =
+          field === "sourceSessionPseudoId"
+            ? bad === null
+              ? "disclosureInput.sourceSessionPseudoId must be a valid opaque ref."
+              : "disclosureInput.sourceSessionPseudoId must be a session pseudonym."
+            : `disclosureInput.${field} is invalid.`;
+        expect(
+          decideSessionDisclosure({
+            transport: "mcp_search",
+            currentSessionPseudoId: SESSION_A,
+            [field]: bad,
+          } as never),
+          `${field}=${String(bad)}`,
+        ).toStrictEqual(captureError("INVALID_SCHEMA", expectedMsg));
+      }
+    }
+
+  });
+
   it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
       "nothing from the platform",
