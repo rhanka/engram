@@ -800,3 +800,90 @@ function makeEmptyReceipt(
   const digest = `sha256:${sha256JcsHex(body)}` as Digest;
   return Object.freeze({ ...body, receipt_digest: digest });
 }
+
+function evaluateLocalNightly(opts: {
+  readonly tenant: string;
+  readonly policy: AdmittedSchedulePolicyV1;
+  readonly clockMs: number;
+  readonly clockIso: string;
+  readonly activity: { readonly current: string };
+  readonly quiescence: number;
+  readonly needQuiescence: number;
+  readonly nightlyWm:
+    | { readonly det: string; readonly syn: string; readonly win: string | undefined }
+    | undefined;
+  readonly scopeDigest: Digest;
+  readonly policyDigest: Digest;
+  readonly scheduled: import("./dreaming-contracts.js").DreamingScheduledPassV1[];
+  readonly emptyReceipts: import("./dreaming-contracts.js").DreamingEmptyWindowReceiptV1[];
+  readonly deferred: import("./dreaming-contracts.js").DreamingDeferredTriggerV1[];
+}): { readonly missed: string[]; readonly min: string; readonly current: string; readonly catchup: boolean } {
+  const nightlyCurrent = currentLocalDayWindow(
+    opts.clockMs,
+    opts.policy.local_iana_timezone,
+    opts.policy.local_nightly_hour,
+  );
+  const nightlyMissed = listMissedLocalDays(opts.nightlyWm?.win, nightlyCurrent);
+  const nightlyMin = opts.nightlyWm === undefined
+    ? "0"
+    : (BigInt(opts.nightlyWm.det) < BigInt(opts.nightlyWm.syn)
+      ? opts.nightlyWm.det
+      : opts.nightlyWm.syn);
+  if (nightlyMissed.length === 0) {
+    return { missed: nightlyMissed, min: nightlyMin, current: nightlyCurrent, catchup: false };
+  }
+  if (BigInt(opts.activity.current) === BigInt(nightlyMin)) {
+    opts.emptyReceipts.push(
+      makeEmptyReceipt(
+        "embedded-local",
+        "nightly",
+        nightlyCurrent,
+        nightlyMissed,
+        opts.activity.current,
+        opts.clockIso,
+      ),
+    );
+    return { missed: nightlyMissed, min: nightlyMin, current: nightlyCurrent, catchup: false };
+  }
+  if (opts.quiescence < opts.needQuiescence) {
+    opts.deferred.push({
+      trigger: "nightly",
+      reason: "quiescence_not_met",
+      remaining_quiescence_ms: opts.needQuiescence - opts.quiescence,
+    });
+    return { missed: nightlyMissed, min: nightlyMin, current: nightlyCurrent, catchup: false };
+  }
+  const from = nightlyMin;
+  const through = opts.activity.current;
+  if (BigInt(from) > BigInt(through)) {
+    refuseDreaming("DREAMING_CURSOR_REGRESSION", "trigger.local_activity", "from beyond through");
+  }
+  opts.scheduled.push(
+    Object.freeze({
+      plane: "embedded-local" as const,
+      trigger: "nightly" as const,
+      priority: "backfill" as const,
+      canonical_window_id: nightlyMissed[nightlyMissed.length - 1]!,
+      coalesced_window_ids: Object.freeze([...nightlyMissed]),
+      is_catchup: nightlyMissed.length > 1,
+      from_journal_cursor: from,
+      through_journal_cursor: through,
+      idempotency_key: makePassKeyBody(
+        "embedded-local",
+        opts.tenant,
+        opts.scopeDigest,
+        "nightly",
+        nightlyMissed[nightlyMissed.length - 1]!,
+        from,
+        through,
+        opts.policyDigest,
+      ) as import("./dreaming-contracts.js").AdmittedPassIdempotencyKeyV1,
+    }),
+  );
+  return {
+    missed: nightlyMissed,
+    min: nightlyMin,
+    current: nightlyCurrent,
+    catchup: nightlyMissed.length > 1,
+  };
+}
