@@ -558,7 +558,12 @@ function parseActivity(
 function parseWatermarkRow(
   value: PlainDreamingValue,
   path: string,
-): { readonly det: string; readonly syn: string; readonly win: string | undefined } {
+): {
+  readonly det: string;
+  readonly syn: string;
+  readonly win: string | undefined;
+  readonly lastPassMs: number | undefined;
+} {
   if (!isPlainDreamingRecord(value)) {
     refuseDreaming("DREAMING_INVALID_SCHEMA", path, `${path} must be a record`);
   }
@@ -571,6 +576,7 @@ function parseWatermarkRow(
   ]);
   const required = ["trigger", "deterministic_through_cursor", "model_synthesis_through_cursor"];
   assertClosedKeys(value, path, allowed, required);
+  parseNonBlankId(value.trigger!, `${path}.trigger`);
   const det = parseCursorBigInt(
     value.deterministic_through_cursor!,
     `${path}.deterministic_through_cursor`,
@@ -585,7 +591,13 @@ function parseWatermarkRow(
   const win = winRaw === undefined
     ? undefined
     : parseNonBlankId(winRaw, `${path}.last_completed_window_id`);
-  return { det, syn, win };
+  const lastRaw = Object.hasOwn(value, "last_pass_at")
+    ? value.last_pass_at!
+    : undefined;
+  const lastPassMs = lastRaw === undefined
+    ? undefined
+    : parseInstantMs(lastRaw, `${path}.last_pass_at`).ms;
+  return { det, syn, win, lastPassMs };
 }
 
 function parseSaturationEvent(
@@ -902,7 +914,20 @@ function evaluateLocalMidday(opts: {
   readonly quiescence: number;
   readonly needQuiescence: number;
   readonly middayWm:
-    | { readonly det: string; readonly syn: string; readonly win: string | undefined }
+    | {
+      readonly det: string;
+      readonly syn: string;
+      readonly win: string | undefined;
+      readonly lastPassMs: number | undefined;
+    }
+    | undefined;
+  readonly nightlyWm:
+    | {
+      readonly det: string;
+      readonly syn: string;
+      readonly win: string | undefined;
+      readonly lastPassMs: number | undefined;
+    }
     | undefined;
   readonly nightlyMissed: readonly string[];
   readonly nightlyCatchup: boolean;
@@ -941,7 +966,14 @@ function evaluateLocalMidday(opts: {
   const { hour } = localDateParts(opts.clockMs, opts.policy.local_iana_timezone);
   const [start, end] = opts.policy.local_midday_window_hours;
   const inWindow = hour >= start && hour < end;
-  const burst = opts.clockMs - 0 >= 14_400_000 && opts.activity.closedToday >= 3;
+  const lastPassCandidates = [opts.middayWm?.lastPassMs, opts.nightlyWm?.lastPassMs];
+  const latestPassMs = lastPassCandidates.reduce<number | undefined>(
+    (acc, cur) => (cur === undefined ? acc : acc === undefined || cur > acc ? cur : acc),
+    undefined,
+  );
+  const burst = latestPassMs !== undefined &&
+    opts.clockMs - latestPassMs >= 14_400_000 &&
+    opts.activity.closedToday >= 3;
   const hit = opts.activity.turns >= 24 || opts.activity.bytes >= 65536 || opts.activity.closed >= 1;
   const midMin = opts.middayWm === undefined
     ? "0"
@@ -1091,8 +1123,22 @@ function evaluateLocal(
   const quiescence = activity.hasLast ? clockMs - activity.lastMs! : 0;
   const needQuiescence = policy.min_quiescence_before_scheduled_ms;
   const wmRaw = Object.hasOwn(rec, "watermarks") ? rec.watermarks! : undefined;
-  let nightlyWm: { readonly det: string; readonly syn: string; readonly win: string | undefined } | undefined;
-  let middayWm: { readonly det: string; readonly syn: string; readonly win: string | undefined } | undefined;
+  let nightlyWm:
+    | {
+      readonly det: string;
+      readonly syn: string;
+      readonly win: string | undefined;
+      readonly lastPassMs: number | undefined;
+    }
+    | undefined;
+  let middayWm:
+    | {
+      readonly det: string;
+      readonly syn: string;
+      readonly win: string | undefined;
+      readonly lastPassMs: number | undefined;
+    }
+    | undefined;
   if (wmRaw !== undefined) {
     if (!isPlainDreamingRecord(wmRaw)) {
       refuseDreaming("DREAMING_INVALID_SCHEMA", "trigger.watermarks", "must be a record");
@@ -1151,6 +1197,7 @@ function evaluateLocal(
     quiescence,
     needQuiescence,
     middayWm,
+    nightlyWm,
     nightlyMissed,
     nightlyCatchup,
     tenant,
@@ -1542,7 +1589,10 @@ function evaluateRemoteWeeklyMonthly(opts: {
         wm: opts.monthlyWm,
       });
     } else if (kind === "cross-repository") {
-      if (opts.barrier.synced_workspace_ids.length < 3) continue;
+      if (
+        opts.barrier.synced_workspace_ids.length < 3 ||
+        opts.barrier.synced_workspace_ids.length > 30
+      ) continue;
       const cur = currentWeekWindow(opts.clockMs, "cross-repo");
       pushWeeklyLikeRemote({
         ...base,
@@ -1663,14 +1713,13 @@ export function evaluateDreamingTriggersV1(
     const weeklyWm = parsedWm.weekly;
     const monthlyWm = parsedWm.monthly;
     const crossWm = parsedWm.cross;
-    const syncThrough = (() => {
-      let max = BigInt(0);
-      for (const hwc of barrier.high_water_cursors) {
-        const n = BigInt(hwc.through_cursor);
-        if (n > max) max = n;
-      }
-      return max.toString();
-    })();
+    const hwcForWorkspace = barrier.high_water_cursors.find(
+      (entry) => entry.workspace_id === workspace,
+    );
+    if (hwcForWorkspace === undefined) {
+      refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.sync_barrier", "workspace absent");
+    }
+    const syncThrough = hwcForWorkspace.through_cursor;
     const scopeDigestRemote = makeScopeDigest(workspace);
     const scheduled: import("./dreaming-contracts.js").DreamingScheduledPassV1[] = [];
     const emptyReceipts: import("./dreaming-contracts.js").DreamingEmptyWindowReceiptV1[] = [];
