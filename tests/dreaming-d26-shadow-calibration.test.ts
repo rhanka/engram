@@ -115,6 +115,13 @@ describe("d26 shadow pairing", () => {
 });
 
 describe("d26 wilson threshold", () => {
+  it("confirmed beyond resolved is refused", () => {
+    expectRefusal(computeWilsonLcb95V1(freeze({ confirmed: 31,
+      resolved: 30 })) as { readonly ok: boolean;
+      readonly refusal?: { readonly code: string; readonly path: string } },
+      "DREAMING_INVALID_SCHEMA", "wilson.confirmed");
+  });
+
   it("20 of 20 stays below the threshold", () => {
     const res = computeWilsonLcb95V1(freeze({ confirmed: 20, resolved: 20 }));
     expect(res.ok).toBe(true);
