@@ -4066,4 +4066,73 @@ export function validateMemoryToolSchemaDialectV2(
   return validateMemoryToolSchemaDialectV1(schema, undefined, path);
 }
 
+/**
+ * SJ-5a: single-read snapshot of a public input. The input is read once
+ * into plain data; a hostile Proxy, a throwing getter or a revoked Proxy
+ * becomes a refusal, never a throw past this entry. The input is not mutated.
+ */
+function snapshotWireInput(value: unknown): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
+  const ancestors = new Set<object>();
+  const walk = (node: unknown): unknown => {
+    if (node === null || node === undefined) return node;
+    if (typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean') return node;
+    if (typeof node !== 'object') throw new Error('wire input is not JSON data');
+    if (ancestors.has(node)) throw new Error('wire input is circular JSON');
+    if (Array.isArray(node)) {
+      ancestors.add(node);
+      const items: unknown[] = [];
+      for (let i = 0; i < node.length; i++) items.push(walk(node[i]));
+      ancestors.delete(node);
+      return items;
+    }
+    const proto = Object.getPrototypeOf(node);
+    if (proto !== Object.prototype && proto !== null) throw new Error('wire input must be a plain object');
+    ancestors.add(node);
+    const record = node as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(record)) out[key] = walk(record[key]);
+    ancestors.delete(node);
+    return out;
+  };
+  try {
+    return { ok: true, value: walk(value) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
+ * SJ-5a t1, t4: `SearchInputV2`. The `v1` members validate exactly as `v1`;
+ * `session_context` is one of `history`, `keep` or `drop`, and a call that
+ * carries it is single-page: `page_cursor` with it is `INVALID_SCHEMA`.
+ */
+export function validateSearchInputV2(
+  value: unknown,
+): SchemaValidationResult<SearchInputV2> {
+  const snap = snapshotWireInput(value);
+  if (!snap.ok || typeof snap.value !== 'object' || snap.value === null || Array.isArray(snap.value)) {
+    return fail('', 'Expected SearchInputV2 object');
+  }
+  const input = snap.value as Record<string, unknown>;
+  const sizeErr = checkSerializedArgumentSize(input);
+  if (sizeErr) return sizeErr;
+  const keyErr = checkAllowedKeys(
+    input,
+    ['query', 'purpose_ref', 'limit', 'max_packet_bytes', 'capability_policy', 'page_cursor', 'session_context'],
+    '',
+  );
+  if (keyErr) return keyErr;
+  const { session_context: sessionContext, ...v1input } = input;
+  const base = validateSearchInputV1(v1input);
+  if (!base.ok) return base;
+  if (sessionContext === undefined) return { ok: true, value: input as unknown as SearchInputV2 };
+  if (sessionContext !== 'history' && sessionContext !== 'keep' && sessionContext !== 'drop') {
+    return fail('session_context', "session_context must be 'history', 'keep' or 'drop'");
+  }
+  if ('page_cursor' in input) {
+    return fail('page_cursor', 'session_context pages are single-page: page_cursor is forbidden');
+  }
+  return { ok: true, value: input as unknown as SearchInputV2 };
+}
+
 export { DISCLOSABLE_MEMORY_STATES, ENGRAM_MEMORY_TOOL_NAMES };
