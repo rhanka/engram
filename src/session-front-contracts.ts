@@ -362,6 +362,7 @@ export interface EngramSessionIngestFrontPort {
 }
 
 export { createEngramSessionIngestFront, type EngramSessionIngestFrontOptionsV1 } from "./session-front/ingest.js";
+export type { ProactiveRoleProposalSignalScopeV1 } from "./session-front/ingest.js";
 export type {
   SessionFrontCommitV1,
   SessionFrontDeliveryV1,
@@ -919,6 +920,38 @@ export interface SessionJournalEnvelopeFieldsV1 {
 
 export interface SessionJournalReceiptFieldsV1 {
   readonly contextDelivery?: SessionContextDeliveryV1;
+  /**
+   * SJ-16e t1, t2 (S1-i): id of the role proposal ready for this workspace,
+   * named once on the next receipt. Suppression is once per front instance
+   * (in-memory); a new front instance re-signals the same id (MAJOR-1).
+   */
+  readonly pendingProactiveRoleProposalId?: string;
+}
+
+// ── Block A (SJ-16e): pending proactive role proposal signal (S1-i).
+// Grammar mirrors ProposalId in src/h2a-lineage/proactive-role-analyzer.ts:45; keep the two in step.
+declare const PROACTIVE_ROLE_PROPOSAL_ID_BRAND: unique symbol;
+export type ProactiveRoleProposalIdV1 = string & {
+  readonly [PROACTIVE_ROLE_PROPOSAL_ID_BRAND]: "proactive-role-proposal-id";
+};
+export const PROACTIVE_ROLE_PROPOSAL_ID_RE = /^prp_[0-9a-f]{32}$/;
+export function isValidProactiveRoleProposalId(value: unknown): value is ProactiveRoleProposalIdV1 {
+  return typeof value === "string" && PROACTIVE_ROLE_PROPOSAL_ID_RE.test(value);
+}
+export function proactiveRoleSignalBrandsAreRequired(): void {
+  const good = `prp_${"c".repeat(32)}` as ProactiveRoleProposalIdV1;
+  void good;
+  // @ts-expect-error - a plain string is not a branded proposal id
+  const badPlain: ProactiveRoleProposalIdV1 = `prp_${"c".repeat(32)}`;
+  void badPlain;
+  // @ts-expect-error - a number is not a branded proposal id
+  const badKind: ProactiveRoleProposalIdV1 = 42;
+  void badKind;
+  const takeId = (id: ProactiveRoleProposalIdV1): string => id;
+  // @ts-expect-error - an unprefixed string is not a proposal id
+  takeId("cccccccccccccccccccccccccccccccc");
+  // @ts-expect-error - null is never a pending signal (SJ-16e t2)
+  takeId(null);
 }
 
 // ── Block A (SJ-10): extraction batch and receipt members (S1-f).
