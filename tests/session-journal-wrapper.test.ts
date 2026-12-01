@@ -2703,6 +2703,77 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     });
     assertSingleRead(pDecide.stats);
 
+    const listRes = createConfidentialityDenyListV1({
+      version: "d7-single-read",
+      saltedTermHashes: [],
+      deterministicPatterns: ["SECRET"],
+      piiCategoryRules: ["secret-token"],
+    });
+    if (!listRes.ok) return;
+    const extAuthB = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      reader_is_local: false,
+      reader_content_authorized: true,
+    });
+    const pScreen = makeSingleReadProxy({
+      ref: "docs/a.md",
+      text: "clean text",
+      digest: sha256("clean text"),
+      slice: "track" as const,
+      binding: extAuthB,
+      screening: {
+        denyList: listRes.value,
+        maxExtractBytes: 64,
+      },
+    });
+    expect(await screenDisclosedTextForExternalReader(pScreen.proxy)).toStrictEqual({
+      ok: true,
+      value: { disclosure: "text", text: "clean text" },
+    });
+    assertSingleRead(pScreen.stats);
+
+    const pScreeningCfg = makeSingleReadProxy({ denyList: listRes.value, maxExtractBytes: 64 });
+    const hSingle = createHarness();
+    const pJournal = createEngramSessionJournalPort({
+      ingest: hSingle.front,
+      externalScreening: pScreeningCfg.proxy,
+    });
+    assertSingleRead(pScreeningCfg.stats);
+
+    const pEnv = makeSingleReadProxy(
+      makeEnvelope({
+        sourceId: "t9-single-read-env",
+        contextRequest: {
+          reset: "restart",
+          hostSignal: "start",
+          loop: {
+            objectiveLoopId: "loop-1",
+            trackScope: [
+              {
+                repoKey: "repo-1",
+                workspace: WORKSPACE_ID,
+                aggregateId: "agg-1",
+                role: "AGENTS",
+                aggregateKind: "task",
+              },
+            ],
+          },
+        },
+      }),
+    );
+    const pHost = makeSingleReadProxy({
+      binding: extAuthB,
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: ["track", "git"] as const },
+    });
+    const singleOut = await pJournal.noteSessionEvent(pEnv.proxy, pHost.proxy);
+    expect(singleOut.recorded.ok).toBe(true);
+    if (singleOut.recorded.ok) {
+      expect(singleOut.recorded.value.status).toBe("recorded");
+      expect(singleOut.recorded.value.readySlices).toEqual([]);
+      expect(singleOut.recorded.value.contextDelivery?.mode).toBe("full");
+    }
+    assertSingleRead(pEnv.stats);
+    assertSingleRead(pHost.stats);
   });
 
   it(
