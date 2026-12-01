@@ -2868,6 +2868,79 @@ describe("tests/session-journal-wrapper.test.ts", () => {
         ].join("\n"),
       );
 
+      // 4) Custom port returning a corrupted readySlicePayloads fails closed (withholds text).
+      const corruptPort = createEngramSessionJournalPort({
+        ingest: {
+          version: 1,
+          async recordSessionEvent() {
+            return {
+              ok: true,
+              value: {
+                status: "recorded",
+                eventRecordId: "raw_corrupt_1",
+                recordDigest: MANDATE_DIGEST,
+                cursor: "1",
+                extractionDisposition: "pending_extraction",
+                syncState: "synced",
+                readySlices: ["memory"],
+                readySlicePayloads: { memory: "unparseable-corrupt-line" },
+                contextDelivery: {
+                  mode: "full",
+                  watermark: { queryId: "q1", queryVersion: 1, cursor: "1" },
+                  queryDigest: MANDATE_DIGEST,
+                  byteLength: 24,
+                  items: [
+                    {
+                      ref: "rec_corrupt",
+                      digest: POLICY_DIGEST,
+                      slice: "memory",
+                      change: "added",
+                      disclosure: "text",
+                      authoredBy: "code",
+                      sourceEventRecordIds: [],
+                    },
+                  ],
+                },
+                h2aProactiveRoleAnalysisQueued: false,
+                extractionSweepScheduled: false,
+                transactionReceiptDigest: OTHER_DIGEST,
+              },
+            };
+          },
+          async recordExtraction() {
+            return captureError("CAPABILITY_UNAVAILABLE", "off");
+          },
+        },
+        externalScreening: { denyList },
+      });
+      const corruptOut = await corruptPort.noteSessionEvent(
+        makeEnvelope({ sourceId: "t10-corrupt", contextRequest: { reset: "restart" } }),
+        { binding: extAuthB },
+      );
+      expect(corruptOut.recorded.ok).toBe(true);
+      if (!corruptOut.recorded.ok || !corruptOut.recorded.value.contextDelivery) return;
+      const expectedLine = `rec_corrupt: [reference] (${POLICY_DIGEST})`;
+      expect(corruptOut.recorded.value.readySlicePayloads).toEqual({ memory: expectedLine });
+      expect(corruptOut.recorded.value.contextDelivery.byteLength).toBe(
+        Buffer.byteLength(expectedLine, "utf8"),
+      );
+      expect(corruptOut.recorded.value.contextDelivery.items[0]?.disclosure).toBe("reference");
+
+      // 5) Custom port throwing unexpectedly returns STORE_UNAVAILABLE without rejecting.
+      const throwPort = createEngramSessionJournalPort({
+        ingest: {
+          version: 1,
+          async recordSessionEvent() {
+            throw new Error("boom");
+          },
+          async recordExtraction() {
+            throw new Error("boom");
+          },
+        },
+      });
+      expect(await throwPort.noteSessionEvent(makeEnvelope({ sourceId: "t10-throw" }), {})).toEqual({
+        recorded: captureError("STORE_UNAVAILABLE", "Session journal could not complete the write.", true),
+      });
     },
   );
 
