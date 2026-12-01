@@ -1448,6 +1448,87 @@ describe("dreaming triggers and catch-up", () => {
         "iso-week:2027-W01:rev0",
       ]);
     }
+  });
+
+  it("mismatched watermark trigger, bad record_id and saturation watermark are refused", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const badTrigger = freeze({
+      ...(localInput() as Record<string, unknown>),
+      watermarks: {
+        nightly: {
+          trigger: "weekly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+        },
+      },
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(badTrigger, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.watermarks.nightly.trigger",
+    );
+    const badRecord = freeze({
+      plane: "embedded-local",
+      acquired_storage_fencing_epoch: 7,
+      live_storage_fencing_epoch: 7,
+      targets: [{ record_id: 123, operation: "mutate", track_controlled: false }],
+      candidates: [],
+    });
+    expectRefusal(
+      evaluateDreamingCommitPreconditionV1(badRecord) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "commit.targets[0].record_id",
+    );
+    const badSatWm = freeze({
+      ...(localInput() as Record<string, unknown>),
+      watermarks: {
+        nightly: {
+          trigger: "nightly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+        },
+        context_saturation: {
+          trigger: "nightly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+        },
+      },
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(badSatWm, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.watermarks.context_saturation.trigger",
+    );
+  });
+
+  it("duplicate remote triggers are refused at the duplicate index", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const input = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["weekly", "weekly"],
+      sync_barrier: makeBarrier(),
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(input, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.remote_triggers[1]",
+    );
+
 
 });
 
@@ -1526,6 +1607,67 @@ describe("dreaming triggers and catch-up", () => {
       },
       "DREAMING_INVALID_SCHEMA",
       "trigger.watermarks.nightly.last_completed_window_id",
+    );
+  });
+  it("malformed midday and weekly window ids are refused (MINOR-2b)", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const barrier = makeBarrier({ tenant_id: "tenant-a" });
+    const localBase = {
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: {
+        current_journal_cursor: "200",
+        noted_turns_since_cursor: 0,
+        noted_turn_text_bytes_since_cursor: 0,
+        closed_sessions_since_cursor: 0,
+        closed_sessions_today: 0,
+        last_interactive_activity_at: "2026-11-14T08:00:00.000Z",
+      },
+    };
+    const badMidday = freeze({
+      ...(localBase as Record<string, unknown>),
+      watermarks: {
+        midday: {
+          trigger: "mid-day",
+          deterministic_through_cursor: "200",
+          model_synthesis_through_cursor: "200",
+          last_completed_window_id: "local-midday:2026-13-99",
+        },
+      },
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(badMidday, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.watermarks.midday.last_completed_window_id",
+    );
+    const badWeekly = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["weekly"],
+      sync_barrier: barrier,
+      watermarks: {
+        weekly: {
+          trigger: "weekly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "iso-week:2026-W99",
+        },
+      },
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(badWeekly, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.watermarks.weekly.last_completed_window_id",
     );
   });
 });
