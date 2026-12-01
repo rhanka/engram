@@ -312,3 +312,135 @@ export function classifySessionReader(binding: unknown): Result<SessionReaderCla
     classifyAdmittedReader(binding === undefined ? undefined : admitSessionBinding(binding)),
   );
 }
+
+export interface SessionDisclosureInputV1 {
+  readonly transport: SessionDisclosureTransportV1;
+  readonly currentSessionPseudoId: string;
+  readonly sourceSessionPseudoId?: string;
+  readonly authoredBy?: SessionContextItemRefV1["authoredBy"];
+  readonly readerKind?: SessionDisclosureReaderKindV1;
+  readonly binding?: SessionContextBindingV1;
+}
+
+export interface SessionDisclosureDecisionV1 {
+  readonly transport: SessionDisclosureTransportV1;
+  readonly disclosure: "text" | "reference";
+  readonly readerClass: SessionDisclosureReaderClassV1;
+  readonly isOwnSession: boolean;
+  readonly requiresExternalScreening: boolean;
+}
+
+type AdmittedDisclosureRequest = AdmittedDisclosureValue<
+  "disclosure-request",
+  {
+    readonly transport: SessionDisclosureTransportV1;
+    readonly currentSessionPseudoId: string;
+    readonly sourceSessionPseudoId?: string;
+    readonly authoredBy: SessionContextItemRefV1["authoredBy"];
+    readonly readerKind: SessionDisclosureReaderKindV1;
+    readonly reader: SessionReaderClassificationV1;
+  }
+>;
+
+const DISCLOSURE_INPUT_KEYS: ReadonlySet<string> = new Set([
+  "transport",
+  "currentSessionPseudoId",
+  "sourceSessionPseudoId",
+  "authoredBy",
+  "readerKind",
+  "binding",
+]);
+const AUTHORED_BY_VALUES: ReadonlySet<string> = new Set([
+  "code",
+  "shadow",
+  "main_model",
+  "dreaming",
+]);
+const READER_KIND_VALUES: ReadonlySet<string> = new Set(["main_model", "shadow", "dreaming"]);
+const TRANSPORT_VALUES: ReadonlySet<string> = new Set(["journal_ingest", "mcp_search"]);
+
+function admitDisclosureRequest(raw: unknown): AdmittedDisclosureRequest {
+  const { fields } = readClosedObjectOnce(raw, "disclosureInput", DISCLOSURE_INPUT_KEYS);
+  if (typeof fields.transport !== "string" || !TRANSPORT_VALUES.has(fields.transport)) {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", "disclosureInput.transport is invalid.");
+  }
+  const currentSessionPseudoId = readSessionPseudoId(
+    fields.currentSessionPseudoId,
+    "disclosureInput.currentSessionPseudoId",
+  );
+  const sourceSessionPseudoId =
+    fields.sourceSessionPseudoId === undefined
+      ? undefined
+      : readSessionPseudoId(fields.sourceSessionPseudoId, "disclosureInput.sourceSessionPseudoId");
+  const authoredBy = fields.authoredBy === undefined ? "code" : fields.authoredBy;
+  if (typeof authoredBy !== "string" || !AUTHORED_BY_VALUES.has(authoredBy)) {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", "disclosureInput.authoredBy is invalid.");
+  }
+  const readerKind = fields.readerKind === undefined ? "main_model" : fields.readerKind;
+  if (typeof readerKind !== "string" || !READER_KIND_VALUES.has(readerKind)) {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", "disclosureInput.readerKind is invalid.");
+  }
+  const binding =
+    fields.binding === undefined
+      ? undefined
+      : admitSessionBinding(fields.binding, "disclosureInput.binding");
+  if (binding !== undefined && binding.session_pseudo_id !== currentSessionPseudoId) {
+    throw new DisclosureEntryRefusal(
+      "UNAUTHORIZED",
+      "disclosureInput.binding.session_pseudo_id disagrees with currentSessionPseudoId.",
+    );
+  }
+  return Object.freeze({
+    transport: fields.transport as SessionDisclosureTransportV1,
+    currentSessionPseudoId,
+    ...(sourceSessionPseudoId === undefined ? {} : { sourceSessionPseudoId }),
+    authoredBy: authoredBy as SessionContextItemRefV1["authoredBy"],
+    readerKind: readerKind as SessionDisclosureReaderKindV1,
+    reader: classifyAdmittedReader(binding),
+  }) as AdmittedDisclosureRequest;
+}
+
+function evaluateAdmittedDisclosure(
+  request: AdmittedDisclosureRequest,
+): SessionDisclosureDecisionV1 {
+  const isOwnSession =
+    request.authoredBy !== "dreaming" &&
+    request.sourceSessionPseudoId !== undefined &&
+    request.sourceSessionPseudoId === request.currentSessionPseudoId;
+  const disclosure: "text" | "reference" =
+    request.reader.readerClass === "local" || request.reader.readerClass === "external_authorized"
+      ? "text"
+      : request.readerKind === "main_model" && isOwnSession
+        ? "text"
+        : "reference";
+  const requiresExternalScreening =
+    disclosure === "text" &&
+    request.reader.readerClass === "external_authorized" &&
+    !(request.readerKind === "main_model" && isOwnSession);
+  return Object.freeze({
+    transport: request.transport,
+    disclosure,
+    readerClass: request.reader.readerClass,
+    isOwnSession,
+    requiresExternalScreening,
+  });
+}
+
+/** The one disclosure function shared by the journal call and the search tool (SJ §6.5, SJ-2c t2). */
+export function decideSessionDisclosure(
+  input: SessionDisclosureInputV1,
+): Result<SessionDisclosureDecisionV1> {
+  return enterDisclosure(() => evaluateAdmittedDisclosure(admitDisclosureRequest(input)));
+}
+
+/** Compile-time proof that internal disclosure functions accept only branded values. */
+function disclosureBrandsAreRequired(
+  rawBinding: SessionContextBindingV1,
+  rawRequest: SessionDisclosureInputV1,
+): void {
+  // @ts-expect-error raw SessionContextBindingV1 must cross admitSessionBinding first
+  classifyAdmittedReader(rawBinding);
+  // @ts-expect-error raw SessionDisclosureInputV1 must cross admitDisclosureRequest first
+  evaluateAdmittedDisclosure(rawRequest);
+}
+void disclosureBrandsAreRequired;
