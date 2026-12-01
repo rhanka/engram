@@ -277,3 +277,11 @@ export {
   type RemoteDreamingTriggerKindV1,
   type WorkspaceDreamingTriggerKindV1,
 } from "./dreaming-contracts.js";
+export {
+  computeDreamingArtifactIdempotencyKeyV1,
+  computeDreamingPassIdempotencyKeyV1,
+  computeDreamingRefusalExtinctionDigestV1,
+  computeDreamingScheduleJitterMsV1,
+  evaluateDreamingCommitPreconditionV1,
+  evaluateDreamingTriggersV1,
+} from "./dreaming-triggers.js";
