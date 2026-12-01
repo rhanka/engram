@@ -1062,3 +1062,123 @@ function evaluateLocalSaturation(opts: {
     }),
   );
 }
+
+function evaluateLocal(
+  rec: ReadDreamingRecord,
+  tenant: string,
+  workspace: string,
+  policy: AdmittedSchedulePolicyV1,
+  clockMs: number,
+  clockIso: string,
+): {
+  readonly scheduled: import("./dreaming-contracts.js").DreamingScheduledPassV1[];
+  readonly emptyReceipts: import("./dreaming-contracts.js").DreamingEmptyWindowReceiptV1[];
+  readonly deferred: import("./dreaming-contracts.js").DreamingDeferredTriggerV1[];
+  readonly superseded: import("./dreaming-contracts.js").DreamingSupersededWindowV1[];
+} {
+  for (const key of ["remote_triggers", "sync_barrier", "late_sync_slices"]) {
+    if (Object.hasOwn(rec, key)) {
+      refuseDreaming("DREAMING_PLANE_TRIGGER_MISMATCH", `trigger.${key}`, "local forbids remote key");
+    }
+  }
+  if (!Object.hasOwn(rec, "local_activity")) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", "trigger.local_activity", "local requires activity");
+  }
+  const activity = parseActivity(rec.local_activity!, "trigger.local_activity");
+  if (activity.hasLast && activity.lastMs! > clockMs) {
+    refuseDreaming("DREAMING_CLOCK_REGRESSION", "trigger.local_activity", "activity ahead of clock");
+  }
+  const quiescence = activity.hasLast ? clockMs - activity.lastMs! : 0;
+  const needQuiescence = policy.min_quiescence_before_scheduled_ms;
+  const wmRaw = Object.hasOwn(rec, "watermarks") ? rec.watermarks! : undefined;
+  let nightlyWm: { readonly det: string; readonly syn: string; readonly win: string | undefined } | undefined;
+  let middayWm: { readonly det: string; readonly syn: string; readonly win: string | undefined } | undefined;
+  if (wmRaw !== undefined) {
+    if (!isPlainDreamingRecord(wmRaw)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "trigger.watermarks", "must be a record");
+    }
+    assertClosedKeys(wmRaw, "trigger.watermarks", LOCAL_WM_KEYS, []);
+    for (const k of ["weekly", "monthly", "cross_repository"]) {
+      if (Object.hasOwn(wmRaw, k)) {
+        refuseDreaming("DREAMING_PLANE_TRIGGER_MISMATCH", `trigger.watermarks.${k}`, "local forbids");
+      }
+    }
+    if (Object.hasOwn(wmRaw, "nightly")) {
+      nightlyWm = parseWatermarkRow(wmRaw.nightly!, "trigger.watermarks.nightly");
+    }
+    if (Object.hasOwn(wmRaw, "midday")) {
+      middayWm = parseWatermarkRow(wmRaw.midday!, "trigger.watermarks.midday");
+    }
+  }
+  for (const wm of [nightlyWm, middayWm]) {
+    if (wm === undefined) continue;
+    if (BigInt(wm.det) > BigInt(activity.current) || BigInt(wm.syn) > BigInt(activity.current)) {
+      refuseDreaming("DREAMING_WATERMARK_AHEAD_OF_CLOCK", "trigger.local_activity", "watermark ahead");
+    }
+  }
+  const scopeDigest = makeScopeDigest(workspace);
+  const policyDigest = policy.policy_digest;
+  const scheduled: import("./dreaming-contracts.js").DreamingScheduledPassV1[] = [];
+  const emptyReceipts: import("./dreaming-contracts.js").DreamingEmptyWindowReceiptV1[] = [];
+  const deferred: import("./dreaming-contracts.js").DreamingDeferredTriggerV1[] = [];
+  const superseded: import("./dreaming-contracts.js").DreamingSupersededWindowV1[] = [];
+  const absorbed: import("./dreaming-contracts.js").DreamingAbsorbedWindowV1[] = [];
+  void absorbed;
+  const nightlyRes = evaluateLocalNightly({
+    tenant,
+    policy,
+    clockMs,
+    clockIso,
+    activity,
+    quiescence,
+    needQuiescence,
+    nightlyWm,
+    scopeDigest,
+    policyDigest,
+    scheduled,
+    emptyReceipts,
+    deferred,
+  });
+  const nightlyMissed = nightlyRes.missed;
+  const nightlyMin = nightlyRes.min;
+  const nightlyCurrent = nightlyRes.current;
+  const nightlyCatchup = scheduled.some((p) => p.trigger === "nightly" && p.is_catchup);
+  evaluateLocalMidday({
+    policy,
+    clockMs,
+    clockIso,
+    activity,
+    quiescence,
+    needQuiescence,
+    middayWm,
+    nightlyMissed,
+    nightlyCatchup,
+    tenant,
+    scopeDigest,
+    policyDigest,
+    scheduled,
+    emptyReceipts,
+    deferred,
+    superseded,
+  });
+  evaluateLocalSaturation({
+    rec,
+    policy,
+    activity,
+    quiescence,
+    needQuiescence,
+    nightlyCatchup,
+    tenant,
+    scopeDigest,
+    policyDigest,
+    scheduled,
+    deferred,
+    superseded,
+  });
+  return { scheduled, emptyReceipts, deferred, superseded } as unknown as {
+    readonly scheduled: import("./dreaming-contracts.js").DreamingScheduledPassV1[];
+    readonly emptyReceipts: import("./dreaming-contracts.js").DreamingEmptyWindowReceiptV1[];
+    readonly deferred: import("./dreaming-contracts.js").DreamingDeferredTriggerV1[];
+    readonly superseded: import("./dreaming-contracts.js").DreamingSupersededWindowV1[];
+  };
+}
