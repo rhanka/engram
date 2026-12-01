@@ -4507,4 +4507,103 @@ export function validateSessionContextAmendmentWireV1(
   return { ok: true, value: amendment as unknown as SessionContextWire<SessionContextAmendmentV1> };
 }
 
+const SNAKE_KEY_RE = /^[a-z0-9]+(_[a-z0-9]+)*$/;
+
+function checkWirePageShape(node: unknown, path: string): SchemaValidationFailure | null {
+  if (Array.isArray(node)) {
+    for (let i = 0; i < node.length; i++) {
+      const itemErr = checkWirePageShape(node[i], `${path}[${i}]`);
+      if (itemErr) return itemErr;
+    }
+    return null;
+  }
+  if (typeof node === 'object' && node !== null) {
+    for (const key of Object.keys(node)) {
+      const field = path ? `${path}.${key}` : key;
+      if (!SNAKE_KEY_RE.test(key)) return fail(field, `Property '${key}' is not snake_case`);
+      const child = (node as Record<string, unknown>)[key];
+      if (child === undefined) {
+        return fail(field, `Optional property '${key}' must be omitted rather than set to undefined`);
+      }
+      if (child === null) return fail(field, `Property '${key}' must not be null`);
+      const childErr = checkWirePageShape(child, field);
+      if (childErr) return childErr;
+    }
+  }
+  return null;
+}
+
+/**
+ * SJ-5a t2, t4: one `v2` page. The `v1` members validate exactly as `v1`;
+ * every property name is snake_case at every depth; any `null` fails. A
+ * `session_context` page is one page: it issues no `next_page_cursor`.
+ */
+export function validateSearchOutputV2(
+  value: unknown,
+  path = 'output.value',
+): SchemaValidationResult<SearchPageV2> {
+  const snap = snapshotWireInput(value);
+  if (!snap.ok || typeof snap.value !== 'object' || snap.value === null || Array.isArray(snap.value)) {
+    return fail(path, 'Expected SearchPageV2 object');
+  }
+  const page = snap.value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(
+    page,
+    ['records', 'rank_receipt', 'next_page_cursor', 'response_digest', 'history_matches',
+      'session_context_query', 'session_context_amendment', 'session_context_verdict'],
+    path,
+  );
+  if (keyErr) return keyErr;
+  const shapeErr = checkWirePageShape(page, path);
+  if (shapeErr) return shapeErr;
+  const hasSessionContext = 'history_matches' in page || 'session_context_query' in page ||
+    'session_context_amendment' in page || 'session_context_verdict' in page;
+  if (hasSessionContext && 'next_page_cursor' in page) {
+    return fail(`${path}.next_page_cursor`, 'a session_context page issues no next_page_cursor');
+  }
+  if (!Array.isArray(page.records) || page.records.length > MEMORY_MCP_LIMITS.LIMIT_MAX) {
+    return fail(`${path}.records`, `records must be an array of 0..${MEMORY_MCP_LIMITS.LIMIT_MAX} items`);
+  }
+  for (let i = 0; i < page.records.length; i++) {
+    const itemRes = validateRecallRecordPacketV3(page.records[i], `${path}.records[${i}]`);
+    if (!itemRes.ok) return itemRes;
+  }
+  const rrRes = validateRankReceiptV1(page.rank_receipt, `${path}.rank_receipt`);
+  if (!rrRes.ok) return rrRes;
+  if ('next_page_cursor' in page) {
+    const curErr = validateOpaqueRefField(page.next_page_cursor, `${path}.next_page_cursor`);
+    if (curErr) return curErr;
+  }
+  const digErr = validateDigestField(page.response_digest, `${path}.response_digest`);
+  if (digErr) return digErr;
+  if ('history_matches' in page) {
+    if (!Array.isArray(page.history_matches)) {
+      return fail(`${path}.history_matches`, 'history_matches must be an array');
+    }
+    for (let i = 0; i < page.history_matches.length; i++) {
+      const matchRes = validateSessionHistoryMatchWireV1(page.history_matches[i], `${path}.history_matches[${i}]`);
+      if (!matchRes.ok) return matchRes;
+    }
+  }
+  if ('session_context_query' in page) {
+    const queryRes = validateSessionContextQueryWireV1(page.session_context_query, `${path}.session_context_query`);
+    if (!queryRes.ok) return queryRes;
+  }
+  if ('session_context_amendment' in page) {
+    const amendmentRes = validateSessionContextAmendmentWireV1(
+      page.session_context_amendment,
+      `${path}.session_context_amendment`,
+    );
+    if (!amendmentRes.ok) return amendmentRes;
+  }
+  if ('session_context_verdict' in page) {
+    const verdictRes = validateSessionContextVerdictWireV1(
+      page.session_context_verdict,
+      `${path}.session_context_verdict`,
+    );
+    if (!verdictRes.ok) return verdictRes;
+  }
+  return { ok: true, value: page as unknown as SearchPageV2 };
+}
+
 export { DISCLOSABLE_MEMORY_STATES, ENGRAM_MEMORY_TOOL_NAMES };
