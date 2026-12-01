@@ -15,6 +15,14 @@ const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");
 // added (a type-level edge would stay allowed via TEST_ALLOWED_BARE anyway).
 const ts = createRequire(import.meta.url)("typescript") as typeof import("typescript");
 
+describe("memory neutrality scaffolding", () => {
+  it("keeps the dreaming lot files on disk", () => {
+    expect(existsSync(join(memoryRoot, "dreaming-contracts.ts"))).toBe(true);
+    expect(existsSync(join(memoryRoot, "index.ts"))).toBe(true);
+    expect(existsSync(join(memoryRoot, "tsconfig.json"))).toBe(true);
+  });
+});
+
 function emittedDeclaration(source: string): string {
   const output = mkdtempSync(join(tmpdir(), "memory-contract-declaration-"));
   try {
