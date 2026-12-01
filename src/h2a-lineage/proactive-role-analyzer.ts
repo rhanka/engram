@@ -581,6 +581,7 @@ const STAGE1: StageTwoOutcome["engineKind"] = "deterministic-rules-v1";
 /**
  * Stage-2 gate with zero-retry fallback: one `decide` call at most (`S4 §2.2`, `OQ-S4-2`).
  * The unauthenticated ceiling holds structurally: candidates come from post-ceiling effective scores.
+ * The subagent clamp holds structurally: a clamped session never reaches the port.
  * Only the ambiguous top-2 may be crowned; confidence always comes from the winning role's score.
  */
 export function decideStageTwo(
@@ -590,6 +591,7 @@ export function decideStageTwo(
 ): StageTwoOutcome & { readonly calls: number } {
   const fallback = { role: resolved.role, engineKind: STAGE1, accepted: false as const };
   if (!context.stage2OptIn || !context.clusterHealthy || context.degradedActive) return { ...fallback, calls: 0 };
+  if (resolved.subagentClamped) return { ...fallback, calls: 0 };
   if (!isAmbiguousTopTwo(resolved.top1Bps, resolved.top2Bps)) return { ...fallback, calls: 0 };
   const port = context.tieBreak;
   if (port === undefined) return { ...fallback, calls: 0 };
