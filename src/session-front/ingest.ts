@@ -47,6 +47,8 @@ export interface EngramSessionIngestFrontOptionsV1 {
     | Partial<SessionContextPolicyV1>
     | ((scope: SessionFrontScopeV1) => Promise<Partial<SessionContextPolicyV1> | undefined> | Partial<SessionContextPolicyV1> | undefined);
   readonly contextEngine?: SessionContextEngineV1;
+  readonly maxTokensOverride?: number;
+  readonly countTokens?: (text: string) => number;
 }
 
 const KNOWN_SLICES = ["track", "git", "architecture", "rules", "memory"] as const;
@@ -207,6 +209,9 @@ export interface IngestRecordWithReaderResultV1 {
 export interface IngestInternalHandleV1 {
   readonly originalRecordSessionEvent: EngramSessionIngestFrontPort["recordSessionEvent"];
   readonly contextEngine?: SessionContextEngineV1;
+  readonly store: SessionFrontStoreV1;
+  readonly maxTokensOverride?: number;
+  readonly countTokens?: (text: string) => number;
   readonly recordWithReader: (
     envelope: RawSessionEventEnvelope,
     reader?: SessionContextReaderV1,
@@ -214,11 +219,18 @@ export interface IngestInternalHandleV1 {
 }
 
 const INGEST_HANDLES = new WeakMap<EngramSessionIngestFrontPort, IngestInternalHandleV1>();
+const RECEIPT_BUDGETS = new WeakMap<object, { readonly viewMaxTokens?: number }>();
 
 export function getIngestInternalHandle(
   port: EngramSessionIngestFrontPort,
 ): IngestInternalHandleV1 | undefined {
   return INGEST_HANDLES.get(port);
+}
+
+export function getIngestReceiptBudget(
+  receiptValue: object,
+): { readonly viewMaxTokens?: number } | undefined {
+  return RECEIPT_BUDGETS.get(receiptValue);
 }
 
 /**
@@ -312,10 +324,10 @@ export function createEngramSessionIngestFront(
           : options.contextEngine
             ? undefined
             : slices.value.readySlicePayloads;
-        return {
+        const out = {
           ...(viewMaxTokens === undefined ? {} : { viewMaxTokens }),
           result: {
-            ok: true,
+            ok: true as const,
             value: {
               status: receipt.status,
               eventRecordId: receipt.eventRecordId,
@@ -335,6 +347,11 @@ export function createEngramSessionIngestFront(
             },
           },
         };
+        RECEIPT_BUDGETS.set(
+          out.result.value,
+          viewMaxTokens === undefined ? {} : { viewMaxTokens },
+        );
+        return out;
       } catch {
         return { result: fail("STORE_UNAVAILABLE", "Session front could not complete the write.", true) };
       }
@@ -430,6 +447,9 @@ export function createEngramSessionIngestFront(
   INGEST_HANDLES.set(port, {
     originalRecordSessionEvent: port.recordSessionEvent,
     ...(options.contextEngine === undefined ? {} : { contextEngine: options.contextEngine }),
+    store: options.store,
+    ...(options.maxTokensOverride === undefined ? {} : { maxTokensOverride: options.maxTokensOverride }),
+    ...(options.countTokens === undefined ? {} : { countTokens: options.countTokens }),
     recordWithReader: internal.recordWithReader,
   });
   return port;
