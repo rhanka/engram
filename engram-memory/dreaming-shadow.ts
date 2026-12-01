@@ -2,6 +2,8 @@ import {
   assertClosedKeys,
   enterDreaming,
   parseIntInRange,
+  parseNonBlankId,
+  readClockInstantOnce,
   readRootRecordOnce,
   refuseDreaming,
   type DreamingResultV1,
@@ -200,8 +202,110 @@ export function isProspectiveConfirmationCountedV1(input: unknown)
   });
 }
 
-/** Proof that the pairing and wilson brands cannot be forged. */
-function pairingBrandIsRequired(): void {
+export type AdmittedGateV1 = ShadowAdmitted<"gate", {
+  readonly tenant_id: string; readonly workspace_id: string;
+  readonly lineage: string; readonly target_domain: string;
+  readonly gate_state: ShadowGateStateV1;
+  readonly clause1_sample_windows: boolean;
+  readonly clause2_lcb: boolean; readonly clause3_canaries: boolean;
+  readonly clause4_discrimination: boolean;
+  readonly clause5_no_boundary: boolean;
+  readonly lcb_0_95: number; readonly evaluated_at: string;
+}>;
+
+const GATE_KEYS = new Set(["tenant_id", "workspace_id", "lineage",
+  "target_domain", "policy_profile_id", "drafter_model_family",
+  "verifier_evaluator_id", "n_drafts", "n_verified_pass", "n_confirmed",
+  "n_refuted", "n_distinct_windows", "n_canaries",
+  "canary_false_pass_count", "policy_boundary_violation_count",
+  "post_verify_hallucinated_citation_count_50", "drafter_family_rotated",
+  "verifier_evaluator_rotated"]);
+const GATE_REQUIRED = [...GATE_KEYS];
+
+export function evaluateShadowCalibrationGateV1(input: unknown,
+  clock: unknown): DreamingResultV1<AdmittedGateV1> {
+  return enterDreaming("gate", () => {
+    const rec = readRootRecordOnce(input, "gate");
+    assertClosedKeys(rec, "gate", GATE_KEYS, GATE_REQUIRED);
+    const tenant_id = parseNonBlankId(rec.tenant_id!, "gate.tenant_id");
+    const workspace_id = parseNonBlankId(rec.workspace_id!,
+      "gate.workspace_id");
+    const lineage = parseNonBlankId(rec.lineage!, "gate.lineage");
+    const target_domain = parseNonBlankId(rec.target_domain!,
+      "gate.target_domain");
+    parseNonBlankId(rec.policy_profile_id!, "gate.policy_profile_id");
+    parseFamily(rec.drafter_model_family!, "gate.drafter_model_family");
+    parseNonBlankId(rec.verifier_evaluator_id!,
+      "gate.verifier_evaluator_id");
+    const n_drafts = parseIntInRange(rec.n_drafts!, "gate.n_drafts",
+      0, 1_000_000);
+    const n_verified_pass = parseIntInRange(rec.n_verified_pass!,
+      "gate.n_verified_pass", 0, 1_000_000);
+    const n_confirmed = parseIntInRange(rec.n_confirmed!,
+      "gate.n_confirmed", 0, 1_000_000);
+    const n_refuted = parseIntInRange(rec.n_refuted!, "gate.n_refuted",
+      0, 1_000_000);
+    const n_windows = parseIntInRange(rec.n_distinct_windows!,
+      "gate.n_distinct_windows", 0, 10_000);
+    const n_canaries = parseIntInRange(rec.n_canaries!,
+      "gate.n_canaries", 0, 1_000_000);
+    const canary_false = parseIntInRange(rec.canary_false_pass_count!,
+      "gate.canary_false_pass_count", 0, 1_000_000);
+    const boundary = parseIntInRange(
+      rec.policy_boundary_violation_count!,
+      "gate.policy_boundary_violation_count", 0, 1_000_000);
+    const hallucinated = parseIntInRange(
+      rec.post_verify_hallucinated_citation_count_50!,
+      "gate.post_verify_hallucinated_citation_count_50", 0, 50);
+    const drafter_rotated = parseBool(rec.drafter_family_rotated!,
+      "gate.drafter_family_rotated");
+    const verifier_rotated = parseBool(rec.verifier_evaluator_rotated!,
+      "gate.verifier_evaluator_rotated");
+    if (n_confirmed > n_verified_pass) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "gate.n_confirmed",
+        "confirmed must not exceed verified passes");
+    }
+    if (n_refuted > n_verified_pass) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "gate.n_refuted",
+        "refuted must not exceed verified passes");
+    }
+    const n_resolved = n_confirmed + n_refuted;
+    if (n_resolved > n_verified_pass) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "gate.n_refuted",
+        "resolved must not exceed verified passes");
+    }
+    const lcb_0_95 = wilsonLcb95(n_confirmed, n_resolved);
+    const c1 = n_verified_pass >= SHADOW_MIN_VERIFIED_PASS &&
+      n_resolved >= SHADOW_MIN_RESOLVED && n_windows >= SHADOW_MIN_WINDOWS;
+    const c2 = lcb_0_95 >= SHADOW_WILSON_THRESHOLD;
+    const c3 = n_canaries >= SHADOW_MIN_CANARIES && canary_false === 0;
+    const rate = n_drafts === 0 ? 0 : n_verified_pass / n_drafts;
+    const c4 = n_drafts > 0 && rate >= 0.25 && rate <= 0.95;
+    const c5 = boundary === 0 && hallucinated === 0;
+    const at = readClockInstantOnce(clock, "clock");
+    let gate_state: ShadowGateStateV1 = "shadow_below_threshold";
+    if (canary_false > 0) {
+      gate_state = "shadow_circuit_broken";
+    } else if (boundary > 0) {
+      gate_state = "shadow_circuit_broken";
+    } else if (drafter_rotated === true) {
+      gate_state = "shadow_below_threshold";
+    } else if (verifier_rotated === true) {
+      gate_state = "shadow_below_threshold";
+    } else if (c1 === true && c2 === true && c3 === true && c4 === true &&
+      c5 === true) {
+      gate_state = "threshold_met_eligible";
+    }
+    return Object.freeze({ tenant_id, workspace_id, lineage,
+      target_domain, gate_state, clause1_sample_windows: c1,
+      clause2_lcb: c2, clause3_canaries: c3, clause4_discrimination: c4,
+      clause5_no_boundary: c5, lcb_0_95, evaluated_at: at.iso,
+    }) as AdmittedGateV1;
+  });
+}
+
+/** Proof that the shadow brands cannot be forged. */
+function shadowBrandsAreRequired(): void {
   // @ts-expect-error unbranded pairing cannot be forged structurally
   const p: AdmittedShadowPairingV1 = { drafter_model_family: "anthropic",
     verifier_model_family: "google", quarantined: false,
@@ -211,5 +315,12 @@ function pairingBrandIsRequired(): void {
     lcb_0_95: 0.8617, meets_threshold: true };
   // @ts-expect-error unbranded prospective cannot be forged
   const q: AdmittedProspectiveV1 = { counts_toward_confirmed: true };
-  void [p, w, q, pairingBrandIsRequired];
+  // @ts-expect-error unbranded gate cannot be forged structurally
+  const g: AdmittedGateV1 = { tenant_id: "t", workspace_id: "w",
+    lineage: "l", target_domain: "engram-permanent-lesson",
+    gate_state: "threshold_met_eligible", clause1_sample_windows: true,
+    clause2_lcb: true, clause3_canaries: true,
+    clause4_discrimination: true, clause5_no_boundary: true,
+    lcb_0_95: 0.8617, evaluated_at: "2026-11-14T09:00:00.000Z" };
+  void [p, w, q, g, shadowBrandsAreRequired];
 }

@@ -1,9 +1,38 @@
 import { describe, expect, it } from "vitest";
 import {
   computeWilsonLcb95V1,
+  evaluateShadowCalibrationGateV1,
   isProspectiveConfirmationCountedV1,
   verifyShadowVerifierPairingV1,
 } from "../engram-memory/dreaming-shadow.js";
+
+function clockAt(iso: string): { now: () => string } {
+  return { now: () => iso };
+}
+
+function gateBase(overrides: Record<string, unknown> = {}): unknown {
+  return freeze({
+    tenant_id: "tenant-a",
+    workspace_id: "workspace-a",
+    lineage: "lineage-a",
+    target_domain: "engram-permanent-lesson",
+    policy_profile_id: "profile-a",
+    drafter_model_family: "anthropic",
+    verifier_evaluator_id: "eval-a",
+    n_drafts: 40,
+    n_verified_pass: 30,
+    n_confirmed: 24,
+    n_refuted: 0,
+    n_distinct_windows: 3,
+    n_canaries: 10,
+    canary_false_pass_count: 0,
+    policy_boundary_violation_count: 0,
+    post_verify_hallucinated_citation_count_50: 0,
+    drafter_family_rotated: false,
+    verifier_evaluator_rotated: false,
+    ...overrides,
+  });
+}
 
 function freeze<T>(v: T): T {
   return Object.freeze(v) as T;
@@ -145,3 +174,5 @@ describe("d26 prospective concordance", () => {
     }
   });
 });
+
+void [gateBase, clockAt, evaluateShadowCalibrationGateV1];
