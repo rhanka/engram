@@ -1657,6 +1657,142 @@ describe("dreaming triggers and catch-up", () => {
       expect(r2.value.scheduled_passes).toEqual([]);
       expect(r2.value.empty_window_receipts).toEqual([]);
     }
+  });
+
+  it("cross-repository uses the cohort minimum and allows an absent workspace", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const barrier = makeBarrier({
+      tenant_id: "tenant-a",
+      synced_workspace_ids: ["workspace-a", "workspace-b", "workspace-c"],
+      high_water_cursors: [
+        {
+          workspace_id: "workspace-a",
+          through_cursor: "900",
+          kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          synced_at: "2026-11-14T09:00:00.000Z",
+        },
+        {
+          workspace_id: "workspace-b",
+          through_cursor: "100",
+          kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          synced_at: "2026-11-14T09:00:00.000Z",
+        },
+        {
+          workspace_id: "workspace-c",
+          through_cursor: "100",
+          kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          synced_at: "2026-11-14T09:00:00.000Z",
+        },
+      ],
+    });
+    const skewed = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["cross-repository"],
+      sync_barrier: barrier,
+      watermarks: {
+        cross_repository: {
+          trigger: "cross-repository",
+          deterministic_through_cursor: "50",
+          model_synthesis_through_cursor: "50",
+          last_completed_window_id: "cross-repo:2026-W40",
+        },
+      },
+    });
+    const rs = evaluateDreamingTriggersV1(skewed, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(rs.ok).toBe(true);
+    if (rs.ok === true) {
+      expect(rs.value.scheduled_passes.length).toBe(1);
+      expect(rs.value.scheduled_passes[0]!.through_journal_cursor).toBe("100");
+      expect(rs.value.scheduled_passes[0]!.schedule_offset_ms).toBe(3483386);
+    }
+    const absentWs = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      policy,
+      remote_triggers: ["cross-repository"],
+      sync_barrier: barrier,
+    });
+    const ra = evaluateDreamingTriggersV1(absentWs, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(ra.ok).toBe(true);
+    if (ra.ok === true) expect(ra.value.scheduled_passes.length).toBe(1);
+    const absentWeekly = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      policy,
+      remote_triggers: ["weekly"],
+      sync_barrier: makeBarrier(),
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(absentWeekly, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "MISSING_GRAPH_SYNC_BARRIER",
+      "trigger.workspace_id",
+    );
+  });
+
+  it("commit requires scheduler epochs on external-host and refuses supersede on track control", () => {
+    const supersede = freeze({
+      plane: "embedded-local",
+      acquired_storage_fencing_epoch: 7,
+      live_storage_fencing_epoch: 7,
+      targets: [{ record_id: "r1", operation: "supersede", track_controlled: true }],
+      candidates: [],
+    });
+    expectRefusal(
+      evaluateDreamingCommitPreconditionV1(supersede) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "TRACK_CONTROLLED_IMMUTABLE",
+      "commit.targets[0].operation",
+    );
+    const extAbsent = freeze({
+      plane: "external-host",
+      acquired_storage_fencing_epoch: 7,
+      live_storage_fencing_epoch: 7,
+      targets: [],
+      candidates: [],
+    });
+    expectRefusal(
+      evaluateDreamingCommitPreconditionV1(extAbsent) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "commit.live_scheduler_fencing_epoch",
+    );
+    const extOk = freeze({
+      plane: "external-host",
+      acquired_storage_fencing_epoch: 7,
+      live_storage_fencing_epoch: 7,
+      acquired_scheduler_fencing_epoch: 3,
+      live_scheduler_fencing_epoch: 3,
+      targets: [],
+      candidates: [],
+    });
+    expect(evaluateDreamingCommitPreconditionV1(extOk).ok).toBe(true);
+    const extMoved = freeze({
+      plane: "external-host",
+      acquired_storage_fencing_epoch: 7,
+      live_storage_fencing_epoch: 7,
+      acquired_scheduler_fencing_epoch: 3,
+      live_scheduler_fencing_epoch: 4,
+      targets: [],
+      candidates: [],
+    });
+    expectRefusal(
+      evaluateDreamingCommitPreconditionV1(extMoved) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "FENCE_LOST",
+      "commit.live_scheduler_fencing_epoch",
+    );
 
 
 });
