@@ -792,3 +792,130 @@ function admitExternalTextScreenRequest(raw: unknown): AdmittedExternalTextScree
     ...(screening === undefined ? {} : { screening }),
   }) as AdmittedExternalTextScreenRequest;
 }
+
+async function screenWithArmorCallback(
+  request: AdmittedExternalTextScreenRequest,
+  screening: AdmittedExternalScreeningConfig,
+  expectedPolicy: PiiArmorExpectedPolicyV1,
+  armorText: SessionPiiArmorCallbackV1,
+): Promise<SessionExternalTextScreenOutcomeV1> {
+  let rawOutcome: unknown;
+  try {
+    rawOutcome = await armorText({
+      ref: request.ref,
+      text: request.text,
+      digest: request.digest,
+      slice: request.slice,
+      maxExtractBytes: screening.maxExtractBytes,
+      binding: request.binding,
+      denyList: screening.denyList,
+    });
+  } catch {
+    return withheld("withheld_pii_armor", ["pii-armor:callback-failed"]);
+  }
+  const outcomeSnap = enterDisclosure(() =>
+    readClosedObjectOnce(rawOutcome, "piiArmorOutcome", ARMOR_OUTCOME_KEYS).fields,
+  );
+  if (!outcomeSnap.ok) return withheld("withheld_pii_armor", ["pii-armor:invalid-result"]);
+  const outcome = outcomeSnap.value;
+  if (outcome.ok === false) return withheld("withheld_pii_armor", ["pii-armor:refused"]);
+  if (
+    outcome.ok !== true ||
+    Object.hasOwn(outcome, "error") ||
+    !Object.hasOwn(outcome, "value")
+  ) {
+    return withheld("withheld_pii_armor", ["pii-armor:invalid-result"]);
+  }
+  const parsed = enterDisclosure(() =>
+    readClosedObjectOnce(outcome.value, "piiArmorResult", ARMOR_RESULT_KEYS).fields,
+  );
+  if (!parsed.ok) return withheld("withheld_pii_armor", ["pii-armor:invalid-result"]);
+  const res = parsed.value;
+  if (res.verdict === "withheld") {
+    const validReason = enterDisclosure(() =>
+      readOpaqueRef(res.reason, "piiArmorResult.reason", 256),
+    );
+    return withheld("withheld_pii_armor", [
+      validReason.ok ? validReason.value : "pii-armor:withheld",
+    ]);
+  }
+  if (res.verdict !== "allow" || typeof res.text !== "string" || !isWellFormedUnicode(res.text)) {
+    return withheld("withheld_pii_armor", ["pii-armor:invalid-verdict"]);
+  }
+  const packetBytes = Buffer.byteLength(res.text, "utf8");
+  if (packetBytes > screening.maxExtractBytes) {
+    return withheld("extract_over_limit", ["pii-armor:max-extract-bytes"]);
+  }
+  const snapped = enterDisclosure(() => {
+    for (const field of [
+      "sourceScopeRef",
+      "targetScopeRef",
+      "authorizationReceiptDigest",
+      "payloadDigest",
+    ] as const) {
+      if (res[field] !== undefined && typeof res[field] !== "string") {
+        throw new DisclosureEntryRefusal("INVALID_SCHEMA", `piiArmorResult.${field} is invalid.`);
+      }
+    }
+    const stamp =
+      res.stamp === undefined
+        ? undefined
+        : readFlatPrimitivesOnce(res.stamp, "piiArmorResult.stamp", ARMOR_STAMP_KEYS);
+    const redactionReceipt =
+      res.redactionReceipt === undefined
+        ? undefined
+        : readFlatPrimitivesOnce(
+            res.redactionReceipt,
+            "piiArmorResult.redactionReceipt",
+            ARMOR_RECEIPT_KEYS,
+          );
+    return { stamp, redactionReceipt };
+  });
+  if (!snapped.ok) return withheld("withheld_pii_armor", ["pii-armor:invalid-result"]);
+  const actualPayloadDigest = sha256Text(res.text);
+  if (res.payloadDigest !== undefined && res.payloadDigest !== actualPayloadDigest) {
+    return withheld("withheld_pii_armor", ["pii-armor:payload-digest-mismatch"]);
+  }
+  const egress = evaluateEgressBoundaryV1({
+    boundary: "external-model",
+    metamodelClass: "context_summary",
+    ...(res.sourceScopeRef === undefined ? {} : { sourceScopeRef: res.sourceScopeRef as string }),
+    ...(res.targetScopeRef === undefined ? {} : { targetScopeRef: res.targetScopeRef as string }),
+    ...(res.authorizationReceiptDigest === undefined
+      ? {}
+      : { authorizationReceiptDigest: res.authorizationReceiptDigest as Sha256Digest }),
+    payloadDigest: actualPayloadDigest,
+    ...(snapped.value.stamp === undefined
+      ? {}
+      : { piiArmorStamp: snapped.value.stamp as unknown as PiiArmorStampV1 }),
+    ...(snapped.value.redactionReceipt === undefined
+      ? {}
+      : {
+          redactionReceipt:
+            snapped.value.redactionReceipt as unknown as PiiArmorRedactionReceiptV1,
+        }),
+    expectedPolicy,
+    packetBytes,
+    maxPacketBytes: screening.maxExtractBytes,
+  });
+  if (!egress.ok || !egress.value.crossesBoundary) {
+    const code = egress.ok ? "UNAUTHORIZED" : egress.error.code;
+    return withheld("withheld_pii_armor", [`pii-armor:${code}`]);
+  }
+  if (snapped.value.redactionReceipt?.sourceRecordDigest !== request.digest) {
+    return withheld("withheld_pii_armor", ["pii-armor:source-digest-mismatch"]);
+  }
+  if (
+    request.binding.content_policy_digest !== undefined &&
+    res.authorizationReceiptDigest !== request.binding.content_policy_digest
+  ) {
+    return withheld("withheld_pii_armor", ["pii-armor:policy-digest-mismatch"]);
+  }
+  const postHit = screenD7AndBuiltinD8(screening, res.text);
+  if (postHit !== undefined) return postHit;
+  return Object.freeze({
+    disclosure: "text" as const,
+    text: res.text,
+    piiArmorStamp: egress.value.stamp,
+  });
+}
