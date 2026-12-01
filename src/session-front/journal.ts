@@ -38,7 +38,6 @@ import {
   type SessionReadOnlyDeliveryV1,
   type Sha256Digest,
 } from "../session-front-contracts.js";
-import { getIngestInternalHandle, getIngestReceiptBudget } from "./ingest.js";
 import type { SessionFrontStoreV1 } from "../../engram-memory/dist/session-front-engine.js";
 
 const FACTS_SLOT_KEY = "__engram_sj2c_facts_v1__";
@@ -902,54 +901,83 @@ async function executeNoteSessionEvent(
     openJournalFactsSlot(envelope.tenantId, envelope.workspaceId, envelope.idempotencyKey);
   }
   let slotFacts: JournalFactsV1 | undefined;
+  let recorded: Result<RawSessionEventReceipt>;
   try {
-    const handle = getIngestInternalHandle(config.ingest);
-    const engine = config.contextEngine ?? handle?.contextEngine;
-    const recordProp = readDataPropertyOnChain(config.ingest, "recordSessionEvent");
-    const useDirectHandle =
-      handle !== undefined &&
-      recordProp.found &&
-      recordProp.value === handle.originalRecordSessionEvent &&
-      (config.contextEngine === undefined || config.contextEngine === handle.contextEngine);
-    let recorded: Result<RawSessionEventReceipt>;
-    let policyViewMaxTokens: number | undefined;
-    if (useDirectHandle) {
-      const out = await handle.recordWithReader(envelope, plan.reader);
-      recorded = out.result;
-      policyViewMaxTokens = out.viewMaxTokens;
-    } else {
-      recorded = await config.ingest.recordSessionEvent(envelope);
-      if (recorded.ok) {
-        const budgeted = getIngestReceiptBudget(recorded.value);
-        if (budgeted !== undefined) policyViewMaxTokens = budgeted.viewMaxTokens;
-      }
-      if (recorded.ok && envelope.contextRequest !== undefined && plan.reader !== undefined && engine) {
-        const rendered = await engine.recomputeDelivery({
-          scope: { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId },
-          eventRecordId: recorded.value.eventRecordId,
-          reader: plan.reader,
-        });
-        if (!rendered.ok) return { recorded: rendered };
-        const { readySlicePayloads: _prev, ...rest } = recorded.value;
-        recorded = {
-          ok: true,
-          value: {
-            ...rest,
-            readySlices: [...rendered.value.readySlices],
-            ...(rendered.value.readySlicePayloads
-              ? { readySlicePayloads: { ...rendered.value.readySlicePayloads } }
-              : {}),
-            contextDelivery: rendered.value.contextDelivery,
-          },
-        };
-      }
-    }
+    recorded = await config.ingest.recordSessionEvent(envelope);
+  } catch {
     if (hasReader) {
-      slotFacts = takeJournalFacts(
-        envelope.tenantId,
-        envelope.workspaceId,
-        envelope.idempotencyKey,
-      );
+      takeJournalFacts(envelope.tenantId, envelope.workspaceId, envelope.idempotencyKey);
+    }
+    return {
+      recorded: {
+        ok: false,
+        error: {
+          operation: "capture",
+          code: "STORE_UNAVAILABLE",
+          message: "Session journal could not complete the write.",
+          retryable: true,
+        },
+      },
+    };
+  }
+  let facts: JournalFactsV1 | undefined;
+  if (hasReader) {
+    facts = takeJournalFacts(envelope.tenantId, envelope.workspaceId, envelope.idempotencyKey);
+  }
+  void slotFacts;
+  try {
+    if (!recorded.ok) return { recorded };
+    if (!hasReader || facts === undefined) return { recorded };
+    if (recorded.value.contextDelivery === undefined) return { recorded };
+    if (facts.eventRecordId !== recorded.value.eventRecordId) return { recorded };
+    if (facts.sessionPseudoId !== envelope.sessionPseudoId) return { recorded };
+    const engine = config.contextEngine ?? facts.contextEngine;
+    if (engine === undefined) return { recorded };
+    if (envelope.contextRequest === undefined && plan.screenExternal) return { recorded };
+    if (!plan.screenExternal) {
+      const renderedLocal = await engine.recomputeDelivery({
+        scope: { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId },
+        eventRecordId: facts.eventRecordId,
+        reader: plan.reader,
+      });
+      if (!renderedLocal.ok) return { recorded: renderedLocal };
+      const { readySlicePayloads: _prevLocal, ...restLocal } = recorded.value;
+      void _prevLocal;
+      recorded = {
+        ok: true,
+        value: {
+          ...restLocal,
+          readySlices: [...renderedLocal.value.readySlices],
+          ...(renderedLocal.value.readySlicePayloads
+            ? { readySlicePayloads: { ...renderedLocal.value.readySlicePayloads } }
+            : {}),
+          contextDelivery: renderedLocal.value.contextDelivery,
+        },
+      };
+      return { recorded };
+    }
+    if (host.binding === undefined || config.externalScreening === undefined) return { recorded };
+    const renderedA = await engine.recomputeDelivery({
+      scope: { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId },
+      eventRecordId: facts.eventRecordId,
+      reader: { isLocal: false, contentAuthorized: true },
+    });
+    if (!renderedA.ok) return { recorded };
+    if (renderedA.value.contextDelivery === undefined) return { recorded };
+    const aDel = renderedA.value.contextDelivery;
+    const screenedReceipt = {
+      ...recorded.value,
+      readySlices: [...renderedA.value.readySlices],
+      ...(renderedA.value.readySlicePayloads
+        ? { readySlicePayloads: { ...renderedA.value.readySlicePayloads } }
+        : {}),
+      contextDelivery: aDel,
+    };
+    recorded = { ok: true, value: screenedReceipt };
+    const slotFactsTake = facts;
+    void slotFactsTake;
+    if (false) {
+      slotFacts = takeJournalFacts(envelope.tenantId, envelope.workspaceId, envelope.idempotencyKey);
       if (slotFacts === undefined && plan.screenExternal) return { recorded };
     }
     if (
@@ -968,7 +996,7 @@ async function executeNoteSessionEvent(
           cursor: delivery.watermark.cursor,
         },
         ...(engine === undefined ? {} : { getQuery: engine.getQuery.bind(engine) }),
-        ...(handle?.store === undefined ? {} : { store: handle.store }),
+        ...(facts.store === undefined ? {} : { store: facts.store }),
       };
       const screened = await applyExternalDeliveryScreening(
         recorded.value,
@@ -977,11 +1005,11 @@ async function executeNoteSessionEvent(
         config.externalScreening,
         provenance,
         {
-          ...(policyViewMaxTokens === undefined ? {} : { viewMaxTokens: policyViewMaxTokens }),
-          ...(handle?.maxTokensOverride === undefined
+          ...(facts.viewMaxTokens === undefined ? {} : { viewMaxTokens: facts.viewMaxTokens }),
+          ...(facts.maxTokensOverride === undefined
             ? {}
-            : { maxTokensOverride: handle.maxTokensOverride }),
-          ...(handle?.countTokens === undefined ? {} : { countTokens: handle.countTokens }),
+            : { maxTokensOverride: facts.maxTokensOverride }),
+          ...(facts.countTokens === undefined ? {} : { countTokens: facts.countTokens }),
         },
       );
       return { recorded: { ok: true, value: screened } };
