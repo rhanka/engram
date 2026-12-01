@@ -456,6 +456,127 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     },
   );
 
+  it("t2: one function decides disclosure for both transports", async () => {
+    const localB = makeBinding({
+      reader_model_ref: "ollama:qwen3",
+      reader_is_local: true,
+      reader_content_authorized: true,
+    });
+    const extAuthB = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      reader_is_local: false,
+      reader_content_authorized: true,
+      content_policy_digest: POLICY_DIGEST,
+    });
+    const extUnauthB = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      reader_is_local: false,
+      reader_content_authorized: false,
+    });
+
+    expect(classifySessionReader(localB)).toEqual({
+      ok: true,
+      value: {
+        readerClass: "local",
+        hasReaderFact: true,
+        isLocal: true,
+        contentAuthorized: false,
+        readerModelRef: "ollama:qwen3",
+      },
+    });
+    expect(classifySessionReader(extAuthB)).toEqual({
+      ok: true,
+      value: {
+        readerClass: "external_authorized",
+        hasReaderFact: true,
+        isLocal: false,
+        contentAuthorized: true,
+        readerModelRef: "anthropic:claude-sonnet-4",
+      },
+    });
+    expect(classifySessionReader(extUnauthB)).toEqual({
+      ok: true,
+      value: {
+        readerClass: "external_unauthorized",
+        hasReaderFact: true,
+        isLocal: false,
+        contentAuthorized: false,
+        readerModelRef: "anthropic:claude-sonnet-4",
+      },
+    });
+
+    const cases = [
+      {
+        input: { sourceSessionPseudoId: SESSION_A, binding: extUnauthB },
+        want: {
+          disclosure: "text",
+          readerClass: "external_unauthorized",
+          isOwnSession: true,
+          requiresExternalScreening: false,
+        },
+      },
+      {
+        input: {
+          sourceSessionPseudoId: SESSION_A,
+          authoredBy: "shadow" as const,
+          binding: extUnauthB,
+        },
+        want: {
+          disclosure: "text",
+          readerClass: "external_unauthorized",
+          isOwnSession: true,
+          requiresExternalScreening: false,
+        },
+      },
+      {
+        input: {
+          sourceSessionPseudoId: SESSION_A,
+          authoredBy: "main_model" as const,
+          binding: extUnauthB,
+        },
+        want: {
+          disclosure: "text",
+          readerClass: "external_unauthorized",
+          isOwnSession: true,
+          requiresExternalScreening: false,
+        },
+      },
+      {
+        input: { sourceSessionPseudoId: SESSION_B, binding: extUnauthB },
+        want: {
+          disclosure: "reference",
+          readerClass: "external_unauthorized",
+          isOwnSession: false,
+          requiresExternalScreening: false,
+        },
+      },
+      {
+        input: {
+          sourceSessionPseudoId: SESSION_A,
+          authoredBy: "dreaming" as const,
+          binding: extUnauthB,
+        },
+        want: {
+          disclosure: "reference",
+          readerClass: "external_unauthorized",
+          isOwnSession: false,
+          requiresExternalScreening: false,
+        },
+      },
+    ];
+    for (const transport of ["journal_ingest", "mcp_search"] as const) {
+      for (const entry of cases) {
+        expect(
+          decideSessionDisclosure({
+            transport,
+            currentSessionPseudoId: SESSION_A,
+            ...entry.input,
+          }),
+        ).toEqual({ ok: true, value: { transport, ...entry.want } });
+      }
+    }
+  });
+
   it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
       "nothing from the platform",
