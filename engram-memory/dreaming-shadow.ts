@@ -130,12 +130,42 @@ export function verifyShadowVerifierPairingV1(input: unknown)
   });
 }
 
-export const SHADOW_NEUTRAL_DOMAINS_V1 = ["engram-permanent-lesson",
+export const SHADOW_LESSON_TARGET_DOMAINS_V1 = ["engram-permanent-lesson",
   "track-typed-proposal", "track-template-request",
+  "h2a-master-harness-audit", "h2a-repo-overlay-proposal",
   "spec-amendment-draft"] as const;
+export type ShadowLessonTargetDomainV1 =
+  (typeof SHADOW_LESSON_TARGET_DOMAINS_V1)[number];
+export const SHADOW_NEUTRAL_DOMAINS_V1 =
+  SHADOW_LESSON_TARGET_DOMAINS_V1;
 export type ShadowNeutralDomainV1 =
   (typeof SHADOW_NEUTRAL_DOMAINS_V1)[number];
-export type ShadowLessonTargetDomainV1 = string;
+
+function parseTargetDomain(value: PlainDreamingValue, path: string)
+  : ShadowLessonTargetDomainV1 {
+  if (typeof value !== "string" ||
+    !(SHADOW_LESSON_TARGET_DOMAINS_V1 as readonly string[]).includes(
+      value)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path,
+      `${path} must be a closed shadow target domain`);
+  }
+  return value as ShadowLessonTargetDomainV1;
+}
+
+function parseShadowStatement(value: PlainDreamingValue, path: string)
+  : string {
+  if (typeof value !== "string" || value.trim().length === 0 ||
+    value.includes("\0")) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path,
+      `${path} must be a non-blank statement`);
+  }
+  const bytes = new TextEncoder().encode(value).length;
+  if (bytes > 2048) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path,
+      `${path} must be <= 2048 UTF-8 bytes`);
+  }
+  return value;
+}
 export const SHADOW_GATE_STATES_V1 = ["shadow_below_threshold",
   "threshold_met_eligible", "shadow_circuit_broken"] as const;
 export type ShadowGateStateV1 = (typeof SHADOW_GATE_STATES_V1)[number];
@@ -229,7 +259,8 @@ export function isProspectiveConfirmationCountedV1(input: unknown)
 
 export type AdmittedGateV1 = ShadowAdmitted<"gate", {
   readonly tenant_id: string; readonly workspace_id: string;
-  readonly lineage: string; readonly target_domain: string;
+  readonly lineage: string;
+  readonly target_domain: ShadowLessonTargetDomainV1;
   readonly gate_state: ShadowGateStateV1;
   readonly clause1_sample_windows: boolean;
   readonly clause2_lcb: boolean; readonly clause3_canaries: boolean;
@@ -256,7 +287,7 @@ export function evaluateShadowCalibrationGateV1(input: unknown,
     const workspace_id = parseNonBlankId(rec.workspace_id!,
       "gate.workspace_id");
     const lineage = parseNonBlankId(rec.lineage!, "gate.lineage");
-    const target_domain = parseNonBlankId(rec.target_domain!,
+    const target_domain = parseTargetDomain(rec.target_domain!,
       "gate.target_domain");
     parseNonBlankId(rec.policy_profile_id!, "gate.policy_profile_id");
     parseFamily(rec.drafter_model_family!, "gate.drafter_model_family");
@@ -367,7 +398,8 @@ export function isShadowEmissionAllowedV1(input: unknown)
 }
 
 export type AdmittedBlindInputV1 = ShadowAdmitted<"blind", {
-  readonly statement: string; readonly target_domain: string;
+  readonly statement: string;
+  readonly target_domain: ShadowLessonTargetDomainV1;
   readonly citation_digests: readonly string[];
 }>;
 
@@ -380,12 +412,9 @@ export function buildShadowVerifierInputV1(input: unknown)
   return enterDreaming("blind", () => {
     const rec = readRootRecordOnce(input, "blind");
     assertClosedKeys(rec, "blind", BLIND_KEYS, BLIND_REQUIRED);
-    const statement = parseNonBlankId(rec.statement!, "blind.statement");
-    if (statement.length > 2048) {
-      refuseDreaming("DREAMING_INVALID_SCHEMA", "blind.statement",
-        "statement exceeds 2048 chars");
-    }
-    const target_domain = parseNonBlankId(rec.target_domain!,
+    const statement = parseShadowStatement(rec.statement!,
+      "blind.statement");
+    const target_domain = parseTargetDomain(rec.target_domain!,
       "blind.target_domain");
     const raw = rec.citation_digests!;
     if (!Array.isArray(raw) || raw.length < 1 || raw.length > 100) {

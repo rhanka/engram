@@ -953,9 +953,19 @@ describe("memory neutrality", () => {
     expect(existsSync(join(root, "_extracted", "agent-stats-h2a-module", "README.md"))).toBe(false);
     // The neutrality the pin protected stays verified over the real tree:
     // no h2a coupling in engram-memory sources, by text and by import edge.
+    // Row 68 (3-E2, S3:1021 §2.2) mandates two closed target-domain literals
+    // that contain h2a; they are data values, not a coupling, and stay the
+    // only allowed h2a occurrences in engram-memory sources.
     const staging = "h2" + "a";
+    const allowedH2aLiterals = ["h2a-master-harness-audit",
+      "h2a-repo-overlay-proposal"];
+    const stripAllowed = (content: string): string => {
+      let out = content;
+      for (const lit of allowedH2aLiterals) out = out.split(lit).join("");
+      return out;
+    };
     const coupled = sourceFiles()
-      .filter((file) => file.content.includes(staging))
+      .filter((file) => stripAllowed(file.content).includes(staging))
       .map((file) => file.path);
     expect(coupled, "engram-memory sources must carry no h2a coupling").toEqual([]);
     expect(checkImportClosure(sourceFiles(), "source")).toEqual([]);
@@ -1109,9 +1119,17 @@ describe("memory neutrality", () => {
       emittedDeclaration("engram-memory/contracts/index.ts"),
     ];
     const consumerNamespace = "@sen" + "tropic/";
+    const stagingId = "h2" + "a";
+    const allowedH2aLiterals = ["h2a-master-harness-audit",
+      "h2a-repo-overlay-proposal"];
+    const stripAllowed = (artifact: string): string => {
+      let out = artifact;
+      for (const lit of allowedH2aLiterals) out = out.split(lit).join("");
+      return out;
+    };
     const forbiddenIdentifiers = [
       consumerNamespace,
-      "h2" + "a",
+      stagingId,
       "principal_owner",
       "leg1_verdict_ref",
       "leg2_verdict_ref",
@@ -1120,7 +1138,10 @@ describe("memory neutrality", () => {
       "review_status",
     ];
     const violations = forbiddenIdentifiers.filter((identifier) =>
-      closure.some((artifact) => artifact.includes(identifier)),
+      identifier === stagingId
+        ? closure.some((artifact) =>
+          stripAllowed(artifact).includes(identifier))
+        : closure.some((artifact) => artifact.includes(identifier)),
     );
 
     expect(
