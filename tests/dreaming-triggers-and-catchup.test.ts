@@ -823,4 +823,48 @@ describe("dreaming triggers and catch-up", () => {
       });
     }
   });
+
+  it("late-sync caps amended windows per cycle", () => {
+    const policy = makePolicy({
+      local_iana_timezone: "UTC",
+      max_late_sync_revisions_per_window: 3,
+      max_amended_windows_per_cycle: 2,
+    });
+    const barrier = makeBarrier({
+      tenant_id: "tenant-a",
+      synced_workspace_ids: ["workspace-a"],
+      high_water_cursors: [
+        {
+          workspace_id: "workspace-a",
+          through_cursor: "500",
+          kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          synced_at: "2026-11-14T09:00:00.000Z",
+        },
+      ],
+    });
+    const slices = [40, 41, 42].map((w) => ({
+      base_window_id: `iso-week:2026-W${w}`,
+      previous_revision: 0,
+      prior_through_cursor: "100",
+      new_through_cursor: "150",
+      admitted_record_count: 1,
+      window_closed_at: `2026-10-${w - 30}T00:00:00.000Z`,
+    }));
+    const input = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["late-sync-amendment"],
+      sync_barrier: barrier,
+      late_sync_slices: slices,
+    });
+    const res = evaluateDreamingTriggersV1(input, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.scheduled_passes.length).toBe(2);
+      expect(res.value.absorbed_windows.length).toBe(1);
+      expect(res.value.absorbed_windows[0]!.reason).toBe("cycle_window_cap_exceeded");
+    }
+  });
 });
