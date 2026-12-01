@@ -4741,6 +4741,98 @@ describe("tests/session-journal-wrapper.test.ts", () => {
         memory: `${refB}: ok1\n${refLine(refA, "ok-a")}`,
       });
     }
+    // (b) X17 and its condition: an engine double moves one watermark or digest field of one render only.
+    const spyPortResults = (h: Harness) => {
+      const orig = h.front.recordSessionEvent;
+      const results: Awaited<ReturnType<typeof orig>>[] = [];
+      (h.front as { recordSessionEvent: typeof orig }).recordSessionEvent = async (env) => {
+        const result = await orig(env);
+        results.push(result);
+        return result;
+      };
+      return results;
+    };
+    type Delivery = Extract<
+      Awaited<ReturnType<Harness["contextEngine"]["recomputeDelivery"]>>,
+      { ok: true }
+    >["value"]["contextDelivery"];
+    const moves: Record<string, (d: Delivery) => Delivery> = {
+      cursor: (d) => ({ ...d, watermark: { ...d.watermark, cursor: String(Number(d.watermark.cursor) + 1) } }),
+      queryVersion: (d) => ({ ...d, watermark: { ...d.watermark, queryVersion: d.watermark.queryVersion + 1 } }),
+      queryId: (d) => ({ ...d, watermark: { ...d.watermark, queryId: `${d.watermark.queryId}x` } }),
+      queryDigest: (d) => ({ ...d, queryDigest: OTHER_DIGEST }),
+    };
+    for (const [field, move] of Object.entries(moves)) {
+      for (const side of ["R", "A"] as const) {
+        const h = createHarness({}, { externalScreening: { denyList } });
+        await h.contextEngine.noteDecision(keyB, "ok1", SESSION_B);
+        const q = await h.contextEngine.prepareQuery(keyB);
+        const decRef = `decision:${q.queryId}:${sha256("ok1").slice(7, 15)}:1`;
+        const real = h.contextEngine;
+        let moved = 0;
+        const double: typeof real = {
+          ...real,
+          recomputeDelivery: async (input) => {
+            const rendered = await real.recomputeDelivery(input);
+            if (!rendered.ok || (input.reader === undefined) !== (side === "R")) return rendered;
+            moved += 1;
+            const contextDelivery = move(rendered.value.contextDelivery);
+            return { ok: true as const, value: { ...rendered.value, contextDelivery } };
+          },
+        };
+        const results = spyPortResults(h);
+        const port = createEngramSessionJournalPort({
+          ingest: h.front,
+          contextEngine: double,
+          externalScreening: { denyList },
+        });
+        const out = await port.noteSessionEvent(restart(`t10d-${field}-${side}`), { binding: extAuthB });
+        expect([moved, results.length], `${field} moved on ${side}`).toEqual([1, 1]);
+        expect(out.recorded).toBe(results[0]);
+        expect(out.recorded.ok).toBe(true);
+        if (!out.recorded.ok) return;
+        expect(out.recorded.value.readySlicePayloads).toEqual({ memory: refLine(decRef, "ok1") });
+      }
+    }
+    // (c) X14: a long foreign pin overflows the A render while the screened pack fits.
+    {
+      const h = createHarness(
+        { journalPolicy: { journalEnabled: true, viewMaxTokens: 100 } },
+        { externalScreening: { denyList } },
+        { viewMaxTokens: 100 },
+      );
+      const longPin = `ORION ${"x".repeat(400)}`;
+      const pinned = await h.contextEngine.notePinnedRequest(keyB, longPin);
+      await h.contextEngine.noteDecision(keyB, "ok1", SESSION_B);
+      const pinRef = `pinned:${pinned.queryId}:v${pinned.version}`;
+      const decRef = `decision:${pinned.queryId}:${sha256("ok1").slice(7, 15)}:1`;
+      const results = spyPortResults(h);
+      const out = await h.journal.noteSessionEvent(restart("t10d-overflow"), { binding: extAuthB });
+      expect(results.length).toBe(1);
+      expect(out.recorded).toBe(results[0]);
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+      expect(out.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([pinRef, decRef]);
+      expect(out.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+        "reference",
+        "reference",
+      ]);
+      expect(out.recorded.value.readySlicePayloads).toEqual({
+        track: refLine(pinRef, longPin),
+        memory: refLine(decRef, "ok1"),
+      });
+      expect(out.recorded.value.contextDelivery.byteLength).toBe(248);
+      expect(out.recorded.value.contextDelivery.overflow).toBeUndefined();
+      const renderedA = await h.contextEngine.recomputeDelivery({
+        scope: { tenantId: TENANT_ID, workspaceId: WORKSPACE_ID },
+        eventRecordId: out.recorded.value.eventRecordId,
+        reader: { isLocal: false, contentAuthorized: true },
+      });
+      expect(renderedA.ok).toBe(true);
+      if (!renderedA.ok) return;
+      expect(renderedA.value.contextDelivery.items.map((i) => i.ref)).toEqual([pinRef, "pointer:decisions:1"]);
+      expect(renderedA.value.contextDelivery.overflow).toBe("pinned_request_over_ceiling");
+    }
   });
 
   it("t11: exact entry refusal messages, key count bound, sparse slice arrays, and surrogate text", async () => {
