@@ -739,22 +739,51 @@ describe("d26 shadow draft contract", () => {
     expect(res.ok).toBe(true);
   });
 
-  it("a full spec draft is admitted", () => {
-    const res = validateShadowLessonDraftV1(draftBase({
-      pass_idempotency_key: "pass-a",
-      trigger: "nightly",
-      watch_signature: { cited_path_fingerprints: [digestA],
-        cited_symbol_or_rule_keys: ["sym-a"],
-        predicted_failure_codes: ["E_GATE"] },
-      drafter_receipt: { provider_id: "acme",
-        model_family: "anthropic", served_model_id: "claude-4",
-        route_attempt_digest: digestB },
-      draft_digest: digestB,
-    }));
+  it("a verbatim spec draft is admitted", () => {
+    const res = validateShadowLessonDraftV1(draftBase({}));
     expect(res.ok).toBe(true);
     if (res.ok === true) {
       expect(res.value.draft_id).toBe("draft-a");
       expect(res.value.citations.length).toBe(2);
+      expect(res.value.drafter_model_family).toBe("anthropic");
+      expect(res.value.drafter_receipt.model_family).toBe("anthropic");
+      expect(res.value.watch_signature.cited_path_fingerprints).toEqual(
+        [digestA]);
+      expect(res.value.draft_digest).toBe(digestB);
+    }
+  });
+
+  it("a matching top-level family is admitted as a cross-check", () => {
+    const res = validateShadowLessonDraftV1(draftBase({
+      drafter_model_family: "anthropic",
+    }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.drafter_model_family).toBe("anthropic");
+    }
+  });
+
+  it("a contradicting top-level family is refused", () => {
+    const res = validateShadowLessonDraftV1(draftBase({
+      drafter_model_family: "google",
+    }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("draft.drafter_model_family");
+      expect(res.refusal.reason).toBe("drafter_family_incoherent");
+    }
+  });
+
+  it("a subset draft without the spec tail is refused", () => {
+    const bare = { schema_version: 1, draft_id: "draft-a",
+      target_domain: "engram-permanent-lesson",
+      verification_status: "pending_verification", statement: "lesson-a",
+      drafter_model_family: "anthropic",
+      citations: [citation(digestA), citation(digestB)] };
+    const res = validateShadowLessonDraftV1(freeze(bare));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("draft.pass_idempotency_key");
     }
   });
 
