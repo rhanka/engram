@@ -990,3 +990,75 @@ function evaluateLocalMidday(opts: {
     }),
   );
 }
+
+function evaluateLocalSaturation(opts: {
+  readonly rec: ReadDreamingRecord;
+  readonly policy: AdmittedSchedulePolicyV1;
+  readonly activity: { readonly current: string };
+  readonly quiescence: number;
+  readonly needQuiescence: number;
+  readonly nightlyCatchup: boolean;
+  readonly tenant: string;
+  readonly scopeDigest: Digest;
+  readonly policyDigest: Digest;
+  readonly scheduled: import("./dreaming-contracts.js").DreamingScheduledPassV1[];
+  readonly deferred: import("./dreaming-contracts.js").DreamingDeferredTriggerV1[];
+  readonly superseded: import("./dreaming-contracts.js").DreamingSupersededWindowV1[];
+}): void {
+  if (!Object.hasOwn(opts.rec, "context_saturation_event")) return;
+  const satRaw = opts.rec.context_saturation_event!;
+  if (satRaw === null || typeof satRaw === "undefined") return;
+  const sat = parseSaturationEvent(satRaw, "trigger.context_saturation_event");
+  const lastOrd = sat.lastOrd ?? -1;
+  const hysteresis = sat.turns >= opts.policy.saturation_min_turn_delta ||
+    sat.bytes >= opts.policy.saturation_min_byte_delta;
+  const fires = sat.recorded === true &&
+    sat.sweep === true &&
+    sat.ratio >= opts.policy.saturation_token_ratio_threshold &&
+    sat.ordinal > lastOrd &&
+    hysteresis;
+  if (!fires) return;
+  if (opts.nightlyCatchup) {
+    opts.superseded.push({
+      trigger: "context-saturation",
+      window_id: `sat:${sat.session}:${sat.ordinal}`,
+      reason: "superseded_by_nightly",
+    });
+    return;
+  }
+  if (opts.quiescence < opts.needQuiescence) {
+    opts.deferred.push({
+      trigger: "context-saturation",
+      reason: "quiescence_not_met",
+      remaining_quiescence_ms: opts.needQuiescence - opts.quiescence,
+    });
+    return;
+  }
+  const from = sat.cursor;
+  const through = opts.activity.current;
+  if (BigInt(from) > BigInt(through)) {
+    refuseDreaming("DREAMING_CURSOR_REGRESSION", "trigger.context_saturation_event", "sat beyond");
+  }
+  opts.scheduled.push(
+    Object.freeze({
+      plane: "embedded-local" as const,
+      trigger: "context-saturation" as const,
+      priority: "interactive" as const,
+      canonical_window_id: `sat:${sat.session}:${sat.ordinal}`,
+      coalesced_window_ids: Object.freeze([`sat:${sat.session}:${sat.ordinal}`]),
+      is_catchup: false,
+      from_journal_cursor: from,
+      through_journal_cursor: through,
+      idempotency_key: makePassKeyBody(
+        "embedded-local",
+        opts.tenant,
+        opts.scopeDigest,
+        "context-saturation",
+        `sat:${sat.session}:${sat.ordinal}`,
+        from,
+        through,
+        opts.policyDigest,
+      ) as import("./dreaming-contracts.js").AdmittedPassIdempotencyKeyV1,
+    }),
+  );
+}
