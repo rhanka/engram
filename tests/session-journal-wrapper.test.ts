@@ -1468,6 +1468,87 @@ describe("tests/session-journal-wrapper.test.ts", () => {
         "text",
       ]);
 
+      // (b) Own-session Tier-1 pinned request > 4,096 B and > viewMaxTokens stays verbatim with overflow.
+      const hPin = createHarness({}, { externalScreening: { denyList } }, { viewMaxTokens: 1_000 });
+      const longPin = "P".repeat(5_000);
+      const qPin = await hPin.contextEngine.notePinnedRequest(keyA, longPin);
+      const pinRef = `pinned:${qPin.queryId}:v${qPin.version}`;
+      const pinUnauth = await hPin.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3d-pin-unauth", contextRequest: { reset: "restart" } }),
+        { binding: extUnauthB },
+      );
+      const pinAuth = await hPin.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3d-pin-auth", contextRequest: { reset: "restart" } }),
+        { binding: extAuthB },
+      );
+      expect(pinUnauth.recorded.ok).toBe(true);
+      expect(pinAuth.recorded.ok).toBe(true);
+      if (!pinUnauth.recorded.ok || !pinUnauth.recorded.value.contextDelivery) return;
+      if (!pinAuth.recorded.ok || !pinAuth.recorded.value.contextDelivery) return;
+      expect(pinAuth.recorded.value.readySlicePayloads).toEqual({ track: `${pinRef}: ${longPin}` });
+      expect(pinAuth.recorded.value.contextDelivery.overflow).toBe("pinned_request_over_ceiling");
+      expect(pinAuth.recorded.value.contextDelivery.byteLength).toBe(
+        pinUnauth.recorded.value.contextDelivery.byteLength,
+      );
+      expect(pinAuth.recorded.value.contextDelivery.items[0]?.disclosure).toBe("text");
+
+      // Other-session pinned request > maxExtractBytes withholds cleanly without dangling overflow.
+      const hOtherPin = createHarness({}, { externalScreening: { denyList } }, { viewMaxTokens: 1_000 });
+      const qOtherPin = await hOtherPin.contextEngine.notePinnedRequest(keyB, "Q".repeat(5_000));
+      const otherPinRef = `pinned:${qOtherPin.queryId}:v${qOtherPin.version}`;
+      const otherPinAuth = await hOtherPin.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3d-other-pin", contextRequest: { reset: "restart" } }),
+        { binding: extAuthB },
+      );
+      expect(otherPinAuth.recorded.ok).toBe(true);
+      if (!otherPinAuth.recorded.ok || !otherPinAuth.recorded.value.contextDelivery) return;
+      expect(otherPinAuth.recorded.value.contextDelivery.items[0]?.disclosure).toBe("reference");
+      expect(otherPinAuth.recorded.value.contextDelivery.overflow).toBeUndefined();
+      expect(otherPinAuth.recorded.value.readySlicePayloads).toEqual({
+        track: `${otherPinRef}: [reference] (${sha256("Q".repeat(5_000))})`,
+      });
+
+      // (c) armorText expanding a short other-session extract past viewMaxTokens is downgraded.
+      const expectedPolicy = {
+        policyVersion: "armor-v1",
+        d7BlacklistVersion: denyList.version,
+        d7BlacklistDigest: denyList.digestSha256,
+      } as const;
+      const expandedText = "R".repeat(250);
+      const hCeil = createHarness(
+        {},
+        {
+          externalScreening: {
+            denyList,
+            expectedPolicy,
+            armorText: (input) => {
+              const bundle = mintArmorBundle({
+                text: expandedText,
+                sourceRecordDigest: input.digest,
+                authorizationReceiptDigest: POLICY_DIGEST,
+                denyList,
+              });
+              return { ok: true, value: { verdict: "allow", text: expandedText, ...bundle } };
+            },
+          },
+        },
+        { viewMaxTokens: 100 },
+      );
+      const ownSmall = "own-session short note";
+      const otherTiny = "ok";
+      await hCeil.contextEngine.noteDecision(keyA, ownSmall, SESSION_A);
+      await hCeil.contextEngine.noteDecision(keyB, otherTiny, SESSION_B);
+      const ceilOut = await hCeil.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3d-ceil", contextRequest: { reset: "restart" } }),
+        { binding: extAuthB },
+      );
+      expect(ceilOut.recorded.ok).toBe(true);
+      if (!ceilOut.recorded.ok || !ceilOut.recorded.value.contextDelivery) return;
+      expect(ceilOut.recorded.value.contextDelivery.byteLength).toBeLessThanOrEqual(300);
+      expect(ceilOut.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+        "reference",
+        "text",
+      ]);
     },
   );
 
