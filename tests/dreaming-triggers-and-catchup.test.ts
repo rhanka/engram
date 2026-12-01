@@ -1065,4 +1065,123 @@ describe("dreaming triggers and catch-up", () => {
         },
       ],
     });
+    const input = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["weekly"],
+      sync_barrier: barrier,
+      watermarks: {
+        weekly: {
+          trigger: "weekly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "iso-week:2026-W40",
+        },
+      },
+    });
+    // Kills mutant that takes max(100, 500) = 500: workspace-a syncs at 100, equal to the
+    // watermark, so the span is empty with zero model calls instead of a catch-up pass.
+    const res = evaluateDreamingTriggersV1(input, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.scheduled_passes).toEqual([]);
+      expect(res.value.empty_window_receipts.length).toBe(1);
+      expect(res.value.empty_window_receipts[0]!.through_cursor).toBe("100");
+    }
+    const absentWs = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-absent",
+      policy,
+      remote_triggers: ["weekly"],
+      sync_barrier: barrier,
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(absentWs, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "MISSING_GRAPH_SYNC_BARRIER",
+      "trigger.sync_barrier",
+    );
+  });
+
+  it("cross-repository respects the D9 cohort bounds of 3 to 30 workspaces", () => {
+    const policy = makePolicy({ local_iana_timezone: "UTC" });
+    const ids = Array.from({ length: 31 }, (_, i) => `workspace-${String(i).padStart(2, "0")}`).sort();
+    const barrier = makeBarrier({
+      tenant_id: "tenant-a",
+      synced_workspace_ids: ids,
+      high_water_cursors: ids.map((id) => ({
+        workspace_id: id,
+        through_cursor: "200",
+        kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        synced_at: "2026-11-14T09:00:00.000Z",
+      })),
+    });
+    const input = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: ids[0],
+      policy,
+      remote_triggers: ["cross-repository"],
+      sync_barrier: barrier,
+    });
+    // Kills mutant that only checks `< 3`: 31 workspaces exceed the D9 `<= 30` bound,
+    // so no cross-repository pass may be scheduled.
+    const res = evaluateDreamingTriggersV1(input, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.scheduled_passes).toEqual([]);
+      expect(res.value.empty_window_receipts).toEqual([]);
+    }
+  });
+
+  it("watermark trigger values are validated, not silently ignored", () => {
+    const policy = makePolicy({
+      local_iana_timezone: "UTC",
+      local_nightly_hour: 2,
+      min_quiescence_before_scheduled_ms: 60000,
+    });
+    const input = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: {
+        current_journal_cursor: "200",
+        noted_turns_since_cursor: 0,
+        noted_turn_text_bytes_since_cursor: 0,
+        closed_sessions_since_cursor: 0,
+        closed_sessions_today: 0,
+        last_interactive_activity_at: "2026-11-14T08:00:00.000Z",
+      },
+      watermarks: {
+        nightly: {
+          trigger: null,
+          deterministic_through_cursor: "200",
+          model_synthesis_through_cursor: "200",
+          last_completed_window_id: "local-day:2026-11-14",
+        },
+      },
+    });
+    // Kills mutant that never reads watermark trigger: a null trigger must be refused.
+    expectRefusal(
+      evaluateDreamingTriggersV1(input, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.watermarks.nightly.trigger",
+    );
+  });
+
+  it("invalid last_pass_at is refused instead of silently ignored", () => {
+    const policy = makePolicy({
+      local_iana_timezone: "UTC",
+      local_nightly_hour: 2,
+      min_quiescence_before_scheduled_ms: 60000,
+    });
 });
