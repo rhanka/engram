@@ -383,20 +383,16 @@ describe("proactive role RED2: capabilities, subagent clamp, ceiling", () => {
       role: "AGENTS",
       scopes: ["scope-b"],
     });
-    const disjoint = analyzedOk(
-      baseEvent({
-        activity,
-        actorAddress: "parent-inst~child",
-        parentScopes: ["scope-a"],
-        ruleScope: {
-          ...(baseEvent().ruleScope as Record<string, unknown>),
-          allowedScopes: ["scope-z"],
-        },
-      }),
-      baseContext(),
-    );
-    expect(disjoint.proposal.candidateInstanceRoleDelta.scopes).toEqual([]);
-    expect(disjoint.proposal.candidateInstanceRoleDelta.rootScope).toBe("workspace-a");
+    expectRefusal(analyzeProactiveRole(baseEvent({
+      activity,
+      actorAddress: "parent-inst~child",
+      parentScopes: ["scope-a"],
+      ruleScope: {
+        ...(baseEvent().ruleScope as Record<string, unknown>),
+        allowedScopes: ["scope-z"],
+      },
+    }), baseContext()), "PROACTIVE_ROLE_INVALID_SCHEMA",
+    "event.ruleScope.allowedScopes", "intersect parentScopes for a subagent session");
   });
 
   it("never proposes PRINCIPAL or EXECUTIF from unauthenticated activity", () => {
@@ -469,7 +465,7 @@ describe("proactive role RED3: stage-2 tie-break with zero-retry fallback", () =
     expect(tie.calls()).toBe(1); // Kills mutant: port never called or retried
     expect(out.proposal.proposedRoleId).toBe("CONDUCTOR");
     expect(out.proposal.engineKind).toBe("llm-mesh-decision-v1");
-    expect(out.proposal.confidenceBps).toBe(9_000);
+    expect(out.proposal.confidenceBps).toBe(8_000);
     expect(out.proposal.rationale).toBe("stage1:EXECUTIF:executive-mandate+conduct-orchestration|stage2:CONDUCTOR");
     const executiveTie = tieBreakPort({ ok: true, roleId: "EXECUTIF" });
     const executiveOut = analyzedOk(
@@ -479,6 +475,19 @@ describe("proactive role RED3: stage-2 tie-break with zero-retry fallback", () =
     expect(executiveOut.proposal.proposedRoleId).toBe("EXECUTIF");
     expect(executiveOut.proposal.engineKind).toBe("llm-mesh-decision-v1");
     expect(executiveOut.proposal.confidenceBps).toBe(9_000);
+  });
+
+  it("falls back when the port crowns outside the ambiguous top-2", () => {
+    const outside = tieBreakPort({ ok: true, roleId: "AGENTS" });
+    const out = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: outside.port }),
+    );
+    expect(outside.calls()).toBe(1);
+    expect(out.proposal.proposedRoleId).toBe("EXECUTIF");
+    expect(out.proposal.engineKind).toBe("deterministic-rules-v1");
+    expect(out.proposal.confidenceBps).toBe(9_000);
+    expect(out.proposal.rationale).toBe("stage1:EXECUTIF:executive-mandate+conduct-orchestration");
   });
 
   it("stays deterministic without a call when the gate is off", () => {
@@ -960,7 +969,6 @@ describe("proactive role alternatives: each predicate stands alone", () => {
       candidates: [
         { roleId: "EXECUTIF", description: "mandate issuance and enforcement-plan adoption" },
         { roleId: "CONDUCTOR", description: "multi-instance orchestration and workpackage planning" },
-        { roleId: "AGENTS", description: "scoped code and test implementation in a feature branch" },
       ],
       stateDigest: digestOf(admittedLiteral),
       contentAuthorized: false,
