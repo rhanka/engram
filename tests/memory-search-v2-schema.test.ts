@@ -1057,6 +1057,85 @@ describe("tests/memory-search-v2-schema.test.ts", () => {
     expect(SESSION_CONTEXT_QUERY_WIRE_V2_SCHEMA.properties.version.maximum).toBe(9007199254740991);
   });
 
+  it("N1: the codec round-trips query, history match and verdict", () => {
+    const historyJournal = {
+      eventRecordId: "ev_0001",
+      digest: DIGEST,
+      locator: "session-db:0001",
+      lineStart: 1,
+      lineEnd: 2,
+      disclosure: "text",
+      text: "retry policy",
+    };
+    const historyWire = {
+      event_record_id: "ev_0001",
+      digest: DIGEST,
+      locator: "session-db:0001",
+      line_start: 1,
+      line_end: 2,
+      disclosure: "text",
+      text: "retry policy",
+    };
+    expect(toSessionContextWire(historyJournal)).toEqual(historyWire);
+    expect(fromSessionContextWire(historyWire)).toEqual(historyJournal);
+    expect(validateSessionHistoryMatchWireV1(historyWire).ok).toBe(true);
+    const queryJournal = {
+      schemaVersion: "engram.session-context-query/v1",
+      queryId: "query_sj5a_0001",
+      version: 1,
+      digest: DIGEST,
+      tenantId: "tenant-sj5a",
+      workspaceId: "workspace-sj5a",
+      derivedWorktreeId: `wt:${"d".repeat(64)}`,
+      trackScope: [],
+      ontologies: [],
+      pinnedEventRecordIds: ["ev_0001"],
+      selectors: [{
+        selectorId: SCS_A,
+        match: { kind: "text", text: "retry policy" },
+        by: "agent",
+        sourceEventRecordIds: [],
+      }],
+    };
+    const queryWire = {
+      schema_version: "engram.session-context-query/v1",
+      query_id: "query_sj5a_0001",
+      version: 1,
+      digest: DIGEST,
+      tenant_id: "tenant-sj5a",
+      workspace_id: "workspace-sj5a",
+      derived_worktree_id: `wt:${"d".repeat(64)}`,
+      track_scope: [],
+      ontologies: [],
+      pinned_event_record_ids: ["ev_0001"],
+      selectors: [{
+        selector_id: SCS_A,
+        match: { kind: "text", text: "retry policy" },
+        by: "agent",
+        source_event_record_ids: [],
+      }],
+    };
+    expect(toSessionContextWire(queryJournal)).toEqual(queryWire);
+    expect(fromSessionContextWire(queryWire)).toEqual(queryJournal);
+    expect(validateSessionContextQueryWireV1(queryWire).ok).toBe(true);
+    const verdictJournal = { selectorId: SCS_A, verdict: "refused", reason: "outside_rights" };
+    const verdictWire = { selector_id: SCS_A, verdict: "refused", reason: "outside_rights" };
+    expect(toSessionContextWire(verdictJournal)).toEqual(verdictWire);
+    expect(fromSessionContextWire(verdictWire)).toEqual(verdictJournal);
+    expect(validateSessionContextVerdictWireV1(verdictWire).ok).toBe(true);
+    expect(() => toSessionContextWire({ policyDigest: DIGEST })).toThrow(
+      "value.policyDigest is an unknown session-context key",
+    );
+    const keepWire = {
+      op: "keep",
+      by: "agent",
+      source_event_record_ids: ["ev_0001"],
+      based_on_version: 3,
+      match: { kind: "text", text: "retry policy" },
+    };
+    expect(validateSessionContextAmendmentWireV1({ ...keepWire, cursor: "c" }).ok).toBe(false);
+  });
+
   it("guards: no clock, randomness or process IO in the v2 path", () => {
     const sources = [
       "../src/session-front-contracts.ts",
