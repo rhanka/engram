@@ -304,6 +304,43 @@ export function evaluateShadowCalibrationGateV1(input: unknown,
   });
 }
 
+export type AdmittedEmissionV1 = ShadowAdmitted<"emission", {
+  readonly allowed: boolean; readonly candidate_kind: string;
+  readonly gate_state: ShadowGateStateV1;
+}>;
+
+const EMISSION_KEYS = new Set(["gate_state", "candidate_kind"]);
+const EMISSION_REQUIRED = [...EMISSION_KEYS];
+
+export function isShadowEmissionAllowedV1(input: unknown)
+  : DreamingResultV1<AdmittedEmissionV1> {
+  return enterDreaming("emission", () => {
+    const rec = readRootRecordOnce(input, "emission");
+    assertClosedKeys(rec, "emission", EMISSION_KEYS, EMISSION_REQUIRED);
+    const state = rec.gate_state!;
+    if (state !== "shadow_below_threshold" &&
+      state !== "threshold_met_eligible" &&
+      state !== "shadow_circuit_broken") {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "emission.gate_state",
+        "must be a shadow gate state");
+    }
+    const kind = rec.candidate_kind!;
+    if (kind !== "shadow" && kind !== "non_shadow") {
+      refuseDreaming("DREAMING_INVALID_SCHEMA",
+        "emission.candidate_kind", "must be a candidate kind");
+    }
+    if (kind === "shadow") {
+      return Object.freeze({ allowed: true as const,
+        candidate_kind: kind as string, gate_state: state as ShadowGateStateV1,
+      }) as AdmittedEmissionV1;
+    }
+    const allowed = (state as string) === "threshold_met_eligible";
+    return Object.freeze({ allowed: allowed as boolean,
+      candidate_kind: kind as string, gate_state: state as ShadowGateStateV1,
+    }) as AdmittedEmissionV1;
+  });
+}
+
 /** Proof that the shadow brands cannot be forged. */
 function shadowBrandsAreRequired(): void {
   // @ts-expect-error unbranded pairing cannot be forged structurally
@@ -322,5 +359,8 @@ function shadowBrandsAreRequired(): void {
     clause2_lcb: true, clause3_canaries: true,
     clause4_discrimination: true, clause5_no_boundary: true,
     lcb_0_95: 0.8617, evaluated_at: "2026-11-14T09:00:00.000Z" };
-  void [p, w, q, g, shadowBrandsAreRequired];
+  // @ts-expect-error unbranded emission cannot be forged
+  const e: AdmittedEmissionV1 = { allowed: true,
+    candidate_kind: "shadow", gate_state: "shadow_below_threshold" };
+  void [p, w, q, g, e, shadowBrandsAreRequired];
 }
