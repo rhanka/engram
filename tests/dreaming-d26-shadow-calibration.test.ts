@@ -652,11 +652,19 @@ describe("d26 shadow draft contract", () => {
     return freeze({
       schema_version: 1,
       draft_id: "draft-a",
+      pass_idempotency_key: "pass-a",
+      trigger: "nightly",
       target_domain: "engram-permanent-lesson",
       verification_status: "pending_verification",
       statement: "lesson-a",
-      drafter_model_family: "anthropic",
       citations: [citation(digestA), citation(digestB)],
+      watch_signature: { cited_path_fingerprints: [digestA],
+        cited_symbol_or_rule_keys: ["sym-a"],
+        predicted_failure_codes: ["E_GATE"] },
+      drafter_receipt: { provider_id: "acme",
+        model_family: "anthropic", served_model_id: "claude-4",
+        route_attempt_digest: digestB },
+      draft_digest: digestB,
       ...overrides,
     });
   }
@@ -1254,11 +1262,20 @@ describe("d26 mutant pins", () => {
       locator: { scheme: "file", value: "v" }, content_digest: digest },
     { citation_id: "c", source_ref: "r",
       locator: { scheme: "file", value: "v" }, content_digest: other }];
+    const digestB = "sha256:11111111111111111111111111111111" +
+      "11111111111111111111111111111111";
     const res = validateShadowLessonDraftV1(freeze({ schema_version: 1,
-      draft_id: "draft-a", target_domain: "engram-permanent-lesson",
+      draft_id: "draft-a", pass_idempotency_key: "pass-a",
+      trigger: "nightly", target_domain: "engram-permanent-lesson",
       verification_status: "pending_committee",
-      statement: "lesson-a", drafter_model_family: "anthropic",
-      citations: cites }));
+      statement: "lesson-a", citations: cites,
+      watch_signature: { cited_path_fingerprints: [digest],
+        cited_symbol_or_rule_keys: ["sym-a"],
+        predicted_failure_codes: ["E_GATE"] },
+      drafter_receipt: { provider_id: "acme",
+        model_family: "anthropic", served_model_id: "claude-4",
+        route_attempt_digest: digestB },
+      draft_digest: digestB }));
     expect(res.ok).toBe(false);
     if (res.ok === false) {
       expect(res.refusal.path).toBe("draft.verification_status");
