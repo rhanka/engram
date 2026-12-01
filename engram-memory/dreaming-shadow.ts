@@ -641,11 +641,56 @@ export type AdmittedBlindInputV1 = ShadowAdmitted<"blind", {
   readonly statement: string;
   readonly target_domain: ShadowLessonTargetDomainV1;
   readonly citation_digests: readonly string[];
+  readonly criterion: typeof SHADOW_BLIND_CRITERION_V1;
+  readonly evidence_digests?: readonly Digest[];
+  readonly ratified_owner_decision_ids?: readonly string[];
 }>;
 
 const BLIND_KEYS = new Set(["statement", "target_domain",
-  "citation_digests"]);
-const BLIND_REQUIRED = [...BLIND_KEYS];
+  "citation_digests", "criterion", "evidence_digests",
+  "ratified_owner_decision_ids"]);
+const BLIND_REQUIRED = ["statement", "target_domain",
+  "citation_digests", "criterion"];
+
+function parseSortedDigests(value: PlainDreamingValue, path: string)
+  : readonly Digest[] {
+  if (!Array.isArray(value) || value.length < 1 ||
+    value.length > 100) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path,
+      `${path} must hold [1, 100] digests`);
+  }
+  const out: Digest[] = [];
+  for (let i = 0; i < (value as readonly unknown[]).length; i += 1) {
+    const d = parseDigest(
+      (value as readonly PlainDreamingValue[])[i]!, `${path}[${i}]`);
+    if (i > 0 && out[i - 1]! >= d) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}[${i}]`,
+        "must be sorted and unique");
+    }
+    out.push(d);
+  }
+  return Object.freeze(out);
+}
+
+function parseSortedIds(value: PlainDreamingValue, path: string)
+  : readonly string[] {
+  if (!Array.isArray(value) || value.length < 1 ||
+    value.length > 100) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path,
+      `${path} must hold [1, 100] ids`);
+  }
+  const out: string[] = [];
+  for (let i = 0; i < (value as readonly unknown[]).length; i += 1) {
+    const id = parseNonBlankId(
+      (value as readonly PlainDreamingValue[])[i]!, `${path}[${i}]`);
+    if (i > 0 && out[i - 1]! >= id) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}[${i}]`,
+        "must be sorted and unique");
+    }
+    out.push(id);
+  }
+  return Object.freeze(out);
+}
 
 export function buildShadowVerifierInputV1(input: unknown)
   : DreamingResultV1<AdmittedBlindInputV1> {
@@ -661,6 +706,10 @@ export function buildShadowVerifierInputV1(input: unknown)
       refuseDreaming("DREAMING_INVALID_SCHEMA",
         "blind.citation_digests", "must hold [1, 100] digests");
     }
+    if (rec.criterion! !== SHADOW_BLIND_CRITERION_V1) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "blind.criterion",
+        "blind criterion must be the registered verify criterion");
+    }
     const digests: string[] = [];
     for (let i = 0; i < (raw as readonly unknown[]).length; i += 1) {
       const d = parseDigest(
@@ -672,8 +721,22 @@ export function buildShadowVerifierInputV1(input: unknown)
       }
       digests.push(d);
     }
+    let evidence: readonly Digest[] | undefined;
+    if (Object.hasOwn(rec, "evidence_digests")) {
+      evidence = parseSortedDigests(rec.evidence_digests!,
+        "blind.evidence_digests");
+    }
+    let decisions: readonly string[] | undefined;
+    if (Object.hasOwn(rec, "ratified_owner_decision_ids")) {
+      decisions = parseSortedIds(rec.ratified_owner_decision_ids!,
+        "blind.ratified_owner_decision_ids");
+    }
     return Object.freeze({ statement, target_domain,
       citation_digests: Object.freeze(digests),
+      criterion: SHADOW_BLIND_CRITERION_V1,
+      ...(evidence === undefined ? {} : { evidence_digests: evidence }),
+      ...(decisions === undefined ? {} :
+        { ratified_owner_decision_ids: decisions }),
     }) as AdmittedBlindInputV1;
   });
 }
@@ -1090,7 +1153,8 @@ function shadowBrandsAreRequired(): void {
     gate_state: "shadow_below_threshold" };
   // @ts-expect-error unbranded blind input cannot be forged
   const b: AdmittedBlindInputV1 = { statement: "s",
-    target_domain: "engram-permanent-lesson", citation_digests: [] };
+    target_domain: "engram-permanent-lesson", citation_digests: [],
+    criterion: "engram.dreaming.shadow-lesson-verify/v1" };
   // @ts-expect-error unbranded draft cannot be forged structurally
   const d: AdmittedShadowDraftV1 = { draft_id: "d",
     target_domain: "engram-permanent-lesson",

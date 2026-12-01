@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  SHADOW_BLIND_CRITERION_V1,
   SHADOW_LESSON_TARGET_DOMAINS_V1,
   SHADOW_NEUTRAL_DOMAINS_V1,
   buildShadowVerifierInputV1,
@@ -569,7 +570,8 @@ describe("d26 closed target domain", () => {
       "00000000000000000000000000000000";
     const res = buildShadowVerifierInputV1(freeze({ statement:
       "lesson-a", target_domain: "cross-repository",
-      citation_digests: [digest] }));
+      citation_digests: [digest],
+      criterion: SHADOW_BLIND_CRITERION_V1 }));
     expect(res.ok).toBe(false);
     if (res.ok === false) {
       expect(res.refusal.path).toBe("blind.target_domain");
@@ -585,7 +587,8 @@ describe("d26 closed target domain", () => {
       "spec-amendment-draft"]) {
       const res = buildShadowVerifierInputV1(freeze({ statement:
         "lesson-a", target_domain: domain,
-        citation_digests: [digest] }));
+        citation_digests: [digest],
+        criterion: SHADOW_BLIND_CRITERION_V1 }));
       expect(res.ok).toBe(true);
     }
   });
@@ -596,7 +599,8 @@ describe("d26 statement byte rule", () => {
     const digest = "sha256:00000000000000000000000000000000" +
       "00000000000000000000000000000000";
     return freeze({ statement, target_domain: "engram-permanent-lesson",
-      citation_digests: [digest] });
+      citation_digests: [digest],
+      criterion: SHADOW_BLIND_CRITERION_V1 });
   }
 
   it("a 600-char statement is admitted", () => {
@@ -869,12 +873,14 @@ describe("d26 blind verifier input", () => {
       "00000000000000000000000000000000";
     const res = buildShadowVerifierInputV1(freeze({ statement:
       "lesson-a", target_domain: "engram-permanent-lesson",
-      citation_digests: [digest] }));
+      citation_digests: [digest],
+      criterion: SHADOW_BLIND_CRITERION_V1 }));
     expect(res.ok).toBe(true);
     if (res.ok === true) {
       expect(res.value).toEqual({ statement: "lesson-a",
         target_domain: "engram-permanent-lesson",
-        citation_digests: [digest] });
+        citation_digests: [digest],
+        criterion: SHADOW_BLIND_CRITERION_V1 });
     }
   });
 
@@ -883,11 +889,42 @@ describe("d26 blind verifier input", () => {
       "00000000000000000000000000000000";
     const res = buildShadowVerifierInputV1(freeze({ statement: "s",
       target_domain: "engram-permanent-lesson",
-      citation_digests: [digest], prompt: "leak" }));
+      citation_digests: [digest],
+      criterion: SHADOW_BLIND_CRITERION_V1, prompt: "leak" }));
     expect(res.ok).toBe(false);
     if (res.ok === false) {
       expect(res.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
       expect(res.refusal.path).toBe("blind.prompt");
+    }
+  });
+
+  it("a wrong criterion is refused", () => {
+    const digest = "sha256:00000000000000000000000000000000" +
+      "00000000000000000000000000000000";
+    const res = buildShadowVerifierInputV1(freeze({ statement:
+      "lesson-a", target_domain: "engram-permanent-lesson",
+      citation_digests: [digest], criterion: "engram.dreaming/other" }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("blind.criterion");
+    }
+  });
+
+  it("re-fetched evidence and ratified decisions are admitted", () => {
+    const digest = "sha256:00000000000000000000000000000000" +
+      "00000000000000000000000000000000";
+    const other = "sha256:11111111111111111111111111111111" +
+      "11111111111111111111111111111111";
+    const res = buildShadowVerifierInputV1(freeze({ statement:
+      "lesson-a", target_domain: "engram-permanent-lesson",
+      citation_digests: [digest],
+      criterion: SHADOW_BLIND_CRITERION_V1,
+      evidence_digests: [digest, other],
+      ratified_owner_decision_ids: ["dec-1"] }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.evidence_digests).toEqual([digest, other]);
+      expect(res.value.ratified_owner_decision_ids).toEqual(["dec-1"]);
     }
   });
 });
