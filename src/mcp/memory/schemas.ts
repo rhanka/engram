@@ -80,7 +80,9 @@ import {
   MAX_SELECTOR_TEXT_BYTES,
 } from '../../session-context/gate.js';
 import type {
+  SessionContextAmendmentV1,
   SessionContextGateVerdictV1,
+  SessionContextQueryV1,
   SessionContextWire,
   SessionHistoryMatchV1,
 } from '../../session-front-contracts.js';
@@ -4235,5 +4237,111 @@ export function validateSessionContextVerdictWireV1(
   }
   return { ok: true, value: verdict as unknown as SessionContextWire<SessionContextGateVerdictV1> };
 }
+
+function validateTrackScopeWireV1(value: unknown, path: string): SchemaValidationFailure | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return fail(path, 'Expected SessionTrackScopeRefV1 wire object');
+  }
+  const scope = value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(
+    scope,
+    ['repo_key', 'workspace', 'aggregate_id', 'role', 'aggregate_kind', 'baseline_commit',
+      'decision_gate_id', 'decision_gate_digest'],
+    path,
+  );
+  if (keyErr) return keyErr;
+  for (const key of ['repo_key', 'workspace', 'aggregate_id', 'role', 'aggregate_kind'] as const) {
+    const fieldErr = validateOpaqueRefField(scope[key], `${path}.${key}`);
+    if (fieldErr) return fieldErr;
+  }
+  for (const key of ['baseline_commit', 'decision_gate_id'] as const) {
+    if (key in scope) {
+      const fieldErr = validateOpaqueRefField(scope[key], `${path}.${key}`);
+      if (fieldErr) return fieldErr;
+    }
+  }
+  if ('decision_gate_digest' in scope) {
+    const digestErr = validateDigestField(scope.decision_gate_digest, `${path}.decision_gate_digest`);
+    if (digestErr) return digestErr;
+  }
+  return null;
+}
+
+function validateOntologyWireV1(value: unknown, path: string): SchemaValidationFailure | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return fail(path, 'Expected OntologyTemplateEnvelopeRef wire object');
+  }
+  const ref = value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(
+    ref,
+    ['lineage', 'template_id', 'template_version', 'template_digest_sha256'],
+    path,
+  );
+  if (keyErr) return keyErr;
+  for (const key of ['lineage', 'template_id'] as const) {
+    const fieldErr = validateOpaqueRefField(ref[key], `${path}.${key}`);
+    if (fieldErr) return fieldErr;
+  }
+  const version = ref.template_version;
+  if (typeof version !== 'string' || !isWellFormedUnicode(version) || version.length === 0 || version.length > 128) {
+    return fail(`${path}.template_version`, 'template_version must be a non-empty well-formed string of 1..128 chars');
+  }
+  return validateDigestField(ref.template_digest_sha256, `${path}.template_digest_sha256`);
+}
+
+function validateSelectorMatchWireV1(match: Record<string, unknown>, path: string): boolean {
+  const hasText = 'text' in match;
+  const hasRef = 'ref' in match;
+  const hasDigest = 'text_digest' in match;
+  const textOk = match.kind === 'text' && hasText && !hasRef && !hasDigest &&
+    validateHistoryTextField(match.text, `${path}.match`) === null;
+  const refOk = match.kind === 'ref' && hasRef && !hasText && !hasDigest &&
+    validateOpaqueRefField(match.ref, `${path}.match`) === null;
+  const withheldOk = match.kind === 'withheld' && hasDigest && !hasText && !hasRef &&
+    validateDigestField(match.text_digest, `${path}.match`) === null;
+  return [textOk, refOk, withheldOk].filter((branch) => branch).length === 1;
+}
+
+function validateSelectorWireV1(value: unknown, path: string): SchemaValidationFailure | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return fail(path, 'Expected SessionContextSelectorV1 wire object');
+  }
+  const selector = value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(
+    selector,
+    ['selector_id', 'match', 'by', 'author_model_ref', 'source_event_record_ids'],
+    path,
+  );
+  if (keyErr) return keyErr;
+  const idErr = validateSelectorIdField(selector.selector_id, `${path}.selector_id`);
+  if (idErr) return idErr;
+  if (typeof selector.match !== 'object' || selector.match === null || Array.isArray(selector.match)) {
+    return fail(`${path}.match`, 'match must validate with exactly one branch: text, ref or withheld');
+  }
+  if (!validateSelectorMatchWireV1(selector.match as Record<string, unknown>, path)) {
+    return fail(`${path}.match`, 'match must validate with exactly one branch: text, ref or withheld');
+  }
+  if (selector.by !== 'agent' && selector.by !== 'shadow') {
+    return fail(`${path}.by`, "by must be 'agent' or 'shadow'");
+  }
+  if (selector.by === 'shadow') {
+    const modelErr = validateOpaqueRefField(selector.author_model_ref, `${path}.author_model_ref`);
+    if (modelErr) return modelErr;
+  } else if ('author_model_ref' in selector) {
+    const modelErr = validateOpaqueRefField(selector.author_model_ref, `${path}.author_model_ref`);
+    if (modelErr) return modelErr;
+  }
+  const sources = selector.source_event_record_ids;
+  if (!Array.isArray(sources) || sources.length > 256) {
+    return fail(`${path}.source_event_record_ids`, 'source_event_record_ids must be an array of 0..256 refs');
+  }
+  for (let i = 0; i < sources.length; i++) {
+    const sourceErr = validateOpaqueRefField(sources[i], `${path}.source_event_record_ids[${i}]`);
+    if (sourceErr) return sourceErr;
+  }
+  return null;
+}
+
+// SJ-5a: the query wire validator follows in the next commit.
 
 export { DISCLOSABLE_MEMORY_STATES, ENGRAM_MEMORY_TOOL_NAMES };
