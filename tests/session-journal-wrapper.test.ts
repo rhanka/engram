@@ -1671,7 +1671,9 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     expect(outA.recorded.value.contextDelivery.byteLength).toBe(
       Buffer.byteLength(expectedAPayload, "utf8"),
     );
-    expect(sha256(expectedAPayload)).toBe(sha256(expectedAPayload));
+    expect(outA.recorded.value.contextDelivery.items[1]?.digest).toBe(
+      sha256(decisionPtrText(2)),
+    );
     expect(outA.recorded.value.contextDelivery.overflow).toBeUndefined();
 
     // (a-spy) One-call forwarding spy retains the 100-token budget.
@@ -1870,7 +1872,7 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     expect(outB.recorded.value.contextDelivery.byteLength).toBe(
       Buffer.byteLength(expectedBPayload, "utf8"),
     );
-    expect(sha256(expectedBPayload)).toBe(sha256(expectedBPayload));
+    expect(outB.recorded.value.contextDelivery.items[3]?.digest).toBe(sha256(ownTextB));
     expect(outB.recorded.value.contextDelivery.overflow).toBeUndefined();
     expect(seenB).toEqual([rB3, rB2, rB1]);
 
@@ -1940,7 +1942,9 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     expect(outC.recorded.value.contextDelivery.byteLength).toBe(
       Buffer.byteLength(expectedCPayload, "utf8"),
     );
-    expect(sha256(expectedCPayload)).toBe(sha256(expectedCPayload));
+    expect(outC.recorded.value.contextDelivery.items[3]?.digest).toBe(
+      sha256(decisionPtrText(4)),
+    );
     expect(outC.recorded.value.contextDelivery.overflow).toBeUndefined();
     expect(seenC).toEqual([refsC[6], refsC[5], refsC[4]]);
 
@@ -2045,6 +2049,69 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     expect(outD7.recorded.value.readySlicePayloads).toEqual({ memory: expectedD7Payload });
     expect(outD7.recorded.value.contextDelivery.byteLength).toBe(218);
     expect(outD7.recorded.value.contextDelivery.overflow).toBeUndefined();
+  });
+
+  it("t3h: all-reference pins give way to rest with pointer, no overflow", async () => {
+    const orionRes = createConfidentialityDenyListV1({
+      version: "d7-t3h-orion",
+      saltedTermHashes: [],
+      deterministicPatterns: ["ORION"],
+      piiCategoryRules: ["secret-token"],
+    });
+    if (!orionRes.ok) return;
+    const orionDeny = orionRes.value;
+    const extAuthB = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      reader_is_local: false,
+      reader_content_authorized: true,
+      content_policy_digest: POLICY_DIGEST,
+    });
+    const keyA: SessionContextEngineKeyV1 = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      roleRef: "AGENTS",
+      sessionId: SESSION_A,
+    };
+    const keyB: SessionContextEngineKeyV1 = { ...keyA, sessionId: SESSION_B };
+    const h = createHarness(
+      { journalPolicy: { journalEnabled: true, viewMaxTokens: 100 } },
+      { externalScreening: { denyList: orionDeny } },
+      { viewMaxTokens: 100 },
+    );
+    await h.contextEngine.notePinnedRequest(keyB, "ORION1");
+    await h.contextEngine.notePinnedRequest(keyB, "ORION2");
+    await h.contextEngine.notePinnedRequest(keyB, "ORION3");
+    const q = await h.contextEngine.prepareQuery(keyA);
+    const qid = q.queryId;
+    const out = await h.journal.noteSessionEvent(
+      makeEnvelope({ sourceId: "t3h-a", contextRequest: { reset: "restart" } }),
+      { binding: extAuthB },
+    );
+    expect(out.recorded.ok).toBe(true);
+    if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+    const pinRef = `pinned:${qid}:v2`;
+    const ptr = "pointer:omitted:2";
+    const omittedText = `${2} more items did not fit: search with \`session_context: "history"\``;
+    const expectedTrack = `${pinRef}: [reference] (${sha256("ORION1")})`;
+    const expectedMemory = `${ptr}: ${omittedText}`;
+    expect(out.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([pinRef, ptr]);
+    expect(out.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+      "reference",
+      "text",
+    ]);
+    expect(out.recorded.value.readySlicePayloads).toEqual({
+      track: expectedTrack,
+      memory: expectedMemory,
+    });
+    expect(out.recorded.value.contextDelivery.byteLength).toBe(204);
+    expect(out.recorded.value.contextDelivery.byteLength).toBe(
+      Buffer.byteLength(expectedTrack, "utf8") + Buffer.byteLength(expectedMemory, "utf8"),
+    );
+    expect(out.recorded.value.contextDelivery.items[1]?.digest).toBe(sha256(omittedText));
+    expect(out.recorded.value.contextDelivery.overflow).toBeUndefined();
+    void keyA;
+    void keyB;
   });
 
   it("t10b: copying, JSON-copying and class ports carry facts by value", async () => {
@@ -3581,7 +3648,6 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       const otherOut = await otherPort.noteSessionEvent(otherEnv2, { binding: extAuthB });
       expect(otherOut).toEqual({ recorded: otherDirect1 });
 
-      // 5) Custom port throwing unexpectedly returns STORE_UNAVAILABLE without rejecting.
       // 5) Custom port throwing unexpectedly returns STORE_UNAVAILABLE without rejecting.
       const throwPort = createEngramSessionJournalPort({
         ingest: {
