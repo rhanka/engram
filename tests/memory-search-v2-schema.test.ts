@@ -819,6 +819,116 @@ describe("tests/memory-search-v2-schema.test.ts", () => {
     expect(validateSessionContextAmendmentWireV1(keepFor("\u00e9")).ok).toBe(true);
   });
 
+  it("M2: every v2 query alternative is pinned", () => {
+    const full = makeFullQuery();
+    expect(validateSessionContextQueryWireV1(full).ok).toBe(true);
+    const { author_model_ref: _dropped, ...shadowNoModel } = full.selectors[2] as Record<string, unknown>;
+    void _dropped;
+    const cases: Array<[string, unknown]> = [
+      ["schema_version", { ...full, schema_version: "engram.session-context-query/v9" }],
+      ["track_scope extra key", { ...full, track_scope: [{ ...full.track_scope[0], hacker: 1 }] }],
+      ["track_scope bad ref", { ...full, track_scope: [{ ...full.track_scope[0], repo_key: "" }] }],
+      ["ontology extra key", { ...full, ontologies: [{ ...full.ontologies[0], hacker: 1 }] }],
+      ["ontology bad digest", {
+        ...full,
+        ontologies: [{ ...full.ontologies[0], template_digest_sha256: "nope" }],
+      }],
+      ["pinned bad id", { ...full, pinned_event_record_ids: ["ev_0001", 7] }],
+      ["selector sources cap", {
+        ...full,
+        selectors: [{
+          ...full.selectors[0],
+          source_event_record_ids: Array.from({ length: 257 }, () => "ev_1"),
+        }],
+      }],
+      ["shadow selector needs model ref", { ...full, selectors: [shadowNoModel] }],
+      ["withheld with text", {
+        ...full,
+        selectors: [{
+          ...full.selectors[2],
+          match: { kind: "withheld", text_digest: DIGEST, text: "x" },
+        }],
+      }],
+      ["withheld with ref", {
+        ...full,
+        selectors: [{
+          ...full.selectors[2],
+          match: { kind: "withheld", text_digest: DIGEST, ref: "memory:x" },
+        }],
+      }],
+      ["withheld without digest", {
+        ...full,
+        selectors: [{ ...full.selectors[2], match: { kind: "withheld" } }],
+      }],
+    ];
+    for (const [name, value] of cases) {
+      expect(validateSessionContextQueryWireV1(value).ok, name).toBe(false);
+    }
+    const agentWithModel = {
+      ...full.selectors[0],
+      author_model_ref: "provider:model",
+    };
+    expect(validateSessionContextQueryWireV1({ ...full, selectors: [agentWithModel] }).ok).toBe(true);
+  });
+
+  it("M2: history disclosure alternatives are pinned", () => {
+    const line = {
+      event_record_id: "ev_1",
+      digest: DIGEST,
+      locator: "session-db:1",
+      line_start: 0,
+      line_end: 0,
+    };
+    expect(validateSessionHistoryMatchWireV1({ ...line, disclosure: "reference" }).ok).toBe(true);
+    expect(validateSessionHistoryMatchWireV1({ ...line, disclosure: "reference", text: "t" }).ok).toBe(false);
+    expect(validateSessionHistoryMatchWireV1({ ...line, disclosure: "text" }).ok).toBe(false);
+    expect(validateSessionHistoryMatchWireV1({ ...line, disclosure: "text", text: "t" }).ok).toBe(true);
+  });
+
+  it("M2: dialect profile ids are independent", () => {
+    const v2opts = {
+      wireProfileId: MEMORY_MCP_WIRE_PROFILE_ID_V2,
+      schemaProfileId: MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2,
+    };
+    expect(admitV2(ENGRAM_MEMORY_SEARCH_INPUT_V2_SCHEMA, v2opts).ok).toBe(true);
+    expect(admitV2(ENGRAM_MEMORY_SEARCH_INPUT_V2_SCHEMA, {
+      wireProfileId: MEMORY_MCP_WIRE_PROFILE_ID_V1,
+      schemaProfileId: MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2,
+    }).ok).toBe(false);
+    expect(admitV2(ENGRAM_MEMORY_SEARCH_INPUT_V2_SCHEMA, {
+      wireProfileId: MEMORY_MCP_WIRE_PROFILE_ID_V2,
+      schemaProfileId: MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V1,
+    }).ok).toBe(false);
+  });
+
+  it("M2: the page shape check itself closes every depth", () => {
+    const page = {
+      records: [],
+      rank_receipt: { requestDigest: DIGEST },
+      response_digest: DIGEST,
+    };
+    const res = validateSearchOutputV2(page);
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.code).toBe("INVALID_SCHEMA");
+      expect(res.field).toBe("output.value.rank_receipt.requestDigest");
+      expect(res.message).toContain("snake_case");
+    }
+    const nullPage = {
+      records: [],
+      rank_receipt: {},
+      response_digest: DIGEST,
+      history_matches: [],
+      session_context_query: null,
+    };
+    const nullRes = validateSearchOutputV2(nullPage);
+    expect(nullRes.ok).toBe(false);
+    if (!nullRes.ok) {
+      expect(nullRes.code).toBe("INVALID_SCHEMA");
+      expect(nullRes.field).toBe("output.value.session_context_query");
+    }
+  });
+
   it("guards: no clock, randomness or process IO in the v2 path", () => {
     const sources = [
       "../src/session-front-contracts.ts",
