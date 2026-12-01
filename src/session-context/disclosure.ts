@@ -225,3 +225,90 @@ export function readBoolean(value: unknown, field: string): boolean {
   }
   return value;
 }
+
+export function admitSessionBinding(raw: unknown, label = "binding"): AdmittedSessionBinding {
+  const { fields } = readClosedObjectOnce(raw, label, BINDING_KEYS);
+  const tenantId = readOpaqueRef(fields.tenant_id, `${label}.tenant_id`);
+  const workspaceId = readOpaqueRef(fields.workspace_id, `${label}.workspace_id`);
+  const worktreeId = fields.derived_worktree_id;
+  if (!isValidWorktreeId(worktreeId)) {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${label}.derived_worktree_id is invalid.`);
+  }
+  const sessionId = readSessionPseudoId(fields.session_pseudo_id, `${label}.session_pseudo_id`);
+  const isLocal = readBoolean(fields.reader_is_local, `${label}.reader_is_local`);
+  const contentAuth = readBoolean(
+    fields.reader_content_authorized,
+    `${label}.reader_content_authorized`,
+  );
+  const roleRef =
+    fields.role_ref === undefined
+      ? undefined
+      : readOpaqueRef(fields.role_ref, `${label}.role_ref`);
+  const mandateDigest =
+    fields.mandate_digest === undefined
+      ? undefined
+      : readSha256Digest(fields.mandate_digest, `${label}.mandate_digest`);
+  if (roleRef !== undefined && mandateDigest === undefined) {
+    throw new DisclosureEntryRefusal(
+      "INVALID_SCHEMA",
+      `${label}.role_ref requires ${label}.mandate_digest.`,
+    );
+  }
+  const readerModelRef =
+    fields.reader_model_ref === undefined
+      ? undefined
+      : readModelRef(fields.reader_model_ref, `${label}.reader_model_ref`);
+  const contentPolicyDigest =
+    fields.content_policy_digest === undefined
+      ? undefined
+      : readSha256Digest(fields.content_policy_digest, `${label}.content_policy_digest`);
+  return Object.freeze({
+    tenant_id: tenantId,
+    workspace_id: workspaceId,
+    derived_worktree_id: worktreeId,
+    session_pseudo_id: sessionId,
+    ...(roleRef === undefined ? {} : { role_ref: roleRef }),
+    ...(mandateDigest === undefined ? {} : { mandate_digest: mandateDigest }),
+    ...(readerModelRef === undefined ? {} : { reader_model_ref: readerModelRef }),
+    reader_is_local: isLocal,
+    reader_content_authorized: contentAuth,
+    ...(contentPolicyDigest === undefined ? {} : { content_policy_digest: contentPolicyDigest }),
+  }) as AdmittedSessionBinding;
+}
+
+export function classifyAdmittedReader(
+  binding: AdmittedSessionBinding | undefined,
+): SessionReaderClassificationV1 {
+  if (binding === undefined || binding.reader_model_ref === undefined) {
+    return Object.freeze({
+      readerClass: "external_unauthorized",
+      hasReaderFact: false,
+      isLocal: false,
+      contentAuthorized: false,
+    });
+  }
+  const isLocal = binding.reader_is_local;
+  const contentAuthorized = !isLocal && binding.reader_content_authorized;
+  const readerClass: SessionDisclosureReaderClassV1 = isLocal
+    ? "local"
+    : contentAuthorized
+      ? "external_authorized"
+      : "external_unauthorized";
+  return Object.freeze({
+    readerClass,
+    hasReaderFact: true,
+    isLocal,
+    contentAuthorized,
+    readerModelRef: binding.reader_model_ref,
+  });
+}
+
+export function validateSessionContextBinding(input: unknown): Result<SessionContextBindingV1> {
+  return enterDisclosure(() => admitSessionBinding(input, "binding"));
+}
+
+export function classifySessionReader(binding: unknown): Result<SessionReaderClassificationV1> {
+  return enterDisclosure(() =>
+    classifyAdmittedReader(binding === undefined ? undefined : admitSessionBinding(binding)),
+  );
+}
