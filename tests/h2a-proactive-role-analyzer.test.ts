@@ -267,8 +267,9 @@ describe("proactive role RED1: commit first, deterministic proposal", () => {
       candidateInstanceRoleDelta: { rootScope: "workspace-a", role: "AGENTS", scopes: ["workspace-a"] },
       createdAt: "2026-11-15T10:00:00.010Z",
     } as const;
-    const proposalId = `prp_${sha256Of(`${recordDigest}|2026-11-15T10:00:00.000Z`).slice(0, 32)}`;
-    expect(first.proposal).toEqual({ ...body, proposalId, proposalDigest: digestOf(body) });
+    const bodyDigest = digestOf(body);
+    const proposalId = `prp_${sha256Of(`${recordDigest}|${bodyDigest}`).slice(0, 32)}`;
+    expect(first.proposal).toEqual({ ...body, proposalId, proposalDigest: bodyDigest });
   });
 
   it("shapes the proposal id as prp_ plus 32 lowercase hex digits (S4 section 2.3)", () => {
@@ -322,8 +323,10 @@ describe("proactive role RED1: commit first, deterministic proposal", () => {
       candidateInstanceRoleDelta: { rootScope: "workspace-a", role: "AGENTS", scopes: ["workspace-a"] },
       createdAt: "2026-11-15T10:00:00.010Z",
     } as const;
-    expect(out.proposal.proposalId).toMatch(/^prp_[0-9a-f]{32}$/); // Kills mutant: prp: prefix
-    expect(out.proposal.proposalId).not.toContain(":");
+    const expectedId = `prp_${sha256Of(`${recordDigest}|${digestOf(body)}`).slice(0, 32)}`;
+    expect(out.proposal.proposalId).toBe(expectedId); // Kills mutant: prp: prefix
+    expect(out.proposal.proposalId.slice(0, 4)).toBe("prp_");
+    expect(out.proposal.proposalId.length).toBe(36);
   });
 });
 
@@ -967,16 +970,57 @@ describe("proactive role alternatives: each predicate stands alone", () => {
 
   it("seeds the proposal id from the event digest and its occurrence instant", () => {
     const activity = baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true });
-    const first = analyzedOk(baseEvent({ activity }), baseContext());
-    const second = analyzedOk(
-      baseEvent({ activity, occurredAt: "2026-11-15T10:00:01.000Z" }),
-      baseContext(),
-    );
-    expect(first.proposal.proposalId).toMatch(/^prp_[0-9a-f]{32}$/);
-    expect(second.proposal.proposalId).toMatch(/^prp_[0-9a-f]{32}$/);
-    expect(second.proposal.proposalId).not.toBe(first.proposal.proposalId); // Kills mutant: drop instant
-    expect(second.proposal.proposalDigest).not.toBe(first.proposal.proposalDigest);
+    const firstEvent = baseEvent({ activity });
+    const secondEvent = baseEvent({ activity, occurredAt: "2026-11-15T10:00:01.000Z" });
+    const first = analyzedOk(firstEvent, baseContext());
+    const second = analyzedOk(secondEvent, baseContext());
+    const firstAdmitted = {
+      ...firstEvent,
+      actorAddress: "actor_pseudo_1",
+      parentScopes: [],
+      declaredCapabilities: [],
+      verifiedPrincipalMatch: false,
+    };
+    const secondAdmitted = {
+      ...secondEvent,
+      actorAddress: "actor_pseudo_1",
+      parentScopes: [],
+      declaredCapabilities: [],
+      verifiedPrincipalMatch: false,
+    };
+    const firstRecord = digestOf(firstAdmitted);
+    const secondRecord = digestOf(secondAdmitted);
+    const expectedFirstBody = {
+      schemaVersion: "engram.h2a-proactive-role-proposal/v1",
+      proposalKind: "unassigned-session-role",
+      status: "proposed-advisory-only",
+      authoritativeDecisionOwner: "h2a",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      derivedWorktreeId: `wt:${"a".repeat(64)}`,
+      sessionPseudoId: "sess_pseudo_1",
+      actorPseudoId: "actor_pseudo_1",
+      proposedActorClass: "h2a-standard",
+      proposedRoleId: "AGENTS",
+      proposedRuleScope: first.proposal.proposedRuleScope,
+      rationale: "stage1:AGENTS:code-test-branch",
+      confidenceBps: 9_000,
+      engineKind: "deterministic-rules-v1",
+      roleTemplateEnvelope: first.proposal.roleTemplateEnvelope,
+      supportingEventRecordIds: first.proposal.supportingEventRecordIds,
+      candidateInstanceRoleDelta: first.proposal.candidateInstanceRoleDelta,
+      createdAt: "2026-11-15T10:00:00.010Z",
+    } as const;
+    const expectedFirstId = `prp_${sha256Of(`${firstRecord}|${digestOf(expectedFirstBody)}`).slice(0, 32)}`;
+    expect(first.proposal.proposalId).toBe(expectedFirstId); // Kills mutant: drop instant
+    expect(secondRecord).toEqual(digestOf(secondAdmitted));
+    expect(firstRecord === secondRecord).toBe(false);
+    expect(first.proposal.proposalId === second.proposal.proposalId).toBe(false);
+    expect(first.proposal.proposalDigest === second.proposal.proposalDigest).toBe(false);
+    expect(second.proposal.proposalId.slice(0, 4)).toBe("prp_");
+    expect(second.proposal.proposalId.length).toBe(36);
   });
+
   it("sorts and dedupes the recommended scopes, globs, and skills", () => {
     const out = analyzedOk(baseEvent({
       ruleScope: {
@@ -1043,6 +1087,7 @@ describe("proactive role alternatives: each predicate stands alone", () => {
     }), baseContext());
     expect(out.proposal.proposedRuleScope.recommendedSkillGraphIds).toEqual(["harness/test"]);
   });
+
   it("holds CONTROL pure and drops it on impure mandate, signing, and code edits", () => {
     const pure = analyzedOk(baseEvent({
       activity: baseActivity({ verificationCategory: "security" }),
@@ -1082,6 +1127,25 @@ describe("proactive role alternatives: each predicate stands alone", () => {
     }), baseContext({ clock: clockAt("2026-11-15T10:00:00.000Z", "2026-11-15T10:00:00.025Z") })),
     "PROACTIVE_ROLE_INVALID_CLOCK", "context.clock.now", "complete within 25 ms of injected clock");
   });
+
+  it("names distinct proposals by body digest across stage-1 and stage-2 contexts", () => {
+    const event = ambiguousVerifiedEvent();
+    const stage1Only = analyzedOk(event, baseContext());
+    const stage2Accepted = analyzedOk(event, baseContext({
+      stage2OptIn: true,
+      clusterHealthy: true,
+      tieBreak: tieBreakPort({ ok: true, roleId: "CONDUCTOR" }).port,
+    }));
+    expect(stage1Only.proposal.proposedRoleId).toBe("EXECUTIF");
+    expect(stage2Accepted.proposal.proposedRoleId).toBe("CONDUCTOR");
+    expect(stage1Only.proposal.proposalId.slice(0, 4)).toBe("prp_");
+    expect(stage2Accepted.proposal.proposalId.slice(0, 4)).toBe("prp_");
+    expect(stage1Only.proposal.proposalId.length).toBe(36);
+    expect(stage2Accepted.proposal.proposalId.length).toBe(36);
+    expect(stage1Only.proposal.proposalId === stage2Accepted.proposal.proposalId).toBe(false);
+    expect(stage1Only.proposal.proposalDigest === stage2Accepted.proposal.proposalDigest).toBe(false);
+  });
+
   it("checks the effective subagent address after defaulting the actor pseudo id", () => {
     expectRefusal(analyzeProactiveRole(baseEvent({
       actorPseudoId: "par~kid",
