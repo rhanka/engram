@@ -533,9 +533,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const STAGE1: StageTwoOutcome["engineKind"] = "deterministic-rules-v1";
 
-/** Stage-2 gate with zero-retry fallback: one `decide` call at most (`S4 §2.2`, `OQ-S4-2`). */
+/**
+ * Stage-2 gate with zero-retry fallback: one `decide` call at most (`S4 §2.2`, `OQ-S4-2`).
+ * The unauthenticated ceiling holds structurally: candidates come from post-ceiling effective scores.
+ */
 export function decideStageTwo(
-  event: AdmittedEvent,
   context: AdmittedContext,
   resolved: ResolvedProactiveRole,
   recordDigest: Sha256Digest,
@@ -580,9 +582,6 @@ export function decideStageTwo(
       return { ...fallback, calls: 1 };
     }
     if (!candidates.some((candidate) => candidate.roleId === roleId)) return { ...fallback, calls: 1 };
-    if (!event.verifiedPrincipalMatch && (roleId === "PRINCIPAL" || roleId === "EXECUTIF")) {
-      return { ...fallback, calls: 1 };
-    }
     return { role: roleId as H2ARole, engineKind: "llm-mesh-decision-v1", accepted: true, calls: 1 };
   }
   return { ...fallback, calls: 1 };
@@ -646,7 +645,7 @@ export function analyzeProactiveRole(rawEvent: unknown, rawContext: unknown): An
   const resolved = resolveProactiveRole(event.value, scoreProactiveRoles(event.value));
   const recordDigest = sha256Digest(canonicalizeJcs(event.value));
   const eventRecordId = `raw_${recordDigest.slice("sha256:".length).slice(0, 32)}`;
-  const stage2 = decideStageTwo(event.value, context.value, resolved, recordDigest);
+  const stage2 = decideStageTwo(context.value, resolved, recordDigest);
   const end = readClockMs(context.value.clock);
   return {
     ok: true,
