@@ -99,7 +99,89 @@ function localInput(overrides: Record<string, unknown> = {}): unknown {
 }
 
 describe("dreaming triggers and catch-up", () => {
-  it("placeholder", () => {
-    expect(1).toBe(1);
+  it(
+    "the local triggers evaluate over an injected clock, keep the saturation " +
+      "hysteresis and need no sync barrier",
+    () => {
+    const policy = makePolicy({
+      local_iana_timezone: "UTC",
+      local_nightly_hour: 2,
+      min_quiescence_before_scheduled_ms: 60000,
+      saturation_token_ratio_threshold: 0.8,
+      saturation_min_turn_delta: 8,
+      saturation_min_byte_delta: 16384,
+    }) as { readonly policy_digest: string };
+    const input = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: {
+        current_journal_cursor: "120",
+        noted_turns_since_cursor: 0,
+        noted_turn_text_bytes_since_cursor: 0,
+        closed_sessions_since_cursor: 0,
+        closed_sessions_today: 0,
+        last_interactive_activity_at: "2026-11-14T08:00:00.000Z",
+      },
+      watermarks: {
+        nightly: {
+          trigger: "nightly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "local-day:2026-11-13",
+        },
+      },
+      context_saturation_event: {
+        session_id: "session-a",
+        event_recorded: true,
+        extraction_sweep_scheduled: true,
+        observed_token_ratio: 0.85,
+        through_ordinal: 10,
+        event_cursor: "110",
+        turns_since_last_saturation: 7,
+        bytes_since_last_saturation: 100,
+        last_saturation_ordinal: 5,
+      },
+    });
+    const first = evaluateDreamingTriggersV1(input, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(first.ok).toBe(true);
+    if (first.ok === true) {
+      expect(first.value.scheduled_passes.length).toBe(1);
+      expect(first.value.scheduled_passes[0]!.trigger).toBe("nightly");
+      expect(first.value.empty_window_receipts).toEqual([]);
+    }
+    const below = evaluateDreamingTriggersV1(input, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(below.ok).toBe(true);
+    if (below.ok === true) {
+      const sat = below.value.scheduled_passes.filter((p) => p.trigger === "context-saturation");
+      expect(sat).toEqual([]);
+    }
+    const met = freeze({
+      ...(input as Record<string, unknown>),
+      context_saturation_event: {
+        ...(input as Record<string, unknown>).context_saturation_event as Record<string, unknown>,
+        turns_since_last_saturation: 8,
+      },
+    });
+    const second = evaluateDreamingTriggersV1(met, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(second.ok).toBe(true);
+    if (second.ok === true) {
+      const sat = second.value.scheduled_passes.filter((p) => p.trigger === "context-saturation");
+      expect(sat.length).toBe(1);
+      expect(sat[0]!.canonical_window_id).toBe("sat:session-a:10");
+    }
+    const withBarrier = freeze({
+      ...(input as Record<string, unknown>),
+      sync_barrier: makeBarrier(),
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(withBarrier, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_PLANE_TRIGGER_MISMATCH",
+      "trigger.sync_barrier",
+    );
   });
 });
