@@ -787,6 +787,28 @@ describe("d26 shadow draft contract", () => {
     }
   });
 
+  it("an empty watch signature is admitted", () => {
+    const res = validateShadowLessonDraftV1(draftBase({
+      watch_signature: { cited_path_fingerprints: [],
+        cited_symbol_or_rule_keys: [],
+        predicted_failure_codes: [] },
+    }));
+    expect(res.ok).toBe(true);
+  });
+
+  it("a malformed watch signature is refused", () => {
+    const res = validateShadowLessonDraftV1(draftBase({
+      watch_signature: { cited_path_fingerprints: ["not-a-digest"],
+        cited_symbol_or_rule_keys: ["sym-a"],
+        predicted_failure_codes: ["E_GATE"] },
+    }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe(
+        "draft.watch_signature.cited_path_fingerprints[0]");
+    }
+  });
+
   it("a full spec draft with a bad trigger is refused", () => {
     const res = validateShadowLessonDraftV1(draftBase({
       trigger: "someday",
@@ -1129,12 +1151,31 @@ describe("d26 input safety", () => {
         citation_digests: [digest],
         criterion: SHADOW_BLIND_CRITERION_V1 }],
       ["draft", validateShadowLessonDraftV1, { schema_version: 1,
-        draft_id: "draft-a", target_domain: "engram-permanent-lesson",
+        draft_id: "draft-a", pass_idempotency_key: "pass-a",
+        trigger: "nightly", target_domain: "engram-permanent-lesson",
         verification_status: "pending_verification", statement: "lesson-a",
-        drafter_model_family: "anthropic" }],
+        citations: [{ citation_id: "cite-a", source_ref: "rec-a",
+          locator: { scheme: "file", value: "src/x.ts" },
+          content_digest: digest },
+        { citation_id: "cite-b", source_ref: "rec-b",
+          locator: { scheme: "file", value: "src/y.ts" },
+          content_digest: "sha256:11111111111111111111111111111111" +
+          "11111111111111111111111111111111" }],
+        watch_signature: { cited_path_fingerprints: [digest],
+          cited_symbol_or_rule_keys: ["sym-a"],
+          predicted_failure_codes: ["E_GATE"] },
+        drafter_receipt: { provider_id: "acme",
+          model_family: "anthropic", served_model_id: "claude-4",
+          route_attempt_digest: digest },
+        draft_digest: digest }],
       ["receipt", validateShadowVerificationReceiptV1, {
-        schema_version: 1, draft_id: "draft-a", verdict: "pass",
-        verifier_score_0_to_100: 90, verifier_model_family: "google" }],
+        schema_version: 1, draft_id: "draft-a", draft_digest: digest,
+        verdict: "pass", verifier_score_0_to_100: 90,
+        verifier_receipt: { provider_id: "globex",
+          model_family: "google", evaluator_id: "eval-a",
+          evaluator_revision: "rev-1", decision_receipt_digest: digest },
+        verified_at: "2026-11-14T09:00:00.000Z",
+        receipt_digest: digest }],
       ["canary", synthesizeShadowCanaryV1, { statement: "lesson-a",
         citations: [{ citation_id: "cite-a", source_ref: "rec-a",
           locator: { scheme: "file", value: "src/x.ts" },
