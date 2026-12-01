@@ -75,9 +75,15 @@ import {
   MEMORY_MCP_WIRE_PROFILE_ID_V2,
 } from './contracts.js';
 import {
+  isValidSessionContextSelectorId,
   MAX_SELECTOR_REF_BYTES,
   MAX_SELECTOR_TEXT_BYTES,
 } from '../../session-context/gate.js';
+import type {
+  SessionContextGateVerdictV1,
+  SessionContextWire,
+  SessionHistoryMatchV1,
+} from '../../session-front-contracts.js';
 
 export {
   CANDIDATE_PAYLOAD_V2_SCHEMA,
@@ -4133,6 +4139,101 @@ export function validateSearchInputV2(
     return fail('page_cursor', 'session_context pages are single-page: page_cursor is forbidden');
   }
   return { ok: true, value: input as unknown as SearchInputV2 };
+}
+
+function validateSelectorIdField(value: unknown, path: string): SchemaValidationFailure | null {
+  if (typeof value !== 'string' || !isValidSessionContextSelectorId(value)) {
+    return fail(path, "Expected selector id 'scs_' plus 64 lowercase hex");
+  }
+  return null;
+}
+
+function validateHistoryTextField(value: unknown, path: string): SchemaValidationFailure | null {
+  if (typeof value !== 'string' || !isWellFormedUnicode(value) || value.length === 0) {
+    return fail(path, 'text must be a non-empty well-formed string');
+  }
+  const bytes = utf8ByteLength(value);
+  if (bytes > MEMORY_MCP_LIMITS.COMPONENT_TEXT_MAX_UTF8_BYTES) {
+    return fail(path, `text exceeds ${MEMORY_MCP_LIMITS.COMPONENT_TEXT_MAX_UTF8_BYTES} UTF-8 bytes`);
+  }
+  return null;
+}
+
+/**
+ * SJ-5a t2, t3: one history match in wire form. `text` travels only when
+ * `disclosure` is `text`; a `reference` match carries no text.
+ */
+export function validateSessionHistoryMatchWireV1(
+  value: unknown,
+  path = 'history_matches[]',
+): SchemaValidationResult<SessionContextWire<SessionHistoryMatchV1>> {
+  const snap = snapshotWireInput(value);
+  if (!snap.ok || typeof snap.value !== 'object' || snap.value === null || Array.isArray(snap.value)) {
+    return fail(path, 'Expected SessionHistoryMatchV1 wire object');
+  }
+  const match = snap.value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(
+    match,
+    ['event_record_id', 'digest', 'locator', 'line_start', 'line_end', 'disclosure', 'text'],
+    path,
+  );
+  if (keyErr) return keyErr;
+  const idErr = validateOpaqueRefField(match.event_record_id, `${path}.event_record_id`);
+  if (idErr) return idErr;
+  const digErr = validateDigestField(match.digest, `${path}.digest`);
+  if (digErr) return digErr;
+  const locErr = validateOpaqueRefField(match.locator, `${path}.locator`);
+  if (locErr) return locErr;
+  for (const key of ['line_start', 'line_end'] as const) {
+    const line = match[key];
+    if (typeof line !== 'number' || !Number.isInteger(line) || line < 0) {
+      return fail(`${path}.${key}`, `${key} must be an integer >= 0`);
+    }
+  }
+  if ((match.line_end as number) < (match.line_start as number)) {
+    return fail(`${path}.line_end`, 'line_end must not precede line_start');
+  }
+  if (match.disclosure !== 'text' && match.disclosure !== 'reference') {
+    return fail(`${path}.disclosure`, "disclosure must be 'text' or 'reference'");
+  }
+  if (match.disclosure === 'reference') {
+    if ('text' in match) return fail(`${path}.text`, 'a reference match carries no text');
+  } else {
+    const textErr = validateHistoryTextField(match.text, `${path}.text`);
+    if (textErr) return textErr;
+  }
+  return { ok: true, value: match as unknown as SessionContextWire<SessionHistoryMatchV1> };
+}
+
+/**
+ * SJ-5a: one gate verdict in wire form. `reason` travels only on `refused`.
+ */
+export function validateSessionContextVerdictWireV1(
+  value: unknown,
+  path = 'session_context_verdict',
+): SchemaValidationResult<SessionContextWire<SessionContextGateVerdictV1>> {
+  const snap = snapshotWireInput(value);
+  if (!snap.ok || typeof snap.value !== 'object' || snap.value === null || Array.isArray(snap.value)) {
+    return fail(path, 'Expected SessionContextGateVerdictV1 wire object');
+  }
+  const verdict = snap.value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(verdict, ['selector_id', 'verdict', 'reason'], path);
+  if (keyErr) return keyErr;
+  const idErr = validateSelectorIdField(verdict.selector_id, `${path}.selector_id`);
+  if (idErr) return idErr;
+  if (verdict.verdict !== 'accepted' && verdict.verdict !== 'no_change' && verdict.verdict !== 'refused') {
+    return fail(`${path}.verdict`, "verdict must be 'accepted', 'no_change' or 'refused'");
+  }
+  if ('reason' in verdict) {
+    if (verdict.verdict !== 'refused') {
+      return fail(`${path}.reason`, 'reason travels only on a refused verdict');
+    }
+    const reason = verdict.reason;
+    if (typeof reason !== 'string' || !isWellFormedUnicode(reason) || reason.length === 0 || reason.length > 1024) {
+      return fail(`${path}.reason`, 'reason must be a non-empty well-formed string of 1..1024 chars');
+    }
+  }
+  return { ok: true, value: verdict as unknown as SessionContextWire<SessionContextGateVerdictV1> };
 }
 
 export { DISCLOSABLE_MEMORY_STATES, ENGRAM_MEMORY_TOOL_NAMES };
