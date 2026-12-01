@@ -26,6 +26,7 @@ import {
   H2A_OWNED_SKILLS,
   H2A_ROLES,
   H2A_ROLES_TEMPLATE_ID,
+  SUBAGENT_ADDRESS_RE,
   SUBAGENT_ADDRESS_SEPARATOR,
   type H2ARole,
 } from "./contracts.js";
@@ -228,6 +229,20 @@ const checkOverlayPaths = (paths: readonly string[]): void => {
   });
 };
 
+const checkSubagentAddress = (address: string | undefined, parentScopes: readonly string[] | undefined): void => {
+  if (address === undefined || !address.includes(SUBAGENT_ADDRESS_SEPARATOR)) return;
+  if (!SUBAGENT_ADDRESS_RE.test(address)) {
+    refuse<Code>(SCHEMA, "event.actorAddress", "match <parent>~<leaf> via lastIndexOf('~')");
+  }
+  const splitAt = address.lastIndexOf(SUBAGENT_ADDRESS_SEPARATOR);
+  if (address.slice(0, splitAt).trim().length === 0 || address.slice(splitAt + 1).trim().length === 0) {
+    refuse<Code>(SCHEMA, "event.actorAddress", "carry non-empty parent and leaf segments");
+  }
+  if ((parentScopes ?? []).length === 0) {
+    refuse<Code>(SCHEMA, "event.parentScopes", "be non-empty when actorAddress is a subagent address");
+  }
+};
+
 /** Single-read admission of the raw analysis event (`S4 §2.2` closed schema). */
 export function admitProactiveEvent(rawEvent: unknown): Entered<AdmittedEvent> {
   return entered("event", () => {
@@ -237,6 +252,7 @@ export function admitProactiveEvent(rawEvent: unknown): Entered<AdmittedEvent> {
     checkTemplateId(settled.roleTemplate, "event.roleTemplate", H2A_ROLES_TEMPLATE_ID);
     checkTemplateId(settled.ruleScope.harnessTemplate, "event.ruleScope.harnessTemplate", H2A_HARNESS_TEMPLATE_ID);
     checkOverlayPaths(settled.ruleScope.overlayPaths);
+    checkSubagentAddress(settled.actorAddress, settled.parentScopes);
     return Object.freeze({
       ...settled,
       actorAddress: settled.actorAddress ?? settled.actorPseudoId,
@@ -258,3 +274,98 @@ export function isUnassignedTrigger(admitted: AdmittedEvent): boolean {
     admitted.mandate === null &&
     admitted.unboundRoleAnalysisRequested === true;
 }
+
+/** Static `refs_safe` choice summaries for Stage-2 options (`S4 §2.2`). */
+const ROLE_DESCRIPTIONS: Readonly<Record<H2ARole, string>> = Object.freeze({
+  PRINCIPAL: "human principal authority over the workspace",
+  EXECUTIF: "mandate issuance and enforcement-plan adoption",
+  CONDUCTOR: "multi-instance orchestration and workpackage planning",
+  AGENTS: "scoped code and test implementation in a feature branch",
+  CONTROL: "security and compliance scope-audit runs",
+  MANDATAIRE: "decision-dossier presentation without signing",
+});
+
+export type ProactiveRoleScores = Readonly<Record<H2ARole, number>>;
+export interface ResolvedProactiveRole {
+  readonly role: H2ARole;
+  readonly scores: ProactiveRoleScores;
+  readonly top1Bps: number;
+  readonly top2Bps: number;
+  readonly subagentClamped: boolean;
+  readonly ceilingApplied: boolean;
+  readonly matchedAlternatives: readonly string[];
+}
+
+/** Stage-1 deterministic activity-vector and scope matcher (`S4 §2.2`). */
+export function scoreProactiveRoles(event: AdmittedEvent): ProactiveRoleScores {
+  const activity = event.activity;
+  const agents = activity.editsCode && activity.runsTestRunner && activity.insideFeatureBranch
+    ? PROACTIVE_STAGE1_CODE_AGENTS_BPS
+    : PROACTIVE_STAGE1_BASE_AGENTS_BPS;
+  const executif = activity.issuesMandate ? PROACTIVE_STAGE1_EXECUTIF_BPS : 0;
+  const conductor = (activity.orchestratesMultiInstance || activity.plansWorkpackage ||
+    activity.reconcilesMultiPeerReview) && !activity.editsCode
+    ? PROACTIVE_STAGE1_CONDUCTOR_BPS
+    : 0;
+  const control = CONTROL_GATE_CATEGORIES.includes(activity.verificationCategory) && !activity.editsCode &&
+      !activity.orchestratesMultiInstance && !activity.plansWorkpackage && !activity.reconcilesMultiPeerReview
+    ? PROACTIVE_STAGE1_CONTROL_BPS
+    : 0;
+  const mandataire = activity.presentsDecisionDossier && !activity.signsNormativeArtifact
+    ? PROACTIVE_STAGE1_MANDATAIRE_BPS
+    : 0;
+  return Object.freeze({
+    PRINCIPAL: 0,
+    EXECUTIF: executif,
+    CONDUCTOR: conductor,
+    AGENTS: agents,
+    CONTROL: control,
+    MANDATAIRE: mandataire,
+  });
+}
+
+/** Winner resolution: exact ties to AGENTS, unauthenticated ceiling, subagent clamp (`S4 §2.2`). */
+export function resolveProactiveRole(event: AdmittedEvent, scores: ProactiveRoleScores): ResolvedProactiveRole {
+  const ceilingApplied = !event.verifiedPrincipalMatch && scores.EXECUTIF > 0;
+  const effective: ProactiveRoleScores = Object.freeze({
+    ...scores,
+    EXECUTIF: event.verifiedPrincipalMatch ? scores.EXECUTIF : 0,
+  });
+  const ordered = (Object.keys(effective) as H2ARole[])
+    .map((role) => ({ role, bps: effective[role] }))
+    .sort((left, right) => right.bps - left.bps);
+  const top1 = ordered[0] ?? { role: "AGENTS" as H2ARole, bps: 0 };
+  const top2 = ordered[1] ?? { role: "AGENTS" as H2ARole, bps: 0 };
+  let role: H2ARole = top1.bps === top2.bps ? "AGENTS" : top1.role;
+  let subagentClamped = false;
+  if (event.actorAddress.includes(SUBAGENT_ADDRESS_SEPARATOR)) {
+    role = "AGENTS";
+    subagentClamped = true;
+  }
+  return Object.freeze({
+    role,
+    scores: effective,
+    top1Bps: top1.bps,
+    top2Bps: top2.bps,
+    subagentClamped,
+    ceilingApplied,
+    matchedAlternatives: matchedAlternatives(event, scores, ceilingApplied),
+  });
+}
+
+const matchedAlternatives = (
+  event: AdmittedEvent,
+  scores: ProactiveRoleScores,
+  ceilingApplied: boolean,
+): readonly string[] => {
+  const matched: string[] = [];
+  if (scores.AGENTS === PROACTIVE_STAGE1_CODE_AGENTS_BPS) matched.push("code-test-branch");
+  if (scores.EXECUTIF > 0) matched.push("executive-mandate");
+  if (scores.CONDUCTOR > 0) matched.push("conduct-orchestration");
+  if (scores.CONTROL > 0) matched.push("security-audit");
+  if (scores.MANDATAIRE > 0) matched.push("decision-dossier");
+  if (ceilingApplied) matched.push("ceiling-unauthenticated");
+  if (event.actorAddress.includes(SUBAGENT_ADDRESS_SEPARATOR)) matched.push("subagent-clamp");
+  if (matched.length === 0) matched.push("base");
+  return Object.freeze(matched);
+};
