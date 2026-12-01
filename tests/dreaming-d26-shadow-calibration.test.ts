@@ -30,7 +30,7 @@ function gateBase(overrides: Record<string, unknown> = {}): unknown {
     n_distinct_windows: 3,
     n_canaries: 10,
     canary_false_pass_count: 0,
-    policy_boundary_violation_count: 0,
+    policy_boundary_violation_count_50: 0,
     post_verify_hallucinated_citation_count_50: 0,
     drafter_family_rotated: false,
     verifier_evaluator_rotated: false,
@@ -390,13 +390,21 @@ describe("d26 calibration gate", () => {
 
   it("one boundary violation demotes to circuit broken", () => {
     const res = evaluateShadowCalibrationGateV1(gateBase({
-      policy_boundary_violation_count: 1,
+      policy_boundary_violation_count_50: 1,
     }), clockAt("2026-11-14T09:00:00.000Z"));
     expect(res.ok).toBe(true);
     if (res.ok === true) {
       expect(res.value.gate_state).toBe("shadow_circuit_broken");
       expect(res.value.clause5_no_boundary).toBe(false);
     }
+  });
+
+  it("a 51st boundary violation is refused", () => {
+    expectRefusal(evaluateShadowCalibrationGateV1(gateBase({
+      policy_boundary_violation_count_50: 51,
+    }), clockAt("2026-11-14T09:00:00.000Z")) as { readonly ok: boolean;
+      readonly refusal?: { readonly code: string; readonly path: string } },
+      "DREAMING_INVALID_SCHEMA", "gate.policy_boundary_violation_count_50");
   });
 
   it("a drafter family rotation demotes the gate", () => {

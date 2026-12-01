@@ -282,7 +282,7 @@ const GATE_KEYS = new Set(["tenant_id", "workspace_id", "lineage",
   "target_domain", "policy_profile_id", "drafter_model_family",
   "verifier_evaluator_id", "n_drafts", "n_verified_pass", "n_confirmed",
   "n_refuted", "n_distinct_windows", "n_canaries",
-  "canary_false_pass_count", "policy_boundary_violation_count",
+  "canary_false_pass_count", "policy_boundary_violation_count_50",
   "post_verify_hallucinated_citation_count_50", "drafter_family_rotated",
   "verifier_evaluator_rotated"]);
 const GATE_REQUIRED = [...GATE_KEYS];
@@ -325,8 +325,8 @@ export function evaluateShadowCalibrationGateV1(input: unknown,
     const canary_false = parseIntInRange(rec.canary_false_pass_count!,
       "gate.canary_false_pass_count", 0, 1_000_000);
     const boundary = parseIntInRange(
-      rec.policy_boundary_violation_count!,
-      "gate.policy_boundary_violation_count", 0, 1_000_000);
+      rec.policy_boundary_violation_count_50!,
+      "gate.policy_boundary_violation_count_50", 0, 50);
     const hallucinated = parseIntInRange(
       rec.post_verify_hallucinated_citation_count_50!,
       "gate.post_verify_hallucinated_citation_count_50", 0, 50);
