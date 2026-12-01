@@ -425,4 +425,115 @@ describe("dreaming triggers and catch-up", () => {
       "trigger.sync_barrier",
     );
   });
+
+  it(
+    "missed local and remote windows coalesce into one catch-up pass each, " +
+      "and a span with no event gives an empty-window receipt with no model call",
+    () => {
+    const policy = makePolicy({
+      local_iana_timezone: "UTC",
+      local_nightly_hour: 2,
+      min_quiescence_before_scheduled_ms: 60000,
+    });
+    const localCatchup = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: {
+        current_journal_cursor: "150",
+        noted_turns_since_cursor: 5,
+        noted_turn_text_bytes_since_cursor: 1000,
+        closed_sessions_since_cursor: 0,
+        closed_sessions_today: 0,
+        last_interactive_activity_at: "2026-11-14T08:00:00.000Z",
+      },
+      watermarks: {
+        nightly: {
+          trigger: "nightly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "local-day:2026-11-11",
+        },
+        midday: {
+          trigger: "mid-day",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "local-midday:2026-11-12",
+        },
+      },
+    });
+    const lr = evaluateDreamingTriggersV1(localCatchup, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(lr.ok).toBe(true);
+    if (lr.ok === true) {
+      const nightly = lr.value.scheduled_passes.filter((p) => p.trigger === "nightly");
+      expect(nightly.length).toBe(1);
+      expect(nightly[0]!.is_catchup).toBe(true);
+      expect(nightly[0]!.coalesced_window_ids.length).toBe(3);
+      expect(lr.value.superseded_windows.length).toBeGreaterThan(0);
+    }
+    const localEmpty = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: {
+        current_journal_cursor: "100",
+        noted_turns_since_cursor: 0,
+        noted_turn_text_bytes_since_cursor: 0,
+        closed_sessions_since_cursor: 0,
+        closed_sessions_today: 0,
+        last_interactive_activity_at: "2026-11-14T08:00:00.000Z",
+      },
+      watermarks: {
+        nightly: {
+          trigger: "nightly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "local-day:2026-11-10",
+        },
+      },
+    });
+    const le = evaluateDreamingTriggersV1(localEmpty, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(le.ok).toBe(true);
+    if (le.ok === true) {
+      expect(le.value.scheduled_passes).toEqual([]);
+      expect(le.value.empty_window_receipts.length).toBe(1);
+      expect(le.value.empty_window_receipts[0]!.model_calls).toBe(0);
+    }
+    const barrier = makeBarrier({
+      tenant_id: "tenant-a",
+      synced_workspace_ids: ["workspace-a"],
+      high_water_cursors: [
+        {
+          workspace_id: "workspace-a",
+          through_cursor: "200",
+          kernel_tx_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          synced_at: "2026-11-14T09:00:00.000Z",
+        },
+      ],
+    });
+    const remoteCatchup = freeze({
+      plane: "external-host",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      remote_triggers: ["weekly"],
+      sync_barrier: barrier,
+      watermarks: {
+        weekly: {
+          trigger: "weekly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "iso-week:2026-W40",
+        },
+      },
+    });
+    const rr = evaluateDreamingTriggersV1(remoteCatchup, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(rr.ok).toBe(true);
+    if (rr.ok === true) {
+      expect(rr.value.scheduled_passes.length).toBe(1);
+      expect(rr.value.scheduled_passes[0]!.is_catchup).toBe(true);
+    }
+  });
 });
