@@ -4,7 +4,6 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { canonicalizeJcs } from "../engram-memory/dist/canonical-json.js";
 import {
   admitProactiveEvent,
   analyzeProactiveRole,
@@ -115,8 +114,16 @@ function expectRefusal(
   if (out.ok === false) expect(out.refusal).toEqual({ code, path, message: `${path} must ${expected}` });
 }
 
+function jcs(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) as string;
+  if (Array.isArray(value)) return `[${value.map(jcs).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>).filter(([, item]) => item !== undefined);
+  entries.sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+  return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${jcs(item)}`).join(",")}}`;
+}
+
 const sha256Of = (bytes: string): string => createHash("sha256").update(bytes, "utf8").digest("hex");
-const digestOf = (value: unknown): `sha256:${string}` => `sha256:${sha256Of(canonicalizeJcs(value))}`;
+const digestOf = (value: unknown): `sha256:${string}` => `sha256:${sha256Of(jcs(value))}`;
 
 describe("proactive role tie-break port", () => {
   it("pins the Stage-2 gate constants of S4 section 2.2 and OQ-S4-2", () => {
