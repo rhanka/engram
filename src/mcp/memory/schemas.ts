@@ -74,6 +74,10 @@ import {
   MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2,
   MEMORY_MCP_WIRE_PROFILE_ID_V2,
 } from './contracts.js';
+import {
+  MAX_SELECTOR_REF_BYTES,
+  MAX_SELECTOR_TEXT_BYTES,
+} from '../../session-context/gate.js';
 
 export {
   CANDIDATE_PAYLOAD_V2_SCHEMA,
@@ -738,6 +742,114 @@ function buildToolResultEnvelopeSchema(valueSchema: Record<string, unknown>) {
 export const ENGRAM_MEMORY_SEARCH_OUTPUT_SCHEMA = buildToolResultEnvelopeSchema(
   SEARCH_RESULT_PAYLOAD_SCHEMA,
 );
+
+/**
+ * SJ-5a: closed `v2` wire member schemas. Every object is closed, every
+ * property name is snake_case, and no member is ever `null`.
+ */
+const SESSION_MATCH_TEXT_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['kind', 'text'],
+  properties: {
+    kind: { const: 'text' },
+    text: { type: 'string', minLength: 1, maxLength: MAX_SELECTOR_TEXT_BYTES },
+  },
+} as const;
+
+const SESSION_MATCH_REF_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['kind', 'ref'],
+  properties: {
+    kind: { const: 'ref' },
+    ref: { type: 'string', minLength: 1, maxLength: MAX_SELECTOR_REF_BYTES },
+  },
+} as const;
+
+const SESSION_MATCH_WITHHELD_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['kind', 'text_digest'],
+  properties: {
+    kind: { const: 'withheld' },
+    text_digest: DIGEST_SCHEMA,
+  },
+} as const;
+
+const SESSION_SELECTOR_MATCH_WIRE_V2_SCHEMA = {
+  oneOf: [
+    SESSION_MATCH_TEXT_WIRE_V2_SCHEMA,
+    SESSION_MATCH_REF_WIRE_V2_SCHEMA,
+    SESSION_MATCH_WITHHELD_WIRE_V2_SCHEMA,
+  ],
+} as const;
+
+export const SESSION_HISTORY_MATCH_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['event_record_id', 'digest', 'locator', 'line_start', 'line_end', 'disclosure'],
+  properties: {
+    event_record_id: OPAQUE_REF_SCHEMA,
+    digest: DIGEST_SCHEMA,
+    locator: OPAQUE_REF_SCHEMA,
+    line_start: { type: 'integer', minimum: 0 },
+    line_end: { type: 'integer', minimum: 0 },
+    disclosure: { enum: ['text', 'reference'] },
+    text: {
+      type: 'string',
+      minLength: 1,
+      maxLength: MEMORY_MCP_LIMITS.COMPONENT_TEXT_MAX_UTF8_BYTES,
+    },
+  },
+} as const;
+
+const SESSION_SELECTOR_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['selector_id', 'match', 'by', 'source_event_record_ids'],
+  properties: {
+    selector_id: { type: 'string', pattern: '^scs_[0-9a-f]{64}$' },
+    match: SESSION_SELECTOR_MATCH_WIRE_V2_SCHEMA,
+    by: { enum: ['agent', 'shadow'] },
+    author_model_ref: OPAQUE_REF_SCHEMA,
+    source_event_record_ids: {
+      type: 'array',
+      maxItems: 256,
+      items: OPAQUE_REF_SCHEMA,
+    },
+  },
+} as const;
+
+const SESSION_TRACK_SCOPE_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['repo_key', 'workspace', 'aggregate_id', 'role', 'aggregate_kind'],
+  properties: {
+    repo_key: OPAQUE_REF_SCHEMA,
+    workspace: OPAQUE_REF_SCHEMA,
+    aggregate_id: OPAQUE_REF_SCHEMA,
+    role: OPAQUE_REF_SCHEMA,
+    aggregate_kind: OPAQUE_REF_SCHEMA,
+    baseline_commit: OPAQUE_REF_SCHEMA,
+    decision_gate_id: OPAQUE_REF_SCHEMA,
+    decision_gate_digest: DIGEST_SCHEMA,
+  },
+} as const;
+
+const SESSION_ONTOLOGY_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['lineage', 'template_id', 'template_version', 'template_digest_sha256'],
+  properties: {
+    lineage: OPAQUE_REF_SCHEMA,
+    template_id: OPAQUE_REF_SCHEMA,
+    template_version: { type: 'string', minLength: 1, maxLength: 128 },
+    template_digest_sha256: DIGEST_SCHEMA,
+  },
+} as const;
+
+// SJ-5a: query, verdict and amendment wire schemas follow in the next commit.
 export const ENGRAM_MEMORY_GET_OUTPUT_SCHEMA = buildToolResultEnvelopeSchema(
   GET_RESULT_PAYLOAD_SCHEMA,
 );
