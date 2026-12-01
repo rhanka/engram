@@ -1252,3 +1252,89 @@ function parseLateSlices(
   }
   return out;
 }
+
+function currentWeekWindow(nowMs: number, prefix: string): string {
+  const { year, week } = isoWeekParts(nowMs);
+  return `${prefix}:${year}-W${pad2(week)}`;
+}
+
+function currentMonthWindow(nowMs: number): string {
+  const dt = new Date(nowMs);
+  return `utc-month:${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}`;
+}
+
+function weekIndex(win: string): number {
+  const m = win.match(/(\d{4})-W(\d{2})/);
+  if (m === null) return 0;
+  return Number(m[1]) * 53 + Number(m[2]);
+}
+
+function listMissedPrefixed(
+  last: string | undefined,
+  current: string,
+  prefix: string,
+): string[] {
+  if (last === undefined) return [current];
+  if (last >= current) return [];
+  const out: string[] = [];
+  let idx = weekIndex(last) + 1;
+  const end = weekIndex(current);
+  let guard = 0;
+  while (idx <= end && guard < 400) {
+    const year = Math.floor(idx / 53);
+    const week = idx % 53;
+    if (week >= 1 && week <= 53) {
+      out.push(`${prefix}:${year}-W${pad2(week)}`);
+    }
+    idx += 1;
+    guard += 1;
+  }
+  return out.length > 0 ? out : [current];
+}
+
+function monthIndex(win: string): number {
+  const m = win.match(/(\d{4})-(\d{2})/);
+  if (m === null) return 0;
+  return Number(m[1]) * 12 + Number(m[2]);
+}
+
+function listMissedMonths(last: string | undefined, current: string): string[] {
+  if (last === undefined) return [current];
+  if (last >= current) return [];
+  const out: string[] = [];
+  let idx = monthIndex(last) + 1;
+  const end = monthIndex(current);
+  let guard = 0;
+  while (idx <= end && guard < 400) {
+    const year = Math.floor((idx - 1) / 12);
+    const month = ((idx - 1) % 12) + 1;
+    out.push(`utc-month:${year}-${pad2(month)}`);
+    idx += 1;
+    guard += 1;
+  }
+  return out.length > 0 ? out : [current];
+}
+
+function requireBarrier(
+  rec: ReadDreamingRecord,
+  triggerName: string,
+): AdmittedSyncBarrierV1 {
+  if (!Object.hasOwn(rec, "sync_barrier")) {
+    refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.sync_barrier", "barrier absent");
+  }
+  const raw = rec.sync_barrier!;
+  if (raw === null) {
+    refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.sync_barrier", "barrier null");
+  }
+  if (typeof raw === "undefined") {
+    refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.sync_barrier", "barrier undefined");
+  }
+  if (raw === "unknown") {
+    refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.sync_barrier", "barrier unknown");
+  }
+  const checked = verifyGraphSyncBarrierReceiptV1(raw);
+  if (checked.ok === false) {
+    refuseDreaming("MISSING_GRAPH_SYNC_BARRIER", "trigger.sync_barrier", "barrier invalid");
+  }
+  return (checked as { readonly ok: true; readonly value: AdmittedSyncBarrierV1 }).value;
+}
