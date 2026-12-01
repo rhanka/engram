@@ -4473,31 +4473,36 @@ export function validateSessionContextQueryWireV1(
     const loopErr = validateOpaqueRefField(query.objective_loop_id, `${path}.objective_loop_id`);
     if (loopErr) return loopErr;
   }
-  if (!Array.isArray(query.track_scope)) {
-    return fail(`${path}.track_scope`, 'track_scope must be an array');
+  if (!Array.isArray(query.track_scope) || query.track_scope.length > WIRE_TRACK_SCOPE_MAX_ITEMS) {
+    return fail(`${path}.track_scope`, `track_scope must be an array of 0..${WIRE_TRACK_SCOPE_MAX_ITEMS} items`);
   }
-  for (let i = 0; i < query.track_scope.length; i++) {
+  const trackScopeLen = query.track_scope.length;
+  for (let i = 0; i < trackScopeLen; i++) {
     const scopeErr = validateTrackScopeWireV1(query.track_scope[i], `${path}.track_scope[${i}]`);
     if (scopeErr) return scopeErr;
   }
-  if (!Array.isArray(query.ontologies)) {
-    return fail(`${path}.ontologies`, 'ontologies must be an array');
+  if (!Array.isArray(query.ontologies) || query.ontologies.length > WIRE_ONTOLOGIES_MAX_ITEMS) {
+    return fail(`${path}.ontologies`, `ontologies must be an array of 0..${WIRE_ONTOLOGIES_MAX_ITEMS} items`);
   }
-  for (let i = 0; i < query.ontologies.length; i++) {
+  const ontologiesLen = query.ontologies.length;
+  for (let i = 0; i < ontologiesLen; i++) {
     const ontologyErr = validateOntologyWireV1(query.ontologies[i], `${path}.ontologies[${i}]`);
     if (ontologyErr) return ontologyErr;
   }
-  if (!Array.isArray(query.pinned_event_record_ids)) {
-    return fail(`${path}.pinned_event_record_ids`, 'pinned_event_record_ids must be an array');
+  const pinnedIds = query.pinned_event_record_ids;
+  if (!Array.isArray(pinnedIds) || pinnedIds.length > WIRE_PINNED_IDS_MAX_ITEMS) {
+    return fail(`${path}.pinned_event_record_ids`, `pinned ids must be 0..${WIRE_PINNED_IDS_MAX_ITEMS} items`);
   }
-  for (let i = 0; i < query.pinned_event_record_ids.length; i++) {
-    const pinErr = validateOpaqueRefField(query.pinned_event_record_ids[i], `${path}.pinned_event_record_ids[${i}]`);
+  const pinnedLen = pinnedIds.length;
+  for (let i = 0; i < pinnedLen; i++) {
+    const pinErr = validateOpaqueRefField(pinnedIds[i], `${path}.pinned_event_record_ids[${i}]`);
     if (pinErr) return pinErr;
   }
-  if (!Array.isArray(query.selectors)) {
-    return fail(`${path}.selectors`, 'selectors must be an array');
+  if (!Array.isArray(query.selectors) || query.selectors.length > WIRE_SELECTORS_MAX_ITEMS) {
+    return fail(`${path}.selectors`, `selectors must be an array of 0..${WIRE_SELECTORS_MAX_ITEMS} items`);
   }
-  for (let i = 0; i < query.selectors.length; i++) {
+  const selectorsLen = query.selectors.length;
+  for (let i = 0; i < selectorsLen; i++) {
     const selectorErr = validateSelectorWireV1(query.selectors[i], `${path}.selectors[${i}]`);
     if (selectorErr) return selectorErr;
   }
