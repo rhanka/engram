@@ -435,3 +435,117 @@ async function applyExternalDeliveryScreening(
     },
   };
 }
+
+interface JournalDeliveryPlan {
+  readonly reader?: SessionContextReaderV1;
+  readonly screenExternal: boolean;
+}
+
+function resolveDeliveryPlan(
+  envelope: AdmittedEnvelope,
+  host: AdmittedHostFacts,
+  config: AdmittedJournalConfig,
+): JournalDeliveryPlan {
+  const decision = decideSessionDisclosure({
+    transport: "journal_ingest",
+    currentSessionPseudoId: envelope.sessionPseudoId,
+    ...(host.binding === undefined ? {} : { binding: host.binding }),
+  });
+  if (!decision.ok) return { screenExternal: false };
+  if (decision.value.readerClass === "local") {
+    return { reader: { isLocal: true, contentAuthorized: false }, screenExternal: false };
+  }
+  if (decision.value.readerClass === "external_authorized") {
+    return config.externalScreening === undefined
+      ? { screenExternal: false }
+      : { reader: { isLocal: false, contentAuthorized: true }, screenExternal: true };
+  }
+  return { screenExternal: false };
+}
+
+async function executeNoteSessionEvent(
+  config: AdmittedJournalConfig,
+  envelope: AdmittedEnvelope,
+  host: AdmittedHostFacts,
+): Promise<SessionJournalOutcomeV1> {
+  if (host.binding !== undefined) {
+    const disagreement = checkEnvelopeBindingAgreement(envelope, host.binding);
+    if (disagreement !== undefined) return { recorded: disagreement };
+  }
+  const plan = resolveDeliveryPlan(envelope, host, config);
+  try {
+    const handle = getIngestInternalHandle(config.ingest);
+    const engine = config.contextEngine ?? handle?.contextEngine;
+    const recordProp = readDataPropertyOnChain(config.ingest, "recordSessionEvent");
+    const useDirectHandle =
+      handle !== undefined &&
+      recordProp.found &&
+      recordProp.value === handle.originalRecordSessionEvent &&
+      (config.contextEngine === undefined || config.contextEngine === handle.contextEngine);
+    let recorded: Result<RawSessionEventReceipt>;
+    let policyViewMaxTokens: number | undefined;
+    if (useDirectHandle) {
+      const out = await handle.recordWithReader(envelope, plan.reader);
+      recorded = out.result;
+      policyViewMaxTokens = out.viewMaxTokens;
+    } else {
+      recorded = await config.ingest.recordSessionEvent(envelope);
+      if (recorded.ok && envelope.contextRequest !== undefined && plan.reader !== undefined && engine) {
+        const rendered = await engine.recomputeDelivery({
+          scope: { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId },
+          eventRecordId: recorded.value.eventRecordId,
+          reader: plan.reader,
+        });
+        if (!rendered.ok) return { recorded: rendered };
+        const { readySlicePayloads: _prev, ...rest } = recorded.value;
+        recorded = {
+          ok: true,
+          value: {
+            ...rest,
+            readySlices: [...rendered.value.readySlices],
+            ...(rendered.value.readySlicePayloads
+              ? { readySlicePayloads: { ...rendered.value.readySlicePayloads } }
+              : {}),
+            contextDelivery: rendered.value.contextDelivery,
+          },
+        };
+      }
+    }
+    if (
+      recorded.ok &&
+      plan.screenExternal &&
+      host.binding !== undefined &&
+      config.externalScreening !== undefined &&
+      recorded.value.contextDelivery !== undefined
+    ) {
+      const baselineTextRefs = await resolveBaselineTextRefs(
+        engine,
+        { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId },
+        recorded.value.eventRecordId,
+      );
+      const screened = await applyExternalDeliveryScreening(
+        recorded.value,
+        host.binding,
+        config.externalScreening,
+        baselineTextRefs,
+        policyViewMaxTokens,
+      );
+      return { recorded: { ok: true, value: screened } };
+    }
+    return { recorded };
+  } catch {
+    return {
+      recorded: {
+        ok: false,
+        error: {
+          operation: "capture",
+          code: "STORE_UNAVAILABLE",
+          message: "Session journal could not complete the write.",
+          retryable: true,
+        },
+      },
+    };
+  }
+}
+
+/** Creates the one journal wrapper around the frozen Spec 1 ingest front (SJ-2c). */
