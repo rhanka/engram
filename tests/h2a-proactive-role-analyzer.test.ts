@@ -5,6 +5,8 @@ import {
   admitProactiveEvent,
   analyzeProactiveRole,
   isUnassignedTrigger,
+  resolveProactiveRole,
+  scoreProactiveRoles,
 } from "../src/h2a-lineage/proactive-role-analyzer.js";
 import {
   PROACTIVE_ROLE_AMBIGUITY_MARGIN_BPS,
@@ -249,5 +251,107 @@ describe("proactive role RED1: commit first, deterministic proposal", () => {
       createdAt: "2026-11-15T10:00:00.010Z",
     } as const;
     expect(first.proposal).toEqual({ ...body, proposalId, proposalDigest: digestOf(body) });
+  });
+});
+
+function deepFreeze<T>(value: T, seen = new WeakSet<object>()): T {
+  if (typeof value !== "object" || value === null) return value;
+  if (seen.has(value)) return value;
+  seen.add(value);
+  for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child, seen);
+  return Object.freeze(value);
+}
+
+describe("proactive role RED2: capabilities, subagent clamp, ceiling", () => {
+  it("gives self-declared capabilities zero weight on the score", () => {
+    const activity = baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true });
+    const plain = admittedEvent({ activity });
+    const boastful = admittedEvent({
+      activity,
+      declaredCapabilities: ["PRINCIPAL", "EXECUTIF", "CONTROL", "AGENTS"],
+    });
+    expect(scoreProactiveRoles(boastful)).toEqual(scoreProactiveRoles(plain)); // Kills declaredCapabilities bias
+    const plainOut = analyzedOk(baseEvent({ activity }), baseContext());
+    const boastfulOut = analyzedOk(
+      baseEvent({ activity, declaredCapabilities: ["PRINCIPAL", "EXECUTIF", "CONTROL", "AGENTS"] }),
+      baseContext(),
+    );
+    expect(boastfulOut.proposal.proposedRoleId).toBe(plainOut.proposal.proposedRoleId);
+    expect(boastfulOut.proposal.rationale).toBe(plainOut.proposal.rationale);
+    expect(boastfulOut.proposal.confidenceBps).toBe(plainOut.proposal.confidenceBps);
+    expect(resolveProactiveRole(boastful, scoreProactiveRoles(boastful))).toEqual(
+      resolveProactiveRole(plain, scoreProactiveRoles(plain)),
+    );
+  });
+
+  it("clamps a subagent session to AGENTS within its parent scopes", () => {
+    const activity = baseActivity({ orchestratesMultiInstance: true });
+    const free = analyzedOk(baseEvent({ activity }), baseContext());
+    expect(free.proposal.proposedRoleId).toBe("CONDUCTOR");
+    const clamped = analyzedOk(
+      baseEvent({
+        activity,
+        actorAddress: "parent-inst~child",
+        parentScopes: ["scope-b", "scope-a"],
+        ruleScope: {
+          ...(baseEvent().ruleScope as Record<string, unknown>),
+          allowedScopes: ["scope-c", "scope-b"],
+        },
+      }),
+      baseContext(),
+    );
+    expect(clamped.proposal.proposedRoleId).toBe("AGENTS"); // Kills mutant: role follows score under ~
+    expect(clamped.proposal.proposedRuleScope.recommendedScopes).toEqual(["scope-b"]);
+    expect(clamped.proposal.candidateInstanceRoleDelta).toEqual({
+      rootScope: "scope-b",
+      role: "AGENTS",
+      scopes: ["scope-b"],
+    });
+    const disjoint = analyzedOk(
+      baseEvent({
+        activity,
+        actorAddress: "parent-inst~child",
+        parentScopes: ["scope-a"],
+        ruleScope: {
+          ...(baseEvent().ruleScope as Record<string, unknown>),
+          allowedScopes: ["scope-z"],
+        },
+      }),
+      baseContext(),
+    );
+    expect(disjoint.proposal.candidateInstanceRoleDelta.scopes).toEqual([]);
+    expect(disjoint.proposal.candidateInstanceRoleDelta.rootScope).toBe("workspace-a");
+  });
+
+  it("never proposes PRINCIPAL or EXECUTIF from unauthenticated activity", () => {
+    const activity = baseActivity({ issuesMandate: true });
+    const capped = analyzedOk(baseEvent({ activity, verifiedPrincipalMatch: false }), baseContext());
+    expect(capped.proposal.proposedRoleId).toBe("AGENTS");
+    expect(capped.proposal.confidenceBps).toBe(4_000);
+    expect(capped.proposal.rationale).toBe("stage1:AGENTS:executive-mandate+ceiling-unauthenticated");
+    const lifted = analyzedOk(baseEvent({ activity, verifiedPrincipalMatch: true }), baseContext());
+    expect(lifted.proposal.proposedRoleId).toBe("EXECUTIF"); // Kills mutant: verified match ignored
+    expect(lifted.proposal.confidenceBps).toBe(9_000);
+    expect(lifted.proposal.rationale).toBe("stage1:EXECUTIF:executive-mandate");
+  });
+});
+
+describe("proactive role GUARD: a proposal changes nothing", () => {
+  it("leaves the event, context, role binding, mandate and D18 access untouched", () => {
+    const event = deepFreeze(baseEvent({
+      activity: baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true }),
+    }));
+    const context = deepFreeze(baseContext());
+    const beforeEvent = JSON.parse(JSON.stringify(event));
+    const beforeKeys = Object.keys(context).sort();
+    const out = analyzedOk(event as Record<string, unknown>, context as Record<string, unknown>);
+    expect(JSON.parse(JSON.stringify(event))).toEqual(beforeEvent);
+    expect(Object.keys(context).sort()).toEqual(beforeKeys);
+    expect(out.proposal).not.toBe(event);
+    expect(out.proposal.status).toBe("proposed-advisory-only");
+    expect(out.proposal.authoritativeDecisionOwner).toBe("h2a");
+    expect("mandate" in out.proposal).toBe(false);
+    expect("mandate" in out.receipt).toBe(false);
+    expect("instance" in out.proposal.candidateInstanceRoleDelta).toBe(false);
   });
 });
