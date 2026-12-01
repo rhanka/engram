@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   admitProactiveEvent,
   analyzeProactiveRole,
+  decideStageTwo,
   isUnassignedTrigger,
   resolveProactiveRole,
   scoreProactiveRoles,
@@ -357,6 +358,27 @@ describe("proactive role RED2: capabilities, subagent clamp, ceiling", () => {
     expect(lifted.proposal.confidenceBps).toBe(9_000);
     expect(lifted.proposal.rationale).toBe("stage1:EXECUTIF:executive-mandate");
   });
+
+  it("keeps the subagent clamp to AGENTS even for a verified principal match", () => {
+    const out = analyzedOk(baseEvent({
+      activity: baseActivity({ issuesMandate: true }),
+      verifiedPrincipalMatch: true,
+      actorAddress: "parent-inst~child",
+      parentScopes: ["scope-b", "scope-a"],
+      ruleScope: {
+        ...(baseEvent().ruleScope as Record<string, unknown>),
+        allowedScopes: ["workspace-a", "scope-b", "scope-a"],
+      },
+    }), baseContext());
+    expect(out.proposal.proposedRoleId).toBe("AGENTS"); // Kills mutant: verified match skips clamp
+    expect(out.proposal.candidateInstanceRoleDelta).toEqual({
+      rootScope: "scope-a",
+      role: "AGENTS",
+      scopes: ["scope-a", "scope-b"],
+    });
+    expect(out.proposal.confidenceBps).toBe(9_000);
+    expect(out.proposal.rationale).toBe("stage1:AGENTS:executive-mandate+subagent-clamp");
+  });
 });
 
 function tieBreakPort(verdict: unknown, healthy = true) {
@@ -455,6 +477,66 @@ describe("proactive role RED3: stage-2 tie-break with zero-retry fallback", () =
       baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: malformed.port }),
     );
     expect(onMalformed.proposal.engineKind).toBe("deterministic-rules-v1");
+  });
+
+  it("falls back when the health check throws or the verdict is not a record", () => {
+    let healthCalls = 0;
+    let decideCalls = 0;
+    const sickPort = {
+      isHealthy: () => {
+        healthCalls += 1;
+        throw new Error("health boom");
+      },
+      decide: () => {
+        decideCalls += 1;
+        return { ok: true, roleId: "CONDUCTOR" };
+      },
+    };
+    const onSick = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: sickPort }),
+    );
+    expect(healthCalls).toBe(1);
+    expect(decideCalls).toBe(0); // Kills mutant: drop the isHealthy try/catch
+    expect(onSick.proposal.proposedRoleId).toBe("EXECUTIF");
+    expect(onSick.proposal.engineKind).toBe("deterministic-rules-v1");
+    for (const verdict of [null, undefined, "CONDUCTOR", ["CONDUCTOR"]]) {
+      const stray = tieBreakPort(verdict);
+      const out = analyzedOk(
+        ambiguousVerifiedEvent(),
+        baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: stray.port }),
+      );
+      expect(stray.calls()).toBe(1);
+      expect(out.proposal.proposedRoleId).toBe("EXECUTIF"); // Kills mutant: drop the record check
+      expect(out.proposal.engineKind).toBe("deterministic-rules-v1");
+    }
+  });
+
+  it("refuses a degenerate candidate set without calling out", () => {
+    const tie = tieBreakPort({ ok: true, roleId: "AGENTS" });
+    const empty = decideStageTwo(
+      {
+        stage2OptIn: true,
+        clusterHealthy: true,
+        degradedActive: false,
+        clock: clockAt("2026-11-15T10:00:00.000Z"),
+        tieBreak: tie.port,
+      },
+      {
+        role: "AGENTS",
+        scores: { PRINCIPAL: 0, EXECUTIF: 0, CONDUCTOR: 0, AGENTS: 0, CONTROL: 0, MANDATAIRE: 0 },
+        top1Bps: 9_000,
+        top2Bps: 8_500,
+        subagentClamped: false,
+        ceilingApplied: false,
+        matchedAlternatives: [],
+      },
+      digestOf({ kind: "degenerate-candidates" }),
+    );
+    expect(empty.calls).toBe(0); // Kills mutant: drop the 2..6 arity guard
+    expect(empty.accepted).toBe(false);
+    expect(empty.role).toBe("AGENTS");
+    expect(empty.engineKind).toBe("deterministic-rules-v1");
   });
 
   it("never crowns PRINCIPAL, even when the injected port names it", () => {
@@ -583,6 +665,14 @@ describe("proactive role schema vectors: event scalars and mandate", () => {
       "be exact SemVer MAJOR.MINOR.PATCH");
     expectRefusal(refusedEvent({
       roleTemplate: {
+        templateId: "sentropic.h2a-harness-and-skills",
+        templateVersion: "1.0.0",
+        templateDigestSha256: HARNESS_DIGEST,
+      },
+    }), "PROACTIVE_ROLE_INVALID_SCHEMA", "event.roleTemplate.templateId",
+      "be sentropic.h2a-roles-and-activities"); // Kills mutant: drop the role template pin
+    expectRefusal(refusedEvent({
+      roleTemplate: {
         templateId: "sentropic.h2a-roles-and-activities",
         templateVersion: "1.0.0",
         templateDigestSha256: "sha256:xyz",
@@ -649,6 +739,22 @@ describe("proactive role schema vectors: context, clock, and single reads", () =
     const boundEvent = baseEvent({ mandate: { role: "AGENTS" } });
     expectRefusal(analyzeProactiveRole(boundEvent, baseContext({ clock: badClock })),
       "PROACTIVE_ROLE_INVALID_CLOCK", "context.clock.now", "return an instant without throwing");
+  });
+
+  it("reads the injected clock exactly twice per analysis and never the wall clock", () => {
+    let reads = 0;
+    const clock = {
+      now: () => {
+        reads += 1;
+        return "2026-11-15T10:00:00.010Z";
+      },
+    };
+    const out = analyzedOk(baseEvent({
+      activity: baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true }),
+    }), baseContext({ clock }));
+    expect(reads).toBe(2); // Kills mutant: an extra or missing clock read
+    expect(out.receipt.elapsedMs).toBe(0);
+    expect(out.proposal.createdAt).toBe("2026-11-15T10:00:00.010Z");
   });
 
   it("treats optional address and flags as absent, null, undefined, and unknown", () => {
@@ -761,6 +867,38 @@ describe("proactive role alternatives: each predicate stands alone", () => {
       stateDigest: digestOf(admittedLiteral),
       contentAuthorized: false,
       timeoutMs: 300,
+    });
+  });
+
+  it("seeds the proposal id from the event digest and its occurrence instant", () => {
+    const activity = baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true });
+    const first = analyzedOk(baseEvent({ activity }), baseContext());
+    const second = analyzedOk(
+      baseEvent({ activity, occurredAt: "2026-11-15T10:00:01.000Z" }),
+      baseContext(),
+    );
+    expect(first.proposal.proposalId).toMatch(/^prp_[0-9a-f]{32}$/);
+    expect(second.proposal.proposalId).toMatch(/^prp_[0-9a-f]{32}$/);
+    expect(second.proposal.proposalId).not.toBe(first.proposal.proposalId); // Kills mutant: drop instant
+    expect(second.proposal.proposalDigest).not.toBe(first.proposal.proposalDigest);
+  });
+
+  it("sorts and dedupes the recommended scopes, globs, and skills", () => {
+    const out = analyzedOk(baseEvent({
+      ruleScope: {
+        ...(baseEvent().ruleScope as Record<string, unknown>),
+        allowedScopes: ["workspace-b", "workspace-a", "workspace-a"],
+        allowedPathGlobs: ["src/**", "docs/**", "docs/**"],
+        skillGraphIds: ["harness/test", "harness/plan", "harness/plan"],
+      },
+    }), baseContext());
+    expect(out.proposal.proposedRuleScope.recommendedScopes).toEqual(["workspace-a", "workspace-b"]);
+    expect(out.proposal.proposedRuleScope.recommendedAllowedPathGlobs).toEqual(["docs/**", "src/**"]);
+    expect(out.proposal.proposedRuleScope.recommendedSkillGraphIds).toEqual(["harness/plan", "harness/test"]);
+    expect(out.proposal.candidateInstanceRoleDelta).toEqual({
+      rootScope: "workspace-a",
+      role: "AGENTS",
+      scopes: ["workspace-a", "workspace-b"],
     });
   });
 
