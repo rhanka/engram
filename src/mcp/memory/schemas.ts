@@ -4517,27 +4517,26 @@ function validateAmendmentAuthorWireV1(
     return fail(`${path}.by`, "by must be 'agent' or 'shadow'");
   }
   if (amendment.by === 'shadow') {
-    const modelErr = validateOpaqueRefField(amendment.author_model_ref, `${path}.author_model_ref`);
+    const modelErr = validateModelRefField(amendment.author_model_ref, `${path}.author_model_ref`);
     if (modelErr) return modelErr;
   } else if ('author_model_ref' in amendment) {
-    const modelErr = validateOpaqueRefField(amendment.author_model_ref, `${path}.author_model_ref`);
+    const modelErr = validateModelRefField(amendment.author_model_ref, `${path}.author_model_ref`);
     if (modelErr) return modelErr;
   }
   const sources = amendment.source_event_record_ids;
   if (!Array.isArray(sources) || sources.length > 256) {
     return fail(`${path}.source_event_record_ids`, 'source_event_record_ids must be an array of 0..256 refs');
   }
-  for (let i = 0; i < sources.length; i++) {
+  const amendmentSourcesLen = sources.length;
+  for (let i = 0; i < amendmentSourcesLen; i++) {
     const sourceErr = validateOpaqueRefField(sources[i], `${path}.source_event_record_ids[${i}]`);
     if (sourceErr) return sourceErr;
   }
   if (amendment.by === 'shadow' && sources.length === 0) {
     return fail(`${path}.source_event_record_ids`, 'a shadow amendment cites at least one source event');
   }
-  if (typeof amendment.based_on_version !== 'number' || !Number.isInteger(amendment.based_on_version) ||
-      amendment.based_on_version < 0) {
-    return fail(`${path}.based_on_version`, 'based_on_version must be an integer >= 0');
-  }
+  const basedOnErr = validateWireIntegerField(amendment.based_on_version, `${path}.based_on_version`, 0);
+  if (basedOnErr) return basedOnErr;
   return null;
 }
 
@@ -4551,9 +4550,9 @@ function validateKeepMatchWireV1(match: unknown, path: string): boolean {
   const hasText = 'text' in candidate;
   const hasRef = 'ref' in candidate;
   const textOk = candidate.kind === 'text' && hasText && !hasRef &&
-    validateHistoryTextField(candidate.text, path) === null;
+    validateSelectorTextField(candidate.text, path) === null;
   const refOk = candidate.kind === 'ref' && hasRef && !hasText &&
-    validateOpaqueRefField(candidate.ref, path) === null;
+    validateOpaqueRefField(candidate.ref, path, MAX_SELECTOR_REF_BYTES) === null;
   return (textOk ? 1 : 0) + (refOk ? 1 : 0) === 1;
 }
 
@@ -4596,7 +4595,8 @@ const SNAKE_KEY_RE = /^[a-z0-9]+(_[a-z0-9]+)*$/;
 
 function checkWirePageShape(node: unknown, path: string): SchemaValidationFailure | null {
   if (Array.isArray(node)) {
-    for (let i = 0; i < node.length; i++) {
+    const nodeLen = node.length;
+    for (let i = 0; i < nodeLen; i++) {
       const itemErr = checkWirePageShape(node[i], `${path}[${i}]`);
       if (itemErr) return itemErr;
     }
@@ -4649,7 +4649,8 @@ export function validateSearchOutputV2(
   if (!Array.isArray(page.records) || page.records.length > MEMORY_MCP_LIMITS.LIMIT_MAX) {
     return fail(`${path}.records`, `records must be an array of 0..${MEMORY_MCP_LIMITS.LIMIT_MAX} items`);
   }
-  for (let i = 0; i < page.records.length; i++) {
+  const recordsLen = page.records.length;
+  for (let i = 0; i < recordsLen; i++) {
     const itemRes = validateRecallRecordPacketV3(page.records[i], `${path}.records[${i}]`);
     if (!itemRes.ok) return itemRes;
   }
@@ -4662,11 +4663,13 @@ export function validateSearchOutputV2(
   const digErr = validateDigestField(page.response_digest, `${path}.response_digest`);
   if (digErr) return digErr;
   if ('history_matches' in page) {
-    if (!Array.isArray(page.history_matches)) {
-      return fail(`${path}.history_matches`, 'history_matches must be an array');
+    const historyMatches = page.history_matches;
+    if (!Array.isArray(historyMatches) || historyMatches.length > HISTORY_MATCHES_MAX_ITEMS) {
+      return fail(`${path}.history_matches`, `history_matches must be 0..${HISTORY_MATCHES_MAX_ITEMS} items`);
     }
-    for (let i = 0; i < page.history_matches.length; i++) {
-      const matchRes = validateSessionHistoryMatchWireV1(page.history_matches[i], `${path}.history_matches[${i}]`);
+    const historyLen = historyMatches.length;
+    for (let i = 0; i < historyLen; i++) {
+      const matchRes = validateSessionHistoryMatchWireV1(historyMatches[i], `${path}.history_matches[${i}]`);
       if (!matchRes.ok) return matchRes;
     }
   }
