@@ -24,6 +24,7 @@
     "engine.ts",
     "session-front-engine.ts",
     "dreaming-contracts.ts",
+    "dreaming-triggers.ts",
     "privacy/pseudonym.ts",
     "privacy/deny-list.ts",
     "privacy/pii-armor.ts",
