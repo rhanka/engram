@@ -580,4 +580,40 @@ describe("dreaming triggers and catch-up", () => {
       expect(r4.refusal.code).toBe("DREAMING_INVALID_CLOCK");
     }
   });
+
+  it("absent, null, undefined and unknown tenant ids are four distinct inputs", () => {
+    const base = localInput() as Record<string, unknown>;
+    const tmpAbsent = { ...base };
+    delete tmpAbsent.tenant_id;
+    const absent = freeze(tmpAbsent);
+    expectRefusal(
+      evaluateDreamingTriggersV1(absent, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.tenant_id",
+    );
+    const withNull = freeze({ ...base, tenant_id: null });
+    expectRefusal(
+      evaluateDreamingTriggersV1(withNull, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.tenant_id",
+    );
+    const withUndef = freeze({ ...base, tenant_id: undefined });
+    expectRefusal(
+      evaluateDreamingTriggersV1(withUndef, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.tenant_id",
+    );
+    const withUnknown = freeze({ ...base, tenant_id: "unknown" });
+    const okRes = evaluateDreamingTriggersV1(withUnknown, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(okRes.ok).toBe(true);
+  });
 });
