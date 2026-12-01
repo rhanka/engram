@@ -2582,6 +2582,83 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       const zero = byRef.get("pointer:decisions:0");
       expect(zero?.disclosure).toBe("reference");
     }
+    // (f2) r4 MINOR 1: a foreign pointer ref with an invalid count or another kind is never screened text.
+    {
+      const seen: string[] = [];
+      const echoPolicy = {
+        policyVersion: "armor-v1",
+        d7BlacklistVersion: cleanDeny.version,
+        d7BlacklistDigest: cleanDeny.digestSha256,
+      } as const;
+      const h = createHarness(
+        {},
+        {
+          externalScreening: {
+            denyList: cleanDeny,
+            expectedPolicy: echoPolicy,
+            armorText: (input) => {
+              seen.push(input.ref);
+              const bundle = mintArmorBundle({
+                text: input.text,
+                sourceRecordDigest: input.digest,
+                authorizationReceiptDigest: POLICY_DIGEST,
+                denyList: cleanDeny,
+              });
+              return { ok: true, value: { verdict: "allow", text: input.text, ...bundle } };
+            },
+          },
+        },
+      );
+      const forged = [
+        ["pointer:decisions:0", "clean forged zero body"],
+        ["pointer:omitted:007", omittedPtr(7)],
+        ["pointer:other:1", "clean other pointer body"],
+      ] as const;
+      for (const [ref, text] of forged) {
+        await h.contextEngine.noteViewItem(keyB, 5, { ref, text, slice: "memory" }, SESSION_B);
+      }
+      const ownZero = "own zero contact alice@example.com";
+      await h.contextEngine.noteViewItem(
+        keyA,
+        5,
+        { ref: "pointer:omitted:0", text: ownZero, slice: "memory" },
+        SESSION_A,
+      );
+      await h.contextEngine.noteViewItem(
+        keyB,
+        5,
+        { ref: "rec_f2_ok", text: "ok1", slice: "memory" },
+        SESSION_B,
+      );
+      const out = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3g-f2", contextRequest: { reset: "restart" } }),
+        { binding: extAuthA },
+      );
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+      expect(out.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([
+        "pointer:decisions:0",
+        "pointer:omitted:007",
+        "pointer:other:1",
+        "pointer:omitted:0",
+        "rec_f2_ok",
+      ]);
+      expect(out.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+        "reference",
+        "reference",
+        "reference",
+        "text",
+        "text",
+      ]);
+      const expectedPayload = [
+        ...forged.map(([ref, text]) => `${ref}: [reference] (${sha256(text)})`),
+        `pointer:omitted:0: ${ownZero}`,
+        "rec_f2_ok: ok1",
+      ].join("\n");
+      expect(out.recorded.value.readySlicePayloads).toEqual({ memory: expectedPayload });
+      expect(out.recorded.value.contextDelivery.byteLength).toBe(385);
+      expect(seen).toEqual(["rec_f2_ok"]);
+    }
     // (g) W10: fake pin named like a pin is a reference.
     {
       const h = createHarness({}, { externalScreening: { denyList: orionDeny } });
