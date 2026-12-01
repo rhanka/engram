@@ -305,7 +305,6 @@ export {
   evaluateShadowCalibrationGateV1,
   isProspectiveConfirmationCountedV1,
   isShadowEmissionAllowedV1,
-  parseCitationV1,
   synthesizeShadowCanaryV1,
   validateShadowLessonDraftV1,
   validateShadowVerificationReceiptV1,

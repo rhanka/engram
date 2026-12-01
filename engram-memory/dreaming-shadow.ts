@@ -109,6 +109,16 @@ export function verifyShadowVerifierPairingV1(input: unknown)
         "available families must not contain unknown",
         "unknown_available_family");
     }
+    let drafter_provider: string | undefined;
+    if (Object.hasOwn(rec, "drafter_provider_id")) {
+      drafter_provider = parseNonBlankId(rec.drafter_provider_id!,
+        "pairing.drafter_provider_id");
+    }
+    let verifier_provider: string | undefined;
+    if (Object.hasOwn(rec, "verifier_provider_id")) {
+      verifier_provider = parseNonBlankId(rec.verifier_provider_id!,
+        "pairing.verifier_provider_id");
+    }
     if (available.length < 2) {
       if (verifier !== drafter) {
         refuseDreaming("DREAMING_INVALID_SCHEMA",
@@ -120,16 +130,6 @@ export function verifyShadowVerifierPairingV1(input: unknown)
         verifier_model_family: verifier, quarantined: true as const,
         verification_status: "pending_independent_family" as const,
       }) as AdmittedShadowPairingV1;
-    }
-    let drafter_provider: string | undefined;
-    if (Object.hasOwn(rec, "drafter_provider_id")) {
-      drafter_provider = parseNonBlankId(rec.drafter_provider_id!,
-        "pairing.drafter_provider_id");
-    }
-    let verifier_provider: string | undefined;
-    if (Object.hasOwn(rec, "verifier_provider_id")) {
-      verifier_provider = parseNonBlankId(rec.verifier_provider_id!,
-        "pairing.verifier_provider_id");
     }
     if (drafter_provider !== undefined &&
       verifier_provider !== undefined &&
@@ -345,6 +345,9 @@ export interface ShadowLessonVerifierPortV1 {
   readonly evaluator_id: string;
   readonly evaluator_revision: string;
   readonly criterion: typeof SHADOW_BLIND_CRITERION_V1;
+  readonly verify: (
+    input: AdmittedBlindInputV1,
+  ) => ShadowVerificationReceiptV1;
 }
 
 /** Persisted per-scope calibration aggregate (§2.3). */
@@ -748,7 +751,7 @@ const CITATION_REQUIRED = ["citation_id", "source_ref", "locator",
 const CITATION_LOCATOR_KEYS = new Set(["scheme", "value"]);
 const CITATION_LOCATOR_REQUIRED = [...CITATION_LOCATOR_KEYS];
 
-export function parseCitationV1(value: PlainDreamingValue, path: string)
+function parseCitationV1(value: PlainDreamingValue, path: string)
   : CitationV1 {
   if (!isPlainDreamingRecord(value)) {
     refuseDreaming("DREAMING_INVALID_SCHEMA", path,
@@ -827,10 +830,12 @@ export function synthesizeShadowCanaryV1(input: unknown)
       }
       const unrelated = parseDigest(rec.unrelated_digest!,
         "canary.unrelated_digest");
-      if (unrelated === citations[0]!.content_digest) {
-        refuseDreaming("DREAMING_INVALID_SCHEMA",
-          "canary.unrelated_digest",
-          "unrelated digest must differ from the cited digest");
+      for (const cited of citations) {
+        if (unrelated === cited.content_digest) {
+          refuseDreaming("DREAMING_INVALID_SCHEMA",
+            "canary.unrelated_digest",
+            "unrelated digest must differ from every cited digest");
+        }
       }
       const swapped = Object.freeze({ ...citations[0]!,
         content_digest: unrelated });
@@ -843,6 +848,10 @@ export function synthesizeShadowCanaryV1(input: unknown)
       refuseDreaming("DREAMING_INVALID_SCHEMA",
         "canary.unrelated_digest",
         "negation takes no unrelated digest");
+    }
+    if (new TextEncoder().encode(`NEGATED: ${statement}`).length > 2048) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "canary.statement",
+        "negated canary statement must stay within 2048 UTF-8 bytes");
     }
     return Object.freeze({ statement: `NEGATED: ${statement}`,
       citations, mode: canaryMode,
