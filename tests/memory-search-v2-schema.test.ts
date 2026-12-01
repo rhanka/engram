@@ -567,4 +567,77 @@ describe("tests/memory-search-v2-schema-robustness.test.ts", () => {
       "Session-context wire input is not convertible JSON",
     );
   });
+
+  it("mutants: every numeric floor and branch alternative is killed", () => {
+    const base = { query: "retry policy and backoff", purpose_ref: "memory.recall.contextual/v1" };
+    expect(validateSearchInputV2({ ...base, limit: 1 }).ok).toBe(true);
+    expect(validateSearchInputV2({ ...base, limit: 50 }).ok).toBe(true);
+    expect(validateSearchInputV2({ ...base, limit: 0 }).ok).toBe(false);
+    expect(validateSearchInputV2({ ...base, limit: 51 }).ok).toBe(false);
+    expect(validateSearchInputV2({ ...base, max_packet_bytes: 4096 }).ok).toBe(true);
+    expect(validateSearchInputV2({ ...base, max_packet_bytes: 1048576 }).ok).toBe(true);
+    expect(validateSearchInputV2({ ...base, max_packet_bytes: 4095 }).ok).toBe(false);
+    expect(validateSearchInputV2({ ...base, max_packet_bytes: 1048577 }).ok).toBe(false);
+    expect(validateSearchInputV2({ ...base, query: "q".repeat(8192) }).ok).toBe(true);
+    expect(validateSearchInputV2({ ...base, query: "q".repeat(8193) }).ok).toBe(false);
+    expect(validateSearchInputV2({ ...base, query: "" }).ok).toBe(false);
+    const line = {
+      event_record_id: "ev_1",
+      digest: DIGEST,
+      locator: "session-db:1",
+      disclosure: "text",
+      text: "t",
+    };
+    expect(validateSessionHistoryMatchWireV1({ ...line, line_start: 0, line_end: 0 }).ok).toBe(true);
+    expect(validateSessionHistoryMatchWireV1({ ...line, line_start: 12, line_end: 12 }).ok).toBe(true);
+    expect(validateSessionHistoryMatchWireV1({ ...line, line_start: 13, line_end: 12 }).ok).toBe(false);
+    expect(validateSessionHistoryMatchWireV1({ ...line, line_start: -1, line_end: 0 }).ok).toBe(false);
+    expect(validateSessionHistoryMatchWireV1({ ...line, line_start: 1.5, line_end: 2 }).ok).toBe(false);
+    const bareQuery = {
+      schema_version: "engram.session-context-query/v1",
+      query_id: "query_sj5a_0001",
+      digest: DIGEST,
+      tenant_id: "tenant-sj5a",
+      workspace_id: "workspace-sj5a",
+      derived_worktree_id: `wt:${"a".repeat(64)}`,
+      track_scope: [],
+      ontologies: [],
+      pinned_event_record_ids: [],
+      selectors: [],
+    };
+    expect(validateSessionContextQueryWireV1({ ...bareQuery, version: 1 }).ok).toBe(true);
+    expect(validateSessionContextQueryWireV1({ ...bareQuery, version: 0 }).ok).toBe(false);
+    const keepHalf = {
+      op: "keep",
+      by: "agent",
+      source_event_record_ids: ["ev_0001"],
+      match: { kind: "text", text: "retry policy and backoff" },
+    };
+    expect(validateSessionContextAmendmentWireV1({ ...keepHalf, based_on_version: 0 }).ok).toBe(true);
+    expect(validateSessionContextAmendmentWireV1({ ...keepHalf, based_on_version: 0.5 }).ok).toBe(false);
+    const scs = "scs_172c8a1237828e7eeb5c77b8f83adcaf28478d669d1f24dca91b33d7f04228d0";
+    expect(validateSessionContextVerdictWireV1({ selector_id: scs, verdict: "refused" }).ok).toBe(true);
+    const refused = { selector_id: scs, verdict: "refused", reason: "outside_rights" };
+    expect(validateSessionContextVerdictWireV1(refused).ok).toBe(true);
+    const reasonedAccept = { selector_id: scs, verdict: "accepted", reason: "outside_rights" };
+    expect(validateSessionContextVerdictWireV1(reasonedAccept).ok).toBe(false);
+    const longReason = { selector_id: scs, verdict: "refused", reason: "r".repeat(1025) };
+    expect(validateSessionContextVerdictWireV1(longReason).ok).toBe(false);
+  });
+
+  it("guards: no clock, randomness or process IO in the v2 path", () => {
+    const sources = [
+      "../src/session-front-contracts.ts",
+      "../src/mcp/memory/contracts.ts",
+      "../src/mcp/memory/schemas.ts",
+      "./memory-search-v2-schema.test.ts",
+    ];
+    for (const file of sources) {
+      const text = readFileSync(new URL(file, import.meta.url), "utf8");
+      const banned = ["Date.now", "Math.random", "performance.now", "process.env"].map((name) => `${name}(`);
+      for (const pattern of banned) {
+        expect(text.includes(pattern)).toBe(false);
+      }
+    }
+  });
 });
