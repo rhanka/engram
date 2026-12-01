@@ -16,6 +16,7 @@ import {
 
 export const SHADOW_WILSON_Z_95 = 1.96;
 export const SHADOW_WILSON_THRESHOLD = 0.85;
+export const SHADOW_WILSON_RETENTION_FLOOR = 0.80;
 export const SHADOW_MIN_VERIFIED_PASS = 30;
 export const SHADOW_MIN_RESOLVED = 20;
 export const SHADOW_MIN_WINDOWS = 3;
@@ -283,6 +284,7 @@ export type AdmittedGateV1 = ShadowAdmitted<"gate", {
   readonly clause4_discrimination: boolean;
   readonly clause5_no_boundary: boolean;
   readonly lcb_0_95: number; readonly evaluated_at: string;
+  readonly prior_gate_state: ShadowGateStateV1;
 }>;
 
 const GATE_KEYS = new Set(["tenant_id", "workspace_id", "lineage",
@@ -291,8 +293,9 @@ const GATE_KEYS = new Set(["tenant_id", "workspace_id", "lineage",
   "n_refuted", "n_distinct_windows", "n_canaries",
   "canary_false_pass_count", "policy_boundary_violation_count_50",
   "post_verify_hallucinated_citation_count_50", "drafter_family_rotated",
-  "verifier_evaluator_rotated"]);
-const GATE_REQUIRED = [...GATE_KEYS];
+  "verifier_evaluator_rotated", "prior_gate_state"]);
+const GATE_REQUIRED = [...GATE_KEYS].filter((key) =>
+  key !== "prior_gate_state");
 
 export function evaluateShadowCalibrationGateV1(input: unknown,
   clock: unknown): DreamingResultV1<AdmittedGateV1> {
@@ -372,6 +375,20 @@ export function evaluateShadowCalibrationGateV1(input: unknown,
     const c4 = n_drafts > 0 && rate >= 0.25 && rate <= 0.95;
     const c5 = boundary === 0 && hallucinated === 0;
     const at = readClockInstantOnce(clock, "clock");
+    let prior_gate_state: ShadowGateStateV1 = "shadow_below_threshold";
+    if (Object.hasOwn(rec, "prior_gate_state")) {
+      const stated = rec.prior_gate_state!;
+      if (stated !== "shadow_below_threshold" &&
+        stated !== "threshold_met_eligible" &&
+        stated !== "shadow_circuit_broken") {
+        refuseDreaming("DREAMING_INVALID_SCHEMA",
+          "gate.prior_gate_state", "must be a shadow gate state");
+      }
+      prior_gate_state = stated;
+    }
+    // Hysteresis (§2.3 rule 3.1): once eligible, the gate stays
+    // eligible while LCB remains inside [0.80, 0.85), and demotes
+    // below 0.80 or on any canary, boundary or rotation trigger.
     let gate_state: ShadowGateStateV1 = "shadow_below_threshold";
     if (canary_false > 0) {
       gate_state = "shadow_circuit_broken";
@@ -384,6 +401,10 @@ export function evaluateShadowCalibrationGateV1(input: unknown,
     } else if (c1 === true && c2 === true && c3 === true && c4 === true &&
       c5 === true) {
       gate_state = "threshold_met_eligible";
+    } else if (prior_gate_state === "threshold_met_eligible" &&
+      c1 === true && c2 === false && c3 === true && c4 === true &&
+      c5 === true && lcb_0_95 >= SHADOW_WILSON_RETENTION_FLOOR) {
+      gate_state = "threshold_met_eligible";
     }
     return Object.freeze({ tenant_id, workspace_id, lineage,
       target_domain, policy_profile_id,
@@ -391,6 +412,7 @@ export function evaluateShadowCalibrationGateV1(input: unknown,
       verifier_evaluator_id, gate_state, clause1_sample_windows: c1,
       clause2_lcb: c2, clause3_canaries: c3, clause4_discrimination: c4,
       clause5_no_boundary: c5, lcb_0_95, evaluated_at: at.iso,
+      prior_gate_state,
     }) as AdmittedGateV1;
   });
 }
@@ -413,7 +435,8 @@ const EMISSION_GATE_KEYS = new Set(["tenant_id", "workspace_id", "lineage",
   "target_domain", "policy_profile_id", "drafter_model_family",
   "verifier_evaluator_id", "gate_state", "clause1_sample_windows",
   "clause2_lcb", "clause3_canaries", "clause4_discrimination",
-  "clause5_no_boundary", "lcb_0_95", "evaluated_at"]);
+  "clause5_no_boundary", "lcb_0_95", "evaluated_at",
+  "prior_gate_state"]);
 const EMISSION_GATE_REQUIRED = [...EMISSION_GATE_KEYS];
 
 function parseEmissionGate(gateRaw: PlainDreamingValue)
@@ -470,14 +493,25 @@ function parseEmissionGate(gateRaw: PlainDreamingValue)
   }
   const evaluated_at = parseInstantMs(gate.evaluated_at!,
     "emission.gate.evaluated_at").iso;
+  const priorRaw = gate.prior_gate_state!;
+  if (priorRaw !== "shadow_below_threshold" &&
+    priorRaw !== "threshold_met_eligible" &&
+    priorRaw !== "shadow_circuit_broken") {
+    refuseDreaming("DREAMING_INVALID_SCHEMA",
+      "emission.gate.prior_gate_state",
+      "must be a shadow gate state");
+  }
   if (c2 !== (lcbRaw >= SHADOW_WILSON_THRESHOLD)) {
     refuseDreaming("DREAMING_INVALID_SCHEMA",
       "emission.gate.clause2_lcb",
       "clause 2 must match the carried lower bound",
       "gate_incoherent");
   }
+  const retained = priorRaw === "threshold_met_eligible" &&
+    c1 === true && c2 === false && c3 === true && c4 === true &&
+    c5 === true && lcbRaw >= SHADOW_WILSON_RETENTION_FLOOR;
   if (state === "threshold_met_eligible" &&
-    !(c1 && c2 && c3 && c4 && c5)) {
+    !(c1 && c2 && c3 && c4 && c5) && !retained) {
     refuseDreaming("DREAMING_INVALID_SCHEMA",
       "emission.gate.gate_state",
       "an eligible gate must satisfy every clause", "gate_incoherent");
@@ -493,6 +527,7 @@ function parseEmissionGate(gateRaw: PlainDreamingValue)
     gate_state: state as ShadowGateStateV1, clause1_sample_windows: c1,
     clause2_lcb: c2, clause3_canaries: c3, clause4_discrimination: c4,
     clause5_no_boundary: c5, lcb_0_95: lcbRaw, evaluated_at,
+    prior_gate_state: priorRaw as ShadowGateStateV1,
   } as AdmittedGateV1;
 }
 
@@ -691,7 +726,8 @@ function shadowBrandsAreRequired(): void {
     gate_state: "threshold_met_eligible", clause1_sample_windows: true,
     clause2_lcb: true, clause3_canaries: true,
     clause4_discrimination: true, clause5_no_boundary: true,
-    lcb_0_95: 0.8617, evaluated_at: "2026-11-14T09:00:00.000Z" };
+    lcb_0_95: 0.8617, evaluated_at: "2026-11-14T09:00:00.000Z",
+    prior_gate_state: "shadow_below_threshold" };
   // @ts-expect-error unbranded emission cannot be forged
   const e: AdmittedEmissionV1 = { allowed: true,
     candidate_kind: "shadow" as ShadowEmissionCandidateKindV1,
