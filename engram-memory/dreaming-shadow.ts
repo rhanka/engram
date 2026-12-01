@@ -960,13 +960,43 @@ export function validateShadowLessonDraftV1(input: unknown)
 
 export type AdmittedShadowReceiptV1 = ShadowAdmitted<"shadow_receipt", {
   readonly draft_id: string;
+  readonly draft_digest: Digest;
   readonly verdict: ShadowVerifierVerdictKindV1;
   readonly verifier_score_0_to_100: number;
   readonly verifier_model_family: CanonicalModelFamilyIdV1;
 }>;
 
-const RECEIPT_KEYS = new Set(["schema_version", "draft_id", "verdict",
-  "verifier_score_0_to_100", "verifier_model_family"]);
+const VERIFIER_RECEIPT_KEYS = new Set(["provider_id", "model_family",
+  "evaluator_id", "evaluator_revision", "decision_receipt_digest"]);
+const VERIFIER_RECEIPT_REQUIRED = [...VERIFIER_RECEIPT_KEYS];
+
+function parseVerifierReceipt(value: PlainDreamingValue, path: string)
+  : CanonicalModelFamilyIdV1 {
+  if (!isPlainDreamingRecord(value)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path,
+      `${path} must be a plain verifier receipt object`);
+  }
+  assertClosedKeys(value, path, VERIFIER_RECEIPT_KEYS,
+    VERIFIER_RECEIPT_REQUIRED);
+  parseNonBlankId(value.provider_id!, `${path}.provider_id`);
+  const family = parseFamily(value.model_family!,
+    `${path}.model_family`);
+  if (family === "unknown") {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.model_family`,
+      "verifier family unknown is refused", "unknown_verifier_family");
+  }
+  parseNonBlankId(value.evaluator_id!, `${path}.evaluator_id`);
+  parseNonBlankId(value.evaluator_revision!,
+    `${path}.evaluator_revision`);
+  parseDigest(value.decision_receipt_digest!,
+    `${path}.decision_receipt_digest`);
+  return family;
+}
+
+const RECEIPT_KEYS = new Set(["schema_version", "draft_id",
+  "draft_digest", "verdict", "verifier_score_0_to_100",
+  "verifier_receipt", "verifier_model_family", "verified_at",
+  "receipt_digest"]);
 const RECEIPT_REQUIRED = [...RECEIPT_KEYS];
 
 export function validateShadowVerificationReceiptV1(input: unknown)
@@ -979,6 +1009,8 @@ export function validateShadowVerificationReceiptV1(input: unknown)
         "receipt.schema_version", "receipt schema_version must be 1");
     }
     const draft_id = parseNonBlankId(rec.draft_id!, "receipt.draft_id");
+    const draft_digest = parseDigest(rec.draft_digest!,
+      "receipt.draft_digest");
     const verdict = rec.verdict!;
     if (typeof verdict !== "string" ||
       !(SHADOW_VERIFIER_VERDICT_KINDS_V1 as readonly string[])
@@ -1000,7 +1032,31 @@ export function validateShadowVerificationReceiptV1(input: unknown)
         "a pass verdict requires score >= 80",
         "verdict_score_incoherent");
     }
-    return Object.freeze({ draft_id,
+    // Rule 3 coherence: a reject carries score < 80, and the
+    // mismatch, contradiction and boundary verdicts force 0.
+    if (verdict !== "pass" && score >= 80) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "receipt.verdict",
+        "a reject verdict requires score < 80",
+        "verdict_score_incoherent");
+    }
+    if ((verdict === "reject_hallucinated_citation" ||
+      verdict === "reject_contradicts_ratified" ||
+      verdict === "reject_policy_boundary") && score !== 0) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "receipt.verdict",
+        "a forced-zero reject verdict requires score 0",
+        "verdict_score_incoherent");
+    }
+    const receiptFamily = parseVerifierReceipt(rec.verifier_receipt!,
+      "receipt.verifier_receipt");
+    if (receiptFamily !== verifier) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA",
+        "receipt.verifier_receipt.model_family",
+        "verifier receipt family must match the verifier family",
+        "verdict_family_incoherent");
+    }
+    parseInstantMs(rec.verified_at!, "receipt.verified_at").iso;
+    parseDigest(rec.receipt_digest!, "receipt.receipt_digest");
+    return Object.freeze({ draft_id, draft_digest,
       verdict: verdict as ShadowVerifierVerdictKindV1,
       verifier_score_0_to_100: score, verifier_model_family: verifier,
     }) as AdmittedShadowReceiptV1;
@@ -1041,8 +1097,10 @@ function shadowBrandsAreRequired(): void {
     verification_status: "pending_verification", statement: "s",
     drafter_model_family: "anthropic", citations: [] };
   // @ts-expect-error unbranded receipt cannot be forged structurally
-  const r: AdmittedShadowReceiptV1 = { draft_id: "d", verdict: "pass",
-    verifier_score_0_to_100: 90, verifier_model_family: "google" };
+  const r: AdmittedShadowReceiptV1 = { draft_id: "d",
+    draft_digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    verdict: "pass", verifier_score_0_to_100: 90,
+    verifier_model_family: "google" };
   // @ts-expect-error unbranded canary cannot be forged structurally
   const c: AdmittedShadowCanaryV1 = { statement: "s", citations: [],
     mode: "digest_swap" };
