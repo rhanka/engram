@@ -350,6 +350,102 @@ async function lookupReplaySession(
   }
 }
 
+async function resolveSourceSessionPseudoId(
+  provenance: ProvenanceContextV1,
+  item: SessionContextItemRefV1,
+): Promise<string | undefined> {
+  const { scope, watermark, getQuery, store } = provenance;
+  if (store === undefined) return undefined;
+  if (item.ref.startsWith("pinned:")) {
+    const parts = item.ref.split(":");
+    if (parts.length !== 3 || parts[0] !== "pinned") return undefined;
+    const qid = parts[1]!;
+    const verPart = parts[2]!;
+    if (!verPart.startsWith("v")) return undefined;
+    const ver = Number(verPart.slice(1));
+    if (!Number.isSafeInteger(ver) || ver < 1) return undefined;
+    if (qid !== watermark.queryId) return undefined;
+    if (getQuery !== undefined) {
+      const answered = getQuery(watermark.queryId, watermark.queryVersion);
+      if (answered === undefined || !answered.pinnedEventRecordIds.includes(item.ref)) {
+        return undefined;
+      }
+    }
+    return lookupReplaySession(store, scope, watermark.cursor, `sj1a:${qid}:v${ver}`);
+  }
+  if (item.ref.startsWith("decision:")) {
+    for (const key of [`sj1c:${item.ref}`, `sj1a:${item.ref}`]) {
+      const sessionRef = await lookupReplaySession(store, scope, watermark.cursor, key);
+      if (sessionRef !== undefined) return sessionRef;
+    }
+    return undefined;
+  }
+  if (item.sourceEventRecordIds.length > 0) {
+    try {
+      const resolved = await store.transact<{ ok: boolean; refs: string[] }>(
+        scope,
+        async (tx) => {
+          const refs: string[] = [];
+          for (const id of item.sourceEventRecordIds) {
+            const evt = await tx.readEvent(id);
+            if (evt === undefined) {
+              return { ok: true as const, value: { ok: false as const, refs: [] as string[] } };
+            }
+            if (
+              evt.scope.tenantId !== scope.tenantId ||
+              evt.scope.workspaceId !== scope.workspaceId
+            ) {
+              return { ok: true as const, value: { ok: false as const, refs: [] as string[] } };
+            }
+            if (typeof evt.sessionRef !== "string" || evt.sessionRef.length === 0) {
+              return { ok: true as const, value: { ok: false as const, refs: [] as string[] } };
+            }
+            refs.push(evt.sessionRef);
+          }
+          return { ok: true as const, value: { ok: true as const, refs } };
+        },
+      );
+      if (!resolved.ok || !resolved.value.ok || resolved.value.refs.length === 0) return undefined;
+      const first = resolved.value.refs[0]!;
+      if (!resolved.value.refs.every((r) => r === first)) return undefined;
+      return first;
+    } catch {
+      return undefined;
+    }
+  }
+  try {
+    const found = await store.transact<{ hit: boolean; sessionRef?: string }>(
+      scope,
+      async (tx) => {
+        for (let slot = 1; slot <= 48; slot += 1) {
+          const replay = await tx.readReplay(
+            "event",
+            `sj1c:item:${watermark.queryId}:${item.ref}:${slot}`,
+          );
+          if (replay === undefined || replay.kind !== "event") continue;
+          try {
+            if (BigInt(replay.receipt.cursor) > BigInt(watermark.cursor)) continue;
+          } catch {
+            continue;
+          }
+          const evt = await tx.readEvent(replay.receipt.eventRecordId);
+          if (evt === undefined) continue;
+          if (evt.scope.tenantId !== scope.tenantId || evt.scope.workspaceId !== scope.workspaceId) {
+            continue;
+          }
+          if (typeof evt.sessionRef !== "string" || evt.sessionRef.length === 0) continue;
+          return { ok: true as const, value: { hit: true as const, sessionRef: evt.sessionRef } };
+        }
+        return { ok: true as const, value: { hit: false as const } };
+      },
+    );
+    if (!found.ok || !found.value.hit || found.value.sessionRef === undefined) return undefined;
+    return found.value.sessionRef;
+  } catch {
+    return undefined;
+  }
+}
+
 async function resolveBaselineTextRefs(
   engine: SessionContextEngineV1 | undefined,
   scope: { readonly tenantId: string; readonly workspaceId: string },
