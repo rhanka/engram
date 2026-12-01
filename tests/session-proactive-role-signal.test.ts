@@ -508,6 +508,118 @@ describe("tests/session-proactive-role-signal.test.ts", () => {
     expect(next.pendingProactiveRoleProposalId).toBe(ID_A);
   });
 
+  it("keeps the signal when readySlices iteration throws after the commit (MAJOR-2 P5a)", async () => {
+    const cleanDelivery = {
+      mode: "full",
+      watermark: { queryId: "q-sj16e", queryVersion: 1, cursor: "1" },
+      queryDigest: DIGEST,
+      byteLength: 0,
+      items: [],
+    };
+    let failNextRecompute = true;
+    const stubEngine = {
+      prepareQuery: async () => ({ queryId: "q-sj16e", version: 1 }),
+      noteSessionEvent: async () => ({ queryId: "q-sj16e", version: 1 }),
+      recomputeDelivery: async () => {
+        if (failNextRecompute) {
+          failNextRecompute = false;
+          const throwingSlices = ["track"];
+          (throwingSlices as unknown as Record<symbol, unknown>)[Symbol.iterator] = () => {
+            throw new Error("iter boom");
+          };
+          return {
+            ok: true as const,
+            value: {
+              readySlices: throwingSlices,
+              readySlicePayloads: {},
+              contextDelivery: cleanDelivery,
+            },
+          };
+        }
+        return {
+          ok: true as const,
+          value: {
+            readySlices: ["track"] as const,
+            readySlicePayloads: undefined,
+            contextDelivery: cleanDelivery,
+          },
+        };
+      },
+    };
+    const { front } = createHarness({
+      getPendingProactiveRoleProposalId: () => ID_A,
+      journalPolicy: { journalEnabled: true },
+      contextEngine: stubEngine as unknown as EngramSessionIngestFrontOptionsV1["contextEngine"],
+    });
+    const withRequest = (sourceId: string): RawSessionEventEnvelope => ({
+      ...makeEnvelope({ sourceId }),
+      contextRequest: { reset: "restart" },
+    });
+    const failed = await front.recordSessionEvent(withRequest("sj16e-p5a-first"));
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) expect(failed.error.code).toBe("STORE_UNAVAILABLE");
+    const next = successful(await front.recordSessionEvent(withRequest("sj16e-p5a-next")));
+    expect(next.pendingProactiveRoleProposalId).toBe(ID_A);
+  });
+
+  it("keeps the signal when readySlicePayloads copy throws after the commit (MAJOR-2 P5b)", async () => {
+    const cleanDelivery = {
+      mode: "full",
+      watermark: { queryId: "q-sj16e", queryVersion: 1, cursor: "1" },
+      queryDigest: DIGEST,
+      byteLength: 0,
+      items: [],
+    };
+    let failNextRecompute = true;
+    const stubEngine = {
+      prepareQuery: async () => ({ queryId: "q-sj16e", version: 1 }),
+      noteSessionEvent: async () => ({ queryId: "q-sj16e", version: 1 }),
+      recomputeDelivery: async () => {
+        if (failNextRecompute) {
+          failNextRecompute = false;
+          const poisonedPayloads: Record<string, unknown> = {};
+          Object.defineProperty(poisonedPayloads, "track", {
+            enumerable: true,
+            configurable: true,
+            get() {
+              throw new Error("payload boom");
+            },
+          });
+          return {
+            ok: true as const,
+            value: {
+              readySlices: ["track"],
+              readySlicePayloads: poisonedPayloads,
+              contextDelivery: cleanDelivery,
+            },
+          };
+        }
+        return {
+          ok: true as const,
+          value: {
+            readySlices: ["track"] as const,
+            readySlicePayloads: undefined,
+            contextDelivery: cleanDelivery,
+          },
+        };
+      },
+    };
+    const { front } = createHarness({
+      getPendingProactiveRoleProposalId: () => ID_A,
+      journalPolicy: { journalEnabled: true },
+      contextEngine: stubEngine as unknown as EngramSessionIngestFrontOptionsV1["contextEngine"],
+    });
+    const withRequest = (sourceId: string): RawSessionEventEnvelope => ({
+      ...makeEnvelope({ sourceId }),
+      contextRequest: { reset: "restart" },
+    });
+    const failed = await front.recordSessionEvent(withRequest("sj16e-p5b-first"));
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) expect(failed.error.code).toBe("STORE_UNAVAILABLE");
+    const next = successful(await front.recordSessionEvent(withRequest("sj16e-p5b-next")));
+    expect(next.pendingProactiveRoleProposalId).toBe(ID_A);
+  });
+
   it("isolates the signal by tenant even for the same workspace and proposal (MINOR-1)", async () => {
     const { front } = createHarness({ getPendingProactiveRoleProposalId: () => ID_A });
     const first = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-tenant-first" })));

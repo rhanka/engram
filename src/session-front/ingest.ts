@@ -401,6 +401,9 @@ export function createEngramSessionIngestFront(
           : options.contextEngine
             ? undefined
             : slices.value.readySlicePayloads;
+        const readySlicesCopy = [...readySlicesSnapshot];
+        const readySlicePayloadsCopy =
+          readySlicePayloadsSnapshot === undefined ? undefined : { ...readySlicePayloadsSnapshot };
         const contextDeliverySnapshot = delivered ? delivered.value.contextDelivery : undefined;
         const receiptStatus = receipt.status;
         const receiptEventRecordId = receipt.eventRecordId;
@@ -428,8 +431,8 @@ export function createEngramSessionIngestFront(
             ...(deliverySyncState === "queued-degraded" && {
               degradedBanner: deliveryDegradedBanner,
             }),
-            readySlices: [...readySlicesSnapshot],
-            ...(readySlicePayloadsSnapshot && { readySlicePayloads: { ...readySlicePayloadsSnapshot } }),
+            readySlices: readySlicesCopy,
+            ...(readySlicePayloadsCopy !== undefined && { readySlicePayloads: readySlicePayloadsCopy }),
             ...(contextDeliverySnapshot !== undefined && { contextDelivery: contextDeliverySnapshot }),
             ...(pending !== undefined ? { pendingProactiveRoleProposalId: pending } : {}),
             h2aProactiveRoleAnalysisQueued: receiptRoleAnalysisQueued,
