@@ -285,6 +285,7 @@ export {
 } from "./dreaming-triggers.js";
 export {
   CANONICAL_MODEL_FAMILIES_V1,
+  SHADOW_BLIND_CRITERION_V1,
   SHADOW_DRAFT_VERIFICATION_STATUSES_V1,
   SHADOW_EMISSION_CANDIDATE_KINDS_V1,
   SHADOW_GATE_STATES_V1,
@@ -315,11 +316,15 @@ export {
   type AdmittedShadowReceiptV1,
   type AdmittedWilsonV1,
   type CanonicalModelFamilyIdV1,
+  type DreamingShadowGateStateV1,
   type ShadowAdmitted,
   type ShadowDraftVerificationStatusV1,
   type ShadowEmissionCandidateKindV1,
   type ShadowGateStateV1,
+  type ShadowLessonDraftV1,
   type ShadowLessonTargetDomainV1,
+  type ShadowLessonVerifierPortV1,
   type ShadowNeutralDomainV1,
+  type ShadowVerificationReceiptV1,
   type ShadowVerifierVerdictKindV1,
 } from "./dreaming-shadow.js";
