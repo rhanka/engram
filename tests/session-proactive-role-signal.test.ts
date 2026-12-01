@@ -192,4 +192,55 @@ describe("tests/session-proactive-role-signal.test.ts", () => {
     expect("pendingProactiveRoleProposalId" in otherAgain).toBe(false);
   });
 
+  it("treats malformed proposal ids as none ready and keeps the next valid id", async () => {
+    const badValues: readonly unknown[] = [
+      "bad",
+      "",
+      "prp_SHORT",
+      "prp_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "prp_gggggggggggggggggggggggggggggggg",
+      42,
+      null,
+    ];
+    for (let index = 0; index < badValues.length; index += 1) {
+      const bad = badValues[index];
+      const { front } = createHarness({
+        getPendingProactiveRoleProposalId: () => bad as unknown as string,
+      });
+      const receipt = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: `sj16e-bad-${index}` })));
+      expect("pendingProactiveRoleProposalId" in receipt).toBe(false);
+      expect(receipt.pendingProactiveRoleProposalId).toBe(undefined);
+    }
+    let pending: string | undefined = ID_B;
+    const { front } = createHarness({ getPendingProactiveRoleProposalId: () => pending });
+    const valid = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-bad-valid" })));
+    expect(valid.pendingProactiveRoleProposalId).toBe("prp_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+  });
+
+  it("signals each new proposal id once and suppresses a stateless repeat", async () => {
+    let pending: string | undefined = ID_A;
+    const { front } = createHarness({ getPendingProactiveRoleProposalId: () => pending });
+    const first = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-new-first" })));
+    expect(first.pendingProactiveRoleProposalId).toBe("prp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    pending = ID_B;
+    const second = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-new-second" })));
+    expect(second.pendingProactiveRoleProposalId).toBe("prp_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+    const third = successful(await front.recordSessionEvent(makeEnvelope({ sourceId: "sj16e-new-third" })));
+    expect("pendingProactiveRoleProposalId" in third).toBe(false);
+  });
+
+  it("supports an async port and keeps duplicate_exact to a single signal", async () => {
+    const { front } = createHarness({
+      getPendingProactiveRoleProposalId: async () => ID_A,
+    });
+    const envelope = makeEnvelope({ sourceId: "sj16e-dup-once" });
+    const first = successful(await front.recordSessionEvent(envelope));
+    expect(first.status).toBe("recorded");
+    expect(first.pendingProactiveRoleProposalId).toBe("prp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    const replay = successful(await front.recordSessionEvent(envelope));
+    expect(replay.status).toBe("duplicate_exact");
+    expect("pendingProactiveRoleProposalId" in replay).toBe(false);
+    expect(replay.pendingProactiveRoleProposalId).toBe(undefined);
+  });
+
 });
