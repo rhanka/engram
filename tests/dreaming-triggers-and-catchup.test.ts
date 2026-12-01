@@ -286,4 +286,79 @@ describe("dreaming triggers and catch-up", () => {
       expect(r4.value.scheduled_passes).toEqual([]);
     }
   });
+
+  it("context-saturation fires once the event is recorded and the extraction sweep is scheduled", () => {
+    const policy = makePolicy({
+      local_iana_timezone: "UTC",
+      min_quiescence_before_scheduled_ms: 60000,
+      saturation_token_ratio_threshold: 0.8,
+      saturation_min_turn_delta: 8,
+      saturation_min_byte_delta: 16384,
+    });
+    const base = {
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy,
+      local_activity: {
+        current_journal_cursor: "130",
+        noted_turns_since_cursor: 0,
+        noted_turn_text_bytes_since_cursor: 0,
+        closed_sessions_since_cursor: 0,
+        closed_sessions_today: 0,
+        last_interactive_activity_at: "2026-11-14T08:00:00.000Z",
+      },
+      watermarks: {
+        nightly: {
+          trigger: "nightly",
+          deterministic_through_cursor: "130",
+          model_synthesis_through_cursor: "130",
+          last_completed_window_id: "local-day:2026-11-14",
+        },
+      },
+    };
+    const fired = freeze({
+      ...base,
+      context_saturation_event: {
+        session_id: "session-a",
+        event_recorded: true,
+        extraction_sweep_scheduled: true,
+        observed_token_ratio: 0.8,
+        through_ordinal: 7,
+        event_cursor: "120",
+        turns_since_last_saturation: 8,
+        bytes_since_last_saturation: 0,
+      },
+    });
+    const r1 = evaluateDreamingTriggersV1(fired, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(r1.ok).toBe(true);
+    if (r1.ok === true) {
+      expect(r1.value.scheduled_passes.map((p) => p.trigger)).toEqual(["context-saturation"]);
+      expect(r1.value.scheduled_passes[0]!.canonical_window_id).toBe("sat:session-a:7");
+    }
+    const noEvent = freeze({ ...base });
+    const r2 = evaluateDreamingTriggersV1(noEvent, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(r2.ok).toBe(true);
+    if (r2.ok === true) {
+      expect(r2.value.scheduled_passes).toEqual([]);
+    }
+    const noSweep = freeze({
+      ...base,
+      context_saturation_event: {
+        session_id: "session-a",
+        event_recorded: true,
+        extraction_sweep_scheduled: false,
+        observed_token_ratio: 0.9,
+        through_ordinal: 7,
+        event_cursor: "120",
+        turns_since_last_saturation: 50,
+        bytes_since_last_saturation: 50000,
+      },
+    });
+    const r3 = evaluateDreamingTriggersV1(noSweep, clockAt("2026-11-14T09:00:00.000Z"));
+    expect(r3.ok).toBe(true);
+    if (r3.ok === true) {
+      expect(r3.value.scheduled_passes).toEqual([]);
+    }
+  });
 });
