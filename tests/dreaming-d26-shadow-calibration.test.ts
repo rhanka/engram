@@ -3,6 +3,7 @@ import {
   computeWilsonLcb95V1,
   evaluateShadowCalibrationGateV1,
   isProspectiveConfirmationCountedV1,
+  isShadowEmissionAllowedV1,
   verifyShadowVerifierPairingV1,
 } from "../engram-memory/dreaming-shadow.js";
 
@@ -203,6 +204,78 @@ describe("d26 calibration gate", () => {
       expect(res.value.clause5_no_boundary).toBe(true);
       expect(res.value.tenant_id).toBe("tenant-a");
       expect(res.value.workspace_id).toBe("workspace-a");
+    }
+  });
+
+  it("one canary false pass demotes to circuit broken", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      canary_false_pass_count: 1,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.gate_state).toBe("shadow_circuit_broken");
+      expect(res.value.clause3_canaries).toBe(false);
+    }
+  });
+
+  it("one boundary violation demotes to circuit broken", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      policy_boundary_violation_count: 1,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.gate_state).toBe("shadow_circuit_broken");
+      expect(res.value.clause5_no_boundary).toBe(false);
+    }
+  });
+
+  it("a drafter family rotation demotes the gate", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      drafter_family_rotated: true,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.gate_state).toBe("shadow_below_threshold");
+    }
+  });
+
+  it("a verifier evaluator rotation demotes the gate", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      verifier_evaluator_rotated: true,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.gate_state).toBe("shadow_below_threshold");
+    }
+  });
+});
+
+describe("d26 emission gate", () => {
+  it("blocks every non-shadow emission below threshold", () => {
+    const res = isShadowEmissionAllowedV1(freeze({ gate_state:
+      "shadow_below_threshold", candidate_kind: "non_shadow" }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.allowed).toBe(false);
+      expect(res.value.gate_state).toBe("shadow_below_threshold");
+    }
+  });
+
+  it("allows non-shadow emission once eligible", () => {
+    const res = isShadowEmissionAllowedV1(freeze({ gate_state:
+      "threshold_met_eligible", candidate_kind: "non_shadow" }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.allowed).toBe(true);
+    }
+  });
+
+  it("shadow emission stays allowed below threshold", () => {
+    const res = isShadowEmissionAllowedV1(freeze({ gate_state:
+      "shadow_below_threshold", candidate_kind: "shadow" }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.allowed).toBe(true);
     }
   });
 });
