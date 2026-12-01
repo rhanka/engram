@@ -1,4 +1,6 @@
-import type { Digest, IdempotencyKey, Instant } from "./contracts/index.js";
+import { createHash } from "node:crypto";
+import { canonicalizeJcs } from "./canonical-json.js";
+import type { ClockPort, Cursor, Digest, IdempotencyKey, Instant } from "./contracts/index.js";
 
 export const WORKSPACE_DREAMING_TRIGGER_KINDS_V1 = [
   "nightly", "mid-day", "context-saturation", "weekly", "monthly",
@@ -146,4 +148,28 @@ export function enterDreaming<T>(root: string, fn: () => T): DreamingResultV1<T>
       }),
     });
   }
+}
+
+function isWellFormedUnicode(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const unit = value.charCodeAt(i);
+    if (unit >= 0xdc00 && unit <= 0xdfff) return false;
+    if (unit >= 0xd800 && unit <= 0xdbff) {
+      const next = value.charCodeAt(i + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return false;
+      i += 1;
+    }
+  }
+  return true;
+}
+
+interface ReadState { readonly root: string; size: number; readonly inside: Set<object> }
+
+function chargeRead(state: ReadState, cost: number): void {
+  state.size += cost;
+  if (state.size > MAX_SIZE) badSchema(state.root, `${state.root} exceeds size cap`);
+}
+
+function forbidProto(path: string): never {
+  refuseDreaming("DREAMING_FORBIDDEN_PROTO_KEY", `${path}.__proto__`, "__proto__ is forbidden");
 }
