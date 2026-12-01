@@ -88,16 +88,40 @@ export function verifyShadowVerifierPairingV1(input: unknown)
         "pairing.verifier_model_family", "verifier family unknown is refused",
         "unknown_verifier_family");
     }
+    if (!available.includes(drafter)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA",
+        "pairing.drafter_model_family",
+        "drafter family must be in available families",
+        "drafter_unavailable");
+    }
+    if (available.includes("unknown" as CanonicalModelFamilyIdV1)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA",
+        "pairing.available_families",
+        "available families must not contain unknown",
+        "unknown_available_family");
+    }
+    if (available.length < 2) {
+      if (verifier !== drafter) {
+        refuseDreaming("DREAMING_INVALID_SCHEMA",
+          "pairing.verifier_model_family",
+          "no disjoint verifier family is available",
+          "verifier_unavailable");
+      }
+      return Object.freeze({ drafter_model_family: drafter,
+        verifier_model_family: verifier, quarantined: true as const,
+        verification_status: "pending_independent_family" as const,
+      }) as AdmittedShadowPairingV1;
+    }
     if (verifier === drafter) {
       refuseDreaming("DREAMING_INVALID_SCHEMA",
         "pairing.verifier_model_family", "verifier must differ from drafter",
         "family_collusion");
     }
-    if (available.length < 2) {
-      return Object.freeze({ drafter_model_family: drafter,
-        verifier_model_family: verifier, quarantined: true as const,
-        verification_status: "pending_independent_family" as const,
-      }) as AdmittedShadowPairingV1;
+    if (!available.includes(verifier)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA",
+        "pairing.verifier_model_family",
+        "verifier family must be in available families",
+        "verifier_unavailable");
     }
     return Object.freeze({ drafter_model_family: drafter,
       verifier_model_family: verifier, quarantined: false as const,

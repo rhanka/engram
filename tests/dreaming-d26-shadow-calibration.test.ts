@@ -90,7 +90,7 @@ describe("d26 shadow pairing", () => {
 
   it("a single-family draft is quarantined", () => {
     const res = verifyShadowVerifierPairingV1(freeze({ drafter_model_family:
-      "anthropic", verifier_model_family: "google", available_families:
+      "anthropic", verifier_model_family: "anthropic", available_families:
       ["anthropic"] }));
     expect(res.ok).toBe(true);
     if (res.ok === true) {
@@ -98,8 +98,35 @@ describe("d26 shadow pairing", () => {
       expect(res.value.verification_status).toBe(
         "pending_independent_family");
       expect(res.value.drafter_model_family).toBe("anthropic");
-      expect(res.value.verifier_model_family).toBe("google");
+      expect(res.value.verifier_model_family).toBe("anthropic");
     }
+  });
+
+  it("a disjoint verifier missing from a single-family inventory is refused", () => {
+    const res = verifyShadowVerifierPairingV1(freeze({ drafter_model_family:
+      "anthropic", verifier_model_family: "google", available_families:
+      ["anthropic"] }));
+    expectRefusal(res, "DREAMING_INVALID_SCHEMA",
+      "pairing.verifier_model_family");
+    if (res.ok === false) {
+      expect(res.refusal!.reason).toBe("verifier_unavailable");
+    }
+  });
+
+  it("a drafter missing from the inventory is refused", () => {
+    const res = verifyShadowVerifierPairingV1(freeze({ drafter_model_family:
+      "anthropic", verifier_model_family: "google", available_families:
+      ["google", "openai"] }));
+    expectRefusal(res, "DREAMING_INVALID_SCHEMA",
+      "pairing.drafter_model_family");
+  });
+
+  it("an unknown family in the inventory is refused", () => {
+    const res = verifyShadowVerifierPairingV1(freeze({ drafter_model_family:
+      "anthropic", verifier_model_family: "google", available_families:
+      ["anthropic", "unknown"] }));
+    expectRefusal(res, "DREAMING_INVALID_SCHEMA",
+      "pairing.available_families");
   });
 
   it("a disjoint pairing passes without quarantine", () => {
