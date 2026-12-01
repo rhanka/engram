@@ -1,0 +1,162 @@
+{
+  "case": "archimate-m1-valid",
+  "note": "Neutral synthetic ArchiMate M1 pair (EG0): one occurrence per entity, native grouping. No client data.",
+  "source": {
+    "identity": "synthetic:archimate-m1-scheduling",
+    "revision": "1",
+    "profile": "engram:archimate@2"
+  },
+  "pins": {
+    "profile": {
+      "id": "archimate",
+      "version": "2.0.0",
+      "contentDigest": "1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189"
+    }
+  },
+  "evidence": {
+    "kind": "synthetic-fixture-evidence",
+    "binding": "synthetic:archimate-m1-binding/1",
+    "revision": "1",
+    "documentDigest": "33b2a3ccd2cc3ada9a80c2bd69bece61a6f53559d0c2a4169a3f8acf7a82051f"
+  },
+  "document": {
+    "documentId": "document:archimate-m1-valid",
+    "schemaVersion": { "major": 2, "minor": 0 },
+    "revision": 1,
+    "profileRefs": ["archimate@2"],
+    "entities": {
+      "entity:clerk": {
+        "id": "entity:clerk",
+        "profile": "archimate@2",
+        "type": "business-actor",
+        "attributes": {
+          "name": { "kind": "text", "value": "Example clerk" },
+          "layer": { "kind": "enum", "value": "business" },
+          "aspect": { "kind": "enum", "value": "active" }
+        }
+      },
+      "entity:handling": {
+        "id": "entity:handling",
+        "profile": "archimate@2",
+        "type": "business-process",
+        "attributes": {
+          "name": { "kind": "text", "value": "Example handling" },
+          "layer": { "kind": "enum", "value": "business" },
+          "aspect": { "kind": "enum", "value": "behaviour" }
+        }
+      },
+      "entity:roster": {
+        "id": "entity:roster",
+        "profile": "archimate@2",
+        "type": "application-component",
+        "attributes": {
+          "name": { "kind": "text", "value": "Example roster" },
+          "layer": { "kind": "enum", "value": "application" },
+          "aspect": { "kind": "enum", "value": "active" }
+        }
+      },
+      "entity:scope": {
+        "id": "entity:scope",
+        "profile": "archimate@2",
+        "type": "grouping",
+        "attributes": {
+          "name": { "kind": "text", "value": "Example scope" },
+          "aspect": { "kind": "enum", "value": "composite" }
+        }
+      }
+    },
+    "relations": {
+      "relation:assignment": {
+        "id": "relation:assignment",
+        "profile": "archimate@2",
+        "type": "assignment",
+        "attributes": {},
+        "endpoints": [
+          { "role": "source", "target": "entity:clerk" },
+          { "role": "target", "target": "entity:handling" }
+        ]
+      },
+      "relation:usage": {
+        "id": "relation:usage",
+        "profile": "archimate@2",
+        "type": "association",
+        "attributes": {},
+        "endpoints": [
+          { "role": "source", "target": "entity:handling" },
+          { "role": "target", "target": "entity:roster" }
+        ]
+      },
+      "relation:containment": {
+        "id": "relation:containment",
+        "profile": "archimate@2",
+        "type": "groupingContainment",
+        "attributes": {},
+        "endpoints": [
+          { "role": "parent", "target": "entity:scope" },
+          { "role": "child", "target": "entity:clerk" }
+        ]
+      }
+    },
+    "ports": {},
+    "resources": {},
+    "extensions": [],
+    "typeDefinitions": {}
+  },
+  "view": {
+    "viewId": "view:archimate-m1-valid",
+    "semanticDocumentId": "document:archimate-m1-valid",
+    "revision": 1,
+    "entityOccurrences": {
+      "occurrence:entity-clerk": {
+        "id": "occurrence:entity-clerk",
+        "entity": "entity:clerk",
+        "geometry": { "x": 0, "y": 0, "width": 460, "height": 200 }
+      },
+      "occurrence:entity-handling": {
+        "id": "occurrence:entity-handling",
+        "entity": "entity:handling",
+        "geometry": { "x": 0, "y": 0, "width": 460, "height": 200 }
+      },
+      "occurrence:entity-roster": {
+        "id": "occurrence:entity-roster",
+        "entity": "entity:roster",
+        "geometry": { "x": 0, "y": 0, "width": 460, "height": 200 }
+      },
+      "occurrence:entity-scope": {
+        "id": "occurrence:entity-scope",
+        "entity": "entity:scope",
+        "geometry": { "x": 0, "y": 0, "width": 460, "height": 200 }
+      }
+    },
+    "relationOccurrences": {
+      "occurrence:relation-assignment": {
+        "id": "occurrence:relation-assignment",
+        "relation": "relation:assignment",
+        "endpoints": [
+          { "role": "source", "occurrence": "occurrence:entity-clerk" },
+          { "role": "target", "occurrence": "occurrence:entity-handling" }
+        ]
+      },
+      "occurrence:relation-usage": {
+        "id": "occurrence:relation-usage",
+        "relation": "relation:usage",
+        "endpoints": [
+          { "role": "source", "occurrence": "occurrence:entity-handling" },
+          { "role": "target", "occurrence": "occurrence:entity-roster" }
+        ]
+      },
+      "occurrence:relation-containment": {
+        "id": "occurrence:relation-containment",
+        "relation": "relation:containment",
+        "endpoints": [
+          { "role": "parent", "occurrence": "occurrence:entity-scope" },
+          { "role": "child", "occurrence": "occurrence:entity-clerk" }
+        ]
+      }
+    },
+    "portOccurrences": {},
+    "groups": {},
+    "filters": [],
+    "presentation": { "camera": { "x": 0, "y": 0, "zoom": 1 } }
+  }
+}
