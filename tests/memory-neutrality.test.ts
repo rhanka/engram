@@ -1125,4 +1125,37 @@ describe("memory neutrality", () => {
       "packed engram-memory file list, lockfile closure, emitted declarations, and schemas must not retain consumer identifiers or evaluator/topology shapes",
     ).toEqual([]);
   });
+
+  it("the dreaming modules import no @sentropic package, no AI SDK and read no API-key variable", () => {
+    const dreamingFiles = sourceFiles().filter((file) =>
+      file.path === "engram-memory/dreaming-contracts.ts" ||
+      file.path === "engram-memory/dreaming-triggers.ts",
+    );
+    expect(dreamingFiles.map((file) => file.path).sort()).toEqual([
+      "engram-memory/dreaming-contracts.ts",
+      "engram-memory/dreaming-triggers.ts",
+    ]);
+    const forbidden = [
+      "@sentropic/",
+      "@ai-sdk/",
+      '"ai"',
+      "'ai'",
+      "mistral-ocr",
+      "src/llm-execution",
+      "process.env",
+      "_API_KEY",
+      "Date.now",
+      "Math.random",
+    ];
+    const hits: string[] = [];
+    for (const file of dreamingFiles) {
+      for (const token of forbidden) {
+        if (file.content.includes(token)) {
+          hits.push(`${file.path} contains ${token}`);
+        }
+      }
+    }
+    expect(hits).toEqual([]);
+    expect(checkImportClosure(dreamingFiles, "source")).toEqual([]);
+  });
 });
