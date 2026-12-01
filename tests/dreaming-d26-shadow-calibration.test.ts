@@ -569,6 +569,16 @@ describe("d26 statement byte rule", () => {
       expect(over.refusal.path).toBe("blind.statement");
     }
   });
+
+  it("a non-NFC statement is admitted in NFC form", () => {
+    const res = buildShadowVerifierInputV1(blindWith("é"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.statement).toBe("é");
+      expect(res.value.statement.normalize("NFC")).toBe(
+        res.value.statement);
+    }
+  });
 });
 
 describe("d26 shadow draft contract", () => {
@@ -742,5 +752,21 @@ describe("d26 input safety", () => {
     }), clockAt("2026-11-14T09:00:00.000Z")) as { readonly ok: boolean;
       readonly refusal?: { readonly code: string; readonly path: string } },
       "DREAMING_INVALID_SCHEMA", "gate.n_refuted");
+  });
+
+  it("verified passes beyond drafts are refused", () => {
+    expectRefusal(evaluateShadowCalibrationGateV1(gateBase({
+      n_drafts: 29, n_verified_pass: 30, n_confirmed: 24, n_refuted: 0,
+    }), clockAt("2026-11-14T09:00:00.000Z")) as { readonly ok: boolean;
+      readonly refusal?: { readonly code: string; readonly path: string } },
+      "DREAMING_INVALID_SCHEMA", "gate.n_verified_pass");
+  });
+
+  it("canary false passes beyond canaries are refused", () => {
+    expectRefusal(evaluateShadowCalibrationGateV1(gateBase({
+      n_canaries: 10, canary_false_pass_count: 11,
+    }), clockAt("2026-11-14T09:00:00.000Z")) as { readonly ok: boolean;
+      readonly refusal?: { readonly code: string; readonly path: string } },
+      "DREAMING_INVALID_SCHEMA", "gate.canary_false_pass_count");
   });
 });
