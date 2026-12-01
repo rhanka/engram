@@ -12,7 +12,6 @@ import {
 import type {
   SessionContextEngineKeyV1,
   SessionContextEngineV1,
-  SessionContextReaderV1,
 } from "../session-context/engine.js";
 import {
   createSessionFrontEngineV1,
@@ -201,38 +200,6 @@ async function checkJournalEnabled(
   }
 }
 
-export interface IngestRecordWithReaderResultV1 {
-  readonly result: Result<RawSessionEventReceipt>;
-  readonly viewMaxTokens?: number;
-}
-
-export interface IngestInternalHandleV1 {
-  readonly originalRecordSessionEvent: EngramSessionIngestFrontPort["recordSessionEvent"];
-  readonly contextEngine?: SessionContextEngineV1;
-  readonly store: SessionFrontStoreV1;
-  readonly maxTokensOverride?: number;
-  readonly countTokens?: (text: string) => number;
-  readonly recordWithReader: (
-    envelope: RawSessionEventEnvelope,
-    reader?: SessionContextReaderV1,
-  ) => Promise<IngestRecordWithReaderResultV1>;
-}
-
-const INGEST_HANDLES = new WeakMap<EngramSessionIngestFrontPort, IngestInternalHandleV1>();
-const RECEIPT_BUDGETS = new WeakMap<object, { readonly viewMaxTokens?: number }>();
-
-export function getIngestInternalHandle(
-  port: EngramSessionIngestFrontPort,
-): IngestInternalHandleV1 | undefined {
-  return INGEST_HANDLES.get(port);
-}
-
-export function getIngestReceiptBudget(
-  receiptValue: object,
-): { readonly viewMaxTokens?: number } | undefined {
-  return RECEIPT_BUDGETS.get(receiptValue);
-}
-
 const FACTS_SLOT_KEY = "__engram_sj2c_facts_v1__";
 
 interface IngestFactsSlotV1 {
@@ -295,28 +262,26 @@ export function createEngramSessionIngestFront(
       return;
     }
   };
-  const internal = {
-    async recordWithReader(
-      envelope: RawSessionEventEnvelope,
-      reader?: SessionContextReaderV1,
-    ): Promise<IngestRecordWithReaderResultV1> {
+  const port: EngramSessionIngestFrontPort = {
+    version: 1 as const,
+    async recordSessionEvent(envelope: RawSessionEventEnvelope): Promise<Result<RawSessionEventReceipt>> {
       try {
         const valid = validateRawSessionEventEnvelope(envelope);
-        if (!valid.ok) return { result: valid };
+        if (!valid.ok) return valid;
         const late = checkDeadline(valid.value.deadlineAt, options.clock);
-        if (late) return { result: late };
+        if (late) return late;
         const identity = await checkIdentity(options.authorize, valid.value);
-        if (identity) return { result: identity };
+        if (identity) return identity;
         const body = valid.value;
         const policyCheck = await checkJournalEnabled(
           options,
           { tenantId: body.tenantId, workspaceId: body.workspaceId },
           body.contextRequest !== undefined,
         );
-        if (!policyCheck.ok) return { result: policyCheck };
+        if (!policyCheck.ok) return policyCheck;
         const viewMaxTokens = policyCheck.value.viewMaxTokens;
         const slices = await resolveDelivery(options.getReadySlices);
-        if (!slices.ok) return { result: slices };
+        if (!slices.ok) return slices;
         const key = options.contextEngine ? envelopeKey(body) : undefined;
         const preparedQuery =
           body.contextRequest !== undefined && options.contextEngine && key
@@ -353,7 +318,7 @@ export function createEngramSessionIngestFront(
             : body.payload.kind === "context_saturation",
         };
         const recorded = await engine.recordEvent(input, slices.value.delivery, contextQuery);
-        if (!recorded.ok) return { result: recorded };
+        if (!recorded.ok) return recorded;
         const receipt = recorded.value;
         if (options.contextEngine && key) {
           await options.contextEngine.noteSessionEvent(key);
@@ -363,10 +328,10 @@ export function createEngramSessionIngestFront(
             ? await options.contextEngine.recomputeDelivery({
                 scope: input.scope,
                 eventRecordId: receipt.eventRecordId,
-                ...(reader === undefined ? {} : { reader }),
               })
             : undefined;
-        if (delivered && !delivered.ok) return { result: delivered };
+        if (delivered && !delivered.ok) return delivered;
+        fillFactsSlot(body, receipt.eventRecordId, viewMaxTokens);
         const readySlices = delivered
           ? delivered.value.readySlices
           : options.contextEngine
@@ -377,48 +342,29 @@ export function createEngramSessionIngestFront(
           : options.contextEngine
             ? undefined
             : slices.value.readySlicePayloads;
-        const out = {
-          ...(viewMaxTokens === undefined ? {} : { viewMaxTokens }),
-          result: {
-            ok: true as const,
-            value: {
-              status: receipt.status,
-              eventRecordId: receipt.eventRecordId,
-              recordDigest: receipt.recordDigest,
-              cursor: receipt.cursor,
-              extractionDisposition: receipt.extractionDisposition,
-              syncState: slices.value.delivery.syncState,
-              ...(slices.value.delivery.syncState === "queued-degraded" && {
-                degradedBanner: slices.value.delivery.degradedBanner,
-              }),
-              readySlices: [...readySlices],
-              ...(readySlicePayloads && { readySlicePayloads: { ...readySlicePayloads } }),
-              ...(delivered && { contextDelivery: delivered.value.contextDelivery }),
-              h2aProactiveRoleAnalysisQueued: receipt.roleAnalysisQueued,
-              extractionSweepScheduled: receipt.extractionSweepScheduled,
-              transactionReceiptDigest: receipt.transactionReceiptDigest,
-            },
+        return {
+          ok: true as const,
+          value: {
+            status: receipt.status,
+            eventRecordId: receipt.eventRecordId,
+            recordDigest: receipt.recordDigest,
+            cursor: receipt.cursor,
+            extractionDisposition: receipt.extractionDisposition,
+            syncState: slices.value.delivery.syncState,
+            ...(slices.value.delivery.syncState === "queued-degraded" && {
+              degradedBanner: slices.value.delivery.degradedBanner,
+            }),
+            readySlices: [...readySlices],
+            ...(readySlicePayloads && { readySlicePayloads: { ...readySlicePayloads } }),
+            ...(delivered && { contextDelivery: delivered.value.contextDelivery }),
+            h2aProactiveRoleAnalysisQueued: receipt.roleAnalysisQueued,
+            extractionSweepScheduled: receipt.extractionSweepScheduled,
+            transactionReceiptDigest: receipt.transactionReceiptDigest,
           },
         };
-        try {
-          fillFactsSlot(body, receipt.eventRecordId, viewMaxTokens);
-        } catch {
-          return out;
-        }
-        RECEIPT_BUDGETS.set(
-          out.result.value,
-          viewMaxTokens === undefined ? {} : { viewMaxTokens },
-        );
-        return out;
       } catch {
-        return { result: fail("STORE_UNAVAILABLE", "Session front could not complete the write.", true) };
+        return fail("STORE_UNAVAILABLE", "Session front could not complete the write.", true);
       }
-    },
-  };
-  const port: EngramSessionIngestFrontPort = {
-    version: 1 as const,
-    async recordSessionEvent(envelope: RawSessionEventEnvelope): Promise<Result<RawSessionEventReceipt>> {
-      return (await internal.recordWithReader(envelope, undefined)).result;
     },
 
     async recordExtraction(batch: SessionExtractionProposalBatch): Promise<Result<SessionExtractionReceipt>> {
@@ -502,13 +448,5 @@ export function createEngramSessionIngestFront(
       }
     },
   };
-  INGEST_HANDLES.set(port, {
-    originalRecordSessionEvent: port.recordSessionEvent,
-    ...(options.contextEngine === undefined ? {} : { contextEngine: options.contextEngine }),
-    store: options.store,
-    ...(options.maxTokensOverride === undefined ? {} : { maxTokensOverride: options.maxTokensOverride }),
-    ...(options.countTokens === undefined ? {} : { countTokens: options.countTokens }),
-    recordWithReader: internal.recordWithReader,
-  });
   return port;
 }
