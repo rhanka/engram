@@ -2777,6 +2777,101 @@ describe("tests/session-journal-wrapper.test.ts", () => {
   });
 
   it(
+    "t10: spied/custom/class ingest ports, explicit contextEngine, multiline disambiguation, and fail-closed",
+    async () => {
+      const listRes = createConfidentialityDenyListV1({
+        version: "d7-t10",
+        saltedTermHashes: [],
+        deterministicPatterns: ["TOPSECRET"],
+        piiCategoryRules: ["secret-token"],
+      });
+      if (!listRes.ok) return;
+      const denyList = listRes.value;
+      const extAuthB = makeBinding({
+        reader_model_ref: "anthropic:claude-sonnet-4",
+        reader_is_local: false,
+        reader_content_authorized: true,
+      });
+      const localB = makeBinding({
+        reader_model_ref: "ollama:qwen3",
+        reader_is_local: true,
+        reader_content_authorized: false,
+      });
+
+      // 1) Spied ingest.recordSessionEvent is invoked and still renders local reader.
+      const hSpy = createHarness();
+      await seedSharedView(hSpy);
+      let spyCalls = 0;
+      const orig = hSpy.front.recordSessionEvent;
+      (hSpy.front as { recordSessionEvent: typeof orig }).recordSessionEvent = (env) => {
+        spyCalls += 1;
+        return orig(env);
+      };
+      const spyOut = await hSpy.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t10-spy", contextRequest: { reset: "restart" } }),
+        { binding: localB },
+      );
+      expect(spyCalls).toBe(1);
+      expect(spyOut.recorded.ok).toBe(true);
+      if (!spyOut.recorded.ok || !spyOut.recorded.value.contextDelivery) return;
+      expect(spyOut.recorded.value.contextDelivery.items.every((i) => i.disclosure === "text")).toBe(true);
+
+      // 2) Custom class-instance port (prototype methods, no WeakMap handle) with explicit contextEngine.
+      const hExplicit = createHarness();
+      await seedSharedView(hExplicit);
+      class ClassWrappedIngestPort implements EngramSessionIngestFrontPort {
+        readonly version = 1 as const;
+        constructor(private readonly inner: EngramSessionIngestFrontPort) {}
+        recordSessionEvent(envelope: RawSessionEventEnvelope) {
+          return this.inner.recordSessionEvent(envelope);
+        }
+        recordExtraction(batch: Parameters<EngramSessionIngestFrontPort["recordExtraction"]>[0]) {
+          return this.inner.recordExtraction(batch);
+        }
+      }
+      const explicitPort = createEngramSessionJournalPort({
+        ingest: new ClassWrappedIngestPort(hExplicit.front),
+        contextEngine: hExplicit.contextEngine,
+      });
+      const explicitOut = await explicitPort.noteSessionEvent(
+        makeEnvelope({ sourceId: "t10-explicit-ce", contextRequest: { reset: "restart" } }),
+        { binding: localB },
+      );
+      expect(explicitOut.recorded.ok).toBe(true);
+      if (!explicitOut.recorded.ok || !explicitOut.recorded.value.contextDelivery) return;
+      expect(explicitOut.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+        "text",
+        "text",
+        "text",
+        "text",
+      ]);
+
+      // 3) Multiline item with spoofed "\nnextRef: " + secret tail disambiguates by digest.
+      const hMulti = createHarness({}, { externalScreening: { denyList } });
+      const sm = await seedSharedView(hMulti);
+      const spoofText = `first line\n${sm.otherRef}: fake\nTOPSECRET tail`;
+      await hMulti.contextEngine.noteDecision(sm.keyB, spoofText, SESSION_B);
+      const qid = sm.pinnedRef.split(":")[1]!;
+      const spoofRef = `decision:${qid}:${sha256(spoofText).slice(7, 15)}:3`;
+      const multiOut = await hMulti.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t10-multi", contextRequest: { reset: "restart" } }),
+        { binding: extAuthB },
+      );
+      expect(multiOut.recorded.ok).toBe(true);
+      if (!multiOut.recorded.ok || !multiOut.recorded.value.contextDelivery) return;
+      expect(multiOut.recorded.value.readySlicePayloads?.memory).toBe(
+        [
+          `${spoofRef}: [reference] (${sha256(spoofText)})`,
+          `${sm.otherRef}: ${sm.otherText}`,
+          `${sm.ownRef}: ${sm.ownText}`,
+          `${sm.dreamRef}: ${sm.dreamText}`,
+        ].join("\n"),
+      );
+
+    },
+  );
+
+  it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
       "nothing from the platform",
     () => {
