@@ -1387,64 +1387,119 @@ function parseLateSlices(
   return out;
 }
 
+function mondayOfIsoWeek(year: number, week: number): number {
+  const jan4 = Date.UTC(year, 0, 4);
+  const janDay = (new Date(jan4).getUTCDay() + 6) % 7;
+  const week1Monday = jan4 - janDay * 86_400_000;
+  return week1Monday + (week - 1) * 7 * 86_400_000;
+}
+
+function parseWeekWindow(win: string): { readonly year: number; readonly week: number } | undefined {
+  const base = stripRevision(win);
+  const m = base.match(/(\d{4})-W(\d{2})/);
+  if (m === null) return undefined;
+  return { year: Number(m[1]), week: Number(m[2]) };
+}
+
+function weekWindowMondayMs(win: string): number | undefined {
+  const parsed = parseWeekWindow(win);
+  if (parsed === undefined) return undefined;
+  return mondayOfIsoWeek(parsed.year, parsed.week);
+}
+
+function formatWeekWindow(prefix: string, mondayMs: number): string {
+  const { year, week } = isoWeekParts(mondayMs);
+  return `${prefix}:${year}-W${pad2(week)}:rev0`;
+}
+
 function currentWeekWindow(nowMs: number, prefix: string): string {
   const { year, week } = isoWeekParts(nowMs);
-  return `${prefix}:${year}-W${pad2(week)}`;
+  return `${prefix}:${year}-W${pad2(week)}:rev0`;
 }
 
 function currentMonthWindow(nowMs: number): string {
   const dt = new Date(nowMs);
-  return `utc-month:${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}`;
+  return `utc-month:${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}:rev0`;
 }
 
-function weekIndex(win: string): number {
-  const m = win.match(/(\d{4})-W(\d{2})/);
-  if (m === null) return 0;
-  return Number(m[1]) * 53 + Number(m[2]);
+function parseMonthWindow(win: string): { readonly year: number; readonly month: number } | undefined {
+  const base = stripRevision(win);
+  const m = base.match(/(\d{4})-(\d{2})/);
+  if (m === null) return undefined;
+  return { year: Number(m[1]), month: Number(m[2]) };
+}
+
+function monthWindowIndex(win: string): number {
+  const parsed = parseMonthWindow(win);
+  if (parsed === undefined) return 0;
+  return parsed.year * 12 + parsed.month;
+}
+
+function formatMonthWindow(idx: number): string {
+  const year = Math.floor((idx - 1) / 12);
+  const month = ((idx - 1) % 12) + 1;
+  return `utc-month:${year}-${pad2(month)}:rev0`;
 }
 
 function listMissedPrefixed(
   last: string | undefined,
   current: string,
   prefix: string,
+  maxWindows: number,
 ): string[] {
   if (last === undefined) return [current];
-  if (last >= current) return [];
+  const lastMs = weekWindowMondayMs(last);
+  const curMs = weekWindowMondayMs(current);
+  if (lastMs === undefined || curMs === undefined) {
+    if (stripRevision(last) >= stripRevision(current)) return [];
+    return [current];
+  }
+  if (lastMs >= curMs) return [];
   const out: string[] = [];
-  let idx = weekIndex(last) + 1;
-  const end = weekIndex(current);
+  let cursor = lastMs + 7 * 86_400_000;
   let guard = 0;
-  while (idx <= end && guard < 400) {
-    const year = Math.floor(idx / 53);
-    const week = idx % 53;
-    if (week >= 1 && week <= 53) {
-      out.push(`${prefix}:${year}-W${pad2(week)}`);
-    }
-    idx += 1;
+  while (cursor <= curMs && guard < maxWindows) {
+    out.push(formatWeekWindow(prefix, cursor));
+    cursor += 7 * 86_400_000;
     guard += 1;
+  }
+  if (cursor <= curMs) {
+    refuseDreaming(
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.watermarks.weekly.last_completed_window_id",
+      "remote missed span exceeds max_coalesced_windows",
+    );
   }
   return out.length > 0 ? out : [current];
 }
 
-function monthIndex(win: string): number {
-  const m = win.match(/(\d{4})-(\d{2})/);
-  if (m === null) return 0;
-  return Number(m[1]) * 12 + Number(m[2]);
-}
-
-function listMissedMonths(last: string | undefined, current: string): string[] {
+function listMissedMonths(
+  last: string | undefined,
+  current: string,
+  maxWindows: number,
+): string[] {
   if (last === undefined) return [current];
-  if (last >= current) return [];
+  const lastIdx = monthWindowIndex(last);
+  const curIdx = monthWindowIndex(current);
+  if (lastIdx === 0 || curIdx === 0) {
+    if (stripRevision(last) >= stripRevision(current)) return [];
+    return [current];
+  }
+  if (lastIdx >= curIdx) return [];
   const out: string[] = [];
-  let idx = monthIndex(last) + 1;
-  const end = monthIndex(current);
+  let idx = lastIdx + 1;
   let guard = 0;
-  while (idx <= end && guard < 400) {
-    const year = Math.floor((idx - 1) / 12);
-    const month = ((idx - 1) % 12) + 1;
-    out.push(`utc-month:${year}-${pad2(month)}`);
+  while (idx <= curIdx && guard < maxWindows) {
+    out.push(formatMonthWindow(idx));
     idx += 1;
     guard += 1;
+  }
+  if (idx <= curIdx) {
+    refuseDreaming(
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.watermarks.monthly.last_completed_window_id",
+      "remote missed span exceeds max_coalesced_windows",
+    );
   }
   return out.length > 0 ? out : [current];
 }
@@ -1473,6 +1528,21 @@ function requireBarrier(
   return (checked as { readonly ok: true; readonly value: AdmittedSyncBarrierV1 }).value;
 }
 
+function makeCohortDigest(sortedIds: readonly string[]): Digest {
+  return `sha256:${sha256JcsHex([...sortedIds])}` as Digest;
+}
+
+function weeklyAnchorMs(currentWin: string, dayHour: readonly [number, number]): number {
+  const monday = weekWindowMondayMs(currentWin) ?? 0;
+  const offsetDays = (dayHour[0] + 6) % 7;
+  return monday + offsetDays * 86_400_000 + dayHour[1] * 3_600_000;
+}
+
+function monthlyAnchorMs(currentWin: string, dayHour: readonly [number, number]): number {
+  const parsed = parseMonthWindow(currentWin) ?? { year: 1970, month: 1 };
+  return Date.UTC(parsed.year, parsed.month - 1, dayHour[0], dayHour[1]);
+}
+
 function pushWeeklyLikeRemote(opts: {
   readonly kind: "weekly" | "monthly" | "cross-repository";
   readonly current: string;
@@ -1480,8 +1550,12 @@ function pushWeeklyLikeRemote(opts: {
   readonly wm: { readonly det: string; readonly syn: string } | undefined;
   readonly syncThrough: string;
   readonly tenant: string;
+  readonly scopeKey: string;
   readonly scopeDigest: Digest;
+  readonly policy: AdmittedSchedulePolicyV1;
   readonly policyDigest: Digest;
+  readonly barrierDigest: Digest;
+  readonly anchorMs: number;
   readonly clockIso: string;
   readonly scheduled: import("./dreaming-contracts.js").DreamingScheduledPassV1[];
   readonly emptyReceipts: import("./dreaming-contracts.js").DreamingEmptyWindowReceiptV1[];
@@ -1489,11 +1563,21 @@ function pushWeeklyLikeRemote(opts: {
   const minThrough = opts.wm === undefined
     ? "0"
     : (BigInt(opts.wm.det) < BigInt(opts.wm.syn) ? opts.wm.det : opts.wm.syn);
-  if (BigInt(minThrough) > BigInt(opts.syncThrough)) {
+  if (opts.wm !== undefined) {
+    if (BigInt(opts.wm.det) > BigInt(opts.syncThrough) || BigInt(opts.wm.syn) > BigInt(opts.syncThrough)) {
+      refuseDreaming("DREAMING_WATERMARK_AHEAD_OF_CLOCK", "trigger.watermarks", "watermark ahead");
+    }
+  } else if (BigInt(minThrough) > BigInt(opts.syncThrough)) {
     refuseDreaming("DREAMING_WATERMARK_AHEAD_OF_CLOCK", "trigger.watermarks", "watermark ahead");
   }
   if (opts.missed.length === 0) return;
-  if (BigInt(opts.syncThrough) === BigInt(minThrough)) {
+  const bothEqual = opts.wm !== undefined &&
+    BigInt(opts.wm.det) === BigInt(opts.syncThrough) &&
+    BigInt(opts.wm.syn) === BigInt(opts.syncThrough);
+  const emptyCase = opts.wm === undefined
+    ? BigInt(opts.syncThrough) === BigInt(minThrough)
+    : bothEqual;
+  if (emptyCase) {
     opts.emptyReceipts.push(
       makeEmptyReceipt("external-host", opts.kind, opts.current, opts.missed, opts.syncThrough, opts.clockIso),
     );
