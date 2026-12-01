@@ -1100,6 +1100,110 @@ describe("tests/session-journal-wrapper.test.ts", () => {
         matchedRules: ["pii-armor:max-extract-bytes"],
       },
     });
+
+    const badArmorCases = [
+      {
+        fn: () => ({ ok: true as const, value: { verdict: "allow" as const, text: armoredText } }),
+        want: {
+          disclosure: "reference",
+          withheldReason: "withheld_pii_armor",
+          matchedRules: ["pii-armor:UNAUTHORIZED"],
+        },
+      },
+      {
+        fn: () => ({
+          ok: false as const,
+          error: {
+            operation: "capture" as const,
+            code: "STORE_UNAVAILABLE" as const,
+            message: "armor offline",
+            retryable: true,
+          },
+        }),
+        want: {
+          disclosure: "reference",
+          withheldReason: "withheld_pii_armor",
+          matchedRules: ["pii-armor:refused"],
+        },
+      },
+      {
+        fn: () => ({
+          ok: true as const,
+          value: { verdict: "withheld" as const, reason: "pii-armor:policy-deny" },
+        }),
+        want: {
+          disclosure: "reference",
+          withheldReason: "withheld_pii_armor",
+          matchedRules: ["pii-armor:policy-deny"],
+        },
+      },
+      {
+        fn: () => ({ ok: true as const, value: { verdict: "withheld" as const } }),
+        want: {
+          disclosure: "reference",
+          withheldReason: "withheld_pii_armor",
+          matchedRules: ["pii-armor:withheld"],
+        },
+      },
+      {
+        fn: () => ({ ok: true as const, value: { verdict: "withheld" as const, reason: "   " } }),
+        want: {
+          disclosure: "reference",
+          withheldReason: "withheld_pii_armor",
+          matchedRules: ["pii-armor:withheld"],
+        },
+      },
+      {
+        fn: () => ({
+          ok: true as const,
+          value: { verdict: "unknown" as unknown as "allow", text: armoredText },
+        }),
+        want: {
+          disclosure: "reference",
+          withheldReason: "withheld_pii_armor",
+          matchedRules: ["pii-armor:invalid-verdict"],
+        },
+      },
+      {
+        fn: () => {
+          throw new Error("armor down");
+        },
+        want: {
+          disclosure: "reference",
+          withheldReason: "withheld_pii_armor",
+          matchedRules: ["pii-armor:callback-failed"],
+        },
+      },
+      {
+        fn: () => ({
+          ok: true as const,
+          value: { verdict: "allow" as const, text: "x".repeat(65), ...baseStamp },
+        }),
+        want: {
+          disclosure: "reference",
+          withheldReason: "extract_over_limit",
+          matchedRules: ["pii-armor:max-extract-bytes"],
+        },
+      },
+    ];
+    for (const c of badArmorCases) {
+      expect(
+        await screenDisclosedTextForExternalReader({
+          ref: "rec_arm_bad",
+          text: srcText,
+          digest: srcDigest,
+          slice: "memory",
+          binding: extAuthB,
+          screening: {
+            denyList,
+            termSalt: "salt-3b",
+            maxExtractBytes: 64,
+            expectedPolicy,
+            armorText: c.fn,
+          },
+        }),
+      ).toEqual({ ok: true, value: c.want });
+    }
   });
 
   it(
