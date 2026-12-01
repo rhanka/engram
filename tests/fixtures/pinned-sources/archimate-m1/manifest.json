@@ -1,0 +1,22 @@
+{
+  "corpus": "engram:archimate-m1-corpus/1",
+  "fixture": "archimate-m1",
+  "profile": {
+    "id": "archimate@2",
+    "version": 2
+  },
+  "files": {
+    "valid.json": "588f8845bb474e7e242cdcede8e914ee483c46084cbc600e445adb3d572e68a7",
+    "refused.json": "b3010bcf642305d14f3bdd48fc2e7a763e97e30b1724143b45306141207b0b07"
+  },
+  "fixtures": [
+    {
+      "path": "valid.json",
+      "sha256": "588f8845bb474e7e242cdcede8e914ee483c46084cbc600e445adb3d572e68a7"
+    },
+    {
+      "path": "refused.json",
+      "sha256": "b3010bcf642305d14f3bdd48fc2e7a763e97e30b1724143b45306141207b0b07"
+    }
+  ]
+}
