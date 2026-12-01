@@ -643,6 +643,25 @@ describe("proactive role RED3: stage-2 tie-break with zero-retry fallback", () =
     expect(onRevoked.proposal.engineKind).toBe("deterministic-rules-v1");
   });
 
+  it("falls back on a verdict that is not closed-shape", () => {
+    const superset = tieBreakPort({ ok: true, roleId: "CONDUCTOR", code: "BOGUS", extra: 1 });
+    const onSuperset = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: superset.port }),
+    );
+    expect(superset.calls()).toBe(1);
+    expect(onSuperset.proposal.proposedRoleId).toBe("EXECUTIF"); // Kills mutant: open-shape accept
+    expect(onSuperset.proposal.engineKind).toBe("deterministic-rules-v1");
+    const bogusRefusal = tieBreakPort({ ok: false, code: "TOTALLY_BOGUS" });
+    const onBogus = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: bogusRefusal.port }),
+    );
+    expect(bogusRefusal.calls()).toBe(1);
+    expect(onBogus.proposal.proposedRoleId).toBe("EXECUTIF"); // Kills mutant: unlisted code accept
+    expect(onBogus.proposal.engineKind).toBe("deterministic-rules-v1");
+  });
+
   it("refuses a degenerate candidate set without calling out", () => {
     const tie = tieBreakPort({ ok: true, roleId: "AGENTS" });
     const empty = decideStageTwo(
@@ -1175,6 +1194,13 @@ describe("proactive role alternatives: each predicate stands alone", () => {
       activity: baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true }),
     }), baseContext({ clock: clockAt("2026-11-15T10:00:00.000Z", "2026-11-15T10:00:00.025Z") })),
     "PROACTIVE_ROLE_INVALID_CLOCK", "context.clock.now", "complete within 25 ms of injected clock");
+  });
+
+  it("refuses when the injected clock moves backward between reads", () => {
+    expectRefusal(analyzeProactiveRole(baseEvent({
+      activity: baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true }),
+    }), baseContext({ clock: clockAt("2026-11-15T10:00:00.010Z", "2026-11-15T10:00:00.000Z") })),
+    "PROACTIVE_ROLE_INVALID_CLOCK", "context.clock.now", "not move backward between reads");
   });
 
   it("names distinct proposals by body digest across stage-1 and stage-2 contexts", () => {
