@@ -756,8 +756,75 @@ async function applyExternalDeliveryScreening(input: ScreenedPackInput): Promise
       rawTextByRef.set(ref, "");
     }
   }
-    // __SJ2C_TAIL2__
-  return undefined;
+  const packOnce = (
+    tiers: Map<string, 1 | 2 | 3 | 5 | 6>,
+  ): ReturnType<typeof diffSessionContextViews> =>
+    diffSessionContextViews({
+      nowView: {
+        items: nowItems,
+        readySlices: [],
+        readySlicePayloads: {},
+        byteLength: 0,
+        tokenCount: 0,
+        rawTextByRef,
+        tierByRef: tiers,
+        omittedDecisionCount: 0,
+        omittedItemCount: 0,
+      },
+      heldRefs,
+      ...(withdrawnEntries.length === 0 ? {} : { withdrawnEntries }),
+      viewMaxTokens: effectiveMaxTokens,
+      ...(countTokens === undefined ? {} : { countTokens }),
+    });
+  let repacked = packOnce(tierByRef);
+  if (repacked.overflow === "pinned_request_over_ceiling") {
+    const moved = new Map(tierByRef);
+    for (const item of repacked.items) {
+      if (tierByRef.get(item.ref) === 1 && item.disclosure === "reference") {
+        moved.set(item.ref, 3);
+      }
+    }
+    repacked = packOnce(moved);
+  }
+  if (delivery.overflow !== undefined && repacked.overflow === undefined) return undefined;
+  if (repacked.items.length === 0) {
+    const { readySlicePayloads: _prevPayloads, ...restReceipt } = recorded;
+    const { overflow: _prevOverflow, ...restDelivery } = delivery;
+    void restDelivery;
+    return {
+      ...restReceipt,
+      readySlices: [],
+      contextDelivery: {
+        mode: delivery.mode,
+        watermark: { ...delivery.watermark },
+        queryDigest: delivery.queryDigest,
+        byteLength: 0,
+        items: [],
+        ...(delivery.annotatedThroughOrdinal === undefined
+          ? {}
+          : { annotatedThroughOrdinal: delivery.annotatedThroughOrdinal }),
+        ...(repacked.overflow === undefined ? {} : { overflow: repacked.overflow }),
+      } as SessionContextDeliveryV1,
+    };
+  }
+  const { readySlicePayloads: _prevPayloads2, ...restReceipt2 } = recorded;
+  void _prevPayloads2;
+  return {
+    ...restReceipt2,
+    readySlices: [...repacked.readySlices],
+    ...(repacked.readySlices.length > 0 ? { readySlicePayloads: { ...repacked.readySlicePayloads } } : {}),
+    contextDelivery: {
+      mode: delivery.mode,
+      watermark: { ...delivery.watermark },
+      queryDigest: delivery.queryDigest,
+      byteLength: repacked.byteLength,
+      items: [...repacked.items],
+      ...(delivery.annotatedThroughOrdinal === undefined
+        ? {}
+        : { annotatedThroughOrdinal: delivery.annotatedThroughOrdinal }),
+      ...(repacked.overflow === undefined ? {} : { overflow: repacked.overflow }),
+    } as SessionContextDeliveryV1,
+  };
 }
 
 function parsePointerCount(ref: string, prefix: string): number {
