@@ -993,6 +993,115 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     },
   );
 
+  it("t3b: PII armor callback stamp verification, extract bounds, and fail-closed paths", async () => {
+    const hashed = hashConfidentialTermV1({ term: "secretcode", salt: "salt-3b" });
+    if (!hashed.ok) return;
+    const listRes = createConfidentialityDenyListV1({
+      version: "d7-3b",
+      saltedTermHashes: [hashed.value],
+      deterministicPatterns: [],
+      piiCategoryRules: ["secret-token"],
+    });
+    if (!listRes.ok) return;
+    const denyList = listRes.value;
+    const extAuthB = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      reader_is_local: false,
+      reader_content_authorized: true,
+      content_policy_digest: POLICY_DIGEST,
+    });
+    const expectedPolicy = {
+      policyVersion: "armor-v1",
+      d7BlacklistVersion: denyList.version,
+      d7BlacklistDigest: denyList.digestSha256,
+    } as const;
+    const armoredText = "redacted safe summary";
+    const srcText = "clean input";
+    const srcDigest = sha256(srcText);
+    const baseStamp = mintArmorBundle({
+      text: armoredText,
+      sourceRecordDigest: srcDigest,
+      authorizationReceiptDigest: POLICY_DIGEST,
+      denyList,
+    });
+
+    const stampedOk = await screenDisclosedTextForExternalReader({
+      ref: "rec_arm_1",
+      text: srcText,
+      digest: srcDigest,
+      slice: "memory",
+      binding: extAuthB,
+      screening: {
+        denyList,
+        termSalt: "salt-3b",
+        maxExtractBytes: 64,
+        expectedPolicy,
+        armorText: () => ({ ok: true, value: { verdict: "allow", text: armoredText, ...baseStamp } }),
+      },
+    });
+    expect(stampedOk).toEqual({
+      ok: true,
+      value: { disclosure: "text", text: armoredText, piiArmorStamp: baseStamp.stamp },
+    });
+
+    // Multi-byte UTF-8 boundary on armorText output (4 bytes allowed, 6 bytes / 3 chars withheld).
+    const utf8OkText = "éé";
+    const utf8OkBundle = mintArmorBundle({
+      text: utf8OkText,
+      sourceRecordDigest: srcDigest,
+      authorizationReceiptDigest: POLICY_DIGEST,
+      denyList,
+    });
+    const utf8OverBundle = mintArmorBundle({
+      text: "ééé",
+      sourceRecordDigest: srcDigest,
+      authorizationReceiptDigest: POLICY_DIGEST,
+      denyList,
+    });
+    expect(
+      await screenDisclosedTextForExternalReader({
+        ref: "rec_arm_utf8_ok",
+        text: srcText,
+        digest: srcDigest,
+        slice: "memory",
+        binding: extAuthB,
+        screening: {
+          denyList,
+          termSalt: "salt-3b",
+          maxExtractBytes: 4,
+          expectedPolicy,
+          armorText: () => ({ ok: true, value: { verdict: "allow", text: utf8OkText, ...utf8OkBundle } }),
+        },
+      }),
+    ).toEqual({
+      ok: true,
+      value: { disclosure: "text", text: utf8OkText, piiArmorStamp: utf8OkBundle.stamp },
+    });
+    expect(
+      await screenDisclosedTextForExternalReader({
+        ref: "rec_arm_utf8_over",
+        text: srcText,
+        digest: srcDigest,
+        slice: "memory",
+        binding: extAuthB,
+        screening: {
+          denyList,
+          termSalt: "salt-3b",
+          maxExtractBytes: 4,
+          expectedPolicy,
+          armorText: () => ({ ok: true, value: { verdict: "allow", text: "ééé", ...utf8OverBundle } }),
+        },
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        disclosure: "reference",
+        withheldReason: "extract_over_limit",
+        matchedRules: ["pii-armor:max-extract-bytes"],
+      },
+    });
+  });
+
   it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
       "nothing from the platform",
