@@ -2147,6 +2147,89 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       }
     }
 
+    // Single-defect negative vectors on binding fields including UTF-8 byte lengths, control chars,
+    // low/high surrogates, and trailing whitespace on modelRef.
+    const badBindings: ReadonlyArray<readonly [string, unknown, string]> = [
+      ["tenant blank", { ...baseB, tenant_id: "   " }, "binding.tenant_id must be a valid opaque ref."],
+      ["tenant >512 ascii", { ...baseB, tenant_id: "t".repeat(513) }, "binding.tenant_id must be a valid opaque ref."],
+      ["tenant >512 utf8", { ...baseB, tenant_id: "é".repeat(257) }, "binding.tenant_id must be a valid opaque ref."],
+      ["tenant ctrl NUL", { ...baseB, tenant_id: "t\x00a" }, "binding.tenant_id must be a valid opaque ref."],
+      ["tenant ctrl LF", { ...baseB, tenant_id: "t\na" }, "binding.tenant_id must be a valid opaque ref."],
+      ["tenant ctrl DEL", { ...baseB, tenant_id: "t\x7fa" }, "binding.tenant_id must be a valid opaque ref."],
+      ["tenant low sur", { ...baseB, tenant_id: "bad\uDC00" }, "binding.tenant_id must be a valid opaque ref."],
+      ["key low sur", { ...baseB, ["k\uDC00"]: 1 }, "binding contains an invalid key."],
+      ["workspace null", { ...baseB, workspace_id: null }, "binding.workspace_id must be a valid opaque ref."],
+      ["worktree unknown", { ...baseB, derived_worktree_id: "unknown" }, "binding.derived_worktree_id is invalid."],
+      ["worktree path", { ...baseB, derived_worktree_id: "/abs/path" }, "binding.derived_worktree_id is invalid."],
+      [
+        "session unknown",
+        { ...baseB, session_pseudo_id: "unknown" },
+        "binding.session_pseudo_id must be a session pseudonym.",
+      ],
+      [
+        "mandate_digest unknown",
+        { ...baseB, mandate_digest: "unknown" },
+        "binding.mandate_digest must be a sha256 digest.",
+      ],
+      ["mandate_digest null", { ...baseB, mandate_digest: null }, "binding.mandate_digest must be a sha256 digest."],
+      [
+        "orphan role_ref",
+        { ...baseB, mandate_digest: undefined, role_ref: "AGENTS" },
+        "binding.role_ref requires binding.mandate_digest.",
+      ],
+      [
+        "modelRef >256 ascii",
+        { ...baseB, reader_model_ref: `p:${"m".repeat(255)}` },
+        "binding.reader_model_ref must be a valid opaque ref.",
+      ],
+      [
+        "modelRef >256 utf8",
+        { ...baseB, reader_model_ref: `p:${"é".repeat(128)}` },
+        "binding.reader_model_ref must be a valid opaque ref.",
+      ],
+      [
+        "modelRef trailing space",
+        { ...baseB, reader_model_ref: "anthropic:claude " },
+        "binding.reader_model_ref must be provider:model.",
+      ],
+      [
+        "modelRef leading space",
+        { ...baseB, reader_model_ref: " anthropic:claude" },
+        "binding.reader_model_ref must be provider:model.",
+      ],
+      [
+        "reader_is_local unknown",
+        { ...baseB, reader_is_local: "unknown" },
+        "binding.reader_is_local must be a boolean.",
+      ],
+      [
+        "reader_content_authorized null",
+        { ...baseB, reader_content_authorized: null },
+        "binding.reader_content_authorized must be a boolean.",
+      ],
+      [
+        "content_policy_digest unknown",
+        { ...baseB, content_policy_digest: "unknown" },
+        "binding.content_policy_digest must be a sha256 digest.",
+      ],
+      [
+        "content_policy_digest null",
+        { ...baseB, content_policy_digest: null },
+        "binding.content_policy_digest must be a sha256 digest.",
+      ],
+      ["unknown key undefined", { ...baseB, extra: undefined }, "binding.extra is not allowed."],
+    ];
+    for (const [label, bad, message] of badBindings) {
+      expect(validateSessionContextBinding(bad), label).toStrictEqual(
+        captureError("INVALID_SCHEMA", message),
+      );
+    }
+
+    // Exact multi-byte UTF-8 ceilings pass.
+    const maxTenant = { ...baseB, tenant_id: "é".repeat(256) };
+    expect(validateSessionContextBinding(maxTenant)).toStrictEqual({ ok: true, value: maxTenant });
+    const maxModel = { ...baseB, reader_model_ref: `p:${"é".repeat(127)}` };
+    expect(validateSessionContextBinding(maxModel)).toStrictEqual({ ok: true, value: maxModel });
   });
 
   it(
