@@ -18,6 +18,7 @@ import {
 import type { SessionContextEngineV1, SessionContextReaderV1 } from "../session-context/engine.js";
 import {
   DEFAULT_BYTES_PER_TOKEN,
+  diffSessionContextViews,
   resolveViewMaxTokens,
   SESSION_CONTEXT_SLICE_ORDER,
   type SessionContextSliceV1,
@@ -29,13 +30,15 @@ import {
   type RawSessionEventEnvelope,
   type RawSessionEventReceipt,
   type SessionContextBindingV1,
+  type SessionContextDeliveryV1,
   type SessionContextItemRefV1,
+  type SessionContextQueryV1,
   type SessionJournalHostFactsV1,
   type SessionJournalOutcomeV1,
   type SessionReadOnlyDeliveryV1,
   type Sha256Digest,
 } from "../session-front-contracts.js";
-import { getIngestInternalHandle } from "./ingest.js";
+import { getIngestInternalHandle, getIngestReceiptBudget } from "./ingest.js";
 
 declare const JOURNAL_ADMITTED: unique symbol;
 
@@ -311,6 +314,7 @@ interface ExpandedScreenedItem {
   readonly globalIndex: number;
   readonly item: SessionContextItemRefV1;
   readonly newLineBytes: number;
+  readonly newLineTokens?: number;
 }
 
 async function applyExternalDeliveryScreening(
