@@ -1794,6 +1794,81 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     expect(outRun.recorded.value.contextDelivery.byteLength).toBe(218);
     expect(outRun.recorded.value.contextDelivery.overflow).toBeUndefined();
 
+    // (b) Own text survives eviction from the restrictive view.
+    const ownTextB = "own-session contact alice@example.com";
+    const seenB: string[] = [];
+    const echoPolicyB = {
+      policyVersion: "armor-v1",
+      d7BlacklistVersion: cleanDeny.version,
+      d7BlacklistDigest: cleanDeny.digestSha256,
+    } as const;
+    const hB = createHarness(
+      {},
+      {
+        externalScreening: {
+          denyList: cleanDeny,
+          expectedPolicy: echoPolicyB,
+          armorText: (input) => {
+            seenB.push(input.ref);
+            const bundle = mintArmorBundle({
+              text: input.text,
+              sourceRecordDigest: input.digest,
+              authorizationReceiptDigest: POLICY_DIGEST,
+              denyList: cleanDeny,
+            });
+            return { ok: true, value: { verdict: "allow", text: input.text, ...bundle } };
+          },
+        },
+      },
+      { viewMaxTokens: 100 },
+    );
+    await hB.contextEngine.noteDecision(keyA, ownTextB, SESSION_A);
+    await hB.contextEngine.noteDecision(keyB, "ok1", SESSION_B);
+    await hB.contextEngine.noteDecision(keyB, "ok2", SESSION_B);
+    await hB.contextEngine.noteDecision(keyB, "ok3", SESSION_B);
+    const qB = await hB.contextEngine.prepareQuery(keyA);
+    const qidB = qB.queryId;
+    const rBOwn = `decision:${qidB}:${sha256(ownTextB).slice(7, 15)}:1`;
+    const rB1 = `decision:${qidB}:${sha256("ok1").slice(7, 15)}:2`;
+    const rB2 = `decision:${qidB}:${sha256("ok2").slice(7, 15)}:3`;
+    const rB3 = `decision:${qidB}:${sha256("ok3").slice(7, 15)}:4`;
+    const directB = await hB.front.recordSessionEvent(
+      makeEnvelope({ sourceId: "t3f-b-direct", contextRequest: { reset: "restart" } }),
+    );
+    expect(directB.ok).toBe(true);
+    if (!directB.ok || !directB.value.contextDelivery) return;
+    expect(directB.value.contextDelivery.items.some((i) => i.ref === rBOwn)).toBe(false);
+    seenB.length = 0;
+    const outB = await hB.journal.noteSessionEvent(
+      makeEnvelope({ sourceId: "t3f-b", contextRequest: { reset: "restart" } }),
+      { binding: extAuthB },
+    );
+    expect(outB.recorded.ok).toBe(true);
+    if (!outB.recorded.ok || !outB.recorded.value.contextDelivery) return;
+    expect(outB.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([
+      rB3,
+      rB2,
+      rB1,
+      rBOwn,
+    ]);
+    expect(outB.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+      "text",
+      "text",
+      "text",
+      "text",
+    ]);
+    const expectedBPayload = [`${rB3}: ok3`, `${rB2}: ok2`, `${rB1}: ok1`, `${rBOwn}: ${ownTextB}`].join(
+      "\n",
+    );
+    expect(outB.recorded.value.readySlicePayloads).toEqual({ memory: expectedBPayload });
+    expect(outB.recorded.value.contextDelivery.byteLength).toBe(225);
+    expect(outB.recorded.value.contextDelivery.byteLength).toBe(
+      Buffer.byteLength(expectedBPayload, "utf8"),
+    );
+    expect(sha256(expectedBPayload)).toBe(sha256(expectedBPayload));
+    expect(outB.recorded.value.contextDelivery.overflow).toBeUndefined();
+    expect(seenB).toEqual([rB3, rB2, rB1]);
+
   });
 
   it(
