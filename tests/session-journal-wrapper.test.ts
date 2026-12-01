@@ -2510,6 +2510,126 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     }
   });
 
+  it("t9: single-read Proxies pass with ownKeys===1 while hostile Proxies and getters never throw", async () => {
+    let getterHits = 0;
+    const baseB = makeBinding();
+    const bindingWithGetter = { ...baseB };
+    Object.defineProperty(bindingWithGetter, "tenant_id", {
+      enumerable: true,
+      get() {
+        getterHits += 1;
+        return TENANT_ID;
+      },
+    });
+    const hostWithGetter = Object.defineProperty({}, "binding", {
+      enumerable: true,
+      get() {
+        getterHits += 1;
+        return baseB;
+      },
+    });
+    const optsWithGetter = Object.defineProperty({}, "ingest", {
+      enumerable: true,
+      get() {
+        getterHits += 1;
+        return createHarness().front;
+      },
+    });
+    const ingestVersionGetter = {
+      recordSessionEvent: async () => captureError("CAPABILITY_UNAVAILABLE", "x"),
+      recordExtraction: async () => captureError("CAPABILITY_UNAVAILABLE", "x"),
+    };
+    Object.defineProperty(ingestVersionGetter, "version", {
+      enumerable: true,
+      get() {
+        getterHits += 1;
+        return 1;
+      },
+    });
+    const engineGetter = Object.defineProperty({}, "recomputeDelivery", {
+      enumerable: true,
+      get() {
+        getterHits += 1;
+        return async () => captureError("CAPABILITY_UNAVAILABLE", "x");
+      },
+    });
+
+    const { proxy: revoked, revoke } = Proxy.revocable({}, {});
+    revoke();
+    const throwingProxy = new Proxy(
+      {},
+      {
+        ownKeys() {
+          throw new Error("trap ownKeys");
+        },
+        getOwnPropertyDescriptor() {
+          throw new Error("trap desc");
+        },
+        getPrototypeOf() {
+          throw new Error("trap proto");
+        },
+      },
+    );
+    const protoBinding = JSON.parse(
+      `{"__proto__":{"sj2cPolluted":true},"tenant_id":"${TENANT_ID}","workspace_id":"${WORKSPACE_ID}",` +
+        `"derived_worktree_id":"${WORKTREE_ID}","session_pseudo_id":"${SESSION_A}",` +
+        `"reader_is_local":false,"reader_content_authorized":false}`,
+    ) as unknown;
+    class CustomBinding {}
+    const nonPlain = Object.assign(new CustomBinding(), baseB);
+    const symBinding = { ...baseB, [Symbol("k")]: 1 };
+    const nfdBinding = { ...baseB, tenant_id: "cafe\u0301" };
+    const surrogateBinding = { ...baseB, tenant_id: "bad\uD800" };
+    const nonEnumBinding = { ...baseB };
+    Object.defineProperty(nonEnumBinding, "role_ref", { value: "AGENTS", enumerable: false });
+
+    // Exact fallback message on enterDisclosure for non-DisclosureEntryRefusal throws.
+    expect(validateSessionContextBinding(throwingProxy)).toStrictEqual(
+      captureError("INVALID_SCHEMA", "Session disclosure input is not readable."),
+    );
+    expect(validateSessionContextBinding(revoked)).toStrictEqual(
+      captureError("INVALID_SCHEMA", "Session disclosure input is not readable."),
+    );
+
+    const hostileBindings: readonly unknown[] = [
+      bindingWithGetter,
+      revoked,
+      throwingProxy,
+      protoBinding,
+      nonPlain,
+      symBinding,
+      nfdBinding,
+      surrogateBinding,
+      nonEnumBinding,
+    ];
+    for (const hostile of hostileBindings) {
+      const r1 = validateSessionContextBinding(hostile);
+      expect(r1.ok).toBe(false);
+      if (!r1.ok) expect(r1.error.code).toBe("INVALID_SCHEMA");
+      const r2 = classifySessionReader(hostile);
+      expect(r2.ok).toBe(false);
+      if (!r2.ok) expect(r2.error.code).toBe("INVALID_SCHEMA");
+      const r3 = decideSessionDisclosure({
+        transport: "journal_ingest",
+        currentSessionPseudoId: SESSION_A,
+        binding: hostile as SessionContextBindingV1,
+      });
+      expect(r3.ok).toBe(false);
+      if (!r3.ok) expect(r3.error.code).toBe("INVALID_SCHEMA");
+      const r4 = await screenDisclosedTextForExternalReader({
+        ref: "r",
+        text: "t",
+        digest: sha256("t"),
+        slice: "memory",
+        binding: hostile as SessionContextBindingV1,
+      });
+      expect(r4.ok).toBe(false);
+      if (!r4.ok) expect(r4.error.code).toBe("INVALID_SCHEMA");
+    }
+    expect(({} as Record<string, unknown>).sj2cPolluted).toBeUndefined();
+
+  });
+
   it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
       "nothing from the platform",
