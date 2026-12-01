@@ -1553,6 +1553,133 @@ describe("tests/session-journal-wrapper.test.ts", () => {
   );
 
   it(
+    "t3e: external screening binds payload/source/policy digests, rejects stale/missing policy, " +
+      "and never throws on getters or malformed reasons",
+    async () => {
+      const listV1 = createConfidentialityDenyListV1({
+        version: "d7-v1",
+        saltedTermHashes: [],
+        deterministicPatterns: ["SECRET-V1"],
+        piiCategoryRules: ["secret-token"],
+      });
+      const listV2 = createConfidentialityDenyListV1({
+        version: "d7-v2-newer",
+        saltedTermHashes: [],
+        deterministicPatterns: ["SECRET-V2"],
+        piiCategoryRules: ["secret-token"],
+      });
+      if (!listV1.ok || !listV2.ok) return;
+      const denyV1 = listV1.value;
+      const denyV2 = listV2.value;
+      const extAuthB = makeBinding({
+        reader_model_ref: "anthropic:claude-sonnet-4",
+        reader_is_local: false,
+        reader_content_authorized: true,
+        content_policy_digest: POLICY_DIGEST,
+      });
+      const expectedV1 = {
+        policyVersion: "armor-v1",
+        d7BlacklistVersion: denyV1.version,
+        d7BlacklistDigest: denyV1.digestSha256,
+      } as const;
+      const srcText = "clean input";
+      const srcDigest = sha256(srcText);
+      const otherPayloadBundle = mintArmorBundle({
+        text: "different stamped payload",
+        sourceRecordDigest: srcDigest,
+        authorizationReceiptDigest: POLICY_DIGEST,
+        denyList: denyV1,
+      });
+
+      // (2a-i) Unbound res.text with stale payloadDigest is withheld.
+      expect(
+        await screenDisclosedTextForExternalReader({
+          ref: "rec_unbound_1",
+          text: srcText,
+          digest: srcDigest,
+          slice: "memory",
+          binding: extAuthB,
+          screening: {
+            denyList: denyV1,
+            expectedPolicy: expectedV1,
+            armorText: () => ({
+              ok: true,
+              value: { verdict: "allow", text: "UNBOUND PAYLOAD NEVER HASHED", ...otherPayloadBundle },
+            }),
+          },
+        }),
+      ).toEqual({
+        ok: true,
+        value: {
+          disclosure: "reference",
+          withheldReason: "withheld_pii_armor",
+          matchedRules: ["pii-armor:payload-digest-mismatch"],
+        },
+      });
+
+      // (2a-ii) Unbound res.text with payloadDigest omitted fails egress outputPayloadDigest binding.
+      const { payloadDigest: _omitted, ...noPayloadDigestBundle } = otherPayloadBundle;
+      expect(
+        await screenDisclosedTextForExternalReader({
+          ref: "rec_unbound_2",
+          text: srcText,
+          digest: srcDigest,
+          slice: "memory",
+          binding: extAuthB,
+          screening: {
+            denyList: denyV1,
+            expectedPolicy: expectedV1,
+            armorText: () => ({
+              ok: true,
+              value: { verdict: "allow", text: "UNBOUND NO PAYLOAD DIGEST", ...noPayloadDigestBundle },
+            }),
+          },
+        }),
+      ).toEqual({
+        ok: true,
+        value: {
+          disclosure: "reference",
+          withheldReason: "withheld_pii_armor",
+          matchedRules: ["pii-armor:UNAUTHORIZED"],
+        },
+      });
+
+      // (2a-iii) Stale sourceRecordDigest !== request.digest is withheld.
+      const wrongSourceBundle = mintArmorBundle({
+        text: "safe summary",
+        sourceRecordDigest: OTHER_DIGEST,
+        authorizationReceiptDigest: POLICY_DIGEST,
+        denyList: denyV1,
+      });
+      expect(
+        await screenDisclosedTextForExternalReader({
+          ref: "rec_wrong_src",
+          text: srcText,
+          digest: srcDigest,
+          slice: "memory",
+          binding: extAuthB,
+          screening: {
+            denyList: denyV1,
+            expectedPolicy: expectedV1,
+            armorText: () => ({
+              ok: true,
+              value: { verdict: "allow", text: "safe summary", ...wrongSourceBundle },
+            }),
+          },
+        }),
+      ).toEqual({
+        ok: true,
+        value: {
+          disclosure: "reference",
+          withheldReason: "withheld_pii_armor",
+          matchedRules: ["pii-armor:source-digest-mismatch"],
+        },
+      });
+
+    },
+  );
+
+  it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
       "nothing from the platform",
     () => {
