@@ -37,6 +37,8 @@ function baseActivity(overrides: Record<string, unknown> = {}): Record<string, u
     presentsDecisionDossier: false,
     signsNormativeArtifact: false,
     issuesMandate: false,
+    pathClasses: [],
+    artifactClasses: [],
     ...overrides,
   };
 }
@@ -228,7 +230,6 @@ describe("proactive role RED1: commit first, deterministic proposal", () => {
       h2aProactiveRoleAnalysisQueued: true,
       elapsedMs: 10,
     });
-    const proposalId = `prp_${sha256Of(`${recordDigest}|2026-11-15T10:00:00.000Z`).slice(0, 32)}`;
     const body = {
       schemaVersion: "engram.h2a-proactive-role-proposal/v1",
       proposalKind: "unassigned-session-role",
@@ -266,13 +267,61 @@ describe("proactive role RED1: commit first, deterministic proposal", () => {
       candidateInstanceRoleDelta: { rootScope: "workspace-a", role: "AGENTS", scopes: ["workspace-a"] },
       createdAt: "2026-11-15T10:00:00.010Z",
     } as const;
+    const proposalId = `prp_${sha256Of(`${recordDigest}|2026-11-15T10:00:00.000Z`).slice(0, 32)}`;
     expect(first.proposal).toEqual({ ...body, proposalId, proposalDigest: digestOf(body) });
   });
 
   it("shapes the proposal id as prp_ plus 32 lowercase hex digits (S4 section 2.3)", () => {
-    const out = analyzedOk(baseEvent({
+    const event = baseEvent({
       activity: baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true }),
-    }), baseContext());
+    });
+    const out = analyzedOk(event, baseContext());
+    const admittedLiteral = {
+      ...event,
+      actorAddress: "actor_pseudo_1",
+      parentScopes: [],
+      declaredCapabilities: [],
+      verifiedPrincipalMatch: false,
+    };
+    const recordDigest = digestOf(admittedLiteral);
+    const eventRecordId = `raw_${recordDigest.slice("sha256:".length).slice(0, 32)}`;
+    const body = {
+      schemaVersion: "engram.h2a-proactive-role-proposal/v1",
+      proposalKind: "unassigned-session-role",
+      status: "proposed-advisory-only",
+      authoritativeDecisionOwner: "h2a",
+      tenantId: "tenant-a",
+      workspaceId: "workspace-a",
+      derivedWorktreeId: `wt:${"a".repeat(64)}`,
+      sessionPseudoId: "sess_pseudo_1",
+      actorPseudoId: "actor_pseudo_1",
+      proposedActorClass: "h2a-standard",
+      proposedRoleId: "AGENTS",
+      proposedRuleScope: {
+        masterHarnessPin: {
+          templateId: "sentropic.h2a-harness-and-skills",
+          templateVersion: "1.0.0",
+          templateDigestSha256: HARNESS_DIGEST,
+          lineage: "h2a",
+        },
+        recommendedScopes: ["workspace-a"],
+        recommendedAllowedPathGlobs: ["src/**"],
+        recommendedSkillGraphIds: ["harness/test"],
+        applicableOverlayPaths: [".h2a/overlays/repo/harness-overlay.json"],
+      },
+      rationale: "stage1:AGENTS:code-test-branch",
+      confidenceBps: 9_000,
+      engineKind: "deterministic-rules-v1",
+      roleTemplateEnvelope: {
+        templateId: "sentropic.h2a-roles-and-activities",
+        templateVersion: "1.0.0",
+        templateDigestSha256: ROLES_DIGEST,
+        lineage: "h2a",
+      },
+      supportingEventRecordIds: [eventRecordId],
+      candidateInstanceRoleDelta: { rootScope: "workspace-a", role: "AGENTS", scopes: ["workspace-a"] },
+      createdAt: "2026-11-15T10:00:00.010Z",
+    } as const;
     expect(out.proposal.proposalId).toMatch(/^prp_[0-9a-f]{32}$/); // Kills mutant: prp: prefix
     expect(out.proposal.proposalId).not.toContain(":");
   });
@@ -419,6 +468,14 @@ describe("proactive role RED3: stage-2 tie-break with zero-retry fallback", () =
     expect(out.proposal.engineKind).toBe("llm-mesh-decision-v1");
     expect(out.proposal.confidenceBps).toBe(9_000);
     expect(out.proposal.rationale).toBe("stage1:EXECUTIF:executive-mandate+conduct-orchestration|stage2:CONDUCTOR");
+    const executiveTie = tieBreakPort({ ok: true, roleId: "EXECUTIF" });
+    const executiveOut = analyzedOk(
+      ambiguousVerifiedEvent(),
+      baseContext({ stage2OptIn: true, clusterHealthy: true, tieBreak: executiveTie.port }),
+    );
+    expect(executiveOut.proposal.proposedRoleId).toBe("EXECUTIF");
+    expect(executiveOut.proposal.engineKind).toBe("llm-mesh-decision-v1");
+    expect(executiveOut.proposal.confidenceBps).toBe(9_000);
   });
 
   it("stays deterministic without a call when the gate is off", () => {
@@ -882,7 +939,6 @@ describe("proactive role alternatives: each predicate stands alone", () => {
     expect(second.proposal.proposalId).not.toBe(first.proposal.proposalId); // Kills mutant: drop instant
     expect(second.proposal.proposalDigest).not.toBe(first.proposal.proposalDigest);
   });
-
   it("sorts and dedupes the recommended scopes, globs, and skills", () => {
     const out = analyzedOk(baseEvent({
       ruleScope: {
@@ -900,6 +956,24 @@ describe("proactive role alternatives: each predicate stands alone", () => {
       role: "AGENTS",
       scopes: ["workspace-a", "workspace-b"],
     });
+  });
+
+  it("keeps the union proposal kind while emitting unassigned sessions only", () => {
+    const out = analyzedOk(baseEvent({
+      activity: baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true }),
+    }), baseContext());
+    expect(out.proposal.proposalKind).toBe("unassigned-session-role");
+    expect(out.proposal.status).toBe("proposed-advisory-only");
+  });
+
+  it("pins the skill filter to owned skills with a literal drop", () => {
+    const out = analyzedOk(baseEvent({
+      ruleScope: {
+        ...(baseEvent().ruleScope as Record<string, unknown>),
+        skillGraphIds: ["harness/test", "track-operation", "bogus/skill"],
+      },
+    }), baseContext());
+    expect(out.proposal.proposedRuleScope.recommendedSkillGraphIds).toEqual(["harness/test"]);
   });
 
   it("proves branded internals at compile time via @ts-expect-error", () => {
@@ -961,3 +1035,4 @@ describe("proactive role GUARD: a proposal changes nothing", () => {
     expect("instance" in out.proposal.candidateInstanceRoleDelta).toBe(false);
   });
 });
+

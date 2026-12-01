@@ -78,6 +78,17 @@ export const PROACTIVE_VERIFICATION_CATEGORIES = Object.freeze([
   "e2e",
 ] as const);
 
+/** Mechanical `PathClass` evidence carried in the activity (`S4 §2.2`, `S4:332`). */
+export const PROACTIVE_PATH_CLASSES = Object.freeze(["allowed", "forbidden", "conditional", "unknown"] as const);
+/** Semantic `activityArtifactClasses` evidence carried in the activity (`S4 §2.2`, `S4:332`). */
+export const PROACTIVE_ARTIFACT_CLASSES = Object.freeze([
+  "allowed-source",
+  "test",
+  "spec-doc",
+  "governance-config",
+  "forbidden-protected",
+] as const);
+
 /** Control-gate categories: pure security/compliance/scope-audit runs (`S4 §2.2`). */
 const CONTROL_GATE_CATEGORIES: readonly string[] = Object.freeze(["security", "static", "ci", "uat"]);
 
@@ -113,6 +124,8 @@ const ACTIVITY_SPEC = recSpec<Code>({
   presentsDecisionDossier: req<Code>(BOOL_SPEC),
   signsNormativeArtifact: req<Code>(BOOL_SPEC),
   issuesMandate: req<Code>(BOOL_SPEC),
+  pathClasses: opt<Code>(listOf<Code>(oneOf<Code>(...PROACTIVE_PATH_CLASSES))),
+  artifactClasses: opt<Code>(listOf<Code>(oneOf<Code>(...PROACTIVE_ARTIFACT_CLASSES))),
 });
 
 const TEMPLATE_REF_SPEC = recSpec<Code>({
@@ -166,6 +179,8 @@ export interface AdmittedActivity {
   readonly presentsDecisionDossier: boolean;
   readonly signsNormativeArtifact: boolean;
   readonly issuesMandate: boolean;
+  readonly pathClasses: readonly string[];
+  readonly artifactClasses: readonly string[];
 }
 export interface AdmittedTemplateRef {
   readonly templateId: string;
@@ -266,6 +281,11 @@ export function admitProactiveEvent(rawEvent: unknown): Entered<AdmittedEvent> {
       parentScopes: Object.freeze([...(settled.parentScopes ?? [])]),
       declaredCapabilities: Object.freeze([...(settled.declaredCapabilities ?? [])]),
       verifiedPrincipalMatch: settled.verifiedPrincipalMatch ?? false,
+      activity: Object.freeze({
+        ...settled.activity,
+        pathClasses: Object.freeze([...(settled.activity.pathClasses ?? [])]),
+        artifactClasses: Object.freeze([...(settled.activity.artifactClasses ?? [])]),
+      }),
     });
   });
 }
@@ -302,10 +322,28 @@ export interface ResolvedProactiveRole {
   readonly matchedAlternatives: readonly string[];
 }
 
+/** Pure security/compliance run: gate category with no code, orchestration, mandate or signing (`S4 §2.2`). */
+export function isPureControlActivity(activity: AdmittedActivity): boolean {
+  return CONTROL_GATE_CATEGORIES.includes(activity.verificationCategory) &&
+    !activity.editsCode &&
+    !activity.orchestratesMultiInstance &&
+    !activity.plansWorkpackage &&
+    !activity.reconcilesMultiPeerReview &&
+    !activity.issuesMandate &&
+    !activity.signsNormativeArtifact;
+}
+
+/** Forbidden-path evidence suppresses the code-test-branch peak (`S4:332`, `S4 §2.2`). */
+export function touchesForbiddenPaths(activity: AdmittedActivity): boolean {
+  return activity.pathClasses.includes("forbidden") ||
+    activity.artifactClasses.includes("forbidden-protected");
+}
+
 /** Stage-1 deterministic activity-vector and scope matcher (`S4 §2.2`). */
 export function scoreProactiveRoles(event: AdmittedEvent): ProactiveRoleScores {
   const activity = event.activity;
-  const agents = activity.editsCode && activity.runsTestRunner && activity.insideFeatureBranch
+  const forbidden = touchesForbiddenPaths(activity);
+  const agents = activity.editsCode && activity.runsTestRunner && activity.insideFeatureBranch && !forbidden
     ? PROACTIVE_STAGE1_CODE_AGENTS_BPS
     : PROACTIVE_STAGE1_BASE_AGENTS_BPS;
   const executif = activity.issuesMandate ? PROACTIVE_STAGE1_EXECUTIF_BPS : 0;
@@ -313,8 +351,7 @@ export function scoreProactiveRoles(event: AdmittedEvent): ProactiveRoleScores {
     activity.reconcilesMultiPeerReview) && !activity.editsCode
     ? PROACTIVE_STAGE1_CONDUCTOR_BPS
     : 0;
-  const control = CONTROL_GATE_CATEGORIES.includes(activity.verificationCategory) && !activity.editsCode &&
-      !activity.orchestratesMultiInstance && !activity.plansWorkpackage && !activity.reconcilesMultiPeerReview
+  const control = isPureControlActivity(activity)
     ? PROACTIVE_STAGE1_CONTROL_BPS
     : 0;
   const mandataire = activity.presentsDecisionDossier && !activity.signsNormativeArtifact
@@ -370,6 +407,7 @@ const matchedAlternatives = (
   if (scores.CONDUCTOR > 0) matched.push("conduct-orchestration");
   if (scores.CONTROL > 0) matched.push("security-audit");
   if (scores.MANDATAIRE > 0) matched.push("decision-dossier");
+  if (touchesForbiddenPaths(event.activity)) matched.push("forbidden-protected-path");
   if (ceilingApplied) matched.push("ceiling-unauthenticated");
   if (event.actorAddress.includes(SUBAGENT_ADDRESS_SEPARATOR)) matched.push("subagent-clamp");
   if (matched.length === 0) matched.push("base");
@@ -470,7 +508,7 @@ export interface ProposedRuleScopeV1 {
 export interface ProactiveRoleProposalV1 {
   readonly schemaVersion: "engram.h2a-proactive-role-proposal/v1";
   readonly proposalId: ProposalId;
-  readonly proposalKind: "unassigned-session-role";
+  readonly proposalKind: "unassigned-session-role" | "role-change-suggestion";
   readonly status: "proposed-advisory-only";
   readonly authoritativeDecisionOwner: "h2a";
   readonly tenantId: string;
@@ -519,10 +557,11 @@ const buildRuleScope = (event: AdmittedEvent): ProposedRuleScopeV1 => {
   const recommendedScopes = subagent
     ? uniqueSorted(event.parentScopes.filter((scope) => event.ruleScope.allowedScopes.includes(scope)))
     : uniqueSorted(event.ruleScope.allowedScopes);
+  const forbidden = touchesForbiddenPaths(event.activity);
   return Object.freeze({
     masterHarnessPin: Object.freeze({ ...event.ruleScope.harnessTemplate, lineage: "h2a" as const }),
     recommendedScopes,
-    recommendedAllowedPathGlobs: uniqueSorted(event.ruleScope.allowedPathGlobs),
+    recommendedAllowedPathGlobs: forbidden ? [] : uniqueSorted(event.ruleScope.allowedPathGlobs),
     recommendedSkillGraphIds: uniqueSorted(
       event.ruleScope.skillGraphIds.filter((skill) => (H2A_OWNED_SKILLS as readonly string[]).includes(skill)),
     ),
@@ -538,6 +577,7 @@ const STAGE1: StageTwoOutcome["engineKind"] = "deterministic-rules-v1";
 /**
  * Stage-2 gate with zero-retry fallback: one `decide` call at most (`S4 §2.2`, `OQ-S4-2`).
  * The unauthenticated ceiling holds structurally: candidates come from post-ceiling effective scores.
+ * Only the ambiguous top-2 may be crowned; confidence always comes from the winning role's score.
  */
 export function decideStageTwo(
   context: AdmittedContext,
@@ -580,12 +620,12 @@ export function decideStageTwo(
   if (!isRecord(verdict)) return { ...fallback, calls: 1 };
   if (verdict.ok === true) {
     const roleId: unknown = verdict.roleId;
-    if (typeof roleId !== "string" || !(H2A_ROLES as readonly string[]).includes(roleId)) {
-      return { ...fallback, calls: 1 };
+      if (typeof roleId !== "string" || !(H2A_ROLES as readonly string[]).includes(roleId)) {
+        return { ...fallback, calls: 1 };
+      }
+      if (!candidates.some((candidate) => candidate.roleId === roleId)) return { ...fallback, calls: 1 };
+      return { role: roleId as H2ARole, engineKind: "llm-mesh-decision-v1", accepted: true, calls: 1 };
     }
-    if (!candidates.some((candidate) => candidate.roleId === roleId)) return { ...fallback, calls: 1 };
-    return { role: roleId as H2ARole, engineKind: "llm-mesh-decision-v1", accepted: true, calls: 1 };
-  }
   return { ...fallback, calls: 1 };
 };
 
