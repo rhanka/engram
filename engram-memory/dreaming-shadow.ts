@@ -954,10 +954,10 @@ function parseWatchSignature(value: PlainDreamingValue, path: string)
   }
   assertClosedKeys(value, path, WATCH_KEYS, WATCH_REQUIRED);
   const fps = value.cited_path_fingerprints!;
-  if (!Array.isArray(fps) || fps.length < 1 || fps.length > 100) {
+  if (!Array.isArray(fps) || fps.length > 100) {
     refuseDreaming("DREAMING_INVALID_SCHEMA",
       `${path}.cited_path_fingerprints`,
-      "watch fingerprints must hold [1, 100] digests");
+      "watch fingerprints must hold [0, 100] digests");
   }
   const fingerprints: Digest[] = [];
   for (let i = 0; i < (fps as readonly unknown[]).length; i += 1) {
@@ -969,9 +969,9 @@ function parseWatchSignature(value: PlainDreamingValue, path: string)
   for (const key of ["cited_symbol_or_rule_keys",
     "predicted_failure_codes"] as const) {
     const list = value[key]!;
-    if (!Array.isArray(list) || list.length < 1 || list.length > 100) {
+    if (!Array.isArray(list) || list.length > 100) {
       refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.${key}`,
-        `${path}.${key} must hold [1, 100] entries`);
+        `${path}.${key} must hold [0, 100] entries`);
     }
     const ids: string[] = [];
     for (let i = 0; i < (list as readonly unknown[]).length; i += 1) {
