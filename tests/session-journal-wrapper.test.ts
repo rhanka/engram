@@ -2295,7 +2295,7 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       const item = out.recorded.value.contextDelivery.items.find((i) => i.ref === "rec_probe_p2");
       expect(item?.disclosure).toBe("reference");
       const expectedLine = `rec_probe_p2: [reference] (${sha256(probeText)})`;
-      expect(out.recorded.value.readySlicePayloads?.memory).toContain(expectedLine);
+      expect(out.recorded.value.readySlicePayloads).toEqual({ memory: expectedLine });
     }
     // (b) Own cross-cited stays verbatim, no armor call.
     {
@@ -2426,12 +2426,8 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       );
       expect(outUnauth.recorded.ok).toBe(true);
       if (!outUnauth.recorded.ok) return;
-      const payloadsAuth = outAuth.recorded.value.readySlicePayloads ?? {};
-      const payloadsUnauth = outUnauth.recorded.value.readySlicePayloads ?? {};
-      const allAuth = Object.values(payloadsAuth).join("\n");
-      const allUnauth = Object.values(payloadsUnauth).join("\n");
-      expect(allAuth).toContain(ruleLine);
-      expect(allUnauth).toContain(ruleLine);
+      expect(outAuth.recorded.value.readySlicePayloads).toEqual({ rules: ruleLine });
+      expect(outUnauth.recorded.value.readySlicePayloads).toEqual({ rules: ruleLine });
     }
   });
 
@@ -2744,14 +2740,49 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       );
       expect(out.recorded.ok).toBe(true);
       if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
-      const refsOut = out.recorded.value.contextDelivery.items.map((i) => i.ref);
-      const discs = out.recorded.value.contextDelivery.items.map((i) => i.disclosure);
-      const decIdx = refsOut.findIndex((r) => r.startsWith("decision:"));
-      const pinIdx = refsOut.indexOf(fakePinRef);
-      expect(decIdx).toBeGreaterThanOrEqual(0);
-      expect(pinIdx).toBeGreaterThanOrEqual(0);
-      expect(discs[decIdx]).toBe("text");
-      expect(discs[pinIdx]).toBe("reference");
+      const decRef = `decision:${qid}:${sha256("ok1").slice(7, 15)}:1`;
+      const fakeLine = `${fakePinRef}: [reference] (${sha256("ORION named like a pin")})`;
+      expect(out.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([decRef, fakePinRef]);
+      expect(out.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+        "text",
+        "reference",
+      ]);
+      expect(out.recorded.value.readySlicePayloads).toEqual({ memory: `${decRef}: ok1\n${fakeLine}` });
+      expect(out.recorded.value.contextDelivery.byteLength).toBe(167);
+    }
+    // (g2) X12: under 100 tokens the fake pin gives way like a rest item, never as Tier 1.
+    {
+      const h = createHarness(
+        { journalPolicy: { journalEnabled: true, viewMaxTokens: 100 } },
+        { externalScreening: { denyList: orionDeny } },
+        { viewMaxTokens: 100 },
+      );
+      await h.contextEngine.noteSessionEvent(keyA);
+      const q = await h.contextEngine.prepareQuery(keyA);
+      const longText = "k".repeat(160);
+      await h.contextEngine.noteDecision(keyB, longText, SESSION_B);
+      const fakePinRef = `pinned:${q.queryId}:v1`;
+      await h.contextEngine.noteViewItem(
+        keyB,
+        5,
+        { ref: fakePinRef, text: "ORION named like a pin", slice: "memory" },
+        SESSION_B,
+      );
+      const out = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3g-g2", contextRequest: { reset: "restart" } }),
+        { binding: extAuthA },
+      );
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+      const decRef = `decision:${q.queryId}:${sha256(longText).slice(7, 15)}:1`;
+      const ptr = "pointer:omitted:1";
+      expect(out.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([decRef, ptr]);
+      expect(out.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual(["text", "text"]);
+      expect(out.recorded.value.readySlicePayloads).toEqual({
+        memory: `${decRef}: ${longText}\n${ptr}: ${omittedPtr(1)}`,
+      });
+      expect(out.recorded.value.contextDelivery.byteLength).toBe(290);
+      expect(out.recorded.value.contextDelivery.overflow).toBeUndefined();
     }
     // (h) W09/W21: store double past watermark or other tenant counts own as omitted.
     for (const mode of ["future", "tenant"] as const) {
