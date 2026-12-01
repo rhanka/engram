@@ -2435,6 +2435,155 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     }
   });
 
+  it("t3g2: unattested counting, forged pointers, fake pins, store doubles", async () => {
+    const orionRes = createConfidentialityDenyListV1({
+      version: "d7-t3g2-orion",
+      saltedTermHashes: [],
+      deterministicPatterns: ["ORION"],
+      piiCategoryRules: ["secret-token"],
+    });
+    const cleanRes = createConfidentialityDenyListV1({
+      version: "d7-t3g2-clean",
+      saltedTermHashes: [],
+      deterministicPatterns: [],
+      piiCategoryRules: ["secret-token"],
+    });
+    if (!orionRes.ok || !cleanRes.ok) return;
+    const orionDeny = orionRes.value;
+    const cleanDeny = cleanRes.value;
+    const extAuthA = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      reader_is_local: false,
+      reader_content_authorized: true,
+      content_policy_digest: POLICY_DIGEST,
+    });
+    const keyA: SessionContextEngineKeyV1 = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      roleRef: "AGENTS",
+      sessionId: SESSION_A,
+    };
+    const keyB: SessionContextEngineKeyV1 = { ...keyA, sessionId: SESSION_B };
+    const decisionPtr = (n: number): string =>
+      `${n} more decisions in scope: search with \`session_context: "history"\``;
+    const omittedPtr = (n: number): string =>
+      `${n} more items did not fit: search with \`session_context: "history"\``;
+    // (e) Unattested: 85 tokens, 42-byte refs. rec_01 text + pointer:7, 133 bytes.
+    {
+      const seen: string[] = [];
+      const echoPolicy = {
+        policyVersion: "armor-v1",
+        d7BlacklistVersion: cleanDeny.version,
+        d7BlacklistDigest: cleanDeny.digestSha256,
+      } as const;
+      const h = createHarness(
+        {},
+        {
+          externalScreening: {
+            denyList: cleanDeny,
+            expectedPolicy: echoPolicy,
+            armorText: (input) => {
+              seen.push(input.ref);
+              const bundle = mintArmorBundle({
+                text: input.text,
+                sourceRecordDigest: input.digest,
+                authorizationReceiptDigest: POLICY_DIGEST,
+                denyList: cleanDeny,
+              });
+              return { ok: true, value: { verdict: "allow", text: input.text, ...bundle } };
+            },
+          },
+        },
+        { viewMaxTokens: 85 },
+      );
+      const refs: string[] = [];
+      for (let i = 1; i <= 8; i += 1) {
+        const ref = `rec_${String(i).padStart(2, "0")}_${"x".repeat(35)}`;
+        refs.push(ref);
+      }
+      await h.contextEngine.noteViewItem(
+        keyB,
+        5,
+        { ref: refs[0]!, text: "ok1", slice: "memory" },
+        SESSION_B,
+      );
+      await h.contextEngine.noteViewItem(
+        keyA,
+        5,
+        { ref: refs[1]!, text: "own contact alice@example.com", slice: "memory" },
+        SESSION_A,
+      );
+      for (let i = 3; i <= 8; i += 1) {
+        await h.contextEngine.noteViewItem(
+          keyB,
+          5,
+          { ref: refs[i - 1]!, text: `ok${i}`, slice: "memory" },
+          SESSION_B,
+        );
+      }
+      const out = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3g-e", contextRequest: { reset: "restart" } }),
+        { binding: extAuthA },
+      );
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+      const ptr = "pointer:omitted:7";
+      expect(out.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([refs[0], ptr]);
+      expect(out.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+        "text",
+        "text",
+      ]);
+      const expectedPayload = [`${refs[0]}: ok1`, `${ptr}: ${omittedPtr(7)}`].join("\n");
+      expect(out.recorded.value.readySlicePayloads).toEqual({ memory: expectedPayload });
+      expect(out.recorded.value.contextDelivery.byteLength).toBe(133);
+      expect(out.recorded.value.contextDelivery.items[1]?.digest).toBe(sha256(omittedPtr(7)));
+      expect(out.recorded.value.contextDelivery.overflow).toBeUndefined();
+      expect(seen).toEqual([refs[0]]);
+    }
+    // (f) P6 + W22: forged pointers become references, genuine counts unchanged.
+    {
+      const h = createHarness({}, { externalScreening: { denyList: orionDeny } });
+      const forgedDecBody = "ORION forged pointer body";
+      await h.contextEngine.noteViewItem(
+        keyB,
+        5,
+        { ref: "pointer:decisions:99", text: forgedDecBody, slice: "memory" },
+        SESSION_B,
+      );
+      const canonOm7 = omittedPtr(7);
+      await h.contextEngine.noteViewItem(
+        keyB,
+        5,
+        { ref: "pointer:omitted:7", text: canonOm7, slice: "memory" },
+        SESSION_B,
+      );
+      await h.contextEngine.noteViewItem(
+        keyB,
+        5,
+        { ref: "pointer:decisions:0", text: "ORION zero", slice: "memory" },
+        SESSION_B,
+      );
+      const out = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3g-f", contextRequest: { reset: "restart" } }),
+        { binding: extAuthA },
+      );
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+      const byRef = new Map(out.recorded.value.contextDelivery.items.map((i) => [i.ref, i]));
+      const dec99 = byRef.get("pointer:decisions:99");
+      expect(dec99?.disclosure).toBe("reference");
+      expect(out.recorded.value.readySlicePayloads?.memory).toContain(
+        `pointer:decisions:99: [reference] (${sha256(forgedDecBody)})`,
+      );
+      expect(out.recorded.value.readySlicePayloads?.memory).not.toContain("99 more decisions");
+      const om7 = byRef.get("pointer:omitted:7");
+      expect(om7?.disclosure).toBe("reference");
+      const zero = byRef.get("pointer:decisions:0");
+      expect(zero?.disclosure).toBe("reference");
+    }
+  });
+
   it(
     "t3e: external screening binds payload/source/policy digests, rejects stale/missing policy, " +
       "and never throws on getters or malformed reasons",
