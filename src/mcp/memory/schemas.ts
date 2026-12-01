@@ -28,6 +28,8 @@ import {
   MEMORY_MCP_LIMITS,
   TOMBSTONE_ALLOWED_FROM_STATES,
   type AdmissionOutcomeV1,
+  type SearchInputV2,
+  type SearchPageV2,
   type CaptureInputV1,
   type CaptureOutputV1,
   type CapturePayloadInputV1,
@@ -67,6 +69,24 @@ import {
   type WithdrawOutputV1,
 } from './contracts.js';
 import { PUBLIC_MEMORY_ERROR_CODES } from './errors.js';
+
+import {
+  MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2,
+  MEMORY_MCP_WIRE_PROFILE_ID_V2,
+} from './contracts.js';
+import {
+  DEFAULT_MAX_SELECTORS,
+  isValidSessionContextSelectorId,
+  MAX_SELECTOR_REF_BYTES,
+  MAX_SELECTOR_TEXT_BYTES,
+} from '../../session-context/gate.js';
+import type {
+  SessionContextAmendmentV1,
+  SessionContextGateVerdictV1,
+  SessionContextQueryV1,
+  SessionContextWire,
+  SessionHistoryMatchV1,
+} from '../../session-front-contracts.js';
 
 export {
   CANDIDATE_PAYLOAD_V2_SCHEMA,
@@ -730,6 +750,236 @@ function buildToolResultEnvelopeSchema(valueSchema: Record<string, unknown>) {
 
 export const ENGRAM_MEMORY_SEARCH_OUTPUT_SCHEMA = buildToolResultEnvelopeSchema(
   SEARCH_RESULT_PAYLOAD_SCHEMA,
+);
+
+/**
+ * SJ-5a: closed `v2` wire member schemas. Every object is closed, every
+ * property name is snake_case, and no member is ever `null`.
+ */
+const SESSION_MATCH_TEXT_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['kind', 'text'],
+  properties: {
+    kind: { const: 'text' },
+    text: { type: 'string', minLength: 1, maxLength: MAX_SELECTOR_TEXT_BYTES },
+  },
+} as const;
+
+const SESSION_MATCH_REF_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['kind', 'ref'],
+  properties: {
+    kind: { const: 'ref' },
+    ref: { type: 'string', minLength: 1, maxLength: MAX_SELECTOR_REF_BYTES },
+  },
+} as const;
+
+const SESSION_MATCH_WITHHELD_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['kind', 'text_digest'],
+  properties: {
+    kind: { const: 'withheld' },
+    text_digest: DIGEST_SCHEMA,
+  },
+} as const;
+
+const SESSION_SELECTOR_MATCH_WIRE_V2_SCHEMA = {
+  oneOf: [
+    SESSION_MATCH_TEXT_WIRE_V2_SCHEMA,
+    SESSION_MATCH_REF_WIRE_V2_SCHEMA,
+    SESSION_MATCH_WITHHELD_WIRE_V2_SCHEMA,
+  ],
+} as const;
+
+export const SESSION_HISTORY_MATCH_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['event_record_id', 'digest', 'locator', 'line_start', 'line_end', 'disclosure'],
+  properties: {
+    event_record_id: OPAQUE_REF_SCHEMA,
+    digest: DIGEST_SCHEMA,
+    locator: OPAQUE_REF_SCHEMA,
+    line_start: { type: 'integer', minimum: 0, maximum: 9007199254740991 },
+    line_end: { type: 'integer', minimum: 0, maximum: 9007199254740991 },
+    disclosure: { enum: ['text', 'reference'] },
+    text: {
+      type: 'string',
+      minLength: 1,
+      maxLength: MEMORY_MCP_LIMITS.COMPONENT_TEXT_MAX_UTF8_BYTES,
+    },
+  },
+} as const;
+
+const SESSION_SELECTOR_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['selector_id', 'match', 'by', 'source_event_record_ids'],
+  properties: {
+    selector_id: { type: 'string', pattern: '^scs_[0-9a-f]{64}$' },
+    match: SESSION_SELECTOR_MATCH_WIRE_V2_SCHEMA,
+    by: { enum: ['agent', 'shadow'] },
+    author_model_ref: OPAQUE_REF_SCHEMA,
+    source_event_record_ids: {
+      type: 'array',
+      maxItems: 256,
+      items: OPAQUE_REF_SCHEMA,
+    },
+  },
+} as const;
+
+const SESSION_TRACK_SCOPE_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['repo_key', 'workspace', 'aggregate_id', 'role', 'aggregate_kind'],
+  properties: {
+    repo_key: OPAQUE_REF_SCHEMA,
+    workspace: OPAQUE_REF_SCHEMA,
+    aggregate_id: OPAQUE_REF_SCHEMA,
+    role: OPAQUE_REF_SCHEMA,
+    aggregate_kind: OPAQUE_REF_SCHEMA,
+    baseline_commit: OPAQUE_REF_SCHEMA,
+    decision_gate_id: OPAQUE_REF_SCHEMA,
+    decision_gate_digest: DIGEST_SCHEMA,
+  },
+} as const;
+
+const SESSION_ONTOLOGY_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['lineage', 'template_id', 'template_version', 'template_digest_sha256'],
+  properties: {
+    lineage: OPAQUE_REF_SCHEMA,
+    template_id: OPAQUE_REF_SCHEMA,
+    template_version: { type: 'string', minLength: 1, maxLength: 128 },
+    template_digest_sha256: DIGEST_SCHEMA,
+  },
+} as const;
+
+export const SESSION_CONTEXT_QUERY_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'schema_version', 'query_id', 'version', 'digest', 'tenant_id', 'workspace_id',
+    'derived_worktree_id', 'track_scope', 'ontologies', 'pinned_event_record_ids',
+    'selectors',
+  ],
+  properties: {
+    schema_version: { const: 'engram.session-context-query/v1' },
+    query_id: OPAQUE_REF_SCHEMA,
+    version: { type: 'integer', minimum: 1, maximum: 9007199254740991 },
+    digest: DIGEST_SCHEMA,
+    tenant_id: OPAQUE_REF_SCHEMA,
+    workspace_id: OPAQUE_REF_SCHEMA,
+    derived_worktree_id: OPAQUE_REF_SCHEMA,
+    role_ref: OPAQUE_REF_SCHEMA,
+    mandate_digest: DIGEST_SCHEMA,
+    objective_loop_id: OPAQUE_REF_SCHEMA,
+    track_scope: { type: 'array', maxItems: 64, items: SESSION_TRACK_SCOPE_WIRE_V2_SCHEMA },
+    ontologies: { type: 'array', maxItems: 64, items: SESSION_ONTOLOGY_WIRE_V2_SCHEMA },
+    pinned_event_record_ids: { type: 'array', maxItems: 256, items: OPAQUE_REF_SCHEMA },
+    selectors: { type: 'array', maxItems: 64, items: SESSION_SELECTOR_WIRE_V2_SCHEMA },
+  },
+} as const;
+
+export const SESSION_CONTEXT_VERDICT_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['selector_id', 'verdict'],
+  properties: {
+    selector_id: { type: 'string', pattern: '^scs_[0-9a-f]{64}$' },
+    verdict: { enum: ['accepted', 'no_change', 'refused'] },
+    reason: { type: 'string', minLength: 1, maxLength: 1024 },
+  },
+} as const;
+
+const SESSION_AMENDMENT_KEEP_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['op', 'by', 'source_event_record_ids', 'based_on_version', 'match'],
+  properties: {
+    op: { const: 'keep' },
+    by: { enum: ['agent', 'shadow'] },
+    author_model_ref: OPAQUE_REF_SCHEMA,
+    source_event_record_ids: { type: 'array', maxItems: 256, items: OPAQUE_REF_SCHEMA },
+    based_on_version: { type: 'integer', minimum: 0, maximum: 9007199254740991 },
+    match: {
+      oneOf: [SESSION_MATCH_TEXT_WIRE_V2_SCHEMA, SESSION_MATCH_REF_WIRE_V2_SCHEMA],
+    },
+  },
+} as const;
+
+const SESSION_AMENDMENT_DROP_WIRE_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['op', 'by', 'source_event_record_ids', 'based_on_version', 'selector_id'],
+  properties: {
+    op: { const: 'drop' },
+    by: { enum: ['agent', 'shadow'] },
+    author_model_ref: OPAQUE_REF_SCHEMA,
+    source_event_record_ids: { type: 'array', maxItems: 256, items: OPAQUE_REF_SCHEMA },
+    based_on_version: { type: 'integer', minimum: 0, maximum: 9007199254740991 },
+    selector_id: { type: 'string', pattern: '^scs_[0-9a-f]{64}$' },
+  },
+} as const;
+
+export const SESSION_CONTEXT_AMENDMENT_WIRE_V2_SCHEMA = {
+  oneOf: [SESSION_AMENDMENT_KEEP_WIRE_V2_SCHEMA, SESSION_AMENDMENT_DROP_WIRE_V2_SCHEMA],
+} as const;
+
+export const ENGRAM_MEMORY_SEARCH_INPUT_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['query', 'purpose_ref'],
+  properties: {
+    query: {
+      type: 'string',
+      minLength: MEMORY_MCP_LIMITS.QUERY_MIN_UTF8_BYTES,
+      maxLength: MEMORY_MCP_LIMITS.QUERY_MAX_UTF8_BYTES,
+    },
+    purpose_ref: OPAQUE_REF_SCHEMA,
+    limit: {
+      type: 'integer',
+      minimum: MEMORY_MCP_LIMITS.LIMIT_MIN,
+      maximum: MEMORY_MCP_LIMITS.LIMIT_MAX,
+      default: MEMORY_MCP_LIMITS.LIMIT_DEFAULT,
+    },
+    max_packet_bytes: {
+      type: 'integer',
+      minimum: MEMORY_MCP_LIMITS.MAX_PACKET_BYTES_MIN,
+      maximum: MEMORY_MCP_LIMITS.MAX_PACKET_BYTES_MAX,
+      default: MEMORY_MCP_LIMITS.MAX_PACKET_BYTES_DEFAULT,
+    },
+    capability_policy: RECALL_CAPABILITY_POLICY_V1_SCHEMA,
+    page_cursor: OPAQUE_REF_SCHEMA,
+    session_context: { enum: ['history', 'keep', 'drop'] },
+  },
+} as const;
+
+export const SEARCH_RESULT_PAYLOAD_V2_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['records', 'rank_receipt', 'response_digest'],
+  properties: {
+    records: {
+      type: 'array',
+      maxItems: MEMORY_MCP_LIMITS.LIMIT_MAX,
+      items: RECALL_RECORD_PACKET_V3_SCHEMA,
+    },
+    rank_receipt: RANK_RECEIPT_V1_SCHEMA,
+    next_page_cursor: OPAQUE_REF_SCHEMA,
+    response_digest: DIGEST_SCHEMA,
+    history_matches: { type: 'array', maxItems: 50, items: SESSION_HISTORY_MATCH_WIRE_V2_SCHEMA },
+    session_context_query: SESSION_CONTEXT_QUERY_WIRE_V2_SCHEMA,
+    session_context_amendment: SESSION_CONTEXT_AMENDMENT_WIRE_V2_SCHEMA,
+    session_context_verdict: SESSION_CONTEXT_VERDICT_WIRE_V2_SCHEMA,
+  },
+} as const;
+
+export const ENGRAM_MEMORY_SEARCH_OUTPUT_V2_SCHEMA = buildToolResultEnvelopeSchema(
+  SEARCH_RESULT_PAYLOAD_V2_SCHEMA,
 );
 export const ENGRAM_MEMORY_GET_OUTPUT_SCHEMA = buildToolResultEnvelopeSchema(
   GET_RESULT_PAYLOAD_SCHEMA,
@@ -3786,6 +4036,669 @@ export function validateMemoryToolSchemaDialectV1(
   }
 
   return { ok: true, value: schema };
+}
+
+/**
+ * SJ-5a t6: the dialect entry point for `v2` schemas. It admits only the
+ * `v2` wire and tool-schema profile ids: a `v1` id here is refused, and the
+ * `v1` entry point refuses the `v2` ids. Structure is checked by the closed
+ * `v1` dialect, unchanged.
+ */
+export function validateMemoryToolSchemaDialectV2(
+  schema: unknown,
+  options?: {
+    readonly wireProfileId?: string;
+    readonly schemaProfileId?: string;
+  },
+  path = '$',
+): SchemaValidationResult<Record<string, unknown>> {
+  if (
+    options?.wireProfileId !== undefined &&
+    options.wireProfileId !== MEMORY_MCP_WIRE_PROFILE_ID_V2
+  ) {
+    return fail(
+      'wireProfileId',
+      `Unsupported wire profile '${options.wireProfileId}'; ` +
+        `expected '${MEMORY_MCP_WIRE_PROFILE_ID_V2}'`,
+    );
+  }
+  if (
+    options?.schemaProfileId !== undefined &&
+    options.schemaProfileId !== MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2
+  ) {
+    return fail(
+      'schemaProfileId',
+      `Unsupported tool-schema profile '${options.schemaProfileId}'; ` +
+        `expected '${MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2}'`,
+    );
+  }
+  return validateMemoryToolSchemaDialectV1(schema, undefined, path);
+}
+
+/**
+ * SJ-5a: single-read snapshot of a public input. The input is read once
+ * into plain data; a hostile Proxy, a throwing getter or a revoked Proxy
+ * becomes a refusal, never a throw past this entry. The input is not mutated.
+ */
+function snapshotWireInput(value: unknown): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
+  const ancestors = new Set<object>();
+  const walk = (node: unknown): unknown => {
+    if (node === null || node === undefined) return node;
+    if (typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean') return node;
+    if (typeof node !== 'object') throw new Error('wire input is not JSON data');
+    if (ancestors.has(node)) throw new Error('wire input is circular JSON');
+    if (Array.isArray(node)) {
+      if (Object.getPrototypeOf(node) !== Array.prototype) throw new Error('wire input array must be dense JSON');
+      const len = node.length;
+      // One key read per node: Reflect.ownKeys trips the single-read trap once.
+      const ownKeys = Reflect.ownKeys(node);
+      if (ownKeys.length !== len + 1) {
+        throw new Error('wire input array must be dense JSON');
+      }
+      // Gate-style canonical-index check before any assignment: every
+      // non-`length` key must be a canonical index below `len`. This refuses
+      // count-preserving hole-plus-extra-key shapes (`foo`, `'01'`,
+      // `'4294967294'`) without building a huge sparse array first.
+      for (const key of ownKeys) {
+        if (typeof key !== 'string') throw new Error('wire input must not carry symbol keys');
+        if (key === 'length') continue;
+        if (!/^(0|[1-9][0-9]*)$/.test(key)) throw new Error('wire input array must be dense JSON');
+        if (Number(key) >= len) throw new Error('wire input array must be dense JSON');
+      }
+      ancestors.add(node);
+      const items: unknown[] = [];
+      for (let i = 0; i < len; i += 1) {
+        const desc = Object.getOwnPropertyDescriptor(node, String(i));
+        if (!desc || !desc.enumerable || !('value' in desc)) {
+          throw new Error('wire input must be plain JSON data');
+        }
+        items.push(walk(desc.value));
+      }
+      ancestors.delete(node);
+      return items;
+    }
+    const proto = Object.getPrototypeOf(node);
+    if (proto !== Object.prototype && proto !== null) throw new Error('wire input must be a plain object');
+    // One key read per node: Reflect.ownKeys trips the single-read trap once.
+    const ownKeys = Reflect.ownKeys(node);
+    ancestors.add(node);
+    const out: Record<string, unknown> = {};
+    for (const key of ownKeys) {
+      if (typeof key !== 'string') throw new Error('wire input must not carry symbol keys');
+      if (key === '__proto__') throw new Error('wire input must not carry __proto__');
+      const desc = Object.getOwnPropertyDescriptor(node, key);
+      if (!desc || !desc.enumerable || !('value' in desc)) throw new Error('wire input must be plain JSON data');
+      Object.defineProperty(out, key, {
+        value: walk(desc.value),
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    }
+    ancestors.delete(node);
+    return out;
+  };
+  try {
+    return { ok: true, value: walk(value) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
+ * SJ-5a t1, t4: `SearchInputV2`. The `v1` members validate exactly as `v1`;
+ * `session_context` is one of `history`, `keep` or `drop`, and a call that
+ * carries it is single-page: `page_cursor` with it is `INVALID_SCHEMA`.
+ */
+export function validateSearchInputV2(
+  value: unknown,
+): SchemaValidationResult<SearchInputV2> {
+  const snap = snapshotWireInput(value);
+  if (!snap.ok || typeof snap.value !== 'object' || snap.value === null || Array.isArray(snap.value)) {
+    return fail('', 'Expected SearchInputV2 object');
+  }
+  const input = snap.value as Record<string, unknown>;
+  const sizeErr = checkSerializedArgumentSize(input);
+  if (sizeErr) return sizeErr;
+  const keyErr = checkAllowedKeys(
+    input,
+    ['query', 'purpose_ref', 'limit', 'max_packet_bytes', 'capability_policy', 'page_cursor', 'session_context'],
+    '',
+  );
+  if (keyErr) return keyErr;
+  const { session_context: sessionContext, ...v1input } = input;
+  const base = validateSearchInputV1(v1input);
+  if (!base.ok) return base;
+  if (sessionContext === undefined) return { ok: true, value: input as unknown as SearchInputV2 };
+  if (sessionContext !== 'history' && sessionContext !== 'keep' && sessionContext !== 'drop') {
+    return fail('session_context', "session_context must be 'history', 'keep' or 'drop'");
+  }
+  if ('page_cursor' in input) {
+    return fail('page_cursor', 'session_context pages are single-page: page_cursor is forbidden');
+  }
+  return { ok: true, value: input as unknown as SearchInputV2 };
+}
+
+function validateSelectorIdField(value: unknown, path: string): SchemaValidationFailure | null {
+  if (typeof value !== 'string' || !isValidSessionContextSelectorId(value)) {
+    return fail(path, "Expected selector id 'scs_' plus 64 lowercase hex");
+  }
+  return null;
+}
+
+function validateHistoryTextField(value: unknown, path: string): SchemaValidationFailure | null {
+  if (typeof value !== 'string' || !isWellFormedUnicode(value) || value.length === 0) {
+    return fail(path, 'text must be a non-empty well-formed string');
+  }
+  const bytes = utf8ByteLength(value);
+  if (bytes > MEMORY_MCP_LIMITS.COMPONENT_TEXT_MAX_UTF8_BYTES) {
+    return fail(path, `text exceeds ${MEMORY_MCP_LIMITS.COMPONENT_TEXT_MAX_UTF8_BYTES} UTF-8 bytes`);
+  }
+  return null;
+}
+
+/**
+ * SJ-5a B2: selector `text` matches the journal gate exactly: NFC
+ * non-empty, 1..`MAX_SELECTOR_TEXT_BYTES` UTF-8 bytes (SJ 12, SJ:727).
+ */
+function validateSelectorTextField(value: unknown, path: string): SchemaValidationFailure | null {
+  if (typeof value !== 'string' || !isWellFormedUnicodeAndNfc(value) || value.length === 0) {
+    return fail(path, 'text must be a non-empty NFC well-formed string');
+  }
+  const bytes = utf8ByteLength(value);
+  if (bytes < 1 || bytes > MAX_SELECTOR_TEXT_BYTES) {
+    return fail(path, `text must be within 1..${MAX_SELECTOR_TEXT_BYTES} UTF-8 bytes`);
+  }
+  return null;
+}
+
+const MODEL_REF_RE = /^[^\s:\x00-\x1f\x7f][^:\x00-\x1f\x7f]*:[^\s:\x00-\x1f\x7f][^\x00-\x1f\x7f]*$/;
+
+/**
+ * SJ-5a N3: `author_model_ref` is a `provider:model` ref, enforced as on the
+ * journal side (`src/session-context/gate.ts` `isValidModelRef`).
+ */
+function validateModelRefField(value: unknown, path: string): SchemaValidationFailure | null {
+  if (
+    typeof value !== 'string' ||
+    value !== value.trim() ||
+    !isWellFormedUnicodeAndNfc(value) ||
+    utf8ByteLength(value) > 256 ||
+    !MODEL_REF_RE.test(value)
+  ) {
+    return fail(path, 'author_model_ref must be a provider:model ref');
+  }
+  return null;
+}
+
+/**
+ * SJ-5a N2: wire integers the gate compares numerically are safe integers
+ * and never -0, as the journal side requires (`gate.ts` `basedOnVersion`).
+ */
+function validateWireIntegerField(value: unknown, path: string, minimum: number): SchemaValidationFailure | null {
+  if (typeof value !== 'number' || Object.is(value, -0) || !Number.isSafeInteger(value) || value < minimum) {
+    return fail(path, `expected a safe integer >= ${minimum}`);
+  }
+  return null;
+}
+
+// SJ-5a N4: explicit ceilings for the new v2 arrays, sized from the v1/v2
+// constants and the gate default (`DEFAULT_MAX_SELECTORS`).
+const HISTORY_MATCHES_MAX_ITEMS = MEMORY_MCP_LIMITS.LIMIT_MAX;
+const WIRE_SELECTORS_MAX_ITEMS = DEFAULT_MAX_SELECTORS;
+const WIRE_TRACK_SCOPE_MAX_ITEMS = 64;
+const WIRE_ONTOLOGIES_MAX_ITEMS = 64;
+const WIRE_PINNED_IDS_MAX_ITEMS = 256;
+
+/**
+ * SJ-5a t2, t3: one history match in wire form. `text` travels only when
+ * `disclosure` is `text`; a `reference` match carries no text.
+ */
+export function validateSessionHistoryMatchWireV1(
+  value: unknown,
+  path = 'history_matches[]',
+): SchemaValidationResult<SessionContextWire<SessionHistoryMatchV1>> {
+  const snap = snapshotWireInput(value);
+  if (!snap.ok || typeof snap.value !== 'object' || snap.value === null || Array.isArray(snap.value)) {
+    return fail(path, 'Expected SessionHistoryMatchV1 wire object');
+  }
+  const match = snap.value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(
+    match,
+    ['event_record_id', 'digest', 'locator', 'line_start', 'line_end', 'disclosure', 'text'],
+    path,
+  );
+  if (keyErr) return keyErr;
+  const idErr = validateOpaqueRefField(match.event_record_id, `${path}.event_record_id`);
+  if (idErr) return idErr;
+  const digErr = validateDigestField(match.digest, `${path}.digest`);
+  if (digErr) return digErr;
+  const locErr = validateOpaqueRefField(match.locator, `${path}.locator`);
+  if (locErr) return locErr;
+  for (const key of ['line_start', 'line_end'] as const) {
+    const lineErr = validateWireIntegerField(match[key], `${path}.${key}`, 0);
+    if (lineErr) return lineErr;
+  }
+  if ((match.line_end as number) < (match.line_start as number)) {
+    return fail(`${path}.line_end`, 'line_end must not precede line_start');
+  }
+  if (match.disclosure !== 'text' && match.disclosure !== 'reference') {
+    return fail(`${path}.disclosure`, "disclosure must be 'text' or 'reference'");
+  }
+  if (match.disclosure === 'reference') {
+    if ('text' in match) return fail(`${path}.text`, 'a reference match carries no text');
+  } else {
+    const textErr = validateHistoryTextField(match.text, `${path}.text`);
+    if (textErr) return textErr;
+  }
+  return { ok: true, value: match as unknown as SessionContextWire<SessionHistoryMatchV1> };
+}
+
+/**
+ * SJ-5a: one gate verdict in wire form. `reason` travels only on `refused`.
+ */
+export function validateSessionContextVerdictWireV1(
+  value: unknown,
+  path = 'session_context_verdict',
+): SchemaValidationResult<SessionContextWire<SessionContextGateVerdictV1>> {
+  const snap = snapshotWireInput(value);
+  if (!snap.ok || typeof snap.value !== 'object' || snap.value === null || Array.isArray(snap.value)) {
+    return fail(path, 'Expected SessionContextGateVerdictV1 wire object');
+  }
+  const verdict = snap.value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(verdict, ['selector_id', 'verdict', 'reason'], path);
+  if (keyErr) return keyErr;
+  const idErr = validateSelectorIdField(verdict.selector_id, `${path}.selector_id`);
+  if (idErr) return idErr;
+  if (verdict.verdict !== 'accepted' && verdict.verdict !== 'no_change' && verdict.verdict !== 'refused') {
+    return fail(`${path}.verdict`, "verdict must be 'accepted', 'no_change' or 'refused'");
+  }
+  if ('reason' in verdict) {
+    if (verdict.verdict !== 'refused') {
+      return fail(`${path}.reason`, 'reason travels only on a refused verdict');
+    }
+    const reason = verdict.reason;
+    if (typeof reason !== 'string' || !isWellFormedUnicode(reason) || reason.length === 0 || reason.length > 1024) {
+      return fail(`${path}.reason`, 'reason must be a non-empty well-formed string of 1..1024 chars');
+    }
+  }
+  return { ok: true, value: verdict as unknown as SessionContextWire<SessionContextGateVerdictV1> };
+}
+
+function validateTrackScopeWireV1(value: unknown, path: string): SchemaValidationFailure | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return fail(path, 'Expected SessionTrackScopeRefV1 wire object');
+  }
+  const scope = value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(
+    scope,
+    ['repo_key', 'workspace', 'aggregate_id', 'role', 'aggregate_kind', 'baseline_commit',
+      'decision_gate_id', 'decision_gate_digest'],
+    path,
+  );
+  if (keyErr) return keyErr;
+  for (const key of ['repo_key', 'workspace', 'aggregate_id', 'role', 'aggregate_kind'] as const) {
+    const fieldErr = validateOpaqueRefField(scope[key], `${path}.${key}`);
+    if (fieldErr) return fieldErr;
+  }
+  for (const key of ['baseline_commit', 'decision_gate_id'] as const) {
+    if (key in scope) {
+      const fieldErr = validateOpaqueRefField(scope[key], `${path}.${key}`);
+      if (fieldErr) return fieldErr;
+    }
+  }
+  if ('decision_gate_digest' in scope) {
+    const digestErr = validateDigestField(scope.decision_gate_digest, `${path}.decision_gate_digest`);
+    if (digestErr) return digestErr;
+  }
+  return null;
+}
+
+function validateOntologyWireV1(value: unknown, path: string): SchemaValidationFailure | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return fail(path, 'Expected OntologyTemplateEnvelopeRef wire object');
+  }
+  const ref = value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(
+    ref,
+    ['lineage', 'template_id', 'template_version', 'template_digest_sha256'],
+    path,
+  );
+  if (keyErr) return keyErr;
+  for (const key of ['lineage', 'template_id'] as const) {
+    const fieldErr = validateOpaqueRefField(ref[key], `${path}.${key}`);
+    if (fieldErr) return fieldErr;
+  }
+  const version = ref.template_version;
+  if (typeof version !== 'string' || !isWellFormedUnicode(version) || version.length === 0 || version.length > 128) {
+    return fail(`${path}.template_version`, 'template_version must be a non-empty well-formed string of 1..128 chars');
+  }
+  return validateDigestField(ref.template_digest_sha256, `${path}.template_digest_sha256`);
+}
+
+function validateSelectorMatchWireV1(match: Record<string, unknown>, path: string): boolean {
+  for (const key of Object.keys(match)) {
+    if (key !== 'kind' && key !== 'text' && key !== 'ref' && key !== 'text_digest') return false;
+  }
+  const hasText = 'text' in match;
+  const hasRef = 'ref' in match;
+  const hasDigest = 'text_digest' in match;
+  const textOk = match.kind === 'text' && hasText && !hasRef && !hasDigest &&
+    validateSelectorTextField(match.text, `${path}.match`) === null;
+  const refOk = match.kind === 'ref' && hasRef && !hasText && !hasDigest &&
+    validateOpaqueRefField(match.ref, `${path}.match`, MAX_SELECTOR_REF_BYTES) === null;
+  const withheldOk = match.kind === 'withheld' && hasDigest && !hasText && !hasRef &&
+    validateDigestField(match.text_digest, `${path}.match`) === null;
+  return [textOk, refOk, withheldOk].filter((branch) => branch).length === 1;
+}
+
+function validateSelectorWireV1(value: unknown, path: string): SchemaValidationFailure | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return fail(path, 'Expected SessionContextSelectorV1 wire object');
+  }
+  const selector = value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(
+    selector,
+    ['selector_id', 'match', 'by', 'author_model_ref', 'source_event_record_ids'],
+    path,
+  );
+  if (keyErr) return keyErr;
+  const idErr = validateSelectorIdField(selector.selector_id, `${path}.selector_id`);
+  if (idErr) return idErr;
+  if (typeof selector.match !== 'object' || selector.match === null || Array.isArray(selector.match)) {
+    return fail(`${path}.match`, 'match must validate with exactly one branch: text, ref or withheld');
+  }
+  if (!validateSelectorMatchWireV1(selector.match as Record<string, unknown>, path)) {
+    return fail(`${path}.match`, 'match must validate with exactly one branch: text, ref or withheld');
+  }
+  if (selector.by !== 'agent' && selector.by !== 'shadow') {
+    return fail(`${path}.by`, "by must be 'agent' or 'shadow'");
+  }
+  if (selector.by === 'shadow') {
+    const modelErr = validateModelRefField(selector.author_model_ref, `${path}.author_model_ref`);
+    if (modelErr) return modelErr;
+  } else if ('author_model_ref' in selector) {
+    const modelErr = validateModelRefField(selector.author_model_ref, `${path}.author_model_ref`);
+    if (modelErr) return modelErr;
+  }
+  const sources = selector.source_event_record_ids;
+  if (!Array.isArray(sources) || sources.length > 256) {
+    return fail(`${path}.source_event_record_ids`, 'source_event_record_ids must be an array of 0..256 refs');
+  }
+  const sourcesLen = sources.length;
+  for (let i = 0; i < sourcesLen; i++) {
+    const sourceErr = validateOpaqueRefField(sources[i], `${path}.source_event_record_ids[${i}]`);
+    if (sourceErr) return sourceErr;
+  }
+  return null;
+}
+
+/**
+ * SJ-5a t2: one session context query in wire form. Optional members stay
+ * optional: a page for a session with no role carries no `role_ref` and no
+ * `mandate_digest`.
+ */
+export function validateSessionContextQueryWireV1(
+  value: unknown,
+  path = 'session_context_query',
+): SchemaValidationResult<SessionContextWire<SessionContextQueryV1>> {
+  const snap = snapshotWireInput(value);
+  if (!snap.ok || typeof snap.value !== 'object' || snap.value === null || Array.isArray(snap.value)) {
+    return fail(path, 'Expected SessionContextQueryV1 wire object');
+  }
+  const query = snap.value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(
+    query,
+    ['schema_version', 'query_id', 'version', 'digest', 'tenant_id', 'workspace_id', 'derived_worktree_id',
+      'role_ref', 'mandate_digest', 'objective_loop_id', 'track_scope', 'ontologies',
+      'pinned_event_record_ids', 'selectors'],
+    path,
+  );
+  if (keyErr) return keyErr;
+  if (query.schema_version !== 'engram.session-context-query/v1') {
+    return fail(`${path}.schema_version`, "schema_version must be 'engram.session-context-query/v1'");
+  }
+  const idErr = validateOpaqueRefField(query.query_id, `${path}.query_id`);
+  if (idErr) return idErr;
+  const versionErr = validateWireIntegerField(query.version, `${path}.version`, 1);
+  if (versionErr) return versionErr;
+  const digErr = validateDigestField(query.digest, `${path}.digest`);
+  if (digErr) return digErr;
+  for (const key of ['tenant_id', 'workspace_id', 'derived_worktree_id'] as const) {
+    const fieldErr = validateOpaqueRefField(query[key], `${path}.${key}`);
+    if (fieldErr) return fieldErr;
+  }
+  if ('role_ref' in query) {
+    const roleErr = validateOpaqueRefField(query.role_ref, `${path}.role_ref`);
+    if (roleErr) return roleErr;
+  }
+  if ('mandate_digest' in query) {
+    const mandateErr = validateDigestField(query.mandate_digest, `${path}.mandate_digest`);
+    if (mandateErr) return mandateErr;
+  }
+  if ('objective_loop_id' in query) {
+    const loopErr = validateOpaqueRefField(query.objective_loop_id, `${path}.objective_loop_id`);
+    if (loopErr) return loopErr;
+  }
+  if (!Array.isArray(query.track_scope) || query.track_scope.length > WIRE_TRACK_SCOPE_MAX_ITEMS) {
+    return fail(`${path}.track_scope`, `track_scope must be an array of 0..${WIRE_TRACK_SCOPE_MAX_ITEMS} items`);
+  }
+  const trackScopeLen = query.track_scope.length;
+  for (let i = 0; i < trackScopeLen; i++) {
+    const scopeErr = validateTrackScopeWireV1(query.track_scope[i], `${path}.track_scope[${i}]`);
+    if (scopeErr) return scopeErr;
+  }
+  if (!Array.isArray(query.ontologies) || query.ontologies.length > WIRE_ONTOLOGIES_MAX_ITEMS) {
+    return fail(`${path}.ontologies`, `ontologies must be an array of 0..${WIRE_ONTOLOGIES_MAX_ITEMS} items`);
+  }
+  const ontologiesLen = query.ontologies.length;
+  for (let i = 0; i < ontologiesLen; i++) {
+    const ontologyErr = validateOntologyWireV1(query.ontologies[i], `${path}.ontologies[${i}]`);
+    if (ontologyErr) return ontologyErr;
+  }
+  const pinnedIds = query.pinned_event_record_ids;
+  if (!Array.isArray(pinnedIds) || pinnedIds.length > WIRE_PINNED_IDS_MAX_ITEMS) {
+    return fail(`${path}.pinned_event_record_ids`, `pinned ids must be 0..${WIRE_PINNED_IDS_MAX_ITEMS} items`);
+  }
+  const pinnedLen = pinnedIds.length;
+  for (let i = 0; i < pinnedLen; i++) {
+    const pinErr = validateOpaqueRefField(pinnedIds[i], `${path}.pinned_event_record_ids[${i}]`);
+    if (pinErr) return pinErr;
+  }
+  if (!Array.isArray(query.selectors) || query.selectors.length > WIRE_SELECTORS_MAX_ITEMS) {
+    return fail(`${path}.selectors`, `selectors must be an array of 0..${WIRE_SELECTORS_MAX_ITEMS} items`);
+  }
+  const selectorsLen = query.selectors.length;
+  for (let i = 0; i < selectorsLen; i++) {
+    const selectorErr = validateSelectorWireV1(query.selectors[i], `${path}.selectors[${i}]`);
+    if (selectorErr) return selectorErr;
+  }
+  return { ok: true, value: query as unknown as SessionContextWire<SessionContextQueryV1> };
+}
+
+function validateAmendmentAuthorWireV1(
+  amendment: Record<string, unknown>,
+  path: string,
+): SchemaValidationFailure | null {
+  if (amendment.by !== 'agent' && amendment.by !== 'shadow') {
+    return fail(`${path}.by`, "by must be 'agent' or 'shadow'");
+  }
+  if (amendment.by === 'shadow') {
+    const modelErr = validateModelRefField(amendment.author_model_ref, `${path}.author_model_ref`);
+    if (modelErr) return modelErr;
+  } else if ('author_model_ref' in amendment) {
+    const modelErr = validateModelRefField(amendment.author_model_ref, `${path}.author_model_ref`);
+    if (modelErr) return modelErr;
+  }
+  const sources = amendment.source_event_record_ids;
+  if (!Array.isArray(sources) || sources.length > 256) {
+    return fail(`${path}.source_event_record_ids`, 'source_event_record_ids must be an array of 0..256 refs');
+  }
+  const amendmentSourcesLen = sources.length;
+  for (let i = 0; i < amendmentSourcesLen; i++) {
+    const sourceErr = validateOpaqueRefField(sources[i], `${path}.source_event_record_ids[${i}]`);
+    if (sourceErr) return sourceErr;
+  }
+  if (amendment.by === 'shadow' && sources.length === 0) {
+    return fail(`${path}.source_event_record_ids`, 'a shadow amendment cites at least one source event');
+  }
+  const basedOnErr = validateWireIntegerField(amendment.based_on_version, `${path}.based_on_version`, 0);
+  if (basedOnErr) return basedOnErr;
+  return null;
+}
+
+function validateKeepMatchWireV1(match: unknown, path: string): boolean {
+  if (typeof match !== 'object' || match === null || Array.isArray(match)) return false;
+  const candidate = match as Record<string, unknown>;
+  for (const key of Object.keys(candidate)) {
+    if (key !== 'kind' && key !== 'text' && key !== 'ref') return false;
+  }
+  if ('text_digest' in candidate) return false;
+  const hasText = 'text' in candidate;
+  const hasRef = 'ref' in candidate;
+  const textOk = candidate.kind === 'text' && hasText && !hasRef &&
+    validateSelectorTextField(candidate.text, path) === null;
+  const refOk = candidate.kind === 'ref' && hasRef && !hasText &&
+    validateOpaqueRefField(candidate.ref, path, MAX_SELECTOR_REF_BYTES) === null;
+  return (textOk ? 1 : 0) + (refOk ? 1 : 0) === 1;
+}
+
+/**
+ * SJ-5a t3: one amendment in wire form. `keep` carries a `text` or `ref`
+ * match and no `selector_id`; `drop` carries a `selector_id` and no `match`;
+ * none, or two, fail.
+ */
+export function validateSessionContextAmendmentWireV1(
+  value: unknown,
+  path = 'session_context_amendment',
+): SchemaValidationResult<SessionContextWire<SessionContextAmendmentV1>> {
+  const snap = snapshotWireInput(value);
+  if (!snap.ok || typeof snap.value !== 'object' || snap.value === null || Array.isArray(snap.value)) {
+    return fail(path, 'Expected SessionContextAmendmentV1 wire object');
+  }
+  const amendment = snap.value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(
+    amendment,
+    ['op', 'by', 'author_model_ref', 'source_event_record_ids', 'based_on_version', 'match', 'selector_id'],
+    path,
+  );
+  if (keyErr) return keyErr;
+  if (amendment.op !== 'keep' && amendment.op !== 'drop') {
+    return fail(`${path}.op`, "op must be 'keep' or 'drop'");
+  }
+  const authorErr = validateAmendmentAuthorWireV1(amendment, path);
+  if (authorErr) return authorErr;
+  const keepValid = amendment.op === 'keep' && 'match' in amendment && !('selector_id' in amendment) &&
+    validateKeepMatchWireV1(amendment.match, `${path}.match`);
+  const dropValid = amendment.op === 'drop' && !('match' in amendment) && 'selector_id' in amendment &&
+    validateSelectorIdField(amendment.selector_id, `${path}.selector_id`) === null;
+  if ((keepValid ? 1 : 0) + (dropValid ? 1 : 0) !== 1) {
+    return fail(path, 'amendment must validate with exactly one branch: keep with a text or ref match, or drop');
+  }
+  return { ok: true, value: amendment as unknown as SessionContextWire<SessionContextAmendmentV1> };
+}
+
+const SNAKE_KEY_RE = /^[a-z0-9]+(_[a-z0-9]+)*$/;
+
+function checkWirePageShape(node: unknown, path: string): SchemaValidationFailure | null {
+  if (Array.isArray(node)) {
+    const nodeLen = node.length;
+    for (let i = 0; i < nodeLen; i++) {
+      const itemErr = checkWirePageShape(node[i], `${path}[${i}]`);
+      if (itemErr) return itemErr;
+    }
+    return null;
+  }
+  if (typeof node === 'object' && node !== null) {
+    for (const key of Object.keys(node)) {
+      const field = path ? `${path}.${key}` : key;
+      if (!SNAKE_KEY_RE.test(key)) return fail(field, `Property '${key}' is not snake_case`);
+      const child = (node as Record<string, unknown>)[key];
+      if (child === undefined) {
+        return fail(field, `Optional property '${key}' must be omitted rather than set to undefined`);
+      }
+      if (child === null) return fail(field, `Property '${key}' must not be null`);
+      const childErr = checkWirePageShape(child, field);
+      if (childErr) return childErr;
+    }
+  }
+  return null;
+}
+
+/**
+ * SJ-5a t2, t4: one `v2` page. The `v1` members validate exactly as `v1`;
+ * every property name is snake_case at every depth; any `null` fails. A
+ * `session_context` page is one page: it issues no `next_page_cursor`.
+ */
+export function validateSearchOutputV2(
+  value: unknown,
+  path = 'output.value',
+): SchemaValidationResult<SearchPageV2> {
+  const snap = snapshotWireInput(value);
+  if (!snap.ok || typeof snap.value !== 'object' || snap.value === null || Array.isArray(snap.value)) {
+    return fail(path, 'Expected SearchPageV2 object');
+  }
+  const page = snap.value as Record<string, unknown>;
+  const keyErr = checkAllowedKeys(
+    page,
+    ['records', 'rank_receipt', 'next_page_cursor', 'response_digest', 'history_matches',
+      'session_context_query', 'session_context_amendment', 'session_context_verdict'],
+    path,
+  );
+  if (keyErr) return keyErr;
+  const shapeErr = checkWirePageShape(page, path);
+  if (shapeErr) return shapeErr;
+  const hasSessionContext = 'history_matches' in page || 'session_context_query' in page ||
+    'session_context_amendment' in page || 'session_context_verdict' in page;
+  if (hasSessionContext && 'next_page_cursor' in page) {
+    return fail(`${path}.next_page_cursor`, 'a session_context page issues no next_page_cursor');
+  }
+  if (!Array.isArray(page.records) || page.records.length > MEMORY_MCP_LIMITS.LIMIT_MAX) {
+    return fail(`${path}.records`, `records must be an array of 0..${MEMORY_MCP_LIMITS.LIMIT_MAX} items`);
+  }
+  const recordsLen = page.records.length;
+  for (let i = 0; i < recordsLen; i++) {
+    const itemRes = validateRecallRecordPacketV3(page.records[i], `${path}.records[${i}]`);
+    if (!itemRes.ok) return itemRes;
+  }
+  const rrRes = validateRankReceiptV1(page.rank_receipt, `${path}.rank_receipt`);
+  if (!rrRes.ok) return rrRes;
+  if ('next_page_cursor' in page) {
+    const curErr = validateOpaqueRefField(page.next_page_cursor, `${path}.next_page_cursor`);
+    if (curErr) return curErr;
+  }
+  const digErr = validateDigestField(page.response_digest, `${path}.response_digest`);
+  if (digErr) return digErr;
+  if ('history_matches' in page) {
+    const historyMatches = page.history_matches;
+    if (!Array.isArray(historyMatches) || historyMatches.length > HISTORY_MATCHES_MAX_ITEMS) {
+      return fail(`${path}.history_matches`, `history_matches must be 0..${HISTORY_MATCHES_MAX_ITEMS} items`);
+    }
+    const historyLen = historyMatches.length;
+    for (let i = 0; i < historyLen; i++) {
+      const matchRes = validateSessionHistoryMatchWireV1(historyMatches[i], `${path}.history_matches[${i}]`);
+      if (!matchRes.ok) return matchRes;
+    }
+  }
+  if ('session_context_query' in page) {
+    const queryRes = validateSessionContextQueryWireV1(page.session_context_query, `${path}.session_context_query`);
+    if (!queryRes.ok) return queryRes;
+  }
+  if ('session_context_amendment' in page) {
+    const amendmentRes = validateSessionContextAmendmentWireV1(
+      page.session_context_amendment,
+      `${path}.session_context_amendment`,
+    );
+    if (!amendmentRes.ok) return amendmentRes;
+  }
+  if ('session_context_verdict' in page) {
+    const verdictRes = validateSessionContextVerdictWireV1(
+      page.session_context_verdict,
+      `${path}.session_context_verdict`,
+    );
+    if (!verdictRes.ok) return verdictRes;
+  }
+  return { ok: true, value: page as unknown as SearchPageV2 };
 }
 
 export { DISCLOSABLE_MEMORY_STATES, ENGRAM_MEMORY_TOOL_NAMES };
