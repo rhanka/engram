@@ -574,3 +574,144 @@ function snapshotDenyListOnce(raw: unknown, label: string): unknown {
     piiCategoryRules: readStrings(fields.piiCategoryRules, `${label}.piiCategoryRules`),
   };
 }
+
+function admitExpectedPolicy(raw: unknown, label: string): PiiArmorExpectedPolicyV1 {
+  const { fields } = readClosedObjectOnce(raw, label, EXPECTED_POLICY_KEYS);
+  return Object.freeze({
+    policyVersion: readOpaqueRef(fields.policyVersion, `${label}.policyVersion`),
+    d7BlacklistVersion: readOpaqueRef(fields.d7BlacklistVersion, `${label}.d7BlacklistVersion`),
+    d7BlacklistDigest: readSha256Digest(fields.d7BlacklistDigest, `${label}.d7BlacklistDigest`),
+  });
+}
+
+const BUILTIN_D8_PII_LIST: ConfidentialityDenyListV1 = (() => {
+  const created = createConfidentialityDenyListV1({
+    version: "engram-d8-pii-armor/v1",
+    saltedTermHashes: [],
+    deterministicPatterns: [],
+    piiCategoryRules: [...PII_CATEGORY_RULES_V1],
+  });
+  if (!created.ok) throw new Error("Failed to build built-in D8 PII armor rules.");
+  return Object.freeze(created.value);
+})();
+
+const ARMOR_OUTCOME_KEYS: ReadonlySet<string> = new Set(["ok", "value", "error"]);
+const ARMOR_RESULT_KEYS: ReadonlySet<string> = new Set([
+  "verdict",
+  "text",
+  "stamp",
+  "redactionReceipt",
+  "sourceScopeRef",
+  "targetScopeRef",
+  "authorizationReceiptDigest",
+  "payloadDigest",
+  "reason",
+]);
+const ARMOR_STAMP_KEYS: ReadonlySet<string> = new Set([
+  "policyVersion",
+  "redactionReceiptDigest",
+  "d7BlacklistVersion",
+  "d33Pseudonymized",
+]);
+const ARMOR_RECEIPT_KEYS: ReadonlySet<string> = new Set([
+  "policyVersion",
+  "d7BlacklistVersion",
+  "d7BlacklistDigest",
+  "sourceScopeRef",
+  "targetScopeRef",
+  "boundary",
+  "authorizationReceiptDigest",
+  "sourceRecordDigest",
+  "portRedactionReceiptDigest",
+  "outputPayloadDigest",
+  "d33Pseudonymized",
+  "receiptDigest",
+]);
+
+function readFlatPrimitivesOnce(
+  raw: unknown,
+  label: string,
+  allowedKeys: ReadonlySet<string>,
+): Record<string, string | boolean> {
+  const { fields } = readClosedObjectOnce(raw, label, allowedKeys);
+  const out: Record<string, string | boolean> = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (typeof value !== "string" && typeof value !== "boolean") {
+      throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${label}.${key} must be a primitive.`);
+    }
+    out[key] = value;
+  }
+  return out;
+}
+
+export function admitExternalScreeningConfig(
+  raw: unknown,
+  label = "externalScreening",
+): AdmittedExternalScreeningConfig {
+  const { fields, apart } = readClosedObjectOnce(
+    raw,
+    label,
+    SCREENING_CONFIG_KEYS,
+    SCREENING_APART_KEYS,
+  );
+  if (fields.denyList === undefined || fields.denyList === null) {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${label}.denyList is required.`);
+  }
+  const denyListSnap = snapshotDenyListOnce(fields.denyList, `${label}.denyList`);
+  const validatedList = validateConfidentialityDenyListV1(denyListSnap);
+  if (!validatedList.ok) {
+    throw new DisclosureEntryRefusal(validatedList.error.code, validatedList.error.message);
+  }
+  const termSalt =
+    fields.termSalt === undefined
+      ? undefined
+      : readOpaqueRef(fields.termSalt, `${label}.termSalt`);
+  const rawMax = fields.maxExtractBytes;
+  const maxExtractBytes = rawMax === undefined ? DEFAULT_EXTERNAL_MAX_EXTRACT_BYTES : rawMax;
+  if (
+    typeof maxExtractBytes !== "number" ||
+    !Number.isSafeInteger(maxExtractBytes) ||
+    maxExtractBytes < 1 ||
+    maxExtractBytes > MAX_EXTERNAL_EXTRACT_CEILING
+  ) {
+    throw new DisclosureEntryRefusal(
+      "INVALID_SCHEMA",
+      `${label}.maxExtractBytes must be an integer between 1 and ${MAX_EXTERNAL_EXTRACT_CEILING}.`,
+    );
+  }
+  const expectedPolicy =
+    fields.expectedPolicy === undefined
+      ? undefined
+      : admitExpectedPolicy(fields.expectedPolicy, `${label}.expectedPolicy`);
+  if (expectedPolicy !== undefined) {
+    if (expectedPolicy.d7BlacklistVersion !== validatedList.value.version) {
+      throw new DisclosureEntryRefusal(
+        "INVALID_SCHEMA",
+        `${label}.expectedPolicy.d7BlacklistVersion must match ${label}.denyList.version.`,
+      );
+    }
+    if (expectedPolicy.d7BlacklistDigest !== validatedList.value.digestSha256) {
+      throw new DisclosureEntryRefusal(
+        "INVALID_SCHEMA",
+        `${label}.expectedPolicy.d7BlacklistDigest must match ${label}.denyList.digestSha256.`,
+      );
+    }
+  }
+  const rawArmor = apart.get("armorText");
+  if (rawArmor !== undefined && typeof rawArmor !== "function") {
+    throw new DisclosureEntryRefusal("INVALID_SCHEMA", `${label}.armorText must be a function.`);
+  }
+  if (rawArmor !== undefined && expectedPolicy === undefined) {
+    throw new DisclosureEntryRefusal(
+      "INVALID_SCHEMA",
+      `${label}.armorText requires ${label}.expectedPolicy.`,
+    );
+  }
+  return Object.freeze({
+    denyList: validatedList.value,
+    ...(termSalt === undefined ? {} : { termSalt }),
+    maxExtractBytes,
+    ...(expectedPolicy === undefined ? {} : { expectedPolicy }),
+    ...(rawArmor === undefined ? {} : { armorText: rawArmor as SessionPiiArmorCallbackV1 }),
+  }) as AdmittedExternalScreeningConfig;
+}
