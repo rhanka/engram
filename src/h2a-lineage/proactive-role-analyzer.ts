@@ -558,6 +558,9 @@ const buildRuleScope = (event: AdmittedEvent): ProposedRuleScopeV1 => {
   const recommendedScopes = subagent
     ? uniqueSorted(event.parentScopes.filter((scope) => event.ruleScope.allowedScopes.includes(scope)))
     : uniqueSorted(event.ruleScope.allowedScopes);
+  if (recommendedScopes.length === 0) {
+    refuse<Code>(SCHEMA, "event.ruleScope.allowedScopes", "intersect parentScopes for a subagent session");
+  }
   const forbidden = touchesForbiddenPaths(event.activity);
   return Object.freeze({
     masterHarnessPin: Object.freeze({ ...event.ruleScope.harnessTemplate, lineage: "h2a" as const }),
@@ -597,9 +600,13 @@ export function decideStageTwo(
     healthy = false;
   }
   if (!healthy) return { ...fallback, calls: 0 };
-  const candidates: ProactiveTieBreakCandidateV1[] = (Object.keys(resolved.scores) as H2ARole[])
-    .filter((role) => resolved.scores[role] > 0)
-    .map((roleId) => ({ roleId, description: ROLE_DESCRIPTIONS[roleId] }));
+  const ordered = (Object.keys(resolved.scores) as H2ARole[])
+    .map((role) => ({ role, bps: resolved.scores[role] }))
+    .sort((left, right) => right.bps - left.bps);
+  const topTwo = ordered.slice(0, 2);
+  const candidates: ProactiveTieBreakCandidateV1[] = topTwo
+    .filter((entry) => entry.bps > 0)
+    .map((entry) => ({ roleId: entry.role, description: ROLE_DESCRIPTIONS[entry.role] }));
   if (
     candidates.length < PROACTIVE_ROLE_MIN_TIEBREAK_OPTIONS ||
     candidates.length > PROACTIVE_ROLE_MAX_TIEBREAK_OPTIONS
@@ -646,6 +653,7 @@ const buildProposal = (
   const role = stage2.accepted ? stage2.role : resolved.role;
   const rationale = `stage1:${resolved.role}:${resolved.matchedAlternatives.join("+")}` +
     (stage2.accepted ? `|stage2:${stage2.role}` : "");
+  const confidenceBps = stage2.accepted ? resolved.scores[stage2.role] : resolved.top1Bps;
   const body = {
     schemaVersion: "engram.h2a-proactive-role-proposal/v1",
     proposalKind: "unassigned-session-role",
@@ -660,12 +668,12 @@ const buildProposal = (
     proposedRoleId: role,
     proposedRuleScope: ruleScope,
     rationale,
-    confidenceBps: resolved.top1Bps,
+    confidenceBps,
     engineKind: stage2.engineKind,
     roleTemplateEnvelope: { ...event.roleTemplate, lineage: "h2a" as const },
     supportingEventRecordIds: [eventRecordId],
     candidateInstanceRoleDelta: {
-      rootScope: ruleScope.recommendedScopes[0] ?? event.workspaceId,
+      rootScope: ruleScope.recommendedScopes[0] as string,
       role,
       scopes: ruleScope.recommendedScopes,
     },
