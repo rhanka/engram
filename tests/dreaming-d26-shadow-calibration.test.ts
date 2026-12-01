@@ -189,6 +189,7 @@ describe("d26 prospective concordance", () => {
       confirmation_kind: "error_fix",
       error_observed_on_cited_path: true,
       fix_concordance_verified: false,
+      citation_overlap_verified: false,
       verifier_score_0_to_100: 90,
     }));
     expect(res.ok).toBe(true);
@@ -202,6 +203,7 @@ describe("d26 prospective concordance", () => {
       confirmation_kind: "error_fix",
       error_observed_on_cited_path: true,
       fix_concordance_verified: true,
+      citation_overlap_verified: false,
       verifier_score_0_to_100: 85,
     }));
     expect(res.ok).toBe(true);
@@ -214,7 +216,8 @@ describe("d26 prospective concordance", () => {
     const res = isProspectiveConfirmationCountedV1(freeze({
       confirmation_kind: "owner_or_pr_or_track",
       error_observed_on_cited_path: false,
-      fix_concordance_verified: true,
+      fix_concordance_verified: false,
+      citation_overlap_verified: true,
       verifier_score_0_to_100: 80,
     }));
     expect(res.ok).toBe(true);
@@ -223,11 +226,26 @@ describe("d26 prospective concordance", () => {
     }
   });
 
+  it("an owner confirmation without overlap verification does not count", () => {
+    const res = isProspectiveConfirmationCountedV1(freeze({
+      confirmation_kind: "owner_or_pr_or_track",
+      error_observed_on_cited_path: false,
+      fix_concordance_verified: true,
+      citation_overlap_verified: false,
+      verifier_score_0_to_100: 90,
+    }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.counts_toward_confirmed).toBe(false);
+    }
+  });
+
   it("a tier-2 score of 79 never counts toward confirmed", () => {
     const res = isProspectiveConfirmationCountedV1(freeze({
       confirmation_kind: "error_fix",
       error_observed_on_cited_path: true,
       fix_concordance_verified: true,
+      citation_overlap_verified: false,
       verifier_score_0_to_100: 79,
     }));
     expect(res.ok).toBe(true);
