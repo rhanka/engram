@@ -1414,3 +1414,134 @@ describe("d26 index exports", () => {
     expect("parseCitationV1" in shadowIndex).toBe(false);
   });
 });
+describe("d26 emission provenance", () => {
+  function coherentForgedGate(): unknown {
+    return freeze({ tenant_id: "tenant-a",
+      workspace_id: "workspace-a", lineage: "lineage-a",
+      target_domain: "engram-permanent-lesson",
+      policy_profile_id: "profile-a",
+      drafter_model_family: "anthropic",
+      verifier_evaluator_id: "eval-a",
+      gate_state: "threshold_met_eligible",
+      clause1_sample_windows: true, clause2_lcb: true,
+      clause3_canaries: true, clause4_discrimination: true,
+      clause5_no_boundary: true, lcb_0_95: 0.9,
+      evaluated_at: "2026-11-14T09:00:00.000Z",
+      prior_gate_state: "shadow_below_threshold" });
+  }
+
+  it("a coherent forged gate without a digest is refused", () => {
+    const res = isShadowEmissionAllowedV1(freeze({
+      gate: coherentForgedGate(), candidate_kind: "non_shadow" }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
+      expect(res.refusal.path).toBe("emission.gate.gate_digest");
+    }
+  });
+
+  it("a forged retained gate without a digest is refused", () => {
+    const res = isShadowEmissionAllowedV1(freeze({
+      gate: freeze({ ...(coherentForgedGate() as Record<string, unknown>),
+        clause2_lcb: false, lcb_0_95: 0.83,
+        prior_gate_state: "threshold_met_eligible" }),
+      candidate_kind: "non_shadow" }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
+      expect(res.refusal.path).toBe("emission.gate.gate_digest");
+    }
+  });
+
+  it("a tampered digest is refused", () => {
+    const elig = evaluateShadowCalibrationGateV1(gateBase({}),
+      clockAt("2026-11-14T09:00:00.000Z"));
+    expect(elig.ok).toBe(true);
+    if (elig.ok !== true) throw new Error("gate fixture must admit");
+    const tampered = { ...(elig.value as unknown as Record<string, unknown>),
+      gate_digest: "sha256:00000000000000000000000000000000" +
+      "00000000000000000000000000000000" };
+    const res = isShadowEmissionAllowedV1(freeze({ gate: tampered,
+      candidate_kind: "non_shadow" }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("emission.gate.gate_digest");
+      expect(res.refusal.reason).toBe("gate_digest_mismatch");
+    }
+  });
+});
+
+describe("d26 round-4 mutant pins", () => {
+  it("a prior-eligible ledger just below 0.80 stays below", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      n_confirmed: 20, n_refuted: 2,
+      prior_gate_state: "threshold_met_eligible",
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.lcb_0_95 < 0.80).toBe(true);
+      expect(res.value.gate_state).toBe("shadow_below_threshold");
+    }
+  });
+
+  it("a prior-eligible clause-1-false ledger in the band stays below", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      n_confirmed: 29, n_refuted: 1, n_distinct_windows: 2,
+      prior_gate_state: "threshold_met_eligible",
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.clause1_sample_windows).toBe(false);
+      expect(res.value.gate_state).toBe("shadow_below_threshold");
+    }
+  });
+
+  it("a mismatched clause-2 gate is refused at emission", () => {
+    const elig = evaluateShadowCalibrationGateV1(gateBase({}),
+      clockAt("2026-11-14T09:00:00.000Z"));
+    expect(elig.ok).toBe(true);
+    if (elig.ok !== true) throw new Error("gate fixture must admit");
+    const mismatched = {
+      ...(elig.value as unknown as Record<string, unknown>),
+      clause2_lcb: false };
+    const res = isShadowEmissionAllowedV1(freeze({ gate: mismatched,
+      candidate_kind: "non_shadow" }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("emission.gate.clause2_lcb");
+    }
+  });
+
+  it("an all-true circuit gate is refused at emission", () => {
+    const elig = evaluateShadowCalibrationGateV1(gateBase({}),
+      clockAt("2026-11-14T09:00:00.000Z"));
+    expect(elig.ok).toBe(true);
+    if (elig.ok !== true) throw new Error("gate fixture must admit");
+    const circuit = { ...(elig.value as unknown as Record<string, unknown>),
+      gate_state: "shadow_circuit_broken" };
+    const res = isShadowEmissionAllowedV1(freeze({ gate: circuit,
+      candidate_kind: "non_shadow" }));
+    expect(res.ok).toBe(false);
+    if (res.ok === false) {
+      expect(res.refusal.path).toBe("emission.gate.gate_state");
+    }
+  });
+
+  it("a retained gate allows non-shadow emission", () => {
+    const retained = evaluateShadowCalibrationGateV1(gateBase({
+      n_confirmed: 29, n_refuted: 1,
+      prior_gate_state: "threshold_met_eligible",
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(retained.ok).toBe(true);
+    if (retained.ok !== true) throw new Error("gate fixture must admit");
+    expect(retained.value.gate_state).toBe("threshold_met_eligible");
+    const res = isShadowEmissionAllowedV1(freeze({
+      gate: retained.value as unknown as Record<string, unknown>,
+      candidate_kind: "non_shadow" }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.allowed).toBe(true);
+    }
+  });
+});
+
