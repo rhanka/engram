@@ -2743,6 +2743,138 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     void keyB;
   });
 
+  it("t3g-mutants: single-defect vectors kill W06-W08, W15", async () => {
+    const orionRes = createConfidentialityDenyListV1({
+      version: "d7-t3g-mut-orion",
+      saltedTermHashes: [],
+      deterministicPatterns: ["ORION"],
+      piiCategoryRules: ["secret-token"],
+    });
+    const cleanRes = createConfidentialityDenyListV1({
+      version: "d7-t3g-mut-clean",
+      saltedTermHashes: [],
+      deterministicPatterns: [],
+      piiCategoryRules: ["secret-token"],
+    });
+    if (!orionRes.ok || !cleanRes.ok) return;
+    const orionDeny = orionRes.value;
+    const cleanDeny = cleanRes.value;
+    const extAuthA = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      reader_is_local: false,
+      reader_content_authorized: true,
+      content_policy_digest: POLICY_DIGEST,
+    });
+    const keyA: SessionContextEngineKeyV1 = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      roleRef: "AGENTS",
+      sessionId: SESSION_A,
+    };
+    const keyB: SessionContextEngineKeyV1 = { ...keyA, sessionId: SESSION_B };
+    const ownText = "own contact alice@example.com";
+    // W06: own uncited at slot 1 is text.
+    {
+      const h = createHarness({}, { externalScreening: { denyList: orionDeny } });
+      await h.contextEngine.noteViewItem(
+        keyA,
+        5,
+        { ref: "rec_w06", text: ownText, slice: "memory" },
+        SESSION_A,
+      );
+      const out = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3g-w06", contextRequest: { reset: "restart" } }),
+        { binding: extAuthA },
+      );
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+      expect(
+        out.recorded.value.contextDelivery.items.find((i) => i.ref === "rec_w06")?.disclosure,
+      ).toBe("text");
+    }
+    // W07: own citing real A event is text.
+    {
+      const h = createHarness({}, { externalScreening: { denyList: orionDeny } });
+      const env = makeEnvelope({ sourceId: "t3g-w07-raw", sessionPseudoId: SESSION_A });
+      const direct = await h.front.recordSessionEvent(env);
+      expect(direct.ok).toBe(true);
+      if (!direct.ok) return;
+      await h.contextEngine.noteViewItem(
+        keyA,
+        5,
+        { ref: "rec_w07", text: ownText, slice: "memory", sourceEventRecordIds: [direct.value.eventRecordId] },
+        SESSION_A,
+      );
+      const out = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3g-w07", contextRequest: { reset: "restart" } }),
+        { binding: extAuthA },
+      );
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+      expect(
+        out.recorded.value.contextDelivery.items.find((i) => i.ref === "rec_w07")?.disclosure,
+      ).toBe("text");
+    }
+    // W08: B ORION mixed citing [A,B] is reference.
+    {
+      const h = createHarness({}, { externalScreening: { denyList: orionDeny } });
+      const envA = makeEnvelope({ sourceId: "t3g-w08-a", sessionPseudoId: SESSION_A });
+      const envB = makeEnvelope({ sourceId: "t3g-w08-b", sessionPseudoId: SESSION_B });
+      const rA = await h.front.recordSessionEvent(envA);
+      const rB = await h.front.recordSessionEvent(envB);
+      expect(rA.ok && rB.ok).toBe(true);
+      if (!rA.ok || !rB.ok) return;
+      const mixedText = "ORION mixed";
+      await h.contextEngine.noteViewItem(
+        keyB,
+        5,
+        {
+          ref: "rec_w08",
+          text: mixedText,
+          slice: "memory",
+          sourceEventRecordIds: [rA.value.eventRecordId, rB.value.eventRecordId],
+        },
+        SESSION_B,
+      );
+      const out = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3g-w08", contextRequest: { reset: "restart" } }),
+        { binding: extAuthA },
+      );
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+      expect(
+        out.recorded.value.contextDelivery.items.find((i) => i.ref === "rec_w08")?.disclosure,
+      ).toBe("reference");
+    }
+    // W15: fitting pin tipped by references packs with pointer, no overflow.
+    {
+      const h = createHarness(
+        { journalPolicy: { journalEnabled: true, viewMaxTokens: 100 } },
+        { externalScreening: { denyList: orionDeny } },
+        { viewMaxTokens: 100 },
+      );
+      await h.contextEngine.notePinnedRequest(keyA, "Keep retry limit at 5");
+      await h.contextEngine.notePinnedRequest(keyB, "ORION1");
+      await h.contextEngine.notePinnedRequest(keyB, "ORION2");
+      await h.contextEngine.notePinnedRequest(keyB, "ORION3");
+      const q = await h.contextEngine.prepareQuery(keyA);
+      const qid = q.queryId;
+      const out = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: "t3g-w15", contextRequest: { reset: "restart" } }),
+        { binding: extAuthA },
+      );
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+      const refsOut = out.recorded.value.contextDelivery.items.map((i) => i.ref);
+      expect(refsOut).toContain(`pinned:${qid}:v2`);
+      expect(refsOut).toContain("pointer:omitted:2");
+      expect(out.recorded.value.contextDelivery.byteLength).toBe(260);
+      expect(out.recorded.value.contextDelivery.overflow).toBeUndefined();
+      void cleanDeny;
+    }
+  });
+
   it(
     "t3e: external screening binds payload/source/policy digests, rejects stale/missing policy, " +
       "and never throws on getters or malformed reasons",
