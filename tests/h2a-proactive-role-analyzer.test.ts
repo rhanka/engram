@@ -223,7 +223,7 @@ describe("proactive role RED1: commit first, deterministic proposal", () => {
       h2aProactiveRoleAnalysisQueued: true,
       elapsedMs: 10,
     });
-    const proposalId = `prp:${sha256Of(`${recordDigest}|2026-11-15T10:00:00.000Z`).slice(0, 32)}`;
+    const proposalId = `prp_${sha256Of(`${recordDigest}|2026-11-15T10:00:00.000Z`).slice(0, 32)}`;
     const body = {
       schemaVersion: "engram.h2a-proactive-role-proposal/v1",
       proposalKind: "unassigned-session-role",
@@ -262,6 +262,14 @@ describe("proactive role RED1: commit first, deterministic proposal", () => {
       createdAt: "2026-11-15T10:00:00.010Z",
     } as const;
     expect(first.proposal).toEqual({ ...body, proposalId, proposalDigest: digestOf(body) });
+  });
+
+  it("shapes the proposal id as prp_ plus 32 lowercase hex digits (S4 section 2.3)", () => {
+    const out = analyzedOk(baseEvent({
+      activity: baseActivity({ editsCode: true, runsTestRunner: true, insideFeatureBranch: true }),
+    }), baseContext());
+    expect(out.proposal.proposalId).toMatch(/^prp_[0-9a-f]{32}$/); // Kills mutant: prp: prefix
+    expect(out.proposal.proposalId).not.toContain(":");
   });
 });
 
@@ -529,7 +537,7 @@ describe("proactive role schema vectors: event scalars and mandate", () => {
       "PROACTIVE_ROLE_INVALID_SCHEMA", "event.activity.editsCode", "be a boolean");
     expectRefusal(refusedEvent({ activity: baseActivity({ verificationCategory: "unknown" }) }),
       "PROACTIVE_ROLE_INVALID_SCHEMA", "event.activity.verificationCategory",
-      "be one of: none, static, security, ci, uat, integration, e2e");
+      "be one of: none, static, unit, security, ci, uat, integration, e2e");
   });
 
   it("screens rule-scope arrays, overlay escapes, and template pins", () => {
@@ -697,6 +705,13 @@ describe("proactive role alternatives: each predicate stands alone", () => {
       activity: baseActivity({ verificationCategory: "integration" }),
     }), baseContext());
     expect(integration.proposal.proposedRoleId).toBe("AGENTS"); // Kills mutant: widen the gate list
+    for (const category of ["e2e", "unit", "none"]) {
+      const out = analyzedOk(baseEvent({
+        activity: baseActivity({ verificationCategory: category }),
+      }), baseContext());
+      expect(out.proposal.proposedRoleId).toBe("AGENTS"); // Kills mutant: unit refused or gated
+      expect(out.proposal.confidenceBps).toBe(4_000);
+    }
   });
 
   it("separates dossier presentation from normative signing", () => {

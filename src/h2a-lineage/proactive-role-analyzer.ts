@@ -70,6 +70,7 @@ export const PROACTIVE_STAGE1_MANDATAIRE_BPS = 6_000;
 export const PROACTIVE_VERIFICATION_CATEGORIES = Object.freeze([
   "none",
   "static",
+  "unit",
   "security",
   "ci",
   "uat",
@@ -80,7 +81,7 @@ export const PROACTIVE_VERIFICATION_CATEGORIES = Object.freeze([
 /** Control-gate categories: pure security/compliance/scope-audit runs (`S4 §2.2`). */
 const CONTROL_GATE_CATEGORIES: readonly string[] = Object.freeze(["security", "static", "ci", "uat"]);
 
-const PROPOSAL_ID_RE = /^prp:[0-9a-f]{32}$/;
+const PROPOSAL_ID_RE = /^prp_[0-9a-f]{32}$/;
 const WORKTREE_ID_RE = /^wt:[0-9a-f]{64}$/;
 
 type Code = ProactiveRoleDiagnosticCode;
@@ -452,7 +453,7 @@ const sha256Digest = (bytes: string): Sha256Digest =>
   `sha256:${createHash("sha256").update(bytes, "utf8").digest("hex")}` as Sha256Digest;
 
 const toProposalId = (hex32: string): ProposalId => {
-  const id = `prp:${hex32}`;
+  const id = `prp_${hex32}`;
   if (!PROPOSAL_ID_RE.test(id)) throw new Error("proactive-role-analyzer: proposal id shape");
   return id as ProposalId;
 };
@@ -670,7 +671,7 @@ export function brandsAreRequired(): void {
   const good: ProposalId = seed;
   void good;
   // @ts-expect-error - a plain string is not a branded ProposalId
-  const badShape: ProposalId = "prp:cccccccccccccccccccccccccccccccc";
+  const badShape: ProposalId = "prp_cccccccccccccccccccccccccccccccc";
   void badShape;
   // @ts-expect-error - a number is not a branded ProposalId
   const badKind: ProposalId = 42;
