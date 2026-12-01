@@ -366,6 +366,97 @@ async function seedSharedView(h: ReturnType<typeof createHarness>) {
 
 describe("tests/session-journal-wrapper.test.ts", () => {
   it(
+    "t1: noteSessionEvent records exactly what recordSessionEvent records, one event and one " +
+      "commit under the same key, and recorded is the Spec 1 result untouched",
+    async () => {
+      const hA = createHarness();
+      const hB = createHarness();
+      expect(hA.front.version).toBe(1);
+      expect(hA.journal.version).toBe(1);
+      expect(hA.journal.ingest).toBe(hA.front);
+
+      const env = makeEnvelope({ sourceId: "t1-ev-1", payload: speechPayload(SESSION_A, 1, "m1") });
+      const direct = await hA.front.recordSessionEvent(env);
+      const wrapped = await hB.journal.noteSessionEvent(env, { binding: makeBinding() });
+      expect(wrapped).toEqual({ recorded: direct });
+      expect(Object.hasOwn(wrapped, "readOnlyDelivery")).toBe(false);
+      expect(hB.commits).toEqual(hA.commits);
+      expect(hB.commits.filter((c) => c.idempotencyKey === env.idempotencyKey).length).toBe(1);
+      expect(hB.commits.filter((c) => c.kind === "event").length).toBe(2);
+
+      // Pure Spec 1 ingest port without contextEngine: 1 commit total and readySlicePayloads untouched.
+      const pureA = createStore();
+      const pureB = createStore();
+      const makePureFront = (store: SessionFrontStoreV1) =>
+        createEngramSessionIngestFront({
+          store,
+          clock: { now: () => Date.parse(NOW) },
+          authorize: async () => ({ ok: true, value: { hasMemoryIdentity: true } }),
+          getReadySlices: () => ({
+            readySlices: ["track", "rules"],
+            readySlicePayloads: { track: "track-payload", rules: "rules-payload" },
+          }),
+          screenCandidate: () => ({ ok: true, value: "allow" }),
+        });
+      const pureFrontA = makePureFront(pureA.store);
+      const pureFrontB = makePureFront(pureB.store);
+      const pureJournalB = createEngramSessionJournalPort({ ingest: pureFrontB });
+      const pureEnv = makeEnvelope({ sourceId: "t1-pure-1" });
+      const pureDirect = await pureFrontA.recordSessionEvent(pureEnv);
+      const pureWrapped = await pureJournalB.noteSessionEvent(pureEnv, { binding: makeBinding() });
+      expect(pureWrapped).toEqual({ recorded: pureDirect });
+      expect(pureB.commits).toEqual(pureA.commits);
+      expect(pureB.commits.length).toBe(1);
+      expect(pureB.commits.filter((c) => c.idempotencyKey === pureEnv.idempotencyKey).length).toBe(1);
+      expect(pureDirect.ok).toBe(true);
+      if (pureDirect.ok) {
+        expect(pureDirect.value.readySlices).toEqual(["track", "rules"]);
+        expect(pureDirect.value.readySlicePayloads).toEqual({
+          track: "track-payload",
+          rules: "rules-payload",
+        });
+      }
+
+      const replay = await hB.journal.noteSessionEvent(env, { binding: makeBinding() });
+      expect(direct.ok).toBe(true);
+      if (!direct.ok) return;
+      expect(replay).toEqual({
+        recorded: { ok: true, value: { ...direct.value, status: "duplicate_exact" } },
+      });
+      expect(hB.commits.length).toBe(hA.commits.length);
+
+      const crossReplay = await hB.front.recordSessionEvent(env);
+      expect(crossReplay).toEqual({
+        ok: true,
+        value: { ...direct.value, status: "duplicate_exact" },
+      });
+      expect(hB.commits.length).toBe(hA.commits.length);
+
+      const conflictEnv = makeEnvelope({
+        sourceId: "t1-ev-1",
+        payload: speechPayload(SESSION_A, 1, "changed"),
+      });
+      expect(await hB.journal.noteSessionEvent(conflictEnv, { binding: makeBinding() })).toEqual({
+        recorded: await hA.front.recordSessionEvent(conflictEnv),
+      });
+      const lateEnv = makeEnvelope({ sourceId: "t1-late", deadlineAt: PAST_DEADLINE });
+      expect(await hB.journal.noteSessionEvent(lateEnv, { binding: makeBinding() })).toEqual({
+        recorded: await hA.front.recordSessionEvent(lateEnv),
+      });
+      const unauthEnv = makeEnvelope({ sourceId: "t1-unauth", credential: "bad-cred" });
+      expect(await hB.journal.noteSessionEvent(unauthEnv, { binding: makeBinding() })).toEqual({
+        recorded: await hA.front.recordSessionEvent(unauthEnv),
+      });
+      const offA = createHarness({ journalPolicy: { journalEnabled: false } });
+      const offB = createHarness({ journalPolicy: { journalEnabled: false } });
+      const offEnv = makeEnvelope({ sourceId: "t1-off" });
+      expect(await offB.journal.noteSessionEvent(offEnv, { binding: makeBinding() })).toEqual({
+        recorded: await offA.front.recordSessionEvent(offEnv),
+      });
+    },
+  );
+
+  it(
     "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
       "nothing from the platform",
     () => {
