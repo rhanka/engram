@@ -1127,35 +1127,51 @@ describe("memory neutrality", () => {
   });
 
   it("the dreaming modules import no @sentropic package, no AI SDK and read no API-key variable", () => {
-    const dreamingFiles = sourceFiles().filter((file) =>
-      file.path === "engram-memory/dreaming-contracts.ts" ||
-      file.path === "engram-memory/dreaming-triggers.ts",
-    );
+    const dreamingFiles = sourceFiles().filter((file) => file.path.includes("dreaming"));
     expect(dreamingFiles.map((file) => file.path).sort()).toEqual([
       "engram-memory/dreaming-contracts.ts",
       "engram-memory/dreaming-triggers.ts",
     ]);
-    const forbidden = [
-      "@sentropic/",
-      "@ai-sdk/",
-      '"ai"',
-      "'ai'",
-      "mistral-ocr",
-      "src/llm-execution",
-      "process.env",
-      "_API_KEY",
-      "Date.now",
-      "Math.random",
-    ];
-    const hits: string[] = [];
+    const memberHits: string[] = [];
     for (const file of dreamingFiles) {
-      for (const token of forbidden) {
-        if (file.content.includes(token)) {
-          hits.push(`${file.path} contains ${token}`);
+      const source = ts.createSourceFile(file.path, file.content, ts.ScriptTarget.ESNext, true);
+      const visit = (node: import("typescript").Node): void => {
+        if (ts.isIdentifier(node) && node.text === "process") {
+          memberHits.push(`${file.path} reads process identifier`);
         }
-      }
+        if (ts.isPropertyAccessExpression(node)) {
+          const owner = node.expression.getText(source);
+          const name = node.name.getText(source);
+          if (owner === "process" && name === "env") memberHits.push(`${file.path} reads process.env`);
+          if (owner.includes("process") && name === "env") memberHits.push(`${file.path} reads process chain`);
+          if (owner === "globalThis" && name === "process") memberHits.push(`${file.path} reads globalThis`);
+          if (owner === "Date" && name === "now") memberHits.push(`${file.path} reads Date.now`);
+          if (owner === "Math" && name === "random") memberHits.push(`${file.path} reads Math.random`);
+        } else if (ts.isElementAccessExpression(node)) {
+          const owner = node.expression.getText(source);
+          const arg = node.argumentExpression?.getText(source) ?? "";
+          if (owner === "process" && (arg === '"env"' || arg === "'env'")) {
+            memberHits.push(`${file.path} reads process["env"]`);
+          }
+          if (owner.includes("process")) memberHits.push(`${file.path} reads process element`);
+          if (owner === "globalThis" && arg.includes("process")) memberHits.push(`${file.path} reads globalThis`);
+          if (owner === "Date" && (arg === '"now"' || arg === "'now'")) {
+            memberHits.push(`${file.path} reads Date["now"]`);
+          }
+          if (owner === "Math" && (arg === '"random"' || arg === "'random'")) {
+            memberHits.push(`${file.path} reads Math["random"]`);
+          }
+        } else if (ts.isStringLiteralLike(node)) {
+          const text = node.text;
+          if (text.includes("_API_KEY")) memberHits.push(`${file.path} reads _API_KEY`);
+          if (text.includes("mistral-ocr")) memberHits.push(`${file.path} imports mistral-ocr`);
+          if (text.includes("src/llm-execution")) memberHits.push(`${file.path} reaches src/llm-execution`);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
     }
-    expect(hits).toEqual([]);
+    expect(memberHits).toEqual([]);
     expect(checkImportClosure(dreamingFiles, "source")).toEqual([]);
   });
 });
