@@ -474,10 +474,15 @@ interface ExpandedScreenedItem {
 
 async function applyExternalDeliveryScreening(
   receipt: RawSessionEventReceipt,
+  envelopeSessionPseudoId: string,
   binding: AdmittedSessionBinding,
   screening: AdmittedExternalScreeningConfig,
-  baselineTextRefs: ReadonlySet<string>,
-  policyViewMaxTokens?: number,
+  provenance: ProvenanceContextV1,
+  packing: {
+    readonly viewMaxTokens?: number;
+    readonly maxTokensOverride?: number;
+    readonly countTokens?: (text: string) => number;
+  },
 ): Promise<RawSessionEventReceipt> {
   const delivery = receipt.contextDelivery;
   if (delivery === undefined || delivery.items.length === 0) return receipt;
@@ -491,7 +496,13 @@ async function applyExternalDeliveryScreening(
   const updatedItems: SessionContextItemRefV1[] = [...delivery.items];
   const readySlices: SessionContextSliceV1[] = [];
   const sliceLines = new Map<SessionContextSliceV1, string[]>();
+  const rawTexts = new Map<string, string>();
   const expanded: ExpandedScreenedItem[] = [];
+  const effectiveMaxTokens = resolveViewMaxTokens(packing.viewMaxTokens, packing.maxTokensOverride);
+  const ceilingBytes = effectiveMaxTokens * DEFAULT_BYTES_PER_TOKEN;
+  const countTokens = packing.countTokens;
+  const tokensForText = (text: string): number =>
+    countTokens === undefined ? Math.ceil(Buffer.byteLength(text, "utf8") / 3) : countTokens(text);
   for (const slice of SESSION_CONTEXT_SLICE_ORDER) {
     const indices = bySlice.get(slice);
     if (indices === undefined || indices.length === 0) continue;
@@ -502,19 +513,63 @@ async function applyExternalDeliveryScreening(
     for (let local = 0; local < sliceItems.length; local += 1) {
       const item = sliceItems[local]!;
       const globalIndex = indices[local]!;
-      if (item.change === "withdrawn" || item.disclosure === "reference") {
+      if (item.change === "withdrawn") {
         lines.push(formatDeliveryLine(item, ""));
+        continue;
+      }
+      if (item.disclosure === "reference") {
+        lines.push(formatDeliveryLine(item, ""));
+        rawTexts.set(item.ref, "");
+        continue;
+      }
+      const decCount = parsePointerCount(item.ref, "pointer:decisions:");
+      const omCount = parsePointerCount(item.ref, "pointer:omitted:");
+      if (decCount > 0 || omCount > 0) {
+        if (extracted === undefined) {
+          const downgraded: SessionContextItemRefV1 = { ...item, disclosure: "reference" };
+          updatedItems[globalIndex] = downgraded;
+          lines.push(formatDeliveryLine(downgraded, ""));
+          continue;
+        }
+        const pointerText = extracted[local]!;
+        lines.push(formatDeliveryLine(item, pointerText));
+        rawTexts.set(item.ref, pointerText);
+        continue;
+      }
+      if (item.ref.startsWith("pointer:")) {
+        const downgraded: SessionContextItemRefV1 = { ...item, disclosure: "reference" };
+        updatedItems[globalIndex] = downgraded;
+        lines.push(formatDeliveryLine(downgraded, ""));
+        rawTexts.set(item.ref, "");
         continue;
       }
       if (extracted === undefined) {
         const downgraded: SessionContextItemRefV1 = { ...item, disclosure: "reference" };
         updatedItems[globalIndex] = downgraded;
         lines.push(formatDeliveryLine(downgraded, ""));
+        rawTexts.set(item.ref, "");
         continue;
       }
       const origText = extracted[local]!;
-      if (baselineTextRefs.has(item.ref)) {
+      const sourceSession = await resolveSourceSessionPseudoId(provenance, item);
+      const decided = decideSessionDisclosure({
+        transport: "journal_ingest",
+        currentSessionPseudoId: envelopeSessionPseudoId,
+        ...(sourceSession === undefined ? {} : { sourceSessionPseudoId: sourceSession }),
+        authoredBy: item.authoredBy ?? "code",
+        readerKind: "main_model",
+        binding: binding as never,
+      });
+      if (!decided.ok) {
+        const downgraded: SessionContextItemRefV1 = { ...item, disclosure: "reference" };
+        updatedItems[globalIndex] = downgraded;
+        lines.push(formatDeliveryLine(downgraded, ""));
+        rawTexts.set(item.ref, "");
+        continue;
+      }
+      if (!decided.value.requiresExternalScreening) {
         lines.push(formatDeliveryLine(item, origText));
+        rawTexts.set(item.ref, origText);
         continue;
       }
       const outcome = await screenAdmittedItemForExternalReader({
@@ -530,44 +585,48 @@ async function applyExternalDeliveryScreening(
         const origLineBytes = Buffer.byteLength(formatDeliveryLine(item, origText), "utf8");
         const newLineBytes = Buffer.byteLength(newLine, "utf8");
         lines.push(newLine);
+        rawTexts.set(item.ref, outcome.text);
         if (newLineBytes > origLineBytes) {
-          expanded.push({ slice, local, globalIndex, item, newLineBytes });
+          expanded.push({
+            slice,
+            local,
+            globalIndex,
+            item,
+            newLineBytes,
+            newLineTokens: tokensForText(newLine),
+          });
         }
       } else {
         const downgraded: SessionContextItemRefV1 = { ...item, disclosure: "reference" };
         updatedItems[globalIndex] = downgraded;
         lines.push(formatDeliveryLine(downgraded, ""));
+        rawTexts.set(item.ref, "");
       }
     }
     sliceLines.set(slice, lines);
   }
-  const effectiveMaxTokens = resolveViewMaxTokens(policyViewMaxTokens);
-  const ceilingBytes = effectiveMaxTokens * DEFAULT_BYTES_PER_TOKEN;
-  const saturated =
-    delivery.overflow === "pinned_request_over_ceiling" ||
-    delivery.items.some(
-      (item) =>
-        item.ref.startsWith("pointer:decisions:") || item.ref.startsWith("pointer:omitted:"),
-    );
-  const maxDeliveryBytes =
-    delivery.overflow === "pinned_request_over_ceiling"
-      ? delivery.byteLength
-      : saturated
-        ? Math.min(ceilingBytes, delivery.byteLength)
-        : ceilingBytes;
   const payloadOf = (slice: SessionContextSliceV1): string => sliceLines.get(slice)!.join("\n");
   const totalBytes = (): number =>
     readySlices.reduce((sum, slice) => sum + Buffer.byteLength(payloadOf(slice), "utf8"), 0);
+  const totalTokens = (): number =>
+    readySlices.reduce((sum, slice) => sum + tokensForText(payloadOf(slice)), 0);
   let byteLength = totalBytes();
-  if (byteLength > maxDeliveryBytes && expanded.length > 0) {
+  const overCeiling = (): boolean =>
+    countTokens === undefined ? byteLength > ceilingBytes : totalTokens() > effectiveMaxTokens;
+  if (overCeiling() && expanded.length > 0) {
     expanded.sort((a, b) => b.globalIndex - a.globalIndex);
     for (const candidate of expanded) {
-      if (byteLength <= maxDeliveryBytes) break;
+      if (!overCeiling()) break;
       const downgraded: SessionContextItemRefV1 = { ...candidate.item, disclosure: "reference" };
       const refLine = formatDeliveryLine(downgraded, "");
-      if (Buffer.byteLength(refLine, "utf8") < candidate.newLineBytes) {
+      const saves =
+        countTokens === undefined
+          ? Buffer.byteLength(refLine, "utf8") < candidate.newLineBytes
+          : tokensForText(refLine) < (candidate.newLineTokens ?? tokensForText(refLine));
+      if (saves) {
         updatedItems[candidate.globalIndex] = downgraded;
         sliceLines.get(candidate.slice)![candidate.local] = refLine;
+        rawTexts.set(candidate.item.ref, "");
         byteLength = totalBytes();
       }
     }
@@ -649,6 +708,10 @@ async function executeNoteSessionEvent(
       policyViewMaxTokens = out.viewMaxTokens;
     } else {
       recorded = await config.ingest.recordSessionEvent(envelope);
+      if (recorded.ok) {
+        const budgeted = getIngestReceiptBudget(recorded.value);
+        if (budgeted !== undefined) policyViewMaxTokens = budgeted.viewMaxTokens;
+      }
       if (recorded.ok && envelope.contextRequest !== undefined && plan.reader !== undefined && engine) {
         const rendered = await engine.recomputeDelivery({
           scope: { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId },
@@ -677,17 +740,30 @@ async function executeNoteSessionEvent(
       config.externalScreening !== undefined &&
       recorded.value.contextDelivery !== undefined
     ) {
-      const baselineTextRefs = await resolveBaselineTextRefs(
-        engine,
-        { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId },
-        recorded.value.eventRecordId,
-      );
+      const delivery = recorded.value.contextDelivery;
+      const provenance: ProvenanceContextV1 = {
+        scope: { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId },
+        watermark: {
+          queryId: delivery.watermark.queryId,
+          queryVersion: delivery.watermark.queryVersion,
+          cursor: delivery.watermark.cursor,
+        },
+        ...(engine === undefined ? {} : { getQuery: engine.getQuery.bind(engine) }),
+        ...(handle?.store === undefined ? {} : { store: handle.store }),
+      };
       const screened = await applyExternalDeliveryScreening(
         recorded.value,
+        envelope.sessionPseudoId,
         host.binding,
         config.externalScreening,
-        baselineTextRefs,
-        policyViewMaxTokens,
+        provenance,
+        {
+          ...(policyViewMaxTokens === undefined ? {} : { viewMaxTokens: policyViewMaxTokens }),
+          ...(handle?.maxTokensOverride === undefined
+            ? {}
+            : { maxTokensOverride: handle.maxTokensOverride }),
+          ...(handle?.countTokens === undefined ? {} : { countTokens: handle.countTokens }),
+        },
       );
       return { recorded: { ok: true, value: screened } };
     }
