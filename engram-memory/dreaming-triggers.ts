@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   assertClosedKeys,
   enterDreaming,
@@ -105,8 +106,8 @@ function parseRemoteTrigger(value: PlainDreamingValue, path: string): string {
 }
 
 function parseIdempotencyKey(value: PlainDreamingValue, path: string): IdempotencyKey {
-  if (typeof value !== "string" || !value.startsWith("idem:dream")) {
-    refuseDreaming("DREAMING_INVALID_SCHEMA", path, `${path} must be an idempotency key`);
+  if (typeof value !== "string" || !/^idem:dream:v1:[0-9a-f]{64}$/.test(value)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path, `${path} must be idem:dream:v1:<64 hex>`);
   }
   return value as IdempotencyKey;
 }
@@ -231,6 +232,22 @@ export function computeDreamingRefusalExtinctionDigestV1(
   });
 }
 
+function specJitterRawBytes(
+  tenantId: string,
+  scopeKey: string,
+  trigger: string,
+  maxMs: number,
+): number {
+  const hash = createHash("sha256");
+  hash.update(tenantId, "utf8");
+  hash.update("\0", "utf8");
+  hash.update(scopeKey, "utf8");
+  hash.update("\0", "utf8");
+  hash.update(trigger, "utf8");
+  const hex = hash.digest("hex");
+  return Number(BigInt(`0x${hex.slice(0, 8)}`) % BigInt(maxMs));
+}
+
 export function computeDreamingScheduleJitterMsV1(
   input: unknown,
 ): DreamingResultV1<{ readonly jitter_ms: number }> {
@@ -241,8 +258,7 @@ export function computeDreamingScheduleJitterMsV1(
     const scope_key = parseNonBlankId(rec.workspace_scope_key!, "jitter.workspace_scope_key");
     const trigger = parseRemoteTrigger(rec.trigger!, "jitter.trigger");
     const maxMs = parseIntInRange(rec.max_schedule_jitter_ms!, "jitter.max_schedule_jitter_ms", 1, 86_400_000);
-    const hex = sha256JcsHex(`${tenant_id}\0${scope_key}\0${trigger}`);
-    const jitter_ms = Number(BigInt(`0x${hex.slice(0, 12)}`) % BigInt(maxMs));
+    const jitter_ms = specJitterRawBytes(tenant_id, scope_key, trigger, maxMs);
     return Object.freeze({ jitter_ms });
   });
 }
@@ -301,6 +317,7 @@ function checkCommitTargets(rec: ReadDreamingRecord): void {
       refuseDreaming("DREAMING_INVALID_SCHEMA", `commit.targets[${i}]`, "must be a record");
     }
     assertClosedKeys(item, `commit.targets[${i}]`, COMMIT_TARGET_KEYS, COMMIT_TARGET_REQUIRED);
+    parseNonBlankId(item.record_id!, `commit.targets[${i}].record_id`);
     const op = parseCommitOperation(item.operation!, `commit.targets[${i}].operation`);
     const controlled = item.track_controlled!;
     if (typeof controlled !== "boolean") {
@@ -342,6 +359,13 @@ function checkCommitCandidates(rec: ReadDreamingRecord): import(
     assertClosedKeys(cand, `commit.candidates[${i}]`, COMMIT_CAND_KEYS, COMMIT_CAND_REQUIRED);
     const cid = parseNonBlankId(cand.candidate_id!, `commit.candidates[${i}].candidate_id`);
     const rawCits = cand.citations!;
+    if (Array.isArray(rawCits) && rawCits.length === 0) {
+      refuseDreaming(
+        "DREAMING_INVALID_SCHEMA",
+        `commit.candidates[${i}].citations`,
+        "citations must be non-empty",
+      );
+    }
     if (!Array.isArray(rawCits)) {
       refuseDreaming(
         "DREAMING_INVALID_SCHEMA",
@@ -430,6 +454,13 @@ export function evaluateDreamingCommitPreconditionV1(
     }
     const hasAcqSched = Object.hasOwn(rec, "acquired_scheduler_fencing_epoch");
     const hasLiveSched = Object.hasOwn(rec, "live_scheduler_fencing_epoch");
+    if (plane === "external-host" && (!hasAcqSched || !hasLiveSched)) {
+      refuseDreaming(
+        "DREAMING_INVALID_SCHEMA",
+        "commit.live_scheduler_fencing_epoch",
+        "external-host requires both scheduler fencing epochs",
+      );
+    }
     if (hasAcqSched !== hasLiveSched) {
       refuseDreaming(
         "DREAMING_INVALID_SCHEMA",
@@ -457,7 +488,6 @@ export function evaluateDreamingCommitPreconditionV1(
           "scheduler fence moved",
         );
       }
-      void plane;
     }
     checkCommitTargets(rec);
     return checkCommitCandidates(rec);
@@ -558,6 +588,7 @@ function parseActivity(
 function parseWatermarkRow(
   value: PlainDreamingValue,
   path: string,
+  expectedTrigger: string,
 ): {
   readonly det: string;
   readonly syn: string;
@@ -576,7 +607,14 @@ function parseWatermarkRow(
   ]);
   const required = ["trigger", "deterministic_through_cursor", "model_synthesis_through_cursor"];
   assertClosedKeys(value, path, allowed, required);
-  parseNonBlankId(value.trigger!, `${path}.trigger`);
+  const statedTrigger = parseNonBlankId(value.trigger!, `${path}.trigger`);
+  if (statedTrigger !== expectedTrigger) {
+    refuseDreaming(
+      "DREAMING_INVALID_SCHEMA",
+      `${path}.trigger`,
+      `${path}.trigger must be ${expectedTrigger}`,
+    );
+  }
   const det = parseCursorBigInt(
     value.deterministic_through_cursor!,
     `${path}.deterministic_through_cursor`,
@@ -716,18 +754,37 @@ function addDaysYmd(ymd: string, delta: number): string {
   return `${yy}-${mm}-${dd}`;
 }
 
-function listMissedLocalDays(lastWin: string | undefined, currentWin: string): string[] {
-  const cur = currentWin.replace("local-day:", "");
+function stripRevision(win: string): string {
+  const idx = win.lastIndexOf(":rev");
+  if (idx === -1) return win;
+  const tail = win.slice(idx + 4);
+  if (/^\d+$/.test(tail)) return win.slice(0, idx);
+  return win;
+}
+
+function listMissedLocalDays(
+  lastWin: string | undefined,
+  currentWin: string,
+  maxWindows: number,
+): string[] {
+  const cur = stripRevision(currentWin).replace("local-day:", "");
   if (lastWin === undefined) return [currentWin];
-  const last = lastWin.replace("local-day:", "");
+  const last = stripRevision(lastWin).replace("local-day:", "");
   if (last >= cur) return [];
   const out: string[] = [];
   let day = addDaysYmd(last, 1);
   let guard = 0;
-  while (day <= cur && guard < 400) {
+  while (day <= cur && guard < maxWindows) {
     out.push(`local-day:${day}`);
     day = addDaysYmd(day, 1);
     guard += 1;
+  }
+  if (day <= cur) {
+    refuseDreaming(
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.watermarks.nightly.last_completed_window_id",
+      "nightly missed span exceeds max_coalesced_windows",
+    );
   }
   return out;
 }
@@ -835,7 +892,11 @@ function evaluateLocalNightly(opts: {
     opts.policy.local_iana_timezone,
     opts.policy.local_nightly_hour,
   );
-  const nightlyMissed = listMissedLocalDays(opts.nightlyWm?.win, nightlyCurrent);
+  const nightlyMissed = listMissedLocalDays(
+    opts.nightlyWm?.win,
+    nightlyCurrent,
+    opts.policy.max_coalesced_windows,
+  );
   const nightlyMin = opts.nightlyWm === undefined
     ? "0"
     : (BigInt(opts.nightlyWm.det) < BigInt(opts.nightlyWm.syn)
@@ -940,19 +1001,27 @@ function evaluateLocalMidday(opts: {
   readonly superseded: import("./dreaming-contracts.js").DreamingSupersededWindowV1[];
 }): void {
   const middayCurrent = currentMiddayWindow(opts.clockMs, opts.policy.local_iana_timezone);
+  const maxWindows = opts.policy.max_coalesced_windows;
   const middayMissed = (() => {
     const last = opts.middayWm?.win;
     if (last === undefined) return opts.nightlyMissed.length > 0 ? [middayCurrent] : [];
-    const lastDate = last.replace("local-midday:", "");
-    const curDate = middayCurrent.replace("local-midday:", "");
+    const lastDate = stripRevision(last).replace("local-midday:", "");
+    const curDate = stripRevision(middayCurrent).replace("local-midday:", "");
     if (lastDate >= curDate) return [];
     const out: string[] = [];
     let day = addDaysYmd(lastDate, 1);
     let guard = 0;
-    while (day <= curDate && guard < 400) {
+    while (day <= curDate && guard < maxWindows) {
       out.push(`local-midday:${day}`);
       day = addDaysYmd(day, 1);
       guard += 1;
+    }
+    if (day <= curDate) {
+      refuseDreaming(
+        "DREAMING_INVALID_SCHEMA",
+        "trigger.watermarks.midday.last_completed_window_id",
+        "mid-day missed span exceeds max_coalesced_windows",
+      );
     }
     return out;
   })();
@@ -972,16 +1041,23 @@ function evaluateLocalMidday(opts: {
     undefined,
   );
   const burst = latestPassMs !== undefined &&
-    opts.clockMs - latestPassMs >= 14_400_000 &&
-    opts.activity.closedToday >= 3;
-  const hit = opts.activity.turns >= 24 || opts.activity.bytes >= 65536 || opts.activity.closed >= 1;
+    opts.clockMs - latestPassMs >= opts.policy.midday_burst_min_elapsed_ms &&
+    opts.activity.closedToday >= opts.policy.midday_burst_min_closed_sessions_today;
+  const hit = opts.activity.turns >= opts.policy.midday_min_noted_turns_delta ||
+    opts.activity.bytes >= opts.policy.midday_min_noted_text_bytes_delta ||
+    opts.activity.closed >= opts.policy.midday_min_closed_sessions_delta;
   const midMin = opts.middayWm === undefined
     ? "0"
     : (BigInt(opts.middayWm.det) < BigInt(opts.middayWm.syn)
       ? opts.middayWm.det
       : opts.middayWm.syn);
   const done = opts.middayWm?.win === middayCurrent;
-  if (done || !hit || (!inWindow && !burst)) return;
+  // S3:269-270: time+activity hit and inter-session burst are independent
+  // alternatives. Absent last_pass_at never bursts: the elapsed-since-pass
+  // predicate is undecidable without a stored pass.
+  if (done) return;
+  const fire = (inWindow && hit) || burst;
+  if (!fire) return;
   if (BigInt(opts.activity.current) === BigInt(midMin) && middayMissed.length > 0) {
     opts.emptyReceipts.push(
       makeEmptyReceipt("embedded-local", "mid-day", middayCurrent, middayMissed, opts.activity.current, opts.clockIso),
@@ -1039,7 +1115,13 @@ function evaluateLocalSaturation(opts: {
 }): void {
   if (!Object.hasOwn(opts.rec, "context_saturation_event")) return;
   const satRaw = opts.rec.context_saturation_event!;
-  if (satRaw === null || typeof satRaw === "undefined") return;
+  if (satRaw === null || typeof satRaw === "undefined" || satRaw === "unknown") {
+    refuseDreaming(
+      "DREAMING_INVALID_SCHEMA",
+      "trigger.context_saturation_event",
+      "saturation event must be a record when present",
+    );
+  }
   const sat = parseSaturationEvent(satRaw, "trigger.context_saturation_event");
   const lastOrd = sat.lastOrd ?? -1;
   const hysteresis = sat.turns >= opts.policy.saturation_min_turn_delta ||
@@ -1058,14 +1140,8 @@ function evaluateLocalSaturation(opts: {
     });
     return;
   }
-  if (opts.quiescence < opts.needQuiescence) {
-    opts.deferred.push({
-      trigger: "context-saturation",
-      reason: "quiescence_not_met",
-      remaining_quiescence_ms: opts.needQuiescence - opts.quiescence,
-    });
-    return;
-  }
+  void opts.quiescence;
+  void opts.needQuiescence;
   const from = sat.cursor;
   const through = opts.activity.current;
   if (BigInt(from) > BigInt(through)) {
@@ -1150,10 +1226,17 @@ function evaluateLocal(
       }
     }
     if (Object.hasOwn(wmRaw, "nightly")) {
-      nightlyWm = parseWatermarkRow(wmRaw.nightly!, "trigger.watermarks.nightly");
+      nightlyWm = parseWatermarkRow(wmRaw.nightly!, "trigger.watermarks.nightly", "nightly");
     }
     if (Object.hasOwn(wmRaw, "midday")) {
-      middayWm = parseWatermarkRow(wmRaw.midday!, "trigger.watermarks.midday");
+      middayWm = parseWatermarkRow(wmRaw.midday!, "trigger.watermarks.midday", "mid-day");
+    }
+    if (Object.hasOwn(wmRaw, "context_saturation")) {
+      parseWatermarkRow(
+        wmRaw.context_saturation!,
+        "trigger.watermarks.context_saturation",
+        "context-saturation",
+      );
     }
   }
   for (const wm of [nightlyWm, middayWm]) {
@@ -1236,7 +1319,11 @@ function parseRemoteTriggers(value: PlainDreamingValue, path: string): string[] 
   }
   const out: string[] = [];
   for (let i = 0; i < (value as readonly unknown[]).length; i += 1) {
-    out.push(parseRemoteTrigger((value as readonly PlainDreamingValue[])[i]!, `${path}[${i}]`));
+    const kind = parseRemoteTrigger((value as readonly PlainDreamingValue[])[i]!, `${path}[${i}]`);
+    if (out.includes(kind)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}[${i}]`, `${path} must not repeat ${kind}`);
+    }
+    out.push(kind);
   }
   return out;
 }
