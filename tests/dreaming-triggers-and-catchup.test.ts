@@ -184,4 +184,106 @@ describe("dreaming triggers and catch-up", () => {
       "trigger.sync_barrier",
     );
   });
+
+  it(
+    "mid-day fires on 24 noted turns, on 65,536 bytes of noted turn text, " +
+      "or on one closed session since the cursor",
+    () => {
+    const basePolicy = makePolicy({
+      local_iana_timezone: "UTC",
+      local_nightly_hour: 2,
+      local_midday_window_hours: [12, 14],
+      min_quiescence_before_scheduled_ms: 60000,
+    });
+    const baseActivity = {
+      current_journal_cursor: "200",
+      closed_sessions_today: 0,
+      last_interactive_activity_at: "2026-11-14T12:00:00.000Z",
+    };
+    const watermarks = {
+      nightly: {
+        trigger: "nightly",
+        deterministic_through_cursor: "200",
+        model_synthesis_through_cursor: "200",
+        last_completed_window_id: "local-day:2026-11-14",
+      },
+      midday: {
+        trigger: "mid-day",
+        deterministic_through_cursor: "190",
+        model_synthesis_through_cursor: "190",
+      },
+    };
+    const byTurns = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy: basePolicy,
+      local_activity: {
+        ...baseActivity,
+        noted_turns_since_cursor: 24,
+        noted_turn_text_bytes_since_cursor: 0,
+        closed_sessions_since_cursor: 0,
+      },
+      watermarks,
+    });
+    const r1 = evaluateDreamingTriggersV1(byTurns, clockAt("2026-11-14T13:00:00.000Z"));
+    expect(r1.ok).toBe(true);
+    if (r1.ok === true) {
+      expect(r1.value.scheduled_passes.map((p) => p.trigger)).toEqual(["mid-day"]);
+    }
+    const byBytes = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy: basePolicy,
+      local_activity: {
+        ...baseActivity,
+        noted_turns_since_cursor: 0,
+        noted_turn_text_bytes_since_cursor: 65536,
+        closed_sessions_since_cursor: 0,
+      },
+      watermarks,
+    });
+    const r2 = evaluateDreamingTriggersV1(byBytes, clockAt("2026-11-14T13:00:00.000Z"));
+    expect(r2.ok).toBe(true);
+    if (r2.ok === true) {
+      expect(r2.value.scheduled_passes.map((p) => p.trigger)).toEqual(["mid-day"]);
+    }
+    const byClosed = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy: basePolicy,
+      local_activity: {
+        ...baseActivity,
+        noted_turns_since_cursor: 0,
+        noted_turn_text_bytes_since_cursor: 0,
+        closed_sessions_since_cursor: 1,
+      },
+      watermarks,
+    });
+    const r3 = evaluateDreamingTriggersV1(byClosed, clockAt("2026-11-14T13:00:00.000Z"));
+    expect(r3.ok).toBe(true);
+    if (r3.ok === true) {
+      expect(r3.value.scheduled_passes.map((p) => p.trigger)).toEqual(["mid-day"]);
+    }
+    const below = freeze({
+      plane: "embedded-local",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      policy: basePolicy,
+      local_activity: {
+        ...baseActivity,
+        noted_turns_since_cursor: 23,
+        noted_turn_text_bytes_since_cursor: 65535,
+        closed_sessions_since_cursor: 0,
+      },
+      watermarks,
+    });
+    const r4 = evaluateDreamingTriggersV1(below, clockAt("2026-11-14T13:00:00.000Z"));
+    expect(r4.ok).toBe(true);
+    if (r4.ok === true) {
+      expect(r4.value.scheduled_passes).toEqual([]);
+    }
+  });
 });
