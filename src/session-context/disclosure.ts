@@ -919,3 +919,95 @@ async function screenWithArmorCallback(
     piiArmorStamp: egress.value.stamp,
   });
 }
+
+async function screenAdmittedExternalText(
+  request: AdmittedExternalTextScreenRequest,
+): Promise<SessionExternalTextScreenOutcomeV1> {
+  if (request.reader.readerClass !== "external_authorized" || request.screening === undefined) {
+    return withheld("screening_unavailable", []);
+  }
+  const screening = request.screening;
+  const d7Pre = screenForDenyListV1(
+    screening.denyList,
+    request.text,
+    screening.termSalt === undefined ? undefined : { termSalt: screening.termSalt },
+  );
+  if (!d7Pre.ok) return withheld("screening_unavailable", []);
+  if (!d7Pre.value.allowed) return withheld("withheld_d7", d7Pre.value.matchedRules);
+  if (screening.armorText !== undefined && screening.expectedPolicy !== undefined) {
+    return screenWithArmorCallback(request, screening, screening.expectedPolicy, screening.armorText);
+  }
+  if (screening.expectedPolicy !== undefined) {
+    return withheld("withheld_pii_armor", ["pii-armor:stamp-required"]);
+  }
+  if (Buffer.byteLength(request.text, "utf8") > screening.maxExtractBytes) {
+    return withheld("extract_over_limit", ["pii-armor:max-extract-bytes"]);
+  }
+  const pii = screenForDenyListV1(BUILTIN_D8_PII_LIST, request.text);
+  if (!pii.ok) return withheld("screening_unavailable", []);
+  if (!pii.value.allowed) return withheld("withheld_pii_armor", pii.value.matchedRules);
+  return Object.freeze({ disclosure: "text" as const, text: request.text });
+}
+
+export async function screenAdmittedItemForExternalReader(input: {
+  readonly ref: string;
+  readonly text: string;
+  readonly digest: Sha256Digest;
+  readonly slice: SessionContextSliceV1;
+  readonly binding: AdmittedSessionBinding;
+  readonly screening?: AdmittedExternalScreeningConfig;
+}): Promise<SessionExternalTextScreenOutcomeV1> {
+  const req = Object.freeze({
+    ref: input.ref,
+    text: input.text,
+    digest: input.digest,
+    slice: input.slice,
+    binding: input.binding,
+    reader: classifyAdmittedReader(input.binding),
+    ...(input.screening === undefined ? {} : { screening: input.screening }),
+  }) as AdmittedExternalTextScreenRequest;
+  return screenAdmittedExternalText(req);
+}
+
+/** Screens text for an authorized external reader through D7 deny-list and D8 PII armor (SJ-2c t3). */
+export async function screenDisclosedTextForExternalReader(
+  input: SessionExternalTextScreenInputV1,
+): Promise<Result<SessionExternalTextScreenOutcomeV1>> {
+  const admitted = enterDisclosure(() => admitExternalTextScreenRequest(input));
+  if (!admitted.ok) return admitted;
+  try {
+    return { ok: true, value: await screenAdmittedExternalText(admitted.value) };
+  } catch {
+    return { ok: true, value: withheld("screening_unavailable", []) };
+  }
+}
+
+function screeningBrandsAreRequired(
+  rawInput: SessionExternalTextScreenInputV1,
+  rawScreening: SessionExternalScreeningConfigV1,
+  rawBinding: SessionContextBindingV1,
+  admittedBinding: AdmittedSessionBinding,
+): void {
+  const digest =
+    "sha256:0000000000000000000000000000000000000000000000000000000000000000" as Sha256Digest;
+  // @ts-expect-error raw SessionExternalTextScreenInputV1 must cross admitExternalTextScreenRequest
+  void screenAdmittedExternalText(rawInput);
+  void screenAdmittedItemForExternalReader({
+    ref: "r",
+    text: "t",
+    digest,
+    slice: "memory",
+    binding: admittedBinding,
+    // @ts-expect-error raw SessionExternalScreeningConfigV1 must cross admitExternalScreeningConfig
+    screening: rawScreening,
+  });
+  void screenAdmittedItemForExternalReader({
+    ref: "r",
+    text: "t",
+    digest,
+    slice: "memory",
+    // @ts-expect-error raw SessionContextBindingV1 must cross admitSessionBinding
+    binding: rawBinding,
+  });
+}
+void screeningBrandsAreRequired;
