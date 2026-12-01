@@ -2445,6 +2445,69 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       captureError("INVALID_DIGEST", "confidentiality deny-list digest does not bind its rules"),
     );
 
+    // 4-form positive controls for optional journalOptions fields.
+    const undefOptPort = createEngramSessionJournalPort({
+      ingest: h.front,
+      contextEngine: undefined,
+      externalScreening: undefined,
+    });
+    expect(undefOptPort.ingest).toBe(h.front);
+
+    // Single-defect negative vectors on createEngramSessionJournalPort options.
+    const badJournalOpts: ReadonlyArray<readonly [string, unknown, string]> = [
+      [
+        "ingest version 2",
+        {
+          ingest: {
+            version: 2,
+            recordSessionEvent: h.front.recordSessionEvent,
+            recordExtraction: h.front.recordExtraction,
+          },
+        },
+        "journalOptions.ingest is invalid.",
+      ],
+      [
+        "ingest no recordExtraction",
+        { ingest: { version: 1, recordSessionEvent: h.front.recordSessionEvent } },
+        "journalOptions.ingest is invalid.",
+      ],
+      [
+        "ingest no recordSessionEvent",
+        { ingest: { version: 1, recordExtraction: h.front.recordExtraction } },
+        "journalOptions.ingest is invalid.",
+      ],
+      ["contextEngine empty", { ingest: h.front, contextEngine: {} }, "journalOptions.contextEngine is invalid."],
+      ["contextEngine null", { ingest: h.front, contextEngine: null }, "journalOptions.contextEngine is invalid."],
+      [
+        "contextEngine unknown",
+        { ingest: h.front, contextEngine: "unknown" },
+        "journalOptions.contextEngine is invalid.",
+      ],
+      [
+        "externalScreening null",
+        { ingest: h.front, externalScreening: null },
+        "journalOptions.externalScreening must be a plain object.",
+      ],
+      [
+        "externalScreening unknown",
+        { ingest: h.front, externalScreening: "unknown" },
+        "journalOptions.externalScreening must be a plain object.",
+      ],
+      [
+        "externalScreening max 0",
+        { ingest: h.front, externalScreening: { denyList, maxExtractBytes: 0 } },
+        "journalOptions.externalScreening.maxExtractBytes must be an integer between 1 and 65536.",
+      ],
+    ];
+    for (const [label, badOpts, message] of badJournalOpts) {
+      const refused = createEngramSessionJournalPort(badOpts as never);
+      const wantErr = captureError("INVALID_SCHEMA", message);
+      expect(await refused.noteSessionEvent(makeEnvelope({ sourceId: "t8b-jopt" }), {}), label)
+        .toStrictEqual({ recorded: wantErr });
+      expect(await refused.ingest.recordSessionEvent(makeEnvelope({ sourceId: "t8b-jopt-r" })), label)
+        .toStrictEqual(wantErr);
+      expect(await refused.ingest.recordExtraction({} as never), label).toStrictEqual(wantErr);
+    }
   });
 
   it(
