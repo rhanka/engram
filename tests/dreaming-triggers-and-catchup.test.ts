@@ -616,4 +616,93 @@ describe("dreaming triggers and catch-up", () => {
     const okRes = evaluateDreamingTriggersV1(withUnknown, clockAt("2026-11-14T09:00:00.000Z"));
     expect(okRes.ok).toBe(true);
   });
+
+  it("symmetric guards hold on both cursors and both fences", () => {
+    const detAhead = freeze({
+      ...(localInput() as Record<string, unknown>),
+      local_activity: {
+        current_journal_cursor: "100",
+        noted_turns_since_cursor: 0,
+        noted_turn_text_bytes_since_cursor: 0,
+        closed_sessions_since_cursor: 0,
+        closed_sessions_today: 0,
+        last_interactive_activity_at: "2026-11-14T08:00:00.000Z",
+      },
+      watermarks: {
+        nightly: {
+          trigger: "nightly",
+          deterministic_through_cursor: "120",
+          model_synthesis_through_cursor: "100",
+          last_completed_window_id: "local-day:2026-11-13",
+        },
+      },
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(detAhead, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_WATERMARK_AHEAD_OF_CLOCK",
+      "trigger.local_activity",
+    );
+    const synAhead = freeze({
+      ...(localInput() as Record<string, unknown>),
+      local_activity: {
+        current_journal_cursor: "100",
+        noted_turns_since_cursor: 0,
+        noted_turn_text_bytes_since_cursor: 0,
+        closed_sessions_since_cursor: 0,
+        closed_sessions_today: 0,
+        last_interactive_activity_at: "2026-11-14T08:00:00.000Z",
+      },
+      watermarks: {
+        nightly: {
+          trigger: "nightly",
+          deterministic_through_cursor: "100",
+          model_synthesis_through_cursor: "120",
+          last_completed_window_id: "local-day:2026-11-13",
+        },
+      },
+    });
+    expectRefusal(
+      evaluateDreamingTriggersV1(synAhead, clockAt("2026-11-14T09:00:00.000Z")) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "DREAMING_WATERMARK_AHEAD_OF_CLOCK",
+      "trigger.local_activity",
+    );
+    const storageFence = freeze({
+      plane: "embedded-local",
+      acquired_storage_fencing_epoch: 7,
+      live_storage_fencing_epoch: 8,
+      targets: [],
+      candidates: [],
+    });
+    expectRefusal(
+      evaluateDreamingCommitPreconditionV1(storageFence) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "FENCE_LOST",
+      "commit.live_storage_fencing_epoch",
+    );
+    const schedFence = freeze({
+      plane: "embedded-local",
+      acquired_storage_fencing_epoch: 7,
+      live_storage_fencing_epoch: 7,
+      acquired_scheduler_fencing_epoch: 3,
+      live_scheduler_fencing_epoch: 4,
+      targets: [],
+      candidates: [],
+    });
+    expectRefusal(
+      evaluateDreamingCommitPreconditionV1(schedFence) as {
+        readonly ok: boolean;
+        readonly refusal?: { readonly code: string; readonly path: string };
+      },
+      "FENCE_LOST",
+      "commit.live_scheduler_fencing_epoch",
+    );
+  });
 });
