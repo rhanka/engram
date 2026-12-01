@@ -373,12 +373,18 @@ export function evaluateShadowCalibrationGateV1(input: unknown,
   });
 }
 
+export const SHADOW_EMISSION_CANDIDATE_KINDS_V1 = ["shadow",
+  "non_shadow"] as const;
+export type ShadowEmissionCandidateKindV1 =
+  (typeof SHADOW_EMISSION_CANDIDATE_KINDS_V1)[number];
+
 export type AdmittedEmissionV1 = ShadowAdmitted<"emission", {
-  readonly allowed: boolean; readonly candidate_kind: string;
+  readonly allowed: boolean;
+  readonly candidate_kind: ShadowEmissionCandidateKindV1;
   readonly gate_state: ShadowGateStateV1;
 }>;
 
-const EMISSION_KEYS = new Set(["gate_state", "candidate_kind"]);
+const EMISSION_KEYS = new Set(["gate", "candidate_kind"]);
 const EMISSION_REQUIRED = [...EMISSION_KEYS];
 
 export function isShadowEmissionAllowedV1(input: unknown)
@@ -386,12 +392,44 @@ export function isShadowEmissionAllowedV1(input: unknown)
   return enterDreaming("emission", () => {
     const rec = readRootRecordOnce(input, "emission");
     assertClosedKeys(rec, "emission", EMISSION_KEYS, EMISSION_REQUIRED);
-    const state = rec.gate_state!;
+    const gateRaw = rec.gate!;
+    if (typeof gateRaw !== "object" || gateRaw === null ||
+      Array.isArray(gateRaw)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "emission.gate",
+        "emission gate must be an evaluated gate object");
+    }
+    const gate = gateRaw as unknown as Record<string, unknown>;
+    const tenant = gate["tenant_id"];
+    const workspace = gate["workspace_id"];
+    const lineage = gate["lineage"];
+    if (typeof tenant !== "string" || tenant.trim().length === 0 ||
+      typeof workspace !== "string" || workspace.trim().length === 0 ||
+      typeof lineage !== "string" || lineage.trim().length === 0) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "emission.gate",
+        "emission gate must carry its calibration partition");
+    }
+    const domain = gate["target_domain"];
+    if (typeof domain !== "string" ||
+      !(SHADOW_LESSON_TARGET_DOMAINS_V1 as readonly string[])
+        .includes(domain)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA",
+        "emission.gate.target_domain",
+        "emission gate target domain must be closed");
+    }
+    const gateDrafter = gate["drafter_model_family"];
+    if (typeof gateDrafter !== "string" ||
+      !(CANONICAL_MODEL_FAMILIES_V1 as readonly string[])
+        .includes(gateDrafter) || gateDrafter === "unknown") {
+      refuseDreaming("DREAMING_INVALID_SCHEMA",
+        "emission.gate.drafter_model_family",
+        "emission gate drafter family must be known");
+    }
+    const state = gate["gate_state"];
     if (state !== "shadow_below_threshold" &&
       state !== "threshold_met_eligible" &&
       state !== "shadow_circuit_broken") {
-      refuseDreaming("DREAMING_INVALID_SCHEMA", "emission.gate_state",
-        "must be a shadow gate state");
+      refuseDreaming("DREAMING_INVALID_SCHEMA",
+        "emission.gate.gate_state", "must be a shadow gate state");
     }
     const kind = rec.candidate_kind!;
     if (kind !== "shadow" && kind !== "non_shadow") {
@@ -400,12 +438,14 @@ export function isShadowEmissionAllowedV1(input: unknown)
     }
     if (kind === "shadow") {
       return Object.freeze({ allowed: true as const,
-        candidate_kind: kind as string, gate_state: state as ShadowGateStateV1,
+        candidate_kind: kind as ShadowEmissionCandidateKindV1,
+        gate_state: state as ShadowGateStateV1,
       }) as AdmittedEmissionV1;
     }
     const allowed = (state as string) === "threshold_met_eligible";
     return Object.freeze({ allowed: allowed as boolean,
-      candidate_kind: kind as string, gate_state: state as ShadowGateStateV1,
+      candidate_kind: kind as ShadowEmissionCandidateKindV1,
+      gate_state: state as ShadowGateStateV1,
     }) as AdmittedEmissionV1;
   });
 }
@@ -582,7 +622,8 @@ function shadowBrandsAreRequired(): void {
     lcb_0_95: 0.8617, evaluated_at: "2026-11-14T09:00:00.000Z" };
   // @ts-expect-error unbranded emission cannot be forged
   const e: AdmittedEmissionV1 = { allowed: true,
-    candidate_kind: "shadow", gate_state: "shadow_below_threshold" };
+    candidate_kind: "shadow" as ShadowEmissionCandidateKindV1,
+    gate_state: "shadow_below_threshold" };
   // @ts-expect-error unbranded blind input cannot be forged
   const b: AdmittedBlindInputV1 = { statement: "s",
     target_domain: "engram-permanent-lesson", citation_digests: [] };
