@@ -641,3 +641,133 @@ export function createGraphSyncBarrierReceiptV1(input: unknown): DreamingResultV
 export function verifyGraphSyncBarrierReceiptV1(rawBarrier: unknown): DreamingResultV1<AdmittedSyncBarrierV1> {
   return enterDreaming("barrier", () => verifyBarrierRecord(readRootRecordOnce(rawBarrier, "barrier"), "barrier"));
 }
+
+export interface DreamingWatermarkRowV1 {
+  readonly trigger: DreamingTriggerKindV1;
+  readonly last_completed_window_id?: string;
+  readonly deterministic_through_cursor: Cursor;
+  readonly model_synthesis_through_cursor: Cursor;
+  readonly last_pass_at?: Instant;
+}
+
+export interface DreamingLocalActivitySnapshotV1 {
+  readonly current_journal_cursor: Cursor;
+  readonly noted_turns_since_cursor: number;
+  readonly noted_turn_text_bytes_since_cursor: number;
+  readonly closed_sessions_since_cursor: number;
+  readonly closed_sessions_today: number;
+  readonly last_interactive_activity_at?: Instant;
+}
+
+export interface DreamingContextSaturationEventV1 {
+  readonly session_id: string;
+  readonly event_recorded: boolean;
+  readonly extraction_sweep_scheduled: boolean;
+  readonly observed_token_ratio: number;
+  readonly through_ordinal: number;
+  readonly event_cursor: Cursor;
+  readonly turns_since_last_saturation: number;
+  readonly bytes_since_last_saturation: number;
+  readonly last_saturation_ordinal?: number;
+}
+
+export interface DreamingLateSyncSliceV1 {
+  readonly base_window_id: string;
+  readonly previous_revision: number;
+  readonly prior_through_cursor: Cursor;
+  readonly new_through_cursor: Cursor;
+  readonly admitted_record_count: number;
+  readonly window_closed_at: Instant;
+}
+
+export interface DreamingLocalTriggerInputV1 {
+  readonly plane: "embedded-local";
+  readonly tenant_id: string;
+  readonly workspace_id: string;
+  readonly policy: DreamingPassSchedulePolicyV1;
+  readonly local_activity: DreamingLocalActivitySnapshotV1;
+  readonly watermarks?: {
+    readonly nightly?: DreamingWatermarkRowV1;
+    readonly midday?: DreamingWatermarkRowV1;
+    readonly context_saturation?: DreamingWatermarkRowV1;
+  };
+  readonly context_saturation_event?: DreamingContextSaturationEventV1;
+}
+
+export interface DreamingRemoteTriggerInputV1 {
+  readonly plane: "external-host";
+  readonly tenant_id: string;
+  readonly workspace_id?: string;
+  readonly policy: DreamingPassSchedulePolicyV1;
+  readonly remote_triggers: readonly RemoteDreamingTriggerKindV1[];
+  readonly sync_barrier?: GraphSyncBarrierReceiptV1;
+  readonly watermarks?: {
+    readonly weekly?: DreamingWatermarkRowV1;
+    readonly monthly?: DreamingWatermarkRowV1;
+    readonly cross_repository?: DreamingWatermarkRowV1;
+  };
+  readonly late_sync_slices?: readonly DreamingLateSyncSliceV1[];
+}
+
+export type DreamingTriggerEvaluationInputV1 =
+  | DreamingLocalTriggerInputV1
+  | DreamingRemoteTriggerInputV1;
+
+export interface DreamingScheduledPassV1 {
+  readonly plane: DreamingExecutionPlaneV1;
+  readonly trigger: DreamingPassExecutionTriggerKindV1;
+  readonly priority: "backfill" | "interactive";
+  readonly canonical_window_id: string;
+  readonly coalesced_window_ids: readonly string[];
+  readonly is_catchup: boolean;
+  readonly from_journal_cursor: Cursor;
+  readonly through_journal_cursor: Cursor;
+  readonly idempotency_key: AdmittedPassIdempotencyKeyV1;
+  readonly trigger_reason?: "midday_window_activity" | "inter_session_burst";
+  readonly schedule_offset_ms?: number;
+  readonly not_before_at?: Instant;
+  readonly barrier_digest?: Digest;
+  readonly coalesced_slice_count?: number;
+  readonly total_admitted_records?: number;
+}
+
+export interface DreamingEmptyWindowReceiptV1 {
+  readonly schema_version: 1;
+  readonly plane: DreamingExecutionPlaneV1;
+  readonly trigger: DreamingTriggerKindV1;
+  readonly canonical_window_id: string;
+  readonly coalesced_window_ids: readonly string[];
+  readonly through_cursor: Cursor;
+  readonly model_calls: 0;
+  readonly recorded_at: Instant;
+  readonly receipt_digest: Digest;
+}
+
+export interface DreamingDeferredTriggerV1 {
+  readonly trigger: DreamingPassExecutionTriggerKindV1;
+  readonly reason: string;
+  readonly remaining_quiescence_ms?: number;
+}
+
+export interface DreamingSupersededWindowV1 {
+  readonly trigger: "mid-day" | "context-saturation";
+  readonly window_id: string;
+  readonly reason: "superseded_by_nightly";
+}
+
+export interface DreamingAbsorbedWindowV1 {
+  readonly base_window_id: string;
+  readonly reason: "revision_cap_exceeded" | "cycle_window_cap_exceeded";
+  readonly previous_revision: number;
+  readonly coalesced_slice_count: number;
+}
+
+export interface DreamingTriggerEvaluationOutcomeV1 {
+  readonly evaluated_at: Instant;
+  readonly plane: DreamingExecutionPlaneV1;
+  readonly scheduled_passes: readonly DreamingScheduledPassV1[];
+  readonly empty_window_receipts: readonly DreamingEmptyWindowReceiptV1[];
+  readonly deferred_triggers: readonly DreamingDeferredTriggerV1[];
+  readonly superseded_windows: readonly DreamingSupersededWindowV1[];
+  readonly absorbed_windows: readonly DreamingAbsorbedWindowV1[];
+}
