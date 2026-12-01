@@ -305,4 +305,61 @@ describe("tests/memory-search-v2-schema.test.ts", () => {
     expect(nullMatchRes.ok).toBe(false);
     if (!nullMatchRes.ok) expect(nullMatchRes.code).toBe("INVALID_SCHEMA");
   });
+
+  it("t3: match validates with exactly one branch, amendment with exactly one", () => {
+    const textKeep = {
+      op: "keep",
+      by: "agent",
+      source_event_record_ids: ["ev_0001"],
+      based_on_version: 3,
+      match: { kind: "text", text: "retry policy and backoff" },
+    };
+    expect(validateSessionContextAmendmentWireV1(textKeep).ok).toBe(true);
+    const refKeep = { ...textKeep, match: { kind: "ref", ref: "memory:recall runbook" } };
+    expect(validateSessionContextAmendmentWireV1(refKeep).ok).toBe(true);
+    const withheldKeep = { ...textKeep, match: { kind: "withheld", text_digest: DIGEST } };
+    expect(validateSessionContextAmendmentWireV1(withheldKeep).ok).toBe(false);
+    const keepWithId = {
+      ...textKeep,
+      selector_id: "scs_172c8a1237828e7eeb5c77b8f83adcaf28478d669d1f24dca91b33d7f04228d0",
+    };
+    expect(validateSessionContextAmendmentWireV1(keepWithId).ok).toBe(false);
+    const { match: _dropped, ...keepWithoutMatch } = textKeep;
+    expect(validateSessionContextAmendmentWireV1(keepWithoutMatch).ok).toBe(false);
+    const dropWire = {
+      op: "drop",
+      by: "agent",
+      source_event_record_ids: ["ev_0007"],
+      based_on_version: 3,
+      selector_id: "scs_172c8a1237828e7eeb5c77b8f83adcaf28478d669d1f24dca91b33d7f04228d0",
+    };
+    expect(validateSessionContextAmendmentWireV1(dropWire).ok).toBe(true);
+    const dropWithMatch = { ...dropWire, match: { kind: "text", text: "x" } };
+    expect(validateSessionContextAmendmentWireV1(dropWithMatch).ok).toBe(false);
+    const { selector_id: _id, ...dropWithoutId } = dropWire;
+    expect(validateSessionContextAmendmentWireV1(dropWithoutId).ok).toBe(false);
+    expect(validateSessionContextAmendmentWireV1({ ...textKeep, op: "hold" }).ok).toBe(false);
+    expect(validateSessionContextAmendmentWireV1({ ...textKeep, match: {} }).ok).toBe(false);
+    const twoBranch = { ...textKeep, match: { kind: "text", text: "a", ref: "memory:x" } };
+    expect(validateSessionContextAmendmentWireV1(twoBranch).ok).toBe(false);
+    const kindMismatch = { ...textKeep, match: { kind: "ref", text: "a" } };
+    expect(validateSessionContextAmendmentWireV1(kindMismatch).ok).toBe(false);
+    expect(validateSessionContextAmendmentWireV1({ ...textKeep, by: "ghost" }).ok).toBe(false);
+    const shadowNoModel = { ...textKeep, by: "shadow", source_event_record_ids: ["ev_1"] };
+    expect(validateSessionContextAmendmentWireV1(shadowNoModel).ok).toBe(false);
+    const shadowEmptySources = {
+      ...textKeep,
+      by: "shadow",
+      author_model_ref: "m:1",
+      source_event_record_ids: [],
+    };
+    expect(validateSessionContextAmendmentWireV1(shadowEmptySources).ok).toBe(false);
+    const shadowOk = { ...shadowEmptySources, source_event_record_ids: ["ev_1"], based_on_version: 0 };
+    expect(validateSessionContextAmendmentWireV1(shadowOk).ok).toBe(true);
+    expect(validateSessionContextAmendmentWireV1({ ...textKeep, based_on_version: -1 }).ok).toBe(false);
+    const manySources = { ...textKeep, source_event_record_ids: Array.from({ length: 257 }, () => "ev_1") };
+    expect(validateSessionContextAmendmentWireV1(manySources).ok).toBe(false);
+    void _dropped;
+    void _id;
+  });
 });
