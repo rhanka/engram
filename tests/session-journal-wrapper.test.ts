@@ -4310,6 +4310,108 @@ describe("tests/session-journal-wrapper.test.ts", () => {
     },
   );
 
+  it("t10c: a throw after the commit returns the recorded result untouched (D6)", async () => {
+    const listRes = createConfidentialityDenyListV1({
+      version: "d7-t10c",
+      saltedTermHashes: [],
+      deterministicPatterns: ["ORION"],
+      piiCategoryRules: ["secret-token"],
+    });
+    if (!listRes.ok) return;
+    const denyList = listRes.value;
+    const extAuthB = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      reader_is_local: false,
+      reader_content_authorized: true,
+      content_policy_digest: POLICY_DIGEST,
+    });
+    const keyB: SessionContextEngineKeyV1 = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      roleRef: "AGENTS",
+      sessionId: SESSION_B,
+    };
+    type Harness = ReturnType<typeof createHarness>;
+    type Engine = Harness["contextEngine"];
+    const seed = async (frontOverrides: Partial<EngramSessionIngestFrontOptionsV1> = {}) => {
+      const h = createHarness(frontOverrides, { externalScreening: { denyList } });
+      await h.contextEngine.noteDecision(keyB, "ok1", SESSION_B);
+      const q = await h.contextEngine.prepareQuery(keyB);
+      return { h, decRef: `decision:${q.queryId}:${sha256("ok1").slice(7, 15)}:1` };
+    };
+    const mkPort = (h: Harness, contextEngine?: Engine) =>
+      createEngramSessionJournalPort({
+        ingest: h.front,
+        ...(contextEngine === undefined ? {} : { contextEngine }),
+        externalScreening: { denyList },
+      });
+    const expectRecordedUntouched = async (
+      seeded: { readonly h: Harness; readonly decRef: string },
+      port: ReturnType<typeof mkPort>,
+      sourceId: string,
+      binding: SessionContextBindingV1,
+    ) => {
+      const { h, decRef } = seeded;
+      const orig = h.front.recordSessionEvent;
+      let portResult: Awaited<ReturnType<typeof orig>> | undefined;
+      (h.front as { recordSessionEvent: typeof orig }).recordSessionEvent = async (env) => {
+        portResult = await orig(env);
+        return portResult;
+      };
+      const env = makeEnvelope({ sourceId, contextRequest: { reset: "restart" } });
+      const out = await port.noteSessionEvent(env, { binding });
+      expect(h.commits.filter((c) => c.idempotencyKey === env.idempotencyKey).length).toBe(1);
+      expect(out.recorded).toBe(portResult);
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) throw new Error(`${sourceId} not recorded`);
+      expect(out.recorded.value.readySlicePayloads).toEqual({
+        memory: `${decRef}: [reference] (${sha256("ok1")})`,
+      });
+      expect(out.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual(["reference"]);
+      expect(out.recorded.value.contextDelivery.byteLength).toBe(129);
+    };
+
+    // (a) getQuery throws when called, after both renders succeeded.
+    {
+      const seeded = await seed();
+      let calls = 0;
+      const double: Engine = {
+        ...seeded.h.contextEngine,
+        getQuery: () => {
+          calls += 1;
+          throw new Error("boom getQuery");
+        },
+      };
+      await expectRecordedUntouched(seeded, mkPort(seeded.h, double), "t10c-getquery", extAuthB);
+      expect(calls).toBe(1);
+    }
+    // (b) A getter installed after admission is never invoked: methods are read through descriptors,
+    // and the journal leaves before any render.
+    for (const prop of ["recomputeDelivery", "getQuery"] as const) {
+      const seeded = await seed();
+      let hits = 0;
+      let renders = 0;
+      const double: Engine = {
+        ...seeded.h.contextEngine,
+        recomputeDelivery: (input) => {
+          renders += 1;
+          return seeded.h.contextEngine.recomputeDelivery(input);
+        },
+      };
+      const port = mkPort(seeded.h, double);
+      Object.defineProperty(double, prop, {
+        enumerable: true,
+        get() {
+          hits += 1;
+          throw new Error(`boom ${prop} getter`);
+        },
+      });
+      await expectRecordedUntouched(seeded, port, `t10c-getter-${prop}`, extAuthB);
+      expect([hits, renders]).toEqual([0, 0]);
+    }
+  });
+
   it("t11: exact entry refusal messages, key count bound, sparse slice arrays, and surrogate text", async () => {
     const baseB = makeBinding();
     const protoB = JSON.parse(
