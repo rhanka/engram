@@ -581,7 +581,25 @@ interface ExpandedScreenedItem {
   readonly newLineTokens?: number;
 }
 
-async function applyExternalDeliveryScreening(
+interface ScreenedPackInput {
+  readonly recorded: RawSessionEventReceipt;
+  readonly renderedA: {
+    readonly readySlices: readonly SessionContextSliceV1[];
+    readonly readySlicePayloads?: Partial<Record<SessionContextSliceV1, string>>;
+    readonly contextDelivery: SessionContextDeliveryV1;
+  };
+  readonly renderedR: {
+    readonly contextDelivery: SessionContextDeliveryV1;
+  };
+  readonly query: SessionContextQueryV1;
+  readonly envelopeSessionPseudoId: string;
+  readonly binding: AdmittedSessionBinding;
+  readonly screening: AdmittedExternalScreeningConfig;
+  readonly facts: JournalFactsV1;
+  readonly decisionSessions: Map<string, string | undefined>;
+}
+
+async function applyExternalDeliveryScreeningLegacy(
   receipt: RawSessionEventReceipt,
   envelopeSessionPseudoId: string,
   binding: AdmittedSessionBinding,
@@ -957,6 +975,18 @@ async function executeNoteSessionEvent(
       return { recorded };
     }
     if (host.binding === undefined || config.externalScreening === undefined) return { recorded };
+    const scope = { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId };
+    let renderedR;
+    try {
+      renderedR = await engine.recomputeDelivery({
+        scope,
+        eventRecordId: facts.eventRecordId,
+      });
+    } catch {
+      return { recorded };
+    }
+    if (!renderedR.ok) return { recorded };
+    if (renderedR.value.contextDelivery === undefined) return { recorded };
     const renderedA = await engine.recomputeDelivery({
       scope: { tenantId: envelope.tenantId, workspaceId: envelope.workspaceId },
       eventRecordId: facts.eventRecordId,
@@ -998,7 +1028,7 @@ async function executeNoteSessionEvent(
         ...(engine === undefined ? {} : { getQuery: engine.getQuery.bind(engine) }),
         ...(facts.store === undefined ? {} : { store: facts.store }),
       };
-      const screened = await applyExternalDeliveryScreening(
+      const screened = await applyExternalDeliveryScreeningLegacy(
         recorded.value,
         envelope.sessionPseudoId,
         host.binding,
