@@ -771,3 +771,95 @@ export interface DreamingTriggerEvaluationOutcomeV1 {
   readonly superseded_windows: readonly DreamingSupersededWindowV1[];
   readonly absorbed_windows: readonly DreamingAbsorbedWindowV1[];
 }
+
+export interface DreamingPassIdempotencyInputV1 {
+  readonly plane: DreamingExecutionPlaneV1;
+  readonly tenant_id: string;
+  readonly workspace_scope_digest: Digest;
+  readonly trigger: DreamingPassExecutionTriggerKindV1;
+  readonly canonical_window_id: string;
+  readonly from_journal_cursor: Cursor;
+  readonly through_journal_cursor: Cursor;
+  readonly policy_digest: Digest;
+}
+
+export interface DreamingArtifactIdempotencyInputV1 {
+  readonly pass_idempotency_key: IdempotencyKey;
+  readonly artifact_kind: DreamingArtifactKindV1;
+  readonly canonical_subject_key: string;
+  readonly sorted_citation_digests: readonly Digest[];
+}
+
+export interface DreamingRefusalExtinctionInputV1 {
+  readonly target_domain: string;
+  readonly canonical_subject_key: string;
+  readonly sorted_citation_digests: readonly Digest[];
+  readonly track_template_version: string;
+}
+
+export interface DreamingScheduleJitterInputV1 {
+  readonly tenant_id: string;
+  readonly workspace_scope_key: string;
+  readonly trigger: RemoteDreamingTriggerKindV1;
+  readonly max_schedule_jitter_ms: number;
+}
+
+export interface DreamingCommitTargetV1 {
+  readonly record_id: string;
+  readonly operation: DreamingCommitOperationV1;
+  readonly track_controlled: boolean;
+}
+
+export interface DreamingCommitCitationStatusV1 {
+  readonly source_record_id: string;
+  readonly live_status: DreamingSourceLiveStatusV1;
+  readonly deny_list_matched: boolean;
+}
+
+export interface DreamingCommitCandidateV1 {
+  readonly candidate_id: string;
+  readonly citations: readonly DreamingCommitCitationStatusV1[];
+}
+
+export interface DreamingCommitPreconditionInputV1 {
+  readonly plane: DreamingExecutionPlaneV1;
+  readonly acquired_storage_fencing_epoch: number;
+  readonly live_storage_fencing_epoch: number;
+  readonly acquired_scheduler_fencing_epoch?: number;
+  readonly live_scheduler_fencing_epoch?: number;
+  readonly targets: readonly DreamingCommitTargetV1[];
+  readonly candidates: readonly DreamingCommitCandidateV1[];
+}
+
+export interface DreamingDroppedCandidateV1 {
+  readonly candidate_id: string;
+  readonly reason: "omitted_source_invalidated";
+  readonly invalidated_source_record_ids: readonly string[];
+}
+
+export interface DreamingCommitPreconditionOutcomeV1 {
+  readonly admitted_candidate_ids: readonly string[];
+  readonly dropped_candidates: readonly DreamingDroppedCandidateV1[];
+}
+
+/** Compile-time proof that internal contract helpers reject unbranded inputs. Never called. */
+function contractBrandsAreRequired(
+  rawRec: PlainDreamingRecord, rawPolicy: DreamingPassSchedulePolicyV1,
+  rawBarrier: GraphSyncBarrierReceiptV1, rawInstant: { readonly iso: Instant; readonly ms: number },
+): void {
+  // @ts-expect-error unbranded plain record cannot enter parsePolicyBody
+  parsePolicyBody(rawRec, "policy", true);
+  // @ts-expect-error unbranded plain record cannot enter verifyPolicyRecord
+  verifyPolicyRecord(rawRec, "policy");
+  // @ts-expect-error unbranded plain record cannot enter parseBarrierBody
+  parseBarrierBody(rawRec, "barrier", "DREAMING_INVALID_SCHEMA");
+  // @ts-expect-error unbranded plain record cannot enter verifyBarrierRecord
+  verifyBarrierRecord(rawRec, "barrier");
+  // @ts-expect-error schedule policy brand cannot be forged structurally
+  const p: AdmittedSchedulePolicyV1 = rawPolicy;
+  // @ts-expect-error sync barrier brand cannot be forged structurally
+  const b: AdmittedSyncBarrierV1 = rawBarrier;
+  // @ts-expect-error clock instant brand cannot be forged structurally
+  const t: AdmittedClockInstantV1 = rawInstant;
+  void [p, b, t, contractBrandsAreRequired];
+}
