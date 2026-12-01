@@ -244,6 +244,77 @@ describe("d26 calibration gate", () => {
     }
   });
 
+  it("29 verified passes leave clause 1 false", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      n_verified_pass: 29, n_confirmed: 24, n_refuted: 0,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.clause1_sample_windows).toBe(false);
+      expect(res.value.gate_state).toBe("shadow_below_threshold");
+    }
+  });
+
+  it("a 19-resolved ledger leaves clause 1 false", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      n_verified_pass: 30, n_confirmed: 19, n_refuted: 0,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.clause1_sample_windows).toBe(false);
+    }
+  });
+
+  it("two distinct windows leave clause 1 false", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      n_distinct_windows: 2,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.clause1_sample_windows).toBe(false);
+    }
+  });
+
+  it("nine canaries leave clause 3 false", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      n_canaries: 9,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.clause3_canaries).toBe(false);
+      expect(res.value.gate_state).toBe("shadow_below_threshold");
+    }
+  });
+
+  it("a 0.24 pass rate leaves clause 4 false", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      n_drafts: 125, n_verified_pass: 30, n_confirmed: 24, n_refuted: 0,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.clause4_discrimination).toBe(false);
+    }
+  });
+
+  it("a 0.25 pass rate keeps clause 4 true", () => {
+    const res = evaluateShadowCalibrationGateV1(gateBase({
+      n_drafts: 120, n_verified_pass: 30, n_confirmed: 24, n_refuted: 0,
+    }), clockAt("2026-11-14T09:00:00.000Z"));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.clause4_discrimination).toBe(true);
+    }
+  });
+
+  it("29 of 30 stays below the Wilson threshold", () => {
+    const res = computeWilsonLcb95V1(freeze({ confirmed: 29,
+      resolved: 30 }));
+    expect(res.ok).toBe(true);
+    if (res.ok === true) {
+      expect(res.value.meets_threshold).toBe(false);
+    }
+  });
+
   it("the gate output carries the full calibration partition", () => {
     const res = evaluateShadowCalibrationGateV1(gateBase({
       policy_profile_id: "profile-b",
