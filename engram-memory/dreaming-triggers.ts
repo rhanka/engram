@@ -1338,3 +1338,56 @@ function requireBarrier(
   }
   return (checked as { readonly ok: true; readonly value: AdmittedSyncBarrierV1 }).value;
 }
+
+function pushWeeklyLikeRemote(opts: {
+  readonly kind: "weekly" | "monthly" | "cross-repository";
+  readonly current: string;
+  readonly missed: string[];
+  readonly wm: { readonly det: string; readonly syn: string } | undefined;
+  readonly syncThrough: string;
+  readonly tenant: string;
+  readonly scopeDigest: Digest;
+  readonly policyDigest: Digest;
+  readonly clockIso: string;
+  readonly scheduled: import("./dreaming-contracts.js").DreamingScheduledPassV1[];
+  readonly emptyReceipts: import("./dreaming-contracts.js").DreamingEmptyWindowReceiptV1[];
+}): void {
+  const minThrough = opts.wm === undefined
+    ? "0"
+    : (BigInt(opts.wm.det) < BigInt(opts.wm.syn) ? opts.wm.det : opts.wm.syn);
+  if (BigInt(minThrough) > BigInt(opts.syncThrough)) {
+    refuseDreaming("DREAMING_WATERMARK_AHEAD_OF_CLOCK", "trigger.watermarks", "watermark ahead");
+  }
+  if (opts.missed.length === 0) return;
+  if (BigInt(opts.syncThrough) === BigInt(minThrough)) {
+    opts.emptyReceipts.push(
+      makeEmptyReceipt("external-host", opts.kind, opts.current, opts.missed, opts.syncThrough, opts.clockIso),
+    );
+    return;
+  }
+  if (BigInt(opts.syncThrough) < BigInt(minThrough)) {
+    refuseDreaming("DREAMING_CURSOR_REGRESSION", "trigger.watermarks", "sync behind watermark");
+  }
+  opts.scheduled.push(
+    Object.freeze({
+      plane: "external-host" as const,
+      trigger: opts.kind,
+      priority: "backfill" as const,
+      canonical_window_id: opts.missed[opts.missed.length - 1]!,
+      coalesced_window_ids: Object.freeze([...opts.missed]),
+      is_catchup: opts.missed.length > 1,
+      from_journal_cursor: minThrough,
+      through_journal_cursor: opts.syncThrough,
+      idempotency_key: makePassKeyBody(
+        "external-host",
+        opts.tenant,
+        opts.scopeDigest,
+        opts.kind,
+        opts.missed[opts.missed.length - 1]!,
+        minThrough,
+        opts.syncThrough,
+        opts.policyDigest,
+      ) as import("./dreaming-contracts.js").AdmittedPassIdempotencyKeyV1,
+    }),
+  );
+}
