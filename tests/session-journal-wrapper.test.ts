@@ -287,6 +287,8 @@ function createHarness(
     readonly viewMaxTokens?: number;
     readonly maxTokensOverride?: number;
     readonly countTokens?: (text: string) => number;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    readonly rulesProvider?: (query: any, cursor: string) => readonly any[];
   } = {},
 ) {
   const { store, commits } = createStore();
@@ -303,6 +305,9 @@ function createHarness(
       ? {}
       : { maxTokensOverride: engineOverrides.maxTokensOverride }),
     ...(engineOverrides.countTokens === undefined ? {} : { countTokens: engineOverrides.countTokens }),
+    ...(engineOverrides.rulesProvider === undefined
+      ? {}
+      : { rulesProvider: engineOverrides.rulesProvider }),
   });
   const front = createEngramSessionIngestFront({
     store,
@@ -2176,6 +2181,123 @@ describe("tests/session-journal-wrapper.test.ts", () => {
       expect(out.recorded.value.contextDelivery.byteLength).toBe(260);
       expect(out.recorded.value.contextDelivery.overflow).toBeUndefined();
       void cleanDeny;
+    }
+  });
+
+  it("t10b: copying, JSON-copying and class ports carry facts by value", async () => {
+    const orionRes = createConfidentialityDenyListV1({
+      version: "d7-t10b-orion",
+      saltedTermHashes: [],
+      deterministicPatterns: ["ORION"],
+      piiCategoryRules: ["secret-token"],
+    });
+    if (!orionRes.ok) return;
+    const orionDeny = orionRes.value;
+    const extAuthB = makeBinding({
+      reader_model_ref: "anthropic:claude-sonnet-4",
+      reader_is_local: false,
+      reader_content_authorized: true,
+      content_policy_digest: POLICY_DIGEST,
+    });
+    const keyA: SessionContextEngineKeyV1 = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      roleRef: "AGENTS",
+      sessionId: SESSION_A,
+    };
+    const keyB: SessionContextEngineKeyV1 = { ...keyA, sessionId: SESSION_B };
+    const decisionPtr2 = (n: number): string =>
+      `${n} more decisions in scope: search with \`session_context: "history"\``;
+    // (a) 100-token policy, 8,000-token engine, copying and JSON-copying ports give 218 bytes.
+    const mkCopyHarness = () =>
+      createHarness(
+        { journalPolicy: { journalEnabled: true, viewMaxTokens: 100 } },
+        { externalScreening: { denyList: orionDeny } },
+        { viewMaxTokens: 8000 },
+      );
+    for (const mode of ["copy", "json"] as const) {
+      const h = mkCopyHarness();
+      await h.contextEngine.noteDecision(keyB, "ORION1", SESSION_B);
+      await h.contextEngine.noteDecision(keyB, "ORION2", SESSION_B);
+      await h.contextEngine.noteDecision(keyB, "ORION3", SESSION_B);
+      const q = await h.contextEngine.prepareQuery(keyA);
+      const qid = q.queryId;
+      const r3 = `decision:${qid}:${sha256("ORION3").slice(7, 15)}:3`;
+      const ptr = "pointer:decisions:2";
+      const expectedPayload = `${r3}: [reference] (${sha256("ORION3")})\n${ptr}: ${decisionPtr2(2)}`;
+      const origRecord = h.front.recordSessionEvent.bind(h.front);
+      (h.front as { recordSessionEvent: typeof origRecord }).recordSessionEvent = async (env) => {
+        const r = await origRecord(env);
+        if (!r.ok) return r;
+        if (mode === "copy") return { ok: true as const, value: { ...r.value } };
+        return { ok: true as const, value: JSON.parse(JSON.stringify(r.value)) };
+      };
+      const out = await h.journal.noteSessionEvent(
+        makeEnvelope({ sourceId: `t10b-a-${mode}`, contextRequest: { reset: "restart" } }),
+        { binding: extAuthB },
+      );
+      expect(out.recorded.ok).toBe(true);
+      if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+      expect(out.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([r3, ptr]);
+      expect(out.recorded.value.readySlicePayloads).toEqual({ memory: expectedPayload });
+      expect(out.recorded.value.contextDelivery.byteLength).toBe(218);
+      expect(out.recorded.value.contextDelivery.items[1]?.digest).toBe(
+        sha256(decisionPtr2(2)),
+      );
+      expect(out.recorded.value.contextDelivery.overflow).toBeUndefined();
+    }
+    // (b) Class ports, forwarding then copying, with and without explicit engine.
+    for (const withEngine of [true, false] as const) {
+      for (const copy of [false, true] as const) {
+        const h = createHarness(
+          {},
+          { externalScreening: { denyList: orionDeny } },
+          { viewMaxTokens: 8000 },
+        );
+        const ownText = "own-session contact alice@example.com";
+        await h.contextEngine.noteDecision(keyA, ownText, SESSION_A);
+        await h.contextEngine.noteDecision(keyB, "ok1", SESSION_B);
+        const q = await h.contextEngine.prepareQuery(keyA);
+        const qid = q.queryId;
+        const rOwn = `decision:${qid}:${sha256(ownText).slice(7, 15)}:1`;
+        const rOk1 = `decision:${qid}:${sha256("ok1").slice(7, 15)}:2`;
+        class ClassWrappedIngestPort implements EngramSessionIngestFrontPort {
+          readonly version = 1 as const;
+          constructor(private readonly inner: EngramSessionIngestFrontPort) {}
+          async recordSessionEvent(envelope: RawSessionEventEnvelope) {
+            const r = await this.inner.recordSessionEvent(envelope);
+            if (!r.ok) return r;
+            if (!copy) return r;
+            return { ok: true as const, value: JSON.parse(JSON.stringify(r.value)) };
+          }
+          recordExtraction(batch: Parameters<EngramSessionIngestFrontPort["recordExtraction"]>[0]) {
+            return this.inner.recordExtraction(batch);
+          }
+        }
+        const port = createEngramSessionJournalPort({
+          ingest: new ClassWrappedIngestPort(h.front),
+          ...(withEngine ? { contextEngine: h.contextEngine } : {}),
+          externalScreening: { denyList: orionDeny },
+        });
+        const out = await port.noteSessionEvent(
+          makeEnvelope({
+            sourceId: `t10b-b-${withEngine ? "eng" : "facts"}-${copy ? "copy" : "fwd"}`,
+            contextRequest: { reset: "restart" },
+          }),
+          { binding: extAuthB },
+        );
+        expect(out.recorded.ok).toBe(true);
+        if (!out.recorded.ok || !out.recorded.value.contextDelivery) return;
+        expect(out.recorded.value.contextDelivery.items.map((i) => i.ref)).toEqual([rOk1, rOwn]);
+        expect(out.recorded.value.contextDelivery.items.map((i) => i.disclosure)).toEqual([
+          "text",
+          "text",
+        ]);
+        const expectedPayload = [`${rOk1}: ok1`, `${rOwn}: ${ownText}`].join("\n");
+        expect(out.recorded.value.readySlicePayloads).toEqual({ memory: expectedPayload });
+        expect(out.recorded.value.contextDelivery.byteLength).toBe(129);
+      }
     }
   });
 
