@@ -178,6 +178,24 @@ export interface ClusterMeshMcpCatalogRegistration {
 }
 ```
 
+### 2.4 `h2a` lineage route mirror (Spec 4 `S4:915` with delta `S4-e`)
+
+Engram's published subpath `@sentropic/engram/h2a-lineage` (plan/10 row 65,
+`4-E4a`) mirrors the three `h2a` lineage routes of `S4:915` into `Spec 6A §2.2`.
+Delta `S4-e` (`SJ:564`) ends the wait: the proposals route is served with no
+dossier hold, called once per ready signal and never polled.
+
+- `GET /memory/v1/h2a/proactive-role-proposals` — one page of advisory role
+  proposals (`<= 64 KiB`, `limit <= 32`) for a verified `(sub, tid)` with
+  `callerAuth.mode === 'authenticated_unassigned_d16'` or a verified
+  `H2AMandateEnvelope`.
+- `POST /memory/v1/h2a/harness-decisions` — first-rank harness decision
+  (`Idempotency-Key`, `<= 256 KiB`) under a `PRINCIPAL`/`EXECUTIF` mandate with
+  the `harness:decision:write` right; returns the deterministic
+  `.h2a/overlays/*` JCS payload.
+- `POST /memory/v1/serialization/export` with `kind: 'h2a-harness-overlay'` —
+  canonical overlay bundle export (`serialization:export`, `<= 512 KiB`).
+
 ---
 
 ## 3. Architectural Invariants

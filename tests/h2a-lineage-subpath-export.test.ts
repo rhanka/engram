@@ -272,3 +272,89 @@ describe("the L0 closure imports nothing from src/h2a-lineage", () => {
     });
   });
 });
+
+describe("the three routes of S4:915 are mirrored in S6A section 2.2 and the engram/cluster-mesh contract note", () => {
+  const PROPOSALS = {
+    method: "GET",
+    path: "/memory/v1/h2a/proactive-role-proposals",
+  } as const;
+  const DECISIONS = {
+    method: "POST",
+    path: "/memory/v1/h2a/harness-decisions",
+  } as const;
+  const EXPORT = {
+    method: "POST",
+    path: "/memory/v1/serialization/export",
+    kind: "kind: 'h2a-harness-overlay'",
+  } as const;
+  const HOLD_MARKERS = /waiting for a dossier|pending owner dossier|gated on|\(F3\)/;
+
+  function sectionOf(doc: string, start: string, end: string): string {
+    const from = doc.indexOf(start);
+    expect(from).toBeGreaterThanOrEqual(0);
+    const stop = doc.indexOf(end, from + start.length);
+    expect(stop).toBeGreaterThan(from);
+    return doc.slice(from, stop);
+  }
+
+  function s6aSection22(): string {
+    const doc = readFileSync(
+      join(root, "spec/SPEC_ENGRAM_CLUSTER_MESH_MEMORY_ACCESS_AND_MCP_WIRING.md"),
+      "utf8",
+    );
+    return sectionOf(doc, "### 2.2 Complete Endpoint and Port Surface", "### 2.3 ");
+  }
+
+  function contractNote(): string {
+    const doc = readFileSync(join(root, "spec/memory/contracts/engram-cluster-mesh.md"), "utf8");
+    const from = doc.indexOf("### 2.4 `h2a` lineage route mirror");
+    expect(from).toBeGreaterThanOrEqual(0);
+    const stop = doc.indexOf("\n## ", from + 1);
+    return stop < 0 ? doc.slice(from) : doc.slice(from, stop);
+  }
+
+  it.each([[PROPOSALS], [DECISIONS], [EXPORT]])(
+    "mirrors %o in S6A section 2.2",
+    (route: { readonly method: string; readonly path: string }) => {
+      // Kills mutant: a mirrored route dropped from the section table, and
+      // the overlay-kind export folded back into the generic export row.
+      const line = s6aSection22()
+        .split("\n")
+        .find(
+          (candidate) =>
+            candidate.includes(`\`${route.path}\``) &&
+            (route.path !== EXPORT.path || candidate.includes(EXPORT.kind)),
+        );
+      expect(line).toBeDefined();
+      expect(line).toContain(`\`${route.method}\``);
+      if (route.path === EXPORT.path) expect(line).toContain(EXPORT.kind);
+    },
+  );
+
+  it("leaves the S6A proposals row with no dossier hold", () => {
+    const line = s6aSection22()
+      .split("\n")
+      .find((candidate) => candidate.includes(PROPOSALS.path));
+    expect(line).toBeDefined();
+    // Kills mutant: the S4-e unblock re-marked as waiting.
+    expect(line).not.toMatch(HOLD_MARKERS);
+  });
+
+  it.each([[PROPOSALS], [DECISIONS], [EXPORT]])(
+    "mirrors %o in the engram/cluster-mesh contract note",
+    (route: { readonly method: string; readonly path: string }) => {
+      // Kills mutant: a mirrored route dropped from the contract note.
+      expect(contractNote()).toContain(`\`${route.method} ${route.path}\``);
+      if (route.path === EXPORT.path) expect(contractNote()).toContain(EXPORT.kind);
+    },
+  );
+
+  it("leaves the contract proposals bullet with no dossier hold", () => {
+    const bullet = contractNote()
+      .split("\n")
+      .find((candidate) => candidate.includes(PROPOSALS.path));
+    expect(bullet).toBeDefined();
+    // Kills mutant: the S4-e unblock re-marked as waiting.
+    expect(bullet).not.toMatch(HOLD_MARKERS);
+  });
+});
