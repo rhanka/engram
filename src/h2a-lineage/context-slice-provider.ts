@@ -124,3 +124,65 @@ function admitSnapshot(raw: unknown):
     ?? diagOf("MM_SYNTAX_NON_PLAIN_OBJECT", "input", "be readable as plain data");
   return { ok: false, refusal: head };
 }
+
+// Queries are plain data (the engine and ingest build them by spread), so a
+// roleRef behind a getter or a non-enumerable property reads as unassigned
+// (harness rules only) instead of throwing past the entry.
+function readRoleRef(query: unknown): H2ARole | undefined {
+  try {
+    if (typeof query !== "object" || query === null || Array.isArray(query)) {
+      return undefined;
+    }
+    const desc = Reflect.getOwnPropertyDescriptor(query, "roleRef");
+    if (desc === undefined) return undefined;
+    if (!("value" in desc) || desc.enumerable !== true) return undefined;
+    const v = (desc as { readonly value: unknown }).value;
+    if (v === undefined) return undefined;
+    if (typeof v !== "string") return undefined;
+    return (H2A_ROLES as readonly string[]).includes(v) ? (v as H2ARole) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// Snapshot seam: the provider closes over one admitted snapshot, so its
+// cursor parameter carries no as-of-cursor dimension, and changed harness
+// text is not redelivered by the merged ref diff (delivery is by ref). A host
+// rebuilding the snapshot after an overlay decision pairs it with a reset.
+export function createRulesSliceProvider(
+  rawSnapshot: unknown,
+):
+  | { readonly ok: true; readonly provider: (
+    query: SessionContextQueryV1, cursor: Cursor,
+  ) => readonly SessionContextViewEntryV1[] }
+  | { readonly ok: false; readonly refusal: RulesSliceRefusal } {
+  const admitted = admitSnapshot(rawSnapshot);
+  if (!admitted.ok) return { ok: false, refusal: admitted.refusal };
+  const harness = admitted.value.harnessRules;
+  const provider = (
+    query: SessionContextQueryV1, _cursor: Cursor,
+  ): readonly SessionContextViewEntryV1[] => {
+    const role = readRoleRef(query);
+    const out: SessionContextViewEntryV1[] = [];
+    if (role !== undefined) {
+      out.push({ ref: `rule:role:${role}`,
+        text: `role ${role}: ${ROLE_SUMMARIES[role]}`,
+        slice: "rules", disclosure: "text", authoredBy: "code",
+        sourceEventRecordIds: [] });
+      for (const activity of ROLE_ALLOWED_ACTIVITIES[role]) {
+        out.push({ ref: `rule:activity:${activity}`,
+          text: `activity ${activity} allowed for ${role}`,
+          slice: "rules", disclosure: "text", authoredBy: "code",
+          sourceEventRecordIds: [] });
+      }
+    }
+    for (const rule of harness) {
+      out.push({ ref: `rule:harness:${rule.kind}`,
+        text: `harness ${rule.kind}: ${rule.summary}`,
+        slice: "rules", disclosure: "text", authoredBy: "code",
+        sourceEventRecordIds: [] });
+    }
+    return Object.freeze(out);
+  };
+  return { ok: true, provider };
+}
