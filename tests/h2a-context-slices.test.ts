@@ -1,0 +1,135 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { createRulesSliceProvider } from "../src/h2a-lineage/context-slice-provider.js";
+import * as providerModule from "../src/h2a-lineage/context-slice-provider.js";
+import * as viewModule from "../src/session-context/view.js";
+import {
+  diffSessionContextViews,
+  evaluateSessionContextView,
+} from "../src/session-context/view.js";
+import type {
+  SessionContextQueryV1,
+  Sha256Digest,
+} from "../src/session-front-contracts.js";
+
+const sha256Text = (t: string): Sha256Digest =>
+  `sha256:${createHash("sha256").update(t, "utf8").digest("hex")}` as Sha256Digest;
+const AGENTS_ACTIVITIES = [
+  "scoped-code-and-test-execution", "author-design-and-spec-draft",
+  "emit-typed-extraction-and-overlay-proposals", "attest-comprehension",
+  "delegate-bounded-subagent",
+] as const;
+const PRINCIPAL_ACTIVITIES = [
+  "ratify-contract-and-engagement", "adopt-owner-policy-and-enforcement-plan",
+  "issue-and-revoke-mandate", "ratify-org-manifest",
+  "perform-human-own-acts", "authorize-track-mandated-acts",
+] as const;
+const EXECUTIF_ACTIVITIES = [
+  "issue-scoped-mandate", "adopt-policy-and-enforcement-plan",
+  "register-lineage-template", "approve-repo-harness-overlay",
+  "authorize-delegated-track-mandated-acts",
+] as const;
+const CONDUCTOR_ACTIVITIES = [
+  "propose-org-topology", "sign-engagement-and-amendment",
+  "orchestrate-lot-plan-and-workpackages", "reconcile-multi-peer-review",
+] as const;
+const CONTROL_ACTIVITIES = [
+  "impose-and-audit-control-policy",
+  "execute-security-and-compliance-verification",
+  "third-party-promotion-review", "escalate-precedence-conflict",
+] as const;
+const MANDATAIRE_ACTIVITIES = [
+  "present-decision-dossier", "relay-comprehension-attestation",
+  "facilitate-multi-human-channel",
+] as const;
+const OTHER_ROLE_CASES = [
+  { role: "EXECUTIF", summary: "mandate issuance and enforcement-plan adoption",
+    activities: EXECUTIF_ACTIVITIES },
+  { role: "CONDUCTOR", summary: "multi-instance orchestration and workpackage planning",
+    activities: CONDUCTOR_ACTIVITIES },
+  { role: "CONTROL", summary: "security and compliance scope-audit runs",
+    activities: CONTROL_ACTIVITIES },
+  { role: "MANDATAIRE", summary: "decision-dossier presentation without signing",
+    activities: MANDATAIRE_ACTIVITIES },
+] as const;
+const HARNESS_A = { kind: "forbid-paths", summary: "forbid .track and secrets" } as const;
+const HARNESS_B = { kind: "require-verification-categories", summary: "require unit and security" } as const;
+
+function makeQuery(roleRef?: string): SessionContextQueryV1 {
+  return {
+    schemaVersion: "engram.session-context-query/v1",
+    queryId: "query_rules_slice_fixture_0001",
+    version: 2,
+    digest: sha256Text("query-fixture-rules-slice-v2"),
+    tenantId: "tenant-rules",
+    workspaceId: "workspace-rules",
+    derivedWorktreeId: `wt:${"b".repeat(64)}`,
+    ...(roleRef === undefined ? {} : { roleRef }),
+    trackScope: [],
+    ontologies: [],
+    pinnedEventRecordIds: [],
+    selectors: [],
+  };
+}
+function makeProvider() {
+  const out = createRulesSliceProvider({ harnessRules: [HARNESS_A, HARNESS_B] });
+  if (!out.ok) throw new Error("fixture snapshot refused");
+  return out.provider;
+}
+
+describe("tests/h2a-context-slices.test.ts", () => {
+  it("the role, its allowed activities and the harness rules in force are items of the rules slice of the view", () => {
+    const provider = makeProvider();
+    const entries = provider(makeQuery("AGENTS"), "10");
+    expect(entries.map((e) => e.ref)).toEqual([
+      "rule:role:AGENTS",
+      ...AGENTS_ACTIVITIES.map((a) => `rule:activity:${a}`),
+      "rule:harness:forbid-paths", "rule:harness:require-verification-categories",
+    ]);
+    expect(entries[0]).toEqual({ ref: "rule:role:AGENTS",
+      text: "role AGENTS: scoped code and test implementation in a feature branch",
+      slice: "rules", disclosure: "text", authoredBy: "code",
+      sourceEventRecordIds: [] });
+    expect(entries[1]).toEqual({
+      ref: "rule:activity:scoped-code-and-test-execution",
+      text: "activity scoped-code-and-test-execution allowed for AGENTS",
+      slice: "rules", disclosure: "text", authoredBy: "code",
+      sourceEventRecordIds: [] });
+    expect(entries[7]).toEqual({
+      ref: "rule:harness:require-verification-categories",
+      text: "harness require-verification-categories: require unit and security",
+      slice: "rules", disclosure: "text", authoredBy: "code",
+      sourceEventRecordIds: [] });
+    expect(Object.isFrozen(entries)).toBe(true);
+    const view = evaluateSessionContextView({
+      query: makeQuery("AGENTS"), cursor: "10", rulesProvider: provider,
+      viewMaxTokens: 1_000,
+    });
+    const rules = view.items.filter((i) => i.slice === "rules");
+    expect(rules.map((i) => i.ref)).toEqual(entries.map((e) => e.ref));
+    expect(rules[0]).toEqual({ ref: "rule:role:AGENTS",
+      digest: sha256Text("role AGENTS: scoped code and test implementation in a feature branch"),
+      slice: "rules", change: "added", disclosure: "text", authoredBy: "code",
+      sourceEventRecordIds: [] });
+    expect(view.readySlices).toContain("rules");
+    const principal = makeProvider()(makeQuery("PRINCIPAL"), "10");
+    expect(principal.map((e) => e.ref)).toEqual(["rule:role:PRINCIPAL",
+      ...PRINCIPAL_ACTIVITIES.map((a) => `rule:activity:${a}`),
+      "rule:harness:forbid-paths", "rule:harness:require-verification-categories"]);
+    expect(principal[0]).toEqual({ ref: "rule:role:PRINCIPAL",
+      text: "role PRINCIPAL: human principal authority over the workspace",
+      slice: "rules", disclosure: "text", authoredBy: "code", sourceEventRecordIds: [] });
+    for (const c of OTHER_ROLE_CASES) {
+      const roleEntries = provider(makeQuery(c.role), "10");
+      expect(roleEntries.map((e) => e.ref)).toEqual([`rule:role:${c.role}`,
+        ...c.activities.map((a) => `rule:activity:${a}`),
+        "rule:harness:forbid-paths", "rule:harness:require-verification-categories"]);
+      expect(roleEntries[0]).toEqual({ ref: `rule:role:${c.role}`,
+        text: `role ${c.role}: ${c.summary}`, slice: "rules",
+        disclosure: "text", authoredBy: "code", sourceEventRecordIds: [] });
+    }
+  });
+});
