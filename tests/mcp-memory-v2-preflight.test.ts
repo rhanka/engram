@@ -353,4 +353,126 @@ describe('tests/mcp-memory-v2-preflight.test.ts', () => {
     );
   });
 
+  it('t4: step 4 validates search with the v2 schema when v2 is on', async () => {
+    const v2Captured: { authorizeCtx?: unknown } = {};
+    const v2 = createEngramMemoryProviderV1(
+      testOptions(v2Bindings, v2Captured, { coSignatureReceipt: RECEIPT_FIXTURE }),
+    );
+    const v1Captured: { authorizeCtx?: unknown } = {};
+    const v1 = createEngramMemoryProviderV1(testOptions(MEMORY_FROZEN_PROFILE_BINDINGS_V1, v1Captured));
+    // Step 4 runs before the purpose check, which throws on a mismatch: a
+    // `session_context` input with the wrong purpose is refused at step 4
+    // with `v1` (a result), and passes step 4 with `v2` (the purpose throw).
+    const mismatched = {
+      query: 'retry policy and backoff',
+      purpose_ref: 'purpose:wrong',
+      session_context: 'history',
+    };
+    const v1Result = await v1.invokeTool({
+      ctx: testCtx(),
+      capabilityRef: 'engram_memory_search',
+      input: mismatched,
+    } as McpMemoryStandardInvocation);
+    expect(v1Result.ok).toBe(false);
+    if (!v1Result.ok) {
+      expect(v1Result.error.code).toBe('INVALID_SCHEMA');
+    }
+    await expect(
+      v2.invokeTool({
+        ctx: testCtx({}, { memoryWireProfileId: 'sentropic.engram.memory-wire/v2' }),
+        capabilityRef: 'engram_memory_search',
+        input: mismatched,
+      } as McpMemoryStandardInvocation),
+    ).rejects.toThrow(MemoryTrustedContextError);
+    // With the right purpose the `v2` input passes step 4; the read facade
+    // still answers the `v1` schema until row 34 owns `session_context`.
+    const historyInput = { query: 'retry policy and backoff', purpose_ref: 'purpose:sj5c', session_context: 'history' };
+    const v2History = await v2.invokeTool({
+      ctx: testCtx({}, { memoryWireProfileId: 'sentropic.engram.memory-wire/v2' }),
+      capabilityRef: 'engram_memory_search',
+      input: historyInput,
+    } as McpMemoryStandardInvocation);
+    expect(v2History.ok).toBe(false);
+    if (!v2History.ok) {
+      expect(v2History.error.code).toBe('INVALID_SCHEMA');
+    }
+    // The plain v1 input keeps working in both profiles.
+    const plainInput = { query: 'retry policy and backoff', purpose_ref: 'purpose:sj5c' };
+    const v2Plain = await v2.invokeTool({
+      ctx: testCtx(),
+      capabilityRef: 'engram_memory_search',
+      input: plainInput,
+    } as McpMemoryStandardInvocation);
+    expect(v2Plain.ok).toBe(true);
+    const v1Plain = await v1.invokeTool({
+      ctx: testCtx(),
+      capabilityRef: 'engram_memory_search',
+      input: plainInput,
+    } as McpMemoryStandardInvocation);
+    expect(v1Plain.ok).toBe(true);
+  });
+
+  it('t5: the provider copies session_binding from the projection', async () => {
+    const v2Captured: { authorizeCtx?: unknown } = {};
+    const v2 = createEngramMemoryProviderV1(
+      testOptions(v2Bindings, v2Captured, { coSignatureReceipt: RECEIPT_FIXTURE }),
+    );
+    const withBinding = testCtx(
+      { session_binding: { ...SESSION_BINDING } },
+      { memoryWireProfileId: 'sentropic.engram.memory-wire/v2' },
+    );
+    const boundResult = await v2.invokeTool({
+      ctx: withBinding,
+      capabilityRef: 'engram_memory_search',
+      input: { query: 'retry policy and backoff', purpose_ref: 'purpose:sj5c' },
+    } as McpMemoryStandardInvocation);
+    expect(boundResult.ok).toBe(true);
+    expect(v2Captured.authorizeCtx as Record<string, unknown>).toEqual(
+      expect.objectContaining({ session_binding: { ...SESSION_BINDING } }),
+    );
+    // No binding in the projection: none in the invocation.
+    const bareCaptured: { authorizeCtx?: unknown } = {};
+    const bare = createEngramMemoryProviderV1(
+      testOptions(v2Bindings, bareCaptured, { coSignatureReceipt: RECEIPT_FIXTURE }),
+    );
+    const bareResult = await bare.invokeTool({
+      ctx: testCtx({}, { memoryWireProfileId: 'sentropic.engram.memory-wire/v2' }),
+      capabilityRef: 'engram_memory_search',
+      input: { query: 'retry policy and backoff', purpose_ref: 'purpose:sj5c' },
+    } as McpMemoryStandardInvocation);
+    expect(bareResult.ok).toBe(true);
+    expect('session_binding' in (bareCaptured.authorizeCtx as Record<string, unknown>)).toBe(false);
+  });
+
+  it('t6: six tools in both profiles, and the root export imports no MCP peer', async () => {
+    expect(ENGRAM_MEMORY_TOOL_DESCRIPTORS).toHaveLength(6);
+    expect(ENGRAM_MEMORY_PROVIDER_MANIFEST.tools).toHaveLength(6);
+    const v2Captured: { authorizeCtx?: unknown } = {};
+    const v2 = createEngramMemoryProviderV1(
+      testOptions(v2Bindings, v2Captured, { coSignatureReceipt: RECEIPT_FIXTURE }),
+    );
+    const v1Captured: { authorizeCtx?: unknown } = {};
+    const v1 = createEngramMemoryProviderV1(testOptions(MEMORY_FROZEN_PROFILE_BINDINGS_V1, v1Captured));
+    const names = [
+      'engram_memory_search',
+      'engram_memory_get',
+      'engram_memory_capture',
+      'engram_memory_request_admission',
+      'engram_memory_withdraw',
+      'engram_memory_forget',
+    ];
+    for (const adapter of [v2, v1]) {
+      const capabilities = await adapter.listCapabilities(
+        testCtx() as unknown as Parameters<typeof adapter.listCapabilities>[0],
+      );
+      expect(capabilities.map((capability) => capability.name)).toEqual(names);
+    }
+    const rootEntry = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
+    expect(rootEntry.includes('@sentropic/mcp-platform')).toBe(false);
+    expect(rootEntry.includes('@sentropic/mcp-broker')).toBe(false);
+    // Positive control: the provider entry does import the MCP peers.
+    const providerEntry = readFileSync(new URL('../src/mcp-memory/provider.ts', import.meta.url), 'utf8');
+    expect(providerEntry.includes('@sentropic/mcp-platform/memory')).toBe(true);
+  });
+
 });
