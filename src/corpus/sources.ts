@@ -16,13 +16,13 @@ export interface CommittedPlanGit {
 }
 export interface SourceByteView { source_ref: string; path: string; tree: string; blob: string; bytes: Buffer; start: number; end: number; }
 export interface ClosedSourceInput { source_ref: string; uri: string; tree: string; blob: string; raw_sha256: string; dedup_clusters: string[]; }
-export interface AdmittedCommittedPlan { inputSchema: "engram_corpus_committed_plan_v1"; inputSha256: string; cutoffUtc: string; inputs: ClosedSourceInput[]; sources: SourceByteView[]; }
+export interface AdmittedCommittedPlan { inputSchema: "engram_corpus_committed_plan_v1"; inputSha256: string; cutoffUtc: string; planSplit: string; familyId: string; producerPins: CommittedPlanPins; inputs: ClosedSourceInput[]; sources: SourceByteView[]; }
 export interface AdmitCommittedPlanArgs<T> { planText: string; repoDir: string; purpose: string; split: string; notice: string | Buffer; git?: CommittedPlanGit; extractor: (admitted: AdmittedCommittedPlan) => T; }
 export class CommittedPlanError extends Error {
   constructor(readonly code: string, readonly sources: string[], detail: string) { super(`${sources.join(",")}: ${detail} [${code}]`); this.name = "CommittedPlanError"; }
 }
-const DIGEST = /^sha256:[0-9a-f]{64}$/;
-const isStr = (v: unknown): v is string => typeof v === "string" && v.length > 0;
+const DIGEST = /^sha256:[0-9a-f]{64}$/; const OID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+const isStr = (v: unknown): v is string => typeof v === "string" && v.length > 0; const isOid = (v: unknown): v is string => typeof v === "string" && OID.test(v);
 const isDigest = (v: unknown): v is string => typeof v === "string" && DIGEST.test(v);
 const strs = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr) && new Set(v as string[]).size === (v as string[]).length;
 const keysOk = (v: unknown, want: string[]): v is Record<string, unknown> => {
@@ -33,12 +33,12 @@ const keysOk = (v: unknown, want: string[]): v is Record<string, unknown> => {
 function inputOk(v: unknown): boolean {
   if (!keysOk(v, ["source_ref", "uri", "tree", "blob", "raw_sha256", "dedup_clusters"])) return false;
   const r = v as Record<string, unknown>;
-  return isStr(r["source_ref"]) && isStr(r["uri"]) && isStr(r["tree"]) && isStr(r["blob"]) && isDigest(r["raw_sha256"]) && strs(r["dedup_clusters"]);
+  return isStr(r["source_ref"]) && isStr(r["uri"]) && isOid(r["tree"]) && isOid(r["blob"]) && isDigest(r["raw_sha256"]) && strs(r["dedup_clusters"]);
 }
 function versionOk(v: unknown): boolean {
   if (!keysOk(v, ["source_ref", "source_version", "tree", "blob"])) return false;
   const r = v as Record<string, unknown>;
-  return isStr(r["source_ref"]) && isStr(r["source_version"]) && isStr(r["tree"]) && isStr(r["blob"]);
+  return isStr(r["source_ref"]) && isOid(r["source_version"]) && isOid(r["tree"]) && isOid(r["blob"]);
 }
 // Closed shape of the committed plan: the hand-written check the Ajv guard proves equal to the schema file.
 export function committedPlanShapeOk(doc: unknown): boolean {
@@ -62,12 +62,12 @@ function isolatedEnv(): Record<string, string | undefined> {
   for (const k of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]) delete env[k];
   return env;
 }
-function must<T>(ref: string, what: string, fn: () => T): T {
-  try { return fn(); } catch { throw new CommittedPlanError("corpus-git-resolution", [ref], `${what} does not resolve`); }
+function must<T>(ref: string, what: string, fn: () => T, tooLarge?: string): T {
+  try { return fn(); } catch (error) { if (tooLarge !== undefined && error instanceof Error && /maxbuffer/i.test(error.message)) throw new CommittedPlanError(tooLarge, [ref], `${what} exceeds the read limit`); throw new CommittedPlanError("corpus-git-resolution", [ref], `${what} does not resolve`); }
 }
 // The only git access of P03: regular blob reads by OID under the named tree, never the worktree.
 export function liveCommittedPlanGit(): CommittedPlanGit {
-  const run = (repoDir: string, ...args: string[]): Buffer => execFileSync("git", args, { cwd: repoDir, encoding: "buffer", env: isolatedEnv() }) as Buffer;
+  const run = (repoDir: string, ...args: string[]): Buffer => execFileSync("git", args, { cwd: repoDir, encoding: "buffer", env: isolatedEnv(), maxBuffer: 32 * 1024 * 1024 }) as Buffer;
   const text = (repoDir: string, ...args: string[]): string => run(repoDir, ...args).toString("utf8").trim();
   return {
     commitTree: (repoDir, commit) => text(repoDir, "rev-parse", `${commit}^{tree}`),
@@ -100,6 +100,7 @@ export function admitCommittedPlan<T>(args: AdmitCommittedPlanArgs<T>): T {
   if (args.split !== doc.plan.split) throw new CommittedPlanError("corpus-split-mismatch", refs, `wanted ${doc.plan.split}, saw ${args.split}`);
   const cutoffMs = Date.parse(doc.cutoff_utc);
   if (!Number.isFinite(cutoffMs)) throw new CommittedPlanError("corpus-cutoff-invalid", refs, `${doc.cutoff_utc} is not a date`);
+  if (doc.plan.cutoff_ref !== doc.cutoff_utc) throw new CommittedPlanError("corpus-cutoff-ref-mismatch", refs, "cutoff_ref does not match cutoff_utc");
   const seen = new Set<string>();
   const sources: SourceByteView[] = [];
   for (const input of doc.plan.inputs) {
@@ -120,14 +121,15 @@ export function admitCommittedPlan<T>(args: AdmitCommittedPlanArgs<T>): T {
     const atMs = Date.parse(must(ref, `commit ${row.source_version}`, () => git.commitTime(args.repoDir, row.source_version)));
     if (!Number.isFinite(atMs) || atMs > cutoffMs) throw new CommittedPlanError("corpus-cutoff-exceeded", [ref], `the commit is after ${doc.cutoff_utc}`);
     const entry = must(ref, `tree ${row.tree}`, () => git.treeEntry(args.repoDir, row.tree, path));
-    if (entry === null || entry.mode !== "100644") throw new CommittedPlanError("corpus-tree-membership", [ref], `${path} is not a regular file of tree ${row.tree}`);
+    if (entry === null || (entry.mode !== "100644" && entry.mode !== "100755")) throw new CommittedPlanError("corpus-tree-membership", [ref], `${path} is not a regular file of tree ${row.tree}`);
     if (entry.blob !== input.blob || entry.blob !== row.blob) throw new CommittedPlanError("corpus-blob-mismatch", [ref], "the tree blob is not the declared blob");
-    const bytes = must(ref, `blob ${entry.blob}`, () => git.readBlob(args.repoDir, entry.blob));
+    const bytes = must(ref, `blob ${entry.blob}`, () => git.readBlob(args.repoDir, entry.blob), "corpus-blob-too-large");
     if (`sha256:${sha256Hex(bytes)}` !== input.raw_sha256) throw new CommittedPlanError("corpus-digest-mismatch", [ref], "the blob bytes do not match raw_sha256");
     sources.push({ source_ref: ref, path, tree: row.tree, blob: entry.blob, bytes, start: 0, end: bytes.length });
   }
+  for (const v of doc.source_versions) if (!seen.has(v.source_ref)) throw new CommittedPlanError("corpus-source-version-orphan", [v.source_ref], "no plan input resolves this source_version row");
   const inputs = [...doc.plan.inputs]
     .sort((a, b) => (a.source_ref < b.source_ref ? -1 : a.source_ref > b.source_ref ? 1 : 0))
     .map((i) => ({ source_ref: i.source_ref, uri: i.uri, tree: i.tree, blob: i.blob, raw_sha256: i.raw_sha256, dedup_clusters: [...i.dedup_clusters] }));
-  return args.extractor({ inputSchema: "engram_corpus_committed_plan_v1", inputSha256: `sha256:${sha256Hex(args.planText)}`, cutoffUtc: doc.cutoff_utc, inputs, sources });
+  return args.extractor({ inputSchema: "engram_corpus_committed_plan_v1", inputSha256: `sha256:${sha256Hex(args.planText)}`, cutoffUtc: doc.cutoff_utc, planSplit: doc.plan.split, familyId: doc.plan.family_id, producerPins: { ...doc.producer_pins }, inputs, sources });
 }
