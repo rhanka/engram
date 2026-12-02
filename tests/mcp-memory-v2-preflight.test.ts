@@ -697,6 +697,87 @@ describe('tests/mcp-memory-v2-preflight.test.ts', () => {
     });
   });
 
+  it('b1: an own __proto__ member refuses at every level, scalar or object', () => {
+    const withOwnProto = (host: object, value: unknown): object => {
+      const clone = JSON.parse(JSON.stringify(host));
+      Object.defineProperty(clone, '__proto__', {
+        value,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+      return clone;
+    };
+    // Receipt top level, scalar and object values.
+    expect(verifyCoSignatureReceiptV2(withOwnProto(RECEIPT_FIXTURE, 'x'))).toEqual({
+      ok: false,
+      reason: 'Invalid co-signature receipt',
+    });
+    expect(verifyCoSignatureReceiptV2(withOwnProto(RECEIPT_FIXTURE, { injected: 1 }))).toEqual({
+      ok: false,
+      reason: 'Invalid co-signature receipt',
+    });
+    // Inside the payload and inside each attestation.
+    const protoPayload = JSON.parse(JSON.stringify(RECEIPT_FIXTURE)) as CoSignatureReceiptV2;
+    Object.defineProperty(protoPayload.payload, '__proto__', {
+      value: 'x',
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+    expect(verifyCoSignatureReceiptV2(protoPayload)).toEqual({
+      ok: false,
+      reason: 'Invalid co-signature receipt',
+    });
+    for (const side of ['engramOwnerAttestation', 'sentropicOwnerAttestation'] as const) {
+      const protoAttestation = JSON.parse(JSON.stringify(RECEIPT_FIXTURE)) as CoSignatureReceiptV2;
+      Object.defineProperty(protoAttestation[side], '__proto__', {
+        value: 'x',
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+      expect(verifyCoSignatureReceiptV2(protoAttestation)).toEqual({
+        ok: false,
+        reason: 'Invalid co-signature receipt',
+      });
+    }
+    // In the v1 and v2 profile bindings, scalar and object values.
+    expect(validateMemoryHostProfileBindingsV1(withOwnProto(v2Bindings, 'x')).ok).toBe(false);
+    expect(validateMemoryHostProfileBindingsV2(withOwnProto(v2Bindings, 'x')).ok).toBe(false);
+    expect(validateMemoryHostProfileBindingsV2(withOwnProto(v2Bindings, { injected: 1 })).ok).toBe(false);
+    // A normal extra key and a constructor key are still refused too.
+    expect(verifyCoSignatureReceiptV2({ ...RECEIPT_FIXTURE, unexpected: 1 })).toEqual({
+      ok: false,
+      reason: 'Invalid co-signature receipt',
+    });
+    // Symbol-keyed members refuse without throwing (X5).
+    const symReceipt = JSON.parse(JSON.stringify(RECEIPT_FIXTURE));
+    (symReceipt as Record<symbol, unknown>)[Symbol('x')] = 1;
+    expect(verifyCoSignatureReceiptV2(symReceipt)).toEqual({
+      ok: false,
+      reason: 'Invalid co-signature receipt',
+    });
+    const symBindings = { ...v2Bindings };
+    (symBindings as unknown as Record<symbol, unknown>)[Symbol('x')] = 1;
+    expect(validateMemoryHostProfileBindingsV2(symBindings).ok).toBe(false);
+    expect(
+      validateMemoryHostProfileBindingsV1(
+        (() => {
+          const v1 = { ...MEMORY_FROZEN_PROFILE_BINDINGS_V1 };
+          (v1 as unknown as Record<symbol, unknown>)[Symbol('x')] = 1;
+          return v1;
+        })(),
+      ).ok,
+    ).toBe(false);
+    // Sparse and non-canonical arrays refuse instead of building a sparse
+    // snapshot (N5); no current closed schema admits an array position.
+    expect(verifyCoSignatureReceiptV2([RECEIPT_FIXTURE] as unknown)).toEqual({
+      ok: false,
+      reason: 'Invalid co-signature receipt',
+    });
+  });
+
 });
 
 interface ProxyStats {
