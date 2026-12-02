@@ -41,7 +41,7 @@ export {
   PROACTIVE_STAGE1_BASE_AGENTS_BPS, PROACTIVE_STAGE1_CODE_AGENTS_BPS, PROACTIVE_STAGE1_CONDUCTOR_BPS,
   PROACTIVE_STAGE1_CONTROL_BPS, PROACTIVE_STAGE1_EXECUTIF_BPS, PROACTIVE_STAGE1_MANDATAIRE_BPS,
   PROACTIVE_VERIFICATION_CATEGORIES, admitProactiveContext, admitProactiveEvent, analyzeProactiveRole,
-  brandsAreRequired, decideStageTwo, isPureControlActivity, isUnassignedTrigger, readClockMs,
+  decideStageTwo, isPureControlActivity, isUnassignedTrigger, readClockMs,
   resolveProactiveRole, scoreProactiveRoles, touchesForbiddenPaths,
 } from "./proactive-role-analyzer.js";
 export type {
@@ -74,3 +74,29 @@ export {
   evaluateActorCapabilities, parseSubagentAddress, resolveSubagentRoleInheritance,
   upsertRoleOntologyGraph, verifyArchiV1Unchanged,
 } from "./upsert-role-ontology.js";
+
+import type { ProposalId } from "./proactive-role-analyzer.js";
+import type { DecisionNodeId, EngramTxId } from "./harness-overlay-serializer.js";
+import type { H2ARole } from "./contracts.js";
+
+/**
+ * Compile-time proof that barrel brands cannot be forged from plain strings.
+ * Never called at runtime; every `@ts-expect-error` directive is consumed by
+ * `npm run lint` (`tsc --noEmit` reads this file), and the subpath suite
+ * repeats the stripped-directive negative control through the TS API.
+ */
+function __h2aLineageBrandProof(): void {
+  const takeProposal = (id: ProposalId): ProposalId => id;
+  // @ts-expect-error - a plain string is not a branded ProposalId
+  takeProposal("prp_cccccccccccccccccccccccccccccccc");
+  const takeDecision = (id: DecisionNodeId): DecisionNodeId => id;
+  // @ts-expect-error - a plain string is not a branded DecisionNodeId
+  takeDecision("decision-1");
+  const takeTx = (id: EngramTxId): EngramTxId => id;
+  // @ts-expect-error - a plain string is not a branded EngramTxId
+  takeTx("tx-1");
+  const takeRole = (role: H2ARole): H2ARole => role;
+  // @ts-expect-error - an unknown string is not a closed H2ARole
+  takeRole("BOSS");
+}
+void __h2aLineageBrandProof;
