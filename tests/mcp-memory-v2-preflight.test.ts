@@ -475,4 +475,85 @@ describe('tests/mcp-memory-v2-preflight.test.ts', () => {
     expect(providerEntry.includes('@sentropic/mcp-platform/memory')).toBe(true);
   });
 
+  it('robustness: single-read proxies pass, hostile and revoked inputs never throw', () => {
+    const { proxy, stats } = makeSingleReadProxy(RECEIPT_FIXTURE);
+    expect(verifyCoSignatureReceiptV2(proxy)).toEqual({ ok: true, value: RECEIPT_FIXTURE });
+    for (const path of ['$', '$.payload', '$.engramOwnerAttestation', '$.sentropicOwnerAttestation']) {
+      expect(stats.get(path)?.ownKeys).toBe(1);
+    }
+    const { proxy: bindingsProxy, stats: bindingsStats } = makeSingleReadProxy({ ...v2Bindings });
+    expect(validateMemoryHostProfileBindingsV2(bindingsProxy).ok).toBe(true);
+    expect(bindingsStats.get('$')?.ownKeys).toBe(1);
+    const hostile = new Proxy({}, { ownKeys() { throw new Error('hostile'); } });
+    expect(verifyCoSignatureReceiptV2(hostile).ok).toBe(false);
+    expect(validateMemoryHostProfileBindingsV2(hostile).ok).toBe(false);
+    expect(validateMemoryHostProfileBindingsV1(hostile).ok).toBe(false);
+    const getterInput = {
+      ...v2Bindings,
+      get wireProfileId(): string {
+        throw new Error('getter');
+      },
+    };
+    expect(validateMemoryHostProfileBindingsV2(getterInput).ok).toBe(false);
+    const { proxy: doomed, revoke } = Proxy.revocable({ ...v2Bindings }, {});
+    revoke();
+    expect(validateMemoryHostProfileBindingsV2(doomed).ok).toBe(false);
+    expect(verifyCoSignatureReceiptV2(doomed).ok).toBe(false);
+    // A revoked options object still fails at the entry, as a preflight refusal.
+    const { proxy: doomedOptions, revoke: revokeOptions } = Proxy.revocable(testOptions(v2Bindings, {}), {});
+    revokeOptions();
+    expect(() => createEngramMemoryProviderV1(doomedOptions as McpMemoryProviderOptions)).toThrow(
+      McpMemoryPreflightError,
+    );
+  });
+
 });
+
+interface ProxyStats {
+  ownKeys: number;
+  gets: number;
+}
+
+function makeSingleReadProxy<T>(
+  value: T,
+  stats: Map<string, ProxyStats> = new Map(),
+  path = '$',
+): { readonly proxy: T; readonly stats: ReadonlyMap<string, ProxyStats> } {
+  if (value === null || typeof value !== 'object') return { proxy: value, stats };
+  if (Array.isArray(value)) {
+    const items = value.map((item, index) => makeSingleReadProxy(item, stats, `${path}[${index}]`).proxy);
+    return { proxy: items as unknown as T, stats };
+  }
+  const entry: ProxyStats = { ownKeys: 0, gets: 0 };
+  stats.set(path, entry);
+  const clone: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    clone[key] = makeSingleReadProxy(item, stats, `${path}.${key}`).proxy;
+  }
+  const proxy = new Proxy(clone, {
+    ownKeys(target) {
+      entry.ownKeys += 1;
+      if (entry.ownKeys > 1) throw new Error(`ownKeys read twice at ${path}`);
+      return Reflect.ownKeys(target);
+    },
+    get(target, prop, receiver) {
+      entry.gets += 1;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  return { proxy: proxy as T, stats };
+}
+
+const badV2Binding: MemoryHostProfileBindingsV2 = {
+  ...MEMORY_FROZEN_PROFILE_BINDINGS_V2,
+  // @ts-expect-error the v1 wire id is not a v2 host binding
+  wireProfileId: 'sentropic.engram.memory-wire/v1',
+};
+
+const badReceiptOwner: CoSignatureOwnerAttestationV2 = {
+  ...RECEIPT_FIXTURE.engramOwnerAttestation,
+  // @ts-expect-error only the two owner ids are admitted
+  signer_owner_id: 'owner:engram-l9',
+};
+
+void [badV2Binding, badReceiptOwner];
