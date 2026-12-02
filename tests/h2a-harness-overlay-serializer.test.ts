@@ -1134,3 +1134,117 @@ describe("4-E3 MINOR-4 Track punctuation boundaries", () => {
     }
   });
 });
+describe("4-E3 MAJOR-2 scope token binding and envelope type", () => {
+  it("refuses substring, missing repo, missing ws, and bogus type", () => {
+    function policy(scope: string, type = "event"): string {
+      const u: Record<string, unknown> = { protocol: "sentropic.h2a", version: "0.1",
+        id: "policy:d18", type, artifactKind: "POLICY", createdAt: NOW,
+        actor: { instance: "h2a:principal", role: "PRINCIPAL", scope },
+        body: { kind: "POLICY", id: "policy:d18", scope, rule: "d18-readonly-slices/v1",
+          sourceAuthority: "h2a", adoptionMode: "ratified",
+          parameters: { allowedSlices: ["track"] } } };
+      const bytes = jcs(u);
+      const sig = sign(null, Buffer.from(bytes, "utf8"), PRIV).toString("base64");
+      return JSON.stringify({ ...u, signatures: [{ by: "key:principal", alg: "ed25519", value: sig }] });
+    }
+    const cases: [string, string][] = [
+      ["tenant:tenant-a repo:repo-a ws:workspace-a extra", "m2-extra-top-000001"],
+      ["tenant:tenant-a repo:repo-a", "m2-no-ws-000000001"],
+      ["xtenant-ax repo-ax", "m2-substr-0000000001"],
+      ["tenant:tenant-a repo:repo-a ws:workspace-a", "m2-badtype-00000001"],
+    ];
+    const scopes = [
+      "tenant:tenant-a repo:repo-a ws:workspace-a extra",
+      "tenant:tenant-a repo:repo-a",
+      "xtenant-ax repo-ax",
+      BOUND_SCOPE,
+    ];
+    for (let idx = 0; idx < cases.length; idx++) {
+      const [, key] = cases[idx] as [string, string];
+      const scope = scopes[idx] as string;
+      const type = idx === 3 ? "bogus" : "event";
+      const pol = policy(scope, type);
+      const out = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+        idempotencyKey: key, signedD18PolicyEnvelopeUtf8: pol,
+        overlayDelta: { ruleKind: "d18-non-memory-slice-policy", summary: "Scope bind",
+          constraint: { allowedSlices: ["track"] } } }, baseOpts(),
+      ) as { status: string };
+      if (idx === 0) {
+        expect(out.status).toBe("recorded-and-serialized");
+      } else {
+        expect(out.status).toBe("refused");
+      }
+    }
+    const bodyScope = BOUND_SCOPE;
+    const actorScope = "tenant:tenant-a ws:workspace-a";
+    const u2: Record<string, unknown> = { protocol: "sentropic.h2a", version: "0.1",
+      id: "policy:d18", type: "event", artifactKind: "POLICY", createdAt: NOW,
+      actor: { instance: "h2a:principal", role: "PRINCIPAL", scope: actorScope },
+      body: { kind: "POLICY", id: "policy:d18", scope: bodyScope,
+        rule: "d18-readonly-slices/v1", sourceAuthority: "h2a", adoptionMode: "ratified",
+        parameters: { allowedSlices: ["track"] } } };
+    const b2 = jcs(u2);
+    const s2 = sign(null, Buffer.from(b2, "utf8"), PRIV).toString("base64");
+    const actorNoRepo = JSON.stringify(
+      { ...u2, signatures: [{ by: "key:principal", alg: "ed25519", value: s2 }] },
+    );
+    const outActor = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "m2-actor-norepo-001", signedD18PolicyEnvelopeUtf8: actorNoRepo,
+      overlayDelta: { ruleKind: "d18-non-memory-slice-policy", summary: "Actor no repo",
+        constraint: { allowedSlices: ["track"] } } }, baseOpts(),
+    ) as { status: string };
+    expect(outActor.status).toBe("refused");
+  });
+});
+describe("4-E3 MAJOR-6 mutants and accepted paths", () => {
+  it("refuses a wrong-rule envelope and pins unsorted D18", () => {
+    const badBody: Record<string, unknown> = { kind: "POLICY", id: "policy:d18",
+      scope: BOUND_SCOPE, rule: "wrong-rule/v1", sourceAuthority: "h2a",
+      adoptionMode: "ratified", parameters: { allowedSlices: ["track"] } };
+    const u: Record<string, unknown> = { protocol: "sentropic.h2a", version: "0.1",
+      id: "policy:d18", type: "event", artifactKind: "POLICY", createdAt: NOW,
+      actor: { instance: "h2a:principal", role: "PRINCIPAL", scope: BOUND_SCOPE }, body: badBody };
+    const bytes = jcs(u);
+    const sig = sign(null, Buffer.from(bytes, "utf8"), PRIV).toString("base64");
+    const badPol = JSON.stringify({ ...u, signatures: [{ by: "key:principal", alg: "ed25519", value: sig }] });
+    const bad = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "m6-wrong-rule-00001", signedD18PolicyEnvelopeUtf8: badPol,
+      overlayDelta: { ruleKind: "d18-non-memory-slice-policy", summary: "Wrong rule",
+        constraint: { allowedSlices: ["track"] } } }, baseOpts(),
+    ) as { status: string };
+    expect(bad.status).toBe("refused");
+    const unsorted = signedD18Policy("PRINCIPAL", ["track", "architecture"]);
+    const out = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "m6-unsorted-d18-001", signedD18PolicyEnvelopeUtf8: unsorted,
+      overlayDelta: { ruleKind: "d18-non-memory-slice-policy", summary: "Unsorted D18",
+        constraint: { allowedSlices: ["track", "architecture"] } } }, baseOpts(),
+    ) as { status: string; serializedOverlayUtf8Jcs: string; serializedOverlaySha256: string };
+    expect(out.status).toBe("recorded-and-serialized");
+    const overlay = JSON.parse(out.serializedOverlayUtf8Jcs) as Record<string, unknown>;
+    expect((overlay["nonMemorySlicePolicyD18"] as Record<string, unknown>)["allowedSlices"])
+      .toEqual(["architecture", "track"]);
+  });
+  it("records scope, categories, and repo D10 goldens", () => {
+    const scope = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "m6-scope-golden-001",
+      overlayDelta: { ruleKind: "narrow-dev-scope", summary: "Narrow scope golden",
+        constraint: { allowedDevScopeGlobs: ["src/a/**"] } } }, baseOpts(),
+    ) as { status: string; serializedOverlayUtf8Jcs: string };
+    expect(scope.status).toBe("recorded-and-serialized");
+    expect(JSON.parse(scope.serializedOverlayUtf8Jcs).decisions.length).toBe(1);
+    const cats = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "m6-cats-golden-0001",
+      overlayDelta: { ruleKind: "require-verification-categories", summary: "Cats golden",
+        constraint: { requiredVerificationCategories: ["static", "unit"] } } }, baseOpts(),
+    ) as { status: string; serializedOverlayUtf8Jcs: string };
+    expect(cats.status).toBe("recorded-and-serialized");
+    const d10 = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "m6-d10-golden-00001",
+      overlayDelta: { ruleKind: "d10-context-transfer-policy", summary: "Repo D10 golden",
+        constraint: { allowRemoteContextLogsWhenMandated: false } } }, baseOpts(),
+    ) as { status: string; serializedOverlayUtf8Jcs: string };
+    expect(d10.status).toBe("recorded-and-serialized");
+    expect((JSON.parse(d10.serializedOverlayUtf8Jcs) as Record<string, unknown>)["repoContextTransferPolicyD10"])
+      .toEqual({ allowRemoteContextLogsWhenMandated: false });
+  });
+});
