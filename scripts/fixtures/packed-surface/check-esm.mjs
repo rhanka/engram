@@ -290,7 +290,6 @@ const EXPECTED_H2A_LINEAGE_EXPORTS = [
   "admitProactiveContext",
   "admitProactiveEvent",
   "analyzeProactiveRole",
-  "brandsAreRequired",
   "canSignArtifactKind",
   "containsTrackReference",
   "decideStageTwo",
@@ -325,6 +324,9 @@ if (JSON.stringify(actualH2aLineageExports) !== JSON.stringify(EXPECTED_H2A_LINE
 if ("__resetHarnessTestLedgers" in h2aLineageNamespace) {
   throw new Error("Test ledger reset leaked onto the packed h2a-lineage surface");
 }
+if ("brandsAreRequired" in h2aLineageNamespace) {
+  throw new Error("Proof helper brandsAreRequired leaked onto the packed h2a-lineage surface");
+}
 if (H2A_LINEAGE_ID !== "h2a") {
   throw new Error("h2a-lineage lineage id differs from contract");
 }
@@ -354,24 +356,110 @@ if (isAmbiguousTopTwo(4500, 4499) !== true || isAmbiguousTopTwo(6000, 4500) !== 
   throw new Error("h2a-lineage Stage-2 gate differs from contract");
 }
 
-const h2aLineageDecl = readDeclarationClosure("dist/h2a-lineage.d.ts");
-for (const name of [
-  "H2A_LINEAGE_ID",
-  "H2aTemplateEnvelopeRef",
-  "ProposalId",
+const EXPECTED_H2A_LINEAGE_TYPES = [
+  "AdmittedActivity",
+  "AdmittedClock",
+  "AdmittedContext",
+  "AdmittedEvent",
+  "AdmittedRuleScope",
+  "AdmittedTemplateRef",
+  "AdmittedTieBreak",
+  "AnalyzeProactiveRoleResult",
+  "AnalyzeProactiveRoleValue",
+  "AutonomyCeiling",
+  "D18OverlayProjection",
   "DecisionNodeId",
+  "EngramTxId",
+  "EvaluateActorCapabilitiesResult",
+  "H2AArtifactKind",
+  "H2AAuthorityKey",
+  "H2AMandateSignerRole",
+  "H2AMandateTrustRootPort",
+  "H2ARole",
+  "H2AWireMandateEnvelope",
+  "H2aActorCapabilityInput",
+  "H2aCanonicalTemplateId",
+  "H2aCompositionPinInput",
+  "H2aEngramHarnessLinkSidecarV1",
+  "H2aGuardDiagnostic",
+  "H2aGuardDiagnosticCode",
+  "H2aOverlayLinkEntry",
+  "H2aParentActorInput",
+  "H2aRoleTieBreakPortV1",
+  "H2aSeedGraphEdge",
+  "H2aSeedGraphNode",
+  "H2aSkillPackageOwner",
+  "H2aSubagentBindingInput",
+  "H2aTemplateEnvelopeRef",
+  "HarnessAllowedSlice",
   "HarnessOverlayDecision",
+  "HarnessOverlayOptions",
+  "HarnessRuleKind",
+  "HarnessTier",
+  "LineageRegistryClock",
+  "LineageRegistryProvenance",
+  "LineageRegistryStore",
+  "MetamodelDiagnostic",
+  "MetamodelPrivacyContext",
+  "OntologyTemplateEnvelopeRef",
+  "OverlayCode",
+  "OverlayDiagnostic",
+  "OverlayDiagnosticCode",
+  "ParseSubagentAddressResult",
+  "ProactiveRoleDiagnosticCode",
   "ProactiveRoleProposalV1",
-  "recordHarnessDecisionAndSerializeOverlay",
-  "analyzeProactiveRole",
-  "upsertRoleOntologyGraph",
-]) {
-  if (!h2aLineageDecl.includes(name)) {
-    throw new Error(`Installed h2a-lineage declarations miss ${name}`);
+  "ProactiveRoleReceiptV1",
+  "ProactiveRoleRefusal",
+  "ProactiveRoleScores",
+  "ProactiveTieBreakCandidateV1",
+  "ProactiveTieBreakRefusalCode",
+  "ProactiveTieBreakRequestV1",
+  "ProactiveTieBreakVerdictV1",
+  "ProposalId",
+  "ProposedRuleScopeV1",
+  "RecordHarnessDecisionInput",
+  "RecordHarnessDecisionResult",
+  "ResolveSubagentRoleResult",
+  "ResolvedProactiveRole",
+  "SerializedH2aHarnessOverlayV1",
+  "Sha256Digest",
+  "SignedH2AMandateWireEnvelope",
+  "StageTwoOutcome",
+  "UpsertH2aOntologyGraphInput",
+  "UpsertH2aOntologyGraphOptions",
+  "UpsertH2aOntologyGraphResult",
+  "VerifyArchiV1Result",
+];
+
+function parseH2aDeclExportNames(declText) {
+  const match = declText.match(/export\s*\{([\s\S]*?)\}/);
+  if (!match) throw new Error("Installed h2a-lineage declarations miss the export statement");
+  const runtime = [];
+  const types = [];
+  for (const part of (match[1] ?? "").split(",")) {
+    const trimmed = part.trim();
+    if (trimmed.length === 0) continue;
+    if (trimmed.startsWith("type ")) types.push(trimmed.slice(5).trim());
+    else runtime.push(trimmed);
   }
+  return { runtime: runtime.sort(), types: types.sort() };
 }
-if (h2aLineageDecl.includes("__resetHarnessTestLedgers")) {
-  throw new Error("Installed h2a-lineage declarations leaked the test ledger reset");
+
+const h2aLineageDecl = readDeclarationClosure("dist/h2a-lineage.d.ts");
+const h2aTopDecl = readFileSync(new URL("dist/h2a-lineage.d.ts", installedRoot), "utf8");
+const parsedDecl = parseH2aDeclExportNames(h2aTopDecl);
+const parsedCombined = [...parsedDecl.runtime, ...parsedDecl.types].sort();
+const expectedCombined = [...EXPECTED_H2A_LINEAGE_EXPORTS, ...EXPECTED_H2A_LINEAGE_TYPES].sort();
+if (JSON.stringify(parsedCombined) !== JSON.stringify(expectedCombined)) {
+  const missing = expectedCombined.filter((name) => !parsedCombined.includes(name));
+  const extra = parsedCombined.filter((name) => !expectedCombined.includes(name));
+  throw new Error(`Installed h2a-lineage declaration inventory differs (missing ${missing.join(",")} extra ${extra.join(",")})`);
+}
+for (const leaked of ["__resetHarnessTestLedgers", "brandsAreRequired"]) {
+  const pattern = new RegExp(`\\b${leaked}\\b`);
+  if (pattern.test(h2aTopDecl) || pattern.test(h2aLineageDecl)) {
+    throw new Error(`Installed h2a-lineage declarations leaked ${leaked}`);
+  }
 }
 
 console.log("ESM h2a-lineage runtime exports and declarations verified");
