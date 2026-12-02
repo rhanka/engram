@@ -1231,7 +1231,7 @@ export function createSessionContextEngineV1(options: {
         return deliver(diff.items, diff.rawTextByRef, "diff", heldRefs, diff.overflow);
       });
     },
-    computeReadOnlyDelivery(input) {
+    computeReadOnlyDelivery(rawInput) {
       try {
       // D18 serves only code-authored repo slices (track/git/architecture/rules) with
       // disclosure text. No session-derived text crosses: provider entries are filtered
@@ -1240,16 +1240,18 @@ export function createSessionContextEngineV1(options: {
       // payload key. This matches the row-30 precedent where rules reach both readers
       // verbatim (t3g(d)), so no deny-list or PII screening applies to these slices.
       const obj = decodeStrictObject(
-        snapshot(input),
+        snapshot(rawInput),
         "computeReadOnlyDelivery",
         ["key", "allowedSlices", "request"],
         ["key", "allowedSlices", "request"],
       );
-      void decodeEngineKey(obj.key);
-      const keyString = keyOf(input.key);
-      const base = buildInitialQuery(input.key);
+      const key = decodeEngineKey(obj.key);
+      const allowedRaw = obj.allowedSlices as readonly unknown[];
+      const requestRaw = obj.request as Record<string, unknown>;
+      const keyString = keyOf(key);
+      const base = buildInitialQuery(key);
       let query = base;
-      const loopRaw = (input.request as { readonly loop?: { readonly trackScope: readonly SessionTrackScopeRefV1[] } }).loop;
+      const loopRaw = (requestRaw as { readonly loop?: { readonly trackScope: readonly SessionTrackScopeRefV1[] } }).loop;
       if (loopRaw !== undefined && Array.isArray(loopRaw.trackScope)) {
         const cleanScope = loopRaw.trackScope.map((e) => ({
           repoKey: e.repoKey,
@@ -1276,7 +1278,7 @@ export function createSessionContextEngineV1(options: {
         };
         query = { ...bare, digest: queryDigestOf(bare) };
       }
-      const allowed = new Set<string>(input.allowedSlices);
+      const allowed = new Set<string>(allowedRaw as string[]);
       const scopedRules =
         options.rulesProvider === undefined
           ? undefined
@@ -1305,14 +1307,14 @@ export function createSessionContextEngineV1(options: {
         readySlicePayloads: filteredEvaluated.payloads,
         byteLength: filteredEvaluated.byteLength,
       };
-      const slot = JSON.stringify([keyString, input.key.sessionId]);
+      const slot = JSON.stringify([keyString, key.sessionId]);
       const prior = readOnlySeen.get(slot);
       const watermark: SessionContextWatermarkV1 = {
         queryId: query.queryId,
         queryVersion: query.version,
         cursor,
       };
-      if (input.request.reset !== undefined || input.request.held === undefined) {
+      if (requestRaw.reset !== undefined || requestRaw.held === undefined) {
         const refs = new Set(filteredView.items.map((item) => item.ref));
         rememberReadOnlySeen(slot, { watermark, refs });
         return {
@@ -1328,7 +1330,7 @@ export function createSessionContextEngineV1(options: {
           },
         };
       }
-      const held = input.request.held;
+      const held = requestRaw.held as { readonly queryId: string; readonly queryVersion: number; readonly cursor: string };
       const matchesPrior =
         prior !== undefined &&
         held.queryId === prior.watermark.queryId &&
