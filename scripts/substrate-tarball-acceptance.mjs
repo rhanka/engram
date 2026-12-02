@@ -1148,11 +1148,37 @@ export async function runTarballAcceptance({ repoRoot = REPO_ROOT } = {}) {
       }
       return combined;
     })();
-    if (!h2aDeclClosure.includes("recordHarnessDecisionAndSerializeOverlay")) {
+    const h2aTopDeclText = readText(join(installedDir, "dist", "h2a-lineage.d.ts")) ?? "";
+    const h2aExportMatch = h2aTopDeclText.match(/export\s*\{([\s\S]*?)\}/);
+    if (!h2aExportMatch) {
+      throw new Error("installed h2a-lineage declarations miss the export statement");
+    }
+    const h2aDeclRuntime = [];
+    const h2aDeclTypes = [];
+    for (const part of (h2aExportMatch[1] ?? "").split(",")) {
+      const trimmed = part.trim();
+      if (trimmed.length === 0) continue;
+      if (trimmed.startsWith("type ")) h2aDeclTypes.push(trimmed.slice(5).trim());
+      else h2aDeclRuntime.push(trimmed);
+    }
+    h2aDeclRuntime.sort();
+    h2aDeclTypes.sort();
+    for (const requiredType of ["ProposalId", "HarnessOverlayDecision", "DecisionNodeId", "EngramTxId"]) {
+      if (!h2aDeclTypes.includes(requiredType)) {
+        throw new Error(`installed h2a-lineage declaration closure misses type ${requiredType}`);
+      }
+    }
+    if (h2aDeclTypes.includes("__resetHarnessTestLedgers") || h2aDeclRuntime.includes("__resetHarnessTestLedgers")) {
+      throw new Error("installed h2a-lineage declarations leaked the test ledger reset");
+    }
+    if (h2aDeclTypes.includes("brandsAreRequired") || h2aDeclRuntime.includes("brandsAreRequired")) {
+      throw new Error("installed h2a-lineage declarations leaked the proof helper");
+    }
+    if (!h2aDeclRuntime.includes("recordHarnessDecisionAndSerializeOverlay")) {
       throw new Error("installed h2a-lineage declaration closure misses expected exports");
     }
-    if (h2aDeclClosure.includes("__resetHarnessTestLedgers")) {
-      throw new Error("installed h2a-lineage declarations leaked the test ledger reset");
+    if (!h2aDeclClosure.includes("H2ARole")) {
+      throw new Error("installed h2a-lineage declaration closure misses H2ARole");
     }
 
     const entries = publishedEntryFiles(installedDir, installedManifest);
