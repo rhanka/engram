@@ -279,35 +279,70 @@ describe("dreaming promotion and D23 recall", () => {
   });
 
   it("never repairs a refused proposal while its extinction marker stands", () => {
-    const digest = computePromotionExtinctionDigestV1(freeze({
-      proposal_digest: dg("2"),
-    }));
+    const tuple = {
+      target_domain: "track",
+      canonical_subject_key: "subj-1",
+      sorted_citation_digests: [dg("a"), dg("b")],
+      track_template_version: "1.0.0",
+    };
+    const digest = computePromotionExtinctionDigestV1(freeze({ ...tuple }));
     expect(digest.ok).toBe(true);
     if (digest.ok !== true) return;
-    expect(digest.value.extinction_marker_digest).toMatch(/^sha256:[0-9a-f]{64}$/);
-    const again = computePromotionExtinctionDigestV1(freeze({
-      proposal_digest: dg("2"),
-    }));
+    // Literal pin: the domain string is part of the digest, so a domain
+    // mutant no longer survives (M1, mutant C).
+    expect(digest.value.extinction_marker_digest).toBe(
+      "sha256:421e068d99aa4684043114742ee69f4b076593a57b5c0242a831aa9a13ed9c27");
+    // Independent recomputation through node:crypto plus the shared JCS codec.
+    const expected = `sha256:${createHash("sha256")
+      .update("engram-memory/dreaming-promotion-extinction/v1\0", "utf8")
+      .update(canonicalizeJcs({ ...tuple }), "utf8")
+      .digest("hex")}`;
+    expect(digest.value.extinction_marker_digest).toBe(expected);
+    const again = computePromotionExtinctionDigestV1(freeze({ ...tuple }));
     expect(again).toEqual(digest);
     const clear = verifyPromotionResubmissionV1(freeze({
-      proposal_digest: dg("2"),
+      ...tuple,
       extinction_marker_digests: [],
     }));
-    expect(clear.ok).toBe(true);
+    expect(clear).toEqual({ ok: true, value: { clear: true } });
+    // A reworded proposal carries the same tuple, so it stays blocked: the
+    // marker no longer depends on the proposal wording (M1).
     const blocked = verifyPromotionResubmissionV1(freeze({
-      proposal_digest: dg("2"),
+      ...tuple,
       extinction_marker_digests: [digest.value.extinction_marker_digest],
     }));
     expect(blocked.ok).toBe(false);
     if (blocked.ok === false) {
       expect(blocked.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
-      expect(blocked.refusal.path).toBe("proposal_digest");
+      expect(blocked.refusal.path).toBe("resubmission.canonical_subject_key");
+      expect(blocked.refusal.reason).toBe("refused_proposal_extinct");
     }
     const stillBlocked = verifyPromotionResubmissionV1(freeze({
-      proposal_digest: dg("2"),
+      ...tuple,
       extinction_marker_digests: [digest.value.extinction_marker_digest],
     }));
     expect(stillBlocked.ok).toBe(false);
+    // A newly verified primary citation releases the resubmission.
+    const releasedByCitation = verifyPromotionResubmissionV1(freeze({
+      ...tuple,
+      sorted_citation_digests: [dg("a"), dg("b"), dg("c")],
+      extinction_marker_digests: [digest.value.extinction_marker_digest],
+    }));
+    expect(releasedByCitation).toEqual({ ok: true, value: { clear: true } });
+    // A newly registered template version releases it as well.
+    const releasedByVersion = verifyPromotionResubmissionV1(freeze({
+      ...tuple,
+      track_template_version: "1.1.0",
+      extinction_marker_digests: [digest.value.extinction_marker_digest],
+    }));
+    expect(releasedByVersion).toEqual({ ok: true, value: { clear: true } });
+    // Unsorted citations are refused instead of hashed.
+    const unsorted = computePromotionExtinctionDigestV1(freeze({
+      ...tuple,
+      sorted_citation_digests: [dg("b"), dg("a")],
+    }));
+    expectRefusal(unsorted, "DREAMING_INVALID_SCHEMA",
+      "extinction.sorted_citation_digests[1]");
   });
 
   it("names Track as the sole accepting authority of a template evolution", () => {
