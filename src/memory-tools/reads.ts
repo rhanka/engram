@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { receiptDigest } from '../../engram-memory/dist/digests.js';
 import type { MemoryReadFacetsV1 } from '../../engram-memory/dist/reads.js';
 import type { AuthorizationContextV1, ClockPort, MemoryErrorV1 } from '../../engram-memory/dist/contracts/index.js';
+import type { SessionContextBindingV1 } from './session-binding.js';
 import { DEFAULT_RECALL_CAPABILITY_POLICY, type GetInputV1, type SearchInputV1, type SearchPageV1, type ToolResultV1, type PublicMemoryErrorCode } from '../mcp/memory/contracts.js';
 import { createToolSuccessEnvelope, isValidTrustedAuditId, mapNeutralMemoryErrorToPublic, TrustedContextUnavailableProtocolError } from '../mcp/memory/errors.js';
 import { isValidCursor, isValidInstant, isValidOpaqueRef, validateGetInputV1, validateGetOutputV1, validateSearchInputV1, validateSearchOutputV1 } from '../mcp/memory/schemas.js';
@@ -24,6 +25,11 @@ export interface MemoryReadInvocationV1 {
   policy_version: string;
   authorization_epoch: string;
   deadline_at: string;
+  /**
+   * SJ-5c: the host-verified session binding of the `v2` projection, copied
+   * by the provider. Absent when the projection carries none.
+   */
+  readonly session_binding?: SessionContextBindingV1;
 }
 export interface MemoryReadPageStateV1 {
   readonly binding_digest: string;
