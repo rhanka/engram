@@ -143,3 +143,87 @@ export function selectForgottenPermanentFactsV1(input: unknown, clock: unknown)
       window_size: FORGOTTEN_DELIVERY_WINDOW_V1, marks: Object.freeze(marks) });
   });
 }
+
+const INVALIDATE_KEYS = new Set(["marks", "record_states"]);
+const INVALIDATE_REQUIRED = [...INVALIDATE_KEYS];
+
+const MARK_KEYS = new Set(["schema_version", "record_id", "pass_idempotency_key",
+  "source_digest_sha256", "created_at", "authored_by", "disclosure"]);
+const MARK_REQUIRED = [...MARK_KEYS];
+
+const STATE_KEYS = new Set(["record_id", "state"]);
+const STATE_REQUIRED = [...STATE_KEYS];
+
+function parseRecallMark(value: unknown, path: string): AdmittedRecallMarkV1 {
+  if (!isPlainDreamingRecord(value as PlainDreamingValue)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path, `${path} must be a plain object`);
+  }
+  const rec = value as PlainDreamingRecord;
+  assertClosedKeys(rec, path, MARK_KEYS, MARK_REQUIRED);
+  const version = rec.schema_version!;
+  if (version !== 1) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.schema_version`,
+      `${path}.schema_version must be 1`);
+  }
+  const recordId = parseNonBlankId(rec.record_id!, `${path}.record_id`);
+  const passKey = parsePassKey(rec.pass_idempotency_key!, `${path}.pass_idempotency_key`);
+  const digest = parseDigest(rec.source_digest_sha256!, `${path}.source_digest_sha256`);
+  if (typeof rec.created_at! !== "string" || !INSTANT_RE.test(rec.created_at!)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.created_at`,
+      `${path}.created_at must be an RFC 3339 UTC ms instant`);
+  }
+  if (rec.authored_by! !== "dreaming") {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.authored_by`,
+      `${path}.authored_by must be dreaming`);
+  }
+  if (rec.disclosure! !== "ref") {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.disclosure`,
+      `${path}.disclosure must be ref`);
+  }
+  return Object.freeze({
+    schema_version: 1 as const,
+    record_id: recordId,
+    pass_idempotency_key: passKey,
+    source_digest_sha256: digest,
+    created_at: rec.created_at! as Instant,
+    authored_by: "dreaming" as const,
+    disclosure: "ref" as const,
+  }) as AdmittedRecallMarkV1;
+}
+
+/** Drops every mark whose record left `accepted_current` at once (`S3-g`, `SJ:544`). */
+export function invalidateRecalledMarksV1(input: unknown)
+  : DreamingResultV1<{ readonly surviving: readonly AdmittedRecallMarkV1[] }> {
+  return enterDreaming("invalidate", () => {
+    const rec = readRootRecordOnce(input, "invalidate");
+    assertClosedKeys(rec, "invalidate", INVALIDATE_KEYS, INVALIDATE_REQUIRED);
+    const rawMarks = rec.marks!;
+    if (!Array.isArray(rawMarks)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "invalidate.marks",
+        "invalidate.marks must be a mark list");
+    }
+    const marks: AdmittedRecallMarkV1[] = [];
+    for (let i = 0; i < rawMarks.length; i += 1) {
+      marks.push(parseRecallMark(rawMarks[i], `invalidate.marks[${i}]`));
+    }
+    const rawStates = rec.record_states!;
+    if (!Array.isArray(rawStates)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "invalidate.record_states",
+        "invalidate.record_states must be a state list");
+    }
+    const states = new Map<string, string>();
+    for (let i = 0; i < rawStates.length; i += 1) {
+      const base = `invalidate.record_states[${i}]`;
+      const raw = rawStates[i];
+      if (!isPlainDreamingRecord(raw as PlainDreamingValue)) {
+        refuseDreaming("DREAMING_INVALID_SCHEMA", base, `${base} must be a plain object`);
+      }
+      const row = raw as PlainDreamingRecord;
+      assertClosedKeys(row, base, STATE_KEYS, STATE_REQUIRED);
+      states.set(parseNonBlankId(row.record_id!, `${base}.record_id`),
+        parseNonBlankId(row.state!, `${base}.state`));
+    }
+    const surviving = marks.filter((mark) => states.get(mark.record_id) === "accepted_current");
+    return Object.freeze({ surviving: Object.freeze(surviving) });
+  });
+}
