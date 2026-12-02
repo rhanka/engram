@@ -1181,6 +1181,45 @@ export async function runTarballAcceptance({ repoRoot = REPO_ROOT } = {}) {
       throw new Error("installed h2a-lineage declaration closure misses H2ARole");
     }
 
+    const dreamingProbe = join(consumerDir, "dreaming-probe.mjs");
+    writeFileSync(
+      dreamingProbe,
+      [
+        `import {`,
+        `  DREAMING_SERVICE_NHI_ID,`,
+        `  TRACK_SOLE_ACCEPTING_AUTHORITY,`,
+        `  TEMPLATE_EVOLUTION_CHANGE_KINDS_V1,`,
+        `} from "${PACKAGE_NAME}/dreaming";`,
+        `if (DREAMING_SERVICE_NHI_ID !== "nhi:dreaming-service:v1") throw new Error("dreaming service principal drifted");`,
+        `if (TRACK_SOLE_ACCEPTING_AUTHORITY !== "track") throw new Error("dreaming sole authority drifted");`,
+        `if (!TEMPLATE_EVOLUTION_CHANGE_KINDS_V1.includes("requires_new_metamodel_construct")) throw new Error("dreaming change kinds drifted");`,
+      ].join("\n"),
+    );
+    execFileSync(process.execPath, [dreamingProbe], { cwd: consumerDir, stdio: "pipe" });
+    const dreamingDeclClosure = (() => {
+      const seen = new Set();
+      const queue = [join(installedDir, "dist", "dreaming.d.ts")];
+      let combined = "";
+      while (queue.length > 0) {
+        const file = queue.pop();
+        if (seen.has(file)) continue;
+        seen.add(file);
+        const text = readText(file);
+        if (!text || text.includes("$1")) {
+          throw new Error(`installed declaration ${file} missing or carries $1 alias drift`);
+        }
+        combined += `\n${text}`;
+        for (const match of text.matchAll(/from\s+["'](\.[^"']+)["']/g)) {
+          const rawRel = match[1].endsWith(".js") ? match[1].replace(/\.js$/, ".d.ts") : `${match[1]}.d.ts`;
+          queue.push(resolve(dirname(file), rawRel));
+        }
+      }
+      return combined;
+    })();
+    if (!dreamingDeclClosure.includes("TrackTemplateEvolutionRequestV1")) {
+      throw new Error("installed dreaming declaration closure misses expected exports");
+    }
+
     const entries = publishedEntryFiles(installedDir, installedManifest);
     const report = [];
     for (const { entry, file } of entries) {

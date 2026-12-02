@@ -26,6 +26,7 @@
     "dreaming-contracts.ts",
     "dreaming-triggers.ts",
     "dreaming-shadow.ts",
+    "dreaming-promotion.ts",
     "privacy/pseudonym.ts",
     "privacy/deny-list.ts",
     "privacy/pii-armor.ts",
