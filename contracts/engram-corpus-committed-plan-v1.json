@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:engram:schema:corpus-committed-plan:v1",
+  "title": "Engram corpus committed plan v1",
+  "description": "Closed input contract for the owned committed fixture (plan/11 P03). The plan and source_versions children reuse the L04 fixture-release shapes; the hand-written check in src/corpus/sources.ts mirrors this file and the suite proves both agree under Ajv.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "engram_corpus_committed_plan_v1"
+    },
+    "plan": {
+      "type": "object",
+      "properties": {
+        "scope_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purpose_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "permitted_use": {
+          "type": "string",
+          "minLength": 1
+        },
+        "family_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "split": {
+          "enum": [
+            "train",
+            "validation",
+            "test"
+          ]
+        },
+        "cutoff_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "grouping": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source_ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uri": {
+                "type": "string",
+                "minLength": 1
+              },
+              "tree": {
+                "type": "string",
+                "minLength": 1
+              },
+              "blob": {
+                "type": "string",
+                "minLength": 1
+              },
+              "raw_sha256": {
+                "$ref": "#/$defs/digest"
+              },
+              "dedup_clusters": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "source_ref",
+              "uri",
+              "tree",
+              "blob",
+              "raw_sha256",
+              "dedup_clusters"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "scope_ref",
+        "purpose_ref",
+        "permitted_use",
+        "family_id",
+        "split",
+        "cutoff_ref",
+        "grouping",
+        "exclusions",
+        "inputs"
+      ],
+      "additionalProperties": false
+    },
+    "source_versions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tree": {
+            "type": "string",
+            "minLength": 1
+          },
+          "blob": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "source_ref",
+          "source_version",
+          "tree",
+          "blob"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "notice_sha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "cutoff_utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "producer_pins": {
+      "type": "object",
+      "properties": {
+        "extractor": {
+          "$ref": "#/$defs/digest"
+        },
+        "grammar": {
+          "$ref": "#/$defs/digest"
+        },
+        "profile": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "extractor",
+        "grammar",
+        "profile"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema",
+    "plan",
+    "source_versions",
+    "notice_sha256",
+    "cutoff_utc",
+    "producer_pins"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}
