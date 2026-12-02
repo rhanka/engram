@@ -1243,8 +1243,31 @@ export function createSessionContextEngineV1(options: {
           ["key", "allowedSlices", "request"],
         );
         key = decodeEngineKey(obj.key);
+        if (!Array.isArray(obj.allowedSlices)) return fail("Read-only allowedSlices must be an array.");
+        for (const s of obj.allowedSlices) {
+          if (typeof s !== "string") return fail("Read-only allowedSlices must be strings.");
+        }
         allowedRaw = obj.allowedSlices as readonly unknown[];
-        requestRaw = obj.request as Record<string, unknown>;
+        const req = obj.request as unknown;
+        if (req === null || typeof req !== "object" || Array.isArray(req)) {
+          return fail("Read-only request is invalid.");
+        }
+        const reqRec = req as Record<string, unknown>;
+        for (const k of Object.keys(reqRec)) {
+          if (k !== "held" && k !== "reset" && k !== "hostSignal" && k !== "loop") {
+            return fail("Read-only request has an unexpected key.");
+          }
+        }
+        const hasHeld = Object.hasOwn(reqRec, "held");
+        const hasReset = Object.hasOwn(reqRec, "reset");
+        if (hasHeld === hasReset) return fail("Read-only request must have exactly one of held and reset.");
+        if (hasReset) {
+          const r = reqRec.reset;
+          if (r !== "compaction" && r !== "clear" && r !== "restart") {
+            return fail("Read-only reset is invalid.");
+          }
+        }
+        requestRaw = reqRec;
       } catch {
         return fail("Read-only computation input is invalid.");
       }
