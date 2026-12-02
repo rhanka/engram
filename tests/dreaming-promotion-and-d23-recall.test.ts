@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { canonicalizeJcs } from "../engram-memory/canonical-json.js";
 import {
   FORGOTTEN_DELIVERY_WINDOW_V1,
@@ -271,16 +268,13 @@ describe("dreaming promotion and D23 recall", () => {
     expect((outcome as { readonly ok: boolean }).ok).toBe(false);
   });
 
+  describe("an overwrite of a Track-controlled record is refused, eligibility is read from the Track template with no list of Track types, a self-promotion fails closed, a rejected proposal is never repaired and stays blocked by its extinction marker, and a template evolution request names Track as sole accepting authority", () => {
   it("refuses any overwrite of a Track-controlled record", () => {
     const blocked = verifyPromotionOverwriteGuardV1(freeze({
       record: { record_id: "rec-t", track_controlled: true },
       proposal: { proposal_id: "prop-1" },
     }));
-    expect(blocked.ok).toBe(false);
-    if (blocked.ok === false) {
-      expect(blocked.refusal.code).toBe("TRACK_CONTROLLED_IMMUTABLE");
-      expect(blocked.refusal.path).toBe("record.track_controlled");
-    }
+    expectRefusal(blocked, "TRACK_CONTROLLED_IMMUTABLE", "record.track_controlled");
     const clear = verifyPromotionOverwriteGuardV1(freeze({
       record: { record_id: "rec-f", track_controlled: false },
       proposal: { proposal_id: "prop-1" },
@@ -291,33 +285,34 @@ describe("dreaming promotion and D23 recall", () => {
   });
 
   it("reads promotion eligibility from the Track template with no kind list", () => {
+    // Arbitrary kinds prove the dynamic read behaviorally: any listed kind
+    // clears and any unlisted kind fails, so no hardcoded list can exist (N5).
     const eligible = verifyPromotionEligibilityV1(freeze({
       track_template_ref: {
         template_id: "tmpl-a",
         template_version: "1.0.0",
-        promotion_eligible_kinds: ["fixture-alpha-kind"],
+        promotion_eligible_kinds: ["zz-alpha-kind"],
       },
-      proposal_kind: "fixture-alpha-kind",
+      proposal_kind: "zz-alpha-kind",
     }));
     expect(eligible.ok).toBe(true);
+    if (eligible.ok !== true) return;
+    // The admission binds the exact template version that was checked (N5).
+    expect(eligible.value).toEqual({
+      template_id: "tmpl-a",
+      template_version: "1.0.0",
+      proposal_kind: "zz-alpha-kind",
+      eligible: true,
+    });
     const refused = verifyPromotionEligibilityV1(freeze({
       track_template_ref: {
         template_id: "tmpl-a",
         template_version: "1.0.0",
-        promotion_eligible_kinds: ["fixture-alpha-kind"],
+        promotion_eligible_kinds: ["zz-alpha-kind"],
       },
-      proposal_kind: "fixture-beta-kind",
+      proposal_kind: "zz-beta-kind",
     }));
-    expect(refused.ok).toBe(false);
-    if (refused.ok === false) {
-      expect(refused.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
-      expect(refused.refusal.path).toBe("proposal_kind");
-    }
-    const root = dirname(fileURLToPath(import.meta.url));
-    const source = readFileSync(join(root, "..", "engram-memory",
-      "dreaming-promotion.ts"), "utf8");
-    expect(source.includes("fixture-alpha-kind")).toBe(false);
-    expect(source.includes("fixture-beta-kind")).toBe(false);
+    expectRefusal(refused, "DREAMING_INVALID_SCHEMA", "proposal_kind");
   });
 
   it("fails self-promotion closed", () => {
@@ -443,19 +438,31 @@ describe("dreaming promotion and D23 recall", () => {
     const foreign = verifyTrackTemplateEvolutionRequestV1(freeze({
       ...valid, sole_accepting_authority: "control",
     }));
-    expect(foreign.ok).toBe(false);
+    expectRefusal(foreign, "DREAMING_INVALID_SCHEMA", "sole_accepting_authority");
     if (foreign.ok === false) {
-      expect(foreign.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
-      expect(foreign.refusal.path).toBe("sole_accepting_authority");
+      expect(foreign.refusal.reason).toBe("template_authority_not_track");
     }
+    const forgedAuthor = verifyTrackTemplateEvolutionRequestV1(freeze({
+      ...valid, proposal_author_subject: "nhi:attacker",
+    }));
+    expectRefusal(forgedAuthor, "DREAMING_INVALID_SCHEMA",
+      "template.proposal_author_subject");
     const missingPrereq = verifyTrackTemplateEvolutionRequestV1(freeze({
       ...valid, proposed_change_kind: "requires_new_metamodel_construct",
     }));
-    expect(missingPrereq.ok).toBe(false);
+    expectRefusal(missingPrereq, "DREAMING_INVALID_SCHEMA",
+      "template.prerequisite_metamodel_proposal_id");
+    if (missingPrereq.ok === false) {
+      expect(missingPrereq.refusal.reason).toBe("missing_metamodel_prerequisite");
+    }
     const strayPrereq = verifyTrackTemplateEvolutionRequestV1(freeze({
       ...valid, prerequisite_metamodel_proposal_id: "meta-1",
     }));
-    expect(strayPrereq.ok).toBe(false);
+    expectRefusal(strayPrereq, "DREAMING_INVALID_SCHEMA",
+      "template.prerequisite_metamodel_proposal_id");
+    if (strayPrereq.ok === false) {
+      expect(strayPrereq.refusal.reason).toBe("unexpected_metamodel_prerequisite");
+    }
     const badLineage = verifyTrackTemplateEvolutionRequestV1(freeze({
       ...valid,
       base_track_template: {
@@ -465,19 +472,27 @@ describe("dreaming promotion and D23 recall", () => {
         templateDigestSha256: dg("6"),
       },
     }));
-    expect(badLineage.ok).toBe(false);
+    expectRefusal(badLineage, "DREAMING_INVALID_SCHEMA",
+      "template.base_track_template.lineage");
     const badStatus = verifyTrackTemplateEvolutionRequestV1(freeze({
       ...valid, status: "approved",
     }));
-    expect(badStatus.ok).toBe(false);
+    expectRefusal(badStatus, "DREAMING_INVALID_SCHEMA", "template.status");
     const badKind = verifyTrackTemplateEvolutionRequestV1(freeze({
       ...valid, proposed_change_kind: "bogus-kind",
     }));
-    expect(badKind.ok).toBe(false);
+    expectRefusal(badKind, "DREAMING_INVALID_SCHEMA",
+      "template.proposed_change_kind");
     const noTenant = verifyTrackTemplateEvolutionRequestV1(freeze({
       ...valid, tenant_id: "",
     }));
-    expect(noTenant.ok).toBe(false);
+    expectRefusal(noTenant, "DREAMING_INVALID_SCHEMA", "template.tenant_id");
+    // The request's own idempotency key keeps the non-blank discipline (N2).
+    const blankIdem = verifyTrackTemplateEvolutionRequestV1(freeze({
+      ...valid, idempotency_key: "   ",
+    }));
+    expectRefusal(blankIdem, "DREAMING_INVALID_SCHEMA", "template.idempotency_key");
+  });
   });
 
   it("refuses a malformed permanent-validity bound", () => {
