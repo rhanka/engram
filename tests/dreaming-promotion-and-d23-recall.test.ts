@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   FORGOTTEN_DELIVERY_WINDOW_V1,
   invalidateRecalledMarksV1,
   selectForgottenPermanentFactsV1,
+  verifyPromotionEligibilityV1,
+  verifyPromotionOverwriteGuardV1,
 } from "../engram-memory/dreaming-promotion.js";
 
 const CLOCK_ISO = "2026-11-20T02:00:00.000Z";
@@ -183,5 +188,54 @@ describe("dreaming promotion and D23 recall", () => {
     } catch { threw = true; }
     expect(threw).toBe(false);
     expect((outcome as { readonly ok: boolean }).ok).toBe(false);
+  });
+
+  it("refuses any overwrite of a Track-controlled record", () => {
+    const blocked = verifyPromotionOverwriteGuardV1(freeze({
+      record: { record_id: "rec-t", track_controlled: true },
+      proposal: { proposal_id: "prop-1" },
+    }));
+    expect(blocked.ok).toBe(false);
+    if (blocked.ok === false) {
+      expect(blocked.refusal.code).toBe("TRACK_CONTROLLED_IMMUTABLE");
+      expect(blocked.refusal.path).toBe("record.track_controlled");
+    }
+    const clear = verifyPromotionOverwriteGuardV1(freeze({
+      record: { record_id: "rec-f", track_controlled: false },
+      proposal: { proposal_id: "prop-1" },
+    }));
+    expect(clear.ok).toBe(true);
+    if (clear.ok !== true) return;
+    expect(clear.value).toEqual({ record_id: "rec-f", proposal_id: "prop-1" });
+  });
+
+  it("reads promotion eligibility from the Track template with no kind list", () => {
+    const eligible = verifyPromotionEligibilityV1(freeze({
+      track_template_ref: {
+        template_id: "tmpl-a",
+        template_version: "1.0.0",
+        promotion_eligible_kinds: ["fixture-alpha-kind"],
+      },
+      proposal_kind: "fixture-alpha-kind",
+    }));
+    expect(eligible.ok).toBe(true);
+    const refused = verifyPromotionEligibilityV1(freeze({
+      track_template_ref: {
+        template_id: "tmpl-a",
+        template_version: "1.0.0",
+        promotion_eligible_kinds: ["fixture-alpha-kind"],
+      },
+      proposal_kind: "fixture-beta-kind",
+    }));
+    expect(refused.ok).toBe(false);
+    if (refused.ok === false) {
+      expect(refused.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
+      expect(refused.refusal.path).toBe("proposal_kind");
+    }
+    const root = dirname(fileURLToPath(import.meta.url));
+    const source = readFileSync(join(root, "..", "engram-memory",
+      "dreaming-promotion.ts"), "utf8");
+    expect(source.includes("fixture-alpha-kind")).toBe(false);
+    expect(source.includes("fixture-beta-kind")).toBe(false);
   });
 });
