@@ -239,8 +239,10 @@ describe("tests/session-context-readonly.test.ts", () => {
       allowedSlices: hostileSlices,
       request: { reset: "restart" },
     });
-    expect(hostile.items.some((item) => item.slice === "memory")).toBe(false);
-    expect(hostile.items.map((item) => item.ref)).toEqual(["rule:ship-small-diffs"]);
+    expect(hostile.ok).toBe(true);
+    if (!hostile.ok) return;
+    expect(hostile.value.items.some((item) => item.slice === "memory")).toBe(false);
+    expect(hostile.value.items.map((item) => item.ref)).toEqual(["rule:ship-small-diffs"]);
     expect(h.commits.length).toBe(0);
   });
 });
