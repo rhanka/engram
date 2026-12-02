@@ -980,4 +980,94 @@ describe("tests/session-context-readonly.test.ts", () => {
     expect(fractional.readOnlyDelivery?.contextDelivery.byteLength).toBe(108);
     expect(h.commits.length).toBe(0);
   });
+  it("t20 P-M1: an item missing required fields yields the refusal alone", async () => {
+    const h = createHarness();
+    const full = h.contextEngine.computeReadOnlyDelivery({
+      key: {
+        tenantId: TENANT_ID, workspaceId: WORKSPACE_ID, derivedWorktreeId: WORKTREE_ID, sessionId: SESSION_A,
+      },
+      allowedSlices: [...SLICES],
+      request: { reset: "restart" },
+    });
+    expect(full.ok).toBe(true);
+    if (!full.ok) return;
+    const poisoned = {
+      ok: true as const,
+      value: { ...full.value, items: [{ slice: "rules", authoredBy: "code" }] },
+    };
+    const double = {
+      ...h.contextEngine,
+      computeReadOnlyDelivery: () => poisoned as never,
+    } as typeof h.contextEngine;
+    const journal = createEngramSessionJournalPort({ ingest: h.front, contextEngine: double });
+    const outcome = await journal.noteSessionEvent(makeEnvelope("sj2b-t20-pm1", { reset: "restart" }), {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+    });
+    expect(outcome.recorded).toEqual(IDENTITY_REFUSAL);
+    expect(outcome.readOnlyDelivery).toBeUndefined();
+    expect(Object.keys(outcome)).toEqual(["recorded"]);
+    expect(h.commits.length).toBe(0);
+  });
+  it("t21 P-M2: an item with bogus digest fields yields the refusal alone", async () => {
+    const h = createHarness();
+    const full = h.contextEngine.computeReadOnlyDelivery({
+      key: {
+        tenantId: TENANT_ID, workspaceId: WORKSPACE_ID, derivedWorktreeId: WORKTREE_ID, sessionId: SESSION_A,
+      },
+      allowedSlices: [...SLICES],
+      request: { reset: "restart" },
+    });
+    expect(full.ok).toBe(true);
+    if (!full.ok) return;
+    const validItem = full.value.items[0]!;
+    const badItem = {
+      ...validItem,
+      digest: "not-a-digest",
+      change: "bogus",
+      disclosure: "bogus",
+      sourceEventRecordIds: "x",
+    };
+    const poisoned = { ok: true as const, value: { ...full.value, items: [badItem] } };
+    const double = {
+      ...h.contextEngine,
+      computeReadOnlyDelivery: () => poisoned as never,
+    } as typeof h.contextEngine;
+    const journal = createEngramSessionJournalPort({ ingest: h.front, contextEngine: double });
+    const outcome = await journal.noteSessionEvent(makeEnvelope("sj2b-t21-pm2", { reset: "restart" }), {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+    });
+    expect(outcome.recorded).toEqual(IDENTITY_REFUSAL);
+    expect(outcome.readOnlyDelivery).toBeUndefined();
+    expect(Object.keys(outcome)).toEqual(["recorded"]);
+    expect(h.commits.length).toBe(0);
+  });
+  it("t22 P-M3: an item with a numeric ref yields the refusal alone", async () => {
+    const h = createHarness();
+    const full = h.contextEngine.computeReadOnlyDelivery({
+      key: {
+        tenantId: TENANT_ID, workspaceId: WORKSPACE_ID, derivedWorktreeId: WORKTREE_ID, sessionId: SESSION_A,
+      },
+      allowedSlices: [...SLICES],
+      request: { reset: "restart" },
+    });
+    expect(full.ok).toBe(true);
+    if (!full.ok) return;
+    const validItem = full.value.items[0]!;
+    const poisoned = {
+      ok: true as const,
+      value: { ...full.value, items: [{ ...validItem, ref: 42 }] },
+    };
+    const double = {
+      ...h.contextEngine,
+      computeReadOnlyDelivery: () => poisoned as never,
+    } as typeof h.contextEngine;
+    const journal = createEngramSessionJournalPort({ ingest: h.front, contextEngine: double });
+    const outcome = await journal.noteSessionEvent(makeEnvelope("sj2b-t22-pm3", { reset: "restart" }), {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+    });
+    expect(outcome.recorded).toEqual(IDENTITY_REFUSAL);
+    expect(outcome.readOnlyDelivery).toBeUndefined();
+    expect(Object.keys(outcome)).toEqual(["recorded"]);
+    expect(h.commits.length).toBe(0);
+  });
 });
