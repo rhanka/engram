@@ -553,3 +553,136 @@ const AUTH_FAIL = "MM_AUTH_MANDATE_MISSING_OR_INVALID" as OverlayCode;
 type ThrownSites = {
   sites: readonly { code: OverlayCode | "MM_SYNTAX_NON_PLAIN_OBJECT"; path: string; expected: string }[];
 };
+export function recordHarnessDecisionAndSerializeOverlay(
+  rawInput: unknown, rawOptions: unknown,
+): RecordHarnessDecisionResult {
+  const ai = admitHarnessInput(rawInput);
+  if (!ai.ok) return refused(ai.diag.code as OverlayCode, ai.diag.message);
+  const ao = admitHarnessOptions(rawOptions);
+  if (!ao.ok) return refused(ao.diag.code as OverlayCode, ao.diag.message);
+  const input = ai.value;
+  const opts = ao.value;
+  const tierErr = checkTierFields(input);
+  if (tierErr !== null) return refused(tierErr.code, tierErr.message);
+  if (input.harnessTemplateEnvelope.lineage !== "h2a") {
+    return refused(NOT_REGISTERED, "lineage must be h2a");
+  }
+  if (input.harnessTemplateEnvelope.templateId !== "sentropic.h2a-harness-and-skills") {
+    return refused(NOT_REGISTERED, "templateId must be harness skills");
+  }
+  let admittedConstraint: Readonly<Record<string, unknown>>;
+  try {
+    const c = input.overlayDelta.constraint as Readonly<Record<string, unknown>>;
+    checkConstraint(input.overlayDelta.ruleKind, c, "input.overlayDelta.constraint");
+    admittedConstraint = Object.freeze({ ...(c as Record<string, unknown>) });
+  } catch (thrown) {
+    const site = (thrown as unknown as ThrownSites).sites?.[0];
+    const code = site?.code ?? SYNTAX_CODE;
+    const at = site?.path ?? "input.overlayDelta.constraint";
+    const want = site?.expected ?? "be valid";
+    return refused(code, `${at} must ${want}`);
+  }
+  const summaryText = input.overlayDelta.summary;
+  if (containsTrackReference(summaryText)) return refused(CROSS_CODE, "summary must stay off Track");
+  if (isPathEscape(summaryText)) return refused(ESCAPE_CODE, "summary must stay without escape");
+  if (screensDeny(summaryText)) {
+    return refused("MM_PRIVACY_DENYLIST_VIOLATION", "summary must pass the deny-list");
+  }
+  for (const v of Object.values(input.overlayDelta.constraint as Record<string, unknown>)) {
+    const flat = typeof v === "string" ? v : JSON.stringify(v) ?? "";
+    if (containsTrackReference(flat)) return refused(CROSS_CODE, "constraint must stay off Track");
+  }
+  for (const v of Object.values(input.overlayDelta.constraint as Record<string, unknown>)) {
+    const leaves = typeof v === "string" ? [v] : Array.isArray(v) && v.every((e) => typeof e === "string")
+      ? (v as string[]) : [];
+    for (const leaf of leaves) {
+      if (screensDeny(leaf)) return refused("MM_PRIVACY_DENYLIST_VIOLATION", "constraint must pass the deny-list");
+    }
+  }
+  const verified = verifySignedH2AMandate(
+    { wireEnvelope: input.writerMandate }, { trustRoot: opts.trustRoot, clock: opts.clock },
+  );
+  if (!verified.ok) {
+    const first = verified.diagnostics[0];
+    if (first !== undefined && first.code === "MM_DIGEST_MISMATCH") {
+      return refused("MM_DIGEST_MISMATCH", `mandate must verify: ${first.message}`);
+    }
+    return refused(AUTH_FAIL, "mandate must verify with harness:decision:write");
+  }
+  if (verified.mandate.mandateId !== input.mandateId) {
+    return refused(AUTH_FAIL, "mandateId must equal writerMandate.body.id");
+  }
+  if (!verified.mandate.rights.includes("harness:decision:write")) {
+    return refused(AUTH_FAIL, "rights must grant harness:decision:write");
+  }
+  const role = verified.mandate.role;
+  const isRepoPolicy = input.tier === "repo" && (
+    input.overlayDelta.ruleKind === "d18-non-memory-slice-policy" ||
+    input.overlayDelta.ruleKind === "d10-context-transfer-policy"
+  );
+  if (isRepoPolicy && role !== "PRINCIPAL" && role !== "EXECUTIF") {
+    return refused(AUTH_FAIL, "role must be PRINCIPAL or EXECUTIF on repo policies");
+  }
+  const d18policy = verifyD18Policy(input, opts.trustRoot);
+  if (d18policy !== null && !d18policy.ok) return refused(d18policy.diag.code as OverlayCode, d18policy.diag.message);
+  const sameKindParents = parentDecisionsOf(input.parentOverlays, input.overlayDelta.ruleKind);
+  const deltaPath = "input.overlayDelta.constraint";
+  const skipD10Repo = input.tier === "repo" && input.overlayDelta.ruleKind === "d10-context-transfer-policy";
+  const tight = skipD10Repo ? null : checkTightening(
+    input.overlayDelta.ruleKind, admittedConstraint, sameKindParents, deltaPath,
+  );
+  if (tight !== null) return refused(tight.code, tight.message);
+  if (d18policy !== null && d18policy.ok) {
+    const deltaSlices = [...((admittedConstraint as Record<string, string[]>)["allowedSlices"] as string[])].sort();
+    const envelopeSlices = [...d18policy.value.allowedSlices].sort();
+    const same = deltaSlices.length === envelopeSlices.length &&
+      deltaSlices.every((s, idx) => s === envelopeSlices[idx]);
+    if (!same) return refused("MM_DIGEST_MISMATCH", `${D18_PATH} must equal delta allowedSlices`);
+  }
+  const mandateDigest = verified.envelopeDigest;
+  const preimage = {
+    tenant: input.tenantId, ws: input.workspaceId, repo: input.repositoryId,
+    tier: input.tier, kind: input.overlayDelta.ruleKind, digest: mandateDigest, summary: summaryText,
+  };
+  const decisionId = `hd_${sha256Hex(canonicalBytes(preimage)).slice(0, 32)}` as DecisionNodeId;
+  const txSeed = { d: decisionId, k: input.idempotencyKey };
+  const txId = `tx_${sha256Hex(canonicalBytes(txSeed)).slice(0, 32)}` as EngramTxId;
+  const decision: HarnessOverlayDecision = {
+    entityId: decisionId, ruleKind: input.overlayDelta.ruleKind, summary: summaryText,
+    constraint: admittedConstraint, mandateDigest, recordedInEngramTxId: txId,
+  };
+  const d18projection: D18OverlayProjection | null = d18policy !== null && d18policy.ok
+    ? {
+      allowedSlices: [...d18policy.value.allowedSlices].sort() as
+        ("track" | "git" | "architecture" | "rules")[],
+      signatureDigest: d18policy.value.signatureDigest,
+    }
+    : null;
+  const overlay = buildOverlayJson(input, decision, d18projection);
+  const overlayUtf8 = `${canonicalBytes(overlay)}\n`;
+  const overlaySha = `sha256:${sha256Hex(overlayUtf8)}` as Sha256Digest;
+  const inner = overlayPathFor(input.tier, input.workspaceScopeSlug, input.developerPseudoId, input.derivedWorktreeId);
+  const relPath = `.h2a/${inner}`;
+  const linkOverlays = [{
+    tier: input.tier, relativePath: relPath,
+    contentSha256: overlaySha, decisionCount: overlay.decisions.length,
+  }];
+  const linkBody = { harnessTemplateEnvelope: input.harnessTemplateEnvelope, overlays: linkOverlays };
+  const fingerprint = `sha256:${sha256Hex(canonicalBytes(linkBody))}` as Sha256Digest;
+  const sidecar = {
+    schema: "engram.h2a-harness-link-fingerprint/v1",
+    harnessTemplateEnvelope: input.harnessTemplateEnvelope,
+    overlays: linkOverlays, linkFingerprint: fingerprint,
+  };
+  const sidecarUtf8 = `${canonicalBytes(sidecar)}\n`;
+  return {
+    status: "recorded-and-serialized", decisionNodeId: decisionId, serializedOverlayPath: relPath,
+    serializedOverlayUtf8Jcs: overlayUtf8, serializedOverlaySha256: overlaySha,
+    linkSidecarPath: ".h2a/engram-harness-link.json",
+    linkSidecarUtf8Jcs: sidecarUtf8, linkFingerprint: fingerprint,
+  };
+}
+export function regenerateOverlayIfTampered(storedUtf8: string, canonicalUtf8: string): string {
+  if (storedUtf8 === canonicalUtf8) return storedUtf8;
+  return canonicalUtf8;
+}
