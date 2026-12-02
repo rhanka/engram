@@ -14,6 +14,7 @@ export const HARNESS_VERIFICATION_CATEGORIES = Object.freeze(
 export const HARNESS_ALLOWED_SLICES = Object.freeze(["track", "git", "architecture", "rules"] as const);
 export type HarnessAllowedSlice = (typeof HARNESS_ALLOWED_SLICES)[number];
 export const HARNESS_MIN_RANKS = Object.freeze([2, 3] as const);
+// Stage order is governed by Spec 0 :323-332 via S4 3.3 (M2): task < user-story < feature < epic.
 export const HARNESS_STAGE_CEILINGS = Object.freeze(["task", "user-story", "feature", "epic"] as const);
 export const OVERLAY_DIAGNOSTIC_CODES = Object.freeze([
   "MM_AUTH_MANDATE_MISSING_OR_INVALID", "MM_COMPOSE_TARGET_NOT_REGISTERED",
@@ -29,6 +30,9 @@ export interface OverlayDiagnostic {
 }
 const diag = (code: OverlayDiagnosticCode, path: string, expected: string): OverlayDiagnostic =>
   Object.freeze({ code, path, message: `${path} must ${expected}` });
+// T0 baselines are permissive placeholders for the named masterHarnessRef profile
+// (row 64 admits only src/h2a-lineage/*; the profile fetch lands in row 65).
+// Tightening against them is vacuous for forbid-paths/categories until that profile binds.
 export const MASTER_FORBIDDEN_PATHS: readonly string[] = Object.freeze([]);
 export const MASTER_ALLOWED_GLOBS: readonly string[] = Object.freeze(["**"]);
 export const MASTER_CATEGORIES: readonly string[] = Object.freeze([]);
@@ -40,12 +44,47 @@ export const MASTER_D10_ALLOW = false as const;
 const WRAP_A = "make-only";
 const WRAP_B = "npm-direct";
 const hasAll = (sup: readonly string[], sub: readonly string[]): boolean => sub.every((e) => sup.includes(e));
+const globToRegExp = (glob: string): RegExp => {
+  let out = "^";
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i] as string;
+    if (c === "*") {
+      if (glob[i + 1] === "*") {
+        out += ".*";
+        i++;
+      } else {
+        out += "[^/]*";
+      }
+    } else if (c === "?") {
+      out += "[^/]";
+    } else if ("+()^$.{}|[]\\".includes(c)) {
+      out += `\\${c}`;
+    } else {
+      out += c;
+    }
+  }
+  return new RegExp(`${out}$`);
+};
 const coversGlob = (parent: string, child: string): boolean => {
   if (child === parent) return true;
-  const star = parent.indexOf("*");
-  const prefix = parent.slice(0, star < 0 ? parent.length : star);
-  if (prefix.length === 0) return true;
-  return child.startsWith(prefix);
+  if (parent === "**") return true;
+  const parentHasWild = parent.includes("*") || parent.includes("?");
+  const childHasWild = child.includes("*") || child.includes("?");
+  if (!parentHasWild) return false;
+  if (!childHasWild) {
+    try {
+      return globToRegExp(parent).test(child);
+    } catch {
+      return false;
+    }
+  }
+  if (parent.endsWith("/**")) {
+    const prefix = parent.slice(0, -3);
+    if (child === prefix.slice(0, -1)) return true;
+    if (child.startsWith(prefix)) return true;
+    return false;
+  }
+  return false;
 };
 export function isNarrowingChild(parent: readonly string[], child: readonly string[]): boolean {
   return child.every((c) => parent.some((p) => coversGlob(p, c)));
@@ -133,7 +172,7 @@ export function evaluateD10Policy(repoAllow: boolean, childAllow: boolean, path:
   return null;
 }
 const TRACK_RE =
-  /(?:^|[\s"'`(\[{/])\.track(?:$|[\s"'`)\]}:/.-])|track\.ontology\.yaml|lineage\s*:\s*['"]track['"]/;
+  /(?:^|[\s"'`(\[{/])\.track(?:$|[\s"'`)\]}:/.-])|track\.ontology\.yaml|lineage\s*:\s*['"]track['"]|lineage\s*:\s*track\b/;
 export function containsTrackReference(text: string): boolean {
   return TRACK_RE.test(text);
 }
