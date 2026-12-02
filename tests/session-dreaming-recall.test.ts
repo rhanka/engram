@@ -34,3 +34,55 @@ const diff = await engine.requestContext(makeKey(), { held: full.value.watermark
 expect(diff.value.items.find((item) => item.ref === "rec-new")).toEqual({ ref: "rec-new", digest: dg("1"), slice: "memory", change: "added", disclosure: "reference", authoredBy: "dreaming", sourceEventRecordIds: ["raw-1"] });
 });
 });
+describe("session dreaming recall t2 t3 and guards", () => {
+it("t2: a lesson drafted before its threshold never arrives", async () => {
+const base = { stored_requests: [request("req-1", [])], candidate_records: [candidate({ record_id: "rec-lesson" })], session_files: ["src/retry.ts"] };
+for (const gate of ["shadow_below_threshold", "shadow_circuit_broken"]) {
+const pure = selectRecall(recallInput({ ...base, shadow_gate_state: gate }), { now: () => CLOCK_ISO });
+expect(pure.ok).toBe(true); if (pure.ok !== true) return;
+expect(pure.value.recalls).toEqual([]);
+const engine = makeEngine(); await engine.noteSessionEvent(makeKey());
+const full = await engine.requestContext(makeKey(), { reset: "clear" }); if (full.ok !== true) return;
+const noted = await engine.noteDreamingRecall({ key: makeKey(), memory_identity: "mem-sj13", pass_idempotency_key: PASS_KEY, stored_requests: [request("req-1", [])], candidate_records: [candidate({ record_id: "rec-lesson" })], shadow_gate_state: gate, session_files: ["src/retry.ts"] });
+expect(noted.ok).toBe(true); if (noted.ok !== true) return;
+expect(noted.value.recalls).toEqual([]);
+const diff = await engine.requestContext(makeKey(), { held: full.value.watermark }); if (diff.ok !== true) return;
+expect(diff.value.items.some((i) => i.ref === "rec-lesson")).toBe(false);
+}
+});
+it("t3: no memory identity means no recall", async () => {
+const pure = selectRecall(recallInput({ memory_identity: null }), { now: () => CLOCK_ISO });
+expect(pure.ok).toBe(true); if (pure.ok !== true) return;
+expect(pure.value.withheld).toBe(true); expect(pure.value.recalls).toEqual([]);
+const engine = makeEngine(); await engine.noteSessionEvent(makeKey());
+const full = await engine.requestContext(makeKey(), { reset: "clear" }); if (full.ok !== true) return;
+const noted = await engine.noteDreamingRecall({ key: makeKey(), memory_identity: null, pass_idempotency_key: PASS_KEY, stored_requests: [request("req-1", [])], candidate_records: [candidate()], shadow_gate_state: ELIGIBLE, session_files: ["src/retry.ts"] });
+expect(noted.ok).toBe(true); if (noted.ok !== true) return; expect(noted.value.recalls).toEqual([]);
+});
+it("recomputes the last 8 from stored requests and enforces file reach", () => {
+const stored = [request("req-1", ["rec-old-only"]), request("req-2", ["rec-old-only"]), request("req-3", ["rec-edge"]), request("req-4", []), request("req-5", []), request("req-6", []), request("req-7", []), request("req-8", []), request("req-9", []), request("req-10", [])];
+const pure = selectRecall(recallInput({ stored_requests: stored, candidate_records: [candidate({ record_id: "rec-old-only" }), candidate({ record_id: "rec-edge" }), candidate({ record_id: "rec-fresh", record_files: ["src/retry.ts"] })] }), { now: () => CLOCK_ISO });
+expect(pure.ok).toBe(true); if (pure.ok !== true) return;
+expect(pure.value.recalls.map((r) => r.record_id)).toEqual(["rec-old-only", "rec-fresh"]);
+});
+it("refuses closed-schema violations and enforces floors", () => {
+expect(selectRecall({ ...JSON.parse(JSON.stringify(recallInput())), extra: 1 }, { now: () => CLOCK_ISO }).ok).toBe(false);
+expect(selectRecall(recallInput({ shadow_gate_state: "nope" }), { now: () => CLOCK_ISO }).ok).toBe(false);
+expect(selectRecall(recallInput({ stored_requests: "x" }), { now: () => CLOCK_ISO }).ok).toBe(false);
+expect(selectRecall(recallInput({ candidate_records: [candidate({ record_text: "" })] }), { now: () => CLOCK_ISO }).ok).toBe(false);
+expect(selectRecall(recallInput({ candidate_records: [candidate({ record_text: "x".repeat(65537) })] }), { now: () => CLOCK_ISO }).ok).toBe(false);
+expect(selectRecall(recallInput({ candidate_records: [candidate({ source_event_ids: [] })] }), { now: () => CLOCK_ISO }).ok).toBe(false);
+expect(selectRecall(recallInput({ candidate_records: [candidate({ record_id: "rec-a" }), candidate({ record_id: "rec-a" })] }), { now: () => CLOCK_ISO }).ok).toBe(false);
+expect(selectRecall(recallInput({ candidate_records: [candidate({ record_files: [""] })] }), { now: () => CLOCK_ISO }).ok).toBe(false);
+const badClock = selectRecall(recallInput(), { now: () => { throw new Error("boom"); } });
+expect(badClock.ok).toBe(false);
+});
+it("never throws past the entry on proxy, getter or revoked inputs", async () => {
+const { proxy, revoke } = Proxy.revocable({ a: 1 }, {}); revoke();
+expect(selectRecall(proxy, { now: () => CLOCK_ISO }).ok).toBe(false);
+const getter: Record<string, unknown> = {}; Object.defineProperty(getter, "session_id", { enumerable: true, get() { throw new Error("hostile"); } });
+expect(selectRecall(getter, { now: () => CLOCK_ISO }).ok).toBe(false);
+let engineThrew = false; try { await makeEngine().noteDreamingRecall(proxy); } catch { engineThrew = true; } expect(engineThrew).toBe(false);
+expect((await makeEngine().noteDreamingRecall({ key: { tenantId: "", workspaceId: WORKSPACE, derivedWorktreeId: WORKTREE, sessionId: SESSION } })).ok).toBe(false);
+});
+});
