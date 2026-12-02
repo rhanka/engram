@@ -438,3 +438,142 @@ describe("4-E3 RED2 D18 D10 CONTROL and escalation", () => {
     expectRefused(out, "H2A_OVERLAY_PRECEDENCE_CONFLICT_ESCALATED"); // Kills mutant: drop incompat check
   });
 });
+describe("4-E3 RED3 Track, escape, deny-list, regeneration", () => {
+  function expectRefused(out: unknown, code: string): void {
+    expect((out as { status: string }).status).toBe("refused");
+    expect((out as { diagnosticCode: string }).diagnosticCode).toBe(code);
+  }
+  it("refuses every Track lineage alternative", () => {
+    const variants = [
+      "See .track/events.jsonl for context",
+      "Read track.ontology.yaml before writing",
+      "Use lineage: 'track' in composition",
+      'Use lineage:"track" in composition',
+      'Use lineage: "track" in composition',
+    ];
+    for (const summary of variants) {
+      const input = {
+        ...baseInput(),
+        overlayDelta: {
+          ruleKind: "forbid-paths",
+          summary,
+          constraint: { forbiddenPaths: ["secrets/**"] },
+        },
+      };
+      expectRefused(
+        recordHarnessDecisionAndSerializeOverlay(input, baseOpts()),
+        "MM_OVERLAY_CROSS_LINEAGE_MUTATION_FORBIDDEN",
+      ); // Kills mutant: drop one Track alternative
+    }
+    const trackPath = {
+      ...baseInput(),
+      overlayDelta: {
+        ruleKind: "forbid-paths",
+        summary: "Clean rule",
+        constraint: { forbiddenPaths: [".track/overlays.json"] },
+      },
+    };
+    expectRefused(
+      recordHarnessDecisionAndSerializeOverlay(trackPath, baseOpts()),
+      "MM_OVERLAY_CROSS_LINEAGE_MUTATION_FORBIDDEN",
+    ); // Kills mutant: skip constraint Track check
+  });
+  it("refuses every path-escape alternative", () => {
+    const escapes = ["../escape", "/absolute", "a\\b", "a\0b"];
+    for (const p of escapes) {
+      const input = {
+        ...baseInput(),
+        overlayDelta: {
+          ruleKind: "forbid-paths",
+          summary: "Clean summary",
+          constraint: { forbiddenPaths: [p] },
+        },
+      };
+      expectRefused(
+        recordHarnessDecisionAndSerializeOverlay(input, baseOpts()),
+        "MM_FILE_SHAPE_PATH_ESCAPE",
+      ); // Kills mutant: drop one escape alternative
+    }
+  });
+  it("screens the deny-list and regenerates over tamper", () => {
+    const pii = {
+      ...baseInput(),
+      overlayDelta: {
+        ruleKind: "forbid-paths",
+        summary: "Contact dave@example.com for review",
+        constraint: { forbiddenPaths: ["secrets/**"] },
+      },
+    };
+    expectRefused(
+      recordHarnessDecisionAndSerializeOverlay(pii, baseOpts()),
+      "MM_PRIVACY_DENYLIST_VIOLATION",
+    ); // Kills mutant: skip deny screening
+    expect(regenerateOverlayIfTampered("{\"a\":1}\n", "{\"a\":1}\n")).toBe("{\"a\":1}\n"); // Kills mutant: !==
+    expect(regenerateOverlayIfTampered("tampered", "{\"a\":1}\n")).toBe("{\"a\":1}\n"); // Kills mutant: return stored
+    const good = recordHarnessDecisionAndSerializeOverlay(baseInput(), baseOpts());
+    if (good.status !== "recorded-and-serialized") throw new Error("must record");
+    const tampered = good.serializedOverlayUtf8Jcs.replace("secrets", "tampered");
+    expect(tampered).not.toBe(good.serializedOverlayUtf8Jcs);
+    expect(regenerateOverlayIfTampered(tampered, good.serializedOverlayUtf8Jcs)).toBe(
+      good.serializedOverlayUtf8Jcs,
+    ); // Kills mutant: keep tampered (D28)
+  });
+});
+describe("4-E3 binding lessons", () => {
+  it("reads each public input once and never throws past the entry", () => {
+    const proxyInput = new Proxy(baseInput(), {
+      ownKeys: () => {
+        throw new Error("proxy ownKeys");
+      },
+    });
+    const proxyOut = recordHarnessDecisionAndSerializeOverlay(proxyInput, baseOpts());
+    expect((proxyOut as { status: string }).status).toBe("refused"); // Kills mutant: throw past entry
+    const getterInput = baseInput() as Record<string, unknown>;
+    Object.defineProperty(getterInput, "tenantId", {
+      enumerable: true,
+      get: () => {
+        throw new Error("getter");
+      },
+    });
+    const getterOut = recordHarnessDecisionAndSerializeOverlay(getterInput, baseOpts());
+    expect((getterOut as { status: string }).status).toBe("refused"); // Kills mutant: invoke getter
+    const { proxy, revoke } = Proxy.revocable(baseInput(), {});
+    revoke();
+    const revokedOut = recordHarnessDecisionAndSerializeOverlay(proxy, baseOpts());
+    expect((revokedOut as { status: string }).status).toBe("refused"); // Kills mutant: throw on revoked
+    const proxyOpts = new Proxy(baseOpts(), {
+      ownKeys: () => {
+        throw new Error("opts proxy");
+      },
+    });
+    const optsOut = recordHarnessDecisionAndSerializeOverlay(baseInput(), proxyOpts);
+    expect((optsOut as { status: string }).status).toBe("refused"); // Kills mutant: throw past options
+  });
+  it("enforces closed schema to every nested key", () => {
+    const extraTop = { ...baseInput(), extraKey: "nope" } as Record<string, unknown>;
+    expect((recordHarnessDecisionAndSerializeOverlay(extraTop, baseOpts()) as { status: string }).status).toBe(
+      "refused",
+    ); // Kills mutant: allow unknown top key
+    const extraNested = {
+      ...baseInput(),
+      harnessTemplateEnvelope: {
+        ...(baseInput()["harnessTemplateEnvelope"] as Record<string, unknown>),
+        extraNested: "nope",
+      },
+    } as Record<string, unknown>;
+    expect(
+      (recordHarnessDecisionAndSerializeOverlay(extraNested, baseOpts()) as { status: string }).status,
+    ).toBe("refused"); // Kills mutant: allow unknown nested key
+    const extraConstraint = {
+      ...baseInput(),
+      overlayDelta: {
+        ruleKind: "forbid-paths",
+        summary: "Clean",
+        constraint: { forbiddenPaths: ["a/**"], extra: "nope" },
+      },
+    } as Record<string, unknown>;
+    expect(
+      (recordHarnessDecisionAndSerializeOverlay(extraConstraint, baseOpts()) as { status: string }).status,
+    ).toBe("refused"); // Kills mutant: allow unknown constraint key
+  });
+});
