@@ -85,6 +85,25 @@ export interface SessionContextRecordAuthoredItemResultV1 {
   readonly disagreement?: true;
 }
 
+// MINOR-6: named hand-off input shape. The engine entry keeps `unknown` so a
+// revoked Proxy or getter input maps to INVALID_SCHEMA instead of throwing
+// past the entry (B1); this interface documents the accepted form.
+export interface SessionContextNoteDreamingRecallInputV1 {
+  readonly key: SessionContextEngineKeyV1;
+  readonly memory_identity: string | null;
+  readonly pass_idempotency_key: string;
+  readonly stored_requests: readonly unknown[];
+  readonly candidate_records: readonly unknown[];
+  readonly shadow_gate_state: string;
+  readonly session_files: readonly unknown[];
+}
+
+export interface SessionContextNoteDreamingRecallResultV1 {
+  readonly cursor: string;
+  readonly recalls: readonly { readonly ref: string;
+    readonly digest: Sha256Digest }[];
+}
+
 export interface SessionContextApplyAmendmentsInputV1 {
   readonly key: SessionContextEngineKeyV1;
   readonly amendments: readonly SessionContextAmendmentV1[];
@@ -412,9 +431,7 @@ export interface SessionContextEngineV1 {
   ): Promise<Result<SessionContextRecordAuthoredItemResultV1>>;
   noteDreamingRecall(
     input: unknown,
-  ): Promise<Result<{ readonly cursor: string;
-    readonly recalls: readonly { readonly ref: string;
-    readonly digest: Sha256Digest }[] }>>;
+  ): Promise<Result<SessionContextNoteDreamingRecallResultV1>>;
   applyContextAmendments(
     input: SessionContextApplyAmendmentsInputV1,
   ): Promise<Result<SessionContextApplyAmendmentsResultV1>>;
@@ -1024,6 +1041,14 @@ export function createSessionContextEngineV1(options: {
       const keyString = keyOf(key);
       return enqueue(keyString, async () => {
         try {
+          // MINOR-3: citation validity is owned by the dreaming pass that
+          // produced the candidates (S3 pass validation drops invalidated
+          // sources before writing). The hand-off enforces shape plus
+          // at-least-one cited event
+          // (src/dreaming/index.ts validation); it does not re-verify each
+          // cited id against this session store, unlike
+          // recordAuthoredViewItem, because a permanent record can originate
+          // cross-session and its provenance ids may not resolve here.
           const selected = selectDreamingRecallForDeliveryV1(recallInput, { now });
           if (selected.ok === false) {
             return shadowRefusal("INVALID_SCHEMA", "Invalid dreaming recall.");
@@ -1032,23 +1057,31 @@ export function createSessionContextEngineV1(options: {
             return deepFreeze({ ok: true, value: { cursor, recalls: [] } });
           }
           const head = await ensureQuery(key, false);
-          const list = extraItems.get(keyString) ?? [];
+          // MINOR-5: stage entries locally and publish only after every commit
+          // succeeds, so a failed batch leaves no partial view items visible.
+          // Store neutral commits already made remain as neutral events; only
+          // the view list publish is staged. The returned cursor is the
+          // engine-global cursor after the batch (equal to the last commit).
+          const existing = extraItems.get(keyString) ?? [];
+          const staged: { readonly tier: 5; readonly source: string;
+            readonly entry: SessionContextViewEntryV1 }[] = [];
           const added: { readonly ref: string; readonly digest: Sha256Digest }[] = [];
           for (const r of selected.value.recalls) {
-            if (list.some((item) => item.entry.ref === r.record_id &&
+            if (existing.some((item) => item.entry.ref === r.record_id &&
               item.entry.replacedAtCursor === undefined)) continue;
+            if (staged.some((item) => item.entry.ref === r.record_id)) continue;
             const digest = r.source_digest_sha256 as Sha256Digest;
             const committed = await recordNeutral(key,
-              "sjdream:"+head.queryId+":"+r.record_id+":"+list.length,
+              "sjdream:"+head.queryId+":"+r.record_id+":"+(existing.length + staged.length),
               key.sessionId, { kind: "session_context_item", tier: 5, textDigest: digest });
             const viewEntry: SessionContextViewEntryV1 = { ref: r.record_id, text: r.record_text,
               digest, slice: "memory" as const, disclosure: "reference" as const,
               authoredBy: "dreaming" as const,
               sourceEventRecordIds: [...r.source_event_ids], cursor: committed as Cursor };
-            list.push({ tier: 5 as const, source: key.sessionId, entry: viewEntry });
+            staged.push({ tier: 5 as const, source: key.sessionId, entry: viewEntry });
             added.push({ ref: r.record_id, digest });
           }
-          extraItems.set(keyString, list);
+          extraItems.set(keyString, [...existing, ...staged]);
           bindSession(key, keyString);
           return deepFreeze({ ok: true, value: { cursor, recalls: added } });
         } catch {
