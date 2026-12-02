@@ -11,6 +11,7 @@ import {
   admitCommittedPlan,
   CommittedPlanError,
   committedPlanShapeOk,
+  liveCommittedPlanGit,
   type AdmittedCommittedPlan,
 } from "../../src/corpus/sources.js";
 
@@ -114,14 +115,14 @@ function shapeDoc(): Record<string, unknown> {
         {
           source_ref: "tiny:src/entry.ts",
           uri: "git:abc:src/entry.ts",
-          tree: "t",
-          blob: "b",
+          tree: "a".repeat(40),
+          blob: "b".repeat(40),
           raw_sha256: hex("0"),
           dedup_clusters: [],
         },
       ],
     },
-    source_versions: [{ source_ref: "tiny:src/entry.ts", source_version: "abc", tree: "t", blob: "b" }],
+    source_versions: [{ source_ref: "tiny:src/entry.ts", source_version: "c".repeat(40), tree: "a".repeat(40), blob: "b".repeat(40) }],
     notice_sha256: hex("1"),
     cutoff_utc: "2026-01-03T00:00:00Z",
     producer_pins: { extractor: hex("2"), grammar: hex("3"), profile: hex("4") },
@@ -173,6 +174,31 @@ describe("P03 source bytes", () => {
     expect(committedPlanShapeOk(null)).toBe(false);
     expect(committedPlanShapeOk("engram_corpus_committed_plan_v1")).toBe(false);
     expect(committedPlanShapeOk([])).toBe(false);
+  });
+
+  it("a malformed producer pin digest is refused", () => {
+    const doc = shapeDoc();
+    (doc["producer_pins"] as Record<string, unknown>)["extractor"] = "nope";
+    expect(committedPlanShapeOk(doc)).toBe(false);
+  });
+
+  it("an empty scope and a duplicated dedup cluster are refused", () => {
+    const empty = shapeDoc();
+    (empty["plan"] as Record<string, unknown>)["scope_ref"] = "";
+    expect(committedPlanShapeOk(empty)).toBe(false);
+    const duped = shapeDoc();
+    (((duped["plan"] as Record<string, unknown>)["inputs"] as Record<string, unknown>[])[0] as Record<string, unknown>)["dedup_clusters"] = ["c", "c"];
+    expect(committedPlanShapeOk(duped)).toBe(false);
+  });
+
+  it("a source_version that is not a commit OID is refused", () => {
+    const doc = shapeDoc();
+    ((doc["source_versions"] as Record<string, unknown>[])[0] as Record<string, unknown>)["source_version"] = "HEAD";
+    expect(committedPlanShapeOk(doc)).toBe(false);
+    const tree = shapeDoc();
+    const treeInput = ((tree["plan"] as Record<string, unknown>)["inputs"] as Record<string, unknown>[])[0] as Record<string, unknown>;
+    treeInput["tree"] = "xyz";
+    expect(committedPlanShapeOk(tree)).toBe(false);
   });
 
   it("each source_ref resolves one commit, its tree, a repository-relative path and the matching blob in that tree", () => {
@@ -473,6 +499,123 @@ describe("P03 source bytes", () => {
     expect(error.sources).toEqual(["tiny:src/entry.ts"]);
     expect(extractor).not.toHaveBeenCalled();
   });
+
+  it("a source_version that names a moving ref is refused before any extractor call", () => {
+    const built = buildTinyRepo(scratch("corpus-p03-head-"));
+    const { text, notice } = tinyPlan(built);
+    const moved = mutate(text, (doc) => {
+      for (const v of doc["source_versions"] as Record<string, unknown>[]) v["source_version"] = "HEAD";
+      for (const i of (doc["plan"] as Record<string, unknown>)["inputs"] as Record<string, unknown>[]) {
+        i["uri"] = String(i["uri"]).replace(/^git:[0-9a-f]{40}:/, "git:HEAD:");
+      }
+    });
+    const { extractor } = extractorOf();
+    const error = refusal(() => admit(moved, built.dir, notice, extractor));
+    expect(error.code).toBe("corpus-plan-shape");
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("an orphan source_version row is refused with the ghost named", () => {
+    const built = buildTinyRepo(scratch("corpus-p03-orphan-"));
+    const { text, notice } = tinyPlan(built);
+    const ghosted = mutate(text, (doc) => {
+      (doc["source_versions"] as unknown[]).push({ source_ref: "tiny:ghost.ts", source_version: "d".repeat(40), tree: "e".repeat(40), blob: "f".repeat(40) });
+    });
+    const { extractor } = extractorOf();
+    const error = refusal(() => admit(ghosted, built.dir, notice, extractor));
+    expect(error.code).toBe("corpus-source-version-orphan");
+    expect(error.sources).toEqual(["tiny:ghost.ts"]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("a cutoff_ref that diverges from cutoff_utc is refused with the sources named", () => {
+    const built = buildTinyRepo(scratch("corpus-p03-cutref-"));
+    const { text, notice } = tinyPlan(built);
+    const diverged = mutate(text, (doc) => {
+      (doc["plan"] as Record<string, unknown>)["cutoff_ref"] = "1999-01-01T00:00:00Z";
+    });
+    const { extractor } = extractorOf();
+    const error = refusal(() => admit(diverged, built.dir, notice, extractor));
+    expect(error.code).toBe("corpus-cutoff-ref-mismatch");
+    expect(error.sources).toEqual(["tiny:src/entry.ts", "tiny:src/route.ts"]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("an inputs blob that lies about the tree blob is refused", () => {
+    const built = buildTinyRepo(scratch("corpus-p03-inputblob-"));
+    const { text, notice } = tinyPlan(built);
+    const lied = mutate(text, (doc) => {
+      const inputs = (doc["plan"] as Record<string, unknown>)["inputs"] as Record<string, unknown>[];
+      (inputs[0] as Record<string, unknown>)["blob"] = "d".repeat(40);
+    });
+    const { extractor } = extractorOf();
+    const error = refusal(() => admit(lied, built.dir, notice, extractor));
+    expect(error.code).toBe("corpus-blob-mismatch");
+    expect(error.sources).toEqual(["tiny:src/entry.ts"]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("a uri that escapes the plan root is refused with corpus-path-escape", () => {
+    const built = buildTinyRepo(scratch("corpus-p03-escape-"));
+    const { text, notice } = tinyPlan(built);
+    const escaped = mutate(text, (doc) => {
+      const plan = doc["plan"] as Record<string, unknown>;
+      const inputs = plan["inputs"] as Record<string, unknown>[];
+      (inputs[0] as Record<string, unknown>)["uri"] = `git:${built.commit}:../outside`;
+      (inputs[0] as Record<string, unknown>)["source_ref"] = "tiny:../outside";
+      for (const v of doc["source_versions"] as Record<string, unknown>[]) {
+        if (v["source_ref"] === "tiny:src/entry.ts") v["source_ref"] = "tiny:../outside";
+      }
+    });
+    const { extractor } = extractorOf();
+    const error = refusal(() => admit(escaped, built.dir, notice, extractor));
+    expect(error.code).toBe("corpus-path-escape");
+    expect(error.sources).toEqual(["tiny:../outside"]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("a blob that overflows the read buffer is refused with corpus-blob-too-large", () => {
+    const built = buildTinyRepo(scratch("corpus-p03-huge-"));
+    const { text, notice } = tinyPlan(built);
+    const live = liveCommittedPlanGit();
+    const overflow = new Error("stdout maxBuffer length exceeded");
+    const git = { ...live, readBlob: (): Buffer => { throw overflow; } };
+    const { extractor } = extractorOf();
+    const error = refusal(() => admitCommittedPlan({ planText: text, repoDir: built.dir, purpose: "evaluation", split: "train", notice, extractor, git }));
+    expect(error.code).toBe("corpus-blob-too-large");
+    expect(error.sources).toEqual(["tiny:src/entry.ts"]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("an executable regular file is admitted", () => {
+    const built = buildTinyRepo(scratch("corpus-p03-exec-"));
+    const { text, notice } = tinyPlan(built);
+    const live = liveCommittedPlanGit();
+    const git = {
+      ...live,
+      treeEntry: (repoDir: string, tree: string, path: string) => {
+        const entry = live.treeEntry(repoDir, tree, path);
+        return entry === null ? null : { mode: "100755", blob: entry.blob };
+      },
+    };
+    const { seen, extractor } = extractorOf();
+    const out = admitCommittedPlan({ planText: text, repoDir: built.dir, purpose: "evaluation", split: "train", notice, extractor, git });
+    expect(out).toBe("extracted");
+    expect((seen[0] as AdmittedCommittedPlan).sources).toHaveLength(2);
+  });
+
+  it("the same plan labelled graphlm_source_plan_v1 fails the published L11 schema", async () => {
+    const built = buildTinyRepo(scratch("corpus-p03-l11schema-"));
+    const { text } = tinyPlan(built);
+    const relabelled = JSON.parse(mutate(text, (doc) => {
+      doc["schema"] = "graphlm_source_plan_v1";
+    })) as unknown;
+    const { default: Ajv2020 } = await import("ajv/dist/2020.js");
+    const l11 = JSON.parse(readFileSync(join(REPO, "tests/fixtures/corpus/l04/schemas/source-plan-v1.json"), "utf8"));
+    const ajv = new Ajv2020({ allErrors: true, strict: true, validateFormats: false });
+    const validate = ajv.compile(l11) as (doc: unknown) => boolean;
+    expect(validate(relabelled)).toBe(false);
+  });
 });
 
 describe("P03 source bytes guard", () => {
@@ -480,8 +623,14 @@ describe("P03 source bytes guard", () => {
     const { default: Ajv2020 } = await import("ajv/dist/2020.js");
     const schemaDoc = JSON.parse(readFileSync(join(REPO, "contracts/engram-corpus-committed-plan-v1.json"), "utf8"));
     const l04 = JSON.parse(readFileSync(join(REPO, "tests/fixtures/corpus/l04/schemas/fixture-release-v1.json"), "utf8"));
-    expect(schemaDoc["properties"]["plan"]).toEqual(l04["properties"]["source_plan"]);
-    expect(schemaDoc["properties"]["source_versions"]).toEqual(l04["properties"]["source_versions"]);
+    const oidNode = { type: "string", pattern: "^[0-9a-f]{40}([0-9a-f]{24})?$" };
+    const wantPlan = structuredClone(l04["properties"]["source_plan"]);
+    wantPlan["properties"]["inputs"]["items"]["properties"]["tree"] = oidNode;
+    wantPlan["properties"]["inputs"]["items"]["properties"]["blob"] = oidNode;
+    const wantVersions = structuredClone(l04["properties"]["source_versions"]);
+    for (const key of ["source_version", "tree", "blob"]) wantVersions["items"]["properties"][key] = oidNode;
+    expect(schemaDoc["properties"]["plan"]).toEqual(wantPlan);
+    expect(schemaDoc["properties"]["source_versions"]).toEqual(wantVersions);
     const ajv = new Ajv2020({ allErrors: true, strict: true });
     const validate = ajv.compile(schemaDoc) as (doc: unknown) => boolean;
     const vectors: [string, unknown][] = [
@@ -489,8 +638,14 @@ describe("P03 source bytes guard", () => {
       ["label", { ...shapeDoc(), schema: "graphlm_source_plan_v1" }],
       ["missing-key", (() => { const d = shapeDoc(); delete (d["plan"] as Record<string, unknown>)["split"]; return d; })()],
       ["extra-key", (() => { const d = shapeDoc(); (d["plan"] as Record<string, unknown>)["extra"] = 1; return d; })()],
+      ["extra-version-key", (() => { const d = shapeDoc(); ((d["source_versions"] as Record<string, unknown>[])[0] as Record<string, unknown>)["extra"] = 1; return d; })()],
       ["no-inputs", (() => { const d = shapeDoc(); (d["plan"] as Record<string, unknown>)["inputs"] = []; return d; })()],
       ["bad-digest", (() => { const d = shapeDoc(); d["notice_sha256"] = "9e42"; return d; })()],
+      ["bad-pin", (() => { const d = shapeDoc(); (d["producer_pins"] as Record<string, unknown>)["extractor"] = "nope"; return d; })()],
+      ["empty-scope", (() => { const d = shapeDoc(); (d["plan"] as Record<string, unknown>)["scope_ref"] = ""; return d; })()],
+      ["dup-cluster", (() => { const d = shapeDoc(); (((d["plan"] as Record<string, unknown>)["inputs"] as Record<string, unknown>[])[0] as Record<string, unknown>)["dedup_clusters"] = ["c", "c"]; return d; })()],
+      ["bad-version-oid", (() => { const d = shapeDoc(); ((d["source_versions"] as Record<string, unknown>[])[0] as Record<string, unknown>)["source_version"] = "HEAD"; return d; })()],
+      ["bad-tree-oid", (() => { const d = shapeDoc(); (((d["plan"] as Record<string, unknown>)["inputs"] as Record<string, unknown>[])[0] as Record<string, unknown>)["tree"] = "xyz"; return d; })()],
       ["bad-split", (() => { const d = shapeDoc(); (d["plan"] as Record<string, unknown>)["split"] = "dev"; return d; })()],
       ["null", null],
     ];

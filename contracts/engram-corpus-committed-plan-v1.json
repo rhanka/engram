@@ -65,11 +65,11 @@
               },
               "tree": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
               },
               "blob": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
               },
               "raw_sha256": {
                 "$ref": "#/$defs/digest"
@@ -120,15 +120,15 @@
           },
           "source_version": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
           },
           "tree": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
           },
           "blob": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
           }
         },
         "required": [
