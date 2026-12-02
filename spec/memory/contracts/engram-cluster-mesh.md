@@ -178,6 +178,33 @@ export interface ClusterMeshMcpCatalogRegistration {
 }
 ```
 
+### 2.4 `h2a` lineage route mirror (Spec 4 `S4:715-717` with delta `S4-e`)
+
+Engram's published subpath `@sentropic/engram/h2a-lineage` (plan/10 row 65,
+`4-E4a`) mirrors the three `h2a` lineage routes of `S4:715-717` into `Spec 6A §2.2`.
+Delta `S4-e` (`SJ:564`) ends the wait: the proposals route is served with no
+dossier hold, called once per ready signal and never polled.
+
+- `GET /memory/v1/h2a/proactive-role-proposals` — one page of advisory role
+  proposals (page `<= 64 KiB`, `limit <= 32`) for a verified `(sub, tid)` with
+  either `callerAuth.mode === 'authenticated_unassigned_d16'`
+  (`mandateEnvelope === null`, scoped to `(tenantId, workspaceId)`) or a verified
+  `H2AEnvelope<H2AMandate>` carrying `'memory:read'` or `'h2a:proactive-role:read'`
+  (`S4:715`).
+- `POST /memory/v1/h2a/harness-decisions` — first-rank harness decision
+  (Body `<= 256 KiB`, Response `<= 512 KiB`; mandatory `Idempotency-Key`
+  (`16..256` ASCII `=== body.idempotencyKey`; identical-digest replay `200`,
+  mutated-digest replay `409`)) under a verified `H2AEnvelope<H2AMandate>` with
+  `'harness:decision:write'` in `body.rights` + `verifyH2APolicyEnvelopeV1`
+  (`PRINCIPAL | EXECUTIF`) when `ruleKind === 'd18-non-memory-slice-policy'` on
+  `tier === 'repo'`; returns the deterministic `.h2a/overlays/*` JCS payload
+  (`S4:716`).
+- `POST /memory/v1/serialization/export` with `kind: 'h2a-harness-overlay'` —
+  canonical overlay bundle export (`'serialization:export'` or
+  `'harness:decision:write'` in `body.rights` of a verified
+  `H2AEnvelope<H2AMandate>`; Body `<= 64 KiB`, Response `<= 512 KiB`)
+  (`S4:717`).
+
 ---
 
 ## 3. Architectural Invariants

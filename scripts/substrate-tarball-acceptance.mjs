@@ -1101,6 +1101,86 @@ export async function runTarballAcceptance({ repoRoot = REPO_ROOT } = {}) {
       }
     }
 
+    const h2aLineageProbe = join(consumerDir, "h2a-lineage-probe.mjs");
+    writeFileSync(
+      h2aLineageProbe,
+      [
+        `import {`,
+        `  D18_POLICY_ENVELOPE_PATH,`,
+        `  H2A_CANONICAL_TEMPLATE_IDS,`,
+        `  H2A_LINEAGE_ID,`,
+        `  canSignArtifactKind,`,
+        `  isAmbiguousTopTwo,`,
+        `} from "${PACKAGE_NAME}/h2a-lineage";`,
+        `if (H2A_LINEAGE_ID !== "h2a") throw new Error("installed h2a-lineage id mismatch");`,
+        `if (JSON.stringify(H2A_CANONICAL_TEMPLATE_IDS) !== JSON.stringify([`,
+        `  "sentropic.h2a-roles-and-activities",`,
+        `  "sentropic.h2a-harness-and-skills",`,
+        `])) throw new Error("installed h2a-lineage template pair mismatch");`,
+        `if (!canSignArtifactKind("PRINCIPAL", "MANDATE")) throw new Error("installed signing rule mismatch");`,
+        `if (canSignArtifactKind("CONTROL", "MANDATE")) throw new Error("installed signing rule mismatch");`,
+        `if (D18_POLICY_ENVELOPE_PATH !== ".h2a/policies/d18-readonly-slices.v1.json") {`,
+        `  throw new Error("installed D18 policy path mismatch");`,
+        `}`,
+        `if (!isAmbiguousTopTwo(4500, 4499) || isAmbiguousTopTwo(6000, 4500)) {`,
+        `  throw new Error("installed Stage-2 gate mismatch");`,
+        `}`,
+      ].join("\n"),
+    );
+    execFileSync(process.execPath, [h2aLineageProbe], { cwd: consumerDir, stdio: "pipe" });
+    const h2aDeclClosure = (() => {
+      const seen = new Set();
+      const queue = [join(installedDir, "dist", "h2a-lineage.d.ts")];
+      let combined = "";
+      while (queue.length > 0) {
+        const file = queue.pop();
+        if (seen.has(file)) continue;
+        seen.add(file);
+        const text = readText(file);
+        if (!text || text.includes("$1")) {
+          throw new Error(`installed declaration ${file} missing or carries $1 alias drift`);
+        }
+        combined += `\n${text}`;
+        for (const match of text.matchAll(/from\s+["'](\.[^"']+)["']/g)) {
+          const rawRel = match[1].endsWith(".js") ? match[1].replace(/\.js$/, ".d.ts") : `${match[1]}.d.ts`;
+          queue.push(resolve(dirname(file), rawRel));
+        }
+      }
+      return combined;
+    })();
+    const h2aTopDeclText = readText(join(installedDir, "dist", "h2a-lineage.d.ts")) ?? "";
+    const h2aExportMatch = h2aTopDeclText.match(/export\s*\{([\s\S]*?)\}/);
+    if (!h2aExportMatch) {
+      throw new Error("installed h2a-lineage declarations miss the export statement");
+    }
+    const h2aDeclRuntime = [];
+    const h2aDeclTypes = [];
+    for (const part of (h2aExportMatch[1] ?? "").split(",")) {
+      const trimmed = part.trim();
+      if (trimmed.length === 0) continue;
+      if (trimmed.startsWith("type ")) h2aDeclTypes.push(trimmed.slice(5).trim());
+      else h2aDeclRuntime.push(trimmed);
+    }
+    h2aDeclRuntime.sort();
+    h2aDeclTypes.sort();
+    for (const requiredType of ["ProposalId", "HarnessOverlayDecision", "DecisionNodeId", "EngramTxId"]) {
+      if (!h2aDeclTypes.includes(requiredType)) {
+        throw new Error(`installed h2a-lineage declaration closure misses type ${requiredType}`);
+      }
+    }
+    if (h2aDeclTypes.includes("__resetHarnessTestLedgers") || h2aDeclRuntime.includes("__resetHarnessTestLedgers")) {
+      throw new Error("installed h2a-lineage declarations leaked the test ledger reset");
+    }
+    if (h2aDeclTypes.includes("brandsAreRequired") || h2aDeclRuntime.includes("brandsAreRequired")) {
+      throw new Error("installed h2a-lineage declarations leaked the proof helper");
+    }
+    if (!h2aDeclRuntime.includes("recordHarnessDecisionAndSerializeOverlay")) {
+      throw new Error("installed h2a-lineage declaration closure misses expected exports");
+    }
+    if (!h2aDeclClosure.includes("H2ARole")) {
+      throw new Error("installed h2a-lineage declaration closure misses H2ARole");
+    }
+
     const entries = publishedEntryFiles(installedDir, installedManifest);
     const report = [];
     for (const { entry, file } of entries) {
