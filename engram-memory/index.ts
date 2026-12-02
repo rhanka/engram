@@ -335,6 +335,7 @@ export {
 export {
   DREAMING_SERVICE_NHI_ID_V1,
   FORGOTTEN_DELIVERY_WINDOW_V1,
+  invalidateRecalledMarksV1,
   selectForgottenPermanentFactsV1,
   type AdmittedRecallMarkV1,
   type PromotionAdmitted,
