@@ -56,6 +56,7 @@ function signedMandate(role: string, rights: readonly string[], idSuffix: string
   const digest = `sha256:${createHash("sha256").update(bytes, "utf8").digest("hex")}` as Sha256Digest;
   return { wire, digest, mandateId };
 }
+const BOUND_SCOPE = "tenant:tenant-a repo:repo-a ws:workspace-a";
 function signedD18Policy(role: string, allowed: readonly string[]): string {
   const unsigned = {
     protocol: "sentropic.h2a",
@@ -64,11 +65,11 @@ function signedD18Policy(role: string, allowed: readonly string[]): string {
     type: "event",
     artifactKind: "POLICY",
     createdAt: NOW,
-    actor: { instance: "h2a:principal", role, scope: "scope:ws" },
+    actor: { instance: "h2a:principal", role, scope: BOUND_SCOPE },
     body: {
       kind: "POLICY",
       id: "policy:d18",
-      scope: "scope:ws",
+      scope: BOUND_SCOPE,
       rule: "d18-readonly-slices/v1",
       sourceAuthority: "h2a",
       adoptionMode: "ratified",
@@ -692,7 +693,7 @@ function signedD18PolicyWith(role: string, allowed: readonly string[], drop: rea
   const body: Record<string, unknown> = {
     kind: "POLICY",
     id: "policy:d18",
-    scope: "scope:ws",
+    scope: BOUND_SCOPE,
     rule: "d18-readonly-slices/v1",
     sourceAuthority: "h2a",
     adoptionMode: "ratified",
@@ -706,7 +707,7 @@ function signedD18PolicyWith(role: string, allowed: readonly string[], drop: rea
     type: "event",
     artifactKind: "POLICY",
     createdAt: NOW,
-    actor: { instance: "h2a:principal", role, scope: "scope:ws" },
+    actor: { instance: "h2a:principal", role, scope: BOUND_SCOPE },
     body,
   };
   const bytes = jcs(unsigned);
