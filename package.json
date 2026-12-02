@@ -71,6 +71,10 @@
     "./h2a-lineage": {
       "types": "./dist/h2a-lineage.d.ts",
       "import": "./dist/h2a-lineage.js"
+    },
+    "./dreaming": {
+      "types": "./dist/dreaming.d.ts",
+      "import": "./dist/dreaming.js"
     }
   },
   "bin": {
