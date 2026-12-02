@@ -374,4 +374,56 @@ describe("tests/session-context-readonly.test.ts", () => {
       rules: RULES_PAYLOAD,
     });
   });
+  it("t7 M1: only code-authored provider entries ship as text", async () => {
+    const commits: SessionFrontCommitV1[] = [];
+    const store: SessionFrontStoreV1 = {
+      async transact(scopeArg, apply) {
+        const writes: SessionFrontCommitV1[] = [];
+        const outcome = await apply({
+          cursor: String(commits.length + 1),
+          async readReplay(kind, key) {
+            return commits.find(
+              (c) => c.kind === kind && c.idempotencyKey === key && c.scope.tenantId === scopeArg.tenantId && c.scope.workspaceId === scopeArg.workspaceId,
+            );
+          },
+          async readEvent() {
+            return undefined;
+          },
+          async write(commit) {
+            writes.push(structuredClone(commit));
+          },
+        });
+        if (outcome.ok) commits.push(...writes);
+        return outcome;
+      },
+    };
+    const mixedEngine = createSessionContextEngineV1({
+      store,
+      actorRef: ACTOR_A,
+      cloneId: CLONE_ID,
+      now: () => NOW,
+      rulesProvider: () => [
+        { ref: "rule:ship-small-diffs", text: RULE_TEXT, slice: "rules" as const },
+        { ref: "rule:session-secret", text: "session secret", slice: "rules" as const, authoredBy: "main_model" as const },
+      ],
+    });
+    const mixedFront = createEngramSessionIngestFront({
+      store,
+      clock: { now: () => Date.parse(NOW) },
+      authorize: async () => ({ ok: true, value: { hasMemoryIdentity: false } }),
+      getReadySlices: () => ({ readySlices: [] }),
+      screenCandidate: () => ({ ok: true, value: "allow" }),
+      journalPolicy: { journalEnabled: true },
+      contextEngine: mixedEngine,
+    });
+    const mixedJournal = createEngramSessionJournalPort({ ingest: mixedFront, contextEngine: mixedEngine });
+    const outcome = await mixedJournal.noteSessionEvent(makeEnvelope("sj2b-t7-mixed", { reset: "restart" }), {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: ["rules"] },
+    });
+    expect(outcome.recorded).toEqual(IDENTITY_REFUSAL);
+    const items = outcome.readOnlyDelivery?.contextDelivery.items ?? [];
+    expect(items.map((item) => item.ref)).toEqual(["rule:ship-small-diffs"]);
+    expect(items.every((item) => item.authoredBy === "code" && item.slice !== "memory")).toBe(true);
+    expect(items.every((item) => item.disclosure === "text")).toBe(true);
+  });
 });
