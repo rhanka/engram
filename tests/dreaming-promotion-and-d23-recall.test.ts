@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { canonicalizeJcs } from "../engram-memory/canonical-json.js";
 import {
   FORGOTTEN_DELIVERY_WINDOW_V1,
   computePromotionExtinctionDigestV1,
@@ -247,23 +249,26 @@ describe("dreaming promotion and D23 recall", () => {
     const foreign = verifyPromotionAuthorshipV1(freeze({
       proposal_author_subject: "nhi:someone-else",
       reviewer_subject: "nhi:reviewer-a",
-      dreaming_service_subject: "nhi:dreaming-service:v1",
     }));
-    expect(foreign.ok).toBe(false);
+    expectRefusal(foreign, "DREAMING_INVALID_SCHEMA",
+      "authorship.proposal_author_subject");
+    // A caller-supplied service subject is refused outright: the forged pair
+    // below was admitted before the service principal was pinned (M3).
+    const forged = verifyPromotionAuthorshipV1(freeze({
+      proposal_author_subject: "nhi:attacker",
+      reviewer_subject: "nhi:reviewer-a",
+      dreaming_service_subject: "nhi:attacker",
+    }));
+    expectRefusal(forged, "DREAMING_INVALID_SCHEMA",
+      "authorship.dreaming_service_subject");
     const self = verifyPromotionAuthorshipV1(freeze({
       proposal_author_subject: "nhi:dreaming-service:v1",
       reviewer_subject: "nhi:dreaming-service:v1",
-      dreaming_service_subject: "nhi:dreaming-service:v1",
     }));
-    expect(self.ok).toBe(false);
-    if (self.ok === false) {
-      expect(self.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
-      expect(self.refusal.path).toBe("reviewer_subject");
-    }
+    expectRefusal(self, "DREAMING_INVALID_SCHEMA", "reviewer_subject");
     const thirdParty = verifyPromotionAuthorshipV1(freeze({
       proposal_author_subject: "nhi:dreaming-service:v1",
       reviewer_subject: "nhi:reviewer-a",
-      dreaming_service_subject: "nhi:dreaming-service:v1",
     }));
     expect(thirdParty.ok).toBe(true);
     if (thirdParty.ok !== true) return;

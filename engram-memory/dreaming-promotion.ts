@@ -23,7 +23,6 @@ export const FORGOTTEN_DELIVERY_WINDOW_V1 = 8;
 export const DREAMING_SERVICE_NHI_ID_V1 = "nhi:dreaming-service:v1" as const;
 
 const PASS_KEY_RE = /^idem:dream:v1:[0-9a-f]{64}$/;
-const INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 declare const PROMOTION_BRAND: unique symbol;
 export type PromotionAdmitted<Kind extends string, Shape> =
@@ -60,11 +59,9 @@ function parsePassKey(value: PlainDreamingValue, path: string): IdempotencyKey {
 
 function parseNullableInstant(value: PlainDreamingValue, path: string): Instant | null {
   if (value === null) return null;
-  if (typeof value !== "string" || !INSTANT_RE.test(value)
-    || !Number.isSafeInteger(Date.parse(value))) {
-    refuseDreaming("DREAMING_INVALID_SCHEMA", path, `${path} must be null or an RFC 3339 UTC ms instant`);
-  }
-  return value as Instant;
+  // Reuse the round-tripping parser so impossible instants (for example a
+  // February 30 date) are refused instead of admitted (N1).
+  return parseInstantMs(value, path).iso;
 }
 
 function parseDeliveredIds(value: PlainDreamingValue, path: string): readonly string[] {
@@ -116,6 +113,7 @@ export function selectForgottenPermanentFactsV1(input: unknown, clock: unknown)
         "forgotten.candidate_records must be a record list");
     }
     const marks: AdmittedRecallMarkV1[] = [];
+    const seenCandidates = new Set<string>();
     for (let i = 0; i < rawCandidates.length; i += 1) {
       const base = `forgotten.candidate_records[${i}]`;
       const raw = rawCandidates[i];
@@ -125,6 +123,13 @@ export function selectForgottenPermanentFactsV1(input: unknown, clock: unknown)
       const cand = raw as PlainDreamingRecord;
       assertClosedKeys(cand, base, CANDIDATE_KEYS, CANDIDATE_REQUIRED);
       const recordId = parseNonBlankId(cand.record_id!, `${base}.record_id`);
+      // Duplicate candidate ids are refused fail-closed instead of emitting
+      // duplicate marks for one record (N3).
+      if (seenCandidates.has(recordId)) {
+        refuseDreaming("DREAMING_INVALID_SCHEMA", `${base}.record_id`,
+          `${base}.record_id is duplicated`, "duplicate_record_id");
+      }
+      seenCandidates.add(recordId);
       const state = parseNonBlankId(cand.state!, `${base}.state`);
       const expiresAt = parseNullableInstant(cand.retention_expires_at!, `${base}.retention_expires_at`);
       const tEnd = parseNullableInstant(cand.valid_time_t_end!, `${base}.valid_time_t_end`);
@@ -171,10 +176,8 @@ function parseRecallMark(value: unknown, path: string): AdmittedRecallMarkV1 {
   const recordId = parseNonBlankId(rec.record_id!, `${path}.record_id`);
   const passKey = parsePassKey(rec.pass_idempotency_key!, `${path}.pass_idempotency_key`);
   const digest = parseDigest(rec.source_digest_sha256!, `${path}.source_digest_sha256`);
-  if (typeof rec.created_at! !== "string" || !INSTANT_RE.test(rec.created_at!)) {
-    refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.created_at`,
-      `${path}.created_at must be an RFC 3339 UTC ms instant`);
-  }
+  // Round-tripping parse refuses impossible instants instead of admitting them (N1).
+  const { iso: createdAt } = parseInstantMs(rec.created_at!, `${path}.created_at`);
   if (rec.authored_by! !== "dreaming") {
     refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}.authored_by`,
       `${path}.authored_by must be dreaming`);
@@ -188,7 +191,7 @@ function parseRecallMark(value: unknown, path: string): AdmittedRecallMarkV1 {
     record_id: recordId,
     pass_idempotency_key: passKey,
     source_digest_sha256: digest,
-    created_at: rec.created_at! as Instant,
+    created_at: createdAt,
     authored_by: "dreaming" as const,
     disclosure: "ref" as const,
   }) as AdmittedRecallMarkV1;
@@ -206,8 +209,16 @@ export function invalidateRecalledMarksV1(input: unknown)
         "invalidate.marks must be a mark list");
     }
     const marks: AdmittedRecallMarkV1[] = [];
+    const seenMarks = new Set<string>();
     for (let i = 0; i < rawMarks.length; i += 1) {
-      marks.push(parseRecallMark(rawMarks[i], `invalidate.marks[${i}]`));
+      const mark = parseRecallMark(rawMarks[i], `invalidate.marks[${i}]`);
+      // Duplicate mark ids are refused fail-closed (N3).
+      if (seenMarks.has(mark.record_id)) {
+        refuseDreaming("DREAMING_INVALID_SCHEMA", `invalidate.marks[${i}].record_id`,
+          `invalidate.marks[${i}].record_id is duplicated`, "duplicate_record_id");
+      }
+      seenMarks.add(mark.record_id);
+      marks.push(mark);
     }
     const rawStates = rec.record_states!;
     if (!Array.isArray(rawStates)) {
@@ -223,9 +234,18 @@ export function invalidateRecalledMarksV1(input: unknown)
       }
       const row = raw as PlainDreamingRecord;
       assertClosedKeys(row, base, STATE_KEYS, STATE_REQUIRED);
-      states.set(parseNonBlankId(row.record_id!, `${base}.record_id`),
-        parseNonBlankId(row.state!, `${base}.state`));
+      const rowId = parseNonBlankId(row.record_id!, `${base}.record_id`);
+      // Duplicate state rows are refused fail-closed: last-wins would let a
+      // stale accepted_current row resurrect a tombstoned mark (N3).
+      if (states.has(rowId)) {
+        refuseDreaming("DREAMING_INVALID_SCHEMA", `${base}.record_id`,
+          `${base}.record_id is duplicated`, "duplicate_record_id");
+      }
+      states.set(rowId, parseNonBlankId(row.state!, `${base}.state`));
     }
+    // A mark with no state row is dropped: absence of a live accepted_current
+    // row is the safe direction, and only an explicit accepted_current row
+    // keeps a mark (N3).
     const surviving = marks.filter((mark) => states.get(mark.record_id) === "accepted_current");
     return Object.freeze({ surviving: Object.freeze(surviving) });
   });
@@ -286,6 +306,7 @@ export function verifyPromotionOverwriteGuardV1(input: unknown)
 
 export interface PromotionEligibilityV1 {
   readonly template_id: string;
+  readonly template_version: string;
   readonly proposal_kind: string;
   readonly eligible: true;
 }
@@ -315,7 +336,8 @@ export function verifyPromotionEligibilityV1(input: unknown)
     assertClosedKeys(ref, "eligibility.track_template_ref", TEMPLATE_REF_KEYS, TEMPLATE_REF_REQUIRED);
     const templateId = parseNonBlankId(ref.template_id!,
       "eligibility.track_template_ref.template_id");
-    parseNonBlankId(ref.template_version!, "eligibility.track_template_ref.template_version");
+    const templateVersion = parseNonBlankId(ref.template_version!,
+      "eligibility.track_template_ref.template_version");
     const rawKinds = ref.promotion_eligible_kinds!;
     if (!Array.isArray(rawKinds)) {
       refuseDreaming("DREAMING_INVALID_SCHEMA",
@@ -333,8 +355,9 @@ export function verifyPromotionEligibilityV1(input: unknown)
         "proposal kind is not eligible under the cited Track template",
         "proposal_kind_ineligible");
     }
-    return Object.freeze({ template_id: templateId, proposal_kind: kind,
-      eligible: true as const }) as AdmittedEligibilityV1;
+    // The admitted version binds the exact template version that was checked (N5).
+    return Object.freeze({ template_id: templateId, template_version: templateVersion,
+      proposal_kind: kind, eligible: true as const }) as AdmittedEligibilityV1;
   });
 }
 
@@ -344,8 +367,7 @@ export interface PromotionAuthorshipV1 {
 }
 export type AdmittedAuthorshipV1 = PromotionAdmitted<"promotion_authorship", PromotionAuthorshipV1>;
 
-const AUTHORSHIP_KEYS = new Set(["proposal_author_subject", "reviewer_subject",
-  "dreaming_service_subject"]);
+const AUTHORSHIP_KEYS = new Set(["proposal_author_subject", "reviewer_subject"]);
 const AUTHORSHIP_REQUIRED = [...AUTHORSHIP_KEYS];
 
 /** `D1=borne-review`: the dreaming service never reviews its own draft (`S3 §3.2`). */
@@ -356,9 +378,9 @@ export function verifyPromotionAuthorshipV1(input: unknown)
     assertClosedKeys(rec, "authorship", AUTHORSHIP_KEYS, AUTHORSHIP_REQUIRED);
     const author = parseNonBlankId(rec.proposal_author_subject!, "authorship.proposal_author_subject");
     const reviewer = parseNonBlankId(rec.reviewer_subject!, "authorship.reviewer_subject");
-    const service = parseNonBlankId(rec.dreaming_service_subject!,
-      "authorship.dreaming_service_subject");
-    if (author !== service) {
+    // The service principal is the pinned constant, never a caller-supplied
+    // subject: trusting the input would admit a forged service (M3).
+    if (author !== DREAMING_SERVICE_NHI_ID_V1) {
       refuseDreaming("DREAMING_INVALID_SCHEMA", "authorship.proposal_author_subject",
         "promotion drafts are authored by the dreaming service",
         "author_not_dreaming_service");
@@ -441,7 +463,8 @@ export interface TemplateEvolutionAdmissionV1 {
 export type AdmittedTemplateEvolutionV1 =
   PromotionAdmitted<"template_evolution", TemplateEvolutionAdmissionV1>;
 
-const TEMPLATE_CHANGE_KINDS_V1 = ["add_optional_attribute", "add_entity_type",
+// Exported so the suite can pin it pairwise against the product contract (N4).
+export const TEMPLATE_CHANGE_KINDS_V1 = ["add_optional_attribute", "add_entity_type",
   "add_edge_kind", "tighten_invariant", "deprecate_attribute",
   "requires_new_metamodel_construct"] as const;
 
@@ -481,6 +504,10 @@ export function verifyTrackTemplateEvolutionRequestV1(input: unknown)
         "template evolution requests are authored by the dreaming service",
         "author_not_dreaming_service");
     }
+    // The request's own idempotency_key is caller-scoped (Track-side dedupe,
+    // for example "tmpl:req:1"), so it keeps the non-blank discipline while
+    // only the dreaming-pass-scoped pass_idempotency_key carries the strict
+    // idem:dream:v1:<64 hex> shape (N2 recorded deviation).
     parseNonBlankId(rec.idempotency_key!, "template.idempotency_key");
     parsePassKey(rec.pass_idempotency_key!, "template.pass_idempotency_key");
     parseDigest(rec.calibration_receipt_digest!, "template.calibration_receipt_digest");
@@ -558,7 +585,8 @@ function promotionBrandsAreRequired(): void {
   // @ts-expect-error unbranded clearance cannot be forged structurally
   const c: AdmittedOverwriteClearanceV1 = { record_id: "r", proposal_id: "p" };
   // @ts-expect-error unbranded eligibility cannot be forged structurally
-  const e: AdmittedEligibilityV1 = { template_id: "t", proposal_kind: "k", eligible: true };
+  const e: AdmittedEligibilityV1 = { template_id: "t", template_version: "1.0.0",
+    proposal_kind: "k", eligible: true };
   // @ts-expect-error unbranded authorship cannot be forged structurally
   const a: AdmittedAuthorshipV1 = { proposal_author_subject: "s", reviewer_subject: "r" };
   // @ts-expect-error unbranded extinction cannot be forged structurally
