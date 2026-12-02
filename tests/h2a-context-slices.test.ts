@@ -132,4 +132,68 @@ describe("tests/h2a-context-slices.test.ts", () => {
         disclosure: "text", authoredBy: "code", sourceEventRecordIds: [] });
     }
   });
+
+  it("they come in full after a reset and as the difference otherwise", () => {
+    const provider = makeProvider();
+    const query = makeQuery("AGENTS");
+    const full = evaluateSessionContextView({
+      query, cursor: "10", rulesProvider: provider, viewMaxTokens: 1_000,
+    });
+    expect(full.items.filter((i) => i.slice === "rules").length).toBe(8);
+    const heldAll = new Set(full.items.map((i) => i.ref));
+    const diffNone = diffSessionContextViews({ nowView: full, heldRefs: heldAll });
+    expect(diffNone.items.filter((i) => i.slice === "rules")).toEqual([]);
+    const diffFull = diffSessionContextViews({ nowView: full, heldRefs: new Set() });
+    expect(diffFull.items.map((i) => i.ref)).toEqual(full.items.map((i) => i.ref));
+    const heldRole = new Set(["rule:role:AGENTS"]);
+    const diffRole = diffSessionContextViews({ nowView: full, heldRefs: heldRole });
+    expect(diffRole.items.map((i) => i.ref)).toEqual(
+      full.items.filter((i) => i.ref !== "rule:role:AGENTS").map((i) => i.ref),
+    );
+    const noRoleEntries = provider(makeQuery(undefined), "10");
+    expect(noRoleEntries.map((e) => e.ref)).toEqual(
+      ["rule:harness:forbid-paths", "rule:harness:require-verification-categories"]);
+    expect(provider(makeQuery("BOSS"), "10").map((e) => e.ref)).toEqual(
+      noRoleEntries.map((e) => e.ref));
+    const nonEnumerable = makeQuery("AGENTS");
+    Object.defineProperty(nonEnumerable, "roleRef",
+      { enumerable: false, configurable: true, value: "AGENTS" });
+    expect(provider(nonEnumerable, "10").map((e) => e.ref)).toEqual(
+      noRoleEntries.map((e) => e.ref));
+    const getterQuery = { ...makeQuery(undefined),
+      get roleRef(): string { return "AGENTS"; } };
+    expect(provider(getterQuery, "10").map((e) => e.ref)).toEqual(
+      noRoleEntries.map((e) => e.ref));
+  });
+
+  it("no wire container named roleConsciousnessSlice or harnessEffectiveRules exists", () => {
+    expect((providerModule as Record<string, unknown>)["roleConsciousnessSlice"]).toBeUndefined();
+    expect((providerModule as Record<string, unknown>)["harnessEffectiveRules"]).toBeUndefined();
+    expect((viewModule as Record<string, unknown>)["roleConsciousnessSlice"]).toBeUndefined();
+    expect((viewModule as Record<string, unknown>)["harnessEffectiveRules"]).toBeUndefined();
+    const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+    for (const rel of ["src/h2a-lineage/context-slice-provider.ts", "src/h2a-lineage/index.ts",
+      "src/session-context/view.ts", "src/session-front-contracts.ts"]) {
+      const text = readFileSync(join(root, rel), "utf8");
+      for (const name of ["roleConsciousnessSlice", "harnessEffectiveRules"]) {
+        for (const decl of ["export const", "export type", "export interface"]) {
+          expect(text.includes(`${decl} ${name}`)).toBe(false);
+        }
+      }
+    }
+    const once = makeProvider()(makeQuery("AGENTS"), "10");
+    expect(once.every((e) => e.ref !== "roleConsciousnessSlice"
+      && e.ref !== "harnessEffectiveRules")).toBe(true);
+    const delivered = evaluateSessionContextView({
+      query: makeQuery("AGENTS"), cursor: "10",
+      rulesProvider: makeProvider(), viewMaxTokens: 1_000,
+    });
+    for (const payload of Object.values(delivered.readySlicePayloads)) {
+      expect(payload).not.toContain("roleConsciousnessSlice");
+      expect(payload).not.toContain("harnessEffectiveRules");
+    }
+    const serialized = JSON.stringify(delivered);
+    expect(serialized).not.toContain("roleConsciousnessSlice");
+    expect(serialized).not.toContain("harnessEffectiveRules");
+  });
 });
