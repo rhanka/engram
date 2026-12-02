@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   FORGOTTEN_DELIVERY_WINDOW_V1,
+  invalidateRecalledMarksV1,
   selectForgottenPermanentFactsV1,
 } from "../engram-memory/dreaming-promotion.js";
 
@@ -102,5 +103,85 @@ describe("dreaming promotion and D23 recall", () => {
         },
       ],
     });
+  });
+
+  it("recomputes the 8-delivery window from the stored requests", () => {
+    const stored_requests = [
+      request("req-1", ["rec-old-only"]),
+      request("req-2", ["rec-old-only"]),
+      request("req-3", ["rec-edge"]),
+      request("req-4", []),
+      request("req-5", []),
+      request("req-6", []),
+      request("req-7", []),
+      request("req-8", []),
+      request("req-9", []),
+      request("req-10", []),
+    ];
+    const result = select(selectInput({
+      stored_requests,
+      candidate_records: [
+        record({ record_id: "rec-old-only" }),
+        record({ record_id: "rec-edge" }),
+        record({ record_id: "rec-fresh" }),
+      ],
+    }));
+    expect(result.ok).toBe(true);
+    if (result.ok !== true) return;
+    expect(result.value.marks.map((mark) => mark.record_id)).toEqual(["rec-old-only", "rec-fresh"]);
+  });
+
+  it("withholds every mark without a memory identity", () => {
+    const result = select(selectInput({
+      memory_identity: null,
+      stored_requests: [request("req-1", [])],
+      candidate_records: [record({ record_id: "rec-a" })],
+    }));
+    expect(result.ok).toBe(true);
+    if (result.ok !== true) return;
+    expect(result.value).toEqual({ withheld: true, window_size: 8, marks: [] });
+  });
+
+  it("drops marks at once on tombstone or withdraw", () => {
+    const live = select(selectInput({
+      stored_requests: [request("req-1", [])],
+      candidate_records: [
+        record({ record_id: "rec-keep" }),
+        record({ record_id: "rec-tomb" }),
+        record({ record_id: "rec-drop" }),
+      ],
+    }));
+    expect(live.ok).toBe(true);
+    if (live.ok !== true) return;
+    expect(live.value.marks.map((mark) => mark.record_id)).toEqual(
+      ["rec-keep", "rec-tomb", "rec-drop"]);
+    const pruned = invalidateRecalledMarksV1(freeze({
+      marks: JSON.parse(JSON.stringify(live.value.marks)),
+      record_states: [
+        { record_id: "rec-keep", state: "accepted_current" },
+        { record_id: "rec-tomb", state: "tombstoned" },
+        { record_id: "rec-drop", state: "withdrawn" },
+      ],
+    }));
+    expect(pruned.ok).toBe(true);
+    if (pruned.ok !== true) return;
+    expect(pruned.value.surviving.map((mark) => mark.record_id)).toEqual(["rec-keep"]);
+  });
+
+  it("refuses open schemas and never throws past the entry", () => {
+    expectRefusal(
+      select(selectInput({ stored_requests: [], candidate_records: [],
+        extra_key: 1 } as unknown as Record<string, unknown>)),
+      "DREAMING_INVALID_SCHEMA", "forgotten.extra_key");
+    const revoked: { proxy: unknown; revoke: () => void } =
+      Proxy.revocable({ session_id: "s" }, {}) as unknown as { proxy: unknown; revoke: () => void };
+    revoked.revoke();
+    let threw = false;
+    let outcome: unknown;
+    try {
+      outcome = selectForgottenPermanentFactsV1(revoked.proxy, clockAt(CLOCK_ISO));
+    } catch { threw = true; }
+    expect(threw).toBe(false);
+    expect((outcome as { readonly ok: boolean }).ok).toBe(false);
   });
 });
