@@ -985,6 +985,12 @@ function readOnlyDeliveryOrRefusal(
         allowed.has((item as SessionContextItemRefV1).slice as string) &&
         ((item as SessionContextItemRefV1).authoredBy ?? "code") === "code",
     ) as SessionContextItemRefV1[];
+    const keptRefsBySlice = new Map<string, Set<string>>();
+    for (const item of items) {
+      const bucket = keptRefsBySlice.get(item.slice) ?? new Set<string>();
+      bucket.add(item.ref);
+      keptRefsBySlice.set(item.slice, bucket);
+    }
     const payloads: Partial<Record<string, string>> = {};
     const rawPayloads =
       computed.readySlicePayloads !== null && typeof computed.readySlicePayloads === "object"
@@ -994,7 +1000,18 @@ function readOnlyDeliveryOrRefusal(
       if (slice === "memory" || !allowed.has(slice)) continue;
       if (slice !== "track" && slice !== "git" && slice !== "architecture" && slice !== "rules") continue;
       if (typeof text !== "string") continue;
-      payloads[slice] = text;
+      const keptRefs = keptRefsBySlice.get(slice);
+      if (keptRefs === undefined || keptRefs.size === 0) continue;
+      const lines = text
+        .split("\n")
+        .filter((line) => {
+          for (const ref of keptRefs) {
+            if (line.startsWith(`${ref}: `)) return true;
+          }
+          return false;
+        });
+      if (lines.length === 0) continue;
+      payloads[slice] = lines.join("\n");
     }
     const byteLength = Object.values(payloads).reduce(
       (sum, text) => sum + Buffer.byteLength(text as string, "utf8"),
