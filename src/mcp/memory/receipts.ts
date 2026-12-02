@@ -4,8 +4,9 @@
  * registry-entry-contract-v9.md:124-206 (contract 1.1.4).
  * Deployment values and public versions remain unverified until their owning lot.
  */
-import { createHash } from 'node:crypto';
-import { validatePublishedJsonSchemaDraft202012 } from './schemas.js';
+import { createHash, createPublicKey, verify } from 'node:crypto';
+import { isValidInstant, validatePublishedJsonSchemaDraft202012 } from './schemas.js';
+import { canonicalizeJcs } from '../../../engram-memory/dist/canonical-json.js';
 import type { MemoryHostBindingSetV1 } from './topology.js';
 
 const sha256 = { type: 'string', pattern: '^[0-9a-f]{64}$', minLength: 64, maxLength: 64 } as const;
@@ -100,7 +101,6 @@ export interface MemoryHostProfileBindingsV2 {
   parameterSchemaVersion: '1.0.0';
   parameterProfileSha256: string;
 }
-
 export const MEMORY_HOST_PROFILE_BINDINGS_V2_SCHEMA = closed({
   wireProfileId: { const: 'sentropic.engram.memory-wire/v2' },
   wireProfileSha256: sha256,
@@ -260,6 +260,66 @@ function snapshotPublicJson(value: unknown): unknown {
     });
   }
   return out;
+}
+
+/** Closed-schema check plus dual Ed25519 verification over the payload JCS bytes. */
+export function verifyCoSignatureReceiptV2(
+  value: unknown,
+): { ok: true; value: CoSignatureReceiptV2 } | { ok: false; reason: string } {
+  const refused = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
+  try {
+    // Read the public input once, up front: every later read hits the plain
+    // snapshot, so a Proxy, a throwing getter or a revoked Proxy can only
+    // fail here, never past the entry.
+    let snapshot: unknown;
+    try {
+      snapshot = snapshotPublicJson(value);
+    } catch {
+      return refused('Invalid co-signature receipt');
+    }
+    if (!validatePublishedJsonSchemaDraft202012(CO_SIGNATURE_RECEIPT_V2_SCHEMA, snapshot).ok) {
+      return refused('Invalid co-signature receipt');
+    }
+    const receipt = snapshot as CoSignatureReceiptV2;
+    // Calendar validity, not just shape: the closed schema above pins the
+    // instant pattern, `isValidInstant` pins a real calendar instant.
+    if (
+      !isValidInstant(receipt.payload.issued_at_utc) ||
+      !isValidInstant(receipt.engramOwnerAttestation.signed_at_utc) ||
+      !isValidInstant(receipt.sentropicOwnerAttestation.signed_at_utc)
+    ) {
+      return refused('Invalid co-signature receipt');
+    }
+    // One key must not sign for both owners: each attestation is verified
+    // against its self-asserted key, so identical keys would let a single
+    // holder mint both halves.
+    if (
+      receipt.engramOwnerAttestation.public_key_spki_sha256 ===
+      receipt.sentropicOwnerAttestation.public_key_spki_sha256
+    ) {
+      return refused('Invalid co-signature receipt');
+    }
+    const payloadJcs = canonicalizeJcs(receipt.payload);
+    if (createHash('sha256').update(payloadJcs, 'utf8').digest('hex') !== receipt.payloadJcsSha256) {
+      return refused('Co-signature payload digest mismatch');
+    }
+    const payloadBytes = Buffer.from(payloadJcs, 'utf8');
+    for (const attestation of [receipt.engramOwnerAttestation, receipt.sentropicOwnerAttestation]) {
+      const spki = Buffer.from(attestation.public_key_spki_der_base64, 'base64');
+      if (createHash('sha256').update(spki).digest('hex') !== attestation.public_key_spki_sha256) {
+        return refused('Co-signature key digest mismatch');
+      }
+      const key = createPublicKey({ key: spki, format: 'der', type: 'spki' });
+      // `verify` accepts any curve its null-algorithm path supports; the
+      // receipt names Ed25519, so a non-Ed25519 key (Ed448, X25519) refuses.
+      if (key.asymmetricKeyType !== 'ed25519') return refused('Invalid co-signature receipt');
+      const signature = Buffer.from(attestation.signature_base64, 'base64');
+      if (!verify(null, payloadBytes, key, signature)) return refused('Co-signature signature invalid');
+    }
+    return { ok: true, value: receipt };
+  } catch {
+    return refused('Invalid co-signature receipt');
+  }
 }
 
 /** Raw exact-byte SHA-256 is separate from the external RFC 8785 entry hash. */
