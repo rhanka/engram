@@ -72,6 +72,85 @@ const v2Bindings = {
   toolSchemaProfileSha256: V2_TOOL_SCHEMA_PROFILE_SHA256,
 } as const;
 
+function testBinding(overrides: Record<string, unknown> = {}) {
+  return {
+    issuer: 'issuer:sj5c',
+    sub: 'alice',
+    tid: 'tenant:sj5c',
+    claims: ['sub', 'tid'],
+    claims_provenance_receipt: DIGEST,
+    principal_namespace: 'ns:sj5c',
+    principal_id: 'alice',
+    tenant_id: 'tenant:sj5c',
+    tenant_membership_receipt: DIGEST,
+    tenant_resolution_source: 'authoritative_membership',
+    agent_id: 'agent:sj5c',
+    mcp_client_id: 'client:sj5c',
+    logical_session_ref: 'session:sj5c',
+    transport_attachment_ref: 'attach:sj5c',
+    connection_proof_digest: DIGEST,
+    publisher_id: 'sentropic.engram.memory',
+    provider_id: 'sentropic.engram.memory',
+    connector_id: 'engram-memory',
+    connector_instance_ref: 'connector:sj5c',
+    selected_source_id: 'mcp:engram-memory',
+    store_id: 'store:sj5c',
+    scope_ref: 'scope:sj5c',
+    purpose_ref: 'purpose:sj5c',
+    active_generation: '1',
+    policy_epoch: '1',
+    audit_id: 'audit:sj5c',
+    correlation_ref: 'corr:sj5c',
+    deadline_at: DEADLINE,
+    issued_at: NOW,
+    cancellation_ref: 'cancel:sj5c',
+    channel_binding: 'in_process_verified',
+    transport_scopes: ['mcp:tools:invoke'],
+    neutral_credential: 'credential:sj5c',
+    ...overrides,
+  };
+}
+
+const SESSION_BINDING = {
+  tenant_id: 'tenant:sj5c',
+  workspace_id: 'workspace:sj5c',
+  derived_worktree_id: 'worktree:sj5c',
+  session_pseudo_id: 'session:sj5c',
+  reader_is_local: false,
+  reader_content_authorized: false,
+} as const;
+
+function testCtx(bindingOverrides: Record<string, unknown> = {}, topExtra: Record<string, unknown> = {}) {
+  const binding = testBinding(bindingOverrides);
+  return {
+    requestId: 'req:sj5c',
+    correlationId: 'corr:sj5c',
+    auditId: binding.audit_id,
+    principal: {
+      sub: 'alice',
+      claims: { sub: 'alice', tid: 'tenant:sj5c' },
+      scopes: ['mcp:tools:invoke'],
+      tenantRef: 'tenant:sj5c',
+      authTime: NOW,
+    },
+    surface: 'backend',
+    mcpClient: { clientId: 'client:sj5c', client: 'test' },
+    session: { mcpSessionId: 'session:sj5c' },
+    tenantRef: 'tenant:sj5c',
+    connectorInstanceId: 'connector:sj5c',
+    consentRefs: [],
+    grantRefs: [],
+    getSecret: async () => {
+      throw new Error('no secret');
+    },
+    connectorConfig: {},
+    audit: { emit: async () => {} },
+    logger: {},
+    memory: { binding, expectedActiveGeneration: '1', expectedPolicyEpoch: '1', now: NOW },
+    ...topExtra,
+  };
+}
+
 const RANK_RECEIPT = {
   request_digest: DIGEST,
   authorization_receipt_digest: DIGEST,
@@ -225,6 +304,52 @@ describe('tests/mcp-memory-v2-preflight.test.ts', () => {
       createEngramMemoryProviderV1(testOptions(v2Bindings, {}, { coSignatureReceipt: swapped })),
     ).toThrow(
       'invalid L0 host-binding contract: missing or invalid co-signature receipt for the v2 profile set.',
+    );
+  });
+
+  it('t3: with the receipt the v2 set is admitted, any other set fails', () => {
+    const captured: { authorizeCtx?: unknown } = {};
+    const adapter = createEngramMemoryProviderV1(
+      testOptions(v2Bindings, captured, { coSignatureReceipt: RECEIPT_FIXTURE }),
+    );
+    expect(adapter.connectorId).toBe('engram-memory');
+    // The two profile ids equal the platform's; the digests pin the shipped bytes.
+    expect(MEMORY_FROZEN_PROFILE_BINDINGS_V2.wireProfileId).toBe('sentropic.engram.memory-wire/v2');
+    expect(MEMORY_FROZEN_PROFILE_BINDINGS_V2.wireProfileId).toBe(MEMORY_MCP_WIRE_PROFILE_ID_V2);
+    expect(MEMORY_FROZEN_PROFILE_BINDINGS_V2.wireProfileId).toBe(PLATFORM_WIRE_PROFILE_ID_V2);
+    expect(MEMORY_FROZEN_PROFILE_BINDINGS_V2.toolSchemaProfileId).toBe('sentropic.engram.memory-tools/2020-12-v2');
+    expect(MEMORY_FROZEN_PROFILE_BINDINGS_V2.toolSchemaProfileId).toBe(MEMORY_MCP_TOOL_SCHEMA_PROFILE_ID_V2);
+    expect(MEMORY_FROZEN_PROFILE_BINDINGS_V2.toolSchemaProfileId).toBe(PLATFORM_TOOLS_PROFILE_ID_V2);
+    expect(MEMORY_FROZEN_PROFILE_BINDINGS_V2.wireProfileSha256).toBe(V2_WIRE_PROFILE_SHA256);
+    expect(MEMORY_FROZEN_PROFILE_BINDINGS_V2.toolSchemaProfileSha256).toBe(V2_TOOL_SCHEMA_PROFILE_SHA256);
+    expect(MEMORY_FROZEN_PROFILE_BINDINGS_V2.parameterProfileSha256).toBe(V1_PARAMETER_PROFILE_SHA256);
+    expect(verifyMemoryFrozenProfileAssetsV2()).toBe(true);
+    // The fixture receipt itself verifies, with the recorded payload digest.
+    expect(RECEIPT_FIXTURE.payloadJcsSha256).toBe('5499277d16c44ac6a7b40080f5b274949a5dc98fc00b78ec373d9e00c6338419');
+    expect(verifyCoSignatureReceiptV2(RECEIPT_FIXTURE)).toEqual({ ok: true, value: RECEIPT_FIXTURE });
+    // A v2 set whose digest differs fails as an incompatible frozen profile
+    // once the receipt admits it to the frozen comparison. The fixture
+    // receipt is self-consistent, so with it the set reaches the frozen
+    // comparison; without a receipt it is refused at the receipt gate
+    // instead (conductor-accepted reading of SJ:664 t3, shared with row 32
+    // t7, which pins the gate message for a receipt-less v2 set).
+    const flippedDigest = { ...v2Bindings, wireProfileSha256: '0'.repeat(64) };
+    expect(() =>
+      createEngramMemoryProviderV1(testOptions(flippedDigest, {}, { coSignatureReceipt: RECEIPT_FIXTURE })),
+    ).toThrow('incompatible frozen profile: wireProfileSha256.');
+    expect(() => createEngramMemoryProviderV1(testOptions(flippedDigest, {}))).toThrow(
+      'invalid L0 host-binding contract: missing or invalid co-signature receipt for the v2 profile set.',
+    );
+    // An unknown profile set fails closed on the host-binding contract: it is
+    // neither v1- nor v2-shaped, so the accepted reading (conductor) is the
+    // contract refusal, which still names the incompatibility.
+    const unknownSet = {
+      ...MEMORY_FROZEN_PROFILE_BINDINGS_V1,
+      wireProfileId: 'sentropic.engram.memory-wire/v9',
+      wireProfileSha256: '1'.repeat(64),
+    };
+    expect(() => createEngramMemoryProviderV1(testOptions(unknownSet, {}))).toThrow(
+      'invalid L0 host-binding contract: Missing or incompatible versioned host profile/digest bindings.',
     );
   });
 
