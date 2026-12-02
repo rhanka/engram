@@ -1264,8 +1264,17 @@ export function createSessionContextEngineV1(options: {
         );
         key = decodeEngineKey(obj.key);
         if (!Array.isArray(obj.allowedSlices)) return fail("Read-only allowedSlices must be an array.");
-        for (const s of obj.allowedSlices) {
-          if (typeof s !== "string") return fail("Read-only allowedSlices must be strings.");
+        if (obj.allowedSlices.length > 4) return fail("Read-only allowedSlices must be an array.");
+        {
+          const seenSlices = new Set<string>();
+          for (const s of obj.allowedSlices) {
+            if (typeof s !== "string") return fail("Read-only allowedSlices must be strings.");
+            if (s !== "track" && s !== "git" && s !== "architecture" && s !== "rules") {
+              return fail("Read-only allowedSlices must be strings.");
+            }
+            if (seenSlices.has(s)) return fail("Read-only allowedSlices must be strings.");
+            seenSlices.add(s);
+          }
         }
         allowedRaw = obj.allowedSlices as readonly unknown[];
         const req = obj.request as unknown;
@@ -1320,10 +1329,14 @@ export function createSessionContextEngineV1(options: {
             return fail("Read-only loop is invalid.");
           }
           const lo = loop as Record<string, unknown>;
-          if (!Object.hasOwn(lo, "objectiveLoopId") || !Object.hasOwn(lo, "trackScope")) {
+          if (
+            !Object.hasOwn(lo, "objectiveLoopId") ||
+            !Object.hasOwn(lo, "trackScope") ||
+            Object.keys(lo).length !== 2
+          ) {
             return fail("Read-only loop is invalid.");
           }
-          if (typeof lo.objectiveLoopId !== "string" || (lo.objectiveLoopId as string).length === 0) {
+          if (!isValidEventId(lo.objectiveLoopId)) {
             return fail("Read-only loop is invalid.");
           }
           if (!Array.isArray(lo.trackScope) || (lo.trackScope as unknown[]).length > 256) {
@@ -1334,13 +1347,26 @@ export function createSessionContextEngineV1(options: {
               return fail("Read-only trackScope entry is invalid.");
             }
             const e = entry as Record<string, unknown>;
+            const allowedEntryKeys = new Set([
+              "repoKey",
+              "workspace",
+              "aggregateId",
+              "role",
+              "aggregateKind",
+              "baselineCommit",
+              "decisionGateId",
+              "decisionGateDigest",
+            ]);
+            for (const k of Object.keys(e)) {
+              if (!allowedEntryKeys.has(k)) return fail("Read-only trackScope entry is invalid.");
+            }
             for (const k of ["repoKey", "workspace", "aggregateId", "role", "aggregateKind"] as const) {
-              if (typeof e[k] !== "string" || (e[k] as string).length === 0) {
+              if (!isValidEventId(e[k])) {
                 return fail("Read-only trackScope entry is invalid.");
               }
             }
             for (const k of ["baselineCommit", "decisionGateId"] as const) {
-              if (Object.hasOwn(e, k) && typeof e[k] !== "string") {
+              if (Object.hasOwn(e, k) && !isValidEventId(e[k])) {
                 return fail("Read-only trackScope entry is invalid.");
               }
             }
