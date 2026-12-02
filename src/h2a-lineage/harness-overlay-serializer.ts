@@ -399,3 +399,70 @@ function checkTightening(
 }
 type Cmp = (a: HarnessOverlayDecision, b: HarnessOverlayDecision) => number;
 const byEntity: Cmp = (a, b) => (a.entityId < b.entityId ? -1 : a.entityId > b.entityId ? 1 : 0);
+export interface D18OverlayProjection {
+  readonly allowedSlices: readonly ("track" | "git" | "architecture" | "rules")[];
+  readonly signatureDigest: Sha256Digest;
+}
+export const D18_POLICY_ENVELOPE_PATH = ".h2a/policies/d18-readonly-slices.v1.json" as const;
+export function buildOverlayJson(
+  input: AdmittedInput, decision: HarnessOverlayDecision, d18: D18OverlayProjection | null,
+): SerializedH2aHarnessOverlayV1 {
+  const prior: HarnessOverlayDecision[] = [];
+  const pushPrior = (d: readonly HarnessOverlayDecision[] | void): void => {
+    if (d === undefined) return;
+    for (const e of d) {
+      if (input.overlayDelta.supersedesDecisionNodeId !== undefined) {
+        if (e.entityId === input.overlayDelta.supersedesDecisionNodeId) continue;
+      }
+      prior.push(e);
+    }
+  };
+  pushPrior(input.parentOverlays?.repoOverlay?.decisions);
+  pushPrior(input.parentOverlays?.workspaceOverlay?.decisions);
+  const decisions = [...prior, decision].sort(byEntity);
+  const base = {
+    schema: "h2a.harness-overlay/v1", tier: input.tier, precedence: "tighten-only",
+    repositoryId: input.repositoryId, harnessTemplateEnvelope: input.harnessTemplateEnvelope,
+    masterHarnessProfileId: input.masterHarnessRef, decisions,
+  };
+  const withTier = input.tier === "repo" ? base : input.tier === "workspace"
+    ? { ...base, workspaceScopeSlug: input.workspaceScopeSlug, developerPseudoId: input.developerPseudoId }
+    : { ...base, workspaceScopeSlug: input.workspaceScopeSlug, derivedWorktreeId: input.derivedWorktreeId };
+  if (input.overlayDelta.ruleKind === "d18-non-memory-slice-policy" && d18 !== null) {
+    const slices = [...d18.allowedSlices].sort() as ("track" | "git" | "architecture" | "rules")[];
+    const policy = {
+      allowedSlices: slices,
+      policyEnvelopePath: D18_POLICY_ENVELOPE_PATH,
+      policySignatureDigest: d18.signatureDigest,
+    };
+    return { ...withTier, nonMemorySlicePolicyD18: policy } as SerializedH2aHarnessOverlayV1;
+  }
+  if (input.overlayDelta.ruleKind === "d10-context-transfer-policy") {
+    const raw = (decision.constraint as Record<string, boolean>)["allowRemoteContextLogsWhenMandated"] as boolean;
+    const policy = { allowRemoteContextLogsWhenMandated: raw };
+    return { ...withTier, repoContextTransferPolicyD10: policy } as SerializedH2aHarnessOverlayV1;
+  }
+  return withTier as SerializedH2aHarnessOverlayV1;
+}
+type TierFail = { readonly code: "MM_SYNTAX_NON_PLAIN_OBJECT"; readonly path: string; readonly message: string };
+const tierFail = (field: string, where: string): TierFail => ({
+  code: "MM_SYNTAX_NON_PLAIN_OBJECT", path: `input.${field}`, message: `input.${field} must ${where}`,
+});
+function checkTierFields(i: AdmittedInput): TierFail | null {
+  if (i.tier === "repo") {
+    if (i.workspaceScopeSlug !== undefined) return tierFail("workspaceScopeSlug", "be absent on repo");
+    if (i.developerPseudoId !== undefined) return tierFail("developerPseudoId", "be absent on repo");
+    if (i.derivedWorktreeId !== undefined) return tierFail("derivedWorktreeId", "be absent on repo");
+    return null;
+  }
+  if (i.tier === "workspace") {
+    if (i.workspaceScopeSlug === undefined) return tierFail("workspaceScopeSlug", "be stated on workspace");
+    if (i.developerPseudoId === undefined) return tierFail("developerPseudoId", "be stated on workspace");
+    if (i.derivedWorktreeId !== undefined) return tierFail("derivedWorktreeId", "be absent on workspace");
+    return null;
+  }
+  if (i.workspaceScopeSlug === undefined) return tierFail("workspaceScopeSlug", "be stated on worktree");
+  if (i.derivedWorktreeId === undefined) return tierFail("derivedWorktreeId", "be stated on worktree");
+  if (i.developerPseudoId !== undefined) return tierFail("developerPseudoId", "be absent on worktree");
+  return null;
+}
