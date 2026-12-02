@@ -880,6 +880,45 @@ function resolveDeliveryPlan(
   return { screenExternal: false };
 }
 
+function readOnlyDeliveryOrRefusal(
+  config: AdmittedJournalConfig,
+  envelope: AdmittedEnvelope,
+  host: AdmittedHostFacts,
+  recorded: Result<RawSessionEventReceipt>,
+): SessionJournalOutcomeV1 {
+  if (envelope.contextRequest === undefined) return { recorded };
+  const policy = host.readOnlyPolicy;
+  if (policy === undefined) return { recorded };
+  if (recorded.ok || recorded.error.code !== "UNAUTHORIZED") return { recorded };
+  const engine = config.contextEngine;
+  if (engine === undefined) return { recorded };
+  const computed = engine.computeReadOnlyDelivery({
+    key: {
+      tenantId: envelope.tenantId,
+      workspaceId: envelope.workspaceId,
+      derivedWorktreeId: envelope.derivedWorktreeId,
+      sessionId: envelope.sessionPseudoId,
+    },
+    allowedSlices: [...policy.allowedSlices],
+    request: envelope.contextRequest,
+  });
+  return {
+    recorded,
+    readOnlyDelivery: {
+      policyDigest: policy.policyDigest,
+      allowedSlices: [...policy.allowedSlices],
+      readySlicePayloads: { ...computed.readySlicePayloads },
+      contextDelivery: {
+        mode: computed.mode,
+        watermark: { ...computed.watermark },
+        queryDigest: computed.queryDigest,
+        byteLength: computed.byteLength,
+        items: [...computed.items],
+      },
+    },
+  };
+}
+
 async function executeNoteSessionEvent(
   config: AdmittedJournalConfig,
   envelope: AdmittedEnvelope,
@@ -917,8 +956,8 @@ async function executeNoteSessionEvent(
   if (hasReader) {
     facts = takeJournalFacts(envelope.tenantId, envelope.workspaceId, envelope.idempotencyKey);
   }
+  if (!recorded.ok) return readOnlyDeliveryOrRefusal(config, envelope, host, recorded);
   try {
-    if (!recorded.ok) return { recorded };
     if (!hasReader || facts === undefined) return { recorded };
     if (recorded.value.contextDelivery === undefined) return { recorded };
     if (facts.eventRecordId !== recorded.value.eventRecordId) return { recorded };
@@ -1103,6 +1142,7 @@ function journalBrandsAreRequired(
   admittedEnvelope: AdmittedEnvelope,
   admittedHost: AdmittedHostFacts,
   admittedBinding: AdmittedSessionBinding,
+  recordedFailure: Result<RawSessionEventReceipt>,
 ): void {
   // @ts-expect-error raw options must cross admitJournalConfig first
   void executeNoteSessionEvent(rawOptions, admittedEnvelope, admittedHost);
@@ -1114,5 +1154,9 @@ function journalBrandsAreRequired(
   checkEnvelopeBindingAgreement(admittedEnvelope, rawBinding);
   // @ts-expect-error raw envelope must not reach checkEnvelopeBindingAgreement
   checkEnvelopeBindingAgreement(rawEnvelope, admittedBinding);
+  // @ts-expect-error raw host facts must cross admitHostFacts first
+  void readOnlyDeliveryOrRefusal(admittedConfig, admittedEnvelope, rawHost, recordedFailure);
+  // @ts-expect-error raw envelope must cross validateRawSessionEventEnvelope first
+  void readOnlyDeliveryOrRefusal(admittedConfig, rawEnvelope, admittedHost, recordedFailure);
 }
 void journalBrandsAreRequired;
