@@ -249,3 +249,92 @@ describe("4-E3 RED1 workspace and worktree determinism", () => {
     );
   });
 });
+describe("4-E3 RED2 tighten-only refusals and escalation", () => {
+  function parentWith(kind: string, constraint: Record<string, unknown>): Record<string, unknown> {
+    return {
+      repoOverlay: {
+        decisions: [
+          {
+            entityId: "hd_parent00000000000000000000000001",
+            ruleKind: kind,
+            summary: "Parent rule",
+            constraint,
+            mandateDigest: HARNESS_DIGEST,
+            recordedInEngramTxId: "tx_parent00000000000000000000000001",
+          },
+        ],
+      },
+    };
+  }
+  function expectRefused(out: unknown, code: string): void {
+    expect((out as { status: string }).status).toBe("refused");
+    expect((out as { diagnosticCode: string }).diagnosticCode).toBe(code);
+  }
+  it("refuses a forbidden-path relaxation", () => {
+    const parents = parentWith("forbid-paths", { forbiddenPaths: ["secrets/**", "tmp/**"] });
+    const input = {
+      ...baseInput(),
+      parentOverlays: parents,
+      overlayDelta: {
+        ruleKind: "forbid-paths",
+        summary: "Drop tmp from forbidden",
+        constraint: { forbiddenPaths: ["secrets/**"] },
+      },
+    };
+    const out = recordHarnessDecisionAndSerializeOverlay(input, baseOpts());
+    expectRefused(out, "MM_OVERLAY_RELAXATION_FORBIDDEN"); // Kills mutant: drop superset check
+  });
+  it("refuses a scope-glob widening", () => {
+    const parents = parentWith("narrow-dev-scope", { allowedDevScopeGlobs: ["src/a/**"] });
+    const input = {
+      ...baseInput(),
+      tier: "workspace",
+      workspaceScopeSlug: "team-a",
+      developerPseudoId: `dev_${"d".repeat(32)}`,
+      parentOverlays: parents,
+      overlayDelta: {
+        ruleKind: "narrow-dev-scope",
+        summary: "Widen scope to other",
+        constraint: { allowedDevScopeGlobs: ["other/**"] },
+      },
+    };
+    const out = recordHarnessDecisionAndSerializeOverlay(input, baseOpts());
+    expectRefused(out, "MM_OVERLAY_RELAXATION_FORBIDDEN"); // Kills mutant: drop narrowing check
+  });
+  it("refuses an autonomy-ceiling relaxation and a category drop", () => {
+    const ceilParent = parentWith("lower-ai-autonomy-ceiling", {
+      minRank: 3,
+      stageCeiling: "task",
+      allowQuickTask: false,
+    });
+    const ceilInput = {
+      ...baseInput(),
+      parentOverlays: ceilParent,
+      overlayDelta: {
+        ruleKind: "lower-ai-autonomy-ceiling",
+        summary: "Lower rank floor",
+        constraint: { minRank: 2, stageCeiling: "task", allowQuickTask: false },
+      },
+    };
+    expectRefused(
+      recordHarnessDecisionAndSerializeOverlay(ceilInput, baseOpts()),
+      "MM_OVERLAY_RELAXATION_FORBIDDEN",
+    ); // Kills mutant: drop minRank >= parent
+    const catParent = parentWith("require-verification-categories", {
+      requiredVerificationCategories: ["static", "unit"],
+    });
+    const catInput = {
+      ...baseInput(),
+      parentOverlays: catParent,
+      overlayDelta: {
+        ruleKind: "require-verification-categories",
+        summary: "Drop unit category",
+        constraint: { requiredVerificationCategories: ["static"] },
+      },
+    };
+    expectRefused(
+      recordHarnessDecisionAndSerializeOverlay(catInput, baseOpts()),
+      "MM_OVERLAY_RELAXATION_FORBIDDEN",
+    ); // Kills mutant: drop superset check
+  });
+});
