@@ -13,6 +13,7 @@ import {
   validateSessionExtractionProposalBatch,
 } from "@sentropic/engram/session-front-contracts";
 import * as rootNamespace from "@sentropic/engram";
+import * as dreamingNamespace from "@sentropic/engram/dreaming";
 import * as lineageRegistryNamespace from "@sentropic/engram/lineage-registry";
 import * as h2aLineageNamespace from "@sentropic/engram/h2a-lineage";
 import {
@@ -463,6 +464,42 @@ for (const leaked of ["__resetHarnessTestLedgers", "brandsAreRequired"]) {
 }
 
 console.log("ESM h2a-lineage runtime exports and declarations verified");
+
+if (dreamingNamespace.DREAMING_SERVICE_NHI_ID !== "nhi:dreaming-service:v1") {
+  throw new Error("dreaming service principal differs from contract");
+}
+if (dreamingNamespace.TRACK_SOLE_ACCEPTING_AUTHORITY !== "track") {
+  throw new Error("dreaming sole accepting authority differs from contract");
+}
+for (const [name, value] of Object.entries({
+  TEMPLATE_EVOLUTION_CHANGE_KINDS_V1: dreamingNamespace.TEMPLATE_EVOLUTION_CHANGE_KINDS_V1,
+  PROMOTION_CANDIDATE_KINDS_V1: dreamingNamespace.PROMOTION_CANDIDATE_KINDS_V1,
+})) {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error(`Missing ESM dreaming export: ${name}`);
+  }
+}
+if (!dreamingNamespace.TEMPLATE_EVOLUTION_CHANGE_KINDS_V1.includes("requires_new_metamodel_construct")) {
+  throw new Error("dreaming change kinds miss requires_new_metamodel_construct");
+}
+const dreamingDecl = readDeclarationClosure("dist/dreaming.d.ts");
+for (const name of [
+  "DREAMING_SERVICE_NHI_ID",
+  "TRACK_SOLE_ACCEPTING_AUTHORITY",
+  "TrackTemplateEvolutionRequestV1",
+  "PromotionCandidateKindV1",
+]) {
+  if (!dreamingDecl.includes(name)) {
+    throw new Error(`Installed dreaming declarations miss ${name}`);
+  }
+}
+for (const internalName of ["admitRow", "hydrate", "persist", "verifyAdmittedMandate"]) {
+  if (new RegExp(`\\b${internalName}\\b`).test(dreamingDecl)) {
+    throw new Error(`Installed dreaming declarations leaked internal symbol ${internalName}`);
+  }
+}
+
+console.log("ESM dreaming runtime exports and declarations verified");
 
 const extraction = await import("@sentropic/engram/extraction-batch");
 const { deepStrictEqual } = await import("node:assert");
