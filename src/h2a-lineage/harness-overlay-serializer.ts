@@ -40,6 +40,7 @@ import {
   HARNESS_STAGE_CEILINGS,
   HARNESS_TIERS,
   HARNESS_VERIFICATION_CATEGORIES,
+  isNarrowingChild,
   isPathEscape,
   MASTER_ALLOWED_GLOBS,
   MASTER_CATEGORIES,
@@ -561,6 +562,24 @@ function checkTightening(
     if (parents.length === 0) {
       return evaluateAllowedDevScope([...MASTER_ALLOWED_GLOBS], child, path);
     }
+    if (parents.length >= 2) {
+      const lists = parents.map((d) => strListOf(d, "allowedDevScopeGlobs"));
+      for (let a = 0; a < lists.length; a++) {
+        for (let b = a + 1; b < lists.length; b++) {
+          const ab = isNarrowingChild(lists[b] as string[], lists[a] as string[]);
+          const ba = isNarrowingChild(lists[a] as string[], lists[b] as string[]);
+          const same = (lists[a] as string[]).length === (lists[b] as string[]).length
+            && (lists[a] as string[]).every((g) => (lists[b] as string[]).includes(g));
+          if (!ab && !ba && !same) {
+            return diag(
+              "H2A_OVERLAY_PRECEDENCE_CONFLICT_ESCALATED" as OverlayCode,
+              path,
+              "escalate disjoint parent scopes",
+            );
+          }
+        }
+      }
+    }
     for (const d of parents) {
       const p = strListOf(d, "allowedDevScopeGlobs");
       const hit = evaluateAllowedDevScope(p, child, path);
@@ -614,10 +633,11 @@ function checkTightening(
     }
     return null;
   }
-  let repoAllow = MASTER_D10_ALLOW;
-  for (const d of parents) {
-    const v = (d.constraint as unknown as BoolMap)["allowRemoteContextLogsWhenMandated"];
-    if (v === false) repoAllow = false;
+  let repoAllow: boolean = MASTER_D10_ALLOW;
+  if (parents.length > 0) {
+    repoAllow = parents.every(
+      (d) => (d.constraint as unknown as BoolMap)["allowRemoteContextLogsWhenMandated"] === true,
+    );
   }
   const childAllow = Boolean((childC as BoolMap)["allowRemoteContextLogsWhenMandated"]);
   return evaluateD10Policy(repoAllow, childAllow, path);
@@ -632,11 +652,13 @@ export const D18_POLICY_ENVELOPE_PATH = ".h2a/policies/d18-readonly-slices.v1.js
 // Internal only: emitting an overlay without a recorded decision, mandate check,
 // and tightening screen is forbidden (row 65 must not re-export this).
 function buildOverlayJson(
-  input: AdmittedInput, decision: HarnessOverlayDecision, d18: D18OverlayProjection | null,
+  input: AdmittedInput, decision: HarnessOverlayDecision,
+  effD18: D18OverlayProjection | null, effD10: boolean | null,
   priorSlot: readonly HarnessOverlayDecision[],
 ): SerializedH2aHarnessOverlayV1 {
   // Ancestor overlays constrain tightening only; the child tier file holds
   // its own slot-ledger decisions (sorted), never ancestor decisions.
+  // D18/D10 project from the effective slot, not the current delta alone.
   const decisions = [...priorSlot, decision].sort(byEntity);
   const base = {
     schema: "h2a.harness-overlay/v1", tier: input.tier, precedence: "tighten-only",
@@ -648,21 +670,25 @@ function buildOverlayJson(
     : input.workspaceScopeSlug === undefined
       ? { ...base, derivedWorktreeId: input.derivedWorktreeId }
       : { ...base, workspaceScopeSlug: input.workspaceScopeSlug, derivedWorktreeId: input.derivedWorktreeId };
-  if (input.overlayDelta.ruleKind === "d18-non-memory-slice-policy" && d18 !== null) {
-    const slices = [...d18.allowedSlices].sort() as ("track" | "git" | "architecture" | "rules")[];
-    const policy = {
-      allowedSlices: slices,
-      policyEnvelopePath: D18_POLICY_ENVELOPE_PATH,
-      policySignatureDigest: d18.signatureDigest,
-    };
-    return { ...withTier, nonMemorySlicePolicyD18: policy } as SerializedH2aHarnessOverlayV1;
+  let out = withTier as SerializedH2aHarnessOverlayV1;
+  if (effD18 !== null) {
+    const slices = [...effD18.allowedSlices].sort() as
+      ("track" | "git" | "architecture" | "rules")[];
+    out = {
+      ...out,
+      nonMemorySlicePolicyD18: {
+        allowedSlices: slices,
+        policyEnvelopePath: D18_POLICY_ENVELOPE_PATH,
+        policySignatureDigest: effD18.signatureDigest,
+      },
+    } as SerializedH2aHarnessOverlayV1;
   }
-  if (input.overlayDelta.ruleKind === "d10-context-transfer-policy") {
-    const raw = (decision.constraint as Record<string, boolean>)["allowRemoteContextLogsWhenMandated"] as boolean;
-    const policy = { allowRemoteContextLogsWhenMandated: raw };
-    return { ...withTier, repoContextTransferPolicyD10: policy } as SerializedH2aHarnessOverlayV1;
+  if (effD10 !== null) {
+    out = {
+      ...out, repoContextTransferPolicyD10: { allowRemoteContextLogsWhenMandated: effD10 },
+    } as SerializedH2aHarnessOverlayV1;
   }
-  return withTier as SerializedH2aHarnessOverlayV1;
+  return out;
 }
 type TierFail = {
   readonly code: OverlayCode | "MM_SYNTAX_NON_PLAIN_OBJECT";
@@ -727,6 +753,13 @@ function verifyD18Policy(i: AdmittedInput, trust: AdmittedOptions["trustRoot"]):
   if (doc["protocol"] !== "sentropic.h2a") return { ok: false, diag: d18Fail("policy protocol must be sentropic.h2a") };
   if (doc["version"] !== "0.1") return { ok: false, diag: d18Fail("policy version must be 0.1") };
   if (doc["artifactKind"] !== "POLICY") return { ok: false, diag: d18Fail("policy artifactKind must be POLICY") };
+  if (doc["type"] !== "event") return { ok: false, diag: d18Fail("policy type must be event") };
+  if (typeof doc["id"] !== "string" || (doc["id"] as string).length === 0) {
+    return { ok: false, diag: d18Fail("policy id must be stated") };
+  }
+  if (typeof doc["createdAt"] !== "string" || (doc["createdAt"] as string).length === 0) {
+    return { ok: false, diag: d18Fail("policy createdAt must be stated") };
+  }
   const actor = doc["actor"] as Record<string, unknown> | undefined;
   if (actor === null || typeof actor !== "object" || Array.isArray(actor)) {
     return { ok: false, diag: d18Fail("policy actor must be an object") };
@@ -757,17 +790,23 @@ function verifyD18Policy(i: AdmittedInput, trust: AdmittedOptions["trustRoot"]):
   if (typeof body?.["scope"] !== "string" || (body?.["scope"] as string).length === 0) {
     return { ok: false, diag: d18Fail("policy body.scope must be stated") };
   }
-  if (!(body?.["scope"] as string).includes(i.tenantId)) {
-    return { ok: false, diag: d18Fail("policy body.scope must bind the input tenant") };
-  }
-  if (!(body?.["scope"] as string).includes(i.repositoryId)) {
-    return { ok: false, diag: d18Fail("policy body.scope must bind the input repository") };
+  const bodyTokens = new Set((body?.["scope"] as string).split(/\s+/).filter((t) => t.length > 0));
+  const wantBodyTokens = [
+    `tenant:${i.tenantId}`, `repo:${i.repositoryId}`, `ws:${i.workspaceId}`,
+  ];
+  for (const want of wantBodyTokens) {
+    if (!bodyTokens.has(want)) {
+      return { ok: false, diag: d18Fail(`policy body.scope must bind ${want}`) };
+    }
   }
   if (typeof (actor?.["scope"]) !== "string" || ((actor?.["scope"] as string).length === 0)) {
     return { ok: false, diag: d18Fail("policy actor.scope must be stated") };
   }
-  if (!((actor?.["scope"] as string).includes(i.tenantId))) {
-    return { ok: false, diag: d18Fail("policy actor.scope must bind the input tenant") };
+  const actorTokens = new Set(((actor?.["scope"] as string).split(/\s+/).filter((t) => t.length > 0)));
+  for (const want of wantBodyTokens) {
+    if (!actorTokens.has(want)) {
+      return { ok: false, diag: d18Fail(`policy actor.scope must bind ${want}`) };
+    }
   }
   if (typeof body?.["sourceAuthority"] !== "string" || (body?.["sourceAuthority"] as string).length === 0) {
     return { ok: false, diag: d18Fail("policy body.sourceAuthority must be stated") };
@@ -957,9 +996,16 @@ export function recordHarnessDecisionAndSerializeOverlay(
     return refused(SYNTAX_CODE, `${D18_PATH} must be readable`);
   }
   if (d18policy !== null && !d18policy.ok) return refused(d18policy.diag.code as OverlayCode, d18policy.diag.message);
+  const slotKeyEarly = slotKeyFor(input);
+  let slotPriorEarly: readonly HarnessOverlayDecision[] = [];
+  try {
+    slotPriorEarly = slotLedger.get(slotKeyEarly) ?? [];
+  } catch {
+    return refused(SYNTAX_CODE, "input.parentOverlays must be readable");
+  }
   const supersedeId = input.overlayDelta.supersedesDecisionNodeId;
   if (supersedeId !== undefined) {
-    const allParents: HarnessOverlayDecision[] = [];
+    const allParents: HarnessOverlayDecision[] = [...slotPriorEarly];
     try {
       for (const ov of [input.parentOverlays?.repoOverlay, input.parentOverlays?.workspaceOverlay]) {
         if (ov?.decisions !== undefined && Array.isArray(ov.decisions)) {
@@ -1019,7 +1065,8 @@ export function recordHarnessDecisionAndSerializeOverlay(
     mandate: input.mandateId, master: input.masterHarnessRef, template: input.harnessTemplateEnvelope,
     supersede: supersedeId ?? "", d18: d18policy !== null && d18policy.ok ? d18policy.value.signatureDigest : "",
   }));
-  const seen = idemLedger.get(input.idempotencyKey);
+  const idemKey = idemKeyFor(slotKeyEarly, input.idempotencyKey);
+  const seen = idemLedger.get(idemKey);
   if (seen !== undefined) {
     if (seen.inputDigest === inputDigest) return seen.result;
     return refused("MM_DIGEST_MISMATCH", "idempotencyKey replay must repeat the input digest");
@@ -1028,25 +1075,30 @@ export function recordHarnessDecisionAndSerializeOverlay(
     entityId: decisionId, ruleKind: input.overlayDelta.ruleKind, summary: summaryText,
     constraint: admittedConstraint, mandateDigest, recordedInEngramTxId: txId,
   };
-  const d18projection: D18OverlayProjection | null = d18policy !== null && d18policy.ok
+  const curD18: D18OverlayProjection | null = d18policy !== null && d18policy.ok
     ? {
       allowedSlices: [...d18policy.value.allowedSlices].sort() as
         ("track" | "git" | "architecture" | "rules")[],
       signatureDigest: d18policy.value.signatureDigest,
     }
     : null;
+  const curD10: boolean | null = input.overlayDelta.ruleKind === "d10-context-transfer-policy"
+    ? Boolean((admittedConstraint as Record<string, boolean>)["allowRemoteContextLogsWhenMandated"])
+    : null;
+  const effD18 = curD18 ?? slotD18Ledger.get(slotKeyEarly) ?? null;
+  const effD10 = curD10 ?? slotD10Ledger.get(slotKeyEarly) ?? null;
   const inner = overlayPathFor(input.tier, input.workspaceScopeSlug, input.developerPseudoId, input.derivedWorktreeId);
   if (isPathEscape(inner)) return refused(ESCAPE_CODE, "generated overlay path must stay without escape");
   const relPath = `.h2a/${inner}`;
-  const priorSlot = (slotLedger.get(relPath) ?? []).filter((e) => e.entityId !== supersedeId);
-  const overlay = buildOverlayJson(input, decision, d18projection, priorSlot);
+  if (isPathEscape(relPath)) return refused(ESCAPE_CODE, "generated overlay path must stay without escape");
+  const priorSlot = [...slotPriorEarly].filter((e) => e.entityId !== supersedeId);
+  const slotNext = [...priorSlot, decision].sort(byEntity);
+  slotLedger.set(slotKeyEarly, slotNext);
+  if (curD18 !== null) slotD18Ledger.set(slotKeyEarly, curD18);
+  if (curD10 !== null) slotD10Ledger.set(slotKeyEarly, curD10);
+  const overlay = buildOverlayJson(input, decision, effD18, effD10, priorSlot);
   const overlayUtf8 = `${canonicalBytes(overlay)}\n`;
   const overlaySha = `sha256:${sha256Hex(overlayUtf8)}` as Sha256Digest;
-  if (isPathEscape(relPath)) return refused(ESCAPE_CODE, "generated overlay path must stay without escape");
-  const slotNext = [...priorSlot, decision].sort(byEntity);
-  slotLedger.set(relPath, slotNext);
-  // Single-entry sidecar per call; the export caller merges entries across
-  // tiers into .h2a/engram-harness-link.json (merge duty stated, not silent).
   const linkOverlays: readonly H2aOverlayLinkEntry[] = [{
     tier: input.tier, relativePath: relPath,
     contentSha256: overlaySha, decisionCount: overlay.decisions.length,
@@ -1065,7 +1117,9 @@ export function recordHarnessDecisionAndSerializeOverlay(
     linkSidecarPath: ".h2a/engram-harness-link.json",
     linkSidecarUtf8Jcs: sidecarUtf8, linkFingerprint: fingerprint,
   } as Extract<RecordHarnessDecisionResult, { status: "recorded-and-serialized" }>;
-  idemLedger.set(input.idempotencyKey, { inputDigest, result: done });
+  knownOverlayShas.add(overlaySha);
+  knownOverlayShas.add(sha256Hex(overlayUtf8));
+  idemLedger.set(idemKey, { inputDigest, result: done });
   return done;
 }
 export function regenerateOverlayIfTampered(storedUtf8: string, canonicalUtf8: string): string {
@@ -1077,6 +1131,10 @@ export function regenerateOverlayIfTampered(storedUtf8: string, canonicalUtf8: s
     if (!canonicalUtf8.endsWith("\n")) return storedUtf8;
     const roundTrip = `${canonicalBytes(parsed)}\n`;
     if (roundTrip !== canonicalUtf8) return storedUtf8;
+    const sha = `sha256:${sha256Hex(canonicalUtf8)}`;
+    if (!knownOverlayShas.has(sha) && !knownOverlayShas.has(sha256Hex(canonicalUtf8))) {
+      return storedUtf8;
+    }
   } catch {
     return storedUtf8;
   }
