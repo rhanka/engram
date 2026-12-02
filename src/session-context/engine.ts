@@ -1236,21 +1236,25 @@ export function createSessionContextEngineV1(options: {
       let allowedRaw: readonly unknown[];
       let requestRaw: Record<string, unknown>;
       try {
-      // D18 serves only code-authored repo slices (track/git/architecture/rules) with
-      // disclosure text. No session-derived text crosses: provider entries are filtered
-      // to code-authored non-memory slices, track items come from the admitted loop
-      // trackScope, and the output filter drops every memory or non-allowed item and
-      // payload key. This matches the row-30 precedent where rules reach both readers
-      // verbatim (t3g(d)), so no deny-list or PII screening applies to these slices.
-      const obj = decodeStrictObject(
-        snapshot(rawInput),
-        "computeReadOnlyDelivery",
-        ["key", "allowedSlices", "request"],
-        ["key", "allowedSlices", "request"],
-      );
-      key = decodeEngineKey(obj.key);
-      allowedRaw = obj.allowedSlices as readonly unknown[];
-      requestRaw = obj.request as Record<string, unknown>;
+        const obj = decodeStrictObject(
+          snapshot(rawInput),
+          "computeReadOnlyDelivery",
+          ["key", "allowedSlices", "request"],
+          ["key", "allowedSlices", "request"],
+        );
+        key = decodeEngineKey(obj.key);
+        allowedRaw = obj.allowedSlices as readonly unknown[];
+        requestRaw = obj.request as Record<string, unknown>;
+      } catch {
+        return fail("Read-only computation input is invalid.");
+      }
+      try {
+        // D18 serves only code-authored repo slices (track/git/architecture/rules) with
+        // disclosure text. No session-derived text crosses: provider entries are filtered
+        // to code-authored non-memory slices, track items come from the admitted loop
+        // trackScope, and the output filter drops every memory or non-allowed item and
+        // payload key. This matches the row-30 precedent where rules reach both readers
+        // verbatim (t3g(d)), so no deny-list or PII screening applies to these slices.
       const keyString = keyOf(key);
       const base = buildInitialQuery(key);
       let query = base;
