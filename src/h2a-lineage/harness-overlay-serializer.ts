@@ -134,7 +134,7 @@ export interface HarnessOverlayDecision {
   readonly summary: string;
   readonly constraint: Readonly<Record<string, unknown>>;
   readonly mandateDigest: Sha256Digest;
-  readonly recordedInEngramTxId: string;
+  readonly recordedInEngramTxId: EngramTxId;
 }
 export interface SerializedH2aHarnessOverlayV1 {
   readonly schema: "h2a.harness-overlay/v1";
@@ -165,6 +165,11 @@ export interface H2aOverlayLinkEntry {
   readonly contentSha256: Sha256Digest;
   readonly decisionCount: number;
 }
+/**
+ * Single-entry sidecar emitted per call. Merge duty: the export caller
+ * merges entries across tiers into `.h2a/engram-harness-link.json`; this
+ * type never implies a complete link file on its own.
+ */
 export interface H2aEngramHarnessLinkSidecarV1 {
   readonly schema: "engram.h2a-harness-link-fingerprint/v1";
   readonly harnessTemplateEnvelope: SerializedH2aHarnessOverlayV1["harnessTemplateEnvelope"];
@@ -178,7 +183,7 @@ export interface RecordHarnessDecisionInput {
   readonly repositoryId: string;
   readonly tier: HarnessTier;
   readonly workspaceScopeSlug?: string;
-  readonly developerPseudoId?: string;
+  readonly developerPseudoId: string;
   readonly derivedWorktreeId?: string;
   readonly mandateId: string;
   readonly writerMandate: unknown;
@@ -191,8 +196,32 @@ export interface RecordHarnessDecisionInput {
   };
   readonly masterHarnessRef: string;
   readonly parentOverlays?: {
-    readonly repoOverlay?: { readonly decisions: readonly HarnessOverlayDecision[] };
-    readonly workspaceOverlay?: { readonly decisions: readonly HarnessOverlayDecision[] };
+    readonly repoOverlay?: {
+      readonly schema?: string; readonly tier?: string;
+      readonly precedence?: string; readonly repositoryId?: string;
+      readonly workspaceScopeSlug?: string; readonly developerPseudoId?: string;
+      readonly derivedWorktreeId?: string;
+      readonly harnessTemplateEnvelope?: {
+        readonly lineage?: string; readonly templateId?: string;
+      };
+      readonly masterHarnessProfileId?: string;
+      readonly nonMemorySlicePolicyD18?: unknown;
+      readonly repoContextTransferPolicyD10?: unknown;
+      readonly decisions: readonly HarnessOverlayDecision[];
+    };
+    readonly workspaceOverlay?: {
+      readonly schema?: string; readonly tier?: string;
+      readonly precedence?: string; readonly repositoryId?: string;
+      readonly workspaceScopeSlug?: string; readonly developerPseudoId?: string;
+      readonly derivedWorktreeId?: string;
+      readonly harnessTemplateEnvelope?: {
+        readonly lineage?: string; readonly templateId?: string;
+      };
+      readonly masterHarnessProfileId?: string;
+      readonly nonMemorySlicePolicyD18?: unknown;
+      readonly repoContextTransferPolicyD10?: unknown;
+      readonly decisions: readonly HarnessOverlayDecision[];
+    };
   };
   readonly overlayDelta: {
     readonly ruleKind: HarnessRuleKind;
@@ -201,6 +230,11 @@ export interface RecordHarnessDecisionInput {
     readonly supersedesDecisionNodeId?: string;
   };
 }
+// Row-64 extension: S4 3.4 names 8 closed codes; MM_SYNTAX_NON_PLAIN_OBJECT
+// is the lot-visible 9th code for unreadable/non-plain input and tier-field
+// shape faults (see TierFail). Spec consumers treat it as a syntax refusal.
+// Merge duty: linkSidecar holds one entry for this call; the export caller
+// merges entries across tiers into `.h2a/engram-harness-link.json`.
 export type RecordHarnessDecisionResult =
   | { readonly status: "recorded-and-serialized"; readonly decisionNodeId: DecisionNodeId;
     readonly serializedOverlayPath: string; readonly serializedOverlayUtf8Jcs: string;
@@ -260,19 +294,56 @@ function screensDeny(summary: string): boolean {
   if (!r.ok) return true;
   return !r.value.allowed;
 }
-// In-memory recording ledger (row 64 admits only src/h2a-lineage/*; the
-// canonical journal port lands with row 65). Keyed by idempotencyKey for
-// identical-digest replay; slot ledgers accumulate same-tier decisions.
+// Row-64 recording ledger: in-memory and scoped by the full slot binding
+// (tenant, workspace, repository, tier, slug/pseudo/worktree, template
+// envelope, master ref). Both ledgers are keyed by that binding so one
+// repository never emits another repository's decisions; idempotency is
+// scoped to the slot, not global. The slot append happens before overlay
+// bytes are derived (recorded-first); known overlay SHAs gate regeneration.
 interface LedgerEntry {
   readonly inputDigest: string;
   readonly result: Extract<RecordHarnessDecisionResult, { status: "recorded-and-serialized" }>;
 }
 const idemLedger = new Map<string, LedgerEntry>();
 const slotLedger = new Map<string, HarnessOverlayDecision[]>();
-/** Test-only reset for ledger isolation between RED cases. */
+const slotD18Ledger = new Map<string, D18OverlayProjection>();
+const slotD10Ledger = new Map<string, boolean>();
+const knownOverlayShas = new Set<string>();
+function slotKeyFor(i: {
+  readonly tenantId: string; readonly workspaceId: string;
+  readonly repositoryId: string; readonly tier: HarnessTier;
+  readonly workspaceScopeSlug?: string; readonly developerPseudoId?: string;
+  readonly derivedWorktreeId?: string;
+  readonly harnessTemplateEnvelope: unknown; readonly masterHarnessRef: string;
+}): string {
+  return canonicalBytes({
+    tenant: i.tenantId, ws: i.workspaceId, repo: i.repositoryId, tier: i.tier,
+    slug: i.workspaceScopeSlug ?? "", pseudo: i.developerPseudoId ?? "",
+    wt: i.derivedWorktreeId ?? "", template: i.harnessTemplateEnvelope,
+    master: i.masterHarnessRef,
+  });
+}
+function idemKeyFor(slotKey: string, idempotencyKey: string): string {
+  return `${slotKey}::${idempotencyKey}`;
+}
+/**
+ * Test-only reset for ledger isolation between RED cases. Not for
+ * production use and never re-exported: it erases history and exists
+ * only so vitest cases start from a clean slot.
+ */
 export function __resetHarnessTestLedgers(): void {
+  if (
+    typeof process !== "undefined"
+    && process.env["VITEST_WORKER_ID"] === undefined
+    && process.env["VITEST"] === undefined
+  ) {
+    throw new Error("__resetHarnessTestLedgers is test-only");
+  }
   idemLedger.clear();
   slotLedger.clear();
+  slotD18Ledger.clear();
+  slotD10Ledger.clear();
+  knownOverlayShas.clear();
 }
 function canonConstraint(
   kind: HarnessRuleKind, c: Readonly<Record<string, unknown>>,
@@ -593,7 +664,10 @@ function buildOverlayJson(
   }
   return withTier as SerializedH2aHarnessOverlayV1;
 }
-type TierFail = { readonly code: OverlayCode | "MM_SYNTAX_NON_PLAIN_OBJECT"; readonly path: string; readonly message: string };
+type TierFail = {
+  readonly code: OverlayCode | "MM_SYNTAX_NON_PLAIN_OBJECT";
+  readonly path: string; readonly message: string;
+};
 const tierFail = (field: string, where: string): TierFail => ({
   code: "MM_SYNTAX_NON_PLAIN_OBJECT", path: `input.${field}`, message: `input.${field} must ${where}`,
 });
@@ -629,7 +703,9 @@ interface VerifiedD18Policy {
   readonly allowedSlices: readonly string[];
   readonly signatureDigest: Sha256Digest;
 }
-type D18Verified = { readonly ok: true; readonly value: VerifiedD18Policy } | { readonly ok: false; readonly diag: OverlayDiagnostic };
+type D18Verified =
+  | { readonly ok: true; readonly value: VerifiedD18Policy }
+  | { readonly ok: false; readonly diag: OverlayDiagnostic };
 function verifyD18Policy(i: AdmittedInput, trust: AdmittedOptions["trustRoot"]): D18Verified | null {
   const need = i.overlayDelta.ruleKind === "d18-non-memory-slice-policy" && i.tier === "repo";
   if (!need) return null;
