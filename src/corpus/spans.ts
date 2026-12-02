@@ -55,6 +55,7 @@ export function utf16RangeToUtf8(bytes: Buffer, startUtf16: number, endUtf16: nu
   return { startUtf8: table[startUtf16] as number, endUtf8: table[endUtf16] as number };
 }
 export function exactByteSpan(bytes: Buffer, startUtf8: number, endUtf8: number): ByteSpan {
+  decodeKeptBom(bytes);
   for (const [name, v] of [["start", startUtf8], ["end", endUtf8]] as const) {
     if (!Number.isInteger(v) || v < 0 || v > bytes.length) throw new SpanError("corpus-span-range", `UTF-8 ${name} ${String(v)} is outside [0,${bytes.length}]`);
   }
@@ -78,10 +79,10 @@ export function exactSpanFromUtf16(bytes: Buffer, startUtf16: number, endUtf16: 
   return span;
 }
 // Both evidence preimage inputs of GC:138; the exact row reuses identity.evidencePreimage.
-export function unanchoredEvidencePreimage(sourceRef: string, sourceSha256: string, textSha256: string, conversion: unknown, locator: string, role: string, citation: string): unknown[] {
+export function unanchoredEvidencePreimage(sourceRef: string, sourceSha256: string, textSha256: string, conversion: unknown, locator: unknown, role: string, citation: string): unknown[] {
   return ["unanchored", sourceRef, sourceSha256, textSha256, conversion, locator, role, citation];
 }
-export function lineOnlyEvidence(sourceRef: string, sourceSha256: string, textSha256: string, conversion: unknown, locator: string, role: string, citation: string): LineOnlyEvidence {
+export function lineOnlyEvidence(sourceRef: string, sourceSha256: string, textSha256: string, conversion: unknown, locator: unknown, role: string, citation: string): LineOnlyEvidence {
   return { start: null, end: null, sliceSha256: null, preimage: unanchoredEvidencePreimage(sourceRef, sourceSha256, textSha256, conversion, locator, role, citation) };
 }
 // With duplicate names a line, a page box or a first text match never promotes.

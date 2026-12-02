@@ -24,7 +24,25 @@ const EXPECTED = JSON.parse(
   historicalSpan: { sliceBase64url: string; sliceSha256: string; beginUtf8: string; endUtf8: string; beginUtf16: string; endUtf16: string };
   unicode: { evidenceId: string; start: string; end: string; sliceBase64url: string; sliceSha256: string };
   identities: { evidence: { domain: string; input: unknown[]; canonicalPreimage: string; expectedDigest: string } };
-  releases: { A: { rows: { renditions: { rendition_id: string; byte_length: string; bytes: string }[] } } };
+  releases: {
+    A: {
+      rows: {
+        renditions: { rendition_id: string; byte_length: string; bytes: string }[];
+        evidence: {
+          evidence_id: string;
+          source_ref: string;
+          source_sha256: string;
+          text_sha256: string;
+          role: string;
+          start: null;
+          end: null;
+          slice_sha256: null;
+          locator: unknown;
+          citation: string;
+        }[];
+      };
+    };
+  };
 };
 const ANALYZE_PY = readFileSync(join(REPO, "worked/mixed-corpus/raw/analyze.py"));
 const EXPECTED_PATH = JSON.parse(
@@ -64,6 +82,9 @@ describe("P06 byte evidence", () => {
     expect(span.slice).toHaveLength(19);
     expect(span.sliceSha256).toBe("sha256:099f029e61ab4b05a68ea4353464eba521628bff99e350d7f0701d72a686d83f");
     expect(EXPECTED.historicalSpan.sliceSha256).toBe("sha256:099f029e61ab4b05a68ea4353464eba521628bff99e350d7f0701d72a686d83f");
+    const accepted = exactSpanFromUtf16(ANALYZE_PY, 7225, 7244, "sha256:099f029e61ab4b05a68ea4353464eba521628bff99e350d7f0701d72a686d83f");
+    expect(accepted.slice.toString("utf8")).toBe("_node_community_map");
+    expect(accepted.sliceSha256).toBe("sha256:099f029e61ab4b05a68ea4353464eba521628bff99e350d7f0701d72a686d83f");
     expect(Buffer.from(EXPECTED.historicalSpan.sliceBase64url, "base64url").toString("utf8")).toBe("_node_community_map");
     const lineOf = ANALYZE_PY.subarray(0, span.startUtf8).toString("utf8").split("\n").length;
     expect(lineOf).toBe(195);
@@ -104,7 +125,7 @@ describe("P06 byte evidence", () => {
     expect(EXPECTED.unicode.evidenceId).toBe("sha256:37eecde6eb6620a6c55df5256061f85d9be49873ca3252221be8e97d968a2b95");
   });
 
-  it("a BOM, an astral character, a decomposed character and CRLF endings are kept and counted exactly", () => {
+  it("a byte-order mark, an astral character, a decomposed character and CRLF endings are kept and counted exactly", () => {
     const rendition = EXPECTED.releases.A.rows.renditions.find(
       (r) => r.rendition_id === "sha256:8edc2fab692faf921784c32cebd234fc15594749d240cbd3ade89dae17c08d42",
     );
@@ -143,6 +164,14 @@ describe("P06 byte evidence", () => {
       expect.objectContaining({ code: "corpus-span-digest-mismatch" }),
     );
     expect(() => utf16RangeToUtf8(Buffer.from([0xff, 0xfe]), 0, 1)).toThrow(expect.objectContaining({ code: "corpus-span-not-utf8" }));
+    expect(() => utf16RangeToUtf8(bytes, 0, 999)).toThrow(expect.objectContaining({ code: "corpus-span-range" }));
+    expect(() => utf16RangeToUtf8(bytes, 6, 3)).toThrow(expect.objectContaining({ code: "corpus-span-range" }));
+    expect(() => utf16RangeToUtf8(bytes, 1.5, 3)).toThrow(expect.objectContaining({ code: "corpus-span-range" }));
+    expect(() => exactByteSpan(bytes, 95, 88)).toThrow(expect.objectContaining({ code: "corpus-span-range" }));
+    expect(() => exactByteSpan(Buffer.concat([Buffer.from([0xff]), Buffer.from("ab", "utf8")]), 1, 3)).toThrow(
+      expect.objectContaining({ code: "corpus-span-not-utf8" }),
+    );
+    expect(() => exactByteSpan(bytes, 95, 95)).toThrow(SpanError);
   });
 
   it("with duplicate names only a unique syntax node or a rendition-specific exact anchor promotes a locator to an exact span; a line, a page box or a first text match does not", () => {
@@ -156,13 +185,22 @@ describe("P06 byte evidence", () => {
   });
 
   it("line-only evidence has null start, end and slice digest and uses the unanchored preimage", () => {
+    const frozen = EXPECTED.releases.A.rows.evidence.find(
+      (e) => e.evidence_id === "sha256:a5138b327be248ab46344fdc6265f39efa1a64fbd2464fa8b7209e44ce879d03",
+    );
+    expect(frozen?.source_ref).toBe("repo/demo/src/bindings.ts");
+    expect(frozen?.source_sha256).toBe("sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e");
+    expect(frozen?.text_sha256).toBe("sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e");
+    expect(frozen?.role).toBe("mention");
+    expect(frozen?.citation).toBe("dispatch");
+    expect(frozen?.locator).toEqual({ line: 1 });
     const row = lineOnlyEvidence(
-      "repo/demo/src/dispatch.ts",
-      "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
-      "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+      "repo/demo/src/bindings.ts",
+      "sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
+      "sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
       null,
-      "dispatch/12",
-      "quote",
+      { line: 1 },
+      "mention",
       "dispatch",
     );
     expect(row.start).toBeNull();
@@ -170,15 +208,29 @@ describe("P06 byte evidence", () => {
     expect(row.sliceSha256).toBeNull();
     expect(row.preimage).toEqual([
       "unanchored",
-      "repo/demo/src/dispatch.ts",
-      "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
-      "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+      "repo/demo/src/bindings.ts",
+      "sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
+      "sha256:4c4bc828161f5326334e49e1875147d0736f100ad6d79b3a8c6378ef23c4946e",
       null,
-      "dispatch/12",
-      "quote",
+      { line: 1 },
+      "mention",
       "dispatch",
     ]);
-    expect(unanchoredEvidencePreimage("s", "a", "t", null, "loc", "role", "cit")).toEqual(["unanchored", "s", "a", "t", null, "loc", "role", "cit"]);
+    expect(digestFor("engram-corpus/evidence/v1", row.preimage)).toBe(
+      "sha256:a5138b327be248ab46344fdc6265f39efa1a64fbd2464fa8b7209e44ce879d03",
+    );
+    expect(frozen?.evidence_id).toBe("sha256:a5138b327be248ab46344fdc6265f39efa1a64fbd2464fa8b7209e44ce879d03");
+    expect(digestFor("engram-corpus/evidence/v1", row.preimage)).toBe(frozen?.evidence_id);
+    expect(unanchoredEvidencePreimage("s", "a", "t", null, { line: 1 }, "role", "cit")).toEqual([
+      "unanchored",
+      "s",
+      "a",
+      "t",
+      null,
+      { line: 1 },
+      "role",
+      "cit",
+    ]);
   });
 
   it("both callee ranges of expected-path.json convert and hash as frozen", () => {
