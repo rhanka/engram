@@ -359,7 +359,13 @@ export interface McpMemoryProviderOptions {
   readonly accessBoundary?: MemoryAccessBoundaryV1;
   readonly policyId: string;
   /** L0 host-binding contract: ports, frozen profiles/digests, versions. */
-  readonly hostBindings: MemoryHostBindingSetV1;
+  readonly hostBindings: MemoryHostBindingSetV1 | MemoryHostBindingSetV2;
+  /**
+   * SJ-5c: the co-signature receipt admitting the `v2` profile set. Required
+   * when the host binds the `v2` set, ignored when it binds `v1`. Read once
+   * at activation, never per request.
+   */
+  readonly coSignatureReceipt?: unknown;
   /** Host's immutable compiled plan, consumed once here, never per request. */
   readonly plan: McpMemoryDispatchPlanV1;
   /** Bound catalog source id (`mcp:engram-memory`). */
@@ -477,7 +483,19 @@ function preflight(options: McpMemoryProviderOptions): 'v1' | 'v2' {
   if (options === undefined || options === null || typeof options !== 'object') {
     return fail('explicit injected host ports and policyId are required.');
   }
-  const { readFacets, writeFacets, readHost, writeHost, policyId, accessBoundary } = options;
+  // A Proxy, a throwing getter or a revoked Proxy fails here, at the entry,
+  // as the typed refusal — never past it.
+  let readFacets: McpMemoryProviderOptions['readFacets'];
+  let writeFacets: McpMemoryProviderOptions['writeFacets'];
+  let readHost: McpMemoryProviderOptions['readHost'];
+  let writeHost: McpMemoryProviderOptions['writeHost'];
+  let policyId: McpMemoryProviderOptions['policyId'];
+  let accessBoundary: McpMemoryProviderOptions['accessBoundary'];
+  try {
+    ({ readFacets, writeFacets, readHost, writeHost, policyId, accessBoundary } = options);
+  } catch {
+    return fail('explicit injected host ports and policyId are required.');
+  }
   if (accessBoundary !== undefined && (
     accessBoundary === null ||
     typeof accessBoundary.authenticate !== 'function' ||
@@ -1054,6 +1072,14 @@ export function createEngramMemoryProviderV1(
         return failureResult(tool, auditId, 'DIGEST_CONFLICT');
       }
 
+      // SJ-5c t5: the `v2` projection carries the host-verified session
+      // binding; a `v2`-bound provider copies it into the read invocation
+      // unchanged. No binding in the projection: none in the invocation. A
+      // `v1`-bound provider never surfaces it, whatever the projection says.
+      const projectionSessionBinding =
+        profileMode === 'v2'
+          ? (projection as { readonly session_binding?: SessionContextBindingV1 }).session_binding
+          : undefined;
       const readInvocation: MemoryReadInvocationV1 = {
         auditId,
         authorization: projection.neutral_authorization as AuthorizationContextV1,
@@ -1070,6 +1096,7 @@ export function createEngramMemoryProviderV1(
         policy_version: projection.routing_provenance.policy_epoch,
         authorization_epoch: projection.trusted_context.policy_epoch ?? projection.routing_provenance.policy_epoch,
         deadline_at: projection.lifecycle_binding.deadline_at,
+        ...(projectionSessionBinding !== undefined ? { session_binding: projectionSessionBinding } : {}),
       };
       const elicitationRef = projection.envelope_bindings.elicitation_ref ?? req.elicitationRef;
       const writeInvocation: MemoryWriteInvocationV1 = {
