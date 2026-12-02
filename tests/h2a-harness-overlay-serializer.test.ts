@@ -687,3 +687,144 @@ describe("4-E3 binding floors branches mutants", () => {
     ); // Kills mutant: allow quickTask true
   });
 });
+function signedD18PolicyWith(role: string, allowed: readonly string[], drop: readonly string[] = []): string {
+  const body: Record<string, unknown> = {
+    kind: "POLICY",
+    id: "policy:d18",
+    scope: "scope:ws",
+    rule: "d18-readonly-slices/v1",
+    sourceAuthority: "h2a",
+    adoptionMode: "ratified",
+    parameters: { allowedSlices: [...allowed] },
+  };
+  for (const k of drop) delete body[k];
+  const unsigned = {
+    protocol: "sentropic.h2a",
+    version: "0.1",
+    id: "policy:d18",
+    type: "event",
+    artifactKind: "POLICY",
+    createdAt: NOW,
+    actor: { instance: "h2a:principal", role, scope: "scope:ws" },
+    body,
+  };
+  const bytes = jcs(unsigned);
+  const sig = sign(null, Buffer.from(bytes, "utf8"), PRIV).toString("base64");
+  return JSON.stringify({ ...unsigned, signatures: [{ by: "key:principal", alg: "ed25519", value: sig }] });
+}
+describe("4-E3 RED1 D18 envelope projection", () => {
+  it("projects repo D18 slices with envelope path and signature digest", () => {
+    const allowed = ["architecture", "git", "track"];
+    const policy = signedD18Policy("PRINCIPAL", allowed);
+    const input = {
+      ...baseInput(),
+      signedD18PolicyEnvelopeUtf8: policy,
+      overlayDelta: {
+        ruleKind: "d18-non-memory-slice-policy",
+        summary: "Adopt repo D18 slices",
+        constraint: { allowedSlices: [...allowed] },
+      },
+    };
+    const out = recordHarnessDecisionAndSerializeOverlay(input, baseOpts());
+    expect(out.status).toBe("recorded-and-serialized"); // Kills mutant: drop envelope projection
+    if (out.status !== "recorded-and-serialized") throw new Error("d18 must record");
+    const overlay = JSON.parse(out.serializedOverlayUtf8Jcs) as Record<string, unknown>;
+    const d18 = overlay["nonMemorySlicePolicyD18"] as Record<string, unknown>;
+    expect(d18["allowedSlices"]).toEqual(["architecture", "git", "track"]);
+    expect(d18["policyEnvelopePath"]).toBe(".h2a/policies/d18-readonly-slices.v1.json");
+    const wantDigest = `sha256:${createHash("sha256").update(policy, "utf8").digest("hex")}`;
+    expect(d18["policySignatureDigest"]).toBe(wantDigest); // Kills mutant: digest over wrong bytes
+    expect(out.serializedOverlayPath).toBe(".h2a/overlays/repo/harness-overlay.json");
+  });
+});
+describe("4-E3 RED2 D18 envelope binding", () => {
+  function expectRefused(out: unknown, code: string): void {
+    expect((out as { status: string }).status).toBe("refused");
+    expect((out as { diagnosticCode: string }).diagnosticCode).toBe(code);
+  }
+  it("refuses a delta that drifts from its signed envelope", () => {
+    const policy = signedD18Policy("PRINCIPAL", ["track", "git"]);
+    const input = {
+      ...baseInput(),
+      signedD18PolicyEnvelopeUtf8: policy,
+      overlayDelta: {
+        ruleKind: "d18-non-memory-slice-policy",
+        summary: "Narrow D18 below envelope",
+        constraint: { allowedSlices: ["track"] },
+      },
+    };
+    expectRefused(
+      recordHarnessDecisionAndSerializeOverlay(input, baseOpts()),
+      "MM_DIGEST_MISMATCH",
+    ); // Kills mutant: project delta without checking the envelope
+  });
+  it("refuses an envelope that drops a body field", () => {
+    const policy = signedD18PolicyWith("PRINCIPAL", ["track"], ["sourceAuthority"]);
+    const input = {
+      ...baseInput(),
+      signedD18PolicyEnvelopeUtf8: policy,
+      overlayDelta: {
+        ruleKind: "d18-non-memory-slice-policy",
+        summary: "Adopt repo D18 slices",
+        constraint: { allowedSlices: ["track"] },
+      },
+    };
+    expectRefused(
+      recordHarnessDecisionAndSerializeOverlay(input, baseOpts()),
+      "MM_AUTH_MANDATE_MISSING_OR_INVALID",
+    ); // Kills mutant: skip body field checks
+  });
+});
+describe("4-E3 RED3 lineage, escape and deny-list hardening", () => {
+  function expectRefused(out: unknown, code: string): void {
+    expect((out as { status: string }).status).toBe("refused");
+    expect((out as { diagnosticCode: string }).diagnosticCode).toBe(code);
+  }
+  it("refuses bare .track and no-space lineage spellings", () => {
+    for (const summary of [
+      "see .track for context",
+      "use lineage:'track' now",
+      'use lineage:"track" now',
+    ]) {
+      const input = {
+        ...baseInput(),
+        overlayDelta: {
+          ruleKind: "forbid-paths",
+          summary,
+          constraint: { forbiddenPaths: ["secrets/**"] },
+        },
+      };
+      expectRefused(
+        recordHarnessDecisionAndSerializeOverlay(input, baseOpts()),
+        "MM_OVERLAY_CROSS_LINEAGE_MUTATION_FORBIDDEN",
+      ); // Kills mutant: drop one bare spelling
+    }
+  });
+  it("screens PII inside constraint values", () => {
+    const input = {
+      ...baseInput(),
+      overlayDelta: {
+        ruleKind: "forbid-paths",
+        summary: "Clean rule",
+        constraint: { forbiddenPaths: ["team-dave@example.com/**"] },
+      },
+    };
+    expectRefused(
+      recordHarnessDecisionAndSerializeOverlay(input, baseOpts()),
+      "MM_PRIVACY_DENYLIST_VIOLATION",
+    ); // Kills mutant: screen the summary only
+  });
+  it("refuses duplicate verification categories", () => {
+    const input = {
+      ...baseInput(),
+      overlayDelta: {
+        ruleKind: "require-verification-categories",
+        summary: "Clean rule",
+        constraint: { requiredVerificationCategories: ["static", "static"] },
+      },
+    };
+    expect((recordHarnessDecisionAndSerializeOverlay(input, baseOpts()) as { status: string }).status).toBe(
+      "refused",
+    ); // Kills mutant: allow duplicate categories
+  });
+});
