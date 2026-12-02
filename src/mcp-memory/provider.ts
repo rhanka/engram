@@ -33,13 +33,19 @@ import {
   type AppConnectorProviderAdapter,
   type MemoryToolName,
   type PublicMemoryErrorCode,
+  type SessionContextBindingV1,
   type StpConnectorContext,
 } from '@sentropic/mcp-platform/memory';
 import {
   CompiledMemoryDispatch,
   MemoryDispatchRefusal,
 } from '@sentropic/mcp-broker/memory';
-import { MEMORY_FROZEN_PROFILE_BINDINGS_V1, verifyMemoryFrozenProfileAssetsV1 } from './profiles.js';
+import {
+  MEMORY_FROZEN_PROFILE_BINDINGS_V1,
+  MEMORY_FROZEN_PROFILE_BINDINGS_V2,
+  verifyMemoryFrozenProfileAssetsV1,
+  verifyMemoryFrozenProfileAssetsV2,
+} from './profiles.js';
 import type {
   MemoryReadFacetsV1,
 } from '../../engram-memory/dist/reads.js';
@@ -74,8 +80,15 @@ import {
   validateGetInputV1,
   validateRequestAdmissionInputV1,
   validateSearchInputV1,
+  validateSearchInputV2,
   validateWithdrawInputV1,
 } from '../mcp/memory/schemas.js';
+import {
+  validateMemoryHostProfileBindingsV1,
+  validateMemoryHostProfileBindingsV2,
+  verifyCoSignatureReceiptV2,
+  type MemoryHostBindingSetV2,
+} from '../mcp/memory/receipts.js';
 import {
   TrustedContextUnavailableProtocolError,
   mapNeutralMemoryErrorToPublic,
@@ -440,10 +453,10 @@ function readInputIdempotencyKey(input: unknown): string | undefined {
 }
 
 /** Closed-schema argument validation per tool (step 4 of the pipeline). */
-function isClosedToolInput(tool: MemoryToolName, input: unknown): boolean {
+function isClosedToolInput(tool: MemoryToolName, input: unknown, profileMode: 'v1' | 'v2'): boolean {
   switch (tool) {
     case 'engram_memory_search':
-      return validateSearchInputV1(input).ok;
+      return profileMode === 'v2' ? validateSearchInputV2(input).ok : validateSearchInputV1(input).ok;
     case 'engram_memory_get':
       return validateGetInputV1(input).ok;
     case 'engram_memory_capture':
@@ -457,7 +470,7 @@ function isClosedToolInput(tool: MemoryToolName, input: unknown): boolean {
   }
 }
 
-function preflight(options: McpMemoryProviderOptions): void {
+function preflight(options: McpMemoryProviderOptions): 'v1' | 'v2' {
   const fail = (detail: string): never => {
     throw new McpMemoryPreflightError(detail);
   };
@@ -477,17 +490,113 @@ function preflight(options: McpMemoryProviderOptions): void {
   }
   // L0 host-binding contract: every required port, frozen profile/digest and
   // contract version is consumed and validated before any tool is advertised.
-  const bindings = (options as { hostBindings?: unknown }).hostBindings;
-  const bindingCheck = validateMemoryHostBindingSetV1(bindings);
-  if (!bindingCheck.ok) {
-    return fail(`invalid L0 host-binding contract: ${bindingCheck.reason}.`);
+  // SJ-5c: the host selects the profile set by the ids it binds. The `v1`
+  // branch below runs exactly as today; the `v2` branch admits the frozen
+  // `v2` set only with a valid co-signature receipt.
+  //
+  // Every public input below is read once, inside a fail-closed pattern: a
+  // Proxy, a throwing getter or a revoked Proxy fails as the typed refusal,
+  // never past the entry. The frozen comparisons run against the snapshots
+  // the validators return, never by re-reading the original objects.
+  let bindings: unknown;
+  try {
+    bindings = (options as { hostBindings?: unknown }).hostBindings;
+  } catch {
+    bindings = undefined;
   }
-  for (const [key, expected] of Object.entries(MEMORY_FROZEN_PROFILE_BINDINGS_V1)) {
-    if (options.hostBindings.profileBindings[key as keyof typeof MEMORY_FROZEN_PROFILE_BINDINGS_V1] !== expected) {
-      return fail(`incompatible frozen profile: ${key}.`);
+  let profileBindings: unknown;
+  try {
+    profileBindings =
+      bindings !== null && typeof bindings === 'object'
+        ? (bindings as { profileBindings?: unknown }).profileBindings
+        : undefined;
+  } catch {
+    profileBindings = undefined;
+  }
+  let v2Snapshot: { readonly [key: string]: unknown } | undefined;
+  try {
+    const v2Check = validateMemoryHostProfileBindingsV2(profileBindings);
+    if (v2Check.ok) v2Snapshot = v2Check.value as unknown as { readonly [key: string]: unknown };
+  } catch {
+    v2Snapshot = undefined;
+  }
+  if (v2Snapshot === undefined) {
+    // The frozen comparison runs against the snapshot the `v1` bindings
+    // validator saw, never by re-reading the public input.
+    let validated: ReturnType<typeof validateMemoryHostBindingSetV1>;
+    try {
+      validated = validateMemoryHostBindingSetV1(bindings);
+    } catch {
+      return fail('invalid L0 host-binding contract: unreadable host binding.');
+    }
+    if (!validated.ok) return fail(`invalid L0 host-binding contract: ${validated.reason}.`);
+    let bindingsCheck: ReturnType<typeof validateMemoryHostProfileBindingsV1>;
+    try {
+      bindingsCheck = validateMemoryHostProfileBindingsV1(profileBindings);
+    } catch {
+      return fail('invalid L0 host-binding contract: unreadable host binding.');
+    }
+    if (!bindingsCheck.ok) {
+      return fail('invalid L0 host-binding contract: Missing or incompatible versioned host profile/digest bindings.');
+    }
+    const v1Snapshot = bindingsCheck.value as unknown as { readonly [key: string]: unknown };
+    for (const [key, expected] of Object.entries(MEMORY_FROZEN_PROFILE_BINDINGS_V1)) {
+      if (v1Snapshot[key] !== expected) {
+        return fail(`incompatible frozen profile: ${key}.`);
+      }
+    }
+    if (!verifyMemoryFrozenProfileAssetsV1()) return fail('missing or altered frozen profile assets.');
+  } else {
+    let restOk = false;
+    let restReason = 'unreadable host binding';
+    try {
+      const rest = validateMemoryHostBindingSetV1({
+        ...(bindings as Record<string, unknown>),
+        profileBindings: MEMORY_FROZEN_PROFILE_BINDINGS_V1,
+      });
+      restOk = rest.ok;
+      if (!rest.ok) restReason = rest.reason;
+    } catch {
+      restOk = false;
+    }
+    if (!restOk) {
+      return fail(`invalid L0 host-binding contract: ${restReason}.`);
+    }
+    // The receipt is the admission ticket: without a valid one the `v2`
+    // set is refused here, before any frozen comparison. Read once, inside
+    // the fail-closed pattern, so a throwing getter fails as the typed
+    // refusal. (Conductor-accepted reading of SJ:664 t3: a digest-flipped
+    // set supplied without a receipt reports this gate, not the frozen
+    // comparison; with a receipt it reaches the frozen comparison below.)
+    let receiptInput: unknown;
+    try {
+      receiptInput = (options as { coSignatureReceipt?: unknown }).coSignatureReceipt;
+    } catch {
+      receiptInput = undefined;
+    }
+    const receiptCheck = verifyCoSignatureReceiptV2(receiptInput);
+    if (!receiptCheck.ok) {
+      return fail(
+        'invalid L0 host-binding contract: missing or invalid co-signature receipt for the v2 profile set.',
+      );
+    }
+    // The frozen comparison runs against the snapshot the validator saw:
+    // any other `v2`-shaped set fails here as an incompatible frozen profile.
+    for (const [key, expected] of Object.entries(MEMORY_FROZEN_PROFILE_BINDINGS_V2)) {
+      if (v2Snapshot[key] !== expected) {
+        return fail(`incompatible frozen profile: ${key}.`);
+      }
+    }
+    if (!verifyMemoryFrozenProfileAssetsV2()) return fail('missing or altered frozen profile assets.');
+    const receiptWireDigest = receiptCheck.value.payload.wire_profile_sha256;
+    const receiptToolSchemaDigest = receiptCheck.value.payload.tool_schema_profile_sha256;
+    if (
+      receiptWireDigest !== MEMORY_FROZEN_PROFILE_BINDINGS_V2.wireProfileSha256 ||
+      receiptToolSchemaDigest !== MEMORY_FROZEN_PROFILE_BINDINGS_V2.toolSchemaProfileSha256
+    ) {
+      return fail('invalid L0 host-binding contract: co-signature receipt binds a different profile set.');
     }
   }
-  if (!verifyMemoryFrozenProfileAssetsV1()) return fail('missing or altered frozen profile assets.');
   const plan = (options as { plan?: unknown }).plan;
   if (
     plan === undefined || plan === null || typeof plan !== 'object' ||
@@ -611,6 +720,7 @@ function preflight(options: McpMemoryProviderOptions): void {
   if (!isNonEmptyString(policy.anchorKindRef)) {
     return fail('write host policy anchorKindRef (lifecycle kind) is required.');
   }
+  return v2Snapshot === undefined ? 'v1' : 'v2';
 }
 
 function failureResult(
@@ -764,7 +874,7 @@ function withTrackWriteGuard(
 export function createEngramMemoryProviderV1(
   options: McpMemoryProviderOptions,
 ): AppConnectorProviderAdapter {
-  preflight(options);
+  const profileMode = preflight(options);
   const { readFacets, writeFacets, readHost, writeHost, policyId, plan, sourceId, generation, accessBoundary } = options;
   const readers = createMemoryReadToolsV1({ facets: readFacets, host: readHost });
 
@@ -913,7 +1023,8 @@ export function createEngramMemoryProviderV1(
 
       // STEP 4 — argument validation against the closed schema. Invalid
       // arguments give the M6 validation error, never a context error.
-      if (!isClosedToolInput(tool, req.input)) {
+      // SJ-5c: with `v2` on, search validates against the `v2` schema.
+      if (!isClosedToolInput(tool, req.input, profileMode)) {
         return failureResult(tool, auditId, 'INVALID_SCHEMA');
       }
 
