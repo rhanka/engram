@@ -67,8 +67,22 @@ export const MEMORY_HOST_PROFILE_BINDINGS_V1_SCHEMA = closed({
   toolSchemaProfileId: { const: 'sentropic.engram.memory-tools/2020-12-v1' }, toolSchemaProfileSha256: sha256,
   parameterProfileId: { const: 'sentropic.parameters/2020-12-bounded-v1' }, parameterSchemaVersion: { const: '1.0.0' }, parameterProfileSha256: sha256,
 });
-export function validateMemoryHostProfileBindingsV1(value: unknown): { ok: boolean } {
-  return { ok: validatePublishedJsonSchemaDraft202012(MEMORY_HOST_PROFILE_BINDINGS_V1_SCHEMA, value).ok };
+export function validateMemoryHostProfileBindingsV1(
+  value: unknown,
+): { ok: true; value: MemoryHostProfileBindingsV1 } | { ok: false } {
+  try {
+    // SJ-5c: same single-read snapshot as the `v2` validator, so a Proxy, a
+    // throwing getter or a revoked Proxy fails closed instead of throwing.
+    // The snapshot is returned so the provider compares the frozen pins
+    // against what the validator saw, never by re-reading the public input.
+    const snapshot = snapshotPublicJson(value);
+    if (!validatePublishedJsonSchemaDraft202012(MEMORY_HOST_PROFILE_BINDINGS_V1_SCHEMA, snapshot).ok) {
+      return { ok: false };
+    }
+    return { ok: true, value: snapshot as MemoryHostProfileBindingsV1 };
+  } catch {
+    return { ok: false };
+  }
 }
 
 /**
@@ -90,6 +104,72 @@ export interface MemoryHostProfileBindingsV2 {
 /** SJ-5c: the host binding set with the `v2` profile set bound. */
 export interface MemoryHostBindingSetV2 extends Omit<MemoryHostBindingSetV1, 'profileBindings'> {
   readonly profileBindings: MemoryHostProfileBindingsV2;
+}
+
+/**
+ * SJ-5c: snapshot a public JSON input with one key read per node and
+ * descriptor reads only — no getter invocation, no prototype walk. Anything
+ * that is not plain JSON data (an accessor, a symbol key, `__proto__`, a
+ * function, a hole, a non-enumerable member, a non-plain prototype, a sparse
+ * or non-canonical array) fails closed instead of being read. Mirrors the
+ * row-32 `snapshotWireInput` gate style, which this row could not import.
+ */
+function snapshotPublicJson(value: unknown): unknown {
+  if (value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return value;
+  }
+  if (typeof value !== 'object') throw new Error('not JSON data');
+  if (Array.isArray(value)) {
+    if (Object.getPrototypeOf(value) !== Array.prototype) throw new Error('not JSON data');
+    const len = value.length;
+    // One key read per node: Reflect.ownKeys trips the single-read trap once.
+    const ownKeys = Reflect.ownKeys(value);
+    if (ownKeys.length !== len + 1) throw new Error('not JSON data');
+    // Gate-style canonical-index check before any assignment: every
+    // non-`length` key must be a canonical index below `len`. This refuses
+    // holes and huge sparse lengths without building the sparse array first.
+    for (const key of ownKeys) {
+      if (typeof key !== 'string') throw new Error('not JSON data');
+      if (key === 'length') continue;
+      if (!/^(0|[1-9][0-9]*)$/.test(key)) throw new Error('not JSON data');
+      if (Number(key) >= len) throw new Error('not JSON data');
+    }
+    const items: unknown[] = [];
+    for (let i = 0; i < len; i += 1) {
+      const desc = Object.getOwnPropertyDescriptor(value, String(i));
+      if (!desc || !desc.enumerable || !('value' in desc)) throw new Error('not JSON data');
+      items.push(snapshotPublicJson(desc.value));
+    }
+    return items;
+  }
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) throw new Error('not JSON data');
+  // One key read per node: Reflect.ownKeys trips the single-read trap once.
+  const ownKeys = Reflect.ownKeys(value);
+  const out: Record<string, unknown> = {};
+  for (const key of ownKeys) {
+    if (typeof key !== 'string') throw new Error('not JSON data');
+    // `out[key] = ...` would silently drop a scalar `__proto__` through the
+    // prototype setter and bypass the closed schemas, so refuse it outright
+    // and define every kept member so no name can smuggle through.
+    if (key === '__proto__') throw new Error('not JSON data');
+    const desc = Object.getOwnPropertyDescriptor(value, key);
+    if (!desc || !desc.enumerable || !('value' in desc)) throw new Error('not JSON data');
+    if (
+      typeof desc.value === 'function' ||
+      typeof desc.value === 'symbol' ||
+      typeof desc.value === 'undefined'
+    ) {
+      throw new Error('not JSON data');
+    }
+    Object.defineProperty(out, key, {
+      value: snapshotPublicJson(desc.value),
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+  }
+  return out;
 }
 
 /** Raw exact-byte SHA-256 is separate from the external RFC 8785 entry hash. */
