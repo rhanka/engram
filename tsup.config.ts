@@ -77,6 +77,8 @@ export default defineConfig([
       "session-front-contracts": "src/session-front-contracts.ts",
       "lineage-registry": "src/lineage-registry/store.ts",
       "h2a-lineage": "src/h2a-lineage/index.ts",
+
+      dreaming: "src/dreaming/index.ts",
     },
     format: ["esm"],
     esbuildPlugins: [jsonPdfjsGlyphs],
@@ -126,6 +128,8 @@ export default defineConfig([
       "session-front-contracts": "src/session-front-contracts.ts",
       "lineage-registry": "src/lineage-registry/store.ts",
       "h2a-lineage": "src/h2a-lineage/index.ts",
+
+      dreaming: "src/dreaming/index.ts",
     },
     format: ["cjs"],
     esbuildPlugins: [jsonPdfjsGlyphs],
