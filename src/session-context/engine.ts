@@ -1255,36 +1255,40 @@ export function createSessionContextEngineV1(options: {
         // trackScope, and the output filter drops every memory or non-allowed item and
         // payload key. This matches the row-30 precedent where rules reach both readers
         // verbatim (t3g(d)), so no deny-list or PII screening applies to these slices.
-      const keyString = keyOf(key);
-      const base = buildInitialQuery(key);
-      let query = base;
-      const loopRaw = (requestRaw as { readonly loop?: { readonly trackScope: readonly SessionTrackScopeRefV1[] } }).loop;
-      if (loopRaw !== undefined && Array.isArray(loopRaw.trackScope)) {
-        const cleanScope = loopRaw.trackScope.map((e) => ({
-          repoKey: e.repoKey,
-          workspace: e.workspace,
-          aggregateId: e.aggregateId,
-          role: e.role,
-          aggregateKind: e.aggregateKind,
-          ...(e.baselineCommit === undefined ? {} : { baselineCommit: e.baselineCommit }),
-          ...(e.decisionGateId === undefined ? {} : { decisionGateId: e.decisionGateId }),
-          ...(e.decisionGateDigest === undefined ? {} : { decisionGateDigest: e.decisionGateDigest }),
-        }));
-        const bare = {
-          schemaVersion: base.schemaVersion,
-          queryId: base.queryId,
-          version: base.version,
-          tenantId: base.tenantId,
-          workspaceId: base.workspaceId,
-          derivedWorktreeId: base.derivedWorktreeId,
-          ...(base.roleRef === undefined ? {} : { roleRef: base.roleRef }),
-          trackScope: cleanScope,
-          ontologies: base.ontologies,
-          pinnedEventRecordIds: base.pinnedEventRecordIds,
-          selectors: base.selectors,
-        };
-        query = { ...bare, digest: queryDigestOf(bare) };
-      }
+        const keyString = keyOf(key);
+        const base = buildInitialQuery(key);
+        let query = base;
+        const loopRaw = (requestRaw as Record<string, unknown>).loop as
+          | { readonly trackScope: readonly Record<string, unknown>[] }
+          | undefined;
+        if (loopRaw !== undefined) {
+          const cleanScope = (loopRaw.trackScope as readonly Record<string, unknown>[]).map((e) => ({
+            repoKey: e.repoKey as string,
+            workspace: e.workspace as string,
+            aggregateId: e.aggregateId as string,
+            role: e.role as string,
+            aggregateKind: e.aggregateKind as string,
+            ...(typeof e.baselineCommit === "string" ? { baselineCommit: e.baselineCommit as string } : {}),
+            ...(typeof e.decisionGateId === "string" ? { decisionGateId: e.decisionGateId as string } : {}),
+            ...(typeof e.decisionGateDigest === "string"
+              ? { decisionGateDigest: e.decisionGateDigest as Sha256Digest }
+              : {}),
+          }));
+          const bare = {
+            schemaVersion: base.schemaVersion,
+            queryId: base.queryId,
+            version: base.version,
+            tenantId: base.tenantId,
+            workspaceId: base.workspaceId,
+            derivedWorktreeId: base.derivedWorktreeId,
+            ...(base.roleRef === undefined ? {} : { roleRef: base.roleRef }),
+            trackScope: cleanScope,
+            ontologies: base.ontologies,
+            pinnedEventRecordIds: base.pinnedEventRecordIds,
+            selectors: base.selectors,
+          };
+          query = { ...bare, digest: queryDigestOf(bare) };
+        }
       const allowed = new Set<string>(allowedRaw as string[]);
       const scopedRules =
         options.rulesProvider === undefined
