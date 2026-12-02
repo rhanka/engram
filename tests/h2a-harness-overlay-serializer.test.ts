@@ -115,9 +115,137 @@ function baseInput(over: Record<string, unknown> = {}): Record<string, unknown> 
     ...over,
   };
 }
-describe("4-E3 tree-09 smoke", () => {
-  it("records the base harness decision", () => {
-    const out = recordHarnessDecisionAndSerializeOverlay(baseInput(), baseOpts());
-    expect((out as { status: string }).status).toBe("recorded-and-serialized");
+describe("4-E3 RED1 repo recorded first and deterministic", () => {
+  it("records first and gives deterministic repo JCS and link", () => {
+    const input = baseInput();
+    const opts = baseOpts();
+    const first = recordHarnessDecisionAndSerializeOverlay(input, opts);
+    const second = recordHarnessDecisionAndSerializeOverlay(baseInput(), baseOpts());
+    expect(second).toEqual(first); // Kills mutant: nondeterministic id or digest
+    expect(first.status).toBe("recorded-and-serialized");
+    if (first.status !== "recorded-and-serialized") throw new Error("must record");
+    expect(first.decisionNodeId).toBe("hd_48ec8e32b272840a20fde70fde7c307b"); // Kills mutant: wrong id preimage
+    expect(first.serializedOverlayPath).toBe(".h2a/overlays/repo/harness-overlay.json");
+    expect(first.linkSidecarPath).toBe(".h2a/engram-harness-link.json");
+    expect(first.serializedOverlaySha256).toBe(
+      "sha256:fe61c800749e66c28b5c6f5e9c0e26ca50ce07923fb216bc32b247a0a802acab",
+    ); // Kills mutant: wrong sha input
+    expect(first.linkFingerprint).toBe(
+      "sha256:b756cba78c9017a01b5888994861e25626cc1c827bad6092dcf9cb4e75e4b4c9",
+    ); // Kills mutant: wrong link preimage
+    const expectedOverlay = {
+      decisions: [
+        {
+          constraint: { forbiddenPaths: ["secrets/**"] },
+          entityId: "hd_48ec8e32b272840a20fde70fde7c307b",
+          mandateDigest: "sha256:7ec75501f3cfeb1bb5cd2035e2ab76e978939eb1dd7e88388409759b5481d8d3",
+          recordedInEngramTxId: "tx_bd57103ad3298f15744ae90caad61611",
+          ruleKind: "forbid-paths",
+          summary: "Forbid secret paths in repo overlay",
+        },
+      ],
+      harnessTemplateEnvelope: {
+        lineage: "h2a",
+        templateDigestSha256: HARNESS_DIGEST,
+        templateId: "sentropic.h2a-harness-and-skills",
+        templateVersion: "1.0.0",
+      },
+      masterHarnessProfileId: "sentropic",
+      precedence: "tighten-only",
+      repositoryId: "repo-a",
+      schema: "h2a.harness-overlay/v1",
+      tier: "repo",
+    };
+    expect(first.serializedOverlayUtf8Jcs).toBe(`${jcs(expectedOverlay)}\n`); // Kills mutant: missing trailing newline
+    const parsedLink = JSON.parse(first.linkSidecarUtf8Jcs) as Record<string, unknown>;
+    expect(parsedLink["linkFingerprint"]).toBe(
+      "sha256:b756cba78c9017a01b5888994861e25626cc1c827bad6092dcf9cb4e75e4b4c9",
+    );
+    expect(first.linkSidecarUtf8Jcs.endsWith("\n")).toBe(true);
+  });
+});
+describe("4-E3 RED1 workspace and worktree determinism", () => {
+  it("gives deterministic workspace and worktree JCS and link", () => {
+    const wsMand = signedMandate("PRINCIPAL", ["harness:decision:write"], "decWs");
+    const wsInput = {
+      ...baseInput(),
+      idempotencyKey: "abcdef0123456789",
+      tier: "workspace",
+      workspaceScopeSlug: "team-a",
+      developerPseudoId: `dev_${"b".repeat(32)}`,
+      mandateId: wsMand.mandateId,
+      writerMandate: wsMand.wire,
+      overlayDelta: {
+        ruleKind: "forbid-paths",
+        summary: "Forbid tmp in workspace overlay",
+        constraint: { forbiddenPaths: ["tmp/**"] },
+      },
+    };
+    const wsOut = recordHarnessDecisionAndSerializeOverlay(wsInput, baseOpts());
+    expect(wsOut.status).toBe("recorded-and-serialized");
+    if (wsOut.status !== "recorded-and-serialized") throw new Error("ws must record");
+    expect(wsOut.decisionNodeId).toBe("hd_bd98b94776284d7ab9b358852c3bde3f"); // Kills mutant: tier in id
+    expect(wsOut.serializedOverlayPath).toBe(
+      ".h2a/overlays/workspaces/team-a/dev_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.json",
+    );
+    expect(wsOut.serializedOverlaySha256).toBe(
+      "sha256:17837685c5744119e735c24c0d87b2ca4cb2d6fd755a9715adca4ad1d9356289",
+    );
+    expect(wsOut.linkFingerprint).toBe(
+      "sha256:f0dd56b1b7f613565f81680785226e7efa817ed9f8d24efab20c8dc82b086c7d",
+    );
+    const wsExpected = {
+      decisions: [
+        {
+          constraint: { forbiddenPaths: ["tmp/**"] },
+          entityId: "hd_bd98b94776284d7ab9b358852c3bde3f",
+          mandateDigest: "sha256:baa4087f82b77aba12364df8b431c45d285fb83686b46529a37410e632231e54",
+          recordedInEngramTxId: "tx_75091b27afdae9b94b2d7b12f1321bd2",
+          ruleKind: "forbid-paths",
+          summary: "Forbid tmp in workspace overlay",
+        },
+      ],
+      developerPseudoId: `dev_${"b".repeat(32)}`,
+      harnessTemplateEnvelope: {
+        lineage: "h2a",
+        templateDigestSha256: HARNESS_DIGEST,
+        templateId: "sentropic.h2a-harness-and-skills",
+        templateVersion: "1.0.0",
+      },
+      masterHarnessProfileId: "sentropic",
+      precedence: "tighten-only",
+      repositoryId: "repo-a",
+      schema: "h2a.harness-overlay/v1",
+      tier: "workspace",
+      workspaceScopeSlug: "team-a",
+    };
+    expect(wsOut.serializedOverlayUtf8Jcs).toBe(`${jcs(wsExpected)}\n`);
+    const wtMand = signedMandate("PRINCIPAL", ["harness:decision:write"], "decWt");
+    const wtHex = "c".repeat(64);
+    const wtInput = {
+      ...baseInput(),
+      idempotencyKey: "fedcba9876543210",
+      tier: "worktree",
+      workspaceScopeSlug: "team-a",
+      derivedWorktreeId: `wt:${wtHex}`,
+      mandateId: wtMand.mandateId,
+      writerMandate: wtMand.wire,
+      overlayDelta: {
+        ruleKind: "forbid-paths",
+        summary: "Forbid cache in worktree overlay",
+        constraint: { forbiddenPaths: ["cache/**"] },
+      },
+    };
+    const wtOut = recordHarnessDecisionAndSerializeOverlay(wtInput, baseOpts());
+    expect(wtOut.status).toBe("recorded-and-serialized");
+    if (wtOut.status !== "recorded-and-serialized") throw new Error("wt must record");
+    expect(wtOut.decisionNodeId).toBe("hd_fbaa97ccedbf55267a344d34cff5ee79"); // Kills mutant: tier in id
+    expect(wtOut.serializedOverlayPath).toBe(`.h2a/overlays/worktrees/${wtHex}.json`);
+    expect(wtOut.serializedOverlaySha256).toBe(
+      "sha256:2b4cfacf02e62a0d08d0cf62d73cc42311d7017828d7db0aa8df26ce26c841bd",
+    );
+    expect(wtOut.linkFingerprint).toBe(
+      "sha256:ca3c026f827f7bbf5f3f1ffe20c755e9b18d4d0b1d2d13a9f3b64dcb301e4143",
+    );
   });
 });
