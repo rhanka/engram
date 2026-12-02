@@ -141,4 +141,57 @@ describe("tests/session-context-readonly.test.ts", () => {
     expect(plain.recorded).toEqual(IDENTITY_REFUSAL);
     expect(plain.readOnlyDelivery).toBeUndefined();
   });
+  it("t3: memory in allowedSlices is INVALID_SCHEMA", async () => {
+    const h = createHarness();
+    const hostile = JSON.parse(
+      JSON.stringify({ policyDigest: POLICY_DIGEST, allowedSlices: ["track", "memory"] }),
+    );
+    const outcome = await h.journal.noteSessionEvent(makeEnvelope("sj2b-t3", { reset: "restart" }), {
+      readOnlyPolicy: hostile,
+    });
+    expect(outcome.recorded).toEqual({
+      ok: false,
+      error: {
+        operation: "capture", code: "INVALID_SCHEMA",
+        message: "host.readOnlyPolicy.allowedSlices[1] must be a non-memory slice.", retryable: false,
+      },
+    });
+    expect(outcome.readOnlyDelivery).toBeUndefined();
+    expect(h.commits.length).toBe(0);
+  });
+  it("t4: the computed query is never stored, and its watermark names version 1", async () => {
+    const h = createHarness();
+    const outcome = await h.journal.noteSessionEvent(makeEnvelope("sj2b-t4", { reset: "restart" }), {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+    });
+    expect(outcome.recorded).toEqual(IDENTITY_REFUSAL);
+    const watermark = outcome.readOnlyDelivery?.contextDelivery.watermark;
+    expect(watermark).toEqual({ queryId: QUERY_ID, queryVersion: 1, cursor: "0" });
+    expect(outcome.readOnlyDelivery?.contextDelivery.queryDigest).toBe(QUERY_DIGEST);
+    expect(h.contextEngine.getQuery(QUERY_ID, 1)).toBeUndefined();
+    expect(h.commits.length).toBe(0);
+    const foreign = await h.journal.noteSessionEvent(
+      makeEnvelope("sj2b-t4-foreign", { held: { queryId: QUERY_ID, queryVersion: 1, cursor: "999" } }),
+      { readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] } },
+    );
+    expect(foreign.readOnlyDelivery?.contextDelivery.mode).toBe("diff");
+    expect(foreign.readOnlyDelivery?.contextDelivery.items.map((item) => item.ref)).toEqual([
+      "rule:ship-small-diffs",
+      "track:repo:ws:agg-1",
+    ]);
+    expect(foreign.readOnlyDelivery?.contextDelivery.byteLength).toBe(108);
+    expect(h.contextEngine.getQuery(QUERY_ID, 1)).toBeUndefined();
+    expect(h.commits.length).toBe(0);
+    const hostileSlices = ["memory", "rules"] as unknown as ("track" | "git" | "architecture" | "rules")[];
+    const hostile = h.contextEngine.computeReadOnlyDelivery({
+      key: {
+        tenantId: TENANT_ID, workspaceId: WORKSPACE_ID, derivedWorktreeId: WORKTREE_ID, sessionId: SESSION_A,
+      },
+      allowedSlices: hostileSlices,
+      request: { reset: "restart" },
+    });
+    expect(hostile.items.some((item) => item.slice === "memory")).toBe(false);
+    expect(hostile.items.map((item) => item.ref)).toEqual(["rule:ship-small-diffs"]);
+    expect(h.commits.length).toBe(0);
+  });
 });
