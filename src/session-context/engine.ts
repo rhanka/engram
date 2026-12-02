@@ -36,6 +36,7 @@ import {
   type SessionContextRequestV1,
   type SessionContextSelectorV1,
   type SessionContextWatermarkV1,
+  type SessionTrackScopeRefV1,
   type Sha256Digest,
 } from "../session-front-contracts.js";
 import {
@@ -1231,8 +1232,42 @@ export function createSessionContextEngineV1(options: {
       });
     },
     computeReadOnlyDelivery(input) {
+      // D18 serves only code-authored repo slices (track/git/architecture/rules) with
+      // disclosure text. No session-derived text crosses: provider entries are filtered
+      // to code-authored non-memory slices, track items come from the admitted loop
+      // trackScope, and the output filter drops every memory or non-allowed item and
+      // payload key. This matches the row-30 precedent where rules reach both readers
+      // verbatim (t3g(d)), so no deny-list or PII screening applies to these slices.
       const keyString = keyOf(input.key);
-      const query = buildInitialQuery(input.key);
+      const base = buildInitialQuery(input.key);
+      let query = base;
+      const loopRaw = (input.request as { readonly loop?: { readonly trackScope: readonly SessionTrackScopeRefV1[] } }).loop;
+      if (loopRaw !== undefined && Array.isArray(loopRaw.trackScope)) {
+        const cleanScope = loopRaw.trackScope.map((e) => ({
+          repoKey: e.repoKey,
+          workspace: e.workspace,
+          aggregateId: e.aggregateId,
+          role: e.role,
+          aggregateKind: e.aggregateKind,
+          ...(e.baselineCommit === undefined ? {} : { baselineCommit: e.baselineCommit }),
+          ...(e.decisionGateId === undefined ? {} : { decisionGateId: e.decisionGateId }),
+          ...(e.decisionGateDigest === undefined ? {} : { decisionGateDigest: e.decisionGateDigest }),
+        }));
+        const bare = {
+          schemaVersion: base.schemaVersion,
+          queryId: base.queryId,
+          version: base.version,
+          tenantId: base.tenantId,
+          workspaceId: base.workspaceId,
+          derivedWorktreeId: base.derivedWorktreeId,
+          ...(base.roleRef === undefined ? {} : { roleRef: base.roleRef }),
+          trackScope: cleanScope,
+          ontologies: base.ontologies,
+          pinnedEventRecordIds: base.pinnedEventRecordIds,
+          selectors: base.selectors,
+        };
+        query = { ...bare, digest: queryDigestOf(bare) };
+      }
       const allowed = new Set<string>(input.allowedSlices);
       const scopedRules =
         options.rulesProvider === undefined
@@ -1240,7 +1275,8 @@ export function createSessionContextEngineV1(options: {
           : (candidate: SessionContextQueryV1, at: Cursor) =>
               options.rulesProvider!(candidate, at).filter((entry) => {
                 const slice = entry.slice ?? "rules";
-                return slice !== "memory" && allowed.has(slice);
+                const authored = entry.authoredBy ?? "code";
+                return slice !== "memory" && allowed.has(slice) && authored === "code";
               });
       const evaluated = evaluateSessionContextView({
         query,
@@ -1250,6 +1286,17 @@ export function createSessionContextEngineV1(options: {
         ...(options.maxTokensOverride === undefined ? {} : { maxTokensOverride: options.maxTokensOverride }),
         ...(options.countTokens === undefined ? {} : { countTokens: options.countTokens }),
       });
+      const filteredEvaluated = filterReadOnlyOutput(
+        evaluated.items,
+        evaluated.readySlicePayloads as Partial<Record<string, string>>,
+        allowed,
+      );
+      const filteredView = {
+        ...evaluated,
+        items: filteredEvaluated.items,
+        readySlicePayloads: filteredEvaluated.payloads,
+        byteLength: filteredEvaluated.byteLength,
+      };
       const slot = JSON.stringify([keyString, input.key.sessionId]);
       const prior = readOnlySeen.get(slot);
       const watermark: SessionContextWatermarkV1 = {
@@ -1258,16 +1305,16 @@ export function createSessionContextEngineV1(options: {
         cursor,
       };
       if (input.request.reset !== undefined || input.request.held === undefined) {
-        const refs = new Set(evaluated.items.map((item) => item.ref));
-        readOnlySeen.set(slot, { watermark, refs });
+        const refs = new Set(filteredView.items.map((item) => item.ref));
+        rememberReadOnlySeen(slot, { watermark, refs });
         return {
           queryId: query.queryId,
           queryDigest: query.digest,
           mode: "full",
           watermark,
-          items: [...evaluated.items],
-          readySlicePayloads: { ...evaluated.readySlicePayloads },
-          byteLength: evaluated.byteLength,
+          items: [...filteredView.items],
+          readySlicePayloads: { ...filteredView.readySlicePayloads },
+          byteLength: filteredView.byteLength,
         };
       }
       const held = input.request.held;
@@ -1278,25 +1325,30 @@ export function createSessionContextEngineV1(options: {
         held.cursor === prior.watermark.cursor;
       const heldRefs = matchesPrior ? prior!.refs : new Set<string>();
       const diff = diffSessionContextViews({
-        nowView: evaluated,
+        nowView: filteredView,
         heldRefs,
         viewMaxTokens: effectiveMaxTokens,
         ...(options.countTokens === undefined ? {} : { countTokens: options.countTokens }),
       });
+      const filteredDiff = filterReadOnlyOutput(
+        diff.items,
+        diff.readySlicePayloads as Partial<Record<string, string>>,
+        allowed,
+      );
       const nextRefs = new Set(heldRefs);
-      for (const item of diff.items) {
+      for (const item of filteredDiff.items) {
         if (item.change === "withdrawn") nextRefs.delete(item.ref);
         else nextRefs.add(item.ref);
       }
-      readOnlySeen.set(slot, { watermark, refs: nextRefs });
+      rememberReadOnlySeen(slot, { watermark, refs: nextRefs });
       return {
         queryId: query.queryId,
         queryDigest: query.digest,
         mode: "diff",
         watermark,
-        items: [...diff.items],
-        readySlicePayloads: { ...diff.readySlicePayloads },
-        byteLength: diff.byteLength,
+        items: [...filteredDiff.items],
+        readySlicePayloads: { ...filteredDiff.payloads },
+        byteLength: filteredDiff.byteLength,
       };
     },
     async recomputeDelivery(rawInput) {
