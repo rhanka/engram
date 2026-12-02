@@ -912,47 +912,41 @@ function readOnlyDeliveryOrRefusal(
     } catch {
       return { recorded };
     }
-    let rawValue: unknown;
-    if (
-      computedResult !== null &&
-      typeof computedResult === "object" &&
-      !Array.isArray(computedResult) &&
-      (computedResult as { readonly ok?: unknown }).ok === true &&
-      (computedResult as { readonly value?: unknown }).value !== undefined
-    ) {
-      rawValue = (computedResult as { readonly value: unknown }).value;
-    } else {
+    const resultKeys: ReadonlySet<string> = new Set(["ok", "value", "error"]);
+    const { fields: resultFields } = readClosedObjectOnce(
+      computedResult,
+      "computedResult",
+      resultKeys,
+    );
+    if (resultFields.ok !== true || resultFields.value === undefined) return { recorded };
+    const valueKeys: ReadonlySet<string> = new Set([
+      "queryId", "queryDigest", "mode", "watermark",
+      "items", "readySlicePayloads", "byteLength",
+    ]);
+    const { fields: rawValue } = readClosedObjectOnce(resultFields.value, "computed", valueKeys);
+    const queryId = rawValue.queryId;
+    if (typeof queryId !== "string" || queryId.length === 0) return { recorded };
+    const queryDigest = rawValue.queryDigest;
+    if (typeof queryDigest !== "string" || !/^sha256:[0-9a-f]{64}$/.test(queryDigest)) {
       return { recorded };
     }
-    const isPlainRecord = (value: unknown): value is Record<string, unknown> => {
-      if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
-      const proto = Object.getPrototypeOf(value);
-      if (proto !== Object.prototype && proto !== null) return false;
-      return Object.getOwnPropertySymbols(value).length === 0;
-    };
-    if (!isPlainRecord(rawValue)) return { recorded };
-    if (typeof rawValue.queryId !== "string" || rawValue.queryId.length === 0) {
+    const mode = rawValue.mode;
+    if (mode !== "diff" && mode !== "full") return { recorded };
+    const watermarkKeys: ReadonlySet<string> = new Set(["queryId", "queryVersion", "cursor"]);
+    const { fields: rawWatermark } = readClosedObjectOnce(
+      rawValue.watermark,
+      "computed.watermark",
+      watermarkKeys,
+    );
+    const wmQueryId = rawWatermark.queryId;
+    if (typeof wmQueryId !== "string" || wmQueryId.length === 0) return { recorded };
+    if (wmQueryId !== queryId) return { recorded };
+    const wmVersion = rawWatermark.queryVersion;
+    if (typeof wmVersion !== "number" || !Number.isSafeInteger(wmVersion) || wmVersion < 1) {
       return { recorded };
     }
-    if (typeof rawValue.queryDigest !== "string" || !/^sha256:[0-9a-f]{64}$/.test(rawValue.queryDigest)) {
-      return { recorded };
-    }
-    if (rawValue.mode !== "diff" && rawValue.mode !== "full") return { recorded };
-    if (!isPlainRecord(rawValue.watermark)) return { recorded };
-    const rawWatermark = rawValue.watermark as Record<string, unknown>;
-    if (typeof rawWatermark.queryId !== "string" || rawWatermark.queryId.length === 0) {
-      return { recorded };
-    }
-    if (
-      typeof rawWatermark.queryVersion !== "number" ||
-      !Number.isSafeInteger(rawWatermark.queryVersion) ||
-      rawWatermark.queryVersion < 1
-    ) {
-      return { recorded };
-    }
-    if (typeof rawWatermark.cursor !== "string" || rawWatermark.cursor.length === 0) {
-      return { recorded };
-    }
+    const wmCursor = rawWatermark.cursor;
+    if (typeof wmCursor !== "string" || wmCursor.length === 0) return { recorded };
     const rawItems = readDenseArrayOnce(rawValue.items, "computed.items");
     const itemKeys: ReadonlySet<string> = new Set([
       "ref", "digest", "slice", "change", "disclosure",
@@ -1013,7 +1007,21 @@ function readOnlyDeliveryOrRefusal(
         ...(hasDisagreement ? { disagreement: true as const } : {}),
       });
     }
-    if (!isPlainRecord(rawValue.readySlicePayloads)) return { recorded };
+    const payloadSnapshot: Record<string, unknown> = {};
+    {
+      const rawPayloads = rawValue.readySlicePayloads;
+      if (rawPayloads === null || typeof rawPayloads !== "object" || Array.isArray(rawPayloads)) {
+        return { recorded };
+      }
+      const proto = Object.getPrototypeOf(rawPayloads);
+      if (proto !== Object.prototype && proto !== null) return { recorded };
+      if (Object.getOwnPropertySymbols(rawPayloads).length !== 0) return { recorded };
+      for (const key of Object.keys(rawPayloads)) {
+        const desc = Object.getOwnPropertyDescriptor(rawPayloads, key);
+        if (desc === undefined || !("value" in desc)) return { recorded };
+        payloadSnapshot[key] = desc.value;
+      }
+    }
     const computed: {
       readonly queryId: string;
       readonly queryDigest: Sha256Digest;
@@ -1023,16 +1031,12 @@ function readOnlyDeliveryOrRefusal(
       readonly readySlicePayloads: Partial<Record<string, string>>;
       readonly byteLength: number;
     } = {
-      queryId: rawValue.queryId as string,
-      queryDigest: rawValue.queryDigest as Sha256Digest,
-      mode: rawValue.mode as "diff" | "full",
-      watermark: {
-        queryId: rawWatermark.queryId as string,
-        queryVersion: rawWatermark.queryVersion as number,
-        cursor: rawWatermark.cursor as string,
-      },
+      queryId,
+      queryDigest: queryDigest as Sha256Digest,
+      mode,
+      watermark: { queryId: wmQueryId, queryVersion: wmVersion, cursor: wmCursor },
       items: rebuiltItems,
-      readySlicePayloads: rawValue.readySlicePayloads as Partial<Record<string, string>>,
+      readySlicePayloads: payloadSnapshot as Partial<Record<string, string>>,
       byteLength: typeof rawValue.byteLength === "number" ? rawValue.byteLength : 0,
     };
     const allowed = new Set<string>(policy.allowedSlices as readonly string[]);
@@ -1051,11 +1055,7 @@ function readOnlyDeliveryOrRefusal(
       keptRefsBySlice.set(item.slice, bucket);
     }
     const payloads: Partial<Record<string, string>> = {};
-    const rawPayloads =
-      computed.readySlicePayloads !== null && typeof computed.readySlicePayloads === "object"
-        ? (computed.readySlicePayloads as Record<string, unknown>)
-        : {};
-    for (const [slice, text] of Object.entries(rawPayloads)) {
+    for (const [slice, text] of Object.entries(computed.readySlicePayloads)) {
       if (slice === "memory" || !allowed.has(slice)) continue;
       if (slice !== "track" && slice !== "git" && slice !== "architecture" && slice !== "rules") continue;
       if (typeof text !== "string") continue;
