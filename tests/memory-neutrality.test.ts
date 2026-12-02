@@ -398,6 +398,11 @@ const TEST_ALLOWED_HOST_EDGES = new Set([
   "tests/annotation-trust-lot7.test.ts -> src/annotation-trust/reduce",
   "tests/annotation-trust-lot7.test.ts -> src/annotation-trust/types",
   "tests/annotation-trust-lot7.test.ts -> src/citations",
+  // Row 69 drives the four promotion paths through the product dreaming
+  // entry and contract over the neutral verifiers; never a product import
+  // by engram-memory.
+  "tests/dreaming-promotion-and-d23-recall.test.ts -> src/dreaming/index",
+  "tests/dreaming-promotion-and-d23-recall.test.ts -> src/dreaming/promotion-contracts",
   "tests/annotation-trust-lot7.test.ts -> src/ontology-guardian/canonical",
   "tests/annotation-trust-lot7.test.ts -> src/ontology-guardian/diagram-document-shape",
   "tests/annotation-trust-lot7.test.ts -> src/ontology-guardian/diagram-migrations",
