@@ -1,0 +1,29 @@
+{
+  "payload": {
+    "schema_version": 2,
+    "provider_id": "sentropic.engram.memory",
+    "connector_id": "engram-memory",
+    "wire_profile_id": "sentropic.engram.memory-wire/v2",
+    "wire_profile_sha256": "7787f4825d264e4842664c9b16eae310341ea8927e035ff889f7fa83e874ba34",
+    "tool_schema_profile_id": "sentropic.engram.memory-tools/2020-12-v2",
+    "tool_schema_profile_sha256": "45a76751bbe327f12cd966fa610318405c3bea9b2fd2c1941ac4f04304ad7a3f",
+    "issued_at_utc": "2026-12-01T08:00:00.000Z"
+  },
+  "payloadJcsSha256": "5499277d16c44ac6a7b40080f5b274949a5dc98fc00b78ec373d9e00c6338419",
+  "engramOwnerAttestation": {
+    "signer_owner_id": "owner:engram-l4",
+    "public_key_spki_der_base64": "MCowBQYDK2VwAyEAII3SFJ+99nAovfXEd1SrPKUsAvqUtT7T0f+5qA48FNM=",
+    "public_key_spki_sha256": "ade9b4283508fb76a704c444a302ac85a53ffee5a721dfba03e91577405b92eb",
+    "alg": "Ed25519",
+    "signature_base64": "3rnBCDnLxECurAGxfYbymERRA2f/jcqjWpEtvUvkNRQB1e09EWhafCn2YK1/whmADcIQr82izmVy3i6D17E6Ag==",
+    "signed_at_utc": "2026-12-01T08:00:00.000Z"
+  },
+  "sentropicOwnerAttestation": {
+    "signer_owner_id": "owner:mcp-platform",
+    "public_key_spki_der_base64": "MCowBQYDK2VwAyEAPVQUgenEqVItrfPCVq1glGX89rztWpQsvCoIM7da5UQ=",
+    "public_key_spki_sha256": "154d3724865129eeb51f059344c323a27198039207fb32da875073bfd623de57",
+    "alg": "Ed25519",
+    "signature_base64": "mp5/6Dm/QrChYrdpGDkYadx6r7stelFKiRHyoSQjAgllBSqbe7BxmkYBCXDUNbgIbqitnol5wtjqG569cq3gBg==",
+    "signed_at_utc": "2026-12-01T08:00:00.000Z"
+  }
+}

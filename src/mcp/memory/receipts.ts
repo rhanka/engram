@@ -4,8 +4,10 @@
  * registry-entry-contract-v9.md:124-206 (contract 1.1.4).
  * Deployment values and public versions remain unverified until their owning lot.
  */
-import { createHash } from 'node:crypto';
-import { validatePublishedJsonSchemaDraft202012 } from './schemas.js';
+import { createHash, createPublicKey, verify } from 'node:crypto';
+import { isValidInstant, validatePublishedJsonSchemaDraft202012 } from './schemas.js';
+import { canonicalizeJcs } from '../../../engram-memory/dist/canonical-json.js';
+import type { MemoryHostBindingSetV1 } from './topology.js';
 
 const sha256 = { type: 'string', pattern: '^[0-9a-f]{64}$', minLength: 64, maxLength: 64 } as const;
 // Registry asset paths/receipt identifiers have no additional byte ceiling in M7.
@@ -66,8 +68,258 @@ export const MEMORY_HOST_PROFILE_BINDINGS_V1_SCHEMA = closed({
   toolSchemaProfileId: { const: 'sentropic.engram.memory-tools/2020-12-v1' }, toolSchemaProfileSha256: sha256,
   parameterProfileId: { const: 'sentropic.parameters/2020-12-bounded-v1' }, parameterSchemaVersion: { const: '1.0.0' }, parameterProfileSha256: sha256,
 });
-export function validateMemoryHostProfileBindingsV1(value: unknown): { ok: boolean } {
-  return { ok: validatePublishedJsonSchemaDraft202012(MEMORY_HOST_PROFILE_BINDINGS_V1_SCHEMA, value).ok };
+export function validateMemoryHostProfileBindingsV1(
+  value: unknown,
+): { ok: true; value: MemoryHostProfileBindingsV1 } | { ok: false } {
+  try {
+    // SJ-5c: same single-read snapshot as the `v2` validator, so a Proxy, a
+    // throwing getter or a revoked Proxy fails closed instead of throwing.
+    // The snapshot is returned so the provider compares the frozen pins
+    // against what the validator saw, never by re-reading the public input.
+    const snapshot = snapshotPublicJson(value);
+    if (!validatePublishedJsonSchemaDraft202012(MEMORY_HOST_PROFILE_BINDINGS_V1_SCHEMA, snapshot).ok) {
+      return { ok: false };
+    }
+    return { ok: true, value: snapshot as MemoryHostProfileBindingsV1 };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
+ * SJ-5c: the host binds the `v2` profile set. Same bounded parameter profile
+ * as `v1`; only the wire and tool-schema ids move to `v2`. The digests pin
+ * the exact bytes of `dist/registry/wire-profile-v2.json` and
+ * `dist/registry/tool-schema-profile-v2.json`.
+ */
+export interface MemoryHostProfileBindingsV2 {
+  wireProfileId: 'sentropic.engram.memory-wire/v2';
+  wireProfileSha256: string;
+  toolSchemaProfileId: 'sentropic.engram.memory-tools/2020-12-v2';
+  toolSchemaProfileSha256: string;
+  parameterProfileId: 'sentropic.parameters/2020-12-bounded-v1';
+  parameterSchemaVersion: '1.0.0';
+  parameterProfileSha256: string;
+}
+export const MEMORY_HOST_PROFILE_BINDINGS_V2_SCHEMA = closed({
+  wireProfileId: { const: 'sentropic.engram.memory-wire/v2' },
+  wireProfileSha256: sha256,
+  toolSchemaProfileId: { const: 'sentropic.engram.memory-tools/2020-12-v2' },
+  toolSchemaProfileSha256: sha256,
+  parameterProfileId: { const: 'sentropic.parameters/2020-12-bounded-v1' },
+  parameterSchemaVersion: { const: '1.0.0' },
+  parameterProfileSha256: sha256,
+});
+export function validateMemoryHostProfileBindingsV2(
+  value: unknown,
+): { ok: true; value: MemoryHostProfileBindingsV2 } | { ok: false } {
+  try {
+    // One enumeration up front: the generic draft validator below reads its
+    // input more than once, so it runs on the plain snapshot, never on the
+    // public input itself. The snapshot is returned so the provider compares
+    // the frozen pins against what the validator saw (no re-read TOCTOU).
+    const snapshot = snapshotPublicJson(value);
+    if (!validatePublishedJsonSchemaDraft202012(MEMORY_HOST_PROFILE_BINDINGS_V2_SCHEMA, snapshot).ok) {
+      return { ok: false };
+    }
+    return { ok: true, value: snapshot as MemoryHostProfileBindingsV2 };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** SJ-5c: the host binding set with the `v2` profile set bound. */
+export interface MemoryHostBindingSetV2 extends Omit<MemoryHostBindingSetV1, 'profileBindings'> {
+  readonly profileBindings: MemoryHostProfileBindingsV2;
+}
+
+const instant = { type: 'string', pattern: String.raw`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$` } as const;
+const base64 = { type: 'string', pattern: String.raw`^[A-Za-z0-9+/]+={0,2}$`, minLength: 1 } as const;
+
+/**
+ * SJ-5c: the co-signature receipt that admits the `v2` profile set, retargeted
+ * from the seventh-tool variant (`S6A-h`): six tools in both profiles, so the
+ * payload binds the frozen `v2` profile ids and digests instead of a seventh
+ * tool, a manifest hash or a package version. Key trust is not yet anchored:
+ * each attestation is verified against its self-asserted key, so the two
+ * attestations must carry distinct Ed25519 keys but are not pinned to the
+ * production owner keys; that pinning is the separate dossier of SJ §11 and
+ * this lot proves the mechanism with keys generated for the test.
+ */
+export interface CoSignaturePayloadV2 {
+  schema_version: 2;
+  provider_id: 'sentropic.engram.memory';
+  connector_id: 'engram-memory';
+  wire_profile_id: 'sentropic.engram.memory-wire/v2';
+  wire_profile_sha256: string;
+  tool_schema_profile_id: 'sentropic.engram.memory-tools/2020-12-v2';
+  tool_schema_profile_sha256: string;
+  issued_at_utc: string;
+}
+export interface CoSignatureOwnerAttestationV2 {
+  signer_owner_id: 'owner:engram-l4' | 'owner:mcp-platform';
+  public_key_spki_der_base64: string;
+  public_key_spki_sha256: string;
+  alg: 'Ed25519';
+  signature_base64: string;
+  signed_at_utc: string;
+}
+export interface CoSignatureReceiptV2 {
+  payload: CoSignaturePayloadV2;
+  payloadJcsSha256: string;
+  engramOwnerAttestation: CoSignatureOwnerAttestationV2 & { signer_owner_id: 'owner:engram-l4' };
+  sentropicOwnerAttestation: CoSignatureOwnerAttestationV2 & { signer_owner_id: 'owner:mcp-platform' };
+}
+
+const coSignaturePayloadV2Schema = closed({
+  schema_version: { const: 2 },
+  provider_id: { const: 'sentropic.engram.memory' },
+  connector_id: { const: 'engram-memory' },
+  wire_profile_id: { const: 'sentropic.engram.memory-wire/v2' },
+  wire_profile_sha256: sha256,
+  tool_schema_profile_id: { const: 'sentropic.engram.memory-tools/2020-12-v2' },
+  tool_schema_profile_sha256: sha256,
+  issued_at_utc: instant,
+});
+const coSignatureAttestationV2Schema = (ownerId: 'owner:engram-l4' | 'owner:mcp-platform') => closed({
+  signer_owner_id: { const: ownerId },
+  public_key_spki_der_base64: base64,
+  public_key_spki_sha256: sha256,
+  alg: { const: 'Ed25519' },
+  signature_base64: base64,
+  signed_at_utc: instant,
+});
+export const CO_SIGNATURE_RECEIPT_V2_SCHEMA = closed({
+  payload: coSignaturePayloadV2Schema,
+  payloadJcsSha256: sha256,
+  engramOwnerAttestation: coSignatureAttestationV2Schema('owner:engram-l4'),
+  sentropicOwnerAttestation: coSignatureAttestationV2Schema('owner:mcp-platform'),
+});
+
+/**
+ * SJ-5c: snapshot a public JSON input with one key read per node and
+ * descriptor reads only — no getter invocation, no prototype walk. Anything
+ * that is not plain JSON data (an accessor, a symbol key, `__proto__`, a
+ * function, a hole, a non-enumerable member, a non-plain prototype, a sparse
+ * or non-canonical array) fails closed instead of being read. Mirrors the
+ * row-32 `snapshotWireInput` gate style, which this row could not import.
+ */
+function snapshotPublicJson(value: unknown): unknown {
+  if (value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return value;
+  }
+  if (typeof value !== 'object') throw new Error('not JSON data');
+  if (Array.isArray(value)) {
+    if (Object.getPrototypeOf(value) !== Array.prototype) throw new Error('not JSON data');
+    const len = value.length;
+    // One key read per node: Reflect.ownKeys trips the single-read trap once.
+    const ownKeys = Reflect.ownKeys(value);
+    if (ownKeys.length !== len + 1) throw new Error('not JSON data');
+    // Gate-style canonical-index check before any assignment: every
+    // non-`length` key must be a canonical index below `len`. This refuses
+    // holes and huge sparse lengths without building the sparse array first.
+    for (const key of ownKeys) {
+      if (typeof key !== 'string') throw new Error('not JSON data');
+      if (key === 'length') continue;
+      if (!/^(0|[1-9][0-9]*)$/.test(key)) throw new Error('not JSON data');
+      if (Number(key) >= len) throw new Error('not JSON data');
+    }
+    const items: unknown[] = [];
+    for (let i = 0; i < len; i += 1) {
+      const desc = Object.getOwnPropertyDescriptor(value, String(i));
+      if (!desc || !desc.enumerable || !('value' in desc)) throw new Error('not JSON data');
+      items.push(snapshotPublicJson(desc.value));
+    }
+    return items;
+  }
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) throw new Error('not JSON data');
+  // One key read per node: Reflect.ownKeys trips the single-read trap once.
+  const ownKeys = Reflect.ownKeys(value);
+  const out: Record<string, unknown> = {};
+  for (const key of ownKeys) {
+    if (typeof key !== 'string') throw new Error('not JSON data');
+    // `out[key] = ...` would silently drop a scalar `__proto__` through the
+    // prototype setter and bypass the closed schemas, so refuse it outright
+    // and define every kept member so no name can smuggle through.
+    if (key === '__proto__') throw new Error('not JSON data');
+    const desc = Object.getOwnPropertyDescriptor(value, key);
+    if (!desc || !desc.enumerable || !('value' in desc)) throw new Error('not JSON data');
+    if (
+      typeof desc.value === 'function' ||
+      typeof desc.value === 'symbol' ||
+      typeof desc.value === 'undefined'
+    ) {
+      throw new Error('not JSON data');
+    }
+    Object.defineProperty(out, key, {
+      value: snapshotPublicJson(desc.value),
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+  }
+  return out;
+}
+
+/** Closed-schema check plus dual Ed25519 verification over the payload JCS bytes. */
+export function verifyCoSignatureReceiptV2(
+  value: unknown,
+): { ok: true; value: CoSignatureReceiptV2 } | { ok: false; reason: string } {
+  const refused = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
+  try {
+    // Read the public input once, up front: every later read hits the plain
+    // snapshot, so a Proxy, a throwing getter or a revoked Proxy can only
+    // fail here, never past the entry.
+    let snapshot: unknown;
+    try {
+      snapshot = snapshotPublicJson(value);
+    } catch {
+      return refused('Invalid co-signature receipt');
+    }
+    if (!validatePublishedJsonSchemaDraft202012(CO_SIGNATURE_RECEIPT_V2_SCHEMA, snapshot).ok) {
+      return refused('Invalid co-signature receipt');
+    }
+    const receipt = snapshot as CoSignatureReceiptV2;
+    // Calendar validity, not just shape: the closed schema above pins the
+    // instant pattern, `isValidInstant` pins a real calendar instant.
+    if (
+      !isValidInstant(receipt.payload.issued_at_utc) ||
+      !isValidInstant(receipt.engramOwnerAttestation.signed_at_utc) ||
+      !isValidInstant(receipt.sentropicOwnerAttestation.signed_at_utc)
+    ) {
+      return refused('Invalid co-signature receipt');
+    }
+    // One key must not sign for both owners: each attestation is verified
+    // against its self-asserted key, so identical keys would let a single
+    // holder mint both halves.
+    if (
+      receipt.engramOwnerAttestation.public_key_spki_sha256 ===
+      receipt.sentropicOwnerAttestation.public_key_spki_sha256
+    ) {
+      return refused('Invalid co-signature receipt');
+    }
+    const payloadJcs = canonicalizeJcs(receipt.payload);
+    if (createHash('sha256').update(payloadJcs, 'utf8').digest('hex') !== receipt.payloadJcsSha256) {
+      return refused('Co-signature payload digest mismatch');
+    }
+    const payloadBytes = Buffer.from(payloadJcs, 'utf8');
+    for (const attestation of [receipt.engramOwnerAttestation, receipt.sentropicOwnerAttestation]) {
+      const spki = Buffer.from(attestation.public_key_spki_der_base64, 'base64');
+      if (createHash('sha256').update(spki).digest('hex') !== attestation.public_key_spki_sha256) {
+        return refused('Co-signature key digest mismatch');
+      }
+      const key = createPublicKey({ key: spki, format: 'der', type: 'spki' });
+      // `verify` accepts any curve its null-algorithm path supports; the
+      // receipt names Ed25519, so a non-Ed25519 key (Ed448, X25519) refuses.
+      if (key.asymmetricKeyType !== 'ed25519') return refused('Invalid co-signature receipt');
+      const signature = Buffer.from(attestation.signature_base64, 'base64');
+      if (!verify(null, payloadBytes, key, signature)) return refused('Co-signature signature invalid');
+    }
+    return { ok: true, value: receipt };
+  } catch {
+    return refused('Invalid co-signature receipt');
+  }
 }
 
 /** Raw exact-byte SHA-256 is separate from the external RFC 8785 entry hash. */

@@ -91,6 +91,55 @@ function writeJson(path, value) {
   return writeTextIfChanged(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 
+/**
+ * SJ-5c: the two `v2` profile documents, derived byte-deterministically from
+ * the frozen `v1` wire profile and the platform `v2` profile ids. Same closed
+ * dialect and keyword sets as `v1`; only the profile ids move to `v2`.
+ * Exported pure so the digest pre-computation shares this exact derivation
+ * with zero drift.
+ */
+export function buildV2ProfileAssetObjects(wireProfileV1, platform) {
+  const wireProfile = {
+    ...wireProfileV1,
+    wireProfileId: platform.MEMORY_WIRE_PROFILE_ID_V2,
+    schemaProfileId: platform.MEMORY_TOOLS_PROFILE_ID_V2,
+  };
+  const toolSchemaProfile = {
+    id: platform.MEMORY_TOOLS_PROFILE_ID_V2,
+    dialect: wireProfileV1.jsonSchemaDialect,
+    assertionKeywords: [...wireProfileV1.allowedAssertionKeywords],
+    annotationKeywords: [...wireProfileV1.allowedAnnotationKeywords],
+    forbidRefAndRemoteResolution: wireProfileV1.forbidRefAndRemoteResolution,
+  };
+  return { wireProfile, toolSchemaProfile };
+}
+
+/**
+ * SJ-5c: read the frozen `v2` pins from the source of truth
+ * (`src/mcp-memory/profiles.ts`, the `MEMORY_FROZEN_PROFILE_BINDINGS_V2`
+ * literal) without executing TypeScript: Node 20 in the CI matrix has no
+ * type stripping. Strict anchored parse, fail-closed when the block or a
+ * field is absent.
+ */
+function readFrozenV2Pins() {
+  const src = readFileSync(join(ROOT, 'src', 'mcp-memory', 'profiles.ts'), 'utf8');
+  const block = src.match(/MEMORY_FROZEN_PROFILE_BINDINGS_V2[^=]*=\s*Object\.freeze\(\{([\s\S]*?)\}\);/);
+  if (!block) throw new Error('frozen v2 profile bindings block absent in src/mcp-memory/profiles.ts');
+  const field = (name) => {
+    const found = block[1].match(new RegExp(name + `\\s*:\\s*'([^']+)'`));
+    if (!found) throw new Error(`frozen v2 profile binding field missing: ${name}`);
+    return found[1];
+  };
+  return {
+    wireProfileId: field('wireProfileId'),
+    wireProfileSha256: field('wireProfileSha256'),
+    toolSchemaProfileId: field('toolSchemaProfileId'),
+    toolSchemaProfileSha256: field('toolSchemaProfileSha256'),
+    parameterProfileId: field('parameterProfileId'),
+    parameterProfileSha256: field('parameterProfileSha256'),
+  };
+}
+
 function previousReleaseBinding() {
   // Absent manifest: placeholders (the receipt is born unbound and the
   // refresh binds it post-pack). Present manifest: fail closed — a manifest
@@ -198,6 +247,29 @@ export async function generateAssets() {
   for (const [name, key] of [['wire-profile', 'wireProfileSha256'], ['tool-schema-profile', 'toolSchemaProfileSha256'], ['parameter-schema', 'parameterProfileSha256']]) {
     if (sha256(readFileSync(join(DIST_REGISTRY, name + '.json'))) !== MEMORY_FROZEN_PROFILE_BINDINGS_V1[key]) {
       throw new Error('frozen profile bytes drifted: ' + name);
+    }
+  }
+  // SJ-5c: emit the `v2` profile documents and verify them against the frozen
+  // `v2` pins of the source of truth (`src/mcp-memory/profiles.ts`). The
+  // `v2` documents stay out of the registry entry closure: the entry still
+  // closes exactly the `v1` manifest, schemas and profiles.
+  const v2Assets = buildV2ProfileAssetObjects(ENGRAM_MEMORY_WIRE_PROFILE_V1, platform);
+  writeJson(join(DIST_REGISTRY, 'wire-profile-v2.json'), v2Assets.wireProfile);
+  writeJson(join(DIST_REGISTRY, 'tool-schema-profile-v2.json'), v2Assets.toolSchemaProfile);
+  const frozenV2 = readFrozenV2Pins();
+  if (v2Assets.wireProfile.wireProfileId !== frozenV2.wireProfileId ||
+      v2Assets.toolSchemaProfile.id !== frozenV2.toolSchemaProfileId ||
+      frozenV2.parameterProfileId !== MEMORY_FROZEN_PROFILE_BINDINGS_V1.parameterProfileId) {
+    throw new Error('frozen v2 profile ids drifted from the source of truth');
+  }
+  const v2AssetsToVerify = [
+    ['wire-profile-v2', 'wireProfileSha256'],
+    ['tool-schema-profile-v2', 'toolSchemaProfileSha256'],
+    ['parameter-schema', 'parameterProfileSha256'],
+  ];
+  for (const [name, key] of v2AssetsToVerify) {
+    if (sha256(readFileSync(join(DIST_REGISTRY, name + '.json'))) !== frozenV2[key]) {
+      throw new Error('frozen v2 profile bytes drifted: ' + name);
     }
   }
   entry.mcp.manifestAsset = 'dist/registry/provider-manifest.js';
