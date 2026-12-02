@@ -229,13 +229,7 @@ function isValidIngestPort(raw: unknown): raw is EngramSessionIngestFrontPort {
 function isValidContextEngine(raw: unknown): raw is SessionContextEngineV1 {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return false;
   const recompute = readDataPropertyOnChain(raw, "recomputeDelivery");
-  const readOnly = readDataPropertyOnChain(raw, "computeReadOnlyDelivery");
-  return (
-    recompute.found &&
-    typeof recompute.value === "function" &&
-    readOnly.found &&
-    typeof readOnly.value === "function"
-  );
+  return recompute.found && typeof recompute.value === "function";
 }
 
 function admitJournalConfig(raw: unknown): Result<AdmittedJournalConfig> {
