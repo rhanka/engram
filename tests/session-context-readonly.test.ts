@@ -1,0 +1,144 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { createSessionContextEngineV1 } from "../src/session-context/engine.js";
+import {
+  createEngramSessionIngestFront, createEngramSessionJournalPort, deriveSessionFrontIdempotencyKey,
+  type RawSessionEventEnvelope, type RawSessionEventPayload, type SessionFrontCommitV1,
+  type SessionFrontStoreV1, type Sha256Digest,
+} from "../src/session-front-contracts.js";
+
+const TENANT_ID = "tenant-sj2b", WORKSPACE_ID = "workspace-sj2b";
+const WORKTREE_ID = `wt:${"a".repeat(64)}`;
+const SESSION_A = "sess_pseudo:aaaa000011112222", ACTOR_A = "actor_pseudo:1111222233334444";
+const CLONE_ID = "clone:sj2b-local", NOW = "2026-11-29T12:00:00.000Z";
+const DEADLINE = "2026-11-29T12:05:00.000Z", PAST_DEADLINE = "2026-11-29T11:59:00.000Z";
+const POLICY_DIGEST = `sha256:${"e".repeat(64)}` as Sha256Digest;
+const QUERY_ID = "query_cidnkfzgrnartlqp";
+const QUERY_DIGEST = "sha256:2655eeae7c1b101d7e856559f655eb1d3a6589638bc042517d2c9ed7a22b7e96";
+const RULE_DIGEST = "sha256:6ecb33e6bf0e3c2f58fcf5c7bec017b19929dd35bd0a94fcb4a940677dcd391a";
+const TRACK_DIGEST = "sha256:8b8196bebcee0fb9a3cb24ee0603202c10d088f2114f37dacc9e1004ed1046d5";
+const RULE_TEXT = "Ship small diffs behind the closed schema.", TRACK_TEXT = "Track aggregate agg-1.";
+const TRACK_PAYLOAD = "track:repo:ws:agg-1: Track aggregate agg-1.";
+const RULES_PAYLOAD = "rule:ship-small-diffs: Ship small diffs behind the closed schema.";
+const SLICES = ["track", "git", "architecture", "rules"] as const;
+const IDENTITY_REFUSAL = {
+  ok: false,
+  error: {
+    operation: "capture",
+    code: "UNAUTHORIZED",
+    message: "Session write requires a verified memory identity.",
+    retryable: false,
+  },
+} as const;
+
+function speechPayload(): RawSessionEventPayload {
+  const hex = createHash("sha256").update(`${SESSION_A}:1`, "utf8").digest("hex");
+  return {
+    kind: "speech_turn", speakerRole: "owner", hostId: "claude", deliveryPath: "push-hook",
+    sessionCitation: {
+      sessionId: SESSION_A, entryId: `entry-${SESSION_A}-1`, ordinal: 1,
+      contentDigest: `sha256:${hex}` as Sha256Digest,
+    },
+    boundedTurnText: "sj2b turn", triggerTurnSweep: true,
+  };
+}
+
+function makeEnvelope(
+  sourceId: string, contextRequest: RawSessionEventEnvelope["contextRequest"], deadlineAt: string = DEADLINE,
+): RawSessionEventEnvelope {
+  return {
+    schemaVersion: "engram.session-event/v1",
+    idempotencyKey: deriveSessionFrontIdempotencyKey({ sourceKind: "sj2b-event", sourceId }),
+    tenantId: TENANT_ID, workspaceId: WORKSPACE_ID, derivedWorktreeId: WORKTREE_ID, cloneId: CLONE_ID,
+    sessionPseudoId: SESSION_A, actorPseudoId: ACTOR_A, mandateRef: null,
+    purposeRef: "memory.capture.session/v1", retention: { derivative_rule: "retain" },
+    occurredAt: NOW, payload: speechPayload(), deadlineAt,
+    authorization: { credential: "no-identity-credential" },
+    ...(contextRequest === undefined ? {} : { contextRequest }),
+  };
+}
+
+function createHarness() {
+  const commits: SessionFrontCommitV1[] = [];
+  const store: SessionFrontStoreV1 = {
+    async transact(scopeArg, apply) {
+      const writes: SessionFrontCommitV1[] = [];
+      const outcome = await apply({
+        cursor: String(commits.length + 1),
+        async readReplay(kind, key) {
+          return commits.find(
+            (c) =>
+              c.kind === kind &&
+              c.idempotencyKey === key &&
+              c.scope.tenantId === scopeArg.tenantId &&
+              c.scope.workspaceId === scopeArg.workspaceId,
+          );
+        },
+        async readEvent() {
+          return undefined;
+        },
+        async write(commit) {
+          writes.push(structuredClone(commit));
+        },
+      });
+      if (outcome.ok) commits.push(...writes);
+      return outcome;
+    },
+  };
+  let sliceCalls = 0;
+  const contextEngine = createSessionContextEngineV1({
+    store, actorRef: ACTOR_A, cloneId: CLONE_ID, now: () => NOW,
+    rulesProvider: () => [
+      { ref: "rule:ship-small-diffs", text: RULE_TEXT, slice: "rules" },
+      { ref: "track:repo:ws:agg-1", text: TRACK_TEXT, slice: "track" },
+      { ref: "memory:leak", text: "must never surface", slice: "memory" },
+    ],
+  });
+  const front = createEngramSessionIngestFront({
+    store, clock: { now: () => Date.parse(NOW) },
+    authorize: async () => ({ ok: true, value: { hasMemoryIdentity: false } }),
+    getReadySlices: () => {
+      sliceCalls += 1;
+      return { readySlices: [] };
+    },
+    screenCandidate: () => ({ ok: true, value: "allow" }),
+    journalPolicy: { journalEnabled: true },
+    contextEngine,
+  });
+  const journal = createEngramSessionJournalPort({ ingest: front, contextEngine });
+  return { journal, front, contextEngine, commits, getSliceCalls: () => sliceCalls };
+}
+
+describe("tests/session-context-readonly.test.ts", () => {
+  it("t2: no policy gives the refusal alone", async () => {
+    const h = createHarness();
+    const outcome = await h.journal.noteSessionEvent(makeEnvelope("sj2b-t2", { reset: "restart" }), {});
+    expect(outcome.recorded).toEqual(IDENTITY_REFUSAL);
+    expect(outcome.readOnlyDelivery).toBeUndefined();
+    expect(Object.keys(outcome)).toEqual(["recorded"]);
+    expect(h.commits.length).toBe(0);
+    const bare = await h.journal.noteSessionEvent(makeEnvelope("sj2b-t2-bare", undefined), {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+    });
+    expect(bare.recorded).toEqual(IDENTITY_REFUSAL);
+    expect(bare.readOnlyDelivery).toBeUndefined();
+    const late = await h.journal.noteSessionEvent(
+      makeEnvelope("sj2b-t2-late", { reset: "restart" }, PAST_DEADLINE),
+      { readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] } },
+    );
+    expect(late.recorded).toEqual({
+      ok: false,
+      error: {
+        operation: "capture", code: "DEADLINE_EXCEEDED", message: "Session write arrived after deadlineAt.",
+        retryable: false,
+      },
+    });
+    expect(late.readOnlyDelivery).toBeUndefined();
+    const unpowered = createEngramSessionJournalPort({ ingest: h.front });
+    const plain = await unpowered.noteSessionEvent(makeEnvelope("sj2b-t2-plain", { reset: "restart" }), {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+    });
+    expect(plain.recorded).toEqual(IDENTITY_REFUSAL);
+    expect(plain.readOnlyDelivery).toBeUndefined();
+  });
+});
