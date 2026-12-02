@@ -319,6 +319,40 @@ describe("tests/session-context-readonly.test.ts", () => {
       "rule:r11",
     ]);
     expect(delivery?.items.every((item) => item.authoredBy === "code" && item.disclosure === "text")).toBe(true);
+    expect(outcome.readOnlyDelivery?.readySlicePayloads).toEqual({
+      rules:
+        "rule:r0: rule text 0\nrule:r1: rule text 1\nrule:r2: rule text 2\nrule:r3: rule text 3\n" +
+        "rule:r4: rule text 4\nrule:r5: rule text 5\nrule:r6: rule text 6\nrule:r7: rule text 7\n" +
+        "rule:r8: rule text 8\nrule:r9: rule text 9\nrule:r10: rule text 10\nrule:r11: rule text 11",
+    });
+    expect(delivery?.byteLength).toBe(255);
+    const direct = pressureEngine.computeReadOnlyDelivery({
+      key: {
+        tenantId: TENANT_ID, workspaceId: WORKSPACE_ID, derivedWorktreeId: WORKTREE_ID, sessionId: SESSION_A,
+      },
+      allowedSlices: ["rules"],
+      request: { reset: "restart" },
+    });
+    expect(direct.ok).toBe(true);
+    if (!direct.ok) return;
+    expect(direct.value.items.some((item) => item.slice === "memory")).toBe(false);
+    expect(Object.keys(direct.value.readySlicePayloads)).toEqual(["rules"]);
+    expect(direct.value.items.map((item) => item.ref)).toEqual([
+      "rule:r0",
+      "rule:r1",
+      "rule:r2",
+      "rule:r3",
+      "rule:r4",
+      "rule:r5",
+      "rule:r6",
+      "rule:r7",
+      "rule:r8",
+      "rule:r9",
+      "rule:r10",
+      "rule:r11",
+    ]);
+    expect(direct.value.readySlicePayloads).toEqual(outcome.readOnlyDelivery?.readySlicePayloads);
+    expect(direct.value.byteLength).toBe(255);
   });
   it("t6 M2: the track slice comes from loop trackScope, not from the provider", async () => {
     const commits: SessionFrontCommitV1[] = [];
@@ -381,6 +415,11 @@ describe("tests/session-context-readonly.test.ts", () => {
       track: "track:repo:ws:agg-1: track agg-1 (owner)",
       rules: RULES_PAYLOAD,
     });
+    expect(outcome.readOnlyDelivery?.contextDelivery.queryDigest).toBe(
+      "sha256:734486a2d5f908f0948bb50aa72408c786397ef6c5724dd7ed04fab538b14943",
+    );
+    expect(loopEngine.getQuery(QUERY_ID, 1)).toBeUndefined();
+    expect(outcome.readOnlyDelivery?.contextDelivery.byteLength).toBe(105);
   });
   it("t7 M1: only code-authored provider entries ship as text", async () => {
     const commits: SessionFrontCommitV1[] = [];
