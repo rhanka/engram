@@ -110,6 +110,55 @@ function createHarness() {
 }
 
 describe("tests/session-context-readonly.test.ts", () => {
+  it(
+    "t1: no memory identity and a verified policy passed as readOnlyPolicy give zero journal rows, " +
+      "zero memory item and the allowed slices as a diff in readOnlyDelivery, with policyDigest, " +
+      "while recorded is the unchanged Spec 1 refusal",
+    async () => {
+      const h = createHarness();
+      const full = await h.journal.noteSessionEvent(makeEnvelope("sj2b-t1-reset", { reset: "restart" }), {
+        readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+      });
+      expect(full.recorded).toEqual(IDENTITY_REFUSAL);
+      expect(h.commits.length).toBe(0);
+      expect(h.getSliceCalls()).toBe(0);
+      const delivery = full.readOnlyDelivery;
+      expect(delivery).toBeDefined();
+      expect(delivery?.policyDigest).toBe(POLICY_DIGEST);
+      expect(delivery?.allowedSlices).toEqual(["track", "git", "architecture", "rules"]);
+      expect(delivery?.readySlicePayloads).toEqual({ track: TRACK_PAYLOAD, rules: RULES_PAYLOAD });
+      expect(delivery?.contextDelivery.mode).toBe("full");
+      expect(delivery?.contextDelivery.queryDigest).toBe(QUERY_DIGEST);
+      expect(delivery?.contextDelivery.byteLength).toBe(108);
+      expect(delivery?.contextDelivery.watermark).toEqual({ queryId: QUERY_ID, queryVersion: 1, cursor: "0" });
+      expect(delivery?.contextDelivery.items).toEqual([
+        {
+          ref: "rule:ship-small-diffs", digest: RULE_DIGEST, slice: "rules", change: "added",
+          disclosure: "text", authoredBy: "code", sourceEventRecordIds: [],
+        },
+        {
+          ref: "track:repo:ws:agg-1", digest: TRACK_DIGEST, slice: "track", change: "added",
+          disclosure: "text", authoredBy: "code", sourceEventRecordIds: [],
+        },
+      ]);
+      expect(delivery?.contextDelivery.items.some((item) => item.slice === "memory")).toBe(false);
+      const held = delivery?.contextDelivery.watermark;
+      const diffed = await h.journal.noteSessionEvent(makeEnvelope("sj2b-t1-held", { held: held! }), {
+        readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+      });
+      expect(diffed.recorded).toEqual(IDENTITY_REFUSAL);
+      expect(diffed.recorded).toEqual(full.recorded);
+      expect(h.commits.length).toBe(0);
+      expect(diffed.readOnlyDelivery?.policyDigest).toBe(POLICY_DIGEST);
+      expect(diffed.readOnlyDelivery?.contextDelivery.mode).toBe("diff");
+      expect(diffed.readOnlyDelivery?.contextDelivery.items).toEqual([]);
+      expect(diffed.readOnlyDelivery?.contextDelivery.byteLength).toBe(0);
+      expect(diffed.readOnlyDelivery?.contextDelivery.queryDigest).toBe(QUERY_DIGEST);
+      expect(diffed.readOnlyDelivery?.contextDelivery.watermark).toEqual({
+        queryId: QUERY_ID, queryVersion: 1, cursor: "0",
+      });
+    },
+  );
   it("t2: no policy gives the refusal alone", async () => {
     const h = createHarness();
     const outcome = await h.journal.noteSessionEvent(makeEnvelope("sj2b-t2", { reset: "restart" }), {});
