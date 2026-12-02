@@ -362,18 +362,84 @@ function overlayPathFor(tier: HarnessTier, slug?: string, pseudo?: string, wt?: 
 }
 function parentDecisionsOf(
   parents: AdmittedInput["parentOverlays"], kind: HarnessRuleKind,
+  supersedeId?: string,
 ): readonly HarnessOverlayDecision[] {
   const out: HarnessOverlayDecision[] = [];
   const push = (d: readonly HarnessOverlayDecision[] | undefined): void => {
     if (d === undefined) return;
-    for (const e of d) if (e.ruleKind === kind) out.push(e);
+    if (!Array.isArray(d)) return;
+    for (const e of d) {
+      if (e === null || typeof e !== "object") continue;
+      if ((e as HarnessOverlayDecision).ruleKind !== kind) continue;
+      if (supersedeId !== undefined && (e as HarnessOverlayDecision).entityId === supersedeId) continue;
+      out.push(e as HarnessOverlayDecision);
+    }
   };
-  push(parents?.repoOverlay?.decisions);
-  push(parents?.workspaceOverlay?.decisions);
+  try {
+    push(parents?.repoOverlay?.decisions);
+    push(parents?.workspaceOverlay?.decisions);
+  } catch {
+    return out;
+  }
   return out;
 }
 function strListOf(d: HarnessOverlayDecision, key: string): string[] {
-  return [...(((d.constraint as StrMap)[key] ?? []) as string[])];
+  try {
+    const v = (d.constraint as StrMap)[key];
+    if (!Array.isArray(v)) return [];
+    return [...(v as string[]).filter((e) => typeof e === "string")];
+  } catch {
+    return [];
+  }
+}
+function admitParentOverlays(
+  parents: AdmittedInput["parentOverlays"], path: string,
+): ReturnType<typeof diag> | null {
+  if (parents === undefined) return null;
+  const checkOne = (
+    ov: { readonly decisions?: readonly HarnessOverlayDecision[] } | undefined,
+    at: string,
+  ): ReturnType<typeof diag> | null => {
+    if (ov === undefined) return null;
+    if (typeof ov !== "object" || ov === null || !Array.isArray(ov.decisions)) {
+      return diag(SYNTAX_CODE, at, "hold a decisions list");
+    }
+    for (let i = 0; i < ov.decisions.length; i++) {
+      const d = ov.decisions[i] as HarnessOverlayDecision;
+      if (d === null || typeof d !== "object") return diag(SYNTAX_CODE, `${at}[${i}]`, "be a decision");
+      if (typeof d.entityId !== "string" || typeof d.summary !== "string") {
+        return diag(SYNTAX_CODE, `${at}[${i}]`, "hold id and summary");
+      }
+      if (typeof d.ruleKind !== "string") return diag(SYNTAX_CODE, `${at}[${i}]`, "hold a rule kind");
+      if (d.constraint === null || typeof d.constraint !== "object" || Array.isArray(d.constraint)) {
+        return diag(SYNTAX_CODE, `${at}.constraint`, "be an object");
+      }
+      try {
+        checkConstraint(
+          d.ruleKind as HarnessRuleKind,
+          d.constraint as Readonly<Record<string, unknown>>,
+          `${at}[${i}].constraint`,
+        );
+      } catch (thrown) {
+        const site = (thrown as unknown as ThrownSites).sites?.[0];
+        if (site !== undefined) return diag(site.code as OverlayCode, site.path, site.expected);
+        return diag(SYNTAX_CODE, `${at}[${i}].constraint`, "be valid");
+      }
+      const ceil = d.constraint as unknown as {
+        minRank?: unknown; stageCeiling?: unknown; allowQuickTask?: unknown;
+      };
+      if (d.ruleKind === "lower-ai-autonomy-ceiling" && ceil["allowQuickTask"] === true) {
+        return diag(
+          "MM_OVERLAY_RELAXATION_FORBIDDEN" as OverlayCode,
+          `${at}[${i}].constraint.allowQuickTask`,
+          "hold parent w/o quickTask",
+        );
+      }
+    }
+    return null;
+  };
+  return checkOne(parents.repoOverlay, `${path}.repoOverlay`) ??
+    checkOne(parents.workspaceOverlay, `${path}.workspaceOverlay`);
 }
 function checkTightening(
   kind: HarnessRuleKind, childC: Readonly<Record<string, unknown>>,
@@ -382,44 +448,72 @@ function checkTightening(
   if (kind === "forbid-paths") {
     const p: string[] = [...MASTER_FORBIDDEN_PATHS];
     for (const d of parents) for (const e of strListOf(d, "forbiddenPaths")) p.push(e);
-    return evaluateForbiddenPaths(p, (childC as StrMap)["forbiddenPaths"] as string[], path);
+    const child = canonStrList((childC as StrMap)["forbiddenPaths"] as string[]);
+    return evaluateForbiddenPaths(p, child, path);
   }
   if (kind === "narrow-dev-scope") {
-    const last = parents.length === 0 ? null : (parents[parents.length - 1] as HarnessOverlayDecision);
-    const p = last === null ? [...MASTER_ALLOWED_GLOBS] : strListOf(last, "allowedDevScopeGlobs");
-    return evaluateAllowedDevScope(p, (childC as StrMap)["allowedDevScopeGlobs"] as string[], path);
+    const child = canonStrList((childC as StrMap)["allowedDevScopeGlobs"] as string[]);
+    if (parents.length === 0) {
+      return evaluateAllowedDevScope([...MASTER_ALLOWED_GLOBS], child, path);
+    }
+    for (const d of parents) {
+      const p = strListOf(d, "allowedDevScopeGlobs");
+      const hit = evaluateAllowedDevScope(p, child, path);
+      if (hit !== null) return hit;
+    }
+    return null;
   }
   if (kind === "require-verification-categories") {
     const p: string[] = [...MASTER_CATEGORIES];
     for (const d of parents) for (const e of strListOf(d, "requiredVerificationCategories")) p.push(e);
-    const child = (childC as StrMap)["requiredVerificationCategories"] as string[];
+    const child = canonStrList((childC as StrMap)["requiredVerificationCategories"] as string[]);
     return evaluateVerificationCategories(p, child, path);
   }
   if (kind === "lower-ai-autonomy-ceiling") {
     type Ceil = { minRank: number; stageCeiling: string; allowQuickTask: boolean };
     const r = childC as unknown as Ceil;
-    const prevRaw = parents.length === 0 ? null : (parents[parents.length - 1] as HarnessOverlayDecision);
-    const prev = prevRaw === null ? null : (prevRaw.constraint as unknown as Ceil);
-    const base: Ceil = { minRank: MASTER_MIN_RANK, stageCeiling: MASTER_STAGE_CEILING, allowQuickTask: false };
-    const p = prev ?? base;
-    const parentCeil = { minRank: p.minRank, stageCeiling: p.stageCeiling, allowQuickTask: false };
+    let maxRank: number = MASTER_MIN_RANK;
+    let minCeilIdx = (HARNESS_STAGE_CEILINGS as readonly string[]).indexOf(MASTER_STAGE_CEILING);
+    for (const d of parents) {
+      const c = d.constraint as unknown as Ceil;
+      if (typeof c.minRank === "number" && c.minRank > maxRank) maxRank = c.minRank;
+      const idx = (HARNESS_STAGE_CEILINGS as readonly string[]).indexOf(c.stageCeiling);
+      if (idx >= 0 && idx < minCeilIdx) minCeilIdx = idx;
+      if (c.allowQuickTask === true) {
+        return diag(
+          "MM_OVERLAY_RELAXATION_FORBIDDEN" as OverlayCode,
+          `${path}.allowQuickTask`,
+          "hold parent w/o quickTask",
+        );
+      }
+    }
+    const parentCeil = {
+      minRank: maxRank,
+      stageCeiling: (HARNESS_STAGE_CEILINGS as readonly string[])[minCeilIdx] as string,
+      allowQuickTask: false,
+    };
     return evaluateAiAutonomyCeiling(parentCeil, r, path);
   }
   if (kind === "require-command-wrapper") {
     const p: string[] = [...MASTER_WRAPPERS];
     for (const d of parents) for (const e of strListOf(d, "commandWrappers")) p.push(e);
-    const child = (childC as StrMap)["commandWrappers"] as string[];
+    const child = canonStrList((childC as StrMap)["commandWrappers"] as string[]);
     return evaluateCommandWrappers(p, child, path);
   }
   if (kind === "d18-non-memory-slice-policy") {
-    const last = parents.length === 0 ? null : (parents[parents.length - 1] as HarnessOverlayDecision);
-    const p = last === null ? [...MASTER_SLICES] : strListOf(last, "allowedSlices");
-    const child = (childC as StrMap)["allowedSlices"] as string[];
-    return evaluateD18Slices(p, child, path);
+    const child = canonStrList((childC as StrMap)["allowedSlices"] as string[]);
+    if (parents.length === 0) return evaluateD18Slices([...MASTER_SLICES], child, path);
+    for (const d of parents) {
+      const hit = evaluateD18Slices(strListOf(d, "allowedSlices"), child, path);
+      if (hit !== null) return hit;
+    }
+    return null;
   }
-  const prevRaw = parents.length === 0 ? null : (parents[parents.length - 1] as HarnessOverlayDecision);
-  const prevD10 = prevRaw === null ? null : (prevRaw.constraint as unknown as BoolMap);
-  const repoAllow = prevD10 === null ? MASTER_D10_ALLOW : Boolean(prevD10["allowRemoteContextLogsWhenMandated"]);
+  let repoAllow = MASTER_D10_ALLOW;
+  for (const d of parents) {
+    const v = (d.constraint as unknown as BoolMap)["allowRemoteContextLogsWhenMandated"];
+    if (v === false) repoAllow = false;
+  }
   const childAllow = Boolean((childC as BoolMap)["allowRemoteContextLogsWhenMandated"]);
   return evaluateD10Policy(repoAllow, childAllow, path);
 }
@@ -438,11 +532,13 @@ function buildOverlayJson(
   const prior: HarnessOverlayDecision[] = [];
   const pushPrior = (d: readonly HarnessOverlayDecision[] | void): void => {
     if (d === undefined) return;
+    if (!Array.isArray(d)) return;
     for (const e of d) {
+      if (e === null || typeof e !== "object") continue;
       if (input.overlayDelta.supersedesDecisionNodeId !== undefined) {
-        if (e.entityId === input.overlayDelta.supersedesDecisionNodeId) continue;
+        if ((e as HarnessOverlayDecision).entityId === input.overlayDelta.supersedesDecisionNodeId) continue;
       }
-      prior.push(e);
+      prior.push(e as HarnessOverlayDecision);
     }
   };
   pushPrior(input.parentOverlays?.repoOverlay?.decisions);
