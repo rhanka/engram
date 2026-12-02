@@ -280,3 +280,57 @@ export function verifyPromotionOverwriteGuardV1(input: unknown)
     ) as AdmittedOverwriteClearanceV1;
   });
 }
+
+export interface PromotionEligibilityV1 {
+  readonly template_id: string;
+  readonly proposal_kind: string;
+  readonly eligible: true;
+}
+export type AdmittedEligibilityV1 = PromotionAdmitted<"promotion_eligibility", PromotionEligibilityV1>;
+
+const ELIGIBILITY_KEYS = new Set(["track_template_ref", "proposal_kind"]);
+const ELIGIBILITY_REQUIRED = [...ELIGIBILITY_KEYS];
+
+const TEMPLATE_REF_KEYS = new Set(["template_id", "template_version", "promotion_eligible_kinds"]);
+const TEMPLATE_REF_REQUIRED = [...TEMPLATE_REF_KEYS];
+
+/**
+ * Reads bounded/promotion eligibility dynamically from the cited `Track`
+ * template (`S3 §3.2`): engram holds no list of `Track` types.
+ */
+export function verifyPromotionEligibilityV1(input: unknown)
+  : DreamingResultV1<AdmittedEligibilityV1> {
+  return enterDreaming("eligibility", () => {
+    const rec = readRootRecordOnce(input, "eligibility");
+    assertClosedKeys(rec, "eligibility", ELIGIBILITY_KEYS, ELIGIBILITY_REQUIRED);
+    const rawRef = rec.track_template_ref!;
+    if (!isPlainDreamingRecord(rawRef as PlainDreamingValue)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "eligibility.track_template_ref",
+        "eligibility.track_template_ref must be a plain object");
+    }
+    const ref = rawRef as PlainDreamingRecord;
+    assertClosedKeys(ref, "eligibility.track_template_ref", TEMPLATE_REF_KEYS, TEMPLATE_REF_REQUIRED);
+    const templateId = parseNonBlankId(ref.template_id!,
+      "eligibility.track_template_ref.template_id");
+    parseNonBlankId(ref.template_version!, "eligibility.track_template_ref.template_version");
+    const rawKinds = ref.promotion_eligible_kinds!;
+    if (!Array.isArray(rawKinds)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA",
+        "eligibility.track_template_ref.promotion_eligible_kinds",
+        "eligibility.track_template_ref.promotion_eligible_kinds must be a kind list");
+    }
+    const kinds: string[] = [];
+    for (let i = 0; i < rawKinds.length; i += 1) {
+      kinds.push(parseNonBlankId(rawKinds[i]!,
+        `eligibility.track_template_ref.promotion_eligible_kinds[${i}]`));
+    }
+    const kind = parseNonBlankId(rec.proposal_kind!, "eligibility.proposal_kind");
+    if (!kinds.includes(kind)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "proposal_kind",
+        "proposal kind is not eligible under the cited Track template",
+        "proposal_kind_ineligible");
+    }
+    return Object.freeze({ template_id: templateId, proposal_kind: kind,
+      eligible: true as const }) as AdmittedEligibilityV1;
+  });
+}
