@@ -442,6 +442,8 @@ describe("tests/session-context-readonly.test.ts", () => {
     expect(items.map((item) => item.ref)).toEqual(["rule:ship-small-diffs"]);
     expect(items.every((item) => item.authoredBy === "code" && item.slice !== "memory")).toBe(true);
     expect(items.every((item) => item.disclosure === "text")).toBe(true);
+    expect(outcome.readOnlyDelivery?.readySlicePayloads).toEqual({ rules: RULES_PAYLOAD });
+    expect(outcome.readOnlyDelivery?.contextDelivery.byteLength).toBe(65);
   });
   it("t8 B2: a throwing provider fails closed to the refusal alone", async () => {
     const commits: SessionFrontCommitV1[] = [];
@@ -765,5 +767,41 @@ describe("tests/session-context-readonly.test.ts", () => {
       expect(Object.keys(outcome), label).toEqual(["recorded"]);
       expect(h.commits.length, label).toBe(0);
     }
+  });
+  it("t15 N-R2-1: payloads rebuild from kept items and drop the secret line", async () => {
+    const h = createHarness();
+    const full = h.contextEngine.computeReadOnlyDelivery({
+      key: {
+        tenantId: TENANT_ID, workspaceId: WORKSPACE_ID, derivedWorktreeId: WORKTREE_ID, sessionId: SESSION_A,
+      },
+      allowedSlices: [...SLICES],
+      request: { reset: "restart" },
+    });
+    expect(full.ok).toBe(true);
+    if (!full.ok) return;
+    const poisoned = {
+      ok: true as const,
+      value: {
+        ...full.value,
+        readySlicePayloads: {
+          ...full.value.readySlicePayloads,
+          rules: `${RULES_PAYLOAD}\nrule:secret: SECRET-MAIN`,
+        },
+      },
+    };
+    const double = {
+      ...h.contextEngine,
+      computeReadOnlyDelivery: () => poisoned as never,
+    } as typeof h.contextEngine;
+    const journal = createEngramSessionJournalPort({ ingest: h.front, contextEngine: double });
+    const outcome = await journal.noteSessionEvent(makeEnvelope("sj2b-t15-poison", { reset: "restart" }), {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+    });
+    expect(outcome.recorded).toEqual(IDENTITY_REFUSAL);
+    const payloads = outcome.readOnlyDelivery?.readySlicePayloads ?? {};
+    expect(payloads.rules).toBe(RULES_PAYLOAD);
+    expect(JSON.stringify(payloads)).not.toContain("SECRET-MAIN");
+    expect(outcome.readOnlyDelivery?.contextDelivery.byteLength).toBe(108);
+    expect(h.commits.length).toBe(0);
   });
 });

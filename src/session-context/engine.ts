@@ -484,17 +484,32 @@ export function createSessionContextEngineV1(options: {
   };
   const filterReadOnlyOutput = (
     items: readonly SessionContextItemRefV1[],
-    payloads: Partial<Record<string, string>>,
+    rawTextByRef: ReadonlyMap<string, string>,
     allowed: ReadonlySet<string>,
   ): FilteredReadOnly => {
     const kept = items.filter(
       (item) => item.slice !== "memory" && allowed.has(item.slice) && (item.authoredBy ?? "code") === "code",
     );
+    const linesBySlice = new Map<SessionReadOnlySliceV1, string[]>();
+    for (const item of kept) {
+      if (item.slice !== "track" && item.slice !== "git" && item.slice !== "architecture") {
+        if (item.slice !== "rules") continue;
+      }
+      const raw = rawTextByRef.get(item.ref);
+      if (raw === undefined) continue;
+      const line =
+        item.change === "withdrawn"
+          ? `${item.ref}: [withdrawn] (${item.digest})`
+          : item.disclosure === "reference"
+            ? `${item.ref}: [reference] (${item.digest})`
+            : `${item.ref}: ${raw}`;
+      const bucket = linesBySlice.get(item.slice as SessionReadOnlySliceV1) ?? [];
+      bucket.push(line);
+      linesBySlice.set(item.slice as SessionReadOnlySliceV1, bucket);
+    }
     const keptPayloads: Partial<Record<SessionReadOnlySliceV1, string>> = {};
-    for (const [slice, text] of Object.entries(payloads)) {
-      if (slice === "memory" || !allowed.has(slice)) continue;
-      if (slice !== "track" && slice !== "git" && slice !== "architecture" && slice !== "rules") continue;
-      keptPayloads[slice as SessionReadOnlySliceV1] = text as string;
+    for (const [slice, lines] of linesBySlice) {
+      if (lines.length > 0) keptPayloads[slice] = lines.join("\n");
     }
     const byteLength = Object.values(keptPayloads).reduce(
       (sum, text) => sum + Buffer.byteLength(text as string, "utf8"),
@@ -1406,7 +1421,7 @@ export function createSessionContextEngineV1(options: {
         });
         const filteredEvaluated = filterReadOnlyOutput(
           evaluated.items,
-          evaluated.readySlicePayloads as Partial<Record<string, string>>,
+          evaluated.rawTextByRef,
           allowed,
         );
         const filteredView = {
@@ -1458,7 +1473,7 @@ export function createSessionContextEngineV1(options: {
         });
         const filteredDiff = filterReadOnlyOutput(
           diff.items,
-          diff.readySlicePayloads as Partial<Record<string, string>>,
+          diff.rawTextByRef,
           allowed,
         );
         const nextRefs = new Set(heldRefs);
