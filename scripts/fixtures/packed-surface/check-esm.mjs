@@ -325,6 +325,56 @@ if (JSON.stringify(actualH2aLineageExports) !== JSON.stringify(EXPECTED_H2A_LINE
 if ("__resetHarnessTestLedgers" in h2aLineageNamespace) {
   throw new Error("Test ledger reset leaked onto the packed h2a-lineage surface");
 }
+if (H2A_LINEAGE_ID !== "h2a") {
+  throw new Error("h2a-lineage lineage id differs from contract");
+}
+if (JSON.stringify(H2A_CANONICAL_TEMPLATE_IDS) !== JSON.stringify([
+  "sentropic.h2a-roles-and-activities",
+  "sentropic.h2a-harness-and-skills",
+])) {
+  throw new Error("h2a-lineage canonical template pair differs from contract");
+}
+if (JSON.stringify(H2A_MANDATE_SIGNER_ROLES) !== JSON.stringify(["PRINCIPAL", "EXECUTIF"])) {
+  throw new Error("h2a-lineage mandate signer pair differs from contract");
+}
+if (
+  canSignArtifactKind("PRINCIPAL", "MANDATE") !== true ||
+  canSignArtifactKind("CONTROL", "MANDATE") !== false
+) {
+  throw new Error("h2a-lineage mandate signing rule differs from contract");
+}
+if (D18_POLICY_ENVELOPE_PATH !== ".h2a/policies/d18-readonly-slices.v1.json") {
+  throw new Error("h2a-lineage D18 policy path differs from contract");
+}
+const h2aClock = readClockMs({ now: () => "2026-05-01T10:00:00.000Z" });
+if (h2aClock.iso !== "2026-05-01T10:00:00.000Z" || h2aClock.ms !== 1777629600000) {
+  throw new Error("h2a-lineage clock read differs from contract");
+}
+if (isAmbiguousTopTwo(4500, 4499) !== true || isAmbiguousTopTwo(6000, 4500) !== false) {
+  throw new Error("h2a-lineage Stage-2 gate differs from contract");
+}
+
+const h2aLineageDecl = readDeclarationClosure("dist/h2a-lineage.d.ts");
+for (const name of [
+  "H2A_LINEAGE_ID",
+  "H2aTemplateEnvelopeRef",
+  "ProposalId",
+  "DecisionNodeId",
+  "HarnessOverlayDecision",
+  "ProactiveRoleProposalV1",
+  "recordHarnessDecisionAndSerializeOverlay",
+  "analyzeProactiveRole",
+  "upsertRoleOntologyGraph",
+]) {
+  if (!h2aLineageDecl.includes(name)) {
+    throw new Error(`Installed h2a-lineage declarations miss ${name}`);
+  }
+}
+if (h2aLineageDecl.includes("__resetHarnessTestLedgers")) {
+  throw new Error("Installed h2a-lineage declarations leaked the test ledger reset");
+}
+
+console.log("ESM h2a-lineage runtime exports and declarations verified");
 
 const extraction = await import("@sentropic/engram/extraction-batch");
 const { deepStrictEqual } = await import("node:assert");
