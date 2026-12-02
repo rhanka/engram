@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import {
   admitProactiveEvent,
   analyzeProactiveRole,
-  brandsAreRequired,
   canSignArtifactKind,
   decideStageTwo,
   evaluateActorCapabilities,
@@ -23,11 +23,8 @@ import {
   H2A_LINEAGE_ID,
   H2A_MANDATE_SIGNER_ROLES,
   PROACTIVE_ROLE_DIAGNOSTIC_CODES,
-  type DecisionNodeId,
-  type EngramTxId,
-  type H2ARole,
-  type ProposalId,
 } from "../src/h2a-lineage/index.js";
+import * as barrel from "../src/h2a-lineage/index.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -94,7 +91,6 @@ const EXPECTED_RUNTIME_EXPORTS: readonly string[] = Object.freeze([
   "admitProactiveContext",
   "admitProactiveEvent",
   "analyzeProactiveRole",
-  "brandsAreRequired",
   "canSignArtifactKind",
   "containsTrackReference",
   "decideStageTwo",
@@ -123,6 +119,97 @@ const EXPECTED_RUNTIME_EXPORTS: readonly string[] = Object.freeze([
   "verifyArchiV1Unchanged",
 ]);
 
+// Closed type surface of `@sentropic/engram/h2a-lineage`, sorted.
+const EXPECTED_TYPE_EXPORTS: readonly string[] = Object.freeze([
+  "AdmittedActivity",
+  "AdmittedClock",
+  "AdmittedContext",
+  "AdmittedEvent",
+  "AdmittedRuleScope",
+  "AdmittedTemplateRef",
+  "AdmittedTieBreak",
+  "AnalyzeProactiveRoleResult",
+  "AnalyzeProactiveRoleValue",
+  "AutonomyCeiling",
+  "D18OverlayProjection",
+  "DecisionNodeId",
+  "EngramTxId",
+  "EvaluateActorCapabilitiesResult",
+  "H2AArtifactKind",
+  "H2AAuthorityKey",
+  "H2AMandateSignerRole",
+  "H2AMandateTrustRootPort",
+  "H2ARole",
+  "H2AWireMandateEnvelope",
+  "H2aActorCapabilityInput",
+  "H2aCanonicalTemplateId",
+  "H2aCompositionPinInput",
+  "H2aEngramHarnessLinkSidecarV1",
+  "H2aGuardDiagnostic",
+  "H2aGuardDiagnosticCode",
+  "H2aOverlayLinkEntry",
+  "H2aParentActorInput",
+  "H2aRoleTieBreakPortV1",
+  "H2aSeedGraphEdge",
+  "H2aSeedGraphNode",
+  "H2aSkillPackageOwner",
+  "H2aSubagentBindingInput",
+  "H2aTemplateEnvelopeRef",
+  "HarnessAllowedSlice",
+  "HarnessOverlayDecision",
+  "HarnessOverlayOptions",
+  "HarnessRuleKind",
+  "HarnessTier",
+  "LineageRegistryClock",
+  "LineageRegistryProvenance",
+  "LineageRegistryStore",
+  "MetamodelDiagnostic",
+  "MetamodelPrivacyContext",
+  "OntologyTemplateEnvelopeRef",
+  "OverlayCode",
+  "OverlayDiagnostic",
+  "OverlayDiagnosticCode",
+  "ParseSubagentAddressResult",
+  "ProactiveRoleDiagnosticCode",
+  "ProactiveRoleProposalV1",
+  "ProactiveRoleReceiptV1",
+  "ProactiveRoleRefusal",
+  "ProactiveRoleScores",
+  "ProactiveTieBreakCandidateV1",
+  "ProactiveTieBreakRefusalCode",
+  "ProactiveTieBreakRequestV1",
+  "ProactiveTieBreakVerdictV1",
+  "ProposalId",
+  "ProposedRuleScopeV1",
+  "RecordHarnessDecisionInput",
+  "RecordHarnessDecisionResult",
+  "ResolveSubagentRoleResult",
+  "ResolvedProactiveRole",
+  "SerializedH2aHarnessOverlayV1",
+  "Sha256Digest",
+  "SignedH2AMandateWireEnvelope",
+  "StageTwoOutcome",
+  "UpsertH2aOntologyGraphInput",
+  "UpsertH2aOntologyGraphOptions",
+  "UpsertH2aOntologyGraphResult",
+  "VerifyArchiV1Result",
+]);
+
+function extractExportedTypeNames(source: string): string[] {
+  const names: string[] = [];
+  for (const match of source.matchAll(/export\s+type\s*\{([\s\S]*?)\}/g)) {
+    for (const part of (match[1] ?? "").split(",")) {
+      const trimmed = part.trim();
+      if (trimmed.length === 0) continue;
+      const tokens = trimmed.match(/\w+/g) ?? [];
+      const last = tokens[tokens.length - 1] ?? "";
+      if (last.length > 0) names.push(last);
+    }
+  }
+  return [...new Set(names)].sort();
+}
+
+describe("the packed tarball exports ./h2a-lineage with its types, and the L0 closure imports nothing from src/h2a-lineage", () => {
 describe("the packed tarball exports ./h2a-lineage with its types", () => {
   it("declares the ./h2a-lineage subpath with types and ESM import", () => {
     const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
@@ -148,21 +235,92 @@ describe("the packed tarball exports ./h2a-lineage with its types", () => {
     expect(Object.keys(barrel).sort()).toEqual(EXPECTED_RUNTIME_EXPORTS);
   });
 
-  it("keeps proposal, decision and ledger brands nominal through the barrel", () => {
-    brandsAreRequired();
-    const takeRole = (role: H2ARole): H2ARole => role;
-    expect(takeRole("PRINCIPAL")).toBe("PRINCIPAL");
-    // @ts-expect-error - a plain string is not a branded ProposalId
-    const badProposal: ProposalId = "prp_cccccccccccccccccccccccccccccccc";
-    void badProposal;
-    // @ts-expect-error - a plain string is not a branded DecisionNodeId
-    const badDecision: DecisionNodeId = "decision-1";
-    void badDecision;
-    // @ts-expect-error - a plain string is not a branded EngramTxId
-    const badTx: EngramTxId = "tx-1";
-    void badTx;
-    // @ts-expect-error - an unknown string is not a closed H2ARole
-    takeRole("BOSS");
+  it("exposes the closed h2a-lineage type surface through the barrel", () => {
+    const source = readFileSync(join(root, "src/h2a-lineage/index.ts"), "utf8");
+    // Kills mutant: a type export dropped (ProposalId, HarnessOverlayDecision) or added.
+    expect(extractExportedTypeNames(source)).toEqual([...EXPECTED_TYPE_EXPORTS]);
+  });
+
+  it("compiles a consumer importing every barrel type", () => {
+    const targetPath = join(root, "src/h2a-lineage/index.ts");
+    const tsconfigPath = join(root, "tsconfig.json");
+    const cfg = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
+    const parsed = ts.parseJsonConfigFileContent(cfg.config, ts.sys, dirname(tsconfigPath));
+    const consumerPath = join(root, "src/h2a-lineage/__type-consumer-check.ts");
+    const imports = [...EXPECTED_TYPE_EXPORTS].join(",\n  ");
+    const consumerText = `import type {\n  ${imports},\n} from "./index.js";\ntype Consumed = [\n  ${[...EXPECTED_TYPE_EXPORTS].map((name) => `${name}`).join(",\n  ")},\n];\nexport type { Consumed };\n`;
+    const compileWith = (overrideText?: string) => {
+      const options: ts.CompilerOptions = { ...parsed.options, types: ["node"], noEmit: true };
+      const host = ts.createCompilerHost(options);
+      const orig = host.getSourceFile.bind(host);
+      host.getSourceFile = (fileName, lang, onErr, create) => {
+        if (fileName === consumerPath && overrideText !== undefined) {
+          return ts.createSourceFile(fileName, overrideText, lang, true);
+        }
+        return orig(fileName, lang, onErr, create);
+      };
+      const program = ts.createProgram([consumerPath, targetPath], options, host);
+      return ts
+        .getPreEmitDiagnostics(program, program.getSourceFile(consumerPath))
+        .filter((d) => d.file?.fileName === consumerPath);
+    };
+    // All 72 types resolve through the barrel.
+    expect(compileWith(consumerText)).toEqual([]);
+    // Negative control: a missing name fails, so the harness detects a dropped export.
+    const missing = compileWith(
+      `import type { __MissingH2aType__ } from "./index.js";\nexport type X = __MissingH2aType__;\n`,
+    );
+    expect(missing.length).toBeGreaterThan(0);
+    // Negative control: an extra name in the expected list would fail the inventory above.
+    expect([...EXPECTED_TYPE_EXPORTS]).toHaveLength(72);
+  });
+
+  it("keeps the packed surface free of the test-only ledger reset and the moved proof helper", () => {
+    // Kills mutant: __resetHarnessTestLedgers or brandsAreRequired re-exported.
+    expect("brandsAreRequired" in barrel).toBe(false);
+    expect("__resetHarnessTestLedgers" in barrel).toBe(false);
+    expect(Object.keys(barrel as Record<string, unknown>).sort()).toEqual([
+      ...EXPECTED_RUNTIME_EXPORTS,
+    ]);
+  });
+
+  it("proves barrel brands at compile time through the src proof", () => {
+    const targetPath = join(root, "src/h2a-lineage/index.ts");
+    const tsconfigPath = join(root, "tsconfig.json");
+    const source = readFileSync(targetPath, "utf8");
+    const proofStart = source.indexOf("function __h2aLineageBrandProof(");
+    expect(proofStart).toBeGreaterThan(0);
+    const lines = source.split("\n");
+    const expectedErrorLines: number[] = [];
+    for (let i = 0; i < lines.length; i += 1) {
+      if (lines[i]!.includes("// @ts-expect-error")) expectedErrorLines.push(i + 2);
+    }
+    expect(expectedErrorLines).toHaveLength(4);
+    const cfg = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
+    const parsed = ts.parseJsonConfigFileContent(cfg.config, ts.sys, dirname(tsconfigPath));
+    const compile = (overrideText?: string) => {
+      const options: ts.CompilerOptions = { ...parsed.options, types: ["node"], noEmit: true };
+      const host = ts.createCompilerHost(options);
+      if (overrideText !== undefined) {
+        const orig = host.getSourceFile.bind(host);
+        host.getSourceFile = (fileName, lang, onErr, create) =>
+          fileName === targetPath
+            ? ts.createSourceFile(fileName, overrideText, lang, true)
+            : orig(fileName, lang, onErr, create);
+      }
+      const prog = ts.createProgram([targetPath], options, host);
+      return ts
+        .getPreEmitDiagnostics(prog, prog.getSourceFile(targetPath))
+        .filter((d) => d.file?.fileName === targetPath);
+    };
+    expect(compile()).toEqual([]);
+    const stripped = source.replace(/^\s*\/\/ @ts-expect-error.*$/gm, "  // stripped");
+    const strippedDiags = compile(stripped);
+    const actualErrorLines = strippedDiags
+      .map((d) => (d.file && d.start !== undefined ? d.file.getLineAndCharacterOfPosition(d.start).line + 1 : -1))
+      .sort((x, y) => x - y);
+    expect(actualErrorLines).toEqual(expectedErrorLines);
+    expect(strippedDiags.every((d) => d.code === 2322 || d.code === 2345)).toBe(true);
   });
 
   it("answers the closed registration vocabulary with literal values", () => {
@@ -213,7 +371,30 @@ describe("the packed tarball exports ./h2a-lineage with its types", () => {
     }
   });
 
-  it("keeps every 4-E1 to 4-E3 entry reachable through the one subpath", () => {
+  it("tables the revoked-Proxy probe over every unknown-taking barrel entry", async () => {
+    const { default: deepAnalyzer } = await import("../src/h2a-lineage/proactive-role-analyzer.js");
+    const { default: deepSerializer } = await import(
+      "../src/h2a-lineage/harness-overlay-serializer.js"
+    ).catch(() => ({ default: undefined }) as { default?: unknown });
+    void deepAnalyzer;
+    void deepSerializer;
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    // admitProactiveEvent refuses the revoked proxy without throwing.
+    expect(() => admitProactiveEvent(proxy)).not.toThrow();
+    expect(admitProactiveEvent(proxy).ok).toBe(false);
+    // analyzeProactiveRole threads the same entry and refuses without throwing.
+    const analyzed = (await import("../src/h2a-lineage/proactive-role-analyzer.js")).analyzeProactiveRole(
+      proxy,
+      proxy,
+    );
+    expect(analyzed.ok).toBe(false);
+    // recordHarnessDecisionAndSerializeOverlay refuses unknown input without throwing.
+    expect(() => recordHarnessDecisionAndSerializeOverlay(proxy, {})).not.toThrow();
+    expect(recordHarnessDecisionAndSerializeOverlay(proxy, {}).status).toBe("refused");
+  });
+
+  it("keeps every 4-E1 to 4-E3 entry reachable through the one subpath", async () => {
     for (const entry of [
       parseSubagentAddress,
       resolveSubagentRoleInheritance,
@@ -227,11 +408,51 @@ describe("the packed tarball exports ./h2a-lineage with its types", () => {
     ]) {
       expect(typeof entry).toBe("function");
     }
+    // Barrel entries are pure re-exports: identity against the deep modules.
+    const deepContracts = await import("../src/h2a-lineage/contracts.js");
+    const deepAnalyzer = await import("../src/h2a-lineage/proactive-role-analyzer.js");
+    const deepSerializer = await import("../src/h2a-lineage/harness-overlay-serializer.js");
+    const deepOntology = await import("../src/h2a-lineage/upsert-role-ontology.js");
+    expect(barrel.canSignArtifactKind).toBe(deepContracts.canSignArtifactKind);
+    expect(barrel.admitProactiveEvent).toBe(deepAnalyzer.admitProactiveEvent);
+    expect(barrel.analyzeProactiveRole).toBe(deepAnalyzer.analyzeProactiveRole);
+    expect(barrel.recordHarnessDecisionAndSerializeOverlay).toBe(
+      deepSerializer.recordHarnessDecisionAndSerializeOverlay,
+    );
+    expect(barrel.upsertRoleOntologyGraph).toBe(deepOntology.upsertRoleOntologyGraph);
   });
 });
 
 describe("the L0 closure imports nothing from src/h2a-lineage", () => {
-  const SPECIFIER_RE = /(?:from\s*["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\))/g;
+  function extractSpecifiers(content: string): string[] {
+    const source = ts.createSourceFile("scan.ts", content, ts.ScriptTarget.ESNext, true, ts.ScriptKind.TS);
+    const specifiers: string[] = [];
+    const push = (expr: ts.Expression | undefined): void => {
+      if (expr !== undefined && ts.isStringLiteralLike(expr)) specifiers.push(expr.text);
+    };
+    const visit = (node: ts.Node): void => {
+      if (ts.isImportDeclaration(node)) {
+        if (ts.isStringLiteralLike(node.moduleSpecifier)) specifiers.push(node.moduleSpecifier.text);
+      } else if (ts.isExportDeclaration(node)) {
+        if (node.moduleSpecifier !== undefined && ts.isStringLiteralLike(node.moduleSpecifier)) {
+          specifiers.push(node.moduleSpecifier.text);
+        }
+      } else if (ts.isCallExpression(node)) {
+        if (node.expression.kind === ts.SyntaxKind.ImportKeyword) push(node.arguments[0]);
+        else if (ts.isIdentifier(node.expression) && node.expression.text === "require") {
+          push(node.arguments[0]);
+        }
+      } else if (ts.isImportTypeNode(node)) {
+        const arg = node.argument;
+        if (ts.isLiteralTypeNode(arg) && ts.isStringLiteralLike(arg.literal)) {
+          specifiers.push(arg.literal.text);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+    return [...new Set(specifiers)];
+  }
 
   function walk(dir: string, out: string[]): void {
     for (const name of readdirSync(dir).sort()) {
@@ -242,6 +463,24 @@ describe("the L0 closure imports nothing from src/h2a-lineage", () => {
     }
   }
 
+  function isH2aLineageSpecifier(specifier: string): boolean {
+    return specifier.includes("src/h2a-lineage") || specifier === "@sentropic/engram/h2a-lineage";
+  }
+
+  it("extracts every syntactic edge form", () => {
+    // Scanner self-test with planted edges: side-effect, require, deep subpath.
+    expect(extractSpecifiers(`import "../src/h2a-lineage/index.js";`)).toEqual([
+      "../src/h2a-lineage/index.js",
+    ]);
+    expect(extractSpecifiers(`const m = require("../src/h2a-lineage/index.js");\nvoid m;`)).toEqual([
+      "../src/h2a-lineage/index.js",
+    ]);
+    expect(
+      extractSpecifiers(`import { x } from "../src/h2a-lineage/contracts.js";\nvoid x;`),
+    ).toEqual(["../src/h2a-lineage/contracts.js"]);
+    expect(extractSpecifiers(`import { x } from "./clean.js";\nvoid x;`)).toEqual(["./clean.js"]);
+  });
+
   it("holds no h2a-lineage edge in engram-memory sources", () => {
     const memoryRoot = join(root, "engram-memory");
     const files: string[] = [];
@@ -250,12 +489,8 @@ describe("the L0 closure imports nothing from src/h2a-lineage", () => {
     const violations: string[] = [];
     for (const file of files) {
       const content = readFileSync(file, "utf8");
-      for (const match of content.matchAll(SPECIFIER_RE)) {
-        const specifier = match[1] ?? match[2] ?? "";
-        if (
-          specifier.includes("src/h2a-lineage") ||
-          specifier === "@sentropic/engram/h2a-lineage"
-        ) {
+      for (const specifier of extractSpecifiers(content)) {
+        if (isH2aLineageSpecifier(specifier)) {
           violations.push(`${file}: ${specifier}`);
         }
       }
@@ -271,6 +506,7 @@ describe("the L0 closure imports nothing from src/h2a-lineage", () => {
       pg: "^8.23.0",
     });
   });
+});
 });
 
 describe("the three routes of S4:915 are mirrored in S6A section 2.2 and the engram/cluster-mesh contract note", () => {
@@ -313,29 +549,62 @@ describe("the three routes of S4:915 are mirrored in S6A section 2.2 and the eng
     return stop < 0 ? doc.slice(from) : doc.slice(from, stop);
   }
 
+  function s6aRows(): string[] {
+    return s6aSection22()
+      .split("\n")
+      .filter((candidate) => candidate.startsWith("| "));
+  }
+
+  function fullBullets(note: string): string[] {
+    const out: string[] = [];
+    let current = "";
+    for (const line of note.split("\n")) {
+      if (line.startsWith("- ")) {
+        if (current.length > 0) out.push(current);
+        current = line;
+      } else if (current.length > 0 && (line.startsWith("  ") || line.trim().length === 0)) {
+        current += `\n${line}`;
+      } else {
+        if (current.length > 0) {
+          out.push(current);
+          current = "";
+        }
+      }
+    }
+    if (current.length > 0) out.push(current);
+    return out;
+  }
+
+  function s6aRowFor(path: string, kind?: string): string {
+    const row = s6aRows().find(
+      (candidate) =>
+        candidate.includes(`\`${path}\``) &&
+        (kind === undefined || candidate.includes(kind)),
+    );
+    expect(row).toBeDefined();
+    return row ?? "";
+  }
+
+  function noteBulletFor(path: string): string {
+    const bullet = fullBullets(contractNote()).find((candidate) => candidate.includes(path));
+    expect(bullet).toBeDefined();
+    return bullet ?? "";
+  }
+
   it.each([[PROPOSALS], [DECISIONS], [EXPORT]])(
     "mirrors %o in S6A section 2.2",
     (route: { readonly method: string; readonly path: string }) => {
       // Kills mutant: a mirrored route dropped from the section table, and
       // the overlay-kind export folded back into the generic export row.
-      const line = s6aSection22()
-        .split("\n")
-        .find(
-          (candidate) =>
-            candidate.includes(`\`${route.path}\``) &&
-            (route.path !== EXPORT.path || candidate.includes(EXPORT.kind)),
-        );
-      expect(line).toBeDefined();
+      const line = s6aRowFor(route.path, route.path === EXPORT.path ? EXPORT.kind : undefined);
       expect(line).toContain(`\`${route.method}\``);
       if (route.path === EXPORT.path) expect(line).toContain(EXPORT.kind);
     },
   );
 
   it("leaves the S6A proposals row with no dossier hold", () => {
-    const line = s6aSection22()
-      .split("\n")
-      .find((candidate) => candidate.includes(PROPOSALS.path));
-    expect(line).toBeDefined();
+    // Full-row scope: hold wording on a wrapped line still fails.
+    const line = s6aRowFor(PROPOSALS.path);
     // Kills mutant: the S4-e unblock re-marked as waiting.
     expect(line).not.toMatch(HOLD_MARKERS);
   });
@@ -343,18 +612,74 @@ describe("the three routes of S4:915 are mirrored in S6A section 2.2 and the eng
   it.each([[PROPOSALS], [DECISIONS], [EXPORT]])(
     "mirrors %o in the engram/cluster-mesh contract note",
     (route: { readonly method: string; readonly path: string }) => {
-      // Kills mutant: a mirrored route dropped from the contract note.
-      expect(contractNote()).toContain(`\`${route.method} ${route.path}\``);
-      if (route.path === EXPORT.path) expect(contractNote()).toContain(EXPORT.kind);
+      // Full-bullet scope: the kind and the route share one bullet.
+      const bullet = noteBulletFor(route.path);
+      expect(bullet).toContain(`\`${route.method} ${route.path}\``);
+      if (route.path === EXPORT.path) expect(bullet).toContain(EXPORT.kind);
     },
   );
 
   it("leaves the contract proposals bullet with no dossier hold", () => {
-    const bullet = contractNote()
-      .split("\n")
-      .find((candidate) => candidate.includes(PROPOSALS.path));
-    expect(bullet).toBeDefined();
+    // Full-bullet scope: hold wording on the second wrapped line still fails.
+    const bullet = noteBulletFor(PROPOSALS.path);
     // Kills mutant: the S4-e unblock re-marked as waiting.
     expect(bullet).not.toMatch(HOLD_MARKERS);
+  });
+
+  it("mirrors the S4:715 proposals rights in both documents", () => {
+    // Kills mutant: 'memory:read' flipped to 'memory:write' (M9).
+    for (const text of [s6aRowFor(PROPOSALS.path), noteBulletFor(PROPOSALS.path)]) {
+      expect(text).toContain("authenticated_unassigned_d16");
+      expect(text).toContain("`mandateEnvelope === null`");
+      expect(text).toContain("(tenantId, workspaceId)");
+      expect(text).toContain("H2AEnvelope<H2AMandate>");
+      expect(text).toContain("'memory:read'");
+      expect(text).toContain("'h2a:proactive-role:read'");
+      expect(text).not.toContain("'memory:write'");
+    }
+  });
+
+  it("mirrors the S4:716 decision rights in both documents", () => {
+    for (const text of [s6aRowFor(DECISIONS.path), noteBulletFor(DECISIONS.path)]) {
+      expect(text).toContain("`Idempotency-Key`");
+      expect(text).toContain("16..256");
+      expect(text).toContain("`=== body.idempotencyKey`");
+      expect(text).toContain("'harness:decision:write'");
+      expect(text).toContain("PRINCIPAL");
+      expect(text).toContain("EXECUTIF");
+      expect(text).toContain("d18-non-memory-slice-policy");
+      expect(text).toContain("tier === 'repo'");
+    }
+  });
+
+  it("keeps the decision signer pair scoped to the repo policy case", () => {
+    // The pair is not unconditional: it applies through verifyH2APolicyEnvelopeV1 on the repo case.
+    for (const text of [s6aRowFor(DECISIONS.path), noteBulletFor(DECISIONS.path)]) {
+      expect(text).toContain("verifyH2APolicyEnvelopeV1");
+    }
+  });
+
+  it("mirrors the S4:717 export rights in both documents", () => {
+    for (const text of [s6aRowFor(EXPORT.path, EXPORT.kind), noteBulletFor(EXPORT.path)]) {
+      expect(text).toContain("'serialization:export'");
+      expect(text).toContain("'harness:decision:write'");
+      expect(text).toContain(EXPORT.kind);
+      expect(text).toContain("<= 64 KiB");
+      expect(text).toContain("<= 512 KiB");
+    }
+  });
+
+  it("cites the S4 route rows with the envelope form", () => {
+    const s6a = s6aSection22();
+    const note = contractNote();
+    expect(s6a).toContain("S4:715");
+    expect(s6a).toContain("S4:716");
+    expect(s6a).toContain("S4:717");
+    expect(note).toContain("S4:715");
+    expect(note).toContain("S4:716");
+    expect(note).toContain("S4:717");
+    for (const text of [s6aRowFor(PROPOSALS.path), noteBulletFor(PROPOSALS.path)]) {
+      expect(text).toContain("H2AEnvelope<H2AMandate>");
+    }
   });
 });
