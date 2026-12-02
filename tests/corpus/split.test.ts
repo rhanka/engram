@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +23,7 @@ const REPO = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const CUTOFF = "2026-01-03T00:00:00Z";
 const ENTRY = "tiny:src/entry.ts";
 const ROUTE = "tiny:src/route.ts";
+const EXTRA = "tiny:src/extra.ts";
 
 const scratchDirs: string[] = [];
 afterEach(() => {
@@ -31,6 +33,25 @@ function scratch(prefix: string): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
   scratchDirs.push(dir);
   return dir;
+}
+function cleanEnv(): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = { ...process.env };
+  for (const k of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]) delete env[k];
+  env["GIT_CONFIG_GLOBAL"] = "/dev/null";
+  env["GIT_CONFIG_SYSTEM"] = "/dev/null";
+  env["GIT_AUTHOR_NAME"] = "engram-corpus-fixture";
+  env["GIT_AUTHOR_EMAIL"] = "engram-corpus-fixture@localhost";
+  env["GIT_AUTHOR_DATE"] = "2026-01-02T00:00:00+00:00";
+  env["GIT_COMMITTER_NAME"] = "engram-corpus-fixture";
+  env["GIT_COMMITTER_EMAIL"] = "engram-corpus-fixture@localhost";
+  env["GIT_COMMITTER_DATE"] = "2026-01-02T00:00:00+00:00";
+  return env;
+}
+function git(repo: string, ...args: string[]): string {
+  return execFileSync("git", args, { cwd: repo, encoding: "utf8", env: cleanEnv() }).trim();
+}
+function gitBytes(repo: string, ...args: string[]): Buffer {
+  return execFileSync("git", args, { cwd: repo, encoding: "buffer", env: cleanEnv() }) as Buffer;
 }
 
 function admittedTiny(): { plan: AdmittedCommittedPlan; at: string } {
@@ -47,6 +68,52 @@ function admittedTiny(): { plan: AdmittedCommittedPlan; at: string } {
   return { plan, at: liveCommittedPlanGit().commitTime(built.dir, built.commit) };
 }
 
+function threeFilePlan(): { plan: AdmittedCommittedPlan; at: string } {
+  const built = buildTinyRepo(scratch("corpus-p04-three-"));
+  writeFileSync(join(built.dir, "src/extra.ts"), "export const extra = 1;\n");
+  git(built.dir, "add", "src/extra.ts");
+  git(built.dir, "commit", "-q", "-m", "third source");
+  const commit = git(built.dir, "rev-parse", "HEAD");
+  const tree = git(built.dir, "rev-parse", "HEAD^{tree}");
+  const blobOf = (path: string): string => git(built.dir, "rev-parse", `HEAD:${path}`);
+  const rawOf = (blob: string): string => `sha256:${sha256Hex(gitBytes(built.dir, "cat-file", "blob", blob))}`;
+  const paths = ["src/entry.ts", "src/route.ts", "src/extra.ts"];
+  const notice = readFileSync(join(REPO, "tests/fixtures/corpus/tiny/NOTICE"));
+  const pins = {
+    extractor: `sha256:${sha256Hex("corpus-extractor")}`,
+    grammar: `sha256:${sha256Hex("corpus-grammar")}`,
+    profile: `sha256:${sha256Hex("corpus-profile")}`,
+  };
+  const doc = {
+    schema: "engram_corpus_committed_plan_v1",
+    plan: {
+      scope_ref: "tiny",
+      purpose_ref: "evaluation",
+      permitted_use: "conformance",
+      family_id: "tiny-family",
+      split: "train",
+      cutoff_ref: CUTOFF,
+      grouping: "single",
+      exclusions: [],
+      inputs: paths.map((path) => ({
+        source_ref: `tiny:${path}`,
+        uri: `git:${commit}:${path}`,
+        tree,
+        blob: blobOf(path),
+        raw_sha256: rawOf(blobOf(path)),
+        dedup_clusters: [],
+      })),
+    },
+    source_versions: paths.map((path) => ({ source_ref: `tiny:${path}`, source_version: commit, tree, blob: blobOf(path) })),
+    notice_sha256: `sha256:${sha256Hex(notice)}`,
+    cutoff_utc: CUTOFF,
+    producer_pins: pins,
+  };
+  const text = JSON.stringify(doc);
+  let plan!: AdmittedCommittedPlan;
+  admitCommittedPlan({ planText: text, repoDir: built.dir, purpose: "evaluation", split: "train", notice, extractor: (a) => { plan = a; return "ok"; } });
+  return { plan, at: liveCommittedPlanGit().commitTime(built.dir, commit) };
+}
 function grouping(refs: string[], at: string, opts?: Partial<SplitGrouping>): SplitGrouping {
   return {
     families: Object.fromEntries(refs.map((r) => [r, "tiny-family"])),
@@ -171,5 +238,118 @@ describe("P04 split preflight", () => {
     expect(error.code).toBe("corpus-split-unknown-link");
     expect(error.sources).toEqual([ENTRY, "tiny:missing.ts"]);
     expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("a renamed exact duplicate in another split is refused and both sources are named", () => {
+    const { plan, at } = admittedTiny();
+    const { extractor } = extractorOf();
+    const error = refusalOf(() =>
+      checkSplitPreflight(
+        plan,
+        grouping([ENTRY, ROUTE], at, {
+          splits: { [ENTRY]: "train", [ROUTE]: "test" },
+          links: [{ kind: "exact-duplicate", a: ENTRY, b: ROUTE, retained: true }],
+        }),
+        extractor,
+      ),
+    );
+    expect(error.code).toBe("corpus-split-duplicate-across-splits");
+    expect(error.disposition).toBe("refused");
+    expect(error.sources).toEqual([ENTRY, ROUTE]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("an unretained duplicate across splits carries no retained edge and passes", () => {
+    const { plan, at } = admittedTiny();
+    const { seen, extractor } = extractorOf();
+    const out = checkSplitPreflight(
+      plan,
+      grouping([ENTRY, ROUTE], at, {
+        splits: { [ENTRY]: "train", [ROUTE]: "test" },
+        links: [{ kind: "exact-duplicate", a: ENTRY, b: ROUTE, retained: false }],
+      }),
+      extractor,
+    );
+    expect(out).toBe("split-ok");
+    expect((seen[0] as SplitAdmission).components).toEqual([[ENTRY], [ROUTE]]);
+  });
+
+  it("a transitive clone or fork that crosses splits is refused and the crossing component is named", () => {
+    const { plan, at } = threeFilePlan();
+    const { extractor } = extractorOf();
+    const error = refusalOf(() =>
+      checkSplitPreflight(
+        plan,
+        grouping([ENTRY, ROUTE, EXTRA], at, {
+          splits: { [ENTRY]: "train", [ROUTE]: "train", [EXTRA]: "test" },
+          links: [
+            { kind: "fork", a: ENTRY, b: ROUTE },
+            { kind: "derivative", a: ROUTE, b: EXTRA },
+          ],
+        }),
+        extractor,
+      ),
+    );
+    expect(error.code).toBe("corpus-split-component-crosses-splits");
+    expect(error.disposition).toBe("refused");
+    expect(error.sources).toEqual([ENTRY, EXTRA, ROUTE]);
+    expect(error.component).toEqual([ENTRY, EXTRA, ROUTE]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("one connected component in one split passes with three sources", () => {
+    const { plan, at } = threeFilePlan();
+    const { seen, extractor } = extractorOf();
+    checkSplitPreflight(
+      plan,
+      grouping([ENTRY, ROUTE, EXTRA], at, {
+        links: [
+          { kind: "fork", a: ENTRY, b: ROUTE },
+          { kind: "derivative", a: ROUTE, b: EXTRA },
+        ],
+      }),
+      extractor,
+    );
+    expect((seen[0] as SplitAdmission).components).toEqual([[ENTRY, EXTRA, ROUTE]]);
+  });
+
+  it("a source after the cutoff is refused with the source named", () => {
+    const { plan, at } = admittedTiny();
+    const { extractor } = extractorOf();
+    const error = refusalOf(() =>
+      checkSplitPreflight(plan, grouping([ENTRY, ROUTE], at, { committedAt: { [ENTRY]: at, [ROUTE]: "2026-02-01T00:00:00Z" } }), extractor),
+    );
+    expect(error.code).toBe("corpus-split-cutoff-exceeded");
+    expect(error.disposition).toBe("refused");
+    expect(error.sources).toEqual([ROUTE]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("an unresolved required parent is refused with the source named", () => {
+    const { plan, at } = admittedTiny();
+    const { extractor } = extractorOf();
+    const error = refusalOf(() =>
+      checkSplitPreflight(plan, grouping([ENTRY, ROUTE], at, { parents: { [ENTRY]: ["tiny:missing.ts"] } }), extractor),
+    );
+    expect(error.code).toBe("corpus-split-parent-unresolved");
+    expect(error.disposition).toBe("refused");
+    expect(error.sources).toEqual([ENTRY]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("an excluded parent is not required", () => {
+    const { plan, at } = admittedTiny();
+    const { seen, extractor } = extractorOf();
+    const out = checkSplitPreflight(
+      plan,
+      grouping([ENTRY, ROUTE], at, {
+        tags: { [ROUTE]: ["boilerplate/v3"] },
+        exclusions: ["boilerplate/v3"],
+        parents: { [ENTRY]: [ROUTE] },
+      }),
+      extractor,
+    );
+    expect(out).toBe("split-ok");
+    expect((seen[0] as SplitAdmission).members.map((m) => m.source_ref)).toEqual([ENTRY]);
   });
 });
