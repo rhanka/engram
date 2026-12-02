@@ -1289,35 +1289,39 @@ export function createSessionContextEngineV1(options: {
           };
           query = { ...bare, digest: queryDigestOf(bare) };
         }
-      const allowed = new Set<string>(allowedRaw as string[]);
-      const scopedRules =
-        options.rulesProvider === undefined
-          ? undefined
-          : (candidate: SessionContextQueryV1, at: Cursor) =>
-              options.rulesProvider!(candidate, at).filter((entry) => {
-                const slice = entry.slice ?? "rules";
-                const authored = entry.authoredBy ?? "code";
-                return slice !== "memory" && allowed.has(slice) && authored === "code";
-              });
-      const evaluated = evaluateSessionContextView({
-        query,
-        cursor,
-        ...(scopedRules === undefined ? {} : { rulesProvider: scopedRules }),
-        viewMaxTokens: effectiveMaxTokens,
-        ...(options.maxTokensOverride === undefined ? {} : { maxTokensOverride: options.maxTokensOverride }),
-        ...(options.countTokens === undefined ? {} : { countTokens: options.countTokens }),
-      });
-      const filteredEvaluated = filterReadOnlyOutput(
-        evaluated.items,
-        evaluated.readySlicePayloads as Partial<Record<string, string>>,
-        allowed,
-      );
-      const filteredView = {
-        ...evaluated,
-        items: filteredEvaluated.items,
-        readySlicePayloads: filteredEvaluated.payloads,
-        byteLength: filteredEvaluated.byteLength,
-      };
+        const allowed = new Set<string>(allowedRaw as string[]);
+        const scopedRules =
+          options.rulesProvider === undefined
+            ? undefined
+            : (candidate: SessionContextQueryV1, at: Cursor) => {
+                const entries = options.rulesProvider!(candidate, at);
+                if (!Array.isArray(entries)) throw new Error("rulesProvider must return an array.");
+                return entries.filter((entry) => {
+                  if (entry === null || typeof entry !== "object") return false;
+                  const slice = (entry as { readonly slice?: unknown }).slice ?? "rules";
+                  const authored = (entry as { readonly authoredBy?: unknown }).authoredBy ?? "code";
+                  return slice !== "memory" && typeof slice === "string" && allowed.has(slice) && authored === "code";
+                });
+              };
+        const evaluated = evaluateSessionContextView({
+          query,
+          cursor,
+          ...(scopedRules === undefined ? {} : { rulesProvider: scopedRules }),
+          viewMaxTokens: effectiveMaxTokens,
+          ...(options.maxTokensOverride === undefined ? {} : { maxTokensOverride: options.maxTokensOverride }),
+          ...(options.countTokens === undefined ? {} : { countTokens: options.countTokens }),
+        });
+        const filteredEvaluated = filterReadOnlyOutput(
+          evaluated.items,
+          evaluated.readySlicePayloads as Partial<Record<string, string>>,
+          allowed,
+        );
+        const filteredView = {
+          ...evaluated,
+          items: filteredEvaluated.items,
+          readySlicePayloads: filteredEvaluated.payloads,
+          byteLength: filteredEvaluated.byteLength,
+        };
       const slot = JSON.stringify([keyString, key.sessionId]);
       const prior = readOnlySeen.get(slot);
       const watermark: SessionContextWatermarkV1 = {
