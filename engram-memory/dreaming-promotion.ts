@@ -227,3 +227,56 @@ export function invalidateRecalledMarksV1(input: unknown)
     return Object.freeze({ surviving: Object.freeze(surviving) });
   });
 }
+
+export interface OverwriteClearanceV1 {
+  readonly record_id: string;
+  readonly proposal_id: string;
+}
+export type AdmittedOverwriteClearanceV1 =
+  PromotionAdmitted<"overwrite_clearance", OverwriteClearanceV1>;
+
+const GUARD_KEYS = new Set(["record", "proposal"]);
+const GUARD_REQUIRED = [...GUARD_KEYS];
+
+const GUARDED_RECORD_KEYS = new Set(["record_id", "track_controlled"]);
+const GUARDED_RECORD_REQUIRED = [...GUARDED_RECORD_KEYS];
+
+const PROPOSAL_KEYS = new Set(["proposal_id"]);
+const PROPOSAL_REQUIRED = [...PROPOSAL_KEYS];
+
+/** Mechanical `Point 6A` non-overwrite guard (`S3 §1.3`, `S3 §3.2`). */
+export function verifyPromotionOverwriteGuardV1(input: unknown)
+  : DreamingResultV1<AdmittedOverwriteClearanceV1> {
+  return enterDreaming("overwrite", () => {
+    const rec = readRootRecordOnce(input, "overwrite");
+    assertClosedKeys(rec, "overwrite", GUARD_KEYS, GUARD_REQUIRED);
+    const rawRecord = rec.record!;
+    if (!isPlainDreamingRecord(rawRecord as PlainDreamingValue)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "overwrite.record",
+        "overwrite.record must be a plain object");
+    }
+    const target = rawRecord as PlainDreamingRecord;
+    assertClosedKeys(target, "overwrite.record", GUARDED_RECORD_KEYS, GUARDED_RECORD_REQUIRED);
+    const recordId = parseNonBlankId(target.record_id!, "overwrite.record.record_id");
+    const controlled = target.track_controlled!;
+    if (typeof controlled !== "boolean") {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "overwrite.record.track_controlled",
+        "overwrite.record.track_controlled must be a boolean");
+    }
+    const rawProposal = rec.proposal!;
+    if (!isPlainDreamingRecord(rawProposal as PlainDreamingValue)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "overwrite.proposal",
+        "overwrite.proposal must be a plain object");
+    }
+    const proposal = rawProposal as PlainDreamingRecord;
+    assertClosedKeys(proposal, "overwrite.proposal", PROPOSAL_KEYS, PROPOSAL_REQUIRED);
+    const proposalId = parseNonBlankId(proposal.proposal_id!, "overwrite.proposal.proposal_id");
+    if (controlled === true) {
+      refuseDreaming("TRACK_CONTROLLED_IMMUTABLE", "record.track_controlled",
+        "dreaming must never overwrite a Track-controlled record",
+        "track_controlled_immutable");
+    }
+    return Object.freeze({ record_id: recordId, proposal_id: proposalId }
+    ) as AdmittedOverwriteClearanceV1;
+  });
+}

@@ -337,7 +337,10 @@ export {
   FORGOTTEN_DELIVERY_WINDOW_V1,
   invalidateRecalledMarksV1,
   selectForgottenPermanentFactsV1,
+  verifyPromotionOverwriteGuardV1,
+  type AdmittedOverwriteClearanceV1,
   type AdmittedRecallMarkV1,
+  type OverwriteClearanceV1,
   type PromotionAdmitted,
   type RecallMarkV1,
 } from "./dreaming-promotion.js";
