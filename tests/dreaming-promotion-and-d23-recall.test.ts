@@ -4,10 +4,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   FORGOTTEN_DELIVERY_WINDOW_V1,
+  computePromotionExtinctionDigestV1,
   invalidateRecalledMarksV1,
   selectForgottenPermanentFactsV1,
+  verifyPromotionAuthorshipV1,
   verifyPromotionEligibilityV1,
   verifyPromotionOverwriteGuardV1,
+  verifyPromotionResubmissionV1,
+  verifyTrackTemplateEvolutionRequestV1,
 } from "../engram-memory/dreaming-promotion.js";
 
 const CLOCK_ISO = "2026-11-20T02:00:00.000Z";
@@ -237,5 +241,105 @@ describe("dreaming promotion and D23 recall", () => {
       "dreaming-promotion.ts"), "utf8");
     expect(source.includes("fixture-alpha-kind")).toBe(false);
     expect(source.includes("fixture-beta-kind")).toBe(false);
+  });
+
+  it("fails self-promotion closed", () => {
+    const foreign = verifyPromotionAuthorshipV1(freeze({
+      proposal_author_subject: "nhi:someone-else",
+      reviewer_subject: "nhi:reviewer-a",
+      dreaming_service_subject: "nhi:dreaming-service:v1",
+    }));
+    expect(foreign.ok).toBe(false);
+    const self = verifyPromotionAuthorshipV1(freeze({
+      proposal_author_subject: "nhi:dreaming-service:v1",
+      reviewer_subject: "nhi:dreaming-service:v1",
+      dreaming_service_subject: "nhi:dreaming-service:v1",
+    }));
+    expect(self.ok).toBe(false);
+    if (self.ok === false) {
+      expect(self.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
+      expect(self.refusal.path).toBe("reviewer_subject");
+    }
+    const thirdParty = verifyPromotionAuthorshipV1(freeze({
+      proposal_author_subject: "nhi:dreaming-service:v1",
+      reviewer_subject: "nhi:reviewer-a",
+      dreaming_service_subject: "nhi:dreaming-service:v1",
+    }));
+    expect(thirdParty.ok).toBe(true);
+    if (thirdParty.ok !== true) return;
+    expect(thirdParty.value).toEqual({
+      proposal_author_subject: "nhi:dreaming-service:v1",
+      reviewer_subject: "nhi:reviewer-a",
+    });
+  });
+
+  it("never repairs a refused proposal while its extinction marker stands", () => {
+    const digest = computePromotionExtinctionDigestV1(freeze({
+      proposal_digest: dg("2"),
+    }));
+    expect(digest.ok).toBe(true);
+    if (digest.ok !== true) return;
+    expect(digest.value.extinction_marker_digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+    const again = computePromotionExtinctionDigestV1(freeze({
+      proposal_digest: dg("2"),
+    }));
+    expect(again).toEqual(digest);
+    const clear = verifyPromotionResubmissionV1(freeze({
+      proposal_digest: dg("2"),
+      extinction_marker_digests: [],
+    }));
+    expect(clear.ok).toBe(true);
+    const blocked = verifyPromotionResubmissionV1(freeze({
+      proposal_digest: dg("2"),
+      extinction_marker_digests: [digest.value.extinction_marker_digest],
+    }));
+    expect(blocked.ok).toBe(false);
+    if (blocked.ok === false) {
+      expect(blocked.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
+      expect(blocked.refusal.path).toBe("proposal_digest");
+    }
+    const stillBlocked = verifyPromotionResubmissionV1(freeze({
+      proposal_digest: dg("2"),
+      extinction_marker_digests: [digest.value.extinction_marker_digest],
+    }));
+    expect(stillBlocked.ok).toBe(false);
+  });
+
+  it("names Track as the sole accepting authority of a template evolution", () => {
+    const valid = {
+      schema_version: 1,
+      request_id: "req-tmpl-1",
+      tenant_id: "tenant-a",
+      workspace_id: "workspace-a",
+      proposal_author_subject: "nhi:dreaming-service:v1",
+      idempotency_key: "tmpl:req:1",
+      pass_idempotency_key: PASS_KEY,
+      calibration_receipt_digest: dg("3"),
+      sole_accepting_authority: "track",
+      proposed_change_kind: "tighten_invariant",
+      proposed_delta_summary: "tighten the invariant",
+      cited_evidence_digests: [dg("4")],
+      requested_at: CLOCK_ISO,
+      status: "requested",
+      request_digest: dg("5"),
+    };
+    const admitted = verifyTrackTemplateEvolutionRequestV1(freeze({ ...valid }));
+    expect(admitted.ok).toBe(true);
+    const foreign = verifyTrackTemplateEvolutionRequestV1(freeze({
+      ...valid, sole_accepting_authority: "control",
+    }));
+    expect(foreign.ok).toBe(false);
+    if (foreign.ok === false) {
+      expect(foreign.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
+      expect(foreign.refusal.path).toBe("sole_accepting_authority");
+    }
+    const missingPrereq = verifyTrackTemplateEvolutionRequestV1(freeze({
+      ...valid, proposed_change_kind: "requires_new_metamodel_construct",
+    }));
+    expect(missingPrereq.ok).toBe(false);
+    const strayPrereq = verifyTrackTemplateEvolutionRequestV1(freeze({
+      ...valid, prerequisite_metamodel_proposal_id: "meta-1",
+    }));
+    expect(strayPrereq.ok).toBe(false);
   });
 });
