@@ -92,9 +92,7 @@ describe("shared provenance registry (L4)", () => {
       exports: Record<string, Record<string, string>>;
     };
     expect(Object.keys(pkg.exports).sort()).toEqual(
-      [...Object.keys(manifest.exports), "./session-front-contracts", "./lineage-registry", "./h2a-lineage"].sort(),
-
-      [...Object.keys(manifest.exports), "./session-front-contracts", "./lineage-registry", "./dreaming"].sort(),
+      [...Object.keys(manifest.exports), "./session-front-contracts", "./lineage-registry", "./h2a-lineage", "./dreaming"].sort(),
     );
     expect(pkg.exports["./archi"]).toEqual({
       types: "./dist/archi.d.ts",
@@ -115,7 +113,7 @@ describe("shared provenance registry (L4)", () => {
     expect(pkg.exports["./h2a-lineage"]).toEqual({
       types: "./dist/h2a-lineage.d.ts",
       import: "./dist/h2a-lineage.js",
-
+    });
     expect(pkg.exports["./dreaming"]).toEqual({
       types: "./dist/dreaming.d.ts",
       import: "./dist/dreaming.js",
