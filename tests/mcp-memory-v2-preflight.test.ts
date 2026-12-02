@@ -623,6 +623,80 @@ describe('tests/mcp-memory-v2-preflight.test.ts', () => {
     ).toThrow('invalid L0 host-binding contract: co-signature receipt binds a different profile set.');
   });
 
+  it('m2: one key cannot sign for both owners, and non-Ed25519 keys refuse', () => {
+    // Same keypair minted for both attestations: refused, and key trust is
+    // still not anchored to production keys (SJ §11 dossier).
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+    const spki = publicKey.export({ format: 'der', type: 'spki' });
+    const payload = {
+      connector_id: 'engram-memory',
+      issued_at_utc: NOW,
+      provider_id: 'sentropic.engram.memory',
+      schema_version: 2,
+      tool_schema_profile_id: 'sentropic.engram.memory-tools/2020-12-v2',
+      tool_schema_profile_sha256: V2_TOOL_SCHEMA_PROFILE_SHA256,
+      wire_profile_id: 'sentropic.engram.memory-wire/v2',
+      wire_profile_sha256: V2_WIRE_PROFILE_SHA256,
+    };
+    const jcs = JSON.stringify(payload);
+    const attestationFor = (ownerId: 'owner:engram-l4' | 'owner:mcp-platform') => ({
+      signer_owner_id: ownerId,
+      public_key_spki_der_base64: spki.toString('base64'),
+      public_key_spki_sha256: createHash('sha256').update(spki).digest('hex'),
+      alg: 'Ed25519',
+      signature_base64: sign(null, Buffer.from(jcs, 'utf8'), privateKey).toString('base64'),
+      signed_at_utc: NOW,
+    });
+    const sameKeyReceipt = {
+      payload,
+      payloadJcsSha256: createHash('sha256').update(jcs, 'utf8').digest('hex'),
+      engramOwnerAttestation: attestationFor('owner:engram-l4'),
+      sentropicOwnerAttestation: attestationFor('owner:mcp-platform'),
+    };
+    expect(verifyCoSignatureReceiptV2(sameKeyReceipt)).toEqual({
+      ok: false,
+      reason: 'Invalid co-signature receipt',
+    });
+    expect(() =>
+      createEngramMemoryProviderV1(testOptions(v2Bindings, {}, { coSignatureReceipt: sameKeyReceipt })),
+    ).toThrow(
+      'invalid L0 host-binding contract: missing or invalid co-signature receipt for the v2 profile set.',
+    );
+    // An Ed448 key with alg Ed25519 verifies under the null-algorithm path
+    // but is not an Ed25519 key: refused.
+    const ed448 = generateKeyPairSync('ed448');
+    const ed448Spki = ed448.publicKey.export({ format: 'der', type: 'spki' });
+    const ed448Payload = { ...payload };
+    const ed448Jcs = JSON.stringify(ed448Payload);
+    const ed448Receipt = {
+      payload: ed448Payload,
+      payloadJcsSha256: createHash('sha256').update(ed448Jcs, 'utf8').digest('hex'),
+      engramOwnerAttestation: {
+        signer_owner_id: 'owner:engram-l4' as const,
+        public_key_spki_der_base64: ed448Spki.toString('base64'),
+        public_key_spki_sha256: createHash('sha256').update(ed448Spki).digest('hex'),
+        alg: 'Ed25519' as const,
+        signature_base64: sign(null, Buffer.from(ed448Jcs, 'utf8'), ed448.privateKey).toString('base64'),
+        signed_at_utc: NOW,
+      },
+      sentropicOwnerAttestation: {
+        signer_owner_id: 'owner:mcp-platform' as const,
+        public_key_spki_der_base64: Buffer.from(
+          RECEIPT_FIXTURE.sentropicOwnerAttestation.public_key_spki_der_base64,
+          'base64',
+        ).toString('base64'),
+        public_key_spki_sha256: RECEIPT_FIXTURE.sentropicOwnerAttestation.public_key_spki_sha256,
+        alg: 'Ed25519' as const,
+        signature_base64: RECEIPT_FIXTURE.sentropicOwnerAttestation.signature_base64,
+        signed_at_utc: NOW,
+      },
+    };
+    expect(verifyCoSignatureReceiptV2(ed448Receipt)).toEqual({
+      ok: false,
+      reason: 'Invalid co-signature receipt',
+    });
+  });
+
 });
 
 interface ProxyStats {
