@@ -917,7 +917,9 @@ describe("tests/session-context-readonly.test.ts", () => {
         reset: "restart",
         loop: {
           objectiveLoopId: "loop-1",
-          trackScope: [{ repoKey: "repo", workspace: "ws", aggregateId: "agg-1", role: "owner", aggregateKind: "track" }],
+          trackScope: [
+            { repoKey: "repo", workspace: "ws", aggregateId: "agg-1", role: "owner", aggregateKind: "track" },
+          ],
         },
       }),
       { readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: ["track", "rules"] } },
@@ -1063,6 +1065,96 @@ describe("tests/session-context-readonly.test.ts", () => {
     } as typeof h.contextEngine;
     const journal = createEngramSessionJournalPort({ ingest: h.front, contextEngine: double });
     const outcome = await journal.noteSessionEvent(makeEnvelope("sj2b-t22-pm3", { reset: "restart" }), {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+    });
+    expect(outcome.recorded).toEqual(IDENTITY_REFUSAL);
+    expect(outcome.readOnlyDelivery).toBeUndefined();
+    expect(Object.keys(outcome)).toEqual(["recorded"]);
+    expect(h.commits.length).toBe(0);
+  });
+  it("t23 P-M7: a mode getter swapping after checks yields the refusal alone", async () => {
+    const h = createHarness();
+    const full = h.contextEngine.computeReadOnlyDelivery({
+      key: {
+        tenantId: TENANT_ID, workspaceId: WORKSPACE_ID, derivedWorktreeId: WORKTREE_ID, sessionId: SESSION_A,
+      },
+      allowedSlices: [...SLICES],
+      request: { reset: "restart" },
+    });
+    expect(full.ok).toBe(true);
+    if (!full.ok) return;
+    const poisonedValue: Record<string, unknown> = { ...full.value };
+    let reads = 0;
+    Object.defineProperty(poisonedValue, "mode", {
+      enumerable: true,
+      get: () => {
+        reads += 1;
+        return reads === 1 ? "diff" : "bogus";
+      },
+    });
+    const poisoned = { ok: true as const, value: poisonedValue };
+    const double = {
+      ...h.contextEngine,
+      computeReadOnlyDelivery: () => poisoned as never,
+    } as typeof h.contextEngine;
+    const journal = createEngramSessionJournalPort({ ingest: h.front, contextEngine: double });
+    const outcome = await journal.noteSessionEvent(makeEnvelope("sj2b-t23-pm7", { reset: "restart" }), {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+    });
+    expect(outcome.recorded).toEqual(IDENTITY_REFUSAL);
+    expect(outcome.readOnlyDelivery).toBeUndefined();
+    expect(Object.keys(outcome)).toEqual(["recorded"]);
+    expect(h.commits.length).toBe(0);
+  });
+  it("t24 P-M8: an item with extra keys yields the refusal alone", async () => {
+    const h = createHarness();
+    const full = h.contextEngine.computeReadOnlyDelivery({
+      key: {
+        tenantId: TENANT_ID, workspaceId: WORKSPACE_ID, derivedWorktreeId: WORKTREE_ID, sessionId: SESSION_A,
+      },
+      allowedSlices: [...SLICES],
+      request: { reset: "restart" },
+    });
+    expect(full.ok).toBe(true);
+    if (!full.ok) return;
+    const validItem = full.value.items[0]!;
+    const badItem = { ...validItem, evil: "key", text: "SECRET-ITEM-TEXT" };
+    const poisoned = { ok: true as const, value: { ...full.value, items: [badItem] } };
+    const double = {
+      ...h.contextEngine,
+      computeReadOnlyDelivery: () => poisoned as never,
+    } as typeof h.contextEngine;
+    const journal = createEngramSessionJournalPort({ ingest: h.front, contextEngine: double });
+    const outcome = await journal.noteSessionEvent(makeEnvelope("sj2b-t24-pm8", { reset: "restart" }), {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+    });
+    expect(outcome.recorded).toEqual(IDENTITY_REFUSAL);
+    expect(outcome.readOnlyDelivery).toBeUndefined();
+    expect(Object.keys(outcome)).toEqual(["recorded"]);
+    expect(JSON.stringify(outcome)).not.toContain("SECRET-ITEM-TEXT");
+    expect(h.commits.length).toBe(0);
+  });
+  it("t25 P-M4 N-R4-1: a foreign watermark query yields the refusal alone", async () => {
+    const h = createHarness();
+    const full = h.contextEngine.computeReadOnlyDelivery({
+      key: {
+        tenantId: TENANT_ID, workspaceId: WORKSPACE_ID, derivedWorktreeId: WORKTREE_ID, sessionId: SESSION_A,
+      },
+      allowedSlices: [...SLICES],
+      request: { reset: "restart" },
+    });
+    expect(full.ok).toBe(true);
+    if (!full.ok) return;
+    const poisoned = {
+      ok: true as const,
+      value: { ...full.value, watermark: { ...full.value.watermark, queryId: "query_other" } },
+    };
+    const double = {
+      ...h.contextEngine,
+      computeReadOnlyDelivery: () => poisoned as never,
+    } as typeof h.contextEngine;
+    const journal = createEngramSessionJournalPort({ ingest: h.front, contextEngine: double });
+    const outcome = await journal.noteSessionEvent(makeEnvelope("sj2b-t25-pm4", { reset: "restart" }), {
       readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
     });
     expect(outcome.recorded).toEqual(IDENTITY_REFUSAL);
