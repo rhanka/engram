@@ -953,7 +953,66 @@ function readOnlyDeliveryOrRefusal(
     if (typeof rawWatermark.cursor !== "string" || rawWatermark.cursor.length === 0) {
       return { recorded };
     }
-    if (!Array.isArray(rawValue.items)) return { recorded };
+    const rawItems = readDenseArrayOnce(rawValue.items, "computed.items");
+    const itemKeys: ReadonlySet<string> = new Set([
+      "ref", "digest", "slice", "change", "disclosure",
+      "authoredBy", "authorModelRef", "sourceEventRecordIds", "disagreement",
+    ]);
+    const rebuiltItems: SessionContextItemRefV1[] = [];
+    for (const rawItem of rawItems) {
+      const { fields } = readClosedObjectOnce(rawItem, "computed.items[]", itemKeys);
+      const ref = fields.ref;
+      if (typeof ref !== "string" || ref.length === 0) return { recorded };
+      const digest = fields.digest;
+      if (typeof digest !== "string" || !/^sha256:[0-9a-f]{64}$/.test(digest)) {
+        return { recorded };
+      }
+      const slice = fields.slice;
+      if (
+        slice !== "track" && slice !== "git" && slice !== "architecture" &&
+        slice !== "rules" && slice !== "memory"
+      ) {
+        return { recorded };
+      }
+      const change = fields.change;
+      if (change !== "added" && change !== "withdrawn") return { recorded };
+      const disclosure = fields.disclosure;
+      if (disclosure !== "text" && disclosure !== "reference") return { recorded };
+      const authoredBy = fields.authoredBy;
+      if (
+        authoredBy !== "code" && authoredBy !== "shadow" &&
+        authoredBy !== "main_model" && authoredBy !== "dreaming"
+      ) {
+        return { recorded };
+      }
+      const sourceIds = readDenseArrayOnce(
+        fields.sourceEventRecordIds,
+        "computed.items[].sourceEventRecordIds",
+      );
+      const sourceEventRecordIds: string[] = [];
+      for (const id of sourceIds) {
+        if (typeof id !== "string") return { recorded };
+        sourceEventRecordIds.push(id);
+      }
+      const hasModel = Object.hasOwn(fields, "authorModelRef");
+      const authorModelRef = fields.authorModelRef;
+      if (hasModel && (typeof authorModelRef !== "string" || authorModelRef.length === 0)) {
+        return { recorded };
+      }
+      const hasDisagreement = Object.hasOwn(fields, "disagreement");
+      if (hasDisagreement && fields.disagreement !== true) return { recorded };
+      rebuiltItems.push({
+        ref,
+        digest: digest as Sha256Digest,
+        slice: slice as SessionContextItemRefV1["slice"],
+        change,
+        disclosure,
+        authoredBy,
+        ...(hasModel ? { authorModelRef: authorModelRef as string } : {}),
+        sourceEventRecordIds,
+        ...(hasDisagreement ? { disagreement: true as const } : {}),
+      });
+    }
     if (!isPlainRecord(rawValue.readySlicePayloads)) return { recorded };
     const computed: {
       readonly queryId: string;
@@ -972,7 +1031,7 @@ function readOnlyDeliveryOrRefusal(
         queryVersion: rawWatermark.queryVersion as number,
         cursor: rawWatermark.cursor as string,
       },
-      items: rawValue.items as readonly SessionContextItemRefV1[],
+      items: rebuiltItems,
       readySlicePayloads: rawValue.readySlicePayloads as Partial<Record<string, string>>,
       byteLength: typeof rawValue.byteLength === "number" ? rawValue.byteLength : 0,
     };
