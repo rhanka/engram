@@ -89,16 +89,26 @@ export function readCommittedPlan(planText: string): CommittedPlanDoc {
   if (!committedPlanShapeOk(doc)) throw new CommittedPlanError("corpus-plan-shape", [], "document is not the closed committed plan");
   return doc as CommittedPlanDoc;
 }
-// Resolve every source_ref to one commit, its tree, a repository-relative path and the matching blob
-// in that tree. Membership, the full byte range and the blob digest are checked before the extractor runs.
+// Resolve every source_ref to one commit, tree, path and blob: rights, cutoff, membership, bytes and digest are checked before the extractor runs.
 export function admitCommittedPlan<T>(args: AdmitCommittedPlanArgs<T>): T {
   const git = args.git ?? liveCommittedPlanGit();
   const doc = readCommittedPlan(args.planText);
+  const refs = doc.plan.inputs.map((i) => i.source_ref);
+  const noticeBytes = typeof args.notice === "string" ? Buffer.from(args.notice, "utf8") : args.notice;
+  if (`sha256:${sha256Hex(noticeBytes)}` !== doc.notice_sha256) throw new CommittedPlanError("corpus-notice-mismatch", refs, "the notice does not match notice_sha256");
+  if (args.purpose !== doc.plan.purpose_ref) throw new CommittedPlanError("corpus-purpose-mismatch", refs, `wanted ${doc.plan.purpose_ref}, saw ${args.purpose}`);
+  if (args.split !== doc.plan.split) throw new CommittedPlanError("corpus-split-mismatch", refs, `wanted ${doc.plan.split}, saw ${args.split}`);
+  const cutoffMs = Date.parse(doc.cutoff_utc);
+  if (!Number.isFinite(cutoffMs)) throw new CommittedPlanError("corpus-cutoff-invalid", refs, `${doc.cutoff_utc} is not a date`);
+  const seen = new Set<string>();
   const sources: SourceByteView[] = [];
   for (const input of doc.plan.inputs) {
     const ref = input.source_ref;
+    if (seen.has(ref)) throw new CommittedPlanError("corpus-source-ref-duplicate", [ref], "source_ref occurs twice");
+    seen.add(ref);
     const rows = doc.source_versions.filter((v) => v.source_ref === ref);
     if (rows.length === 0) throw new CommittedPlanError("corpus-source-version-missing", [ref], "no source_version row resolves this source_ref");
+    if (rows.length > 1) throw new CommittedPlanError("corpus-source-version-duplicate", [ref], "two source_version rows resolve this source_ref");
     const row = rows[0] as CommittedPlanVersion;
     const lead = `git:${row.source_version}:`;
     if (!input.uri.startsWith(lead)) throw new CommittedPlanError("corpus-uri-mismatch", [ref], `uri does not supply the input path under ${lead}`);
@@ -107,6 +117,8 @@ export function admitCommittedPlan<T>(args: AdmitCommittedPlanArgs<T>): T {
     if (ref !== `${doc.plan.scope_ref}:${path}`) throw new CommittedPlanError("corpus-source-ref-mismatch", [ref], `source_ref does not name the uri path ${path}`);
     const tree = must(ref, `commit ${row.source_version}`, () => git.commitTree(args.repoDir, row.source_version));
     if (tree !== row.tree || tree !== input.tree) throw new CommittedPlanError("corpus-tree-mismatch", [ref], "the commit does not resolve to the declared tree");
+    const atMs = Date.parse(must(ref, `commit ${row.source_version}`, () => git.commitTime(args.repoDir, row.source_version)));
+    if (!Number.isFinite(atMs) || atMs > cutoffMs) throw new CommittedPlanError("corpus-cutoff-exceeded", [ref], `the commit is after ${doc.cutoff_utc}`);
     const entry = must(ref, `tree ${row.tree}`, () => git.treeEntry(args.repoDir, row.tree, path));
     if (entry === null || entry.mode !== "100644") throw new CommittedPlanError("corpus-tree-membership", [ref], `${path} is not a regular file of tree ${row.tree}`);
     if (entry.blob !== input.blob || entry.blob !== row.blob) throw new CommittedPlanError("corpus-blob-mismatch", [ref], "the tree blob is not the declared blob");
