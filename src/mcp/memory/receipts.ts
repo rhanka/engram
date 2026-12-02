@@ -101,10 +101,100 @@ export interface MemoryHostProfileBindingsV2 {
   parameterProfileSha256: string;
 }
 
+export const MEMORY_HOST_PROFILE_BINDINGS_V2_SCHEMA = closed({
+  wireProfileId: { const: 'sentropic.engram.memory-wire/v2' },
+  wireProfileSha256: sha256,
+  toolSchemaProfileId: { const: 'sentropic.engram.memory-tools/2020-12-v2' },
+  toolSchemaProfileSha256: sha256,
+  parameterProfileId: { const: 'sentropic.parameters/2020-12-bounded-v1' },
+  parameterSchemaVersion: { const: '1.0.0' },
+  parameterProfileSha256: sha256,
+});
+export function validateMemoryHostProfileBindingsV2(
+  value: unknown,
+): { ok: true; value: MemoryHostProfileBindingsV2 } | { ok: false } {
+  try {
+    // One enumeration up front: the generic draft validator below reads its
+    // input more than once, so it runs on the plain snapshot, never on the
+    // public input itself. The snapshot is returned so the provider compares
+    // the frozen pins against what the validator saw (no re-read TOCTOU).
+    const snapshot = snapshotPublicJson(value);
+    if (!validatePublishedJsonSchemaDraft202012(MEMORY_HOST_PROFILE_BINDINGS_V2_SCHEMA, snapshot).ok) {
+      return { ok: false };
+    }
+    return { ok: true, value: snapshot as MemoryHostProfileBindingsV2 };
+  } catch {
+    return { ok: false };
+  }
+}
+
 /** SJ-5c: the host binding set with the `v2` profile set bound. */
 export interface MemoryHostBindingSetV2 extends Omit<MemoryHostBindingSetV1, 'profileBindings'> {
   readonly profileBindings: MemoryHostProfileBindingsV2;
 }
+
+const instant = { type: 'string', pattern: String.raw`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$` } as const;
+const base64 = { type: 'string', pattern: String.raw`^[A-Za-z0-9+/]+={0,2}$`, minLength: 1 } as const;
+
+/**
+ * SJ-5c: the co-signature receipt that admits the `v2` profile set, retargeted
+ * from the seventh-tool variant (`S6A-h`): six tools in both profiles, so the
+ * payload binds the frozen `v2` profile ids and digests instead of a seventh
+ * tool, a manifest hash or a package version. Key trust is not yet anchored:
+ * each attestation is verified against its self-asserted key, so the two
+ * attestations must carry distinct Ed25519 keys but are not pinned to the
+ * production owner keys; that pinning is the separate dossier of SJ §11 and
+ * this lot proves the mechanism with keys generated for the test.
+ */
+export interface CoSignaturePayloadV2 {
+  schema_version: 2;
+  provider_id: 'sentropic.engram.memory';
+  connector_id: 'engram-memory';
+  wire_profile_id: 'sentropic.engram.memory-wire/v2';
+  wire_profile_sha256: string;
+  tool_schema_profile_id: 'sentropic.engram.memory-tools/2020-12-v2';
+  tool_schema_profile_sha256: string;
+  issued_at_utc: string;
+}
+export interface CoSignatureOwnerAttestationV2 {
+  signer_owner_id: 'owner:engram-l4' | 'owner:mcp-platform';
+  public_key_spki_der_base64: string;
+  public_key_spki_sha256: string;
+  alg: 'Ed25519';
+  signature_base64: string;
+  signed_at_utc: string;
+}
+export interface CoSignatureReceiptV2 {
+  payload: CoSignaturePayloadV2;
+  payloadJcsSha256: string;
+  engramOwnerAttestation: CoSignatureOwnerAttestationV2 & { signer_owner_id: 'owner:engram-l4' };
+  sentropicOwnerAttestation: CoSignatureOwnerAttestationV2 & { signer_owner_id: 'owner:mcp-platform' };
+}
+
+const coSignaturePayloadV2Schema = closed({
+  schema_version: { const: 2 },
+  provider_id: { const: 'sentropic.engram.memory' },
+  connector_id: { const: 'engram-memory' },
+  wire_profile_id: { const: 'sentropic.engram.memory-wire/v2' },
+  wire_profile_sha256: sha256,
+  tool_schema_profile_id: { const: 'sentropic.engram.memory-tools/2020-12-v2' },
+  tool_schema_profile_sha256: sha256,
+  issued_at_utc: instant,
+});
+const coSignatureAttestationV2Schema = (ownerId: 'owner:engram-l4' | 'owner:mcp-platform') => closed({
+  signer_owner_id: { const: ownerId },
+  public_key_spki_der_base64: base64,
+  public_key_spki_sha256: sha256,
+  alg: { const: 'Ed25519' },
+  signature_base64: base64,
+  signed_at_utc: instant,
+});
+export const CO_SIGNATURE_RECEIPT_V2_SCHEMA = closed({
+  payload: coSignaturePayloadV2Schema,
+  payloadJcsSha256: sha256,
+  engramOwnerAttestation: coSignatureAttestationV2Schema('owner:engram-l4'),
+  sentropicOwnerAttestation: coSignatureAttestationV2Schema('owner:mcp-platform'),
+});
 
 /**
  * SJ-5c: snapshot a public JSON input with one key read per node and
