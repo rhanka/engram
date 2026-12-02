@@ -332,3 +332,11 @@ export {
   type ShadowVerificationReceiptV1,
   type ShadowVerifierVerdictKindV1,
 } from "./dreaming-shadow.js";
+export {
+  DREAMING_SERVICE_NHI_ID_V1,
+  FORGOTTEN_DELIVERY_WINDOW_V1,
+  selectForgottenPermanentFactsV1,
+  type AdmittedRecallMarkV1,
+  type PromotionAdmitted,
+  type RecallMarkV1,
+} from "./dreaming-promotion.js";
