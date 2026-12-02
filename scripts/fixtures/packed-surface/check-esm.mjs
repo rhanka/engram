@@ -482,6 +482,25 @@ for (const [name, value] of Object.entries({
 if (!dreamingNamespace.TEMPLATE_EVOLUTION_CHANGE_KINDS_V1.includes("requires_new_metamodel_construct")) {
   throw new Error("dreaming change kinds miss requires_new_metamodel_construct");
 }
+for (const [name, value] of Object.entries({
+  FORGOTTEN_DELIVERY_WINDOW_V1: dreamingNamespace.FORGOTTEN_DELIVERY_WINDOW_V1,
+  selectForgottenPermanentFactsV1: dreamingNamespace.selectForgottenPermanentFactsV1,
+  invalidateRecalledMarksV1: dreamingNamespace.invalidateRecalledMarksV1,
+  verifyPromotionOverwriteGuardV1: dreamingNamespace.verifyPromotionOverwriteGuardV1,
+  verifyPromotionEligibilityV1: dreamingNamespace.verifyPromotionEligibilityV1,
+  verifyPromotionAuthorshipV1: dreamingNamespace.verifyPromotionAuthorshipV1,
+  verifyPromotionResubmissionV1: dreamingNamespace.verifyPromotionResubmissionV1,
+  computePromotionExtinctionDigestV1: dreamingNamespace.computePromotionExtinctionDigestV1,
+  verifyTrackTemplateEvolutionRequestV1: dreamingNamespace.verifyTrackTemplateEvolutionRequestV1,
+  routeDreamingPromotionV1: dreamingNamespace.routeDreamingPromotionV1,
+})) {
+  if (value === undefined || value === null) {
+    throw new Error(`Missing ESM dreaming export: ${name}`);
+  }
+}
+if (dreamingNamespace.FORGOTTEN_DELIVERY_WINDOW_V1 !== 8) {
+  throw new Error("dreaming forgotten window differs from contract");
+}
 const dreamingDecl = readDeclarationClosure("dist/dreaming.d.ts");
 for (const name of [
   "DREAMING_SERVICE_NHI_ID",
