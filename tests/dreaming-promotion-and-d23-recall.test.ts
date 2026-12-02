@@ -147,18 +147,42 @@ describe("dreaming promotion and D23 recall", () => {
       ["rec-old-only", "rec-fresh"]);
   });
 
-  it("withholds every mark without a memory identity", () => {
-    const result = select(selectInput({
+  it("a mark carries no class weight and no projectedContextTrigger, uses Sha256Digest, is a reference without the content act, is withheld without a memory identity, and goes at once on tombstone or withdraw", () => {
+    const shaped = select(selectInput({
+      stored_requests: [request("req-1", [])],
+      candidate_records: [record({ record_id: "rec-a", source_digest_sha256: dg("7") })],
+    }));
+    expect(shaped.ok).toBe(true);
+    if (shaped.ok !== true) return;
+    expect(shaped.value.marks).toHaveLength(1);
+    // Exact wire shape: a reference without the content act — no class
+    // weight, no projectedContextTrigger, no summary (D6=refs).
+    expect(Object.keys(shaped.value.marks[0]!).sort()).toEqual([
+      "authored_by",
+      "created_at",
+      "disclosure",
+      "pass_idempotency_key",
+      "record_id",
+      "schema_version",
+      "source_digest_sha256",
+    ]);
+    expect(shaped.value.marks[0]).toEqual({
+      schema_version: 1,
+      record_id: "rec-a",
+      pass_idempotency_key: PASS_KEY,
+      source_digest_sha256: dg("7"),
+      created_at: CLOCK_ISO,
+      authored_by: "dreaming",
+      disclosure: "ref",
+    });
+    const withheld = select(selectInput({
       memory_identity: null,
       stored_requests: [request("req-1", [])],
       candidate_records: [record({ record_id: "rec-a" })],
     }));
-    expect(result.ok).toBe(true);
-    if (result.ok !== true) return;
-    expect(result.value).toEqual({ withheld: true, window_size: 8, marks: [] });
-  });
-
-  it("drops marks at once on tombstone or withdraw", () => {
+    expect(withheld.ok).toBe(true);
+    if (withheld.ok !== true) return;
+    expect(withheld.value).toEqual({ withheld: true, window_size: 8, marks: [] });
     const live = select(selectInput({
       stored_requests: [request("req-1", [])],
       candidate_records: [
@@ -182,6 +206,52 @@ describe("dreaming promotion and D23 recall", () => {
     expect(pruned.ok).toBe(true);
     if (pruned.ok !== true) return;
     expect(pruned.value.surviving.map((mark) => mark.record_id)).toEqual(["rec-keep"]);
+    // A mark with no state row is dropped: only an explicit
+    // accepted_current row keeps a mark (N3).
+    const orphan = invalidateRecalledMarksV1(freeze({
+      marks: JSON.parse(JSON.stringify(live.value.marks.slice(0, 1))),
+      record_states: [{ record_id: "rec-other", state: "accepted_current" }],
+    }));
+    expect(orphan.ok).toBe(true);
+    if (orphan.ok !== true) return;
+    expect(orphan.value.surviving).toEqual([]);
+    // Duplicate ids are refused fail-closed in every list (N3).
+    expectRefusal(select(selectInput({
+      stored_requests: [request("req-1", [])],
+      candidate_records: [record({ record_id: "rec-a" }), record({ record_id: "rec-a" })],
+    })), "DREAMING_INVALID_SCHEMA",
+    "forgotten.candidate_records[1].record_id");
+    expectRefusal(invalidateRecalledMarksV1(freeze({
+      marks: [
+        { schema_version: 1, record_id: "rec-a", pass_idempotency_key: PASS_KEY,
+          source_digest_sha256: dg("0"), created_at: CLOCK_ISO,
+          authored_by: "dreaming", disclosure: "ref" },
+        { schema_version: 1, record_id: "rec-a", pass_idempotency_key: PASS_KEY,
+          source_digest_sha256: dg("0"), created_at: CLOCK_ISO,
+          authored_by: "dreaming", disclosure: "ref" },
+      ],
+      record_states: [{ record_id: "rec-a", state: "accepted_current" }],
+    })), "DREAMING_INVALID_SCHEMA", "invalidate.marks[1].record_id");
+    expectRefusal(invalidateRecalledMarksV1(freeze({
+      marks: [
+        { schema_version: 1, record_id: "rec-a", pass_idempotency_key: PASS_KEY,
+          source_digest_sha256: dg("0"), created_at: CLOCK_ISO,
+          authored_by: "dreaming", disclosure: "ref" },
+      ],
+      record_states: [
+        { record_id: "rec-a", state: "tombstoned" },
+        { record_id: "rec-a", state: "accepted_current" },
+      ],
+    })), "DREAMING_INVALID_SCHEMA", "invalidate.record_states[1].record_id");
+    // An impossible mark instant is refused instead of admitted (N1).
+    expectRefusal(invalidateRecalledMarksV1(freeze({
+      marks: [
+        { schema_version: 1, record_id: "rec-a", pass_idempotency_key: PASS_KEY,
+          source_digest_sha256: dg("0"), created_at: "2026-99-99T99:99:99.999Z",
+          authored_by: "dreaming", disclosure: "ref" },
+      ],
+      record_states: [{ record_id: "rec-a", state: "accepted_current" }],
+    })), "DREAMING_INVALID_SCHEMA", "invalidate.marks[0].created_at");
   });
 
   it("refuses open schemas and never throws past the entry", () => {
@@ -421,5 +491,13 @@ describe("dreaming promotion and D23 recall", () => {
       expect(result.refusal.path).toBe(
         "forgotten.candidate_records[0].retention_expires_at");
     }
+    // An impossible instant passes the shape regex but fails the
+    // round-trip, so it is refused instead of admitted (N1).
+    expectRefusal(select(selectInput({
+      stored_requests: [request("req-1", [])],
+      candidate_records: [record({ record_id: "rec-y",
+        retention_expires_at: "2026-02-30T02:00:00.000Z" })],
+    })), "DREAMING_INVALID_SCHEMA",
+    "forgotten.candidate_records[0].retention_expires_at");
   });
 });
