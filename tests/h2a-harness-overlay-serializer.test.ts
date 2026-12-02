@@ -338,3 +338,103 @@ describe("4-E3 RED2 tighten-only refusals and escalation", () => {
     ); // Kills mutant: drop superset check
   });
 });
+describe("4-E3 RED2 D18 D10 CONTROL and escalation", () => {
+  function parentWith(kind: string, constraint: Record<string, unknown>): Record<string, unknown> {
+    return {
+      repoOverlay: {
+        decisions: [
+          {
+            entityId: "hd_parent00000000000000000000000001",
+            ruleKind: kind,
+            summary: "Parent rule",
+            constraint,
+            mandateDigest: HARNESS_DIGEST,
+            recordedInEngramTxId: "tx_parent00000000000000000000000001",
+          },
+        ],
+      },
+    };
+  }
+  function expectRefused(out: unknown, code: string): void {
+    expect((out as { status: string }).status).toBe("refused");
+    expect((out as { diagnosticCode: string }).diagnosticCode).toBe(code);
+  }
+  it("refuses D18 and D10 relaxations and CONTROL on repo policies", () => {
+    const d18Parent = parentWith("d18-non-memory-slice-policy", { allowedSlices: ["track", "git"] });
+    const d18Policy = signedD18Policy("PRINCIPAL", ["track", "git", "architecture", "rules"]);
+    const d18Input = {
+      ...baseInput(),
+      parentOverlays: d18Parent,
+      signedD18PolicyEnvelopeUtf8: d18Policy,
+      overlayDelta: {
+        ruleKind: "d18-non-memory-slice-policy",
+        summary: "Widen D18 slices",
+        constraint: { allowedSlices: ["track", "git", "architecture"] },
+      },
+    };
+    expectRefused(
+      recordHarnessDecisionAndSerializeOverlay(d18Input, baseOpts()),
+      "MM_OVERLAY_RELAXATION_FORBIDDEN",
+    ); // Kills mutant: drop subset check
+    const d10Input = {
+      ...baseInput(),
+      tier: "workspace",
+      workspaceScopeSlug: "team-a",
+      developerPseudoId: `dev_${"e".repeat(32)}`,
+      overlayDelta: {
+        ruleKind: "d10-context-transfer-policy",
+        summary: "Enable remote logs when repo forbids",
+        constraint: { allowRemoteContextLogsWhenMandated: true },
+      },
+    };
+    expectRefused(
+      recordHarnessDecisionAndSerializeOverlay(d10Input, baseOpts()),
+      "MM_OVERLAY_RELAXATION_FORBIDDEN",
+    ); // Kills mutant: drop repo-false guard
+    const controlMand = signedMandate("CONTROL", ["harness:decision:write"], "decControl");
+    const controlPolicy = signedD18Policy("PRINCIPAL", ["track", "git", "architecture", "rules"]);
+    const controlD18 = {
+      ...baseInput(),
+      mandateId: controlMand.mandateId,
+      writerMandate: controlMand.wire,
+      signedD18PolicyEnvelopeUtf8: controlPolicy,
+      overlayDelta: {
+        ruleKind: "d18-non-memory-slice-policy",
+        summary: "CONTROL signs repo D18",
+        constraint: { allowedSlices: ["track"] },
+      },
+    };
+    expectRefused(
+      recordHarnessDecisionAndSerializeOverlay(controlD18, baseOpts()),
+      "MM_AUTH_MANDATE_MISSING_OR_INVALID",
+    ); // Kills mutant: allow CONTROL on repo
+    const controlD10 = {
+      ...baseInput(),
+      mandateId: controlMand.mandateId,
+      writerMandate: controlMand.wire,
+      overlayDelta: {
+        ruleKind: "d10-context-transfer-policy",
+        summary: "CONTROL signs repo D10",
+        constraint: { allowRemoteContextLogsWhenMandated: false },
+      },
+    };
+    expectRefused(
+      recordHarnessDecisionAndSerializeOverlay(controlD10, baseOpts()),
+      "MM_AUTH_MANDATE_MISSING_OR_INVALID",
+    ); // Kills mutant: allow CONTROL on repo
+  });
+  it("escalates contradictory wrappers", () => {
+    const parents = parentWith("require-command-wrapper", { commandWrappers: ["make-only"] });
+    const input = {
+      ...baseInput(),
+      parentOverlays: parents,
+      overlayDelta: {
+        ruleKind: "require-command-wrapper",
+        summary: "Add npm-direct beside make-only",
+        constraint: { commandWrappers: ["make-only", "npm-direct"] },
+      },
+    };
+    const out = recordHarnessDecisionAndSerializeOverlay(input, baseOpts());
+    expectRefused(out, "H2A_OVERLAY_PRECEDENCE_CONFLICT_ESCALATED"); // Kills mutant: drop incompat check
+  });
+});
