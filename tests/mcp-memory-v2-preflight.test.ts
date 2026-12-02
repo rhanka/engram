@@ -289,7 +289,6 @@ function testOptions(
 }
 
 describe('tests/mcp-memory-v2-preflight.test.ts', () => {
-
   it('t1: with the v1 profile set bound the provider starts as today', () => {
     const captured: { authorizeCtx?: unknown } = {};
     const adapter = createEngramMemoryProviderV1(
@@ -778,6 +777,106 @@ describe('tests/mcp-memory-v2-preflight.test.ts', () => {
     });
   });
 
+  it('n2: an impossibly dated but correctly signed receipt refuses', () => {
+    // '2026-99-99T99:99:99.999Z' matches the instant shape but is not a
+    // calendar instant; signed by two fresh keys so only the date refuses.
+    const impossible = signReceiptV2({ issued_at_utc: '2026-99-99T99:99:99.999Z' });
+    expect(verifyCoSignatureReceiptV2(impossible)).toEqual({
+      ok: false,
+      reason: 'Invalid co-signature receipt',
+    });
+  });
+
+  it('m1: hostile factory inputs fail as the typed preflight refusal', () => {
+    // A throwing getter on the receipt option never escapes past the entry.
+    const getterOptions = testOptions(v2Bindings, {}, {});
+    Object.defineProperty(getterOptions, 'coSignatureReceipt', {
+      get() {
+        throw new Error('PROBE-GETTER');
+      },
+      enumerable: true,
+      configurable: true,
+    });
+    try {
+      createEngramMemoryProviderV1(getterOptions);
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(McpMemoryPreflightError);
+      expect((error as McpMemoryPreflightError).code).toBe('MCP_MEMORY_PREFLIGHT_FAILED');
+    }
+    // A proxy that serves the v2 set through descriptors but throws in its
+    // `get` trap never throws the raw probe past the entry either: the
+    // frozen comparisons run against the validator snapshot, not the proxy.
+    const evilBindings = new Proxy({ ...v2Bindings }, {
+      get() {
+        throw new Error('PROBE-GET');
+      },
+    });
+    let evilRaw: unknown;
+    try {
+      createEngramMemoryProviderV1(
+        testOptions(evilBindings, {}, { coSignatureReceipt: RECEIPT_FIXTURE }),
+      );
+    } catch (error) {
+      evilRaw = error;
+    }
+    expect(
+      evilRaw === undefined ||
+        (evilRaw instanceof McpMemoryPreflightError &&
+          (evilRaw as McpMemoryPreflightError).code === 'MCP_MEMORY_PREFLIGHT_FAILED'),
+    ).toBe(true);
+  });
+
+  it('n1: the sentropic half is pinned too, and the asset check pins positive', () => {
+    // Corrupting the sentropic signature or key digest refuses (X4).
+    const badSentropicSig = JSON.parse(JSON.stringify(RECEIPT_FIXTURE)) as CoSignatureReceiptV2;
+    const sentSig = badSentropicSig.sentropicOwnerAttestation.signature_base64;
+    badSentropicSig.sentropicOwnerAttestation.signature_base64 =
+      sentSig.slice(0, 10) + (sentSig[10] === 'A' ? 'B' : 'A') + sentSig.slice(11);
+    expect(verifyCoSignatureReceiptV2(badSentropicSig)).toEqual({
+      ok: false,
+      reason: 'Co-signature signature invalid',
+    });
+    const badSentropicKey = JSON.parse(JSON.stringify(RECEIPT_FIXTURE)) as CoSignatureReceiptV2;
+    badSentropicKey.sentropicOwnerAttestation.public_key_spki_sha256 = 'f'.repeat(64);
+    expect(verifyCoSignatureReceiptV2(badSentropicKey)).toEqual({
+      ok: false,
+      reason: 'Co-signature key digest mismatch',
+    });
+    // The activation asset check pins the positive direction; its negative
+    // direction has no seam without touching shipped bytes, so it stays a
+    // known-unpinned line for the conductor (X9).
+    expect(verifyMemoryFrozenProfileAssetsV2()).toBe(true);
+  });
+
+  it('n4: a v1-bound provider never surfaces session_binding', async () => {
+    // Cross-mode: the provider bound v1, but the invocation carries a `v2`
+    // projection with a host-verified binding. The provider drops it; only a
+    // `v2`-bound provider copies it (t5). A `v1` wire id carrying a binding
+    // never reaches the provider at all: the platform projection refuses the
+    // closed record, so the absence below is airtight in both directions.
+    const v1Captured: { authorizeCtx?: unknown } = {};
+    const v1 = createEngramMemoryProviderV1(
+      testOptions(MEMORY_FROZEN_PROFILE_BINDINGS_V1, v1Captured),
+    );
+    const crossResult = await v1.invokeTool({
+      ctx: testCtx(
+        { session_binding: { ...SESSION_BINDING } },
+        { memoryWireProfileId: 'sentropic.engram.memory-wire/v2' },
+      ),
+      capabilityRef: 'engram_memory_search',
+      input: { query: 'retry policy and backoff', purpose_ref: 'purpose:sj5c' },
+    } as McpMemoryStandardInvocation);
+    expect(crossResult.ok).toBe(true);
+    expect('session_binding' in (v1Captured.authorizeCtx as Record<string, unknown>)).toBe(false);
+    await expect(
+      v1.invokeTool({
+        ctx: testCtx({ session_binding: { ...SESSION_BINDING } }),
+        capabilityRef: 'engram_memory_search',
+        input: { query: 'retry policy and backoff', purpose_ref: 'purpose:sj5c' },
+      } as McpMemoryStandardInvocation),
+    ).rejects.toThrow(MemoryTrustedContextError);
+  });
 });
 
 interface ProxyStats {
