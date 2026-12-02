@@ -364,6 +364,24 @@ export function admitAuthoredViewEntry(
 
 export interface SessionContextEngineKeyV1 { readonly tenantId: string; readonly workspaceId: string; readonly derivedWorktreeId: string; readonly roleRef?: string; readonly sessionId: string; }
 
+export type SessionReadOnlySliceV1 = "track" | "git" | "architecture" | "rules";
+
+export interface SessionReadOnlyComputationV1 {
+  readonly key: SessionContextEngineKeyV1;
+  readonly allowedSlices: readonly SessionReadOnlySliceV1[];
+  readonly request: SessionContextRequestV1;
+}
+
+export interface SessionReadOnlyComputedV1 {
+  readonly queryId: string;
+  readonly queryDigest: Sha256Digest;
+  readonly mode: "diff" | "full";
+  readonly watermark: SessionContextWatermarkV1;
+  readonly items: readonly SessionContextItemRefV1[];
+  readonly readySlicePayloads: Partial<Record<SessionReadOnlySliceV1, string>>;
+  readonly byteLength: number;
+}
+
 export interface SessionContextReaderV1 {
   readonly isLocal?: boolean;
   readonly contentAuthorized?: boolean;
@@ -404,6 +422,7 @@ export interface SessionContextEngineV1 {
     atCursor: Cursor,
   ): void;
   requestContext(key: SessionContextEngineKeyV1, request: SessionContextRequestV1): Promise<Result<SessionContextDeliveryV1>>;
+  computeReadOnlyDelivery(input: SessionReadOnlyComputationV1): SessionReadOnlyComputedV1;
   recomputeDelivery(input: {
     readonly scope: SessionFrontScopeV1;
     readonly eventRecordId: string;
@@ -445,6 +464,7 @@ export function createSessionContextEngineV1(options: {
   const annotations = new Map<string, { readonly cursor: Cursor; readonly ordinal: number }[]>();
   const slotEventIds = new Map<string, Set<string>>();
   const seen = new Map<string, { watermark: SessionContextWatermarkV1; refs: Set<string> }>();
+  const readOnlySeen = new Map<string, { watermark: SessionContextWatermarkV1; refs: Set<string> }>();
   const keyOfSession = new Map<string, string>();
   const sessionKeysBySpace = new Map<string, Set<string>>();
   const persisted = new Set<string>();
@@ -1179,6 +1199,75 @@ export function createSessionContextEngineV1(options: {
         return deliver(diff.items, diff.rawTextByRef, "diff", heldRefs, diff.overflow);
       });
     },
+    computeReadOnlyDelivery(input) {
+      const keyString = keyOf(input.key);
+      const query = buildInitialQuery(input.key);
+      const allowed = new Set<string>(input.allowedSlices);
+      const scopedRules =
+        options.rulesProvider === undefined
+          ? undefined
+          : (candidate: SessionContextQueryV1, at: Cursor) =>
+              options.rulesProvider!(candidate, at).filter((entry) => {
+                const slice = entry.slice ?? "rules";
+                return slice !== "memory" && allowed.has(slice);
+              });
+      const evaluated = evaluateSessionContextView({
+        query,
+        cursor,
+        ...(scopedRules === undefined ? {} : { rulesProvider: scopedRules }),
+        viewMaxTokens: effectiveMaxTokens,
+        ...(options.maxTokensOverride === undefined ? {} : { maxTokensOverride: options.maxTokensOverride }),
+        ...(options.countTokens === undefined ? {} : { countTokens: options.countTokens }),
+      });
+      const slot = JSON.stringify([keyString, input.key.sessionId]);
+      const prior = readOnlySeen.get(slot);
+      const watermark: SessionContextWatermarkV1 = {
+        queryId: query.queryId,
+        queryVersion: query.version,
+        cursor,
+      };
+      if (input.request.reset !== undefined || input.request.held === undefined) {
+        const refs = new Set(evaluated.items.map((item) => item.ref));
+        readOnlySeen.set(slot, { watermark, refs });
+        return {
+          queryId: query.queryId,
+          queryDigest: query.digest,
+          mode: "full",
+          watermark,
+          items: [...evaluated.items],
+          readySlicePayloads: { ...evaluated.readySlicePayloads },
+          byteLength: evaluated.byteLength,
+        };
+      }
+      const held = input.request.held;
+      const matchesPrior =
+        prior !== undefined &&
+        held.queryId === prior.watermark.queryId &&
+        held.queryVersion === prior.watermark.queryVersion &&
+        held.cursor === prior.watermark.cursor;
+      const heldRefs = matchesPrior ? prior!.refs : new Set<string>();
+      const diff = diffSessionContextViews({
+        nowView: evaluated,
+        heldRefs,
+        viewMaxTokens: effectiveMaxTokens,
+        ...(options.countTokens === undefined ? {} : { countTokens: options.countTokens }),
+      });
+      const nextRefs = new Set(heldRefs);
+      for (const item of diff.items) {
+        if (item.change === "withdrawn") nextRefs.delete(item.ref);
+        else nextRefs.add(item.ref);
+      }
+      readOnlySeen.set(slot, { watermark, refs: nextRefs });
+      return {
+        queryId: query.queryId,
+        queryDigest: query.digest,
+        mode: "diff",
+        watermark,
+        items: [...diff.items],
+        readySlicePayloads: { ...diff.readySlicePayloads },
+        byteLength: diff.byteLength,
+      };
+    },
     async recomputeDelivery(rawInput) {
       let scopeObj: SessionFrontScopeV1;
       let eventRecordId: string;
@@ -1395,6 +1484,14 @@ export function createSessionContextEngineV1(options: {
     },
   };
 }
+
+function readOnlyComputationProof(compute: SessionContextEngineV1["computeReadOnlyDelivery"]): void {
+  // @ts-expect-error the read-only computation crosses the journal boundary, never a raw string
+  void compute("not-a-read-only-computation");
+  // @ts-expect-error the read-only key is shaped, never a raw envelope
+  void compute({ key: "not-a-key", allowedSlices: [], request: {} });
+}
+void readOnlyComputationProof;
 
 function shadowAdmissionProof(
   rawSelector: SessionContextSelectorV1,
