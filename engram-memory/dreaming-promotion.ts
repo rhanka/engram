@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { canonicalizeJcs } from "./canonical-json.js";
 import {
   assertClosedKeys,
   enterDreaming,
@@ -332,5 +334,100 @@ export function verifyPromotionEligibilityV1(input: unknown)
     }
     return Object.freeze({ template_id: templateId, proposal_kind: kind,
       eligible: true as const }) as AdmittedEligibilityV1;
+  });
+}
+
+export interface PromotionAuthorshipV1 {
+  readonly proposal_author_subject: string;
+  readonly reviewer_subject: string;
+}
+export type AdmittedAuthorshipV1 = PromotionAdmitted<"promotion_authorship", PromotionAuthorshipV1>;
+
+const AUTHORSHIP_KEYS = new Set(["proposal_author_subject", "reviewer_subject",
+  "dreaming_service_subject"]);
+const AUTHORSHIP_REQUIRED = [...AUTHORSHIP_KEYS];
+
+/** `D1=borne-review`: the dreaming service never reviews its own draft (`S3 §3.2`). */
+export function verifyPromotionAuthorshipV1(input: unknown)
+  : DreamingResultV1<AdmittedAuthorshipV1> {
+  return enterDreaming("authorship", () => {
+    const rec = readRootRecordOnce(input, "authorship");
+    assertClosedKeys(rec, "authorship", AUTHORSHIP_KEYS, AUTHORSHIP_REQUIRED);
+    const author = parseNonBlankId(rec.proposal_author_subject!, "authorship.proposal_author_subject");
+    const reviewer = parseNonBlankId(rec.reviewer_subject!, "authorship.reviewer_subject");
+    const service = parseNonBlankId(rec.dreaming_service_subject!,
+      "authorship.dreaming_service_subject");
+    if (author !== service) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "authorship.proposal_author_subject",
+        "promotion drafts are authored by the dreaming service",
+        "author_not_dreaming_service");
+    }
+    if (reviewer === author) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "reviewer_subject",
+        "the dreaming service cannot review its own promotion",
+        "self_promotion_refused");
+    }
+    return Object.freeze({ proposal_author_subject: author,
+      reviewer_subject: reviewer }) as AdmittedAuthorshipV1;
+  });
+}
+
+const EXTINCTION_DOMAIN = "engram-memory/dreaming-promotion-extinction/v1\0";
+
+export interface PromotionExtinctionV1 {
+  readonly extinction_marker_digest: Digest;
+}
+export type AdmittedExtinctionV1 = PromotionAdmitted<"promotion_extinction", PromotionExtinctionV1>;
+
+const EXTINCTION_KEYS = new Set(["proposal_digest"]);
+const EXTINCTION_REQUIRED = [...EXTINCTION_KEYS];
+
+const RESUBMISSION_KEYS = new Set(["proposal_digest", "extinction_marker_digests"]);
+const RESUBMISSION_REQUIRED = [...RESUBMISSION_KEYS];
+
+/** Cross-pass extinction marker for a refused proposal (`T-M-C`, `S3 §1.4`). */
+export function computePromotionExtinctionDigestV1(input: unknown)
+  : DreamingResultV1<AdmittedExtinctionV1> {
+  return enterDreaming("extinction", () => {
+    const rec = readRootRecordOnce(input, "extinction");
+    assertClosedKeys(rec, "extinction", EXTINCTION_KEYS, EXTINCTION_REQUIRED);
+    const digest = parseDigest(rec.proposal_digest!, "extinction.proposal_digest");
+    const hash = createHash("sha256");
+    hash.update(EXTINCTION_DOMAIN, "utf8");
+    hash.update(canonicalizeJcs({ proposal_digest: digest }), "utf8");
+    return Object.freeze({
+      extinction_marker_digest: `sha256:${hash.digest("hex")}` as Digest,
+    }) as AdmittedExtinctionV1;
+  });
+}
+
+/** A refused proposal stays blocked while its extinction marker stands (`T-M-C`). */
+export function verifyPromotionResubmissionV1(input: unknown)
+  : DreamingResultV1<{ readonly clear: true }> {
+  return enterDreaming("resubmission", () => {
+    const rec = readRootRecordOnce(input, "resubmission");
+    assertClosedKeys(rec, "resubmission", RESUBMISSION_KEYS, RESUBMISSION_REQUIRED);
+    const digest = parseDigest(rec.proposal_digest!, "resubmission.proposal_digest");
+    const rawMarkers = rec.extinction_marker_digests!;
+    if (!Array.isArray(rawMarkers)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "resubmission.extinction_marker_digests",
+        "resubmission.extinction_marker_digests must be a digest list");
+    }
+    const markers: Digest[] = [];
+    for (let i = 0; i < rawMarkers.length; i += 1) {
+      markers.push(parseDigest(rawMarkers[i]!,
+        `resubmission.extinction_marker_digests[${i}]`));
+    }
+    const computed = computePromotionExtinctionDigestV1({ proposal_digest: digest });
+    if (computed.ok !== true) {
+      refuseDreaming(computed.refusal.code, computed.refusal.path,
+        computed.refusal.message, computed.refusal.reason);
+    }
+    if (markers.includes(computed.value.extinction_marker_digest)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "proposal_digest",
+        "refused proposal is extinct until new verified primary facts arrive",
+        "refused_proposal_extinct");
+    }
+    return Object.freeze({ clear: true as const });
   });
 }
