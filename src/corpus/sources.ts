@@ -1,25 +1,35 @@
 // Corpus source bytes: committed-plan validation (plan/11 P03).
-// Strict intake of P05 is wired in tree-02 (readCommittedPlan); the shape predicate below is intake-free.
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { parseStrictJson } from "./identity.js";
+const sha256Hex = (data: string | Buffer): string => createHash("sha256").update(data).digest("hex");
 export interface CommittedPlanInput { source_ref: string; uri: string; tree: string; blob: string; raw_sha256: string; dedup_clusters: string[]; }
 export interface CommittedPlanVersion { source_ref: string; source_version: string; tree: string; blob: string; }
 export interface CommittedPlanPins { extractor: string; grammar: string; profile: string; }
 export interface CommittedPlanInner { scope_ref: string; purpose_ref: string; permitted_use: string; family_id: string; split: string; cutoff_ref: string; grouping: string; exclusions: string[]; inputs: CommittedPlanInput[]; }
 export interface CommittedPlanDoc { schema: "engram_corpus_committed_plan_v1"; plan: CommittedPlanInner; source_versions: CommittedPlanVersion[]; notice_sha256: string; cutoff_utc: string; producer_pins: CommittedPlanPins; }
+export interface CommittedPlanGit {
+  commitTree(repoDir: string, commit: string): string;
+  commitTime(repoDir: string, commit: string): string;
+  treeEntry(repoDir: string, tree: string, path: string): { mode: string; blob: string } | null;
+  readBlob(repoDir: string, blob: string): Buffer;
+}
+export interface SourceByteView { source_ref: string; path: string; tree: string; blob: string; bytes: Buffer; start: number; end: number; }
+export interface ClosedSourceInput { source_ref: string; uri: string; tree: string; blob: string; raw_sha256: string; dedup_clusters: string[]; }
+export interface AdmittedCommittedPlan { inputSchema: "engram_corpus_committed_plan_v1"; inputSha256: string; cutoffUtc: string; inputs: ClosedSourceInput[]; sources: SourceByteView[]; }
+export interface AdmitCommittedPlanArgs<T> { planText: string; repoDir: string; purpose: string; split: string; notice: string | Buffer; git?: CommittedPlanGit; extractor: (admitted: AdmittedCommittedPlan) => T; }
 export class CommittedPlanError extends Error {
-  constructor(readonly code: string, readonly sources: string[], detail: string) {
-    super(`${sources.join(",")}: ${detail} [${code}]`);
-    this.name = "CommittedPlanError";
-  }
+  constructor(readonly code: string, readonly sources: string[], detail: string) { super(`${sources.join(",")}: ${detail} [${code}]`); this.name = "CommittedPlanError"; }
 }
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 const isStr = (v: unknown): v is string => typeof v === "string" && v.length > 0;
 const isDigest = (v: unknown): v is string => typeof v === "string" && DIGEST.test(v);
 const strs = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr) && new Set(v as string[]).size === (v as string[]).length;
-function keysOk(v: unknown, want: string[]): v is Record<string, unknown> {
+const keysOk = (v: unknown, want: string[]): v is Record<string, unknown> => {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
   const ks = Object.keys(v);
   return ks.length === want.length && want.every((k) => ks.includes(k));
-}
+};
 function inputOk(v: unknown): boolean {
   if (!keysOk(v, ["source_ref", "uri", "tree", "blob", "raw_sha256", "dedup_clusters"])) return false;
   const r = v as Record<string, unknown>;
@@ -46,4 +56,66 @@ export function committedPlanShapeOk(doc: unknown): boolean {
   if (!keysOk(r["producer_pins"], ["extractor", "grammar", "profile"])) return false;
   const q = r["producer_pins"] as Record<string, unknown>;
   return isDigest(q["extractor"]) && isDigest(q["grammar"]) && isDigest(q["profile"]);
+}
+function isolatedEnv(): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" };
+  for (const k of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]) delete env[k];
+  return env;
+}
+function must<T>(ref: string, what: string, fn: () => T): T {
+  try { return fn(); } catch { throw new CommittedPlanError("corpus-git-resolution", [ref], `${what} does not resolve`); }
+}
+// The only git access of P03: regular blob reads by OID under the named tree, never the worktree.
+export function liveCommittedPlanGit(): CommittedPlanGit {
+  const run = (repoDir: string, ...args: string[]): Buffer => execFileSync("git", args, { cwd: repoDir, encoding: "buffer", env: isolatedEnv() }) as Buffer;
+  const text = (repoDir: string, ...args: string[]): string => run(repoDir, ...args).toString("utf8").trim();
+  return {
+    commitTree: (repoDir, commit) => text(repoDir, "rev-parse", `${commit}^{tree}`),
+    commitTime: (repoDir, commit) => text(repoDir, "show", "-s", "--format=%cI", commit),
+    treeEntry: (repoDir, tree, path) => {
+      const line = text(repoDir, "ls-tree", tree, "--", path);
+      if (line === "") return null;
+      const hit = /^(\d+) blob ([0-9a-f]{40})\t/.exec(line);
+      return hit?.[1] === undefined || hit?.[2] === undefined ? null : { mode: hit[1] as string, blob: hit[2] as string };
+    },
+    readBlob: (repoDir, blob) => run(repoDir, "cat-file", "blob", blob),
+  };
+}
+// Strict intake of P05, then the closed shape: a foreign label is refused before anything else reads a byte.
+export function readCommittedPlan(planText: string): CommittedPlanDoc {
+  const doc: unknown = parseStrictJson(planText);
+  const label = typeof doc === "object" && doc !== null && !Array.isArray(doc) ? String((doc as { schema?: unknown }).schema) : typeof doc;
+  if (label !== "engram_corpus_committed_plan_v1") throw new CommittedPlanError("corpus-plan-schema", [], `wanted engram_corpus_committed_plan_v1, saw ${label}`);
+  if (!committedPlanShapeOk(doc)) throw new CommittedPlanError("corpus-plan-shape", [], "document is not the closed committed plan");
+  return doc as CommittedPlanDoc;
+}
+// Resolve every source_ref to one commit, its tree, a repository-relative path and the matching blob
+// in that tree. Membership, the full byte range and the blob digest are checked before the extractor runs.
+export function admitCommittedPlan<T>(args: AdmitCommittedPlanArgs<T>): T {
+  const git = args.git ?? liveCommittedPlanGit();
+  const doc = readCommittedPlan(args.planText);
+  const sources: SourceByteView[] = [];
+  for (const input of doc.plan.inputs) {
+    const ref = input.source_ref;
+    const rows = doc.source_versions.filter((v) => v.source_ref === ref);
+    if (rows.length === 0) throw new CommittedPlanError("corpus-source-version-missing", [ref], "no source_version row resolves this source_ref");
+    const row = rows[0] as CommittedPlanVersion;
+    const lead = `git:${row.source_version}:`;
+    if (!input.uri.startsWith(lead)) throw new CommittedPlanError("corpus-uri-mismatch", [ref], `uri does not supply the input path under ${lead}`);
+    const path = input.uri.slice(lead.length);
+    if (path === "" || path.startsWith("/") || path.includes("\\") || path.split("/").includes("..")) throw new CommittedPlanError("corpus-path-escape", [ref], `uri path ${path} leaves the plan`);
+    if (ref !== `${doc.plan.scope_ref}:${path}`) throw new CommittedPlanError("corpus-source-ref-mismatch", [ref], `source_ref does not name the uri path ${path}`);
+    const tree = must(ref, `commit ${row.source_version}`, () => git.commitTree(args.repoDir, row.source_version));
+    if (tree !== row.tree || tree !== input.tree) throw new CommittedPlanError("corpus-tree-mismatch", [ref], "the commit does not resolve to the declared tree");
+    const entry = must(ref, `tree ${row.tree}`, () => git.treeEntry(args.repoDir, row.tree, path));
+    if (entry === null || entry.mode !== "100644") throw new CommittedPlanError("corpus-tree-membership", [ref], `${path} is not a regular file of tree ${row.tree}`);
+    if (entry.blob !== input.blob || entry.blob !== row.blob) throw new CommittedPlanError("corpus-blob-mismatch", [ref], "the tree blob is not the declared blob");
+    const bytes = must(ref, `blob ${entry.blob}`, () => git.readBlob(args.repoDir, entry.blob));
+    if (`sha256:${sha256Hex(bytes)}` !== input.raw_sha256) throw new CommittedPlanError("corpus-digest-mismatch", [ref], "the blob bytes do not match raw_sha256");
+    sources.push({ source_ref: ref, path, tree: row.tree, blob: entry.blob, bytes, start: 0, end: bytes.length });
+  }
+  const inputs = [...doc.plan.inputs]
+    .sort((a, b) => (a.source_ref < b.source_ref ? -1 : a.source_ref > b.source_ref ? 1 : 0))
+    .map((i) => ({ source_ref: i.source_ref, uri: i.uri, tree: i.tree, blob: i.blob, raw_sha256: i.raw_sha256, dedup_clusters: [...i.dedup_clusters] }));
+  return args.extractor({ inputSchema: "engram_corpus_committed_plan_v1", inputSha256: `sha256:${sha256Hex(args.planText)}`, cutoffUtc: doc.cutoff_utc, inputs, sources });
 }
