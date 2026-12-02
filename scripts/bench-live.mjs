@@ -126,8 +126,17 @@ function git(cwd, argv, { timeoutMs, discardStdout = false }) {
       encoding: discardStdout ? undefined : "buffer",
     },
   );
-  if (result.error) return { status: null, stdout: Buffer.alloc(0), stderr: String(result.error), spawned: false };
-  return { status: result.status, stdout: result.stdout ?? Buffer.alloc(0), stderr: result.stderr?.toString() ?? "", spawned: true };
+  if (result.error) {
+    // A spawnSync timeout (ETIMEDOUT) means the child outlived its per-oracle
+    // budget; any other spawn error is an infrastructure failure. Callers on a
+    // capped run can only treat the timeout as cap-exhaustion deterministically
+    // when they know which cause fired, so report it explicitly instead of
+    // forcing them to re-guess from a second wall-clock read.
+    const message = String(result.error);
+    const spawnTimedOut = result.error?.code === "ETIMEDOUT" || message.includes("ETIMEDOUT");
+    return { status: null, stdout: Buffer.alloc(0), stderr: message, spawned: false, spawnTimedOut };
+  }
+  return { status: result.status, stdout: result.stdout ?? Buffer.alloc(0), stderr: result.stderr?.toString() ?? "", spawned: true, spawnTimedOut: false };
 }
 
 function storageBytes(root) {
@@ -410,7 +419,16 @@ function runOracleBatchTimed(timedOracles, repos, timeoutMs, discardStdout, capM
     const result = git(cwd, oracleDef.argv, { timeoutMs: perOracleTimeout, discardStdout });
     oracleRuns += 1;
     if (!result.spawned) {
-      if (capMs !== null && performance.now() - started >= capMs) {
+      // Deterministic cap reporting: on a capped run the per-oracle budget is
+      // derived from the remaining cap (min(timeoutMs, ceil(capMs - elapsed))),
+      // so a spawnSync timeout necessarily exhausts the cap — report it as the
+      // baseline timeout without re-reading the wall clock. Re-reading the
+      // clock here raced the timeout at the millisecond boundary (elapsed just
+      // below the cap misreported a genuine cap-exhaustion as "subprocess
+      // unavailable" with baselineTimedOut=false while still scoring at the
+      // cap). Non-timeout spawn failures keep the wall-clock check: they are
+      // infrastructure errors, not cap-exhaustion.
+      if (capMs !== null && (result.spawnTimedOut === true || performance.now() - started >= capMs)) {
         timedOut = true;
         spawnError = `baseline exceeded baselineCapMs (${capMs}ms)`;
       } else {
