@@ -13,7 +13,6 @@ import {
   validateSessionExtractionProposalBatch,
 } from "@sentropic/engram/session-front-contracts";
 import * as rootNamespace from "@sentropic/engram";
-import * as dreamingNamespace from "@sentropic/engram/dreaming";
 import * as lineageRegistryNamespace from "@sentropic/engram/lineage-registry";
 import * as h2aLineageNamespace from "@sentropic/engram/h2a-lineage";
 import {
