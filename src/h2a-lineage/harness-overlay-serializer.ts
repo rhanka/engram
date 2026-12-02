@@ -253,6 +253,29 @@ function screensDeny(summary: string): boolean {
   if (!r.ok) return true;
   return !r.value.allowed;
 }
+// In-memory recording ledger (row 64 admits only src/h2a-lineage/*; the
+// canonical journal port lands with row 65). Keyed by idempotencyKey for
+// identical-digest replay; slot ledgers accumulate same-tier decisions.
+interface LedgerEntry {
+  readonly inputDigest: string;
+  readonly result: Extract<RecordHarnessDecisionResult, { status: "recorded-and-serialized" }>;
+}
+const idemLedger = new Map<string, LedgerEntry>();
+const slotLedger = new Map<string, HarnessOverlayDecision[]>();
+const linkLedger = new Map<string, H2aOverlayLinkEntry>();
+function canonConstraint(
+  kind: HarnessRuleKind, c: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(c)) {
+    if (Array.isArray(v) && v.every((e) => typeof e === "string")) {
+      out[k] = canonStrList(v as readonly string[]);
+    } else {
+      out[k] = v;
+    }
+  }
+  return Object.freeze(out);
+}
 function strList(v: unknown): v is readonly string[] {
   return Array.isArray(v) && v.every((e) => typeof e === "string" && e.trim().length > 0);
 }
@@ -528,22 +551,11 @@ export const D18_POLICY_ENVELOPE_PATH = ".h2a/policies/d18-readonly-slices.v1.js
 // and tightening screen is forbidden (row 65 must not re-export this).
 function buildOverlayJson(
   input: AdmittedInput, decision: HarnessOverlayDecision, d18: D18OverlayProjection | null,
+  priorSlot: readonly HarnessOverlayDecision[] = [],
 ): SerializedH2aHarnessOverlayV1 {
-  const prior: HarnessOverlayDecision[] = [];
-  const pushPrior = (d: readonly HarnessOverlayDecision[] | void): void => {
-    if (d === undefined) return;
-    if (!Array.isArray(d)) return;
-    for (const e of d) {
-      if (e === null || typeof e !== "object") continue;
-      if (input.overlayDelta.supersedesDecisionNodeId !== undefined) {
-        if ((e as HarnessOverlayDecision).entityId === input.overlayDelta.supersedesDecisionNodeId) continue;
-      }
-      prior.push(e as HarnessOverlayDecision);
-    }
-  };
-  pushPrior(input.parentOverlays?.repoOverlay?.decisions);
-  pushPrior(input.parentOverlays?.workspaceOverlay?.decisions);
-  const decisions = [...prior, decision].sort(byEntity);
+  // Ancestor overlays constrain tightening only; the child tier file holds
+  // its own slot-ledger decisions (sorted), never ancestor decisions.
+  const decisions = [...priorSlot, decision].sort(byEntity);
   const base = {
     schema: "h2a.harness-overlay/v1", tier: input.tier, precedence: "tighten-only",
     repositoryId: input.repositoryId, harnessTemplateEnvelope: input.harnessTemplateEnvelope,
@@ -618,21 +630,55 @@ function verifyD18Policy(i: AdmittedInput, trust: AdmittedOptions["trustRoot"]):
   } catch {
     return { ok: false, diag: d18Fail("must parse as JSON object") };
   }
+  const topKeys = Object.keys(doc).sort();
+  const wantTop = ["actor", "artifactKind", "body", "createdAt", "id", "protocol", "signatures", "type", "version"];
+  if (topKeys.length !== wantTop.length || !wantTop.every((k, idx) => topKeys[idx] === k)) {
+    return { ok: false, diag: d18Fail("policy must hold exactly the closed top keys") };
+  }
   if (doc["protocol"] !== "sentropic.h2a") return { ok: false, diag: d18Fail("policy protocol must be sentropic.h2a") };
   if (doc["version"] !== "0.1") return { ok: false, diag: d18Fail("policy version must be 0.1") };
   if (doc["artifactKind"] !== "POLICY") return { ok: false, diag: d18Fail("policy artifactKind must be POLICY") };
   const actor = doc["actor"] as Record<string, unknown> | undefined;
+  if (actor === null || typeof actor !== "object" || Array.isArray(actor)) {
+    return { ok: false, diag: d18Fail("policy actor must be an object") };
+  }
+  const actorKeys = Object.keys(actor).sort();
+  if (actorKeys.length !== 3 || actorKeys[0] !== "instance" || actorKeys[1] !== "role" || actorKeys[2] !== "scope") {
+    return { ok: false, diag: d18Fail("policy actor must hold exactly instance,role,scope") };
+  }
   if (actor?.["role"] !== "PRINCIPAL" && actor?.["role"] !== "EXECUTIF") {
     return { ok: false, diag: d18Fail("policy actor must be PRINCIPAL or EXECUTIF") };
   }
   const body = doc["body"] as Record<string, unknown> | undefined;
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false, diag: d18Fail("policy body must be an object") };
+  }
+  const bodyKeys = Object.keys(body).sort();
+  const wantBody = ["adoptionMode", "id", "kind", "parameters", "rule", "scope", "sourceAuthority"];
+  if (bodyKeys.length !== wantBody.length || !wantBody.every((k, idx) => bodyKeys[idx] === k)) {
+    return { ok: false, diag: d18Fail("policy body must hold exactly the closed keys") };
+  }
   if (body?.["kind"] !== "POLICY") return { ok: false, diag: d18Fail("policy body.kind must be POLICY") };
-  if (body?.["rule"] !== "d18-readonly-slices/v1") return { ok: false, diag: d18Fail("policy body.rule must be d18 slices v1") };
+  if (body?.["rule"] !== "d18-readonly-slices/v1") {
+    return { ok: false, diag: d18Fail("policy body.rule must be d18 slices v1") };
+  }
   if (typeof body?.["id"] !== "string" || (body?.["id"] as string).length === 0) {
     return { ok: false, diag: d18Fail("policy body.id must be stated") };
   }
   if (typeof body?.["scope"] !== "string" || (body?.["scope"] as string).length === 0) {
     return { ok: false, diag: d18Fail("policy body.scope must be stated") };
+  }
+  if (!(body?.["scope"] as string).includes(i.tenantId)) {
+    return { ok: false, diag: d18Fail("policy body.scope must bind the input tenant") };
+  }
+  if (!(body?.["scope"] as string).includes(i.repositoryId)) {
+    return { ok: false, diag: d18Fail("policy body.scope must bind the input repository") };
+  }
+  if (typeof (actor?.["scope"]) !== "string" || ((actor?.["scope"] as string).length === 0)) {
+    return { ok: false, diag: d18Fail("policy actor.scope must be stated") };
+  }
+  if (!((actor?.["scope"] as string).includes(i.tenantId))) {
+    return { ok: false, diag: d18Fail("policy actor.scope must bind the input tenant") };
   }
   if (typeof body?.["sourceAuthority"] !== "string" || (body?.["sourceAuthority"] as string).length === 0) {
     return { ok: false, diag: d18Fail("policy body.sourceAuthority must be stated") };
@@ -641,18 +687,48 @@ function verifyD18Policy(i: AdmittedInput, trust: AdmittedOptions["trustRoot"]):
     return { ok: false, diag: d18Fail("policy body.adoptionMode must be stated") };
   }
   const params = body?.["parameters"] as Record<string, unknown> | undefined;
+  if (params === null || typeof params !== "object" || Array.isArray(params)) {
+    return { ok: false, diag: d18Fail("policy parameters must be an object") };
+  }
+  const paramKeys = Object.keys(params);
+  if (paramKeys.length !== 1 || paramKeys[0] !== "allowedSlices") {
+    return { ok: false, diag: d18Fail("policy parameters must hold exactly allowedSlices") };
+  }
   const slices = params?.["allowedSlices"] as unknown;
   const vocab = HARNESS_ALLOWED_SLICES as readonly string[];
   if (!Array.isArray(slices) || !slices.every((e) => vocab.includes(e as string))) {
-    return { ok: false, diag: d18Fail("policy parameters.allowedSlices must use track,git,architecture,rules") };
+    return { ok: false, diag: d18Fail("policy slices must use track,git,architecture,rules") };
+  }
+  if ((slices as readonly string[]).length === 0) {
+    return { ok: false, diag: d18Fail("policy slices must be non-empty") };
   }
   const allowed = slices as readonly string[];
   const sigs = doc["signatures"] as readonly { by: string; alg: string; value: string }[] | undefined;
   if (!Array.isArray(sigs) || sigs.length === 0) return { ok: false, diag: d18Fail("policy must carry signatures") };
+  for (const entry of sigs) {
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+      return { ok: false, diag: d18Fail("policy signature must be an object") };
+    }
+    const keys = Object.keys(entry).sort();
+    if (keys.length !== 3 || keys[0] !== "alg" || keys[1] !== "by" || keys[2] !== "value") {
+      return { ok: false, diag: d18Fail("policy signature must hold exactly alg,by,value") };
+    }
+    if ((entry as { alg: unknown }).alg !== "ed25519") {
+      return { ok: false, diag: d18Fail("policy signature alg must be ed25519") };
+    }
+    if (typeof (entry as { by: unknown }).by !== "string" || typeof (entry as { value: unknown }).value !== "string") {
+      return { ok: false, diag: d18Fail("policy signature by/value must be strings") };
+    }
+  }
   const { signatures: _drop, ...view } = doc;
   const bytes = canonicalBytes(view);
   for (const s of sigs) {
-    const entry = (trust.resolvePublicKey(s.by) as { publicKeyPem?: string; revoked?: boolean } | null) ?? null;
+    let entry: { publicKeyPem?: string; revoked?: boolean } | null = null;
+    try {
+      entry = (trust.resolvePublicKey(s.by) as { publicKeyPem?: string; revoked?: boolean } | null) ?? null;
+    } catch {
+      return { ok: false, diag: d18Fail("policy signer must be trusted") };
+    }
     if (entry === null || entry.revoked === true || typeof entry.publicKeyPem !== "string") {
       return { ok: false, diag: d18Fail("policy signer must be trusted") };
     }
