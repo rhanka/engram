@@ -73,7 +73,7 @@ function expectRefusal(
 }
 
 describe("dreaming promotion and D23 recall", () => {
-  it("marks only accepted_current permanent records absent from the last 8 deliveries", () => {
+  it("selectForgottenPermanentFactsV1 marks only accepted_current permanent records absent from the last 8 deliveries of the session, recomputed from the stored requests", () => {
     expect(FORGOTTEN_DELIVERY_WINDOW_V1).toBe(8);
     const delivered = ["rec-seen", "rec-draft", "rec-tomb", "rec-exp", "rec-end"];
     const stored_requests = [
@@ -95,6 +95,14 @@ describe("dreaming promotion and D23 recall", () => {
         record({ record_id: "rec-tomb", state: "tombstoned" }),
         record({ record_id: "rec-exp", retention_expires_at: "2026-11-19T02:00:00.000Z" }),
         record({ record_id: "rec-end", valid_time_t_end: "2026-11-19T02:00:00.000Z" }),
+        // One candidate per predicate clause, absent from the window and
+        // excluded by exactly that clause, so no single clause can be dropped
+        // without this case failing (M2, mutants H/H2).
+        record({ record_id: "rec-state-only", state: "pending" }),
+        record({ record_id: "rec-exp-only",
+          retention_expires_at: "2026-11-19T02:00:00.000Z" }),
+        record({ record_id: "rec-end-only",
+          valid_time_t_end: "2026-11-19T02:00:00.000Z" }),
       ],
     }));
     expect(result.ok).toBe(true);
@@ -114,32 +122,29 @@ describe("dreaming promotion and D23 recall", () => {
         },
       ],
     });
-  });
-
-  it("recomputes the 8-delivery window from the stored requests", () => {
-    const stored_requests = [
-      request("req-1", ["rec-old-only"]),
-      request("req-2", ["rec-old-only"]),
-      request("req-3", ["rec-edge"]),
-      request("req-4", []),
-      request("req-5", []),
-      request("req-6", []),
-      request("req-7", []),
-      request("req-8", []),
-      request("req-9", []),
-      request("req-10", []),
-    ];
-    const result = select(selectInput({
-      stored_requests,
+    const windowed = select(selectInput({
+      stored_requests: [
+        request("req-1", ["rec-old-only"]),
+        request("req-2", ["rec-old-only"]),
+        request("req-3", ["rec-edge"]),
+        request("req-4", []),
+        request("req-5", []),
+        request("req-6", []),
+        request("req-7", []),
+        request("req-8", []),
+        request("req-9", []),
+        request("req-10", []),
+      ],
       candidate_records: [
         record({ record_id: "rec-old-only" }),
         record({ record_id: "rec-edge" }),
         record({ record_id: "rec-fresh" }),
       ],
     }));
-    expect(result.ok).toBe(true);
-    if (result.ok !== true) return;
-    expect(result.value.marks.map((mark) => mark.record_id)).toEqual(["rec-old-only", "rec-fresh"]);
+    expect(windowed.ok).toBe(true);
+    if (windowed.ok !== true) return;
+    expect(windowed.value.marks.map((mark) => mark.record_id)).toEqual(
+      ["rec-old-only", "rec-fresh"]);
   });
 
   it("withholds every mark without a memory identity", () => {
