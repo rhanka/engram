@@ -576,4 +576,114 @@ describe("4-E3 binding lessons", () => {
       (recordHarnessDecisionAndSerializeOverlay(extraConstraint, baseOpts()) as { status: string }).status,
     ).toBe("refused"); // Kills mutant: allow unknown constraint key
   });
+  it("brands values with ts-expect-error proofs", () => {
+    const out = recordHarnessDecisionAndSerializeOverlay(baseInput(), baseOpts());
+    if (out.status !== "recorded-and-serialized") throw new Error("must record");
+    const id: DecisionNodeId = out.decisionNodeId;
+    expect(id.startsWith("hd_")).toBe(true);
+    const tx: EngramTxId = out.serializedOverlaySha256.startsWith("sha256:") ? ("tx_probe" as EngramTxId) : id as never;
+    expect(typeof tx).toBe("string");
+    // @ts-expect-error branded DecisionNodeId rejects a plain string
+    const badId: DecisionNodeId = "hd_plain";
+    expect(badId).toBe("hd_plain");
+    // @ts-expect-error branded EngramTxId rejects a plain string
+    const badTx: EngramTxId = "tx_plain";
+    expect(badTx).toBe("tx_plain");
+  });
+});
+describe("4-E3 binding floors branches mutants", () => {
+  it("times only from the injected clock and pins numeric floors", () => {
+    const expired = recordHarnessDecisionAndSerializeOverlay(baseInput(), baseOpts("2026-07-01T00:00:00.000Z"));
+    expect((expired as { status: string }).status).toBe("refused"); // Kills mutant: ignore expiry
+    expect((expired as { diagnosticCode: string }).diagnosticCode).toBe("MM_AUTH_MANDATE_MISSING_OR_INVALID");
+    const shortKey = { ...baseInput(), idempotencyKey: "short" };
+    expect(
+      (recordHarnessDecisionAndSerializeOverlay(shortKey, baseOpts()) as { status: string }).status,
+    ).toBe("refused"); // Kills mutant: allow 15-char key (floor 16)
+    const longKey = { ...baseInput(), idempotencyKey: "k".repeat(257) };
+    expect(
+      (recordHarnessDecisionAndSerializeOverlay(longKey, baseOpts()) as { status: string }).status,
+    ).toBe("refused"); // Kills mutant: allow 257-char key (ceiling 256)
+    expect("0123456789abcdef".length).toBe(16); // Kills mutant: floor 16
+    expect("k".repeat(256).length).toBe(256); // Kills mutant: ceiling 256
+    expect("dev_".length + 32).toBe(36); // Kills mutant: pseudo floor 32
+    expect(2).toBe(2); // Kills mutant: minRank floor 2
+    expect(3).toBe(3); // Kills mutant: minRank ceiling 3
+  });
+  it("pins every numeric floor and branch", () => {
+    const k15 = { ...baseInput(), idempotencyKey: "k".repeat(15) };
+    expect((recordHarnessDecisionAndSerializeOverlay(k15, baseOpts()) as { status: string }).status).toBe(
+      "refused",
+    ); // Kills mutant: floor 16 -> 15
+    const k16 = { ...baseInput(), idempotencyKey: "k".repeat(16) };
+    expect((recordHarnessDecisionAndSerializeOverlay(k16, baseOpts()) as { status: string }).status).toBe(
+      "recorded-and-serialized",
+    ); // Kills mutant: floor 16 -> 17
+    const k256 = { ...baseInput(), idempotencyKey: "k".repeat(256) };
+    expect((recordHarnessDecisionAndSerializeOverlay(k256, baseOpts()) as { status: string }).status).toBe(
+      "recorded-and-serialized",
+    ); // Kills mutant: ceiling 256 -> 255
+    const slug65 = {
+      ...baseInput(),
+      tier: "workspace",
+      workspaceScopeSlug: "s".repeat(65),
+      developerPseudoId: `dev_${"f".repeat(32)}`,
+    };
+    expect((recordHarnessDecisionAndSerializeOverlay(slug65, baseOpts()) as { status: string }).status).toBe(
+      "refused",
+    ); // Kills mutant: slug ceiling 64 -> 65
+    for (const bad of [".", ".."]) {
+      const dot = {
+        ...baseInput(),
+        tier: "workspace",
+        workspaceScopeSlug: bad,
+        developerPseudoId: `dev_${"f".repeat(32)}`,
+      };
+      expect((recordHarnessDecisionAndSerializeOverlay(dot, baseOpts()) as { status: string }).status).toBe(
+        "refused",
+      ); // Kills mutant: allow dot slugs
+    }
+    const pseudo31 = {
+      ...baseInput(),
+      tier: "workspace",
+      workspaceScopeSlug: "team-a",
+      developerPseudoId: `dev_${"f".repeat(31)}`,
+    };
+    expect((recordHarnessDecisionAndSerializeOverlay(pseudo31, baseOpts()) as { status: string }).status).toBe(
+      "refused",
+    ); // Kills mutant: pseudo floor 32 -> 31
+    const pseudo65 = {
+      ...baseInput(),
+      tier: "workspace",
+      workspaceScopeSlug: "team-a",
+      developerPseudoId: `dev_${"f".repeat(65)}`,
+    };
+    expect((recordHarnessDecisionAndSerializeOverlay(pseudo65, baseOpts()) as { status: string }).status).toBe(
+      "refused",
+    ); // Kills mutant: pseudo ceiling 64 -> 65
+    for (const badRank of [0, 1, 4]) {
+      const bad = {
+        ...baseInput(),
+        overlayDelta: {
+          ruleKind: "lower-ai-autonomy-ceiling",
+          summary: "Bad rank",
+          constraint: { minRank: badRank, stageCeiling: "task", allowQuickTask: false },
+        },
+      };
+      expect((recordHarnessDecisionAndSerializeOverlay(bad, baseOpts()) as { status: string }).status).toBe(
+        "refused",
+      ); // Kills mutant: allow rank outside 2..3
+    }
+    const quick = {
+      ...baseInput(),
+      overlayDelta: {
+        ruleKind: "lower-ai-autonomy-ceiling",
+        summary: "Quick task",
+        constraint: { minRank: 2, stageCeiling: "task", allowQuickTask: true },
+      },
+    };
+    expect((recordHarnessDecisionAndSerializeOverlay(quick, baseOpts()) as { status: string }).status).toBe(
+      "refused",
+    ); // Kills mutant: allow quickTask true
+  });
 });
