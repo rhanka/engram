@@ -60,6 +60,18 @@ const NOW = '2026-12-01T08:00:00.000Z';
 const DEADLINE = '2026-12-01T08:00:16.000Z';
 const DIGEST = `sha256:${'a'.repeat(64)}`;
 
+const RECEIPT_FIXTURE = JSON.parse(
+  readFileSync(new URL('./fixtures/mcp-memory/co-signature-v2.fixture.json', import.meta.url), 'utf8'),
+) as CoSignatureReceiptV2;
+
+const v2Bindings = {
+  ...MEMORY_FROZEN_PROFILE_BINDINGS_V1,
+  wireProfileId: 'sentropic.engram.memory-wire/v2',
+  wireProfileSha256: V2_WIRE_PROFILE_SHA256,
+  toolSchemaProfileId: 'sentropic.engram.memory-tools/2020-12-v2',
+  toolSchemaProfileSha256: V2_TOOL_SCHEMA_PROFILE_SHA256,
+} as const;
+
 const RANK_RECEIPT = {
   request_digest: DIGEST,
   authorization_receipt_digest: DIGEST,
@@ -179,6 +191,41 @@ describe('tests/mcp-memory-v2-preflight.test.ts', () => {
       parameterProfileSha256: V1_PARAMETER_PROFILE_SHA256,
     });
     expect(verifyMemoryFrozenProfileAssetsV1()).toBe(true);
+  });
+
+  it('t2: the v2 set without a valid two-signature receipt throws preflight', () => {
+    const noReceipt = () => createEngramMemoryProviderV1(testOptions(v2Bindings, {}));
+    expect(noReceipt).toThrow(McpMemoryPreflightError);
+    try {
+      noReceipt();
+    } catch (error) {
+      expect(error).toBeInstanceOf(McpMemoryPreflightError);
+      expect((error as McpMemoryPreflightError).code).toBe('MCP_MEMORY_PREFLIGHT_FAILED');
+      expect((error as Error).message).toBe(
+        'McpMemoryProvider requires explicit injected host ports: '
+          + 'invalid L0 host-binding contract: missing or invalid co-signature receipt for the v2 profile set.',
+      );
+    }
+    const nullReceipt = () =>
+      createEngramMemoryProviderV1(testOptions(v2Bindings, {}, { coSignatureReceipt: null }));
+    expect(nullReceipt).toThrow(
+      'invalid L0 host-binding contract: missing or invalid co-signature receipt for the v2 profile set.',
+    );
+    const emptyReceipt = () =>
+      createEngramMemoryProviderV1(testOptions(v2Bindings, {}, { coSignatureReceipt: {} }));
+    expect(emptyReceipt).toThrow(
+      'invalid L0 host-binding contract: missing or invalid co-signature receipt for the v2 profile set.',
+    );
+    // A receipt that names the wrong owners is not a valid receipt either.
+    const swapped = JSON.parse(JSON.stringify(RECEIPT_FIXTURE)) as CoSignatureReceiptV2;
+    const holder = swapped.engramOwnerAttestation;
+    swapped.engramOwnerAttestation = swapped.sentropicOwnerAttestation as unknown as typeof holder;
+    swapped.sentropicOwnerAttestation = holder as unknown as typeof swapped.sentropicOwnerAttestation;
+    expect(() =>
+      createEngramMemoryProviderV1(testOptions(v2Bindings, {}, { coSignatureReceipt: swapped })),
+    ).toThrow(
+      'invalid L0 host-binding contract: missing or invalid co-signature receipt for the v2 profile set.',
+    );
   });
 
 });
