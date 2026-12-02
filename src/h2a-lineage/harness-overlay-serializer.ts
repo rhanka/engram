@@ -783,6 +783,34 @@ export function recordHarnessDecisionAndSerializeOverlay(
   if (input.harnessTemplateEnvelope.templateId !== "sentropic.h2a-harness-and-skills") {
     return refused(NOT_REGISTERED, "templateId must be harness skills");
   }
+  // Parent overlays are untrusted input: bind slot/tier/repository/template,
+  // then validate every parent decision constraint through the closed per-kind
+  // check so non-iterable, string, extra-key, or unlawful parents refuse here.
+  try {
+    for (const [key, wantTier] of [["repoOverlay", "repo"], ["workspaceOverlay", "workspace"]] as const) {
+      const ov = (input.parentOverlays as Record<string, unknown> | undefined)?.[key] as
+        | { tier?: unknown; repositoryId?: unknown; harnessTemplateEnvelope?: unknown }
+        | undefined;
+      if (ov === undefined) continue;
+      if (ov.tier !== undefined && ov.tier !== wantTier) {
+        return refused(NOT_REGISTERED, `${key}.tier must bind the slot`);
+      }
+      if (ov.repositoryId !== undefined && ov.repositoryId !== input.repositoryId) {
+        return refused(NOT_REGISTERED, `${key}.repositoryId must bind the input repository`);
+      }
+      const env = ov.harnessTemplateEnvelope as { lineage?: unknown; templateId?: unknown } | undefined;
+      if (env !== undefined) {
+        if (env.lineage !== undefined && env.lineage !== input.harnessTemplateEnvelope.lineage) {
+          return refused(NOT_REGISTERED, `${key}.template lineage must bind the input`);
+        }
+        if (env.templateId !== undefined && env.templateId !== input.harnessTemplateEnvelope.templateId) {
+          return refused(NOT_REGISTERED, `${key}.template id must bind the input`);
+        }
+      }
+    }
+  } catch {
+    return refused(SYNTAX_CODE, "input.parentOverlays must be readable");
+  }
   const parentBad = admitParentOverlays(input.parentOverlays, "input.parentOverlays");
   if (parentBad !== null) return refused(parentBad.code as OverlayCode, parentBad.message);
   let admittedConstraint: Readonly<Record<string, unknown>>;
@@ -845,6 +873,23 @@ export function recordHarnessDecisionAndSerializeOverlay(
   }
   if (d18policy !== null && !d18policy.ok) return refused(d18policy.diag.code as OverlayCode, d18policy.diag.message);
   const supersedeId = input.overlayDelta.supersedesDecisionNodeId;
+  if (supersedeId !== undefined) {
+    const allParents: HarnessOverlayDecision[] = [];
+    try {
+      for (const ov of [input.parentOverlays?.repoOverlay, input.parentOverlays?.workspaceOverlay]) {
+        if (ov?.decisions !== undefined && Array.isArray(ov.decisions)) {
+          for (const e of ov.decisions) allParents.push(e as HarnessOverlayDecision);
+        }
+      }
+    } catch {
+      return refused(SYNTAX_CODE, "input.parentOverlays must be readable");
+    }
+    const target = allParents.find((e) => e.entityId === supersedeId);
+    if (target === undefined) return refused("MM_DIGEST_MISMATCH", "supersede target must exist");
+    if (target.ruleKind !== input.overlayDelta.ruleKind) {
+      return refused("MM_OVERLAY_RELAXATION_FORBIDDEN", "supersede target must share the rule kind");
+    }
+  }
   let sameKindParents: readonly HarnessOverlayDecision[] = [];
   try {
     sameKindParents = parentDecisionsOf(input.parentOverlays, input.overlayDelta.ruleKind, supersedeId);
