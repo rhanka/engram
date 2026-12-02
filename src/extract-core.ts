@@ -91,6 +91,29 @@ let currentHost: ExtractCoreHost = {
   fileCacheSave: unboundHost("fileCacheSave"),
 };
 
+/** One captured call site: the callee token as a half-open UTF-16 range (plan/11 P07). */
+export interface CorpusCallOccurrence {
+  readonly calleeName: string;
+  readonly calleeStartUtf16: number;
+  readonly calleeEndUtf16: number;
+  readonly callerNid: string;
+  readonly sourceFile: string;
+}
+
+/** Optional per-extraction sink for corpus occurrence capture. Declared here so the core takes no value import from src/corpus/. */
+export interface CorpusOccurrenceSink {
+  readonly onCallOccurrence: (occurrence: CorpusCallOccurrence) => void;
+}
+
+let corpusSink: CorpusOccurrenceSink | null = null;
+
+/** Bind the corpus sink for one extraction; returns the previous sink (tests save and restore it). */
+export function setCorpusOccurrenceSink(sink: CorpusOccurrenceSink | null): CorpusOccurrenceSink | null {
+  const prev = corpusSink;
+  corpusSink = sink;
+  return prev;
+}
+
 /** Read the current host bindings of the closed core (tests save and restore them). */
 export function getExtractCoreHost(): ExtractCoreHost {
   return currentHost;
@@ -3775,8 +3798,18 @@ async function _extractGeneric(
   const labelToNid = buildResolvableLabelIndex(nodes);
 
   const seenCallPairs = new Set<string>();
+  const seenOccurrenceRanges = new Set<string>();
 
-  function emitCallByName(calleeName: string | null, node: SyntaxNode, callerNid: string): void {
+  function emitCallByName(calleeName: string | null, node: SyntaxNode, callerNid: string, calleeNode: SyntaxNode | null = null): void {
+    if (corpusSink !== null && calleeNode !== null) {
+      const tok = calleeNode.type === "member_expression" ? (calleeNode.childForFieldName("property") ?? calleeNode) : calleeNode;
+      const start = tok.startIndex; const end = tok.endIndex;
+      const rangeKey = `${start}-${end}`;
+      if (!seenOccurrenceRanges.has(rangeKey)) {
+        seenOccurrenceRanges.add(rangeKey);
+        (corpusSink as CorpusOccurrenceSink).onCallOccurrence({ calleeName: calleeName ?? "", calleeStartUtf16: start, calleeEndUtf16: end, callerNid, sourceFile: strPath });
+      }
+    }
     if (!calleeName) return;
     // Filter language built-ins so they never become god-nodes (port of upstream
     // 80301a0 #916: `_LANGUAGE_BUILTIN_GLOBALS` filter on callee resolution).
@@ -3801,6 +3834,7 @@ async function _extractGeneric(
 
     if (config.callTypes.has(node.type)) {
       let calleeName: string | null = null;
+      let calleeToken: SyntaxNode | null = null;
 
       // Special handling per language
       if (config.tsModule === "tree_sitter_swift") {
@@ -3855,7 +3889,8 @@ async function _extractGeneric(
         }
       } else if (config.tsModule === "tree_sitter_javascript" || config.tsModule === "tree_sitter_typescript") {
         const calleeField = node.type === "new_expression" ? "constructor" : config.callFunctionField;
-        calleeName = _readJsCalleeName(calleeField ? node.childForFieldName(calleeField) : null, source);
+        calleeToken = calleeField ? node.childForFieldName(calleeField) : null;
+        calleeName = _readJsCalleeName(calleeToken, source);
       } else if (config.tsModule === "tree_sitter_c_sharp" && node.type === "invocation_expression") {
         const nameNode = node.childForFieldName("name");
         if (nameNode) {
@@ -3909,7 +3944,7 @@ async function _extractGeneric(
         }
       }
 
-      emitCallByName(calleeName, node, callerNid);
+      emitCallByName(calleeName, node, callerNid, calleeToken);
     }
 
     for (const child of node.children) {
@@ -3931,7 +3966,8 @@ async function _extractGeneric(
       }
       if (nested) continue;
       const calleeField = callNode.type === "new_expression" ? "constructor" : config.callFunctionField;
-      emitCallByName(_readJsCalleeName(calleeField ? callNode.childForFieldName(calleeField) : null, source), callNode, callerNid);
+      const calleeToken = calleeField ? callNode.childForFieldName(calleeField) : null;
+      emitCallByName(_readJsCalleeName(calleeToken, source), callNode, callerNid, calleeToken);
     }
   }
 
