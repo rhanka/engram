@@ -1232,6 +1232,9 @@ export function createSessionContextEngineV1(options: {
       });
     },
     computeReadOnlyDelivery(rawInput) {
+      let key: SessionContextEngineKeyV1;
+      let allowedRaw: readonly unknown[];
+      let requestRaw: Record<string, unknown>;
       try {
       // D18 serves only code-authored repo slices (track/git/architecture/rules) with
       // disclosure text. No session-derived text crosses: provider entries are filtered
@@ -1245,9 +1248,9 @@ export function createSessionContextEngineV1(options: {
         ["key", "allowedSlices", "request"],
         ["key", "allowedSlices", "request"],
       );
-      const key = decodeEngineKey(obj.key);
-      const allowedRaw = obj.allowedSlices as readonly unknown[];
-      const requestRaw = obj.request as Record<string, unknown>;
+      key = decodeEngineKey(obj.key);
+      allowedRaw = obj.allowedSlices as readonly unknown[];
+      requestRaw = obj.request as Record<string, unknown>;
       const keyString = keyOf(key);
       const base = buildInitialQuery(key);
       let query = base;
