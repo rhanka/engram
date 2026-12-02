@@ -1154,6 +1154,7 @@ describe("memory neutrality", () => {
     const dreamingFiles = sourceFiles().filter((file) => file.path.includes("dreaming"));
     expect(dreamingFiles.map((file) => file.path).sort()).toEqual([
       "engram-memory/dreaming-contracts.ts",
+      "engram-memory/dreaming-promotion.ts",
       "engram-memory/dreaming-shadow.ts",
       "engram-memory/dreaming-triggers.ts",
     ]);
