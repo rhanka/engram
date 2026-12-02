@@ -681,4 +681,38 @@ describe("tests/session-context-readonly.test.ts", () => {
     expect(held.value.byteLength).toBe(108);
     expect(h.commits.length).toBe(0);
   });
+  it("t13 B-R2-1: a row-30 minimal engine stays admitted and gives refusal alone", async () => {
+    const h = createHarness();
+    class MinimalEngine {
+      constructor(private readonly inner: typeof h.contextEngine) {}
+      recomputeDelivery(
+        input: Parameters<typeof h.contextEngine.recomputeDelivery>[0],
+      ) {
+        return this.inner.recomputeDelivery(input);
+      }
+      getQuery(queryId: string, version: number) {
+        return this.inner.getQuery(queryId, version);
+      }
+    }
+    const minimal = new MinimalEngine(h.contextEngine) as unknown as typeof h.contextEngine;
+    const minimalJournal = createEngramSessionJournalPort({
+      ingest: h.front,
+      contextEngine: minimal,
+    });
+    const outcome = await minimalJournal.noteSessionEvent(
+      makeEnvelope("sj2b-t13-minimal", { reset: "restart" }),
+      { readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] } },
+    );
+    expect(outcome.recorded).toEqual(IDENTITY_REFUSAL);
+    expect(outcome.readOnlyDelivery).toBeUndefined();
+    expect(Object.keys(outcome)).toEqual(["recorded"]);
+    const plain = await minimalJournal.noteSessionEvent(
+      makeEnvelope("sj2b-t13-plain", { reset: "restart" }),
+      {},
+    );
+    expect(plain.recorded).toEqual(IDENTITY_REFUSAL);
+    expect(plain.readOnlyDelivery).toBeUndefined();
+    expect(Object.keys(plain)).toEqual(["recorded"]);
+    expect(h.commits.length).toBe(0);
+  });
 });
