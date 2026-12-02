@@ -121,7 +121,7 @@ function baseInput(over: Record<string, unknown> = {}): Record<string, unknown> 
     ...over,
   };
 }
-describe("4-E3 RED1 repo recorded first and deterministic", () => {
+describe("a mandated harness decision is recorded first and gives byte-deterministic JCS files for the repo, workspace and worktree overlays and the link file", () => {
   it("records first and gives deterministic repo JCS and link", () => {
     const input = baseInput();
     const opts = baseOpts();
@@ -255,7 +255,7 @@ describe("4-E3 RED1 workspace and worktree determinism", () => {
     );
   });
 });
-describe("4-E3 RED2 tighten-only refusals and escalation", () => {
+describe("a relaxation of a forbidden path, a scope glob, an autonomy ceiling, a verification category, D18 or D10 is refused, CONTROL may not sign the two repo policies, and contradictory wrappers escalate", () => {
   function parentWith(kind: string, constraint: Record<string, unknown>): Record<string, unknown> {
     return {
       repoOverlay: {
@@ -444,7 +444,7 @@ describe("4-E3 RED2 D18 D10 CONTROL and escalation", () => {
     expectRefused(out, "H2A_OVERLAY_PRECEDENCE_CONFLICT_ESCALATED"); // Kills mutant: drop incompat check
   });
 });
-describe("4-E3 RED3 Track, escape, deny-list, regeneration", () => {
+describe("a delta that references .track or a Track template is refused, a path escape is refused, the deny-list screens, and regeneration overwrites a tampered file", () => {
   function expectRefused(out: unknown, code: string): void {
     expect((out as { status: string }).status).toBe("refused");
     expect((out as { diagnosticCode: string }).diagnosticCode).toBe(code);
@@ -587,8 +587,10 @@ describe("4-E3 binding lessons", () => {
     if (out.status !== "recorded-and-serialized") throw new Error("must record");
     const id: DecisionNodeId = out.decisionNodeId;
     expect(id.startsWith("hd_")).toBe(true);
-    const tx: EngramTxId = out.serializedOverlaySha256.startsWith("sha256:") ? ("tx_probe" as EngramTxId) : id as never;
-    expect(typeof tx).toBe("string");
+    expect(id).toMatch(/^hd_[0-9a-f]{32}$/);
+    const overlay = JSON.parse(out.serializedOverlayUtf8Jcs) as { decisions: { recordedInEngramTxId: string }[] };
+    expect(typeof overlay.decisions[0].recordedInEngramTxId).toBe("string");
+    expect(overlay.decisions[0].recordedInEngramTxId).toMatch(/^tx_[0-9a-f]{32}$/);
     // @ts-expect-error branded DecisionNodeId rejects a plain string
     const badId: DecisionNodeId = "hd_plain";
     expect(badId).toBe("hd_plain");
@@ -610,11 +612,10 @@ describe("4-E3 binding floors branches mutants", () => {
     expect(
       (recordHarnessDecisionAndSerializeOverlay(longKey, baseOpts()) as { status: string }).status,
     ).toBe("refused"); // Kills mutant: allow 257-char key (ceiling 256)
-    expect("0123456789abcdef".length).toBe(16); // Kills mutant: floor 16
-    expect("k".repeat(256).length).toBe(256); // Kills mutant: ceiling 256
-    expect("dev_".length + 32).toBe(36); // Kills mutant: pseudo floor 32
-    expect(2).toBe(2); // Kills mutant: minRank floor 2
-    expect(3).toBe(3); // Kills mutant: minRank ceiling 3
+    const idem16 = { ...baseInput(), idempotencyKey: "m".repeat(16) };
+    expect((recordHarnessDecisionAndSerializeOverlay(idem16, baseOpts()) as { status: string }).status).toBe(
+      "recorded-and-serialized",
+    ); // Kills mutant: floor 16 boundary records
   });
   it("pins every numeric floor and branch", () => {
     const k15 = { ...baseInput(), idempotencyKey: "k".repeat(15) };
