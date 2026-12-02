@@ -140,9 +140,9 @@ describe("contract assets", () => {
         const staged = inventory.find((c) => c.sha256 === entry.sha256);
         expect(staged?.bytes).toBe(entry.bytes);
       }
-      expect(inventory).toHaveLength(11);
+      expect(inventory).toHaveLength(12);
       const paths = inventory.map((c) => c.path).sort();
-      const expectedPaths = [...lock.files.map((f) => `l04/${f.upstream}`), "schemas/engram-corpus-arrow-v1.json", "licenses/LICENSE-CONTRACTS"].sort();
+      const expectedPaths = [...lock.files.map((f) => `l04/${f.upstream}`), "schemas/engram-corpus-arrow-v1.json", "schemas/engram-corpus-committed-plan-v1.json", "licenses/LICENSE-CONTRACTS"].sort();
       expect(paths).toEqual(expectedPaths);
       for (const entry of lock.files) {
         const staged = inventory.find((c) => c.path === `l04/${entry.upstream}`);
