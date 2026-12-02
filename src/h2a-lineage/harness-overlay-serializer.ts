@@ -249,3 +249,78 @@ function screensDeny(summary: string): boolean {
 function strList(v: unknown): v is readonly string[] {
   return Array.isArray(v) && v.every((e) => typeof e === "string" && e.trim().length > 0);
 }
+const badSyntax = (path: string, expected: string): never => refuse<OverlayCode>(SYNTAX_CODE, path, expected);
+const ESCAPE_CODE = "MM_FILE_SHAPE_PATH_ESCAPE" as OverlayCode;
+const CROSS_CODE = "MM_OVERLAY_CROSS_LINEAGE_MUTATION_FORBIDDEN" as OverlayCode;
+const badEscape = (path: string, expected: string): never => refuse<OverlayCode>(ESCAPE_CODE, path, expected);
+const badCross = (path: string, expected: string): never => refuse<OverlayCode>(CROSS_CODE, path, expected);
+function checkConstraint(
+  kind: HarnessRuleKind, c: Readonly<Record<string, unknown>>, path: string,
+): void {
+  const keys = Object.keys(c).sort();
+  const only = (...want: readonly string[]): void => {
+    const same = keys.length === want.length && want.every((w, i) => keys[i] === w);
+    if (!same) badSyntax(path, `hold exactly ${want.join(",")}`);
+  };
+  if (kind === "forbid-paths") {
+    only("forbiddenPaths");
+    const rawForbid = (c as Record<string, unknown>)["forbiddenPaths"];
+    if (!strList(rawForbid)) badSyntax(`${path}.forbiddenPaths`, "be a string list");
+    const forbid = rawForbid as readonly string[];
+    forbid.forEach((p, i) => {
+      if (isPathEscape(p)) badEscape(`${path}.forbiddenPaths[${i}]`, "stay without escape");
+      if (containsTrackReference(p)) badCross(`${path}.forbiddenPaths[${i}]`, "stay off Track");
+    });
+    return;
+  }
+  if (kind === "narrow-dev-scope") {
+    only("allowedDevScopeGlobs");
+    const rawGlobs = (c as Record<string, unknown>)["allowedDevScopeGlobs"];
+    if (!strList(rawGlobs)) badSyntax(`${path}.allowedDevScopeGlobs`, "be a string list");
+    const globs = rawGlobs as readonly string[];
+    globs.forEach((p, i) => {
+      if (isPathEscape(p)) badEscape(`${path}.allowedDevScopeGlobs[${i}]`, "stay without escape");
+      if (containsTrackReference(p)) badCross(`${path}.allowedDevScopeGlobs[${i}]`, "stay off Track");
+    });
+    return;
+  }
+  if (kind === "require-verification-categories") {
+    only("requiredVerificationCategories");
+    const v = (c as Record<string, unknown>)["requiredVerificationCategories"];
+    const known = HARNESS_VERIFICATION_CATEGORIES as readonly string[];
+    if (!Array.isArray(v) || !v.every((e) => known.includes(e as string))) {
+      badSyntax(`${path}.requiredVerificationCategories`, "use known categories");
+    }
+    if (new Set(v as string[]).size !== (v as string[]).length) {
+      badSyntax(`${path}.requiredVerificationCategories`, "hold unique categories");
+    }
+    return;
+  }
+  if (kind === "lower-ai-autonomy-ceiling") {
+    only("allowQuickTask", "minRank", "stageCeiling");
+    const r = c as Record<string, unknown>;
+    if (r["minRank"] !== 2 && r["minRank"] !== 3) badSyntax(`${path}.minRank`, "be 2 or 3");
+    const ceilings = HARNESS_STAGE_CEILINGS as readonly string[];
+    if (!ceilings.includes(r["stageCeiling"] as string)) badSyntax(`${path}.stageCeiling`, "name a known ceiling");
+    if (typeof r["allowQuickTask"] !== "boolean") badSyntax(`${path}.allowQuickTask`, "be a boolean");
+    return;
+  }
+  if (kind === "require-command-wrapper") {
+    only("commandWrappers");
+    const rawWrap = (c as Record<string, unknown>)["commandWrappers"];
+    if (!strList(rawWrap)) badSyntax(`${path}.commandWrappers`, "be a string list");
+    return;
+  }
+  if (kind === "d18-non-memory-slice-policy") {
+    only("allowedSlices");
+    const v = (c as Record<string, unknown>)["allowedSlices"];
+    const slices = HARNESS_ALLOWED_SLICES as readonly string[];
+    if (!Array.isArray(v) || !v.every((e) => slices.includes(e as string))) {
+      badSyntax(`${path}.allowedSlices`, "use track,git,architecture,rules");
+    }
+    return;
+  }
+  only("allowRemoteContextLogsWhenMandated");
+  const w = (c as Record<string, unknown>)["allowRemoteContextLogsWhenMandated"];
+  if (typeof w !== "boolean") badSyntax(`${path}.allowRemoteContextLogsWhenMandated`, "be a boolean");
+}
