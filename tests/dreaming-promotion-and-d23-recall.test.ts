@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { canonicalizeJcs } from "../engram-memory/canonical-json.js";
 import {
+  DREAMING_SERVICE_NHI_ID_V1,
   FORGOTTEN_DELIVERY_WINDOW_V1,
+  TEMPLATE_CHANGE_KINDS_V1,
   computePromotionExtinctionDigestV1,
   invalidateRecalledMarksV1,
   selectForgottenPermanentFactsV1,
@@ -12,6 +14,12 @@ import {
   verifyPromotionResubmissionV1,
   verifyTrackTemplateEvolutionRequestV1,
 } from "../engram-memory/dreaming-promotion.js";
+import { routeDreamingPromotionV1 } from "../src/dreaming/index.js";
+import {
+  DREAMING_SERVICE_NHI_ID,
+  PROMOTION_CANDIDATE_KINDS_V1,
+  TEMPLATE_EVOLUTION_CHANGE_KINDS_V1,
+} from "../src/dreaming/promotion-contracts.js";
 
 const CLOCK_ISO = "2026-11-20T02:00:00.000Z";
 const PASS_KEY = `idem:dream:v1:${"a".repeat(64)}`;
@@ -514,5 +522,142 @@ describe("dreaming promotion and D23 recall", () => {
         retention_expires_at: "2026-02-30T02:00:00.000Z" })],
     })), "DREAMING_INVALID_SCHEMA",
     "forgotten.candidate_records[0].retention_expires_at");
+  });
+
+  describe("dreaming promotion router", () => {
+    const routeTuple = {
+      target_domain: "track",
+      canonical_subject_key: "subj-route",
+      sorted_citation_digests: [dg("a")],
+      track_template_version: "1.0.0",
+    };
+    const overwriteCheck = (track_controlled = false): unknown => ({
+      record: { record_id: "rec-route", track_controlled },
+      proposal: { proposal_id: "prop-route" },
+    });
+    const eligibilityCheck = (kind = "zz-route-kind"): unknown => ({
+      track_template_ref: {
+        template_id: "tmpl-route",
+        template_version: "2.0.0",
+        promotion_eligible_kinds: [kind],
+      },
+      proposal_kind: kind,
+    });
+    const authorshipCheck = (author = "nhi:dreaming-service:v1"): unknown => ({
+      proposal_author_subject: author,
+      reviewer_subject: "nhi:reviewer-a",
+    });
+    const resubmissionCheck = (tuple = routeTuple): unknown => ({
+      ...tuple,
+      extinction_marker_digests: [],
+    });
+    const templateCheck = (): unknown => ({
+      schema_version: 1,
+      request_id: "req-route",
+      tenant_id: "tenant-route",
+      workspace_id: "workspace-route",
+      proposal_author_subject: "nhi:dreaming-service:v1",
+      idempotency_key: "tmpl:req:route",
+      pass_idempotency_key: PASS_KEY,
+      calibration_receipt_digest: dg("3"),
+      sole_accepting_authority: "track",
+      proposed_change_kind: "tighten_invariant",
+      proposed_delta_summary: "tighten the invariant",
+      cited_evidence_digests: [dg("4")],
+      requested_at: CLOCK_ISO,
+      status: "requested",
+      request_digest: dg("5"),
+    });
+
+    it("routes the permanent-lesson path through the overwrite and authorship gates", () => {
+      const clear = routeDreamingPromotionV1(freeze({
+        candidate_kind: "permanent-lesson",
+        checks: { overwrite: overwriteCheck(), authorship: authorshipCheck() },
+      }));
+      expect(clear).toEqual({
+        ok: true, value: { candidate_kind: "permanent-lesson" },
+      });
+      // Path 1 runs the D1 authorship gate: a non-service author is refused (M4).
+      const forged = routeDreamingPromotionV1(freeze({
+        candidate_kind: "permanent-lesson",
+        checks: { overwrite: overwriteCheck(), authorship: authorshipCheck("nhi:attacker") },
+      }));
+      expect(forged.ok).toBe(false);
+      if (forged.ok === false) {
+        expect(forged.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
+        expect(forged.refusal.path).toBe("authorship.proposal_author_subject");
+      }
+    });
+
+    it("routes the track-proposal path through overwrite, eligibility, authorship and resubmission in order", () => {
+      const clear = routeDreamingPromotionV1(freeze({
+        candidate_kind: "track-proposal",
+        checks: {
+          overwrite: overwriteCheck(),
+          eligibility: eligibilityCheck(),
+          authorship: authorshipCheck(),
+          resubmission: resubmissionCheck(),
+        },
+      }));
+      expect(clear).toEqual({
+        ok: true, value: { candidate_kind: "track-proposal" },
+      });
+    });
+
+    it("routes the track-template-evolution path through the template request verifier", () => {
+      const clear = routeDreamingPromotionV1(freeze({
+        candidate_kind: "track-template-evolution",
+        checks: { template_request: templateCheck() },
+      }));
+      expect(clear).toEqual({
+        ok: true, value: { candidate_kind: "track-template-evolution" },
+      });
+    });
+
+    it("routes the spec-or-harness-amendment path through authorship and resubmission", () => {
+      const clear = routeDreamingPromotionV1(freeze({
+        candidate_kind: "spec-or-harness-amendment",
+        checks: {
+          authorship: authorshipCheck(),
+          resubmission: resubmissionCheck(),
+        },
+      }));
+      expect(clear).toEqual({
+        ok: true, value: { candidate_kind: "spec-or-harness-amendment" },
+      });
+    });
+
+    it("refuses a missing check for the routed kind", () => {
+      const missing = routeDreamingPromotionV1(freeze({
+        candidate_kind: "track-proposal",
+        checks: {
+          overwrite: overwriteCheck(),
+          authorship: authorshipCheck(),
+          resubmission: resubmissionCheck(),
+        },
+      }));
+      expect(missing.ok).toBe(false);
+      if (missing.ok === false) {
+        expect(missing.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
+        expect(missing.refusal.path).toBe("route.checks.eligibility");
+      }
+    });
+
+    it("reports the first refusal in path order", () => {
+      const first = routeDreamingPromotionV1(freeze({
+        candidate_kind: "track-proposal",
+        checks: {
+          overwrite: overwriteCheck(true),
+          eligibility: eligibilityCheck("zz-unlisted"),
+          authorship: authorshipCheck("nhi:attacker"),
+          resubmission: resubmissionCheck(),
+        },
+      }));
+      expect(first.ok).toBe(false);
+      if (first.ok === false) {
+        expect(first.refusal.code).toBe("TRACK_CONTROLLED_IMMUTABLE");
+        expect(first.refusal.path).toBe("record.track_controlled");
+      }
+    });
   });
 });
