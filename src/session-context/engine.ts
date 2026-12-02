@@ -364,15 +364,15 @@ export function admitAuthoredViewEntry(
 
 export interface SessionContextEngineKeyV1 { readonly tenantId: string; readonly workspaceId: string; readonly derivedWorktreeId: string; readonly roleRef?: string; readonly sessionId: string; }
 
-export type SessionReadOnlySliceV1 = "track" | "git" | "architecture" | "rules";
+type SessionReadOnlySliceV1 = "track" | "git" | "architecture" | "rules";
 
-export interface SessionReadOnlyComputationV1 {
+interface SessionReadOnlyComputationV1 {
   readonly key: SessionContextEngineKeyV1;
   readonly allowedSlices: readonly SessionReadOnlySliceV1[];
   readonly request: SessionContextRequestV1;
 }
 
-export interface SessionReadOnlyComputedV1 {
+interface SessionReadOnlyComputedV1 {
   readonly queryId: string;
   readonly queryDigest: Sha256Digest;
   readonly mode: "diff" | "full";
@@ -465,6 +465,37 @@ export function createSessionContextEngineV1(options: {
   const slotEventIds = new Map<string, Set<string>>();
   const seen = new Map<string, { watermark: SessionContextWatermarkV1; refs: Set<string> }>();
   const readOnlySeen = new Map<string, { watermark: SessionContextWatermarkV1; refs: Set<string> }>();
+  const MAX_READONLY_SEEN_ENTRIES = 256;
+  const rememberReadOnlySeen = (
+    slot: string,
+    value: { watermark: SessionContextWatermarkV1; refs: Set<string> },
+  ): void => {
+    if (!readOnlySeen.has(slot) && readOnlySeen.size >= MAX_READONLY_SEEN_ENTRIES) {
+      const oldest = readOnlySeen.keys().next().value as string | undefined;
+      if (oldest !== undefined) readOnlySeen.delete(oldest);
+    }
+    readOnlySeen.set(slot, value);
+  };
+  const filterReadOnlyOutput = (
+    items: readonly SessionContextItemRefV1[],
+    payloads: Partial<Record<string, string>>,
+    allowed: ReadonlySet<string>,
+  ): { readonly items: readonly SessionContextItemRefV1[]; readonly payloads: Partial<Record<SessionReadOnlySliceV1, string>>; readonly byteLength: number } => {
+    const kept = items.filter(
+      (item) => item.slice !== "memory" && allowed.has(item.slice) && (item.authoredBy ?? "code") === "code",
+    );
+    const keptPayloads: Partial<Record<SessionReadOnlySliceV1, string>> = {};
+    for (const [slice, text] of Object.entries(payloads)) {
+      if (slice === "memory" || !allowed.has(slice)) continue;
+      if (slice !== "track" && slice !== "git" && slice !== "architecture" && slice !== "rules") continue;
+      keptPayloads[slice as SessionReadOnlySliceV1] = text as string;
+    }
+    const byteLength = Object.values(keptPayloads).reduce(
+      (sum, text) => sum + Buffer.byteLength(text as string, "utf8"),
+      0,
+    );
+    return { items: kept, payloads: keptPayloads, byteLength };
+  };
   const keyOfSession = new Map<string, string>();
   const sessionKeysBySpace = new Map<string, Set<string>>();
   const persisted = new Set<string>();
