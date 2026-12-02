@@ -5,6 +5,7 @@ import {
   enterDreaming,
   isPlainDreamingRecord,
   parseDigest,
+  parseInstantMs,
   parseNonBlankId,
   readClockInstantOnce,
   readRootRecordOnce,
@@ -430,4 +431,142 @@ export function verifyPromotionResubmissionV1(input: unknown)
     }
     return Object.freeze({ clear: true as const });
   });
+}
+
+export interface TemplateEvolutionAdmissionV1 {
+  readonly request_id: string;
+  readonly proposed_change_kind: string;
+  readonly sole_accepting_authority: "track";
+}
+export type AdmittedTemplateEvolutionV1 =
+  PromotionAdmitted<"template_evolution", TemplateEvolutionAdmissionV1>;
+
+const TEMPLATE_CHANGE_KINDS_V1 = ["add_optional_attribute", "add_entity_type",
+  "add_edge_kind", "tighten_invariant", "deprecate_attribute",
+  "requires_new_metamodel_construct"] as const;
+
+const TEMPLATE_REQUEST_KEYS = new Set(["schema_version", "request_id", "tenant_id",
+  "workspace_id", "proposal_author_subject", "idempotency_key", "pass_idempotency_key",
+  "calibration_receipt_digest", "sole_accepting_authority",
+  "prerequisite_metamodel_proposal_id", "base_track_template", "proposed_change_kind",
+  "proposed_delta_summary", "cited_evidence_digests", "requested_at", "status",
+  "request_digest"]);
+const TEMPLATE_REQUEST_REQUIRED = [...TEMPLATE_REQUEST_KEYS].filter(
+  (key) => key !== "prerequisite_metamodel_proposal_id" && key !== "base_track_template");
+
+const BASE_TEMPLATE_KEYS = new Set(["lineage", "templateId", "templateVersion",
+  "templateDigestSha256"]);
+const BASE_TEMPLATE_REQUIRED = [...BASE_TEMPLATE_KEYS];
+
+/**
+ * Verifies a `TrackTemplateEvolutionRequestV1` (`S3 §3.3`): `Track` alone
+ * accepts, and `requires_new_metamodel_construct` needs a metamodel proposal.
+ */
+export function verifyTrackTemplateEvolutionRequestV1(input: unknown)
+  : DreamingResultV1<AdmittedTemplateEvolutionV1> {
+  return enterDreaming("template", () => {
+    const rec = readRootRecordOnce(input, "template");
+    assertClosedKeys(rec, "template", TEMPLATE_REQUEST_KEYS, TEMPLATE_REQUEST_REQUIRED);
+    if (rec.schema_version! !== 1) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "template.schema_version",
+        "template.schema_version must be 1");
+    }
+    const requestId = parseNonBlankId(rec.request_id!, "template.request_id");
+    parseNonBlankId(rec.tenant_id!, "template.tenant_id");
+    parseNonBlankId(rec.workspace_id!, "template.workspace_id");
+    const author = parseNonBlankId(rec.proposal_author_subject!,
+      "template.proposal_author_subject");
+    if (author !== DREAMING_SERVICE_NHI_ID_V1) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "template.proposal_author_subject",
+        "template evolution requests are authored by the dreaming service",
+        "author_not_dreaming_service");
+    }
+    parseNonBlankId(rec.idempotency_key!, "template.idempotency_key");
+    parsePassKey(rec.pass_idempotency_key!, "template.pass_idempotency_key");
+    parseDigest(rec.calibration_receipt_digest!, "template.calibration_receipt_digest");
+    if (rec.sole_accepting_authority! !== "track") {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "sole_accepting_authority",
+        "Track alone accepts or rejects a Track template evolution",
+        "template_authority_not_track");
+    }
+    const kind = rec.proposed_change_kind!;
+    if (typeof kind !== "string" ||
+      !(TEMPLATE_CHANGE_KINDS_V1 as readonly string[]).includes(kind)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "template.proposed_change_kind",
+        "template.proposed_change_kind must be a template evolution change kind");
+    }
+    const hasPrereq = Object.hasOwn(rec, "prerequisite_metamodel_proposal_id");
+    if (hasPrereq) {
+      parseNonBlankId(rec.prerequisite_metamodel_proposal_id!,
+        "template.prerequisite_metamodel_proposal_id");
+    }
+    const needsPrereq = kind === "requires_new_metamodel_construct";
+    if (needsPrereq && !hasPrereq) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "template.prerequisite_metamodel_proposal_id",
+        "requires_new_metamodel_construct needs a metamodel proposal first",
+        "missing_metamodel_prerequisite");
+    }
+    if (!needsPrereq && hasPrereq) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "template.prerequisite_metamodel_proposal_id",
+        "only requires_new_metamodel_construct carries a metamodel proposal",
+        "unexpected_metamodel_prerequisite");
+    }
+    if (Object.hasOwn(rec, "base_track_template")) {
+      const rawBase = rec.base_track_template!;
+      if (!isPlainDreamingRecord(rawBase as PlainDreamingValue)) {
+        refuseDreaming("DREAMING_INVALID_SCHEMA", "template.base_track_template",
+          "template.base_track_template must be a plain object");
+      }
+      const base = rawBase as PlainDreamingRecord;
+      assertClosedKeys(base, "template.base_track_template",
+        BASE_TEMPLATE_KEYS, BASE_TEMPLATE_REQUIRED);
+      if (base.lineage! !== "track") {
+        refuseDreaming("DREAMING_INVALID_SCHEMA",
+          "template.base_track_template.lineage",
+          "template.base_track_template.lineage must be track");
+      }
+      parseNonBlankId(base.templateId!, "template.base_track_template.templateId");
+      parseNonBlankId(base.templateVersion!, "template.base_track_template.templateVersion");
+      parseDigest(base.templateDigestSha256!, "template.base_track_template.templateDigestSha256");
+    }
+    parseNonBlankId(rec.proposed_delta_summary!, "template.proposed_delta_summary");
+    const rawCited = rec.cited_evidence_digests!;
+    if (!Array.isArray(rawCited)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "template.cited_evidence_digests",
+        "template.cited_evidence_digests must be a digest list");
+    }
+    for (let i = 0; i < rawCited.length; i += 1) {
+      parseDigest(rawCited[i]!, `template.cited_evidence_digests[${i}]`);
+    }
+    parseInstantMs(rec.requested_at!, "template.requested_at");
+    if (rec.status! !== "requested") {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "template.status",
+        "template.status must be requested");
+    }
+    parseDigest(rec.request_digest!, "template.request_digest");
+    return Object.freeze({ request_id: requestId, proposed_change_kind: kind,
+      sole_accepting_authority: "track" as const }) as AdmittedTemplateEvolutionV1;
+  });
+}
+
+/** Proof that the promotion brands cannot be forged. */
+function promotionBrandsAreRequired(): void {
+  // @ts-expect-error unbranded recall mark cannot be forged structurally
+  const m: AdmittedRecallMarkV1 = { schema_version: 1, record_id: "r",
+    pass_idempotency_key: "k", source_digest_sha256: ("sha256:" + "0".repeat(64)) as Digest,
+    created_at: "2026-11-20T02:00:00.000Z", authored_by: "dreaming", disclosure: "ref" };
+  // @ts-expect-error unbranded clearance cannot be forged structurally
+  const c: AdmittedOverwriteClearanceV1 = { record_id: "r", proposal_id: "p" };
+  // @ts-expect-error unbranded eligibility cannot be forged structurally
+  const e: AdmittedEligibilityV1 = { template_id: "t", proposal_kind: "k", eligible: true };
+  // @ts-expect-error unbranded authorship cannot be forged structurally
+  const a: AdmittedAuthorshipV1 = { proposal_author_subject: "s", reviewer_subject: "r" };
+  // @ts-expect-error unbranded extinction cannot be forged structurally
+  const x: AdmittedExtinctionV1 = {
+    extinction_marker_digest: ("sha256:" + "0".repeat(64)) as Digest,
+  };
+  // @ts-expect-error unbranded template admission cannot be forged structurally
+  const t: AdmittedTemplateEvolutionV1 = { request_id: "r",
+    proposed_change_kind: "tighten_invariant", sole_accepting_authority: "track" };
+  void [m, c, e, a, x, t, promotionBrandsAreRequired];
 }
