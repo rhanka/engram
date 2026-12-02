@@ -51,6 +51,7 @@ A row of a sibling spec that the 12-file rule splits keeps its identifier with a
 | 4 | 1 | **1-E1**: session-front contracts and ingest engine (E) | 12 | Rows 0b, 2, 3 | Neon | Cross-repository contract, a new public subpath and three packed-surface guards, at the 12-file limit | B |
 | 5 | 1 | **SJ-1a**: query, first view, diff (E) | 6 | Row 4 | Neon | The query contract and the diff rule every later lot relies on | A |
 | 6 | 1 | **SJ-1b**: end-to-end proof on Claude Code, by replay (E) | 10 | Row 5; fixture F-CC | Neon | Replay over recorded bytes with a boundary case; tricky tests | A |
+| 6m | 1 | **SJ-1b-M**: the same end-to-end proof on Muse, by replay (E) | 4 | Row 6; fixture F-MUSE | Muse 1.3 | Second host on the same replay helper; owner 02/12 | A |
 | 6b | 1 | **P-REPLAY**: the replay record on the recorded session (E, docs) | 1 | Row 6 | Ember records; the conductor runs | Document-only record of a run that the conductor operates | A |
 | 7 | 2 | **E-REL-J**: checkpoint release path of `@sentropic/engram` (E) | 3 | None; may run beside rows 2–6 | Neon | Publication path: dist-tag and registry credential | B |
 | 8 | 2 | **SJ-1c**: the whole view (E) | 4 | Row 5 | Neon | SJ names Neon (SJ:657): checks 1 and 2 of SJ §9.1 are decided in this view | A |
@@ -511,6 +512,15 @@ One section per row. The order table gives, for each row, its repository, its de
 - Allowed (10, E): E:`tests/session-context-replay.test.ts` (new), E:`tests/helpers/claude-code-replay.ts` (new), E:`tests/fixtures/session-replay/claude-code-retry.jsonl` (new, the bytes of F-CC), E:`tests/fixtures/session-replay/claude-code-retry.manifest.json` (new), E:`scripts/session-context-replay-report.mjs` (new), E:`scripts/session-fixture-scan.mjs` (new), E:`src/session-front-contracts.ts`, E:`src/session-front/ingest.ts`, E:`engram-memory/session-front-engine.ts`, E:`tests/memory-neutrality.test.ts`.
 - Forbidden: an edit of the recorded bytes; a model call; a network call.
 - Gate: `npm --prefix engram-memory run build && npx --no-install vitest run tests/session-context-replay.test.ts tests/memory-neutrality.test.ts && npm run lint && npm run build && node scripts/check-no-python.mjs`.
+
+#### Row 6m · SJ-1b-M — The same end-to-end proof on Muse, by replay — engram
+
+- Source: owner decision of 02/12 (verbatim): « 1 ok et il faut que ce soit prouvé pas seulement pour claude, y a muse, codex agy vibe et opencode, et notre propre cli (a venir) - prouve avec muse et claude stp ». Row 6 proves Claude Code; this row proves Muse with the same tests t1 to t4 and the same GUARDs, over fixture F-MUSE.
+- Fixture F-MUSE: an owner recording under the five rules of F-CC (clean context with an empty configuration directory, short recording with a manual compaction, scan by code, no edit, owner fallback); the manifest records the Muse version.
+- [ ] Implement: a Muse transcript adapter beside the Claude Code one, mapping the recorded bytes to Spec 1 envelopes; t1 to t4 and the GUARDs run once per host.
+- Allowed (4, E): E:`tests/helpers/muse-replay.ts` (new), E:`tests/fixtures/session-replay/muse-retry.jsonl` (new, the bytes of F-MUSE), E:`tests/fixtures/session-replay/muse-retry.manifest.json` (new), E:`tests/session-context-replay.test.ts`.
+- Gate: as row 6.
+- Later hosts (owner list, one row each when their recording exists, same tests): Codex, agy (Antigravity), Vibe, OpenCode, and the engram CLI when it ships.
 
 #### Row 6b · P-REPLAY — The replay record — engram, docs
 
