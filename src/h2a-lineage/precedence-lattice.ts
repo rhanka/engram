@@ -30,9 +30,9 @@ export interface OverlayDiagnostic {
 }
 const diag = (code: OverlayDiagnosticCode, path: string, expected: string): OverlayDiagnostic =>
   Object.freeze({ code, path, message: `${path} must ${expected}` });
-// T0 baselines are permissive placeholders for the named masterHarnessRef profile
-// (row 64 admits only src/h2a-lineage/*; the profile fetch lands in row 65).
-// Tightening against them is vacuous for forbid-paths/categories until that profile binds.
+// T0 baselines are the row-64 contract for the named masterHarnessRef
+// profile: permissive placeholders kept in this lot. Tightening against
+// them is vacuous for forbid-paths/categories.
 export const MASTER_FORBIDDEN_PATHS: readonly string[] = Object.freeze([]);
 export const MASTER_ALLOWED_GLOBS: readonly string[] = Object.freeze(["**"]);
 export const MASTER_CATEGORIES: readonly string[] = Object.freeze([]);
@@ -79,9 +79,10 @@ const coversGlob = (parent: string, child: string): boolean => {
     }
   }
   if (parent.endsWith("/**")) {
-    const prefix = parent.slice(0, -3);
-    if (child === prefix.slice(0, -1)) return true;
-    if (child.startsWith(prefix)) return true;
+    const stem = parent.slice(0, -3);
+    const slash = `${stem}/`;
+    if (child === stem) return true;
+    if (child.startsWith(slash)) return true;
     return false;
   }
   return false;
@@ -171,8 +172,13 @@ export function evaluateD10Policy(repoAllow: boolean, childAllow: boolean, path:
   }
   return null;
 }
-const TRACK_RE =
-  /(?:^|[\s"'`(\[{/])\.track(?:$|[\s"'`)\]}:/.-])|track\.ontology\.yaml|lineage\s*:\s*['"]track['"]|lineage\s*:\s*track\b/;
+const TRACK_LEAD = "[\\s\"'`(\\[{/,;=:!?-]";
+const TRACK_TRAIL = "[\\s\"'`)\\]},;=:./!?-]";
+const TRACK_RE = new RegExp(
+  `(?:^|${TRACK_LEAD})\\.track(?:$|${TRACK_TRAIL})`
+    + `|track\\.ontology\\.yaml`
+    + `|lineage\\s*:\\s*['"]track['"]|lineage\\s*:\\s*track\\b`,
+);
 export function containsTrackReference(text: string): boolean {
   return TRACK_RE.test(text);
 }
