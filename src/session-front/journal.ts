@@ -880,6 +880,222 @@ function resolveDeliveryPlan(
   return { screenExternal: false };
 }
 
+function readOnlyDeliveryOrRefusal(
+  config: AdmittedJournalConfig,
+  envelope: AdmittedEnvelope,
+  host: AdmittedHostFacts,
+  recorded: Result<RawSessionEventReceipt>,
+): SessionJournalOutcomeV1 {
+  try {
+    if (envelope.contextRequest === undefined) return { recorded };
+    const policy = host.readOnlyPolicy;
+    if (policy === undefined) return { recorded };
+    if (recorded.ok || recorded.error.code !== "UNAUTHORIZED") return { recorded };
+    const engine = config.contextEngine;
+    if (engine === undefined) return { recorded };
+    const method = readDataPropertyOnChain(engine, "computeReadOnlyDelivery");
+    if (!method.found || typeof method.value !== "function") return { recorded };
+    let computedResult: unknown;
+    try {
+      computedResult = Reflect.apply(method.value, engine, [
+        {
+          key: {
+            tenantId: envelope.tenantId,
+            workspaceId: envelope.workspaceId,
+            derivedWorktreeId: envelope.derivedWorktreeId,
+            sessionId: envelope.sessionPseudoId,
+          },
+          allowedSlices: [...policy.allowedSlices],
+          request: envelope.contextRequest,
+        },
+      ]);
+    } catch {
+      return { recorded };
+    }
+    const resultKeys: ReadonlySet<string> = new Set(["ok", "value", "error"]);
+    const { fields: resultFields } = readClosedObjectOnce(
+      computedResult,
+      "computedResult",
+      resultKeys,
+    );
+    if (resultFields.ok !== true || resultFields.value === undefined) return { recorded };
+    const valueKeys: ReadonlySet<string> = new Set([
+      "queryId", "queryDigest", "mode", "watermark",
+      "items", "readySlicePayloads", "byteLength",
+    ]);
+    const { fields: rawValue } = readClosedObjectOnce(resultFields.value, "computed", valueKeys);
+    const queryId = rawValue.queryId;
+    if (typeof queryId !== "string" || queryId.length === 0) return { recorded };
+    const queryDigest = rawValue.queryDigest;
+    if (typeof queryDigest !== "string" || !/^sha256:[0-9a-f]{64}$/.test(queryDigest)) {
+      return { recorded };
+    }
+    const mode = rawValue.mode;
+    if (mode !== "diff" && mode !== "full") return { recorded };
+    const watermarkKeys: ReadonlySet<string> = new Set(["queryId", "queryVersion", "cursor"]);
+    const { fields: rawWatermark } = readClosedObjectOnce(
+      rawValue.watermark,
+      "computed.watermark",
+      watermarkKeys,
+    );
+    const wmQueryId = rawWatermark.queryId;
+    if (typeof wmQueryId !== "string" || wmQueryId.length === 0) return { recorded };
+    if (wmQueryId !== queryId) return { recorded };
+    const wmVersion = rawWatermark.queryVersion;
+    if (typeof wmVersion !== "number" || !Number.isSafeInteger(wmVersion) || wmVersion < 1) {
+      return { recorded };
+    }
+    const wmCursor = rawWatermark.cursor;
+    if (typeof wmCursor !== "string" || wmCursor.length === 0) return { recorded };
+    const rawItems = readDenseArrayOnce(rawValue.items, "computed.items");
+    const itemKeys: ReadonlySet<string> = new Set([
+      "ref", "digest", "slice", "change", "disclosure",
+      "authoredBy", "authorModelRef", "sourceEventRecordIds", "disagreement",
+    ]);
+    const rebuiltItems: SessionContextItemRefV1[] = [];
+    for (const rawItem of rawItems) {
+      const { fields } = readClosedObjectOnce(rawItem, "computed.items[]", itemKeys);
+      const ref = fields.ref;
+      if (typeof ref !== "string" || ref.length === 0) return { recorded };
+      const digest = fields.digest;
+      if (typeof digest !== "string" || !/^sha256:[0-9a-f]{64}$/.test(digest)) {
+        return { recorded };
+      }
+      const slice = fields.slice;
+      if (
+        slice !== "track" && slice !== "git" && slice !== "architecture" &&
+        slice !== "rules" && slice !== "memory"
+      ) {
+        return { recorded };
+      }
+      const change = fields.change;
+      if (change !== "added" && change !== "withdrawn") return { recorded };
+      const disclosure = fields.disclosure;
+      if (disclosure !== "text" && disclosure !== "reference") return { recorded };
+      const authoredBy = fields.authoredBy;
+      if (
+        authoredBy !== "code" && authoredBy !== "shadow" &&
+        authoredBy !== "main_model" && authoredBy !== "dreaming"
+      ) {
+        return { recorded };
+      }
+      const sourceIds = readDenseArrayOnce(
+        fields.sourceEventRecordIds,
+        "computed.items[].sourceEventRecordIds",
+      );
+      const sourceEventRecordIds: string[] = [];
+      for (const id of sourceIds) {
+        if (typeof id !== "string") return { recorded };
+        sourceEventRecordIds.push(id);
+      }
+      const hasModel = Object.hasOwn(fields, "authorModelRef");
+      const authorModelRef = fields.authorModelRef;
+      if (hasModel && (typeof authorModelRef !== "string" || authorModelRef.length === 0)) {
+        return { recorded };
+      }
+      const hasDisagreement = Object.hasOwn(fields, "disagreement");
+      if (hasDisagreement && fields.disagreement !== true) return { recorded };
+      rebuiltItems.push({
+        ref,
+        digest: digest as Sha256Digest,
+        slice: slice as SessionContextItemRefV1["slice"],
+        change,
+        disclosure,
+        authoredBy,
+        ...(hasModel ? { authorModelRef: authorModelRef as string } : {}),
+        sourceEventRecordIds,
+        ...(hasDisagreement ? { disagreement: true as const } : {}),
+      });
+    }
+    const payloadSnapshot: Record<string, unknown> = {};
+    {
+      const rawPayloads = rawValue.readySlicePayloads;
+      if (rawPayloads === null || typeof rawPayloads !== "object" || Array.isArray(rawPayloads)) {
+        return { recorded };
+      }
+      const proto = Object.getPrototypeOf(rawPayloads);
+      if (proto !== Object.prototype && proto !== null) return { recorded };
+      if (Object.getOwnPropertySymbols(rawPayloads).length !== 0) return { recorded };
+      for (const key of Object.keys(rawPayloads)) {
+        const desc = Object.getOwnPropertyDescriptor(rawPayloads, key);
+        if (desc === undefined || !("value" in desc)) return { recorded };
+        payloadSnapshot[key] = desc.value;
+      }
+    }
+    const computed: {
+      readonly queryId: string;
+      readonly queryDigest: Sha256Digest;
+      readonly mode: "diff" | "full";
+      readonly watermark: { readonly queryId: string; readonly queryVersion: number; readonly cursor: string };
+      readonly items: readonly SessionContextItemRefV1[];
+      readonly readySlicePayloads: Partial<Record<string, string>>;
+      readonly byteLength: number;
+    } = {
+      queryId,
+      queryDigest: queryDigest as Sha256Digest,
+      mode,
+      watermark: { queryId: wmQueryId, queryVersion: wmVersion, cursor: wmCursor },
+      items: rebuiltItems,
+      readySlicePayloads: payloadSnapshot as Partial<Record<string, string>>,
+      byteLength: typeof rawValue.byteLength === "number" ? rawValue.byteLength : 0,
+    };
+    const allowed = new Set<string>(policy.allowedSlices as readonly string[]);
+    const items = (Array.isArray(computed.items) ? computed.items : []).filter(
+      (item) =>
+        item !== null &&
+        typeof item === "object" &&
+        (item as SessionContextItemRefV1).slice !== "memory" &&
+        allowed.has((item as SessionContextItemRefV1).slice as string) &&
+        ((item as SessionContextItemRefV1).authoredBy ?? "code") === "code",
+    ) as SessionContextItemRefV1[];
+    const keptRefsBySlice = new Map<string, Set<string>>();
+    for (const item of items) {
+      const bucket = keptRefsBySlice.get(item.slice) ?? new Set<string>();
+      bucket.add(item.ref);
+      keptRefsBySlice.set(item.slice, bucket);
+    }
+    const payloads: Partial<Record<string, string>> = {};
+    for (const [slice, text] of Object.entries(computed.readySlicePayloads)) {
+      if (slice === "memory" || !allowed.has(slice)) continue;
+      if (slice !== "track" && slice !== "git" && slice !== "architecture" && slice !== "rules") continue;
+      if (typeof text !== "string") continue;
+      const keptRefs = keptRefsBySlice.get(slice);
+      if (keptRefs === undefined || keptRefs.size === 0) continue;
+      const lines = text
+        .split("\n")
+        .filter((line) => {
+          for (const ref of keptRefs) {
+            if (line.startsWith(`${ref}: `)) return true;
+          }
+          return false;
+        });
+      if (lines.length === 0) continue;
+      payloads[slice] = lines.join("\n");
+    }
+    const byteLength = Object.values(payloads).reduce(
+      (sum, text) => sum + Buffer.byteLength(text as string, "utf8"),
+      0,
+    );
+    return {
+      recorded,
+      readOnlyDelivery: {
+        policyDigest: policy.policyDigest,
+        allowedSlices: [...policy.allowedSlices],
+        readySlicePayloads: { ...payloads } as SessionReadOnlyDeliveryV1["readySlicePayloads"],
+        contextDelivery: {
+          mode: computed.mode,
+          watermark: { ...computed.watermark },
+          queryDigest: computed.queryDigest,
+          byteLength,
+          items: [...items],
+        },
+      },
+    };
+  } catch {
+    return { recorded };
+  }
+}
+
 async function executeNoteSessionEvent(
   config: AdmittedJournalConfig,
   envelope: AdmittedEnvelope,
@@ -917,8 +1133,8 @@ async function executeNoteSessionEvent(
   if (hasReader) {
     facts = takeJournalFacts(envelope.tenantId, envelope.workspaceId, envelope.idempotencyKey);
   }
+  if (!recorded.ok) return readOnlyDeliveryOrRefusal(config, envelope, host, recorded);
   try {
-    if (!recorded.ok) return { recorded };
     if (!hasReader || facts === undefined) return { recorded };
     if (recorded.value.contextDelivery === undefined) return { recorded };
     if (facts.eventRecordId !== recorded.value.eventRecordId) return { recorded };
@@ -1103,6 +1319,7 @@ function journalBrandsAreRequired(
   admittedEnvelope: AdmittedEnvelope,
   admittedHost: AdmittedHostFacts,
   admittedBinding: AdmittedSessionBinding,
+  recordedFailure: Result<RawSessionEventReceipt>,
 ): void {
   // @ts-expect-error raw options must cross admitJournalConfig first
   void executeNoteSessionEvent(rawOptions, admittedEnvelope, admittedHost);
@@ -1114,5 +1331,9 @@ function journalBrandsAreRequired(
   checkEnvelopeBindingAgreement(admittedEnvelope, rawBinding);
   // @ts-expect-error raw envelope must not reach checkEnvelopeBindingAgreement
   checkEnvelopeBindingAgreement(rawEnvelope, admittedBinding);
+  // @ts-expect-error raw host facts must cross admitHostFacts first
+  void readOnlyDeliveryOrRefusal(admittedConfig, admittedEnvelope, rawHost, recordedFailure);
+  // @ts-expect-error raw envelope must cross validateRawSessionEventEnvelope first
+  void readOnlyDeliveryOrRefusal(admittedConfig, rawEnvelope, admittedHost, recordedFailure);
 }
 void journalBrandsAreRequired;

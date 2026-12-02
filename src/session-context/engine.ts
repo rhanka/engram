@@ -36,6 +36,7 @@ import {
   type SessionContextRequestV1,
   type SessionContextSelectorV1,
   type SessionContextWatermarkV1,
+  type SessionTrackScopeRefV1,
   type Sha256Digest,
 } from "../session-front-contracts.js";
 import {
@@ -364,6 +365,24 @@ export function admitAuthoredViewEntry(
 
 export interface SessionContextEngineKeyV1 { readonly tenantId: string; readonly workspaceId: string; readonly derivedWorktreeId: string; readonly roleRef?: string; readonly sessionId: string; }
 
+type SessionReadOnlySliceV1 = "track" | "git" | "architecture" | "rules";
+
+interface SessionReadOnlyComputationV1 {
+  readonly key: SessionContextEngineKeyV1;
+  readonly allowedSlices: readonly SessionReadOnlySliceV1[];
+  readonly request: SessionContextRequestV1;
+}
+
+interface SessionReadOnlyComputedV1 {
+  readonly queryId: string;
+  readonly queryDigest: Sha256Digest;
+  readonly mode: "diff" | "full";
+  readonly watermark: SessionContextWatermarkV1;
+  readonly items: readonly SessionContextItemRefV1[];
+  readonly readySlicePayloads: Partial<Record<SessionReadOnlySliceV1, string>>;
+  readonly byteLength: number;
+}
+
 export interface SessionContextReaderV1 {
   readonly isLocal?: boolean;
   readonly contentAuthorized?: boolean;
@@ -404,6 +423,7 @@ export interface SessionContextEngineV1 {
     atCursor: Cursor,
   ): void;
   requestContext(key: SessionContextEngineKeyV1, request: SessionContextRequestV1): Promise<Result<SessionContextDeliveryV1>>;
+  computeReadOnlyDelivery(input: SessionReadOnlyComputationV1): Result<SessionReadOnlyComputedV1>;
   recomputeDelivery(input: {
     readonly scope: SessionFrontScopeV1;
     readonly eventRecordId: string;
@@ -445,6 +465,58 @@ export function createSessionContextEngineV1(options: {
   const annotations = new Map<string, { readonly cursor: Cursor; readonly ordinal: number }[]>();
   const slotEventIds = new Map<string, Set<string>>();
   const seen = new Map<string, { watermark: SessionContextWatermarkV1; refs: Set<string> }>();
+  const readOnlySeen = new Map<string, { watermark: SessionContextWatermarkV1; refs: Set<string> }>();
+  const MAX_READONLY_SEEN_ENTRIES = 256;
+  const rememberReadOnlySeen = (
+    slot: string,
+    value: { watermark: SessionContextWatermarkV1; refs: Set<string> },
+  ): void => {
+    if (!readOnlySeen.has(slot) && readOnlySeen.size >= MAX_READONLY_SEEN_ENTRIES) {
+      const oldest = readOnlySeen.keys().next().value as string | undefined;
+      if (oldest !== undefined) readOnlySeen.delete(oldest);
+    }
+    readOnlySeen.set(slot, value);
+  };
+  type FilteredReadOnly = {
+    readonly items: readonly SessionContextItemRefV1[];
+    readonly payloads: Partial<Record<SessionReadOnlySliceV1, string>>;
+    readonly byteLength: number;
+  };
+  const filterReadOnlyOutput = (
+    items: readonly SessionContextItemRefV1[],
+    rawTextByRef: ReadonlyMap<string, string>,
+    allowed: ReadonlySet<string>,
+  ): FilteredReadOnly => {
+    const kept = items.filter(
+      (item) => item.slice !== "memory" && allowed.has(item.slice) && (item.authoredBy ?? "code") === "code",
+    );
+    const linesBySlice = new Map<SessionReadOnlySliceV1, string[]>();
+    for (const item of kept) {
+      if (item.slice !== "track" && item.slice !== "git" && item.slice !== "architecture") {
+        if (item.slice !== "rules") continue;
+      }
+      const raw = rawTextByRef.get(item.ref);
+      if (raw === undefined) continue;
+      const line =
+        item.change === "withdrawn"
+          ? `${item.ref}: [withdrawn] (${item.digest})`
+          : item.disclosure === "reference"
+            ? `${item.ref}: [reference] (${item.digest})`
+            : `${item.ref}: ${raw}`;
+      const bucket = linesBySlice.get(item.slice as SessionReadOnlySliceV1) ?? [];
+      bucket.push(line);
+      linesBySlice.set(item.slice as SessionReadOnlySliceV1, bucket);
+    }
+    const keptPayloads: Partial<Record<SessionReadOnlySliceV1, string>> = {};
+    for (const [slice, lines] of linesBySlice) {
+      if (lines.length > 0) keptPayloads[slice] = lines.join("\n");
+    }
+    const byteLength = Object.values(keptPayloads).reduce(
+      (sum, text) => sum + Buffer.byteLength(text as string, "utf8"),
+      0,
+    );
+    return { items: kept, payloads: keptPayloads, byteLength };
+  };
   const keyOfSession = new Map<string, string>();
   const sessionKeysBySpace = new Map<string, Set<string>>();
   const persisted = new Set<string>();
@@ -1179,6 +1251,279 @@ export function createSessionContextEngineV1(options: {
         return deliver(diff.items, diff.rawTextByRef, "diff", heldRefs, diff.overflow);
       });
     },
+    computeReadOnlyDelivery(rawInput) {
+      let key: SessionContextEngineKeyV1;
+      let allowedRaw: readonly unknown[];
+      let requestRaw: Record<string, unknown>;
+      try {
+        const obj = decodeStrictObject(
+          snapshot(rawInput),
+          "computeReadOnlyDelivery",
+          ["key", "allowedSlices", "request"],
+          ["key", "allowedSlices", "request"],
+        );
+        key = decodeEngineKey(obj.key);
+        if (!Array.isArray(obj.allowedSlices)) return fail("Read-only allowedSlices must be an array.");
+        if (obj.allowedSlices.length > 4) return fail("Read-only allowedSlices must be an array.");
+        {
+          const seenSlices = new Set<string>();
+          for (const s of obj.allowedSlices) {
+            if (typeof s !== "string") return fail("Read-only allowedSlices must be strings.");
+            if (s !== "track" && s !== "git" && s !== "architecture" && s !== "rules") {
+              return fail("Read-only allowedSlices must be strings.");
+            }
+            if (seenSlices.has(s)) return fail("Read-only allowedSlices must be strings.");
+            seenSlices.add(s);
+          }
+        }
+        allowedRaw = obj.allowedSlices as readonly unknown[];
+        const req = obj.request as unknown;
+        if (req === null || typeof req !== "object" || Array.isArray(req)) {
+          return fail("Read-only request is invalid.");
+        }
+        const reqRec = req as Record<string, unknown>;
+        for (const k of Object.keys(reqRec)) {
+          if (k !== "held" && k !== "reset" && k !== "hostSignal" && k !== "loop") {
+            return fail("Read-only request has an unexpected key.");
+          }
+        }
+        const hasHeld = Object.hasOwn(reqRec, "held");
+        const hasReset = Object.hasOwn(reqRec, "reset");
+        if (hasHeld === hasReset) return fail("Read-only request must have exactly one of held and reset.");
+        if (hasReset) {
+          const r = reqRec.reset;
+          if (r !== "compaction" && r !== "clear" && r !== "restart") {
+            return fail("Read-only reset is invalid.");
+          }
+        }
+        if (Object.hasOwn(reqRec, "hostSignal")) {
+          const sig = reqRec.hostSignal;
+          if (typeof sig !== "string" || sig.length < 1 || sig.length > 64) {
+            return fail("Read-only hostSignal is invalid.");
+          }
+        }
+        if (hasHeld) {
+          const h = reqRec.held;
+          if (h === null || typeof h !== "object" || Array.isArray(h)) {
+            return fail("Read-only held is invalid.");
+          }
+          const ho = h as Record<string, unknown>;
+          if (
+            !Object.hasOwn(ho, "queryId") ||
+            !Object.hasOwn(ho, "queryVersion") ||
+            !Object.hasOwn(ho, "cursor") ||
+            Object.keys(ho).length !== 3
+          ) {
+            return fail("Read-only held is invalid.");
+          }
+          if (typeof ho.queryId !== "string" || typeof ho.cursor !== "string") {
+            return fail("Read-only held is invalid.");
+          }
+          if (typeof ho.queryVersion !== "number") {
+            return fail("Read-only held is invalid.");
+          }
+        }
+        if (Object.hasOwn(reqRec, "loop")) {
+          const loop = reqRec.loop;
+          if (loop === null || typeof loop !== "object" || Array.isArray(loop)) {
+            return fail("Read-only loop is invalid.");
+          }
+          const lo = loop as Record<string, unknown>;
+          if (
+            !Object.hasOwn(lo, "objectiveLoopId") ||
+            !Object.hasOwn(lo, "trackScope") ||
+            Object.keys(lo).length !== 2
+          ) {
+            return fail("Read-only loop is invalid.");
+          }
+          if (!isValidEventId(lo.objectiveLoopId)) {
+            return fail("Read-only loop is invalid.");
+          }
+          if (!Array.isArray(lo.trackScope) || (lo.trackScope as unknown[]).length > 256) {
+            return fail("Read-only loop trackScope is invalid.");
+          }
+          for (const entry of lo.trackScope as unknown[]) {
+            if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+              return fail("Read-only trackScope entry is invalid.");
+            }
+            const e = entry as Record<string, unknown>;
+            const allowedEntryKeys = new Set([
+              "repoKey",
+              "workspace",
+              "aggregateId",
+              "role",
+              "aggregateKind",
+              "baselineCommit",
+              "decisionGateId",
+              "decisionGateDigest",
+            ]);
+            for (const k of Object.keys(e)) {
+              if (!allowedEntryKeys.has(k)) return fail("Read-only trackScope entry is invalid.");
+            }
+            for (const k of ["repoKey", "workspace", "aggregateId", "role", "aggregateKind"] as const) {
+              if (!isValidEventId(e[k])) {
+                return fail("Read-only trackScope entry is invalid.");
+              }
+            }
+            for (const k of ["baselineCommit", "decisionGateId"] as const) {
+              if (Object.hasOwn(e, k) && !isValidEventId(e[k])) {
+                return fail("Read-only trackScope entry is invalid.");
+              }
+            }
+            if (Object.hasOwn(e, "decisionGateDigest")) {
+              try {
+                assertDigest(e.decisionGateDigest, "trackScope.decisionGateDigest");
+              } catch {
+                return fail("Read-only trackScope entry is invalid.");
+              }
+            }
+          }
+        }
+        requestRaw = reqRec;
+      } catch {
+        return fail("Read-only computation input is invalid.");
+      }
+      try {
+        // D18 serves only code-authored repo slices (track/git/architecture/rules) with
+        // disclosure text. No session-derived text crosses: provider entries are filtered
+        // to code-authored non-memory slices, track items come from the admitted loop
+        // trackScope, and the output filter drops every memory or non-allowed item and
+        // payload key. This matches the row-30 precedent where rules reach both readers
+        // verbatim (t3g(d)), so no deny-list or PII screening applies to these slices.
+        const base = buildInitialQuery(key);
+        let query = base;
+        const loopRaw = (requestRaw as Record<string, unknown>).loop as
+          | { readonly trackScope: readonly Record<string, unknown>[] }
+          | undefined;
+        if (loopRaw !== undefined) {
+          const cleanScope = (loopRaw.trackScope as readonly Record<string, unknown>[]).map((e) => ({
+            repoKey: e.repoKey as string,
+            workspace: e.workspace as string,
+            aggregateId: e.aggregateId as string,
+            role: e.role as string,
+            aggregateKind: e.aggregateKind as string,
+            ...(typeof e.baselineCommit === "string" ? { baselineCommit: e.baselineCommit as string } : {}),
+            ...(typeof e.decisionGateId === "string" ? { decisionGateId: e.decisionGateId as string } : {}),
+            ...(typeof e.decisionGateDigest === "string"
+              ? { decisionGateDigest: e.decisionGateDigest as Sha256Digest }
+              : {}),
+          }));
+          const bare = {
+            schemaVersion: base.schemaVersion,
+            queryId: base.queryId,
+            version: base.version,
+            tenantId: base.tenantId,
+            workspaceId: base.workspaceId,
+            derivedWorktreeId: base.derivedWorktreeId,
+            ...(base.roleRef === undefined ? {} : { roleRef: base.roleRef }),
+            trackScope: cleanScope,
+            ontologies: base.ontologies,
+            pinnedEventRecordIds: base.pinnedEventRecordIds,
+            selectors: base.selectors,
+          };
+          query = { ...bare, digest: queryDigestOf(bare) };
+        }
+        const allowed = new Set<string>(allowedRaw as string[]);
+        const scopedRules =
+          options.rulesProvider === undefined
+            ? undefined
+            : (candidate: SessionContextQueryV1, at: Cursor) => {
+                const entries = options.rulesProvider!(candidate, at);
+                if (!Array.isArray(entries)) throw new Error("rulesProvider must return an array.");
+                return entries.filter((entry) => {
+                  if (entry === null || typeof entry !== "object") return false;
+                  const slice = (entry as { readonly slice?: unknown }).slice ?? "rules";
+                  const authored = (entry as { readonly authoredBy?: unknown }).authoredBy ?? "code";
+                  return slice !== "memory" && typeof slice === "string" && allowed.has(slice) && authored === "code";
+                });
+              };
+        const evaluated = evaluateSessionContextView({
+          query,
+          cursor,
+          ...(scopedRules === undefined ? {} : { rulesProvider: scopedRules }),
+          viewMaxTokens: effectiveMaxTokens,
+          ...(options.maxTokensOverride === undefined ? {} : { maxTokensOverride: options.maxTokensOverride }),
+          ...(options.countTokens === undefined ? {} : { countTokens: options.countTokens }),
+        });
+        const filteredEvaluated = filterReadOnlyOutput(
+          evaluated.items,
+          evaluated.rawTextByRef,
+          allowed,
+        );
+        const filteredView = {
+          ...evaluated,
+          items: filteredEvaluated.items,
+          readySlicePayloads: filteredEvaluated.payloads,
+          byteLength: filteredEvaluated.byteLength,
+        };
+        const slot = JSON.stringify([keyOf(key), key.sessionId]);
+        const prior = readOnlySeen.get(slot);
+        const watermark: SessionContextWatermarkV1 = {
+          queryId: query.queryId,
+          queryVersion: query.version,
+          cursor,
+        };
+        if (Object.hasOwn(requestRaw, "reset") || !Object.hasOwn(requestRaw, "held")) {
+          const refs = new Set(filteredView.items.map((item) => item.ref));
+          rememberReadOnlySeen(slot, { watermark, refs });
+          return {
+            ok: true as const,
+            value: {
+              queryId: query.queryId,
+              queryDigest: query.digest,
+              mode: "full" as const,
+              watermark,
+              items: [...filteredView.items],
+              readySlicePayloads: { ...filteredView.readySlicePayloads },
+              byteLength: filteredView.byteLength,
+            },
+          };
+        }
+        type HeldRef = {
+          readonly queryId: string;
+          readonly queryVersion: number;
+          readonly cursor: string;
+        };
+        const held = requestRaw.held as HeldRef;
+        const matchesPrior =
+          prior !== undefined &&
+          held.queryId === prior.watermark.queryId &&
+          held.queryVersion === prior.watermark.queryVersion &&
+          held.cursor === prior.watermark.cursor;
+        const heldRefs = matchesPrior ? prior!.refs : new Set<string>();
+        const diff = diffSessionContextViews({
+          nowView: filteredView,
+          heldRefs,
+          viewMaxTokens: effectiveMaxTokens,
+          ...(options.countTokens === undefined ? {} : { countTokens: options.countTokens }),
+        });
+        const filteredDiff = filterReadOnlyOutput(
+          diff.items,
+          diff.rawTextByRef,
+          allowed,
+        );
+        const nextRefs = new Set(heldRefs);
+        for (const item of filteredDiff.items) {
+          if (item.change === "withdrawn") nextRefs.delete(item.ref);
+          else nextRefs.add(item.ref);
+        }
+        rememberReadOnlySeen(slot, { watermark, refs: nextRefs });
+        return {
+          ok: true as const,
+          value: {
+            queryId: query.queryId,
+            queryDigest: query.digest,
+            mode: "diff" as const,
+            watermark,
+            items: [...filteredDiff.items],
+            readySlicePayloads: { ...filteredDiff.payloads },
+            byteLength: filteredDiff.byteLength,
+          },
+        };
+      } catch {
+        return fail("Session storage could not compute read-only delivery.", "STORE_UNAVAILABLE");
+      }
+    },
     async recomputeDelivery(rawInput) {
       let scopeObj: SessionFrontScopeV1;
       let eventRecordId: string;
@@ -1395,6 +1740,14 @@ export function createSessionContextEngineV1(options: {
     },
   };
 }
+
+function readOnlyComputationProof(compute: SessionContextEngineV1["computeReadOnlyDelivery"]): void {
+  // @ts-expect-error the read-only computation crosses the journal boundary, never a raw string
+  void compute("not-a-read-only-computation");
+  // @ts-expect-error the read-only key is shaped, never a raw envelope
+  void compute({ key: "not-a-key", allowedSlices: [], request: {} });
+}
+void readOnlyComputationProof;
 
 function shadowAdmissionProof(
   rawSelector: SessionContextSelectorV1,
