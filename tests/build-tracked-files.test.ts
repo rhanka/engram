@@ -80,6 +80,7 @@ function makeTempCopy(options: { includeCandidateManifest?: boolean; includeRece
     "scripts/gen-st-tokens.mjs",
     "scripts/gen-mcp-memory-assets.mjs",
     "scripts/refresh-candidate-manifest.mjs",
+    "src/mcp-memory/profiles.ts",
     "src/workspace/tokens-st-css.generated.ts",
     "registry/entries.v1.json",
     ...(includeCandidateManifest ? ["candidate-manifest.json"] : []),
