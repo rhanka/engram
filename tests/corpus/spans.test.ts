@@ -9,6 +9,10 @@ import { digestFor, evidencePreimage } from "../../src/corpus/identity.js";
 import {
   exactByteSpan,
   exactSpanFromUtf16,
+  lineOnlyEvidence,
+  mayPromoteLocator,
+  SpanError,
+  unanchoredEvidencePreimage,
   utf16RangeToUtf8,
 } from "../../src/corpus/spans.js";
 
@@ -141,9 +145,41 @@ describe("P06 byte evidence", () => {
     expect(() => utf16RangeToUtf8(Buffer.from([0xff, 0xfe]), 0, 1)).toThrow(expect.objectContaining({ code: "corpus-span-not-utf8" }));
   });
 
+  it("with duplicate names only a unique syntax node or a rendition-specific exact anchor promotes a locator to an exact span; a line, a page box or a first text match does not", () => {
+    expect(mayPromoteLocator({ kind: "syntax-node", unique: true, renditionSpecific: false })).toBe(true);
+    expect(mayPromoteLocator({ kind: "syntax-node", unique: false, renditionSpecific: false })).toBe(false);
+    expect(mayPromoteLocator({ kind: "exact-anchor", unique: false, renditionSpecific: true })).toBe(true);
+    expect(mayPromoteLocator({ kind: "exact-anchor", unique: false, renditionSpecific: false })).toBe(false);
+    expect(mayPromoteLocator({ kind: "line", unique: true, renditionSpecific: true })).toBe(false);
+    expect(mayPromoteLocator({ kind: "page-box", unique: true, renditionSpecific: true })).toBe(false);
+    expect(mayPromoteLocator({ kind: "first-match", unique: false, renditionSpecific: false })).toBe(false);
+  });
 
-
-
+  it("line-only evidence has null start, end and slice digest and uses the unanchored preimage", () => {
+    const row = lineOnlyEvidence(
+      "repo/demo/src/dispatch.ts",
+      "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+      "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+      null,
+      "dispatch/12",
+      "quote",
+      "dispatch",
+    );
+    expect(row.start).toBeNull();
+    expect(row.end).toBeNull();
+    expect(row.sliceSha256).toBeNull();
+    expect(row.preimage).toEqual([
+      "unanchored",
+      "repo/demo/src/dispatch.ts",
+      "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+      "sha256:00a2acc03c1da36422ad562aee67489aa36f0661652cdc4dcdd67d31be8b68e4",
+      null,
+      "dispatch/12",
+      "quote",
+      "dispatch",
+    ]);
+    expect(unanchoredEvidencePreimage("s", "a", "t", null, "loc", "role", "cit")).toEqual(["unanchored", "s", "a", "t", null, "loc", "role", "cit"]);
+  });
 
   it("both callee ranges of expected-path.json convert and hash as frozen", () => {
     expect(EXPECTED_PATH.hops).toHaveLength(2);

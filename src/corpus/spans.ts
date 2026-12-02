@@ -4,6 +4,9 @@ export class SpanError extends Error {
   constructor(readonly code: string, detail: string) { super(`${detail} [${code}]`); this.name = "SpanError"; }
 }
 export interface ByteSpan { startUtf8: number; endUtf8: number; slice: Buffer; sliceSha256: string; }
+export interface LineOnlyEvidence { start: null; end: null; sliceSha256: null; preimage: unknown[]; }
+export type LocatorKind = "syntax-node" | "exact-anchor" | "line" | "page-box" | "first-match";
+export interface LocatorPromotion { kind: LocatorKind; unique: boolean; renditionSpecific: boolean; }
 const sha256Hex = (data: Buffer): string => createHash("sha256").update(data).digest("hex");
 const LEAD_LO = 0xd800; const LEAD_HI = 0xdbff; const TRAIL_LO = 0xdc00; const TRAIL_HI = 0xdfff;
 const isLead = (unit: number): boolean => unit >= LEAD_LO && unit <= LEAD_HI;
@@ -73,4 +76,17 @@ export function exactSpanFromUtf16(bytes: Buffer, startUtf16: number, endUtf16: 
     throw new SpanError("corpus-span-digest-mismatch", `slice digest ${span.sliceSha256} differs from the declared digest`);
   }
   return span;
+}
+// Both evidence preimage inputs of GC:138; the exact row reuses identity.evidencePreimage.
+export function unanchoredEvidencePreimage(sourceRef: string, sourceSha256: string, textSha256: string, conversion: unknown, locator: string, role: string, citation: string): unknown[] {
+  return ["unanchored", sourceRef, sourceSha256, textSha256, conversion, locator, role, citation];
+}
+export function lineOnlyEvidence(sourceRef: string, sourceSha256: string, textSha256: string, conversion: unknown, locator: string, role: string, citation: string): LineOnlyEvidence {
+  return { start: null, end: null, sliceSha256: null, preimage: unanchoredEvidencePreimage(sourceRef, sourceSha256, textSha256, conversion, locator, role, citation) };
+}
+// With duplicate names a line, a page box or a first text match never promotes.
+export function mayPromoteLocator(locator: LocatorPromotion): boolean {
+  if (locator.kind === "syntax-node") return locator.unique;
+  if (locator.kind === "exact-anchor") return locator.renditionSpecific;
+  return false;
 }
