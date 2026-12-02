@@ -196,4 +196,86 @@ describe("tests/h2a-context-slices.test.ts", () => {
     expect(serialized).not.toContain("roleConsciousnessSlice");
     expect(serialized).not.toContain("harnessEffectiveRules");
   });
+
+  it("refuses malformed snapshots with stable codes and never throws past the entry", () => {
+    const badKind = createRulesSliceProvider({ harnessRules: [{ kind: "BOSS", summary: "x" }] });
+    expect(badKind.ok).toBe(false);
+    if (!badKind.ok) expect(badKind.refusal).toEqual({
+      code: "RULES_SLICE_INVALID_SCHEMA",
+      path: "input.harnessRules[0].kind",
+      message: "input.harnessRules[0].kind must be one of: forbid-paths, "
+        + "narrow-dev-scope, require-verification-categories, "
+        + "lower-ai-autonomy-ceiling, require-command-wrapper, "
+        + "d18-non-memory-slice-policy, d10-context-transfer-policy",
+    });
+    const dup = createRulesSliceProvider({ harnessRules: [HARNESS_A, HARNESS_A] });
+    expect(dup.ok).toBe(false);
+    if (!dup.ok) {
+      expect(dup.refusal.code).toBe("RULES_SLICE_DUPLICATE_HARNESS_KIND");
+      expect(dup.refusal.path).toBe("input.harnessRules");
+    }
+    const refusalCases: ReadonlyArray<readonly [unknown, string, string]> = [
+      [{ harnessRules: [{ kind: "forbid-paths", summary: "" }] },
+        "input.harnessRules[0].summary", "RULES_SLICE_INVALID_SCHEMA"],
+      [{ harnessRules: [{ kind: "forbid-paths", summary: "x".repeat(1025) }] },
+        "input.harnessRules[0].summary", "RULES_SLICE_INVALID_SCHEMA"],
+      [{ harnessRules: [{ kind: "forbid-paths",
+        summary: "ok" + String.fromCharCode(0) + "forged" }] },
+        "input.harnessRules[0].summary", "RULES_SLICE_INVALID_SCHEMA"],
+      [{ harnessRules: [{ kind: "forbid-paths",
+        summary: String.fromCharCode(0xdc00) }] },
+        "input.harnessRules[0].summary", "MM_SYNTAX_NON_PLAIN_OBJECT"],
+      [{ harnessRules: [{ kind: "forbid-paths",
+        summary: "ok" + String.fromCharCode(0xd800) }] },
+        "input.harnessRules[0].summary", "MM_SYNTAX_NON_PLAIN_OBJECT"],
+      [{ harnessRules: [{ kind: "forbid-paths", summary: "ok\nforged" }] },
+        "input.harnessRules[0].summary", "RULES_SLICE_INVALID_SCHEMA"],
+      [{ harnessRules: [{ kind: "forbid-paths", summary: "ok\rforged" }] },
+        "input.harnessRules[0].summary", "RULES_SLICE_INVALID_SCHEMA"],
+      [{ harnessRules: "x" }, "input.harnessRules", "RULES_SLICE_INVALID_SCHEMA"],
+      [{ harnessRules: [{ kind: "forbid-paths", summary: "ok", extra: 1 }] },
+        "input.harnessRules[0].extra", "RULES_SLICE_INVALID_SCHEMA"],
+    ];
+    for (const [raw, path, code] of refusalCases) {
+      const r = createRulesSliceProvider(raw);
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.refusal.code).toBe(code);
+        expect(r.refusal.path).toBe(path);
+      }
+    }
+    const ok1 = createRulesSliceProvider({ harnessRules: [{ kind: "forbid-paths", summary: "a" }] });
+    expect(ok1.ok).toBe(true);
+    const ok1024 = createRulesSliceProvider({
+      harnessRules: [{ kind: "forbid-paths", summary: "x".repeat(1024) }],
+    });
+    expect(ok1024.ok).toBe(true);
+    const rawSnapshot = { harnessRules: [HARNESS_A] };
+    const admitted = createRulesSliceProvider(rawSnapshot);
+    expect(admitted.ok).toBe(true);
+    rawSnapshot.harnessRules.push(HARNESS_B);
+    if (admitted.ok) {
+      expect(admitted.provider(makeQuery(undefined), "10").map((e) => e.ref)).toEqual(
+        ["rule:harness:forbid-paths"]);
+    }
+    const throwing = new Proxy({ harnessRules: [] } as Record<string, unknown>,
+      { getOwnPropertyDescriptor() { throw new Error("boom"); } });
+    expect(createRulesSliceProvider(throwing).ok).toBe(false);
+    const withGetter = { harnessRules: [] } as Record<string, unknown>;
+    Object.defineProperty(withGetter, "harnessRules",
+      { enumerable: true, configurable: true, get() { throw new Error("getter"); } });
+    expect(createRulesSliceProvider(withGetter).ok).toBe(false);
+    const { proxy, revoke } = Proxy.revocable({ harnessRules: [] }, {});
+    revoke();
+    expect(createRulesSliceProvider(proxy).ok).toBe(false);
+    const provider = makeProvider();
+    const revokedQuery = Proxy.revocable(makeQuery("AGENTS"), {});
+    revokedQuery.revoke();
+    expect(() => provider(revokedQuery.proxy as SessionContextQueryV1, "10")).not.toThrow();
+    expect(provider(revokedQuery.proxy as SessionContextQueryV1, "10").map((e) => e.ref)).toEqual(
+      ["rule:harness:forbid-paths", "rule:harness:require-verification-categories"]);
+    const first = provider(makeQuery("AGENTS"), "10");
+    const second = provider(makeQuery("AGENTS"), "10");
+    expect(second).toEqual(first);
+  });
 });
