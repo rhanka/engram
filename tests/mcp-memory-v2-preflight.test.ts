@@ -64,6 +64,48 @@ const RECEIPT_FIXTURE = JSON.parse(
   readFileSync(new URL('./fixtures/mcp-memory/co-signature-v2.fixture.json', import.meta.url), 'utf8'),
 ) as CoSignatureReceiptV2;
 
+/**
+ * M2/N1: sign a receipt payload with two freshly generated, distinct Ed25519
+ * keys. Key insertion order matches the JCS sort so `JSON.stringify` equals
+ * the canonical bytes the verifier hashes.
+ */
+function signReceiptV2(overrides: Record<string, unknown> = {}) {
+  const keyA = generateKeyPairSync('ed25519');
+  const keyB = generateKeyPairSync('ed25519');
+  const spkiA = keyA.publicKey.export({ format: 'der', type: 'spki' });
+  const spkiB = keyB.publicKey.export({ format: 'der', type: 'spki' });
+  const payload = {
+    connector_id: 'engram-memory',
+    issued_at_utc: NOW,
+    provider_id: 'sentropic.engram.memory',
+    schema_version: 2,
+    tool_schema_profile_id: 'sentropic.engram.memory-tools/2020-12-v2',
+    tool_schema_profile_sha256: V2_TOOL_SCHEMA_PROFILE_SHA256,
+    wire_profile_id: 'sentropic.engram.memory-wire/v2',
+    wire_profile_sha256: V2_WIRE_PROFILE_SHA256,
+    ...overrides,
+  };
+  const jcs = JSON.stringify(payload);
+  const attestation = (
+    ownerId: 'owner:engram-l4' | 'owner:mcp-platform',
+    spki: Buffer,
+    privateKey: typeof keyA.privateKey,
+  ) => ({
+    signer_owner_id: ownerId,
+    public_key_spki_der_base64: spki.toString('base64'),
+    public_key_spki_sha256: createHash('sha256').update(spki).digest('hex'),
+    alg: 'Ed25519',
+    signature_base64: sign(null, Buffer.from(jcs, 'utf8'), privateKey).toString('base64'),
+    signed_at_utc: NOW,
+  });
+  return {
+    payload,
+    payloadJcsSha256: createHash('sha256').update(jcs, 'utf8').digest('hex'),
+    engramOwnerAttestation: attestation('owner:engram-l4', spkiA, keyA.privateKey),
+    sentropicOwnerAttestation: attestation('owner:mcp-platform', spkiB, keyB.privateKey),
+  };
+}
+
 const v2Bindings = {
   ...MEMORY_FROZEN_PROFILE_BINDINGS_V1,
   wireProfileId: 'sentropic.engram.memory-wire/v2',
@@ -505,6 +547,80 @@ describe('tests/mcp-memory-v2-preflight.test.ts', () => {
     expect(() => createEngramMemoryProviderV1(doomedOptions as McpMemoryProviderOptions)).toThrow(
       McpMemoryPreflightError,
     );
+  });
+
+  it('mutants: every numeric floor and branch alternative is killed', () => {
+    const good = JSON.parse(JSON.stringify(RECEIPT_FIXTURE)) as CoSignatureReceiptV2;
+    expect(verifyCoSignatureReceiptV2({ ...good, payloadJcsSha256: '0'.repeat(63) }).ok).toBe(false);
+    expect(verifyCoSignatureReceiptV2({ ...good, payloadJcsSha256: '0'.repeat(65) }).ok).toBe(false);
+    expect(verifyCoSignatureReceiptV2({ ...good, payloadJcsSha256: '0'.repeat(64) })).toEqual({
+      ok: false,
+      reason: 'Co-signature payload digest mismatch',
+    });
+    expect(verifyCoSignatureReceiptV2({ ...good, payload: null })).toEqual({
+      ok: false,
+      reason: 'Invalid co-signature receipt',
+    });
+    expect(
+      verifyCoSignatureReceiptV2({ ...good, payload: { ...good.payload, schema_version: 3 } }),
+    ).toEqual({ ok: false, reason: 'Invalid co-signature receipt' });
+    expect(verifyCoSignatureReceiptV2({ ...good, unexpected: 1 })).toEqual({
+      ok: false,
+      reason: 'Invalid co-signature receipt',
+    });
+    const { sentropicOwnerAttestation: _dropped, ...withoutSentropic } = good;
+    void _dropped;
+    expect(verifyCoSignatureReceiptV2(withoutSentropic)).toEqual({
+      ok: false,
+      reason: 'Invalid co-signature receipt',
+    });
+    const badKey = JSON.parse(JSON.stringify(good)) as CoSignatureReceiptV2;
+    badKey.engramOwnerAttestation.public_key_spki_sha256 = 'f'.repeat(64);
+    expect(verifyCoSignatureReceiptV2(badKey)).toEqual({
+      ok: false,
+      reason: 'Co-signature key digest mismatch',
+    });
+    const badSignature = JSON.parse(JSON.stringify(good)) as CoSignatureReceiptV2;
+    const signature = badSignature.engramOwnerAttestation.signature_base64;
+    const flipped = signature.slice(0, 10) + (signature[10] === 'A' ? 'B' : 'A') + signature.slice(11);
+    badSignature.engramOwnerAttestation.signature_base64 = flipped;
+    expect(verifyCoSignatureReceiptV2(badSignature)).toEqual({
+      ok: false,
+      reason: 'Co-signature signature invalid',
+    });
+    const badInstant = JSON.parse(JSON.stringify(good)) as CoSignatureReceiptV2;
+    badInstant.payload.issued_at_utc = '2026-12-01 08:00:00';
+    expect(verifyCoSignatureReceiptV2(badInstant)).toEqual({
+      ok: false,
+      reason: 'Invalid co-signature receipt',
+    });
+    // A v1 set with the receipt still starts in v1: the receipt never forces v2.
+    const v1WithReceipt = createEngramMemoryProviderV1(
+      testOptions(MEMORY_FROZEN_PROFILE_BINDINGS_V1, {}, { coSignatureReceipt: RECEIPT_FIXTURE }),
+    );
+    expect(v1WithReceipt.connectorId).toBe('engram-memory');
+    // A validly signed receipt for a different profile set is refused at the digest bind.
+    // Two distinct keys: one key signing both halves is refused (M2).
+    const otherReceipt = signReceiptV2({
+      tool_schema_profile_sha256: '1'.repeat(64),
+      wire_profile_sha256: '1'.repeat(64),
+    });
+    expect(verifyCoSignatureReceiptV2(otherReceipt).ok).toBe(true);
+    expect(() =>
+      createEngramMemoryProviderV1(testOptions(v2Bindings, {}, { coSignatureReceipt: otherReceipt })),
+    ).toThrow('invalid L0 host-binding contract: co-signature receipt binds a different profile set.');
+    // Each half of the digest bind is pinned: exactly one digest wrong still
+    // refuses as binding a different profile set (X8/X8c).
+    const wireOnlyOff = signReceiptV2({ wire_profile_sha256: '1'.repeat(64) });
+    expect(verifyCoSignatureReceiptV2(wireOnlyOff).ok).toBe(true);
+    expect(() =>
+      createEngramMemoryProviderV1(testOptions(v2Bindings, {}, { coSignatureReceipt: wireOnlyOff })),
+    ).toThrow('invalid L0 host-binding contract: co-signature receipt binds a different profile set.');
+    const toolOnlyOff = signReceiptV2({ tool_schema_profile_sha256: '1'.repeat(64) });
+    expect(verifyCoSignatureReceiptV2(toolOnlyOff).ok).toBe(true);
+    expect(() =>
+      createEngramMemoryProviderV1(testOptions(v2Bindings, {}, { coSignatureReceipt: toolOnlyOff })),
+    ).toThrow('invalid L0 host-binding contract: co-signature receipt binds a different profile set.');
   });
 
 });
