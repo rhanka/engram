@@ -86,8 +86,15 @@ function extractorOf() {
   });
   return { seen, extractor };
 }
-function admit(text: string, dir: string, notice: Buffer, extractor: (admitted: AdmittedCommittedPlan) => string): string {
-  return admitCommittedPlan({ planText: text, repoDir: dir, purpose: "evaluation", split: "train", notice, extractor });
+function admit(
+  text: string,
+  dir: string,
+  notice: Buffer,
+  extractor: (admitted: AdmittedCommittedPlan) => string,
+  purpose = "evaluation",
+  split = "train",
+): string {
+  return admitCommittedPlan({ planText: text, repoDir: dir, purpose, split, notice, extractor });
 }
 
 function shapeDoc(): Record<string, unknown> {
@@ -360,5 +367,137 @@ describe("P03 source bytes", () => {
     expect(error.code).toBe("corpus-git-resolution");
     expect(error.sources).toEqual(["tiny:src/entry.ts"]);
     expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("a wrong notice digest is refused with the sources named", () => {
+    const built = buildTinyRepo(scratch("corpus-p03-notice-"));
+    const { text } = tinyPlan(built);
+    const wrong = Buffer.from("wrong notice\n", "utf8");
+    const { extractor } = extractorOf();
+    const error = refusal(() => admit(text, built.dir, wrong, extractor));
+    expect(error.code).toBe("corpus-notice-mismatch");
+    expect(error.sources).toEqual(["tiny:src/entry.ts", "tiny:src/route.ts"]);
+    expect(error.message).toMatch(/tiny:src\/entry\.ts/);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("a purpose outside the plan is refused with the sources named", () => {
+    const built = buildTinyRepo(scratch("corpus-p03-purpose-"));
+    const { text, notice } = tinyPlan(built);
+    const { extractor } = extractorOf();
+    const error = refusal(() => admit(text, built.dir, notice, extractor, "training", "train"));
+    expect(error.code).toBe("corpus-purpose-mismatch");
+    expect(error.sources).toEqual(["tiny:src/entry.ts", "tiny:src/route.ts"]);
+    expect(error.message).toMatch(/evaluation/);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("a split outside the plan is refused with the sources named", () => {
+    const built = buildTinyRepo(scratch("corpus-p03-split-"));
+    const { text, notice } = tinyPlan(built);
+    const { extractor } = extractorOf();
+    const error = refusal(() => admit(text, built.dir, notice, extractor, "evaluation", "test"));
+    expect(error.code).toBe("corpus-split-mismatch");
+    expect(error.sources).toEqual(["tiny:src/entry.ts", "tiny:src/route.ts"]);
+    expect(error.message).toMatch(/train/);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("a commit after the cutoff is refused with the source named", () => {
+    const built = buildTinyRepo(scratch("corpus-p03-cutoff-"));
+    const notice = readFileSync(join(REPO, "tests/fixtures/corpus/tiny/NOTICE"));
+    const plan = buildCommittedPlan(pins(), built, `sha256:${sha256Hex(notice)}`, "2026-01-01T00:00:00Z");
+    const { extractor } = extractorOf();
+    const error = refusal(() => admit(JSON.stringify(plan), built.dir, notice, extractor));
+    expect(error.code).toBe("corpus-cutoff-exceeded");
+    expect(error.sources).toEqual(["tiny:src/entry.ts"]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("a cutoff that is not a date is refused", () => {
+    const built = buildTinyRepo(scratch("corpus-p03-badcutoff-"));
+    const { text, notice } = tinyPlan(built);
+    const bad = mutate(text, (doc) => {
+      doc["cutoff_utc"] = "not-a-date";
+    });
+    const { extractor } = extractorOf();
+    const error = refusal(() => admit(bad, built.dir, notice, extractor));
+    expect(error.code).toBe("corpus-cutoff-invalid");
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("a duplicated source_ref is refused", () => {
+    const built = buildTinyRepo(scratch("corpus-p03-dupref-"));
+    const { text, notice } = tinyPlan(built);
+    const duped = mutate(text, (doc) => {
+      const plan = doc["plan"] as Record<string, unknown>;
+      plan["inputs"] = [...(plan["inputs"] as unknown[]), ...(plan["inputs"] as unknown[]).slice(0, 1)];
+    });
+    const { extractor } = extractorOf();
+    const error = refusal(() => admit(duped, built.dir, notice, extractor));
+    expect(error.code).toBe("corpus-source-ref-duplicate");
+    expect(error.sources).toEqual(["tiny:src/entry.ts"]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("two source_version rows for one source_ref are refused", () => {
+    const built = buildTinyRepo(scratch("corpus-p03-dupversion-"));
+    const { text, notice } = tinyPlan(built);
+    const duped = mutate(text, (doc) => {
+      doc["source_versions"] = [...(doc["source_versions"] as unknown[]), ...(doc["source_versions"] as unknown[]).slice(0, 1)];
+    });
+    const { extractor } = extractorOf();
+    const error = refusal(() => admit(duped, built.dir, notice, extractor));
+    expect(error.code).toBe("corpus-source-version-duplicate");
+    expect(error.sources).toEqual(["tiny:src/entry.ts"]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("a commit that resolves to another tree is refused", () => {
+    const exp = expected();
+    const built = buildTinyRepo(scratch("corpus-p03-tree-"));
+    const { text, notice } = tinyPlan(built);
+    writeFileSync(join(built.dir, "notes.txt"), "Unrelated control file.\n");
+    git(built.dir, "add", "notes.txt");
+    git(built.dir, "commit", "-q", "-m", "control");
+    const moved = git(built.dir, "rev-parse", "HEAD^{tree}");
+    expect(moved).not.toBe(exp.tree);
+    const tampered = mutate(text, (doc) => {
+      const plan = doc["plan"] as Record<string, unknown>;
+      for (const input of plan["inputs"] as Record<string, unknown>[]) input["tree"] = moved;
+      for (const version of doc["source_versions"] as Record<string, unknown>[]) version["tree"] = moved;
+    });
+    const { extractor } = extractorOf();
+    const error = refusal(() => admit(tampered, built.dir, notice, extractor));
+    expect(error.code).toBe("corpus-tree-mismatch");
+    expect(error.sources).toEqual(["tiny:src/entry.ts"]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+});
+
+describe("P03 source bytes guard", () => {
+  it("the hand-written check and the schema file agree on the accepting plan and every refusal vector", async () => {
+    const { default: Ajv2020 } = await import("ajv/dist/2020.js");
+    const schemaDoc = JSON.parse(readFileSync(join(REPO, "contracts/engram-corpus-committed-plan-v1.json"), "utf8"));
+    const l04 = JSON.parse(readFileSync(join(REPO, "tests/fixtures/corpus/l04/schemas/fixture-release-v1.json"), "utf8"));
+    expect(schemaDoc["properties"]["plan"]).toEqual(l04["properties"]["source_plan"]);
+    expect(schemaDoc["properties"]["source_versions"]).toEqual(l04["properties"]["source_versions"]);
+    const ajv = new Ajv2020({ allErrors: true, strict: true });
+    const validate = ajv.compile(schemaDoc) as (doc: unknown) => boolean;
+    const vectors: [string, unknown][] = [
+      ["accept", shapeDoc()],
+      ["label", { ...shapeDoc(), schema: "graphlm_source_plan_v1" }],
+      ["missing-key", (() => { const d = shapeDoc(); delete (d["plan"] as Record<string, unknown>)["split"]; return d; })()],
+      ["extra-key", (() => { const d = shapeDoc(); (d["plan"] as Record<string, unknown>)["extra"] = 1; return d; })()],
+      ["no-inputs", (() => { const d = shapeDoc(); (d["plan"] as Record<string, unknown>)["inputs"] = []; return d; })()],
+      ["bad-digest", (() => { const d = shapeDoc(); d["notice_sha256"] = "9e42"; return d; })()],
+      ["bad-split", (() => { const d = shapeDoc(); (d["plan"] as Record<string, unknown>)["split"] = "dev"; return d; })()],
+      ["null", null],
+    ];
+    expect(validate(vectors[0]?.[1])).toBe(true);
+    expect(committedPlanShapeOk(vectors[0]?.[1])).toBe(true);
+    for (const [name, doc] of vectors) {
+      expect([name, validate(doc)]).toEqual([name, committedPlanShapeOk(doc)]);
+    }
   });
 });
