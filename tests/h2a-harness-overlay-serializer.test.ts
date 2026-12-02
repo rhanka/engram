@@ -98,6 +98,7 @@ function baseInput(over: Record<string, unknown> = {}): Record<string, unknown> 
     workspaceId: "workspace-a",
     repositoryId: "repo-a",
     tier: "repo",
+    developerPseudoId: `dev_${"a".repeat(32)}`,
     mandateId: m.mandateId,
     writerMandate: m.wire,
     harnessTemplateEnvelope: {

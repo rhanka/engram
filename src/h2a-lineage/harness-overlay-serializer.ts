@@ -87,8 +87,10 @@ const WORKTREE_SPEC: Spec<C> = textSpec<C>(
 );
 const TIER_SPEC: Spec<C> = oneOf<C>(...HARNESS_TIERS);
 const KIND_SPEC: Spec<C> = oneOf<C>(...HARNESS_RULE_KINDS);
+// Envelope shape is admitted structurally; lineage/templateId are refused manually
+// with MM_COMPOSE_TARGET_NOT_REGISTERED so the spec-named branch stays reachable.
 const TEMPLATE_SPEC = recSpec<C>({
-  lineage: req<C>(oneOf<C>("h2a")), templateId: req<C>(oneOf<C>("sentropic.h2a-harness-and-skills")),
+  lineage: req<C>(NON_EMPTY), templateId: req<C>(NON_EMPTY),
   templateVersion: req<C>(SEMVER_SPEC), templateDigestSha256: req<C>(SHA256_SPEC),
 });
 const OBJ_HOLDS = (v: unknown): boolean => typeof v === "object" && v !== null;
@@ -101,7 +103,10 @@ const PARENT_DECISION_SPEC = recSpec<C>({
 const PARENT_OVERLAY_SPEC = recSpec<C>({
   schema: opt<C>(NON_EMPTY), tier: opt<C>(TIER_SPEC),
   precedence: opt<C>(oneOf<C>("tighten-only")), repositoryId: opt<C>(NON_EMPTY),
+  workspaceScopeSlug: opt<C>(SLUG_SPEC), developerPseudoId: opt<C>(PSEUDO_SPEC),
+  derivedWorktreeId: opt<C>(WORKTREE_SPEC),
   harnessTemplateEnvelope: opt<C>(TEMPLATE_SPEC), masterHarnessProfileId: opt<C>(NON_EMPTY),
+  nonMemorySlicePolicyD18: opt<C>(OBJ_SPEC), repoContextTransferPolicyD10: opt<C>(OBJ_SPEC),
   decisions: req<C>(listOf<C>(PARENT_DECISION_SPEC)),
 });
 const PARENTS_SPEC = recSpec<C>({
@@ -111,11 +116,13 @@ const DELTA_SPEC = recSpec<C>({
   ruleKind: req<C>(KIND_SPEC), summary: req<C>(NON_EMPTY),
   constraint: req<C>(OBJ_SPEC), supersedesDecisionNodeId: opt<C>(NON_EMPTY),
 });
+// S4 3.4: developerPseudoId (D33) is always stated; slug is required on workspace only;
+// derivedWorktreeId is required on worktree only. Tier placement governs file paths.
 const INPUT_SPEC = recSpec<C>({
   idempotencyKey: req<C>(IDEMPOTENCY_SPEC), tenantId: req<C>(LEN128_SPEC),
   workspaceId: req<C>(LEN128_SPEC), repositoryId: req<C>(LEN128_SPEC),
   tier: req<C>(TIER_SPEC), workspaceScopeSlug: opt<C>(SLUG_SPEC),
-  developerPseudoId: opt<C>(PSEUDO_SPEC), derivedWorktreeId: opt<C>(WORKTREE_SPEC),
+  developerPseudoId: req<C>(PSEUDO_SPEC), derivedWorktreeId: opt<C>(WORKTREE_SPEC),
   mandateId: req<C>(NON_EMPTY), writerMandate: req<C>(OBJ_SPEC),
   signedD18PolicyEnvelopeUtf8: opt<C>(NON_EMPTY), harnessTemplateEnvelope: req<C>(TEMPLATE_SPEC),
   masterHarnessRef: req<C>(NON_EMPTY), parentOverlays: opt<C>(PARENTS_SPEC),
@@ -252,8 +259,12 @@ function strList(v: unknown): v is readonly string[] {
 const badSyntax = (path: string, expected: string): never => refuse<OverlayCode>(SYNTAX_CODE, path, expected);
 const ESCAPE_CODE = "MM_FILE_SHAPE_PATH_ESCAPE" as OverlayCode;
 const CROSS_CODE = "MM_OVERLAY_CROSS_LINEAGE_MUTATION_FORBIDDEN" as OverlayCode;
+const ESCALATE_CODE = "H2A_OVERLAY_PRECEDENCE_CONFLICT_ESCALATED" as OverlayCode;
 const badEscape = (path: string, expected: string): never => refuse<OverlayCode>(ESCAPE_CODE, path, expected);
 const badCross = (path: string, expected: string): never => refuse<OverlayCode>(CROSS_CODE, path, expected);
+const badEscalate = (path: string, expected: string): never =>
+  refuse<OverlayCode>(ESCALATE_CODE, path, expected);
+const canonStrList = (v: readonly string[]): string[] => [...new Set(v)].sort();
 function checkConstraint(
   kind: HarnessRuleKind, c: Readonly<Record<string, unknown>>, path: string,
 ): void {
@@ -266,6 +277,9 @@ function checkConstraint(
     only("forbiddenPaths");
     const rawForbid = (c as Record<string, unknown>)["forbiddenPaths"];
     if (!strList(rawForbid)) badSyntax(`${path}.forbiddenPaths`, "be a string list");
+    if ((rawForbid as readonly string[]).length === 0) {
+      badEscalate(`${path}.forbiddenPaths`, "hold a non-empty list");
+    }
     const forbid = rawForbid as readonly string[];
     forbid.forEach((p, i) => {
       if (isPathEscape(p)) badEscape(`${path}.forbiddenPaths[${i}]`, "stay without escape");
@@ -277,6 +291,9 @@ function checkConstraint(
     only("allowedDevScopeGlobs");
     const rawGlobs = (c as Record<string, unknown>)["allowedDevScopeGlobs"];
     if (!strList(rawGlobs)) badSyntax(`${path}.allowedDevScopeGlobs`, "be a string list");
+    if ((rawGlobs as readonly string[]).length === 0) {
+      badEscalate(`${path}.allowedDevScopeGlobs`, "hold a non-empty scope");
+    }
     const globs = rawGlobs as readonly string[];
     globs.forEach((p, i) => {
       if (isPathEscape(p)) badEscape(`${path}.allowedDevScopeGlobs[${i}]`, "stay without escape");
@@ -294,6 +311,9 @@ function checkConstraint(
     if (new Set(v as string[]).size !== (v as string[]).length) {
       badSyntax(`${path}.requiredVerificationCategories`, "hold unique categories");
     }
+    if ((v as readonly string[]).length === 0) {
+      badEscalate(`${path}.requiredVerificationCategories`, "hold a non-empty list");
+    }
     return;
   }
   if (kind === "lower-ai-autonomy-ceiling") {
@@ -309,6 +329,9 @@ function checkConstraint(
     only("commandWrappers");
     const rawWrap = (c as Record<string, unknown>)["commandWrappers"];
     if (!strList(rawWrap)) badSyntax(`${path}.commandWrappers`, "be a string list");
+    if ((rawWrap as readonly string[]).length === 0) {
+      badEscalate(`${path}.commandWrappers`, "hold a non-empty list");
+    }
     return;
   }
   if (kind === "d18-non-memory-slice-policy") {
@@ -317,6 +340,9 @@ function checkConstraint(
     const slices = HARNESS_ALLOWED_SLICES as readonly string[];
     if (!Array.isArray(v) || !v.every((e) => slices.includes(e as string))) {
       badSyntax(`${path}.allowedSlices`, "use track,git,architecture,rules");
+    }
+    if ((v as readonly string[]).length === 0) {
+      badEscalate(`${path}.allowedSlices`, "hold a non-empty slice set");
     }
     return;
   }
@@ -404,7 +430,9 @@ export interface D18OverlayProjection {
   readonly signatureDigest: Sha256Digest;
 }
 export const D18_POLICY_ENVELOPE_PATH = ".h2a/policies/d18-readonly-slices.v1.json" as const;
-export function buildOverlayJson(
+// Internal only: emitting an overlay without a recorded decision, mandate check,
+// and tightening screen is forbidden (row 65 must not re-export this).
+function buildOverlayJson(
   input: AdmittedInput, decision: HarnessOverlayDecision, d18: D18OverlayProjection | null,
 ): SerializedH2aHarnessOverlayV1 {
   const prior: HarnessOverlayDecision[] = [];
@@ -449,21 +477,24 @@ const tierFail = (field: string, where: string): TierFail => ({
   code: "MM_SYNTAX_NON_PLAIN_OBJECT", path: `input.${field}`, message: `input.${field} must ${where}`,
 });
 function checkTierFields(i: AdmittedInput): TierFail | null {
+  if (i.workspaceScopeSlug === ".." || i.workspaceScopeSlug === ".") {
+    return {
+      code: "MM_FILE_SHAPE_PATH_ESCAPE" as TierFail["code"],
+      path: "input.workspaceScopeSlug",
+      message: "input.workspaceScopeSlug must stay without escape",
+    };
+  }
   if (i.tier === "repo") {
     if (i.workspaceScopeSlug !== undefined) return tierFail("workspaceScopeSlug", "be absent on repo");
-    if (i.developerPseudoId !== undefined) return tierFail("developerPseudoId", "be absent on repo");
     if (i.derivedWorktreeId !== undefined) return tierFail("derivedWorktreeId", "be absent on repo");
     return null;
   }
   if (i.tier === "workspace") {
     if (i.workspaceScopeSlug === undefined) return tierFail("workspaceScopeSlug", "be stated on workspace");
-    if (i.developerPseudoId === undefined) return tierFail("developerPseudoId", "be stated on workspace");
     if (i.derivedWorktreeId !== undefined) return tierFail("derivedWorktreeId", "be absent on workspace");
     return null;
   }
-  if (i.workspaceScopeSlug === undefined) return tierFail("workspaceScopeSlug", "be stated on worktree");
   if (i.derivedWorktreeId === undefined) return tierFail("derivedWorktreeId", "be stated on worktree");
-  if (i.developerPseudoId !== undefined) return tierFail("developerPseudoId", "be absent on worktree");
   return null;
 }
 const D18_PATH = "input.signedD18PolicyEnvelopeUtf8";
