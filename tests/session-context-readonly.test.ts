@@ -245,4 +245,133 @@ describe("tests/session-context-readonly.test.ts", () => {
     expect(hostile.value.items.map((item) => item.ref)).toEqual(["rule:ship-small-diffs"]);
     expect(h.commits.length).toBe(0);
   });
+  it("t5 B1: token pressure omits to a memory pointer, and the read-only delivery drops it", async () => {
+    const commits: SessionFrontCommitV1[] = [];
+    const store: SessionFrontStoreV1 = {
+      async transact(scopeArg, apply) {
+        const writes: SessionFrontCommitV1[] = [];
+        const outcome = await apply({
+          cursor: String(commits.length + 1),
+          async readReplay(kind, key) {
+            return commits.find(
+              (c) => c.kind === kind && c.idempotencyKey === key && c.scope.tenantId === scopeArg.tenantId && c.scope.workspaceId === scopeArg.workspaceId,
+            );
+          },
+          async readEvent() {
+            return undefined;
+          },
+          async write(commit) {
+            writes.push(structuredClone(commit));
+          },
+        });
+        if (outcome.ok) commits.push(...writes);
+        return outcome;
+      },
+    };
+    const rules = Array.from({ length: 40 }, (_, i) => ({
+      ref: `rule:r${i}`,
+      text: `rule text ${i}`,
+      slice: "rules" as const,
+    }));
+    const pressureEngine = createSessionContextEngineV1({
+      store,
+      actorRef: ACTOR_A,
+      cloneId: CLONE_ID,
+      now: () => NOW,
+      viewMaxTokens: 120,
+      rulesProvider: () => rules,
+    });
+    const pressureFront = createEngramSessionIngestFront({
+      store,
+      clock: { now: () => Date.parse(NOW) },
+      authorize: async () => ({ ok: true, value: { hasMemoryIdentity: false } }),
+      getReadySlices: () => ({ readySlices: [] }),
+      screenCandidate: () => ({ ok: true, value: "allow" }),
+      journalPolicy: { journalEnabled: true },
+      contextEngine: pressureEngine,
+    });
+    const pressureJournal = createEngramSessionJournalPort({ ingest: pressureFront, contextEngine: pressureEngine });
+    const envelope = makeEnvelope("sj2b-t5-pressure", { reset: "restart" });
+    const outcome = await pressureJournal.noteSessionEvent(envelope, {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: ["rules"] },
+    });
+    expect(outcome.recorded).toEqual(IDENTITY_REFUSAL);
+    const delivery = outcome.readOnlyDelivery?.contextDelivery;
+    expect(delivery).toBeDefined();
+    expect(delivery?.items.some((item) => item.slice === "memory")).toBe(false);
+    expect(Object.keys(outcome.readOnlyDelivery?.readySlicePayloads ?? {})).toEqual(["rules"]);
+    expect(delivery?.items.map((item) => item.ref)).toEqual([
+      "rule:r0",
+      "rule:r1",
+      "rule:r2",
+      "rule:r3",
+      "rule:r4",
+      "rule:r5",
+      "rule:r6",
+      "rule:r7",
+      "rule:r8",
+      "rule:r9",
+      "rule:r10",
+      "rule:r11",
+    ]);
+    expect(delivery?.items.every((item) => item.authoredBy === "code" && item.disclosure === "text")).toBe(true);
+  });
+  it("t6 M2: the track slice comes from loop trackScope, not from the provider", async () => {
+    const commits: SessionFrontCommitV1[] = [];
+    const store: SessionFrontStoreV1 = {
+      async transact(scopeArg, apply) {
+        const writes: SessionFrontCommitV1[] = [];
+        const outcome = await apply({
+          cursor: String(commits.length + 1),
+          async readReplay(kind, key) {
+            return commits.find(
+              (c) => c.kind === kind && c.idempotencyKey === key && c.scope.tenantId === scopeArg.tenantId && c.scope.workspaceId === scopeArg.workspaceId,
+            );
+          },
+          async readEvent() {
+            return undefined;
+          },
+          async write(commit) {
+            writes.push(structuredClone(commit));
+          },
+        });
+        if (outcome.ok) commits.push(...writes);
+        return outcome;
+      },
+    };
+    const loopEngine = createSessionContextEngineV1({
+      store,
+      actorRef: ACTOR_A,
+      cloneId: CLONE_ID,
+      now: () => NOW,
+      rulesProvider: () => [{ ref: "rule:ship-small-diffs", text: RULE_TEXT, slice: "rules" as const }],
+    });
+    const loopFront = createEngramSessionIngestFront({
+      store,
+      clock: { now: () => Date.parse(NOW) },
+      authorize: async () => ({ ok: true, value: { hasMemoryIdentity: false } }),
+      getReadySlices: () => ({ readySlices: [] }),
+      screenCandidate: () => ({ ok: true, value: "allow" }),
+      journalPolicy: { journalEnabled: true },
+      contextEngine: loopEngine,
+    });
+    const loopJournal = createEngramSessionJournalPort({ ingest: loopFront, contextEngine: loopEngine });
+    const envelope = makeEnvelope("sj2b-t6-loop", {
+      reset: "restart",
+      loop: {
+        objectiveLoopId: "loop-1",
+        trackScope: [{ repoKey: "repo", workspace: "ws", aggregateId: "agg-1", role: "owner", aggregateKind: "track" }],
+      },
+    });
+    const outcome = await loopJournal.noteSessionEvent(envelope, {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: ["track", "rules"] },
+    });
+    expect(outcome.recorded).toEqual(IDENTITY_REFUSAL);
+    const refs = outcome.readOnlyDelivery?.contextDelivery.items.map((item) => item.ref);
+    expect(refs).toEqual(["track:repo:ws:agg-1", "rule:ship-small-diffs"]);
+    expect(outcome.readOnlyDelivery?.readySlicePayloads).toEqual({
+      track: "track:repo:ws:agg-1: track agg-1 (owner)",
+      rules: RULES_PAYLOAD,
+    });
+  });
 });
