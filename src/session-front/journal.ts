@@ -229,7 +229,13 @@ function isValidIngestPort(raw: unknown): raw is EngramSessionIngestFrontPort {
 function isValidContextEngine(raw: unknown): raw is SessionContextEngineV1 {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return false;
   const recompute = readDataPropertyOnChain(raw, "recomputeDelivery");
-  return recompute.found && typeof recompute.value === "function";
+  const readOnly = readDataPropertyOnChain(raw, "computeReadOnlyDelivery");
+  return (
+    recompute.found &&
+    typeof recompute.value === "function" &&
+    readOnly.found &&
+    typeof readOnly.value === "function"
+  );
 }
 
 function admitJournalConfig(raw: unknown): Result<AdmittedJournalConfig> {
@@ -886,37 +892,100 @@ function readOnlyDeliveryOrRefusal(
   host: AdmittedHostFacts,
   recorded: Result<RawSessionEventReceipt>,
 ): SessionJournalOutcomeV1 {
-  if (envelope.contextRequest === undefined) return { recorded };
-  const policy = host.readOnlyPolicy;
-  if (policy === undefined) return { recorded };
-  if (recorded.ok || recorded.error.code !== "UNAUTHORIZED") return { recorded };
-  const engine = config.contextEngine;
-  if (engine === undefined) return { recorded };
-  const computed = engine.computeReadOnlyDelivery({
-    key: {
-      tenantId: envelope.tenantId,
-      workspaceId: envelope.workspaceId,
-      derivedWorktreeId: envelope.derivedWorktreeId,
-      sessionId: envelope.sessionPseudoId,
-    },
-    allowedSlices: [...policy.allowedSlices],
-    request: envelope.contextRequest,
-  });
-  return {
-    recorded,
-    readOnlyDelivery: {
-      policyDigest: policy.policyDigest,
-      allowedSlices: [...policy.allowedSlices],
-      readySlicePayloads: { ...computed.readySlicePayloads },
-      contextDelivery: {
-        mode: computed.mode,
-        watermark: { ...computed.watermark },
-        queryDigest: computed.queryDigest,
-        byteLength: computed.byteLength,
-        items: [...computed.items],
+  try {
+    if (envelope.contextRequest === undefined) return { recorded };
+    const policy = host.readOnlyPolicy;
+    if (policy === undefined) return { recorded };
+    if (recorded.ok || recorded.error.code !== "UNAUTHORIZED") return { recorded };
+    const engine = config.contextEngine;
+    if (engine === undefined) return { recorded };
+    const method = readDataPropertyOnChain(engine, "computeReadOnlyDelivery");
+    if (!method.found || typeof method.value !== "function") return { recorded };
+    let computedResult: unknown;
+    try {
+      computedResult = Reflect.apply(method.value, engine, [
+        {
+          key: {
+            tenantId: envelope.tenantId,
+            workspaceId: envelope.workspaceId,
+            derivedWorktreeId: envelope.derivedWorktreeId,
+            sessionId: envelope.sessionPseudoId,
+          },
+          allowedSlices: [...policy.allowedSlices],
+          request: envelope.contextRequest,
+        },
+      ]);
+    } catch {
+      return { recorded };
+    }
+    let computed: {
+      readonly queryId: string;
+      readonly queryDigest: Sha256Digest;
+      readonly mode: "diff" | "full";
+      readonly watermark: { readonly queryId: string; readonly queryVersion: number; readonly cursor: string };
+      readonly items: readonly SessionContextItemRefV1[];
+      readonly readySlicePayloads: Partial<Record<string, string>>;
+      readonly byteLength: number;
+    };
+    if (
+      computedResult !== null &&
+      typeof computedResult === "object" &&
+      (computedResult as { readonly ok?: unknown }).ok === true &&
+      (computedResult as { readonly value?: unknown }).value !== undefined
+    ) {
+      computed = (computedResult as { readonly value: unknown }).value as typeof computed;
+    } else if (
+      computedResult !== null &&
+      typeof computedResult === "object" &&
+      Object.hasOwn(computedResult, "queryId") &&
+      Object.hasOwn(computedResult, "items")
+    ) {
+      computed = computedResult as typeof computed;
+    } else {
+      return { recorded };
+    }
+    const allowed = new Set<string>(policy.allowedSlices as readonly string[]);
+    const items = (Array.isArray(computed.items) ? computed.items : []).filter(
+      (item) =>
+        item !== null &&
+        typeof item === "object" &&
+        (item as SessionContextItemRefV1).slice !== "memory" &&
+        allowed.has((item as SessionContextItemRefV1).slice as string) &&
+        ((item as SessionContextItemRefV1).authoredBy ?? "code") === "code",
+    ) as SessionContextItemRefV1[];
+    const payloads: Partial<Record<string, string>> = {};
+    const rawPayloads =
+      computed.readySlicePayloads !== null && typeof computed.readySlicePayloads === "object"
+        ? (computed.readySlicePayloads as Record<string, unknown>)
+        : {};
+    for (const [slice, text] of Object.entries(rawPayloads)) {
+      if (slice === "memory" || !allowed.has(slice)) continue;
+      if (slice !== "track" && slice !== "git" && slice !== "architecture" && slice !== "rules") continue;
+      if (typeof text !== "string") continue;
+      payloads[slice] = text;
+    }
+    const byteLength = Object.values(payloads).reduce(
+      (sum, text) => sum + Buffer.byteLength(text as string, "utf8"),
+      0,
+    );
+    return {
+      recorded,
+      readOnlyDelivery: {
+        policyDigest: policy.policyDigest,
+        allowedSlices: [...policy.allowedSlices],
+        readySlicePayloads: { ...payloads } as SessionReadOnlyDeliveryV1["readySlicePayloads"],
+        contextDelivery: {
+          mode: computed.mode,
+          watermark: { ...computed.watermark },
+          queryDigest: computed.queryDigest,
+          byteLength,
+          items: [...items],
+        },
       },
-    },
-  };
+    };
+  } catch {
+    return { recorded };
+  }
 }
 
 async function executeNoteSessionEvent(
