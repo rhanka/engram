@@ -546,4 +546,118 @@ describe("tests/session-context-readonly.test.ts", () => {
     expect((nullResult as { readonly ok?: unknown }).ok).toBe(false);
     expect(h.commits.length).toBe(0);
   });
+  it("t10 N2: advancing the journal cursor moves the read-only watermark", async () => {
+    const h = createHarness();
+    const key = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      sessionId: SESSION_A,
+    };
+    await h.contextEngine.noteDecision(key, "decision one");
+    const outcome = await h.journal.noteSessionEvent(makeEnvelope("sj2b-t10-cursor", { reset: "restart" }), {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+    });
+    expect(outcome.recorded).toEqual(IDENTITY_REFUSAL);
+    expect(outcome.readOnlyDelivery?.contextDelivery.watermark).toEqual({
+      queryId: QUERY_ID,
+      queryVersion: 1,
+      cursor: "2",
+    });
+    expect(h.commits.length).toBe(2);
+  });
+  it("t11 N2: two sessions on one engine never share diff state", async () => {
+    const h = createHarness();
+    const keyA = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      sessionId: SESSION_A,
+    };
+    const sessionB = "sess_pseudo:bbbb000011112222";
+    const keyB = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      sessionId: sessionB,
+    };
+    const resetA = h.contextEngine.computeReadOnlyDelivery({
+      key: keyA,
+      allowedSlices: [...SLICES],
+      request: { reset: "restart" },
+    });
+    const resetB = h.contextEngine.computeReadOnlyDelivery({
+      key: keyB,
+      allowedSlices: [...SLICES],
+      request: { reset: "restart" },
+    });
+    expect(resetA.ok && resetB.ok).toBe(true);
+    if (!resetA.ok || !resetB.ok) return;
+    const heldA = h.contextEngine.computeReadOnlyDelivery({
+      key: keyA,
+      allowedSlices: [...SLICES],
+      request: { held: resetA.value.watermark },
+    });
+    const heldB = h.contextEngine.computeReadOnlyDelivery({
+      key: keyB,
+      allowedSlices: [...SLICES],
+      request: { held: resetB.value.watermark },
+    });
+    expect(heldA.ok && heldB.ok).toBe(true);
+    if (!heldA.ok || !heldB.ok) return;
+    expect(heldA.value.mode).toBe("diff");
+    expect(heldA.value.items).toEqual([]);
+    expect(heldA.value.byteLength).toBe(0);
+    expect(heldB.value.mode).toBe("diff");
+    expect(heldB.value.items).toEqual([]);
+    expect(heldB.value.byteLength).toBe(0);
+    expect(h.commits.length).toBe(0);
+  });
+  it("t12 N3: the read-only diff record is bounded and evicts oldest-first", async () => {
+    const h = createHarness();
+    const firstKey = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      sessionId: "sess_pseudo:0000000000000001",
+    };
+    const firstReset = h.contextEngine.computeReadOnlyDelivery({
+      key: firstKey,
+      allowedSlices: [...SLICES],
+      request: { reset: "restart" },
+    });
+    expect(firstReset.ok).toBe(true);
+    if (!firstReset.ok) return;
+    const firstWatermark = firstReset.value.watermark;
+    for (let i = 2; i <= 257; i += 1) {
+      const sessionId = `sess_pseudo:${i.toString(16).padStart(16, "0")}`;
+      const key = {
+        tenantId: TENANT_ID,
+        workspaceId: WORKSPACE_ID,
+        derivedWorktreeId: WORKTREE_ID,
+        sessionId,
+      };
+      const reset = h.contextEngine.computeReadOnlyDelivery({
+        key,
+        allowedSlices: [...SLICES],
+        request: { reset: "restart" },
+      });
+      expect(reset.ok).toBe(true);
+      if (!reset.ok) return;
+    }
+    const held = h.contextEngine.computeReadOnlyDelivery({
+      key: firstKey,
+      allowedSlices: [...SLICES],
+      request: { held: firstWatermark },
+    });
+    expect(held.ok).toBe(true);
+    if (!held.ok) return;
+    expect(held.value.mode).toBe("diff");
+    expect(held.value.items.map((item) => item.ref)).toEqual([
+      "rule:ship-small-diffs",
+      "track:repo:ws:agg-1",
+    ]);
+    expect(held.value.byteLength).toBe(108);
+    expect(h.commits.length).toBe(0);
+  });
 });
