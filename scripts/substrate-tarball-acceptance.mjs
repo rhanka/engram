@@ -1131,6 +1131,25 @@ export async function runTarballAcceptance({ repoRoot = REPO_ROOT } = {}) {
     const h2aDeclClosure = (() => {
       const seen = new Set();
       const queue = [join(installedDir, "dist", "h2a-lineage.d.ts")];
+
+    const dreamingProbe = join(consumerDir, "dreaming-probe.mjs");
+    writeFileSync(
+      dreamingProbe,
+      [
+        `import {`,
+        `  DREAMING_SERVICE_NHI_ID,`,
+        `  TRACK_SOLE_ACCEPTING_AUTHORITY,`,
+        `  TEMPLATE_EVOLUTION_CHANGE_KINDS_V1,`,
+        `} from "${PACKAGE_NAME}/dreaming";`,
+        `if (DREAMING_SERVICE_NHI_ID !== "nhi:dreaming-service:v1") throw new Error("dreaming service principal drifted");`,
+        `if (TRACK_SOLE_ACCEPTING_AUTHORITY !== "track") throw new Error("dreaming sole authority drifted");`,
+        `if (!TEMPLATE_EVOLUTION_CHANGE_KINDS_V1.includes("requires_new_metamodel_construct")) throw new Error("dreaming change kinds drifted");`,
+      ].join("\n"),
+    );
+    execFileSync(process.execPath, [dreamingProbe], { cwd: consumerDir, stdio: "pipe" });
+    const dreamingDeclClosure = (() => {
+      const seen = new Set();
+      const queue = [join(installedDir, "dist", "dreaming.d.ts")];
       let combined = "";
       while (queue.length > 0) {
         const file = queue.pop();
@@ -1179,6 +1198,9 @@ export async function runTarballAcceptance({ repoRoot = REPO_ROOT } = {}) {
     }
     if (!h2aDeclClosure.includes("H2ARole")) {
       throw new Error("installed h2a-lineage declaration closure misses H2ARole");
+
+    if (!dreamingDeclClosure.includes("TrackTemplateEvolutionRequestV1")) {
+      throw new Error("installed dreaming declaration closure misses expected exports");
     }
 
     const entries = publishedEntryFiles(installedDir, installedManifest);
