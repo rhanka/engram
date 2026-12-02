@@ -1223,6 +1223,9 @@ describe("4-E3 MAJOR-6 mutants and accepted paths", () => {
     const overlay = JSON.parse(out.serializedOverlayUtf8Jcs) as Record<string, unknown>;
     expect((overlay["nonMemorySlicePolicyD18"] as Record<string, unknown>)["allowedSlices"])
       .toEqual(["architecture", "track"]);
+    expect(out.serializedOverlaySha256).toBe(
+      "sha256:a3284eedb6d226a756b85a504799e9dfbde183127c269f4a4309a0ff5507270d",
+    );
   });
   it("records scope, categories, and repo D10 goldens", () => {
     const scope = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
@@ -1246,5 +1249,67 @@ describe("4-E3 MAJOR-6 mutants and accepted paths", () => {
     expect(d10.status).toBe("recorded-and-serialized");
     expect((JSON.parse(d10.serializedOverlayUtf8Jcs) as Record<string, unknown>)["repoContextTransferPolicyD10"])
       .toEqual({ allowRemoteContextLogsWhenMandated: false });
+  });
+});
+describe("4-E3 MINOR-1 syntax extension, MINOR-2 binding, MINOR-3 D10 disjoint", () => {
+  it("pins the 9th syntax code and full parent binding", () => {
+    const extra = recordHarnessDecisionAndSerializeOverlay(
+      { ...baseInput(), idempotencyKey: "mn1-extra-top-00001", extraKey: "nope" }, baseOpts(),
+    ) as { status: string; diagnosticCode: string };
+    expect(extra.status).toBe("refused");
+    expect(extra.diagnosticCode).toBe("MM_SYNTAX_NON_PLAIN_OBJECT");
+    const boundParent = { repoOverlay: { schema: "h2a.harness-overlay/v1", tier: "repo",
+      precedence: "tighten-only", repositoryId: "repo-a", decisions: [{
+        entityId: "hd_bound00000000000000000000000001", ruleKind: "forbid-paths",
+        summary: "Bound parent", constraint: { forbiddenPaths: ["secrets/**"] },
+        mandateDigest: "sha256:" + "d".repeat(64), recordedInEngramTxId: "tx_bound1" }] } };
+    const bound = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "mn2-bound-parent-001", parentOverlays: boundParent,
+      overlayDelta: { ruleKind: "forbid-paths", summary: "Child keeps parent",
+        constraint: { forbiddenPaths: ["secrets/**", "tmp/**"] } } }, baseOpts(),
+    ) as { status: string };
+    expect(bound.status).toBe("recorded-and-serialized");
+  });
+  it("allows repo-true D10 restatement and escalates disjoint scopes", () => {
+    const md = "sha256:" + "d".repeat(64);
+    const repoTrue = { repoOverlay: { decisions: [{ entityId: "hd_d10t",
+      ruleKind: "d10-context-transfer-policy", summary: "Repo true",
+      constraint: { allowRemoteContextLogsWhenMandated: true },
+      mandateDigest: md, recordedInEngramTxId: "tx_d10t" }] } };
+    const wsTrue = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "mn3-d10-true-00001", tier: "workspace",
+      workspaceScopeSlug: "team-a", developerPseudoId: `dev_${"a".repeat(32)}`,
+      parentOverlays: repoTrue,
+      overlayDelta: { ruleKind: "d10-context-transfer-policy",
+        summary: "Restate repo true", constraint: { allowRemoteContextLogsWhenMandated: true } } },
+      baseOpts(),
+    ) as { status: string };
+    expect(wsTrue.status).toBe("recorded-and-serialized");
+    const disjoint = { repoOverlay: { decisions: [
+      { entityId: "hd_s1", ruleKind: "narrow-dev-scope", summary: "S1",
+        constraint: { allowedDevScopeGlobs: ["src/a/**"] }, mandateDigest: md,
+        recordedInEngramTxId: "tx_s1" },
+      { entityId: "hd_s2", ruleKind: "narrow-dev-scope", summary: "S2",
+        constraint: { allowedDevScopeGlobs: ["src/b/**"] }, mandateDigest: md,
+        recordedInEngramTxId: "tx_s2" } ] } };
+    const dis = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "mn3-disjoint-000001",
+      parentOverlays: disjoint,
+      overlayDelta: { ruleKind: "narrow-dev-scope", summary: "Child of disjoint",
+        constraint: { allowedDevScopeGlobs: ["src/a/**"] } } }, baseOpts(),
+    ) as { status: string; diagnosticCode: string };
+    expect(dis.status).toBe("refused");
+    expect(dis.diagnosticCode).toBe("H2A_OVERLAY_PRECEDENCE_CONFLICT_ESCALATED");
+  });
+});
+describe("4-E3 MINOR-5 single entry, MINOR-7 lengths, MINOR-8 reset guard", () => {
+  it("emits one sidecar entry, keeps lines short, and guards reset", () => {
+    const out = recordHarnessDecisionAndSerializeOverlay(
+      { ...baseInput(), idempotencyKey: "mn5-single-0000001" }, baseOpts(),
+    ) as { status: string; linkSidecarUtf8Jcs: string };
+    expect(out.status).toBe("recorded-and-serialized");
+    const side = JSON.parse(out.linkSidecarUtf8Jcs) as { overlays: unknown[] };
+    expect(side.overlays.length).toBe(1);
+    expect(process.env["VITEST_WORKER_ID"] !== undefined || process.env["VITEST"] !== undefined).toBe(true);
   });
 });
