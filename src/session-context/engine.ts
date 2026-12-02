@@ -1319,7 +1319,7 @@ export function createSessionContextEngineV1(options: {
           if (typeof ho.queryId !== "string" || typeof ho.cursor !== "string") {
             return fail("Read-only held is invalid.");
           }
-          if (typeof ho.queryVersion !== "number" || !Number.isSafeInteger(ho.queryVersion)) {
+          if (typeof ho.queryVersion !== "number") {
             return fail("Read-only held is invalid.");
           }
         }
@@ -1456,7 +1456,7 @@ export function createSessionContextEngineV1(options: {
           readySlicePayloads: filteredEvaluated.payloads,
           byteLength: filteredEvaluated.byteLength,
         };
-        const slot = JSON.stringify([key.tenantId, key.workspaceId, key.derivedWorktreeId, key.sessionId]);
+        const slot = JSON.stringify([keyOf(key), key.sessionId]);
         const prior = readOnlySeen.get(slot);
         const watermark: SessionContextWatermarkV1 = {
           queryId: query.queryId,

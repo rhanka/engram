@@ -926,4 +926,58 @@ describe("tests/session-context-readonly.test.ts", () => {
     expect(payload).not.toContain("rule:forged");
     expect(h.commits.length).toBe(0);
   });
+  it("t18 N-R2-4: diff state never bleeds across roleRef on the direct API", async () => {
+    const h = createHarness();
+    const sessionKey = {
+      tenantId: TENANT_ID, workspaceId: WORKSPACE_ID, derivedWorktreeId: WORKTREE_ID, sessionId: SESSION_A,
+    };
+    const roleKey = {
+      tenantId: TENANT_ID, workspaceId: WORKSPACE_ID, derivedWorktreeId: WORKTREE_ID,
+      roleRef: "AGENTS", sessionId: SESSION_A,
+    };
+    const reset = h.contextEngine.computeReadOnlyDelivery({
+      key: sessionKey,
+      allowedSlices: [...SLICES],
+      request: { reset: "restart" },
+    });
+    expect(reset.ok).toBe(true);
+    if (!reset.ok) return;
+    const heldRole = h.contextEngine.computeReadOnlyDelivery({
+      key: roleKey,
+      allowedSlices: [...SLICES],
+      request: { held: reset.value.watermark },
+    });
+    expect(heldRole.ok).toBe(true);
+    if (!heldRole.ok) return;
+    expect(heldRole.value.mode).toBe("diff");
+    expect(heldRole.value.items.map((item) => item.ref)).toEqual([
+      "rule:ship-small-diffs",
+      "track:repo:ws:agg-1",
+    ]);
+    expect(heldRole.value.byteLength).toBe(108);
+    expect(h.commits.length).toBe(0);
+  });
+  it("t19 N-R2-5: a fractional held watermark degrades to a full diff", async () => {
+    const h = createHarness();
+    const full = await h.journal.noteSessionEvent(makeEnvelope("sj2b-t19-reset", { reset: "restart" }), {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+    });
+    expect(full.recorded).toEqual(IDENTITY_REFUSAL);
+    const watermark = full.readOnlyDelivery?.contextDelivery.watermark;
+    expect(watermark).toBeDefined();
+    const fractional = await h.journal.noteSessionEvent(
+      makeEnvelope("sj2b-t19-frac", {
+        held: { queryId: watermark!.queryId, queryVersion: 1.5, cursor: watermark!.cursor },
+      }),
+      { readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] } },
+    );
+    expect(fractional.recorded).toEqual(IDENTITY_REFUSAL);
+    expect(fractional.readOnlyDelivery?.contextDelivery.mode).toBe("diff");
+    expect(fractional.readOnlyDelivery?.contextDelivery.items.map((item) => item.ref)).toEqual([
+      "rule:ship-small-diffs",
+      "track:repo:ws:agg-1",
+    ]);
+    expect(fractional.readOnlyDelivery?.contextDelivery.byteLength).toBe(108);
+    expect(h.commits.length).toBe(0);
+  });
 });
