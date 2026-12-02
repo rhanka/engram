@@ -341,5 +341,40 @@ describe("dreaming promotion and D23 recall", () => {
       ...valid, prerequisite_metamodel_proposal_id: "meta-1",
     }));
     expect(strayPrereq.ok).toBe(false);
+    const badLineage = verifyTrackTemplateEvolutionRequestV1(freeze({
+      ...valid,
+      base_track_template: {
+        lineage: "h2a",
+        templateId: "tmpl-a",
+        templateVersion: "1.0.0",
+        templateDigestSha256: dg("6"),
+      },
+    }));
+    expect(badLineage.ok).toBe(false);
+    const badStatus = verifyTrackTemplateEvolutionRequestV1(freeze({
+      ...valid, status: "approved",
+    }));
+    expect(badStatus.ok).toBe(false);
+    const badKind = verifyTrackTemplateEvolutionRequestV1(freeze({
+      ...valid, proposed_change_kind: "bogus-kind",
+    }));
+    expect(badKind.ok).toBe(false);
+    const noTenant = verifyTrackTemplateEvolutionRequestV1(freeze({
+      ...valid, tenant_id: "",
+    }));
+    expect(noTenant.ok).toBe(false);
+  });
+
+  it("refuses a malformed permanent-validity bound", () => {
+    const result = select(selectInput({
+      stored_requests: [request("req-1", [])],
+      candidate_records: [record({ record_id: "rec-x", retention_expires_at: "not-a-date" })],
+    }));
+    expect(result.ok).toBe(false);
+    if (result.ok === false) {
+      expect(result.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
+      expect(result.refusal.path).toBe(
+        "forgotten.candidate_records[0].retention_expires_at");
+    }
   });
 });
