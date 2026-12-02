@@ -85,6 +85,7 @@ const EXPECTED_RUNTIME_EXPORTS: readonly string[] = Object.freeze([
   "PROACTIVE_TIEBREAK_REFUSAL_CODES",
   "PROACTIVE_TIEBREAK_ROLES",
   "PROACTIVE_VERIFICATION_CATEGORIES",
+  "RULES_SLICE_DIAGNOSTIC_CODES",
   "SUBAGENT_ADDRESS_RE",
   "SUBAGENT_ADDRESS_SEPARATOR",
   "SUBAGENT_INHERITED_ROLE",
@@ -93,6 +94,7 @@ const EXPECTED_RUNTIME_EXPORTS: readonly string[] = Object.freeze([
   "analyzeProactiveRole",
   "canSignArtifactKind",
   "containsTrackReference",
+  "createRulesSliceProvider",
   "decideStageTwo",
   "evaluateActorCapabilities",
   "evaluateAiAutonomyCeiling",
@@ -185,6 +187,10 @@ const EXPECTED_TYPE_EXPORTS: readonly string[] = Object.freeze([
   "RecordHarnessDecisionResult",
   "ResolveSubagentRoleResult",
   "ResolvedProactiveRole",
+  "RulesHarnessRuleInput",
+  "RulesSliceDiagnosticCode",
+  "RulesSliceRefusal",
+  "RulesSliceSnapshotInput",
   "SerializedH2aHarnessOverlayV1",
   "Sha256Digest",
   "SignedH2AMandateWireEnvelope",
@@ -264,7 +270,7 @@ describe("the packed tarball exports ./h2a-lineage with its types", () => {
         .getPreEmitDiagnostics(program, program.getSourceFile(consumerPath))
         .filter((d) => d.file?.fileName === consumerPath);
     };
-    // All 72 types resolve through the barrel.
+    // All 76 types resolve through the barrel.
     expect(compileWith(consumerText)).toEqual([]);
     // Negative control: a missing name fails, so the harness detects a dropped export.
     const missing = compileWith(
@@ -272,7 +278,7 @@ describe("the packed tarball exports ./h2a-lineage with its types", () => {
     );
     expect(missing.length).toBeGreaterThan(0);
     // Negative control: an extra name in the expected list would fail the inventory above.
-    expect([...EXPECTED_TYPE_EXPORTS]).toHaveLength(72);
+    expect([...EXPECTED_TYPE_EXPORTS]).toHaveLength(76);
   });
 
   it("keeps the packed surface free of the test-only ledger reset and the moved proof helper", () => {

@@ -74,6 +74,13 @@ export {
   evaluateActorCapabilities, parseSubagentAddress, resolveSubagentRoleInheritance,
   upsertRoleOntologyGraph, verifyArchiV1Unchanged,
 } from "./upsert-role-ontology.js";
+export {
+  RULES_SLICE_DIAGNOSTIC_CODES, createRulesSliceProvider,
+} from "./context-slice-provider.js";
+export type {
+  RulesHarnessRuleInput, RulesSliceDiagnosticCode, RulesSliceRefusal,
+  RulesSliceSnapshotInput,
+} from "./context-slice-provider.js";
 
 import type { ProposalId } from "./proactive-role-analyzer.js";
 import type { DecisionNodeId, EngramTxId } from "./harness-overlay-serializer.js";
