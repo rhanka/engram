@@ -233,3 +233,153 @@ function routeOnce(input: unknown): DreamingPromotionRouteResultV1 {
   return { ok: true, value: { candidate_kind: kind as PromotionCandidateKindV1 } };
 }
 
+export function selectDreamingRecallForDeliveryV1(input: unknown, clock: unknown)
+  : DreamingRecallResultV1 {
+  try {
+    return recallOnce(input, clock);
+  } catch {
+    return recallRefusal("DREAMING_INVALID_SCHEMA", "recall",
+      "recall must be readable as plain data");
+  }
+}
+function recallOnce(input: unknown, clock: unknown): DreamingRecallResultV1 {
+  const rec = snapshotRouteLevel(input);
+  for (const key of Object.keys(rec)) {
+    if (!RECALL_TOP_KEYS.has(key)) {
+      return recallRefusal("DREAMING_INVALID_SCHEMA", `recall.${key}`,
+        `recall.${key} is not allowed`);
+    }
+  }
+  for (const key of RECALL_TOP_KEYS) {
+    if (!Object.hasOwn(rec, key)) {
+      return recallRefusal("DREAMING_INVALID_SCHEMA", `recall.${key}`,
+        `recall.${key} is required`);
+    }
+  }
+  const gateState = rec.shadow_gate_state as unknown;
+  if (typeof gateState !== "string" || !DREAMING_RECALL_GATE_STATES_V1.has(gateState)) {
+    return recallRefusal("DREAMING_INVALID_SCHEMA", "recall.shadow_gate_state",
+      "recall.shadow_gate_state must be a shadow gate state");
+  }
+  let sessionFiles: readonly string[];
+  try {
+    sessionFiles = readFileList(rec.session_files, "recall.session_files");
+  } catch {
+    return recallRefusal("DREAMING_INVALID_SCHEMA", "recall.session_files",
+      "recall.session_files must be a file list");
+  }
+  if (!Array.isArray(rec.stored_requests)) {
+    return recallRefusal("DREAMING_INVALID_SCHEMA", "recall.stored_requests",
+      "recall.stored_requests must be a request list");
+  }
+  if (!Array.isArray(rec.candidate_records)) {
+    return recallRefusal("DREAMING_INVALID_SCHEMA", "recall.candidate_records",
+      "recall.candidate_records must be a record list");
+  }
+  const rawCands = rec.candidate_records as readonly unknown[];
+  const l0Cands: Record<string, unknown>[] = [];
+  const extras = new Map<string, { text: string; files: readonly string[]; events: readonly string[] }>();
+  for (let i = 0; i < rawCands.length; i += 1) {
+    const base = `recall.candidate_records[${i}]`;
+    let cand: Record<string, unknown>;
+    try {
+      cand = snapshotRouteLevel(rawCands[i]);
+    } catch {
+      return recallRefusal("DREAMING_INVALID_SCHEMA", base, `${base} must be plain data`);
+    }
+    for (const key of Object.keys(cand)) {
+      if (!RECALL_CAND_KEYS.has(key)) {
+        return recallRefusal("DREAMING_INVALID_SCHEMA", `${base}.${key}`,
+          `${base}.${key} is not allowed`);
+      }
+    }
+    for (const key of RECALL_CAND_KEYS) {
+      if (!Object.hasOwn(cand, key)) {
+        return recallRefusal("DREAMING_INVALID_SCHEMA", `${base}.${key}`,
+          `${base}.${key} is required`);
+      }
+    }
+    const text = cand.record_text as unknown;
+    if (typeof text !== "string" || text.length < 1 || text.length > 65536) {
+      return recallRefusal("DREAMING_INVALID_SCHEMA", `${base}.record_text`,
+        `${base}.record_text must be 1..65536 chars`);
+    }
+    let files: readonly string[];
+    try {
+      files = readFileList(cand.record_files, `${base}.record_files`);
+    } catch {
+      return recallRefusal("DREAMING_INVALID_SCHEMA", `${base}.record_files`,
+        `${base}.record_files must be a file list`);
+    }
+    const rawEvents = cand.source_event_ids as unknown;
+    if (!Array.isArray(rawEvents) || rawEvents.length < 1) {
+      return recallRefusal("DREAMING_INVALID_SCHEMA", `${base}.source_event_ids`,
+        `${base}.source_event_ids needs at least one cited event`);
+    }
+    const events: string[] = [];
+    for (let j = 0; j < rawEvents.length; j += 1) {
+      const ev = (rawEvents as readonly unknown[])[j];
+      if (!isRecallId(ev)) {
+        return recallRefusal("DREAMING_INVALID_SCHEMA", `${base}.source_event_ids[${j}]`,
+          `${base}.source_event_ids[${j}] must be an event id`);
+      }
+      events.push(ev);
+    }
+    const rid = cand.record_id as unknown;
+    if (!isRecallId(rid)) {
+      return recallRefusal("DREAMING_INVALID_SCHEMA", `${base}.record_id`,
+        `${base}.record_id must be an event id`);
+    }
+    if (extras.has(rid)) {
+      return recallRefusal("DREAMING_INVALID_SCHEMA", `${base}.record_id`,
+        `${base}.record_id is duplicated`, "duplicate_record_id");
+    }
+    extras.set(rid, { text, files: files, events: Object.freeze(events) });
+    l0Cands.push({ record_id: cand.record_id, state: cand.state,
+      retention_expires_at: cand.retention_expires_at,
+      valid_time_t_end: cand.valid_time_t_end,
+      source_digest_sha256: cand.source_digest_sha256 });
+  }
+  const l0Input = { session_id: rec.session_id, memory_identity: rec.memory_identity,
+    pass_idempotency_key: rec.pass_idempotency_key,
+    stored_requests: rec.stored_requests, candidate_records: l0Cands };
+  const l0 = selectForgottenPermanentFactsV1(l0Input, clock);
+  if (l0.ok === false) {
+    const r = l0.refusal as { readonly code: string; readonly path: string;
+      readonly message: string; readonly reason?: string };
+    return r.reason === undefined
+      ? { ok: false as const, refusal: { code: r.code, path: r.path, message: r.message } }
+      : { ok: false as const, refusal: { code: r.code, path: r.path, message: r.message, reason: r.reason } };
+  }
+  if (l0.value.withheld === true || gateState !== DREAMING_RECALL_ELIGIBLE_GATE_STATE_V1) {
+    return { ok: true, value: { withheld: l0.value.withheld,
+      window_size: l0.value.window_size, recalls: Object.freeze([]) } };
+  }
+  const sessionSet = new Set(sessionFiles);
+  const recalls: AdmittedDreamingRecallV1[] = [];
+  for (const mark of l0.value.marks) {
+    const extra = extras.get(mark.record_id);
+    if (extra === undefined) continue;
+    let within = false;
+    for (const f of extra.files) {
+      if (sessionSet.has(f)) { within = true; break; }
+    }
+    if (!within) continue;
+    recalls.push(Object.freeze({ schema_version: 1 as const, record_id: mark.record_id,
+      pass_idempotency_key: mark.pass_idempotency_key,
+      source_digest_sha256: mark.source_digest_sha256, created_at: mark.created_at,
+      authored_by: "dreaming" as const, disclosure: "ref" as const,
+      record_text: extra.text, source_event_ids: extra.events }) as AdmittedDreamingRecallV1);
+  }
+  return { ok: true, value: { withheld: false,
+    window_size: l0.value.window_size, recalls: Object.freeze(recalls) } };
+}
+function __dreamingRecallBrandProof(): void {
+  const take = (r: AdmittedDreamingRecallV1): AdmittedDreamingRecallV1 => r;
+  // @ts-expect-error - a plain object is not a branded dreaming recall
+  take({ schema_version: 1, record_id: "rec-a", pass_idempotency_key: "k",
+    source_digest_sha256: "sha256:00", created_at: "2026-11-20T02:00:00.000Z",
+    authored_by: "dreaming", disclosure: "ref", record_text: "t",
+    source_event_ids: ["raw-1"] });
+}
+void __dreamingRecallBrandProof;
