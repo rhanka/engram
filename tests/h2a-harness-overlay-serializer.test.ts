@@ -881,6 +881,125 @@ describe("4-E3 BLOCKER-2 parent and signature never throw", () => {
     expect(ceilOut.status).toBe("refused");
   });
 });
+describe("4-E3 MAJOR-3 meet over every parent and MAJOR-4 empty lists", () => {
+  function twoParents(kind: string, c1: unknown, c2: unknown): unknown {
+    const md = "sha256:" + "d".repeat(64);
+    return { repoOverlay: { decisions: [
+      { entityId: "hd_aaa", ruleKind: kind, summary: "P1", constraint: c1, mandateDigest: md, recordedInEngramTxId: "tx_1" },
+      { entityId: "hd_zzz", ruleKind: kind, summary: "P2", constraint: c2, mandateDigest: md, recordedInEngramTxId: "tx_2" } ] } };
+  }
+  it("refuses a child that relaxes any parent and escalates empty lists", () => {
+    const scopeOut = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "mj3-scope-000000001",
+      parentOverlays: twoParents("narrow-dev-scope", { allowedDevScopeGlobs: ["src/a/**"] }, { allowedDevScopeGlobs: ["src/**"] }),
+      overlayDelta: { ruleKind: "narrow-dev-scope", summary: "Relax strict parent", constraint: { allowedDevScopeGlobs: ["src/b/**"] } } }, baseOpts()) as { status: string };
+    expect(scopeOut.status).toBe("refused");
+    for (const [ruleKind, constraint, key] of [
+      ["forbid-paths", { forbiddenPaths: [] }, "mj4-forbid-00000001"],
+      ["require-verification-categories", { requiredVerificationCategories: [] }, "mj4-cat-00000000001"],
+      ["require-command-wrapper", { commandWrappers: [] }, "mj4-wrap-0000000001"],
+      ["d18-non-memory-slice-policy", { allowedSlices: [] }, "mj4-d18-00000000001"],
+    ] as const) {
+      const out = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: key,
+        overlayDelta: { ruleKind, summary: "Empty list", constraint } }, baseOpts()) as { status: string };
+      expect(out.status).toBe("refused");
+    }
+  });
+});
+describe("4-E3 MAJOR-5 supersede, MAJOR-6 targets, MAJOR-7 input shape", () => {
+  it("handles supersede targets, unregistered targets, and tier fields", () => {
+    const md = "sha256:" + "d".repeat(64);
+    const parent = { repoOverlay: { decisions: [{ entityId: "hd_sup1", ruleKind: "require-command-wrapper",
+      summary: "P", constraint: { commandWrappers: ["make-only"] }, mandateDigest: md, recordedInEngramTxId: "tx_s1" }] } };
+    const okSup = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "mj5-ok-00000000001",
+      parentOverlays: parent, overlayDelta: { ruleKind: "require-command-wrapper", summary: "Supersede wrapper",
+        constraint: { commandWrappers: ["npm-direct"] }, supersedesDecisionNodeId: "hd_sup1" } }, baseOpts()) as { status: string };
+    expect(okSup.status).toBe("recorded-and-serialized");
+    const unknown = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "mj5-unknown-0000001",
+      parentOverlays: parent, overlayDelta: { ruleKind: "require-command-wrapper", summary: "Unknown supersede",
+        constraint: { commandWrappers: ["make-only"] }, supersedesDecisionNodeId: "hd_missing" } }, baseOpts()) as { status: string; diagnosticCode: string };
+    expect(unknown.status).toBe("refused");
+    const badLineage = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "mj6-lin-00000000001",
+      harnessTemplateEnvelope: { lineage: "track", templateId: "sentropic.h2a-harness-and-skills",
+        templateVersion: "1.0.0", templateDigestSha256: "sha256:" + "d".repeat(64) } }, baseOpts()) as { status: string; diagnosticCode: string };
+    expect(badLineage.status).toBe("refused");
+    expect(badLineage.diagnosticCode).toBe("MM_COMPOSE_TARGET_NOT_REGISTERED");
+    const badTemplate = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "mj6-tpl-00000000001",
+      harnessTemplateEnvelope: { lineage: "h2a", templateId: "other.template",
+        templateVersion: "1.0.0", templateDigestSha256: "sha256:" + "d".repeat(64) } }, baseOpts()) as { status: string; diagnosticCode: string };
+    expect(badTemplate.status).toBe("refused");
+    expect(badTemplate.diagnosticCode).toBe("MM_COMPOSE_TARGET_NOT_REGISTERED");
+    const noSlugWs = { ...baseInput(), idempotencyKey: "mj7-noslug-00000001", tier: "workspace", workspaceScopeSlug: undefined };
+    expect((recordHarnessDecisionAndSerializeOverlay(noSlugWs, baseOpts()) as { status: string }).status).toBe("refused");
+    const wtNoSlug = { ...baseInput(), idempotencyKey: "mj7-wtnoslug-00001", tier: "worktree", workspaceScopeSlug: undefined, derivedWorktreeId: `wt:${"e".repeat(64)}` };
+    expect((recordHarnessDecisionAndSerializeOverlay(wtNoSlug, baseOpts()) as { status: string }).status).toBe("recorded-and-serialized");
+  });
+});
+describe("4-E3 BLOCKER-3 D18 scope alg keys plus MAJOR-1 round-trip", () => {
+  function policyWithScope(role: string, allowed: readonly string[], scope: string, alg = "ed25519"): string {
+    const u: Record<string, unknown> = { protocol: "sentropic.h2a", version: "0.1", id: "policy:d18",
+      type: "event", artifactKind: "POLICY", createdAt: NOW,
+      actor: { instance: "h2a:principal", role, scope },
+      body: { kind: "POLICY", id: "policy:d18", scope, rule: "d18-readonly-slices/v1",
+        sourceAuthority: "h2a", adoptionMode: "ratified", parameters: { allowedSlices: [...allowed] } } };
+    const bytes = jcs(u);
+    const sig = sign(null, Buffer.from(bytes, "utf8"), PRIV).toString("base64");
+    return JSON.stringify({ ...u, signatures: [{ by: "key:principal", alg, value: sig }] });
+  }
+  it("binds scope, keys, and alg and round-trips own outputs", () => {
+    const otherTenant = policyWithScope("PRINCIPAL", ["track"], "tenant:other repo:repo-a");
+    expect((recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "b3-scope-000000001",
+      signedD18PolicyEnvelopeUtf8: otherTenant,
+      overlayDelta: { ruleKind: "d18-non-memory-slice-policy", summary: "Other tenant", constraint: { allowedSlices: ["track"] } } }, baseOpts()) as { status: string }).status).toBe("refused");
+    const control = signedD18Policy("CONTROL", ["track"]);
+    expect((recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "rm3-control-00000001",
+      signedD18PolicyEnvelopeUtf8: control,
+      overlayDelta: { ruleKind: "d18-non-memory-slice-policy", summary: "CONTROL policy", constraint: { allowedSlices: ["track"] } } }, baseOpts()) as { status: string }).status).toBe("refused");
+    const badAlg = policyWithScope("PRINCIPAL", ["track"], BOUND_SCOPE, "none");
+    expect((recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "b3-alg-000000000001",
+      signedD18PolicyEnvelopeUtf8: badAlg,
+      overlayDelta: { ruleKind: "d18-non-memory-slice-policy", summary: "Bad alg", constraint: { allowedSlices: ["track"] } } }, baseOpts()) as { status: string }).status).toBe("refused");
+    const wsOut = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "mj1-ws-00000000001",
+      tier: "workspace", workspaceScopeSlug: "team-a", developerPseudoId: `dev_${"f".repeat(32)}` }, baseOpts()) as { status: string; serializedOverlayUtf8Jcs: string };
+    expect(wsOut.status).toBe("recorded-and-serialized");
+    const wsOverlay = JSON.parse(wsOut.serializedOverlayUtf8Jcs) as { decisions: { entityId: string; ruleKind: string; summary: string; constraint: unknown; mandateDigest: string; recordedInEngramTxId: string }[] };
+    const child = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "mj1-child-000000001",
+      tier: "workspace", workspaceScopeSlug: "team-a", developerPseudoId: `dev_${"e".repeat(32)}`,
+      parentOverlays: { workspaceOverlay: { schema: "h2a.harness-overlay/v1", tier: "workspace", precedence: "tighten-only",
+        repositoryId: "repo-a", workspaceScopeSlug: "team-a", developerPseudoId: `dev_${"f".repeat(32)}`, decisions: wsOverlay.decisions } },
+      overlayDelta: { ruleKind: "forbid-paths", summary: "Narrow further", constraint: { forbiddenPaths: ["tmp/**", "secrets/**"] } } }, baseOpts()) as { status: string; serializedOverlayUtf8Jcs: string };
+    expect(child.status).toBe("recorded-and-serialized");
+    expect(JSON.parse(child.serializedOverlayUtf8Jcs).decisions.length).toBe(1);
+  });
+});
+describe("4-E3 MAJOR-10 mutants plus MINOR canon escape lineage", () => {
+  it("kills RM7 RM10 RM11 RM13 N5 and pins canon escape lineage", () => {
+    const md = "sha256:" + "d".repeat(64);
+    const p1 = { entityId: "hd_zzz", ruleKind: "forbid-paths", summary: "P2", constraint: { forbiddenPaths: ["b/**"] }, mandateDigest: md, recordedInEngramTxId: "tx_2" };
+    const p2 = { entityId: "hd_aaa", ruleKind: "forbid-paths", summary: "P1", constraint: { forbiddenPaths: ["a/**"] }, mandateDigest: md, recordedInEngramTxId: "tx_1" };
+    const multi = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "rm7-multi-000000001",
+      parentOverlays: { repoOverlay: { decisions: [p1, p2] } },
+      overlayDelta: { ruleKind: "forbid-paths", summary: "Keep both", constraint: { forbiddenPaths: ["a/**", "b/**", "c/**"] } } }, baseOpts()) as { status: string; serializedOverlayUtf8Jcs: string };
+    expect(multi.status).toBe("recorded-and-serialized");
+    const decs = JSON.parse(multi.serializedOverlayUtf8Jcs).decisions as { entityId: string }[];
+    expect(decs.map((d) => d.entityId)).toEqual([...decs.map((d) => d.entityId)].sort());
+    const ceil = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "rm13-ceil-000000001",
+      overlayDelta: { ruleKind: "lower-ai-autonomy-ceiling", summary: "Parentless ceiling",
+        constraint: { minRank: 2, stageCeiling: "task", allowQuickTask: false } } }, baseOpts()) as { status: string };
+    expect(ceil.status).toBe("recorded-and-serialized");
+    const dup = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "mn3-dup-00000000001",
+      overlayDelta: { ruleKind: "forbid-paths", summary: "Dup paths", constraint: { forbiddenPaths: ["b/**", "a/**", "a/**"] } } }, baseOpts()) as { status: string; serializedOverlayUtf8Jcs: string };
+    expect(dup.status).toBe("recorded-and-serialized");
+    expect(JSON.parse(dup.serializedOverlayUtf8Jcs).decisions[0].constraint).toEqual({ forbiddenPaths: ["a/**", "b/**"] });
+    const unquoted = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "mn10-unq-000000001",
+      overlayDelta: { ruleKind: "forbid-paths", summary: "use lineage: track now", constraint: { forbiddenPaths: ["secrets/**"] } } }, baseOpts()) as { status: string; diagnosticCode: string };
+    expect(unquoted.status).toBe("refused");
+    expect(unquoted.diagnosticCode).toBe("MM_OVERLAY_CROSS_LINEAGE_MUTATION_FORBIDDEN");
+    const dotSlug = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "mn1-dot-00000000001",
+      tier: "workspace", workspaceScopeSlug: "..", developerPseudoId: `dev_${"f".repeat(32)}` }, baseOpts()) as { status: string; diagnosticCode: string };
+    expect(dotSlug.status).toBe("refused");
+    expect(dotSlug.diagnosticCode).toBe("MM_FILE_SHAPE_PATH_ESCAPE");
+  });
+});
 describe("4-E3 MAJOR-2 scope-glob narrowing", () => {
   it("refuses widening children of exact and starred parents", () => {
     for (const [parent, child] of [

@@ -226,7 +226,14 @@ function admitHarnessInput(raw: unknown): AdmitOk<AdmittedInput> | AdmitFail {
     const { data } = readRecord(raw, "input", [], reading("input"));
     return admitData<AdmittedInput, C>(INPUT_SPEC, data, "input", CODE) as AdmittedInput;
   });
-  if (!e.ok) return { ok: false, diag: e.diagnostics[0] ?? unreadable("input") };
+  if (!e.ok) {
+    const first = e.diagnostics[0] ?? unreadable("input");
+    if (first.path.includes("workspaceScopeSlug") || first.path.includes("developerPseudoId") ||
+      first.path.includes("derivedWorktreeId")) {
+      return { ok: false, diag: diag("MM_FILE_SHAPE_PATH_ESCAPE" as OverlayCode, first.path, first.message) };
+    }
+    return { ok: false, diag: first };
+  }
   return { ok: true, value: Object.freeze(e.value) as AdmittedInput };
 }
 function admitHarnessOptions(raw: unknown): AdmitOk<AdmittedOptions> | AdmitFail {
@@ -567,7 +574,9 @@ function buildOverlayJson(
   };
   const withTier = input.tier === "repo" ? base : input.tier === "workspace"
     ? { ...base, workspaceScopeSlug: input.workspaceScopeSlug, developerPseudoId: input.developerPseudoId }
-    : { ...base, workspaceScopeSlug: input.workspaceScopeSlug, derivedWorktreeId: input.derivedWorktreeId };
+    : input.workspaceScopeSlug === undefined
+      ? { ...base, derivedWorktreeId: input.derivedWorktreeId }
+      : { ...base, workspaceScopeSlug: input.workspaceScopeSlug, derivedWorktreeId: input.derivedWorktreeId };
   if (input.overlayDelta.ruleKind === "d18-non-memory-slice-policy" && d18 !== null) {
     const slices = [...d18.allowedSlices].sort() as ("track" | "git" | "architecture" | "rules")[];
     const policy = {
