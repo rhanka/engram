@@ -835,3 +835,66 @@ describe("4-E3 RED3 lineage, escape and deny-list hardening", () => {
     ); // Kills mutant: allow duplicate categories
   });
 });
+describe("4-E3 BLOCKER-1 ledger and colliding identity", () => {
+  it("gives distinct ids to distinct deltas and replays identical keys", () => {
+    const a = { ...baseInput(), idempotencyKey: "b1-ledger-00000001" };
+    const b = { ...baseInput(), idempotencyKey: "b1-ledger-00000002",
+      overlayDelta: { ruleKind: "forbid-paths", summary: "Forbid other paths", constraint: { forbiddenPaths: ["other/**"] } } };
+    const ra = recordHarnessDecisionAndSerializeOverlay(a, baseOpts()) as { status: string; decisionNodeId: string };
+    const rb = recordHarnessDecisionAndSerializeOverlay(b, baseOpts()) as { status: string; decisionNodeId: string };
+    expect(ra.status).toBe("recorded-and-serialized");
+    expect(rb.status).toBe("recorded-and-serialized");
+    expect(ra.decisionNodeId).not.toBe(rb.decisionNodeId);
+    const replay = recordHarnessDecisionAndSerializeOverlay(
+      { ...baseInput(), idempotencyKey: "b1-ledger-00000001" }, baseOpts()) as { status: string; decisionNodeId: string };
+    expect(replay.status).toBe("recorded-and-serialized");
+    expect(replay.decisionNodeId).toBe(ra.decisionNodeId);
+    const clash = recordHarnessDecisionAndSerializeOverlay(
+      { ...b, idempotencyKey: "b1-ledger-00000001" }, baseOpts()) as { status: string; diagnosticCode: string };
+    expect(clash.status).toBe("refused");
+    expect(clash.diagnosticCode).toBe("MM_DIGEST_MISMATCH");
+  });
+});
+describe("4-E3 BLOCKER-2 parent and signature never throw", () => {
+  function parentWithDecisions(decisions: unknown): unknown {
+    return { repoOverlay: { decisions } };
+  }
+  it("refuses non-iterable, string, and unlawful parent constraints", () => {
+    for (const [constraint, key] of [
+      [{ forbiddenPaths: 42 }, "b2-num-0000000001"],
+      [{ forbiddenPaths: "ab" }, "b2-str-0000000001"],
+      [{ forbiddenPaths: ["a/**"], extra: 1 }, "b2-extra-000000001"],
+    ] as const) {
+      const out = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: key,
+        parentOverlays: parentWithDecisions([{ entityId: "hd_p1", ruleKind: "forbid-paths",
+          summary: "P", constraint, mandateDigest: "sha256:" + "d".repeat(64), recordedInEngramTxId: "tx_p1" }]) },
+        baseOpts()) as { status: string };
+      expect(out.status).toBe("refused");
+    }
+    const ceilParent = parentWithDecisions([{ entityId: "hd_p2", ruleKind: "lower-ai-autonomy-ceiling",
+      summary: "P", constraint: { minRank: 2, stageCeiling: "epic", allowQuickTask: true },
+      mandateDigest: "sha256:" + "d".repeat(64), recordedInEngramTxId: "tx_p2" }]);
+    const ceilOut = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: "b2-ceil-0000000001",
+      parentOverlays: ceilParent, overlayDelta: { ruleKind: "lower-ai-autonomy-ceiling",
+        summary: "Child ceiling", constraint: { minRank: 2, stageCeiling: "epic", allowQuickTask: false } } },
+      baseOpts()) as { status: string };
+    expect(ceilOut.status).toBe("refused");
+  });
+});
+describe("4-E3 MAJOR-2 scope-glob narrowing", () => {
+  it("refuses widening children of exact and starred parents", () => {
+    for (const [parent, child] of [
+      [["src/*.ts"], ["src/evil/**"]],
+      [["src/*.ts"], ["src/*"]],
+      [["src/a.ts"], ["src/a.ts.bak"]],
+    ] as const) {
+      const out = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: `mj2-${child[0].length}${parent[0].length}0000000000000`,
+        parentOverlays: { repoOverlay: { decisions: [{ entityId: "hd_pg", ruleKind: "narrow-dev-scope",
+          summary: "P", constraint: { allowedDevScopeGlobs: [...parent] },
+          mandateDigest: "sha256:" + "d".repeat(64), recordedInEngramTxId: "tx_pg" }] } },
+        overlayDelta: { ruleKind: "narrow-dev-scope", summary: "Widen scope",
+          constraint: { allowedDevScopeGlobs: [...child] } } }, baseOpts()) as { status: string };
+      expect(out.status).toBe("refused");
+    }
+  });
+});
