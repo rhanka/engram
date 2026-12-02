@@ -402,35 +402,84 @@ export interface PromotionExtinctionV1 {
 }
 export type AdmittedExtinctionV1 = PromotionAdmitted<"promotion_extinction", PromotionExtinctionV1>;
 
-const EXTINCTION_KEYS = new Set(["proposal_digest"]);
+export interface PromotionExtinctionTupleV1 {
+  readonly target_domain: string;
+  readonly canonical_subject_key: string;
+  readonly sorted_citation_digests: readonly Digest[];
+  readonly track_template_version: string;
+}
+
+const EXTINCTION_KEYS = new Set(["target_domain", "canonical_subject_key",
+  "sorted_citation_digests", "track_template_version"]);
 const EXTINCTION_REQUIRED = [...EXTINCTION_KEYS];
 
-const RESUBMISSION_KEYS = new Set(["proposal_digest", "extinction_marker_digests"]);
+const RESUBMISSION_KEYS = new Set([...EXTINCTION_KEYS, "extinction_marker_digests"]);
 const RESUBMISSION_REQUIRED = [...RESUBMISSION_KEYS];
 
-/** Cross-pass extinction marker for a refused proposal (`T-M-C`, `S3 §1.4`). */
+function parseSortedCitationDigests(value: PlainDreamingValue, path: string): readonly Digest[] {
+  if (!Array.isArray(value)) {
+    refuseDreaming("DREAMING_INVALID_SCHEMA", path, `${path} must be a digest list`);
+  }
+  const out: Digest[] = [];
+  for (let i = 0; i < value.length; i += 1) {
+    const digest = parseDigest(value[i]!, `${path}[${i}]`);
+    if (i > 0 && out[i - 1]! >= digest) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", `${path}[${i}]`,
+        `${path} must be strictly sorted and unique`);
+    }
+    out.push(digest);
+  }
+  return Object.freeze(out);
+}
+
+function parseExtinctionTuple(rec: PlainDreamingRecord, root: string): PromotionExtinctionTupleV1 {
+  const target_domain = parseNonBlankId(rec.target_domain!, `${root}.target_domain`);
+  const canonical_subject_key = parseNonBlankId(rec.canonical_subject_key!,
+    `${root}.canonical_subject_key`);
+  const sorted_citation_digests = parseSortedCitationDigests(rec.sorted_citation_digests!,
+    `${root}.sorted_citation_digests`);
+  const track_template_version = parseNonBlankId(rec.track_template_version!,
+    `${root}.track_template_version`);
+  return Object.freeze({
+    target_domain, canonical_subject_key, sorted_citation_digests, track_template_version,
+  });
+}
+
+function digestExtinctionTuple(tuple: PromotionExtinctionTupleV1): Digest {
+  const hash = createHash("sha256");
+  hash.update(EXTINCTION_DOMAIN, "utf8");
+  hash.update(canonicalizeJcs({ ...tuple }), "utf8");
+  return `sha256:${hash.digest("hex")}` as Digest;
+}
+
+/**
+ * Cross-pass extinction marker for a refused proposal (`T-M-C`, `S3 §1.4`):
+ * the spec tuple binds the evidence and template, never the proposal wording.
+ */
 export function computePromotionExtinctionDigestV1(input: unknown)
   : DreamingResultV1<AdmittedExtinctionV1> {
   return enterDreaming("extinction", () => {
     const rec = readRootRecordOnce(input, "extinction");
     assertClosedKeys(rec, "extinction", EXTINCTION_KEYS, EXTINCTION_REQUIRED);
-    const digest = parseDigest(rec.proposal_digest!, "extinction.proposal_digest");
-    const hash = createHash("sha256");
-    hash.update(EXTINCTION_DOMAIN, "utf8");
-    hash.update(canonicalizeJcs({ proposal_digest: digest }), "utf8");
     return Object.freeze({
-      extinction_marker_digest: `sha256:${hash.digest("hex")}` as Digest,
+      extinction_marker_digest: digestExtinctionTuple(parseExtinctionTuple(rec, "extinction")),
     }) as AdmittedExtinctionV1;
   });
 }
 
-/** A refused proposal stays blocked while its extinction marker stands (`T-M-C`). */
+/**
+ * A refused proposal stays blocked while its extinction marker stands
+ * (`T-M-C`). The marker binds the tuple, not the wording, so a reworded
+ * resubmission of the same tuple stays blocked, while a newly verified primary
+ * citation or a newly registered template version yields a different tuple
+ * digest and releases the resubmission.
+ */
 export function verifyPromotionResubmissionV1(input: unknown)
   : DreamingResultV1<{ readonly clear: true }> {
   return enterDreaming("resubmission", () => {
     const rec = readRootRecordOnce(input, "resubmission");
     assertClosedKeys(rec, "resubmission", RESUBMISSION_KEYS, RESUBMISSION_REQUIRED);
-    const digest = parseDigest(rec.proposal_digest!, "resubmission.proposal_digest");
+    const computed = digestExtinctionTuple(parseExtinctionTuple(rec, "resubmission"));
     const rawMarkers = rec.extinction_marker_digests!;
     if (!Array.isArray(rawMarkers)) {
       refuseDreaming("DREAMING_INVALID_SCHEMA", "resubmission.extinction_marker_digests",
@@ -441,13 +490,8 @@ export function verifyPromotionResubmissionV1(input: unknown)
       markers.push(parseDigest(rawMarkers[i]!,
         `resubmission.extinction_marker_digests[${i}]`));
     }
-    const computed = computePromotionExtinctionDigestV1({ proposal_digest: digest });
-    if (computed.ok !== true) {
-      refuseDreaming(computed.refusal.code, computed.refusal.path,
-        computed.refusal.message, computed.refusal.reason);
-    }
-    if (markers.includes(computed.value.extinction_marker_digest)) {
-      refuseDreaming("DREAMING_INVALID_SCHEMA", "proposal_digest",
+    if (markers.includes(computed)) {
+      refuseDreaming("DREAMING_INVALID_SCHEMA", "resubmission.canonical_subject_key",
         "refused proposal is extinct until new verified primary facts arrive",
         "refused_proposal_extinct");
     }
