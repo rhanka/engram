@@ -1322,65 +1322,65 @@ export function createSessionContextEngineV1(options: {
           readySlicePayloads: filteredEvaluated.payloads,
           byteLength: filteredEvaluated.byteLength,
         };
-      const slot = JSON.stringify([keyString, key.sessionId]);
-      const prior = readOnlySeen.get(slot);
-      const watermark: SessionContextWatermarkV1 = {
-        queryId: query.queryId,
-        queryVersion: query.version,
-        cursor,
-      };
-      if (requestRaw.reset !== undefined || requestRaw.held === undefined) {
-        const refs = new Set(filteredView.items.map((item) => item.ref));
-        rememberReadOnlySeen(slot, { watermark, refs });
+        const slot = JSON.stringify([keyString, key.sessionId]);
+        const prior = readOnlySeen.get(slot);
+        const watermark: SessionContextWatermarkV1 = {
+          queryId: query.queryId,
+          queryVersion: query.version,
+          cursor,
+        };
+        if (Object.hasOwn(requestRaw, "reset") || !Object.hasOwn(requestRaw, "held")) {
+          const refs = new Set(filteredView.items.map((item) => item.ref));
+          rememberReadOnlySeen(slot, { watermark, refs });
+          return {
+            ok: true as const,
+            value: {
+              queryId: query.queryId,
+              queryDigest: query.digest,
+              mode: "full" as const,
+              watermark,
+              items: [...filteredView.items],
+              readySlicePayloads: { ...filteredView.readySlicePayloads },
+              byteLength: filteredView.byteLength,
+            },
+          };
+        }
+        const held = requestRaw.held as { readonly queryId: string; readonly queryVersion: number; readonly cursor: string };
+        const matchesPrior =
+          prior !== undefined &&
+          held.queryId === prior.watermark.queryId &&
+          held.queryVersion === prior.watermark.queryVersion &&
+          held.cursor === prior.watermark.cursor;
+        const heldRefs = matchesPrior ? prior!.refs : new Set<string>();
+        const diff = diffSessionContextViews({
+          nowView: filteredView,
+          heldRefs,
+          viewMaxTokens: effectiveMaxTokens,
+          ...(options.countTokens === undefined ? {} : { countTokens: options.countTokens }),
+        });
+        const filteredDiff = filterReadOnlyOutput(
+          diff.items,
+          diff.readySlicePayloads as Partial<Record<string, string>>,
+          allowed,
+        );
+        const nextRefs = new Set(heldRefs);
+        for (const item of filteredDiff.items) {
+          if (item.change === "withdrawn") nextRefs.delete(item.ref);
+          else nextRefs.add(item.ref);
+        }
+        rememberReadOnlySeen(slot, { watermark, refs: nextRefs });
         return {
           ok: true as const,
           value: {
             queryId: query.queryId,
             queryDigest: query.digest,
-            mode: "full" as const,
+            mode: "diff" as const,
             watermark,
-            items: [...filteredView.items],
-            readySlicePayloads: { ...filteredView.readySlicePayloads },
-            byteLength: filteredView.byteLength,
+            items: [...filteredDiff.items],
+            readySlicePayloads: { ...filteredDiff.payloads },
+            byteLength: filteredDiff.byteLength,
           },
         };
-      }
-      const held = requestRaw.held as { readonly queryId: string; readonly queryVersion: number; readonly cursor: string };
-      const matchesPrior =
-        prior !== undefined &&
-        held.queryId === prior.watermark.queryId &&
-        held.queryVersion === prior.watermark.queryVersion &&
-        held.cursor === prior.watermark.cursor;
-      const heldRefs = matchesPrior ? prior!.refs : new Set<string>();
-      const diff = diffSessionContextViews({
-        nowView: filteredView,
-        heldRefs,
-        viewMaxTokens: effectiveMaxTokens,
-        ...(options.countTokens === undefined ? {} : { countTokens: options.countTokens }),
-      });
-      const filteredDiff = filterReadOnlyOutput(
-        diff.items,
-        diff.readySlicePayloads as Partial<Record<string, string>>,
-        allowed,
-      );
-      const nextRefs = new Set(heldRefs);
-      for (const item of filteredDiff.items) {
-        if (item.change === "withdrawn") nextRefs.delete(item.ref);
-        else nextRefs.add(item.ref);
-      }
-      rememberReadOnlySeen(slot, { watermark, refs: nextRefs });
-      return {
-        ok: true as const,
-        value: {
-          queryId: query.queryId,
-          queryDigest: query.digest,
-          mode: "diff" as const,
-          watermark,
-          items: [...filteredDiff.items],
-          readySlicePayloads: { ...filteredDiff.payloads },
-          byteLength: filteredDiff.byteLength,
-        },
-      };
       } catch {
         return fail("Session storage could not compute read-only delivery.", "STORE_UNAVAILABLE");
       }
