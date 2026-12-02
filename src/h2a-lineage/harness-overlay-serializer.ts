@@ -466,3 +466,90 @@ function checkTierFields(i: AdmittedInput): TierFail | null {
   if (i.developerPseudoId !== undefined) return tierFail("developerPseudoId", "be absent on worktree");
   return null;
 }
+const D18_PATH = "input.signedD18PolicyEnvelopeUtf8";
+const d18Fail = (msg: string): OverlayDiagnostic => ({
+  code: "MM_AUTH_MANDATE_MISSING_OR_INVALID", path: D18_PATH, message: msg,
+});
+const d18DigestFail = (msg: string): OverlayDiagnostic => ({
+  code: "MM_DIGEST_MISMATCH", path: D18_PATH, message: msg,
+});
+interface VerifiedD18Policy {
+  readonly allowedSlices: readonly string[];
+  readonly signatureDigest: Sha256Digest;
+}
+type D18Verified = { readonly ok: true; readonly value: VerifiedD18Policy } | { readonly ok: false; readonly diag: OverlayDiagnostic };
+function verifyD18Policy(i: AdmittedInput, trust: AdmittedOptions["trustRoot"]): D18Verified | null {
+  const need = i.overlayDelta.ruleKind === "d18-non-memory-slice-policy" && i.tier === "repo";
+  if (!need) return null;
+  const raw = i.signedD18PolicyEnvelopeUtf8;
+  if (raw === undefined) return { ok: false, diag: d18Fail("must be stated on repo D18") };
+  let doc: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("object");
+    doc = parsed as Record<string, unknown>;
+  } catch {
+    return { ok: false, diag: d18Fail("must parse as JSON object") };
+  }
+  if (doc["protocol"] !== "sentropic.h2a") return { ok: false, diag: d18Fail("policy protocol must be sentropic.h2a") };
+  if (doc["version"] !== "0.1") return { ok: false, diag: d18Fail("policy version must be 0.1") };
+  if (doc["artifactKind"] !== "POLICY") return { ok: false, diag: d18Fail("policy artifactKind must be POLICY") };
+  const actor = doc["actor"] as Record<string, unknown> | undefined;
+  if (actor?.["role"] !== "PRINCIPAL" && actor?.["role"] !== "EXECUTIF") {
+    return { ok: false, diag: d18Fail("policy actor must be PRINCIPAL or EXECUTIF") };
+  }
+  const body = doc["body"] as Record<string, unknown> | undefined;
+  if (body?.["kind"] !== "POLICY") return { ok: false, diag: d18Fail("policy body.kind must be POLICY") };
+  if (body?.["rule"] !== "d18-readonly-slices/v1") return { ok: false, diag: d18Fail("policy body.rule must be d18 slices v1") };
+  if (typeof body?.["id"] !== "string" || (body?.["id"] as string).length === 0) {
+    return { ok: false, diag: d18Fail("policy body.id must be stated") };
+  }
+  if (typeof body?.["scope"] !== "string" || (body?.["scope"] as string).length === 0) {
+    return { ok: false, diag: d18Fail("policy body.scope must be stated") };
+  }
+  if (typeof body?.["sourceAuthority"] !== "string" || (body?.["sourceAuthority"] as string).length === 0) {
+    return { ok: false, diag: d18Fail("policy body.sourceAuthority must be stated") };
+  }
+  if (typeof body?.["adoptionMode"] !== "string" || (body?.["adoptionMode"] as string).length === 0) {
+    return { ok: false, diag: d18Fail("policy body.adoptionMode must be stated") };
+  }
+  const params = body?.["parameters"] as Record<string, unknown> | undefined;
+  const slices = params?.["allowedSlices"] as unknown;
+  const vocab = HARNESS_ALLOWED_SLICES as readonly string[];
+  if (!Array.isArray(slices) || !slices.every((e) => vocab.includes(e as string))) {
+    return { ok: false, diag: d18Fail("policy parameters.allowedSlices must use track,git,architecture,rules") };
+  }
+  const allowed = slices as readonly string[];
+  const sigs = doc["signatures"] as readonly { by: string; alg: string; value: string }[] | undefined;
+  if (!Array.isArray(sigs) || sigs.length === 0) return { ok: false, diag: d18Fail("policy must carry signatures") };
+  const { signatures: _drop, ...view } = doc;
+  const bytes = canonicalBytes(view);
+  for (const s of sigs) {
+    const entry = (trust.resolvePublicKey(s.by) as { publicKeyPem?: string; revoked?: boolean } | null) ?? null;
+    if (entry === null || entry.revoked === true || typeof entry.publicKeyPem !== "string") {
+      return { ok: false, diag: d18Fail("policy signer must be trusted") };
+    }
+    let key: ReturnType<typeof createPublicKey> | null = null;
+    try {
+      key = createPublicKey(entry.publicKeyPem);
+    } catch {
+      return { ok: false, diag: d18DigestFail("policy key must parse") };
+    }
+    let sig: Buffer | null = null;
+    try {
+      sig = Buffer.from(s.value, "base64");
+    } catch {
+      return { ok: false, diag: d18DigestFail("policy signature must be base64") };
+    }
+    if (sig.length !== 64 || !verify(null, Buffer.from(bytes, "utf8"), key, sig)) {
+      return { ok: false, diag: d18DigestFail("policy signature must verify") };
+    }
+  }
+  const signatureDigest = `sha256:${sha256Hex(raw)}` as Sha256Digest;
+  return { ok: true as const, value: Object.freeze({ allowedSlices: [...allowed], signatureDigest }) };
+}
+const NOT_REGISTERED = "MM_COMPOSE_TARGET_NOT_REGISTERED" as OverlayCode;
+const AUTH_FAIL = "MM_AUTH_MANDATE_MISSING_OR_INVALID" as OverlayCode;
+type ThrownSites = {
+  sites: readonly { code: OverlayCode | "MM_SYNTAX_NON_PLAIN_OBJECT"; path: string; expected: string }[];
+};
