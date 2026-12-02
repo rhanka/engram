@@ -1,3 +1,4 @@
+import type { IdempotencyKey, Instant } from "../../engram-memory/dist/contracts/index.js";
 import type { OntologyTemplateEnvelopeRef, Sha256Digest } from "../metamodel-contracts.js";
 
 /** Service principal authoring every dreamed proposal (`S3 §3.2`, `D1`). */
@@ -33,8 +34,8 @@ export interface TrackTemplateEvolutionRequestV1 {
   readonly tenant_id: string;
   readonly workspace_id: string;
   readonly proposal_author_subject: typeof DREAMING_SERVICE_NHI_ID;
-  readonly idempotency_key: string;
-  readonly pass_idempotency_key: string;
+  readonly idempotency_key: IdempotencyKey;
+  readonly pass_idempotency_key: IdempotencyKey;
   readonly calibration_receipt_digest: Sha256Digest;
   readonly sole_accepting_authority: typeof TRACK_SOLE_ACCEPTING_AUTHORITY;
   readonly prerequisite_metamodel_proposal_id?: string;
@@ -42,7 +43,7 @@ export interface TrackTemplateEvolutionRequestV1 {
   readonly proposed_change_kind: TemplateEvolutionChangeKindV1;
   readonly proposed_delta_summary: string;
   readonly cited_evidence_digests: readonly Sha256Digest[];
-  readonly requested_at: string;
+  readonly requested_at: Instant;
   readonly status: "requested";
   readonly request_digest: Sha256Digest;
 }
