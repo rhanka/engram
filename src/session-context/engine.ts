@@ -477,11 +477,16 @@ export function createSessionContextEngineV1(options: {
     }
     readOnlySeen.set(slot, value);
   };
+  type FilteredReadOnly = {
+    readonly items: readonly SessionContextItemRefV1[];
+    readonly payloads: Partial<Record<SessionReadOnlySliceV1, string>>;
+    readonly byteLength: number;
+  };
   const filterReadOnlyOutput = (
     items: readonly SessionContextItemRefV1[],
     payloads: Partial<Record<string, string>>,
     allowed: ReadonlySet<string>,
-  ): { readonly items: readonly SessionContextItemRefV1[]; readonly payloads: Partial<Record<SessionReadOnlySliceV1, string>>; readonly byteLength: number } => {
+  ): FilteredReadOnly => {
     const kept = items.filter(
       (item) => item.slice !== "memory" && allowed.has(item.slice) && (item.authoredBy ?? "code") === "code",
     );
@@ -1433,7 +1438,12 @@ export function createSessionContextEngineV1(options: {
             },
           };
         }
-        const held = requestRaw.held as { readonly queryId: string; readonly queryVersion: number; readonly cursor: string };
+        type HeldRef = {
+          readonly queryId: string;
+          readonly queryVersion: number;
+          readonly cursor: string;
+        };
+        const held = requestRaw.held as HeldRef;
         const matchesPrior =
           prior !== undefined &&
           held.queryId === prior.watermark.queryId &&

@@ -254,7 +254,11 @@ describe("tests/session-context-readonly.test.ts", () => {
           cursor: String(commits.length + 1),
           async readReplay(kind, key) {
             return commits.find(
-              (c) => c.kind === kind && c.idempotencyKey === key && c.scope.tenantId === scopeArg.tenantId && c.scope.workspaceId === scopeArg.workspaceId,
+              (c) =>
+                c.kind === kind &&
+                c.idempotencyKey === key &&
+                c.scope.tenantId === scopeArg.tenantId &&
+                c.scope.workspaceId === scopeArg.workspaceId,
             );
           },
           async readEvent() {
@@ -325,7 +329,11 @@ describe("tests/session-context-readonly.test.ts", () => {
           cursor: String(commits.length + 1),
           async readReplay(kind, key) {
             return commits.find(
-              (c) => c.kind === kind && c.idempotencyKey === key && c.scope.tenantId === scopeArg.tenantId && c.scope.workspaceId === scopeArg.workspaceId,
+              (c) =>
+                c.kind === kind &&
+                c.idempotencyKey === key &&
+                c.scope.tenantId === scopeArg.tenantId &&
+                c.scope.workspaceId === scopeArg.workspaceId,
             );
           },
           async readEvent() {
@@ -383,7 +391,11 @@ describe("tests/session-context-readonly.test.ts", () => {
           cursor: String(commits.length + 1),
           async readReplay(kind, key) {
             return commits.find(
-              (c) => c.kind === kind && c.idempotencyKey === key && c.scope.tenantId === scopeArg.tenantId && c.scope.workspaceId === scopeArg.workspaceId,
+              (c) =>
+                c.kind === kind &&
+                c.idempotencyKey === key &&
+                c.scope.tenantId === scopeArg.tenantId &&
+                c.scope.workspaceId === scopeArg.workspaceId,
             );
           },
           async readEvent() {
@@ -404,7 +416,12 @@ describe("tests/session-context-readonly.test.ts", () => {
       now: () => NOW,
       rulesProvider: () => [
         { ref: "rule:ship-small-diffs", text: RULE_TEXT, slice: "rules" as const },
-        { ref: "rule:session-secret", text: "session secret", slice: "rules" as const, authoredBy: "main_model" as const },
+        {
+          ref: "rule:session-secret",
+          text: "session secret",
+          slice: "rules" as const,
+          authoredBy: "main_model" as const,
+        },
       ],
     });
     const mixedFront = createEngramSessionIngestFront({
@@ -435,7 +452,11 @@ describe("tests/session-context-readonly.test.ts", () => {
           cursor: String(commits.length + 1),
           async readReplay(kind, key) {
             return commits.find(
-              (c) => c.kind === kind && c.idempotencyKey === key && c.scope.tenantId === scopeArg.tenantId && c.scope.workspaceId === scopeArg.workspaceId,
+              (c) =>
+                c.kind === kind &&
+                c.idempotencyKey === key &&
+                c.scope.tenantId === scopeArg.tenantId &&
+                c.scope.workspaceId === scopeArg.workspaceId,
             );
           },
           async readEvent() {
