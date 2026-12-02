@@ -56,6 +56,7 @@ import {
   type SessionContextSliceV1,
   type SessionContextViewEntryV1,
 } from "./view.js";
+import { selectDreamingRecallForDeliveryV1 } from "../dreaming/index.js";
 
 export { SESSION_SHADOW_MODES, type SessionShadowModeV1 };
 
@@ -409,6 +410,11 @@ export interface SessionContextEngineV1 {
   recordAuthoredViewItem(
     input: SessionContextRecordAuthoredItemInputV1,
   ): Promise<Result<SessionContextRecordAuthoredItemResultV1>>;
+  noteDreamingRecall(
+    input: unknown,
+  ): Promise<Result<{ readonly cursor: string;
+    readonly recalls: readonly { readonly ref: string;
+    readonly digest: Sha256Digest }[] }>>;
   applyContextAmendments(
     input: SessionContextApplyAmendmentsInputV1,
   ): Promise<Result<SessionContextApplyAmendmentsResultV1>>;
@@ -992,6 +998,62 @@ export function createSessionContextEngineV1(options: {
             "Session storage could not record authored view item.",
             true,
           );
+        }
+      });
+    },
+    async noteDreamingRecall(rawInput) {
+      let key;
+      let recallInput;
+      try {
+        const obj = decodeStrictObject(snapshot(rawInput), "noteDreamingRecall",
+          ["key", "memory_identity", "pass_idempotency_key", "stored_requests",
+            "candidate_records", "shadow_gate_state", "session_files"],
+          ["key", "memory_identity", "pass_idempotency_key", "stored_requests",
+            "candidate_records", "shadow_gate_state", "session_files"]);
+        key = decodeEngineKey(obj.key);
+        recallInput = { session_id: key.sessionId,
+          memory_identity: obj.memory_identity,
+          pass_idempotency_key: obj.pass_idempotency_key,
+          stored_requests: obj.stored_requests,
+          candidate_records: obj.candidate_records,
+          shadow_gate_state: obj.shadow_gate_state,
+          session_files: obj.session_files };
+      } catch {
+        return shadowRefusal("INVALID_SCHEMA", "Invalid dreaming recall.");
+      }
+      const keyString = keyOf(key);
+      return enqueue(keyString, async () => {
+        try {
+          const selected = selectDreamingRecallForDeliveryV1(recallInput, { now });
+          if (selected.ok === false) {
+            return shadowRefusal("INVALID_SCHEMA", "Invalid dreaming recall.");
+          }
+          if (selected.value.recalls.length === 0) {
+            return deepFreeze({ ok: true, value: { cursor, recalls: [] } });
+          }
+          const head = await ensureQuery(key, false);
+          const list = extraItems.get(keyString) ?? [];
+          const added: { readonly ref: string; readonly digest: Sha256Digest }[] = [];
+          for (const r of selected.value.recalls) {
+            if (list.some((item) => item.entry.ref === r.record_id &&
+              item.entry.replacedAtCursor === undefined)) continue;
+            const digest = r.source_digest_sha256 as Sha256Digest;
+            const committed = await recordNeutral(key,
+              "sjdream:"+head.queryId+":"+r.record_id+":"+list.length,
+              key.sessionId, { kind: "session_context_item", tier: 5, textDigest: digest });
+            const viewEntry: SessionContextViewEntryV1 = { ref: r.record_id, text: r.record_text,
+              digest, slice: "memory" as const, disclosure: "reference" as const,
+              authoredBy: "dreaming" as const,
+              sourceEventRecordIds: [...r.source_event_ids], cursor: committed as Cursor };
+            list.push({ tier: 5 as const, source: key.sessionId, entry: viewEntry });
+            added.push({ ref: r.record_id, digest });
+          }
+          extraItems.set(keyString, list);
+          bindSession(key, keyString);
+          return deepFreeze({ ok: true, value: { cursor, recalls: added } });
+        } catch {
+          return shadowRefusal("STORE_UNAVAILABLE",
+            "Session storage could not record dreaming recall.", true);
         }
       });
     },
