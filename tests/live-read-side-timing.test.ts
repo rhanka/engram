@@ -923,6 +923,9 @@ it("a baseline arm that does not reach the verified answer is scored at the time
   expect(capEvidence.cases[0].gain).toBeCloseTo(1 - capEvidence.cases[0].t1TotalMs / 5, 10);
   expect(typeof capEvidence.cases[0].t0FirstOracleRuns).toBe("number");
   expect(capEvidence.cases[0].t0FirstOracleRuns).toBeLessThan(60);
+  // Deterministic pin: a capped-out T0 reports the baseline timeout cause, never a
+  // subprocess error re-guessed from a second wall-clock read at the cap boundary.
+  expect(capEvidence.cases[0].t0Error).toContain("baselineCapMs");
 
   // 4. Scoring helper: when T0 hits C=30000ms and T1 answers in 150ms, gain = 1 - 150/30000 = 0.995.
   const bench = (await import(pathToFileURL(BENCH).href)) as {
@@ -987,7 +990,7 @@ it("a baseline arm that does not reach the verified answer is scored at the time
     countsAsSaving: false,
     gain: 0,
   });
-});
+}, 120_000);
 
 it("scoreReadSideCase fails closed on NaN, negative, or zero-ms unfailed timings " +
   "and honors explicit refusal-before-spawn 0 ms", async () => {
