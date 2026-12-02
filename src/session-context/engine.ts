@@ -1344,7 +1344,6 @@ export function createSessionContextEngineV1(options: {
         // trackScope, and the output filter drops every memory or non-allowed item and
         // payload key. This matches the row-30 precedent where rules reach both readers
         // verbatim (t3g(d)), so no deny-list or PII screening applies to these slices.
-        const keyString = keyOf(key);
         const base = buildInitialQuery(key);
         let query = base;
         const loopRaw = (requestRaw as Record<string, unknown>).loop as
@@ -1411,7 +1410,7 @@ export function createSessionContextEngineV1(options: {
           readySlicePayloads: filteredEvaluated.payloads,
           byteLength: filteredEvaluated.byteLength,
         };
-        const slot = JSON.stringify([keyString, key.sessionId]);
+        const slot = JSON.stringify([key.tenantId, key.workspaceId, key.derivedWorktreeId, key.sessionId]);
         const prior = readOnlySeen.get(slot);
         const watermark: SessionContextWatermarkV1 = {
           queryId: query.queryId,

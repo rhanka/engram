@@ -426,4 +426,124 @@ describe("tests/session-context-readonly.test.ts", () => {
     expect(items.every((item) => item.authoredBy === "code" && item.slice !== "memory")).toBe(true);
     expect(items.every((item) => item.disclosure === "text")).toBe(true);
   });
+  it("t8 B2: a throwing provider fails closed to the refusal alone", async () => {
+    const commits: SessionFrontCommitV1[] = [];
+    const store: SessionFrontStoreV1 = {
+      async transact(scopeArg, apply) {
+        const writes: SessionFrontCommitV1[] = [];
+        const outcome = await apply({
+          cursor: String(commits.length + 1),
+          async readReplay(kind, key) {
+            return commits.find(
+              (c) => c.kind === kind && c.idempotencyKey === key && c.scope.tenantId === scopeArg.tenantId && c.scope.workspaceId === scopeArg.workspaceId,
+            );
+          },
+          async readEvent() {
+            return undefined;
+          },
+          async write(commit) {
+            writes.push(structuredClone(commit));
+          },
+        });
+        if (outcome.ok) commits.push(...writes);
+        return outcome;
+      },
+    };
+    const throwingEngine = createSessionContextEngineV1({
+      store,
+      actorRef: ACTOR_A,
+      cloneId: CLONE_ID,
+      now: () => NOW,
+      rulesProvider: () => {
+        throw new Error("provider boom");
+      },
+    });
+    const throwingFront = createEngramSessionIngestFront({
+      store,
+      clock: { now: () => Date.parse(NOW) },
+      authorize: async () => ({ ok: true, value: { hasMemoryIdentity: false } }),
+      getReadySlices: () => ({ readySlices: [] }),
+      screenCandidate: () => ({ ok: true, value: "allow" }),
+      journalPolicy: { journalEnabled: true },
+      contextEngine: throwingEngine,
+    });
+    const throwingJournal = createEngramSessionJournalPort({ ingest: throwingFront, contextEngine: throwingEngine });
+    let outcome: Awaited<ReturnType<typeof throwingJournal.noteSessionEvent>> | undefined;
+    let threw = false;
+    try {
+      outcome = await throwingJournal.noteSessionEvent(makeEnvelope("sj2b-t8-throw", { reset: "restart" }), {
+        readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+      });
+    } catch {
+      threw = true;
+    }
+    expect(threw).toBe(false);
+    expect(outcome?.recorded).toEqual(IDENTITY_REFUSAL);
+    expect(outcome?.readOnlyDelivery).toBeUndefined();
+    expect(Object.keys(outcome ?? {})).toEqual(["recorded"]);
+  });
+  it("t9 B2: a missing compute method and hostile held never throw past the entry", async () => {
+    const h = createHarness();
+    const full = await h.journal.noteSessionEvent(makeEnvelope("sj2b-t9-reset", { reset: "restart" }), {
+      readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+    });
+    expect(full.recorded).toEqual(IDENTITY_REFUSAL);
+    const engine = h.contextEngine as unknown as Record<string, unknown>;
+    const saved = engine.computeReadOnlyDelivery;
+    try {
+      engine.computeReadOnlyDelivery = undefined;
+      let outcome: Awaited<ReturnType<typeof h.journal.noteSessionEvent>> | undefined;
+      let threw = false;
+      try {
+        outcome = await h.journal.noteSessionEvent(makeEnvelope("sj2b-t9-missing", { reset: "restart" }), {
+          readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] },
+        });
+      } catch {
+        threw = true;
+      }
+      expect(threw).toBe(false);
+      expect(outcome?.recorded).toEqual(IDENTITY_REFUSAL);
+      expect(outcome?.readOnlyDelivery).toBeUndefined();
+    } finally {
+      engine.computeReadOnlyDelivery = saved;
+    }
+    const hostileKey = {
+      tenantId: TENANT_ID,
+      workspaceId: WORKSPACE_ID,
+      derivedWorktreeId: WORKTREE_ID,
+      sessionId: SESSION_A,
+    };
+    const getterInput: unknown = {};
+    Object.defineProperty(getterInput, "key", {
+      enumerable: true,
+      get() {
+        throw new Error("getter boom");
+      },
+    });
+    Object.defineProperty(getterInput, "allowedSlices", { enumerable: true, value: [...SLICES] });
+    Object.defineProperty(getterInput, "request", { enumerable: true, value: { reset: "restart" } });
+    let threwGetter = false;
+    let getterResult: unknown;
+    try {
+      getterResult = h.contextEngine.computeReadOnlyDelivery(getterInput as never);
+    } catch {
+      threwGetter = true;
+    }
+    expect(threwGetter).toBe(false);
+    expect((getterResult as { readonly ok?: unknown }).ok).toBe(false);
+    let threwNull = false;
+    let nullResult: unknown;
+    try {
+      nullResult = h.contextEngine.computeReadOnlyDelivery({
+        key: hostileKey,
+        allowedSlices: [...SLICES],
+        request: { held: null } as never,
+      });
+    } catch {
+      threwNull = true;
+    }
+    expect(threwNull).toBe(false);
+    expect((nullResult as { readonly ok?: unknown }).ok).toBe(false);
+    expect(h.commits.length).toBe(0);
+  });
 });
