@@ -715,4 +715,55 @@ describe("tests/session-context-readonly.test.ts", () => {
     expect(Object.keys(plain)).toEqual(["recorded"]);
     expect(h.commits.length).toBe(0);
   });
+  it("t14 M-R2-2: a malformed compute result yields the refusal alone", async () => {
+    const variants: ReadonlyArray<readonly [string, unknown]> = [
+      ["number-value", { ok: true, value: 42 }],
+      ["array-value", { ok: true, value: [] }],
+      ["bare-shape", { queryId: QUERY_ID, items: [] }],
+      [
+        "full-garbage",
+        {
+          ok: true,
+          value: {
+            queryId: QUERY_ID,
+            queryDigest: "not-a-digest",
+            mode: "bogus",
+            watermark: {},
+            items: [
+              {
+                ref: "rule:ship-small-diffs",
+                digest: RULE_DIGEST,
+                slice: "rules",
+                change: "added",
+                disclosure: "text",
+                authoredBy: "code",
+                sourceEventRecordIds: [],
+              },
+            ],
+            readySlicePayloads: { rules: RULES_PAYLOAD, memory: "leak" },
+            byteLength: 0,
+          },
+        },
+      ],
+    ];
+    for (const [label, malformed] of variants) {
+      const h = createHarness();
+      const double = {
+        ...h.contextEngine,
+        computeReadOnlyDelivery: () => malformed as never,
+      } as typeof h.contextEngine;
+      const journal = createEngramSessionJournalPort({
+        ingest: h.front,
+        contextEngine: double,
+      });
+      const outcome = await journal.noteSessionEvent(
+        makeEnvelope(`sj2b-t14-${label}`, { reset: "restart" }),
+        { readOnlyPolicy: { policyDigest: POLICY_DIGEST, allowedSlices: [...SLICES] } },
+      );
+      expect(outcome.recorded, label).toEqual(IDENTITY_REFUSAL);
+      expect(outcome.readOnlyDelivery, label).toBeUndefined();
+      expect(Object.keys(outcome), label).toEqual(["recorded"]);
+      expect(h.commits.length, label).toBe(0);
+    }
+  });
 });

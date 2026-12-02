@@ -912,7 +912,50 @@ function readOnlyDeliveryOrRefusal(
     } catch {
       return { recorded };
     }
-    let computed: {
+    let rawValue: unknown;
+    if (
+      computedResult !== null &&
+      typeof computedResult === "object" &&
+      !Array.isArray(computedResult) &&
+      (computedResult as { readonly ok?: unknown }).ok === true &&
+      (computedResult as { readonly value?: unknown }).value !== undefined
+    ) {
+      rawValue = (computedResult as { readonly value: unknown }).value;
+    } else {
+      return { recorded };
+    }
+    const isPlainRecord = (value: unknown): value is Record<string, unknown> => {
+      if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+      const proto = Object.getPrototypeOf(value);
+      if (proto !== Object.prototype && proto !== null) return false;
+      return Object.getOwnPropertySymbols(value).length === 0;
+    };
+    if (!isPlainRecord(rawValue)) return { recorded };
+    if (typeof rawValue.queryId !== "string" || rawValue.queryId.length === 0) {
+      return { recorded };
+    }
+    if (typeof rawValue.queryDigest !== "string" || !/^sha256:[0-9a-f]{64}$/.test(rawValue.queryDigest)) {
+      return { recorded };
+    }
+    if (rawValue.mode !== "diff" && rawValue.mode !== "full") return { recorded };
+    if (!isPlainRecord(rawValue.watermark)) return { recorded };
+    const rawWatermark = rawValue.watermark as Record<string, unknown>;
+    if (typeof rawWatermark.queryId !== "string" || rawWatermark.queryId.length === 0) {
+      return { recorded };
+    }
+    if (
+      typeof rawWatermark.queryVersion !== "number" ||
+      !Number.isSafeInteger(rawWatermark.queryVersion) ||
+      rawWatermark.queryVersion < 1
+    ) {
+      return { recorded };
+    }
+    if (typeof rawWatermark.cursor !== "string" || rawWatermark.cursor.length === 0) {
+      return { recorded };
+    }
+    if (!Array.isArray(rawValue.items)) return { recorded };
+    if (!isPlainRecord(rawValue.readySlicePayloads)) return { recorded };
+    const computed: {
       readonly queryId: string;
       readonly queryDigest: Sha256Digest;
       readonly mode: "diff" | "full";
@@ -920,24 +963,19 @@ function readOnlyDeliveryOrRefusal(
       readonly items: readonly SessionContextItemRefV1[];
       readonly readySlicePayloads: Partial<Record<string, string>>;
       readonly byteLength: number;
+    } = {
+      queryId: rawValue.queryId as string,
+      queryDigest: rawValue.queryDigest as Sha256Digest,
+      mode: rawValue.mode as "diff" | "full",
+      watermark: {
+        queryId: rawWatermark.queryId as string,
+        queryVersion: rawWatermark.queryVersion as number,
+        cursor: rawWatermark.cursor as string,
+      },
+      items: rawValue.items as readonly SessionContextItemRefV1[],
+      readySlicePayloads: rawValue.readySlicePayloads as Partial<Record<string, string>>,
+      byteLength: typeof rawValue.byteLength === "number" ? rawValue.byteLength : 0,
     };
-    if (
-      computedResult !== null &&
-      typeof computedResult === "object" &&
-      (computedResult as { readonly ok?: unknown }).ok === true &&
-      (computedResult as { readonly value?: unknown }).value !== undefined
-    ) {
-      computed = (computedResult as { readonly value: unknown }).value as typeof computed;
-    } else if (
-      computedResult !== null &&
-      typeof computedResult === "object" &&
-      Object.hasOwn(computedResult, "queryId") &&
-      Object.hasOwn(computedResult, "items")
-    ) {
-      computed = computedResult as typeof computed;
-    } else {
-      return { recorded };
-    }
     const allowed = new Set<string>(policy.allowedSlices as readonly string[]);
     const items = (Array.isArray(computed.items) ? computed.items : []).filter(
       (item) =>
