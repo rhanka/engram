@@ -60,39 +60,97 @@ const NOW = '2026-12-01T08:00:00.000Z';
 const DEADLINE = '2026-12-01T08:00:16.000Z';
 const DIGEST = `sha256:${'a'.repeat(64)}`;
 
+const RANK_RECEIPT = {
+  request_digest: DIGEST,
+  authorization_receipt_digest: DIGEST,
+  profile: 'offline_lexical_v1',
+  profile_version: 'profile:sj5c',
+  profile_config_digest: DIGEST,
+  valid_as_of: 1,
+  system_as_of: '0',
+  snapshot_id: 'snapshot:sj5c',
+  snapshot_digest: DIGEST,
+  candidate_count: 0,
+  candidate_ids_digest: DIGEST,
+  scoring_formula_ref: 'scoring:sj5c',
+  ordered_ids_digest: DIGEST,
+  revalidation_receipt_digest: DIGEST,
+  projection_receipt_digests: [],
+  issued_at: NOW,
+  receipt_digest: DIGEST,
+};
+
 function testOptions(
   profileBindings: unknown,
   captured: { authorizeCtx?: unknown },
   extraOptions: Record<string, unknown> = {},
 ) {
   const clock = { now: () => NOW };
-  const recall = async () => ({ ok: true as const, value: { records: [], rank_receipt: {} } });
-  const noCap = async () => ({ ok: false as const, error: { code: 'CAPABILITY_UNAVAILABLE' } });
+  const recallPacket = { records: [], rank_receipt: RANK_RECEIPT };
   return {
-    readFacets: { scope_ref: 'scope:sj5c', store_id: 'store:sj5c',
-      recallPort: { version: 3, recall }, readPort: { version: 1, readCurrent: noCap } },
-    writeFacets: { scope_ref: 'scope:sj5c', store_id: 'store:sj5c',
-      engine: { version: 2, capture: noCap, requestAdmission: noCap, transition: noCap } },
-    readHost: { clock, authenticate: async () => true,
-      authorize: async (ctx: unknown) => { captured.authorizeCtx = ctx; return true; },
+    readFacets: {
+      scope_ref: 'scope:sj5c',
+      store_id: 'store:sj5c',
+      recallPort: { version: 3, recall: async () => ({ ok: true as const, value: recallPacket }) },
+      readPort: {
+        version: 1,
+        readCurrent: async () => ({ ok: false as const, error: { code: 'CAPABILITY_UNAVAILABLE' } }),
+      },
+    },
+    writeFacets: {
+      scope_ref: 'scope:sj5c',
+      store_id: 'store:sj5c',
+      engine: {
+        version: 2,
+        capture: async () => ({ ok: false as const, error: { code: 'CAPABILITY_UNAVAILABLE' } }),
+        requestAdmission: async () => ({ ok: false as const, error: { code: 'CAPABILITY_UNAVAILABLE' } }),
+        transition: async () => ({ ok: false as const, error: { code: 'CAPABILITY_UNAVAILABLE' } }),
+      },
+    },
+    readHost: {
+      clock,
+      authenticate: async () => true,
+      authorize: async (ctx: unknown) => {
+        captured.authorizeCtx = ctx;
+        return true;
+      },
       authorizeContinuation: async () => true,
-      pages: createMemoryReadPageStoreV1({ clock, ttl_ms: 60_000, max_entries: 10 }) },
-    writeHost: { clock, authenticate: async () => true, authorize: async () => true,
-      reservation: { reserveOrLoad: noCap, attachConfirmation: noCap, claimFencedExecution: noCap,
-        reconcileCanonicalOutcome: noCap, recordCompletion: noCap },
+      pages: createMemoryReadPageStoreV1({ clock, ttl_ms: 60_000, max_entries: 10 }),
+    },
+    writeHost: {
+      clock,
+      authenticate: async () => true,
+      authorize: async () => true,
+      reservation: {
+        reserveOrLoad: async () => ({ ok: false as const, error: { code: 'CAPABILITY_UNAVAILABLE' } }),
+        attachConfirmation: async () => ({ ok: false as const, error: { code: 'CAPABILITY_UNAVAILABLE' } }),
+        claimFencedExecution: async () => ({ ok: false as const, error: { code: 'CAPABILITY_UNAVAILABLE' } }),
+        reconcileCanonicalOutcome: async () => ({ ok: false as const, error: { code: 'CAPABILITY_UNAVAILABLE' } }),
+        recordCompletion: async () => ({ ok: false as const, error: { code: 'CAPABILITY_UNAVAILABLE' } }),
+      },
       audit: { append: async () => {} },
-      policy: { capturePolicyVersion: async () => 'policy:sj5c', admissionPolicyVersion: async () => 'policy:sj5c',
-        provenanceDigest: async () => DIGEST, nextSourceOrder: async () => 0,
+      policy: {
+        capturePolicyVersion: async () => 'policy:sj5c',
+        admissionPolicyVersion: async () => 'policy:sj5c',
+        provenanceDigest: async () => DIGEST,
+        nextSourceOrder: async () => 0,
         retention: { max_retention_days: 30, allow_retain_derivative_rule: false },
-        reconciliation: { consented_family_refs: [] }, anchorKindRef: 'kind:sj5c' },
-      confirm: noCap, keyCustody: { confirmDestroyed: async () => true }, coverage: { verify: async () => true } },
+        reconciliation: { consented_family_refs: [] },
+        anchorKindRef: 'kind:sj5c',
+      },
+      confirm: async () => ({ ok: false as const, error: { code: 'CAPABILITY_UNAVAILABLE' } }),
+      keyCustody: { confirmDestroyed: async () => true },
+      coverage: { verify: async () => true },
+    },
     policyId: 'policy:sj5c',
     hostBindings: { ...validBindings, profileBindings },
     plan: createManifestMemoryDispatchPlanV1(),
     sourceId: 'mcp:engram-memory',
     generation: '1',
-    accessBoundary: { authenticate: async () => ({ hasMemoryIdentity: true, workspaceScopeRef: 'scope:sj5c' }),
-      checkTrackWrite: async () => 'clear' as const },
+    accessBoundary: {
+      authenticate: async () => ({ hasMemoryIdentity: true, workspaceScopeRef: 'scope:sj5c' }),
+      checkTrackWrite: async () => 'clear' as const,
+    },
     ...extraOptions,
   } as unknown as McpMemoryProviderOptions;
 }
