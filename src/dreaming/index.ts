@@ -10,6 +10,11 @@ import {
   FORGOTTEN_DELIVERY_WINDOW_V1,
   DREAMING_SERVICE_NHI_ID_V1,
 } from "../../engram-memory/dist/dreaming-promotion.js";
+import { readPlainOnce } from "../../engram-memory/dist/dreaming-contracts.js";
+import {
+  SHADOW_GATE_STATES_V1,
+  type ShadowGateStateV1,
+} from "../../engram-memory/dist/dreaming-shadow.js";
 import {
   PROMOTION_CANDIDATE_KINDS_V1,
   type PromotionCandidateKindV1,
@@ -30,12 +35,15 @@ export {
 };
 
 export const DREAMING_RECALL_ELIGIBLE_GATE_STATE_V1 =
-  "threshold_met_eligible" as const;
-const DREAMING_RECALL_GATE_STATES_V1: ReadonlySet<string> = new Set([
-  "shadow_below_threshold",
-  "threshold_met_eligible",
-  "shadow_circuit_broken",
-]);
+  "threshold_met_eligible" as const satisfies ShadowGateStateV1;
+// Row 68 vocabulary reuse (PD-08): the gate literals come from
+// engram-memory/dreaming-shadow.ts SHADOW_GATE_STATES_V1, not a local copy.
+// The hand-off trusts a bare caller string at this in-process composition
+// layer; the evaluated digest-bound check isShadowEmissionAllowedV1
+// (tenant/workspace/lineage/domain/drafter binding) stays in row 68.
+const DREAMING_RECALL_GATE_STATES_V1: ReadonlySet<string> = new Set(
+  SHADOW_GATE_STATES_V1,
+);
 
 declare const DREAMING_RECALL_BRAND: unique symbol;
 export type AdmittedDreamingRecallV1 = {
@@ -82,9 +90,27 @@ const CONTROL_RECALL_RE = /[\u0000-\u001F\u007F]/;
 
 function readFileList(value: unknown, path: string): readonly string[] {
   if (!Array.isArray(value)) throw new Error(`${path} must be a file list`);
+  // Descriptor-based dense-array read (MAJOR-2): never invoke getters, refuse
+  // extra own array properties, symbols, holes and non-data descriptors, so
+  // hostile nested shapes never execute. L0 enforces the same discipline plus
+  // the total-size cap; the entry snapshot below already applied it once.
+  if (Reflect.getPrototypeOf(value) !== Array.prototype) {
+    throw new Error(`${path} must be a plain array`);
+  }
+  const keys = Reflect.ownKeys(value);
+  const count = keys.length - 1;
+  const lenDesc = Reflect.getOwnPropertyDescriptor(value, "length");
+  if (!lenDesc || lenDesc.value !== count || keys[count] !== "length") {
+    throw new Error(`${path} must be a dense array`);
+  }
   const out: string[] = [];
-  for (let i = 0; i < value.length; i += 1) {
-    const item = (value as readonly unknown[])[i];
+  for (let i = 0; i < count; i += 1) {
+    if (keys[i] !== String(i)) throw new Error(`${path} must be a dense array`);
+    const desc = Reflect.getOwnPropertyDescriptor(value, String(i));
+    if (!desc || !("value" in desc) || desc.enumerable !== true) {
+      throw new Error(`${path}[${i}] must be an enumerable data element`);
+    }
+    const item = desc.value;
     if (!isRecallId(item)) throw new Error(`${path}[${i}] must be a file id`);
     out.push(item);
   }
@@ -243,7 +269,21 @@ export function selectDreamingRecallForDeliveryV1(input: unknown, clock: unknown
   }
 }
 function recallOnce(input: unknown, clock: unknown): DreamingRecallResultV1 {
-  const rec = snapshotRouteLevel(input);
+  // MAJOR-2: snapshot the full selector input through the L0 descriptor-based
+  // plain reader before any field use. readPlainOnce detaches every data
+  // descriptor once without invoking getters, refuses revoked proxies, symbol
+  // keys, non-dense arrays and extra own array properties, enforces the L0
+  // total-size discipline (1M cap, 64 depth) and well-formed Unicode, and
+  // normalizes every string to NFC (MAJOR-1). All reads below run on the
+  // frozen normalized snapshot, so hostile nested shapes never execute.
+  let normalized: unknown;
+  try {
+    normalized = readPlainOnce(input, "recall");
+  } catch {
+    return recallRefusal("DREAMING_INVALID_SCHEMA", "recall",
+      "recall must be readable as plain data");
+  }
+  const rec = snapshotRouteLevel(normalized);
   for (const key of Object.keys(rec)) {
     if (!RECALL_TOP_KEYS.has(key)) {
       return recallRefusal("DREAMING_INVALID_SCHEMA", `recall.${key}`,
@@ -304,6 +344,13 @@ function recallOnce(input: unknown, clock: unknown): DreamingRecallResultV1 {
       return recallRefusal("DREAMING_INVALID_SCHEMA", `${base}.record_text`,
         `${base}.record_text must be 1..65536 chars`);
     }
+    // MAJOR-2: refuse malformed Unicode like every sibling string path
+    // (snapshot already enforces it; this keeps the builder-owned field
+    // explicit so a lone unpaired surrogate never reaches view text).
+    if (UNPAIRED_RECALL_RE.test(text)) {
+      return recallRefusal("DREAMING_INVALID_SCHEMA", `${base}.record_text`,
+        `${base}.record_text must be well-formed Unicode`);
+    }
     let files: readonly string[];
     try {
       files = readFileList(cand.record_files, `${base}.record_files`);
@@ -330,6 +377,9 @@ function recallOnce(input: unknown, clock: unknown): DreamingRecallResultV1 {
       return recallRefusal("DREAMING_INVALID_SCHEMA", `${base}.record_id`,
         `${base}.record_id must be an event id`);
     }
+    // MAJOR-1: extras keyed by the NFC form (entry snapshot normalizes, L0
+    // marks are NFC), so the join below matches decomposed input and the
+    // duplicate check runs on the normalized form.
     if (extras.has(rid)) {
       return recallRefusal("DREAMING_INVALID_SCHEMA", `${base}.record_id`,
         `${base}.record_id is duplicated`, "duplicate_record_id");
@@ -351,10 +401,18 @@ function recallOnce(input: unknown, clock: unknown): DreamingRecallResultV1 {
       ? { ok: false as const, refusal: { code: r.code, path: r.path, message: r.message } }
       : { ok: false as const, refusal: { code: r.code, path: r.path, message: r.message, reason: r.reason } };
   }
+  // MINOR-2: SJ-13 treats every hand-off recall as a non-shadow emission gated
+  // here (S3:352 deterministic recall versus S3:353 quarantined lessons, SJ
+  // section 7 point 4; row 68 blocks every non-shadow emission when
+  // circuit-broken). Permanent facts and drafted lessons alike wait for
+  // threshold_met_eligible at this layer; no split predicate is built.
   if (l0.value.withheld === true || gateState !== DREAMING_RECALL_ELIGIBLE_GATE_STATE_V1) {
     return { ok: true, value: { withheld: l0.value.withheld,
       window_size: l0.value.window_size, recalls: Object.freeze([]) } };
   }
+  // MINOR-6: file reach is exact NFC string intersection. session_files is
+  // the already-expanded reach set supplied by the caller; the S3:547
+  // citation/entity hop expansion is owned by the caller, not recomputed here.
   const sessionSet = new Set(sessionFiles);
   const recalls: AdmittedDreamingRecallV1[] = [];
   for (const mark of l0.value.marks) {
