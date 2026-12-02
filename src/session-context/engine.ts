@@ -423,7 +423,7 @@ export interface SessionContextEngineV1 {
     atCursor: Cursor,
   ): void;
   requestContext(key: SessionContextEngineKeyV1, request: SessionContextRequestV1): Promise<Result<SessionContextDeliveryV1>>;
-  computeReadOnlyDelivery(input: SessionReadOnlyComputationV1): SessionReadOnlyComputedV1;
+  computeReadOnlyDelivery(input: SessionReadOnlyComputationV1): Result<SessionReadOnlyComputedV1>;
   recomputeDelivery(input: {
     readonly scope: SessionFrontScopeV1;
     readonly eventRecordId: string;
@@ -1232,6 +1232,7 @@ export function createSessionContextEngineV1(options: {
       });
     },
     computeReadOnlyDelivery(input) {
+      try {
       // D18 serves only code-authored repo slices (track/git/architecture/rules) with
       // disclosure text. No session-derived text crosses: provider entries are filtered
       // to code-authored non-memory slices, track items come from the admitted loop
@@ -1308,13 +1309,16 @@ export function createSessionContextEngineV1(options: {
         const refs = new Set(filteredView.items.map((item) => item.ref));
         rememberReadOnlySeen(slot, { watermark, refs });
         return {
-          queryId: query.queryId,
-          queryDigest: query.digest,
-          mode: "full",
-          watermark,
-          items: [...filteredView.items],
-          readySlicePayloads: { ...filteredView.readySlicePayloads },
-          byteLength: filteredView.byteLength,
+          ok: true as const,
+          value: {
+            queryId: query.queryId,
+            queryDigest: query.digest,
+            mode: "full" as const,
+            watermark,
+            items: [...filteredView.items],
+            readySlicePayloads: { ...filteredView.readySlicePayloads },
+            byteLength: filteredView.byteLength,
+          },
         };
       }
       const held = input.request.held;
@@ -1342,14 +1346,20 @@ export function createSessionContextEngineV1(options: {
       }
       rememberReadOnlySeen(slot, { watermark, refs: nextRefs });
       return {
-        queryId: query.queryId,
-        queryDigest: query.digest,
-        mode: "diff",
-        watermark,
-        items: [...filteredDiff.items],
-        readySlicePayloads: { ...filteredDiff.payloads },
-        byteLength: filteredDiff.byteLength,
+        ok: true as const,
+        value: {
+          queryId: query.queryId,
+          queryDigest: query.digest,
+          mode: "diff" as const,
+          watermark,
+          items: [...filteredDiff.items],
+          readySlicePayloads: { ...filteredDiff.payloads },
+          byteLength: filteredDiff.byteLength,
+        },
       };
+      } catch {
+        return fail("Session storage could not compute read-only delivery.", "STORE_UNAVAILABLE");
+      }
     },
     async recomputeDelivery(rawInput) {
       let scopeObj: SessionFrontScopeV1;
