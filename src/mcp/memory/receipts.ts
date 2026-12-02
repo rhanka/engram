@@ -6,6 +6,7 @@
  */
 import { createHash } from 'node:crypto';
 import { validatePublishedJsonSchemaDraft202012 } from './schemas.js';
+import type { MemoryHostBindingSetV1 } from './topology.js';
 
 const sha256 = { type: 'string', pattern: '^[0-9a-f]{64}$', minLength: 64, maxLength: 64 } as const;
 // Registry asset paths/receipt identifiers have no additional byte ceiling in M7.
@@ -68,6 +69,27 @@ export const MEMORY_HOST_PROFILE_BINDINGS_V1_SCHEMA = closed({
 });
 export function validateMemoryHostProfileBindingsV1(value: unknown): { ok: boolean } {
   return { ok: validatePublishedJsonSchemaDraft202012(MEMORY_HOST_PROFILE_BINDINGS_V1_SCHEMA, value).ok };
+}
+
+/**
+ * SJ-5c: the host binds the `v2` profile set. Same bounded parameter profile
+ * as `v1`; only the wire and tool-schema ids move to `v2`. The digests pin
+ * the exact bytes of `dist/registry/wire-profile-v2.json` and
+ * `dist/registry/tool-schema-profile-v2.json`.
+ */
+export interface MemoryHostProfileBindingsV2 {
+  wireProfileId: 'sentropic.engram.memory-wire/v2';
+  wireProfileSha256: string;
+  toolSchemaProfileId: 'sentropic.engram.memory-tools/2020-12-v2';
+  toolSchemaProfileSha256: string;
+  parameterProfileId: 'sentropic.parameters/2020-12-bounded-v1';
+  parameterSchemaVersion: '1.0.0';
+  parameterProfileSha256: string;
+}
+
+/** SJ-5c: the host binding set with the `v2` profile set bound. */
+export interface MemoryHostBindingSetV2 extends Omit<MemoryHostBindingSetV1, 'profileBindings'> {
+  readonly profileBindings: MemoryHostProfileBindingsV2;
 }
 
 /** Raw exact-byte SHA-256 is separate from the external RFC 8785 entry hash. */
