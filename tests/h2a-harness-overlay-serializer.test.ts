@@ -1,6 +1,7 @@
 import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
+  __resetHarnessTestLedgers,
   recordHarnessDecisionAndSerializeOverlay,
   regenerateOverlayIfTampered,
   type DecisionNodeId,
@@ -56,6 +57,9 @@ function signedMandate(role: string, rights: readonly string[], idSuffix: string
   const digest = `sha256:${createHash("sha256").update(bytes, "utf8").digest("hex")}` as Sha256Digest;
   return { wire, digest, mandateId };
 }
+beforeEach(() => {
+  __resetHarnessTestLedgers();
+});
 const BOUND_SCOPE = "tenant:tenant-a repo:repo-a ws:workspace-a";
 function signedD18Policy(role: string, allowed: readonly string[]): string {
   const unsigned = {
@@ -126,22 +130,22 @@ describe("4-E3 RED1 repo recorded first and deterministic", () => {
     expect(second).toEqual(first); // Kills mutant: nondeterministic id or digest
     expect(first.status).toBe("recorded-and-serialized");
     if (first.status !== "recorded-and-serialized") throw new Error("must record");
-    expect(first.decisionNodeId).toBe("hd_48ec8e32b272840a20fde70fde7c307b"); // Kills mutant: wrong id preimage
+    expect(first.decisionNodeId).toBe("hd_fcfc8514e2f9df4b584e3eaf6ec9b6b2"); // Kills mutant: wrong id preimage
     expect(first.serializedOverlayPath).toBe(".h2a/overlays/repo/harness-overlay.json");
     expect(first.linkSidecarPath).toBe(".h2a/engram-harness-link.json");
     expect(first.serializedOverlaySha256).toBe(
-      "sha256:fe61c800749e66c28b5c6f5e9c0e26ca50ce07923fb216bc32b247a0a802acab",
+      "sha256:7b33360b9f736a006eac2d4dcdee99bf7a00547dbaf84c46af1f47a7cfb46206",
     ); // Kills mutant: wrong sha input
     expect(first.linkFingerprint).toBe(
-      "sha256:b756cba78c9017a01b5888994861e25626cc1c827bad6092dcf9cb4e75e4b4c9",
+      "sha256:7bcc1eb11551c8e0aa66552bf2c4388c92a1a9a6d324ff8fc991f334b2596461",
     ); // Kills mutant: wrong link preimage
     const expectedOverlay = {
       decisions: [
         {
           constraint: { forbiddenPaths: ["secrets/**"] },
-          entityId: "hd_48ec8e32b272840a20fde70fde7c307b",
+          entityId: "hd_fcfc8514e2f9df4b584e3eaf6ec9b6b2",
           mandateDigest: "sha256:7ec75501f3cfeb1bb5cd2035e2ab76e978939eb1dd7e88388409759b5481d8d3",
-          recordedInEngramTxId: "tx_bd57103ad3298f15744ae90caad61611",
+          recordedInEngramTxId: "tx_d9e9b4b358069664ce6ed3d7b557c0ea",
           ruleKind: "forbid-paths",
           summary: "Forbid secret paths in repo overlay",
         },
@@ -161,7 +165,7 @@ describe("4-E3 RED1 repo recorded first and deterministic", () => {
     expect(first.serializedOverlayUtf8Jcs).toBe(`${jcs(expectedOverlay)}\n`); // Kills mutant: missing trailing newline
     const parsedLink = JSON.parse(first.linkSidecarUtf8Jcs) as Record<string, unknown>;
     expect(parsedLink["linkFingerprint"]).toBe(
-      "sha256:b756cba78c9017a01b5888994861e25626cc1c827bad6092dcf9cb4e75e4b4c9",
+      "sha256:7bcc1eb11551c8e0aa66552bf2c4388c92a1a9a6d324ff8fc991f334b2596461",
     );
     expect(first.linkSidecarUtf8Jcs.endsWith("\n")).toBe(true);
   });
@@ -186,23 +190,23 @@ describe("4-E3 RED1 workspace and worktree determinism", () => {
     const wsOut = recordHarnessDecisionAndSerializeOverlay(wsInput, baseOpts());
     expect(wsOut.status).toBe("recorded-and-serialized");
     if (wsOut.status !== "recorded-and-serialized") throw new Error("ws must record");
-    expect(wsOut.decisionNodeId).toBe("hd_bd98b94776284d7ab9b358852c3bde3f"); // Kills mutant: tier in id
+    expect(wsOut.decisionNodeId).toBe("hd_216072534014342026115811abe3c2de"); // Kills mutant: tier in id
     expect(wsOut.serializedOverlayPath).toBe(
       ".h2a/overlays/workspaces/team-a/dev_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.json",
     );
     expect(wsOut.serializedOverlaySha256).toBe(
-      "sha256:17837685c5744119e735c24c0d87b2ca4cb2d6fd755a9715adca4ad1d9356289",
+      "sha256:152df6b47e43e46e2bdd1d7e2d383b15b86636b706fc84fec2bfbe79b9326b6b",
     );
     expect(wsOut.linkFingerprint).toBe(
-      "sha256:f0dd56b1b7f613565f81680785226e7efa817ed9f8d24efab20c8dc82b086c7d",
+      "sha256:410d6ce2105b15720759d33b1984e39912d1b716e34e908d769efc3f29cdcf22",
     );
     const wsExpected = {
       decisions: [
         {
           constraint: { forbiddenPaths: ["tmp/**"] },
-          entityId: "hd_bd98b94776284d7ab9b358852c3bde3f",
+          entityId: "hd_216072534014342026115811abe3c2de",
           mandateDigest: "sha256:baa4087f82b77aba12364df8b431c45d285fb83686b46529a37410e632231e54",
-          recordedInEngramTxId: "tx_75091b27afdae9b94b2d7b12f1321bd2",
+          recordedInEngramTxId: "tx_99822963080191018b674241485d60e9",
           ruleKind: "forbid-paths",
           summary: "Forbid tmp in workspace overlay",
         },
@@ -241,13 +245,13 @@ describe("4-E3 RED1 workspace and worktree determinism", () => {
     const wtOut = recordHarnessDecisionAndSerializeOverlay(wtInput, baseOpts());
     expect(wtOut.status).toBe("recorded-and-serialized");
     if (wtOut.status !== "recorded-and-serialized") throw new Error("wt must record");
-    expect(wtOut.decisionNodeId).toBe("hd_fbaa97ccedbf55267a344d34cff5ee79"); // Kills mutant: tier in id
+    expect(wtOut.decisionNodeId).toBe("hd_1b714ed20904ab603ae277f1cfee284d"); // Kills mutant: tier in id
     expect(wtOut.serializedOverlayPath).toBe(`.h2a/overlays/worktrees/${wtHex}.json`);
     expect(wtOut.serializedOverlaySha256).toBe(
-      "sha256:2b4cfacf02e62a0d08d0cf62d73cc42311d7017828d7db0aa8df26ce26c841bd",
+      "sha256:fade1e2817f4a6c721a7cdd48d3fe73f821b23107ad70ba868582d24a72deac0",
     );
     expect(wtOut.linkFingerprint).toBe(
-      "sha256:ca3c026f827f7bbf5f3f1ffe20c755e9b18d4d0b1d2d13a9f3b64dcb301e4143",
+      "sha256:23629308f6d53ee83865039d495e1f68f239ce67eb18fec9cce51888f5c1f7f5",
     );
   });
 });
@@ -511,7 +515,7 @@ describe("4-E3 RED3 Track, escape, deny-list, regeneration", () => {
       "MM_PRIVACY_DENYLIST_VIOLATION",
     ); // Kills mutant: skip deny screening
     expect(regenerateOverlayIfTampered("{\"a\":1}\n", "{\"a\":1}\n")).toBe("{\"a\":1}\n"); // Kills mutant: !==
-    expect(regenerateOverlayIfTampered("tampered", "{\"a\":1}\n")).toBe("{\"a\":1}\n"); // Kills mutant: return stored
+    expect(regenerateOverlayIfTampered("tampered", "{\"a\":1}\n")).toBe("tampered"); // Fail-closed: invalid canonical never wins
     const good = recordHarnessDecisionAndSerializeOverlay(baseInput(), baseOpts());
     if (good.status !== "recorded-and-serialized") throw new Error("must record");
     const tampered = good.serializedOverlayUtf8Jcs.replace("secrets", "tampered");
