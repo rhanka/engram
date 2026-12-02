@@ -22,6 +22,7 @@ export function checkSplitPreflight<T>(plan: AdmittedCommittedPlan, grouping: Sp
   const refs = plan.inputs.map((i) => i.source_ref);
   const dropped = new Set(refs.filter((ref) => (grouping.tags?.[ref] ?? []).some((t) => grouping.exclusions.includes(t))));
   const kept = refs.filter((ref) => !dropped.has(ref));
+  if (kept.length === 0) throw new SplitRefusalError("corpus-split-all-excluded", "refused", [...refs], "every source is excluded");
   const keptSet = new Set(kept);
   const splitOf = new Map<string, string>();
   const cutoffMs = Date.parse(plan.cutoffUtc);
@@ -58,6 +59,9 @@ export function checkSplitPreflight<T>(plan: AdmittedCommittedPlan, grouping: Sp
     parent.set(x, r);
     return r;
   };
+  const byFamily = new Map<string, string[]>();
+  for (const m of members) byFamily.set(m.family, [...(byFamily.get(m.family) ?? []), m.source_ref]);
+  for (const group of byFamily.values()) for (let i = 1; i < group.length; i++) parent.set(find(group[0] as string), find(group[i] as string));
   for (const link of live) parent.set(find(link.a), find(link.b));
   const groups = new Map<string, string[]>();
   for (const r of kept) {
@@ -68,5 +72,6 @@ export function checkSplitPreflight<T>(plan: AdmittedCommittedPlan, grouping: Sp
   for (const c of components) {
     if (new Set(c.map((r) => splitOf.get(r))).size > 1) throw new SplitRefusalError("corpus-split-component-crosses-splits", "refused", c, "connected component crosses splits", c);
   }
+  for (const m of members) if (m.split !== plan.planSplit) throw new SplitRefusalError("corpus-split-plan-mismatch", "refused", [m.source_ref], `split ${m.split} does not match the admitted plan split ${plan.planSplit}`);
   return extractor({ members, components, sources: plan.sources.filter((s) => keptSet.has(s.source_ref)) });
 }

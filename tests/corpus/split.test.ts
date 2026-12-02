@@ -152,7 +152,7 @@ describe("P04 split preflight", () => {
     const admission = seen[0] as SplitAdmission;
     expect(admission.members.map((m) => m.source_ref)).toEqual([ENTRY, ROUTE]);
     expect(admission.members[0]).toEqual({ source_ref: ENTRY, family: "tiny-family", split: "train", committedAt: at, parents: [] });
-    expect(admission.components).toEqual([[ENTRY], [ROUTE]]);
+    expect(admission.components).toEqual([[ENTRY, ROUTE]]);
     expect(admission.sources.map((s) => s.source_ref)).toEqual([ENTRY, ROUTE]);
   });
 
@@ -259,13 +259,13 @@ describe("P04 split preflight", () => {
     expect(extractor).not.toHaveBeenCalled();
   });
 
-  it("an unretained duplicate across splits carries no retained edge and passes", () => {
+  it("an unretained duplicate carries no retained edge and passes", () => {
     const { plan, at } = admittedTiny();
     const { seen, extractor } = extractorOf();
     const out = checkSplitPreflight(
       plan,
       grouping([ENTRY, ROUTE], at, {
-        splits: { [ENTRY]: "train", [ROUTE]: "test" },
+        families: { [ENTRY]: "fam-a", [ROUTE]: "fam-b" },
         links: [{ kind: "exact-duplicate", a: ENTRY, b: ROUTE, retained: false }],
       }),
       extractor,
@@ -351,5 +351,76 @@ describe("P04 split preflight", () => {
     );
     expect(out).toBe("split-ok");
     expect((seen[0] as SplitAdmission).members.map((m) => m.source_ref)).toEqual([ENTRY]);
+  });
+
+  it("sources that share a family but sit in different splits are refused with the component named", () => {
+    const { plan, at } = admittedTiny();
+    const { extractor } = extractorOf();
+    const error = refusalOf(() => checkSplitPreflight(plan, grouping([ENTRY, ROUTE], at, { splits: { [ENTRY]: "train", [ROUTE]: "test" } }), extractor));
+    expect(error.code).toBe("corpus-split-component-crosses-splits");
+    expect(error.disposition).toBe("refused");
+    expect(error.sources).toEqual([ENTRY, ROUTE]);
+    expect(error.component).toEqual([ENTRY, ROUTE]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("a retained near-duplicate edge that crosses splits is refused with the component named", () => {
+    const { plan, at } = admittedTiny();
+    const { extractor } = extractorOf();
+    const error = refusalOf(() =>
+      checkSplitPreflight(
+        plan,
+        grouping([ENTRY, ROUTE], at, {
+          families: { [ENTRY]: "fam-a", [ROUTE]: "fam-b" },
+          splits: { [ENTRY]: "train", [ROUTE]: "test" },
+          links: [{ kind: "near-duplicate", a: ENTRY, b: ROUTE }],
+        }),
+        extractor,
+      ),
+    );
+    expect(error.code).toBe("corpus-split-component-crosses-splits");
+    expect(error.disposition).toBe("refused");
+    expect(error.sources).toEqual([ENTRY, ROUTE]);
+    expect(error.component).toEqual([ENTRY, ROUTE]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("a family edge inside one split gives a single component", () => {
+    const { plan, at } = admittedTiny();
+    const { seen, extractor } = extractorOf();
+    checkSplitPreflight(
+      plan,
+      grouping([ENTRY, ROUTE], at, {
+        families: { [ENTRY]: "fam-a", [ROUTE]: "fam-b" },
+        links: [{ kind: "family", a: ENTRY, b: ROUTE }],
+      }),
+      extractor,
+    );
+    expect((seen[0] as SplitAdmission).components).toEqual([[ENTRY, ROUTE]]);
+  });
+
+  it("a grouping that re-splits the admitted train plan to test is refused with the source named", () => {
+    const { plan, at } = admittedTiny();
+    expect(plan.planSplit).toBe("train");
+    expect(plan.familyId).toBe("tiny-family");
+    expect(plan.producerPins.extractor).toMatch(/^sha256:[0-9a-f]{64}$/);
+    const { extractor } = extractorOf();
+    const error = refusalOf(() => checkSplitPreflight(plan, grouping([ENTRY, ROUTE], at, { splits: { [ENTRY]: "test", [ROUTE]: "test" } }), extractor));
+    expect(error.code).toBe("corpus-split-plan-mismatch");
+    expect(error.disposition).toBe("refused");
+    expect(error.sources).toEqual([ENTRY]);
+    expect(extractor).not.toHaveBeenCalled();
+  });
+
+  it("an all-excluded plan is refused with the sources named", () => {
+    const { plan, at } = admittedTiny();
+    const { extractor } = extractorOf();
+    const error = refusalOf(() =>
+      checkSplitPreflight(plan, grouping([ENTRY, ROUTE], at, { tags: { [ENTRY]: ["boilerplate/v3"], [ROUTE]: ["boilerplate/v3"] }, exclusions: ["boilerplate/v3"] }), extractor),
+    );
+    expect(error.code).toBe("corpus-split-all-excluded");
+    expect(error.disposition).toBe("refused");
+    expect(error.sources).toEqual([ENTRY, ROUTE]);
+    expect(extractor).not.toHaveBeenCalled();
   });
 });
