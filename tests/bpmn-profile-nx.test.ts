@@ -170,7 +170,14 @@ describe("bpmn@2 NX-1..NX-4 XML normal-form helpers (L2c)", () => {
 
     const cyc: Record<string, unknown> = { $type: "bpmn:Definitions" };
     cyc["self"] = cyc;
-    expect(() => normalizeXmlTree(cyc)).toThrow("cyclic object in normalizeXmlTree");
+    let caught: unknown;
+    try {
+      normalizeXmlTree(cyc);
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    expect((caught as Error).message).toBe("cyclic object in normalizeXmlTree");
   });
 
   it("supports B-L DI root namespace extension without relaxing core NX-1/NX-4 guards", () => {
@@ -244,6 +251,57 @@ describe("bpmn@2 NX-1..NX-4 XML normal-form helpers (L2c)", () => {
       $type: "bpmn:Definitions",
       $attrs: { keep: "1" },
     });
+  });
+
+  it("kills L2c nx survivors: DAG, top-level array, xsi override, prototype keys (C-L2c-m2)", () => {
+    const shared = { $type: "bpmn:Task", id: "T_Shared" };
+    const dag = { $type: "bpmn:Definitions", id: "D_Dag", a: shared, b: shared, list: [shared] };
+    expect(normalizeXmlTree(dag)).toStrictEqual({
+      $type: "bpmn:Definitions",
+      id: "D_Dag",
+      a: { $type: "bpmn:Task", id: "T_Shared" },
+      b: { $type: "bpmn:Task", id: "T_Shared" },
+      list: [{ $type: "bpmn:Task", id: "T_Shared" }],
+    });
+
+    const topArray = [{
+      $type: "bpmn:Process", id: "P_Top", $attrs: { "xmlns:bpmn": BPMN_XML_NAMESPACE },
+    }];
+    expect(normalizeXmlTree(topArray)).toStrictEqual([{
+      $type: "bpmn:Process", id: "P_Top", $attrs: { "xmlns:bpmn": BPMN_XML_NAMESPACE },
+    }]);
+
+    const xsiOverride = {
+      $type: "bpmn:Definitions",
+      id: "Defs_1",
+      $attrs: { "xmlns:xsi": "urn:override-attempt", "data-origin": "x" },
+    };
+    expect(normalizeXmlTree(xsiOverride, {
+      extraRootXmlns: {
+        ...BPMN_DI_ROOT_XMLNS,
+        "xmlns:xsi": "urn:override-attempt",
+        "data-origin": "x",
+      },
+    })).toStrictEqual(xsiOverride);
+
+    const protoRoot = {
+      $type: "bpmn:Definitions",
+      id: "D_Proto",
+      $attrs: { "xmlns:bpmn": BPMN_XML_NAMESPACE, toString: Object.prototype.toString },
+    };
+    expect(normalizeXmlTree(protoRoot)).toStrictEqual({
+      $type: "bpmn:Definitions",
+      id: "D_Proto",
+      $attrs: { toString: Object.prototype.toString },
+    });
+
+    const inheritedExtra = Object.create({ "xmlns:inherited": "urn:inh" }) as Record<string, string>;
+    const inheritedRoot = {
+      $type: "bpmn:Definitions",
+      id: "D_Inh",
+      $attrs: { "xmlns:inherited": "urn:inh" },
+    };
+    expect(normalizeXmlTree(inheritedRoot, { extraRootXmlns: inheritedExtra })).toStrictEqual(inheritedRoot);
   });
 
   it("imports nothing from @sentropic/diagram-core at runtime", async () => {

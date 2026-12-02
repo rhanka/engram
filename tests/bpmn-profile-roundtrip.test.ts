@@ -1379,9 +1379,18 @@ function generateX7Cells(index: BpmnTreeIndex, tables: BpmnLowerTables): {
             const id = pickTarget(slot.type);
             return slot.isMany ? Array.from({ length: count }, () => id) : id;
           }
-          if (slot.type === "String") return slot.isMany ? Array.from({ length: count }, () => "val") : "val";
-          if (slot.type === "Boolean") return slot.isMany ? Array.from({ length: count }, () => true) : true;
-          if (slot.type === "Integer") return slot.isMany ? Array.from({ length: count }, () => 1) : 1;
+          if (slot.type === "String") {
+            const v = slot.default === "val" ? "val2" : "val";
+            return slot.isMany ? Array.from({ length: count }, () => v) : v;
+          }
+          if (slot.type === "Boolean") {
+            const v = slot.default !== true;
+            return slot.isMany ? Array.from({ length: count }, () => v) : v;
+          }
+          if (slot.type === "Integer") {
+            const v = slot.default === 1 ? 2 : 1;
+            return slot.isMany ? Array.from({ length: count }, () => v) : v;
+          }
           if (!SCALAR_TYPES.has(slot.type) && index.enums.has(slot.type)) {
             const lit = litOverride ?? [...index.enums.get(slot.type)!][0]!;
             return slot.isMany ? Array.from({ length: count }, () => lit) : lit;
@@ -1525,6 +1534,11 @@ function generateX7Cells(index: BpmnTreeIndex, tables: BpmnLowerTables): {
             defs["rootElements"] = [...(defs["rootElements"] as unknown[]), ...(val as unknown[])];
           } else {
             targetNode[s.name] = val;
+            if (!isCont && !isEnum && (s.type === "String" || s.type === "Boolean" || s.type === "Integer")) {
+              const got = targetNode[s.name];
+              const items = s.isMany && Array.isArray(got) ? got : [got];
+              for (const item of items as unknown[]) expect(item).not.toBe(s.default);
+            }
           }
         }
 
@@ -1719,6 +1733,53 @@ describe("bpmn@2 round-trip B-I, B-X, X-7 (1,054 cells), NX-4 refusals, and N-7 
     expect(xsiTrueCount).toBe(14);
   });
 
+  it("keeps all 30 defaulted scalar X-7 cells explicit with spec lines (C-L2c-m1)", () => {
+    const index = getTreeIndex();
+    const tables = getLowerTables();
+    const matrix = generateX7Cells(index, tables);
+    const expected: readonly { readonly type: string; readonly slot: string; readonly spec: string;
+      readonly def: unknown }[] = [
+      { type: "ManualTask", slot: "startQuantity", spec: "2305-2308", def: 1 },
+      { type: "UserTask", slot: "startQuantity", spec: "2305-2308", def: 1 },
+      { type: "ServiceTask", slot: "startQuantity", spec: "2305-2308", def: 1 },
+      { type: "SubProcess", slot: "startQuantity", spec: "2305-2308", def: 1 },
+      { type: "CallActivity", slot: "startQuantity", spec: "2305-2308", def: 1 },
+      { type: "Task", slot: "startQuantity", spec: "2305-2308", def: 1 },
+      { type: "SendTask", slot: "startQuantity", spec: "2305-2308", def: 1 },
+      { type: "ReceiveTask", slot: "startQuantity", spec: "2305-2308", def: 1 },
+      { type: "ScriptTask", slot: "startQuantity", spec: "2305-2308", def: 1 },
+      { type: "BusinessRuleTask", slot: "startQuantity", spec: "2305-2308", def: 1 },
+      { type: "AdHocSubProcess", slot: "startQuantity", spec: "2305-2308", def: 1 },
+      { type: "Transaction", slot: "startQuantity", spec: "2305-2308", def: 1 },
+      { type: "ManualTask", slot: "completionQuantity", spec: "2316-2319", def: 1 },
+      { type: "UserTask", slot: "completionQuantity", spec: "2316-2319", def: 1 },
+      { type: "ServiceTask", slot: "completionQuantity", spec: "2316-2319", def: 1 },
+      { type: "SubProcess", slot: "completionQuantity", spec: "2316-2319", def: 1 },
+      { type: "CallActivity", slot: "completionQuantity", spec: "2316-2319", def: 1 },
+      { type: "Task", slot: "completionQuantity", spec: "2316-2319", def: 1 },
+      { type: "SendTask", slot: "completionQuantity", spec: "2316-2319", def: 1 },
+      { type: "ReceiveTask", slot: "completionQuantity", spec: "2316-2319", def: 1 },
+      { type: "ScriptTask", slot: "completionQuantity", spec: "2316-2319", def: 1 },
+      { type: "BusinessRuleTask", slot: "completionQuantity", spec: "2316-2319", def: 1 },
+      { type: "AdHocSubProcess", slot: "completionQuantity", spec: "2316-2319", def: 1 },
+      { type: "Transaction", slot: "completionQuantity", spec: "2316-2319", def: 1 },
+      { type: "ParticipantMultiplicity", slot: "maximum", spec: "1977-1980", def: 1 },
+      { type: "StartEvent", slot: "isInterrupting", spec: "591-594", def: true },
+      { type: "BoundaryEvent", slot: "cancelActivity", spec: "679-682", def: true },
+      { type: "AdHocSubProcess", slot: "cancelRemainingInstances", spec: "2601-2604", def: true },
+      { type: "CompensateEventDefinition", slot: "waitForCompletion", spec: "770-773", def: true },
+      { type: "DataStore", slot: "isUnlimited", spec: "1256-1259", def: true },
+    ];
+    expect(expected).toHaveLength(30);
+    for (const e of expected) {
+      const label = `${e.type}.${e.slot} spec ${e.spec}`;
+      const info = index.typeMap.get(e.type)!.slots.get(e.slot)!;
+      expect(info.default, `${label} default`).toBe(e.def);
+      const found = matrix.cells.filter((c) => c.typeName === e.type && c.slotName === e.slot);
+      expect(found, `${label} cells`).toHaveLength(1);
+    }
+  });
+
   it("enforces the five NX-4 refusals on both examples and leaves the offending attribute", () => {
     const index = getTreeIndex();
     const tables = getLowerTables();
@@ -1845,23 +1906,42 @@ describe("bpmn@2 round-trip B-I, B-X, X-7 (1,054 cells), NX-4 refusals, and N-7 
     assertRoundTripPasses(makeStringTree("   ", "ok", "ok"), "N-7 whitespace attr", index, tables, xsd);
     assertRoundTripPasses(makeStringTree("\t\n\r", "ok", "ok"), "N-7 control-ws attr", index, tables, xsd);
 
-    for (const [label, tree] of [
-      ["empty attr", makeStringTree("", "ok", "ok")],
-      ["empty body", makeStringTree("ok", "", "ok")],
-      ["empty child", makeStringTree("ok", "ok", "")],
-      ["space body", makeStringTree("ok", "  \t\n ", "ok")],
-      ["space child", makeStringTree("ok", "ok", "  \t\n ")],
-      ["ws-only ctrl body", makeStringTree("ok", "\t\n\r", "ok")],
-      ["ws-only ctrl child", makeStringTree("ok", "ok", "\t\n\r")],
-    ] as const) {
+    const n7Cases: readonly { readonly label: string; readonly tree: Record<string, unknown>;
+      readonly message: string; readonly path: string; readonly finding: string }[] = [
+      { label: "empty attr", tree: makeStringTree("", "ok", "ok") as unknown as Record<string, unknown>,
+        message: "N-7: empty string is not allowed", path: "$.name", finding: "empty string is not allowed" },
+      { label: "empty body", tree: makeStringTree("ok", "", "ok") as unknown as Record<string, unknown>,
+        message: "N-7: empty string is not allowed",
+        path: "$.rootElements[0].documentation[0].text", finding: "empty string is not allowed" },
+      { label: "empty child", tree: makeStringTree("ok", "ok", "") as unknown as Record<string, unknown>,
+        message: "N-7: empty string is not allowed",
+        path: "$.rootElements[0].flowElements[0].script", finding: "empty string is not allowed" },
+      { label: "space body", tree: makeStringTree("ok", "  \t\n ", "ok") as unknown as Record<string, unknown>,
+        message: "N-7: blank element text",
+        path: "$.rootElements[0].documentation[0].text", finding: "blank element text" },
+      { label: "space child", tree: makeStringTree("ok", "ok", "  \t\n ") as unknown as Record<string, unknown>,
+        message: "N-7: blank element text",
+        path: "$.rootElements[0].flowElements[0].script", finding: "blank element text" },
+      { label: "ws-only ctrl body", tree: makeStringTree("ok", "\t\n\r", "ok") as unknown as Record<string, unknown>,
+        message: "N-7: blank element text",
+        path: "$.rootElements[0].documentation[0].text", finding: "blank element text" },
+      { label: "ws-only ctrl child", tree: makeStringTree("ok", "ok", "\t\n\r") as unknown as Record<string, unknown>,
+        message: "N-7: blank element text",
+        path: "$.rootElements[0].flowElements[0].script", finding: "blank element text" },
+    ];
+    for (const c of n7Cases) {
       let caught: unknown;
       try {
-        lowerToSemanticXml(tree);
+        lowerToSemanticXml(c.tree);
       } catch (err) {
         caught = err;
       }
-      expect(caught, label).toBeInstanceOf(BpmnLoweringError);
-      expect((caught as BpmnLoweringError).code, label).toBe("N-7");
+      expect(caught, c.label).toBeInstanceOf(BpmnLoweringError);
+      const err = caught as BpmnLoweringError;
+      expect(err.code, c.label).toBe("N-7");
+      expect(err.message, c.label).toBe(c.message);
+      expect(err.findings, c.label).toStrictEqual([{ code: "N-7", level: "error",
+        path: c.path, message: c.finding }]);
     }
 
     const rawLossXml = [
