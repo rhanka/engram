@@ -1267,6 +1267,72 @@ export function createSessionContextEngineV1(options: {
             return fail("Read-only reset is invalid.");
           }
         }
+        if (Object.hasOwn(reqRec, "hostSignal")) {
+          const sig = reqRec.hostSignal;
+          if (typeof sig !== "string" || sig.length < 1 || sig.length > 64) {
+            return fail("Read-only hostSignal is invalid.");
+          }
+        }
+        if (hasHeld) {
+          const h = reqRec.held;
+          if (h === null || typeof h !== "object" || Array.isArray(h)) {
+            return fail("Read-only held is invalid.");
+          }
+          const ho = h as Record<string, unknown>;
+          if (
+            !Object.hasOwn(ho, "queryId") ||
+            !Object.hasOwn(ho, "queryVersion") ||
+            !Object.hasOwn(ho, "cursor") ||
+            Object.keys(ho).length !== 3
+          ) {
+            return fail("Read-only held is invalid.");
+          }
+          if (typeof ho.queryId !== "string" || typeof ho.cursor !== "string") {
+            return fail("Read-only held is invalid.");
+          }
+          if (typeof ho.queryVersion !== "number" || !Number.isSafeInteger(ho.queryVersion)) {
+            return fail("Read-only held is invalid.");
+          }
+        }
+        if (Object.hasOwn(reqRec, "loop")) {
+          const loop = reqRec.loop;
+          if (loop === null || typeof loop !== "object" || Array.isArray(loop)) {
+            return fail("Read-only loop is invalid.");
+          }
+          const lo = loop as Record<string, unknown>;
+          if (!Object.hasOwn(lo, "objectiveLoopId") || !Object.hasOwn(lo, "trackScope")) {
+            return fail("Read-only loop is invalid.");
+          }
+          if (typeof lo.objectiveLoopId !== "string" || (lo.objectiveLoopId as string).length === 0) {
+            return fail("Read-only loop is invalid.");
+          }
+          if (!Array.isArray(lo.trackScope) || (lo.trackScope as unknown[]).length > 256) {
+            return fail("Read-only loop trackScope is invalid.");
+          }
+          for (const entry of lo.trackScope as unknown[]) {
+            if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+              return fail("Read-only trackScope entry is invalid.");
+            }
+            const e = entry as Record<string, unknown>;
+            for (const k of ["repoKey", "workspace", "aggregateId", "role", "aggregateKind"] as const) {
+              if (typeof e[k] !== "string" || (e[k] as string).length === 0) {
+                return fail("Read-only trackScope entry is invalid.");
+              }
+            }
+            for (const k of ["baselineCommit", "decisionGateId"] as const) {
+              if (Object.hasOwn(e, k) && typeof e[k] !== "string") {
+                return fail("Read-only trackScope entry is invalid.");
+              }
+            }
+            if (Object.hasOwn(e, "decisionGateDigest")) {
+              try {
+                assertDigest(e.decisionGateDigest, "trackScope.decisionGateDigest");
+              } catch {
+                return fail("Read-only trackScope entry is invalid.");
+              }
+            }
+          }
+        }
         requestRaw = reqRec;
       } catch {
         return fail("Read-only computation input is invalid.");
