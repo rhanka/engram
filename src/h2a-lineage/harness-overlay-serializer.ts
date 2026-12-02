@@ -121,3 +121,131 @@ const INPUT_SPEC = recSpec<C>({
   masterHarnessRef: req<C>(NON_EMPTY), parentOverlays: opt<C>(PARENTS_SPEC),
   overlayDelta: req<C>(DELTA_SPEC),
 });
+export interface HarnessOverlayDecision {
+  readonly entityId: string;
+  readonly ruleKind: HarnessRuleKind;
+  readonly summary: string;
+  readonly constraint: Readonly<Record<string, unknown>>;
+  readonly mandateDigest: Sha256Digest;
+  readonly recordedInEngramTxId: string;
+}
+export interface SerializedH2aHarnessOverlayV1 {
+  readonly schema: "h2a.harness-overlay/v1";
+  readonly tier: HarnessTier;
+  readonly precedence: "tighten-only";
+  readonly repositoryId: string;
+  readonly workspaceScopeSlug?: string;
+  readonly developerPseudoId?: string;
+  readonly derivedWorktreeId?: string;
+  readonly harnessTemplateEnvelope: {
+    readonly lineage: "h2a";
+    readonly templateId: string;
+    readonly templateVersion: string;
+    readonly templateDigestSha256: Sha256Digest;
+  };
+  readonly masterHarnessProfileId: string;
+  readonly decisions: readonly HarnessOverlayDecision[];
+  readonly nonMemorySlicePolicyD18?: {
+    readonly allowedSlices: readonly ("track" | "git" | "architecture" | "rules")[];
+    readonly policyEnvelopePath: ".h2a/policies/d18-readonly-slices.v1.json";
+    readonly policySignatureDigest: Sha256Digest;
+  };
+  readonly repoContextTransferPolicyD10?: { readonly allowRemoteContextLogsWhenMandated: boolean };
+}
+export interface H2aOverlayLinkEntry {
+  readonly tier: HarnessTier;
+  readonly relativePath: string;
+  readonly contentSha256: Sha256Digest;
+  readonly decisionCount: number;
+}
+export interface H2aEngramHarnessLinkSidecarV1 {
+  readonly schema: "engram.h2a-harness-link-fingerprint/v1";
+  readonly harnessTemplateEnvelope: SerializedH2aHarnessOverlayV1["harnessTemplateEnvelope"];
+  readonly overlays: readonly H2aOverlayLinkEntry[];
+  readonly linkFingerprint: Sha256Digest;
+}
+export interface RecordHarnessDecisionInput {
+  readonly idempotencyKey: string;
+  readonly tenantId: string;
+  readonly workspaceId: string;
+  readonly repositoryId: string;
+  readonly tier: HarnessTier;
+  readonly workspaceScopeSlug?: string;
+  readonly developerPseudoId?: string;
+  readonly derivedWorktreeId?: string;
+  readonly mandateId: string;
+  readonly writerMandate: unknown;
+  readonly signedD18PolicyEnvelopeUtf8?: string;
+  readonly harnessTemplateEnvelope: {
+    readonly lineage: "h2a";
+    readonly templateId: string;
+    readonly templateVersion: string;
+    readonly templateDigestSha256: Sha256Digest;
+  };
+  readonly masterHarnessRef: string;
+  readonly parentOverlays?: {
+    readonly repoOverlay?: { readonly decisions: readonly HarnessOverlayDecision[] };
+    readonly workspaceOverlay?: { readonly decisions: readonly HarnessOverlayDecision[] };
+  };
+  readonly overlayDelta: {
+    readonly ruleKind: HarnessRuleKind;
+    readonly summary: string;
+    readonly constraint: Readonly<Record<string, unknown>>;
+    readonly supersedesDecisionNodeId?: string;
+  };
+}
+export type RecordHarnessDecisionResult =
+  | { readonly status: "recorded-and-serialized"; readonly decisionNodeId: DecisionNodeId;
+    readonly serializedOverlayPath: string; readonly serializedOverlayUtf8Jcs: string;
+    readonly serializedOverlaySha256: Sha256Digest; readonly linkSidecarPath: string;
+    readonly linkSidecarUtf8Jcs: string; readonly linkFingerprint: Sha256Digest }
+  | { readonly status: "refused"; readonly diagnosticCode: OverlayCode | "MM_SYNTAX_NON_PLAIN_OBJECT";
+    readonly message: string };
+export interface HarnessOverlayOptions {
+  readonly clock: { readonly now: () => string };
+  readonly trustRoot: { readonly resolvePublicKey: (keyId: string) => unknown };
+}
+type AdmittedInput = RecordHarnessDecisionInput;
+type AdmittedOptions = HarnessOverlayOptions;
+const enterHarness = <V>(root: string, read: () => V) => enterWith<V, C, ReturnType<typeof diag>>(
+  root, read, CODE, (s) => diag(s.code as OverlayCode, s.path, s.expected),
+);
+type AdmitOk<V> = { readonly ok: true; readonly value: V };
+type AdmitFail = { readonly ok: false; readonly diag: ReturnType<typeof diag> };
+const SYNTAX_CODE = "MM_SYNTAX_NON_PLAIN_OBJECT" as OverlayCode;
+const unreadable = (root: string): ReturnType<typeof diag> => diag(SYNTAX_CODE, root, "be readable");
+function admitHarnessInput(raw: unknown): AdmitOk<AdmittedInput> | AdmitFail {
+  const e = enterHarness("input", () => {
+    const { data } = readRecord(raw, "input", [], reading("input"));
+    return admitData<AdmittedInput, C>(INPUT_SPEC, data, "input", CODE) as AdmittedInput;
+  });
+  if (!e.ok) return { ok: false, diag: e.diagnostics[0] ?? unreadable("input") };
+  return { ok: true, value: Object.freeze(e.value) as AdmittedInput };
+}
+function admitHarnessOptions(raw: unknown): AdmitOk<AdmittedOptions> | AdmitFail {
+  const e = enterHarness("options", () => {
+    const { data, apart } = readRecord(raw, "options", ["clock", "trustRoot"], reading("options"));
+    admitData<Record<string, never>, C>(recSpec<C>({}), data, "options", CODE);
+    const clock = capturePort(apart.get("clock"), ["now"], "options.clock", CODE);
+    const trust = capturePort(apart.get("trustRoot"), ["resolvePublicKey"], "options.trustRoot", CODE);
+    return { clock, trustRoot: trust } as unknown as AdmittedOptions;
+  });
+  if (!e.ok) return { ok: false, diag: e.diagnostics[0] ?? unreadable("options") };
+  return { ok: true, value: e.value };
+}
+const denyList = (() => {
+  const made = createConfidentialityDenyListV1({
+    version: "engram.metamodel.d7-default/v1", saltedTermHashes: [],
+    deterministicPatterns: [], piiCategoryRules: [...PII_CATEGORY_RULES_V1],
+  });
+  if (!made.ok) throw new Error("deny-list init failed");
+  return made.value;
+})();
+function screensDeny(summary: string): boolean {
+  const r = screenForDenyListV1(denyList, summary);
+  if (!r.ok) return true;
+  return !r.value.allowed;
+}
+function strList(v: unknown): v is readonly string[] {
+  return Array.isArray(v) && v.every((e) => typeof e === "string" && e.trim().length > 0);
+}
