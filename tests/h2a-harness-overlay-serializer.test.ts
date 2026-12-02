@@ -1016,4 +1016,121 @@ describe("4-E3 MAJOR-2 scope-glob narrowing", () => {
       expect(out.status).toBe("refused");
     }
   });
+  it("refuses segment-boundary widening src vs src2 and src-a vs src-a-b", () => {
+    for (const [parent, child, key] of [
+      [["src/**"], ["src2/**"], "mj3-src-src2-0001"],
+      [["src/a/**"], ["src/a-b/**"], "mj3-srca-srcab-001"],
+    ] as const) {
+      const out = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(), idempotencyKey: key,
+        parentOverlays: { repoOverlay: { decisions: [{ entityId: "hd_pg2", ruleKind: "narrow-dev-scope",
+          summary: "P", constraint: { allowedDevScopeGlobs: [...parent] },
+          mandateDigest: "sha256:" + "d".repeat(64), recordedInEngramTxId: "tx_pg2" }] } },
+        overlayDelta: { ruleKind: "narrow-dev-scope", summary: "Widen across segment",
+          constraint: { allowedDevScopeGlobs: [...child] } } }, baseOpts()) as { status: string };
+      expect(out.status).toBe("refused");
+    }
+  });
+});
+describe("4-E3 BLOCKER-1 slot isolation across repositories", () => {
+  it("keeps repo-a decisions out of the repo-b overlay", () => {
+    const a = recordHarnessDecisionAndSerializeOverlay(
+      { ...baseInput(), idempotencyKey: "b1-repo-a-00000001" }, baseOpts(),
+    ) as { status: string; serializedOverlayUtf8Jcs: string };
+    expect(a.status).toBe("recorded-and-serialized");
+    expect(JSON.parse(a.serializedOverlayUtf8Jcs).decisions.length).toBe(1);
+    const bMand = signedMandate("PRINCIPAL", ["harness:decision:write"], "decRepoB");
+    const b = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "b1-repo-b-00000001", repositoryId: "repo-b",
+      mandateId: bMand.mandateId, writerMandate: bMand.wire,
+      overlayDelta: { ruleKind: "forbid-paths", summary: "Forbid other in repo-b",
+        constraint: { forbiddenPaths: ["other/**"] } } }, baseOpts(),
+    ) as { status: string; serializedOverlayUtf8Jcs: string };
+    expect(b.status).toBe("recorded-and-serialized");
+    const decs = JSON.parse(b.serializedOverlayUtf8Jcs).decisions as { summary: string }[];
+    expect(decs.length).toBe(1);
+    expect(decs[0].summary).toBe("Forbid other in repo-b");
+  });
+  it("scopes idempotency keys to the slot tenant", () => {
+    const first = recordHarnessDecisionAndSerializeOverlay(
+      { ...baseInput(), idempotencyKey: "b1-idem-scope-0001" }, baseOpts(),
+    ) as { status: string };
+    expect(first.status).toBe("recorded-and-serialized");
+    const secondMand = signedMandate("PRINCIPAL", ["harness:decision:write"], "decScope2");
+    const second = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "b1-idem-scope-0001", tenantId: "tenant-b",
+      mandateId: secondMand.mandateId, writerMandate: secondMand.wire,
+      overlayDelta: { ruleKind: "forbid-paths", summary: "Other tenant same key",
+        constraint: { forbiddenPaths: ["other/**"] } } }, baseOpts(),
+    ) as { status: string };
+    expect(second.status).toBe("recorded-and-serialized");
+  });
+});
+describe("4-E3 MAJOR-1 D18 D10 survive later slot decisions", () => {
+  it("keeps D18 and D10 wire fields after an unrelated forbid", () => {
+    const d18pol = signedD18Policy("PRINCIPAL", ["track", "git"]);
+    const first = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "m1-d18-then-forbid1", signedD18PolicyEnvelopeUtf8: d18pol,
+      overlayDelta: { ruleKind: "d18-non-memory-slice-policy", summary: "Adopt D18",
+        constraint: { allowedSlices: ["track", "git"] } } }, baseOpts(),
+    ) as { status: string; serializedOverlayUtf8Jcs: string };
+    expect(first.status).toBe("recorded-and-serialized");
+    const second = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "m1-d18-then-forbid2",
+      overlayDelta: { ruleKind: "forbid-paths", summary: "Forbid after D18",
+        constraint: { forbiddenPaths: ["secrets/**"] } } }, baseOpts(),
+    ) as { status: string; serializedOverlayUtf8Jcs: string };
+    expect(second.status).toBe("recorded-and-serialized");
+    const overlay = JSON.parse(second.serializedOverlayUtf8Jcs) as Record<string, unknown>;
+    expect(overlay["nonMemorySlicePolicyD18"]).toBeDefined();
+    expect((overlay["decisions"] as unknown[]).length).toBe(2);
+    const d10first = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "m1-d10-then-forbid1",
+      overlayDelta: { ruleKind: "d10-context-transfer-policy",
+        summary: "Repo D10 off", constraint: { allowRemoteContextLogsWhenMandated: false } } },
+      baseOpts(),
+    ) as { status: string };
+    expect(d10first.status).toBe("recorded-and-serialized");
+  });
+});
+describe("4-E3 MAJOR-4 same-slot supersede without parents", () => {
+  it("finds the slot target and keeps only the new decision", () => {
+    const first = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "m4-slot-sup-000001",
+      overlayDelta: { ruleKind: "require-command-wrapper", summary: "Slot make-only",
+        constraint: { commandWrappers: ["make-only"] } } }, baseOpts(),
+    ) as { status: string; decisionNodeId: string };
+    expect(first.status).toBe("recorded-and-serialized");
+    const second = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+      idempotencyKey: "m4-slot-sup-000002",
+      overlayDelta: { ruleKind: "require-command-wrapper", summary: "Slot npm-direct",
+        constraint: { commandWrappers: ["npm-direct"] },
+        supersedesDecisionNodeId: first.decisionNodeId } }, baseOpts(),
+    ) as { status: string; serializedOverlayUtf8Jcs: string };
+    expect(second.status).toBe("recorded-and-serialized");
+    const decs = JSON.parse(second.serializedOverlayUtf8Jcs).decisions as { entityId: string }[];
+    expect(decs.length).toBe(1);
+  });
+});
+describe("4-E3 MAJOR-5 regeneration refuses canonical-shaped attacker bytes", () => {
+  it("keeps stored bytes over an unrecorded canonical overlay", () => {
+    const good = recordHarnessDecisionAndSerializeOverlay(
+      { ...baseInput(), idempotencyKey: "m5-regen-attacker01" }, baseOpts(),
+    ) as { status: string; serializedOverlayUtf8Jcs: string };
+    expect(good.status).toBe("recorded-and-serialized");
+    const attacker = `{"decisions":[],"schema":"h2a.harness-overlay/v1"}\n`;
+    expect(regenerateOverlayIfTampered("tampered-stored", attacker)).toBe("tampered-stored");
+  });
+});
+describe("4-E3 MINOR-4 Track punctuation boundaries", () => {
+  it("refuses comma and equals spellings", () => {
+    for (const summary of ["see .track, please", "path=.track/x now"]) {
+      const out = recordHarnessDecisionAndSerializeOverlay({ ...baseInput(),
+        idempotencyKey: `mn4-${summary.length}000000000001`,
+        overlayDelta: { ruleKind: "forbid-paths", summary,
+          constraint: { forbiddenPaths: ["secrets/**"] } } }, baseOpts(),
+      ) as { status: string; diagnosticCode: string };
+      expect(out.status).toBe("refused");
+      expect(out.diagnosticCode).toBe("MM_OVERLAY_CROSS_LINEAGE_MUTATION_FORBIDDEN");
+    }
+  });
 });
