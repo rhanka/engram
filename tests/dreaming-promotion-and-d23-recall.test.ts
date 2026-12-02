@@ -659,5 +659,91 @@ describe("dreaming promotion and D23 recall", () => {
         expect(first.refusal.path).toBe("record.track_controlled");
       }
     });
+
+    it("never throws past the route entry on revoked, getter or symbol inputs", () => {
+      const revoked = Proxy.revocable(
+        { candidate_kind: "track-proposal", checks: {} }, {},
+      );
+      revoked.revoke();
+      let threw = false;
+      let revokedOutcome: unknown;
+      try {
+        revokedOutcome = routeDreamingPromotionV1(revoked.proxy);
+      } catch {
+        threw = true;
+      }
+      expect(threw).toBe(false);
+      expect((revokedOutcome as { readonly ok: boolean }).ok).toBe(false);
+      // A counting getter is never invoked: the router snapshots through
+      // descriptors and refuses non-data properties instead of reading
+      // them twice (B1, probe P9).
+      let reads = 0;
+      const getterInput: Record<string, unknown> = {};
+      Object.defineProperty(getterInput, "candidate_kind", {
+        enumerable: true,
+        configurable: true,
+        get() {
+          reads += 1;
+          return "track-proposal";
+        },
+      });
+      Object.defineProperty(getterInput, "checks", {
+        enumerable: true,
+        configurable: true,
+        value: {
+          overwrite: overwriteCheck(),
+          eligibility: eligibilityCheck(),
+          authorship: authorshipCheck(),
+          resubmission: resubmissionCheck(),
+        },
+      });
+      expect(routeDreamingPromotionV1(getterInput).ok).toBe(false);
+      expect(reads).toBe(0);
+      // A counting proxy sees zero property gets: every input is read once
+      // through its descriptor (B1).
+      let gets = 0;
+      const proxied = new Proxy({
+        candidate_kind: "track-proposal",
+        checks: {
+          overwrite: overwriteCheck(),
+          eligibility: eligibilityCheck(),
+          authorship: authorshipCheck(),
+          resubmission: resubmissionCheck(),
+        },
+      }, {
+        get(target, property, receiver) {
+          gets += 1;
+          return Reflect.get(target, property, receiver);
+        },
+      });
+      expect(routeDreamingPromotionV1(proxied)).toEqual({
+        ok: true, value: { candidate_kind: "track-proposal" },
+      });
+      expect(gets).toBe(0);
+      // Symbol keys are refused instead of silently ignored (B1, probe P2c).
+      const symbolOutcome = routeDreamingPromotionV1({
+        candidate_kind: "permanent-lesson",
+        checks: { overwrite: overwriteCheck(), authorship: authorshipCheck() },
+        [Symbol("route-x")]: 1,
+      });
+      expect(symbolOutcome.ok).toBe(false);
+      if (symbolOutcome.ok === false) {
+        expect(symbolOutcome.refusal.code).toBe("DREAMING_INVALID_SCHEMA");
+      }
+    });
+
+    it("pins the L0 and product literals to each other", () => {
+      // The product boundary re-lists the L0 literals: any drift breaks the
+      // runtime verifier calls, so the suite pins them pairwise (N4).
+      expect(DREAMING_SERVICE_NHI_ID).toBe(DREAMING_SERVICE_NHI_ID_V1);
+      expect([...TEMPLATE_EVOLUTION_CHANGE_KINDS_V1]).toEqual(
+        [...TEMPLATE_CHANGE_KINDS_V1]);
+      expect([...PROMOTION_CANDIDATE_KINDS_V1]).toEqual([
+        "permanent-lesson",
+        "track-proposal",
+        "track-template-evolution",
+        "spec-or-harness-amendment",
+      ]);
+    });
   });
 });
