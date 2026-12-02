@@ -1239,6 +1239,13 @@ export function createSessionContextEngineV1(options: {
       // trackScope, and the output filter drops every memory or non-allowed item and
       // payload key. This matches the row-30 precedent where rules reach both readers
       // verbatim (t3g(d)), so no deny-list or PII screening applies to these slices.
+      const obj = decodeStrictObject(
+        snapshot(input),
+        "computeReadOnlyDelivery",
+        ["key", "allowedSlices", "request"],
+        ["key", "allowedSlices", "request"],
+      );
+      void decodeEngineKey(obj.key);
       const keyString = keyOf(input.key);
       const base = buildInitialQuery(input.key);
       let query = base;
