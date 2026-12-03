@@ -49,10 +49,14 @@ export function exportStreamJsonLd(entries: readonly Entry[]): JsonLdDocument {
   const vd = (e: Entry, a: string, r: string, g: string, j: string, d: string, x: Record<string, unknown> = {},
     id = `_:ann-${e.revision}`): JsonLdNode => ({ ...base(e, id, a, r, g), "oa:motivatedBy": ref("oa:assessing"),
     "oa:hasTarget": ref(j), "oa:hasBody": { decision: d, ...x, ...meta(e) } });
-  const vf = (e: Entry, svId: string, v: Value) => ({
-    "oa:motivatedBy": ref(v.kind === "class" ? "oa:classifying" : "oa:commenting"), "oa:hasTarget": ref(svId),
-    "oa:hasBody": v.kind === "class" ? tb(v.code, { vocabulary: structuredClone(v.vocabulary) }) : tb(v.text),
-    ...(inv.has(e.revision) ? { "prov:wasInvalidatedBy": ref(inv.get(e.revision)!) } : {}) });
+  const vf = (e: Entry, svId: string, v: Value) => {
+    if (v.kind === "field") throw new Error("annotation-trust: field values are unsupported in JSON-LD export");
+    return {
+      "oa:motivatedBy": ref(v.kind === "class" ? "oa:classifying" : "oa:commenting"), "oa:hasTarget": ref(svId),
+      "oa:hasBody": v.kind === "note" ? tb(v.text) : tb(v.code, { vocabulary: structuredClone(v.vocabulary) }),
+      ...(inv.has(e.revision) ? { "prov:wasInvalidatedBy": ref(inv.get(e.revision)!) } : {}),
+    };
+  };
   const act = (e: Entry, g: string, x: Record<string, unknown>): JsonLdNode => ({ "@id": g,
     "@type": ["prov:Activity"], channel: e.actor.channel, actor: structuredClone(e.actor), ...x });
   const out: JsonLdNode[] = []; for (const e of entries) { const g = `_:act-${e.revision}`,
