@@ -15,7 +15,14 @@ const oneOf = <T extends string>(xs: readonly T[], v: unknown): v is T =>
 const rev = (v: unknown, min: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= min && v <= 2147483647;
 const link = (v: unknown, what: string): void => { assertExactKeys(v, what, ["sourceRef", "sourceDigest"], ["sourceRef", "sourceDigest"]); need(isTrimmedStr(v.sourceRef) && isDigest(v.sourceDigest), `${what} source malformed`); };
 const checkValue = (v: unknown): void => {
-  need(isRecord(v) && (v.kind === "class" || v.kind === "note"), "value kind malformed");
+  need(isRecord(v) && (v.kind === "class" || v.kind === "note" || v.kind === "field"), "value kind malformed");
+  if (v.kind === "field") {
+    const keys = ["kind", "schema", "field", "value"];
+    assertExactKeys(v, "value", keys, keys);
+    need(pinProblem(v.schema as unknown as Pin, "schema") === null && isTrimmedStr(v.field)
+      && (v.value === null || isTrimmedStr(v.value)), "field value malformed");
+    return;
+  }
   if (v.kind === "class") { assertExactKeys(v, "value", ["kind", "vocabulary", "code"], ["kind", "vocabulary", "code"]); need(pinProblem(v.vocabulary as unknown as Pin, "vocabulary") === null && isTrimmedStr(v.code), "class value malformed"); }
   else { assertExactKeys(v, "value", ["kind", "text"], ["kind", "text"]); need(isNonEmptyStr(v.text), "text malformed"); }
 };

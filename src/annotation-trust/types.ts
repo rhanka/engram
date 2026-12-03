@@ -11,7 +11,10 @@ export const REJECT_REASONS = [
   "wrong-subject", "contradicted", "insufficient-evidence", "obsolete", "duplicate", "out-of-scope",
 ] as const;
 export type RejectReason = (typeof REJECT_REASONS)[number];
-export type Value = { kind: "class"; vocabulary: Pin; code: string } | { kind: "note"; text: string };
+export type Value =
+  | { kind: "class"; vocabulary: Pin; code: string }
+  | { kind: "note"; text: string }
+  | { kind: "field"; schema: Pin; field: string; value: string | null };
 export type SourceLink = { sourceRef: string; sourceDigest: Digest };
 export type AI = { kind: "ai"; actorRef: string; model: string } & (
   | { channel: "pipeline"; modelVersion: string | null; promptDigest: Digest; runRef: string; effort?: string; promptId?: string; inputDigest?: Digest }
