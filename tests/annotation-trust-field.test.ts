@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
+import { FIELD_EXTENSION_TERMS } from "../src/annotation-trust/field-extension.js";
 import { parseEntry } from "../src/annotation-trust/parse.js";
-import { PROFILE_PIN, PROFILE_VERSION, TEMPLATE_REF } from "../src/annotation-trust/profile.js";
+import { PREFIXES, PROFILE_PIN, PROFILE_VERSION, standardTerms, TEMPLATE_REF } from "../src/annotation-trust/profile.js";
 import type { Entry, Value } from "../src/annotation-trust/types.js";
 import { digestOfPreimage } from "../src/ontology-guardian/canonical.js";
 
@@ -79,4 +80,16 @@ it.each([
 
 it.each(["rationale", "classReasonCode"] as const)("rejects whitespace-only %s", (key) => {
   expect(() => parseEntry(seal(present, { [key]: " \t" }))).toThrow(/^annotation-trust: reason fields malformed$/);
+});
+
+it("declares a frozen field motivation under the existing Web Annotation prefix", () => {
+  expect(FIELD_EXTENSION_TERMS).toStrictEqual({ motivation: ["oa:describing"] });
+  const [prefix, term] = FIELD_EXTENSION_TERMS.motivation[0]!.split(":");
+  expect(prefix).toBe("oa");
+  expect(PREFIXES.oa + term).toBe("http://www.w3.org/ns/oa#describing");
+  expect(standardTerms.motivation).toStrictEqual([
+    "oa:assessing", "oa:classifying", "oa:commenting", "oa:motivatedBy", "oa:questioning",
+  ]);
+  expect(Object.isFrozen(FIELD_EXTENSION_TERMS)).toBe(true);
+  expect(Object.isFrozen(FIELD_EXTENSION_TERMS.motivation)).toBe(true);
 });
