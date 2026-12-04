@@ -2,7 +2,7 @@
   "schema_version": 1,
   "publisher": {
     "packageName": "@sentropic/engram",
-    "packageVersion": "0.28.0"
+    "packageVersion": "0.29.0"
   },
   "entryVersion": "1.0.0",
   "manifestVersion": "1.0.0",
@@ -147,9 +147,9 @@
       "sha256": "db682617520ebe117128ed2d64587f2a393ccc1e73dd360cbf8bb3a6bb382c3d"
     }
   ],
-  "entryJcsSha256": "497080c0665c9838a7fdc29a608cb6d136489d5aeaec858eb2d08d740d1fcc5e",
-  "tarballSha256": "0000000000000000000000000000000000000000000000000000000000000000",
-  "tarballIntegrity": "pending-pack-refresh",
+  "entryJcsSha256": "e3bcf6263a80f2ea9663486a5299d0ccbfa90409b14d8388b0c4aca8f410634d",
+  "tarballSha256": "fd7f9ed72a6eaa4e62e2b06cf16d216d21e1a6c91dd7217ab12339d6e989c76a",
+  "tarballIntegrity": "sha512-NEPk+udoOpPJiu/pOdXQZ8JBRqtPEy3YB/ifETFQ3m4JwVkI035k4kxXWUcByC11mDkD0AzkI/Q16gwYnGRr1Q==",
   "baseManifestSha256": "a0c484fecac059254a33f92c966070d85f690a4835e97cac814510c6124d542b",
   "effectiveManifestSha256": "a88ae7f11e96475422674fb28b05966c64ba1e71b950e3cc78327cebc34c1ade",
   "schemas": [
@@ -205,8 +205,8 @@
     "sha256": "b812cc704c7463af624534885e2e5b3c8a75ba11ab1495ebbaa29b81e63a6909"
   },
   "executableProvenance": {
-    "sourceHead": "pending-pack-refresh",
-    "codeArchiveSha256": "0000000000000000000000000000000000000000000000000000000000000000",
-    "dependencyClosureSha256": "ad362b3b27ea0028c2597653fb2310b1c2c950e046a2c2048c4e60560f595a22"
+    "sourceHead": "41bf71dbd1eb884d4f3ddf5b89931d4b23d57183",
+    "codeArchiveSha256": "fd7f9ed72a6eaa4e62e2b06cf16d216d21e1a6c91dd7217ab12339d6e989c76a",
+    "dependencyClosureSha256": "e6f4a3059e9eff98cf7c2960915dc65ea894329520c132bce8bbc78ede9030a3"
   }
 }
