@@ -84,16 +84,14 @@ describe("shared provenance registry (L4)", () => {
     }
   });
 
-  it("keeps the public exports map unchanged", async () => {
+  it("matches the release candidate's public exports map", async () => {
     const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
       exports: Record<string, Record<string, string>>;
     };
     const manifest = JSON.parse(readFileSync(join(root, "candidate-manifest.json"), "utf8")) as {
       exports: Record<string, Record<string, string>>;
     };
-    expect(Object.keys(pkg.exports).sort()).toEqual(
-      [...Object.keys(manifest.exports), "./session-front-contracts", "./lineage-registry", "./h2a-lineage", "./dreaming"].sort(),
-    );
+    expect(pkg.exports).toEqual(manifest.exports);
     expect(pkg.exports["./archi"]).toEqual({
       types: "./dist/archi.d.ts",
       import: "./dist/archi.js",
@@ -118,9 +116,6 @@ describe("shared provenance registry (L4)", () => {
       types: "./dist/dreaming.d.ts",
       import: "./dist/dreaming.js",
     });
-    for (const [key, value] of Object.entries(manifest.exports)) {
-      expect(pkg.exports[key], `exports[${key}]`).toEqual(value);
-    }
     const archi = (await import("../src/archi.js")) as Record<string, unknown>;
     expect(Object.keys(archi).sort()).toEqual([
       "ARCHI_ARCHIMATE_DIAGNOSTIC_CODES",
