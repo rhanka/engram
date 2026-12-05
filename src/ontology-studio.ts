@@ -329,6 +329,7 @@ function sendAsset(response: ServerResponse, result: StudioAssetResult): void {
   response.writeHead(result.status, {
     "content-type": result.contentType,
     "cache-control": "no-store",
+    ...result.headers,
   });
   response.end(result.body);
 }
