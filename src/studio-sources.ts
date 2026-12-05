@@ -33,7 +33,15 @@ import {
   PROVENANCE_SIDECAR_RELPATH,
 } from "./converted-provenance.js";
 import { collectCitedSourceFiles, normalizeSourceRelPath } from "./studio-export.js";
-import type { StudioAssetResult } from "./studio-assets.js";
+import { GRAPH_JSON_MAX_BYTES } from "./graph-size-guard.js";
+import { citedSourceHeaders, type StudioAssetResult } from "./studio-assets.js";
+
+/**
+ * Largest cited document this route will read into memory: the SAME cap engram
+ * already applies to graph files ({@link GRAPH_JSON_MAX_BYTES}, 512 MiB), so
+ * there is one cap to reason about.
+ */
+export const SOURCE_MAX_BYTES = GRAPH_JSON_MAX_BYTES;
 
 /**
  * Bundle/route prefix the cited-source adapter fetches under. The SPA resolves
@@ -124,17 +132,24 @@ export function resolveSourceFile(relPath: string, roots: string[]): string | nu
  * cannot accidentally fall through to the SPA shell — answering an asset request
  * with `index.html` at HTTP 200 is exactly the failure that made the viewer
  * render the studio's own chrome as "the cited source".
+ *
+ * Every result carries the hardening headers, and the size stat runs BEFORE the
+ * read (413). The archive guard (422) is deliberately NOT wired here: this path
+ * ships bytes and never decompresses, so `zipWithinCaps` stays parse/client-side.
  */
 export function serveCitedSourceFile(relPath: string, roots: string[]): StudioAssetResult {
+  const headers = citedSourceHeaders(normalizeSourceRelPath(relPath) ?? relPath);
   const file = resolveSourceFile(relPath, roots);
+  const text = "text/plain; charset=utf-8";
   if (!file) {
-    return {
-      status: 404,
-      contentType: "text/plain; charset=utf-8",
-      body: `cited source not found: ${relPath}`,
-    };
+    return { status: 404, contentType: text, body: `cited source not found: ${relPath}`, headers };
   }
-  return { status: 200, contentType: sourceMimeFor(file), body: readFileSync(file) };
+  const { size } = statSync(file);
+  if (size > SOURCE_MAX_BYTES) {
+    const body = `cited source ${relPath} is ${size} bytes, exceeds ${SOURCE_MAX_BYTES} byte cap (refused unread)`;
+    return { status: 413, contentType: text, body, headers };
+  }
+  return { status: 200, contentType: sourceMimeFor(file), body: readFileSync(file), headers };
 }
 
 // ---------------------------------------------------------------------------
@@ -239,7 +254,8 @@ export function serveStudioSource(
   const roots = studioSourceRoots(stateDir, sourcesRoot);
   if (relPath === "provenance.json") {
     const { json } = buildLiveProvenance(stateDir, roots);
-    return { status: 200, contentType: "application/json; charset=utf-8", body: json };
+    const headers = citedSourceHeaders(relPath);
+    return { status: 200, contentType: "application/json; charset=utf-8", body: json, headers };
   }
   return serveCitedSourceFile(relPath, roots);
 }
