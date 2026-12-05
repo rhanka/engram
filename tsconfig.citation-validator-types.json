@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true, "rootDir": ".", "allowJs": true, "types": ["node"] },
+  "include": ["src/citation-validator/**/*", "tests/citation-validator*.test.ts"],
+  "exclude": ["node_modules", "dist"]
+}
