@@ -647,17 +647,19 @@ describe("scrap import rows", () => {
     expect(crow.fields.company).toMatchObject({ value: "Acme Canada Inc.", quote: q, sha256: h });
   });
 
-  it("scrap prompt keeps entities undecoded with a pinned hash (kills mutant: textOf-decodes-entities)", async () => {
+  it("scrap prompt decodes HTML character references once with a pinned hash", async () => {
     const html = "<html><body><p>Visit us at 1705 Tech Avenue #1 &amp; 3 Toronto for details.</p></body></html>";
     const h = sha256(html);
     const d = makeCapture(MISSION_TEXT, [okRow("p1", [h])], { [h]: html });
     const r = await runCli(["scrap", "prompt", "--capture", d, "--mission", join(d, "mission.json"), "--id", "p1"]);
     expect(r.code).toBe(0);
-    expect(r.out).toContain("#1 &amp; 3 Toronto");
+    expect(r.out).toContain("#1 & 3 Toronto");
+    expect(r.out).not.toContain("#1 &amp; 3");
     const j = await promptJson(d, "p1");
     expect(j.message).toBe(r.out);
-    expect(j.message).toContain("#1 &amp; 3");
-    expect(j.prompt_sha256).toBe("b2bd9c04bc9385600ae362540958f095f1272755204508185814ef2024e1e639");
+    expect(j.message).toContain("#1 & 3");
+    expect(j.message).not.toContain("#1 &amp; 3");
+    expect(j.prompt_sha256).toBe("3ca80b3e5e9253a483484c495ee8451b8256237e58c31e768a93693e9f1d7b9c");
   });
 });
 
