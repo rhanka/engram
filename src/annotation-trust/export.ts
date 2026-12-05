@@ -1,5 +1,6 @@
 // Lot 6: pure JSON-LD 1.1 export view over validated annotation streams (§1, §7).
 import { PREFIXES } from "./profile.js"; import type { AI, Entry, Value } from "./types.js";
+import { FIELD_EXTENSION_TERMS } from "./field-extension.js";
 export type JsonLdRef = { readonly "@id": string }; const ref = (id: string): JsonLdRef => ({ "@id": id });
 export type JsonLdNode = JsonLdRef & { readonly "@type"?: readonly string[]; readonly [k: string]: unknown };
 export type JsonLdDocument = { readonly "@context": Readonly<Record<string, string | number>>;
@@ -50,10 +51,12 @@ export function exportStreamJsonLd(entries: readonly Entry[]): JsonLdDocument {
     id = `_:ann-${e.revision}`): JsonLdNode => ({ ...base(e, id, a, r, g), "oa:motivatedBy": ref("oa:assessing"),
     "oa:hasTarget": ref(j), "oa:hasBody": { decision: d, ...x, ...meta(e) } });
   const vf = (e: Entry, svId: string, v: Value) => {
-    if (v.kind === "field") throw new Error("annotation-trust: field values are unsupported in JSON-LD export");
+    const fx = v.kind === "field" ? { schema: structuredClone(v.schema), field: v.field } : {};
     return {
-      "oa:motivatedBy": ref(v.kind === "class" ? "oa:classifying" : "oa:commenting"), "oa:hasTarget": ref(svId),
-      "oa:hasBody": v.kind === "note" ? tb(v.text) : tb(v.code, { vocabulary: structuredClone(v.vocabulary) }),
+      "oa:motivatedBy": ref(v.kind === "class" ? "oa:classifying" : v.kind === "note" ? "oa:commenting"
+        : FIELD_EXTENSION_TERMS.motivation[0]!), "oa:hasTarget": ref(svId), "oa:hasBody": v.kind === "note" ? tb(v.text)
+        : v.kind === "field" ? (v.value === null ? { absent: true, ...fx } : tb(v.value, fx))
+        : tb(v.code, { vocabulary: structuredClone(v.vocabulary) }),
       ...(inv.has(e.revision) ? { "prov:wasInvalidatedBy": ref(inv.get(e.revision)!) } : {}),
     };
   };
