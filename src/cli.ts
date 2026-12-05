@@ -5123,6 +5123,20 @@ export async function main(): Promise<void> {
       }
     });
 
+  exportCommand
+    .command("sheets")
+    .description("Project graph.json into typed Entities and Relations tables for Sheets/Excel")
+    .option("--graph <path>", "Path to graph.json", resolveGraphInputPath())
+    .option("--out <path>", "Path to write sheets-projection.json (stdout if omitted)")
+    .action(async (opts) => {
+      try {
+        const outPath = opts.out ? resolve(opts.out) : undefined;
+        const { toSheetsProjection } = await import("./sheets-projection.js");
+        const p = toSheetsProjection(resolveGraphInputPath(opts.graph), outPath);
+        console.log(outPath ? `Sheets projection written to ${outPath} (${p.counts.entities} entities, ${p.counts.relations} relations, ${p.counts.dropped_links} dropped)` : JSON.stringify(p, null, 2));
+      } catch (err) { console.error(`error: ${err instanceof Error ? err.message : String(err)}`); process.exit(1); }
+    });
+
   const studioCommand = program
     .command("studio")
     .description("Static Ontology Studio export (the self-contained visual output)");
