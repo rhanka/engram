@@ -205,6 +205,7 @@
     "@sentropic/llm-mesh": ">=0.38.0 <0.40.0",
     "@sentropic/mcp-broker": "0.1.0",
     "@sentropic/mcp-platform": "0.4.3",
+    "apache-arrow": "21.2.0",
     "faster-whisper-ts": "^1.2.1",
     "officeparser": "^7.0.2",
     "tree-sitter-c-sharp": "^0.23.1",
@@ -228,6 +229,9 @@
       "optional": true
     },
     "@sentropic/mcp-platform": {
+      "optional": true
+    },
+    "apache-arrow": {
       "optional": true
     },
     "faster-whisper-ts": {
@@ -282,6 +286,7 @@
     "@sentropic/mcp-broker": "0.1.0",
     "@sentropic/mcp-platform": "0.4.3",
     "@types/node": "^25.8.0",
+    "apache-arrow": "21.2.0",
     "neo4j-driver": "^6.0.1",
     "officeparser": "^7.0.2",
     "pg": "^8.13.0",
