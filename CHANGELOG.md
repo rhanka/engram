@@ -4,6 +4,17 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 
 This fork (`graphifyy@*`) is the TypeScript line. Pre-`0.7.x` entries below refer to the upstream Python Graphify line.
 
+## 0.29.1 (2026-12-05)
+
+`0.29.0` was tagged but never published on npm: its publish job ran on a shallow checkout and failed. `0.29.1` is the first npm release of the `0.29` line. It includes everything listed under `0.29.0` below, plus the following changes.
+
+- **Ground citations on one HTML projection.** Scrap capture and citation grounding now share a single pure parse5 7.3.0 projector that yields `engram.html.plainText` v1 and `engram.html.sanitized` v1 from one decode and parse. The shared `html-projection.v1.json` vectors are the contract consumed by the cited-source viewer. The citation validator spec moves to v0.3.3 to pin this projection.
+- **Reduce field-level judgements and exchange validator bundles.** As follow-ups to E1, the field-value reducer withholds trust when a field schema pin or name does not match, maps confirm to anchored and correct to known-error, and pairs blind judgements; the JSON-LD export emits `oa:describing` field values (E2). Typed validators for the citation validator bundle manifest and bulk payload compute deterministic RFC 8785 digests (E3a).
+- **Serve cited sources safely.** Every `/sources/*` response from the studio carries `nosniff`. HTML, XHTML, SVG and DOCX sources are sandboxed by CSP and served as attachments based on the resolved file, and a request above the graph size cap gets a 413 before any read (E-S).
+- **Admit corpus fragments with their provenance.** Versioned fragments with producer pin verification and AST and semantic payloads are admitted into the corpus (P08a), and fragment input now goes through typed citation and provenance records (P08b).
+- **Project graphs into spreadsheets.** A deterministic Entities and Relations table projection of `engram-graph/2` applies the graph size guard, memory freshness and source-overwrite checks.
+- **Publish from a full checkout.** The publish job fetches the full history, so the ontology guardian replay tests run by `prepublishOnly` can archive their pinned baseline commit.
+
 ## 0.29.0 (2026-12-03)
 
 - **Record session activity and resume with bounded context.** Session-front contracts provide typed, idempotent intake for session events, durable receipts, and extraction batches. Hosts can opt into the journal, request a full view or a diff, resume from a watermark after compaction, and amend context through a gate. Mandate and Track guards govern context access. Read-only delivery, the journal's disclosure rule, deny-lists, PII screening, pseudonyms, and retention controls govern which content can leave the workspace.
