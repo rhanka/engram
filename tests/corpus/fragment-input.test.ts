@@ -661,4 +661,288 @@ describe("P08 typed admission", () => {
       }
     }
   });
+
+  it("P08b.1 rejects malformed citations on graph nodes, edges and edge observations", async () => {
+    const validEdge = { source: "n", target: "n", relation: "calls", confidence: "EXTRACTED" as const, source_file: "tiny" };
+    const { source_file: _missing, ...citationWithoutSource } = citation;
+    const validPayload = (mode: "ast" | "semantic") => {
+      const nodes = [{ ...node(), citations: [citation] }];
+      const edges = [{ ...validEdge, citations: [citation], evidence_observations: [{ source_file: "tiny", citations: [citation] }] }];
+      return mode === "ast"
+        ? { nodes, edges }
+        : semanticPayload({ ...native("source-a"), nodes, edges });
+    };
+    const invalidPayloads = [
+      (p: VersionedFragment["payload"]) => ({ ...p, nodes: [{ ...node(), citations: [citationWithoutSource] }] }),
+      (p: VersionedFragment["payload"]) => ({ ...p, edges: [{ ...validEdge, citations: [{ ...citation, region: [0, 1] }] }] }),
+      (p: VersionedFragment["payload"]) => ({ ...p, edges: [{ ...validEdge, evidence_observations: [{ citations: [citation] }] }] }),
+      (p: VersionedFragment["payload"]) => ({ ...p, edges: [{ ...validEdge, evidence_observations: [{ source_file: "tiny", citations: [{ ...citation, modality: "video" }] }] }] }),
+    ];
+    for (const mode of ["ast", "semantic"] as const) {
+      const valid = snapshotFragment(base({ mode, extraction: validPayload(mode) }));
+      const okIndex = catalogue();
+      expect(okIndex.record(valid, "tiny")).toBe("stored");
+      expect(okIndex.record(JSON.stringify(valid), "tiny")).toBe("replayed");
+      const writer = iterateFragments(okIndex, [])[Symbol.asyncIterator]();
+      const written = await writer.next();
+      expect(written.value.payload.nodes[0]?.citations).toEqual([citation]);
+      expect(written.value.payload.edges[0]?.citations).toEqual([citation]);
+      expect(written.value.payload.edges[0]?.evidence_observations).toEqual([{ source_file: "tiny", citations: [citation] }]);
+      expect(Object.isFrozen(written.value.payload.nodes[0]?.citations?.[0])).toBe(true);
+      for (const mutate of invalidPayloads) {
+        const payload = mutate(valid.payload) as VersionedFragment["payload"];
+        fails(() => snapshotFragment(base({ mode, extraction: payload })), "bad-payload");
+        const forged = rehash(valid, { payload });
+        const another = rehash(forged, { fragment_id: "b" });
+        const fresh = catalogue([["tiny", "xy"], ["alternate", "ab"]]);
+        for (const candidate of [forged, JSON.stringify(forged), another, JSON.stringify(another)]) {
+          refuses(fresh, candidate, "bad-payload");
+        }
+        const followUp = snapshotFragment(base({ fragment_id: "probe", sourceBytes: "ab", coveredRanges: [range("alternate")] }));
+        expect(fresh.record(followUp, "alternate")).toBe("stored");
+        const populated = catalogue();
+        expect(populated.record(valid, "tiny")).toBe("stored");
+        for (const candidate of [forged, JSON.stringify(forged), another, JSON.stringify(another)]) {
+          refuses(populated, candidate, "bad-payload");
+        }
+      }
+    }
+  });
+
+  it("R4.1 rejects mistyped native records in objects and JSON text", () => {
+    const valid = snapshotFragment(base({ mode: "semantic", extraction: semanticPayload({ ...native("source-a"), ...nativeCollections }) }));
+    const { source_file: _missing, ...citationWithoutSource } = citation;
+    const invalidMembers = [
+      ["mentions", { ...nativeCollections.mentions[0], canonical_id: false }],
+      ["mentions", { ...nativeCollections.mentions[0], confidence_handle: 1 }],
+      ["canonical_entities", { ...nativeCollections.canonical_entities[0], aliases: [1] }],
+      ["occurrences", { ...nativeCollections.occurrences[0], linked_entity_ids: 1 }],
+      ["evidence", { ...nativeCollections.evidence[0], bbox: [0, 0, 1] }],
+      ["evidence", { ...nativeCollections.evidence[0], citations: [citationWithoutSource] }],
+      ["evidence", { ...nativeCollections.evidence[0], citations: [{ ...citation, region: [0, 1] }] }],
+      ["mappings", { ...nativeCollections.mappings[0], assertion_basis: [false] }],
+      ["evidence", { ...nativeCollections.evidence[0], citations: [{ ...citation, quoteSpan: [0, "4"] }] }],
+      ["evidence", { ...nativeCollections.evidence[0], citations: [{ ...citation, modality: "audio" }] }],
+      ["evidence", { ...nativeCollections.evidence[0], citations: [{ ...citation, confidence: "AMBIGUOUS" }] }],
+    ] as const;
+    for (const [key, item] of invalidMembers) {
+      const payload = { ...valid.payload, extensions: { ...valid.payload.extensions, [key]: [item] } };
+      const forged = rehash(valid, { payload });
+      const another = rehash(forged, { fragment_id: "b" });
+      const index = catalogue([["tiny", "xy"], ["alternate", "ab"]]);
+      for (const candidate of [forged, JSON.stringify(forged), another, JSON.stringify(another)]) {
+        refuses(index, candidate, "bad-payload");
+      }
+      const followUp = snapshotFragment(base({ fragment_id: "probe", sourceBytes: "ab", coveredRanges: [range("alternate")] }));
+      expect(index.record(followUp, "alternate")).toBe("stored");
+      const populated = catalogue();
+      expect(populated.record(valid, "tiny")).toBe("stored");
+      for (const candidate of [forged, JSON.stringify(forged), another, JSON.stringify(another)]) {
+        refuses(populated, candidate, "bad-payload");
+      }
+      fails(() => snapshotFragment(base({ mode: "semantic", extraction: payload })), "bad-payload");
+    }
+  });
+
+  it("R4.2 an AST hyperedge changes fragment identity", async () => {
+    const call = { ...hyperedge, id: "ast:call", nodes: ["n", "other-file"], note: { order: [2, 1] } };
+    const secondCall = { ...hyperedge, id: "ast:call-2", nodes: ["n", "third-file"] };
+    const extraction: Extraction = { ...native("source-a"), hyperedges: [call, secondCall] };
+    const { hyperedges: _removed, ...withoutCall } = extraction;
+    const withEdges = snapshotFragment(base(astPayload(extraction, "tiny")));
+    const reordered = snapshotFragment(base(astPayload({ ...extraction, hyperedges: [secondCall, call] }, "tiny")));
+    const withoutEdges = snapshotFragment(base(astPayload(withoutCall, "tiny")));
+    const withEmpty = snapshotFragment(base(astPayload({ ...extraction, hyperedges: [] }, "tiny")));
+    expect(new Set([payloadDigest(withEdges.payload), payloadDigest(withoutEdges.payload), payloadDigest(withEmpty.payload)]).size).toBe(3);
+    expect(new Set([withEdges.fragment_digest, withoutEdges.fragment_digest, withEmpty.fragment_digest, reordered.fragment_digest]).size).toBe(4);
+    expect(withoutEdges.payload).not.toHaveProperty("hyperedges");
+    expect(withEmpty.payload.hyperedges).toEqual([]);
+    for (const [first, second] of [[withEdges, withoutEdges], [withoutEdges, withEdges], [withEdges, withEmpty]] as const) {
+      const index = catalogue();
+      expect(index.record(first, "tiny")).toBe("stored");
+      refuses(index, second, "origin-collision");
+    }
+    const writer = iterateFragments(catalogue(), [["tiny", withEdges]])[Symbol.asyncIterator]();
+    const { value } = await writer.next();
+    expect(value.payload.hyperedges).toEqual([call, secondCall]);
+    expect(Object.isFrozen(value.payload.hyperedges[0])).toBe(true);
+    expect(Object.isFrozen(value.payload.hyperedges[0].note.order)).toBe(true);
+  });
+
+  it("R4.3 snapshot getters and root or nested proxies are refused with zero calls", () => {
+    for (const [field, suffix] of [["fragment_id", "bad-id"], ["extraction", "bad-payload"], ["sourceBytes", "bad-bytes"]] as const) {
+      for (const throws of [false, true]) {
+        const input = base();
+        const value = input[field];
+        let calls = 0;
+        Object.defineProperty(input, field, { get() { calls++; if (throws) throw Error("getter evaluated"); return value; } });
+        fails(() => snapshotFragment(input), suffix);
+        expect(calls).toBe(0);
+      }
+    }
+    let calls = 0;
+    const nested = base();
+    Object.defineProperty(nested.extraction.nodes[0], "label", { get() { calls++; throw Error("nested getter evaluated"); } });
+    fails(() => snapshotFragment(nested), "bad-payload");
+    expect(calls).toBe(0);
+    const bytes = Buffer.from("!xy!").subarray(1, 3);
+    for (const key of ["buffer", "byteOffset", "byteLength", "length", "constructor", Symbol.iterator]) {
+      Object.defineProperty(bytes, key, { get() { calls++; throw Error("buffer property evaluated"); } });
+    }
+    expect(snapshotFragment(base({ sourceBytes: bytes })).input_digest).toBe(hash("xy"));
+    expect(calls).toBe(0);
+    fails(() => snapshotFragment(base({ sourceBytes: Object.create(Buffer.prototype) })), "bad-bytes");
+    let traps = 0;
+    const trapHandler = new Proxy<ProxyHandler<object>>({}, {
+      get(_target, trap) {
+        return (...args: unknown[]) => {
+          traps++;
+          return (Reflect as unknown as Record<PropertyKey, (...a: unknown[]) => unknown>)[trap]!(...args);
+        };
+      },
+    });
+    const proxy = <T extends object>(target: T): T => new Proxy<T>(target, trapHandler as ProxyHandler<T>);
+    const valid = snapshotFragment(base());
+    fails(() => snapshotFragment(base({ sourceBytes: proxy(Buffer.from("xy")) })), "bad-bytes");
+    const nestedProxies = [
+      [base({ extraction: { ...base().extraction, extensions: { wrapped: proxy({ v: 7 }) } } }),
+        { ...valid, payload: { ...valid.payload, extensions: { wrapped: proxy({ v: 7 }) } } }, "bad-payload"],
+      [base({ pins: { ...PINS, model: proxy({}) as unknown as string } }),
+        { ...valid, pins: { ...valid.pins, model: proxy({}) as unknown as string } }, "bad-pin"],
+      [base({ coveredRanges: [proxy(range())] }),
+        { ...valid, covered_ranges: [proxy(range())] }, "bad-range"],
+    ] as const;
+    for (const [snapInput, admitInput, suffix] of nestedProxies) {
+      fails(() => snapshotFragment(snapInput), suffix);
+      refusesFreshAndKnown(admitInput, suffix);
+    }
+    fails(() => configurationPins({ nested: proxy({ v: 1 }) }), "bad-pin");
+    const getterOptions: Record<string, unknown> = {};
+    Object.defineProperty(getterOptions, "a", { enumerable: true, get() { calls++; return 1; } });
+    fails(() => configurationPins(getterOptions), "bad-pin");
+    expect(calls).toBe(0);
+    for (const target of [base(), []] as object[]) {
+      const live = proxy(target);
+      fails(() => snapshotFragment(live as SnapshotInput), "bad-payload");
+      refusesFreshAndKnown(live, "bad-payload");
+      fails(() => configurationPins(live as Record<string, unknown>), "bad-pin");
+      const { proxy: revoked, revoke } = Proxy.revocable(target, trapHandler);
+      revoke();
+      fails(() => snapshotFragment(revoked as SnapshotInput), "bad-payload");
+      refusesFreshAndKnown(revoked, "bad-payload");
+      fails(() => configurationPins(revoked as Record<string, unknown>), "bad-pin");
+    }
+    expect(traps).toBe(0);
+  });
+
+  it("R4.4 the 128-container limit and signed-zero normalization hold across JSON replay", async () => {
+    function atDepth(wrappers: number, leaf: unknown, alternating = false) {
+      let v = leaf;
+      for (let i = 0; i < wrappers; i++) v = alternating && i % 2 === 1 ? [v] : { x: v };
+      return { ...base().extraction, extensions: { v } };
+    }
+    for (const [wrappers, leaf, alternating] of [[125, 1, false], [124, [], false], [124, {}, false], [124, [], true]] as const) {
+      const fragment = snapshotFragment(base({ extraction: atDepth(wrappers, leaf, alternating) }));
+      const text = JSON.stringify(fragment);
+      const forms = [fragment, JSON.parse(text), text];
+      const digests = new Set<string>();
+      for (const first of forms) {
+        const index = catalogue();
+        const stored = index.admitFragment(first, "tiny");
+        expect(stored.status).toBe("stored");
+        for (const other of forms) {
+          const replay = index.admitFragment(other, "tiny");
+          expect(replay.status).toBe("replayed");
+          expect(replay.fragment).toBe(stored.fragment);
+        }
+        expect(index.entries()).toHaveLength(1);
+        digests.add(index.digest());
+      }
+      expect(digests.size).toBe(1);
+      const excessive = atDepth(wrappers + 1, leaf, alternating);
+      fails(() => snapshotFragment(base({ extraction: excessive })), "bad-payload");
+      const forged = rehash(fragment, { payload: excessive });
+      for (const candidate of [forged, JSON.stringify(forged)]) {
+        const index = catalogue();
+        refuses(index, candidate, "bad-payload");
+        expect(index.record(fragment, "tiny")).toBe("stored");
+        refuses(index, candidate, "bad-payload");
+      }
+    }
+    const f64Hex = (n: number) => {
+      const buf = new ArrayBuffer(8);
+      new DataView(buf).setFloat64(0, n, false);
+      return Buffer.from(buf).toString("hex");
+    };
+    const zeroEvidence = [{ ...nativeCollections.evidence[0]!, confidence: -0, bbox: [-0, 0, 0.5, 1] as [number, number, number, number] }];
+    const snapped = snapshotFragment(base({ mode: "semantic", extraction: semanticPayload({ ...native("source-a"), evidence: zeroEvidence }) }));
+    expect(f64Hex((snapped.payload.extensions?.evidence as Array<{ confidence: number }>)[0]!.confidence)).toBe("0000000000000000");
+    const negZeroText = JSON.stringify(snapped).replace('"confidence":0', '"confidence":-0').replace('"bbox":[0,', '"bbox":[-0,');
+    const negZeroObj = JSON.parse(negZeroText) as VersionedFragment;
+    expect(f64Hex((negZeroObj.payload.extensions?.evidence as Array<{ confidence: number }>)[0]!.confidence)).toBe("8000000000000000");
+    const catDigests = new Set<string>();
+    const fragDigests = new Set<string>();
+    for (const pair of [[negZeroText, negZeroObj], [negZeroObj, negZeroText]] as const) {
+      const index = catalogue();
+      const first = index.admitFragment(pair[0], "tiny");
+      const second = index.admitFragment(pair[1], "tiny");
+      expect(first.status).toBe("stored");
+      expect(second.status).toBe("replayed");
+      expect(second.fragment).toBe(first.fragment);
+      expect(index.entries()).toHaveLength(1);
+      catDigests.add(index.digest());
+      fragDigests.add(first.fragment.fragment_digest);
+      const admittedEv = (first.fragment.payload.extensions?.evidence as Array<{ confidence: number; bbox: number[] }>)[0]!;
+      expect(f64Hex(admittedEv.confidence)).toBe("0000000000000000");
+      expect(f64Hex(admittedEv.bbox[0]!)).toBe("0000000000000000");
+      const written: VersionedFragment[] = [];
+      for await (const item of iterateFragments(index, [])) written.push(item);
+      expect(written).toHaveLength(1);
+      const writtenEv = (written[0]!.payload.extensions?.evidence as Array<{ confidence: number; bbox: number[] }>)[0]!;
+      expect(f64Hex(writtenEv.confidence)).toBe("0000000000000000");
+      expect(f64Hex(writtenEv.bbox[0]!)).toBe("0000000000000000");
+    }
+    expect(catDigests.size).toBe(1);
+    expect(fragDigests.size).toBe(1);
+  });
+
+  it("R4.5 strict text errors retain the field code and report bad-payload before a root value starts", () => {
+    const valid = snapshotFragment(base());
+    const brokenString = "\ud800";
+    for (const [changes, suffix] of [
+      [{ fragment_id: brokenString }, "bad-id"], [{ origin: brokenString }, "bad-origin"],
+      [{ covered_ranges: [range(brokenString)] }, "bad-range"], [{ pins: { ...valid.pins, model: brokenString } }, "bad-pin"],
+      [{ input_digest: brokenString }, "bad-digest"], [{ fragment_digest: brokenString }, "bad-digest"],
+      [{ covered_ranges: [range("tiny", 0, 2 ** 53)] }, "bad-range"],
+    ] as const) {
+      const candidate = { ...valid, ...changes };
+      refusesFreshAndKnown(candidate, suffix);
+      refusesFreshAndKnown(JSON.stringify(candidate), suffix);
+    }
+    const text = JSON.stringify({ ...valid, fragment_id: brokenString }).replace('"fragment_id"', '"fragment_\\u0069d"');
+    refusesFreshAndKnown(text, "bad-id");
+    const validText = JSON.stringify(valid);
+    refusesFreshAndKnown(`{"fragment_\\u0069d":"same",${validText.slice(1)}`, "bad-payload");
+    refusesFreshAndKnown(validText.replace('"fragment_id":"a"', '"fragment_id" "a"'), "bad-payload");
+    refusesFreshAndKnown(validText.replace('"model":null', '"model":null,"model":"duplicate"'), "bad-pin");
+    refusesFreshAndKnown(validText.replace('"model":null', '"model":1e999'), "bad-pin");
+    refusesFreshAndKnown(`{"surprise":"\\ud800",${validText.slice(1)}`, "bad-payload");
+    for (const field of ["origin", "fragment_id", "mode"] as const) {
+      for (const malformed of [`{"${field}":}`, `{"${field}":`, `{"${field}":,"producer":"${PRODUCER}"}`]) {
+        refusesFreshAndKnown(malformed, "bad-payload");
+      }
+    }
+    refusesFreshAndKnown('{"pins":{"model":}}', "bad-pin");
+  });
+
+  it("R4.6 a malformed source reference fails before byte lookup", () => {
+    const valid = snapshotFragment(base({ coveredRanges: [] }));
+    const index = catalogue();
+    for (const populated of [false, true]) {
+      if (populated) expect(index.record(valid, "tiny")).toBe("stored");
+      for (const ref of ["", 1, "\ud800"]) refuses(index, valid, "bad-range", ref as string);
+      refuses(index, valid, "bad-bytes", "unregistered");
+    }
+    expect(index.record(JSON.stringify(valid), "tiny")).toBe("replayed");
+  });
 });
