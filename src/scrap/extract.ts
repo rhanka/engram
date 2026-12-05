@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createDirectTextJsonClient, directProviderCredentialEnv, parseJsonFromLlmText, type DirectLlmProvider } from "../llm-execution.js";
-import { quoteMatches } from "./quote-match.js";
+import { projectHtmlSnapshot } from "./html-snapshot.js";
+import { quoteMatchesPredecoded } from "./quote-match.js";
 import { getMeshErrorAttempts, isRoutePlanError, isSeatAcquisitionError } from "../llm-mesh-errors.js";
 export interface RecordSubField { name: string; instruction?: string }
 export interface MissionField { name: string; kind?: "scalar" | "record"; max_values?: number; fields?: RecordSubField[] }
@@ -35,7 +36,6 @@ export const SCRAP_EXTRACT_SCHEMA = "scrap-extract";
 export const SCRAP_PACKET_BUDGET = 24000;
 type TokenCounts = { input: number; output: number; reasoning: number; total: number };
 type WindowBucket = { startMs: number; endMs: number; calls: number; byModel: Record<string, number> };
-const textOf = (h: string): string => h.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 const num = (v: unknown): number | undefined => typeof v === "number" && Number.isFinite(v) ? v : undefined;
 const str = (v: unknown): string | undefined => typeof v === "string" && v.trim() ? v.trim() : undefined;
 const quoteOf = (v: unknown): string | null => typeof v === "string" && v.trim() ? v : null;
@@ -159,7 +159,7 @@ export function packetPrompt(
 ): { texts: PacketTexts[]; prompt: string } {
   const texts = (packet.pages ?? []).map((p) => ({
     sha: p.sha256,
-    text: textOf(readFileSync(join(captureDir, "snapshots", `${p.sha256}.html`), "utf-8")),
+    text: projectHtmlSnapshot(readFileSync(join(captureDir, "snapshots", `${p.sha256}.html`))).plainText,
   }));
   return { texts, prompt: buildPrompt(mission, names, texts.map((t) => t.text).join("\n\n").slice(0, cap)) };
 }
@@ -209,7 +209,7 @@ export function fieldsOf(
           }
           const e = isObj(rawSub) && "value" in rawSub ? rawSub : undefined;
           const q = quoteOf(e?.quote);
-          const hit = q ? texts.find((t) => quoteMatches(t.text, q)) : undefined;
+          const hit = q ? texts.find((t) => quoteMatchesPredecoded(t.text, q)) : undefined;
           if (!e || !q || !hit) {
             rec[sf.name] = { value: null, quote: null, sha256: null, reason: "unverified_quote" };
             failedSubs++;
@@ -228,14 +228,14 @@ export function fieldsOf(
         if (!isObj(item) || !("value" in item)) { dropped++; continue; }
         if (item.value == null) continue;
         const q = quoteOf(item.quote);
-        const hit = q ? texts.find((t) => quoteMatches(t.text, q)) : undefined;
+        const hit = q ? texts.find((t) => quoteMatchesPredecoded(t.text, q)) : undefined;
         if (!q || !hit) dropped++;
         else if (values.length < f.maxValues) values.push({ value: item.value, quote: q, sha256: hit.sha });
       }
       fields[f.name] = { values, unverified_dropped: dropped };
     } else {
       const e = isObj(raw) ? raw : undefined, q = quoteOf(e?.quote);
-      const hit = q ? texts.find((t) => quoteMatches(t.text, q)) : undefined;
+      const hit = q ? texts.find((t) => quoteMatchesPredecoded(t.text, q)) : undefined;
       if (!e || e.value == null) fields[f.name] = { value: null, quote: null, sha256: null };
       else if (!q || !hit) fields[f.name] = { value: null, quote: null, sha256: null, reason: "unverified_quote" };
       else fields[f.name] = { value: e.value, quote: q, sha256: hit.sha };

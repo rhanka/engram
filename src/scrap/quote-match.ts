@@ -1,20 +1,20 @@
-// Shared quote matching for scrap extract and import (via fieldsOf).
+// Shared quote matching for scrap extract, scrap import (via fieldsOf), and E4b.
 //
-// The page text used in prompts keeps HTML entities undecoded (e.g. the page
-// holds `1705 Tech Avenue #1 &amp; 3 Toronto`), so when a model decodes them
-// in its answer (`#1 & 3`) the quote is no longer an exact substring and
-// fieldsOf drops every sub-field sharing that quote (`unverified_dropped`).
-// Decode HTML character references on BOTH the page text and the quote
-// before the substring test. The prompt text itself is untouched
-// (byte-identical), and the stored value/quote stay as the model wrote them.
+// `projectHtmlSnapshot` (parse5) decodes HTML character references once when
+// projecting raw snapshot bytes to `plainText`, so `packetPrompt` and
+// `sanitizeHtml` share pre-decoded prose. `quoteMatchesPredecoded` folds
+// U+00A0 and `/\s+/g` to a single ASCII space on `plainText` without decoding
+// `plainText` a second time, tests whitespace-folded `quote` first, and falls
+// back once to `decodeHtmlEntitiesOnce(quote)` for entity-encoded claims.
+// `quoteMatches(pageText, quote)` stays unchanged for raw undecoded callers.
 //
-// Named references: the full HTML 4.01 table (W3C HTML 4.01 section 24, 252
-// names: Latin-1 supplement U+00A0-U+00FF, Latin Extended-B OElig/oelig/
-// Scaron/scaron/Yuml, spacing modifiers, Greek, punctuation, symbols, arrows
-// and mathematical/technical marks) plus apos (XHTML; not in HTML 4.01 but
-// required here). The table below is ASCII-only on purpose: every non-ASCII
-// value is built from an explicit code point. No new dependency. A trailing
-// semicolon is required; unknown names are left as-is.
+// Named references in `decodeHtmlEntitiesOnce`: the HTML 4.01 table (W3C HTML
+// 4.01 section 24, 252 names: Latin-1 supplement U+00A0-U+00FF, Latin
+// Extended-B OElig/oelig/Scaron/scaron/Yuml, spacing modifiers, Greek,
+// punctuation, symbols, arrows and mathematical/technical marks) plus `apos`
+// (XHTML). The table below is ASCII-only on purpose: every non-ASCII value is
+// built from an explicit code point. A trailing semicolon is required; unknown
+// names are left as-is.
 // Numeric references: decimal `&#NNN;` and hex `&#xHH;` (case-insensitive x);
 // 0x80-0x9F remap through the HTML Windows-1252 table; out-of-range,
 // unassigned or surrogate code points are left as-is.
@@ -154,11 +154,20 @@ export function decodeHtmlEntitiesOnce(s: string): string {
 
 const NBSP = String.fromCodePoint(0xA0);
 
-const normalizeForQuoteMatch = (s: string): string =>
-  decodeHtmlEntitiesOnce(s).split(NBSP).join(" ").replace(/\s+/g, " ");
+const foldSpace = (s: string): string => s.split(NBSP).join(" ").replace(/\s+/g, " ");
+const normalizeForQuoteMatch = (s: string): string => foldSpace(decodeHtmlEntitiesOnce(s));
 
 export function quoteMatches(pageText: string, quote: string): boolean {
   const nq = normalizeForQuoteMatch(quote);
   if (!nq.trim()) return false;
   return normalizeForQuoteMatch(pageText).includes(nq);
+}
+
+export function quoteMatchesPredecoded(plainText: string, quote: string): boolean {
+  const nq = foldSpace(quote);
+  if (!nq.trim()) return false;
+  const np = foldSpace(plainText);
+  if (np.includes(nq)) return true;
+  const dq = foldSpace(decodeHtmlEntitiesOnce(quote));
+  return Boolean(dq.trim()) && np.includes(dq);
 }

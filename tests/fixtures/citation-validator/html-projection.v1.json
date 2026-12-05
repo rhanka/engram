@@ -1,0 +1,1577 @@
+{
+  "plainTextProjection": {
+    "name": "engram.html.plainText",
+    "version": "1"
+  },
+  "sanitizedProjection": {
+    "name": "engram.html.sanitized",
+    "version": "1"
+  },
+  "vectors": [
+    {
+      "id": "r3-1-spaced-script-end",
+      "rawHtmlBase64": "PHA+QmVmb3JlPC9wPjxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vbGQmIzQzO2pzb24iPiB7ImZpZWxkIjoidmFsdWUifSA8L3NjcmlwdCA+PHA+QWZ0ZXI8L3A+",
+      "artifactSha256": "8a3dfaa66f4b87788291879ba5973554e480d338e21d5c06ea5c5c50b8242ae7",
+      "plainText": "Before After",
+      "sanitizedHtml": "<p>Before</p><p>After</p>",
+      "jsonLdBlocks": [
+        " {\"field\":\"value\"} "
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Before",
+            "suffix": " After"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "8a3dfaa66f4b87788291879ba5973554e480d338e21d5c06ea5c5c50b8242ae7"
+            },
+            "start": 0,
+            "end": 6
+          },
+          "displayed": true
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"field\":\"value\"}",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 1,
+            "end": 18
+          }
+        }
+      ]
+    },
+    {
+      "id": "r3-1-double-escaped-script",
+      "rawHtmlBase64": "PHA+QmVmb3JlPC9wPjxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vbGQmI3gyQjtqc29uIj57Im5vdGUiOiI8IS0tPHNjcmlwdD5vbmU8L3NjcmlwdD50YWlsLS0+In08L3NjcmlwdD48cD5BZnRlcjwvcD4=",
+      "artifactSha256": "86ea1c2246130107a8ede9d1df9d8ac8ec144342073d7839ba026842152daf02",
+      "plainText": "Before After",
+      "sanitizedHtml": "<p>Before</p><p>After</p>",
+      "jsonLdBlocks": [
+        "{\"note\":\"<!--<script>one</script>tail-->\"}"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "After",
+            "prefix": "Before "
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "86ea1c2246130107a8ede9d1df9d8ac8ec144342073d7839ba026842152daf02"
+            },
+            "start": 7,
+            "end": 12
+          },
+          "displayed": true
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "<!--<script>one</script>tail-->",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 9,
+            "end": 40
+          }
+        }
+      ]
+    },
+    {
+      "id": "r3-1-svg-cdata-style",
+      "rawHtmlBase64": "PHA+QmVmb3JlPC9wPjxzdmc+PG1ldGFkYXRhPjwhW0NEQVRBWzEgPiAwIDxzdHlsZT5dXT48L21ldGFkYXRhPjwvc3ZnPjxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vbGQranNvbiI+eyJyZWFsIjoxfTwvc2NyaXB0PjxwPkFmdGVyPC9wPg==",
+      "artifactSha256": "f17bf72fc69c351065619eed62a8166b4c96c104b4da2a52729742ef5920cfd8",
+      "plainText": "Before After",
+      "sanitizedHtml": "<p>Before</p><p>After</p>",
+      "jsonLdBlocks": [
+        "{\"real\":1}"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Before After"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "f17bf72fc69c351065619eed62a8166b4c96c104b4da2a52729742ef5920cfd8"
+            },
+            "start": 0,
+            "end": 12
+          },
+          "displayed": true
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"real\":1}",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "r3-1-svg-cdata-script",
+      "rawHtmlBase64": "PHA+QmVmb3JlPC9wPjxzdmc+PG1ldGFkYXRhPjwhW0NEQVRBWzEgPiAwIDxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vbGQranNvbiI+eyJwcmludGVkIjoxfTwvc2NyaXB0Pl1dPjwvbWV0YWRhdGE+PC9zdmc+PHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9sZCtqc29uIj57InJlYWwiOjF9PC9zY3JpcHQ+PHA+QWZ0ZXI8L3A+",
+      "artifactSha256": "882670b0acc1d12541e643a01c9104767984976bf35f46dab39e700f5ed15143",
+      "plainText": "Before After",
+      "sanitizedHtml": "<p>Before</p><p>After</p>",
+      "jsonLdBlocks": [
+        "{\"real\":1}"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Before After"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "882670b0acc1d12541e643a01c9104767984976bf35f46dab39e700f5ed15143"
+            },
+            "start": 0,
+            "end": 12
+          },
+          "displayed": true
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"real\":1}",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "r3-2-raw-xmp",
+      "rawHtmlBase64": "PGJvZHk+PHhtcD5SJkQ8L3htcD48cD5UYWlsPC9wPjwvYm9keT4=",
+      "artifactSha256": "58abd148e7478fb82b8853adfabf357105bde63e508527df8c3c92e9aa70482b",
+      "plainText": "R&D Tail",
+      "sanitizedHtml": "<div>R&amp;D</div><p>Tail</p>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "R&D",
+            "suffix": " Tail"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "58abd148e7478fb82b8853adfabf357105bde63e508527df8c3c92e9aa70482b"
+            },
+            "start": 0,
+            "end": 3
+          },
+          "displayed": true
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Tail",
+            "prefix": "R&D "
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "58abd148e7478fb82b8853adfabf357105bde63e508527df8c3c92e9aa70482b"
+            },
+            "start": 4,
+            "end": 8
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "r3-2-raw-noembed",
+      "rawHtmlBase64": "PGJvZHk+PG5vZW1iZWQ+UiZEPC9ub2VtYmVkPjxwPlRhaWw8L3A+PC9ib2R5Pg==",
+      "artifactSha256": "5994ca50631d55972fec8d9e99725320d44805ef4f02362540fe6351a2b15336",
+      "plainText": "R&D Tail",
+      "sanitizedHtml": "<div>R&amp;D</div><p>Tail</p>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "R&D",
+            "suffix": " Tail"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "5994ca50631d55972fec8d9e99725320d44805ef4f02362540fe6351a2b15336"
+            },
+            "start": 0,
+            "end": 3
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "r3-2-raw-noframes-body",
+      "rawHtmlBase64": "PGJvZHk+PG5vZnJhbWVzPlImRDwvbm9mcmFtZXM+PHA+VGFpbDwvcD48L2JvZHk+",
+      "artifactSha256": "9c7c47b7d98b76279936cc0aa62adc2edd99f4550854f314f9013da7c58dc29b",
+      "plainText": "R&D Tail",
+      "sanitizedHtml": "<div>R&amp;D</div><p>Tail</p>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "R&D",
+            "suffix": " Tail"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "9c7c47b7d98b76279936cc0aa62adc2edd99f4550854f314f9013da7c58dc29b"
+            },
+            "start": 0,
+            "end": 3
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "r3-2-raw-noframes-head",
+      "rawHtmlBase64": "PG5vZnJhbWVzPlImRDwvbm9mcmFtZXM+PHA+VGFpbDwvcD4=",
+      "artifactSha256": "956700ddedb74d1da019e1b7c2c4d34c82df067bd30569f4dd5f51b5ba13a4af",
+      "plainText": "R&D Tail",
+      "sanitizedHtml": "<p>Tail</p>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "R&D",
+            "suffix": " Tail"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "956700ddedb74d1da019e1b7c2c4d34c82df067bd30569f4dd5f51b5ba13a4af"
+            },
+            "start": 0,
+            "end": 3
+          },
+          "displayed": false
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Tail",
+            "prefix": "R&D "
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "956700ddedb74d1da019e1b7c2c4d34c82df067bd30569f4dd5f51b5ba13a4af"
+            },
+            "start": 4,
+            "end": 8
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "r3-3-svg-foreign-object",
+      "rawHtmlBase64": "PHA+TGVhZDwvcD48c3ZnPjxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vbGQranNvbiI+eyJzdmciOjF9PC9zY3JpcHQ+PGZvcmVpZ25PYmplY3Q+PGRpdj48cD5IaWRkZW48L3A+PHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9sZCtqc29uIj57ImZvIjoxfTwvc2NyaXB0PjwvZGl2PjwvZm9yZWlnbk9iamVjdD48L3N2Zz48c2NyaXB0IHR5cGU9ImFwcGxpY2F0aW9uL2xkK2pzb24iPnsiYWZ0ZXIiOjJ9PC9zY3JpcHQ+PHA+RW5kPC9wPg==",
+      "artifactSha256": "23b7d7cfd8ad7962fffb2eda7d01878053d521c2559ad0ee06b9771dc4acf01b",
+      "plainText": "Lead End",
+      "sanitizedHtml": "<p>Lead</p><p>End</p>",
+      "jsonLdBlocks": [
+        "{\"fo\":1}",
+        "{\"after\":2}"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Lead End"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "23b7d7cfd8ad7962fffb2eda7d01878053d521c2559ad0ee06b9771dc4acf01b"
+            },
+            "start": 0,
+            "end": 8
+          },
+          "displayed": true
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"fo\":1}",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 0,
+            "end": 8
+          }
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"after\":2}",
+          "jsonLd": {
+            "blockIndex": 1,
+            "start": 0,
+            "end": 11
+          }
+        }
+      ]
+    },
+    {
+      "id": "r3-3-math-annotation-xml",
+      "rawHtmlBase64": "PHA+TGVhZDwvcD48bWF0aD48c2NyaXB0IHR5cGU9ImFwcGxpY2F0aW9uL2xkK2pzb24iPnsibWF0aCI6MX08L3NjcmlwdD48YW5ub3RhdGlvbi14bWwgZW5jb2Rpbmc9InRleHQvaHRtbCI+PHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9sZCtqc29uIj57ImFubiI6MX08L3NjcmlwdD48L2Fubm90YXRpb24teG1sPjwvbWF0aD48c2NyaXB0IHR5cGU9ImFwcGxpY2F0aW9uL2xkK2pzb24iPnsiYWZ0ZXIiOjJ9PC9zY3JpcHQ+PHA+RW5kPC9wPg==",
+      "artifactSha256": "de3e4bc784cf55d5d7eb3c88aa1e854a25dc41afcfe556a97700d1e7bd8144df",
+      "plainText": "Lead End",
+      "sanitizedHtml": "<p>Lead</p><p>End</p>",
+      "jsonLdBlocks": [
+        "{\"ann\":1}",
+        "{\"after\":2}"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "jsonLd",
+          "exact": "{\"ann\":1}",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 0,
+            "end": 9
+          }
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"after\":2}",
+          "jsonLd": {
+            "blockIndex": 1,
+            "start": 0,
+            "end": 11
+          }
+        }
+      ]
+    },
+    {
+      "id": "r3-3-svg-direct-script",
+      "rawHtmlBase64": "PHA+Q2FsbDxzdmc+PHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9sZCtqc29uIj57InN2ZyI6MX08L3NjcmlwdD48dGV4dD5waG9uZTwvdGV4dD48L3N2Zz51czwvcD4=",
+      "artifactSha256": "b41bcd685f61ccb13b4af1e61bdd64f28c4d49a3f5d913c5eb44acc7f27fdff2",
+      "plainText": "Call us",
+      "sanitizedHtml": "<p>Call us</p>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Call us"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "b41bcd685f61ccb13b4af1e61bdd64f28c4d49a3f5d913c5eb44acc7f27fdff2"
+            },
+            "start": 0,
+            "end": 7
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "r3-4-abrupt-comment-short",
+      "rawHtmlBase64": "PHA+QmVmb3JlPC9wPjwhLS0+PHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9sZCtqc29uIj57ImFicnVwdCI6MX08L3NjcmlwdD48cD5BZnRlcjwvcD4=",
+      "artifactSha256": "81c0cab1a2d5228b9d76d4939b3ca4e147cb816d73bc7935565b660d0bea6515",
+      "plainText": "Before After",
+      "sanitizedHtml": "<p>Before</p><p>After</p>",
+      "jsonLdBlocks": [
+        "{\"abrupt\":1}"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Before After"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "81c0cab1a2d5228b9d76d4939b3ca4e147cb816d73bc7935565b660d0bea6515"
+            },
+            "start": 0,
+            "end": 12
+          },
+          "displayed": true
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"abrupt\":1}",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 0,
+            "end": 12
+          }
+        }
+      ]
+    },
+    {
+      "id": "r3-4-abrupt-comment-dash",
+      "rawHtmlBase64": "PHA+QmVmb3JlPC9wPjwhLS0tPjxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vbGQranNvbiI+eyJhYnJ1cHQiOjJ9PC9zY3JpcHQ+PHA+QWZ0ZXI8L3A+",
+      "artifactSha256": "6d04efea84981914f9a6b42ad695af82e7d79b0a791dcf24e7f5ed3f5b79cd2d",
+      "plainText": "Before After",
+      "sanitizedHtml": "<p>Before</p><p>After</p>",
+      "jsonLdBlocks": [
+        "{\"abrupt\":2}"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Before After"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "6d04efea84981914f9a6b42ad695af82e7d79b0a791dcf24e7f5ed3f5b79cd2d"
+            },
+            "start": 0,
+            "end": 12
+          },
+          "displayed": true
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"abrupt\":2}",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 0,
+            "end": 12
+          }
+        }
+      ]
+    },
+    {
+      "id": "r3-5-plaintext-printed",
+      "rawHtmlBase64": "PGJvZHk+PHBsYWludGV4dD5FeGFtcGxlOiA8c2NyaXB0IHR5cGU9ImFwcGxpY2F0aW9uL2xkK2pzb24iPnsicHJpbnRlZCI6MX08L3NjcmlwdD4=",
+      "artifactSha256": "67d0a09280c5ef001929ad04751ab80ac3248a2276ac2830902798951f473599",
+      "plainText": "Example: <script type=\"application/ld+json\">{\"printed\":1}</script>",
+      "sanitizedHtml": "<div>Example: &lt;script type=\"application/ld+json\"&gt;{\"printed\":1}&lt;/script&gt;</div>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Example: <script type=\"application/ld+json\">{\"printed\":1}</script>"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "67d0a09280c5ef001929ad04751ab80ac3248a2276ac2830902798951f473599"
+            },
+            "start": 0,
+            "end": 66
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "r3-5-noscript-printed",
+      "rawHtmlBase64": "PHA+QmVmb3JlPC9wPjxub3NjcmlwdD48c2NyaXB0IHR5cGU9ImFwcGxpY2F0aW9uL2xkK2pzb24iPnsicHJpbnRlZCI6MX08L3NjcmlwdD48L25vc2NyaXB0PjxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vbGQranNvbiI+eyJyZWFsIjoyfTwvc2NyaXB0PjxwPkFmdGVyPC9wPg==",
+      "artifactSha256": "e0b5889b069f72ccc97aebb7e9cd6b6f555827538a4922c1c53c1af774d26c13",
+      "plainText": "Before After",
+      "sanitizedHtml": "<p>Before</p><p>After</p>",
+      "jsonLdBlocks": [
+        "{\"real\":2}"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Before After"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "e0b5889b069f72ccc97aebb7e9cd6b6f555827538a4922c1c53c1af774d26c13"
+            },
+            "start": 0,
+            "end": 12
+          },
+          "displayed": true
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"real\":2}",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "r3-5-noscript-nested",
+      "rawHtmlBase64": "PHA+QmVmb3JlPC9wPjxub3NjcmlwdD48c2NyaXB0IHR5cGU9ImFwcGxpY2F0aW9uL2xkK2pzb24iPnsicHJpbnRlZCI6MX08L3NjcmlwdD48cD5GYWxsYmFjazwvcD48bm9zY3JpcHQ+PHA+SW5uZXI8L3A+PHNjcmlwdD54KCk8L3NjcmlwdD48L25vc2NyaXB0Pjwvbm9zY3JpcHQ+PHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9sZCtqc29uIj57InJlYWwiOjJ9PC9zY3JpcHQ+PHA+QWZ0ZXI8L3A+",
+      "artifactSha256": "0493c850c5388643306206a485f7aeb00b530f47ec453c282976aa1ff68777f2",
+      "plainText": "Before Fallback Inner After",
+      "sanitizedHtml": "<p>Before</p><p>After</p>",
+      "jsonLdBlocks": [
+        "{\"real\":2}"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Fallback",
+            "prefix": "Before ",
+            "suffix": " Inner After"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "0493c850c5388643306206a485f7aeb00b530f47ec453c282976aa1ff68777f2"
+            },
+            "start": 7,
+            "end": 15
+          },
+          "displayed": false
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Inner",
+            "prefix": "Before Fallback ",
+            "suffix": " After"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "0493c850c5388643306206a485f7aeb00b530f47ec453c282976aa1ff68777f2"
+            },
+            "start": 16,
+            "end": 21
+          },
+          "displayed": false
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"real\":2}",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "r3-5-template-inert",
+      "rawHtmlBase64": "PHRlbXBsYXRlPjxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vbGQranNvbiI+eyJ0cGwiOjF9PC9zY3JpcHQ+PHA+VHBsPC9wPjwvdGVtcGxhdGU+",
+      "artifactSha256": "a56dbc7af890c225631742b70362484ba5cfef01f5bddb45442814851ed84568",
+      "plainText": "",
+      "sanitizedHtml": "",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": []
+    },
+    {
+      "id": "r3-5-frameset-no-body",
+      "rawHtmlBase64": "PGhlYWQ+PHRpdGxlPkZyYW1lczwvdGl0bGU+PC9oZWFkPjxmcmFtZXNldD48ZnJhbWUgc3JjPSJ4Lmh0bWwiPjwvZnJhbWVzZXQ+",
+      "artifactSha256": "87198f94b7cd0ff88010d5e7aec6ebe80bb8a3db4be4c1a0a2b4052c941c6c94",
+      "plainText": "Frames",
+      "sanitizedHtml": "",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Frames"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "87198f94b7cd0ff88010d5e7aec6ebe80bb8a3db4be4c1a0a2b4052c941c6c94"
+            },
+            "start": 0,
+            "end": 6
+          },
+          "displayed": false
+        }
+      ]
+    },
+    {
+      "id": "r3-6-eof-jsonld",
+      "rawHtmlBase64": "PHA+QmVmb3JlPC9wPjxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vbGQranNvbiI+eyJyZWFsIjoxfQ==",
+      "artifactSha256": "c4174bc71bc4a5b5f8199f035f9d46440d65798114bd4fcad9f8e0467d3841ff",
+      "plainText": "Before",
+      "sanitizedHtml": "<p>Before</p>",
+      "jsonLdBlocks": [
+        "{\"real\":1}"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Before"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "c4174bc71bc4a5b5f8199f035f9d46440d65798114bd4fcad9f8e0467d3841ff"
+            },
+            "start": 0,
+            "end": 6
+          },
+          "displayed": true
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"real\":1}",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "r3-6-eof-jsonld-crlf",
+      "rawHtmlBase64": "PHA+QmVmb3JlPC9wPg0KPHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9sZCtqc29uIj57InJlYWwiOjF9DQo=",
+      "artifactSha256": "eead3dba55c9bbc2f06fd1d16bc91626f66ccae28f2e11f52c67eb088e47caf5",
+      "plainText": "Before",
+      "sanitizedHtml": "<p>Before</p>\n",
+      "jsonLdBlocks": [
+        "{\"real\":1}\r\n"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Before"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "eead3dba55c9bbc2f06fd1d16bc91626f66ccae28f2e11f52c67eb088e47caf5"
+            },
+            "start": 0,
+            "end": 6
+          },
+          "displayed": true
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"real\":1}\r\n",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 0,
+            "end": 12
+          }
+        }
+      ]
+    },
+    {
+      "id": "r1-form-wrapper",
+      "rawHtmlBase64": "PGJvZHk+PGZvcm0gaWQ9ImFzcG5ldEZvcm0iPjxpbnB1dCB0eXBlPSJoaWRkZW4iPjxkaXY+PHA+MTIgSGFyYm91ciBMYW5lPC9wPjxwPlN1aXRlIDM8L3A+PC9kaXY+PC9mb3JtPjwvYm9keT4=",
+      "artifactSha256": "e7db11d91406d05b92023c8e7de5eca6ba7a8756e93531ca0c4b7e373ebf6e23",
+      "plainText": "12 Harbour Lane Suite 3",
+      "sanitizedHtml": "<div><p>12 Harbour Lane</p><p>Suite 3</p></div>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "12 Harbour Lane",
+            "suffix": " Suite 3"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "e7db11d91406d05b92023c8e7de5eca6ba7a8756e93531ca0c4b7e373ebf6e23"
+            },
+            "start": 0,
+            "end": 15
+          },
+          "displayed": true
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Suite 3",
+            "prefix": "12 Harbour Lane "
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "e7db11d91406d05b92023c8e7de5eca6ba7a8756e93531ca0c4b7e373ebf6e23"
+            },
+            "start": 16,
+            "end": 23
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "r1-title-noscript-controls",
+      "rawHtmlBase64": "PGh0bWw+PGhlYWQ+PHRpdGxlPkxhbnRlcm48L3RpdGxlPjwvaGVhZD48Ym9keT48cD5NYWluIG9mZmljZTwvcD48bm9zY3JpcHQ+PHA+U3RhdGljIGZhbGxiYWNrPC9wPjwvbm9zY3JpcHQ+PGlucHV0IHR5cGU9InRleHQiIHZhbHVlPSJIaWRkZW5WYWwiIHBsYWNlaG9sZGVyPSJIaWRkZW5QaCI+PGJ1dHRvbj5TdWJtaXRGb3JtPC9idXR0b24+PHNlbGVjdD48b3B0Z3JvdXAgbGFiZWw9IkdycCI+PG9wdGlvbj5Ob3J0aFdpbmc8L29wdGlvbj48L29wdGdyb3VwPjwvc2VsZWN0Pjx0ZXh0YXJlYT5Ob3Rlc0JveDwvdGV4dGFyZWE+PG91dHB1dD5DYWxjT3V0PC9vdXRwdXQ+PC9ib2R5PjwvaHRtbD4=",
+      "artifactSha256": "adcabacdd4b5c80c4b3d77c44cdc93167d300976b61e3f69b6c6559002caa1b7",
+      "plainText": "Lantern Main office Static fallback SubmitForm NorthWing NotesBox CalcOut",
+      "sanitizedHtml": "<p>Main office</p>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Lantern",
+            "suffix": " Main office"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "adcabacdd4b5c80c4b3d77c44cdc93167d300976b61e3f69b6c6559002caa1b7"
+            },
+            "start": 0,
+            "end": 7
+          },
+          "displayed": false
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Main office",
+            "prefix": "Lantern "
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "adcabacdd4b5c80c4b3d77c44cdc93167d300976b61e3f69b6c6559002caa1b7"
+            },
+            "start": 8,
+            "end": 19
+          },
+          "displayed": true
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Static fallback"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "adcabacdd4b5c80c4b3d77c44cdc93167d300976b61e3f69b6c6559002caa1b7"
+            },
+            "start": 20,
+            "end": 35
+          },
+          "displayed": false
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "SubmitForm"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "adcabacdd4b5c80c4b3d77c44cdc93167d300976b61e3f69b6c6559002caa1b7"
+            },
+            "start": 36,
+            "end": 46
+          },
+          "displayed": false
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "NorthWing"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "adcabacdd4b5c80c4b3d77c44cdc93167d300976b61e3f69b6c6559002caa1b7"
+            },
+            "start": 47,
+            "end": 56
+          },
+          "displayed": false
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "NotesBox"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "adcabacdd4b5c80c4b3d77c44cdc93167d300976b61e3f69b6c6559002caa1b7"
+            },
+            "start": 57,
+            "end": 65
+          },
+          "displayed": false
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "CalcOut"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "adcabacdd4b5c80c4b3d77c44cdc93167d300976b61e3f69b6c6559002caa1b7"
+            },
+            "start": 66,
+            "end": 73
+          },
+          "displayed": false
+        }
+      ]
+    },
+    {
+      "id": "r5-unwrapped-xmp-figcaption",
+      "rawHtmlBase64": "PHNwYW4+QWxwaGE8L3NwYW4+PHhtcD5SJkQ8L3htcD48c3Bhbj5CZXRhPC9zcGFuPjxmaWdjYXB0aW9uPkhlYWQgb2ZmaWNlPC9maWdjYXB0aW9uPjxmaWdjYXB0aW9uPkxhYjwvZmlnY2FwdGlvbj4=",
+      "artifactSha256": "9c2343a4826daa78c0fb7e2befaba5c917898a8f626f43d464707685e05172ea",
+      "plainText": "Alpha R&D Beta Head office Lab",
+      "sanitizedHtml": "<span>Alpha</span><div>R&amp;D</div><span>Beta</span><div>Head office</div><div>Lab</div>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Alpha R&D Beta"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "9c2343a4826daa78c0fb7e2befaba5c917898a8f626f43d464707685e05172ea"
+            },
+            "start": 0,
+            "end": 14
+          },
+          "displayed": true
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Head office Lab"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "9c2343a4826daa78c0fb7e2befaba5c917898a8f626f43d464707685e05172ea"
+            },
+            "start": 15,
+            "end": 30
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "r5-boundaries",
+      "rawHtmlBase64": "PHA+QWxwaGE8aW1nIHNyYz14PkJldGE8L3A+PHA+UGhvbmU6PGlucHV0IHR5cGU9ImhpZGRlbiI+NTU1LTAxMDA8L3A+PHA+Q2FsbDxzdmc+PHRleHQ+cGhvbmU8L3RleHQ+PC9zdmc+dXM8L3A+PHA+QWxwaGE8cGljdHVyZT48aW1nIHNyYz14PjwvcGljdHVyZT5CZXRhPC9wPjxwPkFscGhhPGJ1dHRvbj5HbzwvYnV0dG9uPkJldGE8L3A+PHA+aW5mb0A8d2JyPmV4YW1wbGUuY29tPC9wPjxzcGFuPkFscGhhPC9zcGFuPjxocj48c3Bhbj5CZXRhPC9zcGFuPg==",
+      "artifactSha256": "81b5feb096055cc6dc06e3a4185244d0559a885ed40d4aa1a898519ddb5b1fca",
+      "plainText": "Alpha Beta Phone: 555-0100 Call us Alpha Beta Alpha Go Beta info@example.com Alpha Beta",
+      "sanitizedHtml": "<p>Alpha Beta</p><p>Phone: 555-0100</p><p>Call us</p><p>Alpha Beta</p><p>Alpha Beta</p><p>info@example.com</p><span>Alpha</span> <span>Beta</span>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Phone: 555-0100"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "81b5feb096055cc6dc06e3a4185244d0559a885ed40d4aa1a898519ddb5b1fca"
+            },
+            "start": 11,
+            "end": 26
+          },
+          "displayed": true
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Call us"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "81b5feb096055cc6dc06e3a4185244d0559a885ed40d4aa1a898519ddb5b1fca"
+            },
+            "start": 27,
+            "end": 34
+          },
+          "displayed": true
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Go",
+            "prefix": "Alpha ",
+            "suffix": " Beta"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "81b5feb096055cc6dc06e3a4185244d0559a885ed40d4aa1a898519ddb5b1fca"
+            },
+            "start": 52,
+            "end": 54
+          },
+          "displayed": false
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "info@example.com"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "81b5feb096055cc6dc06e3a4185244d0559a885ed40d4aa1a898519ddb5b1fca"
+            },
+            "start": 60,
+            "end": 76
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "r5-body-title",
+      "rawHtmlBase64": "PGJvZHk+QTx0aXRsZT5UPC90aXRsZT5CPC9ib2R5Pg==",
+      "artifactSha256": "8fc6a2fa96de39508a062883761f892ffe5d6a1bf1f022a6fc3f67abde5556db",
+      "plainText": "A T B",
+      "sanitizedHtml": "A B",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "T",
+            "prefix": "A ",
+            "suffix": " B"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "8fc6a2fa96de39508a062883761f892ffe5d6a1bf1f022a6fc3f67abde5556db"
+            },
+            "start": 2,
+            "end": 3
+          },
+          "displayed": false
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "A",
+            "suffix": " T B"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "8fc6a2fa96de39508a062883761f892ffe5d6a1bf1f022a6fc3f67abde5556db"
+            },
+            "start": 0,
+            "end": 1
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "r7-sibling-inline",
+      "rawHtmlBase64": "PGRpdj48c3Bhbj4xMDAgS2luZyBTdCBXPC9zcGFuPjxzcGFuPlRvcm9udG8sIE9OPC9zcGFuPjxzcGFuPk01WCAxQTk8L3NwYW4+PC9kaXY+PHA+PGxhYmVsPkNpdHk8L2xhYmVsPjxzcGFuPlBhcmlzPC9zcGFuPiBTdWl0ZTxzdXA+Mzwvc3VwPjwvcD4=",
+      "artifactSha256": "be6674f042d8da3bdbf9eff6f0857ada721cfd78e1b0d540b2d9978da33b4701",
+      "plainText": "100 King St WToronto, ONM5X 1A9 CityParis Suite3",
+      "sanitizedHtml": "<div><span>100 King St W</span><span>Toronto, ON</span><span>M5X 1A9</span></div><p>City<span>Paris</span> Suite3</p>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "100 King St WToronto, ONM5X 1A9"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "be6674f042d8da3bdbf9eff6f0857ada721cfd78e1b0d540b2d9978da33b4701"
+            },
+            "start": 0,
+            "end": 31
+          },
+          "displayed": true
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "CityParis",
+            "suffix": " Suite3"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "be6674f042d8da3bdbf9eff6f0857ada721cfd78e1b0d540b2d9978da33b4701"
+            },
+            "start": 32,
+            "end": 41
+          },
+          "displayed": true
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Suite3",
+            "prefix": "CityParis "
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "be6674f042d8da3bdbf9eff6f0857ada721cfd78e1b0d540b2d9978da33b4701"
+            },
+            "start": 42,
+            "end": 48
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "attrs-table-tbody-inert-address",
+      "rawHtmlBase64": "PGFkZHJlc3MgbGFuZz0iZW4tQ0EiIGRpcj0iTFRSIiBzdHlsZT0iY29sb3I6cmVkIiBjbGFzcz0ieCIgaWQ9ImFkZHIiIG9uY2xpY2s9IngiPlN1aXRlIDM8L2FkZHJlc3M+PHAgbGFuZz0iYmFkX2xhbmchIiBkaXI9InNpZGV3YXlzIiBjb2xzcGFuPSIyIiBkYXRhLWluZXJ0LWxpbms9InRydWUiIGFyaWEtbGFiZWw9ImE+YiI+MSA8IDIgJmFtcDsgPGEgaHJlZj0iaHR0cHM6Ly94LnRlc3QiIGxhbmc9ImZyLUNBIiBkaXI9IlJUTCIgcGluZz0ieCIgZGF0YS1pbmVydC1saW5rPSJmYWxzZSI+TGluazwvYT48c3BhbiBkYXRhLWluZXJ0LWxpbms9InRydWUiIHNyYz0ieCIgc3Jjc2V0PSJ4IiBwb3N0ZXI9IngiIGJhY2tncm91bmQ9IngiIGFjdGlvbj0ieCIgZm9ybWFjdGlvbj0ieCIgeGxpbms6aHJlZj0ieCI+RW5kPC9zcGFuPjwvcD48dGFibGU+PGNhcHRpb24+U3VtbWFyeTwvY2FwdGlvbj48dHI+PHRoIHNjb3BlPSJDT0wiIGhlYWRlcnM9IiBoMSAgIGgyICIgY29sc3Bhbj0iMiIgcm93c3Bhbj0iMCI+SGVhZDwvdGg+PHRkIHNjb3BlPSJyb3ciIGNvbHNwYW49IjAiIHJvd3NwYW49IjEwMDAwIiBoZWFkZXJzPSJiYWQmYW1wO3ZhbCI+Q2VsbEE8L3RkPjx0ZCBjb2xzcGFuPSIxMiIgcm93c3Bhbj0iMyIgaGVhZGVycz0iYToxX2IuMi1jIj5DZWxsQjwvdGQ+PC90cj48L3RhYmxlPg==",
+      "artifactSha256": "0179b7bea26955d0b02924917388df37d0387731a3afb38b518604764cf25129",
+      "plainText": "Suite 3 1 < 2 & LinkEnd Summary Head CellA CellB",
+      "sanitizedHtml": "<address lang=\"en-CA\" dir=\"ltr\">Suite 3</address><p>1 &lt; 2 &amp; <span data-inert-link=\"true\" lang=\"fr-CA\" dir=\"rtl\">Link</span><span>End</span></p><table><caption>Summary</caption><tbody><tr><th scope=\"col\" headers=\"h1 h2\" colspan=\"2\" rowspan=\"0\">Head</th><td>CellA</td><td colspan=\"12\" rowspan=\"3\" headers=\"a:1_b.2-c\">CellB</td></tr></tbody></table>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Suite 3"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "0179b7bea26955d0b02924917388df37d0387731a3afb38b518604764cf25129"
+            },
+            "start": 0,
+            "end": 7
+          },
+          "displayed": true
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "CellB",
+            "prefix": "CellA "
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "0179b7bea26955d0b02924917388df37d0387731a3afb38b518604764cf25129"
+            },
+            "start": 43,
+            "end": 48
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "entity-nbsp-normalization",
+      "rawHtmlBase64": "PHA+VmlzaXQgdXMgYXQgMTcwNSBUZWNoIEF2ZW51ZSAjMSAmYW1wOyAzJm5ic3A7VG9yb250byAmbWRhc2g7IGNhZiZlYWN1dGU7LjwvcD4=",
+      "artifactSha256": "bcf398844f6c0b8f017131e79bd8e4818d30a7bdae3e18f0864eb1c0dc98cad3",
+      "plainText": "Visit us at 1705 Tech Avenue #1 & 3 Toronto — café.",
+      "sanitizedHtml": "<p>Visit us at 1705 Tech Avenue #1 &amp; 3 Toronto — café.</p>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "1705 Tech Avenue #1 & 3 Toronto",
+            "prefix": "Visit us at ",
+            "suffix": " — café."
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "bcf398844f6c0b8f017131e79bd8e4818d30a7bdae3e18f0864eb1c0dc98cad3"
+            },
+            "start": 12,
+            "end": 43
+          },
+          "displayed": true
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "1705 Tech Avenue #1 &amp; 3&nbsp;Toronto",
+            "prefix": "Visit us at ",
+            "suffix": " — café."
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "bcf398844f6c0b8f017131e79bd8e4818d30a7bdae3e18f0864eb1c0dc98cad3"
+            },
+            "start": 12,
+            "end": 43
+          },
+          "normalized": true,
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "bom-single-and-malformed",
+      "rawHtmlBase64": "77u/PHA+TGVhZCD/IEVuZDwvcD48c2NyaXB0IHR5cGU9ImFwcGxpY2F0aW9uL2xkK2pzb24iPnsib2siOjF9PC9zY3JpcHQ+",
+      "artifactSha256": "73b01f359e08aad1fe09b462cf81fd972b40df6c225343f7f8ffa65277519e02",
+      "plainText": "Lead � End",
+      "sanitizedHtml": "<p>Lead � End</p>",
+      "jsonLdBlocks": [
+        "{\"ok\":1}"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Lead � End"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "73b01f359e08aad1fe09b462cf81fd972b40df6c225343f7f8ffa65277519e02"
+            },
+            "start": 0,
+            "end": 10
+          },
+          "displayed": true
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"ok\":1}",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 0,
+            "end": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "bom-double-and-interior-ufeff",
+      "rawHtmlBase64": "77u/77u/PHA+Qe+7v0I8L3A+PHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9sZCtqc29uIj57InoiOiLvu78ifTwvc2NyaXB0Pg==",
+      "artifactSha256": "7316b418615fdbf47d709c1d0fef83f6ab96013812528264ed8d69675aa5c5b0",
+      "plainText": "A B",
+      "sanitizedHtml": "﻿<p>A﻿B</p>",
+      "jsonLdBlocks": [
+        "{\"z\":\"﻿\"}"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "A B"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "7316b418615fdbf47d709c1d0fef83f6ab96013812528264ed8d69675aa5c5b0"
+            },
+            "start": 0,
+            "end": 3
+          },
+          "displayed": true
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "﻿",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 6,
+            "end": 7
+          }
+        }
+      ]
+    },
+    {
+      "id": "mime-whitespace-and-empty-leading-block",
+      "rawHtmlBase64": "PFNDUklQVCBkYXRhLW5vdGU9InggPiB5IiBUWVBFPSIgJlRoaWNrU3BhY2U7QXBwbGljYXRpb24vTEQrSlNPTiA7IGNoYXJzZXQ9dXRmLTggIj48L1NDUklQVD48c2NyaXB0IHR5cGU9IuKBn+KAimFwcGxpY2F0aW9uL2xkK2pzb24iPnsic2Vjb25kIjoyfTwvc2NyaXB0PjxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vanNvbiI+eyJvcmRpbmFyeSI6dHJ1ZX08L3NjcmlwdD48cD5NaW1lPC9wPg==",
+      "artifactSha256": "aec9ef8e6d1f5b7e5345cfe34dafd069476ac7b9d249ee0553d2849e2e1c639c",
+      "plainText": "Mime",
+      "sanitizedHtml": "<p>Mime</p>",
+      "jsonLdBlocks": [
+        "",
+        "{\"second\":2}"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Mime"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "aec9ef8e6d1f5b7e5345cfe34dafd069476ac7b9d249ee0553d2849e2e1c639c"
+            },
+            "start": 0,
+            "end": 4
+          },
+          "displayed": true
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"second\":2}",
+          "jsonLd": {
+            "blockIndex": 1,
+            "start": 0,
+            "end": 12
+          }
+        }
+      ]
+    },
+    {
+      "id": "astral-code-points",
+      "rawHtmlBase64": "PHA+T2ZmaWNlIPCfj6IgU3VpdGUgNDwvcD48c2NyaXB0IHR5cGU9ImFwcGxpY2F0aW9uL2xkK2pzb24iPnsiaWNvbiI6IvCfj6IiLCJjaXR5IjoiTW9udHLDqWFsIn08L3NjcmlwdD4=",
+      "artifactSha256": "9e45d8ede39d9fd5e2d8e88fbbbcc25aa2ddc1d3d46502ab63be5f97775a6eac",
+      "plainText": "Office 🏢 Suite 4",
+      "sanitizedHtml": "<p>Office 🏢 Suite 4</p>",
+      "jsonLdBlocks": [
+        "{\"icon\":\"🏢\",\"city\":\"Montréal\"}"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "🏢 Suite 4",
+            "prefix": "Office "
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "9e45d8ede39d9fd5e2d8e88fbbbcc25aa2ddc1d3d46502ab63be5f97775a6eac"
+            },
+            "start": 7,
+            "end": 17
+          },
+          "displayed": true
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "🏢",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 9,
+            "end": 11
+          }
+        }
+      ]
+    },
+    {
+      "id": "attrs-limits-and-br",
+      "rawHtmlBase64": "PHAgZGlyPSJBVVRPIiBsYW5nPSJlbi0xMjM0NTY3OC0xMjM0NTY3OC0xMjM0NTY3OC0xMjM0NTY3OCI+TGluZTE8YnI+TGluZTI8L3A+PHRhYmxlPjx0cj48dGggc2NvcGU9IkNPTEdST1VQIj5IPC90aD48dGQgY29sc3Bhbj0iOTk5IiByb3dzcGFuPSI5OTk5Ij5NYXg8L3RkPjx0ZCBjb2xzcGFuPSIxMDAwIiByb3dzcGFuPSItMSIgaGVhZGVycz0iaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGgiPk92ZXI8L3RkPjwvdHI+PC90YWJsZT4=",
+      "artifactSha256": "d8aed0c5b1d94046a866d8185bd99ca92628a0c0b3cded2fdb217147968dc46e",
+      "plainText": "Line1 Line2 H Max Over",
+      "sanitizedHtml": "<p dir=\"auto\">Line1<br>Line2</p><table><tbody><tr><th scope=\"colgroup\">H</th><td colspan=\"999\" rowspan=\"9999\">Max</td><td>Over</td></tr></tbody></table>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Line1 Line2"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "d8aed0c5b1d94046a866d8185bd99ca92628a0c0b3cded2fdb217147968dc46e"
+            },
+            "start": 0,
+            "end": 11
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "m1-nested-inline-br-block",
+      "rawHtmlBase64": "PHA+QWxwaGE8aW1nIHNyYz0ieCI+PHNwYW4gZGlyPSJsdHIiPjxiPjxicj48L2I+QmV0YTwvc3Bhbj48L3A+QWxwaGE8aW1nIHNyYz0ieCI+PHNwYW4+PGI+PHA+QmxvY2s8L3A+PC9iPkJldGE8L3NwYW4+",
+      "artifactSha256": "a4c1df041c34d9377ab25a61f9cf4e98598f85187d234e1ad278483ab0e6cab1",
+      "plainText": "Alpha Beta Alpha Block Beta",
+      "sanitizedHtml": "<p>Alpha<span dir=\"ltr\"><b><br></b>Beta</span></p>Alpha<span><b><p>Block</p></b>Beta</span>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Beta",
+            "prefix": "Alpha "
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "a4c1df041c34d9377ab25a61f9cf4e98598f85187d234e1ad278483ab0e6cab1"
+            },
+            "start": 6,
+            "end": 10
+          },
+          "displayed": true
+        },
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Block",
+            "prefix": "Alpha ",
+            "suffix": " Beta"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "a4c1df041c34d9377ab25a61f9cf4e98598f85187d234e1ad278483ab0e6cab1"
+            },
+            "start": 17,
+            "end": 22
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "m2-direct-br-guard",
+      "rawHtmlBase64": "PHA+QWxwaGE8aW1nIHNyYz0ieCI+PHNwYW4gZGlyPSJsdHIiPjxicj5CZXRhPC9zcGFuPjwvcD4=",
+      "artifactSha256": "c995cb099dbb7d11264d3a3e9e354fed68d4d2fb2b12efe548da32919b778d2c",
+      "plainText": "Alpha Beta",
+      "sanitizedHtml": "<p>Alpha<span dir=\"ltr\"><br>Beta</span></p>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Alpha Beta"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "c995cb099dbb7d11264d3a3e9e354fed68d4d2fb2b12efe548da32919b778d2c"
+            },
+            "start": 0,
+            "end": 10
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "m2-foster-parented-script-order",
+      "rawHtmlBase64": "PHRhYmxlPjxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vbGQranNvbiI+eyJmaXJzdCI6MX08L3NjcmlwdD48ZGl2PkZvc3RlcmVkPHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9sZCtqc29uIj57InNlY29uZCI6Mn08L3NjcmlwdD48L2Rpdj48L3RhYmxlPg==",
+      "artifactSha256": "7f397e90f7b963f1c751af50403e0ea605c5c5c213b97179cd43da5a584e4178",
+      "plainText": "Fostered",
+      "sanitizedHtml": "<div>Fostered</div><table></table>",
+      "jsonLdBlocks": [
+        "{\"first\":1}",
+        "{\"second\":2}"
+      ],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Fostered"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "7f397e90f7b963f1c751af50403e0ea605c5c5c213b97179cd43da5a584e4178"
+            },
+            "start": 0,
+            "end": 8
+          },
+          "displayed": true
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"first\":1}",
+          "jsonLd": {
+            "blockIndex": 0,
+            "start": 0,
+            "end": 11
+          }
+        },
+        {
+          "kind": "jsonLd",
+          "exact": "{\"second\":2}",
+          "jsonLd": {
+            "blockIndex": 1,
+            "start": 0,
+            "end": 12
+          }
+        }
+      ]
+    },
+    {
+      "id": "m2-form-inline-neighbours",
+      "rawHtmlBase64": "PHNwYW4+QmVmb3JlPC9zcGFuPjxmb3JtPjxzcGFuPkluc2lkZTwvc3Bhbj48L2Zvcm0+PHNwYW4+QWZ0ZXI8L3NwYW4+",
+      "artifactSha256": "a38988e8cbffd491b1b4e84a6e0e4bc1f3e5c6d93b4529c4c11eef814e10860a",
+      "plainText": "Before Inside After",
+      "sanitizedHtml": "<span>Before</span> <span>Inside</span> <span>After</span>",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Before Inside After"
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "a38988e8cbffd491b1b4e84a6e0e4bc1f3e5c6d93b4529c4c11eef814e10860a"
+            },
+            "start": 0,
+            "end": 19
+          },
+          "displayed": true
+        }
+      ]
+    },
+    {
+      "id": "m2-frameset-head-noframes",
+      "rawHtmlBase64": "PGhlYWQ+PHRpdGxlPkZyYW1lczwvdGl0bGU+PG5vZnJhbWVzPkZhbGxiYWNrPC9ub2ZyYW1lcz48L2hlYWQ+PGZyYW1lc2V0PjxmcmFtZSBzcmM9InguaHRtbCI+PC9mcmFtZXNldD4=",
+      "artifactSha256": "fa47e7a4ab41c2f22903e032dba83d26687eb189aa97fec75120e66a5281b2b5",
+      "plainText": "Frames Fallback",
+      "sanitizedHtml": "",
+      "jsonLdBlocks": [],
+      "truncated": false,
+      "locators": [
+        {
+          "kind": "plainText",
+          "quote": {
+            "exact": "Fallback",
+            "prefix": "Frames "
+          },
+          "span": {
+            "projection": {
+              "name": "engram.html.plainText",
+              "version": "1",
+              "artifactSha256": "fa47e7a4ab41c2f22903e032dba83d26687eb189aa97fec75120e66a5281b2b5"
+            },
+            "start": 7,
+            "end": 15
+          },
+          "displayed": false
+        }
+      ]
+    }
+  ]
+}
