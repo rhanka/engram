@@ -33,8 +33,10 @@ const sameAuthor = (a: AI | Human, b: AI | Human): boolean =>
   : a.actorRef === b.actorRef;
 const valuesEqual = (a: Value, b: Value): boolean => a.kind === "class" && b.kind === "class"
   ? a.code === b.code && pinsEqual([a.vocabulary], [b.vocabulary])
-  : a.kind === "note" && b.kind === "note" ? a.text === b.text : false;
-export function reduceEntries(entries: readonly Entry[], at: { stream: StreamRef; subjectVersion: string; vocabulary: Pin | null }): ReadModel {
+  : a.kind === "note" && b.kind === "note" ? a.text === b.text : a.kind === "field" && b.kind === "field"
+    ? a.field === b.field && a.value === b.value && pinsEqual([a.schema], [b.schema]) : false;
+export function reduceEntries(entries: readonly Entry[], at: { stream: StreamRef; subjectVersion: string; vocabulary: Pin | null;
+  fieldSchema?: Pin | null; field?: string }): ReadModel {
   entries.forEach((e, i) => {
     if (e.revision !== i + 1 || e.expectedRevision !== i || e.stream.scopeRef !== at.stream.scopeRef
       || e.stream.subjectRef !== at.stream.subjectRef || e.stream.slot !== at.stream.slot)
@@ -95,7 +97,8 @@ export function reduceEntries(entries: readonly Entry[], at: { stream: StreamRef
       const he = e as Entry & { actor: Human; exposure: Exposure };
       const t = judged(e.action.judged, e, row);
       const v = e.action.value;
-      if (v.kind !== t.value.kind || (v.kind === "class" && t.value.kind === "class" && !pinsEqual([v.vocabulary], [t.value.vocabulary])))
+      if (v.kind !== t.value.kind || (v.kind === "class" && t.value.kind === "class" && !pinsEqual([v.vocabulary], [t.value.vocabulary]))
+        || (v.kind === "field" && t.value.kind === "field" && (v.field !== t.value.field || !pinsEqual([v.schema], [t.value.schema]))))
         throw new Error(`annotation-trust: revision ${e.revision} correct keeps its target's pin`);
       if (valuesEqual(t.value, e.action.value))
         throw new Error(`annotation-trust: revision ${e.revision} correct needs a different value`);
@@ -125,7 +128,9 @@ export function reduceEntries(entries: readonly Entry[], at: { stream: StreamRef
   const aiHead = aiRev === null ? null : values.get(aiRev) ?? null;
   const ai = aiHead !== null && aiHead.author.kind === "ai" ? { ...aiHead, author: aiHead.author } : null;
   const eligible = (v: ValueAt): boolean => v.subjectVersion === at.subjectVersion
-    && (v.value.kind !== "class" || (at.vocabulary !== null && pinsEqual([v.value.vocabulary], [at.vocabulary])));
+    && (v.value.kind !== "class" || (at.vocabulary !== null && pinsEqual([v.value.vocabulary], [at.vocabulary])))
+    && (v.value.kind !== "field" || (at.fieldSchema != null && pinsEqual([v.value.schema], [at.fieldSchema])
+      && (at.field === undefined || v.value.field === at.field)));
   const selected = head !== null && head.selected !== null ? values.get(head.selected) ?? null : null;
   const human: HumanHead | null = head === null ? null : head.action === "reject"
     ? { decision: head.decision, by: head.by, exposure: head.exposure, decidedAt: head.decidedAt,
@@ -147,11 +152,11 @@ export function reduceEntries(entries: readonly Entry[], at: { stream: StreamRef
   // AI revision. Earlier pairs return by replaying a prefix.
   const aiValue = new Map<number, ValueAt & { author: AI }>();
   for (const e of entries)
-    if (e.actor.kind === "ai" && e.action.kind === "assert" && e.action.value.kind === "class")
+    if (e.actor.kind === "ai" && e.action.kind === "assert" && (e.action.value.kind === "class" || e.action.value.kind === "field"))
       aiValue.set(e.revision, values.get(e.revision) as ValueAt & { author: AI });
   const slots = new Map<number, { blind: EvaluationPair | null; other: EvaluationPair | null }>();
   const keep = (n: number, p: EvaluationPair): void => {
-    if ("kind" in p.humanValue && p.humanValue.kind !== "class") return;
+    if ("kind" in p.humanValue && p.humanValue.kind !== "class" && p.humanValue.kind !== "field") return;
     const s = slots.get(n) ?? { blind: null, other: null };
     if (p.role === "blind") s.blind = p; else s.other = p;
     slots.set(n, s);
