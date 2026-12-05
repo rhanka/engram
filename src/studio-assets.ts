@@ -24,6 +24,25 @@ export interface StudioAssetResult {
   contentType: string;
   /** UTF-8 string body for text assets; Buffer for binary (fonts/images). */
   body: string | Buffer;
+  /** Extra response headers (lower-cased names); absent on the SPA's own assets. */
+  headers?: Record<string, string>;
+}
+
+/** Formats a browser executes or renders in place. */
+const ACTIVE_CONTENT_RE = /\.(html|htm|xhtml|svg|docx)$/i;
+
+/**
+ * Hardening headers for a CITED document (Lot E-S): `nosniff` always, and on the
+ * active formats `sandbox; default-src 'none'` + a bare-basename `attachment`, so
+ * corpus script cannot run in the token-bearing studio origin.
+ */
+export function citedSourceHeaders(relPath: string): Record<string, string> {
+  const headers: Record<string, string> = { "x-content-type-options": "nosniff" };
+  if (!ACTIVE_CONTENT_RE.test(relPath)) return headers;
+  const base = relPath.slice(relPath.lastIndexOf("/") + 1).replace(/["\\]/g, "_");
+  headers["content-security-policy"] = "sandbox; default-src 'none'";
+  headers["content-disposition"] = `attachment; filename="${base}"`;
+  return headers;
 }
 
 const MIME_BY_EXT: Record<string, string> = {
