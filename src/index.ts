@@ -927,3 +927,5 @@ export type {
   VerifyMandateInput,
   VerifyMandateResult,
 } from "./lineage-registry/store.js";
+export { ENTITIES_COLUMNS, ENTITY_PROPS_ALLOWLIST, projectGraphToSheets, RELATION_PROPS_ALLOWLIST, RELATIONS_COLUMNS, resolveEntityReference, SHEETS_PROJECTION_SCHEMA, toSheetsProjection } from "./sheets-projection.js";
+export type { EntityRefResolution, EntityRemap, EntityRow, RelationRow, SheetCell, SheetCellMap, SheetColumnSpec, SheetColumnType, SheetsProjectionOptions, SheetsProjectionV1 } from "./sheets-projection.js";
