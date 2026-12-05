@@ -1,0 +1,18 @@
+{
+  "description": "Synthetic E5a queue: input order, priorityTag per entity and the expected --sort input / --sort priority orders (priority tie-break on sha256Hex(entityId), computed with sha256sum).",
+  "entities": [
+    { "entityId": "item-a", "displayLabel": "Item 001", "partition": "eval", "priorityTag": "consensus", "subjectVersion": "1111111111111111111111111111111111111111111111111111111111111111", "sources": [], "slots": [{ "slotKey": "flag_a", "currentState": { "humanHead": { "decisionRevision": 2 } } }] },
+    { "entityId": "item-b", "displayLabel": "Item 002", "partition": "eval", "priorityTag": "unresolved", "subjectVersion": "1111111111111111111111111111111111111111111111111111111111111111", "sources": [], "slots": [{ "slotKey": "flag_a", "currentState": { "humanHead": { "decisionRevision": 2 } } }, { "slotKey": "record[0].line1", "currentState": { "humanHead": null } }] },
+    { "entityId": "item-c", "displayLabel": "Item 003", "priorityTag": "terminal-audit", "subjectVersion": "1111111111111111111111111111111111111111111111111111111111111111", "sources": [], "slots": [{ "slotKey": "capture.__terminal_audit", "currentState": { "humanHead": { "decisionRevision": 2 } } }] },
+    { "entityId": "item-d", "displayLabel": "Item 004", "priorityTag": "consensus", "subjectVersion": "1111111111111111111111111111111111111111111111111111111111111111", "sources": [], "slots": [{ "slotKey": "flag_a", "currentState": { "humanHead": null } }] },
+    { "entityId": "item-e", "displayLabel": "Item 005", "priorityTag": "disputed", "subjectVersion": "1111111111111111111111111111111111111111111111111111111111111111", "sources": [], "slots": [{ "slotKey": "flag_a", "currentState": { "humanHead": null } }] },
+    { "entityId": "item-f", "displayLabel": "Item 006", "priorityTag": "empty", "subjectVersion": "1111111111111111111111111111111111111111111111111111111111111111", "sources": [], "slots": [{ "slotKey": "record[0].__presence", "currentState": { "humanHead": null } }] },
+    { "entityId": "item-g", "displayLabel": "Item 007", "priorityTag": "majority", "subjectVersion": "1111111111111111111111111111111111111111111111111111111111111111", "sources": [], "slots": [{ "slotKey": "flag_a", "currentState": { "humanHead": null } }] },
+    { "entityId": "item-h", "displayLabel": "Item 008", "priorityTag": "unverified-quote", "subjectVersion": "1111111111111111111111111111111111111111111111111111111111111111", "sources": [], "slots": [{ "slotKey": "flag_a", "currentState": { "humanHead": null } }] },
+    { "entityId": "item-i", "displayLabel": "Item 009", "priorityTag": "unresolved", "subjectVersion": "1111111111111111111111111111111111111111111111111111111111111111", "sources": [], "slots": [{ "slotKey": "flag_a", "currentState": { "humanHead": null } }] }
+  ],
+  "expected": {
+    "input": ["item-a", "item-b", "item-c", "item-d", "item-e", "item-f", "item-g", "item-h", "item-i"],
+    "priority": ["item-i", "item-b", "item-e", "item-h", "item-g", "item-a", "item-d", "item-f", "item-c"]
+  }
+}
