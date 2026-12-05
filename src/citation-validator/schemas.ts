@@ -7,7 +7,7 @@ import { pinProblem } from "../ontology-guardian/admission.js";
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { isDigest, type Pin } from "../ontology-guardian/types.js";
 import { isInstant } from "../time-reference/format.js";
-import type { BundleDigestPreimage, CitationValidatorBulkPayload, CitationValidatorBundleManifest, ValidationEntityItem } from "./types.js";
+import type { AnnotationVerdictEvent, BundleDigestPreimage, CitationValidatorBulkPayload, CitationValidatorBundleManifest, OverridesFile, ValidationEntityItem, VerdictLedgerWire } from "./types.js";
 type R = Record<string, unknown>; type Ok = (v: unknown) => boolean; const words = (s: string): string[] => (s ? s.split(" ") : []);
 const need: (cond: unknown, msg: string) => asserts cond = (cond, msg) => { if (!cond) throw new SchemaFailure(`citation-validator: ${msg}`); };
 /** Closed object: exact required/optional keys, then each present key must satisfy its rule (nested rules throw their own path). */
@@ -35,7 +35,8 @@ export function parseValidationEntity(value: unknown): ValidationEntityItem {
 }
 const sourcePayload = ([key, v]: [string, unknown]): boolean => { const s = check(v, "sourcePayload", "kind sourceId sha256", "sanitizedHtml html plainText jsonLdBlocks resolvedDisplayLabel", { kind: one("html", "markdown", "ocr-markdown", "plain-text"), sanitizedHtml: str, html: str, plainText: str, jsonLdBlocks: list(str), resolvedDisplayLabel: txt });
   need(isDigest(key) && s.sourceId === key && s.sha256 === key, "source payload must be keyed by its 64-hex sourceId === sha256"); need(s.kind === "html" ? "sanitizedHtml" in s || "html" in s : str(s.plainText) && !("sanitizedHtml" in s || "html" in s || "jsonLdBlocks" in s), "source payload body malformed"); return true; };
-const stream: Ok = (v) => !!check(v, "stream", "stream subjectVersion entries", "partition", { subjectVersion: isDigest, partition: txt, entries: list(isRecord), stream: (s) => !!check(s, "stream.ref", "scopeRef subjectRef slot", "", { scopeRef: txt, subjectRef: txt, slot: txt }) });
+const streamRef: Ok = (s) => !!check(s, "stream.ref", "scopeRef subjectRef slot", "", { scopeRef: txt, subjectRef: txt, slot: txt });
+const stream: Ok = (v) => !!check(v, "stream", "stream subjectVersion entries", "partition", { subjectVersion: isDigest, partition: txt, entries: list(isRecord), stream: streamRef });
 const body = (b: R): void => { need(isRecord(b.sources) && Object.entries(b.sources).every(sourcePayload) && list(stream)(b.streams) && Array.isArray(b.entities), "payload body malformed");
   for (const e of b.entities.map(parseValidationEntity)) need(e.sources.every((s) => Object.hasOwn(b.sources as R, s.sourceId)), "entity source missing from bundle sources"); };
 export const bundleDigestOf = ({ profile, mode, partitionScope, ontology, fieldSchema, sources, entities }: BundleDigestPreimage): string => digestOfPreimage({ profile, mode, partitionScope, ontology, fieldSchema, sources, entities });
@@ -53,4 +54,35 @@ export function parseBundleManifest(value: unknown): CitationValidatorBundleMani
 export function parseBulkPayload(value: unknown, manifest: CitationValidatorBundleManifest): CitationValidatorBulkPayload {
   const p = check(value, "payload", "schema bundleDigest sources entities streams", "", { schema: one("engram.citation-validator.payload/v1"), bundleDigest: isDigest }); need(manifest.payloadRef !== undefined, "manifest carries no payloadRef"); body(p);
   need(p.bundleDigest === manifest.bundleDigest && p.bundleDigest === bundleDigestOf({ ...manifest, ...p } as BundleDigestPreimage), "bundleDigest mismatch"); return value as CitationValidatorBulkPayload;
+}
+// Lot E3b: closed verdict event, verdict ledger and overrides validators (§2.3, §2.4, §4.3, §6.3 row E3b).
+const INTENTS: Record<string, readonly [string, string]> = { confirm: ["judgedRevision", ""], uncertain: ["judgedRevision", ""], reject: ["judgedRevision reason", ""], correct: ["judgedRevision value", "classReasonCode"], assert: ["value", "classReasonCode"], "needs-elicitation": ["judgedRevision question", ""] };
+const REASON = one(...REJECT_REASONS), intent: Ok = (v) => { const arm = isRecord(v) && typeof v.kind === "string" && Object.hasOwn(INTENTS, v.kind) ? INTENTS[v.kind] : undefined; need(arm, "intent.kind malformed");
+  return !!check(v, `intent.${String((v as R).kind)}`, `kind ${arm[0]}`, arm[1], { judgedRevision: nat(1), value: orNull(txt), reason: REASON, classReasonCode: REASON, question: txt }); };
+const exposure: Ok = (x) => isRecord(x) && x.proposal === "shown" ? !!check(x, "exposure", "proposal shown", "", { shown: list(nat(1)) }) : !!check(x, "exposure", "proposal", "", { proposal: one("not-shown") });
+/** §2.3 invariants 2–3 and the §4.2 pre-sealing invariants shared with sealEntry. */
+export function assertVerdictInvariants(e: AnnotationVerdictEvent): void {
+  need(txt(e.fieldKey) && e.fieldKey === e.stream.slot, "fieldKey must equal stream.slot");
+  need(e.intent.kind === "assert" ? e.valueRef === null : e.valueRef?.revision === e.intent.judgedRevision, "valueRef must target the judged revision and be null only on assert");
+  need(e.intent.kind !== "needs-elicitation" || txt(e.intent.question), "needs-elicitation question must be trimmed and non-empty");
+}
+const eventRules: Record<string, Ok> = { stream: streamRef, fieldKey: txt, valueRef: orNull(valueRef), subjectVersion: isDigest, expectedRevision: nat(0), replacesHuman: orNull(nat(1)), fieldPath: txt, intent, channel: one("ui-thumbs", "ui-select"), exposure, rationale: txt, citations: list(ontologyCitation), actorRef: txt, recordedAt: isInstant };
+export function parseVerdictEvent(value: unknown): AnnotationVerdictEvent {
+  check(value, "event", "stream fieldKey valueRef subjectVersion expectedRevision replacesHuman fieldPath intent channel exposure citations actorRef recordedAt", "rationale", eventRules); assertVerdictInvariants(value as AnnotationVerdictEvent); return value as AnnotationVerdictEvent;
+}
+const ref: Ok = (p) => !!check(p, "profile", "id version", "", { id: txt, version: txt }), tagged: Ok = (d) => str(d) && /^sha256:[0-9a-f]{64}$/.test(d as string);
+const ledgerRules: Record<string, Ok> = { schema: one("engram.citation-validator.verdicts/v1"), bundleDigest: isDigest, authorRef: txt, partitionScope: txt, profile: ref, events: list((e) => !!parseVerdictEvent(e)), streams: list(stream), verdictsDigest: isDigest,
+  ontology: (o) => !!check(o, "ontology", "profileId profileVersion templateDigestSha256", "", { profileId: one("annotation-trust-feedback"), profileVersion: one("0.2.3"), templateDigestSha256: tagged }) };
+export function parseVerdictLedger(value: unknown): VerdictLedgerWire {
+  const l = check(value, "ledger", "schema bundleDigest authorRef partitionScope profile ontology", "events streams verdictsDigest", ledgerRules); need(Object.hasOwn(l, "events") || Object.hasOwn(l, "streams"), "ledger needs events[] or streams[]");
+  need(!Object.hasOwn(l, "verdictsDigest") || (Object.hasOwn(l, "streams") && l.verdictsDigest === digestOfPreimage(l.streams)), "verdictsDigest must be the RFC 8785 digest of streams[]"); return value as VerdictLedgerWire;
+}
+const DECIDED = "revision actorRef decidedAt contentDigest", decided: Record<string, Ok> = { revision: nat(1), actorRef: txt, decidedAt: isInstant, contentDigest: isDigest };
+const removedGroup: Ok = (g) => !!check(g, "removedGroup", `groupKey reason ${DECIDED}`, "", { ...decided, groupKey: txt, reason: REASON });
+const overrideSlot: Ok = (s) => !!check(s, "overrideSlot", "slotKey groupKey fieldName subFieldName label value verdict", "", { slotKey: txt, groupKey: orNull(txt), fieldName: txt, subFieldName: orNull(txt), value: orNull(txt), label: one("human_verified", "human_corrected", "human_asserted", "human_rejected", "unresolved"),
+  verdict: (v) => !!check(v, "overrideSlot.verdict", `action evaluationRole ${DECIDED}`, "", { ...decided, action: one(...Object.keys(INTENTS)), evaluationRole: orNull(one(...role.values)) }) });
+const overrideEntity: Ok = (e) => !!check(e, "overrideEntity", "entityId removedGroups slots", "half", { entityId: txt, half: one("eval", "sealed"), removedGroups: list(removedGroup), slots: list(overrideSlot) });
+export function parseOverridesFile(value: unknown): OverridesFile {
+  const o = check(value, "overrides", "schema profile half bundleDigest verdictsDigest entities overridesDigest", "", { schema: one("engram.citation-validator.overrides/v1"), profile: ref, half: one("eval", "sealed", "unsplit"), bundleDigest: isDigest, verdictsDigest: isDigest, overridesDigest: isDigest, entities: list(overrideEntity) });
+  need(o.overridesDigest === digestOfPreimage(o.entities), "overridesDigest must be the RFC 8785 digest of entities"); return value as OverridesFile;
 }
