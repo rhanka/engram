@@ -13,7 +13,8 @@
     "tests/annotation-trust-lot4a.test.ts",
     "tests/annotation-trust-lot5.test.ts",
     "tests/annotation-trust-lot6.test.ts",
-    "tests/annotation-trust-field.test.ts"
+    "tests/annotation-trust-field.test.ts",
+    "tests/annotation-trust-field-reduce.test.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }
