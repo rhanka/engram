@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { runExtract } from "../src/scrap/extract.js";
-import { decodeHtmlEntitiesOnce } from "../src/scrap/quote-match.js";
+import { fieldsOf, packetPrompt, runExtract, specsOf } from "../src/scrap/extract.js";
+import { decodeHtmlEntitiesOnce, quoteMatches } from "../src/scrap/quote-match.js";
 const HTML = "<html><body><p>Visit us at 12 rue des Fleurs, Paris 75002. Phone 01 23 45 67 89.</p></body></html>";
 function fakeOut(canned: unknown): any {
   const d = mkdtempSync(join(tmpdir(), "scx-")), sha = createHash("sha256").update(HTML).digest("hex");
@@ -329,5 +329,59 @@ describe("scrap quote entities", () => {
     const q = "l\u2019\u00c9glise du C\u0153ur";
     await runEntity(d, { place: { value: q, quote: q } });
     expect(row(d).fields.place).toMatchObject({ value: q, quote: q });
+  });
+});
+
+describe("scrap packetPrompt parse5 projection", () => {
+  type Vec = { id: string; rawHtmlBase64: string; plainText: string };
+  const vectors = (JSON.parse(readFileSync(new URL("./fixtures/citation-validator/html-projection.v1.json", import.meta.url), "utf8")) as { vectors: Vec[] }).vectors;
+  const byId = new Map(vectors.map((v) => [v.id, v]));
+  const promptFor = (raw: Uint8Array, cap = 24_000) => {
+    const dir = mkdtempSync(join(tmpdir(), "e4a-"));
+    try {
+      mkdirSync(join(dir, "snapshots"));
+      writeFileSync(join(dir, "snapshots", "snap.html"), raw);
+      return packetPrompt(dir, { id: "p", url: "https://example.test", status: "ok", pages: [{ sha256: "snap" }] }, { fields: ["f"], instruction: "Extract." }, ["f"], cap);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+  const checkCapture = (ids: string[]) => {
+    for (const id of ids) {
+      const v = byId.get(id)!, built = promptFor(new Uint8Array(Buffer.from(v.rawHtmlBase64, "base64")));
+      expect(built.texts[0]?.text, id).toBe(v.plainText);
+      expect(built.prompt.endsWith(`\n\n${v.plainText}`), id).toBe(true);
+    }
+  };
+  it("rawTextAmpersandKeepsTheFollowingParagraph", () => checkCapture(["r3-2-raw-xmp", "r3-2-raw-noembed", "r3-2-raw-noframes-body", "r3-2-raw-noframes-head"]));
+  it("integrationPointBlocksKeepTheirSourceIndices", () => checkCapture(["r3-3-svg-foreign-object", "r3-3-math-annotation-xml", "r3-3-svg-direct-script"]));
+  it("abruptCommentsPreserveBothParagraphsAndMetadata", () => checkCapture(["r3-4-abrupt-comment-short", "r3-4-abrupt-comment-dash"]));
+  it("printedScriptsDoNotCreateMetadata", () => checkCapture(["r3-5-plaintext-printed", "r3-5-noscript-printed", "r3-5-noscript-nested", "r3-5-template-inert", "r3-5-frameset-no-body"]));
+  it("completeJsonLdAtEofRetainsVerbatimBody", () => checkCapture(["r3-6-eof-jsonld", "r3-6-eof-jsonld-crlf"]));
+  it("formWrappedPageKeepsItsProse", () => checkCapture(["r1-form-wrapper"]));
+  it("captureKeepsTitleNoscriptAndControlLabels", () => checkCapture(["r1-title-noscript-controls"]));
+  it("unwrappedBlocksKeepWordBoundaries", () => checkCapture(["r5-unwrapped-xmp-figcaption", "r5-boundaries", "r5-body-title"]));
+  it("utf8BomStripsOnceAndPreservesInteriorUfeff", () => checkCapture(["bom-single-and-malformed", "bom-double-and-interior-ufeff"]));
+  it("verifies quotes past prompt cap against full plainText", () => {
+    const built = promptFor(new TextEncoder().encode("<p>Header words</p><p>Tail evidence 42</p>"), 6);
+    expect(built.prompt.endsWith("\n\nHeader")).toBe(true);
+    const out = fieldsOf(specsOf({ fields: ["f"], instruction: "Extract." }), { f: { value: "42", quote: "Tail evidence 42" } }, built.texts);
+    expect(out.f).toEqual({ value: "42", quote: "Tail evidence 42", sha256: "snap" });
+  });
+  it("parsedProseIsNeverDecodedTwiceInQuoteMatch", () => {
+    const built = promptFor(new TextEncoder().encode("<p>&amp;lt;tag&amp;gt;</p>"));
+    expect(built.texts[0]?.text).toBe("&lt;tag&gt;");
+    const specs = specsOf({
+      fields: ["s", { name: "m", max_values: 3 }, { name: "r", kind: "record", max_values: 1, fields: [{ name: "a" }, { name: "b" }] }],
+      instruction: "Extract.",
+    });
+    const out = fieldsOf(specs, {
+      s: { value: "<tag>", quote: "<tag>" },
+      m: [{ value: "bad", quote: "<tag>" }, { value: "ok1", quote: "&lt;tag&gt;" }, { value: "ok2", quote: "&amp;lt;tag&amp;gt;" }],
+      r: [{ a: { value: "bad", quote: "<tag>" }, b: { value: "ok", quote: "&amp;lt;tag&amp;gt;" } }],
+    }, built.texts) as Record<string, any>;
+    expect(out.s).toEqual({ value: null, quote: null, sha256: null, reason: "unverified_quote" });
+    expect(out.m).toEqual({ values: [{ value: "ok1", quote: "&lt;tag&gt;", sha256: "snap" }, { value: "ok2", quote: "&amp;lt;tag&amp;gt;", sha256: "snap" }], unverified_dropped: 1 });
+    expect(out.r.values[0].a).toEqual({ value: null, quote: null, sha256: null, reason: "unverified_quote" });
+    expect(out.r.values[0].b).toEqual({ value: "ok", quote: "&amp;lt;tag&amp;gt;", sha256: "snap" });
+    expect(quoteMatches("1705 #1 &amp; 3", "1705 #1 & 3")).toBe(true);
   });
 });
