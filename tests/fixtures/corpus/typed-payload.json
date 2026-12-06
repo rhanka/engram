@@ -1,0 +1,19 @@
+{
+ "edges": [
+  {
+   "confidence": "EXTRACTED",
+   "relation": "calls",
+   "source": "typed-entity",
+   "source_file": "typed",
+   "target": "typed-entity"
+  }
+ ],
+ "nodes": [
+  {
+   "file_type": "code",
+   "id": "typed-entity",
+   "label": "dispatch",
+   "source_file": "typed"
+  }
+ ]
+}
