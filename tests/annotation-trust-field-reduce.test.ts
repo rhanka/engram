@@ -120,3 +120,24 @@ describe("E2 field JSON-LD 1.1 export", () => {
     expect(sha256Hex(readFileSync(pin.path, "utf8"))).toBe(pin.sha256);
   });
 });
+describe("E5a2 field-scoped stale veto", () => {
+  const sv = (e: Entry, subjectVersion: string): Entry => ({ ...e, subjectVersion }), cls = (code: string): Value => ({ kind: "class", vocabulary: schema, code });
+  const veto2 = hu(2, { kind: "reject", judged: 1, reason: "contradicted" });
+  const rej4 = (head: number | null, v = "sv2") => sv(hu(4, { kind: "reject", judged: 3, reason: "contradicted" }, shown(1, 3), head), v);
+  const at = (es: Entry[], subjectVersion: string) => reduceEntries(es.map(seal), { stream, subjectVersion, vocabulary: null, fieldSchema: schema, field: "office.street" });
+  it("lets a later-version reject replace a field veto, whatever the read subjectVersion", () => {
+    const es = [ai(1), veto2, sv(ai(3, fv("2 Rue B")), "sv2"), rej4(2)];
+    for (const v of ["sv1", "sv2", "sv3"]) expect(at(es, v).human).toMatchObject({ kind: "veto", decision: 4, judged: { revision: 3 } });
+    expect(() => at([...es.slice(0, 3), rej4(null)], "sv2")).toThrow(/must set replacesHuman to 2/);
+    const doc = exportStreamJsonLd(es.map(seal)), inv = (id: string) => doc["@graph"].find((n) => n["@id"] === id)?.["prov:wasInvalidatedBy"];
+    expect([inv("_:ann-1"), inv("_:ann-3")]).toStrictEqual([{ "@id": "_:act-2" }, { "@id": "_:act-4" }]);
+  });
+  it("keeps a same-version field veto and every class veto persistent", () => {
+    const same = [ai(1), veto2, ai(3, fv("2 Rue B"))];
+    expect(at([...same, rej4(null, "sv1")], "sv1").human).toMatchObject({ kind: "veto", decision: 2 });
+    expect(() => at([...same, rej4(2, "sv1")], "sv1")).toThrow(/must set replacesHuman to null/);
+    const klass = [ai(1, cls("a")), veto2, sv(ai(3, cls("b")), "sv2")];
+    expect(reduceEntries([...klass, rej4(null)].map(seal), { stream, subjectVersion: "sv2", vocabulary: schema }).human).toMatchObject({ kind: "veto", decision: 2 });
+    expect(() => reduceEntries([...klass, rej4(2)].map(seal), { stream, subjectVersion: "sv2", vocabulary: schema })).toThrow(/must set replacesHuman to null/);
+  });
+});

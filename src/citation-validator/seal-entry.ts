@@ -13,7 +13,8 @@ export const RECORDER_REF = "engram:citation-validator/1.0.0", POLICY_REF = "eng
 export const requestIdOf = (h: string): string => `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${((parseInt(h.slice(16, 18), 16) & 0x3f) | 0x80).toString(16).padStart(2, "0")}${h.slice(18, 20)}-${h.slice(20, 32)}`;
 const kept = (s: string | undefined): string | undefined => s?.trim() || undefined, OPEN: readonly string[] = ["unreviewed", "uncertain", "awaiting-elicitation"];
 export function sealEntry(event: AnnotationVerdictEvent, ctx: SealContext, seq: number): Entry {
-  assertVerdictInvariants(event); const { stream, intent: i, subjectVersion, expectedRevision, replacesHuman } = event, o = ctx.ontology;
+  assertVerdictInvariants(event); const { stream, intent: i, subjectVersion, expectedRevision, replacesHuman, valueRef: vr } = event, o = ctx.ontology;
+  if (vr !== null && vr.contentDigest !== undefined && ctx.entries[vr.revision - 1]?.contentDigest !== vr.contentDigest) throw new SchemaFailure(`citation-validator: valueRef.contentDigest must match committed revision ${vr.revision}`);
   if (i.kind === "uncertain" || i.kind === "needs-elicitation") { const rm = reduceEntries(ctx.entries, { stream, subjectVersion, vocabulary: null, fieldSchema: o.fieldSchemaPin, field: event.fieldPath });
     if (rm.human !== null || rm.ai?.revision !== i.judgedRevision || !OPEN.includes(rm.ai.validation)) throw new SchemaFailure(`citation-validator: ${i.kind} needs an open AI revision and no human head`); }
   const field = (value: string | null) => ({ kind: "field", schema: o.fieldSchemaPin, field: event.fieldPath, value });
