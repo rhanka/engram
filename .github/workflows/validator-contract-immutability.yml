@@ -1,0 +1,46 @@
+name: validator-contract immutability
+
+# E5d2 (spec §2.5.2 item 2.1): required status check protecting the published
+# tests/fixtures/citation-validator/validator-contract.v<N>.json pairs. The YAML and the
+# verifier always come from the protected base anchor; the candidate PR is only ever read as
+# Git objects (never checked out, never executed, no package install, no repository secret).
+on:
+  pull_request_target:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  immutability:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Fetch the candidate, base branch and release tags as Git objects only
+        if: github.event_name == 'pull_request_target'
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: git fetch --no-tags origin "$PR_HEAD_SHA" "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}" "+refs/tags/v*:refs/tags/v*"
+      - name: Run the trusted base-anchor verifier against the candidate
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_EVENT_NAME" in
+            pull_request*) base="origin/${GITHUB_BASE_REF:-main}" ;;
+            *) base="${PUSH_BEFORE:?PUSH_BEFORE is unset}"; if [[ "$base" =~ ^0+$ ]]; then base=origin/main; fi ;;
+          esac
+          git rev-parse --verify --quiet "$base^{commit}" >/dev/null || { echo "cannot resolve base anchor $base" >&2; exit 1; }
+          verifier=scripts/check-validator-contract-immutability.mjs
+          if git cat-file -e "$base:$verifier" 2>/dev/null; then git show "$base:$verifier" > "$RUNNER_TEMP/trusted-verifier.mjs"; verifier="$RUNNER_TEMP/trusted-verifier.mjs"; fi
+          node "$verifier" --candidate "${PR_HEAD_SHA:-HEAD}"
