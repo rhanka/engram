@@ -62,3 +62,25 @@ it("omitsInquiriesAfterAnyHumanDecisionEvenWithAnOpenAiRevision", () => {
   expect(project(blind, member, "blind-author")).toMatchObject({ aiRevision: null, displayedAiRevisions: [], trust: "trusted", allowedActions: ["assert"] });
   expect(project(confirmed, member, "review-proposed", b)).toMatchObject({ stale: true, trust: "withheld" }); expect(project(confirmed).stale).toBe(false);
 });
+
+const fresh = (entries: Entry[]): Entry[] => { const r = { ...aiRest, revision: entries.length + 1, expectedRevision: entries.length, subjectVersion: b }; return [...entries, parseEntry({ ...r, contentDigest: digestOfPreimage(r) }, { live: false })]; };
+it("projectsStaleAndOldAiOnlySlotsFromOpenFreshAi", () => {
+  expect(project([ai], member, "review-proposed", b)).toEqual({ revision: 1, subjectVersion: b, aiRevision: 1, aiValidation: "unreviewed", displayedAiRevisions: [1], humanHead: null, effectiveValue: null, trust: "withheld", stale: false, allowedActions: ["assert"] });
+  const confirmed = seal([ai], {}), vetoed = seal([ai], { intent: { kind: "reject", judgedRevision: 1, reason: "wrong-subject" } });
+  for (const s of [confirmed, vetoed]) {
+    expect(project(s, member, "review-proposed", b)).toMatchObject({ stale: true, effectiveValue: null, trust: "withheld", humanHead: { decisionRevision: 2 }, allowedActions: ["assert"] });
+    expect(project(fresh(s), member, "review-proposed", b)).toMatchObject({ stale: true, aiRevision: 3, humanHead: { decisionRevision: 2 }, allowedActions: ["confirm", "correct", "reject"] });
+    expect(project(fresh(s), { ...member, readOnly: true }, "review-proposed", b).allowedActions).toEqual(["confirm", "reject"]);
+  }
+  const reconfirmed = seal(fresh(confirmed), { valueRef: { revision: 3 }, intent: { kind: "confirm", judgedRevision: 3 }, subjectVersion: b, replacesHuman: 2, exposure: { proposal: "shown", shown: [1, 3] } });
+  expect(project(reconfirmed, member, "review-proposed", b)).toMatchObject({ stale: false, effectiveValue: "100 Rue Synthétique", humanHead: { decisionRevision: 4, action: "confirm", selectedRevision: 3 }, allowedActions: ["correct", "reject"] });
+});
+
+it("completesTheQueueOverActiveRequiredSlotsOnly", () => {
+  const sl = (slotKey: string, groupKey: string | null, kind: "value" | "veto" | null, over: object = {}, stale = false) => ({ slotKey, groupKey, ...over, currentState: { humanHead: kind && { decisionRevision: 2, kind }, stale } });
+  const ent = (entityId: string, ...slots: object[]) => ({ entityId, displayLabel: entityId, subjectVersion: a, sources: [], slots }) as unknown as ValidationEntityItem, P = { groupRole: "presence" }, M = { groupRole: "member" };
+  const q = createValidationIterator([ent("stale-veto", sl("r0", "r[0]", "veto", P, true), sl("r0.l1", "r[0]", null, M)), ent("vetoed", sl("r0", "r[0]", "veto", P), sl("r0.l1", "r[0]", null, M), sl("r1.l1", "r[1]", "value", M)),
+    ent("stale-only", sl("f", null, "value", {}, true)), ent("read-only", sl("f", null, null, { readOnly: true }), sl("g", null, "value"))]);
+  expect(q.getCursor()).toEqual({ index: 0, total: 4, reviewedCount: 1, hasPrev: false, hasNext: true, nextUnreviewedIndex: 2 });
+  expect((q.listSummaries?.() as readonly { decidedSlots: number; totalSlots: number }[]).map((s) => [s.decidedSlots, s.totalSlots])).toEqual([[0, 2], [2, 2], [0, 1], [1, 2]]);
+});
