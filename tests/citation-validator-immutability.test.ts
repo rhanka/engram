@@ -2,10 +2,11 @@
 // exercised on disposable Git repos with an isolated environment (no CI variables leak in).
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { parse as parseYaml } from "yaml";
 
 const SCRIPT = resolve("scripts/check-validator-contract-immutability.mjs");
 const GATE = ["scripts/check-validator-contract-immutability.mjs", ".github/workflows/validator-contract-immutability.yml"];
@@ -72,3 +73,46 @@ it("fails closed on an unresolved mandatory CI anchor or tag ref", () => {
   git("tag", "v9.9.9", "HEAD^{tree}");
   expectRun(run([]), /cannot resolve anchor refs\/tags\/v9\.9\.9/);
 });
+
+// E5d2 (spec §2.5.2 item 2.1, §6.3): protected workflow + typescript-ci step run the trusted base-anchor blob.
+type Step = { run?: string; env?: Record<string, string> };
+const workflow = (f: string) => readFileSync(resolve(".github/workflows", f), "utf8");
+const verifierStep = (steps: Step[]) => steps.find((s) => s.run?.includes(GATE[0])) as Step;
+const ciSteps = () => ({
+  dedicated: verifierStep(Object.values<{ steps: Step[] }>(parseYaml(workflow("validator-contract-immutability.yml")).jobs)[0].steps),
+  typescriptCi: verifierStep(parseYaml(workflow("typescript-ci.yml")).jobs.test.steps),
+});
+const runStep = (step: Step, extra: Record<string, string>) =>
+  spawnSync("bash", ["-c", step.run ?? "exit 99"], { cwd: repo, env: { ...env, RUNNER_TEMP: join(repo, ".git"), ...extra }, encoding: "utf8" });
+
+it("wires the protected workflow and the typescript-ci step read-only and fail-closed", () => {
+  const text = workflow("validator-contract-immutability.yml"), y = parseYaml(text), { dedicated, typescriptCi } = ciSteps();
+  expect([y.permissions, Object.keys(y.on).sort()]).toEqual([{ contents: "read" }, ["pull_request_target", "push"]]);
+  expect(text).not.toMatch(/secrets\.|\bnpm\b|\bnpx\b|\bref:|head\.ref/);
+  const steps: Step[] = Object.values<{ steps: Step[] }>(y.jobs)[0].steps, at = steps.findIndex((s) => s.run?.startsWith("git fetch"));
+  expect([at >= 0 && at < steps.findIndex((s) => s.run?.includes(GATE[0])), steps[at]]).toEqual([true, expect.objectContaining({ if: "github.event_name == 'pull_request_target'", env: { PR_HEAD_SHA: "${{ github.event.pull_request.head.sha }}" },
+    run: 'git fetch --no-tags origin "$PR_HEAD_SHA" "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}" "+refs/tags/v*:refs/tags/v*"' })]);
+  for (const s of [dedicated, typescriptCi]) {
+    expect(s.run).toMatch(/^set -euo pipefail\n/);
+    expect(s.env).toMatchObject({ PR_BASE_SHA: "${{ github.event.pull_request.base.sha }}", PUSH_BEFORE: "${{ github.event.before }}" });
+    expectRun(runStep(s, { GITHUB_EVENT_NAME: "push" }), /PUSH_BEFORE is unset/);
+  }
+  expect([dedicated.env?.PR_HEAD_SHA, typescriptCi.env?.PR_HEAD_SHA]).toEqual(["${{ github.event.pull_request.head.sha }}", undefined]);
+}, 120_000); // spawns bash/git/node chains: explicit per-test timeout so workstation load cannot flake it
+
+it.each<[string, Record<string, string>, RegExp | null]>([
+  ["accepts a valid v2", pair(2), null],
+  ["rejects v1 fixture tampering", pair(1, "tampered"), /v1\.json is missing or differs/],
+  ["rejects replacing the script with process.exit(0)", { ...pair(1, "tampered"), [GATE[0]]: "process.exit(0)" }, /gate file scripts/],
+  ["rejects replacing the workflow with process.exit(0)", { [GATE[1]]: "process.exit(0)" }, /gate file \.github/],
+])("CI steps execute the trusted base-anchor blob: %s", (_name, change, reason) => {
+  const { dedicated, typescriptCi } = ciSteps();
+  const base = put({ [GATE[0]]: readFileSync(SCRIPT, "utf8"), [GATE[1]]: "on: {}\n", ...pair(1) });
+  git("update-ref", "refs/remotes/origin/main", base);
+  const cand = put(change);
+  expectRun(runStep(typescriptCi, { GITHUB_EVENT_NAME: "pull_request", GITHUB_BASE_REF: "main", PR_BASE_SHA: base }), reason);
+  expectRun(runStep(typescriptCi, { GITHUB_EVENT_NAME: "push", PUSH_BEFORE: base }), reason);
+  expectRun(runStep(dedicated, { GITHUB_EVENT_NAME: "push", PUSH_BEFORE: base }), reason);
+  git("checkout", "-q", base); // pull_request_target checks out the protected base branch, never the PR
+  expectRun(runStep(dedicated, { GITHUB_EVENT_NAME: "pull_request_target", GITHUB_BASE_REF: "main", PR_BASE_SHA: base, PR_HEAD_SHA: cand }), reason);
+}, 120_000);

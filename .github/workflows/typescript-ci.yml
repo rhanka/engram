@@ -27,6 +27,23 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
+      # E5d2 (spec §2.5.2 item 2.1): run the verifier blob from the trusted base anchor, never the
+      # candidate's own copy, against --candidate HEAD (same logic as validator-contract-immutability.yml).
+      - name: Validator-contract immutability (trusted base-anchor verifier)
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_EVENT_NAME" in
+            pull_request*) base="origin/${GITHUB_BASE_REF:-main}" ;;
+            *) base="${PUSH_BEFORE:?PUSH_BEFORE is unset}"; if [[ "$base" =~ ^0+$ ]]; then base=origin/main; fi ;;
+          esac
+          git rev-parse --verify --quiet "$base^{commit}" >/dev/null || { echo "cannot resolve base anchor $base" >&2; exit 1; }
+          verifier=scripts/check-validator-contract-immutability.mjs
+          if git cat-file -e "$base:$verifier" 2>/dev/null; then git show "$base:$verifier" > "$RUNNER_TEMP/trusted-verifier.mjs"; verifier="$RUNNER_TEMP/trusted-verifier.mjs"; fi
+          node "$verifier" --candidate HEAD
+
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
 
