@@ -113,7 +113,9 @@ export function reduceEntries(entries: readonly Entry[], at: { stream: StreamRef
       const he = e as Entry & { actor: Human; exposure: Exposure };
       const t = judged(e.action.judged, e, row);
       const sel = head !== null && head.selected !== null ? values.get(head.selected) : undefined;
-      const headGone = head === null || (sel !== undefined && sel.subjectVersion !== e.subjectVersion);
+      const headSv = head !== null ? entries[head.decision - 1]!.subjectVersion : undefined;
+      const headGone = head === null || (sel !== undefined && sel.subjectVersion !== e.subjectVersion)
+        || (t.value.kind === "field" && head.selected === null && headSv !== e.subjectVersion);
       const veto = (head !== null && head.selected === e.action.judged) || (e.action.judged === aiRev && headGone);
       if (e.replacesHuman !== (veto ? head?.decision ?? null : null))
         throw new Error(`annotation-trust: revision ${e.revision} must set replacesHuman to ${veto ? head?.decision ?? null : null}`);
