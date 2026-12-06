@@ -1,6 +1,5 @@
 // Lot E3b: verdict, ledger and overrides validators and the deterministic human entry sealer (§2.3, §2.4, §4.2, §4.3, §6.3 row E3b).
 import { expect, it } from "vitest";
-import { SchemaFailure } from "../engram-memory/dist/validation.js";
 import { parseEntry } from "../src/annotation-trust/parse.js";
 import { PROFILE_PIN, TEMPLATE_REF, UNVERIFIED_RULE_SHEET_PIN } from "../src/annotation-trust/profile.js";
 import { reduceEntries } from "../src/annotation-trust/reduce.js";
@@ -88,7 +87,7 @@ it("refusesBlankQuestionsAndInquiriesOnceAHumanHeadExistsEvenWithAnOpenAiRevisio
 it("refusesANonAssertValueRefWhoseContentDigestMismatchesTheCommittedTarget", () => {
   for (const valueRef of [{ revision: 1 }, { revision: 1, contentDigest: aiEntry.contentDigest }]) expect(sealEntry(ev({ valueRef }), ctx(), 1).revision).toBe(2);
   const bad = (over: object) => () => sealEntry(ev({ valueRef: { revision: 1, contentDigest: c }, ...over }), ctx(), 1);
-  for (const over of [{}, { intent: { kind: "reject", judgedRevision: 1, reason: "wrong-subject" } }, { intent: { kind: "uncertain", judgedRevision: 1 }, channel: "ui-select" }]) expect(bad(over)).toThrow(SchemaFailure);
+  for (const over of [{}, { intent: { kind: "reject", judgedRevision: 1, reason: "wrong-subject" } }, { intent: { kind: "uncertain", judgedRevision: 1 }, channel: "ui-select" }]) expect(bad(over)).toThrow(expect.objectContaining({ name: "SchemaFailure", message: expect.stringMatching(/valueRef\.contentDigest must match committed revision 1/) }));
   expect(bad({ intent: { kind: "correct", judgedRevision: 1, value: null }, channel: "ui-select" })).toThrow(/contentDigest/);
   expect(() => sealEntry(ev({ valueRef: { revision: 2, contentDigest: aiEntry.contentDigest }, intent: { kind: "confirm", judgedRevision: 2 } }), ctx(), 1)).toThrow(/contentDigest/);
 });
