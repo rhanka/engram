@@ -1,5 +1,5 @@
 import { parse, parseFragment, type DefaultTreeAdapterTypes as T } from "parse5";
-export interface HtmlSnapshotProjection { sanitizedHtml: string; plainText: string; jsonLdBlocks: string[]; truncated: false }
+export interface HtmlSnapshotProjection { sanitizedHtml: string; plainText: string; jsonLdBlocks: string[]; truncated: boolean }
 
 const HTML_NS = "http://www.w3.org/1999/xhtml", SCOPES = new Set(["row", "col", "rowgroup", "colgroup"]), DIRS = new Set(["ltr", "rtl", "auto"]);
 const TAG_GROUP = new Map([
@@ -36,10 +36,10 @@ function firstInlineTextChar(node: T.Element): string | null {
   return null;
 }
 
-export function projectHtmlSnapshot(rawBytes: Uint8Array): HtmlSnapshotProjection {
+function parseDoc(rawBytes: Uint8Array) {
   const decoded = new TextDecoder("utf-8", { fatal: false, ignoreBOM: false }).decode(rawBytes);
   const doc = parse(decoded, { scriptingEnabled: true, sourceCodeLocationInfo: true });
-  const scripts: Array<{ offset: number; body: string }> = [], plain: string[] = [], out: string[] = [];
+  const scripts: Array<{ offset: number; body: string }> = [];
   const collectJsonLd = (node: T.ParentNode): void => {
     for (const c of node.childNodes) if (isElem(c)) {
       if (c.tagName === "script" && c.namespaceURI === HTML_NS) {
@@ -49,6 +49,13 @@ export function projectHtmlSnapshot(rawBytes: Uint8Array): HtmlSnapshotProjectio
       } else if (!(c.tagName === "template" && c.namespaceURI === HTML_NS)) collectJsonLd(c);
     }
   };
+  collectJsonLd(doc); scripts.sort((a, b) => a.offset - b.offset);
+  const html = doc.childNodes.find((n): n is T.Element => isElem(n) && n.tagName === "html");
+  const body = html?.childNodes.find((n): n is T.Element => isElem(n) && n.tagName === "body");
+  return { doc, html, body, jsonLdBlocks: scripts.map((s) => s.body) };
+}
+function renderProjection(doc: T.ParentNode, body: T.Element | undefined, jsonLdBlocks: string[], truncated: boolean): HtmlSnapshotProjection {
+  const plain: string[] = [], out: string[] = [];
   const walkPlain = (node: T.ParentNode, reparse: boolean): void => {
     for (const c of node.childNodes) {
       if ("value" in c) { plain.push(c.value); continue; }
@@ -77,8 +84,58 @@ export function projectHtmlSnapshot(rawBytes: Uint8Array): HtmlSnapshotProjectio
       } else walkHtml(el);
     }
   };
-  collectJsonLd(doc); scripts.sort((a, b) => a.offset - b.offset); walkPlain(doc, true);
-  const body = doc.childNodes.find((n): n is T.Element => isElem(n) && n.tagName === "html")?.childNodes.find((n): n is T.Element => isElem(n) && n.tagName === "body");
+  walkPlain(doc, true);
   if (body) walkHtml(body);
-  return { sanitizedHtml: out.join(""), plainText: plain.join("").replace(/\s+/g, " ").trim(), jsonLdBlocks: scripts.map((s) => s.body), truncated: false };
+  return { sanitizedHtml: out.join(""), plainText: plain.join("").replace(/\s+/g, " ").trim(), jsonLdBlocks: [...jsonLdBlocks], truncated };
+}
+export function projectHtmlSnapshot(rawBytes: Uint8Array): HtmlSnapshotProjection & { truncated: false } {
+  const { doc, body, jsonLdBlocks } = parseDoc(rawBytes);
+  return renderProjection(doc, body, jsonLdBlocks, false) as HtmlSnapshotProjection & { truncated: false };
+}
+const ENCODER = new TextEncoder(), utf8 = (s: string): number => ENCODER.encode(s).byteLength;
+/** Combined UTF-8 byte length of the HTML projection's three body fields (§3.1 item 4.2). */
+export const projectionUtf8Bytes = (p: Pick<HtmlSnapshotProjection, "sanitizedHtml" | "plainText" | "jsonLdBlocks">): number =>
+  utf8(p.sanitizedHtml) + utf8(p.plainText) + p.jsonLdBlocks.reduce((n, b) => n + utf8(b), 0);
+type Leaf = { path: number[]; scalars: string[] | null; start: number; end: number };
+function pruneBody(el: T.Element, leaf: Leaf, k: number, depth = 0): T.Element {
+  const idx = leaf.path[depth]!, c = el.childNodes[idx]!;
+  const last = depth + 1 < leaf.path.length ? pruneBody(c as T.Element, leaf, k, depth + 1)
+    : leaf.scalars === null ? c
+    : k - leaf.start === leaf.scalars.length ? c : { ...(c as T.TextNode), value: leaf.scalars.slice(0, k - leaf.start).join("") };
+  return { ...el, childNodes: [...el.childNodes.slice(0, idx), last] };
+}
+/** Deterministic `<body>` leaf-unit prefixer preserving `<head>`, `jsonLdBlocks[]`, and zero-text boundaries (§3.1 item 4.5). */
+export function createHtmlSnapshotPrefixer(rawBytes: Uint8Array): { unitCount: number; full: HtmlSnapshotProjection; prefixAt: (k: number) => HtmlSnapshotProjection } {
+  const { doc, html, body, jsonLdBlocks } = parseDoc(rawBytes);
+  const full = renderProjection(doc, body, jsonLdBlocks, false), leaves: Leaf[] = [];
+  let unitCount = 0;
+  const collect = (node: T.ParentNode, path: number[]): void => node.childNodes.forEach((c, idx) => {
+    if ("value" in c) { if (c.value.length > 0) { const scalars = Array.from(c.value); leaves.push({ path: [...path, idx], scalars, start: unitCount, end: unitCount += scalars.length }); } return; }
+    if (!isElem(c) || groupOf(c.tagName) >= 6) return; // skip void/stripped/embedded subtrees
+    if (c.tagName === "noscript") { if (c.childNodes.some((n) => "value" in n && n.value.length > 0)) leaves.push({ path: [...path, idx], scalars: null, start: unitCount, end: ++unitCount }); return; }
+    collect(c, [...path, idx]);
+  });
+  if (body) collect(body, []);
+  const findLeaf = (k: number): Leaf => { let lo = 0, hi = leaves.length - 1; while (lo < hi) { const mid = Math.floor((lo + hi) / 2); if (leaves[mid]!.end < k) lo = mid + 1; else hi = mid; } return leaves[lo]!; };
+  const prefixAt = (k: number): HtmlSnapshotProjection => {
+    if (!Number.isInteger(k) || k < 0 || k > unitCount) throw new RangeError(`html-snapshot: prefix ${k} outside 0..${unitCount}`);
+    if (!body) return full;
+    const prunedBody = k === 0 ? { ...body, childNodes: [] } : pruneBody(body, findLeaf(k), k);
+    const prunedHtml = { ...html!, childNodes: html!.childNodes.map((n) => (n === body ? prunedBody : n)) };
+    const res = renderProjection({ ...doc, childNodes: doc.childNodes.map((n) => (n === html ? prunedHtml : n)) }, prunedBody, jsonLdBlocks, false);
+    return { ...res, truncated: res.sanitizedHtml !== full.sanitizedHtml || res.plainText !== full.plainText };
+  };
+  return { unitCount, full, prefixAt };
+}
+/** Conservative deterministic bisection bracketing `f(0) <= maxSnapshotBytes < f(U)` without assuming monotonicity (§3.1 item 4.5). */
+export function searchHtmlSnapshotPrefix(rawBytes: Uint8Array, maxSnapshotBytes: number): HtmlSnapshotProjection | null {
+  const { unitCount, full, prefixAt } = createHtmlSnapshotPrefixer(rawBytes), jsonLdBytes = full.jsonLdBlocks.reduce((n, b) => n + utf8(b), 0);
+  if (!(maxSnapshotBytes > jsonLdBytes)) return null;
+  if (projectionUtf8Bytes(full) <= maxSnapshotBytes) return full;
+  const p0 = prefixAt(0), pU = unitCount === 0 ? p0 : prefixAt(unitCount);
+  if (projectionUtf8Bytes(p0) > maxSnapshotBytes) return null;
+  if (projectionUtf8Bytes(pU) <= maxSnapshotBytes) return pU;
+  let lo = 0, hi = unitCount, best = p0;
+  while (hi - lo > 1) { const mid = Math.floor((lo + hi) / 2), cand = prefixAt(mid); if (projectionUtf8Bytes(cand) <= maxSnapshotBytes) { lo = mid; best = cand; } else hi = mid; }
+  return best;
 }
