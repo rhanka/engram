@@ -1,0 +1,90 @@
+{
+  "description": "Synthetic E5b1 test templates and negative refusal matrices (zero real identifiers, zero customer data).",
+  "scopeRef": "local:citation-validator:synth",
+  "entityId": "pkt-synth-001",
+  "sealedEntityId": "pkt-synth-002",
+  "halfMap": { "pkt-synth-001": "eval", "pkt-synth-002": "sealed" },
+  "aiRest": {
+    "requestId": "77777777-7777-4777-8777-000000000001",
+    "recorderRef": "engram:citation-validator/1.0.0",
+    "policyRef": "engram:citation-validator-policy/1.0.0",
+    "recordedAt": "2026-11-28T10:00:00.000Z",
+    "actor": {
+      "kind": "ai",
+      "actorRef": "pipeline:synth",
+      "model": "synth-m",
+      "channel": "pipeline",
+      "modelVersion": null,
+      "runRef": "run-1"
+    },
+    "evidence": { "citations": [], "evidenceRefs": [] }
+  },
+  "eventBase": {
+    "fieldKey": "office[0].street",
+    "valueRef": { "revision": 1 },
+    "expectedRevision": 1,
+    "replacesHuman": null,
+    "fieldPath": "office.street",
+    "intent": { "kind": "confirm", "judgedRevision": 1 },
+    "channel": "ui-thumbs",
+    "exposure": { "proposal": "shown", "shown": [1] },
+    "citations": [],
+    "actorRef": "reviewer:synth",
+    "recordedAt": "2026-11-29T14:05:12.000Z"
+  },
+  "bundleBase": {
+    "schema": "engram.citation-validator.bundle/v1",
+    "createdAt": "2026-11-28T10:00:00.000Z",
+    "profile": { "id": "startup-address", "version": "1.0.0", "label": "Startup" },
+    "fieldSchema": [],
+    "rejectReasons": [],
+    "sources": {}
+  },
+  "badHalfScopes": [
+    { "half": "sealed" },
+    { "half": "all" },
+    { "half": "split" },
+    { "half": "split", "hasSealed": true },
+    { "partitionScopes": ["eval", "sealed"] },
+    { "partitionScopes": ["eval", "all"] },
+    { "hasSealed": true },
+    { "half": "bogus" }
+  ],
+  "badSealedReceipts": [
+    { "allowSealed": false, "useMetrics": true, "withMap": true },
+    { "allowSealed": true, "useMetrics": true, "withMap": false },
+    { "allowSealed": true, "useMetrics": true, "halfMap": null },
+    { "allowSealed": true, "metricsPatch": { "half": "eval" }, "withMap": true },
+    { "allowSealed": true, "metricsPatch": { "schema_version": "other" }, "withMap": true },
+    { "allowSealed": true, "metricsPatch": { "sealed_lock": { "enforced": false, "model_alias": "finalist-a" } }, "withMap": true },
+    { "allowSealed": true, "metricsPatch": { "sealed_lock": { "enforced": true, "model_alias": "  " } }, "withMap": true },
+    { "allowSealed": true, "metricsPatch": { "half_map_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" }, "withMap": true },
+    { "allowSealed": true, "metricsPatch": { "golden_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" }, "withMap": true, "withGolden": true },
+    { "allowSealed": true, "receipt": [], "sealedSlate": { "model_aliases": ["a"] } },
+    { "allowSealed": true, "receipt": ["a", "b"], "sealedSlate": { "model_aliases": ["a", "b"] } },
+    { "allowSealed": true, "receipt": [" "], "sealedSlate": { "model_aliases": [" "] } },
+    { "allowSealed": true, "receipt": ["x"], "sealedSlate": { "model_aliases": ["a"] } },
+    { "allowSealed": true, "receipt": ["a"] },
+    { "allowSealed": true, "receipt": ["a"], "sealedSlate": { "model_aliases": "a" } },
+    { "allowSealed": true, "receipt": ["a"], "sealedSlate": { "model_aliases": [], "arms": ["a"] } }
+  ],
+  "badSingleEventPatches": [
+    { "fieldPath": "office.city" },
+    { "subjectVersion": "2222222222222222222222222222222222222222222222222222222222222222" },
+    { "expectedRevision": 0 },
+    { "replacesHuman": 1 },
+    { "valueRef": { "revision": 1, "contentDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" } },
+    { "intent": { "kind": "correct", "judgedRevision": 1, "value": "100 Rue Synthétique" }, "channel": "ui-select" },
+    { "exposure": { "proposal": "not-shown" } },
+    { "stream": { "scopeRef": "local:citation-validator:synth", "subjectRef": "pkt-synth-001", "slot": "office[0].__presence" }, "fieldKey": "office[0].__presence", "fieldPath": "office", "intent": { "kind": "correct", "judgedRevision": 1, "value": "absent" }, "channel": "ui-select" }
+  ],
+  "badConfirmEntryPatches": [
+    { "recorderRef": "engram:other/1.0.0" },
+    { "policyRef": "engram:other/1.0.0" },
+    { "authorityReceiptRef": "local-ui:mismatch" },
+    { "pinsDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" },
+    { "subjectVersion": "2222222222222222222222222222222222222222222222222222222222222222" },
+    { "exposure": { "proposal": "shown", "shown": [1, 2] } },
+    { "classReasonCode": "contradicted" }
+  ]
+}
