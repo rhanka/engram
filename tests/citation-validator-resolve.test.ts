@@ -3,9 +3,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, it } from "vitest";
-import { convertedProvenance, createCitationResolver, dedupeCitations, directCaptureProvenance, readFrozenSnapshot } from "../src/citation-validator/resolve.js";
+import { capFrozenSources, convertedProvenance, createCitationResolver, dedupeCitations, directCaptureProvenance, groundQuote, readFrozenSnapshot } from "../src/citation-validator/resolve.js";
+import type { CitationRecord, FrozenSourcePayload, ValidationEntityItem } from "../src/citation-validator/types.js";
 import { extractionCitationKey } from "../src/citations.js";
 import type { ConvertedOrigin } from "../src/converted-provenance.js";
+import { projectHtmlSnapshot, projectionUtf8Bytes } from "../src/scrap/html-snapshot.js";
 
 const PAGE = `<html><head><script type="application/ld+json">{"streetAddress": "77  Rue   Cachée"}</script></head><body><p>Correspondence: 100 Rue Synthétique, Ville-Exemple, QC H0H 0H0</p><p>R&amp;D&nbsp;Lab\nfloor 3</p></body></html>`;
 const sha = (b: string): string => createHash("sha256").update(b).digest("hex"), SHA = sha(PAGE), BAD = sha("other bytes"), GONE = sha("absent capture");
@@ -101,4 +103,60 @@ it("Q3: jsonld and elided records omit quoteSpan, key citationId on the trimmed 
     expect(records.map((r) => [r.groundingStatus, r.citationId, r.ontologyCitation && "quoteSpan" in r.ontologyCitation])).toEqual(Array(2).fill([status, extractionCitationKey({ source_file: "", docSha: SHA, quote }), false]));
     expect(dedupeCitations(records)).toStrictEqual([records[0]]);
   }
+});
+const enc = (s: string): Uint8Array => new TextEncoder().encode(s), slotState = (h: string) => ({ revision: 0, subjectVersion: h, aiRevision: null, aiValidation: null, displayedAiRevisions: [], humanHead: null, effectiveValue: null, trust: "withheld" as const, stale: false, allowedActions: ["assert" as const] });
+const makeEnt = (id: string, h: string, citations: CitationRecord[]): ValidationEntityItem => ({ entityId: id, displayLabel: id, subjectVersion: h,
+  sources: [{ sourceId: h, sha256: h, modality: "html", displayLabel: "Doc 1", truncated: false }],
+  slots: [{ slotKey: "s", groupKey: null, fieldName: "s", subFieldName: null, fieldPath: "s", label: "S", citations, proposed: null, currentState: slotState(h) }] });
+const makeHtml = (rawHtml: string) => { const h = sha(rawHtml), raw = enc(rawHtml), p = projectHtmlSnapshot(raw); snap(h, rawHtml);
+  return { h, raw, p, src: { [h]: { kind: "html", sourceId: h, sha256: h, sanitizedHtml: p.sanitizedHtml, plainText: p.plainText, jsonLdBlocks: p.jsonLdBlocks } } as Record<string, FrozenSourcePayload>, cite: (quote: string) => resolve({ sha256: h, quote }) }; };
+const htmlOf = (res: { sources: Record<string, FrozenSourcePayload> }, h: string) => res.sources[h] as Extract<FrozenSourcePayload, { kind: "html" }>;
+it("E4c2b: refuses --max-snapshot-bytes in blind-author mode or < 131072 bytes with exit 2", () => {
+  let reads = 0; const reader = () => { reads += 1; return null; };
+  for (const args of [[131_071], [131_072.5], [-1], [131_072, "blind-author"]] as const) expect(thrown(() => capFrozenSources({}, [], args[0], reader, args[1]))).toMatchObject({ exitCode: 2 });
+  expect(reads).toBe(0);
+});
+it("E4c2b (i): applies source-wide cap across shared entities when all spans fit and skips when a late entity exceeds budget", () => {
+  const fill = (n: number) => "w ".repeat(n).trim(), doc = makeHtml(`<html><body><p>EarlyTag</p><p>${fill(20_000)}</p><p>MidTag</p><p>${fill(20_000)}</p><p>VeryLateTag</p><p>${fill(5_000)}</p></body></html>`);
+  const early = doc.cite("EarlyTag"), mid = doc.cite("MidTag"), late = doc.cite("VeryLateTag");
+  const ok = capFrozenSources(doc.src, [makeEnt("e1", doc.h, [early]), makeEnt("e2", doc.h, [mid])], 131_072, () => doc.raw), capped = htmlOf(ok, doc.h);
+  expect(ok.entities.map((e) => e.sources[0]?.truncated)).toEqual([true, true]);
+  expect(projectionUtf8Bytes({ sanitizedHtml: capped.sanitizedHtml!, plainText: capped.plainText!, jsonLdBlocks: [...capped.jsonLdBlocks!] })).toBeLessThanOrEqual(131_072);
+  for (const c of [early, mid]) expect(groundQuote({ plainText: capped.plainText!, jsonLdBlocks: [...capped.jsonLdBlocks!] }, c.quote!)).toEqual({ groundingStatus: c.groundingStatus, locators: c.locators });
+  const skip = capFrozenSources(doc.src, [makeEnt("e1", doc.h, [early]), makeEnt("e2", doc.h, [late])], 131_072, () => doc.raw);
+  expect([skip.entities.map((e) => e.sources[0]?.truncated), skip.sources[doc.h]]).toEqual([[false, false], doc.src[doc.h]]);
+});
+it("E4c2b (ii): includes all verified elided segments in minPlainTextEnd and preserves fitting reversed-order elided quotes", () => {
+  const fill = (n: number) => "z ".repeat(n).trim(), doc = makeHtml(`<html><body><p>StartSeg</p><p>${fill(18_000)}</p><p>MidSeg</p><p>${fill(18_000)}</p><p>LateSeg</p><p>${fill(5_000)}</p></body></html>`);
+  const fwdSkip = capFrozenSources(doc.src, [makeEnt("e1", doc.h, [doc.cite("StartSeg … LateSeg")])], 131_072, () => doc.raw);
+  expect([fwdSkip.entities[0]?.sources[0]?.truncated, fwdSkip.sources[doc.h]]).toEqual([false, doc.src[doc.h]]);
+  const revCite = doc.cite("MidSeg … StartSeg"), revOk = capFrozenSources(doc.src, [makeEnt("e2", doc.h, [revCite])], 131_072, () => doc.raw), capped = htmlOf(revOk, doc.h);
+  expect([revOk.entities[0]?.sources[0]?.truncated, groundQuote({ plainText: capped.plainText!, jsonLdBlocks: [...capped.jsonLdBlocks!] }, revCite.quote!)]).toEqual([true, { groundingStatus: "elided", locators: revCite.locators }]);
+  expect(capFrozenSources(doc.src, [makeEnt("e3", doc.h, [doc.cite("LateSeg … StartSeg")])], 131_072, () => doc.raw).entities[0]?.sources[0]?.truncated).toBe(false);
+});
+it("E4c2b (iii): enforces SHA-256 raw-accessor custody, never reconstructs AST from sanitizedHtml, and emits zero rawBytes keys", () => {
+  const doc = makeHtml(`<html><head><title>HeadOnly</title></head><body><p>BodyEvidence</p><p>${"q ".repeat(40_000)}</p></body></html>`), c = doc.cite("BodyEvidence");
+  expect(thrown(() => capFrozenSources(doc.src, [makeEnt("e1", doc.h, [c])], 131_072, () => enc("corrupt")))).toMatchObject({ name: "SnapshotIntegrityError", exitCode: 2 });
+  let calls = 0; const badRef = { ...doc.src, bad: { kind: "html" as const, sourceId: "bad", sha256: "../bad", sanitizedHtml: "x".repeat(140_000), plainText: "x", jsonLdBlocks: [] } };
+  expect(thrown(() => capFrozenSources(badRef, [], 131_072, () => { calls += 1; return null; }))).toMatchObject({ name: "SnapshotIntegrityError", exitCode: 2 });
+  expect(calls).toBe(0);
+  const missing = capFrozenSources(doc.src, [makeEnt("e1", doc.h, [c])], 131_072, () => null);
+  expect([missing.entities[0]?.sources[0]?.truncated, missing.sources[doc.h]]).toEqual([false, doc.src[doc.h]]);
+  const ok = capFrozenSources(doc.src, [makeEnt("e1", doc.h, [c])], 131_072, () => doc.raw), capped = htmlOf(ok, doc.h);
+  expect([ok.entities[0]?.sources[0]?.truncated, capped.plainText?.startsWith("HeadOnly BodyEvidence"), "rawBytes" in capped, "html" in capped, "truncated" in capped, "rawBytes" in (ok.entities[0]!.sources[0] as object)]).toEqual([true, true, false, false, false, false]);
+});
+it("E4c2b (iv): skips truncation on <= budget, oversized JSON-LD/head, or cut suffix, while capping jsonld-only sources", () => {
+  let reads = 0; const small = makeHtml("<html><body><p>Tiny</p></body></html>");
+  expect([capFrozenSources(small.src, [makeEnt("e0", small.h, [small.cite("Tiny")])], 131_072, () => { reads += 1; return small.raw; }).entities[0]?.sources[0]?.truncated, reads]).toEqual([false, 0]);
+  const bigJld = makeHtml(`<html><head><script type="application/ld+json">{"v":"${"a".repeat(131_100)}"}</script></head><body><p>Hi</p></body></html>`);
+  expect(capFrozenSources(bigJld.src, [makeEnt("e1", bigJld.h, [bigJld.cite("Hi")])], 131_072, () => bigJld.raw).entities[0]?.sources[0]?.truncated).toBe(false);
+  const bigHead = makeHtml(`<html><head><title>${"t ".repeat(70_000)}</title></head><body><p>Body</p></body></html>`);
+  expect(capFrozenSources(bigHead.src, [makeEnt("e2", bigHead.h, [])], 131_072, () => bigHead.raw).entities[0]?.sources[0]?.truncated).toBe(false);
+  const jldDoc = makeHtml(`<html><head><script type="application/ld+json">{"addr":"77 Rue JLD"}</script></head><body><p>${"b ".repeat(40_000)}</p></body></html>`), jldCit = jldDoc.cite("77 Rue JLD");
+  const jldOk = capFrozenSources(jldDoc.src, [makeEnt("e3", jldDoc.h, [jldCit])], 131_072, () => jldDoc.raw), jldCapped = htmlOf(jldOk, jldDoc.h);
+  expect([jldOk.entities[0]?.sources[0]?.truncated, jldCapped.jsonLdBlocks, groundQuote({ plainText: jldCapped.plainText!, jsonLdBlocks: [...jldCapped.jsonLdBlocks!] }, jldCit.quote!)]).toEqual([true, jldDoc.p.jsonLdBlocks, { groundingStatus: "jsonld", locators: jldCit.locators }]);
+  const suf = makeHtml(`<body><p>${"p".repeat(65_520)}Target${"s".repeat(500)}</p></body>`);
+  expect(capFrozenSources(suf.src, [makeEnt("e4", suf.h, [suf.cite("Target")])], 131_072, () => suf.raw).entities[0]?.sources[0]?.truncated).toBe(false);
+  const diff = { [suf.h]: { ...htmlOf({ sources: suf.src }, suf.h), plainText: "OTHER " + "p".repeat(66_000) } };
+  expect(capFrozenSources(diff, [makeEnt("e5", suf.h, [])], 131_072, () => suf.raw).entities[0]?.sources[0]?.truncated).toBe(false);
 });
