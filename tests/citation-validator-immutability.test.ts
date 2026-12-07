@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 
 const SCRIPT = resolve("scripts/check-validator-contract-immutability.mjs");
-const GATE = ["scripts/check-validator-contract-immutability.mjs", ".github/workflows/validator-contract-immutability.yml"];
+const GATE = ["scripts/check-validator-contract-immutability.mjs", ".github/workflows/validator-contract-immutability.yml"] as const;
 const D = "tests/fixtures/citation-validator/validator-contract";
 const env = { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 let repo = "";
@@ -24,9 +24,10 @@ const put = (files: Record<string, string | null>) => {
   git("add", "-A"), git("commit", "-qm", "c", "--allow-empty");
   return git("rev-parse", "HEAD");
 };
-const pair = (n: number, body = "synthetic") => {
+type PairKey<N extends number> = `${typeof D}.v${N}.json` | `${typeof D}.v${N}.json.sha256`;
+const pair = <N extends number>(n: N, body = "synthetic") => {
   const json = JSON.stringify({ schema: `sentropic.validator-contract/${n}`, body });
-  return { [`${D}.v${n}.json`]: json, [`${D}.v${n}.json.sha256`]: `${sha(json)}\n` };
+  return { [`${D}.v${n}.json`]: json, [`${D}.v${n}.json.sha256`]: `${sha(json)}\n` } as Record<PairKey<N>, string>;
 };
 const run = (args: string[], extra: Record<string, string> = {}) =>
   spawnSync(process.execPath, [SCRIPT, ...args, "--candidate", "HEAD"], { cwd: repo, env: { ...env, ...extra }, encoding: "utf8" });
@@ -79,7 +80,8 @@ type Step = { run?: string; env?: Record<string, string> };
 const workflow = (f: string) => readFileSync(resolve(".github/workflows", f), "utf8");
 const verifierStep = (steps: Step[]) => steps.find((s) => s.run?.includes(GATE[0])) as Step;
 const ciSteps = () => ({
-  dedicated: verifierStep(Object.values<{ steps: Step[] }>(parseYaml(workflow("validator-contract-immutability.yml")).jobs)[0].steps),
+  // `!` is type-only (noUncheckedIndexedAccess): a workflow without a job still throws the same TypeError on `.steps`.
+  dedicated: verifierStep(Object.values<{ steps: Step[] }>(parseYaml(workflow("validator-contract-immutability.yml")).jobs)[0]!.steps),
   typescriptCi: verifierStep(parseYaml(workflow("typescript-ci.yml")).jobs.test.steps),
 });
 const runStep = (step: Step, extra: Record<string, string>) =>
@@ -89,7 +91,8 @@ it("wires the protected workflow and the typescript-ci step read-only and fail-c
   const text = workflow("validator-contract-immutability.yml"), y = parseYaml(text), { dedicated, typescriptCi } = ciSteps();
   expect([y.permissions, Object.keys(y.on).sort()]).toEqual([{ contents: "read" }, ["pull_request_target", "push"]]);
   expect(text).not.toMatch(/secrets\.|\bnpm\b|\bnpx\b|\bref:|head\.ref/);
-  const steps: Step[] = Object.values<{ steps: Step[] }>(y.jobs)[0].steps, at = steps.findIndex((s) => s.run?.startsWith("git fetch"));
+  // `!` is type-only, same rationale as in ciSteps().
+  const steps: Step[] = Object.values<{ steps: Step[] }>(y.jobs)[0]!.steps, at = steps.findIndex((s) => s.run?.startsWith("git fetch"));
   expect([at >= 0 && at < steps.findIndex((s) => s.run?.includes(GATE[0])), steps[at]]).toEqual([true, expect.objectContaining({ if: "github.event_name == 'pull_request_target'", env: { PR_HEAD_SHA: "${{ github.event.pull_request.head.sha }}" },
     run: 'git fetch --no-tags origin "$PR_HEAD_SHA" "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}" "+refs/tags/v*:refs/tags/v*"' })]);
   for (const s of [dedicated, typescriptCi]) {
