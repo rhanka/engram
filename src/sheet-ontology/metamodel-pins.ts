@@ -1,0 +1,101 @@
+// S3a: native diagram profile pins (§2.2) + parameterised ArchiMate matrix
+// expansion (§2.1, D-07). Every digest comes from governed code — no digest
+// literal lives here. Zero `node:*` imports (Node SHA-256: node-crypto.ts).
+import pkg from "../../package.json";
+import { BPMN_V2, BPMN_V2_PIN, RECORD_BPMN_V2 } from "../bpmn-profile/bundle.js";
+import { ARCHI_V1, ARCHI_V1_PIN, RECORD_ARCHI_V1 } from "../ontology-guardian/archi-profile.js";
+import { ARCHIMATE_V2, GENERIC_V2, UML_V2 } from "../ontology-guardian/diagram-profiles.js";
+import {
+  ARCHIMATE_V2_PIN,
+  GENERIC_V2_PIN,
+  RECORD_ARCHIMATE_V1,
+  RECORD_ARCHIMATE_V2,
+  RECORD_GENERIC_V1,
+  RECORD_GENERIC_V2,
+  RECORD_UML_V1,
+  RECORD_UML_V2,
+  UML_V2_PIN,
+} from "../ontology-guardian/diagram-registry.js";
+import {
+  ARCHIMATE_V1_DECLARATION,
+  ARCHIMATE_V1_PIN,
+  GENERIC_V1_DECLARATION,
+  GENERIC_V1_PIN,
+  UML_V1_DECLARATION,
+  UML_V1_PIN,
+} from "../ontology-guardian/diagram-skeletons.js";
+import type { Digest, Pin } from "../ontology-guardian/types.js";
+import { NODE_SHEET_CRYPTO_PORT } from "./node-crypto.js";
+import type { NativeProfilePin } from "./types.js";
+import { canonicalJsonBytes } from "./yaml-cell.js";
+
+function majorOf(version: string): string {
+  const major = /^(0|[1-9][0-9]*)(?:[.-]|$)/.exec(version)?.[1];
+  if (major === undefined) throw new Error(`sheet-meta-field-invalid: pin version without numeric major: ${version}`);
+  return major;
+}
+
+function nativePin(artifactDigest: Digest, pin: Pin, lifecycle: NativeProfilePin["lifecycle"]): NativeProfilePin {
+  return Object.freeze({
+    metamodel: pin.id,
+    ref: pin.version,
+    profileId: `${pin.id}@${majorOf(pin.version)}`,
+    lifecycle,
+    contentDigest: pin.contentDigest,
+    artifactDigest,
+    engramPackageVersion: pkg.version,
+  });
+}
+
+function skeletonArtifact(declaration: Record<string, unknown>): Digest {
+  return NODE_SHEET_CRYPTO_PORT.sha256Hex(canonicalJsonBytes(declaration));
+}
+
+export const NATIVE_DIAGRAM_PROFILE_PINS: readonly NativeProfilePin[] = Object.freeze([
+  nativePin(GENERIC_V2.artifactDigest, GENERIC_V2_PIN, RECORD_GENERIC_V2.lifecycle),
+  nativePin(ARCHIMATE_V2.artifactDigest, ARCHIMATE_V2_PIN, RECORD_ARCHIMATE_V2.lifecycle),
+  nativePin(UML_V2.artifactDigest, UML_V2_PIN, RECORD_UML_V2.lifecycle),
+  nativePin(ARCHI_V1.artifactDigest, ARCHI_V1_PIN, RECORD_ARCHI_V1.lifecycle),
+  nativePin(BPMN_V2.artifactDigest, BPMN_V2_PIN, RECORD_BPMN_V2.lifecycle),
+  nativePin(skeletonArtifact(GENERIC_V1_DECLARATION), GENERIC_V1_PIN, RECORD_GENERIC_V1.lifecycle),
+  nativePin(skeletonArtifact(ARCHIMATE_V1_DECLARATION), ARCHIMATE_V1_PIN, RECORD_ARCHIMATE_V1.lifecycle),
+  nativePin(skeletonArtifact(UML_V1_DECLARATION), UML_V1_PIN, RECORD_UML_V1.lifecycle),
+]);
+
+export interface MatrixEncodingInput {
+  readonly relationKey: Readonly<Record<string, string>>;
+  readonly conceptNames: readonly string[];
+  readonly rows: readonly string[];
+}
+
+export interface MatrixTuple {
+  readonly relationType: string;
+  readonly sourceType: string;
+  readonly targetType: string;
+}
+
+export function expandMatrixEncoding(input: MatrixEncodingInput): MatrixTuple[] {
+  const { relationKey, conceptNames, rows } = input;
+  if (rows.length !== conceptNames.length) {
+    throw new Error(`sheet-meta-field-invalid: matrix rows ${rows.length} != concepts ${conceptNames.length}`);
+  }
+  const typeId = (name: string): string =>
+    name === "Relationship" ? "@relation" : name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+  const out: MatrixTuple[] = [];
+  rows.forEach((row, i) => {
+    const cells = row.split(" ");
+    if (cells.length !== conceptNames.length) {
+      throw new Error(`sheet-meta-field-invalid: matrix row ${i} has ${cells.length} cells != ${conceptNames.length}`);
+    }
+    cells.forEach((keys, j) => {
+      if (keys === "-") return;
+      if (keys === "") throw new Error(`sheet-meta-field-invalid: empty matrix cell at row ${i} col ${j}`);
+      for (const k of keys) {
+        const relationType = relationKey[k];
+        if (typeof relationType !== "string" || relationType === "") throw new Error(`sheet-meta-field-invalid: unknown relation key letter: ${k}`);
+        out.push({ relationType, sourceType: typeId(conceptNames[i]!), targetType: typeId(conceptNames[j]!) });
+      }
+    });
+  });
+  return out;
+}
