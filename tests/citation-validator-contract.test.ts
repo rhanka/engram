@@ -9,19 +9,18 @@ import { PROFILE_PIN, TEMPLATE_REF, UNVERIFIED_RULE_SHEET_PIN } from "../src/ann
 import { parseValidationEntity } from "../src/citation-validator/schemas.js";
 import type { AnnotationVerdictEvent } from "../src/citation-validator/types.js";
 import { digestOfPreimage } from "../src/ontology-guardian/canonical.js";
-import { MANDATORY_CATEGORIES, verifyValidatorContractCorpus, type ValidatorContract } from "./citation-validator-contract-harness.js";
+import { MANDATORY_CATEGORIES, verifyValidatorContractCorpus, type IntentVector, type SlotStateVector, type ValidatorContract } from "./citation-validator-contract-harness.js";
 
 type ContractDoc = ValidatorContract & Readonly<{ schema: string; spec: string; generatedFrom: string }>;
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const FIXTURE = join(ROOT, "tests/fixtures/citation-validator/validator-contract.v1.json");
-const SIDECAR = `${FIXTURE}.sha256`;
+const FIXTURE = join(ROOT, "tests/fixtures/citation-validator/validator-contract.v1.json"), SIDECAR = `${FIXTURE}.sha256`;
 // Authoritative v1 SHA-256; DS must independently verify its copy against Engram origin/main (§2.5.2, R3-08).
 const PINNED_V1_SHA256 = "c5a129ceb73a92f9dcdbbc6a64dbf7db699859df791c854934df09ff7ab43a7a";
 const loadDoc = (): ContractDoc => JSON.parse(readFileSync(FIXTURE, "utf8")) as ContractDoc;
-const cleanGitEnv = (): NodeJS.ProcessEnv => {
-  const { GITHUB_EVENT_NAME: _e, GITHUB_BASE_REF: _r, PR_BASE_SHA: _p, PUSH_BEFORE: _b, ...rest } = process.env;
-  return { ...rest, GIT_NO_LAZY_FETCH: "1" };
-};
+const cleanGitEnv = (): NodeJS.ProcessEnv => (({ GITHUB_EVENT_NAME: _e, GITHUB_BASE_REF: _r, PR_BASE_SHA: _p, PUSH_BEFORE: _b, ...rest }) => ({ ...rest, GIT_NO_LAZY_FETCH: "1" }))(process.env);
+const keys = (o: unknown, req: string, opt = "") => { expect(o !== null && typeof o === "object" && !Array.isArray(o)).toBe(true);
+  const r = req.split(" "), a = new Set([...r, ...(opt ? opt.split(" ") : [])]);
+  expect({ missing: r.filter((k) => !Object.hasOwn(o as object, k)), extra: Object.keys(o as object).filter((k) => !a.has(k)) }).toEqual({ missing: [], extra: [] }); };
 
 it("pinsTheAuthoritativeV1DigestSidecarHeaderAndOntologyPins", () => {
   const raw = readFileSync(FIXTURE), sidecar = readFileSync(SIDECAR), sidecarText = sidecar.toString("latin1");
@@ -29,8 +28,22 @@ it("pinsTheAuthoritativeV1DigestSidecarHeaderAndOntologyPins", () => {
   expect([sidecar.byteLength, /^[0-9a-f]{64}\n$/.test(sidecarText)]).toEqual([65, true]);
   expect([digest, sidecarText]).toEqual([PINNED_V1_SHA256, `${PINNED_V1_SHA256}\n`]);
   const doc = JSON.parse(raw.toString("utf8")) as ContractDoc;
+  keys(doc, "schema spec generatedFrom context slotStates intents iteration"); keys(doc.context, "bundleDigest ontology");
   expect([doc.schema, doc.spec]).toEqual(["sentropic.validator-contract/1", "citation-validator v0.3.4"]);
-  expect(doc.context.ontology).toMatchObject({ profileId: "annotation-trust-feedback", profileVersion: "0.2.3", templateRef: TEMPLATE_REF, profilePin: PROFILE_PIN, ruleSheetPin: UNVERIFIED_RULE_SHEET_PIN });
+  expect(doc.context.ontology).toStrictEqual({ profileId: "annotation-trust-feedback", profileVersion: "0.2.3", templateRef: TEMPLATE_REF,
+    profilePin: PROFILE_PIN, ruleSheetPin: UNVERIFIED_RULE_SHEET_PIN, fieldSchemaPin: { id: "synthetic-field-schema", version: "1.0.0", contentDigest: "2".repeat(64) }, scopeRef: "local:citation-validator:generic-register" });
+});
+
+it("enforcesClosedShapesAcrossVectorAndWrapperObjects", () => {
+  const doc = loadDoc(), checkIn = (x: (SlotStateVector | IntentVector)["input"], entOpt = "") => { keys(x.entity, "entityId subjectVersion", entOpt);
+    keys(x.slot, "slotKey fieldPath", "readOnly groupRole"); if (x.proposed !== null) { keys(x.proposed, "aiRevision valueRef value ambiguous"); keys(x.proposed.valueRef, "revision", "contentDigest"); } };
+  for (const v of doc.slotStates) { keys(v, "id scope input expected"); keys(v.input, "mode entity slot proposed baseEntryCount initialState entries events");
+    checkIn(v.input, "priorityTag"); for (const s of v.input.events) keys(s, "seq event expectedState"); keys(v.expected, "state replacesHuman"); }
+  for (const v of doc.intents) { keys(v, "id scope input expected"); keys(v.input, "mode entity slot proposed entries prevState seq event", "baseEntryCount initialState priorEvents");
+    checkIn(v.input); for (const s of v.input.priorEvents ?? []) keys(s, "seq event expectedState"); keys(v.expected, v.expected.accepted === true ? "accepted state replacesHuman" : "accepted"); }
+  for (const v of doc.iteration) { keys(v, "id scope sort entities expected", "orderedEntities pullIndices");
+    if (v.expected.ok === true) { keys(v.expected, "ok orderedEntityIds initialCursor summaries", "pulls"); for (const p of v.expected.pulls ?? []) keys(p, "index entityId cursor"); }
+    else { keys(v.expected, "ok error"); expect([v.expected.ok, v.expected.error]).toEqual([false, "SchemaFailure"]); } }
 });
 
 it("verifiesGeneratedFromAncestryAndRunsTheImmutabilityGate", () => {
