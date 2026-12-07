@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { ALLOWED_HTML_ATTRS, HTML_PLAIN_TEXT_PROJECTION, HTML_SANITIZED_PROJECTION, sanitizeHtml } from "../src/citation-validator/sanitize.js";
 import { packetPrompt } from "../src/scrap/extract.js";
-import { projectHtmlSnapshot } from "../src/scrap/html-snapshot.js";
+import { createHtmlSnapshotPrefixer, projectHtmlSnapshot, projectionUtf8Bytes, searchHtmlSnapshotPrefix } from "../src/scrap/html-snapshot.js";
 import { quoteMatches, quoteMatchesPredecoded } from "../src/scrap/quote-match.js";
 
 type Loc = { kind: "plainText"; quote: { exact: string; prefix?: string; suffix?: string }; span: { projection: { name: string; version: string; artifactSha256: string }; start: number; end: number }; normalized?: boolean; displayed: boolean } | { kind: "jsonLd"; exact: string; jsonLd: { blockIndex: number; start: number; end: number } };
@@ -68,4 +68,53 @@ it("parsedProseIsNeverDecodedTwiceInQuoteMatch", () => {
   expect(quoteMatchesPredecoded(plainText, "&amp;lt;tag&amp;gt;")).toBe(true);
   expect(quoteMatchesPredecoded("Rooms available", "&nbsp;")).toBe(false);
   expect(quoteMatches("1705 #1 &amp; 3", "1705 #1 & 3")).toBe(true);
+});
+const enc = (s: string): Uint8Array => new TextEncoder().encode(s);
+it("E4c2a: computes UTF-8 projection bytes and keeps E4a vectors byte-identical", () => {
+  expect(projectionUtf8Bytes({ sanitizedHtml: "é", plainText: "€", jsonLdBlocks: ["🚀"] })).toBe(9);
+  for (const v of fixture.vectors) {
+    const raw = rawOf(v), full = projectHtmlSnapshot(raw), bytes = projectionUtf8Bytes(full);
+    expect(full, v.id).toEqual({ plainText: v.plainText, sanitizedHtml: v.sanitizedHtml, jsonLdBlocks: v.jsonLdBlocks, truncated: false });
+    const jsonLdBytes = full.jsonLdBlocks.reduce((n, b) => n + Buffer.byteLength(b), 0);
+    expect(searchHtmlSnapshotPrefix(raw, bytes), v.id).toEqual(bytes > jsonLdBytes ? full : null);
+  }
+});
+it("E4c2a: deterministically prunes zero-text nodes, empty body at k=0, and preserves preceding separators", () => {
+  const raw = enc("<html><head><title>Hd</title></head><body><br><p>One</p><hr><div></div><p>Two</p><br><div></div><hr><!-- c --></body></html>");
+  const { unitCount, prefixAt } = createHtmlSnapshotPrefixer(raw);
+  expect(unitCount).toBe(6);
+  expect(prefixAt(0)).toEqual({ plainText: "Hd", sanitizedHtml: "", jsonLdBlocks: [], truncated: true });
+  expect(prefixAt(3)).toEqual({ plainText: "Hd One", sanitizedHtml: "<br><p>One</p>", jsonLdBlocks: [], truncated: true });
+  expect(prefixAt(6)).toEqual({ plainText: "Hd One Two", sanitizedHtml: "<br><p>One</p><div></div><p>Two</p>", jsonLdBlocks: [], truncated: true });
+  for (const k of [-1, unitCount + 1]) expect(() => prefixAt(k)).toThrow(RangeError);
+  const inline = createHtmlSnapshotPrefixer(enc("<body>A<hr>B<br><hr></body>"));
+  expect([inline.unitCount, inline.prefixAt(1), inline.prefixAt(2)]).toEqual([2, { plainText: "A", sanitizedHtml: "A", jsonLdBlocks: [], truncated: true }, { plainText: "A B", sanitizedHtml: "A B", jsonLdBlocks: [], truncated: true }]);
+  const trailZero = enc("<body><p>Hi</p><div></div><div></div></body>");
+  expect(searchHtmlSnapshotPrefix(trailZero, 15)).toEqual({ plainText: "Hi", sanitizedHtml: "<p>Hi</p>", jsonLdBlocks: [], truncated: true });
+});
+it("E4c2a: treats outer <noscript> as an atomic leaf and preserves non-displayed <title>/control prose", () => {
+  const ns = createHtmlSnapshotPrefixer(enc("<body><p>Pre</p><noscript>1 &amp; 2<b>!</b></noscript><p>Post</p><noscript></noscript></body>"));
+  expect(ns.unitCount).toBe(8);
+  expect([ns.prefixAt(3).plainText, ns.prefixAt(4).plainText, ns.prefixAt(4).sanitizedHtml]).toEqual(["Pre", "Pre 1 & 2!", "<p>Pre</p>"]);
+  expect(searchHtmlSnapshotPrefix(enc("<body><p>Pre</p><noscript>1 &amp; 2</noscript></body>"), projectionUtf8Bytes(ns.prefixAt(3)) + 3)).toEqual(ns.prefixAt(3));
+  const nonDisp = enc("<html><head><title>HdT</title></head><body><p>Vis</p><title>BdT</title><noscript>Ns</noscript><button>Btn</button><textarea>Ta</textarea></body></html>");
+  const p = createHtmlSnapshotPrefixer(nonDisp);
+  expect([p.prefixAt(0).plainText, p.prefixAt(6).plainText, p.prefixAt(7).plainText, p.prefixAt(10).plainText, p.prefixAt(10).sanitizedHtml]).toEqual(["HdT", "HdT Vis BdT", "HdT Vis BdT Ns", "HdT Vis BdT Ns Btn", "<p>Vis</p>"]);
+  expect(searchHtmlSnapshotPrefix(nonDisp, projectionUtf8Bytes(p.prefixAt(10)))).toEqual(p.prefixAt(10));
+});
+it("E4c2a: bisects without splitting astral surrogate pairs or multibyte UTF-8 and returns null when budgets cannot fit", () => {
+  const utf8Raw = enc("<body><p>A🚀éB</p></body>"), up = createHtmlSnapshotPrefixer(utf8Raw);
+  expect(up.unitCount).toBe(4);
+  for (const b of [10, 16]) expect(searchHtmlSnapshotPrefix(utf8Raw, b)).toEqual({ plainText: "A", sanitizedHtml: "<p>A</p>", jsonLdBlocks: [], truncated: true });
+  for (const b of [17, 20]) expect(searchHtmlSnapshotPrefix(utf8Raw, b)).toEqual({ plainText: "A🚀", sanitizedHtml: "<p>A🚀</p>", jsonLdBlocks: [], truncated: true });
+  const jld = `{"k":"0123456789"}`, headRaw = enc(`<head><title>HeadProse</title><script type="application/ld+json">${jld}</script></head><body><p>Body</p></body>`);
+  expect([searchHtmlSnapshotPrefix(headRaw, 18), searchHtmlSnapshotPrefix(headRaw, 10), searchHtmlSnapshotPrefix(headRaw, 26)]).toEqual([null, null, null]);
+  expect(searchHtmlSnapshotPrefix(headRaw, 27)).toEqual({ plainText: "HeadProse", sanitizedHtml: "", jsonLdBlocks: [jld], truncated: true });
+  const fs = enc("<frameset><noframes>FrameProse</noframes></frameset>");
+  expect([searchHtmlSnapshotPrefix(fs, 9), searchHtmlSnapshotPrefix(fs, 10)]).toEqual([null, { plainText: "FrameProse", sanitizedHtml: "", jsonLdBlocks: [], truncated: false }]);
+});
+it("E4c2a: excludes text-bearing <script>, <style>, <template>, and <svg> subtrees inside <body>", () => {
+  const { unitCount, prefixAt } = createHtmlSnapshotPrefixer(enc("<body>A<script>XX</script>B<style>YY</style>C<template>ZZ</template><svg><![CDATA[CC]]><text>TT</text></svg>DE</body>"));
+  expect(unitCount).toBe(5);
+  expect(prefixAt(4)).toEqual({ plainText: "ABC D", sanitizedHtml: "ABC D", jsonLdBlocks: [], truncated: true });
 });
