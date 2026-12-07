@@ -1,5 +1,5 @@
 // Lot E5c1: test-only 3-phase conformance replay harness and scope-locked anti-relabelling coverage checker (§2.3, §2.5.3–2.5.4, §6.3 row E5c1).
-import { isDeepStrictEqual } from "node:util"; import { SchemaFailure } from "../engram-memory/dist/validation.js";
+import { isDeepStrictEqual } from "node:util";
 import { parseEntry } from "../src/annotation-trust/parse.js"; import type { Entry } from "../src/annotation-trust/types.js";
 import { computeSlotVerdictState, createValidationIterator, orderEntities, type QueueSort } from "../src/citation-validator/iterator.js";
 import { parseVerdictEvent } from "../src/citation-validator/schemas.js"; import { sealEntry } from "../src/citation-validator/seal-entry.js";
@@ -22,10 +22,11 @@ export function assertStateUnderR301(actual: SlotVerdictState, expected: SlotVer
   need(y == null || (y.contentDigest !== undefined && (dsUnsealed ? x?.contentDigest === undefined : x?.contentDigest !== undefined)), `${what} breaks R3-01 contentDigest presence/absence`);
   need(isDeepStrictEqual(dsUnsealed ? { ...actual, humanHead: { ...actual.humanHead!, selectedValueRef: y } } : actual, expected), `${what} differs`); }
 type Run = { ctx: Context; v: Input; base: number; stage: string }; const streamOf = (r: Run) => ({ scopeRef: r.ctx.ontology.scopeRef, subjectRef: r.v.entity.entityId, slot: r.v.slot.slotKey });
+const isSchemaFailure = (err: unknown) => (err as Error | undefined)?.name === "SchemaFailure"; // matched by name: the harness stays out of the engram-memory import closure
 const project = (r: Run, entries: readonly Entry[]) => computeSlotVerdictState(entries, r.v.slot, { stream: streamOf(r), subjectVersion: r.v.entity.subjectVersion, fieldSchema: r.ctx.ontology.fieldSchemaPin, mode: r.v.mode });
 /** Steps B1–B3: wire parse, the shared observable guards B2.1–B2.5 (original-base target classification), then Engram sealing and projection; `r.stage` records how far the event got. */
 function step(r: Run, entries: readonly Entry[], prev: SlotVerdictState, raw: unknown, seq: number): Readonly<{ entry: Entry; state: SlotVerdictState }> {
-  r.stage = "B1"; const e = parseVerdictEvent(raw), i = e.intent, h = prev.humanHead, vr = e.valueRef, p = r.v.proposed, guard = (s: string, ok: boolean) => { r.stage = s; if (!ok) throw new SchemaFailure(`contract-harness: Step ${s} refuses the event`); };
+  r.stage = "B1"; const e = parseVerdictEvent(raw), i = e.intent, h = prev.humanHead, vr = e.valueRef, p = r.v.proposed, guard = (s: string, ok: boolean) => { r.stage = s; if (!ok) throw Object.assign(new Error(`contract-harness: Step ${s} refuses the event`), { name: "SchemaFailure" }); };
   guard("B2.1", canonicalBytes(e.stream) === canonicalBytes(streamOf(r)) && e.fieldKey === r.v.slot.slotKey && e.fieldPath === r.v.slot.fieldPath && e.subjectVersion === r.v.entity.subjectVersion);
   guard("B2.2", e.expectedRevision === prev.revision && e.replacesHuman === (h?.decisionRevision ?? null) && prev.allowedActions.includes(i.kind));
   const [ref, value]: [ValueRefWire | null, string | null] = h === null || prev.stale ? (p ? [p.valueRef, p.value] : [null, null]) : h.kind === "value" ? [h.selectedValueRef, h.value] : [null, null];
@@ -55,14 +56,14 @@ function replayIntent(ctx: Context, v: IntentVector, seen: Set<string>): void {
   assertStateUnderR301(replayChain(r, x.initialState ?? x.prevState, prior, v.id), x.prevState, r.base, `${v.id} prevState`);
   let next: SlotVerdictState | undefined;
   try { next = step(r, x.entries, x.prevState, x.event, x.seq).state; } catch (err) { // Phase B: only domain refusals map to accepted = false (R2-03)
-    if (!(err instanceof SchemaFailure || (r.stage === "B3" && Object.getPrototypeOf(err) === Error.prototype && /^(annotation-trust: |invalid-unicode:)/.test((err as Error).message)))) throw err; }
+    if (!(isSchemaFailure(err) || (r.stage === "B3" && Object.getPrototypeOf(err) === Error.prototype && /^(annotation-trust: |invalid-unicode:)/.test((err as Error).message)))) throw err; }
   need((next !== undefined) === v.expected.accepted, `${v.id} accepted is ${next !== undefined} but the vector expects ${v.expected.accepted}`); // Phase C
   if (next !== undefined && v.expected.accepted) { need(next.revision === x.prevState.revision + 1, `${v.id} must append exactly one revision`); assertStateUnderR301(next, v.expected.state, r.base, `${v.id} expected.state`);
     need(v.expected.replacesHuman === (next.humanHead?.decisionRevision ?? null), `${v.id} expected.replacesHuman differs`); }
   lock(v, next ? `accept:${(x.event as AnnotationVerdictEvent).intent.kind}` : `refuse:${r.stage}`, next || r.stage !== "B3" ? "shared" : "engram-only", seen); }
 function replayIteration(v: IterationVector, seen: Set<string>): void {
   const e = v.expected, eq = (got: unknown, want: unknown, w: string) => need(isDeepStrictEqual(got, want), `${v.id} ${w} differs`), nav = v.orderedEntities !== undefined;
-  if (!e.ok) { let err: unknown; try { createValidationIterator(v.entities, v.sort); } catch (x) { err = x; } need(err instanceof SchemaFailure, `${v.id} expects a SchemaFailure`); } else {
+  if (!e.ok) { let err: unknown; try { createValidationIterator(v.entities, v.sort); } catch (x) { err = x; } need(isSchemaFailure(err), `${v.id} expects a SchemaFailure`); } else {
     const q = createValidationIterator(v.entities, v.sort); if (nav) eq(orderEntities(v.entities, v.sort), v.orderedEntities, "orderedEntities");
     eq(orderEntities(v.entities, v.sort).map((o) => o.entityId), e.orderedEntityIds, "orderedEntityIds"); eq(q.getCursor(), e.initialCursor, "initialCursor"); eq(q.listSummaries?.(), e.summaries, "summaries");
     for (const p of e.pulls ?? []) eq([(q.getItem(p.index) as ValidationEntityItem).entityId, q.getCursor()], [p.entityId, p.cursor], `pull ${p.index}`); }
