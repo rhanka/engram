@@ -3,8 +3,9 @@
 // imports checkValue + contentPreimage from here; never the reverse.
 import type { DiagramProfileProjection } from "../ontology-guardian/digests.js";
 import type { MappingEntry } from "../ontology-guardian/types.js";
-import { expandMatrixEncoding } from "./metamodel-pins.js";
-import { MAX_PARTS_PER_KEY, MAX_ROWS_PER_TAB, type SheetColumn, type SheetDiagnostic, type SheetDiagnosticCode } from "./types.js";
+import { expandMatrixEncoding, NATIVE_DIAGRAM_PROFILE_PINS } from "./metamodel-pins.js";
+import { NODE_SHEET_CRYPTO_PORT } from "./node-crypto.js";
+import { MAX_PARTS_PER_KEY, MAX_ROWS_PER_TAB, type MetamodelNativeStatus, type MetamodelResolver, type NativeProfilePin, type ResolvedMetamodel, type SheetColumn, type SheetCryptoPort, type SheetDiagnostic, type SheetDiagnosticCode } from "./types.js";
 import { canonicalJsonBytes, joinCellParts, parseYamlCell } from "./yaml-cell.js";
 export interface ParsedMetamodelRow { readonly metamodel: string; readonly ref: string; readonly value: Record<string, unknown>; readonly projection: DiagramProfileProjection | null;
   readonly sheetColumns: readonly SheetColumn[]; readonly mapping: readonly MappingEntry[]; readonly baseRef: { readonly metamodel: string; readonly ref: string; readonly contentDigest: string } | null; readonly diagnostics: readonly SheetDiagnostic[]; }
@@ -123,4 +124,53 @@ export function checkValue(metamodel: string, ref: string, value: Record<string,
   const projection: DiagramProfileProjection = { profile: id, completeness, entityTypes: lists[0]!, portTypes: lists[1]!, relationTypes: lists[2]!, constraints, limits };
   const base = rawBase as Record<string, string> | undefined;
   return { metamodel, ref, value, projection, sheetColumns, mapping: rawMapping as MappingEntry[], baseRef: base === undefined ? null : { metamodel: base["metamodel"]!, ref: base["ref"]!, contentDigest: base["contentDigest"]! }, diagnostics: [] };
+}
+
+// S3b2: native-vs-custom classification (§2.2) + resolver carrying the §3.1
+// ResolvedMetamodel carriage (invalid stubs, major-extraction, §2.3 candidate).
+export interface ClassifyMetamodelResult { readonly ok: boolean; readonly nativeStatus: MetamodelNativeStatus; readonly digest: string; readonly pin: NativeProfilePin | null; readonly diagnostics: readonly SheetDiagnostic[]; }
+export interface CreateMetamodelResolverResult { readonly ok: boolean; readonly resolver: MetamodelResolver; readonly rows: number; readonly diagnostics: readonly SheetDiagnostic[]; }
+const LIFECYCLE_STATUS = { published: "native", draft: "native-draft", deprecated: "native-superseded", superseded: "native-superseded" } as const;
+const findPin = (metamodel: string, ref: string, pins: readonly NativeProfilePin[]): NativeProfilePin | null => pins.find((p) => p.metamodel === metamodel && p.ref === ref) ?? null;
+const declaredOf = (row: ParsedMetamodelRow): string => { const d = row.value["contentDigest"]; return typeof d === "string" && HEX_RE.test(d) ? d : ""; };
+function isDeclaredMismatch(declared: string, digest: string): boolean { return declared !== "" && declared !== digest; }
+export function classifyMetamodelRow(row: ParsedMetamodelRow, pins: readonly NativeProfilePin[], crypto: SheetCryptoPort = NODE_SHEET_CRYPTO_PORT): ClassifyMetamodelResult {
+  const pin = findPin(row.metamodel, row.ref, pins), sub = row.metamodel + "|" + row.ref;
+  const mismatch = (digest: string): ClassifyMetamodelResult => ({ ok: false, nativeStatus: "modified", digest, pin, diagnostics: [err("sheet-metamodel-digest-mismatch", "declared contentDigest does not match recomputed " + digest + " for " + sub, undefined, "/contentDigest", sub)] });
+  if (row.projection === null) return { ok: false, nativeStatus: "invalid", digest: "", pin, diagnostics: row.diagnostics };
+  if (profileIdOf(row) === "") return { ok: false, nativeStatus: "invalid", digest: "", pin, diagnostics: [err("sheet-meta-field-invalid", "profileId cannot be established: unreadable value.id on a non-numeric ref", undefined, "/id", sub)] };
+  const digest = crypto.sha256Hex(canonicalJsonBytes(contentPreimage(row.projection)));
+  if (pin === null) return isDeclaredMismatch(declaredOf(row), digest) ? { ...mismatch(digest), nativeStatus: row.baseRef === null ? "custom-unlinked" : "custom-derived" } : { ok: true, nativeStatus: row.baseRef === null ? "custom-unlinked" : "custom-derived", digest, pin, diagnostics: [] };
+  if (digest === pin.contentDigest) return { ok: true, nativeStatus: LIFECYCLE_STATUS[pin.lifecycle], digest, pin, diagnostics: [] };
+  return mismatch(digest);
+}
+function toResolved(row: ParsedMetamodelRow, c: ClassifyMetamodelResult, profileId: string): ResolvedMetamodel {
+  return { metamodel: row.metamodel, ref: row.ref, profileId, contentDigest: c.nativeStatus === "invalid" ? declaredOf(row) : c.digest, projection: row.projection,
+    sheetColumns: row.projection === null ? [] : row.sheetColumns, mapping: row.projection === null ? [] : row.mapping, baseRef: row.baseRef, nativeStatus: c.nativeStatus, pin: c.pin };
+}
+function profileIdOf(row: ParsedMetamodelRow): string {
+  const id = row.value["id"], mm = row.metamodel, major = MAJOR_RE.exec(row.ref)?.[1];
+  if (typeof id === "string" && new RegExp("^" + mm + "@(0|[1-9][0-9]*)$").test(id)) return id;
+  return major === undefined ? "" : mm + "@" + major;
+}
+const emptyResolver = (pins: readonly NativeProfilePin[]): MetamodelResolver => Object.freeze({
+  resolve: (): ResolvedMetamodel | null => null, resolveByProfileId: (): readonly ResolvedMetamodel[] => [], listPins: (): readonly NativeProfilePin[] => pins,
+});
+export function createMetamodelResolver(metamodelRows: readonly (readonly string[])[], pins: readonly NativeProfilePin[] = NATIVE_DIAGRAM_PROFILE_PINS, crypto: SheetCryptoPort = NODE_SHEET_CRYPTO_PORT): CreateMetamodelResolverResult {
+  const parsed = parseMetamodelRows(metamodelRows), diagnostics: SheetDiagnostic[] = [...parsed.diagnostics];
+  if (!parsed.ok && parsed.entries.length === 0) return { ok: false, resolver: emptyResolver(pins), rows: 0, diagnostics };
+  const byKey = new Map<string, ResolvedMetamodel>();
+  for (const row of parsed.entries) {
+    const c = classifyMetamodelRow(row, pins, crypto);
+    // Parser-level rows already contributed their diagnostics to `parsed` (row/column attributed).
+    if (c.nativeStatus !== "invalid" || row.projection !== null) diagnostics.push(...c.diagnostics);
+    if (profileIdOf(row) !== "") byKey.set(row.metamodel + String.fromCharCode(0) + row.ref, toResolved(row, c, profileIdOf(row)));
+  }
+  const entries = [...byKey.values()].sort((a, b) => (a.metamodel < b.metamodel ? -1 : a.metamodel > b.metamodel ? 1 : a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0));
+  const resolver: MetamodelResolver = Object.freeze({
+    resolve: (metamodel: string, ref: string): ResolvedMetamodel | null => byKey.get(metamodel + String.fromCharCode(0) + ref) ?? null,
+    resolveByProfileId: (profileId: string): readonly ResolvedMetamodel[] => entries.filter((e) => e.profileId === profileId),
+    listPins: (): readonly NativeProfilePin[] => pins,
+  });
+  return { ok: !diagnostics.some((d) => d.severity === "error"), resolver, rows: entries.length, diagnostics };
 }
