@@ -7,7 +7,7 @@ import { pinProblem } from "../ontology-guardian/admission.js";
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { isDigest, type Pin } from "../ontology-guardian/types.js";
 import { isInstant } from "../time-reference/format.js";
-import type { AnnotationVerdictEvent, BundleDigestPreimage, CitationValidatorBulkPayload, CitationValidatorBundleManifest, OverridesFile, ValidationEntityItem, VerdictLedgerWire } from "./types.js";
+import type { AnnotationVerdictEvent, BundleDigestPreimage, CitationValidatorBulkPayload, CitationValidatorBundleManifest, JudgeVerdictsFile, OverridesFile, ValidationEntityItem, VerdictLedgerWire } from "./types.js";
 type R = Record<string, unknown>; type Ok = (v: unknown) => boolean; const words = (s: string): string[] => (s ? s.split(" ") : []);
 const need: (cond: unknown, msg: string) => asserts cond = (cond, msg) => { if (!cond) throw new SchemaFailure(`citation-validator: ${msg}`); };
 /** Closed object: exact required/optional keys, then each present key must satisfy its rule (nested rules throw their own path). */
@@ -73,6 +73,18 @@ export function parseVerdictEvent(value: unknown): AnnotationVerdictEvent {
 const ref: Ok = (p) => !!check(p, "profile", "id version", "", { id: txt, version: txt }), tagged: Ok = (d) => str(d) && /^sha256:[0-9a-f]{64}$/.test(d as string);
 const ledgerRules: Record<string, Ok> = { schema: one("engram.citation-validator.verdicts/v1"), bundleDigest: isDigest, authorRef: txt, partitionScope: txt, profile: ref, events: list((e) => !!parseVerdictEvent(e)), streams: list(stream), verdictsDigest: isDigest,
   ontology: (o) => !!check(o, "ontology", "profileId profileVersion templateDigestSha256", "", { profileId: one("annotation-trust-feedback"), profileVersion: one("0.2.3"), templateDigestSha256: tagged }) };
+// Lot E7c: closed judge-verdicts file parser — exactly two sorted judges, judgeKey-unique sorted records, side-consistent reasonCodes (§4.3 Artifact 1, §6.3 row E7c).
+const ACCEPT_SIDE = ["verbatim-support", "paraphrase-support", "normalized-support"], REJECT_SIDE = ["no-support", "contradicted", "wrong-source", "insufficient-context"];
+const judgeId: Ok = (v) => { const j = check(v, "judge", "model modelVersion promptDigest", "promptId", { model: txt, modelVersion: orNull(txt), promptDigest: isDigest, promptId: txt }); need(Object.hasOwn(j, "modelVersion"), "judge.modelVersion must be an own property"); return true; };
+const judgeKey = (j: R): readonly [string, string, string, string] => [String(j.model), String(j.promptDigest), String(j.modelVersion ?? ""), String(j.promptId ?? "")], tupleLt = (a: readonly [string, string, string, string], b: readonly [string, string, string, string]): boolean => a[0] !== b[0] ? a[0] < b[0] : a[1] !== b[1] ? a[1] < b[1] : a[2] !== b[2] ? a[2] < b[2] : a[3] < b[3];
+const judgeRec: Ok = (v) => { const r = check(v, "judgeRecord", "judgeKey entityId slotKey citationId value sourceSha256 judge runRef acceptable", "reasonCode", { judgeKey: isDigest, entityId: txt, slotKey: txt, citationId: txt, value: txt, sourceSha256: isDigest, judge: judgeId, runRef: txt, acceptable: bool, reasonCode: one(...ACCEPT_SIDE, ...REJECT_SIDE) });
+  need(r.acceptable === true ? r.reasonCode === undefined || (ACCEPT_SIDE as readonly string[]).includes(r.reasonCode as string) : r.reasonCode === undefined || (REJECT_SIDE as readonly string[]).includes(r.reasonCode as string), "judge reasonCode must match its accept side"); return true; };
+export function parseJudgeVerdicts(value: unknown): JudgeVerdictsFile {
+  const f = check(value, "judgeVerdicts", "schema judges records judgeDigest", "", { schema: one("engram.citation-validator.judge-verdicts/v1"), judges: list(judgeId), records: list(judgeRec), judgeDigest: isDigest });
+  const pair = f.judges as R[]; need(pair.length === 2 && pair[0]!.model !== pair[1]!.model && tupleLt(judgeKey(pair[0]!), judgeKey(pair[1]!)), "judge pair must be two sorted judges with distinct models");
+  const agree = (j: R): boolean => pair.some((m) => m.model === j.model && m.modelVersion === j.modelVersion && m.promptDigest === j.promptDigest);
+  const rs = f.records as R[]; for (let i = 0; i < rs.length; i++) { const r = rs[i]!; need(agree(r.judge as R), "judge record must agree with a pair member"); need(i === 0 || (rs[i - 1]!.judgeKey as string) < (r.judgeKey as string), "judge records must be sorted by judgeKey with no duplicates"); }
+  need(f.judgeDigest === digestOfPreimage({ judges: f.judges, records: f.records }), "judgeDigest mismatch"); return value as JudgeVerdictsFile; }
 export function parseVerdictLedger(value: unknown): VerdictLedgerWire {
   const l = check(value, "ledger", "schema bundleDigest authorRef partitionScope profile ontology", "events streams verdictsDigest", ledgerRules); need(Object.hasOwn(l, "events") || Object.hasOwn(l, "streams"), "ledger needs events[] or streams[]");
   need(!Object.hasOwn(l, "verdictsDigest") || (Object.hasOwn(l, "streams") && l.verdictsDigest === digestOfPreimage(l.streams)), "verdictsDigest must be the RFC 8785 digest of streams[]"); return value as VerdictLedgerWire;
