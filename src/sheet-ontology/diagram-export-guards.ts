@@ -47,13 +47,11 @@ function candidate(bucket: RowBucket, mapKey: string, raw: unknown, D: NativeSem
   const refuse = (subjectRef: string, message: string, path = ""): SheetDiagnostic => mk("sheet-invalid-key", subjectRef, message, path);
   const strip = (v: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(v).filter(([k]) => k !== "id"));
   const base = { type: TYPE_OF[bucket], bucket, rank: RANK[bucket], mapKey, key, raw: strip(owned) };
-  if (bucket === "entity" && mapKey === "entity:a") console.error("PROBE", JSON.stringify({ ownedId: id, mapKey, profile, type: owned["type"] }));
   if (bucket === "constraint" && !isRecord(raw)) return mk("sheet-yaml-not-mapping", key, "a constraint payload must be a mapping (§1.1)");
   if (mapKey === "") return refuse(key, "row needs a non-empty map key (§1.3)");
   if (!KEY.test(mapKey) || !KEY.test(key)) return refuse(key, "row key leaves the §1.1 grammar (the 200-char ceiling includes the bucket prefix)");
   if (bucket === "summary" && (typeof id !== "string" || id !== mapKey)) return refuse(typeof id === "string" && id !== "" ? id : mapKey, "summary row needs its own string id equal to the map key (§2.3)", "/summaryLabels");
   if (bucket !== "summary" && ID_BEARING.has(bucket) && has(owned, "id") && id !== mapKey) return refuse(typeof id === "string" && id !== "" ? id : key, "inner id differs from the map key (§1.3 key identity)");
-  if (bucket === "entity") console.error("PROBE", JSON.stringify({ mapKey, key, type: owned["type"], base: Object.keys(base) }));
   if (bucket === "constraint") return { ...base, raw: owned };
   if (bucket === "typedef") return { ...base, effectiveProfile: typeof profile === "string" ? profile : D.profileRefs[0] ?? "" };
   if (!TYPED.has(bucket)) return base;

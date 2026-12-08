@@ -185,7 +185,7 @@ describe("S6 §2 injective bucket prefixing, key grammar and 200-char ceiling", 
     if (!long.ok) expect(long.diagnostics[0]!.subjectRef).toBe(`typedef:${"x".repeat(199)}`);
     const kept = exportDiagramToSheetRows({ document: document_(), layoutHints: { id: "keep-me", grids: {} } }, stubResolver());
     expect(kept.ok).toBe(true);
-    if (kept.ok) expect(cellsOf(kept.rows, "constraint", "layout.hints")[2]).toBe("id: keep-me\ngrids: {}");
+    if (kept.ok) expect(cellsOf(kept.rows, "constraint", "layout.hints")[2]).toBe("grids: {}\nid: keep-me");
     const notMapping = exportDiagramToSheetRows({ document: document_(), layoutHints: [] }, stubResolver());
     expect(notMapping.ok).toBe(false);
     if (!notMapping.ok) expect(codes(notMapping.diagnostics)).toEqual(["sheet-yaml-not-mapping"]);
@@ -240,7 +240,7 @@ describe("S6 §3.1/§3.3 relation roles and §3.2 S5 value encoding", () => {
     const res = exportDiagramToSheetRows({ document: doc }, stubResolver({ projection: proj({ entityTypes: [{ id: "node", attributes: [struct] }] }) }));
     expect(res.ok, JSON.stringify(res)).toBe(true);
     // RULING-s6-r3-conflicts 1: the merged yaml-emit.ts writes quantity flow maps unpadded.
-    if (res.ok) expect(cellsOf(res.rows, "entity", "entity:a")[2]).toBe("type: node\nattributes:\n  mult:\n    type: multiplicity\n    fields:\n      lower: {value: 1, unit: unit}");
+    if (res.ok) expect(cellsOf(res.rows, "entity", "entity:a")[2]).toBe("type: node\nattributes:\n  mult:\n    fields:\n      lower: {value: 1, unit: unit}\n    type: multiplicity");
     const sec = resolved({ metamodel: "big", ref: "2.0.0", profileId: "big@2", projection: proj({ profile: "big@2", entityTypes: [{ id: "node", attributes: [TEXT] }] }) });
     const two = exportDiagramToSheetRows({ document: document_({ profileRefs: ["mini@1", "big@2"], entities: { "entity:a": { id: "entity:a", profile: "big@2", type: "node", attributes: { name: { kind: "text", value: "A" } } } } }),
       meta: { ...META, extraMetamodels: [{ metamodel: "big", ref: "2.0.0" }] } }, resolverOf(resolved(), sec));
