@@ -8,13 +8,14 @@ import { GOVERNED_PROFILES } from "../ontology-guardian/diagram-profiles.js";
 import { ARCHIMATE_V1_DECLARATION, GENERIC_V1_DECLARATION, UML_V1_DECLARATION } from "../ontology-guardian/diagram-skeletons.js";
 import { expandMatrixEncoding, NATIVE_DIAGRAM_PROFILE_PINS } from "./metamodel-pins.js";
 import { asArray, checkValue, contentPreimage, FORMAT, isRecord } from "./metamodel-rows.js";
+import { NODE_SHEET_CRYPTO_PORT } from "./node-crypto.js";
 import type { ExportStats, SheetCryptoPort, SheetDiagnostic, SheetDiagnosticCode, ValuePolicyHook } from "./types.js";
 import { canonicalJsonBytes, splitCellParts } from "./yaml-cell.js";
 import { stringifyYamlCell } from "./yaml-emit.js";
 export interface SheetMetamodelDeclaration { readonly metamodel: string; readonly ref: string; readonly profileId: string; readonly contentDigest: string; readonly declaration: Readonly<Record<string, unknown>>; }
 export interface ExportMetamodelOptions { readonly includeDocs?: boolean; readonly includeLists?: boolean; readonly crypto?: SheetCryptoPort; readonly valuePolicyHook?: ValuePolicyHook; }
 export interface ExportMetamodelResult { readonly ok: boolean; readonly rows: string[][]; readonly stats: ExportStats; readonly diagnostics: readonly SheetDiagnostic[]; }
-function err(code: SheetDiagnosticCode, message: string): SheetDiagnostic { return { origin: "engram", severity: "error", code, nativeCode: code, path: "", subjectRef: "", message }; }
+function err(code: SheetDiagnosticCode, message: string, row: number, path = "", subjectRef = "", nativeCode?: string): SheetDiagnostic { return { origin: "engram", severity: "error", code, nativeCode: nativeCode ?? code, path, subjectRef, message, row, column: 1 }; }
 const emptyStats = (): ExportStats => ({ rowCount: 0, splitKeyCount: 0, maxCellChars: 0, maxCellLineFeeds: 0, partColumnEmitted: false });
 function sortKeys(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(sortKeys);
@@ -43,7 +44,7 @@ function enumLists(decl: SheetMetamodelDeclaration): Map<string, string[]> {
   return out;
 }
 export function exportMetamodelRows(declarations: readonly SheetMetamodelDeclaration[], options?: ExportMetamodelOptions): ExportMetamodelResult {
-  const fail = (code: SheetDiagnosticCode, message: string): ExportMetamodelResult => ({ ok: false, rows: [], stats: emptyStats(), diagnostics: [err(code, message)] });
+  const fail = (code: SheetDiagnosticCode, message: string, row = 2): ExportMetamodelResult => ({ ok: false, rows: [], stats: emptyStats(), diagnostics: [err(code, message, row)] });
   const seen = new Set<string>();
   for (const d of declarations) {
     const key = d.metamodel + String.fromCharCode(0) + d.ref;
@@ -57,7 +58,7 @@ export function exportMetamodelRows(declarations: readonly SheetMetamodelDeclara
   for (const d of sorted) {
     const dec = d.declaration;
     const arrays = ["entityTypes", "portTypes", "relationTypes", "constraints"].map((k) => (dec[k] === undefined ? [] : asArray(dec[k])));
-    if (d.ref === "" || (dec["completeness"] !== "complete" && dec["completeness"] !== "skeleton") || arrays.some((l) => l === null) || !isRecord(dec["limits"] ?? {})) return fail("sheet-meta-field-invalid", `malformed declaration for ${d.metamodel} | ${d.ref}`);
+    if (d.ref === "" || (dec["completeness"] !== "complete" && dec["completeness"] !== "skeleton") || arrays.some((l) => l === null) || !isRecord(dec["limits"] ?? {})) return fail("sheet-meta-field-invalid", `malformed declaration for ${d.metamodel} | ${d.ref}`, firstRow);
     const constraints = (arrays[3] as readonly unknown[]).map((c) => {
       const ordered = sortKeys(c);
       if (!isRecord(c) || !Array.isArray(c["tuples"])) return ordered;
@@ -75,18 +76,18 @@ export function exportMetamodelRows(declarations: readonly SheetMetamodelDeclara
     if (options?.includeDocs !== false && dec["docs"] !== undefined) value["docs"] = dec["docs"];
     for (const k of ["sheetColumns", "notes", "mapping"]) if (dec[k] !== undefined) value[k] = dec[k];
     const probe = checkValue(d.metamodel, d.ref, value, 0, 0);
-    if (probe.diagnostics.length > 0) return fail("sheet-meta-field-invalid", probe.diagnostics[0]!.message);
-    if (options?.crypto !== undefined && options.crypto.sha256Hex(canonicalJsonBytes(contentPreimage(probe.projection!))) !== d.contentDigest) return fail("sheet-metamodel-digest-mismatch", `declared contentDigest does not match recomputed digest for ${d.metamodel} | ${d.ref}`);
+    if (probe.diagnostics.length > 0) return { ok: false, rows: [], stats: emptyStats(), diagnostics: [{ ...probe.diagnostics[0]!, row: firstRow }] };
+    if (options?.crypto !== undefined && (options.crypto ?? NODE_SHEET_CRYPTO_PORT).sha256Hex(canonicalJsonBytes(contentPreimage(probe.projection!))) !== d.contentDigest) return { ok: false, rows: [], stats: emptyStats(), diagnostics: [err("sheet-metamodel-digest-mismatch", `declared contentDigest does not match recomputed digest for ${d.metamodel} | ${d.ref}`, firstRow, "/contentDigest", `${d.metamodel}|${d.ref}`)] };
     if (hook !== undefined) {
       let saw: readonly SheetDiagnostic[];
       try {
         saw = hook({ direction: "export", row: firstRow, rowType: "metamodel", key: `${d.metamodel} | ${d.ref}`, profile: d.profileId, path: "", value });
-      } catch (e) { const hd = err("sheet-policy-hook-error", (e as Error).message); return { ok: false, rows: [], stats: emptyStats(), diagnostics: [...diagnostics, hd] }; }
+      } catch (e) { const hd = err("sheet-policy-hook-error", (e as Error).message, firstRow); return { ok: false, rows: [], stats: emptyStats(), diagnostics: [...diagnostics, hd] }; }
       diagnostics.push(...saw);
       if (saw.some((x) => x.severity === "error")) return { ok: false, rows: [], stats: emptyStats(), diagnostics };
     }
     const split = splitCellParts(stringifyYamlCell(value));
-    if (!split.ok) return fail(split.code, split.message);
+    if (!split.ok) return fail(split.code, split.message, firstRow);
     units.push({ d, parts: split.parts });
     firstRow += split.parts.length;
   }
