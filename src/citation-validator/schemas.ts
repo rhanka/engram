@@ -71,7 +71,15 @@ export function parseVerdictEvent(value: unknown): AnnotationVerdictEvent {
   check(value, "event", "stream fieldKey valueRef subjectVersion expectedRevision replacesHuman fieldPath intent channel exposure citations actorRef recordedAt", "rationale", eventRules); assertVerdictInvariants(value as AnnotationVerdictEvent); return value as AnnotationVerdictEvent;
 }
 const ref: Ok = (p) => !!check(p, "profile", "id version", "", { id: txt, version: txt }), tagged: Ok = (d) => str(d) && /^sha256:[0-9a-f]{64}$/.test(d as string);
-const ledgerRules: Record<string, Ok> = { schema: one("engram.citation-validator.verdicts/v1"), bundleDigest: isDigest, authorRef: txt, partitionScope: txt, profile: ref, events: list((e) => !!parseVerdictEvent(e)), streams: list(stream), verdictsDigest: isDigest,
+const hexPair: Ok = (v) => Array.isArray(v) && v.length === 2 && v.every(isDigest) && (v as string[])[0]! < (v as string[])[1]!;
+const effCitation: Ok = (v) => !!check(v, "effectiveCitation", "citationId judgeKeys", "", { citationId: txt, judgeKeys: hexPair });
+const effValueRef: Ok = (v) => !!check(v, "effectiveValueRef", "revision contentDigest", "", { revision: nat(1), contentDigest: isDigest });
+const effRules: Record<string, Ok> = { entityId: txt, slotKey: txt, partition: txt, value: txt, valueRef: effValueRef, citations: list(effCitation) };
+const effEntry: Ok = (v) => { const e = check(v, "effectiveEntry", "entityId slotKey value valueRef citations", "partition", effRules);
+  const ids = (e.citations as R[]).map((c) => c.citationId);
+  need(ids.length > 0 && new Set(ids).size === ids.length && ids.every((id, i) => i === 0 || (ids[i - 1] as string) < (id as string)),
+    "effective citations sorted unique"); return true; };
+const ledgerRules: Record<string, Ok> = { schema: one("engram.citation-validator.verdicts/v1"), bundleDigest: isDigest, authorRef: txt, partitionScope: txt, profile: ref, events: list((e) => !!parseVerdictEvent(e)), streams: list(stream), verdictsDigest: isDigest, effective: Array.isArray, judgeEvidenceDigest: isDigest,
   ontology: (o) => !!check(o, "ontology", "profileId profileVersion templateDigestSha256", "", { profileId: one("annotation-trust-feedback"), profileVersion: one("0.2.3"), templateDigestSha256: tagged }) };
 // Lot E7c: closed judge-verdicts file parser — exactly two sorted judges, judgeKey-unique sorted records, side-consistent reasonCodes (§4.3 Artifact 1, §6.3 row E7c).
 const ACCEPT_SIDE = ["verbatim-support", "paraphrase-support", "normalized-support"], REJECT_SIDE = ["no-support", "contradicted", "wrong-source", "insufficient-context"];
@@ -86,8 +94,19 @@ export function parseJudgeVerdicts(value: unknown): JudgeVerdictsFile {
   const rs = f.records as R[]; for (let i = 0; i < rs.length; i++) { const r = rs[i]!; need(agree(r.judge as R), "judge record must agree with a pair member"); need(i === 0 || (rs[i - 1]!.judgeKey as string) < (r.judgeKey as string), "judge records must be sorted by judgeKey with no duplicates"); }
   need(f.judgeDigest === digestOfPreimage({ judges: f.judges, records: f.records }), "judgeDigest mismatch"); return value as JudgeVerdictsFile; }
 export function parseVerdictLedger(value: unknown): VerdictLedgerWire {
-  const l = check(value, "ledger", "schema bundleDigest authorRef partitionScope profile ontology", "events streams verdictsDigest", ledgerRules); need(Object.hasOwn(l, "events") || Object.hasOwn(l, "streams"), "ledger needs events[] or streams[]");
-  need(!Object.hasOwn(l, "verdictsDigest") || (Object.hasOwn(l, "streams") && l.verdictsDigest === digestOfPreimage(l.streams)), "verdictsDigest must be the RFC 8785 digest of streams[]"); return value as VerdictLedgerWire;
+  const l = check(value, "ledger", "schema bundleDigest authorRef partitionScope profile ontology",
+    "events streams verdictsDigest effective judgeEvidenceDigest", ledgerRules);
+  need(Object.hasOwn(l, "events") || Object.hasOwn(l, "streams"), "ledger needs events[] or streams[]");
+  need(!Object.hasOwn(l, "verdictsDigest") || (Object.hasOwn(l, "streams") && l.verdictsDigest === digestOfPreimage(l.streams)),
+    "verdictsDigest must be the RFC 8785 digest of streams[]");
+  const hasEff = Object.hasOwn(l, "effective"), hasEv = Object.hasOwn(l, "judgeEvidenceDigest");
+  need(hasEff === hasEv, "effective and judgeEvidenceDigest arrive together or not at all");
+  if (hasEff) { const es = l.effective as R[], pairs = es.map((e) => JSON.stringify([e.entityId, e.slotKey]));
+    need(es.every(effEntry) && new Set(pairs).size === es.length && pairs.every((p, i) => i === 0 || pairs[i - 1]! < p),
+      "effective entries sorted unique closed");
+    need(isDigest(l.judgeEvidenceDigest) && Object.hasOwn(l, "streams") && Object.hasOwn(l, "verdictsDigest") && !Object.hasOwn(l, "events"),
+      "canonical ledger sealed streams digest without events"); }
+  return value as VerdictLedgerWire;
 }
 const DECIDED = "revision actorRef decidedAt contentDigest", decided: Record<string, Ok> = { revision: nat(1), actorRef: txt, decidedAt: isInstant, contentDigest: isDigest };
 const removedGroup: Ok = (g) => !!check(g, "removedGroup", `groupKey reason ${DECIDED}`, "", { ...decided, groupKey: txt, reason: REASON });
