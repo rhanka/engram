@@ -5,7 +5,7 @@ import { checkArchi2View, drawnEntityIds, type Archi2ViewKind, type Archi2ViewOp
 import type { NativeEntityOccurrence, NativeSemanticDocument, NativeViewDocument } from "../src/ontology-guardian/diagram-native-types.js";
 const options = (viewKind: Archi2ViewKind): Archi2ViewOptions => ({ viewKind, rules: ARCHI2_DOSSIER_DESCRIPTOR });
 const [component, logical, deployment] = [options("component"), options("logical"), options("deployment")];
-const geo = { x: 0, y: 0, width: 10, height: 10 }, MIXED = "archi2-view-kind-mixed", FOREIGN = "archi2-foreign-record-disallowed";
+const geo = { x: 0, y: 0, width: 10, height: 10 }, MIXED = "archi2-view-kind-mixed", FOREIGN = "archi2-foreign-record-disallowed", EDGE = "archi2-edge-class-disallowed";
 const codes = (d: readonly { readonly code: string }[]) => d.map((x) => x.code);
 const mixed = (n: number) => Array.from({ length: n }, () => MIXED);
 type Ent = readonly [string, { id: string; profile: string; type: string; attributes: object }];
@@ -61,5 +61,36 @@ describe("archi@2 view admission (W1a)", () => {
     expect(m[0]).toMatchObject({ path: "/viewKind", nodeId: "v1", subjectRef: "v1" });
     expect(codes(checkArchi2View(doc([]), undefined, { viewKind: "component" } as Archi2ViewOptions))).toEqual(["archi-input-invalid"]);
     expect(codes(checkArchi2View(doc([]), {} as NativeViewDocument, component))).toEqual(["archi-input-invalid"]);
+  });
+});
+type Rel = readonly [string, { id: string; profile: string; type: string; endpoints: readonly { role: string; target: string }[]; attributes: object }];
+const ends = (source: string, target: string, role = "source", role2 = "target") => [{ role, target: source }, { role: role2, target }];
+const rel = (id: string, type: string, endpoints = ends("e-cmp", "e-pkg")): Rel => [id, { id, profile: "archi@2", type, endpoints, attributes: {} }];
+describe("archi@2 view admission (W1b)", () => {
+  it("admits the closed supporting set as non-drawn and refuses anything else", () => {
+    const d = doc([ent("e-pkg", "package"), ent("e-cmp", "component"), ent("e-repo", "repo")],
+      [rel("r1", "partOf", ends("e-cmp", "e-pkg", "child", "parent")), rel("r2", "managedIn", ends("e-cmp", "e-repo"))]);
+    const mixed = doc([ent("e-cmp", "component"), ent("e-am", "application-component", "archimate@2")]);
+    expect(checkArchi2View(d, view([occ("o1", "e-cmp")]), component)).toEqual([]);
+    const stray = checkArchi2View(mixed, view([occ("o1", "e-cmp")]), component);
+    expect(stray.map((x) => [x.code, x.path])).toEqual([[FOREIGN, "/entities/e-am"]]);
+    expect(codes(checkArchi2View(doc([ent("e-cmp", "component"), ent("e-av", "node", "generic@2")]), view([occ("o1", "e-cmp")]), component))).toEqual([FOREIGN]);
+  });
+  it("keeps kinds another viewKind row admits, refuses a kind no row admits (option 3)", () => {
+    const d = doc([ent("e-cn", "computeNode"), ent("e-repo", "repo")]);
+    expect(checkArchi2View(d, view([occ("o1", "e-cn")]), deployment)).toEqual([]);
+    const stray = checkArchi2View(doc([ent("e-cn", "computeNode"), ent("e-node", "node")]), view([occ("o1", "e-cn")]), deployment);
+    expect(stray.map((x) => [x.code, x.path])).toEqual([[MIXED, "/entities/e-node"]]);
+    const foreign = checkArchi2View(doc([ent("e-cn", "computeNode"), ent("e-am", "application-component", "archimate@2")]), view([occ("o1", "e-cn")]), deployment);
+    expect(foreign.map((x) => [x.code, x.path])).toEqual([[FOREIGN, "/entities/e-am"]]);
+  });
+  it("gates arrow edge classes (invokes → code 8) and admits all 30 without allowedArrowEdgeClasses", () => {
+    const d = doc([ent("e-svc", "service"), ent("e-rt", "runtime")], [rel("r1", "invokes", ends("e-svc", "e-rt"))]);
+    const gated = checkArchi2View(d, undefined, component);
+    expect(codes(gated)).toEqual([EDGE]);
+    expect(gated[0]?.path).toBe("/relations/r1");
+    expect(checkArchi2View(d, undefined, logical)).toEqual([]);
+    expect(checkArchi2View(d, undefined, deployment)).toEqual([]);
+    expect(checkArchi2View(doc([ent("e-cmp", "component")]), view([occ("o1", "e-cmp")]), component)).toEqual([]);
   });
 });
