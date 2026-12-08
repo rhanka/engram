@@ -542,9 +542,13 @@ describe("G0 guardian registration for app-context@1 (Lot L1, §2.4)", () => {
   });
 
   it("exposes a discriminated union in src/registry/manifest.ts requiring kind narrowing before .mcp access while preserving the memory-only contract (R2 MAJOR 3)", () => {
-    // 1. Runtime regression: manifest contains both mcp and ontology entries; narrowing selects each safely
+    // 1. Runtime regression: mcp, ontology and intent-catalog entries coexist; narrowing selects each safely
     expect(manifest.format).toBe("sentropic.registry-package/v1");
-    expect(manifest.entries).toHaveLength(2);
+    expect(manifest.entries.map((entry) => entry.kind).sort()).toEqual([
+      "mcp",
+      "ontology",
+      "ontology-intent-catalog",
+    ]);
 
     const mcpEntries = manifest.entries.filter(
       (entry): entry is MemoryRegistryEntryV1 => entry.kind === "mcp",

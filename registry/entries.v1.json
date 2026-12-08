@@ -419,6 +419,55 @@
           ]
         }
       }
+    },
+    {
+      "format": "sentropic.registry-entry/v1",
+      "contractVersion": "1.1.4",
+      "kind": "ontology-intent-catalog",
+      "id": "engram-diagram-intents-1",
+      "name": "engram-diagram-intents-1",
+      "description": "Diagram intent catalog (engram-diagram-intents-1 1.0.0): per-intent required/allowed ontology profiles, viewKind and dossier rule-sheet binding. Intent ids are provisional (OQ-2); data only, no ontology code loaded (G0 C-1).",
+      "entryVersion": "1.0.0",
+      "publisher": {
+        "packageName": "@sentropic/engram",
+        "packageVersion": "0.29.1"
+      },
+      "compatibility": {
+        "entryContract": "1.1.4",
+        "packages": [],
+        "schemaProfiles": [
+          "engram-diagram-intents-1/1.0.0"
+        ],
+        "requiredHostFeatures": [],
+        "optionalHostFeatures": []
+      },
+      "parameters": {
+        "schemaVersion": "1.0.0",
+        "schema": {
+          "$ref": "engram:engram-diagram-intents-1"
+        },
+        "defaults": {}
+      },
+      "bindings": [
+        {
+          "key": "catalog",
+          "contract": "engram:engram-diagram-intents-1#sha256=9b9a6fdc8fc749eafa7b71c1b8b4843452cf22edf2c70b2248d93792bd98a8b8",
+          "required": true
+        },
+        {
+          "key": "rule-sheet",
+          "contract": "engram:archi2-dossier-rules@1",
+          "required": true
+        }
+      ],
+      "assets": [
+        {
+          "role": "intent-catalog",
+          "path": "contracts/diagram-intents-1.json",
+          "mediaType": "application/json",
+          "sha256": "9b9a6fdc8fc749eafa7b71c1b8b4843452cf22edf2c70b2248d93792bd98a8b8"
+        }
+      ]
     }
   ]
 }
