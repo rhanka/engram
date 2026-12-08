@@ -25,6 +25,12 @@ const GRAN_OPT = enumeration("granularity", GRAN);
 const GRAN_REQ = enumeration("granularity", GRAN, true);
 const QUALIFIED_PATH = crafted("qualifiedPath", PATH, 160);
 const REPO_KEY = crafted("repoKey", REPO, 80);
+// K3: EntityRef grammar per r4 §3.2 (plateauIds row); gap collections and int fields per r4 §3.2-3.3.
+const ENTITY = "^entity:[a-z][a-z0-9-]{0,39}$";
+const ENTITY_REF = (name: string) => ({ name, kind: "text" as const, pattern: ENTITY, patternName: "pattern" });
+const GAP_IDS = (name: string) => ({ name, kind: "collection" as const, item: { kind: "text" as const, pattern: ENTITY, patternName: "pattern" } });
+const int = (name: string, min: number) => ({ name, kind: "quantity" as const, units: ["unit"], integer: true, min });
+const bool = (name: string, required?: true) => (required ? { name, kind: "boolean" as const, required } : { name, kind: "boolean" as const });
 const RAW = [
   { id: "component", label: "Component", attributes: [
     ...common(true), enumeration("form", ["module", "guard", "adapter", "controller", "engine", "function"], true),
@@ -65,6 +71,36 @@ const RAW = [
   { id: "capability", label: "Capability", attributes: [...common(true), enumeration("form", ["domain", "technical"], true), REF_MODEL] },
   { id: "requirement", label: "Requirement", attributes: [...common(true),
     enumeration("form", ["functional", "slo", "compliance", "constraint"], true), text("targetValue", 120)] },
+  { id: "infraZone", label: "Infra zone", container: true, attributes: [
+    ...common(true), enumeration("form", ["cloud-account", "cloud-project", "region", "az", "vpc", "k8s-cluster", "k8s-namespace", "mesh"], true),
+    enumeration("serviceModel", ["on-prem", "iaas", "caas", "paas", "saas"], true), text("provider", 80, true), enumeration("environment", ENVIRONMENT),
+    crafted("tenant", KEY, 40), enumeration("tenancy", ["dedicated", "shared"])] },
+  { id: "computeNode", label: "Compute node", container: true, attributes: [
+    ...common(true), enumeration("form", ["workstation", "bare-metal", "vm", "k8s-node", "sandbox"], true),
+    enumeration("serviceModel", ["on-prem", "iaas", "caas"], true), bool("ephemeral", true),
+    enumeration("environment", ENVIRONMENT), text("os", 40)] },
+  { id: "storageVolume", label: "Storage volume", attributes: [
+    ...common(true), enumeration("form", ["block-volume", "fs-share", "local-disk", "pvc", "snapshot-vault"], true),
+    enumeration("serviceModel", ["on-prem", "iaas", "caas", "paas"], true), bool("encrypted", true),
+    enumeration("environment", ENVIRONMENT)] },
+  { id: "networkLink", label: "Network link", attributes: [
+    ...common(true), enumeration("form", ["vpc-peering", "vpn", "service-mesh-channel", "ingress", "dns-zone"], true),
+    enumeration("serviceModel", ["on-prem", "iaas", "caas", "paas"], true), enumeration("environment", ENVIRONMENT)] },
+  { id: "facility", label: "Facility", container: true, attributes: [
+    ...common(true), enumeration("form", ["datacenter", "office", "edge-site", "sovereign-zone"], true),
+    { name: "countryCode", kind: "text" as const, required: true, pattern: "^[A-Z]{2}$", patternName: "pattern" }] },
+  { id: "migrationUnit", label: "Migration unit", attributes: [
+    ...common(true), enumeration("form", ["plateau", "gap", "work-package", "deliverable"], true),
+    enumeration("status", ["baseline", "transition", "target"], true), int("order", 0), text("targetDate", 20),
+    ENTITY_REF("fromPlateau"), ENTITY_REF("toPlateau"), GAP_IDS("addedIds"), GAP_IDS("removedIds"), text("trackItemId", 40)] },
+  { id: "controlPolicy", label: "Control policy", attributes: [
+    ...common(true), enumeration("form", ["backup", "dr", "retention", "patch", "security-gate"], true),
+    int("rpoMinutes", 0), int("rtoMinutes", 0), ENTITY_REF("targetVaultRef"), text("scheduleCron", 60),
+    enumeration("encryption", ["aes256", "kms"]), bool("immutableLock"), int("restoreTestedDays", 1),
+    enumeration("failoverMode", ["active-passive", "active-active", "pilot-light", "backup-restore"]), ENTITY_REF("secondaryZoneRef"),
+    enumeration("dataClass", DATA_CLASS), int("ttlDays", 1), enumeration("erasureMethod", ["crypto-shred", "hard-delete", "anonymize"]),
+    ENTITY_REF("archivalStoreRef"), enumeration("maxCveSeverity", ["none", "low", "medium"]), int("maxPatchLagDays", 1),
+    text("maintenanceWindowCron", 60), enumeration("rebootStrategy", ["rolling", "immutable-redeploy", "livepatch"]), text("gateRule", 120)] },
 ];
 // Copy every attribute once: no object is shared between rows (mutating readers).
 export const ARCHI2_KINDS = RAW.map((k) => ({ ...k, attributes: k.attributes.map((a) => ({ ...a })) }));
