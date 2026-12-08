@@ -25,27 +25,27 @@ const parentOf = (document: Document, id: string, type: string): string | undefi
   archi2(document, type).map((relation) => [endOf(relation, "source"), endOf(relation, "target")]).find(([source]) => source === id)?.[1];
 const SELF_MANAGED = "repo";
 const MULTI_REPO = "system";
+const NESTED = ["package", "component", "runtime", "service", "api", "store"];
 const KU: ReadonlySet<string> = new Set(ARCHI2_COMPONENT_SCOPE_KINDS);
 const SCOPES: readonly string[] = ["this-repo", "other-repo", "third-party"];
 const notIn = (raw: string | undefined, ok: (value: unknown) => boolean): Archi2ResolvedRepoKey => {
   const key = ok(raw) ? raw : undefined;
   return { repoKey: key, via: key === undefined ? undefined : "self" };
 };
-/** The two scope-declared arms the resolver and `ownershipDefects` must agree on (a `multi-repo` system answers no key). */
-const declaredKey = (entity: Entity): Archi2ResolvedRepoKey | undefined => text(entity, "ownershipScope") === "third-party"
-  ? notIn(text(entity, "vendorRef"), isVendorRef)
-  : entity.type === MULTI_REPO && text(entity, "ownershipScope") === "multi-repo" ? { repoKey: undefined, via: undefined } : undefined;
+/** The `third-party` arm the resolver and `ownershipDefects` must agree on. */
+const declaredKey = (entity: Entity): Archi2ResolvedRepoKey | undefined =>
+  text(entity, "ownershipScope") === "third-party" ? notIn(text(entity, "vendorRef"), isVendorRef) : undefined;
 /** D3: self-managed `repoKey`, multi-repo `system` zone, else `managedIn` → `partOf` → inline `managingRepo`. */
 export function resolveRepoKey(document: Document, id: string, seen: readonly string[] = []): Archi2ResolvedRepoKey {
-  const entity = Object.hasOwn(document.entities, id) ? document.entities[id] : undefined;
-  if (!entity || entity.profile !== "archi@2") return { repoKey: undefined, via: undefined };
-  if (entity.type === MULTI_REPO && text(entity, "ownershipScope") === "multi-repo") return { repoKey: undefined, via: undefined };
+  const entity = document.entities[id];
+  if (!entity) return { repoKey: undefined, via: undefined };
+  if (entity.profile !== "archi@2") return { repoKey: undefined, via: undefined };
   if (entity.type === SELF_MANAGED) return notIn(text(entity, "repoKey"), isRepoKey);
+  if (entity.type === MULTI_REPO && text(entity, "ownershipScope") === "multi-repo") return { repoKey: undefined, via: undefined };
   const declared = declaredKey(entity);
   if (declared !== undefined) return declared;
-  const viaRel = (type: string): string | undefined => { const target = parentOf(document, id, type), next = [...seen, id];
-    return target !== undefined && !next.includes(target) ? resolveRepoKey(document, target, next).repoKey : undefined; };
-  const inherited = viaRel("managedIn") ?? (entity.type === MULTI_REPO ? undefined : viaRel("partOf"));
+  const viaRel = (type: string): string | undefined => { const target = parentOf(document, id, type), path = [...seen, id]; return target !== undefined && !path.includes(target) ? resolveRepoKey(document, target, path).repoKey : undefined; };
+  const inherited = viaRel("managedIn") ?? (NESTED.includes(entity.type) ? viaRel("partOf") : undefined);
   const inline = text(entity, "managingRepo");
   const repoKey = inherited ?? (isRepoKey(inline) ? inline : undefined);
   return { repoKey, via: inherited !== undefined ? "inherited" : repoKey === undefined ? undefined : "inline" };
@@ -55,22 +55,25 @@ export const effectiveRepoKey = (document: Document, id: string): string | undef
 const esc = (segment: string): string => segment.replace(/~/g, "~0").replace(/\//g, "~1");
 const defect = (code: string, id: string, message: string): EngramDiagnostic =>
   ({ origin: "engram", severity: "error", code, nativeCode: code, message, path: `/entities/${esc(id)}`, nodeId: id, subjectRef: id });
+/** A raw repo source: an authored `managingRepo` or a `managedIn` edge on this entity, never the resolved key. */
+const carriesSource = (document: Document, id: string): boolean =>
+  archi2(document, "managedIn").some((relation) => endOf(relation, "source") === id) || text(document.entities[id], "managingRepo") !== undefined;
 
-/** Codes 3/4 only; the kind filter is the D3 8-kind scope (`ARCHI2_COMPONENT_SCOPE_KINDS`), the raw-source arms mirror `declaredKey`. */
+/** Codes 3/4 only; the kind filter is the D3 8-kind scope (`ARCHI2_COMPONENT_SCOPE_KINDS`). */
 export function ownershipDefects(document: Document, options: { readonly subjectRepos: readonly string[] }): readonly EngramDiagnostic[] {
   const defects: EngramDiagnostic[] = [];
   for (const [id, entity] of Object.entries(document.entities)) {
     if (entity.profile !== "archi@2" || !KU.has(entity.type)) continue;
     const scope = text(entity, "ownershipScope");
     const resolved = resolveRepoKey(document, id);
-    if (scope === "third-party") {
-      if (!isVendorRef(text(entity, "vendorRef"))) defects.push(defect("archi2-ownership-missing", id, "third-party entity lacks a valid vendorRef."));
-      if (parentOf(document, id, "managedIn") !== undefined || text(entity, "managingRepo") !== undefined)
-        defects.push(defect("archi2-ownership-scope-conflict", id, "third-party entity carries a repo source."));
-    } else if (entity.type === MULTI_REPO && scope === "multi-repo") {
-      if (text(entity, "managingRepo") !== undefined) defects.push(defect("archi2-ownership-scope-conflict", id, "multi-repo system carries a repo source."));
+    const source = carriesSource(document, id);
+    if (scope === "multi-repo" && entity.type === MULTI_REPO) {
+      if (source) defects.push(defect("archi2-ownership-scope-conflict", id, "multi-repo system carries a repo source."));
     } else if (scope === undefined || !SCOPES.includes(scope)) {
       defects.push(defect("archi2-ownership-missing", id, `Missing or invalid ownershipScope (${String(scope)}).`));
+    } else if (scope === "third-party") {
+      if (!isVendorRef(text(entity, "vendorRef"))) defects.push(defect("archi2-ownership-missing", id, "third-party entity lacks a valid vendorRef."));
+      if (source) defects.push(defect("archi2-ownership-scope-conflict", id, "third-party entity carries a repo source."));
     } else if (resolved.repoKey === undefined) {
       defects.push(defect("archi2-ownership-missing", id, `Internal entity resolves no RepoKey (scope ${scope}).`));
     } else if (options.subjectRepos.includes(resolved.repoKey) !== (scope === "this-repo")) {
