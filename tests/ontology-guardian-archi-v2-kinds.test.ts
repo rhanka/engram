@@ -24,7 +24,7 @@ describe("archi@2 kinds (K1)", () => {
     expect(get("runtime", "granularity")!["values"]).toEqual(["system", "repo", "package", "lib", "module", "function"]);
   });
   it("keeps D3/D4 attrs schema-optional (single emitter)", () => {
-    for (const id of ["component", "runtime", "service", "api", "store"]) for (const n of ["ownershipScope", "managingRepo", "vendorRef", "qualifiedPath"]) expect(get(id, n), `${id}.${n}`).toBeDefined();
+    for (const id of ["component", "runtime", "service", "api", "store"]) for (const n of ["ownershipScope", "managingRepo", "vendorRef", "qualifiedPath"]) expect([get(id, n) !== undefined, get(id, n)?.["required"]], `${id}.${n}`).toEqual([true, undefined]);
     expect(attrs("artifact").map((a) => a["name"])).not.toContain("ownershipScope");
   });
   it("uses D2 lifecycle without target/proposed", () => {
