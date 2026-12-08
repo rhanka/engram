@@ -108,3 +108,14 @@ export const ARCHI2_KINDS = RAW.map((k) => ({ ...k, attributes: k.attributes.map
 // D3/D4 scope (ownership, granularity, path) applies solely to the 8 managed kinds (ENGRAM §2.1 D3).
 export const ARCHI2_CONTAINER_KINDS = ["system", "repo", "package"] as const;
 export const ARCHI2_COMPONENT_SCOPE_KINDS = ["component", "runtime", "service", "api", "store", "system", "repo", "package"] as const;
+
+// The 6 architectural layers (r4 §3.1): a partition of the 21 kinds, in layer order.
+export const ARCHI2_LAYERS = ["strategy", "process-data", "application", "technology", "physical", "migration-control"] as const;
+export const ARCHI2_LAYER_KINDS: Readonly<Record<(typeof ARCHI2_LAYERS)[number], readonly string[]>> = {
+  strategy: ["capability", "requirement"],
+  "process-data": ["actor", "bpmnRef", "dataEntity"],
+  application: ["system", "repo", "package", "component", "runtime", "service", "api", "store", "artifact"],
+  technology: ["infraZone", "computeNode", "storageVolume", "networkLink"],
+  physical: ["facility"],
+  "migration-control": ["migrationUnit", "controlPolicy"],
+};
