@@ -2,7 +2,8 @@
 // §3.1 pure API surface, §3.4 closed diagnostic codes. Zero runtime imports:
 // type-only guardian edges (erased at emit), zero `node:*`.
 import type { NativeSemanticDocument, NativeViewDocument } from "../ontology-guardian/diagram-native-types.js";
-import type { Pin } from "../ontology-guardian/types.js";
+import type { DiagramProfileProjection } from "../ontology-guardian/digests.js";
+import type { MappingEntry, Pin } from "../ontology-guardian/types.js";
 
 export const MAX_ROWS_PER_TAB = 200_000;
 export const MAX_PARTS_PER_KEY = 1_000;
@@ -68,11 +69,26 @@ export interface NativeProfilePin {
   readonly engramPackageVersion: string;
 }
 
+export type MetamodelNativeStatus = "native" | "native-draft" | "native-superseded" | "modified" | "custom-derived" | "custom-unlinked" | "invalid";
+
+export interface SheetColumn {
+  readonly header: string;
+  readonly appliesTo: readonly SheetRowType[];
+  readonly yamlPath: string;
+  readonly mode: "derived" | "promoted";
+}
+
 export interface ResolvedMetamodel {
   readonly metamodel: string;
   readonly ref: string;
   readonly profileId: string;
   readonly contentDigest: string;
+  readonly projection: DiagramProfileProjection | null;
+  readonly sheetColumns: readonly SheetColumn[];
+  readonly mapping: readonly MappingEntry[];
+  readonly baseRef: { readonly metamodel: string; readonly ref: string; readonly contentDigest: string } | null;
+  readonly nativeStatus: MetamodelNativeStatus;
+  readonly pin: NativeProfilePin | null;
 }
 
 export type MetamodelPolicy = "allow" | "refuse-modified" | "refuse-non-native";
