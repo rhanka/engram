@@ -1,6 +1,6 @@
 // archi@2 kinds: commons + application cards (r4 §3.2-3.3, D2-D4).
 import { describe, expect, it } from "vitest";
-import { ARCHI2_COMPONENT_SCOPE_KINDS, ARCHI2_KINDS, ARCHI2_LIFECYCLE } from "../src/ontology-guardian/archi2-kinds.js";
+import { ARCHI2_COMPONENT_SCOPE_KINDS, ARCHI2_KINDS, ARCHI2_LAYER_KINDS, ARCHI2_LAYERS, ARCHI2_LIFECYCLE } from "../src/ontology-guardian/archi2-kinds.js";
 type A = Record<string, any>;
 const attrs = (id: string) => (ARCHI2_KINDS.find((k) => (k as unknown as A)["id"] === id)! as unknown as A)["attributes"] as A[];
 const get = (id: string, name: string) => attrs(id).find((a) => a["name"] === name);
@@ -30,6 +30,13 @@ describe("archi@2 kinds (K1)", () => {
   it("uses D2 lifecycle without target/proposed", () => {
     expect(ARCHI2_LIFECYCLE).toEqual(["current", "new", "changed", "transitional", "deprecated", "retired"]);
     expect(get("component", "lifecycle")!["values"]).toEqual(ARCHI2_LIFECYCLE);
+  });
+  it("pins the D3 enums, patterns and required flags (K1 minor 2)", () => {
+    for (const id of ["component", "runtime", "service", "api", "store", "system", "repo", "package"]) expect(get(id, "ownershipScope")!.values, id).toEqual(["this-repo", "other-repo", "third-party"]);
+    expect(get("component", "vendorRef")).toMatchObject({ pattern: "^(github|npm|oci|vendor|ext):[a-zA-Z0-9@._/-]{1,100}$", maxLength: 120, patternName: "pattern" });
+    const REQ: Record<string, string> = { component: "form", runtime: "form packaging serviceModel", service: "form serviceModel", api: "form access authScheme", store: "form writerPolicy dataClass serviceModel" };
+    for (const [id, names] of Object.entries(REQ)) for (const n of `${names} name role lifecycle evidence`.split(" ")) expect(get(id, n)!.required, `${id}.${n}`).toBe(true);
+    for (const n of ["ownershipScope", "managingRepo", "vendorRef", "granularity", "qualifiedPath", "shortName", "externalVendor", "category"]) expect(get("component", n)!.required, n).toBeUndefined();
   });
 });
 // K2a: container kinds (system|repo|package, r4 §3.3).
@@ -172,5 +179,20 @@ describe("archi@2 kinds (K3a)", () => {
   it("keeps the D3/D4 scope off every new kind and the K2 scope set unchanged", () => {
     expect(ARCHI2_COMPONENT_SCOPE_KINDS).toEqual(["component", "runtime", "service", "api", "store", "system", "repo", "package"]);
     for (const id of ids(ARCHI2_KINDS.slice(14))) for (const n of ["ownershipScope", "managingRepo", "repoKey", "vendorRef", "granularity", "qualifiedPath", "referenceModel"]) expect(get(id, n), `${id}.${n}`).toBeUndefined();
+  });
+});
+// K3b: the 6-layer partition of the 21 kinds (r4 §3.1).
+describe("archi@2 kinds (K3b)", () => {
+  it("partitions the 21 kinds across the 6 layers (r4 §3.1)", () => {
+    expect(ARCHI2_LAYERS).toEqual(["strategy", "process-data", "application", "technology", "physical", "migration-control"]);
+    expect(ARCHI2_LAYER_KINDS).toEqual({
+      strategy: ["capability", "requirement"], "process-data": ["actor", "bpmnRef", "dataEntity"],
+      application: ["system", "repo", "package", "component", "runtime", "service", "api", "store", "artifact"],
+      technology: ["infraZone", "computeNode", "storageVolume", "networkLink"], physical: ["facility"],
+      "migration-control": ["migrationUnit", "controlPolicy"],
+    });
+    const all = Object.values(ARCHI2_LAYER_KINDS).flat();
+    expect(all).toHaveLength(21);
+    expect([...all].sort()).toEqual(ARCHI2_KINDS.map((k) => (k as unknown as A)["id"]).sort());
   });
 });
