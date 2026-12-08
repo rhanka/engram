@@ -1,0 +1,27 @@
+{
+  "documentId": "document:architecture-mandat",
+  "schemaVersion": { "major": 2, "minor": 0 },
+  "revision": 0,
+  "profileRefs": ["generic@2"],
+  "typeDefinitions": {},
+  "entities": {
+    "entity:prep": { "id": "entity:prep", "profile": "generic@2", "type": "node", "attributes": {"name":{"kind":"text","value":"Saisie mandat"}} },
+    "entity:archives": { "id": "entity:archives", "profile": "generic@2", "type": "node", "attributes": {"name":{"kind":"text","value":"Archives signées"}} },
+    "entity:coffre": { "id": "entity:coffre", "profile": "generic@2", "type": "node", "attributes": {"name":{"kind":"text","value":"Coffre clés"}} },
+    "entity:replique": { "id": "entity:replique", "profile": "generic@2", "type": "node", "attributes": {"name":{"kind":"text","value":"Réplique"}} },
+    "entity:annuaire": { "id": "entity:annuaire", "profile": "generic@2", "type": "node", "attributes": {"name":{"kind":"text","value":"Annuaire"}} },
+    "entity:verif": { "id": "entity:verif", "profile": "generic@2", "type": "node", "attributes": {"name":{"kind":"text","value":"Vérification"}} },
+    "entity:memoire": { "id": "entity:memoire", "profile": "generic@2", "type": "node", "attributes": {"name":{"kind":"text","value":"Accès mémoire"}} }
+  },
+  "relations": {
+    "relation:a1": { "id": "relation:a1", "profile": "generic@2", "type": "link", "endpoints": [{"role":"source","target":"entity:prep"},{"role":"target","target":"entity:coffre"}], "attributes": {"label":{"kind":"text","value":"1"}} },
+    "relation:a2": { "id": "relation:a2", "profile": "generic@2", "type": "link", "endpoints": [{"role":"source","target":"entity:archives"},{"role":"target","target":"entity:coffre"}], "attributes": {"label":{"kind":"text","value":"2"}} },
+    "relation:a3": { "id": "relation:a3", "profile": "generic@2", "type": "link", "endpoints": [{"role":"source","target":"entity:coffre"},{"role":"target","target":"entity:verif"}], "attributes": {"label":{"kind":"text","value":"3"}} },
+    "relation:a4": { "id": "relation:a4", "profile": "generic@2", "type": "link", "endpoints": [{"role":"source","target":"entity:replique"},{"role":"target","target":"entity:annuaire"}], "attributes": {"label":{"kind":"text","value":"4"}} },
+    "relation:a5": { "id": "relation:a5", "profile": "generic@2", "type": "link", "endpoints": [{"role":"source","target":"entity:annuaire"},{"role":"target","target":"entity:memoire"}], "attributes": {"label":{"kind":"text","value":"5"}} },
+    "relation:a6": { "id": "relation:a6", "profile": "generic@2", "type": "link", "endpoints": [{"role":"source","target":"entity:verif"},{"role":"target","target":"entity:memoire"}], "attributes": {"label":{"kind":"text","value":"6"}} }
+  },
+  "ports": {},
+  "resources": {},
+  "extensions": []
+}
