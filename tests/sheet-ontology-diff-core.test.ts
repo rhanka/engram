@@ -134,6 +134,9 @@ describe("sheet-ontology S4a core — entity types, labels, flags (§2.3 cat 2)"
     const native = proj({ entityTypes: [entity({ container: true, supertypes: ["element"] })] });
     const custom = proj({ entityTypes: [entity({ abstract: true, supertypes: ["element", "other"] })] });
     expect(byKind(diff(native, custom), "entity-type-flag-changed")).toMatchObject({ subjectPath: "/entityTypes/node", severity: "breaking" });
+    expect(byKind(diff(proj({ entityTypes: [entity()] }), proj({ entityTypes: [entity({ container: true })] })), "entity-type-flag-changed")).toMatchObject({ subjectPath: "/entityTypes/node", severity: "breaking" });
+    expect(byKind(diff(proj({ entityTypes: [entity()] }), proj({ entityTypes: [entity({ abstract: true })] })), "entity-type-flag-changed")).toMatchObject({ subjectPath: "/entityTypes/node", severity: "breaking" });
+    expect(byKind(diff(proj({ entityTypes: [entity()] }), proj({ entityTypes: [entity({ supertypes: ["element"] })] })), "entity-type-flag-changed")).toMatchObject({ subjectPath: "/entityTypes/node", severity: "breaking" });
   });
 
   it("defers renames to S4b: identical-schema removed+added stay removed+added, never *-renamed", () => {
@@ -212,12 +215,12 @@ describe("sheet-ontology S4a core — port types and limits (§2.3 cats 5–6)",
     expect(byKind(diff(proj({ portTypes: [port()] }), proj()), "port-type-removed")).toMatchObject({ severity: "breaking" });
     expect(byKind(diff(proj({ portTypes: [port()] }), proj({ portTypes: [port({ directions: ["in"] })] })), "port-type-changed")).toMatchObject({ subjectPath: "/portTypes/port", severity: "breaking" });
     expect(byKind(diff(proj({ portTypes: [port({ label: "Port" })] }), proj({ portTypes: [port({ label: "Port2" })] })), "type-label-changed")).toMatchObject({ subjectPath: "/portTypes/port/label", severity: "info" });
+    expect(byKind(diff(proj({ portTypes: [port({ attributes: [{ name: "x", kind: "text" }] })] }), proj({ portTypes: [port()] })), "port-type-changed")).toBeUndefined();
   });
 
   it("flags limit-changed per limit key", () => {
-    const gaps = diff(proj({ limits: { maxEntities: 5, maxRelations: 10 } }), proj({ limits: { maxEntities: 6, maxRelations: 10 } }));
-    expect(gaps.filter((g) => g.kind === "limit-changed")).toHaveLength(1);
-    expect(byKind(gaps, "limit-changed")).toMatchObject({ subjectPath: "/limits/maxEntities", severity: "breaking" });
+    const gaps = diff(proj({ limits: { maxEntities: 5, maxRelations: 10, maxEndpointsPerRelation: 2 } }), proj({ limits: { maxEntities: 6, maxRelations: 11, maxEndpointsPerRelation: 3 } }));
+    expect(gaps.filter((g) => g.kind === "limit-changed").map((g) => g.subjectPath)).toEqual(["/limits/maxEndpointsPerRelation", "/limits/maxEntities", "/limits/maxRelations"]);
   });
 
   it("ignores constraints in core (S4b owns constraint/matrix diff)", () => {
