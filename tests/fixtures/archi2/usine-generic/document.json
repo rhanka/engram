@@ -1,0 +1,39 @@
+{
+  "documentId": "document:plan-ensemble",
+  "schemaVersion": { "major": 2, "minor": 0 },
+  "revision": 0,
+  "profileRefs": ["generic@2"],
+  "typeDefinitions": {},
+  "entities": {
+    "entity:zmem": { "id": "entity:zmem", "profile": "generic@2", "type": "container", "attributes": {"name":{"kind":"text","value":"Mémoire"}} },
+    "entity:zonto": { "id": "entity:zonto", "profile": "generic@2", "type": "container", "attributes": {"name":{"kind":"text","value":"Périmètres"}} },
+    "entity:zfed": { "id": "entity:zfed", "profile": "generic@2", "type": "container", "attributes": {"name":{"kind":"text","value":"Fédération"}} },
+    "entity:zvues": { "id": "entity:zvues", "profile": "generic@2", "type": "container", "attributes": {"name":{"kind":"text","value":"Affichage"}} },
+    "entity:engram": { "id": "entity:engram", "profile": "generic@2", "type": "node", "attributes": {"name":{"kind":"text","value":"Engram"}} },
+    "entity:track": { "id": "entity:track", "profile": "generic@2", "type": "node", "attributes": {"name":{"kind":"text","value":"Track"}} },
+    "entity:ontologie": { "id": "entity:ontologie", "profile": "generic@2", "type": "node", "attributes": {"name":{"kind":"text","value":"Ontologie"}} },
+    "entity:extlocal": { "id": "entity:extlocal", "profile": "generic@2", "type": "node", "attributes": {"name":{"kind":"text","value":"Scope local"}} },
+    "entity:federation": { "id": "entity:federation", "profile": "generic@2", "type": "node", "attributes": {"name":{"kind":"text","value":"Fédération"}} },
+    "entity:vueterminal": { "id": "entity:vueterminal", "profile": "generic@2", "type": "node", "attributes": {"name":{"kind":"text","value":"Vue terminal"}} },
+    "entity:vueweb": { "id": "entity:vueweb", "profile": "generic@2", "type": "node", "attributes": {"name":{"kind":"text","value":"Vue web"}} }
+  },
+  "relations": {
+    "relation:in-engram": { "id": "relation:in-engram", "profile": "generic@2", "type": "contains", "endpoints": [{"role":"parent","target":"entity:zmem"},{"role":"child","target":"entity:engram"}], "attributes": {} },
+    "relation:in-track": { "id": "relation:in-track", "profile": "generic@2", "type": "contains", "endpoints": [{"role":"parent","target":"entity:zmem"},{"role":"child","target":"entity:track"}], "attributes": {} },
+    "relation:in-ontologie": { "id": "relation:in-ontologie", "profile": "generic@2", "type": "contains", "endpoints": [{"role":"parent","target":"entity:zonto"},{"role":"child","target":"entity:ontologie"}], "attributes": {} },
+    "relation:in-extlocal": { "id": "relation:in-extlocal", "profile": "generic@2", "type": "contains", "endpoints": [{"role":"parent","target":"entity:zonto"},{"role":"child","target":"entity:extlocal"}], "attributes": {} },
+    "relation:in-federation": { "id": "relation:in-federation", "profile": "generic@2", "type": "contains", "endpoints": [{"role":"parent","target":"entity:zfed"},{"role":"child","target":"entity:federation"}], "attributes": {} },
+    "relation:in-vueterminal": { "id": "relation:in-vueterminal", "profile": "generic@2", "type": "contains", "endpoints": [{"role":"parent","target":"entity:zvues"},{"role":"child","target":"entity:vueterminal"}], "attributes": {} },
+    "relation:in-vueweb": { "id": "relation:in-vueweb", "profile": "generic@2", "type": "contains", "endpoints": [{"role":"parent","target":"entity:zvues"},{"role":"child","target":"entity:vueweb"}], "attributes": {} },
+    "relation:f1": { "id": "relation:f1", "profile": "generic@2", "type": "link", "endpoints": [{"role":"source","target":"entity:engram"},{"role":"target","target":"entity:track"}], "attributes": {"label":{"kind":"text","value":"1. export git"}} },
+    "relation:f2": { "id": "relation:f2", "profile": "generic@2", "type": "link", "endpoints": [{"role":"source","target":"entity:track"},{"role":"target","target":"entity:engram"}], "attributes": {"label":{"kind":"text","value":"2. suivi vif"}} },
+    "relation:f3": { "id": "relation:f3", "profile": "generic@2", "type": "link", "endpoints": [{"role":"source","target":"entity:engram"},{"role":"target","target":"entity:ontologie"}], "attributes": {"label":{"kind":"text","value":"3. par scope"}} },
+    "relation:f4": { "id": "relation:f4", "profile": "generic@2", "type": "link", "endpoints": [{"role":"source","target":"entity:ontologie"},{"role":"target","target":"entity:extlocal"}], "attributes": {"label":{"kind":"text","value":"4. vue locale"}} },
+    "relation:f5": { "id": "relation:f5", "profile": "generic@2", "type": "link", "endpoints": [{"role":"source","target":"entity:engram"},{"role":"target","target":"entity:federation"}], "attributes": {"label":{"kind":"text","value":"5. lots git"}} },
+    "relation:f6": { "id": "relation:f6", "profile": "generic@2", "type": "link", "endpoints": [{"role":"source","target":"entity:federation"},{"role":"target","target":"entity:vueterminal"}], "attributes": {"label":{"kind":"text","value":"6. par scope"}} },
+    "relation:f7": { "id": "relation:f7", "profile": "generic@2", "type": "link", "endpoints": [{"role":"source","target":"entity:federation"},{"role":"target","target":"entity:vueweb"}], "attributes": {"label":{"kind":"text","value":"7. sync web"}} }
+  },
+  "ports": {},
+  "resources": {},
+  "extensions": []
+}
