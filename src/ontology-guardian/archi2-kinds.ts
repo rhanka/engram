@@ -25,7 +25,7 @@ const GRAN_OPT = enumeration("granularity", GRAN);
 const GRAN_REQ = enumeration("granularity", GRAN, true);
 const QUALIFIED_PATH = crafted("qualifiedPath", PATH, 160);
 const REPO_KEY = crafted("repoKey", REPO, 80);
-// K3: EntityRef arms, gap collections, and int ≥0/≥1 fields (r4 §3.2-3.3).
+// K3: EntityRef grammar per r4 §3.2 (plateauIds row); gap collections and int fields per r4 §3.2-3.3.
 const ENTITY = "^entity:[a-z][a-z0-9-]{0,39}$";
 const ENTITY_REF = (name: string) => ({ name, kind: "text" as const, pattern: ENTITY, patternName: "pattern" });
 const GAP_IDS = (name: string) => ({ name, kind: "collection" as const, item: { kind: "text" as const, pattern: ENTITY, patternName: "pattern" } });
