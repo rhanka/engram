@@ -115,4 +115,24 @@ describe("archi@2 ownership core (O1a)", () => {
     entities["entity:actor-ops"] = { id: "entity:actor-ops", profile: "archi@2", type: "actor", attributes: { ownershipScope: text("bogus") } };
     expect(codesOf(document, "entity:actor-ops")).toEqual([]);
   });
+  // O1c: `cut` and the three discriminating cases below moved out of O1b (§12 08/12 10:51).
+  /** Drop every relation whose `source` is `id`: `parentOf` matches on source alone, so a residual edge would win. */
+  const cut = (document: NativeSemanticDocument, id: string): void => {
+    for (const [key, relation] of Object.entries(document.relations))
+      if (relation.endpoints.some((endpoint) => endpoint.role === "source" && endpoint.target === id)) delete (document.relations as unknown as Record<string, unknown>)[key];
+  };
+  it("escapes a `~` and `/` in the defect path segment", () => {
+    const doc = write((e) => { delete e["entity:svc-oidc"]!.vendorRef; });
+    (doc.entities as Record<string, unknown>)["entity:a~b/c"] = doc.entities["entity:svc-oidc"];
+    delete (doc.entities as Record<string, unknown>)["entity:svc-oidc"];
+    expect(ownershipDefects(doc, { subjectRepos: ["engram"] }).map((d) => d.path)).toEqual(["/entities/entity:a~0b~1c"]);
+  });
+  it("refuses a third-party entity that only carries a managedIn", () => {
+    const doc = write((e) => { delete e["entity:svc-oidc"]!.vendorRef; }); cut(doc, "entity:svc-oidc");
+    rel(doc, "entity:svc-oidc", "managedIn", "entity:repo-h2a");
+    expect(codesOf(doc, "entity:svc-oidc")).toEqual(["archi2-ownership-missing", "archi2-ownership-scope-conflict"]);
+  });
+  it("refuses an other-repo scope whose RepoKey is a subject repo", () => {
+    expect(codes(write((e) => { e["entity:store-mem"]!["ownershipScope"] = text("other-repo"); }))).toEqual(["archi2-ownership-scope-conflict"]);
+  });
 });
