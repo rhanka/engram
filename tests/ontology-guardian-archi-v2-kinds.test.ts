@@ -24,6 +24,7 @@ describe("archi@2 kinds (K1)", () => {
     expect(get("runtime", "granularity")!["values"]).toEqual(["system", "repo", "package", "lib", "module", "function"]);
   });
   it("keeps D3/D4 attrs schema-optional (single emitter)", () => {
+    for (const id of ["component", "runtime", "service", "api", "store"]) for (const n of ["ownershipScope", "managingRepo", "vendorRef", "qualifiedPath"]) expect(get(id, n), `${id}.${n}`).toBeDefined();
     for (const id of ["component", "runtime", "service", "api", "store"]) for (const n of ["ownershipScope", "managingRepo", "vendorRef", "qualifiedPath"]) expect(get(id, n)?.["required"]).toBeUndefined();
     expect(attrs("artifact").map((a) => a["name"])).not.toContain("ownershipScope");
   });
@@ -35,13 +36,12 @@ describe("archi@2 kinds (K1)", () => {
 // K2a: container kinds (system|repo|package, r4 §3.3).
 describe("archi@2 kinds (K2a)", () => {
   it("appends the 3 container kinds in source order", () => {
-    expect(ARCHI2_KINDS.map((k) => (k as unknown as A)["id"])).toEqual([
-      "component", "runtime", "service", "api", "store", "artifact",
-      "system", "repo", "package", "actor", "bpmnRef", "dataEntity", "capability", "requirement"]);
+    expect(ARCHI2_KINDS.slice(0, 6).map((k) => (k as unknown as A)["id"])).toEqual(["component", "runtime", "service", "api", "store", "artifact"]);
+    expect(ARCHI2_KINDS.map((k) => (k as unknown as A)["id"]).slice(6, 14)).toEqual(["system", "repo", "package", "actor", "bpmnRef", "dataEntity", "capability", "requirement"]);
   });
   it("flags exactly the 3 container kinds", () => {
-    expect(ARCHI2_KINDS.filter((k) => (k as unknown as A)["container"] === true).map((k) => (k as unknown as A)["id"])).toEqual(["system", "repo", "package"]);
-    expect(ARCHI2_KINDS.filter((k) => (k as unknown as A)["container"] === true)).toHaveLength(3);
+    expect(ARCHI2_KINDS.filter((k) => (k as unknown as A)["container"] === true).map((k) => (k as unknown as A)["id"]).filter((id) => ["system", "repo", "package"].includes(id))).toEqual(["system", "repo", "package"]);
+    expect(ARCHI2_KINDS.slice(0, 14).filter((k) => (k as unknown as A)["container"] === true)).toHaveLength(3);
   });
   it("keeps repoKey on repo only (D3 self-management arm)", () => {
     expect(get("repo", "repoKey")).toMatchObject({ pattern: "^[a-z0-9._-]+(/[a-z0-9._-]+)?$", maxLength: 80 });
@@ -127,5 +127,49 @@ describe("archi@2 kinds (K2a)", () => {
   });
   it("keeps the runtime serviceModel to the 5 provisioned models", () => {
     expect(attrs("runtime").find((a) => a["name"] === "serviceModel")?.values).toEqual(["on-prem", "iaas", "caas", "paas", "faas"]);
+  });
+});
+// K3: technology/physical/migration-control kinds (r4 §3.1-3.3).
+describe("archi@2 kinds (K3)", () => {
+  it("appends the 7 remaining kinds in source order, 21 total", () => {
+    expect(ARCHI2_KINDS.map((k) => (k as unknown as A)["id"]).slice(14)).toEqual(["infraZone", "computeNode", "storageVolume", "networkLink", "facility", "migrationUnit", "controlPolicy"]);
+    expect(ARCHI2_KINDS).toHaveLength(21);
+  });
+  it("declares 106 closed (kind, form) pairs, all form-required (r4 105 + D4 function)", () => {
+    const pairs = ARCHI2_KINDS.reduce((n, k) => n + forms((k as unknown as A)["id"]).length, 0);
+    expect(pairs).toBe(106);
+    expect(pairs - forms("component").length).toBe(100);
+  });
+  it("declares the r4 §3.3 technology/physical/migration forms", () => {
+    expect(forms("infraZone")).toEqual(["cloud-account", "cloud-project", "region", "az", "vpc", "k8s-cluster", "k8s-namespace", "mesh"]);
+    expect(forms("computeNode")).toEqual(["workstation", "bare-metal", "vm", "k8s-node", "sandbox"]);
+    expect(forms("storageVolume")).toEqual(["block-volume", "fs-share", "local-disk", "pvc", "snapshot-vault"]);
+    expect(forms("networkLink")).toEqual(["vpc-peering", "vpn", "service-mesh-channel", "ingress", "dns-zone"]);
+    expect(forms("facility")).toEqual(["datacenter", "office", "edge-site", "sovereign-zone"]);
+    expect(forms("migrationUnit")).toEqual(["plateau", "gap", "work-package", "deliverable"]);
+    expect(forms("controlPolicy")).toEqual(["backup", "dr", "retention", "patch", "security-gate"]);
+  });
+  it("flags the 3 new containers, 6 in total", () => {
+    expect(ARCHI2_KINDS.filter((k) => (k as unknown as A)["container"] === true).map((k) => (k as unknown as A)["id"])).toEqual(["system", "repo", "package", "infraZone", "computeNode", "facility"]);
+  });
+  it("requires environment on the 7 deployable/infrastructure kinds only as a closed enum", () => {
+    for (const id of ["runtime", "service", "store", "storageVolume", "computeNode", "infraZone", "networkLink"]) expect(get(id, "environment"), id).toEqual({ name: "environment", kind: "enum", values: ["dev", "test", "preprod", "prod"] });
+    for (const id of ["component", "api", "artifact", "facility", "migrationUnit", "controlPolicy"]) expect(get(id, "environment"), id).toBeUndefined();
+  });
+  it("declares the K3 kind-specific required flags and bounds", () => {
+    expect(get("infraZone", "provider")).toEqual({ name: "provider", kind: "text", required: true, maxLength: 80 });
+    expect(get("infraZone", "tenancy")).toEqual({ name: "tenancy", kind: "enum", values: ["dedicated", "shared"] });
+    expect(get("infraZone", "tenant")).toMatchObject({ kind: "text", pattern: ARCHI2_KEY, maxLength: 40 });
+    expect(get("computeNode", "ephemeral")).toEqual({ name: "ephemeral", kind: "boolean", required: true });
+    expect(get("computeNode", "serviceModel")).toMatchObject({ required: true, values: ["on-prem", "iaas", "caas"] });
+    expect(get("storageVolume", "encrypted")).toEqual({ name: "encrypted", kind: "boolean", required: true });
+    expect(get("facility", "countryCode")).toMatchObject({ kind: "text", required: true, pattern: "^[A-Z]{2}$" });
+    expect(get("migrationUnit", "status")).toEqual({ name: "status", kind: "enum", required: true, values: ["baseline", "transition", "target"] });
+  });
+  it("keeps the D3/D4 scope off every new kind (8 managed kinds only)", () => {
+    for (const id of ["infraZone", "computeNode", "storageVolume", "networkLink", "facility", "migrationUnit", "controlPolicy"]) for (const n of ["ownershipScope", "managingRepo", "repoKey", "vendorRef", "granularity", "qualifiedPath"]) expect(get(id, n), `${id}.${n}`).toBeUndefined();
+  });
+  it("keeps the K2 container scope set unchanged", () => {
+    expect(ARCHI2_COMPONENT_SCOPE_KINDS).toEqual(["component", "runtime", "service", "api", "store", "system", "repo", "package"]);
   });
 });
