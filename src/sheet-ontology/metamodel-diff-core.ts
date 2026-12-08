@@ -81,14 +81,6 @@ export function diffMetamodelCore(candidate: ResolvedMetamodel, baseline: Resolv
   if (c.profile !== n.profile) out.push(gap("profile-id-changed", "/profile", "breaking", "unmapped", "profile id changed", n.profile, c.profile));
   if (c.completeness !== n.completeness) out.push(gap("completeness-changed", "/completeness", "breaking", "unmapped", "completeness changed", n.completeness, c.completeness));
   diffEntities(n, c, out); diffRelations(n, c, out); diffPorts(n, c, out); diffLimits(n, c, out);
-  const seen = new Map<string, GapEntry[]>();
-  for (const g of out) { const k = g.kind + "\0" + g.subjectPath; const a = seen.get(k); if (a === undefined) seen.set(k, [g]); else a.push(g); }
-  for (const a of seen.values()) {
-    if (a.length > 1) {
-      a.sort((x, y) => { const xs = bytes({ nativeValue: x.nativeValue ?? null, customValue: x.customValue ?? null }), ys = bytes({ nativeValue: y.nativeValue ?? null, customValue: y.customValue ?? null }); return xs < ys ? -1 : xs > ys ? 1 : 0; });
-      a.forEach((g, i) => { const idx = out.indexOf(g); if (idx >= 0) out[idx] = { ...g, id: `${g.kind}:${g.subjectPath}#${i + 1}` }; });
-    }
-  }
   out.sort((x, y) => x.subjectPath < y.subjectPath ? -1 : x.subjectPath > y.subjectPath ? 1 : x.kind < y.kind ? -1 : x.kind > y.kind ? 1 : x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
   return out;
 }
