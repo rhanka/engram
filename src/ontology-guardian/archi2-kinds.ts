@@ -4,6 +4,8 @@ const REPO = "^[a-z0-9._-]+(/[a-z0-9._-]+)?$";
 const VENDOR = "^(github|npm|oci|vendor|ext):[a-zA-Z0-9@._/-]{1,100}$";
 const PATH = "^(?:[a-z0-9._-]+(?:/[a-z0-9._-]+)?|(?:github|npm|oci|vendor|ext):[a-zA-Z0-9@._/-]{1,100})( › [a-zA-Z0-9@._/-]+){1,4}$";
 const text = (name: string, maxLength?: number, required = false) => ({ name, kind: "text" as const, ...(required ? { required: true } : {}), ...(maxLength === undefined ? {} : { maxLength }) });
+// diagram-core requires a patternName beside every pattern (M3 §5.8).
+const crafted = (name: string, pattern: string, maxLength: number) => ({ ...text(name, maxLength), pattern, patternName: "pattern" });
 const enumeration = (name: string, values: readonly string[], required = false) => ({ name, kind: "enum" as const, values: [...values], ...(required ? { required: true } : {}) });
 export const ARCHI2_LIFECYCLE = ["current", "new", "changed", "transitional", "deprecated", "retired"] as const;
 const EVIDENCE = { name: "evidence", kind: "collection" as const, required: true, item: { kind: "text" as const, maxLength: 200 }, minItems: 1, maxItems: 8 };
@@ -17,13 +19,13 @@ const DATA_CLASS = ["public", "internal", "confidential", "pii-restricted", "sec
 const common = (roleRequired: boolean) => [text("name", 200, true), text("shortName", 40), text("role", 400, roleRequired), enumeration("lifecycle", ARCHI2_LIFECYCLE, true), EXTERNAL, PLATEAU, OTEL, EVIDENCE, CATEGORY];
 const GRAN = ["system", "repo", "package", "lib", "module", "function"];
 const OWNERSHIP_SCOPE = enumeration("ownershipScope", ["this-repo", "other-repo", "third-party"]);
-const MANAGING_REPO = { name: "managingRepo", kind: "text" as const, maxLength: 80, pattern: REPO };
-const VENDOR_REF = { name: "vendorRef", kind: "text" as const, maxLength: 120, pattern: VENDOR };
+const MANAGING_REPO = crafted("managingRepo", REPO, 80);
+const VENDOR_REF = crafted("vendorRef", VENDOR, 120);
 const GRAN_OPT = enumeration("granularity", GRAN);
 const GRAN_REQ = enumeration("granularity", GRAN, true);
-const QUALIFIED_PATH = { name: "qualifiedPath", kind: "text" as const, maxLength: 160, pattern: PATH };
-const REPO_KEY = { name: "repoKey", kind: "text" as const, maxLength: 80, pattern: REPO };
-export const ARCHI2_KINDS = [
+const QUALIFIED_PATH = crafted("qualifiedPath", PATH, 160);
+const REPO_KEY = crafted("repoKey", REPO, 80);
+const RAW = [
   { id: "component", label: "Component", attributes: [
     ...common(true), enumeration("form", ["module", "guard", "adapter", "controller", "engine", "function"], true),
     OWNERSHIP_SCOPE, MANAGING_REPO, VENDOR_REF, GRAN_OPT, QUALIFIED_PATH, REF_MODEL] },
@@ -43,6 +45,21 @@ export const ARCHI2_KINDS = [
     ...common(true), enumeration("form", ["database", "graph", "object-store", "queue", "cache", "file", "jsonl", "secret-store"], true),
     OWNERSHIP_SCOPE, MANAGING_REPO, VENDOR_REF, GRAN_REQ, QUALIFIED_PATH, enumeration("writerPolicy", ["single-writer", "multi-writer"], true),
     enumeration("dataClass", DATA_CLASS, true), enumeration("serviceModel", ["on-prem", "iaas", "caas", "paas", "saas"], true), enumeration("environment", ENVIRONMENT)] },
-  { id: "artifact", label: "Artifact", attributes: [
-    ...common(true), enumeration("form", ["skill", "manifest", "schema", "config", "model-weights", "doc", "sbom"], true)] },
+  { id: "artifact", label: "Artifact", attributes: [...common(true),
+    enumeration("form", ["skill", "manifest", "schema", "config", "model-weights", "doc", "sbom"], true)] },
+  { id: "system", label: "System", container: true, attributes: [
+    ...common(true), enumeration("form", ["domain", "system", "subsystem"], true), OWNERSHIP_SCOPE, MANAGING_REPO, VENDOR_REF, GRAN_OPT,
+    QUALIFIED_PATH, REF_MODEL, enumeration("registryType", ["npm", "github", "oci"])] },
+  { id: "repo", label: "Repository", container: true, attributes: [
+    ...common(true), enumeration("form", ["git", "monorepo"], true), OWNERSHIP_SCOPE, MANAGING_REPO, VENDOR_REF, GRAN_OPT, REPO_KEY,
+    text("url", 200), QUALIFIED_PATH] },
+  { id: "package", label: "Package", container: true, attributes: [
+    ...common(true), enumeration("form", ["library", "plugin", "app", "container-image", "vm-image", "chart"], true), OWNERSHIP_SCOPE,
+    MANAGING_REPO, VENDOR_REF, GRAN_OPT, QUALIFIED_PATH, text("version", 40, true), text("purl", 200)] },
 ];
+// Copy every attribute once: no object is shared between rows (mutating readers).
+export const ARCHI2_KINDS = RAW.map((k) => ({ ...k, attributes: k.attributes.map((a) => ({ ...a })) }));
+
+// D3/D4 scope (ownership, granularity, path) applies solely to the 8 managed kinds (ENGRAM §2.1 D3).
+export const ARCHI2_CONTAINER_KINDS = ["system", "repo", "package"] as const;
+export const ARCHI2_COMPONENT_SCOPE_KINDS = ["component", "runtime", "service", "api", "store", "system", "repo", "package"] as const;
