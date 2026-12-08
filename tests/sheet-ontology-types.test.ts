@@ -193,6 +193,12 @@ describe("sheet-ontology S1 API surface (compile-time)", () => {
       ref: "1.0.0",
       profileId: "archi@1",
       contentDigest: HEX64,
+      projection: null,
+      sheetColumns: [],
+      mapping: [],
+      baseRef: null,
+      nativeStatus: "invalid",
+      pin: null,
     };
     const pin: NativeProfilePin = {
       metamodel: "archi",
