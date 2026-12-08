@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs"; import { expect, it } from "vitest"; import { parseEntry } from "../src/annotation-trust/parse.js";
 import { PROFILE_PIN, TEMPLATE_REF, UNVERIFIED_RULE_SHEET_PIN } from "../src/annotation-trust/profile.js"; import type { Entry } from "../src/annotation-trust/types.js";
 import { computeSlotVerdictState } from "../src/citation-validator/iterator.js"; import { replayLedger, slotStreamKey, verifyBundleContext } from "../src/citation-validator/replay.js";
-import { resumeBundle, type AiEntryBuildArgs } from "../src/citation-validator/resume.js"; import { bundleDigestOf } from "../src/citation-validator/schemas.js";
+import { resumeBundle, type AiEntryBuildArgs } from "../src/citation-validator/resume.js"; import { bundleDigestOf, parseJudgeVerdicts } from "../src/citation-validator/schemas.js";
+import { judgeKeyOf, projectEffective } from "../src/citation-validator/effective.js"; import { exportLedger } from "../src/citation-validator/export.js";
 import { POLICY_REF, RECORDER_REF, requestIdOf, sealEntry } from "../src/citation-validator/seal-entry.js"; import { digestOfPreimage, sha256Hex } from "../src/ontology-guardian/canonical.js";
 import type { AnnotationOntologyContext, AnnotationVerdictEvent, CitationValidatorBundleManifest, EntityFieldSlot, ValidationMode } from "../src/citation-validator/types.js";
 
@@ -79,3 +80,20 @@ it("failsClosedOnDivergentTargetBaseScopeMismatchAndFreshProposalConflict", () =
   fails(() => resumeBundle(b1, mkLedger(bXv, { events: [] }), { originatingBundles: [bXv] }), /scopeRef/);
   const aiD = ((): Entry => { const { contentDigest: _d, ...r } = ai1 as unknown as Record<string, unknown>; const n = { ...r, requestId: "88888888-8888-4888-8888-000000000002", actor: { ...(ai1.actor as unknown as Record<string, unknown>), runRef: "run-2" } }; return parseEntry({ ...n, contentDigest: digestOfPreimage(n) }, { live: false }); })();
   const rD = resumeBundle(mkBundle({ entries: [aiD] }), mkLedger(b1, { streams: [{ stream: st1, subjectVersion: sv1, partition: "eval", entries: [ai1, hC] }] }), { originatingBundles: [b1] }), sD = rD.bundle.entities![0]!.slots[0]!; expect([rD.appendedAiProposals, sD.proposed?.valueRef.contentDigest, sD.proposed?.valueRef.contentDigest === aiD.contentDigest, rD.bundle.streams![0]!.entries[0]!.contentDigest]).toEqual([0, ai1.contentDigest, false, ai1.contentDigest]); });
+// Lot E7d RED: resume verifies canonical effective against B_ledger, drops both keys, reuses cached records (§4.3 Artifact 1, §5.1).
+const jA = { model: "judge-a", modelVersion: "v1", promptDigest: c }, jB = { model: "judge-b", modelVersion: null as string | null, promptDigest: c };
+const cite1 = { citationId: "cit-1", sourceId: "a".repeat(64), sourceSha256: "a".repeat(64), quote: "100 Rue X", locators: {}, groundingStatus: "exact", ontologyCitation: { source_file: `snapshots/${"a".repeat(64)}.html`, docSha: "a".repeat(64), modality: "html", quote: "100 Rue X", confidence: "EXTRACTED" } } as const;
+const srcs = { ["a".repeat(64)]: { kind: "html" as const, sourceId: "a".repeat(64), sha256: "a".repeat(64), sanitizedHtml: "<p>100 Rue X</p>" } };
+const cited = (b: CitationValidatorBundleManifest): CitationValidatorBundleManifest => { const entities = b.entities!.map((e) => ({ ...e, sources: [{ sourceId: "a".repeat(64), sha256: "a".repeat(64), modality: "html" as const, displayLabel: "Doc 1" }], slots: e.slots.map((x) => ({ ...x, citations: [{ ...cite1 }] })) })); const nb = { ...b, entities, sources: srcs }; return { ...nb, bundleDigest: bundleDigestOf(nb) }; };
+const jfile = (b: CitationValidatorBundleManifest): unknown => { const s = b.entities![0]!.slots[0]!; const rs = [jA, jB].map((j) => ({ judgeKey: judgeKeyOf(s, { ...cite1 }, j as never), entityId: fx.entityId, slotKey: st1.slot, citationId: "cit-1", value: "100 Rue X", sourceSha256: "a".repeat(64), judge: j, runRef: "run-1", acceptable: true })); const records = [...rs].sort((p, q) => (p!.judgeKey < q!.judgeKey ? -1 : 1)); return { schema: "engram.citation-validator.judge-verdicts/v1", judges: [jA, jB], records, judgeDigest: digestOfPreimage({ judges: [jA, jB], records }) }; };
+const canon = (b: CitationValidatorBundleManifest, f: unknown): Record<string, unknown> => { const streams = b.streams as unknown[]; const exp = projectEffective(replayLedger(mkLedger(b, { events: [] }), { bundle: b }).streams, b, parseJudgeVerdicts(f)); return { schema: "engram.citation-validator.verdicts/v1", bundleDigest: b.bundleDigest, authorRef: "reviewer:synth", partitionScope: b.partitionScope, profile: { id: b.profile.id, version: b.profile.version }, ontology: { profileId: "annotation-trust-feedback", profileVersion: "0.2.3", templateDigestSha256: b.ontology.templateRef.templateDigestSha256 }, streams, verdictsDigest: digestOfPreimage(streams), effective: exp.effective, judgeEvidenceDigest: exp.judgeEvidenceDigest }; };
+it("verifiesCanonicalAgainstBledgerDropsBothKeysAndReusesCacheAfterKplus1", () => {
+  const b1 = cited(mkBundle({ entries: [aiOf("100 Rue X")] })), f = jfile(b1), c0 = canon(b1, f);
+  const r = resumeBundle(b1, c0, { originatingBundles: [b1], judgeVerdicts: f });
+  expect([r.resumedSlots, "effective" in (r.bundle as object), "judgeEvidenceDigest" in (r.bundle as object), verifyBundleContext(r.bundle).slots.size]).toEqual([1, false, false, 1]);
+  fails(() => resumeBundle(b1, c0, { originatingBundles: [b1] })); fails(() => resumeBundle(b1, { ...c0, judgeEvidenceDigest: c }, { originatingBundles: [b1], judgeVerdicts: f }));
+  const b2 = cited(mkBundle({ entries: [aiOf("100 Rue X", 1, sv2)], sv: sv2 })), r2 = resumeBundle(b2, c0, { originatingBundles: [b1], judgeVerdicts: f, buildAiEntry: buildK1 });
+  expect([r2.appendedAiProposals, "effective" in (r2.bundle as object), verifyBundleContext(r2.bundle).slots.size]).toEqual([1, false, 1]);
+  const judged = exportLedger(r2.bundle, mkLedger(r2.bundle, { events: [] }), "verdicts", { judgeVerdicts: f }).data as { effective: unknown[] };
+  expect(judged.effective.length).toBe(1);
+});

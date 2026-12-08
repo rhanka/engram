@@ -6,7 +6,7 @@ import { bundleDigestOf } from "./schemas.js"; import type { BundleDigestPreimag
 
 export type AiEntryBuildArgs = Readonly<{ bundle: CitationValidatorBundleManifest; entity: ValidationEntityItem; slot: EntityFieldSlot; expectedRevision: number; initialAiEntry?: Entry }>;
 export type BuildAiEntry = (args: AiEntryBuildArgs) => Entry;
-export type ResumeBundleOptions = SealedAccessOptions & Readonly<{ originatingBundles?: readonly unknown[]; buildAiEntry?: BuildAiEntry }>;
+export type ResumeBundleOptions = SealedAccessOptions & Readonly<{ originatingBundles?: readonly unknown[]; buildAiEntry?: BuildAiEntry; judgeVerdicts?: unknown }>;
 export type ResumedBundleResult = Readonly<{ bundle: CitationValidatorBundleManifest; replayed: ReplayedLedger; resumedSlots: number; appendedAiProposals: number }>;
 
 const fail = (msg: string): never => { throw Object.assign(new Error(`citation-validator: ${msg}`), { name: "SchemaFailure", exitCode: 2 as const }); };
@@ -28,7 +28,7 @@ export function resumeBundle(rawBundle: unknown, rawLedger: unknown, opts: Resum
   const hasSealed = opts.hasSealed === true || hints.hasSealed || partitionScopes.some((p) => p === "sealed" || p === "all");
   assertSealedAccess({ ...opts, half: opts.half === "eval" && hasSealed ? undefined : opts.half, hasSealed, partitionScopes });
   const target = verifyBundleContext(rawBundle), bm = target.manifest, sameBundle = isRecord(rawLedger) && rawLedger.bundleDigest === bm.bundleDigest;
-  const replayed = replayLedger(rawLedger, { ...(sameBundle && { bundle: rawBundle }), originatingBundles: opts.originatingBundles, verifyBaseHistory: true });
+  const replayed = replayLedger(rawLedger, { ...(sameBundle && { bundle: rawBundle }), originatingBundles: opts.originatingBundles, verifyBaseHistory: true, ...(opts.judgeVerdicts !== undefined && { judgeVerdicts: opts.judgeVerdicts }) });
   need(replayed.bundle.ontology.scopeRef === bm.ontology.scopeRef, "ledger scopeRef mismatch");
   let resumedSlots = 0, appendedAiProposals = 0; const nextStreams: SerializedOntologyStreamWire[] = [];
   const targetStreamKeys = new Set((bm.streams ?? []).map((s) => slotStreamKey(s.stream.subjectRef, s.stream.slot)));
