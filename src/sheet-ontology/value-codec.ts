@@ -8,11 +8,7 @@ export type CodecResult<T> = { readonly ok: true; readonly value: T } | { readon
 const RESERVED = new Set(["profile", "type", "attributes", "endpoints"]);
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const fail = (path: string, message: string): CodecResult<never> => ({ ok: false, code: "sheet-attribute-codec-error", message, path });
-// projection typeDefinitions map their attributes by name; accept both shapes.
-export const attributeSchemasOf = (item: unknown): readonly NativeAttributeSchema[] =>
-  isRecord(item) && Array.isArray(item["attributes"]) ? (item["attributes"] as readonly NativeAttributeSchema[])
-    : isRecord(item) && isRecord(item["attributes"]) ? Object.entries(item["attributes"] as Record<string, unknown>).map(([name, s]) => ({ name, ...(isRecord(s) ? s : {}) }) as unknown as NativeAttributeSchema)
-      : [];
+export const attributeSchemasOf = (item: unknown): readonly NativeAttributeSchema[] => isRecord(item) && Array.isArray(item["attributes"]) ? (item["attributes"] as readonly NativeAttributeSchema[]) : [];
 export const roleSchemasOf = (item: unknown): readonly RoleSchema[] => isRecord(item) && Array.isArray(item["roles"]) ? (item["roles"] as readonly RoleSchema[]) : [];
 export function forbiddenNumericSpelling(raw: string): string | null {
   let hit: string | null = null;

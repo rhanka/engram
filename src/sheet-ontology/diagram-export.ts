@@ -92,12 +92,11 @@ export function exportDiagramToSheetRows(bundle: PortableDiagramBundle, resolver
     const { profile, ...rest } = row.raw, foreign = typeof profile === "string" && profile !== primary.profileId, body = ordered({ ...rest, ...(foreign ? { profile } : {}), ...(roles !== null && roles.ok ? ordered(roles.value) as Record<string, unknown> : {}) });
     const head = row.bucket === "port" ? PORT_ORDER : row.bucket === "entity" ? ENTITY_ORDER : ["profile", "type", ...Object.keys(roles !== null && roles.ok ? roles.value : {}), "attributes"];
     const record = body as Record<string, unknown>;
-    return Object.fromEntries(head.filter((k) => k in record).map((k) => [k, k === "attributes" && attrs.ok ? attrs.value : record[k]]));
+    return Object.fromEntries(head.filter((k) => k in record).map((k) => [k, k === "attributes" && attrs.ok ? ordered(attrs.value) : record[k]]));
   };
   /** §1.3/§3.2/§3.3(a): one PreparedRow into its canonical `value` mapping. */
   const encodePreparedRow = (row: PreparedRow): EncodedRowOutcome => {
     if (row.bucket === "marker") return { ok: true, value: marker };
-    if (row.bucket === "constraint") return { ok: true, value: row.raw };
     if (TYPED.has(row.bucket)) {
       const value = typed(row);
       return "code" in (value as object) ? (value as Extract<EncodedRowOutcome, { ok: false }>) : { ok: true, value: value as Record<string, unknown> };
