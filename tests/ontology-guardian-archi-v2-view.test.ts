@@ -3,22 +3,17 @@ import { describe, expect, it } from "vitest";
 import { ARCHI2_DOSSIER_DESCRIPTOR } from "../src/ontology-guardian/archi2-rules.js";
 import { checkArchi2View, drawnEntityIds, type Archi2ViewKind, type Archi2ViewOptions } from "../src/ontology-guardian/archi2-view.js";
 import type { NativeEntityOccurrence, NativeSemanticDocument, NativeViewDocument } from "../src/ontology-guardian/diagram-native-types.js";
-
 const options = (viewKind: Archi2ViewKind): Archi2ViewOptions => ({ viewKind, rules: ARCHI2_DOSSIER_DESCRIPTOR });
 const [component, logical, deployment] = [options("component"), options("logical"), options("deployment")];
 const geo = { x: 0, y: 0, width: 10, height: 10 }, MIXED = "archi2-view-kind-mixed", FOREIGN = "archi2-foreign-record-disallowed";
 const codes = (d: readonly { readonly code: string }[]) => d.map((x) => x.code);
 const mixed = (n: number) => Array.from({ length: n }, () => MIXED);
 type Ent = readonly [string, { id: string; profile: string; type: string; attributes: object }];
-
 const ent = (id: string, type: string, profile = "archi@2"): Ent => [id, { id, profile, type, attributes: {} }];
-const doc = (entities: readonly Ent[], relations: readonly (readonly [string, unknown])[] = []): NativeSemanticDocument =>
-  ({ documentId: "doc-w1", profileRefs: ["archi@2"], entities: Object.fromEntries(entities), relations: Object.fromEntries(relations) } as unknown as NativeSemanticDocument);
+const doc = (entities: readonly Ent[], relations: readonly (readonly [string, unknown])[] = []): NativeSemanticDocument => ({ documentId: "doc-w1", profileRefs: ["archi@2"], entities: Object.fromEntries(entities), relations: Object.fromEntries(relations) } as unknown as NativeSemanticDocument);
 const occ = (id: string, entity: string): NativeEntityOccurrence => ({ id, entity, geometry: geo });
 const view = (occurrences: readonly NativeEntityOccurrence[], extra: Record<string, unknown> = {}): NativeViewDocument =>
-  ({ viewId: "v1", semanticDocumentId: "doc-w1", revision: 1, entityOccurrences: Object.fromEntries(occurrences.map((o) => [o.id, o])), relationOccurrences: {}, portOccurrences: {},
-    groups: {}, filters: [], presentation: { camera: { x: 0, y: 0, zoom: 1 } }, ...extra } as unknown as NativeViewDocument);
-
+  ({ viewId: "v1", semanticDocumentId: "doc-w1", revision: 1, entityOccurrences: Object.fromEntries(occurrences.map((o) => [o.id, o])), relationOccurrences: {}, portOccurrences: {}, groups: {}, filters: [], presentation: { camera: { x: 0, y: 0, zoom: 1 } }, ...extra } as unknown as NativeViewDocument);
 describe("archi@2 view admission (W1a)", () => {
   it("admits the drawn 8 kinds and legend-only generic@2 in component, over a drawn subset", () => {
     const d = doc([ent("e-sys", "system"), ent("e-repo", "repo"), ent("e-pkg", "package"), ent("e-cmp", "component"), ent("e-run", "runtime"), ent("e-svc", "service"), ent("e-api", "api"), ent("e-store", "store"),
@@ -27,6 +22,7 @@ describe("archi@2 view admission (W1a)", () => {
     expect(checkArchi2View(d, v, component)).toEqual([]);
     expect(checkArchi2View(d, undefined, component)).toEqual([]);
     expect(drawnEntityIds(d, v)).toEqual(new Set(Object.keys(d.entities)));
+    expect(drawnEntityIds(d)).toEqual(new Set(Object.keys(d.entities)));
     const sub = view([occ("o1", "e-sys"), occ("o2", "e-cmp")]);
     expect(checkArchi2View(d, sub, component)).toEqual([]);
     expect(drawnEntityIds(d, sub)).toEqual(new Set(["e-sys", "e-cmp"]));
@@ -38,6 +34,7 @@ describe("archi@2 view admission (W1a)", () => {
     expect(refused.map((x) => x.path)).toEqual(["/entityOccurrences/o1", "/entityOccurrences/o2"]);
     expect(checkArchi2View(d, undefined, component).map((x) => x.path)).toEqual(["/entities/e-act", "/entities/e-doc"]);
     expect(checkArchi2View(d, v, logical)).toEqual([]);
+    expect(codes(checkArchi2View(undefined as never, v, component))).toEqual(["archi-input-invalid"]);
   });
   it("checks only the drawn set when a view is passed (D1 scope rule)", () => {
     const d = doc([ent("e-cn", "computeNode"), ent("e-repo", "repo")]), v = view([occ("o1", "e-cn")]);
@@ -62,5 +59,7 @@ describe("archi@2 view admission (W1a)", () => {
     const m = checkArchi2View(doc([ent("e-cmp", "component")]), view([occ("o1", "e-cmp")], { viewKind: "logical" }), component);
     expect(codes(m)).toEqual(mixed(1));
     expect(m[0]).toMatchObject({ path: "/viewKind", nodeId: "v1", subjectRef: "v1" });
+    expect(codes(checkArchi2View(doc([]), undefined, { viewKind: "component" } as Archi2ViewOptions))).toEqual(["archi-input-invalid"]);
+    expect(codes(checkArchi2View(doc([]), {} as NativeViewDocument, component))).toEqual(["archi-input-invalid"]);
   });
 });
