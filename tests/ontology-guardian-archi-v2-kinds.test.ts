@@ -54,7 +54,7 @@ describe("archi@2 kinds (K2a)", () => {
     expect(ARCHI2_COMPONENT_SCOPE_KINDS).toEqual(["component", "runtime", "service", "api", "store", "system", "repo", "package"]);
     for (const id of ["system", "repo", "package"]) for (const n of ["ownershipScope", "managingRepo", "vendorRef", "granularity", "qualifiedPath"]) expect(get(id, n), `${id}.${n}`).toBeDefined();
     for (const id of ["system", "repo", "package"]) for (const n of ["ownershipScope", "managingRepo", "vendorRef", "granularity", "qualifiedPath"]) expect(get(id, n)!.required, `${id}.${n}`).toBeUndefined();
-    for (const id of ["actor", "bpmnRef", "dataEntity", "capability", "requirement"]) expect(attrs(id).map((a) => a["name"])).toEqual(expect.not.arrayContaining(["ownershipScope", "managingRepo", "repoKey", "vendorRef", "granularity", "qualifiedPath"]));
+    for (const id of ["actor", "bpmnRef", "dataEntity", "capability", "requirement"]) for (const n of ["ownershipScope", "managingRepo", "repoKey", "vendorRef", "granularity", "qualifiedPath"]) expect(get(id, n), `${id}.${n}`).toBeUndefined();
   });
   it("declares the r4 §3.3 container forms and kind-specific attributes", () => {
     expect(forms("system")).toEqual(["domain", "system", "subsystem"]);
@@ -62,7 +62,7 @@ describe("archi@2 kinds (K2a)", () => {
     expect(forms("package")).toEqual(["library", "plugin", "app", "container-image", "vm-image", "chart"]);
     expect(get("package", "version")).toMatchObject({ required: true });
     expect(get("system", "registryType")?.values).toEqual(["npm", "github", "oci"]);
-    expect(get("repo", "url")?.required).toBeUndefined();
+    expect(get("repo", "url")!.required).toBeUndefined();
   });
   it("declares referenceModel on system and capability only (r4 §3.2)", () => {
     for (const id of ["system", "capability"]) expect(get(id, "referenceModel"), id).toBeDefined();
@@ -91,14 +91,20 @@ describe("archi@2 kinds (K2a)", () => {
     expect(forms("actor")).toEqual(["human", "agent", "team", "org", "role"]);
     expect(forms("bpmnRef")).toEqual(["collaboration", "process", "task", "participant"]);
     expect(forms("dataEntity")).toEqual(["business-object", "domain-entity", "event-payload", "master-data"]);
-    expect(get("bpmnRef", "bpmnDocumentId")).toMatchObject({ required: true });
-    expect(get("bpmnRef", "bpmnElementId")).toMatchObject({ required: true });
-    expect(get("requirement", "targetValue")?.required).toBeUndefined();
-    expect(get("capability", "referenceModel")?.kind).toBe("collection");
-    expect(get("actor", "role")?.required).toBeUndefined();
+    expect(get("bpmnRef", "bpmnDocumentId")).toEqual({ name: "bpmnDocumentId", kind: "text", required: true, maxLength: 120 });
+    expect(get("bpmnRef", "bpmnElementId")).toEqual({ name: "bpmnElementId", kind: "text", required: true, maxLength: 120 });
+    expect(get("requirement", "targetValue")).toEqual({ name: "targetValue", kind: "text", maxLength: 120 });
+    expect(get("requirement", "targetValue")!.required).toBeUndefined();
+    expect(get("capability", "referenceModel")).toMatchObject({ kind: "collection", item: { kind: "text", pattern: "^[a-z][a-z0-9-]*(@[0-9]+)?$" }, minItems: 1, maxItems: 8 });
+    expect(get("capability", "referenceModel")!.required).toBeUndefined();
+    expect(get("dataEntity", "domainNamespace")).toEqual({ name: "domainNamespace", kind: "text", maxLength: 80 });
+    expect(get("dataEntity", "domainNamespace")!.required).toBeUndefined();
+    expect(get("actor", "role")).toEqual({ name: "role", kind: "text", maxLength: 400 });
+    expect(get("actor", "role")!.required).toBeUndefined();
   });
   it("declares the K2 labels (repo verbatim archi@1, 4 new provisional)", () => {
     expect(ARCHI2_KINDS.filter((k) => ["system", "repo", "package", "actor"].includes((k as unknown as A)["id"])).map((k) => (k as unknown as A)["label"])).toEqual(["System", "Repository", "Package", "Actor"]);
+    expect(ARCHI2_KINDS.filter((k) => ["actor", "bpmnRef", "dataEntity", "capability", "requirement"].includes((k as unknown as A)["id"])).map((k) => (k as unknown as A)["label"])).toEqual(["Actor", "BPMN ref", "Data entity", "Capability", "Requirement"]);
     for (const k of ARCHI2_KINDS) expect((k as unknown as A)["label"], (k as unknown as A)["id"]).toBeTypeOf("string");
   });
   it("binds the category key grammar on every kind", () => {
