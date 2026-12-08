@@ -114,9 +114,13 @@ describe("sheet-ontology S3b1a parse header and grouping (§2.1, §3.4)", () => 
     ]);
     expect(emptyRef.ok).toBe(false);
     expect(diagCodes(emptyRef.diagnostics)).toContain("sheet-meta-field-invalid");
-    const banana = parseMetamodelRows(sheetOf([miniValue({ id: "banana" })], "custom-alpha"));
+    const banana = parseMetamodelRows(sheetOf([miniValue({ id: "banana", version: "custom-alpha" })], "custom-alpha"));
     expect(banana.ok).toBe(false);
-    expect(diagCodes(banana.diagnostics)).toContain("sheet-meta-field-invalid");
+    expect(diagCodes(banana.diagnostics)).toEqual(["sheet-meta-field-invalid"]);
+    expect(banana.diagnostics[0]!.path).toBe("/id");
+    expect(banana.diagnostics[0]!.subjectRef).toBe("mini|custom-alpha");
+    const labels = parseMetamodelRows(sheetOf([miniValue({ id: "mini@7", version: "custom-alpha" })], "custom-alpha"));
+    expect(labels.ok).toBe(true);
     const workbook = parseMetamodelRows([
       ["metamodel", "ref", "value"],
       ["_workbook", "other/9", "{}"],

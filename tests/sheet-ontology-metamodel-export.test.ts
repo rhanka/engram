@@ -116,6 +116,12 @@ describe("sheet-ontology S3b1b export value assembly (§2.1, §3.3)", () => {
     const banana = exportMetamodelRows([{ ...tinyDecl(), profileId: "banana" }]);
     expect(banana.ok).toBe(false);
     expect(diagCodes(banana.diagnostics)).toContain("sheet-meta-field-invalid");
+    const rich = banana.diagnostics[0]!;
+    expect(rich.path).toBe("/id");
+    expect(rich.subjectRef).toBe("mini|1.0.0");
+    expect(rich.row).toBe(2);
+    expect(rich.column).toBe(1);
+    expect(rich.message).toBe("value id must read <metamodel>@<major>");
     const zz = exportMetamodelRows([{ ...tinyDecl(), contentDigest: "zz" }]);
     expect(zz.ok).toBe(false);
     expect(diagCodes(zz.diagnostics)).toContain("sheet-meta-field-invalid");
@@ -152,6 +158,14 @@ describe("sheet-ontology S3b1b export value assembly (§2.1, §3.3)", () => {
   it("trusts the declaration without crypto (finding 8: no verification)", () => {
     const res = exportMetamodelRows([{ ...tinyDecl(), contentDigest: HEX64 }]);
     expect(res.ok).toBe(true);
+  });
+
+  it("pins a second-declaration validation failure to its own would-be sheet row", () => {
+    const aaa: SheetMetamodelDeclaration = { metamodel: "aaa", ref: "1.0.0", profileId: "aaa@1", contentDigest: HEX64, declaration: { completeness: "complete", entityTypes: [], portTypes: [], relationTypes: [], constraints: [], limits: {} } };
+    const res = exportMetamodelRows([aaa, { ...tinyDecl(), profileId: "banana" }]);
+    expect(res.ok).toBe(false);
+    expect(res.diagnostics[0]).toMatchObject({ path: "/id", subjectRef: "mini|1.0.0", row: 3, column: 1 });
+    expect(exportMetamodelRows([{ ...tinyDecl(), profileId: "banana" }]).diagnostics[0]!.row).toBe(2);
   });
 
   it("keeps docs by default and drops them with includeDocs:false (reading 3)", () => {
