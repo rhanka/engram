@@ -33,3 +33,50 @@ describe("archi@2 intent catalog (I1)", () => {
     for (const p of i["process-flow"].allowedProfiles) expect(p in GOVERNED_PROFILES || p === "archi@2").toBe(false);
   });
 });
+
+describe("intent catalog registry entry (E2)", () => {
+  const packageUrl = new URL("../registry/entries.v1.json", import.meta.url);
+  const raw = readFileSync(packageUrl, "utf8");
+  const mirror = readFileSync(MIRROR);
+  type Row = Record<string, unknown> & { kind?: unknown; assets?: { sha256: string }[] };
+  const parse = () => JSON.parse(raw) as { format?: unknown; entries: Row[] };
+  const latest = (entries: Row[]) => entries.filter((e) => e.kind === "ontology-intent-catalog").at(-1)!;
+
+  it("appends exactly one engram-diagram-intents-1 record and keeps the package header closed", () => {
+    const pkg = parse();
+    expect(Object.keys(pkg)).toEqual(["format", "entries"]);
+    expect(pkg.format).toBe("sentropic.registry-package/v1");
+    expect(Object.keys(latest(pkg.entries))).toEqual([
+      "format", "contractVersion", "kind", "id", "name", "description", "entryVersion",
+      "publisher", "compatibility", "parameters", "bindings", "assets",
+    ]);
+    expect(latest(pkg.entries)).toMatchObject({
+      format: "sentropic.registry-entry/v1", contractVersion: "1.1.4",
+      kind: "ontology-intent-catalog", id: "engram-diagram-intents-1",
+      name: "engram-diagram-intents-1", entryVersion: "1.0.0",
+    });
+  });
+
+  it("pins the catalog asset to the mirror bytes, the JCS digest and the catalog pin", () => {
+    const entry = latest(parse().entries);
+    expect(entry.assets).toEqual([
+      expect.objectContaining({ path: "contracts/diagram-intents-1.json", mediaType: "application/json" }),
+    ]);
+    expect(entry.assets![0]).toMatchObject({
+      sha256: createHash("sha256").update(mirror).digest("hex"),
+    });
+    expect(entry.assets![0]).toMatchObject({ sha256: DIAGRAM_INTENTS_1_PIN.contentDigest });
+    expect(mirror.toString("utf8")).toBe(canonicalBytes(DIAGRAM_INTENTS_1));
+    expect(entry.bindings).toEqual([
+      expect.objectContaining({ key: "catalog", required: true }),
+      expect.objectContaining({ key: "rule-sheet", required: true }),
+    ]);
+    expect(entry.parameters).toMatchObject({ schema: { $ref: `engram:${DIAGRAM_INTENTS_1.id}` }, schemaVersion: "1.0.0" });
+  });
+
+  it("keeps process-flow outside engram-governed profiles and declares no package requirement", () => {
+    const entry = latest(parse().entries);
+    expect(Object.values(GOVERNED_PROFILES).some((p) => p.declaration.id === "archi@2")).toBe(false);
+    expect(entry.compatibility).toMatchObject({ entryContract: "1.1.4", packages: [], optionalHostFeatures: [] });
+  });
+});
