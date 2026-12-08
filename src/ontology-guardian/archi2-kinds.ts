@@ -56,6 +56,15 @@ const RAW = [
   { id: "package", label: "Package", container: true, attributes: [
     ...common(true), enumeration("form", ["library", "plugin", "app", "container-image", "vm-image", "chart"], true), OWNERSHIP_SCOPE,
     MANAGING_REPO, VENDOR_REF, GRAN_OPT, QUALIFIED_PATH, text("version", 40, true), text("purl", 200)] },
+  { id: "actor", label: "Actor", attributes: [...common(false), enumeration("form", ["human", "agent", "team", "org", "role"], true)] },
+  { id: "bpmnRef", label: "BPMN ref", attributes: [
+    ...common(true), enumeration("form", ["collaboration", "process", "task", "participant"], true), text("bpmnDocumentId", 120, true),
+    text("bpmnElementId", 120, true)] },
+  { id: "dataEntity", label: "Data entity", attributes: [...common(true),
+    enumeration("form", ["business-object", "domain-entity", "event-payload", "master-data"], true), text("domainNamespace", 80)] },
+  { id: "capability", label: "Capability", attributes: [...common(true), enumeration("form", ["domain", "technical"], true), REF_MODEL] },
+  { id: "requirement", label: "Requirement", attributes: [...common(true),
+    enumeration("form", ["functional", "slo", "compliance", "constraint"], true), text("targetValue", 120)] },
 ];
 // Copy every attribute once: no object is shared between rows (mutating readers).
 export const ARCHI2_KINDS = RAW.map((k) => ({ ...k, attributes: k.attributes.map((a) => ({ ...a })) }));
