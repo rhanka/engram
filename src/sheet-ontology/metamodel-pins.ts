@@ -29,9 +29,20 @@ import { NODE_SHEET_CRYPTO_PORT } from "./node-crypto.js";
 import type { NativeProfilePin } from "./types.js";
 import { canonicalJsonBytes } from "./yaml-cell.js";
 
+/**
+ * The single §3.1 `<id>@<major>` major-extraction rule (SPEC §2.1/§2.2/§2.3,
+ * §3.4 `sheet-metamodel-unresolved`): a ref without a numeric major is
+ * unresolvable, which is an unexpected branch in a pin table — it refuses
+ * rather than inventing a major. Resolver, metamodel rows and the S4b
+ * baseline step all call this one function.
+ */
+export function deriveMajor(ref: string): string | null {
+  return /^(0|[1-9][0-9]*)(?:[.-]|$)/.exec(ref)?.[1] ?? null;
+}
+
 function majorOf(version: string): string {
-  const major = /^(0|[1-9][0-9]*)(?:[.-]|$)/.exec(version)?.[1];
-  if (major === undefined) throw new Error(`sheet-meta-field-invalid: pin version without numeric major: ${version}`);
+  const major = deriveMajor(version);
+  if (major === null) throw new Error(`sheet-meta-field-invalid: pin version without numeric major: ${version}`);
   return major;
 }
 

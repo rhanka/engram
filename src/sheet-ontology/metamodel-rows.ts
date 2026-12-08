@@ -3,7 +3,7 @@
 // imports checkValue + contentPreimage from here; never the reverse.
 import type { DiagramProfileProjection } from "../ontology-guardian/digests.js";
 import type { MappingEntry } from "../ontology-guardian/types.js";
-import { expandMatrixEncoding, NATIVE_DIAGRAM_PROFILE_PINS } from "./metamodel-pins.js";
+import { deriveMajor, expandMatrixEncoding, NATIVE_DIAGRAM_PROFILE_PINS } from "./metamodel-pins.js";
 import { NODE_SHEET_CRYPTO_PORT } from "./node-crypto.js";
 import { MAX_PARTS_PER_KEY, MAX_ROWS_PER_TAB, type MetamodelNativeStatus, type MetamodelResolver, type NativeProfilePin, type ResolvedMetamodel, type SheetColumn, type SheetCryptoPort, type SheetDiagnostic, type SheetDiagnosticCode } from "./types.js";
 import { canonicalJsonBytes, joinCellParts, parseYamlCell } from "./yaml-cell.js";
@@ -11,7 +11,7 @@ export interface ParsedMetamodelRow { readonly metamodel: string; readonly ref: 
   readonly sheetColumns: readonly SheetColumn[]; readonly mapping: readonly MappingEntry[]; readonly baseRef: { readonly metamodel: string; readonly ref: string; readonly contentDigest: string } | null; readonly diagnostics: readonly SheetDiagnostic[]; }
 export interface ParseMetamodelResult { readonly ok: boolean; readonly entries: readonly ParsedMetamodelRow[]; readonly diagnostics: readonly SheetDiagnostic[]; }
 interface Group { readonly metamodel: string; readonly ref: string; readonly firstRow: number; readonly cells: { readonly text: string; readonly part: string; readonly row: number; readonly native: string }[]; }
-const MM_RE = /^[a-z][a-z0-9-]{0,39}$/, HEX_RE = /^[0-9a-f]{64}$/, MAJOR_RE = /^(0|[1-9][0-9]*)(?:[.-]|$)/, PART_RE = /^[1-9][0-9]*$/;
+const MM_RE = /^[a-z][a-z0-9-]{0,39}$/, HEX_RE = /^[0-9a-f]{64}$/, PART_RE = /^[1-9][0-9]*$/;
 export const FORMAT = "engram.sheet-metamodel/1";
 function normHeader(h: string): string { return h.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[\s-]+/g, "_"); }
 function err(code: SheetDiagnosticCode, message: string, row?: number, path = "", subjectRef = "", nativeCode?: string, column = 1): SheetDiagnostic { return { origin: "engram", severity: "error", code, nativeCode: nativeCode ?? code, path, subjectRef, message, ...(row === undefined ? {} : { row, column }) }; }
@@ -98,7 +98,7 @@ export function checkValue(metamodel: string, ref: string, value: Record<string,
   if (value["format"] !== FORMAT) return fail("sheet-format-unsupported", "/format", `unknown metamodel format ${String(value["format"])}`);
   if (value["name"] !== metamodel) return fail("sheet-meta-field-invalid", "/name", "value name must equal the metamodel column");
   if (value["version"] !== ref) return fail("sheet-meta-field-invalid", "/version", "value version must equal the ref column");
-  const id = value["id"], major = MAJOR_RE.exec(ref)?.[1];
+  const id = value["id"], major = deriveMajor(ref) ?? undefined;
   if (typeof id !== "string" || !new RegExp(`^${metamodel}@(0|[1-9][0-9]*)$`).test(id) || (major !== undefined && id !== `${metamodel}@${major}`)) return fail("sheet-meta-field-invalid", "/id", "value id must read <metamodel>@<major>");
   const completeness = value["completeness"];
   if (completeness !== "complete" && completeness !== "skeleton") return fail("sheet-meta-field-invalid", "/completeness", "value completeness must be complete or skeleton");
@@ -149,7 +149,7 @@ function toResolved(row: ParsedMetamodelRow, c: ClassifyMetamodelResult, profile
     sheetColumns: row.projection === null ? [] : row.sheetColumns, mapping: row.projection === null ? [] : row.mapping, baseRef: row.baseRef, nativeStatus: c.nativeStatus, pin: c.pin };
 }
 function profileIdOf(row: ParsedMetamodelRow): string {
-  const id = row.value["id"], mm = row.metamodel, major = MAJOR_RE.exec(row.ref)?.[1];
+  const id = row.value["id"], mm = row.metamodel, major = deriveMajor(row.ref) ?? undefined;
   if (typeof id === "string" && new RegExp("^" + mm + "@(0|[1-9][0-9]*)$").test(id)) return id;
   return major === undefined ? "" : mm + "@" + major;
 }
