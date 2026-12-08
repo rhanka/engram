@@ -1,6 +1,6 @@
 // archi@2 ownership core D3: RepoKey/vendorRef, resolveRepoKey, effectiveRepoKey.
 import { describe, expect, it } from "vitest";
-import { ARCHI2_REPO_KEY_PATTERN, ARCHI2_VENDOR_REF_PATTERN, effectiveRepoKey, isRepoKey, isVendorRef, ownershipDefects, resolveRepoKey } from "../src/ontology-guardian/archi2-ownership.js";
+import { ARCHI2_GRANULARITY_RANK, ARCHI2_REPO_KEY_PATTERN, ARCHI2_VENDOR_REF_PATTERN, effectiveRepoKey, granularityDefects, granularityOf, isRepoKey, isVendorRef, ownershipDefects, qualifiedPathDefects, resolveRepoKey } from "../src/ontology-guardian/archi2-ownership.js";
 import type { NativeSemanticDocument } from "../src/ontology-guardian/diagram-native-types.js";
 import witness from "./fixtures/archi2/mandat-v2/document.json";
 
@@ -134,5 +134,37 @@ describe("archi@2 ownership core (O1a)", () => {
   });
   it("refuses an other-repo scope whose RepoKey is a subject repo", () => {
     expect(codes(write((e) => { e["entity:store-mem"]!["ownershipScope"] = text("other-repo"); }))).toEqual(["archi2-ownership-scope-conflict"]);
+  });
+});
+describe("archi@2 granularity and qualifiedPath (O2a)", () => {
+  const pathOf = (document: NativeSemanticDocument) => qualifiedPathDefects(document).map((d) => [d.code, d.path]);
+  const granOf = (document: NativeSemanticDocument) => granularityDefects(document).map((d) => [d.code, d.path]);
+  it("derives granularity from (kind, form), the authored value winning on the 4 authored kinds (D4)", () => {
+    expect(Object.fromEntries(Object.keys(DOC.entities).map((id) => [id, granularityOf(DOC, id)]))).toEqual({
+      "entity:repo-h2a": "repo", "entity:pkg-guard": "lib", "entity:svc-signer": "package",
+      "entity:fn-verify": "function", "entity:store-mem": "package", "entity:svc-oidc": "package" });
+    expect(ARCHI2_GRANULARITY_RANK).toEqual({ system: 0, repo: 1, package: 2, lib: 3, module: 4, function: 5 });
+    expect(granularityOf(write((a) => { a["entity:svc-signer"]!.granularity = { kind: "enum", value: "module" }; }), "entity:svc-signer")).toBe("module");
+  });
+  it("fails a rank-5 path under 3 segments, a segment-1 mismatch and a segment-2 mismatch (D4-1/2)", () => {
+    expect(pathOf(write((a) => { a["entity:fn-verify"]!.qualifiedPath = text("engram › verifyMandate"); })))
+      .toEqual([["archi2-qualified-path-missing", "/entities/entity:fn-verify"]]);
+    expect(pathOf(write((a) => { a["entity:svc-signer"]!.qualifiedPath = text("engram › coffre-local"); })))
+      .toEqual([["archi2-qualified-path-missing", "/entities/entity:svc-signer"]]);
+    expect(pathOf(write((a) => { a["entity:fn-verify"]!.qualifiedPath = text("engram › autre-lib › verifyMandate"); })))
+      .toEqual([["archi2-qualified-path-missing", "/entities/entity:fn-verify"]]);
+    expect(pathOf(write((a) => { a["entity:svc-signer"]!.qualifiedPath = text("h2a › autre-lib › coffre-local"); })))
+      .toEqual([["archi2-qualified-path-missing", "/entities/entity:svc-signer"]]);
+    expect(pathOf(DOC)).toEqual([]);
+  });
+  it("refuses an authored granularity that contradicts its (kind, form)", () => {
+    expect(granOf(write((a) => { a["entity:pkg-guard"]!.granularity = { kind: "enum", value: "module" }; })))
+      .toEqual([["archi2-granularity-mismatch", "/entities/entity:pkg-guard"]]);
+    expect(granOf(DOC)).toEqual([]);
+  });
+  it("keeps partOf monotonic, strict on a cross-kind parent (D4)", () => {
+    const d = write((a) => { a["entity:svc-signer"]!.granularity = { kind: "enum", value: "package" }; }); cut(d, "entity:svc-signer");
+    rel(d, "entity:svc-signer", "partOf", "entity:pkg-guard");
+    expect(granOf(d)).toEqual([["archi2-granularity-mismatch", "/entities/entity:svc-signer"]]);
   });
 });
