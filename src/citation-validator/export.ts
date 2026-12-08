@@ -2,8 +2,9 @@
 import { exportStreamJsonLd } from "../annotation-trust/export.js"; import { reduceEntries, reportEvaluation } from "../annotation-trust/reduce.js";
 import { isRecord } from "../model-schemas.js"; import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { assertSealedAccess, replayLedger, type ReplayedSlotStream, type SealedAccessOptions } from "./replay.js";
+import { parseJudgeVerdicts } from "./schemas.js"; import { projectEffective } from "./effective.js";
 import type { CitationValidatorBundleManifest } from "./types.js";
-export type ExportFormat = "verdicts" | "jsonld" | "summary"; export type ExportOptions = SealedAccessOptions & Readonly<{ originatingBundles?: readonly unknown[]; expectedBundleDigest?: string }>;
+export type ExportFormat = "verdicts" | "jsonld" | "summary"; export type ExportOptions = SealedAccessOptions & Readonly<{ originatingBundles?: readonly unknown[]; expectedBundleDigest?: string; judgeVerdicts?: unknown }>;
 export type ExportResult = Readonly<{ data: unknown; untouchedSlots: number; untouchedPackets: number }>;
 const fail = (msg: string): never => {
   throw Object.assign(new Error(`citation-validator: ${msg}`), { name: "SchemaFailure", exitCode: 2 as const });
@@ -20,6 +21,7 @@ const partOf=(s:ReplayedSlotStream,m:unknown)=>s.entity.partition??(isRecord(m)?
 /** Deterministically replays & seals events[] (validating sealed streams[] base-prefix vs appended) then projects verdicts/jsonld/summary per half. */
 export function exportLedger(rawBundle: unknown, rawLedger: unknown, format: ExportFormat, opts: ExportOptions = {}): ExportResult { const docs = [rawBundle, rawLedger, ...(opts.originatingBundles ?? [])];
   if (format !== "verdicts" && format !== "jsonld" && format !== "summary") fail("unknown export format");
+  if (opts.judgeVerdicts !== undefined && format !== "verdicts") fail("judge verdicts require the verdicts format");
   const hh = hints(docs, opts.halfMap), scopes = [...(opts.partitionScopes ?? []), ...hh.partitionScopes];
   assertSealedAccess({ ...opts, hasSealed: opts.hasSealed === true || hh.hasSealed || scopes.some((p) => p === "sealed" || p === "all"), partitionScopes: scopes });
   const r = replayLedger(rawLedger, { bundle: rawBundle, originatingBundles: opts.originatingBundles, expectedBundleDigest: opts.expectedBundleDigest });
@@ -35,4 +37,5 @@ export function exportLedger(rawBundle: unknown, rawLedger: unknown, format: Exp
     const evaluation = reportEvaluation(pairs).map((g) => ({ model: g.model, modelVersion: g.modelVersion, promptDigest: g.promptDigest, channel: g.channel, blind: g.blind, agreements: g.agreements, rate: g.rate, knownErrors: g.knownErrors, anchored: g.anchored, unscored: g.unscored, ceiling: g.ceiling, confusionCount: g.confusions.reduce((n, e) => n + e.count, 0) }));
     return { data: { bundleDigest: r.bundle.bundleDigest, partitionScope: scopeOf(opts.half, r.ledger.partitionScope), totalSlots: filtered.length, decidedSlots: decided.length, untouchedSlots, untouchedPackets, totalPackets: byE.size, actionTallies: act, rejectReasonTallies: rej, evaluation }, untouchedSlots, untouchedPackets }; }
   const streams = filtered.map((s) => ({ stream: s.stream, subjectVersion: s.subjectVersion, ...(partOf(s,opts.halfMap)!==undefined&&{partition:partOf(s,opts.halfMap)}), entries: s.entries as unknown as Record<string, unknown>[] }));
-  return { data: { schema: "engram.citation-validator.verdicts/v1", bundleDigest: r.bundle.bundleDigest, authorRef: r.ledger.authorRef, partitionScope: scopeOf(opts.half, r.ledger.partitionScope), profile: { id: r.bundle.profile.id, version: r.bundle.profile.version }, ontology: { profileId: r.bundle.ontology.profileId, profileVersion: r.bundle.ontology.profileVersion, templateDigestSha256: r.bundle.ontology.templateRef.templateDigestSha256 }, streams, verdictsDigest: digestOfPreimage(streams) }, untouchedSlots, untouchedPackets }; }
+  const judged = opts.judgeVerdicts === undefined ? undefined : projectEffective(filtered.map((s) => ({ ...s, partition: partOf(s, opts.halfMap) as string | undefined })), r.bundle, ((v: unknown) => { try { return parseJudgeVerdicts(v); } catch (e) { if (e instanceof Error && e.name === "SchemaFailure") throw Object.assign(e, { exitCode: 2 as const }); throw e; } })(opts.judgeVerdicts));
+  return { data: { schema: "engram.citation-validator.verdicts/v1", bundleDigest: r.bundle.bundleDigest, authorRef: r.ledger.authorRef, partitionScope: scopeOf(opts.half, r.ledger.partitionScope), profile: { id: r.bundle.profile.id, version: r.bundle.profile.version }, ontology: { profileId: r.bundle.ontology.profileId, profileVersion: r.bundle.ontology.profileVersion, templateDigestSha256: r.bundle.ontology.templateRef.templateDigestSha256 }, streams, verdictsDigest: digestOfPreimage(streams), ...(judged === undefined ? {} : { effective: judged.effective, judgeEvidenceDigest: judged.judgeEvidenceDigest }) }, untouchedSlots, untouchedPackets }; }
