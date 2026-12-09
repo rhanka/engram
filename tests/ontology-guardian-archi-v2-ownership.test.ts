@@ -146,15 +146,12 @@ describe("archi@2 granularity and qualifiedPath (O2a)", () => {
     expect(ARCHI2_GRANULARITY_RANK).toEqual({ system: 0, repo: 1, package: 2, lib: 3, module: 4, function: 5 });
     expect(granularityOf(write((a) => { a["entity:svc-signer"]!.granularity = { kind: "enum", value: "module" }; }), "entity:svc-signer")).toBe("module");
   });
-  it("fails a rank-5 path under 3 segments, a segment-1 mismatch and a segment-2 mismatch (D4-1/2)", () => {
+  it("fails a rank-5 path under 3 segments and a segment-1 mismatch (D4-1/3)", () => {
     expect(pathOf(write((a) => { a["entity:fn-verify"]!.qualifiedPath = text("engram › verifyMandate"); })))
       .toEqual([["archi2-qualified-path-missing", "/entities/entity:fn-verify"]]);
-    expect(pathOf(write((a) => { a["entity:svc-signer"]!.qualifiedPath = text("engram › coffre-local"); })))
-      .toEqual([["archi2-qualified-path-missing", "/entities/entity:svc-signer"]]);
-    expect(pathOf(write((a) => { a["entity:fn-verify"]!.qualifiedPath = text("engram › autre-lib › verifyMandate"); })))
-      .toEqual([["archi2-qualified-path-missing", "/entities/entity:fn-verify"]]);
-    expect(pathOf(write((a) => { a["entity:svc-signer"]!.qualifiedPath = text("h2a › autre-lib › coffre-local"); })))
-      .toEqual([["archi2-qualified-path-missing", "/entities/entity:svc-signer"]]);
+    const d = write((a) => { a["entity:svc-signer"]!.qualifiedPath = text("engram › coffre-local"); }); cut(d, "entity:svc-signer");
+    expect(pathOf(d)).toEqual([["archi2-qualified-path-missing", "/entities/entity:svc-signer"]]);
+    expect(granularityOf(write((a) => { delete a["entity:store-mem"]!.granularity; }), "entity:store-mem")).toBeUndefined();
     expect(pathOf(DOC)).toEqual([]);
   });
   it("refuses an authored granularity that contradicts its (kind, form)", () => {
@@ -162,9 +159,24 @@ describe("archi@2 granularity and qualifiedPath (O2a)", () => {
       .toEqual([["archi2-granularity-mismatch", "/entities/entity:pkg-guard"]]);
     expect(granOf(DOC)).toEqual([]);
   });
-  it("keeps partOf monotonic, strict on a cross-kind parent (D4)", () => {
-    const d = write((a) => { a["entity:svc-signer"]!.granularity = { kind: "enum", value: "package" }; }); cut(d, "entity:svc-signer");
-    rel(d, "entity:svc-signer", "partOf", "entity:pkg-guard");
-    expect(granOf(d)).toEqual([["archi2-granularity-mismatch", "/entities/entity:svc-signer"]]);
+  it("derives [seg1, ...ancestorLeafSegments] below a nested (rank >= 4) ancestor (D4-2)", () => {
+    const at = (path: string): NativeSemanticDocument => {
+      const document = write((a) => { a["entity:svc-signer"]!.granularity = { kind: "enum", value: "function" }; a["entity:svc-signer"]!.qualifiedPath = text(path); });
+      cut(document, "entity:svc-signer");
+      rel(document, "entity:svc-signer", "partOf", "entity:fn-verify");
+      return document;
+    };
+    expect(pathOf(at("engram › memory-v2 › verifyMandate › coffre-local"))).toEqual([]);
+    expect(pathOf(at("engram › memory-v2 › coffre-local"))).toEqual([["archi2-qualified-path-missing", "/entities/entity:svc-signer"]]);
+  });
+  it("treats a path as derivable only when its host's own path validates (D4-2)", () => {
+    expect(pathOf(write(() => {}))).toEqual([]);
+    const orphan = write((a) => { delete a["entity:fn-verify"]!.qualifiedPath; }); cut(orphan, "entity:fn-verify");
+    expect(pathOf(orphan)).toEqual([["archi2-qualified-path-missing", "/entities/entity:fn-verify"]]);
+    const flat = write((a) => { delete a["entity:fn-verify"]!.qualifiedPath; }); cut(flat, "entity:fn-verify");
+    rel(flat, "entity:fn-verify", "managedIn", "entity:repo-h2a");
+    expect(pathOf(flat)).toEqual([]);
+    const broken = write((a) => { delete a["entity:pkg-guard"]!.qualifiedPath; }); cut(broken, "entity:pkg-guard");
+    expect(pathOf(broken)).toContainEqual(["archi2-qualified-path-missing", "/entities/entity:pkg-guard"]);
   });
 });
