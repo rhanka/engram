@@ -86,7 +86,8 @@ A row of a sibling spec that the 12-file rule splits keeps its identifier with a
 | — | 3 | Checkpoint **R-S0**: cluster-mesh release with the memory namespace, the MCP composition and the legacy port removed | — | Rows 18, 18b, 19–25 | Conductor (S) | Release operation, not a build | C |
 | 26 | 3 | **SJ-7c**: the session binding at the hop (S, `cluster-mesh`) | 6 | R-P1; row 20 | Neon | Who is calling: an authorization boundary on two transports; writes vector V-session | C |
 | 27 | 3 | **PIN-E1**: engram pin on R-E1, the pin part of `1-S1a` (S) | 12 | R-E1; row 19b | Neon | As row 18b | C |
-| 28 | 3 | **1-S1a**: session-front routes (S, `cluster-mesh`) | 9 | Rows 13, 15b, 16, 18–22, 27; chat-mesh B1, B2 (external) | Neon | Routes with a two-kernel commit and mandate checks | C |
+| 27b | 3 | **B1-min**: the neutral session entry on the row 18 `session-db` kernel (S, `cluster-mesh`) | 6 | Row 18 | Neon | A new persisted contract that chat-mesh B1 and B2 must extend without breaking | C |
+| 28 | 3 | **1-S1a**: session-front routes (S, `cluster-mesh`) | 9 | Rows 13, 15b, 16, 18–22, 27, 27b | Neon | Routes with a two-kernel commit and mandate checks | C |
 | 29 | 3 | **1-S1b**: `api` exposure of the session-front routes (S, `api`) | 3 | Rows 22, 28 | Hydrogen | Path wiring in one file with one clear RED | C |
 | 30 | 4 | **SJ-2c**: the journal wrapper and the one disclosure rule (E) | 6 | Rows 10, 11b, 12 | Neon | Disclosure boundary, and the wrapper of a frozen port | A |
 | 31 | 4 | **SJ-2b**: read-only delivery, `D18` (E) | 4 | Row 30 | Neon | Delivery to a session with no memory identity: disclosure boundary | A |
@@ -877,6 +878,15 @@ Record that output and the final `ENV=test-mcp-platform` qualification command i
 - At branch start the sentropic conductor reconciles the list with the files the sibling exceptions name beyond it (`S3:1039-1043`: the neutral-contract declaration snapshot, `scripts/ci/consumer-locks.json`, the qualification pins). Any additional persistent change triggers the pin-companion split described in the pin rule; twelve files is already the ceiling.
 - Gate: `make scope-check ENV=test-cluster-mesh && make test-cluster-mesh ENV=test-cluster-mesh && make typecheck-cluster-mesh ENV=test-cluster-mesh && make pack-cluster-mesh ENV=test-cluster-mesh && make -f packages/cluster-mesh/packaging.mk test-lazy-package ENV=test-cluster-mesh && make memory-l5-lint ENV=test-cluster-mesh && make check-no-python ENV=test-cluster-mesh`. The installed-peer/export guards execute in `tests/engram-memory/intent-carriage.spec.ts`; the partial-provider fixture executes in `tests/mcp-memory.spec.ts`. The hosted P1 qualification must pass, with a bounded companion if its inputs changed. Revert pin and locks together on rollback.
 
+#### Row 27b · B1-min — The neutral session entry — sentropic, `cluster-mesh`
+
+- Source: owner decision of 08/12, verbatim « non mais c koi cette connerie mi janvier n'importe quoi c'est jsute de la fainéantise », answering whether row 28 waits for chat-mesh B1 and B2 (scheduled 2027-01-11). The sentropic conductor measured the need on its `origin/main` the same day: row 18 ships the `session-db` module id (`storage/contracts.ts:29`) and its SQLite profiles (`storage/sqlite/index.ts:74-89,274`), not a session entry.
+- Allowed: at most 6 files under `packages/cluster-mesh/` (S), named by the sentropic conductor at branch start.
+- [ ] RED first: a session entry written through the row 18 `session-db` kernel, keyed by `scopeRef` and `subjectRef`, survives close and reopen on SQLite; a lookup by `subjectRef` returns the caller that noted the session (row 26, t4); the entry commits before the `engram-memory` write in the two-kernel order (row 28 RED).
+- [ ] Implement: that entry and its two indexes. Nothing else.
+- Forbidden: the lineage (`parentEntryId`, `branchEpoch`), the control box (`postControl`, `pollControl`), any Postgres adapter, the SDB-G1 load gate. They stay with chat-mesh B1 and B2, which extend this contract additively and never rename or narrow it.
+- Rollback: revert the lot; rows 26 t4 and 28 fall back to waiting for chat-mesh B1 and B2.
+
 #### Row 28 · 1-S1a — Session-front routes — sentropic, `cluster-mesh`
 
 - Allowed verification: `V-S`, `V-S-CM`, `V-S-PACK`.
@@ -1553,7 +1563,7 @@ Each belongs to another plan, another dossier or the owner. A row that names one
 | Prerequisite | Needed by | Owner and source | State |
 |---|---|---|---|
 | **X-NER**: packed r5 NER service type, cluster-mesh module and V2 handoff | Rows 71b, 71c and 72, then R-S3 and rows 72b, 73 and 74. Engram qualification `E02` and `E03`. | Sentropic conductor (NER r5 §§6.2–7). Engram owns qualification evidence (v0.1.4). | Packed handoff and production qualification pending. GO-1 gates a named local production candidate with unresolved training-data provenance. GO-2 gates a named SaaS provider/account, region, real-data classes and spend ceiling once immutable served revision, residency and retention are evidenced. Synthetic qualification can proceed under its approved test grant and budget. |
-| chat-mesh lots B1 and B2, the neutral `session-db` | Row 28; row 26, t4 | sentropic, another plan (`S1:1682`) | Not found at S `d6093d568`: `'session-db'` appears in no file under `packages/cluster-mesh/src/storage/`. Confirmed by the sentropic conductor before row 28 |
+| chat-mesh lots B1 and B2, the neutral `session-db` | No row since the owner decision of 08/12 (row 27b replaces the need) | sentropic, another plan (`S1:1682`) | Row 18 ships the `session-db` module and its SQLite profiles, not the session entry. B1 and B2 stay with chat-mesh and extend the row 27b contract additively |
 | chat-mesh lot C2a, the metering sink in llm-mesh | Row 71 | sentropic, another plan (`S1:1684`) | Not found at S `d6093d568`: `RouteMeteringSink` appears in no file under `packages/llm-mesh/src/` |
 | The writer handoff `#679 → #685 → R2/R7a/R3` | Row 18 | sentropic (`S6A:746`) | #679 and #685 merged (`1472d961e`, `9ed96eb83`); `R2/R7a/R3` owned by sentropic in `cluster-mesh` (owner 30/11), delivered inside sentropic |
 | h2a PR #455 | Rows 41, 42, 43, 47, 48, 54, as a GUARD on its four invariants | h2a (`S6A:759`, `S1:1692`) | Merged on H `origin/main` (`70c68a21c`): no longer a prerequisite |
