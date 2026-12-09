@@ -181,7 +181,7 @@ describe("sheet-ontology S1 API surface (compile-time)", () => {
       lifecycle: "draft",
       contentDigest: HEX64,
       artifactDigest: HEX64,
-      engramPackageVersion: "0.29.1",
+      engramPackageVersion: "0.29.2",
     };
     expect(pin.profileId).toBe("archi@1");
     expect(pin.lifecycle).toBe("draft");
@@ -207,7 +207,7 @@ describe("sheet-ontology S1 API surface (compile-time)", () => {
       lifecycle: "draft",
       contentDigest: HEX64,
       artifactDigest: HEX64,
-      engramPackageVersion: "0.29.1",
+      engramPackageVersion: "0.29.2",
     };
     const resolver: MetamodelResolver = {
       resolve: (metamodel, ref) => (metamodel === "archi" && ref === "1.0.0" ? resolved : null),
