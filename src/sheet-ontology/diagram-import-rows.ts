@@ -1,9 +1,13 @@
-// S7a stages 1–4 (SPEC_EVOL r3.2.1 §1.1–§1.5, §3.4 #1/#2/#4/#5/#6/#7/#8/#12): host-cell and
-// header normalization, `part` grouping, marker extraction, strict YAML 1.2 Core parse, key
-// identity and `(type, key)` uniqueness. Stage 5–7 checks live in ./diagram-import.js.
+// S7a stages 1–4 (SPEC_EVOL r3.2.1 §1.1–§1.5, §3.4 #1/#2/#4/#5/#6/#7/#8/#12): header normalization,
+// `part` grouping, marker extraction, strict YAML 1.2 Core parse, key identity and `(type, key)`
+// uniqueness. The §1.4 host-cell adapter lives in ./diagram-import-cells.js and is re-exported
+// here so every consumer keeps one import site; stages 5–7 live in ./diagram-import.js.
 import { MAX_PARTS_PER_KEY, MAX_ROWS_PER_TAB } from "./types.js";
 import type { SheetDiagnostic, SheetDiagnosticCode } from "./types.js";
 import { joinCellParts, parseYamlCell } from "./yaml-cell.js";
+import { partIndex } from "./diagram-import-cells.js";
+
+export { CELL_CHARS, CELL_LFS, coreHeader, extraColumns, hostCell, normalizeCell, partIndex, stringifyHostMatrix } from "./diagram-import-cells.js";
 
 export type Mk = (code: SheetDiagnosticCode, subjectRef: string, message: string, path?: string, row?: number) => SheetDiagnostic;
 export interface RawRow { readonly cells: readonly string[]; readonly row: number }
@@ -11,60 +15,43 @@ export interface DecodedRow { readonly cells: readonly string[]; readonly row: n
 export interface SheetGroup { readonly head: readonly string[]; readonly rows: readonly DecodedRow[]; readonly markerRow: number }
 export type StageResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly diagnostics: readonly SheetDiagnostic[] };
 
-const BASE = ["type", "key", "value", "part"], PART = /^[1-9][0-9]*$/, KEY = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
+const KEY = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/, PART = /^[1-9][0-9]*$/;
 const TYPES = new Set(["meta", "entity", "relation", "constraint", "view"]), MARKER = "engram.diagram";
-/** §1.3: bucket prefix -> the sheet `type` that carries it; a bare key is `meta`'s. */
-const BUCKET_TYPE: Readonly<Record<string, string>> = { typedef: "meta", port: "meta", resource: "meta", extension: "meta", constraint: "constraint", occ: "view", pocc: "view", rocc: "view", group: "view", summary: "view", view: "view" };
+/** §1.3: `meta:*` buckets; a bare `entity`/`relation`/`constraint` key is the row type's own (B-4). */
+export const META_BUCKETS = new Set(["typedef", "port", "resource", "extension"]), VIEW_BUCKETS = new Set(["view", "occ", "pocc", "rocc", "group", "summary"]);
+/** §1.1: header normalization — trim, lowercase, NFD diacritic strip, `[\s-]+` -> `_`. */
+const normHeader = (s: string): string => s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s-]+/g, "_");
+const ok = <T>(value: T): StageResult<T> => ({ ok: true, value });
+/** §1.1: the `(type, key)` text of one row, trimmed, and its `part` cell. */
+const cellsOf = (d: RawRow, head: readonly string[]): string[] => head.map((_, k) => d.cells[k] ?? "");
+const keyOf = (cells: readonly string[]): [string, string] => [cells[0]!.trim(), cells[1]!.trim()];
+
+
 /**
- * §1.3: the only `constraint | <key>` rows the contract declares. The merged export emits them bare
- * (`constraint | layout.hints`, never `constraint | layout:hints`), so a bare constraint key is the
- * type's own, and no other constraint key is in the grammar.
+ * §1.3: the bucket a `(type, key)` row belongs to, and the map key `id := mapKey` it restores.
+ * `entity`/`relation`/`constraint` carry their whole key; `meta`/`view` strip one bucket tag.
  */
+export function bucketOfRow(type: string, key: string): { readonly bucket: string; readonly mapKey: string } | null {
+  if (type === "entity" || type === "relation") return { bucket: type, mapKey: key };
+  if (type === "constraint") return { bucket: "constraint", mapKey: key };
+  const cut = key.indexOf(":"), prefix = cut < 1 ? "" : key.slice(0, cut), rest = cut < 1 ? "" : key.slice(cut + 1);
+  if (type === "meta" && key === MARKER) return { bucket: "marker", mapKey: key };
+  if (prefix === "" || rest === "") return null;
+  if (type === "meta" && META_BUCKETS.has(prefix)) return { bucket: prefix, mapKey: rest };
+  if (type === "view" && VIEW_BUCKETS.has(prefix)) return { bucket: prefix, mapKey: rest };
+  return null;
+}
+/** §1.3: the only `constraint | <key>` rows the contract declares, and the only `meta` id restatement. */
 const SECTIONS = new Set(["layout.hints", "layout.folds"]);
-
-/** §1.4: the header names the `part` column (canonical `part` when the header omits it). */
-/**
- * §1.4: the index of the `part` column, or `-1` when the tab carries none. The merged export emits it only
- * once a key splits, so a header naming declared columns without `part` keeps index 3 for the first column;
- * only the export's own wide shape (`type | key | value | part | …`) reads it there.
- */
-export const partIndex = (head: readonly string[]): number => head.indexOf("part");
-/** §1.1: the frozen core columns are the first three, in the order `type | key | value`. */
-export const coreHeader = (head: readonly string[]): boolean => [0, 1, 2].every((k) => head[k] === BASE[k]);
-/** §1.4: every declared column beyond `type | key | value | part` is an extra column. */
-export const extraColumns = (head: readonly string[]): readonly string[] => head.slice(3).filter((c) => c !== "part");
+const carriesId = (bucket: string): boolean => !["marker", "extension", "constraint", "view"].includes(bucket);
 
 /**
- * §1.4 adapter table for one host cell. `null`/`undefined` read `""`; a `string` is verbatim on
- * `type | key | value` and on a declared column, trimmed only in `part`; a `number` is accepted
- * only in `part` (safe int >= 1) and in a declared column (finite, `-0` reads `"0"`); a `boolean`
- * renders `"true"`/`"false"` in a declared column and is refused on both other kinds; a `Date`,
- * a formula or an error object is refused everywhere.
+ * §3.1 Stage 2: groups by `(type, key)` and joins `part`s in numeric order. Adjacency is never
+ * required, so a user sort that puts `part = 2` above `part = 1` still joins in numeric order;
+ * duplicate unsplit rows refuse `sheet-duplicate-key`, a duplicate marker `sheet-marker-misplaced`.
  */
-export function hostCell(v: unknown, kind: "part" | "core" | "extra", mk: Mk, at = 2): string {
-  const bad = (code: SheetDiagnosticCode, message: string): string => { mk(code, "", message, "", at); return ""; };
-  const refuse = (): string => bad("sheet-cell-type-invalid", `host cell of type ${v instanceof Date ? "Date" : typeof v} is refused on a ${kind} cell (§1.4)`);
-  if (v === null || v === undefined) return "";
-  if (typeof v === "string") return kind === "part" ? v.trim() : v;
-  if (typeof v === "boolean") return kind === "extra" ? String(v) : refuse();
-  if (typeof v === "number") {
-    if (kind === "part") return Number.isSafeInteger(v) && v >= 1 ? String(v) : bad("sheet-part-sequence-invalid", `part ${String(v)} must be a safe integer >= 1 (§1.4)`);
-    if (kind === "extra") return Number.isFinite(v) ? (Object.is(v, -0) ? "0" : String(v)) : refuse();
-  }
-  return refuse();
-}
-/** §1.4 adapter: a whole host read into canonical cell strings, header row included. */
-export function stringifyHostMatrix(rawRows: readonly (readonly unknown[])[], columns: readonly string[]): StageResult<string[][]> {
-  const diagnostics: SheetDiagnostic[] = [];
-  const kinds = columns.map((c) => (c === "part" ? "part" : BASE.includes(c) ? "core" : "extra") as "part" | "core" | "extra");
-  const mk: Mk = (code, subjectRef, message, path = "", row = 2) => { const d: SheetDiagnostic = { origin: "engram", severity: "error", code, nativeCode: code, path, subjectRef, message, row, column: 1 }; diagnostics.push(d); return d; };
-  const out = rawRows.map((r, i) => columns.map((_c, k) => hostCell(r[k], kinds[k]!, mk, i + 2)));
-  return diagnostics.length > 0 ? { ok: false, diagnostics } : { ok: true, value: [[...columns], ...out] };
-}
-
-/** §3.1 Stage 2: groups by `(type, key)` and joins `part`s in numeric order, adjacency-free. */
-export function groupRows(data: readonly RawRow[], head: readonly string[], mk: Mk): StageResult<SheetGroup> {
-  const pi = partIndex(head), groups = new Map<string, RawRow[]>(), diagnostics: SheetDiagnostic[] = [];
+export function groupRows(data: readonly RawRow[], head: readonly string[], mk: Mk, maxPartsCap?: number): StageResult<SheetGroup> {
+  const pi = partIndex(head), groups = new Map<string, RawRow[]>(), diagnostics: SheetDiagnostic[] = [], maxParts = Math.min(maxPartsCap ?? MAX_PARTS_PER_KEY, MAX_PARTS_PER_KEY);
   let markerRow = 0;
   for (const d of data) {
     const cells = head.map((_, k) => d.cells[k] ?? "");
@@ -75,47 +62,48 @@ export function groupRows(data: readonly RawRow[], head: readonly string[], mk: 
   }
   const rows: DecodedRow[] = [];
   for (const group of groups.values()) {
-    const cells = group.map((d) => head.map((_, k) => d.cells[k] ?? "")), type = cells[0]![0]!.trim(), key = cells[0]![1]!.trim(), at = group[0]!.row;
+    const cells = group.map((d) => head.map((_, k) => d.cells[k] ?? "")), [type, key] = keyOf(cells[0]!), at = group[0]!.row;
+    // §1.1: a second row for the same `(type, key)` is a duplicate, whatever width the host supplied.
+    const duplicated = group.length > 1;
     const refuse = (code: SheetDiagnosticCode, message: string, subject = key): void => { diagnostics.push(mk(code, subject, message, "", at)); };
-    // §1.1/§3.4 #7: at most one marker row, and only as the first non-blank data row.
-    if (key === MARKER && (type !== "meta" || at !== markerRow)) { refuse("sheet-marker-misplaced", "engram.diagram appears twice or is not the first data row (§1.2)"); continue; }
+    // §1.1/§3.4 #7: exactly one marker row, and only as the first non-blank data row.
+    if (key === MARKER) {
+      if (type !== "meta" || at !== markerRow) { refuse("sheet-marker-misplaced", "engram.diagram is not meta on the first data row (§1.2)"); continue; }
+      if (duplicated && (pi < 0 || cells.every((row) => (row[pi] ?? "").trim() === ""))) { diagnostics.push(mk("sheet-marker-misplaced", key, "engram.diagram appears twice (§1.2)", "", group[1]!.row)); continue; }
+    }
     // §3.4 #4: the type is checked on the declared cell, so the refusal names the bad token.
     if (!TYPES.has(type)) { refuse("sheet-unknown-row-type", `type ${type} is outside meta | entity | relation | constraint | view (#4)`, type); continue; }
-    // §1.3: a bare key belongs to `meta` (or to `constraint`, whose own sections are bare), and a
-    // bucketed key belongs to the one type its prefix names.
-    const cut = key.indexOf(":"), bucket = cut < 1 ? "" : key.slice(0, cut), bucketType = key === MARKER || bucket === "" ? "meta" : BUCKET_TYPE[bucket];
-    const bareConstraint = bucket === "" && type === "constraint" && SECTIONS.has(key);
-    if (bucketType !== undefined && bucketType !== type && !bareConstraint) { refuse("sheet-invalid-key", `the ${bucket === "" ? "bare" : `${bucket}:`} key belongs to type ${bucketType}, not ${type} (§1.3)`); continue; }
-    // §1.3: a `constraint` row is one of the two declared layout sections, and nothing else.
+    // §1.3: the key's bucket must belong to its row type, and a `constraint` row names a declared section.
+    const target = bucketOfRow(type, key);
+    if (target === null) { refuse("sheet-invalid-key", `key ${key} leaves the §1.3 ${type} buckets`); continue; }
     if (type === "constraint" && !SECTIONS.has(key)) { refuse("sheet-invalid-key", `${key} is not a declared constraint section (§1.3)`); continue; }
-    // §1.3/§1.5: a split record numbers its parts `1..k`, contiguous and unique. The merged export adds the
-    // `part` column as soon as ANY key splits, so rows that do not split still carry `part = ""` — even the
-    // one numbered `"1"` beside it. A blank therefore only refuses when it sits beside a numbered row whose
-    // own cell is empty, i.e. a `1..k` group that lost a part.
-    const parts = pi < 0 ? cells.map(() => "") : cells.map((c) => c[pi] ?? ""), numbered = parts.filter((p) => p !== ""), unsplit = numbered.length === 0;
-    if (numbered.length > MAX_PARTS_PER_KEY) { refuse("sheet-cell-limit-exceeded", "parts exceed MAX_PARTS_PER_KEY (#8)"); continue; }
-    if (!unsplit && !(numbered.every((p) => PART.test(p)) && new Set(numbered).size === numbered.length && numbered.map(Number).every((n, i) => n === i + 1))) {
-      refuse("sheet-part-sequence-invalid", `parts must be exactly 1..k, once each, at most ${MAX_PARTS_PER_KEY} (#7)`);
+    // §1.1: a split record numbers its parts `1..k`, once each; the merged export adds the `part`
+    // column as soon as ANY key splits, so an unsplit row carries a blank part everywhere.
+    const parts = cells.map((row) => (pi < 0 ? "" : (row[pi] ?? "").trim())), numbered = parts.filter((p) => p !== ""), unsplit = numbered.length === 0;
+    if (unsplit && duplicated) { diagnostics.push(mk("sheet-duplicate-key", target.mapKey, `duplicate ${type} | ${key} outside a part sequence (#6)`, "", group[1]!.row)); continue; }
+    if (!unsplit && numbered.length !== parts.length) { refuse("sheet-part-sequence-invalid", "mixed blank and numbered parts (#7)"); continue; }
+    if (numbered.length > maxParts) { refuse("sheet-cell-limit-exceeded", `parts exceed maxParts ${maxParts} (#8)`); continue; }
+    const sortedNums = numbered.every((p) => PART.test(p)) ? numbered.map(Number).sort((a, b) => a - b) : [];
+    if (!unsplit && (sortedNums.length !== numbered.length || !sortedNums.every((n, i) => Number.isSafeInteger(n) && n === i + 1))) {
+      refuse("sheet-part-sequence-invalid", `parts must be exactly 1..k, once each, at most ${maxParts} (#7)`);
       continue;
     }
-    const blankText = cells.some((c, i) => parts[i] === "" && (c[2] ?? "") !== "");
-    if (!unsplit && blankText) { refuse("sheet-part-sequence-invalid", "mixed blank and numbered parts (#7)"); continue; }
-    const pick = parts.map((p, i) => ({ p, text: cells[i]![2] ?? "" })).sort((a, b) => (Number(a.p) || 0) - (Number(b.p) || 0));
-    const parsed = parseYamlCell(key === MARKER ? pick[0]!.text : joinCellParts(pick.map((x) => x.text)));
+    const ordered = cells.map((row, i) => ({ n: Number(parts[i]) || 0, c: row, r: group[i]!.row })).sort((a, b) => a.n - b.n);
+    const parsed = parseYamlCell(ordered.length === 1 ? (ordered[0]!.c[2] ?? "") : joinCellParts(ordered.map((x) => x.c[2] ?? "")));
     if (!parsed.ok) { diagnostics.push(mk(parsed.code, key, parsed.message, "", at)); continue; }
     // §1.3: identity is `id := mapKey`; a *different* inner id refuses, a matching one is dropped.
     const id = parsed.value["id"];
-    if (id !== undefined && id !== key) { refuse("sheet-invalid-key", "inner id differs from the map key (§1.3)", String(id)); continue; }
-    rows.push({ cells: cells[0]!, row: at, type, key, value: parsed.value });
+    if (id !== undefined && carriesId(target.bucket) && id !== target.mapKey) { refuse("sheet-invalid-key", "inner id differs from the map key (§1.3)", String(id)); continue; }
+    rows.push({ cells: ordered[0]!.c, row: at, type, key, value: parsed.value });
   }
-  return diagnostics.length > 0 ? { ok: false, diagnostics } : { ok: true, value: { head, rows, markerRow } };
+  return diagnostics.length > 0 ? { ok: false, diagnostics } : ok({ head, rows, markerRow });
 }
 
 /** §4 Stage 1: the first non-blank data row is `meta | engram.diagram` carrying `format` (#2). */
 export function checkMarker(raw: readonly RawRow[], markerRow: number, mk: Mk): readonly SheetDiagnostic[] {
   const first = raw.find((r) => r.row === markerRow);
   if (first === undefined) return [mk("sheet-marker-missing", "", "the tab holds no non-blank data row (#2)", "", Math.max(markerRow, 2))];
-  const type = (first.cells[0] ?? "").trim(), key = (first.cells[1] ?? "").trim();
+  const [type, key] = keyOf(cellsOf(first, ["", ""]));
   return type === "meta" && key === MARKER ? [] : [mk("sheet-marker-missing", key, "the first non-blank data row must be meta | engram.diagram (#2)", "", markerRow)];
 }
 
@@ -125,7 +113,7 @@ export function checkKeys(rows: readonly DecodedRow[], mk: Mk): readonly SheetDi
   let view: string | undefined;
   for (const row of rows) {
     const id = `${row.type}\u0000${row.key}`;
-    if (keys.has(id)) { diagnostics.push(mk("sheet-duplicate-key", row.key.slice(row.key.indexOf(":") + 1), `duplicate ${row.type} | ${row.key} outside a part sequence (#6)`, "", row.row)); continue; }
+    if (keys.has(id)) { diagnostics.push(mk("sheet-duplicate-key", String(bucketOfRow(row.type, row.key)?.mapKey), `duplicate ${row.type} | ${row.key} outside a part sequence (#6)`, "", row.row)); continue; }
     keys.add(id);
     // §1.3: strictly ONE `view:<viewId>` per diagram tab; a second one refuses naming its own viewId.
     if (row.type === "view" && row.key.startsWith("view:")) {
@@ -142,3 +130,5 @@ export function checkLimits(count: number, options: { readonly maxRows?: number 
   const max = Number.isFinite(options?.maxRows) ? Math.min(options!.maxRows!, MAX_ROWS_PER_TAB) : MAX_ROWS_PER_TAB;
   return count > max ? [mk("sheet-cell-limit-exceeded", "", `tab holds ${count} rows, max ${max}`, "", 1)] : [];
 }
+
+export { normHeader, MARKER };
