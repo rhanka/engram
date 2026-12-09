@@ -41,7 +41,7 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PLATFORM_PACKAGE = "@sentropic/mcp-platform";
-const EXPECTED_PLATFORM_VERSION = "0.4.3";
+const EXPECTED_PLATFORM_VERSION = "0.4.4";
 const TENANT_ID = "tenant-sj2c";
 const WORKSPACE_ID = "workspace-sj2c";
 const WORKTREE_ID = `wt:${"a".repeat(64)}`;
@@ -4934,7 +4934,7 @@ describe("tests/session-journal-wrapper.test.ts", () => {
   });
 
   it(
-    "t7: the peer and dev pins admit the platform version of R-P1, and engram-memory imports " +
+    "t7: the peer and dev pins admit the pinned platform version, and engram-memory imports " +
       "nothing from the platform",
     () => {
       const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
