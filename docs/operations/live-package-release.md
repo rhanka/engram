@@ -356,9 +356,13 @@ EOF
 
 ---
 
-## 6. Recorded Dry-Run Integrity Record (E-REL / R-E-pre Baseline)
+## 6. Recorded Integrity Record (E-REL / R-E-pre Publication Baseline)
 
-Measured offline after `node scripts/build-live.mjs` and `node scripts/check-live-package.mjs` on top of base `1607fc7d35f7f2abf258accfd75ce499e53896fb` (row 12 `L9-E` merged, PR `#507`) with `engram-live/package.json` versioned at `0.2.0-pre.1`. No package was published and no workflow was triggered.
+Published 2026-12-09T01:17 UTC by the owner as `@sentropic/engram-live@0.2.0-pre.1` under dist-tag `next`. npm also sets `latest` on a package's first publication, so `latest` names this prerelease until checkpoint R-E re-packs it. The record below was refreshed from the published tarball, not from a dry run: every value is measured from the exact `.tgz` the registry serves for that version, on top of base `ed7f1ae9a1965ebcc5b7a06cd51798cee1e32f60` with `engram-live/package.json` versioned at `0.2.0-pre.1`. Rebuilding that base at that version offline reproduces the published tarball byte for byte, which is what makes the §4.2 GUARD meaningful again after publication.
+
+The previous record (2026-11-22, base `1607fc7d35f7f2abf258accfd75ce499e53896fb`, 122 entries, `integrity` `sha512-tK5ftSf7MWkzqk5OE2H4xRBZsen19Udg0PKxPAbdakFX9MxnsDvXr37tzcxTJ0U8w7mA/o6JYQpNkXC8BzaSWw==`, `shasum` `ea6bbba066050ce74544024b60d7c8ae7a3d397c`) was an offline dry run that predates PR `#522` (+3 packed entries). It was superseded here at publication time.
+
+`tests/fixtures/live-code-context.json` is not a packed entry: `engram-live/package.json` restricts `files` to `dist` and `grammar-manifest.json`. Its repository-file digest is kept as the `fixtureSha256` evidence line and is deliberately excluded from `nonManifestFilesTreeSha256`, which covers packed entries only.
 
 <!-- E-REL-INTEGRITY-RECORD:START -->
 ```json
@@ -366,34 +370,39 @@ Measured offline after `node scripts/build-live.mjs` and `node scripts/check-liv
   "packageName": "@sentropic/engram-live",
   "version": "0.2.0-pre.1",
   "plannedDistTag": "next",
-  "baseCommit": "1607fc7d35f7f2abf258accfd75ce499e53896fb",
+  "distTagsAtPublication": {
+    "next": "0.2.0-pre.1",
+    "latest": "0.2.0-pre.1"
+  },
+  "published": true,
+  "baseCommit": "ed7f1ae9a1965ebcc5b7a06cd51798cee1e32f60",
   "filename": "sentropic-engram-live-0.2.0-pre.1.tgz",
-  "entryCount": 122,
-  "size": 1584684,
-  "unpackedSize": 14513153,
-  "shasum": "ea6bbba066050ce74544024b60d7c8ae7a3d397c",
-  "integrity": "sha512-tK5ftSf7MWkzqk5OE2H4xRBZsen19Udg0PKxPAbdakFX9MxnsDvXr37tzcxTJ0U8w7mA/o6JYQpNkXC8BzaSWw==",
-  "tarballSha256": "6872af2cd5c47d890c36c4cb8fe87d0e40ef5a0f65d9999983eb0fd8bb4c8633",
+  "entryCount": 125,
+  "size": 1598994,
+  "unpackedSize": 14576900,
+  "shasum": "7416f8280d3c371b19a5640ae4da47669ac1ccf1",
+  "integrity": "sha512-MJlrhdB5N4Qbxgwj/e8fTw7bANdg8WJcNZdpCt4OYiQVEW9+CDWkoVwl7FFbrPOaKNrPmdp1WNKzfWanxcViTw==",
+  "tarballSha256": "e98dfb5b8e8115dee0add178a088f3fc5197801c43a88416f4d24e32590c149e",
   "digests": {
-    "dist/contracts.js": "3fde64f86e325d93526bbb6f21ad94dfc07c93644fd4f92027c04dbe3bb9e542",
-    "dist/contracts.d.ts": "804c823bcce42776197e168a7df1897036bda878f3b9a823364b3922d2546e98",
+    "dist/contracts.js": "4a3749a7ca29f88c6110db19366e9ccd605012f082ed91736c262dc654220960",
+    "dist/contracts.d.ts": "672a34de0fce93be85159dd9952b39f1c6344dfe163b45a3c9ad6cde8aa77c39",
     "dist/integration.js": "8694e9da9b67bce0ca884d6a994bd373410f75bf30387f3185e22e02351dc9b2",
     "grammar-manifest.json": "614673f7a2682049ab8d5ef4b1ef540df0f36a8a351e2dfa7a4658eead0a4a35",
     "package.json(without version)": "38584e531e528a4e802ff26b4e1195ecb0ca6d14cfe707defff5d39d5f85d094",
-    "nonManifestFilesTreeSha256": "89087d9d14dcb26ddc9fcbbef4a5b0042982e01ba3ce6bca74c90e38a4e5a228",
+    "nonManifestFilesTreeSha256": "eaa3a1ead13e4c4d873e9e22585f388e089dd497fc003240299cc71122021d7a",
     "tests/fixtures/live-code-context.json": "87355d2744488b5085d048441d3571618508f9ffa0d8e0ecfef2aa17091af3bf"
   },
   "repackDryRunTarget": {
     "version": "0.2.0",
     "plannedDistTag": "latest",
     "filename": "sentropic-engram-live-0.2.0.tgz",
-    "entryCount": 122,
-    "size": 1584664,
-    "unpackedSize": 14513147,
-    "shasum": "a4a0dc1de5ed5310cbe652aaf9b9c358d3929e1e",
-    "integrity": "sha512-B3NpRGr2NPE6S7Y8+6rTdPqKVau0E+nNg4tuSRDsKVzVuEUVlPnbGf8uqbwYVw/itLHtNLdCwPV9u5EJW83org==",
-    "tarballSha256": "e807466db067e8c96423e2ce22b7ce9e2e725d6f86eca11d1d7240dbf9fa1012",
-    "comparedNonManifestFiles": 121,
+    "entryCount": 125,
+    "size": 1598987,
+    "unpackedSize": 14576894,
+    "shasum": "ea750cb990f757c2231d98e45d37a7443b724919",
+    "integrity": "sha512-xZ2IkSMtnfWmxbPuwwu23xIA/aF1RFZU16UAreIxgfeWM+OSv76ZbMqDVWVUSYskgCIAYnbS+yCr9ajKBq/xpA==",
+    "tarballSha256": "e0b512b546ef254492c4af3c6f8d3c2a370ef32f3293e055dd4cb438df2500c6",
+    "comparedNonManifestFiles": 124,
     "nonManifestDiffs": 0,
     "packageJsonIdenticalWithoutVersion": true
   },
@@ -401,14 +410,13 @@ Measured offline after `node scripts/build-live.mjs` and `node scripts/check-liv
     "node": "v22.22.1",
     "npm": "11.21.1",
     "os": "linux"
-  },
-  "published": false
+  }
 }
 ```
 <!-- E-REL-INTEGRITY-RECORD:END -->
 
 > **Digest formats (`nonManifestFilesTreeSha256` & `fixtureSha256`):**
-> - `digests.nonManifestFilesTreeSha256` (also emitted as `nonManifestFilesTreeSha256` in the workflow's `release-evidence.json` and the Section 5 comparison output) is the lowercase hex SHA-256 of the UTF-8 concatenation of `sha256sum`-style lines `${sha256}  ${path}\n` (two ASCII spaces between the lowercase hex file SHA-256 and the package-relative POSIX path, with a trailing LF on every line) across all 121 packed entries excluding `package.json`, sorted in lexicographical ASCII code-point order (`Array.prototype.sort()` / `LC_ALL=C sort`).
+> - `digests.nonManifestFilesTreeSha256` (also emitted as `nonManifestFilesTreeSha256` in the workflow's `release-evidence.json` and the Section 5 comparison output) is the lowercase hex SHA-256 of the UTF-8 concatenation of `sha256sum`-style lines `${sha256}  ${path}\n` (two ASCII spaces between the lowercase hex file SHA-256 and the package-relative POSIX path, with a trailing LF on every line) across all 124 packed entries excluding `package.json`, sorted in lexicographical ASCII code-point order (`Array.prototype.sort()` / `LC_ALL=C sort`).
 > - `digests["tests/fixtures/live-code-context.json"]` is the raw file SHA-256 of `tests/fixtures/live-code-context.json`, also emitted as `fixtureSha256` in `release-evidence.json`.
 >
 > **Note on tarball determinism across toolchains:** Within a fixed Node/npm toolchain, `npm pack --dry-run --json` and `npm pack --json` normalize archive headers and produce byte-identical tarballs and SRI `integrity` digests. When the conductor cuts **R-E-pre** and **R-E** on GitHub Actions (`ubuntu-latest`, Node 24), the authoritative per-file SHA-256 comparison is anchored on the 121 non-manifest file digests (`nonManifestFilesTreeSha256`, defined above), `package.json` without `version`, `fixtureSha256`, and the `release-evidence.json` uploaded by the workflow.
