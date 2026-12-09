@@ -40,10 +40,12 @@ describe("intent catalog registry entry (E2)", () => {
   const mirror = readFileSync(MIRROR);
   type Row = Record<string, unknown> & { kind?: unknown; assets?: { sha256: string }[] };
   const parse = () => JSON.parse(raw) as { format?: unknown; entries: Row[] };
-  const latest = (entries: Row[]) => entries.filter((e) => e.kind === "ontology-intent-catalog").at(-1)!;
+  const catalogEntries = (entries: Row[]) => entries.filter((e) => e.kind === "ontology-intent-catalog");
+  const latest = (entries: Row[]) => catalogEntries(entries).at(-1)!;
 
   it("appends exactly one engram-diagram-intents-1 record and keeps the package header closed", () => {
     const pkg = parse();
+    expect(catalogEntries(pkg.entries)).toHaveLength(1);
     expect(Object.keys(pkg)).toEqual(["format", "entries"]);
     expect(pkg.format).toBe("sentropic.registry-package/v1");
     expect(Object.keys(latest(pkg.entries))).toEqual([
@@ -68,15 +70,17 @@ describe("intent catalog registry entry (E2)", () => {
     expect(entry.assets![0]).toMatchObject({ sha256: DIAGRAM_INTENTS_1_PIN.contentDigest });
     expect(mirror.toString("utf8")).toBe(canonicalBytes(DIAGRAM_INTENTS_1));
     expect(entry.bindings).toEqual([
-      expect.objectContaining({ key: "catalog", required: true }),
-      expect.objectContaining({ key: "rule-sheet", required: true }),
+      { key: "catalog", contract: `engram:${DIAGRAM_INTENTS_1.id}#sha256=${DIAGRAM_INTENTS_1_PIN.contentDigest}`, required: true },
+      { key: "rule-sheet", contract: "engram:archi2-dossier-rules@1", required: true },
     ]);
     expect(entry.parameters).toMatchObject({ schema: { $ref: `engram:${DIAGRAM_INTENTS_1.id}` }, schemaVersion: "1.0.0" });
   });
 
-  it("keeps process-flow outside engram-governed profiles and declares no package requirement", () => {
+  it("binds the process-flow intent outside the governed profiles and declares no package requirement", () => {
     const entry = latest(parse().entries);
-    expect(Object.values(GOVERNED_PROFILES).some((p) => p.declaration.id === "archi@2")).toBe(false);
+    const allowedProfiles = DIAGRAM_INTENTS_1.intents["process-flow"].allowedProfiles!;
+    expect(allowedProfiles).toEqual(["bpmn@2", "process@1"]);
+    for (const p of allowedProfiles) expect(p in GOVERNED_PROFILES).toBe(false);
     expect(entry.compatibility).toMatchObject({ entryContract: "1.1.4", packages: [], optionalHostFeatures: [] });
   });
 });
