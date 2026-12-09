@@ -6,9 +6,9 @@ import { expect, it } from "vitest";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PLATFORM_PACKAGE = "@sentropic/mcp-platform";
-const EXPECTED_VERSION = "0.4.3";
+const EXPECTED_VERSION = "0.4.4";
 const EXPECTED_INTEGRITY =
-  "sha512-0ZNXR/A2iObChKTBCR7WVmdhQPzsUH/lI5+IxAFuYWFgI6v46FbauqQqz42tTnePZ+jnj/bP8/5dxfKC6zV+Lw==";
+  "sha512-9A/l6cU7/MHuWhwuOyRZqPiJ4FO6UgzXfwhSWT5Er6Yr4loDGJlJDDCah/DNdJ803CwEUaCNy6v1cktwPWJFmQ==";
 
 interface PackageManifest {
   dependencies?: Record<string, string>;
