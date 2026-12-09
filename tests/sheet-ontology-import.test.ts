@@ -67,7 +67,7 @@ const MARKED = Array.from({ length: 245 }, (_, i) => `    line-${String(i + 1).p
 /** A `|-` cell that forces one `part` split; `parts.join("\n")` must restore `MARKED`. */
 const SPLIT_1 = "type: node\nattributes:\n  name: |-\n    line-001\n    line-002\n    line-003",
   SPLIT_2 = Array.from({ length: 242 }, (_, i) => `    line-${String(i + 4).padStart(3, "0")}`).join("\n");
-const PART_VIEW = "  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: " + HEX_B + "\n      id: diagram-presentation\n      version: \"1\"\n    entities: {}\n    legends: {}";
+const PART_VIEW = "  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: " + HEX_B + "\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}";
 const negZero = (): number => JSON.parse("-0") as number;
 const WORKED_LONG = Array.from({ length: 245 }, (_, i) => `line-${String(i + 1).padStart(3, "0")}`).join("\n");
 const WORKED_COL: SheetColumn = { header: "name", appliesTo: ["entity", "relation"], yamlPath: "/attributes/name", mode: "promoted" };
@@ -177,7 +177,8 @@ describe("S7a §1.1/§1.5 stage 2 — `part` grouping without adjacency", () => 
   // carries `line-004..line-245`; the two rows are non-adjacent in sheet order on purpose.
   const run = (rows: readonly string[][]) => importSheetRowsToDiagram([HEAD, MARK_ROW(), ...rows], resolverOf(resolved()));
   it("joins non-adjacent parts in numeric part order, not in sheet order", () => {
-    const res = run([sheet("entity", "entity:a", SPLIT_1, "1"), sheet("entity", "entity:b", "type: store\nattributes:\n  name: B"), sheet("entity", "entity:a", SPLIT_2, "2")]);
+    // M-4(2): `part = "2"` sits ABOVE `part = "1"`, so a sheet-order join would restore the wrong bytes.
+    const res = run([sheet("entity", "entity:a", SPLIT_2, "2"), sheet("entity", "entity:b", "type: store\nattributes:\n  name: B"), sheet("entity", "entity:a", SPLIT_1, "1")]);
     expect(res.ok, JSON.stringify(res).slice(0, 400)).toBe(true);
     expect(Object.keys(res.bundle.document.entities), "B=" + JSON.stringify(res.bundle.document.entities)).toEqual(["entity:a", "entity:b"]);
     expect(Object.keys(res.bundle.document.entities)).toEqual(["entity:a", "entity:b"]);
@@ -188,6 +189,8 @@ describe("S7a §1.1/§1.5 stage 2 — `part` grouping without adjacency", () => 
       [sheet("entity", "entity:a", "type: node", "1"), sheet("entity", "entity:a", "attributes: {}", "1")],
       [sheet("entity", "entity:a", "type: node", "1"), sheet("entity", "entity:a", "attributes: {}", "3")],
       [sheet("entity", "entity:a", "type: node", "1"), sheet("entity", "entity:a", "attributes: {}")],
+      // B-2 fix (#7): a blank `part` is refused beside a numbered one even when its `value` is empty.
+      [sheet("entity", "entity:a", "type: node", "1"), sheet("entity", "entity:a", "", "")],
     ];
     for (const rows of cases) {
       const res = run(rows);
@@ -197,6 +200,19 @@ describe("S7a §1.1/§1.5 stage 2 — `part` grouping without adjacency", () => 
     const twice = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("view", "view:v1", viewValue(PART_VIEW)), sheet("view", "view:v2", viewValue(PART_VIEW))], resolverOf(resolved()));
     expect(twice.ok).toBe(false);
     if (!twice.ok) expect(twice.diagnostics[0]).toMatchObject({ code: "sheet-duplicate-key", subjectRef: "v2" });
+  });
+  it("refuses duplicate unsplit rows and a duplicate marker, and honours options.maxParts", () => {
+    // B-2: two rows sharing `(type, key)` with no `part` are a duplicate, never a concatenation.
+    const dupEntity = run([sheet("entity", "entity:a", "type: node"), sheet("entity", "entity:a", "type: node")]);
+    expect(dupEntity.ok).toBe(false);
+    if (!dupEntity.ok) expect(dupEntity.diagnostics[0]).toMatchObject({ code: "sheet-duplicate-key", subjectRef: "entity:a" });
+    const dupMarker = importSheetRowsToDiagram([HEAD, MARK_ROW(), MARK_ROW()], resolverOf(resolved()));
+    expect(dupMarker.ok).toBe(false);
+    if (!dupMarker.ok) expect(dupMarker.diagnostics[0]).toMatchObject({ code: "sheet-marker-misplaced" });
+    // §1.4: `options.maxParts` lowers the frozen `MAX_PARTS_PER_KEY` ceiling.
+    const capped = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("entity", "entity:a", "type: node", "1"), sheet("entity", "entity:a", "attributes: {}", "2")], resolverOf(resolved()), { maxParts: 1 });
+    expect(capped.ok).toBe(false);
+    if (!capped.ok) expect(codes(capped.diagnostics)).toEqual(["sheet-cell-limit-exceeded"]);
   });
 });
 
@@ -212,7 +228,7 @@ describe("S7a §1.1/§1.2/§1.3 stages 1 and 4 — header, marker, type, key and
     expect(unknown.ok).toBe(false);
     if (!unknown.ok) expect(unknown.diagnostics[0]).toMatchObject({ code: "sheet-unknown-row-type", subjectRef: "bogus" });
   });
-  it("refuses a duplicate view row, an inner id that differs from the map key, and a summary row without its own id", () => {
+  it("refuses a duplicate view row, an inner id that differs from the map key, and accepts a matching one (§1.3)", () => {
     const twice = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("view", "view:v1", viewValue(PART_VIEW)), sheet("view", "view:v2", viewValue(PART_VIEW))], resolverOf(resolved()));
     expect(twice.ok).toBe(false);
     if (!twice.ok) expect(twice.diagnostics[0]).toMatchObject({ code: "sheet-duplicate-key", subjectRef: "v2" });
@@ -226,6 +242,16 @@ describe("S7a §1.1/§1.2/§1.3 stages 1 and 4 — header, marker, type, key and
       sheet("view", "summary:s1", "label: L\nrelationIds: [relation:r1]\nsourceOccurrence: a\ntargetOccurrence: b")], resolverOf(resolved()));
     expect(noId.ok, JSON.stringify(noId).slice(0, 300)).toBe(true);
     if (noId.ok) expect(noId.bundle.view!.summaryLabels!["s1"]).toMatchObject({ id: "s1", label: "L" });
+    // B-4/Reading 7: a bucketed row embedding its OWN map key as inner `id` is accepted and re-attaches it.
+    const matching = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("entity", "entity:a", "type: node\nattributes:\n  name: A"),
+      sheet("view", "view:main", viewValue(PART_VIEW)),
+      sheet("view", "occ:a", "id: a\nentity: entity:a\ngeometry:\n  height: 1\n  width: 1\n  x: 0\n  y: 0"),
+      sheet("view", "summary:s1", "id: s1\nlabel: L\nrelationIds: [relation:r1]\nsourceOccurrence: a\ntargetOccurrence: b")], resolverOf(resolved()));
+    expect(matching.ok, JSON.stringify(matching).slice(0, 600)).toBe(true);
+    if (matching.ok) {
+      expect(matching.bundle.view!.entityOccurrences["a"]).toMatchObject({ id: "a", entity: "entity:a" });
+      expect(matching.bundle.view!.summaryLabels!["s1"]).toMatchObject({ id: "s1", label: "L" });
+    }
   });
   it("refuses an undeclared extra column, a promoted/value disagreement and a derived mismatch", () => {
     const profile = projectionOf({ entityTypes: [{ id: "node", attributes: [TEXT] }], relationTypes: [{ id: "link", direction: "directed", roles: [{ role: "source", targets: ["entity"] }, { role: "target", targets: ["entity"] }], attributes: [TEXT] }] });
@@ -256,7 +282,7 @@ describe("S7a §3.1 stage 5 — metamodel resolution, digest check and the `meta
   const ENTITY = sheet("entity", "entity:a", "type: node\nattributes:\n  name: A");
   /** A resolver over one `mini | 1.0.0` row whose recomputed native status is `native`. */
   const native = (): MetamodelResolver => {
-    const row = resolved({ nativeStatus: "native", pin: pinOf() });
+    const row = resolved({ nativeStatus: "native", pin: { ...pinOf(), lifecycle: "published" } });
     return { ...resolverOf(row), resolveByProfileId: () => [row] };
   };
   it("accepts a native row, refuses `invalid` with #20 and leaves gapReport absent when nothing is refused", () => {
@@ -276,7 +302,8 @@ describe("S7a §3.1 stage 5 — metamodel resolution, digest check and the `meta
   // with `sheet-metamodel-digest-mismatch`, and the refusal still carries `metamodelStatus` +
   // `gapReport` so the mapping UI needs no second pass.
   it("refuses `modified` by default, attaching status and gapReport, and imports it under `allow`", () => {
-    const drift = resolved({ contentDigest: HEX_B, nativeStatus: "modified", pin: { ...pinOf(), contentDigest: HEX_B } });
+    // M-2/M-4(4): a real digest drift — the row carries HEX_B, its official pin still says HEX_A.
+    const drift = resolved({ contentDigest: HEX_B, nativeStatus: "native", pin: pinOf("mini", "1.0.0", "mini@1", HEX_A) });
     const refused = importSheetRowsToDiagram([HEAD, markWith(HEX_B), ENTITY], resolverOf(drift));
     const strict = importSheetRowsToDiagram([HEAD, markWith(HEX_A), ENTITY], resolverOf(resolved({ nativeStatus: "native-draft", pin: pinOf("mini", "1.0.0", "mini@1", HEX_A) })), { metamodelPolicy: "refuse-non-native" });
     expect(refused.ok).toBe(false);
@@ -323,7 +350,7 @@ describe("S7a §3.2 stages 3 and 6 — value decode, presentation rebuild and bu
     if (!res.ok) return;
     expect(res.bundle.view!.presentation.diagram!.entities).toEqual({ a: { form: "card", text: { title: "A" } } });
     expect(res.bundle.view!.entityOccurrences["a"]).toEqual({ id: "a", entity: "entity:a", geometry: { x: 0, y: 0, width: 1, height: 1 } });
-    const inline = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("view", "view:main", viewValue(PART_VIEW.replace("entities: {}\n", "entities:\n      a:\n        form: card\n        text:\n          title: A\n")))], resolverOf(resolved()));
+    const inline = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("view", "view:main", viewValue("  diagram:\n    entities:\n      a:\n        form: card\n        text:\n          title: A"))], resolverOf(resolved()));
     expect(inline.ok).toBe(false);
     if (!inline.ok) expect(inline.diagnostics[0]).toMatchObject({ code: "sheet-semantic-shape-invalid", path: "/presentation/diagram/entities" });
   });
@@ -363,6 +390,229 @@ describe("S7a §3.2 stages 3 and 6 — value decode, presentation rebuild and bu
     expect(thrown.ok).toBe(false);
     if (!thrown.ok) expect(thrown.diagnostics[0]).toMatchObject({ code: "sheet-policy-hook-error", message: "boom" });
   });
+  it("refuses a valuePolicyHook that returns an error diagnostic instead of importing it (B-3)", () => {
+    const rows = [HEAD, MARK_ROW(), sheet("entity", "entity:a", "type: node\nattributes:\n  name: A")];
+    const res = importSheetRowsToDiagram(rows, resolverOf(resolved()), { valuePolicyHook: () => [{ origin: "engram", severity: "error", code: "sheet-column-value-conflict", nativeCode: "x", path: "", subjectRef: "entity|entity:a", message: "policy says no" }] });
+    expect(res.ok, JSON.stringify(res).slice(0, 300)).toBe(false);
+    if (!res.ok) expect(res.diagnostics[0]).toMatchObject({ code: "sheet-column-value-conflict", message: "policy says no" });
+    const tolerated = importSheetRowsToDiagram(rows, resolverOf(resolved()), { valuePolicyHook: () => [{ origin: "engram", severity: "info", code: "sheet-marker-misplaced", nativeCode: "x", path: "", subjectRef: "s", message: "advisory" }] });
+    expect(tolerated.ok).toBe(true);
+    if (tolerated.ok) expect(codes(tolerated.diagnostics)).toEqual(["sheet-marker-misplaced"]);
+  });
+});
+
+describe("S7a §1.3 view bijection — absent `summaryLabels`, v1 diagram and inline shapes (B-1)", () => {
+  const viewRows = (view: string): string[][] => [HEAD, MARK_ROW(), sheet("entity", "entity:a", "type: node\nattributes:\n  name: A"), sheet("view", "view:main", view)];
+  it("leaves `summaryLabels` absent and round-trips a view that never carried it", () => {
+    const plain = viewValue(PART_VIEW);
+    const back = importSheetRowsToDiagram(viewRows(plain), resolverOf(resolved()));
+    expect(back.ok, JSON.stringify(back).slice(0, 600)).toBe(true);
+    if (!back.ok) return;
+    expect(back.bundle.view!.summaryLabels).toBeUndefined();
+    expect(Object.keys(back.bundle.view!)).not.toContain("summaryLabels");
+  });
+  it("accepts a `viewSchemaVersion: \"1\"` view that omits `presentation.diagram`", () => {
+    const v1 = "semanticDocumentId: document:demo\nrevision: 1\nviewSchemaVersion: \"1\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1";
+    const res = importSheetRowsToDiagram(viewRows(v1), resolverOf(resolved()));
+    expect(res.ok, JSON.stringify(res).slice(0, 600)).toBe(true);
+    if (!res.ok) return;
+    expect(res.bundle.viewSchemaVersion).toBe("1");
+    expect(res.bundle.view!.presentation.diagram).toBeUndefined();
+    // §1.3: an `occ:*.presentation` with no `presentation.diagram` to hold it refuses.
+    const orphanOcc = importSheetRowsToDiagram([...viewRows(v1).slice(0, 3), sheet("view", "view:main", v1),
+      sheet("view", "occ:a", "entity: entity:a\ngeometry:\n  height: 1\n  width: 1\n  x: 0\n  y: 0\npresentation:\n  form: card")], resolverOf(resolved()));
+    expect(orphanOcc.ok).toBe(false);
+    if (!orphanOcc.ok) expect(orphanOcc.diagnostics[0]).toMatchObject({ code: "sheet-semantic-shape-invalid", path: "/presentation/diagram" });
+  });
+  it("refuses an inline `entities: {}` key, a non-empty inline `summaryLabels` and a mismatched inner viewId", () => {
+    const inlineEmpty = importSheetRowsToDiagram(viewRows(viewValue(PART_VIEW.replace("  diagram:\n", "  diagram:\n    entities: {}\n"))), resolverOf(resolved()));
+    expect(inlineEmpty.ok).toBe(false);
+    if (!inlineEmpty.ok) expect(inlineEmpty.diagnostics[0]).toMatchObject({ code: "sheet-semantic-shape-invalid", path: "/presentation/diagram/entities" });
+    const inlineLabels = importSheetRowsToDiagram(viewRows(viewValue(PART_VIEW) + "\nsummaryLabels:\n  s1:\n    label: L"), resolverOf(resolved()));
+    expect(inlineLabels.ok).toBe(false);
+    if (!inlineLabels.ok) expect(inlineLabels.diagnostics[0]).toMatchObject({ code: "sheet-semantic-shape-invalid", path: "/summaryLabels" });
+    const wrongId = importSheetRowsToDiagram(viewRows(viewValue(PART_VIEW) + "\nviewId: other"), resolverOf(resolved()));
+    expect(wrongId.ok).toBe(false);
+    if (!wrongId.ok) expect(wrongId.diagnostics[0]).toMatchObject({ code: "sheet-invalid-key", subjectRef: "other" });
+  });
+});
+
+describe("S7a §1.3 key grammar and identity — buckets, colon-free keys, extensions (B-4)", () => {
+  const run = (rows: readonly string[][]) => importSheetRowsToDiagram([HEAD, MARK_ROW(), ...rows], resolverOf(resolved()));
+  it("accepts colon-free entity keys, `entity | svc:gw` and strips only the bucket prefix", () => {
+    const res = run([sheet("entity", "gw", "type: node\nattributes:\n  name: A"), sheet("entity", "svc:gw", "type: node\nattributes:\n  name: B")]);
+    expect(res.ok, JSON.stringify(res).slice(0, 400)).toBe(true);
+    if (!res.ok) return;
+    expect(Object.keys(res.bundle.document.entities)).toEqual(["gw", "svc:gw"]);
+    expect(res.bundle.document.entities["gw"]!.id).toBe("gw");
+    expect(res.bundle.document.entities["svc:gw"]!.id).toBe("svc:gw");
+  });
+  it("refuses an empty bucket remainder", () => {
+    for (const row of [sheet("meta", "typedef:", "profile: mini@1"), sheet("meta", "port:", "type: p"), sheet("view", "occ:", "entity: entity:a")]) {
+      const res = run([row]);
+      expect(res.ok, JSON.stringify(row)).toBe(false);
+      if (!res.ok) expect(codes(res.diagnostics)).toEqual(["sheet-invalid-key"]);
+    }
+  });
+  it("sorts `extension:*` by index and refuses a gap or a non-padded index", () => {
+    const EXT = (n: string): string => `namespace: n${n}\nschemaVersion: "1"\nscope: {kind: document}\nvalidation: validated\ncontentHash: ${HEX_A}`;
+    const sorted = run([sheet("meta", "extension:0001", EXT("b")), sheet("meta", "extension:0000", EXT("a"))]);
+    expect(sorted.ok, JSON.stringify(sorted).slice(0, 400)).toBe(true);
+    if (sorted.ok) expect((sorted.bundle.document.extensions as readonly { namespace: string }[]).map((e) => e.namespace)).toEqual(["na", "nb"]);
+    const gap = run([sheet("meta", "extension:0000", EXT("a")), sheet("meta", "extension:0002", EXT("c"))]);
+    expect(gap.ok).toBe(false);
+    if (!gap.ok) expect(gap.diagnostics[0]).toMatchObject({ code: "sheet-invalid-key", subjectRef: "extension" });
+    const short = run([sheet("meta", "extension:0", EXT("a"))]);
+    expect(short.ok).toBe(false);
+    if (!short.ok) expect(short.diagnostics[0]).toMatchObject({ code: "sheet-invalid-key", subjectRef: "extension" });
+  });
+});
+
+describe("S7a §1.1 extra columns — promoted and derived targets (B-5)", () => {
+  const FLAG: SheetColumn = { header: "flag", appliesTo: ["entity"], yamlPath: "/attributes/flag", mode: "promoted" };
+  const BOOL_PROJ = projectionOf({ entityTypes: [{ id: "node", attributes: [{ name: "flag", kind: "boolean" }, TEXT] }], portTypes: [], relationTypes: [] });
+  it("refuses a `quantity` promoted column and accepts a `boolean` one round-trip", () => {
+    const quantity = resolved({ sheetColumns: [{ header: "w", appliesTo: ["entity"], yamlPath: "/attributes/weight", mode: "promoted" }] });
+    const refused = importSheetRowsToDiagram([[...HEAD, "w"], sheet("meta", "engram.diagram", MARK, "", [""]), sheet("entity", "entity:a", "type: node\nattributes:\n  name: A", "", ["3"])], resolverOf(quantity));
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.diagnostics[0]).toMatchObject({ code: "sheet-meta-field-invalid", subjectRef: "w" });
+    const bools = resolved({ sheetColumns: [FLAG], projection: BOOL_PROJ });
+    const back = importSheetRowsToDiagram([[...HEAD, "flag"], sheet("meta", "engram.diagram", MARK, "", [""]), sheet("entity", "entity:a", "type: node\nattributes:\n  name: A", "", ["true"]),
+      sheet("entity", "entity:b", "type: node\nattributes:\n  name: B", "", ["false"])], resolverOf(bools));
+    expect(back.ok, JSON.stringify(back).slice(0, 600)).toBe(true);
+    if (!back.ok) return;
+    expect(back.bundle.document.entities["entity:a"]!.attributes["flag"]).toEqual({ kind: "boolean", value: true });
+    expect(back.bundle.document.entities["entity:b"]!.attributes["flag"]).toEqual({ kind: "boolean", value: false });
+    const again = exportDiagramToSheetRows(back.bundle, resolverOf(bools));
+    expect(again.ok, JSON.stringify(again).slice(0, 400)).toBe(true);
+  });
+  it("keeps a `typedef` entity promoted column eligible", () => {
+    const DEF = "profile: mini@1\nbaseType: node\nattributes:\n  - name: name\n    kind: text\n    required: true";
+    const typedef = resolved({ sheetColumns: [{ header: "name", appliesTo: ["entity"], yamlPath: "/attributes/name", mode: "promoted" }] });
+    const res = importSheetRowsToDiagram([[...HEAD, "name"], sheet("meta", "engram.diagram", MARK, "", [""]), sheet("meta", "typedef:svc", DEF, "", [""]),
+      sheet("entity", "entity:a", "type: svc\nattributes: {}", "", ["A"])], resolverOf(typedef));
+    expect(res.ok, JSON.stringify(res).slice(0, 600)).toBe(true);
+    if (res.ok) expect(res.bundle.document.entities["entity:a"]!.attributes).toEqual({ name: { kind: "text", value: "A" } });
+  });
+  it("refuses a non-blank `derived` cell whose pointer reads nothing, and a cell on a non-applying row", () => {
+    const derived = resolved({ sheetColumns: [{ header: "kind", appliesTo: ["entity"], yamlPath: "/absent", mode: "derived" }] });
+    const missing = importSheetRowsToDiagram([[...HEAD, "kind"], sheet("meta", "engram.diagram", MARK, "", [""]), sheet("entity", "entity:a", "type: node\nattributes:\n  name: A", "", ["node"])], resolverOf(derived));
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.diagnostics[0]!.message).toContain("derived-mismatch:");
+    const narrow = resolved({ sheetColumns: [{ header: "kind", appliesTo: ["relation"], yamlPath: "/type", mode: "derived" }] });
+    const off = importSheetRowsToDiagram([[...HEAD, "kind"], sheet("meta", "engram.diagram", MARK, "", [""]), sheet("entity", "entity:a", "type: node\nattributes:\n  name: A", "", ["node"])], resolverOf(narrow));
+    expect(off.ok).toBe(false);
+    if (!off.ok) expect(off.diagnostics[0]).toMatchObject({ code: "sheet-column-value-conflict", subjectRef: "kind" });
+  });
+  it("renders a `derived` claim with §1.1 canonical scalar rules", () => {
+    const derived = resolved({ sheetColumns: [{ header: "kind", appliesTo: ["entity"], yamlPath: "/type", mode: "derived" }] });
+    const ok = importSheetRowsToDiagram([[...HEAD, "kind"], sheet("meta", "engram.diagram", MARK, "", [""]), sheet("entity", "entity:a", "type: node\nattributes:\n  name: A", "", ["node"])], resolverOf(derived));
+    expect(ok.ok, JSON.stringify(ok).slice(0, 300)).toBe(true);
+  });
+});
+
+describe("S7a §1.2/§1.3 secondary metamodels — `extraMetamodels` and `profileRefs` (B-6)", () => {
+  const ENTITY = sheet("entity", "entity:a", "type: node\nattributes:\n  name: A");
+  const secondary = resolved({ metamodel: "big", ref: "2.0.0", profileId: "big@2", pin: null, projection: projectionOf({ profile: "big@2" }) });
+  const markExtra = `contentDigest: ${HEX_A}\nextraMetamodels:\n  - metamodel: big\n    ref: 2.0.0`;
+  /** MARK with the secondary profile declared, so §1.2's `profileRefs` grammar still applies. */
+  const MARKED_SEC = (): string => MARK.replace("profileRefs: [mini@1]", "profileRefs: [mini@1, big@2]") + "\n" + markExtra;
+  it("resolves a declared secondary pin and consumes it", () => {
+    const res = importSheetRowsToDiagram([HEAD, MARK_ROW(MARKED_SEC()), ENTITY], resolverOf(resolved(), secondary));
+    expect(res.ok, JSON.stringify(res).slice(0, 600)).toBe(true);
+  });
+  it("refuses an unresolved secondary pin and an ambiguous secondary profile", () => {
+    const unresolved = importSheetRowsToDiagram([HEAD, MARK_ROW(MARKED_SEC()), ENTITY], resolverOf(resolved()));
+    expect(unresolved.ok).toBe(false);
+    if (!unresolved.ok) expect(unresolved.diagnostics[0]).toMatchObject({ code: "sheet-metamodel-unresolved", path: "/extraMetamodels" });
+    const loose = MARK.replace("profileRefs: [mini@1]", "profileRefs: [mini@1, big@2]") + `\ncontentDigest: ${HEX_A}`;
+    const twin = resolved({ metamodel: "big", ref: "2.0.1", profileId: "big@2", pin: null });
+    const ambiguous = importSheetRowsToDiagram([HEAD, MARK_ROW(loose), ENTITY], resolverOf(resolved(), secondary, twin));
+    expect(ambiguous.ok).toBe(false);
+    if (!ambiguous.ok) expect(ambiguous.diagnostics[0]).toMatchObject({ code: "sheet-metamodel-unresolved", subjectRef: "big@2", path: "/profileRefs" });
+  });
+});
+
+describe("S7a §3.2/§3.3 RFC 6901 threading and numeric spelling (B-7, B-8)", () => {
+  it("names /ports/<id>/attributes for a port codec refusal and escapes `/` in keys", () => {
+    const port = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("entity", "entity:a", "type: node\nattributes:\n  name: A"),
+      sheet("meta", "port:p1", "type: p\nowner: entity:a\nname: in\ndirection: in\nattributes:\n  ghost: 1")], resolverOf(resolved()));
+    expect(port.ok).toBe(false);
+    if (!port.ok) expect(port.diagnostics[0]).toMatchObject({ code: "sheet-attribute-codec-error", path: "/ports/p1/attributes/ghost" });
+    const slashed = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("entity", "acme/gw", "type: node\nattributes:\n  ghost: 1")], resolverOf(resolved()));
+    expect(slashed.ok).toBe(false);
+    if (!slashed.ok) expect(slashed.diagnostics[0]!.path).toBe("/entitys/acme~1gw/attributes/ghost");
+  });
+  it("accepts a colon-free entity endpoint and rejects a dangling one at its escaped pointer", () => {
+    const good = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("entity", "gw", "type: node\nattributes:\n  name: A"),
+      sheet("relation", "relation:r1", "type: link\nsource: gw\ntarget: gw")], resolverOf(resolved()));
+    expect(good.ok, JSON.stringify(good).slice(0, 400)).toBe(true);
+    const bad = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("relation", "relation:r1", "type: link\nsource: gw\ntarget: gone")], resolverOf(resolved()));
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.diagnostics[0]).toMatchObject({ code: "sheet-attribute-codec-error", path: "/relations/relation:r1/source" });
+  });
+  it("does not refuse ordinary text attributes containing numeric-looking tokens", () => {
+    const res = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("entity", "entity:a", "type: node\nattributes:\n  name: 1e5 0x10 -0")], resolverOf(resolved()));
+    expect(res.ok, JSON.stringify(res).slice(0, 400)).toBe(true);
+    if (res.ok) expect(res.bundle.document.entities["entity:a"]!.attributes["name"]).toEqual({ kind: "text", value: "1e5 0x10 -0" });
+  });
+});
+
+describe("S7a §1.1/§1.4/§1.5 stage 1 normalization and limits (M-1, m-1)", () => {
+  it("normalizes headers with NFD strip and `[\\s-]+` -> `_`, and drops trailing blank headers", () => {
+    const accented = importSheetRowsToDiagram([["  TYPE ", "Key", "V\u00c4lue"], MARK_ROW()], resolverOf(resolved()));
+    expect(accented.ok, JSON.stringify(accented).slice(0, 300)).toBe(true);
+    const blankTail = importSheetRowsToDiagram([["type", "key", "value", ""], MARK_ROW()], resolverOf(resolved()));
+    expect(blankTail.ok, JSON.stringify(blankTail).slice(0, 300)).toBe(true);
+    const dup = importSheetRowsToDiagram([["type", "key", "value", "Key"], MARK_ROW()], resolverOf(resolved()));
+    expect(dup.ok).toBe(false);
+    if (!dup.ok) expect(dup.diagnostics[0]).toMatchObject({ code: "sheet-header-invalid" });
+  });
+  it("refuses a non-string host cell, normalizes CRLF and refuses a lone surrogate", () => {
+    const typed = importSheetRowsToDiagram([HEAD, [1, "entity:a", "type: node"]], resolverOf(resolved()));
+    expect(typed.ok).toBe(false);
+    if (!typed.ok) expect(typed.diagnostics[0]).toMatchObject({ code: "sheet-cell-type-invalid" });
+    const crlf = importSheetRowsToDiagram([HEAD, [MARK_ROW()[0]!, MARK_ROW()[1]!, MARK.replace(/\n/g, "\r\n"), ""], sheet("entity", "entity:a", "type: node\r\nattributes:\r\n  name: A")], resolverOf(resolved()));
+    expect(crlf.ok, JSON.stringify(crlf).slice(0, 300)).toBe(true);
+    const lone = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("entity", "entity:a", "type: node\nattributes:\n  name: \ud800")], resolverOf(resolved()));
+    expect(lone.ok).toBe(false);
+    if (!lone.ok) expect(lone.diagnostics[0]).toMatchObject({ code: "sheet-unicode-invalid" });
+  });
+  it("enforces the §1.5 per-cell ceilings, wide open in `sheets-only` mode", () => {
+    const huge = "type: node\nattributes:\n  name: " + "x".repeat(32_768);
+    const portable = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("entity", "entity:a", huge)], resolverOf(resolved()));
+    expect(portable.ok).toBe(false);
+    if (!portable.ok) expect(portable.diagnostics[0]).toMatchObject({ code: "sheet-cell-limit-exceeded" });
+    const sheetsOnly = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("entity", "entity:a", huge)], resolverOf(resolved()), { mode: "sheets-only" });
+    expect(sheetsOnly.ok, JSON.stringify(sheetsOnly).slice(0, 300)).toBe(true);
+  });
+  it("reports marker-row and policy diagnostics at the real row (§1.2 blank rows, m-1)", () => {
+    const rows = [HEAD, ["", "", ""], MARK_ROW(MARK), sheet("entity", "entity:a", "type: node\nattributes:\n  name: A")];
+    const drift = resolved({ contentDigest: HEX_B, nativeStatus: "native", pin: pinOf("mini", "1.0.0", "mini@1", HEX_A) });
+    const res = importSheetRowsToDiagram(rows, resolverOf(drift), { metamodelPolicy: "allow" });
+    expect(res.ok, JSON.stringify(res).slice(0, 400)).toBe(true);
+    if (res.ok) expect(res.metamodelStatus).toBe("modified");
+    const invalid = importSheetRowsToDiagram([HEAD, ["", "", ""], MARK_ROW()], resolverOf());
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) expect(invalid.diagnostics[0]).toMatchObject({ code: "sheet-metamodel-unresolved", row: 3 });
+  });
+});
+
+describe("S7a §1.2 marker field grammar (M-3)", () => {
+  it("refuses negative or fractional schemaVersion, a bad ruleSheetPin and a bad profileRefs entry", () => {
+    const neg = importSheetRowsToDiagram([HEAD, MARK_ROW(MARK.replace("major: 1", "major: -1"))], resolverOf(resolved()));
+    expect(neg.ok).toBe(false);
+    if (!neg.ok) expect(neg.diagnostics[0]).toMatchObject({ code: "sheet-meta-field-invalid", path: "/schemaVersion" });
+    const frac = importSheetRowsToDiagram([HEAD, MARK_ROW(MARK.replace("minor: 1", "minor: 1.5"))], resolverOf(resolved()));
+    expect(frac.ok).toBe(false);
+    if (!frac.ok) expect(frac.diagnostics[0]).toMatchObject({ code: "sheet-meta-field-invalid", path: "/schemaVersion" });
+    const pin = importSheetRowsToDiagram([HEAD, MARK_ROW(`${MARK}\nruleSheetPin:\n  id: rules\n  version: "1"\n  contentDigest: nope`)], resolverOf(resolved()));
+    expect(pin.ok).toBe(false);
+    if (!pin.ok) expect(pin.diagnostics[0]).toMatchObject({ code: "sheet-meta-field-invalid", path: "/ruleSheetPin" });
+    const refs = importSheetRowsToDiagram([HEAD, MARK_ROW(MARK.replace("profileRefs: [mini@1]", "profileRefs: [mini-1]"))], resolverOf(resolved()));
+    expect(refs.ok).toBe(false);
+    if (!refs.ok) expect(refs.diagnostics[0]).toMatchObject({ code: "sheet-meta-field-invalid", path: "/profileRefs" });
+  });
 });
 
 describe("S7a §1.4 adapter — `stringifyHostRows`", () => {
@@ -394,5 +644,19 @@ describe("S7a §1.4 adapter — `stringifyHostRows`", () => {
     const trimmed = stringifyHostRows([["entity", "entity:a", "val: x ", " 1 "]], { columns: HEAD });
     expect(trimmed.ok).toBe(true);
     if (trimmed.ok) expect(trimmed.rows[1]).toEqual(["entity", "entity:a", "val: x ", "1"]);
+  });
+  it("keeps a 4-column sheet without `part` and validates string `part` values (B-9, M-4(1))", () => {
+    // B-9(1): `{ type, key, value, name }` declares `name`, not `part`, so nothing is sliced away.
+    const four = stringifyHostRows([["entity", "entity:a", "type: node", "A"]], { columns: ["type", "key", "value", "name"], extraColumns: ["name"] });
+    expect(four.ok, JSON.stringify(four)).toBe(true);
+    if (four.ok) expect(four.rows).toEqual([["type", "key", "value", "name"], ["entity", "entity:a", "type: node", "A"]]);
+    // B-9(2): a string `part` cell is trimmed and must match `^[1-9][0-9]*$` (safe int).
+    const badPart = stringifyHostRows([["entity", "entity:a", "type: node", "abc"]], { columns: HEAD });
+    expect(badPart.ok).toBe(false);
+    if (!badPart.ok) expect(codes(badPart.diagnostics)).toEqual(["sheet-part-sequence-invalid"]);
+    // M-4(1): `-0` renders `"0"` in a declared extra column (§1.4).
+    const zero = stringifyHostRows([["entity", "entity:a", "type: node", "", negZero()]], { columns: [...HEAD, "num"] });
+    expect(zero.ok, JSON.stringify(zero)).toBe(true);
+    if (zero.ok) expect(zero.rows[1]).toEqual(["entity", "entity:a", "type: node", "", "0"]);
   });
 });

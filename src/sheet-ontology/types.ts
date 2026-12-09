@@ -99,6 +99,9 @@ export interface MetamodelResolver {
   listPins(): readonly NativeProfilePin[];
 }
 
+/** §1.2: the metamodels a tab resolves to — the primary plus every pinned or uniquely named secondary. */
+export type ProfileMap = ReadonlyMap<string, ResolvedMetamodel>;
+
 export type ProfileValidatorPort = (b: {
   readonly document: NativeSemanticDocument;
   readonly view?: NativeViewDocument;
