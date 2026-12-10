@@ -1,13 +1,14 @@
-> Status: FROZEN v4.1 — validated by engram (gr-conductor) and sentropic (s-conductor, Opus confirmation f0adfec3…)
+> Status: FROZEN v4.2 — v4.1 validated by engram (gr-conductor) and sentropic (s-conductor, Opus confirmation f0adfec3…); v4.2 folds the owner-ratified L3a amendments of 2026-12-09 into §7.5, §12.2, §8.3, §15 and §16.1
 
-# Generic Cluster-Mesh Module Storage Port — Common Version 4.1
+# Generic Cluster-Mesh Module Storage Port — Common Version 4.2
 
 **Date:** 2026-10-12  
 **Specification:** L3a  
 **Requested authoring seat:** Astra max; effective routing and effort are `unverified`.  
 **Status:** Frozen common specification incorporating confirmation deltas G1–G5. Implementation, installed-package compatibility and runtime qualification remain `unverified`.  
 **Supersedes:** `L3a-spec-v4-common.md` in full.  
-**Delivery:** stdout only. No repository, plan, tracking record, configuration or database was changed.
+**Changelog:** v4.2 (2026-12-09) — the owner decisions of 2026-12-09 (Q1 = Option A, Q2 = Option A) ratify `AMEND-L3A-1` to `AMEND-L3A-5`, which are folded in at their anchors: §7.5 (two sentences delegating live-generation rebase to §12.2), §12.2 (bounded generation rebase, preserved surface, descriptor classification and the indexed `generations-v1` port), §8.3 (`leased-snapshots-v1` preserved as published in 0.30.1, plus `leased-snapshots-v2`), §15 (tables 15-A and 15-B) and §16.1 (extended shared corpus). Only the Option-A variants are carried; no other section is changed.  
+**Delivery:** amended in place on this branch, in §7.5, §12.2, §8.3, §15 and §16.1 only, plus the commissioning table of `plan/09-BRANCH_LIVE_GIT_INDEXING.md`. No code file, tracking record, configuration or database was changed.
 
 Cluster-mesh owns the generic storage kernel, SQLite implementation and reusable Postgres implementation. Comments and engram-live are separate registered consumers. Applications inject and operate Postgres connections. Engram remains a neutral producer.
 
@@ -703,7 +704,7 @@ Every canonical mutation of that module/scope participates in the same root/vers
 
 For comments/Postgres, the root/version discipline is active from C1a, including ordinary commands and C2 lifecycle changes. C1a and C2 depend on K4/P2u. Later C4 activation therefore does not introduce a visibility root into a previously rootless comments scope.
 
-A changed base produces a conflict without publication. A new bounded validation/rebase pass may merge unrelated changes; a changed guarded head remains a CAS conflict. The caller cannot substitute a fresher base into an existing seal.
+A changed base produces a conflict without publication. A new bounded validation/rebase pass may merge unrelated changes; a changed guarded head remains a CAS conflict. The caller cannot substitute a fresher base into an existing seal. **For live generations exclusively, the bounded generation-rebase protocol is defined in §12.2. It does not modify staged-unit publication semantics.**
 
 Journal segments may receive a committed sequence interval at publication. Their immutable entries use that interval and stored ordinals; publication cannot loop over the entire segment merely to assign cursors.
 
@@ -782,6 +783,83 @@ It supplies explicit acquisition, release, expiry and resync behavior. Tokens bi
 Where a module permits reopening a retained immutable root, expiration of an internal lease does not by itself invalidate the module’s no-expiry continuation.
 
 Long-lived database transactions across arbitrary client pagination are not the default strategy.
+
+> **Leased snapshots: `leased-snapshots-v1` preserved as published, `leased-snapshots-v2` added.**
+>
+> **(a) `leased-snapshots-v1` — compatibility baseline: `@sentropic/cluster-mesh` 0.30.1 (CTD-1b).** The catalogue entry, the K5-domain claim (`fa8c5d8b…`, Rule 7.1), the memory-domain pin (`sha256:66bbb70f…`), and the runtime behaviour of `generations.ts:238-302` at `origin/main` (0.30.1) are preserved, the typed reasons of `:260` and `:265` included. Nothing in (b)–(f) applies to v1.
+
+```typescript
+// generations.ts:29, unchanged
+export interface GenerationPin { readonly pin: string; readonly generations: Readonly<Record<string, string | null>>; readonly expiresAt: string }
+// GenerationRuntime (:241, :256, :270) and LeasedSnapshotsV1Port: identical signatures
+pin(views: readonly string[], ttlMs: number): Promise<GenerationPin>;
+readPinned(pin: GenerationPin, view: string, key: string): Promise<string | null>;
+release(pin: GenerationPin): Promise<void>;
+```
+
+> v1 observable behaviour, normative, identical on every runtime kind:
+> 1. Unadvertised profile → `UnsupportedProfileError('leased-snapshots-v1')`, **thrown synchronously** (`#leased`, `:242, :257, :271, :290-292`). `leasedSnapshotsV1()` itself throws synchronously in the same case (Rule 9.2).
+> 2. `pin`: a non-array or empty `views`, or a `ttlMs` that is not a positive safe integer → rejected `invalid-command` `'a pin requires views and a positive lifetime'` (`:243-245`). There is **no** upper TTL ceiling on v1. Under `read`, the pin captures each view's current generation or `null`. `expiresAt = new Date(Date.parse(kernelClock()) + ttlMs).toISOString()` uses the **kernel clock** on every backend (`:250`; v1 MEANING "kernel-clock expiry", `:45`). The result is `Object.freeze({ pin, generations: Object.freeze({...}), expiresAt })` (`:246-253`).
+> 3. `readPinned` (`read`), in this order: authorization (`#run` → `require('read')`, `:92-93`) → `StorageDeniedError` with `reason === undefined`; unknown `pin.pin` → `StorageNotFoundError('unknown pin')` (`:299-300`); released or expired (`#live`, `:294-296`; released wins) → `StorageDeniedError('pin released', 'released')` or `StorageDeniedError('pin expired', 'expired')` (`:260`); unpinned view → `invalid-command` `'view is not pinned'` (`:261`); pinned `null` → `null` (`:263`); generation content missing **for any cause** (reclamation, mandatory disposal, view purge, storage loss or corruption) → `StorageDeniedError('pinned generation is not retained', 'not-retained')` (`:264-265`); absent key → `null` (`:266`). Errors codes, messages and this precedence are unchanged. v1 does **not** distinguish disposal from corruption.
+> 4. `release` (`read`): unknown pin → `not-found`; otherwise `released = true`, idempotent for known pins, expired pins included (`:270-275`).
+> 5. A v1 call given a pin id persisted with v2 provenance → `not-found` (v1 resolves only v1 rows).
+>
+> **(a.1) Supported v1 acquisition paths (R6-N06).** (i) *Legacy composition* (`MemoryBackend(createScope, generationStore)`, `backend.ts:120-123`): `ScopedRuntime.generations()` and `leasedSnapshotsV1()` both work exactly as in 0.30.1, because the legacy runtime and store are untouched. (ii) *Indexed composition* (`MemoryBackend(createScope, undefined, generationBackend)`): `leasedSnapshotsV1()` serves v1 over `LeasedSnapshotBackendPort` v1 methods. `generations()` refuses with `unsupported-profile` (Rule 9.2), because the legacy generation semantics are not offered there. No existing composition loses an acquisition path: on `origin/main`, every composition that reaches `generations()` uses a legacy store (`kernel.spec.ts:1363-1376`), and no runtime caller exists outside tests (SF-8).
+>
+> **(a.2) Memory consumer.** `engram-memory` declares `leased-snapshots-v1` as optional (`manifest.ts:30`; `module-storage-neutral.ts:46-47`) and makes no runtime lease call today (SF-8). Its supported path is `leasedSnapshotsV1()` on either composition, and `generations()` stays available on a legacy composition. Its manifest, equivalence file, pinned digests and vector suite are not changed (CTD-1b).
+>
+> **(a.3) Legacy pin rows (R6-N06).** The legacy store keeps its whole-state `PinRow { generations, expiresAt, released }` (`generations.ts:40`), with no `profile` field. Every indexed backend reads a pin row **without** `profile` as `profile: 'leased-snapshots-v1'`, and never as v2. v2 rows always carry `profile: 'leased-snapshots-v2'`. S2g/P2g pin tables declare `profile TEXT NOT NULL DEFAULT 'leased-snapshots-v1'`. Rows imported from a legacy state therefore become v1 rows, with no token, `issuedAt = null`, and the importing context's `moduleId`, `scope` and `storeIncarnation`. A v1 row presented to a v2 method → `denied`, `reason === undefined` ((d)).
+>
+> **(b) `leased-snapshots-v2` — public surface and routing.** `ScopedRuntime.leasedSnapshotsV2(expected)` (Rule 9.2). It does not require the caller to acquire `generations-v1`. The shape of the ratified option (Q2 = A, owner decision of 2026-12-09) follows; K5b-1 ships exactly it:
+
+```typescript
+// contracts.ts (K5b-1)
+export type LeasedSnapshotsV2Profile = 'leased-snapshots-v2';
+
+// ---- Q2 option A (ratified 2026-12-09): backend reopening capability present ----
+export interface AuthenticatedBoundaryToken {
+  /** Opaque kernel-authenticated capability (keyed MAC or server-retained record) binding moduleId, scope,
+   * storeIncarnation, the normalized view set, the L6a authorityBinding and the published generation vector
+   * (including authenticated historical null entries captured at pointerVersion === 0). */
+  readonly token: string;
+}
+export interface GenerationPinV2 {
+  readonly profile: 'leased-snapshots-v2';
+  readonly pin: string;
+  readonly storeIncarnation: string;
+  readonly generations: Readonly<Record<string, string | null>>;
+  readonly expiresAt: string;
+  readonly boundaryToken: AuthenticatedBoundaryToken;
+}
+export interface PinAcquisitionOptionsV2 { readonly reopenBoundary?: AuthenticatedBoundaryToken }
+export interface LeasedSnapshotsV2Port {
+  pin(views: readonly string[], ttlMs: number, options?: PinAcquisitionOptionsV2): Promise<GenerationPinV2>;
+  readPinned(pin: GenerationPinV2, view: string, key: string): Promise<string | null>;
+  release(pin: GenerationPinV2): Promise<void>;
+}
+
+// backend.ts (K5b-1): profile-bound methods, no union
+export interface LeasedSnapshotBackendPort {
+  acquirePinV1(ctx: QualifiedAuthorityReadContext, views: readonly string[], ttlMs: number): Promise<GenerationPin>;
+  readPinnedV1(ctx: QualifiedAuthorityReadContext, pin: GenerationPin, view: string, key: string): Promise<string | null>;
+  releasePinV1(ctx: QualifiedAuthorityReadContext, pin: GenerationPin): Promise<void>;
+  acquirePinV2(ctx: QualifiedAuthorityReadContext, views: readonly string[], ttlMs: number, options: PinAcquisitionOptionsV2): Promise<GenerationPinV2>;
+  readPinnedV2(ctx: QualifiedAuthorityReadContext, pin: GenerationPinV2, view: string, key: string): Promise<string | null>;
+  releasePinV2(ctx: QualifiedAuthorityReadContext, pin: GenerationPinV2): Promise<void>;
+}
+```
+
+> **(c) Persisted provenance.** Each indexed pin row stores `profile`, which is set at acquisition and immutable (and defaulted to v1 when absent, (a.3)). v1 methods resolve only v1 rows; v2 methods resolve only v2 rows. The live-pin retention set of `dispose(view)` covers both. A backend advertises v2 only when `leases` is present, `leasePolicyV2` is valid ((f.1)) and the v2 claim is declared.
+>
+> **(d) v2 authorization precedence (no lifecycle disclosure before authorization).** These are all checked **before** any lifecycle or retention evaluation: current `ScopeGrant` `read`, L6a declaration/resource authority (`§§4.2, 4.5–4.6`), barriers (`§10.2`), and pin/token authenticity (`moduleId`, `scope`, `storeIncarnation`, provenance `v2`). A forged, malformed, unknown, cross-module, cross-scope, wrong-incarnation, v1-provenance, post-horizon, barrier-covered or unauthorized pin or token → `StorageDeniedError` with `reason === undefined`. `release` on such a pin discloses nothing either. `release` on an authorized in-scope pin is idempotent, expired pins included.
+>
+> **(e) v2 `readPinned` evaluation order** (authorized, in-scope, v2-provenance pin): (1) released → `reason: 'released'`; (2) `backendClock >= expiresAt` → `reason: 'expired'`; (3) unpinned view → `invalid-command` `'view is not pinned'`; (4) pinned `null` → `null`; (5) E1 `retention ∈ {'reclaimed', 'disposed'}` with no active barrier → `reason: 'not-retained'`; `retention === 'retained'` (or no evidence) with missing or corrupt payload → an **operational integrity error** (`§§14.3, 15`), never `denied` and never `null`; otherwise the value, or `null` for an absent key. The backend clock is the PostgreSQL database clock on Postgres (`§13.4 :1298`) and the qualified kernel clock on SQLite. There is no in-place renewal. The retention-evidence distinction in step 5 is the new v2 semantics. The reason values themselves are the 0.30.1 vocabulary.
+>
+> **(f) v2 atomic acquisition, durable metadata and reopening.**
+> - **(f.1) Lifetime and metadata horizon (R6-N11; v2 only).** `GenerationBackendPort.leasePolicyV2 = { maxPinTtlMs, pinMetadataRetentionMs }` is static and validated at `createKernel`: `maxPinTtlMs` must be a positive safe integer `≤ 604_800_000` (7 days), and `pinMetadataRetentionMs` a safe integer with `maxPinTtlMs ≤ pinMetadataRetentionMs ≤ 2_592_000_000` (30 days). Otherwise `invalid-command` `'invalid leased-snapshots-v2 lease policy'`, and the v2 claim is not advertised. Reference default: `{ 3_600_000, 86_400_000 }`. A v2 `pin`/reopen with `ttlMs > maxPinTtlMs` → `invalid-command` `'pin lifetime exceeds the profile ceiling'`, after the v1-identical argument check of (a) item 2. Metadata horizon: `horizon = expiresAt + pinMetadataRetentionMs`, whether or not and whenever the pin is released (a late release never extends it). Unreleased pins therefore keep metadata for at most `maxPinTtlMs + pinMetadataRetentionMs` ≤ 37 days after issue. After the horizon, metadata is reclaimable, and a presented pin or token → `denied`, `reason === undefined`. Scope or incarnation disposal also removes it. None of this applies to v1, whose rows keep the 0.30.1 lifecycle.
+> - Fresh `pin(views, ttlMs)`, and `pin(views, ttlMs, { reopenBoundary })` as ratified under Q2 A, run atomically in one critical section / `SERIALIZABLE` transaction, serialized against `dispose(view)`, mandatory disposal, view purge and background reclamation. Either every non-null generation of the vector is verified `'retained'` and protected until `min(release, expiry)`, or no lease is minted. Mandatory disposal and view purge still override a lease.
+> - Durable backends persist `pin`, `profile`, `moduleId`, `scope`, `storeIncarnation`, `authorityBinding`, `generations`, the token record or digest (Q2 A, ratified), `issuedAt`, `expiresAt` and `releasedAt` across restarts, until the horizon.
+> - *Reopening (Q2 A, ratified).* Reopening never accepts a raw caller-supplied generation map. `pin(views, ttlMs, { reopenBoundary })` first verifies: token authenticity; an exact match of `moduleId`, `scope`, `storeIncarnation` and the normalized `views`; current read and L6a authority covering the token's `authorityBinding`; no barriers; and that every vector entry is a generation originally published in that view (or an authenticated historical `null` at `pointerVersion === 0`). Any failure → `reason: undefined`, before retention is checked. It then checks retention atomically: all non-null entries `'retained'` → a new fixed-TTL `GenerationPinV2` on that exact vector; any `'reclaimed'`/`'disposed'` → `reason: 'not-retained'`; corruption → operational error. And when the vector is not retained, the reader restarts at a stale boundary from page 1. A traversal never combines pages from different vectors. Comments' no-expiry continuations (`§8.2`) are untouched. `rebase` never alters a v2 pin.
 
 ### 8.4 Availability and page bounds
 
@@ -1179,6 +1257,477 @@ Hot and historical scheduling must prevent repeated displacement of admitted hot
 
 Logical content roots are independent of batch arrival order. Private roots obey disposable-fingerprint policy.
 
+#### Bounded generation rebase, preserved surface, descriptor classification and indexed backend SPI (`generations-v1`)
+
+##### A. Two runtimes under one profile identifier (normative compatibility table)
+
+There are two implementations of `generations-v1`, and they are told apart by their exact claim (Rules 7 and 9):
+
+- **Legacy runtime.** `GenerationRuntime` over a legacy `GenerationStore` (`generations.ts:20-23`), reached through `ScopedRuntime.generations()` (`scope-runtime.ts:236-244`). Its claims are the K5 claims (`generations.ts:48-52`). **`src/storage/generations.ts` stays byte-identical to 0.30.1 and is in no Allowed list.** Its behaviour, including the v1 reasons at `:260` and `:265`, therefore cannot change.
+- **Indexed runtime.** A new internal class in `src/storage/generations-indexed.ts` (K5b-2) implements `GenerationsPort` over a `GenerationBackendPort`. It is reached through `ScopedRuntime.generationsExact(expected)` (Rule 9.2), and its claims are declared by the backend (Rule 7.2).
+
+The table lists every exported member of `generations.ts` (identical at `4a7ce069` and `origin/main` except `:260`/`:265`). Column "r7" says how `GenerationsPort` treats the member. *Additive* means one optional trailing parameter (`options?` or `credentials?`) or new optional fields, never a change of existing positions or types.
+
+| Member (line) | Exact type (0.30.1) | Preserved constraint (line) | r7 (`GenerationsPort` / indexed runtime) |
+|---|---|---|---|
+| `GenerationState` (:14) | `'staging' \| 'sealing' \| 'sealed' \| 'published' \| 'superseded' \| 'aborted'` | lifecycle (:5-6) | unchanged |
+| `GenerationProfile` (:15) | `'generations-v1' \| 'leased-snapshots-v1'` | exported (index.ts:14) | unchanged; the family type is `GenerationFamilyProfile` (§12.2 B) |
+| `GenerationStore` (:20-23) | `{ readonly qualified: readonly string[]; atomically<T>(scope, operation): Promise<T> }` | whole-state section (:18-19) | unchanged **legacy** SPI; served by `generations()` exactly as in 0.30.1 |
+| `GenerationBase` (:25) | `{ readonly generation: string \| null; readonly pointerVersion: number }` | — | unchanged |
+| `GenerationHandle` (:26) | `{ readonly view: string; readonly generation: string; readonly base: GenerationBase }` | frozen handle and base (`handleOf` :68-69) | unchanged; every handle the indexed runtime issues (begin, rebase, `tip.handle`) is frozen the same way |
+| `GenerationInput` (:27) | `{ readonly records?: Readonly<Values>; readonly projections?: Readonly<Values> }`, `Values = Record<string, string>` (:16) | non-string → `invalid-command` `'generation values must be strings'` (:63); key via `name()` (:56-58) | unchanged and string-only; the indexed `stage` accepts the separate `GenerationStageInput` (§12.2 B), whose value type depends on Q1 |
+| `GenerationReceipt` (:28) | `{ readonly receipt; readonly view; readonly generation; readonly pointerVersion }` | frozen copy (:168, :230) | unchanged; no publication metadata on receipts |
+| `GenerationPin` (:29) | `{ readonly pin; readonly generations: Readonly<Record<string, string \| null>>; readonly expiresAt }` | frozen pin and vector (:252); resolved by `pin.pin` (:299) | unchanged; v1 only (§8.3) |
+| `GenerationAccess` (:30-36) | `{ scope; clock; leases; require(op) }` | `leases` true when v1 is advertised (:33-34) | unchanged (legacy runtime); the indexed runtime uses the contexts of §12.2 B |
+| `generationClaims(store)` (:48-52) | `(store: GenerationStore \| undefined) => readonly ProfileClaim[]` | version `'1'`; digest = hex SHA-256 of `` `k5-generations-v1:${profile}:${MEANINGS[profile]}` `` (:43-46, :52) | unchanged; legacy SPI only |
+| `GenerationRuntime` (:82-90, :315) | class; type-only export (index.ts:14) | frozen instance (:89) and prototype (:315) | unchanged (file byte-identical) |
+| `#row` (:98-105) | — | `name()` → `invalid generation` (:56-58, :99); row missing or view mismatch → `not-found` `'unknown generation'` (:100); base mismatch → `invalid-command` (:101-102) | **same order for every ordinary operation**; evidence fallback for `rebase` only (Rule 2.2) |
+| `begin` (:107-115) | `(view) => Promise<GenerationHandle>` | `write`; base capture (:111) | additive `(view, options?, credentials?)` |
+| `stage` (:117-124) | `(handle, input) => Promise<void>` | `write`; only `staging` (:120); overlay (:121-122) | `(handle, input: GenerationStageInput, credentials?)`; Rules 3, 4, 6, 9.1 |
+| `sealStep` (:126-146) | `(handle, budget: number) => Promise<{ state; remaining }>` | budget rejected **before** authority (:129); first step freezes a sorted list (:132-135); `` `cannot seal a ${state} generation` `` (:136); at most `budget` entries per step (:138); `'sealed input changed'` (:140); `sealed` at end (:143) | additive `credentials?`; typed validation, Rule 8.1 |
+| `publish` (:148-170) | `(handle, { metadata: string }) => Promise<GenerationReceipt>` | `publish`; `'only a sealed generation publishes'` (:153); `'publication requires metadata'` (:154); `cas-conflict` `'stale generation base'` (:156-158); supersede (:159-160); `version + 1` (:164); pointer (:165); journal (:166); frozen receipt (:168) | additive `credentials?`; Rule 3.5 frontier check; no metadata bound |
+| `rebase` (:172-194) | `(handle) => Promise<GenerationHandle>` | `write`; `` `cannot rebase a ${state} generation` `` (:177); `'rebase lineage is not retained'` (:182) | **deliberate change** D1: `(handle, options?, execution?) => Promise<GenerationRebaseResult>` |
+| `abort` (:196-202) | `(handle) => Promise<void>` | `write`; `` `cannot abort a ${state} generation` `` (:199) | additive `credentials?`; releases the producer binding (Rule 2.3) |
+| `state` (:204-209) | `(view, generation) => Promise<GenerationState \| null>` | `read`; `name()`; `null` when the row is missing or the view differs (:207) | unchanged; `null` once payload is reclaimed or disposed |
+| `pointer` (:211-216) | `(view) => Promise<{ generation; version; metadata }>` | initial `{null, 0, null}` (:79) | unchanged, three fields |
+| `readRecord` / `readProjection` (:218-224, :304-310) | `(view, key) => Promise<string \| null>` | current published content | unchanged; a published tombstone reads `null` (Q1 A, ratified) |
+| `receipt` (:226-232) | `(view, generation) => Promise<GenerationReceipt \| null>` | visible after commit; frozen | unchanged; survives reclamation |
+| `journal` (:234-236) | `(view) => Promise<readonly {generation; pointerVersion; receipt}[]>` | frozen array of frozen entries | unchanged |
+| `pin` / `readPinned` / `release` (:238-275) | v1, see §8.3 (a) | v1, see §8.3 (a) | **preserved per CTD-1b**: unchanged on the legacy runtime; identical behaviour through `LeasedSnapshotsV1Port` (§8.3 (a.1)) |
+| `dispose` (:277-288) | `(view: string) => Promise<readonly string[]>` | `maintain`; superseded/aborted not retained by a live pin (:280-282); `sort()` (:284); frozen (:286) | **signature unchanged**; the live-pin set covers v1 and v2 pins; maintenance fence from the composition root (Rule 9.3); E1 survives (Rule 8.4) |
+| `#live` (:294-296) | — | `!released && clock < expiresAt` (kernel clock) | unchanged for v1 on both runtimes; v2 uses the backend clock |
+
+**Deliberate changes register (indexed runtime only; the legacy runtime has none).** Each change is part of the revised `generations-v1` meaning (Rule 7.2):
+
+- (D1) The `rebase` result type (Rule 2).
+- (D2) `rebase` when `current` equals `handle.base` throws `invalid-command` `'generation base is current'`. At `generations.ts:180` the loop does not run and a new generation is minted.
+- (D3) Typed closure retention (Rule 4) instead of the per-key filter (:187).
+- (D4) Immutable-canonical byte conflicts → `idempotency-conflict` (Rule 3.7; SF-3).
+- (D5) Entry-bound frontier checks may fail `sealStep`/`publish` (Rule 3).
+- (D6) Descriptor-authorized `null` tombstones (Q1 A, ratified; Rule 6).
+- (D7) Descriptor classification: when a `GenerationDescriptorConfig` is registered (Rule 9.1), an unclassified key → `invalid-command`. With none registered, staging follows the 0.30.1 rules, and `memberships`, `relationships` or `observationFrontier` input → `invalid-command` `'generation descriptor required'`.
+- (D8) Credentials, writer fence, qualified commit authority and the composition maintenance fence (Rules 1 and 9.3).
+- (D9) Producer binding lifecycle (Rule 2.3).
+
+##### B. Types (`contracts.ts`, `descriptor.ts`, `profiles.ts`, K5b-1 — new declarations only)
+
+The declarations in `generations.ts` (table A) are not redeclared. `DecimalCounter` (`contracts.ts:112`), `StorageScope` (`:35`), `WriterFence` (`:210`) and `RelationshipChange` (`atomic.ts:67-72`) are existing types. The `moduleId` fields are typed `string`, matching `KernelOptions.moduleId` (`kernel.ts:49`).
+
+```typescript
+// packages/cluster-mesh/src/storage/contracts.ts (K5b-1, additive)
+import type { RelationshipChange } from './atomic.js';
+import type { GenerationBase, GenerationHandle, GenerationPin, GenerationReceipt, GenerationState } from './generations.js';
+
+export const MAX_REBASE_LINEAGE_STEPS = 64 as const;
+
+/** Non-overridable backend maxima for one rebase attempt (M8). */
+export interface RebaseBackendMaxima {
+  readonly maxInputBytes: number; readonly maxKeyBytes: number; readonly maxDependencyEdges: number;
+  readonly maxExaminedRows: number; readonly maxExaminedBytes: number; readonly maxComparisonBytes: number;
+  readonly maxOutputBytes: number; readonly maxTransactionDurationMs: number;
+}
+export const DEFAULT_REBASE_BACKEND_MAXIMA: Readonly<RebaseBackendMaxima> = Object.freeze({
+  maxInputBytes: 262_144, maxKeyBytes: 4_096, maxDependencyEdges: 32_768, maxExaminedRows: 65_536,
+  maxExaminedBytes: 8_388_608, maxComparisonBytes: 16_777_216, maxOutputBytes: 1_048_576,
+  maxTransactionDurationMs: 1_500,
+});
+/** Caller per-attempt budget: may only lower bounds; never part of the semantic digest. */
+export type RebaseWorkBudget = Readonly<Partial<RebaseBackendMaxima>>;
+
+/** Renewable caller execution authority for begin/stage/sealStep/publish/rebase/abort; never hashed. */
+export interface GenerationWriteCredentials { readonly fence?: WriterFence }
+export interface GenerationRebaseExecution extends GenerationWriteCredentials { readonly workBudget?: RebaseWorkBudget }
+
+// --- Q1-bound value type: Q1 option A, ratified on 2026-12-09. ---
+/** null only on descriptor-authorized keys (Rule 6). */
+export type GenerationValues = Readonly<Record<string, string | null>>;
+
+export interface GenerationObservationFrontier {
+  /** Canonical unsigned base-10 counter per declared observation domain, compared via BigInt. */
+  readonly domains: Readonly<Record<string, DecimalCounter>>;
+}
+
+/** Input of the indexed stage(); legacy GenerationInput (generations.ts:27) is unchanged and separate. */
+export interface GenerationStageInput {
+  readonly records?: GenerationValues;
+  readonly projections?: GenerationValues;
+  /** View-membership additions (true) or removals (false); removals only where Rule 3.3 allows them. */
+  readonly memberships?: Readonly<Record<string, boolean>>;
+  /** Registered relationship changes, staged atomically with records and memberships (§6.2). */
+  readonly relationships?: readonly RelationshipChange[];
+  /** Homogeneous capture frontier of THIS stage() call; bound per entry; never upgrades earlier stamps. */
+  readonly observationFrontier?: GenerationObservationFrontier;
+}
+
+export interface GenerationBeginOptions {
+  /** Durable producer correlation id (SPEC_L3A §12.3 :1188), bound once at begin (Rule 2.3). */
+  readonly producerGenerationId?: string;
+}
+
+export type GenerationDependencyTarget =
+  | { readonly kind: 'record'; readonly key: string }
+  | { readonly kind: 'membership'; readonly key: string }
+  | { readonly kind: 'projection'; readonly key: string };
+
+/** Pure semantic rebase options, hashed into semanticOptionsDigest (no credentials, no budgets). */
+export interface GenerationRebaseOptions {
+  readonly guardedRecords?: readonly string[];
+  readonly coupledGroups?: readonly (readonly GenerationDependencyTarget[])[];
+  /** Safe integer 1..MAX_REBASE_LINEAGE_STEPS; default 64. */
+  readonly maxLineageSteps?: number;
+  /** Optional assertion of the producer bound at begin; never creates a binding. */
+  readonly producerGenerationId?: string;
+}
+
+export type GenerationRetention = 'retained' | 'reclaimed' | 'disposed';
+/** How a generation left the live lineage. 'purged' = removed by view purge or private disposal (Rule 8.4). */
+export type GenerationRetirement =
+  | null
+  | { readonly kind: 'rebased'; readonly successor: string }
+  | { readonly kind: 'aborted' }
+  | { readonly kind: 'purged' };
+
+/** The unique generation of a lineage that is not retired by 'rebased' (Rule 2.2 E1L). Frozen. */
+export interface GenerationLineageTip {
+  readonly generation: string;
+  readonly state: GenerationState;
+  readonly retention: GenerationRetention;
+  readonly retirement: null | { readonly kind: 'aborted' } | { readonly kind: 'purged' };
+  /** Non-null iff retention === 'retained'; complete and frozen; usable with write authority only. */
+  readonly handle: GenerationHandle | null;
+  /** Committed rebase steps of the lineage (E1L.steps). */
+  readonly steps: number;
+  /** Producer binding state of the lineage (Rule 2.3). */
+  readonly binding: 'unbound' | 'active' | 'consumed' | 'released';
+}
+
+/** First execution, or a matching retry whose successor IS the lineage tip, is retained and still has its report. Frozen. */
+export interface RebasedGenerationHandle extends GenerationHandle {
+  readonly outcome: 'rebased';
+  readonly state: GenerationState;           // current successor state, never reset (Rule 2.4)
+  readonly retirement: null | { readonly kind: 'aborted' };
+  readonly rebasedFrom: string;
+  readonly advancedSteps: number;
+  readonly droppedRecords: readonly string[];
+  readonly droppedMemberships: readonly string[];
+  readonly droppedProjections: readonly string[];
+}
+
+export type RetiredRebaseReason =
+  | 'report-pruned' | 'successor-rebased' | 'successor-reclaimed' | 'successor-disposed' | 'private-disposed';
+
+/** Matching retry whose immediate successor is no longer the usable continuation. Frozen. */
+export interface RetiredGenerationRebaseResult {
+  readonly outcome: 'retired-unavailable';
+  readonly rebasedFrom: string;
+  /** Echo of handle.view as supplied by the caller; storage discloses no view name (Rule 2.6). */
+  readonly view: string;
+  readonly successor: string;
+  readonly successorState: GenerationState;
+  readonly successorRetention: GenerationRetention;
+  readonly successorRetirement: GenerationRetirement;
+  readonly retiredReason: RetiredRebaseReason;
+  /** Where the work of the lineage now stands; the caller procedure (Rule 2.5) keys on it. */
+  readonly tip: GenerationLineageTip;
+}
+
+export type GenerationRebaseResult = RebasedGenerationHandle | RetiredGenerationRebaseResult;
+
+/** Indexed generations-v1 port: the GenerationRuntime method set of table A minus pin/readPinned/release. */
+export interface GenerationsPort {
+  begin(view: string, options?: GenerationBeginOptions, credentials?: GenerationWriteCredentials): Promise<GenerationHandle>;
+  stage(handle: GenerationHandle, input: GenerationStageInput, credentials?: GenerationWriteCredentials): Promise<void>;
+  sealStep(handle: GenerationHandle, budget: number, credentials?: GenerationWriteCredentials): Promise<{ readonly state: GenerationState; readonly remaining: number }>;
+  publish(handle: GenerationHandle, input: { readonly metadata: string }, credentials?: GenerationWriteCredentials): Promise<GenerationReceipt>;
+  rebase(handle: GenerationHandle, options?: GenerationRebaseOptions, execution?: GenerationRebaseExecution): Promise<GenerationRebaseResult>;
+  abort(handle: GenerationHandle, credentials?: GenerationWriteCredentials): Promise<void>;
+  state(view: string, generation: string): Promise<GenerationState | null>;
+  pointer(view: string): Promise<{ readonly generation: string | null; readonly version: number; readonly metadata: string | null }>;
+  readRecord(view: string, key: string): Promise<string | null>;
+  readProjection(view: string, key: string): Promise<string | null>;
+  receipt(view: string, generation: string): Promise<GenerationReceipt | null>;
+  journal(view: string): Promise<readonly { readonly generation: string; readonly pointerVersion: number; readonly receipt: string }[]>;
+  dispose(view: string): Promise<readonly string[]>;   // exact table A signature; Rule 9.3 supplies the fence
+}
+
+/** v1 leased snapshots on either runtime kind: exactly the GenerationRuntime signatures (generations.ts:241, :256, :270). */
+export interface LeasedSnapshotsV1Port {
+  pin(views: readonly string[], ttlMs: number): Promise<GenerationPin>;
+  readPinned(pin: GenerationPin, view: string, key: string): Promise<string | null>;
+  release(pin: GenerationPin): Promise<void>;
+}
+
+/** §4.3 commit hook; assertCommitAuthority runs INSIDE the linearizing critical section, before commit. */
+export interface QualifiedAuthorityCommitContext {
+  readonly moduleId: string;
+  readonly scope: StorageScope;
+  readonly storeIncarnation: string;
+  readonly requiredOperation: 'write' | 'publish' | 'maintain';
+  /** Caller fence (write/publish) or composition maintenance fence (maintain, Rule 9.3). */
+  readonly fence: WriterFence | null;
+  /** Digest of the registered GenerationDescriptorConfig, or null (Rule 9.1). */
+  readonly descriptorDigest: string | null;
+  /** Kernel clock (KernelOptions.now); v1 expiry uses it, v2 uses the backend clock. */
+  readonly kernelClock: () => string;
+  assertCommitAuthority(txBarrierSnapshot?: unknown): Promise<void>;
+}
+
+/** Pre-disclosure read gate (reads, inspections, pins). */
+export interface QualifiedAuthorityReadContext {
+  readonly moduleId: string;
+  readonly scope: StorageScope;
+  readonly storeIncarnation: string;
+  readonly kernelClock: () => string;
+  assertReadAuthority(requiredViews: readonly string[], authorityBinding?: unknown): Promise<void>;
+}
+
+/** Composition-root maintenance lane (Rule 9.3). The kernel calls it; callers never supply it. */
+export interface GenerationMaintenanceAuthority {
+  maintenanceFence(scope: StorageScope): WriterFence | null | Promise<WriterFence | null>;
+}
+```
+
+```typescript
+// packages/cluster-mesh/src/storage/descriptor.ts (K5b-1, additive; ModuleDescriptor :26-36 unchanged)
+export type GenerationRecordMutability = 'immutable-canonical' | 'mutable-visibility';
+export interface GenerationKeySpaceRule {
+  readonly prefix: string;
+  readonly mutability: GenerationRecordMutability;
+  readonly observationDomain?: string;
+  readonly dependentMemberships?: readonly string[];   // prefixes
+  readonly dependentProjections?: readonly string[];   // prefixes
+}
+export interface GenerationMembershipRule {
+  readonly prefix: string;
+  /** Explicit `false` (removal) permitted; independent of Q1 (a removal is not a tombstone). */
+  readonly allowRemoval: boolean;
+  /** Required on prefixes that permit removal in frontier-governed views. */
+  readonly observationDomain?: string;
+}
+export interface GenerationRelationshipRule {
+  readonly relationshipType: string;                  // matches RelationshipChange.relation
+  readonly mutability: GenerationRecordMutability;    // 'immutable-canonical' forbids kind 'remove'
+  readonly observationDomain?: string;
+}
+export interface GenerationDescriptorConfig {
+  readonly recordRules: readonly GenerationKeySpaceRule[];
+  /** Omitted: memberships fall back to the matching record rule (prefix, domain, mutability). */
+  readonly membershipRules?: readonly GenerationMembershipRule[];
+  readonly projectionRules?: readonly GenerationProjectionRule[];
+  readonly relationshipRules?: readonly GenerationRelationshipRule[];
+  /** Data only (no functions), so the config is deep-frozen and digestable: views whose name starts with one of
+   * these prefixes are private (§12.1 :1145); all others are committed. */
+  readonly privateViewPrefixes: readonly string[];
+  readonly observationDomains: readonly string[];
+  // --- Q1 option A, ratified on 2026-12-09 ---
+  readonly allowMutableProjectionTombstones: boolean;
+}
+// interface GenerationProjectionRule { readonly prefix: string; readonly allowTombstone: boolean; readonly observationDomain?: string }
+
+/** Configuration validation only (K5b-1). Executable input validation is K5b-2 (Rules 3.3, 6, 8.1). */
+export declare function validateGenerationDescriptorConfig(config: GenerationDescriptorConfig): ValidationResult;
+/** hex SHA-256 of the canonical JCS of the config (arrays sorted by prefix/type). */
+export declare function generationDescriptorDigest(config: GenerationDescriptorConfig): string;
+```
+
+`validateGenerationDescriptorConfig` rejects the following. (1) Two rules in the same table whose prefixes are equal, or one a prefix of the other (`'ambiguous generation key-space rule'`). Matching is therefore unique, and no precedence rule is needed. (2) An empty prefix, or an empty or duplicate domain. (3) An `observationDomain` that is not declared in `observationDomains`. (4) `allowTombstone` on a projection whose prefix is a `dependentProjections` prefix of an `'immutable-canonical'` record rule. (5) `allowRemoval` on a membership rule whose matching record rule is `'immutable-canonical'`, unless the rule declares an `observationDomain`. (6) A `dependentMemberships`/`dependentProjections` entry that matches no membership/projection rule, when those tables are present. (7) Empty `privateViewPrefixes` entries.
+
+```typescript
+// packages/cluster-mesh/src/storage/profiles.ts (K5b-1, additive; PROFILE_IDS and CONSUMER_REQUIREMENTS untouched, SF-2)
+export type GenerationFamilyProfile = 'generations-v1' | 'leased-snapshots-v1' | 'leased-snapshots-v2';
+/** Local claim type: ProfileClaim.profile (:25-29) excludes v2 until K5b-2. */
+export interface GenerationFamilyClaim { readonly profile: GenerationFamilyProfile; readonly version: string; readonly digest: string }
+/** Exact claims the indexed runtime may advertise (Rule 7.2 values of the RATIFIED variants). Frozen, entries frozen. */
+export declare const GENERATION_FAMILY_CATALOGUE: readonly GenerationFamilyClaim[];
+/** Pure: true iff profile, version and digest are all equal. Non-generation profiles are never passed here. */
+export declare function matchesGenerationClaim(declared: GenerationFamilyClaim, expected: GenerationFamilyClaim): boolean;
+```
+
+##### C. Indexed backend SPI (`backend.ts`, K5b-1 types; K5b-2 wiring)
+
+```typescript
+// packages/cluster-mesh/src/storage/backend.ts (K5b-1, additive). GenerationStore (generations.ts:20-23) stays exported.
+/** E1 — durable per-generation lifecycle evidence (Rule 2.2). Kernel-issued ids, integers and enums only. */
+export interface GenerationLifecycleEvidence {
+  readonly generation: string;
+  readonly viewRef: string;          // kernel-issued opaque view reference, never the view name (Rule 2.6)
+  readonly lineage: string;          // id of the generation minted by the begin that opened the lineage
+  readonly base: GenerationBase;
+  readonly state: GenerationState;   // last lifecycle state, kept after reclamation/disposal
+  readonly retention: GenerationRetention;
+  readonly retirement: GenerationRetirement;
+}
+/** E1L — one row per lineage (Rule 2.2). */
+export interface GenerationLineageEvidence {
+  readonly lineage: string;
+  readonly viewRef: string;
+  readonly tip: string;
+  readonly steps: number;
+  readonly binding: 'unbound' | 'active' | 'consumed' | 'released';
+  readonly purged: null | 'committed' | 'private';
+}
+/** v2 lease policy declared by the backend; validated at composition (AMEND-L3A-3 (f.1)). */
+export interface LeasedSnapshotsV2Policy { readonly maxPinTtlMs: number; readonly pinMetadataRetentionMs: number }
+
+export interface GenerationBackendPort {
+  /** Claims the backend itself declares once its corpus is green; the kernel never derives them (Rule 7.2). */
+  readonly claims: readonly GenerationFamilyClaim[];
+  readonly rebaseMaxima: Readonly<RebaseBackendMaxima>;
+  readonly leasePolicyV2?: Readonly<LeasedSnapshotsV2Policy>;
+  beginGeneration(ctx: QualifiedAuthorityCommitContext, view: string, options: GenerationBeginOptions): Promise<GenerationHandle>;
+  stageGeneration(ctx: QualifiedAuthorityCommitContext, handle: GenerationHandle, input: GenerationStageInput): Promise<void>;
+  sealGenerationStep(ctx: QualifiedAuthorityCommitContext, handle: GenerationHandle, budget: number): Promise<{ readonly state: GenerationState; readonly remaining: number }>;
+  publishGeneration(ctx: QualifiedAuthorityCommitContext, handle: GenerationHandle, input: { readonly metadata: string }): Promise<GenerationReceipt>;
+  rebaseGeneration(ctx: QualifiedAuthorityCommitContext, handle: GenerationHandle, options: GenerationRebaseOptions, effectiveLimits: Readonly<RebaseBackendMaxima>): Promise<GenerationRebaseResult>;
+  abortGeneration(ctx: QualifiedAuthorityCommitContext, handle: GenerationHandle): Promise<void>;
+  readGenerationState(ctx: QualifiedAuthorityReadContext, view: string, generation: string): Promise<GenerationState | null>;
+  readViewPointer(ctx: QualifiedAuthorityReadContext, view: string): Promise<{ readonly generation: string | null; readonly version: number; readonly metadata: string | null }>;
+  readCurrentRecord(ctx: QualifiedAuthorityReadContext, view: string, key: string): Promise<string | null>;
+  readCurrentProjection(ctx: QualifiedAuthorityReadContext, view: string, key: string): Promise<string | null>;
+  readGenerationReceipt(ctx: QualifiedAuthorityReadContext, view: string, generation: string): Promise<GenerationReceipt | null>;
+  readGenerationJournal(ctx: QualifiedAuthorityReadContext, view: string): Promise<readonly { readonly generation: string; readonly pointerVersion: number; readonly receipt: string }[]>;
+  /** Ordinary reclamation = dispose(view) of table A (maintain). */
+  reclaimGenerations(ctx: QualifiedAuthorityCommitContext, view: string): Promise<readonly string[]>;
+  /** Mandatory disposal (§§8.1, 10.3–10.4); never reachable through dispose(view) (Rule 8.4). */
+  disposeGenerationsMandatory(ctx: QualifiedAuthorityCommitContext, view: string): Promise<readonly string[]>;
+  /** View purge / private disposal of current and in-flight generations (§10.3 path; Rule 8.4). */
+  purgeViewGenerations(ctx: QualifiedAuthorityCommitContext, view: string, privacy: 'committed' | 'private'): Promise<readonly string[]>;
+  /** Write-path evidence lookup inside rebase/abort transactions; never exposed by a public read. */
+  lifecycleEvidence(ctx: QualifiedAuthorityCommitContext, generation: string): Promise<{ readonly e1: GenerationLifecycleEvidence; readonly lineage: GenerationLineageEvidence } | null>;
+  /** Leased-snapshot ports (§8.3), present only when the backend declares the matching claims. */
+  readonly leases?: LeasedSnapshotBackendPort;
+}
+// MemoryBackend constructor (backend.ts:120-123) gains a third optional parameter `generationBackend?: GenerationBackendPort`.
+// It is unused until K5b-2, so K5b-1 builds. createKernel (K5b-2) rejects a backend carrying both generationStore and
+// generationBackend: invalid-command 'backend declares both legacy and indexed generation stores'.
+```
+
+##### D. Normative rules (indexed runtime; the legacy runtime is unchanged)
+
+> **1. Authority, qualified §4.3 ordering, fencing, serialization and pre-mutation validation.**
+> - 1.1 Every mutating call requires the `ScopeGrant` operation of table A: `write` for `begin`, `stage`, `sealStep`, `rebase` and `abort`; `publish` for `publish`; `maintain` for `dispose`, mandatory disposal and view purge (`scope-runtime.ts:246-260`; `§4.3 :271-276`). It also requires the exact `moduleId / scope / view / storeIncarnation`, the current L6a declaration and binding revisions (`§§4.5–4.6`), and the absence of operational and private barriers (`§10.2`). **Fence source:** when the composition declares `fencing: 'required'` (Rule 9.3), each of `begin`, `stage`, `sealStep`, `publish`, `rebase` and `abort` requires a valid caller-supplied `credentials.fence` / `execution.fence` (`§13.4 :1292-1298`). Each maintenance operation (`dispose`, mandatory disposal, view purge) takes its fence from the composition root's `GenerationMaintenanceAuthority` (Rule 9.3) and never from a caller parameter. `dispose(view)` therefore keeps its exact signature. All of these are checked at entry **and** again inside the backend's linearizing critical section (`assertCommitAuthority`; `SERIALIZABLE` on Postgres, the coordinated writer on SQLite), as `§4.3 :284, :291` requires. `rebase` is serialized against `publish`, `stage`, `sealStep`, `abort` and the three maintenance operations. Revoked authority, an active barrier, a missing required fence or a missing maintenance authority → `StorageDeniedError` with `reason === undefined`. A stale fence fails fence validation (`denied`, `reason === undefined`).
+> - 1.2 Argument validation precedence is the one in 0.30.1. Pure argument checks that reject before authority stay there (`sealStep` budget, `generations.ts:129`). Handle resolution (Rule 2.2) comes after authority and before any state disclosure.
+> - 1.3 `rebase` validates every option before graph construction, sorting or mutation. `maxLineageSteps` must be a safe integer in `1..64`. Each `workBudget` field must be a positive safe integer no greater than `backend.rebaseMaxima`, else `invalid-command`. Every `guardedRecords`/`coupledGroups` key must satisfy `maxKeyBytes` and the `name()` syntax (`:56-58`). Normalized options above `maxInputBytes`, or a dependency graph above `maxDependencyEdges` → `capacity-exceeded`, with no mutation.
+> - 1.4 Outside recovery (Rule 2.4), the predecessor must have a live payload row in `staging | sealing | sealed`; otherwise `` `cannot rebase a ${state} generation` `` (`:177`). `(current.generation, current.version)` must differ from `handle.base`; otherwise `invalid-command` `'generation base is current'` (D2).
+>
+> **2. Semantic identity, lineage evidence, producer binding, recovery and the caller procedure.**
+> - 2.1 *Semantic digest.* `semanticOptionsDigest` = SHA-256 over the canonical JSON (JCS) of `{ predecessor: handle.generation, base: handle.base, guardedRecords: sorted unique, coupledGroups: each group sorted by (kind, key), groups sorted, maxLineageSteps: effective, producer: P_eff (Rule 2.3; null when unbound) }`. It excludes the fence and `workBudget`.
+> - 2.2 *Durable records.* A successful first rebase step commits atomically: the predecessor's E1 becomes `state: 'aborted'` with `retirement = { kind: 'rebased', successor }`; the successor is minted in `staging` with `base = { generation: current.generation, pointerVersion: current.version }` (as at `:188-191`) and its E1 row (same `lineage`); E1L gets `tip = successor` and `steps + 1`; and E2/E3 are written for that step.
+>   - **E1 — lifecycle evidence** (`GenerationLifecycleEvidence`). One row per kernel-issued generation. It is created at `begin`/`rebase`, updated in the same transaction as every transition, and holds only kernel-issued random ids (`issue`, `generations.ts:54`), the kernel-issued `viewRef` (Rule 2.6), integers and enums. An explicit `abort` sets `retirement = { kind: 'aborted' }`. View purge sets `{ kind: 'purged' }` (Rule 8.4). E1 survives ordinary reclamation, mandatory disposal and view purge. Only `retention` changes, and only store-incarnation disposal removes the row. E1 is internal: `state(view, id)` returns `null` once the payload row is gone, as at `:207`.
+>   - **E1L — lineage evidence** (`GenerationLineageEvidence`). One row per lineage, created by `begin` (`lineage = tip = the minted id`, `steps = 0`). `tip` is always the unique generation of the lineage whose E1 retirement is not `'rebased'`. It is updated only by a committed rebase step. Finding the tip takes one indexed read, with no hop walk and no bound.
+>   - **E2 — idempotency record** per rebase step: `{ semanticOptionsDigest, effectiveProducer: P_eff }`. On committed views it lives for the store incarnation. On private views it is keyed or MACed under the view's disposable key and destroyed by private disposal.
+>   - **E3 — prunable report** per step: `{ advancedSteps, droppedRecords, droppedMemberships, droppedProjections }`, keyed on private views. It may be pruned independently (`reportAvailable = false`). Pruning never touches E1, E1L or E2.
+>   - **Handle resolution (precedence preserved, R6-N08).** For `stage`, `sealStep`, `publish` and `abort`, resolution is exactly `#row` (`:98-105`): `name(handle.generation)` → `invalid generation` (`:56-58`); no live payload row, or `row.view !== handle.view` → `not-found` `'unknown generation'`; base mismatch → `invalid-command` `'generation handle does not match the kernel record'`. These operations never consult E1. A reclaimed handle with a mismatched base therefore still gives `not-found`, as in 0.30.1. For `rebase` only: `name()` first; then the live payload row if one exists (followed by the `#row` view and base checks). Otherwise E1 is consulted **only if** `E1.retirement.kind === 'rebased'`. Any other E1 state, or no E1 row, → `not-found` `'unknown generation'`. The E1-path view check compares `viewRef(handle.view)` with `E1.viewRef`, using the view registry (Rule 2.6). If the registry row is gone because of a purge (`E1L.purged !== null`), the view check is skipped. A mismatch → `not-found`. The E1-path base check (`E1.base` vs `handle.base`) → `invalid-command`, and it runs only after that view check.
+> - 2.3 *Producer identity and binding lifecycle.*
+>   - A producer id is bound only by `begin(view, { producerGenerationId })`, to the new **lineage** (not to one generation). Binding state lives on E1L and is derived from the tip in the same transaction as every tip transition: `active` while the tip is `staging | sealing | sealed`; `consumed` once the tip is `published` (it stays `consumed` after `superseded`); `released` once the tip is `aborted` with `retirement` `aborted` or `purged`. No producer → `unbound`.
+>   - `begin` with a producer id whose current binding is `active` → `idempotency-conflict` `'producer generation is bound to a live lineage'`. If the binding is `consumed` → `idempotency-conflict` `'producer generation already published'`: the §12.3 `:1188` durable mapping to the published generation is kept for the store incarnation. If it is `released`, or the id is unknown → a new lineage is bound. A released binding never revives the old lineage.
+>   - `P_pred` = the producer of `handle`'s lineage, or `null`. Let `X = options.producerGenerationId`. `X` omitted → `P_eff = P_pred`. `X === P_pred` (non-null) → `P_eff = P_pred`, so omitted and explicit-equal hash identically. `X !== P_pred` with `P_pred` non-null → `idempotency-conflict`. `X` present with `P_pred === null` → `invalid-command` `'producer binding is fixed at begin'`. The same pure function runs on first execution and on every retry, before hashing and before any mutation.
+> - 2.4 *Recovery result.* This runs after the authority, barrier and fence checks (Rule 1.1) and the `rebase` resolution (Rule 2.2), inside the same transaction, and only when the predecessor's E1 carries `retirement.kind === 'rebased'`. Let `S` = E1 of that successor, `L` = E1L of the lineage, and `T` = E1 of `L.tip`. `tip` is built from `T` and `L`: `handle = freeze({ view: handle.view, generation: T.generation, base: freeze(T.base) })` iff `T.retention === 'retained'`, else `null`. Then, in this order:
+>   1. `L.purged === 'private'` → `retired-unavailable`, `retiredReason: 'private-disposed'`, with no digest comparison (E2 is destroyed) and nothing reconstructed.
+>   2. Otherwise, normalize `P_eff` (2.3) and compare the retry digest with that step's E2. A mismatch → `idempotency-conflict` (`§15`).
+>   3. `S.retirement.kind === 'rebased'` (the successor was itself rebased later) → `retiredReason: 'successor-rebased'`.
+>   4. `S.retention === 'disposed'` → `'successor-disposed'`.
+>   5. `S.retention === 'reclaimed'` → `'successor-reclaimed'`.
+>   6. `S` retained and E3 pruned → `'report-pruned'`.
+>   7. `S` retained and E3 available → `RebasedGenerationHandle` for `S` (`state: S.state`, `retirement: S.retirement`, E3 fields). In this case `S` is the tip by construction.
+>
+>   Recovery never mutates any row: it resets no state, mints nothing, and changes no pin or binding. A predecessor that was explicitly aborted, or that is not live, gets Rule 1.4's `invalid-command` (live row present) or `not-found` (row gone, Rule 2.2).
+> - 2.5 *Caller recovery procedure* (normative for `L3a-L1`/`L3a-L3` and every producer). The caller keeps the `(predecessorHandle, options)` of the last rebase it issued. "Recover" means: renew credentials (`ScopeGrant`, `WriterFence`) and call `rebase(predecessorHandle, options, { fence: renewed })`. Recovery reads the lineage-global tip, so any step of the same lineage leads to the same tip. Each step below is its own transaction, and its result holds only at its commit instant.
+>
+>   | Tip (`'rebased'` result: the returned handle; `'retired-unavailable'`: `result.tip`) | Action |
+>   |---|---|
+>   | `staging`, retained | Continue with the tip handle: re-stage only what Rule 4.5 requires, `sealStep` until `sealed`, then `publish`. |
+>   | `sealing` or `sealed`, retained | `sealStep` until `sealed` (a `sealed` generation returns `{ sealed, 0 }`), then `publish`. |
+>   | `published` or `superseded` | The work is **committed**. No `sealStep`, `publish`, `abort` or `begin` for it. Callers with `read` may confirm with `receipt(view, tip.generation)`. |
+>   | `aborted`, `retirement: aborted` (binding `released`) | Restart: `begin(view, { producerGenerationId }, { fence: renewed })` from a fresh observation. |
+>   | `aborted`, `retirement: purged` | The view was purged. Begin again only after the view's owner has re-established it (`§10.3`, `§12.1`). Otherwise stop. |
+>   | `staging`/`sealing`/`sealed` but `tip.handle === null` | Not reachable. Only `superseded`/`aborted` generations are reclaimable or disposable, and purge sets in-flight tips to `aborted` (Rule 8.4). Treat as an integrity error. |
+>
+>   Error handling inside those steps:
+>   - `publish` → `cas-conflict` → issue a **new** rebase step from the tip handle. That becomes the new `(predecessorHandle, options)`.
+>   - `begin` → `'producer generation is bound to a live lineage'` → another process owns the producer: stop. `begin` → `'producer generation already published'` → the work is committed: stop.
+>   - `not-found` or `` `cannot <op> a <state> generation` `` → the state moved concurrently: recover again before doing anything else.
+>   - `denied` or a fence failure → renew and recover. **Never** call `begin` after a denied or fenced operation.
+>   - `unavailable`, `capacity-exceeded` or a driver timeout (uncertain commit) → recover before doing anything else.
+>   - Abandoning the work → `abort(tip.handle, { fence })` while the tip is `staging | sealing | sealed`. `` `cannot abort a published|superseded generation` `` → committed, stop.
+>
+>   A failed or uncertain operation never authorizes a blind restart.
+> - 2.6 *Disposable-fingerprint and view-name policy* (`§5.1 :362`, `§12.2 :1180`). Each scope keeps a **view registry** row `R = { viewRef, view, privacy }`, where `viewRef` is a kernel-issued random id (`issue('view')`) created at the first `begin`/`pin` on the view, and `privacy` comes from `privateViewPrefixes` (Rule 9.1). On private views, `R`, E2, E3, the producer binding key and private publication metadata live in the purgeable private segment, under the disposable key. E1 and E1L store only `viewRef`, kernel-issued generation and lineage ids, integers and enums. They hold no view name, no user key, no payload and no content-derived fingerprint, so they satisfy §5.1 `:362` ("no retained content fingerprint") after purge. Private disposal destroys `R`, E2, E3 and private metadata, and sets `E1L.purged = 'private'` (Rule 8.4).
+> - 2.7 `rebase` never mutates pins, their vectors, expiry, boundary tokens or identity. A successor starts in `staging` and must complete a fresh `sealStep` pass. Sealing the retired predecessor fails with `` `cannot seal a aborted generation` `` (`:136`), or with `not-found` once its payload is reclaimed.
+>
+> **3. Guarded heads, entry-bound observation frontiers, untouched-domain preservation and immutable deduplication** (the B8 fix).
+> - 3.1 `Δ_rec`, `Δ_mem`, `Δ_proj` and `Δ_rel` over `(handle.base, current]` are the record, membership, projection and relationship identities written by any generation published in that half-open interval (upserts, additions and removals, tombstones).
+> - 3.2 *Guarded heads.* `options.guardedRecords ∩ Δ_rec ≠ ∅` → `cas-conflict`, with no mutation and no successor.
+> - 3.3 *Homogeneous capture and classification* (executable input validation, K5b-2). Each `stage(handle, input)` is one capture boundary, and callers MUST NOT mix capture frontiers in one input. A frontier domain that is not declared → `invalid-command`. Each staged entry resolves against the registered descriptor (Rule 9.1). Records use `recordRules`, and an unclassified key → `invalid-command`. Memberships use `membershipRules`, falling back to `recordRules`; an explicit `false` → `invalid-command` unless `allowRemoval` is true or the fallback rule is `'mutable-visibility'`. Projections use `projectionRules`. Relationships use `relationshipRules` by `relation`; `kind: 'remove'` on an `'immutable-canonical'` type → `invalid-command`, and an unregistered `relation` → `invalid-command`.
+> - 3.4 *Per-entry stamps.* For every staged record, membership (removals included), projection or relationship entry `e` whose rule declares a domain `d`, `stage` binds `w_e = input.observationFrontier?.domains[d]`. A later `stage` binds its frontier only to the entries it writes and never upgrades earlier stamps. Replacing an entry with a numerically lower stamp → `invalid-command`. Across `rebase`, each surviving entry keeps its `(d, w_e)`.
+> - 3.5 *Validation at `sealStep` and atomically at `publish`*, including ordinary publications with no rebase. For each governed entry: `w_e` missing while `current` has a published frontier for `d`, or `BigInt(currentFrontier[d]) > BigInt(w_e)` → `cas-conflict` `'stale observation frontier'`. `w_e` missing where `currentFrontier[d]` is absent → `invalid-command` at `sealStep`. Seal completion stores `minStamp[d]`. `publish` checks, in this order: state (`:153`), metadata (`:154`), then `BigInt(currentFrontier[d]) > BigInt(minStamp[d])` → `cas-conflict` `'stale observation frontier'`, then the base CAS (`:156-158`, `'stale generation base'`).
+> - 3.6 *Untouched-domain preservation.* The new pointer frontier copies every domain of `current` verbatim and raises only the domains that have staged entries, to `max_BigInt(currentFrontier[d], max w_e)`.
+> - 3.7 *Immutable canonical records — first stage of the rebase pipeline* (`§§5.4, 6.2, 12.2`). For each staged record classified `'immutable-canonical'` whose identity appears in `Δ_rec` or in canonical scope storage, its payload bytes are compared (counted against `maxComparisonBytes`). Different bytes → `idempotency-conflict` with `handle` unchanged. Identical bytes mark the record **payload-redundant**. A payload-redundant record skips physical insertion, and its key is removed from `Δ_rec` for the closure test of Rule 4.2 (a "benign overlap"). Its staged membership, relationships and dependent projections stay in the input, unaffected by this stage.
+>
+> **4. Membership reconciliation, typed closures, seal-time consistency and non-resurrecting re-staging.**
+> - 4.1 The dependency graph has typed `GenerationDependencyTarget` nodes. Its edges are `options.coupledGroups` ∪ the descriptor's `dependentMemberships` and `dependentProjections` ∪ staged relationships, each linking its `from`/`to` record nodes and its membership endpoints. A closure is a connected component, closed transitively.
+> - 4.2 *Pipeline order (normative; R6-N03).* (i) Rule 3.7 canonical dedup. (ii) **Membership reconciliation:** a staged membership whose key is in `Δ_mem` with the same published value is **already-published**. It is removed from the carry-over and from `Δ_mem` for the closure test, and it is **not** reported (nothing needs reconstructing). This supersedes r6 3.7's "elided (and reported)". (iii) **Closure eviction:** let `Δ' = (Δ_rec \ payloadRedundant) ∪ (Δ_mem \ alreadyPublished) ∪ Δ_proj ∪ Δ_rel`. A closure that contains any node of `Δ'` is evicted **whole**: its staged records (payload-redundant ones included), memberships, projections and relationships. Payload redundancy alone never evicts. A genuine intersection always evicts the whole closure, and no exemption exists for immutable records (the r6 Rule 4.3 exemption is withdrawn). The canonical payload of an evicted immutable record stays in canonical storage, so nothing canonical is lost.
+> - 4.3 The successor carries forward exactly the entries that are not evicted and not already-published, each with its `(d, w_e)`. Evicted keys are reported, unique and in canonical UTF-8 order, in `droppedRecords`, `droppedMemberships` and `droppedProjections` (frozen arrays).
+> - 4.4 *Seal-time consistency.* Before `sealed`, every projection, relationship and dependent projection required by surviving records must be consistent with `(base + staged)` (`§§6.1–6.2`), else `invalid-command`. The check is decomposed per frozen entry (Rule 8.1) and consumes the numeric budget.
+> - 4.5 Adapters (`L3a-L1`, `L3a-L3`) MUST NOT restore a stale mutable value, membership removal or deletion that the published lineage superseded. They MUST rebuild evicted facts, memberships, relationships and projections from the new base and fresh observations, with fresh stamps at or above `current`. They MUST `abort` and restart from a fresh observation when they cannot prove a safe rebuild.
+>
+> **5. Lineage, non-overridable maxima and structural sharing.**
+> - 5.1 Lineage is validated by generation identity and monotonic `pointerVersion` within the exact view and `storeIncarnation`. Hops are counted inclusively over `(handle.base, current]`, with `{ generation: null, pointerVersion: 0 }` as the initial sentinel. Discontinuities, a missing or disposed ancestor delta manifest, a view or incarnation reset, or more than `maxLineageSteps` hops → `invalid-command` (missing lineage keeps `'rebase lineage is not retained'`, `:182`).
+> - 5.2 Durable backends keep indexed per-generation delta manifests (`Δ_rec`, `Δ_mem`, `Δ_proj`, `Δ_rel`) for the lifetime of each generation's payload. They read only manifests during traversal, and materialize the successor by bounded structural sharing or an indexed base+overlay reference. The reference implementation may clone, provided it enforces the same maxima.
+> - 5.3 Exhausting any effective bound → `capacity-exceeded` (or a driver timeout, `§14.3`), with **zero** visible mutation, no orphan successor, and no partial E1/E1L/E2/E3 row. These bounds impose no committed-history or generation-size ceiling.
+>
+> **6. Descriptor-authorized mutable visibility tombstones** (owner decision Q1).
+> - 6.1 Q1 A (ratified on 2026-12-09): with a registered descriptor, `string` values are accepted on every classified prefix. `null` is accepted only on `'mutable-visibility'` record prefixes and on projections with `allowTombstone` while `allowMutableProjectionTombstones` is true. `undefined`, or `null` anywhere else → `invalid-command`. Without a descriptor, the `:63` rule applies.
+> - 6.2 At `publish`, a tombstone removes the key from the new generation's visible content (`readRecord`/`readProjection` → `null`). Pins on earlier retained generations keep the earlier value. The key is recorded in `Δ_rec`/`Δ_proj`. Committed history and physical payloads are never erased (`§§10.3–10.4, 12.3`).
+>
+> **7. Digest domains, negotiation, routing and scheduling.**
+> - 7.1 *Three distinct digest domains; none substitutes for another.*
+>   - **K3 ordinary** (`scope-runtime.ts:51-75`): `` `k3-ordinary-v1:${profile}:${PROFILE_DEFINITIONS[profile]}` ``. Unchanged.
+>   - **K5 kernel claim** (`generations.ts:43-52`): `` `k5-generations-v1:${profile}:${MEANINGS[profile]}` ``, version `'1'`. `generations-v1` = `a958cb116bed0bfda13c27920017da5dba1ff3674887886cb7b082cc9c1d34d7`, `leased-snapshots-v1` = `fa8c5d8bafe904a7be33b9826c0a061d068b5d13ba4754f9e4e3f3135bd5c058` (recomputed with node on 2026-12-09). Unchanged by 0.30.1: the `reason` field is not part of `MEANINGS` (`:44-45`).
+>   - **Memory profile identity** (`engram-memory/manifest.ts:32-41`): `sha256:` + SHA-256 of `graphify-memory/l3a-profile/v1` NUL name NUL version. v1 = `sha256:66bbb70f8645b21707f5635e9544dd806d67f8b9d19ecb7be7413ac33d995b51` (recomputed; pinned at `contract-manifest.json:74`, `equivalence.json:33`, `contract-vectors.spec.ts:38`).
+>
+>   **Relationship:** mapping a memory identity to a backend K5-domain claim is a **qualification obligation** of the memory bridge (`equivalence.json:36-45`, with `backendMapping.sqlite.status` and `.postgres.status` = `"pending-qualification"`, `:38`, `:42`). It is not evidence that a qualified memory bridge exists today. r7 changes neither the v1 MEANING nor the v1 claim, so that future qualification starts from an unchanged v1 claim.
+> - 7.2 *Revised kernel claims (K5b domain), bound to Q1/Q2.* Digest = hex SHA-256 of `` `k5b-generations:${profile}:${M}` ``. Recomputed with node on 2026-12-09:
+>   - `M_G` = `'kernel-issued ids;begin captures generation and pointer version;caller cannot refresh base;bounded typed seal freezes input;atomic pointer metadata projections receipt journal publication;stale base cas-conflict;bounded rebase keeps newer observations under guarded heads entry-bound observation frontiers and typed closures;canonical dedup before closure eviction;lineage-tip recovery evidence;producer binding fixed at begin released on abort consumed on publish;composition-registered descriptor classifies records memberships projections relationships;qualified commit authority;composition maintenance fence'`
+>   - `M_V2` = `'generation-vector pins;explicit release;backend-clock expiry;bounded pin lifetime;no renewal;read-only;superseded writers never extended;unpinned disposal;typed denial reasons released expired not-retained;durable retention evidence;restart-durable pin metadata with bounded horizon;profile-bound pin provenance'`
+>
+>   | Profile, version | Owner outcome | Meaning | Digest |
+>   |---|---|---|---|
+>   | `generations-v1`, `'1'` | Q1 = A (ratified 2026-12-09) | `M_G + ';descriptor-authorized mutable visibility tombstones'` | `077555a89c2958b0f7e4649f2cc919591dfd1d65f9731e78c52e82a1036ddd64` |
+>   | `leased-snapshots-v2`, `'2'` | Q2 = A (ratified 2026-12-09) | `M_V2 + ';authenticated boundary reopening'` | `8f3e88edf0347ae0394c7a73086fbe790dd1954e25271cdccb7d1f270e6906a0` |
+>   | `leased-snapshots-v1`, `'1'` | any | K5 claim, unchanged | `fa8c5d8b…5c058` |
+>
+>   The owner chose Option A for both questions on 2026-12-09; the r7 draft's other variants (Q1 B or C, Q2 B) are dropped and are never shipped. `GENERATION_FAMILY_CATALOGUE` (K5b-1) contains exactly the ratified `generations-v1` row, the v1 row and the ratified v2 row. The v2 meaning lists the three reasons because v2 supports them. It does not present them as new: they are the v1 reasons published in 0.30.1 (CTD-1b), with v2 adding the retention-evidence distinction. **Backends declare claims; the kernel never synthesizes them.** `GenerationBackendPort.claims` is a static declaration, added only by the lot whose corpus is green (K5b-2 reference backend, S2g, P2g). The kernel advertises an indexed claim only if it equals a catalogue entry exactly. A legacy `GenerationStore` keeps its K5 claims (`generationClaims`, `:48-52`), which are served only by `generations()` (Rule 9.2).
+> - 7.3 *Negotiation.* For the generation family, advertisement, composition, `bind` and acquisition compare `profile`, `version` and `digest` exactly (Rule 9). Every other profile keeps 0.30.1 behaviour byte for byte (names-only `capability()`, `scope-runtime.ts:223-232`; K3 ordinary, comments and memory claims untouched).
+> - 7.4 *Consumer requirements* (K5b-2, SF-2). `PROFILE_IDS` gains `'leased-snapshots-v2'`, appended after `'restore-witness-v1'` (`profiles.ts:7-19`, order kept; frozen `:106`). `CONSUMER_REQUIREMENTS['local-live']` and `['product-live']` (`:70-83`) replace `'leased-snapshots-v1'` with `'leased-snapshots-v2'`. A new frozen `CONSUMER_CLAIM_REQUIREMENTS: Readonly<Record<'local-live' | 'product-live', readonly GenerationFamilyClaim[]>>` names the ratified `generations-v1` and `leased-snapshots-v2` claims exactly. `satisfiesRequirements` (`:94-97`) stays names-only and unchanged. A new `satisfiesClaimRequirements(advertised, consumer)` is exact. `PROFILE_DEFINITIONS` (`scope-runtime.ts:51-66`) gains `'leased-snapshots-v2': 'leased-snapshots-v2:not-advertised-by-k3-ordinary'`.
+> - 7.5 *Scheduling.* An unguarded `rebase` is restricted to subordinate historical backfill. Peer and hot mutable-head writers supply `guardedRecords` and frontier stamps. S2g and P2g implement equivalent aged/weighted hot-vs-historical scheduling and pass arrival-order tests.
+>
+> **8. Preserved surface semantics.**
+> - 8.1 *Numeric, typed seal.* `sealStep(handle, budget, credentials?)`: `budget` is validated as at `:129`, before authority. The first step on a `staging` row freezes the sorted list `[r:<record>, p:<projection>, m:<membership>, l:<relationship identity>].sort()`. The relationship identity is the JCS of `[relation, from, to]`, and its frozen value is `kind`. A later `stage` of the same identity before sealing replaces it (overlay semantics, `:121-122`). With only records and projections, this is the `:134` list. Each step examines at most `budget` frozen entries. For each entry, (a) **type-specific frozen-value check** — the entry must still be present with the value frozen at the first step, and valid for its kind:
+>   - `r:`/`p:` — a string, or a `null` tombstone authorized by Rule 6;
+>   - `m:` — a boolean, where `false` is permitted only by Rule 3.3;
+>   - `l:` — the frozen `kind` (`'add' | 'remove'`), with `relation` registered and `'remove'` permitted by Rule 3.3.
+>
+>   A missing entry, a changed value or an invalid value for the kind → `invalid-command` `'sealed input changed'` (`:140`). Then (b) Rule 3.5 frontier validation, and (c) Rule 4.4 consistency for that entry. `remaining = frozen.length − examined`. The state becomes `sealed` exactly when `remaining === 0` (`:143`). A failing entry fails the whole step atomically: the step commits no `examined` increment. `sealStep(handle, 1)` keeps its meaning (`generation-corpus.ts:139` on `origin/main`).
+> - 8.2 *Publication.* Order and messages are those of table A, with the Rule 3.5 frontier check inserted after `:154` and before `:156`. `metadata` is any string, and no bound is added. Pointer, metadata, projections, receipt and journal change in one atomic section. Receipt and journal entries carry their ids only; metadata lives on the pointer (`:165`).
+> - 8.3 *Immutability.* Handles, bases, rebase results, `tip` and `tip.handle`, dropped-key arrays, receipts, the journal array and its entries, and the `dispose` result are frozen. `pointer()` and the `sealStep` result stay plain objects (`:144`, `:214`).
+> - 8.4 *The three purge paths; each one updates evidence in the same transaction as payload removal (R6-N09).*
+>   - **Ordinary reclamation** — `dispose(view)` → `reclaimGenerations` (`maintain`, maintenance fence Rule 9.3). It reclaims exactly the `superseded`/`aborted` generations of `view` that no live pin retains. The live-pin set covers **every** live v1 and v2 pin of the scope, as at `:280`. The result is sorted (`:284`) and frozen. Per id: payload rows removed; `E1.retention = 'reclaimed'` (state and retirement kept); `state(view, id)` → `null`. Receipts and journal entries stay. E1L is unchanged, since tips in these states already have a final binding.
+>   - **Mandatory disposal** — `disposeGenerationsMandatory` (`maintain`), reachable only through the `§§10.3–10.4` disposal path (S3 on SQLite; L3b-P-Core / P2c on Postgres), never through `dispose(view)`. It covers the `superseded`/`aborted` generations of `view`, **regardless of live pins**. Per id: payload removed; `E1.retention = 'disposed'`. Sorted, frozen result.
+>   - **View purge / private disposal** — `purgeViewGenerations(ctx, view, privacy)` (`maintain`), the only path that removes current and in-flight generations (`§10.3 :965-976`). In one transaction, for every generation of the view: in-flight (`staging | sealing | sealed`) → `E1.state = 'aborted'`, `retirement = { kind: 'purged' }`; every generation → `retention = 'disposed'`; payloads, delta manifests and the pointer content removed. Each lineage of the view gets `E1L.purged = privacy`, and its binding becomes `released` if it was `active`. A `consumed` binding stays `consumed` on committed views. On private views the binding row is destroyed with the private segment, which makes it `released`. The view registry row `R` is deleted. When `privacy === 'private'`, the disposable key, E2, E3 and private metadata are destroyed as well (Rule 2.6). Live pins on the view then read `not-retained` (v1 and v2 alike, §8.3).
+> - 8.5 *Abort.* `abort(handle, credentials?)`: `write`; `#row` resolution (Rule 2.2); states outside `staging/sealing/sealed` → `` `cannot abort a ${state} generation` `` (`:199`). Success sets `E1.retirement = { kind: 'aborted' }` and, when the generation is its lineage's tip, sets the binding to `released`. There is no abort-by-id.
+>
+> **9. Composition: descriptor registration, exact claims, acquisition and maintenance authority** (K5b-2 wiring; types in K5b-1).
+> - 9.1 *Descriptor registration (R6-N07).* `KernelOptions` (`kernel.ts:44-64`) gains one optional trusted-composition member: `readonly generation?: GenerationCompositionOptions`, where `GenerationCompositionOptions = { readonly descriptor?: GenerationDescriptorConfig; readonly requiredClaims?: readonly GenerationFamilyClaim[]; readonly fencing?: 'required' | 'none'; readonly maintenance?: GenerationMaintenanceAuthority }`. Like `backend` and `coordinator` (`:45-47`), it is composition-root input and never reaches the adapter handle (`KernelHandle`, `:66-71`). `createKernel` (`:80-150`) validates it synchronously: `validateGenerationDescriptorConfig` fails → `invalid-command` with the validator's errors. It then deep-copies and deep-freezes the descriptor and computes `descriptorDigest = generationDescriptorDigest(config)`, binding the pair to `(moduleId, incarnation)` (`backend.bindIdentity`, `backend.ts:125-133`). Each indexed commit context carries `descriptorDigest`. Inside its first committed generation transaction, the backend stores the digest per `(moduleId, storeIncarnation)`. A later context whose digest differs → `invalid-command` `'generation descriptor changed for this store incarnation'`. A changed classification therefore needs a new store incarnation. `ModuleDescriptor` (`descriptor.ts:26-36`) is unchanged; it keeps naming profiles as strings.
+> - 9.2 *Exact claims and acquisition (R6-N05, R6-N06).* `ScopedRuntime` (`scope-runtime.ts:179-260`):
+>   - `profiles` — on a legacy store, `ORDINARY_PROFILES` + `generationClaims(store)`, unchanged (`:216-221`). On an indexed backend, `ORDINARY_PROFILES` + the backend-declared claims that equal a catalogue entry, mapped to `ProfileClaim` (whose `ProfileId` includes v2 from K5b-2 onward).
+>   - `generations(): GenerationRuntime` — **unchanged for a legacy store** (`:236-244`). On a backend without a legacy `GenerationStore`, it throws `UnsupportedProfileError('generations-v1')` synchronously (the old-consumer / new-runtime case).
+>   - `generationsExact(expected: GenerationFamilyClaim): GenerationsPort` — returns the indexed runtime only if the backend's declared `generations-v1` claim `matchesGenerationClaim(…, expected)` and `expected` is a catalogue entry. Otherwise it throws `UnsupportedProfileError('generations-v1')` synchronously. A legacy store never satisfies it.
+>   - `leasedSnapshotsV1(expected?: GenerationFamilyClaim): LeasedSnapshotsV1Port` — `expected` defaults to the K5 v1 claim, which is the only v1 claim. On a legacy store whose `leased-snapshots-v1` is advertised, it returns a port delegating to `generations()`'s lease methods, with identical behaviour. On an indexed backend that declares the v1 claim, it returns a port over `LeasedSnapshotBackendPort` v1 methods. Otherwise it throws `UnsupportedProfileError('leased-snapshots-v1')` synchronously.
+>   - `leasedSnapshotsV2(expected: GenerationFamilyClaim): LeasedSnapshotsV2Port` — exact match with the ratified v2 claim, else `UnsupportedProfileError('leased-snapshots-v2')`.
+>   - **Composition and bind checks.** When `GenerationCompositionOptions.requiredClaims` is set, `createKernel` requires the backend to declare each claim exactly, else it throws `UnsupportedProfileError(profile)` synchronously. `bind`/`bindNew` (`kernel.ts:121-137`) re-check the same claims before returning a handle. Consumers compile their expected claims from `GENERATION_FAMILY_CATALOGUE` or `CONSUMER_CLAIM_REQUIREMENTS` of the version they build against. That is their trusted configuration. A runtime whose ratified digests differ therefore refuses them, whichever side is older.
+> - 9.3 *Maintenance authority (R6-N04).* `fencing` defaults to `'none'`, in which case no fence is required anywhere (the 0.30.1 behaviour for unfenced compositions). With `fencing: 'required'`, write operations require the caller fence (Rule 1.1). `dispose(view)`, mandatory disposal and view purge obtain their fence by calling `maintenance.maintenanceFence(scope)` inside the operation, and validate it in the critical section. `maintenance` absent or returning `null` → `StorageDeniedError('maintenance fence unavailable')`, `reason === undefined`. A stale fence → fence failure, `denied`, `reason === undefined`. The `maintain` grant check (`:256`) still applies first. `createKernel` rejects `fencing: 'required'` without `maintenance` → `invalid-command` `'fenced generations require a maintenance authority'`.
+
 ### 12.3 Neutral evolution
 
 L3a-E owns versioned typed facts, batch canonical encoding, capture/source boundaries, coverage and neutral completion messages.
@@ -1493,6 +2042,82 @@ A transport 5xx may carry a separate transport envelope; it must not masquerade 
 
 Raw persistence acceptance of a lifecycle outcome is not operational purge authorization. No universal “caller purge-outcome is invalid-command” rule remains.
 
+The ten existing `§15` rows and their prose stay word for word. `StorageErrorCode` (`errors.ts:55-63`) gets no new code. Frozen comments M1 keep `CanonicalCommandError('denied')`.
+
+**Table 15-A — `leased-snapshots-v1`, published 0.30.1 behaviour (normative compatibility baseline, CTD-1b; no change).**
+
+| Condition (`leased-snapshots-v1`) | Code | `StorageDeniedError.reason` | Source |
+|---|---|---|---|
+| Ordinary authorization denial (grant, revocation, scope) | `denied` | `undefined` | `scope-runtime.ts:246-260` |
+| Unknown pin | `not-found` | — | `generations.ts:299-300` |
+| Released pin | `denied` | `'released'` | `generations.ts:260` |
+| Expired pin (kernel clock) | `denied` | `'expired'` | `generations.ts:260`, `:294-296` |
+| Missing generation content, any cause | `denied` | `'not-retained'` | `generations.ts:264-265` |
+
+**Table 15-B — `leased-snapshots-v2` (the new semantics only).**
+
+| Condition (`leased-snapshots-v2`) | Code | `StorageDeniedError.reason` |
+|---|---|---|
+| Authorization, L6a authority, barrier, view-set mismatch, forged/foreign/wrong-incarnation/v1-provenance/post-horizon pin or `reopenBoundary` (highest precedence) | `denied` | `undefined` (discloses nothing; never triggers resync) |
+| Authorized in-scope v2 pin after `release` | `denied` | `'released'` (same value as v1) |
+| Authorized unreleased v2 pin, `backendClock >= expiresAt` | `denied` | `'expired'` (eligible for reopening under the ratified Q2 A) |
+| Non-null pinned generation with E1 `'reclaimed'`/`'disposed'`, no active barrier | `denied` | `'not-retained'` |
+| Non-null pinned generation `'retained'` (or without evidence) whose payload is missing or corrupt | operational integrity error (`§§14.3, 15`) | — (v2 only; v1 reports `'not-retained'`) |
+| `ttlMs > maxPinTtlMs` | `invalid-command` | — (v2 only) |
+
+> **Runtime vocabulary (`§15`).** `STORAGE_DENIED_REASONS` is a frozen runtime tuple equal to the published `StorageDeniedReason` union. *Recognition* and *reopening eligibility* are separate questions. `isStorageDeniedReason(error.reason)` recognizes a reason on any profile, v1 included. `undefined` or an unrecognized value is treated as "no reason": it never triggers reopening, resync or a stale-boundary restart, and the error surfaces unchanged. *Eligibility for v2 reopening* requires all of the following: the error came from `LeasedSnapshotsV2Port.readPinned` on a `GenerationPinV2`, `reason === 'expired'`, and the reader surface's policy enables reopening (Q2 A is ratified). A v1 reason is informational only. It never makes a v1 pin reopenable, and v1 has no reopening.
+
+```typescript
+// packages/cluster-mesh/src/storage/errors.ts (K5b-1). Additive to origin/main :108-117. The 0.30.1 declaration form
+// (parameter property `readonly reason?: StorageDeniedReason`) and the doc comment are kept; the type is identical.
+/** Why a leased pin refused a read; absent on every other denial. */
+export const STORAGE_DENIED_REASONS = Object.freeze(['expired', 'released', 'not-retained'] as const);
+export type StorageDeniedReason = (typeof STORAGE_DENIED_REASONS)[number];   // ≡ 'expired' | 'released' | 'not-retained'
+export const isStorageDeniedReason = (value: unknown): value is StorageDeniedReason =>
+  typeof value === 'string' && (STORAGE_DENIED_REASONS as readonly string[]).includes(value);
+
+export class StorageDeniedError extends Error {
+  readonly code = 'denied' as const;
+  constructor(message = 'Denied', readonly reason?: StorageDeniedReason) {
+    super(message);
+    this.name = 'StorageDeniedError';
+    // Added: rejects only values outside the published type (untyped internal call sites; the class is not exported
+    // from ./storage, SF-7). Every valid typed argument behaves exactly as in 0.30.1.
+    if (reason !== undefined && !isStorageDeniedReason(reason)) throw new RangeError(`invalid StorageDeniedReason: ${String(reason)}`);
+  }
+}
+```
+
+```typescript
+// v1 emission — generations.ts:258-267 at origin/main (0.30.1), UNCHANGED (the file is in no Allowed list):
+if (!this.#live(row)) throw new StorageDeniedError(row.released ? 'pin released' : 'pin expired', row.released ? 'released' : 'expired');
+if (!Object.hasOwn(row.generations, view)) throw new StorageInvalidCommandError('view is not pinned');
+const generation = row.generations[view];
+if (generation === null || generation === undefined) return null;
+const content = own(state.generations, generation)?.content;
+if (!content) throw new StorageDeniedError('pinned generation is not retained', 'not-retained');
+
+// v1 emission on indexed backends (LeasedSnapshotBackendPort.readPinnedV1): the same order, messages and reasons.
+// Missing payload for ANY cause, including 'retained' + corrupt, gives 'not-retained' (no integrity error on v1).
+// Expiry uses ctx.kernelClock().
+
+// v2 path (reference implementation of readPinnedV2): adds the retention-evidence distinction.
+await ctx.assertReadAuthority([view]);                                    // denied, reason undefined
+const row = await this.#authenticV2Pin(ctx, pin);                         // null: forged/foreign/v1-provenance/wrong incarnation/post-horizon
+if (!row) throw new StorageDeniedError('Denied');                         // reason undefined, no lifecycle disclosure
+await ctx.assertReadAuthority(Object.keys(row.generations), row.authorityBinding);
+if (row.releasedAt !== null) throw new StorageDeniedError('pin released', 'released');
+if (this.#backendNowMs() >= row.expiresAtMs) throw new StorageDeniedError('pin expired', 'expired');
+if (!Object.hasOwn(row.generations, view)) throw new StorageInvalidCommandError('view is not pinned');
+const genId = row.generations[view];
+if (genId === null) return null;
+const evidence = await this.#lifecycleEvidence(genId);
+if (evidence?.retention === 'reclaimed' || evidence?.retention === 'disposed') {
+  throw new StorageDeniedError('pinned generation is not retained', 'not-retained');
+}
+return this.#readRetainedOrThrowIntegrity(genId, key);                   // 'retained' + missing/corrupt: operational error (v2 only)
+```
+
 ## 16. Verification and qualification
 
 All execution obligations in this section are `unverified`.
@@ -1522,6 +2147,28 @@ The same applicable cases run against real SQLite and Postgres:
 | Packaging | Optional-peer isolation, independent binding, installed assets and real driver bridge |
 
 Restore-witness tests run only for deployments claiming that profile. Absence of infrastructure required for a claimed profile is a failed qualification lane, not a successful skip.
+
+The existing `§16.1` rows stay word for word. The obligations below **extend** the shared corpus. They are allocated to the lot that delivers each capability, with no qualification claimed before that lot and no skip when database infrastructure is absent. **Existing v1 obligations are preserved as published in 0.30.1, the three typed reasons included. They are proven independently of the v2 cases, on every runtime kind and every durable backend that claims v1.**
+
+**E0 — Existing obligations, kept.** Each E0 case runs on **two fixtures** in K5b-2: the *legacy fixture* (`kernel.spec.ts:1363-1376`, unchanged: `TestGenerationStore`, `generations()`) and the *indexed fixture* (`TestIndexedGenerationBackend`, descriptor-less, `fencing: 'none'`; `open()` returns a target combining `generationsExact(catalogue claim)` and `leasedSnapshotsV1()`; its `rebase` wrapper asserts `outcome === 'rebased'` and returns the handle; its `dropGeneration` maps to `corruptGeneration`). The case source in `generation-corpus.ts:71-199` stays **byte-identical**.
+- E0-1 `beginCapturesBaseCase` (`:71-92`), unchanged: frozen handle and base (`:82-83`), forged base `invalid-command` (`:87`), stale `cas-conflict` (`:88`), caller-chosen id `not-found` (`:91`). The last assertion also covers R6-N08 on the indexed fixture.
+- E0-2 `staleBaseRaceCase` (`:94-119`), unchanged on both fixtures. The descriptor-less indexed fixture keeps the `commit:c0` overwrite legal (D7). **Twins (SF-3; indexed only, new cases):** descriptor `{ recordRules: [{ prefix: 'commit:', mutability: 'immutable-canonical' }, { prefix: 'ref:', mutability: 'mutable-visibility', observationDomain: 'refs' }], observationDomains: ['refs'], privateViewPrefixes: [] }` plus the Q1-A tombstone fields. Each `stage` carries `observationFrontier: { domains: { refs: '<n>' } }` with valid increasing stamps. (i) *Immutable twin:* the `commit:c0` byte change → `idempotency-conflict`, predecessor unchanged. (ii) *Mutable twin:* the same race with `commit:` classified `'mutable-visibility'` (domain `refs`) → passes and reads `'old-revalidated'`.
+- E0-3 `sealPublishAtomicCase` (`:132-158`), unchanged on both fixtures.
+- E0-4 `leasedPinCase` (`:160-199`) on **v1**, unchanged on both fixtures, **including** `expectReason(… 'expired')` (`:183`) and `expectReason(… 'released')` (`:191`). Added assertions (new `leasedPinV1ContractCase`, both fixtures): unknown pin → `not-found`; `leasedSnapshotsV1()` and each method throw `unsupported-profile` **synchronously** without v1; ordinary authorization denial → `denied` with `reason === undefined`; a `ttlMs` of 7 days + 1 ms is accepted on v1 (no ceiling).
+- E0-5 The `not-retained` block (`:194-198`) stays in the v1 case, unchanged, with `expectReason(… 'not-retained')` (`:198`). Legacy fixture: `dropGeneration` deletes the row (`reference-store.ts:465-471`). Indexed fixture: `dropGeneration` → `corruptGeneration` (payload removed, E1 still `'retained'`) → v1 `'not-retained'`. **Added v1 twin (indexed):** `disposeGenerationMandatory` (E1 `'disposed'`) → v1 `'not-retained'`, and view purge → v1 `'not-retained'`. **v2 counterparts** (in `leasedPinV2Case`, not in E0): disposal → `'not-retained'`; corruption under `'retained'` → operational integrity error. Only v2 distinguishes the two.
+- E0-6 `kernel.spec.ts:1395-1409` refusal test, unchanged, plus: `generations()` on an indexed-only backend → `unsupported-profile` (old consumer / new runtime); `generationsExact(claim)` with a non-ratified digest, a wrong version, or on a legacy store → `unsupported-profile`; v2 refused without a declared v2 claim or with an invalid `leasePolicyV2`; a declared claim whose version or digest is wrong is not advertised; a backend carrying both store kinds → `invalid-command` at `createKernel`.
+- E0-7 `tests/engram-memory/contract-vectors.spec.ts`, complete and **unmodified** (`:30-39`, `:84-87`, `:156-175`), plus a separate **runtime** compatibility proof (K5b-2, `kernel.spec.ts`). (i) A memory-shaped composition (`moduleId: 'engram-memory'`, legacy store qualifying both K5 profiles) acquires v1 through `leasedSnapshotsV1()` **and** `generations()`. It runs `pin` → `readPinned` value → `release` → `denied` `'released'`, expiry → `denied` `'expired'`, `dropGeneration` → `denied` `'not-retained'`, and an unknown pin → `not-found`. (ii) The same sequence on the indexed reference backend through `leasedSnapshotsV1()`. (iii) The advertised v1 claim equals `fa8c5d8b…` on both. `MEMORY_PINNED_PROFILES` is unchanged, `equivalence.json` keeps `pending-qualification`, and no kernel path emits the memory-domain digest as a K5 claim. Advertisement alone is not accepted as proof.
+- E0-8 `scope-runtime.spec.ts:301-309` (frozen catalogues) and the comments suites (`comments-contract-boundaries.spec.ts:319-322, 528`), unchanged and green after `PROFILE_IDS` is extended.
+
+| Owning lot | Required proof (only capabilities that lot delivers) |
+|---|---|
+| **K5b-1** (pure catalogue, types, configuration validation) | **errors.ts (CTD-1b):** for every **valid typed** argument list — `()`, `(msg)`, `(msg, undefined)`, `(msg, 'expired')`, `(msg, 'released')`, `(msg, 'not-retained')` — the instance's `name`, `message`, `code`, `instanceof`, own-property set and `reason` value equal those of the 0.30.1 class. A type-level test asserts that `StorageDeniedReason` is exactly `'expired' \| 'released' \| 'not-retained'`. `Object.isFrozen(STORAGE_DENIED_REASONS)`, and mutation throws `TypeError` (m3). `isStorageDeniedReason` accepts exactly the three values. An invalid untyped reason → `RangeError` (m1). **descriptor.ts:** `validateGenerationDescriptorConfig` rejects each (1)–(7) case of §12.2 B; it is configuration-only and is not asked to judge staged values. `generationDescriptorDigest` is stable under rule reordering. **profiles.ts:** `GENERATION_FAMILY_CATALOGUE` is typed `GenerationFamilyClaim` (not `ProfileClaim`), frozen, and contains the ratified Rule 7.2 rows, recomputed in the test from the meaning strings. `matchesGenerationClaim` is exact on all three fields. **Type conformance (`tsc`, no runtime):** for each preserved method `m` ∈ {`begin`, `sealStep`, `publish`, `abort`, `state`, `pointer`, `readRecord`, `readProjection`, `receipt`, `journal`, `dispose`}, the parameters of `GenerationRuntime[m]` are assignable to those of `GenerationsPort[m]` and the return types are identical (`IsExact`). `stage` is checked with `GenerationInput` assignable to `GenerationStageInput`. `rebase` is asserted to return `Promise<GenerationRebaseResult>` (deliberate D1, excluded from assignability). `LeasedSnapshotsV1Port` methods are `IsExact` to `GenerationRuntime` `pin/readPinned/release`. **No runtime change:** `git diff --exit-code` on `src/storage/generations.ts`; E0-7 unmodified and green; every existing suite green. K5b-1 claims no runtime negotiation, advertisement, acquisition or old-runtime rejection. |
+| **K5b-2** (composition, binding, advertisement, acquisition, indexed runtime, reference backend) | **E0-1 to E0-8 on both fixtures. v1 reasons (CTD-1b), independently of v2:** E0-4, E0-5 and E0-7 green on the legacy and the indexed fixture. **Composition (R6-N05/N07):** `createKernel` rejects an invalid descriptor, ambiguous prefixes, both store kinds, unmet `requiredClaims`, and `fencing: 'required'` without `maintenance`. `bind` re-checks `requiredClaims`. **Applied registration:** the same input is accepted descriptor-less and rejected (unclassified key) with the registered descriptor; immutable dedup acts only with the descriptor; reopening the same incarnation with a different descriptor digest → `invalid-command`. **Negotiation:** `profiles` and `capability()` advertise only catalogue-equal declared claims; `generations()` on an indexed backend → `unsupported-profile`; `generationsExact` mismatch → `unsupported-profile`; `leasedSnapshotsV2(expected)` is exact; `CONSUMER_REQUIREMENTS` local-live/product-live name v2; `CONSUMER_CLAIM_REQUIREMENTS` and `satisfiesClaimRequirements` are exact; `PROFILE_DEFINITIONS` has the v2 entry. **Executable input validation (moved from K5b-1, SF-2):** staged `null` (authorized vs unauthorized); membership removal authorized vs unauthorized; relationship removal on an immutable type; unregistered relation; undeclared domain. **B13 (table A):** one assertion per row, including `sealStep` budgets 0, −1, 1.5 and `NaN` rejected before authority. **Typed seal (R6-N02):** a frozen list with records, projections, memberships (`true`, authorized `false`) and relationships (`add`, mutable `remove`) seals to `{ sealed, 0 }`. Mutating any one entry between steps — string→other string, `true`→`false`, `add`→`remove`, or removal of the entry — → `'sealed input changed'`, with the step committing nothing. An unauthorized `null` → `'sealed input changed'`. **dispose:** sorted, frozen, `maintain`-only, excluding live v1 **and** v2 pins and active states; `state()` → `null` after reclamation while `receipt()`/`journal()` survive. **Maintenance fence (R6-N04):** with `fencing: 'required'`, `dispose(view)` (exact signature) succeeds with a valid maintenance fence, is `denied`/`undefined` with no authority or a `null` fence, and gets a fence failure with a stale fence; caller writes without a fence → `denied`. **Precedence (R6-N08):** a reclaimed handle with a mismatched base on `stage`/`sealStep`/`publish`/`abort` → `not-found`; `''` and `'__proto__'` generation ids → `invalid generation`; `rebase` of a reclaimed, explicitly aborted generation → `not-found`. **B8:** (a1) *seal-time:* A@8 and B@11 staged against frontier 7; a publication raises the frontier to 10 **before** sealing; `sealStep` → `cas-conflict` `'stale observation frontier'` on A. (a2) *publish-time:* A@8 sealed against frontier 7 (`minStamp = 8`); the test-only seam `raiseObservationFrontier(view, 'd', '10')` raises the stored frontier without changing the pointer; `publish` → `cas-conflict` `'stale observation frontier'` (not `'stale generation base'`), with the pointer unchanged. The mutant that removes the publish-time check fails (a2). (b) ordinary publish, no rebase, of a stale capture staged on a post-G1 base → `cas-conflict`; (c) explicit membership removal with a stale stamp → `cas-conflict`; unauthorized removal → `invalid-command`; (d) relationship stamps validated; immutable relationship removal → `invalid-command`; (e) per-entry stamps preserved across `rebase`, never upgraded by a later `stage`; (f) untouched domains preserved across publish; (g) lower-stamp replacement, undeclared domain, missing stamp (`invalid-command` on an initial domain, `cas-conflict` with a published frontier); (h) typed closure eviction over record/membership/projection, plus seal rejection of an inconsistent surviving projection. **B9:** (a) a retry under a renewed fence and fresh grant returns the successor **unmodified** in each of `staging`, `sealing`, `sealed`, `published`, `superseded`, `aborted`; (b) `report-pruned` → a complete `tip.handle` that a write-only grant can abort, while mismatched options give `idempotency-conflict`; (c) successor and predecessor reclaimed by `dispose(view)` → `successor-reclaimed`, never `not-found`; (d) mandatory disposal → `successor-disposed`; (e) private purge → `private-disposed`, no digest comparison, E1/E1L free of view names and private material; (f) producer: omitted equals explicit-equal digest; mismatch → `idempotency-conflict`; producer on an unbound predecessor → `invalid-command`; (g) the retired predecessor cannot `stage`/`sealStep`/`publish`/`abort` (`:120`/`:136`/`:153`/`:199` messages; `not-found` once reclaimed), and a repeated rebase never mints a second successor; (h) race: successor published between recovery and abort → abort `invalid-command`; recovery reports tip `published`; no `begin`; a denied or fenced abort leads to no `begin`; (i) null-sentinel lineage up to 64 hops, 65 → `invalid-command`; exhaustion leaves no orphan successor, no partial E1/E1L/E2/E3 and an unchanged predecessor. **(j) already-published recovery:** the successor is published, then a retry returns `'rebased'` with `state: 'published'`, and the procedure performs no `sealStep`/`publish`/`abort`/`begin`. **(k) subsequent rebase:** P→S, then S→S2 (S2 in `staging`); retry on P → `successor-rebased`, `tip.generation === S2`, `tip.steps === 2`, usable `tip.handle`; continuing from the tip publishes S2; after S2 publishes, retry on P reports tip `published` and binding `consumed`. **(l) restart after explicit abort:** tip aborted explicitly → binding `released` → `begin` with the same producer id succeeds as a new lineage; `begin` while a lineage is `active` → `'producer generation is bound to a live lineage'`; `begin` after publish → `'producer generation already published'`. **(m) view purge:** an in-flight tip → `aborted`/`purged`, `disposed`; recovery → `successor-disposed` (committed view, digest compared) with `tip.retirement.kind === 'purged'`; binding `released`. **B10 (R6-N03):** (i) *payload-redundant, no genuine intersection:* staged closure {`commit:X` (identical bytes already in Δ), `m:commit:X`, relationship `parent(commit:X, commit:W)`, `p:summary:X`}; Δ holds only the identical `commit:X` → the whole closure is carried, none of it is reported, and the payload is not re-inserted. (ii) *genuine intersection:* the same closure with `p:summary:X` also written in Δ → the whole closure is evicted (record, membership, relationship, projection) and reported, and the canonical payload of `commit:X` stays. (iii) *already-published membership:* `m:commit:X` published identically in Δ → not carried, not reported, and the closure is not evicted on its account. (iv) different bytes → `idempotency-conflict`. **B11 (v2):** forged, foreign module/scope, wrong-incarnation, v1-provenance, post-horizon, unpublished-id and invalid historical-`null` tokens → `reason === undefined` before any retention check; atomic vector acquisition; unpinned view → `invalid-command`; `'reclaimed'`/`'disposed'` → `'not-retained'` vs corrupt `'retained'` → integrity error; precedence released → expired → unpinned → not-retained. **R6-N11:** `ttlMs = maxPinTtlMs` accepted, `+1` → `'pin lifetime exceeds the profile ceiling'` (v2); invalid policies refused; metadata reclaimable exactly at `expiresAt + pinMetadataRetentionMs` and not extended by a late release; v1 unaffected. **R6-N06:** a pin row without `profile` resolves as v1 and is `denied`/`undefined` on v2. **M8:** maxima enforced; a caller budget can only lower them; clean rollback. **CTD-1:** v1/v2 provenance isolation (v1 given a v2 id → `not-found`; v2 given a v1 id → `denied`/`undefined`). |
+| **S2g** (Row 16) / **P2g** (Row 39) | Durable implementation of `GenerationBackendPort` and `LeasedSnapshotBackendPort` (v1 and v2), with static claims declared only after the corpus is green on real SQLite (S2g) and real PostgreSQL 17 (P2g, `plan/09:392`). The whole K5b-2 indexed corpus. **The v1 reason cases on the real backend, as a separate gate item** (E0-4/E0-5 and the v1 twins; kernel-clock expiry; `profile` column default). E1/E1L/E2/E3/view registry persistence across restart; indexed delta-manifest overlap; structural sharing; restart-durable v2 pin metadata, policy validation and horizon; retained/reclaimed/disposed evidence vs injected corruption (v2) and `not-retained` for both (v1); **commit-before-response rebase recovery** (crash after commit; a retry with a renewed fence returns the same lineage tip); `SERIALIZABLE` (P2g) / coordinated-writer (S2g) bounds and deadlines; aged/weighted scheduling and opposite-arrival-order tests. |
+| **S3** (Row 17, SQLite) and **L3b-P-Core** (Row 41, Postgres; with the P2c profiles where applicable, `plan/09:319, 379`) | In-transaction §4.3 ordering under concurrent `ScopeGrant`/L6a revocation, barrier activation, maintenance-fence change, and mandatory disposal or view purge racing `publish`, `rebase`, recovery, reads, `dispose(view)`, v2 `pin`/reopening and `readPinned`. `reason === undefined` beats `'released'/'expired'/'not-retained'` on v2, and authorization denial beats the reasons on v1. Mandatory disposal and view purge override live pins. Private purge erases R/E2/E3/private metadata, after which recovery returns `private-disposed`. **v1 reason cases re-run on the hardened backend, separately from v2.** |
+| **L3a-L1** (Row 18) / **L3a-L3** (Row 40) | Homogeneous per-`stage()` stamps over refs, membership removals, projections and relationships; rebuilding from the new base and fresh observations; tombstone non-resurrection (Q1 A); the Rule 2.5 state table, including the race, denied-abort, already-published, subsequent-rebase and restart-after-abort branches; budget-exhaustion `abort` followed by a fresh `begin`; Postgres parity in L3a-L3. |
+| **L3a-L2** (Row 20), **L7b-R** (Row 26), **Δ-G1-S..Δ-G3-S** (Rows 27–29), **L9-S** (Row 46) | Single-view and multi-repository continuation over **v2**: authenticated reopening under fresh authority (Q2 A, ratified), or a stale-boundary restart; deterministic stale-boundary restart on `'not-retained'`; never a page mixed from different vectors; `isStorageDeniedReason` checks under which `undefined` or an unknown reason never resyncs. |
+| **L3b-P-Core** (Row 41) | PostgreSQL 16 **and** 17 matrix (`plan/09:90, 390-392`); `SERIALIZABLE` contention, deadlock freedom and uncertain-commit recovery for every claimed profile (`generations-v1` revised, `leased-snapshots-v1`, `leased-snapshots-v2`); zero missing-infrastructure skips. |
 
 ### 16.2 Comments evidence
 
