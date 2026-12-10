@@ -6,7 +6,15 @@ import type { CorpusFixturePin } from "./diagram-registry.js";
 import { ARCHI2_KINDS, ARCHI2_LIFECYCLE } from "./archi2-kinds.js";
 import { ARCHI2_RELATIONS, ARCHI2_TUPLES } from "./archi2-relations.js";
 function deepFreeze<T>(value: T): T {
-  if (value !== null && typeof value === "object") { if (!Object.isFrozen(value)) Object.freeze(value); for (const c of Object.values(value)) deepFreeze(c); }
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (!Object.isFrozen(value)) {
+    Object.freeze(value);
+  }
+  for (const c of Object.values(value)) {
+    deepFreeze(c);
+  }
   return value;
 }
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
