@@ -6,8 +6,10 @@
 // and labels already appear verbatim in the formal block of the same row).
 // `docs` is a non-hashed sibling (D-06): the S8a tests prove
 // contentDiagramDigest(withDocs) === contentDiagramDigest(withoutDocs).
-// archimate@2's commonPatterns-led sparse overlay is lot S8b. Zero node:*.
+// archimate@2's commonPatterns-led sparse overlay is lot S8b. The marker schema
+// and its YAML cell come from docs-marker.ts, their single source. Zero node:*.
 import type { NativeAttributeValue } from "../ontology-guardian/diagram-native-types.js";
+import { markerCell, markerSchema, type MarkerPin } from "./docs-marker.js";
 import { NATIVE_DIAGRAM_PROFILE_PINS } from "./metamodel-pins.js";
 
 export interface ProfileDocsExample { readonly rows: readonly (readonly string[])[]; readonly title: string; }
@@ -57,9 +59,8 @@ const sortDeep = (v: unknown): unknown =>
     ? Object.fromEntries(Object.keys(v as Record<string, unknown>).sort().map((k) => [k, sortDeep((v as Record<string, unknown>)[k])]))
     : v;
 
-/** §1.2/§3.3(a): the canonical marker cell a generated tab starts from, pinned to the profile's native ref. */
-const marker = (metamodel: string, ref: string, documentId: string): string =>
-  `format: engram.sheet-diagram/1\ndocumentId: ${documentId}\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: ${metamodel}\nref: ${ref}\nprofileRefs: [${metamodel}@${ref.split(".")[0]}]`;
+/** §1.2/§3.3(a): the marker cell a generated tab starts from — docs-marker's schema plus the §1.2 default profileRefs. */
+const marker = (pin: MarkerPin, documentId: string): string => markerCell(pin, documentId, [`${pin.metamodel}@${pin.ref.split(".")[0]}`]);
 
 const GENERIC: ProfileDocsOverlay = {
   summary: "Generic boxes-and-lines base (generic@2): node, container, legend entities; link, contains, association relations.",
@@ -74,7 +75,7 @@ const GENERIC: ProfileDocsOverlay = {
   },
   constraints: { containment: "contains links form an acyclic tree rooted at a container or legend." },
   examples: [{ title: "Node attributes and a link", rows: [
-    ["meta", "engram.diagram", marker("generic", "2.0.0", "document:demo-generic")],
+    ["meta", "engram.diagram", marker({ metamodel: "generic", ref: "2.0.0" }, "document:demo-generic")],
     ["entity", "entity:a", "type: node\nattributes:\n  category: demo\n  createdAt: \"2026-12-07\"\n  duration: { value: 30, unit: min }\n  name: Node A\n  owner: entity:b\n  pinned: true\n  state: active\n  tags: [alpha, beta]\n  weight: { value: 5, unit: unit }"],
     ["entity", "entity:b", "type: node\nattributes:\n  name: Node B"],
     ["relation", "relation:r1", "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: connects"],
@@ -97,7 +98,7 @@ const UML: ProfileDocsOverlay = {
   },
   constraints: { "uml-generalization": "generalization edges form an acyclic dag.", "uml-package-containment": "packageContainment links form an acyclic tree." },
   examples: [{ title: "Classes with a stereotype and an association", rows: [
-    ["meta", "engram.diagram", marker("uml", "2.0.0", "document:demo-uml")],
+    ["meta", "engram.diagram", marker({ metamodel: "uml", ref: "2.0.0" }, "document:demo-uml")],
     ["entity", "entity:order", "type: class\nattributes:\n  abstract: false\n  isStatic: false\n  name: Order\n  stereotypes: [entity:st-1]\n  visibility: public"],
     ["entity", "entity:item", "type: class\nattributes:\n  name: Item\n  visibility: private"],
     ["entity", "entity:st-1", "type: stereotype\nattributes:\n  extends: [class]\n  name: persistent"],
@@ -132,7 +133,7 @@ const ARCHI: ProfileDocsOverlay = {
   ],
   constraints: { "archi-composition": "partOf links form an acyclic tree." },
   examples: [{ title: "Service reads a store", rows: [
-    ["meta", "engram.diagram", marker("archi", "1.0.0", "document:demo-archi")],
+    ["meta", "engram.diagram", marker({ metamodel: "archi", ref: "1.0.0" }, "document:demo-archi")],
     ["entity", "entity:svc-a", "type: service\nattributes:\n  category: demo\n  evidence: [src/gw.ts:1]\n  lifecycle: current\n  name: Gateway\n  role: Routes traffic"],
     ["entity", "entity:db-1", "type: store\nattributes:\n  category: demo\n  evidence: [src/db.ts:1]\n  form: database\n  lifecycle: current\n  name: Sessions\n  role: Holds sessions\n  writerPolicy: single-writer"],
     ["relation", "relation:r1", "type: accesses\nsource: entity:svc-a\ntarget: entity:db-1\nattributes:\n  evidence: [src/gw.ts:44]\n  label: reads\n  lifecycle: current\n  mode: read"],
@@ -155,7 +156,7 @@ export function buildProfileDocs(profileId: string): Readonly<Record<string, unk
   const overlay = OVERLAYS[profileId];
   const pin = overlay === undefined ? undefined : NATIVE_DIAGRAM_PROFILE_PINS.find((p) => p.profileId === profileId);
   if (overlay === undefined || pin === undefined) return null;
-  const tabTemplate = { header: ["type", "key", "value"], marker: sortDeep({ format: "engram.sheet-diagram/1", documentId: "document:<slug>", schemaVersion: { major: 1, minor: 1 }, revision: 1, metamodel: pin.metamodel, ref: pin.ref }) };
+  const tabTemplate = { header: ["type", "key", "value"], marker: sortDeep(markerSchema(pin)) };
   return {
     summary: overlay.summary,
     valueCodec: VALUE_CODEC,
