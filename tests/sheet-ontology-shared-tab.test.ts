@@ -13,7 +13,8 @@ import type { DiagramTabMeta, MetamodelResolver, NativeProfilePin, PortableDiagr
 // `documentId` guards, local-semantic-row refusal, and the `selfContained` flatten export.
 // Tabs are minted by the merged S6 export, so every cell the resolver reads is codec bytes.
 
-const HEX_A = "aa".repeat(32), HEX_B = "bb".repeat(32);
+const HEX_A = "aa".repeat(32);
+const HEX_B = "bb".repeat(32);
 const CONTRACT_PIN = { id: "diagram-presentation", version: "1", contentDigest: HEX_B } as const;
 const TEXT: NativeAttributeSchema = { name: "name", kind: "text", required: true, maxLength: 200 };
 const CAMERA = { x: 0, y: 0, zoom: 1 };
@@ -115,11 +116,14 @@ describe("S7c §1.7 importSharedSemanticTab — workbook-context merge (fx-09)",
     if (direct.ok) expect(flat.rows).toEqual(direct.rows);
   });
   it("resolves all 15 linked views of one source to the same flattened canonical bytes (fx-09)", () => {
-    const document = documentOf(), source = mint("Source", { document, view: viewOf("source-view") });
+    const document = documentOf();
+    const source = mint("Source", { document, view: viewOf("source-view") });
     for (let i = 0; i < 15; i += 1) {
       const dependent: PortableDiagramBundle = { document, view: viewOf(`v${i}`), meta: { ...META, semanticSourceTab: "Source" } };
-      const linked = mint(`View ${i}`, dependent), tabs = [source, linked];
-      const res = importSharedSemanticTab(linked, tabs, R), flat = flattenSharedSemanticTab(linked, tabs, R);
+      const linked = mint(`View ${i}`, dependent);
+      const tabs = [source, linked];
+      const res = importSharedSemanticTab(linked, tabs, R);
+      const flat = flattenSharedSemanticTab(linked, tabs, R);
       expect(res.ok, `view v${i}`).toBe(true);
       expect(flat.ok, `view v${i}`).toBe(true);
       if (!res.ok || !flat.ok) continue;
@@ -143,6 +147,24 @@ describe("S7c §1.7 importSharedSemanticTab — workbook-context merge (fx-09)",
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.diagnostics).toContainEqual(expect.objectContaining({
       code: "sheet-attribute-codec-error", path: "/relations/relation:r1/source" }));
+  });
+  it("reports a merged error from the source rows on the source physical tab and row", () => {
+    const { source, linked } = workbookOf();
+    const ent = source.rows.find((r) => r[1] === "entity:a")!;
+    const broken: SheetTab = { name: source.name, rows: [...source.rows.map((r) => [...r]), [...ent]] };
+    const res = importSharedSemanticTab(linked, [broken, linked], R);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.diagnostics).toContainEqual(expect.objectContaining({
+      code: "sheet-duplicate-key", tab: "Source", row: broken.rows.length }));
+  });
+  it("reports a merged error from the dependent rows on its own physical tab and row", () => {
+    const { source, linked } = workbookOf();
+    const occ = linked.rows.find((r) => r[1] === "occ:a")!;
+    const dupOwn: SheetTab = { name: linked.name, rows: [...linked.rows.map((r) => [...r]), [...occ]] };
+    const res = importSharedSemanticTab(dupOwn, [source, dupOwn], R);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.diagnostics).toContainEqual(expect.objectContaining({
+      code: "sheet-duplicate-key", tab: "View", row: dupOwn.rows.length }));
   });
 });
 
@@ -168,9 +190,19 @@ describe("S7c §1.7 guards — unknown, non-diagram, chained and mismatched link
     dangling(importSharedSemanticTab(linked, [business, linked], R), "Source");
   });
   it("refuses a chained link whose source itself carries semanticSourceTab", () => {
+    const { linked } = workbookOf();
+    const document = documentOf();
+    const root = mint("Root", { document, view: viewOf("root-view") });
+    const mid = mint("Source", { document, view: viewOf("mid"),
+      meta: { ...META, semanticSourceTab: "Root" } });
+    dangling(importSharedSemanticTab(linked, [root, mid, linked], R), "Source");
+  });
+  it("resolves tabs passed via options.tabs when positional tabs is undefined", () => {
     const { source, linked } = workbookOf();
-    const mid = withMarker(source, `${markerCell(source)}\nsemanticSourceTab: Root`);
-    dangling(importSharedSemanticTab(linked, [mid, linked], R), "Source");
+    const res = importSharedSemanticTab(linked, undefined, R, { tabs: [source, linked] });
+    expect(res.ok, JSON.stringify(res).slice(0, 600)).toBe(true);
+    const flat = flattenSharedSemanticTab(linked, undefined, R, { importOptions: { tabs: [source, linked] } });
+    expect(flat.ok, JSON.stringify(flat).slice(0, 600)).toBe(true);
   });
   it("refuses a documentId mismatch between dependent and source markers", () => {
     const { linked } = workbookOf();
@@ -190,5 +222,35 @@ describe("S7c §1.7 guards — unknown, non-diagram, chained and mismatched link
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.diagnostics).toContainEqual(expect.objectContaining({
       code: "sheet-duplicate-key", subjectRef: "entity:local-only" }));
+  });
+  it("refuses a source tab whose marker format is not engram.sheet-diagram/1", () => {
+    const { source, linked } = workbookOf();
+    const bogus = withMarker(source, markerCell(source).replace("engram.sheet-diagram/1", "bogus/99"));
+    dangling(importSharedSemanticTab(linked, [bogus, linked], R), "Source");
+  });
+  it("refuses when both markers lack documentId, metamodel and ref pins", () => {
+    const { source, linked } = workbookOf();
+    const stripPins = (cell: string): string => cell.split("\n")
+      .filter((l) => !/^(documentId|metamodel|ref):/.test(l)).join("\n");
+    const bareSource = withMarker(source, stripPins(markerCell(source)));
+    const bareLinked = withMarker(linked, stripPins(markerCell(linked)));
+    dangling(importSharedSemanticTab(bareLinked, [bareSource, bareLinked], R), "Source");
+  });
+  it("refuses a blank semanticSourceTab even when a blank-named tab exists", () => {
+    const { source, linked } = workbookOf();
+    const blankLinked = withMarker(linked, markerCell(linked)
+      .replace("semanticSourceTab: Source", 'semanticSourceTab: ""'));
+    const blankSource: SheetTab = { name: "", rows: source.rows.map((r) => [...r]) };
+    dangling(importSharedSemanticTab(blankLinked, [blankSource, blankLinked], R), "");
+  });
+  it("refuses a source tab with duplicate unnumbered marker rows", () => {
+    const { source, linked } = workbookOf();
+    const lines = markerCell(source).split("\n");
+    const cut = Math.ceil(lines.length / 2);
+    const dup: SheetTab = { name: source.name, rows: [source.rows[0]!,
+      ["meta", "engram.diagram", lines.slice(0, cut).join("\n")],
+      ["meta", "engram.diagram", lines.slice(cut).join("\n")],
+      ...source.rows.slice(2).map((r) => [...r])] };
+    dangling(importSharedSemanticTab(linked, [dup, linked], R), "Source");
   });
 });

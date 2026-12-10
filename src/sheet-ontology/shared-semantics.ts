@@ -9,56 +9,12 @@ import type { ImportDiagramOptions, ImportDiagramResult } from "./diagram-import
 import { exportDiagramToSheetRows } from "./diagram-export.js";
 import type { ExportDiagramOptions, ExportDiagramResult } from "./diagram-export.js";
 import { sortDiagnostics } from "./diagram-export-guards.js";
-import { coreHeader, MARKER, normHeader, partIndex } from "./diagram-import-rows.js";
-import { joinCellParts, parseYamlCell, splitCellParts } from "./yaml-cell.js";
+import { MARKER, partIndex } from "./diagram-import-rows.js";
+import { splitCellParts } from "./yaml-cell.js";
+import { isSemantic, markerOf, typeKeyOf } from "./shared-semantics-marker.js";
 import { stringifyYamlCell } from "./yaml-emit.js";
 import type { MetamodelResolver, SheetDiagnostic, SheetDiagnosticCode, SheetTab } from "./types.js";
 type Cells = readonly unknown[];
-interface MarkerInfo {
-  readonly row: number;
-  readonly head: readonly string[];
-  readonly value: Record<string, unknown>;
-  readonly markerIndexes: ReadonlySet<number>;
-}
-const txt = (cell: unknown): string => (typeof cell === "string" ? cell : "");
-const isBlankRow = (cells: Cells): boolean =>
-  cells.every((c) => c === null || c === undefined || (typeof c === "string" && c.trim() === ""));
-/** §1.7: the semantic rows a source tab owns — `meta` typedef/port/resource/extension, `entity`, `relation`. */
-const isSemantic = (type: string, key: string): boolean =>
-  type === "entity" || type === "relation" ||
-  (type === "meta" && /^(typedef|port|resource|extension):/.test(key));
-const typeKeyOf = (cells: Cells, head: readonly string[]): readonly [string, string] =>
-  [txt(cells[head.indexOf("type")]).trim(), txt(cells[head.indexOf("key")]).trim()];
-/** §1.2/§1.4: the marker of a diagram tab, read by normalized header and joined over its parts. */
-function markerOf(tab: SheetTab): MarkerInfo | null {
-  const rawHead = (tab.rows[0] ?? []).map((c) => (typeof c === "string" ? normHeader(c) : ""));
-  const head = [...rawHead];
-  while (head.length > 0 && head[head.length - 1] === "") head.pop();
-  if (!coreHeader(head) || head.length !== new Set(head).size) return null;
-  let first = -1;
-  const markerIndexes = new Set<number>();
-  tab.rows.forEach((cells, i) => {
-    if (i === 0 || isBlankRow(cells)) return;
-    if (first < 0) first = i;
-    const [type, key] = typeKeyOf(cells, head);
-    if (type === "meta" && key === MARKER) markerIndexes.add(i);
-  });
-  if (first < 0 || !markerIndexes.has(first)) return null;
-  const vi = head.indexOf("value"), pi = partIndex(head);
-  const markerRows = [...markerIndexes].map((i) => tab.rows[i]!);
-  const parts = markerRows.map((c) => (pi < 0 ? "" : txt(c[pi]).trim()));
-  const numbered = parts.filter((p) => p !== "");
-  if (numbered.length > 0) {
-    const valid = numbered.length === parts.length
-      && numbered.map(Number).sort((a, b) => a - b).every((n, i) => Number.isSafeInteger(n) && n === i + 1);
-    if (!valid) return null; // malformed parts stay S7a's refusal to make
-  }
-  const text = markerRows.length === 1 ? txt(markerRows[0]![vi])
-    : joinCellParts([...markerRows].sort((a, b) => Number(txt(a[pi]).trim()) - Number(txt(b[pi]).trim()))
-      .map((c) => txt(c[vi])));
-  const parsed = parseYamlCell(text);
-  return parsed.ok ? { row: first + 1, head, value: parsed.value, markerIndexes } : null;
-}
 function diag(tab: string, row: number, subjectRef: string, message: string,
   code: SheetDiagnosticCode = "sheet-dangling-reference", path = "/semanticSourceTab"): SheetDiagnostic {
   return { origin: "engram", severity: "error", code, nativeCode: code, path, subjectRef, message, tab, row, column: 2 };
@@ -76,19 +32,28 @@ function remap(cells: Cells, from: readonly string[], head: readonly string[]): 
 /** §1.7 import: a linked tab merges its source semantics under its own rows for S7a; no-link tabs delegate unchanged. */
 export function importSharedSemanticTab(tab: SheetTab, tabs: readonly SheetTab[] | undefined,
   resolver: MetamodelResolver, options?: ImportDiagramOptions): ImportDiagramResult {
-  const linked = markerOf(tab), link = linked?.value["semanticSourceTab"];
+  const workbook = tabs ?? options?.tabs;
+  const linked = markerOf(tab);
+  const link = linked?.value["semanticSourceTab"];
   if (linked === null || typeof link !== "string") {
-    return importSheetRowsToDiagram(tab.rows, resolver, { ...options, tabName: tab.name, tabs });
+    return importSheetRowsToDiagram(tab.rows, resolver, { ...options, tabName: tab.name, tabs: workbook });
   }
   const at = (message: string): Refusal => refuse([diag(tab.name, linked.row, link, message)]);
-  const source = tabs?.find((candidate) => candidate.name === link);
+  if (link.trim() === "") return at("semanticSourceTab must name a non-empty tab (§1.7)");
+  const source = workbook?.find((candidate) => candidate.name === link);
   if (source === undefined) return at(`semanticSourceTab ${link} names no tab in the workbook context (§1.7)`);
   const srcMarker = markerOf(source);
   if (srcMarker === null) return at(`semanticSourceTab ${link} is not a diagram tab (§1.7)`);
+  if (srcMarker.value["format"] !== "engram.sheet-diagram/1") {
+    return at(`semanticSourceTab ${link} is not a supported diagram tab (§1.7)`);
+  }
   if (srcMarker.value["semanticSourceTab"] !== undefined) {
     return at(`semanticSourceTab ${link} is chained: its source tab carries its own link (§1.7)`);
   }
-  const samePin = srcMarker.value["documentId"] === linked.value["documentId"]
+  const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+  const samePin = nonEmpty(linked.value["documentId"]) && nonEmpty(linked.value["metamodel"])
+    && nonEmpty(linked.value["ref"])
+    && srcMarker.value["documentId"] === linked.value["documentId"]
     && srcMarker.value["metamodel"] === linked.value["metamodel"]
     && srcMarker.value["ref"] === linked.value["ref"];
   if (!samePin) return at(`semanticSourceTab ${link} does not share documentId and metamodel/ref with this tab (§1.7)`);
@@ -100,7 +65,6 @@ export function importSharedSemanticTab(tab: SheetTab, tabs: readonly SheetTab[]
       : [];
   });
   if (local.length > 0) return refuse(local);
-  const head = [...linked.head, ...srcMarker.head.filter((h) => h !== "" && !linked.head.includes(h))];
   const markerValue = { ...linked.value };
   delete markerValue["semanticSourceTab"];
   const split = splitCellParts(stringifyYamlCell(markerValue));
@@ -108,7 +72,13 @@ export function importSharedSemanticTab(tab: SheetTab, tabs: readonly SheetTab[]
     return refuse([diag(tab.name, linked.row, String(markerValue["documentId"] ?? link),
       `the unlinked marker does not fit a cell: ${split.message}`, split.code, "")]);
   }
-  const vi = head.indexOf("value"), pi = partIndex(head);
+  const baseHead = [...linked.head, ...srcMarker.head.filter((h) => h !== "" && !linked.head.includes(h))];
+  const needPart = split.parts.length > 1 && partIndex(baseHead) < 0;
+  const head = needPart ? [...baseHead, "part"] : baseHead;
+  const rawExtras = srcMarker.head.flatMap((h, i) => (h !== "" && !linked.head.includes(h) ? [srcMarker.raw[i]!] : []));
+  const rawHead = needPart ? [...linked.raw, ...rawExtras, "part"] : [...linked.raw, ...rawExtras];
+  const vi = head.indexOf("value");
+  const pi = partIndex(head);
   const firstMarker = tab.rows[linked.markerIndexes.values().next().value as number]!;
   const markerRows = split.parts.map((part, i) => {
     const cells = remap(i === 0 ? firstMarker : [], linked.head, head);
@@ -118,15 +88,22 @@ export function importSharedSemanticTab(tab: SheetTab, tabs: readonly SheetTab[]
     if (pi >= 0) cells[pi] = split.parts.length > 1 ? String(i + 1) : "";
     return cells;
   });
-  const sourceRows = source.rows.slice(1)
-    .filter((cells) => isSemantic(...typeKeyOf(cells, srcMarker.head)))
-    .map((cells) => remap(cells, srcMarker.head, head));
-  const ownRows = tab.rows.slice(1)
-    .filter((cells, i) => !linked.markerIndexes.has(i + 1))
-    .map((cells) => remap(cells, linked.head, head));
-  const merged = [head, ...markerRows, ...sourceRows, ...ownRows] as unknown as readonly (readonly unknown[])[];
-  const res = importSheetRowsToDiagram(merged, resolver, { ...options, tabName: tab.name, tabs });
-  if (!res.ok) return res;
+  const sourceKept = source.rows.slice(1).map((cells, i) => ({ cells, row: i + 2 }))
+    .filter((r) => isSemantic(...typeKeyOf(r.cells, srcMarker.head)));
+  const sourceRows = sourceKept.map((r) => remap(r.cells, srcMarker.head, head));
+  const ownKept = tab.rows.slice(1).map((cells, i) => ({ cells, row: i + 2 }))
+    .filter((r) => !linked.markerIndexes.has(r.row - 1));
+  const ownRows = ownKept.map((r) => remap(r.cells, linked.head, head));
+  const origins = [{ tab: tab.name, row: 1 }, ...markerRows.map(() => ({ tab: tab.name, row: linked.row })),
+    ...sourceKept.map((r) => ({ tab: source.name, row: r.row })), ...ownKept.map((r) => ({ tab: tab.name, row: r.row }))];
+  const merged = [rawHead, ...markerRows, ...sourceRows, ...ownRows] as unknown as readonly (readonly unknown[])[];
+  const res = importSheetRowsToDiagram(merged, resolver, { ...options, tabName: tab.name, tabs: workbook });
+  if (!res.ok) {
+    return { ...res, diagnostics: sortDiagnostics(res.diagnostics.map((d) => {
+      const origin = d.row !== undefined ? origins[d.row - 1] : undefined;
+      return origin === undefined ? d : { ...d, tab: origin.tab, row: origin.row };
+    })) };
+  }
   const meta = { ...res.meta, semanticSourceTab: link };
   return { ...res, meta, bundle: { ...res.bundle, meta } };
 }
