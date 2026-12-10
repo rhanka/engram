@@ -18,6 +18,7 @@ const D = ARCHI2_DECLARATION as unknown as R;
 const rel = (id: string) => (D["relationTypes"] as R[]).find((r) => r["id"] === id)!;
 const attr = (r: R, n: string) => (r["attributes"] as R[]).find((a) => a["name"] === n);
 const matrixTuple0 = () => ((D["constraints"] as R[]).find((c) => c["kind"] === "relationship-matrix")!["tuples"] as R[])[0];
+const matrixTuples = () => ((D["constraints"] as R[]).find((c) => c["kind"] === "relationship-matrix")!["tuples"] as unknown[]);
 describe("archi@2 profile declaration (P1)", () => {
   it("declares 21 kinds, 30 relations, 151 tuples and 4 hierarchies via the declaration", () => {
     expect([D["id"], D["version"], D["completeness"]]).toEqual(["archi@2", 2, "complete"]);
@@ -28,6 +29,8 @@ describe("archi@2 profile declaration (P1)", () => {
     expect([(D["entityTypes"] as R[]).length, (D["relationTypes"] as R[]).length, (matrix["tuples"] as unknown[]).length]).toEqual([21, 30, 151]);
     const hs = (D["constraints"] as R[]).filter((c) => c["kind"] === "hierarchy").map((c) => c["hierarchyId"]);
     expect(hs).toEqual(["archi2-composition", "archi2-source", "archi2-ownership", "archi2-deployment"]);
+    // m6: archi2-ownership pinned explicitly as the retained 4th hierarchy (mirrors archi@1).
+    expect(hs).toContain("archi2-ownership");
     const rp = (D["constraints"] as R[]).find((c) => c["kind"] === "required-parent");
     expect(rp).toEqual({ kind: "required-parent", childTypes: ["component"], parentFamilyRoots: ["package"], hierarchyId: "archi2-composition" });
   });
@@ -40,8 +43,25 @@ describe("archi@2 profile declaration (P1)", () => {
     expect(ARCHI_V2.declaration).toBe(ARCHI2_DECLARATION);
     expect(ARCHI_V2.contentDigest).toBe("01cf9680149aa4ca09fdfa8cc16c3e1fe0b66dee18c53c500d8ffedd6c22e50b");
     expect(ARCHI_V2.artifactDigest).toBe("5bc3eeb33fe678aa831ca8b50412817ca05fcc497dddc08a114ffb228225e1dc");
-    for (const v of [ARCHI2_DECLARATION, matrixTuple0()]) expect(Object.isFrozen(v)).toBe(true);
-    for (const v of [ARCHI2_KINDS, ARCHI2_KINDS[0], ARCHI2_RELATIONS, ARCHI2_TUPLES, ARCHI2_TUPLES[0]]) expect(Object.isFrozen(v)).toBe(false);
+    expect(Object.isFrozen(ARCHI2_DECLARATION)).toBe(true);
+    expect(Object.isFrozen(matrixTuples())).toBe(true);
+    expect(Object.isFrozen(matrixTuple0())).toBe(true);
+    expect(Object.isFrozen(ARCHI2_KINDS)).toBe(false);
+    expect(Object.isFrozen(ARCHI2_KINDS[0])).toBe(false);
+    expect(Object.isFrozen(ARCHI2_RELATIONS)).toBe(false);
+    expect(Object.isFrozen(ARCHI2_TUPLES)).toBe(false);
+    expect(Object.isFrozen(ARCHI2_TUPLES[0])).toBe(false);
+    for (const r of ARCHI2_RELATIONS) {
+      for (const a of r[4]) {
+        expect(Object.isFrozen(a)).toBe(false);
+        const ra = a as Record<string, unknown>;
+        for (const v of Object.values(ra)) {
+          if (v !== null && typeof v === "object") {
+            expect(Object.isFrozen(v)).toBe(false);
+          }
+        }
+      }
+    }
     expect(ARCHI_V1_PIN).toEqual({ id: "archi", version: "1.0.0", contentDigest: "81ed1a11925f9bb1d644a839cad788555ffeea876c8c09d2d0a34d6981e8b344" });
   });
   it("pins the 3 F-fixtures by raw-byte SHA-256 and recomputes the corpus digest", () => {
@@ -70,14 +90,13 @@ describe("archi@2 profile declaration (P1)", () => {
     expect(callNames).toEqual(["lifecycle", "evidence", "label", "protocol", "interactionMode",
       "criticality", "dataClass", "authAndTrust", "dataPayload", "dataEntityRef"]);
   });
-  it("pins mandat-v2 df3/df4: mode in enum and no protocol on df3 (B1)", () => {
+  it("pins mandat-v2 df3/df4 exact modes write/read and no protocol on df3 (B1)", () => {
     const doc = JSON.parse(readFileSync(join(repoRoot, "tests/fixtures/archi2/mandat-v2/document.json"), "utf8")) as R;
     const df3 = (doc["relations"] as R)["relation:df3"] as R;
     const df4 = (doc["relations"] as R)["relation:df4"] as R;
     expect(Object.keys((df3["attributes"] as R))).not.toContain("protocol");
-    const modeValues = attr(rel("accesses"), "mode")!["values"] as string[];
-    expect(modeValues).toContain((df3["attributes"] as R)["mode"]["value"]);
-    expect(modeValues).toContain((df4["attributes"] as R)["mode"]["value"]);
+    expect((df3["attributes"] as R)["mode"]["value"]).toBe("write");
+    expect((df4["attributes"] as R)["mode"]["value"]).toBe("read");
   });
 });
 describe.skipIf(!dsCloneAvailable())(`archi@2 DS executor qualification (P1)${dsSkipReason()}`, () => {
