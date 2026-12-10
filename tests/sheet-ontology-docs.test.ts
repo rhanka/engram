@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ARCHI_V1 } from "../src/ontology-guardian/archi-profile.js";
+import { ARCHI_V1, ARCHI1_TUPLES } from "../src/ontology-guardian/archi-profile.js";
 import { GOVERNED_PROFILES } from "../src/ontology-guardian/diagram-profiles.js";
-import { buildProfileDocs } from "../src/sheet-ontology/profile-docs.js";
+import { buildProfileDocs, KIND_TO_CODEC_KEY, type ValueCodecKey } from "../src/sheet-ontology/profile-docs.js";
 import { NATIVE_DIAGRAM_PROFILE_PINS } from "../src/sheet-ontology/metamodel-pins.js";
 import { NODE_SHEET_CRYPTO_PORT } from "../src/sheet-ontology/node-crypto.js";
-import { exportMetamodelRows } from "../src/sheet-ontology/metamodel-export.js";
-import type { SheetMetamodelDeclaration } from "../src/sheet-ontology/metamodel-export.js";
+import { exportMetamodelRows, type SheetMetamodelDeclaration } from "../src/sheet-ontology/metamodel-export.js";
 import { classifyMetamodelRow, createMetamodelResolver, parseMetamodelRows } from "../src/sheet-ontology/metamodel-rows.js";
 import { importSheetRowsToDiagram } from "../src/sheet-ontology/diagram-import.js";
 import { canonicalJsonBytes } from "../src/sheet-ontology/yaml-cell.js";
@@ -21,8 +20,8 @@ import type { PortableDiagramBundle, SheetDiagnostic } from "../src/sheet-ontolo
 type Json = Record<string, unknown>;
 const COMPACT = ["generic@2", "uml@2", "archi@1"] as const;
 
-/** §3.2 truth the generated docs.valueCodec must equal exactly (D-09 zero drift). */
-const VALUE_CODEC: Readonly<Record<string, string>> = {
+/** §3.2 truth the generated docs.valueCodec must equal exactly (D-09 zero drift), keyed by the closed codec set. */
+const VALUE_CODEC: Readonly<Record<ValueCodecKey, string>> = {
   boolean: "Bare true or false.",
   collection: "YAML sequence [a, b] (decoded by item schema).",
   date: 'Double-quoted ISO string ("2026-12-07").',
@@ -36,6 +35,11 @@ const VALUE_CODEC: Readonly<Record<string, string>> = {
 const declarationOf = (p: string): Json =>
   (p === "archi@1" ? ARCHI_V1.declaration : GOVERNED_PROFILES[p]!.declaration) as Json;
 const pinOf = (p: string) => NATIVE_DIAGRAM_PROFILE_PINS.find((x) => x.profileId === p)!;
+/** §4 referential integrity: the formal ids of one declaration bucket (constraints key on hierarchyId/matrixId). */
+const idsOf = (decl: Json, k: string): Set<string> => new Set(((decl[k] ?? []) as Json[]).map((x) => (x["id"] ?? x["hierarchyId"] ?? x["matrixId"]) as string));
+/** §4: the declared entity types one binary role of a relation type admits. */
+const roleTypesOf = (decl: Json, relation: unknown, role: string): readonly string[] =>
+  (((((decl["relationTypes"] ?? []) as Json[]).find((x) => x["id"] === relation)?.["roles"] ?? []) as Json[]).find((x) => x["role"] === role)?.["entityTypes"] ?? []) as readonly string[];
 
 /** §4: every attribute kind the profile's formal declarations carry (collection item kinds included). */
 function schemaKinds(declaration: Json): Set<string> {
@@ -79,7 +83,7 @@ describe("sheet-ontology S8a generated docs (§4)", () => {
     for (const p of COMPACT) {
       const docs = buildProfileDocs(p)! as Json;
       expect(docs["valueCodec"]).toEqual(VALUE_CODEC);
-      expect(Object.keys(docs["valueCodec"] as Json)).toEqual(Object.keys(VALUE_CODEC));
+      expect([...schemaKinds(declarationOf(p))].every((k) => typeof (docs["valueCodec"] as Json)[KIND_TO_CODEC_KEY[k as keyof typeof KIND_TO_CODEC_KEY]] === "string")).toBe(true);
     }
   });
 
@@ -87,30 +91,22 @@ describe("sheet-ontology S8a generated docs (§4)", () => {
     for (const p of COMPACT) {
       const docs = buildProfileDocs(p)! as Json;
       expect(Object.keys(docs)).toEqual(["summary", "valueCodec", "tabTemplate", "rowRules", "entityTypes", "relationTypes", ...(p === "archi@1" ? ["commonPatterns"] : []), "constraints", "examples", "antiPatterns"]);
-      const sorted = (o: object): void => expect(Object.keys(o)).toEqual([...Object.keys(o)].sort());
-      sorted(docs["valueCodec"] as object);
-      sorted(docs["entityTypes"] as object);
-      sorted(docs["relationTypes"] as object);
-      sorted(docs["constraints"] as object);
-      const tmpl = docs["tabTemplate"] as Json;
-      sorted(tmpl);
-      sorted(tmpl["marker"] as object);
-      for (const bucket of [docs["entityTypes"], docs["relationTypes"]] as Json[]) for (const v of Object.values(bucket)) sorted(v as object);
-      for (const ex of docs["examples"] as Json[]) sorted(ex);
-      for (const a of docs["antiPatterns"] as Json[]) sorted(a);
-      for (const c of (docs["commonPatterns"] as Json[] | undefined) ?? []) sorted(c);
+      const sortedDeep = (v: unknown): void => {
+        if (Array.isArray(v)) v.forEach(sortedDeep);
+        else if (v !== null && typeof v === "object") { expect(Object.keys(v)).toEqual([...Object.keys(v)].sort()); Object.values(v).forEach(sortedDeep); }
+      };
+      Object.values(docs).forEach(sortedDeep);
     }
   });
 
-  it("pins tabTemplate.marker to the native (metamodel, ref); profiles without an overlay stay null (S8b boundary)", () => {
+  it("pins tabTemplate.marker to the native (metamodel, ref) and imports it as a starter tab; profiles without an overlay stay null (S8b boundary)", () => {
     for (const p of COMPACT) {
-      const pin = pinOf(p), tmpl = (buildProfileDocs(p)! as Json)["tabTemplate"] as Json;
+      const pin = pinOf(p), tmpl = (buildProfileDocs(p)! as Json)["tabTemplate"] as Json, marker = tmpl["marker"] as Json;
       expect(tmpl["header"]).toEqual(["type", "key", "value"]);
-      expect((tmpl["marker"] as Json)["metamodel"]).toBe(pin.metamodel);
-      expect((tmpl["marker"] as Json)["ref"]).toBe(pin.ref);
+      expect([marker["metamodel"], marker["ref"]]).toEqual([pin.metamodel, pin.ref]);
+      expect(importSheetRowsToDiagram([tmpl["header"] as string[], ["meta", "engram.diagram", stringifyYamlCell({ ...marker, documentId: "document:t" })]], resolverOf(p)).ok).toBe(true);
     }
-    expect(buildProfileDocs("archimate@2")).toBeNull();
-    expect(buildProfileDocs("bpmn@2")).toBeNull();
+    expect(["archimate@2", "bpmn@2"].map((p) => buildProfileDocs(p))).toEqual([null, null]);
   });
 
   it("fits the §4 compact budget: summary <= 240 chars, canonical docs YAML <= 4,000 UTF-16 chars", () => {
@@ -128,20 +124,18 @@ describe("sheet-ontology S8a generated docs (§4)", () => {
       const decl = (withDocs: boolean): SheetMetamodelDeclaration => ({ metamodel: pin.metamodel, ref: pin.ref, profileId: p, contentDigest: pin.contentDigest, declaration: withDocs ? { ...base, docs } : base });
       const withDocs = exportMetamodelRows([decl(true)], { crypto: NODE_SHEET_CRYPTO_PORT });
       const withoutDocs = exportMetamodelRows([decl(false)], { crypto: NODE_SHEET_CRYPTO_PORT });
-      expect(withDocs.ok).toBe(true);
-      expect(withoutDocs.ok).toBe(true);
+      expect([withDocs.ok, withoutDocs.ok]).toEqual([true, true]);
       const a = parseMetamodelRows(withDocs.rows), b = parseMetamodelRows(withoutDocs.rows);
-      expect(a.ok).toBe(true);
-      expect(b.ok).toBe(true);
+      expect([a.ok, b.ok]).toEqual([true, true]);
       const ca = classifyMetamodelRow(a.entries[0]!, NATIVE_DIAGRAM_PROFILE_PINS);
       const cb = classifyMetamodelRow(b.entries[0]!, NATIVE_DIAGRAM_PROFILE_PINS);
-      expect(ca.ok).toBe(true);
-      expect(cb.ok).toBe(true);
+      expect([ca.ok, cb.ok]).toEqual([true, true]);
       expect(ca.nativeStatus).toBe("native-draft");
       expect(ca.digest).toBe(pin.contentDigest);
       expect(cb.digest).toBe(ca.digest);
       expect(a.entries[0]!.value["docs"]).toBeDefined();
       expect(canonicalJsonBytes(a.entries[0]!.value["docs"])).toBe(canonicalJsonBytes(docs));
+      expect(Object.keys(a.entries[0]!.value["docs"] as Json)).toEqual(Object.keys(docs));
       expect(b.entries[0]!.value["docs"]).toBeUndefined();
     }
   });
@@ -163,6 +157,18 @@ describe("sheet-ontology S8a generated docs (§4)", () => {
         for (const k of bundleKinds(res.bundle)) used.add(k);
       }
       expect([...used].sort()).toEqual([...schemaKinds(declarationOf(p))].sort());
+    }
+  });
+
+  it("keeps every overlay id and commonPatterns tuple inside the formal declaration (§4, D-09)", () => {
+    for (const p of COMPACT) {
+      const docs = buildProfileDocs(p)! as Json, decl = declarationOf(p);
+      for (const k of ["entityTypes", "relationTypes", "constraints"] as const) for (const id of Object.keys((docs[k] ?? {}) as Json)) expect(idsOf(decl, k).has(id)).toBe(true);
+      for (const c of (docs["commonPatterns"] ?? []) as Json[]) {
+        const source = c["source"] as string, target = c["target"] as string;
+        expect([roleTypesOf(decl, c["relation"], "source").includes(source), roleTypesOf(decl, c["relation"], "target").includes(target)]).toEqual([true, true]);
+        if (p === "archi@1") expect(ARCHI1_TUPLES).toContainEqual({ relationType: c["relation"], sourceType: source, targetType: target });
+      }
     }
   });
 });

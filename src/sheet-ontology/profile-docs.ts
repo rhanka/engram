@@ -7,6 +7,7 @@
 // `docs` is a non-hashed sibling (D-06): the S8a tests prove
 // contentDiagramDigest(withDocs) === contentDiagramDigest(withoutDocs).
 // archimate@2's commonPatterns-led sparse overlay is lot S8b. Zero node:*.
+import type { NativeAttributeValue } from "../ontology-guardian/diagram-native-types.js";
 import { NATIVE_DIAGRAM_PROFILE_PINS } from "./metamodel-pins.js";
 
 export interface ProfileDocsExample { readonly rows: readonly (readonly string[])[]; readonly title: string; }
@@ -20,8 +21,13 @@ export interface ProfileDocsOverlay {
   readonly antiPatterns: readonly Readonly<Record<string, string>>[];
 }
 
+/** D-09: the codec keys are closed by the formal `NativeAttributeValue` kinds, so a new kind breaks the build. */
+export type ValueCodecKey =
+  | Exclude<NativeAttributeValue["kind"], "text" | "enum" | "reference" | "unknown">
+  | "text_enum_reference" | "endpoints" | "unknownAttr";
+
 /** §3.2 bijection table rendered as the closed valueCodec map (identical for every profile). */
-const VALUE_CODEC: Readonly<Record<string, string>> = {
+const VALUE_CODEC: Readonly<Record<ValueCodecKey, string>> = {
   boolean: "Bare true or false.",
   collection: "YAML sequence [a, b] (decoded by item schema).",
   date: 'Double-quoted ISO string ("2026-12-07").',
@@ -30,6 +36,12 @@ const VALUE_CODEC: Readonly<Record<string, string>> = {
   struct: "Mapping { type: <typedefId>, fields: { <field>: <value> } }.",
   text_enum_reference: 'YAML string; quote if number/bool/null-looking ("123", "true").',
   unknownAttr: "Explicit { $kind: <kind>, ... } required; bare values refused.",
+};
+
+/** D-09: every formal kind on the §3.2 table — the total map that makes a new kind a compile error. */
+export const KIND_TO_CODEC_KEY: Readonly<Record<NativeAttributeValue["kind"], ValueCodecKey>> = {
+  boolean: "boolean", collection: "collection", date: "date", enum: "text_enum_reference",
+  quantity: "quantity", reference: "text_enum_reference", struct: "struct", text: "text_enum_reference",
 };
 
 /** §1.3/§1.5 row rules every diagram tab shares (generated, never per-profile). */
@@ -58,7 +70,7 @@ const GENERIC: ProfileDocsOverlay = {
   relationTypes: {
     link: { desc: "Directed connection between two entities or ports." },
     contains: { desc: "Tree containment; the parent is a container or legend." },
-    association: { desc: "Undirected grouping of 2..8 member entities (explicit endpoints form)." },
+    association: { desc: "Undirected multi-entity grouping (explicit endpoints form)." },
   },
   constraints: { containment: "contains links form an acyclic tree rooted at a container or legend." },
   examples: [{ title: "Node attributes and a link", rows: [
@@ -71,10 +83,10 @@ const GENERIC: ProfileDocsOverlay = {
 };
 
 const UML: ProfileDocsOverlay = {
-  summary: "UML class model (uml@2): class, interface, package, property, operation, stereotype, multiplicity entities; association, generalization, dependency, packageContainment relations.",
+  summary: "UML class model (uml@2): class, interface, package, property, operation, stereotype entities; association, generalization, dependency, packageContainment relations.",
   entityTypes: {
     class: { desc: "Type whose members are separate property/operation entity rows.", avoid: "Do not nest members inside the class row." },
-    stereotype: { desc: "Named extension applied through the stereotypes collection.", avoid: "extends lists only class, interface, package, property, operation." },
+    stereotype: { desc: "Named extension applied through the stereotypes collection.", avoid: "Target type must be permitted by the formal extends enum." },
     multiplicity: { desc: "Abstract lower/upper bound struct used by association ends.", avoid: "Never an entity row; reference it as a struct type." },
   },
   relationTypes: {
@@ -97,14 +109,17 @@ const UML: ProfileDocsOverlay = {
 const ARCHI: ProfileDocsOverlay = {
   summary: "Software/storage components and repos (archi@1). Do NOT model workflow steps here.",
   entityTypes: {
-    service: { desc: "Long-running networked capability.", avoid: "Not a user action or workflow step." },
+    service: { desc: "Long-running networked capability.", avoid: "Not a user action." },
     store: { desc: "Persisted data with a writer policy.", avoid: "Not a config file; use artifact." },
     component: { desc: "Code unit in a package or system.", avoid: "Not a process; use runtime." },
     runtime: { desc: "Executing process (CLI, daemon, job).", avoid: "Not the machine; use host." },
     package: { desc: "Deployable grouping in a system.", avoid: "Not a repo folder; use repo." },
+    actor: { desc: "Human, agent or org.", avoid: "Not a system; use system." },
+    host: { desc: "Machine a runtime runs on.", avoid: "Not a process; use runtime." },
+    repo: { desc: "Source tree of a package.", avoid: "Not a folder; use package." },
   },
   relationTypes: {
-    accesses: { desc: "Reads, appends or writes a store.", example: { attributes: { mode: "read" }, source: "entity:svc-a", target: "entity:db-1", type: "accesses" } },
+    accesses: { desc: "Reads, appends or writes a store." },
     partOf: { desc: "Belongs to a package or system." },
     runsOn: { desc: "Executes on a host." },
     ownedBy: { desc: "Actor owns a repo or system." },
@@ -123,7 +138,7 @@ const ARCHI: ProfileDocsOverlay = {
     ["relation", "relation:r1", "type: accesses\nsource: entity:svc-a\ntarget: entity:db-1\nattributes:\n  evidence: [src/gw.ts:44]\n  label: reads\n  lifecycle: current\n  mode: read"],
   ] }],
   antiPatterns: [
-    { bad: "Duplicate box for a reused DB", fix: "Keep one entity row and add relation rows that cite it.", why: "Violates unique identity (R2)" },
+    { bad: "Duplicate box for a reused DB", fix: "Keep one entity row; cite it in relation rows.", why: "Violates unique identity (R2)" },
   ],
 };
 
