@@ -10,11 +10,17 @@ import { exportDiagramToSheetRows } from "./diagram-export.js";
 import type { ExportDiagramOptions, ExportDiagramResult } from "./diagram-export.js";
 import { sortDiagnostics } from "./diagram-export-guards.js";
 import { MARKER, partIndex } from "./diagram-import-rows.js";
+import { readMarker } from "./diagram-import-values.js";
 import { splitCellParts } from "./yaml-cell.js";
 import { isSemantic, markerOf, typeKeyOf } from "./shared-semantics-marker.js";
 import { stringifyYamlCell } from "./yaml-emit.js";
 import type { MetamodelResolver, SheetDiagnostic, SheetDiagnosticCode, SheetTab } from "./types.js";
 type Cells = readonly unknown[];
+const MARKER_KEYS = new Set([
+  "format", "documentId", "schemaVersion", "revision", "metamodel", "ref", "contentDigest", "profileRefs",
+  "extraMetamodels", "viewKind", "subjectRepos", "language", "ruleSheetPin", "semanticSourceTab",
+  "viewSchemaVersion", "title", "shortTitle", "description",
+]);
 function diag(tab: string, row: number, subjectRef: string, message: string,
   code: SheetDiagnosticCode = "sheet-dangling-reference", path = "/semanticSourceTab"): SheetDiagnostic {
   return { origin: "engram", severity: "error", code, nativeCode: code, path, subjectRef, message, tab, row, column: 2 };
@@ -57,6 +63,16 @@ export function importSharedSemanticTab(tab: SheetTab, tabs: readonly SheetTab[]
     && srcMarker.value["metamodel"] === linked.value["metamodel"]
     && srcMarker.value["ref"] === linked.value["ref"];
   if (!samePin) return at(`semanticSourceTab ${link} does not share documentId and metamodel/ref with this tab (§1.7)`);
+  // B1 (§1.2): the merge discards the source marker, so validate it here in full — closed keys plus S7a's readMarker.
+  const unknownKeys = Object.keys(srcMarker.value).filter((k) => !MARKER_KEYS.has(k));
+  if (unknownKeys.length > 0) {
+    return refuse(unknownKeys.map((k) => diag(source.name, srcMarker.row, k,
+      `source marker field /${k} leaves the §1.2 contract (#18)`, "sheet-meta-field-invalid", `/${k}`)));
+  }
+  const srcRow = { cells: [], row: srcMarker.row, type: "meta", key: MARKER, value: srcMarker.value };
+  const srcRead = readMarker(srcRow, (code, subjectRef, message, path, row) =>
+    diag(source.name, row ?? srcMarker.row, subjectRef, message, code, path ?? ""));
+  if (!srcRead.ok) return refuse(srcRead.diagnostics);
   const local = tab.rows.flatMap((cells, i) => {
     if (i === 0 || linked.markerIndexes.has(i)) return [];
     const [type, key] = typeKeyOf(cells, linked.head);
@@ -72,6 +88,18 @@ export function importSharedSemanticTab(tab: SheetTab, tabs: readonly SheetTab[]
     return refuse([diag(tab.name, linked.row, String(markerValue["documentId"] ?? link),
       `the unlinked marker does not fit a cell: ${split.message}`, split.code, "")]);
   }
+  // M1 (§1.7): one merged header row cannot carry two spellings of one normalized name, so refuse the conflict.
+  const spellingConflicts: SheetDiagnostic[] = [];
+  srcMarker.head.forEach((h, i) => {
+    const at = linked.head.indexOf(h);
+    if (h === "" || at < 0) return;
+    const from = srcMarker.raw[i] ?? "";
+    const to = linked.raw[at] ?? "";
+    if (from !== to) spellingConflicts.push(diag(tab.name, 1, h,
+      `conflicting header spellings for ${h}: source tab ${link} reads ${from}, this tab reads ${to} (§1.7)`,
+      "sheet-header-invalid", ""));
+  });
+  if (spellingConflicts.length > 0) return refuse(spellingConflicts);
   const baseHead = [...linked.head, ...srcMarker.head.filter((h) => h !== "" && !linked.head.includes(h))];
   const needPart = split.parts.length > 1 && partIndex(baseHead) < 0;
   const head = needPart ? [...baseHead, "part"] : baseHead;

@@ -5,7 +5,7 @@ import { exportDiagramToSheetRows } from "../src/sheet-ontology/diagram-export.j
 import { importSheetRowsToDiagram } from "../src/sheet-ontology/diagram-import.js";
 import { NATIVE_DIAGRAM_PROFILE_PINS } from "../src/sheet-ontology/metamodel-pins.js";
 import { flattenSharedSemanticTab, importSharedSemanticTab } from "../src/sheet-ontology/shared-semantics.js";
-import { canonicalJsonBytes } from "../src/sheet-ontology/yaml-cell.js";
+import { canonicalJsonBytes, joinCellParts } from "../src/sheet-ontology/yaml-cell.js";
 import type { DiagramTabMeta, MetamodelResolver, NativeProfilePin, PortableDiagramBundle, ResolvedMetamodel, SheetTab } from "../src/sheet-ontology/types.js";
 
 // S7c shared semantic tab, SPEC_EVOL r3.2.1 §1.7 (`semanticSourceTab`, D-17): workbook-context
@@ -82,6 +82,36 @@ const canonicalOf = (b: PortableDiagramBundle): string => canonicalJsonBytes({
 const markerCell = (t: SheetTab): string => t.rows.find((r) => r[1] === "engram.diagram")?.[2] ?? "";
 const withMarker = (t: SheetTab, cell: string): SheetTab => ({ name: t.name,
   rows: t.rows.map((r) => (r[1] === "engram.diagram" ? [r[0]!, r[1]!, cell] : [...r])) });
+function splitMarker(text: string): readonly [string, string] {
+  const lines = text.split("\n");
+  const cut = Math.ceil(lines.length / 2);
+  const first = lines.slice(0, cut).join("\n");
+  const second = lines.slice(cut).join("\n");
+  expect(joinCellParts([first, second])).toBe(text);
+  return [first, second];
+}
+function duplicatedMarkerTab(t: SheetTab, withPart: boolean): SheetTab {
+  const fragments = splitMarker(markerCell(t));
+  const head = withPart ? [...t.rows[0]!, "part"] : [...t.rows[0]!];
+  const pad = (r: readonly string[]): string[] => (withPart ? [...r, ""] : [...r]);
+  const markerRow = (value: string): string[] => pad(["meta", "engram.diagram", value]);
+  const rows = [head, markerRow(fragments[0]!), markerRow(fragments[1]!), ...t.rows.slice(2).map(pad)];
+  return { name: t.name, rows };
+}
+function widenedTab(t: SheetTab, header: string, fill: (r: readonly string[]) => string): SheetTab {
+  const rows = t.rows.map((r, i) => (i === 0 ? [...r, header] : [...r, fill(r)]));
+  return { name: t.name, rows };
+}
+function renamedHeader(t: SheetTab, at: number, header: string): SheetTab {
+  const rows = t.rows.map((r, i) => (i === 0 ? r.map((c, j) => (j === at ? header : c)) : [...r]));
+  return { name: t.name, rows };
+}
+const STATUS_COLUMN = { header: "status", appliesTo: ["entity"], yamlPath: "/attributes/name", mode: "derived" } as const;
+const R_STATUS: MetamodelResolver = {
+  resolve: (m, r) => (m === "mini" && r === "1.0.0" ? resolved({ sheetColumns: [STATUS_COLUMN] }) : null),
+  resolveByProfileId: (id) => (id === "mini@1" ? [resolved({ sheetColumns: [STATUS_COLUMN] })] : []),
+  listPins: () => NATIVE_DIAGRAM_PROFILE_PINS,
+};
 
 describe("S7c §1.7 importSharedSemanticTab — workbook-context merge (fx-09)", () => {
   it("merges source semantics with the dependent view/constraint rows into one bundle", () => {
@@ -228,6 +258,22 @@ describe("S7c §1.7 guards — unknown, non-diagram, chained and mismatched link
     const bogus = withMarker(source, markerCell(source).replace("engram.sheet-diagram/1", "bogus/99"));
     dangling(importSharedSemanticTab(linked, [bogus, linked], R), "Source");
   });
+  it("refuses a source marker carrying an unknown field (closed §1.2 marker)", () => {
+    const { source, linked } = workbookOf();
+    const bogus = withMarker(source, `${markerCell(source)}\nunknownField: x`);
+    const res = importSharedSemanticTab(linked, [bogus, linked], R);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.diagnostics).toContainEqual(expect.objectContaining({
+      code: "sheet-meta-field-invalid", path: "/unknownField", tab: "Source", row: 2 }));
+  });
+  it("refuses a source marker with a malformed known field via the S7a marker validator", () => {
+    const { source, linked } = workbookOf();
+    const bogus = withMarker(source, markerCell(source).replace("revision: 1", "revision: one"));
+    const res = importSharedSemanticTab(linked, [bogus, linked], R);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.diagnostics).toContainEqual(expect.objectContaining({
+      code: "sheet-meta-field-invalid", path: "/revision", tab: "Source", row: 2 }));
+  });
   it("refuses when both markers lack documentId, metamodel and ref pins", () => {
     const { source, linked } = workbookOf();
     const stripPins = (cell: string): string => cell.split("\n")
@@ -243,14 +289,75 @@ describe("S7c §1.7 guards — unknown, non-diagram, chained and mismatched link
     const blankSource: SheetTab = { name: "", rows: source.rows.map((r) => [...r]) };
     dangling(importSharedSemanticTab(blankLinked, [blankSource, blankLinked], R), "");
   });
-  it("refuses a source tab with duplicate unnumbered marker rows", () => {
+  it("refuses a source tab with duplicate unnumbered marker rows (no part column)", () => {
     const { source, linked } = workbookOf();
-    const lines = markerCell(source).split("\n");
-    const cut = Math.ceil(lines.length / 2);
-    const dup: SheetTab = { name: source.name, rows: [source.rows[0]!,
-      ["meta", "engram.diagram", lines.slice(0, cut).join("\n")],
-      ["meta", "engram.diagram", lines.slice(cut).join("\n")],
-      ...source.rows.slice(2).map((r) => [...r])] };
+    const dup = duplicatedMarkerTab(source, false);
     dangling(importSharedSemanticTab(linked, [dup, linked], R), "Source");
+  });
+  it("refuses a source tab with duplicate unnumbered marker rows (blank part column)", () => {
+    const { source, linked } = workbookOf();
+    const dup = duplicatedMarkerTab(source, true);
+    dangling(importSharedSemanticTab(linked, [dup, linked], R), "Source");
+  });
+  it("refuses a dependent tab with duplicate unnumbered marker rows (no part column)", () => {
+    const { source, linked } = workbookOf();
+    const dup = duplicatedMarkerTab(linked, false);
+    const res = importSharedSemanticTab(dup, [source, dup], R);
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.diagnostics).toContainEqual(expect.objectContaining({ code: "sheet-marker-misplaced" }));
+      expect(res.diagnostics.map((d) => d.code)).not.toContain("sheet-yaml-syntax");
+    }
+  });
+  it("refuses a dependent tab with duplicate unnumbered marker rows (blank part column)", () => {
+    const { source, linked } = workbookOf();
+    const dup = duplicatedMarkerTab(linked, true);
+    const res = importSharedSemanticTab(dup, [source, dup], R);
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.diagnostics).toContainEqual(expect.objectContaining({ code: "sheet-marker-misplaced" }));
+      expect(res.diagnostics.map((d) => d.code)).not.toContain("sheet-yaml-syntax");
+    }
+  });
+});
+
+describe("S7c §1.7 header casing — conflicting spellings refuse, source-only labels survive", () => {
+  it("refuses conflicting spellings of a shared core header (source Value vs dependent value)", () => {
+    const { source, linked } = workbookOf();
+    const recased = renamedHeader(source, 2, "Value");
+    const res = importSharedSemanticTab(linked, [recased, linked], R);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.diagnostics).toContainEqual(expect.objectContaining({
+      code: "sheet-header-invalid", subjectRef: "value", tab: "View", row: 1 }));
+  });
+  it("refuses conflicting spellings of an extra column (source Status vs dependent status)", () => {
+    const { source, linked } = workbookOf();
+    const fill = (r: readonly string[]): string => (r[1] === "entity:a" ? "A" : r[1] === "entity:b" ? "B" : "");
+    const srcStatus = widenedTab(source, "Status", fill);
+    const depStatus = widenedTab(linked, "status", () => "");
+    const res = importSharedSemanticTab(depStatus, [srcStatus, depStatus], R_STATUS);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.diagnostics).toContainEqual(expect.objectContaining({
+      code: "sheet-header-invalid", subjectRef: "status" }));
+  });
+  it("preserves a source-only mixed-case column when the dependent has no such column", () => {
+    const { source, linked } = workbookOf();
+    const fill = (r: readonly string[]): string => (r[1] === "entity:a" ? "A" : r[1] === "entity:b" ? "B" : "");
+    const srcStatus = widenedTab(source, "Status", fill);
+    const res = importSharedSemanticTab(linked, [srcStatus, linked], R_STATUS);
+    expect(res.ok, JSON.stringify(res).slice(0, 600)).toBe(true);
+    if (res.ok) expect(res.bundle.document).toEqual(documentOf());
+  });
+  it("synthesizes the part column for a split dependent marker when neither tab declares one", () => {
+    const { source, linked } = workbookOf();
+    expect(source.rows[0]).not.toContain("part");
+    expect(linked.rows[0]).not.toContain("part");
+    const longDescription = "word ".repeat(8_000).trim();
+    const longLinked = withMarker(linked, `${markerCell(linked)}\ndescription: ${longDescription}`);
+    const res = importSharedSemanticTab(longLinked, [source, longLinked], R);
+    expect(res.ok, JSON.stringify(res).slice(0, 600)).toBe(true);
+    if (!res.ok) return;
+    expect((res.meta.description ?? "").length).toBeGreaterThan(30_000);
+    expect(flattenSharedSemanticTab(longLinked, [source, longLinked], R).ok).toBe(true);
   });
 });
