@@ -10,7 +10,7 @@ export type Archi2ViewKind = "component" | "logical" | "deployment";
 /** proposed: the S1 dossier rule sheet read structurally (its descriptor is the only producer; silently narrows, never re-declares). */
 export type Archi2ViewRules = Pick<typeof ARCHI2_DOSSIER_DESCRIPTOR, "viewAdmissions" | "edgeClass">;
 /** proposed: the two gate fields S1 emits on the `component` row only (REVIEW-s1 note 4: no `allowedArrowEdgeClasses` means the whole 30-map is admitted). */
-interface Archi2ViewAdmission { readonly requiredProfile: string; readonly allowedEntityTypes: readonly string[]; readonly allowedArrowEdgeClasses?: readonly string[]; readonly allowProcessStepEdges?: boolean }
+interface Archi2ViewAdmission { readonly requiredProfile: string; readonly allowedEntityTypes: readonly string[]; readonly allowedArrowEdgeClasses?: readonly string[] }
 /** proposed: `checkArchi2View` options — D-b makes `viewKind` the admission authority. */
 export interface Archi2ViewOptions { readonly viewKind: Archi2ViewKind; readonly rules: Archi2ViewRules }
 const esc = (t: string): string => t.replace(/~/g, "~0").replace(/\//g, "~1");
@@ -27,24 +27,28 @@ function drawn(document: NativeSemanticDocument, view?: NativeViewDocument): rea
 export function drawnEntityIds(document: NativeSemanticDocument, view?: NativeViewDocument): ReadonlySet<string> {
   return new Set(drawn(document, view).map((d) => d.entity.id));
 }
-const isString = (v: unknown): v is string => typeof v === "string";
-/** D1: the closed non-drawn set — `partOf`/`managedIn` parents plus `dataEntityRef` targets (not the transitive closure). */
-function supporting(document: NativeSemanticDocument): ReadonlySet<string> {
-  const relations = Object.values(document.relations);
-  const named = [...relations, ...Object.values(document.entities)].flatMap((r) => (r.attributes.dataEntityRef as { readonly value?: unknown } | undefined)?.value).filter(isString);
-  return new Set(named.concat(relations.filter((r) => r.type === "partOf" || r.type === "managedIn").flatMap((r) => r.endpoints.map((e) => e.target))));
+const refId = (a: unknown): readonly string[] => {
+  const r = (a as { readonly dataEntityRef?: unknown } | undefined)?.dataEntityRef, v = typeof r === "string" ? r : (r as { readonly value?: unknown } | null)?.value;
+  return typeof v === "string" ? [v] : [];
+};
+/** D1: closed non-drawn supporting set — cycle-safe transitive `partOf`/`managedIn` ancestors of drawn entities, in-scope `dataEntityRef` targets of kind `archi@2:dataEntity`. */
+function supporting(document: NativeSemanticDocument, drawnIds: ReadonlySet<string>, requiredProfile: string): ReadonlySet<string> {
+  const entities = document.entities, rels = Object.values(document.relations).filter((r) => r?.profile === requiredProfile && Array.isArray(r.endpoints));
+  const ancestors = new Set(drawnIds);
+  for (const id of ancestors) for (const r of rels) { const p = r.endpoints[1]?.target; if ((r.type === "partOf" || r.type === "managedIn") && r.endpoints[0]?.target === id && p !== undefined && entities[p]?.profile === requiredProfile) ancestors.add(p); }
+  const refs = [...rels.filter((r) => r.endpoints.some((e) => ancestors.has(e.target))), ...[...ancestors].map((id) => entities[id])].flatMap((r) => refId(r?.attributes)).filter((id) => entities[id]?.profile === requiredProfile && entities[id]?.type === "dataEntity");
+  return new Set([...ancestors, ...refs]);
 }
-/** D1: arrow-class gate on archi@2 relations (S1 note 4: no `allowedArrowEdgeClasses` row means the whole 30-map is admitted, the step overlay is foreign). */
+/** D1: arrow-class gate on archi@2 relations (S1 note 4: no `allowedArrowEdgeClasses` row means the whole 30-map is admitted). */
 function gatedRelations(document: NativeSemanticDocument, options: Archi2ViewOptions, admission: Archi2ViewAdmission, drawnIds: ReadonlySet<string>): readonly Relation[] {
   const allowed = admission.allowedArrowEdgeClasses ?? [], classOf = new Map(Object.entries(options.rules.edgeClass).flatMap(([c, ids]) => ids.map((id) => [id, c] as const)));
-  return Object.values(document.relations).filter((r) => r.profile === admission.requiredProfile && !NON_ARROW.includes(r.type)
-    && r.endpoints.some((e) => drawnIds.has(e.target)) && !allowed.includes(classOf.get(r.type) as string));
+  return Object.values(document.relations).filter((r) => { const cls = classOf.get(r?.type); return r?.profile === admission.requiredProfile && !NON_ARROW.includes(r.type) && (r.endpoints ?? []).some((e) => drawnIds.has(e.target)) && cls !== undefined && !allowed.includes(cls); });
 }
-/** proposed: archi@2 view rules — V1 duplicate occurrence, V6-ext drawn admission (ENGRAM D1, lot W1a). */
+/** proposed: archi@2 view rules — V1 duplicate occurrence, V6-ext drawn/supporting admission, arrow edgeClass gate (ENGRAM D1, W1a+W1b). */
 export function checkArchi2View(document: NativeSemanticDocument, view: NativeViewDocument | undefined, options: Archi2ViewOptions): readonly EngramDiagnostic[] {
   const diagnostic = (code: Archi2DiagnosticCode, path: string, message: string, id: string): EngramDiagnostic => ({ origin: "engram", severity: "error", code, nativeCode: code, message, path, nodeId: id, subjectRef: id });
   const viewKind = options?.viewKind, admission = (viewKind === undefined ? undefined : options?.rules?.viewAdmissions?.[viewKind]) as Archi2ViewAdmission | undefined;
-  if (!admission || !document?.entities || (view !== undefined && !view?.entityOccurrences)) return [diagnostic("archi-input-invalid", "", "Invalid archi@2 view check input.", document?.documentId ?? "")];
+  if (!admission || !document?.entities || !document?.relations || !options?.rules?.edgeClass || (view !== undefined && !view?.entityOccurrences)) return [diagnostic("archi-input-invalid", "", "Invalid archi@2 view check input.", document?.documentId ?? "")];
   const declared = (view as { readonly viewKind?: unknown } | undefined)?.viewKind;
   const mismatch = declared === undefined || declared === viewKind ? [] : [diagnostic("archi2-view-kind-mixed", "/viewKind", `View declares viewKind ${String(declared)} but options.viewKind is ${viewKind}.`, view?.viewId ?? "")];
   /** D1: only the `component` row declares `allowedForeignProfiles` (ENGRAM r3 D1), so it is read optionally. */
@@ -58,11 +62,9 @@ export function checkArchi2View(document: NativeSemanticDocument, view: NativeVi
     return first === undefined ? [] : [diagnostic("archi-occurrence-duplicate", `/entityOccurrences/${esc(o.id)}`, `Entity ${o.entity} has duplicate occurrence ${o.id} (already drawn as ${first}).`, o.id)];
   });
   const drawnBad = drawn(document, view).filter((d) => !admitted(d.entity)).map((d) => diagnostic(d.entity.profile === admission.requiredProfile ? "archi2-view-kind-mixed" : "archi2-foreign-record-disallowed", d.path, `Drawn ${d.entity.profile}:${d.entity.type} is not admitted in viewKind ${viewKind}.`, d.entity.id));
-  /** option 3: a kind some viewKind row admits (e.g. `repo`, not in deployment's 8) is kept, but a kind no row admits is not. */
-  const rows = Object.values(options.rules.viewAdmissions) as readonly Archi2ViewAdmission[];
-  const anyRow = (e: Entity): boolean => rows.some((r) => r.requiredProfile === e.profile && has(r.allowedEntityTypes, e.type));
-  const keep = new Set([...supporting(document), ...Object.values(document.entities).filter((e) => anyRow(e) || admitted(e)).map((e) => e.id)]);
-  const stray = view ? Object.values(document.entities).filter((e) => !drawnEntityIds(document, view).has(e.id) && !keep.has(e.id)).map((e) => diagnostic(e.profile === admission.requiredProfile ? "archi2-view-kind-mixed" : "archi2-foreign-record-disallowed", `/entities/${esc(e.id)}`, `Non-drawn ${e.profile}:${e.type} is outside the closed supporting set (${SUPPORTING}).`, e.id)) : [];
-  const edges = admission.allowedArrowEdgeClasses ? gatedRelations(document, options, admission, drawnEntityIds(document, view)).map((r) => diagnostic("archi2-edge-class-disallowed", `/relations/${esc(r.id)}`, `Arrow ${r.type} is not admitted in viewKind ${viewKind}.`, r.id)) : [];
+  /** D1: when a view is passed, an undrawn entity is kept iff in the closed supporting set or admitted legend content (strict). */
+  const drawnIds = drawnEntityIds(document, view), keep = view ? supporting(document, drawnIds, admission.requiredProfile) : drawnIds;
+  const stray = view ? Object.values(document.entities).filter((e) => !drawnIds.has(e.id) && !keep.has(e.id) && !(e.profile !== admission.requiredProfile && admitted(e))).map((e) => diagnostic(e.profile === admission.requiredProfile ? "archi2-view-kind-mixed" : "archi2-foreign-record-disallowed", `/entities/${esc(e.id)}`, `Non-drawn ${e.profile}:${e.type} is outside the closed supporting set (${SUPPORTING}).`, e.id)) : [];
+  const edges = admission.allowedArrowEdgeClasses ? gatedRelations(document, options, admission, drawnIds).map((r) => diagnostic("archi2-edge-class-disallowed", `/relations/${esc(r.id)}`, `Arrow ${r.type} is not admitted in viewKind ${viewKind}.`, r.id)) : [];
   return sortDiagnostics([...mismatch, ...duplicates, ...drawnBad, ...stray, ...edges]);
 }
