@@ -1,6 +1,6 @@
 // archi@2 ownership core D3: RepoKey/vendorRef, resolveRepoKey, effectiveRepoKey.
 import { describe, expect, it } from "vitest";
-import { ARCHI2_REPO_KEY_PATTERN, ARCHI2_VENDOR_REF_PATTERN, effectiveRepoKey, isRepoKey, isVendorRef, ownershipDefects, resolveRepoKey } from "../src/ontology-guardian/archi2-ownership.js";
+import { ARCHI2_GRANULARITY_RANK, ARCHI2_REPO_KEY_PATTERN, ARCHI2_VENDOR_REF_PATTERN, effectiveRepoKey, granularityDefects, granularityOf, isRepoKey, isVendorRef, ownershipDefects, qualifiedPathDefects, resolveRepoKey } from "../src/ontology-guardian/archi2-ownership.js";
 import type { NativeSemanticDocument } from "../src/ontology-guardian/diagram-native-types.js";
 import witness from "./fixtures/archi2/mandat-v2/document.json";
 
@@ -135,4 +135,65 @@ describe("archi@2 ownership core (O1a)", () => {
   it("refuses an other-repo scope whose RepoKey is a subject repo", () => {
     expect(codes(write((e) => { e["entity:store-mem"]!["ownershipScope"] = text("other-repo"); }))).toEqual(["archi2-ownership-scope-conflict"]);
   });
+});
+describe("archi@2 granularity and qualifiedPath (O2a)", () => {
+  const pathOf = (d: NativeSemanticDocument) => qualifiedPathDefects(d).map((x) => [x.code, x.path]);
+  const granOf = (d: NativeSemanticDocument) => granularityDefects(d).map((x) => [x.code, x.path]);
+  const Q = (id: string) => ["archi2-qualified-path-missing", `/entities/${id}`];
+  const G = (id: string) => ["archi2-granularity-mismatch", `/entities/${id}`];
+  const E = (id: string, type: string, attrs: Record<string, unknown> = {}) => ({ id, profile: "archi@2", type, attributes: { name: text(id.slice(7)), ownershipScope: text("this-repo"), managingRepo: text("engram"), ...attrs } });
+  const D = (entities: Record<string, unknown>, rels: readonly [string, string, string][] = []): NativeSemanticDocument => ({ documentId: "document:t", schemaVersion: { major: 1, minor: 1 }, revision: 0, profileRefs: ["archi@2"], typeDefinitions: {}, entities, relations: Object.fromEntries(rels.map(([s, t, g], i) => [`relation:${i}`, { id: `relation:${i}`, profile: "archi@2", type: t, endpoints: [{ role: "source", target: s }, { role: "target", target: g }], attributes: {} }])), ports: {}, resources: {}, extensions: [] }) as unknown as NativeSemanticDocument;
+  const R = (key = "engram") => E("entity:r", "repo", { repoKey: text(key) }); const P = (attrs: Record<string, unknown> = {}) => E("entity:p", "package", { form: text("library"), ...attrs });
+  const F = (attrs: Record<string, unknown> = {}) => E("entity:f", "component", { form: text("function"), ...attrs }); const S = (attrs: Record<string, unknown> = {}) => E("entity:s", "service", { granularity: text("package"), ...attrs }); const PKG = (id: string, attrs: Record<string, unknown> = {}) => E(id, "package", { form: text("library"), ...attrs });
+  it("derives granularity from (kind, form), the authored value winning on the 4 authored kinds (D4)", () => {
+    expect(Object.fromEntries(Object.keys(DOC.entities).map((id) => [id, granularityOf(DOC, id)]))).toEqual({ "entity:repo-h2a": "repo", "entity:pkg-guard": "lib", "entity:svc-signer": "package", "entity:fn-verify": "function", "entity:store-mem": "package", "entity:svc-oidc": "package" });
+    expect(ARCHI2_GRANULARITY_RANK).toEqual({ system: 0, repo: 1, package: 2, lib: 3, module: 4, function: 5 }); expect(granularityOf(write((a) => { a["entity:svc-signer"]!.granularity = { kind: "enum", value: "module" }; }), "entity:svc-signer")).toBe("module"); });
+  it("fails a rank-5 path under 3 segments and a segment-1 mismatch (D4-1/3)", () => {
+    expect(pathOf(write((a) => { a["entity:fn-verify"]!.qualifiedPath = text("engram › verifyMandate"); }))).toEqual([["archi2-qualified-path-missing", "/entities/entity:fn-verify"]]); const d = write((a) => { a["entity:svc-signer"]!.qualifiedPath = text("engram › coffre-local"); }); cut(d, "entity:svc-signer"); expect(pathOf(d)).toEqual([["archi2-qualified-path-missing", "/entities/entity:svc-signer"]]);
+    expect(granularityOf(write((a) => { delete a["entity:store-mem"]!.granularity; }), "entity:store-mem")).toBeUndefined(); expect(pathOf(DOC)).toEqual([]); });
+  it("refuses an authored granularity that contradicts its (kind, form)", () => {
+    expect(granOf(write((a) => { a["entity:pkg-guard"]!.granularity = { kind: "enum", value: "module" }; }))).toEqual([["archi2-granularity-mismatch", "/entities/entity:pkg-guard"]]); expect(granOf(DOC)).toEqual([]); });
+  it("derives [seg1, ...ancestorLeafSegments] below a nested (rank >= 4) ancestor (D4-2)", () => {
+    const at = (path: string): NativeSemanticDocument => { const document = write((a) => { a["entity:svc-signer"]!.granularity = { kind: "enum", value: "function" }; a["entity:svc-signer"]!.qualifiedPath = text(path); }); cut(document, "entity:svc-signer"); rel(document, "entity:svc-signer", "partOf", "entity:fn-verify"); return document; };
+    expect(pathOf(at("engram › memory-v2 › verifyMandate › coffre-local"))).toEqual([]); expect(pathOf(at("engram › memory-v2 › coffre-local"))).toEqual([["archi2-qualified-path-missing", "/entities/entity:svc-signer"]]); });
+  for (const [name, doc, expected] of [
+    ["derives through an unauthored ancestor", D({ "entity:r": R(), "entity:p": P(), "entity:f": F() }, [["entity:p", "managedIn", "entity:r"], ["entity:f", "partOf", "entity:p"]]), []],
+    ["refuses dependent child of non-derivable host", D({ "entity:p": P(), "entity:f": F() }, [["entity:f", "partOf", "entity:p"]]), [Q("entity:p"), Q("entity:f")]],
+    ["authored child cannot conceal absent host path", D({ "entity:p": P(), "entity:f": F({ qualifiedPath: text("engram › p › f") }) }, [["entity:f", "partOf", "entity:p"]]), [Q("entity:p"), Q("entity:f")]],
+    ["validates higher ancestors through unauthored intermediate", D({ "entity:a": PKG("entity:a", { qualifiedPath: text("engram › bad! › a") }), "entity:b": PKG("entity:b"), "entity:f": F({ qualifiedPath: text("engram › a › b › f") }) }, [["entity:f", "partOf", "entity:b"], ["entity:b", "partOf", "entity:a"]]), [Q("entity:a"), Q("entity:b"), Q("entity:f")]],
+    ["uses ancestor leaves rather than entire ancestor paths", D({ "entity:a": PKG("entity:a", { qualifiedPath: text("engram › extra › a") }), "entity:b": PKG("entity:b"), "entity:f": F({ qualifiedPath: text("engram › a › b › f") }) }, [["entity:f", "partOf", "entity:b"], ["entity:b", "partOf", "entity:a"]]), []],
+    ["refuses broken nonterminal managedIn host", D({ "entity:p": P(), "entity:s": S() }, [["entity:s", "managedIn", "entity:p"]]), [Q("entity:p"), Q("entity:s")]],
+    ["refuses cross-owner ancestor binding", D({ "entity:r": R(), "entity:p": P(), "entity:r2": E("entity:r2", "repo", { repoKey: text("other") }), "entity:f": F({ qualifiedPath: text("other › p › f") }) }, [["entity:p", "managedIn", "entity:r"], ["entity:f", "partOf", "entity:p"], ["entity:f", "managedIn", "entity:r2"]]), [Q("entity:f")]],
+  ] as const) it(name, () => expect(pathOf(doc)).toEqual(expected));
+  it("refuses invalid managedIn targets despite inline ownership", () => {
+    for (const doc of [D({ "entity:s": S() }, [["entity:s", "managedIn", "entity:missing"]]), D({ "entity:s": S(), "entity:r": { ...R(), profile: "archi@1" } }, [["entity:s", "managedIn", "entity:r"]]), D({ "entity:s": S(), "entity:r": E("entity:r", "repo") }, [["entity:s", "managedIn", "entity:r"]])]) expect(pathOf(doc)).toEqual([Q("entity:s")]); });
+  it("refuses invalid derived leaf", () => {
+    for (const doc of [D({ "entity:r": R(), "entity:p": P(), "entity:f": F({ name: undefined }) }, [["entity:p", "managedIn", "entity:r"], ["entity:f", "partOf", "entity:p"]]), D({ "entity:r": R(), "entity:p": P(), "entity:f": F({ name: text("") }) }, [["entity:p", "managedIn", "entity:r"], ["entity:f", "partOf", "entity:p"]]), D({ "entity:r": R(), "entity:p": P(), "entity:f": F({ name: text("bad!") }) }, [["entity:p", "managedIn", "entity:r"], ["entity:f", "partOf", "entity:p"]]), D({ "entity:r": E("entity:r", "repo", { repoKey: text("engram"), name: text("bad!") }), "entity:f": F() }, [["entity:f", "partOf", "entity:r"]])]) expect(pathOf(doc)).toEqual([Q("entity:f")]); });
+  it("never repairs malformed authored path by derivation", () => {
+    for (const path of [text(""), { kind: "boolean", value: true }, { kind: "enum", value: "engram › p › f" }, { kind: "reference", value: "engram › p › f" }]) expect(pathOf(D({ "entity:r": R(), "entity:p": P(), "entity:f": F({ qualifiedPath: path }) }, [["entity:p", "managedIn", "entity:r"], ["entity:f", "partOf", "entity:p"]]))).toEqual([Q("entity:f")]); });
+  it("refuses flat rank5 below minimum", () => expect(pathOf(D({ "entity:r": R(), "entity:f": F({ qualifiedPath: text("engram › f") }) }, [["entity:f", "managedIn", "entity:r"]]))).toEqual([Q("entity:f")]));
+  it("accepts authored three-segment flat rank5", () => expect(pathOf(D({ "entity:r": R(), "entity:f": F({ qualifiedPath: text("engram › area › f") }) }, [["entity:f", "managedIn", "entity:r"]]))).toEqual([]));
+  it("refuses under-length derived rank5", () => expect(pathOf(D({ "entity:r": R(), "entity:f": F() }, [["entity:f", "managedIn", "entity:r"]]))).toEqual([Q("entity:f")]));
+  it("accepts two-segment derived rank2", () => expect(pathOf(D({ "entity:r": R(), "entity:s": S() }, [["entity:s", "managedIn", "entity:r"]]))).toEqual([]));
+  it("isolates full ancestor prefix binding", () => {
+    const doc = D({ "entity:a": PKG("entity:a", { qualifiedPath: text("engram › a") }), "entity:b": PKG("entity:b"), "entity:f": F({ qualifiedPath: text("engram › a › b › f") }) }, [["entity:f", "partOf", "entity:b"], ["entity:b", "partOf", "entity:a"]]); expect(pathOf(doc)).toEqual([]);
+    (doc.entities["entity:f"]!.attributes as Record<string, unknown>)["qualifiedPath"] = text("engram › a › wrong › f"); expect(pathOf(doc)).toEqual([Q("entity:f")]); });
+  const chain = (n: number): NativeSemanticDocument => { const entities: Record<string, unknown> = { "entity:r": R() }; for (let i = 1; i <= n; i++) entities[`entity:a${i}`] = PKG(`entity:a${i}`); entities["entity:f"] = F(); const rels: [string, string, string][] = [["entity:a1", "managedIn", "entity:r"]]; for (let i = 2; i <= n; i++) rels.push([`entity:a${i}`, "partOf", `entity:a${i - 1}`]); rels.push(["entity:f", "partOf", `entity:a${n}`]); return D(entities, rels); };
+  it("enforces derived five-segment maximum", () => { expect(pathOf(chain(3))).toEqual([]); expect(pathOf(chain(4))).toEqual([Q("entity:f")]); });
+  it("enforces authored five-segment maximum", () => {
+    const doc = D({ "entity:r": R(), "entity:f": F({ qualifiedPath: text("engram › a › b › c › f") }) }, [["entity:f", "managedIn", "entity:r"]]); expect(pathOf(doc)).toEqual([]); (doc.entities["entity:f"]!.attributes as Record<string, unknown>)["qualifiedPath"] = text("engram › a › b › c › d › f"); expect(pathOf(doc)).toEqual([Q("entity:f")]); });
+  for (const [name, doc, expected] of [
+    ["rejects partOf self-cycle despite inline ownership", D({ "entity:p": P({ qualifiedPath: text("engram › p") }) }, [["entity:p", "partOf", "entity:p"]]), [Q("entity:p")]],
+    ["rejects mixed ancestry cycle and its dependent", D({ "entity:a": PKG("entity:a"), "entity:b": PKG("entity:b"), "entity:f": F() }, [["entity:a", "partOf", "entity:b"], ["entity:b", "managedIn", "entity:a"], ["entity:f", "partOf", "entity:a"]]), [Q("entity:a"), Q("entity:b"), Q("entity:f")]],
+    ["rejects cycle without a path-required rank", D({ "entity:r": R() }, [["entity:r", "managedIn", "entity:r"]]), [Q("entity:r")]],
+  ] as const) it(name, () => expect(pathOf(doc)).toEqual(expected));
+  it("does not order unknown child against known parent", () => { const doc = D({ "entity:s": E("entity:s", "service"), "entity:p": P() }, [["entity:s", "partOf", "entity:p"]]); expect(granularityOf(doc, "entity:s")).toBeUndefined(); expect(granOf(doc)).toEqual([]); });
+  it("does not order known child against unknown parent", () => expect(granOf(D({ "entity:s": E("entity:s", "service"), "entity:f": F() }, [["entity:f", "partOf", "entity:s"]]))).toEqual([]));
+  it("does not compare two unknown ranks across kinds", () => expect(granOf(D({ "entity:s": E("entity:s", "service"), "entity:t": E("entity:t", "store") }, [["entity:t", "partOf", "entity:s"]]))).toEqual([]));
+  it("rejects unrecognized authored rank without fallback", () => { const doc = D({ "entity:s": E("entity:s", "service", { granularity: text("constructor") }), "entity:f": F() }, [["entity:f", "partOf", "entity:s"]]); expect(granularityOf(doc, "entity:s")).toBeUndefined(); expect(granOf(doc)).toEqual([G("entity:s")]); });
+  it("retains known-rank ordering rejection", () => expect(granOf(D({ "entity:p": P(), "entity:s": S() }, [["entity:s", "partOf", "entity:p"]]))).toEqual([G("entity:s")]));
+  it("does not certify an unproved ancestor minimum", () => expect(pathOf(D({ "entity:r": R(), "entity:s": E("entity:s", "service", { qualifiedPath: text("engram › s") }), "entity:f": F() }, [["entity:s", "managedIn", "entity:r"], ["entity:f", "partOf", "entity:s"]]))).toEqual([Q("entity:f")]));
+  it("refuses a selected relation with an extra endpoint", () => { const doc = D({ "entity:r": R(), "entity:p": P(), "entity:f": F() }, [["entity:p", "managedIn", "entity:r"], ["entity:f", "partOf", "entity:p"]]); (doc.relations["relation:1"]!.endpoints as unknown as { role: string; target: string }[]).push({ role: "host", target: "entity:r" }); expect(pathOf(doc)).toEqual([Q("entity:f")]); });
+  it("refuses duplicate selected relations", () => expect(pathOf(D({ "entity:r": R(), "entity:p": P(), "entity:f": F() }, [["entity:p", "managedIn", "entity:r"], ["entity:f", "partOf", "entity:p"], ["entity:f", "partOf", "entity:p"]]))).toEqual([Q("entity:f")]));
+  it("refuses a malformed partOf alongside a valid managedIn", () => { const doc = D({ "entity:r": R(), "entity:p": P(), "entity:s": S() }, [["entity:p", "managedIn", "entity:r"], ["entity:s", "partOf", "entity:p"], ["entity:s", "managedIn", "entity:r"]]); (doc.relations["relation:1"]!.endpoints as unknown as { role: string; target: string }[]).push({ role: "host", target: "entity:r" }); expect(pathOf(doc)).toEqual([Q("entity:s")]); });
 });
