@@ -10,7 +10,9 @@ import { makerOfSeat } from "./maker-map.js";
 import type { TrioValidator } from "./seat-registry.js";
 
 export const CARD_STUB_SCHEMA = "engram.eval.card-stub/v1";
-export const OPEN_PARTITIONS = Object.freeze(["dev", "test", "eval-open"] as const);
+// Lexicographic, the order parsePartitions enforces: the exported constant is itself a valid
+// tieBreakPartitions array, so no caller can pick an order the parser refuses.
+export const OPEN_PARTITIONS = Object.freeze(["dev", "eval-open", "test"] as const);
 export const SEALED_PARTITIONS = Object.freeze(["eval-sealed"] as const);
 export type OpenPartition = (typeof OPEN_PARTITIONS)[number];
 export const isOpenPartition = (value: unknown): value is OpenPartition => typeof value === "string" && OPEN_PARTITIONS.includes(value as OpenPartition);
@@ -33,10 +35,26 @@ const closed = (value: unknown, keys: readonly string[]): value is Record<string
   isPlain(value) && Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
 const trimmed = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value === value.trim();
 
+const IDENTITY_KEYS: readonly string[] = ["model", "modelVersion", "promptDigest", "promptId"];
+
+// The identity is closed here too: the trio validator may be a test fixture, so the parser never
+// casts `identity` through — it refuses every stray key and every malformed field itself.
+function parseIdentity(value: unknown, label: string): JudgeSeat["identity"] | string {
+  if (!isPlain(value) || !Object.keys(value).every((key) => IDENTITY_KEYS.includes(key)))
+    return `${label}.identity must be a closed object {${IDENTITY_KEYS.join(", ")}}`;
+  const [model, version, promptDigest] = [value.model, value.modelVersion, value.promptDigest];
+  if (!trimmed(model) || !(version === null || trimmed(version)) || !isDigest(promptDigest))
+    return `${label}.identity requires trimmed model, null|trimmed modelVersion, and 64-hex promptDigest`;
+  const promptId = trimmed(value.promptId) ? value.promptId : undefined;
+  if (Object.hasOwn(value, "promptId") && promptId === undefined) return `${label}.identity.promptId must be a trimmed string when present`;
+  return Object.freeze({ model, modelVersion: version, promptDigest, ...(promptId === undefined ? {} : { promptId }) });
+}
+
 function parseSeat(value: unknown, label: string): JudgeSeat | string {
   if (!closed(value, ["provider", "seatId", "identity"])) return `${label} seat must be a closed object {provider, seatId, identity}`;
   if (!trimmed(value.provider) || !trimmed(value.seatId)) return `${label} seat needs a trimmed provider and seatId`;
-  return { provider: value.provider, seatId: value.seatId, identity: value.identity as JudgeSeat["identity"] };
+  const identity = parseIdentity(value.identity, label);
+  return typeof identity === "string" ? identity : Object.freeze({ provider: value.provider, seatId: value.seatId, identity });
 }
 
 function parseBudget(value: unknown): TieBreakBudget | string {
@@ -45,10 +63,10 @@ function parseBudget(value: unknown): TieBreakBudget | string {
   if (!Object.keys(value).every((key) => key === "maxTieBreakRate" || key === "maxTieBreakCalls")) return shape;
   const rate = value.maxTieBreakRate;
   if (typeof rate !== "number" || !Number.isFinite(rate) || rate < 0 || rate > 1) return "maxTieBreakRate must be a finite number in [0, 1]";
-  if (!Object.hasOwn(value, "maxTieBreakCalls")) return { maxTieBreakRate: rate };
+  if (!Object.hasOwn(value, "maxTieBreakCalls")) return Object.freeze({ maxTieBreakRate: rate });
   const calls = value.maxTieBreakCalls;
   if (typeof calls !== "number" || !Number.isInteger(calls) || calls < 0) return "maxTieBreakCalls must be an integer >= 0";
-  return { maxTieBreakRate: rate, maxTieBreakCalls: calls };
+  return Object.freeze({ maxTieBreakRate: rate, maxTieBreakCalls: calls });
 }
 
 // Required, no default: an absent list is refused, so no generic default can widen the card.
@@ -79,8 +97,8 @@ function parseAllowlist(value: unknown, primaryA: JudgeSeat, primaryB: JudgeSeat
   if (ids[0] === ids[1]) return "sealedMakerAllowlist must not repeat a maker id";
   const [makerA, makerB] = [makerOfSeat(primaryA), makerOfSeat(primaryB)];
   if (!makerA || !makerB) return "sealedMakerAllowlist needs both primary seats mapped in maker-map";
-  const sortedIds = [...ids].sort();
-  if (sortedIds.join(" ") !== [makerA.maker, makerB.maker].sort().join(" ")) return ALLOWLIST_PAIR;
+  const expected = [makerA.maker, makerB.maker].sort(), sortedIds = [...ids].sort();
+  if (sortedIds.some((id, index) => id !== expected[index])) return ALLOWLIST_PAIR;
   return Object.freeze(sortedIds);
 }
 
@@ -106,14 +124,20 @@ function parseConfig(value: unknown, validate: TrioValidator): CardStubJudgeConf
 const identityPreimage = (i: JudgeSeat["identity"]): Record<string, unknown> => ({ model: i.model, modelVersion: i.modelVersion,
   promptDigest: i.promptDigest, ...(i.promptId === undefined ? {} : { promptId: i.promptId }) });
 const seatPreimage = (s: JudgeSeat): Record<string, unknown> => ({ provider: s.provider, seatId: s.seatId, identity: identityPreimage(s.identity) });
+// An optional ceiling is omitted, never rewritten to null: the preimage then carries exactly the
+// keys an accepted stub carries, and RFC 8785 keeps the two ceilings apart without a placeholder.
+const budgetPreimage = (b: TieBreakBudget): Record<string, unknown> => ({ maxTieBreakRate: b.maxTieBreakRate,
+  ...(b.maxTieBreakCalls === undefined ? {} : { maxTieBreakCalls: b.maxTieBreakCalls }) });
 // One judge configuration's content: seats + tieBreakBudget + tieBreakPartitions +
 // sealedMakerAllowlist, rebuilt component by component so stray keys never reach a digest.
 const configContent = (config: CardStubJudgeConfig): Record<string, unknown> => ({
-  seats: { primaryA: seatPreimage(config.primaryA), primaryB: seatPreimage(config.primaryB), tieBreaker: seatPreimage(config.tieBreaker) },
-  tieBreakBudget: { maxTieBreakRate: config.tieBreakBudget.maxTieBreakRate, maxTieBreakCalls: config.tieBreakBudget.maxTieBreakCalls ?? null },
+  primaryA: seatPreimage(config.primaryA), primaryB: seatPreimage(config.primaryB), tieBreaker: seatPreimage(config.tieBreaker),
+  tieBreakBudget: budgetPreimage(config.tieBreakBudget),
   tieBreakPartitions: [...config.tieBreakPartitions], sealedMakerAllowlist: [...config.sealedMakerAllowlist],
 });
 export const judgeConfigDigest = (config: CardStubJudgeConfig): Sha256Hex => digestOfPreimage({ kind: "eval-judge-config/v1", ...configContent(config) });
+// The stub preimage holds the same flat judgeConfig JSON the parsed stub holds, so
+// digestOfPreimage(stub) === stubDigestOf(stub) for every stub the parser accepts.
 export const stubDigestOf = (stub: CardStub): Sha256Hex => digestOfPreimage({
   schema: CARD_STUB_SCHEMA, taskId: stub.taskId, cardVersion: stub.cardVersion, claimLevel: stub.claimLevel,
   missionDigest: stub.missionDigest, fieldSchemaDigest: stub.fieldSchemaDigest,
