@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GOVERNED_PROFILES } from "../src/ontology-guardian/diagram-profiles.js";
 import { ARCHIMATE_V2_DOCS_OVERLAY, buildArchimateDocs } from "../src/sheet-ontology/archimate-docs-overlay.js";
 import { buildProfileDocs } from "../src/sheet-ontology/profile-docs.js";
@@ -7,7 +7,7 @@ import { NODE_SHEET_CRYPTO_PORT } from "../src/sheet-ontology/node-crypto.js";
 import { exportMetamodelRows, type SheetMetamodelDeclaration } from "../src/sheet-ontology/metamodel-export.js";
 import { classifyMetamodelRow, createMetamodelResolver, parseMetamodelRows } from "../src/sheet-ontology/metamodel-rows.js";
 import { importSheetRowsToDiagram } from "../src/sheet-ontology/diagram-import.js";
-import { canonicalJsonBytes } from "../src/sheet-ontology/yaml-cell.js";
+import { canonicalJsonBytes, parseYamlCell } from "../src/sheet-ontology/yaml-cell.js";
 import { stringifyYamlCell } from "../src/sheet-ontology/yaml-emit.js";
 import type { PortableDiagramBundle } from "../src/sheet-ontology/types.js";
 
@@ -16,6 +16,10 @@ import type { PortableDiagramBundle } from "../src/sheet-ontology/types.js";
 // the S8a generated valueCodec/tabTemplate/rowRules, inside 8,000 UTF-16 chars
 // of canonical YAML, with every overlay id and commonPatterns tuple inside the
 // formal declaration (S8a review MAJOR 1) and self-tested examples.
+// B2: the tuple directions/types follow the ArchiMate 3.2 relationship table
+// (§A.1, pinned as the archimate-3.2 matrix) and §5.2 serving, where the source
+// is the element that provides. M2: both producers are frozen and deterministic.
+// m1: every example tab's marker cell equals the docs tabTemplate.marker.
 
 type Json = Record<string, unknown>;
 type Example = { readonly rows: readonly (readonly string[])[]; readonly title: string };
@@ -26,20 +30,17 @@ const PATTERNS = ARCHIMATE_V2_DOCS_OVERLAY.commonPatterns ?? [];
 const BASE = { metamodel: PIN.metamodel, ref: PIN.ref, profileId: "archimate@2", contentDigest: PIN.contentDigest };
 const KEYS = ["summary", "valueCodec", "tabTemplate", "rowRules", "entityTypes", "relationTypes", "commonPatterns", "constraints", "examples", "antiPatterns"];
 
-/** §4 referential integrity: the ids of one formal declaration bucket (constraints key on hierarchyId/matrixId). */
+// §4 referential integrity: the ids of one formal declaration bucket (constraints key on hierarchyId/matrixId).
 const idsOf = (bucket: string): Set<string> =>
   new Set(((DECL[bucket] ?? []) as Json[]).map((x) => (x["id"] ?? x["hierarchyId"] ?? x["matrixId"]) as string));
-/** §4: the formal `relationship-matrix` tuples of archimate-3.2 — the closed set every commonPatterns tuple must be in. */
-const matrixOf = (): Set<string> => {
-  const matrix = ((DECL["constraints"] ?? []) as Json[]).find((c) => c["matrixId"] === "archimate-3.2" && Array.isArray(c["tuples"]))!;
-  return new Set((matrix["tuples"] as Json[]).map((t) => `${t["relationType"]}|${t["sourceType"]}|${t["targetType"]}`));
-};
-const MATRIX = matrixOf();
+const ARCHIMATE_MATRIX = ((DECL["constraints"] ?? []) as Json[]).find((c) => c["matrixId"] === "archimate-3.2" && Array.isArray(c["tuples"]))!;
+// §4: the formal `relationship-matrix` tuples of archimate-3.2 — the closed set every commonPatterns tuple must be in.
+const MATRIX = new Set((ARCHIMATE_MATRIX["tuples"] as Json[]).map((t) => `${t["relationType"]}|${t["sourceType"]}|${t["targetType"]}`));
 const tupleOf = (c: Json): string => `${c["relation"]}|${c["source"]}|${c["target"]}`;
-/** §4: the docs-carrying declaration of archimate@2, digest re-checked by the export. */
+// §4: the docs-carrying declaration of archimate@2, digest re-checked by the export.
 const declarationWith = (withDocs: boolean): SheetMetamodelDeclaration => ({ ...BASE, declaration: withDocs ? { ...DECL, docs: DOCS } : DECL });
 
-/** §4 CI duty: export the docs-carrying archimate@2 row and resolve it through the metamodel resolver. */
+// §4 CI duty: export the docs-carrying archimate@2 row and resolve it through the metamodel resolver.
 function resolverOf(): ReturnType<typeof createMetamodelResolver>["resolver"] {
   const exported = exportMetamodelRows([declarationWith(true)], { crypto: NODE_SHEET_CRYPTO_PORT });
   expect(exported.ok).toBe(true);
@@ -47,7 +48,7 @@ function resolverOf(): ReturnType<typeof createMetamodelResolver>["resolver"] {
   expect(resolved.ok).toBe(true);
   return resolved.resolver;
 }
-/** §4: every attribute kind the profile's formal declarations carry (collection item kinds included). */
+// §4: every attribute kind the profile's formal declarations carry (collection item kinds included).
 function schemaKinds(): Set<string> {
   const kinds = new Set<string>();
   const walk = (s: unknown): void => {
@@ -60,7 +61,7 @@ function schemaKinds(): Set<string> {
   for (const t of buckets) for (const a of (t["attributes"] ?? []) as readonly unknown[]) walk(a);
   return kinds;
 }
-/** §4: every kind the decoded bundle actually exercises (recursing into collection items and struct fields). */
+// §4: every kind the decoded bundle actually exercises (recursing into collection items and struct fields).
 function bundleKinds(bundle: PortableDiagramBundle): Set<string> {
   const kinds = new Set<string>();
   const walk = (v: unknown): void => {
@@ -75,9 +76,13 @@ function bundleKinds(bundle: PortableDiagramBundle): Set<string> {
   for (const rec of records) for (const v of Object.values(((rec as Json)["attributes"] ?? {}) as Json)) walk(v);
   return kinds;
 }
-/** §4: one entry of the sparse overlay carries prose only — never a formal label, enum, bound or required flag (D-09). */
+const txt = (v: unknown): boolean => typeof v === "string" && v.length > 0;
+// §4: one entry of the sparse overlay carries prose only — never a formal label, enum, bound or required flag (D-09).
 const proseOnly = (entries: readonly unknown[]): void => {
-  for (const entry of entries) expect(Object.keys(entry as Json).every((k) => k === "desc" || k === "avoid")).toBe(true);
+  for (const e of entries as Json[]) {
+    expect(Object.keys(e).every((k) => k === "desc" || k === "avoid")).toBe(true);
+    expect(txt(e["desc"]) && (e["avoid"] === undefined || txt(e["avoid"]))).toBe(true);
+  }
 };
 
 describe("sheet-ontology S8b archimate@2 sparse docs overlay (§4)", () => {
@@ -86,13 +91,11 @@ describe("sheet-ontology S8b archimate@2 sparse docs overlay (§4)", () => {
     const sortedDeep = (v: unknown): void => {
       if (Array.isArray(v)) v.forEach(sortedDeep);
       else if (v !== null && typeof v === "object") {
-        expect(Object.keys(v)).toEqual([...Object.keys(v)].sort());
-        Object.values(v).forEach(sortedDeep);
+        expect(Object.keys(v)).toEqual([...Object.keys(v)].sort()); Object.values(v).forEach(sortedDeep);
       }
     };
     Object.values(DOCS).forEach(sortedDeep);
     expect(DOCS["commonPatterns"]).toEqual(PATTERNS);
-    expect(PATTERNS.length).toBeGreaterThan(0);
     expect(MATRIX.size).toBeGreaterThan(50);
   });
 
@@ -102,8 +105,7 @@ describe("sheet-ontology S8b archimate@2 sparse docs overlay (§4)", () => {
     expect(DOCS["rowRules"]).toEqual(generated["rowRules"]);
     expect(tmpl["header"]).toEqual(["type", "key", "value"]);
     expect([marker["metamodel"], marker["ref"]]).toEqual([PIN.metamodel, PIN.ref]);
-    const tab = [tmpl["header"] as string[], ["meta", "engram.diagram", stringifyYamlCell({ ...marker, documentId: "document:t" })]];
-    expect(importSheetRowsToDiagram(tab, resolverOf()).ok).toBe(true);
+    expect(buildArchimateDocs()).toEqual(DOCS); expect([Object.isFrozen(DOCS), Object.isFrozen(ARCHIMATE_V2_DOCS_OVERLAY)]).toEqual([true, true]);
   });
 
   it("fits the §4 large-profile budget: summary <= 240 chars, canonical docs YAML <= 8,000 UTF-16 chars", () => {
@@ -119,32 +121,41 @@ describe("sheet-ontology S8b archimate@2 sparse docs overlay (§4)", () => {
     for (const k of Object.keys(relations)) expect(idsOf("relationTypes").has(k)).toBe(true);
     for (const k of Object.keys(DOCS["constraints"] as Json)) expect(idsOf("constraints").has(k)).toBe(true);
     for (const c of PATTERNS) expect([c["source"], c["target"]].every((t) => Object.hasOwn(entities, t as string))).toBe(true);
-    for (const c of PATTERNS) expect(Object.hasOwn(relations, c["relation"] as string)).toBe(true);
-    proseOnly(Object.values(entities));
-    proseOnly(Object.values(relations));
+    for (const c of PATTERNS) expect(Object.hasOwn(relations, c["relation"] as string) && txt(c["note"])).toBe(true);
+    expect(Object.keys(DOCS["constraints"] as Json)).toHaveLength(2);
+    for (const a of DOCS["antiPatterns"] as Json[]) expect(["bad", "fix", "why"].every((k) => txt(a[k]))).toBe(true);
+    proseOnly([...Object.values(entities), ...Object.values(relations)]);
   });
 
   it("keeps every commonPatterns tuple inside the formal archimate-3.2 relationship matrix (S8a MAJOR 1)", () => {
+    const tuples = PATTERNS.map(tupleOf);
     for (const c of PATTERNS) expect(MATRIX.has(tupleOf(c))).toBe(true);
-    expect(new Set(PATTERNS.map(tupleOf)).size).toBe(PATTERNS.length);
+    expect(new Set(tuples).size).toBe(PATTERNS.length);
     expect(MATRIX.has("access|application-component|data-object")).toBe(true);
-    expect(MATRIX.has("access|data-object|application-component")).toBe(false);
+    expect(tuples).toEqual(expect.arrayContaining(["serving|business-service|business-actor", "realization|business-process|business-service"]));
+    expect(tuples).not.toContain("serving|business-actor|business-service");
   });
 
   it("kind coverage: every docs.examples tab imports with zero errors and jointly covers every attribute kind (§4)", () => {
-    const examples = DOCS["examples"] as readonly Example[], header = (DOCS["tabTemplate"] as Json)["header"] as readonly string[];
+    const tmpl = DOCS["tabTemplate"] as Json, examples = DOCS["examples"] as readonly Example[], marker = tmpl["marker"] as Json;
     const resolver = resolverOf(), used = new Set<string>();
-    expect(examples.length).toBeGreaterThanOrEqual(1);
     for (const ex of examples) {
       expect(ex.rows.length).toBeGreaterThanOrEqual(3);
       expect(ex.rows.length).toBeLessThanOrEqual(6);
-      const res = importSheetRowsToDiagram([header, ...ex.rows], resolver);
+      const cell = parseYamlCell(ex.rows[0]![2]!); expect(cell.ok && cell.value).toEqual({ ...marker, documentId: expect.any(String) });
+      const res = importSheetRowsToDiagram([tmpl["header"] as readonly string[], ...ex.rows], resolver);
       expect(res.ok).toBe(true);
       if (!res.ok) continue;
       expect(res.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
       for (const k of bundleKinds(res.bundle)) used.add(k);
     }
     expect([...used].sort()).toEqual([...schemaKinds()].sort());
+  });
+
+  it("M1: the S8a builder is not called while this module loads, so S9's registration cannot hit the OVERLAYS TDZ", async () => {
+    const calls: string[] = [], mod = "../src/sheet-ontology/profile-docs.js";
+    vi.resetModules(); vi.doMock(mod, () => ({ buildProfileDocs: (id: string) => (calls.push(id), buildProfileDocs(id)) }));
+    await import("../src/sheet-ontology/archimate-docs-overlay.js"); expect(calls).toEqual([]); vi.doUnmock(mod); vi.resetModules();
   });
 
   it("digest stability: contentDiagramDigest(withDocs) === withoutDocs === pin.contentDigest (D-06)", () => {
