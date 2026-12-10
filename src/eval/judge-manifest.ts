@@ -5,32 +5,25 @@
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { isDigest } from "../ontology-guardian/types.js";
 import { judgeOrder, validateJudgePair } from "./judge-key.js";
+import { JUDGE_SUB_CAUSES, PRIMARY_DISPOSITIONS, TIE_BREAK_DISPOSITIONS, parseKeyLedgerAndProvenance } from "./judge-manifest-ledger.js";
+import type { CacheProvenanceEntry, JudgeKeyLedger, JudgeSubCause } from "./judge-manifest-ledger.js";
 import type { JudgeIdentity, Sha256Hex } from "./judge-types.js";
+export { JUDGE_SUB_CAUSES, PRIMARY_DISPOSITIONS, TIE_BREAK_DISPOSITIONS };
+export type { CacheProvenanceEntry, JudgeKeyLedger, JudgeSubCause };
+export type { PrimaryDisposition, PrimaryKeyLedgerEntry, TieBreakDisposition, TieBreakKeyLedgerEntry } from "./judge-manifest-ledger.js";
 export const JUDGE_PARTITIONS = ["discovery", "dev", "test", "eval-open", "eval-sealed"] as const;
 export const OPEN_JUDGE_PARTITIONS = ["discovery", "dev", "test", "eval-open"] as const;
 export const JUDGE_CLAIM_LEVELS = ["discovery", "selection", "confirmation"] as const;
-export const PRIMARY_DISPOSITIONS = ["cache_hit", "live_resolved", "unavailable", "failed", "abstained", "missing_record"] as const;
-export const TIE_BREAK_DISPOSITIONS = ["cache_hit", "live_resolved", "live_abstained", "live_failed", "unavailable",
-  "budget_cap_stopped", "third_seat_disabled_partition"] as const;
-export const JUDGE_SUB_CAUSES = ["timeout", "transport_error", "malformed_output"] as const;
 export const PRIMARY_UNRESOLVED_STATUSES = ["primary_missing_record", "primary_unavailable", "primary_failed", "primary_abstained"] as const;
 export const TIE_BREAK_UNRESOLVED_STATUSES = ["sealed_custody_excluded", "budget_cap_stopped", "third_judge_unavailable",
   "third_judge_failed", "third_judge_abstained", "third_seat_disabled_partition"] as const;
-export type JudgePartition = (typeof JUDGE_PARTITIONS)[number]; export type JudgeClaimLevel = (typeof JUDGE_CLAIM_LEVELS)[number];
-export type PrimaryDisposition = (typeof PRIMARY_DISPOSITIONS)[number]; export type TieBreakDisposition = (typeof TIE_BREAK_DISPOSITIONS)[number];
-export type JudgeSubCause = (typeof JUDGE_SUB_CAUSES)[number]; export type DigestOrNull = Sha256Hex | null;
+export type JudgePartition = (typeof JUDGE_PARTITIONS)[number];
+export type JudgeClaimLevel = (typeof JUDGE_CLAIM_LEVELS)[number];
+export type DigestOrNull = Sha256Hex | null;
 export interface TieBreakBudget { readonly maxTieBreakRate: number; readonly maxTieBreakCalls?: number; }
 export interface JudgeSeatBinding { readonly provider: string; readonly seatId: string; readonly maker: string; readonly identity: JudgeIdentity; }
-export interface CacheProvenanceEntry { readonly manifestDigest: Sha256Hex; readonly primaryJudgeFileSha256: Sha256Hex;
-  readonly auditPrimaryJudgeFileSha256: DigestOrNull; readonly tieBreakFileSha256: DigestOrNull; readonly partition: JudgePartition;
-  readonly claimLevel: JudgeClaimLevel; }
-export interface PrimaryKeyLedgerEntry { readonly seat: "primaryA" | "primaryB"; readonly judgeKey: Sha256Hex; readonly isAudit: boolean;
-  readonly disposition: PrimaryDisposition; readonly sourceManifestDigest?: Sha256Hex; readonly subCause?: JudgeSubCause; }
-export interface TieBreakKeyLedgerEntry { readonly judgeKey: Sha256Hex; readonly disposition: TieBreakDisposition;
-  readonly sourceManifestDigest?: Sha256Hex; readonly subCause?: JudgeSubCause; }
 export interface UnresolvedLedgerEntry { readonly stage: "primary" | "tiebreak";
   readonly status: (typeof PRIMARY_UNRESOLVED_STATUSES)[number] | (typeof TIE_BREAK_UNRESOLVED_STATUSES)[number]; readonly subCause?: JudgeSubCause; }
-export interface JudgeKeyLedger { readonly primary: readonly PrimaryKeyLedgerEntry[]; readonly tieBreak: readonly TieBreakKeyLedgerEntry[]; }
 export interface JudgeRunManifestPayload { readonly schema: "engram.eval.judge-run-manifest/v1"; readonly cardDigest: DigestOrNull;
   readonly stubDigest: DigestOrNull; readonly extractionRunDigest: DigestOrNull; readonly sourceBundleDigest: Sha256Hex;
   readonly partition: JudgePartition; readonly claimLevel: JudgeClaimLevel; readonly judgeConfigId: string; readonly judgeConfigDigest: Sha256Hex;
@@ -70,9 +63,6 @@ const digN = (v: unknown): boolean => v === null || isDigest(v);
 const nat = (v: unknown): boolean => Number.isInteger(v) && (v as number) >= 0;
 const one = (v: unknown, set: readonly string[]): boolean => typeof v === "string" && set.includes(v);
 const digs = (o: Rec, ks: readonly string[]): boolean => ks.every((k) => dig(o[k]));
-const srcOk = (e: Rec): boolean => e.disposition === "cache_hit" ? dig(e.sourceManifestDigest) : !Object.hasOwn(e, "sourceManifestDigest");
-const subOk = (e: Rec, ok: readonly string[]): boolean => e.subCause === undefined ||
-  (ok.includes(e.disposition as string) && one(e.subCause, JUDGE_SUB_CAUSES));
 const judgeOk = (v: unknown): boolean => isObj(v) &&
   Object.keys(v).every((k) => ["model", "modelVersion", "promptDigest", "promptId"].includes(k)) && txt(v.model) &&
   Object.hasOwn(v, "modelVersion") && (v.modelVersion === null || txt(v.modelVersion)) &&
@@ -142,55 +132,8 @@ export function parseJudgeRunManifest(value: unknown): JudgeRunManifest {
   need(allow.every((x, i) => i === 0 || allow[i - 1]! < x), "sealedMakerAllowlist must be sorted unique");
   need(allow.length === 0 || (allow.length === 2 && allow.join("\u0000") === [...makers.slice(0, 2)].sort().join("\u0000")),
     "sealedMakerAllowlist must be [] or the primary makers");
-  const ledger = exact(m.keyLedger, ["primary", "tieBreak"], "keyLedger");
-  need(Array.isArray(ledger.primary) && Array.isArray(ledger.tieBreak), "keyLedger primary/tieBreak must be arrays");
-  const primary = ledger.primary as Rec[], tieEntries = ledger.tieBreak as Rec[];
-  let prev = "", prevKey = "", prevProv = "";
-  for (const raw of primary) {
-    const e = exactOpt(raw, ["seat", "judgeKey", "isAudit", "disposition"], ["sourceManifestDigest", "subCause"], "primary ledger entry");
-    need(one(e.seat, ["primaryA", "primaryB"]) && dig(e.judgeKey) && typeof e.isAudit === "boolean" &&
-      one(e.disposition, PRIMARY_DISPOSITIONS), "primary ledger entry fields malformed");
-    need(srcOk(e), "primary sourceManifestDigest iff cache_hit");
-    need(subOk(e, ["failed", "unavailable"]), "primary subCause only on failed/unavailable");
-    const tup = `${e.judgeKey as string}|${e.seat as string}`;
-    need(prev < tup, "primary ledger must be sorted unique by (judgeKey, seat)");
-    prev = tup;
-  }
-  for (const raw of tieEntries) {
-    const e = exactOpt(raw, ["judgeKey", "disposition"], ["sourceManifestDigest", "subCause"], "tieBreak ledger entry");
-    need(dig(e.judgeKey) && one(e.disposition, TIE_BREAK_DISPOSITIONS), "tieBreak ledger entry fields malformed");
-    need(srcOk(e), "tieBreak sourceManifestDigest iff cache_hit");
-    need(subOk(e, ["live_failed", "unavailable"]), "tieBreak subCause only on live_failed/unavailable");
-    need(prevKey < (e.judgeKey as string), "tieBreak ledger must be sorted unique by judgeKey");
-    prevKey = e.judgeKey as string;
-  }
-  need(!sealed || [...primary, ...tieEntries].every((e) => e.disposition !== "cache_hit"), "cache_hit is forbidden on eval-sealed");
-  need(!sealed || tieEntries.length === 0, "keyLedger.tieBreak must be [] on eval-sealed");
   const enabled = tbp.includes(part as string);
-  for (const e of tieEntries) need(sealed || (enabled ? e.disposition !== "third_seat_disabled_partition" : e.disposition === "third_seat_disabled_partition"),
-    "third-seat disposition inconsistent with tieBreakPartitions");
-  need(n("uniqueTieBreakKeys") === tieEntries.length, "uniqueTieBreakKeys must equal the tieBreak ledger length");
-  need(n("cachedTieBreakHits") === tieEntries.filter((e) => e.disposition === "cache_hit").length, "cachedTieBreakHits must reconcile with the ledger");
-  need(n("attemptedLiveTieBreakCalls") === tieEntries.filter((e) =>
-    ["live_resolved", "live_abstained", "live_failed"].includes(e.disposition as string)).length, "attemptedLiveTieBreakCalls must reconcile with the ledger");
-  if (sealed) need(n("uncalledDisagreements") === n("disagreementUnits"), "sealed uncalledDisagreements must equal disagreementUnits");
-  need(Array.isArray(m.inputCacheProvenance), "inputCacheProvenance must be an array");
-  const provs = m.inputCacheProvenance as unknown[];
-  if (sealed) need(provs.length === 0, "inputCacheProvenance must be [] on eval-sealed");
-  for (const raw of provs) {
-    const e = exact(raw, ["manifestDigest", "primaryJudgeFileSha256", "auditPrimaryJudgeFileSha256",
-      "tieBreakFileSha256", "partition", "claimLevel"], "provenance entry");
-    need(dig(e.manifestDigest) && dig(e.primaryJudgeFileSha256) && digN(e.auditPrimaryJudgeFileSha256) &&
-      digN(e.tieBreakFileSha256), "provenance digests malformed");
-    need(one(e.partition, JUDGE_PARTITIONS) && one(e.claimLevel, JUDGE_CLAIM_LEVELS), "provenance partition/claimLevel malformed");
-    need(e.partition !== "eval-sealed", "provenance must never reference an eval-sealed bundle");
-    need(prevProv < (e.manifestDigest as string), "inputCacheProvenance must be sorted unique by manifestDigest");
-    prevProv = e.manifestDigest as string;
-  }
-  need(claim === "discovery" || provs.every((p) => (p as Rec).claimLevel !== "discovery"), "discovery bundles may seed only discovery runs");
-  const refs = new Set<string>();
-  for (const e of [...primary, ...tieEntries]) if (e.disposition === "cache_hit") refs.add(e.sourceManifestDigest as string);
-  need(refs.size === provs.length && provs.every((p) => refs.has((p as Rec).manifestDigest as string)), "provenance must equal cache_hit references");
+  parseKeyLedgerAndProvenance(m, sealed, enabled, discovery, JUDGE_PARTITIONS, JUDGE_CLAIM_LEVELS);
   need(isObj(m.unresolvedLedger), "unresolvedLedger must be a map");
   const unres = m.unresolvedLedger as Rec, ukeys = Object.keys(unres);
   need(ukeys.every(txt) && ukeys.every((x, i) => i === 0 || ukeys[i - 1]! < x), "unresolvedLedger keys must be sorted trimmed unitIds");
