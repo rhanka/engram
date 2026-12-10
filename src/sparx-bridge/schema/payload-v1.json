@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sentropic:engram:sparx-bridge:payload:1",
+  "title": "Engram Sparx bridge payload envelope v1",
+  "description": "Generic bridge envelope shared by desired and observed payloads. Record schemas are published separately (semantic-v1, view-v1).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format", "version", "kind", "documentId", "namespace", "sourceRevision",
+    "profileRefs", "mappingDigest", "conventionProfile", "conventionDigest", "baselineDigest",
+    "projectBinding", "coverage", "elements", "connectors", "diagrams", "tombstones", "diagnostics"
+  ],
+  "properties": {
+    "format": { "const": "engram-sparx-bridge" },
+    "version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["major", "minor"],
+      "properties": {
+        "major": { "const": 1 },
+        "minor": { "enum": [0] }
+      }
+    },
+    "kind": { "enum": ["desired", "observed"] },
+    "documentId": { "type": "string", "minLength": 1 },
+    "namespace": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "sourceRevision": { "type": "integer", "minimum": 0 },
+    "profileRefs": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "mappingDigest": { "$ref": "#/$defs/digest" },
+    "conventionProfile": { "type": "string", "minLength": 1 },
+    "conventionDigest": { "$ref": "#/$defs/digest" },
+    "baselineDigest": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/digest" }] },
+    "projectBinding": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/projectBinding" }] },
+    "coverage": { "enum": ["complete", "partial"] },
+    "elements": { "type": "array", "items": { "type": "object" } },
+    "connectors": { "type": "array", "items": { "type": "object" } },
+    "diagrams": { "type": "array", "items": { "type": "object" } },
+    "tombstones": { "type": "array", "items": { "type": "object" } },
+    "diagnostics": { "type": "array", "items": { "type": "object" } }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "projectBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "managedRootGuid", "documentId", "localBindingId"],
+      "properties": {
+        "repository": { "type": ["string", "null"], "minLength": 1 },
+        "managedRootGuid": { "type": "string", "minLength": 1 },
+        "documentId": { "type": "string", "minLength": 1 },
+        "localBindingId": { "$ref": "#/$defs/uuid" }
+      }
+    }
+  }
+}
