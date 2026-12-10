@@ -52,7 +52,7 @@ describe("eval weighted intervals (EM-M2b1, SPEC section 8)", () => {
     expect(r.nEff).toBe(100);
     expect(r.clusterCount).toBe(4);
     expect(r.interval.estimator).toBe("weighted");
-    expect(r.interval.method).toBe("clopper_pearson_95_one_sided");
+    expect(r.interval.method).toBe("korn_graubard_95");
     expect(r.interval.clustering).toBe("group_resampled");
     expect(r.interval.valid).toBe(true);
     expect(r.interval.low).not.toBeNull();
@@ -69,7 +69,7 @@ describe("eval weighted intervals (EM-M2b1, SPEC section 8)", () => {
     expect(wr.estimate).toBe(9 / 11);
     expect(wr.nEff).toBe(121 / 31);
     expect(wr.clusterCount).toBe(4);
-    expect(wr.interval.method).toBe("clopper_pearson_95_one_sided");
+    expect(wr.interval.method).toBe("korn_graubard_95");
     expect(wr.interval.valid).toBe(true);
     expect(wr.interval.low as number).toBeLessThan(9 / 11);
     expect(wr.interval.high as number).toBeGreaterThan(9 / 11);
@@ -85,9 +85,12 @@ describe("eval weighted intervals (EM-M2b1, SPEC section 8)", () => {
     expect(zr.estimate).toBe(0);
     expect(zr.interval.low).toBe(0);
     expect(zr.interval.high as number).toBeCloseTo(1 - Math.pow(0.025, 1 / 30), 10);
-    // Exactly 5 clusters leaves the fallback: bootstrap method applies.
-    const five = [u("f1", 1, 1), u("f2", 1, 1), u("f3", 1, 0), u("f4", 1, 1), u("f5", 1, 0)];
-    expect(weightedProportionInterval(five, SEED).interval.method).toBe("design_bootstrap_95");
+    // Outcome-side criterion (L21F clause 1): 5 success + 5 failure clusters leave the fallback.
+    const balanced = Array.from({ length: 10 }, (_, i) => u("f" + i, 1, i < 5 ? 1 : 0));
+    expect(weightedProportionInterval(balanced, SEED).interval.method).toBe("design_bootstrap_95");
+    // 11 success clusters and 1 failure cluster stay on the fallback (min = 1 < 5).
+    const skewed = Array.from({ length: 12 }, (_, i) => u("f" + i, 1, i < 11 ? 1 : 0));
+    expect(weightedProportionInterval(skewed, SEED).interval.method).toBe("korn_graubard_95");
     // Empty input: zero-denominator null rule, invalid interval.
     const empty = weightedProportionInterval([], SEED);
     expect(empty.estimate).toBeNull();
@@ -104,69 +107,73 @@ describe("eval weighted intervals (EM-M2b1, SPEC section 8)", () => {
     expect(expectedSeed).toBe("44112e2828d290fe365ac8b6334250b75cdea77f00bf109a664e0c8a501b81fa");
     expect(bootstrapSeedHex(SEED)).toBe(expectedSeed);
     expect(bootstrapSeedHex({ ...SEED, runDigest: "d".repeat(64) })).not.toBe(expectedSeed);
-    // 6 groups; hand: sum(w) = 17, sum(w*y) = 7, sum(w^2) = 31.
+    // 8 groups; hand: sum(w) = 19, sum(w*y) = 8, sum(w^2) = 33.
+    // g7 and g8 keep 5 success and 5 failure clusters, so the bootstrap path applies (L21F).
     const units = [
       u("g1", 1, 1), u("g1", 2, 0), u("g2", 1, 1), u("g2", 1, 1), u("g3", 3, 0),
       u("g4", 1, 1), u("g4", 1, 0), u("g4", 2, 1), u("g5", 2, 0), u("g5", 2, 0), u("g6", 1, 1),
+      u("g7", 1, 1), u("g8", 1, 0),
     ];
     const first = weightedProportionInterval(units, SEED);
     const second = weightedProportionInterval(units, SEED);
     expect(second).toEqual(first);
-    expect(first.estimate).toBe(7 / 17);
-    expect(first.n).toBe(11);
-    expect(first.nEff).toBe(289 / 31);
-    expect(first.clusterCount).toBe(6);
+    expect(first.estimate).toBe(8 / 19);
+    expect(first.n).toBe(13);
+    expect(first.nEff).toBe(361 / 33);
+    expect(first.clusterCount).toBe(8);
     expect(first.interval.method).toBe("design_bootstrap_95");
     expect(first.interval.clustering).toBe("group_resampled");
     expect(first.interval.valid).toBe(true);
     // Golden bounds pin the PRNG stream, group order and percentile indices.
-    expect(first.interval.low).toBe(0.1111111111111111);
-    expect(first.interval.high).toBe(0.7777777777777778);
+    expect(first.interval.low).toBe(0.15);
+    expect(first.interval.high).toBe(0.7368421052631579);
     // A different stratum in the seed rule moves the interval.
     const other = weightedProportionInterval(units, { ...SEED, stratumId: "other" });
-    expect(other.interval.high).toBe(0.7692307692307693);
+    expect(other.interval.high).toBe(0.75);
     expect(other.interval.high).not.toBe(first.interval.high);
     // Input order does not move the result (groups are sorted by groupId).
     expect(weightedProportionInterval([...units].reverse(), SEED)).toEqual(first);
   });
 
   it("bootstrap_resamples_whole_duplicate_groups", () => {
-    // One duplicate group of 10 successes plus 5 singleton failures; p = 10/15.
+    // One duplicate group of 10 successes, 4 singleton successes and 5 singleton failures;
+    // p = 14/19 and the outcome-side criterion (5/5 clusters) keeps the bootstrap path.
     const grouped = [
       ...Array.from({ length: 10 }, () => u("dup", 1, 1)),
-      ...["s1", "s2", "s3", "s4", "s5"].map((g) => u(g, 1, 0)),
+      ...["s1", "s2", "s3", "s4"].map((g) => u(g, 1, 1)),
+      ...["f1", "f2", "f3", "f4", "f5"].map((g) => u(g, 1, 0)),
     ];
     const r = weightedProportionInterval(grouped, SEED);
-    expect(r.estimate).toBe(2 / 3);
-    expect(r.clusterCount).toBe(6);
-    // Whole-group draws can miss "dup" entirely in >2.5% of replicates, so low = 0.
-    // Unit-level draws would need 15 straight failures (prob < 1e-7) and low would exceed 0.
-    expect(r.interval.low).toBe(0);
-    expect(r.interval.high).toBe(0.9090909090909091);
+    expect(r.estimate).toBe(14 / 19);
+    expect(r.clusterCount).toBe(10);
+    // Whole-group draws can miss "dup" entirely in ~35% of replicates, so the lower
+    // tail widens far past what unit-level resampling of the same units can reach.
+    expect(r.interval.low).toBe(0.2);
+    expect(r.interval.high).toBe(0.9285714285714286);
     expect(r.interval.valid).toBe(true);
     // Same units with every unit its own group: a different, narrower interval.
     const singletons = grouped.map((x, i) => ({ ...x, groupId: "d" + i }));
     const sr = weightedProportionInterval(singletons, SEED);
-    expect(sr.clusterCount).toBe(15);
-    expect(sr.interval.low).toBe(0.4);
-    expect(sr.interval.high).toBe(0.8666666666666667);
+    expect(sr.clusterCount).toBe(19);
+    expect(sr.interval.low).toBe(0.5263157894736842);
+    expect(sr.interval.high).toBe(0.8947368421052632);
     expect(sr.interval.low).not.toBe(r.interval.low);
   });
 
   it("self_weighted_srs_equals_unweighted", () => {
-    // 8 singleton groups, common weight 2.5, 3 successes: HT must reduce to 3/8.
-    const units = Array.from({ length: 8 }, (_, i) => u("u" + i, 2.5, i < 3 ? 1 : 0));
-    expect(htWeightedProportion(units)).toBe(3 / 8);
-    expect(effectiveSampleSize(units)).toBe(8);
-    const w = wilson95(3, 8);
+    // 16 singleton groups, common weight 2.5, 8 successes: HT must reduce to 8/16.
+    const units = Array.from({ length: 16 }, (_, i) => u("u" + i, 2.5, i < 8 ? 1 : 0));
+    expect(htWeightedProportion(units)).toBe(0.5);
+    expect(effectiveSampleSize(units)).toBe(16);
+    const w = wilson95(8, 16);
     expect(w.valid).toBe(true);
     expect(htWeightedProportion(units)).toBeGreaterThan(w.low as number);
     expect(htWeightedProportion(units)).toBeLessThan(w.high as number);
     const r = weightedProportionInterval(units, SEED);
-    expect(r.estimate).toBe(0.375);
-    expect(r.nEff).toBe(8);
+    expect(r.estimate).toBe(0.5);
+    expect(r.nEff).toBe(16);
     expect(r.interval.method).toBe("design_bootstrap_95");
-    expect(r.interval.low).toBe(0.125);
+    expect(r.interval.low).toBe(0.25);
     expect(r.interval.high).toBe(0.75);
     // Common weight 1 is the same self-weighted design: identical estimate and interval.
     const unit1 = units.map((x) => ({ ...x, weight: 1 }));
