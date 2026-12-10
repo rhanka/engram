@@ -63,6 +63,45 @@ describe("eval card stub (EM-M0, SPEC §2, §5.4, §9.3)", () => {
     expect(reasonOf(value({ judgeConfig: config({ tieBreaker: seat("void-seat-9", C) }) }))).toMatch(/unmapped/);
   });
 
+  it("seat_identity_is_a_closed_identity_object", () => {
+    const withIdentity = (identity: unknown) => value({ judgeConfig: config({ primaryA: { provider: "mesh", seatId: "atlas-seat-1", identity } }) });
+    const closedIdentity = /primaryA\.identity must be a closed object/;
+    expect(reasonOf(withIdentity({ ...A, stray: 1 }))).toMatch(closedIdentity);
+    expect(reasonOf(withIdentity(null))).toMatch(closedIdentity);
+    expect(reasonOf(withIdentity("model-a"))).toMatch(closedIdentity);
+    expect(reasonOf(withIdentity({ model: A.model, modelVersion: A.modelVersion, promptId: A.promptId }))).toMatch(/64-hex promptDigest/);
+    expect(reasonOf(withIdentity({ ...A, promptDigest: "not-a-digest" }))).toMatch(/64-hex promptDigest/);
+    expect(reasonOf(withIdentity({ ...A, promptDigest: 123 }))).toMatch(/64-hex promptDigest/);
+    expect(reasonOf(withIdentity({ ...A, promptId: "" }))).toMatch(/primaryA\.identity\.promptId must be a trimmed string/);
+    expect(reasonOf(withIdentity({ ...A, promptId: undefined }))).toMatch(/primaryA\.identity\.promptId must be a trimmed string/);
+    const bare = accepted(withIdentity({ model: "model-a", modelVersion: "va", promptDigest: D1 })).stub.judgeConfig.primaryA;
+    expect(Object.hasOwn(bare.identity, "promptId")).toBe(false);
+  });
+
+  it("every_object_level_refuses_unknown_keys", () => {
+    expect(reasonOf(value({ classes: [] }))).toMatch(/closed object/);
+    expect(reasonOf(value({ judgeConfig: config({ stray: 1 }) }))).toMatch(/judgeConfig must be a closed object/);
+    const seats: Record<string, JudgeSeat> = { primaryA: sA(), primaryB: sB(), tieBreaker: sC() };
+    for (const [key, seated] of Object.entries(seats)) {
+      expect(reasonOf(value({ judgeConfig: config({ [key]: { ...seated, stray: 1 } }) })), key).toMatch(new RegExp(`${key} seat must be a closed object`));
+    }
+    const strayIdentity = { ...sA(), identity: { ...A, stray: 1 } };
+    expect(reasonOf(value({ judgeConfig: config({ primaryA: strayIdentity }) }))).toMatch(/primaryA\.identity must be a closed object/);
+    const strayCalls = { maxTieBreakRate: 0.5, maxTieBreakCalls: undefined };
+    expect(reasonOf(value({ judgeConfig: config({ tieBreakBudget: strayCalls }) }))).toMatch(/integer >= 0/);
+  });
+
+  it("parsed_stub_freezes_every_nested_node", () => {
+    const judgeConfig = accepted(value()).stub.judgeConfig;
+    const nodes = [judgeConfig, judgeConfig.tieBreakBudget, judgeConfig.tieBreakPartitions, judgeConfig.sealedMakerAllowlist,
+      judgeConfig.primaryA, judgeConfig.primaryB, judgeConfig.tieBreaker, judgeConfig.primaryA.identity];
+    expect(nodes.map((node) => Object.isFrozen(node)), "every parsed node is frozen").toEqual(nodes.map(() => true));
+    const rate = judgeConfig.tieBreakBudget as { maxTieBreakRate: number };
+    expect(() => { rate.maxTieBreakRate = 0.99; }).toThrow(TypeError);
+    const mutableSeat = judgeConfig.primaryA as { seatId: string };
+    expect(() => { mutableSeat.seatId = "atlas-seat-2"; }).toThrow(TypeError);
+  });
+
   it("sealed_allowlist_accepts_empty_or_exact_primary_pair_only", () => {
     const empty = accepted(value({ judgeConfig: config({ sealedMakerAllowlist: [] }) }));
     expect(empty.stub.judgeConfig.sealedMakerAllowlist).toEqual([]);
@@ -117,6 +156,7 @@ describe("eval card stub (EM-M0, SPEC §2, §5.4, §9.3)", () => {
     expect(partitions(["eval-open"])).toEqual(["eval-open"]);
     expect(partitions(["dev", "test"])).toEqual(["dev", "test"]);
     expect(partitions(["dev", "eval-open", "test"])).toEqual(["dev", "eval-open", "test"]);
+    expect(partitions([...OPEN_PARTITIONS])).toEqual(["dev", "eval-open", "test"]);
     expect(Object.isFrozen(partitions(["dev"]))).toBe(true);
   });
 
@@ -127,11 +167,9 @@ describe("eval card stub (EM-M0, SPEC §2, §5.4, §9.3)", () => {
     expect(new Set([dev, devTest, all].map((s) => s.stubDigest)).size).toBe(3);
     expect(new Set([dev, devTest, all].map((s) => s.stub.judgeConfig.judgeConfigId))).toEqual(new Set(["cfg-1"]));
     const content = {
-      seats: {
-        primaryA: { provider: "mesh", seatId: "atlas-seat-1", identity: { model: "model-a", modelVersion: "va", promptDigest: D1, promptId: "rubric-1" } },
-        primaryB: { provider: "mesh", seatId: "boreal-seat-1", identity: { model: "model-b", modelVersion: "vb", promptDigest: D1, promptId: "rubric-1" } },
-        tieBreaker: { provider: "mesh", seatId: "cobalt-seat-1", identity: { model: "model-c", modelVersion: "vc", promptDigest: D1, promptId: "rubric-1" } },
-      },
+      primaryA: { provider: "mesh", seatId: "atlas-seat-1", identity: { model: "model-a", modelVersion: "va", promptDigest: D1, promptId: "rubric-1" } },
+      primaryB: { provider: "mesh", seatId: "boreal-seat-1", identity: { model: "model-b", modelVersion: "vb", promptDigest: D1, promptId: "rubric-1" } },
+      tieBreaker: { provider: "mesh", seatId: "cobalt-seat-1", identity: { model: "model-c", modelVersion: "vc", promptDigest: D1, promptId: "rubric-1" } },
       tieBreakBudget: { maxTieBreakRate: 0.25, maxTieBreakCalls: 8 },
       tieBreakPartitions: ["dev"], sealedMakerAllowlist: ["atlas", "boreal"],
     };
@@ -144,8 +182,15 @@ describe("eval card stub (EM-M0, SPEC §2, §5.4, §9.3)", () => {
       judgeConfig: { judgeConfigId: "cfg-1", ...content },
     };
     expect(dev.stubDigest).toBe(digestOfPreimage(expectedStub));
+    expect(digestOfPreimage(dev.stub)).toBe(dev.stubDigest);
     expect(stubDigestOf(dev.stub)).toBe(dev.stubDigest);
+    expect(stubDigestOf({ ...dev.stub, stray: 1 } as CardStub)).toBe(dev.stubDigest);
     expect(stubOf(["dev"]).stubDigest).toBe(dev.stubDigest);
+    const noCalls = accepted(value({ judgeConfig: config({ tieBreakBudget: { maxTieBreakRate: 0.25 } }) }));
+    const zeroCalls = accepted(value({ judgeConfig: config({ tieBreakBudget: { maxTieBreakRate: 0.25, maxTieBreakCalls: 0 } }) }));
+    expect(digestOfPreimage(noCalls.stub)).toBe(noCalls.stubDigest);
+    expect(noCalls.stubDigest).not.toBe(zeroCalls.stubDigest);
+    expect(judgeConfigDigest(noCalls.stub.judgeConfig)).not.toBe(judgeConfigDigest(zeroCalls.stub.judgeConfig));
   });
 
   it("stub_digest_is_canonical_and_stamps_discovery", () => {
@@ -179,7 +224,7 @@ describe("eval card stub (EM-M0, SPEC §2, §5.4, §9.3)", () => {
     for (const list of sealedLists) {
       expect(reasonOf(value({ judgeConfig: config({ tieBreakPartitions: list }) })), JSON.stringify(list)).toMatch(/sealed partitions/);
     }
-    expect(OPEN_PARTITIONS).toEqual(["dev", "test", "eval-open"]);
+    expect(OPEN_PARTITIONS).toEqual(["dev", "eval-open", "test"]);
     expect(SEALED_PARTITIONS).toEqual(["eval-sealed"]);
     expect(OPEN_PARTITIONS.every((partition) => isOpenPartition(partition))).toBe(true);
     expect(SEALED_PARTITIONS.every((partition) => !isOpenPartition(partition))).toBe(true);
