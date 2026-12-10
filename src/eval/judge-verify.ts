@@ -5,8 +5,10 @@ import { parseJudgeVerdicts } from "../citation-validator/schemas.js";
 import { parseJudgeRunManifest } from "./judge-manifest.js";
 import type { DigestOrNull, JudgeRunManifestPayload } from "./judge-manifest.js";
 import { parseJudgeTieBreak } from "./judge-tiebreak.js";
-import { assertNoTieBreakRecordsOnDisabledPartition, assertThirdSeatDisposition, resolveEligibleUnits } from "./judge-verify-resolver.js";
-import { canonicalBytes, digestOfPreimage, sha256Hex } from "../ontology-guardian/canonical.js";
+import { assertClosedVerifyInputs } from "./judge-verify-closed.js";
+import { assertNoTieBreakRecordsOnDisabledPartition, assertPopulationCounters, assertPrimaryLedgerBoundToEligible,
+  replayTieBreakBudget, resolveEligibleUnits } from "./judge-verify-resolver.js";
+import { canonicalBytes, digestOfPreimage, sha256Hex, tryCanonicalBytes } from "../ontology-guardian/canonical.js";
 import type { JudgeVerdictRecord, Sha256Hex } from "./judge-types.js";
 export interface JudgeVerifyEligibleUnit { readonly unitId: string; readonly isAudit: boolean;
   readonly keyPrimaryA: Sha256Hex; readonly keyPrimaryB: Sha256Hex; readonly keyTieBreaker: Sha256Hex }
@@ -32,10 +34,11 @@ interface InternalOut { readonly result: JudgeVerifyResult; readonly primary: Pr
   readonly tieRecords: JudgeVerdictRecord[] }
 const fail = (code: string, msg: string): never => { throw Object.assign(new Error(`eval-judge-verify: ${code}: ${msg}`), { code }); };
 const need = (cond: unknown, code: string, msg: string): void => { if (!cond) fail(code, msg); };
-const same = (a: unknown, b: unknown): boolean => { try { return canonicalBytes(a) === canonicalBytes(b); } catch { return false; } };
+const same = (a: unknown, b: unknown): boolean => tryCanonicalBytes(a) !== null && tryCanonicalBytes(a) === tryCanonicalBytes(b);
 const shaOf = (v: unknown): string => sha256Hex(canonicalBytes(v) + "\n");
 const setEq = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every((x) => b.has(x));
 function verifyInternal(bundle: JudgeRunEvidenceBundle, reg: RegisteredJudgeRun, seen: Set<string>): InternalOut {
+  assertClosedVerifyInputs(bundle, reg);
   const manifest = parseJudgeRunManifest(bundle.manifest);
   if (manifest.partition === "test") fail("unsupported_until_em_t2", "test partition requires EM-T2");
   if (manifest.partition !== "discovery" && manifest.partition !== "dev" && manifest.partition !== "test") {
@@ -50,6 +53,8 @@ function verifyInternal(bundle: JudgeRunEvidenceBundle, reg: RegisteredJudgeRun,
       "primaryJudges", "tieBreaker", "sealedMakerAllowlist", "tieBreakBudget"] as const;
     for (const f of bindFields) need(same(manifest[f], reg[f]), "registered_mismatch", `${f} differs from registered input`);
     need(same((manifest as unknown as Rec).datasetDigest, reg.datasetDigest), "registered_mismatch", "datasetDigest differs");
+    need(same(manifest.extractionRunDigest, reg.extractionRunDigest), "extractionRunDigest_mismatch",
+      "extractionRunDigest differs from registered input");
     need(!(manifest.claimLevel === "discovery" && manifest.extractionRunDigest === null && reg.bundleOnlyDiscovery !== true),
       "extractionRunDigest_mismatch", "null extractionRunDigest only on bundle-only discovery");
     const eligible = [...reg.eligibleUnits].sort((a, b) => (a.unitId < b.unitId ? -1 : 1));
@@ -79,7 +84,7 @@ function verifyLedger(reg: RegisteredJudgeRun, manifest: Manifest, eligible: Jud
   const resolved = (disp: string): boolean => disp === "cache_hit" || disp === "live_resolved";
   const primLedger = manifest.keyLedger.primary, tieLedger = manifest.keyLedger.tieBreak;
   const primBySlot = new Map(primLedger.map((e) => [`${e.judgeKey}|${e.seat}`, e]));
-  need(primLedger.length === eligible.length * 2, "coverage_mismatch", "primary ledger coverage");
+  assertPrimaryLedgerBoundToEligible(eligible, primLedger);
   const residResolved = new Set(primLedger.filter((e) => resolved(e.disposition) && !e.isAudit).map((e) => e.judgeKey));
   const auditResolved = new Set(primLedger.filter((e) => resolved(e.disposition) && e.isAudit).map((e) => e.judgeKey));
   need(setEq(new Set(primary.records.map((r) => r.judgeKey)), residResolved), "coverage_mismatch", "primaryFile coverage: unlogged missing or extraneous");
@@ -94,30 +99,23 @@ function verifyLedger(reg: RegisteredJudgeRun, manifest: Manifest, eligible: Jud
   assertNoTieBreakRecordsOnDisabledPartition(enabled, tieRecords);
   const tieResolved = new Set(tieLedger.filter((e) => resolved(e.disposition)).map((e) => e.judgeKey));
   need(setEq(new Set(tieRecords.map((r) => r.judgeKey)), tieResolved), "coverage_mismatch", "tieBreakFile coverage");
-  const { resolutions, primaryCompleted } = resolveEligibleUnits(eligible, primBySlot, byKey, byTieKey, tieByKey);
+  const { resolutions, primaryCompleted, unresolvedLedger } = resolveEligibleUnits(eligible, primBySlot, byKey, byTieKey, tieByKey);
   const K_max = Math.min(manifest.tieBreakBudget.maxTieBreakCalls ?? Number.POSITIVE_INFINITY,
     Math.floor(manifest.tieBreakBudget.maxTieBreakRate * manifest.judgeableUnitCount));
   need(K_max === manifest.K_max, "budget_replay_mismatch", "K_max replay");
-  let attempted = 0, capStopped = false, hits = 0;
-  for (const e of tieLedger) {
-    if (e.disposition === "cache_hit") hits += 1;
-    else if (!enabled || e.disposition === "third_seat_disabled_partition") assertThirdSeatDisposition(enabled, e.disposition);
-    else if (attempted === K_max) {
-      need(e.disposition === "budget_cap_stopped", "budget_replay_mismatch", "expected cap stopped");
-      capStopped = true;
-    } else {
-      need(e.disposition !== "budget_cap_stopped", "budget_replay_mismatch", "budget_cap_stopped before cap");
-      if (["live_resolved", "live_abstained", "live_failed"].includes(e.disposition)) attempted += 1;
-    }
-  }
-  const uncalled = splitUnits.filter((e) => ["unavailable", "budget_cap_stopped", "third_seat_disabled_partition"]
-    .includes(tieByKey.get(e.keyTieBreaker)?.disposition ?? "")).length;
-  need(manifest.cachedTieBreakHits === hits && manifest.attemptedLiveTieBreakCalls === attempted
-    && manifest.tieBreakCapStopped === capStopped && manifest.uncalledDisagreements === uncalled, "budget_replay_mismatch", "budget replay");
+  need(same(unresolvedLedger, manifest.unresolvedLedger), "unresolved_ledger_mismatch",
+    "unresolvedLedger differs from reconstructed ledger");
+  assertPopulationCounters(manifest, eligible, primaryCompleted, splitUnits.length);
+  const replay = replayTieBreakBudget(tieLedger, enabled, K_max);
+  need(manifest.cachedTieBreakHits === replay.cachedTieBreakHits
+    && manifest.attemptedLiveTieBreakCalls === replay.attemptedLiveTieBreakCalls
+    && manifest.tieBreakCapStopped === replay.tieBreakCapStopped
+    && manifest.uncalledDisagreements === replay.uncalledDisagreements, "budget_replay_mismatch", "budget replay");
   verifySourceCaches(reg, manifest, byKey, byTieKey, seen);
   const result: JudgeVerifyResult = { manifestDigest: manifest.manifestDigest, partition: manifest.partition, claimLevel: manifest.claimLevel, resolutions,
     primaryCompletedUnits: primaryCompleted, disagreementUnits: splitUnits.length, uniqueTieBreakKeys: tieLedger.length, K_max,
-    cachedTieBreakHits: hits, attemptedLiveTieBreakCalls: attempted, uncalledDisagreements: uncalled, tieBreakCapStopped: capStopped };
+    cachedTieBreakHits: replay.cachedTieBreakHits, attemptedLiveTieBreakCalls: replay.attemptedLiveTieBreakCalls,
+    uncalledDisagreements: replay.uncalledDisagreements, tieBreakCapStopped: replay.tieBreakCapStopped };
   return { result, primary, audit, tieRecords };
 }
 function verifySourceCaches(reg: RegisteredJudgeRun, manifest: Manifest, byKey: Map<string, JudgeVerdictRecord>,

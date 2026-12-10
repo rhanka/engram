@@ -1,5 +1,5 @@
 // EM-J1b2 RED->GREEN: read-only verifyJudgeRunEvidence for discovery/dev (SPEC s5.2 steps 1-4).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { judgeKeyOf } from "../src/eval/judge-key.js";
 import { judgeRunManifestDigest, parseJudgeRunManifest } from "../src/eval/judge-manifest.js";
 import { judgeTieBreakDigest } from "../src/eval/judge-tiebreak.js";
@@ -45,7 +45,8 @@ function buildBundle(specs: UnitSpec[], opts: BuildOpts = {}): Built {
     for (const [p, judge, seatName] of [[s.a, A, "primaryA"], [s.b, B, "primaryB"]] as const) {
       const entry: Obj = { seat: seatName, judgeKey: judgeKeyOf(u, judge), isAudit: s.isAudit, disposition: primDisp(p) };
       if (p.kind === "cache") entry.sourceManifestDigest = srcDigest;
-      const sub = primSub(p); if (sub) entry.subCause = sub;
+      const sub = primSub(p);
+      if (sub) entry.subCause = sub;
       primLedger.push(entry);
       if (p.kind === "ok" || p.kind === "cache") {
         const r = rec(u, judge, p.acceptable, p.kind === "cache" ? "run-source" : (opts.liveRunRef ?? "run-active"));
@@ -90,7 +91,8 @@ function buildBundle(specs: UnitSpec[], opts: BuildOpts = {}): Built {
     }
   }
   primLedger.sort((x, y) => (String(x.judgeKey) + String(x.seat) < String(y.judgeKey) + String(y.seat) ? -1 : 1));
-  primRecords.sort((x, y) => (x.judgeKey < y.judgeKey ? -1 : 1)); auditRecords.sort((x, y) => (x.judgeKey < y.judgeKey ? -1 : 1));
+  primRecords.sort((x, y) => (x.judgeKey < y.judgeKey ? -1 : 1));
+  auditRecords.sort((x, y) => (x.judgeKey < y.judgeKey ? -1 : 1));
   tieRecords.sort((x, y) => (x.judgeKey < y.judgeKey ? -1 : 1));
   const primaryFile: Obj = { schema: "engram.citation-validator.judge-verdicts/v1", judges: [A, B], records: primRecords,
     judgeDigest: digestOfPreimage({ judges: [A, B], records: primRecords }) };
@@ -132,7 +134,8 @@ function buildBundle(specs: UnitSpec[], opts: BuildOpts = {}): Built {
   const manifest: Obj = { ...payload, manifestDigest: judgeRunManifestDigest(payload as never) };
   const bundle: Obj = { primaryFile, auditPrimaryFile: auditFile, tieBreakFile: tieFile, manifest };
   const registered: Obj = { ...payload, eligibleUnits: eligible, bundleOnlyDiscovery: false, sourceCaches: [] };
-  delete registered.keyLedger; delete registered.unresolvedLedger;
+  delete registered.keyLedger;
+  delete registered.unresolvedLedger;
   return { bundle, registered, eligible, specs };
 }
 const shaOf = (v: Obj): string => sha256Hex(canonicalBytes(v) + "\n");
@@ -179,24 +182,22 @@ describe("verifyJudgeRunEvidence (EM-J1b2)", () => {
     const { bundle, registered } = defaultBuilt();
     expect(() => verifyJudgeRunEvidence(bundle as never, registered as never)).not.toThrow();
     const wrongK = tamperManifest(bundle, (m) => { m.K_max = 2; });
+    expect(parseJudgeRunManifest(wrongK.manifest)).toBeTruthy();
     expect(codeOf(() => verifyJudgeRunEvidence(wrongK as never, registered as never))).toMatch(/K_max|budget/);
     const splitSpecs: UnitSpec[] = [1, 2, 3].map((n) => ({ n, isAudit: false, a: ok(true), b: ok(false) }));
     const capOpts = { maxTieBreakRate: 1, maxTieBreakCalls: 1, tieSequence: [true, "budget_cap_stopped", "budget_cap_stopped"] as TieSpec[] };
     const capped = buildBundle(splitSpecs, capOpts);
     expect(() => verifyJudgeRunEvidence(capped.bundle as never, capped.registered as never)).not.toThrow();
-    const lateUnavailable = tamperManifest(capped.bundle, (m) => {
-      (((m.keyLedger as Obj).tieBreak as Obj[])[1]!).disposition = "unavailable";
-      m.uncalledDisagreements = 1;
-    });
-    expect(codeOf(() => verifyJudgeRunEvidence(lateUnavailable as never, capped.registered as never))).toMatch(/budget/);
-    const earlyRaw = clone(capped.bundle), earlyM = earlyRaw.manifest as Obj;
-    const earlyTie = (earlyM.keyLedger as Obj).tieBreak as Obj[], capKey = String(earlyTie[0]!.judgeKey);
-    earlyTie[0]!.disposition = "budget_cap_stopped"; earlyM.attemptedLiveTieBreakCalls = 0; earlyM.uncalledDisagreements = 3;
-    const earlyRecs = (earlyRaw.tieBreakFile as Obj).records as Obj[];
-    (earlyRaw.tieBreakFile as Obj).records = earlyRecs.filter((r) => r.judgeKey !== capKey);
-    const earlyCap = refile(earlyRaw);
-    expect(codeOf(() => verifyJudgeRunEvidence(earlyCap as never, capped.registered as never))).toMatch(/budget/);
+    const lateBuilt = buildBundle(splitSpecs, { maxTieBreakRate: 1, maxTieBreakCalls: 1,
+      tieSequence: [true, "unavailable", "budget_cap_stopped"] as TieSpec[] });
+    expect(parseJudgeRunManifest(lateBuilt.bundle.manifest)).toBeTruthy();
+    expect(codeOf(() => verifyJudgeRunEvidence(lateBuilt.bundle as never, lateBuilt.registered as never))).toMatch(/budget/);
+    const earlyBuilt = buildBundle(splitSpecs, { maxTieBreakRate: 1, maxTieBreakCalls: 1,
+      tieSequence: ["budget_cap_stopped", true, true] as TieSpec[] });
+    expect(parseJudgeRunManifest(earlyBuilt.bundle.manifest)).toBeTruthy();
+    expect(codeOf(() => verifyJudgeRunEvidence(earlyBuilt.bundle as never, earlyBuilt.registered as never))).toMatch(/budget/);
     const zeroCap = buildBundle(splitSpecs.slice(0, 1), { maxTieBreakRate: 1, maxTieBreakCalls: 0, tieSequence: ["unavailable"] });
+    expect(parseJudgeRunManifest(zeroCap.bundle.manifest)).toBeTruthy();
     expect(codeOf(() => verifyJudgeRunEvidence(zeroCap.bundle as never, zeroCap.registered as never))).toMatch(/budget/);
   });
   it("open_cache_hit_requires_verified_source_provenance", () => {
@@ -254,18 +255,40 @@ describe("verifyJudgeRunEvidence (EM-J1b2)", () => {
     consumedM.tieBreakFileSha256 = shaOf(tf);
     expect(codeOf(() => verifyJudgeRunEvidence(redigest(consumed) as never, built.registered as never)))
       .toMatch(/third_seat_disabled_partition|disabled/);
+    // L03 parser already rejects live/cached ledger dispositions on a disabled partition.
+    const liveBuilt = buildBundle(specs, { tieBreakPartitions: ["discovery"], tieSequence: [true] });
+    expect(() => parseJudgeRunManifest(liveBuilt.bundle.manifest)).toThrow(/third-seat|third_seat/);
+    expect(codeOf(() => verifyJudgeRunEvidence(liveBuilt.bundle as never, liveBuilt.registered as never)))
+      .toMatch(/third-seat|third_seat|third_seat_disabled_partition/);
+    const cachedBuilt = buildBundle(specs, { tieBreakPartitions: ["discovery"], tieSequence: ["cache"] });
+    expect(() => parseJudgeRunManifest(cachedBuilt.bundle.manifest)).toThrow(/third-seat|third_seat/);
+    expect(codeOf(() => verifyJudgeRunEvidence(cachedBuilt.bundle as never, cachedBuilt.registered as never)))
+      .toMatch(/third-seat|third_seat|third_seat_disabled_partition/);
     const wrongReg = clone(built.registered); wrongReg.tieBreakPartitions = ["dev", "discovery"];
     expect(codeOf(() => verifyJudgeRunEvidence(built.bundle as never, wrongReg as never))).toMatch(/registered|tieBreakPartitions/);
   });
   it("verify_makes_zero_port_calls_and_zero_mutations", () => {
     const { bundle, registered } = defaultBuilt();
-    let calls = 0; const fakePort = { call: (): void => { calls += 1; } };
-    const withPort = { ...clone(registered), executionPort: fakePort };
-    const before = JSON.stringify({ bundle, withPort: { ...withPort, executionPort: undefined } });
-    expect(() => verifyJudgeRunEvidence(bundle as never, withPort as never)).not.toThrow();
-    expect(calls).toBe(0);
-    expect(JSON.stringify({ bundle, withPort: { ...withPort, executionPort: undefined } })).toBe(before);
-    const frozenBundle = deepFreeze(clone(bundle)), frozenReg = deepFreeze(clone(registered));
+    let fetchCalls = 0;
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((): never => {
+      fetchCalls += 1;
+      throw new Error("egress-fetch");
+    });
+    try {
+      expect(() => verifyJudgeRunEvidence(bundle as never, registered as never)).not.toThrow();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+    expect(fetchCalls).toBe(0);
+    const portCall = vi.fn((): never => { throw new Error("egress-port"); });
+    const withPort = { ...clone(registered), executionPort: { call: portCall } };
+    expect(codeOf(() => verifyJudgeRunEvidence(bundle as never, withPort as never))).toMatch(/closed/);
+    expect(portCall).not.toHaveBeenCalled();
+    const before = JSON.stringify({ bundle, registered });
+    expect(() => verifyJudgeRunEvidence(bundle as never, registered as never)).not.toThrow();
+    expect(JSON.stringify({ bundle, registered })).toBe(before);
+    const frozenBundle = deepFreeze(clone(bundle));
+    const frozenReg = deepFreeze(clone(registered));
     expect(() => verifyJudgeRunEvidence(frozenBundle as never, frozenReg as never)).not.toThrow();
   });
   it("test_partition_unsupported_until_em_t2", () => {
@@ -284,11 +307,23 @@ describe("verifyJudgeRunEvidence (EM-J1b2)", () => {
     const specs: UnitSpec[] = [{ n: 1, isAudit: false, a: ok(true), b: ok(true) }];
     const opts = { partition: "discovery", claimLevel: "discovery", tieBreakPartitions: ["discovery"] };
     const bundleOnly = buildBundle(specs, opts);
-    const regTrue = { ...clone(bundleOnly.registered), bundleOnlyDiscovery: true };
+    const regTrue: Obj = { ...clone(bundleOnly.registered), bundleOnlyDiscovery: true };
     expect(() => verifyJudgeRunEvidence(bundleOnly.bundle as never, regTrue as never)).not.toThrow();
     expect(codeOf(() => verifyJudgeRunEvidence(bundleOnly.bundle as never, bundleOnly.registered as never))).toMatch(/extractionRunDigest/);
     const withExtraction = buildBundle(specs, { ...opts, extractionRunDigest: d("c") });
     expect(() => verifyJudgeRunEvidence(withExtraction.bundle as never, withExtraction.registered as never)).not.toThrow();
+    const wrongNullReg = clone(regTrue);
+    wrongNullReg.extractionRunDigest = d("0");
+    expect(codeOf(() => verifyJudgeRunEvidence(bundleOnly.bundle as never, wrongNullReg as never)))
+      .toMatch(/extractionRunDigest/);
+    const differingNonNull = clone(withExtraction.registered);
+    differingNonNull.extractionRunDigest = d("0");
+    expect(codeOf(() => verifyJudgeRunEvidence(withExtraction.bundle as never, differingNonNull as never)))
+      .toMatch(/extractionRunDigest/);
+    const nullReg = clone(withExtraction.registered);
+    nullReg.extractionRunDigest = null;
+    expect(codeOf(() => verifyJudgeRunEvidence(withExtraction.bundle as never, nullReg as never)))
+      .toMatch(/extractionRunDigest/);
   });
   it("s3_records_primary_missing_and_offline_rejects_unlogged_absence", () => {
     const { bundle, registered } = defaultBuilt();
@@ -300,5 +335,106 @@ describe("verifyJudgeRunEvidence (EM-J1b2)", () => {
     const extra = clone(bundle); const recs2 = (extra.primaryFile as Obj).records as Obj[];
     recs2.push(clone(recs2[0]!)); recs2.sort((x, y) => (String(x.judgeKey) < String(y.judgeKey) ? -1 : 1));
     expect(() => verifyJudgeRunEvidence(refile(extra) as never, registered as never)).toThrow();
+  });
+  it("primary_ledger_audit_residual_swap_rejected", () => {
+    const { bundle, registered } = defaultBuilt();
+    const swapped = clone(bundle);
+    const primRecs = (swapped.primaryFile as Obj).records as Obj[];
+    const auditRecs = (swapped.auditPrimaryFile as Obj).records as Obj[];
+    const unit1Keys = new Set([judgeKeyOf(unit(1), A), judgeKeyOf(unit(1), B)]);
+    const unit4Keys = new Set([judgeKeyOf(unit(4), A), judgeKeyOf(unit(4), B)]);
+    const fromPrimary = primRecs.filter((r) => unit1Keys.has(String(r.judgeKey)));
+    const fromAudit = auditRecs.filter((r) => unit4Keys.has(String(r.judgeKey)));
+    const newPrim = [...primRecs.filter((r) => !unit1Keys.has(String(r.judgeKey))), ...fromAudit];
+    const newAudit = [...auditRecs.filter((r) => !unit4Keys.has(String(r.judgeKey))), ...fromPrimary];
+    newPrim.sort((x, y) => (String(x.judgeKey) < String(y.judgeKey) ? -1 : 1));
+    newAudit.sort((x, y) => (String(x.judgeKey) < String(y.judgeKey) ? -1 : 1));
+    (swapped.primaryFile as Obj).records = newPrim;
+    (swapped.auditPrimaryFile as Obj).records = newAudit;
+    const ledger = ((swapped.manifest as Obj).keyLedger as Obj).primary as Obj[];
+    for (const entry of ledger) {
+      if (unit1Keys.has(String(entry.judgeKey)) || unit4Keys.has(String(entry.judgeKey))) {
+        entry.isAudit = !(entry.isAudit as boolean);
+      }
+    }
+    const refilled = refile(swapped);
+    expect(parseJudgeRunManifest(refilled.manifest)).toBeTruthy();
+    expect(codeOf(() => verifyJudgeRunEvidence(refilled as never, registered as never))).toMatch(/coverage|eligible/);
+  });
+  it("unresolved_ledger_swapped_entries_rejected", () => {
+    const { bundle, registered } = defaultBuilt();
+    const swapped = tamperManifest(bundle, (m) => {
+      const ledger = m.unresolvedLedger as Obj;
+      const five = clone(ledger["unit-5"]);
+      ledger["unit-5"] = clone(ledger["unit-6"]);
+      ledger["unit-6"] = five;
+    });
+    expect(parseJudgeRunManifest(swapped.manifest)).toBeTruthy();
+    expect(codeOf(() => verifyJudgeRunEvidence(swapped as never, registered as never))).toMatch(/unresolved/);
+    const wrongCompleted = tamperManifest(bundle, (m) => { m.primaryCompletedUnits = 5; });
+    expect(parseJudgeRunManifest(wrongCompleted.manifest)).toBeTruthy();
+    expect(codeOf(() => verifyJudgeRunEvidence(wrongCompleted as never, registered as never)))
+      .toMatch(/population|primaryCompleted|unresolved/);
+    const wrongResidual = tamperManifest(bundle, (m) => {
+      m.residualJudgeUnitCount = 6;
+      m.judgeableUnitCount = 7;
+    });
+    expect(parseJudgeRunManifest(wrongResidual.manifest)).toBeTruthy();
+    expect(codeOf(() => verifyJudgeRunEvidence(wrongResidual as never, registered as never)))
+      .toMatch(/population|residual|judgeable/);
+  });
+  it("closed_inputs_reject_unknown_and_malformed_registered", () => {
+    const { bundle, registered } = defaultBuilt();
+    const bundleExtra = { ...clone(bundle), executionPort: { call: () => undefined } };
+    expect(codeOf(() => verifyJudgeRunEvidence(bundleExtra as never, registered as never))).toMatch(/closed/);
+    const regExtra = { ...clone(registered), executionPort: { call: () => undefined } };
+    expect(codeOf(() => verifyJudgeRunEvidence(bundle as never, regExtra as never))).toMatch(/closed/);
+    const regBogus = { ...clone(registered), bogus: 1 };
+    expect(codeOf(() => verifyJudgeRunEvidence(bundle as never, regBogus as never))).toMatch(/closed/);
+    const regMissing = clone(registered);
+    delete regMissing.judgeConfigDigest;
+    expect(codeOf(() => verifyJudgeRunEvidence(bundle as never, regMissing as never))).toMatch(/closed/);
+    const regBadPartition = clone(registered);
+    regBadPartition.partition = "nope";
+    expect(codeOf(() => verifyJudgeRunEvidence(bundle as never, regBadPartition as never))).toMatch(/closed|partition/);
+    const eligExtra = clone(registered);
+    const eligList = eligExtra.eligibleUnits as Obj[];
+    eligList[0] = { ...eligList[0]!, bogus: 1 };
+    expect(codeOf(() => verifyJudgeRunEvidence(bundle as never, eligExtra as never))).toMatch(/closed/);
+    const eligBad = clone(registered);
+    const badList = eligBad.eligibleUnits as Obj[];
+    badList[0]!.isAudit = "yes";
+    expect(codeOf(() => verifyJudgeRunEvidence(bundle as never, eligBad as never))).toMatch(/closed|eligible/);
+    const eligMissing = clone(registered);
+    const missList = eligMissing.eligibleUnits as Obj[];
+    delete missList[0]!.keyPrimaryB;
+    expect(codeOf(() => verifyJudgeRunEvidence(bundle as never, eligMissing as never))).toMatch(/closed/);
+    const regBadBundleOnly = clone(registered);
+    regBadBundleOnly.bundleOnlyDiscovery = "yes";
+    expect(codeOf(() => verifyJudgeRunEvidence(bundle as never, regBadBundleOnly as never))).toMatch(/closed|bundleOnly/);
+    const cacheExtra = clone(registered);
+    cacheExtra.sourceCaches = [{ bundle: clone(bundle), registered: clone(registered), bogus: 1 }];
+    expect(codeOf(() => verifyJudgeRunEvidence(bundle as never, cacheExtra as never))).toMatch(/closed/);
+  });
+  it("primary_cache_hit_verified_against_source", () => {
+    const source = buildBundle([{ n: 11, isAudit: false, a: ok(true), b: ok(false), tie: true }],
+      { liveRunRef: "run-source", maxTieBreakRate: 1 });
+    const srcM = source.bundle.manifest as Obj;
+    const provenance = [{ manifestDigest: srcM.manifestDigest, primaryJudgeFileSha256: srcM.primaryJudgeFileSha256,
+      auditPrimaryJudgeFileSha256: srcM.auditPrimaryJudgeFileSha256, tieBreakFileSha256: srcM.tieBreakFileSha256,
+      partition: srcM.partition, claimLevel: srcM.claimLevel }];
+    const built = buildBundle([{ n: 11, isAudit: false, a: cache(true), b: ok(true) }],
+      { sourceManifestDigest: String(srcM.manifestDigest), provenance });
+    built.registered.sourceCaches = [{ bundle: source.bundle, registered: source.registered }];
+    expect(() => verifyJudgeRunEvidence(built.bundle as never, built.registered as never)).not.toThrow();
+    const noSource = clone(built.registered);
+    noSource.sourceCaches = [];
+    expect(codeOf(() => verifyJudgeRunEvidence(built.bundle as never, noSource as never))).toMatch(/source/);
+    const forged = clone(built.bundle);
+    const precs = (forged.primaryFile as Obj).records as Obj[];
+    const target = precs.find((r) => r.runRef === "run-source");
+    target!.runRef = "run-forged";
+    expect(codeOf(() => verifyJudgeRunEvidence(refile(forged) as never, built.registered as never)))
+      .toMatch(/source|byte|provenance/);
   });
 });
