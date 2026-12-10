@@ -84,7 +84,7 @@ export function ownershipDefects(document: Document, options: { readonly subject
   return defects;
 }
 
-// ---- O2a: granularity rank, qualifiedPath (ENGRAM D4, r4 §3.7 A2); O2b carries A11 canonicalKey + A2 footer. ----
+// ---- O2a: granularity rank, qualifiedPath (ENGRAM D4, r4 §3.7 A2); O2b: A11 canonicalKey + A2 footerDerivable (D5). ----
 /** D4 order: `system (0) | repo (1) | package (2) | lib (3) | module (4) | function (5)`. */
 export const ARCHI2_GRANULARITY_RANK: Readonly<Record<string, number>> = Object.freeze({ system: 0, repo: 1, package: 2, lib: 3, module: 4, function: 5 });
 const AUTHORED = ["runtime", "service", "api", "store"];
@@ -126,3 +126,53 @@ export function granularityDefects(document: Document): readonly EngramDiagnosti
     if (contradicts) defects.push(defect("archi2-granularity-mismatch", id, `Authored granularity ${authored} contradicts ${entity.type}.`)); const parent = parentOf(document, id, "partOf"), childRank = rankOf(granularityOf(document, id)), parentRank = parent === undefined ? undefined : rankOf(granularityOf(document, parent));
     if (parent !== undefined && childRank !== undefined && parentRank !== undefined && (childRank < parentRank || (childRank === parentRank && document.entities[parent]?.type !== entity.type))) defects.push(defect("archi2-granularity-mismatch", id, `partOf child rank ${childRank} must exceed parent ${parent} across kinds.`)); }
   return defects; }
+/** D5 case policy: NFC, trim and collapse spaces, ASCII-fold capitals. */
+const fold = (value: string): string => value.normalize("NFC").trim().replace(/\s+/g, " ").replace(/[A-Z]/g, (c) => c.toLowerCase());
+const linked = (document: Document, type: string, id: string, from: string, to: string): readonly string[] => {
+  const found = archi2(document, type).filter((r) => endOf(r, from) === id).map((r) => endOf(r, to) ?? "");
+  return found.filter((x) => x !== "" && document.entities[x] !== undefined);
+};
+const relText = (relation: Document["relations"][string], name: string): string | undefined => {
+  const value = relation.attributes[name] as { readonly value?: unknown } | undefined;
+  return typeof value?.value === "string" ? value.value : undefined;
+};
+/** A11 identity (D5): scope|key|kind|granularity|path or repoKey or name|environment or *, on the O2a path state. */
+export function canonicalKey(document: Document, id: string): string | undefined {
+  const entity = document.entities[id];
+  if (entity === undefined || entity.profile !== "archi@2" || !KU.has(entity.type)) return undefined;
+  const scope = text(entity, "ownershipScope");
+  const multiRepo = entity.type === MULTI_REPO && scope === "multi-repo";
+  if (!multiRepo && !SCOPES.includes(scope ?? "")) return undefined;
+  const key = multiRepo ? "multi-repo" : resolveRepoKey(document, id).repoKey;
+  if (key === undefined) return undefined;
+  const granularity = granularityOf(document, id);
+  if (granularity === undefined) return undefined;
+  const state = inspect(document, id, []);
+  if (state.state === "invalid") return undefined;
+  const rank = rankOf(granularity);
+  const foldSegment = (segment: string, index: number): string => index === 0 || rank === undefined || rank < 4 ? fold(segment) : segment;
+  const fallback = text(entity, "repoKey") ?? text(entity, "name") ?? "";
+  const foldName = rank !== undefined && rank >= 4 ? fallback.normalize("NFC").trim().replace(/\s+/g, " ") : fold(fallback);
+  const pathPart = state.state === "valid" ? segments(state.segments.join(" › ")).map(foldSegment).join(" › ") : foldName;
+  if (pathPart === "") return undefined;
+  const environment = fold(text(entity, "environment") ?? "*");
+  return [fold(scope ?? ""), fold(key), fold(entity.type), fold(granularity), pathPart, environment].join("|");
+}
+/** A2 footer derivability (boolean only): actor exempt, third-party, multi-repo, ownedBy, writer, repo, component path, deployed, exposes, effective repo. */
+export function footerDerivable(document: Document, id: string): boolean {
+  const entity = document.entities[id];
+  if (entity === undefined || entity.profile !== "archi@2") return false;
+  if (entity.type === "actor") return true;
+  if (text(entity, "ownershipScope") === "third-party") return true;
+  if (entity.type === MULTI_REPO && text(entity, "ownershipScope") === "multi-repo") return true;
+  if (linked(document, "ownedBy", id, "source", "target").length > 0) return true;
+  const writes = archi2(document, "accesses").filter((r) => endOf(r, "target") === id);
+  if (entity.type === "store" && writes.some((r) => ["write", "append", "read-write"].includes(relText(r, "mode") ?? ""))) return true;
+  if (entity.type === SELF_MANAGED && isRepoKey(text(entity, "repoKey"))) return true;
+  if (entity.type === "component") return inspect(document, id, []).state === "valid";
+  const deployed = linked(document, "deployedAs", id, "source", "target");
+  if (entity.type === "package" && deployed.some((x) => resolveRepoKey(document, x).repoKey !== undefined)) return true;
+  const exposed = linked(document, "exposesApi", id, "target", "source");
+  if (entity.type === "api" && exposed.some((x) => resolveRepoKey(document, x).repoKey !== undefined)) return true;
+  return effectiveRepoKey(document, id) !== undefined;
+}
