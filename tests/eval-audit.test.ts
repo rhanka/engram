@@ -23,6 +23,12 @@ const many = (
   stratumId, groupId: `doc${(start + i) % groups}`, judgeType: "J-CITE" as const, judgeAccept, deterministic,
 }));
 
+// One duplicate group holding `count` units with the same verdict: the M3 fixtures need exact
+// group sizes, which the round-robin helper above cannot express.
+const inGroup = (stratumId: AuditStratumId, groupId: string, judgeAccept: 0 | 1, deterministic: 0 | 1,
+  count: number): AuditUnit[] => Array.from({ length: count }, () => ({ stratumId, groupId, judgeType: "J-CITE" as const,
+  judgeAccept, deterministic }));
+
 const collide = (units: readonly AuditUnit[]): AuditUnit[] => units.map((u) => ({ ...u, groupId: "doc0" }));
 const one = many("exact", 1, 1, 1, 0, 1)[0] as AuditUnit;
 // A field a TypeScript caller cannot write: the closedness rules are runtime rules, so the
@@ -38,27 +44,31 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
       ["exact", 100, 20, 0.2, 5], ["tol_only", 40, 20, 0.5, 2], ["recalled", 10, 10, 1, 1], ["cross_entity", 25, 20, 0.8, 1.25],
     ]);
     expect(auditSamplePlan(frames({})).map((r) => [r.n, r.pi, r.weight])).toEqual([[0, null, null], [0, null, null], [0, null, null], [0, null, null]]);
-    // Hand: 18*5 + 15*2 + 10*1 + 5*1.25 = 136.25 over the frame sum 100+40+10+25 = 175.
+    // Hand: agreement mass 18*5 + 15*2 + 10*1 + 5*1.25 = 136.25, observed weight mass 162.5.
     const units = [
       ...many("exact", 1, 1, 18, 0, 7), ...many("exact", 1, 0, 2, 18, 7),
       ...many("tol_only", 1, 1, 15, 20, 7), ...many("tol_only", 0, 1, 5, 35, 7),
       ...many("recalled", 1, 1, 10, 40, 7),
-      // 10 of the 20 sampled cross-entity units are unobserved (judge failure): the frame keeps them.
+      // 10 of the 20 sampled cross-entity units are unobserved (judge failure): out of the
+      // estimator's support (§7:1167), still part of the frame the cell reports.
       ...many("cross_entity", 1, 1, 5, 50, 7), ...many("cross_entity", 1, 0, 5, 55, 7),
     ];
     const overall = auditAgreement(units, design, SEED);
     expect(overall.n).toBe(60);
-    expect(overall.estimate).toBeCloseTo(136.25 / 175, 12);
-    // Not the observed-weight ratio: that would read 136.25/162.5 and hide the unobserved units.
-    expect(overall.estimate).not.toBeCloseTo(136.25 / 162.5, 6);
+    // SPEC §7:1167 — agreement is reported on the completed audit support, so the denominator is
+    // the observed weight mass 20*5 + 20*2 + 10*1 + 10*1.25 = 162.5, the same mass kappa divides by.
+    expect(overall.estimate).toBeCloseTo(136.25 / 162.5, 12);
+    // The frame sum would read 136.25/175 = 0.77857: it charges the 10 unjudged units as misses.
+    expect(overall.estimate).not.toBeCloseTo(136.25 / 175, 6);
     // Per stratum the design in scope is the stratum frame alone: 90/100 and 30/40, not the pooled sum.
     const exact = auditAgreement(units.filter((u) => u.stratumId === "exact"), frames({ exact: 100 }), SEED);
     expect(exact.estimate).toBeCloseTo(90 / 100, 12);
     expect(auditAgreement(units.filter((u) => u.stratumId === "tol_only"), frames({ tol_only: 40 }), SEED).estimate).toBeCloseTo(30 / 40, 12);
-    // Design-adjusted interval: a seeded whole-duplicate-group bootstrap over the 7 groups which
-    // divides every replicate by the same sum_h N_h as the estimate (M3: one estimand, so the
-    // stand-alone interval cannot sit beside a point estimate it excludes). The drawn-weight
-    // denominator this replaced read [0.78333, 0.88336] on the incomplete strike, estimate 0.77857.
+    // Design-adjusted interval: a seeded whole-duplicate-group bootstrap in which each drawn group
+    // is re-calibrated to the observed mass of its stratum, so a replicate is a ratio over the same
+    // observed mass the estimate divides by and can never leave [0, 1]. The drawn-weight
+    // denominator this replaced read [0.78333, 0.88336] on the incomplete strike; the fixed-frame
+    // one published the 1.5-tailed bounds M3-1 reports.
     expect(overall.interval).toMatchObject({ estimator: "weighted", method: "design_bootstrap_95", clustering: "group_resampled", valid: true });
     expect(overall.interval.low).toBeLessThanOrEqual(overall.interval.high as number);
     expect(overall.interval.low).not.toBeNull();
@@ -86,6 +96,68 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
     // A unit whose stratum frame is empty cannot be weighted.
     expect(() => auditAgreement(many("recalled", 1, 1, 1, 0, 1), frames({ exact: 10 }), SEED)).toThrow(RangeError);
     expect(() => auditAgreement([{ ...many("exact", 1, 1, 1, 0, 1)[0] as AuditUnit, groupId: "  " }], design, SEED)).toThrow(RangeError);
+  });
+
+  it("agreement_bootstrap_stays_inside_the_unit_interval", () => {
+    // M3-1: a complete frame of 10 agreeing units in duplicate groups of sizes [6, 1, 1, 1, 1].
+    // Resampling those groups under a fixed denominator drew the six-unit group twice in enough
+    // replicates to publish a 97.5th percentile of 15/10 = 1.5. Each drawn group is now
+    // re-calibrated to the observed mass it stands for, so a replicate is a weighted mean of 0/1
+    // verdicts: no replicate leaves [0, 1], and nothing is clamped to get there.
+    const unanimous = [...inGroup("exact", "doc0", 1, 1, 6), ...inGroup("exact", "doc1", 1, 1, 1),
+      ...inGroup("exact", "doc2", 1, 1, 1), ...inGroup("exact", "doc3", 1, 1, 1), ...inGroup("exact", "doc4", 1, 1, 1)];
+    const flat = auditAgreement(unanimous, frames({ exact: 10 }), SEED);
+    expect(flat.estimate).toBe(1);
+    expect([flat.interval.low, flat.interval.high]).toEqual([1, 1]);
+    // A disagreeing six-unit group makes the replicates strict interior order statistics: the
+    // uncalibrated replicates reach 5*5/11 = 2.27 and publish high 15/11 = 1.36, so a clamp reads 1.
+    const spreadUnits = [...inGroup("exact", "doc0", 1, 1, 5), ...inGroup("exact", "doc0", 0, 1, 1),
+      ...inGroup("exact", "doc1", 0, 1, 1), ...inGroup("exact", "doc2", 0, 1, 1), ...inGroup("exact", "doc3", 0, 1, 1),
+      ...inGroup("exact", "doc4", 0, 1, 1)];
+    const spread = auditAgreement(spreadUnits, frames({ exact: 11 }), SEED);
+    expect(spread.estimate).toBeCloseTo(5 / 10, 12);
+    expect(spread.interval.low).toBeGreaterThanOrEqual(0);
+    expect(spread.interval.high).toBeLessThan(1);
+    expect(spread.interval.low).toBeLessThanOrEqual(spread.estimate as number);
+    expect(spread.interval.high).toBeGreaterThanOrEqual(spread.estimate as number);
+    // An empty resampled stratum: exact is one duplicate group of 20 against 20 tol_only groups, so
+    // about a third of the draws miss it. Such a replicate speaks only for the strata it drew — it
+    // leaves the missed stratum's mass out of numerator and denominator, never imputed, never NaN.
+    const skewed = [...inGroup("exact", "docA", 1, 1, 10), ...inGroup("exact", "docA", 0, 1, 10),
+      ...inGroup("tol_only", "docA", 1, 1, 10), ...many("tol_only", 0, 1, 10, 0, 10)];
+    const skewedDraw = auditAgreement(skewed, frames({ exact: 20, tol_only: 20 }), SEED);
+    expect(skewedDraw.estimate).toBeCloseTo(0.5, 12);
+    expect(Number.isFinite(skewedDraw.interval.low as number)).toBe(true);
+    expect(skewedDraw.interval.low).toBeGreaterThanOrEqual(0);
+    expect(skewedDraw.interval.high).toBeLessThanOrEqual(1);
+    expect(skewedDraw.interval.low).toBeLessThanOrEqual(skewedDraw.estimate as number);
+    expect(skewedDraw.interval.high).toBeGreaterThanOrEqual(skewedDraw.estimate as number);
+  });
+
+  it("missing_audit_judgements_leave_both_estimators", () => {
+    // M3-2, SPEC §7:1167: both estimators report on the completed audit support (n = N_audit,prim).
+    // Design exact 10 (n 10, w 1) and tol_only 40 (n 20, w 2); 10 of the 20 drawn tol_only units
+    // were never judged, so the support is 1 (1,1), 1 (0,0) and 8 (0,1) there.
+    const design = frames({ exact: 10, tol_only: 40 });
+    const units = [
+      ...many("exact", 1, 1, 5, 0, 6), ...many("exact", 0, 0, 4, 5, 6), ...many("exact", 1, 0, 1, 9, 6),
+      ...many("tol_only", 1, 1, 1, 10, 6), ...many("tol_only", 0, 0, 1, 11, 6), ...many("tol_only", 0, 1, 8, 12, 6),
+    ];
+    // Hand: sum W = 10*1 + 10*2 = 30; agree 9*1 + 2*2 = 13; judge-accept 6*1 + 1*2 = 8;
+    // deterministic 5*1 + 9*2 = 23. p_o = 13/30, p_e = (8*23 + 22*7)/900, kappa = 52/562 = 26/281.
+    const kappa = auditKappa(units, design, SEED);
+    expect(kappa.n).toBe(20);
+    expect(kappa.estimate).toBeCloseTo(26 / 281, 12);
+    // The same observed mass is the agreement denominator: one rule, p_o = 13/30 in both estimators.
+    const agreement = auditAgreement(units, design, SEED);
+    expect(agreement.n).toBe(20);
+    expect(agreement.estimate).toBeCloseTo(13 / 30, 12);
+    // The frame denominator would charge the 10 unjudged units as misses: 13/50 = 0.26.
+    expect(agreement.estimate).not.toBeCloseTo(13 / 50, 6);
+    // The complete sample of the same design reads 6/931, so the missing 10 units move kappa.
+    expect(kappa.estimate).not.toBeCloseTo(6 / 931, 6);
+    expect(kappa.interval.low).toBeLessThanOrEqual(kappa.estimate as number);
+    expect(kappa.interval.high).toBeGreaterThanOrEqual(kappa.estimate as number);
   });
 
   it("weighted_kappa_matches_hand_literal", () => {
@@ -151,7 +223,9 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
     const scoped = auditMetrics([...many("exact", 1, 1, 5, 0, 5), ...many("tol_only", 1, 1, 5, 5, 5)], frames({ exact: 10, tol_only: 40 }), SEED);
     const frameOf = (id: AuditCellKey): number | undefined => scoped.cells.find((c) => c.stratumId === id)?.frameSum;
     expect([frameOf("overall"), frameOf("exact"), frameOf("tol_only"), frameOf("cross_entity")]).toEqual([50, 10, 40, 0]);
-    expect(scoped.cells.find((c) => c.stratumId === "exact")?.agreement).toBe(0.5);
+    // SPEC §7:1167 scopes the cell to its own completed support: the 5 unjudged exact units are out
+    // of it, so they are not charged as misses (a frame denominator would read 5*1/10 = 0.5).
+    expect(scoped.cells.find((c) => c.stratumId === "exact")?.agreement).toBe(1);
     // Overall plus every stratum, per judge type: an unobserved stratum reads null, never "indeterminate".
     expect(block.cells.map((c) => `${c.judgeType}:${c.stratumId}`)).toEqual([
       "J-CITE:overall", "J-CITE:exact", "J-CITE:tol_only", "J-CITE:recalled", "J-CITE:cross_entity",
@@ -206,7 +280,49 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
       .toEqual([true, true, true, true, true]);
     expect(() => { (nothing.interval as { valid: boolean }).valid = true; }).toThrow(TypeError);
     expect(auditKappa([], design, SEED).interval.valid).toBe(false);
-    const block = auditMetrics([one], design, SEED);
-    expect([block, block.strata, block.cells, block.cells[0]].map(Object.isFrozen)).toEqual([true, true, true, true]);
+    // m1: freezing covers the valid intervals too, not just the shared no-interval fallback —
+    // both the bootstrapped agreement/kappa envelope and the Korn-Graubard fallback.
+    const valid = auditAgreement(many("exact", 1, 1, 10, 0, 6), design, SEED);
+    expect(valid.interval).toMatchObject({ method: "design_bootstrap_95", valid: true });
+    expect(Object.isFrozen(valid.interval)).toBe(true);
+    expect(() => { (valid.interval as { low: number | null }).low = 0; }).toThrow(TypeError);
+    const validKappa = auditKappa([...many("exact", 1, 1, 5, 0, 6), ...many("exact", 0, 0, 4, 5, 6),
+      ...many("exact", 1, 0, 1, 9, 6)], design, SEED);
+    expect(validKappa.interval).toMatchObject({ method: "design_bootstrap_95", valid: true });
+    expect(Object.isFrozen(validKappa.interval)).toBe(true);
+    const fallback = auditAgreement(collide(many("exact", 1, 1, 10, 0, 6)), design, SEED);
+    expect(fallback.interval).toMatchObject({ method: "clopper_pearson_95_one_sided", valid: true });
+    expect(Object.isFrozen(fallback.interval)).toBe(true);
+    expect(() => { (fallback.interval as { high: number | null }).high = 1; }).toThrow(TypeError);
+    // M1: an unvalidated enum value never reaches a diagnostic through String() — a null-prototype
+    // object throws TypeError before the contract's RangeError.
+    const opaque = Object.create(null) as unknown;
+    expect(() => auditSamplePlan([withField(design[0] as AuditFrame, "stratumId", opaque), ...design.slice(1)])).toThrow(RangeError);
+    expect(() => auditAgreement([withField(one, "stratumId", opaque)], design, SEED)).toThrow(RangeError);
+    expect(() => auditAgreement([withField(one, "judgeType", opaque)], design, SEED)).toThrow(RangeError);
+    // M1/M4: closedness is over every own key, not just the enumerable string ones.
+    const symbolUnit = { ...one, [Symbol("tag")]: 1 };
+    expect(() => auditAgreement([symbolUnit], design, SEED)).toThrow(RangeError);
+    expect(() => auditMetrics([symbolUnit], design, SEED)).toThrow(RangeError);
+    const symbolFrame = { ...(design[0] as AuditFrame), [Symbol("tag")]: 1 };
+    expect(() => auditSamplePlan([symbolFrame, ...design.slice(1)])).toThrow(RangeError);
+    const hidden = Object.defineProperty({ ...one }, "tag", { value: 1, enumerable: false });
+    expect(() => auditAgreement([hidden], design, SEED)).toThrow(RangeError);
+    // M1/M4: every frame is visited, so a hole is a refused frame and never a TypeError from Map.
+    const holed = frames({ exact: 10 });
+    Reflect.deleteProperty(holed, 2);
+    expect(() => auditSamplePlan(holed)).toThrow(RangeError);
+    expect(() => auditSamplePlan(new Array(4) as unknown as AuditFrame[])).toThrow(RangeError);
+    const holedUnits = many("exact", 1, 1, 3, 0, 3);
+    Reflect.deleteProperty(holedUnits, 1);
+    expect(() => auditAgreement(holedUnits, design, SEED)).toThrow(RangeError);
+    // M4: the seed is read on a populated kappa sample and on a degenerate (chance agreement 1) one.
+    expect(() => auditKappa(many("exact", 1, 1, 10, 0, 6), design, withField(SEED, "runDigest", "not-hex"))).toThrow(RangeError);
+    expect(() => auditKappa(many("exact", 1, 1, 10, 0, 6), design, withField(SEED, "cardDigest", "a".repeat(63)))).toThrow(RangeError);
+    expect(auditKappa(many("exact", 1, 1, 10, 0, 6), design, SEED).estimate).toBeNull();
+    // M4: a non-plain unit object is refused, exactly like a non-plain frame.
+    expect(() => auditAgreement([Object.assign(Object.create(null), one)], design, SEED)).toThrow(RangeError);
+    const cellBlock = auditMetrics([one], design, SEED);
+    expect([cellBlock, cellBlock.strata, cellBlock.cells, cellBlock.cells[0]].map(Object.isFrozen)).toEqual([true, true, true, true]);
   });
 });
