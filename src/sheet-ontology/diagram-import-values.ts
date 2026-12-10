@@ -15,6 +15,8 @@ const MM = /^[a-z][a-z0-9-]{0,39}$/, HEX = /^[0-9a-f]{64}$/, DOC_ID = /^document
 const VIEW_KINDS = new Set(["component", "logical", "deployment"]), LANGS = new Set(["fr", "en"]);
 /** §2.2: the complete lifecycle -> status table B-20 restores; digest drift (`modified`) is checked first. */
 const LIFECYCLE_STATUS: Readonly<Record<MetamodelLifecycle, MetamodelNativeStatus>> = { published: "native", draft: "native-draft", deprecated: "native-superseded", superseded: "native-superseded" };
+/** §3.1 (conductor ruling 10/12, B-20): every status a FOUND pin keeps — `refuse-non-native` accepts all three. */
+const NATIVE_STATUSES: ReadonlySet<MetamodelNativeStatus> = new Set(["native", "native-draft", "native-superseded"]);
 /** §3.3: the head the merged export keeps per typed bucket, so re-export reproduces the cell bytes. */
 const HEADS: Readonly<Record<string, readonly string[]>> = { entity: ["profile", "type", "attributes"], port: ["attributes", "direction", "name", "owner", "profile", "type"] };
 const nonNegInt = (v: unknown): boolean => typeof v === "number" && Number.isInteger(v) && v >= 0;
@@ -118,11 +120,14 @@ export function nativeStatusOf(primary: ResolvedMetamodel, pins: readonly Native
   return pin.contentDigest !== primary.contentDigest ? "modified" : LIFECYCLE_STATUS[pin.lifecycle];
 }
 
-/** §4 Stage 5 `[DECISION D-16]`: `refuse-modified` by default; `invalid` refuses under every policy. */
+/**
+ * §4 Stage 5 `[DECISION D-16]`: `refuse-modified` by default; `invalid` refuses under every policy, and
+ * `refuse-non-native` refuses only what no pin backs (`modified`, `custom-*`), never a found native pin.
+ */
 export function policyRefuses(status: MetamodelNativeStatus, policy: MetamodelPolicy): boolean {
   if (status === "invalid") return true;
   if (policy === "allow") return false;
-  return policy === "refuse-non-native" ? status !== "native" && status !== "native-draft" : status === "modified";
+  return policy === "refuse-non-native" ? !NATIVE_STATUSES.has(status) : status === "modified";
 }
 
 /** §3.2 stage 6: one typed record through the S5 codecs, the RFC 6901 cell path threaded (S5 FIX3). */
