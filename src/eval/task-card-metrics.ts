@@ -2,9 +2,10 @@
 // the SR-1 accessory policy through the shared L24 check, and the co-published series (m9).
 import { checkSufficiencyRule, type FieldSufficiencyRule } from "./field-support.js";
 import { intAtLeast, openClosed, rate01, stringArray } from "./task-card-helpers.js";
+import { ARTICLE_FAILURE_OR_UNREAD_RATE } from "./task-card-types.js";
 import { closed, trimmed } from "./task-card.js";
-import { ARTICLE_FAILURE_OR_UNREAD_RATE, type CardMetrics, type DiagnosticFieldBudget,
-  type GateEstimatorMap, type GateEstimatorValue } from "./task-card-types.js";
+import type { CardMetrics, DiagnosticFieldBudget, GateEstimatorMap,
+  GateEstimatorValue } from "./task-card-metrics-types.js";
 
 const GATE_KEYS = ["dev", "eval-open", "eval-sealed", "test", "openVsSealed"] as const;
 const GATE_VALUES: ReadonlySet<string> = new Set(["majority_2of3", "unanimous_2of2", "both"]);
@@ -16,9 +17,13 @@ function parseGateEstimator(value: unknown): GateEstimatorMap | string {
   }
   if (value["eval-sealed"] !== "unanimous_2of2") return "gateEstimator.eval-sealed must be unanimous_2of2 on eval-sealed";
   if (value.openVsSealed !== "unanimous_2of2") return "gateEstimator.openVsSealed must be unanimous_2of2 on open-vs-sealed gates";
-  return Object.freeze({ dev: value.dev as GateEstimatorValue, "eval-open": value["eval-open"] as GateEstimatorValue,
-    "eval-sealed": value["eval-sealed"] as GateEstimatorValue, test: value.test as GateEstimatorValue,
-    openVsSealed: value.openVsSealed as GateEstimatorValue });
+  return Object.freeze({
+    dev: value.dev as GateEstimatorValue,
+    "eval-open": value["eval-open"] as GateEstimatorValue,
+    "eval-sealed": value["eval-sealed"] as GateEstimatorValue,
+    test: value.test as GateEstimatorValue,
+    openVsSealed: value.openVsSealed as GateEstimatorValue,
+  });
 }
 
 const RULE_KEYS = ["method", "z", "planningRate", "halfWidthTarget",
@@ -40,7 +45,10 @@ function parseDiagnosticBudget(value: unknown): DiagnosticFieldBudget | string {
   if (!Object.hasOwn(rec, "maxRate")) return Object.freeze({ maxUnits });
   const maxRate = rate01(rec.maxRate, "diagnosticFieldBudget.maxRate");
   if (typeof maxRate === "string") return maxRate;
-  return Object.freeze({ maxUnits, maxRate });
+  return Object.freeze({
+    maxUnits,
+    maxRate,
+  });
 }
 function parseDenominators(value: unknown): CardMetrics["denominators"] | string {
   if (!Array.isArray(value) || value.length === 0) return "metrics.denominators must be a non-empty array";
@@ -88,9 +96,22 @@ export function parseMetrics(value: unknown, hasRequiredField: boolean): CardMet
   if (typeof coPublished === "string") return coPublished;
   if (!coPublished.includes(ARTICLE_FAILURE_OR_UNREAD_RATE))
     return `metrics.coPublished must include ${ARTICLE_FAILURE_OR_UNREAD_RATE}`;
-  const supportFloors = Object.freeze({ recallResolvedPositives: recallFloor, precisionEligiblePredictions: precisionFloor });
-  const qualityCeilings = Object.freeze({ maxPrimaryDisagreementRate: disagreement, maxArticleFailureOrUnreadRate: articleFailure });
-  const base = { primary: rec.primary, gateEstimator, denominators, supportFloors, qualityCeilings, coPublished };
+  const supportFloors = Object.freeze({
+    recallResolvedPositives: recallFloor,
+    precisionEligiblePredictions: precisionFloor,
+  });
+  const qualityCeilings = Object.freeze({
+    maxPrimaryDisagreementRate: disagreement,
+    maxArticleFailureOrUnreadRate: articleFailure,
+  });
+  const base = {
+    primary: rec.primary,
+    gateEstimator,
+    denominators,
+    supportFloors,
+    qualityCeilings,
+    coPublished,
+  };
   if (!hasRequiredField) return Object.freeze(base);
   const policyRec = openClosed(rec.accessoryFieldPolicy, ["fieldSufficiencyRule"], [], "accessoryFieldPolicy");
   if (typeof policyRec === "string") return policyRec;
@@ -98,6 +119,9 @@ export function parseMetrics(value: unknown, hasRequiredField: boolean): CardMet
   if (typeof rule === "string") return rule;
   const budget = parseDiagnosticBudget(rec.diagnosticFieldBudget);
   if (typeof budget === "string") return budget;
-  return Object.freeze({ ...base, accessoryFieldPolicy: Object.freeze({ fieldSufficiencyRule: rule }),
-    diagnosticFieldBudget: budget });
+  return Object.freeze({
+    ...base,
+    accessoryFieldPolicy: Object.freeze({ fieldSufficiencyRule: rule }),
+    diagnosticFieldBudget: budget,
+  });
 }

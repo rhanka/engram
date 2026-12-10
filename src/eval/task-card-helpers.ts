@@ -1,10 +1,15 @@
 // EM-M1a1 shared closed-shape helpers for the full task-card parsers (task-card-blocks split).
 import { isPlain, trimmed } from "./task-card.js";
 
+// A placeholder is an angle-bracketed token. It refuses in values *and* in property names: a
+// `judgeConfigs` key such as `<JUDGE_CONFIG_ID>` is a free-form id domain, so a value-only walk
+// would let an unpinned id carry a fully valid configuration past pre-S0 pinning (SPEC §2).
+const isPlaceholderText = (text: string): boolean => text.length > 2 && text.startsWith("<") && text.endsWith(">");
+
 export function placeholderProblem(value: unknown): string | null {
   if (typeof value === "string") {
     const text = value.trim();
-    return text.length > 2 && text.startsWith("<") && text.endsWith(">") ? `placeholder value refused: ${text}` : null;
+    return isPlaceholderText(text) ? `placeholder value refused: ${text}` : null;
   }
   if (Array.isArray(value)) {
     for (const entry of value as readonly unknown[]) {
@@ -14,7 +19,9 @@ export function placeholderProblem(value: unknown): string | null {
     return null;
   }
   if (isPlain(value)) {
-    for (const entry of Object.values(value)) {
+    for (const [key, entry] of Object.entries(value)) {
+      const text = key.trim();
+      if (isPlaceholderText(text)) return `placeholder key refused: ${text}`;
       const problem = placeholderProblem(entry);
       if (problem) return problem;
     }

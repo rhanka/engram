@@ -8,6 +8,9 @@ import { closed, parseAllowlist, parseBudget, parsePartitions, trimmed } from ".
 import { QUORUM_CONTRACT_REF, type FullJudgeConfig, type FullSeat, type PromptPin } from "./task-card-types.js";
 
 const JUDGE_TYPE_NAMES: ReadonlySet<string> = new Set(JUDGE_TYPES.map((entry) => entry.type));
+const REQUIRED_JUDGE_TYPES: readonly string[] = JUDGE_TYPES.map((entry) => entry.type);
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function parsePromptPin(value: unknown, label: string): PromptPin | string {
   if (!closed(value, ["promptId", "promptDigest", "rubricVersion"]))
@@ -15,24 +18,36 @@ function parsePromptPin(value: unknown, label: string): PromptPin | string {
   if (!trimmed(value.promptId)) return `${label}.promptId must be a trimmed non-empty string`;
   if (!isDigest(value.promptDigest)) return `${label}.promptDigest must be 64-hex`;
   if (!trimmed(value.rubricVersion)) return `${label}.rubricVersion must be a trimmed non-empty string`;
-  return Object.freeze({ promptId: value.promptId, promptDigest: value.promptDigest, rubricVersion: value.rubricVersion });
+  return Object.freeze({
+    promptId: value.promptId,
+    promptDigest: value.promptDigest,
+    rubricVersion: value.rubricVersion,
+  });
 }
+
+// SPEC §2 pins the active rubric reference per judge type "and across all three seats", and the
+// card shape has no field narrowing the domain, so every seat carries the full JUDGE_TYPES set:
+// a seat missing a pin cannot judge that type, and a trio whose seats covered different subsets
+// could not run the complete trio for any of them (review r1 BLOCKING 1).
 function parsePrompts(value: unknown, label: string): FullSeat["identity"]["prompts"] | string {
-  if (!isPlainRecord(value) || Object.keys(value).length === 0) return `${label} prompts must be a non-empty object by judge type`;
+  if (!isPlainRecord(value)) return `${label} prompts must be an object by judge type`;
+  const keys = Object.keys(value);
+  const missing = REQUIRED_JUDGE_TYPES.find((type) => !keys.includes(type));
+  if (missing) return `${label}.identity.prompts must pin ${missing} on every seat: no judge type is optional`;
+  const unknown = keys.find((type) => !JUDGE_TYPE_NAMES.has(type));
+  if (unknown) return `${label}.identity.prompts key ${unknown} is not a judge type`;
   const entries: Array<[string, PromptPin]> = [];
   for (const [type, pin] of Object.entries(value)) {
-    if (!JUDGE_TYPE_NAMES.has(type)) return `${label} prompts key ${type} is not a judge type`;
     const parsed = parsePromptPin(pin, `${label}.prompts[${type}]`);
     if (typeof parsed === "string") return parsed;
     entries.push([type, parsed]);
   }
   return Object.freeze(Object.fromEntries(entries)) as FullSeat["identity"]["prompts"];
 }
-const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function parseFullSeat(value: unknown, label: string): FullSeat | string {
-  if (!closed(value, ["provider", "seatId", "identity"])) return `${label} seat must be a closed object {provider, seatId, identity}`;
+  if (!closed(value, ["provider", "seatId", "identity"]))
+    return `${label} seat must be a closed object {provider, seatId, identity}`;
   if (!trimmed(value.provider) || !trimmed(value.seatId)) return `${label} seat needs a trimmed provider and seatId`;
   if (!closed(value.identity, ["model", "modelVersion", "prompts"]))
     return `${label}.identity must be a closed object {model, modelVersion, prompts}`;
@@ -42,8 +57,16 @@ function parseFullSeat(value: unknown, label: string): FullSeat | string {
     return `${label}.identity.modelVersion must be a pinned trimmed string (null refused)`;
   const prompts = parsePrompts(identity.prompts, label);
   if (typeof prompts === "string") return prompts;
-  const fullIdentity: FullSeat["identity"] = Object.freeze({ model: identity.model, modelVersion: identity.modelVersion, prompts });
-  return Object.freeze({ provider: value.provider, seatId: value.seatId, identity: fullIdentity });
+  const fullIdentity: FullSeat["identity"] = Object.freeze({
+    model: identity.model,
+    modelVersion: identity.modelVersion,
+    prompts,
+  });
+  return Object.freeze({
+    provider: value.provider,
+    seatId: value.seatId,
+    identity: fullIdentity,
+  });
 }
 
 // The trio validator pins (provider, seatId, model, modelVersion) and maker diversity; the
@@ -51,9 +74,17 @@ function parseFullSeat(value: unknown, label: string): FullSeat | string {
 function adapterSeat(seat: FullSeat): JudgeSeat {
   const firstType = Object.keys(seat.identity.prompts).sort()[0] ?? "";
   const pin = seat.identity.prompts[firstType as JudgeType];
-  const identity: JudgeSeat["identity"] = { model: seat.identity.model, modelVersion: seat.identity.modelVersion,
-    promptDigest: pin?.promptDigest ?? "", ...(pin ? { promptId: pin.promptId } : {}) };
-  return { provider: seat.provider, seatId: seat.seatId, identity };
+  const identity: JudgeSeat["identity"] = {
+    model: seat.identity.model,
+    modelVersion: seat.identity.modelVersion,
+    promptDigest: pin?.promptDigest ?? "",
+    ...(pin ? { promptId: pin.promptId } : {}),
+  };
+  return {
+    provider: seat.provider,
+    seatId: seat.seatId,
+    identity,
+  };
 }
 
 function parseTestAllowlist(value: unknown, primaryA: JudgeSeat, primaryB: JudgeSeat): readonly string[] | string {
@@ -63,7 +94,8 @@ function parseTestAllowlist(value: unknown, primaryA: JudgeSeat, primaryB: Judge
   if (ids[0] === ids[1]) return "testMakerAllowlist must not repeat a maker id";
   const [makerA, makerB] = [makerOfSeat(primaryA), makerOfSeat(primaryB)];
   if (!makerA || !makerB) return "testMakerAllowlist needs both primary seats mapped in maker-map";
-  const expected = [makerA.maker, makerB.maker].sort(), sortedIds = [...ids].sort();
+  const expected = [makerA.maker, makerB.maker].sort();
+  const sortedIds = [...ids].sort();
   if (sortedIds.some((id, index) => id !== expected[index]))
     return "testMakerAllowlist must be exactly {maker(primaryA), maker(primaryB)}";
   return Object.freeze(sortedIds);
@@ -83,7 +115,11 @@ export function parseFullConfig(value: unknown, label: string, validate: TrioVal
   if (typeof b === "string") return b;
   if (typeof t === "string") return t;
   const [seatA, seatB, seatT] = [adapterSeat(a), adapterSeat(b), adapterSeat(t)];
-  const verdict = validate({ primaryA: seatA, primaryB: seatB, tieBreaker: seatT });
+  const verdict = validate({
+    primaryA: seatA,
+    primaryB: seatB,
+    tieBreaker: seatT,
+  });
   if (!verdict.ok) return verdict.reason ?? "trio refused";
   const budget = parseBudget(value.tieBreakBudget);
   if (typeof budget === "string") return budget;
@@ -93,9 +129,16 @@ export function parseFullConfig(value: unknown, label: string, validate: TrioVal
   if (typeof sealed === "string") return sealed;
   const testAllowlist = parseTestAllowlist(value.testMakerAllowlist, seatA, seatB);
   if (typeof testAllowlist === "string") return testAllowlist;
-  return Object.freeze({ primaryA: a, primaryB: b, tieBreaker: t, sealedMakerAllowlist: sealed,
-    testMakerAllowlist: testAllowlist, tieBreakBudget: budget, tieBreakPartitions: partitions,
-    quorumContractRef: QUORUM_CONTRACT_REF });
+  return Object.freeze({
+    primaryA: a,
+    primaryB: b,
+    tieBreaker: t,
+    sealedMakerAllowlist: sealed,
+    testMakerAllowlist: testAllowlist,
+    tieBreakBudget: budget,
+    tieBreakPartitions: partitions,
+    quorumContractRef: QUORUM_CONTRACT_REF,
+  });
 }
 
 export function parseJudgeConfigs(value: unknown, validate: TrioValidator): Readonly<Record<string, FullJudgeConfig>> | string {
