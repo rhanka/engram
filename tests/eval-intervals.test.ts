@@ -1,0 +1,175 @@
+// EM-M2b1 RED->GREEN (SPEC section 8 interval rule; v6 metrics block):
+// Horvitz-Thompson weighted proportion, Korn-Graubard fallback below 5 clusters,
+// seeded duplicate-group cluster bootstrap (10000 resamples). Pure only.
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { wilson95 } from "../src/bench-dossier/metrics-intervals.js";
+import {
+  bootstrapSeedHex, effectiveSampleSize, htWeightedProportion, weightedProportionInterval,
+  type BootstrapSeedInput, type WeightedUnit,
+} from "../src/eval/intervals.js";
+
+const u = (groupId: string, weight: number, y: 0 | 1): WeightedUnit => ({ groupId, weight, y });
+const SEED: BootstrapSeedInput = {
+  cardDigest: "a".repeat(64), datasetManifestDigest: "b".repeat(64),
+  runDigest: "c".repeat(64), stratumId: "overall",
+};
+// Independent binomial-tail oracles (no beta code shared with the implementation).
+const pmfTail = (n: number, x: number, p: number, upper: boolean): number => {
+  let pmf = Math.pow(1 - p, n), sum = 0;
+  for (let k = 0; k <= n; k++) {
+    if (upper ? k >= x : k <= x) sum += pmf;
+    pmf *= ((n - k) / (k + 1)) * (p / (1 - p));
+  }
+  return sum;
+};
+
+describe("eval weighted intervals (EM-M2b1, SPEC section 8)", () => {
+  it("ht_proportion_matches_hand_literal", () => {
+    // Hand: sum(w*y) = 2*1 + 1*0 + 3*1 + 4*1 = 9; sum(w) = 10; p = 9/10.
+    // Hand: nEff = 10^2 / (2^2 + 1^2 + 3^2 + 4^2) = 100/30.
+    const units = [u("g1", 2, 1), u("g2", 1, 0), u("g3", 3, 1), u("g4", 4, 1)];
+    expect(htWeightedProportion(units)).toBe(0.9);
+    expect(effectiveSampleSize(units)).toBe(100 / 30);
+    expect(htWeightedProportion([])).toBeNull();
+    expect(effectiveSampleSize([])).toBeNull();
+    expect(() => htWeightedProportion([u("g1", 0, 1)])).toThrow(RangeError);
+    expect(() => htWeightedProportion([u("g1", -1, 1)])).toThrow(RangeError);
+    expect(() => htWeightedProportion([u("g1", Number.NaN, 1)])).toThrow(RangeError);
+    expect(() => htWeightedProportion([u("g1", Number.POSITIVE_INFINITY, 1)])).toThrow(RangeError);
+    expect(() => htWeightedProportion([u("g1", 1, 2 as unknown as 0 | 1)])).toThrow(RangeError);
+    expect(() => htWeightedProportion([u("  ", 1, 1)])).toThrow(RangeError);
+    expect(() => htWeightedProportion([u("", 1, 1)])).toThrow(RangeError);
+  });
+
+  it("korn_graubard_fallback_below_five_clusters", () => {
+    // 4 duplicate groups, 25 units each, all weights 1, 40 successes of 100.
+    const kg = Array.from({ length: 4 }, (_, g) =>
+      Array.from({ length: 25 }, (_, i) => u("cg" + g, 1, i < 10 ? 1 : 0))).flat();
+    const r = weightedProportionInterval(kg, SEED);
+    expect(r.estimate).toBe(0.4);
+    expect(r.n).toBe(100);
+    expect(r.nEff).toBe(100);
+    expect(r.clusterCount).toBe(4);
+    expect(r.interval.estimator).toBe("weighted");
+    expect(r.interval.method).toBe("clopper_pearson_95_one_sided");
+    expect(r.interval.clustering).toBe("group_resampled");
+    expect(r.interval.valid).toBe(true);
+    expect(r.interval.low).not.toBeNull();
+    expect(r.interval.high).not.toBeNull();
+    const low = r.interval.low as number, high = r.interval.high as number;
+    expect(low).toBeLessThan(0.4);
+    expect(high).toBeGreaterThan(0.4);
+    // Clopper-Pearson defining tails at effective n = 100, x = 40 (independent oracle).
+    expect(pmfTail(100, 40, low, true)).toBeCloseTo(0.025, 7);
+    expect(pmfTail(100, 40, high, false)).toBeCloseTo(0.025, 7);
+    // Unequal weights below 5 clusters: hand p = 9/11, hand nEff = 11^2/(4+1+9+16+1) = 121/31.
+    const wu = [u("a", 2, 1), u("a", 1, 0), u("b", 3, 1), u("c", 4, 1), u("d", 1, 0)];
+    const wr = weightedProportionInterval(wu, SEED);
+    expect(wr.estimate).toBe(9 / 11);
+    expect(wr.nEff).toBe(121 / 31);
+    expect(wr.clusterCount).toBe(4);
+    expect(wr.interval.method).toBe("clopper_pearson_95_one_sided");
+    expect(wr.interval.valid).toBe(true);
+    expect(wr.interval.low as number).toBeLessThan(9 / 11);
+    expect(wr.interval.high as number).toBeGreaterThan(9 / 11);
+    // Boundaries at effective n = 30: Beta(30,1) and Beta(1,30) closed forms.
+    const ones = Array.from({ length: 3 }, (_, g) =>
+      Array.from({ length: 10 }, () => u("o" + g, 1, 1 as const))).flat();
+    const or = weightedProportionInterval(ones, SEED);
+    expect(or.estimate).toBe(1);
+    expect(or.interval.high).toBe(1);
+    expect(or.interval.low as number).toBeCloseTo(Math.pow(0.025, 1 / 30), 10);
+    const zeros = ones.map((x) => ({ ...x, y: 0 as const }));
+    const zr = weightedProportionInterval(zeros, SEED);
+    expect(zr.estimate).toBe(0);
+    expect(zr.interval.low).toBe(0);
+    expect(zr.interval.high as number).toBeCloseTo(1 - Math.pow(0.025, 1 / 30), 10);
+    // Exactly 5 clusters leaves the fallback: bootstrap method applies.
+    const five = [u("f1", 1, 1), u("f2", 1, 1), u("f3", 1, 0), u("f4", 1, 1), u("f5", 1, 0)];
+    expect(weightedProportionInterval(five, SEED).interval.method).toBe("design_bootstrap_95");
+    // Empty input: zero-denominator null rule, invalid interval.
+    const empty = weightedProportionInterval([], SEED);
+    expect(empty.estimate).toBeNull();
+    expect(empty.nEff).toBeNull();
+    expect(empty.interval).toEqual({ estimator: "weighted", method: "none",
+      clustering: "group_resampled", valid: false, low: null, high: null });
+  });
+
+  it("bootstrap_is_bit_reproducible_from_seed_rule", () => {
+    // Seed preimage recomputed independently from the v6 rule string.
+    const preimage = "engram.eval.bootstrap/v1:" + "a".repeat(64) + ":" + "b".repeat(64)
+      + ":" + "c".repeat(64) + ":overall";
+    const expectedSeed = createHash("sha256").update(preimage, "utf8").digest("hex");
+    expect(expectedSeed).toBe("44112e2828d290fe365ac8b6334250b75cdea77f00bf109a664e0c8a501b81fa");
+    expect(bootstrapSeedHex(SEED)).toBe(expectedSeed);
+    expect(bootstrapSeedHex({ ...SEED, runDigest: "d".repeat(64) })).not.toBe(expectedSeed);
+    // 6 groups; hand: sum(w) = 17, sum(w*y) = 7, sum(w^2) = 31.
+    const units = [
+      u("g1", 1, 1), u("g1", 2, 0), u("g2", 1, 1), u("g2", 1, 1), u("g3", 3, 0),
+      u("g4", 1, 1), u("g4", 1, 0), u("g4", 2, 1), u("g5", 2, 0), u("g5", 2, 0), u("g6", 1, 1),
+    ];
+    const first = weightedProportionInterval(units, SEED);
+    const second = weightedProportionInterval(units, SEED);
+    expect(second).toEqual(first);
+    expect(first.estimate).toBe(7 / 17);
+    expect(first.n).toBe(11);
+    expect(first.nEff).toBe(289 / 31);
+    expect(first.clusterCount).toBe(6);
+    expect(first.interval.method).toBe("design_bootstrap_95");
+    expect(first.interval.clustering).toBe("group_resampled");
+    expect(first.interval.valid).toBe(true);
+    // Golden bounds pin the PRNG stream, group order and percentile indices.
+    expect(first.interval.low).toBe(0.1111111111111111);
+    expect(first.interval.high).toBe(0.7777777777777778);
+    // A different stratum in the seed rule moves the interval.
+    const other = weightedProportionInterval(units, { ...SEED, stratumId: "other" });
+    expect(other.interval.high).toBe(0.7692307692307693);
+    expect(other.interval.high).not.toBe(first.interval.high);
+    // Input order does not move the result (groups are sorted by groupId).
+    expect(weightedProportionInterval([...units].reverse(), SEED)).toEqual(first);
+  });
+
+  it("bootstrap_resamples_whole_duplicate_groups", () => {
+    // One duplicate group of 10 successes plus 5 singleton failures; p = 10/15.
+    const grouped = [
+      ...Array.from({ length: 10 }, () => u("dup", 1, 1)),
+      ...["s1", "s2", "s3", "s4", "s5"].map((g) => u(g, 1, 0)),
+    ];
+    const r = weightedProportionInterval(grouped, SEED);
+    expect(r.estimate).toBe(2 / 3);
+    expect(r.clusterCount).toBe(6);
+    // Whole-group draws can miss "dup" entirely in >2.5% of replicates, so low = 0.
+    // Unit-level draws would need 15 straight failures (prob < 1e-7) and low would exceed 0.
+    expect(r.interval.low).toBe(0);
+    expect(r.interval.high).toBe(0.9090909090909091);
+    expect(r.interval.valid).toBe(true);
+    // Same units with every unit its own group: a different, narrower interval.
+    const singletons = grouped.map((x, i) => ({ ...x, groupId: "d" + i }));
+    const sr = weightedProportionInterval(singletons, SEED);
+    expect(sr.clusterCount).toBe(15);
+    expect(sr.interval.low).toBe(0.4);
+    expect(sr.interval.high).toBe(0.8666666666666667);
+    expect(sr.interval.low).not.toBe(r.interval.low);
+  });
+
+  it("self_weighted_srs_equals_unweighted", () => {
+    // 8 singleton groups, common weight 2.5, 3 successes: HT must reduce to 3/8.
+    const units = Array.from({ length: 8 }, (_, i) => u("u" + i, 2.5, i < 3 ? 1 : 0));
+    expect(htWeightedProportion(units)).toBe(3 / 8);
+    expect(effectiveSampleSize(units)).toBe(8);
+    const w = wilson95(3, 8);
+    expect(w.valid).toBe(true);
+    expect(htWeightedProportion(units)).toBeGreaterThan(w.low as number);
+    expect(htWeightedProportion(units)).toBeLessThan(w.high as number);
+    const r = weightedProportionInterval(units, SEED);
+    expect(r.estimate).toBe(0.375);
+    expect(r.nEff).toBe(8);
+    expect(r.interval.method).toBe("design_bootstrap_95");
+    expect(r.interval.low).toBe(0.125);
+    expect(r.interval.high).toBe(0.75);
+    // Common weight 1 is the same self-weighted design: identical estimate and interval.
+    const unit1 = units.map((x) => ({ ...x, weight: 1 }));
+    expect(weightedProportionInterval(unit1, SEED).interval).toEqual(r.interval);
+  });
+});
