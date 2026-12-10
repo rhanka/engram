@@ -211,15 +211,22 @@ describe("archi@2 granularity and qualifiedPath (O2a)", () => {
     expect(canonicalKey(leaf, "entity:fn-verify")).not.toBe(canonicalKey(DOC, "entity:fn-verify"));
     expect(canonicalKey(folded, "entity:pkg-guard")).toBe(canonicalKey(DOC, "entity:pkg-guard"));
     expect(canonicalKey(env, "entity:pkg-guard")?.endsWith("|preprod")).toBe(true);
+    const derived = write((a) => { delete a["entity:fn-verify"]!.qualifiedPath; });
+    expect(canonicalKey(derived, "entity:fn-verify")).toBe(canonicalKey(DOC, "entity:fn-verify"));
+    const intermediate = write((a) => {
+      a["entity:pkg-guard"]!.qualifiedPath = text("engram › Memory-V2");
+      a["entity:fn-verify"]!.qualifiedPath = text("engram › Memory-V2 › verifyMandate");
+    });
+    expect(canonicalKey(intermediate, "entity:fn-verify")).toContain(" › Memory-V2 › ");
   });
   it("refuses canonicalKey for unresolved scope, key, granularity or invalid path (O2b)", () => {
     const noGranularity = D({ "entity:s": E("entity:s", "service", { qualifiedPath: text("engram › s") }) });
     const badPath = D({ "entity:f": F({ qualifiedPath: text("engram › bad! › f") }) });
-    const noScope = D({ "entity:p": E("entity:p", "package", { ownershipScope: undefined, qualifiedPath: text("engram › p") }) });
+    const noScope = D({ "entity:p": E("entity:p", "package", { form: text("library"), ownershipScope: undefined, qualifiedPath: text("engram › p") }) });
+    const noKey = D({ "entity:p": E("entity:p", "package", { form: text("library"), managingRepo: undefined, qualifiedPath: text("engram › p") }) });
     const found = [canonicalKey(noGranularity, "entity:s"), canonicalKey(badPath, "entity:f")];
-    const also = [canonicalKey(noScope, "entity:p"), canonicalKey(DOC, "entity:missing")];
-    expect([...found, ...also]).toEqual([undefined, undefined, undefined, undefined]);
-    expect(canonicalKey(D({ "entity:a": E("entity:a", "actor") }), "entity:a")).toBeUndefined();
+    const also = [canonicalKey(noScope, "entity:p"), canonicalKey(noKey, "entity:p"), canonicalKey(DOC, "entity:missing")];
+    expect([...found, ...also]).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
   it("derives a footer for every witness entity (O2b)", () => {
     expect(Object.keys(DOC.entities).map((id) => footerDerivable(DOC, id))).toEqual([true, true, true, true, true, true]);
@@ -231,17 +238,26 @@ describe("archi@2 granularity and qualifiedPath (O2a)", () => {
     const bareService = D({ "entity:s": S({ managingRepo: undefined }) });
     const multiSystem = D({ "entity:sys": E("entity:sys", "system", { ownershipScope: text("multi-repo"), managingRepo: undefined }) });
     const owned = D({ "entity:s": S({ managingRepo: undefined }), "entity:actor": E("entity:actor", "actor") }, [["entity:s", "ownedBy", "entity:actor"]]);
+    const depPkg = D({ "entity:p": P({ managingRepo: undefined }), "entity:s": S() }, [["entity:p", "deployedAs", "entity:s"]]);
+    const depBare = D({ "entity:p": P({ managingRepo: undefined }), "entity:s": S({ managingRepo: undefined }) }, [["entity:p", "deployedAs", "entity:s"]]);
+    const exposedApi = D({ "entity:a": E("entity:a", "api", { managingRepo: undefined }), "entity:s": S() }, [["entity:s", "exposesApi", "entity:a"]]);
+    const noVendor = write((a) => { delete a["entity:svc-oidc"]!.vendorRef; });
     const core = [footerDerivable(flatComponent, "entity:f"), footerDerivable(bareComponent, "entity:f")];
     const rest = [footerDerivable(flatService, "entity:s"), footerDerivable(bareService, "entity:s")];
     expect([...core, ...rest]).toEqual([true, false, true, false]);
     expect([footerDerivable(multiSystem, "entity:sys"), footerDerivable(owned, "entity:s")]).toEqual([true, true]);
     expect(footerDerivable(owned, "entity:actor")).toBe(true);
+    expect([footerDerivable(depPkg, "entity:p"), footerDerivable(depBare, "entity:p")]).toEqual([true, false]);
+    expect(footerDerivable(exposedApi, "entity:a")).toBe(true);
+    expect(footerDerivable(noVendor, "entity:svc-oidc")).toBe(true);
   });
   it("derives a store footer from its writer arm alone (O2b)", () => {
     const withWriter = write((a) => {
       delete a["entity:store-mem"]!.managingRepo;
       delete a["entity:store-mem"]!.qualifiedPath;
     });
+    expect(footerDerivable(withWriter, "entity:store-mem")).toBe(true);
+    (withWriter.relations["relation:df3"]!.attributes["mode"] as unknown as { value: unknown }).value = "read-write";
     expect(footerDerivable(withWriter, "entity:store-mem")).toBe(true);
     delete (withWriter.relations as unknown as Record<string, unknown>)["relation:df3"];
     expect(footerDerivable(withWriter, "entity:store-mem")).toBe(false);

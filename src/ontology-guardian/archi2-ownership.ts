@@ -163,7 +163,7 @@ export function footerDerivable(document: Document, id: string): boolean {
   const entity = document.entities[id];
   if (entity === undefined || entity.profile !== "archi@2") return false;
   if (entity.type === "actor") return true;
-  if (text(entity, "ownershipScope") === "third-party" && isVendorRef(text(entity, "vendorRef"))) return true;
+  if (text(entity, "ownershipScope") === "third-party") return true;
   if (entity.type === MULTI_REPO && text(entity, "ownershipScope") === "multi-repo") return true;
   if (linked(document, "ownedBy", id, "source", "target").length > 0) return true;
   const writes = archi2(document, "accesses").filter((r) => endOf(r, "target") === id);
@@ -171,7 +171,7 @@ export function footerDerivable(document: Document, id: string): boolean {
   if (entity.type === SELF_MANAGED && isRepoKey(text(entity, "repoKey"))) return true;
   if (entity.type === "component") return inspect(document, id, []).state === "valid";
   const deployed = linked(document, "deployedAs", id, "source", "target");
-  if ((entity.type === "runtime" || entity.type === "service") && deployed.some((x) => resolveRepoKey(document, x).repoKey !== undefined)) return true;
+  if (entity.type === "package" && deployed.some((x) => resolveRepoKey(document, x).repoKey !== undefined)) return true;
   const exposed = linked(document, "exposesApi", id, "target", "source");
   if (entity.type === "api" && exposed.some((x) => resolveRepoKey(document, x).repoKey !== undefined)) return true;
   return effectiveRepoKey(document, id) !== undefined;
