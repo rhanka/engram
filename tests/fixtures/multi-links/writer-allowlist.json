@@ -4120,5 +4120,41 @@
     "fingerprint": "e157a5782563691b040af5616009dd16fedf33f156cf383648ceeef1e63a81cd",
     "reason": "Validation schema of the relation-type fields (source, target, …), a static field-check table; no edge row and no record write",
     "count": 1
+  },
+  {
+    "file": "src/sheet-ontology/profile-docs.ts",
+    "line": 128,
+    "owner": "<module>",
+    "kind": "edge-row-constructor",
+    "fingerprint": "599f0410719516bc1d1d0aab887869cb7e13b6090e664dc85857d3a0762c483b",
+    "reason": "documentation commonPatterns tuples, not edge rows; no graph write",
+    "count": 1
+  },
+  {
+    "file": "src/sheet-ontology/profile-docs.ts",
+    "line": 129,
+    "owner": "<module>",
+    "kind": "edge-row-constructor",
+    "fingerprint": "513c6908db46477ce0ec2b4161fd26253621c34407a94b430a8fc9aaefff2ebc",
+    "reason": "documentation commonPatterns tuples, not edge rows; no graph write",
+    "count": 1
+  },
+  {
+    "file": "src/sheet-ontology/profile-docs.ts",
+    "line": 130,
+    "owner": "<module>",
+    "kind": "edge-row-constructor",
+    "fingerprint": "48ccaa3efdbe0c563c6ccc7f22a17820eb5895a5cc90aadbda5c71195a4fd4f2",
+    "reason": "documentation commonPatterns tuples, not edge rows; no graph write",
+    "count": 1
+  },
+  {
+    "file": "src/sheet-ontology/profile-docs.ts",
+    "line": 131,
+    "owner": "<module>",
+    "kind": "edge-row-constructor",
+    "fingerprint": "657d9edc916a016beaa9201560ae3c538fb96e09d53b65626341618536e4086b",
+    "reason": "documentation commonPatterns tuples, not edge rows; no graph write",
+    "count": 1
   }
 ]
