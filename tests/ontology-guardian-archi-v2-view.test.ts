@@ -24,7 +24,9 @@ describe("archi@2 view admission (W1a)", () => {
     expect(drawnEntityIds(d, v)).toEqual(new Set(Object.keys(d.entities)));
     expect(drawnEntityIds(d)).toEqual(new Set(Object.keys(d.entities)));
     const sub = view([occ("o1", "e-sys"), occ("o2", "e-cmp")]);
-    expect(checkArchi2View(d, sub, component)).toEqual([]);
+    const links: readonly (readonly [string, unknown])[] = [["e-sys", "e-repo"], ["e-repo", "e-pkg"]].map(([c, p], i) => [`r${i}`, { id: `r${i}`, profile: "archi@2", type: "partOf", endpoints: [{ role: "child", target: c }, { role: "parent", target: p }], attributes: {} }]);
+    expect(checkArchi2View(doc([ent("e-sys", "system"), ent("e-repo", "repo"), ent("e-pkg", "package"), ent("e-cmp", "component")], links), sub, component)).toEqual([]);
+    expect(checkArchi2View(doc([ent("e-sys", "system"), ent("e-repo", "repo"), ent("e-pkg", "package"), ent("e-cmp", "component")]), sub, component).map((x) => [x.code, x.path])).toEqual([[MIXED, "/entities/e-pkg"], [MIXED, "/entities/e-repo"]]);
     expect(drawnEntityIds(d, sub)).toEqual(new Set(["e-sys", "e-cmp"]));
   });
   it("refuses actor and artifact(doc) drawn in component, admits both in logical (OQ-E2 → A)", () => {
@@ -37,7 +39,7 @@ describe("archi@2 view admission (W1a)", () => {
     expect(codes(checkArchi2View(undefined as never, v, component))).toEqual(["archi-input-invalid"]);
   });
   it("checks only the drawn set when a view is passed (D1 scope rule)", () => {
-    const d = doc([ent("e-cn", "computeNode"), ent("e-repo", "repo")]), v = view([occ("o1", "e-cn")]);
+    const d = doc([ent("e-cn", "computeNode"), ent("e-repo", "repo")], [["r0", { id: "r0", profile: "archi@2", type: "managedIn", endpoints: [{ role: "source", target: "e-cn" }, { role: "target", target: "e-repo" }], attributes: {} }]]), v = view([occ("o1", "e-cn")]);
     expect(codes(checkArchi2View(d, v, deployment))).toEqual([]);
     expect(drawnEntityIds(d, v)).toEqual(new Set(["e-cn"]));
   });
@@ -65,32 +67,36 @@ describe("archi@2 view admission (W1a)", () => {
 });
 type Rel = readonly [string, { id: string; profile: string; type: string; endpoints: readonly { role: string; target: string }[]; attributes: object }];
 const ends = (source: string, target: string, role = "source", role2 = "target") => [{ role, target: source }, { role: role2, target }];
-const rel = (id: string, type: string, endpoints = ends("e-cmp", "e-pkg")): Rel => [id, { id, profile: "archi@2", type, endpoints, attributes: {} }];
+const rel = (id: string, type: string, endpoints = ends("e-cmp", "e-pkg"), attributes: object = {}): Rel => [id, { id, profile: "archi@2", type, endpoints, attributes }];
 describe("archi@2 view admission (W1b)", () => {
-  it("admits the closed supporting set as non-drawn and refuses anything else", () => {
-    const d = doc([ent("e-pkg", "package"), ent("e-cmp", "component"), ent("e-repo", "repo")],
-      [rel("r1", "partOf", ends("e-cmp", "e-pkg", "child", "parent")), rel("r2", "managedIn", ends("e-cmp", "e-repo"))]);
-    const mixed = doc([ent("e-cmp", "component"), ent("e-am", "application-component", "archimate@2")]);
-    expect(checkArchi2View(d, view([occ("o1", "e-cmp")]), component)).toEqual([]);
-    const stray = checkArchi2View(mixed, view([occ("o1", "e-cmp")]), component);
-    expect(stray.map((x) => [x.code, x.path])).toEqual([[FOREIGN, "/entities/e-am"]]);
-    expect(codes(checkArchi2View(doc([ent("e-cmp", "component"), ent("e-av", "node", "generic@2")]), view([occ("o1", "e-cmp")]), component))).toEqual([FOREIGN]);
+  it("admits transitive partOf/managedIn ancestors, dataEntityRef dataEntity, and generic@2 legend", () => {
+    const ents = [ent("e-cmp", "component"), ent("e-pkg", "package"), ent("e-repo", "repo"), ent("e-de", "dataEntity"), ent("e-leg", "legend", "generic@2")];
+    const rels = [rel("r1", "partOf", ends("e-cmp", "e-pkg", "child", "parent")), rel("r2", "managedIn", ends("e-pkg", "e-repo")), rel("r3", "calls", ends("e-cmp", "e-cmp"), { dataEntityRef: "e-de" })];
+    expect(checkArchi2View(doc(ents, rels), view([occ("o1", "e-cmp")]), component)).toEqual([]);
+    expect(checkArchi2View(doc(ents), view([occ("o1", "e-cmp")]), component).map((x) => [x.code, x.path])).toEqual([[MIXED, "/entities/e-de"], [MIXED, "/entities/e-pkg"], [MIXED, "/entities/e-repo"]]);
   });
-  it("keeps kinds another viewKind row admits, refuses a kind no row admits (option 3)", () => {
-    const d = doc([ent("e-cn", "computeNode"), ent("e-repo", "repo")]);
-    expect(checkArchi2View(d, view([occ("o1", "e-cn")]), deployment)).toEqual([]);
-    const stray = checkArchi2View(doc([ent("e-cn", "computeNode"), ent("e-node", "node")]), view([occ("o1", "e-cn")]), deployment);
-    expect(stray.map((x) => [x.code, x.path])).toEqual([[MIXED, "/entities/e-node"]]);
-    const foreign = checkArchi2View(doc([ent("e-cn", "computeNode"), ent("e-am", "application-component", "archimate@2")]), view([occ("o1", "e-cn")]), deployment);
-    expect(foreign.map((x) => [x.code, x.path])).toEqual([[FOREIGN, "/entities/e-am"]]);
+  it("refuses undrawn children, disconnected pairs, unlinked archi@2 kinds, and laundered foreign entities", () => {
+    const child = doc([ent("e-pkg", "package"), ent("e-kid", "component")], [rel("r1", "partOf", ends("e-kid", "e-pkg", "child", "parent"))]);
+    expect(checkArchi2View(child, view([occ("o1", "e-pkg")]), component).map((x) => [x.code, x.path])).toEqual([[MIXED, "/entities/e-kid"]]);
+    const island = doc([ent("e-cmp", "component"), ent("u1", "service"), ent("u2", "package")], [rel("r1", "partOf", ends("u1", "u2"))]);
+    expect(codes(checkArchi2View(island, view([occ("o1", "e-cmp")]), component))).toEqual([MIXED, MIXED]);
+    expect(checkArchi2View(doc([ent("e-cn", "computeNode"), ent("e-repo", "repo")]), view([occ("o1", "e-cn")]), deployment).map((x) => [x.code, x.path])).toEqual([[MIXED, "/entities/e-repo"]]);
+    expect(checkArchi2View(doc([ent("e-cn", "computeNode"), ent("e-repo", "repo")], [rel("r1", "managedIn", ends("e-cn", "e-repo"))]), view([occ("o1", "e-cn")]), deployment)).toEqual([]);
+    const laundered = doc([ent("e-cmp", "component"), ent("e-am", "application-component", "archimate@2"), ent("e-gn", "node", "generic@2")],
+      [rel("r1", "partOf", ends("e-cmp", "e-am")), rel("r2", "calls", ends("e-cmp", "e-cmp"), { dataEntityRef: { value: "e-gn" } })]);
+    expect(checkArchi2View(laundered, view([occ("o1", "e-cmp")]), component).map((x) => [x.code, x.path])).toEqual([[FOREIGN, "/entities/e-am"], [FOREIGN, "/entities/e-gn"]]);
   });
-  it("gates arrow edge classes (invokes → code 8) and admits all 30 without allowedArrowEdgeClasses", () => {
+  it("gates drawn arrow edge classes (invokes → code 8, calls/executes → ok) and skips rows without allowedArrowEdgeClasses", () => {
     const d = doc([ent("e-svc", "service"), ent("e-rt", "runtime")], [rel("r1", "invokes", ends("e-svc", "e-rt"))]);
-    const gated = checkArchi2View(d, undefined, component);
-    expect(codes(gated)).toEqual([EDGE]);
-    expect(gated[0]?.path).toBe("/relations/r1");
+    expect(checkArchi2View(d, undefined, component).map((x) => [x.code, x.path])).toEqual([[EDGE, "/relations/r1"]]);
+    expect(checkArchi2View(d, view([occ("o1", "e-svc"), occ("o2", "e-rt")]), component).map((x) => [x.code, x.path])).toEqual([[EDGE, "/relations/r1"]]);
+    expect(checkArchi2View(doc([ent("e-svc", "service"), ent("e-rt", "runtime")], [rel("r2", "partOf", ends("e-svc", "e-rt", "child", "parent")), rel("r1", "invokes", ends("e-svc", "e-rt"))]), view([occ("o1", "e-svc")]), component).map((x) => x.path)).toEqual(["/relations/r1"]);
+    expect(checkArchi2View(doc([ent("e-svc", "service")], [rel("r1", "invokes", ends("e-cmp", "e-rt"))]), view([occ("o1", "e-svc")]), component)).toEqual([]);
     expect(checkArchi2View(d, undefined, logical)).toEqual([]);
     expect(checkArchi2View(d, undefined, deployment)).toEqual([]);
-    expect(checkArchi2View(doc([ent("e-cmp", "component")]), view([occ("o1", "e-cmp")]), component)).toEqual([]);
+    const ok = doc([ent("e-svc", "service"), ent("e-rt", "runtime"), ent("e-pkg", "package")],
+      [rel("r1", "calls", ends("e-svc", "e-svc")), rel("r2", "executes", ends("e-rt", "e-svc")), rel("r3", "invokes", ends("e-pkg", "e-pkg")), rel("r4", "partOf", ends("e-svc", "e-pkg"))]);
+    expect(checkArchi2View(ok, view([occ("o1", "e-svc"), occ("o2", "e-rt")]), component)).toEqual([]);
+    expect(codes(checkArchi2View(doc([ent("e-cmp", "component")], [rel("r1", "typoArrow", ends("e-cmp", "e-cmp"))]), undefined, component))).toEqual([]);
   });
 });
