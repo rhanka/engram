@@ -926,16 +926,25 @@ describe("S7a round-4 B-17..B-21 + MINOR — header-addressed grouping, header w
     expect(agreeing.ok, JSON.stringify(agreeing).slice(0, 400)).toBe(true);
     if (agreeing.ok) expect(agreeing.bundle.document.entities["entity:a"]!.attributes["name"]).toEqual({ kind: "text", value: "A" });
   });
-  it("B-20: deprecated and superseded pins classify as `native-superseded`, drift still wins", () => {
-    for (const lifecycle of ["deprecated", "superseded"] as const) {
-      const res = importSheetRowsToDiagram([HEAD, MARK_ROW(), ENTITY], resolverOf(resolved({ pin: { ...pinOf(), lifecycle } })));
-      expect(res.ok, JSON.stringify(res).slice(0, 300)).toBe(true);
-      if (res.ok) expect(res.metamodelStatus).toBe("native-superseded");
+  // B-20 (conductor ruling 10/12): `native-superseded` is a FOUND native pin whose digest still matches, so
+  // only the lifecycle differs — `refuse-non-native` accepts it. Digest drift stays `modified`, which the two
+  // strict policies refuse and `allow` imports.
+  it("B-20: a matching-digest deprecated and superseded pin import under every policy, a modified pin only under `allow`", () => {
+    const POLICIES = ["allow", "refuse-modified", "refuse-non-native"] as const;
+    const preserved = (["deprecated", "superseded"] as const).flatMap((lifecycle) => POLICIES.map((metamodelPolicy) => ({
+      label: `${lifecycle}/${metamodelPolicy}`, metamodelPolicy, digest: HEX_A, status: "native-superseded" as const, ok: true,
+      row: resolved({ pin: { ...pinOf(), lifecycle } }),
+    })));
+    const drifted = POLICIES.map((metamodelPolicy) => ({
+      label: `modified/${metamodelPolicy}`, metamodelPolicy, digest: HEX_B, status: "modified" as const, ok: metamodelPolicy === "allow",
+      row: resolved({ contentDigest: HEX_B, pin: pinOf("mini", "1.0.0", "mini@1", HEX_A) }),
+    }));
+    for (const c of [...preserved, ...drifted]) {
+      const res = importSheetRowsToDiagram([HEAD, MARK_ROW(`${MARK}\ncontentDigest: ${c.digest}`), ENTITY], resolverOf(c.row), { metamodelPolicy: c.metamodelPolicy });
+      expect(res.ok, c.label).toBe(c.ok);
+      expect(res.metamodelStatus, c.label).toBe(c.status);
+      if (!res.ok) expect(res.diagnostics[0], c.label).toMatchObject({ code: "sheet-metamodel-digest-mismatch", path: "/metamodel", subjectRef: "mini|1.0.0" });
     }
-    const drift = resolved({ contentDigest: HEX_B, pin: { ...pinOf("mini", "1.0.0", "mini@1", HEX_A), lifecycle: "deprecated" } });
-    const refused = importSheetRowsToDiagram([HEAD, MARK_ROW(), ENTITY], resolverOf(drift));
-    expect(refused.ok).toBe(false);
-    if (!refused.ok) expect(refused.metamodelStatus).toBe("modified");
   });
   it("B-21: a secondary-resolution refusal keeps the primary verdict (modified + gapReport)", () => {
     const drift = resolved({ contentDigest: HEX_B, pin: pinOf("mini", "1.0.0", "mini@1", HEX_A) });
