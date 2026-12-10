@@ -74,6 +74,18 @@ const metamodelsTab = (index: string | null = null): SheetTab =>
 const indexOf = (diagrams: readonly unknown[]): string => stringifyYamlCell({ format: "engram.sheet-index/1", diagrams });
 const codes = (ds: readonly SheetDiagnostic[]): readonly string[] => ds.map((d) => d.code);
 const buried = (): string[][] => [HEAD, ["entity", "entity:a", "type: node"], ["meta", "engram.diagram", "format: engram.sheet-diagram/1"]];
+/** MINOR 5: the same decoded document under host rows that are not in the canonical row order. */
+const swapEntities = (rows: readonly (readonly string[])[]): string[][] => {
+  const out = rows.map((row) => [...row]), at = out.map((row, i) => (row[0] === "entity" ? i : -1)).filter((i) => i >= 0);
+  const [a, b] = at;
+  if (a === undefined || b === undefined) return out;
+  const keep = out[a]!;
+  out[a] = out[b]!;
+  out[b] = keep;
+  return out;
+};
+/** MAJOR 4.2: a host blank row above the marker, so the marker no longer sits on row 2 (§1.2). */
+const blankAbove = (t: SheetTab): SheetTab => ({ name: t.name, rows: [t.rows[0]!, t.rows[0]!.map(() => ""), ...t.rows.slice(1)] });
 
 describe("S7b §1.4 isDiagramTab — normalized header, marker on the first non-blank data row", () => {
   it("recognizes a minted diagram tab", () => {
@@ -93,11 +105,21 @@ describe("S7b §1.4 isDiagramTab — normalized header, marker on the first non-
   it("returns false when a host sort buries the marker below the first non-blank data row (§1.4)", () => {
     expect(isDiagramTab(buried())).toBe(false);
   });
+  it("reads a numeric first data row as content, so a buried marker is advised, never imported (§1.4)", () => {
+    const rows = [HEAD, [1, 2, 3], ["meta", "engram.diagram", "format: engram.sheet-diagram/1"]] as unknown as string[][];
+    expect(isDiagramTab(rows)).toBe(false);
+    const res = validateWorkbookTabs([{ name: "Numeric", rows }, tab("Diagram A")], R);
+    expect(res.ok, JSON.stringify(res.diagnostics).slice(0, 600)).toBe(true);
+    expect(res.diagnostics).toEqual([expect.objectContaining({ severity: "info", code: "sheet-marker-misplaced",
+      tab: "Numeric", subjectRef: "engram.diagram", row: 3 })]);
+  });
 });
 
 describe("S7b §1.6 validateWorkbookTabs — multi-view semantic equality", () => {
   it("accepts view tabs sharing one documentId with distinct viewIds and identical documents", () => {
-    const res = validateWorkbookTabs([metamodelsTab(), tab("Diagram A"), tab("Diagram B", viewOf({ viewId: "second" }))], R, { profileValidator: () => [] });
+    const second = tab("Diagram B", viewOf({ viewId: "second" })), swapped = swapEntities(second.rows);
+    expect(swapped, "the two tabs must not agree row for row").not.toEqual(second.rows);
+    const res = validateWorkbookTabs([metamodelsTab(), tab("Diagram A"), { name: "Diagram B", rows: swapped }], R, { profileValidator: () => [] });
     expect(res.ok, JSON.stringify(res.diagnostics).slice(0, 600)).toBe(true);
     expect(res.validated).toBe(true);
     expect(res.tabs.map((t) => t.kind)).toEqual(["metamodels", "diagram", "diagram"]);
@@ -106,30 +128,75 @@ describe("S7b §1.6 validateWorkbookTabs — multi-view semantic equality", () =
     expect(res.diagnostics).toEqual([]);
   });
   it("refuses two tabs carrying the same (documentId, viewId) and still decodes both", () => {
-    const res = validateWorkbookTabs([tab("Diagram A"), tab("Duplicate")], R);
+    const res = validateWorkbookTabs([tab("Diagram A"), tab("Duplicate")], R, { profileValidator: () => [] });
     expect(res.ok).toBe(false);
+    expect(res.validated).toBe(false);
     expect(res.diagrams).toHaveLength(2);
     expect(res.diagnostics.filter((d) => d.code === "sheet-duplicate-document-id"))
       .toEqual([expect.objectContaining({ severity: "error", tab: "Duplicate", subjectRef: "document:demo" })]);
+  });
+  it("points a duplicate at the marker row, below any host blank row (§1.2, §1.6)", () => {
+    const res = validateWorkbookTabs([tab("Diagram A"), blankAbove(tab("Duplicate"))], R);
+    expect(res.ok).toBe(false);
+    expect(res.diagnostics.filter((d) => d.code === "sheet-duplicate-document-id"))
+      .toEqual([expect.objectContaining({ tab: "Duplicate", row: 3 })]);
   });
   it("refuses divergent semantic documents under one documentId with distinct viewIds", () => {
     const divergent = documentOf({ entities: {
       "entity:a": { id: "entity:a", profile: "mini@1", type: "node", attributes: { name: { kind: "text", value: "Z" } } },
       "entity:b": { id: "entity:b", profile: "mini@1", type: "store", attributes: { name: { kind: "text", value: "B" } } },
     } } as Partial<NativeSemanticDocument>);
-    const res = validateWorkbookTabs([tab("Diagram A"), tab("Diagram B", viewOf({ viewId: "second" }), divergent)], R);
-    expect(res.ok).toBe(false);
+    const res = validateWorkbookTabs([tab("Diagram A"), tab("Diagram B", viewOf({ viewId: "second" }), divergent)], R, { profileValidator: () => [] });
+    expect([res.ok, res.validated]).toEqual([false, false]);
     expect(res.diagnostics.filter((d) => d.code === "sheet-duplicate-document-id").map((d) => d.tab)).toEqual(["Diagram B"]);
+  });
+  it("reports an edited duplicate (documentId, viewId) once, on its own tab (§1.6)", () => {
+    const edited = documentOf({ entities: {
+      "entity:a": { id: "entity:a", profile: "mini@1", type: "node", attributes: { name: { kind: "text", value: "Z" } } },
+      "entity:b": { id: "entity:b", profile: "mini@1", type: "store", attributes: { name: { kind: "text", value: "B" } } },
+    } } as Partial<NativeSemanticDocument>);
+    const res = validateWorkbookTabs([tab("Diagram A"), tab("Duplicate", viewOf(), edited)], R);
+    expect(res.ok).toBe(false);
+    expect(res.diagnostics.filter((d) => d.code === "sheet-duplicate-document-id")).toHaveLength(1);
+    expect(res.tabs[0]!.diagnostics).toEqual([]);
+    expect(res.tabs[1]!.diagnostics).toEqual([expect.objectContaining({ severity: "error", code: "sheet-duplicate-document-id", tab: "Duplicate" })]);
   });
 });
 
 describe("S7b §1.6/D-13 validateWorkbookTabs — advisory sheet-index-stale", () => {
   const stale = (index: string) => validateWorkbookTabs([metamodelsTab(index), tab("Diagram A")], R);
   const agreed = indexOf([{ documentId: "document:demo", viewId: "main", tabName: "Diagram A", metamodel: "mini", ref: "1.0.0" }]);
+  const MM_PART_HEAD = ["metamodel", "ref", "value", "part"];
+  const half = (index: string): readonly [string, string] => {
+    const lines = index.split("\n"), cut = Math.ceil(lines.length / 2);
+    return [lines.slice(0, cut).join("\n"), lines.slice(cut).join("\n")];
+  };
   it("stays silent when the derived index agrees with the actual diagram tabs", () => {
     const res = stale(agreed);
     expect(res.ok, JSON.stringify(res.diagnostics).slice(0, 600)).toBe(true);
     expect(codes(res.diagnostics)).not.toContain("sheet-index-stale");
+  });
+  it("joins an out-of-order multi-part index in numeric order, numeric or string parts (D-13)", () => {
+    const [first, second] = half(agreed);
+    const rows = (two: unknown, one: unknown): string[][] =>
+      [MM_PART_HEAD, ["_workbook", "index/1", second, two], ["_workbook", "index/1", first, one]] as unknown as string[][];
+    for (const [two, one] of [[2, 1], ["2", "1"]]) {
+      const res = validateWorkbookTabs([{ name: "_engram_metamodels", rows: rows(two, one) }, tab("Diagram A")], R);
+      expect(res.diagnostics, JSON.stringify([two, one])).toEqual([]);
+    }
+  });
+  it("treats gapped parts, repeated unnumbered rows and a numeric value as unreadable (D-13)", () => {
+    const [first, second] = half(agreed), name = "_engram_metamodels";
+    const tabs: readonly SheetTab[] = [
+      { name, rows: [MM_PART_HEAD, ["_workbook", "index/1", first, 1], ["_workbook", "index/1", second, 3]] },
+      { name, rows: [MM_HEAD, ["_workbook", "index/1", first], ["_workbook", "index/1", second]] },
+      { name, rows: [MM_HEAD, ["_workbook", "index/1", 123]] as unknown as string[][] },
+    ];
+    for (const metamodels of tabs) {
+      const res = validateWorkbookTabs([metamodels, tab("Diagram A")], R);
+      expect(res.ok).toBe(true);
+      expect(codes(res.diagnostics)).toEqual(["sheet-index-stale"]);
+    }
   });
   it("reports a stale index as a non-blocking advisory naming the metamodels tab", () => {
     const renamed = indexOf([{ documentId: "document:demo", viewId: "main", tabName: "Old name", metamodel: "mini", ref: "1.0.0" }]);
@@ -137,6 +204,8 @@ describe("S7b §1.6/D-13 validateWorkbookTabs — advisory sheet-index-stale", (
     expect(res.ok).toBe(true);
     expect(res.diagnostics).toEqual([expect.objectContaining({ severity: "info", code: "sheet-index-stale",
       tab: "_engram_metamodels", subjectRef: "_workbook|index/1" })]);
+    expect(res.tabs[0]!.diagnostics).toEqual([expect.objectContaining({ code: "sheet-index-stale", tab: "_engram_metamodels" })]);
+    expect(res.tabs[1]!.diagnostics).toEqual([]);
   });
   it("treats an unreadable or foreign index value as stale without blocking the workbook", () => {
     for (const value of [stringifyYamlCell({ format: "engram.sheet-index/2", diagrams: [] }), ""]) {
