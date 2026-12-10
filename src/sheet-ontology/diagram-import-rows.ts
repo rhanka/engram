@@ -5,13 +5,14 @@
 import { MAX_PARTS_PER_KEY, MAX_ROWS_PER_TAB } from "./types.js";
 import type { SheetDiagnostic, SheetDiagnosticCode } from "./types.js";
 import { joinCellParts, parseYamlCell } from "./yaml-cell.js";
+import { forbiddenNumericSpelling } from "./value-codec.js";
 import { partIndex } from "./diagram-import-cells.js";
 
 export { CELL_CHARS, CELL_LFS, coreHeader, extraColumns, hostCell, normalizeCell, partIndex, stringifyHostMatrix } from "./diagram-import-cells.js";
 
 export type Mk = (code: SheetDiagnosticCode, subjectRef: string, message: string, path?: string, row?: number) => SheetDiagnostic;
 export interface RawRow { readonly cells: readonly string[]; readonly row: number }
-export interface DecodedRow { readonly cells: readonly string[]; readonly row: number; readonly type: string; readonly key: string; readonly value: Record<string, unknown> }
+export interface DecodedRow { readonly cells: readonly string[]; readonly row: number; readonly type: string; readonly key: string; readonly value: Record<string, unknown>; readonly continuations?: readonly { readonly row: number; readonly cells: readonly string[] }[] }
 export interface SheetGroup { readonly head: readonly string[]; readonly rows: readonly DecodedRow[]; readonly markerRow: number }
 export type StageResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly diagnostics: readonly SheetDiagnostic[] };
 
@@ -22,9 +23,8 @@ export const META_BUCKETS = new Set(["typedef", "port", "resource", "extension"]
 /** §1.1: header normalization — trim, lowercase, NFD diacritic strip, `[\s-]+` -> `_`. */
 const normHeader = (s: string): string => s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s-]+/g, "_");
 const ok = <T>(value: T): StageResult<T> => ({ ok: true, value });
-/** §1.1: the `(type, key)` text of one row, trimmed, and its `part` cell. */
-const cellsOf = (d: RawRow, head: readonly string[]): string[] => head.map((_, k) => d.cells[k] ?? "");
-const keyOf = (cells: readonly string[]): [string, string] => [cells[0]!.trim(), cells[1]!.trim()];
+/** §1.1/§1.4: the `(type, key)` text of one row, trimmed, located by normalized header — never by fixed position (M-7). */
+const keyOf = (cells: readonly string[], head: readonly string[]): [string, string] => [(cells[head.indexOf("type")] ?? "").trim(), (cells[head.indexOf("key")] ?? "").trim()];
 
 
 /**
@@ -51,7 +51,7 @@ const carriesId = (bucket: string): boolean => !["marker", "extension", "constra
  * duplicate unsplit rows refuse `sheet-duplicate-key`, a duplicate marker `sheet-marker-misplaced`.
  */
 export function groupRows(data: readonly RawRow[], head: readonly string[], mk: Mk, maxPartsCap?: number): StageResult<SheetGroup> {
-  const pi = partIndex(head), groups = new Map<string, RawRow[]>(), diagnostics: SheetDiagnostic[] = [], maxParts = Math.min(maxPartsCap ?? MAX_PARTS_PER_KEY, MAX_PARTS_PER_KEY);
+  const pi = partIndex(head), vi = head.indexOf("value"), groups = new Map<string, RawRow[]>(), diagnostics: SheetDiagnostic[] = [], maxParts = Number.isFinite(maxPartsCap) ? Math.min(maxPartsCap!, MAX_PARTS_PER_KEY) : MAX_PARTS_PER_KEY;
   let markerRow = 0;
   for (const d of data) {
     const cells = head.map((_, k) => d.cells[k] ?? "");
@@ -62,7 +62,7 @@ export function groupRows(data: readonly RawRow[], head: readonly string[], mk: 
   }
   const rows: DecodedRow[] = [];
   for (const group of groups.values()) {
-    const cells = group.map((d) => head.map((_, k) => d.cells[k] ?? "")), [type, key] = keyOf(cells[0]!), at = group[0]!.row;
+    const cells = group.map((d) => head.map((_, k) => d.cells[k] ?? "")), [type, key] = keyOf(cells[0]!, head), at = group[0]!.row;
     // §1.1: a second row for the same `(type, key)` is a duplicate, whatever width the host supplied.
     const duplicated = group.length > 1;
     const refuse = (code: SheetDiagnosticCode, message: string, subject = key): void => { diagnostics.push(mk(code, subject, message, "", at)); };
@@ -80,7 +80,7 @@ export function groupRows(data: readonly RawRow[], head: readonly string[], mk: 
     // §1.1: a split record numbers its parts `1..k`, once each; the merged export adds the `part`
     // column as soon as ANY key splits, so an unsplit row carries a blank part everywhere.
     const parts = cells.map((row) => (pi < 0 ? "" : (row[pi] ?? "").trim())), numbered = parts.filter((p) => p !== ""), unsplit = numbered.length === 0;
-    if (unsplit && duplicated) { diagnostics.push(mk("sheet-duplicate-key", target.mapKey, `duplicate ${type} | ${key} outside a part sequence (#6)`, "", group[1]!.row)); continue; }
+    if (unsplit && duplicated) { diagnostics.push(target.bucket === "extension" ? mk("sheet-invalid-key", "extension", "duplicate extension index refuses sheet-invalid-key (§1.3, M-11)", "", group[1]!.row) : mk("sheet-duplicate-key", target.mapKey, `duplicate ${type} | ${key} outside a part sequence (#6)`, "", group[1]!.row)); continue; }
     if (!unsplit && numbered.length !== parts.length) { refuse("sheet-part-sequence-invalid", "mixed blank and numbered parts (#7)"); continue; }
     if (numbered.length > maxParts) { refuse("sheet-cell-limit-exceeded", `parts exceed maxParts ${maxParts} (#8)`); continue; }
     const sortedNums = numbered.every((p) => PART.test(p)) ? numbered.map(Number).sort((a, b) => a - b) : [];
@@ -89,21 +89,26 @@ export function groupRows(data: readonly RawRow[], head: readonly string[], mk: 
       continue;
     }
     const ordered = cells.map((row, i) => ({ n: Number(parts[i]) || 0, c: row, r: group[i]!.row })).sort((a, b) => a.n - b.n);
-    const parsed = parseYamlCell(ordered.length === 1 ? (ordered[0]!.c[2] ?? "") : joinCellParts(ordered.map((x) => x.c[2] ?? "")));
+    const text = ordered.length === 1 ? (ordered[0]!.c[vi] ?? "") : joinCellParts(ordered.map((x) => x.c[vi] ?? ""));
+    const parsed = parseYamlCell(text);
     if (!parsed.ok) { diagnostics.push(mk(parsed.code, key, parsed.message, "", at)); continue; }
+    // B-7: prohibited numeric spellings (`0x..`/`0o..`/`.inf`/`.nan`) lose their bytes in the JS number, so refuse them here (#22).
+    const spelling = forbiddenNumericSpelling(text);
+    if (spelling !== null) { diagnostics.push(mk("sheet-attribute-codec-error", key, `forbidden numeric spelling ${spelling} in ${type} | ${key} (§3.2, B-7)`, "", at)); continue; }
     // §1.3: identity is `id := mapKey`; a *different* inner id refuses, a matching one is dropped.
     const id = parsed.value["id"];
     if (id !== undefined && carriesId(target.bucket) && id !== target.mapKey) { refuse("sheet-invalid-key", "inner id differs from the map key (§1.3)", String(id)); continue; }
-    rows.push({ cells: ordered[0]!.c, row: at, type, key, value: parsed.value });
+    // B-15: continuation rows keep their cells so stage 4 can refuse (never silently discard) non-empty claims on them.
+    rows.push({ cells: ordered[0]!.c, row: at, type, key, value: parsed.value, ...(ordered.length > 1 ? { continuations: ordered.slice(1).map((o) => ({ row: o.r, cells: o.c })) } : {}) });
   }
   return diagnostics.length > 0 ? { ok: false, diagnostics } : ok({ head, rows, markerRow });
 }
 
 /** §4 Stage 1: the first non-blank data row is `meta | engram.diagram` carrying `format` (#2). */
-export function checkMarker(raw: readonly RawRow[], markerRow: number, mk: Mk): readonly SheetDiagnostic[] {
+export function checkMarker(raw: readonly RawRow[], markerRow: number, mk: Mk, head: readonly string[]): readonly SheetDiagnostic[] {
   const first = raw.find((r) => r.row === markerRow);
   if (first === undefined) return [mk("sheet-marker-missing", "", "the tab holds no non-blank data row (#2)", "", Math.max(markerRow, 2))];
-  const [type, key] = keyOf(cellsOf(first, ["", ""]));
+  const [type, key] = keyOf(first.cells, head);
   return type === "meta" && key === MARKER ? [] : [mk("sheet-marker-missing", key, "the first non-blank data row must be meta | engram.diagram (#2)", "", markerRow)];
 }
 

@@ -13,6 +13,7 @@ import { isRecord } from "./metamodel-rows.js";
 import { attributeSchemasOf } from "./value-codec.js";
 import type { DecodedRow, Mk, StageResult } from "./diagram-import-rows.js";
 import { mergePromoted, reconcileColumns, validColumns } from "./diagram-import-columns.js";
+import { attrOf, booleanAttrOf, eligibilityIn, materializeType } from "./diagram-import-schema.js";
 import type { DiagramTabMeta, MetamodelNativeStatus, MetamodelPolicy, MetamodelResolver, PortableDiagramBundle, ProfileMap, ProfileValidatorPort, ResolvedMetamodel, SheetColumn, SheetCryptoPort, SheetDiagnostic, SheetTab, ValuePolicyContext, ValuePolicyHook } from "./types.js";
 
 export { stringifyHostRows } from "./diagram-import-columns.js";
@@ -33,18 +34,6 @@ export type ImportDiagramResult =
 const TYPED = new Set(["entity", "relation", "port"]);
 /** §1.1: the scalar kinds a `promoted` column may carry (`quantity` is never one) plus the bare `/type`. */
 const PROMOTED_KINDS = new Set(["text", "enum", "reference", "date", "boolean"]);
-const UNESCAPE = (t: string): string => t.replace(/~1/g, "/").replace(/~0/g, "~");
-
-/** §3.3.1: the declared type id of a row and the attribute name a column pointer names. */
-function typeOf(row: DecodedRow): string { const v = row.value["type"]; return typeof v === "string" ? v : ""; }
-function attrOf(c: SheetColumn): string | null { const m = /^\/attributes\/([^/]+)$/.exec(c.yamlPath); return m === null ? null : UNESCAPE(m[1]!); }
-
-/** §3.3.1: the declared type of a row, whether it is a profile `*Type` or a `typedef` definition. */
-function findByType(meta: ResolvedMetamodel, rowType: string, id: string, defs: Readonly<Record<string, unknown>>): Record<string, unknown> | null {
-  const proj = meta.projection, pool = (rowType === "entity" ? proj?.entityTypes : rowType === "relation" ? proj?.relationTypes : proj?.portTypes) ?? [];
-  const hit = (pool as readonly unknown[]).find((x) => isRecord(x) && x["id"] === id) ?? (rowType === "entity" ? defs[id] : undefined);
-  return isRecord(hit) ? hit : null;
-}
 
 /** §3.3.1 stage 4: every promoted column targets `/type` or one declared scalar attribute, even with 0 rows. */
 function columnTarget(c: SheetColumn, metas: readonly ResolvedMetamodel[], defs: Readonly<Record<string, unknown>>): boolean {
@@ -61,31 +50,20 @@ function columnTarget(c: SheetColumn, metas: readonly ResolvedMetamodel[], defs:
   return kinds.length > 0 && kinds.every((k) => PROMOTED_KINDS.has(k));
 }
 
-/** §3.3.2 stage 4: a row is eligible only when its own record type declares that scalar attribute. */
-function eligibilityIn(metas: readonly ResolvedMetamodel[], defs: Readonly<Record<string, unknown>>): (row: DecodedRow, c: SheetColumn) => boolean {
-  return (row, c) => {
-    const bucket = bucketOfRow(row.type, row.key)?.bucket ?? "";
-    if (!TYPED.has(bucket) || !(c.appliesTo as readonly string[]).includes(row.type)) return false;
-    if (c.yamlPath === "/type") return true;
-    const attr = attrOf(c);
-    if (attr === null) return false;
-    return metas.some((m) => { const item = findByType(m, bucket, typeOf(row), defs); return item !== null && attributeSchemasOf(item).some((s) => s.name === attr && PROMOTED_KINDS.has(s.kind)); });
-  };
-}
-
-/** §1.1: the schema `kind` a promoted column writes into, so a `boolean` cell materializes as a boolean. */
-function booleanAttrOf(metas: readonly ResolvedMetamodel[], defs: Readonly<Record<string, unknown>>, row: DecodedRow, c: SheetColumn): boolean {
-  const attr = attrOf(c), bucket = bucketOfRow(row.type, row.key)?.bucket ?? "";
-  if (attr === null || !TYPED.has(bucket)) return false;
-  return metas.some((m) => { const item = findByType(m, bucket, typeOf(row), defs); return item !== null && attributeSchemasOf(item).some((s) => s.name === attr && s.kind === "boolean"); });
-}
-
 /** §1.1 stage 1: header row, row limits and per-cell normalization, refusing before any grouping. */
 function stage1(rawRows: readonly (readonly unknown[])[], options: ImportDiagramOptions | undefined, mk: Mk): StageResult<{ readonly head: string[]; readonly data: readonly { readonly cells: readonly string[]; readonly row: number }[] }> {
-  const mode = options?.mode ?? "portable", head = (rawRows[0] ?? []).map((c) => (typeof c === "string" ? normHeader(c) : ""));
+  const mode = options?.mode ?? "portable", head: string[] = [], headDiags: SheetDiagnostic[] = [];
+  // M-7/M-1: header cells get the same §1.4 validation as data cells, before any index is resolved by position.
+  for (const cell of rawRows[0] ?? []) {
+    if (cell === null || cell === undefined) { head.push(""); continue; }
+    if (typeof cell !== "string") { headDiags.push(mk("sheet-header-invalid", String(cell), "row 1 header cells must be strings (§1.4)", "", 1)); head.push(""); continue; }
+    const norm = normalizeCell(cell, mode, mk, 1);
+    if (norm.ok) head.push(normHeader(norm.value)); else { headDiags.push(...norm.diagnostics); head.push(""); }
+  }
+  if (headDiags.length > 0) return { ok: false, diagnostics: headDiags };
   while (head.length > 3 && head[head.length - 1] === "") head.pop();
   const named = head.filter((h) => h !== ""), duplicate = named.length !== new Set(named).size;
-  if (!coreHeader(head) || duplicate) return { ok: false, diagnostics: [mk("sheet-header-invalid", head.join(","), "row 1 must hold type, key, value [, part] once each, normalized", "", 1)] };
+  if (!coreHeader(head) || duplicate || head.includes("")) return { ok: false, diagnostics: [mk("sheet-header-invalid", head.join(","), "row 1 must hold type, key, value [, part] once each, normalized", "", 1)] };
   const limits = checkLimits(rawRows.length - 1, options, mk), data: { readonly cells: readonly string[]; readonly row: number }[] = [];
   if (limits.length > 0) return { ok: false, diagnostics: limits };
   for (const [i, row] of rawRows.slice(1).entries()) {
@@ -104,7 +82,7 @@ export function importSheetRowsToDiagram(rawRows: readonly (readonly unknown[])[
   // Stage 1: header, limits, host cells; stage 2: `part` grouping, then the strict YAML 1.2 parse.
   const first = stage1(rawRows, options, mk);
   if (!first.ok) return stop(first.diagnostics);
-  const { head, data } = first.value, marker = checkMarker(data, data.find((d) => d.cells.some((c) => c.trim() !== ""))?.row ?? 0, mk);
+  const { head, data } = first.value, marker = checkMarker(data, data.find((d) => d.cells.some((c) => c.trim() !== ""))?.row ?? 0, mk, head);
   if (marker.length > 0) return stop(marker);
   const grouped = groupRows(data, head, mk, options?.maxParts);
   if (!grouped.ok) return stop(grouped.diagnostics);
@@ -112,8 +90,10 @@ export function importSheetRowsToDiagram(rawRows: readonly (readonly unknown[])[
   if (keys.length > 0) return stop(keys);
   const rows = grouped.value.rows, row = rows.find((r) => r.type === "meta" && r.key === "engram.diagram")!, read = readMarker(row, mk);
   if (!read.ok) return stop(read.diagnostics);
+  // B-14 (conductor ruling 09/12): linked semantic tabs are NOT resolved in S7a (lot S7c) — refuse, never an empty ok:true (§1.7).
+  if (read.value.semanticSourceTab !== undefined) return stop([mk("sheet-dangling-reference", read.value.semanticSourceTab, "linked semanticSourceTab tabs are not resolved by S7a import (§1.7; resolution is lot S7c)", "/semanticSourceTab", row.row)]);
   const found = resolvePrimary(read.value, resolver, mk, row.row);
-  if (!found.ok) return stop(found.diagnostics);
+  if (!found.ok) return stop(found.diagnostics, found.verdict);
   const primary = found.value, subject = `${primary.metamodel}|${primary.ref}`, policy = options?.metamodelPolicy ?? "refuse-modified";
   // §1.2 stage 5: the secondary profiles the tab resolves to, `extraMetamodels` pins first.
   const secondaries = resolveSecondaries(read.value, primary, resolver, policy, row.row, mk);
@@ -126,10 +106,14 @@ export function importSheetRowsToDiagram(rawRows: readonly (readonly unknown[])[
     const code = status === "invalid" ? "sheet-metamodel-invalid" : "sheet-metamodel-digest-mismatch";
     return stop([mk(code, subject, `metamodelPolicy ${policy} refuses the ${status} row ${subject} (#21)`, "/metamodel", row.row)], verdict);
   }
-  const columns = primary.sheetColumns, eligible = eligibilityIn(metas, defs), booleanAttr = (r: DecodedRow, c: SheetColumn): boolean => booleanAttrOf(metas, defs, r, c);
-  const conflicts = [...validColumns(columns, (c) => columnTarget(c, metas, defs), mk), ...reconcileColumns(rows, rows, columns, head, eligible, mk)];
+  const columns = primary.sheetColumns, eligible = eligibilityIn(profiles, primary, defs), booleanAttr = booleanAttrOf(profiles, primary, defs);
+  // B-11: materialize promoted `/type` first, reconcile+merge promoted attributes, then check derived claims on the reconstruction.
+  const typed = rows.map((r) => materializeType(r, columns, head));
+  const conflicts = [...validColumns(columns, (c) => columnTarget(c, metas, defs), mk), ...reconcileColumns(typed, typed, columns, head, eligible, mk, "promoted")];
   if (conflicts.length > 0) return stop(conflicts, verdict);
-  const merged = rows.map((r) => mergePromoted(r, columns, head, eligible, booleanAttr));
+  const merged = typed.map((r) => mergePromoted(r, columns, head, eligible, booleanAttr));
+  const derivedConflicts = reconcileColumns(merged, merged, columns, head, eligible, mk, "derived");
+  if (derivedConflicts.length > 0) return stop(derivedConflicts, verdict);
   const built = buildDocument(merged, primary, resolver, profiles, read.value, mk), rebuilt = buildView(merged, mk);
   if (!built.ok) return stop(built.diagnostics, verdict);
   if (!rebuilt.ok) return stop(rebuilt.diagnostics, verdict);

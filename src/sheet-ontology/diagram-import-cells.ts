@@ -55,7 +55,7 @@ export function stringifyHostMatrix(rawRows: readonly (readonly unknown[])[], co
 }
 /** §1.4: the index of the `part` column, or `-1` when the tab carries none. */
 export const partIndex = (head: readonly string[]): number => head.indexOf("part");
-/** §1.1: the frozen core columns are the first three, in the order `type | key | value`. */
-export const coreHeader = (head: readonly string[]): boolean => [0, 1, 2].every((k) => head[k] === BASE[k]);
-/** §1.4: every declared column beyond `type | key | value | part` is an extra column. */
-export const extraColumns = (head: readonly string[]): readonly string[] => head.slice(3).filter((c) => c !== "part");
+/** §1.1/§1.4 (M-7): the core columns are present by normalized header, wherever the host placed them. */
+export const coreHeader = (head: readonly string[]): boolean => BASE.slice(0, 3).every((n) => head.includes(n));
+/** §1.4: every header outside `type | key | value | part` is an extra column, by name. */
+export const extraColumns = (head: readonly string[]): readonly string[] => head.filter((c) => c !== "" && !BASE.includes(c));

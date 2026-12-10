@@ -7,6 +7,7 @@ import type { DiagramProfileProjection } from "../ontology-guardian/digests.js";
 import { isRecord } from "./metamodel-rows.js";
 import { attributeSchemasOf, decodeAttributes, decodeEndpoints, roleSchemasOf } from "./value-codec.js";
 import { toPointer } from "./diagram-export-guards.js";
+import { diffMetamodelAgainstNative, type MetamodelGapReport } from "./metamodel-diff.js";
 import type { DecodedRow, Mk, StageResult } from "./diagram-import-rows.js";
 import type { DiagramTabMeta, MetamodelNativeStatus, MetamodelPolicy, MetamodelResolver, NativeProfilePin, ProfileMap, ResolvedMetamodel, SheetDiagnostic } from "./types.js";
 
@@ -42,11 +43,11 @@ export function readMarker(row: DecodedRow, mk: Mk): StageResult<DiagramTabMeta>
   need(typeof raw["documentId"] !== "string" || !DOC_ID.test(docId) || docId.length > 200, "/documentId");
   need(!isRecord(sv) || !nonNegInt(sv["major"]) || !nonNegInt(sv["minor"]), "/schemaVersion");
   need(!Number.isInteger(raw["revision"]) || (raw["revision"] as number) < 0, "/revision");
-  need(!MM.test(mm), "/metamodel", pair);
+  need(typeof raw["metamodel"] !== "string" || !MM.test(mm), "/metamodel", pair);
   need(typeof raw["ref"] !== "string" || ref === "", "/ref", pair);
   need(raw["contentDigest"] !== undefined && (typeof raw["contentDigest"] !== "string" || !HEX.test(raw["contentDigest"])), "/contentDigest", pair);
-  need(kind !== undefined && !VIEW_KINDS.has(String(kind)), "/viewKind");
-  need(lang !== undefined && !LANGS.has(String(lang)), "/language");
+  need(kind !== undefined && (typeof kind !== "string" || !VIEW_KINDS.has(kind)), "/viewKind");
+  need(lang !== undefined && (typeof lang !== "string" || !LANGS.has(lang)), "/language");
   need(refs !== undefined && (!arrays("profileRefs") || !refs!.every((p) => PROF_REF.test(p))), "/profileRefs");
   need(raw["subjectRepos"] !== undefined && !arrays("subjectRepos"), "/subjectRepos");
   for (const k of ["title", "shortTitle", "description", "semanticSourceTab"]) need(!strings(k), `/${k}`);
@@ -57,14 +58,18 @@ export function readMarker(row: DecodedRow, mk: Mk): StageResult<DiagramTabMeta>
   return found.length > 0 ? { ok: false, diagnostics: found.map(([path, subject]) => field(path, subject)) } : { ok: true, value: raw as unknown as DiagramTabMeta };
 }
 
+/** M-9: a primary refusal keeps the verdict the resolved row actually carries (status recomputed, gap report when modified). */
+export type PrimaryResult = StageResult<ResolvedMetamodel> & { readonly verdict?: { readonly metamodelStatus: MetamodelNativeStatus; readonly gapReport?: MetamodelGapReport } };
+
 /** §4 Stage 5 steps 2–4: primary resolution, `profileRefs` consistency and the `#19..#21` refusals. */
-export function resolvePrimary(meta: DiagramTabMeta, resolver: MetamodelResolver, mk: Mk, at = 2): StageResult<ResolvedMetamodel> {
+export function resolvePrimary(meta: DiagramTabMeta, resolver: MetamodelResolver, mk: Mk, at = 2): PrimaryResult {
   const subject = `${meta.metamodel}|${meta.ref}`, found = resolver.resolve(meta.metamodel, meta.ref);
   if (found === null) return { ok: false, diagnostics: [mk("sheet-metamodel-unresolved", subject, "the declared primary metamodel does not resolve in _engram_metamodels (#19)", "/metamodel", at)] };
-  if (found.projection === null || found.nativeStatus === "invalid") return { ok: false, diagnostics: [mk("sheet-metamodel-invalid", subject, "the primary metamodel row is invalid (#20)", "/metamodel", at)] };
+  const verdictOf = (r: ResolvedMetamodel) => { const s = nativeStatusOf(r, resolver.listPins()); return { metamodelStatus: s, ...(s === "modified" ? { gapReport: diffMetamodelAgainstNative(r, resolver.listPins()) } : {}) }; };
+  if (found.projection === null || found.nativeStatus === "invalid") return { ok: false, verdict: { metamodelStatus: "invalid" }, diagnostics: [mk("sheet-metamodel-invalid", subject, "the primary metamodel row is invalid (#20)", "/metamodel", at)] };
   const head = (meta.profileRefs ?? [])[0] ?? found.profileId;
-  if (head !== found.profileId) return { ok: false, diagnostics: [mk("sheet-meta-field-invalid", String(head), "profileRefs[0] must name the resolved primary profile (#18)", "/profileRefs", at)] };
-  if (meta.contentDigest !== undefined && meta.contentDigest !== found.contentDigest) return { ok: false, diagnostics: [mk("sheet-metamodel-digest-mismatch", subject, "declared contentDigest differs from the resolved digest (#21)", "/contentDigest", at)] };
+  if (head !== found.profileId) return { ok: false, verdict: verdictOf(found), diagnostics: [mk("sheet-meta-field-invalid", String(head), "profileRefs[0] must name the resolved primary profile (#18)", "/profileRefs", at)] };
+  if (meta.contentDigest !== undefined && meta.contentDigest !== found.contentDigest) return { ok: false, verdict: verdictOf(found), diagnostics: [mk("sheet-metamodel-digest-mismatch", subject, "declared contentDigest differs from the resolved digest (#21)", "/contentDigest", at)] };
   return { ok: true, value: found };
 }
 
@@ -73,14 +78,18 @@ export function resolvePrimary(meta: DiagramTabMeta, resolver: MetamodelResolver
  * `resolveByProfileId` iff unique. `0` or `>1` candidates refuse `sheet-metamodel-unresolved`.
  */
 export function resolveSecondaries(meta: DiagramTabMeta, primary: ResolvedMetamodel, resolver: MetamodelResolver, policy: MetamodelPolicy, at: number, mk: Mk): StageResult<ProfileMap> {
-  const profiles = new Map<string, ResolvedMetamodel>(), refuse = (code: "sheet-metamodel-unresolved" | "sheet-metamodel-invalid" | "sheet-metamodel-digest-mismatch", subject: string, message: string, path: string): StageResult<ProfileMap> => ({ ok: false, diagnostics: [mk(code, subject, message, path, at)] });
+  const profiles = new Map<string, ResolvedMetamodel>(), refuse = (code: "sheet-metamodel-unresolved" | "sheet-metamodel-invalid" | "sheet-metamodel-digest-mismatch" | "sheet-meta-field-invalid", subject: string, message: string, path: string): StageResult<ProfileMap> => ({ ok: false, diagnostics: [mk(code, subject, message, path, at)] });
   profiles.set(primary.profileId, primary);
   for (const pin of meta.extraMetamodels ?? []) {
     const subject = `${pin.metamodel}|${pin.ref}`, res = resolver.resolve(pin.metamodel, pin.ref);
     if (res === null) return refuse("sheet-metamodel-unresolved", subject, `extraMetamodels pin ${subject} does not resolve (#19)`, "/extraMetamodels");
     if (res.projection === null || res.nativeStatus === "invalid") return refuse("sheet-metamodel-invalid", subject, `pinned metamodel ${subject} resolves invalid (#20)`, "/extraMetamodels");
     if ((pin.contentDigest !== undefined && pin.contentDigest !== res.contentDigest) || policyRefuses(nativeStatusOf(res, resolver.listPins()), policy)) return refuse("sheet-metamodel-digest-mismatch", subject, `pinned metamodel ${subject} is refused (#21)`, "/extraMetamodels");
-    profiles.set(res.profileId, res);
+    // B-13: one binding per profile id (conductor ruling 09/12) — a pin agreeing with `profileRefs` and the bound row dedupes, any other rebind refuses.
+    if (meta.profileRefs !== undefined && !meta.profileRefs.includes(res.profileId)) return refuse("sheet-meta-field-invalid", res.profileId, `extraMetamodels pin ${subject} resolves to ${res.profileId}, which the declared profileRefs do not name (#18)`, "/extraMetamodels");
+    const bound = profiles.get(res.profileId);
+    if (bound !== undefined && (bound.metamodel !== res.metamodel || bound.ref !== res.ref || bound.contentDigest !== res.contentDigest)) return refuse("sheet-meta-field-invalid", res.profileId, `conflicting metamodel pins for profile ${res.profileId}: ${bound.metamodel}|${bound.ref} is already bound, pin ${subject} refuses (#18)`, "/extraMetamodels");
+    if (bound === undefined) profiles.set(res.profileId, res);
   }
   for (const profId of (meta.profileRefs ?? [primary.profileId]).slice(1)) {
     if (profiles.has(profId)) continue;
@@ -117,9 +126,11 @@ export function policyRefuses(status: MetamodelNativeStatus, policy: MetamodelPo
 
 /** §3.2 stage 6: one typed record through the S5 codecs, the RFC 6901 cell path threaded (S5 FIX3). */
 export function decodeTyped(row: DecodedRow, bucket: string, primary: ResolvedMetamodel, resolver: MetamodelResolver, profiles: ProfileMap, defs: Readonly<Record<string, unknown>>, source: Record<string, unknown>, mk: Mk): StageResult<DecodedRow> {
-  const subject = `${row.type}|${row.key}`, root = ptr(`${bucket}s`, bucket === "port" ? row.key.slice(5) : row.key), attrs = row.value["attributes"] ?? {};
+  // M-5: explicit bucket-to-map names — `/entities/...`, never the naive `${bucket}s` plural.
+  const mapName = bucket === "entity" ? "entities" : bucket === "relation" ? "relations" : "ports";
+  const subject = `${row.type}|${row.key}`, root = ptr(mapName, bucket === "port" ? row.key.slice(5) : row.key), attrs = row.value["attributes"] ?? {};
   const codec = (message: string, path: string): SheetDiagnostic => mk("sheet-attribute-codec-error", subject, message, path, row.row);
-  if (!isRecord(attrs)) return { ok: false, diagnostics: [codec("attributes must be a mapping (§1.3)", ptr(`${bucket}s`, bucket === "port" ? row.key.slice(5) : row.key, "attributes"))] };
+  if (!isRecord(attrs)) return { ok: false, diagnostics: [codec("attributes must be a mapping (§1.3)", ptr(mapName, bucket === "port" ? row.key.slice(5) : row.key, "attributes"))] };
   // §1.2: a record's `profile` must be one the tab resolved; there is no silent fallback to the primary.
   const profile = typeof row.value["profile"] === "string" ? (row.value["profile"] as string) : primary.profileId;
   if (!profiles.has(profile)) return { ok: false, diagnostics: [codec(`profile ${profile} is not resolved by this tab (§1.2)`, `${root}/profile`)] };

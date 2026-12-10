@@ -19,16 +19,19 @@ const VIEW_ORDER = ["semanticDocumentId", "revision", "viewSchemaVersion", "filt
 /** §3.1: the maps the governed shape guard always requires, in header order (`summaryLabels` optional). */
 export const REQUIRED_MAPS: readonly string[] = ["groups", "entityOccurrences", "portOccurrences", "relationOccurrences"];
 
-/** §1.3: every `typedef:*` row's mapping keyed by its id, as `document.typeDefinitions`. */
+/** M-12: own-property-safe map store — a `__proto__` remainder must not hit the prototype setter. */
+const setOwn = (o: Record<string, unknown>, k: string, v: unknown): void => { Object.defineProperty(o, k, { value: v, enumerable: true, configurable: true, writable: true }); };
+
+/** §1.3/B-10: every `typedef:*` meta row's mapping keyed by its id, as `document.typeDefinitions` (bucket-scoped, never key-prefix alone). */
 export function definitionsOf(rows: readonly DecodedRow[]): Record<string, unknown> {
   const defs: Record<string, unknown> = {};
-  for (const row of rows) if (row.key.startsWith("typedef:")) defs[row.key.slice(8)] = { ...row.value, id: row.key.slice(8) };
+  for (const row of rows) { const t = bucketOfRow(row.type, row.key); if (t?.bucket === "typedef") setOwn(defs, t.mapKey, { ...row.value, id: t.mapKey }); }
   return defs;
 }
 
 /** §1.3: the extension table in `0000..n-1` order; a gap, a duplicate or a non-pad4 index refuses `sheet-invalid-key`. */
 function extensionsOf(rows: readonly DecodedRow[]): StageResult<unknown[]> {
-  const listed = rows.filter((r) => r.key.startsWith("extension:")).map((r) => ({ index: r.key.slice(10), row: r }));
+  const listed = rows.flatMap((r) => { const t = bucketOfRow(r.type, r.key); return t?.bucket === "extension" ? [{ index: t.mapKey, row: r }] : []; });
   const bad = listed.find((x) => !/^[0-9]{4}$/.test(x.index)), sorted = [...listed].sort((a, b) => Number(a.index) - Number(b.index));
   const gap = sorted.findIndex((x, i) => Number(x.index) !== i);
   const offender = bad ?? (gap < 0 ? undefined : sorted[gap]);
@@ -40,7 +43,7 @@ function extensionsOf(rows: readonly DecodedRow[]): StageResult<unknown[]> {
 /** §4 stage 6: `document`, its `typeDefinitions` and the two layout payloads, from the non-view rows. */
 export function buildDocument(rows: readonly DecodedRow[], primary: ResolvedMetamodel, resolver: MetamodelResolver, profiles: ProfileMap, meta: DiagramTabMeta, mk: Mk): StageResult<{ readonly document: NativeSemanticDocument; readonly layout: Record<string, unknown> }> {
   const defs = definitionsOf(rows), parts: Record<string, Record<string, unknown>> = { entity: {}, relation: {}, port: {}, resource: {} }, layout: Record<string, unknown> = {};
-  const sources = new Map(rows.map((r) => [r.key, r.value]));
+  const sources = new Map(rows.map((r) => [`${r.type}\u0000${r.key}`, r.value]));
   const ext = extensionsOf(rows);
   if (!ext.ok) return ext;
   for (const row of rows) {
@@ -49,12 +52,12 @@ export function buildDocument(rows: readonly DecodedRow[], primary: ResolvedMeta
     const bucket = target.bucket;
     if (row.type === "view" || bucket === "marker" || bucket === "typedef" || bucket === "extension") continue;
     // §3.2: a relation is decoded from its whole mapping, since the shorthand roles live beside `type`.
-    const source = row.type === "relation" ? sources.get(row.key) ?? row.value : {};
+    const source = row.type === "relation" ? sources.get(`${row.type}\u0000${row.key}`) ?? row.value : {};
     const decoded = TYPED.has(bucket) ? decodeTyped(row, bucket, primary, resolver, profiles, defs, source, mk) : { ok: true as const, value: row };
     if (!decoded.ok) return decoded;
     // §1.3 key identity: canonical export strips the inner `id`, so import restores `id := <mapKey>` where the
     // codec does not already write it (`resource` carries an opaque payload); `typedef` is built above.
-    if (parts[bucket] !== undefined) parts[bucket]![target.mapKey] = bucket === "resource" ? { id: target.mapKey, ...decoded.value.value } : decoded.value.value;
+    if (parts[bucket] !== undefined) setOwn(parts[bucket]!, target.mapKey, bucket === "resource" ? { id: target.mapKey, ...decoded.value.value } : decoded.value.value);
     else if (row.type === "constraint") layout[row.key.slice(7)] = row.value;
   }
   const document = { documentId: meta.documentId, schemaVersion: meta.schemaVersion, revision: meta.revision, profileRefs: meta.profileRefs ?? [primary.profileId],
@@ -75,8 +78,11 @@ export function buildView(rows: readonly DecodedRow[], mk: Mk): StageResult<{ re
   }
   const viewId = header.key.slice(5);
   if (viewId === "") return { ok: false, diagnostics: [mk("sheet-invalid-key", header.key, "empty viewId after view: (§1.3)", "", header.row)] };
-  const innerViewId = header.value["viewId"] ?? header.value["id"];
-  if (innerViewId !== undefined && innerViewId !== viewId) return { ok: false, diagnostics: [mk("sheet-invalid-key", String(innerViewId), "inner viewId differs from view:<viewId> (§1.3)", "/viewId", header.row)] };
+  // M-10/B-1: `viewId` and `id` are checked independently — a matching one never masks a differing other.
+  for (const field of ["viewId", "id"]) {
+    const inner = header.value[field];
+    if (inner !== undefined && inner !== viewId) return { ok: false, diagnostics: [mk("sheet-invalid-key", String(inner), `inner ${field} differs from view:<viewId> (§1.3)`, `/${field}`, header.row)] };
+  }
   // §3.1 `viewHeader`: the export writes `viewSchemaVersion` into the header, but the governed view
   // shape has no such field, so import lifts it onto the bundle (as the export reads `bundle.viewSchemaVersion`).
   const declared = header.value["viewSchemaVersion"];
@@ -102,7 +108,7 @@ export function buildView(rows: readonly DecodedRow[], mk: Mk): StageResult<{ re
     void _inner;
     if (bucket === "occ" && occPres !== undefined) {
       if (diagram === undefined) return { ok: false, diagnostics: [shape(id, "occ presentation requires view presentation.diagram (§1.3)", "/presentation/diagram", row.row)] };
-      entities[id] = occPres;
+      setOwn(entities, id, occPres);
     }
     filled[slot]!.push([id, orderTree({ ...rest, id })]);
   }

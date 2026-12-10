@@ -9,18 +9,47 @@ import { escSeg } from "./diagram-import-values.js";
 import type { SheetColumn, SheetDiagnostic } from "./types.js";
 
 const UNESCAPE = (t: string): string => t.replace(/~1/g, "/").replace(/~0/g, "~");
-/** §1.4: a cell past the third header column never writes into `type | key | value`. */
-const kv = (row: DecodedRow, head: readonly string[], header: string): string => (head.indexOf(header) < 3 ? "" : (row.cells[head.indexOf(header)] ?? ""));
+const CORE = new Set(["type", "key", "value", "part"]);
+/** §1.4 (M-7): a declared column is read by its normalized header wherever it sits; core headers never read as claims. */
+const kv = (row: DecodedRow, head: readonly string[], header: string): string => (CORE.has(header) ? "" : (row.cells[head.indexOf(header)] ?? ""));
+const kvCells = (cells: readonly string[], head: readonly string[], header: string): string => (CORE.has(header) ? "" : (cells[head.indexOf(header)] ?? ""));
 
 /** §3.3.2: a row is eligible only when its own record type declares that scalar attribute. */
 export type Eligible = (row: DecodedRow, column: SheetColumn) => boolean;
+/** M-6: RFC 6901 syntax — `~` only as `~0`/`~1`; an invalid pointer resolves to nothing, never a coerced key. */
+function parsePointer(pointer: string): readonly string[] | null {
+  if (!pointer.startsWith("/")) return null;
+  const segs = pointer.split("/").slice(1);
+  return segs.some((s) => /~(?![01])/.test(s)) ? null : segs.map(UNESCAPE);
+}
+const validPointer = (pointer: string): boolean => parsePointer(pointer) !== null;
+const CANON_INDEX = /^(?:0|[1-9][0-9]*)$/;
 function scalarAt(value: unknown, pointer: string): unknown {
+  const segs = parsePointer(pointer);
+  if (segs === null) return undefined;
   let cur: unknown = value;
-  for (const seg of pointer.split("/").slice(1).map(UNESCAPE)) {
-    cur = isRecord(cur) ? cur[seg] : Array.isArray(cur) ? cur[Number(seg)] : null;
+  for (const seg of segs) {
+    if (isRecord(cur)) cur = cur[seg];
+    else if (Array.isArray(cur) && CANON_INDEX.test(seg) && Number(seg) < cur.length) cur = cur[Number(seg)];
+    else return undefined;
     if (cur === undefined || cur === null) return undefined;
   }
   return cur;
+}
+/**
+ * B-16: pointer presence distinct from absence — a present non-scalar (or a scalar blocking the
+ * descent) reports `present` with an unrenderable value, so stage 4 refuses instead of overwriting.
+ */
+function pointerState(value: unknown, pointer: string): { readonly present: boolean; readonly value: unknown } {
+  const segs = parsePointer(pointer);
+  if (segs === null) return { present: false, value: undefined };
+  let cur: unknown = value;
+  for (const seg of segs) {
+    if (isRecord(cur)) { if (!Object.hasOwn(cur, seg)) return { present: false, value: undefined }; cur = cur[seg]; }
+    else if (Array.isArray(cur) && CANON_INDEX.test(seg) && Number(seg) < cur.length) cur = cur[Number(seg)];
+    else return cur === undefined ? { present: false, value: undefined } : { present: true, value: undefined };
+  }
+  return { present: true, value: cur };
 }
 /**
  * §1.1: the canonical scalar rendering a cell must agree with — strings raw, finite numbers via
@@ -32,33 +61,47 @@ const renderAt = (value: unknown): string | null => (value === undefined || Arra
 /** §3.3.1: the pointer names `/type` or one declared scalar attribute of an applying row type. */
 export function validColumns(columns: readonly SheetColumn[], declared: (c: SheetColumn) => boolean, mk: Mk): readonly SheetDiagnostic[] {
   const reserved = new Set(["type", "key", "value", "part"]);
-  return columns.filter((c) => reserved.has(c.header) || !c.yamlPath.startsWith("/") || (c.mode === "promoted" && !declared(c)))
+  return columns.filter((c) => reserved.has(c.header) || !validPointer(c.yamlPath) || (c.mode === "promoted" && !declared(c)))
     .map((c) => mk("sheet-meta-field-invalid", c.header, `promoted column ${c.header} must target an eligible scalar kind (§1.1)`, c.yamlPath, 2));
 }
 
 /**
  * §1.1 stage 4: every header column is declared, and every non-empty cell agrees with its row
- * (`#17`). A `derived` cell is checked against the pre-pruning reading of the *same build*, so the
- * padded quantity spelling the merged export emits scores as agreement (RULING-s6-r3 §1).
+ * (`#17`). The caller runs it in two passes (B-11): `promoted` against the `/type`-materialized
+ * rows, then `derived` against the reconstructed post-promotion rows, so a derived claim whose
+ * source a promoted column removed still compares against the rebuilt mapping.
  */
-export function reconcileColumns(rows: readonly DecodedRow[], built: readonly DecodedRow[], columns: readonly SheetColumn[], head: readonly string[], eligible: Eligible, mk: Mk): readonly SheetDiagnostic[] {
-  const declared = new Set(columns.map((c) => c.header)), diagnostics: SheetDiagnostic[] = [], source = new Map(built.map((r) => [r.key, r.value]));
+export function reconcileColumns(rows: readonly DecodedRow[], built: readonly DecodedRow[], columns: readonly SheetColumn[], head: readonly string[], eligible: Eligible, mk: Mk, only?: "promoted" | "derived"): readonly SheetDiagnostic[] {
+  const declared = new Set(columns.map((c) => c.header)), diagnostics: SheetDiagnostic[] = [], source = new Map(built.map((r) => [`${r.type}\u0000${r.key}`, r.value]));
   const conflict = (subjectRef: string, message: string, path: string, row: number): void => { diagnostics.push(mk("sheet-column-value-conflict", subjectRef, message, path, row)); };
-  for (const [k, h] of head.entries()) if (k > 2 && h !== "part" && !declared.has(h)) conflict(h, `undeclared-column: ${h} is not a declared sheetColumns header (§1.1)`, `/columns/${escSeg(h)}`, 2);
-  for (const row of rows) for (const c of columns) {
-    const at = kv(row, head, c.header);
-    if (at === "") continue;
-    // §1.1: a cell on a row type the column does not apply to is a claim nothing can verify.
-    if (!(c.appliesTo as readonly string[]).includes(row.type)) { conflict(c.header, `undeclared-column: ${c.header} does not apply to ${row.type} (§1.1)`, `/columns/${escSeg(c.header)}`, row.row); continue; }
-    if (c.mode === "promoted" && !eligible(row, c)) { conflict(c.header, `undeclared-column: ${c.header} does not apply to ${row.type} (§1.1)`, `/columns/${escSeg(c.header)}`, row.row); continue; }
-    const inline = renderAt(scalarAt(source.get(row.key) ?? row.value, c.yamlPath));
-    if (c.mode === "promoted") {
-      // §1.1: a promoted cell that the sheet's own `value` already spells differently is a duplicate
-      // claim the merge would silently overwrite, so it is refused rather than merged.
-      if (inline !== null && inline !== at) conflict(row.key, `promoted-duplicate: ${c.yamlPath} already reads ${JSON.stringify(inline)} in the row value but the column reads ${JSON.stringify(at)} (§1.1)`, c.yamlPath, row.row);
-      continue;
+  if (only !== "derived") for (const h of head) if (h !== "" && !CORE.has(h) && !declared.has(h)) conflict(h, `undeclared-column: ${h} is not a declared sheetColumns header (§1.1)`, `/columns/${escSeg(h)}`, 2);
+  for (const row of rows) {
+    // B-15: continuation rows (`part >= "2"`) carry blank extra columns on canonical export
+    // (DESIGN-NOTE-s6-export §3.3.3) and the contract defines no reconciliation for claims on them,
+    // so a non-empty continuation claim refuses here instead of being silently discarded (cf. SPEC §2.2).
+    for (const cont of row.continuations ?? []) for (const c of columns) {
+      if (only !== undefined && c.mode !== only) continue;
+      const cell = kvCells(cont.cells, head, c.header);
+      if (cell !== "") conflict(row.key, `continuation-claim: ${c.header} (${c.mode}) reads ${JSON.stringify(cell)} on a continuation row; extra columns are blank beyond part 1 (§1.1, B-15)`, c.yamlPath, cont.row);
     }
-    if (inline === null || inline !== at) conflict(row.key, `derived-mismatch: ${c.yamlPath} renders ${JSON.stringify(inline)} but the column reads ${JSON.stringify(at)} (§1.1)`, c.yamlPath, row.row);
+    for (const c of columns) {
+      if (only !== undefined && c.mode !== only) continue;
+      const at = kv(row, head, c.header);
+      if (at === "") continue;
+      // §1.1: a cell on a row type the column does not apply to is a claim nothing can verify.
+      if (!(c.appliesTo as readonly string[]).includes(row.type)) { conflict(c.header, `undeclared-column: ${c.header} does not apply to ${row.type} (§1.1)`, `/columns/${escSeg(c.header)}`, row.row); continue; }
+      if (c.mode === "promoted" && !eligible(row, c)) { conflict(c.header, `undeclared-column: ${c.header} does not apply to ${row.type} (§1.1)`, `/columns/${escSeg(c.header)}`, row.row); continue; }
+      const sourceValue = source.get(`${row.type}\u0000${row.key}`) ?? row.value;
+      if (c.mode === "promoted") {
+        // §1.1/B-16: present-but-non-scalar inline claims refuse (never overwritten); scalar duplicates that disagree refuse too.
+        const st = pointerState(sourceValue, c.yamlPath), inline = st.present ? renderAt(st.value) : null;
+        if (st.present && inline === null) conflict(row.key, `promoted-duplicate: ${c.yamlPath} already reads a non-scalar value in the row value but the column reads ${JSON.stringify(at)} (§1.1)`, c.yamlPath, row.row);
+        else if (inline !== null && inline !== at) conflict(row.key, `promoted-duplicate: ${c.yamlPath} already reads ${JSON.stringify(inline)} in the row value but the column reads ${JSON.stringify(at)} (§1.1)`, c.yamlPath, row.row);
+        continue;
+      }
+      const inline = renderAt(scalarAt(sourceValue, c.yamlPath));
+      if (inline === null || inline !== at) conflict(row.key, `derived-mismatch: ${c.yamlPath} renders ${JSON.stringify(inline)} but the column reads ${JSON.stringify(at)} (§1.1)`, c.yamlPath, row.row);
+    }
   }
   return diagnostics;
 }
@@ -68,11 +111,15 @@ export function mergePromoted(row: DecodedRow, columns: readonly SheetColumn[], 
   let value = row.value;
   for (const c of columns) {
     const at = kv(row, head, c.header);
-    if (c.mode !== "promoted" || at === "" || !(c.appliesTo as readonly string[]).includes(row.type) || !eligible(row, c)) continue;
+    // B-11: eligibility and the boolean decision read the progressively reconstructed mapping.
+    const current: DecodedRow = { ...row, value };
+    if (c.mode !== "promoted" || at === "" || !(c.appliesTo as readonly string[]).includes(row.type) || !eligible(current, c)) continue;
     // §1.1: typed strictly against the target schema `kind`; only `boolean` needs materializing here,
     // every other kind reaches the codec as the raw cell and is refused there at its attribute path.
-    const cell: unknown = booleanAttr(row, c) && (at === "true" || at === "false") ? at === "true" : at;
-    const segs = c.yamlPath.split("/").slice(1).map(UNESCAPE), clone = JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
+    const cell: unknown = booleanAttr(current, c) && (at === "true" || at === "false") ? at === "true" : at;
+    const segs = parsePointer(c.yamlPath);
+    if (segs === null || segs.length === 0) continue;
+    const clone = JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
     let cur: Record<string, unknown> = clone;
     for (const seg of segs.slice(0, -1)) { if (!isRecord(cur[seg])) cur[seg] = {}; cur = cur[seg] as Record<string, unknown>; }
     cur[segs[segs.length - 1]!] = cell;
