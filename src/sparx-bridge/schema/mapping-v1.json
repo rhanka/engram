@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sentropic:engram:sparx-bridge:mapping:1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "profiles": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1 },
+    "entityRules": { "type": "array", "items": { "type": "object", "$ref": "#/$defs/entityRule" } },
+    "relationRules": { "type": "array", "items": { "type": "object", "$ref": "#/$defs/relationRule" } },
+    "attributeRules": { "type": "array", "items": { "type": "object", "$ref": "#/$defs/attributeRule" } },
+    "datatypeRules": { "type": "array", "items": { "type": "object", "$ref": "#/$defs/datatypeRule" } },
+    "diagramRules": { "type": "array", "items": { "type": "object", "$ref": "#/$defs/diagramRule" } },
+    "groupingRules": { "type": "array", "items": { "type": "object", "$ref": "#/$defs/groupingRule" } },
+    "reverseRules": { "type": "array", "items": { "type": "object", "$ref": "#/$defs/reverseRule" } },
+    "lossPolicies": { "type": "array", "items": { "type": "object", "$ref": "#/$defs/lossPolicy" } },
+    "conventionProfiles": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1 },
+    "activeConventionProfile": { "type": "string", "minLength": 1 }
+  },
+  "required": ["version", "profiles", "entityRules", "relationRules", "attributeRules", "datatypeRules",
+    "diagramRules", "groupingRules", "reverseRules", "lossPolicies", "conventionProfiles", "activeConventionProfile"],
+  "$defs": {
+    "entityRule": {
+      "properties": {
+        "profile": { "type": "string", "minLength": 1 },
+        "type": { "type": "string", "minLength": 1 },
+        "eaType": { "type": "string", "minLength": 1 },
+        "stereotypeEx": { "type": "string", "minLength": 1 },
+        "allowColumns": { "type": "boolean" }
+      },
+      "required": ["profile", "type", "eaType", "stereotypeEx", "allowColumns"]
+    },
+    "relationRule": {
+      "properties": {
+        "profile": { "type": "string", "minLength": 1 },
+        "type": { "type": "string", "minLength": 1 },
+        "eaType": { "type": "string", "minLength": 1 },
+        "stereotypeEx": { "type": "string" },
+        "layer": { "enum": ["conceptual", "logical", "trace"] },
+        "orientation": { "enum": ["forward", "reverse"] }
+      },
+      "required": ["profile", "type", "eaType", "layer", "orientation"]
+    },
+    "attributeRule": {
+      "properties": {
+        "profile": { "type": "string", "minLength": 1 },
+        "nativeProperty": { "type": "string", "minLength": 1 },
+        "eaProperty": { "type": "string", "minLength": 1 },
+        "operation": { "type": "string", "minLength": 1 }
+      },
+      "required": ["profile", "nativeProperty", "eaProperty", "operation"]
+    },
+    "datatypeRule": {
+      "properties": {
+        "profile": { "type": "string", "minLength": 1 },
+        "nativeType": { "type": "string", "minLength": 1 },
+        "eaType": { "type": "string", "minLength": 1 }
+      },
+      "required": ["profile", "nativeType", "eaType"]
+    },
+    "diagramRule": {
+      "properties": {
+        "profile": { "type": "string", "minLength": 1 },
+        "diagramType": { "type": "string", "minLength": 1 },
+        "coordinates": { "enum": ["native", "fallback"] }
+      },
+      "required": ["profile", "diagramType", "coordinates"]
+    },
+    "groupingRule": {
+      "properties": {
+        "profile": { "type": "string", "minLength": 1 },
+        "mechanism": { "enum": ["element-parent-id", "supported-alternative", "structural-connector", "visual-containment", "tag-or-notes-mirror"] },
+        "applicableTypes": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1 }
+      },
+      "required": ["profile", "mechanism", "applicableTypes"]
+    },
+    "reverseRule": {
+      "properties": {
+        "profile": { "type": "string", "minLength": 1 },
+        "eaType": { "type": "string", "minLength": 1 },
+        "stereotypeEx": { "type": "string" },
+        "layer": { "enum": ["conceptual", "logical", "trace"] },
+        "nativeType": { "type": "string", "minLength": 1 }
+      },
+      "required": ["profile", "eaType", "nativeType"]
+    },
+    "lossPolicy": {
+      "properties": {
+        "subject": { "type": "string", "minLength": 1 },
+        "policy": { "enum": ["lossless-required", "preserve-locally", "refuse", "report-only"] }
+      },
+      "required": ["subject", "policy"]
+    }
+  }
+}
