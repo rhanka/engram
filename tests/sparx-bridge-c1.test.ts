@@ -1,4 +1,5 @@
-// Sparx bridge C1: payload envelope version gate and undeclared-field refusal (spec §4.1).
+// Sparx bridge C1: envelope version gate, closed envelope and generated-artifact parity (spec §4.1).
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   SPARX_BRIDGE_DIGEST_PATTERN,
@@ -7,10 +8,14 @@ import {
   SPARX_BRIDGE_PAYLOAD_MAJOR,
   SPARX_BRIDGE_PAYLOAD_MINORS,
   SPARX_BRIDGE_PAYLOAD_SCHEMA_ID,
+  SPARX_BRIDGE_RECORD_RESOURCES,
   SPARX_BRIDGE_UUID_PATTERN,
+  generatePublishedPayloadSchema,
   readPayloadEnvelope,
 } from "../src/sparx-bridge/contract.js";
-import schema from "../src/sparx-bridge/schema/payload-v1.json";
+
+const ARTIFACT = new URL("../src/sparx-bridge/schema/payload-v1.json", import.meta.url);
+const published = (): Record<string, any> => JSON.parse(readFileSync(ARTIFACT, "utf8"));
 
 const digest = (seed: string): string => `sha256:${seed.repeat(64).slice(0, 64)}`;
 const envelope = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -18,7 +23,7 @@ const envelope = (overrides: Record<string, unknown> = {}): Record<string, unkno
   version: { major: 1, minor: 0 },
   kind: "desired",
   documentId: "customer-model",
-  namespace: "5e5919c6-36b7-4cc9-908c-02bf36f86201",
+  documentNamespace: "5e5919c6-36b7-4cc9-908c-02bf36f86201",
   sourceRevision: 4,
   profileRefs: ["contract@1"],
   mappingDigest: digest("a"),
@@ -81,16 +86,32 @@ describe("sparx bridge payload contract v1 (C1)", () => {
     expect(refusal(incomplete).map((entry) => entry.path)).toEqual(["/coverage"]);
   });
 
-  it("publishes the same gate and field set in the JSON Schema", () => {
-    expect(schema.$id).toBe(SPARX_BRIDGE_PAYLOAD_SCHEMA_ID);
+  it("published_schema_matches_runtime_validator", () => {
+    const text = readFileSync(ARTIFACT, "utf8");
+    expect(text).toBe(generatePublishedPayloadSchema());
+    expect(Math.max(...text.split("\n").map((line) => line.length))).toBeLessThanOrEqual(160);
+    const schema = published();
     expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
+    expect(schema.$id).toBe(SPARX_BRIDGE_PAYLOAD_SCHEMA_ID);
+    expect(schema.type).toBe("object");
     expect(schema.additionalProperties).toBe(false);
-    expect(schema.properties.version.properties.major.const).toBe(SPARX_BRIDGE_PAYLOAD_MAJOR);
-    expect(schema.properties.version.properties.minor.enum).toEqual([...SPARX_BRIDGE_PAYLOAD_MINORS]);
+    expect(Object.keys(schema.properties)).not.toContain("namespace");
+    expect(Object.keys(schema.properties)).toContain("documentNamespace");
     expect(Object.keys(schema.properties).sort()).toEqual([...SPARX_BRIDGE_ENVELOPE_FIELDS].sort());
     expect([...schema.required].sort()).toEqual([...SPARX_BRIDGE_ENVELOPE_FIELDS].sort());
-    expect(schema.properties.namespace.pattern).toBe(SPARX_BRIDGE_UUID_PATTERN);
-    expect(schema.$defs.digest.pattern).toBe(SPARX_BRIDGE_DIGEST_PATTERN);
-    expect(schema.$defs.projectBinding.required).toEqual(["repository", "managedRootGuid", "documentId", "localBindingId"]);
+    expect(schema.properties.documentNamespace.pattern).toBe(SPARX_BRIDGE_UUID_PATTERN);
+    expect(schema.properties.mappingDigest.pattern).toBe(SPARX_BRIDGE_DIGEST_PATTERN);
+    expect(schema.properties.version.properties.major.const).toBe(SPARX_BRIDGE_PAYLOAD_MAJOR);
+    const declaredMinor = schema.properties.version.properties.minor;
+    expect(declaredMinor.const !== undefined ? [declaredMinor.const] : declaredMinor.enum).toEqual([...SPARX_BRIDGE_PAYLOAD_MINORS]);
+  });
+
+  it("staged record resources reject every record until C4 and C5 register them", () => {
+    const schema = published();
+    for (const [field, resource] of Object.entries(SPARX_BRIDGE_RECORD_RESOURCES)) {
+      expect(schema.properties[field].items).toEqual({ $ref: `#/$defs/${resource}` });
+      expect(schema.$defs[resource]).toEqual({ not: {} });
+      expect(refusal(envelope({ [field]: [{ id: "customer" }] })).map((entry) => entry.path)).toEqual([`/${field}/0`]);
+    }
   });
 });
