@@ -31,7 +31,7 @@ export type SeatUnknownReason =
   | "transport-mismatch" | "missing-usage" | "api-equivalent-source-gap";
 
 export const INTERVAL_METHODS = [
-  "wilson_95_unweighted", "design_bootstrap_95", "clopper_pearson_95_one_sided", "none",
+  "wilson_95_unweighted", "design_bootstrap_95", "clopper_pearson_95_one_sided", "korn_graubard_95", "none",
 ] as const satisfies readonly BenchInterval["method"][];
 export const INTERVAL_CLUSTERINGS = [
   "independent_site", "clustered_record_invalid", "group_resampled",
@@ -48,7 +48,8 @@ export const SEAT_METHODS = [
 
 export interface BenchInterval {
   readonly estimator: EstimatorKind;
-  readonly method: "wilson_95_unweighted" | "design_bootstrap_95" | "clopper_pearson_95_one_sided" | "none";
+  readonly method: "wilson_95_unweighted" | "design_bootstrap_95" | "clopper_pearson_95_one_sided"
+    | "korn_graubard_95" | "none";
   readonly clustering: "independent_site" | "clustered_record_invalid" | "group_resampled";
   readonly valid: boolean;
   readonly low: number | null;

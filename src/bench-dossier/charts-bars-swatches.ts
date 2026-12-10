@@ -10,6 +10,7 @@ const WHISKER_LABELS: Readonly<Record<Exclude<BenchInterval["method"], "none">, 
   design_bootstrap_95: { en: "95% stratified group bootstrap", fr: "Bootstrap stratifié par grappe 95 %" },
   wilson_95_unweighted: { en: "descriptive 95% Wilson, site-level", fr: "Wilson 95 % descriptif, niveau site" },
   clopper_pearson_95_one_sided: { en: "one-sided 95% Clopper–Pearson", fr: "Clopper–Pearson unilatéral 95 %" },
+  korn_graubard_95: { en: "two-sided 95% Korn–Graubard", fr: "Korn–Graubard bilatéral 95 %" },
 };
 
 /** Build Chart 3 swatches (shapes, states, F1 dot, active CI whiskers) and conditional CI notes. */
@@ -30,7 +31,7 @@ export function collectRecallLegendItems(
   const activeMethods = new Set(arms.map((arm) => arm.whisker?.method).filter(
     (m): m is Exclude<BenchInterval["method"], "none"> => m !== undefined && m !== "none",
   ));
-  for (const method of ["design_bootstrap_95", "wilson_95_unweighted", "clopper_pearson_95_one_sided"] as const) {
+  for (const method of ["design_bootstrap_95", "korn_graubard_95", "wilson_95_unweighted", "clopper_pearson_95_one_sided"] as const) {
     if (!activeMethods.has(method)) continue;
     swatches.push({
       label: WHISKER_LABELS[method][language],
