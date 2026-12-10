@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ARCHI2_GRANULARITY_RANK, ARCHI2_REPO_KEY_PATTERN, ARCHI2_VENDOR_REF_PATTERN, effectiveRepoKey, granularityDefects, granularityOf, isRepoKey, isVendorRef, ownershipDefects, qualifiedPathDefects, resolveRepoKey } from "../src/ontology-guardian/archi2-ownership.js";
 import type { NativeSemanticDocument } from "../src/ontology-guardian/diagram-native-types.js";
 import witness from "./fixtures/archi2/mandat-v2/document.json";
+import { canonicalKey, footerDerivable } from "../src/ontology-guardian/archi2-ownership.js";
 
 const DOC = witness as unknown as NativeSemanticDocument;
 const text = (value: string) => ({ kind: "text", value });
@@ -196,4 +197,77 @@ describe("archi@2 granularity and qualifiedPath (O2a)", () => {
   it("refuses a selected relation with an extra endpoint", () => { const doc = D({ "entity:r": R(), "entity:p": P(), "entity:f": F() }, [["entity:p", "managedIn", "entity:r"], ["entity:f", "partOf", "entity:p"]]); (doc.relations["relation:1"]!.endpoints as unknown as { role: string; target: string }[]).push({ role: "host", target: "entity:r" }); expect(pathOf(doc)).toEqual([Q("entity:f")]); });
   it("refuses duplicate selected relations", () => expect(pathOf(D({ "entity:r": R(), "entity:p": P(), "entity:f": F() }, [["entity:p", "managedIn", "entity:r"], ["entity:f", "partOf", "entity:p"], ["entity:f", "partOf", "entity:p"]]))).toEqual([Q("entity:f")]));
   it("refuses a malformed partOf alongside a valid managedIn", () => { const doc = D({ "entity:r": R(), "entity:p": P(), "entity:s": S() }, [["entity:p", "managedIn", "entity:r"], ["entity:s", "partOf", "entity:p"], ["entity:s", "managedIn", "entity:r"]]); (doc.relations["relation:1"]!.endpoints as unknown as { role: string; target: string }[]).push({ role: "host", target: "entity:r" }); expect(pathOf(doc)).toEqual([Q("entity:s")]); });
+  it("derives the six witness canonicalKeys verbatim (O2b)", () => {
+    expect(Object.keys(DOC.entities).map((id) => canonicalKey(DOC, id))).toEqual([
+      "other-repo|h2a|repo|repo|h2a|*", "this-repo|engram|package|lib|engram › memory-v2|*",
+      "other-repo|h2a|service|package|h2a › coffre-local|*", "this-repo|engram|component|function|engram › memory-v2 › verifyMandate|*",
+      "this-repo|engram|store|package|engram › memory-store|*", "third-party|vendor:acme-idp|service|package|vendor:acme-idp › jwks|*",
+    ]);
+  });
+  it("preserves rank>=4 leaf case, folds rank<=3, and defaults environment (O2b)", () => {
+    const leaf = write((a) => { a["entity:fn-verify"]!.qualifiedPath = text("engram › memory-v2 › verifymandate"); });
+    const folded = write((a) => { a["entity:pkg-guard"]!.qualifiedPath = text("engram › Memory-V2"); });
+    const env = write((a) => { a["entity:pkg-guard"]!.environment = text("PreProd"); });
+    expect(canonicalKey(leaf, "entity:fn-verify")).not.toBe(canonicalKey(DOC, "entity:fn-verify"));
+    expect(canonicalKey(folded, "entity:pkg-guard")).toBe(canonicalKey(DOC, "entity:pkg-guard"));
+    expect(canonicalKey(env, "entity:pkg-guard")?.endsWith("|preprod")).toBe(true);
+    const derived = write((a) => { delete a["entity:fn-verify"]!.qualifiedPath; });
+    expect(canonicalKey(derived, "entity:fn-verify")).toBe(canonicalKey(DOC, "entity:fn-verify"));
+    const intermediate = write((a) => {
+      a["entity:pkg-guard"]!.qualifiedPath = text("engram › Memory-V2");
+      a["entity:fn-verify"]!.qualifiedPath = text("engram › Memory-V2 › verifyMandate");
+    });
+    expect(canonicalKey(intermediate, "entity:fn-verify")).toContain(" › Memory-V2 › ");
+  });
+  it("refuses canonicalKey for unresolved scope, key, granularity or invalid path (O2b)", () => {
+    const noGranularity = D({ "entity:s": E("entity:s", "service", { qualifiedPath: text("engram › s") }) });
+    const badPath = D({ "entity:f": F({ qualifiedPath: text("engram › bad! › f") }) });
+    const noScope = D({ "entity:p": E("entity:p", "package", { form: text("library"), ownershipScope: undefined, qualifiedPath: text("engram › p") }) });
+    const noKey = D({ "entity:p": P({ managingRepo: undefined }) });
+    const found = [canonicalKey(noGranularity, "entity:s"), canonicalKey(badPath, "entity:f")];
+    const also = [canonicalKey(noScope, "entity:p"), canonicalKey(noKey, "entity:p"), canonicalKey(DOC, "entity:missing")];
+    expect([...found, ...also]).toEqual([undefined, undefined, undefined, undefined, undefined]);
+  });
+  it("derives a footer for every witness entity (O2b)", () => {
+    expect(Object.keys(DOC.entities).map((id) => footerDerivable(DOC, id))).toEqual([true, true, true, true, true, true]);
+  });
+  it("derives footers from flat, multi-repo and ownedBy arms (O2b)", () => {
+    const flatComponent = D({ "entity:f": F({ qualifiedPath: text("engram › area › f") }) });
+    const bareComponent = D({ "entity:f": F() });
+    const flatService = D({ "entity:s": S() });
+    const bareService = D({ "entity:s": S({ managingRepo: undefined }) });
+    const multiSystem = D({ "entity:sys": E("entity:sys", "system", { ownershipScope: text("multi-repo"), managingRepo: undefined }) });
+    const owned = D({ "entity:s": S({ managingRepo: undefined }), "entity:actor": E("entity:actor", "actor") }, [["entity:s", "ownedBy", "entity:actor"]]);
+    const depPkg = D({ "entity:p": P({ managingRepo: undefined }), "entity:s": S() }, [["entity:p", "deployedAs", "entity:s"]]);
+    const depBare = D({ "entity:p": P({ managingRepo: undefined }), "entity:s": S({ managingRepo: undefined }) }, [["entity:p", "deployedAs", "entity:s"]]);
+    const exposedApi = D({ "entity:a": E("entity:a", "api", { managingRepo: undefined }), "entity:s": S() }, [["entity:s", "exposesApi", "entity:a"]]);
+    const noVendor = write((a) => { delete a["entity:svc-oidc"]!.vendorRef; });
+    const core = [footerDerivable(flatComponent, "entity:f"), footerDerivable(bareComponent, "entity:f")];
+    const rest = [footerDerivable(flatService, "entity:s"), footerDerivable(bareService, "entity:s")];
+    expect([...core, ...rest]).toEqual([true, false, true, false]);
+    expect([footerDerivable(multiSystem, "entity:sys"), footerDerivable(owned, "entity:s")]).toEqual([true, true]);
+    expect(footerDerivable(owned, "entity:actor")).toBe(true);
+    expect([footerDerivable(depPkg, "entity:p"), footerDerivable(depBare, "entity:p")]).toEqual([true, false]);
+    expect(footerDerivable(exposedApi, "entity:a")).toBe(true);
+    expect(footerDerivable(noVendor, "entity:svc-oidc")).toBe(true);
+  });
+  it("derives a store footer from its writer arm alone (O2b)", () => {
+    const withWriter = write((a) => {
+      delete a["entity:store-mem"]!.managingRepo;
+      delete a["entity:store-mem"]!.qualifiedPath;
+    });
+    expect(footerDerivable(withWriter, "entity:store-mem")).toBe(true);
+    (withWriter.relations["relation:df3"]!.attributes["mode"] as unknown as { value: unknown }).value = "read-write";
+    expect(footerDerivable(withWriter, "entity:store-mem")).toBe(true);
+    delete (withWriter.relations as unknown as Record<string, unknown>)["relation:df3"];
+    expect(footerDerivable(withWriter, "entity:store-mem")).toBe(false);
+  });
+  it("refuses equal-rank partOf across kinds (O2b M2)", () => {
+    const doc = D({ "entity:s": S(), "entity:p": E("entity:p", "package", { form: text("app") }) }, [["entity:s", "partOf", "entity:p"]]);
+    expect(granOf(doc)).toEqual([G("entity:s")]);
+  });
+  it("accepts equal-rank partOf within one kind (O2b M2)", () => {
+    const doc = D({ "entity:s": S(), "entity:s2": E("entity:s2", "service", { granularity: text("package") }) }, [["entity:s", "partOf", "entity:s2"]]);
+    expect(granOf(doc)).toEqual([]);
+  });
 });
