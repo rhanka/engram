@@ -24,6 +24,10 @@ const many = (
 }));
 
 const collide = (units: readonly AuditUnit[]): AuditUnit[] => units.map((u) => ({ ...u, groupId: "doc0" }));
+const one = many("exact", 1, 1, 1, 0, 1)[0] as AuditUnit;
+// A field a TypeScript caller cannot write: the closedness rules are runtime rules, so the
+// tests hand the module what a JSON parser or an upstream seam would.
+const withField = <T>(value: T, field: string, replacement: unknown): T => ({ ...value, [field]: replacement }) as T;
 
 describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
   it("four_stratum_weighted_agreement_matches_hand_literal", () => {
@@ -51,13 +55,15 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
     const exact = auditAgreement(units.filter((u) => u.stratumId === "exact"), frames({ exact: 100 }), SEED);
     expect(exact.estimate).toBeCloseTo(90 / 100, 12);
     expect(auditAgreement(units.filter((u) => u.stratumId === "tol_only"), frames({ tol_only: 40 }), SEED).estimate).toBeCloseTo(30 / 40, 12);
-    // Design-adjusted interval: the prescripted weightedProportionInterval, i.e. a seeded
-    // whole-duplicate-group bootstrap over the 7 groups. Its replicate denominator is the
-    // drawn weight sum, so on a COMPLETE audit sample it brackets the HT estimate
-    // (135/160 here); on the incomplete strike above it does not, and that is pinned.
+    // Design-adjusted interval: a seeded whole-duplicate-group bootstrap over the 7 groups which
+    // divides every replicate by the same sum_h N_h as the estimate (M3: one estimand, so the
+    // stand-alone interval cannot sit beside a point estimate it excludes). The drawn-weight
+    // denominator this replaced read [0.78333, 0.88336] on the incomplete strike, estimate 0.77857.
     expect(overall.interval).toMatchObject({ estimator: "weighted", method: "design_bootstrap_95", clustering: "group_resampled", valid: true });
     expect(overall.interval.low).toBeLessThanOrEqual(overall.interval.high as number);
     expect(overall.interval.low).not.toBeNull();
+    expect(overall.interval.low).toBeLessThanOrEqual(overall.estimate as number);
+    expect(overall.interval.high).toBeGreaterThanOrEqual(overall.estimate as number);
     const complete = auditAgreement(units, frames({ exact: 100, tol_only: 40, recalled: 10, cross_entity: 10 }), SEED);
     expect(complete.estimate).toBeCloseTo(135 / 160, 12);
     expect(complete.interval.low).toBeLessThanOrEqual(complete.estimate as number);
@@ -84,9 +90,11 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
 
   it("weighted_kappa_matches_hand_literal", () => {
     const design = frames({ exact: 10, tol_only: 40 });
+    // 7 duplicate groups: enough replicate support for the seeded percentiles to move with
+    // the digest (at 6 groups both digests land on the same order statistics).
     const units = [
-      ...many("exact", 1, 1, 5, 0, 6), ...many("exact", 0, 0, 4, 5, 6), ...many("exact", 1, 0, 1, 9, 6),
-      ...many("tol_only", 1, 1, 1, 10, 6), ...many("tol_only", 0, 0, 1, 11, 6), ...many("tol_only", 0, 1, 18, 12, 6),
+      ...many("exact", 1, 1, 5, 0, 7), ...many("exact", 0, 0, 4, 5, 7), ...many("exact", 1, 0, 1, 9, 7),
+      ...many("tol_only", 1, 1, 1, 10, 7), ...many("tol_only", 0, 0, 1, 11, 7), ...many("tol_only", 0, 1, 18, 12, 7),
     ];
     // Hand, weights 1 and 2: sum W = 50; agree 13; judge-accept 8; deterministic 43.
     // p_o = 0.26, p_a = 0.16, p_b = 0.86, p_e = 0.2552, kappa = 12/1862 = 6/931.
@@ -105,7 +113,8 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
     expect(kappa.interval.low).toBeLessThanOrEqual(kappa.estimate as number);
     expect(kappa.interval.high).toBeGreaterThanOrEqual(kappa.estimate as number);
     expect(auditKappa(units, design, SEED).interval).toEqual(kappa.interval);
-    expect(auditKappa(units, design, { ...SEED, runDigest: "d".repeat(64) }).interval.valid).toBe(true);
+    // The stream is content-derived: another run digest must move the bounds, not just stay valid.
+    expect(auditKappa(units, design, { ...SEED, runDigest: "d".repeat(64) }).interval).not.toEqual(kappa.interval);
     // One duplicate group cannot be resampled: no interval rather than a fabricated one.
     expect(auditKappa(collide(units), design, SEED).interval).toMatchObject({ method: "none", valid: false, low: null, high: null });
     // Chance agreement 1 (every label identical): kappa is null, never clamped to 0 or 1.
@@ -162,5 +171,42 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
     expect(equiv?.agreement).toBe(1);
     expect(equiv?.kappa).toBeNull();
     expect(pair.diagnosticOnly).toBe(true);
+    // m2: cells are keyed by the judge types observed in `units` — a type with no observed unit has
+    // no support to publish, so it gets no cell rather than a null one.
+    expect(auditMetrics([], design, SEED).cells).toEqual([]);
+  });
+
+  it("audit_inputs_are_closed_capacity_bounded_and_frozen", () => {
+    const design = frames({ exact: 100, tol_only: 40 });
+    const nothing = auditAgreement([], design, SEED);
+    // Closedness: a plain object with exactly the declared keys, or a refusal.
+    expect(() => auditSamplePlan([withField(design[0] as AuditFrame, "tag", 1), ...design.slice(1)])).toThrow(RangeError);
+    expect(() => auditSamplePlan([Object.assign(Object.create(null), design[0]), ...design.slice(1)])).toThrow(RangeError);
+    expect(() => auditAgreement([withField(one, "tag", 1)], design, SEED)).toThrow(RangeError);
+    expect(() => auditAgreement([withField(one, "judgeType", "BOGUS")], design, SEED)).toThrow(RangeError);
+    expect(() => auditMetrics([withField(one, "judgeType", "BOGUS")], design, SEED)).toThrow(RangeError);
+    expect(() => auditAgreement([withField(one, "judgeAccept", 2)], design, SEED)).toThrow(RangeError);
+    expect(() => auditAgreement([withField(one, "deterministic", true)], design, SEED)).toThrow(RangeError);
+    expect(() => auditAgreement([null as unknown as AuditUnit], design, SEED)).toThrow(RangeError);
+    expect(() => auditAgreement(null as unknown as readonly AuditUnit[], design, SEED)).toThrow(RangeError);
+    expect(() => auditMetrics(null as unknown as readonly AuditUnit[], design, SEED)).toThrow(RangeError);
+    // The seed is read before the empty-sample shortcut: a malformed digest never rides along.
+    expect(() => auditAgreement([], design, withField(SEED, "tag", "x"))).toThrow(RangeError);
+    expect(() => auditAgreement([], design, withField(SEED, "runDigest", "not-hex"))).toThrow(RangeError);
+    expect(() => auditKappa([], design, withField(SEED, "cardDigest", "a".repeat(63)))).toThrow(RangeError);
+    // The design draws n_h units per stratum: one more and sum_h w_i would exceed N_h.
+    expect(() => auditAgreement(many("exact", 1, 1, 21, 0, 7), design, SEED)).toThrow(RangeError);
+    expect(() => auditKappa(many("exact", 1, 1, 11, 0, 7), frames({ exact: 10 }), SEED)).toThrow(RangeError);
+    // One weighted estimate, one judge type: pooling two types would spend the stratum twice.
+    const mixed = [...many("exact", 1, 1, 2, 0, 3), withField(one, "judgeType", "J-EQUIV")];
+    expect(() => auditAgreement(mixed, design, SEED)).toThrow(RangeError);
+    expect(() => auditKappa(mixed, design, SEED)).toThrow(RangeError);
+    // Nothing handed out is mutable: the shared no-interval fallback cannot be corrupted inside.
+    expect([AUDIT_STRATA, auditSamplePlan(design), auditSamplePlan(design)[0], nothing, nothing.interval].map(Object.isFrozen))
+      .toEqual([true, true, true, true, true]);
+    expect(() => { (nothing.interval as { valid: boolean }).valid = true; }).toThrow(TypeError);
+    expect(auditKappa([], design, SEED).interval.valid).toBe(false);
+    const block = auditMetrics([one], design, SEED);
+    expect([block, block.strata, block.cells, block.cells[0]].map(Object.isFrozen)).toEqual([true, true, true, true]);
   });
 });
