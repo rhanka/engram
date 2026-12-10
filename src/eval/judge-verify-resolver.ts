@@ -1,12 +1,18 @@
 // EM-J1b2 resolver (SPEC s5.2 steps 1-4): offline 2-of-2 / 2-of-3 resolution and
 // the disabled-partition third-seat rejection. Pure and read-only; no port, no mutation.
-import type { JudgeUnitResolution, JudgeVerifyEligibleUnit } from "./judge-verify.js";
+import type { JudgeUnitResolution, JudgeVerifyEligibleUnit } from "./judge-verify-types.js";
 import type { JudgeVerdictRecord } from "./judge-types.js";
 export interface ReconstructedUnresolvedEntry { stage: "primary" | "tiebreak"; status: string; subCause?: string }
 export interface ResolvedEligibleUnits { readonly resolutions: readonly JudgeUnitResolution[];
   readonly primaryCompleted: number; readonly unresolvedLedger: Readonly<Record<string, ReconstructedUnresolvedEntry>> }
-const fail = (code: string, msg: string): never => { throw Object.assign(new Error(`eval-judge-verify: ${code}: ${msg}`), { code }); };
-const need = (cond: unknown, code: string, msg: string): void => { if (!cond) fail(code, msg); };
+function fail(code: string, msg: string): never {
+  throw Object.assign(new Error(`eval-judge-verify: ${code}: ${msg}`), { code });
+}
+function need(cond: unknown, code: string, msg: string): void {
+  if (!cond) {
+    fail(code, msg);
+  }
+}
 const PRIMARY_RANK: Record<string, number> = { missing_record: 0, unavailable: 1, failed: 2, abstained: 3 };
 const TIE_STATUS: Record<string, string> = { unavailable: "third_judge_unavailable", budget_cap_stopped: "budget_cap_stopped",
   live_failed: "third_judge_failed", live_abstained: "third_judge_abstained", third_seat_disabled_partition: "third_seat_disabled_partition" };
@@ -26,7 +32,8 @@ export function resolveEligibleUnits(eligible: readonly JudgeVerifyEligibleUnit[
   const unresolvedLedger: Record<string, ReconstructedUnresolvedEntry> = {};
   let primaryCompleted = 0;
   for (const e of eligible) {
-    const ra = byKey.get(e.keyPrimaryA), rb = byKey.get(e.keyPrimaryB);
+    const ra = byKey.get(e.keyPrimaryA);
+    const rb = byKey.get(e.keyPrimaryB);
     if (ra === undefined || rb === undefined) {
       const slots = [primBySlot.get(`${e.keyPrimaryA}|primaryA`)!, primBySlot.get(`${e.keyPrimaryB}|primaryB`)!];
       const winner = slots.filter((x) => x.disposition in PRIMARY_RANK)

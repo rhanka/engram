@@ -2,15 +2,10 @@
 // bundle and registration shapes are closed at runtime; execution
 // capabilities stay outside the evidence contract and are rejected here.
 import { JUDGE_CLAIM_LEVELS, JUDGE_PARTITIONS, OPEN_JUDGE_PARTITIONS } from "./judge-manifest.js";
-import { isDigest } from "../ontology-guardian/types.js";
-type Rec = Record<string, unknown>;
-const fail = (code: string, msg: string): never => { throw Object.assign(new Error(`eval-judge-verify: ${code}: ${msg}`), { code }); };
-const need = (cond: unknown, code: string, msg: string): void => { if (!cond) fail(code, msg); };
-const isObj = (v: unknown): boolean => typeof v === "object" && v !== null && !Array.isArray(v);
-const txt = (v: unknown): boolean => typeof v === "string" && v.trim().length > 0 && v === v.trim();
-const dig = (v: unknown): boolean => isDigest(v);
-const digN = (v: unknown): boolean => v === null || isDigest(v);
-const nat = (v: unknown): boolean => Number.isInteger(v) && (v as number) >= 0;
+import { checkKeys, dig, digN, nat, need, txt, type Rec } from "./judge-verify-closed-base.js";
+import { checkInputCacheProvenance, checkJudgeIdentity, checkSeat } from "./judge-verify-closed-nested.js";
+
+const MAX_SOURCE_CACHE_DEPTH = 32;
 const REGISTERED_CORE = ["schema", "cardDigest", "stubDigest", "extractionRunDigest", "sourceBundleDigest", "partition",
   "claimLevel", "judgeConfigId", "judgeConfigDigest", "tieBreakPartitions", "makerMapVersion", "makerMapDigest",
   "primarySeats", "tieBreakerSeat", "primaryJudges", "tieBreaker", "sealedMakerAllowlist", "tieBreakBudget"] as const;
@@ -29,18 +24,7 @@ const SNAPSHOT_DIGESTS_NULL = ["tuningRecordDigest", "testSelectionDigest", "sla
 const SNAPSHOT_COUNTERS = ["judgeableUnitCount", "residualJudgeUnitCount", "auditJudgeUnitCount", "primaryCompletedUnits",
   "disagreementUnits", "uniqueTieBreakKeys", "K_max", "cachedTieBreakHits", "attemptedLiveTieBreakCalls",
   "uncalledDisagreements"] as const;
-function checkKeys(value: unknown, required: readonly string[], optional: readonly string[], what: string): Rec {
-  need(isObj(value), "closed_input_mismatch", `${what} must be an object`);
-  const obj = value as Rec;
-  const allowed = [...required, ...optional];
-  for (const key of Object.keys(obj)) {
-    need(allowed.includes(key), "closed_input_mismatch", `${what}.${key} is not closed`);
-  }
-  for (const key of required) {
-    need(Object.hasOwn(obj, key), "closed_input_mismatch", `${what}.${key} is required`);
-  }
-  return obj;
-}
+
 function checkEligibleUnits(value: unknown): void {
   need(Array.isArray(value), "closed_input_mismatch", "registered.eligibleUnits must be an array");
   const seen = new Set<string>();
@@ -54,6 +38,7 @@ function checkEligibleUnits(value: unknown): void {
       "closed_input_mismatch", "eligibleUnit keys must be digests");
   }
 }
+
 function checkSnapshotDomains(reg: Rec): void {
   for (const key of SNAPSHOT_DIGESTS) {
     need(reg[key] === undefined || dig(reg[key]), "closed_input_mismatch", `registered.${key} must be a digest`);
@@ -70,24 +55,31 @@ function checkSnapshotDomains(reg: Rec): void {
     "closed_input_mismatch", "registered.runAttemptId must be a string or null");
   need(reg.tieBreakCapStopped === undefined || typeof reg.tieBreakCapStopped === "boolean",
     "closed_input_mismatch", "registered.tieBreakCapStopped must be boolean");
-  need(reg.inputCacheProvenance === undefined || Array.isArray(reg.inputCacheProvenance),
-    "closed_input_mismatch", "registered.inputCacheProvenance must be an array");
+  checkInputCacheProvenance(reg.inputCacheProvenance);
 }
-function checkSourceCaches(reg: Rec, checkEntries: boolean): void {
+
+function checkSourceCaches(reg: Rec, checkEntries: boolean, seen: Set<Rec>, depth: number): void {
   need(reg.sourceCaches === undefined || Array.isArray(reg.sourceCaches),
     "closed_input_mismatch", "registered.sourceCaches must be an array");
-  if (!checkEntries || reg.sourceCaches === undefined) return;
+  if (!checkEntries || reg.sourceCaches === undefined) {
+    return;
+  }
   for (const raw of reg.sourceCaches as unknown[]) {
     const entry = checkKeys(raw, ["bundle", "registered"], [], "sourceCache");
     checkBundle(entry.bundle);
-    checkRegistered(entry.registered, false);
+    checkRegistered(entry.registered, true, seen, depth + 1);
   }
 }
+
 function checkBundle(value: unknown): void {
   checkKeys(value, ["primaryFile", "tieBreakFile", "manifest"], ["auditPrimaryFile"], "bundle");
 }
-function checkRegistered(value: unknown, checkCaches: boolean): Rec {
+
+function checkRegistered(value: unknown, checkCaches: boolean, seen: Set<Rec>, depth: number): Rec {
   const reg = checkKeys(value, REGISTERED_REQUIRED, REGISTERED_OPTIONAL, "registered");
+  need(!seen.has(reg), "closed_input_mismatch", "registered.sourceCaches cycle");
+  need(depth <= MAX_SOURCE_CACHE_DEPTH, "closed_input_mismatch", "registered.sourceCaches too deep");
+  seen.add(reg);
   need(reg.schema === "engram.eval.judge-run-manifest/v1", "closed_input_mismatch", "registered.schema is not closed");
   need((JUDGE_PARTITIONS as readonly unknown[]).includes(reg.partition),
     "closed_input_mismatch", "registered.partition is not a closed value");
@@ -115,19 +107,28 @@ function checkRegistered(value: unknown, checkCaches: boolean): Rec {
     "closed_input_mismatch", "registered.tieBreakBudget.maxTieBreakCalls must be a non-negative integer");
   need(Array.isArray(reg.primarySeats) && reg.primarySeats.length === 2,
     "closed_input_mismatch", "registered.primarySeats must hold two seats");
+  for (const seatRaw of reg.primarySeats as unknown[]) {
+    checkSeat(seatRaw, "registered.primarySeats entry");
+  }
+  checkSeat(reg.tieBreakerSeat, "registered.tieBreakerSeat");
   need(Array.isArray(reg.primaryJudges) && reg.primaryJudges.length === 2,
     "closed_input_mismatch", "registered.primaryJudges must hold two judges");
-  need(isObj(reg.tieBreakerSeat) && isObj(reg.tieBreaker), "closed_input_mismatch", "registered tie-breaker bindings must be objects");
+  for (const judgeRaw of reg.primaryJudges as unknown[]) {
+    checkJudgeIdentity(judgeRaw, "registered.primaryJudges entry");
+  }
+  checkJudgeIdentity(reg.tieBreaker, "registered.tieBreaker");
   need(Array.isArray(reg.sealedMakerAllowlist)
     && (reg.sealedMakerAllowlist as unknown[]).every((item) => txt(item)),
   "closed_input_mismatch", "registered.sealedMakerAllowlist must hold trimmed strings");
   checkEligibleUnits(reg.eligibleUnits);
   need(reg.bundleOnlyDiscovery === undefined || typeof reg.bundleOnlyDiscovery === "boolean",
     "closed_input_mismatch", "registered.bundleOnlyDiscovery must be boolean");
-  checkSourceCaches(reg, checkCaches);
+  checkSourceCaches(reg, checkCaches, seen, depth);
+  seen.delete(reg);
   return reg;
 }
+
 export function assertClosedVerifyInputs(bundle: unknown, registered: unknown): void {
   checkBundle(bundle);
-  checkRegistered(registered, true);
+  checkRegistered(registered, true, new Set<Rec>(), 0);
 }
