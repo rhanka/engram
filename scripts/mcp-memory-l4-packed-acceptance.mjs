@@ -54,6 +54,15 @@ function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 
+/**
+ * The exact `@sentropic/mcp-platform` version this package pins, read from the
+ * checked-out `package.json` rather than hard-coded: the pin moves with the
+ * release (PIN-P2 moved it to 0.4.4) and the packed probe must follow it.
+ */
+function pinnedMcpPlatformVersion() {
+  return readJson(join(ROOT, 'package.json')).devDependencies['@sentropic/mcp-platform'];
+}
+
 export function verifyP3Archives() {
   const manifest = readFrozenP3Manifest(ROOT);
   for (const artifact of manifest.artifacts) {
@@ -531,7 +540,7 @@ assert.equal(pkg.name, '@sentropic/engram');
 assert.ok(pkg.exports['./mcp-memory']);
 assert.ok(pkg.exports['./registry/manifest']);
 assert.ok(pkg.exports['./registry/definitions']);
-assert.ok((pkg.peerDependencies['@sentropic/mcp-platform'] ?? '').includes('0.4.0'));
+assert.equal(pkg.peerDependencies['@sentropic/mcp-platform'], process.env.PINNED_MCP_PLATFORM);
 assert.ok((pkg.peerDependencies['@sentropic/mcp-broker'] ?? '').includes('0.1.0'));
 const sdkRange = pkg.optionalDependencies['@modelcontextprotocol/sdk'] ?? '';
 assert.match(sdkRange, /1\\.31/);
@@ -1335,7 +1344,7 @@ export async function runPackedAcceptance() {
     }
     console.log('L4-SDK-PINNED-OBSERVED:' + enabledSdk);
     writeFileSync(join(enabledDir, 'real-host.mjs'), REAL_HOST_HARNESS);
-    runProbe(enabledDir, 'enabled-probe', ENABLED_PROBE);
+    runProbe(enabledDir, 'enabled-probe', ENABLED_PROBE, { PINNED_MCP_PLATFORM: pinnedMcpPlatformVersion() });
     runProbe(enabledDir, 'invocation-probe', INVOCATION_PROBE);
     runProbe(enabledDir, 'six-tool-probe', SIX_TOOL_PROBE);
 

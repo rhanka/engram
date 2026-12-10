@@ -51,7 +51,7 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = dirname(HERE);
 const PACKAGE_NAME = "@sentropic/engram";
-const EXPECTED_VERSION = "0.29.1";
+const EXPECTED_VERSION = "0.29.2";
 const EXPECTED_VALUES = ["createMemoryPortV2", "openModuleStorageCanonicalMemoryStoreV1"];
 
 /** Known native database drivers: any static edge to one fails the run. */

@@ -1,10 +1,10 @@
 {
   "builtAgainstPreCandidateSha256": "1c96bada2a749155f29aae763fa73ea6379c385d619f70614110f59b6b10b730",
-  "engramSourceCommit": "0075c9a092d2bbaead19b82aaefa4b9ce0b63412",
+  "engramSourceCommit": "0cb06dd5367aa27a06236a01d33867a60320bb0e",
   "tarball": {
-    "filename": "sentropic-engram-0.29.1.tgz",
-    "sha256": "7b5be3befb3c6281bfb792b065b19f4d59f426f2e2e00538fd0e76a5cfc20193",
-    "integrity": "sha512-7ABd2IZVrswCvWYa0iE37bR9IlwdjAkyEkAurUuuuiKIi40ZYSUuBOPsL84qib8Tb66nFMl3HTnv29WQtdFEEw=="
+    "filename": "sentropic-engram-0.29.2.tgz",
+    "sha256": "4f78c042a75a013f85ed3acc28a64ad86f44758e9b3d82c2af7546c401c34c37",
+    "integrity": "sha512-gkg7Y0TB6g7BA8XBDCaR0sy5tNc2izsQFtPC2LcgFSvRdr1YyLST3alUybPV4TUv6ue1oUIUM5CbJ8OdtRPFTw=="
   },
   "exports": {
     ".": {
@@ -75,9 +75,9 @@
     }
   },
   "registryArtifacts": {
-    "registry/entries.v1.json": "4cb83ccd12f9af08b2993fb6bc602622e7ef39932e345aeedf9468d15b2b135d",
-    "registryEntryDigest": "dbfa1d47bdf73a283a952a85c253d0ce30278affaa8e7a14ce2d58b8fed25341",
-    "registry/publisher-assets.v1.json": "da8e6f30bcf624b805a88389e760b987622c0e4333be96c1a8f047b33e874e68",
+    "registry/entries.v1.json": "87a24d78d6f10c33a4402b905ec5a8e57015d81d22840eaba719ab4177887d01",
+    "registryEntryDigest": "1b691ae6c4363a99eac3e41e8de6e00f4b68859cc8a7c3a82553ee5b20aee02a",
+    "registry/publisher-assets.v1.json": "8308fe831cde8ab92fd870fa367d6a53cb15a0acb8c976285195b79198cae862",
     "dist/registry/manifest.js": "e18dcc9efc2138070a97b11e6e712ced624c2491c4c1440a4f4a6e3a88c8390f",
     "dist/registry/provider-manifest.js": "a88ae7f11e96475422674fb28b05966c64ba1e71b950e3cc78327cebc34c1ade",
     "dist/registry/base-manifest.json": "a0c484fecac059254a33f92c966070d85f690a4835e97cac814510c6124d542b",
@@ -103,7 +103,7 @@
     "dist/registry/elicitation-response.json": "db682617520ebe117128ed2d64587f2a393ccc1e73dd360cbf8bb3a6bb382c3d"
   },
   "peerDependencies": {
-    "@sentropic/mcp-platform": "0.4.3",
+    "@sentropic/mcp-platform": "0.4.4",
     "@sentropic/mcp-broker": "0.1.0"
   },
   "sdkFloor": "^1.31.0",
