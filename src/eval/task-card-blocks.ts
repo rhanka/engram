@@ -7,18 +7,23 @@ import { validateJudgeTrio } from "./judge-trio.js";
 import type { Sha256Hex } from "./judge-types.js";
 import type { TrioValidator } from "./seat-registry.js";
 import { closed, trimmed } from "./task-card.js";
+import type { CardCustody, ObligationEnumerator, ToleranceSeed } from "./task-card-catalog-types.js";
+import { cardDigestOf, type TaskCard, type TaskCardParse } from "./task-card-card-types.js";
 import { parseClasses, parseSources, parseTask } from "./task-card-classes.js";
 import { intAtLeast, openClosed, placeholderProblem, stringArray } from "./task-card-helpers.js";
 import { parseMetrics } from "./task-card-metrics.js";
 import { parseJudgeConfigs } from "./task-card-seats.js";
-import { ALL_PARTITIONS, TASK_CARD_SCHEMA, cardDigestOf, type CardCustody, type CardPartition,
-  type ObligationEnumerator, type TaskCard, type TaskCardParse, type ToleranceSeed } from "./task-card-types.js";
+import { ALL_PARTITIONS, TASK_CARD_SCHEMA, type CardPartition } from "./task-card-types.js";
 
-export { ARTICLE_FAILURE_OR_UNREAD_RATE, QUORUM_CONTRACT_REF, TASK_CARD_SCHEMA, ALL_PARTITIONS,
-  cardDigestOf, domainEligibilityDigest, forbiddenPartitionsOf } from "./task-card-types.js";
-export type { CardCustody, CardMetrics, CardPartition, ClassEntry, ClassFieldEntry, FieldEquivalence,
-  FullJudgeConfig, FullSeat, FullSeatIdentity, GateEstimatorMap, GateEstimatorValue, PromptPin,
-  TaskCard, TaskCardParse, TaskCardSources, TaskCardTask, ToleranceSeed } from "./task-card-types.js";
+export { ALL_PARTITIONS, ARTICLE_FAILURE_OR_UNREAD_RATE, QUORUM_CONTRACT_REF, TASK_CARD_SCHEMA } from "./task-card-types.js";
+export { cardDigestOf, domainEligibilityDigest, forbiddenPartitionsOf } from "./task-card-card-types.js";
+export type { CardPartition, FieldEquivalence, FullJudgeConfig, FullSeat, FullSeatIdentity,
+  PromptPin } from "./task-card-types.js";
+export type { CardCustody, ClassEntry, ClassFieldEntry, ObligationEnumerator, TaskCardSources,
+  TaskCardTask, ToleranceSeed } from "./task-card-catalog-types.js";
+export type { AccessoryFieldPolicy, CardMetrics, DiagnosticFieldBudget, GateEstimatorMap,
+  GateEstimatorValue } from "./task-card-metrics-types.js";
+export type { TaskCard, TaskCardParse } from "./task-card-card-types.js";
 
 function parseCustody(value: unknown): CardCustody | string {
   if (!closed(value, ["prohibitedPartitions", "testPolicy", "evalOpenSize"]))
@@ -35,7 +40,11 @@ function parseCustody(value: unknown): CardCustody | string {
   if (!trimmed(value.testPolicy)) return "custody.testPolicy must be a trimmed non-empty string";
   const evalOpenSize = intAtLeast(value.evalOpenSize, 0, "custody.evalOpenSize");
   if (typeof evalOpenSize === "string") return evalOpenSize;
-  return Object.freeze({ prohibitedPartitions: Object.freeze(kept), testPolicy: value.testPolicy, evalOpenSize });
+  return Object.freeze({
+    prohibitedPartitions: Object.freeze(kept),
+    testPolicy: value.testPolicy,
+    evalOpenSize,
+  });
 }
 function parseToleranceSeed(value: unknown): ToleranceSeed | string {
   if (!closed(value, ["whatMatters_MustReject", "tolerableFuzziness_MustAccept"]))
@@ -44,7 +53,10 @@ function parseToleranceSeed(value: unknown): ToleranceSeed | string {
   if (typeof mustReject === "string") return mustReject;
   const mustAccept = stringArray(value.tolerableFuzziness_MustAccept, "toleranceSeed.tolerableFuzziness_MustAccept");
   if (typeof mustAccept === "string") return mustAccept;
-  return Object.freeze({ whatMatters_MustReject: mustReject, tolerableFuzziness_MustAccept: mustAccept });
+  return Object.freeze({
+    whatMatters_MustReject: mustReject,
+    tolerableFuzziness_MustAccept: mustAccept,
+  });
 }
 function parseObligationEnumerator(value: unknown): ObligationEnumerator | string {
   if (!closed(value, ["id", "version", "codeDigest"]))
@@ -52,7 +64,11 @@ function parseObligationEnumerator(value: unknown): ObligationEnumerator | strin
   if (!trimmed(value.id)) return "obligationEnumerator.id must be a trimmed non-empty string";
   if (!trimmed(value.version)) return "obligationEnumerator.version must be a trimmed non-empty string";
   if (!isDigest(value.codeDigest)) return "obligationEnumerator.codeDigest must be 64-hex";
-  return Object.freeze({ id: value.id, version: value.version, codeDigest: value.codeDigest });
+  return Object.freeze({
+    id: value.id,
+    version: value.version,
+    codeDigest: value.codeDigest,
+  });
 }
 
 const TOP_REQUIRED = ["schema", "cardVersion", "task", "classes", "sources", "judges",
@@ -91,10 +107,19 @@ export function createTaskCardParser(validate: TrioValidator): (value: unknown) 
     if (typeof toleranceSeed === "string") return { ok: false, reason: toleranceSeed };
     const obligationEnumerator = parseObligationEnumerator(rec.obligationEnumerator);
     if (typeof obligationEnumerator === "string") return { ok: false, reason: obligationEnumerator };
-    const card: TaskCard = Object.freeze({ schema: TASK_CARD_SCHEMA, cardVersion: rec.cardVersion,
+    const card: TaskCard = Object.freeze({
+      schema: TASK_CARD_SCHEMA,
+      cardVersion: rec.cardVersion,
       ...(hasPredecessor ? { predecessorCardDigest: predecessor as Sha256Hex | null } : {}),
-      task, classes, sources, judges: Object.freeze({ judgeConfigs }), custody, metrics,
-      toleranceSeed, obligationEnumerator });
+      task,
+      classes,
+      sources,
+      judges: Object.freeze({ judgeConfigs }),
+      custody,
+      metrics,
+      toleranceSeed,
+      obligationEnumerator,
+    });
     return { ok: true, card, cardDigest: cardDigestOf(card) };
   };
 }

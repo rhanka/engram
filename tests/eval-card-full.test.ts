@@ -2,10 +2,11 @@
 // Fixtures build their own parser with createTaskCardParser + createTrioValidator (L02 style):
 // the production parseTaskCard binds the frozen production validateJudgeTrio and takes one
 // argument, so no test seam can weaken the production rows (production seats are still unpinned).
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { SR1_RULE } from "../src/eval/field-support.js";
 import { createTrioValidator, type SeatRow } from "../src/eval/seat-registry.js";
-import type { JudgeType } from "../src/eval/judge-types.js";
+import { JUDGE_TYPES, type JudgeType } from "../src/eval/judge-types.js";
 import { createCardStubParser, parseCardStub, stubDigestOf } from "../src/eval/task-card.js";
 import { createTaskCardParser, forbiddenPartitionsOf, parseTaskCard, cardDigestOf } from "../src/eval/task-card-blocks.js";
 
@@ -16,9 +17,11 @@ const ROWS: readonly SeatRow[] = [
   row("atlas-seat-1", "atlas", "model-a", "va"), row("boreal-seat-1", "boreal", "model-b", "vb"),
   row("cobalt-seat-1", "cobalt", "model-c", "vc"),
 ];
-const TYPES: readonly JudgeType[] = ["J-CITE", "J-CLASS", "J-EQUIV", "J-ABSENCE"];
+// SPEC §2: the active rubric reference is `promptId` + `promptDigest` per judge type *and across
+// all three seats*, so every seat pins the full JUDGE_TYPES domain (none is optional).
+const TYPES: readonly JudgeType[] = JUDGE_TYPES.map((entry) => entry.type);
 const prompts = (): Record<string, unknown> => Object.fromEntries(TYPES.map((type, i) =>
-  [type, { promptId: `prompt-${type}`, promptDigest: dig("abcd"[i] ?? "a"), rubricVersion: "r1" }]));
+  [type, { promptId: `prompt-${type}`, promptDigest: dig("abcde"[i] ?? "a"), rubricVersion: "r1" }]));
 const seat = (seatId: string, model: string, modelVersion: unknown): Record<string, unknown> =>
   ({ provider: "mesh", seatId, identity: { model, modelVersion, prompts: prompts() } });
 const sA = (): Record<string, unknown> => seat("atlas-seat-1", "model-a", "va");
@@ -78,6 +81,27 @@ const value = (mutate?: (card: Record<string, unknown>) => void): Record<string,
 };
 const configOf = (card: Record<string, unknown>): Record<string, unknown> =>
   (card.judges as { judgeConfigs: Record<string, Record<string, unknown>> }).judgeConfigs["cfg-1"] as Record<string, unknown>;
+const seatOf = (card: Record<string, unknown>, seatKey: string): Record<string, unknown> =>
+  configOf(card)[seatKey] as Record<string, unknown>;
+const promptsOf = (card: Record<string, unknown>, seatKey: string): Record<string, Record<string, unknown>> =>
+  (seatOf(card, seatKey).identity as { prompts: Record<string, Record<string, unknown>> }).prompts;
+const classOf = (card: Record<string, unknown>): Record<string, unknown> =>
+  (card.classes as Record<string, unknown>[])[0] as Record<string, unknown>;
+const fieldOf = (card: Record<string, unknown>, index: number): Record<string, unknown> =>
+  (classOf(card).fields as Record<string, unknown>[])[index] as Record<string, unknown>;
+// Independent RFC 8785 fixture: sorted-key JSON + node sha256, no src/ canonical helper, so the
+// card digest is checked against bytes this file builds itself.
+const canonical = (value: unknown): string => {
+  if (value === null) return "null";
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (typeof value === "number") return JSON.stringify(value) as string;
+  if (typeof value === "string") return JSON.stringify(value) as string;
+  if (Array.isArray(value)) return `[${value.map((entry) => canonical(entry)).join(",")}]`;
+  const record = value as Record<string, unknown>;
+  const members = Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${canonical(record[key])}`);
+  return `{${members.join(",")}}`;
+};
+const sha256Of = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
 const reasonOf = (input: unknown, parser: typeof parse = parse): string => {
   const parsed = parser(input);
   if (parsed.ok) throw new Error("fixture accepted a card it must refuse");
@@ -116,6 +140,92 @@ describe("eval full task card (EM-M1a1, SPEC §2, §8)", () => {
     expect(reasonOf(value((card) => {
       (card.obligationEnumerator as Record<string, unknown>)["codeDigest"] = "short";
     }))).toMatch(/codeDigest/);
+  });
+
+  it("card_requires_every_judge_type_pin_on_all_three_seats", () => {
+    const SEATS = ["primaryA", "primaryB", "tieBreaker"] as const;
+    for (const seatKey of SEATS) {
+      expect(Object.keys(promptsOf(clone(BASE), seatKey)).sort()).toEqual([...TYPES].sort());
+    }
+    for (const seatKey of SEATS) {
+      for (const type of TYPES) {
+        const reason = reasonOf(value((card) => {
+          delete promptsOf(card, seatKey)[type];
+        }));
+        expect(`${seatKey}/${type}: ${reason}`).toContain(type);
+        expect(reason).toMatch(/prompts/);
+      }
+    }
+  });
+
+  it("card_refuses_placeholder_keys_not_only_values", () => {
+    const reason = reasonOf(value((card) => {
+      const judges = card.judges as { judgeConfigs: Record<string, unknown> };
+      judges.judgeConfigs = { "<JUDGE_CONFIG_ID>": judges.judgeConfigs["cfg-1"] };
+    }));
+    expect(reason).toMatch(/placeholder key refused/);
+    expect(reason).toContain("<JUDGE_CONFIG_ID>");
+    expect(reasonOf(value((card) => {
+      (card.task as Record<string, unknown>)["purpose"] = "<PURPOSE_PRE_S0>";
+    }))).toMatch(/placeholder value refused/);
+  });
+
+  it("card_refuses_unknown_keys_in_every_block", () => {
+    const cases: ReadonlyArray<readonly [string, (card: Record<string, unknown>) => void, RegExp]> = [
+      ["card", (card) => { card["unknownBlock"] = "x"; }, /task card must be a closed object/],
+      ["task", (card) => { (card.task as Record<string, unknown>)["unknownTaskKey"] = "x"; }, /task must be a closed object/],
+      ["classes", (card) => { classOf(card)["unknownClassKey"] = "x"; }, /classes\[0\] must be a closed object/],
+      ["field", (card) => { fieldOf(card, 0)["unknownFieldKey"] = "x"; }, /fields\[0\] must be a closed object/],
+      ["fieldEquivalence", (card) => {
+        const entry = fieldOf(card, 0);
+        (entry["fieldEquivalence"] as Record<string, unknown>)["unknownEquivKey"] = "x";
+      }, /fieldEquivalence must be a closed object/],
+      ["sources", (card) => { (card.sources as Record<string, unknown>)["unknownSourceKey"] = "x"; }, /sources must be a closed object/],
+      ["judges", (card) => { (card.judges as Record<string, unknown>)["unknownJudgesKey"] = "x"; }, /judges must be a closed object/],
+      ["judgeConfig", (card) => { configOf(card)["unknownConfigKey"] = "x"; }, /judgeConfigs\[cfg-1\] must be a closed object/],
+      ["seat", (card) => { seatOf(card, "primaryA")["unknownSeatKey"] = "x"; }, /primaryA seat must be a closed object/],
+      ["seatIdentity", (card) => {
+        const identity = seatOf(card, "primaryB")["identity"] as Record<string, unknown>;
+        identity["unknownIdentityKey"] = "x";
+      }, /primaryB.identity must be a closed object/],
+      ["promptPin", (card) => {
+        promptsOf(card, "tieBreaker")["J-CITE"] = { promptId: "p", promptDigest: dig("a"), rubricVersion: "r1", unknownPinKey: "x" };
+      }, /prompts\[J-CITE\] prompt pin must be a closed object/],
+      ["custody", (card) => { (card.custody as Record<string, unknown>)["unknownCustodyKey"] = "x"; }, /custody must be a closed object/],
+      ["metrics", (card) => { (card.metrics as Record<string, unknown>)["unknownMetricsKey"] = "x"; }, /metrics must be a closed object/],
+      ["gateEstimator", (card) => {
+        const metrics = card.metrics as Record<string, unknown>;
+        (metrics["gateEstimator"] as Record<string, unknown>)["unknownGateKey"] = "unanimous_2of2";
+      }, /gateEstimator must be a closed object/],
+      ["accessoryFieldPolicy", (card) => {
+        const metrics = card.metrics as Record<string, unknown>;
+        (metrics["accessoryFieldPolicy"] as Record<string, unknown>)["unknownPolicyKey"] = "x";
+      }, /accessoryFieldPolicy must be a closed object/],
+      ["fieldSufficiencyRule", (card) => {
+        const metrics = card.metrics as Record<string, unknown>;
+        const policy = metrics["accessoryFieldPolicy"] as { fieldSufficiencyRule: Record<string, unknown> };
+        policy.fieldSufficiencyRule["unknownRuleKey"] = "x";
+      }, /fieldSufficiencyRule must be a closed object/],
+      ["diagnosticFieldBudget", (card) => {
+        const metrics = card.metrics as Record<string, unknown>;
+        (metrics["diagnosticFieldBudget"] as Record<string, unknown>)["unknownBudgetKey"] = 1;
+      }, /diagnosticFieldBudget must be a closed object/],
+      ["toleranceSeed", (card) => { (card.toleranceSeed as Record<string, unknown>)["unknownSeedKey"] = "x"; }, /toleranceSeed must be a closed object/],
+      ["obligationEnumerator", (card) => {
+        (card.obligationEnumerator as Record<string, unknown>)["unknownEnumeratorKey"] = "x";
+      }, /obligationEnumerator must be a closed object/],
+      ["judgeType", (card) => {
+        promptsOf(card, "primaryA")["J-UNKNOWN"] = { promptId: "p", promptDigest: dig("a"), rubricVersion: "r1" };
+      }, /is not a judge type/],
+      ["taskKind", (card) => { (card.task as Record<string, unknown>)["taskKind"] = "ranking"; }, /taskKind must be extraction/],
+      ["custodyPartition", (card) => {
+        (card.custody as Record<string, unknown>)["prohibitedPartitions"] = ["eval-open", "eval-sealed", "eval-train"];
+      }, /partition names/],
+    ];
+    for (const [label, inject, pattern] of cases) {
+      const reason = reasonOf(value(inject));
+      expect(`${label}: ${reason}`).toMatch(pattern);
+    }
   });
 
   it("card_gate_estimator_preregistered_and_unanimous_on_sealed", () => {
@@ -215,18 +325,79 @@ describe("eval full task card (EM-M1a1, SPEC §2, §8)", () => {
   it("card_digest_changes_on_any_edit", () => {
     const first = accepted(value());
     expect(first.cardDigest).toMatch(/^[0-9a-f]{64}$/);
+    expect(sha256Of(canonical(BASE))).toBe(first.cardDigest);
+    expect(sha256Of(canonical(first.card))).toBe(first.cardDigest);
     expect(cardDigestOf(first.card)).toBe(first.cardDigest);
     expect(accepted(value()).cardDigest).toBe(first.cardDigest);
-    const edits: Array<(card: Record<string, unknown>) => void> = [
-      (c) => { (c.task as Record<string, unknown>)["purpose"] = "A different purpose."; },
-      (c) => { (c.task as Record<string, unknown>)["domainEligibility"] = "A different eligibility text."; },
-      (c) => { ((c.classes as Record<string, unknown>[])[0] as Record<string, unknown>)["definition"] = "Changed."; },
-      (c) => { (c.toleranceSeed as Record<string, unknown>)["whatMatters_MustReject"] = ["Changed line"]; },
-      (c) => { ((c.metrics as { gateEstimator: Record<string, unknown> }).gateEstimator)["dev"] = "unanimous_2of2"; },
-      (c) => { (c.metrics as Record<string, unknown>)["coPublished"] = ["ArticleFailureOrUnreadRate_art", "EventPrecision_adj"]; },
-      (c) => { configOf(c)["tieBreakBudget"] = { maxTieBreakRate: 0.5, maxTieBreakCalls: 8 }; },
+    const edits: ReadonlyArray<readonly [string, (card: Record<string, unknown>) => void]> = [
+      ["taskId", (c) => { (c.task as Record<string, unknown>)["taskId"] = "task-office-2"; }],
+      ["purpose", (c) => { (c.task as Record<string, unknown>)["purpose"] = "A different purpose."; }],
+      ["taskKind", (c) => { (c.task as Record<string, unknown>)["taskKind"] = "detection"; }],
+      ["unitOfScoring", (c) => { (c.task as Record<string, unknown>)["unitOfScoring"] = "field_value"; }],
+      ["ownerRepo", (c) => { (c.task as Record<string, unknown>)["ownerRepo"] = "tkm-b"; }],
+      ["domainEligibility", (c) => { (c.task as Record<string, unknown>)["domainEligibility"] = "A different eligibility text."; }],
+      ["classId", (c) => { classOf(c)["id"] = "fundraising-round"; }],
+      ["classDefinition", (c) => { classOf(c)["definition"] = "Changed."; }],
+      ["classNearestNeighbour", (c) => { classOf(c)["nearestNeighbour"] = "merger, discriminated by control."; }],
+      ["classBoundaryCases", (c) => { classOf(c)["boundaryCases"] = ["Another boundary case."]; }],
+      ["classAllowedValues", (c) => { classOf(c)["allowedValues"] = ["fundraising", "acquisition"]; }],
+      ["fieldRequiredWhenCited", (c) => { fieldOf(c, 1)["requiredWhenCited"] = true; }],
+      ["fieldEquivalenceNormaliser", (c) => {
+        (fieldOf(c, 0)["fieldEquivalence"] as Record<string, unknown>)["normaliserId"] = "amount-usd-v1";
+      }],
+      ["sourcesAllowed", (c) => {
+        (c.sources as Record<string, unknown>)["allowed"] = ["Frozen filing snapshot verified by sourceSha256"];
+      }],
+      ["sourcesForbidden", (c) => {
+        (c.sources as Record<string, unknown>)["forbidden"] = ["Live web", "Human verdicts during judging", "Email recall"];
+      }],
+      ["citationRequirement", (c) => {
+        (c.sources as Record<string, unknown>)["citationRequirement"] = "Every event carries a quote at valid offsets.";
+      }],
+      ["sealedMakerAllowlist", (c) => { configOf(c)["sealedMakerAllowlist"] = ["atlas", "boreal"]; }],
+      ["tieBreakBudget", (c) => { configOf(c)["tieBreakBudget"] = { maxTieBreakRate: 0.5, maxTieBreakCalls: 8 }; }],
+      ["primaryAPromptDigest", (c) => {
+        (promptsOf(c, "primaryA")["J-EQUIV"] as Record<string, unknown>)["promptDigest"] = dig("f");
+      }],
+      ["primaryBPromptId", (c) => {
+        (promptsOf(c, "primaryB")["J-CITE"] as Record<string, unknown>)["promptId"] = "prompt-cite-v2";
+      }],
+      ["tieBreakerRubricVersion", (c) => {
+        (promptsOf(c, "tieBreaker")["J-STRUCT"] as Record<string, unknown>)["rubricVersion"] = "r2";
+      }],
+      ["custodyTestPolicy", (c) => { (c.custody as Record<string, unknown>)["testPolicy"] = "SEALED_ONE_SHOT"; }],
+      ["custodyEvalOpenSize", (c) => { (c.custody as Record<string, unknown>)["evalOpenSize"] = 1; }],
+      ["metricsPrimary", (c) => { (c.metrics as Record<string, unknown>)["primary"] = "FieldF1_pw"; }],
+      ["gateEstimatorDev", (c) => {
+        const metrics = c.metrics as Record<string, unknown>;
+        (metrics["gateEstimator"] as Record<string, unknown>)["dev"] = "unanimous_2of2";
+      }],
+      ["denominators", (c) => { (c.metrics as Record<string, unknown>)["denominators"] = ["full", "strict"]; }],
+      ["supportFloors", (c) => {
+        (c.metrics as Record<string, unknown>)["supportFloors"] = { recallResolvedPositives: 40, precisionEligiblePredictions: 30 };
+      }],
+      ["qualityCeilings", (c) => {
+        (c.metrics as Record<string, unknown>)["qualityCeilings"] = { maxPrimaryDisagreementRate: 0.1, maxArticleFailureOrUnreadRate: 0.02 };
+      }],
+      ["diagnosticFieldBudget", (c) => { (c.metrics as Record<string, unknown>)["diagnosticFieldBudget"] = { maxUnits: 2000 }; }],
+      ["coPublishedOrder", (c) => {
+        (c.metrics as Record<string, unknown>)["coPublished"] = ["ArticleFailureOrUnreadRate_art", "EventPrecision_adj"];
+      }],
+      ["toleranceSeedAccept", (c) => {
+        (c.toleranceSeed as Record<string, unknown>)["tolerableFuzziness_MustAccept"] = ["Another tolerable case"];
+      }],
+      ["obligationEnumeratorId", (c) => {
+        (c.obligationEnumerator as Record<string, unknown>)["id"] = "tkm-lota-obligations-b";
+      }],
+      ["obligationEnumeratorVersion", (c) => {
+        (c.obligationEnumerator as Record<string, unknown>)["version"] = "1.0.1";
+      }],
+      ["cardVersion", (c) => { c["cardVersion"] = "1.0.1"; }],
     ];
-    for (const edit of edits) expect(accepted(value(edit)).cardDigest).not.toBe(first.cardDigest);
+    for (const [label, edit] of edits) {
+      const digest = accepted(value(edit)).cardDigest;
+      expect(`${label}: ${digest}`).not.toBe(`${label}: ${first.cardDigest}`);
+    }
     expect(Object.isFrozen(first.card)).toBe(true);
     expect(Object.isFrozen(first.card.classes)).toBe(true);
     expect(Object.isFrozen(first.card.judges.judgeConfigs)).toBe(true);
