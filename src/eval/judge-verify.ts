@@ -3,37 +3,28 @@
 // verifies source-cache provenance; 2-of-2 / 2-of-3 resolution lives in judge-verify-resolver.ts.
 import { parseJudgeVerdicts } from "../citation-validator/schemas.js";
 import { parseJudgeRunManifest } from "./judge-manifest.js";
-import type { DigestOrNull, JudgeRunManifestPayload } from "./judge-manifest.js";
 import { parseJudgeTieBreak } from "./judge-tiebreak.js";
 import { assertClosedVerifyInputs } from "./judge-verify-closed.js";
 import { assertNoTieBreakRecordsOnDisabledPartition, assertPopulationCounters, assertPrimaryLedgerBoundToEligible,
   replayTieBreakBudget, resolveEligibleUnits } from "./judge-verify-resolver.js";
 import { canonicalBytes, digestOfPreimage, sha256Hex, tryCanonicalBytes } from "../ontology-guardian/canonical.js";
-import type { JudgeVerdictRecord, Sha256Hex } from "./judge-types.js";
-export interface JudgeVerifyEligibleUnit { readonly unitId: string; readonly isAudit: boolean;
-  readonly keyPrimaryA: Sha256Hex; readonly keyPrimaryB: Sha256Hex; readonly keyTieBreaker: Sha256Hex }
-export interface JudgeRunEvidenceBundle { readonly primaryFile: unknown; readonly auditPrimaryFile?: unknown;
-  readonly tieBreakFile: unknown; readonly manifest: unknown }
-export interface JudgeSourceCache { readonly bundle: JudgeRunEvidenceBundle; readonly registered: RegisteredJudgeRun }
-type RegisteredCore = Pick<JudgeRunManifestPayload, "schema" | "cardDigest" | "stubDigest" | "extractionRunDigest" | "sourceBundleDigest" | "partition" |
-  "claimLevel" | "judgeConfigId" | "judgeConfigDigest" | "tieBreakPartitions" | "makerMapVersion" | "makerMapDigest" | "primarySeats" |
-  "tieBreakerSeat" | "primaryJudges" | "tieBreaker" | "sealedMakerAllowlist" | "tieBreakBudget">;
-export interface RegisteredJudgeRun extends RegisteredCore { readonly datasetDigest: DigestOrNull;
-  readonly eligibleUnits: readonly JudgeVerifyEligibleUnit[]; readonly bundleOnlyDiscovery?: boolean;
-  readonly sourceCaches?: readonly JudgeSourceCache[] }
-export interface JudgeUnitResolution { readonly unitId: string; readonly isAudit: boolean;
-  readonly outcome: "accepted" | "rejected" | "unresolved"; readonly basis: "unanimous_2of2" | "majority_2of3" | "unresolved";
-  readonly status?: string }
-export type JudgeVerifyResult = Pick<JudgeRunManifestPayload, "partition" | "claimLevel" | "primaryCompletedUnits" | "disagreementUnits" |
-  "uniqueTieBreakKeys" | "K_max" | "cachedTieBreakHits" | "attemptedLiveTieBreakCalls" | "uncalledDisagreements" | "tieBreakCapStopped"> &
-  { readonly manifestDigest: Sha256Hex; readonly resolutions: readonly JudgeUnitResolution[] };
+import type { JudgeVerdictRecord } from "./judge-types.js";
+import type { JudgeRunEvidenceBundle, JudgeVerifyEligibleUnit, JudgeVerifyResult, RegisteredJudgeRun } from "./judge-verify-types.js";
+export type { JudgeRunEvidenceBundle, JudgeSourceCache, JudgeUnitResolution, JudgeVerifyEligibleUnit,
+  JudgeVerifyResult, RegisteredJudgeRun } from "./judge-verify-types.js";
 type Rec = Record<string, unknown>;
 type PrimFile = ReturnType<typeof parseJudgeVerdicts>;
 type Manifest = ReturnType<typeof parseJudgeRunManifest>;
 interface InternalOut { readonly result: JudgeVerifyResult; readonly primary: PrimFile; readonly audit: PrimFile | null;
   readonly tieRecords: JudgeVerdictRecord[] }
-const fail = (code: string, msg: string): never => { throw Object.assign(new Error(`eval-judge-verify: ${code}: ${msg}`), { code }); };
-const need = (cond: unknown, code: string, msg: string): void => { if (!cond) fail(code, msg); };
+function fail(code: string, msg: string): never {
+  throw Object.assign(new Error(`eval-judge-verify: ${code}: ${msg}`), { code });
+}
+function need(cond: unknown, code: string, msg: string): void {
+  if (!cond) {
+    fail(code, msg);
+  }
+}
 const same = (a: unknown, b: unknown): boolean => tryCanonicalBytes(a) !== null && tryCanonicalBytes(a) === tryCanonicalBytes(b);
 const shaOf = (v: unknown): string => sha256Hex(canonicalBytes(v) + "\n");
 const setEq = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every((x) => b.has(x));
@@ -41,7 +32,7 @@ function verifyInternal(bundle: JudgeRunEvidenceBundle, reg: RegisteredJudgeRun,
   assertClosedVerifyInputs(bundle, reg);
   const manifest = parseJudgeRunManifest(bundle.manifest);
   if (manifest.partition === "test") fail("unsupported_until_em_t2", "test partition requires EM-T2");
-  if (manifest.partition !== "discovery" && manifest.partition !== "dev" && manifest.partition !== "test") {
+  if (manifest.partition !== "discovery" && manifest.partition !== "dev") {
     fail("unsupported_until_em_m1c2", "confirmation requires EM-M1c2");
   }
   if (manifest.claimLevel === "confirmation") fail("unsupported_until_em_m1c2", "confirmation requires EM-M1c2");
@@ -55,6 +46,10 @@ function verifyInternal(bundle: JudgeRunEvidenceBundle, reg: RegisteredJudgeRun,
     need(same((manifest as unknown as Rec).datasetDigest, reg.datasetDigest), "registered_mismatch", "datasetDigest differs");
     need(same(manifest.extractionRunDigest, reg.extractionRunDigest), "extractionRunDigest_mismatch",
       "extractionRunDigest differs from registered input");
+    const regProv = (reg as unknown as Rec).inputCacheProvenance;
+    if (regProv !== undefined) {
+      need(same(manifest.inputCacheProvenance, regProv), "source_cache_provenance_mismatch", "inputCacheProvenance differs from registered input");
+    }
     need(!(manifest.claimLevel === "discovery" && manifest.extractionRunDigest === null && reg.bundleOnlyDiscovery !== true),
       "extractionRunDigest_mismatch", "null extractionRunDigest only on bundle-only discovery");
     const eligible = [...reg.eligibleUnits].sort((a, b) => (a.unitId < b.unitId ? -1 : 1));
@@ -77,12 +72,15 @@ function verifyInternal(bundle: JudgeRunEvidenceBundle, reg: RegisteredJudgeRun,
     need(same(tieFile.primaryJudges, manifest.primaryJudges) && same(tieFile.tieBreaker, manifest.tieBreaker), "file_digest_mismatch", "tie judges mismatch");
     need(!primary.records.some((r) => audit?.records.some((a) => a.judgeKey === r.judgeKey)), "primary_audit_overlap", "primary and audit records overlap");
     return verifyLedger(reg, manifest, eligible, primary, audit, tieFile.records as JudgeVerdictRecord[], seen);
-  } finally { seen.delete(manifest.manifestDigest); }
+  } finally {
+    seen.delete(manifest.manifestDigest);
+  }
 }
 function verifyLedger(reg: RegisteredJudgeRun, manifest: Manifest, eligible: JudgeVerifyEligibleUnit[], primary: PrimFile,
   audit: PrimFile | null, tieRecords: JudgeVerdictRecord[], seen: Set<string>): InternalOut {
   const resolved = (disp: string): boolean => disp === "cache_hit" || disp === "live_resolved";
-  const primLedger = manifest.keyLedger.primary, tieLedger = manifest.keyLedger.tieBreak;
+  const primLedger = manifest.keyLedger.primary;
+  const tieLedger = manifest.keyLedger.tieBreak;
   const primBySlot = new Map(primLedger.map((e) => [`${e.judgeKey}|${e.seat}`, e]));
   assertPrimaryLedgerBoundToEligible(eligible, primLedger);
   const residResolved = new Set(primLedger.filter((e) => resolved(e.disposition) && !e.isAudit).map((e) => e.judgeKey));
