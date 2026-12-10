@@ -1,14 +1,12 @@
-// EM-M0 (SPEC §2 stub paragraph, §5.4, §9.3): engram.eval.card-stub/v1.
+// EM-M0 (SPEC §2 stub paragraph, §5.4, §9.3): engram.eval.card-stub/v1 — parsing and closedness.
 // Fixtures build their own parser with createCardStubParser + createTrioValidator (L01F style):
 // the production parseCardStub binds the frozen production validateJudgeTrio and takes one
 // argument, so no test seam can weaken the production rows (production seats are still unpinned).
+// Digest, preimage and freezing assertions live in eval-card-stub-digest.test.ts.
 import { describe, expect, it } from "vitest";
-import { canonicalBytes, digestOfPreimage } from "../src/ontology-guardian/canonical.js";
 import { createTrioValidator, type SeatRow } from "../src/eval/seat-registry.js";
-import type { JudgeTrio } from "../src/eval/judge-trio.js";
 import type { JudgeIdentity, JudgeSeat, Sha256Hex } from "../src/eval/judge-types.js";
-import { createCardStubParser, isOpenPartition, judgeConfigDigest, OPEN_PARTITIONS, parseCardStub, SEALED_PARTITIONS, stubDigestOf,
-  type CardStub, type CardStubJudgeConfig } from "../src/eval/task-card.js";
+import { createCardStubParser, isOpenPartition, OPEN_PARTITIONS, parseCardStub, SEALED_PARTITIONS, type CardStub } from "../src/eval/task-card.js";
 
 const D1 = "a".repeat(64);
 const D_MISSION = "c".repeat(64);
@@ -24,7 +22,6 @@ const ROWS: readonly SeatRow[] = [
 const seat = (seatId: string, identity: JudgeIdentity): JudgeSeat => ({ provider: "mesh", seatId, identity });
 const sA = () => seat("atlas-seat-1", A), sB = () => seat("boreal-seat-1", B), sC = () => seat("cobalt-seat-1", C);
 const sAux = () => seat("atlas-seat-2", AUX);
-const trio = (primaryA: JudgeSeat, primaryB: JudgeSeat, tieBreaker: JudgeSeat): JudgeTrio => ({ primaryA, primaryB, tieBreaker });
 const parse = createCardStubParser(createTrioValidator(ROWS));
 const CONFIG: Record<string, unknown> = {
   judgeConfigId: "cfg-1", primaryA: sA(), primaryB: sB(), tieBreaker: sC(),
@@ -52,10 +49,10 @@ describe("eval card stub (EM-M0, SPEC §2, §5.4, §9.3)", () => {
   it("stub_refuses_two_seat_or_shared_maker_trio", () => {
     expect(reasonOf(value({ judgeConfig: omit(CONFIG, "tieBreaker") }))).toMatch(/tieBreaker/);
     const validate = createTrioValidator(ROWS);
-    const sharedMaker = trio(sA(), sAux(), sC());
+    const sharedMaker = { primaryA: sA(), primaryB: sAux(), tieBreaker: sC() };
     expect(validate(sharedMaker)).toEqual({ ok: false, reason: "judges must come from three different makers" });
     expect(reasonOf(value({ judgeConfig: config({ primaryB: sAux() }) }))).toBe(validate(sharedMaker).reason);
-    expect(validate(trio(sA(), sA(), sC())).reason).toBe("duplicate seat");
+    expect(validate({ primaryA: sA(), primaryB: sA(), tieBreaker: sC() }).reason).toBe("duplicate seat");
     expect(reasonOf(value({ judgeConfig: config({ primaryB: sA() }) }))).toBe("duplicate seat");
     expect(reasonOf(value({ judgeConfig: config({ primaryB: { provider: "mesh", seatId: "boreal-seat-1" } }) }))).toMatch(/identity/);
     expect(parseCardStub.length).toBe(1);
@@ -89,17 +86,6 @@ describe("eval card stub (EM-M0, SPEC §2, §5.4, §9.3)", () => {
     expect(reasonOf(value({ judgeConfig: config({ primaryA: strayIdentity }) }))).toMatch(/primaryA\.identity must be a closed object/);
     const strayCalls = { maxTieBreakRate: 0.5, maxTieBreakCalls: undefined };
     expect(reasonOf(value({ judgeConfig: config({ tieBreakBudget: strayCalls }) }))).toMatch(/integer >= 0/);
-  });
-
-  it("parsed_stub_freezes_every_nested_node", () => {
-    const judgeConfig = accepted(value()).stub.judgeConfig;
-    const nodes = [judgeConfig, judgeConfig.tieBreakBudget, judgeConfig.tieBreakPartitions, judgeConfig.sealedMakerAllowlist,
-      judgeConfig.primaryA, judgeConfig.primaryB, judgeConfig.tieBreaker, judgeConfig.primaryA.identity];
-    expect(nodes.map((node) => Object.isFrozen(node)), "every parsed node is frozen").toEqual(nodes.map(() => true));
-    const rate = judgeConfig.tieBreakBudget as { maxTieBreakRate: number };
-    expect(() => { rate.maxTieBreakRate = 0.99; }).toThrow(TypeError);
-    const mutableSeat = judgeConfig.primaryA as { seatId: string };
-    expect(() => { mutableSeat.seatId = "atlas-seat-2"; }).toThrow(TypeError);
   });
 
   it("sealed_allowlist_accepts_empty_or_exact_primary_pair_only", () => {
@@ -158,65 +144,6 @@ describe("eval card stub (EM-M0, SPEC §2, §5.4, §9.3)", () => {
     expect(partitions(["dev", "eval-open", "test"])).toEqual(["dev", "eval-open", "test"]);
     expect(partitions([...OPEN_PARTITIONS])).toEqual(["dev", "eval-open", "test"]);
     expect(Object.isFrozen(partitions(["dev"]))).toBe(true);
-  });
-
-  it("tiebreak_partitions_bound_into_stub_and_config_digests", () => {
-    const stubOf = (list: readonly string[]) => accepted(value({ judgeConfig: config({ tieBreakPartitions: list }) }));
-    const dev = stubOf(["dev"]), devTest = stubOf(["dev", "test"]), all = stubOf(["dev", "eval-open", "test"]);
-    expect(new Set([dev, devTest, all].map((s) => judgeConfigDigest(s.stub.judgeConfig))).size).toBe(3);
-    expect(new Set([dev, devTest, all].map((s) => s.stubDigest)).size).toBe(3);
-    expect(new Set([dev, devTest, all].map((s) => s.stub.judgeConfig.judgeConfigId))).toEqual(new Set(["cfg-1"]));
-    const content = {
-      primaryA: { provider: "mesh", seatId: "atlas-seat-1", identity: { model: "model-a", modelVersion: "va", promptDigest: D1, promptId: "rubric-1" } },
-      primaryB: { provider: "mesh", seatId: "boreal-seat-1", identity: { model: "model-b", modelVersion: "vb", promptDigest: D1, promptId: "rubric-1" } },
-      tieBreaker: { provider: "mesh", seatId: "cobalt-seat-1", identity: { model: "model-c", modelVersion: "vc", promptDigest: D1, promptId: "rubric-1" } },
-      tieBreakBudget: { maxTieBreakRate: 0.25, maxTieBreakCalls: 8 },
-      tieBreakPartitions: ["dev"], sealedMakerAllowlist: ["atlas", "boreal"],
-    };
-    expect(judgeConfigDigest(dev.stub.judgeConfig)).toBe(digestOfPreimage({ kind: "eval-judge-config/v1", ...content }));
-    const stray = { ...dev.stub.judgeConfig, stray: 1 } as CardStubJudgeConfig;
-    expect(judgeConfigDigest(stray)).toBe(judgeConfigDigest(dev.stub.judgeConfig));
-    const expectedStub = {
-      schema: "engram.eval.card-stub/v1", taskId: "task-office", cardVersion: "1.0.0",
-      missionDigest: D_MISSION, fieldSchemaDigest: D_FIELD, claimLevel: "discovery",
-      judgeConfig: { judgeConfigId: "cfg-1", ...content },
-    };
-    expect(dev.stubDigest).toBe(digestOfPreimage(expectedStub));
-    expect(digestOfPreimage(dev.stub)).toBe(dev.stubDigest);
-    expect(stubDigestOf(dev.stub)).toBe(dev.stubDigest);
-    expect(stubDigestOf({ ...dev.stub, stray: 1 } as CardStub)).toBe(dev.stubDigest);
-    expect(stubOf(["dev"]).stubDigest).toBe(dev.stubDigest);
-    const noCalls = accepted(value({ judgeConfig: config({ tieBreakBudget: { maxTieBreakRate: 0.25 } }) }));
-    const zeroCalls = accepted(value({ judgeConfig: config({ tieBreakBudget: { maxTieBreakRate: 0.25, maxTieBreakCalls: 0 } }) }));
-    expect(digestOfPreimage(noCalls.stub)).toBe(noCalls.stubDigest);
-    expect(noCalls.stubDigest).not.toBe(zeroCalls.stubDigest);
-    expect(judgeConfigDigest(noCalls.stub.judgeConfig)).not.toBe(judgeConfigDigest(zeroCalls.stub.judgeConfig));
-  });
-
-  it("stub_digest_is_canonical_and_stamps_discovery", () => {
-    const parsed = accepted(value());
-    const stub = parsed.stub;
-    expect(stub.claimLevel).toBe("discovery");
-    expect(parsed.stubDigest).toMatch(/^[0-9a-f]{64}$/);
-    for (const claimLevel of ["selection", "confirmation", "Discovery", undefined, null]) {
-      expect(reasonOf(value({ claimLevel })), String(claimLevel)).toMatch(/claimLevel must be discovery/);
-    }
-    expect(reasonOf(value({ schema: "engram.eval.card-stub/v2" }))).toMatch(/schema/);
-    expect(reasonOf(value({ taskId: " task-office" }))).toMatch(/taskId/);
-    expect(reasonOf(value({ taskId: "" }))).toMatch(/taskId/);
-    expect(reasonOf(value({ cardVersion: "" }))).toMatch(/cardVersion/);
-    expect(reasonOf(value({ cardVersion: 1 }))).toMatch(/cardVersion/);
-    expect(reasonOf(value({ missionDigest: "c".repeat(63) }))).toMatch(/missionDigest/);
-    expect(reasonOf(value({ fieldSchemaDigest: "Z".repeat(64) }))).toMatch(/fieldSchemaDigest/);
-    expect(reasonOf(value({ classes: [] }))).toMatch(/closed object/);
-    const reordered = {
-      claimLevel: "discovery", judgeConfig: config(), fieldSchemaDigest: D_FIELD, missionDigest: D_MISSION,
-      cardVersion: "1.0.0", taskId: "task-office", schema: "engram.eval.card-stub/v1",
-    };
-    expect(accepted(reordered).stubDigest).toBe(parsed.stubDigest);
-    expect(accepted(JSON.parse(canonicalBytes(stub))).stubDigest).toBe(parsed.stubDigest);
-    expect(accepted(value({ taskId: "task-other" })).stubDigest).not.toBe(parsed.stubDigest);
-    expect(accepted(value({ judgeConfig: config({ judgeConfigId: "cfg-2" }) })).stubDigest).not.toBe(parsed.stubDigest);
   });
 
   it("stub_refuses_sealed_partitions", () => {
