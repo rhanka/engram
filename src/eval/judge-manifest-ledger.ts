@@ -25,7 +25,7 @@ const need: (cond: unknown, msg: string) => asserts cond = (cond, msg) => { if (
 const isObj = (v: unknown): v is Rec => typeof v === "object" && v !== null && !Array.isArray(v);
 const exactOpt = (v: unknown, req: readonly string[], opt: readonly string[], what: string): Rec =>
   !isObj(v) ? fail(`${what} must be an object`) :
-  Object.keys(v as Rec).every((k) => [...req, ...opt].includes(k)) && req.every((k) => Object.hasOwn(v as Rec, k)) ? v as Rec :
+  Object.keys(v as Rec).every((k) => [...req, ...opt].includes(k)) && req.every((k) => Object.keys(v as Rec).includes(k)) ? v as Rec :
   fail(`${what} must be closed`);
 const exact = (v: unknown, keys: readonly string[], what: string): Rec => exactOpt(v, keys, [], what);
 const dig = (v: unknown): v is Sha256Hex => isDigest(v);
@@ -34,7 +34,7 @@ const one = (v: unknown, set: readonly string[]): boolean => typeof v === "strin
 const srcOk = (e: Rec): boolean => e.disposition === "cache_hit" ? dig(e.sourceManifestDigest) : !Object.hasOwn(e, "sourceManifestDigest");
 const subOk = (e: Rec, ok: readonly string[]): boolean => e.subCause === undefined ||
   (ok.includes(e.disposition as string) && one(e.subCause, JUDGE_SUB_CAUSES));
-export function parseKeyLedgerAndProvenance(m: Rec, sealed: boolean, enabled: boolean, discovery: boolean,
+export function parseKeyLedgerAndProvenance(m: Rec, sealed: boolean, enabled: boolean, discoveryRun: boolean,
   partitions: readonly string[], claimLevels: readonly string[]): void {
   const ledger = exact(m.keyLedger, ["primary", "tieBreak"], "keyLedger");
   need(Array.isArray(ledger.primary) && Array.isArray(ledger.tieBreak), "keyLedger primary/tieBreak must be arrays");
@@ -81,7 +81,8 @@ export function parseKeyLedgerAndProvenance(m: Rec, sealed: boolean, enabled: bo
     need(prevProv < (e.manifestDigest as string), "inputCacheProvenance must be sorted unique by manifestDigest");
     prevProv = e.manifestDigest as string;
   }
-  need(discovery || provs.every((p) => (p as Rec).claimLevel !== "discovery"), "discovery bundles may seed only discovery runs");
+  need(discoveryRun || provs.every((p) => (p as Rec).claimLevel !== "discovery" &&
+    (p as Rec).partition !== "discovery"), "discovery bundles may seed only discovery runs");
   const refs = new Set<string>();
   for (const e of [...primary, ...tieEntries]) if (e.disposition === "cache_hit") refs.add(e.sourceManifestDigest as string);
   need(refs.size === provs.length && provs.every((p) => refs.has((p as Rec).manifestDigest as string)), "provenance must equal cache_hit references");

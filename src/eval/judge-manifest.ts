@@ -54,7 +54,7 @@ const need: (cond: unknown, msg: string) => asserts cond = (cond, msg) => { if (
 const isObj = (v: unknown): v is Rec => typeof v === "object" && v !== null && !Array.isArray(v);
 const exactOpt = (v: unknown, req: readonly string[], opt: readonly string[], what: string): Rec =>
   !isObj(v) ? fail(`${what} must be an object`) :
-  Object.keys(v as Rec).every((k) => [...req, ...opt].includes(k)) && req.every((k) => Object.hasOwn(v as Rec, k)) ? v as Rec :
+  Object.keys(v as Rec).every((k) => [...req, ...opt].includes(k)) && req.every((k) => Object.keys(v as Rec).includes(k)) ? v as Rec :
   fail(`${what} must be closed`);
 const exact = (v: unknown, keys: readonly string[], what: string): Rec => exactOpt(v, keys, [], what);
 const txt = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && v === v.trim();
@@ -133,7 +133,7 @@ export function parseJudgeRunManifest(value: unknown): JudgeRunManifest {
   need(allow.length === 0 || (allow.length === 2 && allow.join("\u0000") === [...makers.slice(0, 2)].sort().join("\u0000")),
     "sealedMakerAllowlist must be [] or the primary makers");
   const enabled = tbp.includes(part as string);
-  parseKeyLedgerAndProvenance(m, sealed, enabled, discovery, JUDGE_PARTITIONS, JUDGE_CLAIM_LEVELS);
+  parseKeyLedgerAndProvenance(m, sealed, enabled, discovery && part === "discovery", JUDGE_PARTITIONS, JUDGE_CLAIM_LEVELS);
   need(isObj(m.unresolvedLedger), "unresolvedLedger must be a map");
   const unres = m.unresolvedLedger as Rec, ukeys = Object.keys(unres);
   need(ukeys.every(txt) && ukeys.every((x, i) => i === 0 || ukeys[i - 1]! < x), "unresolvedLedger keys must be sorted trimmed unitIds");
