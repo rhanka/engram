@@ -180,22 +180,62 @@ describe("S7b §1.6/D-13 validateWorkbookTabs — advisory sheet-index-stale", (
     const [first, second] = half(agreed);
     const rows = (two: unknown, one: unknown): string[][] =>
       [MM_PART_HEAD, ["_workbook", "index/1", second, two], ["_workbook", "index/1", first, one]] as unknown as string[][];
-    for (const [two, one] of [[2, 1], ["2", "1"]]) {
+    for (const [two, one] of [[2, 1], ["2", "1"], [2, "1"], ["2", 1]]) {
       const res = validateWorkbookTabs([{ name: "_engram_metamodels", rows: rows(two, one) }, tab("Diagram A")], R);
       expect(res.diagnostics, JSON.stringify([two, one])).toEqual([]);
     }
   });
-  it("treats gapped parts, repeated unnumbered rows and a numeric value as unreadable (D-13)", () => {
+  it("treats gapped parts and repeated unnumbered rows as unreadable (D-13)", () => {
     const [first, second] = half(agreed), name = "_engram_metamodels";
     const tabs: readonly SheetTab[] = [
       { name, rows: [MM_PART_HEAD, ["_workbook", "index/1", first, 1], ["_workbook", "index/1", second, 3]] },
       { name, rows: [MM_HEAD, ["_workbook", "index/1", first], ["_workbook", "index/1", second]] },
-      { name, rows: [MM_HEAD, ["_workbook", "index/1", 123]] as unknown as string[][] },
     ];
     for (const metamodels of tabs) {
       const res = validateWorkbookTabs([metamodels, tab("Diagram A")], R);
       expect(res.ok).toBe(true);
       expect(codes(res.diagnostics)).toEqual(["sheet-index-stale"]);
+    }
+  });
+  /**
+   * MAJOR 3: a numeric `value` cell beside a complete index part. Coercing it to `""` rejoins the
+   * very same valid index, so only the typed read can report the cell.
+   */
+  it("refuses a numeric value cell beside a complete index part (D-13)", () => {
+    const name = "_engram_metamodels";
+    const payload = (value: unknown): string[][] =>
+      [MM_PART_HEAD, ["_workbook", "index/1", agreed, 1], ["_workbook", "index/1", value, 2]] as unknown as string[][];
+    const control = validateWorkbookTabs([{ name, rows: payload("") }, tab("Diagram A")], R);
+    expect(control.diagnostics, "a blank text part adds nothing, so the index still agrees").toEqual([]);
+    const res = validateWorkbookTabs([{ name, rows: payload(123) }, tab("Diagram A")], R);
+    expect(res.ok).toBe(true);
+    expect(codes(res.diagnostics)).toEqual(["sheet-index-stale"]);
+    expect(res.diagnostics[0]).toMatchObject({ severity: "info", tab: name, row: 2, path: "/value" });
+  });
+  /** MAJOR 3: every rejoin of these parts reproduces `agreed`, so only the numbering rules can refuse. */
+  it("treats duplicate, non-contiguous and mixed numbered/unnumbered parts as unreadable (D-13)", () => {
+    const [first, second] = half(agreed), name = "_engram_metamodels";
+    const rowsOf = (...parts: readonly (readonly unknown[])[]): string[][] => [MM_PART_HEAD, ...parts] as unknown as string[][];
+    const cases: readonly (readonly [string, string[][]])[] = [
+      ["duplicate parts [1,1]", rowsOf(["_workbook", "index/1", first, 1], ["_workbook", "index/1", second, 1])],
+      ["lone part [2]", rowsOf(["_workbook", "index/1", agreed, 2])],
+      ["unnumbered then part 2", rowsOf(["_workbook", "index/1", first, ""], ["_workbook", "index/1", second, 2])],
+      ["part 1 then unnumbered", rowsOf(["_workbook", "index/1", first, 1], ["_workbook", "index/1", second, ""])],
+    ];
+    for (const [label, rows] of cases) {
+      const res = validateWorkbookTabs([{ name, rows }, tab("Diagram A")], R);
+      expect(res.ok, label).toBe(true);
+      expect(codes(res.diagnostics), label).toEqual(["sheet-index-stale"]);
+    }
+  });
+  /** MAJOR 3: the remaining part domains — `1.0` and `01` coerce to the valid position 1 under a lax parse. */
+  it("treats a zero, fractional, zero-padded or NaN part as unreadable (D-13)", () => {
+    const name = "_engram_metamodels";
+    for (const part of [0, 1.5, Number.NaN, "0", "01", "1.0", "1.5", "-1"]) {
+      const rows = [MM_PART_HEAD, ["_workbook", "index/1", agreed, part]] as unknown as string[][];
+      const res = validateWorkbookTabs([{ name, rows }, tab("Diagram A")], R);
+      expect(res.ok, String(part)).toBe(true);
+      expect(codes(res.diagnostics), String(part)).toEqual(["sheet-index-stale"]);
     }
   });
   it("reports a stale index as a non-blocking advisory naming the metamodels tab", () => {
@@ -233,6 +273,20 @@ describe("S7b §1.4 validateWorkbookTabs — advisory sheet-marker-misplaced", (
     expect(res.ok).toBe(true);
     expect(res.diagnostics).toEqual([]);
     expect(res.tabs.map((t) => t.kind)).toEqual(["other", "metamodels", "diagram"]);
+  });
+});
+
+describe("S7b §1.4 validateWorkbookTabs — the reserved metamodels name outranks diagram rows", () => {
+  /** MAJOR 4: `_engram_metamodels` holding a decodable marker row still dispatches as metamodels. */
+  it("keeps the exact metamodels name ahead of diagram-shaped rows on that tab (§1.4)", () => {
+    const reserved = tab("_engram_metamodels");
+    expect(isDiagramTab(reserved.rows), "the reserved tab must carry a decodable marker row").toBe(true);
+    const res = validateWorkbookTabs([reserved, tab("Diagram A")], R, { profileValidator: () => [] });
+    expect(res.tabs[0]!.kind).toBe("metamodels");
+    expect(res.tabs[0]!.imported).toBeUndefined();
+    expect(res.diagrams.map((d) => d.name)).toEqual(["Diagram A"]);
+    expect(res.ok, JSON.stringify(res.diagnostics).slice(0, 600)).toBe(true);
+    expect(res.diagnostics).toEqual([]);
   });
 });
 
