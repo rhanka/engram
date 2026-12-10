@@ -1,6 +1,7 @@
 // archi@2 relations + 151-triple matrix (r4 §3.4, D6, DEC-E5).
 const DATA_PAYLOAD = { name: "dataPayload", kind: "text" as const, required: true, minLength: 2, maxLength: 80 };
 const DATA_ENTITY_REF = { name: "dataEntityRef", kind: "text" as const };
+const MODE = { name: "mode", kind: "enum" as const, values: ["read", "append", "write"], required: true };
 const PROTOCOL = { name: "protocol", kind: "enum" as const, values: ["http-rest", "grpc", "mcp-stdio", "mcp-sse", "mcp-streamable-http", "graphql", "websocket", "amqp", "kafka", "ipc-unix", "in-proc", "cli-exec"], required: true };
 const INTERACTION_MODE = { name: "interactionMode", kind: "enum" as const, values: ["sync-request-reply", "async-event", "async-queue", "bidirectional-stream", "poll"] };
 const CRITICALITY = { name: "criticality", kind: "enum" as const, values: ["tier-0-mission-critical", "tier-1-business-critical", "tier-2-operational", "tier-3-best-effort"] };
@@ -22,7 +23,7 @@ export const ARCHI2_RELATIONS: readonly (readonly [string, readonly string[], re
   ["routesTo", ["api", "service"], ["service", "api", "runtime"], null, [...S2S_ATTRS, ...FLOW_ATTRS]],
   ["invokes", ["actor", "runtime", "service", "component"], ["runtime"], null, []],
   ["uses", ["actor"], ["system", "service"], null, []],
-  ["accesses", ["runtime", "service", "component"], ["store"], null, FLOW_ATTRS],
+  ["accesses", ["runtime", "service", "component"], ["store"], null, [MODE, ...FLOW_ATTRS]],
   ["replicatesTo", ["store", "storageVolume", "service"], ["store", "storageVolume", "service"], null, FLOW_ATTRS],
   ["hostedOn", ["runtime", "service", "store", "storageVolume", "computeNode", "infraZone"], ["computeNode", "infraZone", "facility"], "archi2-deployment", []],
   ["backedByVolume", ["store", "computeNode"], ["storageVolume"], null, []],
