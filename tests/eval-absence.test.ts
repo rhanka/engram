@@ -86,7 +86,11 @@ describe("eval run absence validator (EM-M2a1, SPEC §4)", () => {
     expect(contradiction[0]!.reason).toMatch(/both failed and unread/);
     expect(REFUSALS(run([{ articleId: "a8", failureCode: "" }]))[0]!.reason).toMatch(/failureCode/);
     expect(REFUSALS(run([{ articleId: "" }]))[0]!.reason).toMatch(/articleId/);
-    expect(REFUSALS(run([{ articleId: "a9" }, { articleId: "a9" }]))[0]!.reason).toMatch(/duplicate articleId/);
+    const duplicate = REFUSALS(run([{ articleId: "a9" }, { articleId: "a9" }]));
+    expect(duplicate[0]!.reason).toMatch(/duplicate articleId a9/);
+    expect(duplicate[0]!.articleId).toBe("a9");
+    const mixed = REFUSALS(run([{ articleId: "a9" }, { articleId: "a9" }, { articleId: "a1", values: ["N/A"] }]));
+    expect(mixed.map((entry) => entry.articleId)).toEqual(["a9", "a1"]);
     expect(REFUSALS(run([{ articleId: "a10", values: "N/A" }]))[0]!.reason).toMatch(/values must be an array/);
     expect(REFUSALS(run([{ articleId: "a11", extra: 1 }]))[0]!.reason).toMatch(/closed object/);
     expect(REFUSALS(run("no rows"))[0]!.articleId).toBeNull();
@@ -121,6 +125,13 @@ describe("eval run absence validator (EM-M2a1, SPEC §4)", () => {
     expect(TOKEN_REASON([ABSENT_CONFIRMED_SHAPE, ABSENT_CONFIRMED_SHAPE])).toMatch(/distinct/);
     expect(TOKEN_REASON([ABSENT_CONFIRMED_SHAPE, " "])).toMatch(/trimmed/);
     expect(TOKEN_REASON([ABSENT_CONFIRMED_SHAPE, " ABSENT_NO_EVIDENCE"])).toMatch(/trimmed/);
+    expect(TOKEN_REASON([...MINIMUM_ABSENCE_TOKENS, "N/A"])).toMatch(/ABSENT_/);
+    expect(TOKEN_REASON([...MINIMUM_ABSENCE_TOKENS, "custom_absent"])).toMatch(/ABSENT_/);
+    expect(TOKEN_REASON([...MINIMUM_ABSENCE_TOKENS, "absent_redacted"])).toMatch(/ABSENT_/);
+    expect(TOKEN_REASON([...MINIMUM_ABSENCE_TOKENS, "not mentioned"])).toMatch(/ABSENT_/);
+    expect(Object.isFrozen(validateAbsenceTokens(CARD_TOKENS))).toBe(true);
+    const widened = [...MINIMUM_ABSENCE_TOKENS, "N/A"];
+    expect(REFUSALS(run([{ articleId: "a1", values: ["N/A"] }], widened))[0]!.reason).toMatch(/ABSENT_/);
     expect(TOKEN_REASON([ABSENT_CONFIRMED_SHAPE])).toMatch(new RegExp(ABSENT_NO_EVIDENCE));
     expect(TOKEN_REASON([ABSENT_NO_EVIDENCE])).toMatch(new RegExp(ABSENT_CONFIRMED_SHAPE));
     expect(MINIMUM_ABSENCE_TOKENS).toEqual([ABSENT_CONFIRMED_SHAPE, ABSENT_NO_EVIDENCE]);
@@ -128,5 +139,57 @@ describe("eval run absence validator (EM-M2a1, SPEC §4)", () => {
     const refused = REFUSALS(run([{ articleId: "a1" }], [ABSENT_CONFIRMED_SHAPE]));
     expect(refused[0]!.articleId).toBeNull();
     expect(refused[0]!.reason).toMatch(new RegExp(ABSENT_NO_EVIDENCE));
+  });
+
+  it("free_text_absence_prefixes_respect_word_boundaries", () => {
+    const prose = ["Absenteeism rose 12%.", "Nothingness and Being", "Unknowns remain in Q4", "absentee ballot"];
+    for (const value of prose) {
+      const accepted = ACCOUNTING(run([{ articleId: "a1", values: [value] }]));
+      expect(accepted.counts.positiveValues).toBe(1);
+    }
+    const spaced = REFUSALS(run([{ articleId: "a2", values: ["not mentioned anywhere"] }]));
+    expect(spaced[0]!.reason).toMatch(/free-text absence/);
+    const colon = REFUSALS(run([{ articleId: "a3", values: ["absent: checked region"] }]));
+    expect(colon[0]!.reason).toMatch(/free-text absence/);
+    const dash = REFUSALS(run([{ articleId: "a4", values: ["unknown - Q4 pending"] }]));
+    expect(dash[0]!.reason).toMatch(/free-text absence/);
+  });
+
+  it("undefined_and_nan_values_are_refused", () => {
+    expect(REFUSALS(run([{ articleId: "a1", values: [undefined] }]))[0]!.reason).toMatch(/undefined or NaN/);
+    expect(REFUSALS(run([{ articleId: "a2", values: ["Acme", Number.NaN] }]))[0]!.reason).toMatch(/undefined or NaN/);
+    const nulled = ACCOUNTING(run([{ articleId: "a3", values: [null, "Acme"] }]));
+    expect(nulled.counts.positiveValues).toBe(1);
+    expect(nulled.articles[0]!.positiveValues).toBe(1);
+    const onlyNull = ACCOUNTING(run([{ articleId: "a4", values: [null] }]));
+    expect(onlyNull.articles[0]!.status).toBe("resolved");
+    expect(onlyNull.counts.positiveValues).toBe(0);
+    expect(onlyNull.articles[0]!.absenceTokens).toEqual([]);
+  });
+
+  it("non_plain_rows_are_refused", () => {
+    const dated = Object.assign(new Date(0), { articleId: "a1" });
+    expect(REFUSALS(run([dated]))[0]!.reason).toMatch(/closed object/);
+    class Row {
+      articleId = "a2";
+    }
+    expect(REFUSALS(run([new Row()]))[0]!.reason).toMatch(/closed object/);
+    const mapped = new Map([["articleId", "a3"]]);
+    expect(REFUSALS(run([mapped]))[0]!.reason).toMatch(/closed object/);
+    const bare = Object.create(null) as Record<string, unknown>;
+    bare.articleId = "a3";
+    expect(ACCOUNTING(run([bare])).articles[0]!.articleId).toBe("a3");
+  });
+
+  it("returned_envelopes_and_refusals_are_frozen", () => {
+    const accepted = ACCOUNTING(run([{ articleId: "a1", values: ["Acme"] }]));
+    expect(Object.isFrozen(accepted)).toBe(true);
+    expect(Object.isFrozen(accepted.articles)).toBe(true);
+    const refused = REFUSALS(run([{ articleId: "a1", values: ["N/A"] }]));
+    expect(Object.isFrozen(refused)).toBe(true);
+    expect(Object.isFrozen(refused[0])).toBe(true);
+    expect(Object.isFrozen(validateAbsenceTokens(MINIMUM_ABSENCE_TOKENS))).toBe(true);
+    expect(Object.isFrozen(validateRunAbsence([], MINIMUM_ABSENCE_TOKENS))).toBe(true);
+    expect(Object.isFrozen(validateRunAbsence([{ articleId: "a2" }, { articleId: "a2" }], MINIMUM_ABSENCE_TOKENS))).toBe(true);
   });
 });
