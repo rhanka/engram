@@ -89,58 +89,40 @@ export function ownershipDefects(document: Document, options: { readonly subject
 export const ARCHI2_GRANULARITY_RANK: Readonly<Record<string, number>> = Object.freeze({ system: 0, repo: 1, package: 2, lib: 3, module: 4, function: 5 });
 const AUTHORED = ["runtime", "service", "api", "store"];
 /** D4 `granularityMatrix` derivation from the pinned S1 rows; `undefined` when no row or several rows derive it. */
-const derivedGranularity = (entity: Entity): string | undefined => {
-  const kind: string = entity.type, form = text(entity, "form"), rows = ARCHI2_DOSSIER_DESCRIPTOR.granularityMatrix.filter(([rowKind]) => rowKind === kind);
-  const cells = rows.filter(([, pattern]) => pattern === "*" || form === undefined || (pattern ?? "").split("|").includes(form)).map((cell) => cell[2]);
-  return cells.length === 1 && !cells[0]!.includes("|") ? cells[0] : undefined;
-};
-const rankOf = (granularity: string | undefined): number =>
-  granularity !== undefined && Object.hasOwn(ARCHI2_GRANULARITY_RANK, granularity) ? ARCHI2_GRANULARITY_RANK[granularity] ?? -1 : -1;
-/** D4: derived on `system|repo|package|component`; the authored value wins on the 4 authored-required kinds only. */
-export const granularityOf = (document: Document, id: string): string | undefined => {
-  const entity = document.entities[id], authored = text(entity, "granularity");
-  return authored !== undefined && AUTHORED.includes(entity?.type ?? "") && rankOf(authored) >= 0 ? authored : entity === undefined ? undefined : derivedGranularity(entity);
-};
+const derivedGranularity = (entity: Entity): string | undefined => { const kind: string = entity.type, form = text(entity, "form");
+  const cells = ARCHI2_DOSSIER_DESCRIPTOR.granularityMatrix.filter(([rowKind]) => rowKind === kind).filter(([, pattern]) => pattern === "*" || form === undefined || (pattern ?? "").split("|").includes(form)).map((cell) => cell[2]);
+  return cells.length === 1 && !cells[0]!.includes("|") ? cells[0] : undefined; };
+/** Permitted authored values for a kind, split from the pinned matrix cells (`package|module` on the 4 authored-required kinds). */
+const permitted = (entity: Entity): ReadonlySet<string> => new Set(ARCHI2_DOSSIER_DESCRIPTOR.granularityMatrix.filter(([k]) => k === entity.type).flatMap(([, , c]) => c!.split("|")));
+/** Closed rank lookup; an unresolved rank is `undefined`, never a sentinel. */
+const rankOf = (granularity: string | undefined): number | undefined => granularity !== undefined && Object.hasOwn(ARCHI2_GRANULARITY_RANK, granularity) ? ARCHI2_GRANULARITY_RANK[granularity] : undefined;
+/** D4: derived on `system|repo|package|component`; the authored value wins on the 4 authored kinds only inside the pinned permitted set. */
+export const granularityOf = (document: Document, id: string): string | undefined => { const entity = document.entities[id], authored = text(entity, "granularity");
+  return entity !== undefined && authored !== undefined && AUTHORED.includes(entity.type) && permitted(entity).has(authored) ? authored : entity === undefined ? undefined : derivedGranularity(entity); };
 const segments = (path: string): string[] => path.split(" › ").map((s) => s.normalize("NFC"));
 const SEG = "^[a-zA-Z0-9@._/-]+$";
-/** D4-1/2/3: seg-1 binding, rank minima, and a `[seg1, ...ancestorLeafSegments]` prefix below a `partOf` ancestor whose own path validates. */
-const pathShape = (id: string, document: Document, seen: readonly string[] = []): { readonly ok: boolean; readonly segs: readonly string[] } => {
-  const entity = document.entities[id], path = text(entity, "qualifiedPath");
-  if (path === undefined) return { ok: true, segs: [] };
-  const segs = segments(path), vendorRef = text(entity, "vendorRef"), head = isVendorRef(vendorRef) ? vendorRef : effectiveRepoKey(document, id);
-  const parent = parentOf(document, id, "partOf"), min = rankOf(granularityOf(document, id)) >= 5 ? 3 : 2;
-  const bound = parent === undefined || seen.includes(parent) || (pathShape(parent, document, [...seen, id]).ok && ancestorLeaves(document, id, seen).every((s, index) => segs[index + 1] === s));
-  return { ok: segs.length >= min && segs.length <= 5 && head !== undefined && segs[0] === head && segs.slice(1).every((s) => new RegExp(SEG).test(s)) && bound, segs };
-};
-/** D4-2 `ancestorLeafSegments`, root first: one leaf per `partOf` ancestor — its own last path segment, or its name when unauthored. */
-const ancestorLeaves = (document: Document, id: string, visited: readonly string[] = []): readonly string[] => {
-  const parent = parentOf(document, id, "partOf");
-  if (parent === undefined || visited.includes(parent)) return [];
-  const entity = document.entities[parent], authored = text(entity, "qualifiedPath");
-  return [...ancestorLeaves(document, parent, [...visited, id]), authored === undefined ? (text(entity, "name") ?? "") : segments(authored).at(-1)!];
-};
-/** Code 6: `rank > 1` with missing (when non-derivable), malformed, under-segmented, seg-1- or ancestor-conflicting `qualifiedPath`. */
-export function qualifiedPathDefects(document: Document): readonly EngramDiagnostic[] {
-  const defects: EngramDiagnostic[] = [];
-  for (const [id, entity] of Object.entries(document.entities)) {
-    if (entity.profile !== "archi@2" || !KU.has(entity.type)) continue;
-    const rank = rankOf(granularityOf(document, id)), shape = pathShape(id, document), parent = parentOf(document, id, "partOf");
-    const derived = shape.segs.length > 0 || (parent !== undefined && pathShape(parent, document).ok) || parentOf(document, id, "managedIn") !== undefined;
-    if (rank > 1 && shape.segs.length === 0 && !derived) defects.push(defect("archi2-qualified-path-missing", id, `Rank ${rank} requires an authored qualifiedPath.`));
-    else if (shape.segs.length > 0 && !shape.ok) defects.push(defect("archi2-qualified-path-missing", id, "qualifiedPath is malformed, under-segmented, names another repo in segment 1 or conflicts with its ancestor."));
-  }
-  return defects;
-}
-/** Code 5: authored `granularity` outside the matrix, or a `partOf` child below its parent or equal-rank across kinds (D4). */
-export function granularityDefects(document: Document): readonly EngramDiagnostic[] {
-  const defects: EngramDiagnostic[] = [];
-  for (const [id, entity] of Object.entries(document.entities)) {
-    if (entity.profile !== "archi@2" || !KU.has(entity.type)) continue;
-    const authored = text(entity, "granularity"), derived = derivedGranularity(entity), strict = AUTHORED.includes(entity.type) && authored !== undefined;
-    if (!strict && authored !== undefined && authored !== derived) defects.push(defect("archi2-granularity-mismatch", id, `Authored granularity ${authored} contradicts ${entity.type}.`));
-    const parent = parentOf(document, id, "partOf"), childRank = rankOf(granularityOf(document, id)), parentRank = parent === undefined ? -1 : rankOf(granularityOf(document, parent));
-    if (parent !== undefined && (childRank < parentRank || (childRank === parentRank && document.entities[parent]?.type !== entity.type)))
-      defects.push(defect("archi2-granularity-mismatch", id, `partOf child rank ${childRank} must exceed parent ${parent} across kinds.`));
-  }
-  return defects;
-}
+const validKey = (h: string | undefined): h is string => h !== undefined && (isRepoKey(h) || isVendorRef(h));
+type Inspect = { readonly state: "absent"; readonly head: string | undefined; readonly anchor: boolean; readonly leaves: readonly string[] } | { readonly state: "valid"; readonly segments: readonly string[]; readonly head: string; readonly leaves: readonly string[] } | { readonly state: "invalid"; readonly reason: string };
+/** D4 selected edge: `partOf` first, else `managedIn`; absent vs malformed/ambiguous stay distinct and a broken `partOf` never falls back. */
+const selectedEdge = (document: Document, id: string): { readonly type: string; readonly target: string } | "absent" | "invalid" => { for (const type of ["partOf", "managedIn"]) { const rels = archi2(document, type).filter((r) => r.endpoints.some((e) => e.role === "source" && e.target === id));
+  if (rels.length > 1) return "invalid"; if (rels.length === 1) { const eps = rels[0]!.endpoints, tgt = eps.filter((e) => e.role === "target"); return eps.filter((e) => e.role === "source").length === 1 && tgt.length === 1 ? { type, target: tgt[0]!.target } : "invalid"; } } return "absent"; };
+/** D4 path state by full-chain inspection: authored wins, derivation is read-only, cycles and invalid ancestors propagate. */
+const inspect = (document: Document, id: string, active: readonly string[]): Inspect => { if (active.includes(id)) return { state: "invalid", reason: "CYCLE" }; const entity = document.entities[id];
+  if (entity === undefined || entity.profile !== "archi@2") return { state: "invalid", reason: "TARGET" }; const hasRaw = Object.hasOwn(entity.attributes, "qualifiedPath"), raw = text(entity, "qualifiedPath"), rank = rankOf(granularityOf(document, id)), head = resolveRepoKey(document, id).repoKey, edge = selectedEdge(document, id);
+  if (edge === "invalid") return { state: "invalid", reason: "RELATION" }; let leaves: readonly string[] = [];
+  if (edge !== "absent") { const p = inspect(document, edge.target, [...active, id]); if (p.state === "invalid") return { state: "invalid", reason: p.reason === "CYCLE" ? "CYCLE" : "HOST" }; if (p.state !== "valid" && !p.anchor) return { state: "invalid", reason: "HOST" }; if (head === undefined || p.head !== head) return { state: "invalid", reason: "OWNERSHIP" };
+    if (edge.type === "partOf") { const leaf = (p.state === "valid" ? p.segments.at(-1) : text(document.entities[edge.target], "name")?.normalize("NFC")) ?? ""; if (!new RegExp(SEG).test(leaf)) return { state: "invalid", reason: "LEAF" }; leaves = [...p.leaves, leaf]; } }
+  if (!hasRaw && edge === "absent") return { state: "absent", head, anchor: rank !== undefined && rank <= 1 && validKey(head), leaves: [] }; if (!validKey(head)) return { state: "invalid", reason: "OWNERSHIP" }; if (hasRaw && raw === undefined) return { state: "invalid", reason: "SHAPE" };
+  const s = hasRaw ? segments(raw!) : [head, ...leaves, (text(entity, "name") ?? "").normalize("NFC")]; if (s.length < 2 || s.length > 5) return { state: "invalid", reason: "LENGTH" }; if (s[0] !== head || s.slice(1).some((x) => !new RegExp(SEG).test(x))) return { state: "invalid", reason: "SHAPE" };
+  if (![head, ...leaves].every((x, i) => s[i] === x)) return { state: "invalid", reason: "PREFIX" }; if (s.length < 3 && (rank === 5 || rank === undefined)) return { state: "invalid", reason: rank === 5 ? "LENGTH" : "UNKNOWN_RANK" }; return { state: "valid", segments: s, head, leaves }; };
+/** Code 6: a `partOf`/`managedIn` cycle at any rank, a known `rank > 1` without a VALID path, or an invalid authored path (unproved unknown-rank minimum excepted). */
+export function qualifiedPathDefects(document: Document): readonly EngramDiagnostic[] { const defects: EngramDiagnostic[] = [];
+  for (const [id, entity] of Object.entries(document.entities)) { if (entity.profile !== "archi@2" || !KU.has(entity.type)) continue; const x = inspect(document, id, []), rank = rankOf(granularityOf(document, id)), authored = Object.hasOwn(entity.attributes, "qualifiedPath");
+    if ((x.state === "invalid" && x.reason === "CYCLE") || (rank !== undefined && rank > 1 && x.state !== "valid") || (authored && x.state === "invalid" && x.reason !== "UNKNOWN_RANK")) defects.push(defect("archi2-qualified-path-missing", id, "qualifiedPath is absent and non-derivable, malformed, or conflicts with ownership or its ancestor chain.")); }
+  return defects; }
+/** Code 5: authored `granularity` outside the pinned matrix, or a `partOf` child below its parent or equal-rank across kinds (D4); ordering needs both ranks known. */
+export function granularityDefects(document: Document): readonly EngramDiagnostic[] { const defects: EngramDiagnostic[] = [];
+  for (const [id, entity] of Object.entries(document.entities)) { if (entity.profile !== "archi@2" || !KU.has(entity.type)) continue; const authored = text(entity, "granularity"), contradicts = authored !== undefined && (AUTHORED.includes(entity.type) ? !permitted(entity).has(authored) : authored !== derivedGranularity(entity));
+    if (contradicts) defects.push(defect("archi2-granularity-mismatch", id, `Authored granularity ${authored} contradicts ${entity.type}.`)); const parent = parentOf(document, id, "partOf"), childRank = rankOf(granularityOf(document, id)), parentRank = parent === undefined ? undefined : rankOf(granularityOf(document, parent));
+    if (parent !== undefined && childRank !== undefined && parentRank !== undefined && (childRank < parentRank || (childRank === parentRank && document.entities[parent]?.type !== entity.type))) defects.push(defect("archi2-granularity-mismatch", id, `partOf child rank ${childRank} must exceed parent ${parent} across kinds.`)); }
+  return defects; }
