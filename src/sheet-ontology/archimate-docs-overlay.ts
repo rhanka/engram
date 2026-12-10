@@ -3,15 +3,17 @@
 // ids and labels verbatim in the formal entityTypes block of that row, so this
 // overlay is SPARSE and commonPatterns-led: it describes only the pattern and key
 // types. valueCodec, tabTemplate and rowRules stay generated (D-09 zero drift):
-// the block re-uses the S8a builder's generated skeleton and only re-pins the
-// marker to the archimate@2 pin instead of duplicating that prose. `docs` is a
-// non-hashed sibling (D-06). Zero node:* imports.
+// the block re-uses the S8a builder's generated skeleton and re-pins the marker to
+// the archimate@2 pin instead of duplicating that prose, while the marker literal
+// itself lives only in docs-marker.ts. `docs` is a non-hashed sibling (D-06).
+// Zero node:* imports.
 // M1 (S9 cycle): registering ARCHIMATE_V2_DOCS_OVERLAY in profile-docs.ts closes the
 // runtime cycle profile-docs <-> archimate-docs-overlay, so the builder must not run
 // while either module loads — it would read OVERLAYS inside its temporal dead zone.
 // This module therefore calls it inside buildArchimateDocs() only, and S9 must either
 // import profile-docs here as `import type` and let buildProfileDocs("archimate@2")
 // assemble the block, or resolve OVERLAYS lazily in profile-docs.ts.
+import { markerCell, markerSchema } from "./docs-marker.js";
 import { NATIVE_DIAGRAM_PROFILE_PINS } from "./metamodel-pins.js";
 import { buildProfileDocs, type ProfileDocsExample, type ProfileDocsOverlay } from "./profile-docs.js";
 
@@ -37,14 +39,6 @@ const pin = (): (typeof NATIVE_DIAGRAM_PROFILE_PINS)[number] => {
   const found = NATIVE_DIAGRAM_PROFILE_PINS.find((p) => p.profileId === PROFILE_ID);
   if (found === undefined) throw new Error(`no native diagram pin for ${PROFILE_ID}`);
   return found;
-};
-
-/** §1.2: the canonical marker cell an example tab starts from, pinned to the archimate@2 native (metamodel, ref).
- * The S8b test proves it equals the generated tabTemplate.marker plus documentId, so it cannot drift (D-09). */
-const markerCell = (documentId: string): string => {
-  const native = pin();
-  const head = `format: engram.sheet-diagram/1\ndocumentId: ${documentId}\nschemaVersion:\n  major: 1\n  minor: 1`;
-  return `${head}\nrevision: 1\nmetamodel: ${native.metamodel}\nref: ${native.ref}`;
 };
 
 const SUMMARY = "ArchiMate 3.2 (archimate@2): 61 element types, 11 relationships and groupingContainment. Pick the element type first; "
@@ -100,7 +94,7 @@ const CONSTRAINTS: Field<"constraints"> = {
 
 const EXAMPLES: Field<"examples"> = [
   { title: "Actor role and service", rows: [
-    ["meta", "engram.diagram", markerCell("document:actor-demo")],
+    ["meta", "engram.diagram", markerCell(pin(), "document:actor-demo")],
     ["entity", "entity:actor", "type: business-actor\nattributes:\n  layer: business\n  name: Claims clerk"],
     ["entity", "entity:role", "type: business-role\nattributes:\n  layer: business\n  name: Intake"],
     ["relation", "relation:r1", "type: assignment\nsource: entity:actor\ntarget: entity:role"],
@@ -108,7 +102,7 @@ const EXAMPLES: Field<"examples"> = [
     ["relation", "relation:r2", "type: serving\nsource: entity:svc\ntarget: entity:actor"],
   ] },
   { title: "Component service and data", rows: [
-    ["meta", "engram.diagram", markerCell("document:app-demo")],
+    ["meta", "engram.diagram", markerCell(pin(), "document:app-demo")],
     ["entity", "entity:comp", "type: application-component\nattributes:\n  layer: application\n  name: Price engine"],
     ["entity", "entity:svc", "type: application-service\nattributes:\n  layer: application\n  name: Pricing"],
     ["relation", "relation:r1", "type: realization\nsource: entity:comp\ntarget: entity:svc"],
@@ -116,7 +110,7 @@ const EXAMPLES: Field<"examples"> = [
     ["relation", "relation:r2", "type: access\nsource: entity:comp\ntarget: entity:data\nattributes:\n  accessMode: read-write"],
   ] },
   { title: "Device in a node", rows: [
-    ["meta", "engram.diagram", markerCell("document:tech-demo")],
+    ["meta", "engram.diagram", markerCell(pin(), "document:tech-demo")],
     ["entity", "entity:node", "type: node\nattributes:\n  layer: technology\n  name: App server"],
     ["entity", "entity:device", "type: device\nattributes:\n  layer: technology\n  name: Rack unit"],
     ["relation", "relation:r1", "type: composition\nsource: entity:node\ntarget: entity:device"],
@@ -149,12 +143,11 @@ export const ARCHIMATE_V2_DOCS_OVERLAY: ProfileDocsOverlay = freezeDeep({
 export function buildArchimateDocs(): Readonly<Record<string, unknown>> {
   const generated = buildProfileDocs("generic@2");
   if (generated === null) throw new Error("generic@2 has no generated docs skeleton");
-  const native = pin(), template = generated["tabTemplate"] as Json;
-  const marker = { ...(template["marker"] as Json), metamodel: native.metamodel, ref: native.ref };
+  const template = generated["tabTemplate"] as Json;
   return freezeDeep({
     summary: SUMMARY,
     valueCodec: generated["valueCodec"],
-    tabTemplate: sortDeep({ ...template, marker }) as Json,
+    tabTemplate: sortDeep({ ...template, marker: markerSchema(pin()) }) as Json,
     rowRules: generated["rowRules"],
     entityTypes: sortDeep(ENTITY_TYPES),
     relationTypes: sortDeep(RELATION_TYPES),

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { GOVERNED_PROFILES } from "../src/ontology-guardian/diagram-profiles.js";
 import { ARCHIMATE_V2_DOCS_OVERLAY, buildArchimateDocs } from "../src/sheet-ontology/archimate-docs-overlay.js";
+import { markerSchema } from "../src/sheet-ontology/docs-marker.js";
 import { buildProfileDocs } from "../src/sheet-ontology/profile-docs.js";
 import { NATIVE_DIAGRAM_PROFILE_PINS } from "../src/sheet-ontology/metamodel-pins.js";
 import { NODE_SHEET_CRYPTO_PORT } from "../src/sheet-ontology/node-crypto.js";
@@ -103,7 +104,7 @@ describe("sheet-ontology S8b archimate@2 sparse docs overlay (§4)", () => {
     const generated = buildProfileDocs("generic@2")! as Json, tmpl = DOCS["tabTemplate"] as Json, marker = tmpl["marker"] as Json;
     expect([DOCS["valueCodec"], DOCS["rowRules"]]).toEqual([generated["valueCodec"], generated["rowRules"]]);
     expect(tmpl["header"]).toEqual(["type", "key", "value"]);
-    expect([marker["metamodel"], marker["ref"]]).toEqual([PIN.metamodel, PIN.ref]);
+    expect(marker).toEqual(markerSchema(PIN));
     expect(buildArchimateDocs()).toEqual(DOCS);
     expect([isFrozenDeep(DOCS), isFrozenDeep(ARCHIMATE_V2_DOCS_OVERLAY)]).toEqual([true, true]);
   });
