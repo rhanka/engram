@@ -1,6 +1,7 @@
 // EM-M2b4 (SPEC section 7 deterministic audit; v6 4.3-3): the audit design itself — four
 // strata, n_h = min(20, N_h), pi_i = n_h / N_h, w_i = N_h / n_h — plus the closedness every
-// design input must satisfy before a weight exists. Pure: no clock, no IO, no randomness.
+// design input must satisfy before a weight exists, and the single 0/1 agreement predicate the
+// estimators sum. Pure: no clock, no IO, no randomness.
 import { isDigest } from "../ontology-guardian/types.js";
 import { JUDGE_TYPES, type JudgeType } from "./judge-types.js";
 
@@ -23,11 +24,13 @@ const SEED_KEYS: readonly string[] = ["cardDigest", "datasetManifestDigest", "ru
 export function fail(msg: string): never { throw new RangeError(`INVALID_AUDIT: ${msg}`); }
 
 // Closed plain objects only. A JSON round trip or an upstream seam can hand us anything, and an
-// unread extra key would otherwise ride into a weight or a bootstrap seed label unchecked.
+// unread extra key would otherwise ride into a weight or a bootstrap seed label unchecked. The key
+// set is every own key (symbols and non-enumerables included), not just the enumerable string ones:
+// an extra key nobody can see is still an extra key.
 function closed(value: unknown, what: string, keys: readonly string[]): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) fail(`${what} must be an object`);
   if (Object.getPrototypeOf(value) !== Object.prototype) fail(`${what} must be a plain object`);
-  const own = Object.keys(value);
+  const own = Reflect.ownKeys(value).map(String);
   if (own.length !== keys.length || own.some((key) => !keys.includes(key))) fail(`${what} must be closed to ${keys.join("/")}`);
   return value as Record<string, unknown>;
 }
@@ -35,9 +38,15 @@ function closed(value: unknown, what: string, keys: readonly string[]): Record<s
 const isStratum = (value: unknown): value is AuditStratumId => (AUDIT_STRATA as readonly unknown[]).includes(value);
 const isUnit01 = (value: unknown): value is 0 | 1 => value === 0 || value === 1;
 
+// The single 0/1 every audit estimator sums: judge verdict against the authoritative deterministic
+// label. Lives with the unit type so no estimator can disagree with another about what agreement is.
+export const agrees = (unit: AuditUnit): 0 | 1 => (unit.judgeAccept === unit.deterministic ? 1 : 0);
+
+// A refused enum value is named by its key, never coerced: String(Object.create(null)) throws a
+// TypeError, which would escape the contract's RangeError before fail() ever runs.
 function frameOf(value: unknown): AuditFrame {
   const frame = closed(value, "audit frame", FRAME_KEYS);
-  if (!isStratum(frame.stratumId)) fail(`unknown stratumId ${String(frame.stratumId)}`);
+  if (!isStratum(frame.stratumId)) fail("unknown stratumId");
   if (!Number.isInteger(frame.frameN) || (frame.frameN as number) < 0) fail(`frameN must be a non-negative integer: ${frame.stratumId}`);
   return { stratumId: frame.stratumId, frameN: frame.frameN as number };
 }
@@ -46,8 +55,8 @@ function frameOf(value: unknown): AuditFrame {
 // frame, capacity, one judge type per estimator) is checkUnits' and weigh's job.
 export function unitOf(value: unknown): AuditUnit {
   const unit = closed(value, "audit unit", UNIT_KEYS);
-  if (!isStratum(unit.stratumId)) fail(`unknown stratumId ${String(unit.stratumId)}`);
-  if (!JUDGE_TYPES.some((meta) => meta.type === unit.judgeType)) fail(`unknown judgeType ${String(unit.judgeType)}`);
+  if (!isStratum(unit.stratumId)) fail("unknown stratumId");
+  if (!JUDGE_TYPES.some((meta) => meta.type === unit.judgeType)) fail("unknown judgeType");
   if (typeof unit.groupId !== "string" || unit.groupId.trim() === "") fail("groupId must be a non-empty string");
   if (!isUnit01(unit.judgeAccept)) fail("judgeAccept must be 0 or 1");
   if (!isUnit01(unit.deterministic)) fail("deterministic must be 0 or 1");
@@ -69,18 +78,24 @@ const planRow = (stratumId: AuditStratumId, frameN: number): AuditPlanRow => {
 
 // v6 4.3-3: n_h = min(20, N_h), pi_i = n_h / N_h, w_i = N_h / n_h, one weight per stratum
 // (stratified simple random sample). An empty frame has no weight: null, never 0 or Infinity.
+// Frames are walked by index so a sparse array is refused as a malformed frame: Array.prototype.map
+// skips holes, and the hole would reach new Map() as an undefined entry and throw a TypeError.
 export function auditSamplePlan(frames: readonly AuditFrame[]): readonly AuditPlanRow[] {
   if (!Array.isArray(frames) || frames.length !== AUDIT_STRATA.length) fail("frames must list exactly the four audit strata");
-  const byId = new Map(frames.map((frame) => frameOf(frame)).map((frame) => [frame.stratumId, frame.frameN] as const));
-  if (byId.size !== AUDIT_STRATA.length) fail("duplicate stratumId");
+  const byId = new Map<AuditStratumId, number>();
+  for (let index = 0; index < frames.length; index++) {
+    const frame = frameOf(frames[index]);
+    if (byId.has(frame.stratumId)) fail("duplicate stratumId");
+    byId.set(frame.stratumId, frame.frameN);
+  }
   return Object.freeze(AUDIT_STRATA.map((stratumId) => planRow(stratumId, byId.get(stratumId) as number)));
 }
 
 export const frameSumOf = (plan: readonly AuditPlanRow[]): number => plan.reduce((sum, row) => sum + row.frameN, 0);
 
 // The structural bounds of the draw: a unit needs a non-empty frame, and a stratum can never
-// contribute more units than the n_h it draws, per judge type. That bound is what keeps
-// sum_{i in h} w_i <= N_h, hence the agreement estimate inside [0, 1].
+// contribute more units than the n_h it draws, per judge type. That bound keeps sum_{i in h} w_i <= N_h,
+// so no stratum can out-weigh its own frame inside an estimator.
 const assertCapacity = (unit: AuditUnit, row: AuditPlanRow, counted: Map<string, number>): void => {
   const cell = `${unit.judgeType}:${unit.stratumId}`;
   const count = (counted.get(cell) ?? 0) + 1;
