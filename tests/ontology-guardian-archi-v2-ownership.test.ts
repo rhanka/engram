@@ -223,7 +223,7 @@ describe("archi@2 granularity and qualifiedPath (O2a)", () => {
     const noGranularity = D({ "entity:s": E("entity:s", "service", { qualifiedPath: text("engram › s") }) });
     const badPath = D({ "entity:f": F({ qualifiedPath: text("engram › bad! › f") }) });
     const noScope = D({ "entity:p": E("entity:p", "package", { form: text("library"), ownershipScope: undefined, qualifiedPath: text("engram › p") }) });
-    const noKey = D({ "entity:p": E("entity:p", "package", { form: text("library"), managingRepo: undefined, qualifiedPath: text("engram › p") }) });
+    const noKey = D({ "entity:p": P({ managingRepo: undefined }) });
     const found = [canonicalKey(noGranularity, "entity:s"), canonicalKey(badPath, "entity:f")];
     const also = [canonicalKey(noScope, "entity:p"), canonicalKey(noKey, "entity:p"), canonicalKey(DOC, "entity:missing")];
     expect([...found, ...also]).toEqual([undefined, undefined, undefined, undefined, undefined]);
