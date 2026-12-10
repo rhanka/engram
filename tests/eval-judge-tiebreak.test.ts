@@ -124,10 +124,12 @@ describe("eval judge tiebreak + manifest parsers (EM-J1b1)", () => {
     const tRec = parsed.records.find((r) => r.citationId === u.citationId)!;
     expect(tieBreakKeyOf(u, T)).toBe(judgeKeyOf(u, T));
     expect(tieBreakKeyOf(u, T)).toBe(tRec.judgeKey);
-    const forged = [{ ...tbRecords()[0]!, judgeKey: d("9") }];
+    const original = [tbRecords()[0]!];
+    const forged = [{ ...original[0]!, judgeKey: d("9") }];
     expect(() => parseJudgeTieBreak({
-      ...tbFile(forged), judgeDigest: judgeTieBreakDigest([A, B], T, tbRecords()),
+      ...tbFile(forged), judgeDigest: judgeTieBreakDigest([A, B], T, original),
     })).toThrow();
+    expect(parseJudgeTieBreak(tbFile(forged)).records).toEqual(forged);
   });
   it("manifest_key_ledger_closed_dispositions_incl_disabled_partition", () => {
     const m = parseManifest(basePayload());
@@ -238,6 +240,16 @@ describe("eval judge tiebreak + manifest parsers (EM-J1b1)", () => {
       ...basePayload(),
       inputCacheProvenance: [{ ...prov[0], claimLevel: "discovery" }],
     })).toThrow();
+    expect(() => parseManifest({
+      ...basePayload(), partition: "dev", claimLevel: "discovery",
+      stubDigest: d("a"), cardDigest: null, datasetDigest: null,
+      inputCacheProvenance: [{ ...prov[0], claimLevel: "discovery" }],
+    })).toThrow();
+    expect(parseManifest({
+      ...basePayload(), partition: "discovery", claimLevel: "discovery",
+      stubDigest: d("a"), cardDigest: null, datasetDigest: null, tieBreakPartitions: ["dev", "discovery"],
+      inputCacheProvenance: [{ ...prov[0], partition: "discovery", claimLevel: "discovery" }],
+    }).partition).toBe("discovery");
   });
   it("manifest_refuses_unknown_fields_and_nonboolean_v1_records", () => {
     expect(() => parseManifest({ ...basePayload(), surprise: 1 })).toThrow();
@@ -268,5 +280,15 @@ describe("eval judge tiebreak + manifest parsers (EM-J1b1)", () => {
     const primRecs = [{ ...rec(unit(1), A, true), acceptable: "true" }];
     const prim = { schema: "engram.citation-validator.judge-verdicts/v1", judges: [A, B], records: primRecs, judgeDigest: d("0") };
     expect(() => parseJudgeVerdicts(prim)).toThrow();
+  });
+  it("manifest_closedness_requires_enumerable_required_keys", () => {
+    const hiddenTop = withDigest(basePayload());
+    Object.defineProperty(hiddenTop, "schema", { value: hiddenTop.schema, enumerable: false });
+    hiddenTop.manifestDigest = judgeRunManifestDigest(hiddenTop as unknown as JudgeRunManifestPayload);
+    expect(() => parseJudgeRunManifest(hiddenTop)).toThrow(/must be closed/);
+    const hiddenNested = withDigest(basePayload());
+    const entry = ((hiddenNested.keyLedger as Obj).primary as Obj[])[0]!;
+    Object.defineProperty(entry, "judgeKey", { value: entry.judgeKey, enumerable: false });
+    expect(() => parseJudgeRunManifest(hiddenNested)).toThrow(/must be closed/);
   });
 });
