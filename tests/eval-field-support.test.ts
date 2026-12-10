@@ -19,10 +19,14 @@ describe("field-support (FS-1, SR-1)", () => {
       halfWidthTarget: 0.1, minCitedSupport: 93,
       supportCountedOn: "dev_reference_at_S1_extractor_blind", statusFrozenAt: "S1",
     });
+    expect(Object.isFrozen(SR1_RULE)).toBe(true);
+    expect(() => { (SR1_RULE as unknown as { minCitedSupport: number }).minCitedSupport = 50; }).toThrow();
+    expect(SR1_RULE.minCitedSupport).toBe(93);
     expect(() => nMinFromHalfWidth(WILSON_Z_95, 0)).toThrow();
     expect(() => nMinFromHalfWidth(WILSON_Z_95, 0.5)).toThrow();
     expect(() => nMinFromHalfWidth(0, 0.1)).toThrow();
     expect(() => wilsonHalfWidthWorstCase(-1, WILSON_Z_95)).toThrow();
+    expect(() => wilsonHalfWidthWorstCase(1.5, WILSON_Z_95)).toThrow();
     expect(() => wilsonHalfWidthWorstCase(93, 0)).toThrow();
   });
 
@@ -39,10 +43,15 @@ describe("field-support (FS-1, SR-1)", () => {
       rule({ halfWidthTarget: 0.5 }), rule({ halfWidthTarget: 0 }), rule({ halfWidthTarget: -0.1 }),
       rule({ halfWidthTarget: 0.6 }), rule({ planningRate: 0.49 }), rule({ planningRate: 0 }),
       rule({ z: 0 }), rule({ z: -1 }), rule({ z: Number.NaN }), rule({ z: Number.POSITIVE_INFINITY }),
+      rule({ z: 1, minCitedSupport: 24 }), rule({ z: 1e-6, minCitedSupport: 0 }), rule({ halfWidthTarget: Number.NaN }),
       rule({ method: "wilson95" }), rule({ supportCountedOn: "test_reference" }), rule({ statusFrozenAt: "S4" }),
       null as unknown as FieldSufficiencyRule,
     ];
     for (const r of bad) expect(() => checkSufficiencyRule(r)).toThrow();
+    let caught: unknown;
+    try { checkSufficiencyRule(rule({ minCitedSupport: 92 })); } catch (e) { caught = e; }
+    expect(caught).toBeInstanceOf(RangeError);
+    expect((caught as { code?: unknown }).code).toBe("SUFFICIENCY_RULE_INCONSISTENT");
     expect(() => classifyFieldCells([], rule({ minCitedSupport: 92 }))).toThrow();
   });
 
@@ -67,6 +76,8 @@ describe("field-support (FS-1, SR-1)", () => {
     }
     expect(() => classifyFieldCells([{ eventType: " ", field: "round", nCited: 93 }], SR1_RULE)).toThrow();
     expect(() => classifyFieldCells([{ eventType: "fundraising", field: "", nCited: 93 }], SR1_RULE)).toThrow();
+    expect(() => classifyFieldCells([{ eventType: "fundraising ", field: "round", nCited: 93 }], SR1_RULE)).toThrow();
+    expect(() => classifyFieldCells(null as unknown as Parameters<typeof classifyFieldCells>[0], SR1_RULE)).toThrow();
   });
 
   it("classification_order_is_canonical", () => {
@@ -76,13 +87,18 @@ describe("field-support (FS-1, SR-1)", () => {
       { eventType: "fundraising", field: "buyer", nCited: 10 },
       { eventType: "acquisition", field: "buyer", nCited: 60 },
       { eventType: "fundraising", field: "event_month", nCited: 93 },
+      { eventType: "Deal", field: "buyer", nCited: 1 },
     ];
     const out = classifyFieldCells(input, SR1_RULE);
     expect(out.map((c) => `${c.eventType}/${c.field}`)).toEqual([
-      "acquisition/buyer", "fundraising/buyer", "fundraising/event_month", "fundraising/round", "liquidation/buyer",
+      "Deal/buyer", "acquisition/buyer", "fundraising/buyer", "fundraising/event_month", "fundraising/round", "liquidation/buyer",
     ]);
     expect(input.map((c) => `${c.eventType}/${c.field}`)).toEqual([
-      "liquidation/buyer", "fundraising/round", "fundraising/buyer", "acquisition/buyer", "fundraising/event_month",
+      "liquidation/buyer", "fundraising/round", "fundraising/buyer", "acquisition/buyer", "fundraising/event_month", "Deal/buyer",
     ]);
+    expect(() => classifyFieldCells([
+      { eventType: "fundraising", field: "round", nCited: 93 },
+      { eventType: "fundraising", field: "round", nCited: 94 },
+    ], SR1_RULE)).toThrow();
   });
 });
