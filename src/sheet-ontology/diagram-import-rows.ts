@@ -12,6 +12,7 @@ export { CELL_CHARS, CELL_LFS, coreHeader, extraColumns, hostCell, normalizeCell
 
 export type Mk = (code: SheetDiagnosticCode, subjectRef: string, message: string, path?: string, row?: number) => SheetDiagnostic;
 export interface RawRow { readonly cells: readonly string[]; readonly row: number }
+/** MINOR (round 3): `row` is the physical row supplying `part` 1, or the sole row of an unsplit record. */
 export interface DecodedRow { readonly cells: readonly string[]; readonly row: number; readonly type: string; readonly key: string; readonly value: Record<string, unknown>; readonly continuations?: readonly { readonly row: number; readonly cells: readonly string[] }[] }
 export interface SheetGroup { readonly head: readonly string[]; readonly rows: readonly DecodedRow[]; readonly markerRow: number }
 export type StageResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly diagnostics: readonly SheetDiagnostic[] };
@@ -54,10 +55,14 @@ export function groupRows(data: readonly RawRow[], head: readonly string[], mk: 
   const pi = partIndex(head), vi = head.indexOf("value"), groups = new Map<string, RawRow[]>(), diagnostics: SheetDiagnostic[] = [], maxParts = Number.isFinite(maxPartsCap) ? Math.min(maxPartsCap!, MAX_PARTS_PER_KEY) : MAX_PARTS_PER_KEY;
   let markerRow = 0;
   for (const d of data) {
+    // B-18: a nonempty cell under a missing or blank trailing header refuses before the row is truncated to `head`.
+    const over = d.cells.slice(head.length).map((c, k) => ({ c, at: head.length + k })).filter((x) => x.c !== "");
+    if (over.length > 0) { diagnostics.push(...over.map((x) => mk("sheet-column-value-conflict", x.c, `data cell ${x.at + 1} reads ${JSON.stringify(x.c)} beyond the ${head.length}-column header (§1.1, B-18)`, `/columns/${x.at}`, d.row))); continue; }
     const cells = head.map((_, k) => d.cells[k] ?? "");
     if (cells.every((c) => c === "")) continue;
     if (markerRow === 0) markerRow = d.row;
-    const id = `${cells[0]!.trim()}\u0000${cells[1]!.trim()}`, seen = groups.get(id);
+    // B-17: the grouping identifier is `(type, key)` located by normalized header, never the first two positions.
+    const id = keyOf(cells, head).join("\u0000"), seen = groups.get(id);
     if (seen === undefined) groups.set(id, [d]); else seen.push(d);
   }
   const rows: DecodedRow[] = [];
@@ -99,7 +104,9 @@ export function groupRows(data: readonly RawRow[], head: readonly string[], mk: 
     const id = parsed.value["id"];
     if (id !== undefined && carriesId(target.bucket) && id !== target.mapKey) { refuse("sheet-invalid-key", "inner id differs from the map key (§1.3)", String(id)); continue; }
     // B-15: continuation rows keep their cells so stage 4 can refuse (never silently discard) non-empty claims on them.
-    rows.push({ cells: ordered[0]!.c, row: at, type, key, value: parsed.value, ...(ordered.length > 1 ? { continuations: ordered.slice(1).map((o) => ({ row: o.r, cells: o.c })) } : {}) });
+    // MINOR (round 3): `ordered` is part order, so `row` is the physical row supplying part 1 and column diagnostics
+    // and hook contexts report that row, not whichever part the sheet happened to list first.
+    rows.push({ cells: ordered[0]!.c, row: ordered[0]!.r, type, key, value: parsed.value, ...(ordered.length > 1 ? { continuations: ordered.slice(1).map((o) => ({ row: o.r, cells: o.c })) } : {}) });
   }
   return diagnostics.length > 0 ? { ok: false, diagnostics } : ok({ head, rows, markerRow });
 }

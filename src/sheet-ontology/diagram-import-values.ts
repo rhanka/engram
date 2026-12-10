@@ -9,10 +9,12 @@ import { attributeSchemasOf, decodeAttributes, decodeEndpoints, roleSchemasOf } 
 import { toPointer } from "./diagram-export-guards.js";
 import { diffMetamodelAgainstNative, type MetamodelGapReport } from "./metamodel-diff.js";
 import type { DecodedRow, Mk, StageResult } from "./diagram-import-rows.js";
-import type { DiagramTabMeta, MetamodelNativeStatus, MetamodelPolicy, MetamodelResolver, NativeProfilePin, ProfileMap, ResolvedMetamodel, SheetDiagnostic } from "./types.js";
+import type { DiagramTabMeta, MetamodelLifecycle, MetamodelNativeStatus, MetamodelPolicy, MetamodelResolver, NativeProfilePin, ProfileMap, ResolvedMetamodel, SheetDiagnostic } from "./types.js";
 
 const MM = /^[a-z][a-z0-9-]{0,39}$/, HEX = /^[0-9a-f]{64}$/, DOC_ID = /^document:[A-Za-z0-9._:/-]+$/, PROF_REF = /^[a-z][a-z0-9-]{0,39}@[0-9]+$/;
 const VIEW_KINDS = new Set(["component", "logical", "deployment"]), LANGS = new Set(["fr", "en"]);
+/** §2.2: the complete lifecycle -> status table B-20 restores; digest drift (`modified`) is checked first. */
+const LIFECYCLE_STATUS: Readonly<Record<MetamodelLifecycle, MetamodelNativeStatus>> = { published: "native", draft: "native-draft", deprecated: "native-superseded", superseded: "native-superseded" };
 /** §3.3: the head the merged export keeps per typed bucket, so re-export reproduces the cell bytes. */
 const HEADS: Readonly<Record<string, readonly string[]>> = { entity: ["profile", "type", "attributes"], port: ["attributes", "direction", "name", "owner", "profile", "type"] };
 const nonNegInt = (v: unknown): boolean => typeof v === "number" && Number.isInteger(v) && v >= 0;
@@ -104,23 +106,22 @@ export function resolveSecondaries(meta: DiagramTabMeta, primary: ResolvedMetamo
 
 /**
  * §2.2(stage 5)/§4: the status the refusal reports, recomputed at the refusal so it never depends on
- * whatever advisory `native_status` cell the sheet carried. `invalid` first; then the §2.2 major
- * label: a ref matching an official `(metamodel, ref)` pin is `native` when its digest agrees,
- * `native-draft` when that pin is a draft, and `modified` when the digest moved. A row with no pin
+ * whatever advisory `native_status` cell the sheet carried. `invalid` first; then digest drift
+ * (`modified`) beats the label, else the §2.2 complete lifecycle table: `published` -> `native`,
+ * `draft` -> `native-draft`, `deprecated`/`superseded` -> `native-superseded`. A row with no pin
  * keeps the resolver's classification, since §2.2 derives `custom-*` from a declared `baseRef`.
  */
 export function nativeStatusOf(primary: ResolvedMetamodel, pins: readonly NativeProfilePin[] = []): MetamodelNativeStatus {
   if (primary.nativeStatus === "invalid") return "invalid";
   const pin = primary.pin ?? pins.find((p) => p.metamodel === primary.metamodel && p.ref === primary.ref) ?? null;
   if (pin === null) return primary.nativeStatus;
-  return pin.contentDigest !== primary.contentDigest ? "modified" : pin.lifecycle === "draft" ? "native-draft" : "native";
+  return pin.contentDigest !== primary.contentDigest ? "modified" : LIFECYCLE_STATUS[pin.lifecycle];
 }
 
 /** §4 Stage 5 `[DECISION D-16]`: `refuse-modified` by default; `invalid` refuses under every policy. */
 export function policyRefuses(status: MetamodelNativeStatus, policy: MetamodelPolicy): boolean {
   if (status === "invalid") return true;
   if (policy === "allow") return false;
-  const custom = status === "custom-derived" || status === "custom-unlinked";
   return policy === "refuse-non-native" ? status !== "native" && status !== "native-draft" : status === "modified";
 }
 
