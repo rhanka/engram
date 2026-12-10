@@ -21,7 +21,7 @@ describe("eval judge key (EM-J1, r2 §5)", () => {
   it("resolves makers from (provider, seatId) only, never the model string", () => { expect(makerOfSeat(sA())?.maker).toBe("atlas"); expect(makerOfSeat(sB())?.maker).toBe("boreal");
     expect(makerOfSeat(seat("mesh", "atlas-seat-1", { ...A, model: "model-relabeled" }))?.maker).toBe("atlas");
     expect(makerOfSeat(seat("mesh", "void-seat-9", B))).toBeNull();
-    expect(makerMapVersion).toBe("em-j1.1"); expect(makerMapDigest()).toBe("2436ead93020fdffd7891f393bb4c7d1bf30bb30e78e7b515cca922641cb0128"); expect(makerMapDigest()).toBe(digestOfPreimage({ version: makerMapVersion, entries: { "mesh/atlas-seat-1": { maker: "atlas", family: "atlas" }, "mesh/atlas-seat-2": { maker: "atlas", family: "atlas" }, "mesh/boreal-seat-1": { maker: "boreal", family: "boreal" } } })); });
+    expect(makerMapVersion).toBe("em-j1.2"); expect(makerMapDigest()).toBe("6c1c72ff39abaa1f3e4590a294e59f2ee3c9b606167221c6daf79e5b81a7e1dc"); expect(makerMapDigest()).toBe(digestOfPreimage({ version: makerMapVersion, entries: { "mesh/atlas-seat-1": { maker: "atlas", family: "atlas" }, "mesh/atlas-seat-2": { maker: "atlas", family: "atlas" }, "mesh/boreal-seat-1": { maker: "boreal", family: "boreal" } } })); });
   it("seats: different makers accept; same-maker/unmapped/duplicate-model refuse", () => { expect(validateJudgeSeats([sA(), sB()]).ok).toBe(true);
     expect(validateJudgeSeats([sA(), seat("mesh", "atlas-seat-2", { ...B, model: "model-c" })]).ok).toBe(false);
     expect(validateJudgeSeats([seat("mesh", "atlas-seat-1", { ...A, model: "x1" }), seat("mesh", "atlas-seat-2", { ...B, model: "x2" })]).ok).toBe(false);
