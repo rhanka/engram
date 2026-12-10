@@ -1,11 +1,18 @@
-// Sparx bridge payload contract C1 (spec §4.1): published JSON Schema 2020-12 plus the reader-side gate.
-// The schema is authoritative for shape. This module refuses what a reader must never accept silently:
-// an unknown major (migration required), an undeclared minor (no declared reader compatibility) and any
-// undeclared envelope field. Record and graph validation belong to C4–C7.
+// Sparx bridge payload contract C1 (spec §4.1). The Zod envelope schema below is normative and the
+// published JSON Schema in schema/payload-v1.json is generated from it, never hand-maintained, so the
+// two cannot drift. Reads refuse an unknown major (migration required), an undeclared minor (no
+// declared reader compatibility) and any undeclared envelope field before the structure is accepted.
 //
-// TODO(G0): the permanent bridge root namespace needs approval (§6.1). Only the document-namespace UUID
-// form is fixed here; no namespace value is embedded.
+// Staged binding (§4.1): the envelope references stable record resources that C4 (semantic-v1) and C5
+// (view-v1) will register. Until then every resource is a rejecting placeholder, so no record is
+// silently accepted. C6 binds the real validators, owns the per-field envelope checks and the §8.2
+// projectBinding shape, and enforces the closed §4.1 keyword allowlist on the generated artifact.
+//
+// TODO(G0): the permanent bridge root namespace needs approval (§6.1). Only the document-namespace
+// UUID form is fixed here; no namespace value is embedded.
 // TODO(G0): EA GUID normalisation (§6.1, §6.3) is unknown, so GUID-valued fields stay unconstrained strings.
+
+import { z } from "zod/v4";
 
 /** Published schema identifier: the only envelope schema this reader accepts. */
 export const SPARX_BRIDGE_PAYLOAD_SCHEMA_ID = "urn:sentropic:engram:sparx-bridge:payload:1";
@@ -15,126 +22,113 @@ export const SPARX_BRIDGE_PAYLOAD_MAJOR = 1;
 export const SPARX_BRIDGE_PAYLOAD_MINORS: readonly number[] = [0];
 export const SPARX_BRIDGE_DIGEST_PATTERN = "^sha256:[0-9a-f]{64}$";
 export const SPARX_BRIDGE_UUID_PATTERN = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
-/** Every envelope field the schema declares; anything else is undeclared and refused. */
-export const SPARX_BRIDGE_ENVELOPE_FIELDS: readonly string[] = [
-  "format", "version", "kind", "documentId", "namespace", "sourceRevision",
-  "profileRefs", "mappingDigest", "conventionProfile", "conventionDigest", "baselineDigest",
-  "projectBinding", "coverage", "elements", "connectors", "diagrams", "tombstones", "diagnostics",
-];
+/** Stable record resources: C4/C5 register the record schemas under exactly these identifiers. */
+export const SPARX_BRIDGE_RECORD_RESOURCES = {
+  elements: "urn:sentropic:engram:sparx-bridge:record:element:1",
+  connectors: "urn:sentropic:engram:sparx-bridge:record:connector:1",
+  diagrams: "urn:sentropic:engram:sparx-bridge:record:diagram:1",
+  tombstones: "urn:sentropic:engram:sparx-bridge:record:tombstone:1",
+  diagnostics: "urn:sentropic:engram:sparx-bridge:record:diagnostic:1",
+} as const;
 
-export type PayloadKind = "desired" | "observed";
-export type PayloadCoverage = "complete" | "partial";
-export type PayloadVersion = { readonly major: number; readonly minor: number };
-/** §8.2 local project binding: repository identity when available, managed root GUID, document, binding UUID. */
-export type ProjectBinding = {
-  readonly repository: string | null;
-  readonly managedRootGuid: string;
-  readonly documentId: string;
-  readonly localBindingId: string;
-};
-/** Envelope shared by desired and observed payloads; record arrays are typed by C4 (semantic-v1) and C5 (view-v1). */
-export type PayloadEnvelope = {
-  readonly format: string;
-  readonly version: PayloadVersion;
-  readonly kind: PayloadKind;
-  readonly coverage: PayloadCoverage;
-  readonly documentId: string;
-  readonly namespace: string;
-  readonly sourceRevision: number;
-  readonly profileRefs: readonly string[];
-  readonly mappingDigest: string;
-  readonly conventionProfile: string;
-  readonly conventionDigest: string;
-  readonly baselineDigest: string | null;
-  readonly projectBinding: ProjectBinding | null;
-  readonly elements: readonly unknown[];
-  readonly connectors: readonly unknown[];
-  readonly diagrams: readonly unknown[];
-  readonly tombstones: readonly unknown[];
-  readonly diagnostics: readonly unknown[];
-};
+const digest = z.string().regex(new RegExp(SPARX_BRIDGE_DIGEST_PATTERN));
+/** Rejecting placeholder: a record is refused until C4/C5 supply the schema registered under this id. */
+const placeholderRecord = (resource: string): z.ZodNever => z.never().meta({ id: resource });
+
+/** Normative envelope structure (§4.1); the published payload-v1.json is generated from this object. */
+export const PayloadEnvelopeSchema = z.strictObject({
+  format: z.literal(SPARX_BRIDGE_FORMAT),
+  version: z.strictObject({ major: z.literal(SPARX_BRIDGE_PAYLOAD_MAJOR), minor: z.literal([...SPARX_BRIDGE_PAYLOAD_MINORS]) }),
+  kind: z.enum(["desired", "observed"]),
+  documentId: z.string().min(1),
+  documentNamespace: z.string().regex(new RegExp(SPARX_BRIDGE_UUID_PATTERN)),
+  sourceRevision: z.int().min(0),
+  profileRefs: z.array(z.string().min(1)),
+  mappingDigest: digest,
+  conventionProfile: z.string().min(1),
+  conventionDigest: digest,
+  baselineDigest: z.union([z.null(), digest]),
+  projectBinding: z.union([z.null(), z.looseObject({})]),
+  coverage: z.enum(["complete", "partial"]),
+  elements: z.array(placeholderRecord(SPARX_BRIDGE_RECORD_RESOURCES.elements)),
+  connectors: z.array(placeholderRecord(SPARX_BRIDGE_RECORD_RESOURCES.connectors)),
+  diagrams: z.array(placeholderRecord(SPARX_BRIDGE_RECORD_RESOURCES.diagrams)),
+  tombstones: z.array(placeholderRecord(SPARX_BRIDGE_RECORD_RESOURCES.tombstones)),
+  diagnostics: z.array(placeholderRecord(SPARX_BRIDGE_RECORD_RESOURCES.diagnostics)),
+});
+/** Every envelope field the schema declares; anything else is undeclared and refused. */
+export const SPARX_BRIDGE_ENVELOPE_FIELDS: readonly string[] = Object.keys(PayloadEnvelopeSchema.shape);
+
+export type PayloadEnvelope = z.infer<typeof PayloadEnvelopeSchema>;
 export type ContractDiagnosticCode = "invalid_payload" | "unsupported_payload_version";
 export type ContractDiagnostic = { readonly code: ContractDiagnosticCode; readonly severity: "error"; readonly path: string; readonly message: string };
 export type EnvelopeRead =
   | { readonly ok: true; readonly envelope: PayloadEnvelope }
   | { readonly ok: false; readonly diagnostics: readonly ContractDiagnostic[] };
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const isFilled = (value: unknown): value is string => typeof value === "string" && value.length > 0;
-const matches = (pattern: string, value: unknown): boolean => typeof value === "string" && new RegExp(pattern).test(value);
-const isCount = (value: unknown, minimum: number): value is number => typeof value === "number" && Number.isInteger(value) && value >= minimum;
-const isKind = (value: unknown): value is PayloadKind => value === "desired" || value === "observed";
-const isCoverage = (value: unknown): value is PayloadCoverage => value === "complete" || value === "partial";
-const isBinding = (value: unknown): boolean => value === null || isRecord(value);
-const isTextArray = (value: unknown): boolean => Array.isArray(value) && value.every(isFilled);
-const isDigest = (value: unknown): boolean => matches(SPARX_BRIDGE_DIGEST_PATTERN, value);
-const isDigestOrNull = (value: unknown): boolean => value === null || isDigest(value);
 const diagnostic = (code: ContractDiagnosticCode, path: string, message: string): ContractDiagnostic => ({ code, severity: "error", path, message });
-const pushIf = (defects: ContractDiagnostic[], ok: boolean, path: string, message: string): void => {
-  if (!ok) {
-    defects.push(diagnostic("invalid_payload", path, message));
-  }
-};
+const refusal = (diagnostics: readonly ContractDiagnostic[]): EnvelopeRead => ({ ok: false, diagnostics });
 
-const VERSION_FIELDS: readonly string[] = ["major", "minor"];
-const isVersion = (value: unknown): value is PayloadVersion =>
-  isRecord(value) && Object.keys(value).length === VERSION_FIELDS.length && VERSION_FIELDS.every((field) => isCount(value[field], 0));
-const RECORD_ARRAYS: readonly string[] = ["elements", "connectors", "diagrams", "tombstones", "diagnostics"];
-
-/** Version gate: `null` when the payload is readable, otherwise the reason it must not be read further. */
+/** Version as declared, before compatibility decides: only `checkPayloadVersion` interprets the numbers. */
+const DeclaredVersion = z.strictObject({ major: z.int().min(0), minor: z.int().min(0) });
+/** Version gate: `null` when the version is readable, otherwise why the payload must not be read further. */
 export function checkPayloadVersion(value: unknown, path = "/version"): ContractDiagnostic | null {
-  if (!isVersion(value)) {
-    return diagnostic("invalid_payload", path, "version must declare non-negative integer major and minor only");
+  const declared = DeclaredVersion.safeParse(value);
+  if (!declared.success) return diagnostic("invalid_payload", path, "version must declare non-negative integer major and minor only");
+  if (declared.data.major !== SPARX_BRIDGE_PAYLOAD_MAJOR) {
+    return diagnostic("unsupported_payload_version", path, `major ${declared.data.major} requires migration to major ${SPARX_BRIDGE_PAYLOAD_MAJOR}`);
   }
-  if (value.major !== SPARX_BRIDGE_PAYLOAD_MAJOR) {
-    return diagnostic("unsupported_payload_version", path, `major ${value.major} requires migration to major ${SPARX_BRIDGE_PAYLOAD_MAJOR}`);
-  }
-  if (!SPARX_BRIDGE_PAYLOAD_MINORS.includes(value.minor)) {
-    return diagnostic("unsupported_payload_version", path, `minor ${value.minor} has no declared reader compatibility`);
+  if (!SPARX_BRIDGE_PAYLOAD_MINORS.includes(declared.data.minor)) {
+    return diagnostic("unsupported_payload_version", path, `minor ${declared.data.minor} has no declared reader compatibility`);
   }
   return null;
 }
 
-const envelopeDefects = (input: Record<string, unknown>): ContractDiagnostic[] => {
-  const defects: ContractDiagnostic[] = [];
-  pushIf(defects, input.format === SPARX_BRIDGE_FORMAT, "/format", `format must be "${SPARX_BRIDGE_FORMAT}"`);
-  pushIf(defects, isKind(input.kind), "/kind", "kind must be desired or observed");
-  pushIf(defects, isCoverage(input.coverage), "/coverage", "coverage must be complete or partial");
-  pushIf(defects, isFilled(input.documentId), "/documentId", "documentId must be a non-empty string");
-  pushIf(defects, matches(SPARX_BRIDGE_UUID_PATTERN, input.namespace), "/namespace", "namespace must be a document UUID");
-  pushIf(defects, isCount(input.sourceRevision, 0), "/sourceRevision", "sourceRevision must be a non-negative integer");
-  pushIf(defects, isTextArray(input.profileRefs), "/profileRefs", "profileRefs must be profile reference strings");
-  pushIf(defects, isDigest(input.mappingDigest), "/mappingDigest", "mappingDigest must be a sha256 digest");
-  pushIf(defects, isFilled(input.conventionProfile), "/conventionProfile", "conventionProfile must be a non-empty string");
-  pushIf(defects, isDigest(input.conventionDigest), "/conventionDigest", "conventionDigest must be a sha256 digest");
-  pushIf(defects, isDigestOrNull(input.baselineDigest), "/baselineDigest", "baselineDigest must be null or a sha256 digest");
-  pushIf(defects, isBinding(input.projectBinding), "/projectBinding", "projectBinding must be null or a binding object");
-  for (const field of RECORD_ARRAYS) {
-    pushIf(defects, Array.isArray(input[field]), `/${field}`, `${field} must be an array`);
+const LINE_WIDTH = 130;
+/** Published formatting: a node stays inline while it fits, otherwise one member per row. */
+const renderJson = (value: unknown, indent = ""): string => {
+  const pad = `${indent}  `;
+  const flat = JSON.stringify(value);
+  if (pad.length + flat.length <= LINE_WIDTH) return flat;
+  if (!Array.isArray(value)) {
+    const rows = Object.entries(value as Record<string, unknown>).map(([key, item]) => `${pad}${JSON.stringify(key)}: ${renderJson(item, pad)}`);
+    return `{\n${rows.join(",\n")}\n${indent}}`;
   }
-  return defects;
+  const rows: string[] = [];
+  for (const item of value.map((each) => JSON.stringify(each))) {
+    const last = rows.length - 1;
+    const row = last < 0 ? undefined : rows[last];
+    if (row !== undefined && row.length + item.length + 2 <= LINE_WIDTH) rows[last] = `${row}, ${item}`;
+    else rows.push(`${pad}${item}`);
+  }
+  return `[\n${rows.join(",\n")}\n${indent}]`;
 };
+/** Nested `id`/`$id` differ between zod builds and repeat the `$defs` key: drop them so the artifact reproduces. */
+const stripNestedIdentifiers = (context: { jsonSchema: { id?: unknown; $id?: unknown } }): void => {
+  for (const identifier of ["id", "$id"] as const) delete context.jsonSchema[identifier];
+};
+/** §4.1 generation mechanism: the committed artifact is always this function's output. */
+export function generatePublishedPayloadSchema(): string {
+  const { $schema, ...body } = z.toJSONSchema(PayloadEnvelopeSchema, { target: "draft-2020-12", io: "output", override: stripNestedIdentifiers });
+  return `${renderJson({ $schema, $id: SPARX_BRIDGE_PAYLOAD_SCHEMA_ID, ...body })}\n`;
+}
 
 /**
- * Reads a parsed payload envelope (spec §4.1). The version gate runs before field checks so an unknown
- * major is reported as `unsupported_payload_version`, never as a pile of shape defects. The schema's
- * §8.2 binding fields are published but not yet executed here; loader lots own binding application.
+ * Reads a parsed payload envelope (spec §4.1). The version gate runs before the structural parse so an
+ * unknown major is reported as `unsupported_payload_version`, never as a pile of shape defects.
  */
 export function readPayloadEnvelope(input: unknown): EnvelopeRead {
-  if (!isRecord(input)) {
-    return { ok: false, diagnostics: [diagnostic("invalid_payload", "/", "a bridge payload envelope must be a JSON object")] };
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    return refusal([diagnostic("invalid_payload", "/", "a bridge payload envelope must be a JSON object")]);
   }
-  const undeclared = Object.keys(input).filter((field) => !SPARX_BRIDGE_ENVELOPE_FIELDS.includes(field));
+  const record = input as Record<string, unknown>;
+  const undeclared = Object.keys(record).filter((field) => !SPARX_BRIDGE_ENVELOPE_FIELDS.includes(field));
   if (undeclared.length > 0) {
-    return { ok: false, diagnostics: undeclared.map((field) => diagnostic("invalid_payload", `/${field}`, `undeclared envelope field "${field}"`)) };
+    return refusal(undeclared.map((field) => diagnostic("invalid_payload", `/${field}`, `undeclared envelope field "${field}"`)));
   }
-  const versionRefusal = checkPayloadVersion(input.version);
-  if (versionRefusal !== null) {
-    return { ok: false, diagnostics: [versionRefusal] };
-  }
-  const defects = envelopeDefects(input);
-  if (defects.length > 0) {
-    return { ok: false, diagnostics: defects };
-  }
-  return { ok: true, envelope: input as unknown as PayloadEnvelope };
+  const versionRefusal = checkPayloadVersion(record.version);
+  if (versionRefusal !== null) return refusal([versionRefusal]);
+  const parsed = PayloadEnvelopeSchema.safeParse(input);
+  if (parsed.success) return { ok: true, envelope: parsed.data };
+  return refusal(parsed.error.issues.map((issue) => diagnostic("invalid_payload", `/${issue.path.join("/")}`, issue.message)));
 }
