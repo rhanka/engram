@@ -95,13 +95,14 @@ export function importSheetRowsToDiagram(rawRows: readonly (readonly unknown[])[
   const found = resolvePrimary(read.value, resolver, mk, row.row);
   if (!found.ok) return stop(found.diagnostics, found.verdict);
   const primary = found.value, subject = `${primary.metamodel}|${primary.ref}`, policy = options?.metamodelPolicy ?? "refuse-modified";
-  // §1.2 stage 5: the secondary profiles the tab resolves to, `extraMetamodels` pins first.
-  const secondaries = resolveSecondaries(read.value, primary, resolver, policy, row.row, mk);
-  if (!secondaries.ok) return stop(secondaries.diagnostics);
-  const profiles: ProfileMap = secondaries.value, metas = [...profiles.values()], defs = definitionsOf(rows);
-  // §4 stage 5: the status is recomputed at the refusal point (§2.2 stage 5), not trusted from a cell.
+  // §4 stage 5: the status is recomputed at the refusal point (§2.2 stage 5), not trusted from a cell, and
+  // (B-21) computed as soon as the primary resolves so every later `stop()` carries that verdict.
   const status = nativeStatusOf(primary, resolver.listPins()), gapReport = status === "modified" ? diffMetamodelAgainstNative(primary, resolver.listPins()) : undefined;
   const verdict = { metamodelStatus: status, ...(gapReport === undefined ? {} : { gapReport }) };
+  // §1.2 stage 5: the secondary profiles the tab resolves to, `extraMetamodels` pins first.
+  const secondaries = resolveSecondaries(read.value, primary, resolver, policy, row.row, mk);
+  if (!secondaries.ok) return stop(secondaries.diagnostics, verdict);
+  const profiles: ProfileMap = secondaries.value, metas = [...profiles.values()], defs = definitionsOf(rows);
   if (policyRefuses(status, policy)) {
     const code = status === "invalid" ? "sheet-metamodel-invalid" : "sheet-metamodel-digest-mismatch";
     return stop([mk(code, subject, `metamodelPolicy ${policy} refuses the ${status} row ${subject} (#21)`, "/metamodel", row.row)], verdict);

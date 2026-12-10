@@ -9,7 +9,7 @@ import { escSeg } from "./diagram-import-values.js";
 import type { SheetColumn, SheetDiagnostic } from "./types.js";
 
 const UNESCAPE = (t: string): string => t.replace(/~1/g, "/").replace(/~0/g, "~");
-const CORE = new Set(["type", "key", "value", "part"]);
+const CORE = new Set(["type", "key", "value", "part"]), CORE_KIND = new Set(["type", "key", "value"]);
 /** §1.4 (M-7): a declared column is read by its normalized header wherever it sits; core headers never read as claims. */
 const kv = (row: DecodedRow, head: readonly string[], header: string): string => (CORE.has(header) ? "" : (row.cells[head.indexOf(header)] ?? ""));
 const kvCells = (cells: readonly string[], head: readonly string[], header: string): string => (CORE.has(header) ? "" : (cells[head.indexOf(header)] ?? ""));
@@ -97,6 +97,9 @@ export function reconcileColumns(rows: readonly DecodedRow[], built: readonly De
         const st = pointerState(sourceValue, c.yamlPath), inline = st.present ? renderAt(st.value) : null;
         if (st.present && inline === null) conflict(row.key, `promoted-duplicate: ${c.yamlPath} already reads a non-scalar value in the row value but the column reads ${JSON.stringify(at)} (§1.1)`, c.yamlPath, row.row);
         else if (inline !== null && inline !== at) conflict(row.key, `promoted-duplicate: ${c.yamlPath} already reads ${JSON.stringify(inline)} in the row value but the column reads ${JSON.stringify(at)} (§1.1)`, c.yamlPath, row.row);
+        // B-19: every accepted claim materializes into the reconstruction, so a later column claiming another value
+        // for the same pointer compares against it and refuses, instead of silently overwriting it at merge time.
+        else { const segs = parsePointer(c.yamlPath); if (segs !== null && segs.length > 0) source.set(`${row.type}\u0000${row.key}`, writeAt(sourceValue, segs, at)); }
         continue;
       }
       const inline = renderAt(scalarAt(sourceValue, c.yamlPath));
@@ -104,6 +107,15 @@ export function reconcileColumns(rows: readonly DecodedRow[], built: readonly De
     }
   }
   return diagnostics;
+}
+
+/** §1.1: one accepted promoted claim written at its pointer on a fresh clone of the row value (B-19). */
+function writeAt(value: Record<string, unknown>, segs: readonly string[], cell: unknown): Record<string, unknown> {
+  const clone = JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
+  let cur: Record<string, unknown> = clone;
+  for (const seg of segs.slice(0, -1)) { if (!isRecord(cur[seg])) cur[seg] = {}; cur = cur[seg] as Record<string, unknown>; }
+  cur[segs[segs.length - 1]!] = cell;
+  return clone;
 }
 
 /** §1.1 stage 4: a `promoted` cell merged back at its RFC 6901 pointer, the check above having agreed. */
@@ -119,11 +131,7 @@ export function mergePromoted(row: DecodedRow, columns: readonly SheetColumn[], 
     const cell: unknown = booleanAttr(current, c) && (at === "true" || at === "false") ? at === "true" : at;
     const segs = parsePointer(c.yamlPath);
     if (segs === null || segs.length === 0) continue;
-    const clone = JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
-    let cur: Record<string, unknown> = clone;
-    for (const seg of segs.slice(0, -1)) { if (!isRecord(cur[seg])) cur[seg] = {}; cur = cur[seg] as Record<string, unknown>; }
-    cur[segs[segs.length - 1]!] = cell;
-    value = clone;
+    value = writeAt(value, segs, cell);
   }
   return { ...row, value };
 }
@@ -142,8 +150,11 @@ export function stringifyHostRows(rawRows: readonly (readonly unknown[])[], spec
   const core = spec.columns.slice(0, 3).map((c) => c.trim().toLowerCase());
   const declared = spec.extraColumns ?? spec.columns.slice(hasPart ? 4 : 3);
   const full = [...core, ...(hasPart ? [part] : []), ...declared];
-  const kinds = full.map((_, k) => (k < 3 ? "core" : hasPart && k === 3 ? "part" : "extra") as "core" | "part" | "extra");
+  // B-17: a host cell's kind comes from its normalized header, not from its index (`part` may sit last).
+  const kinds = full.map((h) => (CORE_KIND.has(h.trim().toLowerCase()) ? "core" : h.trim().toLowerCase() === part.toLowerCase() ? "part" : "extra") as "core" | "part" | "extra");
   const mk: Mk = (code, subjectRef, message, path = "", row = 2): SheetDiagnostic => { const d: SheetDiagnostic = { origin: "engram", severity: "error", code, nativeCode: code, path, subjectRef, message, row, column: 1 }; diagnostics.push(d); return d; };
+  // B-18: a nonempty host cell beyond the declared header width refuses instead of disappearing.
+  rawRows.forEach((r, i) => r.slice(full.length).forEach((v, k) => { if (v !== null && v !== undefined && v !== "") mk("sheet-column-value-conflict", "", `host cell ${full.length + k + 1} reads ${JSON.stringify(v)} beyond the ${full.length}-column header (§1.4, B-18)`, `/columns/${full.length + k}`, i + 2); }));
   const cells = rawRows.map((r, i) => kinds.map((kind, k) => hostCell(r[k], kind, mk, i + 2)));
   return diagnostics.length > 0 ? { ok: false, diagnostics } : { ok: true, rows: [full, ...cells], diagnostics };
 }

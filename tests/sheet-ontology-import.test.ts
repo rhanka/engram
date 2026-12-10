@@ -561,9 +561,10 @@ describe("S7a §3.2/§3.3 RFC 6901 threading and numeric spelling (B-7, B-8)", (
     const good = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("entity", "gw", "type: node\nattributes:\n  name: A"),
       sheet("relation", "relation:r1", "type: link\nsource: gw\ntarget: gw")], resolverOf(resolved()));
     expect(good.ok, JSON.stringify(good).slice(0, 400)).toBe(true);
-    const bad = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("relation", "relation:r1", "type: link\nsource: gw\ntarget: gone")], resolverOf(resolved()));
+    // MINOR (round 3): `gw` exists and `gone` does not, so `crossCheck` names the `target` role only.
+    const bad = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("entity", "gw", "type: node\nattributes:\n  name: A"), sheet("relation", "relation:r1", "type: link\nsource: gw\ntarget: gone")], resolverOf(resolved()));
     expect(bad.ok).toBe(false);
-    if (!bad.ok) expect(bad.diagnostics[0]).toMatchObject({ code: "sheet-attribute-codec-error", path: "/relations/relation:r1/source" });
+    if (!bad.ok) expect(bad.diagnostics[0]).toMatchObject({ code: "sheet-attribute-codec-error", path: "/relations/relation:r1/target" });
   });
   it("does not refuse ordinary text attributes containing numeric-looking tokens", () => {
     const res = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("entity", "entity:a", "type: node\nattributes:\n  name: 1e5 0x10 -0")], resolverOf(resolved()));
@@ -869,5 +870,89 @@ describe("S7a round-3 B-15/B-16 + M-6..M-13/B-7 — continuation claims, RFC 690
         expect(res.diagnostics[0]!.message).toContain(`forbidden numeric spelling ${sp}`);
       }
     }
+  });
+});
+
+describe("S7a round-4 B-17..B-21 + MINOR — header-addressed grouping, header width, promoted claims, lifecycle, verdict", () => {
+  const REORD = ["key", "value", "type", "part"];
+  const reord = (type: string, key: string, value: string, part = ""): string[] => [key, value, type, part];
+  const ENTITY = sheet("entity", "entity:a", "type: node\nattributes:\n  name: A");
+  it("B-17: groups by the normalized header, not by cell position (reordered headers, non-adjacent parts, shared key)", () => {
+    // Two parts of one record carry different YAML fragments, `part = 2` sits above `part = 1` and a
+    // second record separates them: a positional id reads `(key, value)` and splits the record in two.
+    const split = importSheetRowsToDiagram([REORD, reord("meta", "engram.diagram", MARK), reord("entity", "entity:a", SPLIT_2, "2"),
+      reord("entity", "entity:b", "type: store\nattributes:\n  name: B"), reord("entity", "entity:a", SPLIT_1, "1")], resolverOf(resolved()));
+    expect(split.ok, JSON.stringify(split).slice(0, 800)).toBe(true);
+    if (split.ok) {
+      expect(Object.keys(split.bundle.document.entities)).toEqual(["entity:a", "entity:b"]);
+      expect(split.bundle.document.entities["entity:a"]!.attributes["name"]).toEqual({ kind: "text", value: WORKED_LONG });
+    }
+    // Two row types sharing one key stay two groups.
+    const shared = importSheetRowsToDiagram([REORD, reord("meta", "engram.diagram", MARK), reord("entity", "gw", "type: node\nattributes:\n  name: A"),
+      reord("relation", "gw", "type: link\nsource: gw\ntarget: gw")], resolverOf(resolved()));
+    expect(shared.ok, JSON.stringify(shared).slice(0, 800)).toBe(true);
+    if (shared.ok) {
+      expect(Object.keys(shared.bundle.document.entities)).toEqual(["gw"]);
+      expect(Object.keys(shared.bundle.document.relations)).toEqual(["gw"]);
+    }
+    // The host adapter classifies its cells by normalized header too: `part` sits 5th here.
+    const host = stringifyHostRows([["entity", "entity:a", "type: node", "note", 0]], { columns: ["type", "key", "value", "note", "part"] });
+    expect(host.ok, JSON.stringify(host)).toBe(false);
+    if (!host.ok) expect(codes(host.diagnostics)).toEqual(["sheet-part-sequence-invalid"]);
+  });
+  it("B-18: refuses a nonempty cell beyond the normalized header width (empty padding stays legal)", () => {
+    const stray = importSheetRowsToDiagram([[...HEAD, ""], sheet("meta", "engram.diagram", MARK, "", [""]),
+      sheet("entity", "entity:a", "type: node\nattributes:\n  name: A", "", ["oops"])], resolverOf(resolved()));
+    expect(stray.ok, JSON.stringify(stray).slice(0, 400)).toBe(false);
+    if (!stray.ok) expect(stray.diagnostics[0]).toMatchObject({ code: "sheet-column-value-conflict", row: 3 });
+    const padded = importSheetRowsToDiagram([[...HEAD, ""], sheet("meta", "engram.diagram", MARK, "", [""]),
+      sheet("entity", "entity:a", "type: node\nattributes:\n  name: A", "", [""])], resolverOf(resolved()));
+    expect(padded.ok, JSON.stringify(padded).slice(0, 400)).toBe(true);
+    const host = stringifyHostRows([["entity", "entity:a", "type: node", "", "stray"]], { columns: HEAD });
+    expect(host.ok, JSON.stringify(host)).toBe(false);
+    if (!host.ok) expect(codes(host.diagnostics)).toEqual(["sheet-column-value-conflict"]);
+  });
+  it("B-19: two promoted headers claiming one pointer never overwrite each other", () => {
+    const cols: SheetColumn[] = [
+      { header: "name_a", appliesTo: ["entity"], yamlPath: "/attributes/name", mode: "promoted" },
+      { header: "name_b", appliesTo: ["entity"], yamlPath: "/attributes/name", mode: "promoted" },
+    ];
+    const head = [...HEAD, "name_a", "name_b"];
+    const markRow = sheet("meta", "engram.diagram", MARK, "", ["", ""]);
+    const differing = importSheetRowsToDiagram([head, markRow, sheet("entity", "entity:a", "type: node\nattributes: {}", "", ["A", "B"])], resolverOf(resolved({ sheetColumns: cols })));
+    expect(differing.ok, JSON.stringify(differing).slice(0, 400)).toBe(false);
+    if (!differing.ok) expect(codes(differing.diagnostics)).toContain("sheet-column-value-conflict");
+    const agreeing = importSheetRowsToDiagram([head, markRow, sheet("entity", "entity:a", "type: node\nattributes: {}", "", ["A", "A"])], resolverOf(resolved({ sheetColumns: cols })));
+    expect(agreeing.ok, JSON.stringify(agreeing).slice(0, 400)).toBe(true);
+    if (agreeing.ok) expect(agreeing.bundle.document.entities["entity:a"]!.attributes["name"]).toEqual({ kind: "text", value: "A" });
+  });
+  it("B-20: deprecated and superseded pins classify as `native-superseded`, drift still wins", () => {
+    for (const lifecycle of ["deprecated", "superseded"] as const) {
+      const res = importSheetRowsToDiagram([HEAD, MARK_ROW(), ENTITY], resolverOf(resolved({ pin: { ...pinOf(), lifecycle } })));
+      expect(res.ok, JSON.stringify(res).slice(0, 300)).toBe(true);
+      if (res.ok) expect(res.metamodelStatus).toBe("native-superseded");
+    }
+    const drift = resolved({ contentDigest: HEX_B, pin: { ...pinOf("mini", "1.0.0", "mini@1", HEX_A), lifecycle: "deprecated" } });
+    const refused = importSheetRowsToDiagram([HEAD, MARK_ROW(), ENTITY], resolverOf(drift));
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.metamodelStatus).toBe("modified");
+  });
+  it("B-21: a secondary-resolution refusal keeps the primary verdict (modified + gapReport)", () => {
+    const drift = resolved({ contentDigest: HEX_B, pin: pinOf("mini", "1.0.0", "mini@1", HEX_A) });
+    const marker = `${MARK.replace("profileRefs: [mini@1]", "profileRefs: [mini@1, other@1]")}\ncontentDigest: ${HEX_B}`;
+    const res = importSheetRowsToDiagram([HEAD, MARK_ROW(marker), ENTITY], resolverOf(drift), { metamodelPolicy: "allow" });
+    expect(res.ok, JSON.stringify(res).slice(0, 400)).toBe(false);
+    if (!res.ok) {
+      expect(codes(res.diagnostics)).toEqual(["sheet-metamodel-unresolved"]);
+      expect(res.metamodelStatus).toBe("modified");
+      expect(res.gapReport?.format).toBe("engram.metamodel-gap-report/1");
+    }
+  });
+  it("MINOR: the reconstructed row reports the physical row that supplies part 1", () => {
+    const seen: ValuePolicyContext[] = [];
+    const res = importSheetRowsToDiagram([HEAD, MARK_ROW(), sheet("entity", "entity:a", SPLIT_2, "2"), sheet("entity", "entity:a", SPLIT_1, "1")],
+      resolverOf(resolved()), { valuePolicyHook: (ctx) => { seen.push(ctx); return []; } });
+    expect(res.ok, JSON.stringify(res).slice(0, 400)).toBe(true);
+    expect(seen.find((c) => c.path === "" && c.key === "entity:a")).toMatchObject({ row: 4 });
   });
 });
