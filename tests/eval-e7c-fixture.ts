@@ -334,7 +334,7 @@ export function auditUnitIds(): readonly string[] {
 
 export interface AdapterRun {
   readonly bundle: CitationValidatorBundleManifest;
-  readonly result: ReturnType<typeof runJudgeCite>;
+  readonly result: Awaited<ReturnType<typeof runJudgeCite>>;
   readonly primary: PrimaFile;
   readonly audit: PrimaFile;
   readonly tie: TieFile;
@@ -345,11 +345,11 @@ export interface AdapterRun {
   readonly port: FixturePort;
 }
 /** One real adapter pass over the fixture bundle, with the four written files read back closed. */
-export function runAdapter(): AdapterRun {
+export async function runAdapter(): Promise<AdapterRun> {
   const bundle = bundleOf(SPECS);
   const port = makePort(SCRIPT);
   const input = citeInput({ bundle: { manifest: bundle }, auditUnitIds: auditUnitIds(), port });
-  const result = runJudgeCite(input);
+  const result = await runJudgeCite(input);
   const primary = parseJudgeVerdicts(readJson(result.primaryFilePath));
   const audit = parseJudgeVerdicts(readJson(result.auditPrimaryFilePath!));
   const tie = parseJudgeTieBreak(readJson(result.tieBreakFilePath));
