@@ -10,6 +10,10 @@ import {
   kornGraubardInterval, weightedProportionInterval,
   type BootstrapSeedInput, type WeightedUnit,
 } from "../src/eval/intervals.js";
+import { studentT95 } from "../src/eval/intervals-beta.js";
+import {
+  designEffectN, kornGraubardRequired, type DesignStratum,
+} from "../src/eval/intervals-kg.js";
 
 const u = (groupId: string, weight: number, y: 0 | 1, stratumId?: string): WeightedUnit =>
   (stratumId === undefined ? { groupId, weight, y } : { groupId, weight, y, stratumId });
@@ -222,5 +226,150 @@ describe("eval KG interval pins (EM-M2b1F)", () => {
     expect(() => validateBenchInterval({ estimator: "weighted", method: "korn_graubard_95",
       clustering: "group_resampled", valid: true, low: 0.1, high: null }, "$.iv")).toThrow();
     expect(r.interval.method).not.toBe("clopper_pearson_95_one_sided");
+  });
+
+  it("group_id_cannot_span_multiple_strata", () => {
+    const spanning = [u("shared", 1, 1, "alpha"), u("shared", 1, 0, "beta")];
+    expect(() => weightedProportionInterval(spanning, SEED)).toThrow(RangeError);
+    expect(() => weightedProportionInterval(spanning, SEED))
+      .toThrow(/groupId shared cannot span multiple strata/);
+    // An omitted stratum resolves to the seed stratum (overall), not alpha.
+    const omitted = [u("shared", 1, 1, "alpha"), u("shared", 1, 0)];
+    expect(() => weightedProportionInterval(omitted, SEED))
+      .toThrow(/groupId shared cannot span multiple strata/);
+    // Same outcomes with distinct groupIds are accepted.
+    const distinct = [u("a1", 1, 1, "alpha"), u("b1", 1, 0, "beta")];
+    expect(weightedProportionInterval(distinct, SEED).clusterCount).toBe(2);
+    // Direct kg consumers refuse the same spanning directly.
+    const badStrata: DesignStratum[] = [
+      {
+        stratumId: "alpha",
+        clusters: [{ groupId: "shared", sumW: 1, sumWy: 1, hasSuccess: true, hasFailure: false }],
+      },
+      {
+        stratumId: "beta",
+        clusters: [{ groupId: "shared", sumW: 1, sumWy: 0, hasSuccess: false, hasFailure: true }],
+      },
+    ];
+    expect(() => kornGraubardRequired(badStrata))
+      .toThrow(/groupId shared cannot span multiple strata/);
+    expect(() => designEffectN({
+      estimate: 0.5, n: 2, df: 1, tQuantile95: T975_DF1, strata: badStrata,
+    })).toThrow(/groupId shared cannot span multiple strata/);
+    const goodStrata: DesignStratum[] = [
+      {
+        stratumId: "alpha",
+        clusters: [{ groupId: "a1", sumW: 1, sumWy: 1, hasSuccess: true, hasFailure: false }],
+      },
+      {
+        stratumId: "beta",
+        clusters: [{ groupId: "b1", sumW: 1, sumWy: 0, hasSuccess: false, hasFailure: true }],
+      },
+    ];
+    expect(kornGraubardRequired(goodStrata)).toBe(true);
+    expect(designEffectN({
+      estimate: 0.5, n: 2, df: 1, tQuantile95: T975_DF1, strata: goodStrata,
+    })).toBeNull();
+  });
+
+  it("seed_stratum_required_only_when_a_unit_omits_it", () => {
+    const undeclared = singles([1, 0, 1, 0]);
+    expect(() => weightedProportionInterval(undeclared, { ...SEED, stratumId: "" }))
+      .toThrow(RangeError);
+    expect(() => weightedProportionInterval(undeclared, { ...SEED, stratumId: "  " }))
+      .toThrow(RangeError);
+    expect(() => weightedProportionInterval([u("g", 1, 1, " ")], SEED)).toThrow(RangeError);
+    // Every unit declares its stratum: the seed stratum is never consulted on the KG path.
+    const declared = [...strat(repeat(3, 1), "a", "alpha"), ...strat(repeat(3, 0), "b", "beta")];
+    const r = weightedProportionInterval(declared, { ...SEED, stratumId: "" });
+    expect(r.interval.method).toBe("korn_graubard_95");
+    expect(r.clusterCount).toBe(6);
+  });
+
+  it("student_t95_rejects_invalid_df", () => {
+    expect(() => studentT95(0)).toThrow(RangeError);
+    expect(() => studentT95(-1)).toThrow(RangeError);
+    expect(() => studentT95(Number.NaN)).toThrow(RangeError);
+    expect(() => studentT95(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(studentT95(1)).toBeCloseTo(T975_DF1, 9);
+    expect(studentT95(5)).toBeCloseTo(T975_DF5, 9);
+  });
+
+  it("returned_interval_results_are_frozen", () => {
+    const kgResult = weightedProportionInterval(singles([1, 1, 0]), SEED);
+    expect(Object.isFrozen(kgResult)).toBe(true);
+    expect(Object.isFrozen(kgResult.interval)).toBe(true);
+    const bootResult = weightedProportionInterval(singles([...repeat(6, 1), ...repeat(6, 0)]), SEED);
+    expect(Object.isFrozen(bootResult)).toBe(true);
+    expect(Object.isFrozen(bootResult.interval)).toBe(true);
+    expect(Object.isFrozen(kornGraubardInterval(0.5, 10))).toBe(true);
+    const empty = weightedProportionInterval([], SEED);
+    expect(Object.isFrozen(empty)).toBe(true);
+    expect(Object.isFrozen(empty.interval)).toBe(true);
+  });
+
+  it("single_cluster_stratum_forces_kg_and_kish_even_with_five_per_outcome", () => {
+    // 8 success and 6 failure clusters overall, but the thin stratum holds one cluster.
+    const wide = [...strat(repeat(7, 1), "w", "wide"), ...strat(repeat(6, 0), "x", "wide")];
+    const thin = [...wide, ...cluster("thin", [1], 1, "thin")];
+    const r = weightedProportionInterval(thin, SEED);
+    expect(r.interval.method).toBe("korn_graubard_95");
+    expect(r.clusterCount).toBe(14);
+    expect(r.nEffKish).toBe(14);
+    expect(r.nEffDesign).toBe(r.nEffKish);
+  });
+
+  it("mixed_clusters_count_on_both_outcome_sides", () => {
+    // Five mixed clusters: C_succ = 5 and C_fail = 5, so the bootstrap applies.
+    const fiveMixed = Array.from({ length: 5 }, (_, i) => cluster("m" + i, [1, 0])).flat();
+    expect(weightedProportionInterval(fiveMixed, SEED).interval.method)
+      .toBe("design_bootstrap_95");
+    // Four mixed plus two pure-success clusters: C_fail = 4 < 5, so KG applies.
+    const fourMixed = Array.from({ length: 4 }, (_, i) => cluster("m" + i, [1, 0])).flat();
+    const skewed = [...fourMixed, ...singles(repeat(2, 1), "s")];
+    expect(weightedProportionInterval(skewed, SEED).interval.method).toBe("korn_graubard_95");
+  });
+
+  it("zero_variance_interior_keeps_kish_with_unequal_weights", () => {
+    // Every cluster totals sumW = 4 and sumWy = 3, so every z_c = 0 and v = 0.
+    // Hand: p = 9/12, sum(w^2) = 26, Kish = 144/26, raw n = 7.
+    const units = [
+      u("z1", 3, 1), u("z1", 1, 0),
+      u("z2", 2, 1), u("z2", 1, 1), u("z2", 1, 0),
+      u("z3", 3, 1), u("z3", 1, 0),
+    ];
+    const r = weightedProportionInterval(units, SEED);
+    expect(r.estimate).toBe(0.75);
+    expect(r.interval.method).toBe("korn_graubard_95");
+    expect(r.nEffKish).toBe(144 / 26);
+    expect(r.nEffDesign).toBe(144 / 26);
+    expect(r.nEffDesign).not.toBe(7);
+  });
+
+  it("design_n_caps_at_raw_n_not_kish_with_unequal_weights", () => {
+    // Design note D-GRP: n in min(n, ...) is the raw unit count, not the Kish n.
+    // Four mixed clusters (sumW = 20, sumWy = 10, units 9.8/0.2/9.8/0.2) plus two
+    // pure-success clusters (one unit of weight 2): C = 6, df = 5, C_fail = 4 < 5.
+    // Hand: sum(w) = 84, sum(w*y) = 44, sum(w^2) = 776.64, Kish = 7056/776.64,
+    // raw n = 18, z = -10/21 per mixed cluster and 20/21 per pure cluster, so
+    // p(1-p)/v is about 539 and the raw-n cap binds: design n = 18, then the
+    // df adjustment gives 18 * (z/t)^2, which stays above the Kish n.
+    const units: WeightedUnit[] = [];
+    for (let c = 0; c < 4; c++) {
+      units.push(u("m" + c, 9.8, 1));
+      units.push(u("m" + c, 0.2, 1));
+      units.push(u("m" + c, 9.8, 0));
+      units.push(u("m" + c, 0.2, 0));
+    }
+    units.push(u("p0", 2, 1));
+    units.push(u("p1", 2, 1));
+    const r = weightedProportionInterval(units, SEED);
+    expect(r.estimate).toBeCloseTo(44 / 84, 12);
+    expect(r.n).toBe(18);
+    expect(r.clusterCount).toBe(6);
+    expect(r.interval.method).toBe("korn_graubard_95");
+    expect(r.nEffKish).toBeCloseTo(7056 / 776.64, 6);
+    expect(r.nEffDesign).toBeCloseTo(18 * ratioSquared(T975_DF5), 9);
+    expect(r.nEffDesign as number).toBeGreaterThan(r.nEffKish as number);
   });
 });

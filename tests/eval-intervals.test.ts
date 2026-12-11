@@ -42,6 +42,22 @@ describe("eval weighted intervals (EM-M2b1, SPEC section 8)", () => {
     expect(() => htWeightedProportion([u("", 1, 1)])).toThrow(RangeError);
   });
 
+  it("group_id_cannot_span_strata_in_unit_sums", () => {
+    const spanning: WeightedUnit[] = [
+      { groupId: "shared", weight: 1, y: 1, stratumId: "alpha" },
+      { groupId: "shared", weight: 1, y: 0, stratumId: "beta" },
+    ];
+    expect(() => htWeightedProportion(spanning))
+      .toThrow(/groupId shared cannot span multiple strata/);
+    expect(() => effectiveSampleSize(spanning)).toThrow(RangeError);
+    const distinct: WeightedUnit[] = [
+      { groupId: "a1", weight: 1, y: 1, stratumId: "alpha" },
+      { groupId: "b1", weight: 1, y: 0, stratumId: "beta" },
+    ];
+    expect(htWeightedProportion(distinct)).toBe(0.5);
+    expect(effectiveSampleSize(distinct)).toBe(2);
+  });
+
   it("korn_graubard_fallback_below_five_clusters", () => {
     // 4 duplicate groups, 25 units each, all weights 1, 40 successes of 100.
     const kg = Array.from({ length: 4 }, (_, g) =>
