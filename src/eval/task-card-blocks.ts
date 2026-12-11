@@ -10,7 +10,7 @@ import { closed, trimmed } from "./task-card.js";
 import type { CardCustody, ObligationEnumerator, ToleranceSeed } from "./task-card-catalog-types.js";
 import { cardDigestOf, type TaskCard, type TaskCardParse } from "./task-card-card-types.js";
 import { parseClasses, parseSources, parseTask } from "./task-card-classes.js";
-import { intAtLeast, openClosed, placeholderProblem, stringArray } from "./task-card-helpers.js";
+import { intAtLeast, placeholderProblem, stringArray } from "./task-card-helpers.js";
 import { parseMetrics } from "./task-card-metrics.js";
 import { parseRuleIds, ruleObject } from "./task-card-rules.js";
 import { parseJudgeConfigs } from "./task-card-seats.js";
@@ -91,8 +91,10 @@ export function createTaskCardParser(validate: TrioValidator): (value: unknown) 
   return (value) => {
     const placeholder = placeholderProblem(value);
     if (placeholder) return { ok: false, reason: placeholder };
-    const rec = openClosed(value, [...TOP_REQUIRED], ["predecessorCardDigest"], "task card");
-    if (typeof rec === "string") return { ok: false, reason: rec };
+    const rec = ruleObject(value, TOP_REQUIRED, ["predecessorCardDigest"], "task card");
+    if (typeof rec === "string") {
+      return { ok: false, reason: rec };
+    }
     if (rec.schema !== TASK_CARD_SCHEMA) return { ok: false, reason: `card schema must be ${TASK_CARD_SCHEMA}` };
     if (!trimmed(rec.cardVersion)) return { ok: false, reason: "cardVersion must be a trimmed non-empty string" };
     const hasPredecessor = Object.hasOwn(rec, "predecessorCardDigest");
@@ -105,8 +107,11 @@ export function createTaskCardParser(validate: TrioValidator): (value: unknown) 
     if (typeof classes === "string") return { ok: false, reason: classes };
     const sources = parseSources(rec.sources);
     if (typeof sources === "string") return { ok: false, reason: sources };
-    if (!closed(rec.judges, ["judgeConfigs"])) return { ok: false, reason: "judges must be a closed object {judgeConfigs}" };
-    const judgeConfigs = parseJudgeConfigs(rec.judges.judgeConfigs, validate);
+    const judges = ruleObject(rec.judges, ["judgeConfigs"], [], "judges");
+    if (typeof judges === "string") {
+      return { ok: false, reason: judges };
+    }
+    const judgeConfigs = parseJudgeConfigs(judges.judgeConfigs, validate);
     if (typeof judgeConfigs === "string") return { ok: false, reason: judgeConfigs };
     const custody = parseCustody(rec.custody);
     if (typeof custody === "string") return { ok: false, reason: custody };
