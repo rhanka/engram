@@ -12,14 +12,16 @@ import { cardDigestOf, type TaskCard, type TaskCardParse } from "./task-card-car
 import { parseClasses, parseSources, parseTask } from "./task-card-classes.js";
 import { intAtLeast, openClosed, placeholderProblem, stringArray } from "./task-card-helpers.js";
 import { parseMetrics } from "./task-card-metrics.js";
+import { parseRuleIds, ruleObject } from "./task-card-rules.js";
 import { parseJudgeConfigs } from "./task-card-seats.js";
 import { ALL_PARTITIONS, TASK_CARD_SCHEMA, type CardPartition } from "./task-card-types.js";
 
 export { ALL_PARTITIONS, ARTICLE_FAILURE_OR_UNREAD_RATE, QUORUM_CONTRACT_REF, TASK_CARD_SCHEMA } from "./task-card-types.js";
 export { cardDigestOf, domainEligibilityDigest, forbiddenPartitionsOf } from "./task-card-card-types.js";
+export { cardRuleRows, renderRubricRuleBlock } from "./task-card-rules.js";
 export type { CardPartition, FieldEquivalence, FullJudgeConfig, FullSeat, FullSeatIdentity,
   PromptPin } from "./task-card-types.js";
-export type { CardCustody, ClassEntry, ClassFieldEntry, ObligationEnumerator, TaskCardSources,
+export type { BoundaryRuleRow, CardCustody, ClassEntry, ClassFieldEntry, ObligationEnumerator, TaskCardSources,
   TaskCardTask, ToleranceSeed } from "./task-card-catalog-types.js";
 export type { AccessoryFieldPolicy, CardMetrics, DiagnosticFieldBudget, GateEstimatorMap,
   GateEstimatorValue } from "./task-card-metrics-types.js";
@@ -47,15 +49,27 @@ function parseCustody(value: unknown): CardCustody | string {
   });
 }
 function parseToleranceSeed(value: unknown): ToleranceSeed | string {
-  if (!closed(value, ["whatMatters_MustReject", "tolerableFuzziness_MustAccept"]))
-    return "toleranceSeed must be a closed object {whatMatters_MustReject, tolerableFuzziness_MustAccept}";
-  const mustReject = stringArray(value.whatMatters_MustReject, "toleranceSeed.whatMatters_MustReject");
-  if (typeof mustReject === "string") return mustReject;
-  const mustAccept = stringArray(value.tolerableFuzziness_MustAccept, "toleranceSeed.tolerableFuzziness_MustAccept");
-  if (typeof mustAccept === "string") return mustAccept;
+  const keys = ["whatMatters_MustReject", "tolerableFuzziness_MustAccept", "boundaryRuleIds"];
+  const seed = ruleObject(value, keys, [], "toleranceSeed");
+  if (typeof seed === "string") {
+    return seed;
+  }
+  const mustReject = stringArray(seed.whatMatters_MustReject, "toleranceSeed.whatMatters_MustReject");
+  if (typeof mustReject === "string") {
+    return mustReject;
+  }
+  const mustAccept = stringArray(seed.tolerableFuzziness_MustAccept, "toleranceSeed.tolerableFuzziness_MustAccept");
+  if (typeof mustAccept === "string") {
+    return mustAccept;
+  }
+  const boundaryRuleIds = parseRuleIds(seed.boundaryRuleIds, "toleranceSeed.boundaryRuleIds");
+  if (typeof boundaryRuleIds === "string") {
+    return boundaryRuleIds;
+  }
   return Object.freeze({
     whatMatters_MustReject: mustReject,
     tolerableFuzziness_MustAccept: mustAccept,
+    boundaryRuleIds,
   });
 }
 function parseObligationEnumerator(value: unknown): ObligationEnumerator | string {
