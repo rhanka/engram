@@ -8,11 +8,17 @@ import { afterEach, describe, expect, it } from "vitest";
 import { judgeKeyOf } from "../src/citation-validator/effective.js";
 import { verifyJudgeRunEvidence } from "../src/eval/judge-verify.js";
 import { digestOfPreimage } from "../src/ontology-guardian/canonical.js";
+import type { JudgeIdentity } from "../src/citation-validator/types.js";
 import {
   AUDIT_UNITS, DET_BAD, DET_OK, ENTITY_ID, RES_OK, RES_SPLIT, RESIDUAL_UNITS, SLOT_KEY, SPECS, VALUE,
   admittedIds, cleanupFixtureDirs, deterministicLabelOf, pairDecisionOf, projectWith, runAdapter, unitIdOf,
   type CiteSpec,
 } from "./eval-e7c-fixture.js";
+
+// Independently pinned primary judge identities: the expected keys in (7) derive from these
+// literals, never from the produced file's `judges` array.
+const IA: JudgeIdentity = { model: "model-a", modelVersion: null, promptDigest: "c".repeat(64), promptId: "rubric-1" };
+const IB: JudgeIdentity = { model: "model-b", modelVersion: "v1", promptDigest: "d".repeat(64), promptId: "rubric-1" };
 
 afterEach(cleanupFixtureDirs);
 
@@ -82,9 +88,8 @@ describe("eval E7c integration (E7c-INT, SPEC s5.2 audit-free primary projection
     expect(admitted).not.toContain(RES_SPLIT);
     const admittedCitation = projection.effective[0]!.citations[0]!;
     expect(admittedCitation.citationId).toBe(RES_OK);
-    const expectedKeys = [primary.judges[0]!, primary.judges[1]!].map((judge) =>
-      judgeKeyOf(slot, citationById.get(RES_OK)!, judge));
-    expect([...admittedCitation.judgeKeys].sort()).toEqual(expectedKeys.sort());
+    const expectedKeys = [IA, IB].map((judge) => judgeKeyOf(slot, citationById.get(RES_OK)!, judge)).sort();
+    expect(admittedCitation.judgeKeys).toEqual(expectedKeys);
 
     // (8) The same four units keep their method-level L04 resolutions beside the v1 projection.
     const verified = verifyJudgeRunEvidence(run.result.bundle, run.result.registered);
