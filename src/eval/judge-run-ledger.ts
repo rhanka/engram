@@ -21,6 +21,12 @@ export function dispositionsOf(dispatch: Dispatch): { readonly primary: PrimaryD
   if (dispatch.kind === "abstained") return { primary: "abstained", tieBreak: "live_abstained" };
   if (dispatch.kind === "failed") return { primary: "failed", tieBreak: "live_failed" };
   if (dispatch.kind === "unavailable") return { primary: "unavailable", tieBreak: "unavailable" };
+  if (dispatch.kind === "budget_cap_stopped") {
+    return { primary: "failed", tieBreak: "budget_cap_stopped" };
+  }
+  if (dispatch.kind === "disabled_partition") {
+    return { primary: "failed", tieBreak: "third_seat_disabled_partition" };
+  }
   return { primary: "missing_record", tieBreak: "unavailable" };
 }
 
@@ -34,6 +40,21 @@ export function tieEntry(judgeKey: Sha256Hex, call: Dispatch): TieBreakKeyLedger
   const base = { judgeKey, disposition: dispositionsOf(call).tieBreak };
   const entry = call.kind === "failed" ? { ...base, subCause: call.subCause } : base;
   return Object.freeze(entry);
+}
+
+/** EM-J2b: a primary cache hit stamps its immutable source bundle, never a live disposition. */
+export function primaryCacheEntry(
+  seat: "primaryA" | "primaryB",
+  judgeKey: Sha256Hex,
+  isAudit: boolean,
+  sourceManifestDigest: Sha256Hex,
+): PrimaryKeyLedgerEntry {
+  return Object.freeze({ seat, judgeKey, isAudit, disposition: "cache_hit", sourceManifestDigest });
+}
+
+/** EM-J2b: a tie-break cache hit stamps its immutable source bundle and consumes no budget. */
+export function tieCacheEntry(judgeKey: Sha256Hex, sourceManifestDigest: Sha256Hex): TieBreakKeyLedgerEntry {
+  return Object.freeze({ judgeKey, disposition: "cache_hit", sourceManifestDigest });
 }
 
 function assertSameDisposition(seen: PrimaryKeyLedgerEntry, next: PrimaryKeyLedgerEntry): void {
