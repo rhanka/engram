@@ -18,7 +18,7 @@ export interface PromptPin {
 export interface FullSeatIdentity {
   readonly model: string;
   readonly modelVersion: string;
-  readonly prompts: Readonly<Partial<Record<JudgeType, PromptPin>>>;
+  readonly prompts: Readonly<Record<JudgeType, PromptPin>>;
 }
 export interface FullSeat {
   readonly provider: string;

@@ -30,7 +30,7 @@ export type CardStubParse = { readonly ok: true; readonly stub: CardStub; readon
 const STUB_KEYS = ["schema", "taskId", "cardVersion", "missionDigest", "fieldSchemaDigest", "judgeConfig", "claimLevel"] as const;
 const CONFIG_KEYS = ["judgeConfigId", "primaryA", "primaryB", "tieBreaker", "tieBreakBudget", "tieBreakPartitions", "sealedMakerAllowlist"] as const;
 const ALLOWLIST_PAIR = "sealedMakerAllowlist must be exactly {maker(primaryA), maker(primaryB)}";
-export const isPlain = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+export const isPlain = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 export const closed = (value: unknown, keys: readonly string[]): value is Record<string, unknown> =>
   isPlain(value) && Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
 export const trimmed = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value === value.trim();
