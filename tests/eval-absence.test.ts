@@ -189,7 +189,91 @@ describe("eval run absence validator (EM-M2a1, SPEC §4)", () => {
     expect(Object.isFrozen(refused)).toBe(true);
     expect(Object.isFrozen(refused[0])).toBe(true);
     expect(Object.isFrozen(validateAbsenceTokens(MINIMUM_ABSENCE_TOKENS))).toBe(true);
+    expect(Object.isFrozen(validateAbsenceTokens([]))).toBe(true);
     expect(Object.isFrozen(validateRunAbsence([], MINIMUM_ABSENCE_TOKENS))).toBe(true);
     expect(Object.isFrozen(validateRunAbsence([{ articleId: "a2" }, { articleId: "a2" }], MINIMUM_ABSENCE_TOKENS))).toBe(true);
+    const malformed = validateRunAbsence([{ articleId: "a3", values: ["N/A"] }], MINIMUM_ABSENCE_TOKENS);
+    expect(Object.isFrozen(malformed)).toBe(true);
+    const malformedRefusals = REFUSALS(malformed);
+    expect(Object.isFrozen(malformedRefusals)).toBe(true);
+    expect(Object.isFrozen(malformedRefusals[0])).toBe(true);
+  });
+
+  it("sparse_token_list_is_refused", () => {
+    const sparse = new Array<unknown>(3);
+    sparse[0] = ABSENT_CONFIRMED_SHAPE;
+    sparse[1] = ABSENT_NO_EVIDENCE;
+    expect(sparse).toHaveLength(3);
+    expect(TOKEN_REASON(sparse)).toMatch(/trimmed ABSENT_/);
+    const holed = [ABSENT_CONFIRMED_SHAPE, ABSENT_NO_EVIDENCE];
+    delete holed[1];
+    expect(TOKEN_REASON(holed)).toMatch(/trimmed ABSENT_/);
+    expect(REFUSALS(run([{ articleId: "a1" }], sparse))[0]!.articleId).toBeNull();
+  });
+
+  it("malformed_absent_namespace_values_are_refused", () => {
+    const malformed = [
+      "absent_no_evidence",
+      "ABSENT_CONFIRMED_SHAPE ",
+      " ABSENT_NO_EVIDENCE",
+      "Absent_Confirmed_Shape",
+      "ABSENT_no_EVIDENCE",
+      "absent_confirmed_shape",
+    ];
+    for (const value of malformed) {
+      const refusals = REFUSALS(run([{ articleId: "a1", values: [value] }]));
+      expect(refusals[0]!.reason).toMatch(/malformed absence token/);
+      expect(refusals[0]!.articleId).toBe("a1");
+    }
+    const mixed = REFUSALS(run([{ articleId: "a2", values: ["Acme", "ABSENT_MADE_UP"] }]));
+    expect(mixed[0]!.reason).toMatch(/closed token list/);
+  });
+
+  it("structured_value_placeholders_are_refused", () => {
+    const structured: readonly unknown[] = [
+      {},
+      [],
+      { quote: "Acme acquired Beta in 2019." },
+      ["Acme acquired Beta in 2019."],
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      () => "Acme",
+    ];
+    for (const value of structured) {
+      const refusals = REFUSALS(run([{ articleId: "a1", values: [value] }]));
+      expect(refusals[0]!.reason).toMatch(/extractable value/);
+    }
+    const admissible = ACCOUNTING(run([{ articleId: "a2", values: ["Acme", 2019, false, null] }]));
+    expect(admissible.counts.positiveValues).toBe(3);
+    expect(admissible.articles[0]!.positiveValues).toBe(3);
+  });
+
+  it("inherited_property_names_count_as_failure_codes", () => {
+    const result = ACCOUNTING(run([
+      { articleId: "h1", failureCode: "constructor" },
+      { articleId: "h2", failureCode: "toString" },
+      { articleId: "h3", failureCode: "__proto__" },
+      { articleId: "h4", failureCode: "constructor" },
+      { articleId: "h5", failureCode: "__proto__" },
+      { articleId: "h6", failureCode: "valueOf" },
+    ]));
+    expect(result.counts.failed).toBe(6);
+    expect(result.counts.failureCounts["constructor"]).toBe(2);
+    expect(result.counts.failureCounts["toString"]).toBe(1);
+    expect(result.counts.failureCounts["valueOf"]).toBe(1);
+    expect(result.counts.failureCounts["__proto__"]).toBe(2);
+    expect(Object.keys(result.counts.failureCounts).sort()).toEqual(["__proto__", "constructor", "toString", "valueOf"]);
+    expect(Object.isFrozen(result.counts.failureCounts)).toBe(true);
+  });
+
+  it("duplicate_diagnostic_survives_a_malformed_row", () => {
+    const refusals = REFUSALS(run([{ articleId: "d1", values: ["N/A"] }, { articleId: "d1", values: ["Acme"] }]));
+    expect(refusals.map((entry) => entry.reason)).toEqual([
+      expect.stringMatching(/free-text absence/),
+      expect.stringMatching(/duplicate articleId d1/),
+    ]);
+    expect(refusals.map((entry) => entry.articleId)).toEqual(["d1", "d1"]);
+    const twiceMalformed = REFUSALS(run([{ articleId: "d2", values: ["N/A"] }, { articleId: "d2", values: [""] }]));
+    expect(twiceMalformed[1]!.reason).toMatch(/duplicate articleId d2/);
   });
 });
