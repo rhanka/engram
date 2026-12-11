@@ -2,12 +2,14 @@
 // `engram.eval.dataset/v1` manifest core — the top-level contract, its digest, and the core
 // verification against the card. Blocks live by responsibility in ./dataset-blocks.js (frame,
 // strata, partitions) and ./dataset-groups.js (duplicate groups, split commitments, exposures);
-// the closedness kernel is ./dataset-closed.js; source passes in ./dataset-sourcepass.js. Pure: no clock, no egress, no randomness.
+// the closedness kernel is ./dataset-closed.js; source passes in ./dataset-sourcepass.js and the
+// provenance commitments of NOTE-D-L11b §3 in ./dataset-anchors.js. Pure: no clock, no egress, no randomness.
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { isDigest } from "../ontology-guardian/types.js";
 import type { Sha256Hex } from "./judge-types.js";
+import { parseCustodianAttestationDigest, parseFieldSupport, parseSealedGroupCommitments } from "./dataset-anchors.js";
 import { checkFrameCounts, parseFrame, parsePartitions, parseStrata } from "./dataset-blocks.js";
-import { closed, need } from "./dataset-closed.js";
+import { closed, instantValue, need } from "./dataset-closed.js";
 import type { Rec } from "./dataset-closed.js";
 import { parseExposures, parseGroups, parseSplitCommitments } from "./dataset-groups.js";
 import { parseGoldProvenance } from "./dataset-sourcepass.js";
@@ -15,20 +17,27 @@ import { DATASET_SCHEMA } from "./dataset-types.js";
 import type { DatasetManifest, DatasetManifestPayload } from "./dataset-types.js";
 
 export { DATASET_SCHEMA } from "./dataset-types.js";
-export { itemIdsDigestOf, strataDigestOf } from "./dataset-blocks.js";
+export { devItemIds, itemIdsDigestOf, strataDigestOf } from "./dataset-blocks.js";
 export { parseGoldProvenance, sourcePassBlockDigestOf } from "./dataset-sourcepass.js";
-export type { DatasetManifest, DatasetManifestPayload, DatasetPartition, DuplicateGroup, ExposureFlag,
-  FrameDefinition, PartitionItems, SplitCommitment, StratumRow } from "./dataset-types.js";
+export { parseCustodianAttestationDigest, parseFieldSupport, parseSealedGroupCommitments } from "./dataset-anchors.js";
+export type { DatasetManifest, DatasetManifestPayload, DatasetPartition, DevPartitionItems, DuplicateGroup, ExposureFlag,
+  FrameDefinition, PartitionItems, SealedPartitionItems, SplitCommitment, StratumRow } from "./dataset-types.js";
 export type { ArbiterIdentity, GoldProvenance, ReplayBinding, SourcePassArbitration, SourcePassBlock } from "./dataset-sourcepass.js";
+export type { FieldSupportCell, FieldSupportCommitments, Instant, SealedGroupCommitment } from "./dataset-anchors.js";
 
 const TOP_KEYS: readonly string[] = ["schema", "cardDigest", "frame", "strata", "strataDigest", "partitions",
-  "duplicateGroups", "splitCommitments", "auditSampleSeedCommitment", "exposures", "goldProvenance", "manifestDigest"];
+  "duplicateGroups", "splitCommitments", "auditSampleSeedCommitment", "exposures", "goldProvenance",
+  "custodianAttestationDigest", "devFrozenAt", "fieldSupport", "sealedGroupCommitments", "manifestDigest"];
 
+// NOTE-D-L11b §3: every commitment above is in this preimage, so a manifest digest is the one root
+// a provenance record can be anchored on.
 export function datasetManifestDigest(payload: DatasetManifestPayload | DatasetManifest): Sha256Hex {
   const { schema, cardDigest, frame, strata, strataDigest, partitions, duplicateGroups, splitCommitments,
-    auditSampleSeedCommitment, exposures, goldProvenance } = payload;
+    auditSampleSeedCommitment, exposures, goldProvenance, custodianAttestationDigest, devFrozenAt, fieldSupport,
+    sealedGroupCommitments } = payload;
   return digestOfPreimage({ schema, cardDigest, frame, strata, strataDigest, partitions, duplicateGroups,
-    splitCommitments, auditSampleSeedCommitment, exposures, goldProvenance } as unknown as Rec);
+    splitCommitments, auditSampleSeedCommitment, exposures, goldProvenance, custodianAttestationDigest, devFrozenAt,
+    fieldSupport, sealedGroupCommitments } as unknown as Rec);
 }
 
 export function parseDatasetManifest(value: unknown): DatasetManifest {
@@ -47,9 +56,14 @@ export function parseDatasetManifest(value: unknown): DatasetManifest {
   need(commitment === null || isDigest(commitment), "seed", "auditSampleSeedCommitment must be 64-hex or null");
   const exposures = parseExposures(rec.exposures, partitions);
   const goldProvenance = parseGoldProvenance(rec.goldProvenance);
+  const custodianAttestationDigest = parseCustodianAttestationDigest(rec.custodianAttestationDigest);
+  const devFrozenAt = instantValue(rec.devFrozenAt);
+  const fieldSupport = parseFieldSupport(rec.fieldSupport);
+  const sealedGroupCommitments = parseSealedGroupCommitments(rec.sealedGroupCommitments);
   const payload: DatasetManifestPayload = { schema: DATASET_SCHEMA, cardDigest, frame, strata,
     strataDigest: rec.strataDigest, partitions, duplicateGroups, splitCommitments,
-    auditSampleSeedCommitment: commitment, exposures, goldProvenance };
+    auditSampleSeedCommitment: commitment, exposures, goldProvenance, custodianAttestationDigest, devFrozenAt,
+    fieldSupport, sealedGroupCommitments };
   need(isDigest(rec.manifestDigest), "digest", "manifestDigest must be 64-hex");
   const manifestDigest = rec.manifestDigest;
   need(manifestDigest === datasetManifestDigest(payload), "digest",

@@ -14,7 +14,8 @@ it("binds the frozen manifest to the expected card and every manifest field", ()
 it("closed_parser_refuses_unknown_inherited_and_non_plain_shapes", () => {
   const manifest = fixture();
   for (const record of [manifest, manifest.frame, manifest.strata[0]!, manifest.strata[0]!.sample, manifest.partitions[0]!,
-    manifest.duplicateGroups[0]!, manifest.splitCommitments[0]!, manifest.exposures[0]!]) {
+    manifest.partitions[1]!, manifest.duplicateGroups[0]!, manifest.splitCommitments[0]!, manifest.exposures[0]!,
+    manifest.fieldSupport!, manifest.fieldSupport!.accessoryFieldCells[0]!, manifest.sealedGroupCommitments[0]!]) {
     for (const key of ["extra", Symbol("extra")]) {
       Object.defineProperty(record, key, { value: true, configurable: true });
       expect(() => parseDatasetManifest(manifest)).toThrow(/closed/);
@@ -24,10 +25,22 @@ it("closed_parser_refuses_unknown_inherited_and_non_plain_shapes", () => {
   for (const frame of [Object.create(manifest.frame), Object.assign(Object.create(null), manifest.frame), new Map(), { inclusion: "missing exclusion" }]) {
     expect(() => parseDatasetManifest({ ...manifest, frame })).toThrow(/plain object|closed/);
   }
+  expect(() => parseDatasetManifest({ ...manifest, fieldSupport: new Map() })).toThrow(/plain object|closed/);
+  expect(() => parseDatasetManifest({ ...manifest, sealedGroupCommitments: Object.create(null) })).toThrow(/plain array/);
   const get = vi.fn(() => manifest.frame.inclusion);
   const frame = Object.defineProperty({ ...manifest.frame }, "inclusion", { get });
   expect(() => parseDatasetManifest({ ...manifest, frame })).toThrow(/data properties/);
   expect(get).not.toHaveBeenCalled();
+  const groupsDigest = vi.fn(() => manifest.sealedGroupCommitments[0]!.groupsDigest);
+  const sealedGroupCommitments = manifest.sealedGroupCommitments.map((row, index) =>
+    index === 0 ? Object.defineProperty({ ...row }, "groupsDigest", { get: groupsDigest }) : row);
+  expect(() => parseDatasetManifest({ ...manifest, sealedGroupCommitments })).toThrow(/data properties/);
+  expect(groupsDigest).not.toHaveBeenCalled();
+  const getPartition = vi.fn(() => "test");
+  const partitionRow = Object.defineProperty({ ...manifest.partitions[1]! }, "partition", { get: getPartition });
+  const partitions = manifest.partitions.map((row, index) => index === 1 ? partitionRow : row);
+  expect(() => parseDatasetManifest({ ...manifest, partitions })).toThrow(/closed/);
+  expect(getPartition).not.toHaveBeenCalled();
 });
 
 it("closed_parser_refuses_non_json_arrays_before_reading_members", () => {
@@ -40,28 +53,12 @@ it("closed_parser_refuses_non_json_arrays_before_reading_members", () => {
   }
 });
 
-it("exposed_items_live_only_in_dev", () => {
-  const manifest = fixture();
-  const exposures = [{ itemId: "b1", exposed: true }];
-  expect(() => parseDatasetManifest(seal({ ...manifest, exposures }))).toThrow(/must resolve into dev/);
-  exposures[0]!.exposed = false;
-  expect(parseDatasetManifest(seal({ ...manifest, exposures })).exposures).toEqual(exposures);
-});
-
-it("duplicate_groups_disjoint_across_partitions", () => {
-  const manifest = fixture();
-  const duplicateGroups = [...manifest.duplicateGroups, group("g1", "s1", "test", "b1")];
-  expect(() => parseDatasetManifest(seal({ ...manifest, duplicateGroups }))).toThrow(/must stay in one partition/);
-  duplicateGroups[2] = group("g3", "s2", "test", "a1");
-  expect(() => parseDatasetManifest(seal({ ...manifest, duplicateGroups }))).toThrow(/not an item of test/);
-});
-
 it("duplicate_groups_are_nested_in_strata", () => {
   const manifest = fixture();
-  const duplicateGroups = [group("g1", "s1", "dev", "a1"), group("g1", "s2", "dev", "a3")];
+  const duplicateGroups = [group("g1", "s1", "a1"), group("g1", "s2", "a3")];
   expect(() => parseDatasetManifest(seal({ ...manifest, duplicateGroups }))).toThrow(RangeError);
   expect(() => parseDatasetManifest(seal({ ...manifest, duplicateGroups }))).toThrow(/groupId g1 cannot span multiple strata/);
-  duplicateGroups[1] = group("g2", "s2", "dev", "a3");
+  duplicateGroups[1] = group("g2", "s2", "a3");
   expect(parseDatasetManifest(seal({ ...manifest, duplicateGroups })).duplicateGroups).toEqual(duplicateGroups);
 });
 
@@ -107,14 +104,17 @@ it("audit_sample_seed_commitment_required", () => {
 it("partition_item_digests_are_recomputed", () => {
   const manifest = fixture();
   expect(manifest.partitions[0]!.itemIdsDigest).toBe(hash('{"itemIds":["a1","a2","a3"],"kind":"engram.eval.dataset.items/v1"}'));
-  manifest.partitions[0]!.itemIds[0] = "a0";
+  const dev = manifest.partitions[0] as unknown as { itemIds: string[] };
+  dev.itemIds[0] = "a0";
   expect(() => parseDatasetManifest(seal(manifest))).toThrow(/itemIdsDigest mismatch/);
 });
 
 it("validators_make_zero_port_calls", () => {
   expect(verifyDatasetCore(fixture(), card, true)).toEqual(parseDatasetManifest(fixture()));
-  for (const part of ["", "-blocks", "-closed", "-groups", "-types"]) {
+  for (const part of ["", "-anchors", "-blocks", "-closed", "-groups", "-types"]) {
     const source = readFileSync(new URL(`../src/eval/dataset${part}.ts`, import.meta.url), "utf8");
-    expect(source).not.toMatch(/\bnode:|\bfetch\s*\(|\bDate\b|Math\.random|\bprocess\.|\brequire\s*\(/);
+    expect(source).not.toMatch(/\bnode:|\bfetch\s*\(|Math\.random|\bprocess\.|\brequire\s*\(/);
+    expect((source.match(/new Date\(value\)/g) ?? []).length).toBe(part === "-closed" ? 1 : 0);
+    expect(source.replace("new Date(value)", "")).not.toMatch(/\bDate\b/);
   }
 });
