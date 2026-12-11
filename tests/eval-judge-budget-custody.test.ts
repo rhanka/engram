@@ -12,7 +12,7 @@ import {
   type OpenCacheEntry,
 } from "../src/eval/judge-custody.js";
 import { judgeKeyOf } from "../src/eval/judge-key.js";
-import { runJudge, type JudgeRunInput } from "../src/eval/judge-run.js";
+import { runJudge, type JudgeRunInput, type JudgeRunResult } from "../src/eval/judge-run.js";
 import type { ExecutionPort, JudgeRunUnit, SeatCallOutcome, SeatRequest } from "../src/eval/judge-run.js";
 import { planTieBreaks } from "../src/eval/judge-run-plan.js";
 import type { JudgeTrio } from "../src/eval/judge-trio.js";
@@ -99,15 +99,16 @@ const baseInput = (port: ExecutionPort, over: Partial<JudgeRunInput> = {}): Judg
   cacheStore: createOpenCacheStore([]),
   ...over,
 });
-const runOf = (port: ExecutionPort, over: Partial<JudgeRunInput> = {}) => runJudge(capability(), baseInput(port, over));
-const expectRefusedQuiet = (fn: () => unknown, port: FixturePort, pattern: RegExp): void => {
-  expect(() => fn()).toThrow(pattern);
+const runOf = (port: ExecutionPort, over: Partial<JudgeRunInput> = {}): Promise<JudgeRunResult> =>
+  runJudge(capability(), baseInput(port, over));
+const expectRefusedQuiet = async (run: () => Promise<unknown>, port: FixturePort, pattern: RegExp): Promise<void> => {
+  await expect(run()).rejects.toThrow(pattern);
   expect(port.probes).toEqual([]);
   expect(port.calls).toEqual([]);
 };
-const codeOf = (fn: () => unknown): unknown => {
+const codeOf = async (run: () => Promise<unknown>): Promise<unknown> => {
   try {
-    fn();
+    await run();
   } catch (error) {
     return (error as Error & { code?: string }).code;
   }
@@ -135,7 +136,7 @@ function unstableRecord<T extends object>(target: T, answers: Readonly<Record<st
 }
 
 describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
-  it("cache_first_dedup_budget_precedence_and_failure_continuation", () => {
+  it("cache_first_dedup_budget_precedence_and_failure_continuation", async () => {
     expect(computeKMax({ maxTieBreakRate: 0.5 }, 3)).toBe(1);
     expect(computeKMax({ maxTieBreakRate: 1 }, 0)).toBe(0);
     expect(computeKMax({ maxTieBreakRate: 0 }, 9)).toBe(0);
@@ -163,7 +164,7 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     const last = ordered[3]!;
     const store = createOpenCacheStore([entryFor(T, last, { acceptable: false })]);
     const port = makePort(splitScript([1, 2, 3, 4]));
-    const result = runOf(port, {
+    const result = await runOf(port, {
       units: [1, 2, 3, 4].map(unit),
       tieBreakBudget: { maxTieBreakRate: 0.25 },
       cacheStore: store,
@@ -191,7 +192,7 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     expect(result.sourceManifestDigests).toEqual([D3]);
 
     const dupPort = makePort(splitScript([1]));
-    const dup = runOf(dupPort, { units: [unit(1), { ...unit(1), unitId: "u-1b" }] });
+    const dup = await runOf(dupPort, { units: [unit(1), { ...unit(1), unitId: "u-1b" }] });
     expect(thirdCalls(dupPort)).toHaveLength(1);
     expect(dup.uniqueTieBreakKeys).toBe(1);
     expect(dup.units.map((outcome) => outcome.resolution)).toEqual([
@@ -205,7 +206,7 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
       [at("seat-t", failOrdered[1]!)]: { kind: "abstained" },
       [at("seat-t", failOrdered[2]!)]: { kind: "verdict", acceptable: true },
     }));
-    const failed = runOf(failPort, {
+    const failed = await runOf(failPort, {
       units: [1, 2, 3].map(unit),
       tieBreakBudget: { maxTieBreakRate: 1, maxTieBreakCalls: 2 },
     });
@@ -222,7 +223,7 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
 
     const downOrdered = ascUnits([1, 2, 3]);
     const downPort = makePort(splitScript([1, 2, 3], { [at("seat-t", downOrdered[0]!)]: "unavailable" }));
-    const down = runOf(downPort, {
+    const down = await runOf(downPort, {
       units: [1, 2, 3].map(unit),
       tieBreakBudget: { maxTieBreakRate: 1, maxTieBreakCalls: 1 },
     });
@@ -236,7 +237,7 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     expect(downByKey.get(keyTOf(downOrdered[2]!))).toBe("budget_cap_stopped");
   });
 
-  it("separate_open_cache_store_exact_active_evidence_and_custody", () => {
+  it("separate_open_cache_store_exact_active_evidence_and_custody", async () => {
     const cachedA = entryFor(A, 1, { reasonCode: "verbatim-support" });
     const store = createOpenCacheStore([cachedA]);
     expect(Object.isFrozen(store)).toBe(true);
@@ -244,7 +245,7 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     expect(store.entries.every((entry) => Object.isFrozen(entry))).toBe(true);
     expect(store.entries[0]!.runRef).toBe("run-1");
     const port = makePort({ [at("seat-a", 1)]: { kind: "verdict", acceptable: false } });
-    const result = runOf(port, { units: [unit(1)], cacheStore: store });
+    const result = await runOf(port, { units: [unit(1)], cacheStore: store });
     expect(port.calls.some((call) => call.seat.seatId === "seat-a")).toBe(false);
     expect(result.units[0]!.primaryA).toBe(true);
     expect(result.units[0]!.primaryAReasonCode).toBe("verbatim-support");
@@ -257,7 +258,7 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     expect(store.entries[0]).toBe(store.entries[0]);
 
     const both = createOpenCacheStore([entryFor(A, 1), entryFor(A, 2), entryFor(B, 2)]);
-    const only2 = runOf(makePort(), { units: [unit(2)], cacheStore: both });
+    const only2 = await runOf(makePort(), { units: [unit(2)], cacheStore: both });
     const wanted = new Set([judgeKeyOf(unit(2).citation, A), judgeKeyOf(unit(2).citation, B)]);
     expect(only2.keyLedger.primary.every((entry) => wanted.has(entry.judgeKey))).toBe(true);
     expect(only2.keyLedger.primary.filter((entry) => entry.disposition === "cache_hit")).toHaveLength(2);
@@ -274,12 +275,12 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
 
     const { port: quietPort, input } = { port: makePort(), input: baseInput(makePort()) };
     const handmade = { ...input, port: quietPort, cacheStore: { entries: [cachedA] } };
-    expectRefusedQuiet(() => runJudge(capability(), handmade as JudgeRunInput), quietPort, /eval-judge-run/);
+    await expectRefusedQuiet(() => runJudge(capability(), handmade as JudgeRunInput), quietPort, /eval-judge-run/);
   });
 
-  it("third_judge_abstention_fails_closed", () => {
+  it("third_judge_abstention_fails_closed", async () => {
     const port = makePort(splitScript([1], { [at("seat-t", 1)]: { kind: "abstained" } }));
-    const result = runOf(port, { units: [unit(1)] });
+    const result = await runOf(port, { units: [unit(1)] });
     expect(thirdCalls(port)).toHaveLength(1);
     expect(result.attemptedLiveTieBreakCalls).toBe(1);
     expect(result.units[0]!.tieBreaker).toBeNull();
@@ -288,9 +289,9 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     expect(thirdCalls(port)).toHaveLength(1);
   });
 
-  it("sealed_two_maker_egress_refusal_no_fallback", () => {
+  it("sealed_two_maker_egress_refusal_no_fallback", async () => {
     const sealedPort = makePort();
-    expectRefusedQuiet(
+    await expectRefusedQuiet(
       () => runOf(sealedPort, { partition: "eval-sealed", trio: MAPPED_TRIO, sealedMakerAllowlist: ["atlas", "boreal"] }),
       sealedPort,
       /eval-sealed/,
@@ -302,20 +303,20 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     expect(() => assertPrimaryMakersAllowlisted(TRIO, ["atlas", "boreal"])).toThrow(/eval-judge-run/);
 
     const mismatchPort = makePort();
-    expectRefusedQuiet(
+    await expectRefusedQuiet(
       () => runOf(mismatchPort, { trio: TRIO, sealedMakerAllowlist: ["atlas", "boreal"] }),
       mismatchPort,
       /eval-judge-run/,
     );
     const unsortedPort = makePort();
-    expectRefusedQuiet(
+    await expectRefusedQuiet(
       () => runOf(unsortedPort, { trio: MAPPED_TRIO, sealedMakerAllowlist: ["boreal", "atlas"] }),
       unsortedPort,
       /eval-judge-run/,
     );
 
     const pinnedPort = makePort();
-    const pinned = runOf(pinnedPort, { trio: MAPPED_TRIO, units: [unit(1), unit(2)] });
+    const pinned = await runOf(pinnedPort, { trio: MAPPED_TRIO, units: [unit(1), unit(2)] });
     expect(pinned.units.every((outcome) => outcome.resolution.kind === "unanimous")).toBe(true);
     for (const call of pinnedPort.calls) {
       const expected = call.payload.judge.model === "model-a" ? MAPPED_TRIO.primaryA
@@ -329,10 +330,10 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     }
   });
 
-  it("disabled_partition_never_consumes_third_seat_verdict", () => {
+  it("disabled_partition_never_consumes_third_seat_verdict", async () => {
     const store = createOpenCacheStore([entryFor(T, 1, { acceptable: false })]);
     const port = makePort(splitScript([1]));
-    const disabled = runOf(port, {
+    const disabled = await runOf(port, {
       units: [unit(1)],
       tieBreakPartitions: ["eval-open"],
       cacheStore: store,
@@ -351,31 +352,31 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     expect(disabled.sourceManifestDigests).toEqual([]);
 
     const enabledPort = makePort(splitScript([1]));
-    const enabled = runOf(enabledPort, { units: [unit(1)], tieBreakPartitions: ["dev"], cacheStore: store });
+    const enabled = await runOf(enabledPort, { units: [unit(1)], tieBreakPartitions: ["dev"], cacheStore: store });
     expect(enabled.units[0]!.resolution).toEqual({ kind: "tie_broken", acceptable: false });
     expect(enabled.keyLedger.tieBreak[0]!.disposition).toBe("cache_hit");
     expect(thirdCalls(enabledPort)).toEqual([]);
   });
 
-  it("test_partition_refused_before_any_read_until_em_t2", () => {
+  it("test_partition_refused_before_any_read_until_em_t2", async () => {
     const port = makePort();
-    expectRefusedQuiet(() => runOf(port, { partition: "test" }), port, /TEST_REQUIRES_EM_T2/);
+    await expectRefusedQuiet(() => runOf(port, { partition: "test" }), port, /TEST_REQUIRES_EM_T2/);
     // The refusal is a machine-readable code, not only message text.
-    expect(codeOf(() => runOf(makePort(), { partition: "test" }))).toBe("TEST_REQUIRES_EM_T2");
+    expect(await codeOf(() => runOf(makePort(), { partition: "test" }))).toBe("TEST_REQUIRES_EM_T2");
     const barePort = makePort();
-    expect(() => runJudge(capability(), { partition: "test", port: barePort } as unknown as JudgeRunInput)).toThrow(/TEST_REQUIRES_EM_T2/);
+    await expect(runJudge(capability(), { partition: "test", port: barePort } as unknown as JudgeRunInput)).rejects.toThrow(/TEST_REQUIRES_EM_T2/);
     expect(barePort.probes).toEqual([]);
     expect(barePort.calls).toEqual([]);
     const sealedPort = makePort();
-    expectRefusedQuiet(() => runOf(sealedPort, { partition: "eval-sealed" }), sealedPort, /EM-J3c/);
-    expect(codeOf(() => runOf(makePort(), { partition: "eval-sealed" }))).toBe("EVAL_SEALED_REFUSED");
+    await expectRefusedQuiet(() => runOf(sealedPort, { partition: "eval-sealed" }), sealedPort, /EM-J3c/);
+    expect(await codeOf(() => runOf(makePort(), { partition: "eval-sealed" }))).toBe("EVAL_SEALED_REFUSED");
   });
 
-  it("discovery_cache_never_reused_in_dev_test_eval", () => {
+  it("discovery_cache_never_reused_in_dev_test_eval", async () => {
     const discoveryEntry = entryFor(A, 1, { partition: "discovery", claimLevel: "discovery" });
     const store = createOpenCacheStore([discoveryEntry]);
     const devPort = makePort({ [at("seat-a", 1)]: { kind: "verdict", acceptable: false } }, { kind: "verdict", acceptable: true });
-    const dev = runOf(devPort, {
+    const dev = await runOf(devPort, {
       units: [unit(1)],
       partition: "dev",
       claimLevel: "selection",
@@ -388,7 +389,7 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     expect(Object.hasOwn(liveA, "sourceManifestDigest")).toBe(false);
 
     const openPort = makePort({ [at("seat-a", 1)]: { kind: "verdict", acceptable: false } });
-    const open = runOf(openPort, {
+    const open = await runOf(openPort, {
       units: [unit(1)],
       partition: "eval-open",
       claimLevel: "confirmation",
@@ -400,7 +401,7 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
       .toBe("live_resolved");
 
     const discoveryPort = makePort({ [at("seat-a", 1)]: { kind: "verdict", acceptable: false } });
-    const discovery = runOf(discoveryPort, {
+    const discovery = await runOf(discoveryPort, {
       units: [unit(1)],
       partition: "discovery",
       claimLevel: "discovery",
@@ -413,58 +414,58 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
       .toBe("cache_hit");
   });
 
-  it("closed_runjudge_input_and_capability_refused_before_port", () => {
+  it("closed_runjudge_input_and_capability_refused_before_port", async () => {
     const symbolPort = makePort();
     const symbolInput = { ...baseInput(symbolPort), [Symbol("extra")]: 1 };
-    expectRefusedQuiet(() => runJudge(capability(), symbolInput as JudgeRunInput), symbolPort, /eval-judge-run/);
+    await expectRefusedQuiet(() => runJudge(capability(), symbolInput as JudgeRunInput), symbolPort, /eval-judge-run/);
     const nullPort = makePort();
     const nullProtoInput = Object.assign(Object.create(null), baseInput(nullPort));
-    expectRefusedQuiet(() => runJudge(capability(), nullProtoInput as JudgeRunInput), nullPort, /eval-judge-run/);
+    await expectRefusedQuiet(() => runJudge(capability(), nullProtoInput as JudgeRunInput), nullPort, /eval-judge-run/);
     const missingPort = makePort();
     const { tieBreakPartitions: _omit, ...missing } = baseInput(missingPort);
-    expectRefusedQuiet(() => runJudge(capability(), missing as JudgeRunInput), missingPort, /eval-judge-run/);
+    await expectRefusedQuiet(() => runJudge(capability(), missing as JudgeRunInput), missingPort, /eval-judge-run/);
     for (const badPartitions of [["eval-sealed"], ["eval-open", "dev"], ["dev", "dev"], []] as const) {
       const port = makePort();
-      expectRefusedQuiet(
+      await expectRefusedQuiet(
         () => runOf(port, { tieBreakPartitions: [...badPartitions] }),
         port,
         /eval-judge-run/,
       );
     }
     const budgetPort = makePort();
-    expectRefusedQuiet(
+    await expectRefusedQuiet(
       () => runOf(budgetPort, { tieBreakBudget: { maxTieBreakRate: 2 } }),
       budgetPort,
       /eval-judge-run/,
     );
     const capPort = makePort();
-    expectRefusedQuiet(() => runJudge({} as never, baseInput(capPort)), capPort, /budget\/custody capability/);
+    await expectRefusedQuiet(() => runJudge({} as never, baseInput(capPort)), capPort, /budget\/custody capability/);
     const capNullPort = makePort();
-    expectRefusedQuiet(() => runJudge(null as never, baseInput(capNullPort)), capNullPort, /budget\/custody capability/);
+    await expectRefusedQuiet(() => runJudge(null as never, baseInput(capNullPort)), capNullPort, /budget\/custody capability/);
   });
 
-  it("refusals_bind_the_snapshotted_partition_and_reject_accessors", () => {
+  it("refusals_bind_the_snapshotted_partition_and_reject_accessors", async () => {
     // B3: the partition the guard refuses is the one validation snapshotted and the engine runs.
     // The first read answers "dev" (the peek), every later read answers the refused partition.
     const flipPort = makePort();
     const flip = unstableRecord(baseInput(flipPort), { partition: (read) => (read === 1 ? "dev" : "test") });
-    expect(codeOf(() => runJudge(capability(), flip))).toBe("TEST_REQUIRES_EM_T2");
+    expect(await codeOf(() => runJudge(capability(), flip))).toBe("TEST_REQUIRES_EM_T2");
     expect(flipPort.probes).toEqual([]);
     expect(flipPort.calls).toEqual([]);
     const lateSealedPort = makePort();
     const lateSealed = unstableRecord(baseInput(lateSealedPort), { partition: (read) => (read === 1 ? "dev" : "eval-sealed") });
-    expect(codeOf(() => runJudge(capability(), lateSealed))).toBe("EVAL_SEALED_REFUSED");
+    expect(await codeOf(() => runJudge(capability(), lateSealed))).toBe("EVAL_SEALED_REFUSED");
     expect(lateSealedPort.probes).toEqual([]);
     expect(lateSealedPort.calls).toEqual([]);
 
     // B3: an accessor never reaches any parser, on the input record or on a cache entry.
     const accessorPort = makePort();
     const accessorInput = Object.defineProperty(baseInput(accessorPort), "partition", { get: () => "dev", enumerable: true });
-    expectRefusedQuiet(() => runJudge(capability(), accessorInput as JudgeRunInput), accessorPort, /accessor/);
+    await expectRefusedQuiet(() => runJudge(capability(), accessorInput as JudgeRunInput), accessorPort, /accessor/);
     const storePort = makePort();
     const issued = createOpenCacheStore([entryFor(A, 1)]);
     const accessorStore = Object.defineProperty(baseInput(storePort), "cacheStore", { get: () => issued, enumerable: true });
-    expectRefusedQuiet(() => runJudge(capability(), accessorStore as JudgeRunInput), storePort, /accessor/);
+    await expectRefusedQuiet(() => runJudge(capability(), accessorStore as JudgeRunInput), storePort, /accessor/);
     const accessorEntry = Object.defineProperty(entryFor(A, 1), "judgeKey", { get: () => keyTOf(1), enumerable: true });
     expect(() => createOpenCacheStore([accessorEntry as OpenCacheEntry])).toThrow(/accessor/);
 
@@ -473,7 +474,7 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     const stablePort = makePort();
     const stable = baseInput(stablePort);
     const growing = unstableRecord(stable, { units: (read) => (read <= 2 ? stable.units : [unit(1), unit(2)]) });
-    expect(runJudge(capability(), growing).judgeableUnitCount).toBe(1);
+    expect((await runJudge(capability(), growing)).judgeableUnitCount).toBe(1);
     // Same for a cache entry: the value the consistency check saw is the value frozen into the store.
     const flippingEntry = unstableRecord(entryFor(A, 1, { reasonCode: "verbatim-support" }), { acceptable: (read) => read <= 2 });
     const snapshotted = createOpenCacheStore([flippingEntry as OpenCacheEntry]);
@@ -481,12 +482,12 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     expect(snapshotted.entries[0]!.reasonCode).toBe("verbatim-support");
   });
 
-  it("zero_budget_reuses_cache_and_never_probes_a_capped_key", () => {
+  it("zero_budget_reuses_cache_and_never_probes_a_capped_key", async () => {
     const ordered = ascUnits([1, 2, 3]);
     const cached = entryFor(T, ordered[2]!, { acceptable: false });
     const store = createOpenCacheStore([cached]);
     const port = makePort(splitScript([1, 2, 3]));
-    const zero = runOf(port, { units: [1, 2, 3].map(unit), tieBreakBudget: { maxTieBreakRate: 0 }, cacheStore: store });
+    const zero = await runOf(port, { units: [1, 2, 3].map(unit), tieBreakBudget: { maxTieBreakRate: 0 }, cacheStore: store });
     expect(zero.K_max).toBe(0);
     expect(zero.cachedTieBreakHits).toBe(1);
     expect(zero.tieBreakCapStopped).toBe(true);
@@ -502,7 +503,7 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     // A capped key is never probed: one unavailable key consumes nothing, the next one is live and
     // the third is past the cap, so only the two reached keys are ever probed.
     const cappedPort = makePort(splitScript([1, 2, 3], { [at("seat-t", ordered[0]!)]: "unavailable" }));
-    const capped = runOf(cappedPort, {
+    const capped = await runOf(cappedPort, {
       units: [1, 2, 3].map(unit),
       tieBreakBudget: { maxTieBreakRate: 1, maxTieBreakCalls: 1 },
     });
@@ -560,7 +561,7 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     expect(identical.entries[0]!.judgeKey).toBe(base.judgeKey);
   });
 
-  it("discovery_material_needs_discovery_partition_and_discovery_claim_level", () => {
+  it("discovery_material_needs_discovery_partition_and_discovery_claim_level", async () => {
     const discoveryEntry = entryFor(A, 1, { partition: "discovery", claimLevel: "discovery" });
     const store = createOpenCacheStore([discoveryEntry]);
     const key = discoveryEntry.judgeKey;
@@ -583,17 +584,17 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
 
     // End to end: a discovery-claim-level destination in `dev` runs live, it does not reuse.
     const port = makePort({ [at("seat-a", 1)]: { kind: "verdict", acceptable: false } });
-    const run = runOf(port, { units: [unit(1)], partition: "dev", claimLevel: "discovery", cacheStore: store });
+    const run = await runOf(port, { units: [unit(1)], partition: "dev", claimLevel: "discovery", cacheStore: store });
     expect(port.calls.some((call) => call.seat.seatId === "seat-a")).toBe(true);
     expect(run.units[0]!.primaryA).toBe(false);
     expect(run.keyLedger.primary.find((entry) => entry.judgeKey === key)!.disposition).toBe("live_resolved");
   });
 
-  it("disabled_partition_consults_no_tie_seat_cache", () => {
+  it("disabled_partition_consults_no_tie_seat_cache", async () => {
     const keyT = keyTOf(1);
     const looked: string[] = [];
     const port = makePort(splitScript([1]));
-    const plan = planTieBreaks(
+    const plan = await planTieBreaks(
       { partition: "dev", trio: TRIO, units: [unit(1)], port },
       {
         tieBreakEnabled: false,
