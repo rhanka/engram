@@ -3,7 +3,9 @@
 // audit-free primaryFile + separate auditPrimaryFile + tie-break + manifest.
 // Fix round 1 (review B1-B3, M1-M4): brand provenance, pre-dispatch refusals,
 // strict closed arrays/provenance, no-clobber publication under race/failure.
-import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+// Fix round 2 (review r2): possible-permitted-hit preflight, descriptor-tracked
+// fsync/publication ordering, cleanup diagnostics, accessor provenance fixture.
+import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { PROFILE_PIN, TEMPLATE_REF, UNVERIFIED_RULE_SHEET_PIN } from "../src/annotation-trust/profile.js";
@@ -17,6 +19,7 @@ import { judgeKeyOf } from "../src/eval/judge-key.js";
 import { parseJudgeRunManifest } from "../src/eval/judge-manifest.js";
 import { runJudgeCite, type JudgeCiteBinding, type JudgeCiteInput } from "../src/eval/judge-cite.js";
 import { assertVerifiedBundle, enumerateCiteJudgeUnits, readVerifiedCiteBundle, writeImmutable0600 } from "../src/eval/judge-bundle.js";
+import type { WriteCleanupDiagnostic } from "../src/eval/judge-bundle.js";
 import type { ExecutionPort, SeatCallOutcome, SeatRequest } from "../src/eval/judge-run.js";
 import { parseJudgeTieBreak } from "../src/eval/judge-tiebreak.js";
 import type { JudgeCiteUnit, JudgeIdentity, JudgeSeat } from "../src/eval/judge-types.js";
@@ -26,9 +29,12 @@ import { verifyJudgeRunEvidence } from "../src/eval/judge-verify.js";
 // flag acts; every other call in this file delegates untouched.
 const fsControl = vi.hoisted(() => ({
   opens: [] as { readonly path: string; readonly flags: string; readonly mode: number }[],
+  fdPaths: new Map<number, string>(),
+  events: [] as string[],
   fsyncCalls: 0,
   failFsync: false,
   failWrite: false,
+  failUnlink: false,
   raceLink: false,
 }));
 vi.mock("node:fs", async (importOriginal) => {
@@ -41,10 +47,19 @@ vi.mock("node:fs", async (importOriginal) => {
         flags: String(flags),
         mode: typeof mode === "number" ? mode : 0,
       });
-      return actual.openSync(path as never, flags as never, mode as never);
+      const fd = actual.openSync(path as never, flags as never, mode as never);
+      fsControl.fdPaths.set(fd, String(path));
+      fsControl.events.push(`open:${String(path)}`);
+      return fd;
     }) as typeof actual.openSync,
+    closeSync: ((fd: number) => {
+      const result = actual.closeSync(fd);
+      fsControl.fdPaths.delete(fd);
+      return result;
+    }) as typeof actual.closeSync,
     fsyncSync: ((fd: number) => {
       fsControl.fsyncCalls += 1;
+      fsControl.events.push(`fsync:${fsControl.fdPaths.get(fd) ?? "unknown"}`);
       if (fsControl.failFsync) {
         throw new Error("injected fsync failure");
       }
@@ -60,8 +75,15 @@ vi.mock("node:fs", async (importOriginal) => {
       if (fsControl.raceLink) {
         actual.writeFileSync(destination as never, "race\n");
       }
+      fsControl.events.push(`link:${String(source)}->${String(destination)}`);
       return actual.linkSync(source as never, destination as never);
     }) as typeof actual.linkSync,
+    unlinkSync: ((path: unknown) => {
+      if (fsControl.failUnlink) {
+        throw Object.assign(new Error("injected unlink failure"), { code: "EPERM" });
+      }
+      return actual.unlinkSync(path as never);
+    }) as typeof actual.unlinkSync,
   };
 });
 
@@ -727,6 +749,44 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(verified.primaryCompletedUnits).toBe(2);
   });
 
+  it("unrelated_cache_source_refused_before_dispatch", () => {
+    const unrelated: OpenCacheEntry = {
+      judgeKey: DIG("9"),
+      acceptable: true,
+      runRef: "run-unrelated",
+      sourceManifestDigest: DIG("8"),
+      partition: "dev",
+      claimLevel: "selection",
+    };
+    const unrelatedPort = makePort();
+    const unrelatedInput = citeInput({
+      port: unrelatedPort,
+      cacheStore: createOpenCacheStore([unrelated]),
+      inputCacheProvenance: [goodProvenanceEntry()] as never,
+    });
+    expect(() => runJudgeCite(unrelatedInput)).toThrow(/cache_provenance_mismatch.*possible permitted/);
+    expectZeroActivity(unrelatedPort, unrelatedInput.outDir);
+    const specs = defaultSpecs();
+    const tieKey = judgeKeyOf(citeUnitOf(specs[0]!, "cit-b1"), IT);
+    const tieOnly: OpenCacheEntry = {
+      judgeKey: tieKey,
+      acceptable: true,
+      runRef: "run-tie-source",
+      sourceManifestDigest: DIG("8"),
+      partition: "dev",
+      claimLevel: "selection",
+    };
+    const tiePort = makePort();
+    const tieInput = citeInput({
+      port: tiePort,
+      cacheStore: createOpenCacheStore([tieOnly]),
+      tieBreakPartitions: ["eval-open"],
+      inputCacheProvenance: [goodProvenanceEntry()] as never,
+    });
+    expect(() => runJudgeCite(tieInput)).toThrow(/cache_provenance_mismatch.*possible permitted/);
+    expectZeroActivity(tiePort, tieInput.outDir);
+  });
+
   it("fabricated_bundles_are_refused_by_the_enumerator", () => {
     const verified = readVerifiedCiteBundle({ manifest: manifestOf(defaultSpecs()) });
     const lookalike = { sourceBundleDigest: verified.sourceBundleDigest, entities: verified.entities };
@@ -996,6 +1056,12 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(bundleGetter.count()).toBe(0);
     const noManifest: Record<string, unknown> = {};
     expect(() => readVerifiedCiteBundle(noManifest as never)).toThrow(/missing required key manifest/);
+    const provGetter = withCountingGetter(goodProvenanceEntry(), "manifestDigest", DIG("8"));
+    const provGetterPort = makePort();
+    const provGetterInput = citeInput({ port: provGetterPort, inputCacheProvenance: [provGetter.input] as never });
+    expect(() => runJudgeCite(provGetterInput)).toThrow(/enumerable data/);
+    expect(provGetter.count()).toBe(0);
+    expectZeroActivity(provGetterPort, provGetterInput.outDir);
   });
 
   it("tampered_bulk_payload_refused_before_port_activity_and_writes", () => {
@@ -1064,10 +1130,65 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(readdirSync(writeDirPath)).toEqual([]);
   });
 
+  it("unlink_failure_after_publication_reports_cleanup_diagnostic", () => {
+    const dir = tmpDir();
+    const dest = join(dir, "judge-verdicts.json");
+    const diagnostics: WriteCleanupDiagnostic[] = [];
+    fsControl.failUnlink = true;
+    try {
+      writeImmutable0600(dest, "payload\n", {
+        onCleanupFailure: (diagnostic) => {
+          diagnostics.push(diagnostic);
+        },
+      });
+    } finally {
+      fsControl.failUnlink = false;
+    }
+    expect(readFileSync(dest, "utf8")).toBe("payload\n");
+    expect(diagnostics.length).toBe(1);
+    expect(diagnostics[0]!.phase).toBe("publish");
+    expect(diagnostics[0]!.path).toBe(dest);
+    expect(diagnostics[0]!.code).toBe("EPERM");
+    expect(dirname(diagnostics[0]!.tmpPath)).toBe(dir);
+    expect(existsSync(diagnostics[0]!.tmpPath)).toBe(true);
+    unlinkSync(diagnostics[0]!.tmpPath);
+    expect(readdirSync(dir)).toEqual(["judge-verdicts.json"]);
+  });
+
+  it("unlink_failures_after_publication_surface_in_result_diagnostics", () => {
+    const input = citeInput({});
+    fsControl.failUnlink = true;
+    let result: ReturnType<typeof runJudgeCite> | undefined;
+    try {
+      result = runJudgeCite(input);
+    } finally {
+      fsControl.failUnlink = false;
+    }
+    expect(result).toBeDefined();
+    const diagnostics = result!.cleanupDiagnostics ?? [];
+    expect(diagnostics.map((diagnostic) => diagnostic.phase)).toEqual(["publish", "publish", "publish"]);
+    expect(diagnostics.map((diagnostic) => diagnostic.path)).toEqual([
+      join(input.outDir, "judge-verdicts.json"),
+      join(input.outDir, "judge-tiebreak.json"),
+      join(input.outDir, "judge-run-manifest.json"),
+    ]);
+    for (const diagnostic of diagnostics) {
+      expect(existsSync(diagnostic.tmpPath)).toBe(true);
+      unlinkSync(diagnostic.tmpPath);
+    }
+    expect(readdirSync(input.outDir).sort()).toEqual([
+      "judge-run-manifest.json",
+      "judge-tiebreak.json",
+      "judge-verdicts.json",
+    ]);
+  });
+
   it("temp_file_lives_in_target_dir_and_directory_is_synced", () => {
     const dir = tmpDir();
     const dest = join(dir, "judge-verdicts.json");
     fsControl.opens = [];
+    fsControl.events = [];
+    fsControl.fdPaths.clear();
     fsControl.fsyncCalls = 0;
     writeImmutable0600(dest, "payload\n");
     const tempOpens = fsControl.opens.filter((entry) => entry.flags === "wx");
@@ -1076,8 +1197,13 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(dirname(tempPath)).toBe(dir);
     expect(tempPath).toContain(".judge-verdicts.json.tmp-");
     expect(tempOpens[0]!.mode).toBe(0o600);
+    const fileFsync = fsControl.events.indexOf(`fsync:${tempPath}`);
+    const publication = fsControl.events.indexOf(`link:${tempPath}->${dest}`);
+    const dirFsync = fsControl.events.indexOf(`fsync:${dir}`);
+    expect(fileFsync).toBeGreaterThanOrEqual(0);
+    expect(publication).toBeGreaterThan(fileFsync);
+    expect(dirFsync).toBeGreaterThan(publication);
     expect(fsControl.fsyncCalls).toBeGreaterThanOrEqual(2);
-    expect(fsControl.opens.some((entry) => entry.path === dir)).toBe(true);
     expect(readFileSync(dest, "utf8")).toBe("payload\n");
     expect(statSync(dest).mode & 0o777).toBe(0o600);
     expect(readdirSync(dir)).toEqual(["judge-verdicts.json"]);

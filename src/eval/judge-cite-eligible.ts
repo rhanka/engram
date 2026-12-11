@@ -49,7 +49,12 @@ export function eligibleUnitsOf(
   return Object.freeze(eligible);
 }
 
-/** Provenance must equal exactly the cache_hit source digests the ledger cites. */
+/**
+ * Provenance must equal exactly the cache_hit source digests the ledger cites.
+ * Primary hits are already decided pre-dispatch; this post-dispatch equality
+ * resolves the outcome-dependent tie-break hits (a possible tie-break source
+ * that the outcomes never consult must not enter the manifest).
+ */
 export function provenanceOf(
   supplied: readonly CacheProvenanceEntry[],
   result: JudgeRunResult,
