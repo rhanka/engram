@@ -1,10 +1,19 @@
-// EM-J2a (SPEC §5.1, §10): the budget/custody capability mint — the sole issuance path for a
-// capability `createJudgeRunCore` accepts, kept here (its L06 home) so `judge-run.ts` exports
-// only `createJudgeRunCore`. EM-J2b owns the real budget/custody authority behind these digests:
-// this lot validates only the closed issuance shape and the 64-hex digests.
+// EM-J2b (SPEC s5.2, s9.3): budget/custody authority — the capability mint kept from EM-J2a and
+// the sealed-recipient custody check. The separate open cache store lives in
+// `judge-custody-cache.ts` (split by responsibility) and is re-exported here.
 import { isDigest } from "../ontology-guardian/types.js";
-import { fail } from "./judge-run-closed.js";
-import type { Sha256Hex } from "./judge-types.js";
+import { makerOfSeat } from "./maker-map.js";
+import { byString, fail } from "./judge-run-closed.js";
+import type { JudgeSeat, Sha256Hex } from "./judge-types.js";
+import type { JudgeTrio } from "./judge-trio.js";
+
+export {
+  createOpenCacheStore,
+  isOpenCacheStore,
+  lookupOpenCacheEntry,
+  type OpenCacheEntry,
+  type OpenCacheStore,
+} from "./judge-custody-cache.js";
 
 const CAPABILITY_SEAL: unique symbol = Symbol("engram.eval.budget-custody-capability");
 const CAPABILITY_VALUE = "engram.eval.budget-custody/v1";
@@ -21,11 +30,19 @@ export interface BudgetCustodyIssuance {
 
 /** B2: the sole issuance path. EM-J2b owns the authority behind these digests. */
 export function issueBudgetCustodyCapability(issuance: BudgetCustodyIssuance): BudgetCustodyCapability {
-  if (typeof issuance !== "object" || issuance === null) fail("capability issuance must be an object");
+  if (typeof issuance !== "object" || issuance === null) {
+    fail("capability issuance must be an object");
+  }
   const record = issuance as unknown as Record<string, unknown>;
-  if (!Object.keys(record).every((key) => key === "issuer" || key === "budgetDigest" || key === "custodyDigest")) fail("issuance must be closed");
-  if (record.issuer !== ISSUER_VALUE) fail("issuance issuer must be the EM-J2b budget/custody issuer");
-  if (!isDigest(record.budgetDigest) || !isDigest(record.custodyDigest)) fail("issuance digests must be 64-hex");
+  if (!Object.keys(record).every((key) => key === "issuer" || key === "budgetDigest" || key === "custodyDigest")) {
+    fail("issuance must be closed");
+  }
+  if (record.issuer !== ISSUER_VALUE) {
+    fail("issuance issuer must be the EM-J2b budget/custody issuer");
+  }
+  if (!isDigest(record.budgetDigest) || !isDigest(record.custodyDigest)) {
+    fail("issuance digests must be 64-hex");
+  }
   const capability: BudgetCustodyCapability = Object.freeze({ [CAPABILITY_SEAL]: CAPABILITY_VALUE });
   issuedCapabilities.add(capability);
   return capability;
@@ -33,7 +50,48 @@ export function issueBudgetCustodyCapability(issuance: BudgetCustodyIssuance): B
 
 /** B2: runtime boundary — a seal copy, a prototype delegation or a plain cast is not an issued capability. */
 export function isIssuedBudgetCustodyCapability(value: unknown): value is BudgetCustodyCapability {
-  if (typeof value !== "object" || value === null) return false;
-  if (!issuedCapabilities.has(value) || !Object.isFrozen(value)) return false;
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  if (!issuedCapabilities.has(value) || !Object.isFrozen(value)) {
+    return false;
+  }
   return (value as BudgetCustodyCapability)[CAPABILITY_SEAL] === CAPABILITY_VALUE;
+}
+
+const trimmedText = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value === value.trim();
+const makerOf = (seat: JudgeSeat): string => {
+  const maker = makerOfSeat(seat);
+  if (maker === null) {
+    fail("sealed recipient seat is unmapped in the maker map");
+  }
+  return maker.maker;
+};
+
+/** SPEC s9.3: sealed text may go only to the two primary makers; the third maker never receives it. */
+export function assertPrimaryMakersAllowlisted(trio: JudgeTrio, allowlist: readonly string[]): void {
+  if (!Array.isArray(allowlist) || allowlist.length !== 2) {
+    fail("sealedMakerAllowlist must hold exactly the two primary makers");
+  }
+  for (const maker of allowlist) {
+    if (!trimmedText(maker)) {
+      fail("sealedMakerAllowlist entries must be trimmed maker ids");
+    }
+  }
+  if (!(allowlist[0]! < allowlist[1]!)) {
+    fail("sealedMakerAllowlist must be sorted unique");
+  }
+  const makerA = makerOf(trio.primaryA);
+  const makerB = makerOf(trio.primaryB);
+  const tieMaker = makerOf(trio.tieBreaker);
+  if (makerA === makerB) {
+    fail("primary seats must come from two distinct makers");
+  }
+  const expected = [makerA, makerB].sort(byString);
+  if (allowlist[0] !== expected[0] || allowlist[1] !== expected[1]) {
+    fail("sealedMakerAllowlist must be exactly the two primary makers");
+  }
+  if (tieMaker === makerA || tieMaker === makerB) {
+    fail("tie-breaker maker must not be a sealed recipient");
+  }
 }

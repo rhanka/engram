@@ -53,7 +53,9 @@ export type Dispatch =
   | { readonly kind: "abstained" }
   | { readonly kind: "failed"; readonly subCause: JudgeSubCause }
   | { readonly kind: "unavailable" }
-  | { readonly kind: "missing" };
+  | { readonly kind: "missing" }
+  | { readonly kind: "budget_cap_stopped" }
+  | { readonly kind: "disabled_partition" };
 
 type Rec = Record<string, unknown>;
 const SUPPORT_CODES: readonly JudgeReasonCode[] = ["verbatim-support", "paraphrase-support", "normalized-support"];
