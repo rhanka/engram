@@ -1,7 +1,7 @@
 // Corpus membership rows: hyperedges, members, fragments and coverage (plan/11 P11; GC:165-166, GC:176-178).
 import { createHash } from "node:crypto";
 import { canonicalBytes } from "../ontology-guardian/canonical.js";
-import { canonical, checkCoverageRows, exclusionReasonOf, fail, isDigest, optionalPin, optionalText, ordinalOf, pin, planDigestOf,
+import { canonical, checkCoverageRows, checkPlanBindings, exclusionReasonOf, fail, isDigest, optionalPin, optionalText, ordinalOf, pin, planDigestOf,
   releaseOf, reviewBasisFor, sorted, text, type FragmentInput, type HyperedgeInput, type MembershipInputs, type MembershipPlan,
   type ReleaseClass, type Row, type Unrepresentable } from "./membership-rules.js";
 
@@ -99,6 +99,7 @@ function membersOf(witnesses: ReadonlyMap<string, Witness>, declared: readonly H
 /** The four tables of GC:165-166. An unrepresentable membership or an uncovered exclusion withholds complete status; never thrown. */
 export function projectMembership(plan: MembershipPlan, fragments: readonly FragmentInput[], inputs: MembershipInputs = {}) {
   const release = releaseOf(plan.release), exclusions = (plan.exclusions ?? []).map((ref) => text(ref, "plan_exclusion"));
+  checkPlanBindings(plan);
   const { witnesses, rows: fragment_rows } = fragmentsOf(plan, release, fragments, inputs);
   const admitted = new Set([...witnesses.values()].map((witness) => witness.source_ref));
   const uncovered = [...new Set(exclusions.filter((ref) => !admitted.has(ref)))].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));

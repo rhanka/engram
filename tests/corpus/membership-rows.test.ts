@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { canonicalBytes } from "../../src/ontology-guardian/canonical.js";
-import { COVERAGE_STATUS, EXCLUSION_REASONS, RELEASE_CLASSES, REVIEW_BASIS, checkCoverageRows, projectMembership,
+import { COVERAGE_STATUS, EXCLUSION_REASONS, RELEASE_CLASSES, REVIEW_BASIS, checkCoverageRows, projectMembership, reviewBasisFor,
   type HyperedgeInput, type MembershipInputs, type MembershipPlan, type ReleaseClass } from "../../src/corpus/membership-rows.js";
 import { FRAGMENTS, MANIFEST, MAPPINGS, MENTIONS, typedSourceBytes } from "../fixtures/corpus/typed-fragments.js";
 
@@ -20,6 +20,8 @@ const bytesOf = (ref: string) => typedSourceBytes(ref.slice(0, ref.indexOf(":"))
 const keys = (row: object) => Object.keys(row);
 const planOf = (extras: Partial<MembershipPlan> = {}): MembershipPlan => ({ familyId: "typed-family", release: "fixture", ...extras,
   inputs: ALL.map((f) => ({ source_ref: f.origin, raw_sha256: DIGEST(bytesOf(f.origin)) })) });
+/** `planOf` declares the fixture's own bindings last, so a plan whose `inputs` must differ is built here. */
+const planWith = (inputs: MembershipPlan["inputs"]): MembershipPlan => ({ ...planOf(), inputs });
 const patched = (fragment: Fragment, patch: Record<string, any>): Fragment => ({ ...fragment, ...patch,
   ...(patch.pins === undefined ? {} : { pins: { ...fragment.pins, ...patch.pins } }) }) as unknown as Fragment;
 const fragmentsWith = (id: string, patch: Record<string, any>) => ALL.map((f) => (f.fragment_id === id ? patched(f, patch) : f));
@@ -141,6 +143,19 @@ describe("P11 membership and coverage", () => {
     expect(codeOf(() => project({}, planOf(), twin))).toBe("corpus-membership-duplicate");
   });
 
+  it("a plan that binds one source to two digests is refused in either declaration order, for either digest the " +
+    "fragment carries, and for a source no fragment names", () => {
+    const A = DIGEST("plan-a"), B = DIGEST("plan-b"), rest = planOf().inputs.filter((input) => input.source_ref !== ENGRAM);
+    const bound = (digests: readonly string[]) => planWith([...rest, ...digests.map((raw_sha256) => ({ source_ref: ENGRAM, raw_sha256 }))]);
+    const refused = (plan: MembershipPlan, digest: string) => codeOf(() => project({}, plan, fragmentsWith(ASC, { input_digest: digest })));
+    const conflict = "corpus-membership-input-mismatch";
+    expect([bound([A, B]), bound([B, A])].map((plan) => [refused(plan, A), refused(plan, B), refused(plan, DIGEST("neither"))]))
+      .toEqual([[conflict, conflict, conflict], [conflict, conflict, conflict]]);
+    expect(refused(bound([A, A]), A)).toBeUndefined();
+    const ghost = planWith([...planOf().inputs, { source_ref: GHOST, raw_sha256: A }, { source_ref: GHOST, raw_sha256: B }]);
+    expect(codeOf(() => project({}, ghost))).toBe(conflict);
+  });
+
   it("an exclusion the plan lists but no fragment covers is reported and withholds complete status, and no coverage " +
     "row is fabricated for it", () => {
     const missing = "engram:typed/engram/missing.ts";
@@ -197,6 +212,18 @@ describe("P11 membership and coverage", () => {
       .toEqual(["corpus-membership-release", "corpus-membership-invalid"]);
   });
 
+  it("the exported review-basis validator accepts synthetic-fixture for the fixture release only, whatever else the " +
+    "release carries, and restricts no other basis", () => {
+    const validator = (release: unknown, declared: unknown = "synthetic-fixture") =>
+      codeOf(() => reviewBasisFor(declared, { grammar: false, prompt: false }, release as ReleaseClass));
+    expect(reviewBasisFor("synthetic-fixture", { grammar: false, prompt: false }, "fixture")).toBe("synthetic-fixture");
+    expect([validator("fixture"), validator("independent"), validator(undefined), validator("preview"), validator("")])
+      .toEqual([undefined, "corpus-membership-review-basis", "corpus-membership-review-basis", "corpus-membership-review-basis",
+        "corpus-membership-review-basis"]);
+    expect([validator(undefined, "human-reviewed"), validator("independent", "human-reviewed")]).toEqual([undefined, undefined]);
+    expect(reviewBasisFor(undefined, { grammar: false, prompt: false }, "independent")).toBe("unreviewed");
+  });
+
   it("coverage is included or excluded only, the plan's exclusions are excluded, and exclusion_reason is NULL if and " +
     "only if the status is included", () => {
     expect(EXCLUSION_REASONS).toEqual(["plan-exclusion", "withdrawn", "parse-failure", "duplicate", "license", "out-of-scope"]);
@@ -206,6 +233,10 @@ describe("P11 membership and coverage", () => {
     for (const reason of EXCLUSION_REASONS) {
       const declared = project({ exclusionReasons: { [ENGRAM]: reason } }, planOf({ exclusions: [ENGRAM] }));
       expect(coverageOf(declared.tables, ENGRAM)).toMatchObject({ status: "excluded", exclusion_reason: reason });
+    }
+    for (const reason of EXCLUSION_REASONS.filter((value) => value !== "plan-exclusion")) {
+      const unlisted = project({ exclusionReasons: { [GRAPHLM_SRC]: reason } });
+      expect(coverageOf(unlisted.tables, GRAPHLM_SRC)).toMatchObject({ status: "excluded", exclusion_reason: reason });
     }
     for (const row of project().tables.coverage) { expect([row["status"], row["exclusion_reason"]]).toEqual(["included", null]); }
     expect(coverageOf(projectMembership(planOf({ familyId: "typed-other" }), ALL).tables, ENGRAM)).toMatchObject({ split_component: "typed-other" });
@@ -243,7 +274,7 @@ describe("P11 membership and coverage", () => {
 
   it("every table is sorted by the UTF-8 bytes of its canonical primary-key array, whatever the declared order", () => {
     const inputs = { hyperedges: MANIFEST.hyperedges, mentions: [...MENTIONS], entity_mappings: [...MAPPINGS] };
-    const backward = projectMembership(planOf({ inputs: [...planOf().inputs].reverse() }), [...ALL].reverse(),
+    const backward = projectMembership(planWith([...planOf().inputs].reverse()), [...ALL].reverse(),
       { hyperedges: [...MANIFEST.hyperedges].reverse(), mentions: [...MENTIONS], entity_mappings: [...MAPPINGS] }).tables;
     expect(backward).toEqual(project(inputs).tables);
     for (const name of TABLES) {

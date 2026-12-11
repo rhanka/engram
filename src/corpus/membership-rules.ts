@@ -66,16 +66,27 @@ export const releaseOf = (declared: unknown): ReleaseClass => {
   const value = text(declared, "release_class");
   return RELEASES.has(value) ? (value as ReleaseClass) : fail("release", `${value} is not a release classification`);
 };
-/** RULINGS-P11 §2: the basis is declared, checked against its companions, never NULL; an absent review is `unreviewed`. */
+/** RULINGS-P11 §2: the basis is declared, checked against its companions, never NULL; an absent review is `unreviewed`.
+ * `synthetic-fixture` needs the fixture release class, whatever else the release carries; no other basis is restricted by it. */
 export function reviewBasisFor(declared: unknown, companions: { grammar: boolean; prompt: boolean }, release: ReleaseClass): (typeof REVIEW_BASIS)[number] {
   const basis = declared === undefined || declared === null ? "unreviewed" : text(declared, "review_basis");
   if (!REVIEWS.has(basis)) { fail("review-basis", `${basis} is not a review basis of contract 1`); }
-  if (basis === "synthetic-fixture" && release === "independent") { fail("review-basis", "synthetic-fixture is a fixture-only basis"); }
+  if (basis === "synthetic-fixture" && release !== "fixture") { fail("review-basis", "synthetic-fixture is a fixture-only basis"); }
   if (basis === "deterministic" && (!companions.grammar || companions.prompt)) { fail("review-basis", "deterministic needs grammar, not prompt"); }
   if (basis === "llm-dual-judged" && !companions.prompt) { fail("review-basis", "llm-dual-judged needs a prompt digest"); }
   return basis as (typeof REVIEW_BASIS)[number];
 }
-/** RULINGS-P11 §3: a fragment is admitted only for a source the plan admits, and its digest is that source's measured one. */
+/** RULINGS-P11 §3: a plan admits a source under one measured digest, so a repeated source_ref must agree with every copy of it. */
+export function checkPlanBindings(plan: MembershipPlan): void {
+  const bound = new Map<string, string>();
+  for (const { source_ref, raw_sha256 } of plan.inputs) {
+    const known = bound.get(source_ref);
+    if (known !== undefined && known !== raw_sha256) { fail("input-mismatch", `the plan binds ${source_ref} to ${known} and to ${raw_sha256}`); }
+    bound.set(source_ref, raw_sha256);
+  }
+}
+/** RULINGS-P11 §3: a fragment is admitted only for a source the plan admits, and its digest is that source's measured one.
+ * The lookup is single-valued because `checkPlanBindings` refuses a plan that binds one source to two digests. */
 export const planDigestOf = (plan: MembershipPlan, source_ref: string, fragment_id: string): string => {
   const input = plan.inputs.find((candidate) => candidate.source_ref === source_ref);
   return input === undefined ? fail("input-mismatch", `${fragment_id} names ${source_ref}, which the plan does not admit`) : input.raw_sha256;
