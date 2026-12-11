@@ -87,7 +87,9 @@ function buildBundle(specs: UnitSpec[], opts: BuildOpts = {}): Built {
       const status = `primary_${bad.kind === "missing" ? "missing_record" : bad.kind}`;
       const entry: Obj = { stage: "primary", status };
       const sub = primSub(bad);
-      if (sub) entry.subCause = sub;
+      if (sub) {
+        entry.subCause = sub;
+      }
       unresolved[uid] = entry;
     } else if ((s.a as { acceptable: boolean }).acceptable !== (s.b as { acceptable: boolean }).acceptable) {
       const tie = tieByKey.get(tieKeyOfSpec(s))!;
@@ -95,7 +97,9 @@ function buildBundle(specs: UnitSpec[], opts: BuildOpts = {}): Built {
         const map: Record<string, string> = { unavailable: "third_judge_unavailable", budget_cap_stopped: "budget_cap_stopped",
           live_failed: "third_judge_failed", live_abstained: "third_judge_abstained", disabled: "third_seat_disabled_partition" };
         const entry: Obj = { stage: "tiebreak", status: map[tie as string] };
-        if (tie === "live_failed") entry.subCause = "timeout";
+        if (tie === "live_failed") {
+          entry.subCause = "timeout";
+        }
         unresolved[uid] = entry;
       }
     }
