@@ -1,4 +1,4 @@
-// EM-J2b (SPEC s5.1, s5.4): the shared judge-run engine behind the legacy core and runJudge.
+// EM-J2b (SPEC s5.1, s5.4): the shared judge-run engine, reachable only through `runJudge`.
 // Primary pass first, then planned tie-breaks (judge-run-plan.ts) over pinned seat dispatch
 // (judge-run-dispatch.ts). Split by responsibility under the per-file ceiling ruling.
 import { judgeKeyOf } from "./judge-key.js";

@@ -1,25 +1,29 @@
 // EM-J2b RED->GREEN: budget + custody over the sole public runJudge entry (SPEC s5.2, s5.4, s9.3).
 // tieBreakPartitions governs dispatch AND cache reuse (PLAN s0.3 item 3); test is refused
 // (TEST_REQUIRES_EM_T2) until L33 and eval-sealed is refused until EM-J3c.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { computeKMax, validateTieBreakBudget } from "../src/eval/judge-budget.js";
 import {
   assertPrimaryMakersAllowlisted,
   createOpenCacheStore,
+  isIssuedBudgetCustodyCapability,
   issueBudgetCustodyCapability,
+  lookupOpenCacheEntry,
   type OpenCacheEntry,
 } from "../src/eval/judge-custody.js";
 import { judgeKeyOf } from "../src/eval/judge-key.js";
 import { runJudge, type JudgeRunInput } from "../src/eval/judge-run.js";
 import type { ExecutionPort, JudgeRunUnit, SeatCallOutcome, SeatRequest } from "../src/eval/judge-run.js";
+import { planTieBreaks } from "../src/eval/judge-run-plan.js";
 import type { JudgeTrio } from "../src/eval/judge-trio.js";
 import type { JudgeIdentity, JudgeSeat } from "../src/eval/judge-types.js";
 
 const D1 = "a".repeat(64);
 const D2 = "b".repeat(64);
 const D3 = "c".repeat(64);
+const ISSUER = "engram.eval.budget-custody-issuer/v1";
 const capability = () =>
-  issueBudgetCustodyCapability({ issuer: "engram.eval.budget-custody-issuer/v1", budgetDigest: D1, custodyDigest: D2 });
+  issueBudgetCustodyCapability({ issuer: ISSUER, budgetDigest: D1, custodyDigest: D2 });
 const id = (model: string, modelVersion: string): JudgeIdentity => ({ model, modelVersion, promptDigest: D1, promptId: "rubric-1" });
 const A = id("model-a", "va");
 const B = id("model-b", "vb");
@@ -101,6 +105,34 @@ const expectRefusedQuiet = (fn: () => unknown, port: FixturePort, pattern: RegEx
   expect(port.probes).toEqual([]);
   expect(port.calls).toEqual([]);
 };
+const codeOf = (fn: () => unknown): unknown => {
+  try {
+    fn();
+  } catch (error) {
+    return (error as Error & { code?: string }).code;
+  }
+  return "no refusal";
+};
+type DescriptorAnswer = (read: number) => unknown;
+/** An otherwise closed record whose own descriptors answer differently on every read. */
+function unstableRecord<T extends object>(target: T, answers: Readonly<Record<string, DescriptorAnswer>>): T {
+  const reads: Record<string, number> = {};
+  return new Proxy(target, {
+    getOwnPropertyDescriptor: (self, key) => {
+      const own = Reflect.getOwnPropertyDescriptor(self, key);
+      if (own === undefined || typeof key !== "string") {
+        return own;
+      }
+      const answer = answers[key];
+      if (answer === undefined) {
+        return own;
+      }
+      const read = (reads[key] ?? 0) + 1;
+      reads[key] = read;
+      return { ...own, value: answer(read) };
+    },
+  });
+}
 
 describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
   it("cache_first_dedup_budget_precedence_and_failure_continuation", () => {
@@ -110,6 +142,10 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     expect(computeKMax({ maxTieBreakRate: 1, maxTieBreakCalls: 0 }, 9)).toBe(0);
     expect(computeKMax({ maxTieBreakRate: 1, maxTieBreakCalls: 2 }, 9)).toBe(2);
     expect(computeKMax({ maxTieBreakRate: 0.25 }, 4)).toBe(1);
+    // The rate ceiling wins whenever the two ceilings disagree: min() takes the smaller one.
+    expect(computeKMax({ maxTieBreakRate: 0.5, maxTieBreakCalls: 9 }, 4)).toBe(2);
+    expect(computeKMax({ maxTieBreakRate: 0.25, maxTieBreakCalls: 9 }, 4)).toBe(1);
+    expect(computeKMax({ maxTieBreakRate: 0, maxTieBreakCalls: 9 }, 4)).toBe(0);
     for (const bad of [
       { maxTieBreakRate: 1.5 },
       { maxTieBreakRate: -0.1 },
@@ -324,12 +360,15 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
   it("test_partition_refused_before_any_read_until_em_t2", () => {
     const port = makePort();
     expectRefusedQuiet(() => runOf(port, { partition: "test" }), port, /TEST_REQUIRES_EM_T2/);
+    // The refusal is a machine-readable code, not only message text.
+    expect(codeOf(() => runOf(makePort(), { partition: "test" }))).toBe("TEST_REQUIRES_EM_T2");
     const barePort = makePort();
     expect(() => runJudge(capability(), { partition: "test", port: barePort } as unknown as JudgeRunInput)).toThrow(/TEST_REQUIRES_EM_T2/);
     expect(barePort.probes).toEqual([]);
     expect(barePort.calls).toEqual([]);
     const sealedPort = makePort();
     expectRefusedQuiet(() => runOf(sealedPort, { partition: "eval-sealed" }), sealedPort, /EM-J3c/);
+    expect(codeOf(() => runOf(makePort(), { partition: "eval-sealed" }))).toBe("EVAL_SEALED_REFUSED");
   });
 
   it("discovery_cache_never_reused_in_dev_test_eval", () => {
@@ -402,5 +441,226 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     expectRefusedQuiet(() => runJudge({} as never, baseInput(capPort)), capPort, /budget\/custody capability/);
     const capNullPort = makePort();
     expectRefusedQuiet(() => runJudge(null as never, baseInput(capNullPort)), capNullPort, /budget\/custody capability/);
+  });
+
+  it("refusals_bind_the_snapshotted_partition_and_reject_accessors", () => {
+    // B3: the partition the guard refuses is the one validation snapshotted and the engine runs.
+    // The first read answers "dev" (the peek), every later read answers the refused partition.
+    const flipPort = makePort();
+    const flip = unstableRecord(baseInput(flipPort), { partition: (read) => (read === 1 ? "dev" : "test") });
+    expect(codeOf(() => runJudge(capability(), flip))).toBe("TEST_REQUIRES_EM_T2");
+    expect(flipPort.probes).toEqual([]);
+    expect(flipPort.calls).toEqual([]);
+    const lateSealedPort = makePort();
+    const lateSealed = unstableRecord(baseInput(lateSealedPort), { partition: (read) => (read === 1 ? "dev" : "eval-sealed") });
+    expect(codeOf(() => runJudge(capability(), lateSealed))).toBe("EVAL_SEALED_REFUSED");
+    expect(lateSealedPort.probes).toEqual([]);
+    expect(lateSealedPort.calls).toEqual([]);
+
+    // B3: an accessor never reaches any parser, on the input record or on a cache entry.
+    const accessorPort = makePort();
+    const accessorInput = Object.defineProperty(baseInput(accessorPort), "partition", { get: () => "dev", enumerable: true });
+    expectRefusedQuiet(() => runJudge(capability(), accessorInput as JudgeRunInput), accessorPort, /accessor/);
+    const storePort = makePort();
+    const issued = createOpenCacheStore([entryFor(A, 1)]);
+    const accessorStore = Object.defineProperty(baseInput(storePort), "cacheStore", { get: () => issued, enumerable: true });
+    expectRefusedQuiet(() => runJudge(capability(), accessorStore as JudgeRunInput), storePort, /accessor/);
+    const accessorEntry = Object.defineProperty(entryFor(A, 1), "judgeKey", { get: () => keyTOf(1), enumerable: true });
+    expect(() => createOpenCacheStore([accessorEntry as OpenCacheEntry])).toThrow(/accessor/);
+
+    // B3: own data properties are read once, so no later read can swap the executed unit list.
+    // `units` is read twice (presence, then value) before the snapshot holds it for good.
+    const stablePort = makePort();
+    const stable = baseInput(stablePort);
+    const growing = unstableRecord(stable, { units: (read) => (read <= 2 ? stable.units : [unit(1), unit(2)]) });
+    expect(runJudge(capability(), growing).judgeableUnitCount).toBe(1);
+    // Same for a cache entry: the value the consistency check saw is the value frozen into the store.
+    const flippingEntry = unstableRecord(entryFor(A, 1, { reasonCode: "verbatim-support" }), { acceptable: (read) => read <= 2 });
+    const snapshotted = createOpenCacheStore([flippingEntry as OpenCacheEntry]);
+    expect(snapshotted.entries[0]!.acceptable).toBe(true);
+    expect(snapshotted.entries[0]!.reasonCode).toBe("verbatim-support");
+  });
+
+  it("zero_budget_reuses_cache_and_never_probes_a_capped_key", () => {
+    const ordered = ascUnits([1, 2, 3]);
+    const cached = entryFor(T, ordered[2]!, { acceptable: false });
+    const store = createOpenCacheStore([cached]);
+    const port = makePort(splitScript([1, 2, 3]));
+    const zero = runOf(port, { units: [1, 2, 3].map(unit), tieBreakBudget: { maxTieBreakRate: 0 }, cacheStore: store });
+    expect(zero.K_max).toBe(0);
+    expect(zero.cachedTieBreakHits).toBe(1);
+    expect(zero.tieBreakCapStopped).toBe(true);
+    expect(thirdProbes(port)).toEqual([]);
+    expect(thirdCalls(port)).toEqual([]);
+    expect(zero.units.find((outcome) => outcome.unitId === `u-${ordered[2]!}`)!.resolution)
+      .toEqual({ kind: "tie_broken", acceptable: false });
+    const byKey = new Map(zero.keyLedger.tieBreak.map((entry) => [entry.judgeKey, entry.disposition]));
+    expect(byKey.get(keyTOf(ordered[0]!))).toBe("budget_cap_stopped");
+    expect(byKey.get(keyTOf(ordered[1]!))).toBe("budget_cap_stopped");
+    expect(byKey.get(keyTOf(ordered[2]!))).toBe("cache_hit");
+
+    // A capped key is never probed: one unavailable key consumes nothing, the next one is live and
+    // the third is past the cap, so only the two reached keys are ever probed.
+    const cappedPort = makePort(splitScript([1, 2, 3], { [at("seat-t", ordered[0]!)]: "unavailable" }));
+    const capped = runOf(cappedPort, {
+      units: [1, 2, 3].map(unit),
+      tieBreakBudget: { maxTieBreakRate: 1, maxTieBreakCalls: 1 },
+    });
+    expect(capped.attemptedLiveTieBreakCalls).toBe(1);
+    expect(capped.tieBreakCapStopped).toBe(true);
+    expect(thirdProbes(cappedPort).map(thirdKeyOf)).toEqual([keyTOf(ordered[0]!), keyTOf(ordered[1]!)]);
+    expect(thirdCalls(cappedPort)).toHaveLength(1);
+    expect(capped.keyLedger.tieBreak.find((entry) => entry.judgeKey === keyTOf(ordered[2]!))!.disposition)
+      .toBe("budget_cap_stopped");
+  });
+
+  it("open_cache_entry_fields_are_closed_and_consistent", () => {
+    const good = entryFor(A, 1);
+    expect(createOpenCacheStore([good]).entries).toHaveLength(1);
+    const refuting = createOpenCacheStore([{ ...good, acceptable: false, reasonCode: "no-support" }]);
+    expect(refuting.entries[0]!.acceptable).toBe(false);
+    const bad: readonly OpenCacheEntry[] = [
+      { ...good, judgeKey: "z".repeat(64) },
+      { ...good, sourceManifestDigest: "z".repeat(64) },
+      { ...good, judgeKey: "not-a-digest" },
+      { ...good, acceptable: "yes" as unknown as boolean },
+      { ...good, runRef: "" },
+      { ...good, runRef: " run-1" },
+      { ...good, partition: "staging" as OpenCacheEntry["partition"] },
+      { ...good, partition: "eval-sealed" },
+      { ...good, claimLevel: "staging" as OpenCacheEntry["claimLevel"] },
+      { ...good, reasonCode: "bogus" as OpenCacheEntry["reasonCode"] },
+      { ...good, reasonCode: "no-support" },
+      { ...good, acceptable: false, reasonCode: "verbatim-support" },
+      { ...good, extra: 1 } as unknown as OpenCacheEntry,
+      { ...good, [Symbol("extra")]: 1 } as unknown as OpenCacheEntry,
+      Object.assign(Object.create(null), good) as OpenCacheEntry,
+      Object.assign(Object.create({ polluted: 1 }), good) as OpenCacheEntry,
+    ];
+    for (const entry of bad) {
+      expect(() => createOpenCacheStore([entry])).toThrow(/eval-judge-run/);
+    }
+  });
+
+  it("conflicting_cache_entries_differ_in_one_field_are_refused", () => {
+    const base = entryFor(A, 1);
+    const different: readonly OpenCacheEntry[] = [
+      { ...base, acceptable: false },
+      { ...base, runRef: "run-2" },
+      { ...base, sourceManifestDigest: D1 },
+      { ...base, partition: "eval-open" },
+      { ...base, claimLevel: "confirmation" },
+      { ...base, reasonCode: "verbatim-support" },
+    ];
+    for (const other of different) {
+      expect(() => createOpenCacheStore([base, other])).toThrow(/conflicting/);
+    }
+    const identical = createOpenCacheStore([base, { ...base }, { ...base }]);
+    expect(identical.entries).toHaveLength(1);
+    expect(identical.entries[0]!.judgeKey).toBe(base.judgeKey);
+  });
+
+  it("discovery_material_needs_discovery_partition_and_discovery_claim_level", () => {
+    const discoveryEntry = entryFor(A, 1, { partition: "discovery", claimLevel: "discovery" });
+    const store = createOpenCacheStore([discoveryEntry]);
+    const key = discoveryEntry.judgeKey;
+    expect(lookupOpenCacheEntry(store, key, "discovery", "discovery")!.judgeKey).toBe(key);
+    // The partition restriction alone: a discovery entry never seeds a non-discovery partition.
+    expect(lookupOpenCacheEntry(store, key, "dev", "discovery")).toBeNull();
+    // The claim-level restriction alone: a discovery entry never seeds a higher claim level.
+    expect(lookupOpenCacheEntry(store, key, "discovery", "selection")).toBeNull();
+    expect(lookupOpenCacheEntry(store, key, "eval-open", "confirmation")).toBeNull();
+    // A discovery claim level inside an open partition is discovery material too.
+    const openPartitionEntry = entryFor(A, 1, { partition: "dev", claimLevel: "discovery" });
+    const second = createOpenCacheStore([openPartitionEntry]);
+    expect(lookupOpenCacheEntry(second, openPartitionEntry.judgeKey, "dev", "selection")).toBeNull();
+    expect(lookupOpenCacheEntry(second, openPartitionEntry.judgeKey, "dev", "discovery")).toBeNull();
+
+    // End to end: a discovery-claim-level destination in `dev` runs live, it does not reuse.
+    const port = makePort({ [at("seat-a", 1)]: { kind: "verdict", acceptable: false } });
+    const run = runOf(port, { units: [unit(1)], partition: "dev", claimLevel: "discovery", cacheStore: store });
+    expect(port.calls.some((call) => call.seat.seatId === "seat-a")).toBe(true);
+    expect(run.units[0]!.primaryA).toBe(false);
+    expect(run.keyLedger.primary.find((entry) => entry.judgeKey === key)!.disposition).toBe("live_resolved");
+  });
+
+  it("disabled_partition_consults_no_tie_seat_cache", () => {
+    const keyT = keyTOf(1);
+    const looked: string[] = [];
+    const port = makePort(splitScript([1]));
+    const plan = planTieBreaks(
+      { partition: "dev", trio: TRIO, units: [unit(1)], port },
+      {
+        tieBreakEnabled: false,
+        kMax: 4,
+        tieCacheLookup: (key: string) => {
+          looked.push(key);
+          return { acceptable: false, sourceManifestDigest: D3 };
+        },
+      },
+      [keyT],
+      new Map([[keyT, unit(1)]]),
+    );
+    expect(looked).toEqual([]);
+    expect(plan.byKey.get(keyT)).toEqual({ kind: "disabled_partition" });
+    expect(plan.sourceByKey.size).toBe(0);
+    expect(plan.capStopped).toBe(false);
+    expect(port.probes).toEqual([]);
+    expect(port.calls).toEqual([]);
+  });
+
+  it("capability_issuance_is_a_strict_closed_record", () => {
+    const issued = capability();
+    expect(isIssuedBudgetCustodyCapability(issued)).toBe(true);
+    const inherited = Object.assign(Object.create({ issuer: ISSUER }), { budgetDigest: D1, custodyDigest: D2 });
+    const accessor = Object.defineProperty({ budgetDigest: D1, custodyDigest: D2 }, "issuer", {
+      get: () => ISSUER,
+      enumerable: true,
+    });
+    const malformed: readonly unknown[] = [
+      undefined, null, "issuance", [],
+      {},
+      { issuer: ISSUER },
+      { issuer: ISSUER, budgetDigest: D1 },
+      { issuer: ISSUER, custodyDigest: D2 },
+      { issuer: "other", budgetDigest: D1, custodyDigest: D2 },
+      { issuer: ISSUER, budgetDigest: "z".repeat(64), custodyDigest: D2 },
+      { issuer: ISSUER, budgetDigest: D1, custodyDigest: "z".repeat(64) },
+      { issuer: ISSUER, budgetDigest: D1, custodyDigest: D2, extra: 1 },
+      { issuer: ISSUER, budgetDigest: D1, custodyDigest: D2, [Symbol("extra")]: 1 },
+      inherited,
+      accessor,
+    ];
+    for (const issuance of malformed) {
+      expect(() => issueBudgetCustodyCapability(issuance as never)).toThrow(/eval-judge-run/);
+    }
+  });
+
+  it("sealed_allowlist_is_exactly_the_two_primary_makers", async () => {
+    // The production registry holds two makers, so every mapped trio's third seat is a primary maker
+    // and the exact-equality check is never reached. Only a controlled three-maker map can
+    // discriminate it from the third-maker exclusion.
+    const threeMaker = (maker: string): JudgeSeat => seat("mesh", maker, A);
+    const controlled: JudgeTrio = { primaryA: threeMaker("alpha"), primaryB: threeMaker("beta"), tieBreaker: threeMaker("gamma") };
+    vi.resetModules();
+    vi.doMock("../src/eval/maker-map.js", () => ({
+      makerOfSeat: (probe: JudgeSeat) => ({ maker: probe.seatId, family: probe.seatId }),
+    }));
+    try {
+      const custody = await import("../src/eval/judge-custody.js");
+      expect(() => custody.assertPrimaryMakersAllowlisted(controlled, ["alpha", "beta"])).not.toThrow();
+      expect(() => custody.assertPrimaryMakersAllowlisted(controlled, ["alpha", "beta-x"]))
+        .toThrow(/exactly the two primary makers/);
+      expect(() => custody.assertPrimaryMakersAllowlisted(controlled, ["alpha", "gamma"]))
+        .toThrow(/exactly the two primary makers/);
+      expect(() => custody.assertPrimaryMakersAllowlisted(controlled, ["beta", "alpha"])).toThrow(/sorted unique/);
+      expect(() => custody.assertPrimaryMakersAllowlisted({ ...controlled, tieBreaker: threeMaker("alpha") }, ["alpha", "beta"]))
+        .toThrow(/tie-breaker maker must not be a sealed recipient/);
+      expect(() => custody.assertPrimaryMakersAllowlisted({ ...controlled, tieBreaker: threeMaker("beta") }, ["alpha", "beta"]))
+        .toThrow(/tie-breaker maker must not be a sealed recipient/);
+    } finally {
+      vi.doUnmock("../src/eval/maker-map.js");
+      vi.resetModules();
+    }
   });
 });

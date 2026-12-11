@@ -7,7 +7,9 @@ import type { Sha256Hex } from "./judge-types.js";
 export type { TieBreakBudget };
 const LIVE_DISPOSITIONS: readonly string[] = ["live_resolved", "live_abstained", "live_failed"];
 
-/** Strict closed record: prototype exactly Object.prototype, own keys only, no symbol keys. */
+/** Strict closed record: prototype exactly Object.prototype, own keys only, no symbol keys, no
+ * accessors. Every value is read once from its own data descriptor into a frozen snapshot, so a
+ * later read can never answer differently from the one the caller validated (B3). */
 export function strictRecord(
   value: unknown,
   required: readonly string[],
@@ -37,7 +39,23 @@ export function strictRecord(
       fail(`${what} is missing a required key`);
     }
   }
-  return value as Record<string, unknown>;
+  const snapshot: Record<string, unknown> = {};
+  for (const key of allowed) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (descriptor === undefined) {
+      continue;
+    }
+    if (!Object.hasOwn(descriptor, "value")) {
+      fail(`${what} must not carry accessor properties`);
+    }
+    Object.defineProperty(snapshot, key, {
+      value: descriptor.value,
+      enumerable: true,
+      writable: false,
+      configurable: false,
+    });
+  }
+  return Object.freeze(snapshot);
 }
 
 /** Closed tieBreakBudget: finite rate in [0, 1], optional integer call ceiling >= 0. */

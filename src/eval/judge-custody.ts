@@ -3,6 +3,7 @@
 // `judge-custody-cache.ts` (split by responsibility) and is re-exported here.
 import { isDigest } from "../ontology-guardian/types.js";
 import { makerOfSeat } from "./maker-map.js";
+import { strictRecord } from "./judge-budget.js";
 import { byString, fail } from "./judge-run-closed.js";
 import type { JudgeSeat, Sha256Hex } from "./judge-types.js";
 import type { JudgeTrio } from "./judge-trio.js";
@@ -19,6 +20,7 @@ const CAPABILITY_SEAL: unique symbol = Symbol("engram.eval.budget-custody-capabi
 const CAPABILITY_VALUE = "engram.eval.budget-custody/v1";
 const ISSUER_VALUE = "engram.eval.budget-custody-issuer/v1";
 const issuedCapabilities = new WeakSet<object>();
+const ISSUANCE_REQUIRED: readonly string[] = ["issuer", "budgetDigest", "custodyDigest"];
 /** EM-J2b (A-M11) capability: the seal is a module-private symbol, so only this module mints one. */
 export type BudgetCustodyCapability = { readonly [CAPABILITY_SEAL]: typeof CAPABILITY_VALUE };
 /** The L06 custody record exchanged for a capability: real budget and custody digests, nothing else. */
@@ -28,15 +30,11 @@ export interface BudgetCustodyIssuance {
   readonly custodyDigest: Sha256Hex;
 }
 
-/** B2: the sole issuance path. EM-J2b owns the authority behind these digests. */
+/** M1: the sole issuance path, closed by the same strict record every other parser uses. EM-J2b
+ * owns the authority behind these digests, so a copied, inherited or accessor-minted record is not
+ * an issuance. */
 export function issueBudgetCustodyCapability(issuance: BudgetCustodyIssuance): BudgetCustodyCapability {
-  if (typeof issuance !== "object" || issuance === null) {
-    fail("capability issuance must be an object");
-  }
-  const record = issuance as unknown as Record<string, unknown>;
-  if (!Object.keys(record).every((key) => key === "issuer" || key === "budgetDigest" || key === "custodyDigest")) {
-    fail("issuance must be closed");
-  }
+  const record = strictRecord(issuance, ISSUANCE_REQUIRED, [], "capability issuance");
   if (record.issuer !== ISSUER_VALUE) {
     fail("issuance issuer must be the EM-J2b budget/custody issuer");
   }
