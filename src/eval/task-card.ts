@@ -30,10 +30,10 @@ export type CardStubParse = { readonly ok: true; readonly stub: CardStub; readon
 const STUB_KEYS = ["schema", "taskId", "cardVersion", "missionDigest", "fieldSchemaDigest", "judgeConfig", "claimLevel"] as const;
 const CONFIG_KEYS = ["judgeConfigId", "primaryA", "primaryB", "tieBreaker", "tieBreakBudget", "tieBreakPartitions", "sealedMakerAllowlist"] as const;
 const ALLOWLIST_PAIR = "sealedMakerAllowlist must be exactly {maker(primaryA), maker(primaryB)}";
-const isPlain = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const closed = (value: unknown, keys: readonly string[]): value is Record<string, unknown> =>
+export const isPlain = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+export const closed = (value: unknown, keys: readonly string[]): value is Record<string, unknown> =>
   isPlain(value) && Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
-const trimmed = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value === value.trim();
+export const trimmed = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value === value.trim();
 
 const IDENTITY_KEYS: readonly string[] = ["model", "modelVersion", "promptDigest", "promptId"];
 
@@ -57,7 +57,7 @@ function parseSeat(value: unknown, label: string): JudgeSeat | string {
   return typeof identity === "string" ? identity : Object.freeze({ provider: value.provider, seatId: value.seatId, identity });
 }
 
-function parseBudget(value: unknown): TieBreakBudget | string {
+export function parseBudget(value: unknown): TieBreakBudget | string {
   const shape = "tieBreakBudget must be a closed object {maxTieBreakRate, maxTieBreakCalls?}";
   if (!isPlain(value) || !Object.hasOwn(value, "maxTieBreakRate")) return shape;
   if (!Object.keys(value).every((key) => key === "maxTieBreakRate" || key === "maxTieBreakCalls")) return shape;
@@ -71,7 +71,7 @@ function parseBudget(value: unknown): TieBreakBudget | string {
 
 // Required, no default: an absent list is refused, so no generic default can widen the card.
 // Sorted lexicographically and duplicate-free, so the array order carried by the digests is unique.
-function parsePartitions(value: unknown): readonly OpenPartition[] | string {
+export function parsePartitions(value: unknown): readonly OpenPartition[] | string {
   if (value === undefined) return "tieBreakPartitions is required: the stub declares no default";
   if (!Array.isArray(value) || value.length === 0) return "tieBreakPartitions must be a non-empty array of open partitions";
   const kept: OpenPartition[] = [];
@@ -88,7 +88,7 @@ function parsePartitions(value: unknown): readonly OpenPartition[] | string {
 
 // [] disables sealed judging and needs no maker resolution; a pair is the exact set
 // {maker(primaryA), maker(primaryB)} (SPEC §9.3), normalised to sorted maker ids.
-function parseAllowlist(value: unknown, primaryA: JudgeSeat, primaryB: JudgeSeat): readonly string[] | string {
+export function parseAllowlist(value: unknown, primaryA: JudgeSeat, primaryB: JudgeSeat): readonly string[] | string {
   if (!Array.isArray(value)) return "sealedMakerAllowlist must be an array of maker ids";
   if (value.length === 0) return Object.freeze([]);
   if (value.length !== 2) return "sealedMakerAllowlist must be [] or exactly the two primary makers";
