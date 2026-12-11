@@ -576,6 +576,100 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     expect(result.keyLedger.tieBreak.map((entry) => entry.disposition)).toEqual(["live_resolved"]);
   });
 
+  it("engine_tie_breaks_run_one_at_a_time_in_ascending_key_order_with_out_of_order_promises", async () => {
+    const events: string[] = [];
+    let active = 0;
+    let maxActive = 0;
+    const ascending = [1, 2, 3].sort((x, y) => (keyTOf(x) < keyTOf(y) ? -1 : 1));
+    // Earlier keys settle LATER: a parallel dispatcher would see later calls finish first.
+    const delayOf = (value: string): number => (ascending.length - ascending.indexOf(Number(value.split(" ")[0]))) * 15;
+    const enter = async (label: string, value: string): Promise<void> => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      events.push(`start ${label}`);
+      await new Promise<void>((resolve) => setTimeout(resolve, delayOf(value)));
+      events.push(`end ${label}`);
+      active -= 1;
+    };
+    const port: ExecutionPort = {
+      availability: async (request) => {
+        if (request.seat.seatId === "seat-t") await enter(`avail ${request.payload.value}`, request.payload.value);
+        return "available" as const;
+      },
+      call: async (request) => {
+        if (request.seat.seatId !== "seat-t") {
+          return { kind: "verdict", acceptable: request.seat.seatId === "seat-a" };
+        }
+        await enter(`call ${request.payload.value}`, request.payload.value);
+        return { kind: "verdict", acceptable: true };
+      },
+    };
+    const result = await runJudge(capability(), baseInput(port, { units: [unit(1), unit(2), unit(3)] }));
+    const expected = ascending.flatMap((n) => {
+      const value = `${n} rue Exemple`;
+      return [`start avail ${value}`, `end avail ${value}`, `start call ${value}`, `end call ${value}`];
+    });
+    expect(events).toEqual(expected);
+    expect(maxActive).toBe(1);
+    expect(result.keyLedger.tieBreak.map((entry) => entry.disposition)).toEqual(["live_resolved", "live_resolved", "live_resolved"]);
+  });
+
+  it("async_port_rejections_propagate_and_stop_all_further_dispatch", async () => {
+    const boom = new Error("port-boom");
+    const make = (failAvailability: boolean) => {
+      const seen: string[] = [];
+      const port: ExecutionPort = {
+        availability: async (request) => {
+          seen.push(`avail ${request.seat.seatId} ${request.payload.value}`);
+          if (failAvailability) throw boom;
+          return "available" as const;
+        },
+        call: async (request) => {
+          seen.push(`call ${request.seat.seatId} ${request.payload.value}`);
+          throw boom;
+        },
+      };
+      return { seen, port };
+    };
+    for (const failAvailability of [true, false]) {
+      const { seen, port } = make(failAvailability);
+      await expect(runJudge(capability(), baseInput(port, { units: [unit(1), unit(2)] }))).rejects.toBe(boom);
+      expect(seen).toEqual(failAvailability
+        ? ["avail seat-a 1 rue Exemple"]
+        : ["avail seat-a 1 rue Exemple", "call seat-a 1 rue Exemple"]);
+    }
+    // A rejection in the tie-break phase also stops the remaining tie-breaks.
+    const seen: string[] = [];
+    const tiePort: ExecutionPort = {
+      availability: async () => "available" as const,
+      call: async (request) => {
+        seen.push(`call ${request.seat.seatId} ${request.payload.value}`);
+        if (request.seat.seatId === "seat-t") throw boom;
+        return { kind: "verdict", acceptable: request.seat.seatId === "seat-a" };
+      },
+    };
+    await expect(runJudge(capability(), baseInput(tiePort, { units: [unit(1), unit(2)] }))).rejects.toBe(boom);
+    expect(seen.filter((entry) => entry.startsWith("call seat-t"))).toHaveLength(1);
+  });
+
+  it("early_refusals_settle_before_the_next_microtask", async () => {
+    const cases: readonly (() => Promise<JudgeRunResult>)[] = [
+      () => runJudge(capability(), baseInput(makePort(), { partition: "test" })),
+      () => runJudge(capability(), baseInput(makePort(), { partition: "eval-sealed" })),
+      () => runJudge({} as never, baseInput(makePort())),
+    ];
+    for (const start of cases) {
+      const order: string[] = [];
+      const pending = start();
+      // Reactions run in queue order: an already-rejected promise queues its handler now, ahead of the tick.
+      const settled = pending.then(() => order.push("resolved"), () => order.push("rejected"));
+      void Promise.resolve().then(() => order.push("tick"));
+      await settled;
+      await Promise.resolve();
+      expect(order).toEqual(["rejected", "tick"]);
+    }
+  });
+
   it("async_port_refusals_precede_any_port_activity", async () => {
     const countingPort = () => {
       const seen: string[] = [];
