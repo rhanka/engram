@@ -6,6 +6,8 @@ export interface RoleSchema { readonly role: string; readonly cardinality?: { re
 export type StructResolver = (typeId: string) => readonly NativeAttributeSchema[] | null;
 export type CodecResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly code: "sheet-attribute-codec-error"; readonly message: string; readonly path: string };
 const RESERVED = new Set(["profile", "type", "attributes", "endpoints"]);
+/** §3.2: a reserved role name never has a shorthand form — its key in a relation mapping is structural. */
+export const isReservedRoleName = (role: string): boolean => RESERVED.has(role);
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const fail = (path: string, message: string): CodecResult<never> => ({ ok: false, code: "sheet-attribute-codec-error", message, path });
 export const attributeSchemasOf = (item: unknown): readonly NativeAttributeSchema[] => isRecord(item) && Array.isArray(item["attributes"]) ? (item["attributes"] as readonly NativeAttributeSchema[]) : [];
@@ -56,10 +58,12 @@ export function encodeAttributes(n: Readonly<Record<string, NativeAttributeValue
   for (const [k, v] of Object.entries(n)) { const e = encodeValue(v, m.get(k) ?? null, `/${k}`, R); if (!e.ok) return e; out[k] = e.value; }
   return { ok: true, value: out };
 }
+/** §3.2: only a non-reserved role name can be shorthand beside `endpoints`; a reserved one is structural. */
+const shorthandKeys = (y: Record<string, unknown>, names: readonly string[]): readonly string[] => names.filter((n) => !RESERVED.has(n) && Object.prototype.hasOwnProperty.call(y, n));
 export function decodeEndpoints(y: unknown, roles: readonly RoleSchema[], p = ""): CodecResult<readonly { readonly role: string; readonly target: string }[]> {
   if (!isRecord(y)) return fail("", "relation value must be a mapping");
   const names = roles.map((r) => r.role);
-  if (Object.prototype.hasOwnProperty.call(y, "endpoints")) { if (names.some((n) => Object.prototype.hasOwnProperty.call(y, n))) return fail(`${p}/endpoints`, "shorthand combined with endpoints"); const eps = y["endpoints"]; if (!Array.isArray(eps)) return fail(`${p}/endpoints`, "endpoints must be a sequence"); const ok = new Set(names); const out: { role: string; target: string }[] = []; for (const e of eps) { if (!isRecord(e) || typeof e["role"] !== "string" || typeof e["target"] !== "string" || !ok.has(e["role"] as string)) return fail(`${p}/endpoints`, "bad endpoint"); out.push({ role: e["role"] as string, target: e["target"] as string }); } return { ok: true, value: out }; }
+  if (Object.prototype.hasOwnProperty.call(y, "endpoints")) { if (shorthandKeys(y, names).length > 0) return fail(`${p}/endpoints`, "shorthand combined with endpoints"); const eps = y["endpoints"]; if (!Array.isArray(eps)) return fail(`${p}/endpoints`, "endpoints must be a sequence"); const ok = new Set(names); const out: { role: string; target: string }[] = []; for (const e of eps) { if (!isRecord(e) || typeof e["role"] !== "string" || typeof e["target"] !== "string" || !ok.has(e["role"] as string)) return fail(`${p}/endpoints`, "bad endpoint"); out.push({ role: e["role"] as string, target: e["target"] as string }); } return { ok: true, value: out }; }
   if (roles.length !== 2 || roles[0]!.role === roles[1]!.role) return fail(p, "shorthand needs distinct binary roles");
   const reservedKey = names.find((n) => RESERVED.has(n) && Object.prototype.hasOwnProperty.call(y, n)) ?? names.find((n) => RESERVED.has(n));
   if (reservedKey !== undefined) return fail(`${p}/${reservedKey}`, "shorthand on reserved role");
