@@ -168,6 +168,14 @@ it("refuses missing prompt bytes before hashing", () => {
   });
 });
 
+it("propagates a pinning refusal unchanged, without rule ids", () => {
+  const f = fixture();
+  f.bytes.delete("tieBreaker-J-CLASS");
+  const verdict = assertCardIntegrity(f.raw, f);
+  expect(verdict).not.toHaveProperty("ruleIds");
+  expect(verdict).toMatchObject({ ok: false, code: "PROMPT_DIGEST_UNVERIFIED" });
+});
+
 it("refuses malformed Unicode even if its replacement bytes match the pin", () => {
   const f = fixture();
   const pin = f.config.tieBreaker!.identity.prompts["J-CITE"]!;
@@ -360,17 +368,17 @@ it("binds the predecessor digest and task id for both predecessor sources", () =
   });
 });
 
-it("refuses the same digest with inconsistent registered version or task", () => {
+it("refuses a registry response carrying a digest other than the looked-up predecessor", () => {
   const { next, registration } = succession();
   const cardDigest = parsed(next).cardDigest;
-  for (const change of [{ cardVersion: "1.0.0" }, { taskId: "different-task", cardVersion: next.cardVersion }]) {
+  expect(cardDigest).not.toBe(next.predecessorCardDigest);
+  for (const change of [{ cardVersion: "1.0.0" }, { cardVersion: next.cardVersion }, { taskId: "different-task" }]) {
     expect(verifyCardSuccession(undefined, next, {
       resolve: () => ({ ...registration, cardDigest, ...change }),
-    })).toMatchObject({ ok: false, code: "CARD_SUCCESSION_UNBOUND", conflictingRuleIds: [] });
+    })).toMatchObject({
+      ok: false, code: "CARD_SUCCESSION_UNBOUND", reason: expect.stringContaining("registry returned"), conflictingRuleIds: [],
+    });
   }
-  expect(verifyCardSuccession(undefined, next, {
-    resolve: () => ({ ...registration, cardDigest, cardVersion: next.cardVersion }),
-  })).toEqual({ ok: true, cardDigest, cardVersion: next.cardVersion });
 });
 
 it.each([

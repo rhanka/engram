@@ -35,6 +35,9 @@ function registeredPredecessor(digest: Sha256Hex, registry?: CardRegistryPort): 
     !SEMVER.test(cardVersion) || !isDigest(cardDigest)) {
     return refuse("CARD_SHAPE_REFUSED", "card registration needs a valid schema, taskId, cardVersion and cardDigest");
   }
+  if (cardDigest !== digest) {
+    return refuse("CARD_SUCCESSION_UNBOUND", `registry returned ${cardDigest} for lookup ${digest}`);
+  }
   return { taskId, cardVersion, cardDigest };
 }
 
