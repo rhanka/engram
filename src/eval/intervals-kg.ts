@@ -6,7 +6,7 @@
 import { WILSON_Z_95 } from "../bench-dossier/metrics-intervals.js";
 
 export interface DesignCluster {
-  readonly groupId?: string;
+  readonly groupId: string;
   readonly sumW: number;
   readonly sumWy: number;
   readonly hasSuccess: boolean;
@@ -29,13 +29,13 @@ export const MIN_CLUSTERS_PER_OUTCOME = 5;
 
 // Design note D-GRP: a duplicate group is nested in exactly one stratum, so the
 // same groupId carried by clusters in two strata is refused fail-closed.
-function assertClustersNested(strata: readonly DesignStratum[]): void {
+export function assertClustersNested(strata: readonly DesignStratum[]): void {
   const stratumByGroup = new Map<string, string>();
   for (const stratum of strata) {
     for (const cluster of stratum.clusters) {
       const groupId = cluster.groupId;
-      if (groupId === undefined) {
-        continue;
+      if (typeof groupId !== "string" || groupId.trim() === "") {
+        throw new RangeError("INVALID_UNIT: groupId must be a non-empty string");
       }
       const knownStratumId = stratumByGroup.get(groupId);
       if (knownStratumId !== undefined && knownStratumId !== stratum.stratumId) {

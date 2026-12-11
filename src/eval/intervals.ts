@@ -17,13 +17,14 @@ import {
   unitSums,
   type WeightedUnit,
 } from "./intervals-design.js";
-import { designEffectN, kornGraubardRequired } from "./intervals-kg.js";
+import { assertClustersNested, designEffectN, kornGraubardRequired } from "./intervals-kg.js";
 
 export { WILSON_Z_95, wilson95 } from "../bench-dossier/metrics-intervals.js";
 export type { BenchInterval };
 export { BOOTSTRAP_RESAMPLES, bootstrapSeedHex };
 export type { BootstrapSeedInput, WeightedUnit };
 export { effectiveSampleSize, htWeightedProportion };
+export { assertClustersNested };
 
 export interface WeightedProportionResult {
   readonly estimate: number | null;

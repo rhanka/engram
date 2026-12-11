@@ -12,8 +12,9 @@ import {
 } from "../src/eval/intervals.js";
 import { studentT95 } from "../src/eval/intervals-beta.js";
 import {
-  designEffectN, kornGraubardRequired, type DesignStratum,
+  assertClustersNested, designEffectN, kornGraubardRequired, type DesignStratum,
 } from "../src/eval/intervals-kg.js";
+import { bootstrapInterval } from "../src/eval/intervals-bootstrap.js";
 
 const u = (groupId: string, weight: number, y: 0 | 1, stratumId?: string): WeightedUnit =>
   (stratumId === undefined ? { groupId, weight, y } : { groupId, weight, y, stratumId });
@@ -270,6 +271,40 @@ describe("eval KG interval pins (EM-M2b1F)", () => {
     expect(designEffectN({
       estimate: 0.5, n: 2, df: 1, tQuantile95: T975_DF1, strata: goodStrata,
     })).toBeNull();
+  });
+
+  it("direct_bootstrap_refuses_shared_groupId_across_strata", () => {
+    const sharedStrata: DesignStratum[] = [
+      {
+        stratumId: "alpha",
+        clusters: [{ groupId: "shared", sumW: 1, sumWy: 1, hasSuccess: true, hasFailure: false }],
+      },
+      {
+        stratumId: "beta",
+        clusters: [{ groupId: "shared", sumW: 1, sumWy: 0, hasSuccess: false, hasFailure: true }],
+      },
+    ];
+    expect(() => assertClustersNested(sharedStrata))
+      .toThrow(/groupId shared cannot span multiple strata/);
+    expect(() => bootstrapInterval(sharedStrata, SEED)).toThrow(RangeError);
+    expect(() => bootstrapInterval(sharedStrata, SEED))
+      .toThrow(/groupId shared cannot span multiple strata/);
+    const distinctStrata: DesignStratum[] = [
+      {
+        stratumId: "alpha",
+        clusters: [{ groupId: "a1", sumW: 1, sumWy: 1, hasSuccess: true, hasFailure: false }],
+      },
+      {
+        stratumId: "beta",
+        clusters: [{ groupId: "b1", sumW: 1, sumWy: 0, hasSuccess: false, hasFailure: true }],
+      },
+    ];
+    expect(() => assertClustersNested(distinctStrata)).not.toThrow();
+    const interval = bootstrapInterval(distinctStrata, SEED);
+    expect(interval.valid).toBe(true);
+    expect(interval.method).toBe("design_bootstrap_95");
+    expect(interval.low).toBe(0.5);
+    expect(interval.high).toBe(0.5);
   });
 
   it("seed_stratum_required_only_when_a_unit_omits_it", () => {

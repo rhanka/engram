@@ -33,7 +33,19 @@ export function unitSums(units: readonly WeightedUnit[]): UnitSums {
   let sumWy = 0;
   let sumW2 = 0;
   const stratumByGroup = new Map<string, string>();
+  const requiredKeys = ["groupId", "weight", "y"];
   for (const unit of units) {
+    if (!unit || typeof unit !== "object" || (Object.getPrototypeOf(unit) !== Object.prototype && Object.getPrototypeOf(unit) !== null)) {
+      fail("unit must be a plain object");
+    }
+    for (const key of requiredKeys) {
+      if (!Object.prototype.hasOwnProperty.call(unit, key)) {
+        fail(key + " must be an own property");
+      }
+    }
+    if ("stratumId" in unit && !Object.prototype.hasOwnProperty.call(unit, "stratumId")) {
+      fail("stratumId must be an own property");
+    }
     if (!unit || typeof unit.groupId !== "string" || unit.groupId.trim() === "") {
       fail("groupId must be a non-empty string");
     }
@@ -90,6 +102,7 @@ export function designStrata(
   units: readonly WeightedUnit[],
   defaultStratumId: string,
 ): DesignStratum[] {
+  unitSums(units);
   const byStratum = new Map<string, Map<string, ClusterAcc>>();
   const stratumByGroup = new Map<string, string>();
   for (const unit of units) {

@@ -4,6 +4,7 @@
 // ceiling. Pure: no clock, no random source.
 import { createHash } from "node:crypto";
 import type { BenchInterval } from "../bench-dossier/results-types.js";
+import { assertClustersNested } from "./intervals-kg.js";
 import type { DesignCluster, DesignStratum } from "./intervals-kg.js";
 
 export interface BootstrapSeedInput {
@@ -62,6 +63,7 @@ export function bootstrapInterval(
   strata: readonly DesignStratum[],
   seed: BootstrapSeedInput,
 ): BenchInterval {
+  assertClustersNested(strata);
   const streams = strata.map((stratum) => {
     const next = mulberry32(bootstrapSeedHex({
       ...seed,

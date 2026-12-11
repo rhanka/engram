@@ -58,6 +58,39 @@ describe("eval weighted intervals (EM-M2b1, SPEC section 8)", () => {
     expect(effectiveSampleSize(distinct)).toBe(2);
   });
 
+  it("unit_must_be_plain_object_with_own_required_properties", () => {
+    const inherited = Object.create({ groupId: "g", weight: 1, y: 1 });
+    expect(() => htWeightedProportion([inherited])).toThrow(RangeError);
+    expect(() => effectiveSampleSize([inherited])).toThrow(RangeError);
+    const inheritedY = Object.create({ y: 1 });
+    inheritedY.groupId = "g";
+    inheritedY.weight = 1;
+    expect(() => htWeightedProportion([inheritedY])).toThrow(RangeError);
+    const inheritedStratum = Object.create({ stratumId: "alpha" });
+    inheritedStratum.groupId = "g";
+    inheritedStratum.weight = 1;
+    inheritedStratum.y = 1;
+    expect(() => htWeightedProportion([inheritedStratum])).toThrow(RangeError);
+    const missingY = { groupId: "g", weight: 1 };
+    expect(() => htWeightedProportion([missingY as unknown as WeightedUnit])).toThrow(RangeError);
+    const missingWeight = { groupId: "g", y: 1 };
+    expect(() => htWeightedProportion([missingWeight as unknown as WeightedUnit])).toThrow(RangeError);
+    const missingGroup = { weight: 1, y: 1 };
+    expect(() => htWeightedProportion([missingGroup as unknown as WeightedUnit])).toThrow(RangeError);
+    class FakeUnit {
+      readonly groupId: string = "g";
+      readonly weight: number = 1;
+      readonly y: 0 | 1 = 1;
+    }
+    const fake = new FakeUnit();
+    expect(() => htWeightedProportion([fake])).toThrow(RangeError);
+    const plain: WeightedUnit = { groupId: "g", weight: 1, y: 1 };
+    expect(htWeightedProportion([plain])).toBe(1);
+    const plainStratum: WeightedUnit = { groupId: "g", weight: 2, y: 0, stratumId: "alpha" };
+    expect(htWeightedProportion([plainStratum])).toBe(0);
+    expect(effectiveSampleSize([plain])).toBe(1);
+  });
+
   it("korn_graubard_fallback_below_five_clusters", () => {
     // 4 duplicate groups, 25 units each, all weights 1, 40 successes of 100.
     const kg = Array.from({ length: 4 }, (_, g) =>
