@@ -30,6 +30,15 @@ const STORE = "entity:store-mem";
 const APPEND = { mode: { kind: "enum", value: "append" } };
 const STRICT = { rules: { presetSelections: { ...ARCHI2_DOSSIER_DESCRIPTOR.presetSelections, componentParentRequired: "Strict 1..1" } } };
 const paired = (d: any): void => ["d1", "d2"].forEach((id) => put(d, link(id, "deployedAs", PKG, SVC)));
+const CMP3 = "entity:cmp-deep";
+const HOST = "entity:rt-host";
+const CYC = "entity:cmp-cycle";
+const node = (id: string, type: string, name: string): any =>
+  ({ id, profile: "archi@2", type, attributes: { name: { kind: "text", value: name }, managingRepo: { kind: "text", value: "engram" } } });
+const edge = (id: string, type: string, source: string, target: string): any =>
+  ({ id, profile: "archi@2", type, endpoints: [{ role: "source", target: source }, { role: "target", target: target }], attributes: {} });
+const add = (...entities: readonly any[]): ((doc: any) => void) => (d) => entities.forEach((entity) => Object.assign(d.entities, { [entity.id]: entity }));
+const partOf = (d: any, id: string, source: string, target: string): void => put(d, edge(id, "partOf", source, target));
 describe("archi@2 core A-rules (C1)", () => {
   it("passes F2 unmutated, its flat variant and foreign records; one code per mutated rule, sorted; guards input", () => {
     expect([run(() => undefined), run((d) => dropRel(d, "relation:p1")), run(foreign)]).toEqual(["", "", ""]);
@@ -41,6 +50,8 @@ describe("archi@2 core A-rules (C1)", () => {
     expect(run(seq((d) => dropRel(d, "relation:m1"), (d) => retype(d, SVC, "capability")))).toBe(`archi-footer-missing @ /entities/${SVC}`);
     expect(run((d) => put(d, link("df5", "accesses", OIDC, STORE, APPEND)))).toBe(`archi-single-writer @ /entities/${STORE}`);
     expect(run((d) => put(d, link("x1", "executes", SVC, CMP)))).toBe("archi-execution-unbound @ /relations/x1");
+    const elsewhere = seq(add(node("entity:pkg-other", "package", "other")), (d) => put(d, edge("d1", "deployedAs", "entity:pkg-other", SVC)));
+    expect(run(seq((d) => put(d, link("x1", "executes", SVC, CMP)), elsewhere))).toBe("archi-execution-unbound @ /relations/x1");
     expect(run((d) => dropRel(d, "relation:p1"), STRICT)).toBe(`archi2-parent-required @ /entities/${CMP}`);
     expect(run(paired)).toBe(`archi2-cardinality-violation @ /entities/${SVC}`);
     expect(run(seq((d) => retype(d, SVC, "computeNode"), paired))).toBe(`archi2-cardinality-violation @ /entities/${SVC}`);
@@ -51,5 +62,63 @@ describe("archi@2 core A-rules (C1)", () => {
     expect(run(seq(ref(STORE), foreign))).toBe("");
     const both = seq((d) => repo(d, CMP, "h2a"), (d) => put(d, link("x1", "executes", SVC, CMP)));
     expect(run(both)).toBe(`archi-execution-unbound @ /relations/x1 | archi-source-conflict @ /entities/${CMP}`);
+  });
+});
+describe("archi@2 partOf walk (C1b)", () => {
+  it("reaches the package three partOf hops above a component", () => {
+    const three = seq(
+      add(node(CMP3, "component", "deep-verify"), node("entity:rt-x", "runtime", "host-x"), node("entity:rt-y", "runtime", "host-y")),
+      (d) => partOf(d, "p2", CMP3, "entity:rt-x"),
+      (d) => partOf(d, "p3", "entity:rt-x", "entity:rt-y"),
+      (d) => partOf(d, "p4", "entity:rt-y", PKG),
+    );
+    expect(run(three, STRICT)).toBe("");
+  });
+  it("stops on a partOf cycle above the component and finds the package past it", () => {
+    const cycle = seq(
+      add(node(CYC, "component", "cycle-verify"), node("entity:cyc-a", "runtime", "cyc-a"), node("entity:cyc-b", "runtime", "cyc-b")),
+      (d) => partOf(d, "p2", CYC, "entity:cyc-a"),
+      (d) => partOf(d, "p3", "entity:cyc-a", "entity:cyc-b"),
+      (d) => partOf(d, "p4", "entity:cyc-b", "entity:cyc-a"),
+      (d) => partOf(d, "p5", "entity:cyc-b", PKG),
+    );
+    expect(run(cycle, STRICT)).toBe(`archi-footer-missing @ /entities/${CYC}`);
+  });
+  it("binds an execution through a diamond whose shared ancestor is the package", () => {
+    const mid = "entity:mid";
+    const diamond = seq(
+      add(node(HOST, "runtime", "host-d"), node("entity:sub-a", "runtime", "sub-a")),
+      add(node("entity:sub-b", "runtime", "sub-b"), node(mid, "runtime", "mid")),
+      (d) => partOf(d, "p2", HOST, "entity:sub-a"),
+      (d) => partOf(d, "p3", HOST, "entity:sub-b"),
+      (d) => partOf(d, "p4", "entity:sub-a", mid),
+      (d) => partOf(d, "p5", "entity:sub-b", mid),
+      (d) => partOf(d, "p6", mid, PKG),
+      (d) => put(d, edge("d1", "deployedAs", PKG, SVC)),
+      (d) => put(d, edge("x1", "executes", SVC, HOST)),
+    );
+    expect(run(diamond)).toBe("");
+  });
+  it("visits each shared ancestor once across a diamond lattice", () => {
+    const levels = 24;
+    const pair = (i: number): readonly string[] => [`entity:l${i}a`, `entity:l${i}b`];
+    const web = (d: any): void => {
+      for (let i = 0; i < levels; i += 1) {
+        for (const from of pair(i)) {
+          for (const to of i === levels - 1 ? [PKG] : pair(i + 1)) {
+            partOf(d, `${from}>${to}`, from, to);
+          }
+        }
+      }
+    };
+    const nodes = Array.from({ length: levels }, (_, i) => pair(i)).flat().map((id) => node(id, "runtime", id.slice(7)));
+    const lattice = seq(
+      add(...nodes, node(HOST, "runtime", "host-web")),
+      (d) => pair(0).forEach((p) => partOf(d, `${HOST}>${p}`, HOST, p)),
+      web,
+      (d) => put(d, edge("d1", "deployedAs", PKG, SVC)),
+      (d) => put(d, edge("x1", "executes", SVC, HOST)),
+    );
+    expect(run(lattice)).toBe("");
   });
 });
