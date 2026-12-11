@@ -9,7 +9,7 @@ import { closed, closedArray, instantValue, isPartition, nat, need, text } from 
 import type { DatasetPartition } from "./dataset-types.js";
 import type { FieldCellStatus } from "./field-support.js";
 
-// NOTE-D-L11b §3: `new Date(s).toISOString() === s` is the contract of this alias.
+// NOTE-D-L11b §3: the round-trip identity is the contract of this alias.
 export type Instant = string;
 
 export interface FieldSupportCell {

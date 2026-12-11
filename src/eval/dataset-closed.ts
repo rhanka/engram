@@ -19,14 +19,14 @@ export const nat = (value: unknown): value is number =>
 export const isPartition = (value: unknown): value is DatasetPartition =>
   (ALL_PARTITIONS as readonly unknown[]).includes(value);
 
-// NOTE-D-L11b §5 M1: one instant parser. `new Date(s)` is a deterministic parse of the string,
-// never a clock read: the round-trip identity rejects variable fractional precision and
+// NOTE-D-L11b §5 M1: one instant parser. Parsing a given string is deterministic and
+// never reads a clock: the round-trip identity rejects variable fractional precision and
 // impossible calendar dates alike, because the engine either normalises them or returns invalid.
 export function instantValue(value: unknown): string {
   need(typeof value === "string", "instant", "an instant must be a string");
   const parsed = new Date(value);
   need(Number.isFinite(parsed.getTime()) && parsed.toISOString() === value, "instant",
-    "an instant must be the canonical millisecond UTC form of a real date (new Date(s).toISOString() === s)");
+    "an instant must be the canonical millisecond UTC form of a real date (round-trip identity)");
   return value;
 }
 
