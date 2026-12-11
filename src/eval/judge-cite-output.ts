@@ -3,7 +3,9 @@
 // and manifest bytes publish through the atomic 0600 immutable writer.
 import { existsSync, mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalFileBytes, failCite, writeImmutable0600 } from "./judge-bundle-write.js";
+import {
+  canonicalFileBytes, failCite, writeImmutable0600, type WriteCleanupFailureHandler,
+} from "./judge-bundle-write.js";
 import type { CiteFiles } from "./judge-cite-records.js";
 import type { JudgeRunManifest } from "./judge-manifest.js";
 
@@ -49,11 +51,16 @@ export function assertCiteTargetsAbsent(outDir: string): void {
   assertTargetsAbsent(outDir, [PRIMARY_NAME, AUDIT_NAME, TIE_NAME, MANIFEST_NAME]);
 }
 
-/** Write primary, audit (when present), tie-break and manifest files in order. */
+/**
+ * Write primary, audit (when present), tie-break and manifest files in order.
+ * `onCleanupFailure` is forwarded to every write: a stranded temp name after
+ * publication is reported there and never fails an already-published file.
+ */
 export function writeCiteFiles(
   outDir: string,
   files: CiteFiles,
   manifest: JudgeRunManifest,
+  options?: { readonly onCleanupFailure?: WriteCleanupFailureHandler },
 ): CiteOutputPaths {
   ensureOutDir(outDir);
   assertCiteTargetsAbsent(outDir);
@@ -61,11 +68,12 @@ export function writeCiteFiles(
   const auditPrimaryFilePath = files.auditFile === null ? null : join(outDir, AUDIT_NAME);
   const tieBreakFilePath = join(outDir, TIE_NAME);
   const manifestFilePath = join(outDir, MANIFEST_NAME);
-  writeImmutable0600(primaryFilePath, canonicalFileBytes(files.primaryFile), { syncDir: false });
+  const onCleanupFailure = options?.onCleanupFailure;
+  writeImmutable0600(primaryFilePath, canonicalFileBytes(files.primaryFile), { syncDir: false, onCleanupFailure });
   if (files.auditFile !== null && auditPrimaryFilePath !== null) {
-    writeImmutable0600(auditPrimaryFilePath, canonicalFileBytes(files.auditFile), { syncDir: false });
+    writeImmutable0600(auditPrimaryFilePath, canonicalFileBytes(files.auditFile), { syncDir: false, onCleanupFailure });
   }
-  writeImmutable0600(tieBreakFilePath, canonicalFileBytes(files.tieFile), { syncDir: false });
-  writeImmutable0600(manifestFilePath, canonicalFileBytes(manifest));
+  writeImmutable0600(tieBreakFilePath, canonicalFileBytes(files.tieFile), { syncDir: false, onCleanupFailure });
+  writeImmutable0600(manifestFilePath, canonicalFileBytes(manifest), { onCleanupFailure });
   return { primaryFilePath, auditPrimaryFilePath, tieBreakFilePath, manifestFilePath };
 }

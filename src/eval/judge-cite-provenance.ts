@@ -2,8 +2,10 @@
 // pre-dispatch custody agreement it must satisfy. Entries are parsed through
 // the descriptor boundary (unknown keys, accessors, symbols and inherited
 // properties refuse; no getter runs), then every supplied digest must name an
-// issued cache-store source and cover every primary cache hit the store will
-// produce for this run — all before any judge dispatch.
+// issued cache-store source, cover every primary cache hit the store will
+// produce for this run, and correspond to a possible permitted cache hit
+// (a primary key on any eligible unit, or a tie-breaker key when tie-break is
+// enabled for this partition) — all before any judge dispatch.
 import { isDigest } from "../ontology-guardian/types.js";
 import { closedArrayValues, closedPlainRecord } from "./judge-bundle-closed.js";
 import { failCite } from "./judge-bundle-write.js";
@@ -73,8 +75,12 @@ export function parseCacheProvenance(value: unknown): readonly CacheProvenanceEn
 /**
  * The pre-dispatch half of provenance agreement: the store must be issued,
  * every supplied digest must be a store source digest, every primary hit the
- * store will serve must be supplied, and discovery material must seed only
- * discovery runs. Equality with the tie-break hits stays result-dependent.
+ * store will serve must be supplied, every supplied digest must correspond
+ * to a possible permitted cache hit, and discovery material must seed only
+ * discovery runs. Equality with the actual tie-break hits stays
+ * result-dependent (post-dispatch `provenanceOf`); tie-breaker keys count as
+ * possible only when tie-break is enabled for this partition, and an omitted
+ * `tieBreakEnabled` (legacy callers) counts them as possible.
  */
 export function assertProvenanceForStore(args: {
   readonly supplied: readonly CacheProvenanceEntry[];
@@ -82,6 +88,7 @@ export function assertProvenanceForStore(args: {
   readonly partition: JudgePartition;
   readonly claimLevel: JudgeClaimLevel;
   readonly eligible: readonly JudgeVerifyEligibleUnit[];
+  readonly tieBreakEnabled?: boolean;
 }): void {
   if (!isOpenCacheStore(args.cacheStore)) {
     failCite("cache_store", "cacheStore must be an issued open cache store");
@@ -99,6 +106,23 @@ export function assertProvenanceForStore(args: {
       if (hit !== null && !suppliedDigests.has(hit.sourceManifestDigest)) {
         failCite("cache_provenance_mismatch", "inputCacheProvenance omits a primary cache-hit source digest");
       }
+    }
+  }
+  const possibleDigests = new Set<string>();
+  for (const unit of args.eligible) {
+    const keys = args.tieBreakEnabled === false
+      ? [unit.keyPrimaryA, unit.keyPrimaryB]
+      : [unit.keyPrimaryA, unit.keyPrimaryB, unit.keyTieBreaker];
+    for (const key of keys) {
+      const hit = lookupOpenCacheEntry(args.cacheStore, key, args.partition, args.claimLevel);
+      if (hit !== null) {
+        possibleDigests.add(hit.sourceManifestDigest);
+      }
+    }
+  }
+  for (const entry of args.supplied) {
+    if (!possibleDigests.has(entry.manifestDigest)) {
+      failCite("cache_provenance_mismatch", `cache provenance ${entry.manifestDigest} corresponds to no possible permitted cache hit`);
     }
   }
   const discoveryRun = args.partition === "discovery" && args.claimLevel === "discovery";

@@ -8,6 +8,10 @@
 // The precheck is only a fast path; the link is the race guard. A crash
 // between link and unlink leaves the temp name sharing the (already fsynced)
 // destination inode — harmless and collectable, never partial bytes.
+// Cleanup failure after publication is the same non-crash failure mode: the
+// destination stays published, so a failed temp unlink is reported
+// through the optional `onCleanupFailure` diagnostic (phase "publish", or
+// "failure" on the failure path) instead of failing or vanishing silently.
 import { randomBytes } from "node:crypto";
 import {
   closeSync, existsSync, fchmodSync, fsyncSync, linkSync, openSync, unlinkSync, writeSync,
@@ -23,6 +27,53 @@ export function failCite(code: string, message: string): never {
 /** RFC 8785 canonical file bytes with the trailing newline every evidence file carries. */
 export function canonicalFileBytes(value: unknown): string {
   return canonicalBytes(value) + "\n";
+}
+
+/** A stranded-temp cleanup failure, reported once the write outcome is decided. */
+export interface WriteCleanupDiagnostic {
+  readonly path: string;
+  readonly tmpPath: string;
+  readonly phase: "publish" | "failure";
+  readonly code: string;
+  readonly message: string;
+}
+
+/** Sink for `WriteCleanupDiagnostic`s; a throwing sink never masks the write outcome. */
+export type WriteCleanupFailureHandler = (diagnostic: WriteCleanupDiagnostic) => void;
+
+export interface WriteImmutable0600Options {
+  readonly syncDir?: boolean;
+  readonly onCleanupFailure?: WriteCleanupFailureHandler;
+}
+
+function errorCodeOf(error: unknown): string {
+  const code = (error as { code?: unknown }).code;
+  if (typeof code !== "string" || code === "") {
+    return "unknown";
+  }
+  return code;
+}
+
+function errorMessageOf(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return String(error);
+}
+
+function reportCleanupFailure(
+  options: WriteImmutable0600Options | undefined,
+  diagnostic: WriteCleanupDiagnostic,
+): void {
+  const handler = options?.onCleanupFailure;
+  if (typeof handler !== "function") {
+    return;
+  }
+  try {
+    handler(Object.freeze(diagnostic));
+  } catch {
+    // A diagnostic sink must never mask the already-decided write outcome.
+  }
 }
 
 function writeAll(fd: number, bytes: string): void {
@@ -51,11 +102,14 @@ function fsyncDir(dir: string): void {
  * The parent directory must already exist; a failed call leaves no temp file.
  * `syncDir: false` skips the directory fsync for multi-file publishes whose
  * caller syncs the directory once after the last file (the commit point).
+ * `onCleanupFailure` receives a `WriteCleanupDiagnostic` when a temp unlink
+ * fails after publication (or on the failure path); the published destination
+ * and the propagated error are unchanged either way.
  */
 export function writeImmutable0600(
   path: string,
   bytes: string,
-  options?: { readonly syncDir?: boolean },
+  options?: WriteImmutable0600Options,
 ): void {
   if (typeof path !== "string" || path.trim() === "") {
     failCite("write_path", "path must be a trimmed non-empty string");
@@ -84,8 +138,14 @@ export function writeImmutable0600(
     tmpCreated = false;
     try {
       unlinkSync(tmp);
-    } catch {
-      // The destination is already published; a stranded temp name is inert.
+    } catch (error) {
+      reportCleanupFailure(options, {
+        path,
+        tmpPath: tmp,
+        phase: "publish",
+        code: errorCodeOf(error),
+        message: errorMessageOf(error),
+      });
     }
     if (options?.syncDir !== false) {
       fsyncDir(dir);
@@ -94,8 +154,14 @@ export function writeImmutable0600(
     if (tmpCreated) {
       try {
         unlinkSync(tmp);
-      } catch {
-        // Best-effort temp cleanup: the destination was never published.
+      } catch (cleanupError) {
+        reportCleanupFailure(options, {
+          path,
+          tmpPath: tmp,
+          phase: "failure",
+          code: errorCodeOf(cleanupError),
+          message: errorMessageOf(cleanupError),
+        });
       }
     }
     const code = (error as { code?: unknown }).code;

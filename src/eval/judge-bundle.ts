@@ -11,7 +11,7 @@ import { closedPlainRecord } from "./judge-bundle-closed.js";
 import { failCite } from "./judge-bundle-write.js";
 import type { JudgeCiteUnit, Sha256Hex } from "./judge-types.js";
 
-export { canonicalFileBytes, failCite, writeImmutable0600 } from "./judge-bundle-write.js";
+export { canonicalFileBytes, failCite, writeImmutable0600, type WriteCleanupDiagnostic } from "./judge-bundle-write.js";
 export { enumerateCiteJudgeUnits } from "./judge-bundle-enumerate.js";
 export { closedPlainRecord } from "./judge-bundle-closed.js";
 
