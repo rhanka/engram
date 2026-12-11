@@ -3,6 +3,7 @@
 // already returned, so a split is failed closed here and never repaired by another call.
 import { PRIMARY_UNRESOLVED_STATUSES, type UnresolvedLedgerEntry } from "./judge-manifest.js";
 import type { JudgeSubCause } from "./judge-manifest-ledger.js";
+import type { JudgeReasonCode } from "./judge-types.js";
 import { byString, fail, type Dispatch } from "./judge-run-closed.js";
 
 /** S3 primary statuses, read off the closed list so both seats agree on the reported cause (§5.1). */
@@ -20,13 +21,16 @@ export interface UnresolvedDraft {
   readonly status: PrimaryStatus | TieBreakStatus;
   readonly subCause?: JudgeSubCause;
 }
-/** One judged unit: the three seat verdicts, `null` where a seat never produced one, and its resolution. */
+/** One judged unit: three seat verdicts plus each verdict's optional closed `reasonCode` (Minor 2). */
 export interface JudgeUnitOutcome {
   readonly unitId: string;
   readonly isAudit: boolean;
   readonly primaryA: boolean | null;
   readonly primaryB: boolean | null;
   readonly tieBreaker: boolean | null;
+  readonly primaryAReasonCode?: JudgeReasonCode;
+  readonly primaryBReasonCode?: JudgeReasonCode;
+  readonly tieBreakerReasonCode?: JudgeReasonCode;
   readonly resolution: UnitResolution;
 }
 

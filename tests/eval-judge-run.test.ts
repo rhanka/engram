@@ -7,10 +7,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as judgeRun from "../src/eval/judge-run.js";
+import * as judgeCustody from "../src/eval/judge-custody.js";
+import { issueBudgetCustodyCapability, type BudgetCustodyCapability } from "../src/eval/judge-custody.js";
 import {
   createJudgeRunCore,
-  issueBudgetCustodyCapability,
-  type BudgetCustodyCapability,
   type ExecutionPort,
   type JudgeRunCoreInput,
   type JudgeRunCoreResult,
@@ -165,6 +165,10 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     expect(thirdDown.attemptedLiveTieBreakCalls).toBe(0);
     expect(thirdFailed.attemptedLiveTieBreakCalls).toBe(1);
     expect(thirdAbstained.attemptedLiveTieBreakCalls).toBe(1);
+    const liveSet = ["live_resolved", "live_abstained", "live_failed"];
+    for (const run of [thirdDown, thirdFailed, thirdAbstained]) {
+      expect(run.attemptedLiveTieBreakCalls).toBe(run.keyLedger.tieBreak.filter((entry) => liveSet.includes(entry.disposition)).length);
+    }
 
     // §9.4: a direct provider's credential comes from the environment only, at call time.
     const direct: JudgeTrio = { primaryA: seat("openai", "o-a", A), primaryB: seat("mesh", "seat-b", B), tieBreaker: seat("mesh", "seat-t", T) };
@@ -177,6 +181,7 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     const fake = makePort();
     const seen = runs([unit(1)], fake, { trio: direct });
     expect(fake.calls.find((call) => call.seat.seatId === "o-a")!.credential).toBe("fake-openai-key");
+    expect(fake.probes.find((probe) => probe.seat.seatId === "o-a")!.credential).toBeNull();
     expect(seen.units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
   });
 
@@ -215,6 +220,7 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     expect(open.uniqueTieBreakKeys).toBe(2);
     expect(open.attemptedLiveTieBreakCalls).toBe(2);
     expect(open.keyLedger.tieBreak.map((entry) => entry.disposition)).toEqual(["live_resolved", "live_resolved"]);
+    expect(open.keyLedger.tieBreak.every((entry) => Object.isFrozen(entry))).toBe(true);
     const tieOrder = open.keyLedger.tieBreak.map((entry) => entry.judgeKey);
     expect(tieOrder).toEqual([...tieOrder].sort());
 
@@ -241,14 +247,17 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     const split: Script = { [at("seat-b", 1)]: { kind: "verdict", acceptable: false }, [at("seat-b", 2)]: { kind: "verdict", acceptable: false },
       [at("seat-b", 3)]: { kind: "verdict", acceptable: false } };
     const port = makePort(split);
-    const result = runs([unit(1), unit(2), unit(3)], port);
+    const keyT1 = judgeKeyOf(unit(1).citation, T);
+    const keyT3 = judgeKeyOf(unit(3).citation, T);
+    expect(keyT1 < keyT3).toBe(true);
+    const result = runs([unit(3), unit(1)], port);
     const thirdKeys = thirdCalls(port).map((call) => judgeKeyOf(citationOf(call.payload.value), T));
-    expect(thirdKeys).toEqual([...thirdKeys].sort());
-    expect(thirdKeys).toHaveLength(3);
-    expect(new Set(thirdKeys).size).toBe(3);
+    expect(thirdKeys).toEqual([keyT1, keyT3]);
+    expect(thirdKeys).toHaveLength(2);
+    expect(new Set(thirdKeys).size).toBe(2);
     expect(result.units.every((outcome) => outcome.resolution.kind === "tie_broken")).toBe(true);
     // The third seat is probed once per dispatched key and never pre-probed in bulk.
-    expect(thirdProbes(port)).toHaveLength(3);
+    expect(thirdProbes(port)).toHaveLength(2);
 
     const unanimous = makePort();
     runs([unit(1), unit(2)], unanimous);
@@ -280,15 +289,34 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
       const calls: SeatRequest[] = [];
       const probes: SeatRequest[] = [];
       const port: ExecutionPort = {
-        availability: (request) => { probes.push(request); return "available"; },
-        call: (request) => { calls.push(request); return outcome as SeatCallOutcome; },
+        availability: (request) => {
+          probes.push(request);
+          return "available";
+        },
+        call: (request) => {
+          calls.push(request);
+          return outcome as SeatCallOutcome;
+        },
       };
       expect(() => runs([unit(1)], port)).toThrow(/eval-judge-run/);
       expect(probes.filter((probe) => probe.seat.seatId === "seat-t")).toEqual([]);
       expect(calls.filter((call) => call.seat.seatId === "seat-t")).toEqual([]);
     }
     const open = makePort({ [at("seat-a", 1)]: { kind: "verdict", acceptable: true, reasonCode: "verbatim-support" } });
-    expect(runs([unit(1)], open).units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
+    const openRun = runs([unit(1)], open);
+    expect(openRun.units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
+    expect(openRun.units[0]!.primaryAReasonCode).toBe("verbatim-support");
+    expect(openRun.units[0]!.primaryBReasonCode).toBeUndefined();
+    expect(Object.hasOwn(openRun.units[0]!, "primaryBReasonCode")).toBe(false);
+    const splitPort = makePort({
+      [at("seat-a", 1)]: { kind: "verdict", acceptable: true, reasonCode: "paraphrase-support" },
+      [at("seat-b", 1)]: { kind: "verdict", acceptable: false, reasonCode: "contradicted" },
+      [at("seat-t", 1)]: { kind: "verdict", acceptable: false, reasonCode: "no-support" },
+    });
+    const splitRun = runs([unit(1)], splitPort);
+    expect(splitRun.units[0]!.primaryAReasonCode).toBe("paraphrase-support");
+    expect(splitRun.units[0]!.primaryBReasonCode).toBe("contradicted");
+    expect(splitRun.units[0]!.tieBreakerReasonCode).toBe("no-support");
     const probeGarbage: ExecutionPort = {
       availability: () => "maybe" as unknown as "available",
       call: () => { throw new Error("call must not be emitted after a malformed probe"); },
@@ -321,14 +349,19 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
 
   it("primary_ledger_entries_are_canonical_unique", () => {
     const port = makePort();
-    const result = runs([unit(1), { ...unit(1), unitId: "u-1b" }], port);
+    const keyA = judgeKeyOf(unit(3).citation, A);
+    const keyB = judgeKeyOf(unit(3).citation, B);
+    expect(keyB < keyA).toBe(true);
+    const result = runs([unit(3), { ...unit(3), unitId: "u-3b" }], port);
     expect(result.keyLedger.primary).toHaveLength(2);
-    expect(result.keyLedger.primary.map((entry) => entry.seat)).toEqual(["primaryA", "primaryB"]);
-    const keyA = judgeKeyOf(unit(1).citation, A);
-    const keyB = judgeKeyOf(unit(1).citation, B);
+    expect(result.keyLedger.primary.map((entry) => entry.seat)).toEqual(["primaryB", "primaryA"]);
     expect(result.keyLedger.primary.map((entry) => `${entry.judgeKey}|${entry.seat}|${entry.disposition}`)).toEqual([
-      `${keyA}|primaryA|live_resolved`, `${keyB}|primaryB|live_resolved`]);
+      `${keyB}|primaryB|live_resolved`, `${keyA}|primaryA|live_resolved`]);
     expect(result.judgeableUnitCount).toBe(2);
+    expect(Object.isFrozen(result.keyLedger)).toBe(true);
+    expect(Object.isFrozen(result.keyLedger.primary)).toBe(true);
+    expect(Object.isFrozen(result.keyLedger.tieBreak)).toBe(true);
+    expect(result.keyLedger.primary.every((entry) => Object.isFrozen(entry))).toBe(true);
 
     // One canonical key with two different dispositions cannot be a canonical ledger.
     const conflicting = makePort({
@@ -431,7 +464,8 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
   });
 
   it("core_requires_budget_custody_capability_and_no_src_imports_it", () => {
-    expect(Object.keys(judgeRun).sort()).toEqual(["createJudgeRunCore", "issueBudgetCustodyCapability"]);
+    expect(Object.keys(judgeRun).sort()).toEqual(["createJudgeRunCore"]);
+    expect(Object.keys(judgeCustody).sort()).toEqual(["isIssuedBudgetCustodyCapability", "issueBudgetCustodyCapability"]);
     if (false) {
       // @ts-expect-error a plain object is not a branded BudgetCustodyCapability
       createJudgeRunCore({});
@@ -447,21 +481,26 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     const ledgerSpecifier = /["'][^"']*judge-run-ledger\.js["']/;
     const ledgerOwners = sourceFiles(root).filter((file) => !/judge-run(-ledger)?\.ts$/.test(file));
     expect(ledgerOwners.filter((file) => ledgerSpecifier.test(readFileSync(file, "utf8")))).toEqual([]);
+    const custodySpecifier = /["'][^"']*judge-custody\.js["']/;
+    const custodyOwners = sourceFiles(root).filter((file) => !file.endsWith("judge-run.ts") && !file.endsWith("judge-custody.ts"));
+    expect(custodyOwners.filter((file) => custodySpecifier.test(readFileSync(file, "utf8")))).toEqual([]);
     expect(runs([unit(1)], makePort()).units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
   });
 
-  // The next two tests are ordered on purpose: the first seeds a prior value, the second observes the
-  // cleanup that runs between them. A blind delete of the credential loses the prior state.
-  it("environment_stub_seeds_a_prior_credential", () => {
-    process.env.OPENAI_API_KEY = "ambient-fixture";
-    vi.stubEnv("OPENAI_API_KEY", "");
-    expect(process.env.OPENAI_API_KEY).toBe("");
-  });
-
+  // One test owns seed, stub and cleanup: a failure cannot leave "ambient-fixture" behind,
+  // and `ambientKey` is restored last so a blind delete cannot lose the prior state.
   it("environment_cleanup_restores_the_prior_credential", () => {
-    expect(process.env.OPENAI_API_KEY).toBe("ambient-fixture");
-    if (ambientKey === undefined) delete process.env.OPENAI_API_KEY;
-    else process.env.OPENAI_API_KEY = ambientKey;
+    process.env.OPENAI_API_KEY = "ambient-fixture";
+    try {
+      vi.stubEnv("OPENAI_API_KEY", "");
+      expect(process.env.OPENAI_API_KEY).toBe("");
+      vi.unstubAllEnvs();
+      expect(process.env.OPENAI_API_KEY).toBe("ambient-fixture");
+    } finally {
+      vi.unstubAllEnvs();
+      if (ambientKey === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = ambientKey;
+    }
   });
 });
 

@@ -49,7 +49,7 @@ export interface JudgeRunCoreInput {
 }
 /** Normalised per-seat result: a validated port outcome plus the two S3-finalisation-only kinds. */
 export type Dispatch =
-  | { readonly kind: "verdict"; readonly acceptable: boolean }
+  | { readonly kind: "verdict"; readonly acceptable: boolean; readonly reasonCode?: JudgeReasonCode }
   | { readonly kind: "abstained" }
   | { readonly kind: "failed"; readonly subCause: JudgeSubCause }
   | { readonly kind: "unavailable" }
@@ -133,7 +133,8 @@ export function dispatchOfOutcome(value: unknown): Dispatch {
     closed(value, ["kind", "acceptable"], ["reasonCode"], "verdict outcome");
     if (typeof value.acceptable !== "boolean") fail("verdict acceptable must be boolean");
     if (value.reasonCode !== undefined) assertReasonCode(value.reasonCode, value.acceptable);
-    return { kind: "verdict", acceptable: value.acceptable };
+    if (value.reasonCode === undefined) return { kind: "verdict", acceptable: value.acceptable };
+    return { kind: "verdict", acceptable: value.acceptable, reasonCode: value.reasonCode as JudgeReasonCode };
   }
   if (value.kind === "abstained") {
     closed(value, ["kind"], [], "abstained outcome");
