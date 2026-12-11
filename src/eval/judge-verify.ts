@@ -31,11 +31,15 @@ const setEq = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.siz
 function verifyInternal(bundle: JudgeRunEvidenceBundle, reg: RegisteredJudgeRun, seen: Set<string>): InternalOut {
   assertClosedVerifyInputs(bundle, reg);
   const manifest = parseJudgeRunManifest(bundle.manifest);
-  if (manifest.partition === "test") fail("unsupported_until_em_t2", "test partition requires EM-T2");
+  if (manifest.partition === "test") {
+    fail("unsupported_until_em_t2", "test partition requires EM-T2");
+  }
   if (manifest.partition !== "discovery" && manifest.partition !== "dev") {
     fail("unsupported_until_em_m1c2", "confirmation requires EM-M1c2");
   }
-  if (manifest.claimLevel === "confirmation") fail("unsupported_until_em_m1c2", "confirmation requires EM-M1c2");
+  if (manifest.claimLevel === "confirmation") {
+    fail("unsupported_until_em_m1c2", "confirmation requires EM-M1c2");
+  }
   need(!seen.has(manifest.manifestDigest), "source_cache_cycle", "provenance cycle");
   seen.add(manifest.manifestDigest);
   try {
