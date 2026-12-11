@@ -30,8 +30,8 @@ export function fail(msg: string): never { throw new RangeError(`INVALID_AUDIT: 
 function closed(value: unknown, what: string, keys: readonly string[]): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) fail(`${what} must be an object`);
   if (Object.getPrototypeOf(value) !== Object.prototype) fail(`${what} must be a plain object`);
-  const own = Reflect.ownKeys(value).map(String);
-  if (own.length !== keys.length || own.some((key) => !keys.includes(key))) fail(`${what} must be closed to ${keys.join("/")}`);
+  const own = Reflect.ownKeys(value);
+  if (own.length !== keys.length || own.some((key) => typeof key !== "string" || !keys.includes(key))) fail(`${what} must be closed to ${keys.join("/")}`);
   return value as Record<string, unknown>;
 }
 
@@ -103,12 +103,19 @@ const assertCapacity = (unit: AuditUnit, row: AuditPlanRow, counted: Map<string,
   counted.set(cell, count);
 };
 
+// D-GRP: a duplicate group is a cluster nested in exactly one stratum, so every estimator
+// that groups units refuses a groupId seen in a second stratum, never splitting it into
+// per-stratum cells and never resampling it whole across strata.
 export function checkUnits(units: readonly AuditUnit[], plan: readonly AuditPlanRow[]): readonly AuditUnit[] {
   if (!Array.isArray(units)) fail("units must be an array");
   const rows = new Map(plan.map((row) => [row.stratumId, row] as const));
   const counted = new Map<string, number>();
+  const groupStrata = new Map<string, AuditStratumId>();
   for (const unit of units) {
     unitOf(unit);
+    const seenStratum = groupStrata.get(unit.groupId);
+    if (seenStratum !== undefined && seenStratum !== unit.stratumId) fail(`groupId ${unit.groupId} cannot span multiple strata`);
+    groupStrata.set(unit.groupId, unit.stratumId);
     const row = rows.get(unit.stratumId);
     if (!row) fail(`unit in a stratum outside the design: ${String(unit.stratumId)}`);
     if (typeof row.weight !== "number") fail(`unit in a stratum with no frame: ${unit.stratumId}`);
