@@ -46,41 +46,41 @@ const byKey = (a: JudgeVerdictsFile["records"][number], b: JudgeVerdictsFile["re
   a.judgeKey < b.judgeKey ? -1 : 1;
 
 describe("eval E7c integration refusals (E7c-INT r1, L07 -> E7c boundary)", () => {
-  it("l07_refusals_leave_no_port_activity_and_no_output", () => {
+  it("l07_refusals_leave_no_port_activity_and_no_output", async () => {
     const unknownPort = makePort();
     const unknown = citeInput({ port: unknownPort, auditUnitIds: ["no-such-unit"] });
-    expect(() => runJudgeCite(unknown)).toThrow(/eval-judge-cite: unknown_audit_unit/);
+    await expect(runJudgeCite(unknown)).rejects.toThrow(/eval-judge-cite: unknown_audit_unit/);
     expectZeroActivity(unknownPort, unknown.outDir);
 
     const duplicatePort = makePort();
     const twice = auditUnitIds()[0]!;
     const duplicate = citeInput({ port: duplicatePort, auditUnitIds: [twice, twice] });
-    expect(() => runJudgeCite(duplicate)).toThrow(/eval-judge-cite: audit_unit_ids: duplicate audit unit id/);
+    await expect(runJudgeCite(duplicate)).rejects.toThrow(/eval-judge-cite: audit_unit_ids: duplicate audit unit id/);
     expectZeroActivity(duplicatePort, duplicate.outDir);
 
     const digestPort = makePort();
     const tampered = citeInput({ port: digestPort, bundle: { manifest: tamperedBundle() } });
-    expect(() => runJudgeCite(tampered)).toThrow(/bundleDigest mismatch/);
+    await expect(runJudgeCite(tampered)).rejects.toThrow(/bundleDigest mismatch/);
     expectZeroActivity(digestPort, tampered.outDir);
 
     const capabilityPort = makePort();
     const copiedCapability = citeInput({ port: capabilityPort, capability: { ...capability() } });
-    expect(() => runJudgeCite(copiedCapability)).toThrow(/capability is not an issued EM-J2b capability/);
+    await expect(runJudgeCite(copiedCapability)).rejects.toThrow(/capability is not an issued EM-J2b capability/);
     expectZeroActivity(capabilityPort, copiedCapability.outDir);
 
     const closedPartitionPort = makePort();
     const closedPartition = citeInput({ port: closedPartitionPort, tieBreakPartitions: ["eval-sealed"] });
-    expect(() => runJudgeCite(closedPartition)).toThrow(/eval-judge-cite: tie_break_partitions/);
+    await expect(runJudgeCite(closedPartition)).rejects.toThrow(/eval-judge-cite: tie_break_partitions/);
     expectZeroActivity(closedPartitionPort, closedPartition.outDir);
 
     const unsortedPort = makePort();
     const unsorted = citeInput({ port: unsortedPort, tieBreakPartitions: ["discovery", "dev"] });
-    expect(() => runJudgeCite(unsorted)).toThrow(/eval-judge-cite: tie_break_partitions: .*sorted unique/);
+    await expect(runJudgeCite(unsorted)).rejects.toThrow(/eval-judge-cite: tie_break_partitions: .*sorted unique/);
     expectZeroActivity(unsortedPort, unsorted.outDir);
   });
 
-  it("e7c_ingest_refuses_tampered_and_malformed_primary_files_before_projection", () => {
-    const run = runAdapter();
+  it("e7c_ingest_refuses_tampered_and_malformed_primary_files_before_projection", async () => {
+    const run = await runAdapter();
     const counter: IngestCounter = { projected: 0 };
 
     // Control: the untouched bytes parse and project, so every refusal below turns on its own defect.
@@ -104,8 +104,8 @@ describe("eval E7c integration refusals (E7c-INT r1, L07 -> E7c boundary)", () =
     expect(counter.projected, "a duplicate-key file never reaches projectEffective").toBe(0);
   });
 
-  it("e7c_verification_refuses_cross_wired_primary_and_audit_files", () => {
-    const run = runAdapter();
+  it("e7c_verification_refuses_cross_wired_primary_and_audit_files", async () => {
+    const run = await runAdapter();
     // Control: the honest evidence bundle verifies, so the refusals below turn on the cross-wiring.
     expect(() => verifyJudgeRunEvidence(run.result.bundle, run.result.registered)).not.toThrow();
 

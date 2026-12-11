@@ -24,8 +24,8 @@ const byKey = (a: JudgeVerdictsFile["records"][number], b: JudgeVerdictsFile["re
   a.judgeKey < b.judgeKey ? -1 : 1;
 
 describe("eval E7c integration mutants (E7c-INT r1, the two contrast tests)", () => {
-  it("audit_poisoning_would_admit_a_deterministically_invalid_citation_but_the_primary_file_never_does", () => {
-    const run = runAdapter();
+  it("audit_poisoning_would_admit_a_deterministically_invalid_citation_but_the_primary_file_never_does", async () => {
+    const run = await runAdapter();
     const { primary, audit, slot, citationById } = run;
     const detOk = citationById.get(DET_OK)!;
     const detBad = citationById.get(DET_BAD)!;
@@ -55,8 +55,8 @@ describe("eval E7c integration mutants (E7c-INT r1, the two contrast tests)", ()
     expect(() => verifyJudgeRunEvidence(mergedBundle, run.result.registered)).toThrow(/file_digest_mismatch/);
   });
 
-  it("a_schema_valid_primary_missing_one_seat_record_admits_nothing_and_the_manifest_refuses_it", () => {
-    const run = runAdapter();
+  it("a_schema_valid_primary_missing_one_seat_record_admits_nothing_and_the_manifest_refuses_it", async () => {
+    const run = await runAdapter();
     const { primary, slot, citationById } = run;
     const resOk = citationById.get(RES_OK)!;
     const dropped = (record: JudgeVerdictsFile["records"][number]): boolean =>

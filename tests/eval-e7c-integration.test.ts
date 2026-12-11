@@ -23,8 +23,8 @@ const IB: JudgeIdentity = { model: "model-b", modelVersion: "v1", promptDigest: 
 afterEach(cleanupFixtureDirs);
 
 describe("eval E7c integration (E7c-INT, SPEC s5.2 audit-free primary projection)", () => {
-  it("audit_free_primary_projection_and_e7c_contradictory_audit_integration", () => {
-    const run = runAdapter();
+  it("audit_free_primary_projection_and_e7c_contradictory_audit_integration", async () => {
+    const run = await runAdapter();
     const { manifest, primary, audit, tie, slot, citationById } = run;
 
     // (1) L07 evidence: one strict isAudit split of exactly N_judge = N_resid + N_audit units.
