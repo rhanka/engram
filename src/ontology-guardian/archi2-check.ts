@@ -82,10 +82,14 @@ export function checkArchi2(document: NativeSemanticDocument, options: Archi2Che
     const at = `/relations/${relation.id.replace(/~/g, "~0").replace(/\//g, "~1")}`;
     const goals = relation.type === "executes" ? packages(endsOf(relation)[1] ?? "") : [];
     const bound = relations.some((e) => e.type === "deployedAs" && endsOf(e)[1] === endsOf(relation)[0] && goals.includes(endsOf(e)[0] ?? ""));
-    if (relation.type === "executes" && !bound) add("archi-execution-unbound", at, relation.id, "executes unbound.");
+    if (relation.type === "executes" && !bound) {
+      add("archi-execution-unbound", at, relation.id, "executes unbound.");
+    }
     const raw = relation.attributes["dataEntityRef"];
     const ref = typeof raw === "string" ? raw : textOf(relation.attributes, "dataEntityRef");
-    if (ref !== undefined && kindOf(document, ref) !== "dataEntity") add("archi2-ref-unresolved", at, relation.id, `${ref} unresolved.`);
+    if (ref !== undefined && kindOf(document, ref) !== "dataEntity") {
+      add("archi2-ref-unresolved", at, relation.id, `${ref} unresolved.`);
+    }
   }
   return sortDiagnostics(defects);
 }
