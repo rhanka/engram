@@ -35,5 +35,6 @@ export function fixture() {
     splitCommitments: [{ splitId: "split", commitment: digest("1") }],
     auditSampleSeedCommitment: digest("3"),
     exposures,
+    goldProvenance: { sourcePasses: [] },
   });
 }
