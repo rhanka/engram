@@ -11,7 +11,7 @@ export function need(condition: unknown, code: string, msg: string): asserts con
   }
 }
 const isPlain = (value: unknown): value is Rec => typeof value === "object" && value !== null && !Array.isArray(value)
-  && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+  && Object.getPrototypeOf(value) === Object.prototype;
 export const text = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value === value.trim();
 export const nat = (value: unknown): value is number =>

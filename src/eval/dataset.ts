@@ -22,9 +22,10 @@ const TOP_KEYS: readonly string[] = ["schema", "cardDigest", "frame", "strata", 
   "duplicateGroups", "splitCommitments", "auditSampleSeedCommitment", "exposures", "manifestDigest"];
 
 export function datasetManifestDigest(payload: DatasetManifestPayload | DatasetManifest): Sha256Hex {
-  const preimage: Rec = { ...(payload as unknown as Rec) };
-  delete preimage.manifestDigest;
-  return digestOfPreimage(preimage);
+  const { schema, cardDigest, frame, strata, strataDigest, partitions, duplicateGroups, splitCommitments,
+    auditSampleSeedCommitment, exposures } = payload;
+  return digestOfPreimage({ schema, cardDigest, frame, strata, strataDigest, partitions, duplicateGroups,
+    splitCommitments, auditSampleSeedCommitment, exposures } as unknown as Rec);
 }
 
 export function parseDatasetManifest(value: unknown): DatasetManifest {

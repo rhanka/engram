@@ -1,44 +1,7 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
-import { DATASET_SCHEMA, datasetManifestDigest, itemIdsDigestOf, parseDatasetManifest, strataDigestOf, verifyDatasetCore,
-  type DatasetManifestPayload, type DatasetPartition, type DuplicateGroup, type ExposureFlag } from "../src/eval/dataset.js";
-
-const digest = (character: string) => character.repeat(64);
-const hash = (text: string) => createHash("sha256").update(text).digest("hex");
-const card = digest("4");
-
-function partition(partition: DatasetPartition, ...itemIds: string[]) {
-  return { partition, itemIds, itemIdsDigest: itemIdsDigestOf(itemIds) };
-}
-
-function group(groupId: string, stratumId: string, partition: DatasetPartition, ...memberIds: string[]): DuplicateGroup {
-  return { groupId, stratumId, partition, memberIds };
-}
-
-function seal<T extends DatasetManifestPayload>(payload: T) {
-  return { ...payload, manifestDigest: datasetManifestDigest(payload) };
-}
-
-function fixture() {
-  const strata = [
-    { stratumId: "s1", frameN: 20, inclusionProbability: 0.25, weight: 4, sample: { dev: 2, "eval-open": 1, "eval-sealed": 1, test: 0 } },
-    { stratumId: "s2", frameN: 8, inclusionProbability: 0.5, weight: 2, sample: { dev: 1, "eval-open": 0, "eval-sealed": 0, test: 1 } },
-  ];
-  const exposures: ExposureFlag[] = [{ itemId: "a1", exposed: true }];
-  return seal({
-    schema: DATASET_SCHEMA,
-    cardDigest: card,
-    frame: { inclusion: "In the frozen window", exclusion: "Republications" },
-    strata,
-    strataDigest: strataDigestOf(strata),
-    partitions: [partition("dev", "a1", "a2", "a3"), partition("eval-open", "c1"), partition("eval-sealed", "d1"), partition("test", "b1")],
-    duplicateGroups: [group("g1", "s1", "dev", "a1", "a2"), group("g2", "s2", "dev", "a3")],
-    splitCommitments: [{ splitId: "split", commitment: digest("1") }],
-    auditSampleSeedCommitment: digest("3"),
-    exposures,
-  });
-}
+import { card, digest, fixture, group, hash, seal } from "./eval-dataset-fixture.js";
+import { parseDatasetManifest, strataDigestOf, verifyDatasetCore } from "../src/eval/dataset.js";
 
 it("binds the frozen manifest to the expected card and every manifest field", () => {
   const manifest = fixture();
@@ -58,7 +21,7 @@ it("closed_parser_refuses_unknown_inherited_and_non_plain_shapes", () => {
       Reflect.deleteProperty(record, key);
     }
   }
-  for (const frame of [Object.create(manifest.frame), new Map(), { inclusion: "missing exclusion" }]) {
+  for (const frame of [Object.create(manifest.frame), Object.assign(Object.create(null), manifest.frame), new Map(), { inclusion: "missing exclusion" }]) {
     expect(() => parseDatasetManifest({ ...manifest, frame })).toThrow(/plain object|closed/);
   }
   const get = vi.fn(() => manifest.frame.inclusion);

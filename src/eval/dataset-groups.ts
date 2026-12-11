@@ -49,9 +49,9 @@ export function parseGroups(value: unknown, strata: readonly StratumRow[],
     const seenPartition = groupPartition.get(group.groupId);
     need(seenPartition === undefined || seenPartition === group.partition, "groups",
       `duplicate group ${group.groupId} must stay in one partition`);
+    need(!groupStratum.has(group.groupId), "groups", `duplicate group ${group.groupId} listed twice: groupId must be unique`);
     for (const member of group.memberIds) {
-      const owner = owned.get(member);
-      need(owner === undefined || owner === group.groupId, "groups", `member ${member} belongs to two duplicate groups`);
+      need(!owned.has(member), "groups", `member ${member} belongs to two duplicate groups`);
       owned.set(member, group.groupId);
     }
     groupPartition.set(group.groupId, group.partition);
