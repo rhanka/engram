@@ -1,7 +1,6 @@
 // EM-J2b (SPEC s5.1, s5.4): the shared judge-run engine, reachable only through `runJudge`.
-// Primary pass first, then planned tie-breaks (judge-run-plan.ts) over pinned seat dispatch
-// (judge-run-dispatch.ts). Split by responsibility under the per-file ceiling ruling.
-import { judgeKeyOf } from "./judge-key.js";
+// Primary pass first (judge-run-primary.ts), then planned tie-breaks (judge-run-plan.ts) over
+// pinned seat dispatch (judge-run-dispatch.ts). Split by responsibility under the ceiling ruling.
 import type { UnresolvedLedgerEntry } from "./judge-manifest.js";
 import type { PrimaryKeyLedgerEntry, TieBreakKeyLedgerEntry } from "./judge-manifest-ledger.js";
 import {
@@ -11,7 +10,7 @@ import {
   type JudgeRunCoreInput,
   type JudgeRunUnit,
 } from "./judge-run-closed.js";
-import { primaryOutcomeOf, reasonCodeOf, verdictOf, type CacheLookup, type PrimaryOutcome } from "./judge-run-dispatch.js";
+import { reasonCodeOf, verdictOf, type CacheLookup, type PrimaryOutcome } from "./judge-run-dispatch.js";
 import {
   primaryCacheEntry,
   primaryEntry,
@@ -22,6 +21,7 @@ import {
   type JudgeRunKeyLedger,
 } from "./judge-run-ledger.js";
 import { planTieBreaks, type TiePlan } from "./judge-run-plan.js";
+import { primaryRowsOf } from "./judge-run-primary.js";
 import { draftOf, resolutionOf, unresolvedLedgerOf, type JudgeUnitOutcome, type UnresolvedDraft } from "./judge-run-unresolved.js";
 import type { Sha256Hex } from "./judge-types.js";
 
@@ -73,20 +73,11 @@ function tieEntryFor(key: Sha256Hex, dispatch: Dispatch, source: Sha256Hex | und
 }
 
 /** The shared S3 engine: primary pass, planned tie-breaks, ledgers and budget telemetry. */
-export function executeJudgeRun(input: JudgeRunCoreInput, opts: JudgeRunEngineOptions): JudgeRunEngineResult {
+export async function executeJudgeRun(input: JudgeRunCoreInput, opts: JudgeRunEngineOptions): Promise<JudgeRunEngineResult> {
   assertJudgeRunCoreInput(input);
-  const { partition, trio, port, units } = input;
+  const { partition } = input;
   const sealed = partition === "eval-sealed";
-  const live = (input.primaryDispatch ?? "live") === "live";
-  const rows = units.map((unit) => {
-    const keyA = judgeKeyOf(unit.citation, trio.primaryA.identity);
-    const keyB = judgeKeyOf(unit.citation, trio.primaryB.identity);
-    const outA = primaryOutcomeOf(opts.primaryCacheLookup, keyA, live, port, trio.primaryA, unit);
-    const outB = primaryOutcomeOf(opts.primaryCacheLookup, keyB, live, port, trio.primaryB, unit);
-    const split = outA.dispatch.kind === "verdict" && outB.dispatch.kind === "verdict" && outA.dispatch.acceptable !== outB.dispatch.acceptable;
-    const keyT = split ? judgeKeyOf(unit.citation, trio.tieBreaker.identity) : null;
-    return { unit, keyA, keyB, outA, outB, keyT };
-  });
+  const rows = await primaryRowsOf(input, opts.primaryCacheLookup);
   const unitByKey = new Map<Sha256Hex, JudgeRunUnit>();
   for (const row of rows) {
     if (row.keyT !== null && !unitByKey.has(row.keyT)) {
@@ -96,7 +87,7 @@ export function executeJudgeRun(input: JudgeRunCoreInput, opts: JudgeRunEngineOp
   const keyTs = [...unitByKey.keys()];
   const plan: TiePlan = sealed
     ? { byKey: new Map(), sourceByKey: new Map(), capStopped: false }
-    : planTieBreaks(input, opts, keyTs, unitByKey);
+    : await planTieBreaks(input, opts, keyTs, unitByKey);
   const outcomes = rows.map((row): JudgeUnitOutcome => {
     const tie = row.keyT === null ? null : plan.byKey.get(row.keyT) ?? null;
     const codeA = reasonCodeOf(row.outA.dispatch);

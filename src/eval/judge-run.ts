@@ -89,13 +89,13 @@ function requireCapability(capability: BudgetCustodyCapability): void {
 
 /** The sole public entry: the refusals run before validation, then again on the canonical
  * partition the engine actually executes, and budget + custody are enforced before dispatch. */
-export function runJudge(capability: BudgetCustodyCapability, input: JudgeRunInput): JudgeRunResult {
+export async function runJudge(capability: BudgetCustodyCapability, input: JudgeRunInput): Promise<JudgeRunResult> {
   requireCapability(capability);
   refusePartition(partitionDataOf(input));
   const validated = validateJudgeRunInput(input);
   const canonicalPartition = validated.coreInput.partition;
   refusePartition(canonicalPartition);
-  const engines = executeJudgeRun(validated.coreInput, {
+  const engines = await executeJudgeRun(validated.coreInput, {
     tieBreakEnabled: validated.tieBreakEnabled,
     kMax: validated.kMax,
     primaryCacheLookup: validated.lookup,
