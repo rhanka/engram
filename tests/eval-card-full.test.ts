@@ -4,7 +4,7 @@
 // argument, so no test seam can weaken the production rows (production seats are still unpinned).
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { SR1_RULE } from "../src/eval/field-support.js";
+import { nMinFromHalfWidth, SR1_RULE } from "../src/eval/field-support.js";
 import { createTrioValidator, type SeatRow } from "../src/eval/seat-registry.js";
 import { JUDGE_TYPES, type JudgeType } from "../src/eval/judge-types.js";
 import { createCardStubParser, parseCardStub, stubDigestOf } from "../src/eval/task-card.js";
@@ -401,6 +401,100 @@ describe("eval full task card (EM-M1a1, SPEC §2, §8)", () => {
     expect(Object.isFrozen(first.card)).toBe(true);
     expect(Object.isFrozen(first.card.classes)).toBe(true);
     expect(Object.isFrozen(first.card.judges.judgeConfigs)).toBe(true);
+  });
+
+  it("card_matches_canonical_digest_fixture_and_mutates_across_all_blocks", () => {
+    const first = accepted(value());
+    expect(first.cardDigest).toMatch(/^[0-9a-f]{64}$/);
+    expect(sha256Of(canonical(BASE))).toBe(first.cardDigest);
+    expect(sha256Of(canonical(first.card))).toBe(first.cardDigest);
+    expect(first.cardDigest).toBe("46802ed304a9dfbeb2f6875ac5e611d7ddfce539b86014eeb1270591a0b59cce");
+    const edits: ReadonlyArray<readonly [string, (card: Record<string, unknown>) => void]> = [
+      ["sourcesAllowed", (c) => { (c.sources as Record<string, unknown>)["allowed"] = ["Frozen filing snapshot verified by sourceSha256"]; }],
+      ["sourcesCitationRequirement", (c) => { (c.sources as Record<string, unknown>)["citationRequirement"] = "Every event carries a quote at valid offsets."; }],
+      ["sourcesForbidden", (c) => { (c.sources as Record<string, unknown>)["forbidden"] = ["Live web", "Human verdicts during judging", "Email recall"]; }],
+      ["custodyProhibitedPartitions", (c) => { (c.custody as Record<string, unknown>)["prohibitedPartitions"] = ["eval-open", "eval-sealed", "test"]; }],
+      ["custodyTestPolicy", (c) => { (c.custody as Record<string, unknown>)["testPolicy"] = "SEALED_ONE_SHOT"; }],
+      ["custodyEvalOpenSize", (c) => { (c.custody as Record<string, unknown>)["evalOpenSize"] = 1; }],
+      ["obligationEnumeratorId", (c) => { (c.obligationEnumerator as Record<string, unknown>)["id"] = "tkm-lota-obligations-b"; }],
+      ["obligationEnumeratorVersion", (c) => { (c.obligationEnumerator as Record<string, unknown>)["version"] = "1.0.1"; }],
+      ["obligationEnumeratorCodeDigest", (c) => { (c.obligationEnumerator as Record<string, unknown>)["codeDigest"] = dig("f"); }],
+      ["fieldEquivalenceNormaliserId", (c) => { (fieldOf(c, 0)["fieldEquivalence"] as Record<string, unknown>)["normaliserId"] = "amount-usd-v1"; }],
+      ["fieldEquivalenceTransactionBindingCheck", (c) => { (fieldOf(c, 0)["fieldEquivalence"] as Record<string, unknown>)["transactionBindingCheck"] = "tx-locus-v2"; }],
+      ["fieldEquivalenceJEquivOnResidue", (c) => { (fieldOf(c, 0)["fieldEquivalence"] as Record<string, unknown>)["jEquivOnResidue"] = false; }],
+      ["accessoryFieldPolicyHalfWidth", (c) => {
+        const metrics = c.metrics as Record<string, unknown>;
+        const policy = metrics["accessoryFieldPolicy"] as { fieldSufficiencyRule: Record<string, unknown> };
+        const rule = policy.fieldSufficiencyRule;
+        rule["halfWidthTarget"] = 0.125;
+        rule["minCitedSupport"] = nMinFromHalfWidth(SR1_RULE.z, 0.125);
+      }],
+    ];
+    for (const [label, edit] of edits) {
+      const digest = accepted(value(edit)).cardDigest;
+      expect(`${label}: ${digest}`).not.toBe(`${label}: ${first.cardDigest}`);
+    }
+    const SEAT_KEYS = ["primaryA", "primaryB", "tieBreaker"] as const;
+    for (const seatKey of SEAT_KEYS) {
+      for (const type of TYPES) {
+        const digest = accepted(value((card) => {
+          const pin = promptsOf(card, seatKey)[type] as Record<string, unknown>;
+          pin["promptDigest"] = dig("f");
+        })).cardDigest;
+        expect(`${seatKey}/${type}: ${digest}`).not.toBe(`${seatKey}/${type}: ${first.cardDigest}`);
+      }
+      const idDigest = accepted(value((card) => {
+        const pin = promptsOf(card, seatKey)[TYPES[0] as JudgeType] as Record<string, unknown>;
+        pin["promptId"] = "prompt-v2";
+      })).cardDigest;
+      expect(`${seatKey}/promptId: ${idDigest}`).not.toBe(`${seatKey}/promptId: ${first.cardDigest}`);
+      const rubricDigest = accepted(value((card) => {
+        const pin = promptsOf(card, seatKey)[TYPES[0] as JudgeType] as Record<string, unknown>;
+        pin["rubricVersion"] = "r2";
+      })).cardDigest;
+      expect(`${seatKey}/rubricVersion: ${rubricDigest}`).not.toBe(`${seatKey}/rubricVersion: ${first.cardDigest}`);
+    }
+  });
+
+  it("card_refuses_nonplain_prompts_and_judge_configs_objects", () => {
+    class PromptPins {
+      [type: string]: unknown;
+      constructor(source: Record<string, unknown>) {
+        Object.assign(this, source);
+      }
+    }
+    const classPins = new PromptPins(prompts());
+    const classReason = reasonOf(value((card) => {
+      (seatOf(card, "primaryA").identity as { prompts: unknown }).prompts = classPins;
+    }));
+    expect(classReason).toMatch(/prompts must be an object by judge type/);
+    const inheritedPins = Object.assign(Object.create({ marker: "inherited" }), prompts());
+    const inheritedReason = reasonOf(value((card) => {
+      (seatOf(card, "primaryA").identity as { prompts: unknown }).prompts = inheritedPins;
+    }));
+    expect(inheritedReason).toMatch(/prompts must be an object by judge type/);
+    const inheritedConfigs = Object.assign(Object.create({ marker: "inherited" }), { "cfg-1": configOf(clone(BASE)) });
+    const configsReason = reasonOf(value((card) => {
+      (card.judges as { judgeConfigs: unknown }).judgeConfigs = inheritedConfigs;
+    }));
+    expect(configsReason).toMatch(/judgeConfigs must be a non-empty object/);
+    const hiddenPins = prompts();
+    const hiddenType = TYPES[0] as JudgeType;
+    const hiddenPin = hiddenPins[hiddenType];
+    Object.defineProperty(hiddenPins, hiddenType, { value: hiddenPin, enumerable: false });
+    const hiddenReason = reasonOf(value((card) => {
+      (seatOf(card, "primaryA").identity as { prompts: unknown }).prompts = hiddenPins;
+    }));
+    expect(hiddenReason).toContain(hiddenType);
+    expect(hiddenReason).toMatch(/prompts/);
+  });
+
+  it("card_pin_error_label_includes_identity_prompts_path", () => {
+    const reason = reasonOf(value((card) => {
+      const pin = promptsOf(card, "tieBreaker")["J-STRUCT"] as Record<string, unknown>;
+      pin["rubricVersion"] = " r2";
+    }));
+    expect(reason).toContain("tieBreaker.identity.prompts[J-STRUCT].rubricVersion");
   });
 
   it("stub_runs_unchanged_after_full_card", () => {
