@@ -1,0 +1,68 @@
+// archi@2 core A-rules (PLAN C1); only `archi@2` records are checked — foreign records are G1 Stage 1's job, ignored here by design.
+import type { ArchiLanguage } from "./archi-check.js";
+import type { Archi2DiagnosticCode } from "./archi2-codes.js";
+import { ARCHI2_COMPONENT_SCOPE_KINDS } from "./archi2-kinds.js";
+import { effectiveRepoKey, footerDerivable, resolveRepoKey } from "./archi2-ownership.js";
+import { ARCHI2_DOSSIER_DESCRIPTOR } from "./archi2-rules.js";
+import type { Archi2VerbCards } from "./archi2-verbs.js";
+import { checkSemanticShape } from "./diagram-document-shape.js";
+import type { NativeSemanticDocument } from "./diagram-native-types.js";
+import { sortDiagnostics, type EngramDiagnostic } from "./diagnostics.js";
+type Relation = NativeSemanticDocument["relations"][string];
+const PROFILE = "archi@2", PKG = "package", SCOPE: readonly string[] = ARCHI2_COMPONENT_SCOPE_KINDS, WRITERS = ["write", "append", "read-write"];
+export interface Archi2CheckOptions {
+  readonly verbs: Archi2VerbCards;
+  readonly language: ArchiLanguage;
+  readonly rules: { readonly presetSelections: Readonly<Record<keyof typeof ARCHI2_DOSSIER_DESCRIPTOR.presetSelections, string>> };
+}
+const textOf = (attrs: Readonly<Record<string, unknown>>, name: string): string | undefined =>
+  typeof (attrs[name] as { readonly value?: unknown } | undefined)?.value === "string" ? (attrs[name] as { readonly value: string }).value : undefined;
+const endsOf = (rel: Relation): readonly (string | undefined)[] => ["source", "target"].map((role) => rel.endpoints.find((e) => e.role === role)?.target);
+const texts = (values: readonly (string | undefined)[]): readonly string[] => values.filter((value): value is string => value !== undefined);
+const kindOf = (doc: NativeSemanticDocument, id: string): string | undefined => doc.entities[id]?.type;
+const envelope = (code: Archi2DiagnosticCode, path: string, id: string, message: string): EngramDiagnostic =>
+  ({ origin: "engram", severity: "error", code, nativeCode: code, message, path, nodeId: id, subjectRef: id });
+/** proposed: A1-ext, A2 (O2b), A3, A4, the A8 subset; non-`archi@2` records are ignored (G1 Stage 1), one `archi-input-invalid` on unusable input. */
+export function checkArchi2(document: NativeSemanticDocument, options: Archi2CheckOptions): readonly EngramDiagnostic[] {
+  const subjectRef = typeof document?.documentId === "string" && document.documentId !== "" ? document.documentId : "document";
+  if (checkSemanticShape(document) !== null) return [envelope("archi-input-invalid", "", subjectRef, "Invalid semantic document shape.")];
+  const language = options?.language;
+  if (language !== "fr" && language !== "en") return [envelope("archi-input-invalid", "", subjectRef, `Unsupported language "${String(language)}".`)];
+  const verbs = (options?.verbs as { readonly labels?: Record<string, { readonly verb?: unknown }> } | undefined)?.labels?.[language]?.verb;
+  if (verbs === null || typeof verbs !== "object") return [envelope("archi-input-invalid", "", subjectRef, `Missing verb table for "${language}".`)];
+  const entities = Object.values(document.entities).filter((entity) => entity.profile === PROFILE);
+  const relations = Object.values(document.relations).filter((rel) => rel.profile === PROFILE && Array.isArray(rel.endpoints));
+  const out = (id: string, type: string): readonly string[] => texts(relations.filter((r) => r.type === type && endsOf(r)[0] === id).map((r) => endsOf(r)[1]));
+  const sources = (id: string, type: string, keep: (rel: Relation) => boolean = () => true): readonly string[] =>
+    texts(relations.filter((r) => r.type === type && endsOf(r)[1] === id && keep(r)).map((r) => endsOf(r)[0]));
+  const packages = (id: string): readonly string[] => out(id, "partOf").flatMap((p) => [p, ...out(p, "partOf")]).filter((x) => kindOf(document, x) === PKG);
+  const defects: EngramDiagnostic[] = [];
+  const add = (code: Archi2DiagnosticCode, path: string, id: string, message: string): void => { defects.push(envelope(code, path, id, message)); };
+  const relaxed = options.rules.presetSelections.componentParentRequired.startsWith("Relaxed");
+  for (const entity of entities.filter((e) => SCOPE.includes(e.type))) {
+    const at = `/entities/${entity.id.replace(/~/g, "~0").replace(/\//g, "~1")}`;
+    const direct = out(entity.id, "managedIn").map((id) => resolveRepoKey(document, id).repoKey);
+    const inherited = entity.type === "system" || entity.type === "repo" ? [] : out(entity.id, "partOf").map((id) => effectiveRepoKey(document, id));
+    const arms = [...new Set(texts([...direct, ...inherited, textOf(entity.attributes, "managingRepo")]))];
+    const single = entity.type === "store" && textOf(entity.attributes, "writerPolicy") === "single-writer";
+    const writes = sources(entity.id, "accesses", (r) => WRITERS.includes(textOf(r.attributes, "mode") ?? ""));
+    const into = (type: string): number => relations.filter((r) => r.type === type && endsOf(r)[1] === entity.id).length;
+    if (arms.length > 1) add("archi-source-conflict", at, entity.id, `Repo sources disagree (${arms.join(", ")}).`);
+    if (!footerDerivable(document, entity.id)) add("archi-footer-missing", at, entity.id, "No derivable footer (A2).");
+    if (single && new Set(writes).size > 1) add("archi-single-writer", at, entity.id, "Store has several writers.");
+    if (entity.type === "component" && packages(entity.id).length === 0 && !(relaxed && textOf(entity.attributes, "qualifiedPath"))) {
+      add("archi2-parent-required", at, entity.id, "Component needs a partOf package ancestor or a qualifiedPath.");
+    }
+    if (entity.type === "api" && into("exposesApi") !== 1) add("archi2-cardinality-violation", at, entity.id, "api needs one exposesApi parent.");
+    if (into("deployedAs") > 1) add("archi2-cardinality-violation", at, entity.id, "Target has several deployedAs parents.");
+  }
+  for (const relation of relations) {
+    const at = `/relations/${relation.id.replace(/~/g, "~0").replace(/\//g, "~1")}`;
+    const goals = relation.type === "executes" ? packages(endsOf(relation)[1] ?? "") : [];
+    const bound = relations.some((e) => e.type === "deployedAs" && endsOf(e)[1] === endsOf(relation)[0] && goals.includes(endsOf(e)[0] ?? ""));
+    if (relation.type === "executes" && !bound) add("archi-execution-unbound", at, relation.id, "executes unbound.");
+    const raw = relation.attributes["dataEntityRef"], ref = typeof raw === "string" ? raw : textOf(relation.attributes, "dataEntityRef");
+    if (ref !== undefined && kindOf(document, ref) !== "dataEntity") add("archi2-ref-unresolved", at, relation.id, `${ref} unresolved.`);
+  }
+  return sortDiagnostics(defects);
+}
