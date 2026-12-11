@@ -3,7 +3,7 @@
 // re-calibrated to the observed mass of their stratum, so every replicate is a 0/1 weighted mean
 // over the same mass as the estimate and cannot leave [0, 1] without a clamp. Pure: no clock, no IO.
 import { BOOTSTRAP_RESAMPLES, MIN_CLUSTERS_FOR_BOOTSTRAP, kornGraubardInterval, type BenchInterval } from "./intervals.js";
-import { agrees, type AuditStratumId, type WeightedAudit } from "./audit-sample.js";
+import { agrees, fail, type AuditStratumId, type WeightedAudit } from "./audit-sample.js";
 
 const TAIL_95 = 0.025;
 const UPPER_95 = 0.975;
@@ -34,9 +34,15 @@ export function mulberry32(seedHex: string): () => number {
 
 // Duplicate groups are (stratum, group) cells, sorted by a key that the closed stratum set makes
 // unambiguous: the bootstrap stream never depends on the order the units arrived in.
+// D-GRP: a groupId is nested in exactly one stratum, so a groupId seen in a second stratum is
+// refused here too, for callers that reach the bootstrap without checkUnits.
 const groupTotals = (weighted: readonly WeightedAudit[]): readonly GroupTotal[] => {
   const byKey = new Map<string, GroupTotal>();
+  const groupStrata = new Map<string, AuditStratumId>();
   for (const w of weighted) {
+    const seenStratum = groupStrata.get(w.unit.groupId);
+    if (seenStratum !== undefined && seenStratum !== w.unit.stratumId) fail(`groupId ${w.unit.groupId} cannot span multiple strata`);
+    groupStrata.set(w.unit.groupId, w.unit.stratumId);
     const key = `${w.unit.stratumId}\u0000${w.unit.groupId}`;
     const total = byKey.get(key) ?? { stratumId: w.unit.stratumId, sumW: 0, sumWy: 0 };
     byKey.set(key, { ...total, sumW: total.sumW + w.weight, sumWy: total.sumWy + w.weight * agrees(w.unit) });

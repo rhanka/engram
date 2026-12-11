@@ -7,6 +7,7 @@ import {
   AUDIT_SAMPLE_CAP, AUDIT_STRATA, auditAgreement, auditKappa, auditMetrics, auditSamplePlan,
   type AuditCellKey, type AuditFrame, type AuditSeed, type AuditStratumId, type AuditUnit,
 } from "../src/eval/audit.js";
+import { agreementInterval } from "../src/eval/audit-bootstrap.js";
 
 const SEED: AuditSeed = { cardDigest: "a".repeat(64), datasetManifestDigest: "b".repeat(64), runDigest: "c".repeat(64) };
 const CELL_KEYS = ["agreement", "agreementInterval", "frameSum", "judgeType", "kappa", "kappaInterval", "n", "stratumId"];
@@ -17,10 +18,11 @@ const frames = (values: Partial<Record<AuditStratumId, number>>): AuditFrame[] =
 
 // Expand a homogeneous judge/deterministic cell into units whose duplicate groups
 // cycle over `groups` documents, so the cluster bootstrap has a stable block size.
+// Group ids are namespaced by stratum: a duplicate group is nested in one stratum (D-GRP).
 const many = (
   stratumId: AuditStratumId, judgeAccept: 0 | 1, deterministic: 0 | 1, count: number, start: number, groups: number,
 ): AuditUnit[] => Array.from({ length: count }, (_, i) => ({
-  stratumId, groupId: `doc${(start + i) % groups}`, judgeType: "J-CITE" as const, judgeAccept, deterministic,
+  stratumId, groupId: `${stratumId}:doc${(start + i) % groups}`, judgeType: "J-CITE" as const, judgeAccept, deterministic,
 }));
 
 // One duplicate group holding `count` units with the same verdict: the M3 fixtures need exact
@@ -29,7 +31,7 @@ const inGroup = (stratumId: AuditStratumId, groupId: string, judgeAccept: 0 | 1,
   count: number): AuditUnit[] => Array.from({ length: count }, () => ({ stratumId, groupId, judgeType: "J-CITE" as const,
   judgeAccept, deterministic }));
 
-const collide = (units: readonly AuditUnit[]): AuditUnit[] => units.map((u) => ({ ...u, groupId: "doc0" }));
+const collide = (units: readonly AuditUnit[]): AuditUnit[] => units.map((u) => ({ ...u, groupId: `${u.stratumId}:doc0` }));
 const one = many("exact", 1, 1, 1, 0, 1)[0] as AuditUnit;
 // A field a TypeScript caller cannot write: the closedness rules are runtime rules, so the
 // tests hand the module what a JSON parser or an upstream seam would.
@@ -124,7 +126,7 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
     // about a third of the draws miss it. Such a replicate speaks only for the strata it drew — it
     // leaves the missed stratum's mass out of numerator and denominator, never imputed, never NaN.
     const skewed = [...inGroup("exact", "docA", 1, 1, 10), ...inGroup("exact", "docA", 0, 1, 10),
-      ...inGroup("tol_only", "docA", 1, 1, 10), ...many("tol_only", 0, 1, 10, 0, 10)];
+      ...inGroup("tol_only", "docB", 1, 1, 10), ...many("tol_only", 0, 1, 10, 0, 10)];
     const skewedDraw = auditAgreement(skewed, frames({ exact: 20, tol_only: 20 }), SEED);
     expect(skewedDraw.estimate).toBeCloseTo(0.5, 12);
     expect(Number.isFinite(skewedDraw.interval.low as number)).toBe(true);
@@ -132,6 +134,27 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
     expect(skewedDraw.interval.high).toBeLessThanOrEqual(1);
     expect(skewedDraw.interval.low).toBeLessThanOrEqual(skewedDraw.estimate as number);
     expect(skewedDraw.interval.high).toBeGreaterThanOrEqual(skewedDraw.estimate as number);
+  });
+
+  it("duplicate_group_spanning_strata_is_refused", () => {
+    // D-GRP: a duplicate group is a cluster nested in exactly one stratum.
+    // The same groupId in two strata is refused, never split into per-stratum
+    // cells and never resampled whole across strata.
+    const design = frames({ exact: 10, tol_only: 10 });
+    const spanning = [...inGroup("exact", "docA", 1, 1, 2), ...inGroup("tol_only", "docA", 1, 1, 2)];
+    expect(() => auditAgreement(spanning, design, SEED)).toThrow(RangeError);
+    expect(() => auditAgreement(spanning, design, SEED)).toThrow("groupId docA cannot span multiple strata");
+    expect(() => auditKappa(spanning, design, SEED)).toThrow("groupId docA cannot span multiple strata");
+    expect(() => auditMetrics(spanning, design, SEED)).toThrow("groupId docA cannot span multiple strata");
+    const weightedSpanning = spanning.map((unit) => ({ unit, weight: 1 }));
+    expect(() => agreementInterval(weightedSpanning, 1, "a".repeat(64))).toThrow("groupId docA cannot span multiple strata");
+    // The same data with a distinct groupId per stratum is accepted.
+    const nested = [...inGroup("exact", "docA", 1, 1, 2), ...inGroup("tol_only", "docB", 1, 1, 2)];
+    expect(auditAgreement(nested, design, SEED).estimate).toBe(1);
+    expect(auditAgreement(nested, design, SEED).interval.valid).toBe(true);
+    expect(auditKappa(nested, design, SEED).n).toBe(4);
+    const weightedNested = nested.map((unit) => ({ unit, weight: 1 }));
+    expect(agreementInterval(weightedNested, 1, "a".repeat(64)).valid).toBe(true);
   });
 
   it("missing_audit_judgements_leave_both_estimators", () => {
@@ -316,10 +339,15 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
     const holedUnits = many("exact", 1, 1, 3, 0, 3);
     Reflect.deleteProperty(holedUnits, 1);
     expect(() => auditAgreement(holedUnits, design, SEED)).toThrow(RangeError);
-    // M4: the seed is read on a populated kappa sample and on a degenerate (chance agreement 1) one.
+    // M4: the seed is read on a degenerate (chance agreement 1) kappa sample and on a
+    // populated non-degenerate one whose kappa is a finite number (0.8 here).
     expect(() => auditKappa(many("exact", 1, 1, 10, 0, 6), design, withField(SEED, "runDigest", "not-hex"))).toThrow(RangeError);
     expect(() => auditKappa(many("exact", 1, 1, 10, 0, 6), design, withField(SEED, "cardDigest", "a".repeat(63)))).toThrow(RangeError);
     expect(auditKappa(many("exact", 1, 1, 10, 0, 6), design, SEED).estimate).toBeNull();
+    const populated = [...many("exact", 1, 1, 5, 0, 6), ...many("exact", 0, 0, 4, 5, 6), ...many("exact", 1, 0, 1, 9, 6)];
+    expect(auditKappa(populated, design, SEED).estimate).toBeCloseTo(0.8, 12);
+    expect(() => auditKappa(populated, design, withField(SEED, "runDigest", "not-hex"))).toThrow(RangeError);
+    expect(() => auditKappa(populated, design, withField(SEED, "cardDigest", "a".repeat(63)))).toThrow(RangeError);
     // M4: a non-plain unit object is refused, exactly like a non-plain frame.
     expect(() => auditAgreement([Object.assign(Object.create(null), one)], design, SEED)).toThrow(RangeError);
     const cellBlock = auditMetrics([one], design, SEED);
