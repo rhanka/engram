@@ -1,0 +1,676 @@
+{
+ "id": "fx-09-shared-semantics-15views",
+ "note": "synthetic archimate@2 source tab + 15 linked view tabs via semanticSourceTab, zero semantic-row duplication",
+ "tabs": [
+  {
+   "name": "Source",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]"
+    ],
+    [
+     "entity",
+     "entity:actor",
+     "type: business-actor\nattributes:\n  aspect: active\n  layer: business\n  name: Ops Actor"
+    ],
+    [
+     "entity",
+     "entity:grp",
+     "type: grouping\nattributes:\n  aspect: composite\n  name: Unit A"
+    ],
+    [
+     "entity",
+     "entity:obj",
+     "type: business-object\nattributes:\n  aspect: passive\n  layer: business\n  name: Work Item"
+    ],
+    [
+     "entity",
+     "entity:role",
+     "type: business-role\nattributes:\n  aspect: active\n  layer: business\n  name: Ops Role"
+    ],
+    [
+     "entity",
+     "entity:svc",
+     "type: business-service\nattributes:\n  aspect: behaviour\n  layer: business\n  name: Ops Service"
+    ],
+    [
+     "relation",
+     "relation:assign",
+     "type: assignment\nsource: entity:actor\ntarget: entity:role\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nsource: entity:role\ntarget: entity:obj\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:grouped",
+     "type: groupingContainment\nparent: entity:grp\nchild: entity:actor\nattributes: {}"
+    ],
+    [
+     "view",
+     "view:source-view",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  },
+  {
+   "name": "View 0",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]\nsemanticSourceTab: Source"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "view: 0"
+    ],
+    [
+     "view",
+     "view:v0",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:obj",
+     "entity: entity:obj\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: obj"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  },
+  {
+   "name": "View 1",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]\nsemanticSourceTab: Source"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "view: 1"
+    ],
+    [
+     "view",
+     "view:v1",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:obj",
+     "entity: entity:obj\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: obj"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  },
+  {
+   "name": "View 2",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]\nsemanticSourceTab: Source"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "view: 2"
+    ],
+    [
+     "view",
+     "view:v2",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:obj",
+     "entity: entity:obj\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: obj"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  },
+  {
+   "name": "View 3",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]\nsemanticSourceTab: Source"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "view: 3"
+    ],
+    [
+     "view",
+     "view:v3",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:obj",
+     "entity: entity:obj\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: obj"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  },
+  {
+   "name": "View 4",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]\nsemanticSourceTab: Source"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "view: 4"
+    ],
+    [
+     "view",
+     "view:v4",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:obj",
+     "entity: entity:obj\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: obj"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  },
+  {
+   "name": "View 5",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]\nsemanticSourceTab: Source"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "view: 5"
+    ],
+    [
+     "view",
+     "view:v5",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:obj",
+     "entity: entity:obj\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: obj"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  },
+  {
+   "name": "View 6",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]\nsemanticSourceTab: Source"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "view: 6"
+    ],
+    [
+     "view",
+     "view:v6",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:obj",
+     "entity: entity:obj\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: obj"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  },
+  {
+   "name": "View 7",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]\nsemanticSourceTab: Source"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "view: 7"
+    ],
+    [
+     "view",
+     "view:v7",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:obj",
+     "entity: entity:obj\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: obj"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  },
+  {
+   "name": "View 8",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]\nsemanticSourceTab: Source"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "view: 8"
+    ],
+    [
+     "view",
+     "view:v8",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:obj",
+     "entity: entity:obj\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: obj"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  },
+  {
+   "name": "View 9",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]\nsemanticSourceTab: Source"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "view: 9"
+    ],
+    [
+     "view",
+     "view:v9",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:obj",
+     "entity: entity:obj\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: obj"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  },
+  {
+   "name": "View 10",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]\nsemanticSourceTab: Source"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "view: 10"
+    ],
+    [
+     "view",
+     "view:v10",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:obj",
+     "entity: entity:obj\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: obj"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  },
+  {
+   "name": "View 11",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]\nsemanticSourceTab: Source"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "view: 11"
+    ],
+    [
+     "view",
+     "view:v11",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:obj",
+     "entity: entity:obj\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: obj"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  },
+  {
+   "name": "View 12",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]\nsemanticSourceTab: Source"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "view: 12"
+    ],
+    [
+     "view",
+     "view:v12",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:obj",
+     "entity: entity:obj\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: obj"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  },
+  {
+   "name": "View 13",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]\nsemanticSourceTab: Source"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "view: 13"
+    ],
+    [
+     "view",
+     "view:v13",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:obj",
+     "entity: entity:obj\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: obj"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  },
+  {
+   "name": "View 14",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx09\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archimate\nref: 2.0.0\ncontentDigest: 1ffa38c1169b43d932b7c6d69cea24b52dd753f0f4e14eb43f6e83746cce1189\nprofileRefs: [archimate@2]\nsemanticSourceTab: Source"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "view: 14"
+    ],
+    [
+     "view",
+     "view:v14",
+     "semanticDocumentId: document:fx09\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:actor",
+     "entity: entity:actor\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: actor"
+    ],
+    [
+     "view",
+     "occ:obj",
+     "entity: entity:obj\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: obj"
+    ],
+    [
+     "view",
+     "occ:role",
+     "entity: entity:role\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: role"
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,84 @@
+{
+ "id": "fx-03-archi2-component",
+ "status": "pending-archi2",
+ "note": "custom archi 2.0.0-fx.1 (custom-unlinked), granularity function + qualifiedPath + state + dataPayload + A6 label; sheet round-trip only",
+ "metamodelRows": [
+  [
+   "metamodel",
+   "ref",
+   "value"
+  ],
+  [
+   "archi",
+   "2.0.0-fx.1",
+   "format: engram.sheet-metamodel/1\nid: archi@2\nname: archi\nversion: 2.0.0-fx.1\ncompleteness: complete\ncontentDigest: abababababababababababababababababababababababababababababababab\nentityTypes:\n  - id: scope\n    attributes:\n      - name: name\n        kind: text\n        required: true\n    label: Scope\n  - id: component\n    attributes:\n      - name: name\n        kind: text\n        required: true\n      - name: granularity\n        kind: enum\n        required: true\n        values: [function]\n      - name: qualifiedPath\n        kind: text\n      - name: state\n        kind: enum\n        values: [current, new, changed]\n      - name: dataPayload\n        kind: text\n      - name: label\n        kind: text\n    label: Component\nportTypes: []\nrelationTypes:\n  - id: dependsOn\n    attributes:\n      - name: label\n        kind: text\n    direction: directed\n    label: DependsOn\n    roles:\n      - cardinality:\n          max: 1\n          min: 1\n        role: source\n        targets: [entity]\n      - cardinality:\n          max: 1\n          min: 1\n        role: target\n        targets: [entity]\nconstraints: []\nlimits: {}"
+  ]
+ ],
+ "tabs": [
+  {
+   "name": "Fx03 Component",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx03\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archi\nref: 2.0.0-fx.1\ncontentDigest: 8b2a6f07d2fbeb6e38e4515d597c699a9aca307ab82053b31630ed3744d97219\nprofileRefs: [archi@2]"
+    ],
+    [
+     "entity",
+     "entity:c1",
+     "type: component\nattributes:\n  dataPayload: payload-1\n  granularity: function\n  name: Comp One\n  qualifiedPath: scope-a/comp-one\n  state: current"
+    ],
+    [
+     "entity",
+     "entity:c2",
+     "type: component\nattributes:\n  granularity: function\n  label: A6 label\n  name: Comp Two\n  qualifiedPath: scope-a/comp-two\n  state: new"
+    ],
+    [
+     "entity",
+     "entity:c3",
+     "type: component\nattributes:\n  granularity: function\n  name: Comp Three\n  qualifiedPath: scope-a/comp-three\n  state: changed"
+    ],
+    [
+     "entity",
+     "entity:s1",
+     "type: scope\nattributes:\n  name: Scope A"
+    ],
+    [
+     "relation",
+     "relation:d1",
+     "type: dependsOn\nsource: entity:c1\ntarget: entity:c2\nattributes:\n  label: feeds"
+    ],
+    [
+     "relation",
+     "relation:d2",
+     "type: dependsOn\nsource: entity:c2\ntarget: entity:c3\nattributes: {}"
+    ],
+    [
+     "view",
+     "view:component",
+     "semanticDocumentId: document:fx03\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:c1",
+     "entity: entity:c1\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: c1"
+    ],
+    [
+     "view",
+     "occ:c2",
+     "entity: entity:c2\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: c2"
+    ],
+    [
+     "view",
+     "occ:c3",
+     "entity: entity:c3\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: c3"
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,86 @@
+{
+ "id": "fx-05-layout-hints-v2",
+ "note": "archi@1 stage-columns layout.hints + layout.folds constraint rows, 1 tab",
+ "tabs": [
+  {
+   "name": "Fx05 Layout",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx05\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: archi\nref: 1.0.0\ncontentDigest: 81ed1a11925f9bb1d644a839cad788555ffeea876c8c09d2d0a34d6981e8b344\nprofileRefs: [archi@1]"
+    ],
+    [
+     "entity",
+     "entity:c1",
+     "type: component\nattributes:\n  evidence: [fx-evidence]\n  lifecycle: current\n  name: Alpha\n  role: Alpha role"
+    ],
+    [
+     "entity",
+     "entity:c2",
+     "type: component\nattributes:\n  evidence: [fx-evidence]\n  lifecycle: current\n  name: Beta\n  role: Beta role"
+    ],
+    [
+     "entity",
+     "entity:c3",
+     "type: component\nattributes:\n  evidence: [fx-evidence]\n  lifecycle: current\n  name: Gamma\n  role: Gamma role"
+    ],
+    [
+     "entity",
+     "entity:c4",
+     "type: component\nattributes:\n  evidence: [fx-evidence]\n  lifecycle: current\n  name: Delta\n  role: Delta role"
+    ],
+    [
+     "entity",
+     "entity:store1",
+     "type: store\nattributes:\n  evidence: [fx-evidence]\n  form: jsonl\n  lifecycle: current\n  name: Store\n  role: Store role\n  writerPolicy: single-writer"
+    ],
+    [
+     "relation",
+     "relation:a1",
+     "type: accesses\nsource: entity:c1\ntarget: entity:store1\nattributes:\n  evidence: [fx-evidence]\n  lifecycle: current\n  mode: read"
+    ],
+    [
+     "relation",
+     "relation:a2",
+     "type: accesses\nsource: entity:c2\ntarget: entity:store1\nattributes:\n  evidence: [fx-evidence]\n  lifecycle: current\n  mode: write"
+    ],
+    [
+     "constraint",
+     "layout.folds",
+     "collapsed: [entity:c1]"
+    ],
+    [
+     "constraint",
+     "layout.hints",
+     "columns: [intake, core, edge]\nstageOf:\n  entity:c1: intake\n  entity:c2: core"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx05\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:c1",
+     "entity: entity:c1\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: c1"
+    ],
+    [
+     "view",
+     "occ:c2",
+     "entity: entity:c2\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: c2"
+    ],
+    [
+     "view",
+     "occ:store1",
+     "entity: entity:store1\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: store1"
+    ]
+   ]
+  }
+ ]
+}
