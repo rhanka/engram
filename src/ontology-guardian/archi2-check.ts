@@ -48,7 +48,22 @@ export function checkArchi2(document: NativeSemanticDocument, options: Archi2Che
   const out = (id: string, type: string): readonly string[] => texts(relations.filter((r) => r.type === type && endsOf(r)[0] === id).map((r) => endsOf(r)[1]));
   const sources = (id: string, type: string, keep: (rel: Relation) => boolean = () => true): readonly string[] =>
     texts(relations.filter((r) => r.type === type && endsOf(r)[1] === id && keep(r)).map((r) => endsOf(r)[0]));
-  const packages = (id: string): readonly string[] => out(id, "partOf").flatMap((p) => [p, ...out(p, "partOf")]).filter((x) => kindOf(document, x) === "package");
+  /** M4: one iterative `partOf` walk — visited Set, no recursion, cycle-safe, each shared ancestor once. */
+  const partOfAncestors = (id: string): ReadonlySet<string> => {
+    const seen = new Set<string>(out(id, "partOf"));
+    const pending = [...seen];
+    while (pending.length > 0) {
+      const current = pending.pop()!;
+      for (const parent of out(current, "partOf")) {
+        if (!seen.has(parent)) {
+          seen.add(parent);
+          pending.push(parent);
+        }
+      }
+    }
+    return seen;
+  };
+  const packages = (id: string): ReadonlySet<string> => new Set([...partOfAncestors(id)].filter((x) => kindOf(document, x) === "package"));
   const defects: EngramDiagnostic[] = [];
   const add = (code: Archi2DiagnosticCode, path: string, id: string, message: string): void => void defects.push(envelope(code, path, id, message));
   for (const entity of entities) {
@@ -68,7 +83,7 @@ export function checkArchi2(document: NativeSemanticDocument, options: Archi2Che
     if (single && new Set(writes).size > 1) {
       add("archi-single-writer", at, entity.id, "Store has several writers.");
     }
-    if (entity.type === "component" && packages(entity.id).length === 0 && !(relaxed && textOf(entity.attributes, "qualifiedPath"))) {
+    if (entity.type === "component" && packages(entity.id).size === 0 && !(relaxed && textOf(entity.attributes, "qualifiedPath"))) {
       add("archi2-parent-required", at, entity.id, "Component needs a partOf package ancestor or a qualifiedPath.");
     }
     if (entity.type === "api" && into("exposesApi") !== 1) {
@@ -80,8 +95,8 @@ export function checkArchi2(document: NativeSemanticDocument, options: Archi2Che
   }
   for (const relation of relations) {
     const at = `/relations/${relation.id.replace(/~/g, "~0").replace(/\//g, "~1")}`;
-    const goals = relation.type === "executes" ? packages(endsOf(relation)[1] ?? "") : [];
-    const bound = relations.some((e) => e.type === "deployedAs" && endsOf(e)[1] === endsOf(relation)[0] && goals.includes(endsOf(e)[0] ?? ""));
+    const goals = relation.type === "executes" ? packages(endsOf(relation)[1] ?? "") : new Set<string>();
+    const bound = relations.some((e) => e.type === "deployedAs" && endsOf(e)[1] === endsOf(relation)[0] && goals.has(endsOf(e)[0] ?? ""));
     if (relation.type === "executes" && !bound) {
       add("archi-execution-unbound", at, relation.id, "executes unbound.");
     }
