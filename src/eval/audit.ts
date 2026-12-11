@@ -2,7 +2,7 @@
 // agreement and weighted Cohen's kappa per judge type, overall and per stratum, with
 // design-adjusted intervals. Diagnostic only: nothing produced here can reach a gate.
 import {
-  BOOTSTRAP_RESAMPLES, MIN_CLUSTERS_FOR_BOOTSTRAP, bootstrapSeedHex,
+  BOOTSTRAP_RESAMPLES, bootstrapSeedHex,
   type BenchInterval, type BootstrapSeedInput,
 } from "./intervals.js";
 import { AUDIT_STRATA, agrees, auditSamplePlan, checkUnits, frameSumOf, seedOf, weigh } from "./audit-sample.js";
@@ -25,6 +25,7 @@ export interface AuditBlock { readonly diagnosticOnly: true; readonly strata: re
 interface KappaCells { readonly sumW: number; readonly agree: number; readonly judgeAccept: number; readonly deterministic: number; }
 
 const ZERO_CELLS: KappaCells = Object.freeze({ sumW: 0, agree: 0, judgeAccept: 0, deterministic: 0 });
+const MIN_KAPPA_BOOTSTRAP_GROUPS = 5;
 
 // Content-derived seed label: a cell's bootstrap stream depends only on the frames in scope,
 // never on call order or the clock; judge types on one design share the drawn clusters, which
@@ -73,7 +74,7 @@ function kappaInterval(weighted: readonly WeightedAudit[], seedHex: string): Ben
     byId.set(w.unit.groupId, addCells(byId.get(w.unit.groupId) ?? ZERO_CELLS, unitCells(w)));
   }
   const groups = [...byId.keys()].sort().map((groupId) => byId.get(groupId) as KappaCells);
-  if (groups.length < MIN_CLUSTERS_FOR_BOOTSTRAP) return NO_INTERVAL;
+  if (groups.length < MIN_KAPPA_BOOTSTRAP_GROUPS) return NO_INTERVAL;
   const next = mulberry32(seedHex);
   const drawn: number[] = [];
   for (let b = 0; b < BOOTSTRAP_RESAMPLES; b++) {
