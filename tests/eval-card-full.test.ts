@@ -42,6 +42,7 @@ const CLASS: Record<string, unknown> = {
   positiveExample: "Startup X raises a Series A led by fund Y.",
   negativeExample: "Fund Y closes its LP fund.",
   boundaryCases: ["Exact 50 percent primary subscription with affirmed non-control evidence."],
+  boundaryRules: [{ ruleId: "no-control", ruleText: "Require affirmed non-control evidence." }],
   allowedValues: ["fundraising"], absenceRule: "Complete snapshot with no announced round is confirmed absent.",
   fields: [
     { field: "raised_amount", requiredWhenCited: true,
@@ -70,7 +71,9 @@ const BASE: Record<string, unknown> = {
     diagnosticFieldBudget: { maxUnits: 1000 },
     coPublished: ["EventPrecision_adj", "ArticleFailureOrUnreadRate_art"] },
   toleranceSeed: { whatMatters_MustReject: ["Wrong event type"],
-    tolerableFuzziness_MustAccept: ["Operating brand versus legal name for the same entity"] },
+    tolerableFuzziness_MustAccept: ["Operating brand versus legal name for the same entity"],
+    boundaryRuleIds: ["no-control"],
+  },
   obligationEnumerator: { id: "tkm-lota-obligations", version: "1.0.0", codeDigest: dig("e") },
 };
 const clone = (value: unknown): Record<string, unknown> => JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
@@ -408,7 +411,7 @@ describe("eval full task card (EM-M1a1, SPEC §2, §8)", () => {
     expect(first.cardDigest).toMatch(/^[0-9a-f]{64}$/);
     expect(sha256Of(canonical(BASE))).toBe(first.cardDigest);
     expect(sha256Of(canonical(first.card))).toBe(first.cardDigest);
-    expect(first.cardDigest).toBe("46802ed304a9dfbeb2f6875ac5e611d7ddfce539b86014eeb1270591a0b59cce");
+    expect(first.cardDigest).toBe("389b92595568a3ed1604d897138fc480ca1dcab1392a23eb7366ca157b8bea08");
     const edits: ReadonlyArray<readonly [string, (card: Record<string, unknown>) => void]> = [
       ["sourcesAllowed", (c) => { (c.sources as Record<string, unknown>)["allowed"] = ["Frozen filing snapshot verified by sourceSha256"]; }],
       ["sourcesCitationRequirement", (c) => { (c.sources as Record<string, unknown>)["citationRequirement"] = "Every event carries a quote at valid offsets."; }],
