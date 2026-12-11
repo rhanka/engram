@@ -9,6 +9,10 @@ export interface ClassFieldEntry {
   readonly requiredWhenCited: boolean;
   readonly fieldEquivalence?: FieldEquivalence;
 }
+export interface BoundaryRuleRow {
+  readonly ruleId: string;
+  readonly ruleText: string;
+}
 export interface ClassEntry {
   readonly id: string;
   readonly definition: string;
@@ -18,6 +22,7 @@ export interface ClassEntry {
   readonly positiveExample: string;
   readonly negativeExample: string;
   readonly boundaryCases: readonly string[];
+  readonly boundaryRules: readonly BoundaryRuleRow[];
   readonly allowedValues: readonly string[];
   readonly absenceRule: string;
   readonly fields?: readonly ClassFieldEntry[];
@@ -48,4 +53,5 @@ export interface ObligationEnumerator {
 export interface ToleranceSeed {
   readonly whatMatters_MustReject: readonly string[];
   readonly tolerableFuzziness_MustAccept: readonly string[];
+  readonly boundaryRuleIds: readonly string[];
 }
