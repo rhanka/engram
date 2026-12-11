@@ -1,0 +1,91 @@
+// EM-J2b split (SPEC s5.1, s9.4): seat dispatch over the encapsulated execution port —
+// environment-only credentials, the one verdict-blind payload builder, cache-first primary
+// outcomes. Split from the engine by responsibility under the per-file ceiling ruling.
+import { directProviderCredentialEnv, isDirectLlmProvider } from "../llm-execution.js";
+import {
+  availabilityOf,
+  dispatchOfOutcome,
+  type Dispatch,
+  type ExecutionPort,
+  type JudgePromptPayload,
+  type JudgeRunUnit,
+  type SeatRequest,
+} from "./judge-run-closed.js";
+import type { JudgeIdentity, JudgeReasonCode, JudgeSeat, Sha256Hex } from "./judge-types.js";
+
+/** A provenance-verified cached verdict, adapted by the public entry from a custody entry. */
+export interface CacheVerdict {
+  readonly acceptable: boolean;
+  readonly reasonCode?: JudgeReasonCode;
+  readonly sourceManifestDigest: Sha256Hex;
+}
+export type CacheLookup = (judgeKey: Sha256Hex) => CacheVerdict | null;
+
+/** SPEC s9.4: credentials come only from the environment, at call time. */
+function credentialOf(seat: JudgeSeat): { readonly required: boolean; readonly value: string | null } {
+  if (!isDirectLlmProvider(seat.provider)) {
+    return { required: false, value: null };
+  }
+  const names = directProviderCredentialEnv(seat.provider);
+  const candidates = names.map((name) => process.env[name]?.trim() ?? "");
+  return { required: names.length > 0, value: candidates.find((candidate) => candidate.length > 0) ?? null };
+}
+
+/** One payload builder for all three seats: the third tie-break judge is verdict-blind by construction. */
+const payloadFor = (unit: JudgeRunUnit, judge: JudgeIdentity): JudgePromptPayload =>
+  Object.freeze({
+    judgeType: "J-CITE" as const,
+    judge,
+    value: unit.citation.value,
+    fieldPath: unit.citation.fieldPath,
+    quote: unit.citation.quote,
+    sourceSha256: unit.citation.sourceSha256,
+  });
+
+/** One pinned-seat dispatch: exact trio seat, credential-free probe, at most one call. */
+export function dispatchSeat(port: ExecutionPort, seat: JudgeSeat, unit: JudgeRunUnit): Dispatch {
+  const credential = credentialOf(seat);
+  const request: SeatRequest = { seat, payload: payloadFor(unit, seat.identity), credential: credential.value };
+  if (credential.required && credential.value === null) {
+    return { kind: "unavailable" };
+  }
+  if (availabilityOf(port.availability({ ...request, credential: null })) !== "available") {
+    return { kind: "unavailable" };
+  }
+  return dispatchOfOutcome(port.call(request));
+}
+
+export function verdictDispatch(verdict: CacheVerdict): Dispatch {
+  if (verdict.reasonCode === undefined) {
+    return { kind: "verdict", acceptable: verdict.acceptable };
+  }
+  return { kind: "verdict", acceptable: verdict.acceptable, reasonCode: verdict.reasonCode };
+}
+
+export const verdictOf = (dispatch: Dispatch): boolean | null => (dispatch.kind === "verdict" ? dispatch.acceptable : null);
+export const reasonCodeOf = (dispatch: Dispatch | null): JudgeReasonCode | undefined =>
+  dispatch?.kind === "verdict" ? dispatch.reasonCode : undefined;
+
+export interface PrimaryOutcome {
+  readonly dispatch: Dispatch;
+  readonly sourceManifestDigest: Sha256Hex | null;
+}
+
+/** Cache-first primary resolution: a verified hit never reaches the port. */
+export function primaryOutcomeOf(
+  lookup: CacheLookup | null,
+  judgeKey: Sha256Hex,
+  live: boolean,
+  port: ExecutionPort,
+  seat: JudgeSeat,
+  unit: JudgeRunUnit,
+): PrimaryOutcome {
+  const cached = lookup === null ? null : lookup(judgeKey);
+  if (cached !== null) {
+    return { dispatch: verdictDispatch(cached), sourceManifestDigest: cached.sourceManifestDigest };
+  }
+  if (!live) {
+    return { dispatch: { kind: "missing" }, sourceManifestDigest: null };
+  }
+  return { dispatch: dispatchSeat(port, seat, unit), sourceManifestDigest: null };
+}
