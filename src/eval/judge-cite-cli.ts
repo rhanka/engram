@@ -4,14 +4,21 @@
 // requires EM-J3c), eval-open refuses until EM-M1c2. The claim level is
 // stamped from the partition (config split), the capability is minted from
 // the config digests, the open cache store from the config entries, and the
-// port comes from deps or the env-credential port. A non-discovery
+// port comes from deps.port, else deps.meshClient, else the production
+// llm-mesh bridge port (judge-cite-cli-mesh-port.ts). A non-discovery
 // tie-break cap-stop flips only the exit code: the immutable evidence files
 // (manifest carrying tieBreakCapStopped) are already written by then.
 import { readFileSync } from "node:fs";
 import type { CiteBundleInput } from "./judge-bundle.js";
 import { runJudgeCite, type JudgeCiteInput, type JudgeCiteResult } from "./judge-cite.js";
 import { assertBindingForm, claimLevelOf, loadJudgeCiteCliConfig } from "./judge-cite-cli-config.js";
-import { createEnvCredentialPort, failCli } from "./judge-cite-cli-port.js";
+import {
+  createMeshJudgePort,
+  createProductionJudgePort,
+  type JudgeBridgeTextTransport,
+  type JudgeMeshClient,
+} from "./judge-cite-cli-mesh-port.js";
+import { failCli } from "./judge-cite-cli-port.js";
 import { createOpenCacheStore, issueBudgetCustodyCapability, type OpenCacheStore } from "./judge-custody.js";
 import type { JudgeClaimLevel, JudgePartition } from "./judge-manifest.js";
 import type { ExecutionPort } from "./judge-run-closed.js";
@@ -28,6 +35,9 @@ export interface JudgeCiteCliOptions {
 export interface JudgeCiteCliDeps {
   readonly port?: ExecutionPort;
   readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly meshClient?: JudgeMeshClient;
+  readonly loadBridgeText?: JudgeBridgeTextTransport;
+  readonly resolveBridgeUrl?: () => string | null;
 }
 export interface JudgeCiteCliOutcome {
   readonly exitCode: 0 | 1;
@@ -95,7 +105,13 @@ export function runJudgeCiteCli(options: JudgeCiteCliOptions, deps?: JudgeCiteCl
     custodyDigest: config.custodyDigest as Sha256Hex,
   });
   const cacheStore: OpenCacheStore = createOpenCacheStore(config.cacheEntries ?? []);
-  const port = deps?.port ?? createEnvCredentialPort(deps?.env);
+  const port = deps?.port ?? (deps?.meshClient === undefined
+    ? createProductionJudgePort({
+      env: deps?.env,
+      loadBridgeText: deps?.loadBridgeText,
+      resolveBridgeUrl: deps?.resolveBridgeUrl,
+    })
+    : createMeshJudgePort(deps.meshClient));
   const input: JudgeCiteInput = {
     bundle,
     capability,

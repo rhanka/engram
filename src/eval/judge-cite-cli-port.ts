@@ -1,10 +1,10 @@
-// EM-J3b (SPEC s10): the production execution port wired by `engram judge
-// run`. Credentials are env-only: availability for a direct provider seat
+// EM-J3b (SPEC s10): the env-credential probe port retained from the first
+// slice. Credentials are env-only: availability for a direct provider seat
 // reads that provider's credential env names at probe time and never logs a
-// value. No synchronous provider transport exists in this repo yet
-// (source-gap), so `call` fails closed with JUDGE_PORT_UNCONFIGURED instead
-// of fabricating a verdict; hosts inject a real ExecutionPort through
-// JudgeCiteCliDeps (the fake provider seam the s11 first slice uses in CI).
+// value. `call` fails closed with JUDGE_PORT_UNCONFIGURED instead of
+// fabricating a verdict. The production default of `engram judge run` is
+// the llm-mesh bridge port in judge-cite-cli-mesh-port.ts (fixr1 B1); this
+// probe stays for direct-seat availability checks and host injection.
 import { directProviderCredentialEnv, isDirectLlmProvider } from "../llm-execution.js";
 import type { ExecutionPort } from "./judge-run-closed.js";
 

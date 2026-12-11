@@ -3,17 +3,37 @@
 // (test requires EM-T2), eval-sealed refused (sealed requires EM-J3c);
 // non-discovery cap-stop exits non-zero; offline commands stay egress-free.
 import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import https from "node:https";
+import net from "node:net";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { Command } from "commander";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PROFILE_PIN, TEMPLATE_REF, UNVERIFIED_RULE_SHEET_PIN } from "../src/annotation-trust/profile.js";
 import { bundleDigestOf } from "../src/citation-validator/schemas.js";
 import type {
   AnnotationOntologyContext, CitationValidatorBundleManifest, EntityFieldSlot, ValidationEntityItem,
 } from "../src/citation-validator/types.js";
 import { main } from "../src/cli.js";
+import { parseEntry } from "../src/annotation-trust/parse.js";
+import type { Entry } from "../src/annotation-trust/types.js";
+import { exportLedger } from "../src/citation-validator/export.js";
+import { computeSlotVerdictState } from "../src/citation-validator/iterator.js";
+import { resumeBundle } from "../src/citation-validator/resume.js";
+import { parseBundleManifest, parseJudgeVerdicts, parseVerdictLedger } from "../src/citation-validator/schemas.js";
 import { parseJudgeRunManifest } from "../src/eval/judge-manifest.js";
-import { runJudgeCiteCli, type JudgeCiteCliOptions } from "../src/eval/judge-cite-cli.js";
+import {
+  JUDGE_MESH_OWNER_SCOPE_ENV,
+  createMeshJudgePort,
+  createProductionJudgePort,
+  verdictOutcomeOfText,
+  type JudgeMeshClient,
+  type JudgeMeshRequest,
+} from "../src/eval/judge-cite-cli-mesh-port.js";
+import { registerJudgeCommands } from "../src/eval/judge-cite-cli-register.js";
+import { runJudgeCiteCli, type JudgeCiteCliDeps, type JudgeCiteCliOptions } from "../src/eval/judge-cite-cli.js";
 import { createEnvCredentialPort } from "../src/eval/judge-cite-cli-port.js";
+import { digestOfPreimage } from "../src/ontology-guardian/canonical.js";
 import { judgeKeyOf } from "../src/eval/judge-key.js";
 import { parseJudgeTieBreak } from "../src/eval/judge-tiebreak.js";
 import type { ExecutionPort, SeatCallOutcome, SeatRequest } from "../src/eval/judge-run.js";
@@ -628,5 +648,559 @@ describe("eval judge CLI registration (EM-J3b)", () => {
     expect(exitCode).not.toBe(0);
     expect(errors.join("\n")).toContain("test requires EM-T2");
   });
+});
+
+// fixr1 (B1): the production mesh port over the llm-mesh bridge seam. Tests
+// inject a fake mesh client only; no network is reachable from this file.
+interface FakeMeshClient extends JudgeMeshClient {
+  readonly judgeRequests: JudgeMeshRequest[];
+  readonly probedSeats: JudgeSeat[];
+}
+function makeMeshClient(script: Readonly<Record<string, ScriptEntry>> = {}): FakeMeshClient {
+  const judgeRequests: JudgeMeshRequest[] = [];
+  const probedSeats: JudgeSeat[] = [];
+  const keyOf = (request: JudgeMeshRequest): string => `${request.seat.identity.model}|${request.payload.quote}`;
+  return {
+    judgeRequests,
+    probedSeats,
+    availability: (seat) => {
+      probedSeats.push(seat);
+      return "available";
+    },
+    judge: (request) => {
+      judgeRequests.push(request);
+      const entry = script[keyOf(request)];
+      if (entry === "abstained") {
+        return { kind: "abstained" };
+      }
+      if (entry === "failed") {
+        return { kind: "failed", subCause: "timeout" };
+      }
+      if (entry !== undefined && entry !== "unavailable") {
+        return entry.reasonCode === undefined
+          ? { kind: "verdict", acceptable: entry.acceptable }
+          : { kind: "verdict", acceptable: entry.acceptable, reasonCode: entry.reasonCode };
+      }
+      return { kind: "verdict", acceptable: true, reasonCode: "paraphrase-support" };
+    },
+  };
+}
+const seatRequestOf = (seat: JudgeSeat): SeatRequest => ({
+  seat,
+  payload: {
+    judgeType: "J-CITE",
+    judge: seat.identity,
+    value: "100 Rue B",
+    fieldPath: "office.street",
+    quote: "100 Rue B",
+    sourceSha256: SRC1,
+  },
+  credential: null,
+});
+
+describe("eval judge CLI mesh port (EM-J3b fixr1 B1)", () => {
+  it("mesh_client_runs_the_handler_without_a_port_and_stays_credential_free", () => {
+    const client = makeMeshClient(rejectB("100 Rue B"));
+    const setup = cliSetup({ payloadFormUsed: true });
+    const outcome = runJudgeCiteCli(setup.options, { meshClient: client });
+    expect(outcome.exitCode).toBe(0);
+    expect(outcome.attemptedLiveTieBreakCalls).toBe(1);
+    expect(client.judgeRequests.length).toBeGreaterThan(0);
+    expect(client.probedSeats.map((seat) => seat.seatId)).toContain("atlas-seat-1");
+    for (const request of client.judgeRequests) {
+      expect(Object.keys(request.payload).sort()).toEqual(
+        ["fieldPath", "judge", "judgeType", "quote", "sourceSha256", "value"],
+      );
+      expect(Object.keys(request).sort()).toEqual(["payload", "seat"]);
+    }
+    expect(JSON.stringify(client.judgeRequests)).not.toContain("credential");
+    const verified = verifyJudgeRunEvidence({
+      primaryFile: readJson(outcome.primaryFilePath),
+      tieBreakFile: readJson(outcome.tieBreakFilePath),
+      manifest: readJson(outcome.manifestFilePath),
+    }, outcome.citeResult.registered);
+    expect(verified.claimLevel).toBe("selection");
+  }, 120_000);
+
+  it("mesh_port_adapter_validates_client_outcomes_closed", () => {
+    const badClient: JudgeMeshClient = {
+      availability: () => "available",
+      judge: () => ({ kind: "verdict", acceptable: "yes" }) as unknown as SeatCallOutcome,
+    };
+    const port = createMeshJudgePort(badClient);
+    const seat: JudgeSeat = { provider: "mesh", seatId: "atlas-seat-1", identity: IA };
+    expect(port.availability(seatRequestOf(seat))).toBe("available");
+    expect(() => port.call(seatRequestOf(seat))).toThrow(/verdict acceptable must be boolean/);
+    const setup = cliSetup({});
+    const seen = cliCodeOf(() => runJudgeCiteCli(setup.options, { meshClient: badClient }));
+    expect(seen).toContain("verdict acceptable must be boolean");
+    expect(existsSync(setup.options.outDir)).toBe(false);
+  }, 120_000);
+
+  it("verdict_text_parsing_is_closed", () => {
+    expect(verdictOutcomeOfText('{"acceptable":true,"reasonCode":"verbatim-support"}')).toEqual(
+      { kind: "verdict", acceptable: true, reasonCode: "verbatim-support" },
+    );
+    expect(verdictOutcomeOfText('```json\n{"acceptable":false,"reasonCode":"no-support"}\n```')).toEqual(
+      { kind: "verdict", acceptable: false, reasonCode: "no-support" },
+    );
+    expect(verdictOutcomeOfText('{"acceptable":false}')).toEqual({ kind: "verdict", acceptable: false });
+    expect(verdictOutcomeOfText('{"abstained":true}')).toEqual({ kind: "abstained" });
+    const malformed = { kind: "failed", subCause: "malformed_output" };
+    expect(verdictOutcomeOfText("not json")).toEqual(malformed);
+    expect(verdictOutcomeOfText("")).toEqual(malformed);
+    expect(verdictOutcomeOfText('{"acceptable":"yes"}')).toEqual(malformed);
+    expect(verdictOutcomeOfText('{"acceptable":true,"reasonCode":"contradicted"}')).toEqual(malformed);
+    expect(verdictOutcomeOfText('{"acceptable":true,"extra":1}')).toEqual(malformed);
+    expect(verdictOutcomeOfText('{"abstained":true,"acceptable":true}')).toEqual(malformed);
+    expect(verdictOutcomeOfText('["acceptable"]')).toEqual(malformed);
+  });
+
+  it("production_port_fails_closed_only_when_the_mesh_is_not_configured", () => {
+    const meshSeat: JudgeSeat = { provider: "mesh", seatId: "atlas-seat-1", identity: IA };
+    const directSeat: JudgeSeat = { provider: "anthropic", seatId: "seat-x", identity: IA };
+    const unconfigured = createProductionJudgePort({ env: {} });
+    expect(() => unconfigured.availability(seatRequestOf(meshSeat))).toThrow(/JUDGE_PORT_UNCONFIGURED/);
+    expect(() => unconfigured.call(seatRequestOf(meshSeat))).toThrow(/JUDGE_PORT_UNCONFIGURED/);
+    expect(unconfigured.availability(seatRequestOf(directSeat))).toBe("unavailable");
+    const withCredential = createProductionJudgePort({ env: { ANTHROPIC_API_KEY: "fake-test-credential" } });
+    expect(withCredential.availability(seatRequestOf(directSeat))).toBe("available");
+    const noBridge = createProductionJudgePort({
+      env: { [JUDGE_MESH_OWNER_SCOPE_ENV]: "scope-fake" },
+      resolveBridgeUrl: () => null,
+    });
+    expect(() => noBridge.availability(seatRequestOf(meshSeat))).toThrow(/JUDGE_PORT_UNCONFIGURED/);
+    const noScope = createProductionJudgePort({
+      env: {},
+      resolveBridgeUrl: () => "file:///bridge-fixture.js",
+    });
+    expect(() => noScope.availability(seatRequestOf(meshSeat))).toThrow(/JUDGE_PORT_UNCONFIGURED/);
+    expect(() => noScope.call(seatRequestOf(meshSeat))).toThrow(/JUDGE_PORT_UNCONFIGURED/);
+    const seen: { seatId: string; model: string; ownerScopeRef: string; principalRef: string; prompt: string }[] = [];
+    const configured = createProductionJudgePort({
+      env: { [JUDGE_MESH_OWNER_SCOPE_ENV]: "scope-fake" },
+      resolveBridgeUrl: () => "file:///bridge-fixture.js",
+      loadBridgeText: (request) => {
+        seen.push({
+          seatId: request.seat.seatId,
+          model: request.seat.identity.model,
+          ownerScopeRef: request.ownerScopeRef,
+          principalRef: request.principalRef,
+          prompt: request.prompt,
+        });
+        return '{"acceptable":true,"reasonCode":"paraphrase-support"}';
+      },
+    });
+    expect(configured.availability(seatRequestOf(meshSeat))).toBe("available");
+    expect(configured.call(seatRequestOf(meshSeat))).toEqual(
+      { kind: "verdict", acceptable: true, reasonCode: "paraphrase-support" },
+    );
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.seatId).toBe("atlas-seat-1");
+    expect(seen[0]?.model).toBe("model-a");
+    expect(seen[0]?.ownerScopeRef).toBe("scope-fake");
+    expect(seen[0]?.principalRef).toBe("engram-judge-cli");
+    expect(seen[0]?.prompt).toContain("100 Rue B");
+    expect(seen[0]?.prompt).toContain("office.street");
+    const failing = createProductionJudgePort({
+      env: { [JUDGE_MESH_OWNER_SCOPE_ENV]: "scope-fake" },
+      resolveBridgeUrl: () => "file:///bridge-fixture.js",
+      loadBridgeText: () => {
+        throw new Error("child bridge exploded");
+      },
+    });
+    expect(failing.call(seatRequestOf(meshSeat))).toEqual({ kind: "failed", subCause: "transport_error" });
+    const timingOut = createProductionJudgePort({
+      env: { [JUDGE_MESH_OWNER_SCOPE_ENV]: "scope-fake" },
+      resolveBridgeUrl: () => "file:///bridge-fixture.js",
+      loadBridgeText: () => {
+        throw Object.assign(new Error("child bridge timed out"), { judgeSubCause: "timeout" });
+      },
+    });
+    expect(timingOut.call(seatRequestOf(meshSeat))).toEqual({ kind: "failed", subCause: "timeout" });
+  });
+
+  it("handler_default_port_is_the_production_mesh_port", () => {
+    const setup = cliSetup({});
+    const seen = cliCodeOf(() => runJudgeCiteCli(setup.options, { env: {} }));
+    expect(seen.startsWith("JUDGE_PORT_UNCONFIGURED|")).toBe(true);
+    expect(existsSync(setup.options.outDir)).toBe(false);
+  }, 120_000);
+});
+
+// fixr1 (M1): the REGISTERED commander command with an injected port.
+interface RegisteredExit {
+  readonly code: number;
+  readonly evidencePresent: boolean | null;
+}
+interface RegisteredRun {
+  readonly exitCode: number;
+  readonly exits: readonly RegisteredExit[];
+  readonly errors: readonly string[];
+  readonly logs: readonly string[];
+}
+async function runRegistered(
+  deps: JudgeCiteCliDeps,
+  args: readonly string[],
+  evidencePath: string | null,
+): Promise<RegisteredRun> {
+  const program = new Command();
+  program.exitOverride();
+  registerJudgeCommands(program, deps);
+  const previousExit = process.exit;
+  const originalLog = console.log;
+  const originalError = console.error;
+  const exits: RegisteredExit[] = [];
+  const errors: string[] = [];
+  const logs: string[] = [];
+  console.log = (...items: unknown[]) => {
+    logs.push(items.join(" "));
+  };
+  console.error = (...items: unknown[]) => {
+    errors.push(items.join(" "));
+  };
+  process.exit = ((code?: string | number | null) => {
+    exits.push({ code: Number(code ?? 0), evidencePresent: evidencePath === null ? null : existsSync(evidencePath) });
+    throw new Error(`process.exit ${code ?? 0}`);
+  }) as typeof process.exit;
+  try {
+    await program.parseAsync([...args], { from: "user" });
+    return { exitCode: exits[0]?.code ?? 0, exits, errors, logs };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const match = message.match(/^process\.exit (\d+)/);
+    if (match) {
+      return { exitCode: Number(match[1]), exits, errors, logs };
+    }
+    return { exitCode: 1, exits, errors: [...errors, message], logs };
+  } finally {
+    process.exit = previousExit;
+    console.log = originalLog;
+    console.error = originalError;
+  }
+}
+const registeredArgs = (setup: CliRunSetup, partition: string, withPayload: boolean): string[] => [
+  "judge", "run",
+  "--partition", partition,
+  "--bundle", setup.options.bundlePath,
+  ...(withPayload && setup.options.payloadPath !== undefined ? ["--payload", setup.options.payloadPath] : []),
+  "--config", setup.options.configPath,
+  "--out", setup.options.outDir,
+  "--run-ref", setup.options.runRef,
+];
+
+describe("eval judge registered command (EM-J3b fixr1 M1)", () => {
+  it("registered_dev_cap_stop_exits_1_after_evidence_exists", async () => {
+    const setup = cliSetup({ config: cliConfig({ tieBreakBudget: { maxTieBreakRate: 0 }, binding: devBinding() }) });
+    const manifestPath = join(setup.options.outDir, "judge-run-manifest.json");
+    const port = makePort(rejectB("100 Rue B"));
+    const run = await runRegistered({ port }, registeredArgs(setup, "dev", false), manifestPath);
+    expect(run.exits).toEqual([{ code: 1, evidencePresent: true }]);
+    expect(run.exitCode).toBe(1);
+    const manifest = parseJudgeRunManifest(readJson(manifestPath));
+    expect(manifest.tieBreakCapStopped).toBe(true);
+    expect(manifest.claimLevel).toBe("selection");
+    expect(port.calls.length).toBeGreaterThan(0);
+  }, 120_000);
+
+  it("registered_discovery_cap_stop_exits_0", async () => {
+    const setup = cliSetup({
+      config: cliConfig({ tieBreakBudget: { maxTieBreakRate: 0 }, binding: discoveryBinding() }),
+    });
+    const manifestPath = join(setup.options.outDir, "judge-run-manifest.json");
+    const port = makePort(rejectB("100 Rue B"));
+    const run = await runRegistered({ port }, registeredArgs(setup, "discovery", false), manifestPath);
+    expect(run.exits).toEqual([]);
+    expect(run.exitCode).toBe(0);
+    const manifest = parseJudgeRunManifest(readJson(manifestPath));
+    expect(manifest.tieBreakCapStopped).toBe(true);
+    expect(manifest.claimLevel).toBe("discovery");
+  }, 120_000);
+
+  it("registered_command_forwards_bundle_payload_config_out_and_run_ref", async () => {
+    const setup = cliSetup({ payloadFormUsed: true, runRef: "run-registered-1" });
+    const client = makeMeshClient(rejectB("100 Rue B"));
+    const run = await runRegistered({ meshClient: client }, registeredArgs(setup, "dev", true), null);
+    expect(run.exitCode).toBe(0);
+    expect(run.exits).toEqual([]);
+    const primary = readJson(join(setup.options.outDir, "judge-verdicts.json"));
+    const records = primary.records as { runRef: string }[];
+    expect(records.length).toBeGreaterThan(0);
+    expect(new Set(records.map((record) => record.runRef))).toEqual(new Set(["run-registered-1"]));
+    expect(client.judgeRequests.some((request) => request.payload.quote === "100 Rue B")).toBe(true);
+    const deniedSetup = cliSetup({ payloadFormUsed: true, runRef: "run-registered-2" });
+    const deniedPort = makePort();
+    const denied = await runRegistered({ port: deniedPort }, registeredArgs(deniedSetup, "dev", false), null);
+    expect(denied.exitCode).not.toBe(0);
+    expect(deniedPort.calls).toEqual([]);
+    expect(existsSync(join(deniedSetup.options.outDir, "judge-run-manifest.json"))).toBe(false);
+  }, 120_000);
+});
+
+// fixr1 (M2): every refusal leaves an isolated output path untouched.
+describe("eval judge refusal zero-write invariant (EM-J3b fixr1 M2)", () => {
+  const isolatedOut = (): { dir: string; outDir: string } => {
+    const dir = scratchDir();
+    writeFileSync(join(dir, "keep.txt"), "keep\n", "utf8");
+    return { dir, outDir: join(dir, "out") };
+  };
+  const expectUntouched = (dir: string, outDir: string): void => {
+    expect(existsSync(outDir)).toBe(false);
+    expect(readdirSync(dir)).toEqual(["keep.txt"]);
+    expect(readFileSync(join(dir, "keep.txt"), "utf8")).toBe("keep\n");
+  };
+
+  it("partition_refusals_create_no_output_directory", () => {
+    const port = makePort();
+    const cases: readonly { partition: string; code: string }[] = [
+      { partition: "test", code: "TEST_REQUIRES_EM_T2|" },
+      { partition: "eval-sealed", code: "EVAL_SEALED_REFUSED|" },
+      { partition: "eval-open", code: "EVAL_OPEN_REFUSED|" },
+      { partition: "production", code: "JUDGE_PARTITION_REFUSED|" },
+    ];
+    for (const entry of cases) {
+      const { dir, outDir } = isolatedOut();
+      const seen = cliCodeOf(() => runJudgeCiteCli({
+        partition: entry.partition,
+        bundlePath: "absent-bundle.json",
+        configPath: "absent-config.json",
+        outDir,
+        runRef: "run-zero-write",
+      }, { port }));
+      expect(seen.startsWith(entry.code)).toBe(true);
+      expectUntouched(dir, outDir);
+    }
+    expect(port.calls).toEqual([]);
+    expect(port.probes).toEqual([]);
+  });
+
+  it("binding_and_config_and_port_refusals_create_no_output_directory", () => {
+    const bindingSetup = cliSetup({ config: cliConfig({ binding: devBinding() }) });
+    const bindingParent = isolatedOut();
+    const bindingPort = makePort();
+    const bindingSeen = cliCodeOf(() => runJudgeCiteCli({
+      ...bindingSetup.options,
+      partition: "discovery",
+      outDir: bindingParent.outDir,
+    }, { port: bindingPort }));
+    expect(bindingSeen.startsWith("JUDGE_BINDING_CLAIM_MISMATCH|")).toBe(true);
+    expectUntouched(bindingParent.dir, bindingParent.outDir);
+    expect(bindingPort.calls).toEqual([]);
+    const configSetup = cliSetup({});
+    const configParent = isolatedOut();
+    writeFileSync(configSetup.options.configPath, '{"surprise":true}\n', "utf8");
+    const configPort = makePort();
+    const configSeen = cliCodeOf(() => runJudgeCiteCli({
+      ...configSetup.options,
+      outDir: configParent.outDir,
+    }, { port: configPort }));
+    expect(configSeen).toContain("judge-cite cli config");
+    expectUntouched(configParent.dir, configParent.outDir);
+    expect(configPort.calls).toEqual([]);
+    const portSetup = cliSetup({});
+    const portParent = isolatedOut();
+    const portSeen = cliCodeOf(() => runJudgeCiteCli({
+      ...portSetup.options,
+      outDir: portParent.outDir,
+    }, { env: {} }));
+    expect(portSeen.startsWith("JUDGE_PORT_UNCONFIGURED|")).toBe(true);
+    expectUntouched(portParent.dir, portParent.outDir);
+  }, 120_000);
+});
+
+// fixr1 (M4): closed configuration refused before dispatch or writes.
+describe("eval judge CLI closed configuration (EM-J3b fixr1 M4)", () => {
+  const expectConfigRefusal = (config: CliConfigShape, messagePart: string): void => {
+    const setup = cliSetup({ config });
+    const port = makePort();
+    const seen = cliCodeOf(() => runJudgeCiteCli(setup.options, { port }));
+    expect(seen).toContain(messagePart);
+    expect(port.calls).toEqual([]);
+    expect(port.probes).toEqual([]);
+    expect(existsSync(setup.options.outDir)).toBe(false);
+  };
+
+  it("unknown_config_key_refused_before_dispatch_or_writes", () => {
+    const config = { ...cliConfig(), surprise: true } as CliConfigShape;
+    expectConfigRefusal(config, "judge-cite cli config must be closed");
+  }, 120_000);
+
+  it("missing_required_config_key_refused_before_dispatch_or_writes", () => {
+    const config = { ...cliConfig() } as Record<string, unknown>;
+    delete config.trio;
+    expectConfigRefusal(config as unknown as CliConfigShape, "judge-cite cli config is missing required key trio");
+  }, 120_000);
+
+  it("malformed_config_shapes_refused_before_dispatch_or_writes", () => {
+    for (const body of ["[1,2]\n", '"text"\n', "null\n"]) {
+      const setup = cliSetup({});
+      writeFileSync(setup.options.configPath, body, "utf8");
+      const port = makePort();
+      const seen = cliCodeOf(() => runJudgeCiteCli(setup.options, { port }));
+      expect(seen).toContain("judge-cite cli config must be an object");
+      expect(port.calls).toEqual([]);
+      expect(port.probes).toEqual([]);
+      expect(existsSync(setup.options.outDir)).toBe(false);
+    }
+    expectConfigRefusal(cliConfig({ budgetDigest: "not-a-digest" }), "issuance digests must be 64-hex");
+    expectConfigRefusal(cliConfig({ trio: { primaryA: TRIO.primaryA } }), "trio is missing required key");
+  }, 120_000);
+});
+
+// fixr1 (M3): the offline validate/export/verify/--resume library paths run
+// to completion while every transport boundary is trapped to fail on use.
+interface EgressTraps {
+  readonly attempts: readonly string[];
+  readonly restore: () => void;
+}
+function installEgressTraps(): EgressTraps {
+  const attempts: string[] = [];
+  const trap = (name: string) => (): never => {
+    attempts.push(name);
+    throw new Error(`egress trap: ${name}`);
+  };
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((() => {
+    attempts.push("fetch");
+    throw new Error("egress trap: fetch");
+  }) as typeof fetch);
+  const patched: { target: Record<string, unknown>; key: string; original: unknown }[] = [];
+  const patch = (target: object, key: string, name: string): void => {
+    const record = target as Record<string, unknown>;
+    patched.push({ target: record, key, original: record[key] });
+    record[key] = trap(name);
+  };
+  patch(http, "request", "http.request");
+  patch(http, "get", "http.get");
+  patch(https, "request", "https.request");
+  patch(https, "get", "https.get");
+  patch(net, "connect", "net.connect");
+  patch(net, "createConnection", "net.createConnection");
+  return {
+    attempts,
+    restore: () => {
+      fetchSpy.mockRestore();
+      for (const entry of [...patched].reverse()) {
+        entry.target[entry.key] = entry.original;
+      }
+    },
+  };
+}
+
+describe("eval judge offline zero-egress execution (EM-J3b fixr1 M3)", () => {
+  it("offline_validate_export_verify_resume_make_zero_egress_attempts", () => {
+    const setup = cliSetup({ payloadFormUsed: true });
+    const port = makePort(rejectB("100 Rue B"));
+    const outcome = runJudgeCiteCli(setup.options, { port });
+    const primaryFile = readJson(outcome.primaryFilePath);
+    const streamRef = { scopeRef: ONT.scopeRef, subjectRef: fx.entityId as string, slot: "office[0].street" };
+    const aiRest = {
+      ...fx.aiRest,
+      stream: streamRef,
+      template: ONT.templateRef,
+      profile: ONT.profilePin,
+      pinsDigest: digestOfPreimage({
+        template: ONT.templateRef,
+        profile: ONT.profilePin,
+        ruleSheet: ONT.ruleSheetPin,
+        fieldSchema: ONT.fieldSchemaPin,
+      }),
+      resultDigest: CDIG,
+      revision: 1,
+      expectedRevision: 0,
+      replacesHuman: null,
+      commandDigest: CDIG,
+      authorityReceiptRef: `local-ai:${CDIG}`,
+      subjectVersion: SV,
+      actor: { ...fx.aiRest.actor, promptDigest: CDIG },
+      action: { kind: "assert", value: { kind: "field", schema: ONT.fieldSchemaPin, field: "office.street", value: "100 Rue B" } },
+    };
+    const aiEntry: Entry = parseEntry({ ...aiRest, contentDigest: digestOfPreimage(aiRest) }, { live: false });
+    const slot: EntityFieldSlot = {
+      slotKey: "office[0].street",
+      groupKey: "office[0]",
+      groupRole: "member",
+      fieldName: "office",
+      subFieldName: "street",
+      fieldPath: "office.street",
+      label: "office[0].street",
+      citations: [],
+      proposed: {
+        aiRevision: 1,
+        valueRef: { revision: 1, contentDigest: aiEntry.contentDigest },
+        value: "100 Rue B",
+        ambiguous: false,
+      },
+      currentState: computeSlotVerdictState([aiEntry], { fieldPath: "office.street" }, {
+        stream: streamRef,
+        subjectVersion: SV,
+        fieldSchema: ONT.fieldSchemaPin,
+        mode: "review-proposed",
+      }),
+    };
+    const core = {
+      ...fx.bundleBase,
+      mode: "review-proposed" as const,
+      partitionScope: "eval",
+      ontology: ONT,
+      entities: [{
+        entityId: fx.entityId as string,
+        displayLabel: "Item 001",
+        partition: "eval",
+        subjectVersion: SV,
+        sources: [],
+        slots: [slot],
+      }],
+      streams: [{
+        stream: streamRef,
+        subjectVersion: SV,
+        partition: "eval",
+        entries: [aiEntry] as unknown as Record<string, unknown>[],
+      }],
+    };
+    const bundle = { ...core, bundleDigest: bundleDigestOf(core) };
+    const streams = core.streams as Record<string, unknown>[];
+    const ledger = {
+      schema: "engram.citation-validator.verdicts/v1",
+      bundleDigest: bundle.bundleDigest,
+      authorRef: "reviewer:synth",
+      partitionScope: "eval",
+      profile: { id: bundle.profile.id, version: bundle.profile.version },
+      ontology: {
+        profileId: ONT.profileId,
+        profileVersion: ONT.profileVersion,
+        templateDigestSha256: ONT.templateRef.templateDigestSha256,
+      },
+      streams,
+      verdictsDigest: digestOfPreimage(streams),
+    };
+    const halfOpts = { half: "eval" as const, halfMap: { [fx.entityId as string]: "eval" } };
+    const traps = installEgressTraps();
+    try {
+      const validated = parseBundleManifest(bundle);
+      expect(validated.bundleDigest).toBe(bundle.bundleDigest);
+      const judgeFile = parseJudgeVerdicts(primaryFile);
+      expect(judgeFile.records.length).toBeGreaterThan(0);
+      const exported = exportLedger(bundle, ledger, "verdicts", { ...halfOpts, judgeVerdicts: primaryFile });
+      const data = exported.data as Record<string, unknown>;
+      expect(Array.isArray(data.effective)).toBe(true);
+      expect(typeof data.judgeEvidenceDigest).toBe("string");
+      expect(String(data.judgeEvidenceDigest)).toMatch(/^[0-9a-f]{64}$/);
+      const parsed = parseVerdictLedger(data);
+      expect(parsed.effective).toEqual([]);
+      const verified = verifyJudgeRunEvidence({
+        primaryFile,
+        tieBreakFile: readJson(outcome.tieBreakFilePath),
+        manifest: readJson(outcome.manifestFilePath),
+      }, outcome.citeResult.registered);
+      expect(verified.claimLevel).toBe("selection");
+      const resumed = resumeBundle(bundle, data, { ...halfOpts, judgeVerdicts: primaryFile });
+      expect(typeof resumed.bundle.bundleDigest).toBe("string");
+      expect(resumed.bundle.bundleDigest).toHaveLength(64);
+    } finally {
+      traps.restore();
+    }
+    expect(traps.attempts).toEqual([]);
+    expect(port.calls.length).toBeGreaterThan(0);
+  }, 120_000);
 });
 
