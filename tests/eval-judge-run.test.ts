@@ -1,0 +1,513 @@
+// EM-J2a RED->GREEN: S3 judge-run core over an encapsulated execution port (SPEC §5.1, §5.4, §9.4, §10).
+// The core is non-production-callable (review A-M11): the sole construction path takes a budget/custody
+// capability issued by this module and refused at runtime unless it is an issued, frozen capability.
+// No `src/` module imports the core or its ledger module, so the incomplete runner has no production entry.
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as judgeRun from "../src/eval/judge-run.js";
+import * as judgeCustody from "../src/eval/judge-custody.js";
+import { issueBudgetCustodyCapability, type BudgetCustodyCapability } from "../src/eval/judge-custody.js";
+import {
+  createJudgeRunCore,
+  type ExecutionPort,
+  type JudgeRunCoreInput,
+  type JudgeRunCoreResult,
+  type JudgeRunUnit,
+  type SeatCallOutcome,
+  type SeatRequest,
+} from "../src/eval/judge-run.js";
+import { judgeKeyOf } from "../src/eval/judge-key.js";
+import type { JudgeTrio } from "../src/eval/judge-trio.js";
+import type { JudgeCiteUnit, JudgeIdentity, JudgeSeat } from "../src/eval/judge-types.js";
+
+const ambientKey = process.env.OPENAI_API_KEY;
+const D1 = "a".repeat(64);
+const D2 = "b".repeat(64);
+const capability = (): BudgetCustodyCapability => issueBudgetCustodyCapability({
+  issuer: "engram.eval.budget-custody-issuer/v1",
+  budgetDigest: D1,
+  custodyDigest: D2,
+});
+const core = createJudgeRunCore(capability());
+const id = (model: string, modelVersion: string | null): JudgeIdentity => ({ model, modelVersion, promptDigest: D1, promptId: "rubric-1" });
+const A = id("model-a", "va");
+const B = id("model-b", "vb");
+const T = id("model-c", "vc");
+const seat = (provider: string, seatId: string, identity: JudgeIdentity): JudgeSeat => ({ provider, seatId, identity });
+const TRIO: JudgeTrio = { primaryA: seat("mesh", "seat-a", A), primaryB: seat("mesh", "seat-b", B), tieBreaker: seat("mesh", "seat-t", T) };
+const unit = (n: number, isAudit = false): JudgeRunUnit => ({
+  unitId: `u-${n}`,
+  isAudit,
+  citation: { citationId: `cit-${n}`, quote: `${n} rue Exemple`, sourceSha256: D2, value: `${n} rue Exemple`, fieldPath: "office.street" },
+});
+const at = (seatId: string, n: number): string => `${seatId}|${n} rue Exemple`;
+const citationOf = (value: string): JudgeCiteUnit => unit(Number(value.split(" ")[0])).citation;
+
+type Behaviour = SeatCallOutcome | "unavailable";
+type Script = Readonly<Record<string, Behaviour | Behaviour[]>>;
+interface FixturePort extends ExecutionPort {
+  readonly calls: SeatRequest[];
+  readonly probes: SeatRequest[];
+}
+function makePort(script: Script = {}, fallback: SeatCallOutcome = { kind: "verdict", acceptable: true }): FixturePort {
+  const calls: SeatRequest[] = [];
+  const probes: SeatRequest[] = [];
+  const planned = (request: SeatRequest): Behaviour | Behaviour[] | undefined => script[`${request.seat.seatId}|${request.payload.value}`];
+  const first = (request: SeatRequest): Behaviour | undefined => {
+    const behaviour = planned(request);
+    return Array.isArray(behaviour) ? behaviour[0] : behaviour;
+  };
+  return {
+    calls,
+    probes,
+    availability: (request) => {
+      probes.push(request);
+      return first(request) === "unavailable" ? "unavailable" : "available";
+    },
+    call: (request) => {
+      calls.push(request);
+      const behaviour = planned(request);
+      const next = Array.isArray(behaviour) ? behaviour.shift() : behaviour;
+      return next === undefined || next === "unavailable" ? fallback : next;
+    },
+  };
+}
+const thirdCalls = (port: FixturePort): SeatRequest[] => port.calls.filter((call) => call.seat.seatId === TRIO.tieBreaker.seatId);
+const thirdProbes = (port: FixturePort): SeatRequest[] => port.probes.filter((probe) => probe.seat.seatId === TRIO.tieBreaker.seatId);
+const runs = (units: readonly JudgeRunUnit[], port: ExecutionPort, over: Partial<JudgeRunCoreInput> = {}): JudgeRunCoreResult =>
+  core({ partition: "dev", trio: TRIO, units, port, ...over });
+const refusalOf = (input: unknown, port: FixturePort): string => {
+  try {
+    core(input as JudgeRunCoreInput);
+  } catch (error) {
+    expect(port.probes).toEqual([]);
+    expect(port.calls).toEqual([]);
+    return (error as Error).message;
+  }
+  return "no refusal";
+};
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
+  it("unanimous_and_primary_failure_skip_third_judge", () => {
+    const port = makePort({
+      [at("seat-a", 3)]: { kind: "verdict", acceptable: false },
+      [at("seat-b", 3)]: { kind: "verdict", acceptable: false },
+      [at("seat-a", 4)]: { kind: "abstained" },
+      [at("seat-a", 5)]: { kind: "failed", subCause: "timeout" },
+      [at("seat-a", 6)]: "unavailable",
+    });
+    const result = runs([unit(1), unit(2), unit(3), unit(4), unit(5), unit(6)], port);
+    expect(thirdCalls(port)).toEqual([]);
+    expect(thirdProbes(port)).toEqual([]);
+    expect(result.keyLedger.tieBreak).toEqual([]);
+    expect(result.units.map((outcome) => outcome.resolution.kind)).toEqual([
+      "unanimous", "unanimous", "unanimous", "primary_unresolved", "primary_unresolved", "primary_unresolved"]);
+    expect(result.units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
+    expect(result.units[2]!.resolution).toEqual({ kind: "unanimous", acceptable: false });
+    expect(result.units[3]!.resolution).toEqual({ kind: "primary_unresolved", status: "primary_abstained" });
+    expect(result.units[4]!.resolution).toEqual({ kind: "primary_unresolved", status: "primary_failed", subCause: "timeout" });
+    expect(result.units[5]!.resolution).toEqual({ kind: "primary_unresolved", status: "primary_unavailable" });
+    expect(port.probes.filter((probe) => probe.seat.seatId === "seat-a" && probe.payload.value === "6 rue Exemple")).toHaveLength(1);
+  });
+
+  it("failure_and_abstention_are_distinct_closed_statuses", () => {
+    const port = makePort({
+      [at("seat-a", 1)]: { kind: "failed", subCause: "timeout" },
+      [at("seat-b", 1)]: { kind: "failed", subCause: "transport_error" },
+      [at("seat-a", 2)]: { kind: "abstained" },
+      [at("seat-b", 2)]: { kind: "abstained" },
+      [at("seat-a", 3)]: "unavailable",
+      [at("seat-b", 3)]: { kind: "failed", subCause: "malformed_output" },
+      [at("seat-a", 4)]: { kind: "failed", subCause: "malformed_output" },
+      [at("seat-b", 4)]: { kind: "abstained" },
+    });
+    const live = runs([unit(1), unit(2), unit(3), unit(4)], port);
+    expect(live.units.map((outcome) => outcome.resolution)).toEqual([
+      { kind: "primary_unresolved", status: "primary_failed", subCause: "timeout" },
+      { kind: "primary_unresolved", status: "primary_abstained" },
+      { kind: "primary_unresolved", status: "primary_unavailable" },
+      { kind: "primary_unresolved", status: "primary_failed", subCause: "malformed_output" },
+    ]);
+    // maxAttempts = 1: a failed key is dispatched once and never retried.
+    expect(port.calls.filter((call) => call.seat.seatId === "seat-a" && call.payload.value === "1 rue Exemple")).toHaveLength(1);
+    expect(port.calls.some((call) => call.seat.seatId === "seat-a" && call.payload.value === "3 rue Exemple")).toBe(false);
+    const dispositions = live.keyLedger.primary.map((entry) => entry.disposition);
+    expect(dispositions.filter((entry) => entry === "failed")).toHaveLength(4);
+    expect(dispositions.filter((entry) => entry === "abstained")).toHaveLength(3);
+    expect(dispositions.filter((entry) => entry === "unavailable")).toHaveLength(1);
+    const ledgerOrder = live.keyLedger.primary.map((entry) => `${entry.judgeKey}|${entry.seat}`);
+    expect(ledgerOrder).toEqual([...ledgerOrder].sort());
+
+    const broken = makePort();
+    const prestage = runs([unit(1), unit(2)], broken, { primaryDispatch: "prestage" });
+    expect(broken.probes).toEqual([]);
+    expect(broken.calls).toEqual([]);
+    expect(prestage.units.map((outcome) => outcome.resolution)).toEqual([
+      { kind: "primary_unresolved", status: "primary_missing_record" },
+      { kind: "primary_unresolved", status: "primary_missing_record" }]);
+    expect(prestage.keyLedger.primary.every((entry) => entry.disposition === "missing_record")).toBe(true);
+
+    const thirdFailed = runs([unit(1)], makePort({
+      [at("seat-b", 1)]: { kind: "verdict", acceptable: false }, [at("seat-t", 1)]: { kind: "failed", subCause: "timeout" } }));
+    const thirdAbstained = runs([unit(1)], makePort({
+      [at("seat-b", 1)]: { kind: "verdict", acceptable: false }, [at("seat-t", 1)]: { kind: "abstained" } }));
+    const thirdDown = runs([unit(1)], makePort({
+      [at("seat-b", 1)]: { kind: "verdict", acceptable: false }, [at("seat-t", 1)]: "unavailable" }));
+    expect(thirdFailed.units[0]!.resolution).toEqual({ kind: "tie_unresolved", status: "third_judge_failed", subCause: "timeout" });
+    expect(thirdAbstained.units[0]!.resolution).toEqual({ kind: "tie_unresolved", status: "third_judge_abstained" });
+    expect(thirdDown.units[0]!.resolution).toEqual({ kind: "tie_unresolved", status: "third_judge_unavailable" });
+    expect(thirdDown.attemptedLiveTieBreakCalls).toBe(0);
+    expect(thirdFailed.attemptedLiveTieBreakCalls).toBe(1);
+    expect(thirdAbstained.attemptedLiveTieBreakCalls).toBe(1);
+    const liveSet = ["live_resolved", "live_abstained", "live_failed"];
+    for (const run of [thirdDown, thirdFailed, thirdAbstained]) {
+      expect(run.attemptedLiveTieBreakCalls).toBe(run.keyLedger.tieBreak.filter((entry) => liveSet.includes(entry.disposition)).length);
+    }
+
+    // §9.4: a direct provider's credential comes from the environment only, at call time.
+    const direct: JudgeTrio = { primaryA: seat("openai", "o-a", A), primaryB: seat("mesh", "seat-b", B), tieBreaker: seat("mesh", "seat-t", T) };
+    vi.stubEnv("OPENAI_API_KEY", "");
+    const bare = makePort();
+    const refused = runs([unit(1)], bare, { trio: direct });
+    expect(refused.units[0]!.resolution).toEqual({ kind: "primary_unresolved", status: "primary_unavailable" });
+    expect(bare.calls.some((call) => call.seat.seatId === "o-a")).toBe(false);
+    vi.stubEnv("OPENAI_API_KEY", "fake-openai-key");
+    const fake = makePort();
+    const seen = runs([unit(1)], fake, { trio: direct });
+    expect(fake.calls.find((call) => call.seat.seatId === "o-a")!.credential).toBe("fake-openai-key");
+    expect(fake.probes.find((probe) => probe.seat.seatId === "o-a")!.credential).toBeNull();
+    expect(seen.units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
+  });
+
+  it("third_judge_payload_is_verdict_blind", () => {
+    const port = makePort({ [at("seat-b", 1)]: { kind: "verdict", acceptable: false } });
+    const result = runs([unit(1), unit(2)], port);
+    expect(result.units[0]!.resolution).toEqual({ kind: "tie_broken", acceptable: true });
+    const third = port.calls.find((call) => call.seat.seatId === "seat-t")!;
+    const primary = port.calls.find((call) => call.seat.seatId === "seat-a" && call.payload.value === "1 rue Exemple")!;
+    expect(Object.keys(third.payload).sort()).toEqual(["fieldPath", "judge", "judgeType", "quote", "sourceSha256", "value"]);
+    expect(third.payload.judge).toEqual(T);
+    expect(third.payload.judge).not.toEqual(A);
+    expect(third.payload.judge).not.toEqual(B);
+    expect(Object.keys(third.payload.judge).sort()).toEqual(["model", "modelVersion", "promptDigest", "promptId"]);
+    for (const field of ["judgeType", "value", "fieldPath", "quote", "sourceSha256"] as const) {
+      expect(third.payload[field]).toBe(primary.payload[field]);
+    }
+    const bytes = JSON.stringify(third.payload);
+    for (const banned of ["acceptable", "reasonCode", "verdict", "primaryA", "primaryB", "maker", "model-a", "model-b", "split"]) {
+      expect(bytes).not.toContain(banned);
+    }
+    expect(JSON.stringify(port.calls.find((call) => call.seat.seatId === "seat-b" && call.payload.value === "1 rue Exemple")!.payload))
+      .not.toContain("seat-a");
+  });
+
+  it("open_split_resolves_2of3_and_1of3", () => {
+    const port = makePort({
+      [at("seat-b", 1)]: { kind: "verdict", acceptable: false },
+      [at("seat-t", 1)]: { kind: "verdict", acceptable: true },
+      [at("seat-b", 2)]: { kind: "verdict", acceptable: false },
+      [at("seat-t", 2)]: { kind: "verdict", acceptable: false },
+    });
+    const open = runs([unit(1), unit(2)], port);
+    expect(open.units.map((outcome) => outcome.resolution)).toEqual([
+      { kind: "tie_broken", acceptable: true }, { kind: "tie_broken", acceptable: false }]);
+    expect(open.uniqueTieBreakKeys).toBe(2);
+    expect(open.attemptedLiveTieBreakCalls).toBe(2);
+    expect(open.keyLedger.tieBreak.map((entry) => entry.disposition)).toEqual(["live_resolved", "live_resolved"]);
+    expect(open.keyLedger.tieBreak.every((entry) => Object.isFrozen(entry))).toBe(true);
+    const tieOrder = open.keyLedger.tieBreak.map((entry) => entry.judgeKey);
+    expect(tieOrder).toEqual([...tieOrder].sort());
+
+    // Identical keyed preimages are one unique third-judge key and one live call (§5.4 U_tb).
+    const duplicatePort = makePort({ [at("seat-b", 1)]: { kind: "verdict", acceptable: false } });
+    const duplicate = runs([unit(1), { ...unit(1), unitId: "u-1b" }], duplicatePort);
+    expect(thirdCalls(duplicatePort)).toHaveLength(1);
+    expect(duplicate.uniqueTieBreakKeys).toBe(1);
+    expect(duplicate.attemptedLiveTieBreakCalls).toBe(1);
+    expect(duplicate.units.map((outcome) => outcome.resolution)).toEqual([
+      { kind: "tie_broken", acceptable: true }, { kind: "tie_broken", acceptable: true }]);
+
+    const sealedPort = makePort({ [at("seat-b", 1)]: { kind: "verdict", acceptable: false } });
+    const sealedRun = runs([unit(1), unit(2)], sealedPort, { partition: "eval-sealed" });
+    expect(thirdProbes(sealedPort)).toEqual([]);
+    expect(thirdCalls(sealedPort)).toEqual([]);
+    expect(sealedRun.units[0]!.resolution).toEqual({ kind: "tie_unresolved", status: "sealed_custody_excluded" });
+    expect(sealedRun.keyLedger.tieBreak).toEqual([]);
+    expect(sealedRun.uniqueTieBreakKeys).toBe(0);
+    expect(sealedRun.attemptedLiveTieBreakCalls).toBe(0);
+  });
+
+  it("arbitration_dispatches_ascending_unique_third_keys", () => {
+    const split: Script = { [at("seat-b", 1)]: { kind: "verdict", acceptable: false }, [at("seat-b", 2)]: { kind: "verdict", acceptable: false },
+      [at("seat-b", 3)]: { kind: "verdict", acceptable: false } };
+    const port = makePort(split);
+    const keyT1 = judgeKeyOf(unit(1).citation, T);
+    const keyT3 = judgeKeyOf(unit(3).citation, T);
+    expect(keyT1 < keyT3).toBe(true);
+    const result = runs([unit(3), unit(1)], port);
+    const thirdKeys = thirdCalls(port).map((call) => judgeKeyOf(citationOf(call.payload.value), T));
+    expect(thirdKeys).toEqual([keyT1, keyT3]);
+    expect(thirdKeys).toHaveLength(2);
+    expect(new Set(thirdKeys).size).toBe(2);
+    expect(result.units.every((outcome) => outcome.resolution.kind === "tie_broken")).toBe(true);
+    // The third seat is probed once per dispatched key and never pre-probed in bulk.
+    expect(thirdProbes(port)).toHaveLength(2);
+
+    const unanimous = makePort();
+    runs([unit(1), unit(2)], unanimous);
+    expect(thirdProbes(unanimous)).toEqual([]);
+    expect(thirdCalls(unanimous)).toEqual([]);
+
+    const incomplete = makePort({ [at("seat-a", 1)]: { kind: "failed", subCause: "timeout" } });
+    runs([unit(1), unit(2)], incomplete);
+    expect(thirdProbes(incomplete)).toEqual([]);
+    expect(thirdCalls(incomplete)).toEqual([]);
+
+    const sealed = makePort({ [at("seat-b", 1)]: { kind: "verdict", acceptable: false } });
+    runs([unit(1)], sealed, { partition: "eval-sealed" });
+    expect(thirdProbes(sealed)).toEqual([]);
+    expect(thirdCalls(sealed)).toEqual([]);
+  });
+
+  it("malformed_port_outcomes_are_refused", () => {
+    const malformed: readonly unknown[] = [
+      null, "verdict", [], { kind: "timeout" }, { kind: "verdict" }, { kind: "verdict", acceptable: "yes" },
+      { kind: "verdict", acceptable: true, reasonCode: "no-support" },
+      { kind: "verdict", acceptable: false, reasonCode: "verbatim-support" },
+      { kind: "verdict", acceptable: true, reasonCode: "bogus" },
+      { kind: "verdict", acceptable: true, extra: 1 },
+      { kind: "abstained", acceptable: true },
+      { kind: "failed" }, { kind: "failed", subCause: "boom" }, { kind: "failed", subCause: "timeout", extra: true },
+    ];
+    for (const outcome of malformed) {
+      const calls: SeatRequest[] = [];
+      const probes: SeatRequest[] = [];
+      const port: ExecutionPort = {
+        availability: (request) => {
+          probes.push(request);
+          return "available";
+        },
+        call: (request) => {
+          calls.push(request);
+          return outcome as SeatCallOutcome;
+        },
+      };
+      expect(() => runs([unit(1)], port)).toThrow(/eval-judge-run/);
+      expect(probes.filter((probe) => probe.seat.seatId === "seat-t")).toEqual([]);
+      expect(calls.filter((call) => call.seat.seatId === "seat-t")).toEqual([]);
+    }
+    const open = makePort({ [at("seat-a", 1)]: { kind: "verdict", acceptable: true, reasonCode: "verbatim-support" } });
+    const openRun = runs([unit(1)], open);
+    expect(openRun.units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
+    expect(openRun.units[0]!.primaryAReasonCode).toBe("verbatim-support");
+    expect(openRun.units[0]!.primaryBReasonCode).toBeUndefined();
+    expect(Object.hasOwn(openRun.units[0]!, "primaryBReasonCode")).toBe(false);
+    const splitPort = makePort({
+      [at("seat-a", 1)]: { kind: "verdict", acceptable: true, reasonCode: "paraphrase-support" },
+      [at("seat-b", 1)]: { kind: "verdict", acceptable: false, reasonCode: "contradicted" },
+      [at("seat-t", 1)]: { kind: "verdict", acceptable: false, reasonCode: "no-support" },
+    });
+    const splitRun = runs([unit(1)], splitPort);
+    expect(splitRun.units[0]!.primaryAReasonCode).toBe("paraphrase-support");
+    expect(splitRun.units[0]!.primaryBReasonCode).toBe("contradicted");
+    expect(splitRun.units[0]!.tieBreakerReasonCode).toBe("no-support");
+    const probeGarbage: ExecutionPort = {
+      availability: () => "maybe" as unknown as "available",
+      call: () => { throw new Error("call must not be emitted after a malformed probe"); },
+    };
+    expect(() => runs([unit(1)], probeGarbage)).toThrow(/eval-judge-run/);
+  });
+
+  it("closed_inputs_are_refused_before_any_port_activity", () => {
+    const cases: readonly ((port: ExecutionPort) => unknown)[] = [
+      (port) => ({ partition: "dev", trio: TRIO, units: [unit(1)], port, extra: 1 }),
+      (port) => ({ partition: "staging", trio: TRIO, units: [unit(1)], port }),
+      (port) => ({ partition: "dev", trio: TRIO, units: [unit(1)], port, primaryDispatch: null }),
+      (port) => ({ partition: "dev", trio: TRIO, units: [unit(1)], port, primaryDispatch: "cached" }),
+      (port) => ({ partition: "dev", trio: TRIO, units: [{ ...unit(1), isAudit: "yes" }], port }),
+      (port) => ({ partition: "dev", trio: TRIO, units: [{ ...unit(1), extra: true }], port }),
+      (port) => ({ partition: "dev", trio: TRIO, units: [{ ...unit(1), citation: { ...unit(1).citation, extra: true } }], port }),
+      (port) => ({ partition: "dev", trio: TRIO, units: [unit(1), { ...unit(2), unitId: "u-1" }], port }),
+      (port) => ({ partition: "dev", trio: TRIO, units: [{ ...unit(1), unitId: " u-1 " }], port }),
+      () => ({ partition: "dev", trio: TRIO, units: [unit(1)], port: { availability: () => "available" } }),
+      (port) => ({ partition: "dev", trio: { ...TRIO, primaryB: { ...TRIO.primaryB, extra: "x" } }, units: [unit(1)], port }),
+      (port) => ({ partition: "dev", trio: { ...TRIO, tieBreaker: { ...TRIO.tieBreaker, identity: { ...T, model: "model-a" } } }, units: [unit(1)], port }),
+      (port) => ({ partition: "dev", trio: { ...TRIO, primaryA: { ...TRIO.primaryA, identity: null } }, units: [unit(1)], port }),
+      (port) => ({ partition: "dev", trio: { ...TRIO, primaryB: { ...TRIO.primaryB, identity: { ...B, modelVersion: undefined } } }, units: [unit(1)], port }),
+    ];
+    for (const build of cases) {
+      const port = makePort();
+      expect(refusalOf(build(port), port)).toMatch(/eval-judge-run/);
+    }
+  });
+
+  it("primary_ledger_entries_are_canonical_unique", () => {
+    const port = makePort();
+    const keyA = judgeKeyOf(unit(3).citation, A);
+    const keyB = judgeKeyOf(unit(3).citation, B);
+    expect(keyB < keyA).toBe(true);
+    const result = runs([unit(3), { ...unit(3), unitId: "u-3b" }], port);
+    expect(result.keyLedger.primary).toHaveLength(2);
+    expect(result.keyLedger.primary.map((entry) => entry.seat)).toEqual(["primaryB", "primaryA"]);
+    expect(result.keyLedger.primary.map((entry) => `${entry.judgeKey}|${entry.seat}|${entry.disposition}`)).toEqual([
+      `${keyB}|primaryB|live_resolved`, `${keyA}|primaryA|live_resolved`]);
+    expect(result.judgeableUnitCount).toBe(2);
+    expect(Object.isFrozen(result.keyLedger)).toBe(true);
+    expect(Object.isFrozen(result.keyLedger.primary)).toBe(true);
+    expect(Object.isFrozen(result.keyLedger.tieBreak)).toBe(true);
+    expect(result.keyLedger.primary.every((entry) => Object.isFrozen(entry))).toBe(true);
+
+    // One canonical key with two different dispositions cannot be a canonical ledger.
+    const conflicting = makePort({
+      [at("seat-a", 1)]: [{ kind: "verdict", acceptable: true }, { kind: "abstained" }],
+    });
+    expect(() => runs([unit(1), { ...unit(1), unitId: "u-1b" }], conflicting)).toThrow(/conflicting/);
+  });
+
+  it("unresolved_ledger_keeps_own_keys_for_prototype_names", () => {
+    const names = ["__proto__", "constructor", "hasOwnProperty"];
+    const units = names.map((name, index): JudgeRunUnit => ({ ...unit(index + 1), unitId: name }));
+    const port = makePort({
+      [at("seat-a", 1)]: { kind: "failed", subCause: "timeout" },
+      [at("seat-a", 2)]: { kind: "abstained" },
+      [at("seat-b", 3)]: "unavailable",
+    });
+    const result = runs(units, port);
+    expect(Object.getPrototypeOf(result.unresolvedLedger)).toBe(Object.prototype);
+    expect(Object.keys(result.unresolvedLedger)).toEqual(names);
+    for (const name of names) expect(Object.hasOwn(result.unresolvedLedger, name)).toBe(true);
+    expect(result.unresolvedLedger["__proto__"]).toEqual({ stage: "primary", status: "primary_failed", subCause: "timeout" });
+    expect(result.unresolvedLedger["constructor"]).toEqual({ stage: "primary", status: "primary_abstained" });
+    expect(result.unresolvedLedger["hasOwnProperty"]).toEqual({ stage: "primary", status: "primary_unavailable" });
+    expect(JSON.parse(JSON.stringify(result.unresolvedLedger))["__proto__"]).toEqual(
+      { stage: "primary", status: "primary_failed", subCause: "timeout" });
+    expect(Object.keys(JSON.parse(JSON.stringify(result.unresolvedLedger)))).toEqual(names);
+    expect(JSON.stringify(result.unresolvedLedger)).toContain("\"__proto__\"");
+  });
+
+  it("s3_counts_and_audit_classification_are_preserved", () => {
+    const port = makePort({
+      [at("seat-b", 2)]: { kind: "verdict", acceptable: false },
+      [at("seat-a", 3)]: { kind: "failed", subCause: "timeout" },
+    });
+    const result = runs([unit(1), unit(2), unit(3, true)], port);
+    expect(result.judgeableUnitCount).toBe(3);
+    expect(result.residualJudgeUnitCount).toBe(2);
+    expect(result.auditJudgeUnitCount).toBe(1);
+    expect(result.primaryCompletedUnits).toBe(2);
+    expect(result.disagreementUnits).toBe(1);
+    expect(result.primaryDisagreementRate).toBe(0.5);
+    expect(result.uniqueTieBreakKeys).toBe(1);
+    expect(result.attemptedLiveTieBreakCalls).toBe(1);
+    expect(result.units.map((outcome) => outcome.isAudit)).toEqual([false, false, true]);
+    expect(result.unresolvedLedger).toEqual({ "u-3": { stage: "primary", status: "primary_failed", subCause: "timeout" } });
+    expect(Object.keys(result.unresolvedLedger)).toHaveLength(1);
+    expect(result.keyLedger.primary.filter((entry) => entry.isAudit)).toHaveLength(2);
+
+    const allAudit = runs([unit(1, true), unit(2, true)], makePort());
+    expect(allAudit.residualJudgeUnitCount).toBe(0);
+    expect(allAudit.auditJudgeUnitCount).toBe(2);
+  });
+
+  it("n_prim_zero_sets_d_null", () => {
+    const dead = makePort({
+      [at("seat-a", 1)]: { kind: "failed", subCause: "transport_error" },
+      [at("seat-b", 1)]: { kind: "failed", subCause: "timeout" },
+      [at("seat-a", 2)]: { kind: "abstained" },
+      [at("seat-b", 2)]: { kind: "failed", subCause: "malformed_output" },
+    });
+    const none = runs([unit(1), unit(2)], dead);
+    expect(none.primaryCompletedUnits).toBe(0);
+    expect(none.disagreementUnits).toBe(0);
+    expect(none.primaryDisagreementRate).toBeNull();
+    expect(thirdCalls(dead)).toEqual([]);
+    const quietPort = makePort();
+    const prestage = runs([unit(1)], quietPort, { primaryDispatch: "prestage" });
+    expect(quietPort.probes).toEqual([]);
+    expect(quietPort.calls).toEqual([]);
+    expect(prestage.primaryCompletedUnits).toBe(0);
+    expect(prestage.primaryDisagreementRate).toBeNull();
+    const quiet = runs([unit(1), unit(2)], makePort());
+    expect(quiet.primaryCompletedUnits).toBe(2);
+    expect(quiet.disagreementUnits).toBe(0);
+    expect(quiet.primaryDisagreementRate).toBe(0);
+    const split = runs([unit(1), unit(2)], makePort({ [at("seat-b", 1)]: { kind: "verdict", acceptable: false } }));
+    expect(split.primaryCompletedUnits).toBe(2);
+    expect(split.disagreementUnits).toBe(1);
+    expect(split.primaryDisagreementRate).toBe(0.5);
+  });
+
+  it("capability_is_refused_at_runtime_and_issuance_is_closed", () => {
+    const real = capability();
+    expect(() => createJudgeRunCore({} as unknown as BudgetCustodyCapability)).toThrow(/budget\/custody capability/);
+    expect(() => createJudgeRunCore(null as unknown as BudgetCustodyCapability)).toThrow(/budget\/custody capability/);
+    expect(() => createJudgeRunCore({ ...real })).toThrow(/budget\/custody capability/);
+    expect(() => createJudgeRunCore(Object.create(real) as BudgetCustodyCapability)).toThrow(/budget\/custody capability/);
+    expect(() => createJudgeRunCore(Object.freeze(Object.create(real)) as BudgetCustodyCapability)).toThrow(/budget\/custody capability/);
+    expect(createJudgeRunCore(real)).toBeTypeOf("function");
+    expect(Object.isFrozen(real)).toBe(true);
+    const malformed: readonly unknown[] = [
+      {},
+      { issuer: "engram.eval.budget-custody-issuer/v1", budgetDigest: D1 },
+      { issuer: "engram.eval.budget-custody-issuer/v1", custodyDigest: D2 },
+      { issuer: "other", budgetDigest: D1, custodyDigest: D2 },
+      { issuer: "engram.eval.budget-custody-issuer/v1", budgetDigest: "z".repeat(64), custodyDigest: D2 },
+      { issuer: "engram.eval.budget-custody-issuer/v1", budgetDigest: D1, custodyDigest: D2, extra: 1 },
+    ];
+    for (const issuance of malformed) expect(() => issueBudgetCustodyCapability(issuance as never)).toThrow(/eval-judge-run/);
+  });
+
+  it("core_requires_budget_custody_capability_and_no_src_imports_it", () => {
+    expect(Object.keys(judgeRun).sort()).toEqual(["createJudgeRunCore"]);
+    expect(Object.keys(judgeCustody).sort()).toEqual(["isIssuedBudgetCustodyCapability", "issueBudgetCustodyCapability"]);
+    if (false) {
+      // @ts-expect-error a plain object is not a branded BudgetCustodyCapability
+      createJudgeRunCore({});
+      // @ts-expect-error the capabilities argument is required
+      createJudgeRunCore();
+    }
+    const root = fileURLToPath(new URL("../src", import.meta.url));
+    const specifier = /["'][^"']*judge-run\.js["']/;
+    const offenders = sourceFiles(root).filter((file) => !file.endsWith("judge-run.ts") && specifier.test(readFileSync(file, "utf8")));
+    expect(offenders).toEqual([]);
+    expect(specifier.test(readFileSync(join(root, "cli.ts"), "utf8"))).toBe(false);
+    expect(specifier.test(readFileSync(join(root, "index.ts"), "utf8"))).toBe(false);
+    const ledgerSpecifier = /["'][^"']*judge-run-ledger\.js["']/;
+    const ledgerOwners = sourceFiles(root).filter((file) => !/judge-run(-ledger)?\.ts$/.test(file));
+    expect(ledgerOwners.filter((file) => ledgerSpecifier.test(readFileSync(file, "utf8")))).toEqual([]);
+    const custodySpecifier = /["'][^"']*judge-custody\.js["']/;
+    const custodyOwners = sourceFiles(root).filter((file) => !file.endsWith("judge-run.ts") && !file.endsWith("judge-custody.ts"));
+    expect(custodyOwners.filter((file) => custodySpecifier.test(readFileSync(file, "utf8")))).toEqual([]);
+    expect(runs([unit(1)], makePort()).units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
+  });
+
+  // One test owns seed, stub and cleanup: a failure cannot leave "ambient-fixture" behind,
+  // and `ambientKey` is restored last so a blind delete cannot lose the prior state.
+  it("environment_cleanup_restores_the_prior_credential", () => {
+    process.env.OPENAI_API_KEY = "ambient-fixture";
+    try {
+      vi.stubEnv("OPENAI_API_KEY", "");
+      expect(process.env.OPENAI_API_KEY).toBe("");
+      vi.unstubAllEnvs();
+      expect(process.env.OPENAI_API_KEY).toBe("ambient-fixture");
+    } finally {
+      vi.unstubAllEnvs();
+      if (ambientKey === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = ambientKey;
+    }
+  });
+});
+
+function sourceFiles(root: string): string[] {
+  return readdirSync(root).flatMap((name) => {
+    const path = join(root, name);
+    if (statSync(path).isDirectory()) return sourceFiles(path);
+    return path.endsWith(".ts") ? [path] : [];
+  });
+}
