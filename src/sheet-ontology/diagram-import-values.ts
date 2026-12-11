@@ -5,7 +5,7 @@
 import type { NativeAttributeSchema } from "../ontology-guardian/diagram-native-types.js";
 import type { DiagramProfileProjection } from "../ontology-guardian/digests.js";
 import { isRecord } from "./metamodel-rows.js";
-import { attributeSchemasOf, decodeAttributes, decodeEndpoints, roleSchemasOf } from "./value-codec.js";
+import { attributeSchemasOf, decodeAttributes, decodeEndpoints, isReservedRoleName, roleSchemasOf } from "./value-codec.js";
 import { toPointer } from "./diagram-export-guards.js";
 import { diffMetamodelAgainstNative, type MetamodelGapReport } from "./metamodel-diff.js";
 import type { DecodedRow, Mk, StageResult } from "./diagram-import-rows.js";
@@ -158,7 +158,9 @@ export function decodeTyped(row: DecodedRow, bucket: string, primary: ResolvedMe
   // rows, so the target is checked against the finished entity set in `crossCheck` (stage 7).
   // §3.2: the native record always carries `endpoints` (the sheet may hold either form); `checkSemanticShape`
   // requires that list, so the shorthand roles never reach the bundle.
-  const rest = Object.fromEntries(Object.entries(row.value).filter(([k]) => !["id", "attributes", "endpoints"].includes(k) && !(roles?.ok === true && roles.value.some((e) => e.role === k))));
+  // §3.2: only a non-reserved role name is consumed as shorthand; `profile`/`type`/`attributes` stay structural (`type` is the record's own).
+  const consumed = roles?.ok === true ? new Set(roles.value.map((e) => e.role).filter((r) => !isReservedRoleName(r))) : new Set<string>();
+  const rest = Object.fromEntries(Object.entries(row.value).filter(([k]) => !["id", "attributes", "endpoints"].includes(k) && !consumed.has(k)));
   const head = HEADS[bucket] ?? ["profile", "type", "endpoints", "attributes"];
   const body = { id: bucket === "port" ? row.key.slice(5) : row.key, ...rest, profile, ...(roles?.ok === true ? { endpoints: roles.value.map((e) => ({ role: e.role, target: e.target })) } : {}), attributes: decoded.value };
   return { ok: true, value: { ...row, value: orderTree(body, ["id", ...head]) as Record<string, unknown> } };
