@@ -36,6 +36,19 @@ function assertTargetsAbsent(outDir: string, names: readonly string[]): void {
   }
 }
 
+/**
+ * All four reserved filenames must be absent whatever this run writes: a
+ * stale audit file would otherwise survive beside a manifest that declares
+ * no audit evidence. Read-only (no directory creation), so the caller can
+ * run it before dispatch; the link-based publish still guards the race.
+ */
+export function assertCiteTargetsAbsent(outDir: string): void {
+  if (existsSync(outDir) && !statSync(outDir).isDirectory()) {
+    failCite("out_dir", `output path ${outDir} exists and is not a directory`);
+  }
+  assertTargetsAbsent(outDir, [PRIMARY_NAME, AUDIT_NAME, TIE_NAME, MANIFEST_NAME]);
+}
+
 /** Write primary, audit (when present), tie-break and manifest files in order. */
 export function writeCiteFiles(
   outDir: string,
@@ -43,10 +56,7 @@ export function writeCiteFiles(
   manifest: JudgeRunManifest,
 ): CiteOutputPaths {
   ensureOutDir(outDir);
-  const names = files.auditFile === null
-    ? [PRIMARY_NAME, TIE_NAME, MANIFEST_NAME]
-    : [PRIMARY_NAME, AUDIT_NAME, TIE_NAME, MANIFEST_NAME];
-  assertTargetsAbsent(outDir, names);
+  assertCiteTargetsAbsent(outDir);
   const primaryFilePath = join(outDir, PRIMARY_NAME);
   const auditPrimaryFilePath = files.auditFile === null ? null : join(outDir, AUDIT_NAME);
   const tieBreakFilePath = join(outDir, TIE_NAME);

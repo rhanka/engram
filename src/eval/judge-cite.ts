@@ -4,16 +4,22 @@
 // audit-free v1 `primaryFile`, the separate diagnostic `auditPrimaryFile`
 // when N_audit > 0, the companion tie-break file and the run manifest.
 // `test` and `eval-sealed` refuse before any bundle read or port activity.
+// The adapter requires an issued BudgetCustodyCapability (it is not
+// capability-free): seat-maker agreement, eligible-key uniqueness, manifest
+// binding, budget, strict arrays, cache provenance and fresh-output
+// preflight all run before the single `runJudge` dispatch.
 import { validateTieBreakBudget } from "./judge-budget.js";
 import { closedPlainRecord } from "./judge-bundle-closed.js";
 import { enumerateCiteJudgeUnits, readVerifiedCiteBundle, type CiteBundleInput, type CiteJudgeUnit } from "./judge-bundle.js";
 import { failCite } from "./judge-bundle-write.js";
 import type { BudgetCustodyCapability, OpenCacheStore } from "./judge-custody.js";
-import { assertSeatMakers, validateCiteBinding, type JudgeCiteBinding } from "./judge-cite-binding.js";
+import { assertBindingForPartition, assertSeatMakers, validateCiteBinding, type JudgeCiteBinding } from "./judge-cite-binding.js";
 import { eligibleUnitsOf } from "./judge-cite-eligible.js";
 import { buildCiteFiles } from "./judge-cite-files.js";
 import { buildCiteManifest } from "./judge-cite-manifest.js";
-import { writeCiteFiles } from "./judge-cite-output.js";
+import { assertCiteTargetsAbsent, writeCiteFiles } from "./judge-cite-output.js";
+import { assertAllowlistMatchesMakers, citeArrayInputs, citePartitionClaim, snapshotCiteTrio } from "./judge-cite-preflight.js";
+import { assertProvenanceForStore, parseCacheProvenance } from "./judge-cite-provenance.js";
 import { runJudge, type ExecutionPort, type JudgeRunInput, type JudgeRunResult } from "./judge-run.js";
 import type { CacheProvenanceEntry, JudgeClaimLevel, JudgePartition, TieBreakBudget } from "./judge-manifest.js";
 import type { JudgeTrio } from "./judge-trio.js";
@@ -77,49 +83,56 @@ function runUnitOf(unit: CiteJudgeUnit): JudgeRunUnit {
 export function runJudgeCite(input: JudgeCiteInput): JudgeCiteResult {
   const record = closedPlainRecord(input, INPUT_REQUIRED, INPUT_OPTIONAL, "judge-cite input");
   refusePartition(record.partition);
+  const { partition, claimLevel } = citePartitionClaim(record);
   const binding = validateCiteBinding(record.binding);
+  assertBindingForPartition(binding, partition, claimLevel);
   if (!trimmedText(record.runRef)) {
     failCite("run_ref", "runRef must be trimmed non-empty");
   }
   if (!trimmedText(record.outDir)) {
     failCite("out_dir", "outDir must be trimmed non-empty");
   }
+  assertCiteTargetsAbsent(record.outDir);
+  const arrays = citeArrayInputs(record);
+  const budget = validateTieBreakBudget(record.tieBreakBudget);
+  const provenance = Object.hasOwn(record, "inputCacheProvenance")
+    ? parseCacheProvenance(record.inputCacheProvenance)
+    : Object.freeze([]);
   const verified = readVerifiedCiteBundle(record.bundle as CiteBundleInput);
-  const auditUnitIds = (record.auditUnitIds ?? []) as readonly string[];
-  const units = enumerateCiteJudgeUnits(verified, auditUnitIds);
-  const trio = record.trio as JudgeTrio;
+  const units = enumerateCiteJudgeUnits(verified, arrays.auditUnitIds);
+  const trio = snapshotCiteTrio(record.trio);
+  assertSeatMakers(trio, binding.seatMakers);
+  assertAllowlistMatchesMakers(arrays.sealedMakerAllowlist, binding.seatMakers);
+  const eligible = eligibleUnitsOf(units, trio);
+  const cacheStore = record.cacheStore as OpenCacheStore;
+  assertProvenanceForStore({ supplied: provenance, cacheStore, partition, claimLevel, eligible });
   const runInput: JudgeRunInput = {
-    partition: record.partition as JudgePartition,
-    claimLevel: record.claimLevel as JudgeClaimLevel,
+    partition,
+    claimLevel,
     trio,
     units: units.map(runUnitOf),
     port: record.port as ExecutionPort,
-    tieBreakBudget: record.tieBreakBudget as TieBreakBudget,
-    tieBreakPartitions: record.tieBreakPartitions as readonly JudgePartition[],
-    sealedMakerAllowlist: record.sealedMakerAllowlist as readonly string[],
-    cacheStore: record.cacheStore as OpenCacheStore,
+    tieBreakBudget: budget,
+    tieBreakPartitions: arrays.tieBreakPartitions,
+    sealedMakerAllowlist: arrays.sealedMakerAllowlist,
+    cacheStore,
   };
-  const withDispatch: JudgeRunInput = record.primaryDispatch === undefined
+  const withDispatch: JudgeRunInput = arrays.primaryDispatch === undefined
     ? runInput
-    : { ...runInput, primaryDispatch: record.primaryDispatch as "live" | "prestage" };
+    : { ...runInput, primaryDispatch: arrays.primaryDispatch };
   const result = runJudge(record.capability as BudgetCustodyCapability, withDispatch);
-  assertSeatMakers(trio, binding.seatMakers);
-  const eligible = eligibleUnitsOf(units, trio);
-  const cacheStore = record.cacheStore as OpenCacheStore;
   const files = buildCiteFiles({ units, trio, result, runRef: record.runRef, cacheStore });
-  const budget = validateTieBreakBudget(record.tieBreakBudget);
-  const provenance = (record.inputCacheProvenance ?? []) as readonly CacheProvenanceEntry[];
   const built = buildCiteManifest({
     binding,
     trio,
-    partition: record.partition as JudgePartition,
-    claimLevel: record.claimLevel as JudgeClaimLevel,
+    partition,
+    claimLevel,
     sourceBundleDigest: verified.sourceBundleDigest,
     result,
     eligible,
     files,
     tieBreakBudget: budget,
-    sealedMakerAllowlist: record.sealedMakerAllowlist as readonly string[],
+    sealedMakerAllowlist: arrays.sealedMakerAllowlist,
     inputCacheProvenance: provenance,
   });
   const paths = writeCiteFiles(record.outDir, files, built.manifest);

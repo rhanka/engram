@@ -5,6 +5,7 @@
 import type { CiteJudgeUnit } from "./judge-bundle.js";
 import { failCite } from "./judge-bundle-write.js";
 import type { JudgeCiteBinding } from "./judge-cite-binding.js";
+import { parseCacheProvenance } from "./judge-cite-provenance.js";
 import { judgeKeyOf } from "./judge-key.js";
 import type {
   CacheProvenanceEntry, JudgeClaimLevel, JudgePartition, JudgeRunManifest,
@@ -48,17 +49,6 @@ export function eligibleUnitsOf(
   return Object.freeze(eligible);
 }
 
-function plainProvenance(entry: CacheProvenanceEntry): CacheProvenanceEntry {
-  return {
-    manifestDigest: entry.manifestDigest,
-    primaryJudgeFileSha256: entry.primaryJudgeFileSha256,
-    auditPrimaryJudgeFileSha256: entry.auditPrimaryJudgeFileSha256,
-    tieBreakFileSha256: entry.tieBreakFileSha256,
-    partition: entry.partition,
-    claimLevel: entry.claimLevel,
-  };
-}
-
 /** Provenance must equal exactly the cache_hit source digests the ledger cites. */
 export function provenanceOf(
   supplied: readonly CacheProvenanceEntry[],
@@ -81,7 +71,7 @@ export function provenanceOf(
   if (!sameSet) {
     failCite("cache_provenance_mismatch", "inputCacheProvenance must equal the cache_hit source digests");
   }
-  const plain = supplied.map(plainProvenance);
+  const plain = [...parseCacheProvenance(supplied)];
   plain.sort((x, y) => {
     if (x.manifestDigest < y.manifestDigest) {
       return -1;
