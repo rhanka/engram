@@ -528,8 +528,9 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     const ledgerOwners = sourceFiles(root).filter((file) => !/judge-run(-ledger|-engine|-input)?\.ts$/.test(file));
     expect(ledgerOwners.filter((file) => ledgerSpecifier.test(readFileSync(file, "utf8")))).toEqual([]);
     const custodySpecifier = /["'][^"']*judge-custody\.js["']/;
+    // L08 deviation: judge-cite-cli.ts is the sanctioned EM-J3b consumer of custody issuance.
     const custodyOwners = sourceFiles(root).filter((file) =>
-      !file.endsWith("judge-run.ts") && !file.endsWith("judge-custody.ts") && !file.endsWith("judge-run-input.ts") && !file.endsWith("judge-cite.ts"));
+      !file.endsWith("judge-run.ts") && !file.endsWith("judge-custody.ts") && !file.endsWith("judge-run-input.ts") && !file.endsWith("judge-cite.ts") && !file.endsWith("judge-cite-cli.ts"));
     expect(custodyOwners.filter((file) => custodySpecifier.test(readFileSync(file, "utf8")))).toEqual([]);
     expect(runs([unit(1)], makePort()).units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
   });
