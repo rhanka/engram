@@ -2,6 +2,12 @@
 // J-CITE adapter and the v1.1 extension writer (L29). Bytes land in a private
 // temp file in the target directory, are fsynced, then published by hard link,
 // which atomically refuses any pre-existing destination: evidence is immutable.
+// Deviation from rename-based publication (documented, review M1): rename
+// would silently overwrite a destination created after the existence
+// precheck, so publication is link(2) plus unlink of the temp name instead.
+// The precheck is only a fast path; the link is the race guard. A crash
+// between link and unlink leaves the temp name sharing the (already fsynced)
+// destination inode — harmless and collectable, never partial bytes.
 import { randomBytes } from "node:crypto";
 import {
   closeSync, existsSync, fchmodSync, fsyncSync, linkSync, openSync, unlinkSync, writeSync,
@@ -75,8 +81,12 @@ export function writeImmutable0600(
       closeSync(fd);
     }
     linkSync(tmp, path);
-    unlinkSync(tmp);
     tmpCreated = false;
+    try {
+      unlinkSync(tmp);
+    } catch {
+      // The destination is already published; a stranded temp name is inert.
+    }
     if (options?.syncDir !== false) {
       fsyncDir(dir);
     }

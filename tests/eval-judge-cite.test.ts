@@ -1,9 +1,11 @@
 // EM-J3a RED->GREEN: J-CITE bundle adapter (SPEC s5.2, s5.3, s10; PLAN L07).
 // Verified bundle reader -> N_judge tagged isAudit -> atomic 0600 immutable
 // audit-free primaryFile + separate auditPrimaryFile + tie-break + manifest.
-import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+// Fix round 1 (review B1-B3, M1-M4): brand provenance, pre-dispatch refusals,
+// strict closed arrays/provenance, no-clobber publication under race/failure.
+import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import { PROFILE_PIN, TEMPLATE_REF, UNVERIFIED_RULE_SHEET_PIN } from "../src/annotation-trust/profile.js";
 import { bundleDigestOf, parseJudgeVerdicts } from "../src/citation-validator/schemas.js";
 import type {
@@ -14,11 +16,54 @@ import { createOpenCacheStore, issueBudgetCustodyCapability, type OpenCacheEntry
 import { judgeKeyOf } from "../src/eval/judge-key.js";
 import { parseJudgeRunManifest } from "../src/eval/judge-manifest.js";
 import { runJudgeCite, type JudgeCiteBinding, type JudgeCiteInput } from "../src/eval/judge-cite.js";
-import { enumerateCiteJudgeUnits, readVerifiedCiteBundle, writeImmutable0600 } from "../src/eval/judge-bundle.js";
+import { assertVerifiedBundle, enumerateCiteJudgeUnits, readVerifiedCiteBundle, writeImmutable0600 } from "../src/eval/judge-bundle.js";
 import type { ExecutionPort, SeatCallOutcome, SeatRequest } from "../src/eval/judge-run.js";
 import { parseJudgeTieBreak } from "../src/eval/judge-tiebreak.js";
 import type { JudgeCiteUnit, JudgeIdentity, JudgeSeat } from "../src/eval/judge-types.js";
 import { verifyJudgeRunEvidence } from "../src/eval/judge-verify.js";
+
+// M1 seams: instrumented passthrough wrappers over node:fs. Only the armed
+// flag acts; every other call in this file delegates untouched.
+const fsControl = vi.hoisted(() => ({
+  opens: [] as { readonly path: string; readonly flags: string; readonly mode: number }[],
+  fsyncCalls: 0,
+  failFsync: false,
+  failWrite: false,
+  raceLink: false,
+}));
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  return {
+    ...actual,
+    openSync: ((path: unknown, flags?: unknown, mode?: unknown) => {
+      fsControl.opens.push({
+        path: String(path),
+        flags: String(flags),
+        mode: typeof mode === "number" ? mode : 0,
+      });
+      return actual.openSync(path as never, flags as never, mode as never);
+    }) as typeof actual.openSync,
+    fsyncSync: ((fd: number) => {
+      fsControl.fsyncCalls += 1;
+      if (fsControl.failFsync) {
+        throw new Error("injected fsync failure");
+      }
+      return actual.fsyncSync(fd);
+    }) as typeof actual.fsyncSync,
+    writeSync: ((...args: unknown[]) => {
+      if (fsControl.failWrite) {
+        throw new Error("injected write failure");
+      }
+      return actual.writeSync(args[0] as never, args[1] as never, args[2] as never, args[3] as never);
+    }) as typeof actual.writeSync,
+    linkSync: ((source: unknown, destination: unknown) => {
+      if (fsControl.raceLink) {
+        actual.writeFileSync(destination as never, "race\n");
+      }
+      return actual.linkSync(source as never, destination as never);
+    }) as typeof actual.linkSync,
+  };
+});
 
 const DIG = (c: string): string => c.repeat(64);
 const SRC1 = DIG("a");
@@ -301,6 +346,39 @@ function citeUnitOf(spec: CiteSpec, citationId: string): JudgeCiteUnit {
 function bindingWith(over: Partial<JudgeCiteBinding>): JudgeCiteBinding {
   return { ...BINDING, seatMakers: { ...BINDING.seatMakers }, ...over };
 }
+function expectZeroActivity(port: FixturePort, outDir: string): void {
+  expect(port.calls).toEqual([]);
+  expect(port.probes).toEqual([]);
+  expect(readdirSync(outDir)).toEqual([]);
+}
+function goodProvenanceEntry(over: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    manifestDigest: DIG("8"),
+    primaryJudgeFileSha256: DIG("8"),
+    auditPrimaryJudgeFileSha256: null,
+    tieBreakFileSha256: DIG("8"),
+    partition: "dev",
+    claimLevel: "selection",
+    ...over,
+  };
+}
+function withCountingGetter(
+  base: Record<string, unknown>,
+  key: string,
+  value: unknown,
+): { readonly input: Record<string, unknown>; readonly count: () => number } {
+  let hits = 0;
+  const input = { ...base };
+  Object.defineProperty(input, key, {
+    enumerable: true,
+    configurable: true,
+    get: () => {
+      hits += 1;
+      return value;
+    },
+  });
+  return { input, count: () => hits };
+}
 
 describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
   it("primary_file_is_audit_free_and_parses_with_v1_parser", () => {
@@ -339,7 +417,7 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(bytes.endsWith("\n")).toBe(true);
     expect(canonicalBytes(JSON.parse(bytes) as unknown) + "\n").toBe(bytes);
     expect(result.bundle.primaryFile).toEqual(JSON.parse(bytes) as unknown);
-  }, 120_000);
+  });
 
   it("audit_file_separate_and_same_v1_schema", () => {
     const specs = defaultSpecs();
@@ -365,7 +443,7 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(quietManifest.auditJudgeUnitCount).toBe(0);
     expect(quietManifest.auditPrimaryJudgeFileDigest).toBeNull();
     expect(quietManifest.auditPrimaryJudgeFileSha256).toBeNull();
-  }, 120_000);
+  });
 
   it("files_are_atomic_0600_and_immutable", () => {
     const input = citeInput({ auditUnitIds: [unitIdFor(defaultSpecs(), "cit-a2")] });
@@ -388,7 +466,7 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     const again = citeInput({ outDir: input.outDir, auditUnitIds: [unitIdFor(defaultSpecs(), "cit-a2")] });
     expect(() => runJudgeCite(again)).toThrow(/immutable|EEXIST/);
     expect(readdirSync(input.outDir).sort()).toEqual(names);
-  }, 120_000);
+  });
 
   it("n_judge_enumeration_tags_is_audit", () => {
     const specs: CiteSpec[] = [
@@ -470,7 +548,7 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect([a1.outcome, a1.basis, a1.isAudit]).toEqual(["accepted", "unanimous_2of2", false]);
     const a2 = byUnit.get(unitIdFor(specs, "cit-a2"))!;
     expect([a2.outcome, a2.basis, a2.isAudit]).toEqual(["accepted", "unanimous_2of2", true]);
-  }, 120_000);
+  });
 
   it("closed_inputs_refused_before_port_and_writes", () => {
     const port = makePort();
@@ -495,31 +573,29 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     const badAuditPort = makePort();
     const badAudit = citeInput({ port: badAuditPort, auditUnitIds: ["no-such-unit"] });
     expect(() => runJudgeCite(badAudit)).toThrow(/audit/);
-    expect(badAuditPort.calls).toEqual([]);
-    expect(readdirSync(badAudit.outDir)).toEqual([]);
-    const badDigest = citeInput({ binding: bindingWith({ cardDigest: "zz" }) });
+    expectZeroActivity(badAuditPort, badAudit.outDir);
+    const badDigestPort = makePort();
+    const badDigest = citeInput({ port: badDigestPort, binding: bindingWith({ cardDigest: "zz" }) });
     expect(() => runJudgeCite(badDigest)).toThrow(/digest|cardDigest/);
-    expect(readdirSync(badDigest.outDir)).toEqual([]);
+    expectZeroActivity(badDigestPort, badDigest.outDir);
+    const badMakerPort = makePort();
     const badMaker = citeInput({
+      port: badMakerPort,
       binding: bindingWith({ seatMakers: { primaryA: "boreal", primaryB: "boreal", tieBreaker: "coral" } }),
     });
     expect(() => runJudgeCite(badMaker)).toThrow(/maker/);
-    expect(readdirSync(badMaker.outDir)).toEqual([]);
-    const bothDigests = citeInput({ binding: bindingWith({ stubDigest: DIG("7") }) });
+    expectZeroActivity(badMakerPort, badMaker.outDir);
+    const bothDigestsPort = makePort();
+    const bothDigests = citeInput({ port: bothDigestsPort, binding: bindingWith({ stubDigest: DIG("7") }) });
     expect(() => runJudgeCite(bothDigests)).toThrow(/stubDigest/);
-    expect(readdirSync(bothDigests.outDir)).toEqual([]);
+    expectZeroActivity(bothDigestsPort, bothDigests.outDir);
+    const fakeProvenancePort = makePort();
     const fakeProvenance = citeInput({
-      inputCacheProvenance: [{
-        manifestDigest: DIG("8"),
-        primaryJudgeFileSha256: DIG("8"),
-        auditPrimaryJudgeFileSha256: null,
-        tieBreakFileSha256: DIG("8"),
-        partition: "dev",
-        claimLevel: "selection",
-      }],
+      port: fakeProvenancePort,
+      inputCacheProvenance: [goodProvenanceEntry()] as never,
     });
     expect(() => runJudgeCite(fakeProvenance)).toThrow(/cache_provenance_mismatch/);
-    expect(readdirSync(fakeProvenance.outDir)).toEqual([]);
+    expectZeroActivity(fakeProvenancePort, fakeProvenance.outDir);
   });
 
   it("test_and_sealed_partitions_refused_before_bundle_read", () => {
@@ -559,7 +635,7 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(manifest.sourceBundleDigest).toBe(inline.bundleDigest);
     expect(() => readVerifiedCiteBundle({ manifest: form.manifest })).toThrow(/payload/);
     expect(() => readVerifiedCiteBundle({ manifest: inline, payload: form.payload })).toThrow(/payload/);
-  }, 120_000);
+  });
 
   it("cache_hit_records_preserve_source_runref_and_pass_verify", () => {
     const specC: CiteSpec = {
@@ -649,7 +725,363 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     const verified = verifyJudgeRunEvidence(secondBundle, registered);
     expect(verified.cachedTieBreakHits).toBe(1);
     expect(verified.primaryCompletedUnits).toBe(2);
-  }, 120_000);
+  });
+
+  it("fabricated_bundles_are_refused_by_the_enumerator", () => {
+    const verified = readVerifiedCiteBundle({ manifest: manifestOf(defaultSpecs()) });
+    const lookalike = { sourceBundleDigest: verified.sourceBundleDigest, entities: verified.entities };
+    expect(() => enumerateCiteJudgeUnits(lookalike as never)).toThrow(/verified/);
+    expect(() => assertVerifiedBundle(lookalike)).toThrow(/verified/);
+    const cloned = structuredClone(verified) as never;
+    expect(() => enumerateCiteJudgeUnits(cloned)).toThrow(/verified/);
+    const spread = { ...verified };
+    expect(() => enumerateCiteJudgeUnits(spread as never)).toThrow(/verified/);
+    expect(enumerateCiteJudgeUnits(verified).length).toBe(3);
+  });
+
+  it("verified_bundle_is_deep_frozen_and_detached_from_input", () => {
+    const manifest = manifestOf(defaultSpecs());
+    const verified = readVerifiedCiteBundle({ manifest });
+    expect(Object.isFrozen(verified)).toBe(true);
+    expect(Object.isFrozen(verified.entities)).toBe(true);
+    expect(Object.isFrozen(verified.entities[0]!.slots)).toBe(true);
+    expect(Object.isFrozen(verified.entities[0]!.slots[0]!.citations)).toBe(true);
+    const entity = verified.entities[0] as unknown as Record<string, unknown>;
+    expect(() => {
+      entity.entityId = "pkt-x";
+    }).toThrow(TypeError);
+    const slots = verified.entities[0]!.slots as unknown as { proposed: { value: string } }[];
+    expect(() => {
+      slots[0]!.proposed.value = "999 Rue Tamper";
+    }).toThrow(TypeError);
+    const entities = verified.entities as unknown as unknown[];
+    expect(() => {
+      entities.push({});
+    }).toThrow(TypeError);
+    const bundle = verified as unknown as Record<string, unknown>;
+    expect(() => {
+      bundle.sourceBundleDigest = DIG("9");
+    }).toThrow(TypeError);
+    const inputEntities = (manifest as unknown as Record<string, unknown>).entities as { slots: { proposed: { value: string } }[] }[];
+    inputEntities[0]!.slots[0]!.proposed.value = "999 Rue Tamper";
+    const units = enumerateCiteJudgeUnits(verified);
+    expect(units.length).toBe(3);
+    expect(units.map((unit) => unit.citation.value)).not.toContain("999 Rue Tamper");
+  });
+
+  it("binding_refusals_happen_before_any_port_activity", () => {
+    const makerPort = makePort();
+    const badMaker = citeInput({
+      port: makerPort,
+      binding: bindingWith({ seatMakers: { primaryA: "boreal", primaryB: "boreal", tieBreaker: "coral" } }),
+    });
+    expect(() => runJudgeCite(badMaker)).toThrow(/maker/);
+    expectZeroActivity(makerPort, badMaker.outDir);
+    const stubPort = makePort();
+    const stubInput = citeInput({ port: stubPort, binding: bindingWith({ stubDigest: DIG("7") }) });
+    expect(() => runJudgeCite(stubInput)).toThrow(/stubDigest/);
+    expectZeroActivity(stubPort, stubInput.outDir);
+    const cardPort = makePort();
+    const cardInput = citeInput({ port: cardPort, binding: bindingWith({ cardDigest: null }) });
+    expect(() => runJudgeCite(cardInput)).toThrow(/cardDigest/);
+    expectZeroActivity(cardPort, cardInput.outDir);
+    const datasetPort = makePort();
+    const datasetInput = citeInput({
+      port: datasetPort,
+      partition: "discovery",
+      claimLevel: "discovery",
+      binding: bindingWith({ stubDigest: DIG("7"), cardDigest: null }),
+    });
+    expect(() => runJudgeCite(datasetInput)).toThrow(/datasetDigest/);
+    expectZeroActivity(datasetPort, datasetInput.outDir);
+    const budgetPort = makePort();
+    const budgetInput = citeInput({ port: budgetPort, tieBreakBudget: { maxTieBreakRate: 2 } });
+    expect(() => runJudgeCite(budgetInput)).toThrow(/maxTieBreakRate/);
+    expectZeroActivity(budgetPort, budgetInput.outDir);
+    const allowlistPort = makePort();
+    const allowlistInput = citeInput({ port: allowlistPort, sealedMakerAllowlist: ["atlas", "coral"] });
+    expect(() => runJudgeCite(allowlistInput)).toThrow(/sealedMakerAllowlist/);
+    expectZeroActivity(allowlistPort, allowlistInput.outDir);
+    const unsortedPort = makePort();
+    const unsortedInput = citeInput({ port: unsortedPort, sealedMakerAllowlist: ["boreal", "atlas"] });
+    expect(() => runJudgeCite(unsortedInput)).toThrow(/sealedMakerAllowlist/);
+    expectZeroActivity(unsortedPort, unsortedInput.outDir);
+  });
+
+  it("eligible_key_collision_refused_before_port_activity", () => {
+    const specs: CiteSpec[] = [
+      {
+        entityId: "pkt-b",
+        slotKey: "office[0].street",
+        fieldPath: "office.street",
+        value: "100 Rue B",
+        citations: [{ citationId: "cit-b1", quote: "100 Rue B", sha: SRC1 }],
+      },
+      {
+        entityId: "pkt-c",
+        slotKey: "office[1].street",
+        fieldPath: "office.street",
+        value: "100 Rue B",
+        citations: [{ citationId: "cit-b1", quote: "100 Rue B", sha: SRC1 }],
+      },
+    ];
+    const port = makePort();
+    const input = citeInput({ port, bundle: { manifest: manifestOf(specs) } });
+    expect(() => runJudgeCite(input)).toThrow(/eligible_keys_not_unique/);
+    expectZeroActivity(port, input.outDir);
+  });
+
+  it("array_and_provenance_inputs_are_strictly_closed_before_dispatch", () => {
+    const nullAuditPort = makePort();
+    const nullAudit = citeInput({ port: nullAuditPort, auditUnitIds: null as never });
+    expect(() => runJudgeCite(nullAudit)).toThrow(/auditUnitIds must be an array/);
+    expectZeroActivity(nullAuditPort, nullAudit.outDir);
+    const nullProvPort = makePort();
+    const nullProv = citeInput({ port: nullProvPort, inputCacheProvenance: null as never });
+    expect(() => runJudgeCite(nullProv)).toThrow(/inputCacheProvenance must be an array/);
+    expectZeroActivity(nullProvPort, nullProv.outDir);
+    const dispatchPort = makePort();
+    const badDispatch = citeInput({ port: dispatchPort, primaryDispatch: null as never });
+    expect(() => runJudgeCite(badDispatch)).toThrow(/primaryDispatch/);
+    expectZeroActivity(dispatchPort, badDispatch.outDir);
+    const nullTbpPort = makePort();
+    const nullTbp = citeInput({ port: nullTbpPort, tieBreakPartitions: null as never });
+    expect(() => runJudgeCite(nullTbp)).toThrow(/tieBreakPartitions must be an array/);
+    expectZeroActivity(nullTbpPort, nullTbp.outDir);
+    const emptyTbpPort = makePort();
+    const emptyTbp = citeInput({ port: emptyTbpPort, tieBreakPartitions: [] });
+    expect(() => runJudgeCite(emptyTbp)).toThrow(/non-empty/);
+    expectZeroActivity(emptyTbpPort, emptyTbp.outDir);
+    const unsortedTbpPort = makePort();
+    const unsortedTbp = citeInput({ port: unsortedTbpPort, tieBreakPartitions: ["discovery", "dev"] });
+    expect(() => runJudgeCite(unsortedTbp)).toThrow(/sorted unique/);
+    expectZeroActivity(unsortedTbpPort, unsortedTbp.outDir);
+    let getterHits = 0;
+    const accessorArray: unknown[] = [];
+    Object.defineProperty(accessorArray, "0", {
+      enumerable: true,
+      configurable: true,
+      get: () => {
+        getterHits += 1;
+        return "cit-b1";
+      },
+    });
+    accessorArray.length = 1;
+    const accessorPort = makePort();
+    const accessorAudit = citeInput({ port: accessorPort, auditUnitIds: accessorArray as never });
+    expect(() => runJudgeCite(accessorAudit)).toThrow(/enumerable data/);
+    expect(getterHits).toBe(0);
+    expectZeroActivity(accessorPort, accessorAudit.outDir);
+    const holePort = makePort();
+    const holeArray: unknown[] = [];
+    holeArray.length = 1;
+    const holeAudit = citeInput({ port: holePort, auditUnitIds: holeArray as never });
+    expect(() => runJudgeCite(holeAudit)).toThrow(/holes/);
+    expectZeroActivity(holePort, holeAudit.outDir);
+    const extraPort = makePort();
+    const extraArray = ["cit-b1"] as unknown as Record<string, unknown>;
+    extraArray.surprise = 1;
+    const extraAudit = citeInput({ port: extraPort, auditUnitIds: extraArray as never });
+    expect(() => runJudgeCite(extraAudit)).toThrow(/extra properties/);
+    expectZeroActivity(extraPort, extraAudit.outDir);
+    const unknownKeyPort = makePort();
+    const unknownKey = citeInput({ port: unknownKeyPort, inputCacheProvenance: [goodProvenanceEntry({ surprise: 1 })] as never });
+    expect(() => runJudgeCite(unknownKey)).toThrow(/closed/);
+    expectZeroActivity(unknownKeyPort, unknownKey.outDir);
+    const missingPort = makePort();
+    const missingEntry = goodProvenanceEntry();
+    delete missingEntry.claimLevel;
+    const missingProv = citeInput({ port: missingPort, inputCacheProvenance: [missingEntry] as never });
+    expect(() => runJudgeCite(missingProv)).toThrow(/missing required key claimLevel/);
+    expectZeroActivity(missingPort, missingProv.outDir);
+    const sealedPort = makePort();
+    const sealedProv = citeInput({ port: sealedPort, inputCacheProvenance: [goodProvenanceEntry({ partition: "eval-sealed" })] as never });
+    expect(() => runJudgeCite(sealedProv)).toThrow(/eval-sealed/);
+    expectZeroActivity(sealedPort, sealedProv.outDir);
+    const badDigestPort = makePort();
+    const badDigestProv = citeInput({ port: badDigestPort, inputCacheProvenance: [goodProvenanceEntry({ manifestDigest: "zz" })] as never });
+    expect(() => runJudgeCite(badDigestProv)).toThrow(/manifestDigest must be 64-hex/);
+    expectZeroActivity(badDigestPort, badDigestProv.outDir);
+    const dupePort = makePort();
+    const dupeProv = citeInput({ port: dupePort, inputCacheProvenance: [goodProvenanceEntry(), goodProvenanceEntry()] as never });
+    expect(() => runJudgeCite(dupeProv)).toThrow(/duplicate cache provenance/);
+    expectZeroActivity(dupePort, dupeProv.outDir);
+    const inheritedEntry: Record<string, unknown> = Object.create({ surprise: 1 });
+    Object.assign(inheritedEntry, goodProvenanceEntry());
+    const inheritedPort = makePort();
+    const inheritedProv = citeInput({ port: inheritedPort, inputCacheProvenance: [inheritedEntry] as never });
+    expect(() => runJudgeCite(inheritedProv)).toThrow(/prototype/);
+    expectZeroActivity(inheritedPort, inheritedProv.outDir);
+  });
+
+  it("descriptor_defects_on_allowed_keys_refuse_without_invoking_getters", () => {
+    const runRefPort = makePort();
+    const runRefBase = citeInput({ port: runRefPort });
+    const runRefGetter = withCountingGetter(runRefBase as unknown as Record<string, unknown>, "runRef", "run-cite-1");
+    expect(() => runJudgeCite(runRefGetter.input as unknown as JudgeCiteInput)).toThrow(/enumerable data/);
+    expect(runRefGetter.count()).toBe(0);
+    expectZeroActivity(runRefPort, runRefBase.outDir);
+    const hiddenPort = makePort();
+    const hiddenBase = citeInput({ port: hiddenPort });
+    const hidden: Record<string, unknown> = { ...(hiddenBase as unknown as Record<string, unknown>) };
+    Object.defineProperty(hidden, "runRef", { value: "run-cite-1", enumerable: false });
+    expect(() => runJudgeCite(hidden as unknown as JudgeCiteInput)).toThrow(/enumerable/);
+    expectZeroActivity(hiddenPort, hiddenBase.outDir);
+    const missingPort = makePort();
+    const missingBase = citeInput({ port: missingPort });
+    const missingInput: Record<string, unknown> = { ...(missingBase as unknown as Record<string, unknown>) };
+    delete missingInput.runRef;
+    expect(() => runJudgeCite(missingInput as unknown as JudgeCiteInput)).toThrow(/missing required key runRef/);
+    expectZeroActivity(missingPort, missingBase.outDir);
+    const bindingPort = makePort();
+    const bindingBase = { ...BINDING, seatMakers: { ...BINDING.seatMakers } } as unknown as Record<string, unknown>;
+    const bindingGetter = withCountingGetter(bindingBase, "cardDigest", DIG("3"));
+    const bindingInput = citeInput({ port: bindingPort, binding: bindingGetter.input as never });
+    expect(() => runJudgeCite(bindingInput)).toThrow(/enumerable data/);
+    expect(bindingGetter.count()).toBe(0);
+    expectZeroActivity(bindingPort, bindingInput.outDir);
+    const noIdBinding: Record<string, unknown> = { ...BINDING, seatMakers: { ...BINDING.seatMakers } };
+    delete noIdBinding.judgeConfigId;
+    const noIdPort = makePort();
+    const noIdInput = citeInput({ port: noIdPort, binding: noIdBinding as never });
+    expect(() => runJudgeCite(noIdInput)).toThrow(/missing required key judgeConfigId/);
+    expectZeroActivity(noIdPort, noIdInput.outDir);
+    const makerPort = makePort();
+    const makerGetter = withCountingGetter({ primaryA: "atlas", primaryB: "boreal", tieBreaker: "coral" }, "primaryA", "atlas");
+    const makerInput = citeInput({ port: makerPort, binding: bindingWith({ seatMakers: makerGetter.input as never }) });
+    expect(() => runJudgeCite(makerInput)).toThrow(/enumerable data/);
+    expect(makerGetter.count()).toBe(0);
+    expectZeroActivity(makerPort, makerInput.outDir);
+    const shortMakers: Record<string, unknown> = { primaryA: "atlas", primaryB: "boreal" };
+    const shortPort = makePort();
+    const shortInput = citeInput({ port: shortPort, binding: bindingWith({ seatMakers: shortMakers as never }) });
+    expect(() => runJudgeCite(shortInput)).toThrow(/missing required key tieBreaker/);
+    expectZeroActivity(shortPort, shortInput.outDir);
+    const extraMakers = { primaryA: "atlas", primaryB: "boreal", tieBreaker: "coral", surprise: "x" };
+    const extraMakerPort = makePort();
+    const extraMakerInput = citeInput({ port: extraMakerPort, binding: bindingWith({ seatMakers: extraMakers as never }) });
+    expect(() => runJudgeCite(extraMakerInput)).toThrow(/closed/);
+    expectZeroActivity(extraMakerPort, extraMakerInput.outDir);
+    const stringMakersPort = makePort();
+    const stringMakers = citeInput({ port: stringMakersPort, binding: bindingWith({ seatMakers: "atlas" as never }) });
+    expect(() => runJudgeCite(stringMakers)).toThrow(/seatMakers must be an object/);
+    expectZeroActivity(stringMakersPort, stringMakers.outDir);
+    const seatGetter = withCountingGetter(seatOf("atlas-seat-1", IA) as unknown as Record<string, unknown>, "provider", "mesh");
+    const seatTrio = { ...TRIO, primaryA: seatGetter.input };
+    const seatPort = makePort();
+    const seatInput = citeInput({ port: seatPort, trio: seatTrio as never });
+    expect(() => runJudgeCite(seatInput)).toThrow(/enumerable data/);
+    expect(seatGetter.count()).toBe(0);
+    expectZeroActivity(seatPort, seatInput.outDir);
+    const identityGetter = withCountingGetter({ ...IA }, "model", "model-a");
+    const badIdentitySeat = { provider: "mesh", seatId: "atlas-seat-1", identity: identityGetter.input };
+    const identityTrio = { ...TRIO, primaryA: badIdentitySeat };
+    const identityPort = makePort();
+    const identityInput = citeInput({ port: identityPort, trio: identityTrio as never });
+    expect(() => runJudgeCite(identityInput)).toThrow(/enumerable data/);
+    expect(identityGetter.count()).toBe(0);
+    expectZeroActivity(identityPort, identityInput.outDir);
+    const shortTrio: Record<string, unknown> = { primaryA: TRIO.primaryA, primaryB: TRIO.primaryB };
+    const shortTrioPort = makePort();
+    const shortTrioInput = citeInput({ port: shortTrioPort, trio: shortTrio as never });
+    expect(() => runJudgeCite(shortTrioInput)).toThrow(/missing required key tieBreaker/);
+    expectZeroActivity(shortTrioPort, shortTrioInput.outDir);
+    const stringSeatTrio = { ...TRIO, primaryA: "atlas-seat-1" };
+    const stringSeatPort = makePort();
+    const stringSeatInput = citeInput({ port: stringSeatPort, trio: stringSeatTrio as never });
+    expect(() => runJudgeCite(stringSeatInput)).toThrow(/trio primaryA must be an object/);
+    expectZeroActivity(stringSeatPort, stringSeatInput.outDir);
+    const bundleGetter = withCountingGetter({ manifest: manifestOf(defaultSpecs()) }, "manifest", manifestOf(defaultSpecs()));
+    expect(() => readVerifiedCiteBundle(bundleGetter.input as never)).toThrow(/enumerable data/);
+    expect(bundleGetter.count()).toBe(0);
+    const noManifest: Record<string, unknown> = {};
+    expect(() => readVerifiedCiteBundle(noManifest as never)).toThrow(/missing required key manifest/);
+  });
+
+  it("tampered_bulk_payload_refused_before_port_activity_and_writes", () => {
+    const inline = manifestOf(defaultSpecs());
+    const form = payloadForm(inline);
+    const tampered = structuredClone(form.payload) as { entities: { slots: { proposed: { value: string } }[] }[]; bundleDigest: string };
+    tampered.entities[0]!.slots[0]!.proposed.value = "999 Rue Tamper";
+    expect(tampered.bundleDigest).toBe(inline.bundleDigest);
+    expect(() => readVerifiedCiteBundle({ manifest: form.manifest, payload: tampered })).toThrow(/bundleDigest/);
+    const port = makePort();
+    const input = citeInput({ port, bundle: { manifest: form.manifest, payload: tampered } });
+    expect(() => runJudgeCite(input)).toThrow(/bundleDigest/);
+    expectZeroActivity(port, input.outDir);
+    const mismatchedPort = makePort();
+    const mismatched = structuredClone(form.payload) as { bundleDigest: string };
+    mismatched.bundleDigest = DIG("9");
+    const mismatchedInput = citeInput({ port: mismatchedPort, bundle: { manifest: form.manifest, payload: mismatched } });
+    expect(() => runJudgeCite(mismatchedInput)).toThrow(/bundleDigest/);
+    expectZeroActivity(mismatchedPort, mismatchedInput.outDir);
+  });
+
+  it("stale_audit_file_refused_when_run_declares_no_audit_units", () => {
+    const port = makePort();
+    const input = citeInput({ port });
+    writeFileSync(join(input.outDir, "judge-audit-verdicts.json"), "stale\n");
+    expect(() => runJudgeCite(input)).toThrow(/immutable/);
+    expect(port.calls).toEqual([]);
+    expect(port.probes).toEqual([]);
+    expect(readFileSync(join(input.outDir, "judge-audit-verdicts.json"), "utf8")).toBe("stale\n");
+    expect(readdirSync(input.outDir)).toEqual(["judge-audit-verdicts.json"]);
+  });
+
+  it("publication_never_clobbers_a_racing_destination", () => {
+    const dir = tmpDir();
+    const dest = join(dir, "judge-verdicts.json");
+    fsControl.raceLink = true;
+    try {
+      expect(() => writeImmutable0600(dest, "new\n")).toThrow(/immutable/);
+    } finally {
+      fsControl.raceLink = false;
+    }
+    expect(readFileSync(dest, "utf8")).toBe("race\n");
+    expect(readdirSync(dir)).toEqual(["judge-verdicts.json"]);
+  });
+
+  it("write_and_fsync_failures_clean_temp_and_leave_no_destination", () => {
+    const fsyncDirPath = tmpDir();
+    const fsyncDest = join(fsyncDirPath, "judge-verdicts.json");
+    fsControl.failFsync = true;
+    try {
+      expect(() => writeImmutable0600(fsyncDest, "x\n")).toThrow(/write_failed/);
+    } finally {
+      fsControl.failFsync = false;
+    }
+    expect(existsSync(fsyncDest)).toBe(false);
+    expect(readdirSync(fsyncDirPath)).toEqual([]);
+    const writeDirPath = tmpDir();
+    const writeDest = join(writeDirPath, "judge-verdicts.json");
+    fsControl.failWrite = true;
+    try {
+      expect(() => writeImmutable0600(writeDest, "x\n")).toThrow(/write_failed/);
+    } finally {
+      fsControl.failWrite = false;
+    }
+    expect(existsSync(writeDest)).toBe(false);
+    expect(readdirSync(writeDirPath)).toEqual([]);
+  });
+
+  it("temp_file_lives_in_target_dir_and_directory_is_synced", () => {
+    const dir = tmpDir();
+    const dest = join(dir, "judge-verdicts.json");
+    fsControl.opens = [];
+    fsControl.fsyncCalls = 0;
+    writeImmutable0600(dest, "payload\n");
+    const tempOpens = fsControl.opens.filter((entry) => entry.flags === "wx");
+    expect(tempOpens.length).toBe(1);
+    const tempPath = tempOpens[0]!.path;
+    expect(dirname(tempPath)).toBe(dir);
+    expect(tempPath).toContain(".judge-verdicts.json.tmp-");
+    expect(tempOpens[0]!.mode).toBe(0o600);
+    expect(fsControl.fsyncCalls).toBeGreaterThanOrEqual(2);
+    expect(fsControl.opens.some((entry) => entry.path === dir)).toBe(true);
+    expect(readFileSync(dest, "utf8")).toBe("payload\n");
+    expect(statSync(dest).mode & 0o777).toBe(0o600);
+    expect(readdirSync(dir)).toEqual(["judge-verdicts.json"]);
+  });
 });
 
 

@@ -4,6 +4,7 @@
 // units are tagged `isAudit`; every other unit is a residual judge unit.
 import type { CiteJudgeUnit, VerifiedCiteBundle } from "./judge-bundle.js";
 import { assertVerifiedBundle } from "./judge-bundle.js";
+import { closedArrayValues } from "./judge-bundle-closed.js";
 import { failCite } from "./judge-bundle-write.js";
 import { isDigest } from "../ontology-guardian/types.js";
 import type { JudgeCiteUnit } from "./judge-types.js";
@@ -12,11 +13,9 @@ const trimmedText = (value: unknown): value is string =>
   typeof value === "string" && value.trim().length > 0 && value === value.trim();
 
 function validateAuditUnitIds(value: readonly string[]): readonly string[] {
-  if (!Array.isArray(value)) {
-    failCite("audit_unit_ids", "auditUnitIds must be an array of unit ids");
-  }
+  const entries = closedArrayValues(value, "auditUnitIds");
   const seen = new Set<string>();
-  for (const entry of value as readonly unknown[]) {
+  for (const entry of entries) {
     if (!trimmedText(entry)) {
       failCite("audit_unit_ids", "auditUnitIds entries must be trimmed non-empty strings");
     }
@@ -25,7 +24,7 @@ function validateAuditUnitIds(value: readonly string[]): readonly string[] {
     }
     seen.add(entry);
   }
-  return value;
+  return entries as readonly string[];
 }
 
 function unitIdFor(triple: string, occurrence: number): string {

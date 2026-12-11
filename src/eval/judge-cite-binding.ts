@@ -6,6 +6,7 @@ import { closedPlainRecord } from "./judge-bundle-closed.js";
 import { failCite } from "./judge-bundle-write.js";
 import type { DigestOrNull } from "./judge-manifest.js";
 import { makerOfSeat } from "./maker-map.js";
+import type { JudgeClaimLevel, JudgePartition } from "./judge-manifest.js";
 import type { JudgeSeat, Sha256Hex } from "./judge-types.js";
 import type { JudgeTrio } from "./judge-trio.js";
 
@@ -82,6 +83,54 @@ export function validateCiteBinding(value: unknown): JudgeCiteBinding {
     testSelectionDigest: digests.testSelectionDigest!,
     seatMakers: validateSeatMakers(record.seatMakers),
   });
+}
+
+/**
+ * Manifest binding rules that depend only on the binding, partition and claim
+ * level (the digest iff-rules of the closed manifest parser), checked before
+ * dispatch so an unbindable run never consumes a judge call.
+ */
+export function assertBindingForPartition(
+  binding: JudgeCiteBinding,
+  partition: JudgePartition,
+  claimLevel: JudgeClaimLevel,
+): void {
+  const discovery = claimLevel === "discovery";
+  if (discovery) {
+    if (!isDigest(binding.stubDigest)) {
+      failCite("binding_digest", "binding stubDigest must be 64-hex on discovery");
+    }
+    if (binding.cardDigest !== null) {
+      failCite("binding_digest", "binding cardDigest must be null on discovery");
+    }
+    if (binding.datasetDigest !== null) {
+      failCite("binding_digest", "binding datasetDigest must be null on discovery");
+    }
+  } else {
+    if (!isDigest(binding.cardDigest)) {
+      failCite("binding_digest", "binding cardDigest must be 64-hex unless discovery");
+    }
+    if (binding.stubDigest !== null) {
+      failCite("binding_digest", "binding stubDigest must be null unless discovery");
+    }
+    if (!isDigest(binding.datasetDigest)) {
+      failCite("binding_digest", "binding datasetDigest must be 64-hex unless discovery");
+    }
+    if (!isDigest(binding.extractionRunDigest)) {
+      failCite("binding_digest", "binding extractionRunDigest must be 64-hex unless discovery");
+    }
+  }
+  const needsTuning = partition === "test" || partition === "eval-open" || partition === "eval-sealed";
+  if (needsTuning && !isDigest(binding.tuningRecordDigest)) {
+    failCite("binding_digest", "binding tuningRecordDigest must be 64-hex on this partition");
+  }
+  const needsSelection = partition === "eval-open" || partition === "eval-sealed";
+  if (needsSelection && !isDigest(binding.testSelectionDigest)) {
+    failCite("binding_digest", "binding testSelectionDigest must be 64-hex on this partition");
+  }
+  if (!needsSelection && binding.testSelectionDigest !== null) {
+    failCite("binding_digest", "binding testSelectionDigest must be null on this partition");
+  }
 }
 
 function assertMakerAgrees(seat: JudgeSeat, supplied: string, label: string): void {
