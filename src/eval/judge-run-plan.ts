@@ -18,12 +18,12 @@ export interface TiePlanOptions {
 }
 
 /** Disabled partitions plan no dispatch and no cache consultation at all. */
-export function planTieBreaks(
+export async function planTieBreaks(
   input: JudgeRunCoreInput,
   opts: TiePlanOptions,
   keyTs: readonly Sha256Hex[],
   unitByKey: ReadonlyMap<Sha256Hex, JudgeRunUnit>,
-): TiePlan {
+): Promise<TiePlan> {
   const byKey = new Map<Sha256Hex, Dispatch>();
   const sourceByKey = new Map<Sha256Hex, Sha256Hex>();
   const uniqueKeys = uniqueAscendingKeys(keyTs);
@@ -48,7 +48,7 @@ export function planTieBreaks(
       byKey.set(key, { kind: "budget_cap_stopped" });
       continue;
     }
-    const call = dispatchSeat(input.port, input.trio.tieBreaker, unitByKey.get(key)!);
+    const call = await dispatchSeat(input.port, input.trio.tieBreaker, unitByKey.get(key)!);
     byKey.set(key, call);
     if (call.kind !== "unavailable") {
       attempted += 1;

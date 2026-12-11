@@ -87,11 +87,11 @@ const baseInput = (port: ExecutionPort, over: Partial<JudgeRunInput> = {}): Judg
   cacheStore: createOpenCacheStore([]),
   ...over,
 });
-const runs = (units: readonly JudgeRunUnit[], port: ExecutionPort, over: Partial<JudgeRunInput> = {}): JudgeRunResult =>
+const runs = async (units: readonly JudgeRunUnit[], port: ExecutionPort, over: Partial<JudgeRunInput> = {}): Promise<JudgeRunResult> =>
   runJudge(capability(), baseInput(port, { units, ...over }));
-const refusalOf = (input: unknown, port: FixturePort): string => {
+const refusalOf = async (input: unknown, port: FixturePort): Promise<string> => {
   try {
-    runJudge(capability(), input as JudgeRunInput);
+    await runJudge(capability(), input as JudgeRunInput);
   } catch (error) {
     expect(port.probes).toEqual([]);
     expect(port.calls).toEqual([]);
@@ -105,7 +105,7 @@ afterEach(() => {
 });
 
 describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
-  it("unanimous_and_primary_failure_skip_third_judge", () => {
+  it("unanimous_and_primary_failure_skip_third_judge", async () => {
     const port = makePort({
       [at("seat-a", 3)]: { kind: "verdict", acceptable: false },
       [at("seat-b", 3)]: { kind: "verdict", acceptable: false },
@@ -113,7 +113,7 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
       [at("seat-a", 5)]: { kind: "failed", subCause: "timeout" },
       [at("seat-a", 6)]: "unavailable",
     });
-    const result = runs([unit(1), unit(2), unit(3), unit(4), unit(5), unit(6)], port);
+    const result = await runs([unit(1), unit(2), unit(3), unit(4), unit(5), unit(6)], port);
     expect(thirdCalls(port)).toEqual([]);
     expect(thirdProbes(port)).toEqual([]);
     expect(result.keyLedger.tieBreak).toEqual([]);
@@ -127,7 +127,7 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     expect(port.probes.filter((probe) => probe.seat.seatId === "seat-a" && probe.payload.value === "6 rue Exemple")).toHaveLength(1);
   });
 
-  it("failure_and_abstention_are_distinct_closed_statuses", () => {
+  it("failure_and_abstention_are_distinct_closed_statuses", async () => {
     const port = makePort({
       [at("seat-a", 1)]: { kind: "failed", subCause: "timeout" },
       [at("seat-b", 1)]: { kind: "failed", subCause: "transport_error" },
@@ -138,7 +138,7 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
       [at("seat-a", 4)]: { kind: "failed", subCause: "malformed_output" },
       [at("seat-b", 4)]: { kind: "abstained" },
     });
-    const live = runs([unit(1), unit(2), unit(3), unit(4)], port);
+    const live = await runs([unit(1), unit(2), unit(3), unit(4)], port);
     expect(live.units.map((outcome) => outcome.resolution)).toEqual([
       { kind: "primary_unresolved", status: "primary_failed", subCause: "timeout" },
       { kind: "primary_unresolved", status: "primary_abstained" },
@@ -156,7 +156,7 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     expect(ledgerOrder).toEqual([...ledgerOrder].sort());
 
     const broken = makePort();
-    const prestage = runs([unit(1), unit(2)], broken, { primaryDispatch: "prestage" });
+    const prestage = await runs([unit(1), unit(2)], broken, { primaryDispatch: "prestage" });
     expect(broken.probes).toEqual([]);
     expect(broken.calls).toEqual([]);
     expect(prestage.units.map((outcome) => outcome.resolution)).toEqual([
@@ -164,11 +164,11 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
       { kind: "primary_unresolved", status: "primary_missing_record" }]);
     expect(prestage.keyLedger.primary.every((entry) => entry.disposition === "missing_record")).toBe(true);
 
-    const thirdFailed = runs([unit(1)], makePort({
+    const thirdFailed = await runs([unit(1)], makePort({
       [at("seat-b", 1)]: { kind: "verdict", acceptable: false }, [at("seat-t", 1)]: { kind: "failed", subCause: "timeout" } }));
-    const thirdAbstained = runs([unit(1)], makePort({
+    const thirdAbstained = await runs([unit(1)], makePort({
       [at("seat-b", 1)]: { kind: "verdict", acceptable: false }, [at("seat-t", 1)]: { kind: "abstained" } }));
-    const thirdDown = runs([unit(1)], makePort({
+    const thirdDown = await runs([unit(1)], makePort({
       [at("seat-b", 1)]: { kind: "verdict", acceptable: false }, [at("seat-t", 1)]: "unavailable" }));
     expect(thirdFailed.units[0]!.resolution).toEqual({ kind: "tie_unresolved", status: "third_judge_failed", subCause: "timeout" });
     expect(thirdAbstained.units[0]!.resolution).toEqual({ kind: "tie_unresolved", status: "third_judge_abstained" });
@@ -185,20 +185,20 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     const direct: JudgeTrio = { primaryA: seat("openai", "o-a", A), primaryB: seat("mesh", "seat-b", B), tieBreaker: seat("mesh", "seat-t", T) };
     vi.stubEnv("OPENAI_API_KEY", "");
     const bare = makePort();
-    const refused = runs([unit(1)], bare, { trio: direct });
+    const refused = await runs([unit(1)], bare, { trio: direct });
     expect(refused.units[0]!.resolution).toEqual({ kind: "primary_unresolved", status: "primary_unavailable" });
     expect(bare.calls.some((call) => call.seat.seatId === "o-a")).toBe(false);
     vi.stubEnv("OPENAI_API_KEY", "fake-openai-key");
     const fake = makePort();
-    const seen = runs([unit(1)], fake, { trio: direct });
+    const seen = await runs([unit(1)], fake, { trio: direct });
     expect(fake.calls.find((call) => call.seat.seatId === "o-a")!.credential).toBe("fake-openai-key");
     expect(fake.probes.find((probe) => probe.seat.seatId === "o-a")!.credential).toBeNull();
     expect(seen.units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
   });
 
-  it("third_judge_payload_is_verdict_blind", () => {
+  it("third_judge_payload_is_verdict_blind", async () => {
     const port = makePort({ [at("seat-b", 1)]: { kind: "verdict", acceptable: false } });
-    const result = runs([unit(1), unit(2)], port);
+    const result = await runs([unit(1), unit(2)], port);
     expect(result.units[0]!.resolution).toEqual({ kind: "tie_broken", acceptable: true });
     const third = port.calls.find((call) => call.seat.seatId === "seat-t")!;
     const primary = port.calls.find((call) => call.seat.seatId === "seat-a" && call.payload.value === "1 rue Exemple")!;
@@ -218,14 +218,14 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
       .not.toContain("seat-a");
   });
 
-  it("open_split_resolves_2of3_and_1of3", () => {
+  it("open_split_resolves_2of3_and_1of3", async () => {
     const port = makePort({
       [at("seat-b", 1)]: { kind: "verdict", acceptable: false },
       [at("seat-t", 1)]: { kind: "verdict", acceptable: true },
       [at("seat-b", 2)]: { kind: "verdict", acceptable: false },
       [at("seat-t", 2)]: { kind: "verdict", acceptable: false },
     });
-    const open = runs([unit(1), unit(2)], port);
+    const open = await runs([unit(1), unit(2)], port);
     expect(open.units.map((outcome) => outcome.resolution)).toEqual([
       { kind: "tie_broken", acceptable: true }, { kind: "tie_broken", acceptable: false }]);
     expect(open.uniqueTieBreakKeys).toBe(2);
@@ -237,7 +237,7 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
 
     // Identical keyed preimages are one unique third-judge key and one live call (§5.4 U_tb).
     const duplicatePort = makePort({ [at("seat-b", 1)]: { kind: "verdict", acceptable: false } });
-    const duplicate = runs([unit(1), { ...unit(1), unitId: "u-1b" }], duplicatePort);
+    const duplicate = await runs([unit(1), { ...unit(1), unitId: "u-1b" }], duplicatePort);
     expect(thirdCalls(duplicatePort)).toHaveLength(1);
     expect(duplicate.uniqueTieBreakKeys).toBe(1);
     expect(duplicate.attemptedLiveTieBreakCalls).toBe(1);
@@ -245,13 +245,13 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
       { kind: "tie_broken", acceptable: true }, { kind: "tie_broken", acceptable: true }]);
 
     const sealedPort = makePort({ [at("seat-b", 1)]: { kind: "verdict", acceptable: false } });
-    expect(refusalOf(baseInput(sealedPort, { units: [unit(1), unit(2)], partition: "eval-sealed" }), sealedPort))
+    expect(await refusalOf(baseInput(sealedPort, { units: [unit(1), unit(2)], partition: "eval-sealed" }), sealedPort))
       .toMatch(/EVAL_SEALED_REFUSED/);
     expect(thirdProbes(sealedPort)).toEqual([]);
     expect(thirdCalls(sealedPort)).toEqual([]);
   });
 
-  it("arbitration_dispatches_ascending_unique_third_keys", () => {
+  it("arbitration_dispatches_ascending_unique_third_keys", async () => {
     const split: Script = { [at("seat-b", 1)]: { kind: "verdict", acceptable: false }, [at("seat-b", 2)]: { kind: "verdict", acceptable: false },
       [at("seat-b", 3)]: { kind: "verdict", acceptable: false } };
     const port = makePort(split);
@@ -259,7 +259,7 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     // only way the two third-seat calls can come out in the other order.
     const [highKeyUnit, lowKeyUnit] = keyTOf(1) < keyTOf(3) ? [3, 1] : [1, 3];
     expect(keyTOf(highKeyUnit) > keyTOf(lowKeyUnit)).toBe(true);
-    const result = runs([unit(highKeyUnit), unit(lowKeyUnit)], port);
+    const result = await runs([unit(highKeyUnit), unit(lowKeyUnit)], port);
     const thirdKeys = thirdCalls(port).map((call) => judgeKeyOf(citationOf(call.payload.value), T));
     expect(thirdKeys).toEqual([keyTOf(lowKeyUnit), keyTOf(highKeyUnit)]);
     expect(thirdKeys).toHaveLength(2);
@@ -269,22 +269,22 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     expect(thirdProbes(port)).toHaveLength(2);
 
     const unanimous = makePort();
-    runs([unit(1), unit(2)], unanimous);
+    await runs([unit(1), unit(2)], unanimous);
     expect(thirdProbes(unanimous)).toEqual([]);
     expect(thirdCalls(unanimous)).toEqual([]);
 
     const incomplete = makePort({ [at("seat-a", 1)]: { kind: "failed", subCause: "timeout" } });
-    runs([unit(1), unit(2)], incomplete);
+    await runs([unit(1), unit(2)], incomplete);
     expect(thirdProbes(incomplete)).toEqual([]);
     expect(thirdCalls(incomplete)).toEqual([]);
 
     const sealed = makePort({ [at("seat-b", 1)]: { kind: "verdict", acceptable: false } });
-    expect(refusalOf(baseInput(sealed, { units: [unit(1)], partition: "eval-sealed" }), sealed)).toMatch(/EVAL_SEALED_REFUSED/);
+    expect(await refusalOf(baseInput(sealed, { units: [unit(1)], partition: "eval-sealed" }), sealed)).toMatch(/EVAL_SEALED_REFUSED/);
     expect(thirdProbes(sealed)).toEqual([]);
     expect(thirdCalls(sealed)).toEqual([]);
   });
 
-  it("malformed_port_outcomes_are_refused", () => {
+  it("malformed_port_outcomes_are_refused", async () => {
     const malformed: readonly unknown[] = [
       null, "verdict", [], { kind: "timeout" }, { kind: "verdict" }, { kind: "verdict", acceptable: "yes" },
       { kind: "verdict", acceptable: true, reasonCode: "no-support" },
@@ -307,12 +307,12 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
           return outcome as SeatCallOutcome;
         },
       };
-      expect(() => runs([unit(1)], port)).toThrow(/eval-judge-run/);
+      await expect(runs([unit(1)], port)).rejects.toThrow(/eval-judge-run/);
       expect(probes.filter((probe) => probe.seat.seatId === "seat-t")).toEqual([]);
       expect(calls.filter((call) => call.seat.seatId === "seat-t")).toEqual([]);
     }
     const open = makePort({ [at("seat-a", 1)]: { kind: "verdict", acceptable: true, reasonCode: "verbatim-support" } });
-    const openRun = runs([unit(1)], open);
+    const openRun = await runs([unit(1)], open);
     expect(openRun.units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
     expect(openRun.units[0]!.primaryAReasonCode).toBe("verbatim-support");
     expect(openRun.units[0]!.primaryBReasonCode).toBeUndefined();
@@ -322,7 +322,7 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
       [at("seat-b", 1)]: { kind: "verdict", acceptable: false, reasonCode: "contradicted" },
       [at("seat-t", 1)]: { kind: "verdict", acceptable: false, reasonCode: "no-support" },
     });
-    const splitRun = runs([unit(1)], splitPort);
+    const splitRun = await runs([unit(1)], splitPort);
     expect(splitRun.units[0]!.primaryAReasonCode).toBe("paraphrase-support");
     expect(splitRun.units[0]!.primaryBReasonCode).toBe("contradicted");
     expect(splitRun.units[0]!.tieBreakerReasonCode).toBe("no-support");
@@ -330,10 +330,10 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
       availability: () => "maybe" as unknown as "available",
       call: () => { throw new Error("call must not be emitted after a malformed probe"); },
     };
-    expect(() => runs([unit(1)], probeGarbage)).toThrow(/eval-judge-run/);
+    await expect(runs([unit(1)], probeGarbage)).rejects.toThrow(/eval-judge-run/);
   });
 
-  it("closed_inputs_are_refused_before_any_port_activity", () => {
+  it("closed_inputs_are_refused_before_any_port_activity", async () => {
     const cases: readonly ((base: JudgeRunInput) => unknown)[] = [
       (base) => ({ ...base, extra: 1 }),
       (base) => ({ ...base, partition: "staging" }),
@@ -356,20 +356,20 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     ];
     for (const build of cases) {
       const port = makePort();
-      expect(refusalOf(build(baseInput(port)), port)).toMatch(/eval-judge-run/);
+      expect(await refusalOf(build(baseInput(port)), port)).toMatch(/eval-judge-run/);
     }
     const symbolPort = makePort();
-    expect(refusalOf({ ...baseInput(symbolPort), [Symbol("extra")]: 1 }, symbolPort)).toMatch(/eval-judge-run/);
+    expect(await refusalOf({ ...baseInput(symbolPort), [Symbol("extra")]: 1 }, symbolPort)).toMatch(/eval-judge-run/);
     const nullPort = makePort();
-    expect(refusalOf(Object.assign(Object.create(null), baseInput(nullPort)), nullPort)).toMatch(/eval-judge-run/);
+    expect(await refusalOf(Object.assign(Object.create(null), baseInput(nullPort)), nullPort)).toMatch(/eval-judge-run/);
   });
 
-  it("primary_ledger_entries_are_canonical_unique", () => {
+  it("primary_ledger_entries_are_canonical_unique", async () => {
     const port = makePort();
     const keyA = judgeKeyOf(unit(3).citation, A);
     const keyB = judgeKeyOf(unit(3).citation, B);
     expect(keyB < keyA).toBe(true);
-    const result = runs([unit(3), { ...unit(3), unitId: "u-3b" }], port);
+    const result = await runs([unit(3), { ...unit(3), unitId: "u-3b" }], port);
     expect(result.keyLedger.primary).toHaveLength(2);
     expect(result.keyLedger.primary.map((entry) => entry.seat)).toEqual(["primaryB", "primaryA"]);
     expect(result.keyLedger.primary.map((entry) => `${entry.judgeKey}|${entry.seat}|${entry.disposition}`)).toEqual([
@@ -384,10 +384,10 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     const conflicting = makePort({
       [at("seat-a", 1)]: [{ kind: "verdict", acceptable: true }, { kind: "abstained" }],
     });
-    expect(() => runs([unit(1), { ...unit(1), unitId: "u-1b" }], conflicting)).toThrow(/conflicting/);
+    await expect(runs([unit(1), { ...unit(1), unitId: "u-1b" }], conflicting)).rejects.toThrow(/conflicting/);
   });
 
-  it("unresolved_ledger_keeps_own_keys_for_prototype_names", () => {
+  it("unresolved_ledger_keeps_own_keys_for_prototype_names", async () => {
     const names = ["__proto__", "constructor", "hasOwnProperty"];
     const units = names.map((name, index): JudgeRunUnit => ({ ...unit(index + 1), unitId: name }));
     const port = makePort({
@@ -395,7 +395,7 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
       [at("seat-a", 2)]: { kind: "abstained" },
       [at("seat-b", 3)]: "unavailable",
     });
-    const result = runs(units, port);
+    const result = await runs(units, port);
     expect(Object.getPrototypeOf(result.unresolvedLedger)).toBe(Object.prototype);
     expect(Object.keys(result.unresolvedLedger)).toEqual(names);
     for (const name of names) expect(Object.hasOwn(result.unresolvedLedger, name)).toBe(true);
@@ -408,12 +408,12 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     expect(JSON.stringify(result.unresolvedLedger)).toContain("\"__proto__\"");
   });
 
-  it("s3_counts_and_audit_classification_are_preserved", () => {
+  it("s3_counts_and_audit_classification_are_preserved", async () => {
     const port = makePort({
       [at("seat-b", 2)]: { kind: "verdict", acceptable: false },
       [at("seat-a", 3)]: { kind: "failed", subCause: "timeout" },
     });
-    const result = runs([unit(1), unit(2), unit(3, true)], port);
+    const result = await runs([unit(1), unit(2), unit(3, true)], port);
     expect(result.judgeableUnitCount).toBe(3);
     expect(result.residualJudgeUnitCount).toBe(2);
     expect(result.auditJudgeUnitCount).toBe(1);
@@ -427,51 +427,51 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     expect(Object.keys(result.unresolvedLedger)).toHaveLength(1);
     expect(result.keyLedger.primary.filter((entry) => entry.isAudit)).toHaveLength(2);
 
-    const allAudit = runs([unit(1, true), unit(2, true)], makePort());
+    const allAudit = await runs([unit(1, true), unit(2, true)], makePort());
     expect(allAudit.residualJudgeUnitCount).toBe(0);
     expect(allAudit.auditJudgeUnitCount).toBe(2);
   });
 
-  it("n_prim_zero_sets_d_null", () => {
+  it("n_prim_zero_sets_d_null", async () => {
     const dead = makePort({
       [at("seat-a", 1)]: { kind: "failed", subCause: "transport_error" },
       [at("seat-b", 1)]: { kind: "failed", subCause: "timeout" },
       [at("seat-a", 2)]: { kind: "abstained" },
       [at("seat-b", 2)]: { kind: "failed", subCause: "malformed_output" },
     });
-    const none = runs([unit(1), unit(2)], dead);
+    const none = await runs([unit(1), unit(2)], dead);
     expect(none.primaryCompletedUnits).toBe(0);
     expect(none.disagreementUnits).toBe(0);
     expect(none.primaryDisagreementRate).toBeNull();
     expect(thirdCalls(dead)).toEqual([]);
     const quietPort = makePort();
-    const prestage = runs([unit(1)], quietPort, { primaryDispatch: "prestage" });
+    const prestage = await runs([unit(1)], quietPort, { primaryDispatch: "prestage" });
     expect(quietPort.probes).toEqual([]);
     expect(quietPort.calls).toEqual([]);
     expect(prestage.primaryCompletedUnits).toBe(0);
     expect(prestage.primaryDisagreementRate).toBeNull();
-    const quiet = runs([unit(1), unit(2)], makePort());
+    const quiet = await runs([unit(1), unit(2)], makePort());
     expect(quiet.primaryCompletedUnits).toBe(2);
     expect(quiet.disagreementUnits).toBe(0);
     expect(quiet.primaryDisagreementRate).toBe(0);
-    const split = runs([unit(1), unit(2)], makePort({ [at("seat-b", 1)]: { kind: "verdict", acceptable: false } }));
+    const split = await runs([unit(1), unit(2)], makePort({ [at("seat-b", 1)]: { kind: "verdict", acceptable: false } }));
     expect(split.primaryCompletedUnits).toBe(2);
     expect(split.disagreementUnits).toBe(1);
     expect(split.primaryDisagreementRate).toBe(0.5);
   });
 
-  it("capability_is_refused_at_runtime_and_issuance_is_closed", () => {
+  it("capability_is_refused_at_runtime_and_issuance_is_closed", async () => {
     const real = capability();
     const quiet = makePort();
-    expect(() => runJudge({} as unknown as BudgetCustodyCapability, baseInput(quiet))).toThrow(/budget\/custody capability/);
-    expect(() => runJudge(null as unknown as BudgetCustodyCapability, baseInput(quiet))).toThrow(/budget\/custody capability/);
-    expect(() => runJudge({ ...real }, baseInput(quiet))).toThrow(/budget\/custody capability/);
-    expect(() => runJudge(Object.create(real) as BudgetCustodyCapability, baseInput(quiet))).toThrow(/budget\/custody capability/);
-    expect(() => runJudge(Object.freeze(Object.create(real)) as BudgetCustodyCapability, baseInput(quiet))).toThrow(/budget\/custody capability/);
+    await expect(runJudge({} as unknown as BudgetCustodyCapability, baseInput(quiet))).rejects.toThrow(/budget\/custody capability/);
+    await expect(runJudge(null as unknown as BudgetCustodyCapability, baseInput(quiet))).rejects.toThrow(/budget\/custody capability/);
+    await expect(runJudge({ ...real }, baseInput(quiet))).rejects.toThrow(/budget\/custody capability/);
+    await expect(runJudge(Object.create(real) as BudgetCustodyCapability, baseInput(quiet))).rejects.toThrow(/budget\/custody capability/);
+    await expect(runJudge(Object.freeze(Object.create(real)) as BudgetCustodyCapability, baseInput(quiet))).rejects.toThrow(/budget\/custody capability/);
     expect(quiet.probes).toEqual([]);
     expect(quiet.calls).toEqual([]);
     expect(Object.isFrozen(real)).toBe(true);
-    expect(runJudge(real, baseInput(makePort())).units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
+    expect((await runJudge(real, baseInput(makePort()))).units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
     const inherited = Object.assign(Object.create({ issuer: "engram.eval.budget-custody-issuer/v1" }), {
       budgetDigest: D1,
       custodyDigest: D2,
@@ -497,7 +497,7 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     for (const issuance of malformed) expect(() => issueBudgetCustodyCapability(issuance as never)).toThrow(/eval-judge-run/);
   });
 
-  it("core_requires_budget_custody_capability_and_no_src_imports_it", () => {
+  it("core_requires_budget_custody_capability_and_no_src_imports_it", async () => {
     // L06 surface: runJudge is the ONLY runtime export, so the engine has no second door.
     expect(Object.keys(judgeRun)).toEqual(["runJudge"]);
     expect(judgeRun.runJudge).toBeTypeOf("function");
@@ -514,7 +514,8 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     const root = fileURLToPath(new URL("../src", import.meta.url));
     const specifier = /["'][^"']*judge-run\.js["']/;
     // L07 deviation: judge-cite.ts is the sanctioned EM-J3a consumer of runJudge.
-    const offenders = sourceFiles(root).filter((file) => !file.endsWith("judge-run.ts") && !file.endsWith("judge-cite.ts") && specifier.test(readFileSync(file, "utf8")));
+    const offenders = sourceFiles(root).filter((file) =>
+      !file.endsWith("judge-run.ts") && !file.endsWith("judge-cite.ts") && specifier.test(readFileSync(file, "utf8")));
     expect(offenders).toEqual([]);
     expect(specifier.test(readFileSync(join(root, "cli.ts"), "utf8"))).toBe(false);
     expect(specifier.test(readFileSync(join(root, "index.ts"), "utf8"))).toBe(false);
@@ -531,7 +532,174 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     const custodyOwners = sourceFiles(root).filter((file) =>
       !file.endsWith("judge-run.ts") && !file.endsWith("judge-custody.ts") && !file.endsWith("judge-run-input.ts") && !file.endsWith("judge-cite.ts"));
     expect(custodyOwners.filter((file) => custodySpecifier.test(readFileSync(file, "utf8")))).toEqual([]);
-    expect(runs([unit(1)], makePort()).units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
+    expect((await runs([unit(1)], makePort())).units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
+  });
+
+  it("engine_dispatch_order_is_sequential", async () => {
+    const events: string[] = [];
+    let active = 0;
+    let maxActive = 0;
+    const enter = async (label: string): Promise<void> => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      events.push(`start ${label}`);
+      await Promise.resolve();
+      events.push(`end ${label}`);
+      active -= 1;
+    };
+    const port: ExecutionPort = {
+      availability: async (request) => {
+        await enter(`avail ${request.seat.seatId} ${request.payload.value}`);
+        return "available" as const;
+      },
+      call: async (request) => {
+        await enter(`call ${request.seat.seatId} ${request.payload.value}`);
+        if (request.seat.seatId === "seat-b" && request.payload.value === "2 rue Exemple") {
+          return { kind: "verdict", acceptable: false };
+        }
+        return { kind: "verdict", acceptable: true };
+      },
+    };
+    const result = await runJudge(capability(), baseInput(port, { units: [unit(1), unit(2), unit(3)] }));
+    const labels = [
+      "avail seat-a 1 rue Exemple", "call seat-a 1 rue Exemple",
+      "avail seat-b 1 rue Exemple", "call seat-b 1 rue Exemple",
+      "avail seat-a 2 rue Exemple", "call seat-a 2 rue Exemple",
+      "avail seat-b 2 rue Exemple", "call seat-b 2 rue Exemple",
+      "avail seat-a 3 rue Exemple", "call seat-a 3 rue Exemple",
+      "avail seat-b 3 rue Exemple", "call seat-b 3 rue Exemple",
+      "avail seat-t 2 rue Exemple", "call seat-t 2 rue Exemple",
+    ];
+    expect(events).toEqual(labels.flatMap((label) => [`start ${label}`, `end ${label}`]));
+    expect(maxActive).toBe(1);
+    expect(result.units[1]!.resolution).toEqual({ kind: "tie_broken", acceptable: true });
+    expect(result.keyLedger.tieBreak.map((entry) => entry.disposition)).toEqual(["live_resolved"]);
+  });
+
+  it("engine_tie_breaks_run_one_at_a_time_in_ascending_key_order_with_out_of_order_promises", async () => {
+    const events: string[] = [];
+    let active = 0;
+    let maxActive = 0;
+    const ascending = [1, 2, 3].sort((x, y) => (keyTOf(x) < keyTOf(y) ? -1 : 1));
+    // Earlier keys settle LATER: a parallel dispatcher would see later calls finish first.
+    const delayOf = (value: string): number => (ascending.length - ascending.indexOf(Number(value.split(" ")[0]))) * 15;
+    const enter = async (label: string, value: string): Promise<void> => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      events.push(`start ${label}`);
+      await new Promise<void>((resolve) => setTimeout(resolve, delayOf(value)));
+      events.push(`end ${label}`);
+      active -= 1;
+    };
+    const port: ExecutionPort = {
+      availability: async (request) => {
+        if (request.seat.seatId === "seat-t") await enter(`avail ${request.payload.value}`, request.payload.value);
+        return "available" as const;
+      },
+      call: async (request) => {
+        if (request.seat.seatId !== "seat-t") {
+          return { kind: "verdict", acceptable: request.seat.seatId === "seat-a" };
+        }
+        await enter(`call ${request.payload.value}`, request.payload.value);
+        return { kind: "verdict", acceptable: true };
+      },
+    };
+    const result = await runJudge(capability(), baseInput(port, { units: [unit(1), unit(2), unit(3)] }));
+    const expected = ascending.flatMap((n) => {
+      const value = `${n} rue Exemple`;
+      return [`start avail ${value}`, `end avail ${value}`, `start call ${value}`, `end call ${value}`];
+    });
+    expect(events).toEqual(expected);
+    expect(maxActive).toBe(1);
+    expect(result.keyLedger.tieBreak.map((entry) => entry.disposition)).toEqual(["live_resolved", "live_resolved", "live_resolved"]);
+  });
+
+  it("async_port_rejections_propagate_and_stop_all_further_dispatch", async () => {
+    const boom = new Error("port-boom");
+    const make = (failAvailability: boolean) => {
+      const seen: string[] = [];
+      const port: ExecutionPort = {
+        availability: async (request) => {
+          seen.push(`avail ${request.seat.seatId} ${request.payload.value}`);
+          if (failAvailability) throw boom;
+          return "available" as const;
+        },
+        call: async (request) => {
+          seen.push(`call ${request.seat.seatId} ${request.payload.value}`);
+          throw boom;
+        },
+      };
+      return { seen, port };
+    };
+    for (const failAvailability of [true, false]) {
+      const { seen, port } = make(failAvailability);
+      await expect(runJudge(capability(), baseInput(port, { units: [unit(1), unit(2)] }))).rejects.toBe(boom);
+      expect(seen).toEqual(failAvailability
+        ? ["avail seat-a 1 rue Exemple"]
+        : ["avail seat-a 1 rue Exemple", "call seat-a 1 rue Exemple"]);
+    }
+    // A rejection in the tie-break phase also stops the remaining tie-breaks.
+    const seen: string[] = [];
+    const tiePort: ExecutionPort = {
+      availability: async () => "available" as const,
+      call: async (request) => {
+        seen.push(`call ${request.seat.seatId} ${request.payload.value}`);
+        if (request.seat.seatId === "seat-t") throw boom;
+        return { kind: "verdict", acceptable: request.seat.seatId === "seat-a" };
+      },
+    };
+    await expect(runJudge(capability(), baseInput(tiePort, { units: [unit(1), unit(2)] }))).rejects.toBe(boom);
+    expect(seen.filter((entry) => entry.startsWith("call seat-t"))).toHaveLength(1);
+  });
+
+  it("early_refusals_settle_before_the_next_microtask", async () => {
+    const cases: readonly (() => Promise<JudgeRunResult>)[] = [
+      () => runJudge(capability(), baseInput(makePort(), { partition: "test" })),
+      () => runJudge(capability(), baseInput(makePort(), { partition: "eval-sealed" })),
+      () => runJudge({} as never, baseInput(makePort())),
+    ];
+    for (const start of cases) {
+      const order: string[] = [];
+      const pending = start();
+      // Reactions run in queue order: an already-rejected promise queues its handler now, ahead of the tick.
+      const settled = pending.then(() => order.push("resolved"), () => order.push("rejected"));
+      void Promise.resolve().then(() => order.push("tick"));
+      await settled;
+      await Promise.resolve();
+      expect(order).toEqual(["rejected", "tick"]);
+    }
+  });
+
+  it("async_port_refusals_precede_any_port_activity", async () => {
+    const countingPort = () => {
+      const seen: string[] = [];
+      const port: ExecutionPort = {
+        availability: async (request) => {
+          seen.push(`avail ${request.seat.seatId}`);
+          return "available" as const;
+        },
+        call: async (request) => {
+          seen.push(`call ${request.seat.seatId}`);
+          return { kind: "verdict", acceptable: true };
+        },
+      };
+      return { seen, port };
+    };
+    const testCase = countingPort();
+    const refused = runJudge(capability(), baseInput(testCase.port, { partition: "test" }));
+    expect(testCase.seen).toEqual([]);
+    await expect(refused).rejects.toThrow(/TEST_REQUIRES_EM_T2/);
+    expect(testCase.seen).toEqual([]);
+    const sealedCase = countingPort();
+    await expect(runJudge(capability(), baseInput(sealedCase.port, { partition: "eval-sealed" }))).rejects.toThrow(/EVAL_SEALED_REFUSED/);
+    expect(sealedCase.seen).toEqual([]);
+    const capabilityCase = countingPort();
+    await expect(runJudge({} as never, baseInput(capabilityCase.port))).rejects.toThrow(/budget\/custody capability/);
+    expect(capabilityCase.seen).toEqual([]);
+    const closedCase = countingPort();
+    const extra = { ...baseInput(closedCase.port), surprise: 1 };
+    await expect(runJudge(capability(), extra as JudgeRunInput)).rejects.toThrow(/eval-judge-run/);
+    expect(closedCase.seen).toEqual([]);
   });
 
   // One test owns seed, stub and cleanup: a failure cannot leave "ambient-fixture" behind,

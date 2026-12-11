@@ -80,7 +80,7 @@ function refusePartition(partition: unknown): void {
 const runUnitOf = (unit: CiteJudgeUnit): JudgeRunUnit => ({ unitId: unit.unitId, citation: unit.citation, isAudit: unit.isAudit });
 
 /** Run one J-CITE evidence pass over a verified bundle and write its files. */
-export function runJudgeCite(input: JudgeCiteInput): JudgeCiteResult {
+export async function runJudgeCite(input: JudgeCiteInput): Promise<JudgeCiteResult> {
   const record = closedPlainRecord(input, INPUT_REQUIRED, INPUT_OPTIONAL, "judge-cite input");
   refusePartition(record.partition);
   const { partition, claimLevel } = citePartitionClaim(record);
@@ -121,7 +121,7 @@ export function runJudgeCite(input: JudgeCiteInput): JudgeCiteResult {
   const withDispatch: JudgeRunInput = arrays.primaryDispatch === undefined
     ? runInput
     : { ...runInput, primaryDispatch: arrays.primaryDispatch };
-  const result = runJudge(record.capability as BudgetCustodyCapability, withDispatch);
+  const result = await runJudge(record.capability as BudgetCustodyCapability, withDispatch);
   const files = buildCiteFiles({ units, trio, result, runRef: record.runRef, cacheStore });
   const built = buildCiteManifest({
     binding,
