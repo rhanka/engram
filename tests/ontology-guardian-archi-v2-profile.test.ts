@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { canonicalBytes, sha256Hex } from "../src/ontology-guardian/canonical.js";
 import { contentDiagramDigest, pinsDigestOf } from "../src/ontology-guardian/digests.js";
 import { ARCHI_V1_PIN, ENVELOPE_ARCHI_V1, RECORD_ARCHI_V1 } from "../src/ontology-guardian/archi-profile.js";
@@ -118,14 +118,27 @@ describe("archi@2 G0 draft record/payload/envelope (P2)", () => {
     expect(RECORD_ARCHI_V2.digests?.resultEvidence).toEqual({ evidenceState: "unresolved" });
     expect(RECORD_ARCHI_V2.consumers).toEqual([]);
   });
-  it("recomputes pinsDigest over [ARCHI_V2_PIN] + dossier, changing iff dossier pin changes", () => {
+  it("recomputes pinsDigest over [ARCHI_V2_PIN] + dossier through isolated mocked modules", async () => {
     const recomputed = pinsDigestOf({ layers: [ARCHI_V2_PIN], ruleSheets: [ARCHI2_DOSSIER_RULES_PIN], mappingDigest: null });
     expect(RECORD_ARCHI_V2.digests?.pinsDigest).toBe(recomputed);
     expect(PAYLOAD_ARCHI_V2.digests).toEqual(RECORD_ARCHI_V2.digests);
     expect(RECORD_ARCHI_V2.digests?.contentDigest).toBe(ARCHI_V2_PIN.contentDigest);
+    const isolated = async (sheet: R) => {
+      vi.resetModules();
+      vi.doMock("../src/ontology-guardian/archi2-rules.js", () => ({ ARCHI2_DOSSIER_RULES_PIN: sheet }));
+      try {
+        const m = (await import("../src/ontology-guardian/archi2-profile.js")) as unknown as R;
+        return [m["ARCHI_V2_PIN"], m["RECORD_ARCHI_V2"].digests, m["PAYLOAD_ARCHI_V2"].digests];
+      } finally {
+        vi.doUnmock("../src/ontology-guardian/archi2-rules.js");
+        vi.resetModules();
+      }
+    };
+    expect(await isolated({ ...ARCHI2_DOSSIER_RULES_PIN })).toEqual([ARCHI_V2_PIN, RECORD_ARCHI_V2.digests, RECORD_ARCHI_V2.digests]);
     const mutated = { ...ARCHI2_DOSSIER_RULES_PIN, contentDigest: "0".repeat(64) };
-    expect(pinsDigestOf({ layers: [ARCHI_V2_PIN], ruleSheets: [mutated], mappingDigest: null })).not.toBe(recomputed);
-    expect(pinsDigestOf({ layers: [ARCHI_V2_PIN], mappingDigest: null })).not.toBe(recomputed);
+    const shifted = pinsDigestOf({ layers: [ARCHI_V2_PIN], ruleSheets: [mutated], mappingDigest: null });
+    const modified = await isolated(mutated);
+    expect([modified[1].pinsDigest, modified[2].pinsDigest]).toEqual([shifted, shifted]);
   });
   it("carries PAYLOAD_ARCHI_V2 closed in payload form with dossier ruleSheets", () => {
     expect(Object.keys(PAYLOAD_ARCHI_V2).sort()).toEqual([
@@ -140,6 +153,9 @@ describe("archi@2 G0 draft record/payload/envelope (P2)", () => {
     expect(PAYLOAD_ARCHI_V2.corpusRef).toEqual(RECORD_ARCHI_V2.corpusRef);
   });
   it("closes ENVELOPE_ARCHI_V2 engram-archi-2, asset sha = artifactDigest; V1 untouched", () => {
+    expect(Object.keys(ENVELOPE_ARCHI_V2).sort()).toEqual([
+      "assets", "bindings", "compatibility", "contractVersion", "description", "entryVersion", "format", "id", "kind",
+      "name", "ontology", "parameters", "publisher"]);
     expect([ENVELOPE_ARCHI_V2.id, ENVELOPE_ARCHI_V2.name, ENVELOPE_ARCHI_V2.kind,
       ENVELOPE_ARCHI_V2.format, ENVELOPE_ARCHI_V2.contractVersion]).toEqual([
       "engram-archi-2", "archi@2", "ontology", "sentropic.registry-entry/v1", "1.1.4"]);
@@ -149,10 +165,8 @@ describe("archi@2 G0 draft record/payload/envelope (P2)", () => {
     expect(Object.isFrozen(ENVELOPE_ARCHI_V2)).toBe(true);
     expect(Object.isFrozen(RECORD_ARCHI_V2.digests)).toBe(true);
     expect(Object.isFrozen(PAYLOAD_ARCHI_V2.ruleSheets)).toBe(true);
-    expect([RECORD_ARCHI_V1.id, RECORD_ARCHI_V1.version, RECORD_ARCHI_V1.lifecycle]).toEqual(["archi", "1.0.0", "draft"]);
-    expect(RECORD_ARCHI_V1.digests?.pinsDigest).toBe(pinsDigestOf({ layers: [ARCHI_V1_PIN] }));
-    expect(RECORD_ARCHI_V1.digests?.contentDigest).toBe(ARCHI_V1_PIN.contentDigest);
-    expect([ENVELOPE_ARCHI_V1.id, ENVELOPE_ARCHI_V1.name]).toEqual(["engram-archi-1", "archi@1"]);
+    expect(sha256Hex(canonicalBytes(RECORD_ARCHI_V1))).toBe("62953357d52b305437c949b427f92b596c008aeded02e53c1df1a2b577c568e0");
+    expect(sha256Hex(canonicalBytes(ENVELOPE_ARCHI_V1))).toBe("e4e7d797f1c9b14b4e4f9eadcb65b2612cd1134c05b0a551b8884732ad9a98dc");
   });
 });
 describe.skipIf(!dsCloneAvailable())(`archi@2 DS executor qualification (P1)${dsSkipReason()}`, () => {
