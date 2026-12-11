@@ -137,8 +137,9 @@ describe("archi@2 G0 draft record/payload/envelope (P2)", () => {
     expect(await isolated({ ...ARCHI2_DOSSIER_RULES_PIN })).toEqual([ARCHI_V2_PIN, RECORD_ARCHI_V2.digests, RECORD_ARCHI_V2.digests]);
     const mutated = { ...ARCHI2_DOSSIER_RULES_PIN, contentDigest: "0".repeat(64) };
     const shifted = pinsDigestOf({ layers: [ARCHI_V2_PIN], ruleSheets: [mutated], mappingDigest: null });
-    const modified = await isolated(mutated);
-    expect([modified[1].pinsDigest, modified[2].pinsDigest]).toEqual([shifted, shifted]);
+    expect(shifted).not.toBe(recomputed);
+    const shiftedDigests = { ...RECORD_ARCHI_V2.digests, pinsDigest: shifted };
+    expect(await isolated(mutated)).toEqual([ARCHI_V2_PIN, shiftedDigests, shiftedDigests]);
   });
   it("carries PAYLOAD_ARCHI_V2 closed in payload form with dossier ruleSheets", () => {
     expect(Object.keys(PAYLOAD_ARCHI_V2).sort()).toEqual([
