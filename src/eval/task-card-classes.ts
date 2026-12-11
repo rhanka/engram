@@ -1,12 +1,13 @@
 // EM-M1a1 task, classes and sources blocks (SPEC §2; AMEND R53-2 §8.1 field entries).
 import { openClosed, stringArray } from "./task-card-helpers.js";
+import { parseRuleRows, ruleObject } from "./task-card-rules.js";
 import type { ClassEntry, ClassFieldEntry, TaskCardSources, TaskCardTask } from "./task-card-catalog-types.js";
 import { closed, trimmed } from "./task-card.js";
 import type { FieldEquivalence } from "./task-card-types.js";
 
 const CLASS_TEXT_KEYS = ["id", "definition", "inclusionRule", "exclusionRule",
   "nearestNeighbour", "positiveExample", "negativeExample", "absenceRule"] as const;
-const CLASS_REQUIRED = [...CLASS_TEXT_KEYS, "boundaryCases", "allowedValues"] as const;
+const CLASS_REQUIRED = [...CLASS_TEXT_KEYS, "boundaryCases", "allowedValues", "boundaryRules"] as const;
 const TASK_KINDS: ReadonlySet<string> = new Set(["extraction", "detection", "classification", "structure"]);
 
 function parseFieldEquivalence(value: unknown, label: string): FieldEquivalence | string {
@@ -40,8 +41,14 @@ function parseFieldEntry(value: unknown, label: string): ClassFieldEntry | strin
   });
 }
 function parseClassEntry(value: unknown, label: string): ClassEntry | string {
-  const rec = openClosed(value, [...CLASS_REQUIRED], ["fields"], label);
-  if (typeof rec === "string") return rec;
+  const rec = ruleObject(value, CLASS_REQUIRED, ["fields"], label);
+  if (typeof rec === "string") {
+    return rec;
+  }
+  const boundaryRules = parseRuleRows(rec.boundaryRules, `${label}.boundaryRules`);
+  if (typeof boundaryRules === "string") {
+    return boundaryRules;
+  }
   for (const key of CLASS_TEXT_KEYS) {
     if (!trimmed(rec[key])) return `${label}.${key} must be a trimmed non-empty string`;
   }
@@ -58,6 +65,7 @@ function parseClassEntry(value: unknown, label: string): ClassEntry | string {
     positiveExample: rec.positiveExample as string,
     negativeExample: rec.negativeExample as string,
     boundaryCases,
+    boundaryRules,
     allowedValues,
     absenceRule: rec.absenceRule as string,
   };
@@ -84,6 +92,9 @@ export function parseClasses(value: unknown): readonly ClassEntry[] | string {
     if (seen.has(parsed.id)) return "classes entries must have distinct ids (duplicate class id)";
     seen.add(parsed.id);
     out.push(parsed);
+  }
+  if (!out.some((entry) => entry.boundaryRules.length > 0)) {
+    return "classes must define at least one boundary rule";
   }
   return Object.freeze(out);
 }
