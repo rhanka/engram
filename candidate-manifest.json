@@ -72,6 +72,16 @@
     "./dreaming": {
       "types": "./dist/dreaming.d.ts",
       "import": "./dist/dreaming.js"
+    },
+    "./sheet-ontology": {
+      "import": {
+        "types": "./dist/sheet-ontology.d.ts",
+        "default": "./dist/sheet-ontology.js"
+      },
+      "require": {
+        "types": "./dist/sheet-ontology.d.cts",
+        "default": "./dist/sheet-ontology.cjs"
+      }
     }
   },
   "registryArtifacts": {
