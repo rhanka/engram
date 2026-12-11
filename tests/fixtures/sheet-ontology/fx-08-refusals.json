@@ -1,0 +1,3147 @@
+{
+ "id": "fx-08-refusals",
+ "note": "negative micro-tables pinning exact diagnostic code sets; workbook cases carry an untouched business tab",
+ "metamodelRows": [
+  [
+   "metamodel",
+   "ref",
+   "value"
+  ],
+  [
+   "badmeta",
+   "1.0.0",
+   "format: engram.sheet-metamodel/1\nid: badmeta\nname: Bad\nversion: \"1.0.0\"\ncompleteness: complete\ncontentDigest: abababababababababababababababababababababababababababababababab\nentityTypes: notalist\nportTypes: []\nrelationTypes: []\nconstraints: []\nlimits: {}"
+  ]
+ ],
+ "cases": [
+  {
+   "name": "header-invalid",
+   "rows": [
+    [
+     "type",
+     "key"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-header-invalid"
+   ]
+  },
+  {
+   "name": "marker-missing",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ]
+   ],
+   "codes": [
+    "sheet-marker-missing"
+   ]
+  },
+  {
+   "name": "format-unsupported",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/9\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-format-unsupported"
+   ]
+  },
+  {
+   "name": "unknown-row-type",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "bogus",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-unknown-row-type"
+   ]
+  },
+  {
+   "name": "invalid-key",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-invalid-key"
+   ]
+  },
+  {
+   "name": "duplicate-key",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-duplicate-key"
+   ]
+  },
+  {
+   "name": "part-sequence-invalid",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value",
+     "part"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]",
+     ""
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2",
+     ""
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port",
+     ""
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt",
+     ""
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated",
+     ""
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}",
+     "2"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha",
+     ""
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta",
+     ""
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box",
+     ""
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one",
+     ""
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend",
+     ""
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}",
+     ""
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}",
+     ""
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}",
+     ""
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses",
+     ""
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}",
+     ""
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a",
+     ""
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b",
+     ""
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box",
+     ""
+    ]
+   ],
+   "codes": [
+    "sheet-part-sequence-invalid"
+   ]
+  },
+  {
+   "name": "cell-limit-exceeded",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  name: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-cell-limit-exceeded"
+   ]
+  },
+  {
+   "name": "cell-type-invalid",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     {
+      "$date": "2026-12-07T00:00:00.000Z"
+     },
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-cell-type-invalid"
+   ]
+  },
+  {
+   "name": "unicode-invalid",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Al\ud800pha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-unicode-invalid"
+   ]
+  },
+  {
+   "name": "yaml-syntax",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: [node\nattributes: {"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-yaml-syntax"
+   ]
+  },
+  {
+   "name": "yaml-not-mapping",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "justastring"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-yaml-not-mapping"
+   ]
+  },
+  {
+   "name": "yaml-duplicate-key",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\ntype: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-yaml-duplicate-key"
+   ]
+  },
+  {
+   "name": "yaml-alias-forbidden",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: &a node\nattributes:\n  name: *a"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-yaml-alias-forbidden"
+   ]
+  },
+  {
+   "name": "yaml-tag-forbidden",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: !!str node\nattributes:\n  name: A"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-yaml-tag-forbidden"
+   ]
+  },
+  {
+   "name": "yaml-multi-doc",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  name: A\n---\nother: 1"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-yaml-multi-doc"
+   ]
+  },
+  {
+   "name": "column-value-conflict",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value",
+     "boguscol"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]",
+     ""
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2",
+     ""
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port",
+     ""
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt",
+     ""
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated",
+     ""
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}",
+     "x"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha",
+     ""
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta",
+     ""
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box",
+     ""
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one",
+     ""
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend",
+     ""
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}",
+     ""
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}",
+     ""
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}",
+     ""
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses",
+     ""
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}",
+     ""
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a",
+     ""
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b",
+     ""
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box",
+     ""
+    ]
+   ],
+   "codes": [
+    "sheet-column-value-conflict"
+   ]
+  },
+  {
+   "name": "meta-field-invalid",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: nope\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-meta-field-invalid"
+   ]
+  },
+  {
+   "name": "metamodel-unresolved",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: nope\nref: 9.9.9\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-metamodel-unresolved"
+   ]
+  },
+  {
+   "name": "metamodel-invalid",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: badmeta\nref: 1.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-metamodel-invalid"
+   ]
+  },
+  {
+   "name": "digest-mismatch",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: ab103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-metamodel-digest-mismatch"
+   ]
+  },
+  {
+   "name": "attribute-codec-error",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: 123\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-attribute-codec-error"
+   ]
+  },
+  {
+   "name": "dangling-reference",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-dangling-reference"
+   ]
+  },
+  {
+   "name": "semantic-shape-invalid",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:other\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-semantic-shape-invalid"
+   ]
+  },
+  {
+   "name": "policy-hook-error",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ],
+   "codes": [
+    "sheet-policy-hook-error"
+   ],
+   "hook": "throw"
+  },
+  {
+   "name": "duplicate-document-id",
+   "kind": "workbook",
+   "tabs": [
+    {
+     "name": "Fx01 Main",
+     "rows": [
+      [
+       "type",
+       "key",
+       "value"
+      ],
+      [
+       "meta",
+       "engram.diagram",
+       "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+      ],
+      [
+       "meta",
+       "typedef:typedef:fx",
+       "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+      ],
+      [
+       "meta",
+       "port:port:p1",
+       "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+      ],
+      [
+       "meta",
+       "resource:resource:fx",
+       "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+      ],
+      [
+       "meta",
+       "extension:0000",
+       "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+      ],
+      [
+       "entity",
+       "entity:a",
+       "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+      ],
+      [
+       "entity",
+       "entity:a-copy",
+       "type: node\nattributes:\n  name: Alpha"
+      ],
+      [
+       "entity",
+       "entity:b",
+       "type: node\nattributes:\n  name: Beta"
+      ],
+      [
+       "entity",
+       "entity:box",
+       "type: container\nattributes:\n  name: Box"
+      ],
+      [
+       "entity",
+       "entity:key1",
+       "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+      ],
+      [
+       "entity",
+       "entity:legend",
+       "type: legend\nattributes:\n  name: Legend"
+      ],
+      [
+       "relation",
+       "relation:assoc",
+       "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+      ],
+      [
+       "relation",
+       "relation:boxes",
+       "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+      ],
+      [
+       "relation",
+       "relation:holds",
+       "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+      ],
+      [
+       "relation",
+       "relation:link1",
+       "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+      ],
+      [
+       "view",
+       "view:main",
+       "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+      ],
+      [
+       "view",
+       "occ:a",
+       "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+      ],
+      [
+       "view",
+       "occ:b",
+       "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+      ],
+      [
+       "view",
+       "occ:box",
+       "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+      ]
+     ]
+    },
+    {
+     "name": "Fx01 Again",
+     "rows": [
+      [
+       "type",
+       "key",
+       "value"
+      ],
+      [
+       "meta",
+       "engram.diagram",
+       "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+      ],
+      [
+       "meta",
+       "typedef:typedef:fx",
+       "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+      ],
+      [
+       "meta",
+       "port:port:p1",
+       "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+      ],
+      [
+       "meta",
+       "resource:resource:fx",
+       "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+      ],
+      [
+       "meta",
+       "extension:0000",
+       "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+      ],
+      [
+       "entity",
+       "entity:a",
+       "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha2\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+      ],
+      [
+       "entity",
+       "entity:a-copy",
+       "type: node\nattributes:\n  name: Alpha2"
+      ],
+      [
+       "entity",
+       "entity:b",
+       "type: node\nattributes:\n  name: Beta"
+      ],
+      [
+       "entity",
+       "entity:box",
+       "type: container\nattributes:\n  name: Box"
+      ],
+      [
+       "entity",
+       "entity:key1",
+       "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+      ],
+      [
+       "entity",
+       "entity:legend",
+       "type: legend\nattributes:\n  name: Legend"
+      ],
+      [
+       "relation",
+       "relation:assoc",
+       "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+      ],
+      [
+       "relation",
+       "relation:boxes",
+       "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+      ],
+      [
+       "relation",
+       "relation:holds",
+       "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+      ],
+      [
+       "relation",
+       "relation:link1",
+       "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+      ],
+      [
+       "view",
+       "view:main",
+       "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+      ],
+      [
+       "view",
+       "occ:a",
+       "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+      ],
+      [
+       "view",
+       "occ:b",
+       "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+      ],
+      [
+       "view",
+       "occ:box",
+       "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+      ]
+     ]
+    },
+    {
+     "name": "Business",
+     "rows": [
+      [
+       "note",
+       "x",
+       "untouched business tab"
+      ]
+     ]
+    }
+   ],
+   "codes": [
+    "sheet-duplicate-document-id"
+   ]
+  },
+  {
+   "name": "index-stale",
+   "kind": "workbook",
+   "tabs": [
+    {
+     "name": "Fx01 Main",
+     "rows": [
+      [
+       "type",
+       "key",
+       "value"
+      ],
+      [
+       "meta",
+       "engram.diagram",
+       "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+      ],
+      [
+       "meta",
+       "typedef:typedef:fx",
+       "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+      ],
+      [
+       "meta",
+       "port:port:p1",
+       "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+      ],
+      [
+       "meta",
+       "resource:resource:fx",
+       "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+      ],
+      [
+       "meta",
+       "extension:0000",
+       "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+      ],
+      [
+       "entity",
+       "entity:a",
+       "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+      ],
+      [
+       "entity",
+       "entity:a-copy",
+       "type: node\nattributes:\n  name: Alpha"
+      ],
+      [
+       "entity",
+       "entity:b",
+       "type: node\nattributes:\n  name: Beta"
+      ],
+      [
+       "entity",
+       "entity:box",
+       "type: container\nattributes:\n  name: Box"
+      ],
+      [
+       "entity",
+       "entity:key1",
+       "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+      ],
+      [
+       "entity",
+       "entity:legend",
+       "type: legend\nattributes:\n  name: Legend"
+      ],
+      [
+       "relation",
+       "relation:assoc",
+       "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+      ],
+      [
+       "relation",
+       "relation:boxes",
+       "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+      ],
+      [
+       "relation",
+       "relation:holds",
+       "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+      ],
+      [
+       "relation",
+       "relation:link1",
+       "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+      ],
+      [
+       "view",
+       "view:main",
+       "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+      ],
+      [
+       "view",
+       "occ:a",
+       "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+      ],
+      [
+       "view",
+       "occ:b",
+       "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+      ],
+      [
+       "view",
+       "occ:box",
+       "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+      ]
+     ]
+    },
+    {
+     "name": "_engram_metamodels",
+     "rows": [
+      [
+       "metamodel",
+       "ref",
+       "value"
+      ],
+      [
+       "_workbook",
+       "index/1",
+       "format: bogus\n"
+      ]
+     ]
+    }
+   ],
+   "codes": [
+    "sheet-index-stale"
+   ]
+  },
+  {
+   "name": "marker-misplaced",
+   "kind": "workbook",
+   "tabs": [
+    {
+     "name": "Notes",
+     "rows": [
+      [
+       "type",
+       "key",
+       "value"
+      ],
+      [
+       "entity",
+       "entity:x",
+       "type: node"
+      ],
+      [
+       "meta",
+       "engram.diagram",
+       "format: engram.sheet-diagram/1"
+      ]
+     ]
+    }
+   ],
+   "codes": [
+    "sheet-marker-misplaced"
+   ]
+  }
+ ]
+}
