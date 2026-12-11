@@ -16,16 +16,16 @@ function parseGroup(value: unknown, strata: readonly StratumRow[], devIds: reado
   const group = closed(value, GROUP_KEYS, "duplicate group");
   need(text(group.groupId), "groups", "duplicate group groupId must be a trimmed non-empty string");
   const groupId = group.groupId;
-  need(text(group.stratumId), "groups", `duplicate group ${groupId} stratumId must be a trimmed non-empty string`);
+  need(text(group.stratumId), "groups", "duplicate group stratumId must be a trimmed non-empty string");
   const stratumId = group.stratumId;
   need(strata.some((row) => row.stratumId === stratumId), "groups",
-    `duplicate group ${groupId} must name a stratum of the strata table`);
+    "a duplicate group must name a stratum of the strata table");
   need(group.partition === "dev", "groups",
-    `duplicate group ${groupId} must be a dev group: a custody group is committed, never listed`);
-  const memberIds = parseItemIds(group.memberIds, `duplicate group ${groupId} memberIds`);
-  need(memberIds.length > 0, "groups", `duplicate group ${groupId} must hold at least one member`);
+    "a duplicate group must be a dev group: a custody group is committed, never listed");
+  const memberIds = parseItemIds(group.memberIds, "duplicate group memberIds");
+  need(memberIds.length > 0, "groups", "a duplicate group must hold at least one member");
   for (const member of memberIds) {
-    need(devIds.includes(member), "groups", `duplicate group ${groupId} member ${member} is not an item of dev`);
+    need(devIds.includes(member), "groups", "a duplicate group member is not an item of dev");
   }
   return Object.freeze({ groupId, stratumId, partition: "dev", memberIds });
 }
@@ -80,10 +80,10 @@ export function parseExposures(value: unknown, partitions: readonly PartitionIte
     const flag = closed(entry, EXPOSURE_KEYS, "exposure flag");
     need(text(flag.itemId), "exposure", "exposures[].itemId must be a trimmed non-empty item id");
     const itemId = flag.itemId;
-    need(typeof flag.exposed === "boolean", "exposure", `exposure flag ${itemId}.exposed must be boolean`);
+    need(typeof flag.exposed === "boolean", "exposure", "exposures[].exposed must be boolean");
     const exposed = flag.exposed;
     need(dev.has(itemId), "exposure",
-      `exposure flag ${itemId} must resolve into dev: the ledger is dev-only and names no custody item`);
+      "an exposure flag must resolve into dev: the ledger is dev-only and names no custody item");
     const previous = flags.at(-1);
     need(previous === undefined || previous.itemId < itemId, "exposure", "exposures must be sorted by itemId and distinct");
     flags.push(Object.freeze({ itemId, exposed }));

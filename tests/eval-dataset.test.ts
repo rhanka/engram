@@ -36,6 +36,11 @@ it("closed_parser_refuses_unknown_inherited_and_non_plain_shapes", () => {
     index === 0 ? Object.defineProperty({ ...row }, "groupsDigest", { get: groupsDigest }) : row);
   expect(() => parseDatasetManifest({ ...manifest, sealedGroupCommitments })).toThrow(/data properties/);
   expect(groupsDigest).not.toHaveBeenCalled();
+  const getPartition = vi.fn(() => "test");
+  const partitionRow = Object.defineProperty({ ...manifest.partitions[1]! }, "partition", { get: getPartition });
+  const partitions = manifest.partitions.map((row, index) => index === 1 ? partitionRow : row);
+  expect(() => parseDatasetManifest({ ...manifest, partitions })).toThrow(/closed/);
+  expect(getPartition).not.toHaveBeenCalled();
 });
 
 it("closed_parser_refuses_non_json_arrays_before_reading_members", () => {
@@ -108,6 +113,8 @@ it("validators_make_zero_port_calls", () => {
   expect(verifyDatasetCore(fixture(), card, true)).toEqual(parseDatasetManifest(fixture()));
   for (const part of ["", "-anchors", "-blocks", "-closed", "-groups", "-types"]) {
     const source = readFileSync(new URL(`../src/eval/dataset${part}.ts`, import.meta.url), "utf8");
-    expect(source).not.toMatch(/\bnode:|\bfetch\s*\(|\bDate\.now\b|\bnew Date\(\s*\)|Math\.random|\bprocess\.|\brequire\s*\(/);
+    expect(source).not.toMatch(/\bnode:|\bfetch\s*\(|Math\.random|\bprocess\.|\brequire\s*\(/);
+    expect((source.match(/new Date\(value\)/g) ?? []).length).toBe(part === "-closed" ? 1 : 0);
+    expect(source.replace("new Date(value)", "")).not.toMatch(/\bDate\b/);
   }
 });
