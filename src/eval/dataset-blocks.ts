@@ -1,12 +1,13 @@
 // EM-M1b1 (L11a, SPEC §3:164-219) frame, strata and partition blocks of `engram.eval.dataset/v1`.
 // The strata table carries per-unit inclusion probabilities pi_i and Horvitz-Thompson weights
-// w_i = 1/pi_i with their own digest, and the partitions carry one item-id digest each, so both
-// digests are recomputed here rather than trusted. Pure: no clock, no egress, no randomness.
+// w_i = 1/pi_i with their own digest. NOTE-D-L11b §3: only `dev` publishes item ids and their
+// digest; the three custody partitions publish a list commitment only. Pure: no clock, no egress,
+// no randomness.
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { isDigest } from "../ontology-guardian/types.js";
 import { ALL_PARTITIONS } from "./task-card-types.js";
 import type { Sha256Hex } from "./judge-types.js";
-import { closed, closedArray, isPartition, nat, need, text } from "./dataset-closed.js";
+import { closed, closedArray, isPartition, nat, need, peek, text } from "./dataset-closed.js";
 import type { Rec } from "./dataset-closed.js";
 import type { DatasetPartition, FrameDefinition, PartitionItems, StratumRow } from "./dataset-types.js";
 
@@ -15,6 +16,7 @@ const RECIPROCAL_TOLERANCE = 1e-12;
 const FRAME_KEYS: readonly string[] = ["inclusion", "exclusion"];
 const STRATUM_KEYS: readonly string[] = ["stratumId", "frameN", "inclusionProbability", "weight", "sample"];
 const PARTITION_KEYS: readonly string[] = ["partition", "itemIds", "itemIdsDigest"];
+const SEALED_PARTITION_KEYS: readonly string[] = ["partition", "itemIdsDigest"];
 
 const samplePreimage = (sample: Readonly<Record<DatasetPartition, number>>): Rec => ({
   dev: sample.dev, "eval-open": sample["eval-open"], "eval-sealed": sample["eval-sealed"], test: sample.test,
@@ -92,12 +94,20 @@ export function parseItemIds(value: unknown, label: string): readonly string[] {
 }
 
 function parsePartitionRow(value: unknown): PartitionItems {
-  const row = closed(value, PARTITION_KEYS, "partition row");
-  need(isPartition(row.partition), "partitions", "a partition row must name dev, eval-open, eval-sealed or test");
-  const partition = row.partition;
+  const partition = peek(value, "partition", "partition row");
+  need(isPartition(partition), "partitions", "a partition row must name dev, eval-open, eval-sealed or test");
+  if (partition !== "dev") {
+    need(!Object.hasOwn(value as object, "itemIds"), "partitions",
+      `partition ${partition} must not carry itemIds: sealed item ids stay under custody`);
+    const sealedRow = closed(value, SEALED_PARTITION_KEYS, `partition ${partition}`);
+    const itemIdsDigest = sealedRow.itemIdsDigest;
+    need(isDigest(itemIdsDigest), "digest", `partition ${partition} itemIdsDigest must be 64-hex`);
+    return Object.freeze({ partition, itemIdsDigest });
+  }
+  const row = closed(value, PARTITION_KEYS, `partition ${partition}`);
   const itemIds = parseItemIds(row.itemIds, `partition ${partition} itemIds`);
-  need(isDigest(row.itemIdsDigest), "digest", `partition ${partition} itemIdsDigest must be 64-hex`);
   const itemIdsDigest = row.itemIdsDigest;
+  need(isDigest(itemIdsDigest), "digest", `partition ${partition} itemIdsDigest must be 64-hex`);
   need(itemIdsDigest === itemIdsDigestOf(itemIds), "digest",
     `partition ${partition} itemIdsDigest mismatch: recompute it from the item ids`);
   return Object.freeze({ partition, itemIds, itemIdsDigest });
@@ -113,22 +123,22 @@ export function parsePartitions(value: unknown): readonly PartitionItems[] {
   }
   need(rows.every((row, index) => row.partition === ALL_PARTITIONS[index]), "partitions",
     "partitions must be listed in dev, eval-open, eval-sealed, test order");
-  const seen = new Set<string>();
-  for (const row of rows) {
-    for (const itemId of row.itemIds) {
-      need(!seen.has(itemId), "partitions", `item ${itemId} cannot live in two partitions`);
-      seen.add(itemId);
-    }
-  }
   return Object.freeze(rows);
 }
 
-// SPEC §3: the strata table carries the frame counts and the sample counts per partition, so the
-// counts the design draws must add up to the items the partitions actually list.
+// NOTE-D-L11b §3: the dev list is the only item list a manifest publishes. Groups, exposures and
+// the frame-count check read it; every custody list stays behind its commitment.
+export function devItemIds(partitions: readonly PartitionItems[]): readonly string[] {
+  const first = partitions[0];
+  need(first !== undefined, "partitions", "partitions must list dev first");
+  need(first.partition === "dev", "partitions", "partitions must list dev first");
+  return first.itemIds;
+}
+
+// SPEC §3: the strata table carries the frame counts and the sample counts per partition. Only the
+// dev count can be reconciled with a published list; each other count is its strata sample sum.
 export function checkFrameCounts(strata: readonly StratumRow[], partitions: readonly PartitionItems[]): void {
-  for (const row of partitions) {
-    const drawn = strata.reduce((sum, stratum) => sum + stratum.sample[row.partition], 0);
-    need(drawn === row.itemIds.length, "strata",
-      `strata sample counts must equal the ${row.partition} item count: ${drawn} vs ${row.itemIds.length}`);
-  }
+  const dev = devItemIds(partitions);
+  const drawn = strata.reduce((sum, stratum) => sum + stratum.sample.dev, 0);
+  need(drawn === dev.length, "strata", `strata dev sample counts must equal the dev item count: ${drawn} vs ${dev.length}`);
 }
