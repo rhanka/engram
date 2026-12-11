@@ -8,8 +8,14 @@ import { byString, fail, type Dispatch } from "./judge-run-closed.js";
 
 /** S3 primary statuses, read off the closed list so both seats agree on the reported cause (§5.1). */
 export type PrimaryStatus = (typeof PRIMARY_UNRESOLVED_STATUSES)[number];
-/** The third-judge outcomes this lot finalises; budget/custody statuses belong to EM-J2b (§5.4). */
-export type TieBreakStatus = "sealed_custody_excluded" | "third_judge_unavailable" | "third_judge_failed" | "third_judge_abstained";
+/** The third-judge outcomes finalised here, including the EM-J2b budget and disabled-partition causes. */
+export type TieBreakStatus =
+  | "sealed_custody_excluded"
+  | "budget_cap_stopped"
+  | "third_seat_disabled_partition"
+  | "third_judge_unavailable"
+  | "third_judge_failed"
+  | "third_judge_abstained";
 export type UnitResolution =
   | { readonly kind: "unanimous"; readonly acceptable: boolean }
   | { readonly kind: "tie_broken"; readonly acceptable: boolean }
@@ -59,6 +65,12 @@ export function resolutionOf(a: Dispatch, b: Dispatch, tie: Dispatch | null, sea
   if (a.acceptable === b.acceptable) return { kind: "unanimous", acceptable: a.acceptable };
   if (sealed) return { kind: "tie_unresolved", status: "sealed_custody_excluded" };
   if (tie === null) fail("an arbitrable split has no third-seat outcome");
+  if (tie.kind === "budget_cap_stopped") {
+    return { kind: "tie_unresolved", status: "budget_cap_stopped" };
+  }
+  if (tie.kind === "disabled_partition") {
+    return { kind: "tie_unresolved", status: "third_seat_disabled_partition" };
+  }
   if (tie.kind === "verdict") return { kind: "tie_broken", acceptable: tie.acceptable };
   const status: TieBreakStatus = tie.kind === "abstained" ? "third_judge_abstained" :
     tie.kind === "failed" ? "third_judge_failed" : "third_judge_unavailable";

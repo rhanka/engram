@@ -464,8 +464,12 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
   });
 
   it("core_requires_budget_custody_capability_and_no_src_imports_it", () => {
-    expect(Object.keys(judgeRun).sort()).toEqual(["createJudgeRunCore"]);
-    expect(Object.keys(judgeCustody).sort()).toEqual(["isIssuedBudgetCustodyCapability", "issueBudgetCustodyCapability"]);
+    // L06 surface: judge-run gains the sole public runJudge entry; custody gains the open cache store.
+    expect(Object.keys(judgeRun).sort()).toEqual(["createJudgeRunCore", "runJudge"]);
+    expect(Object.keys(judgeCustody).sort()).toEqual([
+      "assertPrimaryMakersAllowlisted", "createOpenCacheStore", "isIssuedBudgetCustodyCapability",
+      "isOpenCacheStore", "issueBudgetCustodyCapability", "lookupOpenCacheEntry",
+    ]);
     if (false) {
       // @ts-expect-error a plain object is not a branded BudgetCustodyCapability
       createJudgeRunCore({});
@@ -479,10 +483,11 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     expect(specifier.test(readFileSync(join(root, "cli.ts"), "utf8"))).toBe(false);
     expect(specifier.test(readFileSync(join(root, "index.ts"), "utf8"))).toBe(false);
     const ledgerSpecifier = /["'][^"']*judge-run-ledger\.js["']/;
-    const ledgerOwners = sourceFiles(root).filter((file) => !/judge-run(-ledger)?\.ts$/.test(file));
+    const ledgerOwners = sourceFiles(root).filter((file) => !/judge-run(-ledger|-engine|-input)?\.ts$/.test(file));
     expect(ledgerOwners.filter((file) => ledgerSpecifier.test(readFileSync(file, "utf8")))).toEqual([]);
     const custodySpecifier = /["'][^"']*judge-custody\.js["']/;
-    const custodyOwners = sourceFiles(root).filter((file) => !file.endsWith("judge-run.ts") && !file.endsWith("judge-custody.ts"));
+    const custodyOwners = sourceFiles(root).filter((file) =>
+      !file.endsWith("judge-run.ts") && !file.endsWith("judge-custody.ts") && !file.endsWith("judge-run-input.ts"));
     expect(custodyOwners.filter((file) => custodySpecifier.test(readFileSync(file, "utf8")))).toEqual([]);
     expect(runs([unit(1)], makePort()).units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
   });
