@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { createRequire } from "node:module";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import * as pub from "../src/sheet-ontology/index.js";
 import type { PortableDiagramBundle, SheetDiagnostic, SheetTab } from "../src/sheet-ontology/index.js";
 import pkg from "../package.json";
+import lock from "../package-lock.json";
 import manifestRaw from "./fixtures/sheet-ontology/manifest.json";
 type Fx = { id: string; status?: string; tabs?: SheetTab[]; metamodelRows?: string[][];
   cases?: { name: string; kind?: string; rows?: unknown[][]; tabs?: SheetTab[]; codes: string[]; policy?: string; hook?: string }[] };
@@ -27,53 +28,48 @@ const nativeRows = pub.buildNativeMetamodelRows().rows;
 const resolverFor = (fx: Fx) => pub.createMetamodelResolver([...nativeRows, ...(fx.metamodelRows ?? [])]).resolver;
 const revive = (v: unknown): unknown => Array.isArray(v) ? v.map(revive)
   : (v !== null && typeof v === "object" && "$date" in v ? new Date(String((v as { $date: unknown }).$date)) : v);
-describe("S9 manifest, yaml pin, subpath wiring, zero node:*", () => {
-  it("pins yaml 2.9.0, lists fx-01..09 with raw-byte hashes, wires ESM+CJS+dts", () => {
-    expect([manifest.format, manifest.yamlVersion, pkg.dependencies["yaml"], pkg.version].join("|")).toBe("engram.sheet-ontology-corpus/1|2.9.0|2.9.0|0.29.2");
-    expect(manifest.fixtures.map((f) => f.id)).toEqual(readdirSync(DIR).filter((n) => n !== "manifest.json").map((n) => n.replace(".json", "")).sort());
-    for (const f of manifest.fixtures) {
-      expect(sha(readFileSync(join(DIR, f.file))), f.id).toBe(f.sha256);
-      expect(loadFx(f.id).id).toBe(f.id);
-    }
-    expect(pkg.exports["./sheet-ontology"]).toEqual({ types: "./dist/sheet-ontology.d.ts",
-      import: "./dist/sheet-ontology.js", require: "./dist/sheet-ontology.cjs" });
-    const tsup = readFileSync(join(process.cwd(), "tsup.config.ts"), "utf8");
-    expect(tsup.split(`"sheet-ontology": "src/sheet-ontology/index.ts"`).length - 1).toBe(2);
-    const re = /(?:from|import|require)\s*\(?\s*["']node:/;
-    const files = readdirSync(SRC).filter((n) => n.endsWith(".ts"));
-    const hit = (n: string): boolean => re.test(readFileSync(join(SRC, n), "utf8"));
-    expect(files.filter((n) => n !== "node-crypto.ts" && hit(n))).toEqual([]);
-    expect(files.includes("index.ts") && hit("node-crypto.ts")).toBe(true);
-  });
+it("pins yaml 2.9.0 and lists fx-01..09 with raw-byte hashes", () => {
+  expect(manifest.format).toBe("engram.sheet-ontology-corpus/1");
+  expect([manifest.yamlVersion, pkg.dependencies.yaml, lock.packages[""].dependencies.yaml,
+    lock.packages["node_modules/yaml"].version]).toEqual(Array(4).fill("2.9.0"));
+  expect(manifest.fixtures.map((f) => f.id)).toEqual(readdirSync(DIR).filter((n) => /^fx-.*\.json$/.test(n)).map((n) => n.slice(0, -5)).sort());
+  for (const f of manifest.fixtures) {
+    expect(sha(readFileSync(join(DIR, f.file))), f.id).toBe(f.sha256);
+    expect(loadFx(f.id).id).toBe(f.id);
+  }
+  const re = /(?:from|import|require)\s*\(?\s*["']node:/;
+  const files = readdirSync(SRC).filter((n) => n.endsWith(".ts"));
+  const hit = (n: string): boolean => re.test(readFileSync(join(SRC, n), "utf8"));
+  expect(files.filter((n) => n !== "node-crypto.ts" && hit(n))).toEqual([]);
+  expect(files.includes("index.ts") && hit("node-crypto.ts")).toBe(true);
 });
-describe("S9 public subpath surface", () => {
-  it("re-exports the merged public API of every S1-S8b module", () => {
-    const fns = ["canonicalJsonBytes", "parseYamlCell", "stringifyYamlCell", "splitCellParts", "joinCellParts", "deriveMajor", "expandMatrixEncoding",
-      "parseMetamodelRows", "classifyMetamodelRow", "createMetamodelResolver", "exportMetamodelRows", "buildNativeMetamodelRows", "diffMetamodelCore",
-      "diffMetamodelAgainstNative", "decodeAttributes", "encodeAttributes", "decodeEndpoints", "encodeEndpoints", "exportDiagramToSheetRows",
-      "importSheetRowsToDiagram", "stringifyHostRows", "isDiagramTab", "validateWorkbookTabs", "importSharedSemanticTab", "flattenSharedSemanticTab",
-      "buildProfileDocs", "buildArchimateDocs", "markerSchema", "markerCell"];
-    for (const n of fns) expect(typeof (pub as Record<string, unknown>)[n], n).toBe("function");
-    expect([pub.SHEET_DIAGNOSTIC_CODES.length, pub.NATIVE_DIAGRAM_PROFILE_PINS.length, pub.NODE_SHEET_CRYPTO_PORT.sha256Hex("abc"),
-      pub.MAX_ROWS_PER_TAB, pub.MAX_PARTS_PER_KEY, pub.METAMODELS_TAB]).toEqual([28, 8, sha("abc"), 200_000, 1_000, "_engram_metamodels"]);
-  });
-  it("serves built ESM, CJS and d.ts at dist/sheet-ontology.* when present", async () => {
-    if (!existsSync(join(process.cwd(), "dist", "sheet-ontology.js"))) return;
-    const esm = await import(join(process.cwd(), "dist", "sheet-ontology.js")) as Record<string, unknown>;
-    const cjs = createRequire(import.meta.url)(join(process.cwd(), "dist", "sheet-ontology.cjs")) as Record<string, unknown>;
-    expect(typeof esm["exportDiagramToSheetRows"] === "function" && typeof cjs["importSheetRowsToDiagram"] === "function").toBe(true);
-    expect(readFileSync(join(process.cwd(), "dist", "sheet-ontology.d.ts"), "utf8")).toContain("exportDiagramToSheetRows");
-  });
+it("re-exports the merged public API of every S1-S8b module", () => {
+  const fns = ["canonicalJsonBytes", "parseYamlCell", "stringifyYamlCell", "splitCellParts", "joinCellParts", "deriveMajor", "expandMatrixEncoding",
+    "parseMetamodelRows", "classifyMetamodelRow", "createMetamodelResolver", "exportMetamodelRows", "buildNativeMetamodelRows", "diffMetamodelCore",
+    "diffMetamodelAgainstNative", "decodeAttributes", "encodeAttributes", "decodeEndpoints", "encodeEndpoints", "exportDiagramToSheetRows",
+    "importSheetRowsToDiagram", "stringifyHostRows", "isDiagramTab", "validateWorkbookTabs", "importSharedSemanticTab", "flattenSharedSemanticTab",
+    "buildProfileDocs", "buildArchimateDocs", "markerSchema", "markerCell"];
+  for (const n of fns) expect(typeof (pub as Record<string, unknown>)[n], n).toBe("function");
+  expect([pub.SHEET_DIAGNOSTIC_CODES.length, pub.NATIVE_DIAGRAM_PROFILE_PINS.length, pub.NODE_SHEET_CRYPTO_PORT.sha256Hex("abc"),
+    pub.MAX_ROWS_PER_TAB, pub.MAX_PARTS_PER_KEY, pub.METAMODELS_TAB]).toEqual([28, 8, sha("abc"), 200_000, 1_000, "_engram_metamodels"]);
+});
+it("loads and typechecks both package subpath conditions", () => {
+  const runtime = execFileSync(process.execPath, [join(DIR, "consumer.mjs")], { encoding: "utf8" });
+  const keys = Object.keys(pub).sort();
+  expect(JSON.parse(runtime)).toEqual([keys, keys]);
 });
 describe("S9 pinned corpus fx-01..06 — golden bundle and rows hashes", () => {
-  it.each(["fx-01-generic-minimal", "fx-02-archi1-cards", "fx-03-archi2-component", "fx-04-archimate-biz-shape",
-    "fx-05-layout-hints-v2", "fx-06-split-and-escaping"])("%s imports and re-exports to golden hashes", (id) => {
+  it.each([
+    ["fx-01-generic-minimal", 2, 2], ["fx-02-archi1-cards", 1, 1], ["fx-03-archi2-component", 1, 1],
+    ["fx-04-archimate-biz-shape", 3, 2], ["fx-05-layout-hints-v2", 1, 1], ["fx-06-split-and-escaping", 1, 1],
+  ])("%s imports and re-exports to golden hashes", (id, tabs, diagrams) => {
     const fx = loadFx(id);
     const man = manOf(id);
     const resolver = resolverFor(fx);
     const diagramTabs = fx.tabs!.filter((t) => t.name !== "_engram_metamodels");
-    diagramTabs.forEach((tab) => {
-      const i = diagramTabs.indexOf(tab);
+    expect([fx.tabs!.length, diagramTabs.length, man.bundleSha256?.length, man.rowsSha256?.length])
+      .toEqual([tabs, diagrams, diagrams, diagrams]);
+    diagramTabs.forEach((tab, i) => {
       const res = pub.importSheetRowsToDiagram(tab.rows, resolver);
       expect(res.ok, `${id} ${tab.name} ${JSON.stringify(res.ok ? "" : res.diagnostics).slice(0, 300)}`).toBe(true);
       if (!res.ok) return;
@@ -93,16 +89,19 @@ describe("S9 pinned corpus fx-01..06 — golden bundle and rows hashes", () => {
     }
     if (id.startsWith("fx-06")) {
       const rows = fx.tabs![0]!.rows;
-      const parts = rows.filter((r) => r[0] === "entity" && r[1] === "entity:big");
+      const indices = rows.flatMap((r, i) => r[0] === "entity" && r[1] === "entity:big" ? [i] : []);
+      const parts = indices.map((i) => rows[i]!);
+      const cell = parts.map((r) => r[2]!).join("\n");
       expect(parts.map((r) => r[3])).toEqual(parts.map((_, i) => String(i + 1)));
-      expect(parts.map((r) => r[2]!).join("\n").length).toBeGreaterThan(30_000);
-      expect(rows.some((r, i) => i > 0 && r[1] === "entity:big" && rows[i - 1]![1] !== "entity:big")).toBe(true);
+      expect(cell.length).toBeGreaterThan(pub.EXPORT_MAX_CELL_CHARS);
+      expect(cell.split("\n").length - 1).toBeGreaterThan(pub.EXPORT_MAX_CELL_LFS);
+      expect(indices.slice(1).some((index, i) => index > indices[i]! + 1)).toBe(true);
     }
   });
   it("fx-07 matches the golden gap report under allow and refuses modified by default", () => {
     const fx = loadFx("fx-07-metamodel-drift");
     const parsed = pub.parseMetamodelRows(fx.metamodelRows!);
-    expect(parsed.ok).toBe(true);
+    expect([fx.tabs!.length, parsed.ok]).toEqual([1, true]);
     const drift = parsed.entries.find((e) => e.metamodel === "archi")!;
     expect(pub.classifyMetamodelRow(drift, pub.NATIVE_DIAGRAM_PROFILE_PINS).nativeStatus).toBe("modified");
     const resolver = pub.createMetamodelResolver(fx.metamodelRows!).resolver;
@@ -124,6 +123,7 @@ describe("S9 pinned corpus fx-01..06 — golden bundle and rows hashes", () => {
       const rows = (c.rows ?? []).map(revive) as unknown[][];
       const res = c.kind === "workbook" ? pub.validateWorkbookTabs(c.tabs!, resolver)
         : pub.importSheetRowsToDiagram(rows, resolver, { metamodelPolicy: c.policy as never, valuePolicyHook: hook });
+      expect(res.ok, c.name).toBe(c.name === "index-stale" || c.name === "marker-misplaced");
       expect(codesOf(res.diagnostics), c.name).toEqual([...c.codes].sort());
       codesOf(res.diagnostics).forEach((code) => seen.add(code));
     }
@@ -133,7 +133,7 @@ describe("S9 pinned corpus fx-01..06 — golden bundle and rows hashes", () => {
     const fx = loadFx("fx-09-shared-semantics-15views");
     const resolver = resolverFor(fx);
     const linked = fx.tabs!.filter((t) => t.name !== "Source");
-    expect(linked.length).toBe(15);
+    expect([fx.tabs!.length, linked.length]).toEqual([16, 15]);
     for (const tab of linked) {
       expect(tab.rows.slice(1).filter((r) => ["entity", "relation", "port", "typedef", "resource", "extension"].includes(r[0]!))).toEqual([]);
       const res = pub.importSharedSemanticTab(tab, fx.tabs!, resolver);

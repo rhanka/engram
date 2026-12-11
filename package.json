@@ -77,9 +77,14 @@
       "import": "./dist/dreaming.js"
     },
     "./sheet-ontology": {
-      "types": "./dist/sheet-ontology.d.ts",
-      "import": "./dist/sheet-ontology.js",
-      "require": "./dist/sheet-ontology.cjs"
+      "import": {
+        "types": "./dist/sheet-ontology.d.ts",
+        "default": "./dist/sheet-ontology.js"
+      },
+      "require": {
+        "types": "./dist/sheet-ontology.d.cts",
+        "default": "./dist/sheet-ontology.cjs"
+      }
     }
   },
   "bin": {
@@ -95,12 +100,15 @@
   ],
   "scripts": {
     "prebuild": "npm --prefix engram-memory run build",
-    "build": "node scripts/gen-st-tokens.mjs --if-missing && tsup && node scripts/gen-mcp-memory-assets.mjs && npm run build:studio",
+    "build": "node scripts/gen-st-tokens.mjs --if-missing && npm run build:bundles && node scripts/gen-mcp-memory-assets.mjs && npm run build:studio",
     "prebuild:server": "npm --prefix engram-memory run build",
-    "build:server": "node scripts/gen-st-tokens.mjs --if-missing && tsup",
+    "build:server": "node scripts/gen-st-tokens.mjs --if-missing && npm run build:bundles --",
+    "build:bundles": "tsup",
+    "postbuild:bundles": "node --input-type=module -e \"import { cpSync, rmSync } from 'node:fs';\nrmSync('dist/vendor', { recursive: true, force: true });\ncpSync('src/bpmn-profile/vendor', 'dist/vendor', { recursive: true });\"",
     "build:studio": "node scripts/build-studio-app.mjs",
     "refresh:tokens": "node scripts/gen-st-tokens.mjs",
     "refresh:candidate-manifest": "node scripts/refresh-candidate-manifest.mjs",
+    "predev": "npm run build:bundles",
     "dev": "tsup --watch",
     "test": "vitest run",
     "test:watch": "vitest",
