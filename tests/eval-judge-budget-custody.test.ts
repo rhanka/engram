@@ -575,6 +575,11 @@ describe("eval judge budget + custody (EM-J2b, SPEC s5.2, s5.4, s9.3)", () => {
     const second = createOpenCacheStore([openPartitionEntry]);
     expect(lookupOpenCacheEntry(second, openPartitionEntry.judgeKey, "dev", "selection")).toBeNull();
     expect(lookupOpenCacheEntry(second, openPartitionEntry.judgeKey, "dev", "discovery")).toBeNull();
+    // The discovery partition restriction alone: a discovery-partition entry with a selection claim
+    // level is discovery material too, so it never seeds `dev` at selection.
+    const partitionOnlyEntry = entryFor(A, 1, { partition: "discovery", claimLevel: "selection" });
+    const third = createOpenCacheStore([partitionOnlyEntry]);
+    expect(lookupOpenCacheEntry(third, partitionOnlyEntry.judgeKey, "dev", "selection")).toBeNull();
 
     // End to end: a discovery-claim-level destination in `dev` runs live, it does not reuse.
     const port = makePort({ [at("seat-a", 1)]: { kind: "verdict", acceptable: false } });
