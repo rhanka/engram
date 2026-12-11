@@ -1,0 +1,216 @@
+{
+ "id": "fx-01-generic-minimal",
+ "note": "generic@2 nodes/container/legend+keys/link/n-ary/port/resource/typedef/extension; absent and empty summaryLabels views",
+ "tabs": [
+  {
+   "name": "Fx01 Main",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:main",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ]
+  },
+  {
+   "name": "Fx01 Empty",
+   "rows": [
+    [
+     "type",
+     "key",
+     "value"
+    ],
+    [
+     "meta",
+     "engram.diagram",
+     "format: engram.sheet-diagram/1\ndocumentId: document:fx01\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nmetamodel: generic\nref: 2.0.0\ncontentDigest: cb103606707577720eba48570c0e49aadd209d8e51a9a0bc2c725b7434f79283\nprofileRefs: [generic@2]"
+    ],
+    [
+     "meta",
+     "typedef:typedef:fx",
+     "attributes:\n  - kind: text\n    name: extra\nbaseType: node\nlabel: FxNode\nprofile: generic@2"
+    ],
+    [
+     "meta",
+     "port:port:p1",
+     "attributes:\n  label: input\ndirection: in\nname: in1\nowner: entity:a\ntype: port"
+    ],
+    [
+     "meta",
+     "resource:resource:fx",
+     "byteLength: 12\ncontentHash: abababababababababababababababababababababababababababababababab\nmediaType: text/plain\nuri: https://example.invalid/fx.txt"
+    ],
+    [
+     "meta",
+     "extension:0000",
+     "contentHash: cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nnamespace: fx\nschemaVersion: \"1\"\nscope:\n  kind: entity\n  target: entity:a\nsource: fx01\nvalidation: preserved-unvalidated"
+    ],
+    [
+     "entity",
+     "entity:a",
+     "type: node\nattributes:\n  createdAt: 2026-12-07\n  name: Alpha\n  owner: entity:box\n  pinned: true\n  state: active\n  tags: [x, y]\n  weight: {value: 2.5, unit: unit}"
+    ],
+    [
+     "entity",
+     "entity:a-copy",
+     "type: node\nattributes:\n  name: Alpha"
+    ],
+    [
+     "entity",
+     "entity:b",
+     "type: node\nattributes:\n  name: Beta"
+    ],
+    [
+     "entity",
+     "entity:box",
+     "type: container\nattributes:\n  name: Box"
+    ],
+    [
+     "entity",
+     "entity:key1",
+     "type: legend-key\nattributes:\n  category: cat-a\n  name: Key one"
+    ],
+    [
+     "entity",
+     "entity:legend",
+     "type: legend\nattributes:\n  name: Legend"
+    ],
+    [
+     "relation",
+     "relation:assoc",
+     "type: association\nendpoints:\n  - role: member\n    target: entity:a\n  - role: member\n    target: entity:b\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:boxes",
+     "type: contains\nparent: entity:box\nchild: entity:a\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:holds",
+     "type: contains\nparent: entity:legend\nchild: entity:key1\nattributes: {}"
+    ],
+    [
+     "relation",
+     "relation:link1",
+     "type: link\nsource: entity:a\ntarget: entity:b\nattributes:\n  label: uses"
+    ],
+    [
+     "view",
+     "view:empty-labels",
+     "semanticDocumentId: document:fx01\nrevision: 1\nviewSchemaVersion: \"2\"\nfilters: []\npresentation:\n  camera:\n    x: 0\n    y: 0\n    zoom: 1\n  diagram:\n    categoryTokens: []\n    contractPin:\n      contentDigest: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n      id: diagram-presentation\n      version: \"1\"\n    legends: {}\nsummaryLabels: {}"
+    ],
+    [
+     "view",
+     "occ:a",
+     "entity: entity:a\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: a"
+    ],
+    [
+     "view",
+     "occ:b",
+     "entity: entity:b\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: b"
+    ],
+    [
+     "view",
+     "occ:box",
+     "entity: entity:box\ngeometry:\n  height: 10\n  width: 10\n  x: 0\n  y: 0\npresentation:\n  form: card\n  text:\n    title: box"
+    ]
+   ]
+  }
+ ]
+}
