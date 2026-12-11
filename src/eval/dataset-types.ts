@@ -1,6 +1,7 @@
 // EM-M1b1 (SPEC §3:164-219): `engram.eval.dataset/v1` schema constant and manifest types. Split
 // from ./dataset.js by responsibility (types vs parsers) so neither file packs members to fit the
 // ceiling. One member per line: the manifest reads as the SPEC table it encodes.
+import type { GoldProvenance } from "./dataset-sourcepass.js";
 import type { Sha256Hex } from "./judge-types.js";
 import type { CardPartition } from "./task-card-types.js";
 
@@ -48,6 +49,7 @@ export interface DatasetManifestPayload {
   readonly splitCommitments: readonly SplitCommitment[];
   readonly auditSampleSeedCommitment: Sha256Hex | null;
   readonly exposures: readonly ExposureFlag[];
+  readonly goldProvenance: GoldProvenance;
 }
 export type DatasetManifest = DatasetManifestPayload & {
   readonly manifestDigest: Sha256Hex;
