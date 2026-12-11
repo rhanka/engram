@@ -1,0 +1,92 @@
+{
+ "format": "engram.sheet-ontology-corpus/1",
+ "yamlVersion": "2.9.0",
+ "fixtures": [
+  {
+   "id": "fx-01-generic-minimal",
+   "file": "fx-01-generic-minimal.json",
+   "sha256": "3340f6b0cff055b26c148e7e99455c494cb57564286dec6061a7b31944cae632",
+   "bundleSha256": [
+    "ba4aba131d0038e14959e6de3af11ebc7a7dd609d27b976c65091fed348366d4",
+    "d8481e4587d1f6a263c041645cfd68818daab24196bd8d25ffac918b49f7918a"
+   ],
+   "rowsSha256": [
+    "45b6c3d63110d6894591812ebe461e3ab701e5146427154ace9a8a2993698619",
+    "94065793b62f4614bcda8a3b102265d778db4c3f16ebef5bca6ea646a0ce9919"
+   ]
+  },
+  {
+   "id": "fx-02-archi1-cards",
+   "file": "fx-02-archi1-cards.json",
+   "sha256": "d24ef8439d8ed1721c037b90dad972a758d120410b2278312c5cd5abcfb67831",
+   "bundleSha256": [
+    "4c46cdc074c16783ce8eb6726a361c91a553a1a71fd39dc8d07d13ca073d9310"
+   ],
+   "rowsSha256": [
+    "b2fe14849270b4476a80caae3bc92bdbed45f479fecc21c8125b56ee8b4366fe"
+   ]
+  },
+  {
+   "id": "fx-03-archi2-component",
+   "file": "fx-03-archi2-component.json",
+   "sha256": "e40fcd15185ef78a3ececdae6d520b2f249c03412db33ff95ee10ed976aad462",
+   "bundleSha256": [
+    "593bdf1be8cb6417d8961291707af99402f64cf24c6b83a212a6d8438da69463"
+   ],
+   "rowsSha256": [
+    "5bf0435f0ef5fae6c352affb19feb5667b5686559b931f646514d0a14d10f6a9"
+   ]
+  },
+  {
+   "id": "fx-04-archimate-biz-shape",
+   "file": "fx-04-archimate-biz-shape.json",
+   "sha256": "2db67efc15d2dc94f1b98dca5e339ea6993aa19f8705e365eb642c1b91e5e073",
+   "bundleSha256": [
+    "ed6d67fa7a79a29db4d2fa304df29f220362fef5d27c4c23fb42053ef304391f",
+    "f89e2af12c63f7a9ab9d9cfb432d11f92e11a1e199196efc0c149728fe016eff"
+   ],
+   "rowsSha256": [
+    "c704c6bdd74a505cec608945de10cb22d3e7b562a1fc36705ff143c27f27b90b",
+    "6274eba86f2eba3d171c809416be9c337b301ef2c1c134029fa7cc546a87c6c6"
+   ]
+  },
+  {
+   "id": "fx-05-layout-hints-v2",
+   "file": "fx-05-layout-hints-v2.json",
+   "sha256": "a3e2aa497d3ae91e8698519a0f5bbd513b00685387e393f67f833a299c6abeb3",
+   "bundleSha256": [
+    "d2ab5dd15a63d18e35f5e658d859a7bf7a2051c20f7e0090dd68a59d9ebbf1de"
+   ],
+   "rowsSha256": [
+    "36463aeafaa1b9d96801e1f51f0f40da273d4e9d21f4840af11cc1d3d9233191"
+   ]
+  },
+  {
+   "id": "fx-06-split-and-escaping",
+   "file": "fx-06-split-and-escaping.json",
+   "sha256": "606d51394a8a6029675984f0d64b7905613971fb8551faf165448803eb8d452c",
+   "bundleSha256": [
+    "143d887fa65696796b8ba9898e51a1654a87b24b0c91e85bc4c87cc16f89f370"
+   ],
+   "rowsSha256": [
+    "216061ad0fbe7b04d29566fc6241650e748108143ee772309716f5d8e3b04b81"
+   ]
+  },
+  {
+   "id": "fx-07-metamodel-drift",
+   "file": "fx-07-metamodel-drift.json",
+   "sha256": "93ad1617c94c4c0c3464c981977ab354ad7b472e01ad21a4304aa327af81ddb6",
+   "gapSha256": "8cf49b7a3b0791271a150baa3804c23236de9b00994b6414e67dc4e6422a1445"
+  },
+  {
+   "id": "fx-08-refusals",
+   "file": "fx-08-refusals.json",
+   "sha256": "3b31aef7e4c75d6a9e8ea16909d6e9a543446e1aca91860b029f8c8c0cbed7db"
+  },
+  {
+   "id": "fx-09-shared-semantics-15views",
+   "file": "fx-09-shared-semantics-15views.json",
+   "sha256": "ce63c89a88a0a9ad276f56c3dd4d56d84b966dd5988e1a0bb357fbd47cc14a2e"
+  }
+ ]
+}

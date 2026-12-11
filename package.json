@@ -75,6 +75,16 @@
     "./dreaming": {
       "types": "./dist/dreaming.d.ts",
       "import": "./dist/dreaming.js"
+    },
+    "./sheet-ontology": {
+      "import": {
+        "types": "./dist/sheet-ontology.d.ts",
+        "default": "./dist/sheet-ontology.js"
+      },
+      "require": {
+        "types": "./dist/sheet-ontology.d.cts",
+        "default": "./dist/sheet-ontology.cjs"
+      }
     }
   },
   "bin": {
@@ -90,12 +100,14 @@
   ],
   "scripts": {
     "prebuild": "npm --prefix engram-memory run build",
-    "build": "node scripts/gen-st-tokens.mjs --if-missing && tsup && node scripts/gen-mcp-memory-assets.mjs && npm run build:studio",
+    "build": "node scripts/gen-st-tokens.mjs --if-missing && npm run build:bundles && node scripts/gen-mcp-memory-assets.mjs && npm run build:studio",
     "prebuild:server": "npm --prefix engram-memory run build",
-    "build:server": "node scripts/gen-st-tokens.mjs --if-missing && tsup",
+    "build:server": "node scripts/gen-st-tokens.mjs --if-missing && npm run build:bundles --",
+    "build:bundles": "node scripts/build-bundles.mjs",
     "build:studio": "node scripts/build-studio-app.mjs",
     "refresh:tokens": "node scripts/gen-st-tokens.mjs",
     "refresh:candidate-manifest": "node scripts/refresh-candidate-manifest.mjs",
+    "predev": "npm run build:bundles",
     "dev": "tsup --watch",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -180,7 +192,7 @@
     "mistral-ocr": "^0.1.3",
     "parse5": "7.3.0",
     "web-tree-sitter": "^0.26.8",
-    "yaml": "^2.8.3",
+    "yaml": "2.9.0",
     "zod": "^4.6.6"
   },
   "optionalDependencies": {
