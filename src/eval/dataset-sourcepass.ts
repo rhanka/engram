@@ -49,7 +49,7 @@ function digestField(value: unknown, what: string): Sha256Hex {
 function dataValue(value: object, key: string, what: string): unknown {
   const descriptor = Object.getOwnPropertyDescriptor(value, key);
   need(descriptor?.enumerable && Object.hasOwn(descriptor, "value"), "closed",
-    `${what} must contain only own enumerable data properties`);
+    `${what}.${key} must be an own enumerable data property`);
   return descriptor.value as unknown;
 }
 
