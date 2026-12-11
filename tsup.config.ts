@@ -1,6 +1,18 @@
 import { defineConfig } from "tsup";
+import { cpSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { pdfjsGlyphData } from "./scripts/pdfjs-glyph-data.mjs";
+
+// S9: bpmn-profile pins read vendored JSON relative to the bundle at load
+// time; copy the vendor tree next to dist outputs so ESM+CJS entries load.
+const vendorCopy = {
+  name: "vendor-copy",
+  setup(build) {
+    build.onEnd(() => {
+      cpSync("src/bpmn-profile/vendor", "dist/vendor", { recursive: true });
+    });
+  },
+};
 
 const jsonPdfjsGlyphs = {
   name: "json-pdfjs-glyphs",
@@ -79,9 +91,10 @@ export default defineConfig([
       "h2a-lineage": "src/h2a-lineage/index.ts",
 
       dreaming: "src/dreaming/index.ts",
+      "sheet-ontology": "src/sheet-ontology/index.ts",
     },
     format: ["esm"],
-    esbuildPlugins: [jsonPdfjsGlyphs],
+    esbuildPlugins: [jsonPdfjsGlyphs, vendorCopy],
     // DTS-only self-reference mapping: `src/registry/definitions.ts` lazily
     // imports the public subpath `@sentropic/engram/mcp-memory`, deliberately
     // kept external in the JS bundle (see `external` above). A clean checkout
@@ -130,9 +143,16 @@ export default defineConfig([
       "h2a-lineage": "src/h2a-lineage/index.ts",
 
       dreaming: "src/dreaming/index.ts",
+      "sheet-ontology": "src/sheet-ontology/index.ts",
     },
     format: ["cjs"],
     esbuildPlugins: [jsonPdfjsGlyphs],
+    // S9: sheet-ontology pulls bpmn pins, which read import.meta.url at load;
+    // in CJS esbuild empties it (Invalid URL). Shim it from __filename.
+    banner: { js: "const __importMetaUrl = require('url').pathToFileURL(__filename).href;" },
+    esbuildOptions(options) {
+      options.define = { ...options.define, "import.meta.url": "__importMetaUrl" };
+    },
     dts: false,
     sourcemap: true,
     clean: false,
