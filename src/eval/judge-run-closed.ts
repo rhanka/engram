@@ -36,8 +36,8 @@ export type SeatCallOutcome =
 /** Encapsulated egress (§10): the only eval component that talks to a provider. */
 export interface ExecutionPort {
   /** Pre-dispatch probe (§5.4): reporting `unavailable` means no request is emitted for that unit. */
-  availability(request: SeatRequest): "available" | "unavailable";
-  call(request: SeatRequest): SeatCallOutcome;
+  availability(request: SeatRequest): "available" | "unavailable" | Promise<"available" | "unavailable">;
+  call(request: SeatRequest): SeatCallOutcome | Promise<SeatCallOutcome>;
 }
 /** `primaryDispatch: "prestage"` emits no primary call, so S3 finalisation records `primary_missing_record` (§5.1). */
 export interface JudgeRunCoreInput {

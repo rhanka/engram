@@ -43,16 +43,18 @@ const payloadFor = (unit: JudgeRunUnit, judge: JudgeIdentity): JudgePromptPayloa
   });
 
 /** One pinned-seat dispatch: exact trio seat, credential-free probe, at most one call. */
-export function dispatchSeat(port: ExecutionPort, seat: JudgeSeat, unit: JudgeRunUnit): Dispatch {
+export async function dispatchSeat(port: ExecutionPort, seat: JudgeSeat, unit: JudgeRunUnit): Promise<Dispatch> {
   const credential = credentialOf(seat);
   const request: SeatRequest = { seat, payload: payloadFor(unit, seat.identity), credential: credential.value };
   if (credential.required && credential.value === null) {
     return { kind: "unavailable" };
   }
-  if (availabilityOf(port.availability({ ...request, credential: null })) !== "available") {
+  const probe = await port.availability({ ...request, credential: null });
+  if (availabilityOf(probe) !== "available") {
     return { kind: "unavailable" };
   }
-  return dispatchOfOutcome(port.call(request));
+  const outcome = await port.call(request);
+  return dispatchOfOutcome(outcome);
 }
 
 export function verdictDispatch(verdict: CacheVerdict): Dispatch {
@@ -72,14 +74,14 @@ export interface PrimaryOutcome {
 }
 
 /** Cache-first primary resolution: a verified hit never reaches the port. */
-export function primaryOutcomeOf(
+export async function primaryOutcomeOf(
   lookup: CacheLookup | null,
   judgeKey: Sha256Hex,
   live: boolean,
   port: ExecutionPort,
   seat: JudgeSeat,
   unit: JudgeRunUnit,
-): PrimaryOutcome {
+): Promise<PrimaryOutcome> {
   const cached = lookup === null ? null : lookup(judgeKey);
   if (cached !== null) {
     return { dispatch: verdictDispatch(cached), sourceManifestDigest: cached.sourceManifestDigest };
@@ -87,5 +89,6 @@ export function primaryOutcomeOf(
   if (!live) {
     return { dispatch: { kind: "missing" }, sourceManifestDigest: null };
   }
-  return { dispatch: dispatchSeat(port, seat, unit), sourceManifestDigest: null };
+  const dispatch = await dispatchSeat(port, seat, unit);
+  return { dispatch, sourceManifestDigest: null };
 }
