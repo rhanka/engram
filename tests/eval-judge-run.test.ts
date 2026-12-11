@@ -1,19 +1,18 @@
-// EM-J2a RED->GREEN: S3 judge-run core over an encapsulated execution port (SPEC §5.1, §5.4, §9.4, §10).
-// The core is non-production-callable (review A-M11): the sole construction path takes a budget/custody
-// capability issued by this module and refused at runtime unless it is an issued, frozen capability.
-// No `src/` module imports the core or its ledger module, so the incomplete runner has no production entry.
+// EM-J2a RED->GREEN over the EM-J2b sole public entry: S3 judge-run over an encapsulated execution
+// port (SPEC §5.1, §5.4, §9.4, §10). B1: `runJudge` is the only runtime export, so the L05 core is
+// reachable only through budget, partition and custody validation and the test/sealed refusals.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as judgeRun from "../src/eval/judge-run.js";
 import * as judgeCustody from "../src/eval/judge-custody.js";
-import { issueBudgetCustodyCapability, type BudgetCustodyCapability } from "../src/eval/judge-custody.js";
+import { createOpenCacheStore, issueBudgetCustodyCapability, type BudgetCustodyCapability } from "../src/eval/judge-custody.js";
 import {
-  createJudgeRunCore,
+  runJudge,
   type ExecutionPort,
-  type JudgeRunCoreInput,
-  type JudgeRunCoreResult,
+  type JudgeRunInput,
+  type JudgeRunResult,
   type JudgeRunUnit,
   type SeatCallOutcome,
   type SeatRequest,
@@ -30,7 +29,6 @@ const capability = (): BudgetCustodyCapability => issueBudgetCustodyCapability({
   budgetDigest: D1,
   custodyDigest: D2,
 });
-const core = createJudgeRunCore(capability());
 const id = (model: string, modelVersion: string | null): JudgeIdentity => ({ model, modelVersion, promptDigest: D1, promptId: "rubric-1" });
 const A = id("model-a", "va");
 const B = id("model-b", "vb");
@@ -76,11 +74,24 @@ function makePort(script: Script = {}, fallback: SeatCallOutcome = { kind: "verd
 }
 const thirdCalls = (port: FixturePort): SeatRequest[] => port.calls.filter((call) => call.seat.seatId === TRIO.tieBreaker.seatId);
 const thirdProbes = (port: FixturePort): SeatRequest[] => port.probes.filter((probe) => probe.seat.seatId === TRIO.tieBreaker.seatId);
-const runs = (units: readonly JudgeRunUnit[], port: ExecutionPort, over: Partial<JudgeRunCoreInput> = {}): JudgeRunCoreResult =>
-  core({ partition: "dev", trio: TRIO, units, port, ...over });
+const keyTOf = (n: number): string => judgeKeyOf(unit(n).citation, T);
+const baseInput = (port: ExecutionPort, over: Partial<JudgeRunInput> = {}): JudgeRunInput => ({
+  partition: "dev",
+  claimLevel: "selection",
+  trio: TRIO,
+  units: [unit(1)],
+  port,
+  tieBreakBudget: { maxTieBreakRate: 1 },
+  tieBreakPartitions: ["dev"],
+  sealedMakerAllowlist: [],
+  cacheStore: createOpenCacheStore([]),
+  ...over,
+});
+const runs = (units: readonly JudgeRunUnit[], port: ExecutionPort, over: Partial<JudgeRunInput> = {}): JudgeRunResult =>
+  runJudge(capability(), baseInput(port, { units, ...over }));
 const refusalOf = (input: unknown, port: FixturePort): string => {
   try {
-    core(input as JudgeRunCoreInput);
+    runJudge(capability(), input as JudgeRunInput);
   } catch (error) {
     expect(port.probes).toEqual([]);
     expect(port.calls).toEqual([]);
@@ -234,25 +245,23 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
       { kind: "tie_broken", acceptable: true }, { kind: "tie_broken", acceptable: true }]);
 
     const sealedPort = makePort({ [at("seat-b", 1)]: { kind: "verdict", acceptable: false } });
-    const sealedRun = runs([unit(1), unit(2)], sealedPort, { partition: "eval-sealed" });
+    expect(refusalOf(baseInput(sealedPort, { units: [unit(1), unit(2)], partition: "eval-sealed" }), sealedPort))
+      .toMatch(/EVAL_SEALED_REFUSED/);
     expect(thirdProbes(sealedPort)).toEqual([]);
     expect(thirdCalls(sealedPort)).toEqual([]);
-    expect(sealedRun.units[0]!.resolution).toEqual({ kind: "tie_unresolved", status: "sealed_custody_excluded" });
-    expect(sealedRun.keyLedger.tieBreak).toEqual([]);
-    expect(sealedRun.uniqueTieBreakKeys).toBe(0);
-    expect(sealedRun.attemptedLiveTieBreakCalls).toBe(0);
   });
 
   it("arbitration_dispatches_ascending_unique_third_keys", () => {
     const split: Script = { [at("seat-b", 1)]: { kind: "verdict", acceptable: false }, [at("seat-b", 2)]: { kind: "verdict", acceptable: false },
       [at("seat-b", 3)]: { kind: "verdict", acceptable: false } };
     const port = makePort(split);
-    const keyT1 = judgeKeyOf(unit(1).citation, T);
-    const keyT3 = judgeKeyOf(unit(3).citation, T);
-    expect(keyT1 < keyT3).toBe(true);
-    const result = runs([unit(3), unit(1)], port);
+    // The input order is chosen from the keys themselves, descending, so ascending dispatch is the
+    // only way the two third-seat calls can come out in the other order.
+    const [highKeyUnit, lowKeyUnit] = keyTOf(1) < keyTOf(3) ? [3, 1] : [1, 3];
+    expect(keyTOf(highKeyUnit) > keyTOf(lowKeyUnit)).toBe(true);
+    const result = runs([unit(highKeyUnit), unit(lowKeyUnit)], port);
     const thirdKeys = thirdCalls(port).map((call) => judgeKeyOf(citationOf(call.payload.value), T));
-    expect(thirdKeys).toEqual([keyT1, keyT3]);
+    expect(thirdKeys).toEqual([keyTOf(lowKeyUnit), keyTOf(highKeyUnit)]);
     expect(thirdKeys).toHaveLength(2);
     expect(new Set(thirdKeys).size).toBe(2);
     expect(result.units.every((outcome) => outcome.resolution.kind === "tie_broken")).toBe(true);
@@ -270,7 +279,7 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     expect(thirdCalls(incomplete)).toEqual([]);
 
     const sealed = makePort({ [at("seat-b", 1)]: { kind: "verdict", acceptable: false } });
-    runs([unit(1)], sealed, { partition: "eval-sealed" });
+    expect(refusalOf(baseInput(sealed, { units: [unit(1)], partition: "eval-sealed" }), sealed)).toMatch(/EVAL_SEALED_REFUSED/);
     expect(thirdProbes(sealed)).toEqual([]);
     expect(thirdCalls(sealed)).toEqual([]);
   });
@@ -325,26 +334,34 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
   });
 
   it("closed_inputs_are_refused_before_any_port_activity", () => {
-    const cases: readonly ((port: ExecutionPort) => unknown)[] = [
-      (port) => ({ partition: "dev", trio: TRIO, units: [unit(1)], port, extra: 1 }),
-      (port) => ({ partition: "staging", trio: TRIO, units: [unit(1)], port }),
-      (port) => ({ partition: "dev", trio: TRIO, units: [unit(1)], port, primaryDispatch: null }),
-      (port) => ({ partition: "dev", trio: TRIO, units: [unit(1)], port, primaryDispatch: "cached" }),
-      (port) => ({ partition: "dev", trio: TRIO, units: [{ ...unit(1), isAudit: "yes" }], port }),
-      (port) => ({ partition: "dev", trio: TRIO, units: [{ ...unit(1), extra: true }], port }),
-      (port) => ({ partition: "dev", trio: TRIO, units: [{ ...unit(1), citation: { ...unit(1).citation, extra: true } }], port }),
-      (port) => ({ partition: "dev", trio: TRIO, units: [unit(1), { ...unit(2), unitId: "u-1" }], port }),
-      (port) => ({ partition: "dev", trio: TRIO, units: [{ ...unit(1), unitId: " u-1 " }], port }),
-      () => ({ partition: "dev", trio: TRIO, units: [unit(1)], port: { availability: () => "available" } }),
-      (port) => ({ partition: "dev", trio: { ...TRIO, primaryB: { ...TRIO.primaryB, extra: "x" } }, units: [unit(1)], port }),
-      (port) => ({ partition: "dev", trio: { ...TRIO, tieBreaker: { ...TRIO.tieBreaker, identity: { ...T, model: "model-a" } } }, units: [unit(1)], port }),
-      (port) => ({ partition: "dev", trio: { ...TRIO, primaryA: { ...TRIO.primaryA, identity: null } }, units: [unit(1)], port }),
-      (port) => ({ partition: "dev", trio: { ...TRIO, primaryB: { ...TRIO.primaryB, identity: { ...B, modelVersion: undefined } } }, units: [unit(1)], port }),
+    const cases: readonly ((base: JudgeRunInput) => unknown)[] = [
+      (base) => ({ ...base, extra: 1 }),
+      (base) => ({ ...base, partition: "staging" }),
+      (base) => ({ ...base, claimLevel: "staging" }),
+      (base) => ({ ...base, primaryDispatch: null }),
+      (base) => ({ ...base, primaryDispatch: "cached" }),
+      (base) => ({ ...base, units: [{ ...unit(1), isAudit: "yes" }] }),
+      (base) => ({ ...base, units: [{ ...unit(1), extra: true }] }),
+      (base) => ({ ...base, units: [{ ...unit(1), citation: { ...unit(1).citation, extra: true } }] }),
+      (base) => ({ ...base, units: [unit(1), { ...unit(2), unitId: "u-1" }] }),
+      (base) => ({ ...base, units: [{ ...unit(1), unitId: " u-1 " }] }),
+      (base) => ({ ...base, port: { availability: () => "available" } }),
+      (base) => ({ ...base, trio: { ...TRIO, primaryB: { ...TRIO.primaryB, extra: "x" } } }),
+      (base) => ({ ...base, trio: { ...TRIO, tieBreaker: { ...TRIO.tieBreaker, identity: { ...T, model: "model-a" } } } }),
+      (base) => ({ ...base, trio: { ...TRIO, primaryA: { ...TRIO.primaryA, identity: null } } }),
+      (base) => ({ ...base, trio: { ...TRIO, primaryB: { ...TRIO.primaryB, identity: { ...B, modelVersion: undefined } } } }),
+      (base) => ({ ...base, cacheStore: { entries: [] } }),
+      (base) => ({ ...base, tieBreakBudget: { maxTieBreakRate: 2 } }),
+      (base) => ({ ...base, tieBreakPartitions: [] }),
     ];
     for (const build of cases) {
       const port = makePort();
-      expect(refusalOf(build(port), port)).toMatch(/eval-judge-run/);
+      expect(refusalOf(build(baseInput(port)), port)).toMatch(/eval-judge-run/);
     }
+    const symbolPort = makePort();
+    expect(refusalOf({ ...baseInput(symbolPort), [Symbol("extra")]: 1 }, symbolPort)).toMatch(/eval-judge-run/);
+    const nullPort = makePort();
+    expect(refusalOf(Object.assign(Object.create(null), baseInput(nullPort)), nullPort)).toMatch(/eval-judge-run/);
   });
 
   it("primary_ledger_entries_are_canonical_unique", () => {
@@ -445,13 +462,24 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
 
   it("capability_is_refused_at_runtime_and_issuance_is_closed", () => {
     const real = capability();
-    expect(() => createJudgeRunCore({} as unknown as BudgetCustodyCapability)).toThrow(/budget\/custody capability/);
-    expect(() => createJudgeRunCore(null as unknown as BudgetCustodyCapability)).toThrow(/budget\/custody capability/);
-    expect(() => createJudgeRunCore({ ...real })).toThrow(/budget\/custody capability/);
-    expect(() => createJudgeRunCore(Object.create(real) as BudgetCustodyCapability)).toThrow(/budget\/custody capability/);
-    expect(() => createJudgeRunCore(Object.freeze(Object.create(real)) as BudgetCustodyCapability)).toThrow(/budget\/custody capability/);
-    expect(createJudgeRunCore(real)).toBeTypeOf("function");
+    const quiet = makePort();
+    expect(() => runJudge({} as unknown as BudgetCustodyCapability, baseInput(quiet))).toThrow(/budget\/custody capability/);
+    expect(() => runJudge(null as unknown as BudgetCustodyCapability, baseInput(quiet))).toThrow(/budget\/custody capability/);
+    expect(() => runJudge({ ...real }, baseInput(quiet))).toThrow(/budget\/custody capability/);
+    expect(() => runJudge(Object.create(real) as BudgetCustodyCapability, baseInput(quiet))).toThrow(/budget\/custody capability/);
+    expect(() => runJudge(Object.freeze(Object.create(real)) as BudgetCustodyCapability, baseInput(quiet))).toThrow(/budget\/custody capability/);
+    expect(quiet.probes).toEqual([]);
+    expect(quiet.calls).toEqual([]);
     expect(Object.isFrozen(real)).toBe(true);
+    expect(runJudge(real, baseInput(makePort())).units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
+    const inherited = Object.assign(Object.create({ issuer: "engram.eval.budget-custody-issuer/v1" }), {
+      budgetDigest: D1,
+      custodyDigest: D2,
+    });
+    const accessor = Object.defineProperty({ budgetDigest: D1, custodyDigest: D2 }, "issuer", {
+      get: () => "engram.eval.budget-custody-issuer/v1",
+      enumerable: true,
+    });
     const malformed: readonly unknown[] = [
       {},
       { issuer: "engram.eval.budget-custody-issuer/v1", budgetDigest: D1 },
@@ -459,22 +487,29 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
       { issuer: "other", budgetDigest: D1, custodyDigest: D2 },
       { issuer: "engram.eval.budget-custody-issuer/v1", budgetDigest: "z".repeat(64), custodyDigest: D2 },
       { issuer: "engram.eval.budget-custody-issuer/v1", budgetDigest: D1, custodyDigest: D2, extra: 1 },
+      { issuer: "engram.eval.budget-custody-issuer/v1", budgetDigest: D1, custodyDigest: D2, [Symbol("extra")]: 1 },
+      Object.assign(Object.create(null), { issuer: "engram.eval.budget-custody-issuer/v1", budgetDigest: D1, custodyDigest: D2 }),
+      inherited,
+      accessor,
+      null,
+      [],
     ];
     for (const issuance of malformed) expect(() => issueBudgetCustodyCapability(issuance as never)).toThrow(/eval-judge-run/);
   });
 
   it("core_requires_budget_custody_capability_and_no_src_imports_it", () => {
-    // L06 surface: judge-run gains the sole public runJudge entry; custody gains the open cache store.
-    expect(Object.keys(judgeRun).sort()).toEqual(["createJudgeRunCore", "runJudge"]);
+    // L06 surface: runJudge is the ONLY runtime export, so the engine has no second door.
+    expect(Object.keys(judgeRun)).toEqual(["runJudge"]);
+    expect(judgeRun.runJudge).toBeTypeOf("function");
     expect(Object.keys(judgeCustody).sort()).toEqual([
       "assertPrimaryMakersAllowlisted", "createOpenCacheStore", "isIssuedBudgetCustodyCapability",
       "isOpenCacheStore", "issueBudgetCustodyCapability", "lookupOpenCacheEntry",
     ]);
     if (false) {
       // @ts-expect-error a plain object is not a branded BudgetCustodyCapability
-      createJudgeRunCore({});
-      // @ts-expect-error the capabilities argument is required
-      createJudgeRunCore();
+      runJudge({}, baseInput(makePort()));
+      // @ts-expect-error the capability argument is required
+      runJudge();
     }
     const root = fileURLToPath(new URL("../src", import.meta.url));
     const specifier = /["'][^"']*judge-run\.js["']/;
@@ -482,6 +517,12 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     expect(offenders).toEqual([]);
     expect(specifier.test(readFileSync(join(root, "cli.ts"), "utf8"))).toBe(false);
     expect(specifier.test(readFileSync(join(root, "index.ts"), "utf8"))).toBe(false);
+    // The engine is reachable only from the validated entry: no other `src/` module imports it.
+    const engineSpecifier = /["'][^"']*judge-run-engine\.js["']/;
+    expect(engineSpecifier.test(readFileSync(join(root, "eval", "judge-run.ts"), "utf8"))).toBe(true);
+    const engineOwners = sourceFiles(root).filter((file) =>
+      !file.endsWith("judge-run.ts") && engineSpecifier.test(readFileSync(file, "utf8")));
+    expect(engineOwners).toEqual([]);
     const ledgerSpecifier = /["'][^"']*judge-run-ledger\.js["']/;
     const ledgerOwners = sourceFiles(root).filter((file) => !/judge-run(-ledger|-engine|-input)?\.ts$/.test(file));
     expect(ledgerOwners.filter((file) => ledgerSpecifier.test(readFileSync(file, "utf8")))).toEqual([]);

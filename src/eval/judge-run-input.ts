@@ -139,21 +139,21 @@ export function validateJudgeRunInput(input: JudgeRunInput): ValidatedJudgeRunIn
   const store = record.cacheStore as OpenCacheStore;
   const coreInput: JudgeRunCoreInput = {
     partition,
-    trio: input.trio,
-    units: input.units,
-    port: input.port,
-    ...(input.primaryDispatch === undefined ? {} : { primaryDispatch: input.primaryDispatch }),
+    trio: record.trio as JudgeTrio,
+    units: record.units as readonly JudgeRunUnit[],
+    port: record.port as ExecutionPort,
+    ...(record.primaryDispatch === undefined ? {} : { primaryDispatch: record.primaryDispatch as "live" | "prestage" }),
   };
   assertJudgeRunCoreInput(coreInput);
   if (allowlist.length > 0) {
-    assertPrimaryMakersAllowlisted(input.trio, allowlist);
+    assertPrimaryMakersAllowlisted(coreInput.trio, allowlist);
   }
   const lookup: CacheLookup = (judgeKey: Sha256Hex): CacheVerdict | null =>
     cacheVerdictOf(lookupOpenCacheEntry(store, judgeKey, partition, claimLevel));
   const enabled = partitions.includes(partition);
   return Object.freeze({
     coreInput,
-    kMax: computeKMax(budget, input.units.length),
+    kMax: computeKMax(budget, coreInput.units.length),
     tieBreakEnabled: enabled,
     tieBreakPartitions: partitions,
     lookup,

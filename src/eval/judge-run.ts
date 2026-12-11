@@ -1,8 +1,8 @@
-// EM-J2b (SPEC s5.1, s5.4, s9.3, s10): the sole public production entry `runJudge`, backed by
-// the shared engine in `judge-run-engine.ts`. Every call needs an issued budget/custody
-// capability (A-M11) and a closed budget/custody configuration (judge-run-input.ts): `test` is
-// refused (TEST_REQUIRES_EM_T2) until L33 and `eval-sealed` is refused until EM-J3c.
-// `createJudgeRunCore` remains as the capability-gated EM-J2a core over the same engine.
+// EM-J2b (SPEC s5.1, s5.4, s9.3, s10): the sole public entry `runJudge`, backed by the shared
+// engine in `judge-run-engine.ts`. Every call needs an issued budget/custody capability (A-M11) and
+// a closed budget/custody configuration (judge-run-input.ts): `test` is refused
+// (TEST_REQUIRES_EM_T2) until L33 and `eval-sealed` is refused until EM-J3c.
+// B1: `runJudge` is the only runtime export, so the engine has no other reachable door.
 import { isIssuedBudgetCustodyCapability, type BudgetCustodyCapability } from "./judge-custody.js";
 import {
   fail,
@@ -43,16 +43,26 @@ function failCoded(code: string, message: string): never {
   throw error;
 }
 
-/** Partition refusal peek: test/sealed are refused before any other validation or source activity. */
-function refusedPartitionOf(input: unknown): string | null {
-  if (typeof input !== "object" || input === null) {
+/** B3: one accessor-free read of the raw `partition` data property, used only to refuse early. */
+function partitionDataOf(input: unknown): unknown {
+  if (typeof input !== "object" || input === null || Object.getPrototypeOf(input) !== Object.prototype) {
     return null;
   }
-  const partition = (input as { readonly partition?: unknown }).partition;
-  if (partition === "test" || partition === "eval-sealed") {
-    return partition;
+  const descriptor = Object.getOwnPropertyDescriptor(input, "partition");
+  if (descriptor === undefined || !Object.hasOwn(descriptor, "value")) {
+    return null;
   }
-  return null;
+  return descriptor.value;
+}
+
+/** The two custody refusals, applied to a value that is read once and never re-derived. */
+function refusePartition(partition: unknown): void {
+  if (partition === "test") {
+    failCoded("TEST_REQUIRES_EM_T2", "test partition requires EM-T2 and is refused until L33");
+  }
+  if (partition === "eval-sealed") {
+    failCoded("EVAL_SEALED_REFUSED", "eval-sealed partition is refused until EM-J3c");
+  }
 }
 
 function coreResultOf(result: JudgeRunEngineResult): JudgeRunCoreResult {
@@ -77,31 +87,14 @@ function requireCapability(capability: BudgetCustodyCapability): void {
   }
 }
 
-/** The EM-J2a core over the shared engine: no budget cap, no cache, sealed splits excluded. */
-export function createJudgeRunCore(capability: BudgetCustodyCapability): (input: JudgeRunCoreInput) => JudgeRunCoreResult {
-  requireCapability(capability);
-  return (input) =>
-    coreResultOf(
-      executeJudgeRun(input, {
-        tieBreakEnabled: true,
-        kMax: Number.POSITIVE_INFINITY,
-        primaryCacheLookup: null,
-        tieCacheLookup: null,
-      }),
-    );
-}
-
-/** The sole public production entry: budget + custody enforced before the first dispatch. */
+/** The sole public entry: the refusals run before validation, then again on the canonical
+ * partition the engine actually executes, and budget + custody are enforced before dispatch. */
 export function runJudge(capability: BudgetCustodyCapability, input: JudgeRunInput): JudgeRunResult {
   requireCapability(capability);
-  const refused = refusedPartitionOf(input);
-  if (refused === "test") {
-    failCoded("TEST_REQUIRES_EM_T2", "test partition requires EM-T2 and is refused until L33");
-  }
-  if (refused === "eval-sealed") {
-    failCoded("EVAL_SEALED_REFUSED", "eval-sealed partition is refused until EM-J3c");
-  }
+  refusePartition(partitionDataOf(input));
   const validated = validateJudgeRunInput(input);
+  const canonicalPartition = validated.coreInput.partition;
+  refusePartition(canonicalPartition);
   const engines = executeJudgeRun(validated.coreInput, {
     tieBreakEnabled: validated.tieBreakEnabled,
     kMax: validated.kMax,

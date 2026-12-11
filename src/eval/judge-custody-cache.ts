@@ -104,7 +104,8 @@ export function isOpenCacheStore(value: unknown): value is OpenCacheStore {
   return issuedStores.has(value) && Object.isFrozen(value);
 }
 
-/** Custody lookup: sealed runs see nothing; discovery material seeds discovery runs only. */
+/** Custody lookup: sealed runs see nothing; discovery material seeds discovery runs only, so a
+ * discovery entry needs BOTH a discovery destination partition and a discovery claim level (B2). */
 export function lookupOpenCacheEntry(
   store: OpenCacheStore,
   judgeKey: Sha256Hex,
@@ -121,7 +122,9 @@ export function lookupOpenCacheEntry(
   if (entry === null || entry.partition === "eval-sealed") {
     return null;
   }
-  if (claimLevel !== "discovery" && (entry.claimLevel === "discovery" || entry.partition === "discovery")) {
+  const discoveryMaterial = entry.claimLevel === "discovery" || entry.partition === "discovery";
+  const discoveryDestination = partition === "discovery" && claimLevel === "discovery";
+  if (discoveryMaterial && !discoveryDestination) {
     return null;
   }
   return entry;
