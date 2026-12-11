@@ -403,14 +403,14 @@ function withCountingGetter(
 }
 
 describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
-  it("primary_file_is_audit_free_and_parses_with_v1_parser", () => {
+  it("primary_file_is_audit_free_and_parses_with_v1_parser", async () => {
     const specs = defaultSpecs();
     const auditId = unitIdFor(specs, "cit-a2");
     const input = citeInput({
       auditUnitIds: [auditId],
       port: makePort(rejectB("100 Rue B")),
     });
-    const result = runJudgeCite(input);
+    const result = await runJudgeCite(input);
     const primaryPath = join(input.outDir, "judge-verdicts.json");
     expect(result.primaryFilePath).toBe(primaryPath);
     const primary = parseJudgeVerdicts(readJson(primaryPath));
@@ -441,11 +441,11 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(result.bundle.primaryFile).toEqual(JSON.parse(bytes) as unknown);
   });
 
-  it("audit_file_separate_and_same_v1_schema", () => {
+  it("audit_file_separate_and_same_v1_schema", async () => {
     const specs = defaultSpecs();
     const auditId = unitIdFor(specs, "cit-a2");
     const input = citeInput({ auditUnitIds: [auditId] });
-    const result = runJudgeCite(input);
+    const result = await runJudgeCite(input);
     const auditPath = join(input.outDir, "judge-audit-verdicts.json");
     expect(result.auditPrimaryFilePath).toBe(auditPath);
     const audit = parseJudgeVerdicts(readJson(auditPath));
@@ -458,7 +458,7 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     const manifest = parseJudgeRunManifest(readJson(join(input.outDir, "judge-run-manifest.json")));
     expect(manifest.auditPrimaryJudgeFileDigest).toBe(audit.judgeDigest);
     const quiet = citeInput({});
-    const quietResult = runJudgeCite(quiet);
+    const quietResult = await runJudgeCite(quiet);
     expect(quietResult.auditPrimaryFilePath).toBeNull();
     expect(existsSync(join(quiet.outDir, "judge-audit-verdicts.json"))).toBe(false);
     const quietManifest = parseJudgeRunManifest(readJson(join(quiet.outDir, "judge-run-manifest.json")));
@@ -467,9 +467,9 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(quietManifest.auditPrimaryJudgeFileSha256).toBeNull();
   });
 
-  it("files_are_atomic_0600_and_immutable", () => {
+  it("files_are_atomic_0600_and_immutable", async () => {
     const input = citeInput({ auditUnitIds: [unitIdFor(defaultSpecs(), "cit-a2")] });
-    runJudgeCite(input);
+    await runJudgeCite(input);
     const names = readdirSync(input.outDir).sort();
     expect(names).toEqual([
       "judge-audit-verdicts.json",
@@ -486,7 +486,7 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(readFileSync(primaryPath, "utf8")).toBe(before);
     expect(readdirSync(input.outDir).sort()).toEqual(names);
     const again = citeInput({ outDir: input.outDir, auditUnitIds: [unitIdFor(defaultSpecs(), "cit-a2")] });
-    expect(() => runJudgeCite(again)).toThrow(/immutable|EEXIST/);
+    await expect(runJudgeCite(again)).rejects.toThrow(/immutable|EEXIST/);
     expect(readdirSync(input.outDir).sort()).toEqual(names);
   });
 
@@ -546,13 +546,13 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(() => enumerateCiteJudgeUnits(verified, [" cit-b1 "])).toThrow(/audit/);
   });
 
-  it("verify_judge_run_evidence_passes_on_written_bundle", () => {
+  it("verify_judge_run_evidence_passes_on_written_bundle", async () => {
     const specs = defaultSpecs();
     const input = citeInput({
       auditUnitIds: [unitIdFor(specs, "cit-a2")],
       port: makePort(rejectB("100 Rue B")),
     });
-    const result = runJudgeCite(input);
+    const result = await runJudgeCite(input);
     const bundle = {
       primaryFile: readJson(result.primaryFilePath),
       auditPrimaryFile: readJson(result.auditPrimaryFilePath!),
@@ -572,79 +572,79 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect([a2.outcome, a2.basis, a2.isAudit]).toEqual(["accepted", "unanimous_2of2", true]);
   });
 
-  it("closed_inputs_refused_before_port_and_writes", () => {
+  it("closed_inputs_refused_before_port_and_writes", async () => {
     const port = makePort();
     const good = citeInput({ port });
     const extra = { ...good, surprise: 1 } as unknown as JudgeCiteInput;
-    expect(() => runJudgeCite(extra)).toThrow(/closed/);
+    await expect(runJudgeCite(extra)).rejects.toThrow(/closed/);
     const symbolKeyed: Record<string, unknown> = { ...(good as unknown as Record<string, unknown>) };
     Object.defineProperty(symbolKeyed, Symbol("surprise"), { value: 1, enumerable: true });
-    expect(() => runJudgeCite(symbolKeyed as unknown as JudgeCiteInput)).toThrow(/closed|symbol/);
+    await expect(runJudgeCite(symbolKeyed as unknown as JudgeCiteInput)).rejects.toThrow(/closed|symbol/);
     const nullProto: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     Object.assign(nullProto, good as unknown as Record<string, unknown>);
-    expect(() => runJudgeCite(nullProto as unknown as JudgeCiteInput)).toThrow(/prototype/);
+    await expect(runJudgeCite(nullProto as unknown as JudgeCiteInput)).rejects.toThrow(/prototype/);
     const inherited = Object.create({ surprise: 1 }) as Record<string, unknown>;
     Object.assign(inherited, good as unknown as Record<string, unknown>);
-    expect(() => runJudgeCite(inherited as unknown as JudgeCiteInput)).toThrow(/prototype/);
+    await expect(runJudgeCite(inherited as unknown as JudgeCiteInput)).rejects.toThrow(/prototype/);
     const hidden: Record<string, unknown> = { ...(good as unknown as Record<string, unknown>) };
     Object.defineProperty(hidden, "surprise", { value: 1, enumerable: false });
-    expect(() => runJudgeCite(hidden as unknown as JudgeCiteInput)).toThrow(/closed|enumerable/);
+    await expect(runJudgeCite(hidden as unknown as JudgeCiteInput)).rejects.toThrow(/closed|enumerable/);
     expect(port.calls).toEqual([]);
     expect(port.probes).toEqual([]);
     expect(readdirSync(good.outDir)).toEqual([]);
     const badAuditPort = makePort();
     const badAudit = citeInput({ port: badAuditPort, auditUnitIds: ["no-such-unit"] });
-    expect(() => runJudgeCite(badAudit)).toThrow(/audit/);
+    await expect(runJudgeCite(badAudit)).rejects.toThrow(/audit/);
     expectZeroActivity(badAuditPort, badAudit.outDir);
     const badDigestPort = makePort();
     const badDigest = citeInput({ port: badDigestPort, binding: bindingWith({ cardDigest: "zz" }) });
-    expect(() => runJudgeCite(badDigest)).toThrow(/digest|cardDigest/);
+    await expect(runJudgeCite(badDigest)).rejects.toThrow(/digest|cardDigest/);
     expectZeroActivity(badDigestPort, badDigest.outDir);
     const badMakerPort = makePort();
     const badMaker = citeInput({
       port: badMakerPort,
       binding: bindingWith({ seatMakers: { primaryA: "boreal", primaryB: "boreal", tieBreaker: "coral" } }),
     });
-    expect(() => runJudgeCite(badMaker)).toThrow(/maker/);
+    await expect(runJudgeCite(badMaker)).rejects.toThrow(/maker/);
     expectZeroActivity(badMakerPort, badMaker.outDir);
     const bothDigestsPort = makePort();
     const bothDigests = citeInput({ port: bothDigestsPort, binding: bindingWith({ stubDigest: DIG("7") }) });
-    expect(() => runJudgeCite(bothDigests)).toThrow(/stubDigest/);
+    await expect(runJudgeCite(bothDigests)).rejects.toThrow(/stubDigest/);
     expectZeroActivity(bothDigestsPort, bothDigests.outDir);
     const fakeProvenancePort = makePort();
     const fakeProvenance = citeInput({
       port: fakeProvenancePort,
       inputCacheProvenance: [goodProvenanceEntry()] as never,
     });
-    expect(() => runJudgeCite(fakeProvenance)).toThrow(/cache_provenance_mismatch/);
+    await expect(runJudgeCite(fakeProvenance)).rejects.toThrow(/cache_provenance_mismatch/);
     expectZeroActivity(fakeProvenancePort, fakeProvenance.outDir);
   });
 
-  it("test_and_sealed_partitions_refused_before_bundle_read", () => {
+  it("test_and_sealed_partitions_refused_before_bundle_read", async () => {
     const port = makePort();
     const asTest = citeInput({ port, partition: "test", bundle: { manifest: {} } });
-    expect(() => runJudgeCite(asTest)).toThrow(/TEST_REQUIRES_EM_T2/);
+    await expect(runJudgeCite(asTest)).rejects.toThrow(/TEST_REQUIRES_EM_T2/);
     const asSealed = citeInput({ port, partition: "eval-sealed", bundle: { manifest: {} } });
-    expect(() => runJudgeCite(asSealed)).toThrow(/EVAL_SEALED_REFUSED/);
+    await expect(runJudgeCite(asSealed)).rejects.toThrow(/EVAL_SEALED_REFUSED/);
     expect(port.calls).toEqual([]);
     expect(port.probes).toEqual([]);
     expect(readdirSync(asTest.outDir)).toEqual([]);
     expect(readdirSync(asSealed.outDir)).toEqual([]);
   });
 
-  it("tampered_bundle_digest_refused_before_port_and_writes", () => {
+  it("tampered_bundle_digest_refused_before_port_and_writes", async () => {
     const manifest = manifestOf(defaultSpecs()) as unknown as Record<string, unknown>;
     const entities = structuredClone(manifest.entities) as { slots: { proposed: { value: string } }[] }[];
     entities[0]!.slots[0]!.proposed.value = "999 Rue Tamper";
     manifest.entities = entities;
     const port = makePort();
     const input = citeInput({ port, bundle: { manifest } });
-    expect(() => runJudgeCite(input)).toThrow(/bundleDigest/);
+    await expect(runJudgeCite(input)).rejects.toThrow(/bundleDigest/);
     expect(port.calls).toEqual([]);
     expect(readdirSync(input.outDir)).toEqual([]);
   });
 
-  it("payload_form_bundle_enumerates_and_runs", () => {
+  it("payload_form_bundle_enumerates_and_runs", async () => {
     const inline = manifestOf(defaultSpecs());
     const form = payloadForm(inline);
     const verifiedInline = readVerifiedCiteBundle({ manifest: inline });
@@ -652,14 +652,14 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(verifiedPayload.sourceBundleDigest).toBe(inline.bundleDigest);
     expect(enumerateCiteJudgeUnits(verifiedPayload)).toEqual(enumerateCiteJudgeUnits(verifiedInline));
     const input = citeInput({ bundle: form });
-    const result = runJudgeCite(input);
+    const result = await runJudgeCite(input);
     const manifest = parseJudgeRunManifest(readJson(result.manifestFilePath));
     expect(manifest.sourceBundleDigest).toBe(inline.bundleDigest);
     expect(() => readVerifiedCiteBundle({ manifest: form.manifest })).toThrow(/payload/);
     expect(() => readVerifiedCiteBundle({ manifest: inline, payload: form.payload })).toThrow(/payload/);
   });
 
-  it("cache_hit_records_preserve_source_runref_and_pass_verify", () => {
+  it("cache_hit_records_preserve_source_runref_and_pass_verify", async () => {
     const specC: CiteSpec = {
       entityId: "pkt-c",
       slotKey: "office[0].street",
@@ -672,7 +672,7 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
       port: makePort(rejectB("300 Rue C")),
       runRef: "run-source",
     });
-    const firstResult = runJudgeCite(first);
+    const firstResult = await runJudgeCite(first);
     const firstManifest = parseJudgeRunManifest(readJson(firstResult.manifestFilePath));
     const entries: OpenCacheEntry[] = [];
     const collect = (path: string): void => {
@@ -718,7 +718,7 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
         claimLevel: firstManifest.claimLevel,
       }],
     });
-    const secondResult = runJudgeCite(second);
+    const secondResult = await runJudgeCite(second);
     expect(port.calls.map((call) => call.payload.quote)).not.toContain("300 Rue C");
     const primary = parseJudgeVerdicts(readJson(secondResult.primaryFilePath));
     const byKey = new Map(primary.records.map((record) => [record.judgeKey, record]));
@@ -749,7 +749,7 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(verified.primaryCompletedUnits).toBe(2);
   });
 
-  it("unrelated_cache_source_refused_before_dispatch", () => {
+  it("unrelated_cache_source_refused_before_dispatch", async () => {
     const unrelated: OpenCacheEntry = {
       judgeKey: DIG("9"),
       acceptable: true,
@@ -764,7 +764,7 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
       cacheStore: createOpenCacheStore([unrelated]),
       inputCacheProvenance: [goodProvenanceEntry()] as never,
     });
-    expect(() => runJudgeCite(unrelatedInput)).toThrow(/cache_provenance_mismatch.*possible permitted/);
+    await expect(runJudgeCite(unrelatedInput)).rejects.toThrow(/cache_provenance_mismatch.*possible permitted/);
     expectZeroActivity(unrelatedPort, unrelatedInput.outDir);
     const specs = defaultSpecs();
     const tieKey = judgeKeyOf(citeUnitOf(specs[0]!, "cit-b1"), IT);
@@ -783,7 +783,7 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
       tieBreakPartitions: ["eval-open"],
       inputCacheProvenance: [goodProvenanceEntry()] as never,
     });
-    expect(() => runJudgeCite(tieInput)).toThrow(/cache_provenance_mismatch.*possible permitted/);
+    await expect(runJudgeCite(tieInput)).rejects.toThrow(/cache_provenance_mismatch.*possible permitted/);
     expectZeroActivity(tiePort, tieInput.outDir);
   });
 
@@ -829,21 +829,21 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(units.map((unit) => unit.citation.value)).not.toContain("999 Rue Tamper");
   });
 
-  it("binding_refusals_happen_before_any_port_activity", () => {
+  it("binding_refusals_happen_before_any_port_activity", async () => {
     const makerPort = makePort();
     const badMaker = citeInput({
       port: makerPort,
       binding: bindingWith({ seatMakers: { primaryA: "boreal", primaryB: "boreal", tieBreaker: "coral" } }),
     });
-    expect(() => runJudgeCite(badMaker)).toThrow(/maker/);
+    await expect(runJudgeCite(badMaker)).rejects.toThrow(/maker/);
     expectZeroActivity(makerPort, badMaker.outDir);
     const stubPort = makePort();
     const stubInput = citeInput({ port: stubPort, binding: bindingWith({ stubDigest: DIG("7") }) });
-    expect(() => runJudgeCite(stubInput)).toThrow(/stubDigest/);
+    await expect(runJudgeCite(stubInput)).rejects.toThrow(/stubDigest/);
     expectZeroActivity(stubPort, stubInput.outDir);
     const cardPort = makePort();
     const cardInput = citeInput({ port: cardPort, binding: bindingWith({ cardDigest: null }) });
-    expect(() => runJudgeCite(cardInput)).toThrow(/cardDigest/);
+    await expect(runJudgeCite(cardInput)).rejects.toThrow(/cardDigest/);
     expectZeroActivity(cardPort, cardInput.outDir);
     const datasetPort = makePort();
     const datasetInput = citeInput({
@@ -852,23 +852,23 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
       claimLevel: "discovery",
       binding: bindingWith({ stubDigest: DIG("7"), cardDigest: null }),
     });
-    expect(() => runJudgeCite(datasetInput)).toThrow(/datasetDigest/);
+    await expect(runJudgeCite(datasetInput)).rejects.toThrow(/datasetDigest/);
     expectZeroActivity(datasetPort, datasetInput.outDir);
     const budgetPort = makePort();
     const budgetInput = citeInput({ port: budgetPort, tieBreakBudget: { maxTieBreakRate: 2 } });
-    expect(() => runJudgeCite(budgetInput)).toThrow(/maxTieBreakRate/);
+    await expect(runJudgeCite(budgetInput)).rejects.toThrow(/maxTieBreakRate/);
     expectZeroActivity(budgetPort, budgetInput.outDir);
     const allowlistPort = makePort();
     const allowlistInput = citeInput({ port: allowlistPort, sealedMakerAllowlist: ["atlas", "coral"] });
-    expect(() => runJudgeCite(allowlistInput)).toThrow(/sealedMakerAllowlist/);
+    await expect(runJudgeCite(allowlistInput)).rejects.toThrow(/sealedMakerAllowlist/);
     expectZeroActivity(allowlistPort, allowlistInput.outDir);
     const unsortedPort = makePort();
     const unsortedInput = citeInput({ port: unsortedPort, sealedMakerAllowlist: ["boreal", "atlas"] });
-    expect(() => runJudgeCite(unsortedInput)).toThrow(/sealedMakerAllowlist/);
+    await expect(runJudgeCite(unsortedInput)).rejects.toThrow(/sealedMakerAllowlist/);
     expectZeroActivity(unsortedPort, unsortedInput.outDir);
   });
 
-  it("eligible_key_collision_refused_before_port_activity", () => {
+  it("eligible_key_collision_refused_before_port_activity", async () => {
     const specs: CiteSpec[] = [
       {
         entityId: "pkt-b",
@@ -887,34 +887,34 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     ];
     const port = makePort();
     const input = citeInput({ port, bundle: { manifest: manifestOf(specs) } });
-    expect(() => runJudgeCite(input)).toThrow(/eligible_keys_not_unique/);
+    await expect(runJudgeCite(input)).rejects.toThrow(/eligible_keys_not_unique/);
     expectZeroActivity(port, input.outDir);
   });
 
-  it("array_and_provenance_inputs_are_strictly_closed_before_dispatch", () => {
+  it("array_and_provenance_inputs_are_strictly_closed_before_dispatch", async () => {
     const nullAuditPort = makePort();
     const nullAudit = citeInput({ port: nullAuditPort, auditUnitIds: null as never });
-    expect(() => runJudgeCite(nullAudit)).toThrow(/auditUnitIds must be an array/);
+    await expect(runJudgeCite(nullAudit)).rejects.toThrow(/auditUnitIds must be an array/);
     expectZeroActivity(nullAuditPort, nullAudit.outDir);
     const nullProvPort = makePort();
     const nullProv = citeInput({ port: nullProvPort, inputCacheProvenance: null as never });
-    expect(() => runJudgeCite(nullProv)).toThrow(/inputCacheProvenance must be an array/);
+    await expect(runJudgeCite(nullProv)).rejects.toThrow(/inputCacheProvenance must be an array/);
     expectZeroActivity(nullProvPort, nullProv.outDir);
     const dispatchPort = makePort();
     const badDispatch = citeInput({ port: dispatchPort, primaryDispatch: null as never });
-    expect(() => runJudgeCite(badDispatch)).toThrow(/primaryDispatch/);
+    await expect(runJudgeCite(badDispatch)).rejects.toThrow(/primaryDispatch/);
     expectZeroActivity(dispatchPort, badDispatch.outDir);
     const nullTbpPort = makePort();
     const nullTbp = citeInput({ port: nullTbpPort, tieBreakPartitions: null as never });
-    expect(() => runJudgeCite(nullTbp)).toThrow(/tieBreakPartitions must be an array/);
+    await expect(runJudgeCite(nullTbp)).rejects.toThrow(/tieBreakPartitions must be an array/);
     expectZeroActivity(nullTbpPort, nullTbp.outDir);
     const emptyTbpPort = makePort();
     const emptyTbp = citeInput({ port: emptyTbpPort, tieBreakPartitions: [] });
-    expect(() => runJudgeCite(emptyTbp)).toThrow(/non-empty/);
+    await expect(runJudgeCite(emptyTbp)).rejects.toThrow(/non-empty/);
     expectZeroActivity(emptyTbpPort, emptyTbp.outDir);
     const unsortedTbpPort = makePort();
     const unsortedTbp = citeInput({ port: unsortedTbpPort, tieBreakPartitions: ["discovery", "dev"] });
-    expect(() => runJudgeCite(unsortedTbp)).toThrow(/sorted unique/);
+    await expect(runJudgeCite(unsortedTbp)).rejects.toThrow(/sorted unique/);
     expectZeroActivity(unsortedTbpPort, unsortedTbp.outDir);
     let getterHits = 0;
     const accessorArray: unknown[] = [];
@@ -929,108 +929,108 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     accessorArray.length = 1;
     const accessorPort = makePort();
     const accessorAudit = citeInput({ port: accessorPort, auditUnitIds: accessorArray as never });
-    expect(() => runJudgeCite(accessorAudit)).toThrow(/enumerable data/);
+    await expect(runJudgeCite(accessorAudit)).rejects.toThrow(/enumerable data/);
     expect(getterHits).toBe(0);
     expectZeroActivity(accessorPort, accessorAudit.outDir);
     const holePort = makePort();
     const holeArray: unknown[] = [];
     holeArray.length = 1;
     const holeAudit = citeInput({ port: holePort, auditUnitIds: holeArray as never });
-    expect(() => runJudgeCite(holeAudit)).toThrow(/holes/);
+    await expect(runJudgeCite(holeAudit)).rejects.toThrow(/holes/);
     expectZeroActivity(holePort, holeAudit.outDir);
     const extraPort = makePort();
     const extraArray = ["cit-b1"] as unknown as Record<string, unknown>;
     extraArray.surprise = 1;
     const extraAudit = citeInput({ port: extraPort, auditUnitIds: extraArray as never });
-    expect(() => runJudgeCite(extraAudit)).toThrow(/extra properties/);
+    await expect(runJudgeCite(extraAudit)).rejects.toThrow(/extra properties/);
     expectZeroActivity(extraPort, extraAudit.outDir);
     const unknownKeyPort = makePort();
     const unknownKey = citeInput({ port: unknownKeyPort, inputCacheProvenance: [goodProvenanceEntry({ surprise: 1 })] as never });
-    expect(() => runJudgeCite(unknownKey)).toThrow(/closed/);
+    await expect(runJudgeCite(unknownKey)).rejects.toThrow(/closed/);
     expectZeroActivity(unknownKeyPort, unknownKey.outDir);
     const missingPort = makePort();
     const missingEntry = goodProvenanceEntry();
     delete missingEntry.claimLevel;
     const missingProv = citeInput({ port: missingPort, inputCacheProvenance: [missingEntry] as never });
-    expect(() => runJudgeCite(missingProv)).toThrow(/missing required key claimLevel/);
+    await expect(runJudgeCite(missingProv)).rejects.toThrow(/missing required key claimLevel/);
     expectZeroActivity(missingPort, missingProv.outDir);
     const sealedPort = makePort();
     const sealedProv = citeInput({ port: sealedPort, inputCacheProvenance: [goodProvenanceEntry({ partition: "eval-sealed" })] as never });
-    expect(() => runJudgeCite(sealedProv)).toThrow(/eval-sealed/);
+    await expect(runJudgeCite(sealedProv)).rejects.toThrow(/eval-sealed/);
     expectZeroActivity(sealedPort, sealedProv.outDir);
     const badDigestPort = makePort();
     const badDigestProv = citeInput({ port: badDigestPort, inputCacheProvenance: [goodProvenanceEntry({ manifestDigest: "zz" })] as never });
-    expect(() => runJudgeCite(badDigestProv)).toThrow(/manifestDigest must be 64-hex/);
+    await expect(runJudgeCite(badDigestProv)).rejects.toThrow(/manifestDigest must be 64-hex/);
     expectZeroActivity(badDigestPort, badDigestProv.outDir);
     const dupePort = makePort();
     const dupeProv = citeInput({ port: dupePort, inputCacheProvenance: [goodProvenanceEntry(), goodProvenanceEntry()] as never });
-    expect(() => runJudgeCite(dupeProv)).toThrow(/duplicate cache provenance/);
+    await expect(runJudgeCite(dupeProv)).rejects.toThrow(/duplicate cache provenance/);
     expectZeroActivity(dupePort, dupeProv.outDir);
     const inheritedEntry: Record<string, unknown> = Object.create({ surprise: 1 });
     Object.assign(inheritedEntry, goodProvenanceEntry());
     const inheritedPort = makePort();
     const inheritedProv = citeInput({ port: inheritedPort, inputCacheProvenance: [inheritedEntry] as never });
-    expect(() => runJudgeCite(inheritedProv)).toThrow(/prototype/);
+    await expect(runJudgeCite(inheritedProv)).rejects.toThrow(/prototype/);
     expectZeroActivity(inheritedPort, inheritedProv.outDir);
   });
 
-  it("descriptor_defects_on_allowed_keys_refuse_without_invoking_getters", () => {
+  it("descriptor_defects_on_allowed_keys_refuse_without_invoking_getters", async () => {
     const runRefPort = makePort();
     const runRefBase = citeInput({ port: runRefPort });
     const runRefGetter = withCountingGetter(runRefBase as unknown as Record<string, unknown>, "runRef", "run-cite-1");
-    expect(() => runJudgeCite(runRefGetter.input as unknown as JudgeCiteInput)).toThrow(/enumerable data/);
+    await expect(runJudgeCite(runRefGetter.input as unknown as JudgeCiteInput)).rejects.toThrow(/enumerable data/);
     expect(runRefGetter.count()).toBe(0);
     expectZeroActivity(runRefPort, runRefBase.outDir);
     const hiddenPort = makePort();
     const hiddenBase = citeInput({ port: hiddenPort });
     const hidden: Record<string, unknown> = { ...(hiddenBase as unknown as Record<string, unknown>) };
     Object.defineProperty(hidden, "runRef", { value: "run-cite-1", enumerable: false });
-    expect(() => runJudgeCite(hidden as unknown as JudgeCiteInput)).toThrow(/enumerable/);
+    await expect(runJudgeCite(hidden as unknown as JudgeCiteInput)).rejects.toThrow(/enumerable/);
     expectZeroActivity(hiddenPort, hiddenBase.outDir);
     const missingPort = makePort();
     const missingBase = citeInput({ port: missingPort });
     const missingInput: Record<string, unknown> = { ...(missingBase as unknown as Record<string, unknown>) };
     delete missingInput.runRef;
-    expect(() => runJudgeCite(missingInput as unknown as JudgeCiteInput)).toThrow(/missing required key runRef/);
+    await expect(runJudgeCite(missingInput as unknown as JudgeCiteInput)).rejects.toThrow(/missing required key runRef/);
     expectZeroActivity(missingPort, missingBase.outDir);
     const bindingPort = makePort();
     const bindingBase = { ...BINDING, seatMakers: { ...BINDING.seatMakers } } as unknown as Record<string, unknown>;
     const bindingGetter = withCountingGetter(bindingBase, "cardDigest", DIG("3"));
     const bindingInput = citeInput({ port: bindingPort, binding: bindingGetter.input as never });
-    expect(() => runJudgeCite(bindingInput)).toThrow(/enumerable data/);
+    await expect(runJudgeCite(bindingInput)).rejects.toThrow(/enumerable data/);
     expect(bindingGetter.count()).toBe(0);
     expectZeroActivity(bindingPort, bindingInput.outDir);
     const noIdBinding: Record<string, unknown> = { ...BINDING, seatMakers: { ...BINDING.seatMakers } };
     delete noIdBinding.judgeConfigId;
     const noIdPort = makePort();
     const noIdInput = citeInput({ port: noIdPort, binding: noIdBinding as never });
-    expect(() => runJudgeCite(noIdInput)).toThrow(/missing required key judgeConfigId/);
+    await expect(runJudgeCite(noIdInput)).rejects.toThrow(/missing required key judgeConfigId/);
     expectZeroActivity(noIdPort, noIdInput.outDir);
     const makerPort = makePort();
     const makerGetter = withCountingGetter({ primaryA: "atlas", primaryB: "boreal", tieBreaker: "coral" }, "primaryA", "atlas");
     const makerInput = citeInput({ port: makerPort, binding: bindingWith({ seatMakers: makerGetter.input as never }) });
-    expect(() => runJudgeCite(makerInput)).toThrow(/enumerable data/);
+    await expect(runJudgeCite(makerInput)).rejects.toThrow(/enumerable data/);
     expect(makerGetter.count()).toBe(0);
     expectZeroActivity(makerPort, makerInput.outDir);
     const shortMakers: Record<string, unknown> = { primaryA: "atlas", primaryB: "boreal" };
     const shortPort = makePort();
     const shortInput = citeInput({ port: shortPort, binding: bindingWith({ seatMakers: shortMakers as never }) });
-    expect(() => runJudgeCite(shortInput)).toThrow(/missing required key tieBreaker/);
+    await expect(runJudgeCite(shortInput)).rejects.toThrow(/missing required key tieBreaker/);
     expectZeroActivity(shortPort, shortInput.outDir);
     const extraMakers = { primaryA: "atlas", primaryB: "boreal", tieBreaker: "coral", surprise: "x" };
     const extraMakerPort = makePort();
     const extraMakerInput = citeInput({ port: extraMakerPort, binding: bindingWith({ seatMakers: extraMakers as never }) });
-    expect(() => runJudgeCite(extraMakerInput)).toThrow(/closed/);
+    await expect(runJudgeCite(extraMakerInput)).rejects.toThrow(/closed/);
     expectZeroActivity(extraMakerPort, extraMakerInput.outDir);
     const stringMakersPort = makePort();
     const stringMakers = citeInput({ port: stringMakersPort, binding: bindingWith({ seatMakers: "atlas" as never }) });
-    expect(() => runJudgeCite(stringMakers)).toThrow(/seatMakers must be an object/);
+    await expect(runJudgeCite(stringMakers)).rejects.toThrow(/seatMakers must be an object/);
     expectZeroActivity(stringMakersPort, stringMakers.outDir);
     const seatGetter = withCountingGetter(seatOf("atlas-seat-1", IA) as unknown as Record<string, unknown>, "provider", "mesh");
     const seatTrio = { ...TRIO, primaryA: seatGetter.input };
     const seatPort = makePort();
     const seatInput = citeInput({ port: seatPort, trio: seatTrio as never });
-    expect(() => runJudgeCite(seatInput)).toThrow(/enumerable data/);
+    await expect(runJudgeCite(seatInput)).rejects.toThrow(/enumerable data/);
     expect(seatGetter.count()).toBe(0);
     expectZeroActivity(seatPort, seatInput.outDir);
     const identityGetter = withCountingGetter({ ...IA }, "model", "model-a");
@@ -1038,18 +1038,18 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     const identityTrio = { ...TRIO, primaryA: badIdentitySeat };
     const identityPort = makePort();
     const identityInput = citeInput({ port: identityPort, trio: identityTrio as never });
-    expect(() => runJudgeCite(identityInput)).toThrow(/enumerable data/);
+    await expect(runJudgeCite(identityInput)).rejects.toThrow(/enumerable data/);
     expect(identityGetter.count()).toBe(0);
     expectZeroActivity(identityPort, identityInput.outDir);
     const shortTrio: Record<string, unknown> = { primaryA: TRIO.primaryA, primaryB: TRIO.primaryB };
     const shortTrioPort = makePort();
     const shortTrioInput = citeInput({ port: shortTrioPort, trio: shortTrio as never });
-    expect(() => runJudgeCite(shortTrioInput)).toThrow(/missing required key tieBreaker/);
+    await expect(runJudgeCite(shortTrioInput)).rejects.toThrow(/missing required key tieBreaker/);
     expectZeroActivity(shortTrioPort, shortTrioInput.outDir);
     const stringSeatTrio = { ...TRIO, primaryA: "atlas-seat-1" };
     const stringSeatPort = makePort();
     const stringSeatInput = citeInput({ port: stringSeatPort, trio: stringSeatTrio as never });
-    expect(() => runJudgeCite(stringSeatInput)).toThrow(/trio primaryA must be an object/);
+    await expect(runJudgeCite(stringSeatInput)).rejects.toThrow(/trio primaryA must be an object/);
     expectZeroActivity(stringSeatPort, stringSeatInput.outDir);
     const bundleGetter = withCountingGetter({ manifest: manifestOf(defaultSpecs()) }, "manifest", manifestOf(defaultSpecs()));
     expect(() => readVerifiedCiteBundle(bundleGetter.input as never)).toThrow(/enumerable data/);
@@ -1059,12 +1059,12 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     const provGetter = withCountingGetter(goodProvenanceEntry(), "manifestDigest", DIG("8"));
     const provGetterPort = makePort();
     const provGetterInput = citeInput({ port: provGetterPort, inputCacheProvenance: [provGetter.input] as never });
-    expect(() => runJudgeCite(provGetterInput)).toThrow(/enumerable data/);
+    await expect(runJudgeCite(provGetterInput)).rejects.toThrow(/enumerable data/);
     expect(provGetter.count()).toBe(0);
     expectZeroActivity(provGetterPort, provGetterInput.outDir);
   });
 
-  it("tampered_bulk_payload_refused_before_port_activity_and_writes", () => {
+  it("tampered_bulk_payload_refused_before_port_activity_and_writes", async () => {
     const inline = manifestOf(defaultSpecs());
     const form = payloadForm(inline);
     const tampered = structuredClone(form.payload) as { entities: { slots: { proposed: { value: string } }[] }[]; bundleDigest: string };
@@ -1073,21 +1073,21 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(() => readVerifiedCiteBundle({ manifest: form.manifest, payload: tampered })).toThrow(/bundleDigest/);
     const port = makePort();
     const input = citeInput({ port, bundle: { manifest: form.manifest, payload: tampered } });
-    expect(() => runJudgeCite(input)).toThrow(/bundleDigest/);
+    await expect(runJudgeCite(input)).rejects.toThrow(/bundleDigest/);
     expectZeroActivity(port, input.outDir);
     const mismatchedPort = makePort();
     const mismatched = structuredClone(form.payload) as { bundleDigest: string };
     mismatched.bundleDigest = DIG("9");
     const mismatchedInput = citeInput({ port: mismatchedPort, bundle: { manifest: form.manifest, payload: mismatched } });
-    expect(() => runJudgeCite(mismatchedInput)).toThrow(/bundleDigest/);
+    await expect(runJudgeCite(mismatchedInput)).rejects.toThrow(/bundleDigest/);
     expectZeroActivity(mismatchedPort, mismatchedInput.outDir);
   });
 
-  it("stale_audit_file_refused_when_run_declares_no_audit_units", () => {
+  it("stale_audit_file_refused_when_run_declares_no_audit_units", async () => {
     const port = makePort();
     const input = citeInput({ port });
     writeFileSync(join(input.outDir, "judge-audit-verdicts.json"), "stale\n");
-    expect(() => runJudgeCite(input)).toThrow(/immutable/);
+    await expect(runJudgeCite(input)).rejects.toThrow(/immutable/);
     expect(port.calls).toEqual([]);
     expect(port.probes).toEqual([]);
     expect(readFileSync(join(input.outDir, "judge-audit-verdicts.json"), "utf8")).toBe("stale\n");
@@ -1155,12 +1155,12 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(readdirSync(dir)).toEqual(["judge-verdicts.json"]);
   });
 
-  it("unlink_failures_after_publication_surface_in_result_diagnostics", () => {
+  it("unlink_failures_after_publication_surface_in_result_diagnostics", async () => {
     const input = citeInput({});
     fsControl.failUnlink = true;
-    let result: ReturnType<typeof runJudgeCite> | undefined;
+    let result: Awaited<ReturnType<typeof runJudgeCite>> | undefined;
     try {
-      result = runJudgeCite(input);
+      result = await runJudgeCite(input);
     } finally {
       fsControl.failUnlink = false;
     }
