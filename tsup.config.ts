@@ -173,5 +173,5 @@ const configs: Options[] = [
   },
 ];
 
-// The prebuild:bundles script cleans dist before tsup starts its workers.
+// The build wrapper cleans the output directory before tsup starts its workers.
 export default defineConfig(configs);
