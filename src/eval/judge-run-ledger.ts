@@ -26,12 +26,14 @@ export function dispositionsOf(dispatch: Dispatch): { readonly primary: PrimaryD
 
 export function primaryEntry(seat: "primaryA" | "primaryB", judgeKey: Sha256Hex, isAudit: boolean, call: Dispatch): PrimaryKeyLedgerEntry {
   const base = { seat, judgeKey, isAudit, disposition: dispositionsOf(call).primary };
-  return call.kind === "failed" ? { ...base, subCause: call.subCause } : base;
+  const entry = call.kind === "failed" ? { ...base, subCause: call.subCause } : base;
+  return Object.freeze(entry);
 }
 
 export function tieEntry(judgeKey: Sha256Hex, call: Dispatch): TieBreakKeyLedgerEntry {
   const base = { judgeKey, disposition: dispositionsOf(call).tieBreak };
-  return call.kind === "failed" ? { ...base, subCause: call.subCause } : base;
+  const entry = call.kind === "failed" ? { ...base, subCause: call.subCause } : base;
+  return Object.freeze(entry);
 }
 
 function assertSameDisposition(seen: PrimaryKeyLedgerEntry, next: PrimaryKeyLedgerEntry): void {
@@ -48,7 +50,8 @@ export function primaryLedgerOf(entries: readonly PrimaryKeyLedgerEntry[]): read
     if (seen === undefined) unique.set(id, entry);
     else assertSameDisposition(seen, entry);
   }
-  return [...unique.values()].sort((x, y) => byString(x.judgeKey, y.judgeKey) || byString(x.seat, y.seat));
+  const sorted = [...unique.values()].sort((x, y) => byString(x.judgeKey, y.judgeKey) || byString(x.seat, y.seat));
+  return Object.freeze(sorted);
 }
 
 /** §5.4 `U_tb`: one entry per unique third-judge key, ascending, no key dispatched twice. */
@@ -58,5 +61,6 @@ export function tieBreakLedgerOf(entries: readonly TieBreakKeyLedgerEntry[]): re
     if (unique.has(entry.judgeKey)) fail("one third-judge key carries two dispositions");
     unique.set(entry.judgeKey, entry);
   }
-  return [...unique.values()].sort((x, y) => byString(x.judgeKey, y.judgeKey));
+  const sorted = [...unique.values()].sort((x, y) => byString(x.judgeKey, y.judgeKey));
+  return Object.freeze(sorted);
 }
