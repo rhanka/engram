@@ -2,15 +2,18 @@
 // and the seeded cluster bootstrap it publishes. Duplicate groups are (stratum, group) cells
 // re-calibrated to the observed mass of their stratum, so every replicate is a 0/1 weighted mean
 // over the same mass as the estimate and cannot leave [0, 1] without a clamp. Pure: no clock, no IO.
-import { BOOTSTRAP_RESAMPLES, MIN_CLUSTERS_FOR_BOOTSTRAP, kornGraubardInterval, type BenchInterval } from "./intervals.js";
-import { agrees, fail, type AuditStratumId, type WeightedAudit } from "./audit-sample.js";
+import { BOOTSTRAP_RESAMPLES, effectiveSampleSize, kornGraubardInterval, type BenchInterval } from "./intervals.js";
+import { studentT95 } from "./intervals-beta.js";
+import { designStrata } from "./intervals-design.js";
+import { designEffectN, kornGraubardRequired } from "./intervals-kg.js";
+import { agrees, type AuditStratumId, type WeightedAudit } from "./audit-sample.js";
 
 const TAIL_95 = 0.025;
 const UPPER_95 = 0.975;
 export const NO_INTERVAL: BenchInterval = Object.freeze({ estimator: "weighted", method: "none",
   clustering: "group_resampled", valid: false, low: null, high: null });
 
-interface GroupTotal { readonly stratumId: AuditStratumId; readonly sumW: number; readonly sumWy: number; }
+interface GroupTotal { readonly stratumId: string; readonly sumW: number; readonly sumWy: number; }
 interface StratumMass { readonly stratumId: AuditStratumId; readonly mass: number; }
 
 // Ranks floor(0.025 * B) and ceil(0.975 * B) - 1 of the retained replicates, frozen on the way
@@ -31,24 +34,6 @@ export function mulberry32(seedHex: string): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
-// Duplicate groups are (stratum, group) cells, sorted by a key that the closed stratum set makes
-// unambiguous: the bootstrap stream never depends on the order the units arrived in.
-// D-GRP: a groupId is nested in exactly one stratum, so a groupId seen in a second stratum is
-// refused here too, for callers that reach the bootstrap without checkUnits.
-const groupTotals = (weighted: readonly WeightedAudit[]): readonly GroupTotal[] => {
-  const byKey = new Map<string, GroupTotal>();
-  const groupStrata = new Map<string, AuditStratumId>();
-  for (const w of weighted) {
-    const seenStratum = groupStrata.get(w.unit.groupId);
-    if (seenStratum !== undefined && seenStratum !== w.unit.stratumId) fail(`groupId ${w.unit.groupId} cannot span multiple strata`);
-    groupStrata.set(w.unit.groupId, w.unit.stratumId);
-    const key = `${w.unit.stratumId}\u0000${w.unit.groupId}`;
-    const total = byKey.get(key) ?? { stratumId: w.unit.stratumId, sumW: 0, sumWy: 0 };
-    byKey.set(key, { ...total, sumW: total.sumW + w.weight, sumWy: total.sumWy + w.weight * agrees(w.unit) });
-  }
-  return [...byKey.keys()].sort().map((key) => byKey.get(key) as GroupTotal);
-};
 
 // The mass a stratum actually carries in the estimate: sum of the weights of its observed units.
 // SPEC §7:1167 reports both audit estimators on the completed audit support (n = N_audit,prim), so a
@@ -72,7 +57,7 @@ export const agreementOf = (weighted: readonly WeightedAudit[]): number =>
 // leaves numerator and denominator alike (the estimate's own exclusion, never an imputation); a
 // replicate that keeps no stratum at all is dropped, never fabricated.
 function replicateOf(groups: readonly GroupTotal[], masses: readonly StratumMass[]): number | null {
-  const drawn = new Map<AuditStratumId, GroupTotal>();
+  const drawn = new Map<string, GroupTotal>();
   for (const group of groups) {
     const seen = drawn.get(group.stratumId) ?? { stratumId: group.stratumId, sumW: 0, sumWy: 0 };
     drawn.set(group.stratumId, { stratumId: group.stratumId, sumW: seen.sumW + group.sumW, sumWy: seen.sumWy + group.sumWy });
@@ -88,14 +73,19 @@ function replicateOf(groups: readonly GroupTotal[], masses: readonly StratumMass
   return denominator <= 0 ? null : numerator / denominator;
 }
 
-// Below 5 duplicate groups the L21 Korn-Graubard fallback takes over, centred on the same estimate.
+// Agreement is binary, so use the L21F Korn-Graubard criterion and effective sample size.
 export function agreementInterval(weighted: readonly WeightedAudit[], estimate: number, seedHex: string): BenchInterval {
-  const groups = groupTotals(weighted);
-  if (groups.length < MIN_CLUSTERS_FOR_BOOTSTRAP) {
-    const sumW = weighted.reduce((sum, w) => sum + w.weight, 0);
-    const sumW2 = weighted.reduce((sum, w) => sum + w.weight * w.weight, 0);
-    return Object.freeze(kornGraubardInterval(estimate, (sumW * sumW) / sumW2));
+  if (weighted.length === 0) return NO_INTERVAL;
+  const units = weighted.map(({ unit, weight }) => ({ groupId: unit.groupId, stratumId: unit.stratumId, weight, y: agrees(unit) }));
+  const strata = designStrata(units, "");
+  if (kornGraubardRequired(strata)) {
+    const count = strata.reduce((sum, stratum) => sum + stratum.clusters.length, 0);
+    const df = Math.max(1, count - strata.length);
+    const designN = designEffectN({ estimate, n: units.length, df, tQuantile95: studentT95(df), strata });
+    return kornGraubardInterval(estimate, designN ?? (effectiveSampleSize(units) as number));
   }
+  const groups = strata.flatMap(({ stratumId, clusters }) =>
+    clusters.map(({ sumW, sumWy }): GroupTotal => ({ stratumId, sumW, sumWy })));
   const masses = stratumMasses(weighted);
   const next = mulberry32(seedHex);
   const drawn: number[] = [];

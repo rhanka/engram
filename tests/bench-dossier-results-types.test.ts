@@ -26,7 +26,9 @@ describe("BenchResultsFile block types", () => {
         "missing-observation", "weekly-window-source-gap", "non-weekly-window", "shared-seat-concurrent",
         "no-quota-delta", "plan-source-gap", "transport-mismatch", "missing-usage", "api-equivalent-source-gap",
       ]],
-      [INTERVAL_METHODS, ["wilson_95_unweighted", "design_bootstrap_95", "clopper_pearson_95_one_sided", "none"]],
+      [INTERVAL_METHODS, [
+        "wilson_95_unweighted", "design_bootstrap_95", "clopper_pearson_95_one_sided", "korn_graubard_95", "none",
+      ]],
       [INTERVAL_CLUSTERINGS, ["independent_site", "clustered_record_invalid", "group_resampled"]],
       [TARIFF_STATUSES, ["primary", "secondary_unverified", "unknown"]],
       [SEAT_STATUSES, ["measured", "estimated", "unknown"]],
