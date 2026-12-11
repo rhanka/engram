@@ -1,64 +1,47 @@
 import { expect, it, vi } from "vitest";
-import { digest, fixture, seal } from "./eval-dataset-fixture.js";
+import { digest } from "./eval-dataset-fixture.js";
+import { codeOf, identity, parseBlocks, passBlock, replay, withBlocks } from "./eval-dataset-sourcepass-fixture.js";
+import type { Rec } from "./eval-dataset-sourcepass-fixture.js";
 import { datasetManifestDigest, parseDatasetManifest, sourcePassBlockDigestOf } from "../src/eval/dataset.js";
 import type { SourcePassBlock } from "../src/eval/dataset.js";
-
-type Rec = Record<string, unknown>;
-
-function identity(over: Rec = {}): Rec {
-  return Object.assign({ model: "arbiter-model", modelVersion: "2", effort: "max" }, over);
-}
-
-function passBlock(over: Rec = {}): Rec {
-  const base: Rec = {
-    arbitration: { arbiterIdentity: identity(), disagreementTotal: 1 },
-    passItemsDigest: digest("a"),
-    disagreementItemsDigest: digest("b"),
-    sourcePassManifestDigest: digest("7"),
-  };
-  return Object.assign(base, over);
-}
-
-const withBlocks = (sourcePasses: Rec[]) => seal({ ...fixture(), goldProvenance: { sourcePasses: sourcePasses as unknown as SourcePassBlock[] } });
-const parseBlocks = (sourcePasses: Rec[]) => () => parseDatasetManifest(withBlocks(sourcePasses));
 
 it("arbiter_identity_refuses_seat_members", () => {
   for (const extra of [{ promptDigest: digest("1") }, { rubricVersion: "r1" }, { promptId: "p1" }]) {
     const block = passBlock({ arbitration: { arbiterIdentity: identity(extra), disagreementTotal: 1 } });
-    expect(parseBlocks([block])).toThrow(/closed/);
+    expect(codeOf(parseBlocks([block]))).toBe("closed");
   }
   const nullVersion = passBlock({ arbitration: { arbiterIdentity: identity({ modelVersion: null }), disagreementTotal: 1 } });
-  expect(parseBlocks([nullVersion])).toThrow(/modelVersion/);
+  expect(codeOf(parseBlocks([nullVersion]))).toBe("source_pass");
 });
 
 it("arbitration_closed_two_members", () => {
   const missingTotal = passBlock({ arbitration: { arbiterIdentity: identity() } });
-  expect(parseBlocks([missingTotal])).toThrow(/closed/);
+  expect(codeOf(parseBlocks([missingTotal]))).toBe("closed");
   const extra = passBlock({ arbitration: { arbiterIdentity: identity(), disagreementTotal: 1, note: "x" } });
-  expect(parseBlocks([extra])).toThrow(/closed/);
+  expect(codeOf(parseBlocks([extra]))).toBe("closed");
   const missingIdentity = passBlock({ arbitration: { disagreementTotal: 1 } });
-  expect(parseBlocks([missingIdentity])).toThrow(/closed/);
+  expect(codeOf(parseBlocks([missingIdentity]))).toBe("closed");
 });
 
 it("disagreement_total_safe_integer", () => {
   for (const total of [-1, 1.5, 2 ** 53]) {
     const block = passBlock({ arbitration: { arbiterIdentity: identity(), disagreementTotal: total } });
-    expect(parseBlocks([block])).toThrow(/disagreementTotal/);
+    expect(codeOf(parseBlocks([block]))).toBe("source_pass");
   }
   const nanSealed = withBlocks([passBlock()]);
   (nanSealed.goldProvenance.sourcePasses[0]!.arbitration as unknown as Rec).disagreementTotal = Number.NaN;
-  expect(() => parseDatasetManifest(nanSealed)).toThrow(/disagreementTotal/);
+  expect(codeOf(() => parseDatasetManifest(nanSealed))).toBe("source_pass");
   const zero = passBlock({ arbitration: { arbiterIdentity: identity(), disagreementTotal: 0 } });
   expect(parseDatasetManifest(withBlocks([zero])).goldProvenance.sourcePasses[0]!.arbitration.disagreementTotal).toBe(0);
 });
 
 it("single_arbiter_per_pass", () => {
   const asArray = passBlock({ arbitration: { arbiterIdentity: [identity()], disagreementTotal: 1 } });
-  expect(parseBlocks([asArray])).toThrow(/plain object/);
+  expect(codeOf(parseBlocks([asArray]))).toBe("closed");
   const asString = passBlock({ arbitration: { arbiterIdentity: "arbiter-model", disagreementTotal: 1 } });
-  expect(parseBlocks([asString])).toThrow(/plain object/);
+  expect(codeOf(parseBlocks([asString]))).toBe("closed");
   const second = passBlock({ arbitration: { arbiterIdentity: identity({ secondArbiter: identity() }), disagreementTotal: 1 } });
-  expect(parseBlocks([second])).toThrow(/closed/);
+  expect(codeOf(parseBlocks([second]))).toBe("closed");
 });
 
 it("arbiter_not_validated_against_total", () => {
@@ -84,20 +67,21 @@ it("block_bound_by_dataset_digest", () => {
     expect(Object.isFrozen(container)).toBe(true);
   }
   const tampered = passBlock({ arbitration: { arbiterIdentity: identity({ effort: "low" }), disagreementTotal: 1 } });
-  expect(() => parseDatasetManifest({ ...sealed, goldProvenance: { sourcePasses: [tampered] } })).toThrow(/manifestDigest mismatch/);
+  expect(codeOf(() => parseDatasetManifest({ ...sealed, goldProvenance: { sourcePasses: [tampered] } }))).toBe("digest");
   expect(parseDatasetManifest(withBlocks([tampered])).manifestDigest).not.toBe(sealed.manifestDigest);
-  const replayBlock = passBlock({ replay: { predecessorDatasetDigest: digest("1"), successorCardDigest: digest("2"), selectionRuleDigest: digest("3") } });
+  const replayBlock = passBlock({ replay: replay() });
   const replayParsed = parseDatasetManifest(withBlocks([replayBlock]));
   expect(replayParsed.goldProvenance.sourcePasses[0]!.replay?.selectionRuleDigest).toBe(digest("3"));
   expect(sourcePassBlockDigestOf(replayParsed.goldProvenance.sourcePasses[0]!)).not.toBe(sourcePassBlockDigestOf(block));
-  expect(parseBlocks([passBlock({ replay: { predecessorDatasetDigest: digest("1"), successorCardDigest: digest("2") } })])).toThrow(/closed/);
+  const truncated = passBlock({ replay: { predecessorDatasetDigest: digest("1"), successorCardDigest: digest("2") } });
+  expect(codeOf(parseBlocks([truncated]))).toBe("closed");
 });
 
 it("duplicate_source_pass_manifest_refused", () => {
   const block = passBlock();
-  expect(parseBlocks([block, passBlock()])).toThrow(/duplicate sourcePassManifestDigest/);
+  expect(codeOf(parseBlocks([block, passBlock()]))).toBe("source_pass");
   const conflicting = passBlock({ passItemsDigest: digest("d") });
-  expect(parseBlocks([block, conflicting])).toThrow(/duplicate sourcePassManifestDigest/);
+  expect(codeOf(parseBlocks([block, conflicting]))).toBe("source_pass");
 });
 
 it("source_pass_reorder_changes_manifest_digest", () => {
@@ -119,18 +103,18 @@ it("source_pass_parser_refuses_inherited_symbol_and_accessor_keys", () => {
   for (const key of ["extra", Symbol("extra")]) {
     const brokenGold = withBlocks([passBlock()]);
     Object.defineProperty(brokenGold.goldProvenance, key, { value: true, configurable: true });
-    expect(() => parseDatasetManifest(brokenGold)).toThrow(/closed/);
+    expect(codeOf(() => parseDatasetManifest(brokenGold))).toBe("closed");
     const brokenBlock = withBlocks([passBlock()]);
     Object.defineProperty(brokenBlock.goldProvenance.sourcePasses[0]!, key, { value: true, configurable: true });
-    expect(() => parseDatasetManifest(brokenBlock)).toThrow(/closed/);
+    expect(codeOf(() => parseDatasetManifest(brokenBlock))).toBe("closed");
   }
   const get = vi.fn(() => "arbiter-model");
   const accessor = withBlocks([passBlock()]);
   Object.defineProperty(accessor.goldProvenance.sourcePasses[0]!.arbitration.arbiterIdentity, "model", { get, configurable: true });
-  expect(() => parseDatasetManifest(accessor)).toThrow(/data properties/);
+  expect(codeOf(() => parseDatasetManifest(accessor))).toBe("closed");
   expect(get).not.toHaveBeenCalled();
   const inherited = withBlocks([passBlock()]);
   const inheritedBlock = inherited.goldProvenance.sourcePasses[0]!;
   (inheritedBlock.arbitration as unknown as Rec).arbiterIdentity = Object.create(inheritedBlock.arbitration.arbiterIdentity);
-  expect(() => parseDatasetManifest(inherited)).toThrow(/plain object/);
+  expect(codeOf(() => parseDatasetManifest(inherited))).toBe("closed");
 });
