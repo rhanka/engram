@@ -85,9 +85,12 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
     // Same seed and same content give the same interval, whatever the unit order.
     expect(auditAgreement(units, design, SEED).interval).toEqual(overall.interval);
     expect(auditAgreement([...units].reverse(), design, SEED).interval).toEqual(overall.interval);
-    // One duplicate group cannot be resampled: L21's Korn-Graubard fallback takes over.
-    expect(auditAgreement(collide(units.filter((u) => u.stratumId === "exact")), frames({ exact: 100 }), SEED).interval)
-      .toMatchObject({ method: "clopper_pearson_95_one_sided", clustering: "group_resampled", valid: true });
+    // One cluster triggers L21F and leaves the Kish n at (20*5)^2 / (20*5^2) = 20.
+    // With 18 effective successes, the two-sided limits are Beta(18, 3) at .025 and Beta(19, 2) at .975.
+    const collapsed = auditAgreement(collide(units.filter((u) => u.stratumId === "exact")), frames({ exact: 100 }), SEED);
+    expect(collapsed.interval).toMatchObject({ method: "korn_graubard_95", clustering: "group_resampled", valid: true });
+    expect(collapsed.interval.low).toBeCloseTo(0.68301728598, 10);
+    expect(collapsed.interval.high).toBeCloseTo(0.98765147283, 10);
     expect(auditAgreement([], design, SEED)).toMatchObject({ estimate: null, n: 0, interval: { method: "none", valid: false, low: null, high: null } });
     // Refusals: the four strata are the design, exactly once, with integer frames.
     expect(() => auditSamplePlan(design.slice(0, 3))).toThrow(RangeError);
@@ -101,34 +104,41 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
   });
 
   it("agreement_bootstrap_stays_inside_the_unit_interval", () => {
-    // M3-1: a complete frame of 10 agreeing units in duplicate groups of sizes [6, 1, 1, 1, 1].
-    // Resampling those groups under a fixed denominator drew the six-unit group twice in enough
-    // replicates to publish a 97.5th percentile of 15/10 = 1.5. Each drawn group is now
-    // re-calibrated to the observed mass it stands for, so a replicate is a weighted mean of 0/1
-    // verdicts: no replicate leaves [0, 1], and nothing is clamped to get there.
+    // Ten agreeing units have zero failure clusters, so L21F uses Kish n = 10 at the boundary.
+    // The two-sided limits are Beta(10, 1) at .025, which is .025^(1/10), and 1.
     const unanimous = [...inGroup("exact", "doc0", 1, 1, 6), ...inGroup("exact", "doc1", 1, 1, 1),
       ...inGroup("exact", "doc2", 1, 1, 1), ...inGroup("exact", "doc3", 1, 1, 1), ...inGroup("exact", "doc4", 1, 1, 1)];
     const flat = auditAgreement(unanimous, frames({ exact: 10 }), SEED);
     expect(flat.estimate).toBe(1);
-    expect([flat.interval.low, flat.interval.high]).toEqual([1, 1]);
-    // A disagreeing six-unit group makes the replicates strict interior order statistics: the
-    // uncalibrated replicates reach 5*5/11 = 2.27 and publish high 15/11 = 1.36, so a clamp reads 1.
-    const spreadUnits = [...inGroup("exact", "doc0", 1, 1, 5), ...inGroup("exact", "doc0", 0, 1, 1),
-      ...inGroup("exact", "doc1", 0, 1, 1), ...inGroup("exact", "doc2", 0, 1, 1), ...inGroup("exact", "doc3", 0, 1, 1),
-      ...inGroup("exact", "doc4", 0, 1, 1)];
-    const spread = auditAgreement(spreadUnits, frames({ exact: 11 }), SEED);
-    expect(spread.estimate).toBeCloseTo(5 / 10, 12);
+    expect(flat.interval.method).toBe("korn_graubard_95");
+    expect(flat.interval.low).toBeCloseTo(0.025 ** (1 / 10), 10);
+    expect(flat.interval.high).toBe(1);
+    // M3-1: five mixed clusters put both outcome counts at five. Drawing the large group
+    // three times gives an uncalibrated 29/18, while calibrated replicates stay strictly below 1.
+    const spreadUnits = [
+      ...many("exact", 1, 1, 5, 0, 5), ...many("exact", 0, 1, 5, 0, 5),
+      ...inGroup("exact", "exact:doc0", 1, 1, 8),
+    ];
+    const spread = auditAgreement(spreadUnits, frames({ exact: 18 }), SEED);
+    expect(spread.estimate).toBeCloseTo(13 / 18, 12);
+    expect(spread.interval.method).toBe("design_bootstrap_95");
     expect(spread.interval.low).toBeGreaterThanOrEqual(0);
     expect(spread.interval.high).toBeLessThan(1);
     expect(spread.interval.low).toBeLessThanOrEqual(spread.estimate as number);
     expect(spread.interval.high).toBeGreaterThanOrEqual(spread.estimate as number);
-    // An empty resampled stratum: exact is one duplicate group of 20 against 20 tol_only groups, so
-    // about a third of the draws miss it. Such a replicate speaks only for the strata it drew — it
-    // leaves the missed stratum's mass out of numerator and denominator, never imputed, never NaN.
-    const skewed = [...inGroup("exact", "docA", 1, 1, 10), ...inGroup("exact", "docA", 0, 1, 10),
-      ...inGroup("tol_only", "docB", 1, 1, 10), ...many("tol_only", 0, 1, 10, 0, 10)];
-    const skewedDraw = auditAgreement(skewed, frames({ exact: 20, tol_only: 20 }), SEED);
+    // Exact has one cluster, so L21F uses the fallback even though five or more clusters hold each outcome.
+    const skewed = [...many("exact", 1, 1, 10, 0, 2), ...many("exact", 0, 1, 10, 0, 2),
+      ...many("tol_only", 1, 1, 10, 0, 10), ...many("tol_only", 0, 1, 10, 0, 10)];
+    const design = frames({ exact: 20, tol_only: 20 });
+    const thin = skewed.map((unit) => unit.stratumId === "exact" ? { ...unit, groupId: "exact:doc0" } : unit);
+    expect(auditAgreement(thin, design, SEED).interval.method).toBe("korn_graubard_95");
+    // Two exact clusters permit bootstrapping. A draw can still omit both, so only its observed
+    // strata contribute mass. Every cluster has equal agreement and disagreement weight.
+    const skewedDraw = auditAgreement(skewed, design, SEED);
     expect(skewedDraw.estimate).toBeCloseTo(0.5, 12);
+    expect(skewedDraw.interval.method).toBe("design_bootstrap_95");
+    expect(skewedDraw.interval.low).toBeCloseTo(0.5, 12);
+    expect(skewedDraw.interval.high).toBeCloseTo(0.5, 12);
     expect(Number.isFinite(skewedDraw.interval.low as number)).toBe(true);
     expect(skewedDraw.interval.low).toBeGreaterThanOrEqual(0);
     expect(skewedDraw.interval.high).toBeLessThanOrEqual(1);
@@ -210,7 +220,7 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
     expect(auditKappa(units, design, SEED).interval).toEqual(kappa.interval);
     // The stream is content-derived: another run digest must move the bounds, not just stay valid.
     expect(auditKappa(units, design, { ...SEED, runDigest: "d".repeat(64) }).interval).not.toEqual(kappa.interval);
-    // One duplicate group cannot be resampled: no interval rather than a fabricated one.
+    // Collapsing within strata leaves two groups, below the five-group kappa bootstrap minimum.
     expect(auditKappa(collide(units), design, SEED).interval).toMatchObject({ method: "none", valid: false, low: null, high: null });
     // Chance agreement 1 (every label identical): kappa is null, never clamped to 0 or 1.
     const unanimous = auditKappa(many("exact", 1, 1, 10, 0, 6), frames({ exact: 10 }), SEED);
@@ -305,7 +315,8 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
     expect(auditKappa([], design, SEED).interval.valid).toBe(false);
     // m1: freezing covers the valid intervals too, not just the shared no-interval fallback —
     // both the bootstrapped agreement/kappa envelope and the Korn-Graubard fallback.
-    const valid = auditAgreement(many("exact", 1, 1, 10, 0, 6), design, SEED);
+    // Five mixed clusters meet both L21F outcome minima and keep the agreement bootstrap covered.
+    const valid = auditAgreement([...many("exact", 1, 1, 5, 0, 5), ...many("exact", 0, 1, 5, 0, 5)], design, SEED);
     expect(valid.interval).toMatchObject({ method: "design_bootstrap_95", valid: true });
     expect(Object.isFrozen(valid.interval)).toBe(true);
     expect(() => { (valid.interval as { low: number | null }).low = 0; }).toThrow(TypeError);
@@ -314,7 +325,9 @@ describe("eval deterministic audit (EM-M2b4, SPEC section 7)", () => {
     expect(validKappa.interval).toMatchObject({ method: "design_bootstrap_95", valid: true });
     expect(Object.isFrozen(validKappa.interval)).toBe(true);
     const fallback = auditAgreement(collide(many("exact", 1, 1, 10, 0, 6)), design, SEED);
-    expect(fallback.interval).toMatchObject({ method: "clopper_pearson_95_one_sided", valid: true });
+    // The single agreeing cluster uses the L21F boundary rule: Kish n = 10 and Beta(10, 1) at .025.
+    expect(fallback.interval).toMatchObject({ method: "korn_graubard_95", valid: true, high: 1 });
+    expect(fallback.interval.low).toBeCloseTo(0.025 ** (1 / 10), 10);
     expect(Object.isFrozen(fallback.interval)).toBe(true);
     expect(() => { (fallback.interval as { high: number | null }).high = 1; }).toThrow(TypeError);
     // M1: an unvalidated enum value never reaches a diagnostic through String() — a null-prototype
