@@ -15,7 +15,8 @@ import { assertBindingForm, claimLevelOf, loadJudgeCiteCliConfig } from "./judge
 import { failCli } from "./judge-cite-cli-port.js";
 import { createOpenCacheStore, issueBudgetCustodyCapability, type OpenCacheStore } from "./judge-custody.js";
 import { createJudgeMeshPort } from "./judge-mesh-port.js";
-import type { JudgeMeshDeps } from "./judge-mesh-runtime.js";
+import type { MakerOfSeat } from "./judge-mesh-resolve.js";
+import type { JudgeMeshDeps, LoadJudgeMeshRuntime } from "./judge-mesh-runtime.js";
 import type { JudgeClaimLevel, JudgePartition } from "./judge-manifest.js";
 import type { ExecutionPort } from "./judge-run-closed.js";
 import type { Sha256Hex } from "./judge-types.js";
@@ -32,6 +33,8 @@ export interface JudgeCiteCliDeps {
   readonly port?: ExecutionPort;
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly meshDeps?: JudgeMeshDeps;
+  readonly loadJudgeMeshRuntime?: LoadJudgeMeshRuntime;
+  readonly makerOfSeat?: MakerOfSeat;
 }
 export interface JudgeCiteCliOutcome {
   readonly exitCode: 0 | 1;
@@ -103,7 +106,12 @@ export async function runJudgeCiteCli(options: JudgeCiteCliOptions, deps?: Judge
   if (deps?.port !== undefined) {
     port = deps.port;
   } else {
-    const meshPort = createJudgeMeshPort({ env: deps?.env, meshDeps: deps?.meshDeps });
+    const meshPort = createJudgeMeshPort({
+      env: deps?.env,
+      meshDeps: deps?.meshDeps,
+      loadJudgeMeshRuntime: deps?.loadJudgeMeshRuntime,
+      makerOfSeat: deps?.makerOfSeat,
+    });
     await meshPort.preflight([config.trio.primaryA, config.trio.primaryB, config.trio.tieBreaker]);
     port = meshPort;
   }

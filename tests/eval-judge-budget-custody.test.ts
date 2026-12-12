@@ -39,6 +39,7 @@ const unit = (n: number): JudgeRunUnit => ({
   unitId: `u-${n}`,
   isAudit: false,
   citation: { citationId: `cit-${n}`, quote: `${n} rue Exemple`, sourceSha256: D2, value: `${n} rue Exemple`, fieldPath: "office.street" },
+  excerpt: `Contexte ${n} rue Exemple contexte`,
 });
 const at = (seatId: string, n: number): string => `${seatId}|${n} rue Exemple`;
 const keyTOf = (n: number): string => judgeKeyOf(unit(n).citation, T);

@@ -6,6 +6,7 @@ import type { CiteJudgeUnit, VerifiedCiteBundle } from "./judge-bundle.js";
 import { assertVerifiedBundle } from "./judge-bundle.js";
 import { closedArrayValues } from "./judge-bundle-closed.js";
 import { failCite } from "./judge-bundle-write.js";
+import { judgeSourceExcerpt } from "./judge-cite-prompt.js";
 import { isDigest } from "../ontology-guardian/types.js";
 import type { JudgeCiteUnit } from "./judge-types.js";
 
@@ -95,6 +96,7 @@ export function enumerateCiteJudgeUnits(
           entityId: entity.entityId,
           slotKey: slot.slotKey,
           citation: citationUnit,
+          excerpt: judgeSourceExcerpt(verified.sourceTexts[resolved] ?? null, quote),
           isAudit: false,
         }));
       }
