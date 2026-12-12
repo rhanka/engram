@@ -3,7 +3,7 @@
 // Every field is readonly. Host §3 is not readable in this tree (design source
 // gap): the Host* declarations are the port's minimal resolution, 0.x, to be
 // reconciled with the host kit at E3.
-import type { CodecDiagnosticCode, DiagnosticKind } from "./codes.js";
+import type { CodecDiagnosticCode, CodecDiagnosticEntry, DiagnosticKind } from "./codes.js";
 
 export type CodecDirection = "import" | "export";
 export const CODEC_DIRECTIONS = Object.freeze(["import", "export"] as const);
@@ -82,6 +82,8 @@ export interface DiagramInput {
 
 export interface CodecRequest extends Omit<HostRequest, "diagrams"> {
   readonly diagrams: Readonly<Record<string, DiagramInput>>;
+  /** The prior state of the lineage (r5 §4): its bindings are reused. */
+  readonly state?: CodecState;
 }
 
 export interface Baseline {
@@ -106,9 +108,12 @@ export interface CodecState {
   readonly digest: string;
 }
 
-export interface CodecDiagnostic extends HostDiagnostic {
-  readonly key?: string;
-}
+type WithMessage<E> = E extends CodecDiagnosticEntry
+  ? E & { readonly message: string; readonly path?: string; readonly key?: string }
+  : never;
+
+/** A published diagnostic: its code fixes its kind, in the type and at run time. */
+export type CodecDiagnostic = WithMessage<CodecDiagnosticEntry>;
 
 export type Diags = readonly CodecDiagnostic[];
 export type Refused = { readonly status: "refused"; readonly diagnostics: Diags };

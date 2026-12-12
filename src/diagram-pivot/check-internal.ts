@@ -7,10 +7,34 @@ export function refuse(diagnostics: readonly CodecDiagnostic[]): Refused {
   return { status: "refused", diagnostics: sortDiagnostics(diagnostics) };
 }
 
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function join(base: string, key: string): string {
+  return base === "" ? key : `${base}.${key}`;
+}
+
 export function invalid(path: string, message: string): CodecDiagnostic {
   return { kind: "refused", code: "codec-input-invalid", message, path };
 }
 
+export function missing(path: string, message: string): CodecDiagnostic {
+  return { kind: "refused", code: "codec-input-missing", message, path };
+}
+
 export function planInvalid(path: string, message: string): CodecDiagnostic {
   return { kind: "refused", code: "codec-plan-invalid", message, path };
+}
+
+/** A closed level: a field its table does not name is refused by name. */
+export function unknownFields(
+  value: Record<string, unknown>,
+  fields: readonly string[],
+  base: string,
+  diagnostics: CodecDiagnostic[],
+): void {
+  for (const key of Object.keys(value)) {
+    if (!fields.includes(key)) diagnostics.push(invalid(join(base, key), `unknown field: ${key}`));
+  }
 }

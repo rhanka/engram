@@ -3,8 +3,14 @@
 // gains `after`), ERRATUM-r5.1 M1/M5.
 import type { CodecReport, CodecState, Diags } from "./port.js";
 
-export type Effect = "read" | "create" | "update" | "delete";
-export type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
+/** Closed effect vocabulary; an effect outside it is refused by `plan-check`. */
+export const EFFECTS = Object.freeze(["read", "create", "update", "delete"] as const);
+export type Effect = (typeof EFFECTS)[number];
+
+/** Closed method vocabulary; r3 §3 guarantee 5 fixes the pairs. */
+export const HTTP_METHODS = Object.freeze(["GET", "POST", "PATCH", "DELETE"] as const);
+export type HttpMethod = (typeof HTTP_METHODS)[number];
+
 export type Step = "create" | "update" | "delete" | "adopt" | "verify" | "pull";
 
 /** r3 §3 guarantee 5: the closed method-to-effect table; no other pair is legal. */
@@ -38,20 +44,41 @@ export interface Plan {
 }
 
 export type Outcome = "done" | "failed" | "unknown" | "resolved";
-export type Resolution = "read-again" | "abandon";
+export const OUTCOMES = Object.freeze(["done", "failed", "unknown", "resolved"] as const);
 
+export type Resolution = "read-again" | "abandon";
+export const RESOLUTIONS = Object.freeze(["read-again", "abandon"] as const);
+
+/** The exact field set of each outcome: a result carries no other field. */
+export const RESULT_FIELDS = Object.freeze({
+  done: ["idempotencyKey", "opId", "outcome", "response", "status"],
+  failed: ["idempotencyKey", "opId", "outcome", "status"],
+  unknown: ["idempotencyKey", "opId", "outcome"],
+  resolved: ["after", "decision", "idempotencyKey", "opId", "outcome"],
+} as const);
+
+/** Each outcome is closed in the type as it is in `RESULT_FIELDS`: no other
+ * field is assignable to it. */
 export type OpResult = { readonly opId: string; readonly idempotencyKey: string } & (
-  | { readonly outcome: "done"; readonly status: number; readonly response: unknown }
-  | { readonly outcome: "failed"; readonly status: number }
-  | { readonly outcome: "unknown" }
-  | { readonly outcome: "resolved"; readonly decision: Resolution; readonly after: number }
+  | {
+    readonly outcome: "done";
+    readonly status: number;
+    readonly response: unknown;
+    readonly decision?: never;
+    readonly after?: never;
+  }
+  | { readonly outcome: "failed"; readonly status: number; readonly response?: never; readonly decision?: never; readonly after?: never }
+  | { readonly outcome: "unknown"; readonly status?: never; readonly response?: never; readonly decision?: never; readonly after?: never }
+  | { readonly outcome: "resolved"; readonly decision: Resolution; readonly after: number; readonly status?: never; readonly response?: never }
 );
 
-export interface ApplyResult {
+export interface ApplyBase {
   readonly state: CodecState;
   readonly next: readonly CodecOperation[];
   readonly blocked: Diags;
-  readonly status: "running" | "blocked" | "done";
-  /** Present when a `done` result was read (r5 §4). */
-  readonly report?: CodecReport;
 }
+
+/** r5 §4: a completion carries its report; no other status carries one. */
+export type ApplyResult =
+  | (ApplyBase & { readonly status: "running" | "blocked"; readonly report?: never })
+  | (ApplyBase & { readonly status: "done"; readonly report: CodecReport });

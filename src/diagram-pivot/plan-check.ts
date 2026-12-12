@@ -1,8 +1,9 @@
 // plan-check — the plan checks of `codec-port-contract` (r4 §4).
-// A plan is refused when an opId repeats, a dependency is unknown or cyclic, an
-// id contradicts the shape of §5.1, or an effect contradicts its closed method.
+// A plan is refused when an opId repeats, a dependency is unknown or does not
+// resolve, an id contradicts the shape of §5.1, an effect or a method leaves its
+// closed vocabulary, or an effect contradicts the method it must travel as.
 import type { CodecDiagnostic } from "./port.js";
-import { EFFECT_METHOD } from "./port-plan.js";
+import { EFFECTS, EFFECT_METHOD, HTTP_METHODS } from "./port-plan.js";
 import { compareCodePoints } from "./order.js";
 import { planInvalid, refuse } from "./check-internal.js";
 import { PLAN_ID_PATTERN, IDEMPOTENCY_KEY_PATTERN } from "./port-check.js";
@@ -11,6 +12,12 @@ import type { CheckResult, PlanCheckInput } from "./port-check.js";
 interface Occurrence {
   readonly id: string;
   readonly path: string;
+}
+
+interface Edge {
+  readonly id: string;
+  readonly path: string;
+  readonly dependsOn: readonly string[];
 }
 
 function occurrencesOf(plan: PlanCheckInput): Occurrence[] {
@@ -38,12 +45,6 @@ function duplicateDiagnostics(occurrences: readonly Occurrence[]): CodecDiagnost
   return diagnostics;
 }
 
-interface Edge {
-  readonly id: string;
-  readonly path: string;
-  readonly dependsOn: readonly string[];
-}
-
 function edgesOf(plan: PlanCheckInput, known: ReadonlySet<string>, diagnostics: CodecDiagnostic[]): Edge[] {
   const edges: Edge[] = [];
   const add = (edge: Edge): void => {
@@ -61,28 +62,24 @@ function edgesOf(plan: PlanCheckInput, known: ReadonlySet<string>, diagnostics: 
   return edges;
 }
 
-/** Kahn's algorithm over unique ids; every remaining id sits on a cycle. */
+/** The ids on a cycle: each reaches itself through at least one edge. A
+ * dependant of a cycle is not on it, so it is never named as a cycle member. */
 function cyclicIds(edges: readonly Edge[]): string[] {
-  const ids = [...new Set(edges.map((edge) => edge.id))].sort(compareCodePoints);
-  const pending = new Map<string, number>(ids.map((id) => [id, 0]));
-  const dependants = new Map<string, string[]>(ids.map((id) => [id, []]));
-  for (const edge of edges) {
-    for (const dependency of new Set(edge.dependsOn)) {
-      if (!pending.has(dependency) || !pending.has(edge.id)) continue;
-      pending.set(edge.id, (pending.get(edge.id) ?? 0) + 1);
-      dependants.get(dependency)?.push(edge.id);
+  const next = new Map<string, readonly string[]>();
+  for (const edge of edges) next.set(edge.id, [...new Set([...(next.get(edge.id) ?? []), ...edge.dependsOn])]);
+  const reachesItself = (id: string): boolean => {
+    const seen = new Set<string>();
+    const stack = [...(next.get(id) ?? [])];
+    while (stack.length > 0) {
+      const node = stack.pop()!;
+      if (node === id) return true;
+      if (seen.has(node)) continue;
+      seen.add(node);
+      stack.push(...(next.get(node) ?? []));
     }
-  }
-  const ready = ids.filter((id) => pending.get(id) === 0);
-  while (ready.length > 0) {
-    const id = ready.shift()!;
-    for (const dependant of dependants.get(id) ?? []) {
-      const remaining = (pending.get(dependant) ?? 0) - 1;
-      pending.set(dependant, remaining);
-      if (remaining === 0) ready.push(dependant);
-    }
-  }
-  return ids.filter((id) => (pending.get(id) ?? 0) > 0);
+    return false;
+  };
+  return [...next.keys()].filter(reachesItself).sort(compareCodePoints);
 }
 
 export function checkPlan(plan: PlanCheckInput): CheckResult {
@@ -90,22 +87,28 @@ export function checkPlan(plan: PlanCheckInput): CheckResult {
   const known = new Set(occurrences.map((occurrence) => occurrence.id));
   const diagnostics: CodecDiagnostic[] = [...duplicateDiagnostics(occurrences)];
   plan.operations.forEach((operation, index) => {
+    const at = `operations[${index}]`;
     if (!PLAN_ID_PATTERN.test(operation.opId)) {
-      diagnostics.push(planInvalid(`operations[${index}].opId`, "opId is op1 + 26 base32 characters"));
+      diagnostics.push(planInvalid(`${at}.opId`, "opId is op1 + 26 base32 characters"));
     }
     if (!IDEMPOTENCY_KEY_PATTERN.test(operation.idempotencyKey)) {
-      diagnostics.push(planInvalid(`operations[${index}].idempotencyKey`, "idempotencyKey is ik1 + 26 base32 characters"));
+      diagnostics.push(planInvalid(`${at}.idempotencyKey`, "idempotencyKey is ik1 + 26 base32 characters"));
     }
-    if (EFFECT_METHOD[operation.effect] !== operation.method) {
-      diagnostics.push(planInvalid(
-        `operations[${index}].method`,
-        `${operation.effect} is sent as ${EFFECT_METHOD[operation.effect]}`,
-      ));
+    const effect = (EFFECTS as readonly unknown[]).includes(operation.effect);
+    const method = (HTTP_METHODS as readonly unknown[]).includes(operation.method);
+    if (!effect) diagnostics.push(planInvalid(`${at}.effect`, "effect is read, create, update or delete"));
+    if (!method) diagnostics.push(planInvalid(`${at}.method`, "method is GET, POST, PATCH or DELETE"));
+    if (effect && method && EFFECT_METHOD[operation.effect] !== operation.method) {
+      diagnostics.push(planInvalid(`${at}.method`, `${operation.effect} is sent as ${EFFECT_METHOD[operation.effect]}`));
     }
   });
   plan.deferred.forEach((operation, index) => {
+    const at = `deferred[${index}]`;
     if (!PLAN_ID_PATTERN.test(operation.opId)) {
-      diagnostics.push(planInvalid(`deferred[${index}].opId`, "opId is op1 + 26 base32 characters"));
+      diagnostics.push(planInvalid(`${at}.opId`, "opId is op1 + 26 base32 characters"));
+    }
+    if (!(EFFECTS as readonly unknown[]).includes(operation.effect)) {
+      diagnostics.push(planInvalid(`${at}.effect`, "effect is read, create, update or delete"));
     }
   });
   const edges = edgesOf(plan, known, diagnostics);
