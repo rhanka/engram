@@ -53,6 +53,12 @@ stageFile(args.repoRoot, args.kitDir, `tests/fixtures/corpus/l04/${lock.notice.u
 for (const pair of args.extra ?? []) stageFile(args.repoRoot, args.kitDir, pair.source, pair.kitPath, out);
 writeFileSync(inside(args.kitDir, "inventory.json"), `${JSON.stringify(out, null, 2)}\n`); return out;
 }
+/** PD-06: an asset enters the kit inventory only after its bytes equal the pinned entry, so a mismatch is refused first. */
+export function stageKitAsset(kitDir: string, kitPath: string, bytes: Buffer, want: { bytes: number; sha256: string }): CorpusInventoryEntry {
+const entry = checkBytes(kitPath, bytes, want); const target = inside(kitDir, kitPath); mkdirSync(dirname(target), { recursive: true }); writeFileSync(target, bytes);
+const inventory = JSON.parse(readFileSync(inside(kitDir, "inventory.json"), "utf8")) as CorpusInventoryEntry[];
+writeFileSync(inside(kitDir, "inventory.json"), JSON.stringify([...inventory.filter((item) => item.path !== kitPath), entry], null, 2).concat("\n")); return entry;
+}
 export function readKitAsset(kitRoot: string, assetPath: string): Buffer {
 let inventory: CorpusInventoryEntry[]; try { inventory = JSON.parse(readFileSync(inside(kitRoot, "inventory.json"), "utf8")) as CorpusInventoryEntry[]; if (!Array.isArray(inventory)) throw new Error("inventory is not an array"); for (const item of inventory) { const entry = item as unknown as { path?: unknown; bytes?: unknown; sha256?: unknown }; if (typeof entry?.path !== "string" || typeof entry?.sha256 !== "string" || typeof entry?.bytes !== "number") throw new Error("inventory entry is malformed"); } } catch (error) { if (error instanceof CorpusAssetError) throw error; throw new CorpusAssetError("corpus-inventory-invalid", "inventory.json", String(error)); }
 const want = inventory.find((item) => item.path === assetPath); if (!want) throw new CorpusAssetError("corpus-asset-unknown", assetPath, "no inventory entry");
