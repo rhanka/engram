@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:engram:schema:corpus-handoff:v1",
+  "title": "Engram corpus handoff v1",
+  "description": "Candidate handoff envelope for one Engram corpus delivery (plan/11 P14); GraphLM adopts it by digest at L13.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "engram_corpus_handoff_v1"
+    },
+    "stage": {
+      "enum": [
+        "single-committed-fixture",
+        "paired-l11"
+      ]
+    },
+    "issuer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "build": {
+      "type": "string",
+      "minLength": 1
+    },
+    "authority_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "purpose_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "release_ids": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/digest"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "profile_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "envelope_schema_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "handoff_schema_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "input_plan_schema_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "split_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "source_plan_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "input_schema": {
+      "type": "string",
+      "minLength": 1
+    },
+    "input_sha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "fragment_catalog_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "coverage_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "template_pins": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/digest"
+      }
+    },
+    "mapping_pins": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/digest"
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "enum": [
+              "release",
+              "source-object-pack",
+              "schema",
+              "fixture",
+              "catalogue",
+              "ledger",
+              "receipt",
+              "frozen-fragment",
+              "replay-fixture",
+              "grader"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bytes": {
+            "$ref": "#/$defs/u64"
+          },
+          "sha256": {
+            "$ref": "#/$defs/digest"
+          }
+        },
+        "required": [
+          "role",
+          "path",
+          "bytes",
+          "sha256"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "schema",
+    "stage",
+    "issuer",
+    "build",
+    "authority_ref",
+    "scope_ref",
+    "purpose_ref",
+    "release_ids",
+    "profile_digest",
+    "envelope_schema_digest",
+    "handoff_schema_digest",
+    "input_plan_schema_digest",
+    "split_digest",
+    "source_plan_digest",
+    "input_schema",
+    "input_sha256",
+    "fragment_catalog_digest",
+    "coverage_digest",
+    "template_pins",
+    "mapping_pins",
+    "files"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "u64": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    }
+  }
+}
