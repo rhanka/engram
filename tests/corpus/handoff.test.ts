@@ -344,8 +344,11 @@ describe("P18 packed handoff", () => {
     expect(roles.get("release")).toBe(25); expect(roles.get("replay-fixture")).toBe(50);
     expect(roles.get("receipt")).toBe(3); expect(roles.get("grader")).toBe(1);
     expect(roles.get("source-object-pack")).toBe(1); expect(roles.get("frozen-fragment")).toBe(1);
-    for (const rel of [...relFiles(join(delivery, "release")), ...relFiles(join(delivery, "receipts")), ...relFiles(join(delivery, "l04-replay"))])
-      expect(byPath.has(rel), rel).toBe(true);
+    for (const rel of [
+      ...relFiles(join(delivery, "release")).map((p) => `release/${p}`),
+      ...relFiles(join(delivery, "receipts")).map((p) => `receipts/${p}`),
+      ...relFiles(join(delivery, "l04-replay")).map((p) => `l04-replay/${p}`),
+    ]) expect(byPath.has(rel), rel).toBe(true);
     for (const field of ["input_schema", "input_sha256", "fragment_catalog_digest", "coverage_digest", "template_pins", "mapping_pins"]) {
       expect(handoff[field], field).toEqual(buildReceipt.body[field]);
       expect(handoff[field], field).toEqual(verifyReceipt.body[field]);
