@@ -3,10 +3,10 @@
 // Owner rule 12/12: every contract id stays 0.x until stabilised; additive
 // changes bump the minor. A whole-number version is never published.
 // Code table: r3 §2 verbatim (kind and code closed), plus every code r4 §3,
-// r5 §2.2, §2.6, §5.1, §5.2 and ERRATUM-r5.1 B3/M1 name. `CODEC_DIAGNOSTICS`
-// holds exactly that inventory. The two codes E1 raises that no note names are
-// kept in `CODEC_PROPOSED_CODES`, outside the closed inventory, and reported for
-// ratification (REPORT-fixr1-E1.md §B2).
+// r5 §2.2, §2.6, §5.1, §5.2 and ERRATUM-r5.1 B3/M1 name, plus the two codes E1
+// raises that no note names, ratified refused by the conductor
+// (RULINGS-conductor-pivot.md, E1 r1). `CODEC_DIAGNOSTICS` holds exactly those
+// 38 codes.
 export const CODEC_PORT_CONTRACT = "engram.codec-port/0.1" as const;
 export const CODEC_REQUEST_FORMAT = "engram.codec-request/0.1" as const;
 export const CHANGE_LIST_FORMAT = "engram.diagram-change-list/0.1" as const;
@@ -70,6 +70,14 @@ const REFUSED_LATER_CODES = [
   "codec-result-foreign",
 ] as const;
 
+// E1 raises both and no note names them; the conductor ratified each as its own
+// `refused` code, since a duplicate registration and a plan breaking a closed
+// rule are failure classes a caller acts on differently from malformed input.
+const REFUSED_RATIFIED_CODES = [
+  "codec-duplicate",
+  "codec-plan-invalid",
+] as const;
+
 // r3 §2 plus r5 §2.4 and §2.6: an import that cannot tell instances apart.
 const UNVERIFIED_CODES = [
   "codec-carrier-missing",
@@ -108,28 +116,17 @@ const NORMATIVE = [
   ...kinded("refused", REFUSED_REQUEST_CODES),
   ...kinded("refused", REFUSED_READ_CODES),
   ...kinded("refused", REFUSED_LATER_CODES),
+  ...kinded("refused", REFUSED_RATIFIED_CODES),
   ...kinded("unverified", UNVERIFIED_CODES),
   ...kinded("changed", CHANGED_CODES),
   ...kinded("blocked", BLOCKED_CODES),
 ] as const;
 
-/** Refusals E1 raises that no note names; proposed for ratification, so they
- * stay outside `CODEC_DIAGNOSTICS` until the conductor rules. */
-export const CODEC_PROPOSED_CODES = Object.freeze([
-  "codec-duplicate",
-  "codec-plan-invalid",
-] as const);
-export type ProposedCode = (typeof CODEC_PROPOSED_CODES)[number];
+/** One code of the closed inventory with its single kind. */
+export type CodecDiagnosticEntry = (typeof NORMATIVE)[number];
 
-const PROPOSED = kinded("refused", CODEC_PROPOSED_CODES);
-
-/** One code of the publishable inventory with its single kind. */
-export type NormativeDiagnosticEntry = (typeof NORMATIVE)[number];
-export type ProposedDiagnosticEntry = (typeof PROPOSED)[number];
-export type CodecDiagnosticEntry = NormativeDiagnosticEntry | ProposedDiagnosticEntry;
-
-/** Closed code inventory: the notes' codes only, in table order, each frozen. */
-export const CODEC_DIAGNOSTICS: readonly NormativeDiagnosticEntry[] = Object.freeze([...NORMATIVE]);
+/** Closed code inventory: every ratified code, in table order, each frozen. */
+export const CODEC_DIAGNOSTICS: readonly CodecDiagnosticEntry[] = Object.freeze([...NORMATIVE]);
 
 export type CodecDiagnosticCode = CodecDiagnosticEntry["code"];
 export type DiagnosticKindOf<C extends CodecDiagnosticCode> = Extract<CodecDiagnosticEntry, { readonly code: C }>["kind"];
@@ -137,7 +134,7 @@ export type DiagnosticKindOf<C extends CodecDiagnosticCode> = Extract<CodecDiagn
 // Derived from the same frozen entries: a published code cannot disagree with
 // `codecKindOf`, because there is no second table.
 const KIND_BY_CODE = new Map<CodecDiagnosticCode, DiagnosticKind>(
-  [...NORMATIVE, ...PROPOSED].map((entry) => [entry.code, entry.kind] as const),
+  NORMATIVE.map((entry) => [entry.code, entry.kind] as const),
 );
 
 /** The single kind of a closed code; an unlisted code is a programmer error. */

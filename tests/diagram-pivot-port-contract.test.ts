@@ -6,7 +6,6 @@ import {
   CODEC_DIAGNOSTIC_KINDS,
   CODEC_IDS,
   CODEC_PORT_CONTRACT,
-  CODEC_PROPOSED_CODES,
   CODEC_REQUEST_FORMAT,
   CODEC_REQUEST_SCHEMA,
   DESCRIPTOR_FIELDS,
@@ -291,8 +290,10 @@ describe("codec-port-contract: contract identifiers stay 0.x", () => {
 });
 
 // r3 §2 verbatim, then every code r4 §3, r5 §2.2/§2.6/§5.1/§5.2 and
-// ERRATUM-r5.1 B3/M1 name. This table is the inventory: `codes.ts` publishes it
-// unchanged, and an addition needs a note, not a test edit.
+// ERRATUM-r5.1 B3/M1 name, then `codec-duplicate` and `codec-plan-invalid`,
+// which the conductor ratified `refused` (RULINGS-conductor-pivot.md, E1 r1).
+// This table is the inventory: `codes.ts` publishes it unchanged, and an
+// addition needs a ruling, not a test edit.
 const INVENTORY: ReadonlyArray<readonly [string, string]> = [
   ["codec-unknown", "refused"],
   ["codec-contract-unsupported", "refused"],
@@ -317,6 +318,8 @@ const INVENTORY: ReadonlyArray<readonly [string, string]> = [
   ["codec-key-collision", "refused"],
   ["codec-run-reused", "refused"],
   ["codec-result-foreign", "refused"],
+  ["codec-duplicate", "refused"],
+  ["codec-plan-invalid", "refused"],
   ["codec-carrier-missing", "unverified"],
   ["codec-carrier-mismatch", "unverified"],
   ["codec-binding-missing", "unverified"],
@@ -333,15 +336,15 @@ const INVENTORY: ReadonlyArray<readonly [string, string]> = [
 ];
 
 describe("codec-port-contract: closed diagnostic inventory", () => {
-  it("publishes exactly the notes' codes and kinds, in order", () => {
+  it("publishes exactly the ratified codes and kinds, in order", () => {
     expect(CODEC_DIAGNOSTICS.map((entry) => [entry.code, entry.kind])).toEqual(INVENTORY.map(([code, kind]) => [code, kind]));
+    expect(CODEC_DIAGNOSTICS).toHaveLength(38);
   });
 
-  it("keeps every unratified code outside the inventory", () => {
-    expect([...CODEC_PROPOSED_CODES]).toEqual(["codec-duplicate", "codec-plan-invalid"]);
-    const published = new Set<string>(CODEC_DIAGNOSTICS.map((entry) => entry.code));
-    for (const code of CODEC_PROPOSED_CODES) {
-      expect(published.has(code)).toBe(false);
+  it("holds the two codes E1 raises, each refused", () => {
+    const published = new Map<string, string>(CODEC_DIAGNOSTICS.map((entry) => [entry.code, entry.kind]));
+    for (const code of ["codec-duplicate", "codec-plan-invalid"] as const) {
+      expect(published.get(code)).toBe("refused");
       expect(codecKindOf(code)).toBe("refused");
     }
   });
@@ -757,7 +760,6 @@ describe("codec-port-contract: published entry surface", () => {
       CODEC_DIAGNOSTIC_KINDS,
       CODEC_IDS,
       CODEC_PORT_CONTRACT,
-      CODEC_PROPOSED_CODES,
       CODEC_REQUEST_FORMAT,
       CODEC_REQUEST_SCHEMA,
       DESCRIPTOR_FIELDS,
