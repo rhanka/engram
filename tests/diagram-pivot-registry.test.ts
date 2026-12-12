@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DESCRIPTOR_FIELDS,
   codecKindOf,
   createCodecRegistry,
   listCodecs,
@@ -106,7 +107,66 @@ describe("codec-registry: refusals", () => {
   });
 });
 
+describe("codec-registry: closed descriptor shape", () => {
+  it("publishes the exact field set of a descriptor", () => {
+    expect([...DESCRIPTOR_FIELDS].sort()).toEqual([
+      "contract",
+      "create",
+      "directions",
+      "graphical",
+      "id",
+      "name",
+      "needsShapes",
+      "pivot",
+      "rejects",
+      "repeats",
+      "version",
+    ]);
+    expect(DESCRIPTOR_FIELDS).toHaveLength(new Set(DESCRIPTOR_FIELDS).size);
+  });
+
+  it("refuses a field the shape does not name, and keeps nothing", () => {
+    const registry = createCodecRegistry();
+    for (const extra of ["fidelity", "supportsRanks", "vendor"]) {
+      const result = registry.register({ ...planted(), [extra]: true } as never);
+      expect(refusalCode(result)).toBe("codec-input-invalid");
+      expect(refused(result).diagnostics[0]!.path).toBe(extra);
+      expect(refused(result).diagnostics[0]!.message).toBe(`unknown field: ${extra}`);
+    }
+    const nested = registry.register({ ...planted(), meta: { frozen: true } } as never);
+    expect(refusalCode(nested)).toBe("codec-input-invalid");
+    expect(registry.list()).toEqual([]);
+  });
+
+  it("refuses a value that is not a descriptor, without throwing", () => {
+    const registry = createCodecRegistry();
+    for (const value of [null, undefined, "planted", [], 42]) {
+      const run = (): unknown => registry.register(value as never);
+      expect(run, String(value)).not.toThrow();
+      expect(refusalCode(run())).toBe("codec-input-invalid");
+      expect(refused(run()).diagnostics[0]!.path).toBe("");
+    }
+    expect(registry.list()).toEqual([]);
+  });
+});
+
 describe("codec-registry: frozen, sorted, isolated", () => {
+  it("freezes every nested value it retains", () => {
+    const registry = createCodecRegistry();
+    const descriptor = planted({ rejects: [400, 404] });
+    expect(registry.register(descriptor)).toMatchObject({ status: "ok" });
+    const stored = registry.list()[0]!;
+    expect(Object.isFrozen(stored.rejects)).toBe(true);
+    expect(() => {
+      (stored.rejects as number[]).push(500);
+    }).toThrow(TypeError);
+    expect(() => {
+      (stored.directions as string[]).push("import");
+    }).toThrow(TypeError);
+    expect(stored.rejects).toEqual([400, 404]);
+    expect(stored.directions).toEqual(["export", "import"]);
+  });
+
   it("lists descriptors by Unicode code point, stable call after call", () => {
     const registry = createCodecRegistry();
     registry.register(planted({ id: "\u{1F600}-emoji" }));

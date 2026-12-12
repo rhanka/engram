@@ -1,12 +1,15 @@
 // engram.codec-port/0.1 — codec registry (`listCodecs` of r3 §2, lot E1 row).
 // One descriptor per id; the published list is sorted by Unicode code point,
 // frozen and byte-stable. Unknown and duplicate ids are refused by name, and a
-// descriptor declaring another contract is refused rather than coerced. E1
-// ships no codec: the module registry starts empty.
+// descriptor declaring another contract is refused rather than coerced. A
+// descriptor is a closed shape: a field its table does not name is refused, and
+// a value that is not an object is refused rather than throwing. E1 ships no
+// codec: the module registry starts empty.
 import { CODEC_PORT_CONTRACT } from "./codes.js";
 import type { CodecDescriptor, CodecDiagnostic, Refused } from "./port.js";
 import { CODEC_DIRECTIONS, CREATE_CAPABILITIES, GRAPHICAL_CLASSES, PIVOT_CLASSES } from "./port.js";
-import { compareCodePoints, sortDiagnostics } from "./order.js";
+import { compareCodePoints } from "./order.js";
+import { invalid, isRecord, refuse, unknownFields } from "./check-internal.js";
 
 export type RegistryResult = { readonly status: "ok"; readonly descriptor: CodecDescriptor } | Refused;
 
@@ -16,16 +19,23 @@ export interface CodecRegistry {
   readonly list: () => readonly CodecDescriptor[];
 }
 
+/** The exact field set of a descriptor; `unknownFields` refuses the rest. */
+export const DESCRIPTOR_FIELDS = [
+  "contract",
+  "create",
+  "directions",
+  "graphical",
+  "id",
+  "name",
+  "needsShapes",
+  "pivot",
+  "rejects",
+  "repeats",
+  "version",
+] as const;
+
 /** Erratum M1.1: never a definitive `failed`; 5xx is never definitive either. */
 const RETRYABLE_REJECTS = new Set([408, 409, 425, 429]);
-
-function invalid(path: string, message: string): CodecDiagnostic {
-  return { kind: "refused", code: "codec-input-invalid", message, path };
-}
-
-function refuse(diagnostics: readonly CodecDiagnostic[]): Refused {
-  return { status: "refused", diagnostics: sortDiagnostics(diagnostics) };
-}
 
 function readRejects(value: unknown, diagnostics: CodecDiagnostic[]): void {
   if (value === undefined) return;
@@ -42,15 +52,16 @@ function readRejects(value: unknown, diagnostics: CodecDiagnostic[]): void {
   }
 }
 
-function descriptorDiagnostics(descriptor: CodecDescriptor): CodecDiagnostic[] {
-  const value = descriptor as unknown as Record<string, unknown>;
+function descriptorDiagnostics(descriptor: unknown): CodecDiagnostic[] {
+  if (!isRecord(descriptor)) return [invalid("", "a codec descriptor is an object")];
   const diagnostics: CodecDiagnostic[] = [];
+  unknownFields(descriptor, DESCRIPTOR_FIELDS, "", diagnostics);
   for (const field of ["id", "name", "version"] as const) {
-    if (typeof value[field] !== "string" || (value[field] as string).trim().length === 0) {
+    if (typeof descriptor[field] !== "string" || (descriptor[field] as string).trim().length === 0) {
       diagnostics.push(invalid(field, `${field} is a non-empty string`));
     }
   }
-  if (value.contract !== CODEC_PORT_CONTRACT) {
+  if (descriptor.contract !== CODEC_PORT_CONTRACT) {
     diagnostics.push({
       kind: "refused",
       code: "codec-contract-unsupported",
@@ -58,7 +69,7 @@ function descriptorDiagnostics(descriptor: CodecDescriptor): CodecDiagnostic[] {
       path: "contract",
     });
   }
-  const directions = value.directions;
+  const directions = descriptor.directions;
   if (!Array.isArray(directions) || directions.length === 0) {
     diagnostics.push(invalid("directions", "directions is a non-empty array"));
   } else {
@@ -70,21 +81,22 @@ function descriptorDiagnostics(descriptor: CodecDescriptor): CodecDiagnostic[] {
     });
   }
   for (const field of ["needsShapes", "repeats"] as const) {
-    if (typeof value[field] !== "boolean") diagnostics.push(invalid(field, `${field} is a boolean`));
+    if (typeof descriptor[field] !== "boolean") diagnostics.push(invalid(field, `${field} is a boolean`));
   }
-  if (!(PIVOT_CLASSES as readonly unknown[]).includes(value.pivot)) {
+  if (!(PIVOT_CLASSES as readonly unknown[]).includes(descriptor.pivot)) {
     diagnostics.push(invalid("pivot", "pivot is full, partial or none"));
   }
-  if (!(GRAPHICAL_CLASSES as readonly unknown[]).includes(value.graphical)) {
+  if (!(GRAPHICAL_CLASSES as readonly unknown[]).includes(descriptor.graphical)) {
     diagnostics.push(invalid("graphical", "graphical is native, unverified or picture"));
   }
-  if (value.create !== undefined && !(CREATE_CAPABILITIES as readonly unknown[]).includes(value.create)) {
+  if (descriptor.create !== undefined && !(CREATE_CAPABILITIES as readonly unknown[]).includes(descriptor.create)) {
     diagnostics.push(invalid("create", "create is idempotent or adopt-only"));
   }
-  readRejects(value.rejects, diagnostics);
+  readRejects(descriptor.rejects, diagnostics);
   return diagnostics;
 }
 
+/** Every nested value is a primitive or a frozen array, so the copy is deep. */
 function freezeDescriptor(descriptor: CodecDescriptor): CodecDescriptor {
   const frozen: Record<string, unknown> = { ...descriptor };
   frozen.directions = Object.freeze([...descriptor.directions]);

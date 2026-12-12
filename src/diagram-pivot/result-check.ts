@@ -1,16 +1,16 @@
 // result-check — the delivery checks of `codec-port-contract` (r4 §4, r5 §5).
 // A delivery is refused when it repeats an opId, names an operation the plan
 // never held, names a deferred one (it accepts no result), carries a key that is
-// not the one issued for its opId, or is malformed. Replaying a delivery gives
-// the same verdict, because nothing here holds state.
+// not the one issued for its opId, or is malformed. Each outcome is a closed
+// shape: its permitted fields are exactly those of `RESULT_FIELDS`, and no other
+// field is admitted. Replaying a delivery gives the same verdict, because
+// nothing here holds state.
 import type { CodecDiagnostic } from "./port.js";
-import type { CodecOperation, OpResult } from "./port-plan.js";
-import { invalid, refuse } from "./check-internal.js";
+import type { CodecOperation, OpResult, Outcome } from "./port-plan.js";
+import { OUTCOMES, RESOLUTIONS, RESULT_FIELDS } from "./port-plan.js";
+import { invalid, isRecord, refuse } from "./check-internal.js";
 import { IDEMPOTENCY_KEY_PATTERN } from "./port-check.js";
 import type { CheckResult, PlanCheckInput } from "./port-check.js";
-
-const OUTCOMES = ["done", "failed", "unknown", "resolved"] as const;
-const DECISIONS = ["read-again", "abandon"] as const;
 
 export function checkResults(plan: PlanCheckInput, results: readonly OpResult[]): CheckResult {
   const diagnostics: CodecDiagnostic[] = [];
@@ -20,8 +20,9 @@ export function checkResults(plan: PlanCheckInput, results: readonly OpResult[])
   const seen = new Set<string>();
   results.forEach((result, index) => {
     const path = String(`results[${index}]`);
-    const value = result as unknown as Record<string, unknown>;
+    const value: unknown = result;
     const malformed = readResultShape(value, path, diagnostics);
+    if (!isRecord(value)) return;
     if (seen.has(String(value.opId))) {
       diagnostics.push(conflict(`${path}.opId`, `opId appears twice in one delivery: ${String(value.opId)}`));
       return;
@@ -58,8 +59,13 @@ function conflict(path: string, message: string): CodecDiagnostic {
   return { kind: "blocked", code: "codec-result-conflict", message, path };
 }
 
-function readResultShape(value: Record<string, unknown>, path: string, diagnostics: CodecDiagnostic[]): boolean {
+/** True when the value is not the closed shape of its outcome. */
+function readResultShape(value: unknown, path: string, diagnostics: CodecDiagnostic[]): boolean {
   const before = diagnostics.length;
+  if (!isRecord(value)) {
+    diagnostics.push(invalid(path, "a result is an object"));
+    return true;
+  }
   if (typeof value.opId !== "string" || value.opId.length === 0) {
     diagnostics.push(invalid(`${path}.opId`, "opId is a non-empty string"));
   }
@@ -70,6 +76,12 @@ function readResultShape(value: Record<string, unknown>, path: string, diagnosti
   if (!(OUTCOMES as readonly unknown[]).includes(outcome)) {
     diagnostics.push(invalid(`${path}.outcome`, "outcome is done, failed, unknown or resolved"));
     return true;
+  }
+  const permitted = RESULT_FIELDS[outcome as Outcome] as readonly string[];
+  for (const key of Object.keys(value)) {
+    if (!permitted.includes(key)) {
+      diagnostics.push(invalid(`${path}.${key}`, `a ${String(outcome)} result carries no ${key}`));
+    }
   }
   if (outcome === "done") {
     if (!Number.isInteger(value.status) || (value.status as number) < 100 || (value.status as number) > 599) {
@@ -85,7 +97,7 @@ function readResultShape(value: Record<string, unknown>, path: string, diagnosti
     }
   }
   if (outcome === "resolved") {
-    if (!(DECISIONS as readonly unknown[]).includes(value.decision)) {
+    if (!(RESOLUTIONS as readonly unknown[]).includes(value.decision)) {
       diagnostics.push(invalid(`${path}.decision`, "resolution is read-again or abandon"));
     }
     if (!Number.isInteger(value.after) || (value.after as number) < 0) {

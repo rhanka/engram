@@ -2,8 +2,11 @@
 // Contract: engram.codec-port/0.1 (NOTE-diagram-pivot.r5.md §4, r4 §4).
 // Owner rule 12/12: every contract id stays 0.x until stabilised; additive
 // changes bump the minor. A whole-number version is never published.
-// Code table: r3 §2 verbatim, plus the r4/r5/erratum names each lot raises.
-
+// Code table: r3 §2 verbatim (kind and code closed), plus every code r4 §3,
+// r5 §2.2, §2.6, §5.1, §5.2 and ERRATUM-r5.1 B3/M1 name. `CODEC_DIAGNOSTICS`
+// holds exactly that inventory. The two codes E1 raises that no note names are
+// kept in `CODEC_PROPOSED_CODES`, outside the closed inventory, and reported for
+// ratification (REPORT-fixr1-E1.md §B2).
 export const CODEC_PORT_CONTRACT = "engram.codec-port/0.1" as const;
 export const CODEC_REQUEST_FORMAT = "engram.codec-request/0.1" as const;
 export const CHANGE_LIST_FORMAT = "engram.diagram-change-list/0.1" as const;
@@ -32,9 +35,9 @@ export type CodecId = (typeof CODEC_IDS)[number];
 export const CODEC_DIAGNOSTIC_KINDS = Object.freeze(["refused", "unverified", "changed", "blocked"] as const);
 export type DiagnosticKind = (typeof CODEC_DIAGNOSTIC_KINDS)[number];
 
-const REFUSED_CODES = [
+// r3 §2: the `refused` row of a request.
+const REFUSED_REQUEST_CODES = [
   "codec-unknown",
-  "codec-duplicate",
   "codec-contract-unsupported",
   "codec-kind-mismatch",
   "codec-frame-unsupported",
@@ -45,12 +48,10 @@ const REFUSED_CODES = [
   "codec-content-unfit",
   "codec-state-invalid",
   "codec-state-version",
-  "codec-occurrence-repeated",
-  "codec-occurrence-unresolved",
-  "codec-key-collision",
-  "codec-run-reused",
-  "codec-result-foreign",
-  "codec-plan-invalid",
+] as const;
+
+// r3 §2: the `refused` row of a read.
+const REFUSED_READ_CODES = [
   "codec-read-too-large",
   "codec-read-too-deep",
   "codec-read-too-many",
@@ -59,48 +60,89 @@ const REFUSED_CODES = [
   "codec-read-malformed",
 ] as const;
 
+// r4 §3 closure, r5 §2.2, §2.6, §5.1 and ERRATUM-r5.1 B3: refused.
+const REFUSED_LATER_CODES = [
+  "codec-projection-incomplete",
+  "codec-occurrence-repeated",
+  "codec-occurrence-unresolved",
+  "codec-key-collision",
+  "codec-run-reused",
+  "codec-result-foreign",
+] as const;
+
+// r3 §2 plus r5 §2.4 and §2.6: an import that cannot tell instances apart.
 const UNVERIFIED_CODES = [
   "codec-carrier-missing",
   "codec-carrier-mismatch",
   "codec-binding-missing",
-  "codec-binding-conflict",
   "codec-instance-indistinct",
+  "codec-binding-conflict",
 ] as const;
 
 const CHANGED_CODES = ["codec-carrier-conflict"] as const;
 
+// r3 §2 plus r4 §5, §6 and r5 §5.2; ERRATUM-r5.1 M1 rule 6.
 const BLOCKED_CODES = [
   "codec-result-unknown-op",
-  "codec-result-conflict",
   "codec-adoption-ambiguous",
   "codec-remote-drift",
+  "codec-result-conflict",
   "codec-outcome-unresolved",
   "codec-pull-loop",
+  // r4 §6 names `needs-human` and the code, never a kind: a draft that stops
+  // pending a human is `blocked` (REPORT-fixr1-E1 §B2, kind not stated).
+  "codec-change-contradiction",
 ] as const;
 
-function kinded<K extends DiagnosticKind, C extends string>(
-  kind: K,
-  codes: readonly C[],
-): readonly { readonly kind: K; readonly code: C }[] {
-  return codes.map((code) => ({ kind, code }));
+type Entry<K extends DiagnosticKind, C extends string> = { readonly kind: K; readonly code: C };
+type Entries<K extends DiagnosticKind, C extends readonly string[]> = {
+  readonly [I in keyof C]: Entry<K, C[I] & string>;
+};
+
+/** One frozen entry per code, so `NORMATIVE` is a union keyed by code. */
+function kinded<K extends DiagnosticKind, C extends readonly string[]>(kind: K, codes: C): Entries<K, C> {
+  return codes.map((code) => Object.freeze({ kind, code })) as unknown as Entries<K, C>;
 }
 
-/** Closed code inventory: one entry per code, each with its single kind. */
-export const CODEC_DIAGNOSTICS = Object.freeze([
-  ...kinded("refused", REFUSED_CODES),
+const NORMATIVE = [
+  ...kinded("refused", REFUSED_REQUEST_CODES),
+  ...kinded("refused", REFUSED_READ_CODES),
+  ...kinded("refused", REFUSED_LATER_CODES),
   ...kinded("unverified", UNVERIFIED_CODES),
   ...kinded("changed", CHANGED_CODES),
   ...kinded("blocked", BLOCKED_CODES),
-]);
-export type CodecDiagnosticCode = (typeof CODEC_DIAGNOSTICS)[number]["code"];
+] as const;
 
-const KIND_BY_CODE = new Map<string, DiagnosticKind>(
-  CODEC_DIAGNOSTICS.map((entry) => [entry.code, entry.kind]),
+/** Refusals E1 raises that no note names; proposed for ratification, so they
+ * stay outside `CODEC_DIAGNOSTICS` until the conductor rules. */
+export const CODEC_PROPOSED_CODES = Object.freeze([
+  "codec-duplicate",
+  "codec-plan-invalid",
+] as const);
+export type ProposedCode = (typeof CODEC_PROPOSED_CODES)[number];
+
+const PROPOSED = kinded("refused", CODEC_PROPOSED_CODES);
+
+/** One code of the publishable inventory with its single kind. */
+export type NormativeDiagnosticEntry = (typeof NORMATIVE)[number];
+export type ProposedDiagnosticEntry = (typeof PROPOSED)[number];
+export type CodecDiagnosticEntry = NormativeDiagnosticEntry | ProposedDiagnosticEntry;
+
+/** Closed code inventory: the notes' codes only, in table order, each frozen. */
+export const CODEC_DIAGNOSTICS: readonly NormativeDiagnosticEntry[] = Object.freeze([...NORMATIVE]);
+
+export type CodecDiagnosticCode = CodecDiagnosticEntry["code"];
+export type DiagnosticKindOf<C extends CodecDiagnosticCode> = Extract<CodecDiagnosticEntry, { readonly code: C }>["kind"];
+
+// Derived from the same frozen entries: a published code cannot disagree with
+// `codecKindOf`, because there is no second table.
+const KIND_BY_CODE = new Map<CodecDiagnosticCode, DiagnosticKind>(
+  [...NORMATIVE, ...PROPOSED].map((entry) => [entry.code, entry.kind] as const),
 );
 
 /** The single kind of a closed code; an unlisted code is a programmer error. */
-export function codecKindOf(code: CodecDiagnosticCode): DiagnosticKind {
+export function codecKindOf<C extends CodecDiagnosticCode>(code: C): DiagnosticKindOf<C> {
   const kind = KIND_BY_CODE.get(code);
-  if (!kind) throw new Error(`unlisted codec diagnostic code: ${code}`);
-  return kind;
+  if (!kind) throw new Error(`unlisted codec diagnostic code: ${String(code)}`);
+  return kind as DiagnosticKindOf<C>;
 }
