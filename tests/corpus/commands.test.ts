@@ -22,6 +22,9 @@ import { buildCommittedPlan, buildTinyRepo, type TinyBuilt } from "../fixtures/c
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CLI = join(REPO, "dist/cli.js");
+// The contract owner's policy is an external file: the repository carries a synthetic test fixture, never GraphLM's id.
+const POLICY = join(REPO, "tests/fixtures/corpus/boilerplate-policy-test.json");
+const POLICY_ID = "test.boilerplate";
 const CUTOFF = "2026-01-03T00:00:00Z";
 const GRAMMAR_PATH = "grammars/tree-sitter-typescript.wasm";
 const sha = (data: string | Buffer): string => `sha256:${createHash("sha256").update(data).digest("hex")}`;
@@ -66,15 +69,19 @@ function oneReceipt(r: RunResult): ReceiptDoc {
   expect(Object.keys(doc).sort()).toEqual(["body", "receipt_digest"]);
   return doc;
 }
-/** A refusal is a receipt too: closed body, bound digest, a named diagnostic, a nonzero exit. */
+/** A refusal is a receipt too: closed body (one of the three closed key sets), digest bound to its domain,
+ * every diagnostic named on stderr as well as in the body, and a nonzero exit. */
 function refusedReceipt(r: RunResult, expectNamed: RegExp): ReceiptDoc {
   expect(r.status, r.stderr).not.toBe(0);
   const doc = oneReceipt(r);
+  const keySets = [BUILD_KEYS, VERIFY_KEYS, [...VERIFY_KEYS, ...SPLIT_KEYS]].map((k) => [...k].sort().join("\0"));
+  expect(keySets).toContain(Object.keys(doc.body).sort().join("\0"));
   expect(doc.body.disposition).toBe("refused");
   expect(doc.body.diagnostics.length).toBeGreaterThan(0);
-  for (const d of doc.body.diagnostics as string[]) expect(typeof d).toBe("string");
+  for (const d of doc.body.diagnostics as string[]) { expect(typeof d).toBe("string"); expect(r.stderr).toContain(d); }
   expect((doc.body.diagnostics as string[]).join("\n")).toMatch(expectNamed);
   expect(doc.receipt_digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+  expect([receiptDigest(BUILD_DOMAIN, doc.body), receiptDigest(VERIFY_DOMAIN, doc.body)]).toContain(doc.receipt_digest);
   return doc;
 }
 function gitEnv(): Record<string, string | undefined> {
@@ -104,6 +111,27 @@ function makeBadPlan(): { plan: string; inputDir: string } {
     source_versions: paths.map((p) => ({ source_ref: `tiny:${p}`, source_version: commit, tree, blob: blobOf(p) })),
     notice_sha256: sha(notice), cutoff_utc: CUTOFF, producer_pins: pins };
   const path = join(root, `bad-plan-${repo.dir.slice(-6)}.json`); writeFileSync(path, JSON.stringify(doc));
+  return { plan: path, inputDir: repo.dir };
+}
+/** A well-formed third source that extracts successfully but declares no covered range (no calls): the M2 RED shape. */
+function makeQuietPlan(): { plan: string; inputDir: string } {
+  const repo = buildTinyRepo(mkdtempSync(join(root, "quietrepo-")));
+  writeFileSync(join(repo.dir, "src/quiet.ts"), "export const answer = 42;\n");
+  const git = (...a: string[]) => execFileSync("git", a, { cwd: repo.dir, encoding: "utf8", env: gitEnv() }).trim();
+  git("add", "src/quiet.ts"); git("commit", "-q", "-m", "quiet source");
+  const commit = git("rev-parse", "HEAD"); const tree = git("rev-parse", "HEAD^{tree}");
+  const paths = ["src/entry.ts", "src/route.ts", "src/quiet.ts"];
+  const blobOf = (p: string) => git("rev-parse", `HEAD:${p}`);
+  const rawOf = (p: string) => sha(execFileSync("git", ["cat-file", "blob", blobOf(p)], { cwd: repo.dir, env: gitEnv() }));
+  const notice = readFileSync(join(REPO, "tests/fixtures/corpus/tiny/NOTICE"));
+  const pins = (planDoc["producer_pins"] as Record<string, string>);
+  const doc = { schema: "engram_corpus_committed_plan_v1",
+    plan: { scope_ref: "tiny", purpose_ref: "evaluation", permitted_use: "conformance", family_id: "tiny-family", split: "train",
+      cutoff_ref: CUTOFF, grouping: "single", exclusions: [], inputs: paths.map((p) => ({ source_ref: `tiny:${p}`,
+        uri: `git:${commit}:${p}`, tree, blob: blobOf(p), raw_sha256: rawOf(p) as string, dedup_clusters: [] })) },
+    source_versions: paths.map((p) => ({ source_ref: `tiny:${p}`, source_version: commit, tree, blob: blobOf(p) })),
+    notice_sha256: sha(notice), cutoff_utc: CUTOFF, producer_pins: pins };
+  const path = join(root, `quiet-plan-${repo.dir.slice(-6)}.json`); writeFileSync(path, JSON.stringify(doc));
   return { plan: path, inputDir: repo.dir };
 }
 /** Rewrite the sealed build receipt beside a manifest, so a resealed release keeps a matching expectation. */
@@ -185,8 +213,11 @@ describe("P17 headless CLI", () => {
     expect(Object.keys(buildDoc.body).sort()).toEqual([...BUILD_KEYS].sort());
     expect(buildDoc.receipt_digest).toBe(receiptDigest("engram-corpus/build-receipt/v1", buildDoc.body));
     expect(buildDoc.body.template_pins).toEqual([]); expect(buildDoc.body.mapping_pins).toEqual([]);
-    for (const k of ["policy_digest", "field_view_digest", "source_plan_digest", "split_digest",
+    for (const k of ["field_view_digest", "source_plan_digest", "split_digest",
       "fragment_catalog_digest", "coverage_digest", "release_id"]) expect(buildDoc.body[k]).toMatch(/^sha256:[0-9a-f]{64}$/);
+    // The versioned boilerplate policy is the contract owner's separate input to verify-split (RULINGS §6.1):
+    // the build observes no policy, so its field stays null rather than carrying an Engram-invented identity.
+    expect(buildDoc.body.policy_digest).toBeNull();
     // The sealed sibling is the same document, and it parses through the closed-body rules.
     const parsed = parseSealedReceipt(readFileSync(join(release1, "build-receipt.json"), "utf8"), BUILD_DOMAIN);
     expect(parsed.body).toEqual(buildDoc.body);
@@ -229,7 +260,7 @@ describe("P17 headless CLI", () => {
   });
 
   it("engram projection verify-split <plan> <manifest> exits 0 and writes one receipt", () => {
-    const r = runCli(["projection", "verify-split", planPath, join(release1, "manifest.json")]);
+    const r = runCli(["projection", "verify-split", planPath, join(release1, "manifest.json"), "--policy", POLICY]);
     expect(r.status, r.stderr).toBe(0);
     const doc = oneReceipt(r); const { body } = doc;
     expect(doc.receipt_digest).toBe(receiptDigest("engram-corpus/verify-receipt/v1", body));
@@ -238,9 +269,8 @@ describe("P17 headless CLI", () => {
     expect(body.command).toBe("projection verify-split");
     expect(body.result, JSON.stringify(body.diagnostics)).toBe("pass"); expect(body.disposition).toBe("partial");
     expect(body.inputs).toEqual({ source_plan: sha(readFileSync(planPath)), release_manifest: sha(readFileSync(join(release1, "manifest.json"))) });
-    expect(body.policy.id).toBe("engram-corpus-boilerplate/single/v1");
-    expect(body.policy.digest).toBe(receiptDigestFor("engram-corpus/boilerplate-policy/v1",
-      { id: "engram-corpus-boilerplate/single/v1", grouping: "single", exclusions: [] }));
+    // The policy is the contract owner's file: its identity verbatim and the sha256 of its exact bytes (RULINGS §6.1).
+    expect(body.policy).toEqual({ policyId: POLICY_ID, version: 1, sha256: sha(readFileSync(POLICY)) });
     // Every split, every count: the plan is one family in one split, so one component carries both supervision units.
     expect(Object.keys(body.splits).sort()).toEqual(["test", "train", "validation"]);
     expect(body.splits.train).toEqual({ connected_components: "1", supervision_units: "2" });
@@ -291,8 +321,9 @@ describe("P17 headless CLI", () => {
     expect(b.status).toBe(0);
     expect(oneReceipt(b).body.release_id).toBe(buildDoc.body.release_id);
     expect(JSON.parse(readFileSync(join(release2, "manifest.json"), "utf8"))["release_id"]).toBe(buildDoc.body.release_id);
-    // The accepted bytes are the committed blob, byte for byte: the admitted digest is the committed one, not the edited file's.
-    const accepted = (manifest1["source_plan"]["inputs"] as Row[]).find((i) => i["source_ref"] === "tiny:src/route.ts")!;
+    // The accepted bytes are the committed blob, byte for byte: the rebuilt release's admitted digest is the committed one, not the edited file's.
+    const rebuilt = JSON.parse(readFileSync(join(release2, "manifest.json"), "utf8")) as Row;
+    const accepted = (rebuilt["source_plan"]["inputs"] as Row[]).find((i) => i["source_ref"] === "tiny:src/route.ts")!;
     expect(accepted["raw_sha256"]).toBe(sha(committed));
     expect(accepted["raw_sha256"]).not.toBe(sha(editedText));
   });
@@ -314,12 +345,12 @@ describe("P17 headless CLI", () => {
     for (const args of [
       ["projection", "verify", join(missing, "manifest.json"), "--source-plan", planPath],
       ["projection", "verify", join(release1, "manifest.json"), "--source-plan", join(missing, "plan.json")],
-      ["projection", "verify-split", planPath, join(missing, "manifest.json")],
+      ["projection", "verify-split", planPath, join(missing, "manifest.json"), "--policy", POLICY],
       ["extract", tiny.dir, "--projection", "training", "--out", join(root, "handoff-noplan2")],
     ]) refusedReceipt(runCli(args), /manifest\.json|plan\.json|source-plan|build-receipt\.json/);
   });
 
-  it("rebuilding from the frozen fragments gives the same 24 file hashes and the same release ID", () => {
+  it("rebuilding by re-extracting the committed sources gives the same 24 file hashes and the same release ID (a true frozen-fragment replay is P18)", () => {
     const out3 = join(root, "handoff3");
     const b = runCli(["extract", tiny.dir, "--projection", "training", "--source-plan", planPath, "--out", out3, "--require-coverage"]);
     expect(b.status).toBe(0);
@@ -334,6 +365,8 @@ describe("P17 headless CLI", () => {
     const stable = (body: Row): Row => ({ ...body, fragment_catalog_digest: null });
     expect(stable(doc.body as Row)).toEqual(stable(buildDoc.body as Row));
     expect(`${doc.body.fragment_catalog_digest}`).toMatch(/^sha256:[0-9a-f]{64}$/);
+    // The one unstable field is path-bound (its payload carries the temp work path), so two roots disagree on it.
+    expect(doc.body.fragment_catalog_digest).not.toBe(buildDoc.body.fragment_catalog_digest);
   });
 
   it("a strict build with an uncovered required range exits nonzero with disposition refused, a null release ID and a diagnostic that names the range", () => {
@@ -363,12 +396,110 @@ describe("P17 headless CLI", () => {
     expect(existsSync(join(out, "release/manifest.json"))).toBe(true);
   });
 
+  it("a strict build whose well-formed source declares no covered range is refused with a coverage diagnostic naming the range; the non-strict build is partial", () => {
+    const quiet = makeQuietPlan();
+    const strictOut = join(root, "handoff-quiet-strict");
+    const strict = runCli(["extract", quiet.inputDir, "--projection", "training", "--source-plan", quiet.plan, "--out", strictOut, "--require-coverage"]);
+    const refused = refusedReceipt(strict, /coverage: tiny:src\/quiet\.ts \[0,/);
+    expect(refused.body.release_id).toBeNull(); expect(refused.body.table_counts).toBeNull();
+    expect(existsSync(join(strictOut, "release/manifest.json"))).toBe(false);
+    const partialOut = join(root, "handoff-quiet-partial");
+    const partial = runCli(["extract", quiet.inputDir, "--projection", "training", "--source-plan", quiet.plan, "--out", partialOut]);
+    expect(partial.status, partial.stderr).toBe(0);
+    const body = oneReceipt(partial).body;
+    expect(body.disposition).toBe("partial");
+    expect((body.diagnostics as string[]).join("\n")).toContain("tiny:src/quiet.ts");
+    expect((body.diagnostics as string[]).join("\n")).toContain("[0,");
+    expect(existsSync(join(partialOut, "release/manifest.json"))).toBe(true);
+  });
+
+  it("a strict build with an authorised metadata-only exclusion is built (not partial), and verify and verify-split accept that release", () => {
+    // Entry is the excluded member: no retained source binds into it, so the permitted tree stays complete.
+    const doc = JSON.parse(readFileSync(planPath, "utf8")) as Row;
+    doc["plan"]["exclusions"] = ["tiny:src/entry.ts"];
+    const planX = join(root, "source-plan-authorised-exclusion.json"); writeFileSync(planX, JSON.stringify(doc));
+    const out = join(root, "handoff-authorised-exclusion");
+    const b = runCli(["extract", tiny.dir, "--projection", "training", "--source-plan", planX, "--out", out, "--require-coverage"]);
+    expect(b.status, b.stderr).toBe(0);
+    const body = oneReceipt(b).body;
+    expect(body.disposition).toBe("built"); expect(body.diagnostics).toEqual([]);
+    expect(body.table_counts.sources).toBe("1"); expect(body.table_counts.coverage).toBe("1");
+    const manifest = join(out, "release/manifest.json");
+    expect(JSON.parse(readFileSync(manifest, "utf8"))["source_plan"]["exclusions"]).toEqual(["tiny:src/entry.ts"]);
+    const v = runCli(["projection", "verify", manifest, "--source-plan", planX]);
+    expect(v.status, v.stderr).toBe(0); expect(oneReceipt(v).body.disposition).toBe("verified");
+    const s = runCli(["projection", "verify-split", planX, manifest, "--policy", POLICY]);
+    expect(s.status, s.stderr).toBe(0);
+    const splitBody = oneReceipt(s).body;
+    expect(splitBody.result).toBe("pass");
+    expect(splitBody.splits.train).toEqual({ connected_components: "1", supervision_units: "1" });
+  });
+
+  it("verify-split carries the contract owner's policy {policyId, version, sha256}, digests the exact file bytes, and refuses a missing --policy or another schema", () => {
+    const r = runCli(["projection", "verify-split", planPath, join(release1, "manifest.json"), "--policy", POLICY]);
+    expect(r.status, r.stderr).toBe(0);
+    const body = oneReceipt(r).body;
+    expect(body.policy).toEqual({ policyId: POLICY_ID, version: 1, sha256: sha(readFileSync(POLICY)) });
+    // The same policy value written another way is another file, hence another digest: no parse and reserialise.
+    const reformatted = join(root, "policy-test-reformatted.json");
+    writeFileSync(reformatted, `{"version":1,"policyId":"${POLICY_ID}","schema":"graphlm_boilerplate_policy_v1"}`);
+    const other = oneReceipt(runCli(["projection", "verify-split", planPath, join(release1, "manifest.json"), "--policy", reformatted])).body.policy as Row;
+    expect(other.policyId).toBe(POLICY_ID); expect(other.version).toBe(1);
+    expect(other.sha256).toBe(sha(readFileSync(reformatted)));
+    expect(other.sha256).not.toBe(body.policy.sha256);
+    // No --policy at all: the policy is the contract owner's input, Engram holds no default, so the command refuses.
+    const absent = refusedReceipt(runCli(["projection", "verify-split", planPath, join(release1, "manifest.json")]), /policy: --policy <file> is required/);
+    expect(absent.body.policy).toBeNull(); expect(absent.body.result).toBe("fail"); expect(absent.body.disposition).toBe("refused");
+    // Another schema is refused rather than reinterpreted: Engram's own document is not the owner's policy.
+    const foreign = join(root, "policy-engram-schema.json");
+    writeFileSync(foreign, JSON.stringify({ schema: "engram_corpus_boilerplate_policy_v1", policyId: POLICY_ID, version: 1 }));
+    const wrong = refusedReceipt(runCli(["projection", "verify-split", planPath, join(release1, "manifest.json"), "--policy", foreign]),
+      /policy: expected a closed graphlm_boilerplate_policy_v1 document/);
+    expect(wrong.body.policy).toBeNull();
+  });
+
+  it("ordinary verify refuses an isolated sealed-expectation mismatch, naming the expected and observed release ids", () => {
+    const dir = join(root, "expectation-mismatch"); cpSync(release1, dir, { recursive: true });
+    const other = `sha256:${"3".repeat(64)}`;
+    writeSealed(dir, { ...sealed1.body, release_id: other });
+    const r = runCli(["projection", "verify", join(dir, "manifest.json"), "--source-plan", planPath]);
+    const { body } = refusedReceipt(r, /release_id: observed .* does not match expected/);
+    expect(body.expected_release_id).toBe(other);
+    expect(body.observed_release_id).toBe(buildDoc.body.release_id);
+    expect(body.checks!.integrity).toBe("pass"); expect(body.checks!.rights).toBe("pass");
+  });
+
+  it("ordinary verify reports an isolated authority failure: integrity passes, authority fails, joins stay unevaluated", () => {
+    const dir = join(root, "authority-fail"); cpSync(release1, dir, { recursive: true });
+    const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as Row;
+    manifest["policies"]["permitted_use"] = "internal-only";
+    writeFileSync(join(dir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+    const r = runCli(["projection", "verify", join(dir, "manifest.json"), "--source-plan", planPath]);
+    const { body } = refusedReceipt(r, /corpus-release/);
+    expect(body.checks!.integrity).toBe("pass"); expect(body.checks!.authority).toBe("fail");
+    expect(body.checks!.joins).toBe("unevaluated"); expect(body.checks!.coverage).toBe("unevaluated");
+  });
+
+  it("a resealed release whose required source declares no evidence range is refused by verify on coverage endpoints, although its coverage row still claims included", async () => {
+    const dir = await reRelease("range-deleted", (tables) => {
+      const gone = new Set(tables["assertions"]!.filter((a) => a["source_ref"] === "tiny:src/route.ts").map((a) => a["assertion_id"]));
+      tables["assertions"] = tables["assertions"]!.filter((a) => !gone.has(a["assertion_id"]));
+      tables["assertion_evidence"] = tables["assertion_evidence"]!.filter((l) => !gone.has(l["assertion_id"]));
+      tables["evidence"] = tables["evidence"]!.filter((e) => e["source_ref"] !== "tiny:src/route.ts");
+      tables["coverage"]!.find((r) => r["source_ref"] === "tiny:src/route.ts")!["assertion_count"] = 0;
+    });
+    const r = runCli(["projection", "verify", join(dir, "manifest.json"), "--source-plan", planPath]);
+    const { body } = refusedReceipt(r, /coverage: tiny:src\/route\.ts \[0,.*\): no declared range/);
+    expect(body.checks!.coverage).toBe("fail");
+    expect(body.checks!.integrity).toBe("pass"); expect(body.checks!.authority).toBe("pass"); expect(body.checks!.joins).toBe("pass");
+  });
+
   it("verify-split refuses invalid split, rights or release binding", async () => {
     // (1) split: the plan declares another split than the release rows carry.
     const doc = JSON.parse(readFileSync(planPath, "utf8")) as Row;
     doc["plan"]["split"] = "test";
     const plan2 = join(root, "source-plan-test.json"); writeFileSync(plan2, JSON.stringify(doc));
-    const splitFail = refusedReceipt(runCli(["projection", "verify-split", plan2, join(release1, "manifest.json")]), /split/);
+    const splitFail = refusedReceipt(runCli(["projection", "verify-split", plan2, join(release1, "manifest.json"), "--policy", POLICY]), /split/);
     expect(splitFail.body.result).toBe("fail");
     expect(splitFail.body.checks!.split).toBe("fail"); expect(splitFail.body.checks!.rights).toBe("pass");
     // (2) rights: the release policies contradict the plan, everything else being intact.
@@ -376,7 +507,7 @@ describe("P17 headless CLI", () => {
     const rightsManifest = JSON.parse(readFileSync(join(rightsDir, "manifest.json"), "utf8")) as Row;
     rightsManifest["policies"]["permitted_use"] = "internal-only";
     writeFileSync(join(rightsDir, "manifest.json"), JSON.stringify(rightsManifest, null, 2));
-    const rightsFail = refusedReceipt(runCli(["projection", "verify-split", planPath, join(rightsDir, "manifest.json")]), /rights/);
+    const rightsFail = refusedReceipt(runCli(["projection", "verify-split", planPath, join(rightsDir, "manifest.json"), "--policy", POLICY]), /rights/);
     expect(rightsFail.body.result).toBe("fail");
     expect(rightsFail.body.checks!.split).toBe("pass"); expect(rightsFail.body.checks!.rights).toBe("fail");
     expect(rightsFail.body.violations).toEqual([]);
@@ -384,7 +515,7 @@ describe("P17 headless CLI", () => {
     const bindDir = join(root, "binding-fail"); cpSync(release1, bindDir, { recursive: true });
     const moved = { ...sealed1.body, release_id: `sha256:${"0".repeat(64)}` };
     writeSealed(bindDir, moved);
-    const bindFail = refusedReceipt(runCli(["projection", "verify-split", planPath, join(bindDir, "manifest.json")]), /release_id/);
+    const bindFail = refusedReceipt(runCli(["projection", "verify-split", planPath, join(bindDir, "manifest.json"), "--policy", POLICY]), /release_id/);
     expect(bindFail.body.result).toBe("fail");
     expect(bindFail.body.checks!.split).toBe("pass"); expect(bindFail.body.checks!.rights).toBe("pass");
     expect(bindFail.body.expected_release_id).toBe(`sha256:${"0".repeat(64)}`);
@@ -395,7 +526,7 @@ describe("P17 headless CLI", () => {
     const dir = await reRelease("cross-split", (tables) => {
       tables["sources"]!.find((s) => s["source_ref"] === "tiny:src/route.ts")!["split"] = "test";
     });
-    const r = runCli(["projection", "verify-split", planPath, join(dir, "manifest.json")]);
+    const r = runCli(["projection", "verify-split", planPath, join(dir, "manifest.json"), "--policy", POLICY]);
     expect(r.status).not.toBe(0);
     const { body } = oneReceipt(r);
     expect(body.result).toBe("fail");
@@ -403,10 +534,13 @@ describe("P17 headless CLI", () => {
     expect(body.violations[0].member_ids).toEqual(["tiny:src/entry.ts", "tiny:src/route.ts"]);
     expect(body.violations[0].splits).toEqual(["test", "train"]);
     expect(body.violations[0].id).toBe(receiptDigestFor("engram-corpus/split-component/v1", ["tiny:src/entry.ts", "tiny:src/route.ts"]));
+    // Only the reconciled member's supervision unit is counted; the crossing component itself is counted nowhere.
+    expect(body.splits.train).toEqual({ connected_components: "0", supervision_units: "1" });
+    expect(body.splits.test).toEqual({ connected_components: "0", supervision_units: "0" });
   });
 
   it("verify-split succeeds with partial and exactly two passing checks", () => {
-    const r = runCli(["projection", "verify-split", planPath, join(release1, "manifest.json")]);
+    const r = runCli(["projection", "verify-split", planPath, join(release1, "manifest.json"), "--policy", POLICY]);
     expect(r.status, r.stderr).toBe(0);
     const { body } = oneReceipt(r);
     expect(body.disposition).toBe("partial");
@@ -414,29 +548,29 @@ describe("P17 headless CLI", () => {
     expect(Object.values(body.checks!).filter((v) => v === "unevaluated")).toHaveLength(4);
   });
 
-  it("a release whose rows uniformly name another split than the plan is refused, because the components come from the plan", async () => {
-    // The hole B1 names: every row agrees with every other row, so no component crosses a split inside the release.
+  it("a release whose rows uniformly name another split than the plan is refused for the assignment mismatch, with no invented cross-split violation and no member counted", async () => {
+    // Every row agrees with every other row, so no component crosses a split inside the release: the refusal is
+    // the assignment mismatch against the plan, and unreconciled members contribute no counts anywhere (B1).
     const dir = await reRelease("uniform-split", (tables) => {
       for (const row of tables["sources"]!) row["split"] = "test";
     });
-    const r = runCli(["projection", "verify-split", planPath, join(dir, "manifest.json")]);
+    const r = runCli(["projection", "verify-split", planPath, join(dir, "manifest.json"), "--policy", POLICY]);
     const { body } = refusedReceipt(r, /tiny:src\/entry\.ts is test in the release and train in the plan/);
     expect(body.result).toBe("fail"); expect(body.checks!.split).toBe("fail");
-    expect(body.violations).toHaveLength(1);
-    expect(body.violations[0].splits).toEqual(["test", "train"]);
-    expect(body.violations[0].member_ids).toEqual(["tiny:src/entry.ts", "tiny:src/route.ts"]);
+    expect(body.violations).toEqual([]);
     expect(body.splits.train).toEqual({ connected_components: "0", supervision_units: "0" });
-    // No component is counted on either side, and the supervision units follow the rows' own claim, not the plan's.
-    expect(body.splits.test).toEqual({ connected_components: "0", supervision_units: "2" });
+    expect(body.splits.test).toEqual({ connected_components: "0", supervision_units: "0" });
+    expect(body.splits.validation).toEqual({ connected_components: "0", supervision_units: "0" });
   });
 
   it("a release that omits a member the plan admits is refused and names the member", async () => {
     const dir = await reRelease("missing-member", (tables) => {
       tables["sources"] = tables["sources"]!.filter((s) => s["source_ref"] !== "tiny:src/route.ts");
     });
-    const r = runCli(["projection", "verify-split", planPath, join(dir, "manifest.json")]);
+    const r = runCli(["projection", "verify-split", planPath, join(dir, "manifest.json"), "--policy", POLICY]);
     const { body } = refusedReceipt(r, /tiny:src\/route\.ts/);
     expect(body.result).toBe("fail"); expect(body.checks!.split).toBe("fail");
+    expect(body.violations).toEqual([]);
     expect((body.diagnostics as string[]).join("\n")).toContain("does not carry the plan member");
   });
 
@@ -444,22 +578,27 @@ describe("P17 headless CLI", () => {
     const doc = JSON.parse(readFileSync(planPath, "utf8")) as Row;
     doc["plan"]["exclusions"] = ["tiny:src/route.ts"];
     const plan3 = join(root, "source-plan-excluded.json"); writeFileSync(plan3, JSON.stringify(doc));
-    const r = runCli(["projection", "verify-split", plan3, join(release1, "manifest.json")]);
+    const r = runCli(["projection", "verify-split", plan3, join(release1, "manifest.json"), "--policy", POLICY]);
     const { body } = refusedReceipt(r, /tiny:src\/route\.ts/);
     expect((body.diagnostics as string[]).join("\n")).toContain("the plan excludes");
     expect(body.result).toBe("fail");
   });
 
-  it("a plan the reader cannot admit leaves the policy null and every split count null instead of a fabricated zero", () => {
+  it("a plan the reader cannot admit leaves every split count null instead of a fabricated zero, while the policy it was given is still observed", () => {
     const broken = join(root, "plan-unreadable.json"); writeFileSync(broken, JSON.stringify({ schema: "engram_corpus_committed_plan_v1" }));
-    const r = runCli(["projection", "verify-split", broken, join(release1, "manifest.json")]);
+    const r = runCli(["projection", "verify-split", broken, join(release1, "manifest.json"), "--policy", POLICY]);
     const { body } = refusedReceipt(r, /plan|schema/);
     expect(body.result).toBe("fail");
-    expect(body.policy).toBeNull();
+    // The policy is an input of its own: observed whether or not the plan can be read, and never invented.
+    expect(body.policy).toEqual({ policyId: POLICY_ID, version: 1, sha256: sha(readFileSync(POLICY)) });
     expect(body.inputs.source_plan).toBe(sha(readFileSync(broken)));
     for (const s of ["train", "validation", "test"]) expect(body.splits[s]).toEqual({ connected_components: null, supervision_units: null });
     // An unreadable plan leaves the rights comparison unevaluable, so it cannot pass either.
     expect(body.checks!.split).toBe("fail"); expect(body.checks!.rights).toBe("fail");
+    // Without --policy nothing policy-shaped is observed either: no default identity, no counts, one refusal.
+    const bare = refusedReceipt(runCli(["projection", "verify-split", broken, join(release1, "manifest.json")]), /policy: --policy <file> is required/);
+    expect(bare.body.policy).toBeNull();
+    for (const s of ["train", "validation", "test"]) expect(bare.body.splits[s]).toEqual({ connected_components: null, supervision_units: null });
   });
 
   it("a successful extraction whose coverage table marks a required source excluded is refused by verify, naming the source", async () => {
@@ -488,14 +627,14 @@ describe("P17 headless CLI", () => {
     expect(verify.body.observed_release_id).toBeNull();
     expect(verify.body.expected_release_id).toBe(buildDoc.body.release_id);
     expect(verify.receipt_digest).toBe(receiptDigest("engram-corpus/verify-receipt/v1", verify.body));
-    const split = refusedReceipt(runCli(["projection", "verify-split", planPath, join(dir, "manifest.json")]), /release_id: observed 42/);
+    const split = refusedReceipt(runCli(["projection", "verify-split", planPath, join(dir, "manifest.json"), "--policy", POLICY]), /release_id: observed 42/);
     expect(split.body.observed_release_id).toBeNull();
-    expect(split.body.policy).not.toBeNull();
+    expect(split.body.policy).toEqual({ policyId: POLICY_ID, version: 1, sha256: sha(readFileSync(POLICY)) });
     expect(split.receipt_digest).toBe(receiptDigest("engram-corpus/verify-receipt/v1", split.body));
   });
 
   it("the receipt rules refuse a body that contradicts itself: absent owner fields, closed values, pass with a violation, verified with a failed check, built with null counts, nonempty pins, duplicate keys", () => {
-    const good = oneReceipt(runCli(["projection", "verify-split", planPath, join(release1, "manifest.json")])).body as Row;
+    const good = oneReceipt(runCli(["projection", "verify-split", planPath, join(release1, "manifest.json"), "--policy", POLICY])).body as Row;
     const split = (patch: (body: Row) => void): Row => { const copy = JSON.parse(JSON.stringify(good)) as Row; patch(copy); return copy; };
     const seals = (body: Row): unknown => () => sealReceipt(body as never, VERIFY_DOMAIN, true);
     for (const field of SPLIT_KEYS) {
@@ -524,12 +663,12 @@ describe("P17 headless CLI", () => {
     expect(verified["disposition"]).toBe("verified");
     expect(() => sealReceipt({ ...verified, checks: { ...verified["checks"], joins: "fail" } } as never, VERIFY_DOMAIN)).toThrow(/checks/);
     expect(() => sealReceipt({ ...verified, observed_release_id: null } as never, VERIFY_DOMAIN)).toThrow(/observed_release_id/);
-    expect(() => sealReceipt({ ...verified, template_pins: [buildDoc.body.policy_digest] } as never, VERIFY_DOMAIN)).toThrow(/template_pins/);
+    expect(() => sealReceipt({ ...verified, template_pins: [buildDoc.body.coverage_digest] } as never, VERIFY_DOMAIN)).toThrow(/template_pins/);
     // A build body: built with null counts, built with a diagnostic, refused with a release.
     expect(() => sealReceipt({ ...buildDoc.body, table_counts: null } as never, BUILD_DOMAIN)).toThrow(/table_counts/);
     expect(() => sealReceipt({ ...buildDoc.body, diagnostics: ["gap"] } as never, BUILD_DOMAIN)).toThrow(/diagnostics/);
     expect(() => sealReceipt({ ...buildDoc.body, disposition: "refused" } as never, BUILD_DOMAIN)).toThrow(/disposition/);
-    expect(() => sealReceipt({ ...buildDoc.body, mapping_pins: [buildDoc.body.policy_digest] } as never, BUILD_DOMAIN)).toThrow(/mapping_pins/);
+    expect(() => sealReceipt({ ...buildDoc.body, mapping_pins: [buildDoc.body.coverage_digest] } as never, BUILD_DOMAIN)).toThrow(/mapping_pins/);
     // Duplicate keys and a stale digest are not valid JSON documents for a receipt.
     const sealedText = readFileSync(join(release1, "build-receipt.json"), "utf8").trim();
     expect(() => parseSealedReceipt(sealedText.replace("{", `{"body":{},"body":{},`), BUILD_DOMAIN)).toThrow(/receipt/);
@@ -558,6 +697,20 @@ describe("P17 headless CLI", () => {
       refusedReceipt(run, /grammars\/tree-sitter-typescript\.wasm/);
       expect(existsSync(join(root, "handoff-tamper/release/manifest.json"))).toBe(false);
     } finally { writeFileSync(join(tampered, GRAMMAR_PATH), saved); }
+    // Same-length tamper: one flipped byte, identical length, so only the digest comparison can refuse it.
+    const flipped = Buffer.from(saved); flipped[100] = (flipped[100] as number) ^ 0xff;
+    expect(flipped.length).toBe(saved.length);
+    expect(() => stageKitAsset(otherKit, GRAMMAR_PATH, flipped, { bytes: grammar.bytes.length, sha256: grammar.sha256 }))
+      .toThrow(/corpus-asset-mismatch/);
+    expect(existsSync(join(otherKit, GRAMMAR_PATH))).toBe(false);
+    const tamperedSame = join(root, "grammar-tamper-same-length"); mkdirSync(tamperedSame, { recursive: true });
+    cpSync(kit, tamperedSame, { recursive: true });
+    writeFileSync(join(tamperedSame, GRAMMAR_PATH), flipped);
+    const sameRun = spawnSync(process.execPath, [CLI, "extract", tiny.dir, "--projection", "training", "--source-plan", planPath,
+      "--out", join(root, "handoff-tamper-same-length"), "--require-coverage"],
+    { cwd: root, encoding: "utf8", env: { ...process.env, ENGRAM_CORPUS_KIT: tamperedSame, TMPDIR: join(root, "tmp") } });
+    refusedReceipt({ status: sameRun.status, stdout: sameRun.stdout ?? "", stderr: sameRun.stderr ?? "" }, /grammars\/tree-sitter-typescript\.wasm/);
+    expect(existsSync(join(root, "handoff-tamper-same-length/release/manifest.json"))).toBe(false);
   });
 
   it("engram extract refuses an --out target that already exists: one refused receipt, a nonzero exit, and not one byte of the published handoff moved", () => {
@@ -584,17 +737,33 @@ describe("P17 headless CLI", () => {
     expect(readdirSync(root).sort()).toEqual(siblings); // and no work tree left in the parent
   }, 180_000);
 
-  it("engram extract <dir> --no-cluster gives the output of the receiving base", () => {
+  it("engram extract <dir> --no-cluster gives the output of the receiving base, pinned field for field", () => {
     const ordinary = buildTinyRepo(join(root, "ordinary"));
     const r = runCli(["extract", "--no-cluster", ordinary.dir], ordinary.dir);
     expect(r.status, r.stderr).toBe(0);
     const output = JSON.parse(readFileSync(join(ordinary.dir, ".engram/.graphify_extract.json"), "utf8"));
-    expect((output.nodes as { id: string }[]).map((n) => n.id).sort())
-      .toEqual(["entry", "entry_entry", "route", "route_blue", "route_dispatch", "route_green"]);
-    expect(output.nodes).toHaveLength(6); expect(output.edges).toHaveLength(7);
-    expect((output.edges as { source: string; target: string; relation: string }[]).map((e) => [e.source, e.target, e.relation]).sort())
-      .toEqual([["entry", "entry_entry", "contains"], ["entry", "route", "imports_from"], ["entry", "route_dispatch", "imports"], ["route", "route_blue", "contains"],
-        ["route", "route_dispatch", "contains"], ["route", "route_green", "contains"], ["route_dispatch", "route_blue", "calls"]].sort());
+    expect(Object.keys(output).sort()).toEqual(["edges", "hyperedges", "input_tokens", "nodes", "output_tokens"]);
+    expect(output.nodes).toEqual([
+      { id: "entry", label: "entry.ts", file_type: "code", source_file: "src/entry.ts", source_location: "L1" },
+      { id: "entry_entry", label: "entry()", file_type: "code", source_file: "src/entry.ts", source_location: "L3" },
+      { id: "route", label: "route.ts", file_type: "code", source_file: "src/route.ts", source_location: "L1" },
+      { id: "route_blue", label: "blue()", file_type: "code", source_file: "src/route.ts", source_location: "L1" },
+      { id: "route_green", label: "green()", file_type: "code", source_file: "src/route.ts", source_location: "L5" },
+      { id: "route_dispatch", label: "dispatch()", file_type: "code", source_file: "src/route.ts", source_location: "L10" },
+    ]);
+    const edge = (source: string, target: string, relation: string, source_file: string, source_location: string) =>
+      ({ source, target, relation, confidence: "EXTRACTED", source_file, source_location, weight: 1, _src: source, _tgt: target });
+    expect(output.edges).toEqual([
+      edge("entry", "route", "imports_from", "src/entry.ts", "L1"),
+      edge("entry", "route_dispatch", "imports", "src/entry.ts", "L1"),
+      edge("entry", "entry_entry", "contains", "src/entry.ts", "L3"),
+      edge("route", "route_blue", "contains", "src/route.ts", "L1"),
+      edge("route", "route_green", "contains", "src/route.ts", "L5"),
+      edge("route", "route_dispatch", "contains", "src/route.ts", "L10"),
+      edge("route_dispatch", "route_blue", "calls", "src/route.ts", "L11"),
+    ]);
+    expect(output.hyperedges).toEqual([]);
+    expect(output.input_tokens).toBe(0); expect(output.output_tokens).toBe(0);
   });
 
   it("dist/cli.js holds no static import of apache-arrow, and the literal import(\"apache-arrow\") survives in it", () => {

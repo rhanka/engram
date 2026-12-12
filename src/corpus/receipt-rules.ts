@@ -61,9 +61,11 @@ function checkSplitExtras(b: Record<string, unknown>): void {
   if (!["pass", "fail"].includes(result)) fail("result", "expected pass|fail");
   const inputs = exactKeys(b["inputs"], ["source_plan", "release_manifest"], "inputs");
   for (const k of ["source_plan", "release_manifest"]) if (!isHOrNull(inputs[k])) fail(`inputs.${k}`, "expected a sha256 digest or null");
-  if (b["policy"] !== null) { const policy = exactKeys(b["policy"], ["id", "digest"], "policy");
-    if (!isS(policy["id"])) fail("policy.id", "expected a nonempty policy id");
-    if (!isH(policy["digest"])) fail("policy.digest", "expected a sha256 digest"); }
+  if (b["policy"] !== null) { const policy = exactKeys(b["policy"], ["policyId", "version", "sha256"], "policy");
+    if (!isS(policy["policyId"])) fail("policy.policyId", "expected a nonempty policy id");
+    if (typeof policy["version"] !== "number" || !Number.isSafeInteger(policy["version"] as number) || (policy["version"] as number) < 0)
+      fail("policy.version", "expected a non-negative integer version");
+    if (!isH(policy["sha256"])) fail("policy.sha256", "expected the sha256 digest of the policy file bytes"); }
   const splits = exactKeys(b["splits"], SPLITS, "splits");
   for (const s of SPLITS) { const one = exactKeys(splits[s], ["connected_components", "supervision_units"], `splits.${s}`);
     for (const k of ["connected_components", "supervision_units"]) if (!isUOrNull(one[k])) fail(`splits.${s}.${k}`, "expected a canonical UInt64 decimal string or null"); }
@@ -77,11 +79,13 @@ function checkSplitExtras(b: Record<string, unknown>): void {
     const touched = one["splits"] as string[];
     if (touched.length < 2 || new Set(touched).size !== touched.length) fail("violations.splits", "a cross-split component touches at least two distinct splits"); }
   const checks = b["checks"] as Record<string, string>, violations = b["violations"] as unknown[];
+  // The split command reaches only its own two checks: the other four stay unevaluated whatever the result.
+  if (CHECK_KEYS.some((k) => k !== "split" && k !== "rights" && checks[k] !== "unevaluated")) fail("checks", "a split receipt leaves the other four checks unevaluated");
   if (result === "pass") {
     if (b["disposition"] !== "partial") fail("disposition", "a passing split receipt is partial: it cannot authorise open");
     if (violations.length !== 0) fail("violations", "a passing split receipt reports no cross-split component");
     if (checks["split"] !== "pass" || checks["rights"] !== "pass") fail("checks", "a passing split receipt passes the split and rights checks");
-    if (CHECK_KEYS.some((k) => k !== "split" && k !== "rights" && checks[k] !== "unevaluated")) fail("checks", "a passing split receipt leaves the other four checks unevaluated");
+    if (b["expected_release_id"] === null || b["expected_release_id"] !== b["observed_release_id"]) fail("observed_release_id", "a passing split receipt binds the observed release id to the sealed expectation");
     if (b["policy"] === null) fail("policy", "a passing split receipt observes the versioned policy");
     if (inputs["source_plan"] === null || inputs["release_manifest"] === null) fail("inputs", "a passing split receipt observes both input digests");
     for (const s of SPLITS) { const one = splits[s] as Record<string, unknown>;

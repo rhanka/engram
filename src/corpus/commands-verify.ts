@@ -1,8 +1,8 @@
 // Corpus projection verify: sealed build receipt loaded before the manifest (plan/11 P17, split by responsibility).
 import { resolve } from "node:path";
 import { bindArrowProfile } from "./arrow.js";
-import { coverageGaps, requiredCoverage } from "./coverage-required.js";
-import { decodeText, freshChecks, install, loadManifest, loadSealed, msg, observedDigest, observedText, readBytes, refusedVerify, sealFirst, sha256, type CommandResult } from "./commands-shared.js";
+import { coverageGaps, evidenceRanges, requiredCoverage } from "./coverage-required.js";
+import { decodeText, finalizeResult, freshChecks, install, loadManifest, loadSealed, msg, observedDigest, observedText, readBytes, refusedVerify, sha256, type CommandResult } from "./commands-shared.js";
 import { logicalStateDigest, checkReleaseEnvelope } from "./manifest.js";
 import { VERIFY_DOMAIN, verifyBody, coverageDigestOf, type ReceiptBody } from "./receipts.js";
 import { sealReceipt } from "./receipt-rules.js";
@@ -13,9 +13,10 @@ import { decodeCorpusTables } from "./verify-row-tables.js";
 export interface VerifyArgs { manifestPath: string; sourcePlanPath?: string; }
 export async function runVerify(args: VerifyArgs): Promise<CommandResult> {
   const { build } = install(); const seen: Partial<ReceiptBody> = {}; const checks = freshChecks(); const diagnostics: string[] = [];
-  const finish = (disposition: string): CommandResult => ({ exitCode: disposition === "verified" ? 0 : 1,
-    receipt: sealFirst(() => sealReceipt(verifyBody(build, { ...seen, checks, disposition, diagnostics }), VERIFY_DOMAIN),
-      (detail) => refusedVerify(build, {}, [...diagnostics, detail])) });
+  const finish = (disposition: string): CommandResult => finalizeResult(
+    () => sealReceipt(verifyBody(build, { ...seen, checks, disposition, diagnostics }), VERIFY_DOMAIN),
+    (detail) => refusedVerify(build, {}, [...diagnostics, detail]),
+    (body) => body.disposition === "verified");
   try {
     const sealed = loadSealed(args.manifestPath); // before any manifest access: the expectation comes from the sealed receipt
     seen.scope_ref = observedText(sealed.body["scope_ref"], "scope_ref", diagnostics);
@@ -41,7 +42,7 @@ export async function runVerify(args: VerifyArgs): Promise<CommandResult> {
     catch (e) { checks.joins = "fail"; throw e; }
     seen.logical_state_digest = logicalStateDigest(profile, tables);
     // Completeness first: a release can be resealed around a gap, so the required ranges are re-derived from the plan.
-    const gaps = coverageGaps(tables["coverage"] ?? [], requiredCoverage(doc));
+    const gaps = coverageGaps(tables["coverage"] ?? [], requiredCoverage(doc), evidenceRanges(tables["evidence"] ?? [], tables["renditions"] ?? []));
     if (gaps.length > 0) { checks.coverage = "fail"; throw new Error(gaps.join("; ")); }
     seen.coverage_digest = coverageDigestOf(tables["coverage"] ?? []);
     if (seen.coverage_digest !== sealed.body["coverage_digest"]) { checks.coverage = "fail";

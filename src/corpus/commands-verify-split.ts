@@ -1,10 +1,10 @@
 // Corpus projection verify-split: split and rights against plan and release (plan/11 P17, RULINGS §6).
 import { dirname, resolve } from "node:path";
 import { bindArrowProfile } from "./arrow.js";
-import { coverageGaps, requiredCoverage } from "./coverage-required.js";
-import { decodeText, freshChecks, install, loadSealed, msg, observedDigest, observedText, readBytes, refusedSplit, sealFirst, sha256, type CommandResult } from "./commands-shared.js";
+import { coverageGaps, evidenceRanges, requiredCoverage } from "./coverage-required.js";
+import { decodeText, finalizeResult, freshChecks, install, loadSealed, msg, observedDigest, observedText, readBoilerplatePolicy, readBytes, refusedSplit, sha256, type CommandResult } from "./commands-shared.js";
 import { logicalStateDigest, type SealedRelease } from "./manifest.js";
-import { VERIFY_DOMAIN, boilerplatePolicy, coverageDigestOf, verifyBody, type ReceiptBody } from "./receipts.js";
+import { VERIFY_DOMAIN, coverageDigestOf, verifyBody, type BoilerplatePolicy, type ReceiptBody } from "./receipts.js";
 import { sealReceipt } from "./receipt-rules.js";
 import { readCommittedPlan, type CommittedPlanDoc } from "./sources.js";
 import { parseStrictJson } from "./identity.js";
@@ -36,7 +36,7 @@ function rightsOf(doc: CommittedPlanDoc | null, envelope: SealedRelease | null, 
   if (!ok) diagnostics.push("rights: release policies do not match the source plan permitted_use/purpose_ref or byte_view");
   return ok;
 }
-export async function runVerifySplit(args: { planPath: string; manifestPath: string }): Promise<CommandResult> {
+export async function runVerifySplit(args: { planPath: string; manifestPath: string; policyPath?: string }): Promise<CommandResult> {
   const { build } = install(); const seen: Partial<ReceiptBody> = {}; const checks = freshChecks(); const diagnostics: string[] = [];
   let planBytes: Buffer | null = null; let manifestBytes: Buffer | null = null; let doc: CommittedPlanDoc | null = null;
   try { planBytes = readBytes(resolve(args.planPath), "source-plan"); } catch (e) { diagnostics.push(msg(e)); }
@@ -45,7 +45,14 @@ export async function runVerifySplit(args: { planPath: string; manifestPath: str
   if (planBytes !== null) { seen.input_sha256 = inputs.source_plan;
     try { doc = readCommittedPlan(decodeText(planBytes, "source-plan")); seen.input_schema = observedText(doc.schema, "input_schema", diagnostics); }
     catch (e) { diagnostics.push(msg(e)); } }
-  const policy = doc === null ? null : boilerplatePolicy(doc.plan.grouping, doc.plan.exclusions); // unobserved, never invented
+  // The policy is the contract owner's own input, independent of the plan and of the release: read it first, so a
+  // missing or invalid --policy refuses whatever else the command would have found. Engram invents neither id nor
+  // content, so an absent --policy is a refusal of the contract, never a pass on a default identity.
+  let policy: BoilerplatePolicy | null = null;
+  try {
+    if (!args.policyPath) throw new Error("policy: --policy <file> is required: the versioned boilerplate policy is the contract owner's input, and Engram holds no default identity for it");
+    policy = readBoilerplatePolicy(resolve(args.policyPath));
+  } catch (e) { diagnostics.push(msg(e)); }
   let envelope: SealedRelease | null = null; let bindingOk = true;
   let evaluation: SplitEvaluation = { splits: unobservedSplits(), violations: [], ok: false, diagnostics: ["split: no release row was decoded"] };
   try {
@@ -70,7 +77,7 @@ export async function runVerifySplit(args: { planPath: string; manifestPath: str
     const tables = decodeCorpusTables(profile, dirname(resolve(args.manifestPath)), envelope.files) as Record<string, Record<string, unknown>[]>;
     seen.coverage_digest = coverageDigestOf(tables["coverage"] ?? []);
     seen.logical_state_digest = logicalStateDigest(profile, tables);
-    if (doc !== null) for (const gap of coverageGaps(tables["coverage"] ?? [], requiredCoverage(doc))) diagnostics.push(gap);
+    if (doc !== null) for (const gap of coverageGaps(tables["coverage"] ?? [], requiredCoverage(doc), evidenceRanges(tables["evidence"] ?? [], tables["renditions"] ?? []))) diagnostics.push(gap);
     evaluation = evaluateSplit(doc, tables);
     for (const d of evaluation.diagnostics) diagnostics.push(d);
     checks.split = evaluation.ok ? "pass" : "fail"; checks.rights = rightsOk ? "pass" : "fail";
@@ -79,6 +86,6 @@ export async function runVerifySplit(args: { planPath: string; manifestPath: str
   if (!passing && diagnostics.length === 0) diagnostics.push("split: verification failed");
   const body = verifyBody(build, { ...seen, checks, command: "projection verify-split", inputs, policy, result: passing ? "pass" : "fail",
     splits: evaluation.splits, violations: evaluation.violations, disposition: passing ? "partial" : "refused", diagnostics });
-  return { exitCode: passing ? 0 : 1,
-    receipt: sealFirst(() => sealReceipt(body, VERIFY_DOMAIN, true), (detail) => refusedSplit(build, [...diagnostics, detail])) };
+  return finalizeResult(() => sealReceipt(body, VERIFY_DOMAIN, true), (detail) => refusedSplit(build, [...diagnostics, detail]),
+    (final) => final["result"] === "pass" && final["disposition"] === "partial");
 }
