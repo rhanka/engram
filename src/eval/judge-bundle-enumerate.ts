@@ -84,6 +84,14 @@ export function enumerateCiteJudgeUnits(
         const triple = JSON.stringify([entity.entityId, slot.slotKey, citation.citationId]);
         const occurrence = (tripleCounts.get(triple) ?? 0) + 1;
         tripleCounts.set(triple, occurrence);
+        // Refuse a citation with no frozen snapshot text before any seat is dispatched (fixr2 B1).
+        const snapshotText = verified.sourceTexts[resolved];
+        if (snapshotText === undefined) {
+          failCite(
+            "source_text_missing",
+            `citation ${citation.citationId} has no frozen snapshot text for source ${resolved}; refusing before dispatch`,
+          );
+        }
         const citationUnit: JudgeCiteUnit = Object.freeze({
           citationId: citation.citationId,
           quote,
@@ -96,7 +104,7 @@ export function enumerateCiteJudgeUnits(
           entityId: entity.entityId,
           slotKey: slot.slotKey,
           citation: citationUnit,
-          excerpt: judgeSourceExcerpt(verified.sourceTexts[resolved] ?? null, quote),
+          excerpt: judgeSourceExcerpt(snapshotText, quote),
           isAudit: false,
         }));
       }

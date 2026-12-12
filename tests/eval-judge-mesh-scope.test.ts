@@ -97,8 +97,10 @@ describe("eval judge mesh port owner scope (L08b fixr1 M2)", () => {
       }
       Object.defineProperty(process, "env", { value: real, configurable: true, writable: true });
     }
-    expect(reads).toContain(JUDGE_MESH_OWNER_SCOPE_ENV);
-    expect(reads.filter((name) => /KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/i.test(name))).toEqual([]);
+    // Exact credential allowlist: the only env name the port may read is the owner-scope reference.
+    // Anything else — a provider key, a token, a keyring secret — would show up here by name.
+    expect([...new Set(reads)]).toEqual([JUDGE_MESH_OWNER_SCOPE_ENV]);
+    expect(reads.every((name) => name === JUDGE_MESH_OWNER_SCOPE_ENV)).toBe(true);
     expect(createDeps[0]?.ownerScopes).toEqual(["owner:trace"]);
   });
 });

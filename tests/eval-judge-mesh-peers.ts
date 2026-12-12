@@ -12,6 +12,8 @@ export interface MeshSeen {
   readonly providers: string[];
   readonly planInputs: Record<string, unknown>[];
   readonly subjects: Record<string, unknown>[];
+  /** Requests the claude-code transport client actually received (post seat projection). */
+  readonly claudeRequests: Record<string, unknown>[];
 }
 export interface PeerFixture {
   readonly modules: ScrapMeshRuntimeModules;
@@ -101,6 +103,7 @@ export function peerFixture(seen: MeshSeen, over: PeerOptions = {}): PeerFixture
       constructor(readonly options?: unknown) {}
       generate = async (request: Record<string, unknown>) => {
         seen.providers.push("claude-code");
+        seen.claudeRequests.push(request);
         return stubClient("anthropic").generate(request);
       };
       stream = deadStream;

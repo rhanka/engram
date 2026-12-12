@@ -8,6 +8,7 @@
 import { parseBulkPayload, parseBundleManifest } from "../citation-validator/schemas.js";
 import type { CitationValidatorBundleManifest, ValidationEntityItem } from "../citation-validator/types.js";
 import { closedPlainRecord } from "./judge-bundle-closed.js";
+import { htmlSnapshotText } from "./judge-bundle-html.js";
 import { failCite } from "./judge-bundle-write.js";
 import type { JudgeCiteUnit, Sha256Hex } from "./judge-types.js";
 
@@ -63,7 +64,7 @@ function verifiedBundleOf(
   return bundle;
 }
 
-/** Snapshot text of one bundle source: `plainText` first, else the jsonLdBlocks joined by newlines. */
+/** Snapshot text of one bundle source: `plainText`, else the jsonLdBlocks, else the sanitized html projected to text. */
 function textOfPayload(payload: unknown): string | null {
   const record = payload as Record<string, unknown> | null;
   if (typeof record !== "object" || record === null) {
@@ -76,6 +77,12 @@ function textOfPayload(payload: unknown): string | null {
   const blocks = record.jsonLdBlocks;
   if (Array.isArray(blocks) && blocks.length > 0 && blocks.every((block) => typeof block === "string")) {
     return (blocks as readonly string[]).join("\n");
+  }
+  // Html snapshots may carry only `sanitizedHtml` (fixr2 B1): project the verified body instead of losing context.
+  const html = record.sanitizedHtml ?? record.html;
+  if (typeof html === "string" && html.length > 0) {
+    const projected = htmlSnapshotText(html);
+    return projected.length > 0 ? projected : null;
   }
   return null;
 }
