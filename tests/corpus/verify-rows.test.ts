@@ -13,7 +13,7 @@ import { checkReleaseEnvelope, sealRelease, type SealedRelease } from "../../src
 import type { Row } from "../../src/corpus/membership-rows.js";
 import { writeCorpusShards, type CorpusShard } from "../../src/corpus/shards.js";
 import { FlatBuffer } from "../../src/corpus/verify-flatbuffer.js";
-import { verifyCorpusFiles } from "../../src/corpus/verify-files.js";
+import { VerifyFilesError, verifyCorpusFiles } from "../../src/corpus/verify-files.js";
 import { verifyCorpusRows } from "../../src/corpus/verify-rows.js";
 import { decodeCorpusTables } from "../../src/corpus/verify-row-tables.js";
 import { canonicalBytes } from "../../src/ontology-guardian/canonical.js";
@@ -666,9 +666,10 @@ it("propagates a physical refusal before opening logical rows", () => {
   expect(() => verifyCorpusRows(profile, directory, envelope)).toThrow(/corpus-verify-rows/);
 });
 
-// Physical checks accept an empty offsets buffer when the field node claims every row is null; here the
-// validity bitmap still marks the row valid, so the row decoder requires offsets the file does not carry.
-function stripDisplayNameOffsets(bytes: Buffer, path: string): void {
+// The offsets vector of a variable-length field never decreases; swapping the two entries of one
+// field declares a span that ends before it starts, while its extents and validity stay physically
+// valid, so the offsets order is the only thing wrong with the file.
+function invertDisplayNameOffsets(bytes: Buffer, path: string): void {
   const footerStart = bytes.length - 10 - bytes.readInt32LE(bytes.length - 10);
   const block = Footer.getRootAsFooter(new ByteBuffer(bytes.subarray(footerStart))).recordBatches(0)!;
   const blockOffset = Number(block.offset());
@@ -683,42 +684,61 @@ function stripDisplayNameOffsets(bytes: Buffer, path: string): void {
   const bufferIndex = table.fields.slice(0, fieldIndex).reduce((total, field) =>
     total + (field.type === "Utf8" || field.type === "Binary" ? 3 : 2), 0);
   const nodeAt = nodes.at + fieldIndex * 16;
-  const validityAt = buffers.at + bufferIndex * 16;
   const offsetsAt = buffers.at + (bufferIndex + 1) * 16;
-  const rows = bytes.readBigInt64LE(nodeAt);
   const offsetsLength = bytes.readBigInt64LE(offsetsAt + 8);
   const offsetsStart = bodyStart + Number(bytes.readBigInt64LE(offsetsAt));
-  if (rows !== 1n || offsetsLength === 0n
-    || bytes.readBigInt64LE(validityAt) !== bytes.readBigInt64LE(offsetsAt)
-    || bytes.readBigInt64LE(validityAt + 8) !== 0n) {
+  if (bytes.readBigInt64LE(nodeAt) !== 1n || offsetsLength < 8n) {
     throw new Error("test helper: unexpected entities shard 0 layout");
   }
-  bytes.writeBigInt64LE(rows, nodeAt + 8);
-  bytes.writeBigInt64LE(offsetsLength, validityAt + 8);
-  bytes.writeBigInt64LE(0n, offsetsAt + 8);
-  bytes[offsetsStart] |= 1;
+  const first = bytes.readInt32LE(offsetsStart);
+  const second = bytes.readInt32LE(offsetsStart + 4);
+  if (second <= first) {
+    throw new Error("test helper: display_name offsets do not increase");
+  }
+  bytes.writeInt32LE(second, offsetsStart);
+  bytes.writeInt32LE(first, offsetsStart + 4);
 }
 
-it.each(["UTF-8", "offsets"])("refuses invalid %s in a variable-length Arrow field", (kind) => {
+it("refuses invalid UTF-8 in a variable-length Arrow field", () => {
   const { directory, envelope } = makeRelease(profiles[0], (_, directory, files, envelope) => {
     const entry = files.find((file) => file.role === "entities" && file.shard === 0)!;
     const path = join(directory, entry.path);
     const bytes = readFileSync(path);
-    if (kind === "UTF-8") {
-      const batch = [...profile.arrow.RecordBatchReader.from(bytes)][0]!;
-      batch.getChild("display_name")!.data[0]!.values[0] = 0xff;
-    } else {
-      stripDisplayNameOffsets(bytes, entry.path);
-    }
+    const batch = [...profile.arrow.RecordBatchReader.from(bytes)][0]!;
+    batch.getChild("display_name")!.data[0]!.values[0] = 0xff;
     writeFileSync(path, bytes);
     entry.sha256 = sha(bytes);
     reseal(envelope, { file_catalog: sha(canonicalBytes(files)) });
   });
   verifyCorpusFiles(profile, directory, envelope.files);
-  const diagnostic = kind === "UTF-8"
-    ? "invalid UTF-8 for display_name"
-    : "invalid offsets for display_name [corpus-verify-logical]";
-  expect(() => decodeCorpusTables(profile, directory, envelope.files)).toThrow(diagnostic);
+  expect(() => decodeCorpusTables(profile, directory, envelope.files)).toThrow("invalid UTF-8 for display_name");
+});
+
+it("refuses invalid offsets in a variable-length Arrow field", () => {
+  const { directory, envelope } = makeRelease(profiles[0], (_, directory, files, envelope) => {
+    const entry = files.find((file) => file.role === "entities" && file.shard === 0)!;
+    const path = join(directory, entry.path);
+    const bytes = readFileSync(path);
+    invertDisplayNameOffsets(bytes, entry.path);
+    writeFileSync(path, bytes);
+    entry.sha256 = sha(bytes);
+    reseal(envelope, { file_catalog: sha(canonicalBytes(files)) });
+  });
+  // Physical verification orders the offsets and runs first: the refusal is a VerifyFilesError with
+  // the offsets code, so no row of the shard is decoded.
+  let caught: unknown = null;
+  try {
+    verifyCorpusRows(profile, directory, envelope);
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(VerifyFilesError);
+  expect((caught as VerifyFilesError).code).toBe("corpus-verify-offsets");
+  expect((caught as VerifyFilesError).message)
+    .toContain("entities/shard-0.arrow: field display_name offset 1 is 0");
+  // These very bytes are a logical defect too, so the physical phase is what stops the decode.
+  expect(() => decodeCorpusTables(profile, directory, envelope.files))
+    .toThrow("invalid offsets for display_name [corpus-verify-logical]");
 });
 
 it("preserves a leading BOM in a decoded string", () => {
