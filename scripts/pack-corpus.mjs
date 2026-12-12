@@ -2,15 +2,18 @@
 // Offline corpus writer kit and packed handoff (plan/11 P18; GC:46-48, GC:209, GC:357-365; PD-02, PD-06, PD-11, PD-16).
 // `--kit` packs the receiving build into <out>/engram-corpus-writer-v1/ (manifest, lockfile v3, a cache entry per remote
 // package, grammar, licences of the whole tree, engram schemas, Arrow profile, the nine L04 files, the inventory);
-// `--assemble` installs that kit offline, writes release A with the packed writer into its own staging path, publishes it
-// once, and delivers GC:363 (release, receipts, frozen fragments, object pack, grader, both L04 replays, handoff.json
-// reconciled against the delivered files). The cache-filling install needs the network; `--writer` prints the derived
-// installed writer's path. Usage: pack-corpus.mjs --kit|--assemble|--writer --out <d> [--input t --plan f --policy f]
+// `--replays` writes and validates both L04 replay releases with the packed writer alone; `--assemble` installs that kit
+// offline, writes release A with the packed writer into its own staging path, publishes it once, and delivers GC:363
+// (release, receipts, frozen fragments, object pack, grader, both L04 replays, handoff.json reconciled against the
+// delivered files). The cache-filling install needs the network; `--writer` prints the derived installed writer's path.
+// Usage: pack-corpus.mjs --kit|--replays|--assemble|--writer --out <d> [--input t --plan f --policy f]
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { replayL04Releases } from "./corpus-l04-replay.mjs";
+import { writeLicences } from "./corpus-kit-licences.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
@@ -26,26 +29,11 @@ const need = (path, what) => { if (!existsSync(path)) throw new Error(`${what}: 
 const run = (command, args, cwd, extra) => execFileSync(command, args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, TMPDIR: join(WORK, "tmp"), ...extra } });
 const files = (dir, base = dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => { const p = join(dir, e.name); return e.isDirectory() ? files(p, base) : [relative(base, p).split(sep).join("/")]; });
 const copyChecked = (from, to, want) => { const bytes = readFileSync(from); if (want && (bytes.length !== want.bytes || sha256(bytes) !== want.sha256)) throw new Error(`corpus kit asset mismatch: ${from}`); mkdirSync(dirname(to), { recursive: true }); writeFileSync(to, bytes); };
-const LICENCE = /^(licen[cs]e|copying|notice)(\.|$)/i;
-const licenceSlug = (rel) => rel.replace(/^node_modules\//, "").replaceAll("/node_modules/", "-node_modules-").replace(/^@/, "").replaceAll("/", "-");
+// The L04 graph both replays are written from and held to (GC:47), and the one licence exemption the tree needs (M5).
+const GOLDEN = join(ROOT, "tests/fixtures/corpus/l04/fixtures/graph/expected.json");
+const LICENCE_ALLOWLIST = [{ package: "@ai-sdk/provider-utils", declared: "Apache-2.0",
+  reason: "its published tarball ships no licence file; the package declares Apache-2.0 in its own package.json, and the reconciliation refuses the exemption if that declaration changes" }];
 
-/** Every package of the installed tree, top level and nested: the licences cover the whole dependency tree (M5). */
-function packages(dir, found = []) {
-  if (!existsSync(dir)) return found;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-    const names = entry.name.startsWith("@") ? readdirSync(join(dir, entry.name), { withFileTypes: true }).filter((s) => s.isDirectory()).map((s) => `${entry.name}/${s.name}`) : [entry.name];
-    for (const name of names) { const abs = join(dir, name); found.push([licenceSlug(relative(KIT, abs)), abs]); packages(join(abs, "node_modules"), found); }
-  }
-  return found;
-}
-function licences() {
-  mkdirSync(join(KIT, "licenses"), { recursive: true });
-  for (const [slug, dir] of packages(join(KIT, "node_modules")).sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const texts = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && LICENCE.test(e.name)).map((e) => join(dir, e.name)).sort().map((p) => readFileSync(p, "utf8").trim()).filter(Boolean);
-    if (texts.length > 0) writeFileSync(join(KIT, "licenses", `${slug}.txt`), texts.join("\n---\n"));
-  }
-}
 /** The grammar is the manifest's typescript entry and nothing else of that manifest (PD-06). */
 function assets() {
   const grammar = readJson(join(ROOT, "engram-live/grammar-manifest.json")).languages?.typescript;
@@ -78,12 +66,14 @@ function kit() {
   cpSync(join(WORK, packedName), join(KIT, "tarballs/engram.tgz"));
   writeJson(join(KIT, "package.json"), { name: "engram-corpus-writer-v1", version: readJson(join(ROOT, "package.json")).version, private: true,
     description: "Offline Engram corpus writer kit (plan/11 P18): packed @sentropic/engram plus apache-arrow 21.2.0, schemas, grammar and licences.",
-    engines: { node: ">=20" }, dependencies: { "@sentropic/engram": "file:tarballs/engram.tgz", "apache-arrow": "21.2.0" } });
+    engines: { node: ">=20" }, dependencies: { "@sentropic/engram": "file:tarballs/engram.tgz", "apache-arrow": "21.2.0" },
+    licenceAllowlist: LICENCE_ALLOWLIST });
   // The online install writes lockfile v3 and fills ./npm-cache; node_modules is not shipped.
   run(NPM, ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--cache", join(KIT, "npm-cache")], KIT);
   rmSync(join(KIT, "npm-cache/_logs"), { recursive: true, force: true });
   if (readJson(join(KIT, "package-lock.json")).lockfileVersion !== 3) throw new Error("kit lockfile is not v3");
-  licences(); rmSync(join(KIT, "node_modules"), { recursive: true, force: true }); assets();
+  // M5: one licence text per lock entry, and a refusal by name for any package that ships none without a justification.
+  writeLicences(KIT); rmSync(join(KIT, "node_modules"), { recursive: true, force: true }); assets();
   const onDisk = packed();
   if (new Set(onDisk).size !== onDisk.length) throw new Error("kit inventory: a duplicate path");
   writeJson(join(KIT, "inventory.json"), onDisk.map((path) => { const bytes = readFileSync(join(KIT, path)); return { path, bytes: bytes.length, sha256: sha256(bytes) }; }));
@@ -98,6 +88,21 @@ async function installedWriter() {
   const source = readFileSync(need(join(dist, "corpus.js"), "installed corpus bundle"), "utf8");
   writeFileSync(derived, `${source.replace(/(from |import )"\.\/([^"]+)"/g, (_m, lead, name) => `${lead}"${pathToFileURL(join(dist, name)).href}"`)}\nexport { writeCorpusShards, sealRelease, bindArrowProfile, logicalStateDigest, decodeCorpusTables };\n`);
   return derived;
+}
+/** B1: both L04 replays, written and validated by delivery code with the packed writer alone (no test harness). */
+async function replays() {
+  need(join(KIT, "package-lock.json"), "kit lockfile (run --kit first)");
+  run(NPM, ["ci", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", "--cache", join(KIT, "npm-cache")], KIT, { npm_config_offline: "true" });
+  const writer = await import(pathToFileURL(await installedWriter()).href);
+  const profile = await writer.bindArrowProfile(KIT);
+  try {
+    const validated = replayL04Releases({ writer, profile, target: join(OUT, "l04-replay"), goldenPath: GOLDEN });
+    for (const label of ["A", "B"]) {
+      console.log(`l04 replay ${label}: ${validated[label].release_id} logical ${validated[label].logical_state_digest}`);
+    }
+  } finally {
+    rmSync(join(KIT, "node_modules"), { recursive: true, force: true });
+  }
 }
 /** The role a delivered file carries in handoff.json; an unclassified file makes the assembly refuse (B4). */
 function roleOf(path) {
@@ -128,10 +133,13 @@ async function assemble() {
   const input = arg("input"); const plan = arg("plan"); const policy = arg("policy");
   if (!input || !plan || !policy) throw new Error("--assemble needs --input <tree>, --plan <committed plan> and --policy <boilerplate policy>");
   reconcile();
-  if (!existsSync(join(OUT, "l04-replay/A/manifest.json")) || !existsSync(join(OUT, "l04-replay/B/manifest.json"))) throw new Error(`handoff: ${OUT}/l04-replay/{A,B} are not both delivered; the replays are written before the assembly`);
   if (existsSync(join(OUT, "release"))) throw new Error(`--out: ${OUT}/release exists; a release is published once and never replaced`);
   run(NPM, ["ci", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", "--cache", join(KIT, "npm-cache")], KIT, { npm_config_offline: "true" });
   const writer = await import(pathToFileURL(await installedWriter()).href); const cli = join(KIT, "node_modules/@sentropic/engram/dist/cli.js");
+  const profile = await writer.bindArrowProfile(KIT);
+  // B1: both replay releases are delivered by this assembly — written when absent, validated in every case — before
+  // anything is published: every shard's sha256, the release id and the logical digest against the committed L04 graph.
+  const replays = replayL04Releases({ writer, profile, target: join(OUT, "l04-replay"), goldenPath: GOLDEN });
   const stage = join(WORK, "release-stage");
   rmSync(stage, { recursive: true, force: true }); mkdirSync(WORK, { recursive: true }); // the writer refuses an occupied --out (B5)
   const command = (args) => { const text = run(process.execPath, [cli, ...args], WORK, { ENGRAM_CORPUS_KIT: KIT }).trim(); return { text, body: JSON.parse(text).body }; };
@@ -144,13 +152,12 @@ async function assemble() {
   renameSync(join(stage, "release"), join(OUT, "release")); mkdirSync(join(OUT, "receipts"), { recursive: true });
   writeFileSync(join(OUT, "receipts/verify-receipt.json"), `${verify.text}\n`); writeFileSync(join(OUT, "receipts/verify-split-receipt.json"), `${split.text}\n`);
   const manifest = readJson(join(OUT, "release/manifest.json"));
-  const tables = writer.decodeCorpusTables(await writer.bindArrowProfile(KIT), join(OUT, "release"), manifest.files);
+  const tables = writer.decodeCorpusTables(profile, join(OUT, "release"), manifest.files);
   // The frozen fragments carry the sealed logical state, every table of it, so a rebuild from this file alone
   // reproduces the 24 shards and the release id (B2).
   writeFileSync(join(OUT, "frozen-fragments.json"), `${JSON.stringify({ tables, fragments: tables.fragments, coverage: tables.coverage }, (_k, v) => typeof v === "bigint" ? String(v) : v, 2)}\n`);
   run("git", ["bundle", "create", join(OUT, "source-object-pack.bundle"), "HEAD"], input);
   mkdirSync(join(OUT, "grader"), { recursive: true }); cpSync(join(ROOT, "tests/fixtures/corpus/expected-path.json"), join(OUT, "grader/expected-path.json"));
-  for (const label of ["A", "B"]) if (readJson(join(OUT, "l04-replay", label, "manifest.json")).files.length !== 24) throw new Error(`handoff: replay ${label} is not the 24-shard release`);
   rmSync(join(KIT, "node_modules"), { recursive: true, force: true }); rmSync(WORK, { recursive: true, force: true }); reconcile();
   const receipt = build.body;
   const handoff = { schema: "engram_corpus_handoff_v1", stage: "single-committed-fixture", issuer: "@sentropic/engram", build: receipt.producer_build,
@@ -167,7 +174,9 @@ async function assemble() {
   console.log(`engram-corpus-writer-v1: ${KIT}`);
   console.log(`kit inventory sha256: ${sha(readFileSync(join(KIT, "inventory.json")))} (${handoff.files.length} delivered files named)`);
   console.log(`handoff sha256: ${sha(readFileSync(join(OUT, "handoff.json")))}; release A: ${manifest.release_id}`);
+  console.log(`l04 replays: A ${replays.A.release_id} / B ${replays.B.release_id} (parent A), every shard sha256 and both logical digests validated`);
 }
 if (argv.includes("--writer")) console.log(await installedWriter());
+else if (argv.includes("--replays")) await replays();
 else if (argv.includes("--assemble")) await assemble();
 else kit();
