@@ -76,6 +76,10 @@ function reseal(doc: Doc): Doc {
   return doc;
 }
 
+function resealReleaseOnly(doc: Doc): void {
+  doc["release_id"] = digestFor("engram-corpus/release/v1", rec(doc["body"]));
+}
+
 function sortedTables(tables: CorpusTables): Doc {
   const out: Doc = {};
   for (const table of profile.tables) {
@@ -192,6 +196,41 @@ it("each of the seven children is committed by the SHA-256 of its canonical byte
   }
 });
 
+it("otherwise-valid envelopes with a wrong commitment are refused "
+  + "(profile_digest, each of the seven child digests, logical_state_digest, release_id)", () => {
+  const wrong = `sha256:${"0".repeat(64)}`;
+  const fields = [
+    "profile_digest",
+    "source_plan",
+    "source_versions_manifest",
+    "producer_versions",
+    "split_manifest",
+    "policies",
+    "lifecycle",
+    "file_catalog",
+    "logical_state_digest",
+  ];
+  for (const field of fields) {
+    expect(rec(sealedA.body)[field]).not.toBe(wrong);
+  }
+  expect(sealedA.release_id).not.toBe(wrong);
+  const pattern: Record<string, RegExp> = {
+    profile_digest: /profile/,
+    logical_state_digest: /logical|release/,
+  };
+  for (const field of fields) {
+    const doc = clone(sealedA) as unknown as Doc;
+    rec(doc["body"])[field] = wrong;
+    resealReleaseOnly(doc);
+    expect(() => checkReleaseEnvelope(doc, tablesA, profile), field).toThrow(ManifestError);
+    expect(() => checkReleaseEnvelope(doc, tablesA, profile), field).toThrow(pattern[field] ?? /child commitment|digest/);
+  }
+  const badRelease = clone(sealedA) as unknown as Doc;
+  badRelease["release_id"] = wrong;
+  expect(() => checkReleaseEnvelope(badRelease, tablesA, profile)).toThrow(ManifestError);
+  expect(() => checkReleaseEnvelope(badRelease, tablesA, profile)).toThrow(/logical|release/);
+});
+
 it("on the L04 replay the sealed A and B have the logical digests "
   + "sha256:db1be2aea28a925257fffbf4141c55b581ae439d22d0f13084fddc5abe2d1051 and "
   + "sha256:23e71be8d16e86efce0958432ae39e60a59e3b0bad0219d99507c46303c358a8, "
@@ -228,6 +267,11 @@ it("an unexpected member in a closed child is rejected even when the producer re
     ["top-extra", (doc) => { doc["surprise"] = 1; }, /closed|unexpected|shape/],
     ["body-extra", (doc) => { rec(doc["body"])["tokenizer_digest"] = childDigest("x"); }, /closed|unexpected|shape/],
     ["policies-extra", (doc) => { rec(doc["policies"])["extra"] = 1; }, /closed|unexpected|shape/],
+    ["producer-versions-extra", (doc) => { rec(doc["producer_versions"])["extra"] = 1; }, /closed|unexpected|shape/],
+    ["lifecycle-extra", (doc) => { rec(doc["lifecycle"])["extra"] = 1; }, /closed|unexpected|shape/],
+    ["ontology-extra", (doc) => {
+      rec(doc["body"])["ontology"] = { ...rec(rec(doc["body"])["ontology"]), extra: 1 };
+    }, /closed|unexpected|shape/],
     ["plan-extra", (doc) => { rec(doc["source_plan"])["extra"] = 1; }, /closed|unexpected|shape/],
     ["input-extra", (doc) => {
       const inputs = rec(doc["source_plan"])["inputs"] as Doc[];
@@ -320,6 +364,10 @@ it("the body omits tokenizer_digest, encoder_digest and index_manifest; "
   ];
   reseal(dupCursor);
   expect(() => checkReleaseEnvelope(dupCursor, tablesA, profile)).toThrow(/cursor/);
+  const nullCursor = clone(sealedA) as unknown as Doc;
+  rec(nullCursor["body"])["cursor_by_authority"] = null;
+  reseal(nullCursor);
+  expect(() => checkReleaseEnvelope(nullCursor, tablesA, profile)).toThrow(/shape|cursor/);
 });
 
 it("an evidence-only edit changes the commitment", () => {
@@ -357,6 +405,36 @@ it("interrupted staging leaves the final path empty", () => {
     stageSealedRelease(finalDir, () => undefined);
   }).toThrow(/not empty|exist/i);
   expect(JSON.parse(readFileSync(join(finalDir, "manifest.json"), "utf8")) as Doc).toEqual(clone(sealedA));
+});
+
+it("an asynchronous staging callback is refused before publication", async () => {
+  const asyncFinal = join(root, "staged-async-release");
+  expect(() => {
+    stageSealedRelease(asyncFinal, async (stagingDir) => {
+      writeFileSync(join(stagingDir, "manifest.json"), "partial");
+      await Promise.resolve();
+    });
+  }).toThrow(/synchronous/);
+  expect(existsSync(asyncFinal)).toBe(false);
+  const postAwaitFinal = join(root, "staged-post-await-release");
+  expect(() => {
+    stageSealedRelease(postAwaitFinal, async (stagingDir) => {
+      await Promise.resolve();
+      writeFileSync(join(stagingDir, "manifest.json"), "late");
+    });
+  }).toThrow(/synchronous/);
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(existsSync(postAwaitFinal)).toBe(false);
+  const asyncThrowFinal = join(root, "staged-async-throw-release");
+  expect(() => {
+    stageSealedRelease(asyncThrowFinal, async () => {
+      await Promise.resolve();
+      throw new Error("async-interrupted");
+    });
+  }).toThrow(/synchronous/);
+  await Promise.resolve();
+  expect(existsSync(asyncThrowFinal)).toBe(false);
 });
 
 function handoffInstance(stage: string, releaseIds: string[]): Doc {
@@ -418,25 +496,18 @@ it("the handoff schema candidate is closed, carries the stage discriminator for 
   ]) {
     expect(required).toContain(field);
   }
-  const closedObjects: Doc[] = [];
-  const walk = (node: unknown): void => {
-    if (typeof node !== "object" || node === null) {
-      return;
-    }
-    if (Array.isArray(node)) {
-      node.forEach((item) => walk(item));
-      return;
-    }
-    const current = rec(node);
-    if (current["properties"] !== undefined) {
-      closedObjects.push(current);
-    }
-    Object.values(current).forEach((item) => walk(item));
-  };
-  walk(schemaDoc);
-  expect(closedObjects.length).toBe(2);
-  for (const current of closedObjects) {
-    expect(current["additionalProperties"]).toBe(false);
+  expect(rec(schemaDoc)["additionalProperties"]).toBe(false);
+  expect(rec(rec(rec(rec(schemaDoc)["properties"])["files"])["items"])["additionalProperties"]).toBe(false);
+  // The two anyOf branches are open applicators over the closed root: they only
+  // pin each stage to its release_ids cardinality, so they are not closed objects.
+  const branches = rec(schemaDoc)["anyOf"] as Doc[];
+  expect(branches).toHaveLength(2);
+  expect(rec(rec(branches[0]["properties"])["stage"])["const"]).toBe("single-committed-fixture");
+  expect(rec(rec(branches[0]["properties"])["release_ids"])).toEqual({ type: "array", minItems: 1, maxItems: 1 });
+  expect(rec(rec(branches[1]["properties"])["stage"])["const"]).toBe("paired-l11");
+  expect(rec(rec(branches[1]["properties"])["release_ids"])).toEqual({ type: "array", minItems: 2, maxItems: 2 });
+  for (const branch of branches) {
+    expect(branch["additionalProperties"]).toBeUndefined();
   }
   const { default: Ajv2020 } = await import("ajv/dist/2020.js");
   const ajv = new Ajv2020({ allErrors: true, strict: true });
@@ -456,6 +527,10 @@ it("the handoff schema candidate is closed, carries the stage discriminator for 
     ["no-coverage", (() => { const doc = clone(single); delete rec(doc)["coverage_digest"]; return doc; })()],
     ["no-input", (() => { const doc = clone(single); delete rec(doc)["input_sha256"]; return doc; })()],
     ["empty-releases", { ...single, release_ids: [] }],
+    ["single-two-releases", handoffInstance("single-committed-fixture", [sealedA.release_id, sealedB.release_id])],
+    ["paired-one-release", handoffInstance("paired-l11", [sealedReal.release_id])],
+    ["paired-three-releases", handoffInstance("paired-l11", [sealedA.release_id, sealedB.release_id, sealedReal.release_id])],
+    ["paired-duplicate-releases", handoffInstance("paired-l11", [sealedA.release_id, sealedA.release_id])],
     ["file-extra", { ...single, files: [{ ...(rec(single)["files"] as Doc[])[0], extra: 1 }] }],
     ["file-role", { ...single, files: [{ ...(rec(single)["files"] as Doc[])[0], role: "surprise" }] }],
   ];
@@ -476,33 +551,131 @@ it("the hand-written envelope check and the producer schema agree, under Ajv, "
   expect(envelopeAccepts(sealedA, tablesA)).toBe(true);
   expect(envelopeAccepts(sealedB, tablesB)).toBe(true);
   expect(envelopeAccepts(sealedReal, tablesA)).toBe(true);
-  const vectors: [string, Doc][] = [];
-  const push = (name: string, mutate: (doc: Doc) => void): void => {
-    const doc = clone(sealedA) as unknown as Doc;
-    mutate(doc);
-    vectors.push([name, doc]);
+  // PD-07, as ruled for this fix. STRUCTURAL vectors are refused by the schema
+  // itself, so Ajv and the hand-written check must agree (both refuse).
+  // SEMANTIC vectors are refused only by the hand-written check: the schema
+  // cannot recompute SHA-256 commitments, project decoded rows, check
+  // cross-field agreement, or enforce per-authority cursor uniqueness, so
+  // Ajv accepts. Each semantic vector pins that documented Ajv verdict
+  // (accept) below; a schema change that flips any verdict turns this GUARD
+  // red until the vector is reclassified.
+  type GuardVector = { name: string; doc: unknown; tables: CorpusTables };
+  const structural: GuardVector[] = [];
+  const semantic: GuardVector[] = [];
+  const push = (list: GuardVector[], name: string, doc: unknown, tables: CorpusTables = tablesA): void => {
+    list.push({ name, doc, tables });
   };
-  push("extra-top", (doc) => { doc["surprise"] = 1; });
-  push("missing-body", (doc) => { delete doc["body"]; });
-  push("body-extra", (doc) => { rec(doc["body"])["encoder_digest"] = childDigest("x"); });
-  push("bad-producer", (doc) => { doc["producer"] = "unknown-producer"; });
-  push("bad-byte-view", (doc) => { rec(doc["policies"])["byte_view"] = "raw-private"; });
-  push("cursor-extra", (doc) => { rec(doc["body"])["cursor_by_authority"] = [{ authority: "a", cursor: "1", x: 1 }]; });
-  push("cursor-missing", (doc) => { rec(doc["body"])["cursor_by_authority"] = [{ authority: "a" }]; });
-  push("cursor-number", (doc) => { rec(doc["body"])["cursor_by_authority"] = [{ authority: "a", cursor: 1 }]; });
-  push("bad-split", (doc) => { rec(doc["source_plan"])["split"] = "dev"; });
-  push("bad-digest", (doc) => { rec(doc["body"])["profile_digest"] = "nope"; });
-  push("features", (doc) => { rec(doc["body"])["required_features"] = ["other"]; });
-  push("file-count", (doc) => { doc["files"] = (doc["files"] as Doc[]).slice(0, 23); });
-  push("file-role", (doc) => { const files = doc["files"] as Doc[]; files[0] = { ...files[0], role: "surprise" }; });
-  push("ontology-extra", (doc) => { rec(doc["body"])["ontology"] = { single_valued: [], extra: 1 }; });
-  push("version-extra", (doc) => { const versions = doc["source_versions"] as Doc[]; versions[0] = { ...versions[0], extra: 1 }; });
-  push("parent-bad", (doc) => { rec(doc["body"])["parent"] = "nope"; });
-  push("schema-label", (doc) => { rec(doc["body"])["schema"] = "other"; });
-  vectors.push(["null", null as unknown as Doc]);
-  for (const [name, doc] of vectors) {
-    expect(validate(doc), name).toBe(false);
-    expect(envelopeAccepts(doc, tablesA), name).toBe(false);
-    expect([name, validate(doc)], name).toEqual([name, envelopeAccepts(doc, tablesA)]);
+  const vec = (base: SealedRelease, mutate: (doc: Doc) => void, resealed: boolean): Doc => {
+    const doc = clone(base) as unknown as Doc;
+    mutate(doc);
+    if (resealed) {
+      reseal(doc);
+    }
+    return doc;
+  };
+  push(structural, "extra-top", vec(sealedA, (doc) => { doc["surprise"] = 1; }, false));
+  push(structural, "missing-body", vec(sealedA, (doc) => { delete doc["body"]; }, false));
+  push(structural, "body-extra", vec(sealedA, (doc) => { rec(doc["body"])["encoder_digest"] = childDigest("x"); }, false));
+  push(structural, "bad-producer", vec(sealedA, (doc) => { doc["producer"] = "unknown-producer"; }, false));
+  push(structural, "bad-byte-view", vec(sealedA, (doc) => { rec(doc["policies"])["byte_view"] = "raw-private"; }, false));
+  push(structural, "cursor-extra", vec(sealedA, (doc) => { rec(doc["body"])["cursor_by_authority"] = [{ authority: "a", cursor: "1", x: 1 }]; }, false));
+  push(structural, "cursor-missing", vec(sealedA, (doc) => { rec(doc["body"])["cursor_by_authority"] = [{ authority: "a" }]; }, false));
+  push(structural, "cursor-number", vec(sealedA, (doc) => { rec(doc["body"])["cursor_by_authority"] = [{ authority: "a", cursor: 1 }]; }, false));
+  push(structural, "bad-split", vec(sealedA, (doc) => { rec(doc["source_plan"])["split"] = "dev"; }, false));
+  push(structural, "bad-digest", vec(sealedA, (doc) => { rec(doc["body"])["profile_digest"] = "nope"; }, false));
+  push(structural, "features", vec(sealedA, (doc) => { rec(doc["body"])["required_features"] = ["other"]; }, false));
+  push(structural, "file-count", vec(sealedA, (doc) => { doc["files"] = (doc["files"] as Doc[]).slice(0, 23); }, false));
+  push(structural, "file-role", vec(sealedA, (doc) => { const files = doc["files"] as Doc[]; files[0] = { ...files[0], role: "surprise" }; }, false));
+  push(structural, "ontology-extra", vec(sealedA, (doc) => { rec(doc["body"])["ontology"] = { single_valued: [], extra: 1 }; }, false));
+  push(structural, "version-extra", vec(sealedA, (doc) => { const versions = doc["source_versions"] as Doc[]; versions[0] = { ...versions[0], extra: 1 }; }, false));
+  push(structural, "parent-bad", vec(sealedA, (doc) => { rec(doc["body"])["parent"] = "nope"; }, false));
+  push(structural, "schema-label", vec(sealedA, (doc) => { rec(doc["body"])["schema"] = "other"; }, false));
+  push(structural, "null", null);
+  // Resealed closed-shape refusals: the schema is closed, so resealing a child
+  // commitment cannot smuggle an extra member past Ajv either (agreement).
+  push(structural, "resealed-producer-versions-extra", vec(sealedA, (doc) => { rec(doc["producer_versions"])["extra"] = 1; }, true));
+  push(structural, "resealed-lifecycle-extra", vec(sealedA, (doc) => { rec(doc["lifecycle"])["extra"] = 1; }, true));
+  push(structural, "resealed-ontology-extra", vec(sealedA, (doc) => {
+    rec(doc["body"])["ontology"] = { ...rec(rec(doc["body"])["ontology"]), extra: 1 };
+  }, true));
+  push(structural, "resealed-policies-extra", vec(sealedA, (doc) => { rec(doc["policies"])["extra"] = 1; }, true));
+  push(structural, "resealed-plan-extra", vec(sealedA, (doc) => { rec(doc["source_plan"])["extra"] = 1; }, true));
+  push(structural, "cursor-null", vec(sealedA, (doc) => { rec(doc["body"])["cursor_by_authority"] = null; }, true));
+  push(structural, "cursor-exact-duplicate", vec(sealedA, (doc) => {
+    rec(doc["body"])["cursor_by_authority"] = [{ authority: "a", cursor: "1" }, { authority: "a", cursor: "1" }];
+  }, true));
+  // Resealed row-projection mismatches: decoded rows are not in the envelope.
+  push(semantic, "projection-inputs-tree", vec(sealedA, (doc) => {
+    const inputs = rec(doc["source_plan"])["inputs"] as Doc[];
+    rec(inputs[0])["tree"] = "fixture-tree-B";
+  }, true));
+  push(semantic, "projection-inputs-order", vec(sealedA, (doc) => {
+    const plan = rec(doc["source_plan"]);
+    plan["inputs"] = [...(plan["inputs"] as Doc[])].reverse();
+  }, true));
+  push(semantic, "projection-versions-blob", vec(sealedA, (doc) => {
+    const versions = doc["source_versions"] as Doc[];
+    rec(versions[0])["blob"] = "fixture-blob:x";
+  }, true));
+  push(semantic, "projection-split-members", vec(sealedA, (doc) => {
+    rec(doc["split_manifest"])["members"] = ["repo/demo/src/bindings.ts"];
+  }, true));
+  // Cross-field agreement between plan, body, policies and split, resealed.
+  push(semantic, "agreement-split-family", vec(sealedA, (doc) => { rec(doc["split_manifest"])["family_id"] = "other"; }, true));
+  push(semantic, "agreement-plan-scope", vec(sealedA, (doc) => { rec(doc["source_plan"])["scope_ref"] = "repo/other"; }, true));
+  push(semantic, "agreement-policies-purpose", vec(sealedA, (doc) => { rec(doc["policies"])["purpose_ref"] = "other"; }, true));
+  push(semantic, "agreement-policies-permitted-use", vec(sealedA, (doc) => { rec(doc["policies"])["permitted_use"] = "other"; }, true));
+  // Producer and byte-view pairing, and producer_versions dissent, resealed.
+  push(semantic, "producer-versions-dissent", vec(sealedA, (doc) => { rec(doc["producer_versions"])["producer"] = "@sentropic/engram"; }, true));
+  push(semantic, "producer-byte-view-pairing", vec(sealedA, (doc) => { doc["producer"] = "@sentropic/engram"; }, true));
+  push(semantic, "byte-view-fixture-committed-source", vec(sealedA, (doc) => { rec(doc["policies"])["byte_view"] = "committed-source"; }, true));
+  push(semantic, "byte-view-engram-synthetic", vec(sealedReal, (doc) => { rec(doc["policies"])["byte_view"] = "synthetic-fixture"; }, true));
+  // Per-authority cursor uniqueness: same authority, different cursors.
+  push(semantic, "cursor-duplicate-authority", vec(sealedA, (doc) => {
+    rec(doc["body"])["cursor_by_authority"] = [
+      { authority: "fixture-publisher", cursor: "10" },
+      { authority: "fixture-publisher", cursor: "11" },
+    ];
+  }, true));
+  // A withdrawn assertion that is present in the decoded rows, resealed.
+  push(semantic, "lifecycle-withdrawn-present", vec(sealedA, (doc) => {
+    const first = (tablesA["assertions"] ?? [])[0];
+    rec(doc["lifecycle"])["withdrawn_assertion_ids"] = [rec(first)["assertion_id"]];
+  }, true));
+  // Wrong commitments: syntactically valid digests, release_id recomputed
+  // over the mutated body (except the release_id vector itself), so only
+  // the commitment check can refuse. Ajv sees only digest-shaped strings.
+  const wrong = `sha256:${"0".repeat(64)}`;
+  for (const field of [
+    "profile_digest",
+    "source_plan",
+    "source_versions_manifest",
+    "producer_versions",
+    "split_manifest",
+    "policies",
+    "lifecycle",
+    "file_catalog",
+    "logical_state_digest",
+  ]) {
+    push(semantic, `commitment-${field}`, vec(sealedA, (doc) => {
+      rec(doc["body"])[field] = wrong;
+      resealReleaseOnly(doc);
+    }, false));
+  }
+  push(semantic, "commitment-release_id", vec(sealedA, (doc) => { doc["release_id"] = wrong; }, false));
+  // The sealed envelope against decoded rows edited after sealing.
+  const editedTables = clone(tablesA);
+  const evidence = (editedTables["evidence"] ?? []) as Row[];
+  evidence[0] = { ...evidence[0], citation: "edited-citation" };
+  push(semantic, "decoded-rows-evidence-edit", clone(sealedA), editedTables);
+  for (const vector of structural) {
+    expect(envelopeAccepts(vector.doc, vector.tables), vector.name).toBe(false);
+    expect(validate(vector.doc), vector.name).toBe(false);
+  }
+  for (const vector of semantic) {
+    expect(envelopeAccepts(vector.doc, vector.tables), vector.name).toBe(false);
+    // Documented semantic verdict: Ajv accepts (true); the refusal above by
+    // the hand-written check is the authoritative semantic validation.
+    expect(validate(vector.doc), vector.name).toBe(true);
   }
 });

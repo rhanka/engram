@@ -1,6 +1,4 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
 import { canonicalBytes } from "../ontology-guardian/canonical.js";
 import type { BoundArrowProfile } from "./arrow.js";
 import { digestFor } from "./identity.js";
@@ -66,7 +64,7 @@ export function checkReleaseEnvelope(envelope: unknown, tables: CorpusTables, pr
   const doc = envelope as Doc;
   const child = (name: string): Doc => (isObj(envelope) && isObj(doc[name]) ? (doc[name] as Doc) : {});
   const body = child("body"); const plan = child("source_plan"); const pv = child("producer_versions");
-  const splitDoc = child("split_manifest"); const pol = child("policies"); const cursors = (body["cursor_by_authority"] ?? []) as unknown[];
+  const splitDoc = child("split_manifest"); const pol = child("policies"); const cursors = body["cursor_by_authority"] as unknown[];
   const shape = keysOk(envelope, ["producer", "release_label", "release_id", "body", "source_plan", "source_versions",
     "producer_versions", "split_manifest", "policies", "lifecycle", "files"])
       && keysOk(body, ["schema", "scope_ref", "purpose_ref", "source_plan", "source_versions_manifest", "cursor_by_authority", "profile_digest",
@@ -136,15 +134,4 @@ export function sealRelease(args: SealReleaseArgs): SealedRelease {
   checkReleaseEnvelope(sealed, args.tables, args.profile);
   return sealed;
 }
-export function stageSealedRelease(finalDir: string, build: (stagingDir: string) => void): void {
-  const target = resolve(finalDir);
-  mkdirSync(dirname(target), { recursive: true });
-  const staging = mkdtempSync(join(dirname(target), `.${basename(target)}.staging-`));
-  try {
-    build(staging);
-    renameSync(staging, target);
-  } catch (error) {
-    rmSync(staging, { recursive: true, force: true });
-    throw error;
-  }
-}
+export { stageSealedRelease } from "./staging.js";

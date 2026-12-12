@@ -150,6 +150,40 @@
     "files"
   ],
   "additionalProperties": false,
+  "anyOf": [
+    {
+      "properties": {
+        "stage": {
+          "const": "single-committed-fixture"
+        },
+        "release_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1
+        }
+      },
+      "required": [
+        "stage",
+        "release_ids"
+      ]
+    },
+    {
+      "properties": {
+        "stage": {
+          "const": "paired-l11"
+        },
+        "release_ids": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "stage",
+        "release_ids"
+      ]
+    }
+  ],
   "$defs": {
     "digest": {
       "type": "string",
