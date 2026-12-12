@@ -1,21 +1,25 @@
 // P18 packed handoff: the offline kit, the installed writer and the P0-producer evidence (plan/11 P18; GC:46, GC:202, GC:209, GC:357-365).
-// The kit and the delivery are assembled by `scripts/pack-corpus.mjs` (production), the two L04 replay directories by the
-// replay adapter bound to the writer primitives of the packed bundle, and the install of the kit runs offline from its own
-// cache with its own HOME (the pack step fills the cache and needs the network; PD-11 tier printed by the case).
+// The kit, the two L04 replay releases and the delivery are assembled by `scripts/pack-corpus.mjs` (production): the
+// replays by its `--replays` adapter, through the writer primitives of the packed bundle; the install of the kit runs
+// offline from its own cache with its own HOME (the pack step fills the cache and needs the network; PD-11 tier printed
+// by the case). This suite assembles nothing itself.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, cpSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import ts from "typescript";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { readLicenceAllowlist, reconcileLicences } from "../../scripts/corpus-kit-licences.mjs";
+import { validateL04Replays } from "../../scripts/corpus-l04-replay.mjs";
 import type { BoundArrowProfile } from "../../src/corpus/arrow.js";
 import { configurationPins } from "../../src/corpus/fragment-input.js";
 import type { Doc, SealedRelease } from "../../src/corpus/manifest.js";
 import { pinnedTypescriptGrammar } from "../../src/corpus/occurrences.js";
 import type { CorpusShard } from "../../src/corpus/shards.js";
 import { buildCommittedPlan, buildTinyRepo, type TinyBuilt } from "../fixtures/corpus/tiny-repo.js";
-import { golden, readCorpusShard, replayL04 } from "./l04-replay.js";
+import { golden, readCorpusShard } from "./l04-replay.js";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const NPM = process.env.SUBSTRATE_NPM_BIN ?? "npm";
@@ -26,6 +30,8 @@ const LOGICAL = { A: "sha256:db1be2aea28a925257fffbf4141c55b581ae439d22d0f13084f
 const sha = (d: string | Buffer): string => `sha256:${createHash("sha256").update(d).digest("hex")}`;
 const shaHex = (d: string | Buffer): string => createHash("sha256").update(d).digest("hex");
 const u64 = /^(0|[1-9][0-9]*)$/;
+/** The release id the committed L04 graph pins for a label (GC:47); the fixture manifest carries it beside the envelope. */
+const pinnedReleaseId = (label: "A" | "B"): string => (golden.releases[label].manifest as unknown as { release_id: string }).release_id;
 
 interface RunResult { status: number | null; stdout: string; stderr: string; }
 interface ReceiptDoc { body: Record<string, any>; receipt_digest: string; }
@@ -37,20 +43,16 @@ interface InstalledWriter {
   decodeCorpusTables: (profile: unknown, directory: string, files: readonly CorpusShard[]) => Record<string, Record<string, unknown>[]>;
 }
 
-// B3: the replay adapter's shard writer is bound to the packed bundle's own implementation. The factory runs when the
-// adapter is imported and the binding must be in place before the directories are written, so it reads WRITER lazily.
+// B3: the replay adapter's shard writer is bound to the packed bundle's own implementation. The suite keeps the
+// installed writer's surface for the reads it performs; both replay directories are written by the production adapter.
 const WRITER = {} as { api: InstalledWriter };
-vi.mock("../../src/corpus/shards.js", () => ({
-  writeCorpusShards: (profile: unknown, directory: string, tables: unknown): CorpusShard[] =>
-    WRITER.api.writeCorpusShards(profile, directory, tables),
-}));
 
 let root: string; let kit: string; let delivery: string; let profileKit: BoundArrowProfile;
 let tier = "unprobed"; let preCiModulesAbsent = false;
 let ciRun: RunResult; let verifyRun: RunResult; let verifySplitRun: RunResult; let assemblyRun: RunResult;
 let buildReceipt: ReceiptDoc; let verifyReceipt: ReceiptDoc; let verifySplitReceipt: ReceiptDoc;
 let manifest1: Record<string, any>; let handoff: Record<string, any>; let tiny: TinyBuilt; let planPath: string;
-let sealedReplay: Record<"A" | "B", SealedRelease>;
+let replayManifests: Record<"A" | "B", Record<string, any>>;
 const installedCli = (): string => join(kit, "node_modules/.bin/engram");
 
 function run(command: string, args: string[], cwd: string, env: Record<string, string | undefined> = {}, timeout = 600_000): RunResult {
@@ -61,7 +63,7 @@ function run(command: string, args: string[], cwd: string, env: Record<string, s
 function npm(args: string[], cwd: string, timeout = 900_000): RunResult {
   return run(NPM, args, cwd, { npm_config_cache: join(root, "npm-cache-shared") }, timeout);
 }
-/** The production packer: `--kit`, `--assemble` and `--writer` (the packed bundle's writer surface). */
+/** The production packer: `--kit`, `--replays`, `--assemble` and `--writer` (the packed bundle's writer surface). */
 function packer(args: string[], timeout = 1_800_000): RunResult {
   return run(process.execPath, [join(REPO, "scripts/pack-corpus.mjs"), ...args], REPO, {}, timeout);
 }
@@ -74,6 +76,31 @@ function listFiles(dir: string): string[] {
   walk(dir); return out;
 }
 const relFiles = (base: string): string[] => listFiles(base).map((p) => relative(base, p).split(sep).join("/")).sort();
+/** M2: the forms prohibited content can take inside a bundle. A raw byte match alone is blind to a minified or
+ *  serialized copy and to a copy inlined into a JSON string, so each form is a witness. */
+function witnessForms(bytes: Buffer): { form: string; bytes: Buffer }[] {
+  const forms = [{ form: "raw bytes", bytes }];
+  const text = bytes.toString("utf8");
+  if (!Buffer.from(text, "utf8").equals(bytes)) return forms;
+  try {
+    forms.push({ form: "serialized JSON", bytes: Buffer.from(JSON.stringify(JSON.parse(text))) });
+  } catch { /* not JSON: its minified and escaped forms still apply */ }
+  const minified = text.replace(/\s+/g, "");
+  if (minified.length > 0) forms.push({ form: "minified text", bytes: Buffer.from(minified) });
+  if (text.length > 0) forms.push({ form: "escaped string", bytes: Buffer.from(JSON.stringify(text).slice(1, -1)) });
+  return forms;
+}
+/** M2: the bundler's own input graph of the packed corpus entry, read from esbuild's metafile (same entry, same
+ *  externals): the package manifest's `files` allowlist is not evidence of what the bundler read. */
+async function bundlerInputs(entry: string): Promise<string[]> {
+  const { build } = await import("esbuild");
+  const result = await build({ absWorkingDir: REPO, entryPoints: [entry], outdir: join(root, "metafile-out"), bundle: true,
+    splitting: true, format: "esm", target: "node20", write: false, metafile: true, platform: "node", packages: "external", logLevel: "silent" });
+  return Object.keys(result.metafile?.inputs ?? {}).map((path) => path.split(sep).join("/")).sort();
+}
+/** A bundled source is prohibited when it leaves the repository or sits in the contract, test or live-grammar trees. */
+const PROHIBITED_INPUT = /^(contracts|tests|engram-live)\//;
+const prohibitedInput = (path: string): boolean => path.startsWith("..") || PROHIBITED_INPUT.test(path);
 function ciOfflineHere(): RunResult {
   const args = ["ci", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", "--cache", join(kit, "npm-cache")];
   if (tier === "tier1-unshare-net") return run("unshare", ["--map-root-user", "--net", "--", NPM, ...args], kit, {}, 900_000);
@@ -136,17 +163,17 @@ beforeAll(async () => {
   expect(writerPath.startsWith(join(kit, "node_modules"))).toBe(true);
   WRITER.api = (await import(/* @vite-ignore */ pathToFileURL(writerPath).href)) as unknown as InstalledWriter;
   profileKit = await WRITER.api.bindArrowProfile(kit);
-  const replay: Record<"A" | "B", { directory: string; tables: Record<string, unknown> }> = { A: { directory: "", tables: {} }, B: { directory: "", tables: {} } };
-  sealedReplay = {} as Record<"A" | "B", SealedRelease>;
-  for (const label of ["A", "B"] as const) {
-    const replayed = replayL04(profileKit, join(delivery, "l04-replay"), label);
-    replay[label] = { directory: replayed.directory, tables: replayed.tables as Record<string, unknown> };
-    const sealed = WRITER.api.sealRelease({ profile: profileKit, tables: replayed.tables, parent: label === "A" ? null : sealedReplay.A.release_id, ...replayed.envelope });
-    sealedReplay[label] = sealed;
-    writeFileSync(join(replayed.directory, "manifest.json"), `${JSON.stringify(sealed, null, 2)}\n`);
-  }
+  // B1: both replay releases are produced by the delivery's own replay adapter — `pack-corpus.mjs --replays` — through
+  // the packed bundle's writer. This suite assembles neither directory, and `--assemble` validates both again.
+  const replayRun = packer(["--replays", "--out", delivery], 900_000);
+  expect(replayRun.status, replayRun.stderr).toBe(0);
+  expect(replayRun.stdout).toContain(`l04 replay A: ${pinnedReleaseId("A")}`);
+  expect(replayRun.stdout).toContain(`l04 replay B: ${pinnedReleaseId("B")}`);
+  replayManifests = { A: {}, B: {} };
+  for (const label of ["A", "B"] as const) replayManifests[label] = JSON.parse(readFileSync(join(delivery, "l04-replay", label, "manifest.json"), "utf8")) as Record<string, any>;
   // B1: release A, the receipts, the frozen fragments, the object pack, the grader mount and handoff.json are the
-  // production assembly of the delivery; it refuses an incomplete delivery and removes the kit's modules again.
+  // production assembly of the delivery; it refuses an incomplete delivery, validates both replays and removes the
+  // kit's modules again.
   assemblyRun = packer(["--assemble", "--out", delivery, "--input", tiny.dir, "--plan", planPath, "--policy", POLICY]);
   expect(assemblyRun.status, assemblyRun.stderr).toBe(0);
   buildReceipt = JSON.parse(readFileSync(join(delivery, "release/build-receipt.json"), "utf8")) as ReceiptDoc;
@@ -207,16 +234,28 @@ describe("P18 packed handoff", () => {
     const corpusLock = JSON.parse(readFileSync(join(REPO, "contracts/corpus-v1.lock.json"), "utf8")) as Record<string, any>;
     expect(shaHex(readFileSync(join(kit, "licenses/LICENSE-CONTRACTS")))).toBe(corpusLock["notice"]["sha256"]);
     expect(relFiles(join(kit, "licenses")).some((p) => p.includes("apache-arrow"))).toBe(true);
-    // M5: the licences cover the whole dependency tree, nested packages included.
-    const nested = resolved.filter(([path]) => path.includes("/node_modules/")).map(([path]) => path);
-    expect(nested.length).toBeGreaterThan(0);
-    for (const path of nested) {
-      expect(relFiles(join(kit, "licenses")).length, `${path} licence`).toBeGreaterThan(0);
-      const installed = JSON.parse(readFileSync(join(kit, path, "package.json"), "utf8")) as { name?: string };
-      if (installed.name === undefined) continue;
+    // M5: every non-root lock entry is reconciled — a licence text of its own, or the kit manifest's justified
+    // allowlist entry, whose declared licence the installed package must still match. Nothing is skipped silently.
+    const allowlist = readLicenceAllowlist(join(kit, "package.json"));
+    const licenceFiles = relFiles(join(kit, "licenses"));
+    const uncovered: string[] = [];
+    for (const [path] of resolved) {
+      const installed = JSON.parse(readFileSync(join(kit, path, "package.json"), "utf8")) as { name?: string; license?: string };
+      const name = installed.name ?? "";
       const slug = path.replace(/^node_modules\//, "").replaceAll("/node_modules/", "-node_modules-").replace(/^@/, "").replaceAll("/", "-");
-      expect(relFiles(join(kit, "licenses")), `${path} licence file`).toContain(`${slug}.txt`);
+      if (licenceFiles.includes(`${slug}.txt`)) {
+        expect(allowlist.has(name), `${path} ships a licence file yet is allowlisted`).toBe(false);
+        continue;
+      }
+      const exempt = allowlist.get(name);
+      if (!exempt) { uncovered.push(`${name} (${path})`); continue; }
+      expect(exempt.reason.length, `${name} justification`).toBeGreaterThan(20);
+      expect(installed.license, `${name} declared licence`).toBe(exempt.declared);
     }
+    expect(uncovered).toEqual([]);
+    expect([...allowlist.keys()]).toEqual(["@ai-sdk/provider-utils"]);
+    // The production reconciliation reads the same tree to the same result (LICENSE-CONTRACTS is the notice, not a package).
+    expect([...reconcileLicences(kit).keys()].sort()).toEqual(licenceFiles.filter((p) => p !== "LICENSE-CONTRACTS").map((p) => p.replace(/\.txt$/, "")).sort());
     for (const name of ["engram-corpus-committed-plan-v1.json", "engram-corpus-release-v1.json", "engram-handoff-v1.json"])
       expect(readFileSync(join(kit, "schemas", name)).equals(readFileSync(join(REPO, "contracts", name))), name).toBe(true);
     const profile = corpusLock["files"].find((f: Record<string, any>) => f["upstream"] === "schemas/engram-corpus-arrow-v1.json");
@@ -232,6 +271,33 @@ describe("P18 packed handoff", () => {
       const b = readFileSync(join(kit, entry.path));
       expect(b.length, entry.path).toBe(entry.bytes); expect(shaHex(b), entry.path).toBe(entry.sha256);
     }
+  });
+
+  it("M5: the production reconciliation refuses, by package name, a lock entry that ships no licence file and no justified allowlist entry, and it holds an exemption to the package's own declaration", () => {
+    const tree = join(root, "licence-coverage"); rmSync(tree, { recursive: true, force: true });
+    const write = (path: string, text: string): void => { mkdirSync(dirname(join(tree, path)), { recursive: true }); writeFileSync(join(tree, path), text); };
+    const manifest = (allowlist: Record<string, string>[]): void => write("package.json", JSON.stringify({ name: "kit", version: "0.0.0", licenceAllowlist: allowlist }));
+    const refusal = (): string => { try { reconcileLicences(tree); return "accepted"; } catch (e) { return String(e); } };
+    manifest([]);
+    write("package-lock.json", JSON.stringify({ lockfileVersion: 3, packages: {
+      "": { name: "kit", version: "0.0.0" }, "node_modules/covered": { version: "1.0.0" }, "node_modules/bare": { version: "1.0.0" } } }));
+    write("node_modules/covered/package.json", JSON.stringify({ name: "covered", version: "1.0.0", license: "MIT" }));
+    write("node_modules/covered/LICENSE", "MIT text\n");
+    write("node_modules/bare/package.json", JSON.stringify({ name: "bare", version: "1.0.0", license: "MIT" }));
+    // The omission is refused with the package's name and lock path, not skipped.
+    expect(refusal()).toContain("no recognised licence file and no allowlist entry for bare (node_modules/bare)");
+    // A justified exemption is accepted, and the covered package keeps its own text.
+    manifest([{ package: "bare", declared: "MIT", reason: "the published tarball ships no licence file; its own package.json declares MIT" }]);
+    const accepted = reconcileLicences(tree);
+    expect([...accepted.keys()]).toEqual(["covered"]);
+    expect(accepted.get("covered")).toContain("MIT text");
+    // The exemption is bound to the installed declaration, so a package that changes licence is refused again.
+    write("node_modules/bare/package.json", JSON.stringify({ name: "bare", version: "1.0.0", license: "BSD-3-Clause" }));
+    expect(refusal()).toContain("bare declares BSD-3-Clause, the allowlist MIT");
+    // And an exemption that is no longer needed is refused rather than kept as dead justification.
+    write("node_modules/bare/package.json", JSON.stringify({ name: "bare", version: "1.0.0", license: "MIT" }));
+    write("node_modules/bare/LICENCE", "MIT text\n");
+    expect(refusal()).toContain("allowlisted but shipping a licence file or not installed: bare");
   });
 
   it("from the kit root, npm ci --offline --ignore-scripts --no-audit --no-fund --cache ./npm-cache succeeds with no pre-existing modules and no user npm cache, and the raw integrity of each dependency equals the install lock", () => {
@@ -410,14 +476,22 @@ describe("P18 packed handoff", () => {
     expect(WRITER.api.logicalStateDigest(profileKit, frozen.tables)).toBe(envelope["body"]["logical_state_digest"]);
   }, 600_000);
 
-  it("both L04 replay directories are written by the installed writer through the replay adapter: the decoded rows equal the inputs, and the logical digests are those of GC:47", () => {
-    // B3: `replayL04` runs above with its shard writer bound to the packed bundle (the vi.mock above), and every read,
-    // seal and digest below is the installed implementation's.
+  it("both L04 replay directories are written by the production replay adapter through the installed writer: every shard's bytes are the committed shard's, the release ids and the logical digests are those of GC:47, and the decoded rows equal the inputs", () => {
+    // B1: the directories above are `--replays` output, and every read, seal and digest below is the installed
+    // implementation's — this suite assembles neither replay.
     for (const label of ["A", "B"] as const) {
       const dir = join(delivery, "l04-replay", label);
-      const sealed = sealedReplay[label];
-      expect(JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"))["release_id"]).toBe(sealed.release_id);
-      expect(sealed.files).toHaveLength(24);
+      const manifest = replayManifests[label];
+      const pinned = golden.releases[label].manifest;
+      expect(manifest["release_id"]).toBe(pinnedReleaseId(label));
+      expect(manifest["files"]).toHaveLength(24);
+      for (const file of manifest["files"] as CorpusShard[]) {
+        const pin = pinned.files.find((entry) => entry.path === file.path);
+        expect(pin, `${label} ${file.path}`).toBeDefined();
+        expect(file.sha256, `${label} ${file.path} catalogue`).toBe(pin!.sha256);
+        expect(sha(readFileSync(join(dir, file.path))), `${label} ${file.path} bytes`).toBe(pin!.sha256);
+      }
+      const sealed = { files: manifest["files"] as CorpusShard[], body: manifest["body"] as Record<string, any> };
       const decoded = WRITER.api.decodeCorpusTables(profileKit, dir, sealed.files);
       for (const table of profileKit.tables) {
         const input = (golden.releases[label].rows as Record<string, Record<string, unknown>[]>)[table.name] ?? [];
@@ -432,8 +506,40 @@ describe("P18 packed handoff", () => {
       expect(WRITER.api.logicalStateDigest(profileKit, decoded)).toBe(LOGICAL[label]);
       expect(sealed.body["logical_state_digest"]).toBe(LOGICAL[label]);
     }
-    expect(sealedReplay.B.body["parent"]).toBe(sealedReplay.A.release_id);
+    expect(replayManifests.B["body"]["parent"]).toBe(replayManifests.A["release_id"]);
   }, 600_000);
+
+  it("B1: the production replay validator refuses a tampered shard, a substituted release id and a substituted logical digest, so the delivery's own validation is not a file count", () => {
+    const target = join(root, "tampered-replays");
+    rmSync(target, { recursive: true, force: true }); cpSync(join(delivery, "l04-replay"), target, { recursive: true });
+    const check = (): string => {
+      try { validateL04Replays({ writer: WRITER.api, profile: profileKit, target, goldenPath: join(REPO, "tests/fixtures/corpus/l04/fixtures/graph/expected.json") }); return "accepted"; }
+      catch (e) { return String(e); }
+    };
+    const restore = (label: "A" | "B"): void => {
+      rmSync(join(target, label), { recursive: true, force: true });
+      cpSync(join(delivery, "l04-replay", label), join(target, label), { recursive: true });
+    };
+    const edit = (label: "A" | "B", patch: (manifest: Record<string, any>) => void): void => {
+      const path = join(target, label, "manifest.json");
+      const manifest = JSON.parse(readFileSync(path, "utf8")) as Record<string, any>;
+      patch(manifest); writeFileSync(path, JSON.stringify(manifest, null, 2));
+    };
+    expect(check()).toBe("accepted");
+    // every shard's bytes: a single flipped byte in one shard is refused, and the catalogue names it
+    const shard = join(target, "A/sources/shard-0.arrow");
+    const bytes = readFileSync(shard); bytes[40] = (bytes[40]! ^ 0xff) & 0xff; writeFileSync(shard, bytes);
+    expect(check()).toMatch(/A: sources\/shard-0\.arrow on disk is sha256:[0-9a-f]{64}, its catalogue sha256:/);
+    restore("A");
+    // the release id: a substituted id is refused, and the same shards still seal to the committed release
+    edit("A", (manifest) => { manifest["release_id"] = `sha256:${"0".repeat(64)}`; });
+    expect(check()).toMatch(/A: the delivered shards seal to sha256:[0-9a-f]{64}, the manifest carries sha256:0000/);
+    restore("A");
+    // the logical digest: a substituted digest is refused against the shards and against the pinned GC:47 release
+    edit("A", (manifest) => { manifest["body"]["logical_state_digest"] = `sha256:${"1".repeat(64)}`; });
+    expect(check()).toMatch(/A: the shards digest to sha256:[0-9a-f]{64}, the manifest carries sha256:1111/);
+    restore("A");
+  });
 
   it("handoff.json validates against contracts/engram-handoff-v1.json, names every delivered file with its role, length and SHA-256, and its raw-plan, catalogue, coverage and pin commitments equal those of the build and verify receipts", async () => {
     const schemaDoc = JSON.parse(readFileSync(join(REPO, "contracts/engram-handoff-v1.json"), "utf8")) as Doc;
@@ -474,97 +580,183 @@ describe("P18 packed handoff", () => {
     expect(handoff["input_plan_schema_digest"]).toBe(sha(readFileSync(join(REPO, "contracts/engram-corpus-committed-plan-v1.json"))));
   });
 
-  it("the packed public tarball holds none of the nine files, of the producer schema or of an embedded copy of them under dist", () => {
+  it("the packed public tarball holds none of the nine files, of the producer schema or of an embedded copy of them under dist, and the bundler's input graph holds none of their sources", async () => {
     const extractDir = join(root, "tarball-extract"); mkdirSync(extractDir, { recursive: true });
     const tar = run("tar", ["-xzf", join(kit, "tarballs/engram.tgz"), "-C", extractDir], root);
     expect(tar.status, tar.stderr).toBe(0);
     const packageDir = join(extractDir, "package");
     const corpusLock = JSON.parse(readFileSync(join(REPO, "contracts/corpus-v1.lock.json"), "utf8")) as Record<string, any>;
-    // M2: the prohibited byte sets are detected by content, whatever the file is called and whatever its extension:
-    // an exact copy by digest, an embedded copy by searching the whole bytes of the prohibited file.
+    // M2: the prohibited byte sets are detected by content, whatever the file is called, whatever its extension, and in
+    // every form a bundler or a serializer can give them: exact bytes, a JSON serialization, a minified copy and a copy
+    // escaped into a JSON string.
     const prohibited = [
       ...(corpusLock["files"] as Record<string, any>[]).map((f) => ({ name: String(f["upstream"]), bytes: readFileSync(join(REPO, String(f["vendored"]))) })),
       { name: "LICENSE-CONTRACTS", bytes: readFileSync(join(REPO, "tests/fixtures/corpus/l04/LICENSE-CONTRACTS")) },
       { name: "contracts/engram-corpus-release-v1.json", bytes: readFileSync(join(REPO, "contracts/engram-corpus-release-v1.json")) },
       { name: "contracts/engram-handoff-v1.json", bytes: readFileSync(join(REPO, "contracts/engram-handoff-v1.json")) },
-    ];
+    ].map((marker) => ({ ...marker, digest: shaHex(marker.bytes), forms: witnessForms(marker.bytes) }));
     const scan = (dir: string): string[] => {
       const findings: string[] = [];
       for (const rel of relFiles(dir)) {
         const bytes = readFileSync(join(dir, rel));
         const digest = shaHex(bytes);
         for (const marker of prohibited) {
-          if (digest === shaHex(marker.bytes)) findings.push(`${rel} is an exact copy of ${marker.name}`);
-          else if (bytes.includes(marker.bytes)) findings.push(`${rel} embeds ${marker.name}`);
+          if (digest === marker.digest) { findings.push(`${rel} is an exact copy of ${marker.name}`); continue; }
+          const hit = marker.forms.find((form) => bytes.includes(form.bytes));
+          if (hit) findings.push(`${rel} embeds ${marker.name} (${hit.form})`);
         }
       }
       return findings;
     };
     expect(scan(packageDir)).toEqual([]);
-    // The detector is discriminating, by content and not by name or extension: a renamed exact copy and a copy
-    // embedded in a non-JavaScript asset are both reported, an appended copy and a clean file are not.
+    // The detector is discriminating, by content and not by name or extension: a renamed exact copy, a copy embedded
+    // in a non-JavaScript asset, a minified/JSON-serialized copy and a copy escaped into a JSON string are all
+    // reported, an appended copy and a clean file are not.
     const sample = readFileSync(join(REPO, String((corpusLock["files"] as Record<string, any>[])[0]!["vendored"])));
     const mutated = Buffer.from(sample); mutated[10] = (mutated[10]! ^ 0xff) & 0xff;
     const renamed = join(root, "guard-renamed"); mkdirSync(join(renamed, "assets"), { recursive: true });
     writeFileSync(join(renamed, "assets/renamed.bin"), sample);
     writeFileSync(join(renamed, "assets/mutated.dat"), mutated);
     const embedded = join(root, "guard-embedded"); mkdirSync(join(embedded, "dist"), { recursive: true });
-    // A copy inlined into an asset: the raw bytes, not a JSON-escaped rendering of them.
     writeFileSync(join(embedded, "dist/asset.map.json"), Buffer.concat([Buffer.from("{\"source\":\"x\",\"inlined\":\""),
       readFileSync(join(REPO, "contracts/engram-corpus-release-v1.json")), Buffer.from("\"}")]));
-    const clean = join(root, "guard-clean"); mkdirSync(clean, { recursive: true });
+    const serialized = join(root, "guard-serialized"); mkdirSync(join(serialized, "dist"), { recursive: true });
+    const schemaText = readFileSync(join(REPO, "contracts/engram-corpus-release-v1.json"), "utf8");
+    // An ordinary minification/serialization of the same document, and the same document escaped inside a JSON string.
+    writeFileSync(join(serialized, "dist/schema.minified.json"), JSON.stringify(JSON.parse(schemaText) as unknown));
+    writeFileSync(join(serialized, "dist/schema.escaped.json"), JSON.stringify({ inlined: schemaText }));
+    const clean = join(root, "guard-clean"); mkdirSync(join(clean, "dist"), { recursive: true });
     writeFileSync(join(clean, "README.md"), "no corpus byte set here\n");
+    writeFileSync(join(clean, "dist/other.json"), JSON.stringify({ schema: "engram_corpus_release_v1", title: "different bytes" }));
     expect(scan(renamed)).toHaveLength(1); expect(scan(embedded)).toHaveLength(1); expect(scan(clean)).toEqual([]);
-    // The bundle inputs carry none of them either: the manifest lists no contract, test or fixture tree.
+    expect(scan(serialized)).toEqual([
+      "dist/schema.escaped.json embeds contracts/engram-corpus-release-v1.json (escaped string)",
+      "dist/schema.minified.json embeds contracts/engram-corpus-release-v1.json (serialized JSON)",
+    ]);
+    // M2: the manifest's `files` allowlist is not evidence of the bundler's inputs; the bundler's own metafile is.
+    const inputs = await bundlerInputs("src/corpus/index.ts");
+    expect(inputs.length).toBeGreaterThan(50);
+    expect(inputs).toContain("src/corpus/index.ts");
+    expect(inputs.filter(prohibitedInput)).toEqual([]);
+    // and the predicate reports a prohibited source instead of waving it through: this entry reads the producer schema.
+    const witnessEntry = join(root, "input-graph-witness/probe.ts");
+    mkdirSync(dirname(witnessEntry), { recursive: true });
+    writeFileSync(witnessEntry, `import schema from ${JSON.stringify(join(REPO, "contracts/engram-corpus-release-v1.json"))};\nexport default schema;\n`);
+    expect((await bundlerInputs(witnessEntry)).filter(prohibitedInput)).toEqual(["contracts/engram-corpus-release-v1.json"]);
+    // The packed manifest agrees — no contract, test, fixture or live tree it could even ship — but it is a second
+    // witness, not the evidence above.
     const packedManifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")) as Record<string, any>;
     for (const entry of packedManifest["files"] as string[]) expect(["contracts", "tests", "tests/fixtures"].includes(entry), entry).toBe(false);
     expect((packedManifest["files"] as string[]).filter((entry) => entry.startsWith("engram-live"))).toEqual(["engram-live/grammar-manifest.json"]);
   }, 600_000);
 
-  it("dist/corpus.js reaches the Arrow host only through the literal import(\"apache-arrow\"), and importing the entry without the host succeeds", () => {
-    const installedDist = join(kit, "node_modules/@sentropic/engram/dist");
-    // M3: the complete bundle graph, static and dynamic local imports both, and every apache-arrow specifier form.
-    const graph = (followDynamic: boolean): string[] => {
-      const seen = new Set<string>(); const queue = ["corpus.js"];
+  it("both corpus entry bundles reach the Arrow host only through one literal dynamic import(\"apache-arrow\"), their parsed specifiers stay inside dist, and loading either entry without the host succeeds", () => {
+    const distRoot = resolve(kit, "node_modules/@sentropic/engram/dist");
+    // M3: directory containment by path boundary — `dist-evil` is not inside `dist` — never by string prefix.
+    const contained = (path: string): boolean => path === distRoot || path.startsWith(`${distRoot}${sep}`);
+    expect(contained(join(distRoot, "corpus.js"))).toBe(true);
+    expect(contained(`${distRoot}-evil/corpus.js`)).toBe(false);
+    expect(contained(resolve(distRoot, "..", "corpus.js"))).toBe(false);
+    interface Specifier { file: string; specifier: string; dynamic: boolean; }
+    // M3: the specifiers come from the parsed code of every reached file, not from a textual prefix test, so a computed
+    // import cannot pass unread: a specifier that is not a string literal is a refusal, and every literal local target
+    // is resolved and held inside dist before it is followed.
+    const specifiersOf = (file: string, text: string): Specifier[] => {
+      const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+      const found: Specifier[] = [];
+      const literalOf = (node: ts.Node | undefined): string => {
+        if (!node || !ts.isStringLiteral(node)) throw new Error(`${file}: a module specifier is not a string literal (${node ? ts.SyntaxKind[node.kind] : "none"})`);
+        return node.text;
+      };
+      const visit = (node: ts.Node): void => {
+        if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+          if (node.moduleSpecifier) found.push({ file, specifier: literalOf(node.moduleSpecifier), dynamic: false });
+        } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
+          found.push({ file, specifier: literalOf(node.moduleReference.expression), dynamic: false });
+        } else if (ts.isCallExpression(node)) {
+          const importCall = node.expression.kind === ts.SyntaxKind.ImportKeyword;
+          const requireCall = ts.isIdentifier(node.expression) && node.expression.text === "require";
+          if (importCall || requireCall) found.push({ file, specifier: literalOf(node.arguments[0]), dynamic: importCall });
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
+      return found;
+    };
+    const localTarget = (file: string, specifier: string): string => {
+      const target = resolve(distRoot, dirname(file), specifier);
+      if (!contained(target)) throw new Error(`${file}: ${specifier} resolves outside the bundle: ${target}`);
+      if (!existsSync(target)) throw new Error(`${file}: ${specifier} resolves to no file`);
+      return target;
+    };
+    const walk = (entry: string, followDynamic: boolean): { files: string[]; specifiers: Specifier[] } => {
+      const files = new Set<string>(); const specifiers: Specifier[] = []; const queue = [entry];
       while (queue.length > 0) {
-        const rel = queue.pop()!; if (seen.has(rel)) continue; seen.add(rel);
-        const text = readFileSync(join(installedDist, rel), "utf8");
-        const specifiers = [
-          ...Array.from(text.matchAll(/from\s*["']([^"']+)["']/g), (m) => m[1]!),
-          ...Array.from(text.matchAll(/import\s*["']([^"']+)["']/g), (m) => m[1]!),
-          ...(followDynamic ? Array.from(text.matchAll(/import\(\s*["']([^"']+)["']\s*\)/g), (m) => m[1]!) : []),
-          ...Array.from(text.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g), (m) => m[1]!),
-        ];
-        for (const specifier of specifiers) {
-          if (!specifier.startsWith(".")) continue;
-          const target = resolve(dirname(join(installedDist, rel)), specifier);
-          if (existsSync(target)) queue.push(relative(installedDist, target).split(sep).join("/"));
+        const file = queue.pop()!; if (files.has(file)) continue; files.add(file);
+        for (const found of specifiersOf(file, readFileSync(join(distRoot, file), "utf8"))) {
+          specifiers.push(found);
+          if (!found.specifier.startsWith(".")) continue;
+          const target = localTarget(file, found.specifier);
+          if (!found.dynamic || followDynamic) queue.push(relative(distRoot, target).split(sep).join("/"));
         }
       }
-      return [...seen].sort();
+      return { files: [...files].sort(), specifiers };
     };
-    const staticClosure = graph(false); const allClosure = graph(true);
-    // Every static form: `from`, a side-effect `import "…"` and `require`, with or without a subpath.
-    const arrowSpecifier = /((?:^|[^\w$.])(?:import|export)\s*(?:[\w*{}\s,$]+from\s*)?["']apache-arrow(?:\/[^"']*)?["']|require\(\s*["']apache-arrow(?:\/[^"']*)?["'])/;
-    for (const rel of staticClosure) expect(readFileSync(join(installedDist, rel), "utf8"), `${rel} static Arrow reach`).not.toMatch(arrowSpecifier);
-    const joined = allClosure.map((rel) => readFileSync(join(installedDist, rel), "utf8")).join("\n");
-    expect(joined).toContain('import("apache-arrow")');
-    for (const rel of allClosure) {
-      const text = readFileSync(join(installedDist, rel), "utf8");
-      for (const match of text.matchAll(/import\(\s*([^)]{1,40})/g)) expect(match[1]!.trim().startsWith('"') || match[1]!.trim().startsWith("'"), `${rel} non-literal dynamic import`).toBe(true);
+    // Both entry formats the package exports: the ESM twin and the CommonJS twin.
+    for (const entry of ["corpus.js", "corpus.cjs"]) {
+      const staticGraph = walk(entry, false); const allGraph = walk(entry, true);
+      expect(allGraph.files.length, `${entry} graph`).toBeGreaterThanOrEqual(staticGraph.files.length);
+      // No static form reaches the host — `from`, a side-effect import, an export-from or a require, with or without a
+      // subpath — and exactly one dynamic, literal import of it does.
+      const arrow = (s: Specifier): boolean => s.specifier === "apache-arrow" || s.specifier.startsWith("apache-arrow/");
+      expect(allGraph.specifiers.filter((s) => arrow(s) && !s.dynamic), `${entry} static Arrow reach`).toEqual([]);
+      expect(allGraph.specifiers.filter(arrow).map((s) => `${s.dynamic ? "dynamic" : "static"} ${s.specifier}`), `${entry} Arrow reach`).toEqual(["dynamic apache-arrow"]);
+      expect(staticGraph.files.length, `${entry} static graph`).toBeGreaterThan(0);
     }
-    // The resolution barrier of M3: with the kit's host renamed, the entry loads and resolution never leaves the kit.
+    // A computed import beginning with a string literal is a refusal, not a specifier to skip.
+    const computed = join(root, "computed-import/probe.mjs");
+    mkdirSync(dirname(computed), { recursive: true });
+    writeFileSync(computed, "const name = \"chunk.js\";\nexport const loaded = () => import(\"./\" + name);\n");
+    expect(() => specifiersOf(computed, readFileSync(computed, "utf8"))).toThrow(/not a string literal/);
+    // The resolution barrier of M3, for both entry formats: with the kit's host renamed, each entry loads, the ESM
+    // resolver never leaves the kit and the CommonJS resolver never leaves it either (recorded through Module).
     const barrierDir = join(root, "resolution-barrier"); mkdirSync(barrierDir, { recursive: true });
-    writeFileSync(join(barrierDir, "hooks.mjs"), `export async function resolve(specifier, context, next) {\n  const resolved = await next(specifier, context);\n  if (resolved.url.startsWith("file:") && !resolved.url.startsWith(${JSON.stringify(pathToFileURL(kit).href)})) throw new Error("p18-barrier: " + specifier + " resolved outside the kit: " + resolved.url);\n  return resolved;\n}\n`);
-    writeFileSync(join(barrierDir, "register.mjs"), `import { register } from "node:module";\nregister("./hooks.mjs", import.meta.url);\n`);
+    writeFileSync(join(barrierDir, "hooks.mjs"), `export async function resolve(specifier, context, next) {
+  const resolved = await next(specifier, context);
+  const root = ${JSON.stringify(pathToFileURL(kit).href)};
+  if (resolved.url.startsWith("file:") && resolved.url !== root && !resolved.url.startsWith(root + "/")) throw new Error("p18-barrier: " + specifier + " resolved outside the kit: " + resolved.url);
+  return resolved;
+}
+`);
+    writeFileSync(join(barrierDir, "register.mjs"), "import { register } from \"node:module\";\nregister(\"./hooks.mjs\", import.meta.url);\n");
+    // The CommonJS probe sits under the kit's node_modules like the ESM probe, so `@sentropic/engram/corpus` is the
+    // kit's own package (self-reference) and every resolution is held inside the kit by both resolvers.
+    const probes = probesDir();
+    writeFileSync(join(probes, "commonjs.cjs"), `const path = require("node:path");
+const { register } = require("node:module");
+const { pathToFileURL } = require("node:url");
+const root = ${JSON.stringify(resolve(kit))};
+register(${JSON.stringify(pathToFileURL(join(barrierDir, "hooks.mjs")).href)}, pathToFileURL(__filename).href);
+const Module = require("node:module");
+const resolveFilename = Module._resolveFilename;
+Module._resolveFilename = function (request, parent, ...rest) {
+  const resolved = resolveFilename.call(this, request, parent, ...rest);
+  if (path.isAbsolute(resolved) && resolved !== root && !resolved.startsWith(root + path.sep)) throw new Error("p18-barrier: " + request + " resolved outside the kit: " + resolved);
+  return resolved;
+};
+console.log(JSON.stringify(Object.keys(require("@sentropic/engram/corpus")).sort()));
+`);
     const host = join(kit, "node_modules/apache-arrow"); const hidden = join(kit, "node_modules/apache-arrow.hidden-p18");
     renameSync(host, hidden);
     try {
-      const probe = join(probesDir(), "esm.mjs");
-      const r = run(process.execPath, ["--import", join(barrierDir, "register.mjs"), probe], kit, { ENGRAM_CORPUS_KIT: kit });
-      expect(r.status, r.stderr).toBe(0);
-      expect(r.stdout).toContain("writeTrainingProjection");
-      expect(r.stderr).not.toContain("p18-barrier");
+      const esm = run(process.execPath, ["--import", join(barrierDir, "register.mjs"), join(probes, "esm.mjs")], kit, { ENGRAM_CORPUS_KIT: kit });
+      expect(esm.status, esm.stderr).toBe(0);
+      expect(esm.stdout).toContain("writeTrainingProjection");
+      expect(esm.stderr).not.toContain("p18-barrier");
+      const cjs = run(process.execPath, [join(probes, "commonjs.cjs")], kit, { ENGRAM_CORPUS_KIT: kit });
+      expect(cjs.status, cjs.stderr).toBe(0);
+      expect(cjs.stdout).toContain("writeTrainingProjection");
+      expect(cjs.stderr).not.toContain("p18-barrier");
     } finally { renameSync(hidden, host); }
   }, 600_000);
 });
