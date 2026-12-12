@@ -6,6 +6,7 @@ import type { CiteJudgeUnit, VerifiedCiteBundle } from "./judge-bundle.js";
 import { assertVerifiedBundle } from "./judge-bundle.js";
 import { closedArrayValues } from "./judge-bundle-closed.js";
 import { failCite } from "./judge-bundle-write.js";
+import { judgeSourceExcerpt } from "./judge-cite-prompt.js";
 import { isDigest } from "../ontology-guardian/types.js";
 import type { JudgeCiteUnit } from "./judge-types.js";
 
@@ -83,6 +84,14 @@ export function enumerateCiteJudgeUnits(
         const triple = JSON.stringify([entity.entityId, slot.slotKey, citation.citationId]);
         const occurrence = (tripleCounts.get(triple) ?? 0) + 1;
         tripleCounts.set(triple, occurrence);
+        // Refuse a citation with no frozen snapshot text before any seat is dispatched (fixr2 B1).
+        const snapshotText = verified.sourceTexts[resolved];
+        if (snapshotText === undefined) {
+          failCite(
+            "source_text_missing",
+            `citation ${citation.citationId} has no frozen snapshot text for source ${resolved}; refusing before dispatch`,
+          );
+        }
         const citationUnit: JudgeCiteUnit = Object.freeze({
           citationId: citation.citationId,
           quote,
@@ -95,6 +104,7 @@ export function enumerateCiteJudgeUnits(
           entityId: entity.entityId,
           slotKey: slot.slotKey,
           citation: citationUnit,
+          excerpt: judgeSourceExcerpt(snapshotText, quote),
           isAudit: false,
         }));
       }

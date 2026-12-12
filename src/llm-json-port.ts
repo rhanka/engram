@@ -7,6 +7,16 @@ export type LlmExecutionMode = "assistant" | "direct" | "batch" | "mesh";
 export interface TextJsonGenerationInput {
   schema: string;
   prompt: string;
+  /**
+   * The system-slot content for a client that sends one. A caller that owns its
+   * own role framing — the J-CITE judge — passes it explicitly, so the judge
+   * instructions reach the model as a system message instead of being folded
+   * into the user message. When omitted, a generating client keeps its own
+   * extraction default unchanged, so every scrap/extraction caller is
+   * unaffected. A client with no system slot at all (the assistant sidecar,
+   * which asks a human to fill the JSON) ignores it.
+   */
+  systemPrompt?: string;
   outputPath?: string;
   /**
    * Consumer-owned acceptance check for the raw model text. A generating

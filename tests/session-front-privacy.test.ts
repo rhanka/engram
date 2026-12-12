@@ -428,6 +428,7 @@ it("JSON-port symbols are moved (never copied) into src/llm-json-port.ts and kee
     TextJsonGenerationInput: [
       "schema: string;",
       "prompt: string;",
+      "systemPrompt?: string;",
       "outputPath?: string;",
       "validateResponse?: (text: string) => void | Promise<void>;",
       "maxOutputTokens?: number;",
