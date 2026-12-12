@@ -47,6 +47,7 @@ const optionalRuntimeDeps = [
   "@sentropic/mcp-platform/*",
   "better-sqlite3",
   "fs-ext",
+  "apache-arrow",
   "@modelcontextprotocol/sdk",
   "@modelcontextprotocol/sdk/*",
   "chokidar",
@@ -74,6 +75,8 @@ const sharedEntries = {
   "extraction-batch": "src/extraction-batch.ts",
 };
 
+// Corpus (P18): named corpus in the ESM map and its own CJS block below (commands-shared reads import.meta.url at load).
+const corpusEntry = { corpus: "src/corpus/index.ts" };
 const sheetEntry = { "sheet-ontology": "src/sheet-ontology/index.ts" };
 const cjsOptions: Options = {
   format: ["cjs"],
@@ -87,6 +90,7 @@ const configs: Options[] = [
   {
     entry: {
       ...sharedEntries,
+      ...corpusEntry,
       "session-front-contracts": "src/session-front-contracts.ts",
       "lineage-registry": "src/lineage-registry/store.ts",
       "h2a-lineage": "src/h2a-lineage/index.ts",
@@ -132,6 +136,16 @@ const configs: Options[] = [
     },
     esbuildPlugins: [jsonPdfjsGlyphs],
     dts: false,
+  },
+  {
+    // Corpus CJS twin: import.meta.url must resolve to this bundle at load time.
+    ...cjsOptions,
+    entry: corpusEntry,
+    dts: false,
+    banner: { js: "const __importMetaUrl = require('url').pathToFileURL(__filename).href;" },
+    esbuildOptions(options) {
+      options.define = { ...options.define, "import.meta.url": "__importMetaUrl" };
+    },
   },
   {
     ...cjsOptions,

@@ -550,3 +550,16 @@ deepStrictEqual(await extraction.runSessionExtraction(null, {}), {
   },
 });
 console.log("ESM session extraction and Track review verified");
+
+const corpusNamespace = await import("@sentropic/engram/corpus");
+for (const name of ["writeTrainingProjection", "verifyRelease", "verifySplit"]) {
+  if (typeof corpusNamespace[name] !== "function") {
+    throw new Error(`Missing ESM corpus export: ${name}`);
+  }
+}
+for (const forbidden of ["advanceFrame", "latentQuery", "learningReceipt"]) {
+  if (forbidden in corpusNamespace) {
+    throw new Error(`Forbidden corpus export leaked onto packed surface: ${forbidden}`);
+  }
+}
+console.log("ESM corpus runtime exports verified");
