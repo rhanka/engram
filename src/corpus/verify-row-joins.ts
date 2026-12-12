@@ -1,11 +1,13 @@
 import { canonicalBytes } from "../ontology-guardian/canonical.js";
 import type { SealedRelease } from "./manifest.js";
 import type { Row } from "./membership-rows.js";
+import { checkCoverageRows, reviewBasisFor } from "./membership-rules.js";
 import { verifyAssertions } from "./verify-row-assertions.js";
 import { verifyEvidence } from "./verify-row-evidence.js";
 import { joinedRow, requireRow } from "./verify-row-tables.js";
 
 const index = (rows: readonly Row[], key: string): Map<unknown, Row> => new Map(rows.map((row) => [row[key], row]));
+const MENTION_STATUSES = ["resolved", "ambiguous", "unresolved"] as const;
 type Index = ReadonlyMap<unknown, Row>;
 
 function verifyMappingsAndMentions(mappings: readonly Row[], mentions: readonly Row[], fragments: Index, entities: Index, evidence: Index) {
@@ -26,10 +28,16 @@ function verifyMappingsAndMentions(mappings: readonly Row[], mentions: readonly 
     const anchor = joinedRow(evidence, row.evidence_id, "mention evidence");
     const fragment = joinedRow(fragments, row.fragment_id, "mention fragment");
     requireRow(anchor.source_ref === fragment.source_ref, `mention lineage: ${String(row.mention_id)}`);
-    requireRow(Array.isArray(row.candidate_ids), `mention candidate list: ${String(row.mention_id)}`);
-    for (const id of row.candidate_ids) {
+    const candidates = row.candidate_ids as unknown[];
+    const ordered = Array.isArray(candidates) && candidates.length > 0 && candidates.every((id, position) =>
+      typeof id === "string" && (position === 0 || Buffer.compare(Buffer.from(candidates[position - 1] as string, "utf8"), Buffer.from(id, "utf8")) < 0));
+    requireRow(ordered, `mention candidate list: ${String(row.mention_id)}`);
+    requireRow((MENTION_STATUSES as readonly string[]).includes(row.status as string), `mention status: ${String(row.mention_id)}`);
+    for (const id of candidates) {
       joinedRow(entities, id, "mention candidate entity");
     }
+    requireRow(row.status !== "resolved" || candidates.length === 1, `mention resolved candidates: ${String(row.mention_id)}`);
+    requireRow(row.status !== "ambiguous" || candidates.length > 1, `mention ambiguous candidates: ${String(row.mention_id)}`);
     if (row.status !== "resolved") {
       count(row.fragment_id);
     }
@@ -69,10 +77,13 @@ export function verifyRowJoins(tables: Record<string, Row[]>, release: SealedRel
     const sameExclusions = canonicalBytes(row.exclusion_refs) === canonicalBytes(source_plan.exclusions);
     requireRow(samePolicy && sameExclusions && Array.isArray(row.derived_from), `source split lineage: ${String(row.source_ref)}`);
   }
+  const releaseClass = release.producer === "graphlm-local-fixture" ? "fixture" : "independent";
   for (const [id, row] of fragments) {
     const source = joinedRow(sources, row.source_ref, "fragment source");
     requireRow(row.producer === release.producer_versions.producer, `fragment producer: ${String(id)}`);
     requireRow(row.input_sha256 === source.raw_sha256, `fragment input: ${String(id)}`);
+    requireRow(typeof row.review_basis === "string", `fragment review basis: ${String(id)}`);
+    reviewBasisFor(row.review_basis, { grammar: row.grammar_digest !== null, prompt: row.prompt_digest !== null }, releaseClass);
   }
   verifyEvidence(tables.evidence!, sources, renditions);
   const links = { assertions, sources, fragments, evidence, entities };
@@ -80,11 +91,13 @@ export function verifyRowJoins(tables: Record<string, Row[]>, release: SealedRel
   const assertionCounts = verifyAssertions(links, tables.assertion_evidence!, singleValued);
   const unresolvedCounts = verifyMappingsAndMentions(tables.entity_mappings!, tables.mentions!, fragments, entities, evidence);
   verifyMembers(hyperedges, tables.hyperedge_members!, fragments, entities, evidence);
+  checkCoverageRows(tables.coverage!);
   requireRow(tables.coverage!.length === fragments.size, "coverage inventory: expected one row per fragment");
   for (const row of tables.coverage!) {
     const fragment = joinedRow(fragments, row.fragment_id, "coverage fragment");
     const source = sources.get(fragment.source_ref)!;
     requireRow(fragment.source_ref === row.source_ref && source.family_id === row.split_component, `coverage lineage: ${String(row.fragment_id)}`);
+    requireRow(row.exclusion_reason !== "plan-exclusion" || (source_plan.exclusions as string[]).includes(row.source_ref as string), `coverage exclusion provenance: ${String(row.fragment_id)}`);
     const assertionsMatch = row.assertion_count === (assertionCounts.get(row.fragment_id) ?? 0);
     const unresolvedMatch = row.unresolved_count === (unresolvedCounts.get(row.fragment_id) ?? 0);
     requireRow(assertionsMatch && unresolvedMatch, `coverage counts: ${String(row.fragment_id)}`);

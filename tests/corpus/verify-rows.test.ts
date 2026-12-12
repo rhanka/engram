@@ -199,6 +199,24 @@ function evidenceRange(start: string, end: string): Mutation {
   });
 }
 
+function coveragePair(status: string, reason: string | null): Mutation {
+  return withRows((tables) => {
+    const coverage = tables.coverage![0]!;
+    coverage.status = status;
+    coverage.exclusion_reason = reason;
+  });
+}
+
+function mentionMutation(change: (mention: Row, tables: Tables) => void, status: string): Mutation {
+  return withRows((tables) => {
+    change(tables.mentions!.find((mention) => mention.status === status)!, tables);
+  });
+}
+
+const scopeForeign = (table: string): Mutation => withRows((tables) => {
+  tables[table]![0]!.scope_ref = "foreign";
+});
+
 const rules: { name: string; vectors: Vector[] }[] = [
   {
     name: "L06-1: two fragments with different producer labels: the dissenting fragment is rejected, even when both modes are supported",
@@ -223,25 +241,64 @@ const rules: { name: string; vectors: Vector[] }[] = [
         tables.coverage!.pop();
       }), /coverage inventory/],
       ["duplicate coverage", coverageDuplicate, /coverage.*duplicate primary key/],
+      ["coverage status vocabulary", coveragePair("foreign", "withdrawn"), /coverage/],
+      ["coverage reason vocabulary", coveragePair("excluded", "foreign"), /coverage/],
+      ["included with exclusion reason", coveragePair("included", "withdrawn"), /coverage/],
+      ["excluded without exclusion reason", coveragePair("excluded", null), /coverage/],
+      ["plan-exclusion provenance", coveragePair("excluded", "plan-exclusion"), /coverage exclusion provenance/],
+      ["coverage source lineage", withRows((tables) => {
+        tables.coverage![0]!.source_ref = tables.coverage!.find((row) => row.source_ref !== tables.coverage![0]!.source_ref)!.source_ref;
+      }), /coverage lineage/],
     ],
   },
   {
     name: "L06-4: ambiguous injected as a mapping kind is rejected; the ambiguity stays in the mention status and its candidate IDs",
     vectors: [["mapping kind", withRows((tables) => {
       tables.entity_mappings![0]!.kind = "ambiguous";
-    }), /mapping kind/]],
+    }), /mapping kind/],
+    ["alias mapping target", withRows((tables) => {
+      tables.entity_mappings!.find((row) => row.kind === "alias")!.canonical_id = null;
+    }), /canonical mapping entity/],
+    ["redirect mapping target", withRows((tables) => {
+      tables.entity_mappings!.find((row) => row.kind === "redirect")!.canonical_id = "missing";
+    }), /canonical mapping entity/],
+    ["mention status vocabulary", mentionMutation((mention) => {
+      mention.status = "foreign";
+    }, "ambiguous"), /mention status:/],
+    ["resolved mention candidates", mentionMutation((mention, tables) => {
+      mention.candidate_ids = tables.entities!.slice(0, 2).map((entity) => entity.entity_id);
+    }, "resolved"), /mention resolved candidates/],
+    ["ambiguous mention candidates", mentionMutation((mention) => {
+      mention.candidate_ids = [mention.candidate_ids[0]];
+    }, "ambiguous"), /mention ambiguous candidates/],
+    ["duplicate mention candidates", mentionMutation((mention) => {
+      mention.candidate_ids = [mention.candidate_ids[0], mention.candidate_ids[0]];
+    }, "ambiguous"), /mention candidate list/],
+    ["empty mention candidates", mentionMutation((mention) => {
+      mention.candidate_ids = [];
+    }, "resolved"), /mention candidate list/],
+    ["unsorted mention candidates", mentionMutation((mention) => {
+      mention.candidate_ids = [...(mention.candidate_ids as string[])].reverse();
+    }, "ambiguous"), /mention candidate list/]],
   },
   {
     name: "L06-5: one scoped row moved to another scope is rejected",
     vectors: [["row scope", withRows((tables) => {
       tables.mentions![0]!.scope_ref = "foreign";
-    }), /mentions.*scope/]],
+    }), /mentions.*scope/],
+    ["entity scope", scopeForeign("entities"), /entities scope/],
+    ["mapping scope", scopeForeign("entity_mappings"), /entity_mappings scope/],
+    ["assertion scope", scopeForeign("assertions"), /assertions scope/],
+    ["hyperedge scope", scopeForeign("hyperedges"), /hyperedges scope/],
+    ["coverage scope", scopeForeign("coverage"), /coverage scope/]],
   },
   {
     name: "L06-6: an empty range, then a cut inside a multibyte character: both are rejected before resolution",
     vectors: [
       ["empty range", evidenceRange("88", "88"), /corpus-span-empty/],
       ["UTF-8 boundary", evidenceRange("89", "95"), /corpus-span-utf8-boundary/],
+      ["reversed range", evidenceRange("95", "88"), /corpus-span-range/],
+      ["out-of-bounds range", evidenceRange("88", "99999"), /corpus-span-range/],
     ],
   },
   {
@@ -276,6 +333,10 @@ const projections: Vector[] = [
   ["plan scope", (_, __, ___, envelope) => {
     envelope.source_plan.scope_ref = "foreign";
     reseal(envelope, { source_plan: sha(canonicalBytes(envelope.source_plan)) });
+  }, /corpus-release-plan/],
+  ["body purpose", (_, __, ___, envelope) => {
+    envelope.body.purpose_ref = "foreign";
+    envelope.release_id = digestFor("engram-corpus/release/v1", envelope.body);
   }, /corpus-release-plan/],
   ["policy purpose", (_, __, ___, envelope) => {
     envelope.policies.purpose_ref = "foreign";
@@ -465,10 +526,93 @@ const additional: Vector[] = [
   ["coverage lineage", changeField("coverage", "split_component", "foreign"), /coverage lineage/],
   ["coverage assertion count", changeField("coverage", "assertion_count", 99), /coverage counts/],
   ["coverage unresolved count", changeField("coverage", "unresolved_count", 99), /coverage counts/],
+  ["source permitted_use lineage", changeField("sources", "permitted_use", "foreign"), /source split lineage/],
+  ["source split field lineage", changeField("sources", "split", "foreign"), /source split lineage/],
+  ["source cutoff lineage", changeField("sources", "cutoff_ref", "foreign"), /source split lineage/],
+  ["source exclusion lineage", changeField("sources", "exclusion_refs", ["foreign"]), /source split lineage/],
+  ["source derived_from lineage", changeField("sources", "derived_from", {}), /source split lineage/],
+  ["invalid score origin", changeField("assertions", "score_origin", "foreign"), /invalid score basis/],
+  ["invalid origin_refs", changeField("assertions", "origin_refs", { invalid: true }), /assertion lineage or orientation/],
+  ["invalid qualifiers type", changeField("assertions", "qualifiers", {}), /assertion lineage or orientation/],
+  ["assertion fragment source mismatch", withRows((tables) => {
+    const assertion = tables.assertions![0]!;
+    assertion.fragment_id = tables.fragments!.find((fragment) => fragment.source_ref !== assertion.source_ref)!.fragment_id;
+    rekeyAssertions(tables);
+  }), /assertion lineage or orientation/],
+  ["primary evidence identity", withRows((tables) => {
+    const assertion = tables.assertions!.find(literal)!;
+    assertion.evidence_version = tables.evidence!.find((item) =>
+      item.source_ref === assertion.source_ref && item.evidence_id !== assertion.evidence_version)!.evidence_id;
+    rekeyAssertions(tables);
+  }), /primary assertion evidence/],
+  ["primary evidence source", withRows((tables) => {
+    const assertion = tables.assertions!.find(literal)!;
+    const otherFragment = tables.fragments!.find((fragment) => fragment.source_ref !== assertion.source_ref)!;
+    assertion.source_ref = otherFragment.source_ref;
+    assertion.fragment_id = otherFragment.fragment_id;
+    rekeyAssertions(tables);
+  }), /primary assertion evidence/],
+  ["object kind vocabulary", changeField("assertions", "object_kind", "foreign", literal), /literal object union/],
+  ["literal bytes required", changeField("assertions", "literal_bytes", null, literal), /literal object union/],
+  ["literal datatype required", changeField("assertions", "literal_datatype", null, literal), /literal object union/],
+  ["entity object datatype union", changeField("assertions", "literal_datatype", "x", entity), /entity object union/],
+  ["revision valid_from", changeField("assertions", "valid_from_ms", "1", (item) => item.validity_kind === "source_revision"), /revision membership/],
+  ["interval valid_from required", withRows((tables) => {
+    Object.assign(tables.assertions![0]!, { validity_kind: "interval_ms", source_version: null, valid_from_ms: null, valid_to_ms: "2" });
+  }), /invalid time interval/],
+  ["interval source_version forbidden", withRows((tables) => {
+    Object.assign(tables.assertions![0]!, { validity_kind: "interval_ms", source_version: "foreign", valid_from_ms: "1", valid_to_ms: "2" });
+  }), /invalid time interval/],
+  ["validity kind vocabulary", withRows((tables) => {
+    Object.assign(tables.assertions![0]!, { validity_kind: "foreign", source_version: null, valid_from_ms: "1", valid_to_ms: "2" });
+  }), /invalid time interval/],
+  ["unanchored slice", changeField("evidence", "slice_sha256", missingDigest, unanchored), /unanchored evidence/],
+  ["unanchored end", changeField("evidence", "end", "1", unanchored), /unanchored evidence/],
+  ["evidence text lineage", changeField("evidence", "text_sha256", missingDigest, anchored), /evidence lineage/],
+  ["evidence rendition source lineage", withRows((tables) => {
+    const evidence = tables.evidence!.find(anchored)!;
+    const other = tables.sources!.find((source) => source.source_ref !== evidence.source_ref)!;
+    const rendition = row(tables, "renditions", "rendition_id", evidence.rendition_id);
+    evidence.source_ref = other.source_ref;
+    evidence.source_sha256 = other.raw_sha256;
+    rekeyEvidence(tables, evidence, digestFor("engram-corpus/evidence/v1", evidencePreimage(
+      evidence.source_ref as string, evidence.source_sha256 as string, evidence.text_sha256 as string,
+      rendition.conversion, evidence.start as string, evidence.end as string, evidence.role as string,
+    )));
+  }), /evidence lineage/],
+  ["malformed qualifier shape", withRows((tables) => {
+    const assertion = tables.assertions!.find(literal)!;
+    const qualifiers = [["only-one"]];
+    const object = ["literal", ["base64url", assertion.literal_bytes], assertion.literal_datatype, assertion.literal_unit, assertion.literal_language];
+    assertion.qualifiers = qualifiers;
+    assertion.fact_key = digestFor("engram-corpus/fact/v1", factPreimage(
+      assertion.scope_ref as string, assertion.subject_id as string, assertion.predicate as string, object, qualifiers));
+    assertion.slot_key = slotKeyFor(assertion.predicate as string, fixture.envelope.ontology.single_valued,
+      assertion.scope_ref as string, assertion.subject_id as string, qualifiers);
+    rekeyAssertions(tables);
+  }), /assertion qualifiers/],
 ];
 
 it.each(additional)("refuses %s with a valid physical seal", (name, mutate, diagnostic) => {
   refuse(profiles[0], [name, mutate, diagnostic]);
+});
+
+it("fragment review basis is closed and producer compatible in both profiles", () => {
+  for (const producer of profiles) {
+    refuse(producer, ["review basis vocabulary", changeField("fragments", "review_basis", "foreign"), /review basis/]);
+    refuse(producer, ["deterministic review basis", withRows((tables) => {
+      tables.fragments!.find((fragment) => fragment.grammar_digest === null)!.review_basis = "deterministic";
+    }), /deterministic needs grammar/]);
+    refuse(producer, ["llm-dual-judged review basis", withRows((tables) => {
+      tables.fragments!.find((fragment) => fragment.prompt_digest === null)!.review_basis = "llm-dual-judged";
+    }), /llm-dual-judged needs a prompt/]);
+  }
+  refuse(profiles[1], ["synthetic-fixture review basis", changeField("fragments", "review_basis", "synthetic-fixture"),
+    /synthetic-fixture is a fixture-only/]);
+  const { directory, envelope } = makeRelease(profiles[0], withRows((tables) => {
+    tables.fragments!.find((fragment) => fragment.grammar_digest !== null && fragment.prompt_digest === null)!.review_basis = "deterministic";
+  }));
+  expect(verifyCorpusRows(profile, directory, envelope)).toBe(envelope.body.logical_state_digest);
 });
 
 it("refuses a wrong shard distribution with a valid physical seal", () => {
@@ -489,6 +633,7 @@ const wireVectors = [
   ["a null in a required field", "entities", "display_name", null, /display_name is null/],
   ["noncanonical JSON", "mentions", "candidate_ids", '["Blue", "dispatch"]', /candidate_ids is not canonical JSON/],
   ["a nonfinite score", "assertions", "raw_score", Infinity, /raw_score is not finite/],
+  ["a null review_basis", "fragments", "review_basis", null, /review_basis is null/],
 ] as const;
 
 it.each(wireVectors)("refuses %s in decoded Arrow data", (_, table, column, value, diagnostic) => {
