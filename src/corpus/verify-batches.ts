@@ -1,7 +1,6 @@
 // Corpus physical verification: record batches, blocks and messages (plan/11 P15).
-import { MessageHeader } from "apache-arrow/fb/message-header";
-import { MetadataVersion } from "apache-arrow/fb/metadata-version";
 import type { BoundArrowTable } from "./arrow.js";
+import { MessageHeader, MetadataVersion } from "./arrow-fb-enums.js";
 import { checkBuffers } from "./verify-buffers.js";
 import { fail } from "./verify-error.js";
 import { FlatBuffer } from "./verify-flatbuffer.js";

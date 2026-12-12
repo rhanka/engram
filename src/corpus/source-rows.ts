@@ -12,7 +12,7 @@ export interface ProducerEntity { scope_ref: unknown; entity_id: unknown; displa
 export interface ProducerMapping { mapping_id: unknown; scope_ref: unknown; producer_entity_id: unknown; kind: unknown; canonical_id: unknown; surface: unknown; mapping_version: unknown; fragment_id: unknown; }
 export interface ProducerMention { mention_id: unknown; scope_ref: unknown; status: unknown; candidates: unknown; evidence_id: unknown; fragment_id: unknown; }
 /** Plan facts the rows carry: a conversion is data the producer publishes, never the media digest. */
-export interface ProjectionExtras { conversions?: Record<string, { tool: string; sha256: string }>; permitted_use?: string; }
+export interface ProjectionExtras { conversions?: Record<string, { tool: string; sha256: string }>; permitted_use?: string; exclusions?: readonly string[]; }
 export type SourceRowsPlan = AdmittedCommittedPlan & ProjectionExtras;
 export type EntityTable = { scope_ref: string; entity_id: string }[];
 export interface ProjectionInputs { entities?: readonly ProducerEntity[]; mappings?: readonly ProducerMapping[]; mentions?: readonly ProducerMention[]; }
@@ -56,7 +56,7 @@ export function projectSources(plan: SourceRowsPlan): { sources: Record<string, 
     source_version: commit, tree: text(input.tree, "tree"), blob: text(input.blob, "blob"), raw_sha256: input.raw_sha256,
     permitted_use: text(plan.permitted_use, "permitted_use"), family_id: text(plan.familyId, "family_id"),
     dedup_clusters: canonicalBytes([...input.dedup_clusters].sort(byBytes)), split: text(plan.planSplit, "split"),
-    cutoff_ref: text(plan.cutoffUtc, "cutoff_ref"), derived_from: canonicalBytes([]), exclusion_refs: canonicalBytes([]) }));
+    cutoff_ref: text(plan.cutoffUtc, "cutoff_ref"), derived_from: canonicalBytes([]), exclusion_refs: canonicalBytes([...(plan.exclusions ?? [])]) }));
   const renditions = rows.map(({ input, source }) => {
     const conversion = plan.conversions?.[input.source_ref], declared = conversion === undefined ? null : { tool: text(conversion.tool, "conversion") };
     const textSha = conversion === undefined ? sha(source.bytes) : (isDigest(conversion.sha256) ? conversion.sha256 : fail("corpus-rows-invalid", `${input.source_ref}.text_sha256 must be a sha256 digest`));
