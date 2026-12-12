@@ -1,9 +1,6 @@
 // Corpus physical verification: IPC structure checks before open (plan/11 P15).
-import { Endianness } from "apache-arrow/fb/endianness";
-import { MetadataVersion } from "apache-arrow/fb/metadata-version";
-import { Precision } from "apache-arrow/fb/precision";
-import { Type } from "apache-arrow/fb/type";
 import type { ArrowFieldDescriptor, BoundArrowProfile, BoundArrowTable } from "./arrow.js";
+import { Endianness, MetadataVersion, Precision, Type } from "./arrow-fb-enums.js";
 import { fail } from "./verify-error.js";
 import { type FbTable, FlatBuffer } from "./verify-flatbuffer.js";
 
