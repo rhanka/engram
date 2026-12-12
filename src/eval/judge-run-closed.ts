@@ -9,10 +9,15 @@ import { JUDGE_SUB_CAUSES, type JudgeSubCause } from "./judge-manifest-ledger.js
 import type { JudgeTrio } from "./judge-trio.js";
 import type { JudgeCiteUnit, JudgeIdentity, JudgeReasonCode, JudgeSeat, Sha256Hex } from "./judge-types.js";
 
-/** One unit of `N_judge`: a verified `J-CITE` citation flagged residual or diagnostic audit. */
+/**
+ * One unit of `N_judge`: a verified `J-CITE` citation flagged residual or
+ * diagnostic audit, plus the source-context excerpt the bundle snapshot supplies.
+ */
 export interface JudgeRunUnit {
   readonly unitId: string;
   readonly citation: JudgeCiteUnit;
+  /** Source-context excerpt from the verified snapshot identified by `citation.sourceSha256` (§5.1). */
+  readonly excerpt: string;
   readonly isAudit: boolean;
 }
 /** Fixed `J-CITE` v1 inputs (§5.1): the four inputs plus the judge's own rubric identity, nothing else. */
@@ -23,6 +28,7 @@ export interface JudgePromptPayload {
   readonly fieldPath: string;
   readonly quote: string;
   readonly sourceSha256: Sha256Hex;
+  readonly excerpt: string;
 }
 export interface SeatRequest {
   readonly seat: JudgeSeat;
@@ -95,8 +101,9 @@ function assertUnits(value: unknown): void {
   if (!Array.isArray(value)) fail("units must be an array");
   const ids = new Set<string>();
   for (const raw of value) {
-    const entry = closed(raw, ["unitId", "citation", "isAudit"], [], "judge unit");
+    const entry = closed(raw, ["unitId", "citation", "excerpt", "isAudit"], [], "judge unit");
     if (!txt(entry.unitId)) fail("judge unit unitId must be trimmed non-empty");
+    if (!nonBlank(entry.excerpt)) fail("judge unit excerpt must be non-blank source-context text");
     if (typeof entry.isAudit !== "boolean") fail("judge unit isAudit must be boolean");
     if (ids.has(entry.unitId)) fail("judge unit unitIds must be distinct");
     ids.add(entry.unitId);

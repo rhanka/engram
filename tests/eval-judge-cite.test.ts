@@ -198,7 +198,14 @@ function manifestOf(specs: readonly CiteSpec[]): CitationValidatorBundleManifest
   }));
   const sources: Record<string, unknown> = {};
   for (const sha of shas) {
-    sources[sha] = { kind: "html", sourceId: sha, sha256: sha, sanitizedHtml: "<p>x</p>" };
+    const cited = specs.flatMap((spec) => spec.citations).find((c) => c.sha === sha);
+    sources[sha] = {
+      kind: "html",
+      sourceId: sha,
+      sha256: sha,
+      sanitizedHtml: "<p>x</p>",
+      plainText: `Paragraphe amont sans rapport. ${cited?.quote ?? ""} Suite du paragraphe aval.`,
+    };
   }
   const streams = specs.map((spec) => ({
     stream: { scopeRef: fx.scopeRef, subjectRef: spec.entityId, slot: spec.slotKey },
@@ -534,6 +541,8 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     const plain = enumerateCiteJudgeUnits(verified);
     expect(plain.map((unit) => unit.citation.citationId)).toEqual(["cit-b1", "cit-b2", "cit-b2", "cit-a1"]);
     expect(plain.every((unit) => unit.isAudit === false)).toBe(true);
+    expect(plain[0]!.excerpt).toContain("Paragraphe amont sans rapport. 100 Rue B");
+    expect(plain[0]!.excerpt).not.toBe(plain[0]!.citation.quote);
     expect(new Set(plain.map((unit) => unit.unitId)).size).toBe(plain.length);
     expect(plain[1]!.unitId).not.toBe(plain[2]!.unitId);
     const auditTarget = plain[2]!;

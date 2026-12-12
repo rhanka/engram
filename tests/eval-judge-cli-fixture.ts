@@ -121,7 +121,15 @@ function manifestOf(specs: readonly CiteSpec[]): CitationValidatorBundleManifest
   }));
   const sources: Record<string, unknown> = {};
   for (const sha of shas) {
-    sources[sha] = { kind: "html", sourceId: sha, sha256: sha, sanitizedHtml: "<p>x</p>" };
+    const cited = specs.flatMap((spec) => spec.citations).find((c) => c.sha === sha);
+    const quote = cited?.quote ?? "";
+    sources[sha] = {
+      kind: "html",
+      sourceId: sha,
+      sha256: sha,
+      sanitizedHtml: "<p>x</p>",
+      plainText: `Paragraphe amont sans rapport. ${quote} Suite du paragraphe aval.`,
+    };
   }
   const streams = specs.map((spec) => ({
     stream: { scopeRef: fx.scopeRef, subjectRef: spec.entityId, slot: spec.slotKey },

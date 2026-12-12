@@ -19,6 +19,7 @@ import { resumeBundle } from "../src/citation-validator/resume.js";
 import { bundleDigestOf, parseBundleManifest, parseJudgeVerdicts, parseVerdictLedger } from "../src/citation-validator/schemas.js";
 import type { EntityFieldSlot } from "../src/citation-validator/types.js";
 import { runJudgeCiteCli } from "../src/eval/judge-cite-cli.js";
+import { judgeCitePromptDigest } from "../src/eval/judge-cite-prompt.js";
 import { parseJudgeRunManifest } from "../src/eval/judge-manifest.js";
 import { judgeKeyOf } from "../src/eval/judge-key.js";
 import { parseJudgeTieBreak } from "../src/eval/judge-tiebreak.js";
@@ -26,13 +27,21 @@ import { verifyJudgeRunEvidence } from "../src/eval/judge-verify.js";
 import { digestOfPreimage } from "../src/ontology-guardian/canonical.js";
 import {
   CDIG, DIG, IT, ONT, SV, citeUnitOf, cliConfig, cliSetup, defaultSpecs, devBinding, discoveryBinding,
-  fx, makePort, readJson, rejectB, scratchDir, type CliConfigShape,
+  fx, makePort, readJson, rejectB, scratchDir, seatOf, type CliConfigShape,
 } from "./eval-judge-cli-fixture.js";
 
 const peerMissingMeshDeps = {
   loadMeshRuntime: async (): Promise<never> => {
     throw new Error("Cannot find package '@sentropic/llm-mesh'");
   },
+};
+// The production port resolves a seat only when its identity carries the effective
+// J-CITE prompt digest and the maker map places it: production seat ids, real digest.
+const effectiveIdentity = (model: string, modelVersion: string | null) => ({ model, modelVersion, promptDigest: judgeCitePromptDigest() });
+const effectiveTrio = {
+  primaryA: seatOf("atlas-seat-1", effectiveIdentity("model-a", null)),
+  primaryB: seatOf("boreal-seat-1", effectiveIdentity("model-b", "v1")),
+  tieBreaker: seatOf("coral-seat-1", effectiveIdentity("model-c", "v2")),
 };
 const cliCodeOf = async (run: () => Promise<unknown>): Promise<string> => {
   try {
@@ -83,7 +92,12 @@ describe("eval judge CLI (EM-J3b/L08b, SPEC s11)", () => {
       expect(readSrc(rel).includes("llm-mesh-bridge")).toBe(false);
       expect(readSrc(rel).includes("judge-cite-cli-mesh-child")).toBe(false);
       expect(readSrc(rel).includes("judge-cite-cli-mesh-port")).toBe(false);
+      expect(readSrc(rel).includes("file://")).toBe(false);
+      expect(readSrc(rel).includes("pathToFileURL")).toBe(false);
+      expect(readSrc(rel).includes("import.meta.resolve")).toBe(false);
     }
+    // One dynamic import, lazily, resolved by Node alone: never rewritten to a URL.
+    expect(readSrc("src/eval/judge-mesh-runtime.ts").split("import(").length - 1).toBe(1);
     const port = makePort();
     const refused = await cliCodeOf(() => runJudgeCiteCli({
       partition: "test",
@@ -267,7 +281,7 @@ describe("eval judge CLI (EM-J3b/L08b, SPEC s11)", () => {
   }, 120_000);
 
   it("default_port_peer_missing_refused_before_writes", async () => {
-    const setup = cliSetup({});
+    const setup = cliSetup({ config: cliConfig({ trio: effectiveTrio }) });
     const seen = await cliCodeOf(() => runJudgeCiteCli(setup.options, { meshDeps: peerMissingMeshDeps }));
     expect(seen.startsWith("JUDGE_PORT_UNCONFIGURED|")).toBe(true);
     expect(existsSync(setup.options.outDir)).toBe(false);
@@ -378,7 +392,7 @@ describe("eval judge refusal zero-write invariant (EM-J3b fixr1 M2)", () => {
     expect(configSeen).toContain("judge-cite cli config");
     expectUntouched(configParent.dir, configParent.outDir);
     expect(configPort.calls).toEqual([]);
-    const portSetup = cliSetup({});
+    const portSetup = cliSetup({ config: cliConfig({ trio: effectiveTrio }) });
     const portParent = isolatedOut();
     const portSeen = await cliCodeOf(() => runJudgeCiteCli({
       ...portSetup.options,
