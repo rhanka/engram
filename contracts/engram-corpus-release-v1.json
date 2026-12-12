@@ -1,0 +1,467 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:engram:schema:corpus-release:v1",
+  "title": "Engram corpus producer release envelope v1",
+  "description": "Engram producer envelope derived from the GraphLM fixture-release v1 schema (plan/11 P14).",
+  "type": "object",
+  "properties": {
+    "producer": {
+      "enum": [
+        "graphlm-local-fixture",
+        "@sentropic/engram"
+      ]
+    },
+    "release_label": {
+      "type": "string",
+      "minLength": 1
+    },
+    "release_id": {
+      "$ref": "#/$defs/digest"
+    },
+    "body": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "engram_corpus_release_v1"
+        },
+        "scope_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purpose_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_plan": {
+          "$ref": "#/$defs/digest"
+        },
+        "source_versions_manifest": {
+          "$ref": "#/$defs/digest"
+        },
+        "cursor_by_authority": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "authority": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cursor": {
+                "$ref": "#/$defs/u64"
+              }
+            },
+            "required": [
+              "authority",
+              "cursor"
+            ],
+            "additionalProperties": false
+          },
+          "uniqueItems": true
+        },
+        "profile_digest": {
+          "description": "SHA-256 of the exact schemas/engram-corpus-arrow-v1.json file bytes.",
+          "$ref": "#/$defs/digest"
+        },
+        "producer_versions": {
+          "$ref": "#/$defs/digest"
+        },
+        "split_manifest": {
+          "$ref": "#/$defs/digest"
+        },
+        "policies": {
+          "$ref": "#/$defs/digest"
+        },
+        "logical_state_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "file_catalog": {
+          "$ref": "#/$defs/digest"
+        },
+        "required_features": {
+          "const": [
+            "directed-assertion-occurrences",
+            "exact-utf8-rendition-spans",
+            "explicit-score-basis",
+            "split-and-fragment-lineage",
+            "typed-object-union"
+          ]
+        },
+        "ontology": {
+          "type": "object",
+          "properties": {
+            "single_valued": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "single_valued"
+          ],
+          "additionalProperties": false
+        },
+        "lifecycle": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "schema",
+        "scope_ref",
+        "purpose_ref",
+        "source_plan",
+        "source_versions_manifest",
+        "cursor_by_authority",
+        "profile_digest",
+        "producer_versions",
+        "split_manifest",
+        "policies",
+        "logical_state_digest",
+        "parent",
+        "file_catalog",
+        "required_features",
+        "ontology",
+        "lifecycle"
+      ],
+      "additionalProperties": false
+    },
+    "source_plan": {
+      "type": "object",
+      "properties": {
+        "scope_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purpose_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "permitted_use": {
+          "type": "string",
+          "minLength": 1
+        },
+        "family_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "split": {
+          "enum": [
+            "train",
+            "validation",
+            "test"
+          ]
+        },
+        "cutoff_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "grouping": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source_ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uri": {
+                "type": "string",
+                "minLength": 1
+              },
+              "tree": {
+                "type": "string",
+                "minLength": 1
+              },
+              "blob": {
+                "type": "string",
+                "minLength": 1
+              },
+              "raw_sha256": {
+                "$ref": "#/$defs/digest"
+              },
+              "dedup_clusters": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "source_ref",
+              "uri",
+              "tree",
+              "blob",
+              "raw_sha256",
+              "dedup_clusters"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "scope_ref",
+        "purpose_ref",
+        "permitted_use",
+        "family_id",
+        "split",
+        "cutoff_ref",
+        "grouping",
+        "exclusions",
+        "inputs"
+      ],
+      "additionalProperties": false
+    },
+    "source_versions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tree": {
+            "type": "string",
+            "minLength": 1
+          },
+          "blob": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "source_ref",
+          "source_version",
+          "tree",
+          "blob"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "producer_versions": {
+      "type": "object",
+      "properties": {
+        "producer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "derivation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "writer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "arrow": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "producer",
+        "derivation",
+        "writer",
+        "arrow"
+      ],
+      "additionalProperties": false
+    },
+    "split_manifest": {
+      "type": "object",
+      "properties": {
+        "grouping": {
+          "type": "string",
+          "minLength": 1
+        },
+        "family_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "split": {
+          "enum": [
+            "train",
+            "validation",
+            "test"
+          ]
+        },
+        "cutoff_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "grouping",
+        "family_id",
+        "split",
+        "cutoff_ref",
+        "members"
+      ],
+      "additionalProperties": false
+    },
+    "policies": {
+      "type": "object",
+      "properties": {
+        "permitted_use": {
+          "type": "string",
+          "minLength": 1
+        },
+        "purpose_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "byte_view": {
+          "enum": [
+            "synthetic-fixture",
+            "committed-source",
+            "prefix-redacted"
+          ]
+        }
+      },
+      "required": [
+        "permitted_use",
+        "purpose_ref",
+        "byte_view"
+      ],
+      "additionalProperties": false
+    },
+    "lifecycle": {
+      "type": "object",
+      "properties": {
+        "withdrawn_assertion_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/digest"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "withdrawn_assertion_ids"
+      ],
+      "additionalProperties": false
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "enum": [
+              "sources",
+              "renditions",
+              "entities",
+              "entity_mappings",
+              "mentions",
+              "assertions",
+              "evidence",
+              "assertion_evidence",
+              "hyperedges",
+              "hyperedge_members",
+              "fragments",
+              "coverage"
+            ]
+          },
+          "shard": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^[a-z_]+/shard-[01]\\.arrow$"
+          },
+          "sha256": {
+            "$ref": "#/$defs/digest"
+          },
+          "bytes": {
+            "$ref": "#/$defs/u64"
+          },
+          "rows": {
+            "$ref": "#/$defs/u64"
+          }
+        },
+        "required": [
+          "role",
+          "shard",
+          "schema_version",
+          "path",
+          "sha256",
+          "bytes",
+          "rows"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 24,
+      "maxItems": 24
+    }
+  },
+  "required": [
+    "producer",
+    "release_label",
+    "release_id",
+    "body",
+    "source_plan",
+    "source_versions",
+    "producer_versions",
+    "split_manifest",
+    "policies",
+    "lifecycle",
+    "files"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "u64": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,18}|1[0-7][0-9]{18}|18[0-3][0-9]{17}|184[0-3][0-9]{16}|1844[0-5][0-9]{15}|18446[0-6][0-9]{14}|184467[0-3][0-9]{13}|1844674[0-3][0-9]{12}|184467440[0-6][0-9]{10}|1844674407[0-2][0-9]{9}|18446744073[0-6][0-9]{8}|1844674407370[0-8][0-9]{6}|18446744073709[0-4][0-9]{5}|184467440737095[0-4][0-9]{4}|18446744073709550[0-9]{3}|18446744073709551[0-5][0-9]{2}|1844674407370955160[0-9]{1}|1844674407370955161[0-5])$",
+      "description": "Canonical decimal UInt64. At most 18446744073709551615."
+    }
+  }
+}
