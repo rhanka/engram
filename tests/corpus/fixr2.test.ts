@@ -1,6 +1,6 @@
 // P17 fix r2 unit regressions: split reconciliation counting (B1), sealed-receipt exit derivation (B2),
-// split-receipt release binding and unevaluated checks (B3), coverage range endpoints and permitted
-// exclusions (B4/M2), and the contract owner's policy input (M1, RULINGS §6.1). CLI cases live in commands.test.ts.
+// split-receipt release binding and unevaluated checks (B3), coverage range endpoints, unknown source extents and
+// permitted exclusions (B4/M2), and the contract owner's policy input (M1, RULINGS §6.1). CLI cases live in commands.test.ts.
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -87,6 +87,17 @@ describe("M2/B4 coverage completeness", () => {
       .toContain("range endpoints outside");
     expect(coverageGaps([included(ENTRY)], want, declared([{ source_ref: ENTRY, start: -1, end: 5 }])).join("\n"))
       .toContain("range endpoints outside");
+  });
+  it("refuses a declaration whose source establishes no byte extent, instead of judging it against an unknown bound", () => {
+    // The required bound is [0, extent): without an extent a plausible-looking endpoint pair would pass unjudged.
+    const range = [{ source_ref: ENTRY, start: 0, end: 25 }];
+    expect(coverageGaps([included(ENTRY)], want, { ranges: range, extents: {} })).toHaveLength(1);
+    expect(coverageGaps([included(ENTRY)], want, { ranges: range, extents: {} }).join("\n"))
+      .toContain(`coverage: ${ENTRY} [0,?): the release establishes no byte extent`);
+    expect(coverageGaps([included(ENTRY)], want, { ranges: range, extents: { [ENTRY]: Number.NaN } }).join("\n"))
+      .toContain(`coverage: ${ENTRY} [0,?): the release establishes no byte extent`);
+    // The same declaration is judgeable once the release establishes the extent.
+    expect(coverageGaps([included(ENTRY)], want, declared(range))).toEqual([]);
   });
   it("a permitted metadata-only exclusion with no coverage row is not a gap; a declared row for it must be excluded with a reason", () => {
     const ok = declared([{ source_ref: ENTRY, start: 2, end: 9 }]);
