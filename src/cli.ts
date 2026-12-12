@@ -3648,6 +3648,9 @@ export async function main(): Promise<void> {
     .option("--concurrency <n>", "Direct backend semantic chunk concurrency", "4")
     .option("--token-budget <n>", "Approximate direct backend token budget per semantic chunk", "60000")
     .option("--no-cluster", "Write the raw merged extraction and skip graph clustering/reporting")
+    .option("--projection <name>", "Corpus projection route: 'training' writes a sealed Arrow release and one JSON receipt to stdout")
+    .option("--source-plan <path>", "Committed source plan JSON for --projection training")
+    .option("--require-coverage", "Refuse the training build when any required range is uncovered")
     .option("--no-description", "Skip the node-description enrichment stage")
     .option("--no-label", "Skip the salient community-label enrichment stage")
     .option("--description-mode <mode>", "Description execution: 'assistant' (default, emit instructions, no key) or 'direct' (explicit, requires API key)")
@@ -3662,6 +3665,11 @@ export async function main(): Promise<void> {
       [] as string[],
     )
     .action(async (inputPath, opts) => {
+      if (opts.projection === "training") {
+        const { runExtractTraining, emitCommandResult } = await import("./corpus/commands.js");
+        emitCommandResult(await runExtractTraining({ inputPath, sourcePlanPath: opts.sourcePlan, outPath: opts.out, requireCoverage: opts.requireCoverage === true }));
+        return;
+      }
       try {
         const root = resolve(inputPath);
         if (!existsSync(root)) {
@@ -6255,6 +6263,9 @@ export async function main(): Promise<void> {
     .action(() => {
       process.exit(0);
     });
+
+  const { registerCorpusCommands } = await import("./corpus/commands.js");
+  registerCorpusCommands(program);
 
   registerJudgeCommands(program);
 

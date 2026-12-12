@@ -1,0 +1,58 @@
+// Corpus projection verify: sealed build receipt loaded before the manifest (plan/11 P17, split by responsibility).
+import { resolve } from "node:path";
+import { bindArrowProfile } from "./arrow.js";
+import { decodeText, freshChecks, install, loadManifest, loadSealed, msg, readBytes, sha256, type CommandResult } from "./commands-shared.js";
+import { logicalStateDigest, checkReleaseEnvelope } from "./manifest.js";
+import { VERIFY_DOMAIN, coverageDigestOf, sealReceipt, verifyBody, type ReceiptBody } from "./receipts.js";
+import { readCommittedPlan } from "./sources.js";
+import { verifyCorpusFiles } from "./verify-files.js";
+import { verifyRowJoins } from "./verify-row-joins.js";
+import { decodeCorpusTables } from "./verify-row-tables.js";
+export interface VerifyArgs { manifestPath: string; sourcePlanPath?: string; }
+export async function runVerify(args: VerifyArgs): Promise<CommandResult> {
+  const { build } = install(); const seen: Partial<ReceiptBody> = {}; const checks = freshChecks();
+  const finish = (disposition: string, diagnostics: string[]): CommandResult => ({ exitCode: disposition === "verified" ? 0 : 1,
+    receipt: sealReceipt(verifyBody(build, { ...seen, checks, disposition, diagnostics }), VERIFY_DOMAIN) });
+  try {
+    const sealed = loadSealed(args.manifestPath); // before any manifest access: the expectation comes from the sealed receipt
+    seen.scope_ref = sealed.body["scope_ref"] ?? null; seen.purpose_ref = sealed.body["purpose_ref"] ?? null;
+    seen.input_schema = sealed.body["input_schema"] ?? null; seen.fragment_catalog_digest = sealed.body["fragment_catalog_digest"] ?? null;
+    seen.expected_release_id = sealed.body["release_id"] ?? null;
+    if (!args.sourcePlanPath) throw new Error("--source-plan: field is required for projection verify");
+    const planBytes = readBytes(resolve(args.sourcePlanPath), "source-plan"); seen.input_sha256 = sha256(planBytes);
+    const doc = readCommittedPlan(decodeText(planBytes, "source-plan"));
+    const profile = await bindArrowProfile();
+    const { dir, envelope } = loadManifest(args.manifestPath);
+    seen.observed_release_id = (envelope.release_id as string | undefined) ?? null;
+    seen.profile_digest = (envelope.body?.["profile_digest"] as string | undefined) ?? null;
+    seen.plan_digest = (envelope.body?.["source_plan"] as string | undefined) ?? null;
+    if (!Array.isArray(envelope.files)) { checks.integrity = "fail"; throw new Error("files: manifest.json catalogue is missing"); }
+    try { verifyCorpusFiles(profile, dir, envelope.files); checks.integrity = "pass"; }
+    catch (e) { checks.integrity = "fail"; throw e; }
+    const tables = decodeCorpusTables(profile, dir, envelope.files);
+    try { checkReleaseEnvelope(envelope, tables, profile); checks.authority = "pass"; }
+    catch (e) { checks.authority = "fail"; throw e; }
+    try { verifyRowJoins(tables, envelope); checks.joins = "pass"; }
+    catch (e) { checks.joins = "fail"; throw e; }
+    seen.logical_state_digest = logicalStateDigest(profile, tables);
+    seen.coverage_digest = coverageDigestOf(tables["coverage"] ?? []);
+    if (seen.coverage_digest !== sealed.body["coverage_digest"]) { checks.coverage = "fail";
+      throw new Error(`coverage_digest: ${seen.coverage_digest} does not match the sealed build receipt ${String(sealed.body["coverage_digest"])}`); }
+    checks.coverage = "pass";
+    const sm = envelope.split_manifest as Record<string, unknown>;
+    const splitOk = envelope.body?.["split_manifest"] === sealed.body["split_digest"] && sm["split"] === doc.plan.split
+      && sm["family_id"] === doc.plan.family_id && sm["grouping"] === doc.plan.grouping && sm["cutoff_ref"] === doc.plan.cutoff_ref
+      && Array.isArray(sm["members"]) && (sm["members"] as string[]).join("\0") === (tables["sources"] ?? []).map((s) => s["source_ref"] as string).sort().join("\0");
+    checks.split = splitOk ? "pass" : "fail";
+    if (!splitOk) throw new Error(`split: release split_manifest does not match source plan split ${doc.plan.split} / sealed split_digest`);
+    const pol = envelope.policies as Record<string, unknown>;
+    const rightsOk = pol["permitted_use"] === doc.plan.permitted_use && pol["purpose_ref"] === doc.plan.purpose_ref
+      && pol["byte_view"] === "committed-source" && sealed.body["input_sha256"] === seen.input_sha256
+      && sealed.body["scope_ref"] === envelope.body?.["scope_ref"] && sealed.body["purpose_ref"] === envelope.body?.["purpose_ref"];
+    checks.rights = rightsOk ? "pass" : "fail";
+    if (!rightsOk) throw new Error("rights: policies, scope_ref, purpose_ref or input_sha256 do not match the source plan and sealed build receipt");
+    if (seen.observed_release_id !== seen.expected_release_id)
+      throw new Error(`release_id: observed ${String(seen.observed_release_id)} does not match expected ${String(seen.expected_release_id)} from the sealed build receipt`);
+    return finish("verified", []);
+  } catch (e) { return finish("refused", [msg(e)]); }
+}
