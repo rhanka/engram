@@ -49,12 +49,14 @@ export const OUTCOMES = Object.freeze(["done", "failed", "unknown", "resolved"] 
 export type Resolution = "read-again" | "abandon";
 export const RESOLUTIONS = Object.freeze(["read-again", "abandon"] as const);
 
-/** The exact field set of each outcome: a result carries no other field. */
+/** The exact field set of each outcome: a result carries no other field. The
+ * table is frozen at every level, so no caller can retarget `checkResults` at run
+ * time by pushing into one of the lists. */
 export const RESULT_FIELDS = Object.freeze({
-  done: ["idempotencyKey", "opId", "outcome", "response", "status"],
-  failed: ["idempotencyKey", "opId", "outcome", "status"],
-  unknown: ["idempotencyKey", "opId", "outcome"],
-  resolved: ["after", "decision", "idempotencyKey", "opId", "outcome"],
+  done: Object.freeze(["idempotencyKey", "opId", "outcome", "response", "status"] as const),
+  failed: Object.freeze(["idempotencyKey", "opId", "outcome", "status"] as const),
+  unknown: Object.freeze(["idempotencyKey", "opId", "outcome"] as const),
+  resolved: Object.freeze(["after", "decision", "idempotencyKey", "opId", "outcome"] as const),
 } as const);
 
 /** Each outcome is closed in the type as it is in `RESULT_FIELDS`: no other
