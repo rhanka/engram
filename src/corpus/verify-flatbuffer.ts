@@ -24,18 +24,23 @@ export class FlatBuffer {
   }
 }
 
-/** A table read through its vtable, every slot checked against the window. */
+/** A table read through its vtable, every slot checked against its own object and the window. */
 export class FbTable {
   constructor(readonly fb: FlatBuffer, readonly pos: number) {}
 
-  vtable(what: string): { at: number; size: number } {
+  vtable(what: string): { at: number; size: number; object: number } {
     this.fb.need(this.pos, 4, `${what} vtable offset`);
-    const at = this.pos - this.fb.bytes.readInt32LE(this.pos);
+    const back = this.fb.bytes.readInt32LE(this.pos);
+    if (back === 0) { fail(FLATBUFFER, this.fb.path, `${what} vtable offset is zero`); }
+    const at = this.pos - back;
     this.fb.need(at, 4, `${what} vtable`);
     const size = this.fb.bytes.readUInt16LE(at);
+    const object = this.fb.bytes.readUInt16LE(at + 2);
     if (size < 4 || size % 2 !== 0) { fail(FLATBUFFER, this.fb.path, `${what} vtable length ${size} is invalid`); }
+    if (object < 4) { fail(FLATBUFFER, this.fb.path, `${what} object length ${object} is invalid`); }
     this.fb.need(at, size, `${what} vtable`);
-    return { at, size };
+    this.fb.need(this.pos, object, `${what} object`);
+    return { at, size, object };
   }
 
   slot(index: number, size: number, what: string): number | null {
@@ -44,7 +49,9 @@ export class FbTable {
     const delta = this.fb.bytes.readUInt16LE(table.at + 4 + index * 2);
     if (delta === 0) { return null; }
     if (delta < 4) { fail(FLATBUFFER, this.fb.path, `${what} field ${index} sits at ${delta}`); }
-    this.fb.need(this.pos + delta, size, `${what} field ${index}`);
+    if (delta + size > table.object) {
+      fail(FLATBUFFER, this.fb.path, `${what} field ${index} at ${delta} escapes its ${table.object}-byte object`);
+    }
     return this.pos + delta;
   }
 
@@ -87,7 +94,8 @@ export class FbTable {
     const start = at + this.fb.bytes.readUInt32LE(at);
     this.fb.need(start, 4, `${what} length`);
     const length = this.fb.bytes.readUInt32LE(start);
-    this.fb.need(start + 4, length, what);
+    this.fb.need(start + 4, length + 1, what);
+    if (this.fb.bytes.readUInt8(start + 4 + length) !== 0) { fail(FLATBUFFER, this.fb.path, `${what} is not NUL terminated`); }
     return this.fb.bytes.toString("utf8", start + 4, start + 4 + length);
   }
 
