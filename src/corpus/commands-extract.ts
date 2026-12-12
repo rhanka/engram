@@ -3,18 +3,23 @@ import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, 
 import { dirname, join, resolve } from "node:path";
 import { bindArrowProfile, type BoundArrowProfile } from "./arrow.js";
 import { projectAssertionRows, type SupportInput } from "./assertion-rows.js";
-import { readKitAsset } from "./contract-assets.js";
-import { commonDir, decodeText, install, msg, noticeBytes, readBytes, sha256, type CommandResult } from "./commands-shared.js";
+import { CorpusAssetError, readKitAsset } from "./contract-assets.js";
+import { coverageGaps, requiredCoverage } from "./coverage-required.js";
+import { commonDir, decodeText, install, msg, noticeBytes, readBytes, refusedBuild, sealFirst, sha256, type CommandResult } from "./commands-shared.js";
 import { FragmentCatalogue, astPayload, snapshotFragment, verifyProducerPins, DERIVATION, type FragmentPins, type VersionedFragment } from "./fragment-input.js";
 import { digestFor } from "./identity.js";
 import { sealRelease, stageSealedRelease, type Doc } from "./manifest.js";
 import { projectMembership } from "./membership-rows.js";
 import { extractFileOccurrences, pinnedTypescriptGrammar } from "./occurrences.js";
-import { BUILD_DOMAIN, boilerplatePolicy, buildBody, coverageDigestOf, receiptText, sealReceipt, tableCountsOf, type ReceiptBody, type SealedReceipt } from "./receipts.js";
+import { BUILD_DOMAIN, boilerplatePolicy, buildBody, coverageDigestOf, receiptText, tableCountsOf, type ReceiptBody, type SealedReceipt } from "./receipts.js";
+import { sealReceipt } from "./receipt-rules.js";
 import { writeCorpusShards, type CorpusTables } from "./shards.js";
 import { sourceRowTables } from "./source-rows.js";
 import { admitCommittedPlan, liveCommittedPlanGit, readCommittedPlan, type AdmittedCommittedPlan, type CommittedPlanDoc } from "./sources.js";
 import { checkSplitPreflight } from "./split.js";
+const GRAMMAR = "grammars/tree-sitter-typescript.wasm";
+/** A kit that carries no grammar falls back to the pinned bytes; a kit whose grammar bytes differ is refused (PD-06). */
+const ABSENT_KIT = ["corpus-kit-unset", "corpus-asset-unknown", "corpus-asset-missing"];
 /** Projectors emit rfc8785 fields as canonical text; the sealed logical state carries the parsed values. */
 function normalizeTables(profile: BoundArrowProfile, tables: CorpusTables): CorpusTables {
   const out: Record<string, Record<string, unknown>[]> = {};
@@ -26,18 +31,22 @@ function normalizeTables(profile: BoundArrowProfile, tables: CorpusTables): Corp
   }
   return out;
 }
-const refusedBuild = (build: string, seen: Partial<ReceiptBody>, diagnostics: string[]): SealedReceipt => sealReceipt(buildBody(build,
-  { scope_ref: seen.scope_ref ?? null, purpose_ref: seen.purpose_ref ?? null, input_schema: seen.input_schema ?? null,
-    policy_digest: seen.policy_digest ?? null, field_view_digest: seen.field_view_digest ?? null, input_sha256: seen.input_sha256 ?? null,
-    fragment_catalog_digest: seen.fragment_catalog_digest ?? null, coverage_digest: seen.coverage_digest ?? null,
-    disposition: "refused", diagnostics }), BUILD_DOMAIN);
+function grammarBytesOf(installRoot: string): Buffer {
+  try { return readKitAsset(process.env.ENGRAM_CORPUS_KIT ?? "", GRAMMAR); }
+  catch (e) { if (!(e instanceof CorpusAssetError) || !ABSENT_KIT.some((c) => c === e.code)) throw e;
+    return pinnedTypescriptGrammar(installRoot).bytes; }
+}
 export interface ExtractTrainingArgs { inputPath: string; sourcePlanPath?: string; outPath?: string; requireCoverage: boolean; }
 export async function runExtractTraining(args: ExtractTrainingArgs): Promise<CommandResult> {
   const { root: installRoot, cliPath, build } = install(); const seen: Partial<ReceiptBody> = {};
+  const refuse = (diagnostics: string[]): CommandResult => ({ exitCode: 1, receipt: refusedBuild(build, seen, diagnostics) });
   try {
     const inputDir = resolve(args.inputPath);
     if (!existsSync(inputDir)) throw new Error(`inputPath: ${inputDir} does not exist`);
     if (!args.sourcePlanPath) throw new Error("--source-plan: field is required for --projection training");
+    // A handoff is published once (P14 staging renames into a free path): an existing --out is refused, never replaced.
+    const outAbs = resolve(args.outPath ?? join(inputDir, "corpus-handoff"));
+    if (existsSync(outAbs)) throw new Error(`--out: ${outAbs} already exists; a handoff is published once and never replaced, name a fresh --out`);
     const planPath = resolve(args.sourcePlanPath); const planBytes = readBytes(planPath, "source-plan");
     seen.input_sha256 = sha256(planBytes);
     const planText = decodeText(planBytes, "source-plan"); const doc: CommittedPlanDoc = readCommittedPlan(planText);
@@ -45,9 +54,7 @@ export async function runExtractTraining(args: ExtractTrainingArgs): Promise<Com
     seen.policy_digest = boilerplatePolicy(doc.plan.grouping, doc.plan.exclusions).digest;
     seen.field_view_digest = digestFor("engram-corpus/field-view/v1", { byte_view: "committed-source", purpose_ref: doc.plan.purpose_ref });
     const profile: BoundArrowProfile = await bindArrowProfile();
-    let grammarBytes: Buffer;
-    try { grammarBytes = readKitAsset(process.env.ENGRAM_CORPUS_KIT ?? "", "grammars/tree-sitter-typescript.wasm"); }
-    catch { grammarBytes = pinnedTypescriptGrammar(installRoot).bytes; }
+    const grammarBytes = grammarBytesOf(installRoot);
     const pins: FragmentPins = { ...verifyProducerPins(doc.producer_pins, readFileSync(cliPath), grammarBytes, {}), model: null, prompt: null };
     const admitted: AdmittedCommittedPlan = admitCommittedPlan({ planText, repoDir: inputDir, purpose: doc.plan.purpose_ref,
       split: doc.plan.split, notice: noticeBytes(inputDir, dirname(planPath), installRoot), extractor: (a) => a });
@@ -63,7 +70,7 @@ export async function runExtractTraining(args: ExtractTrainingArgs): Promise<Com
       links, exclusions: doc.plan.exclusions }, (a) => a);
     const kept = new Set(admission.members.map((m) => m.source_ref));
     const filtered: AdmittedCommittedPlan = { ...admitted, inputs: admitted.inputs.filter((i) => kept.has(i.source_ref)), sources: admission.sources };
-    const outAbs = resolve(args.outPath ?? join(inputDir, "corpus-handoff")); const releaseDir = join(outAbs, "release");
+    const releaseDir = join(outAbs, "release");
     mkdirSync(dirname(outAbs), { recursive: true });
     const work = mkdtempSync(join(dirname(outAbs), ".engram-corpus-work-"));
     try {
@@ -78,9 +85,10 @@ export async function runExtractTraining(args: ExtractTrainingArgs): Promise<Com
           const res = await extractFileOccurrences({ repoRoot: installRoot, filePath: join(work, s.path), rootDir: rootW, sourceRef: s.source_ref, plannedBytes: s.bytes, permittedFiles: files });
           if (res.extraction.error !== undefined) throw new Error(res.extraction.error);
           for (const n of res.extraction.nodes) if (n.id !== "" && n.label !== "") entityLabels.set(n.id, n.label);
+          // Covered ranges are what the binder observed; an empty list claims nothing rather than a whole file.
           const covered = res.occurrences.map((o) => ({ sourceRef: o.sourceRef, startUtf8: o.startUtf8, endUtf8: o.endUtf8 }));
           const fragment = snapshotFragment({ fragment_id: sha256(`fragment:${s.source_ref}`), origin: s.source_ref, mode: "ast",
-            sourceBytes: s.bytes, ...astPayload(res.extraction, s.path), pins, coveredRanges: covered.length ? covered : [{ sourceRef: s.source_ref, startUtf8: 0, endUtf8: s.bytes.length }] });
+            sourceBytes: s.bytes, ...astPayload(res.extraction, s.path), pins, coveredRanges: covered });
           catalogue.admitFragment(fragment, s.source_ref); fragments.push(fragment);
           for (const o of res.occurrences) supports.push({ fragment_id: fragment.fragment_id, source_ref: o.sourceRef, occurrence: o.occurrence, predicate: "calls",
             subject_id: o.callerNid, object: { kind: "entity", id: o.targetNid }, evidence: [{ source_ref: o.sourceRef, role: "callee", start: o.startUtf8, end: o.endUtf8 }],
@@ -88,8 +96,7 @@ export async function runExtractTraining(args: ExtractTrainingArgs): Promise<Com
         } catch (e) { gaps.push(`${s.source_ref} [0,${s.bytes.length}): ${msg(e)}`); }
       }
       seen.fragment_catalog_digest = catalogue.digest();
-      if (fragments.length === 0) return { exitCode: 1, receipt: refusedBuild(build, seen, gaps.length ? gaps : ["fragments: no fragment was admitted"]) };
-      if (gaps.length > 0 && args.requireCoverage) return { exitCode: 1, receipt: refusedBuild(build, seen, gaps) };
+      if (fragments.length === 0) return refuse(gaps.length ? gaps : ["fragments: no fragment was admitted"]);
       const srcTables = sourceRowTables({ ...filtered, permitted_use: doc.plan.permitted_use }, fragments,
         { entities: [...entityLabels].map(([entity_id, display_name]) => ({ scope_ref: doc.plan.scope_ref, entity_id, display_name })) }).all();
       const rawOf = new Map(filtered.inputs.map((i) => [i.source_ref, i.raw_sha256]));
@@ -103,12 +110,14 @@ export async function runExtractTraining(args: ExtractTrainingArgs): Promise<Com
         fragments: memb.tables.fragments, coverage: memb.tables.coverage };
       const normTables = normalizeTables(profile, tables);
       seen.coverage_digest = coverageDigestOf(memb.tables.coverage);
+      // Required coverage is evaluated on the coverage contract, not only on the extraction exceptions above.
+      const uncovered = [...gaps, ...coverageGaps(memb.tables.coverage, requiredCoverage(doc))];
+      if (uncovered.length > 0 && args.requireCoverage) return refuse(uncovered);
       const sortedRefs = [...filtered.inputs.map((i) => i.source_ref)].sort();
       const envelopePlan = { scope_ref: doc.plan.scope_ref, purpose_ref: doc.plan.purpose_ref, permitted_use: doc.plan.permitted_use,
         family_id: doc.plan.family_id, split: doc.plan.split, cutoff_ref: doc.plan.cutoff_ref, grouping: doc.plan.grouping,
         exclusions: doc.plan.exclusions, inputs: sortedRefs.map((r) => filtered.inputs.find((i) => i.source_ref === r)!) };
-      const diagnostics = [...gaps, ...memb.uncoveredExclusions.map((r) => `${r}: excluded by the plan (metadata-only exclusion, no fragment)`)];
-      if (existsSync(releaseDir)) rmSync(releaseDir, { recursive: true, force: true });
+      const diagnostics = [...uncovered, ...memb.uncoveredExclusions.map((r) => `${r}: excluded by the plan (metadata-only exclusion, no fragment)`)];
       const sealedRef: { doc: SealedReceipt | null } = { doc: null };
       stageSealedRelease(releaseDir, (staging) => {
         const filesWritten = writeCorpusShards(profile, staging, normTables);
@@ -122,11 +131,11 @@ export async function runExtractTraining(args: ExtractTrainingArgs): Promise<Com
         writeFileSync(join(staging, "manifest.json"), `${JSON.stringify(sealed, null, 2)}\n`);
         seen.source_plan_digest = sealed.body["source_plan"] as string; seen.split_digest = sealed.body["split_manifest"] as string;
         sealedRef.doc = sealReceipt(buildBody(build, { ...seen, release_id: sealed.release_id, table_counts: tableCountsOf(tables),
-          disposition: gaps.length ? "partial" : "built", diagnostics }), BUILD_DOMAIN);
+          disposition: uncovered.length ? "partial" : "built", diagnostics }), BUILD_DOMAIN);
         writeFileSync(join(staging, "build-receipt.json"), `${receiptText(sealedRef.doc)}\n`);
         return sealedRef.doc;
       });
       return { exitCode: 0, receipt: sealedRef.doc! };
     } finally { rmSync(work, { recursive: true, force: true }); }
-  } catch (e) { return { exitCode: 1, receipt: refusedBuild(build, seen, [msg(e)]) }; }
+  } catch (e) { return { exitCode: 1, receipt: sealFirst(() => refusedBuild(build, seen, [msg(e)]), (detail) => refusedBuild(build, {}, [msg(e), detail])) }; }
 }

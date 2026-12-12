@@ -1,31 +1,36 @@
 // Corpus projection verify: sealed build receipt loaded before the manifest (plan/11 P17, split by responsibility).
 import { resolve } from "node:path";
 import { bindArrowProfile } from "./arrow.js";
-import { decodeText, freshChecks, install, loadManifest, loadSealed, msg, readBytes, sha256, type CommandResult } from "./commands-shared.js";
+import { coverageGaps, requiredCoverage } from "./coverage-required.js";
+import { decodeText, freshChecks, install, loadManifest, loadSealed, msg, observedDigest, observedText, readBytes, refusedVerify, sealFirst, sha256, type CommandResult } from "./commands-shared.js";
 import { logicalStateDigest, checkReleaseEnvelope } from "./manifest.js";
-import { VERIFY_DOMAIN, coverageDigestOf, sealReceipt, verifyBody, type ReceiptBody } from "./receipts.js";
+import { VERIFY_DOMAIN, verifyBody, coverageDigestOf, type ReceiptBody } from "./receipts.js";
+import { sealReceipt } from "./receipt-rules.js";
 import { readCommittedPlan } from "./sources.js";
 import { verifyCorpusFiles } from "./verify-files.js";
 import { verifyRowJoins } from "./verify-row-joins.js";
 import { decodeCorpusTables } from "./verify-row-tables.js";
 export interface VerifyArgs { manifestPath: string; sourcePlanPath?: string; }
 export async function runVerify(args: VerifyArgs): Promise<CommandResult> {
-  const { build } = install(); const seen: Partial<ReceiptBody> = {}; const checks = freshChecks();
-  const finish = (disposition: string, diagnostics: string[]): CommandResult => ({ exitCode: disposition === "verified" ? 0 : 1,
-    receipt: sealReceipt(verifyBody(build, { ...seen, checks, disposition, diagnostics }), VERIFY_DOMAIN) });
+  const { build } = install(); const seen: Partial<ReceiptBody> = {}; const checks = freshChecks(); const diagnostics: string[] = [];
+  const finish = (disposition: string): CommandResult => ({ exitCode: disposition === "verified" ? 0 : 1,
+    receipt: sealFirst(() => sealReceipt(verifyBody(build, { ...seen, checks, disposition, diagnostics }), VERIFY_DOMAIN),
+      (detail) => refusedVerify(build, {}, [...diagnostics, detail])) });
   try {
     const sealed = loadSealed(args.manifestPath); // before any manifest access: the expectation comes from the sealed receipt
-    seen.scope_ref = sealed.body["scope_ref"] ?? null; seen.purpose_ref = sealed.body["purpose_ref"] ?? null;
-    seen.input_schema = sealed.body["input_schema"] ?? null; seen.fragment_catalog_digest = sealed.body["fragment_catalog_digest"] ?? null;
-    seen.expected_release_id = sealed.body["release_id"] ?? null;
+    seen.scope_ref = observedText(sealed.body["scope_ref"], "scope_ref", diagnostics);
+    seen.purpose_ref = observedText(sealed.body["purpose_ref"], "purpose_ref", diagnostics);
+    seen.input_schema = observedText(sealed.body["input_schema"], "input_schema", diagnostics);
+    seen.fragment_catalog_digest = observedDigest(sealed.body["fragment_catalog_digest"], "fragment_catalog_digest", diagnostics);
+    seen.expected_release_id = observedDigest(sealed.body["release_id"], "release_id", diagnostics);
     if (!args.sourcePlanPath) throw new Error("--source-plan: field is required for projection verify");
     const planBytes = readBytes(resolve(args.sourcePlanPath), "source-plan"); seen.input_sha256 = sha256(planBytes);
     const doc = readCommittedPlan(decodeText(planBytes, "source-plan"));
     const profile = await bindArrowProfile();
     const { dir, envelope } = loadManifest(args.manifestPath);
-    seen.observed_release_id = (envelope.release_id as string | undefined) ?? null;
-    seen.profile_digest = (envelope.body?.["profile_digest"] as string | undefined) ?? null;
-    seen.plan_digest = (envelope.body?.["source_plan"] as string | undefined) ?? null;
+    seen.observed_release_id = observedDigest(envelope.release_id, "release_id", diagnostics);
+    seen.profile_digest = observedDigest(envelope.body?.["profile_digest"], "profile_digest", diagnostics);
+    seen.plan_digest = observedDigest(envelope.body?.["source_plan"], "source_plan", diagnostics);
     if (!Array.isArray(envelope.files)) { checks.integrity = "fail"; throw new Error("files: manifest.json catalogue is missing"); }
     try { verifyCorpusFiles(profile, dir, envelope.files); checks.integrity = "pass"; }
     catch (e) { checks.integrity = "fail"; throw e; }
@@ -35,6 +40,9 @@ export async function runVerify(args: VerifyArgs): Promise<CommandResult> {
     try { verifyRowJoins(tables, envelope); checks.joins = "pass"; }
     catch (e) { checks.joins = "fail"; throw e; }
     seen.logical_state_digest = logicalStateDigest(profile, tables);
+    // Completeness first: a release can be resealed around a gap, so the required ranges are re-derived from the plan.
+    const gaps = coverageGaps(tables["coverage"] ?? [], requiredCoverage(doc));
+    if (gaps.length > 0) { checks.coverage = "fail"; throw new Error(gaps.join("; ")); }
     seen.coverage_digest = coverageDigestOf(tables["coverage"] ?? []);
     if (seen.coverage_digest !== sealed.body["coverage_digest"]) { checks.coverage = "fail";
       throw new Error(`coverage_digest: ${seen.coverage_digest} does not match the sealed build receipt ${String(sealed.body["coverage_digest"])}`); }
@@ -53,6 +61,6 @@ export async function runVerify(args: VerifyArgs): Promise<CommandResult> {
     if (!rightsOk) throw new Error("rights: policies, scope_ref, purpose_ref or input_sha256 do not match the source plan and sealed build receipt");
     if (seen.observed_release_id !== seen.expected_release_id)
       throw new Error(`release_id: observed ${String(seen.observed_release_id)} does not match expected ${String(seen.expected_release_id)} from the sealed build receipt`);
-    return finish("verified", []);
-  } catch (e) { return finish("refused", [msg(e)]); }
+    return finish("verified");
+  } catch (e) { diagnostics.push(msg(e)); return finish("refused"); }
 }
