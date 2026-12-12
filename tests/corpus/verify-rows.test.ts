@@ -1,0 +1,558 @@
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { bindArrowProfile, type ArrowFieldDescriptor, type BoundArrowProfile } from "../../src/corpus/arrow.js";
+import { readKitAsset, stageKitTree } from "../../src/corpus/contract-assets.js";
+import { assertionPreimage, digestFor, evidencePreimage, factPreimage, slotKeyFor } from "../../src/corpus/identity.js";
+import { checkReleaseEnvelope, sealRelease, type SealedRelease } from "../../src/corpus/manifest.js";
+import type { Row } from "../../src/corpus/membership-rows.js";
+import { writeCorpusShards, type CorpusShard } from "../../src/corpus/shards.js";
+import { verifyCorpusFiles } from "../../src/corpus/verify-files.js";
+import { verifyCorpusRows } from "../../src/corpus/verify-rows.js";
+import { decodeCorpusTables } from "../../src/corpus/verify-row-tables.js";
+import { canonicalBytes } from "../../src/ontology-guardian/canonical.js";
+import { readCorpusShard, replayL04 } from "./l04-replay.js";
+
+const REPO = fileURLToPath(new URL("../..", import.meta.url));
+const sha = (bytes: string | Uint8Array) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+const logicalDigests = {
+  A: "sha256:db1be2aea28a925257fffbf4141c55b581ae439d22d0f13084fddc5abe2d1051",
+  B: "sha256:23e71be8d16e86efce0958432ae39e60a59e3b0bad0219d99507c46303c358a8",
+};
+const profiles = ["graphlm-local-fixture", "@sentropic/engram"] as const;
+type Producer = typeof profiles[number];
+type Tables = Record<string, Row[]>;
+type Mutation = (tables: Tables, directory: string, files: CorpusShard[], envelope: SealedRelease) => void;
+type Vector = readonly [name: string, mutate: Mutation, diagnostic: RegExp];
+
+let root: string;
+let profile: BoundArrowProfile;
+let fixture: ReturnType<typeof replayL04>;
+let acceptsSchema: (doc: unknown) => boolean;
+
+beforeAll(async () => {
+  root = mkdtempSync(join(tmpdir(), "p16-"));
+  const kit = join(root, "kit");
+  mkdirSync(kit);
+  stageKitTree({ repoRoot: REPO, kitDir: kit });
+  profile = await bindArrowProfile(kit);
+  const { default: Ajv2020 } = await import("ajv/dist/2020.js");
+  const schema = JSON.parse(readKitAsset(kit, "schemas/engram-corpus-release-v1.json").toString("utf8"));
+  acceptsSchema = new Ajv2020({ strict: true }).compile(schema);
+  fixture = replayL04(profile, root, "A");
+});
+
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+function row(tables: Tables, table: string, key: string, value: unknown): Row {
+  return tables[table]!.find((item) => item[key] === value)!;
+}
+
+function rekeyAssertions(tables: Tables): void {
+  for (const assertion of tables.assertions!) {
+    const fragment = row(tables, "fragments", "fragment_id", assertion.fragment_id);
+    const preimage = assertionPreimage(
+      assertion.fact_key as string, assertion.source_ref as string, assertion.evidence_version as string,
+      fragment.producer as string, fragment.derivation_version as string, assertion.occurrence as string,
+    );
+    const id = digestFor("engram-corpus/assertion/v1", preimage);
+    for (const citation of tables.assertion_evidence!.filter((item) => item.assertion_id === assertion.assertion_id)) {
+      citation.assertion_id = id;
+    }
+    assertion.assertion_id = id;
+  }
+}
+
+function rekeyEvidence(tables: Tables, evidence: Row, id: string): void {
+  for (const table of ["assertion_evidence", "mentions", "hyperedge_members"]) {
+    for (const reference of tables[table]!.filter((item) => item.evidence_id === evidence.evidence_id)) {
+      reference.evidence_id = id;
+    }
+  }
+  for (const assertion of tables.assertions!.filter((item) => item.evidence_version === evidence.evidence_id)) {
+    assertion.evidence_version = id;
+  }
+  evidence.evidence_id = id;
+  rekeyAssertions(tables);
+}
+
+function makeRelease(producer: Producer, mutate: Mutation) {
+  const directory = mkdtempSync(join(root, "case-"));
+  const replay = fixture;
+  const tables = structuredClone(replay.tables);
+  if (producer === "@sentropic/engram") {
+    for (const fragment of tables.fragments!) {
+      fragment.producer = producer;
+      fragment.review_basis = "unreviewed";
+    }
+    for (const assertion of tables.assertions!) {
+      assertion.review_status = "unreviewed";
+    }
+    rekeyAssertions(tables);
+  }
+  const files = writeCorpusShards(profile, directory, tables);
+  const envelope = sealRelease({
+    ...structuredClone(replay.envelope), profile, tables, files, parent: null, producer,
+    producer_versions: { ...replay.envelope.producer_versions, producer },
+    policies: { ...replay.envelope.policies, byte_view: producer === profiles[0] ? "synthetic-fixture" : "committed-source" },
+  });
+  mutate(tables, directory, files, envelope);
+  expect(acceptsSchema(envelope)).toBe(true);
+  return { directory, envelope, tables };
+}
+
+function reseal(envelope: SealedRelease, changes: Record<string, unknown> = {}): void {
+  Object.assign(envelope.body, changes);
+  envelope.release_id = digestFor("engram-corpus/release/v1", envelope.body);
+}
+
+function withRows(change: (tables: Tables) => void): Mutation {
+  return (tables, directory, files, envelope) => {
+    change(tables);
+    const updated = writeCorpusShards(profile, directory, tables);
+    const inputs = tables.sources!.map(({ source_ref, uri, tree, blob, raw_sha256, dedup_clusters }) => ({
+      source_ref, uri, tree, blob, raw_sha256, dedup_clusters,
+    }));
+    const source_plan = { ...envelope.source_plan, inputs };
+    Object.assign(envelope, sealRelease({
+      profile, tables, ...envelope, source_plan, files: updated, parent: null,
+      ontology: envelope.body.ontology as { single_valued: string[] },
+      cursor_by_authority: envelope.body.cursor_by_authority as { authority: string; cursor: string }[],
+    }));
+  };
+}
+
+function shardValue(field: ArrowFieldDescriptor, value: unknown): unknown {
+  if (value === null) {
+    return null;
+  }
+  switch (field.type) {
+    case "FixedSizeBinary[32]": return Buffer.from((value as string).slice(7), "hex");
+    case "Binary": return Buffer.from(value as string, "base64url");
+    case "UInt64":
+    case "Int64": return BigInt(value as string);
+    default: return field.logicalType === "rfc8785" ? canonicalBytes(value) : value;
+  }
+}
+
+function replaceShard(
+  directory: string, files: CorpusShard[], role: string, shard: number, mutate: (rows: Row[]) => void,
+  wireValue = shardValue,
+): void {
+  const file = files.find((entry) => entry.role === role && entry.shard === shard)!;
+  const path = join(directory, file.path);
+  const table = profile.byName.get(role)!;
+  const rows = readCorpusShard(profile, table, readFileSync(path));
+  mutate(rows);
+  const { arrow } = profile;
+  const children = table.fields.map((field, index) => arrow.vectorFromArray(
+    rows.map((item) => wireValue(field, item[field.name])), table.schema.fields[index]!.type,
+  ).data[0]!);
+  const data = arrow.makeData({ type: new arrow.Struct(table.schema.fields), children, length: rows.length });
+  const writer = new arrow.RecordBatchFileWriter();
+  writer.reset(undefined, table.schema);
+  writer.write(new arrow.RecordBatch(table.schema, data));
+  const bytes = writer.finish().toUint8Array(true);
+  writeFileSync(path, bytes);
+  Object.assign(file, { bytes: String(bytes.length), rows: String(rows.length), sha256: sha(bytes) });
+}
+
+function coverageDuplicate(tables: Tables, directory: string, files: CorpusShard[], envelope: SealedRelease): void {
+  const coverage = tables.coverage![0]!;
+  replaceShard(directory, files, "coverage", 1, (rows) => {
+    rows[0] = coverage;
+  });
+  tables.coverage![1] = { ...coverage };
+  commitPhysicalChanges(tables, envelope);
+}
+
+function commitPhysicalChanges(tables: Tables, envelope: SealedRelease): void {
+  const ordered = Object.fromEntries(profile.tables.map((table) => [
+    table.name,
+    [...tables[table.name]!].sort((a, b) => Buffer.compare(
+      Buffer.from(canonicalBytes(table.primaryKey.map((key) => a[key]))),
+      Buffer.from(canonicalBytes(table.primaryKey.map((key) => b[key]))),
+    )),
+  ]));
+  reseal(envelope, {
+    file_catalog: sha(canonicalBytes(envelope.files)),
+    logical_state_digest: digestFor("engram-corpus/logical-state/v1", ordered),
+  });
+}
+
+function evidenceRange(start: string, end: string): Mutation {
+  return withRows((tables) => {
+    const evidence = row(tables, "evidence", "start", "88");
+    const rendition = row(tables, "renditions", "rendition_id", evidence.rendition_id);
+    evidence.start = start;
+    evidence.end = end;
+    evidence.slice_sha256 = sha(Buffer.from(rendition.bytes as string, "base64url").subarray(Number(start), Number(end)));
+    rekeyEvidence(tables, evidence, digestFor("engram-corpus/evidence/v1", evidencePreimage(
+      evidence.source_ref as string, evidence.source_sha256 as string, evidence.text_sha256 as string,
+      rendition.conversion, start, end, evidence.role as string,
+    )));
+  });
+}
+
+const rules: { name: string; vectors: Vector[] }[] = [
+  {
+    name: "L06-1: two fragments with different producer labels: the dissenting fragment is rejected, even when both modes are supported",
+    vectors: [["producer", withRows((tables) => {
+      const fragment = tables.fragments![0]!;
+      fragment.producer = profiles.find((producer) => producer !== fragment.producer);
+      rekeyAssertions(tables);
+    }), /fragment producer/]],
+  },
+  {
+    name: "L06-2: fragments.input_sha256 set to the hash of a proper subrange: the fragment lineage is rejected",
+    vectors: [["fragment input", withRows((tables) => {
+      const fragment = tables.fragments![0]!;
+      const rendition = row(tables, "renditions", "source_ref", fragment.source_ref);
+      fragment.input_sha256 = sha(Buffer.from(rendition.bytes as string, "base64url").subarray(0, 1));
+    }), /fragment input/]],
+  },
+  {
+    name: "L06-3: the only coverage row of a fragment removed, then a coverage row duplicated in place of another's: both inventories are rejected",
+    vectors: [
+      ["missing coverage", withRows((tables) => {
+        tables.coverage!.pop();
+      }), /coverage inventory/],
+      ["duplicate coverage", coverageDuplicate, /coverage.*duplicate primary key/],
+    ],
+  },
+  {
+    name: "L06-4: ambiguous injected as a mapping kind is rejected; the ambiguity stays in the mention status and its candidate IDs",
+    vectors: [["mapping kind", withRows((tables) => {
+      tables.entity_mappings![0]!.kind = "ambiguous";
+    }), /mapping kind/]],
+  },
+  {
+    name: "L06-5: one scoped row moved to another scope is rejected",
+    vectors: [["row scope", withRows((tables) => {
+      tables.mentions![0]!.scope_ref = "foreign";
+    }), /mentions.*scope/]],
+  },
+  {
+    name: "L06-6: an empty range, then a cut inside a multibyte character: both are rejected before resolution",
+    vectors: [
+      ["empty range", evidenceRange("88", "88"), /corpus-span-empty/],
+      ["UTF-8 boundary", evidenceRange("89", "95"), /corpus-span-utf8-boundary/],
+    ],
+  },
+  {
+    name: "L06-7: an evidence ID minted with JSON numbers for the two offsets is rejected while the physical UInt64 values stay valid",
+    vectors: [["evidence ID", withRows((tables) => {
+      const evidence = row(tables, "evidence", "start", "88");
+      const rendition = row(tables, "renditions", "rendition_id", evidence.rendition_id);
+      const preimage = [evidence.source_ref, evidence.source_sha256, evidence.text_sha256, rendition.conversion, 88, 95, evidence.role];
+      rekeyEvidence(tables, evidence, digestFor("engram-corpus/evidence/v1", preimage));
+    }), /evidence ID/]],
+  },
+  {
+    name: "L06-8: a rendition ID hashed over a fourth member, the original media digest, is rejected",
+    vectors: [["rendition ID", withRows((tables) => {
+      const rendition = tables.renditions![0]!;
+      const source = row(tables, "sources", "source_ref", rendition.source_ref);
+      const preimage = [rendition.source_ref, rendition.text_sha256, rendition.conversion, source.raw_sha256];
+      const id = digestFor("engram-corpus/rendition/v1", preimage);
+      for (const evidence of tables.evidence!.filter((item) => item.rendition_id === rendition.rendition_id)) {
+        evidence.rendition_id = id;
+      }
+      rendition.rendition_id = id;
+    }), /rendition ID/]],
+  },
+];
+
+const projections: Vector[] = [
+  ["logical digest", (_, __, ___, envelope) => reseal(envelope, { logical_state_digest: sha("wrong") }), /corpus-release-logical/],
+  ["release ID", (_, __, ___, envelope) => {
+    envelope.release_id = sha("wrong");
+  }, /corpus-release-logical/],
+  ["plan scope", (_, __, ___, envelope) => {
+    envelope.source_plan.scope_ref = "foreign";
+    reseal(envelope, { source_plan: sha(canonicalBytes(envelope.source_plan)) });
+  }, /corpus-release-plan/],
+  ["policy purpose", (_, __, ___, envelope) => {
+    envelope.policies.purpose_ref = "foreign";
+    reseal(envelope, { policies: sha(canonicalBytes(envelope.policies)) });
+  }, /corpus-release-plan/],
+  ["source_versions", (_, __, ___, envelope) => {
+    envelope.source_versions.reverse();
+    reseal(envelope, { source_versions_manifest: sha(canonicalBytes(envelope.source_versions)) });
+  }, /corpus-release-projection/],
+  ["source_plan.inputs", (_, __, ___, envelope) => {
+    (envelope.source_plan.inputs as unknown[]).reverse();
+    reseal(envelope, { source_plan: sha(canonicalBytes(envelope.source_plan)) });
+  }, /corpus-release-projection/],
+  ["split_manifest", (_, __, ___, envelope) => {
+    (envelope.split_manifest.members as unknown[]).reverse();
+    reseal(envelope, { split_manifest: sha(canonicalBytes(envelope.split_manifest)) });
+  }, /corpus-release-projection/],
+  ["sort order", (tables, directory, files, envelope) => {
+    const [first, second] = tables.entities!;
+    replaceShard(directory, files, "entities", 0, (rows) => {
+      rows[0] = second!;
+    });
+    replaceShard(directory, files, "entities", 1, (rows) => {
+      rows[0] = first!;
+    });
+    commitPhysicalChanges(tables, envelope);
+  }, /entities.*sort order/],
+];
+
+const corruptions: Vector[] = [
+  ["orphan", withRows((tables) => {
+    tables.hyperedge_members![0]!.member_id = "missing";
+  }), /member entity/],
+  ["duplicate key", (tables, directory, files, envelope) => {
+    const first = tables.entities![0]!;
+    replaceShard(directory, files, "entities", 1, (rows) => {
+      rows[0] = first;
+    });
+    tables.entities![1] = { ...first };
+    commitPhysicalChanges(tables, envelope);
+  }, /entities.*duplicate primary key/],
+  ["changed literal", withRows((tables) => {
+    row(tables, "assertions", "object_kind", "literal").literal_bytes = "YQ";
+  }), /fact key/],
+];
+
+function refuse(producer: Producer, [name, mutate, diagnostic]: Vector): void {
+  const { directory, envelope } = makeRelease(producer, mutate);
+  verifyCorpusFiles(profile, directory, envelope.files);
+  expect(() => verifyCorpusRows(profile, directory, envelope), `${producer} / ${name}`).toThrow(diagnostic);
+}
+
+for (const { name, vectors } of rules) {
+  it(name, () => {
+    for (const producer of profiles) {
+      for (const vector of vectors) {
+        refuse(producer, vector);
+      }
+    }
+  });
+}
+
+it("IDs, sort order, logical state and joins are recomputed from the decoded rows, and "
+  + "source_versions, source_plan.inputs and split_manifest equal their row projections exactly", () => {
+  for (const vector of [...projections, ...corruptions]) {
+    refuse(profiles[0], vector);
+  }
+});
+
+it("each mutation keeps every other row valid and recomputes the enclosing hashes, so that no physical failure masks the target", () => {
+  for (const { vectors } of rules) {
+    for (const [name, mutate, diagnostic] of vectors) {
+      const { directory, envelope, tables } = makeRelease(profiles[0], mutate);
+      verifyCorpusFiles(profile, directory, envelope.files);
+      checkReleaseEnvelope(envelope, tables, profile);
+      expect(() => verifyCorpusRows(profile, directory, envelope), name).toThrow(diagnostic);
+    }
+  }
+});
+
+it("an orphan row, a duplicate primary key and a changed literal are rejected even with resealed physical hashes", () => {
+  for (const vector of corruptions) {
+    refuse(profiles[0], vector);
+  }
+});
+
+it("the eight cases run on decoded rows of both producer profiles", () => {
+  for (const producer of profiles) {
+    const { directory, envelope } = makeRelease(producer, () => {});
+    expect(verifyCorpusRows(profile, directory, envelope)).toBe(envelope.body.logical_state_digest);
+    for (const { vectors } of rules) {
+      for (const vector of vectors) {
+        refuse(producer, vector);
+      }
+    }
+  }
+});
+
+it("both sealed L04 replays pass with their expected logical digests", () => {
+  let parent: string | null = null;
+  for (const label of ["A", "B"] as const) {
+    const { directory, tables, envelope } = replayL04(profile, root, label);
+    const sealed = sealRelease({ ...envelope, profile, tables, parent });
+    expect(acceptsSchema(sealed)).toBe(true);
+    writeFileSync(join(directory, "manifest.json"), JSON.stringify(sealed));
+    const result = verifyCorpusRows(profile, directory, JSON.parse(readFileSync(join(directory, "manifest.json"), "utf8")));
+    expect(result).toBe(logicalDigests[label]);
+    console.info(`L04 ${label} ${sealed.release_id} ${result}`);
+    parent = sealed.release_id;
+  }
+});
+
+function changeField(table: string, field: string, value: unknown, find: (row: Row) => boolean = () => true): Mutation {
+  return withRows((tables) => {
+    tables[table]!.find(find)![field] = value;
+  });
+}
+
+const literal = (item: Row) => item.object_kind === "literal";
+const entity = (item: Row) => item.object_kind === "entity";
+const unanchored = (item: Row) => item.start === null;
+const anchored = (item: Row) => item.start !== null;
+const missingDigest = sha("missing");
+const additional: Vector[] = [
+  ["source split lineage", changeField("sources", "family_id", "foreign"), /source split lineage/],
+  ["fragment source", changeField("fragments", "source_ref", "missing"), /fragment source/],
+  ["rendition source", changeField("renditions", "source_ref", "missing"), /rendition source/],
+  ["rendition length", changeField("renditions", "byte_length", "1"), /rendition length/],
+  ["rendition text digest", changeField("renditions", "text_sha256", missingDigest), /rendition text digest/],
+  ["raw rendition digest", withRows((tables) => {
+    const rendition = tables.renditions![0]!;
+    const source = row(tables, "sources", "source_ref", rendition.source_ref);
+    source.raw_sha256 = missingDigest;
+    row(tables, "fragments", "source_ref", rendition.source_ref).input_sha256 = missingDigest;
+  }), /raw rendition digest/],
+  ["rendition UTF-8", withRows((tables) => {
+    const { source_ref } = tables.renditions![0]!;
+    const bytes = Buffer.from([0xff]);
+    const text_sha256 = sha(bytes);
+    const conversion = { tool: "fixture-extra" };
+    const rendition_id = digestFor("engram-corpus/rendition/v1", [source_ref, text_sha256, conversion]);
+    tables.renditions!.push({ source_ref, text_sha256, conversion, rendition_id, byte_length: "1", bytes: bytes.toString("base64url") });
+  }), /rendition UTF-8/],
+  ["evidence source", changeField("evidence", "source_ref", "missing"), /evidence source/],
+  ["evidence rendition", changeField("evidence", "rendition_id", missingDigest), /evidence rendition/],
+  ["evidence lineage", changeField("evidence", "source_sha256", missingDigest), /evidence lineage/],
+  ["unanchored evidence", changeField("evidence", "locator", null, unanchored), /unanchored evidence/],
+  ["exact evidence end", changeField("evidence", "end", null, anchored), /exact evidence end/],
+  ["evidence slice digest", changeField("evidence", "slice_sha256", missingDigest, anchored), /evidence slice digest/],
+  ["assertion source", changeField("assertions", "source_ref", "missing"), /assertion source/],
+  ["assertion fragment", changeField("assertions", "fragment_id", missingDigest), /assertion fragment/],
+  ["assertion orientation", changeField("assertions", "direction", "reverse"), /assertion lineage or orientation/],
+  ["assertion subject", changeField("assertions", "subject_id", "missing"), /assertion subject/],
+  ["assertion object entity", changeField("assertions", "object_entity_id", "missing", entity), /assertion object entity/],
+  ["entity object union", changeField("assertions", "literal_bytes", "YQ", entity), /entity object union/],
+  ["literal object union", changeField("assertions", "object_entity_id", "Blue", literal), /literal object union/],
+  ["slot key", changeField("assertions", "slot_key", missingDigest), /slot key/],
+  ["citation assertion", changeField("assertion_evidence", "assertion_id", missingDigest), /citation assertion/],
+  ["citation evidence", changeField("assertion_evidence", "evidence_id", missingDigest), /citation evidence/],
+  ["citation order", changeField("assertion_evidence", "ordinal", 99), /citation order/],
+  ["primary assertion evidence", withRows((tables) => {
+    const assertion = tables.assertions!.find(literal)!;
+    tables.assertion_evidence = tables.assertion_evidence!.filter((citation) => citation.assertion_id !== assertion.assertion_id);
+  }), /primary assertion evidence/],
+  ["assertion ID", changeField("assertions", "occurrence", "foreign"), /assertion ID/],
+  ["revision membership", changeField("assertions", "source_version", "foreign"), /revision membership/],
+  ["invalid time interval", withRows((tables) => {
+    Object.assign(tables.assertions![0]!, { validity_kind: "interval_ms", source_version: null, valid_from_ms: "2", valid_to_ms: "1" });
+  }), /invalid time interval/],
+  ["invalid score basis", changeField("assertions", "calibration", "foreign"), /invalid score basis/],
+  ["mapping fragment", changeField("entity_mappings", "fragment_id", missingDigest), /mapping fragment/],
+  ["unlinked mapping target", changeField("entity_mappings", "canonical_id", "Blue", (item) => item.kind === "unlinked"), /unlinked mapping target/],
+  ["canonical mapping entity", changeField("entity_mappings", "canonical_id", "missing", (item) => item.kind === "alias"), /canonical mapping entity/],
+  ["mention evidence", changeField("mentions", "evidence_id", missingDigest), /mention evidence/],
+  ["mention fragment", changeField("mentions", "fragment_id", missingDigest), /mention fragment/],
+  ["mention lineage", withRows((tables) => {
+    const mention = tables.mentions![0]!;
+    const fragment = row(tables, "fragments", "fragment_id", mention.fragment_id);
+    mention.evidence_id = tables.evidence!.find((item) => item.source_ref !== fragment.source_ref)!.evidence_id;
+  }), /mention lineage/],
+  ["mention candidate list", changeField("mentions", "candidate_ids", { invalid: true }), /mention candidate list/],
+  ["mention candidate entity", changeField("mentions", "candidate_ids", ["missing"]), /mention candidate entity/],
+  ["hyperedge fragment", changeField("hyperedges", "fragment_id", missingDigest), /hyperedge fragment/],
+  ["member hyperedge", changeField("hyperedge_members", "hyperedge_id", "missing"), /member hyperedge/],
+  ["member evidence", changeField("hyperedge_members", "evidence_id", missingDigest), /member evidence/],
+  ["coverage fragment", changeField("coverage", "fragment_id", missingDigest), /coverage fragment/],
+  ["coverage lineage", changeField("coverage", "split_component", "foreign"), /coverage lineage/],
+  ["coverage assertion count", changeField("coverage", "assertion_count", 99), /coverage counts/],
+  ["coverage unresolved count", changeField("coverage", "unresolved_count", 99), /coverage counts/],
+];
+
+it.each(additional)("refuses %s with a valid physical seal", (name, mutate, diagnostic) => {
+  refuse(profiles[0], [name, mutate, diagnostic]);
+});
+
+it("refuses a wrong shard distribution with a valid physical seal", () => {
+  const { directory, envelope } = makeRelease(profiles[0], (tables, directory, files, envelope) => {
+    replaceShard(directory, files, "entities", 0, (rows) => {
+      rows.pop();
+    });
+    replaceShard(directory, files, "entities", 1, (rows) => {
+      rows.unshift(tables.entities![0]!);
+    });
+    commitPhysicalChanges(tables, envelope);
+  });
+  verifyCorpusFiles(profile, directory, envelope.files);
+  expect(() => verifyCorpusRows(profile, directory, envelope)).toThrow(/entities shard distribution/);
+});
+
+const wireVectors = [
+  ["a null in a required field", "entities", "display_name", null, /display_name is null/],
+  ["noncanonical JSON", "mentions", "candidate_ids", '["Blue", "dispatch"]', /candidate_ids is not canonical JSON/],
+  ["a nonfinite score", "assertions", "raw_score", Infinity, /raw_score is not finite/],
+] as const;
+
+it.each(wireVectors)("refuses %s in decoded Arrow data", (_, table, column, value, diagnostic) => {
+  const { directory, envelope } = makeRelease(profiles[0], (_, directory, files, envelope) => {
+    replaceShard(directory, files, table, 0, () => {}, (field, original) =>
+      field.name === column ? value : shardValue(field, original));
+    reseal(envelope, { file_catalog: sha(canonicalBytes(files)) });
+  });
+  expect(() => decodeCorpusTables(profile, directory, envelope.files)).toThrow(diagnostic);
+});
+
+it("refuses a shard replaced after physical verification", () => {
+  const { directory, envelope, tables } = makeRelease(profiles[0], () => {});
+  verifyCorpusFiles(profile, directory, envelope.files);
+  tables.entities![0]!.display_name = "different";
+  writeCorpusShards(profile, directory, tables);
+  expect(() => decodeCorpusTables(profile, directory, envelope.files)).toThrow(/shard changed after physical verification/);
+});
+
+it("propagates a physical refusal before opening logical rows", () => {
+  const { directory, envelope } = makeRelease(profiles[0], () => {});
+  envelope.files[0]!.rows = "999";
+  reseal(envelope, { file_catalog: sha(canonicalBytes(envelope.files)) });
+  expect(() => verifyCorpusRows(profile, directory, envelope)).toThrow(/corpus-verify-rows/);
+});
+
+it.each(["UTF-8", "offsets"])("refuses invalid %s in a variable-length Arrow field", (kind) => {
+  const { directory, envelope } = makeRelease(profiles[0], (_, directory, files, envelope) => {
+    const entry = files.find((file) => file.role === "entities" && file.shard === 0)!;
+    const path = join(directory, entry.path);
+    const bytes = readFileSync(path);
+    const batch = [...profile.arrow.RecordBatchReader.from(bytes)][0]!;
+    const data = batch.getChild("display_name")!.data[0]!;
+    if (kind === "UTF-8") {
+      data.values[0] = 0xff;
+    } else {
+      data.valueOffsets[1] = -1;
+    }
+    writeFileSync(path, bytes);
+    entry.sha256 = sha(bytes);
+    reseal(envelope, { file_catalog: sha(canonicalBytes(files)) });
+  });
+  verifyCorpusFiles(profile, directory, envelope.files);
+  expect(() => decodeCorpusTables(profile, directory, envelope.files)).toThrow(`invalid ${kind} for display_name`);
+});
+
+it("preserves a leading BOM in a decoded string", () => {
+  const change = changeField("entities", "display_name", "\uFEFFBlue");
+  const { directory, envelope } = makeRelease(profiles[0], change);
+  expect(verifyCorpusRows(profile, directory, envelope)).toBe(envelope.body.logical_state_digest);
+});
+
+it("refuses unsorted qualifier names even when hashed in that order", () => {
+  const mutate = withRows((tables) => {
+    const assertion = tables.assertions!.find(literal)!;
+    const scope = assertion.scope_ref as string;
+    const subject = assertion.subject_id as string;
+    const predicate = assertion.predicate as string;
+    const qualifiers = [["z", ["first", "second"]], ["a", ["third"]]];
+    const object = ["literal", ["base64url", assertion.literal_bytes], assertion.literal_datatype, assertion.literal_unit, assertion.literal_language];
+    assertion.qualifiers = qualifiers;
+    assertion.fact_key = digestFor("engram-corpus/fact/v1", factPreimage(scope, subject, predicate, object, qualifiers));
+    assertion.slot_key = slotKeyFor(predicate, fixture.envelope.ontology.single_valued, scope, subject, qualifiers);
+    rekeyAssertions(tables);
+  });
+  refuse(profiles[0], ["qualifier order", mutate, /assertion qualifiers/]);
+});
