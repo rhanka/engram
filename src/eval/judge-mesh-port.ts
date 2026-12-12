@@ -8,7 +8,9 @@
 // the model gateway: engram reads none and passes only an owner-scope reference.
 // Call-time failures stay inside the closed outcome set; only preflight throws.
 import { JUDGE_TIMEOUT_MARK, withJudgeTimeout } from "./judge-cite-cli-port.js";
-import { buildJudgeCitePrompt, JUDGE_VERDICT_SCHEMA, verdictOutcomeOfText } from "./judge-cite-prompt.js";
+import {
+  buildJudgeCitePrompt, JUDGE_CITE_SYSTEM_PROMPT, JUDGE_VERDICT_SCHEMA, verdictOutcomeOfText,
+} from "./judge-cite-prompt.js";
 import { makerOfSeat } from "./maker-map.js";
 import {
   resolveJudgeSeat, type MakerOfSeat, type ResolvedSeat,
@@ -78,6 +80,7 @@ export function createJudgeMeshPort(deps: JudgeMeshPortDeps = {}): JudgeMeshPort
       try {
         const result = await withJudgeTimeout(resolvedSeat.client.generateJson({
           schema: JUDGE_VERDICT_SCHEMA,
+          systemPrompt: JUDGE_CITE_SYSTEM_PROMPT,
           prompt: buildJudgeCitePrompt(request.payload),
           maxOutputTokens: 1024,
           validateResponse: (text: string) => {

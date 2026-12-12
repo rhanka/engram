@@ -1,21 +1,22 @@
-// L08b fixr2 (REVIEW-L08b r2 B2; conductor ruling 12/12 01:29): the J-CITE
-// prompt contract. The judge owns its system prompt, and the digest covers the
-// COMPLETE fixed request template — system prompt, schema framing, rubric and
-// the closed input framing labels with their placeholders — rendered from that
-// same template. A label rename, a label reorder or a dropped label therefore
-// moves the pinned digest, and the rendered bytes are exactly the user message
-// the mesh transport sends.
+// L08b fixr3 (REVIEW-L08b r3 B2; conductor ruling 12/12 01:29): the J-CITE
+// prompt contract. The judge owns its system prompt, which the transport sends
+// in its actual system slot — never folded into the user message — and the
+// digest covers the EFFECTIVE request: that system prompt, the schema framing
+// and the complete user template (rubric plus the closed input framing labels
+// with their placeholders). A label rename, a label reorder, a dropped label or
+// a swapped system prompt therefore moves the pinned digest, and the bytes the
+// transport hands the seat are exactly that contract rendered.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { SCRAP_EXTRACT_SYSTEM_PROMPT, scrapExtractUserMessage } from "../src/llm-mesh-core.js";
 import {
   buildJudgeCitePrompt, JUDGE_CITE_INPUT_LABELS, JUDGE_CITE_PROMPT_CONTRACT, JUDGE_CITE_PROMPT_TEMPLATE,
   JUDGE_CITE_SYSTEM_PROMPT, JUDGE_EXCERPT_FALLBACK_CHARS, JUDGE_EXCERPT_RADIUS, JUDGE_VERDICT_SCHEMA,
-  judgeCitePromptDigest, judgeSourceExcerpt, verdictOutcomeOfText,
+  judgeCiteEffectiveRequest, judgeCitePromptDigest, judgeSourceExcerpt, verdictOutcomeOfText,
 } from "../src/eval/judge-cite-prompt.js";
 import type { JudgePromptPayload } from "../src/eval/judge-run.js";
 
-const EXPECTED_PROMPT_DIGEST = "1c4fa7d585a99018cb6ede830c90b443a36b5c25b97c511d6f178aeceaa8419f";
+const EXPECTED_PROMPT_DIGEST = "47f49054421500f3d3a0dde5c76d45f23c813038805976479b768a8612f3e9c5";
 const SRC = "a".repeat(64);
 const sha = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
 const payloadOf = (over: Partial<JudgePromptPayload> = {}): JudgePromptPayload => ({
@@ -37,23 +38,43 @@ const renderOf = (template: string, payload: JudgePromptPayload): string => {
   return template.replace(/\{\{([^{}]+)\}\}/g, (whole, label: string) => values[label] ?? whole);
 };
 
-describe("eval judge cite prompt (L08b fixr2 B2)", () => {
-  it("prompt_digest_binds_the_complete_fixed_request_template", () => {
+describe("eval judge cite prompt (L08b fixr3 B2)", () => {
+  it("prompt_digest_binds_the_actual_system_prompt_schema_and_user_template", () => {
     // Independently pinned: any system-prompt, schema, rubric or framing edit changes this value.
     expect(judgeCitePromptDigest()).toBe(EXPECTED_PROMPT_DIGEST);
     expect(judgeCitePromptDigest()).toBe(sha(JUDGE_CITE_PROMPT_CONTRACT));
-    // The contract is exactly the transport's own framing followed by our template.
-    expect(JUDGE_CITE_PROMPT_CONTRACT).toBe(scrapExtractUserMessage(JUDGE_VERDICT_SCHEMA, JUDGE_CITE_PROMPT_TEMPLATE));
-    // Kills a digest over the template alone, over the rubric alone and over the rendered prompt.
+    // The contract is exactly the transport's own assembly: the system slot, then its schema framing and our template.
+    expect(JUDGE_CITE_PROMPT_CONTRACT).toBe(judgeCiteEffectiveRequest(JUDGE_CITE_SYSTEM_PROMPT, JUDGE_CITE_PROMPT_TEMPLATE));
+    expect(JUDGE_CITE_PROMPT_CONTRACT).toBe(
+      [JUDGE_CITE_SYSTEM_PROMPT, scrapExtractUserMessage(JUDGE_VERDICT_SCHEMA, JUDGE_CITE_PROMPT_TEMPLATE)].join("\n\n"),
+    );
+    // Kills a digest over the user template alone, over the rendered prompt, and over the extraction system prompt.
     expect(judgeCitePromptDigest()).not.toBe(sha(JUDGE_CITE_PROMPT_TEMPLATE));
     expect(sha(JUDGE_CITE_PROMPT_TEMPLATE)).not.toBe(sha(buildJudgeCitePrompt(payloadOf())));
+    expect(judgeCitePromptDigest()).not.toBe(sha(judgeCiteEffectiveRequest(SCRAP_EXTRACT_SYSTEM_PROMPT, JUDGE_CITE_PROMPT_TEMPLATE)));
+    expect(judgeCitePromptDigest()).not.toBe(sha(scrapExtractUserMessage(JUDGE_VERDICT_SCHEMA, JUDGE_CITE_PROMPT_TEMPLATE)));
     expect(judgeCitePromptDigest()).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it("the_digested_contract_renders_to_the_effective_request_bytes", () => {
+    // The bytes the transport hands the seat — system slot plus user slot — are the digested preimage rendered.
+    const payload = payloadOf();
+    const effective = judgeCiteEffectiveRequest(JUDGE_CITE_SYSTEM_PROMPT, buildJudgeCitePrompt(payload));
+    expect(effective).toBe(renderOf(JUDGE_CITE_PROMPT_CONTRACT, payload));
+    expect(effective.startsWith(JUDGE_CITE_SYSTEM_PROMPT)).toBe(true);
+    expect(effective).toContain(`Schema: ${JUDGE_VERDICT_SCHEMA}`);
+    expect(effective).toContain("value: Brighton");
+    expect(effective).not.toContain("{{");
+    expect(sha(effective)).not.toBe(judgeCitePromptDigest());
+  });
+
   it("judge_owns_its_system_prompt_and_never_the_extraction_prompt", () => {
-    expect(JUDGE_CITE_PROMPT_TEMPLATE.startsWith(JUDGE_CITE_SYSTEM_PROMPT)).toBe(true);
+    // The judge system prompt leads the effective request and stays out of the user message.
+    expect(JUDGE_CITE_PROMPT_CONTRACT.startsWith(`${JUDGE_CITE_SYSTEM_PROMPT}\n\n`)).toBe(true);
+    expect(JUDGE_CITE_PROMPT_TEMPLATE).not.toContain(JUDGE_CITE_SYSTEM_PROMPT);
     expect(JUDGE_CITE_SYSTEM_PROMPT).toContain("J-CITE citation judge");
     expect(JUDGE_CITE_SYSTEM_PROMPT).toContain("never extract");
+    expect(JUDGE_CITE_PROMPT_TEMPLATE).not.toContain(SCRAP_EXTRACT_SYSTEM_PROMPT);
     expect(JUDGE_CITE_PROMPT_CONTRACT).not.toContain(SCRAP_EXTRACT_SYSTEM_PROMPT);
     expect(JUDGE_CITE_PROMPT_CONTRACT).not.toContain("JSON extraction backend");
     expect(JUDGE_CITE_PROMPT_CONTRACT).not.toContain("scrap");
@@ -84,11 +105,13 @@ describe("eval judge cite prompt (L08b fixr2 B2)", () => {
       .replace("fieldPath: {{fieldPath}}", "quote: {{fieldPath}}")
       .replace("swapped: {{quote}}", "fieldPath: {{quote}}");
     const dropped = JUDGE_CITE_PROMPT_TEMPLATE.replace("\nsourceSha256: {{sourceSha256}}", "");
-    const digests = [rename, reorder, dropped].map((template) => sha(scrapExtractUserMessage(JUDGE_VERDICT_SCHEMA, template)));
+    const digests = [rename, reorder, dropped].map((template) => sha(judgeCiteEffectiveRequest(JUDGE_CITE_SYSTEM_PROMPT, template)));
     expect(new Set(digests).size).toBe(3);
     expect(digests).not.toContain(judgeCitePromptDigest());
     expect(reorder).not.toBe(JUDGE_CITE_PROMPT_TEMPLATE);
     expect(dropped).not.toBe(JUDGE_CITE_PROMPT_TEMPLATE);
+    // The system prompt is part of the preimage: swapping it moves every seat identity.
+    expect(sha(judgeCiteEffectiveRequest(`${JUDGE_CITE_SYSTEM_PROMPT}.`, JUDGE_CITE_PROMPT_TEMPLATE))).not.toBe(judgeCitePromptDigest());
   });
 
   it("prompt_carries_the_source_excerpt_as_a_distinct_fourth_input", () => {
