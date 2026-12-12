@@ -39,6 +39,7 @@ const unit = (n: number, isAudit = false): JudgeRunUnit => ({
   unitId: `u-${n}`,
   isAudit,
   citation: { citationId: `cit-${n}`, quote: `${n} rue Exemple`, sourceSha256: D2, value: `${n} rue Exemple`, fieldPath: "office.street" },
+  excerpt: `Contexte ${n} rue Exemple contexte`,
 });
 const at = (seatId: string, n: number): string => `${seatId}|${n} rue Exemple`;
 const citationOf = (value: string): JudgeCiteUnit => unit(Number(value.split(" ")[0])).citation;
@@ -202,12 +203,12 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     expect(result.units[0]!.resolution).toEqual({ kind: "tie_broken", acceptable: true });
     const third = port.calls.find((call) => call.seat.seatId === "seat-t")!;
     const primary = port.calls.find((call) => call.seat.seatId === "seat-a" && call.payload.value === "1 rue Exemple")!;
-    expect(Object.keys(third.payload).sort()).toEqual(["fieldPath", "judge", "judgeType", "quote", "sourceSha256", "value"]);
+    expect(Object.keys(third.payload).sort()).toEqual(["excerpt", "fieldPath", "judge", "judgeType", "quote", "sourceSha256", "value"]);
     expect(third.payload.judge).toEqual(T);
     expect(third.payload.judge).not.toEqual(A);
     expect(third.payload.judge).not.toEqual(B);
     expect(Object.keys(third.payload.judge).sort()).toEqual(["model", "modelVersion", "promptDigest", "promptId"]);
-    for (const field of ["judgeType", "value", "fieldPath", "quote", "sourceSha256"] as const) {
+    for (const field of ["judgeType", "value", "fieldPath", "quote", "sourceSha256", "excerpt"] as const) {
       expect(third.payload[field]).toBe(primary.payload[field]);
     }
     const bytes = JSON.stringify(third.payload);
@@ -529,8 +530,9 @@ describe("eval judge-run core (EM-J2a, SPEC §5.1, §5.4)", () => {
     const ledgerOwners = sourceFiles(root).filter((file) => !/judge-run(-ledger|-engine|-input)?\.ts$/.test(file));
     expect(ledgerOwners.filter((file) => ledgerSpecifier.test(readFileSync(file, "utf8")))).toEqual([]);
     const custodySpecifier = /["'][^"']*judge-custody\.js["']/;
+    // L08 deviation: judge-cite-cli.ts is the sanctioned EM-J3b consumer of custody issuance.
     const custodyOwners = sourceFiles(root).filter((file) =>
-      !file.endsWith("judge-run.ts") && !file.endsWith("judge-custody.ts") && !file.endsWith("judge-run-input.ts") && !file.endsWith("judge-cite.ts"));
+      !file.endsWith("judge-run.ts") && !file.endsWith("judge-custody.ts") && !file.endsWith("judge-run-input.ts") && !file.endsWith("judge-cite.ts") && !file.endsWith("judge-cite-cli.ts"));
     expect(custodyOwners.filter((file) => custodySpecifier.test(readFileSync(file, "utf8")))).toEqual([]);
     expect((await runs([unit(1)], makePort())).units[0]!.resolution).toEqual({ kind: "unanimous", acceptable: true });
   });

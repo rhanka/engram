@@ -169,7 +169,15 @@ function slotOf(spec: CiteSpec): EntityFieldSlot {
     },
   };
 }
-function manifestOf(specs: readonly CiteSpec[]): CitationValidatorBundleManifest {
+/** Default frozen snapshot body: a plainText window around the quote (fixr1 B1). */
+const plainSourceBody = (quote: string): Record<string, unknown> => ({
+  sanitizedHtml: "<p>x</p>",
+  plainText: `Paragraphe amont sans rapport. ${quote} Suite du paragraphe aval.`,
+});
+function manifestOf(
+  specs: readonly CiteSpec[],
+  sourceBody: (quote: string) => Record<string, unknown> = plainSourceBody,
+): CitationValidatorBundleManifest {
   const shas: string[] = [];
   for (const spec of specs) {
     for (const c of spec.citations) {
@@ -198,7 +206,13 @@ function manifestOf(specs: readonly CiteSpec[]): CitationValidatorBundleManifest
   }));
   const sources: Record<string, unknown> = {};
   for (const sha of shas) {
-    sources[sha] = { kind: "html", sourceId: sha, sha256: sha, sanitizedHtml: "<p>x</p>" };
+    const cited = specs.flatMap((spec) => spec.citations).find((c) => c.sha === sha);
+    sources[sha] = {
+      kind: "html",
+      sourceId: sha,
+      sha256: sha,
+      ...sourceBody(cited?.quote ?? ""),
+    };
   }
   const streams = specs.map((spec) => ({
     stream: { scopeRef: fx.scopeRef, subjectRef: spec.entityId, slot: spec.slotKey },
@@ -490,6 +504,83 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expect(readdirSync(input.outDir).sort()).toEqual(names);
   });
 
+  it("html_only_snapshot_yields_a_real_excerpt_in_both_bundle_formats", () => {
+    // Legacy but valid html snapshots carry only `sanitizedHtml` (fixr2 B1): the excerpt is a real projection.
+    const htmlOnly = (quote: string): Record<string, unknown> => ({
+      sanitizedHtml: `<p>Le <b>${quote}</b>&nbsp;se trouve &#224; Brighton.</p><script>track("${quote}")</script>`,
+    });
+    const specs: CiteSpec[] = [
+      {
+        entityId: "pkt-b",
+        slotKey: "office[0].street",
+        fieldPath: "office.street",
+        value: "100 Rue B",
+        citations: [{ citationId: "cit-b1", quote: "100 Rue B", sha: SRC1 }],
+      },
+      {
+        entityId: "pkt-a",
+        slotKey: "office[0].street",
+        fieldPath: "office.street",
+        value: "200 Rue A",
+        citations: [{ citationId: "cit-a1", quote: "200 Rue A", sha: SRC2 }],
+      },
+    ];
+    const inline = manifestOf(specs, htmlOnly);
+    const form = payloadForm(inline);
+    const unitsInline = enumerateCiteJudgeUnits(readVerifiedCiteBundle({ manifest: inline }));
+    const unitsPayload = enumerateCiteJudgeUnits(readVerifiedCiteBundle(form));
+    expect(unitsInline).toEqual(unitsPayload);
+    expect(unitsInline.length).toBe(2);
+    const first = unitsInline.find((unit) => unit.citation.citationId === "cit-b1")!;
+    expect(first.excerpt).toBe("Le 100 Rue B se trouve \u00e0 Brighton.");
+    expect(first.excerpt).not.toBe(first.citation.quote);
+    for (const unit of unitsInline) {
+      expect(unit.excerpt).toContain(unit.citation.quote);
+      expect(unit.excerpt).not.toContain("track(");
+      expect(unit.excerpt).not.toContain("<");
+    }
+  });
+
+  it("snapshot_without_any_text_is_refused_before_dispatch", async () => {
+    // A body that projects to no text at all (empty markup, script only) is refused, never judged blind.
+    const blankBody = (): Record<string, unknown> => ({ sanitizedHtml: "<script>render()</script><!-- empty snapshot -->" });
+    const manifest = manifestOf(defaultSpecs(), blankBody);
+    expect(() => enumerateCiteJudgeUnits(readVerifiedCiteBundle({ manifest }))).toThrow(/source_text_missing/);
+    const port = makePort();
+    const input = citeInput({ port, bundle: { manifest } });
+    await expect(runJudgeCite(input)).rejects.toThrow(/source_text_missing/);
+    expectZeroActivity(port, input.outDir);
+  });
+
+  it("html_projection_decodes_named_and_numeric_entities", () => {
+    // fixr3 B1: the projection reads the character a reader sees, never the entity source.
+    const htmlBody = (quote: string): Record<string, unknown> => ({
+      sanitizedHtml: `<p title="a > b" data-note='c > d'>Le ${quote} &amp; la gare&nbsp;&eacute;tait l&#224;,`
+        + " 5&nbsp;&deg;C &#x2014; fin.</p>",
+    });
+    const units = enumerateCiteJudgeUnits(readVerifiedCiteBundle({ manifest: manifestOf(defaultSpecs(), htmlBody) }));
+    const unit = units.find((entry) => entry.citation.quote === "100 Rue B")!;
+    expect(unit.excerpt).toBe("Le 100 Rue B & la gare \u00e9tait l\u00e0, 5 \u00b0C \u2014 fin.");
+    expect(unit.excerpt).not.toContain("&amp;");
+    expect(unit.excerpt).not.toContain("&nbsp;");
+    expect(unit.excerpt).not.toContain("&eacute;");
+    expect(unit.excerpt).not.toContain("title=");
+  });
+
+  it("attribute_only_markup_is_refused_before_dispatch", async () => {
+    // fixr3 B1: a quoted `>` inside an attribute never ends the tag, so a body whose only
+    // content is markup and attributes projects to no text and is refused, never judged blind.
+    const attributeOnly = (): Record<string, unknown> => ({
+      sanitizedHtml: "<p title=\"a > b\" data-note='c > d'></p><div class=\"e > f\"><!-- nothing --></div>",
+    });
+    const manifest = manifestOf(defaultSpecs(), attributeOnly);
+    expect(() => enumerateCiteJudgeUnits(readVerifiedCiteBundle({ manifest }))).toThrow(/source_text_missing/);
+    const port = makePort();
+    const input = citeInput({ port, bundle: { manifest } });
+    await expect(runJudgeCite(input)).rejects.toThrow(/source_text_missing/);
+    expectZeroActivity(port, input.outDir);
+  });
+
   it("n_judge_enumeration_tags_is_audit", () => {
     const specs: CiteSpec[] = [
       {
@@ -534,6 +625,8 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     const plain = enumerateCiteJudgeUnits(verified);
     expect(plain.map((unit) => unit.citation.citationId)).toEqual(["cit-b1", "cit-b2", "cit-b2", "cit-a1"]);
     expect(plain.every((unit) => unit.isAudit === false)).toBe(true);
+    expect(plain[0]!.excerpt).toContain("Paragraphe amont sans rapport. 100 Rue B");
+    expect(plain[0]!.excerpt).not.toBe(plain[0]!.citation.quote);
     expect(new Set(plain.map((unit) => unit.unitId)).size).toBe(plain.length);
     expect(plain[1]!.unitId).not.toBe(plain[2]!.unitId);
     const auditTarget = plain[2]!;

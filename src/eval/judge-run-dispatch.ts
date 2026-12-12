@@ -40,6 +40,7 @@ const payloadFor = (unit: JudgeRunUnit, judge: JudgeIdentity): JudgePromptPayloa
     fieldPath: unit.citation.fieldPath,
     quote: unit.citation.quote,
     sourceSha256: unit.citation.sourceSha256,
+    excerpt: unit.excerpt,
   });
 
 /** One pinned-seat dispatch: exact trio seat, credential-free probe, at most one call. */

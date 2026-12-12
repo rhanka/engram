@@ -77,7 +77,8 @@ function refusePartition(partition: unknown): void {
   }
 }
 
-const runUnitOf = (unit: CiteJudgeUnit): JudgeRunUnit => ({ unitId: unit.unitId, citation: unit.citation, isAudit: unit.isAudit });
+const runUnitOf = (unit: CiteJudgeUnit): JudgeRunUnit =>
+  ({ unitId: unit.unitId, citation: unit.citation, excerpt: unit.excerpt, isAudit: unit.isAudit });
 
 /** Run one J-CITE evidence pass over a verified bundle and write its files. */
 export async function runJudgeCite(input: JudgeCiteInput): Promise<JudgeCiteResult> {

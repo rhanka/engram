@@ -79,6 +79,7 @@ import {
 import { persistCommunityLabels, resolveCommunityLabels } from "./community-labels.js";
 import type { WikiDescriptionSidecarIndex } from "./wiki-descriptions.js";
 import { replaceOrAppendSection } from "./skill-install.js";
+import { registerJudgeCommands } from "./eval/judge-cite-cli-register.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -6254,6 +6255,8 @@ export async function main(): Promise<void> {
     .action(() => {
       process.exit(0);
     });
+
+  registerJudgeCommands(program);
 
   // Upstream 2209a9c: treat `engram <path>` (bare path with no subcommand)
   // as `engram extract <path>`. Common when following the PowerShell note
