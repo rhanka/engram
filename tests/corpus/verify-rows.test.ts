@@ -4,12 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { Footer } from "apache-arrow/fb/footer";
+import { ByteBuffer } from "flatbuffers";
 import { bindArrowProfile, type ArrowFieldDescriptor, type BoundArrowProfile } from "../../src/corpus/arrow.js";
 import { readKitAsset, stageKitTree } from "../../src/corpus/contract-assets.js";
 import { assertionPreimage, digestFor, evidencePreimage, factPreimage, slotKeyFor } from "../../src/corpus/identity.js";
 import { checkReleaseEnvelope, sealRelease, type SealedRelease } from "../../src/corpus/manifest.js";
 import type { Row } from "../../src/corpus/membership-rows.js";
 import { writeCorpusShards, type CorpusShard } from "../../src/corpus/shards.js";
+import { FlatBuffer } from "../../src/corpus/verify-flatbuffer.js";
 import { verifyCorpusFiles } from "../../src/corpus/verify-files.js";
 import { verifyCorpusRows } from "../../src/corpus/verify-rows.js";
 import { decodeCorpusTables } from "../../src/corpus/verify-row-tables.js";
@@ -150,13 +153,16 @@ function replaceShard(
   const rows = readCorpusShard(profile, table, readFileSync(path));
   mutate(rows);
   const { arrow } = profile;
-  const children = table.fields.map((field, index) => arrow.vectorFromArray(
-    rows.map((item) => wireValue(field, item[field.name])), table.schema.fields[index]!.type,
-  ).data[0]!);
-  const data = arrow.makeData({ type: new arrow.Struct(table.schema.fields), children, length: rows.length });
   const writer = new arrow.RecordBatchFileWriter();
   writer.reset(undefined, table.schema);
-  writer.write(new arrow.RecordBatch(table.schema, data));
+  // An empty shard carries no batch, as in writeCorpusShards: a 0-row batch omits its length slot.
+  if (rows.length > 0) {
+    const children = table.fields.map((field, index) => arrow.vectorFromArray(
+      rows.map((item) => wireValue(field, item[field.name])), table.schema.fields[index]!.type,
+    ).data[0]!);
+    const data = arrow.makeData({ type: new arrow.Struct(table.schema.fields), children, length: rows.length });
+    writer.write(new arrow.RecordBatch(table.schema, data));
+  }
   const bytes = writer.finish().toUint8Array(true);
   writeFileSync(path, bytes);
   Object.assign(file, { bytes: String(bytes.length), rows: String(rows.length), sha256: sha(bytes) });
@@ -626,7 +632,7 @@ it("refuses a wrong shard distribution with a valid physical seal", () => {
     commitPhysicalChanges(tables, envelope);
   });
   verifyCorpusFiles(profile, directory, envelope.files);
-  expect(() => verifyCorpusRows(profile, directory, envelope)).toThrow(/entities shard distribution/);
+  expect(() => verifyCorpusRows(profile, directory, envelope)).toThrow(/entities shard distribution \[corpus-verify-logical\]/);
 });
 
 const wireVectors = [
@@ -660,24 +666,59 @@ it("propagates a physical refusal before opening logical rows", () => {
   expect(() => verifyCorpusRows(profile, directory, envelope)).toThrow(/corpus-verify-rows/);
 });
 
+// Physical checks accept an empty offsets buffer when the field node claims every row is null; here the
+// validity bitmap still marks the row valid, so the row decoder requires offsets the file does not carry.
+function stripDisplayNameOffsets(bytes: Buffer, path: string): void {
+  const footerStart = bytes.length - 10 - bytes.readInt32LE(bytes.length - 10);
+  const block = Footer.getRootAsFooter(new ByteBuffer(bytes.subarray(footerStart))).recordBatches(0)!;
+  const blockOffset = Number(block.offset());
+  const prefixLength = bytes.readInt32LE(blockOffset + 4);
+  const bodyStart = blockOffset + 8 + prefixLength + ((8 - (prefixLength % 8)) % 8);
+  const message = new FlatBuffer(bytes, path, blockOffset + 8, blockOffset + 8 + prefixLength).root("batch 0 message");
+  const header = message.table(2, "batch 0 header")!;
+  const nodes = header.vector(1, 16, "batch field nodes");
+  const buffers = header.vector(2, 16, "batch buffers");
+  const table = profile.byName.get("entities")!;
+  const fieldIndex = table.fields.findIndex((field) => field.name === "display_name");
+  const bufferIndex = table.fields.slice(0, fieldIndex).reduce((total, field) =>
+    total + (field.type === "Utf8" || field.type === "Binary" ? 3 : 2), 0);
+  const nodeAt = nodes.at + fieldIndex * 16;
+  const validityAt = buffers.at + bufferIndex * 16;
+  const offsetsAt = buffers.at + (bufferIndex + 1) * 16;
+  const rows = bytes.readBigInt64LE(nodeAt);
+  const offsetsLength = bytes.readBigInt64LE(offsetsAt + 8);
+  const offsetsStart = bodyStart + Number(bytes.readBigInt64LE(offsetsAt));
+  if (rows !== 1n || offsetsLength === 0n
+    || bytes.readBigInt64LE(validityAt) !== bytes.readBigInt64LE(offsetsAt)
+    || bytes.readBigInt64LE(validityAt + 8) !== 0n) {
+    throw new Error("test helper: unexpected entities shard 0 layout");
+  }
+  bytes.writeBigInt64LE(rows, nodeAt + 8);
+  bytes.writeBigInt64LE(offsetsLength, validityAt + 8);
+  bytes.writeBigInt64LE(0n, offsetsAt + 8);
+  bytes[offsetsStart] |= 1;
+}
+
 it.each(["UTF-8", "offsets"])("refuses invalid %s in a variable-length Arrow field", (kind) => {
   const { directory, envelope } = makeRelease(profiles[0], (_, directory, files, envelope) => {
     const entry = files.find((file) => file.role === "entities" && file.shard === 0)!;
     const path = join(directory, entry.path);
     const bytes = readFileSync(path);
-    const batch = [...profile.arrow.RecordBatchReader.from(bytes)][0]!;
-    const data = batch.getChild("display_name")!.data[0]!;
     if (kind === "UTF-8") {
-      data.values[0] = 0xff;
+      const batch = [...profile.arrow.RecordBatchReader.from(bytes)][0]!;
+      batch.getChild("display_name")!.data[0]!.values[0] = 0xff;
     } else {
-      data.valueOffsets[1] = -1;
+      stripDisplayNameOffsets(bytes, entry.path);
     }
     writeFileSync(path, bytes);
     entry.sha256 = sha(bytes);
     reseal(envelope, { file_catalog: sha(canonicalBytes(files)) });
   });
   verifyCorpusFiles(profile, directory, envelope.files);
-  expect(() => decodeCorpusTables(profile, directory, envelope.files)).toThrow(`invalid ${kind} for display_name`);
+  const diagnostic = kind === "UTF-8"
+    ? "invalid UTF-8 for display_name"
+    : "invalid offsets for display_name [corpus-verify-logical]";
+  expect(() => decodeCorpusTables(profile, directory, envelope.files)).toThrow(diagnostic);
 });
 
 it("preserves a leading BOM in a decoded string", () => {
