@@ -4228,5 +4228,23 @@
     "fingerprint": "ceda92e780e15f6363e85c6aff9c5371abdaf9f799309c1de37ba3d17bca7c87",
     "reason": "documentation commonPatterns tuples, not edge rows",
     "count": 1
+  },
+  {
+    "file": "src/corpus/contract-assets.ts",
+    "line": 58,
+    "owner": "stageKitAsset",
+    "kind": "raw-graph-writer",
+    "fingerprint": "e969adfa86c1d12de8c7e2aa52b08ac5cfe174bacb5629f39592a8602ac2e8ca",
+    "reason": "Kit staging of the pinned corpus contract: the verified grammar bytes and their inventory entry, never graph state",
+    "count": 1
+  },
+  {
+    "file": "src/corpus/contract-assets.ts",
+    "line": 60,
+    "owner": "stageKitAsset",
+    "kind": "raw-graph-writer",
+    "fingerprint": "ee6032a4a9194559fd0d3ab74776aa4bb25aa9f147c00546e1685a0fe00a55a9",
+    "reason": "Kit staging of the pinned corpus contract: the verified grammar bytes and their inventory entry, never graph state",
+    "count": 1
   }
 ]
