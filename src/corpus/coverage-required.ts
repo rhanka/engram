@@ -2,7 +2,8 @@
 // contract (RULINGS §3-§4) is how a release declares them. A digest match proves the rows were not edited after
 // sealing; it never proves that every required source is declared included, so the two are evaluated separately.
 // Completeness also judges the declared range endpoints: a required source whose declared ranges are absent,
-// empty or outside its byte extent is an uncovered required range, even when its coverage row claims included.
+// empty or outside its byte extent is an uncovered required range, even when its coverage row claims included,
+// and a source whose byte extent is not established at all is never judged complete.
 // A plan-listed exclusion with no coverage row is a permitted metadata-only exclusion (P11 fabricates no row
 // for a fragment-less exclusion), accounted for by the plan listing itself; a declared row for it must still be
 // excluded with a contract reason.
@@ -32,15 +33,19 @@ export function evidenceRanges(evidence: readonly Record<string, unknown>[], ren
   return { ranges, extents };
 }
 function rangeGaps(ref: string, declared: CoverageRanges): string[] {
-  const gaps: string[] = [], extent = declared.extents[ref];
+  // The required bound is the source's byte extent. A declaration judged without it would claim completeness the
+  // release never established, so an unknown extent is refused rather than skipped over (review r3 M2).
+  const extent = declared.extents[ref];
+  if (!Number.isSafeInteger(extent)) return [`coverage: ${ref} [0,?): the release establishes no byte extent for the required source, so its declared ranges cannot be judged complete`];
+  const bound = Number(extent), gaps: string[] = [];
   let valid = 0;
   for (const range of declared.ranges.filter((r) => r.source_ref === ref)) {
     const bad = !Number.isSafeInteger(range.start) || !Number.isSafeInteger(range.end) || range.start < 0 || range.start >= range.end
-      || (extent !== undefined && range.end > extent);
-    if (bad) gaps.push(`coverage: ${ref} [${String(range.start)},${String(range.end)}): range endpoints outside the required extent [0,${extent ?? "?"})`);
+      || range.end > bound;
+    if (bad) gaps.push(`coverage: ${ref} [${String(range.start)},${String(range.end)}): range endpoints outside the required extent [0,${bound})`);
     else valid += 1;
   }
-  if (valid === 0) gaps.push(`coverage: ${ref} [0,${extent ?? "?"}): no declared range covers the required source`);
+  if (valid === 0) gaps.push(`coverage: ${ref} [0,${bound}): no declared range covers the required source`);
   return gaps;
 }
 /** Every required source declared included with valid declared ranges, every declared excluded row excluded with a contract reason. */
