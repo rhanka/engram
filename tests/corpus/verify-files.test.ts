@@ -1011,6 +1011,46 @@ it("the IPC block extent is exactly its padded metadata prefix, and a stream wit
   }
 });
 
+it("a metadata extent below the 8-byte IPC prefix is refused before its prefix fields are read", () => {
+  for (let extent = 0; extent < 8; extent++) {
+    const copy = mutatedCopy("entities", 0, (bytes) => {
+      const start = footerStartOf(bytes);
+      const footer = Footer.getRootAsFooter(new ByteBuffer(bytes.subarray(start)));
+      const block = footer.recordBatches(0)!;
+      const spec: BlockSpec = { offset: block.offset(), metaDataLength: extent, bodyLength: block.bodyLength() };
+      return rebuildFooterBytes(bytes, { blocks: [spec] });
+    });
+    let caught: unknown = null;
+    try {
+      verifyCorpusFiles(profile, copy.dir, copy.files);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).not.toBeInstanceOf(RangeError);
+    expect(caught).toBeInstanceOf(VerifyFilesError);
+    const failure = caught as VerifyFilesError;
+    expect(failure.code).toBe("corpus-verify-bounds");
+    expect(failure.message).toContain("entities/shard-0.arrow");
+    expect(failure.message).toContain(`extent ${extent} is smaller than its 8-byte prefix`);
+  }
+  const past = mutatedCopy("entities", 0, (bytes) => {
+    const start = footerStartOf(bytes);
+    const offset = BigInt(Math.ceil((bytes.length + 1024) / 8) * 8);
+    const spec: BlockSpec = { offset, metaDataLength: start - Number(offset), bodyLength: 0n };
+    return rebuildFooterBytes(bytes, { blocks: [spec] });
+  });
+  let caught: unknown = null;
+  try {
+    verifyCorpusFiles(profile, past.dir, past.files);
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).not.toBeInstanceOf(RangeError);
+  expect(caught).toBeInstanceOf(VerifyFilesError);
+  expect((caught as VerifyFilesError).code).toBe("corpus-verify-bounds");
+  expect((caught as VerifyFilesError).message).toContain("is smaller than its 8-byte prefix");
+});
+
 it("a block off an 8-byte boundary and a prefix length off an 8-byte boundary are refused", () => {
   const shifted = mutatedCopy("entities", 0, (bytes) => {
     const start = footerStartOf(bytes);

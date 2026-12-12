@@ -26,6 +26,9 @@ export function checkBatches(path: string, bytes: Buffer, footer: CorpusFooter, 
     const bodyLength = bytes.readBigInt64LE(at + 16);
     if (offset < previous) { fail("corpus-verify-batch-overlap", path, `batch ${index} starts at ${offset}, before ${previous}`); }
     if (offset % BigInt(ALIGN) !== 0n) { fail("corpus-verify-bounds", path, `batch ${index} starts at ${offset}, not on an 8-byte boundary`); }
+    if (metaLength < 8) {
+      fail("corpus-verify-bounds", path, `batch ${index} extent ${metaLength} is smaller than its 8-byte prefix`);
+    }
     if (bodyLength < 0n || offset + BigInt(metaLength) + bodyLength > BigInt(footer.start)) {
       fail("corpus-verify-bounds", path, `batch ${index} escapes the file`);
     }
