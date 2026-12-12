@@ -14,44 +14,46 @@ export interface FileOccurrences { sourceRef: string; occurrences: BoundOccurren
 export interface OccurrenceArgs { repoRoot: string; sourceRef: string; filePath: string; rootDir: string; plannedBytes: Buffer; permittedFiles: string[]; cache?: OccurrenceCacheStore | null; extractor?: (filePath: string, rootDir: string) => Promise<ExtractionResult>; }
 const sha256Hex = (data: Buffer): string => createHash("sha256").update(data).digest("hex");
 interface PinnedGrammarEntry { sourcePath: string; sha256: string; bytes: number; }
-// Installed resolution (P18 r2 ruling): the manifest comes from the engram package root derived from
-// import.meta.url and the wasm through Node resolution of the installed tree-sitter-typescript; the
-// repository layout stays only as a fallback and a byte difference from the pin is still refused.
+// Installed resolution (P18 grammar ruling): the pin is a package input, so both the manifest and the wasm come from the
+// root of the installed package that carries this module, and an incomplete or differing pin is refused. Nothing above
+// that root is consulted: a tree that happens to sit over the installed package never supplies the grammar.
 const HERE = dirname(fileURLToPath(import.meta.url));
-function grammarManifestAt(root: string): PinnedGrammarEntry | null {
-  try {
-    const raw = (JSON.parse(readFileSync(join(root, "engram-live/grammar-manifest.json"), "utf8")) as { languages: Record<string, unknown> }).languages["typescript"] as Record<string, unknown>;
-    if (typeof raw["sourcePath"] === "string" && typeof raw["sha256"] === "string" && typeof raw["bytes"] === "number") return raw as unknown as PinnedGrammarEntry;
-  } catch { /* try the next candidate root */ }
-  return null;
-}
-function packageRoots(repoRoot: string): string[] {
-  const roots: string[] = [];
+function installedPackageRoot(): string | null {
   let cur = HERE;
-  for (let i = 0; i < 5; i += 1) {
-    roots.push(cur);
+  for (;;) {
+    try {
+      if ((JSON.parse(readFileSync(join(cur, "package.json"), "utf8")) as { name?: string }).name === "@sentropic/engram") return cur;
+    } catch { /* no readable manifest at this level */ }
     const parent = dirname(cur);
-    if (parent === cur) break;
+    if (parent === cur) return null;
     cur = parent;
   }
-  if (repoRoot) roots.push(resolve(repoRoot));
-  return [...new Set(roots)];
 }
-function grammarBytesAt(entry: PinnedGrammarEntry, roots: string[]): Buffer | null {
-  const candidates: string[] = [];
-  try { candidates.push(createRequire(import.meta.url).resolve("tree-sitter-typescript/tree-sitter-typescript.wasm")); } catch { /* fall through to the layout paths */ }
-  for (const root of roots) candidates.push(join(root, entry.sourcePath));
-  for (const path of candidates) {
-    try { return readFileSync(path); } catch { /* try the next candidate */ }
+function grammarManifestAt(root: string): PinnedGrammarEntry {
+  let raw: Record<string, unknown>;
+  try {
+    raw = (JSON.parse(readFileSync(join(root, "engram-live/grammar-manifest.json"), "utf8")) as { languages: Record<string, Record<string, unknown>> }).languages["typescript"] as Record<string, unknown>;
+  } catch { throw new OccurrenceError("corpus-grammar-mismatch", `no readable grammar manifest under ${root}`); }
+  if (raw === null || typeof raw !== "object" || typeof raw["sourcePath"] !== "string" || typeof raw["sha256"] !== "string" || typeof raw["bytes"] !== "number")
+    throw new OccurrenceError("corpus-grammar-mismatch", `the grammar manifest under ${root} carries no complete typescript pin`);
+  return raw as unknown as PinnedGrammarEntry;
+}
+function grammarBytesAt(root: string, entry: PinnedGrammarEntry): Buffer {
+  const candidates = [
+    () => createRequire(join(root, "package.json")).resolve("tree-sitter-typescript/tree-sitter-typescript.wasm"),
+    () => join(root, entry.sourcePath),
+  ];
+  for (const candidate of candidates) {
+    try { return readFileSync(candidate()); } catch { /* the next candidate of this package root */ }
   }
-  return null;
+  throw new OccurrenceError("corpus-grammar-mismatch", `the pinned typescript grammar is not installed under ${root}`);
 }
 export function pinnedTypescriptGrammar(repoRoot: string): { sha256: string; bytes: Buffer } {
-  const roots = packageRoots(repoRoot);
-  let entry: PinnedGrammarEntry | null = null;
-  for (const root of roots) { entry = grammarManifestAt(root); if (entry !== null) break; }
-  const bytes = entry === null ? null : grammarBytesAt(entry, roots);
-  if (entry === null || bytes === null || bytes.length !== entry.bytes || sha256Hex(bytes) !== entry.sha256) throw new OccurrenceError("corpus-grammar-mismatch", "installed typescript grammar differs from the pinned manifest entry");
+  // `repoRoot` is the last resort only when this module runs with no installed package above it (an unpacked build).
+  const root = installedPackageRoot() ?? resolve(repoRoot);
+  const entry = grammarManifestAt(root);
+  const bytes = grammarBytesAt(root, entry);
+  if (bytes.length !== entry.bytes || sha256Hex(bytes) !== entry.sha256) throw new OccurrenceError("corpus-grammar-mismatch", `installed typescript grammar differs from the pinned manifest entry of ${root}`);
   return { sha256: entry.sha256, bytes };
 }
 function fileStemFor(filePath: string, rootDir: string): string {
