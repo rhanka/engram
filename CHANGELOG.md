@@ -4,6 +4,15 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 
 This fork (`graphifyy@*`) is the TypeScript line. Pre-`0.7.x` entries below refer to the upstream Python Graphify line.
 
+## 0.29.3 (2026-12-12)
+
+- **Import the sheet ontology from the public subpath.** The ArchiMate-in-a-spreadsheet round trip is now reachable through `@sentropic/engram/sheet-ontology`: rows import into a diagram (S7a), workbook tabs are validated across views (S7b) and resolved through one shared semantic source tab (S7c), generated profile docs carry the `archimate@2` commonPatterns-led overlay (S8a/S8b), and the subpath pins YAML exactly to 2.9.0 with its own pinned fixture corpus (S9). Reserved relation-role names round-trip instead of being normalised away (S9p).
+- **Produce a GraphLM Arrow v1 corpus.** The producer accounts for membership and coverage, writes deterministic shards, freezes an immutable manifest over them, and verifies the result twice: physically against the Arrow schema, logically against the corpus semantics. A corpus can therefore state what it contains and be checked on both the bytes and the meaning.
+- **Pass the eval judge through one asynchronous port.** The execution port is async end to end, and the production judge port runs over `llm-mesh` with a judge run CLI beside it. A J-CITE bundle adapter ingests published judge evidence, and zero-egress tests bound what the judge path may reach.
+- **Check `archi@2` cards with C1 rules.** `checkArchi2` carries the core A-rules and a shared iterative `partOf` walk for views and containers, with the supporting-set and arrow edge-class gate beside it. Declaration assembly, its profile pin and corpus land with the G0 draft record, payload and envelope; ownership gains a granularity and a qualified path, and cards gain a canonical key with footer derivability.
+- **Hold task cards to their contract.** Tasks get the full card shape, a boundary-rule representation and an integrity check, on top of the card-stub baseline validated against the production trio.
+- **Ground judge evidence and custody.** A read-only verifier replays judge-run evidence, closed parsers fix the tie-break and the run manifest, and budget plus custody rules bound a run. Agreement is reported through stratified audit and Cohen's kappa, intervals carry their weights, and the dataset manifest records its source pass, commitments and custody rows before a pre-registered sufficiency rule decides a missing field.
+
 ## 0.29.2 (2026-12-08)
 
 - **Compose memory against the platform the qualification registry still carries.** The exact peer and development pin of `@sentropic/mcp-platform` moves from 0.4.3 to 0.4.4. It stays exact, never a range, and the peer stays optional, so hosts that inject the platform keep the boundary they already wire. Only post-publication qualification of 0.4.4 is frozen in the downstream registry; hosts pinned to 0.4.3 must move with this release, since an exact pin refuses to resolve otherwise.
