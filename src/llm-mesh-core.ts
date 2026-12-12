@@ -464,7 +464,7 @@ function meshTextJsonClient(
         providerId: provider,
         modelId: model,
         messages: [
-          { role: "system", content: SCRAP_EXTRACT_SYSTEM_PROMPT },
+          { role: "system", content: input.systemPrompt ?? SCRAP_EXTRACT_SYSTEM_PROMPT },
           { role: "user", content: scrapExtractUserMessage(input.schema, input.prompt) },
         ],
         responseFormat: { type: "json-object" },

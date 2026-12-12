@@ -413,7 +413,7 @@ export function createDirectTextJsonClient(options: DirectTextJsonClientOptions)
         model: resolvedModel as never,
         temperature,
         ...(effectiveCap !== undefined ? { maxOutputTokens: effectiveCap } : {}),
-        system: [
+        system: input.systemPrompt ?? [
           "You are Engram's JSON extraction backend.",
           "Return only valid JSON matching the requested schema.",
           "Do not include Markdown prose outside the JSON object.",

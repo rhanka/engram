@@ -552,6 +552,35 @@ describe("eval judge cite bundle adapter (EM-J3a, SPEC s5.2)", () => {
     expectZeroActivity(port, input.outDir);
   });
 
+  it("html_projection_decodes_named_and_numeric_entities", () => {
+    // fixr3 B1: the projection reads the character a reader sees, never the entity source.
+    const htmlBody = (quote: string): Record<string, unknown> => ({
+      sanitizedHtml: `<p title="a > b" data-note='c > d'>Le ${quote} &amp; la gare&nbsp;&eacute;tait l&#224;,`
+        + " 5&nbsp;&deg;C &#x2014; fin.</p>",
+    });
+    const units = enumerateCiteJudgeUnits(readVerifiedCiteBundle({ manifest: manifestOf(defaultSpecs(), htmlBody) }));
+    const unit = units.find((entry) => entry.citation.quote === "100 Rue B")!;
+    expect(unit.excerpt).toBe("Le 100 Rue B & la gare \u00e9tait l\u00e0, 5 \u00b0C \u2014 fin.");
+    expect(unit.excerpt).not.toContain("&amp;");
+    expect(unit.excerpt).not.toContain("&nbsp;");
+    expect(unit.excerpt).not.toContain("&eacute;");
+    expect(unit.excerpt).not.toContain("title=");
+  });
+
+  it("attribute_only_markup_is_refused_before_dispatch", async () => {
+    // fixr3 B1: a quoted `>` inside an attribute never ends the tag, so a body whose only
+    // content is markup and attributes projects to no text and is refused, never judged blind.
+    const attributeOnly = (): Record<string, unknown> => ({
+      sanitizedHtml: "<p title=\"a > b\" data-note='c > d'></p><div class=\"e > f\"><!-- nothing --></div>",
+    });
+    const manifest = manifestOf(defaultSpecs(), attributeOnly);
+    expect(() => enumerateCiteJudgeUnits(readVerifiedCiteBundle({ manifest }))).toThrow(/source_text_missing/);
+    const port = makePort();
+    const input = citeInput({ port, bundle: { manifest } });
+    await expect(runJudgeCite(input)).rejects.toThrow(/source_text_missing/);
+    expectZeroActivity(port, input.outDir);
+  });
+
   it("n_judge_enumeration_tags_is_audit", () => {
     const specs: CiteSpec[] = [
       {

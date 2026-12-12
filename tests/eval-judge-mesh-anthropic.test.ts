@@ -9,7 +9,8 @@
 // carrying the source excerpt. No peer install, no network, no credential.
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { JUDGE_CITE_SYSTEM_PROMPT, judgeCitePromptDigest } from "../src/eval/judge-cite-prompt.js";
+import { JUDGE_CITE_SYSTEM_PROMPT, JUDGE_VERDICT_SCHEMA, judgeCitePromptDigest } from "../src/eval/judge-cite-prompt.js";
+import { SCRAP_EXTRACT_SYSTEM_PROMPT } from "../src/llm-mesh-core.js";
 import { parseJudgeRunManifest } from "../src/eval/judge-manifest.js";
 import type { JudgeTrio } from "../src/eval/judge-trio.js";
 import type { JudgeSeat } from "../src/eval/judge-types.js";
@@ -81,6 +82,11 @@ describe("eval judge qualified anthropic seat over the real mesh assembly (L08b 
     expect(messages).toHaveLength(1);
     expect(messages[0]!.role).toBe("user");
     expect(messages[0]!.content).toContain(JUDGE_CITE_SYSTEM_PROMPT);
+    // fixr3 B2: the collapsed Claude projection carries the effective request — the judge system
+    // slot, the schema framing, then the rendered user template — never the extraction prompt.
+    expect(messages[0]!.content.startsWith(`${JUDGE_CITE_SYSTEM_PROMPT}\n\nSchema: ${JUDGE_VERDICT_SCHEMA}\n\n`)).toBe(true);
+    expect(messages[0]!.content).not.toContain(SCRAP_EXTRACT_SYSTEM_PROMPT);
+    expect(messages[0]!.content).not.toContain("{{");
     expect(messages[0]!.content).toContain("quote: 100 Rue B");
     expect(messages[0]!.content).toContain("source excerpt: Paragraphe amont sans rapport. 100 Rue B");
 

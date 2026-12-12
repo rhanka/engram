@@ -1,12 +1,15 @@
-// L08b fixr2 (SPEC s5.1 J-CITE inputs; REVIEW-L08b r2 B2; conductor ruling
+// L08b fixr3 (SPEC s5.1 J-CITE inputs; REVIEW-L08b r3 B2; conductor ruling
 // 12/12 01:29): the judge owns its system prompt and one complete fixed request
-// template. The template is the whole request the seat model reads — judge
-// system prompt, verdict schema framing, rubric, then the closed input framing
-// labels with their placeholders — and `judgeCitePromptDigest()` sha256s exactly
-// those bytes. `buildJudgeCitePrompt()` renders through the same template, so a
-// label edit, a label reorder or a new placeholder moves the digest and
-// invalidates every pinned seat identity. The template is self-contained: it
-// never reuses the scrap-extraction system prompt or its framing.
+// template. `JUDGE_CITE_SYSTEM_PROMPT` is what the transport sends in its
+// actual system slot, never folded into the user message, and
+// `JUDGE_CITE_PROMPT_TEMPLATE` is the user message the seat reads — the rubric,
+// then the closed input framing labels with their placeholders.
+// `judgeCitePromptDigest()` sha256s the effective request: the actual system
+// prompt, the schema framing and the complete user template.
+// `buildJudgeCitePrompt()` renders through the same template, so a label edit, a
+// label reorder or a new placeholder moves the digest and invalidates every
+// pinned seat identity. The template is self-contained: it never reuses the
+// scrap-extraction system prompt or its framing.
 import { failCite } from "./judge-bundle-write.js";
 import { parseJsonFromLlmText } from "../llm-json-port.js";
 import { sha256Hex } from "../ontology-guardian/canonical.js";
@@ -60,27 +63,37 @@ const RUBRIC_LINES: readonly string[] = [
 const JUDGE_SCHEMA_FRAMING = `Schema: ${JUDGE_VERDICT_SCHEMA}`;
 
 /**
- * The fixed request template the seat reads, placeholders included: the judge's
- * own system prompt, the rubric and the closed input framing, in order.
+ * The fixed user-message template the seat reads, placeholders included: the
+ * rubric and the closed input framing, in order. The judge's own system prompt
+ * is NOT folded in — it travels in the transport's system slot.
  */
 export const JUDGE_CITE_PROMPT_TEMPLATE = [
-  JUDGE_CITE_SYSTEM_PROMPT,
-  "",
   ...RUBRIC_LINES,
   "",
   ...JUDGE_CITE_INPUT_LABELS.map(([label]) => `${label}: {{${label}}}`),
 ].join("\n");
 
 /**
- * The complete fixed request preimage: the transport's schema framing head, then
- * the template. Rendering it with one unit's values yields exactly the user
- * message the mesh transport sends, and seats pin its sha256.
+ * The effective request the transport hands the seat: the actual system-slot
+ * content, then the user slot's schema framing and message. The mesh transport
+ * sends two message slots; the Claude projection collapses them with the same
+ * blank line, so this one preimage is byte-identical to both.
  */
-export const JUDGE_CITE_PROMPT_CONTRACT = [JUDGE_SCHEMA_FRAMING, "", JUDGE_CITE_PROMPT_TEMPLATE].join("\n");
+export function judgeCiteEffectiveRequest(systemPrompt: string, userMessage: string): string {
+  return `${systemPrompt}\n\n${JUDGE_SCHEMA_FRAMING}\n\n${userMessage}`;
+}
+
+/**
+ * The complete fixed request preimage: the actual system prompt the transport
+ * sends, the transport's schema framing, then the full user template. Rendering
+ * it with one unit's values yields exactly the bytes the seat receives, and
+ * seats pin its sha256.
+ */
+export const JUDGE_CITE_PROMPT_CONTRACT = judgeCiteEffectiveRequest(JUDGE_CITE_SYSTEM_PROMPT, JUDGE_CITE_PROMPT_TEMPLATE);
 
 const PLACEHOLDER_RE = /\{\{([^{}]+)\}\}/g;
 
-/** sha256 of the complete fixed request template; a framing edit cannot keep a pinned identity. */
+/** sha256 of the effective request preimage; a framing edit cannot keep a pinned identity. */
 export function judgeCitePromptDigest(): string {
   return sha256Hex(JUDGE_CITE_PROMPT_CONTRACT);
 }
@@ -135,10 +148,12 @@ export function verdictOutcomeOfText(text: string): SeatCallOutcome {
 }
 
 /**
- * Render the fixed template for one unit. The mesh transport prepends the
- * contract's schema framing, so the message the seat reads is
- * `JUDGE_CITE_PROMPT_CONTRACT` rendered with the same values. Substitution is
- * single-pass: a payload value that looks like a placeholder is never expanded.
+ * Render the fixed user template for one unit. The transport puts this in the
+ * user slot and `JUDGE_CITE_SYSTEM_PROMPT` in the system slot, so the effective
+ * request is `judgeCiteEffectiveRequest(JUDGE_CITE_SYSTEM_PROMPT,
+ * buildJudgeCitePrompt(payload))`: the digested contract rendered with the same
+ * values. Substitution is single-pass: a payload value that looks like a
+ * placeholder is never expanded.
  */
 export function buildJudgeCitePrompt(payload: JudgePromptPayload): string {
   const values: Record<string, string> = {};

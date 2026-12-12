@@ -10,8 +10,10 @@ import { enumerateCiteJudgeUnits, readVerifiedCiteBundle } from "../src/eval/jud
 import { validateCiteBinding, type JudgeCiteBinding } from "../src/eval/judge-cite-binding.js";
 import { eligibleUnitsOf, registeredOf } from "../src/eval/judge-cite-eligible.js";
 import { sortedJudgePair } from "../src/eval/judge-cite-records.js";
+import { JUDGE_CITE_SYSTEM_PROMPT, JUDGE_VERDICT_SCHEMA } from "../src/eval/judge-cite-prompt.js";
 import { parseJudgeRunManifest, type JudgeRunManifest } from "../src/eval/judge-manifest.js";
 import { JUDGE_MESH_OWNER_SCOPE_ENV } from "../src/eval/judge-mesh-port.js";
+import { SCRAP_EXTRACT_SYSTEM_PROMPT } from "../src/llm-mesh-core.js";
 import type { JudgeMeshDeps, JudgeMeshRuntime } from "../src/eval/judge-mesh-runtime.js";
 import type { JudgeSeat } from "../src/eval/judge-types.js";
 import { verifyJudgeRunEvidence } from "../src/eval/judge-verify.js";
@@ -70,6 +72,12 @@ describe("eval judge registered command over the real mesh assembly (L08b fixr1 
     expect(new Set(mesh.seen.providers)).toEqual(new Set(["gemini", "openai", "muse"]));
     expect(mesh.seen.prompts.every((prompt) => prompt.includes("Paragraphe amont sans rapport."))).toBe(true);
     expect(mesh.seen.prompts.join("\n")).not.toContain("owner:test");
+    // fixr3 B2: through the real host assembly every request carries the judge system prompt in its
+    // ACTUAL system slot, and never the extraction prompt nor the judge prompt inside the user message.
+    expect(new Set(mesh.seen.systems)).toEqual(new Set([JUDGE_CITE_SYSTEM_PROMPT]));
+    expect(mesh.seen.systems).not.toContain(SCRAP_EXTRACT_SYSTEM_PROMPT);
+    expect(mesh.seen.prompts.every((prompt) => !prompt.includes(JUDGE_CITE_SYSTEM_PROMPT))).toBe(true);
+    expect(mesh.seen.prompts.every((prompt) => prompt.startsWith(`Schema: ${JUDGE_VERDICT_SCHEMA}\n\n`))).toBe(true);
   }, 120_000);
 
   it("registered_command_forwards_the_injected_env_owner_scope_reference", async () => {
