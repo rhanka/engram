@@ -5,12 +5,9 @@
 // offline against a registration view computed here from the test's own config
 // and bundle input, never from the run's output.
 import { join } from "node:path";
-import { Command } from "commander";
 import { describe, expect, it } from "vitest";
 import { enumerateCiteJudgeUnits, readVerifiedCiteBundle } from "../src/eval/judge-bundle.js";
 import { validateCiteBinding, type JudgeCiteBinding } from "../src/eval/judge-cite-binding.js";
-import type { JudgeCiteCliDeps } from "../src/eval/judge-cite-cli.js";
-import { registerJudgeCommands } from "../src/eval/judge-cite-cli-register.js";
 import { eligibleUnitsOf, registeredOf } from "../src/eval/judge-cite-eligible.js";
 import { sortedJudgePair } from "../src/eval/judge-cite-records.js";
 import { parseJudgeRunManifest, type JudgeRunManifest } from "../src/eval/judge-manifest.js";
@@ -20,49 +17,9 @@ import type { JudgeSeat } from "../src/eval/judge-types.js";
 import { verifyJudgeRunEvidence } from "../src/eval/judge-verify.js";
 import { makerMapDigest, makerMapVersion } from "../src/eval/maker-map.js";
 import type { ScrapMeshClient, ScrapMeshResolved } from "../src/scrap/mesh-host.js";
-import { cliConfig, cliSetup, devBinding, readJson, type CliRunSetup } from "./eval-judge-cli-fixture.js";
+import { cliConfig, cliSetup, devBinding, readJson, registeredArgs, runRegisteredCommand, type CliRunSetup } from "./eval-judge-cli-fixture.js";
 import { fixtureMakerOf, fixtureMesh, fixtureTrio } from "./eval-judge-mesh-fixture.js";
 
-interface RegisteredRun {
-  readonly exitCode: number;
-  readonly exits: number[];
-  readonly errors: string[];
-  readonly logs: string[];
-}
-const runRegistered = (deps: JudgeCiteCliDeps, args: readonly string[]): Promise<RegisteredRun> => {
-  const program = new Command();
-  program.exitOverride();
-  registerJudgeCommands(program, deps);
-  const restore = { exit: process.exit, log: console.log, error: console.error };
-  const exits: number[] = [];
-  const errors: string[] = [];
-  const logs: string[] = [];
-  console.log = (...items: unknown[]) => void logs.push(items.join(" "));
-  console.error = (...items: unknown[]) => void errors.push(items.join(" "));
-  process.exit = ((code?: string | number | null) => {
-    exits.push(Number(code ?? 0));
-    throw new Error(`process.exit ${code ?? 0}`);
-  }) as typeof process.exit;
-  return program.parseAsync([...args], { from: "user" })
-    .then(() => ({ exitCode: exits[0] ?? 0, exits, errors, logs }))
-    .catch((error: unknown) => {
-      const message = error instanceof Error ? error.message : String(error);
-      const match = /^process\.exit (\d+)$/.exec(message);
-      return match === null
-        ? { exitCode: 1, exits, errors: [...errors, message], logs }
-        : { exitCode: Number(match[1]), exits, errors, logs };
-    })
-    .finally(() => {
-      process.exit = restore.exit;
-      console.log = restore.log;
-      console.error = restore.error;
-    });
-};
-const argsOf = (setup: CliRunSetup): string[] => [
-  "judge", "run", "--partition", "dev", "--bundle", setup.options.bundlePath,
-  ...(setup.options.payloadPath === undefined ? [] : ["--payload", setup.options.payloadPath]),
-  "--config", setup.options.configPath, "--out", setup.options.outDir, "--run-ref", setup.options.runRef,
-];
 const TRIO = fixtureTrio();
 const BINDING = { ...devBinding(), seatMakers: { primaryA: "fixture-a", primaryB: "fixture-b", tieBreaker: "fixture-c" } };
 const configOf = () => cliConfig({ trio: TRIO, binding: BINDING });
@@ -98,7 +55,7 @@ describe("eval judge registered command over the real mesh assembly (L08b fixr1 
   it("registered_default_port_evidence_verifies_against_an_independent_registration", async () => {
     const mesh = fixtureMesh({ rejectIn: ["openai"] });
     const setup = cliSetup({ config: configOf(), payloadFormUsed: true, runRef: "run-mesh-1" });
-    const run = await runRegistered({ meshDeps: mesh.deps(), makerOfSeat: fixtureMakerOf }, argsOf(setup));
+    const run = await runRegisteredCommand({ meshDeps: mesh.deps(), makerOfSeat: fixtureMakerOf }, registeredArgs(setup));
     expect(run.errors).toEqual([]);
     expect(run.exitCode).toBe(0);
     const evidence = {
@@ -127,11 +84,11 @@ describe("eval judge registered command over the real mesh assembly (L08b fixr1 
       },
     };
     const setup = cliSetup({ config: configOf(), payloadFormUsed: true, runRef: "run-mesh-scope-1" });
-    const run = await runRegistered({
+    const run = await runRegisteredCommand({
       env: { [JUDGE_MESH_OWNER_SCOPE_ENV]: "owner:injected" },
       loadJudgeMeshRuntime: async () => runtime,
       makerOfSeat: fixtureMakerOf,
-    }, argsOf(setup));
+    }, registeredArgs(setup));
     expect(run.errors).toEqual([]);
     expect(run.exitCode).toBe(0);
     expect(createDeps.map((deps) => deps?.ownerScopes)).toEqual([

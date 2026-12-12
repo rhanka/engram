@@ -1,10 +1,12 @@
-// L08b fixr1: the fake judge mesh runtime harness of the port tests — a
-// recording `JudgeMeshRuntime` (alias preflight, client creation, generate
-// inputs, load count) behind `createJudgeMeshPort`, plus the coded-refusal
-// reader. No peer install, no network, no credential.
+// L08b fixr2 (REVIEW-L08b r2 M3/M4): the fake judge mesh runtime harness of the
+// port tests — a recording `JudgeMeshRuntime` (alias preflight, client creation,
+// generate inputs) behind `createJudgeMeshPort`, plus the coded-refusal reader.
+// The counted loader is instrumented itself, so `loads()` measures mesh-runtime
+// loads, not alias preflights: a refusal that must precede the peer shows 0.
+// No peer install, no network, no credential.
 import { judgeCitePromptDigest } from "../src/eval/judge-cite-prompt.js";
 import { createJudgeMeshPort, preflightJudgeMeshSeats, type JudgeMeshPortDeps } from "../src/eval/judge-mesh-port.js";
-import type { JudgeMeshRuntime } from "../src/eval/judge-mesh-runtime.js";
+import type { JudgeMeshRuntime, LoadJudgeMeshRuntime } from "../src/eval/judge-mesh-runtime.js";
 import type { SeatRequest } from "../src/eval/judge-run.js";
 import type { JudgeIdentity, JudgeSeat } from "../src/eval/judge-types.js";
 import { fixtureMakerOf } from "./eval-judge-mesh-fixture.js";
@@ -43,7 +45,10 @@ export interface FakeRuntime {
   readonly preflightAliases: string[];
   readonly createAliases: string[];
   readonly generateInputs: Record<string, unknown>[];
+  /** How many times the injected mesh-runtime loader itself ran. */
   readonly loads: () => number;
+  /** The counted loader: the only route from these deps to the fixture runtime. */
+  readonly loader: LoadJudgeMeshRuntime;
 }
 export function fakeRuntime(options: FakeOptions = {}): FakeRuntime {
   const providers = options.providers ?? { "model-a": "gemini", "model-b": "openai", "model-c": "muse" };
@@ -89,10 +94,18 @@ export function fakeRuntime(options: FakeOptions = {}): FakeRuntime {
       };
     },
   };
-  return { runtime, preflightAliases, createAliases, generateInputs, loads: () => preflightAliases.length };
+  let loads = 0;
+  const loader: LoadJudgeMeshRuntime = async () => {
+    loads += 1;
+    if (options.loadError !== undefined) {
+      throw options.loadError;
+    }
+    return runtime;
+  };
+  return { runtime, preflightAliases, createAliases, generateInputs, loads: () => loads, loader };
 }
 export const depsOf = (fake: FakeRuntime, extra: Partial<JudgeMeshPortDeps> = {}): JudgeMeshPortDeps => ({
-  loadJudgeMeshRuntime: async () => fake.runtime,
+  loadJudgeMeshRuntime: fake.loader,
   meshDeps: { ownerScopes: ["owner:test"] },
   makerOfSeat: fixtureMakerOf,
   env: {},

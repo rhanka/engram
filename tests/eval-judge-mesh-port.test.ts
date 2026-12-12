@@ -31,16 +31,27 @@ describe("eval judge mesh port preflight (L08b fixr1 B3, M3)", () => {
   it("unmapped_seat_refuses_at_preflight_before_the_peer_loads", async () => {
     const production = fakeRuntime();
     const productionSeen = await preflightOf([seatOf("fixture-seat-a", "model-a")], {
-      loadJudgeMeshRuntime: async () => production.runtime,
+      loadJudgeMeshRuntime: production.loader,
       meshDeps: { ownerScopes: ["owner:test"] },
       env: {},
     });
     expect(productionSeen.startsWith("JUDGE_SEAT_MAKER_UNMAPPED|")).toBe(true);
+    // The counted loader is instrumented itself: an unmapped seat never loads the mesh runtime.
     expect(production.loads()).toBe(0);
+    expect(production.preflightAliases).toEqual([]);
     expect(production.createAliases).toEqual([]);
+    const directPeer = fakeRuntime();
+    const directSeen = await preflightOf([seatOf("fixture-seat-a", "model-a")], depsOf(directPeer, { makerOfSeat: undefined }));
+    expect(directSeen.startsWith("JUDGE_SEAT_MAKER_UNMAPPED|")).toBe(true);
+    expect(directPeer.loads()).toBe(0);
     // coral-seat-1 is not in the production registry either; atlas-seat-1 is mapped to family "atlas".
     expect((await preflightOf([seatOf("coral-seat-1", "model-c")], depsOf(fakeRuntime(), { makerOfSeat: undefined }))).startsWith("JUDGE_SEAT_MAKER_UNMAPPED|")).toBe(true);
     expect((await preflightOf([seatOf("atlas-seat-1", "model-a")], depsOf(fakeRuntime(), { makerOfSeat: undefined }))).startsWith("JUDGE_SEAT_FAMILY_MISMATCH|")).toBe(true);
+    // A mapped seat does reach the loader exactly once and preflights exactly one alias.
+    const mapped = fakeRuntime();
+    expect((await preflightOf([seatOf("fixture-seat-a", "model-a")], depsOf(mapped))).startsWith("no-throw|")).toBe(true);
+    expect(mapped.loads()).toBe(1);
+    expect(mapped.preflightAliases).toEqual(["model-a"]);
   });
 });
 
@@ -83,6 +94,7 @@ describe("eval judge mesh port dispatch (L08b fixr1 M1/M3)", () => {
     expect((await port.call(requestOf(seat))).kind).toBe("verdict");
     expect(fake.preflightAliases).toEqual([alias]);
     expect(fake.createAliases).toEqual([alias]);
+    expect(fake.generateInputs).toHaveLength(1);
     const input = fake.generateInputs[0]!;
     expect(Object.keys(input).sort()).toEqual(["maxOutputTokens", "prompt", "schema", "validateResponse"]);
     const prompt = String(input.prompt);

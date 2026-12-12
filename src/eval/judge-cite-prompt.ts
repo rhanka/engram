@@ -1,13 +1,13 @@
-// L08b fixr1 (SPEC s5.1 J-CITE inputs; REVIEW-L08b B1/B2, MINOR 1): the fixed
-// J-CITE v1 prompt contract. Four inputs — proposed value, canonical
-// fieldPath, citation quote verbatim and a real source-context excerpt taken
-// from the verified bundle snapshot identified by sourceSha256 — plus the
-// rubric and the closed reply schema. The excerpt policy is part of the
-// template bytes. judgeCitePromptDigest() sha256s the EFFECTIVE fixed bytes
-// (transport system message, the schema framing meshTextJsonClient applies,
-// then the template), so a change to the system prompt, the schema or the
-// framing invalidates every pinned seat identity, not only a template edit.
-import { SCRAP_EXTRACT_SYSTEM_PROMPT, scrapExtractUserMessage } from "../llm-mesh-core.js";
+// L08b fixr2 (SPEC s5.1 J-CITE inputs; REVIEW-L08b r2 B2; conductor ruling
+// 12/12 01:29): the judge owns its system prompt and one complete fixed request
+// template. The template is the whole request the seat model reads — judge
+// system prompt, verdict schema framing, rubric, then the closed input framing
+// labels with their placeholders — and `judgeCitePromptDigest()` sha256s exactly
+// those bytes. `buildJudgeCitePrompt()` renders through the same template, so a
+// label edit, a label reorder or a new placeholder moves the digest and
+// invalidates every pinned seat identity. The template is self-contained: it
+// never reuses the scrap-extraction system prompt or its framing.
+import { failCite } from "./judge-bundle-write.js";
 import { parseJsonFromLlmText } from "../llm-json-port.js";
 import { sha256Hex } from "../ontology-guardian/canonical.js";
 import type { JudgePromptPayload, SeatCallOutcome } from "./judge-run-closed.js";
@@ -20,17 +20,35 @@ export const JUDGE_VERDICT_SCHEMA = "JSON object: {\"acceptable\": boolean, \"re
 export const JUDGE_EXCERPT_RADIUS = 300;
 /** Excerpt length when the quote does not occur verbatim in the snapshot text. */
 export const JUDGE_EXCERPT_FALLBACK_CHARS = 600;
-/** Literal excerpt when the bundle carries no text for a citation snapshot. */
-export const JUDGE_EXCERPT_UNAVAILABLE = "unavailable-in-bundle";
 
-const TEMPLATE_LINES: readonly string[] = [
+/** The judge's own fixed system prompt: a judge role, never the extraction backend. */
+export const JUDGE_CITE_SYSTEM_PROMPT = [
+  "You are Engram's J-CITE citation judge.",
+  "You judge one citation at a time: does the quote, read with its source excerpt, support the proposed value",
+  "for the canonical fieldPath?",
+  "Judge the citation only: never extract, propose, normalise or rewrite a value, and never judge anything",
+  "outside the inputs below.",
+  "Return only valid JSON matching the requested schema.",
+].join(" ");
+
+/** The closed input framing of one J-CITE request, in template order: label then payload member. */
+export const JUDGE_CITE_INPUT_LABELS: readonly (readonly [string, keyof JudgePromptPayload])[] = [
+  ["value", "value"],
+  ["fieldPath", "fieldPath"],
+  ["quote", "quote"],
+  ["sourceSha256", "sourceSha256"],
+  ["source excerpt", "excerpt"],
+];
+
+const RUBRIC_LINES: readonly string[] = [
   "You are a citation judge. Decide whether the citation quote, read with its source excerpt, supports the proposed value for the field.",
   "Judge type: J-CITE.",
   "Inputs: the proposed value, the canonical fieldPath, the citation quote verbatim, and the source excerpt taken from the frozen snapshot identified by sourceSha256.",
   "No card excerpt and no fifth input.",
-  "Source excerpt policy: the frozen snapshot text identified by sourceSha256, its plainText when present and otherwise its jsonLdBlocks joined by newlines;"
-    + ` when the quote occurs verbatim the excerpt is that occurrence widened by ${JUDGE_EXCERPT_RADIUS} characters each side, otherwise the first`
-    + ` ${JUDGE_EXCERPT_FALLBACK_CHARS} characters; the literal ${JUDGE_EXCERPT_UNAVAILABLE} when the bundle carries no text for that snapshot.`,
+  "Source excerpt policy: the frozen snapshot text identified by sourceSha256, its plainText when present, otherwise its jsonLdBlocks joined by newlines,"
+    + " otherwise its sanitizedHtml projected to text;",
+  ` when the quote occurs verbatim the excerpt is that occurrence widened by ${JUDGE_EXCERPT_RADIUS} characters each side,`
+    + ` otherwise the first ${JUDGE_EXCERPT_FALLBACK_CHARS} characters; a snapshot that carries no text at all is refused before dispatch.`,
   "Reply with JSON only: {\"acceptable\": boolean, \"reasonCode\"?: string} or {\"abstained\": true}.",
   "reasonCode is optional. When present with acceptable true: verbatim-support, paraphrase-support, or normalized-support.",
   "When present with acceptable false: no-support, contradicted, wrong-source, or insufficient-context.",
@@ -38,24 +56,39 @@ const TEMPLATE_LINES: readonly string[] = [
     + " another source record, a contradiction, an unsupported added fact or missing context is not.",
 ];
 
-/** The fixed template bytes every J-CITE seat must be pinned to. */
-export const JUDGE_CITE_PROMPT_TEMPLATE = TEMPLATE_LINES.join("\n");
+/** The schema framing the mesh transport prepends to every judge user message (llm-mesh-core). */
+const JUDGE_SCHEMA_FRAMING = `Schema: ${JUDGE_VERDICT_SCHEMA}`;
 
-/** The exact fixed request bytes the mesh transport sends for every J-CITE seat. */
-export const JUDGE_CITE_PROMPT_CONTRACT = [
-  SCRAP_EXTRACT_SYSTEM_PROMPT,
-  scrapExtractUserMessage(JUDGE_VERDICT_SCHEMA, JUDGE_CITE_PROMPT_TEMPLATE),
+/**
+ * The fixed request template the seat reads, placeholders included: the judge's
+ * own system prompt, the rubric and the closed input framing, in order.
+ */
+export const JUDGE_CITE_PROMPT_TEMPLATE = [
+  JUDGE_CITE_SYSTEM_PROMPT,
+  "",
+  ...RUBRIC_LINES,
+  "",
+  ...JUDGE_CITE_INPUT_LABELS.map(([label]) => `${label}: {{${label}}}`),
 ].join("\n");
 
-/** sha256 of the effective fixed request bytes; seats pin it as identity.promptDigest. */
+/**
+ * The complete fixed request preimage: the transport's schema framing head, then
+ * the template. Rendering it with one unit's values yields exactly the user
+ * message the mesh transport sends, and seats pin its sha256.
+ */
+export const JUDGE_CITE_PROMPT_CONTRACT = [JUDGE_SCHEMA_FRAMING, "", JUDGE_CITE_PROMPT_TEMPLATE].join("\n");
+
+const PLACEHOLDER_RE = /\{\{([^{}]+)\}\}/g;
+
+/** sha256 of the complete fixed request template; a framing edit cannot keep a pinned identity. */
 export function judgeCitePromptDigest(): string {
   return sha256Hex(JUDGE_CITE_PROMPT_CONTRACT);
 }
 
 /** One source-context excerpt: a verbatim window of the frozen snapshot text (never the quote alone). */
-export function judgeSourceExcerpt(text: string | null, quote: string): string {
-  if (text === null || text.length === 0) {
-    return JUDGE_EXCERPT_UNAVAILABLE;
+export function judgeSourceExcerpt(text: string, quote: string): string {
+  if (text.length === 0) {
+    failCite("source_text_missing", "a source excerpt requires the frozen snapshot text of sourceSha256");
   }
   const at = text.indexOf(quote);
   if (at < 0) {
@@ -101,14 +134,19 @@ export function verdictOutcomeOfText(text: string): SeatCallOutcome {
   return { kind: "verdict", acceptable: record.acceptable, reasonCode: record.reasonCode as JudgeReasonCode };
 }
 
-/** Build the verdict-blind J-CITE user prompt from the fixed per-unit payload (appended after the template). */
+/**
+ * Render the fixed template for one unit. The mesh transport prepends the
+ * contract's schema framing, so the message the seat reads is
+ * `JUDGE_CITE_PROMPT_CONTRACT` rendered with the same values. Substitution is
+ * single-pass: a payload value that looks like a placeholder is never expanded.
+ */
 export function buildJudgeCitePrompt(payload: JudgePromptPayload): string {
-  return [
-    ...TEMPLATE_LINES,
-    `value: ${payload.value}`,
-    `fieldPath: ${payload.fieldPath}`,
-    `quote: ${payload.quote}`,
-    `sourceSha256: ${payload.sourceSha256}`,
-    `source excerpt: ${payload.excerpt}`,
-  ].join("\n");
+  const values: Record<string, string> = {};
+  for (const [label, member] of JUDGE_CITE_INPUT_LABELS) {
+    values[label] = String(payload[member]);
+  }
+  return JUDGE_CITE_PROMPT_TEMPLATE.replace(PLACEHOLDER_RE, (whole: string, label: string) => {
+    const value = values[label];
+    return value === undefined ? failCite("prompt_template", `unknown input placeholder ${whole}`) : value;
+  });
 }

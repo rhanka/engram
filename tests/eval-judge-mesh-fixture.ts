@@ -18,7 +18,7 @@ export interface MeshFixture extends PeerFixture {
 
 /** One fixture mesh: recorded calls, the deps the host assembly consumes. */
 export function fixtureMesh(over: PeerOptions = {}): MeshFixture {
-  const seen: MeshSeen = { prompts: [], systems: [], providers: [], planInputs: [], subjects: [] };
+  const seen: MeshSeen = { prompts: [], systems: [], providers: [], planInputs: [], subjects: [], claudeRequests: [] };
   const peer = peerFixture(seen, over);
   return {
     ...peer,

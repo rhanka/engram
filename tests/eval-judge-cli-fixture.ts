@@ -2,12 +2,14 @@
 // reviewed L08 eval-judge-cli.test.ts helpers; behaviour unchanged).
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { Command } from "commander";
 import { PROFILE_PIN, TEMPLATE_REF, UNVERIFIED_RULE_SHEET_PIN } from "../src/annotation-trust/profile.js";
 import { bundleDigestOf } from "../src/citation-validator/schemas.js";
 import type {
   AnnotationOntologyContext, CitationValidatorBundleManifest, EntityFieldSlot, ValidationEntityItem,
 } from "../src/citation-validator/types.js";
-import type { JudgeCiteCliOptions } from "../src/eval/judge-cite-cli.js";
+import type { JudgeCiteCliDeps, JudgeCiteCliOptions } from "../src/eval/judge-cite-cli.js";
+import { registerJudgeCommands } from "../src/eval/judge-cite-cli-register.js";
 import type { ExecutionPort, SeatCallOutcome, SeatRequest } from "../src/eval/judge-run.js";
 import type { JudgeCiteUnit, JudgeIdentity, JudgeSeat } from "../src/eval/judge-types.js";
 
@@ -329,12 +331,57 @@ function cliSetup(over: {
   return { options, dir };
 }
 
+interface RegisteredRun {
+  readonly exitCode: number;
+  readonly exits: number[];
+  readonly errors: string[];
+  readonly logs: string[];
+}
+/** `judge run` argv for one cliSetup, as the real registered command receives it. */
+function registeredArgs(setup: CliRunSetup, partition = "dev"): string[] {
+  return [
+    "judge", "run", "--partition", partition, "--bundle", setup.options.bundlePath,
+    ...(setup.options.payloadPath === undefined ? [] : ["--payload", setup.options.payloadPath]),
+    "--config", setup.options.configPath, "--out", setup.options.outDir, "--run-ref", setup.options.runRef,
+  ];
+}
+/** Parse argv through the REAL registered command, capturing exits and console output. */
+function runRegisteredCommand(deps: JudgeCiteCliDeps, args: readonly string[]): Promise<RegisteredRun> {
+  const program = new Command();
+  program.exitOverride();
+  registerJudgeCommands(program, deps);
+  const restore = { exit: process.exit, log: console.log, error: console.error };
+  const exits: number[] = [];
+  const errors: string[] = [];
+  const logs: string[] = [];
+  console.log = (...items: unknown[]) => void logs.push(items.join(" "));
+  console.error = (...items: unknown[]) => void errors.push(items.join(" "));
+  process.exit = ((code?: string | number | null) => {
+    exits.push(Number(code ?? 0));
+    throw new Error(`process.exit ${code ?? 0}`);
+  }) as typeof process.exit;
+  return program.parseAsync([...args], { from: "user" })
+    .then(() => ({ exitCode: exits[0] ?? 0, exits, errors, logs }))
+    .catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      const match = /^process\.exit (\d+)$/.exec(message);
+      return match === null
+        ? { exitCode: 1, exits, errors: [...errors, message], logs }
+        : { exitCode: Number(match[1]), exits, errors, logs };
+    })
+    .finally(() => {
+      process.exit = restore.exit;
+      console.log = restore.log;
+      console.error = restore.error;
+    });
+}
+
 export {
   CDIG, DIG, ONT, SRC1, SRC2, SV, TRIO, cliConfig, cliSetup, citeUnitOf, defaultSpecs, devBinding, discoveryBinding,
-  fx, makePort, manifestOf, rejectB, scratchDir, seatOf, writeJson,
+  fx, makePort, manifestOf, registeredArgs, rejectB, runRegisteredCommand, scratchDir, seatOf, writeJson,
 };
 export type {
-  CiteSpec, CliConfigShape, CliRunSetup, FixturePort, ScriptEntry, ScriptVerdict,
+  CiteSpec, CliConfigShape, CliRunSetup, FixturePort, RegisteredRun, ScriptEntry, ScriptVerdict,
 };
 export { IA, IB, IT, payloadForm, readJson };
 export type { JudgeSeat };
