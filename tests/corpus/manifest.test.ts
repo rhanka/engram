@@ -593,6 +593,11 @@ it("the hand-written envelope check and the producer schema agree, under Ajv, "
   push(structural, "null", null);
   // Resealed closed-shape refusals: the schema is closed, so resealing a child
   // commitment cannot smuggle an extra member past Ajv either (agreement).
+  // These mirror, case for case, the twenty refusals of the closed-child test
+  // above; the three it names top-extra, body-extra and cursor-extra are the
+  // vectors of the same name pushed unresealed earlier, which take the same
+  // closed-shape path, since the shape gate runs before any commitment check
+  // and a reseal cannot change their verdict. Every vector of that test is here.
   push(structural, "resealed-producer-versions-extra", vec(sealedA, (doc) => { rec(doc["producer_versions"])["extra"] = 1; }, true));
   push(structural, "resealed-lifecycle-extra", vec(sealedA, (doc) => { rec(doc["lifecycle"])["extra"] = 1; }, true));
   push(structural, "resealed-ontology-extra", vec(sealedA, (doc) => {
@@ -600,6 +605,14 @@ it("the hand-written envelope check and the producer schema agree, under Ajv, "
   }, true));
   push(structural, "resealed-policies-extra", vec(sealedA, (doc) => { rec(doc["policies"])["extra"] = 1; }, true));
   push(structural, "resealed-plan-extra", vec(sealedA, (doc) => { rec(doc["source_plan"])["extra"] = 1; }, true));
+  push(structural, "resealed-input-extra", vec(sealedA, (doc) => {
+    const inputs = rec(doc["source_plan"])["inputs"] as Doc[];
+    inputs[0] = { ...inputs[0], extra: 1 };
+  }, true));
+  push(structural, "resealed-file-extra", vec(sealedA, (doc) => {
+    const files = doc["files"] as Doc[];
+    files[0] = { ...files[0], extra: 1 };
+  }, true));
   push(structural, "cursor-null", vec(sealedA, (doc) => { rec(doc["body"])["cursor_by_authority"] = null; }, true));
   push(structural, "cursor-exact-duplicate", vec(sealedA, (doc) => {
     rec(doc["body"])["cursor_by_authority"] = [{ authority: "a", cursor: "1" }, { authority: "a", cursor: "1" }];
