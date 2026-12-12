@@ -1,7 +1,9 @@
 // Corpus source occurrences: the sink host of the closed core (plan/11 P07). Caller materializes exactly the admitted tree; only the primary file is equality-checked (M-d). P07 stages .ts through the pinned typescript grammar; .tsx selects the TSX config whose grammar is not pinned (M-c).
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { basename, dirname, extname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { extractJs, setCorpusOccurrenceSink, type CorpusCallOccurrence, type ExtractionResult } from "../extract.js";
 import { makeNodeId } from "../node-id.js";
 import { utf16RangeToUtf8 } from "./spans.js";
@@ -12,14 +14,43 @@ export interface FileOccurrences { sourceRef: string; occurrences: BoundOccurren
 export interface OccurrenceArgs { repoRoot: string; sourceRef: string; filePath: string; rootDir: string; plannedBytes: Buffer; permittedFiles: string[]; cache?: OccurrenceCacheStore | null; extractor?: (filePath: string, rootDir: string) => Promise<ExtractionResult>; }
 const sha256Hex = (data: Buffer): string => createHash("sha256").update(data).digest("hex");
 interface PinnedGrammarEntry { sourcePath: string; sha256: string; bytes: number; }
-export function pinnedTypescriptGrammar(repoRoot: string): { sha256: string; bytes: Buffer } {
-  let entry: PinnedGrammarEntry | null = null;
+// Installed resolution (P18 r2 ruling): the manifest comes from the engram package root derived from
+// import.meta.url and the wasm through Node resolution of the installed tree-sitter-typescript; the
+// repository layout stays only as a fallback and a byte difference from the pin is still refused.
+const HERE = dirname(fileURLToPath(import.meta.url));
+function grammarManifestAt(root: string): PinnedGrammarEntry | null {
   try {
-    const raw = (JSON.parse(readFileSync(join(repoRoot, "engram-live/grammar-manifest.json"), "utf8")) as { languages: Record<string, unknown> }).languages["typescript"] as Record<string, unknown>;
-    if (typeof raw["sourcePath"] === "string" && typeof raw["sha256"] === "string" && typeof raw["bytes"] === "number") entry = raw as unknown as PinnedGrammarEntry;
-  } catch { entry = null; }
-  let bytes: Buffer | null = null;
-  try { bytes = entry === null ? null : readFileSync(join(repoRoot, entry.sourcePath)); } catch { bytes = null; }
+    const raw = (JSON.parse(readFileSync(join(root, "engram-live/grammar-manifest.json"), "utf8")) as { languages: Record<string, unknown> }).languages["typescript"] as Record<string, unknown>;
+    if (typeof raw["sourcePath"] === "string" && typeof raw["sha256"] === "string" && typeof raw["bytes"] === "number") return raw as unknown as PinnedGrammarEntry;
+  } catch { /* try the next candidate root */ }
+  return null;
+}
+function packageRoots(repoRoot: string): string[] {
+  const roots: string[] = [];
+  let cur = HERE;
+  for (let i = 0; i < 5; i += 1) {
+    roots.push(cur);
+    const parent = dirname(cur);
+    if (parent === cur) break;
+    cur = parent;
+  }
+  if (repoRoot) roots.push(resolve(repoRoot));
+  return [...new Set(roots)];
+}
+function grammarBytesAt(entry: PinnedGrammarEntry, roots: string[]): Buffer | null {
+  const candidates: string[] = [];
+  try { candidates.push(createRequire(import.meta.url).resolve("tree-sitter-typescript/tree-sitter-typescript.wasm")); } catch { /* fall through to the layout paths */ }
+  for (const root of roots) candidates.push(join(root, entry.sourcePath));
+  for (const path of candidates) {
+    try { return readFileSync(path); } catch { /* try the next candidate */ }
+  }
+  return null;
+}
+export function pinnedTypescriptGrammar(repoRoot: string): { sha256: string; bytes: Buffer } {
+  const roots = packageRoots(repoRoot);
+  let entry: PinnedGrammarEntry | null = null;
+  for (const root of roots) { entry = grammarManifestAt(root); if (entry !== null) break; }
+  const bytes = entry === null ? null : grammarBytesAt(entry, roots);
   if (entry === null || bytes === null || bytes.length !== entry.bytes || sha256Hex(bytes) !== entry.sha256) throw new OccurrenceError("corpus-grammar-mismatch", "installed typescript grammar differs from the pinned manifest entry");
   return { sha256: entry.sha256, bytes };
 }

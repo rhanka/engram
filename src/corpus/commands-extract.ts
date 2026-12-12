@@ -1,5 +1,5 @@
 // Corpus extract --projection training: admitted plan to one sealed release (plan/11 P17, split by responsibility).
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { bindArrowProfile, type BoundArrowProfile } from "./arrow.js";
 import { projectAssertionRows, type SupportInput } from "./assertion-rows.js";
@@ -44,9 +44,11 @@ export async function runExtractTraining(args: ExtractTrainingArgs): Promise<Com
     const inputDir = resolve(args.inputPath);
     if (!existsSync(inputDir)) throw new Error(`inputPath: ${inputDir} does not exist`);
     if (!args.sourcePlanPath) throw new Error("--source-plan: field is required for --projection training");
-    // A handoff is published once (P14 staging renames into a free path): an existing --out is refused, never replaced.
+    // A release is published once (P14 staging renames into a free path): --out is its delivery container
+    // (the P18 kit may already sit beside the release there), so an existing release target, or a
+    // non-directory --out, is refused and never replaced.
     const outAbs = resolve(args.outPath ?? join(inputDir, "corpus-handoff"));
-    if (existsSync(outAbs)) throw new Error(`--out: ${outAbs} already exists; a handoff is published once and never replaced, name a fresh --out`);
+    if (existsSync(join(outAbs, "release")) || (existsSync(outAbs) && !statSync(outAbs).isDirectory())) throw new Error(`--out: ${outAbs} already exists; a handoff is published once and never replaced, name a fresh --out`);
     const planPath = resolve(args.sourcePlanPath); const planBytes = readBytes(planPath, "source-plan");
     seen.input_sha256 = sha256(planBytes);
     const planText = decodeText(planBytes, "source-plan"); const doc: CommittedPlanDoc = readCommittedPlan(planText);
