@@ -1,78 +1,99 @@
 // Corpus physical verification: IPC structure checks before open (plan/11 P15).
 import { Endianness } from "apache-arrow/fb/endianness";
-import { FixedSizeBinary as FbFixedSizeBinary } from "apache-arrow/fb/fixed-size-binary";
-import { FloatingPoint as FbFloatingPoint } from "apache-arrow/fb/floating-point";
-import type { Field as FbField } from "apache-arrow/fb/field";
-import { Footer } from "apache-arrow/fb/footer";
-import { Int as FbInt } from "apache-arrow/fb/int";
-import type { KeyValue } from "apache-arrow/fb/key-value";
-import { Message } from "apache-arrow/fb/message";
-import { MessageHeader } from "apache-arrow/fb/message-header";
 import { MetadataVersion } from "apache-arrow/fb/metadata-version";
 import { Precision } from "apache-arrow/fb/precision";
-import { RecordBatch as FbRecordBatch } from "apache-arrow/fb/record-batch";
-import { Type as FbType } from "apache-arrow/fb/type";
-import { ByteBuffer } from "flatbuffers";
+import { Type } from "apache-arrow/fb/type";
 import type { ArrowFieldDescriptor, BoundArrowProfile, BoundArrowTable } from "./arrow.js";
-export class VerifyFilesError extends Error {
-  constructor(readonly code: string, readonly path: string, detail: string) {
-    super(`${path}: ${detail} [${code}]`);
-    this.name = "VerifyFilesError";
-  }
-}
-export function fail(code: string, path: string, detail: string): never {
-  throw new VerifyFilesError(code, path, detail);
-}
+import { fail } from "./verify-error.js";
+import { type FbTable, FlatBuffer } from "./verify-flatbuffer.js";
+
+export { VerifyFilesError } from "./verify-error.js";
+
+/** Vtable slots of Footer, Schema, Field and KeyValue. */
+export const FOOTER = { version: 0, schema: 1, dictionaries: 2, recordBatches: 3 };
+const SCHEMA = { endianness: 0, fields: 1, customMetadata: 2, features: 3 };
+const FIELD = { name: 0, nullable: 1, typeType: 2, type: 3, dictionary: 4, customMetadata: 6 };
+const KEY_VALUE = { key: 0, value: 1 };
+const MESSAGE = { version: 0, headerType: 1, header: 2, bodyLength: 3 };
 const INT_NAMES: Record<string, string> = { "32:false": "UInt32", "64:true": "Int64", "64:false": "UInt64" };
-function metadataMap(count: number, get: (index: number) => KeyValue | null): Map<string, string> {
+
+/** The footer table of a shard, read through a window that stops at its trailer. */
+export interface CorpusFooter { readonly root: FbTable; readonly start: number; }
+
+function metadataMap(table: FbTable, slot: number, path: string, what: string): Map<string, string> {
+  const vector = table.vector(slot, 4, `${what} custom_metadata`);
   const meta = new Map<string, string>();
-  for (let index = 0; index < count; index++) {
-    const item = get(index);
-    meta.set(item?.key() ?? "", item?.value() ?? "");
+  for (let index = 0; index < vector.length; index++) {
+    const entry = table.element(vector.at + index * 4, `${what} custom_metadata ${index}`);
+    const key = entry.text(KEY_VALUE.key, `${what} metadata key ${index}`);
+    const value = entry.text(KEY_VALUE.value, `${what} metadata value ${index}`);
+    if (key === null || value === null || key.length === 0) { fail("corpus-verify-metadata", path, `${what} metadata entry ${index} is malformed`); }
+    if (meta.has(key)) { fail("corpus-verify-metadata", path, `${what} metadata key ${key} is repeated`); }
+    meta.set(key, value);
   }
   return meta;
 }
+
 function sameMeta(actual: Map<string, string>, expected: ReadonlyMap<string, string>): boolean {
   return actual.size === expected.size && [...expected].every(([key, value]) => actual.get(key) === value);
 }
-function physicalName(field: FbField): string {
-  switch (field.typeType()) {
-    case FbType.Utf8: { return "Utf8"; }
-    case FbType.Binary: { return "Binary"; }
-    case FbType.FixedSizeBinary: {
-      const concrete = field.type(new FbFixedSizeBinary());
-      return `FixedSizeBinary[${concrete.byteWidth()}]`;
+
+function physicalName(path: string, field: FbTable, name: string): string {
+  const kind = field.uint8(FIELD.typeType, `field ${name} type`, Type.NONE);
+  switch (kind) {
+    case Type.Utf8: { return "Utf8"; }
+    case Type.Binary: { return "Binary"; }
+    case Type.FixedSizeBinary: {
+      const concrete = field.table(FIELD.type, `field ${name} FixedSizeBinary`);
+      const width = concrete === null ? -1 : concrete.int32(0, `field ${name} byteWidth`, -1);
+      return `FixedSizeBinary[${width}]`;
     }
-    case FbType.Int: {
-      const concrete = field.type(new FbInt());
-      const key = `${concrete.bitWidth()}:${concrete.isSigned()}`;
-      return INT_NAMES[key] ?? key;
+    case Type.Int: {
+      const concrete = field.table(FIELD.type, `field ${name} Int`);
+      const bits = concrete === null ? 0 : concrete.int32(0, `field ${name} bitWidth`, 0);
+      const signed = concrete !== null && concrete.flag(1, `field ${name} isSigned`, false);
+      return INT_NAMES[`${bits}:${signed}`] ?? `${bits}:${signed}`;
     }
-    case FbType.FloatingPoint: {
-      const concrete = field.type(new FbFloatingPoint());
-      return concrete.precision() === Precision.DOUBLE ? "Float64" : `FloatingPoint(${concrete.precision()})`;
+    case Type.FloatingPoint: {
+      const concrete = field.table(FIELD.type, `field ${name} FloatingPoint`);
+      const precision = concrete === null ? Precision.HALF : concrete.int16(0, `field ${name} precision`, Precision.HALF);
+      return precision === Precision.DOUBLE ? "Float64" : `FloatingPoint(${precision})`;
     }
-    default: { return `Type(${field.typeType()})`; }
+    default: { return `Type(${kind})`; }
   }
 }
-function checkField(path: string, actual: FbField, expected: ArrowFieldDescriptor): void {
-  if (actual.dictionary() !== null) { fail("corpus-verify-dictionary", path, `field ${expected.name} is dictionary-encoded`); }
-  if (actual.name() !== expected.name) { fail("corpus-verify-field", path, `field is ${actual.name()}, wanted ${expected.name}`); }
-  if (actual.nullable() !== expected.nullable) { fail("corpus-verify-field", path, `field ${expected.name} nullability differs`); }
-  const actualType = physicalName(actual);
+
+function checkField(path: string, field: FbTable, expected: ArrowFieldDescriptor): void {
+  if (field.table(FIELD.dictionary, `field ${expected.name} dictionary`) !== null) {
+    fail("corpus-verify-dictionary", path, `field ${expected.name} is dictionary-encoded`);
+  }
+  const name = field.text(FIELD.name, `field ${expected.name} name`);
+  if (name !== expected.name) { fail("corpus-verify-field", path, `field is ${name}, wanted ${expected.name}`); }
+  if (field.flag(FIELD.nullable, `field ${expected.name} nullable`, false) !== expected.nullable) {
+    fail("corpus-verify-field", path, `field ${expected.name} nullability differs`);
+  }
+  const actualType = physicalName(path, field, expected.name);
   if (actualType !== expected.type) { fail("corpus-verify-type", path, `field ${expected.name} is ${actualType}, wanted ${expected.type}`); }
-  const meta = metadataMap(actual.customMetadataLength(), (index) => actual.customMetadata(index));
+  const meta = metadataMap(field, FIELD.customMetadata, path, `field ${expected.name}`);
   const expectedMeta = new Map<string, string>();
   if (expected.unit !== null) { expectedMeta.set("engram.unit", expected.unit); }
   if (expected.logicalType !== null) { expectedMeta.set("engram.logical_type", expected.logicalType); }
   if (!sameMeta(meta, expectedMeta)) { fail("corpus-verify-field", path, `field ${expected.name} metadata differs`); }
 }
-export function checkSchema(path: string, footer: Footer, table: BoundArrowTable, profile: BoundArrowProfile): void {
-  if (footer.version() !== MetadataVersion.V5) { fail("corpus-verify-version", path, `footer version ${footer.version()}, wanted V5`); }
-  const schema = footer.schema();
+
+export function parseFooter(path: string, bytes: Buffer, start: number): CorpusFooter {
+  return { root: new FlatBuffer(bytes, path, start, bytes.length - 10).root("footer"), start };
+}
+
+export function checkSchema(path: string, footer: CorpusFooter, table: BoundArrowTable, profile: BoundArrowProfile): void {
+  const version = footer.root.int16(FOOTER.version, "footer version", MetadataVersion.V1);
+  if (version !== MetadataVersion.V5) { fail("corpus-verify-version", path, `footer version ${version}, wanted V5`); }
+  const schema = footer.root.table(FOOTER.schema, "footer schema");
   if (schema === null) { fail("corpus-verify-schema", path, "footer carries no schema"); }
-  if (schema.endianness() !== Endianness.Little) { fail("corpus-verify-schema", path, "schema is not little-endian"); }
-  const meta = metadataMap(schema.customMetadataLength(), (index) => schema.customMetadata(index));
+  const endianness = schema.int16(SCHEMA.endianness, "schema endianness", Endianness.Little);
+  if (endianness !== Endianness.Little) { fail("corpus-verify-schema", path, `schema endianness is ${endianness}`); }
+  if (schema.vector(SCHEMA.features, 8, "schema features").length !== 0) { fail("corpus-verify-feature", path, "schema declares optional features"); }
+  const meta = metadataMap(schema, SCHEMA.customMetadata, path, "schema");
   const expectedMeta = new Map(Object.entries(profile.descriptor.schemaMetadata));
   expectedMeta.set("engram.table", table.name);
   expectedMeta.set("engram.required_features", JSON.stringify(profile.descriptor.requiredFeatures));
@@ -81,51 +102,9 @@ export function checkSchema(path: string, footer: Footer, table: BoundArrowTable
   const features = meta.get("engram.required_features");
   if (features !== expectedMeta.get("engram.required_features")) { fail("corpus-verify-feature", path, `required_features is ${features}`); }
   if (!sameMeta(meta, expectedMeta)) { fail("corpus-verify-schema", path, "schema metadata differs from the bound profile"); }
-  if (schema.fieldsLength() !== table.fields.length) { fail("corpus-verify-schema", path, `${schema.fieldsLength()} fields, wanted ${table.fields.length}`); }
+  const fields = schema.vector(SCHEMA.fields, 4, "schema fields");
+  if (fields.length !== table.fields.length) { fail("corpus-verify-schema", path, `${fields.length} fields, wanted ${table.fields.length}`); }
   for (let index = 0; index < table.fields.length; index++) {
-    const field = schema.fields(index);
-    if (field === null) { fail("corpus-verify-schema", path, `schema field ${index} is missing`); }
-    checkField(path, field, table.fields[index]!);
+    checkField(path, schema.element(fields.at + index * 4, `schema field ${index}`), table.fields[index]!);
   }
-}
-export function checkBatches(path: string, bytes: Buffer, start: number, footer: Footer, table: BoundArrowTable, maxRows: number): bigint {
-  let total = 0n;
-  for (let index = 0; index < footer.recordBatchesLength(); index++) {
-    const block = footer.recordBatches(index);
-    if (block === null) { fail("corpus-verify-bounds", path, `batch ${index} block is missing`); }
-    const offset = block.offset();
-    const metaLength = block.metaDataLength();
-    const bodyLength = block.bodyLength();
-    const end = offset + 8n + BigInt(metaLength) + bodyLength;
-    if (offset < 8n || metaLength < 0 || bodyLength < 0n || end > BigInt(start)) { fail("corpus-verify-bounds", path, `batch ${index} escapes the file`); }
-    const at = Number(offset);
-    const prefixLength = bytes.readInt32LE(at + 4);
-    const prefixBad = bytes.readInt32LE(at) !== -1 || prefixLength < 0 || BigInt(prefixLength) > BigInt(metaLength);
-    if (prefixBad) { fail("corpus-verify-bounds", path, `batch ${index} prefix invalid`); }
-    let message: Message;
-    try {
-      message = Message.getRootAsMessage(new ByteBuffer(bytes.subarray(at + 8, at + 8 + prefixLength)));
-    } catch {
-      fail("corpus-verify-message", path, `batch ${index} message is unparseable`);
-    }
-    if (message.version() !== MetadataVersion.V5) { fail("corpus-verify-version", path, `batch ${index} version ${message.version()}, wanted V5`); }
-    if (message.headerType() !== MessageHeader.RecordBatch) { fail("corpus-verify-message", path, `batch ${index} header is not a record batch`); }
-    if (message.bodyLength() !== bodyLength) { fail("corpus-verify-bounds", path, `batch ${index} body length differs from its block`); }
-    const batch = message.header(new FbRecordBatch());
-    if (batch === null) { fail("corpus-verify-message", path, `batch ${index} header is missing`); }
-    if (batch.compression() !== null) { fail("corpus-verify-compression", path, `batch ${index} is compressed`); }
-    if (batch.length() < 0n || batch.length() > BigInt(maxRows)) { fail("corpus-verify-rows", path, `batch ${index} has ${batch.length()} rows`); }
-    total += batch.length();
-    if (batch.nodesLength() !== table.fields.length) { fail("corpus-verify-message", path, `batch ${index} has ${batch.nodesLength()} field nodes`); }
-    for (let node = 0; node < batch.nodesLength(); node++) {
-      if (batch.nodes(node)?.length() !== batch.length()) { fail("corpus-verify-message", path, `batch ${index} field ${node} length differs`); }
-    }
-    for (let buffer = 0; buffer < batch.buffersLength(); buffer++) {
-      const region = batch.buffers(buffer);
-      if (region === null) { fail("corpus-verify-bounds", path, `batch ${index} buffer ${buffer} is missing`); }
-      const bad = region.offset() < 0n || region.length() < 0n || region.offset() + region.length() > bodyLength;
-      if (bad) { fail("corpus-verify-bounds", path, `batch ${index} buffer ${buffer} escapes the body`); }
-    }
-  }
-  return total;
 }
