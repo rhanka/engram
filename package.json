@@ -76,6 +76,11 @@
       "types": "./dist/dreaming.d.ts",
       "import": "./dist/dreaming.js"
     },
+    "./corpus": {
+      "types": "./dist/corpus.d.ts",
+      "import": "./dist/corpus.js",
+      "require": "./dist/corpus.cjs"
+    },
     "./sheet-ontology": {
       "import": {
         "types": "./dist/sheet-ontology.d.ts",
