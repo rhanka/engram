@@ -2,7 +2,9 @@
 // in-process surface records before it egresses and the restore puts the exact
 // original descriptor back; a binding captured at module load — before any trap
 // window opens — is already a trap in both import forms (named export and default
-// export object) and in both specifier forms (`node:` and bare).
+// export object) and in both specifier forms (`node:` and bare), including the
+// promise resolver reached through `dns.promises` and through its own
+// `node:dns/promises` / `dns/promises` module entrypoints (fix r2, B2).
 import dgram from "node:dgram";
 import net from "node:net";
 import { describe, expect, it, vi } from "vitest";
@@ -15,6 +17,11 @@ vi.mock("node:worker_threads", async (io) => (await import("./helpers/egress-tra
 vi.mock("worker_threads", async (io) => (await import("./helpers/egress-traps.js")).workerThreadsTrap(await io<typeof import("worker_threads")>()));
 vi.mock("node:dns", async (io) => (await import("./helpers/egress-traps.js")).dnsTrap(await io<typeof import("node:dns")>()));
 vi.mock("dns", async (io) => (await import("./helpers/egress-traps.js")).dnsTrap(await io<typeof import("dns")>()));
+// The promise resolver is an entrypoint of its own, and Node serves it under both
+// spellings; the pair is registered so neither spelling can reach the real resolver,
+// whether or not the runner normalizes one to the other.
+vi.mock("node:dns/promises", async (io) => (await import("./helpers/egress-traps.js")).dnsPromisesTrap(await io<typeof import("node:dns/promises")>()));
+vi.mock("dns/promises", async (io) => (await import("./helpers/egress-traps.js")).dnsPromisesTrap(await io<typeof import("dns/promises")>()));
 
 const probe = "/nonexistent/egress-probe";
 
@@ -57,6 +64,15 @@ describe("eval judge offline zero-egress boundary (L08c, NOTE-D-L08 s4)", () => 
       ["default lookup", "node:dns.lookup", () => earlyBindings.defaultLookup("localhost", () => undefined)],
       ["promise lookup", "node:dns.promises.lookup", () => {
         void earlyBindings.promiseLookup("localhost").catch(() => undefined);
+      }],
+      ["promise entry named lookup", "node:dns/promises.lookup", () => {
+        void earlyBindings.promisesEntryNamedLookup("localhost").catch(() => undefined);
+      }],
+      ["promise entry default lookup", "node:dns/promises.lookup", () => {
+        void earlyBindings.promisesEntryDefaultLookup("localhost").catch(() => undefined);
+      }],
+      ["bare promise entry default lookup", "node:dns/promises.lookup", () => {
+        void earlyBindings.barePromisesEntryDefaultLookup("localhost").catch(() => undefined);
       }],
       ["named Worker", "node:worker_threads.Worker", () => new earlyBindings.namedWorker("0", { eval: true })],
       ["default Worker", "node:worker_threads.Worker", () => new earlyBindings.defaultWorker("0", { eval: true })],

@@ -23,6 +23,8 @@ vi.mock("node:worker_threads", async (io) => (await import("./helpers/egress-tra
 vi.mock("worker_threads", async (io) => (await import("./helpers/egress-traps.js")).workerThreadsTrap(await io<typeof import("worker_threads")>()));
 vi.mock("node:dns", async (io) => (await import("./helpers/egress-traps.js")).dnsTrap(await io<typeof import("node:dns")>()));
 vi.mock("dns", async (io) => (await import("./helpers/egress-traps.js")).dnsTrap(await io<typeof import("dns")>()));
+vi.mock("node:dns/promises", async (io) => (await import("./helpers/egress-traps.js")).dnsPromisesTrap(await io<typeof import("node:dns/promises")>()));
+vi.mock("dns/promises", async (io) => (await import("./helpers/egress-traps.js")).dnsPromisesTrap(await io<typeof import("dns/promises")>()));
 vi.mock("../src/scrap/mesh-host.js", async () => (await import("./helpers/egress-traps.js")).meshDoorTrap());
 
 describe("eval judge offline zero-egress boundary (L08c, NOTE-D-L08 s4)", () => {

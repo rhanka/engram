@@ -3,14 +3,15 @@
 // failure still leaves the attempt in the ledger.
 //
 // Two layers, chosen by what can capture a surface early (L08c fix r1, B2):
-// module surfaces (`node:child_process`, `node:worker_threads`, `node:dns`) are
-// replaced at module registration by the `vi.mock` factories below, so the named
-// export, the default export object (the CJS `module.exports`, whose methods a
-// patch of the namespace never reaches) and any binding acquired at module load
-// are traps; prototype surfaces (`net.Socket.prototype.connect`, the one connect
-// path under net, tls, http, https and http2, and `dgram.Socket`) are patched on
-// the shared prototype for one test body, so an instance created during the
-// window cannot reach the real method through any module binding.
+// module surfaces (`node:child_process`, `node:worker_threads`, `node:dns` and the
+// separate `node:dns/promises` entrypoint) are replaced at module registration by
+// the `vi.mock` factories below, so the named export, the default export object
+// (the CJS `module.exports`, whose methods a patch of the namespace never reaches)
+// and any binding acquired at module load are traps; prototype surfaces
+// (`net.Socket.prototype.connect`, the one connect path under net, tls, http,
+// https and http2, and `dgram.Socket`) are patched on the shared prototype for one
+// test body, so an instance created during the window cannot reach the real method
+// through any module binding.
 import dgram from "node:dgram";
 import net from "node:net";
 
@@ -88,6 +89,15 @@ export const workerThreadsTrap = <T extends object>(actual: T): T => trapModule(
 
 /** `vi.mock("node:dns", ...)` factory: no resolver, no `lookup`, named or default. */
 export const dnsTrap = <T extends object>(actual: T): T => trapModule(actual, "node:dns");
+
+/**
+ * `vi.mock("node:dns/promises", ...)` factory (L08c fix r2, B2): the promise
+ * resolver is its own module entrypoint as well as a property of `node:dns`, so a
+ * transitive `import { lookup } from "node:dns/promises"` — or the bare
+ * `dns/promises` — would otherwise reach the real resolver. Both entrypoints
+ * share one label: Node serves one module under both spellings.
+ */
+export const dnsPromisesTrap = <T extends object>(actual: T): T => trapModule(actual, "node:dns/promises");
 
 /** `vi.mock("../src/scrap/mesh-host.js", ...)` factory: the judge mesh door records and refuses. */
 export function meshDoorTrap(): Record<string, unknown> {
