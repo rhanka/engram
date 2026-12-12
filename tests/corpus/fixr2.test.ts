@@ -178,6 +178,13 @@ describe("M1 contract-owner policy input", () => {
     expect(read.sha256).toBe(shaOf(readFileSync(other)));
     expect(read.sha256).not.toBe(readBoilerplatePolicy(good).sha256);
   });
+  it("accepts version 0: the version rule is a non-negative safe integer, the bound the contract owner states", () => {
+    // Engram does not narrow the owner's contract: a zero version is a version, so only a negative, fractional or
+    // non-numeric one is refused (RULINGS §6.1).
+    const dir = scratch();
+    const zero = join(dir, "zero.json"); writeFileSync(zero, DOC.replace('"version":1', '"version":0'));
+    expect(readBoilerplatePolicy(zero)).toEqual({ policyId: "test.boilerplate", version: 0, sha256: shaOf(readFileSync(zero)) });
+  });
   it("refuses a document whose identity is missing, foreign or malformed", () => {
     const dir = scratch();
     const at = (name: string, text: string): string => { const p = join(dir, name); writeFileSync(p, text); return p; };
@@ -189,7 +196,6 @@ describe("M1 contract-owner policy input", () => {
     expect(() => readBoilerplatePolicy(at("non-string-id.json", DOC.replace('"test.boilerplate"', "7")))).toThrow(/policy:/);
     expect(() => readBoilerplatePolicy(at("string-version.json", DOC.replace('"version":1', '"version":"1"')))).toThrow(/policy:/);
     expect(() => readBoilerplatePolicy(at("fractional.json", DOC.replace('"version":1', '"version":1.5')))).toThrow(/policy:/);
-    expect(() => readBoilerplatePolicy(at("zero.json", DOC.replace('"version":1', '"version":0')))).toThrow(/policy:/);
     expect(() => readBoilerplatePolicy(at("negative.json", DOC.replace('"version":1', '"version":-1')))).toThrow(/policy:/);
     expect(() => readBoilerplatePolicy(at("no-version.json", '{"schema":"graphlm_boilerplate_policy_v1","policyId":"test.boilerplate"}'))).toThrow(/policy:/);
     expect(() => readBoilerplatePolicy(at("array.json", "[1]"))).toThrow(/policy:/);
@@ -201,6 +207,11 @@ describe("M1 contract-owner policy input", () => {
     expect(readBoilerplatePolicy(PUBLISHED)).toEqual({ policyId: "graphlm.boilerplate", version: 1,
       sha256: "sha256:73fa992a55972256955b6ec16d1b166d8793026dd267e9f6a76d934b1a372d10" });
     expect(readBoilerplatePolicy(PUBLISHED).sha256).toBe(shaOf(readFileSync(PUBLISHED)));
+  });
+  it("proves the fixture is GraphLM's published v1 policy byte-exact: its sha256 is the published document's", () => {
+    // Provenance, not parsing: the committed bytes are the owner's document (GraphLM abb5023), so the digest the
+    // receipt ends up carrying is the owner's and not the residue of a local edit.
+    expect(shaOf(readFileSync(PUBLISHED))).toBe("sha256:73fa992a55972256955b6ec16d1b166d8793026dd267e9f6a76d934b1a372d10");
   });
   it("takes any other top-level field as uninterpreted content, so the identity alone is what Engram holds", () => {
     const dir = scratch();
