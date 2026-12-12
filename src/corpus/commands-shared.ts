@@ -81,18 +81,22 @@ export function loadManifest(manifestPath: string): { dir: string; bytes: Buffer
   return { dir, bytes, envelope };
 }
 export const freshChecks = (): Checks => ({ integrity: "unevaluated", joins: "unevaluated", authority: "unevaluated", coverage: "unevaluated", split: "unevaluated", rights: "unevaluated" });
-/** The contract owner's policy input (RULINGS §6.1): the identity is read from the closed document and the digest is
- * the sha256 of the exact file bytes, so a reformatted but equivalent file is a different policy, not the same one. */
+/** The contract owner's policy input (RULINGS §6.1): the identity is read from the document and the digest is the
+ * sha256 of the exact file bytes, so a reformatted but equivalent file is a different policy, not the same one.
+ * GraphLM owns the content: every other top-level field is accepted uninterpreted, covered by that digest, so the
+ * reader enforces the identity it carries and never the shape of a document it does not own. */
 export function readBoilerplatePolicy(path: string): BoilerplatePolicy {
   const bytes = readBytes(path, "policy");
   const doc = parseStrictJson(decodeText(bytes, "policy")) as Record<string, unknown>;
-  const keys = typeof doc === "object" && doc !== null && !Array.isArray(doc) ? Object.keys(doc) : [];
-  const ok = keys.length === 3 && ["schema", "policyId", "version"].every((k) => keys.includes(k))
-    && doc["schema"] === POLICY_SCHEMA
-    && typeof doc["policyId"] === "string" && doc["policyId"].trim() === doc["policyId"] && (doc["policyId"] as string).length > 0
-    && typeof doc["version"] === "number" && Number.isSafeInteger(doc["version"]) && (doc["version"] as number) >= 0;
-  if (!ok) throw new Error(`policy: expected a closed ${POLICY_SCHEMA} document {schema,policyId,version}`);
-  return { policyId: doc["policyId"] as string, version: doc["version"] as number, sha256: sha256(bytes) };
+  const isObject = typeof doc === "object" && doc !== null && !Array.isArray(doc);
+  const policyId = isObject ? doc["policyId"] : undefined;
+  const version = isObject ? doc["version"] : undefined;
+  const ok = isObject && doc["schema"] === POLICY_SCHEMA
+    && typeof policyId === "string" && policyId.length > 0 && policyId.trim() === policyId
+    && typeof version === "number" && Number.isSafeInteger(version) && version > 0;
+  if (!ok) throw new Error(`policy: expected a ${POLICY_SCHEMA} document whose identity is {schema,policyId,version}:`
+    + " policyId a trimmed nonempty string, version a positive safe integer; the other top-level fields belong to GraphLM and are not interpreted");
+  return { policyId: policyId as string, version: version as number, sha256: sha256(bytes) };
 }
 export function emitCommandResult(r: CommandResult): void {
   process.stdout.write(`${receiptText(r.receipt)}\n`);

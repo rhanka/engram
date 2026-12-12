@@ -4,7 +4,8 @@
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { finalizeResult, readBoilerplatePolicy } from "../../src/corpus/commands-shared.js";
 import { coverageGaps, type CoverageRanges } from "../../src/corpus/coverage-required.js";
@@ -14,6 +15,9 @@ import { VERIFY_DOMAIN, verifyBody, type ReceiptBody } from "../../src/corpus/re
 import type { CommittedPlanDoc } from "../../src/corpus/sources.js";
 
 const ENTRY = "tiny:src/entry.ts", ROUTE = "tiny:src/route.ts", GHOST = "tiny:src/ghost.ts";
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+// GraphLM's published policy v1, carried byte-exact: the real document the reader has to accept.
+const PUBLISHED = join(REPO, "tests/fixtures/corpus/graphlm-boilerplate-policy-v1.json");
 const H = (c: string): string => `sha256:${c.repeat(64)}`;
 const planDoc = (over: { exclusions?: string[]; duplicateRoute?: boolean } = {}): CommittedPlanDoc => {
   const input = (ref: string) => ({ source_ref: ref, uri: `git:${"a".repeat(40)}:${ref.slice(5)}`, tree: "t", blob: "b", raw_sha256: H("a"), dedup_clusters: [] });
@@ -161,10 +165,10 @@ describe("M1 contract-owner policy input", () => {
   afterEach(() => { while (dirs.length > 0) rmSync(dirs.pop() as string, { recursive: true, force: true }); });
   const scratch = (): string => { const d = mkdtempSync(join(tmpdir(), "p17-fixr2b-policy-")); dirs.push(d); return d; };
   const shaOf = (bytes: Buffer): string => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
-  const CLOSED = '{"schema":"graphlm_boilerplate_policy_v1","policyId":"test.boilerplate","version":1}';
-  it("reads the identity from the closed file and digests the exact bytes, so a reformatted but equivalent file differs", () => {
+  const DOC = '{"schema":"graphlm_boilerplate_policy_v1","policyId":"test.boilerplate","version":1}';
+  it("reads the identity from the document and digests the exact bytes, so a reformatted but equivalent file differs", () => {
     const dir = scratch();
-    const good = join(dir, "policy.json"); writeFileSync(good, `${CLOSED}\n`);
+    const good = join(dir, "policy.json"); writeFileSync(good, `${DOC}\n`);
     expect(readBoilerplatePolicy(good)).toEqual({ policyId: "test.boilerplate", version: 1, sha256: shaOf(readFileSync(good)) });
     // Same JSON value, different bytes: reindented and reordered. The policy digest must follow the file, not a reparse.
     const other = join(dir, "reformatted.json");
@@ -174,16 +178,35 @@ describe("M1 contract-owner policy input", () => {
     expect(read.sha256).toBe(shaOf(readFileSync(other)));
     expect(read.sha256).not.toBe(readBoilerplatePolicy(good).sha256);
   });
-  it("refuses a document outside the closed shape: another schema, another id, a stray field, a non-integer version, no file", () => {
+  it("refuses a document whose identity is missing, foreign or malformed", () => {
     const dir = scratch();
     const at = (name: string, text: string): string => { const p = join(dir, name); writeFileSync(p, text); return p; };
-    expect(() => readBoilerplatePolicy(at("engram.json", CLOSED.replace("graphlm_boilerplate_policy_v1", "engram_corpus_boilerplate_policy_v1")))).toThrow(/policy:/);
-    expect(() => readBoilerplatePolicy(at("extra.json", CLOSED.replace("}", ',"grouping":"single"}')))).toThrow(/policy:/);
-    expect(() => readBoilerplatePolicy(at("string-version.json", CLOSED.replace('"version":1', '"version":"1"')))).toThrow(/policy:/);
-    expect(() => readBoilerplatePolicy(at("fractional.json", CLOSED.replace('"version":1', '"version":1.5')))).toThrow(/policy:/);
-    expect(() => readBoilerplatePolicy(at("negative.json", CLOSED.replace('"version":1', '"version":-1')))).toThrow(/policy:/);
+    expect(() => readBoilerplatePolicy(at("engram.json", DOC.replace("graphlm_boilerplate_policy_v1", "engram_corpus_boilerplate_policy_v1")))).toThrow(/policy:/);
+    expect(() => readBoilerplatePolicy(at("no-schema.json", '{"policyId":"test.boilerplate","version":1}'))).toThrow(/policy:/);
+    expect(() => readBoilerplatePolicy(at("no-id.json", '{"schema":"graphlm_boilerplate_policy_v1","version":1}'))).toThrow(/policy:/);
+    expect(() => readBoilerplatePolicy(at("blank-id.json", DOC.replace('"test.boilerplate"', '"   "')))).toThrow(/policy:/);
+    expect(() => readBoilerplatePolicy(at("padded-id.json", DOC.replace('"test.boilerplate"', '" test.boilerplate"')))).toThrow(/policy:/);
+    expect(() => readBoilerplatePolicy(at("non-string-id.json", DOC.replace('"test.boilerplate"', "7")))).toThrow(/policy:/);
+    expect(() => readBoilerplatePolicy(at("string-version.json", DOC.replace('"version":1', '"version":"1"')))).toThrow(/policy:/);
+    expect(() => readBoilerplatePolicy(at("fractional.json", DOC.replace('"version":1', '"version":1.5')))).toThrow(/policy:/);
+    expect(() => readBoilerplatePolicy(at("zero.json", DOC.replace('"version":1', '"version":0')))).toThrow(/policy:/);
+    expect(() => readBoilerplatePolicy(at("negative.json", DOC.replace('"version":1', '"version":-1')))).toThrow(/policy:/);
     expect(() => readBoilerplatePolicy(at("no-version.json", '{"schema":"graphlm_boilerplate_policy_v1","policyId":"test.boilerplate"}'))).toThrow(/policy:/);
+    expect(() => readBoilerplatePolicy(at("array.json", "[1]"))).toThrow(/policy:/);
     expect(() => readBoilerplatePolicy(join(dir, "absent.json"))).toThrow(/policy:/);
+  });
+  it("accepts GraphLM's published v1 policy: its declared identity and the digest of the published bytes, content unread", () => {
+    // The contract owner's own document carries fields Engram does not own (rules, textMatching, pathFormat…): they are
+    // content, covered by the digest of the exact bytes, never keys the reader may require or interpret (RULINGS §6.1).
+    expect(readBoilerplatePolicy(PUBLISHED)).toEqual({ policyId: "graphlm.boilerplate", version: 1,
+      sha256: "sha256:73fa992a55972256955b6ec16d1b166d8793026dd267e9f6a76d934b1a372d10" });
+    expect(readBoilerplatePolicy(PUBLISHED).sha256).toBe(shaOf(readFileSync(PUBLISHED)));
+  });
+  it("takes any other top-level field as uninterpreted content, so the identity alone is what Engram holds", () => {
+    const dir = scratch();
+    const p = join(dir, "owner-extra.json");
+    writeFileSync(p, DOC.replace("}", ',"grouping":"single","rules":[{"kind":"generated_preamble_line"}]}'));
+    expect(readBoilerplatePolicy(p)).toEqual({ policyId: "test.boilerplate", version: 1, sha256: shaOf(readFileSync(p)) });
   });
 });
 
