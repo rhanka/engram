@@ -1,0 +1,127 @@
+// engram.codec-port/0.1 — request, descriptor, baseline and report shapes.
+// Design: NOTE-diagram-pivot.r5.md §4 amending NOTE-diagram-pivot.r4.md §4.
+// Every field is readonly. Host §3 is not readable in this tree (design source
+// gap): the Host* declarations are the port's minimal resolution, 0.x, to be
+// reconciled with the host kit at E3.
+import type { CodecDiagnosticCode, DiagnosticKind } from "./codes.js";
+
+export type CodecDirection = "import" | "export";
+export const CODEC_DIRECTIONS = Object.freeze(["import", "export"] as const);
+
+export type PivotClass = "full" | "partial" | "none";
+export const PIVOT_CLASSES = Object.freeze(["full", "partial", "none"] as const);
+
+export type GraphicalClass = "native" | "unverified" | "picture";
+export const GRAPHICAL_CLASSES = Object.freeze(["native", "unverified", "picture"] as const);
+
+export type CreateCapability = "idempotent" | "adopt-only";
+export const CREATE_CAPABILITIES = Object.freeze(["idempotent", "adopt-only"] as const);
+
+export type FitClass = "not-applicable" | "estimated" | "qualified";
+export type DispositionState = "planned" | "verified" | "missing";
+
+export type ApproximationKind =
+  | "notation-collision"
+  | "end-approximated"
+  | "route-approximated"
+  | "icon-dropped"
+  | "style-dropped";
+
+export interface HostDescriptor {
+  readonly id: string;
+  readonly name: string;
+  readonly version: string;
+  readonly contract: string;
+  readonly directions: readonly CodecDirection[];
+}
+
+export interface HostDiagnostic {
+  readonly kind: DiagnosticKind;
+  readonly code: CodecDiagnosticCode;
+  readonly message: string;
+  readonly path?: string;
+}
+
+export interface HostFile {
+  readonly name: string;
+  readonly mediaType: string;
+  readonly bytes: Uint8Array;
+}
+
+export interface HostRequest {
+  readonly codec: string;
+  readonly strict?: boolean;
+  readonly diagrams: unknown;
+}
+
+export interface CodecDescriptor extends HostDescriptor {
+  readonly needsShapes: boolean;
+  readonly pivot: PivotClass;
+  readonly graphical: GraphicalClass;
+  /** Absent for a file codec (r5 §4). */
+  readonly create?: CreateCapability;
+  /** r5 §2.7: a repeat is refused by a codec declaring false. */
+  readonly repeats: boolean;
+  /** Erratum M1.1: statuses read as definitive `failed`; never 408/409/425/429/5xx. */
+  readonly rejects?: readonly number[];
+}
+
+/** One occurrence address, ranked by the canonical view layer (r5 §2.3). */
+export interface Rank {
+  readonly recordRef: string;
+  readonly live: readonly number[];
+  readonly highWater: number;
+}
+
+export interface DiagramInput {
+  readonly envelope: unknown;
+  readonly ranks: readonly Rank[];
+  readonly frame: string;
+  readonly shapes?: unknown;
+}
+
+export interface CodecRequest extends Omit<HostRequest, "diagrams"> {
+  readonly diagrams: Readonly<Record<string, DiagramInput>>;
+}
+
+export interface Baseline {
+  readonly sectionId: string;
+  readonly viewId: string;
+  readonly documentDigest: string;
+  readonly projectionDigest: string;
+  readonly semanticDigest: string;
+  readonly viewDigest: string;
+}
+
+/** The change list carries the verified texts beside their digests (r5 §4). */
+export interface BaselineBytes extends Baseline {
+  readonly semantic: string;
+  readonly view: string;
+}
+
+export interface CodecState {
+  readonly codec: string;
+  readonly version: string;
+  readonly payload: string;
+  readonly digest: string;
+}
+
+export interface CodecDiagnostic extends HostDiagnostic {
+  readonly key?: string;
+}
+
+export type Diags = readonly CodecDiagnostic[];
+export type Refused = { readonly status: "refused"; readonly diagnostics: Diags };
+
+export interface Disposition {
+  readonly sectionId: string;
+  readonly key: string;
+  readonly approximations: readonly ApproximationKind[];
+  readonly state: DispositionState;
+}
+
+export interface CodecReport {
+  readonly formalPivot: PivotClass;
+  readonly fit: FitClass;
+  readonly dispositions: readonly Disposition[];
+}
