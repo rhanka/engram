@@ -11,7 +11,7 @@ import { digestFor } from "./identity.js";
 import { sealRelease, stageSealedRelease, type Doc } from "./manifest.js";
 import { projectMembership } from "./membership-rows.js";
 import { extractFileOccurrences, pinnedTypescriptGrammar } from "./occurrences.js";
-import { BUILD_DOMAIN, boilerplatePolicy, buildBody, coverageDigestOf, receiptText, tableCountsOf, type ReceiptBody, type SealedReceipt } from "./receipts.js";
+import { BUILD_DOMAIN, buildBody, coverageDigestOf, receiptText, tableCountsOf, type ReceiptBody, type SealedReceipt } from "./receipts.js";
 import { sealReceipt } from "./receipt-rules.js";
 import { writeCorpusShards, type CorpusTables } from "./shards.js";
 import { sourceRowTables } from "./source-rows.js";
@@ -51,7 +51,8 @@ export async function runExtractTraining(args: ExtractTrainingArgs): Promise<Com
     seen.input_sha256 = sha256(planBytes);
     const planText = decodeText(planBytes, "source-plan"); const doc: CommittedPlanDoc = readCommittedPlan(planText);
     seen.scope_ref = doc.plan.scope_ref; seen.purpose_ref = doc.plan.purpose_ref; seen.input_schema = doc.schema;
-    seen.policy_digest = boilerplatePolicy(doc.plan.grouping, doc.plan.exclusions).digest;
+    // The boilerplate policy is the contract owner's separate input to verify-split, so the build never observes it:
+    // policy_digest stays null rather than carrying an identity Engram would have had to invent (RULINGS §6.1).
     seen.field_view_digest = digestFor("engram-corpus/field-view/v1", { byte_view: "committed-source", purpose_ref: doc.plan.purpose_ref });
     const profile: BoundArrowProfile = await bindArrowProfile();
     const grammarBytes = grammarBytesOf(installRoot);
@@ -97,27 +98,32 @@ export async function runExtractTraining(args: ExtractTrainingArgs): Promise<Com
       }
       seen.fragment_catalog_digest = catalogue.digest();
       if (fragments.length === 0) return refuse(gaps.length ? gaps : ["fragments: no fragment was admitted"]);
-      const srcTables = sourceRowTables({ ...filtered, permitted_use: doc.plan.permitted_use }, fragments,
+      // A fragment declaring no covered range covers no source (projectors refuse it): withheld from the tables, its range is a gap below.
+      const coveredFragments = fragments.filter((f) => f.covered_ranges.length > 0);
+      const srcTables = sourceRowTables({ ...filtered, permitted_use: doc.plan.permitted_use, exclusions: doc.plan.exclusions }, coveredFragments,
         { entities: [...entityLabels].map(([entity_id, display_name]) => ({ scope_ref: doc.plan.scope_ref, entity_id, display_name })) }).all();
       const rawOf = new Map(filtered.inputs.map((i) => [i.source_ref, i.raw_sha256]));
       const assertTables = projectAssertionRows(supports, { scope_ref: doc.plan.scope_ref, single_valued: [],
         sources: admission.sources.map((s) => ({ source_ref: s.source_ref, path: s.path, raw_sha256: rawOf.get(s.source_ref) ?? "", source_version: versionOf.get(s.source_ref) ?? "", bytes: s.bytes })), fragments });
       const memb = projectMembership({ familyId: doc.plan.family_id, release: "fixture", inputs: filtered.inputs, exclusions: doc.plan.exclusions },
-        fragments, { assertions: assertTables.assertions, mentions: srcTables.mentions, entity_mappings: srcTables.entity_mappings });
+        coveredFragments, { assertions: assertTables.assertions, mentions: srcTables.mentions, entity_mappings: srcTables.entity_mappings });
       const tables: CorpusTables = { sources: srcTables.sources, renditions: srcTables.renditions, entities: srcTables.entities,
         entity_mappings: srcTables.entity_mappings, mentions: srcTables.mentions, assertions: assertTables.assertions, evidence: assertTables.evidence,
         assertion_evidence: assertTables.assertion_evidence as unknown as Record<string, unknown>[], hyperedges: memb.tables.hyperedges, hyperedge_members: memb.tables.hyperedge_members,
         fragments: memb.tables.fragments, coverage: memb.tables.coverage };
       const normTables = normalizeTables(profile, tables);
       seen.coverage_digest = coverageDigestOf(memb.tables.coverage);
-      // Required coverage is evaluated on the coverage contract, not only on the extraction exceptions above.
-      const uncovered = [...gaps, ...coverageGaps(memb.tables.coverage, requiredCoverage(doc))];
+      // Required coverage is evaluated on the coverage contract, with declared fragment range endpoints judged against each source extent.
+      const uncovered = [...gaps, ...coverageGaps(memb.tables.coverage, requiredCoverage(doc), {
+        ranges: fragments.flatMap((f) => f.covered_ranges.map((r) => ({ source_ref: r.sourceRef, start: r.startUtf8, end: r.endUtf8 }))),
+        extents: Object.fromEntries(admission.sources.map((s) => [s.source_ref, s.bytes.length])) })];
       if (uncovered.length > 0 && args.requireCoverage) return refuse(uncovered);
       const sortedRefs = [...filtered.inputs.map((i) => i.source_ref)].sort();
       const envelopePlan = { scope_ref: doc.plan.scope_ref, purpose_ref: doc.plan.purpose_ref, permitted_use: doc.plan.permitted_use,
         family_id: doc.plan.family_id, split: doc.plan.split, cutoff_ref: doc.plan.cutoff_ref, grouping: doc.plan.grouping,
         exclusions: doc.plan.exclusions, inputs: sortedRefs.map((r) => filtered.inputs.find((i) => i.source_ref === r)!) };
-      const diagnostics = [...uncovered, ...memb.uncoveredExclusions.map((r) => `${r}: excluded by the plan (metadata-only exclusion, no fragment)`)];
+      // Permitted metadata-only exclusions are accounted for by the plan listing in the sealed source_plan, not diagnostics.
+      const diagnostics = [...uncovered];
       const sealedRef: { doc: SealedReceipt | null } = { doc: null };
       stageSealedRelease(releaseDir, (staging) => {
         const filesWritten = writeCorpusShards(profile, staging, normTables);
@@ -135,7 +141,7 @@ export async function runExtractTraining(args: ExtractTrainingArgs): Promise<Com
         writeFileSync(join(staging, "build-receipt.json"), `${receiptText(sealedRef.doc)}\n`);
         return sealedRef.doc;
       });
-      return { exitCode: 0, receipt: sealedRef.doc! };
+      return { exitCode: sealedRef.doc!.body.disposition === "refused" ? 1 : 0, receipt: sealedRef.doc! };
     } finally { rmSync(work, { recursive: true, force: true }); }
   } catch (e) { return { exitCode: 1, receipt: sealFirst(() => refusedBuild(build, seen, [msg(e)]), (detail) => refusedBuild(build, {}, [msg(e), detail])) }; }
 }

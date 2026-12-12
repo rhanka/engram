@@ -16,5 +16,6 @@ export function registerCorpusCommands(program: Command): void {
   proj.command("verify-split").description("Evaluate split and rights of a corpus release against its source plan")
     .argument("<plan>", "Path to the committed source plan JSON")
     .argument("<manifest>", "Path to release/manifest.json")
-    .action(async (plan: string, manifest: string) => { emitCommandResult(await runVerifySplit({ planPath: plan, manifestPath: manifest })); });
+    .option("--policy <path>", "GraphLM's versioned boilerplate-policy JSON {schema,policyId,version}: its exact bytes are digested, and it is required")
+    .action(async (plan: string, manifest: string, opts: { policy?: string }) => { emitCommandResult(await runVerifySplit({ planPath: plan, manifestPath: manifest, policyPath: opts.policy })); });
 }

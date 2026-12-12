@@ -12,10 +12,11 @@ export const SPLIT_COMPONENT_DOMAIN = "engram-corpus/split-component/v1";
 export type ReceiptBody = Record<string, unknown> & { disposition: string; diagnostics: string[] };
 export interface SealedReceipt { body: ReceiptBody; receipt_digest: string; }
 export class ReceiptError extends Error { constructor(readonly code: string, readonly field: string, detail: string) { super(`${field}: ${detail} [${code}]`); this.name = "ReceiptError"; } }
-export function boilerplatePolicy(grouping: string, exclusions: readonly string[]): { id: string; digest: string } {
-  const id = `engram-corpus-boilerplate/${grouping}/v1`;
-  return { id, digest: digestFor("engram-corpus/boilerplate-policy/v1", { id, grouping, exclusions: [...exclusions] }) };
-}
+/** The versioned boilerplate policy belongs to the contract owner and arrives as its own input, never as a source-plan
+ * field (RULINGS §6.1): the receipt carries the identity read from the file and the sha256 of its exact bytes. Engram
+ * holds no default identity and no content of its own for it, so a missing --policy is a refusal, never a pass. */
+export const POLICY_SCHEMA = "graphlm_boilerplate_policy_v1";
+export interface BoilerplatePolicy { policyId: string; version: number; sha256: string; }
 export const coverageDigestOf = (rows: readonly Record<string, unknown>[]): string =>
   digestFor("engram-corpus/coverage/v1", [...rows].sort((a, b) => Buffer.compare(Buffer.from(canonicalBytes([a["source_ref"], a["fragment_id"]])), Buffer.from(canonicalBytes([b["source_ref"], b["fragment_id"]])))));
 export const tableCountsOf = (tables: Readonly<Record<string, readonly unknown[]>>): Record<string, string> =>
