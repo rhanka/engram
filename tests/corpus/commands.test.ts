@@ -22,7 +22,8 @@ import { buildCommittedPlan, buildTinyRepo, type TinyBuilt } from "../fixtures/c
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CLI = join(REPO, "dist/cli.js");
-// The contract owner's policy is an external file: the repository carries a synthetic test fixture, never GraphLM's id.
+// The contract owner's policy is an external file: the repository carries GraphLM's published v1 byte-exact beside a
+// synthetic test fixture, so the ordinary CLI cases never have to spell the owner's id.
 const POLICY = join(REPO, "tests/fixtures/corpus/boilerplate-policy-test.json");
 const POLICY_ID = "test.boilerplate";
 const CUTOFF = "2026-01-03T00:00:00Z";
@@ -454,8 +455,24 @@ describe("P17 headless CLI", () => {
     const foreign = join(root, "policy-engram-schema.json");
     writeFileSync(foreign, JSON.stringify({ schema: "engram_corpus_boilerplate_policy_v1", policyId: POLICY_ID, version: 1 }));
     const wrong = refusedReceipt(runCli(["projection", "verify-split", planPath, join(release1, "manifest.json"), "--policy", foreign]),
-      /policy: expected a closed graphlm_boilerplate_policy_v1 document/);
+      /policy: expected a graphlm_boilerplate_policy_v1 document/);
     expect(wrong.body.policy).toBeNull();
+  });
+
+  it("verify-split accepts GraphLM's published policy v1: the receipt carries its identity and the sha256 of the published bytes, and reads nothing else out of it", () => {
+    // The published document carries fields Engram does not own (rules, textMatching, pathFormat…). It is content, not a
+    // shape to enforce: the reader takes the identity and digests the exact bytes, so the whole of it is covered (RULINGS §6.1).
+    const published = join(REPO, "tests/fixtures/corpus/graphlm-boilerplate-policy-v1.json");
+    const r = runCli(["projection", "verify-split", planPath, join(release1, "manifest.json"), "--policy", published]);
+    expect(r.status, r.stderr).toBe(0);
+    const doc = oneReceipt(r); const { body } = doc;
+    // The published identity and the digest of the published bytes, to the last hex digit.
+    expect(body.policy).toEqual({ policyId: "graphlm.boilerplate", version: 1,
+      sha256: "sha256:73fa992a55972256955b6ec16d1b166d8793026dd267e9f6a76d934b1a372d10" });
+    expect(body.policy.sha256).toBe(sha(readFileSync(published)));
+    // The copyright of the digest is on the file, not on a reparse: the receipt still seals over the same domain.
+    expect(doc.receipt_digest).toBe(receiptDigest("engram-corpus/verify-receipt/v1", body));
+    expect(body.disposition).toBe("partial"); expect(body.result).toBe("pass");
   });
 
   it("ordinary verify refuses an isolated sealed-expectation mismatch, naming the expected and observed release ids", () => {
