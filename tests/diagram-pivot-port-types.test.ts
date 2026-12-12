@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { EFFECT_METHOD, RESULT_FIELDS, checkPullPages } from "../src/diagram-pivot/codecs.js";
 import type {
   ApplyResult,
+  ChangeList,
   CodecDescriptor,
   CodecDiagnostic,
   CodecOperation,
@@ -13,7 +14,10 @@ import type {
   CodecReport,
   CodecRequest,
   CodecState,
+  ExportDone,
+  ImportResult,
   OpResult,
+  PatchDraft,
   Plan,
   Refused,
 } from "../src/diagram-pivot/codecs.js";
@@ -109,6 +113,80 @@ const declared: readonly (keyof CodecPort)[] = [
   "planPull",
 ];
 
+// M7: each method is verified signature by signature, not by name. `Identical` is
+// stricter than assignability: it fails on a parameter added, dropped, renamed,
+// widened or made optional, and on a parameterless function, whose tuple is `[]`.
+type Identical<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+type Assert<T extends true> = T;
+
+type ListCodecsArgs = Assert<Identical<Parameters<CodecPort["listCodecs"]>, []>>;
+type ListCodecsReturn = Assert<Identical<ReturnType<CodecPort["listCodecs"]>, readonly CodecDescriptor[]>>;
+
+type ExportFilesArgs = Assert<Identical<Parameters<CodecPort["exportFiles"]>, [CodecRequest]>>;
+type ExportFilesReturn = Assert<Identical<ReturnType<CodecPort["exportFiles"]>, Refused | ExportDone>>;
+
+type PlanOperationsArgs = Assert<Identical<Parameters<CodecPort["planOperations"]>, [CodecRequest & { readonly run: string }]>>;
+type PlanOperationsReturn = Assert<Identical<ReturnType<CodecPort["planOperations"]>, Refused | Plan>>;
+
+type PlanPullArgs = Assert<Identical<Parameters<CodecPort["planPull"]>, [
+  { readonly codec: string; readonly state: CodecState; readonly run: string },
+]>>;
+type PlanPullReturn = Assert<Identical<ReturnType<CodecPort["planPull"]>, Refused | Plan>>;
+
+type ApplyResultsArgs = Assert<Identical<Parameters<CodecPort["applyResults"]>, [CodecState, readonly OpResult[]]>>;
+type ApplyResultsReturn = Assert<Identical<ReturnType<CodecPort["applyResults"]>, ApplyResult>>;
+
+type ImportFileArgs = Assert<Identical<Parameters<CodecPort["importFile"]>, [
+  { readonly codec: string; readonly bytes: Uint8Array; readonly state?: CodecState },
+]>>;
+type ImportFileReturn = Assert<Identical<ReturnType<CodecPort["importFile"]>, ImportResult>>;
+
+type ImportPulledArgs = Assert<Identical<Parameters<CodecPort["importPulled"]>, [
+  {
+    readonly codec: string;
+    readonly state: CodecState;
+    readonly pulled: readonly { readonly opId: string; readonly response: unknown }[];
+  },
+]>>;
+type ImportPulledReturn = Assert<Identical<ReturnType<CodecPort["importPulled"]>, ImportResult>>;
+
+type BuildPatchArgs = Assert<Identical<Parameters<CodecPort["buildPatch"]>, [
+  { readonly changeList: ChangeList; readonly state?: CodecState },
+]>>;
+type BuildPatchReturn = Assert<Identical<ReturnType<CodecPort["buildPatch"]>, PatchDraft>>;
+
+// A parameterless function is not the published signature of a method that takes
+// an argument: `Parameters` of it is the empty tuple, and `[]` is not that tuple.
+// @ts-expect-error exportFiles takes the request
+type ExportFilesIsNotParameterless = Assert<Identical<Parameters<() => Refused | ExportDone>, Parameters<CodecPort["exportFiles"]>>>;
+// @ts-expect-error planOperations takes the request and its run
+type PlanOperationsIsNotParameterless = Assert<Identical<Parameters<() => Refused | Plan>, Parameters<CodecPort["planOperations"]>>>;
+// @ts-expect-error planPull takes its input record
+type PlanPullIsNotParameterless = Assert<Identical<Parameters<() => Refused | Plan>, Parameters<CodecPort["planPull"]>>>;
+// @ts-expect-error applyResults takes the state and the results
+type ApplyResultsIsNotParameterless = Assert<Identical<Parameters<() => ApplyResult>, Parameters<CodecPort["applyResults"]>>>;
+// @ts-expect-error importFile takes its input record
+type ImportFileIsNotParameterless = Assert<Identical<Parameters<() => ImportResult>, Parameters<CodecPort["importFile"]>>>;
+// @ts-expect-error importPulled takes its input record
+type ImportPulledIsNotParameterless = Assert<Identical<Parameters<() => ImportResult>, Parameters<CodecPort["importPulled"]>>>;
+// @ts-expect-error buildPatch takes its input record
+type BuildPatchIsNotParameterless = Assert<Identical<Parameters<() => PatchDraft>, Parameters<CodecPort["buildPatch"]>>>;
+
+type SignatureChecks = [
+  ListCodecsArgs, ListCodecsReturn,
+  ExportFilesArgs, ExportFilesReturn,
+  PlanOperationsArgs, PlanOperationsReturn,
+  PlanPullArgs, PlanPullReturn,
+  ApplyResultsArgs, ApplyResultsReturn,
+  ImportFileArgs, ImportFileReturn,
+  ImportPulledArgs, ImportPulledReturn,
+  BuildPatchArgs, BuildPatchReturn,
+];
+const signatureChecks: SignatureChecks = [
+  true, true, true, true, true, true, true, true,
+  true, true, true, true, true, true, true, true,
+];
+
 // A port that must satisfy the interface: a missing or widened method fails here.
 const port: CodecPort = {
   listCodecs: () => [],
@@ -120,6 +198,11 @@ const port: CodecPort = {
   importPulled: () => ({ status: "refused", changeList: null, diagnostics: [] }),
   buildPatch: () => ({ verdict: "nothing", baselines: [], ops: [], lines: [], diagnostics: [] }),
 };
+// A parameterless function satisfies a method by assignability, but it is not
+// callable with the published tuple: `listCodecs` takes no argument at all.
+const parameterlessListCodecs = (): readonly CodecDescriptor[] => [];
+// @ts-expect-error listCodecs takes no argument
+const listCodecsWithArgument = parameterlessListCodecs("carrier-json");
 const plan: Plan = { status: "ok", operations: [operation], deferred: [], state, report };
 const descriptor: CodecDescriptor = {
   id: "planted",
@@ -150,6 +233,12 @@ describe("codec port type-level proof", () => {
     expect(Object.keys(surface).sort()).toEqual([...declared].sort());
     expect(extraKeys).toEqual({});
     expect(notAMethod).toBe("proposePatch");
+  });
+
+  it("establishes each published signature, tuple then return", () => {
+    expect(signatureChecks).toHaveLength(16);
+    expect(signatureChecks.every(Boolean)).toBe(true);
+    expect(listCodecsWithArgument).toEqual([]);
   });
 
   it("keeps every planted value usable", () => {

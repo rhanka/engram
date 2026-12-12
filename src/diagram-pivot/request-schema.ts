@@ -2,26 +2,36 @@
 // One field table per level feeds both the schema and the runtime validator, so
 // `codec-port-contract` runs the schema and the validator over one fixture list.
 // JSON Schema cannot state every rank invariant: the rank object declares them
-// under `x-engram-rules`, and `request-rank` applies exactly that list.
+// under `x-engram-rules`, and `request-rank` applies exactly that list. Every
+// published table and the schema itself are frozen at every level: the contract
+// a caller reads is the contract the validator applies.
 import { CODEC_REQUEST_FORMAT } from "./codes.js";
 
-export const REQUEST_FIELDS = ["codec", "diagrams", "state", "strict"] as const;
-export const DIAGRAM_FIELDS = ["envelope", "frame", "ranks", "shapes"] as const;
-export const RANK_FIELDS = ["highWater", "live", "recordRef"] as const;
-export const STATE_FIELDS = ["codec", "digest", "payload", "version"] as const;
+export const REQUEST_FIELDS = Object.freeze(["codec", "diagrams", "state", "strict"] as const);
+export const DIAGRAM_FIELDS = Object.freeze(["envelope", "frame", "ranks", "shapes"] as const);
+export const RANK_FIELDS = Object.freeze(["highWater", "live", "recordRef"] as const);
+export const STATE_FIELDS = Object.freeze(["codec", "digest", "payload", "version"] as const);
 
-export const REQUEST_REQUIRED = ["codec", "diagrams"] as const;
-export const DIAGRAM_REQUIRED = ["envelope", "frame", "ranks"] as const;
+export const REQUEST_REQUIRED = Object.freeze(["codec", "diagrams"] as const);
+export const DIAGRAM_REQUIRED = Object.freeze(["envelope", "frame", "ranks"] as const);
 
 /** Invariants JSON Schema cannot state; `request-rank` applies exactly these. */
-export const RANK_RULES = ["ascending", "high-water-covers", "default-omitted"] as const;
+export const RANK_RULES = Object.freeze(["ascending", "high-water-covers", "default-omitted"] as const);
 export type RankRule = (typeof RANK_RULES)[number];
 
 /** The same, over one diagram's rank list; applied by `readRanks` alone. */
-export const RANKS_RULES = ["ordered-by-record-ref"] as const;
+export const RANKS_RULES = Object.freeze(["ordered-by-record-ref"] as const);
 export type RanksRule = (typeof RANKS_RULES)[number];
 
-export const CODEC_REQUEST_SCHEMA = {
+/** Freezes a published value and everything it holds, so no nested table of the
+ * contract stays writable. */
+function deepFreeze<T>(value: T): T {
+  if (typeof value !== "object" || value === null) return value;
+  for (const nested of Object.values(value as Record<string, unknown>)) deepFreeze(nested);
+  return Object.freeze(value);
+}
+
+export const CODEC_REQUEST_SCHEMA = deepFreeze({
   $id: CODEC_REQUEST_FORMAT,
   type: "object",
   additionalProperties: false,
@@ -71,4 +81,4 @@ export const CODEC_REQUEST_SCHEMA = {
       },
     },
   },
-} as const;
+} as const);

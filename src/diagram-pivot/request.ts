@@ -43,10 +43,12 @@ export function validateCodecRequest(value: unknown): RequestValidation {
   if (value.codec !== undefined && (typeof value.codec !== "string" || value.codec.trim().length === 0)) {
     diagnostics.push(invalid("codec", "codec is a non-empty string"));
   }
-  if (value.strict !== undefined && typeof value.strict !== "boolean") {
+  // A field the request carries is a field the schema checks: an explicit
+  // `undefined` is not absent, so the schema refuses it and so does this walk.
+  if (Object.hasOwn(value, "strict") && typeof value.strict !== "boolean") {
     diagnostics.push(invalid("strict", "strict is a boolean"));
   }
-  if (value.state !== undefined) readState(value.state, diagnostics);
+  if (Object.hasOwn(value, "state")) readState(value.state, diagnostics);
   if (value.diagrams !== undefined) {
     if (!isRecord(value.diagrams)) {
       diagnostics.push(invalid("diagrams", "diagrams is a record of sections"));

@@ -19,8 +19,9 @@ export interface CodecRegistry {
   readonly list: () => readonly CodecDescriptor[];
 }
 
-/** The exact field set of a descriptor; `unknownFields` refuses the rest. */
-export const DESCRIPTOR_FIELDS = [
+/** The exact field set of a descriptor; `unknownFields` refuses the rest. Frozen:
+ * the closed shape of a descriptor is not data a caller may widen. */
+export const DESCRIPTOR_FIELDS = Object.freeze([
   "contract",
   "create",
   "directions",
@@ -32,7 +33,7 @@ export const DESCRIPTOR_FIELDS = [
   "rejects",
   "repeats",
   "version",
-] as const;
+] as const);
 
 /** Erratum M1.1: never a definitive `failed`; 5xx is never definitive either. */
 const RETRYABLE_REJECTS = new Set([408, 409, 425, 429]);
