@@ -20,7 +20,9 @@ interface Region { readonly start: number; readonly length: number; }
 function region(bytes: Buffer, at: number, bodyStart: number, bodyLength: bigint, path: string, what: string): Region {
   const offset = bytes.readBigInt64LE(at);
   const length = bytes.readBigInt64LE(at + 8);
-  if (offset < 0n || length < 0n || offset + length > bodyLength) {
+  if (offset < 0n) { fail("corpus-verify-bounds", path, `${what} offset ${offset} is negative`); }
+  if (length < 0n) { fail("corpus-verify-bounds", path, `${what} length ${length} is negative`); }
+  if (offset + length > bodyLength) {
     fail("corpus-verify-bounds", path, `${what} escapes the body: ${offset} + ${length} of ${bodyLength}`);
   }
   return { start: bodyStart + Number(offset), length: Number(length) };
@@ -41,10 +43,33 @@ function checkOffsets(path: string, bytes: Buffer, offsets: Region, values: Regi
   if (previous > values.length) { fail("corpus-verify-offsets", path, `field ${field.name} offsets reach ${previous}, beyond ${values.length} bytes`); }
 }
 
+/** How many of the first `rows` bits of a validity bitmap are clear, that is, null. */
+function marked(bytes: Buffer, at: number, rows: number): number {
+  let nulls = 0;
+  for (let index = 0; index < rows; index++) {
+    if ((bytes[at + (index >> 3)]! & (1 << (index & 7))) === 0) { nulls++; }
+  }
+  return nulls;
+}
+
+/** The validity bitmap of one field: only a nullable field may carry nulls, and it must agree. */
+function checkValidity(path: string, bytes: Buffer, validity: Region, field: ArrowFieldDescriptor, rows: bigint, nulls: bigint): void {
+  if (!field.nullable) {
+    if (nulls !== 0n) { fail("corpus-verify-buffers", path, `field ${field.name} declares ${nulls} nulls but is not nullable`); }
+    if (validity.length !== 0) { fail("corpus-verify-buffers", path, `field ${field.name} is not nullable but carries a validity bitmap`); }
+    return;
+  }
+  if (nulls === 0n) {
+    if (validity.length !== 0) { fail("corpus-verify-buffers", path, `field ${field.name} carries a validity bitmap without nulls`); }
+    return;
+  }
+  if (validity.length < Number((rows + 7n) / 8n)) { fail("corpus-verify-buffers", path, `field ${field.name} validity is ${validity.length} bytes for ${rows} values`); }
+  const clear = marked(bytes, validity.start, Number(rows));
+  if (BigInt(clear) !== nulls) { fail("corpus-verify-buffers", path, `field ${field.name} validity marks ${clear} nulls, declared ${nulls}`); }
+}
+
 function checkField(path: string, bytes: Buffer, at: number, field: ArrowFieldDescriptor, rows: bigint, nulls: bigint, bodyStart: number, bodyLength: bigint): void {
-  const validity = region(bytes, at, bodyStart, bodyLength, path, `field ${field.name} validity`);
-  if (nulls === 0n && validity.length !== 0) { fail("corpus-verify-buffers", path, `field ${field.name} carries a validity bitmap without nulls`); }
-  if (nulls > 0n && validity.length < Number((rows + 7n) / 8n)) { fail("corpus-verify-buffers", path, `field ${field.name} validity is ${validity.length} bytes for ${rows} values`); }
+  checkValidity(path, bytes, region(bytes, at, bodyStart, bodyLength, path, `field ${field.name} validity`), field, rows, nulls);
   const first = region(bytes, at + BUFFER, bodyStart, bodyLength, path, `field ${field.name} values`);
   if (VARIABLE.has(field.type)) {
     checkOffsets(path, bytes, first, region(bytes, at + 2 * BUFFER, bodyStart, bodyLength, path, `field ${field.name} data`), field, rows, nulls);

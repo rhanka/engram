@@ -1,6 +1,6 @@
 // Corpus physical verification: catalogue and file checks before open (plan/11 P15).
 import { createHash } from "node:crypto";
-import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from "node:fs";
+import { type BigIntStats, closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { BoundArrowProfile } from "./arrow.js";
 import type { CorpusShard } from "./shards.js";
@@ -11,6 +11,7 @@ import { checkSchema, parseFooter } from "./verify-structure.js";
 export { VerifyFilesError };
 
 const DECIMAL = /^(0|[1-9][0-9]*)$/;
+const BIG = { bigint: true } as const;
 
 export function verifyCorpusFiles(profile: BoundArrowProfile, releaseDir: string, files: readonly CorpusShard[]): void {
   const targets = files.map((entry) => resolvedTarget(releaseDir, entry));
@@ -69,7 +70,10 @@ function checkCatalogue(profile: BoundArrowProfile, files: readonly CorpusShard[
     const entry = files[index]!;
     const want = expected[index]!;
     const differs = entry.role !== want.role || entry.shard !== want.shard || entry.path !== want.path;
-    if (differs || entry.schema_version !== profile.descriptor.schemaMajor) { fail("corpus-verify-catalogue", String(entry.path), `entry ${index} differs`); }
+    if (differs) { fail("corpus-verify-catalogue", String(entry.path), `entry ${index} is ${entry.role}/shard-${entry.shard}`); }
+    if (entry.schema_version !== profile.descriptor.schemaMajor) {
+      fail("corpus-verify-catalogue", String(entry.path), `entry ${index} declares schema version ${entry.schema_version}`);
+    }
   }
 }
 
@@ -85,10 +89,40 @@ function readShard(target: string, entry: CorpusShard): Buffer {
   }
   try {
     if (!fstatSync(handle).isFile()) { fail("corpus-verify-path", entry.path, "path is not a regular file"); }
+    sameIdentity(handle, target, entry.path);
+    containedDirectory(dirname(target), entry.path);
     return readFileSync(handle);
   } finally {
     closeSync(handle);
   }
+}
+
+/**
+ * Refuse unless the open handle is the very object the resolved path names: the bytes a shard is
+ * verified from come from that one descriptor, never from a second look at the path.
+ */
+export function sameIdentity(handle: number, target: string, shown: string): void {
+  const opened = fstatSync(handle, BIG);
+  let named: BigIntStats;
+  try {
+    named = lstatSync(target, BIG);
+  } catch (error) {
+    fail("corpus-verify-path", shown, `named path no longer resolves (${errno(error)})`);
+  }
+  if (opened.dev !== named.dev || opened.ino !== named.ino) {
+    fail("corpus-verify-path", shown, `handle ${opened.dev}:${opened.ino} is not ${named.dev}:${named.ino}`);
+  }
+}
+
+/** Refuse unless the directory the shard was contained in still resolves to itself after the open. */
+export function containedDirectory(directory: string, shown: string): void {
+  let again: string;
+  try {
+    again = realpathSync(directory);
+  } catch (error) {
+    fail("corpus-verify-path", shown, `parent directory no longer resolves (${errno(error)})`);
+  }
+  if (again !== directory) { fail("corpus-verify-path", shown, `parent directory changed under the release: ${again}`); }
 }
 
 function footerStart(bytes: Buffer, path: string): number {

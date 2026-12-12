@@ -1,5 +1,17 @@
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,7 +48,7 @@ import {
 } from "../../src/corpus/arrow.js";
 import { stageKitTree } from "../../src/corpus/contract-assets.js";
 import type { CorpusShard } from "../../src/corpus/shards.js";
-import { VerifyFilesError, verifyCorpusFiles } from "../../src/corpus/verify-files.js";
+import { containedDirectory, sameIdentity, VerifyFilesError, verifyCorpusFiles } from "../../src/corpus/verify-files.js";
 import { replayL04 } from "./l04-replay.js";
 
 const REPO = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
@@ -148,11 +160,18 @@ interface VariantSpec {
   metadata: Map<string, string>;
 }
 
-function writeVariant(tableName: string, make: (bound: BoundArrowTable) => VariantSpec, rowCount = 1): Buffer {
+function writeVariant(
+  tableName: string,
+  make: (bound: BoundArrowTable) => VariantSpec,
+  rowCount = 1,
+  blank?: { column: number; row: number },
+): Buffer {
   const bound = profile.byName.get(tableName)!;
   const spec = make(bound);
   const schema = new profile.arrow.Schema(spec.fields, spec.metadata, null, profile.arrow.MetadataVersion.V5);
-  const rows = Array.from({ length: rowCount }, () => bound.fields.map((field) => dummyFor(field)));
+  const rows = Array.from({ length: rowCount }, (_, row) => bound.fields.map((field, column) => (
+    blank !== undefined && blank.row === row && blank.column === column ? null : dummyFor(field)
+  )));
   const children = spec.fields.map((field, index) => {
     const values = rows.map((row) => row[index] as never);
     return profile.arrow.vectorFromArray(values, field.type as never).data[0]!;
@@ -165,13 +184,13 @@ function writeVariant(tableName: string, make: (bound: BoundArrowTable) => Varia
   return Buffer.from(writer.finish().toUint8Array(true));
 }
 
-function applyVariant(dir: string, files: CorpusShard[], tableName: string, shard: number, bytes: Buffer): void {
+function applyVariant(dir: string, files: CorpusShard[], tableName: string, shard: number, bytes: Buffer, rows = "1"): void {
   const path = `${tableName}/shard-${shard}.arrow`;
   writeFileSync(join(dir, path), bytes);
   const index = entryIndex(files, tableName, shard);
   files[index]!.bytes = String(bytes.length);
   files[index]!.sha256 = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
-  files[index]!.rows = "1";
+  files[index]!.rows = rows;
 }
 
 function footerStartOf(bytes: Buffer): number {
@@ -181,7 +200,7 @@ function footerStartOf(bytes: Buffer): number {
 /** Where a block body starts, read from its own metadata prefix and not from the footer. */
 function bodyStartOf(bytes: Buffer, offset: number): number {
   const prefixLength = bytes.readInt32LE(offset + 4);
-  return offset + 8 + prefixLength + ((8 - (prefixLength % 8)) % 8);
+  return offset + 8 + prefixLength;
 }
 
 interface BlockSpec {
@@ -364,8 +383,10 @@ interface MessageOverride {
   dropNode?: boolean;
   nodeLength?: bigint;
   nullCount?: bigint;
+  nodeNullCount?: Record<number, bigint>;
   dropBuffer?: boolean;
   buffers?: Record<number, bigint>;
+  bufferOffsets?: Record<number, bigint>;
   omitHeader?: boolean;
 }
 
@@ -402,6 +423,13 @@ function rebuildMessageBytes(bytes: Buffer, overrides: MessageOverride): Buffer 
   if (overrides.nullCount !== undefined) {
     nodes[0]!.nullCount = overrides.nullCount;
   }
+  for (const [index, nulls] of Object.entries(overrides.nodeNullCount ?? {})) {
+    const target = nodes[Number(index)];
+    if (target === undefined) {
+      throw new Error("test helper: node index out of range");
+    }
+    target.nullCount = nulls;
+  }
   const buffers = Array.from({ length: batch.buffersLength() }, (_, index) => {
     const buffer = batch.buffers(index)!;
     return { offset: buffer.offset(), length: buffer.length() };
@@ -418,6 +446,13 @@ function rebuildMessageBytes(bytes: Buffer, overrides: MessageOverride): Buffer 
       throw new Error("test helper: buffer index out of range");
     }
     target.length = length;
+  }
+  for (const [index, offset] of Object.entries(overrides.bufferOffsets ?? {})) {
+    const target = buffers[Number(index)];
+    if (target === undefined) {
+      throw new Error("test helper: buffer index out of range");
+    }
+    target.offset = offset;
   }
   const builder = new Builder(1024);
   let compressionOffset = 0;
@@ -451,7 +486,7 @@ function rebuildMessageBytes(bytes: Buffer, overrides: MessageOverride): Buffer 
   const padLength = (8 - (metaBytes.length % 8)) % 8;
   const prefix = Buffer.alloc(8);
   prefix.writeInt32LE(-1, 0);
-  prefix.writeInt32LE(metaBytes.length, 4);
+  prefix.writeInt32LE(metaBytes.length + padLength, 4);
   const gap = bytes.subarray(bodyStart + Number(bodyLength), start);
   const assembled = Buffer.concat([
     bytes.subarray(0, offset),
@@ -950,13 +985,13 @@ function bufferAt(bytes: Buffer, index: number): number {
   return bodyStartOf(bytes, at) + Number(region.offset());
 }
 
-it("the IPC block extent holds its metadata prefix, and a stream without an end marker still passes", () => {
+it("the IPC block extent is exactly its padded metadata prefix, and a stream without an end marker still passes", () => {
   const noEnd = mutatedCopy("entities", 0, (bytes) => {
     const start = footerStartOf(bytes);
     return Buffer.concat([bytes.subarray(0, start - 8), bytes.subarray(start)]);
   });
   verifyCorpusFiles(profile, noEnd.dir, noEnd.files);
-  for (const delta of [8, -8]) {
+  for (const delta of [1, -1, 8, -8]) {
     const resized = mutatedCopy("entities", 0, (bytes) => {
       const start = footerStartOf(bytes);
       const footer = Footer.getRootAsFooter(new ByteBuffer(bytes.subarray(start)));
@@ -974,6 +1009,46 @@ it("the IPC block extent holds its metadata prefix, and a stream without an end 
       "entities/shard-0.arrow",
     );
   }
+});
+
+it("a block off an 8-byte boundary and a prefix length off an 8-byte boundary are refused", () => {
+  const shifted = mutatedCopy("entities", 0, (bytes) => {
+    const start = footerStartOf(bytes);
+    const footer = Footer.getRootAsFooter(new ByteBuffer(bytes.subarray(start)));
+    const block = footer.recordBatches(0)!;
+    const spec: BlockSpec = {
+      offset: block.offset() + 1n,
+      metaDataLength: block.metaDataLength(),
+      bodyLength: block.bodyLength(),
+    };
+    return rebuildFooterBytes(bytes, { blocks: [spec] });
+  });
+  expectRefusal(
+    () => verifyCorpusFiles(profile, shifted.dir, shifted.files),
+    "corpus-verify-bounds",
+    "entities/shard-0.arrow",
+    "not on an 8-byte boundary",
+  );
+  const unaligned = mutatedCopy("entities", 0, (bytes) => {
+    const copy = Buffer.from(bytes);
+    const start = footerStartOf(copy);
+    const footer = Footer.getRootAsFooter(new ByteBuffer(copy.subarray(start)));
+    const block = footer.recordBatches(0)!;
+    const at = Number(block.offset());
+    copy.writeInt32LE(copy.readInt32LE(at + 4) - 1, at + 4);
+    const spec: BlockSpec = {
+      offset: block.offset(),
+      metaDataLength: block.metaDataLength() - 1,
+      bodyLength: block.bodyLength(),
+    };
+    return rebuildFooterBytes(copy, { blocks: [spec] });
+  });
+  expectRefusal(
+    () => verifyCorpusFiles(profile, unaligned.dir, unaligned.files),
+    "corpus-verify-bounds",
+    "entities/shard-0.arrow",
+    "not 8-byte aligned",
+  );
 });
 
 it("a batch whose buffers, validity bitmap or value extents do not match its fields is refused", () => {
@@ -1157,5 +1232,154 @@ it("a record batch without a header is refused", () => {
     () => verifyCorpusFiles(profile, copy.dir, copy.files),
     "corpus-verify-header",
     "entities/shard-0.arrow",
+  );
+});
+
+it("a negative buffer offset, then a negative buffer length, is refused on its own predicate", () => {
+  const negativeOffset = mutatedCopy("sources", 0, (bytes) => rebuildMessageBytes(bytes, { bufferOffsets: { 1: -1n } }));
+  expectRefusal(
+    () => verifyCorpusFiles(profile, negativeOffset.dir, negativeOffset.files),
+    "corpus-verify-bounds",
+    "sources/shard-0.arrow",
+    "values offset -1 is negative",
+  );
+  const negativeLength = mutatedCopy("sources", 0, (bytes) => rebuildMessageBytes(bytes, { buffers: { 1: -1n } }));
+  expectRefusal(
+    () => verifyCorpusFiles(profile, negativeLength.dir, negativeLength.files),
+    "corpus-verify-bounds",
+    "sources/shard-0.arrow",
+    "values length -1 is negative",
+  );
+});
+
+it("a non-nullable field that declares a null is refused, and so is a bitmap that disagrees with its null count", () => {
+  const declared = mutatedCopy("entities", 0, (bytes) => rebuildMessageBytes(bytes, { nullCount: 1n }));
+  expectRefusal(
+    () => verifyCorpusFiles(profile, declared.dir, declared.files),
+    "corpus-verify-buffers",
+    "entities/shard-0.arrow",
+    "declares 1 nulls but is not nullable",
+  );
+  const carried = freshCopy(replayA);
+  const carriedBytes = writeVariant("entities", (bound) => ({
+    fields: bound.fields.map((field) => arrowFieldFrom(field)),
+    metadata: schemaMetaFor("entities"),
+  }), 1, { column: 0, row: 0 });
+  applyVariant(carried.dir, carried.files, "entities", 0, carriedBytes);
+  expectRefusal(
+    () => verifyCorpusFiles(profile, carried.dir, carried.files),
+    "corpus-verify-buffers",
+    "entities/shard-0.arrow",
+    "is not nullable",
+  );
+  const disagreeing = freshCopy(replayA);
+  const disagreeingBytes = writeVariant("entity_mappings", (bound) => ({
+    fields: bound.fields.map((field) => arrowFieldFrom(field)),
+    metadata: schemaMetaFor("entity_mappings"),
+  }), 3, { column: 4, row: 1 });
+  applyVariant(disagreeing.dir, disagreeing.files, "entity_mappings", 0, disagreeingBytes, "3");
+  const renumbered = readFileSync(join(disagreeing.dir, "entity_mappings/shard-0.arrow"));
+  const mapped = rebuildMessageBytes(renumbered, { nodeNullCount: { 4: 2n } });
+  writeFileSync(join(disagreeing.dir, "entity_mappings/shard-0.arrow"), mapped);
+  resealEntry(disagreeing.dir, disagreeing.files, entryIndex(disagreeing.files, "entity_mappings", 0));
+  expectRefusal(
+    () => verifyCorpusFiles(profile, disagreeing.dir, disagreeing.files),
+    "corpus-verify-buffers",
+    "entity_mappings/shard-0.arrow",
+    "validity marks 1 nulls, declared 2",
+  );
+  const missing = freshCopy(replayA);
+  const missingBytes = writeVariant("entity_mappings", (bound) => ({
+    fields: bound.fields.map((field) => arrowFieldFrom(field)),
+    metadata: schemaMetaFor("entity_mappings"),
+  }), 3);
+  applyVariant(missing.dir, missing.files, "entity_mappings", 0, missingBytes, "3");
+  const unbacked = rebuildMessageBytes(readFileSync(join(missing.dir, "entity_mappings/shard-0.arrow")), {
+    nodeNullCount: { 4: 1n },
+  });
+  writeFileSync(join(missing.dir, "entity_mappings/shard-0.arrow"), unbacked);
+  resealEntry(missing.dir, missing.files, entryIndex(missing.files, "entity_mappings", 0));
+  expectRefusal(
+    () => verifyCorpusFiles(profile, missing.dir, missing.files),
+    "corpus-verify-buffers",
+    "entity_mappings/shard-0.arrow",
+    "validity is 0 bytes for 3 values",
+  );
+});
+
+it("a catalogue entry that alone declares another schema version is refused", () => {
+  const copy = freshCopy(replayA);
+  const index = entryIndex(copy.files, "entities", 0);
+  copy.files[index]!.schema_version = profile.descriptor.schemaMajor + 1;
+  expectRefusal(
+    () => verifyCorpusFiles(profile, copy.dir, copy.files),
+    "corpus-verify-catalogue",
+    "entities/shard-0.arrow",
+    `schema version ${profile.descriptor.schemaMajor + 1}`,
+  );
+});
+
+/** The string object a Footer → Schema → Field → name slot points at. */
+function schemaFieldNameString(bytes: Buffer): number {
+  const root = footerTable(bytes);
+  const schema = tableAt(bytes, indirectAt(bytes, slotPosition(bytes, root, 1)));
+  const fields = indirectAt(bytes, slotPosition(bytes, schema, 1));
+  const field = tableAt(bytes, indirectAt(bytes, fields + 4));
+  return indirectAt(bytes, slotPosition(bytes, field, 0));
+}
+
+it("a FlatBuffer object extent, a slot outside its object and an unterminated string are refused", () => {
+  const patches: [(bytes: Buffer, table: FooterTable) => void, string][] = [
+    [(bytes, table) => { bytes.writeUInt16LE(60000, table.vtable + 2); }, "object escapes its buffer"],
+    [(bytes, table) => {
+      const object = bytes.readUInt16LE(table.vtable + 2);
+      bytes.writeUInt16LE(object - 2, table.vtable + 4 + 3 * 2);
+    }, "escapes its"],
+    [(bytes) => {
+      const start = schemaFieldNameString(bytes);
+      bytes[start + 4 + bytes.readUInt32LE(start)] = 88;
+    }, "is not NUL terminated"],
+  ];
+  for (const [patch, detail] of patches) {
+    const copy = mutatedCopy("entities", 0, (bytes) => {
+      const target = Buffer.from(bytes);
+      patch(target, footerTable(target));
+      return target;
+    });
+    expectRefusal(
+      () => verifyCorpusFiles(profile, copy.dir, copy.files),
+      "corpus-verify-flatbuffer",
+      "entities/shard-0.arrow",
+      detail,
+    );
+  }
+});
+
+it("a handle on another object, and a directory that is not its own real path, are refused", () => {
+  const { dir, files } = freshCopy(replayA);
+  const mine = join(dir, files[entryIndex(files, "entities", 0)]!.path);
+  const other = join(dir, files[entryIndex(files, "sources", 0)]!.path);
+  const handle = openSync(mine, constants.O_RDONLY);
+  try {
+    sameIdentity(handle, mine, "entities/shard-0.arrow");
+    expectRefusal(
+      () => sameIdentity(handle, other, "entities/shard-0.arrow"),
+      "corpus-verify-path",
+      "entities/shard-0.arrow",
+      "is not",
+    );
+  } finally {
+    closeSync(handle);
+  }
+  const real = join(root, "identity-dir");
+  const linked = join(root, "identity-link");
+  mkdirSync(real, { recursive: true });
+  symlinkSync(real, linked);
+  containedDirectory(real, "entities/shard-0.arrow");
+  expectRefusal(
+    () => containedDirectory(linked, "entities/shard-0.arrow"),
+    "corpus-verify-path",
+    "entities/shard-0.arrow",
+    "changed under the release",
   );
 });
