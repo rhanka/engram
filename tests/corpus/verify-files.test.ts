@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,7 +80,7 @@ function resealEntry(dir: string, files: CorpusShard[], index: number): void {
   files[index]!.sha256 = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 }
 
-function expectRefusal(run: () => void, code: string, pathPart: string): void {
+function expectRefusal(run: () => void, code: string, pathPart: string, detail?: string): void {
   let caught: unknown = null;
   try {
     run();
@@ -91,6 +91,9 @@ function expectRefusal(run: () => void, code: string, pathPart: string): void {
   const failure = caught as VerifyFilesError;
   expect(failure.code).toBe(code);
   expect(failure.message).toContain(pathPart);
+  if (detail !== undefined) {
+    expect(failure.message).toContain(detail);
+  }
 }
 
 function dummyFor(field: ArrowFieldDescriptor): unknown {
@@ -175,6 +178,12 @@ function footerStartOf(bytes: Buffer): number {
   return bytes.length - 10 - bytes.readInt32LE(bytes.length - 10);
 }
 
+/** Where a block body starts, read from its own metadata prefix and not from the footer. */
+function bodyStartOf(bytes: Buffer, offset: number): number {
+  const prefixLength = bytes.readInt32LE(offset + 4);
+  return offset + 8 + prefixLength + ((8 - (prefixLength % 8)) % 8);
+}
+
 interface BlockSpec {
   offset: bigint;
   metaDataLength: number;
@@ -191,20 +200,29 @@ function blockSpecs(count: number, get: (index: number) => FbBlock | null): Bloc
   });
 }
 
+type MetaMode = "plain" | "duplicate" | "emptyKey";
+
 function metadataVector(
   builder: Builder,
   count: number,
   get: (index: number) => KeyValue | null,
+  mode: MetaMode = "plain",
 ): number {
   if (count === 0) {
     return 0;
   }
-  const offsets = Array.from({ length: count }, (_, index) => {
+  const pairs = Array.from({ length: count }, (_, index): [string, string] => {
     const item = get(index);
-    const key = builder.createString(item?.key() ?? "");
-    const value = builder.createString(item?.value() ?? "");
-    return KeyValue.createKeyValue(builder, key, value);
+    return [item?.key() ?? "", item?.value() ?? ""];
   });
+  if (mode === "duplicate") {
+    const extra = [...pairs];
+    pairs.push(...extra);
+  }
+  if (mode === "emptyKey") {
+    pairs.push(["", "x"]);
+  }
+  const offsets = pairs.map(([key, value]) => KeyValue.createKeyValue(builder, builder.createString(key), builder.createString(value)));
   builder.startVector(4, offsets.length, 4);
   for (const offset of [...offsets].reverse()) {
     builder.addOffset(offset);
@@ -253,7 +271,11 @@ function copyField(builder: Builder, field: FbField): number {
   return FbField.endField(builder);
 }
 
-function copySchema(builder: Builder, schema: FbSchema, endiannessOverride?: Endianness): number {
+function copySchema(
+  builder: Builder,
+  schema: FbSchema,
+  options: { endianness?: Endianness; feature?: boolean; metadata?: MetaMode } = {},
+): number {
   const fieldOffsets = Array.from({ length: schema.fieldsLength() }, (_, index) => {
     const field = schema.fields(index);
     if (field === null) {
@@ -266,9 +288,15 @@ function copySchema(builder: Builder, schema: FbSchema, endiannessOverride?: End
     FbSchema.addFields(builder, offset);
   }
   const fieldsOffset = builder.endVector();
-  const metaOffset = metadataVector(builder, schema.customMetadataLength(), (index) => schema.customMetadata(index));
-  const endianness = endiannessOverride ?? schema.endianness();
-  return FbSchema.createSchema(builder, endianness, fieldsOffset, metaOffset, 0);
+  const metaOffset = metadataVector(builder, schema.customMetadataLength(), (index) => schema.customMetadata(index), options.metadata);
+  let featuresOffset = 0;
+  if (options.feature === true) {
+    FbSchema.startFeaturesVector(builder, 1);
+    builder.addInt64(1n);
+    featuresOffset = builder.endVector();
+  }
+  const endianness = options.endianness ?? schema.endianness();
+  return FbSchema.createSchema(builder, endianness, fieldsOffset, metaOffset, featuresOffset);
 }
 
 function blockVector(builder: Builder, blocks: BlockSpec[], startVector: (b: Builder, n: number) => void): number {
@@ -285,8 +313,11 @@ function blockVector(builder: Builder, blocks: BlockSpec[], startVector: (b: Bui
 interface FooterOverride {
   version?: MetadataVersion;
   blocks?: BlockSpec[];
+  dictionaries?: BlockSpec[];
   endianness?: Endianness;
   omitSchema?: boolean;
+  feature?: boolean;
+  metadata?: MetaMode;
 }
 
 function rebuildFooterBytes(bytes: Buffer, overrides: FooterOverride = {}): Buffer {
@@ -297,10 +328,10 @@ function rebuildFooterBytes(bytes: Buffer, overrides: FooterOverride = {}): Buff
     throw new Error("test helper: footer without schema");
   }
   const builder = new Builder(1024);
-  const schemaOffset = copySchema(builder, schema, overrides.endianness);
+  const schemaOffset = copySchema(builder, schema, overrides);
   const blocks = overrides.blocks ?? blockSpecs(footer.recordBatchesLength(), (index) => footer.recordBatches(index));
   const blocksOffset = blockVector(builder, blocks, Footer.startRecordBatchesVector);
-  const dicts = blockSpecs(footer.dictionariesLength(), (index) => footer.dictionaries(index));
+  const dicts = overrides.dictionaries ?? blockSpecs(footer.dictionariesLength(), (index) => footer.dictionaries(index));
   const dictsOffset = blockVector(builder, dicts, Footer.startDictionariesVector);
   const metaOffset = metadataVector(builder, footer.customMetadataLength(), (index) => footer.customMetadata(index));
   Footer.startFooter(builder);
@@ -332,6 +363,10 @@ interface MessageOverride {
   messageBodyLength?: bigint;
   dropNode?: boolean;
   nodeLength?: bigint;
+  nullCount?: bigint;
+  dropBuffer?: boolean;
+  buffers?: Record<number, bigint>;
+  omitHeader?: boolean;
 }
 
 function rebuildMessageBytes(bytes: Buffer, overrides: MessageOverride): Buffer {
@@ -345,9 +380,9 @@ function rebuildMessageBytes(bytes: Buffer, overrides: MessageOverride): Buffer 
     throw new Error("test helper: missing record batch block");
   }
   const offset = Number(block.offset());
-  const metaLength = block.metaDataLength();
   const bodyLength = block.bodyLength();
-  const bodyStart = offset + 8 + metaLength;
+  const bodyStart = bodyStartOf(bytes, offset);
+  const metaLength = bodyStart - offset;
   const body = bytes.subarray(bodyStart, bodyStart + Number(bodyLength));
   const message = Message.getRootAsMessage(new ByteBuffer(bytes.subarray(offset + 8)));
   const batch = message.header(new FbRecordBatch());
@@ -364,12 +399,25 @@ function rebuildMessageBytes(bytes: Buffer, overrides: MessageOverride): Buffer 
   if (overrides.nodeLength !== undefined) {
     nodes[0]!.length = overrides.nodeLength;
   }
+  if (overrides.nullCount !== undefined) {
+    nodes[0]!.nullCount = overrides.nullCount;
+  }
   const buffers = Array.from({ length: batch.buffersLength() }, (_, index) => {
     const buffer = batch.buffers(index)!;
     return { offset: buffer.offset(), length: buffer.length() };
   });
   if (overrides.bufferLength !== undefined) {
     buffers[1]!.length = overrides.bufferLength;
+  }
+  if (overrides.dropBuffer === true) {
+    buffers.pop();
+  }
+  for (const [index, length] of Object.entries(overrides.buffers ?? {})) {
+    const target = buffers[Number(index)];
+    if (target === undefined) {
+      throw new Error("test helper: buffer index out of range");
+    }
+    target.length = length;
   }
   const builder = new Builder(1024);
   let compressionOffset = 0;
@@ -397,7 +445,7 @@ function rebuildMessageBytes(bytes: Buffer, overrides: MessageOverride): Buffer 
   const version = overrides.version ?? message.version();
   const headerType = overrides.headerType ?? MessageHeader.RecordBatch;
   const declaredBody = overrides.messageBodyLength ?? bodyLength;
-  const messageOffset = Message.createMessage(builder, version, headerType, batchOffset, declaredBody, 0);
+  const messageOffset = Message.createMessage(builder, version, headerType, overrides.omitHeader === true ? 0 : batchOffset, declaredBody, 0);
   Message.finishMessageBuffer(builder, messageOffset);
   const metaBytes = Buffer.from(builder.asUint8Array());
   const padLength = (8 - (metaBytes.length % 8)) % 8;
@@ -416,7 +464,7 @@ function rebuildMessageBytes(bytes: Buffer, overrides: MessageOverride): Buffer 
   ]);
   const blocks: BlockSpec[] = [{
     offset: block.offset(),
-    metaDataLength: metaBytes.length + padLength,
+    metaDataLength: 8 + metaBytes.length + padLength,
     bodyLength,
   }];
   return rebuildFooterBytes(assembled, { blocks });
@@ -656,6 +704,13 @@ it("a catalogue path that resolves outside the release directory is refused", ()
     "corpus-verify-path",
     "../escape.arrow",
   );
+  const elsewhere = freshCopy(replayA);
+  elsewhere.files[0]!.path = "../absent/escape.arrow";
+  expectRefusal(
+    () => verifyCorpusFiles(profile, elsewhere.dir, elsewhere.files),
+    "corpus-verify-path",
+    "../absent/escape.arrow",
+  );
   const nested = freshCopy(replayA);
   nested.files[0]!.path = "sources/../../escape.arrow";
   expectRefusal(
@@ -699,6 +754,7 @@ it("buffer lengths and offsets are checked with overflow-safe arithmetic", () =>
     () => verifyCorpusFiles(profile, hugeBlock.dir, hugeBlock.files),
     "corpus-verify-bounds",
     "entities/shard-0.arrow",
+    "escapes the file",
   );
   const hugeBuffer = mutatedCopy("entities", 0, (bytes) => rebuildMessageBytes(bytes, { bufferLength: 1n << 62n }));
   expectRefusal(
@@ -834,11 +890,12 @@ it("a malformed record batch header is refused before open", () => {
     () => verifyCorpusFiles(profile, bodyLength.dir, bodyLength.files),
     "corpus-verify-bounds",
     "entities/shard-0.arrow",
+    "body length differs from its block",
   );
   const dropNode = mutatedCopy("entities", 0, (bytes) => rebuildMessageBytes(bytes, { dropNode: true }));
   expectRefusal(
     () => verifyCorpusFiles(profile, dropNode.dir, dropNode.files),
-    "corpus-verify-message",
+    "corpus-verify-nodes",
     "entities/shard-0.arrow",
   );
   const nodeLength = mutatedCopy("entities", 0, (bytes) => rebuildMessageBytes(bytes, { nodeLength: 99n }));
@@ -857,7 +914,248 @@ it("a malformed record batch header is refused before open", () => {
   });
   expectRefusal(
     () => verifyCorpusFiles(profile, corrupt.dir, corrupt.files),
-    "corpus-verify-version",
+    "corpus-verify-flatbuffer",
+    "entities/shard-0.arrow",
+  );
+});
+
+interface FooterTable { root: number; vtable: number; }
+
+function footerTable(bytes: Buffer): FooterTable {
+  const start = footerStartOf(bytes);
+  const root = start + bytes.readUInt32LE(start);
+  return { root, vtable: root - bytes.readInt32LE(root) };
+}
+
+function slotPosition(bytes: Buffer, table: FooterTable, index: number): number {
+  return table.root + bytes.readUInt16LE(table.vtable + 4 + index * 2);
+}
+
+function indirectAt(bytes: Buffer, fieldPos: number): number {
+  return fieldPos + bytes.readUInt32LE(fieldPos);
+}
+
+function tableAt(bytes: Buffer, root: number): FooterTable {
+  return { root, vtable: root - bytes.readInt32LE(root) };
+}
+
+/** Absolute offset of the first batch's buffer `index`, body included. */
+function bufferAt(bytes: Buffer, index: number): number {
+  const start = footerStartOf(bytes);
+  const footer = Footer.getRootAsFooter(new ByteBuffer(bytes.subarray(start)));
+  const block = footer.recordBatches(0)!;
+  const at = Number(block.offset());
+  const message = Message.getRootAsMessage(new ByteBuffer(bytes.subarray(at + 8)));
+  const region = message.header(new FbRecordBatch())!.buffers(index)!;
+  return bodyStartOf(bytes, at) + Number(region.offset());
+}
+
+it("the IPC block extent holds its metadata prefix, and a stream without an end marker still passes", () => {
+  const noEnd = mutatedCopy("entities", 0, (bytes) => {
+    const start = footerStartOf(bytes);
+    return Buffer.concat([bytes.subarray(0, start - 8), bytes.subarray(start)]);
+  });
+  verifyCorpusFiles(profile, noEnd.dir, noEnd.files);
+  for (const delta of [8, -8]) {
+    const resized = mutatedCopy("entities", 0, (bytes) => {
+      const start = footerStartOf(bytes);
+      const footer = Footer.getRootAsFooter(new ByteBuffer(bytes.subarray(start)));
+      const block = footer.recordBatches(0)!;
+      const spec: BlockSpec = {
+        offset: block.offset(),
+        metaDataLength: block.metaDataLength() + delta,
+        bodyLength: block.bodyLength(),
+      };
+      return rebuildFooterBytes(bytes, { blocks: [spec] });
+    });
+    expectRefusal(
+      () => verifyCorpusFiles(profile, resized.dir, resized.files),
+      "corpus-verify-bounds",
+      "entities/shard-0.arrow",
+    );
+  }
+});
+
+it("a batch whose buffers, validity bitmap or value extents do not match its fields is refused", () => {
+  const cases: [MessageOverride, string][] = [
+    [{ dropBuffer: true }, "corpus-verify-buffers"],
+    [{ buffers: { 0: 8n } }, "corpus-verify-buffers"],
+    [{ nullCount: 2n }, "corpus-verify-message"],
+    [{ nullCount: 1n }, "corpus-verify-buffers"],
+    [{ buffers: { 1: 4n } }, "corpus-verify-buffers"],
+    [{ buffers: { 1: 0n } }, "corpus-verify-buffers"],
+    [{ buffers: { 16: 16n } }, "corpus-verify-buffers"],
+  ];
+  for (const [override, code] of cases) {
+    const copy = mutatedCopy("sources", 0, (bytes) => rebuildMessageBytes(bytes, override));
+    expectRefusal(
+      () => verifyCorpusFiles(profile, copy.dir, copy.files),
+      code,
+      "sources/shard-0.arrow",
+    );
+  }
+});
+
+it("variable-width offsets that decrease or reach beyond their data are refused", () => {
+  const decreased = mutatedCopy("sources", 0, (bytes) => {
+    const copy = Buffer.from(bytes);
+    copy.writeInt32LE(-1, bufferAt(copy, 1));
+    return copy;
+  });
+  expectRefusal(
+    () => verifyCorpusFiles(profile, decreased.dir, decreased.files),
+    "corpus-verify-offsets",
+    "sources/shard-0.arrow",
+  );
+  const beyond = mutatedCopy("sources", 0, (bytes) => {
+    const copy = Buffer.from(bytes);
+    copy.writeInt32LE(1 << 20, bufferAt(copy, 1) + 4);
+    return copy;
+  });
+  expectRefusal(
+    () => verifyCorpusFiles(profile, beyond.dir, beyond.files),
+    "corpus-verify-offsets",
+    "sources/shard-0.arrow",
+  );
+});
+
+it("a footer whose root, vtable or vector escapes its extent is refused", () => {
+  const patches: [(bytes: Buffer, table: FooterTable) => void, string][] = [
+    [(bytes) => { bytes.writeUInt32LE(0, footerStartOf(bytes)); }, "root offset 0 is too small"],
+    [(bytes, table) => { bytes.writeInt32LE(-1000000, table.root); }, "escapes its buffer"],
+    [(bytes, table) => { bytes.writeUInt16LE(2, table.vtable); }, "vtable length 2 is invalid"],
+    [(bytes, table) => { bytes.writeUInt16LE(5, table.vtable); }, "vtable length 5 is invalid"],
+    [(bytes, table) => { bytes.writeUInt16LE(2, table.vtable + 10); }, "field 3 sits at 2"],
+    [(bytes, table) => {
+      const at = slotPosition(bytes, table, 3);
+      bytes.writeUInt32LE(1000000, at + bytes.readUInt32LE(at));
+    }, "escapes its buffer"],
+    [(bytes, table) => {
+      const schema = tableAt(bytes, indirectAt(bytes, slotPosition(bytes, table, 1)));
+      const vector = indirectAt(bytes, slotPosition(bytes, schema, 2));
+      const entry = tableAt(bytes, indirectAt(bytes, vector + 4));
+      bytes.writeUInt32LE(10000, indirectAt(bytes, slotPosition(bytes, entry, 0)));
+    }, "escapes its buffer"],
+  ];
+  for (const [patch, detail] of patches) {
+    const copy = mutatedCopy("entities", 0, (bytes) => {
+      const target = Buffer.from(bytes);
+      patch(target, footerTable(target));
+      return target;
+    });
+    expectRefusal(
+      () => verifyCorpusFiles(profile, copy.dir, copy.files),
+      "corpus-verify-flatbuffer",
+      "entities/shard-0.arrow",
+      detail,
+    );
+  }
+});
+
+it("dictionary blocks, overlapping record batches and optional schema features are refused", () => {
+  const dictionaries = mutatedCopy("entities", 0, (bytes) => {
+    const start = footerStartOf(bytes);
+    const footer = Footer.getRootAsFooter(new ByteBuffer(bytes.subarray(start)));
+    const block = footer.recordBatches(0)!;
+    const spec: BlockSpec = { offset: block.offset(), metaDataLength: block.metaDataLength(), bodyLength: block.bodyLength() };
+    return rebuildFooterBytes(bytes, { dictionaries: [spec] });
+  });
+  expectRefusal(
+    () => verifyCorpusFiles(profile, dictionaries.dir, dictionaries.files),
+    "corpus-verify-dictionary-block",
+    "entities/shard-0.arrow",
+  );
+  const overlapping = mutatedCopy("entities", 0, (bytes) => {
+    const start = footerStartOf(bytes);
+    const footer = Footer.getRootAsFooter(new ByteBuffer(bytes.subarray(start)));
+    const block = footer.recordBatches(0)!;
+    const spec: BlockSpec = { offset: block.offset(), metaDataLength: block.metaDataLength(), bodyLength: block.bodyLength() };
+    return rebuildFooterBytes(bytes, { blocks: [spec, spec] });
+  });
+  expectRefusal(
+    () => verifyCorpusFiles(profile, overlapping.dir, overlapping.files),
+    "corpus-verify-batch-overlap",
+    "entities/shard-0.arrow",
+  );
+  const styled = mutatedCopy("entities", 0, (bytes) => rebuildFooterBytes(bytes, { feature: true }));
+  expectRefusal(
+    () => verifyCorpusFiles(profile, styled.dir, styled.files),
+    "corpus-verify-feature",
+    "entities/shard-0.arrow",
+  );
+});
+
+it("repeated and empty metadata keys are refused", () => {
+  for (const mode of ["duplicate", "emptyKey"] as const) {
+    const copy = mutatedCopy("entities", 0, (bytes) => rebuildFooterBytes(bytes, { metadata: mode }));
+    expectRefusal(
+      () => verifyCorpusFiles(profile, copy.dir, copy.files),
+      "corpus-verify-metadata",
+      "entities/shard-0.arrow",
+    );
+  }
+});
+
+it("a path that does not resolve, a symlink loop and a directory are refused", () => {
+  const blank = freshCopy(replayA);
+  blank.files[0]!.path = "";
+  expectRefusal(
+    () => verifyCorpusFiles(profile, blank.dir, blank.files),
+    "corpus-verify-path",
+    "catalogue path is empty",
+  );
+  const loopedParent = freshCopy(replayA);
+  const loopPath = join(loopedParent.dir, "sources");
+  rmSync(loopPath, { recursive: true });
+  symlinkSync(loopPath, loopPath);
+  expectRefusal(
+    () => verifyCorpusFiles(profile, loopedParent.dir, loopedParent.files),
+    "corpus-verify-path",
+    "sources/shard-0.arrow",
+  );
+  const linkedDir = freshCopy(replayA);
+  const outside = join(root, "outside-dir");
+  mkdirSync(outside, { recursive: true });
+  cpSync(join(linkedDir.dir, "entities"), outside, { recursive: true });
+  rmSync(join(linkedDir.dir, "entities"), { recursive: true });
+  symlinkSync(outside, join(linkedDir.dir, "entities"));
+  expectRefusal(
+    () => verifyCorpusFiles(profile, linkedDir.dir, linkedDir.files),
+    "corpus-verify-path",
+    "entities/shard-0.arrow",
+  );
+  const gone = freshCopy(replayA);
+  rmSync(join(gone.dir, "entities"), { recursive: true });
+  expectRefusal(
+    () => verifyCorpusFiles(profile, gone.dir, gone.files),
+    "corpus-verify-missing",
+    "entities/shard-0.arrow",
+  );
+  const loopedFile = freshCopy(replayA);
+  const filePath = join(loopedFile.dir, "entities/shard-0.arrow");
+  rmSync(filePath);
+  symlinkSync(filePath, filePath);
+  expectRefusal(
+    () => verifyCorpusFiles(profile, loopedFile.dir, loopedFile.files),
+    "corpus-verify-path",
+    "entities/shard-0.arrow",
+  );
+  const asDirectory = freshCopy(replayA);
+  const directoryPath = join(asDirectory.dir, "entities/shard-0.arrow");
+  rmSync(directoryPath);
+  mkdirSync(directoryPath);
+  expectRefusal(
+    () => verifyCorpusFiles(profile, asDirectory.dir, asDirectory.files),
+    "corpus-verify-path",
+    "entities/shard-0.arrow",
+  );
+});
+
+it("a record batch without a header is refused", () => {
+  const copy = mutatedCopy("entities", 0, (bytes) => rebuildMessageBytes(bytes, { omitHeader: true }));
+  expectRefusal(
+    () => verifyCorpusFiles(profile, copy.dir, copy.files),
+    "corpus-verify-header",
     "entities/shard-0.arrow",
   );
 });
