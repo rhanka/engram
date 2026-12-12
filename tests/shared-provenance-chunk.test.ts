@@ -91,7 +91,18 @@ describe("shared provenance registry (L4)", () => {
     const manifest = JSON.parse(readFileSync(join(root, "candidate-manifest.json"), "utf8")) as {
       exports: Record<string, Record<string, string>>;
     };
-    expect(pkg.exports).toEqual(manifest.exports);
+    // P18: the candidate manifest stays frozen (read-only); the public map keeps
+    // every candidate key unchanged and adds exactly ./corpus, target pinned.
+    expect(manifest.exports["./corpus"]).toBeUndefined();
+    expect(pkg.exports).toEqual({
+      ...manifest.exports,
+      "./corpus": { types: "./dist/corpus.d.ts", import: "./dist/corpus.js", require: "./dist/corpus.cjs" },
+    });
+    expect(pkg.exports["./corpus"]).toEqual({
+      types: "./dist/corpus.d.ts",
+      import: "./dist/corpus.js",
+      require: "./dist/corpus.cjs",
+    });
     expect(pkg.exports["./archi"]).toEqual({
       types: "./dist/archi.d.ts",
       import: "./dist/archi.js",
