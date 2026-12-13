@@ -8,7 +8,7 @@ import type { Extraction, GraphEdge, GraphNode, Hyperedge } from "../types.js";
 import { REQUIRED_EDGE_FIELDS, REQUIRED_NODE_FIELDS, REQUIRED_PROVENANCE_FIELDS, VALID_CONFIDENCES, VALID_FILE_TYPES, validateExtraction } from "../validate.js";
 import { digestFor } from "./identity.js";
 import { checkNativeRecords, checkSourceRef, ownFragment, ownOptions } from "./fragment-typed.js";
-import type { AdmittedCommittedPlan, CommittedPlanPins } from "./sources.js";
+import type { AdmittedSourceBytes, CommittedPlanPins } from "./sources.js";
 export const PRODUCER = "@sentropic/engram", DERIVATION = "engram-corpus-derivation/v1";
 export class FragmentInputError extends Error { constructor(readonly code: string, detail: string) { super(`${detail} [${code}]`); this.name = "FragmentInputError"; } }
 function refuse(code: string, detail: string): never { throw new FragmentInputError(`corpus-fragment-${code}`, detail); }
@@ -35,7 +35,7 @@ export interface VersionedFragment { /** An ID names a bounded extraction and an
   input_digest: string; fragment_digest: string; payload: FragmentPayload; diagnostics: FragmentDiagnostic[]; covered_ranges: FragmentCoveredRange[]; }
 export interface SnapshotInput { fragment_id: string; origin: string; mode: FragmentMode; sourceBytes: Buffer | string; extraction: FragmentPayload;
   diagnostics: FragmentDiagnostic[]; coveredRanges: FragmentCoveredRange[]; pins: FragmentPins; producer?: string; derivation_version?: string; }
-export type FragmentSources = Pick<AdmittedCommittedPlan, "sources" | "inputs" | "producerPins">;
+export interface FragmentSources extends AdmittedSourceBytes { producerPins: CommittedPlanPins | ReadonlyMap<string, CommittedPlanPins>; }
 export type CatalogueEntry = Pick<VersionedFragment, "fragment_id" | "origin" | "fragment_digest" | "covered_ranges"> & { payload_digest: string };
 const provenanceFields = [...REQUIRED_PROVENANCE_FIELDS, "input_digest", "partial", "ttl"] as const;
 const semanticFields = ["canonical_entities", "mentions", "occurrences", "evidence", "mappings"] as const;
@@ -81,15 +81,19 @@ export function snapshotFragment(input: SnapshotInput): VersionedFragment {
   return Object.freeze({ ...owned, fragment_digest: fragmentDigest(owned) }); }
 export class FragmentCatalogue {
   readonly #fragments = new Map<string, { fragment: VersionedFragment; payload_digest: string }>(); readonly #origins = new Map<string, string>();
-  readonly #sources = new Map<string, Readonly<{ bytes: Buffer; raw_sha256: string }>>(); readonly #pins: Readonly<CommittedPlanPins>;
+  readonly #sources = new Map<string, Readonly<{ bytes: Buffer; raw_sha256: string }>>(); readonly #pins = new Map<string, Readonly<CommittedPlanPins>>();
   constructor(plan: FragmentSources) {
-    this.#pins = Object.freeze({ ...plan.producerPins });
     const hashes = new Map(plan.inputs.map((i) => [i.source_ref, i.raw_sha256]));
     for (const { source_ref, bytes } of plan.sources) { const raw_sha256 = hashes.get(source_ref);
-      if (raw_sha256 !== undefined && Buffer.isBuffer(bytes)) this.#sources.set(source_ref, Object.freeze({ bytes: Buffer.from(bytes), raw_sha256 })); }
+      const pins = "get" in plan.producerPins ? plan.producerPins.get(source_ref) : plan.producerPins;
+      if (pins && raw_sha256 !== undefined && Buffer.isBuffer(bytes)) {
+        this.#sources.set(source_ref, Object.freeze({ bytes: Buffer.from(bytes), raw_sha256 }));
+        this.#pins.set(source_ref, Object.freeze({ ...pins }));
+      }
+    }
   }
   admitFragment(candidate: unknown, sourceRef: string): { readonly status: "stored" | "replayed"; readonly fragment: Readonly<VersionedFragment> } {
-    const fragment = ownFragment<VersionedFragment>(candidate, refuse); schema(fragment, this.#pins); checkSourceRef(sourceRef, refuse);
+    const fragment = ownFragment<VersionedFragment>(candidate, refuse); schema(fragment, this.#pins.get(sourceRef)); checkSourceRef(sourceRef, refuse);
     const source = this.#sources.get(sourceRef);
     if (!source || !isUtf8(source.bytes)) return refuse("bad-bytes", "joined source bytes are missing or invalid UTF-8");
     const { fragment_id, origin, input_digest, fragment_digest, payload } = fragment, actual = hash(source.bytes);
