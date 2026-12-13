@@ -4,12 +4,15 @@
 // changes bump the minor. A whole-number version is never published.
 // Code table: r3 §2 verbatim (kind and code closed), plus every code r4 §3,
 // r5 §2.2, §2.6, §5.1, §5.2 and ERRATUM-r5.1 B3/M1 name, plus the two codes E1
-// raises that no note names, ratified refused by the conductor
-// (RULINGS-conductor-pivot.md, E1 r1). `CODEC_DIAGNOSTICS` holds exactly those
-// 38 codes.
+// raises that no note names, plus the three loss codes E2 raises, each ratified
+// refused by the conductor (RULINGS-conductor-pivot.md, E1 r1 and E2 port).
+// `CODEC_DIAGNOSTICS` holds exactly those 41 codes.
 export const CODEC_PORT_CONTRACT = "engram.codec-port/0.1" as const;
 export const CODEC_REQUEST_FORMAT = "engram.codec-request/0.1" as const;
 export const CHANGE_LIST_FORMAT = "engram.diagram-change-list/0.1" as const;
+/** The sealed payload of a `CodecState` (r3 §2 owning modules, r5 §4, M5).
+ * Published as its own id: `CODEC_CONTRACTS` stays the three E1 ids. */
+export const CODEC_STATE_FORMAT = "engram.codec-state/0.1" as const;
 
 /** The contract ids this lot introduces, frozen. */
 export const CODEC_CONTRACTS = Object.freeze({
@@ -78,6 +81,16 @@ const REFUSED_RATIFIED_CODES = [
   "codec-plan-invalid",
 ] as const;
 
+// r4 §7.1 names three loss verdicts and no code; r3 §2 has no loss row at all.
+// The conductor ratified one `refused` code each (E2 port): a missing, a
+// repeated and a stray key are failure classes a caller acts on differently
+// from an incomplete projection or unfit content, so none of them is folded in.
+const REFUSED_LOSS_CODES = [
+  "codec-loss-missing",
+  "codec-loss-repeated",
+  "codec-loss-stray",
+] as const;
+
 // r3 §2 plus r5 §2.4 and §2.6: an import that cannot tell instances apart.
 const UNVERIFIED_CODES = [
   "codec-carrier-missing",
@@ -117,6 +130,7 @@ const NORMATIVE = [
   ...kinded("refused", REFUSED_READ_CODES),
   ...kinded("refused", REFUSED_LATER_CODES),
   ...kinded("refused", REFUSED_RATIFIED_CODES),
+  ...kinded("refused", REFUSED_LOSS_CODES),
   ...kinded("unverified", UNVERIFIED_CODES),
   ...kinded("changed", CHANGED_CODES),
   ...kinded("blocked", BLOCKED_CODES),

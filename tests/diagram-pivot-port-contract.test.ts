@@ -302,9 +302,10 @@ describe("codec-port-contract: contract identifiers stay 0.x", () => {
 
 // r3 §2 verbatim, then every code r4 §3, r5 §2.2/§2.6/§5.1/§5.2 and
 // ERRATUM-r5.1 B3/M1 name, then `codec-duplicate` and `codec-plan-invalid`,
-// which the conductor ratified `refused` (RULINGS-conductor-pivot.md, E1 r1).
-// This table is the inventory: `codes.ts` publishes it unchanged, and an
-// addition needs a ruling, not a test edit.
+// then the three loss codes — each ratified `refused` by the conductor
+// (RULINGS-conductor-pivot.md, E1 r1 and E2 port). This table is the inventory:
+// `codes.ts` publishes it unchanged, and an addition needs a ruling, not a test
+// edit.
 const INVENTORY: ReadonlyArray<readonly [string, string]> = [
   ["codec-unknown", "refused"],
   ["codec-contract-unsupported", "refused"],
@@ -331,6 +332,9 @@ const INVENTORY: ReadonlyArray<readonly [string, string]> = [
   ["codec-result-foreign", "refused"],
   ["codec-duplicate", "refused"],
   ["codec-plan-invalid", "refused"],
+  ["codec-loss-missing", "refused"],
+  ["codec-loss-repeated", "refused"],
+  ["codec-loss-stray", "refused"],
   ["codec-carrier-missing", "unverified"],
   ["codec-carrier-mismatch", "unverified"],
   ["codec-binding-missing", "unverified"],
@@ -349,7 +353,7 @@ const INVENTORY: ReadonlyArray<readonly [string, string]> = [
 describe("codec-port-contract: closed diagnostic inventory", () => {
   it("publishes exactly the ratified codes and kinds, in order", () => {
     expect(CODEC_DIAGNOSTICS.map((entry) => [entry.code, entry.kind])).toEqual(INVENTORY.map(([code, kind]) => [code, kind]));
-    expect(CODEC_DIAGNOSTICS).toHaveLength(38);
+    expect(CODEC_DIAGNOSTICS).toHaveLength(41);
   });
 
   it("holds the two codes E1 raises, each refused", () => {
@@ -358,6 +362,18 @@ describe("codec-port-contract: closed diagnostic inventory", () => {
       expect(published.get(code)).toBe("refused");
       expect(codecKindOf(code)).toBe("refused");
     }
+  });
+
+  it("holds the three loss codes E2 raises, each refused and distinct", () => {
+    const published = new Map<string, string>(CODEC_DIAGNOSTICS.map((entry) => [entry.code, entry.kind]));
+    for (const code of ["codec-loss-missing", "codec-loss-repeated", "codec-loss-stray"] as const) {
+      expect(published.get(code)).toBe("refused");
+      expect(codecKindOf(code)).toBe("refused");
+    }
+    // A loss keeps its own code: none of the three is the projection or the
+    // content refusal the port borrowed before ratification.
+    expect(published.get("codec-projection-incomplete")).toBe("refused");
+    expect(published.get("codec-content-unfit")).toBe("refused");
   });
 
   it("freezes each entry and derives its kind from the entry itself", () => {
