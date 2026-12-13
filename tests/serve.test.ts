@@ -452,6 +452,10 @@ describe("MCP stdio server", () => {
           "recommend_commits",
           "query_graph",
           "answer_graph",
+          "plan_blocked_by",
+          "plan_critical_path",
+          "plan_ready_idle",
+          "plan_wsjf_rank",
           "shortest_path",
         ].sort(),
       );
