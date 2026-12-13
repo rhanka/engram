@@ -3,7 +3,8 @@
 // objects, so sorted-key serialization with JSON string/number forms applies.
 // The digest half lives in the two twins that re-export this core:
 // `./canonical.js` (Node, `node:crypto`) and `./canonical-browser.js` (the
-// portable SHA-256 of `./sha256.js`, substituted in the browser bundle — H3).
+// precomputed constant digests of `./constant-digests.generated.js`, substituted
+// in the browser bundle — H3/B2).
 
 /**
  * RFC 8785 strings are valid Unicode. A lone surrogate (lead without its

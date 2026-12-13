@@ -3,6 +3,7 @@ import { cpSync, lstatSync, readdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { generateSheetBrowserData } from "./gen-sheet-browser-data.mjs";
 
 export function resolveOutDir(args, cwd) {
   const destinations = new Map();
@@ -22,7 +23,7 @@ export function resolveOutDir(args, cwd) {
   return resolve(cwd, destinations.get("-d") ?? destinations.get("--out-dir") ?? "dist");
 }
 
-function buildBundles(args) {
+async function buildBundles(args) {
   const require = createRequire(import.meta.url);
   const tsup = require.resolve("tsup/dist/cli-default.js");
   const separator = args.indexOf("--");
@@ -48,6 +49,11 @@ function buildBundles(args) {
     rmSync(evidenceDir, { recursive: true, force: true });
   }
 
+  // M1: the browser data — the inlined descriptor and the precomputed constant digests — is a prerequisite
+  // of the bundles themselves, not of the npm scripts that happen to call this wrapper: `predev` and a
+  // standalone `build:bundles` on a clean checkout must resolve `descriptor-inline.generated.js` too.
+  console.log(await generateSheetBrowserData());
+
   const result = spawnSync(process.execPath, [tsup, ...args], { stdio: "inherit" });
   if (result.error) throw result.error;
   if (result.status === 0 && outDir) {
@@ -60,5 +66,5 @@ function buildBundles(args) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  buildBundles(process.argv.slice(2));
+  await buildBundles(process.argv.slice(2));
 }

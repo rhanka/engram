@@ -85,7 +85,8 @@ const optionalRuntimeDeps = [
 // `../../../ontology-guardian/canonical.js`, … — 91 modules import the digest seam):
 //  - `canonical.ts` -> `canonical-browser.ts`: the digest seam of the whole guardian. Node keeps `node:crypto`
 //    (the pinned preimage receipts of `tests/fixtures/p1-7-replay.ts` instrument `crypto.createHash`), the browser
-//    build gets the portable synchronous SHA-256 of `ontology-guardian/sha256.ts`;
+//    build gets the constant digests `scripts/gen-sheet-browser-data.mjs` precomputed with `node:crypto` — no
+//    SHA-256 implementation ships, and any runtime preimage refuses for the host port (B2);
 //  - `bpmn-profile/bundle.ts` (reads the vendored descriptor from disk) -> `bundle-inline.ts`, which builds the
 //    same five values from `descriptor-inline.generated.ts`;
 //  - `sheet-ontology/node-crypto.ts` (the Node port) -> `node-crypto-absent.ts`: hashing is the host's required
