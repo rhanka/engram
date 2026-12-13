@@ -30,7 +30,7 @@ export type Change = ChangeHeader &
     | { readonly kind: "renamed"; readonly ref: string; readonly field: "name" | "label"; readonly before: string; readonly after: string }
     | { readonly kind: "moved"; readonly ref: string; readonly before: Placement; readonly after: Placement }
     | { readonly kind: "reparented"; readonly ref: string; readonly before: string | null; readonly after: string | null }
-    | { readonly kind: "reconnected"; readonly ref: string; readonly role: string; readonly before: string; readonly after: string }
+    | { readonly kind: "reconnected"; readonly ref: string; readonly role: string; readonly before: string | null; readonly after: string }
     | { readonly kind: "detached"; readonly ref: string; readonly role: string; readonly before: string }
     | { readonly kind: "restyled"; readonly ref: string }
     | { readonly kind: "deleted"; readonly ref: string }

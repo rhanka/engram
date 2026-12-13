@@ -48,10 +48,10 @@ export function endChanges(input: EndsInput): EndsResult {
       unresolved = true;
       continue;
     }
-    if (was !== undefined && was !== now) {
+    if (was !== now) {
       changes.push({
         sectionId: input.sectionId, key: input.key, kind: "reconnected",
-        ref: input.ref, role: end.role, before: was, after: now,
+        ref: input.ref, role: end.role, before: was ?? null, after: now,
       });
     }
   }

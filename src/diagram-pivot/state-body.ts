@@ -53,7 +53,7 @@ function readBaselines(value: unknown, path: string, diagnostics: CodecDiagnosti
 }
 
 /** Every body fault under `base`, the path prefix the payload carries. */
-export function bodyDiagnostics(value: unknown, base: string): CodecDiagnostic[] {
+export function bodyDiagnostics(value: unknown, base: string, allowRanks = false): CodecDiagnostic[] {
   const diagnostics: CodecDiagnostic[] = [];
   if (!isRecord(value)) {
     diagnostics.push(stateInvalid(base, "the payload is a canonical JSON object"));
@@ -85,7 +85,7 @@ export function bodyDiagnostics(value: unknown, base: string): CodecDiagnostic[]
       nonEmpty(ref, path, diagnostics);
     }
   }
-  const ledger = checkLedger(value.bindings, `${base}.bindings`);
+  const ledger = checkLedger(value.bindings, `${base}.bindings`, allowRanks);
   if (ledger.status !== "ok") diagnostics.push(...ledger.diagnostics);
   readBaselines(value.baselines, `${base}.baselines`, diagnostics);
   return diagnostics;
