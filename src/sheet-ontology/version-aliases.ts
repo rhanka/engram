@@ -1,9 +1,12 @@
 // P2 §1: immutable version-alias registry. Build is closed — a malformed declaration, a defective key
-// graph and a throwing accessor all become refusal codes, never a throw. Every retained field is
-// shape-checked at build, not trusted from the type: identity strings are non-empty and carry no U+0000,
-// tuples are arrays of safe non-negative integers, and a pin is a closed record whose digest matches the
-// repository digest grammar (`sha256:` + lower-case hex), so no caller object — and no object-valued
-// digest — survives into the registry. The slot key is a JSON tuple, which is injective: no separator
+// graph and a throwing accessor all become refusal codes, never a throw. Every entry point (build,
+// resolve, `with`) first deep-copies its untrusted argument with `snapshotPlain` and then reads only that
+// fresh plain copy, so validation, ports and storage never reread the caller: an accessor is refused
+// unread, and no hole, symbol key, hidden key, inherited key or Proxy value is ever admitted. On that
+// snapshot, every retained field is shape-checked, not trusted from the type: identity strings are
+// non-empty and carry no U+0000, tuples are arrays of safe non-negative integers, and a pin is a closed
+// record whose digest matches the repository digest grammar (`sha256:` + lower-case hex), so no object-valued
+// digest survives into the registry. The slot key is a JSON tuple, which is injective: no separator
 // can fuse two distinct aliases. Resolve validates its arguments the same way (`invalid-candidate`) and
 // admits a candidate only in the stated order: lookup → historical grammar → pin/digest verification →
 // field conflicts. A binding's source tuple is its declared tuple, else the one parsed from a purely
@@ -43,6 +46,52 @@ const DIGEST_RE = /^sha256:[0-9a-f]+$/;
 const NUMERIC_RE = /^[0-9]+(?:\.[0-9]+)*$/;
 const PIN_KEYS = ["artifactId", "version", "digest"], IDENTITY_KEYS = ["original", "digest", "validatorId"];
 
+const MAX_SNAPSHOT_DEPTH = 16;
+type Snapshot = { readonly ok: true; readonly value: unknown } | { readonly ok: false };
+const REFUSED: Snapshot = Object.freeze({ ok: false });
+
+/**
+ * Deep-copies an untrusted value into fresh plain data *before* anything validates it: null, boolean,
+ * finite number, string, dense arrays and plain records only. A record must carry a plain prototype
+ * (`Object.prototype` or null), and every own key must be a string and an enumerable data property — a
+ * symbol key, a hidden key and an accessor are refused without being read (`getOwnPropertyDescriptor`
+ * yields `.value`, never the getter). An array must keep the array prototype and own every index
+ * `0..length-1`, so a hole is refused instead of materialised. The depth bound and the one `try` treat a
+ * hostile Proxy trap as a refusal.
+ */
+function snapshotPlain(value: unknown, depth = 0): Snapshot {
+  if (value === null || typeof value === "boolean" || typeof value === "string") return { ok: true, value };
+  if (typeof value === "number") return Number.isFinite(value) ? { ok: true, value } : REFUSED;
+  if (typeof value !== "object" || depth > MAX_SNAPSHOT_DEPTH) return REFUSED;
+  try {
+    const prototype = Object.getPrototypeOf(value);
+    if (Array.isArray(value)) {
+      if (prototype !== Array.prototype) return REFUSED;
+      const length = (value as readonly unknown[]).length, copy: unknown[] = [];
+      for (let index = 0; index < length; index++) {
+        if (!Object.hasOwn(value, index)) return REFUSED;
+        const item = snapshotPlain((value as readonly unknown[])[index], depth + 1); if (!item.ok) return REFUSED;
+        copy.push(item.value);
+      }
+      return { ok: true, value: Object.freeze(copy) };
+    }
+    if (prototype !== Object.prototype && prototype !== null) return REFUSED;
+    const copy: Record<string, unknown> = Object.create(null);
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== "string") return REFUSED;
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (descriptor === undefined || !descriptor.enumerable || descriptor.get !== undefined || descriptor.set !== undefined) return REFUSED;
+      const item = snapshotPlain(descriptor.value, depth + 1); if (!item.ok) return REFUSED;
+      copy[key] = item.value;
+    }
+    return { ok: true, value: Object.freeze(copy) };
+  } catch { return REFUSED; }
+}
+/** A snapshot of an untrusted array, so an entry point can validate and store the copy instead of the caller's value. */
+const snapshotArray = (value: unknown): readonly unknown[] | undefined => { const snapshot = snapshotPlain(value); return snapshot.ok && Array.isArray(snapshot.value) ? snapshot.value : undefined; };
+
+// The shape checks below read only a `snapshotPlain` copy, so `every`, `in` and `Object.keys` are already
+// closed over own enumerable string data keys: no hole, symbol key, hidden key or inherited key reaches them.
 const guarded = <T>(run: () => T, refusal: T): T => { try { return run(); } catch { return refusal; } };
 const isRecord = (value: unknown): boolean => typeof value === "object" && value !== null;
 const text = (value: unknown): boolean => typeof value === "string" && value !== "" && !value.includes("\u0000");
@@ -66,6 +115,7 @@ const candidateWellFormed = (candidate: unknown): boolean => {
     && (c.tuple === undefined || tupleWellFormed(c.tuple)) && (c.digest === undefined || text(c.digest)) && pinWellFormed(c.pin);
 };
 
+/** The stored shapes are rebuilt from the snapshot only, so a caller's extra key never reaches a binding. */
 const copyPin = (pin?: AliasPin): AliasPin | undefined => (pin === undefined ? undefined : Object.freeze({ artifactId: pin.artifactId, version: pin.version, digest: pin.digest }));
 const copyTuple = (tuple?: readonly number[]): readonly number[] | undefined => (tuple === undefined ? undefined : Object.freeze([...tuple]));
 const copyIdentity = (identity?: AliasIdentity): AliasIdentity | undefined => (identity === undefined ? undefined : Object.freeze({ original: identity.original, digest: identity.digest, validatorId: identity.validatorId }));
@@ -99,16 +149,22 @@ function resolveBinding(binding: AliasBinding | undefined, candidate: AliasCandi
   return Object.freeze({ ...binding, ok: true });
 }
 
-/** A malformed candidate is refused before lookup, so no accessor of a hostile value can be reached in another stage. */
-const resolveCandidate = (bindings: readonly AliasBinding[], candidate: unknown, ports: AliasPorts): AliasResolution =>
-  candidateWellFormed(candidate) ? resolveBinding(bindings.find((b) => slotKeyOf(b.family, b.namespace, b.spelling) === slotOf(candidate as AliasCandidate)), candidate as AliasCandidate, ports) : { ok: false, code: "invalid-candidate" };
+/** A malformed candidate is refused from its snapshot before lookup, so no accessor of a hostile value can be reached in another stage. */
+const resolveCandidate = (bindings: readonly AliasBinding[], candidate: unknown, ports: AliasPorts): AliasResolution => {
+  const snapshot = snapshotPlain(candidate);
+  if (!snapshot.ok || !candidateWellFormed(snapshot.value)) return { ok: false, code: "invalid-candidate" };
+  const own = snapshot.value as AliasCandidate;
+  return resolveBinding(bindings.find((b) => slotKeyOf(b.family, b.namespace, b.spelling) === slotOf(own)), own, ports);
+};
 
 /**
  * Immutable alias registry (§1). The three key refusals are decided by one slot — family, namespace and
  * exact spelling: a repeated slot with another target has multiple targets, with another pin it has
  * conflicting pins, otherwise it is a duplicate key. Refusals then run cycle, chain, shadowing, because
  * a chain or cycle needs keys that survive the key checks, and a key reached as another entry's target
- * is a graph defect before it is a shadowed canonical coordinate space.
+ * is a graph defect before it is a shadowed canonical coordinate space. `entries` is fresh plain data
+ * owned by this module — a snapshot, or the frozen copies this build already derived from one — so the
+ * caller's objects are never read here.
  */
 function build(entries: readonly AliasEntry[]): AliasBuildResult {
   const raw = [...entries];
@@ -138,12 +194,18 @@ function build(entries: readonly AliasEntry[]): AliasBuildResult {
   const registry: AliasRegistry = Object.freeze({
     bindings: frozen,
     resolve: (candidate: AliasCandidate, ports: AliasPorts) => guarded<AliasResolution>(() => resolveCandidate(frozen, candidate, ports), { ok: false, code: "invalid-candidate" }),
-    with: (more: readonly AliasEntry[]) => guarded<AliasBuildResult>(() => buildAliases([...own, ...more]), { ok: false, code: "invalid-entry" }),
+    with: (more: readonly AliasEntry[]) => guarded<AliasBuildResult>(() => {
+      const grown = snapshotArray(more);
+      return grown === undefined ? { ok: false, code: "invalid-entry" } : build([...own, ...(grown as readonly AliasEntry[])]);
+    }, { ok: false, code: "invalid-entry" }),
   });
   return { ok: true, registry };
 }
 
 /** §1 build: closed — a malformed declaration, a defective key graph or a throwing accessor refuses instead of throwing. */
 export function buildAliases(entries: readonly AliasEntry[]): AliasBuildResult {
-  return guarded(() => build(entries), { ok: false, code: "invalid-entry" });
+  return guarded<AliasBuildResult>(() => {
+    const own = snapshotArray(entries);
+    return own === undefined ? { ok: false, code: "invalid-entry" } : build(own as readonly AliasEntry[]);
+  }, { ok: false, code: "invalid-entry" });
 }
