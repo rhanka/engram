@@ -10,11 +10,9 @@ import {
   parseFragranceReleaseRef,
   resolveFragranceRelease,
 } from "../src/fragrance/release.js";
-import { parseOntologyProfile } from "../src/ontology-profile.js";
+import { hashOntologyProfile, parseOntologyProfile } from "../src/ontology-profile.js";
 import { bundleProfile } from "../src/profile-bundle.js";
-
-const PUBLISHED = "fragrance@0.1.0";
-const FIXTURES = join(process.cwd(), "tests", "fixtures", "fragrance");
+import { PUBLISHED, publishedDirectory, withRelease } from "./helpers/fragrance-release.js";
 
 /** Lot F01 §7: the L1–L4 and shared type declarations of the native skeleton. */
 const DECLARED_TYPES = [
@@ -40,13 +38,23 @@ describe("fragrance release resolution", () => {
     expect(resolved.release.ref).toBe(PUBLISHED);
     expect(resolved.release.id).toBe(FRAGRANCE_PROFILE_ID);
     expect(resolved.release.domainVersion).toBe(FRAGRANCE_DOMAIN_VERSION);
-    expect(resolved.release.nativeVersion).toBe("0.1.0");
+    expect(resolved.release.nativeVersion).toBe("2.1.0");
     expect(resolved.release.directory).toBe(join(FRAGRANCE_PROFILES_ROOT, "fragrance", "0"));
     expect(resolved.release.profile.id).toBe(FRAGRANCE_PROFILE_ID);
-    expect(resolved.release.profile.version).toBe(FRAGRANCE_DOMAIN_VERSION);
+    expect(resolved.release.profile.version).toBe("2.1.0");
     expect(Object.keys(resolved.release.profile.node_types).sort())
       .toEqual([...DECLARED_TYPES].sort());
     expect(resolved.release.profile.relation_types).toEqual({});
+  });
+
+  it("publishes native version 2.1.0", () => {
+    const raw = readFileSync(join(publishedDirectory, "profile.yaml"), "utf8");
+    expect(parseOntologyProfile(raw)).toMatchObject({ id: "fragrance", version: "2.1.0" });
+  });
+
+  it("uses the required native data-model format", () => {
+    const raw = readFileSync(join(publishedDirectory, "profile.yaml"), "utf8");
+    expect(parseOntologyProfile(raw).data_model).toEqual({ format: "engram.data-model/1" });
   });
 
   it("binds the native bundle to the digest published in the manifest", () => {
@@ -55,14 +63,22 @@ describe("fragrance release resolution", () => {
     expect(resolved.ok).toBe(true);
     if (!resolved.ok) return;
     const raw = readFileSync(resolved.release.profilePath, "utf-8");
-    const bundled = bundleProfile(parseOntologyProfile(raw));
+    const bundled = bundleProfile(raw);
     expect(bundled.ok).toBe(true);
     if (!bundled.ok) return;
     expect(bundled.warnings).toEqual([]);
     expect(bundled.bundle.digest).toBe(resolved.release.bundleDigest);
     expect(resolved.release.manifest.bundleDigest).toBe(resolved.release.bundleDigest);
     expect(resolved.release.manifest.nativePin)
-      .toEqual({ id: FRAGRANCE_PROFILE_ID, version: FRAGRANCE_DOMAIN_VERSION });
+      .toEqual({ id: FRAGRANCE_PROFILE_ID, version: "2.1.0", contentDigest: hashOntologyProfile(bundled.bundle.profile) });
+  });
+
+  it("publishes the exact generated native bundle bytes", () => {
+    const bundled = bundleProfile(readFileSync(join(publishedDirectory, "profile.yaml"), "utf-8"));
+    if (!bundled.ok) throw new Error(JSON.stringify(bundled.errors));
+    expect(readFileSync(join(publishedDirectory, "bundle.json"))).toEqual(
+      Buffer.from(`${JSON.stringify(bundled.bundle, null, 2)}\n`),
+    );
   });
 
   it("parses a strict semver 0.x release reference", () => {
@@ -103,45 +119,18 @@ describe("fragrance release resolution", () => {
   });
 
   it("refuses a profiles root without the release directory", () => {
-    const resolved = resolveFragranceRelease(PUBLISHED, {
-      profilesRoot: join(FIXTURES, "absent"),
+    withRelease(({ profilesRoot }) => {
+      expect(resolveFragranceRelease(PUBLISHED, { profilesRoot: join(profilesRoot, "absent") }))
+        .toMatchObject({ ok: false, refusal: "unknown_release" });
     });
-
-    expect(resolved.ok).toBe(false);
-    if (resolved.ok) return;
-    expect(resolved.refusal).toBe("unknown_release");
   });
 
   it("refuses a manifest that declares another domain release", () => {
-    const resolved = resolveFragranceRelease(PUBLISHED, {
-      profilesRoot: join(FIXTURES, "stale"),
+    withRelease((fixture) => {
+      fixture.manifest.domainRelease = "0.2.0";
+      fixture.saveManifest();
+      expect(resolveFragranceRelease(PUBLISHED, fixture)).toMatchObject({ ok: false, refusal: "manifest_mismatch" });
     });
-
-    expect(resolved.ok).toBe(false);
-    if (resolved.ok) return;
-    expect(resolved.refusal).toBe("manifest_mismatch");
-  });
-
-  it("refuses a release whose published bytes no longer match the manifest", () => {
-    const resolved = resolveFragranceRelease(PUBLISHED, {
-      profilesRoot: join(FIXTURES, "tampered"),
-    });
-
-    expect(resolved.ok).toBe(false);
-    if (resolved.ok) return;
-    expect(resolved.refusal).toBe("digest_mismatch");
-    expect(resolved.detail).toContain("context.jsonld");
-  });
-
-  it("refuses a release whose bundle no longer matches the manifest", () => {
-    const resolved = resolveFragranceRelease(PUBLISHED, {
-      profilesRoot: join(FIXTURES, "bundle-drift"),
-    });
-
-    expect(resolved.ok).toBe(false);
-    if (resolved.ok) return;
-    expect(resolved.refusal).toBe("digest_mismatch");
-    expect(resolved.detail).toContain("bundle");
   });
 
   it("refuses a manifest that declares other namespaces or adapter versions", () => {

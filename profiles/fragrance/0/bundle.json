@@ -1,0 +1,1145 @@
+{
+  "schema": "engram.profile-bundle/v1",
+  "digest": "d74f9e837d70bb58ca8c00fefacf251dd4a5e2a00ce4d1a523906cd430aa7f3d",
+  "profileId": "fragrance",
+  "profileVersion": "2.1.0",
+  "profileHash": "ea17fb09dc1da87dd1eddd645facd4d666dd0a443c5bf279319df427010dbd34",
+  "profile": {
+    "citation_policy": {
+      "allow_bbox": "when_available",
+      "minimum_granularity": "page",
+      "require_source_file": true
+    },
+    "class_hierarchies": {},
+    "data_model": {
+      "format": "engram.data-model/1"
+    },
+    "default_language": "en",
+    "evidence_policy": {
+      "min_refs": 0,
+      "node_types": [],
+      "relation_types": [],
+      "require_evidence_refs": false
+    },
+    "hardening": {
+      "default_status": "candidate",
+      "promotion_requires": [],
+      "status_transitions": [],
+      "statuses": [
+        "candidate",
+        "attached",
+        "needs_review",
+        "validated",
+        "rejected",
+        "superseded"
+      ]
+    },
+    "hierarchies": {},
+    "id": "fragrance",
+    "inference_policy": {
+      "allow_inferred_relations": true,
+      "allowed_relation_types": [],
+      "require_evidence_refs": false
+    },
+    "node_types": {
+      "Accord": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Assertion": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Authorship": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "CompositionClaim": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "CulturalAssociation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "CulturalContext": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "CulturalEntity": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "DeclaredNote": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Descriptor": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "EvaluationPanel": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "EvidenceSource": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Family": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Formula": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Fragrance": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "FragranceObservation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "House": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Judgement": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Launch": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Material": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "MaterialMarketObservation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "MixtureInteractionObservation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "PerceiverProfile": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Percept": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "PerceptualObservation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Perfume": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "PerfumeVersion": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Person": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "PhysicochemicalObservation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "ProductObservation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "ProfessionalRole": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "PublishedReview": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "ReceptorVariant": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "RegulatoryRule": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "RegulatoryTarget": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "SensoryInteractionObservation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "StimulusContext": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Substance": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Taxonomy": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      }
+    },
+    "outputs": {
+      "ontology": {
+        "alias_fields": [],
+        "artifact_schema": "engram_ontology_outputs_v1",
+        "canonical_node_types": [],
+        "enabled": false,
+        "occurrence_node_types": [],
+        "relation_exports": [],
+        "source_node_types": [],
+        "wiki": {
+          "enabled": false,
+          "include_backlinks": false,
+          "include_source_snippets": false,
+          "page_node_types": []
+        }
+      }
+    },
+    "profile_hash": "ea17fb09dc1da87dd1eddd645facd4d666dd0a443c5bf279319df427010dbd34",
+    "registries": {},
+    "relation_types": {},
+    "version": "2.1.0"
+  },
+  "documentProjection": {
+    "data_model": {
+      "format": "engram.data-model/1"
+    },
+    "default_language": "en",
+    "id": "fragrance",
+    "node_types": {
+      "Accord": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Assertion": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Authorship": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "CompositionClaim": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "CulturalAssociation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "CulturalContext": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "CulturalEntity": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "DeclaredNote": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Descriptor": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "EvaluationPanel": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "EvidenceSource": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Family": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Formula": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Fragrance": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "FragranceObservation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "House": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Judgement": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Launch": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Material": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "MaterialMarketObservation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "MixtureInteractionObservation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "PerceiverProfile": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Percept": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "PerceptualObservation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Perfume": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "PerfumeVersion": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Person": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "PhysicochemicalObservation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "ProductObservation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "ProfessionalRole": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "PublishedReview": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "ReceptorVariant": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "RegulatoryRule": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "RegulatoryTarget": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "SensoryInteractionObservation": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "StimulusContext": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Substance": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      },
+      "Taxonomy": {
+        "attributes": [
+          {
+            "name": "id",
+            "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          }
+        ],
+        "key": [
+          "id"
+        ]
+      }
+    },
+    "version": "2.1.0"
+  },
+  "extensions": {},
+  "registries": {},
+  "registriesMode": "bindings-only"
+}

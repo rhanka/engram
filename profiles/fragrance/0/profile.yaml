@@ -1,56 +1,49 @@
-# fragrance@0.1.0 — native profile skeleton (lot F01).
-# Directory key: major only, as profiles/repo-knowledge/1 and profiles/app-context/v1.
-# The exact release identity lives in manifest.json, never in the directory name.
-# Type declarations only: no facts, no attributes, no relations (F02+), no third-party content.
+# Native skeleton for the fragrance@0.1.0 domain release.
+# The native model requires a key and attribute on every declaration.
 id: fragrance
-version: "0.1.0"
+version: "2.1.0"
 default_language: en
+data_model: {format: engram.data-model/1}
 
 node_types:
-  # L1 — molecules and materials (r3 §3.1)
-  Substance: {}
-  Material: {}
-  Formula: {}
-  PhysicochemicalObservation: {}
-  MixtureInteractionObservation: {}
-  MaterialMarketObservation: {}
-
-  # L2 — perception (r3 §3.2); Fragrance is the reified L1 x L2 association
-  PerceiverProfile: {}
-  Descriptor: {}
-  Percept: {}
-  StimulusContext: {}
-  PerceptualObservation: {}
-  FragranceObservation: {}
-  ProductObservation: {}
-  SensoryInteractionObservation: {}
-  ReceptorVariant: {}
-  Fragrance: {}
-
-  # L3 — taste, decorrelated from L2 (r3 §3.3)
-  Judgement: {}
-  EvaluationPanel: {}
-
-  # L4 — culture and history (r3 §3.4)
-  CulturalContext: {}
-  CulturalEntity: {}
-  CulturalAssociation: {}
-
-  # Shared entities (r3 §3.5)
-  Perfume: {}
-  PerfumeVersion: {}
-  Launch: {}
-  Person: {}
-  ProfessionalRole: {}
-  Authorship: {}
-  House: {}
-  PublishedReview: {}
-  Accord: {}
-  DeclaredNote: {}
-  CompositionClaim: {}
-  Family: {}
-  Taxonomy: {}
-  RegulatoryRule: {}
-  RegulatoryTarget: {}
-  EvidenceSource: {}
-  Assertion: {}
+  Substance: &structuralRow
+    key: [id]
+    attributes:
+      - {name: id, type: {kind: string}, nullable: false}
+  Material: *structuralRow
+  Formula: *structuralRow
+  PhysicochemicalObservation: *structuralRow
+  MixtureInteractionObservation: *structuralRow
+  MaterialMarketObservation: *structuralRow
+  PerceiverProfile: *structuralRow
+  Descriptor: *structuralRow
+  Percept: *structuralRow
+  StimulusContext: *structuralRow
+  PerceptualObservation: *structuralRow
+  FragranceObservation: *structuralRow
+  ProductObservation: *structuralRow
+  SensoryInteractionObservation: *structuralRow
+  ReceptorVariant: *structuralRow
+  Fragrance: *structuralRow
+  Judgement: *structuralRow
+  EvaluationPanel: *structuralRow
+  CulturalContext: *structuralRow
+  CulturalEntity: *structuralRow
+  CulturalAssociation: *structuralRow
+  Perfume: *structuralRow
+  PerfumeVersion: *structuralRow
+  Launch: *structuralRow
+  Person: *structuralRow
+  ProfessionalRole: *structuralRow
+  Authorship: *structuralRow
+  House: *structuralRow
+  PublishedReview: *structuralRow
+  Accord: *structuralRow
+  DeclaredNote: *structuralRow
+  CompositionClaim: *structuralRow
+  Family: *structuralRow
+  Taxonomy: *structuralRow
+  RegulatoryRule: *structuralRow
+  RegulatoryTarget: *structuralRow
+  EvidenceSource: *structuralRow
+  Assertion: *structuralRow

@@ -1,15 +1,12 @@
-// fragrance@0.1.0 JSON-LD context mapping (design note r3 §5.1).
-// A closed local context: no remote context, no @import/@vocab/@base override,
-// one term per declared type, each term mapping injectively onto
-// `urn:engram:fragrance:term:<termId>`. Digests hash the exact published UTF-8
-// bytes, so a reformat is a new release, not a cosmetic change.
 import { createHash } from "node:crypto";
 
+import { parseStrictIJson } from "../ontology-guardian/archi-shapes.js";
 import type { Digest } from "../ontology-guardian/types.js";
 import type { NormalizedOntologyProfile } from "../types.js";
 import { FRAGRANCE_TERM_PREFIX, fragranceTermIri, isFragranceTermId } from "./namespaces.js";
 
 export const FRAGRANCE_CONTEXT_VERSION = "0.1.0";
+export const FRAGRANCE_JSON_LD_VERSION = 1.1;
 
 export type FragranceContextCode =
   | "invalid_context"
@@ -41,7 +38,6 @@ export type FragranceContextVerification =
   | FragranceContextRefusal;
 
 const REMOTE_IRI = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//;
-const LOCAL_MAPPING_KEYS = new Set(["@version"]);
 
 function refuse(code: FragranceContextCode, detail: string): FragranceContextRefusal {
   return { ok: false, code, detail };
@@ -56,24 +52,26 @@ export function buildFragranceContext(termIds: readonly string[]): FragranceCont
     if (seen.has(termId)) return refuse("duplicate_term", `term ${termId} is declared twice`);
     seen.add(termId);
   }
-  const mapping: Record<string, string | number> = { "@version": 1.1 };
+  const mapping: Record<string, string | number> = { "@version": FRAGRANCE_JSON_LD_VERSION };
   for (const termId of [...seen].sort()) mapping[termId] = fragranceTermIri(termId);
   return { ok: true, document: { "@context": mapping } };
 }
 
-export function parseFragranceContext(raw: string): FragranceContextBuild {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return refuse("invalid_context", "context is not valid JSON");
-  }
+export function parseFragranceContext(raw: string | Uint8Array): FragranceContextBuild {
+  const parsed = parseStrictIJson(raw);
+  if (!parsed.ok) return refuse("invalid_context", parsed.reason);
+  return validateFragranceContext(parsed.value);
+}
+
+function validateFragranceContext(parsed: unknown): FragranceContextBuild {
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     return refuse("invalid_context", "context document must be a JSON object");
   }
   const document = parsed as Record<string, unknown>;
-  const extra = Object.keys(document).find((key) => key !== "@context");
-  if (extra !== undefined) return refuse("invalid_context", `unexpected top-level key ${extra}`);
+  const keys = Reflect.ownKeys(document);
+  if (keys.length !== 1 || keys[0] !== "@context") {
+    return refuse("invalid_context", "context document must contain only @context");
+  }
   const rawContext = document["@context"];
   if (typeof rawContext === "string") {
     return refuse("remote_context_forbidden", `@context references ${rawContext}`);
@@ -81,14 +79,14 @@ export function parseFragranceContext(raw: string): FragranceContextBuild {
   if (typeof rawContext !== "object" || rawContext === null || Array.isArray(rawContext)) {
     return refuse("invalid_context", "@context must be an inline object");
   }
-  const mapping: Record<string, string | number> = {};
+  const mapping: Record<string, string | number> = Object.create(null);
   for (const [key, value] of Object.entries(rawContext as Record<string, unknown>)) {
-    if (key.startsWith("@") && !LOCAL_MAPPING_KEYS.has(key)) {
+    if (key.startsWith("@") && key !== "@version") {
       return refuse("remote_context_forbidden", `keyword ${key} is not permitted in a closed local context`);
     }
     if (key === "@version") {
-      if (value !== 1.1) return refuse("invalid_context", `@version must be 1.1 (got ${String(value)})`);
-      mapping[key] = 1.1;
+      if (value !== FRAGRANCE_JSON_LD_VERSION) return refuse("invalid_context", "@version must be 1.1");
+      mapping[key] = value;
       continue;
     }
     if (typeof value !== "string") return refuse("invalid_context", `term ${key} must map to one IRI string`);
@@ -111,14 +109,15 @@ export function serialiseFragranceContext(document: FragranceContextDocument): s
 
 export function verifyFragranceContext(
   profile: NormalizedOntologyProfile,
-  source: string | FragranceContextDocument,
+  source: string | Uint8Array | FragranceContextDocument,
   expectedDigest?: Digest,
 ): FragranceContextVerification {
-  const parsed = typeof source === "string" ? parseFragranceContext(source) : { ok: true as const, document: source };
+  const isText = typeof source === "string" || source instanceof Uint8Array;
+  const parsed = isText ? parseFragranceContext(source) : validateFragranceContext(source);
   if (!parsed.ok) return parsed;
-  const digest = typeof source === "string"
+  const digest = isText
     ? contextDigest(source)
-    : contextDigest(serialiseFragranceContext(source));
+    : contextDigest(serialiseFragranceContext(parsed.document));
   if (expectedDigest !== undefined && digest !== expectedDigest) {
     return refuse("digest_mismatch", `context digest ${digest} does not match the declared ${expectedDigest}`);
   }
