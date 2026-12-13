@@ -13,7 +13,7 @@ import {
   viewOf,
 } from "./zip-binary.js";
 import { checkOverlappingSpans, readLocalSpan } from "./zip-local.js";
-import { readLocator } from "./zip-zip64.js";
+import { readLocator } from "./zip-eocd-scan.js";
 import { resolveZip64Extra } from "./zip-extra.js";
 
 export type ZipMethod = typeof METHOD_STORED | typeof METHOD_DEFLATE;

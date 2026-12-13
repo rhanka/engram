@@ -8,6 +8,7 @@ import { buildDescriptor, buildLocal } from "./zip-fixture-local.js";
 import type { RawFixtureEntry, RawZipOptions } from "./zip-fixture-types.js";
 
 export type { RawFixtureEntry, RawZipOptions } from "./zip-fixture-types.js";
+export { buildLocator, buildZip64Eocd } from "./zip-fixture-directory.js";
 export { concat, testCrc32, writeU16, writeU32, writeU64 } from "./zip-fixture-binary.js";
 
 export const nodeInflateRaw: InflateRaw = (bytes, maxOutputBytes): Uint8Array | Refused => {

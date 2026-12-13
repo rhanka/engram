@@ -71,6 +71,10 @@ describe("zip-read: every public entry returns a closed result", () => {
   it("refuses invalid inflate-port results instead of forwarding them", () => {
     const plain = enc("port result");
     const zip = buildRawZip([deflateEntry("c.xml", plain)]);
+    const portRefused = {
+      status: "refused",
+      diagnostics: [{ kind: "refused", code: "codec-read-too-large", message: "port ceiling", path: "archive.inflate" }],
+    } as const;
     const invalid: unknown[] = [
       null,
       undefined,
@@ -81,15 +85,14 @@ describe("zip-read: every public entry returns a closed result", () => {
       { status: "refused" },
       { status: "refused", diagnostics: [] },
       { status: "refused", diagnostics: [{ kind: "blocked", code: "codec-read-malformed", message: "kind and code disagree" }] },
+      { status: "refused", diagnostics: new Array(1) },
+      { status: "refused", diagnostics: Object.assign(new Array(2), { 0: portRefused.diagnostics[0] }) },
+      { status: "refused", diagnostics: [portRefused.diagnostics[0], { kind: "refused", message: "no code" }] },
       { status: "ok" },
     ];
     for (const value of invalid) {
       expectRefused(readZip(zip, { inflateRaw: () => value as never }), "codec-read-malformed", "port");
     }
-    const portRefused = {
-      status: "refused",
-      diagnostics: [{ kind: "refused", code: "codec-read-too-large", message: "port ceiling", path: "archive.inflate" }],
-    } as const;
     expectRefused(readZip(zip, { inflateRaw: () => portRefused }), "codec-read-too-large", "port ceiling");
   });
 

@@ -37,6 +37,37 @@ describe("canonical entry identity: one policy for both directions", () => {
     expect(canonicalEntryIdentity("vue-é.xml")).toBe(canonicalEntryIdentity("VUE-E\u0301.XML"));
   });
 
+  it("folds one code point at a time, upper then lower, never expanding", () => {
+    expect(simpleCaseFold("\u017f")).toBe("s");
+    expect(simpleCaseFold("\u212a")).toBe("k");
+    expect(simpleCaseFold("\u212b")).toBe("\u00e5");
+    expect(simpleCaseFold("\u03a3\u03c2\u03c3")).toBe("\u03c3\u03c3\u03c3");
+    expect(simpleCaseFold("\u00df")).toBe("\u00df");
+    expect(simpleCaseFold("\u1e9e")).toBe("\u00df");
+    expect(simpleCaseFold("\u0131")).toBe("i");
+    expect(simpleCaseFold("\u0130")).toBe("\u0130");
+    expect(canonicalEntryIdentity("\u017f/ame.xml")).toBe(canonicalEntryIdentity("S/AME.XML"));
+    expect(canonicalEntryIdentity("\u212aelvin")).toBe(canonicalEntryIdentity("kelvin"));
+    expect(canonicalEntryIdentity("\u212b.xml")).toBe(canonicalEntryIdentity("\u00e5.xml"));
+    expect(canonicalEntryIdentity("\u212a.xml")).toBe(canonicalEntryIdentity("k.xml"));
+    expect(canonicalEntryIdentity("\u017f.xml")).toBe(canonicalEntryIdentity("s.xml"));
+    expect(canonicalEntryIdentity("\u00df.xml")).not.toBe(canonicalEntryIdentity("ss.xml"));
+  });
+
+  it("refuses the simple-fold duplicates in both directions", () => {
+    const pairs: readonly (readonly [string, string])[] = [
+      ["\u017f-le.xml", "s-le.xml"],
+      ["\u212a.xml", "k.xml"],
+      ["\u212b.xml", "\u00e5.xml"],
+      ["\u03c2.xml", "\u03c3.xml"],
+      ["\u03a3.xml", "\u03c2.xml"],
+    ];
+    for (const [first, second] of pairs) {
+      expectRefused(readPair(first, second), "codec-read-forbidden", "duplicate-entry");
+      expectRefused(writePair(first, second), "codec-read-forbidden", "duplicate-entry");
+    }
+  });
+
   it("refuses the empty, dotted, absolute, backslash and redundant forms", () => {
     for (const bad of ["", ".", "..", "./a", "a/./b", "a//b", "a//", "/a", "\\a", "a\\b", "C:x", "c:/x", "a/../b", "..", "nul\0name"]) {
       expect(canonicalEntryIdentity(bad)).toBeNull();

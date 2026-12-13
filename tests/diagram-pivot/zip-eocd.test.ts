@@ -82,6 +82,18 @@ describe("zip-eocd: every legacy field is validated on its own", () => {
     expectRefused(readZipDirectory(single({ zip64Archive: true, zip64LocatorTotalDisks: 0 })), "codec-read-malformed", "disk count");
   });
 
+  it("refuses an unrepresentable zip64 count before comparing counts", () => {
+    const huge = 2n ** 53n;
+    const opts = { zip64Archive: true };
+    expectRefused(readZipDirectory(single({ ...opts, zip64EocdDiskEntries: huge })), "codec-read-malformed", "count");
+    expectRefused(
+      readZipDirectory(single({ ...opts, zip64EocdDiskEntries: huge, zip64EocdTotalEntries: 1 })),
+      "codec-read-malformed",
+      "count",
+    );
+    expectRefused(readZipDirectory(single({ ...opts, zip64EocdTotalEntries: huge })), "codec-read-malformed", "count");
+  });
+
   it("refuses a zip64 sentinel with no locator behind it", () => {
     expectRefused(readZipDirectory(single({ zip64Archive: true, omitLocator: true })), "codec-read-malformed", "locator");
     expectRefused(readZipDirectory(single({ eocdDisk: 0xffff, omitLocator: true })), "codec-read-malformed", "locator");
