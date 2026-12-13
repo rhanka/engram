@@ -22,7 +22,7 @@ export function parseFormatVersion(raw: string): FormatVersionResult {
   return { ok: true, tuple: Object.freeze([Number(majorStr), Number(minorStr), Number(patchStr)] as const) };
 }
 
-/** Compare two parsed version tuples numerically component by component. */
+/** Total order on tuples produced by `parseFormatVersion` (precondition: each component a safe integer in range). */
 export function compareVersions(a: FormatVersionTuple, b: FormatVersionTuple): -1 | 0 | 1 {
   if (a[0] !== b[0]) return a[0] < b[0] ? -1 : 1;
   if (a[1] !== b[1]) return a[1] < b[1] ? -1 : 1;
