@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { replayL04Releases } from "./corpus-l04-replay.mjs";
 import { isOwnedCommittedPlan, packPilot } from "./pack-corpus-pilot.mjs";
 import { files, need, packKit, readJson, reconcileKit, sha, writeJson } from "./corpus-kit.mjs";
+import { isExactEngramVersion } from "./corpus-kit-registry.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
@@ -136,8 +137,8 @@ if (versionAt !== -1) {
   if (!argv.includes("--kit") || ["--writer", "--replays", "--assemble"].some((mode) => argv.includes(mode))) {
     throw new Error("--engram-version requires --kit");
   }
-  if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version ?? "")) {
-    throw new Error("--engram-version requires an exact x.y.z version");
+  if (!isExactEngramVersion(version)) {
+    throw new Error("--engram-version requires an exact SemVer version");
   }
 }
 if (argv.includes("--writer")) console.log(await installedWriter());
