@@ -8,7 +8,7 @@ import type { CodecDiagnostic } from "./port.js";
 import { invalid, isRecord, join } from "./check-internal.js";
 import { compareCodePoints } from "./order.js";
 import type { ProjectionInput } from "./project-input.js";
-import { attributesOf, checkKey, labelOf, nonBlankField, sortedKeys } from "./project-shared.js";
+import { attributesOf, checkKey, labelOf, nonBlankField, resolvedRef, sortedKeys } from "./project-shared.js";
 import type { TraceLog } from "./project-trace.js";
 import type { TraceSegment } from "./project-leaves.js";
 import type { ProfileSource } from "./project-elements.js";
@@ -35,6 +35,7 @@ function endsOf(value: unknown, path: string, diagnostics: CodecDiagnostic[]): R
 
 function relationEnd(
   end: Record<string, unknown>,
+  entities: ProjectionInput["entities"],
   at: readonly TraceSegment[],
   from: readonly TraceSegment[],
   path: string,
@@ -42,7 +43,7 @@ function relationEnd(
   diagnostics: CodecDiagnostic[],
 ): PivotRelationEnd | undefined {
   if (!nonBlankField(end.role, join(path, "role"), diagnostics)) return undefined;
-  if (!nonBlankField(end.target, join(path, "target"), diagnostics)) return undefined;
+  if (!resolvedRef(end.target, entities, join(path, "target"), diagnostics)) return undefined;
   return {
     role: log.copy([...at, "role"], [...from, "role"], end.role),
     entity: log.copy([...at, "entity"], [...from, "target"], end.target),
@@ -63,7 +64,7 @@ function relation(
     diagnostics.push(invalid(path, "a relation is an object"));
     return undefined;
   }
-  checkKey(ref, record, path, diagnostics);
+  if (!checkKey(ref, record, path, diagnostics)) return undefined;
   if (!nonBlankField(record.profile, join(path, "profile"), diagnostics)) return undefined;
   if (!nonBlankField(record.type, join(path, "type"), diagnostics)) return undefined;
   const endpoints = endsOf(record.endpoints, join(path, "endpoints"), diagnostics);
@@ -72,6 +73,7 @@ function relation(
   const from: TraceSegment[] = ["semanticSubgraph", "relations", ref];
   const ends = endpoints.map((end, position) => relationEnd(
     end,
+    input.entities,
     [...at, "ends", position],
     [...from, "endpoints", position],
     join(join(path, "endpoints"), String(position)),
@@ -99,20 +101,23 @@ export function projectProfiles(
   input: ProjectionInput,
   log: TraceLog,
   sources: ProfileSource,
+  diagnostics: CodecDiagnostic[],
 ): readonly PivotProfile[] {
-  const declarations = Object.entries(input.typeDefinitions).filter(([, one]) => isRecord(one));
-  const declared = (id: string): Record<string, unknown> => Object.fromEntries(
-    declarations.filter(([, one]) => (one as Record<string, unknown>).profile === id),
-  );
-  return [...sources.keys()].sort(compareCodePoints).map((id, index) => ({
-    id: log.copy(["profiles", index, "id"], sources.get(id)!, id),
-    pin: log.profilePin(
-      ["profiles", index, "pin"],
-      ["semanticSubgraph", "typeDefinitions"],
-      id,
-      `sha256:${digestOfPreimage(declared(id))}`,
-    ),
-  }));
+  const declarations: [string, Record<string, unknown>][] = [];
+  for (const [key, record] of Object.entries(input.typeDefinitions)) {
+    if (isRecord(record)) declarations.push([key, record]);
+    else diagnostics.push(invalid(join("semanticSubgraph.typeDefinitions", key), "a type declaration is an object"));
+  }
+  if (diagnostics.length > 0) return [];
+  if (sources.size === 0) log.empty(["profiles"], ["semanticSubgraph"]);
+  return [...sources.keys()].sort(compareCodePoints).map((id, index) => {
+    const declared = Object.fromEntries(declarations.filter(([, record]) => record.profile === id));
+    const pin = `sha256:${digestOfPreimage({ id, declarations: declared })}`;
+    return {
+      id: log.copy(["profiles", index, "id"], sources.get(id)!, id),
+      pin: log.profilePin(["profiles", index, "pin"], ["semanticSubgraph", "typeDefinitions"], id, pin),
+    };
+  });
 }
 
 export function projectRelations(

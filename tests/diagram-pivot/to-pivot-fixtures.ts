@@ -5,7 +5,7 @@ const DOC = "1".repeat(64);
 const PROJECTION = "2".repeat(64);
 const COMMIT = `sha1:${"a".repeat(40)}`;
 
-function map(value: unknown): Record<string, unknown> {
+export function map(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 

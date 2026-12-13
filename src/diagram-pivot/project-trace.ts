@@ -1,8 +1,9 @@
 // engram.diagram-pivot/0.1.0 — the provenance trace of a projection (P2).
 // Every pivot leaf records the envelope leaf it copies (`copy`), a pure function
 // of one (`stringified`, `sha256`, `profile-pin`), the closed default of a leaf
-// the envelope does not carry (`absent`), an empty collection (`empty`), or the
-// pivot contract's own tag (`contract`). Design: r2 §3 "Status", r1 §1 identity,
+// the envelope does not carry (`absent`), an unusable label (`invalid-text`),
+// an empty collection (`empty`), or the pivot contract's own tag (`contract`).
+// Design: r2 §3 "Status", r1 §1 identity,
 // r5 §3 (pinned and verified digests).
 import { pathKey } from "./project-leaves.js";
 import type { TraceSegment } from "./project-leaves.js";
@@ -14,6 +15,7 @@ export type TraceRule =
   | { readonly kind: "sha256"; readonly from: readonly TraceSegment[] }
   | { readonly kind: "profile-pin"; readonly from: readonly TraceSegment[]; readonly profile: string }
   | { readonly kind: "absent"; readonly from: readonly TraceSegment[] }
+  | { readonly kind: "invalid-text"; readonly from: readonly TraceSegment[] }
   | { readonly kind: "empty"; readonly from?: readonly TraceSegment[] }
   | { readonly kind: "contract"; readonly value: string };
 
@@ -62,6 +64,11 @@ export class TraceLog {
   absent<T>(at: readonly TraceSegment[], from: readonly TraceSegment[], value: T): T {
     this.add(at, { kind: "absent", from: [...from] });
     return value;
+  }
+
+  invalidText(at: readonly TraceSegment[], from: readonly TraceSegment[]): string {
+    this.add(at, { kind: "invalid-text", from: [...from] });
+    return "";
   }
 
   empty(at: readonly TraceSegment[], from?: readonly TraceSegment[]): readonly unknown[] {

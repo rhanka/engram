@@ -34,15 +34,34 @@ export function checkKey(
   record: Record<string, unknown>,
   path: string,
   diagnostics: CodecDiagnostic[],
-): void {
-  if (record.id !== key) {
-    diagnostics.push({
-      kind: "refused",
-      code: "codec-projection-incomplete",
-      message: "a record is addressed by its key, so id and key must be equal",
-      path: join(path, "id"),
-    });
-  }
+): boolean {
+  const idPath = join(path, "id");
+  if (!nonBlankField(key, idPath, diagnostics)) return false;
+  if (record.id === key) return true;
+  diagnostics.push({
+    kind: "refused",
+    code: "codec-projection-incomplete",
+    message: "a record is addressed by its key, so id and key must be equal",
+    path: idPath,
+  });
+  return false;
+}
+
+export function resolvedRef(
+  value: unknown,
+  records: Readonly<Record<string, unknown>>,
+  path: string,
+  diagnostics: CodecDiagnostic[],
+): value is string {
+  if (!nonBlankField(value, path, diagnostics)) return false;
+  if (Object.hasOwn(records, value) && isRecord(records[value])) return true;
+  diagnostics.push({
+    kind: "refused",
+    code: "codec-occurrence-unresolved",
+    message: `no record resolves reference ${value}`,
+    path,
+  });
+  return false;
 }
 
 /** The value of a `text` attribute, the only kind a label is read from. */
