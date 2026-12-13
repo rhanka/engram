@@ -16,7 +16,7 @@ export interface PilotGroup {
 }
 export interface PilotAdmission {
   inputSchema: typeof PILOT_SCHEMA; inputSha256: string; groups: PilotGroup[]; retainedGroups: PilotGroup[];
-  profileSha256: string; plannerGrammars: PilotPlan["profile"]["grammars"]; byteToToken: PilotPlan["byteToToken"];
+  profileSha256: string; plannerGrammars: PilotPlan["profile"]["grammars"]; grammarLockSha256: string; byteToToken: PilotPlan["byteToToken"];
 }
 export interface AdmitPilotPlanArgs {
   planBytes: Buffer; schemaBytes: Buffer; expectedSha256?: string; inputDir: string; artifactDir: string;
@@ -103,5 +103,5 @@ export function admitPilotPlan(args: AdmitPilotPlanArgs): PilotAdmission {
   for (const split of args.splits) if (!selected.some((entry) => entry.group.split === split))
     refuse("purpose", split, `no sources are permitted for ${args.purpose}`);
   return { inputSchema: PILOT_SCHEMA, inputSha256: sha(args.planBytes), groups: selected, retainedGroups: ordered, profileSha256: plan.profileSha256,
-    plannerGrammars: plan.profile.grammars, byteToToken: plan.byteToToken };
+    plannerGrammars: plan.profile.grammars, grammarLockSha256: plan.profile.grammarLockSha256, byteToToken: plan.byteToToken };
 }
