@@ -8,6 +8,7 @@ import { constantDigest } from "./canonical.js";
 import { entryDigestOf, pinsDigestOf } from "./digests.js";
 import type { Digest, OntologyRecord, Pin } from "./types.js";
 import type { OntologyPayload, RegistryEnvelope } from "./catalog.js";
+import { writeCanonicalRegistryEntry, type RegistryEntryIdentity } from "./registry-entry-version.js";
 import { ARCHIMATE_V2, GENERIC_V2, UML_V2, diagramPresentationBinding } from "./diagram-profiles.js";
 import type { GovernedProfile } from "./diagram-profiles.js";
 import {
@@ -448,6 +449,16 @@ export function checkContractCatalogRevision(
 /** P-ENTRY, computed externally and never embedded (§7.3.1). */
 export function envelopeEntryDigest(envelope: RegistryEnvelope): Digest {
   return entryDigestOf(envelope as unknown as Record<string, unknown>);
+}
+
+export { compareRegistryEntryVersions, findRegistryEntry } from "./registry-entry-version.js";
+
+/** Opt-in writer for canonical entries. Published envelopes retain their original identities. */
+export function writeCanonicalDiagramEntry<T extends RegistryEnvelope>(
+  entries: readonly RegistryEnvelope[], entry: T & { readonly predecessor?: never },
+  predecessor?: RegistryEntryIdentity,
+) {
+  return writeCanonicalRegistryEntry<T>(entries, entry, predecessor);
 }
 
 /** proposed: draft G0 registry exports for archi@1 (spec/SPEC_EVOL_ARCHI_CARDS.md §2.5). */
