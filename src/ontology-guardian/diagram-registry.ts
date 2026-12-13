@@ -9,7 +9,7 @@ import { entryDigestOf, pinsDigestOf } from "./digests.js";
 import type { Digest, OntologyRecord, Pin } from "./types.js";
 import type { OntologyPayload, RegistryEnvelope } from "./catalog.js";
 import {
-  writeCanonicalRegistryEntry, type RegistryEntryIdentity, type RegistryEntryRevisionLink, type WriteResult,
+  findRegistryEntry, writeCanonicalRegistryEntry, type RegistryEntryIdentity,
 } from "./registry-entry-version.js";
 import { ARCHIMATE_V2, GENERIC_V2, UML_V2, diagramPresentationBinding } from "./diagram-profiles.js";
 import type { GovernedProfile } from "./diagram-profiles.js";
@@ -456,18 +456,31 @@ export function envelopeEntryDigest(envelope: RegistryEnvelope): Digest {
 export { compareRegistryEntryVersions, findRegistryEntry } from "./registry-entry-version.js";
 export type { RefusalCode, RegistryEntryIdentity, RegistryEntryRevisionLink, WriteResult } from "./registry-entry-version.js";
 
-const historicalRevisionLinks: readonly RegistryEntryRevisionLink[] = [CONTRACT_QUALIFIED_REVISION, CONTRACT_FOLD_REVISION]
+const historicalRevisions = [CONTRACT_QUALIFIED_REVISION, CONTRACT_FOLD_REVISION]
   .map(({ successor, predecessor: { id, entryVersion } }) => ({
-    successor: { kind: "ontology", ...successor },
-    predecessor: { kind: "ontology", id, entryVersion },
+    kind: "ontology" as const, ...successor,
+    predecessor: { kind: "ontology" as const, id, entryVersion },
   }));
 
-/** Pass the external links from prior canonical writes with the registry entries. */
-export function writeCanonicalDiagramEntry<T extends RegistryEnvelope>(
-  entries: readonly RegistryEnvelope[], entry: T & { readonly predecessor?: never },
-  predecessor?: RegistryEntryIdentity, links: readonly RegistryEntryRevisionLink[] = [],
-): WriteResult<T> {
-  return writeCanonicalRegistryEntry<T>(entries, entry, predecessor, [...historicalRevisionLinks, ...links]);
+type StoredDiagramEntry = { readonly entry: RegistryEnvelope; readonly predecessor?: RegistryEntryIdentity };
+
+/** Open a registry from stored entries and record each successful write in it. */
+export function createDiagramRegistry(initial: readonly (RegistryEnvelope | StoredDiagramEntry)[]) {
+  const stored = initial.map((value) => {
+    const { entry, predecessor }: StoredDiagramEntry = "entry" in value ? value : { entry: value };
+    return { entry: { ...entry }, predecessor: predecessor && { ...predecessor } };
+  });
+  return function writeCanonicalDiagramEntry<T extends RegistryEnvelope>(
+    entry: T & { readonly predecessor?: never }, predecessor?: RegistryEntryIdentity,
+  ) {
+    const links = stored.flatMap(({ entry: successor, predecessor }) => {
+      const parent = findRegistryEntry(historicalRevisions, successor)?.predecessor ?? predecessor;
+      return parent ? [{ successor, predecessor: parent }] : [];
+    });
+    const result = writeCanonicalRegistryEntry<T>({ entries: stored.map((row) => row.entry), links }, entry, predecessor);
+    if (result.ok) stored.push({ entry: { ...result.entry }, predecessor: result.link && { ...result.link.predecessor } });
+    return result;
+  };
 }
 
 /** proposed: draft G0 registry exports for archi@1 (spec/SPEC_EVOL_ARCHI_CARDS.md §2.5). */
