@@ -1,12 +1,15 @@
+// F1: canonical data-model admission; governance dispatch (src/model-governance.ts) is lot F2 and bundle pins are F5/F6, so both still pin the /1 spelling.
 import { expect, it } from "vitest";
-import { CANONICAL_DATA_MODEL_FORMAT, DATA_MODEL_FORMAT, canonicalDataModelFormat, isDataModelFormat, validateDataModelVersion } from "../src/model-schemas.js";
+import { CANONICAL_DATA_MODEL_FORMAT, DATA_MODEL_FORMAT, DATA_MODEL_FORMAT_ERROR, canonicalDataModelFormat, isDataModelFormat, validateDataModelVersion } from "../src/model-schemas.js";
 import { normalizeOntologyProfile, validateOntologyProfile } from "../src/ontology-profile.js";
 import type { OntologyProfile } from "../src/types.js";
 import legacy from "./fixtures/g0-openerp-users-model.json";
 
+const V2_ERROR = "version must be an exact major-2 version string for data_model";
+const V0_ERROR = `version must be an exact 0.1.0 version string for ${CANONICAL_DATA_MODEL_FORMAT}`;
 const asProfile = (value: unknown) => value as OntologyProfile;
 const errorsOf = (value: unknown) => validateOntologyProfile(asProfile(value));
-const canonical = (over: Record<string, unknown> = {}) => ({
+const canonical = (over: Record<string, unknown> = {}) => structuredClone({
   ...legacy,
   version: "0.1.0",
   data_model: { ...legacy.data_model, format: CANONICAL_DATA_MODEL_FORMAT },
@@ -24,21 +27,30 @@ it("keeps reading the legacy major-2 fixture under the historical grammar", () =
 });
 
 it("refuses an unknown data-model format", () => {
-  const unknown = `data_model.format must be ${DATA_MODEL_FORMAT} or ${CANONICAL_DATA_MODEL_FORMAT}`;
-  expect(errorsOf({ ...legacy, data_model: { format: "engram.data-model/9" } })).toEqual([unknown]);
-  expect(validateDataModelVersion("engram.data-model/9", "0.1.0")).toEqual([unknown]);
+  expect(errorsOf({ ...legacy, data_model: { format: "engram.data-model/9" } })).toEqual([DATA_MODEL_FORMAT_ERROR]);
+  expect(validateDataModelVersion("engram.data-model/9", "0.1.0")).toEqual([DATA_MODEL_FORMAT_ERROR]);
 });
 
 it("refuses a swapped format and version, and an unregistered canonical minor", () => {
-  expect(errorsOf({ ...legacy, version: "0.1.0" })).toEqual(["version must be an exact major-2 version string for data_model"]);
-  expect(errorsOf(canonical({ version: "2" }))).toEqual([`version must be an exact 0.1 version string for ${CANONICAL_DATA_MODEL_FORMAT}`]);
-  expect(errorsOf(canonical({ version: "0.2.0" }))).toHaveLength(1);
+  expect(errorsOf({ ...legacy, version: "0.1.0" })).toEqual([V2_ERROR]);
+  expect(errorsOf(canonical({ version: "2.3.4" }))).toEqual([V0_ERROR]);
+  expect(errorsOf({ ...legacy, version: "0.1.7" })).toEqual([V2_ERROR]);
+  expect(errorsOf(canonical({ version: "0.2.0" }))).toEqual([V0_ERROR]);
+});
+
+it("refuses every canonical version but the exact 0.1.0", () => {
+  expect(errorsOf(canonical({ version: "0.1.1" }))).toEqual(["version must be an exact 0.1.0 version string for engram.data-model/0.1.0"]);
+  expect(errorsOf(canonical({ version: "2" }))).toEqual([V0_ERROR]);
 });
 
 it("runs the model closure under the canonical format", () => {
   const bad = canonical();
   (bad.registries.users as { id_column: string }).id_column = "email";
   expect(errorsOf(bad)).toContain("registries.users.id_column must reference a non-null single-field candidate key");
+});
+
+it("pins the legacy profile digest, unchanged by the canonical admission", () => {
+  expect(normalizeOntologyProfile(asProfile(legacy)).profile_hash).toBe("21684a38e6c3979937f53a286b275971f3ccda431c299078c0e8715a9240e50e");
 });
 
 it("keeps engram.data-model/1 as the immutable alias of the canonical coordinate", () => {

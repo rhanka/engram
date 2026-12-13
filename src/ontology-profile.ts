@@ -4,7 +4,7 @@ import { extname, resolve } from "node:path";
 import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import { toJsonValue } from "./json-value.js";
 import type { Sha256Digest } from "./metamodel-contracts.js";
-import { CANONICAL_DATA_MODEL_FORMAT, DATA_MODEL_FORMAT, isDataModelFormat, validateDataModelVersion, type FieldPair, type ModelAttribute, type ModelNode, type Names, validateModelAttributes, validateModelClosure, validateModelEnums, validateModelFkEdges, validateModelKeys, validateModelRegistries } from "./model-schemas.js";
+import { DATA_MODEL_FORMAT_ERROR, isDataModelFormat, validateDataModelVersion, type FieldPair, type ModelAttribute, type ModelNode, type Names, validateModelAttributes, validateModelClosure, validateModelEnums, validateModelFkEdges, validateModelKeys, validateModelRegistries } from "./model-schemas.js";
 import { canonicalBytes, digestOfPreimage } from "./ontology-guardian/canonical.js";
 import { fromInternalDigest, semanticProfileDigest, stableForHash } from "./ontology-guardian/digests.js";
 import { isRecord, validateRelationCardinality } from "./profile-validate.js";
@@ -330,7 +330,7 @@ export function validateOntologyProfile(profile: OntologyProfile): string[] {
   if (header !== undefined) {
     if (!isRecord(profile)) return ["profile must be an object"];
     if (!isRecord(header)) return ["data_model must be an object"];
-    if (!isDataModelFormat(header.format)) return [`data_model.format must be ${DATA_MODEL_FORMAT} or ${CANONICAL_DATA_MODEL_FORMAT}`];
+    if (!isDataModelFormat(header.format)) return [DATA_MODEL_FORMAT_ERROR];
     const unknownKey = Object.keys(header).find((key) => key !== "format" && key !== "enums");
     if (unknownKey !== undefined) return [`data_model.${unknownKey} is not allowed`];
     if (header.enums !== undefined && !isRecord(header.enums)) return ["data_model.enums must be an object"];
