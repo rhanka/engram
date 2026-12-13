@@ -8,7 +8,6 @@ import { GOVERNED_PROFILES } from "../ontology-guardian/diagram-profiles.js";
 import { ARCHIMATE_V1_DECLARATION, GENERIC_V1_DECLARATION, UML_V1_DECLARATION } from "../ontology-guardian/diagram-skeletons.js";
 import { expandMatrixEncoding, NATIVE_DIAGRAM_PROFILE_PINS } from "./metamodel-pins.js";
 import { asArray, checkValue, contentPreimage, FORMAT, isRecord } from "./metamodel-rows.js";
-import { NODE_SHEET_CRYPTO_PORT } from "./node-crypto.js";
 import type { ExportStats, SheetCryptoPort, SheetDiagnostic, SheetDiagnosticCode, ValuePolicyHook } from "./types.js";
 import { canonicalJsonBytes, splitCellParts } from "./yaml-cell.js";
 import { stringifyYamlCell } from "./yaml-emit.js";
@@ -77,7 +76,7 @@ export function exportMetamodelRows(declarations: readonly SheetMetamodelDeclara
     for (const k of ["sheetColumns", "notes", "mapping"]) if (dec[k] !== undefined) value[k] = dec[k];
     const probe = checkValue(d.metamodel, d.ref, value, 0, 0);
     if (probe.diagnostics.length > 0) return { ok: false, rows: [], stats: emptyStats(), diagnostics: [{ ...probe.diagnostics[0]!, row: firstRow }] };
-    if (options?.crypto !== undefined && (options.crypto ?? NODE_SHEET_CRYPTO_PORT).sha256Hex(canonicalJsonBytes(contentPreimage(probe.projection!))) !== d.contentDigest) return { ok: false, rows: [], stats: emptyStats(), diagnostics: [err("sheet-metamodel-digest-mismatch", `declared contentDigest does not match recomputed digest for ${d.metamodel} | ${d.ref}`, firstRow, "/contentDigest", `${d.metamodel}|${d.ref}`)] };
+    if (options?.crypto !== undefined && options.crypto.sha256Hex(canonicalJsonBytes(contentPreimage(probe.projection!))) !== d.contentDigest) return { ok: false, rows: [], stats: emptyStats(), diagnostics: [err("sheet-metamodel-digest-mismatch", `declared contentDigest does not match recomputed digest for ${d.metamodel} | ${d.ref}`, firstRow, "/contentDigest", `${d.metamodel}|${d.ref}`)] };
     if (hook !== undefined) {
       let saw: readonly SheetDiagnostic[];
       try {

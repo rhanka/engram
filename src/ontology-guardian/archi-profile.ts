@@ -1,6 +1,6 @@
 // Proposed archi@1 complete diagram profile and draft G0 registry record
 // (spec/SPEC_EVOL_ARCHI_CARDS.md §2.1–§2.5).
-import { canonicalBytes, sha256Hex } from "./canonical.js";
+import { constantDigest } from "./canonical.js";
 import type { OntologyPayload, RegistryEnvelope } from "./catalog.js";
 import { contentDiagramDigest, pinsDigestOf } from "./digests.js";
 import type { GovernedProfile } from "./diagram-profiles.js";
@@ -118,7 +118,7 @@ export const ARCHI_V1: GovernedProfile = deepFreeze({
     relationTypes: ARCHI1_DECLARATION.relationTypes, constraints: ARCHI1_DECLARATION.constraints,
     limits: ARCHI1_DECLARATION.limits, notes: ARCHI1_DECLARATION.notes,
   }),
-  artifactDigest: sha256Hex(canonicalBytes(ARCHI1_DECLARATION)),
+  artifactDigest: constantDigest(`declaration:${ARCHI1_DECLARATION.id}`, ARCHI1_DECLARATION),
 });
 
 /** proposed: exact Pin for archi@1 (§2.5). */
@@ -148,9 +148,10 @@ export const ARCHI_CORPUS_FIXTURES: readonly CorpusFixturePin[] = deepFreeze([
 ]);
 
 /** proposed: content-bound corpus digest for archi@1 S1 draft fixtures (§2.5). */
-export const ARCHI_CORPUS_DIGEST: Digest = sha256Hex(
-  canonicalBytes({ corpus: ARCHI_CORPUS_REF, fixtures: ARCHI_CORPUS_FIXTURES }),
-);
+export const ARCHI_CORPUS_DIGEST: Digest = constantDigest(`corpus:${ARCHI_CORPUS_REF}`, {
+  corpus: ARCHI_CORPUS_REF,
+  fixtures: ARCHI_CORPUS_FIXTURES,
+});
 const ARCHI_DIGESTS = {
   contentDigest: ARCHI_V1_PIN.contentDigest, pinsDigest: pinsDigestOf({ layers: [ARCHI_V1_PIN] }),
   resultEvidence: { evidenceState: "unresolved" as const },

@@ -1,7 +1,7 @@
 import {
   createSubtypeLookup, flattenTypeSlots, type BpmnDescriptor, type DescriptorProperty, type DescriptorType,
-} from "./descriptor.js";
-import { BPMN_MODDLE_VERSION, OMG_BPMN_PINS_SHA256, RESOURCES_DIGEST } from "./pins.js";
+} from "./descriptor-core.js";
+import { BPMN_MODDLE_VERSION, OMG_BPMN_PINS_SHA256, RESOURCES_DIGEST } from "./pins-constants.js";
 import {
   failProfile, parseProfileId, type AttributeSchema, type BpmnProfileTables, type EndpointTargetKind,
   type EntityTypeDeclaration, type PortDirection, type PortTypeDeclaration, type Profile, type ProfileId,

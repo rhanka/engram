@@ -1,11 +1,15 @@
 // Proposed archi-cards@1 presentation contract tables, JCS preimage and draft G0 registry record
 // (spec/SPEC_EVOL_ARCHI_CARDS.md §3.1, §3.3–§3.6, §3.8–§3.10).
-import { digestOfPreimage } from "./canonical.js";
+import { constantDigest } from "./canonical.js";
 import type { OntologyPayload, RegistryEnvelope } from "./catalog.js";
 import { pinsDigestOf } from "./digests.js";
 import type { GovernedSchema } from "./diagram-schemas.js";
 import type { Digest, OntologyRecord, Pin } from "./types.js";
 import type { ArchiLanguage, ArchiVerbKey, ArchiVerbTable } from "./archi-check.js";
+import { fwdSlash } from "../comment-safe.js";
+
+/** H3: the draft-2020-12 `$schema` URI, both slashes taken from `fwdSlash()` (see comment-safe.ts). */
+const JSON_SCHEMA_2020_12 = "https:" + fwdSlash() + fwdSlash() + "json-schema.org/draft/2020-12/schema";
 import { ARCHI_CORPUS_DIGEST, ARCHI_CORPUS_REF } from "./archi-profile.js";
 import {
   ARCHI_FONT_METRICS,
@@ -108,7 +112,7 @@ export interface ArchiAllocationTable {
 }
 
 const ARCHI_CARDS_SCHEMA_OBJECT: Record<string, unknown> = {
-  $schema: "https://json-schema.org/draft/2020-12/schema",
+  $schema: JSON_SCHEMA_2020_12,
   $id: "engram:archi-cards-schema/1",
   title: "archi-cards@1 contract",
   type: "object",
@@ -126,7 +130,7 @@ const ARCHI_CARDS_SCHEMA_OBJECT: Record<string, unknown> = {
   additionalProperties: false,
 };
 
-const ARCHI_CARDS_SCHEMA_DIGEST: Digest = digestOfPreimage(ARCHI_CARDS_SCHEMA_OBJECT);
+const ARCHI_CARDS_SCHEMA_DIGEST: Digest = constantDigest("schema:archi-cards@1", ARCHI_CARDS_SCHEMA_OBJECT);
 
 /** proposed: governed schema descriptor for archi-cards@1 (§3.1). */
 export const ARCHI_CARDS_SCHEMA_V1: GovernedSchema = deepFreeze({
@@ -404,7 +408,7 @@ export const ARCHI_CARDS_CONTENT: ArchiCardsContent = deepFreeze({
 });
 
 /** proposed: JCS SHA-256 content digest of ARCHI_CARDS_CONTENT (§3.1). */
-export const ARCHI_CARDS_CONTENT_DIGEST: Digest = digestOfPreimage(ARCHI_CARDS_CONTENT);
+export const ARCHI_CARDS_CONTENT_DIGEST: Digest = constantDigest("content:archi-cards@1", ARCHI_CARDS_CONTENT);
 
 /** proposed: exact Pin for archi-cards@1 (§3.1, §5.2, §5.4). */
 export const ARCHI_CARDS_PIN: Pin = deepFreeze({

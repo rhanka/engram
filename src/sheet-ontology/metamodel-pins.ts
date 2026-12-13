@@ -1,6 +1,10 @@
 // S3a: native diagram profile pins (§2.2) + parameterised ArchiMate matrix
 // expansion (§2.1, D-07). Every digest comes from governed code — no digest
-// literal lives here. Zero `node:*` imports (Node SHA-256: node-crypto.ts).
+// literal lives here. Zero `node:*` imports: the declaration digests use the
+// digest seam of ontology-guardian/canonical.ts, which the browser build of the
+// sheet ontology resolves to the precomputed constant digests it generates at
+// build time (H3/B2), so the same pins are reached without a host port and
+// without a SHA-256 in the bundle.
 import pkg from "../../package.json";
 import { BPMN_V2, BPMN_V2_PIN, RECORD_BPMN_V2 } from "../bpmn-profile/bundle.js";
 import { ARCHI_V1, ARCHI_V1_PIN, RECORD_ARCHI_V1 } from "../ontology-guardian/archi-profile.js";
@@ -25,9 +29,8 @@ import {
   UML_V1_PIN,
 } from "../ontology-guardian/diagram-skeletons.js";
 import type { Digest, Pin } from "../ontology-guardian/types.js";
-import { NODE_SHEET_CRYPTO_PORT } from "./node-crypto.js";
+import { constantDigest } from "../ontology-guardian/canonical.js";
 import type { NativeProfilePin } from "./types.js";
-import { canonicalJsonBytes } from "./yaml-cell.js";
 
 /**
  * The single §3.1 `<id>@<major>` major-extraction rule (SPEC §2.1/§2.2/§2.3,
@@ -58,8 +61,10 @@ function nativePin(artifactDigest: Digest, pin: Pin, lifecycle: NativeProfilePin
   });
 }
 
-function skeletonArtifact(declaration: Record<string, unknown>): Digest {
-  return NODE_SHEET_CRYPTO_PORT.sha256Hex(canonicalJsonBytes(declaration));
+function skeletonArtifact(profileId: string, declaration: Record<string, unknown>): Digest {
+  // NB1: the profile id names the constant of the browser table; canonicalJsonBytes and canonicalBytes
+  // emit the same bytes for a skeleton declaration (tests/sheet-ontology-browser-parity.test.ts).
+  return constantDigest(`declaration:${profileId}`, declaration);
 }
 
 export const NATIVE_DIAGRAM_PROFILE_PINS: readonly NativeProfilePin[] = Object.freeze([
@@ -68,9 +73,9 @@ export const NATIVE_DIAGRAM_PROFILE_PINS: readonly NativeProfilePin[] = Object.f
   nativePin(UML_V2.artifactDigest, UML_V2_PIN, RECORD_UML_V2.lifecycle),
   nativePin(ARCHI_V1.artifactDigest, ARCHI_V1_PIN, RECORD_ARCHI_V1.lifecycle),
   nativePin(BPMN_V2.artifactDigest, BPMN_V2_PIN, RECORD_BPMN_V2.lifecycle),
-  nativePin(skeletonArtifact(GENERIC_V1_DECLARATION), GENERIC_V1_PIN, RECORD_GENERIC_V1.lifecycle),
-  nativePin(skeletonArtifact(ARCHIMATE_V1_DECLARATION), ARCHIMATE_V1_PIN, RECORD_ARCHIMATE_V1.lifecycle),
-  nativePin(skeletonArtifact(UML_V1_DECLARATION), UML_V1_PIN, RECORD_UML_V1.lifecycle),
+  nativePin(skeletonArtifact("generic@1", GENERIC_V1_DECLARATION), GENERIC_V1_PIN, RECORD_GENERIC_V1.lifecycle),
+  nativePin(skeletonArtifact("archimate@1", ARCHIMATE_V1_DECLARATION), ARCHIMATE_V1_PIN, RECORD_ARCHIMATE_V1.lifecycle),
+  nativePin(skeletonArtifact("uml@1", UML_V1_DECLARATION), UML_V1_PIN, RECORD_UML_V1.lifecycle),
 ]);
 
 export interface MatrixEncodingInput {

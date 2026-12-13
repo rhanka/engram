@@ -90,6 +90,10 @@
         "types": "./dist/sheet-ontology.d.cts",
         "default": "./dist/sheet-ontology.cjs"
       }
+    },
+    "./sheet-ontology/browser": {
+      "types": "./dist/sheet-ontology-browser.d.ts",
+      "import": "./dist/sheet-ontology-browser.js"
     }
   },
   "bin": {
@@ -111,6 +115,7 @@
     "build:server": "node scripts/gen-st-tokens.mjs --if-missing && npm run build:bundles --",
     "build:bundles": "node scripts/build-bundles.mjs",
     "build:studio": "node scripts/build-studio-app.mjs",
+    "gen:sheet-browser-data": "node scripts/gen-sheet-browser-data.mjs",
     "refresh:tokens": "node scripts/gen-st-tokens.mjs",
     "refresh:candidate-manifest": "node scripts/refresh-candidate-manifest.mjs",
     "predev": "npm run build:bundles",

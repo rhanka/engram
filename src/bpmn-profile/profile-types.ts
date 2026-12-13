@@ -1,5 +1,5 @@
-import type { ExcludedSlotsTable, TiersTable, TypeClass } from "./descriptor.js";
-import { BPMN_PROFILE_ID } from "./pins.js";
+import type { ExcludedSlotsTable, TiersTable, TypeClass } from "./descriptor-core.js";
+import { BPMN_PROFILE_ID } from "./pins-constants.js";
 
 /** `<name>@<major>` profile identity matching diagram-core ProfileId. */
 export type ProfileId = `${string}@${number}`;
