@@ -7,6 +7,7 @@ import type { DiagramProfileProjection } from "../ontology-guardian/digests.js";
 import { isRecord } from "./metamodel-rows.js";
 import { attributeSchemasOf, decodeAttributes, decodeEndpoints, isReservedRoleName, roleSchemasOf } from "./value-codec.js";
 import { toPointer } from "./diagram-export-guards.js";
+import { fwdSlash } from "../comment-safe.js";
 import { diffMetamodelAgainstNative, type MetamodelGapReport } from "./metamodel-diff.js";
 import type { DecodedRow, Mk, StageResult } from "./diagram-import-rows.js";
 import type { DiagramTabMeta, MetamodelLifecycle, MetamodelNativeStatus, MetamodelPolicy, MetamodelResolver, NativeProfilePin, ProfileMap, ResolvedMetamodel, SheetDiagnostic } from "./types.js";
@@ -21,7 +22,7 @@ const NATIVE_STATUSES: ReadonlySet<MetamodelNativeStatus> = new Set(["native", "
 const HEADS: Readonly<Record<string, readonly string[]>> = { entity: ["profile", "type", "attributes"], port: ["attributes", "direction", "name", "owner", "profile", "type"] };
 const nonNegInt = (v: unknown): boolean => typeof v === "number" && Number.isInteger(v) && v >= 0;
 /** §3.2: one RFC 6901 path segment, `/` and `~` escaped so a key never splits the pointer. */
-export const escSeg = (s: string): string => s.replace(/~/g, "~0").replace(/\//g, "~1");
+export const escSeg = (s: string): string => s.split("~").join("~0").split(fwdSlash()).join("~1");
 /** §3.2: a `/`-shaped pointer whose segments are already unescaped, emitted with each escaped once. */
 export const ptr = (...segs: string[]): string => segs.map((s) => `/${escSeg(s)}`).join("");
 

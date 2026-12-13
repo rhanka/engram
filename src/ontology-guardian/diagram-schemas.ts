@@ -8,6 +8,10 @@ import { canonicalBytes } from "./canonical.js";
 import { NATIVE_BOOLEAN_SCHEMA, NATIVE_DATE_SCHEMA, NATIVE_TEXT_SCHEMA } from "../model-schemas.js";
 import type { Digest, Pin } from "./types.js";
 import type { MigrationRefusalReason } from "./diagram-migrations.js";
+import { fwdSlash } from "../comment-safe.js";
+
+/** H3: the draft-2020-12 `$schema` URI, both slashes taken from `fwdSlash()` (see comment-safe.ts). */
+const JSON_SCHEMA_2020_12 = "https:" + fwdSlash() + fwdSlash() + "json-schema.org/draft/2020-12/schema";
 
 export interface GovernedSchema {
   readonly pin: Pin;
@@ -119,7 +123,7 @@ export const DIAGRAM_PRESENTATION_CONTRACT_SCHEMA: GovernedSchema = govern(
   "diagram-presentation-schema",
   "1",
   {
-    $schema: "https://json-schema.org/draft/2020-12/schema",
+    $schema: JSON_SCHEMA_2020_12,
     $id: "engram:diagram-presentation-schema/1",
     title: "diagram-presentation@1 contract",
     type: "object",
@@ -189,7 +193,7 @@ const extension = object({ namespace: string, schemaVersion: string, scope,
   ["namespace", "schemaVersion", "scope", "validation", "contentHash"]);
 
 export const DIAGRAM_SEMANTIC_SCHEMA: GovernedSchema = govern("diagram-semantic-schema", "1", {
-  $schema: "https://json-schema.org/draft/2020-12/schema",
+  $schema: JSON_SCHEMA_2020_12,
   $id: "engram:diagram-semantic-schema/1", $defs: valueDefinitions,
   ...object({ documentId: string, schemaVersion: object({ major: number, minor: number }, ["major", "minor"]),
     revision: { type: "integer", minimum: 0 }, profileRefs: strings, typeDefinitions: map(definition),
@@ -217,7 +221,7 @@ const summary = object({ id: string, sourceOccurrence: string, targetOccurrence:
   relationIds: { type: "array", items: string, minItems: 1 }, strokeStyle: choice("solid", "dashed") },
   ["sourceOccurrence", "targetOccurrence", "label", "relationIds"]);
 const DIAGRAM_VIEW_SCHEMA_V1_VALUE: Record<string, unknown> = {
-  $schema: "https://json-schema.org/draft/2020-12/schema", $id: "engram:diagram-view-schema/1",
+  $schema: JSON_SCHEMA_2020_12, $id: "engram:diagram-view-schema/1",
   ...object({ viewId: string, semanticDocumentId: string, revision: { type: "integer", minimum: 0 },
     entityOccurrences: map(entityOccurrence), relationOccurrences: map(relationOccurrence), portOccurrences: map(portOccurrence),
     groups: map(group), filters: array(filter),

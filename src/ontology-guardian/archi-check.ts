@@ -4,6 +4,7 @@ import type { EngramDiagnostic } from "./diagnostics.js";
 import { checkSemanticShape } from "./diagram-document-shape.js";
 import type { NativeSemanticDocument } from "./diagram-native-types.js";
 import type { Pin } from "./types.js";
+import { fwdSlash } from "../comment-safe.js";
 
 type NativeEntity = NativeSemanticDocument["entities"][string];
 type NativeRelation = NativeSemanticDocument["relations"][string];
@@ -99,7 +100,7 @@ export interface ArchiVerbCards {
   readonly labels: Readonly<Record<ArchiLanguage, { readonly verb: ArchiVerbTable }>>;
 }
 
-const esc = (t: string): string => t.replace(/~/g, "~0").replace(/\//g, "~1");
+const esc = (t: string): string => t.split("~").join("~0").split(fwdSlash()).join("~1");
 const val = (rec: { readonly attributes?: Readonly<Record<string, unknown>> } | undefined, k: string): string | undefined => {
   const a = rec?.attributes?.[k] as { readonly value?: unknown } | undefined;
   return typeof a?.value === "string" ? a.value : undefined;

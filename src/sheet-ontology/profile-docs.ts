@@ -11,6 +11,7 @@
 import type { NativeAttributeValue } from "../ontology-guardian/diagram-native-types.js";
 import { markerCell, markerSchema, type MarkerPin } from "./docs-marker.js";
 import { NATIVE_DIAGRAM_PROFILE_PINS } from "./metamodel-pins.js";
+import { fwdSlash } from "../comment-safe.js";
 
 export interface ProfileDocsExample { readonly rows: readonly (readonly string[])[]; readonly title: string; }
 export interface ProfileDocsOverlay {
@@ -49,7 +50,7 @@ export const KIND_TO_CODEC_KEY: Readonly<Record<NativeAttributeValue["kind"], Va
 /** §1.3/§1.5 row rules every diagram tab shares (generated, never per-profile). */
 const ROW_RULES: readonly string[] = [
   "One row per unique entity; reuse by entity:<id> across multiple relation rows.",
-  "YAML 1.2 Core mappings only; no anchors (&/*), no << merge keys, no explicit tags (! or !!).",
+  "YAML 1.2 Core mappings only; no anchors (&" + fwdSlash() + "*), no << merge keys, no explicit tags (! or !!).",
   "Optional column 'part' (1, 2, ...) splits any YAML cell > 30,000 UTF-16 chars or > 240 line feeds.",
 ];
 

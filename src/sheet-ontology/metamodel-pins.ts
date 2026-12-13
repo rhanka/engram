@@ -1,6 +1,9 @@
 // S3a: native diagram profile pins (§2.2) + parameterised ArchiMate matrix
 // expansion (§2.1, D-07). Every digest comes from governed code — no digest
-// literal lives here. Zero `node:*` imports (Node SHA-256: node-crypto.ts).
+// literal lives here. Zero `node:*` imports: the declaration digests use the
+// digest seam of ontology-guardian/canonical.ts, which the browser build of the
+// sheet ontology resolves to its portable SHA-256 twin (H3), so the same pins
+// are reached without a host port.
 import pkg from "../../package.json";
 import { BPMN_V2, BPMN_V2_PIN, RECORD_BPMN_V2 } from "../bpmn-profile/bundle.js";
 import { ARCHI_V1, ARCHI_V1_PIN, RECORD_ARCHI_V1 } from "../ontology-guardian/archi-profile.js";
@@ -25,7 +28,7 @@ import {
   UML_V1_PIN,
 } from "../ontology-guardian/diagram-skeletons.js";
 import type { Digest, Pin } from "../ontology-guardian/types.js";
-import { NODE_SHEET_CRYPTO_PORT } from "./node-crypto.js";
+import { sha256Hex } from "../ontology-guardian/canonical.js";
 import type { NativeProfilePin } from "./types.js";
 import { canonicalJsonBytes } from "./yaml-cell.js";
 
@@ -59,7 +62,7 @@ function nativePin(artifactDigest: Digest, pin: Pin, lifecycle: NativeProfilePin
 }
 
 function skeletonArtifact(declaration: Record<string, unknown>): Digest {
-  return NODE_SHEET_CRYPTO_PORT.sha256Hex(canonicalJsonBytes(declaration));
+  return sha256Hex(canonicalJsonBytes(declaration));
 }
 
 export const NATIVE_DIAGRAM_PROFILE_PINS: readonly NativeProfilePin[] = Object.freeze([

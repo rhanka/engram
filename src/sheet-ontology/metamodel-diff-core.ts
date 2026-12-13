@@ -4,10 +4,11 @@ import type { DiagramProfileProjection } from "../ontology-guardian/digests.js";
 import type { MappingEntry } from "../ontology-guardian/types.js";
 import type { ResolvedMetamodel } from "./types.js";
 import { canonicalJsonBytes } from "./yaml-cell.js";
+import { fwdSlash } from "../comment-safe.js";
 export type GapKind = "profile-id-changed" | "completeness-changed" | "entity-type-added" | "entity-type-removed" | "entity-type-flag-changed" | "type-label-changed" | "relation-type-added" | "relation-type-removed" | "relation-direction-changed" | "relation-hierarchy-changed" | "relation-endpoint-changed" | "field-added" | "field-removed" | "field-required-changed" | "field-kind-changed" | "field-kind-unknown" | "field-enum-changed" | "field-constraint-changed" | "port-type-added" | "port-type-removed" | "port-type-changed" | "limit-changed";
 export interface GapEntry { readonly id: string; readonly kind: GapKind; readonly subjectPath: string; readonly severity: "breaking" | "compatible" | "info"; readonly nativeValue?: unknown; readonly customValue?: unknown; readonly mappingState: "not-needed" | "unmapped" | "mapped" | "acknowledged"; readonly mappingEntry?: MappingEntry; readonly suggestedMappingKind?: MappingEntry["kind"]; readonly message: string; }
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const esc = (s: string): string => s.replace(/~/g, "~0").replace(/\//g, "~1");
+const esc = (s: string): string => s.split("~").join("~0").split(fwdSlash()).join("~1");
 const eq = (a: unknown, b: unknown): boolean => { if (a === b) return true; try { return canonicalJsonBytes(a) === canonicalJsonBytes(b); } catch { return false; } };
 const bytes = (v: unknown): string => { try { return canonicalJsonBytes(v); } catch { return JSON.stringify(v) ?? ""; } };
 function indexById(list: readonly unknown[]): Map<string, Record<string, unknown>> { const m = new Map<string, Record<string, unknown>>(); for (const it of list) if (isRec(it) && typeof it["id"] === "string" && !m.has(it["id"] as string)) m.set(it["id"] as string, it); return m; }

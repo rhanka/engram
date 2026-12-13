@@ -8,6 +8,7 @@ import { isRecord } from "./metamodel-rows.js";
 import type { Mk, PreparedRow, RowBucket } from "./diagram-export-rows.js";
 export type { Mk } from "./diagram-export-rows.js";
 import type { SheetDiagnostic } from "./types.js";
+import { fwdSlash } from "../comment-safe.js";
 
 const DOC_ID = /^document:[A-Za-z0-9._:/-]+$/, KEY = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
 /** §2.2 bucket ranks; `marker` is rank 1 and never collected here. */
@@ -21,8 +22,9 @@ const ID_BEARING = new Set<RowBucket>(["typedef", "port", "resource", "entity", 
 export const TYPED = new Set<RowBucket>(["entity", "relation", "port"]);
 export const has = (value: object, key: string): boolean => Object.prototype.hasOwnProperty.call(value, key);
 export const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const escSegment = (s: string): string => s.split("~").join("~0").split(fwdSlash()).join("~1");
 /** §3.4: RFC 6901 pointer from a dot path (`foo.0.bar` -> `/foo/0/bar`). */
-export const toPointer = (dotPath: string): string => dotPath.split(".").filter((s) => s !== "").map((s) => `/${s.replace(/~/g, "~0").replace(/\//g, "~1")}`).join("");
+export const toPointer = (dotPath: string): string => dotPath.split(".").filter((s) => s !== "").map((s) => `/${escSegment(s)}`).join("");
 export const sortDiagnostics = (ds: readonly SheetDiagnostic[]): SheetDiagnostic[] => [...ds].sort((a, b) => ((a.origin === "engram" ? 0 : 1) - (b.origin === "engram" ? 0 : 1)) || cmp(a.tab ?? "", b.tab ?? "") || (a.row ?? 0) - (b.row ?? 0) || (a.column ?? 0) - (b.column ?? 0) || cmp(a.code, b.code) || cmp(a.path, b.path));
 
 /** §4 Stage 1: shape guards run in order and a single diagnostic aborts `row: 2`. */

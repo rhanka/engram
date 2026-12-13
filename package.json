@@ -90,6 +90,10 @@
         "types": "./dist/sheet-ontology.d.cts",
         "default": "./dist/sheet-ontology.cjs"
       }
+    },
+    "./sheet-ontology/browser": {
+      "types": "./dist/sheet-ontology-browser.d.ts",
+      "import": "./dist/sheet-ontology-browser.js"
     }
   },
   "bin": {
@@ -106,11 +110,12 @@
   ],
   "scripts": {
     "prebuild": "npm --prefix engram-memory run build",
-    "build": "node scripts/gen-st-tokens.mjs --if-missing && npm run build:bundles && node scripts/gen-mcp-memory-assets.mjs && npm run build:studio",
+    "build": "node scripts/gen-st-tokens.mjs --if-missing && node scripts/gen-sheet-browser-data.mjs && npm run build:bundles && node scripts/gen-mcp-memory-assets.mjs && npm run build:studio",
     "prebuild:server": "npm --prefix engram-memory run build",
-    "build:server": "node scripts/gen-st-tokens.mjs --if-missing && npm run build:bundles --",
+    "build:server": "node scripts/gen-st-tokens.mjs --if-missing && node scripts/gen-sheet-browser-data.mjs && npm run build:bundles --",
     "build:bundles": "node scripts/build-bundles.mjs",
     "build:studio": "node scripts/build-studio-app.mjs",
+    "gen:sheet-browser-data": "node scripts/gen-sheet-browser-data.mjs",
     "refresh:tokens": "node scripts/gen-st-tokens.mjs",
     "refresh:candidate-manifest": "node scripts/refresh-candidate-manifest.mjs",
     "predev": "npm run build:bundles",

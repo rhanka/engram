@@ -92,11 +92,14 @@ describe("shared provenance registry (L4)", () => {
       exports: Record<string, Record<string, string>>;
     };
     // P18: the candidate manifest stays frozen (read-only); the public map keeps
-    // every candidate key unchanged and adds exactly ./corpus, target pinned.
+    // every candidate key unchanged and adds exactly ./corpus and ./sheet-ontology/browser,
+    // targets pinned. S9b: the browser entry is ESM-only, so it carries no `require` twin.
     expect(manifest.exports["./corpus"]).toBeUndefined();
+    expect(manifest.exports["./sheet-ontology/browser"]).toBeUndefined();
     expect(pkg.exports).toEqual({
       ...manifest.exports,
       "./corpus": { types: "./dist/corpus.d.ts", import: "./dist/corpus.js", require: "./dist/corpus.cjs" },
+      "./sheet-ontology/browser": { types: "./dist/sheet-ontology-browser.d.ts", import: "./dist/sheet-ontology-browser.js" },
     });
     expect(pkg.exports["./corpus"]).toEqual({
       types: "./dist/corpus.d.ts",

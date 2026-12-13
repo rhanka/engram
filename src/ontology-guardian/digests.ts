@@ -1,7 +1,6 @@
 // §7 digest preimages and digest functions. Each digest computes its exact
 // preimage, then RFC 8785 canonical bytes, then SHA-256. No digest derives
 // from another; equal values are never used as a check.
-import { createHash } from "node:crypto";
 import { toJsonValue } from "../json-value.js";
 import type { Sha256Digest } from "../metamodel-contracts.js";
 import { canonicalBytes, digestOfPreimage, sha256Hex } from "./canonical.js";
@@ -142,7 +141,7 @@ export function declarationDigestDiagram(declaration: unknown): Digest {
 
 /** Single declaration value via engram stable serialization. */
 export function declarationDigestEngram(declaration: unknown): Digest {
-  return createHash("sha256").update(JSON.stringify(stableForHash(declaration)), "utf8").digest("hex");
+  return sha256Hex(JSON.stringify(stableForHash(declaration)));
 }
 
 /** Single declaration value via owner d2d bytes (already canonical). */
