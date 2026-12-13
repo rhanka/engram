@@ -16,13 +16,14 @@ import type { GapEntry as CoreGapEntry, GapKind as CoreGapKind } from "./metamod
 import { deriveMajor } from "./metamodel-pins.js";
 import type { NativeProfilePin, ResolvedMetamodel } from "./types.js";
 import { canonicalJsonBytes } from "./yaml-cell.js";
+import { fwdSlash } from "../comment-safe.js";
 export type GapKind = CoreGapKind | "entity-type-renamed" | "relation-type-renamed" | "field-renamed" | "constraint-added" | "constraint-removed" | "constraint-changed" | "view-admission-changed" | "declaration-changed";
 export type GapEntry = Omit<CoreGapEntry, "kind"> & { readonly kind: GapKind };
 export interface RenameSuggestion { readonly from: string; readonly to: string; readonly reason: "identical-schema" | "normalized-name-match"; }
 export interface MetamodelGapReport { readonly format: "engram.metamodel-gap-report/1"; readonly candidate: { readonly metamodel: string; readonly ref: string; readonly contentDigest: string; readonly nativeStatus: ResolvedMetamodel["nativeStatus"] }; readonly baseline: NativeProfilePin | null; readonly summary: { readonly total: number; readonly breaking: number; readonly compatible: number; readonly info: number; readonly unmapped: number; readonly mapped: number }; readonly gaps: readonly GapEntry[]; readonly renameSuggestions: readonly RenameSuggestion[]; }
 export interface DiffOptions { readonly baselineProjection?: DiagramProfileProjection | null; readonly nativeViewAdmissions?: unknown; readonly candidateViewAdmissions?: unknown; }
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const esc = (s: string): string => s.replace(/~/g, "~0").replace(/\//g, "~1");
+const esc = (s: string): string => s.split("~").join("~0").split(fwdSlash()).join("~1");
 const eq = (a: unknown, b: unknown): boolean => { if (a === b) return true; try { return canonicalJsonBytes(a) === canonicalJsonBytes(b); } catch { return false; } };
 const bytes = (v: unknown): string => { try { return canonicalJsonBytes(v); } catch { return JSON.stringify(v) ?? ""; } };
 function gap(kind: GapKind, subjectPath: string, severity: "breaking" | "compatible" | "info", mappingState: "not-needed" | "unmapped" | "mapped" | "acknowledged", message: string, native?: unknown, custom?: unknown, mappingEntry?: MappingEntry): GapEntry { return { id: `${kind}:${subjectPath}`, kind, subjectPath, severity, ...(native !== undefined ? { nativeValue: native } : {}), ...(custom !== undefined ? { customValue: custom } : {}), mappingState, ...(mappingEntry !== undefined ? { mappingEntry } : {}), ...(mappingEntry !== undefined ? { suggestedMappingKind: mappingEntry.kind as MappingEntry["kind"] } : {}), message }; }

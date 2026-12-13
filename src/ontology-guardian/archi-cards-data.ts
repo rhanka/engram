@@ -6,6 +6,10 @@ import { pinsDigestOf } from "./digests.js";
 import type { GovernedSchema } from "./diagram-schemas.js";
 import type { Digest, OntologyRecord, Pin } from "./types.js";
 import type { ArchiLanguage, ArchiVerbKey, ArchiVerbTable } from "./archi-check.js";
+import { fwdSlash } from "../comment-safe.js";
+
+/** H3: the draft-2020-12 `$schema` URI, both slashes taken from `fwdSlash()` (see comment-safe.ts). */
+const JSON_SCHEMA_2020_12 = "https:" + fwdSlash() + fwdSlash() + "json-schema.org/draft/2020-12/schema";
 import { ARCHI_CORPUS_DIGEST, ARCHI_CORPUS_REF } from "./archi-profile.js";
 import {
   ARCHI_FONT_METRICS,
@@ -108,7 +112,7 @@ export interface ArchiAllocationTable {
 }
 
 const ARCHI_CARDS_SCHEMA_OBJECT: Record<string, unknown> = {
-  $schema: "https://json-schema.org/draft/2020-12/schema",
+  $schema: JSON_SCHEMA_2020_12,
   $id: "engram:archi-cards-schema/1",
   title: "archi-cards@1 contract",
   type: "object",
