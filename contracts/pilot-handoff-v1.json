@@ -64,6 +64,12 @@
     },
     "source_profile_sha256": {"$ref": "#/$defs/digest"},
     "policy_digest": {"$ref": "#/$defs/digest"},
+    "grammar_pins": {
+      "type": "object",
+      "propertyNames": {"enum": ["typescript", "rust"]},
+      "additionalProperties": {"$ref": "#/$defs/grammarPin"},
+      "minProperties": 1
+    },
     "byte_to_token": {
       "type": "object",
       "properties": {
@@ -103,11 +109,21 @@
     "release_index",
     "source_profile_sha256",
     "policy_digest",
+    "grammar_pins",
     "byte_to_token"
   ],
   "additionalProperties": false,
   "$defs": {
     "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "grammarPin": {
+      "type": "object",
+      "properties": {
+        "digest": {"$ref": "#/$defs/digest"},
+        "source": {"enum": ["producer-manifest", "supplied-file"]}
+      },
+      "required": ["digest", "source"],
+      "additionalProperties": false
+    },
     "u64": {"type": "string", "pattern": "^(0|[1-9][0-9]*)$"},
     "group": {
       "type": "object",

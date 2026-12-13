@@ -5,7 +5,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { bindArrowProfile } from "../../src/corpus/arrow.js";
 import { decodeCorpusTables } from "../../src/corpus/verify-row-tables.js";
-import { openPilotPacks, pilotRepos, sha, withTrainPrefix } from "../fixtures/corpus/pilot-repos.js";
+import { openPilotPacks, pilotRepos, sha, withTrainPrefix, GRAMMAR_DIGESTS } from "../fixtures/corpus/pilot-repos.js";
 
 let root: string;
 let fixture: ReturnType<typeof withTrainPrefix>;
@@ -17,11 +17,11 @@ const read = (path: string) => JSON.parse(file(path).toString());
 const releasePath = (split: string) => `releases/${split}/fixture-${split === "validation" ? "dev" : split}`;
 const manifest = (split: string) => read(`${releasePath(split)}/manifest.json`);
 
-function run(input: string, bytes: Buffer, output: string, flags: string[]) {
+function run(input: string, bytes: Buffer, output: string, flags: string[], lock = join(input, "grammars.lock.json")) {
   const plan = join(input, "source-plan.json");
   writeFileSync(plan, bytes);
   return spawnSync(process.execPath, ["scripts/pack-corpus.mjs", "--assemble", "--plan", plan, "--input", input,
-    "--policy", policy, "--out", output, "--purpose", "rehearsal", ...flags], { encoding: "utf8", timeout: 45_000 });
+    "--policy", policy, "--out", output, "--purpose", "rehearsal", "--grammar-lock", lock, ...flags], { encoding: "utf8", timeout: 45_000 });
 }
 
 function artifacts(dir: string) {
@@ -80,11 +80,51 @@ test("independent assemblies deliver identical bytes for every artifact", () => 
     expect(readFileSync(join(trainOnly, path)).equals(file(path)), path).toBe(true);
 });
 
+test("refuse the producer's rust grammar when the plan pins another digest, and name both", () => {
+  const pinned = `sha256:${"0dac1494" + "0".repeat(56)}`, doc = structuredClone(fixture.doc);
+  doc.profile.grammars.rust = pinned;
+  const lockBytes = Buffer.from(`${JSON.stringify({ schema: "graphlm_grammars_v1",
+    grammars: { typescript: GRAMMAR_DIGESTS.typescript.slice(7), rust: pinned.slice(7) } }, null, 2)}\n`);
+  const lock = join(root, "pinned-grammars.lock.json");
+  writeFileSync(lock, lockBytes);
+  doc.profile.grammarLockSha256 = sha(lockBytes);
+  doc.profileSha256 = sha(`${JSON.stringify(doc.profile, null, 2)}\n`);
+  const bytes = Buffer.from(JSON.stringify(doc)), output = join(root, "plan-pin");
+  const result = run(root, bytes, output, ["--input-sha256", sha(bytes)], lock);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(new RegExp(`rust.*${pinned.slice(7)}.*${GRAMMAR_DIGESTS.rust.slice(7)}.*corpus-pilot-grammar`));
+  expect(existsSync(output)).toBe(false);
+});
+
+test("refuse a supplied grammar whose bytes are not the plan pin", () => {
+  const bytes = Buffer.from(JSON.stringify(fixture.doc)), output = join(root, "wrong-grammar");
+  const wrong = resolve("node_modules/tree-sitter-typescript/tree-sitter-typescript.wasm");
+  const result = run(root, bytes, output, ["--input-sha256", sha(bytes), "--grammar", `rust=${wrong}`]);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(new RegExp(`rust.*${GRAMMAR_DIGESTS.rust.slice(7)}.*${GRAMMAR_DIGESTS.typescript.slice(7)}.*corpus-pilot-grammar`));
+  expect(existsSync(output)).toBe(false);
+});
+
+test("refuse an absent grammar lock or one whose bytes are not the plan's lock", () => {
+  const bytes = Buffer.from(JSON.stringify(fixture.doc)), output = join(root, "no-lock");
+  const absent = run(root, bytes, output, ["--input-sha256", sha(bytes)], join(root, "absent.lock.json"));
+  expect(absent.status).toBe(1);
+  expect(absent.stderr).toMatch(/absent\.lock\.json.*corpus-pilot-grammar/);
+  const other = join(root, "other.lock.json");
+  writeFileSync(other, `${JSON.stringify({ schema: "graphlm_grammars_v1", grammars: {} })}\n`);
+  const stale = run(root, bytes, output, ["--input-sha256", sha(bytes)], other);
+  expect(stale.status).toBe(1);
+  expect(stale.stderr).toMatch(/grammars\.lock\.json.*pins .*corpus-pilot-grammar/);
+  expect(existsSync(output)).toBe(false);
+});
+
 test("aggregate two authorized repositories into one homogeneous release and bind the split index", () => {
   const handoff = read("handoff.json");
   const validator = new Ajv2020({ strict: true }).compile(read("schemas/pilot-handoff-v1.json"));
   expect(validator(handoff), JSON.stringify(validator.errors)).toBe(true);
   expect(handoff.input_sha256).toBe(sha(JSON.stringify(fixture.doc)));
+  expect(handoff.grammar_pins).toEqual({ rust: { digest: GRAMMAR_DIGESTS.rust, source: "producer-manifest" },
+    typescript: { digest: GRAMMAR_DIGESTS.typescript, source: "producer-manifest" } });
   expect(handoff.release_ids).toHaveLength(2);
   for (const split of ["train", "validation"]) {
     const release = manifest(split), index = handoff.release_index[split];
