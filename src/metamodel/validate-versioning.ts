@@ -1,7 +1,7 @@
 import type { JsonValue } from "../json-value.js";
 import type { LineageId, Sha256Digest } from "../metamodel-contracts.js";
 import { canonicalBytes } from "../ontology-guardian/canonical.js";
-import { toInternalDigest } from "../ontology-guardian/digests.js";
+import { toInternalDigest, verifyMetamodelDigest } from "../ontology-guardian/digests.js";
 import type { MappingFile } from "../ontology-guardian/types.js";
 import { isRecord } from "../profile-validate.js";
 import type { DeclaredBreakingRename, MetamodelValidationContext, RegisteredTemplateRecord } from "./types.js";
@@ -645,11 +645,15 @@ export function validateVersionProgression(
       exactExisting.presentationDigest === undefined ||
       exactExisting.presentationDigest === presentationDigest;
     if (!sameSemantic || !samePresentation) {
+      // The registered digest verifying under the candidate's other exact authored tag is a cross-tag replay.
+      const replay = verifyMetamodelDigest(doc, exactExisting.templateDigestSha256, "semantic");
       addError(
         sink,
         "MM_VERSION_IMMUTABLE_CONFLICT",
         "version",
-        `Version ${lineage}:${id}@${version} is already registered with a different digest`,
+        !replay.ok && replay.code === "cross-tag-replay"
+          ? `Version ${lineage}:${id}@${version} is a cross-tag replay: its registered digest was computed under the other exact metamodel tag`
+          : `Version ${lineage}:${id}@${version} is already registered with a different digest`,
       );
     }
     return;
