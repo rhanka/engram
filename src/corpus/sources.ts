@@ -16,7 +16,8 @@ export interface CommittedPlanGit {
 }
 export interface SourceByteView { source_ref: string; path: string; tree: string; blob: string; bytes: Buffer; start: number; end: number; }
 export interface ClosedSourceInput { source_ref: string; uri: string; tree: string; blob: string; raw_sha256: string; dedup_clusters: string[]; }
-export interface AdmittedCommittedPlan { inputSchema: "engram_corpus_committed_plan_v1"; inputSha256: string; cutoffUtc: string; planSplit: string; familyId: string; producerPins: CommittedPlanPins; inputs: ClosedSourceInput[]; sources: SourceByteView[]; }
+export interface AdmittedSourceBytes { inputs: ClosedSourceInput[]; sources: SourceByteView[]; }
+export interface AdmittedCommittedPlan extends AdmittedSourceBytes { inputSchema: "engram_corpus_committed_plan_v1"; inputSha256: string; cutoffUtc: string; planSplit: string; familyId: string; producerPins: CommittedPlanPins; }
 export interface AdmitCommittedPlanArgs<T> { planText: string; repoDir: string; purpose: string; split: string; notice: string | Buffer; git?: CommittedPlanGit; extractor: (admitted: AdmittedCommittedPlan) => T; }
 export class CommittedPlanError extends Error {
   constructor(readonly code: string, readonly sources: string[], detail: string) { super(`${sources.join(",")}: ${detail} [${code}]`); this.name = "CommittedPlanError"; }
@@ -133,3 +134,4 @@ export function admitCommittedPlan<T>(args: AdmitCommittedPlanArgs<T>): T {
     .map((i) => ({ source_ref: i.source_ref, uri: i.uri, tree: i.tree, blob: i.blob, raw_sha256: i.raw_sha256, dedup_clusters: [...i.dedup_clusters] }));
   return args.extractor({ inputSchema: "engram_corpus_committed_plan_v1", inputSha256: `sha256:${sha256Hex(args.planText)}`, cutoffUtc: doc.cutoff_utc, planSplit: doc.plan.split, familyId: doc.plan.family_id, producerPins: { ...doc.producer_pins }, inputs, sources });
 }
+

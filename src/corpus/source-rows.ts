@@ -13,7 +13,7 @@ export interface ProducerMapping { mapping_id: unknown; scope_ref: unknown; prod
 export interface ProducerMention { mention_id: unknown; scope_ref: unknown; status: unknown; candidates: unknown; evidence_id: unknown; fragment_id: unknown; }
 /** Plan facts the rows carry: a conversion is data the producer publishes, never the media digest. */
 export interface ProjectionExtras { conversions?: Record<string, { tool: string; sha256: string }>; permitted_use?: string; exclusions?: readonly string[]; }
-export type SourceRowsPlan = AdmittedCommittedPlan & ProjectionExtras;
+export type SourceRowsPlan = Pick<AdmittedCommittedPlan, "inputs" | "sources" | "familyId" | "planSplit" | "cutoffUtc"> & ProjectionExtras;
 export type EntityTable = { scope_ref: string; entity_id: string }[];
 export interface ProjectionInputs { entities?: readonly ProducerEntity[]; mappings?: readonly ProducerMapping[]; mentions?: readonly ProducerMention[]; }
 export interface SourceRowProjection { fragments: readonly VersionedFragment[]; all(): SourceRowTables; }

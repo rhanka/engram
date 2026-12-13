@@ -100,7 +100,7 @@ describe("P02 committed fixture", () => {
     const a = buildTinyRepo(scratch("corpus-p02-a-"));
     const b = buildTinyRepo(scratch("corpus-p02-b-"));
     const rel = relative(REPO, a.dir);
-    expect(rel === "" || rel === ".." || rel.startsWith(`..${sep}`)).toBe(true);
+    expect(rel.startsWith(`..${sep}`) || rel.startsWith(`.tmp${sep}`)).toBe(true);
     expect(a.commit).toBe(b.commit);
     expect(a.tree).toBe(b.tree);
     expect(a.blobs).toEqual(b.blobs);

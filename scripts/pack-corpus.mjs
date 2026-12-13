@@ -14,6 +14,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { replayL04Releases } from "./corpus-l04-replay.mjs";
 import { writeLicences } from "./corpus-kit-licences.mjs";
+import { isPilotPlan, packPilot } from "./pack-corpus-pilot.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
@@ -132,6 +133,14 @@ function delivered() {
 async function assemble() {
   const input = arg("input"); const plan = arg("plan"); const policy = arg("policy");
   if (!input || !plan || !policy) throw new Error("--assemble needs --input <tree>, --plan <committed plan> and --policy <boilerplate policy>");
+  if (isPilotPlan(plan)) {
+    const value = (name) => { const at = argv.indexOf(`--${name}`); return at < 0 ? undefined : argv[at + 1] ?? ""; };
+    const split = value("split");
+    const result = await packPilot({ root: ROOT, input, plan, policy, out: OUT, purpose: value("purpose") ?? "graphlm-pilot",
+      splits: split === undefined ? ["train", "validation"] : [split], expectedSha256: value("input-sha256") });
+    console.log(`handoff sha256: ${result.sha256}; release ids: ${result.release_ids.join(", ")}`);
+    return;
+  }
   reconcile();
   if (existsSync(join(OUT, "release"))) throw new Error(`--out: ${OUT}/release exists; a release is published once and never replaced`);
   run(NPM, ["ci", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", "--cache", join(KIT, "npm-cache")], KIT, { npm_config_offline: "true" });
