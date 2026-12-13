@@ -30,7 +30,7 @@ import {
 } from "../ontology-guardian/diagram-skeletons.js";
 import type { Digest, Pin } from "../ontology-guardian/types.js";
 import { constantDigest } from "../ontology-guardian/canonical.js";
-import type { NativeProfilePin } from "./types.js";
+import type { MetamodelLifecycle, MetamodelPolicy, NativeProfilePin } from "./types.js";
 
 /**
  * The single §3.1 `<id>@<major>` major-extraction rule (SPEC §2.1/§2.2/§2.3,
@@ -77,6 +77,23 @@ export const NATIVE_DIAGRAM_PROFILE_PINS: readonly NativeProfilePin[] = Object.f
   nativePin(skeletonArtifact("archimate@1", ARCHIMATE_V1_DECLARATION), ARCHIMATE_V1_PIN, RECORD_ARCHIMATE_V1.lifecycle),
   nativePin(skeletonArtifact("uml@1", UML_V1_DECLARATION), UML_V1_PIN, RECORD_UML_V1.lifecycle),
 ]);
+
+/** §4: one exact native pin — the historical pin kept verbatim beside its canonical public coordinate. */
+export interface NativeExactPin extends NativeProfilePin {
+  readonly namespace: string; readonly qualifiedRef: string; readonly coordinate: string; readonly policy: MetamodelPolicy;
+}
+
+// §4: a stem's qualified registry ref is `engram:<profileId>`, and its canonical coordinate moves the
+// historical major under a 0.x MINOR. D-16 fixes what a lifecycle still admits: a stem still settling keeps
+// accepting a custom derivative but never a modified native, a retired stem accepts natives only.
+const NATIVE_PIN_NAMESPACE = "engram";
+const EXACT_PIN_POLICY: Readonly<Record<MetamodelLifecycle, MetamodelPolicy>> = Object.freeze({
+  published: "refuse-modified", draft: "refuse-modified", deprecated: "refuse-non-native", superseded: "refuse-non-native",
+});
+/** The exact-pin table, derived from the governed pins above so content and artifact digests keep one source. */
+export const NATIVE_EXACT_PINS: readonly NativeExactPin[] = Object.freeze(NATIVE_DIAGRAM_PROFILE_PINS.map((pin) => Object.freeze({
+  ...pin, namespace: NATIVE_PIN_NAMESPACE, qualifiedRef: `${NATIVE_PIN_NAMESPACE}:${pin.profileId}`, coordinate: `0.${majorOf(pin.ref)}.0`, policy: EXACT_PIN_POLICY[pin.lifecycle],
+})));
 
 export interface MatrixEncodingInput {
   readonly relationKey: Readonly<Record<string, string>>;
