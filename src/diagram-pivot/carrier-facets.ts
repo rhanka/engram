@@ -64,14 +64,17 @@ export function pivotFacetDigests(pivot: PivotDocument): PivotFacetDigests {
 export function verifyPivotGeometry(pivot: PivotDocument): PivotGeometryCheck {
   const diagnostics: CodecDiagnostic[] = [];
   (pivot.geometry ?? []).forEach((entry, index) => {
-    if (entry.digest !== geometryEntryDigest(entry)) {
-      diagnostics.push({
-        kind: "unverified",
-        code: "codec-carrier-mismatch",
-        message: "geometry entry digest does not match geometry bytes",
-        path: `geometry[${index}].digest`,
-      });
+    try {
+      if (entry.digest === geometryEntryDigest(entry)) return;
+    } catch {
+      // A geometry entry that cannot be hashed cannot be verified.
     }
+    diagnostics.push({
+      kind: "unverified",
+      code: "codec-carrier-mismatch",
+      message: "geometry entry digest does not match geometry bytes",
+      path: `geometry[${index}].digest`,
+    });
   });
   return diagnostics.length === 0
     ? { status: "ok" }

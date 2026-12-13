@@ -1,9 +1,11 @@
 // engram.carrier/0.1.0 — carrier seal and facet digests (P1).
 // Design: r2 §2, r4 §2.4/§3, r5 §2.2/§2.6/§3/§6, owner decision 13/12 (0.1.0).
-import { digestOfPreimage, sha256Hex, tryCanonicalBytes } from "../ontology-guardian/canonical.js";
+import { canonicalBytes, digestOfPreimage, sha256Hex, tryCanonicalBytes } from "../ontology-guardian/canonical.js";
 import type { CodecDiagnostic } from "./port.js";
-import { invalid, refuse } from "./check-internal.js";
-import { DIGEST_PATTERN, checkKeyTuples } from "./keys.js";
+import { deepFreeze, invalid, isRecord, refuse } from "./check-internal.js";
+import { checkKeyTuples } from "./keys.js";
+import { checkDigest, checkNonBlank } from "./contract-views.js";
+import { validSemanticSubgraph, validViewDocument } from "./carrier-projection.js";
 import { checkLedger } from "./ledger.js";
 import { rankTable } from "./ranks.js";
 import {
@@ -25,40 +27,30 @@ export type {
   CarrierVerification,
   PivotCarrier,
 } from "./carrier-types.js";
+export type { CarrierSemanticSubgraph, CarrierViewDocument } from "./carrier-projection.js";
 
-function checkNonBlank(value: unknown, path: string, diagnostics: CodecDiagnostic[]): void {
-  if (typeof value !== "string" || value.trim().length === 0) {
-    diagnostics.push(invalid(path, `${path} is a non-empty string`));
-  }
-}
-
-function checkDigestField(value: unknown, path: string, diagnostics: CodecDiagnostic[]): void {
-  if (typeof value !== "string" || !DIGEST_PATTERN.test(value)) {
-    diagnostics.push(invalid(path, `${path} is 64 lower-case hex characters`));
-  }
-}
-
-/** Seals a carrier under its facet digests and `carrierDigest`. */
-export function sealCarrier(input: CarrierInput): CarrierSeal {
+function sealSnapshot(input: CarrierInput): CarrierSeal {
   const diagnostics: CodecDiagnostic[] = [];
   checkNonBlank(input.codec, "codec", diagnostics);
   checkNonBlank(input.viewId, "viewId", diagnostics);
   checkNonBlank(input.frame, "frame", diagnostics);
-  checkDigestField(input.documentDigest, "documentDigest", diagnostics);
-  checkDigestField(input.projectionDigest, "projectionDigest", diagnostics);
+  checkDigest(input.documentDigest, "documentDigest", diagnostics);
+  checkDigest(input.projectionDigest, "projectionDigest", diagnostics);
 
-  const semantic = tryCanonicalBytes(input.semanticSubgraph);
-  if (semantic === null) diagnostics.push(invalid("semanticSubgraph", "semanticSubgraph is not RFC 8785 JSON"));
-  const view = tryCanonicalBytes(input.viewDocument);
-  if (view === null) diagnostics.push(invalid("viewDocument", "viewDocument is not RFC 8785 JSON"));
+  if (!validSemanticSubgraph(input.semanticSubgraph)) {
+    diagnostics.push(invalid("semanticSubgraph", "expected semantic entities and relations"));
+  }
+  if (!validViewDocument(input.viewDocument)) {
+    diagnostics.push(invalid("viewDocument", "expected a view identifier and node and edge occurrences"));
+  }
 
   const ranks = input.ranks ?? [];
   const rankVerdict = rankTable(ranks);
   if (rankVerdict.status !== "ok") diagnostics.push(...rankVerdict.diagnostics);
 
-  const tupleVerdict = Array.isArray(input.tuples)
+  const tupleVerdict = Array.isArray(input.tuples) && !input.tuples.some((tuple) => !isRecord(tuple))
     ? checkKeyTuples(input.tuples)
-    : refuse([invalid("tuples", "tuples is an array")]);
+    : refuse([invalid("tuples", "tuples is an array of keyed occurrences")]);
   if (tupleVerdict.status !== "ok") diagnostics.push(...tupleVerdict.diagnostics);
 
   if (input.ledger !== undefined) {
@@ -68,8 +60,10 @@ export function sealCarrier(input: CarrierInput): CarrierSeal {
   if (input.placements !== undefined && !validPlacements(input.placements)) {
     diagnostics.push(invalid("placements", "placements must map keys to valid boxes or waypoints"));
   }
-  if (diagnostics.length > 0 || semantic === null || view === null) return refuse(diagnostics);
+  if (diagnostics.length > 0) return refuse(diagnostics);
 
+  const semantic = canonicalBytes(input.semanticSubgraph);
+  const view = canonicalBytes(input.viewDocument);
   const body: Omit<PivotCarrier, "carrierDigest"> = {
     format: CARRIER_FORMAT,
     codec: input.codec,
@@ -88,5 +82,24 @@ export function sealCarrier(input: CarrierInput): CarrierSeal {
     ...(input.placements === undefined ? {} : { placements: input.placements }),
   };
   const carrierDigest = digestOfPreimage(body);
-  return { status: "ok", carrier: Object.freeze({ ...body, carrierDigest }) };
+  return { status: "ok", carrier: deepFreeze({ ...body, carrierDigest }) };
+}
+
+/** Seals a detached snapshot under its facet digests and `carrierDigest`. */
+export function sealCarrier(input: CarrierInput): CarrierSeal {
+  try {
+    // Omit absent optionals before taking the snapshot used for validation and every digest.
+    const { codec, viewId, frame, documentDigest, projectionDigest, semanticSubgraph, viewDocument,
+      ranks, tuples, ledger, placements } = input;
+    const snapshot = tryCanonicalBytes({
+      codec, viewId, frame, documentDigest, projectionDigest, semanticSubgraph, viewDocument, tuples,
+      ranks: ranks ?? [],
+      ...(ledger === undefined ? {} : { ledger }),
+      ...(placements === undefined ? {} : { placements }),
+    });
+    if (snapshot !== null) return sealSnapshot(JSON.parse(snapshot) as CarrierInput);
+  } catch {
+    return refuse([invalid("", "carrier could not be sealed")]);
+  }
+  return refuse([invalid("", "carrier input must be RFC 8785 JSON")]);
 }
