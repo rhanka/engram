@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:engram:schema:corpus-pilot-handoff:v1",
+  "title": "Engram pilot corpus handoff v1",
+  "description": "Grouped release handoff for an admitted GraphLM L11 source plan. For each published split, objects/<split>.pack carries retained blobs and objects/<split>-membership.pack carries only the synthetic prefix commits and trees. Prefix feature rows may carry the published group/family, language, a synthetic source reference and path, permitted bytes and their digest, and synthetic commit/tree/blob IDs. Cluster handles derive from purpose-authorized retained views; cluster membership is preserved without donor cluster identifiers. Prefix feature rows exclude donor repository IDs and origin URIs, original source IDs and paths, original commit/tree/blob IDs, and full-source digests. Legal attribution may retain the contributing repository name and notice path/content in the notices ledger; committed-source rows retain their authorized Git provenance.",
+  "type": "object",
+  "properties": {
+    "schema": {"const": "engram_corpus_handoff_v1"},
+    "stage": {"const": "pilot-source-plan"},
+    "issuer": {"type": "string", "minLength": 1},
+    "build": {"type": "string", "minLength": 1},
+    "authority_ref": {"type": "string", "minLength": 1},
+    "scope_ref": {"type": "string", "minLength": 1},
+    "purpose_ref": {"type": "string", "minLength": 1},
+    "release_ids": {"type": "array", "items": {"$ref": "#/$defs/digest"}, "minItems": 1, "uniqueItems": true},
+    "profile_digest": {"$ref": "#/$defs/digest"},
+    "envelope_schema_digest": {"$ref": "#/$defs/digest"},
+    "handoff_schema_digest": {"$ref": "#/$defs/digest"},
+    "input_plan_schema_digest": {"$ref": "#/$defs/digest"},
+    "split_digest": {"$ref": "#/$defs/digest"},
+    "source_plan_digest": {"$ref": "#/$defs/digest"},
+    "input_schema": {"const": "graphlm_source_plan_v1"},
+    "input_sha256": {"$ref": "#/$defs/digest"},
+    "fragment_catalog_digest": {"$ref": "#/$defs/digest"},
+    "coverage_digest": {"$ref": "#/$defs/digest"},
+    "template_pins": {"type": "array", "items": {"$ref": "#/$defs/digest"}},
+    "mapping_pins": {"type": "array", "items": {"$ref": "#/$defs/digest"}},
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "enum": [
+              "release",
+              "source-object-pack",
+              "schema",
+              "fixture",
+              "catalogue",
+              "ledger",
+              "receipt",
+              "frozen-fragment",
+              "replay-fixture",
+              "grader"
+            ]
+          },
+          "path": {"type": "string", "minLength": 1},
+          "bytes": {"$ref": "#/$defs/u64"},
+          "sha256": {"$ref": "#/$defs/digest"}
+        },
+        "required": ["role", "path", "bytes", "sha256"],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "release_index": {
+      "type": "object",
+      "properties": {
+        "train": {"type": "array", "items": {"$ref": "#/$defs/trainIndexEntry"}},
+        "validation": {"type": "array", "items": {"$ref": "#/$defs/validationIndexEntry"}}
+      },
+      "required": ["train", "validation"],
+      "additionalProperties": false
+    },
+    "source_profile_sha256": {"$ref": "#/$defs/digest"},
+    "policy_digest": {"$ref": "#/$defs/digest"},
+    "byte_to_token": {
+      "type": "object",
+      "properties": {
+        "tokenizerRevision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "tokenizerSha256": {"$ref": "#/$defs/digest"},
+        "encoding": {"const": "graphlm tokenize --ordinary"},
+        "span": {"type": "string", "minLength": 1},
+        "interval": {"type": "string", "minLength": 1},
+        "flags": {"type": "string", "minLength": 1}
+      },
+      "required": ["tokenizerRevision", "tokenizerSha256", "encoding", "span", "interval", "flags"],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema",
+    "stage",
+    "issuer",
+    "build",
+    "authority_ref",
+    "scope_ref",
+    "purpose_ref",
+    "release_ids",
+    "profile_digest",
+    "envelope_schema_digest",
+    "handoff_schema_digest",
+    "input_plan_schema_digest",
+    "split_digest",
+    "source_plan_digest",
+    "input_schema",
+    "input_sha256",
+    "fragment_catalog_digest",
+    "coverage_digest",
+    "template_pins",
+    "mapping_pins",
+    "files",
+    "release_index",
+    "source_profile_sha256",
+    "policy_digest",
+    "byte_to_token"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "u64": {"type": "string", "pattern": "^(0|[1-9][0-9]*)$"},
+    "group": {
+      "type": "object",
+      "properties": {
+        "family_id": {"type": "string", "minLength": 1},
+        "split": {"enum": ["train", "validation"]},
+        "cutoff_ref": {"type": "string", "minLength": 1},
+        "permitted_use": {"type": "string", "minLength": 1},
+        "exclusions": {"type": "array", "items": {"$ref": "#/$defs/digest"}, "uniqueItems": true}
+      },
+      "required": ["family_id", "split", "cutoff_ref", "permitted_use", "exclusions"],
+      "additionalProperties": false
+    },
+    "indexEntry": {
+      "type": "object",
+      "properties": {
+        "group": {"$ref": "#/$defs/group"},
+        "release_id": {"$ref": "#/$defs/digest"},
+        "source_plan_digest": {"$ref": "#/$defs/digest"}
+      },
+      "required": ["group", "release_id", "source_plan_digest"],
+      "additionalProperties": false
+    },
+    "trainIndexEntry": {
+      "$ref": "#/$defs/indexEntry",
+      "type": "object",
+      "properties": {"group": {"type": "object", "properties": {"split": {"const": "train"}}}}
+    },
+    "validationIndexEntry": {
+      "$ref": "#/$defs/indexEntry",
+      "type": "object",
+      "properties": {"group": {"type": "object", "properties": {"split": {"const": "validation"}}}}
+    }
+  }
+}
