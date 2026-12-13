@@ -19,3 +19,15 @@ export function sha256Hex(bytes: string): string {
 export function digestOfPreimage(preimage: unknown): string {
   return sha256Hex(canonicalBytes(preimage));
 }
+
+/**
+ * Digest of a LIBRARY CONSTANT preimage, named by `id` (NB1): SHA-256 over its RFC 8785 canonical bytes,
+ * exactly `sha256Hex(canonicalBytes(preimage))`. The browser half (`./canonical-browser.ts`) serves the same
+ * digest from the table it precomputes at build time, and `id` is the name of the constant a row must
+ * re-serialize before that table may answer with it — so a module-load digest is declared here once, and
+ * cannot reach the page as a digest looked up by an index alone.
+ */
+export function constantDigest(id: string, preimage: unknown): string {
+  void id;
+  return digestOfPreimage(preimage);
+}

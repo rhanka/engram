@@ -2,7 +2,7 @@
 // half of ./bundle.js. The Node entry parses the vendored file (./bundle.js);
 // the browser entry parses the inlined descriptor text (./bundle-inline.js), so
 // both sides run this one generator and cannot drift (§2.2, §3.1).
-import { canonicalBytes, sha256Hex } from "../ontology-guardian/canonical.js";
+import { constantDigest } from "../ontology-guardian/canonical.js";
 import type { OntologyPayload, RegistryEnvelope } from "../ontology-guardian/catalog.js";
 import { DIAGRAM_SEMANTIC_SCHEMA } from "../ontology-guardian/diagram-schemas.js";
 import { contentDiagramDigest, pinsDigestOf } from "../ontology-guardian/digests.js";
@@ -22,7 +22,7 @@ export function buildBpmnBundle(descriptor: BpmnDescriptor) {
   const contentDigest = contentDiagramDigest({ ...declaration, profile: declaration.id });
 
   const BPMN_V2 = deepFreeze({
-    declaration, contentDigest, artifactDigest: sha256Hex(canonicalBytes(declaration)),
+    declaration, contentDigest, artifactDigest: constantDigest(`declaration:${declaration.id}`, declaration),
   });
   const BPMN_V2_PIN = deepFreeze({
     id: declaration.name, version: `${declaration.version}.0.0`, contentDigest,
@@ -36,7 +36,7 @@ export function buildBpmnBundle(descriptor: BpmnDescriptor) {
     namespace: "diagram", owner: "engram", lifecycle: "draft", completeness: declaration.completeness,
     visibility: "public", profileShape: "diagram-profile", artifactKind: "base",
     // §6.7 pins the two neutral examples by raw SHA-256. L3a/L3b extend the corpus manifest.
-    corpusRef: { ref: draftCorpus.corpus, digest: sha256Hex(canonicalBytes(draftCorpus)) },
+    corpusRef: { ref: draftCorpus.corpus, digest: constantDigest(`corpus:${draftCorpus.corpus}`, draftCorpus) },
     digests: { contentDigest, pinsDigest: pinsDigestOf({ layers: stack }),
       resultEvidence: { evidenceState: "unresolved" } },
     lineage: { parents: [], mappings: [], migrations: [] }, consumers: [],

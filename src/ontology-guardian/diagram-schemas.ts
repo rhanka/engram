@@ -3,8 +3,7 @@
 // inventory. No executor, no validation runtime (G2: DS executes). Shapes
 // transcribe the native §2.1/§2.2/§3.2.2/§4.4.2 contracts; full behavioral
 // validation stays DS execution (U-QUAL).
-import { sha256Hex } from "./canonical.js";
-import { canonicalBytes } from "./canonical.js";
+import { constantDigest } from "./canonical.js";
 import { NATIVE_BOOLEAN_SCHEMA, NATIVE_DATE_SCHEMA, NATIVE_TEXT_SCHEMA } from "../model-schemas.js";
 import type { Digest, Pin } from "./types.js";
 import type { MigrationRefusalReason } from "./diagram-migrations.js";
@@ -20,7 +19,8 @@ export interface GovernedSchema {
 }
 
 function govern(id: string, version: string, schema: Record<string, unknown>): GovernedSchema {
-  const digest = sha256Hex(canonicalBytes(schema));
+  // NB1: the pin names the constant, so the browser table can re-serialize it before serving its digest.
+  const digest = constantDigest(`schema:${id}@${version}`, schema);
   return { pin: { id, version, contentDigest: digest }, schema, digest };
 }
 

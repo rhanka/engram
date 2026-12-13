@@ -3,7 +3,7 @@
 // from another; equal values are never used as a check.
 import { toJsonValue } from "../json-value.js";
 import type { Sha256Digest } from "../metamodel-contracts.js";
-import { canonicalBytes, digestOfPreimage, sha256Hex } from "./canonical.js";
+import { canonicalBytes, constantDigest, digestOfPreimage, sha256Hex } from "./canonical.js";
 import { isDigest } from "./types.js";
 import type { Digest, MappingEntry, Pin } from "./types.js";
 
@@ -64,7 +64,8 @@ export function contentDiagramPreimage(profile: DiagramProfileProjection): Recor
 }
 
 export function contentDiagramDigest(profile: DiagramProfileProjection): Digest {
-  return sha256Hex(canonicalBytes(contentDiagramPreimage(profile)));
+  // NB1: the profile id names the constant, so the browser table can re-serialize it before serving.
+  return constantDigest(`content:${profile.profile}`, contentDiagramPreimage(profile));
 }
 
 // --- P-PINS (§7.2): pin preimage for pinsDigest (all shapes) ---
@@ -91,8 +92,14 @@ export function pinsPreimage(input: PinsPreimageInput): Record<string, unknown> 
   };
 }
 
+/** Name of the pins constant a preimage belongs to: the pinned layers, by id and version (NB1). */
+function pinsDigestId(input: PinsPreimageInput): string {
+  const pins = [...input.layers, ...(input.ruleSheets ?? [])].map((pin) => `${pin.id}@${pin.version}`);
+  return `pins:${pins.join("+")}`;
+}
+
 export function pinsDigestOf(input: PinsPreimageInput): Digest {
-  return sha256Hex(canonicalBytes(pinsPreimage(input)));
+  return constantDigest(pinsDigestId(input), pinsPreimage(input));
 }
 
 // --- P-DELTA (§7.2): single-value declaration digests, never whole profiles ---

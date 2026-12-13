@@ -21,10 +21,17 @@ const RECORDER = `
 import { createHash } from "node:crypto";
 import { canonicalBytes } from "./canonical-core.js";
 export { canonicalBytes, tryCanonicalBytes, parseCanonicalJsonObject } from "./canonical-core.js";
-const hits = (globalThis.__ENGRAM_CONSTANT_DIGESTS__ ??= new Map());
+const rows = (globalThis.__ENGRAM_CONSTANT_ROWS__ ??= []);
+const loose = (globalThis.__ENGRAM_LOOSE_HASHES__ ??= []);
+const hash = (text) => createHash("sha256").update(text, "utf8").digest("hex");
 export function sha256Hex(text) {
-  const digest = createHash("sha256").update(text, "utf8").digest("hex");
-  hits.set(text, digest);
+  loose.push(text);
+  return hash(text);
+}
+export function constantDigest(id, preimage) {
+  const bytes = canonicalBytes(preimage);
+  const digest = hash(bytes);
+  rows.push([id, bytes, digest]);
   return digest;
 }
 export function digestOfPreimage(preimage) {
@@ -32,14 +39,15 @@ export function digestOfPreimage(preimage) {
 }
 `;
 
-/** Loads the browser entry with the recorder live, then keys every recorded preimage. */
+/** Loads the browser entry with the recorder live, then keys every declared constant by its index. */
 const HARVEST = `
 import { constantFingerprint } from "./src/ontology-guardian/constant-fingerprint.js";
 import "./src/sheet-ontology-browser.js";
-const hits = globalThis.__ENGRAM_CONSTANT_DIGESTS__ ?? new Map();
-const table = [...hits].map(([preimage, digest]) => [constantFingerprint(preimage), preimage.length, digest]);
+const rows = globalThis.__ENGRAM_CONSTANT_ROWS__ ?? [];
+const table = rows.map(([id, bytes, digest]) => [constantFingerprint(bytes), bytes.length, id, digest]);
 table.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
 globalThis.__ENGRAM_CONSTANT_TABLE__ = table;
+globalThis.__ENGRAM_UNDECLARED__ = globalThis.__ENGRAM_LOOSE_HASHES__ ?? [];
 `;
 
 /** The browser build's substitutions, so the harvest sees the graph the shipped bundle evaluates. */
@@ -74,8 +82,12 @@ function substitutions() {
 
 /**
  * Bundles the browser entry with `./canonical.js` replaced by the recorder, runs it in this process and
- * returns `[fingerprint, length, digest]` rows sorted by key. This is the Node computation of every
+ * returns `[fingerprint, length, id, digest]` rows sorted by index. This is the Node computation of every
  * module-load digest; it is the only place they are ever computed.
+ *
+ * NB1: the fingerprint is an index, so a row names the constant that owns its digest (`id`) and the browser
+ * seam re-serializes that constant before answering. A module-load digest the graph computes outside
+ * `constantDigest` is therefore undeclarable, and refuses here instead of shipping as an unproved row.
  */
 async function harvestConstantDigests() {
   const { build } = createRequire(import.meta.url)("esbuild");
@@ -90,31 +102,47 @@ async function harvestConstantDigests() {
     plugins: [substitutions()],
   });
   delete globalThis.__ENGRAM_CONSTANT_TABLE__;
+  delete globalThis.__ENGRAM_UNDECLARED__;
   const executed = new Function("module", "exports", "require", "__dirname", "__filename", result.outputFiles[0].text);
   executed({ exports: {} }, {}, createRequire(join(ROOT, "package.json")), ROOT, join(ROOT, "harvest.cjs"));
+  const undeclared = globalThis.__ENGRAM_UNDECLARED__ ?? [];
+  if (undeclared.length > 0) {
+    const heads = undeclared.map((text) => `${text.length}: ${JSON.stringify(text.slice(0, 40))}`);
+    throw new Error(`harvest found a module-load digest no library constant declares (use constantDigest):\n${heads.join("\n")}`);
+  }
   const table = globalThis.__ENGRAM_CONSTANT_TABLE__;
   if (!Array.isArray(table) || table.length === 0) throw new Error("harvest produced no constant digest");
   const keys = new Set();
-  for (const [fingerprint, bytes, digest] of table) {
+  const constants = new Map();
+  for (const [fingerprint, bytes, id, digest] of table) {
     const key = `${fingerprint}:${bytes}`;
-    if (keys.has(key)) throw new Error(`harvest collision: two library constants share the key ${key}`);
     if (!/^[0-9a-f]{16}$/.test(fingerprint) || !/^[0-9a-f]{64}$/.test(digest)) throw new Error(`harvest produced a malformed row ${key}`);
+    if (typeof id !== "string" || id.length === 0) throw new Error(`harvest produced a constant without id at ${key}`);
+    // The ids ship inside the bundle, which the Sheets host serves after stripping comment-like text (H3).
+    if (/\/\/|\/\*|<!--|-->/.test(id)) throw new Error(`harvest produced a constant id with comment-like text: ${id}`);
+    const previous = constants.get(id);
+    if (previous !== undefined && previous !== key) throw new Error(`harvest names two constants ${id}: ${previous} and ${key}`);
+    if (previous !== undefined) continue;
+    if (keys.has(key)) throw new Error(`harvest collision: two library constants share the key ${key}`);
+    constants.set(id, key);
     keys.add(key);
   }
-  return table;
+  return table.filter(([, bytes, id], at) => table.findIndex(([, other, otherId]) => other === bytes && otherId === id) === at);
 }
 
-/** The generated module: one row per constant, `[fingerprint, length, digest]`. */
+/** The generated module: one row per constant, `[fingerprint, length, id, digest]`. */
 export async function constantDigestsModule() {
   const table = await harvestConstantDigests();
-  const rows = table.map(([fingerprint, bytes, digest]) => `  ["${fingerprint}", ${bytes}, "${digest}"],`).join("\n");
+  const rows = table.map(([fingerprint, bytes, id, digest]) => `  ["${fingerprint}", ${bytes}, "${id}", "${digest}"],`).join("\n");
   const module = `// GENERATED FILE — do not edit. \`node scripts/gen-sheet-browser-data.mjs\` rewrites it.
 // B2: every digest the browser graph of \`@sentropic/engram/sheet-ontology/browser\` computes while its
 // modules evaluate, precomputed with \`node:crypto\`. The browser seam (ontology-guardian/canonical-browser.ts)
 // holds this table instead of a SHA-256, so the shipped bundle carries no unbound hash: a preimage that is
 // not a library constant here is a runtime input, and only the validated host port may hash it.
-// Rows are [64-bit FNV-1a fingerprint of the canonical preimage, its length, the digest].
-export const BROWSER_CONSTANT_DIGESTS: readonly (readonly [string, number, string])[] = [
+// Rows are [64-bit FNV-1a fingerprint of the canonical preimage, its length, the id of the constant, the
+// digest]. NB1: the fingerprint only locates the row; the seam re-serializes that constant and serves the
+// digest only when the supplied preimage is exactly equal to it.
+export const BROWSER_CONSTANT_DIGESTS: readonly (readonly [string, number, string, string])[] = [
 ${rows}
 ];
 `;

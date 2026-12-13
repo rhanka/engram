@@ -4,7 +4,7 @@
 // admission test expects missing-receipt until U-QUAL resolves (DS + Engram).
 // Production namespace/owner lookups remain U-ID; "diagram"/"engram" below
 // are the specified candidate identities, not registry evidence.
-import { canonicalBytes, sha256Hex } from "./canonical.js";
+import { constantDigest } from "./canonical.js";
 import { entryDigestOf, pinsDigestOf } from "./digests.js";
 import type { Digest, OntologyRecord, Pin } from "./types.js";
 import type { OntologyPayload, RegistryEnvelope } from "./catalog.js";
@@ -67,9 +67,10 @@ export const LOT_CORPUS_FIXTURES: readonly CorpusFixturePin[] = [
 ];
 
 export const LOT_CORPUS_REF = "engram:diagram-lot-corpus/1" as const;
-export const LOT_CORPUS_DIGEST: Digest = sha256Hex(
-  canonicalBytes({ corpus: LOT_CORPUS_REF, fixtures: LOT_CORPUS_FIXTURES.map((f) => ({ path: f.path, sha256: f.sha256 })) }),
-);
+export const LOT_CORPUS_DIGEST: Digest = constantDigest(`corpus:${LOT_CORPUS_REF}`, {
+  corpus: LOT_CORPUS_REF,
+  fixtures: LOT_CORPUS_FIXTURES.map((f) => ({ path: f.path, sha256: f.sha256 })),
+});
 
 // @1 skeleton corpora: the pinned source-document bytes themselves.
 export const GENERIC_V1_CORPUS = { ref: "engram:generic-1-minimal-corpus", digest: "76bbe5b8f1323c85a141830156a6e47cce5aa3b9198988ad5c172b1f23fbbd16" as Digest };
@@ -167,7 +168,7 @@ export const CONTRACT_DESCRIPTOR = {
   compatibilityMatrixVersion: "1",
 } as const;
 
-export const CONTRACT_CONTENT: Digest = sha256Hex(canonicalBytes({ ...CONTRACT_DESCRIPTOR }));
+export const CONTRACT_CONTENT: Digest = constantDigest("content:diagram-presentation@1", { ...CONTRACT_DESCRIPTOR });
 export const CONTRACT_PIN: Pin = { id: "diagram-presentation", version: "1", contentDigest: CONTRACT_CONTENT };
 
 export const RECORD_CONTRACT: OntologyRecord = {
