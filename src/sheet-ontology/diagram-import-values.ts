@@ -21,8 +21,9 @@ const LIFECYCLE_STATUS: Readonly<Record<MetamodelLifecycle, MetamodelNativeStatu
 const NATIVE_STATUSES: ReadonlySet<MetamodelNativeStatus> = new Set(["native", "native-draft", "native-superseded"]);
 /** §3.3: the head the merged export keeps per typed bucket, so re-export reproduces the cell bytes. */
 const HEADS: Readonly<Record<string, readonly string[]>> = { entity: ["profile", "type", "attributes"], port: ["attributes", "direction", "name", "owner", "profile", "type"] };
-/** §1/§4 P3: the marker's semantic pair is a historical selector — only the alias registry admits it. */
-const semanticSelectorOk = (sv: Record<string, unknown>): boolean => resolveSheetSelector({ family: "semantic", spelling: `${String(sv["major"])}.${String(sv["minor"])}` }).ok;
+const nonNegInt = (v: unknown): boolean => typeof v === "number" && Number.isInteger(v) && v >= 0;
+/** §1/§4 P3: the marker's semantic pair is a historical selector — the §1.2 integer guard first, then only the alias registry admits it. */
+const semanticSelectorOk = (sv: Record<string, unknown>): boolean => nonNegInt(sv["major"]) && nonNegInt(sv["minor"]) && resolveSheetSelector({ family: "semantic", spelling: `${String(sv["major"])}.${String(sv["minor"])}` }).ok;
 /** §3.2: one RFC 6901 path segment, `/` and `~` escaped so a key never splits the pointer. */
 export const escSeg = (s: string): string => s.split("~").join("~0").split(fwdSlash()).join("~1");
 /** §3.2: a `/`-shaped pointer whose segments are already unescaped, emitted with each escaped once. */

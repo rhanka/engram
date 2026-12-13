@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DIAGRAM_SEMANTIC_SCHEMA, DIAGRAM_VIEW_SCHEMA, DIAGRAM_VIEW_SCHEMA_V2 } from "../src/ontology-guardian/diagram-schemas.js";
-import { resolveSheetSelector, SHEET_SCHEMA_ALIASES, SHEET_SCHEMA_FAMILY, type SheetSelector } from "../src/sheet-ontology/sheet-schema-aliases.js";
+import { readMarker } from "../src/sheet-ontology/diagram-import-values.js";
+import type { DecodedRow, Mk } from "../src/sheet-ontology/diagram-import-rows.js";
+import { resolveSheetSelector, SHEET_SCHEMA_ALIASES, SHEET_SCHEMA_FAMILY, SHEET_SCHEMA_PORTS, type SheetSelector } from "../src/sheet-ontology/sheet-schema-aliases.js";
 
 const admit = (selector: SheetSelector) => {
   const res = resolveSheetSelector(selector);
@@ -8,19 +10,23 @@ const admit = (selector: SheetSelector) => {
   return res;
 };
 const okView = (spelling: string) => admit({ family: "view", spelling });
+const mk: Mk = (code, subjectRef, message, path = "", row = 2) => ({ origin: "engram", severity: "error", code, nativeCode: code, path, subjectRef, message, row, column: 2 });
+/** The one format marker import stage 5 accepts, carrying the candidate semantic pair verbatim. */
+const markerOf = (schemaVersion: unknown): DecodedRow => ({ cells: [], row: 2, type: "meta", key: "engram.diagram",
+  value: { format: "engram.sheet-diagram/1", documentId: "document:demo", metamodel: "graph", ref: "1", revision: 1, schemaVersion } });
 
 describe("sheet-schema-aliases selector resolution (P3)", () => {
-  it("resolves the baseline semantic pair and both view selectors independently of the format marker", () => {
-    // The format marker is never an input: the same pair and view string under `/1` and under `/0.1.0`.
-    const under = (format: string) => {
-      const marker = `format: ${format}\ndocumentId: document:demo\nschemaVersion:\n  major: 1\n  minor: 1\nrevision: 1\nviewSchemaVersion: "2"`;
-      const pair = /major: (\d+)\n {2}minor: (\d+)/.exec(marker)!;
-      return [admit({ family: "semantic", spelling: `${pair[1]}.${pair[2]}` }), admit({ family: "view", spelling: /viewSchemaVersion: "(\d+)"/.exec(marker)![1]! })];
-    };
-    const legacy = under("engram.sheet-diagram/1"), canonical = under("engram.sheet-diagram/0.1.0");
-    expect(legacy).toEqual(canonical);
-    expect(legacy.map((b) => [b.spelling, b.coordinate])).toEqual([["1.1", "0.1.0"], ["2", "0.2.0"]]);
+  it("resolves the baseline semantic pair and both view selectors from the selector alone, with no format input", () => {
+    // No format marker is ever an input: `resolveSheetSelector` reads the selector and nothing else.
+    expect([admit({ family: "semantic", spelling: "1.1" }), okView("2")].map((b) => [b.spelling, b.coordinate])).toEqual([["1.1", "0.1.0"], ["2", "0.2.0"]]);
     expect(["1", "2", "0.1.0", "0.2.0"].map((s) => okView(s).coordinate)).toEqual(["0.1.0", "0.2.0", "0.1.0", "0.2.0"]);
+  });
+
+  it("readMarker admits the baseline pair under the /1 marker and refuses every non-integer pair there", () => {
+    expect(readMarker(markerOf({ major: 1, minor: 1 }), mk).ok).toBe(true);
+    const reading = (sv: unknown) => { const read = readMarker(markerOf(sv), mk); return read.ok ? "admitted" : read.diagnostics.map((d) => d.path).join(","); };
+    // §1.2 #18 integer guard first: quoted, array and string-minor pairs never reach the alias lookup.
+    expect([{ major: "1", minor: "1" }, { major: [1], minor: [1] }, { major: 0, minor: "1.0" }, { major: 2, minor: 0 }].map(reading)).toEqual(Array(4).fill("/schemaVersion"));
   });
 
   it("carries the exact source schema digest and original identity of the governed schemas", () => {
@@ -32,6 +38,8 @@ describe("sheet-schema-aliases selector resolution (P3)", () => {
 
   it("refuses an embedded digest that is not the exact source view-schema digest", () => {
     expect(resolveSheetSelector({ family: "view", spelling: "2", digest: DIAGRAM_VIEW_SCHEMA.digest })).toEqual({ ok: false, code: "pin-mismatch" });
+    // The wired ports verify the digest: an always-true stub would admit this cross-schema pin.
+    expect(SHEET_SCHEMA_ALIASES.resolve({ family: SHEET_SCHEMA_FAMILY, namespace: "view", legacy: "1", digest: DIAGRAM_VIEW_SCHEMA_V2.digest }, SHEET_SCHEMA_PORTS)).toEqual({ ok: false, code: "pin-mismatch" });
   });
 
   it("refuses unknown selectors with a closed code", () => {
@@ -40,10 +48,11 @@ describe("sheet-schema-aliases selector resolution (P3)", () => {
   });
 
   it("refuses conflicting selectors: the tuple says 1.1 while the canonical spelling says 0.2.0", () => {
-    const ports = { checkGrammar: () => true, verifyPin: () => true };
-    expect(SHEET_SCHEMA_ALIASES.resolve({ family: SHEET_SCHEMA_FAMILY, namespace: "semantic", legacy: "1.1", tuple: [0, 2, 0] }, ports)).toEqual({ ok: false, code: "conflicting-fields" });
-    expect(SHEET_SCHEMA_ALIASES.resolve({ family: SHEET_SCHEMA_FAMILY, namespace: "view", legacy: "2", tuple: [0, 2, 0] }, ports)).toMatchObject({ ok: true, coordinate: "0.2.0" });
+    expect(SHEET_SCHEMA_ALIASES.resolve({ family: SHEET_SCHEMA_FAMILY, namespace: "semantic", legacy: "1.1", tuple: [0, 2, 0] }, SHEET_SCHEMA_PORTS)).toEqual({ ok: false, code: "conflicting-fields" });
+    expect(SHEET_SCHEMA_ALIASES.resolve({ family: SHEET_SCHEMA_FAMILY, namespace: "view", legacy: "2", tuple: [0, 2, 0] }, SHEET_SCHEMA_PORTS)).toMatchObject({ ok: true, coordinate: "0.2.0" });
     expect(resolveSheetSelector({ family: "semantic", spelling: "1.1", canonical: "0.2.0" })).toEqual({ ok: false, code: "conflicting-fields" });
     expect(resolveSheetSelector({ family: "semantic", spelling: "1.1", canonical: "0.1.0" })).toMatchObject({ ok: true, coordinate: "0.1.0" });
+    expect(resolveSheetSelector({ family: "view", spelling: "2", canonical: "0.1.0" })).toEqual({ ok: false, code: "conflicting-fields" });
+    expect(resolveSheetSelector({ family: "view", spelling: "2", canonical: "0.2.0" })).toMatchObject({ ok: true, coordinate: "0.2.0" });
   });
 });
