@@ -5,6 +5,8 @@ import type { Pin } from "../ontology-guardian/types.js";
 import { hashOntologyPresentation } from "../ontology-profile.js";
 import { isRecord } from "../profile-validate.js";
 import type { NormalizedOntologyProfile } from "../types.js";
+import { compareVersions, parseFormatVersion } from "../sheet-ontology/format-version.js";
+import { buildAliases, type AliasPorts } from "../sheet-ontology/version-aliases.js";
 import {
   createMetamodelDiagnostic,
   type MetamodelDiagnostic,
@@ -12,6 +14,37 @@ import {
 } from "./diagnostics.js";
 
 export const SUPPORTED_METAMODEL_VERSION = "engram.metamodel/v1" as const;
+export const CANONICAL_METAMODEL_VERSION = "engram.metamodel/0.1.0" as const;
+export const LEGACY_V0_METAMODEL_VERSION = "engram.metamodel/legacy-v0" as const;
+const METAMODEL_FAMILY = "engram.metamodel";
+const METAMODEL_ALIASES = (() => { const r = buildAliases([{ family: METAMODEL_FAMILY, legacy: SUPPORTED_METAMODEL_VERSION, separator: `${METAMODEL_FAMILY}/`, target: "0.1.0" }]); if (!r.ok) throw new Error(r.code); return r.registry; })();
+const V1_PORTS: AliasPorts = { checkGrammar: (c) => c.legacy === SUPPORTED_METAMODEL_VERSION, verifyPin: () => true };
+
+export type MetamodelVersionDispatch =
+  | { readonly ok: true; readonly authored: string; readonly coordinate: typeof CANONICAL_METAMODEL_VERSION; readonly version: "0.1.0"; readonly historical: boolean; readonly converted: boolean }
+  | { readonly ok: false; readonly code: "MM_IDENTITY_MISSING_REQUIRED" | "MM_IDENTITY_UNKNOWN_METAMODEL_VERSION" };
+
+/** Validates authored `engram.metamodel/{v1,0.1.0}` tags; converts `legacy-v0` only via explicit selector. */
+export function dispatchMetamodelVersion(raw: unknown, options?: { readonly conversionSelector?: string; readonly sink?: ValidationSink }): MetamodelVersionDispatch {
+  const refuse = (code: "MM_IDENTITY_MISSING_REQUIRED" | "MM_IDENTITY_UNKNOWN_METAMODEL_VERSION", msg: string): MetamodelVersionDispatch => {
+    if (options?.sink) addError(options.sink, code, "metamodel_version", msg);
+    return { ok: false, code };
+  };
+  if (!isNonEmptyString(raw)) return refuse("MM_IDENTITY_MISSING_REQUIRED", "metamodel_version is required");
+  const parsed = raw.startsWith(`${METAMODEL_FAMILY}/`) ? parseFormatVersion(raw.slice(METAMODEL_FAMILY.length + 1)) : null;
+  if (parsed?.ok && compareVersions(parsed.tuple, [0, 1, 0]) === 0) return { ok: true, authored: CANONICAL_METAMODEL_VERSION, coordinate: CANONICAL_METAMODEL_VERSION, version: "0.1.0", historical: false, converted: false };
+  const aliased = METAMODEL_ALIASES.resolve({ family: METAMODEL_FAMILY, legacy: raw }, V1_PORTS);
+  if (aliased.ok) return { ok: true, authored: aliased.spelling, coordinate: CANONICAL_METAMODEL_VERSION, version: "0.1.0", historical: true, converted: false };
+  if (raw === LEGACY_V0_METAMODEL_VERSION && options?.conversionSelector === LEGACY_V0_METAMODEL_VERSION) return { ok: true, authored: LEGACY_V0_METAMODEL_VERSION, coordinate: CANONICAL_METAMODEL_VERSION, version: "0.1.0", historical: true, converted: true };
+  return refuse("MM_IDENTITY_UNKNOWN_METAMODEL_VERSION", `Unsupported metamodel_version ${raw}`);
+}
+
+/** Explicitly converts a `legacy-v0` metamodel document to canonical `0.1.0` without mutating input. */
+export function convertLegacyMetamodelV0<T extends Record<string, unknown>>(doc: T, selector: unknown): { readonly ok: true; readonly document: Omit<T, "metamodel_version"> & { readonly metamodel_version: typeof CANONICAL_METAMODEL_VERSION } } | { readonly ok: false; readonly code: "MM_IDENTITY_MISSING_REQUIRED" | "MM_IDENTITY_UNKNOWN_METAMODEL_VERSION" } {
+  const res = selector === LEGACY_V0_METAMODEL_VERSION ? dispatchMetamodelVersion(isRecord(doc) ? doc.metamodel_version : undefined, { conversionSelector: selector }) : { ok: false as const, code: "MM_IDENTITY_UNKNOWN_METAMODEL_VERSION" as const };
+  if (!res.ok || !res.converted) return { ok: false, code: res.ok ? "MM_IDENTITY_UNKNOWN_METAMODEL_VERSION" : res.code };
+  return { ok: true, document: { ...doc, metamodel_version: CANONICAL_METAMODEL_VERSION } };
+}
 export const VALID_LINEAGES: ReadonlySet<string> = new Set<LineageId>(["archi", "h2a", "track", "engram"]);
 export const SHA256_DIGEST_RE = /^sha256:[0-9a-f]{64}$/;
 export const TEMPLATE_ID_RE = /^[A-Za-z][A-Za-z0-9._-]{0,127}$/;
