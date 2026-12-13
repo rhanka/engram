@@ -2,7 +2,9 @@
 // Contract engram.codec-port/0.1: one module, pure, no I/O. E1 publishes the
 // contract, the closed inventories, the request validator, the plan, result and
 // pull checks, and the registry; E2 the key derivations, the rank facts, the
-// binding ledger, the sealed state, the disposition report and the reader bounds.
+// binding ledger, the sealed state, the disposition report and the reader bounds;
+// E4 the bounded XML reader and writer. The raw tokenizer stays internal, so no
+// entry publishes a lexical surface without the reader's bounds.
 // No codec is registered here (E3 adds the first).
 export * from "./codes.js";
 export * from "./order.js";
@@ -24,3 +26,5 @@ export * from "./registry.js";
 export * from "./plan-check.js";
 export * from "./result-check.js";
 export * from "./pull-bound.js";
+export * from "./xml-read.js";
+export * from "./xml-write.js";
