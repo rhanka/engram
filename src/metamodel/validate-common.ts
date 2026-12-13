@@ -5,7 +5,6 @@ import type { Pin } from "../ontology-guardian/types.js";
 import { hashOntologyPresentation } from "../ontology-profile.js";
 import { isRecord } from "../profile-validate.js";
 import type { NormalizedOntologyProfile } from "../types.js";
-import { compareVersions, parseFormatVersion } from "../sheet-ontology/format-version.js";
 import { buildAliases, type AliasPorts } from "../sheet-ontology/version-aliases.js";
 import {
   createMetamodelDiagnostic,
@@ -37,10 +36,14 @@ export function dispatchMetamodelVersion(raw: unknown, options?: { readonly conv
     return { ok: false, code };
   };
   if (!isNonEmptyString(raw)) return refuse("MM_IDENTITY_MISSING_REQUIRED", "metamodel_version is required");
-  const parsed = raw.startsWith(`${METAMODEL_FAMILY}/`) ? parseFormatVersion(raw.slice(METAMODEL_FAMILY.length + 1)) : null;
-  if (parsed?.ok && compareVersions(parsed.tuple, [0, 1, 0]) === 0) return { ok: true, authored: CANONICAL_METAMODEL_VERSION, coordinate: CANONICAL_METAMODEL_VERSION, version: "0.1.0", historical: false, converted: false };
-  const aliased = METAMODEL_ALIASES.resolve({ family: METAMODEL_FAMILY, legacy: raw }, V1_PORTS);
-  if (aliased.ok) return { ok: true, authored: aliased.spelling, coordinate: CANONICAL_METAMODEL_VERSION, version: "0.1.0", historical: true, converted: false };
+  // A document declaring the canonical format carries the canonical tag spelled exactly — string equality with the
+  // canonical literal, as `digests.ts` already does. No other spelling that merely reaches the same tuple is admitted,
+  // and the alias registry resolves the historical tag alone.
+  if (raw === CANONICAL_METAMODEL_VERSION) return { ok: true, authored: CANONICAL_METAMODEL_VERSION, coordinate: CANONICAL_METAMODEL_VERSION, version: "0.1.0", historical: false, converted: false };
+  if (raw === SUPPORTED_METAMODEL_VERSION) {
+    const aliased = METAMODEL_ALIASES.resolve({ family: METAMODEL_FAMILY, legacy: raw }, V1_PORTS);
+    if (aliased.ok) return { ok: true, authored: aliased.spelling, coordinate: CANONICAL_METAMODEL_VERSION, version: "0.1.0", historical: true, converted: false };
+  }
   if (raw === LEGACY_V0_METAMODEL_VERSION && options?.conversionSelector === LEGACY_V0_METAMODEL_VERSION) return { ok: true, authored: LEGACY_V0_METAMODEL_VERSION, coordinate: CANONICAL_METAMODEL_VERSION, version: "0.1.0", historical: true, converted: true };
   return refuse("MM_IDENTITY_UNKNOWN_METAMODEL_VERSION", `Unsupported metamodel_version ${raw}; expected ${SUPPORTED_METAMODEL_VERSIONS.join(" or ")}`);
 }

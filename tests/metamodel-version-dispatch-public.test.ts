@@ -98,6 +98,22 @@ describe("metamodel version dispatch through the public validator (F3)", () => {
       .toMatchObject({ ok: false, code: "cross-tag-replay" });
   });
 
+  it("refuses every spelling that reaches the canonical tuple without the canonical tag", () => {
+    const lookalikes = [
+      "0.1.0", "engram.metamodel/0.1.0+build.7", "engram.metamodel/0.1.0-rc.1", "engram.metamodel/0.1", "engram.metamodel/0.1.0.0",
+      "engram.metamodel/00.1.0", "engram.metamodel/01.0.0", "engram.metamodel/1.0.0", "engram.metamodel/v0.1.0",
+      "engram.metamodel/v1.0", "engram.metamodel/v1.0.0", "engram.metamodel/V1",
+    ];
+    for (const spelling of lookalikes) {
+      const refused = validateTemplateAgainstMetamodel(template(spelling));
+      expect(refused.status).toBe("refused-metamodel-invalid");
+      expect(codesOf(refused)).toEqual(["MM_IDENTITY_UNKNOWN_METAMODEL_VERSION"]);
+    }
+    for (const tag of [SUPPORTED_METAMODEL_VERSION, CANONICAL_METAMODEL_VERSION]) {
+      expect(validateTemplateAgainstMetamodel(template(tag)).status).toBe("accepted");
+    }
+  });
+
   it("converts legacy-v0 only through the explicit selector and keeps historical digest fields", () => {
     const historical = Object.freeze({
       metamodel_version: LEGACY_V0_METAMODEL_VERSION, lineage: "engram", id: "sentropic.f3-legacy", version: "0.9.0",
