@@ -5,7 +5,7 @@ describe("plan graph queries", () => {
   it("follows forward blocks and reverse dependencies through three levels", async () => {
     const { graph } = fixture();
     const { blockedBy } = await import("../src/plan-graph/index.js");
-    const result = blockedBy(graph, "blocker-A");
+    const result = blockedBy(graph, "blocker-A", { workPackageDoneStages: [] });
     expect(result.impacted?.map(({ id, depth }) => [id, depth])).toEqual([
       ["lot-1", 1], ["lot-2", 2], ["lot-3", 3], ["lot-5", 1],
     ]);
@@ -16,6 +16,18 @@ describe("plan graph queries", () => {
     ]);
     expect(blockedBy(graph, "lot-1")).toMatchObject({ impacted: [], reason: "resolved" });
     expect(blockedBy(graph, "absent")).toMatchObject({ ok: false, reason: "unknown-node" });
+  });
+
+  it("reports a done intermediate and stops traversal there", async () => {
+    const { graph } = fixture();
+    const { blockedBy } = await import("../src/plan-graph/index.js");
+    expect(blockedBy(graph, "blocker-A").impacted).toMatchObject([
+      { id: "lot-1", depth: 1, done: true }, { id: "lot-5", depth: 1 },
+    ]);
+    graph.setNodeAttribute("lot-1", "stage", "queued");
+    expect(blockedBy(graph, "blocker-A").impacted).toContainEqual(
+      expect.objectContaining({ id: "lot-2", depth: 2 }),
+    );
   });
 
   it("finds the critical path through a delivered objective and zeroes done work", async () => {

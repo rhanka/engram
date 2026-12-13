@@ -21,7 +21,7 @@ type NodeType = typeof nodeTypes[number];
 type PlanNode = { id: string; type: NodeType; attrs: Record<string, unknown> };
 const endpoints = {
   depends_on: [["WorkPackage"], ["WorkPackage"]],
-  blocks: [["Constraint", "WorkPackage"], ["WorkPackage"]],
+  blocks: [["Constraint", "WorkPackage"], ["WorkPackage", "Resource"]],
   consumes: [["WorkPackage"], ["Resource"]],
   serves_objective: [["WorkPackage", "Deliverable"], ["Goal", "Outcome"]],
   delivers: [["WorkPackage"], ["Deliverable"]],

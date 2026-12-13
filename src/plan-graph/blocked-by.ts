@@ -12,7 +12,7 @@ export function blockedBy(graph: Graph, id: string, opts: PlanOptions = {}) {
   }
 
   const queue = [id];
-  const visits = new Map<string, { parent: string; edge: PlanEdge }>();
+  const visits = new Map<string, { parent: string; edge: PlanEdge; done: boolean }>();
   for (const current of queue) {
     const next = [
       ...plan.from(current).filter(edge => edge.relation === "blocks")
@@ -22,8 +22,9 @@ export function blockedBy(graph: Graph, id: string, opts: PlanOptions = {}) {
     ].sort((a, b) => compareIds(a.id, b.id) || compareIds(a.edge.relation, b.edge.relation));
     for (const neighbor of next) {
       if (neighbor.id === id || visits.has(neighbor.id)) continue;
-      visits.set(neighbor.id, { parent: current, edge: neighbor.edge });
-      queue.push(neighbor.id);
+      const done = plan.done(plan.nodes.get(neighbor.id)!);
+      visits.set(neighbor.id, { parent: current, edge: neighbor.edge, done });
+      if (!done) queue.push(neighbor.id);
     }
   }
 
@@ -31,7 +32,10 @@ export function blockedBy(graph: Graph, id: string, opts: PlanOptions = {}) {
     const node = plan.nodes.get(target)!;
     const via: PlanEdge[] = [];
     for (let visit = visits.get(target); visit; visit = visits.get(visit.parent)) via.push(visit.edge);
-    return { id: target, label: plan.label(node), type: node.type, depth: via.length, via: via.reverse() };
+    return {
+      id: target, label: plan.label(node), type: node.type, done: visits.get(target)!.done,
+      depth: via.length, via: via.reverse(),
+    };
   });
   return { ok: true, impacted, warnings: plan.warnings() } as const;
 }
