@@ -28,7 +28,7 @@ export type PilotSource = PilotSourceCommon & (
 export interface PilotPlan {
   schema: typeof PILOT_SCHEMA;
   cutoffs: Record<Split, string>;
-  profile: { schemaSha256: string; grammars: Record<Language, string> };
+  profile: { schemaSha256: string; grammars: Record<Language, string>; grammarLockSha256: string };
   profileSha256: string;
   byteToToken: { tokenizerRevision: string; tokenizerSha256: string; encoding: string; span: string; interval: string; flags: string };
   repositories: PilotRepository[];
