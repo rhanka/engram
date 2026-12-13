@@ -6,6 +6,7 @@ import { isRecord } from "./check-internal.js";
 import { sortDiagnostics } from "./order.js";
 import type { KeyedTuple } from "./keys.js";
 import type { LedgerEntry } from "./ledger.js";
+import type { CarrierSemanticSubgraph, CarrierViewDocument } from "./carrier-projection.js";
 
 export const CARRIER_FORMAT = "engram.carrier/0.1.0" as const;
 
@@ -41,8 +42,8 @@ export interface CarrierInput {
   readonly frame: string;
   readonly documentDigest: string;
   readonly projectionDigest: string;
-  readonly semanticSubgraph: unknown;
-  readonly viewDocument: unknown;
+  readonly semanticSubgraph: CarrierSemanticSubgraph;
+  readonly viewDocument: CarrierViewDocument;
   readonly ranks?: readonly Rank[];
   readonly tuples: readonly KeyedTuple[];
   readonly ledger?: readonly LedgerEntry[];

@@ -15,9 +15,20 @@
     "geometry": { "type": "array", "items": { "$ref": "#/$defs/geometry" } }
   },
   "$defs": {
-    "nonBlank": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "unicode": { "type": "string", "pattern": "^(?:[^\\uD800-\\uDFFF]|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF])*$" },
+    "nonBlank": { "type": "string", "$ref": "#/$defs/unicode", "minLength": 1, "pattern": "\\S" },
     "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-    "attrs": { "type": "object" },
+    "attrs": {
+      "type": "object", "propertyNames": { "$ref": "#/$defs/unicode" },
+      "additionalProperties": { "$ref": "#/$defs/jsonValue" }
+    },
+    "jsonValue": {
+      "anyOf": [
+        { "type": "null" }, { "type": "boolean" }, { "type": "number" },
+        { "$ref": "#/$defs/unicode" }, { "$ref": "#/$defs/attrs" },
+        { "type": "array", "items": { "$ref": "#/$defs/jsonValue" } }
+      ]
+    },
     "sourceRef": {
       "type": "object", "additionalProperties": false, "required": ["entry", "fingerprint"],
       "properties": { "entry": { "$ref": "#/$defs/nonBlank" }, "fingerprint": { "$ref": "#/$defs/nonBlank" } }
@@ -37,7 +48,7 @@
     },
     "part": {
       "type": "object", "additionalProperties": false, "required": ["id", "name", "attributes"],
-      "properties": { "id": { "$ref": "#/$defs/nonBlank" }, "name": { "type": "string" }, "attributes": { "$ref": "#/$defs/attrs" } }
+      "properties": { "id": { "$ref": "#/$defs/nonBlank" }, "name": { "$ref": "#/$defs/unicode" }, "attributes": { "$ref": "#/$defs/attrs" } }
     },
     "element": {
       "type": "object", "additionalProperties": false,
@@ -45,7 +56,7 @@
       "properties": {
         "entity": { "$ref": "#/$defs/nonBlank" }, "owner": { "$ref": "#/$defs/nonBlank" },
         "profile": { "$ref": "#/$defs/nonBlank" }, "type": { "$ref": "#/$defs/nonBlank" },
-        "name": { "type": "string" }, "attributes": { "$ref": "#/$defs/attrs" },
+        "name": { "$ref": "#/$defs/unicode" }, "attributes": { "$ref": "#/$defs/attrs" },
         "parts": { "type": "array", "items": { "$ref": "#/$defs/part" } }
       }
     },
@@ -63,7 +74,7 @@
       "properties": {
         "relation": { "$ref": "#/$defs/nonBlank" }, "owner": { "$ref": "#/$defs/nonBlank" },
         "profile": { "$ref": "#/$defs/nonBlank" }, "type": { "$ref": "#/$defs/nonBlank" },
-        "name": { "type": "string" }, "attributes": { "$ref": "#/$defs/attrs" },
+        "name": { "$ref": "#/$defs/unicode" }, "attributes": { "$ref": "#/$defs/attrs" },
         "ends": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/$defs/relEnd" } }
       }
     },
@@ -97,7 +108,7 @@
       "type": "object", "additionalProperties": false, "required": ["document", "projection"],
       "properties": {
         "document": { "$ref": "#/$defs/sha256" },
-        "projection": { "type": "object", "additionalProperties": { "$ref": "#/$defs/sha256" } }
+        "projection": { "type": "object", "propertyNames": { "$ref": "#/$defs/unicode" }, "additionalProperties": { "$ref": "#/$defs/sha256" } }
       }
     },
     "box": {
@@ -118,8 +129,8 @@
       "properties": {
         "view": { "$ref": "#/$defs/nonBlank" }, "frame": { "$ref": "#/$defs/nonBlank" },
         "origin": { "enum": ["scene", "preserved"] }, "digest": { "$ref": "#/$defs/sha256" },
-        "boxes": { "type": "object", "additionalProperties": { "$ref": "#/$defs/box" } },
-        "routes": { "type": "object", "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/point" } } }
+        "boxes": { "type": "object", "propertyNames": { "$ref": "#/$defs/unicode" }, "additionalProperties": { "$ref": "#/$defs/box" } },
+        "routes": { "type": "object", "propertyNames": { "$ref": "#/$defs/unicode" }, "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/point" } } }
       }
     }
   }

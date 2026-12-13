@@ -1,8 +1,9 @@
 // engram.diagram-pivot/0.1.0 — closed pivot schema and runtime validator (P1).
 // Design: r1 §1, r2 §3, owner decision 13/12 (0.1.0 semver).
 import schemaJson from "./schema/pivot-0.1.0.json" with { type: "json" };
+import { tryCanonicalBytes } from "../ontology-guardian/canonical.js";
 import type { CodecDiagnostic } from "./port.js";
-import { invalid, isRecord, refuse } from "./check-internal.js";
+import { deepFreeze, invalid, isRecord, refuse } from "./check-internal.js";
 import {
   DIGESTS_FIELDS,
   ELEMENT_FIELDS,
@@ -20,15 +21,9 @@ import {
   SOURCE_REF_FIELDS,
 } from "./contract-fields.js";
 import type { PivotDocument, PivotValidation } from "./contract-fields.js";
-import { checkDigest, checkNonBlank, checkObject, checkOptNonBlank, checkOptNonBlank as _o, readGeometry, readViews } from "./contract-views.js";
+import { checkDigest, checkNonBlank, checkObject, checkOptNonBlank, readGeometry, readViews } from "./contract-views.js";
 
 export * from "./contract-fields.js";
-
-function deepFreeze<T>(value: T): T {
-  if (typeof value !== "object" || value === null || Object.isFrozen(value)) return value;
-  for (const nested of Object.values(value as Record<string, unknown>)) deepFreeze(nested);
-  return Object.freeze(value);
-}
 
 export const PIVOT_SCHEMA = deepFreeze(schemaJson);
 
@@ -107,7 +102,7 @@ function readRelations(value: unknown, path: string, diagnostics: CodecDiagnosti
       if (!checkObject(end, REL_END_FIELDS, REL_END_REQUIRED, ep, diagnostics)) return;
       if (end.role !== undefined) checkNonBlank(end.role, `${ep}.role`, diagnostics);
       if (end.entity !== undefined) checkNonBlank(end.entity, `${ep}.entity`, diagnostics);
-      for (const opt of ["part", "multiplicity", "roleName"] as const) _o(end, opt, ep, diagnostics);
+      for (const opt of ["part", "multiplicity", "roleName"] as const) checkOptNonBlank(end, opt, ep, diagnostics);
     });
   });
 }
@@ -124,6 +119,8 @@ function readDigests(value: unknown, path: string, diagnostics: CodecDiagnostic[
 
 /** Validates a pivot document against the closed `engram.diagram-pivot/0.1.0` contract. */
 export function validatePivotDocument(value: unknown): PivotValidation {
+  // Check the whole JSON domain before reading fields, including attribute trees and map keys.
+  if (tryCanonicalBytes(value) === null) return refuse([invalid("", "pivot must be RFC 8785 JSON")]);
   const diagnostics: CodecDiagnostic[] = [];
   if (!checkObject(value, PIVOT_FIELDS, PIVOT_REQUIRED, "", diagnostics)) return refuse(diagnostics);
   if (value.format !== undefined && value.format !== PIVOT_FORMAT) {

@@ -6,6 +6,7 @@ import { DIGEST_PATTERN, checkKeyTuples } from "./keys.js";
 import type { KeyedTuple } from "./keys.js";
 import { checkLedger } from "./ledger.js";
 import { rankTable } from "./ranks.js";
+import { validSemanticSubgraph, validViewDocument } from "./carrier-projection.js";
 import {
   CARRIER_FIELDS,
   CARRIER_FORMAT,
@@ -34,8 +35,7 @@ function checkExpected(carrier: PivotCarrier, expected: Partial<Baseline>, out: 
   }
 }
 
-/** Verifies carrier integrity and facet digests; an altered digest yields `unverified`. */
-export function verifyCarrier(carrier: unknown, expected?: Partial<Baseline>): CarrierVerification {
+function checkCarrier(carrier: unknown, expected?: Partial<Baseline>): CarrierVerification {
   if (carrier === null || carrier === undefined) {
     return unverified([{ kind: "unverified", code: "codec-carrier-missing", message: "carrier is missing", path: "" }]);
   }
@@ -67,19 +67,25 @@ export function verifyCarrier(carrier: unknown, expected?: Partial<Baseline>): C
   if (!view.ok) diags.push(mismatch("view", "view is not RFC 8785 canonical JSON"));
   if (sem.ok && sha256Hex(carrier.semantic as string) !== carrier.semanticDigest) {
     diags.push(mismatch("semanticDigest", "semanticDigest mismatch"));
+  } else if (sem.ok && !validSemanticSubgraph(sem.parsed)) {
+    diags.push(mismatch("semantic", "invalid semantic subgraph"));
   }
   const rankRes = rankTable(carrier.ranks as readonly Rank[]);
   if (rankRes.status !== "ok") diags.push(mismatch("ranks", "ranks invalid"));
   if (view.ok && rankRes.status === "ok" && digestOfPreimage([view.parsed, carrier.ranks]) !== carrier.viewDigest) {
     diags.push(mismatch("viewDigest", "viewDigest mismatch"));
+  } else if (view.ok && !validViewDocument(view.parsed)) {
+    diags.push(mismatch("view", "invalid view document"));
   }
   if (carrier.placements !== undefined && !validPlacements(carrier.placements)) {
     diags.push(mismatch("placements", "invalid placements"));
   } else if (digestOfPreimage(carrier.placements ?? {}) !== carrier.geometryDigest) {
     diags.push(mismatch("geometryDigest", "geometryDigest mismatch"));
   }
-  const tupleRes = checkKeyTuples(carrier.tuples as readonly KeyedTuple[]);
-  if (tupleRes.status !== "ok") diags.push(mismatch("tuples", "tuple key verification failed"));
+  if (!Array.isArray(carrier.tuples) || carrier.tuples.some((tuple) => !isRecord(tuple))
+    || checkKeyTuples(carrier.tuples as readonly KeyedTuple[]).status !== "ok") {
+    diags.push(mismatch("tuples", "tuple key verification failed"));
+  }
   if (carrier.ledger !== undefined) {
     const ledgerRes = checkLedger(carrier.ledger, "ledger");
     if (ledgerRes.status === "unverified") diags.push(...ledgerRes.diagnostics);
@@ -87,4 +93,13 @@ export function verifyCarrier(carrier: unknown, expected?: Partial<Baseline>): C
   }
   if (expected) checkExpected(carrier as unknown as PivotCarrier, expected, diags);
   return diags.length === 0 ? { status: "ok", carrier: carrier as unknown as PivotCarrier } : unverified(diags);
+}
+
+/** Verifies carrier integrity and facet digests; malformed carriers are unverified. */
+export function verifyCarrier(carrier: unknown, expected?: Partial<Baseline>): CarrierVerification {
+  try {
+    return checkCarrier(carrier, expected);
+  } catch {
+    return unverified([mismatch("", "carrier could not be verified")]);
+  }
 }
