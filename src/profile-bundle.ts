@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Sha256Digest } from "./metamodel-contracts.js";
 import { canonicalBytes, digestOfPreimage, sha256Hex } from "./ontology-guardian/canonical.js";
 import { stableForHash, toInternalDigest } from "./ontology-guardian/digests.js";
-import { isDigest, type Digest } from "./ontology-guardian/types.js";
+import { isDigest, type Digest, type Pin } from "./ontology-guardian/types.js";
 import { deepFreeze, getAuthoredOntologyProfile, normalizeOntologyProfile, parseOntologyProfile, validateOntologyProfile } from "./ontology-profile.js";
 import { INVALID_RELATION_CARDINALITY, isRecord as isPlainObj } from "./profile-validate.js";
 import type {
@@ -19,6 +19,7 @@ import { hashOntologyProfile } from "./ontology-profile.js";
 import { classifyRowDomainDelta } from "./ontology-guardian/row-domain-compat.js";
 import { validateModelGovernance, type ModelGovernance, type QualifiedPin } from "./model-governance.js";
 import { classifyV1Compatibility } from "./metamodel/semver-gate.js";
+import { buildAliases } from "./sheet-ontology/version-aliases.js";
 export type { Digest, Pin } from "./ontology-guardian/types.js";
 export type { Cardinality, EnumDomain, FieldPair, LogicalType, ModelAttribute, ModelEdge, ModelEndpoints, ModelHeader, ModelNode, ModelRow, Names, Reference, TextDomain } from "./model-schemas.js";
 export type { ChangeCapture, ColumnGovernance, ModelGovernance, PiiCategory, QualifiedPin, Retention, SealedModelGovernance, StorageNeeds, TenantScope } from "./model-governance.js";
@@ -831,6 +832,71 @@ function resolveComparableSide(input: ProfileComparableInput): {
     return { bundle: out.result.bundle, parsedDoc: out.parsedDoc, eligibleForStructuralRemoval: true, issues: [] };
   }
   return { bundle: null, parsedDoc: out.parsedDoc, eligibleForStructuralRemoval: out.eligibleForStructuralRemoval, issues: out.result.errors };
+}
+
+const PROFILE_BUNDLE_FAMILY = "engram.profile-bundle";
+const PROFILE_BUNDLE_FORMAT_VERSION = "0.1.0";
+export const PROFILE_BUNDLE_SCHEMA_0_1_0 = `${PROFILE_BUNDLE_FAMILY}/${PROFILE_BUNDLE_FORMAT_VERSION}` as const;
+const bundleAliases = (() => {
+  const built = buildAliases([{ family: PROFILE_BUNDLE_FAMILY, legacy: PROFILE_BUNDLE_SCHEMA_V1, target: PROFILE_BUNDLE_FORMAT_VERSION, separator: `${PROFILE_BUNDLE_FAMILY}/` }]);
+  if (!built.ok) throw new Error(built.code);
+  return built.registry;
+})();
+
+export interface CanonicalProfileBundle extends Omit<ProfileBundleV1, "schema"> {
+  readonly schema: typeof PROFILE_BUNDLE_SCHEMA_0_1_0;
+  readonly profilePin: Pin;
+  readonly predecessor: Pick<ProfileBundleV1, "schema" | "digest">;
+}
+export type BundleProfileCanonicalResult =
+  | (Omit<Extract<BundleProfileResult, { ok: true }>, "bundle"> & { readonly bundle: CanonicalProfileBundle })
+  | Extract<BundleProfileResult, { ok: false }>;
+export type ProfileBundleVerification =
+  | { readonly ok: true; readonly schema: ProfileBundleV1["schema"] | CanonicalProfileBundle["schema"]; readonly digest: Digest }
+  | { readonly ok: false; readonly code: "invalid-bundle" | "unsupported-bundle-format" | "digest-mismatch" | "pin-mismatch" };
+
+function canonicalBundleMetadata(bundle: ProfileBundleV1) {
+  return {
+    schema: PROFILE_BUNDLE_SCHEMA_0_1_0,
+    profilePin: { id: bundle.profileId, version: bundle.profileVersion, contentDigest: bundle.profileHash },
+    predecessor: { schema: bundle.schema, digest: bundle.digest },
+  };
+}
+
+export function bundleProfileCanonical(...args: Parameters<typeof bundleProfile>): BundleProfileCanonicalResult {
+  const result = bundleProfile(...args);
+  if (!result.ok) return result;
+  const metadata = canonicalBundleMetadata(result.bundle);
+  // The predecessor digest commits to the unchanged document and registry preimage.
+  return deepFreeze({ ...result, bundle: { ...result.bundle, ...metadata, digest: digestOfPreimage(metadata) } });
+}
+
+export function verifyProfileBundle(input: unknown): ProfileBundleVerification {
+  try {
+    if (!isPlainObj(input) || !Object.hasOwn(input, "schema")) return { ok: false, code: "invalid-bundle" };
+    const { schema, digest, profilePin, predecessor } = input;
+    if (schema === PROFILE_BUNDLE_SCHEMA_0_1_0) {
+      const historical = isPlainObj(predecessor) && resolveComparableSide({
+        ...input, schema: PROFILE_BUNDLE_SCHEMA_V1, digest: predecessor.digest,
+      } as ProfileBundleV1).bundle;
+      if (!historical) return { ok: false, code: "digest-mismatch" };
+      const metadata = canonicalBundleMetadata(historical);
+      if (tryCanonicalBytes(profilePin) !== canonicalBytes(metadata.profilePin) ||
+          tryCanonicalBytes(predecessor) !== canonicalBytes(metadata.predecessor)) return { ok: false, code: "pin-mismatch" };
+      return digest === digestOfPreimage(metadata) ? { ok: true, schema, digest } : { ok: false, code: "digest-mismatch" };
+    }
+    const alias = bundleAliases.resolve({
+      family: PROFILE_BUNDLE_FAMILY, legacy: typeof schema === "string" ? schema : "",
+    }, {
+      checkGrammar: () => !Object.hasOwn(input, "profilePin") && !Object.hasOwn(input, "predecessor") &&
+        resolveComparableSide(input as unknown as ProfileBundleV1).bundle !== null,
+      verifyPin: () => true,
+    });
+    if (!alias.ok) return { ok: false, code: alias.code === "unknown-alias" ? "unsupported-bundle-format" : "digest-mismatch" };
+    return { ok: true, schema: PROFILE_BUNDLE_SCHEMA_V1, digest: digest as Digest };
+  } catch {
+    return { ok: false, code: "invalid-bundle" };
+  }
 }
 
 function computeStructuralRemovals(oldDoc: Record<string, JsonValue>, newDoc: Record<string, JsonValue>): ProfileBreakingChange[] {
