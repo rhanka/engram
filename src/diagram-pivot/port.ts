@@ -17,15 +17,18 @@ export const GRAPHICAL_CLASSES = Object.freeze(["native", "unverified", "picture
 export type CreateCapability = "idempotent" | "adopt-only";
 export const CREATE_CAPABILITIES = Object.freeze(["idempotent", "adopt-only"] as const);
 
-export type FitClass = "not-applicable" | "estimated" | "qualified";
+export const FIT_CLASSES = Object.freeze(["not-applicable", "estimated", "qualified"] as const);
+export type FitClass = (typeof FIT_CLASSES)[number];
 export type DispositionState = "planned" | "verified" | "missing";
 
-export type ApproximationKind =
-  | "notation-collision"
-  | "end-approximated"
-  | "route-approximated"
-  | "icon-dropped"
-  | "style-dropped";
+export const APPROXIMATION_KINDS = Object.freeze([
+  "notation-collision",
+  "end-approximated",
+  "route-approximated",
+  "icon-dropped",
+  "style-dropped",
+] as const);
+export type ApproximationKind = (typeof APPROXIMATION_KINDS)[number];
 
 export interface HostDescriptor {
   readonly id: string;
