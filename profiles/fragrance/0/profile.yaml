@@ -1,0 +1,56 @@
+# fragrance@0.1.0 — native profile skeleton (lot F01).
+# Directory key: major only, as profiles/repo-knowledge/1 and profiles/app-context/v1.
+# The exact release identity lives in manifest.json, never in the directory name.
+# Type declarations only: no facts, no attributes, no relations (F02+), no third-party content.
+id: fragrance
+version: "0.1.0"
+default_language: en
+
+node_types:
+  # L1 — molecules and materials (r3 §3.1)
+  Substance: {}
+  Material: {}
+  Formula: {}
+  PhysicochemicalObservation: {}
+  MixtureInteractionObservation: {}
+  MaterialMarketObservation: {}
+
+  # L2 — perception (r3 §3.2); Fragrance is the reified L1 x L2 association
+  PerceiverProfile: {}
+  Descriptor: {}
+  Percept: {}
+  StimulusContext: {}
+  PerceptualObservation: {}
+  FragranceObservation: {}
+  ProductObservation: {}
+  SensoryInteractionObservation: {}
+  ReceptorVariant: {}
+  Fragrance: {}
+
+  # L3 — taste, decorrelated from L2 (r3 §3.3)
+  Judgement: {}
+  EvaluationPanel: {}
+
+  # L4 — culture and history (r3 §3.4)
+  CulturalContext: {}
+  CulturalEntity: {}
+  CulturalAssociation: {}
+
+  # Shared entities (r3 §3.5)
+  Perfume: {}
+  PerfumeVersion: {}
+  Launch: {}
+  Person: {}
+  ProfessionalRole: {}
+  Authorship: {}
+  House: {}
+  PublishedReview: {}
+  Accord: {}
+  DeclaredNote: {}
+  CompositionClaim: {}
+  Family: {}
+  Taxonomy: {}
+  RegulatoryRule: {}
+  RegulatoryTarget: {}
+  EvidenceSource: {}
+  Assertion: {}

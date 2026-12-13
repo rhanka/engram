@@ -1,0 +1,7 @@
+id: fragrance
+version: "0.1.0"
+default_language: en
+
+node_types:
+  Substance: {}
+  Material: {}
