@@ -28,7 +28,7 @@ export function writeU32(buf: Uint8Array, off: number, val: number): void {
   buf[off + 3] = (v >>> 24) & 0xff;
 }
 
-export function writeU64(buf: Uint8Array, off: number, val: number): void {
+export function writeU64(buf: Uint8Array, off: number, val: number | bigint): void {
   new DataView(buf.buffer, buf.byteOffset, buf.byteLength).setBigUint64(off, BigInt(val), true);
 }
 

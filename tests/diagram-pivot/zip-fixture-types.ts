@@ -42,8 +42,9 @@ export interface RawZipOptions {
   readonly zip64LocatorTotalDisks?: number;
   readonly zip64EocdDisk?: number;
   readonly zip64EocdCdDisk?: number;
-  readonly zip64EocdDiskEntries?: number;
-  readonly zip64EocdTotalEntries?: number;
+  /** Counts accept a bigint so a value above `Number.MAX_SAFE_INTEGER` is expressible. */
+  readonly zip64EocdDiskEntries?: number | bigint;
+  readonly zip64EocdTotalEntries?: number | bigint;
   readonly zip64EocdCdSize?: number;
   readonly zip64EocdCdOffset?: number;
   readonly zip64EocdRecSize?: number;
