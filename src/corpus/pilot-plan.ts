@@ -51,7 +51,8 @@ export function refuse(cause: Cause, ref: string, detail: string): never {
 }
 let validate: ReturnType<Ajv2020["compile"]> | undefined;
 export function readPilotPlan(planBytes: Buffer, schemaBytes: Buffer, expectedSha256?: string): PilotPlan {
-  if (expectedSha256 !== undefined && sha(planBytes) !== expectedSha256) refuse("input-digest", "source-plan", `expected ${expectedSha256}`);
+  if (!expectedSha256) refuse("input-digest", "source-plan", "--input-sha256 is required");
+  if (sha(planBytes) !== expectedSha256) refuse("input-digest", "source-plan", `expected ${expectedSha256}`);
   if (sha(schemaBytes) !== PILOT_SCHEMA_SHA256) refuse("schema", "source-plan schema", "published schema pin differs");
   let doc: unknown;
   try {
@@ -90,6 +91,7 @@ function checkAssignments(plan: PilotPlan): void {
   }
   for (const repo of repos.values()) {
     if (!families.get(repo.family)?.repositories.includes(repo.id)) refuse("assignment", repo.id, `missing family ${repo.family}`);
+    // The pinned schema requires YYYY-MM-DDTHH:mm:ssZ for all three timestamps.
     if (repo.cutoff !== plan.cutoffs[repo.split] || repo.committedAt > repo.cutoff) refuse("assignment", repo.id, "commit exceeds or disagrees with split cutoff");
     for (const edge of repo.lineage) {
       const parent = repos.get(edge.repository);

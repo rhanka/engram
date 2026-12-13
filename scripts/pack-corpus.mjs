@@ -14,7 +14,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { replayL04Releases } from "./corpus-l04-replay.mjs";
 import { writeLicences } from "./corpus-kit-licences.mjs";
-import { isPilotPlan, packPilot } from "./pack-corpus-pilot.mjs";
+import { isOwnedCommittedPlan, packPilot } from "./pack-corpus-pilot.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
@@ -133,8 +133,8 @@ function delivered() {
 async function assemble() {
   const input = arg("input"); const plan = arg("plan"); const policy = arg("policy");
   if (!input || !plan || !policy) throw new Error("--assemble needs --input <tree>, --plan <committed plan> and --policy <boilerplate policy>");
-  if (isPilotPlan(plan)) {
-    const value = (name) => { const at = argv.indexOf(`--${name}`); return at < 0 ? undefined : argv[at + 1] ?? ""; };
+  const value = (name) => { const at = argv.indexOf(`--${name}`); const next = argv[at + 1]; return at < 0 ? undefined : next?.startsWith("--") ? "" : next ?? ""; };
+  if (argv.includes("--input-sha256") || !isOwnedCommittedPlan(plan)) {
     const split = value("split");
     const result = await packPilot({ root: ROOT, input, plan, policy, out: OUT, purpose: value("purpose") ?? "graphlm-pilot",
       splits: split === undefined ? ["train", "validation"] : [split], expectedSha256: value("input-sha256") });

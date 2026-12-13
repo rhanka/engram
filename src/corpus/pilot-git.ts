@@ -37,14 +37,14 @@ export function openPilotRepository(inputDir: string, repo: PilotRepository): st
   if (Number(epoch) * 1000 !== Date.parse(repo.committedAt)) refuse("commit", ref, `${repo.commit} does not match committedAt`);
   return dir;
 }
-export function pilotTreeEntry(dir: string, repo: PilotRepository, ref: string, path: string): string {
+function pilotTreeEntry(dir: string, repo: PilotRepository, ref: string, path: string): string {
   sourcePath(path, ref);
   return check("tree", ref, `cannot read tree ${repo.tree} at ${path}`, () => git(dir, "ls-tree", "-z", repo.tree, "--", path).toString("utf8"));
 }
-export function pilotBlob(dir: string, repo: PilotRepository, ref: string, path: string, oid: string, cause: "blob" | "notice"): Buffer {
-  const line = pilotTreeEntry(dir, repo, ref, path);
-  if (line !== `100644 blob ${oid}\t${path}\0` && line !== `100755 blob ${oid}\t${path}\0`)
-    refuse(cause, ref, `regular blob ${oid} is missing at ${path} in tree ${repo.tree}`);
+export function pilotBlob(dir: string, repo: PilotRepository, ref: string, path: string, expectedOid: string | undefined, cause: "blob" | "notice"): Buffer {
+  const [, oid, entryPath] = /^100(?:644|755) blob ([0-9a-f]{40})\t([^\0]+)\0$/.exec(pilotTreeEntry(dir, repo, ref, path)) ?? [];
+  if (!oid || entryPath !== path || (expectedOid !== undefined && oid !== expectedOid))
+    refuse(cause, ref, `regular blob ${expectedOid ?? "for prefix"} is missing at ${path} in tree ${repo.tree}`);
   const bytes = check(cause, ref, `missing blob ${oid}`, () => git(dir, "cat-file", "blob", oid));
   if (gitObjectId("blob", bytes) !== oid) refuse(cause, ref, `blob ${oid} has invalid object bytes`);
   return bytes;
