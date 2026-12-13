@@ -20,9 +20,9 @@ const ENTRIES: readonly AliasEntry[] = Object.freeze([
   { family: SHEET_SCHEMA_FAMILY, namespace: "view", legacy: "1", target: "0.1.0", identity: identityOf(DIAGRAM_VIEW_SCHEMA) },
   { family: SHEET_SCHEMA_FAMILY, namespace: "view", legacy: "2", target: "0.2.0", identity: identityOf(DIAGRAM_VIEW_SCHEMA_V2) },
 ]);
-/** §1 ports: the family's historical grammar first; an absent digest has nothing to mismatch, a present one is exact. */
+/** §1 ports: the family's historical grammar first; an absent digest has nothing to mismatch, a present one is exact — exported so a caller never substitutes a permissive stub. */
 const GRAMMAR: Readonly<Record<string, RegExp>> = Object.freeze({ semantic: /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/, view: /^[12]$/ });
-const PORTS: AliasPorts = Object.freeze({
+export const SHEET_SCHEMA_PORTS: AliasPorts = Object.freeze({
   checkGrammar: (candidate: AliasCandidate) => (GRAMMAR[String(candidate.namespace)] ?? /$^/).test(candidate.legacy ?? ""),
   verifyPin: (candidate: AliasCandidate, binding: AliasBinding) => candidate.digest === undefined || candidate.digest === binding.digest,
 });
@@ -40,7 +40,7 @@ export function resolveSheetSelector(selector: SheetSelector): SheetSelectorReso
   const candidate: AliasCandidate = { family: SHEET_SCHEMA_FAMILY, namespace: selector.family, legacy: selector.spelling,
     ...(tuple === undefined ? {} : { tuple }), ...(selector.digest === undefined ? {} : { digest: selector.digest }) };
   const own = parseFormatVersion(selector.spelling).ok ? SHEET_SCHEMA_ALIASES.bindings.find((b) => b.namespace === selector.family && b.version === selector.spelling) : undefined;
-  if (own === undefined) return SHEET_SCHEMA_ALIASES.resolve(candidate, PORTS);
+  if (own === undefined) return SHEET_SCHEMA_ALIASES.resolve(candidate, SHEET_SCHEMA_PORTS);
   if (selector.canonical !== undefined && selector.canonical !== own.version) return { ok: false, code: "conflicting-fields" };
   return selector.digest !== undefined && selector.digest !== own.digest ? { ok: false, code: "pin-mismatch" } : { ...own, ok: true, spelling: selector.spelling };
 }
