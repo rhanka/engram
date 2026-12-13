@@ -30,7 +30,7 @@ it("orders historical aliases numerically while resolving only exact identities"
 });
 
 it("writes the next minor with the exact predecessor and preserves historical bytes", () => {
-  const result = registry.writeCanonicalDiagramEntry(history, candidate, predecessor);
+  const result = registry.createDiagramRegistry(history)(candidate, predecessor);
   expect(result).toEqual({ ok: true, entry: candidate, link });
   if (!result.ok) throw new Error(result.code);
   expect(registry.envelopeEntryDigest(result.entry)).toBe(registry.envelopeEntryDigest(candidate));
@@ -41,7 +41,7 @@ it("passes the closed publication validator with the unlinked envelope digest", 
   const input = pubInput();
   const previous = { ...input.envelope, entryVersion: "0.3.0" };
   const entry = { ...input.envelope, entryVersion: "0.4.0" };
-  const result = registry.writeCanonicalDiagramEntry([previous], entry, identity(previous));
+  const result = registry.createDiagramRegistry([previous])(entry, identity(previous));
   if (!result.ok) throw new Error(result.code);
   const entryDigest = registry.envelopeEntryDigest(entry);
   expect(validateCompanionPublication({ ...input, envelope: result.entry, expectedEntryDigest: entryDigest }))
@@ -49,10 +49,12 @@ it("passes the closed publication validator with the unlinked envelope digest", 
 });
 
 it("admits a new series and a later canonical patch", () => {
+  const write = registry.createDiagramRegistry(history);
   const root = { ...candidate, id: "new-series", entryVersion: "0.3.0" };
-  expect(registry.writeCanonicalDiagramEntry(history, root)).toEqual({ ok: true, entry: root });
+  expect(write(root)).toEqual({ ok: true, entry: root });
+  expect(write(candidate, predecessor).ok).toBe(true);
   const patch = { ...candidate, id: "engram-diagram-presentation-5", entryVersion: "0.4.1" };
-  expect(registry.writeCanonicalDiagramEntry([...history, candidate], patch, link.successor, [link]))
+  expect(write(patch, link.successor))
     .toEqual({ ok: true, entry: patch, link: { successor: identity(patch), predecessor: link.successor } });
 });
 
@@ -64,19 +66,29 @@ it("refuses a predecessor of another kind even when the exact identity resolves"
   };
   const previous = identity(otherKind);
   expect(registry.findRegistryEntry([otherKind], previous)).toBe(otherKind);
-  expect(registry.writeCanonicalDiagramEntry([otherKind], candidate, previous))
+  expect(registry.createDiagramRegistry([otherKind])(candidate, previous))
     .toEqual({ ok: false, code: "unresolved-predecessor" });
 });
 
 it("refuses a fork after a canonical successor has advanced the head", () => {
+  const write = registry.createDiagramRegistry(history);
+  expect(write(candidate, predecessor).ok).toBe(true);
   const fork = { ...candidate, id: "fork" };
-  expect(registry.writeCanonicalDiagramEntry([...history, candidate], fork, predecessor, [link]))
+  expect(write(fork, predecessor))
     .toEqual({ ok: false, code: "predecessor-not-head" });
+});
+
+it("refuses a successor when the head links to a missing 0.1.0 ancestor", () => {
+  const head = { ...candidate, entryVersion: "0.2.0" };
+  const missing = { ...identity(head), entryVersion: "0.1.0" };
+  const write = registry.createDiagramRegistry([{ entry: head, predecessor: missing }]);
+  expect(write({ ...head, entryVersion: "0.3.0" }, identity(head)))
+    .toEqual({ ok: false, code: "unresolved-predecessor" });
 });
 
 it("refuses inserting after a predecessor inside the historical chain", () => {
   const insert = { ...candidate, entryVersion: "0.3.0" };
-  expect(registry.writeCanonicalDiagramEntry(history, insert, identity(history[1]!)))
+  expect(registry.createDiagramRegistry(history)(insert, identity(history[1]!)))
     .toEqual({ ok: false, code: "predecessor-not-head" });
 });
 
@@ -91,5 +103,5 @@ it.each([
   ["non-increasing successor", history, { ...candidate, entryVersion: "0.2.9" }, predecessor, "non-increasing-entry-version"],
   ["skipped historical minor", history, { ...candidate, entryVersion: "0.5.0" }, predecessor, "invalid-historical-successor"],
 ] as const)("refuses %s", (_name, entries, entry, previous, code) => {
-  expect(registry.writeCanonicalDiagramEntry(entries, entry, previous)).toEqual({ ok: false, code });
+  expect(registry.createDiagramRegistry(entries)(entry, previous)).toEqual({ ok: false, code });
 });

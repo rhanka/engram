@@ -48,9 +48,14 @@ function identityOf({ kind, id, entryVersion }: RegistryEntryIdentity): Registry
   return { kind, id, entryVersion };
 }
 
+interface RegistryLineageSnapshot {
+  readonly entries: readonly RegistryEntryIdentity[];
+  readonly links: readonly RegistryEntryRevisionLink[];
+}
+
 export function writeCanonicalRegistryEntry<T extends RegistryEntryIdentity>(
-  entries: readonly RegistryEntryIdentity[], entry: T & { readonly predecessor?: never },
-  predecessor?: RegistryEntryIdentity, links: readonly RegistryEntryRevisionLink[] = [],
+  { entries, links }: RegistryLineageSnapshot, entry: T & { readonly predecessor?: never },
+  predecessor?: RegistryEntryIdentity,
 ): WriteResult<T> {
   const version = parseFormatVersion(entry.entryVersion);
   if (!version.ok) return { ok: false, code: "invalid-entry-version" };
@@ -82,7 +87,9 @@ export function writeCanonicalRegistryEntry<T extends RegistryEntryIdentity>(
     const parents = links.filter((link) => sameIdentity(link.successor, current));
     if (parents.length > 1) return { ok: false, code: "unresolved-predecessor" };
     child = current;
-    ancestor = parents[0]?.predecessor;
+    const parent = parents[0]?.predecessor;
+    ancestor = parent && findRegistryEntry(entries, parent);
+    if (parent && !ancestor) return { ok: false, code: "unresolved-predecessor" };
   }
   if (nonIncreasing) return { ok: false, code: "non-increasing-entry-version" };
   const priorVersion = orderingVersion(previous.entryVersion);
