@@ -31,6 +31,7 @@ import {
 import type { Digest, Pin } from "../ontology-guardian/types.js";
 import { constantDigest } from "../ontology-guardian/canonical.js";
 import type { MetamodelLifecycle, MetamodelPolicy, NativeProfilePin } from "./types.js";
+import { buildAliases } from "./version-aliases.js";
 
 /**
  * The single §3.1 `<id>@<major>` major-extraction rule (SPEC §2.1/§2.2/§2.3,
@@ -83,16 +84,27 @@ export interface NativeExactPin extends NativeProfilePin {
   readonly namespace: string; readonly qualifiedRef: string; readonly coordinate: string; readonly policy: MetamodelPolicy;
 }
 
-// §4: a stem's qualified registry ref is `engram:<profileId>`, and its canonical coordinate moves the
-// historical major under a 0.x MINOR. D-16 fixes what a lifecycle still admits: a stem still settling keeps
-// accepting a custom derivative but never a modified native, a retired stem accepts natives only.
 const NATIVE_PIN_NAMESPACE = "engram";
+// §4 lists the canonical targets for the two historical generations.
+const NATIVE_ALIAS_TARGETS: Readonly<Record<string, string>> = Object.freeze({ "1": "0.1.0", "2": "0.2.0" });
+const nativeAliases = buildAliases(NATIVE_DIAGRAM_PROFILE_PINS.map((pin) => ({
+  family: pin.metamodel,
+  namespace: NATIVE_PIN_NAMESPACE,
+  legacy: pin.profileId,
+  target: NATIVE_ALIAS_TARGETS[majorOf(pin.ref)]!,
+  pin: { artifactId: pin.metamodel, version: pin.ref, digest: pin.artifactDigest },
+})));
+if (!nativeAliases.ok) throw new Error(`Invalid shipped native pin aliases: ${nativeAliases.code}`);
+const nativeBindings = nativeAliases.registry.bindings;
+
+// D-16: retiring a native stem also closes admission for custom derivatives.
 const EXACT_PIN_POLICY: Readonly<Record<MetamodelLifecycle, MetamodelPolicy>> = Object.freeze({
   published: "refuse-modified", draft: "refuse-modified", deprecated: "refuse-non-native", superseded: "refuse-non-native",
 });
 /** The exact-pin table, derived from the governed pins above so content and artifact digests keep one source. */
-export const NATIVE_EXACT_PINS: readonly NativeExactPin[] = Object.freeze(NATIVE_DIAGRAM_PROFILE_PINS.map((pin) => Object.freeze({
-  ...pin, namespace: NATIVE_PIN_NAMESPACE, qualifiedRef: `${NATIVE_PIN_NAMESPACE}:${pin.profileId}`, coordinate: `0.${majorOf(pin.ref)}.0`, policy: EXACT_PIN_POLICY[pin.lifecycle],
+export const NATIVE_EXACT_PINS: readonly NativeExactPin[] = Object.freeze(NATIVE_DIAGRAM_PROFILE_PINS.map((pin, index) => Object.freeze({
+  ...pin, namespace: NATIVE_PIN_NAMESPACE, qualifiedRef: `${NATIVE_PIN_NAMESPACE}:${pin.profileId}`,
+  coordinate: nativeBindings[index]!.coordinate, policy: EXACT_PIN_POLICY[pin.lifecycle],
 })));
 
 export interface MatrixEncodingInput {
