@@ -47,9 +47,10 @@ describe("sheet-schema-aliases selector resolution (P3)", () => {
     expect(["2.0", "1.2", "1.5", "0.1.0.0", "1"].map((spelling) => resolveSheetSelector({ family: "semantic", spelling }))).toEqual(Array(5).fill({ ok: false, code: "unknown-alias" }));
   });
 
-  it("refuses conflicting selectors: the tuple says 1.1 while the canonical spelling says 0.2.0", () => {
-    expect(SHEET_SCHEMA_ALIASES.resolve({ family: SHEET_SCHEMA_FAMILY, namespace: "semantic", legacy: "1.1", tuple: [0, 2, 0] }, SHEET_SCHEMA_PORTS)).toEqual({ ok: false, code: "conflicting-fields" });
-    expect(SHEET_SCHEMA_ALIASES.resolve({ family: SHEET_SCHEMA_FAMILY, namespace: "view", legacy: "2", tuple: [0, 2, 0] }, SHEET_SCHEMA_PORTS)).toMatchObject({ ok: true, coordinate: "0.2.0" });
+  it("refuses conflicting selectors: the source pair says 1.1 while the canonical spelling says 0.2.0", () => {
+    // §1 P2 fix r1: a candidate tuple restates the binding's SOURCE tuple ([1,1] for "1.1"), never its target ([0,1,0]).
+    expect(SHEET_SCHEMA_ALIASES.resolve({ family: SHEET_SCHEMA_FAMILY, namespace: "semantic", legacy: "1.1", tuple: [1, 1] }, SHEET_SCHEMA_PORTS)).toMatchObject({ ok: true, coordinate: "0.1.0" });
+    expect(SHEET_SCHEMA_ALIASES.resolve({ family: SHEET_SCHEMA_FAMILY, namespace: "semantic", legacy: "1.1", tuple: [0, 1, 0] }, SHEET_SCHEMA_PORTS)).toEqual({ ok: false, code: "conflicting-fields" });
     expect(resolveSheetSelector({ family: "semantic", spelling: "1.1", canonical: "0.2.0" })).toEqual({ ok: false, code: "conflicting-fields" });
     expect(resolveSheetSelector({ family: "semantic", spelling: "1.1", canonical: "0.1.0" })).toMatchObject({ ok: true, coordinate: "0.1.0" });
     expect(resolveSheetSelector({ family: "view", spelling: "2", canonical: "0.1.0" })).toEqual({ ok: false, code: "conflicting-fields" });
