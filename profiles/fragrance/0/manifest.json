@@ -6,9 +6,10 @@
   "directory": "0",
   "nativePin": {
     "id": "fragrance",
-    "version": "0.1.0"
+    "version": "2.1.0",
+    "contentDigest": "ea17fb09dc1da87dd1eddd645facd4d666dd0a443c5bf279319df427010dbd34"
   },
-  "bundleDigest": "eacaa60902827434eaa5d53b91388017dc4fde6e79e0c73c14b2e758da3943af",
+  "bundleDigest": "d74f9e837d70bb58ca8c00fefacf251dd4a5e2a00ce4d1a523906cd430aa7f3d",
   "adapter": {
     "bundleFormat": "engram.profile-bundle/v1",
     "contextVersion": "0.1.0",
@@ -22,11 +23,19 @@
   "artefacts": [
     {
       "path": "profile.yaml",
-      "sha256": "c8da83373ac128052bcd27cf8a0c3b531c1e5bf828f327f562beb46f53ef9e46"
+      "sha256": "5c963861f60d8bd25db7e8d140e522fb642f59ce3c64756a6f6c8816f4d79a43"
     },
     {
       "path": "context.jsonld",
       "sha256": "59d717e53f7b21dab27d8c91bd20deaa07b94ed810d26078f891434bf8e439f5"
+    },
+    {
+      "path": "bundle.json",
+      "sha256": "9839c0806d7a29a47cc06a01ef9f9b1c96cabd9597ff1bf2304a6a03be52e385"
+    },
+    {
+      "path": "semantics.json",
+      "sha256": "4a720b8d5255db76063de3a256c7266b95767dded71572f2a6671293fd19f047"
     }
   ]
 }

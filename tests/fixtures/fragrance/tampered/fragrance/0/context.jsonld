@@ -1,7 +1,0 @@
-{
-  "@context": {
-    "@version": 1.1,
-    "Material": "urn:engram:fragrance:term:Material",
-    "Substance": "urn:engram:fragrance:term:Substance"
-  }
-}

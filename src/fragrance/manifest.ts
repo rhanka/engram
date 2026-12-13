@@ -1,15 +1,15 @@
-// fragrance@0.1.0 release manifest (design note r3 §5.1).
-// The manifest is the release's explicit identity: exact domain release, exact
-// native pin, bundle digest, adapter versions, namespaces and the SHA-256 of
-// every published artefact. Directory majors are lookup keys only.
-import type { Digest } from "../ontology-guardian/types.js";
-import { FRAGRANCE_CONTEXT_VERSION } from "./context.js";
+import { isRecord } from "../model-schemas.js";
+import { parseStrictIJson } from "../ontology-guardian/archi-shapes.js";
+import type { Digest, Pin } from "../ontology-guardian/types.js";
+import { FRAGRANCE_CONTEXT_VERSION, FRAGRANCE_JSON_LD_VERSION } from "./context.js";
 import { FRAGRANCE_ASSERTION_PREFIX, FRAGRANCE_ENTITY_PREFIX, FRAGRANCE_TERM_PREFIX } from "./namespaces.js";
 
 export const FRAGRANCE_BUNDLE_FORMAT = "engram.profile-bundle/v1";
+const REQUIRED_ARTEFACTS = ["profile.yaml", "context.jsonld", "bundle.json", "semantics.json"] as const;
+export type FragranceArtefactPath = typeof REQUIRED_ARTEFACTS[number];
 
 export interface FragranceArtefactBinding {
-  readonly path: string;
+  readonly path: FragranceArtefactPath;
   readonly sha256: Digest;
 }
 
@@ -19,7 +19,7 @@ export interface FragranceReleaseManifest {
   readonly domainRelease: string;
   readonly domainVersionScheme: string;
   readonly directory: string;
-  readonly nativePin: { readonly id: string; readonly version: string };
+  readonly nativePin: Pin;
   readonly bundleDigest: Digest;
   readonly adapter: {
     readonly bundleFormat: string;
@@ -40,10 +40,6 @@ export type FragranceManifestParse =
 
 const DIGEST = /^[0-9a-f]{64}$/;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function isText(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
@@ -52,23 +48,26 @@ function isDigest(value: unknown): value is Digest {
   return typeof value === "string" && DIGEST.test(value);
 }
 
-function artefacts(value: unknown): readonly FragranceArtefactBinding[] | null {
-  if (!Array.isArray(value) || value.length === 0) return null;
+function artefacts(value: unknown): FragranceArtefactBinding[] | string {
+  if (!Array.isArray(value)) return "manifest must declare artefacts [{path, sha256}]";
   const bindings: FragranceArtefactBinding[] = [];
+  const seen = new Set<FragranceArtefactPath>();
   for (const item of value) {
-    if (!isRecord(item) || !isText(item.path) || !isDigest(item.sha256)) return null;
-    bindings.push({ path: item.path, sha256: item.sha256 });
+    if (!isRecord(item) || !isText(item.path) || !isDigest(item.sha256)) return "invalid artefact binding";
+    const path = REQUIRED_ARTEFACTS.find((candidate) => candidate === item.path);
+    if (path === undefined) return `unknown artefact ${item.path}`;
+    if (seen.has(path)) return `duplicate artefact binding for ${path}`;
+    seen.add(path);
+    bindings.push({ path, sha256: item.sha256 });
   }
-  return bindings;
+  const missing = REQUIRED_ARTEFACTS.find((path) => !seen.has(path));
+  return missing === undefined ? bindings : `missing artefact binding for ${missing}`;
 }
 
-export function parseFragranceManifest(raw: string): FragranceManifestParse {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return { ok: false, detail: "manifest is not valid JSON" };
-  }
+export function parseFragranceManifest(raw: string | Uint8Array): FragranceManifestParse {
+  const json = parseStrictIJson(raw);
+  if (!json.ok) return { ok: false, detail: `invalid manifest JSON: ${json.reason}` };
+  const parsed = json.value;
   if (!isRecord(parsed)) return { ok: false, detail: "manifest must be a JSON object" };
   const { profile, release, domainRelease, domainVersionScheme, directory, nativePin } = parsed;
   if (!isText(profile) || !isText(release) || !isText(domainRelease)) {
@@ -77,8 +76,9 @@ export function parseFragranceManifest(raw: string): FragranceManifestParse {
   if (!isText(domainVersionScheme) || !isText(directory)) {
     return { ok: false, detail: "manifest must declare domainVersionScheme and directory" };
   }
-  if (!isRecord(nativePin) || !isText(nativePin.id) || !isText(nativePin.version)) {
-    return { ok: false, detail: "manifest must declare nativePin {id, version}" };
+  if (!isRecord(nativePin) || !isText(nativePin.id) || !isText(nativePin.version) ||
+    !isDigest(nativePin.contentDigest) || Object.keys(nativePin).length !== 3) {
+    return { ok: false, detail: "manifest must declare nativePin {id, version, contentDigest}" };
   }
   if (!isDigest(parsed.bundleDigest)) return { ok: false, detail: "manifest must declare bundleDigest" };
   const adapter = parsed.adapter;
@@ -92,9 +92,7 @@ export function parseFragranceManifest(raw: string): FragranceManifestParse {
     return { ok: false, detail: "manifest must declare namespaces {term, entity, assertion}" };
   }
   const bindings = artefacts(parsed.artefacts);
-  if (bindings === null) {
-    return { ok: false, detail: "manifest must declare artefacts [{path, sha256}]" };
-  }
+  if (typeof bindings === "string") return { ok: false, detail: bindings };
   return {
     ok: true,
     manifest: {
@@ -103,7 +101,7 @@ export function parseFragranceManifest(raw: string): FragranceManifestParse {
       domainRelease,
       domainVersionScheme,
       directory,
-      nativePin: { id: nativePin.id, version: nativePin.version },
+      nativePin: { id: nativePin.id, version: nativePin.version, contentDigest: nativePin.contentDigest },
       bundleDigest: parsed.bundleDigest,
       adapter: {
         bundleFormat: adapter.bundleFormat,
@@ -130,6 +128,11 @@ export function checkFragranceManifest(
   if (manifest.release !== expected.ref || manifest.domainRelease !== expected.version) {
     return `publishes ${manifest.release}, not ${expected.id}@${expected.version}`;
   }
+  if (manifest.domainVersionScheme !== "semver-0.x") return "declares unsupported domainVersionScheme";
+  const nativeVersion = `2${expected.version.slice(1)}`;
+  if (manifest.nativePin.id !== expected.id || manifest.nativePin.version !== nativeVersion) {
+    return `must pin native profile ${expected.id}@${nativeVersion}`;
+  }
   const namespaces = { term: FRAGRANCE_TERM_PREFIX, entity: FRAGRANCE_ENTITY_PREFIX, assertion: FRAGRANCE_ASSERTION_PREFIX };
   if (JSON.stringify(manifest.namespaces) !== JSON.stringify(namespaces)) return "declares unsupported namespaces";
   if (manifest.adapter.bundleFormat !== FRAGRANCE_BUNDLE_FORMAT) {
@@ -137,6 +140,9 @@ export function checkFragranceManifest(
   }
   if (manifest.adapter.contextVersion !== FRAGRANCE_CONTEXT_VERSION) {
     return `declares context version ${manifest.adapter.contextVersion}`;
+  }
+  if (manifest.adapter.jsonLdVersion !== String(FRAGRANCE_JSON_LD_VERSION)) {
+    return `declares unsupported JSON-LD version ${manifest.adapter.jsonLdVersion}`;
   }
   return null;
 }

@@ -1,16 +1,14 @@
-// fragrance@0.1.0 profile loading (design note r3 §1.3, §5.1).
-// Reuses the existing OntologyProfile pipeline (`parseOntologyProfile`,
-// `validateOntologyProfile`, `bundleProfile`) — no parallel mechanism: a
-// fragrance release is an ordinary profile whose id is `fragrance`.
+import { DATA_MODEL_FORMAT } from "../model-schemas.js";
 import type { Digest } from "../ontology-guardian/types.js";
-import { normalizeOntologyProfile, parseOntologyProfile, validateOntologyProfile } from "../ontology-profile.js";
-import { bundleProfile } from "../profile-bundle.js";
+import { parseOntologyProfile } from "../ontology-profile.js";
+import { bundleProfile, type ProfileBundleV1 } from "../profile-bundle.js";
 import type { NormalizedOntologyProfile } from "../types.js";
 
 export interface FragranceProfileBundle {
   readonly profile: NormalizedOntologyProfile;
   readonly profileDigest: Digest;
   readonly bundleDigest: Digest;
+  readonly nativeBundle: ProfileBundleV1;
   readonly warnings: readonly string[];
 }
 
@@ -35,22 +33,21 @@ export function loadFragranceProfile(raw: string, sourcePath?: string): Fragranc
       detail: error instanceof Error ? error.message : String(error),
     };
   }
-  const errors = validateOntologyProfile(document);
-  if (errors.length > 0) {
-    return { ok: false, code: "invalid_profile", detail: errors.join("; ") };
+  if (document.data_model?.format !== DATA_MODEL_FORMAT) {
+    return { ok: false, code: "invalid_profile", detail: `expected data_model.format ${DATA_MODEL_FORMAT}` };
   }
   const bundled = bundleProfile(document);
   if (!bundled.ok) {
     const issues = bundled.errors.map((issue) => `${issue.code} ${issue.path}: ${issue.message}`);
     return { ok: false, code: "bundle_refused", detail: `${bundled.refusalCode}: ${issues.join("; ")}` };
   }
-  const profile = normalizeOntologyProfile(document);
   return {
     ok: true,
     bundle: {
-      profile,
-      profileDigest: profile.profile_hash,
+      profile: bundled.bundle.profile,
+      profileDigest: bundled.bundle.profileHash,
       bundleDigest: bundled.bundle.digest,
+      nativeBundle: bundled.bundle,
       warnings: bundled.warnings.map((issue) => `${issue.code} ${issue.path}`),
     },
   };
