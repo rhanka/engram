@@ -4,6 +4,12 @@ Full release notes with details on each version: [GitHub Releases](https://githu
 
 This fork (`graphifyy@*`) is the TypeScript line. Pre-`0.7.x` entries below refer to the upstream Python Graphify line.
 
+## 0.30.0 (2026-12-12)
+
+- **Hand a GraphLM corpus over offline.** The new `@sentropic/engram/corpus` subpath (ESM, CommonJS and types) exposes the writer and both verifiers, with `apache-arrow` as an optional peer. A headless CLI drives the producer, and `scripts/pack-corpus.mjs` packs a self-contained writer kit — lockfile, package cache, licences, schemas, Arrow profile and an inventory — that installs and writes a release without network, then delivers it with its receipts, frozen fragments, object pack, grader, replays and a reconciled handoff.
+- **Verify a split against a published policy.** Split verification takes the consumer's boilerplate policy as exact bytes and binds its digest; sections the policy leaves without a source keep contamination verification reported as incomplete.
+- **Plug diagram codecs into one contract.** The diagram pivot gains its codec port: a closed inventory of diagnostic codes, frozen request and result shapes, and exact method signatures, so format converters for the bijective diagram pivot can be written against a stable surface.
+
 ## 0.29.3 (2026-12-12)
 
 - **Import the sheet ontology from the public subpath.** The ArchiMate-in-a-spreadsheet round trip is now reachable through `@sentropic/engram/sheet-ontology`: rows import into a diagram (S7a), workbook tabs are validated across views (S7b) and resolved through one shared semantic source tab (S7c), generated profile docs carry the `archimate@2` commonPatterns-led overlay (S8a/S8b), and the subpath pins YAML exactly to 2.9.0 with its own pinned fixture corpus (S9). Reserved relation-role names round-trip instead of being normalised away (S9p).
