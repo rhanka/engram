@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildAliases, type AliasBuildResult, type AliasCandidate, type AliasEntry, type AliasRegistry } from "../src/sheet-ontology/version-aliases.js";
+import { buildAliases, type AliasBuildResult, type AliasCandidate, type AliasEntry, type AliasPin, type AliasRegistry } from "../src/sheet-ontology/version-aliases.js";
 
 const pin = { artifactId: "engram-diagram-intents-1", version: "1.0.0", digest: "sha256:aa" };
 const sheet: AliasEntry = { family: "engram.sheet-diagram", legacy: "engram.sheet-diagram/1", target: "0.1.0" };
@@ -108,5 +108,41 @@ describe("version-aliases immutable registry (P2)", () => {
     expect([refusal([{ family: "f", namespace: "a", legacy: "b\u0000c", target: "0.1.0" }]), refusal([{ family: "f", namespace: "a\u0000b", legacy: "c", target: "0.1.0" }]), refusal([{ family: "f", legacy: "b\u0000c", target: "0.1.0" }])]).toEqual(Array(3).fill("invalid-entry"));
     const reg = registry([{ family: "f", legacy: "1", target: "0.1.0" }, { family: "f", namespace: "g", legacy: "1", target: "0.2.0" }, { family: "f", namespace: "g\",\"1", legacy: "x", target: "0.3.0" }]);
     expect([outcome(reg, { family: "f", legacy: "1" }), outcome(reg, { family: "f", namespace: "g", legacy: "1" }), outcome(reg, { family: "f", namespace: "g\",\"1", legacy: "x" }), reg.bindings.map((b) => b.version)]).toEqual(["admitted", "admitted", "admitted", ["0.1.0", "0.2.0", "0.3.0"]]);
+  });
+
+  it("snapshots the value once, so no accessor and no exotic key is ever read or admitted", () => {
+    let reads = 0;
+    const stateful = { artifactId: "a", version: "1.0.0", get digest() { return reads++ === 0 ? "sha256:aa" : {}; } };
+    const pinned = (value: unknown): AliasEntry => ({ family: "f", legacy: "x", target: "0.1.0", pin: value as AliasPin });
+    const hidden = Object.defineProperty({ ...pin }, "extra", { value: 1, enumerable: false });
+    const symboled = { ...pin, [Symbol("extra")]: 1 } as unknown as AliasPin;
+    const inherited = Object.assign(Object.create({ extra: 1 }) as AliasPin, pin);
+    expect([refusal([pinned(stateful)]), reads, refusal([pinned(hidden)]), refusal([pinned(symboled)]), refusal([pinned(inherited)])])
+      .toEqual(["invalid-entry", 0, "invalid-entry", "invalid-entry", "invalid-entry"]);
+    expect([outcome(registry([backed]), { ...source, pin: hidden }), outcome(registry([backed]), { ...source, pin: symboled }), outcome(registry([backed]), { ...source, pin: inherited }), outcome(registry([backed]), { ...source, pin: stateful })])
+      .toEqual(Array(4).fill("invalid-candidate"));
+    expect(registry([backed]).bindings[0]!.pin).toMatchObject({ digest: pin.digest });
+    const accessored = Object.defineProperty({ family: "f", legacy: "x" }, "target", { get: () => "0.1.0", enumerable: true });
+    expect([refusal([accessored]), refusal([{ family: "f", legacy: "1", target: "0.1.0", tuple: Object.freeze([1]) }])]).toEqual(["invalid-entry", "built"]);
+  });
+
+  it("refuses a sparse tuple instead of materialising the holes", () => {
+    const sparse = new Array(1) as unknown as readonly number[];
+    const reg = registry([tuples]);
+    expect([refusal([{ family: "f", tuple: sparse, target: "0.1.0" }]), outcome(reg, { family: "t", tuple: new Array(2) as unknown as readonly number[] }), reg.bindings.length, outcome(reg, t1)])
+      .toEqual(["invalid-entry", "invalid-candidate", 1, "admitted"]);
+  });
+
+  it("refuses a throwing proxy at every entry point, never throwing itself", () => {
+    const target: AliasEntry = { family: "f", legacy: "x", target: "0.1.0" };
+    const hostile = (handler: ProxyHandler<AliasEntry>): AliasEntry => new Proxy(target, handler);
+    const keys = hostile({ ownKeys: () => { throw new Error("ownKeys"); } });
+    const proto = hostile({ getPrototypeOf: () => { throw new Error("proto"); } });
+    const desc = hostile({ getOwnPropertyDescriptor: () => { throw new Error("desc"); } });
+    const tuple = new Proxy([1, 2], { get: () => { throw new Error("get"); } }) as unknown as readonly number[];
+    const reg = registry([tuples]);
+    expect([refusal([keys]), refusal([proto]), refusal([desc]), refusal([{ family: "f", tuple, target: "0.1.0" }])]).toEqual(Array(4).fill("invalid-entry"));
+    expect([reg.with([keys]), reg.with([proto]), reg.with([desc]), outcome(reg, keys), outcome(reg, proto), outcome(reg, desc), outcome(reg, { family: "t", tuple })])
+      .toEqual([...Array(3).fill({ ok: false, code: "invalid-entry" }), ...Array(4).fill("invalid-candidate")]);
   });
 });
