@@ -16,6 +16,7 @@ const stage = (reg: AliasRegistry, candidate: AliasCandidate, grammar = true, ve
   const probe = ports(grammar, verified); const res = reg.resolve(candidate, probe);
   return [res.ok ? "admitted" : res.code, probe.checkGrammar.mock.calls.length, probe.verifyPin.mock.calls.length];
 };
+const outcome = (reg: AliasRegistry, candidate: unknown) => { const res = reg.resolve(candidate as AliasCandidate, ports(true, true)); return res.ok ? "admitted" : res.code; };
 
 describe("version-aliases immutable registry (P2)", () => {
   it("resolves published legacy spellings and structured tuples to their canonical coordinates", () => {
@@ -84,5 +85,28 @@ describe("version-aliases immutable registry (P2)", () => {
     (later as { target: string }).target = "9.9.9";
     expect([grown === base, grown.bindings.length, grown.bindings[1]!.version, JSON.stringify(base.bindings) === before]).toEqual([false, 2, "0.4.0", true]);
     expect(base.resolve({ family: "z", legacy: "k" }, ports(true, true))).toEqual({ ok: false, code: "unknown-alias" });
+  });
+
+  it("derives a source tuple from a purely numeric legacy spelling, and refuses a tuple against none", () => {
+    const reg = registry([{ family: "f", legacy: "1.2", target: "0.3.0" }, { family: "g", legacy: "archi@1", target: "0.4.0" }]);
+    expect([outcome(reg, { family: "f", legacy: "1.2", tuple: [1, 2] }), outcome(reg, { family: "f", legacy: "1.2", tuple: [0, 3, 0] }), outcome(reg, { family: "g", legacy: "archi@1", tuple: [0, 4, 0] }), reg.bindings.map((b) => (b.sourceTuple === undefined ? null : [...b.sourceTuple]))]).toEqual(["admitted", "conflicting-fields", "conflicting-fields", [[1, 2], null]]);
+  });
+
+  it("validates the runtime shape of a retained pin, its keys and every other field", () => {
+    const entry = (digest: unknown, extra = {}): AliasEntry => ({ family: "f", legacy: "x", target: "0.1.0", pin: { artifactId: "a", version: "1.0.0", digest: digest as string, ...extra } });
+    expect([refusal([entry({})]), refusal([entry("aa")]), refusal([entry("sha256:AA")]), refusal([entry("sha256:aa", { extra: 1 })]), refusal([{ family: "f\u0000g", legacy: "x", target: "0.1.0" }]), refusal([{ family: "f", namespace: "", legacy: "x", target: "0.1.0" }]), refusal([{ family: "f", legacy: "x", target: "0.1.0", pin: null }])]).toEqual(Array(7).fill("invalid-entry"));
+    expect([outcome(registry([sheet]), null), outcome(registry([sheet]), 7), outcome(registry([sheet]), { family: "engram.sheet-diagram", legacy: "engram.sheet-diagram/1", tuple: [] }), outcome(registry([sheet]), { ...source, pin: { artifactId: "a", version: "1", digest: {} } })]).toEqual(Array(4).fill("invalid-candidate"));
+  });
+
+  it("never throws on a hostile argument, at build or at resolve", () => {
+    const boom = new Proxy({}, { get: () => { throw new Error("get"); }, ownKeys: () => { throw new Error("keys"); } });
+    const reg = registry([sheet]);
+    expect([reg.with(null as never), reg.with(undefined as never), reg.with("nope" as never), reg.with([1] as never), reg.with(boom as never), outcome(reg, boom), outcome(reg, undefined), outcome(reg, "nope")]).toEqual([...Array(5).fill({ ok: false, code: "invalid-entry" }), ...Array(3).fill("invalid-candidate")]);
+  });
+
+  it("keeps the key encoding injective, so no separator can fuse two aliases", () => {
+    expect([refusal([{ family: "f", namespace: "a", legacy: "b\u0000c", target: "0.1.0" }]), refusal([{ family: "f", namespace: "a\u0000b", legacy: "c", target: "0.1.0" }]), refusal([{ family: "f", legacy: "b\u0000c", target: "0.1.0" }])]).toEqual(Array(3).fill("invalid-entry"));
+    const reg = registry([{ family: "f", legacy: "1", target: "0.1.0" }, { family: "f", namespace: "g", legacy: "1", target: "0.2.0" }, { family: "f", namespace: "g\",\"1", legacy: "x", target: "0.3.0" }]);
+    expect([outcome(reg, { family: "f", legacy: "1" }), outcome(reg, { family: "f", namespace: "g", legacy: "1" }), outcome(reg, { family: "f", namespace: "g\",\"1", legacy: "x" }), reg.bindings.map((b) => b.version)]).toEqual(["admitted", "admitted", "admitted", ["0.1.0", "0.2.0", "0.3.0"]]);
   });
 });
