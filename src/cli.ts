@@ -45,6 +45,7 @@ import {
   type ResolvedCitationPolicy,
 } from "./citation-policy.js";
 import { readerDegree, forEachTraversalNeighbor, readerPairEdges, loadGraphFromData } from "./graph.js";
+import { registerPlanCommands } from "./plan-graph/cli.js";
 import { communitiesFromGraph, communityLabelsFromGraph } from "./graph-communities.js";
 import { safeExecGit } from "./git.js";
 import { safeGitRevParse } from "./git.js";
@@ -2488,6 +2489,7 @@ export async function main(): Promise<void> {
   }
 
   const program = new Command();
+  registerPlanCommands(program, loadCliGraph);
   program
     .name("engram")
     .description("Engram — agent memory substrate: turn any folder into a queryable knowledge graph")
