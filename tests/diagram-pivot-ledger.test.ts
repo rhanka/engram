@@ -136,4 +136,13 @@ describe("codec-ledger: live pairing and retirement", () => {
     expect(refusalOf(readLedger([entry({ n: 1 })], "state.payload.bindings")).diagnostics[0]!.path)
       .toBe("state.payload.bindings[0].n");
   });
+
+  it("rejects duplicate retired foreign IDs after structural reading", () => {
+    const entries = [entry({ retired: true }), entry({ retired: true, key: KEY_ENT2, recordRef: "ent-2" })];
+    expect(readLedger(entries, "bindings")).toMatchObject({ status: "ok" });
+    expect(checkLedger(entries)).toMatchObject({
+      status: "unverified",
+      diagnostics: [{ code: "codec-binding-conflict" }],
+    });
+  });
 });

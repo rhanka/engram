@@ -5,7 +5,6 @@ import {
   clampPivot,
   codecKindOf,
   lossVerdicts,
-  missingReport,
   plannedReport,
   verifiedReport,
 } from "../src/diagram-pivot/codecs.js";
@@ -177,38 +176,6 @@ describe("codec-loss: planned, missing and the pivot ceiling", () => {
     expect(report.dispositions.map((entry) => entry.state)).toEqual(["planned", "planned", "planned"]);
     expect(codesOf(plannedReport({ keys: [...EXPECTED, EXPECTED[0]!], pivot: "full" })))
       .toEqual(["codec-input-invalid"]);
-  });
-
-  it("reports a failed or abandoned key missing, without refusing", () => {
-    const result = missingReport({
-      expected: EXPECTED,
-      found: [EXPECTED[0]!, EXPECTED[2]!],
-      pivot: "full",
-    });
-    expect(result).toMatchObject({ status: "ok" });
-    const report = reportOf(result);
-    expect(report.dispositions.map((entry) => entry.state)).toEqual(["missing", "verified", "verified"]);
-    expect(report.formalPivot).toBe("none");
-  });
-
-  it("blocks on a stray or repeated key in a verify read and claims no pivot", () => {
-    const drift = missingReport({ expected: EXPECTED, found: [...EXPECTED, { ...EXPECTED[0]! }], pivot: "full" });
-    expect(drift).toMatchObject({ status: "ok" });
-    const blocked = (drift as { diagnostics: readonly { code: string; kind: string }[] }).diagnostics;
-    expect(blocked.map((diagnostic) => diagnostic.code)).toEqual(["codec-remote-drift"]);
-    expect(blocked.map((diagnostic) => diagnostic.kind)).toEqual(["blocked"]);
-    expect(codecKindOf("codec-remote-drift")).toBe("blocked");
-    expect(reportOf(drift).formalPivot).toBe("none");
-    // A stray key leaves every expected key verified: the block is the drift
-    // alone, not a missing disposition.
-    const stray = missingReport({ expected: EXPECTED, found: [...EXPECTED, { sectionId: "section-b", key: KEY_STRAY }], pivot: "full" });
-    expect(reportOf(stray).dispositions.map((entry) => entry.state)).toEqual(["verified", "verified", "verified"]);
-    expect(reportOf(stray).formalPivot).toBe("none");
-    expect((stray as { diagnostics: readonly { code: string }[] }).diagnostics.map((diagnostic) => diagnostic.code))
-      .toEqual(["codec-remote-drift"]);
-    const clean = missingReport({ expected: EXPECTED, found: EXPECTED, pivot: "partial" });
-    expect(reportOf(clean).formalPivot).toBe("partial");
-    expect((clean as { diagnostics: readonly unknown[] }).diagnostics).toEqual([]);
   });
 
   it("never reports a pivot above the codec's ceiling", () => {

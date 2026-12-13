@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as canonical from "../src/ontology-guardian/canonical.js";
 import {
   OP_STEPS,
   OCCURRENCE_KEY_PATTERN,
@@ -99,6 +100,25 @@ describe("codec-keys: occurrenceKey addresses an occurrence", () => {
     expect(codesOf(checkKeyTuples([
       { key: OCCURRENCE_ENT2, viewId: "view-1", recordRef: "ent-1", n: 0 },
     ]))).toEqual(["codec-key-collision"]);
+  });
+
+  it("refuses a genuine truncated collision between verified tuples", () => {
+    const digest = vi.spyOn(canonical, "digestOfPreimage")
+      .mockImplementation((tuple) => "0".repeat(63) + ((tuple as string[])[1] === "ent-1" ? "1" : "2"));
+    try {
+      const first = { viewId: "view-1", recordRef: "ent-1" };
+      const second = { viewId: "view-1", recordRef: "ent-2" };
+      const key = keyOf(occurrenceKey(first));
+      expect(key).toBe("k1" + "a".repeat(26));
+      expect(verifyOccurrenceKey(key, second)).toEqual({ status: "ok" });
+      expect(checkKeyTuples([{ ...first, key }, { ...first, key, n: 0 }])).toEqual({ status: "ok" });
+      expect(checkKeyTuples([{ ...first, key }, { ...second, key }])).toMatchObject({
+        status: "refused",
+        diagnostics: [{ code: "codec-key-collision", path: "tuples[1].key" }],
+      });
+    } finally {
+      digest.mockRestore();
+    }
   });
 });
 

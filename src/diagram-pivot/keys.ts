@@ -101,11 +101,26 @@ export function verifyOccurrenceKey(key: string, address: OccurrenceAddress): Ch
 /** One key per tuple: a second tuple under a key is `codec-key-collision`. */
 export function checkKeyTuples(tuples: readonly KeyedTuple[]): CheckResult {
   const diagnostics: CodecDiagnostic[] = [];
+  const byKey = new Map<string, OccurrenceAddress>();
   tuples.forEach((tuple, index) => {
     const verdict = verifyOccurrenceKey(tuple.key, tuple);
-    if (verdict.status === "ok") return;
-    for (const diagnostic of verdict.diagnostics) {
-      diagnostics.push({ ...diagnostic, path: `tuples[${index}].${diagnostic.path ?? "key"}` });
+    if (verdict.status !== "ok") {
+      for (const diagnostic of verdict.diagnostics) {
+        diagnostics.push({ ...diagnostic, path: `tuples[${index}].${diagnostic.path ?? "key"}` });
+      }
+      return;
+    }
+    const previous = byKey.get(tuple.key);
+    if (previous && (previous.viewId !== tuple.viewId || previous.recordRef !== tuple.recordRef
+        || (previous.n ?? 0) !== (tuple.n ?? 0))) {
+      diagnostics.push({
+        kind: "refused",
+        code: "codec-key-collision",
+        message: "two different occurrence tuples derive this key",
+        path: `tuples[${index}].key`,
+      });
+    } else {
+      byKey.set(tuple.key, tuple);
     }
   });
   return diagnostics.length === 0 ? { status: "ok" } : refuse(diagnostics);

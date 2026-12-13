@@ -44,7 +44,7 @@ describe("codec-keys: the rank table reads the view layer's facts", () => {
   });
 
   it("carries live ranks, the high-water mark and the retired ranks", () => {
-    const live = tableOf([rank()]);
+    const live = tableOf([]);
     expect(rankFacts(live, "ent-1")).toMatchObject({ live: [0], highWater: 0, retired: [] });
     const retired = tableOf([rank({ live: [], highWater: 0 })]);
     expect(rankFacts(retired, "ent-1")).toMatchObject({ live: [], highWater: 0, retired: [0] });
@@ -66,15 +66,36 @@ describe("codec-keys: the rank table reads the view layer's facts", () => {
     expect(codesOf(rankTable([rank({ recordRef: "" })]))).toEqual(["codec-input-invalid"]);
     expect(codesOf(rankTable([rank({ live: "0" as never })]))).toEqual(["codec-input-invalid"]);
     expect(codesOf(rankTable([rank({ highWater: 0.5 })]))).toEqual(["codec-input-invalid"]);
-    const duplicated = rankTable([rank(), rank()]);
+    const retired = rank({ live: [] });
+    const duplicated = rankTable([retired, retired]);
     expect(codesOf(duplicated)).toEqual(["codec-input-invalid"]);
     expect(refusalOf(duplicated).diagnostics[0]!.path).toBe("ranks[1].recordRef");
+  });
+
+  it.each([
+    ["an unknown field", { ...rank({ live: [] }), extra: true }, "extra"],
+    ["duplicate live ranks", rank({ live: [0, 0] }), "live"],
+    ["the explicitly encoded default", rank(), "live"],
+  ])("refuses %s", (_name, entry, field) => {
+    expect(rankTable([entry])).toMatchObject({
+      status: "refused",
+      diagnostics: [{ code: "codec-input-invalid", path: `ranks[0].${field}` }],
+    });
+  });
+
+  it("accepts the pre-draw state and refuses a live rank above that high-water mark", () => {
+    const table = tableOf([rank({ live: [], highWater: -1 })]);
+    expect(rankFacts(table, "ent-1")).toMatchObject({ live: [], highWater: -1, retired: [] });
+    expect(codesOf(rankedOccurrence(table, { viewId: "view-1", recordRef: "ent-1" })))
+      .toEqual(["codec-occurrence-unresolved"]);
+    expect(codesOf(rankTable([rank({ highWater: -1 })]))).toEqual(["codec-input-invalid"]);
+    expect(codesOf(rankTable([rank({ live: [], highWater: -2 })]))).toEqual(["codec-input-invalid"]);
   });
 });
 
 describe("codec-keys: addressing an occurrence through the table", () => {
   it("returns the occurrenceKey of a live rank 0", () => {
-    const table = tableOf([rank()]);
+    const table = tableOf([]);
     expect(rankedOccurrence(table, { viewId: "view-1", recordRef: "ent-1", n: 0 }))
       .toMatchObject({ status: "ok", key: OCCURRENCE });
     expect(rankedOccurrence(table, { viewId: "view-1", recordRef: "ent-1" }))
@@ -87,7 +108,7 @@ describe("codec-keys: addressing an occurrence through the table", () => {
     const unresolved = refusalOf(rankedOccurrence(retired, { viewId: "view-1", recordRef: "ent-1" }));
     expect(unresolved.diagnostics[0]!.code).toBe("codec-occurrence-unresolved");
     expect(unresolved.diagnostics[0]!.path).toBe("ranks[ent-1]");
-    const table = tableOf([rank()]);
+    const table = tableOf([]);
     expect(codesOf(rankedOccurrence(table, { viewId: "view-1", recordRef: "ent-1", n: 1 })))
       .toEqual(["codec-occurrence-repeated"]);
     expect(codesOf(rankedOccurrence(table, { viewId: "view-1", recordRef: "ent-1", n: -1 })))
@@ -95,7 +116,7 @@ describe("codec-keys: addressing an occurrence through the table", () => {
   });
 
   it("reads an absent record as rank 0 live, never as unresolved", () => {
-    const table = tableOf([rank({ recordRef: "ent-9" })]);
+    const table = tableOf([rank({ recordRef: "ent-9", live: [] })]);
     expect(rankedOccurrence(table, { viewId: "view-1", recordRef: "ent-1" }))
       .toMatchObject({ status: "ok", key: OCCURRENCE });
   });

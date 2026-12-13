@@ -81,8 +81,7 @@ function readEntry(value: unknown, path: string, diagnostics: CodecDiagnostic[])
 
 /**
  * The structural read: shape, order, key recomputation, rank 0 only. The pairing
- * verdict below is evidence about the foreign world, not a shape fault, so a
- * state or a carrier can be read without refusing it.
+ * verdict below checks whether the entries can establish a binding.
  */
 export function readLedger(
   value: unknown,
@@ -104,44 +103,33 @@ export function readLedger(
   return diagnostics.length === 0 ? { status: "ok", entries: Object.freeze(entries) } : refuse(diagnostics);
 }
 
-function conflict(message: string, key?: string): CodecDiagnostic {
-  return { kind: "unverified", code: "codec-binding-conflict", message, ...(key === undefined ? {} : { key }) };
+function conflict(message: string, key: string): CodecDiagnostic {
+  return { kind: "unverified", code: "codec-binding-conflict", message, key };
 }
 
 function pairingDiagnostics(entries: readonly LedgerEntry[]): CodecDiagnostic[] {
   const diagnostics: CodecDiagnostic[] = [];
-  const live = entries.filter((entry) => !entry.retired);
-  const retired = entries.filter((entry) => entry.retired);
-  const byForeign = new Map<string, LedgerEntry[]>();
-  const byKey = new Map<string, LedgerEntry[]>();
-  for (const entry of live) {
-    byForeign.set(entry.foreignId, [...(byForeign.get(entry.foreignId) ?? []), entry]);
-    byKey.set(entry.key, [...(byKey.get(entry.key) ?? []), entry]);
-  }
-  for (const [foreignId, group] of byForeign) {
-    if (group.length > 1) {
-      diagnostics.push(conflict(`live entries pair foreign ids one to one: ${foreignId}`, group[0]!.key));
+  const foreignIds = new Set<string>();
+  const keys = new Map<string, LedgerEntry>();
+  for (const entry of entries) {
+    if (foreignIds.has(entry.foreignId)) {
+      diagnostics.push(conflict(`foreign id appears more than once: ${entry.foreignId}`, entry.key));
     }
-  }
-  for (const [key, group] of byKey) {
-    if (group.length > 1) {
-      diagnostics.push(conflict(`live entries pair keys one to one: ${key}`, key));
-    }
-  }
-  for (const entry of live) {
-    if (retired.some((previous) => previous.key === entry.key)) {
-      diagnostics.push(conflict(`a retired key is never rebound: ${entry.key}`, entry.key));
-    }
-    if (retired.some((previous) => previous.foreignId === entry.foreignId)) {
-      diagnostics.push(conflict(`a retired foreign id is never rebound: ${entry.foreignId}`, entry.key));
+    foreignIds.add(entry.foreignId);
+    const previous = keys.get(entry.key);
+    if (!previous) {
+      keys.set(entry.key, entry);
+    } else if (previous.foreignId !== entry.foreignId) {
+      const message = previous.retired || entry.retired ? "a retired key is never rebound" : "the live key is already bound";
+      diagnostics.push(conflict(`${message}: ${entry.key}`, entry.key));
     }
   }
   return sortDiagnostics(diagnostics);
 }
 
 /** The ledger verdict: structural faults refuse; a pairing fault is `unverified`. */
-export function checkLedger(value: unknown): LedgerCheck {
-  const read = readLedger(value, "bindings");
+export function checkLedger(value: unknown, path = "bindings"): LedgerCheck {
+  const read = readLedger(value, path);
   if (read.status !== "ok") return read;
   const diagnostics = pairingDiagnostics(read.entries);
   if (diagnostics.length > 0) return { status: "unverified", diagnostics };

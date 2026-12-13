@@ -6,9 +6,10 @@
 // high-water 0). Owner decision 12/12: only rank 0 is built, so a rank above 0 is
 // refused with `codec-occurrence-repeated`.
 import type { CodecDiagnostic, Rank, Refused } from "./port.js";
-import { invalid, isRecord, refuse } from "./check-internal.js";
+import { invalid, isRecord, refuse, unknownFields } from "./check-internal.js";
 import { occurrenceKey } from "./keys.js";
 import type { Keyed, OccurrenceAddress } from "./keys.js";
+import { RANK_FIELDS } from "./request-schema.js";
 
 export interface RankFacts {
   readonly recordRef: string;
@@ -36,19 +37,20 @@ function readFacts(value: unknown, path: string, diagnostics: CodecDiagnostic[])
     diagnostics.push(invalid(path, "a rank is an object"));
     return undefined;
   }
+  unknownFields(value, RANK_FIELDS, path, diagnostics);
   const recordRef = value.recordRef;
   if (typeof recordRef !== "string" || recordRef.trim().length === 0) {
     diagnostics.push(invalid(`${path}.recordRef`, "recordRef is a non-empty string"));
     return undefined;
   }
   const live = value.live;
-  if (!Array.isArray(live) || !live.every((rank) => Number.isInteger(rank) && rank >= 0)) {
+  if (!Array.isArray(live) || ![...live].every((rank) => Number.isInteger(rank) && rank >= 0)) {
     diagnostics.push(invalid(`${path}.live`, "live is an array of ranks from 0"));
     return undefined;
   }
   const highWater = value.highWater;
-  if (!Number.isInteger(highWater) || (highWater as number) < 0) {
-    diagnostics.push(invalid(`${path}.highWater`, "highWater is an integer from 0"));
+  if (typeof highWater !== "number" || !Number.isInteger(highWater) || highWater < -1) {
+    diagnostics.push(invalid(`${path}.highWater`, "highWater is an integer from -1"));
     return undefined;
   }
   const above = live.find((rank) => rank > 0);
@@ -56,19 +58,23 @@ function readFacts(value: unknown, path: string, diagnostics: CodecDiagnostic[])
     diagnostics.push(repeated(`${path}.live`));
     return undefined;
   }
-  if ((highWater as number) > 0) {
+  if (highWater > 0) {
     diagnostics.push(repeated(`${path}.highWater`));
     return undefined;
   }
-  const retired: number[] = [];
-  for (let rank = 0; rank <= (highWater as number); rank += 1) {
-    if (!live.includes(rank)) retired.push(rank);
+  if (new Set(live).size !== live.length || live.some((rank) => rank > highWater)) {
+    diagnostics.push(invalid(`${path}.live`, "live ranks are unique and at most highWater"));
+    return undefined;
+  }
+  if (highWater === 0 && live.length === 1) {
+    diagnostics.push(invalid(`${path}.live`, "omit the default rank entry"));
+    return undefined;
   }
   return Object.freeze({
     recordRef,
     live: Object.freeze([...live]),
-    highWater: highWater as number,
-    retired: Object.freeze(retired),
+    highWater,
+    retired: highWater === 0 ? DEFAULT_LIVE : NO_RETIRED,
   });
 }
 
@@ -107,7 +113,7 @@ export function rankedOccurrence(table: RankTable, address: OccurrenceAddress): 
     return refuse([{
       kind: "refused",
       code: "codec-occurrence-unresolved",
-      message: `rank ${rank} of ${address.recordRef} is retired and never reused`,
+      message: `rank ${rank} of ${address.recordRef} is not live`,
       path: `ranks[${address.recordRef}]`,
     }]);
   }
