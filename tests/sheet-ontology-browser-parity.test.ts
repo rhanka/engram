@@ -8,6 +8,7 @@ import type { DiagramProfileProjection } from "../src/ontology-guardian/digests.
 import * as nodeEntry from "../src/sheet-ontology/index.js";
 import type { MetamodelResolver, PortableDiagramBundle, ResolvedMetamodel, SheetTab } from "../src/sheet-ontology/types.js";
 import type * as browserModule from "../src/sheet-ontology-browser.js";
+import { browserEntrySurface } from "./helpers/sheet-ontology-browser-surface.js";
 
 // S9b: the browser entry must be the Node entry, minus `node:crypto` and minus the XSD surface.
 // Parity is asserted on every public operation that consumes the port — the metamodel path
@@ -66,13 +67,16 @@ describe("sheet-ontology browser entry", () => {
   const mine = browser.buildNativeMetamodelRows();
   const theirs = nodeEntry.buildNativeMetamodelRows({ crypto: NODE });
   const rows: readonly (readonly string[])[] = mine.rows;
+  /** B1: the derived surface, read from the sources the bundle was built from, never a hand-kept list. */
+  const surface = browserEntrySurface(ROOT);
 
-  it("exports no unbound hashing operation (B1)", () => {
-    // Every operation that hashes is reachable only through the factory, bound to the validated port.
-    for (const name of ["exportMetamodelRows", "buildNativeMetamodelRows", "classifyMetamodelRow", "createMetamodelResolver"]) {
+  it("exposes no factory-bound operation unbound (B1)", () => {
+    // Every operation that carries the port is reachable only through the factory, bound to the validated
+    // port. The names come from `SheetOntologyBrowser`, so a new port-carrying operation is covered the day
+    // it is bound rather than the day someone remembers to add it here.
+    expect(surface.factory.length, "the derivation found no factory operation").toBeGreaterThan(0);
+    for (const name of surface.factory) {
       expect(Object.hasOwn(entry, name), `${name} is exposed unbound`).toBe(false);
-    }
-    for (const name of ["exportMetamodelRows", "buildNativeMetamodelRows", "createMetamodelResolver"]) {
       expect(typeof (browser as unknown as Record<string, unknown>)[name], `${name} is not bound by the factory`).toBe("function");
     }
     // The pure surface stays: parsing and serialising hash nothing.

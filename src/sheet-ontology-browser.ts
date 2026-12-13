@@ -8,10 +8,11 @@
 // default to `node:crypto`, never Web Crypto (async). `createSheetOntologyBrowser`
 // binds it once and refuses closedly when it is missing or malformed.
 //
-// B1: this module exports NO unbound hashing operation. Every operation that
-// hashes — classify, resolve, metamodel export and the native rows — is reached
-// through `createSheetOntologyBrowser`, whose every call carries the validated
-// port; the module-level surface is the hash-free half of the codec.
+// B1: this module exports NO unbound port-carrying operation. Every operation whose surface admits
+// `SheetCryptoPort` — classify, resolve, metamodel export and the diagram codec — is reached only through
+// `createSheetOntologyBrowser`, whose every call carries the validated port; re-exporting the raw twin as
+// well would hand a caller the copy that skips that validation. The module-level surface is the hash-free
+// half of the codec. tests/sheet-ontology-browser.test.ts derives the list instead of naming it.
 import { exportDiagramToSheetRows } from "./sheet-ontology/diagram-export.js";
 import { importSheetRowsToDiagram } from "./sheet-ontology/diagram-import.js";
 import { buildNativeMetamodelRows, exportMetamodelRows } from "./sheet-ontology/metamodel-export.js";
@@ -32,9 +33,9 @@ export { deriveMajor, NATIVE_DIAGRAM_PROFILE_PINS, expandMatrixEncoding } from "
 export { FORMAT, isRecord, asArray, contentPreimage, parseMetamodelRows, checkValue } from "./sheet-ontology/metamodel-rows.js";
 export { diffMetamodelCore } from "./sheet-ontology/metamodel-diff-core.js";
 export { diffMetamodelAgainstNative } from "./sheet-ontology/metamodel-diff.js";
-export { exportDiagramToSheetRows, ordered, toPointer, sortDiagnostics } from "./sheet-ontology/diagram-export.js";
-export { importSheetRowsToDiagram, stringifyHostRows } from "./sheet-ontology/diagram-import.js";
-export { METAMODELS_TAB, INDEX_FORMAT, isDiagramTab, validateWorkbookTabs } from "./sheet-ontology/workbook-validate.js";
+export { ordered, toPointer, sortDiagnostics } from "./sheet-ontology/diagram-export.js";
+export { stringifyHostRows } from "./sheet-ontology/diagram-import.js";
+export { METAMODELS_TAB, INDEX_FORMAT, isDiagramTab } from "./sheet-ontology/workbook-validate.js";
 export { importSharedSemanticTab, flattenSharedSemanticTab } from "./sheet-ontology/shared-semantics.js";
 export type { SheetCryptoPort, SheetTab, PortableDiagramBundle, MetamodelResolver, NativeProfilePin, SheetDiagnostic } from "./sheet-ontology/types.js";
 

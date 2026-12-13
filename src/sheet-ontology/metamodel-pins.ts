@@ -29,9 +29,8 @@ import {
   UML_V1_PIN,
 } from "../ontology-guardian/diagram-skeletons.js";
 import type { Digest, Pin } from "../ontology-guardian/types.js";
-import { sha256Hex } from "../ontology-guardian/canonical.js";
+import { constantDigest } from "../ontology-guardian/canonical.js";
 import type { NativeProfilePin } from "./types.js";
-import { canonicalJsonBytes } from "./yaml-cell.js";
 
 /**
  * The single §3.1 `<id>@<major>` major-extraction rule (SPEC §2.1/§2.2/§2.3,
@@ -62,8 +61,10 @@ function nativePin(artifactDigest: Digest, pin: Pin, lifecycle: NativeProfilePin
   });
 }
 
-function skeletonArtifact(declaration: Record<string, unknown>): Digest {
-  return sha256Hex(canonicalJsonBytes(declaration));
+function skeletonArtifact(profileId: string, declaration: Record<string, unknown>): Digest {
+  // NB1: the profile id names the constant of the browser table; canonicalJsonBytes and canonicalBytes
+  // emit the same bytes for a skeleton declaration (tests/sheet-ontology-browser-parity.test.ts).
+  return constantDigest(`declaration:${profileId}`, declaration);
 }
 
 export const NATIVE_DIAGRAM_PROFILE_PINS: readonly NativeProfilePin[] = Object.freeze([
@@ -72,9 +73,9 @@ export const NATIVE_DIAGRAM_PROFILE_PINS: readonly NativeProfilePin[] = Object.f
   nativePin(UML_V2.artifactDigest, UML_V2_PIN, RECORD_UML_V2.lifecycle),
   nativePin(ARCHI_V1.artifactDigest, ARCHI_V1_PIN, RECORD_ARCHI_V1.lifecycle),
   nativePin(BPMN_V2.artifactDigest, BPMN_V2_PIN, RECORD_BPMN_V2.lifecycle),
-  nativePin(skeletonArtifact(GENERIC_V1_DECLARATION), GENERIC_V1_PIN, RECORD_GENERIC_V1.lifecycle),
-  nativePin(skeletonArtifact(ARCHIMATE_V1_DECLARATION), ARCHIMATE_V1_PIN, RECORD_ARCHIMATE_V1.lifecycle),
-  nativePin(skeletonArtifact(UML_V1_DECLARATION), UML_V1_PIN, RECORD_UML_V1.lifecycle),
+  nativePin(skeletonArtifact("generic@1", GENERIC_V1_DECLARATION), GENERIC_V1_PIN, RECORD_GENERIC_V1.lifecycle),
+  nativePin(skeletonArtifact("archimate@1", ARCHIMATE_V1_DECLARATION), ARCHIMATE_V1_PIN, RECORD_ARCHIMATE_V1.lifecycle),
+  nativePin(skeletonArtifact("uml@1", UML_V1_DECLARATION), UML_V1_PIN, RECORD_UML_V1.lifecycle),
 ]);
 
 export interface MatrixEncodingInput {

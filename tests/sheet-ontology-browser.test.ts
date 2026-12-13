@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { browserEntrySurface } from "./helpers/sheet-ontology-browser-surface.js";
 
 // S9b (H3): the browser entry is inlined verbatim into a Google Sheets HtmlService page. The host strips
 // comment-like text from the served document — string literals included — so any `//`, `/*`, `<!--` or `-->`
@@ -98,6 +99,29 @@ describe("sheet-ontology browser bundle", () => {
 
   it("holds no comment-like sequence anywhere", () => {
     for (const needle of ["//", "/*", "<!--", "-->"]) expect(offenders(needle), `${needle} survives minification`).toEqual([]);
+  });
+
+  it("ships no test seam: a page cannot plant a row", () => {
+    // NB1 forces the fingerprint collision in tests through `plantConstantDigestRow`, which the entry never
+    // re-exports; nothing imports it from the bundle, so the emitted text cannot carry it.
+    expect(offenders("plantConstantDigestRow")).toEqual([]);
+  });
+});
+
+describe("browser entry surface (B1)", () => {
+  const surface = browserEntrySurface(ROOT);
+
+  it("re-exports no operation the factory binds: the raw twin is the bypass", () => {
+    // The list is derived (`tests/helpers/sheet-ontology-browser-surface.ts`), never listed here: an
+    // operation is public either unbound or port-bound, and the port-bound half goes through
+    // `createSheetOntologyBrowser`. A name in both halves hands the caller an unvalidated copy.
+    expect(surface.factory.length, "the derivation found no factory operation").toBeGreaterThan(0);
+    expect(surface.exports.filter((name) => surface.factory.includes(name))).toEqual([]);
+  });
+
+  it("re-exports no operation that hashes on its own", () => {
+    // The other bypass shape: a raw export whose body reaches `sha256Hex` or the Node default port.
+    expect(surface.hashing).toEqual([]);
   });
 });
 

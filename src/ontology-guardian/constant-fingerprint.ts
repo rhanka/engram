@@ -1,5 +1,9 @@
 // B2: identity of a library constant preimage, hash-free by design.
 //
+// NB1: this is an INDEX, never a proof. `./canonical-browser.ts` serves a digest only after re-serializing
+// the constant the matched row names and finding the supplied preimage exactly equal to it, so a collision
+// here costs a lookup and never a wrong digest.
+//
 // The browser seam (`./canonical-browser.ts`) holds the digests its module graph needs as precomputed
 // data, so it must recognise a preimage without being able to hash it. 64 bits of FNV-1a over the UTF-16
 // code units is that identity: no table, no BigInt (the graph fingerprints ~2.4 M code units at load, and

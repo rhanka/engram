@@ -1,6 +1,6 @@
 // Proposed archi-cards@1 presentation contract tables, JCS preimage and draft G0 registry record
 // (spec/SPEC_EVOL_ARCHI_CARDS.md §3.1, §3.3–§3.6, §3.8–§3.10).
-import { digestOfPreimage } from "./canonical.js";
+import { constantDigest } from "./canonical.js";
 import type { OntologyPayload, RegistryEnvelope } from "./catalog.js";
 import { pinsDigestOf } from "./digests.js";
 import type { GovernedSchema } from "./diagram-schemas.js";
@@ -130,7 +130,7 @@ const ARCHI_CARDS_SCHEMA_OBJECT: Record<string, unknown> = {
   additionalProperties: false,
 };
 
-const ARCHI_CARDS_SCHEMA_DIGEST: Digest = digestOfPreimage(ARCHI_CARDS_SCHEMA_OBJECT);
+const ARCHI_CARDS_SCHEMA_DIGEST: Digest = constantDigest("schema:archi-cards@1", ARCHI_CARDS_SCHEMA_OBJECT);
 
 /** proposed: governed schema descriptor for archi-cards@1 (§3.1). */
 export const ARCHI_CARDS_SCHEMA_V1: GovernedSchema = deepFreeze({
@@ -408,7 +408,7 @@ export const ARCHI_CARDS_CONTENT: ArchiCardsContent = deepFreeze({
 });
 
 /** proposed: JCS SHA-256 content digest of ARCHI_CARDS_CONTENT (§3.1). */
-export const ARCHI_CARDS_CONTENT_DIGEST: Digest = digestOfPreimage(ARCHI_CARDS_CONTENT);
+export const ARCHI_CARDS_CONTENT_DIGEST: Digest = constantDigest("content:archi-cards@1", ARCHI_CARDS_CONTENT);
 
 /** proposed: exact Pin for archi-cards@1 (§3.1, §5.2, §5.4). */
 export const ARCHI_CARDS_PIN: Pin = deepFreeze({

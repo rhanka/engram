@@ -1,7 +1,7 @@
 // Engram diagram profile declarations (frozen spec M3-R4 d87220cd, §7.1).
 // Governed data + pure derivation only. No executor, layout or rendering (G2).
 // Digests are computed through src/ontology-guardian (never re-implemented).
-import { canonicalBytes, sha256Hex } from "./canonical.js";
+import { canonicalBytes, constantDigest, sha256Hex } from "./canonical.js";
 import { contentDiagramDigest } from "./digests.js";
 import type { DiagramProfileProjection } from "./digests.js";
 import type { Digest, Pin } from "./types.js";
@@ -60,11 +60,11 @@ export interface GovernedProfile {
 }
 
 function govern(id: string, declaration: Record<string, Json>, projection: DiagramProfileProjection): GovernedProfile {
-  void id;
   return {
     declaration,
     contentDigest: contentDiagramDigest(projection),
-    artifactDigest: sha256Hex(canonicalBytes(declaration)),
+    // NB1: `id` names the constant, so the browser table can re-serialize it before serving its digest.
+    artifactDigest: constantDigest(`declaration:${id}`, declaration),
   };
 }
 
