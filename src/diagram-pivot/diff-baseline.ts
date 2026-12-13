@@ -23,11 +23,14 @@ export interface DiffSection {
   readonly carrier: unknown;
   /** Style tokens by occurrence key; a pivot carries none, so optional. */
   readonly styles?: Readonly<Record<string, string>>;
+  /** Parent occurrence keys by child occurrence key; absent entries are roots. */
+  readonly parents?: Readonly<Record<string, string>>;
 }
 
 export interface DiffBaseline extends BaselineFacts {
   readonly carrier: PivotCarrier;
   readonly styles: ReadonlyMap<string, string>;
+  readonly parents: ReadonlyMap<string, string>;
   readonly bytes: BaselineBytes;
 }
 
@@ -121,6 +124,7 @@ export function readDiffBaseline(
       carrier,
       ...read.facts,
       styles: new Map<string, string>(Object.entries(section.styles ?? {})),
+      parents: new Map<string, string>(Object.entries(section.parents ?? {})),
       bytes: bytesOf(section.sectionId, carrier),
     },
   };

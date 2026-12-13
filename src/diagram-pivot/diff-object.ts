@@ -45,9 +45,9 @@ export function compareObject(input: ObjectDiff, diagnostics: CodecDiagnostic[])
   }
 
   if (object.parent !== undefined) {
-    const before = drawn.parent === undefined ? null : baseline.keyOfId.get(drawn.parent);
+    const before = baseline.parents.get(key) ?? null;
     const after = object.parent === null ? null : occurrenceOf(object.parent);
-    if (before === undefined || after === undefined) {
+    if ((before !== null && !baseline.drawn.has(before)) || after === undefined) {
       diagnostics.push({
         kind: "unverified", code: "codec-binding-missing", path: "observation.objects.parent", key,
         message: "a parent has no occurrence key",
@@ -64,7 +64,7 @@ export function compareObject(input: ObjectDiff, diagnostics: CodecDiagnostic[])
     });
     if (before.length !== drawn.ends.length) {
       diagnostics.push({
-        kind: "unverified", code: "codec-binding-missing", path: "view.relationOccurrences.endpoints", key,
+        kind: "unverified", code: "codec-binding-missing", path: "view.edges.ends", key,
         message: "a baseline end has no occurrence key",
       });
     }

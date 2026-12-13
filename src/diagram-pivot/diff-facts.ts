@@ -1,7 +1,9 @@
 // Read the verified semantic and view texts into facts indexed by occurrence key.
 import type { CodecDiagnostic } from "./port.js";
+import { mismatch } from "./carrier-types.js";
 import type { PivotCarrier } from "./carrier-types.js";
-import { invalid, isRecord } from "./check-internal.js";
+import type { CarrierSemanticSubgraph, CarrierViewDocument } from "./carrier-projection.js";
+import type { PivotViewEdgeEnd } from "./contract-fields.js";
 import { OCCURRENCE_KEY_PATTERN, occurrenceKey } from "./keys.js";
 import type { KeyedTuple } from "./keys.js";
 import type { LedgerEntry } from "./ledger.js";
@@ -10,8 +12,7 @@ export interface Drawn {
   readonly ref: string;
   readonly n: number;
   readonly name?: string;
-  readonly parent?: string;
-  readonly ends: readonly { readonly role: string; readonly occurrence: string }[];
+  readonly ends: readonly PivotViewEdgeEnd[];
 }
 
 export interface BaselineFacts {
@@ -26,90 +27,67 @@ type FactsRead =
   | { readonly status: "ok"; readonly facts: BaselineFacts }
   | { readonly status: "refused" | "unverified"; readonly diagnostics: readonly CodecDiagnostic[] };
 
-function nameOf(record: unknown): string | undefined {
-  if (!isRecord(record) || !isRecord(record.attributes)) return undefined;
-  const attribute = record.attributes.name;
-  return isRecord(attribute) && typeof attribute.value === "string" ? attribute.value : undefined;
-}
-
-function endsOf(value: unknown): Drawn["ends"] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((end) =>
-    isRecord(end) && typeof end.role === "string" && typeof end.occurrence === "string"
-      ? [{ role: end.role, occurrence: end.occurrence }]
-      : []);
-}
-
-function parentOf(view: Record<string, unknown>, occurrence: Record<string, unknown>): string | undefined {
-  const group = occurrence.group;
-  const holder = typeof group === "string" && isRecord(view.groups) ? view.groups[group] : undefined;
-  return isRecord(holder) && typeof holder.occurrence === "string" ? holder.occurrence : undefined;
-}
-
 export function rankZeroKey(viewId: string, recordRef: string): string | undefined {
   const derived = occurrenceKey({ viewId, recordRef });
   return derived.status === "ok" ? derived.key : undefined;
 }
 
 function tupleOf(
-  tuples: ReadonlyMap<string, KeyedTuple>, viewId: string, id: string, ref: string,
+  tuples: ReadonlyMap<string, KeyedTuple>, viewId: string, id: string, ref?: string,
 ): KeyedTuple | undefined {
-  const localKey = id.slice("occurrence:".length);
-  const key = id.startsWith("occurrence:") && OCCURRENCE_KEY_PATTERN.test(localKey) ? localKey : rankZeroKey(viewId, ref);
+  const address = id.startsWith("occurrence:") ? id.slice("occurrence:".length) : id;
+  // A node string can carry a key or identify a rank-zero record directly.
+  const key = OCCURRENCE_KEY_PATTERN.test(address) ? address : rankZeroKey(viewId, ref ?? id);
   const tuple = key === undefined ? undefined : tuples.get(key);
-  return tuple?.recordRef === ref ? tuple : undefined;
+  return ref === undefined || tuple?.recordRef === ref ? tuple : undefined;
+}
+
+function missingBinding(path: string, message: string, key?: string): FactsRead {
+  return { status: "unverified", diagnostics: [{
+    kind: "unverified", code: "codec-binding-missing", path, message,
+    ...(key === undefined ? {} : { key }),
+  }] };
 }
 
 export function readFacts(carrier: PivotCarrier, ledger: readonly LedgerEntry[]): FactsRead {
-  const semantic: unknown = JSON.parse(carrier.semantic);
-  const view: unknown = JSON.parse(carrier.view);
-  if (!isRecord(semantic) || !isRecord(view)) {
-    return { status: "refused", diagnostics: [invalid("carrier", "the carrier texts are not JSON objects")] };
+  // Both texts have already passed the P1 facet checks.
+  const semantic = JSON.parse(carrier.semantic) as CarrierSemanticSubgraph;
+  const view = JSON.parse(carrier.view) as CarrierViewDocument;
+  if (view.viewId !== carrier.viewId) {
+    return { status: "unverified", diagnostics: [mismatch("view.viewId", "view id disagrees with the carrier")] };
   }
-  const records = new Set<string>();
+  const entities = new Map(semantic.entities.map(({ id, name }) => [id, name]));
+  const relations = new Map(semantic.relations.map(({ id, name }) => [id, name]));
+  const records = new Set([...entities.keys(), ...relations.keys()]);
+  if (records.size !== semantic.entities.length + semantic.relations.length) {
+    return { status: "unverified", diagnostics: [mismatch("semantic", "record ids must be distinct")] };
+  }
   const drawn = new Map<string, Drawn>();
   const keyOfId = new Map<string, string>();
   const tuples = new Map(carrier.tuples.filter((row) => row.viewId === carrier.viewId).map((row) => [row.key, row]));
-  const blocks = [
-    ["entityOccurrences", "entity", semantic.entities],
-    ["relationOccurrences", "relation", semantic.relations],
-  ] as const;
-  for (const [block, field, blockRecords] of blocks) {
-    const occurrences = view[block];
-    const semanticRecords = isRecord(blockRecords) ? blockRecords : {};
-    for (const ref of Object.keys(semanticRecords)) records.add(ref);
-    if (!isRecord(occurrences)) continue;
-    for (const [id, occurrence] of Object.entries(occurrences)) {
-      if (!isRecord(occurrence)) continue;
-      const ref = occurrence[field];
-      if (typeof ref !== "string") continue;
-      const tuple = tupleOf(tuples, carrier.viewId, id, ref);
-      if (tuple === undefined) {
-        return { status: "unverified", diagnostics: [{
-          kind: "unverified", code: "codec-binding-missing", path: `view.${block}.${id}`,
-          message: `the tuple table does not key the occurrence of ${ref}`,
-        }] };
-      }
-      if (drawn.has(tuple.key)) {
-        return { status: "refused", diagnostics: [{
-          kind: "refused", code: "codec-occurrence-repeated", path: `view.${block}.${id}`,
-          message: `the baseline draws ${ref} twice at rank ${tuple.n ?? 0}`, key: tuple.key,
-        }] };
-      }
-      drawn.set(tuple.key, {
-        ref, n: tuple.n ?? 0, name: nameOf(semanticRecords[ref]),
-        parent: parentOf(view, occurrence), ends: endsOf(occurrence.endpoints),
-      });
-      keyOfId.set(id, tuple.key);
+  const occurrences = [
+    ...view.nodes.map((id, index) => ({ id, path: `view.nodes[${index}]`, edge: undefined })),
+    ...(view.edges ?? []).map((edge, index) => ({ id: edge.occurrence, path: `view.edges[${index}]`, edge })),
+  ];
+  for (const { id, path, edge } of occurrences) {
+    const tuple = tupleOf(tuples, carrier.viewId, id, edge?.relation);
+    const names = edge === undefined ? entities : relations;
+    if (tuple === undefined || !names.has(tuple.recordRef)) {
+      return missingBinding(path, `the occurrence ${id} has no tuple for a baseline record`);
     }
-  }
-  for (const key of tuples.keys()) {
-    if (!drawn.has(key)) {
-      return { status: "unverified", diagnostics: [{
-        kind: "unverified", code: "codec-binding-missing", path: "tuples",
-        message: "the tuple has no drawn occurrence in the baseline view", key,
+    if (drawn.has(tuple.key) || keyOfId.has(id)) {
+      return { status: "refused", diagnostics: [{
+        kind: "refused", code: "codec-occurrence-repeated", path,
+        message: `the baseline repeats the occurrence ${id}`, key: tuple.key,
       }] };
     }
+    drawn.set(tuple.key, {
+      ref: tuple.recordRef, n: tuple.n ?? 0, name: names.get(tuple.recordRef), ends: edge?.ends ?? [],
+    });
+    keyOfId.set(id, tuple.key);
+  }
+  for (const key of tuples.keys()) {
+    if (!drawn.has(key)) return missingBinding("tuples", "the tuple has no drawn occurrence in the baseline view", key);
   }
   const bound = new Map<string, string>();
   const keyOfForeign = new Map<string, string>();
@@ -120,10 +98,7 @@ export function readFacts(carrier: PivotCarrier, ledger: readonly LedgerEntry[])
   }
   for (const [key, occurrence] of drawn) {
     if (occurrence.n > 0 && !bound.has(key)) {
-      return { status: "unverified", diagnostics: [{
-        kind: "unverified", code: "codec-binding-missing", path: "ledger",
-        message: "the ranked baseline occurrence has no live foreign id", key,
-      }] };
+      return missingBinding("ledger", "the ranked baseline occurrence has no live foreign id", key);
     }
   }
   return { status: "ok", facts: { records, drawn, keyOfId, bound, keyOfForeign } };

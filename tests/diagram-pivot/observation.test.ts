@@ -45,6 +45,7 @@ describe("observation (P5)", () => {
       ["an object without a foreign id", observation([{ ref: "entity:alpha" }])],
       ["an unknown object field", observation([{ foreignId: "f-alpha", extra: 1 }])],
       ["a placement of three numbers", observation([{ foreignId: "f-alpha", placement: { box: [1, 2, 3] } }])],
+      ["a sparse placement box", observation([{ foreignId: "f-alpha", placement: { box: [, 2, 3, 4] } }])],
       ["a repeated end role", observation([link({ ends: [{ role: "source", foreignId: "f-alpha" }, { role: "source", foreignId: "f-beta" }] })])],
     ];
     for (const [name, value] of cases) {
