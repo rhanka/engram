@@ -8,7 +8,9 @@ import { constantDigest } from "./canonical.js";
 import { entryDigestOf, pinsDigestOf } from "./digests.js";
 import type { Digest, OntologyRecord, Pin } from "./types.js";
 import type { OntologyPayload, RegistryEnvelope } from "./catalog.js";
-import { writeCanonicalRegistryEntry, type RegistryEntryIdentity } from "./registry-entry-version.js";
+import {
+  writeCanonicalRegistryEntry, type RegistryEntryIdentity, type RegistryEntryRevisionLink, type WriteResult,
+} from "./registry-entry-version.js";
 import { ARCHIMATE_V2, GENERIC_V2, UML_V2, diagramPresentationBinding } from "./diagram-profiles.js";
 import type { GovernedProfile } from "./diagram-profiles.js";
 import {
@@ -452,13 +454,20 @@ export function envelopeEntryDigest(envelope: RegistryEnvelope): Digest {
 }
 
 export { compareRegistryEntryVersions, findRegistryEntry } from "./registry-entry-version.js";
+export type { RefusalCode, RegistryEntryIdentity, RegistryEntryRevisionLink, WriteResult } from "./registry-entry-version.js";
 
-/** Opt-in writer for canonical entries. Published envelopes retain their original identities. */
+const historicalRevisionLinks: readonly RegistryEntryRevisionLink[] = [CONTRACT_QUALIFIED_REVISION, CONTRACT_FOLD_REVISION]
+  .map(({ successor, predecessor: { id, entryVersion } }) => ({
+    successor: { kind: "ontology", ...successor },
+    predecessor: { kind: "ontology", id, entryVersion },
+  }));
+
+/** Pass the external links from prior canonical writes with the registry entries. */
 export function writeCanonicalDiagramEntry<T extends RegistryEnvelope>(
   entries: readonly RegistryEnvelope[], entry: T & { readonly predecessor?: never },
-  predecessor?: RegistryEntryIdentity,
-) {
-  return writeCanonicalRegistryEntry<T>(entries, entry, predecessor);
+  predecessor?: RegistryEntryIdentity, links: readonly RegistryEntryRevisionLink[] = [],
+): WriteResult<T> {
+  return writeCanonicalRegistryEntry<T>(entries, entry, predecessor, [...historicalRevisionLinks, ...links]);
 }
 
 /** proposed: draft G0 registry exports for archi@1 (spec/SPEC_EVOL_ARCHI_CARDS.md §2.5). */
