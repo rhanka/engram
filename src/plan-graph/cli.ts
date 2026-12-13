@@ -22,8 +22,8 @@ function format(result: Result): string {
     sections.push(result.reason);
     if ("cycle" in result && result.cycle) sections.push(result.cycle.join(" → "));
   } else if ("impacted" in result) {
-    sections.push(table(["ID", "Label", "Type", "Depth"], result.impacted.map(
-      row => [row.id, row.label, row.type, row.depth],
+    sections.push(table(["ID", "Label", "Type", "Depth", "Done"], result.impacted.map(
+      row => [row.id, row.label, row.type, row.depth, row.done],
     )));
   } else if ("path" in result) {
     sections.push(table(["ID", "Label", "Weight", "Source"], result.path.map(
@@ -36,8 +36,9 @@ function format(result: Result): string {
   } else if ("ready" in result) {
     sections.push(
       table(["Ready work package"], result.ready.map(id => [id])),
-      table(["Idle resource", "Engine", "Account", "Kind", "Capacity", "Used", "Free"], result.idle.map(
-        row => [row.id, row.engine, row.account, row.kind, row.capacity, row.used, row.free],
+      table(["Resource", "Engine", "Account", "Kind", "Capacity", "Used", "Free", "Blocked by"], result.idle.map(
+        row => [row.id, row.engine, row.account, row.kind, row.capacity, row.used, row.free,
+          "blockedBy" in row ? row.blockedBy.join(", ") : ""],
       )),
       table(["Work package", "Resource", "Unconstrained"], result.pairs.map(
         row => [row.workPackage, row.resource, row.unconstrained],

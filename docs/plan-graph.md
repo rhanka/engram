@@ -21,7 +21,7 @@ Use the node `type` values `Goal`, `Outcome`, `WorkPackage`, `Deliverable`,
 | Relation | Source → target |
 | --- | --- |
 | `depends_on` | WorkPackage → prerequisite WorkPackage |
-| `blocks` | Constraint or WorkPackage → WorkPackage |
+| `blocks` | Constraint or WorkPackage → WorkPackage or Resource |
 | `consumes` | WorkPackage → Resource |
 | `serves_objective` | WorkPackage or Deliverable → Goal or Outcome |
 | `delivers` | WorkPackage → Deliverable |
@@ -36,6 +36,8 @@ Resource `capacity` defaults to 1 and accepts nonnegative numbers. The
 - Blocker impact follows forward `blocks` and reverse `depends_on` transitively.
   Each row gives the shortest edge path and its depth. A done starting node
   returns `resolved` with an empty impact list. An absent ID returns `unknown-node`.
+  Done intermediates appear with `done: true` and stop propagation. Blocked
+  resources also appear and stop propagation.
 - The critical path includes objective-serving work, work that delivers a
   serving Deliverable, and their prerequisites. It starts at a root dependency.
   Weights use finite `remaining_days`, then `job_size`, then 1. Done nodes weigh
@@ -45,6 +47,8 @@ Resource `capacity` defaults to 1 and accepts nonnegative numbers. The
   no unfinished blockers. Idle resources have spare capacity after counting
   distinct running consumers. Ready work without resource requirements pairs
   with all idle resources and is flagged `unconstrained`.
+  The `idle` list also shows blocked resources with `blocked: true`, `blockedBy`
+  (unfinished blocker IDs), and `free: 0`. These resources receive no pairs.
 - Ranking orders ready work by `wsjf`, or by `cod / job_size` when the explicit
   score is missing and job size is positive. Unscored work sorts last. Ties use
   node IDs. The TypeScript options support custom WSJF keys and state values.

@@ -22,10 +22,14 @@ export function readyVsIdle(graph: Graph, opts: PlanOptions = {}) {
     const capacity = plan.number(node, "capacity", 0) ?? 1;
     const used = new Set(plan.to(node.id).filter(edge => edge.relation === "consumes" && running.has(edge.source))
       .map(edge => edge.source)).size;
+    const blockedBy = [...new Set(plan.to(node.id)
+      .filter(edge => edge.relation === "blocks" && !plan.done(plan.nodes.get(edge.source)!))
+      .map(edge => edge.source))].sort(compareIds);
     const { engine, account, kind } = node.attrs;
-    return { id: node.id, engine, account, kind, capacity, used, free: capacity - used };
-  }).filter(resource => resource.free > 0).sort((a, b) => compareIds(a.id, b.id));
-  const idleIds = idle.map(resource => resource.id);
+    const resource = { id: node.id, engine, account, kind, capacity, used, free: capacity - used };
+    return blockedBy.length ? { ...resource, blocked: true as const, blockedBy, free: 0 } : resource;
+  }).filter(resource => "blocked" in resource || resource.free > 0).sort((a, b) => compareIds(a.id, b.id));
+  const idleIds = idle.filter(resource => resource.free > 0).map(resource => resource.id);
   const idleSet = new Set(idleIds);
   const pairs = ready.flatMap(workPackage => {
     const consumes = new Set(plan.from(workPackage).filter(edge => edge.relation === "consumes")
