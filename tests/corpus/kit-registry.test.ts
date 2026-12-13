@@ -1,7 +1,8 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { packEngramTarball, verifyEngramTarball } from "../../scripts/corpus-kit-registry.mjs";
+import { engramTarballDigests, packEngramTarball, verifyEngramTarball } from "../../scripts/corpus-kit-registry.mjs";
 import { reconcileKit, writeKitInventory } from "../../scripts/corpus-kit.mjs";
 
 const version = "1.2.3";
@@ -48,6 +49,7 @@ it.each([
   ["source", undefined],
   ["source", "local-pack"],
   ["version", undefined],
+  ["version", "1.2.4"],
   ["version", "01.2.3"],
   ["version", "9007199254740992.2.3"],
 ] as const)("refuses modified inventory %s (%s)", (field, replacement) => {
@@ -59,6 +61,16 @@ it.each([
   const [entry] = JSON.parse(readFileSync(inventoryPath, "utf8"));
   writeFileSync(inventoryPath, JSON.stringify([{ ...entry, [field]: replacement }]));
   expect(() => reconcileKit(work)).toThrow(/kit inventory: tarballs\/engram\.tgz/);
+});
+
+it("refuses a different embedded package name with the same version and matching digests", () => {
+  mkdirSync(join(work, "package"));
+  writeFileSync(join(work, "package/package.json"), JSON.stringify({ name: "other-package", version }));
+  const other = execFileSync("tar", ["-czf", "-", "-C", work, "package/package.json"]);
+  const kit = join(work, "kit");
+  mkdirSync(join(kit, "tarballs"), { recursive: true });
+  writeFileSync(join(kit, "tarballs/engram.tgz"), other);
+  expect(() => writeKitInventory(kit, { ...registry, ...engramTarballDigests(other) })).toThrow(/embedded package name/);
 });
 
 it.each([

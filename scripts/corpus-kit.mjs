@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -27,6 +28,17 @@ function assets(ROOT, KIT) {
 }
 /** The packed kit except the cache bulk (committed by the lock, verified by content) and the inventory itself. */
 const packed = (KIT) => files(KIT).filter((path) => path !== "inventory.json" && !path.startsWith("npm-cache/") && !path.startsWith("node_modules/")).sort();
+
+function readEngramManifest(bytes, path) {
+  try {
+    return JSON.parse(execFileSync("tar", ["-xOzf", "-", "package/package.json"], {
+      input: bytes, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"],
+    }));
+  } catch (cause) {
+    throw new Error(`kit inventory: ${path} cannot read embedded package.json`, { cause });
+  }
+}
+
 /** B4: the inventory names every packed file, once, and each entry matches the bytes on disk, both ways. */
 export function reconcileKit(KIT) {
   const inventory = readJson(need(join(KIT, "inventory.json"), "kit inventory"));
@@ -41,6 +53,9 @@ export function reconcileKit(KIT) {
       if (!isExactEngramVersion(version)) throw new Error(`kit inventory: ${path} has an invalid registry version`);
       const digests = engramTarballDigests(bytes);
       if (digests.integrity !== integrity || digests.shasum !== shasum) throw new Error(`kit inventory: ${path} registry digests do not match its bytes`);
+      const manifest = readEngramManifest(bytes, path);
+      if (manifest?.name !== "@sentropic/engram") throw new Error(`kit inventory: ${path} embedded package name must be @sentropic/engram`);
+      if (manifest.version !== version) throw new Error(`kit inventory: ${path} embedded package version does not match registry version ${version}`);
     } else if (path === "tarballs/engram.tgz" || source !== undefined) {
       if (source !== "local-pack" || [version, integrity, shasum].some((field) => field !== undefined)) {
         throw new Error(`kit inventory: ${path} has invalid tarball provenance`);
