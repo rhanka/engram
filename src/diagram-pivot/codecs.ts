@@ -1,7 +1,9 @@
-// @sentropic/engram/codecs — the engram diagram codec port entry (lot E1).
+// @sentropic/engram/codecs — the engram diagram codec port entry (lot E1, E2).
 // Contract engram.codec-port/0.1: one module, pure, no I/O. E1 publishes the
 // contract, the closed inventories, the request validator, the plan, result and
-// pull checks, and the registry; no codec is registered here (E3 adds the first).
+// pull checks, and the registry; E2 the key derivations, the rank facts, the
+// binding ledger, the sealed state, the disposition report and the reader bounds.
+// No codec is registered here (E3 adds the first).
 export * from "./codes.js";
 export * from "./order.js";
 export * from "./port.js";
@@ -9,6 +11,13 @@ export * from "./port-plan.js";
 export * from "./port-change.js";
 export * from "./port-check.js";
 export * from "./port-surface.js";
+export * from "./keys.js";
+export * from "./ranks.js";
+export * from "./ledger.js";
+export * from "./state.js";
+export * from "./state-run.js";
+export * from "./report.js";
+export * from "./bounds.js";
 export * from "./request-schema.js";
 export * from "./request.js";
 export * from "./registry.js";

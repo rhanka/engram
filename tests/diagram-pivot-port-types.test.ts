@@ -114,8 +114,10 @@ const declared: readonly (keyof CodecPort)[] = [
 ];
 
 // M7: each method is verified signature by signature, not by name. `Identical` is
-// stricter than assignability: it fails on a parameter added, dropped, renamed,
-// widened or made optional, and on a parameterless function, whose tuple is `[]`.
+// stricter than assignability: it fails on a parameter added, dropped, widened or
+// made optional, and on a parameterless function, whose tuple is `[]`. It cannot
+// detect a parameter *rename*: parameter names are not part of a function type,
+// so tuple equality is blind to them by construction, and nothing here claims it.
 type Identical<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 type Assert<T extends true> = T;
 
