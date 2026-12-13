@@ -20,6 +20,7 @@ describe("format-version restricted SemVer (P1)", () => {
     for (const s of [
       "0.1.0-rc.1", "0.1.0+b", " 0.1.0", "0.1.0 ", "0. 1.0", "0.1.0\n", "01.0.0", "0.01.0",
       "0.0.00", "+0.1.0", "-0.1.0", "0.+1.0", "", "0.1", "0..1", ".0.1", "0.1.", "0.1.0.0", "^0.1.0",
+      "\u0661.2.3", "0.1.0\r\n", "0.1.0\u2028",
     ]) expect(parseFormatVersion(s)).toEqual({ ok: false, code: "invalid-syntax" });
     expect(parseFormatVersion(null as unknown as string)).toEqual({ ok: false, code: "invalid-type" });
   });
