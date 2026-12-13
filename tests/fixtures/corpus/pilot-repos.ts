@@ -9,6 +9,15 @@ export const PLAN_OPTIONS = { purpose: "rehearsal", splits: ["train", "validatio
 const cutoff = "2026-02-01T00:00:00Z";
 const at = "2026-01-01T00:00:00Z";
 const grammar = JSON.parse(readFileSync("engram-live/grammar-manifest.json", "utf8")).languages;
+/** GraphLM pins the digest of its `toolchain/grammars.lock.json` bytes; the fixture writes its own lock the same way. */
+export const GRAMMAR_DIGESTS = { typescript: `sha256:${grammar.typescript.sha256}`, rust: `sha256:${grammar.rust.sha256}` };
+/** GraphLM pins the digest of its `toolchain/grammars.lock.json` bytes; the fixture writes its own lock the same way. */
+export function grammarLock(dir: string) {
+  const lock = { schema: "graphlm_grammars_v1", grammars: { typescript: grammar.typescript.sha256, rust: grammar.rust.sha256 } };
+  const bytes = Buffer.from(`${JSON.stringify(lock, null, 2)}\n`), path = join(dir, "grammars.lock.json");
+  writeFileSync(path, bytes);
+  return { path, sha256: sha(bytes) };
+}
 const environment = {
   PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_ALLOW_PROTOCOL: "", GIT_NO_LAZY_FETCH: "1",
@@ -55,8 +64,7 @@ export function pilotRepos(root: string, options: { mixed?: boolean; collision?:
     writeFileSync(join(cwd, path), "worktree mutation must be ignored\n");
   }
   const profile = { cloneAlgorithm: "exact-blob-normalized-ast-token-v1", cloneLimitations: "fixture", minDeclarationTokens: 40,
-    grammars: { typescript: `sha256:${grammar.typescript.sha256}`, rust: `sha256:${grammar.rust.sha256}` },
-    grammarLockSha256: sha("lock"), parserAdapterSha256: sha("adapter"), plannerSha256: sha("planner"),
+    grammars: GRAMMAR_DIGESTS, grammarLockSha256: grammarLock(root).sha256, parserAdapterSha256: sha("adapter"), plannerSha256: sha("planner"),
     schemaSha256: sha(readFileSync(SCHEMA)), extractionProducer: null };
   const counts = Object.fromEntries(families.map(({ split, repositories }) =>
     [split, { families: 1, repositories: repositories.length, sources: repositories.length }]));
