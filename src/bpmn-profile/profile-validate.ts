@@ -1,4 +1,4 @@
-import { SCALAR_TYPES, type BpmnDescriptor, type DescriptorType } from "./descriptor.js";
+import { SCALAR_TYPES, type BpmnDescriptor, type DescriptorType } from "./descriptor-core.js";
 import { failProfile, type BpmnProfileErrorCode, type BpmnProfileTables } from "./profile-types.js";
 
 const optBool = (v: unknown): boolean => v === undefined || typeof v === "boolean";

@@ -1,7 +1,7 @@
 import { defineConfig, type Options } from "tsup";
 import type { Plugin } from "esbuild";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { pdfjsGlyphData } from "./scripts/pdfjs-glyph-data.mjs";
 
 const jsonPdfjsGlyphs = {
@@ -79,6 +79,51 @@ const optionalRuntimeDeps = [
   "turndown",
 ];
 
+// S9b: the browser entry of the sheet ontology — ESM, minified, self-contained (no externals, no splitting) so a
+// Sheets add-on can inline the file into an HtmlService page (addendum H2/H3). Three module substitutions, all
+// browser-only, keyed by the resolved source file so every spelling of the specifier hits (`./canonical.js`,
+// `../../../ontology-guardian/canonical.js`, … — 91 modules import the digest seam):
+//  - `canonical.ts` -> `canonical-browser.ts`: the digest seam of the whole guardian. Node keeps `node:crypto`
+//    (the pinned preimage receipts of `tests/fixtures/p1-7-replay.ts` instrument `crypto.createHash`), the browser
+//    build gets the constant digests `scripts/gen-sheet-browser-data.mjs` precomputed with `node:crypto` — no
+//    SHA-256 implementation ships, and any runtime preimage refuses for the host port (B2);
+//  - `bpmn-profile/bundle.ts` (reads the vendored descriptor from disk) -> `bundle-inline.ts`, which builds the
+//    same five values from `descriptor-inline.generated.ts`;
+//  - `sheet-ontology/node-crypto.ts` (the Node port) -> `node-crypto-absent.ts`: hashing is the host's required
+//    synchronous port, and the shared modules' Node default must refuse closedly instead of picking an ambient hash.
+// A substitution that stops applying fails the build instead of shipping a bundle that reads `node:` or a file.
+// `package.json` is trimmed to its `version` for the same build: the served text may hold no comment-like sequence,
+// and the manifest's repository/homepage URLs are build metadata, not runtime data (`metamodel-pins.ts` reads only
+// `pkg.version`).
+const sheetBrowserSubstitutions = (): Plugin => ({
+  name: "sheet-browser-substitutions",
+  setup(build) {
+    const through: Record<string, string> = {
+      "src/ontology-guardian/canonical.js": "src/ontology-guardian/canonical-browser.ts",
+      "src/bpmn-profile/bundle.js": "src/bpmn-profile/bundle-inline.ts",
+      "src/sheet-ontology/node-crypto.js": "src/sheet-ontology/node-crypto-absent.ts",
+    };
+    const reached = new Set<string>();
+    build.onResolve({ filter: /\.js$/ }, (args) => {
+      if (!args.path.startsWith(".")) return null;
+      const source = relative(process.cwd(), resolve(args.resolveDir, args.path)).split(sep).join("/");
+      const target = through[source];
+      if (target === undefined) return null;
+      reached.add(source);
+      return { path: resolve(process.cwd(), target) };
+    });
+    build.onEnd(() => {
+      const missed = Object.keys(through).filter((source) => !reached.has(source));
+      if (missed.length > 0) throw new Error(`sheet-browser: substitution never applied for ${missed.join(", ")}`);
+    });
+    build.onResolve({ filter: /^\.\.\/\.\.\/package\.json$/ }, (args) => ({ path: args.path, namespace: "engram-version" }));
+    build.onLoad({ filter: /.*/, namespace: "engram-version" }, async () => {
+      const manifest = JSON.parse(await readFile(resolve("package.json"), "utf8")) as { version: string };
+      return { contents: JSON.stringify({ version: manifest.version }), loader: "json" };
+    });
+  },
+});
+
 const sharedEntries = {
   index: "src/index.ts",
   "llm-mesh": "src/llm-mesh.ts",
@@ -98,6 +143,8 @@ const sharedEntries = {
 // Corpus (P18): named corpus in the ESM map and its own CJS block below (commands-shared reads import.meta.url at load).
 const corpusEntry = { corpus: "src/corpus/index.ts" };
 const sheetEntry = { "sheet-ontology": "src/sheet-ontology/index.ts" };
+// S9b: the browser subpath is its own entry, never a member of the shared blocks — it must stay a single file.
+const sheetBrowserEntry = { "sheet-ontology-browser": "src/sheet-ontology-browser.ts" };
 const esmSharedEntries = {
   ...sharedEntries,
   ...corpusEntry,
@@ -211,6 +258,35 @@ const configs: Options[] = [
     sourcemap: true,
     target: "node20",
     splitting: false,
+    external: optionalRuntimeDeps,
+  },
+  {
+    // S9b: the sheet-ontology browser entry. One self-contained minified ESM file, platform browser, nothing
+    // external: the add-on inlines it verbatim into a page, so a `node:` import, a sourcemap comment or a
+    // legal comment would all survive into the served text (H3). Its metafile is build evidence like every
+    // other bundle (`tests/corpus/handoff.test.ts` requires one per exported JS file).
+    entry: sheetBrowserEntry,
+    format: ["esm"],
+    platform: "browser",
+    target: "es2020",
+    splitting: false,
+    sourcemap: false,
+    minify: true,
+    external: [],
+    noExternal: [/.*/],
+    dts: false,
+    esbuildPlugins: [sheetBrowserSubstitutions(), metafileEvidence("sheet-browser")],
+    esbuildOptions(options) {
+      options.legalComments = "none";
+    },
+  },
+  {
+    // S9b (CI memory): DTS-only block for the browser subpath — its own worker and heap, so the shared declaration
+    // worker does not grow. The JavaScript is the browser block above.
+    entry: sheetBrowserEntry,
+    format: ["esm"],
+    dts: { only: true, compilerOptions: { types: ["node"] } },
+    target: "node20",
     external: optionalRuntimeDeps,
   },
   {
