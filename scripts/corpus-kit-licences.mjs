@@ -8,8 +8,11 @@ const LICENCE = /^(licen[cs]e|copying|notice)(\.|$)/i;
 const refuse = (detail) => { throw new Error(`kit licences: ${detail}`); };
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 
-/** The licence file name of a lock path: node_modules/@scope/pkg → scope-pkg, nested paths keep the nesting. */
-export const licenceSlug = (path) => path.replace(/^node_modules\//, "").replaceAll("/node_modules/", "-node_modules-").replace(/^@/, "").replaceAll("/", "-");
+/** The licence file name of a lock path, injective (M5): the lock path minus the constant `node_modules/` prefix, with
+ *  `%` and `/` percent-encoded, so `node_modules/@foo/bar` → `@foo%2Fbar` and `node_modules/foo-bar` → `foo-bar` can
+ *  never name the same file. The encoding is invertible (`%25` → `%` then `%2F` → `/`), so a lock path is recoverable
+ *  from its slug and no two entries can collide. */
+export const licenceSlug = (path) => path.replace(/^node_modules\//, "").replaceAll("%", "%25").replaceAll("/", "%2F");
 
 function declaredLicence(pkg) {
   const value = pkg.license ?? pkg.licenses;
