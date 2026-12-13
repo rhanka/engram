@@ -1,121 +1,85 @@
-// engram.diagram-change-list/0.2.0 — the unbound objects of a file (P5).
-// A repeat is identified by foreign id, never by rank: a copy is the object
-// whose id differs from its tag's (r5 §2.6), a second object of a drawn record
-// is a copy too (r5 §2.7), an object drawing a record the baseline never drew
-// is `added`, and one naming no record at all is `unsupported`. The original of
-// a record is the object the ledger binds, else the one whose tag repeats its
-// own id, else, for an undrawn record only, the first by Unicode code-point
-// order of the foreign id (r5 §2.4). A copy is never promoted to original, so a
-// file that lost its original and kept the copy leaves that occurrence
-// unclaimed: `diff` then reports it `deleted`. A key written here for an object
-// with no occurrence is file-local: `local:` and the foreign id.
+// Match live bindings first, then classify new foreign ids in file-independent order.
 import type { Change } from "./port-change.js";
 import type { ObservedObject } from "./observation.js";
 import { compareCodePoints } from "./order.js";
+import { rankZeroKey } from "./diff-facts.js";
+import type { BaselineFacts } from "./diff-facts.js";
 
-export interface RepeatsInput {
+interface RepeatsInput {
   readonly sectionId: string;
+  readonly viewId: string;
   readonly objects: readonly ObservedObject[];
-  /** The occurrence key of every record the baseline draws at rank 0. */
-  readonly keys: ReadonlyMap<string, string>;
-  /** The record refs the baseline subgraph holds, drawn or not. */
-  readonly records: ReadonlySet<string>;
-  /** The foreign id the baseline ledger binds to a drawn record, by ref. */
-  readonly bound: ReadonlyMap<string, string>;
+  readonly baseline: BaselineFacts;
 }
 
-export interface RepeatsResult {
+interface RepeatsResult {
   readonly changes: readonly Change[];
-  /** The foreign ids that are the original object of their record. */
-  readonly originals: ReadonlySet<string>;
-  /** Every observed foreign id and the key this list writes for it. */
-  readonly keyOf: ReadonlyMap<string, string>;
+  readonly observed: ReadonlyMap<string, ObservedObject>;
+  readonly occurrenceOf: (foreignId: string) => string | undefined;
 }
 
-/** The key of an object the file holds but the baseline never bound. */
 export function localKey(foreignId: string): string {
   return `local:${foreignId}`;
 }
 
-function parentKey(object: ObservedObject, keyOf: ReadonlyMap<string, string>): string | null {
-  const parent = object.parent;
-  if (parent === undefined || parent === null) return null;
-  return keyOf.get(parent) ?? null;
-}
-
-function originalOf(
-  ordered: readonly ObservedObject[],
-  drawn: string | undefined,
-  bound: string | undefined,
-): ObservedObject | undefined {
-  if (bound !== undefined) return ordered.find((object) => object.foreignId === bound);
-  const tagged = ordered.find((object) => object.tag !== undefined && object.tag === object.foreignId);
-  if (tagged !== undefined) return tagged;
-  return drawn === undefined ? ordered[0] : undefined;
-}
-
 export function repeatChanges(input: RepeatsInput): RepeatsResult {
-  const groups = new Map<string, ObservedObject[]>();
-  const loose: ObservedObject[] = [];
-  for (const object of input.objects) {
-    const ref = object.ref;
-    if (ref === undefined) {
-      loose.push(object);
-      continue;
-    }
-    const bucket = groups.get(ref);
-    if (bucket === undefined) groups.set(ref, [object]);
-    else bucket.push(object);
+  const { sectionId, viewId, objects, baseline } = input;
+  const observed = new Map<string, ObservedObject>();
+  const matches = new Map<string, { ref: string; key: string; zero: string }>();
+  const primary = new Map<string, { key: string; n: number }>();
+  for (const [key, drawn] of baseline.drawn) {
+    const zero = rankZeroKey(viewId, drawn.ref);
+    if (zero === undefined) continue;
+    const previous = primary.get(zero);
+    if (previous === undefined || drawn.n < previous.n) primary.set(zero, { key, n: drawn.n });
   }
-  const keyOf = new Map<string, string>();
-  const originals = new Set<string>();
-  const chosen = new Map<string, ObservedObject>();
-  for (const [ref, objects] of groups) {
-    const ordered = [...objects].sort((left, right) => compareCodePoints(left.foreignId, right.foreignId));
-    const drawn = input.keys.get(ref);
-    const original = originalOf(ordered, drawn, input.bound.get(ref));
-    for (const object of ordered) {
-      keyOf.set(object.foreignId, object === original && drawn !== undefined ? drawn : localKey(object.foreignId));
-    }
-    if (original !== undefined) chosen.set(ref, original);
-  }
-  for (const object of loose) keyOf.set(object.foreignId, localKey(object.foreignId));
 
-  const changes: Change[] = [];
-  for (const object of loose) {
-    changes.push({
-      sectionId: input.sectionId, key: localKey(object.foreignId),
-      kind: "unsupported", reason: "the object names no record ref",
-    });
+  const ordered = [...objects].sort((left, right) =>
+    Number(right.tag === right.foreignId) - Number(left.tag === left.foreignId)
+    || compareCodePoints(left.foreignId, right.foreignId));
+  const added = new Map<string, string>();
+  for (const object of ordered) {
+    const { foreignId, tag } = object;
+    const binding = baseline.keyOfForeign.get(foreignId);
+    const ref = binding === undefined ? object.ref : baseline.drawn.get(binding)?.ref;
+    if (ref === undefined || !baseline.records.has(ref) || (object.ref !== undefined && object.ref !== ref)) continue;
+    const zero = rankZeroKey(viewId, ref);
+    if (zero === undefined) continue;
+    const selfTagged = tag === foreignId && baseline.drawn.has(zero) && !baseline.bound.has(zero) && !observed.has(zero);
+    const key = binding ?? (selfTagged ? zero : localKey(foreignId));
+    matches.set(foreignId, { ref, key, zero });
+    if (key === binding || selfTagged) observed.set(key, object);
+    else if (!primary.has(zero) && !added.has(zero)) added.set(zero, key);
   }
-  for (const [ref, objects] of groups) {
-    if (!input.records.has(ref)) {
-      for (const object of objects) {
-        changes.push({
-          sectionId: input.sectionId, key: localKey(object.foreignId),
-          kind: "unsupported", reason: `the baseline subgraph holds no record ${ref}`,
-        });
-      }
+
+  const occurrenceOf = (foreignId: string): string | undefined =>
+    matches.get(foreignId)?.key ?? baseline.keyOfForeign.get(foreignId);
+  const changes: Change[] = [];
+  for (const object of ordered) {
+    const { foreignId, tag, parent } = object;
+    const match = matches.get(foreignId);
+    if (match === undefined) {
+      changes.push({
+        sectionId, key: localKey(foreignId), kind: "unsupported",
+        reason: object.ref === undefined ? "the object names no record ref" : `no baseline record matches ${object.ref}`,
+      });
       continue;
     }
-    const original = chosen.get(ref);
-    const drawn = input.keys.get(ref);
-    if (original !== undefined) originals.add(original.foreignId);
-    if (original !== undefined && drawn === undefined) {
-      changes.push({
-        sectionId: input.sectionId, key: localKey(original.foreignId), kind: "added",
-        text: original.text ?? "", parent: parentKey(original, keyOf),
-      });
+    const { ref, key, zero } = match;
+    if (observed.has(key)) continue;
+    const tagged = tag === undefined ? undefined : occurrenceOf(tag);
+    const taggedRef = tagged === undefined ? undefined : baseline.drawn.get(tagged)?.ref;
+    const of = tagged !== undefined && tagged !== key && taggedRef === ref ? tagged : primary.get(zero)?.key ?? added.get(zero)!;
+    if (of !== key) {
+      changes.push({ sectionId, key, kind: "duplicate", ref, of, foreignId });
+      continue;
     }
-    const of = original === undefined ? drawn : keyOf.get(original.foreignId);
-    if (of === undefined) continue;
-    for (const object of objects) {
-      if (object === original) continue;
-      changes.push({
-        sectionId: input.sectionId, key: localKey(object.foreignId), kind: "duplicate",
-        ref, of, foreignId: object.foreignId,
-      });
+    const parentKey = parent == null ? null : occurrenceOf(parent);
+    if (parentKey === undefined) {
+      changes.push({ sectionId, key, kind: "unsupported", reason: `the parent ${parent} has no occurrence key` });
+    } else {
+      changes.push({ sectionId, key, kind: "added", text: object.text ?? "", parent: parentKey });
     }
   }
-  return { changes, originals, keyOf };
+  return { changes, observed, occurrenceOf };
 }

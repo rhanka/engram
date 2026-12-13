@@ -55,13 +55,13 @@ function nonEmpty(value: unknown, path: string, diagnostics: CodecDiagnostic[]):
   return true;
 }
 
-function rankOf(n: number | undefined, diagnostics: CodecDiagnostic[]): number {
+function rankOf(n: number | undefined, diagnostics: CodecDiagnostic[], allowRanks: boolean): number {
   const rank = n ?? 0;
   if (!Number.isInteger(rank) || rank < 0) {
     diagnostics.push(invalid("n", "n is an integer from 0"));
     return 0;
   }
-  if (rank > 0) {
+  if (rank > 0 && !allowRanks) {
     diagnostics.push({
       kind: "refused",
       code: "codec-occurrence-repeated",
@@ -73,21 +73,21 @@ function rankOf(n: number | undefined, diagnostics: CodecDiagnostic[]): number {
 }
 
 /** The occurrenceKey of `(viewId, recordRef, n)`, recomputed from the tuple. */
-export function occurrenceKey(address: OccurrenceAddress): Keyed | Refused {
+export function occurrenceKey(address: OccurrenceAddress, allowRanks = false): Keyed | Refused {
   const diagnostics: CodecDiagnostic[] = [];
   nonEmpty(address.viewId, "viewId", diagnostics);
   nonEmpty(address.recordRef, "recordRef", diagnostics);
-  const rank = rankOf(address.n, diagnostics);
+  const rank = rankOf(address.n, diagnostics, allowRanks);
   if (diagnostics.length > 0) return refuse(diagnostics);
   return deriveKey("k1", [address.viewId, address.recordRef, rank]);
 }
 
 /** Recomputes the key of an address: a presented key is checked, never trusted. */
-export function verifyOccurrenceKey(key: string, address: OccurrenceAddress): CheckResult {
+export function verifyOccurrenceKey(key: string, address: OccurrenceAddress, allowRanks = false): CheckResult {
   if (typeof key !== "string" || !OCCURRENCE_KEY_PATTERN.test(key)) {
     return refuse([invalid("key", "key is k1 + 26 base32 characters")]);
   }
-  const computed = occurrenceKey(address);
+  const computed = occurrenceKey(address, allowRanks);
   if (computed.status !== "ok") return computed;
   if (computed.key === key) return { status: "ok" };
   return refuse([{
@@ -99,11 +99,11 @@ export function verifyOccurrenceKey(key: string, address: OccurrenceAddress): Ch
 }
 
 /** One key per tuple: a second tuple under a key is `codec-key-collision`. */
-export function checkKeyTuples(tuples: readonly KeyedTuple[]): CheckResult {
+export function checkKeyTuples(tuples: readonly KeyedTuple[], allowRanks = false): CheckResult {
   const diagnostics: CodecDiagnostic[] = [];
   const byKey = new Map<string, OccurrenceAddress>();
   tuples.forEach((tuple, index) => {
-    const verdict = verifyOccurrenceKey(tuple.key, tuple);
+    const verdict = verifyOccurrenceKey(tuple.key, tuple, allowRanks);
     if (verdict.status !== "ok") {
       for (const diagnostic of verdict.diagnostics) {
         diagnostics.push({ ...diagnostic, path: `tuples[${index}].${diagnostic.path ?? "key"}` });

@@ -34,7 +34,7 @@ function nonEmpty(value: unknown, path: string, diagnostics: CodecDiagnostic[]):
   return true;
 }
 
-function readEntry(value: unknown, path: string, diagnostics: CodecDiagnostic[]): LedgerEntry | undefined {
+function readEntry(value: unknown, path: string, diagnostics: CodecDiagnostic[], allowRanks: boolean): LedgerEntry | undefined {
   if (!isRecord(value)) {
     diagnostics.push(invalid(path, "a ledger entry is an object"));
     return undefined;
@@ -53,7 +53,7 @@ function readEntry(value: unknown, path: string, diagnostics: CodecDiagnostic[])
   const n = value.n;
   if (!Number.isInteger(n) || (n as number) < 0) {
     diagnostics.push(invalid(`${path}.n`, "n is an integer from 0"));
-  } else if ((n as number) > 0) {
+  } else if ((n as number) > 0 && !allowRanks) {
     diagnostics.push({
       kind: "refused",
       code: "codec-occurrence-repeated",
@@ -62,7 +62,7 @@ function readEntry(value: unknown, path: string, diagnostics: CodecDiagnostic[])
     });
   }
   if (diagnostics.length > before) return undefined;
-  const verdict = verifyOccurrenceKey(value.key as string, { viewId, recordRef, n: n as number });
+  const verdict = verifyOccurrenceKey(value.key as string, { viewId, recordRef, n: n as number }, allowRanks);
   if (verdict.status === "refused") {
     for (const diagnostic of verdict.diagnostics) {
       diagnostics.push({ ...diagnostic, path: `${path}.${diagnostic.path ?? "key"}` });
@@ -80,18 +80,19 @@ function readEntry(value: unknown, path: string, diagnostics: CodecDiagnostic[])
 }
 
 /**
- * The structural read: shape, order, key recomputation, rank 0 only. The pairing
+ * The structural read checks shape, order and key recomputation. The pairing
  * verdict below checks whether the entries can establish a binding.
  */
 export function readLedger(
   value: unknown,
   path: string,
+  allowRanks = false,
 ): { readonly status: "ok"; readonly entries: readonly LedgerEntry[] } | Refused {
   if (!Array.isArray(value)) return refuse([invalid(path, "the ledger is an array of entries")]);
   const diagnostics: CodecDiagnostic[] = [];
   const entries: LedgerEntry[] = [];
   value.forEach((candidate, index) => {
-    const entry = readEntry(candidate, `${path}[${index}]`, diagnostics);
+    const entry = readEntry(candidate, `${path}[${index}]`, diagnostics, allowRanks);
     if (!entry) return;
     const previous = entries[entries.length - 1];
     if (previous && compareCodePoints(previous.foreignId, entry.foreignId) > 0) {
@@ -128,8 +129,8 @@ function pairingDiagnostics(entries: readonly LedgerEntry[]): CodecDiagnostic[] 
 }
 
 /** The ledger verdict: structural faults refuse; a pairing fault is `unverified`. */
-export function checkLedger(value: unknown, path = "bindings"): LedgerCheck {
-  const read = readLedger(value, path);
+export function checkLedger(value: unknown, path = "bindings", allowRanks = false): LedgerCheck {
+  const read = readLedger(value, path, allowRanks);
   if (read.status !== "ok") return read;
   const diagnostics = pairingDiagnostics(read.entries);
   if (diagnostics.length > 0) return { status: "unverified", diagnostics };
