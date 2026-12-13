@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Sha256Digest } from "./metamodel-contracts.js";
 import { canonicalBytes, digestOfPreimage, sha256Hex } from "./ontology-guardian/canonical.js";
 import { stableForHash, toInternalDigest } from "./ontology-guardian/digests.js";
+import { SUCCESSOR_V2_PIN } from "./ontology-guardian/openerp-registry.js";
 import { isDigest, type Digest, type Pin } from "./ontology-guardian/types.js";
 import { deepFreeze, getAuthoredOntologyProfile, normalizeOntologyProfile, parseOntologyProfile, validateOntologyProfile } from "./ontology-profile.js";
 import { INVALID_RELATION_CARDINALITY, isRecord as isPlainObj } from "./profile-validate.js";
@@ -19,6 +20,7 @@ import { hashOntologyProfile } from "./ontology-profile.js";
 import { classifyRowDomainDelta } from "./ontology-guardian/row-domain-compat.js";
 import { validateModelGovernance, type ModelGovernance, type QualifiedPin } from "./model-governance.js";
 import { classifyV1Compatibility } from "./metamodel/semver-gate.js";
+import { parseFormatVersion } from "./sheet-ontology/format-version.js";
 import { buildAliases } from "./sheet-ontology/version-aliases.js";
 export type { Digest, Pin } from "./ontology-guardian/types.js";
 export type { Cardinality, EnumDomain, FieldPair, LogicalType, ModelAttribute, ModelEdge, ModelEndpoints, ModelHeader, ModelNode, ModelRow, Names, Reference, TextDomain } from "./model-schemas.js";
@@ -836,9 +838,14 @@ function resolveComparableSide(input: ProfileComparableInput): {
 
 const PROFILE_BUNDLE_FAMILY = "engram.profile-bundle";
 const PROFILE_BUNDLE_FORMAT_VERSION = "0.1.0";
+const PROFILE_FAMILY = "engram.profile";
 export const PROFILE_BUNDLE_SCHEMA_0_1_0 = `${PROFILE_BUNDLE_FAMILY}/${PROFILE_BUNDLE_FORMAT_VERSION}` as const;
 const bundleAliases = (() => {
-  const built = buildAliases([{ family: PROFILE_BUNDLE_FAMILY, legacy: PROFILE_BUNDLE_SCHEMA_V1, target: PROFILE_BUNDLE_FORMAT_VERSION, separator: `${PROFILE_BUNDLE_FAMILY}/` }]);
+  const { id, version, contentDigest } = SUCCESSOR_V2_PIN;
+  const built = buildAliases([
+    { family: PROFILE_BUNDLE_FAMILY, legacy: PROFILE_BUNDLE_SCHEMA_V1, target: PROFILE_BUNDLE_FORMAT_VERSION, separator: `${PROFILE_BUNDLE_FAMILY}/` },
+    { family: PROFILE_FAMILY, legacy: `${id}@${version}`, target: "0.2.0", pin: { artifactId: id, version, digest: contentDigest } },
+  ]);
   if (!built.ok) throw new Error(built.code);
   return built.registry;
 })();
@@ -850,15 +857,31 @@ export interface CanonicalProfileBundle extends Omit<ProfileBundleV1, "schema"> 
 }
 export type BundleProfileCanonicalResult =
   | (Omit<Extract<BundleProfileResult, { ok: true }>, "bundle"> & { readonly bundle: CanonicalProfileBundle })
-  | Extract<BundleProfileResult, { ok: false }>;
+  | Extract<BundleProfileResult, { ok: false }>
+  | (Omit<Extract<BundleProfileResult, { ok: false }>, "refusalCode"> & { readonly refusalCode: "unsupported_profile_version" });
 export type ProfileBundleVerification =
   | { readonly ok: true; readonly schema: ProfileBundleV1["schema"] | CanonicalProfileBundle["schema"]; readonly digest: Digest }
   | { readonly ok: false; readonly code: "invalid-bundle" | "unsupported-bundle-format" | "digest-mismatch" | "pin-mismatch" };
 
 function canonicalBundleMetadata(bundle: ProfileBundleV1) {
+  const { profileId: id, profileVersion, profileHash: contentDigest, documentProjection } = bundle;
+  const parsed = parseFormatVersion(profileVersion);
+  let version = profileVersion;
+  // Legacy major-2 profiles require an exact registered binding, including full historical spellings.
+  if (!parsed.ok || parsed.tuple[0] === 2) {
+    const resolved = bundleAliases.resolve({
+      family: PROFILE_FAMILY, legacy: `${id}@${profileVersion}`,
+      pin: { artifactId: id, version: profileVersion, digest: contentDigest },
+    }, {
+      checkGrammar: () => isPlainObj(documentProjection) && documentProjection.version === profileVersion && MODEL_V2_RE.test(profileVersion),
+      verifyPin: (candidate, binding) => candidate.pin?.digest === binding.pin?.digest,
+    });
+    if (!resolved.ok) return null;
+    version = resolved.version;
+  }
   return {
     schema: PROFILE_BUNDLE_SCHEMA_0_1_0,
-    profilePin: { id: bundle.profileId, version: bundle.profileVersion, contentDigest: bundle.profileHash },
+    profilePin: { id, version, contentDigest },
     predecessor: { schema: bundle.schema, digest: bundle.digest },
   };
 }
@@ -867,6 +890,13 @@ export function bundleProfileCanonical(...args: Parameters<typeof bundleProfile>
   const result = bundleProfile(...args);
   if (!result.ok) return result;
   const metadata = canonicalBundleMetadata(result.bundle);
+  if (!metadata) {
+    const code = "unsupported_profile_version";
+    return deepFreeze({
+      ok: false, status: "refused", refusalCode: code, warnings: result.warnings,
+      errors: [{ severity: "error", code, path: "version", message: "Profile version has no canonical coordinate" }],
+    });
+  }
   // The predecessor digest commits to the unchanged document and registry preimage.
   return deepFreeze({ ...result, bundle: { ...result.bundle, ...metadata, digest: digestOfPreimage(metadata) } });
 }
@@ -875,18 +905,26 @@ export function verifyProfileBundle(input: unknown): ProfileBundleVerification {
   try {
     if (!isPlainObj(input) || !Object.hasOwn(input, "schema")) return { ok: false, code: "invalid-bundle" };
     const { schema, digest, profilePin, predecessor } = input;
+    if (typeof schema !== "string") return { ok: false, code: "invalid-bundle" };
     if (schema === PROFILE_BUNDLE_SCHEMA_0_1_0) {
-      const historical = isPlainObj(predecessor) && resolveComparableSide({
+      if (!isDigest(digest) ||
+          !isPlainObj(profilePin) || typeof profilePin.id !== "string" ||
+          typeof profilePin.version !== "string" || !isDigest(profilePin.contentDigest) ||
+          !isPlainObj(predecessor) || typeof predecessor.schema !== "string" || !isDigest(predecessor.digest)) {
+        return { ok: false, code: "invalid-bundle" };
+      }
+      if (!parseFormatVersion(profilePin.version).ok) return { ok: false, code: "pin-mismatch" };
+      const historical = resolveComparableSide({
         ...input, schema: PROFILE_BUNDLE_SCHEMA_V1, digest: predecessor.digest,
       } as ProfileBundleV1).bundle;
       if (!historical) return { ok: false, code: "digest-mismatch" };
       const metadata = canonicalBundleMetadata(historical);
-      if (tryCanonicalBytes(profilePin) !== canonicalBytes(metadata.profilePin) ||
+      if (!metadata || tryCanonicalBytes(profilePin) !== canonicalBytes(metadata.profilePin) ||
           tryCanonicalBytes(predecessor) !== canonicalBytes(metadata.predecessor)) return { ok: false, code: "pin-mismatch" };
       return digest === digestOfPreimage(metadata) ? { ok: true, schema, digest } : { ok: false, code: "digest-mismatch" };
     }
     const alias = bundleAliases.resolve({
-      family: PROFILE_BUNDLE_FAMILY, legacy: typeof schema === "string" ? schema : "",
+      family: PROFILE_BUNDLE_FAMILY, legacy: schema,
     }, {
       checkGrammar: () => !Object.hasOwn(input, "profilePin") && !Object.hasOwn(input, "predecessor") &&
         resolveComparableSide(input as unknown as ProfileBundleV1).bundle !== null,
