@@ -9,7 +9,16 @@
     "src/diagram-pivot/**/*.ts",
     "tests/diagram-pivot-port-contract.test.ts",
     "tests/diagram-pivot-port-types.test.ts",
-    "tests/diagram-pivot-registry.test.ts"
+    "tests/diagram-pivot-registry.test.ts",
+    "tests/diagram-pivot-keys.test.ts",
+    "tests/diagram-pivot-ranks.test.ts",
+    "tests/diagram-pivot-state.test.ts",
+    "tests/diagram-pivot-ledger.test.ts",
+    "tests/diagram-pivot-loss.test.ts",
+    "tests/diagram-pivot-remote.test.ts",
+    "tests/diagram-pivot-report-shape.test.ts",
+    "tests/diagram-pivot-bounds.test.ts",
+    "tests/diagram-pivot-entry.test.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }
