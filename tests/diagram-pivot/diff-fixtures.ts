@@ -2,7 +2,7 @@
 // the observations a codec's extract returns of it. No customer, employer or
 // licensed-standard content.
 import { sealCarrier } from "../../src/diagram-pivot/carrier.js";
-import type { PivotCarrier } from "../../src/diagram-pivot/carrier.js";
+import type { CarrierInput, CarrierSemanticSubgraph, CarrierViewDocument, PivotCarrier } from "../../src/diagram-pivot/carrier.js";
 import type { DiffSection } from "../../src/diagram-pivot/diff.js";
 import { occurrenceKey } from "../../src/diagram-pivot/keys.js";
 import type { LedgerEntry } from "../../src/diagram-pivot/ledger.js";
@@ -27,49 +27,41 @@ export const KEY_ALPHA = keyOf("entity:alpha");
 export const KEY_BETA = keyOf("entity:beta");
 export const KEY_LINK = keyOf("relation:link");
 
-function text(value: string): Record<string, unknown> {
-  return { kind: "text", value };
-}
-
-export function semanticSubgraph(): Record<string, unknown> {
+export function semanticSubgraph(): CarrierSemanticSubgraph {
   return {
-    documentId: "doc-neutral",
-    entities: {
-      "entity:alpha": { id: "entity:alpha", profile: "neutral@1", type: "record", attributes: { name: text("Alpha") } },
-      "entity:beta": { id: "entity:beta", profile: "neutral@1", type: "record", attributes: { name: text("Beta") } },
-      "entity:gamma": { id: "entity:gamma", profile: "neutral@1", type: "record", attributes: { name: text("Gamma") } },
-    },
-    relations: {
-      "relation:link": {
+    entities: [
+      { id: "entity:alpha", name: "Alpha" },
+      { id: "entity:beta", name: "Beta" },
+      { id: "entity:gamma", name: "Gamma" },
+    ],
+    relations: [
+      {
         id: "relation:link",
-        profile: "neutral@1",
-        type: "link",
-        endpoints: [{ role: "source", target: "entity:alpha" }, { role: "target", target: "entity:beta" }],
-        attributes: { name: text("links") },
+        name: "links",
+        ends: [{ role: "source", entity: "entity:alpha" }, { role: "target", entity: "entity:beta" }],
       },
-    },
+    ],
   };
 }
 
-export function viewDocument(): Record<string, unknown> {
+export const NODE_ALPHA = `occurrence:${KEY_ALPHA}`;
+const NODE_BETA = "entity:beta";
+
+export function viewDocument() {
   return {
     viewId: VIEW,
-    entityOccurrences: {
-      "occurrence:o-alpha": { id: "occurrence:o-alpha", entity: "entity:alpha" },
-      "occurrence:o-beta": { id: "occurrence:o-beta", entity: "entity:beta" },
-    },
-    relationOccurrences: {
-      "occurrence:r-1": {
-        id: "occurrence:r-1",
+    nodes: [NODE_ALPHA, NODE_BETA],
+    edges: [
+      {
+        occurrence: "occurrence:r-1",
         relation: "relation:link",
-        endpoints: [
-          { role: "source", occurrence: "occurrence:o-alpha" },
-          { role: "target", occurrence: "occurrence:o-beta" },
+        ends: [
+          { role: "source", occurrence: NODE_ALPHA },
+          { role: "target", occurrence: NODE_BETA },
         ],
       },
-    },
-    groups: {},
-  };
+    ],
+  } satisfies CarrierViewDocument;
 }
 
 export function placements(): Record<string, Placement> {
@@ -99,7 +91,7 @@ export function tuples(): readonly { key: string; viewId: string; recordRef: str
 const RANKS: readonly Rank[] = [];
 
 /** The sealed baseline carrier of `section-1`: the bytes a `full` codec wrote. */
-export function baselineCarrier(rows: ReturnType<typeof tuples> = tuples()): PivotCarrier {
+export function baselineCarrier(overrides: Partial<CarrierInput> = {}): PivotCarrier {
   const sealed = sealCarrier({
     codec: "carrier-json",
     viewId: VIEW,
@@ -109,9 +101,10 @@ export function baselineCarrier(rows: ReturnType<typeof tuples> = tuples()): Piv
     semanticSubgraph: semanticSubgraph(),
     viewDocument: viewDocument(),
     ranks: RANKS,
-    tuples: rows,
+    tuples: tuples(),
     ledger: ledger(),
     placements: placements(),
+    ...overrides,
   });
   if (sealed.status !== "ok") throw new Error(`fixture carrier: ${JSON.stringify(sealed.diagnostics)}`);
   return sealed.carrier;

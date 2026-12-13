@@ -11,7 +11,7 @@ import type { ObservedObject } from "../../src/diagram-pivot/observation.js";
 import type { CodecState } from "../../src/diagram-pivot/port.js";
 import type { ImportResult } from "../../src/diagram-pivot/port-change.js";
 import { sealState } from "../../src/diagram-pivot/state.js";
-import { SECTION, VIEW, alpha, baselineCarrier, beta, link, observation, section, untouched } from "./diff-fixtures.js";
+import { SECTION, VIEW, alpha, baselineCarrier, beta, link, observation, section, untouched, viewDocument } from "./diff-fixtures.js";
 
 function run(
   objects: readonly ObservedObject[],
@@ -62,9 +62,24 @@ describe("diff: the baseline (P5)", () => {
   });
 
   it("gives unverified when the view draws a record the tuples do not key", () => {
-    const result = run(untouched(), [section(baselineCarrier([]))]);
+    const result = run(untouched(), [section(baselineCarrier({ tuples: [] }))]);
     expect(result.status).toBe("unverified");
     expect(codes(result)).toContain("codec-binding-missing");
+  });
+
+  it("does not infer the identity of an opaque node from tuple order", () => {
+    const view = viewDocument();
+    const carrier = baselineCarrier({ viewDocument: { ...view, nodes: ["opaque-node", view.nodes[1]!] } });
+    expect(run(untouched(), [section(carrier)])).toMatchObject({
+      status: "unverified", changeList: null, diagnostics: [{ code: "codec-binding-missing", path: "view.nodes[0]" }],
+    });
+  });
+
+  it("gives unverified when the sealed view names another view id", () => {
+    const carrier = baselineCarrier({ viewDocument: { ...viewDocument(), viewId: "other-view" } });
+    expect(run(untouched(), [section(carrier)])).toMatchObject({
+      status: "unverified", changeList: null, diagnostics: [{ code: "codec-carrier-mismatch", path: "view.viewId" }],
+    });
   });
 
   it("gives unverified when the prior state names other digests", () => {

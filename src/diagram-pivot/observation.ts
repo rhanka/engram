@@ -4,6 +4,7 @@
 // and unique; a tag repeats the id the object was written on, so a copy is the
 // object whose id differs from its tag's). The reader is closed and total: a
 // field it does not name is refused and no read throws.
+import { tryCanonicalBytes } from "../ontology-guardian/canonical.js";
 import type { CodecDiagnostic, Refused } from "./port.js";
 import type { Placement } from "./port-change.js";
 import { invalid, isRecord, refuse, unknownFields } from "./check-internal.js";
@@ -101,8 +102,8 @@ function readObject(value: unknown, path: string, diagnostics: CodecDiagnostic[]
   if (value.text !== undefined && typeof value.text !== "string") {
     diagnostics.push(invalid(`${path}.text`, "text is a string"));
   }
-  if (value.placement !== undefined && !isValidPlacement(value.placement)) {
-    diagnostics.push(invalid(`${path}.placement`, "a placement is a box of four numbers or a list of waypoints"));
+  if (value.placement !== undefined && (!isValidPlacement(value.placement) || tryCanonicalBytes(value.placement) === null)) {
+    diagnostics.push(invalid(`${path}.placement`, "a placement is a canonical JSON box or list of waypoints"));
   }
   if (value.parent !== undefined && value.parent !== null && typeof value.parent !== "string") {
     diagnostics.push(invalid(`${path}.parent`, "parent is a foreign id or null"));

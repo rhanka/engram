@@ -6,7 +6,8 @@ import { deriveKey } from "../../src/diagram-pivot/keys-base32.js";
 import { localKey } from "../../src/diagram-pivot/diff-repeats.js";
 import type { ObservedObject } from "../../src/diagram-pivot/observation.js";
 import {
-  KEY_ALPHA, KEY_LINK, SECTION, VIEW, alpha, baselineCarrier, beta, link, observation, section, untouched,
+  KEY_ALPHA, KEY_LINK, NODE_ALPHA, SECTION, VIEW, alpha, baselineCarrier, beta, link, observation, section, untouched,
+  viewDocument,
 } from "./diff-fixtures.js";
 
 const ref = "entity:alpha";
@@ -15,12 +16,17 @@ const ranked = deriveKey("k1", [VIEW, ref, 1]);
 if (ranked.status !== "ok") throw new Error("ranked fixture key");
 const key = ranked.key;
 
-function rankedCarrier(target = "occurrence:o-alpha") {
+function rankedCarrier(target = NODE_ALPHA) {
   const { carrierDigest, ...body } = baselineCarrier();
   const occurrence = `occurrence:${key}`;
-  const view = JSON.parse(body.view);
-  view.entityOccurrences[occurrence] = { id: occurrence, entity: ref };
-  view.relationOccurrences["occurrence:r-1"].endpoints[0].occurrence = target;
+  const originalView = viewDocument();
+  const view = {
+    ...originalView,
+    nodes: [...originalView.nodes, occurrence],
+    edges: originalView.edges.map((edge) => ({
+      ...edge, ends: [{ ...edge.ends[0], occurrence: target }, edge.ends[1]],
+    })),
+  };
   const ranks = [{ recordRef: ref, live: [0, 1], highWater: 1 }];
   const tuple = { viewId: VIEW, recordRef: ref, n: 1, key };
   const placements = { ...body.placements, [key]: { box: [40, 20, 100, 40] } };
