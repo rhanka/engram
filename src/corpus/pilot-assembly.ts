@@ -4,7 +4,7 @@ import { bindArrowProfile } from "./arrow.js";
 import { loadLock } from "./contract-assets.js";
 import { digestFor } from "./identity.js";
 import { pilotParsers } from "./pilot-ast.js";
-import { pilotBlobPack } from "./pilot-objects.js";
+import { pilotBlobPack, pilotMembershipPack, type MembershipObject } from "./pilot-objects.js";
 import { readPilotPolicy, verifyRetainedSpans } from "./pilot-policy.js";
 import { sha } from "./pilot-plan.js";
 import { writeJson, writePilotRelease } from "./pilot-release.js";
@@ -25,7 +25,7 @@ export async function assemblePilot(args: AssemblyArgs) {
   const policyBytes = readFileSync(policy), parsedPolicy = readPilotPolicy(policyBytes), policyDigest = sha(policyBytes);
   const admitted = admitPilotPlan({ planBytes: readFileSync(plan), schemaBytes: sourceSchema, inputDir: input,
     artifactDir: dirname(plan), purpose, splits, expectedSha256, exclusions: [policyDigest] });
-  verifyRetainedSpans(parsedPolicy, admitted.groups);
+  verifyRetainedSpans(parsedPolicy, admitted.retainedGroups);
   const parsers = await pilotParsers(root, admitted, extractor);
   let stage: string | undefined;
   try {
@@ -59,6 +59,7 @@ export async function assemblePilot(args: AssemblyArgs) {
     const release_index: Record<ExportSplit, IndexEntry[]> = { train: [], validation: [] };
     const release_ids: string[] = [], splitDigests: string[] = [], catalogues: string[] = [], coverage: string[] = [];
     const packs: Record<ExportSplit, Map<string, Buffer>> = { train: new Map(), validation: new Map() };
+    const membership: Record<ExportSplit, Map<string, MembershipObject>> = { train: new Map(), validation: new Map() };
     for (const entry of admitted.groups) {
       const { group } = entry, path = `releases/${group.split}/${group.family_id}`;
       const result = await writePilotRelease({ dir: join(dir, path), profile: arrow, entry, admitted, parsers, build, policyDigest });
@@ -74,10 +75,13 @@ export async function assemblePilot(args: AssemblyArgs) {
       putExisting(`${path}/frozen-fragments.json`, "frozen-fragment");
       for (const file of manifest.files) putExisting(`${path}/${file.path}`, "release");
       for (const source of entry.sources) packs[group.split].set(source.blob, source.bytes);
+      for (const [oid, object] of entry.membership) membership[group.split].set(oid, object);
       for (const notice of entry.notices) put(notice.artifact, "ledger", notice.bytes);
     }
     for (const split of ["train", "validation"] as const) {
-      if (release_index[split].length) put(`objects/${split}.pack`, "source-object-pack", pilotBlobPack(packs[split]));
+      if (!release_index[split].length) continue;
+      put(`objects/${split}.pack`, "source-object-pack", pilotBlobPack(packs[split]));
+      put(`objects/${split}-membership.pack`, "source-object-pack", pilotMembershipPack(membership[split]));
     }
     const handoff = {
       schema: "engram_corpus_handoff_v1", stage: "pilot-source-plan", issuer: "@sentropic/engram", build,

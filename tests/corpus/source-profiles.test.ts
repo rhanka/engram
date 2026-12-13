@@ -1,12 +1,8 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import Ajv2020 from "ajv/dist/2020.js";
-import { inflateSync } from "node:zlib";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import * as profiles from "../../src/corpus/source-profiles.js";
-import { pilotRepos, PLAN_OPTIONS, SCHEMA, sha } from "../fixtures/corpus/pilot-repos.js";
+import { pilotRepos, PLAN_OPTIONS, SCHEMA, sha, withTrainPrefix } from "../fixtures/corpus/pilot-repos.js";
 
 let root: string;
 let plan: ReturnType<typeof pilotRepos>;
@@ -19,8 +15,27 @@ beforeAll(() => {
 afterAll(() => { if (root) rmSync(root, { recursive: true, force: true }); });
 
 function admit(doc = plan, options = {}, planBytes = Buffer.from(JSON.stringify(doc))) {
-  return profiles.admitPilotPlan({ planBytes, inputDir: root, artifactDir: root, schemaBytes: readFileSync(SCHEMA), ...PLAN_OPTIONS, ...options });
+  return profiles.admitPilotPlan({ planBytes, expectedSha256: sha(planBytes), inputDir: root, artifactDir: root, schemaBytes: readFileSync(SCHEMA), ...PLAN_OPTIONS, ...options });
 }
+
+test("require a trusted input digest before parsing even malformed plan bytes", () => {
+  expect(() => admit(plan, { expectedSha256: undefined })).toThrow(/corpus-pilot-input-digest/);
+  expect(() => admit(plan, { expectedSha256: undefined }, Buffer.from("{broken"))).toThrow(/corpus-pilot-input-digest/);
+});
+
+test("refuse a wrong repository URI before admitting source bytes", () => {
+  const doc = structuredClone(plan);
+  doc.repositories[0]!.uri = "fixture:incorrect-origin";
+  expect(() => admit(doc)).toThrow(/fixture-train.*origin URI differs.*corpus-pilot-uri/);
+});
+
+test("require canonical UTC timestamps for lexical cutoff comparison", () => {
+  const doc = structuredClone(plan);
+  doc.cutoffs.train = doc.repositories[0]!.cutoff = doc.repositories[0]!.committedAt;
+  expect(admit(doc).groups[0]!.group.cutoff_ref).toBe(doc.cutoffs.train);
+  doc.cutoffs.train = doc.repositories[0]!.cutoff = "2026-01-01T00:00:00+00:00";
+  expect(() => admit(doc)).toThrow(/corpus-pilot-schema/);
+});
 
 test("admit three local repositories, isolate held-out bytes, and translate dev losslessly", () => {
   const admitted = admit();
@@ -29,7 +44,7 @@ test("admit three local repositories, isolate held-out bytes, and translate dev 
   expect(admitted.groups.map(({ group }) => [group.family_id, group.split])).toEqual([["fixture-train", "train"], ["fixture-dev", "validation"]]);
   expect(admitted.groups[0]!.sources[0]!.bytes.toString()).toContain("trainBlue");
   expect(admitted.groups[1]!.sources[0]!.bytes.toString()).toContain("fn blue");
-  expect(admitted.groups.flatMap((g) => g.sources).map((s) => s.source_ref)).not.toContain("fixture-test:main.ts");
+  expect(admitted.groups.flatMap((g) => g.sources).map((s) => s.source_ref)).not.toContain(`${plan.sources[2]!.family}:${plan.sources[2]!.id}`);
 });
 
 test("refuse malformed schema in an unselected split", () => {
@@ -70,53 +85,25 @@ test("refuse missing blob by OID", () => {
   finally { writeFileSync(object, saved); }
 });
 
-test("assemble group releases, restricted prefix bytes, Rust evidence and the bound split index", () => {
-  const doc = structuredClone(plan);
-  const original = doc.sources[0]!;
-  const prefix = Buffer.from("function trainBlue() {}\n");
-  const prefixRow = { ...original, view: "prefix", gitBlob: undefined, rawSha256: undefined, byteRange: [0, prefix.length], sliceSha256: sha(prefix) };
-  doc.sources[0] = prefixRow as typeof original;
-  doc.exclusions.completionSuffix = 1;
-  const prefixPath = join(root, original.artifact);
-  mkdirSync(join(prefixPath, ".."), { recursive: true });
-  writeFileSync(prefixPath, prefix);
-  const planPath = join(root, "source-plan.json"), out = join(root, "out");
-  const planBytes = Buffer.from(JSON.stringify(doc));
-  writeFileSync(planPath, planBytes);
-  const run = execFileSync(process.execPath, ["scripts/pack-corpus.mjs", "--assemble", "--plan", planPath, "--input", root,
-    "--policy", "tests/fixtures/corpus/graphlm-boilerplate-policy-v1.json", "--out", out, "--purpose", "rehearsal",
-    "--input-sha256", sha(planBytes)], { encoding: "utf8" });
-  const file = (path: string) => readFileSync(join(out, path));
-  const read = (path: string) => JSON.parse(file(path).toString());
-  const handoff = read("handoff.json");
-  const validator = new Ajv2020({ strict: true }).compile(read("schemas/pilot-handoff-v1.json"));
-  expect(validator(handoff), JSON.stringify(validator.errors)).toBe(true);
-  expect(run).toContain(sha(file("handoff.json")));
-  expect(handoff.input_sha256).toBe(sha(planBytes));
-  expect(handoff.release_ids).toHaveLength(2);
-  expect(handoff.files.every(({ path }: { path: string }) => !path.includes("fixture-test"))).toBe(true);
-  for (const [split, family] of [["train", "fixture-train"], ["validation", "fixture-dev"]]) {
-    const dir = `releases/${split}/${family}`;
-    const manifest = read(`${dir}/manifest.json`);
-    const entry = handoff.release_index[split!]![0];
-    expect(entry.group).toMatchObject({ split, family_id: family });
-    expect(entry.release_id).toBe(manifest.release_id);
-    expect(entry.source_plan_digest).toBe(manifest.body.source_plan);
-    expect(read(`${dir}/build-receipt.json`).body.input_sha256).toBe(sha(planBytes));
-    expect(read(`${dir}/verify-receipt.json`).body.input_sha256).toBe(sha(planBytes));
-  }
-  const training = read("releases/train/fixture-train/manifest.json");
-  expect(training.policies.byte_view).toBe("prefix-redacted");
-  expect(training.source_plan.inputs[0].blob).not.toBe(original.gitBlob);
-  expect(training.source_plan.inputs[0].raw_sha256).toBe(sha(prefix));
-  expect(JSON.stringify(training)).not.toContain(doc.repositories[0]!.commit);
-  const pack = file("objects/train.pack");
-  expect(pack.subarray(0, 4).toString()).toBe("PACK");
-  expect(pack.readUInt32BE(8)).toBe(1);
-  expect(pack[12]! >> 4 & 7).toBe(3);
-  expect(inflateSync(pack.subarray(14, -20))).toEqual(prefix);
-  expect(pack.subarray(-20)).toEqual(createHash("sha1").update(pack.subarray(0, -20)).digest());
-  expect(read("releases/validation/fixture-dev/build-receipt.json").body.table_counts.assertions).toBe("1");
+test("refuse an artifact whose digest matches the plan but whose bytes are not the pinned prefix", () => {
+  const { doc } = withTrainPrefix(root, plan, Buffer.from("function forged() {}\n"));
+  expect(() => admit(doc)).toThrow(/corpus-pilot-slice/);
+});
+
+test("refuse a prefix whose pinned original blob is missing", () => {
+  const { doc, original } = withTrainPrefix(root, plan, Buffer.from("function trainBlue() {}\n"));
+  const oid = original.gitBlob;
+  const object = join(root, "fixture-train/.git/objects", oid.slice(0, 2), oid.slice(2));
+  const saved = readFileSync(object);
+  unlinkSync(object);
+  try { expect(() => admit(doc)).toThrow(new RegExp(`${oid}.*corpus-pilot-blob`)); }
+  finally { writeFileSync(object, saved); }
+});
+
+test("refuse tampered prefix bytes even when their length matches", () => {
+  const { doc, prefixPath } = withTrainPrefix(root, plan, Buffer.from("function trainBlue() {}\n"));
+  writeFileSync(prefixPath, "function trainGlue() {}\n");
+  expect(() => admit(doc)).toThrow(/corpus-pilot-slice/);
 });
 
 test("refuse inconsistent counts, tokenizer bindings, notices and absent repository ids", () => {

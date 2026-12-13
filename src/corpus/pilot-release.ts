@@ -12,7 +12,7 @@ import { sealReceipt } from "./receipt-rules.js";
 import { BUILD_DOMAIN, buildBody, CHECK_KEYS, coverageDigestOf, tableCountsOf, VERIFY_DOMAIN, verifyBody } from "./receipts.js";
 import { writeCorpusShards, type CorpusTables } from "./shards.js";
 import type { PilotAdmission, PilotGroup } from "./source-profiles.js";
-import { sourceRowTables } from "./source-rows.js";
+import { sortedRows, sourceRowTables } from "./source-rows.js";
 import { verifyCorpusRows } from "./verify-rows.js";
 
 export const writeJson = (path: string, doc: unknown) => writeFileSync(path, `${JSON.stringify(doc, null, 2)}\n`);
@@ -58,14 +58,15 @@ export async function writePilotRelease(args: ReleaseArgs): Promise<{ manifest: 
     hyperedges: membership.hyperedges, hyperedge_members: membership.hyperedge_members, fragments: membership.fragments, coverage: membership.coverage,
   });
   const byte_view = sources.some((source) => source.view === "prefix") ? "prefix-redacted" : "committed-source";
+  const manifestInputs = sortedRows(inputs, (input) => input.source_ref);
   mkdirSync(dir, { recursive: true });
   const authority = "engram.producer", grouping = "graphlm-l11-family-v1";
   const manifest = sealRelease({ profile, tables, parent: null, producer: PRODUCER, release_label: `${group.split}/${group.family_id}`,
     cursor_by_authority: [{ authority, cursor: "1" }], ontology: { single_valued: [] },
-    source_plan: { ...group, scope_ref: scopeRef, purpose_ref: purpose, grouping, inputs },
-    source_versions: versions.map((version) => ({ ...version })),
+    source_plan: { ...group, scope_ref: scopeRef, purpose_ref: purpose, grouping, inputs: manifestInputs },
+    source_versions: sortedRows(versions, (version) => version.source_ref).map((version) => ({ ...version })),
     producer_versions: { producer: PRODUCER, derivation: DERIVATION, writer: "engram-corpus-writer-v1", arrow: "21.2.0" },
-    split_manifest: { grouping, family_id: group.family_id, split: group.split, cutoff_ref: group.cutoff_ref, members: inputs.map((i) => i.source_ref) },
+    split_manifest: { grouping, family_id: group.family_id, split: group.split, cutoff_ref: group.cutoff_ref, members: manifestInputs.map((i) => i.source_ref) },
     policies: { permitted_use: group.permitted_use, purpose_ref: purpose, byte_view },
     lifecycle: { withdrawn_assertion_ids: [] }, files: writeCorpusShards(profile, dir, tables),
   });

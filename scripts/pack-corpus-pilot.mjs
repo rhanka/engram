@@ -3,12 +3,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export function isPilotPlan(path) {
-  const text = readFileSync(path, "utf8");
-  try { return JSON.parse(text)?.schema === "graphlm_source_plan_v1"; }
-  catch { return /"schema"\s*:\s*"graphlm_source_plan_v1"/.test(text); }
+export function isOwnedCommittedPlan(path) {
+  // The owned fixture emits this header. External input needs a digest before JSON decoding.
+  return /^[\t\n\r ]*\{[\t\n\r ]*"schema"[\t\n\r ]*:[\t\n\r ]*"engram_corpus_committed_plan_v1"[\t\n\r ]*[,}]/.test(readFileSync(path, "utf8"));
 }
 export async function packPilot(args) {
+  if (!args.expectedSha256) throw new Error("source-plan: --input-sha256 is required [corpus-pilot-input-digest]");
   const { build } = await import("esbuild");
   const scratch = join(args.root, ".tmp");
   mkdirSync(scratch, { recursive: true });

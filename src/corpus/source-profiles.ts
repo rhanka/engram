@@ -1,8 +1,8 @@
 import { isUtf8 } from "node:buffer";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { openPilotRepository, pilotBlob, pilotNotices, pilotTreeEntry, sourcePath } from "./pilot-git.js";
-import { prefixMembership } from "./pilot-objects.js";
+import { openPilotRepository, pilotBlob, pilotNotices, sourcePath } from "./pilot-git.js";
+import { prefixMembership, type MembershipObject } from "./pilot-objects.js";
 import { readPilotPlan, refuse, sha, PILOT_SCHEMA, type Language, type PilotPlan, type PilotRepository, type PilotSource } from "./pilot-plan.js";
 import type { ClosedSourceInput, CommittedPlanVersion, SourceByteView } from "./sources.js";
 
@@ -12,9 +12,10 @@ export interface PilotSourceView extends SourceByteView { repository: string; la
 export interface PilotGroup {
   group: PilotGroupKey; scopeRef: string; purpose: string; inputs: ClosedSourceInput[];
   sources: PilotSourceView[]; versions: CommittedPlanVersion[]; notices: { artifact: string; bytes: Buffer }[];
+  membership: Map<string, MembershipObject>;
 }
 export interface PilotAdmission {
-  inputSchema: typeof PILOT_SCHEMA; inputSha256: string; groups: PilotGroup[];
+  inputSchema: typeof PILOT_SCHEMA; inputSha256: string; groups: PilotGroup[]; retainedGroups: PilotGroup[];
   profileSha256: string; plannerGrammars: PilotPlan["profile"]["grammars"]; byteToToken: PilotPlan["byteToToken"];
 }
 export interface AdmitPilotPlanArgs {
@@ -33,20 +34,23 @@ function readPrefix(dir: string, source: PilotSource): Buffer {
     return readFileSync(actual);
   } catch { return refuse("slice", source.id, `cannot read permitted prefix ${source.artifact}`); }
 }
-function admitSource(args: AdmitPilotPlanArgs, repo: PilotRepository, source: PilotSource, cwd: string, group: PilotGroup): void {
-  const { path, language, view } = source, source_ref = `${group.scopeRef}:${source.id}`;
-  if (view === "prefix") {
-    const member = pilotTreeEntry(cwd, repo, source.id, path);
-    if (!/^100(644|755) blob [0-9a-f]{40}\t/.test(member)) refuse("blob", source.id, "prefix path is absent from the pinned tree");
-  }
-  const bytes = view === "base" ? pilotBlob(cwd, repo, source.id, path, source.gitBlob, "blob") : readPrefix(args.artifactDir, source);
+function admitSource(args: AdmitPilotPlanArgs, repo: PilotRepository, source: PilotSource, cwd: string, group: PilotGroup, cluster: string): void {
+  const { language, view } = source;
+  const original = pilotBlob(cwd, repo, source.id, source.path, view === "base" ? source.gitBlob : undefined, "blob");
+  const bytes = view === "base" ? original : readPrefix(args.artifactDir, source);
   if (!isUtf8(bytes) || bytes.length !== source.byteRange[1] || sha(bytes) !== source.sliceSha256)
     refuse("slice", source.id, "permitted bytes do not match the UTF-8 range and slice digest");
+  if (view === "prefix" && !original.subarray(0, bytes.length).equals(bytes))
+    refuse("slice", source.id, "permitted bytes are not a prefix of the pinned blob");
   if (view === "base" && (source.rawSha256 !== source.sliceSha256))
     refuse("blob", source.id, "base bytes do not match the declared blob and raw digest");
-  const { tree, blob, commit } = view === "base" ? { tree: repo.tree, blob: source.gitBlob, commit: repo.commit } : prefixMembership(path, bytes);
+  const ordinal = group.inputs.length + 1;
+  const path = view === "base" ? source.path : `prefix/${ordinal}.${language === "rust" ? "rs" : "ts"}`;
+  const source_ref = `${group.scopeRef}:${view === "base" ? source.id : `prefix:${ordinal}`}`;
+  const { tree, blob, commit } = view === "base" ? { tree: repo.tree, blob: source.gitBlob, commit: repo.commit }
+    : prefixMembership(path, bytes, group.membership);
   const uri = view === "base" ? `git:${commit}:${repo.uri}#${path}` : `git:${commit}:prefix:${path}`;
-  group.inputs.push({ source_ref, uri, tree, blob, raw_sha256: source.sliceSha256, dedup_clusters: [source.cloneCluster] });
+  group.inputs.push({ source_ref, uri, tree, blob, raw_sha256: source.sliceSha256, dedup_clusters: [cluster] });
   group.versions.push({ source_ref, source_version: commit, tree, blob });
   group.sources.push({ source_ref, path, repository: repo.id, language, view, tree, blob, bytes, start: 0, end: bytes.length });
 }
@@ -72,11 +76,11 @@ export function admitPilotPlan(args: AdmitPilotPlanArgs): PilotAdmission {
     cwd.set(repo.id, dir);
     notices.set(repo.id, pilotNotices(dir, repo));
   }
-  const groups = new Map<string, PilotGroup>();
+  const groups = new Map<string, PilotGroup>(), clusterAliases = new Map<string, string>();
   const exclusions = [...new Set(args.exclusions ?? [])].sort();
   const sources = [...plan.sources].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   for (const source of sources) {
-    if (source.split === "test" || !args.splits.includes(splitOf(source.split))) continue;
+    if (source.split === "test") continue;
     const repo = repos.get(source.repository)!;
     if (repo.permittedUse !== args.purpose) continue;
     const split = splitOf(source.split);
@@ -84,16 +88,20 @@ export function admitPilotPlan(args: AdmitPilotPlanArgs): PilotAdmission {
     const key = JSON.stringify(group);
     let entry = groups.get(key);
     if (!entry) {
-      entry = { group, scopeRef: repo.family, purpose: args.purpose, inputs: [], sources: [], versions: [], notices: [] };
+      entry = { group, scopeRef: repo.family, purpose: args.purpose, inputs: [], sources: [], versions: [], notices: [], membership: new Map() };
       groups.set(key, entry);
     }
     if (!entry.sources.some((s) => s.repository === repo.id)) entry.notices.push(...notices.get(repo.id)!);
-    admitSource(args, repo, source, cwd.get(repo.id)!, entry);
+    // The planner names clusters after donor paths. Publish a permitted-view digest as the cluster handle.
+    const cluster = clusterAliases.get(source.cloneCluster) ?? source.sliceSha256;
+    clusterAliases.set(source.cloneCluster, cluster);
+    admitSource(args, repo, source, cwd.get(repo.id)!, entry, cluster);
   }
   const ordered = [...groups.values()].sort((a, b) => a.group.split < b.group.split ? -1 : a.group.split > b.group.split ? 1 :
     a.group.family_id < b.group.family_id ? -1 : a.group.family_id > b.group.family_id ? 1 : 0);
-  for (const split of args.splits) if (!ordered.some((entry) => entry.group.split === split))
+  const selected = ordered.filter(({ group }) => args.splits.includes(group.split));
+  for (const split of args.splits) if (!selected.some((entry) => entry.group.split === split))
     refuse("purpose", split, `no sources are permitted for ${args.purpose}`);
-  return { inputSchema: PILOT_SCHEMA, inputSha256: sha(args.planBytes), groups: ordered, profileSha256: plan.profileSha256,
+  return { inputSchema: PILOT_SCHEMA, inputSha256: sha(args.planBytes), groups: selected, retainedGroups: ordered, profileSha256: plan.profileSha256,
     plannerGrammars: plan.profile.grammars, byteToToken: plan.byteToToken };
 }
