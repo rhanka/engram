@@ -5,13 +5,13 @@
 // by the case). This suite assembles nothing itself.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, cpSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, cpSync, openSync, readFileSync, readdirSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { readLicenceAllowlist, reconcileLicences } from "../../scripts/corpus-kit-licences.mjs";
+import { licenceSlug, readLicenceAllowlist, reconcileLicences, writeLicences } from "../../scripts/corpus-kit-licences.mjs";
 import { validateL04Replays } from "../../scripts/corpus-l04-replay.mjs";
 import type { BoundArrowProfile } from "../../src/corpus/arrow.js";
 import { configurationPins } from "../../src/corpus/fragment-input.js";
@@ -29,6 +29,17 @@ const POLICY = join(REPO, "tests/fixtures/corpus/boilerplate-policy-test.json");
 const LOGICAL = { A: "sha256:db1be2aea28a925257fffbf4141c55b581ae439d22d0f13084fddc5abe2d1051", B: "sha256:23e71be8d16e86efce0958432ae39e60a59e3b0bad0219d99507c46303c358a8" } as const;
 const sha = (d: string | Buffer): string => `sha256:${createHash("sha256").update(d).digest("hex")}`;
 const shaHex = (d: string | Buffer): string => createHash("sha256").update(d).digest("hex");
+/** A file's digest read in fixed-size chunks: the inventory, the delivery and the kit cache are verified file by file,
+ *  and buffering whole files to hash them (up to 10 MB here, 75 MB of dist) is heap a test worker cannot afford. */
+function digestFile(path: string, algorithm = "sha256", encoding: "hex" | "base64" = "hex"): string {
+  const hash = createHash(algorithm); const chunk = Buffer.allocUnsafe(1 << 20); const fd = openSync(path, "r");
+  try {
+    let read = readSync(fd, chunk, 0, chunk.length, null);
+    while (read > 0) { hash.update(chunk.subarray(0, read)); read = readSync(fd, chunk, 0, chunk.length, null); }
+  } finally { closeSync(fd); }
+  return hash.digest(encoding);
+}
+const shaOfFile = (path: string): string => `sha256:${digestFile(path)}`;
 const u64 = /^(0|[1-9][0-9]*)$/;
 /** The release id the committed L04 graph pins for a label (GC:47); the fixture manifest carries it beside the envelope. */
 const pinnedReleaseId = (label: "A" | "B"): string => (golden.releases[label].manifest as unknown as { release_id: string }).release_id;
@@ -56,7 +67,9 @@ let replayManifests: Record<"A" | "B", Record<string, any>>;
 const installedCli = (): string => join(kit, "node_modules/.bin/engram");
 
 function run(command: string, args: string[], cwd: string, env: Record<string, string | undefined> = {}, timeout = 600_000): RunResult {
-  const r = spawnSync(command, args, { cwd, encoding: "utf8", maxBuffer: 128 * 1024 * 1024, timeout,
+  // 16 MB, not 128: spawnSync allocates its whole maxBuffer up front, so a generous ceiling is a per-call allocation the
+  // worker pays for every child (npm, the packer, the installed CLI), and no child here prints more than a receipt.
+  const r = spawnSync(command, args, { cwd, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, timeout,
     env: { ...process.env, TMPDIR: join(root, "tmp"), HOME: join(root, "home"), ...env } });
   return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
@@ -90,13 +103,37 @@ function witnessForms(bytes: Buffer): { form: string; bytes: Buffer }[] {
   if (text.length > 0) forms.push({ form: "escaped string", bytes: Buffer.from(JSON.stringify(text).slice(1, -1)) });
   return forms;
 }
-/** M2: the bundler's own input graph of the packed corpus entry, read from esbuild's metafile (same entry, same
- *  externals): the package manifest's `files` allowlist is not evidence of what the bundler read. */
-async function bundlerInputs(entry: string): Promise<string[]> {
-  const { build } = await import("esbuild");
-  const result = await build({ absWorkingDir: REPO, entryPoints: [entry], outdir: join(root, "metafile-out"), bundle: true,
-    splitting: true, format: "esm", target: "node20", write: false, metafile: true, platform: "node", packages: "external", logLevel: "silent" });
-  return Object.keys(result.metafile?.inputs ?? {}).map((path) => path.split(sep).join("/")).sort();
+/** M2: the metafiles of the packaging build itself (tsup.config.ts writes one per esbuild build beside the output
+ *  directory). The package manifest's `files` allowlist is not evidence of what the bundler read, and neither is a
+ *  second esbuild run over one entry: these are the graphs of the builds that wrote the shipped bundles. */
+const METAFILES = join(REPO, ".metafiles");
+interface BuildMetafile { name: string; inputs: string[]; outputs: string[]; }
+function buildMetafiles(): BuildMetafile[] {
+  if (!existsSync(METAFILES)) return [];
+  return readdirSync(METAFILES).filter((name) => name.endsWith(".json")).sort().map((name) => {
+    const metafile = JSON.parse(readFileSync(join(METAFILES, name), "utf8")) as
+      { inputs?: Record<string, unknown>; outputs?: Record<string, unknown> };
+    return { name,
+      inputs: Object.keys(metafile.inputs ?? {}).map((path) => path.split(sep).join("/")).sort(),
+      outputs: Object.keys(metafile.outputs ?? {}).map((path) => path.split(sep).join("/").replace(/^dist\//, "")).sort() };
+  });
+}
+/** M2: the discriminating witness, from a real esbuild run in a child process — never in the vitest worker: an entry that
+ *  imports a prohibited file is reported by the predicate instead of being waved through. */
+function childBundlerInputs(entry: string): string[] {
+  const probe = join(root, "bundler-probe.mjs");
+  writeFileSync(probe, `import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
+const [repo, entry, outdir] = process.argv.slice(2);
+const require = createRequire(${JSON.stringify(join(REPO, "package.json"))});
+const { build } = await import(pathToFileURL(require.resolve("esbuild")).href);
+const result = await build({ absWorkingDir: repo, entryPoints: [entry], outdir, bundle: true, write: false, metafile: true,
+  platform: "node", packages: "external", logLevel: "silent" });
+console.log(JSON.stringify(Object.keys(result.metafile?.inputs ?? {})));
+`);
+  const probed = run(process.execPath, [probe, REPO, entry, join(root, "bundler-out")], REPO);
+  if (probed.status !== 0) throw new Error(`bundler probe failed: ${probed.stderr}`);
+  return (JSON.parse(probed.stdout.trim().split("\n").pop() as string) as string[]).map((path) => path.split(sep).join("/")).sort();
 }
 /** A bundled source is prohibited when it leaves the repository or sits in the contract, test or live-grammar trees. */
 const PROHIBITED_INPUT = /^(contracts|tests|engram-live)\//;
@@ -135,10 +172,13 @@ beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), "p18-"));
   mkdirSync(join(root, "tmp"), { recursive: true }); mkdirSync(join(root, "home"), { recursive: true });
   delivery = join(root, "handoff"); kit = join(delivery, "engram-corpus-writer-v1");
-  if (!existsSync(join(REPO, "dist/corpus.js")) || !existsSync(join(REPO, "dist/cli.js"))) {
+  if (!existsSync(join(REPO, "dist/corpus.js")) || !existsSync(join(REPO, "dist/cli.js")) || buildMetafiles().length === 0) {
+    // The packaging build leaves the bundles and their metafiles together; either one missing means the evidence and the
+    // bytes could disagree, so the production build runs here — in a child process, the worker bundles nothing.
     const b = run(process.execPath, [join(REPO, "scripts/build-bundles.mjs")], REPO, {}, 900_000);
     expect(b.status, b.stderr).toBe(0);
   }
+  expect(buildMetafiles().length, "the packaging build wrote no metafile evidence").toBeGreaterThan(0);
   // B1: the kit is packed by the production packer, not by this harness.
   const pack = packer(["--kit", "--out", delivery]);
   expect(pack.status, pack.stderr).toBe(0);
@@ -242,7 +282,8 @@ describe("P18 packed handoff", () => {
     for (const [path] of resolved) {
       const installed = JSON.parse(readFileSync(join(kit, path, "package.json"), "utf8")) as { name?: string; license?: string };
       const name = installed.name ?? "";
-      const slug = path.replace(/^node_modules\//, "").replaceAll("/node_modules/", "-node_modules-").replace(/^@/, "").replaceAll("/", "-");
+      // The slug is the production one, not a copy of it: a test that recomputes the mapping agrees with any mapping.
+      const slug = licenceSlug(path);
       if (licenceFiles.includes(`${slug}.txt`)) {
         expect(allowlist.has(name), `${path} ships a licence file yet is allowlisted`).toBe(false);
         continue;
@@ -267,9 +308,11 @@ describe("P18 packed handoff", () => {
     const inventory = JSON.parse(readFileSync(join(kit, "inventory.json"), "utf8")) as { path: string; bytes: number; sha256: string }[];
     for (const wanted of ["package.json", "package-lock.json", "tarballs/engram.tgz", "grammars/tree-sitter-typescript.wasm", "licenses/LICENSE-CONTRACTS", "schemas/engram-corpus-arrow-v1.json"])
       expect(inventory.some((e) => e.path === wanted), wanted).toBe(true);
+    // Hashed file by file: the kit holds a 20 MB tarball and a 75 MB cache, and a buffered whole file is heap the worker
+    // never gets back while the case holds it.
     for (const entry of inventory) {
-      const b = readFileSync(join(kit, entry.path));
-      expect(b.length, entry.path).toBe(entry.bytes); expect(shaHex(b), entry.path).toBe(entry.sha256);
+      expect(statSync(join(kit, entry.path)).size, entry.path).toBe(entry.bytes);
+      expect(digestFile(join(kit, entry.path)), entry.path).toBe(entry.sha256);
     }
   });
 
@@ -300,6 +343,36 @@ describe("P18 packed handoff", () => {
     expect(refusal()).toContain("allowlisted but shipping a licence file or not installed: bare");
   });
 
+  it("M5: licence slugs are injective — node_modules/@foo/bar and node_modules/foo-bar keep one licence text each", () => {
+    // The two shapes the previous slug collapsed: `@foo/bar` → `foo-bar` and `foo-bar` → `foo-bar`, so the second
+    // `texts.set()` silently overwrote the first licence and the inventory still reconciled.
+    const tree = join(root, "licence-collision"); rmSync(tree, { recursive: true, force: true });
+    const write = (path: string, text: string): void => { mkdirSync(dirname(join(tree, path)), { recursive: true }); writeFileSync(join(tree, path), text); };
+    write("package.json", JSON.stringify({ name: "kit", version: "0.0.0", licenceAllowlist: [] }));
+    write("package-lock.json", JSON.stringify({ lockfileVersion: 3, packages: {
+      "": { name: "kit", version: "0.0.0" }, "node_modules/@foo/bar": { version: "1.0.0" }, "node_modules/foo-bar": { version: "1.0.0" } } }));
+    write("node_modules/@foo/bar/package.json", JSON.stringify({ name: "@foo/bar", version: "1.0.0", license: "MIT" }));
+    write("node_modules/@foo/bar/LICENSE", "scoped bar licence\n");
+    write("node_modules/foo-bar/package.json", JSON.stringify({ name: "foo-bar", version: "1.0.0", license: "ISC" }));
+    write("node_modules/foo-bar/LICENCE", "hyphen package licence\n");
+    const paths = ["node_modules/@foo/bar", "node_modules/foo-bar"];
+    const slugs = paths.map(licenceSlug);
+    expect(slugs).toEqual(["@foo%2Fbar", "foo-bar"]);
+    // The encoding is invertible, hence injective: a lock path is recoverable from its slug, so two entries cannot share
+    // one licence file name. (Decoding undoes the escapes in the reverse order they were applied.)
+    const decode = (slug: string): string => `node_modules/${slug.replaceAll("%2F", "/").replaceAll("%25", "%")}`;
+    expect(slugs.map(decode)).toEqual(paths);
+    // Both texts survive reconciliation and both files are written: neither package overwrites the other.
+    const texts = reconcileLicences(tree);
+    expect([...texts.keys()].sort()).toEqual(["@foo%2Fbar", "foo-bar"]);
+    expect(texts.get("@foo%2Fbar")).toContain("scoped bar licence");
+    expect(texts.get("foo-bar")).toContain("hyphen package licence");
+    writeLicences(tree);
+    expect(relFiles(join(tree, "licenses")).sort()).toEqual(["@foo%2Fbar.txt", "foo-bar.txt"]);
+    expect(readFileSync(join(tree, "licenses/@foo%2Fbar.txt"), "utf8")).toContain("scoped bar licence");
+    expect(readFileSync(join(tree, "licenses/foo-bar.txt"), "utf8")).toContain("hyphen package licence");
+  });
+
   it("from the kit root, npm ci --offline --ignore-scripts --no-audit --no-fund --cache ./npm-cache succeeds with no pre-existing modules and no user npm cache, and the raw integrity of each dependency equals the install lock", () => {
     console.log(`p18 ci isolation tier: ${tier}`);
     expect(preCiModulesAbsent).toBe(true); expect(ciRun.status).toBe(0);
@@ -322,11 +395,10 @@ describe("P18 packed handoff", () => {
       const algo = String(v["integrity"]).split("-", 1)[0];
       const want = String(v["integrity"]).slice(algo.length + 1);
       if (typeof v["resolved"] === "string" && /^https?:/.test(v["resolved"])) {
-        const bytes = readFileSync(contentPath(String(v["integrity"])));
-        expect(createHash(algo).update(bytes).digest("base64"), `${path} cached raw bytes`).toBe(want);
+        expect(digestFile(contentPath(String(v["integrity"])), algo, "base64"), `${path} cached raw bytes`).toBe(want);
       } else {
         expect(v["resolved"], `${path} is the packed local tarball`).toBe("file:tarballs/engram.tgz");
-        expect(createHash(algo).update(readFileSync(join(kit, "tarballs/engram.tgz"))).digest("base64"), "local tarball raw bytes").toBe(want);
+        expect(digestFile(join(kit, "tarballs/engram.tgz"), algo, "base64"), "local tarball raw bytes").toBe(want);
       }
       const installed = JSON.parse(readFileSync(join(kit, path, "package.json"), "utf8")) as Record<string, any>;
       expect(installed["version"], path).toBe(v["version"]);
@@ -560,8 +632,8 @@ describe("P18 packed handoff", () => {
     for (const f of handoff["files"] as Record<string, any>[]) {
       const rel = String(f["path"]); roles.set(String(f["role"]), (roles.get(String(f["role"])) ?? 0) + 1);
       expect(u64.test(String(f["bytes"])), rel).toBe(true);
-      const b = readFileSync(join(delivery, rel));
-      expect(b.length, rel).toBe(Number(f["bytes"])); expect(sha(b), rel).toBe(f["sha256"]);
+      expect(statSync(join(delivery, rel)).size, rel).toBe(Number(f["bytes"]));
+      expect(shaOfFile(join(delivery, rel)), rel).toBe(f["sha256"]);
     }
     expect(roles.get("release")).toBe(25); expect(roles.get("replay-fixture")).toBe(50);
     expect(roles.get("receipt")).toBe(3); expect(roles.get("grader")).toBe(1);
@@ -633,8 +705,27 @@ describe("P18 packed handoff", () => {
       "dist/schema.escaped.json embeds contracts/engram-corpus-release-v1.json (escaped string)",
       "dist/schema.minified.json embeds contracts/engram-corpus-release-v1.json (serialized JSON)",
     ]);
-    // M2: the manifest's `files` allowlist is not evidence of the bundler's inputs; the bundler's own metafile is.
-    const inputs = await bundlerInputs("src/corpus/index.ts");
+    // M2: the `files` allowlist is not evidence of the bundler's inputs, and neither is a re-run of esbuild over one
+    // entry (which is what this case did before): the evidence is the metafile of every build of the packaging build
+    // that wrote the shipped bundles, consumed here instead of a bundler run of the suite's own.
+    const packedManifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")) as Record<string, any>;
+    const metafiles = buildMetafiles();
+    const recorded = new Map<string, string>();
+    for (const build of metafiles) for (const output of build.outputs) {
+      expect(recorded.has(output), `${output} is written by two builds: ${recorded.get(output) ?? ""} and ${build.name}`).toBe(false);
+      recorded.set(output, build.name);
+    }
+    // The evidence describes bytes that are there: every output a metafile names is a file of the build that wrote it.
+    expect(recorded.size).toBeGreaterThan(100);
+    for (const output of recorded.keys()) expect(existsSync(join(REPO, "dist", output)), `${output} is recorded and absent`).toBe(true);
+    // Every bundle the package exports is one of them, in both formats — the corpus twins included.
+    const exported = [...new Set(Object.values(packedManifest["exports"] as Record<string, unknown>).flatMap((target) =>
+      typeof target === "string" ? [target] : Object.values(target as Record<string, unknown>).filter((inner): inner is string => typeof inner === "string")))];
+    const exportedBundles = exported.filter((target) => target.startsWith("./dist/") && /\.(js|cjs)$/.test(target)).map((target) => target.slice("./dist/".length));
+    expect(exportedBundles.length).toBeGreaterThan(10);
+    expect(exportedBundles.filter((path) => !recorded.has(path)), "exported bundles with no metafile").toEqual([]);
+    // The union of the builds' inputs is what the packaging build read: every entry, every production plugin, every chunk.
+    const inputs = [...new Set(metafiles.flatMap((build) => build.inputs))];
     expect(inputs.length).toBeGreaterThan(50);
     expect(inputs).toContain("src/corpus/index.ts");
     expect(inputs.filter(prohibitedInput)).toEqual([]);
@@ -642,22 +733,37 @@ describe("P18 packed handoff", () => {
     const witnessEntry = join(root, "input-graph-witness/probe.ts");
     mkdirSync(dirname(witnessEntry), { recursive: true });
     writeFileSync(witnessEntry, `import schema from ${JSON.stringify(join(REPO, "contracts/engram-corpus-release-v1.json"))};\nexport default schema;\n`);
-    expect((await bundlerInputs(witnessEntry)).filter(prohibitedInput)).toEqual(["contracts/engram-corpus-release-v1.json"]);
+    // The probe entry itself lives in the suite's temporary root, outside the repository, so its own repo-relative path
+    // starts with `..`; it is the witness, not an input under test, and is set aside by exact path.
+    const witnessInputs = childBundlerInputs(witnessEntry);
+    const witnessSelf = witnessInputs.filter((path) => path.endsWith("input-graph-witness/probe.ts"));
+    expect(witnessSelf).toHaveLength(1);
+    expect(witnessInputs.filter((path) => !witnessSelf.includes(path)).filter(prohibitedInput)).toEqual(["contracts/engram-corpus-release-v1.json"]);
     // The packed manifest agrees — no contract, test, fixture or live tree it could even ship — but it is a second
     // witness, not the evidence above.
-    const packedManifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")) as Record<string, any>;
     for (const entry of packedManifest["files"] as string[]) expect(["contracts", "tests", "tests/fixtures"].includes(entry), entry).toBe(false);
     expect((packedManifest["files"] as string[]).filter((entry) => entry.startsWith("engram-live"))).toEqual(["engram-live/grammar-manifest.json"]);
   }, 600_000);
 
   it("both corpus entry bundles reach the Arrow host only through one literal dynamic import(\"apache-arrow\"), their parsed specifiers stay inside dist, and loading either entry without the host succeeds", () => {
     const distRoot = resolve(kit, "node_modules/@sentropic/engram/dist");
-    // M3: directory containment by path boundary — `dist-evil` is not inside `dist` — never by string prefix.
-    const contained = (path: string): boolean => path === distRoot || path.startsWith(`${distRoot}${sep}`);
+    // M3: directory containment by path boundary — `dist-evil` is not inside `dist`, and neither is a sibling reached
+    // through `..` — never by string prefix.
+    const containedUnder = (root: string, path: string): boolean => path === root || path.startsWith(`${root}${sep}`);
+    const contained = (path: string): boolean => containedUnder(distRoot, path);
     expect(contained(join(distRoot, "corpus.js"))).toBe(true);
     expect(contained(`${distRoot}-evil/corpus.js`)).toBe(false);
     expect(contained(resolve(distRoot, "..", "corpus.js"))).toBe(false);
     interface Specifier { file: string; specifier: string; dynamic: boolean; }
+    // M3: every parsed specifier is classified, and only a relative one is the bundle's to follow. A bare or scheme
+    // specifier (`node:fs`, `apache-arrow`) is external; one that names an absolute filesystem path or a `file:` URL is
+    // refused outright — it embeds the machine the build ran on, and "not relative" is not a reason to skip it.
+    type SpecifierKind = "relative" | "external" | "absolute-path" | "file-url";
+    const classify = (specifier: string): SpecifierKind =>
+      specifier.startsWith("file:") ? "file-url"
+        : isAbsolute(specifier) || /^[A-Za-z]:[\\/]/.test(specifier) ? "absolute-path"
+          : specifier === "." || specifier === ".." || specifier.startsWith("./") || specifier.startsWith("../") ? "relative"
+            : "external";
     // M3: the specifiers come from the parsed code of every reached file, not from a textual prefix test, so a computed
     // import cannot pass unread: a specifier that is not a string literal is a refusal, and every literal local target
     // is resolved and held inside dist before it is followed.
@@ -683,28 +789,32 @@ describe("P18 packed handoff", () => {
       visit(source);
       return found;
     };
-    const localTarget = (file: string, specifier: string): string => {
-      const target = resolve(distRoot, dirname(file), specifier);
-      if (!contained(target)) throw new Error(`${file}: ${specifier} resolves outside the bundle: ${target}`);
+    const localTarget = (root: string, file: string, specifier: string): string => {
+      const target = resolve(root, dirname(file), specifier);
+      if (!containedUnder(root, target)) throw new Error(`${file}: ${specifier} resolves outside the bundle: ${target}`);
       if (!existsSync(target)) throw new Error(`${file}: ${specifier} resolves to no file`);
       return target;
     };
-    const walk = (entry: string, followDynamic: boolean): { files: string[]; specifiers: Specifier[] } => {
-      const files = new Set<string>(); const specifiers: Specifier[] = []; const queue = [entry];
+    const walk = (root: string, entry: string, followDynamic: boolean): { files: string[]; specifiers: Specifier[]; kinds: string[] } => {
+      const files = new Set<string>(); const specifiers: Specifier[] = []; const kinds: string[] = []; const queue = [entry];
       while (queue.length > 0) {
         const file = queue.pop()!; if (files.has(file)) continue; files.add(file);
-        for (const found of specifiersOf(file, readFileSync(join(distRoot, file), "utf8"))) {
+        for (const found of specifiersOf(file, readFileSync(join(root, file), "utf8"))) {
           specifiers.push(found);
-          if (!found.specifier.startsWith(".")) continue;
-          const target = localTarget(file, found.specifier);
-          if (!found.dynamic || followDynamic) queue.push(relative(distRoot, target).split(sep).join("/"));
+          const kind = classify(found.specifier);
+          kinds.push(`${kind} ${found.specifier}`);
+          if (kind === "absolute-path") throw new Error(`${file}: ${found.specifier} is an absolute filesystem specifier; a shipped bundle names no build machine path`);
+          if (kind === "file-url") throw new Error(`${file}: ${found.specifier} is a file: URL; a shipped bundle names no build machine path`);
+          if (kind === "external") continue;
+          const target = localTarget(root, file, found.specifier);
+          if (!found.dynamic || followDynamic) queue.push(relative(root, target).split(sep).join("/"));
         }
       }
-      return { files: [...files].sort(), specifiers };
+      return { files: [...files].sort(), specifiers, kinds };
     };
     // Both entry formats the package exports: the ESM twin and the CommonJS twin.
     for (const entry of ["corpus.js", "corpus.cjs"]) {
-      const staticGraph = walk(entry, false); const allGraph = walk(entry, true);
+      const staticGraph = walk(distRoot, entry, false); const allGraph = walk(distRoot, entry, true);
       expect(allGraph.files.length, `${entry} graph`).toBeGreaterThanOrEqual(staticGraph.files.length);
       // No static form reaches the host — `from`, a side-effect import, an export-from or a require, with or without a
       // subpath — and exactly one dynamic, literal import of it does.
@@ -712,12 +822,33 @@ describe("P18 packed handoff", () => {
       expect(allGraph.specifiers.filter((s) => arrow(s) && !s.dynamic), `${entry} static Arrow reach`).toEqual([]);
       expect(allGraph.specifiers.filter(arrow).map((s) => `${s.dynamic ? "dynamic" : "static"} ${s.specifier}`), `${entry} Arrow reach`).toEqual(["dynamic apache-arrow"]);
       expect(staticGraph.files.length, `${entry} static graph`).toBeGreaterThan(0);
+      // Every specifier of the graph fell into one of the four classes, and no class hid a machine path: the only
+      // non-relative specifiers are the bare builtins, packages and one host import.
+      expect(allGraph.kinds.filter((kind) => !/^(relative|external) /.test(kind)), `${entry} unclassified`).toEqual([]);
+      // The split ESM twin is reached through relative chunk specifiers; the CJS twin is a single unsplit file.
+      if (entry === "corpus.js") {
+        expect(allGraph.kinds.filter((kind) => kind.startsWith("relative ")).length, `${entry} relative`).toBeGreaterThan(0);
+        expect(allGraph.files.length, `${entry} graph`).toBeGreaterThan(1);
+      }
     }
     // A computed import beginning with a string literal is a refusal, not a specifier to skip.
     const computed = join(root, "computed-import/probe.mjs");
     mkdirSync(dirname(computed), { recursive: true });
     writeFileSync(computed, "const name = \"chunk.js\";\nexport const loaded = () => import(\"./\" + name);\n");
     expect(() => specifiersOf(computed, readFileSync(computed, "utf8"))).toThrow(/not a string literal/);
+    // M3: the two classes the walk used to skip as "not relative", each a refusal on the walk the shipped bundles take.
+    // The target exists, so a walk that only checked existence would follow it happily: the refusal is about the class.
+    const witnessRoot = join(root, "specifier-witness");
+    mkdirSync(witnessRoot, { recursive: true });
+    writeFileSync(join(witnessRoot, "chunk.js"), "export const value = 1;\n");
+    const witnessEntry = (name: string, specifier: string): string => {
+      writeFileSync(join(witnessRoot, name), `export const loaded = () => import(${JSON.stringify(specifier)});\n`);
+      return name;
+    };
+    expect(() => walk(witnessRoot, witnessEntry("absolute.mjs", join(witnessRoot, "chunk.js")), true))
+      .toThrow(/absolute filesystem specifier; a shipped bundle names no build machine path/);
+    expect(() => walk(witnessRoot, witnessEntry("file-url.mjs", pathToFileURL(join(witnessRoot, "chunk.js")).href), true))
+      .toThrow(/file: URL; a shipped bundle names no build machine path/);
     // The resolution barrier of M3, for both entry formats: with the kit's host renamed, each entry loads, the ESM
     // resolver never leaves the kit and the CommonJS resolver never leaves it either (recorded through Module).
     const barrierDir = join(root, "resolution-barrier"); mkdirSync(barrierDir, { recursive: true });
