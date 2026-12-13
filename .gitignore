@@ -10,6 +10,8 @@ graphifyy.egg-info/
 .eggs/
 dist/
 build/
+# P18 (M2): per-bundle esbuild metafiles of the packaging build — build evidence, never committed or packed.
+.metafiles/
 node_modules/
 node_modules
 .worktrees/

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, lstatSync, rmSync } from "node:fs";
+import { cpSync, lstatSync, readdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export function resolveOutDir(args, cwd) {
@@ -30,6 +30,10 @@ function buildBundles(args) {
   const informational = options.some((arg) => ["--help", "-h", "--version", "-v"].includes(arg));
   const cwd = process.cwd();
   const outDir = informational ? undefined : resolveOutDir(args, cwd);
+  // P18 (M2): the input graph of every shipped bundle is build evidence, written by tsup.config.ts beside the output
+  // directory. It is stale exactly when the bundles are, so it is cleaned with them and its absence after a successful
+  // build is a build failure, not a missing optional file.
+  const evidenceDir = outDir ? join(dirname(outDir), ".metafiles") : undefined;
 
   if (outDir) {
     const cwdFromOutput = relative(outDir, cwd);
@@ -41,12 +45,16 @@ function buildBundles(args) {
       throw new Error(`Output path is not a directory: ${outDir}`);
     }
     rmSync(outDir, { recursive: true, force: true });
+    rmSync(evidenceDir, { recursive: true, force: true });
   }
 
   const result = spawnSync(process.execPath, [tsup, ...args], { stdio: "inherit" });
   if (result.error) throw result.error;
   if (result.status === 0 && outDir) {
     cpSync("src/bpmn-profile/vendor", join(outDir, "vendor"), { recursive: true });
+    const evidence = readdirSync(evidenceDir ?? "", { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name.endsWith(".json"));
+    if (evidence.length === 0) throw new Error(`The build wrote no metafile evidence: ${evidenceDir} is empty`);
+    console.log(`metafile evidence: ${evidence.length} builds in ${evidenceDir}`);
   }
   process.exitCode = result.status ?? 1;
 }

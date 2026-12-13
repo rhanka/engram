@@ -76,6 +76,11 @@
       "types": "./dist/dreaming.d.ts",
       "import": "./dist/dreaming.js"
     },
+    "./corpus": {
+      "types": "./dist/corpus.d.ts",
+      "import": "./dist/corpus.js",
+      "require": "./dist/corpus.cjs"
+    },
     "./sheet-ontology": {
       "import": {
         "types": "./dist/sheet-ontology.d.ts",
@@ -96,7 +101,8 @@
     "src/skills",
     "skills/engram-memory",
     "registry/entries.v1.json",
-    "profiles/app-context/v1/profile.yaml"
+    "profiles/app-context/v1/profile.yaml",
+    "engram-live/grammar-manifest.json"
   ],
   "scripts": {
     "prebuild": "npm --prefix engram-memory run build",

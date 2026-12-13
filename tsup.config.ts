@@ -1,5 +1,7 @@
 import { defineConfig, type Options } from "tsup";
-import { readFile } from "node:fs/promises";
+import type { Plugin } from "esbuild";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import { pdfjsGlyphData } from "./scripts/pdfjs-glyph-data.mjs";
 
 const jsonPdfjsGlyphs = {
@@ -10,6 +12,24 @@ const jsonPdfjsGlyphs = {
     }));
   },
 };
+
+// P18 (M2): the input graph of every bundle this build ships is build evidence. Each esbuild build of this config writes
+// its own metafile beside the output directory — never inside it (`dist` is packed, `.metafiles/` is not) — under its own
+// name, so no build can overwrite another's graph. `tests/corpus/handoff.test.ts` consumes these files rather than
+// re-bundling one entry with an esbuild run of its own.
+const metafileEvidence = (name: string): Plugin => ({
+  name: `p18-metafiles-${name}`,
+  setup(build) {
+    build.onEnd(async (result) => {
+      const metafile = result.metafile;
+      if (!metafile) throw new Error(`p18 metafiles: the ${name} build produced no metafile`);
+      const outDir = resolve(build.initialOptions.outdir ?? join(process.cwd(), "dist"));
+      const target = join(dirname(outDir), ".metafiles", `${name}.json`);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, `${JSON.stringify(metafile)}\n`, "utf8");
+    });
+  },
+});
 
 // file-type's two literal imports otherwise go through import(specifier).
 // Resolve that helper while bundling; the published closure stays inspectable.
@@ -47,6 +67,7 @@ const optionalRuntimeDeps = [
   "@sentropic/mcp-platform/*",
   "better-sqlite3",
   "fs-ext",
+  "apache-arrow",
   "@modelcontextprotocol/sdk",
   "@modelcontextprotocol/sdk/*",
   "chokidar",
@@ -74,7 +95,19 @@ const sharedEntries = {
   "extraction-batch": "src/extraction-batch.ts",
 };
 
+// Corpus (P18): named corpus in the ESM map and its own CJS block below (commands-shared reads import.meta.url at load).
+const corpusEntry = { corpus: "src/corpus/index.ts" };
 const sheetEntry = { "sheet-ontology": "src/sheet-ontology/index.ts" };
+const esmSharedEntries = {
+  ...sharedEntries,
+  ...corpusEntry,
+  "session-front-contracts": "src/session-front-contracts.ts",
+  "lineage-registry": "src/lineage-registry/store.ts",
+  "h2a-lineage": "src/h2a-lineage/index.ts",
+  dreaming: "src/dreaming/index.ts",
+  ...sheetEntry,
+};
+const { corpus: _corpusDts, ...sharedDtsEntries } = esmSharedEntries;
 const cjsOptions: Options = {
   format: ["cjs"],
   sourcemap: true,
@@ -85,16 +118,9 @@ const cjsOptions: Options = {
 
 const configs: Options[] = [
   {
-    entry: {
-      ...sharedEntries,
-      "session-front-contracts": "src/session-front-contracts.ts",
-      "lineage-registry": "src/lineage-registry/store.ts",
-      "h2a-lineage": "src/h2a-lineage/index.ts",
-      dreaming: "src/dreaming/index.ts",
-      ...sheetEntry,
-    },
+    entry: esmSharedEntries,
     format: ["esm"],
-    esbuildPlugins: [jsonPdfjsGlyphs],
+    esbuildPlugins: [jsonPdfjsGlyphs, metafileEvidence("esm-shared")],
     // DTS-only self-reference mapping: `src/registry/definitions.ts` lazily
     // imports the public subpath `@sentropic/engram/mcp-memory`, deliberately
     // kept external in the JS bundle (see `external` above). A clean checkout
@@ -103,7 +129,10 @@ const configs: Options[] = [
     // this DTS step: the runtime specifier stays external, no provider copy
     // is inlined. Chosen over ordering the builds because the entries of this
     // block compile in parallel workers, so an order-based fix would be racy.
+    // P18 (CI memory): the corpus declarations are emitted by their own DTS-only block below, in a separate worker,
+    // so this worker's declaration graph stays the pre-corpus one (same heap ceiling, no NODE_OPTIONS raise).
     dts: {
+      entry: sharedDtsEntries,
       compilerOptions: {
         types: ['node'],
         paths: { '@sentropic/engram/mcp-memory': ['./src/mcp-memory/index.ts'] },
@@ -130,12 +159,24 @@ const configs: Options[] = [
       "h2a-lineage": "src/h2a-lineage/index.ts",
       dreaming: "src/dreaming/index.ts",
     },
-    esbuildPlugins: [jsonPdfjsGlyphs],
+    esbuildPlugins: [jsonPdfjsGlyphs, metafileEvidence("cjs-shared")],
     dts: false,
+  },
+  {
+    // Corpus CJS twin: import.meta.url must resolve to this bundle at load time.
+    ...cjsOptions,
+    entry: corpusEntry,
+    esbuildPlugins: [metafileEvidence("corpus-cjs")],
+    dts: false,
+    banner: { js: "const __importMetaUrl = require('url').pathToFileURL(__filename).href;" },
+    esbuildOptions(options) {
+      options.define = { ...options.define, "import.meta.url": "__importMetaUrl" };
+    },
   },
   {
     ...cjsOptions,
     entry: sheetEntry,
+    esbuildPlugins: [metafileEvidence("sheet-cjs")],
     dts: { compilerOptions: { types: ["node"] } },
     // BPMN pins resolve vendored files relative to the sheet bundle at load time.
     banner: { js: "const __importMetaUrl = require('url').pathToFileURL(__filename).href;" },
@@ -145,7 +186,7 @@ const configs: Options[] = [
   },
   {
     entry: { cli: "src/cli.ts" },
-    esbuildPlugins: [literalFileTypeImports, jsonPdfjsGlyphs],
+    esbuildPlugins: [literalFileTypeImports, jsonPdfjsGlyphs, metafileEvidence("cli")],
     format: ["esm"],
     banner: { js: "#!/usr/bin/env node" },
     sourcemap: true,
@@ -155,6 +196,7 @@ const configs: Options[] = [
   },
   {
     entry: { "cli-compat": "src/cli-compat.ts" },
+    esbuildPlugins: [metafileEvidence("cli-compat")],
     format: ["esm"],
     banner: { js: "#!/usr/bin/env node" },
     sourcemap: false,
@@ -164,11 +206,20 @@ const configs: Options[] = [
   },
   {
     entry: { "skill-runtime": "src/skill-runtime.ts" },
-    esbuildPlugins: [jsonPdfjsGlyphs],
+    esbuildPlugins: [jsonPdfjsGlyphs, metafileEvidence("skill-runtime")],
     format: ["esm"],
     sourcemap: true,
     target: "node20",
     splitting: false,
+    external: optionalRuntimeDeps,
+  },
+  {
+    // P18 (CI memory): DTS-only block for the corpus subpath — its own worker and heap. The JavaScript of the corpus
+    // entry is still emitted by the shared ESM block above (splitting) and by its CJS block.
+    entry: corpusEntry,
+    format: ["esm"],
+    dts: { only: true, compilerOptions: { types: ["node"] } },
+    target: "node20",
     external: optionalRuntimeDeps,
   },
 ];
