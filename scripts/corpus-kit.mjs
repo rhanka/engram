@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { writeLicences } from "./corpus-kit-licences.mjs";
-import { packEngramTarball } from "./corpus-kit-registry.mjs";
+import { engramTarballDigests, isExactEngramVersion, packEngramTarball } from "./corpus-kit-registry.mjs";
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 export const sha = (bytes) => `sha256:${sha256(bytes)}`;
@@ -33,7 +33,20 @@ export function reconcileKit(KIT) {
   const named = inventory.map((entry) => entry.path); const onDisk = packed(KIT);
   const missing = onDisk.filter((path) => !named.includes(path)); const extra = named.filter((path) => !onDisk.includes(path));
   if (missing.length > 0 || extra.length > 0 || new Set(named).size !== named.length) throw new Error(`kit inventory does not name the packed files: missing [${missing}] extra [${extra}] duplicate [${named.length - new Set(named).size}]`);
-  for (const entry of inventory) { const bytes = readFileSync(join(KIT, entry.path)); if (bytes.length !== entry.bytes || sha256(bytes) !== entry.sha256) throw new Error(`kit inventory: ${entry.path} does not match its bytes`); }
+  for (const entry of inventory) {
+    const { path, source, version, integrity, shasum } = entry;
+    const bytes = readFileSync(join(KIT, path));
+    if (bytes.length !== entry.bytes || sha256(bytes) !== entry.sha256) throw new Error(`kit inventory: ${path} does not match its bytes`);
+    if (source === "registry") {
+      if (!isExactEngramVersion(version)) throw new Error(`kit inventory: ${path} has an invalid registry version`);
+      const digests = engramTarballDigests(bytes);
+      if (digests.integrity !== integrity || digests.shasum !== shasum) throw new Error(`kit inventory: ${path} registry digests do not match its bytes`);
+    } else if (path === "tarballs/engram.tgz" || source !== undefined) {
+      if (source !== "local-pack" || [version, integrity, shasum].some((field) => field !== undefined)) {
+        throw new Error(`kit inventory: ${path} has invalid tarball provenance`);
+      }
+    }
+  }
   return inventory;
 }
 export function writeKitInventory(KIT, provenance) {
