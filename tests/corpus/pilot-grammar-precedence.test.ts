@@ -80,6 +80,27 @@ test("B2: an unparsable producer manifest is unavailable, never a throw", () => 
   expect(attempt(at, { rust: pin }, { grammarFiles: [`rust=${path}`] }).get("rust")!.source).toBe("supplied-file");
 });
 
+/** The message of the refusal a call produces, so a test can assert its exact text rather than a fragment. */
+function refusalText(call: () => unknown) {
+  try { call(); } catch (error) { return (error as Error).message; }
+  return "no refusal";
+}
+
+test("B2: an unavailable producer and an unreadable supplied file refuse with the plan pin, the unavailable producer and the path", () => {
+  const at = dir("b2-unreadable-supplied"), absent = join(root, "absent-supplied-rust.wasm");
+  expect(refusalText(() => attempt(at, { rust: producerDigest }, { grammarFiles: [`rust=${absent}`] }))).toBe(
+    `rust: the plan pins ${producerDigest}, the producer manifest has unavailable; the supplied grammar ${absent} cannot be read [corpus-pilot-grammar]`);
+});
+
+test("B2: unreadable producer grammar bytes refuse with the plan pin, the producer digest and the path", () => {
+  const at = dir("b2-unreadable-producer");
+  mkdirSync(join(at, "engram-live"), { recursive: true });
+  put(join(at, "engram-live/grammar-manifest.json"), JSON.stringify({ manifestVersion: 1, languages: advertises(producerDigest) }));
+  expect(refusalText(() => attempt(at, { rust: producerDigest }))).toBe(
+    `rust: the plan pins ${producerDigest}, the producer manifest has ${producerDigest}; the producer grammar ` +
+    `${join(at, "grammars/rust.wasm")} cannot be read; no supplied grammar was given [corpus-pilot-grammar]`);
+});
+
 test("Minor: the lock's schema and digest representation are validated strictly, not by suffix", () => {
   const at = dir("strict-lock"), hex = producerDigest.slice("sha256:".length);
   expect(() => attempt(at, { rust: producerDigest }, { lock: lockBytes({ rust: producerDigest }) })).toThrow(
