@@ -1,6 +1,8 @@
-// P2 §1: immutable version-alias registry. Build is closed — every defect is a refusal code, never a
-// throw; resolve admits a candidate only after the caller-supplied historical grammar check and the
-// embedded pin/digest check. Reuses P1 `format-version`; zero `node:*` imports.
+// P2 §1: immutable version-alias registry. Build is closed — a malformed declaration, a defective key
+// graph and a throwing accessor all become refusal codes, never a throw. Resolve admits a candidate only
+// in the stated order: lookup → historical grammar → pin/digest verification → field conflicts. Bindings,
+// pins and tuples are copied and deep-frozen at build, so no caller object survives into the registry.
+// Reuses P1 `format-version`; zero `node:*` imports.
 import { parseFormatVersion, type FormatVersionTuple } from "./format-version.js";
 
 /** The pin part of an alias key: artefact id, exact source pin version and digest (§1). */
@@ -9,17 +11,18 @@ export interface AliasPin { readonly artifactId: string; readonly version: strin
 export interface AliasIdentity { readonly original: string; readonly digest: string; readonly validatorId: string }
 /**
  * One declaration. The key is the family, the optional namespace and the exact legacy spelling or the
- * structured tuple, plus the optional pin; the target is the canonical restricted version. `separator`
- * keeps the family notation ahead of the coordinate (`archi@1` → `@0.1.0`).
+ * structured tuple, plus the optional pin; the target is the canonical restricted version. A declaration
+ * carrying both spellings is kept only when they agree. `separator` keeps the family notation ahead of
+ * the coordinate (`archi@1` → `@0.1.0`).
  */
 export interface AliasEntry {
   readonly family: string; readonly namespace?: string; readonly legacy?: string; readonly tuple?: readonly number[]; readonly separator?: string;
   readonly target: string; readonly pin?: AliasPin; readonly identity?: AliasIdentity }
 /** §1 build refusals, kept distinct so a caller can act on the defect it actually has. */
 export type AliasRefusalCode = "invalid-entry" | "duplicate-key" | "multiple-targets" | "pin-conflict" | "alias-chain" | "alias-cycle" | "shadowed-coordinate";
-/** A frozen binding: the exact source spelling kept beside the resolved canonical coordinate. */
+/** A frozen binding: the exact source spelling (string and/or frozen source tuple) beside the resolved coordinate. */
 export interface AliasBinding {
-  readonly family: string; readonly namespace?: string; readonly spelling: string; readonly version: string; readonly versionTuple: FormatVersionTuple;
+  readonly family: string; readonly namespace?: string; readonly spelling: string; readonly sourceTuple?: readonly number[]; readonly version: string; readonly versionTuple: FormatVersionTuple;
   readonly coordinate: string; readonly pin?: AliasPin; readonly digest?: string; readonly validatorId?: string; readonly original?: string }
 /** A candidate as observed in a document, before any verification. */
 export interface AliasCandidate { readonly family: string; readonly namespace?: string; readonly legacy?: string; readonly tuple?: readonly number[]; readonly pin?: AliasPin; readonly digest?: string }
@@ -30,28 +33,41 @@ export type AliasResolution = ({ readonly ok: true } & AliasBinding) | { readonl
 export interface AliasRegistry { readonly bindings: readonly AliasBinding[]; readonly resolve: (candidate: AliasCandidate, ports: AliasPorts) => AliasResolution; readonly with: (entries: readonly AliasEntry[]) => AliasBuildResult }
 export type AliasBuildResult = { readonly ok: true; readonly registry: AliasRegistry } | { readonly ok: false; readonly code: AliasRefusalCode };
 
+const guarded = <T>(run: () => T, refusal: T): T => { try { return run(); } catch { return refusal; } };
+const copyPin = (pin?: AliasPin): AliasPin | undefined => (pin === undefined ? undefined : Object.freeze({ artifactId: pin.artifactId, version: pin.version, digest: pin.digest }));
+const copyTuple = (tuple?: readonly number[]): readonly number[] | undefined => (tuple === undefined ? undefined : Object.freeze([...tuple]));
+const copyIdentity = (identity?: AliasIdentity): AliasIdentity | undefined => (identity === undefined ? undefined : Object.freeze({ original: identity.original, digest: identity.digest, validatorId: identity.validatorId }));
+const copyEntry = (entry: AliasEntry): AliasEntry => Object.freeze({
+  family: entry.family, namespace: entry.namespace, legacy: entry.legacy, tuple: copyTuple(entry.tuple), separator: entry.separator, target: entry.target, pin: copyPin(entry.pin), identity: copyIdentity(entry.identity),
+});
 const spellingOf = (e: { legacy?: string; tuple?: readonly number[] }): string => e.legacy ?? (e.tuple ?? []).join(".");
 const slotKeyOf = (family: string, namespace: string | undefined, spelling: string): string => `${family}\u0000${namespace ?? ""}\u0000${spelling}`;
 const slotOf = (e: { family: string; namespace?: string; legacy?: string; tuple?: readonly number[] }): string => slotKeyOf(e.family, e.namespace, spellingOf(e));
 const pinOf = (pin?: AliasPin): string => (pin === undefined ? "" : `${pin.artifactId}\u0000${pin.version}\u0000${pin.digest}`);
+const isComponent = (value: unknown): boolean => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+const wellFormed = (e: AliasEntry): boolean =>
+  typeof e.family === "string" && e.family !== "" && (e.legacy === undefined ? e.tuple !== undefined : typeof e.legacy === "string" && e.legacy !== "") &&
+  (e.tuple === undefined || (Array.isArray(e.tuple) && e.tuple.length > 0 && e.tuple.every(isComponent))) &&
+  (e.legacy === undefined || e.tuple === undefined || e.legacy === e.tuple.join("."));
 const digestFieldsOf = (identity: AliasIdentity | undefined) => (identity === undefined ? {} : { digest: identity.digest, validatorId: identity.validatorId, original: identity.original });
-
 const bindingOf = (entry: AliasEntry, versionTuple: FormatVersionTuple): AliasBinding => Object.freeze({
-  family: entry.family, namespace: entry.namespace, spelling: spellingOf(entry), version: entry.target, versionTuple,
-  coordinate: `${entry.separator ?? ""}${entry.target}`, pin: entry.pin, ...digestFieldsOf(entry.identity),
+  family: entry.family, namespace: entry.namespace, spelling: spellingOf(entry), sourceTuple: copyTuple(entry.tuple), version: entry.target, versionTuple,
+  coordinate: `${entry.separator ?? ""}${entry.target}`, pin: copyPin(entry.pin), ...digestFieldsOf(entry.identity),
 });
 
-/** Static lookup-time conflicts only: the declared tuple and pin identity must agree; the digest itself is the port's call. */
+/** Field conflicts are decided last: a tuple candidate must restate the binding's own source tuple, never its target. */
 const conflicts = (binding: AliasBinding, candidate: AliasCandidate): boolean =>
-  (candidate.tuple !== undefined && candidate.tuple.join(".") !== binding.version) || (candidate.pin !== undefined && binding.pin !== undefined && (candidate.pin.artifactId !== binding.pin.artifactId || candidate.pin.version !== binding.pin.version));
+  (candidate.tuple !== undefined && binding.sourceTuple !== undefined && candidate.tuple.join(".") !== binding.sourceTuple.join(".")) ||
+  (candidate.pin !== undefined && binding.pin !== undefined && (candidate.pin.artifactId !== binding.pin.artifactId || candidate.pin.version !== binding.pin.version));
 
-/** §1 order: lookup → historical grammar → pin/digest verification → admit. */
+/** §1 order: lookup → historical grammar → pin/digest verification → field conflicts → admit; a throwing port refuses at its own stage. */
 function resolveBinding(binding: AliasBinding | undefined, candidate: AliasCandidate, ports: AliasPorts): AliasResolution {
   if (binding === undefined) return { ok: false, code: "unknown-alias" };
-  if (conflicts(binding, candidate)) return { ok: false, code: "conflicting-fields" };
-  if (!ports.checkGrammar(candidate)) return { ok: false, code: "grammar-failed" };
-  if ((binding.pin !== undefined || binding.digest !== undefined) && !ports.verifyPin(candidate, binding)) return { ok: false, code: "pin-mismatch" };
-  return { ...binding, ok: true };
+  if (!guarded(() => ports.checkGrammar(candidate) === true, false)) return { ok: false, code: "grammar-failed" };
+  const pinned = binding.pin !== undefined || binding.digest !== undefined || candidate.pin !== undefined || candidate.digest !== undefined;
+  if (pinned && !guarded(() => ports.verifyPin(candidate, binding) === true, false)) return { ok: false, code: "pin-mismatch" };
+  if (guarded(() => conflicts(binding, candidate), true)) return { ok: false, code: "conflicting-fields" };
+  return Object.freeze({ ...binding, ok: true });
 }
 
 /**
@@ -61,8 +77,8 @@ function resolveBinding(binding: AliasBinding | undefined, candidate: AliasCandi
  * a chain or cycle needs keys that survive the key checks, and a key reached as another entry's target
  * is a graph defect before it is a shadowed canonical coordinate space.
  */
-export function buildAliases(entries: readonly AliasEntry[]): AliasBuildResult {
-  const own = Object.freeze([...entries]);
+function build(entries: readonly AliasEntry[]): AliasBuildResult {
+  const own = Object.freeze([...entries].map(copyEntry));
   const slots = new Map<string, { target: string; pin: string }>();
   const nodes = new Map<string, string>();
   const bindings: AliasBinding[] = [];
@@ -72,7 +88,7 @@ export function buildAliases(entries: readonly AliasEntry[]): AliasBuildResult {
     const slot = slotOf(entry);
     const pin = pinOf(entry.pin);
     const seen = slots.get(slot);
-    if (!parsed.ok || spellingOf(entry) === "") refusal ??= "invalid-entry";
+    if (!parsed.ok || !wellFormed(entry)) refusal ??= "invalid-entry";
     else if (seen !== undefined) refusal ??= seen.target !== entry.target ? "multiple-targets" : seen.pin !== pin ? "pin-conflict" : "duplicate-key";
     else { slots.set(slot, { target: entry.target, pin }); nodes.set(slot, slotKeyOf(entry.family, entry.namespace, entry.target)); }
     if (parsed.ok) bindings.push(bindingOf(entry, parsed.tuple));
@@ -90,8 +106,14 @@ export function buildAliases(entries: readonly AliasEntry[]): AliasBuildResult {
   const frozen = Object.freeze(bindings);
   const registry: AliasRegistry = Object.freeze({
     bindings: frozen,
-    resolve: (candidate: AliasCandidate, ports: AliasPorts) => resolveBinding(frozen.find((b) => slotKeyOf(b.family, b.namespace, b.spelling) === slotOf(candidate)), candidate, ports),
+    resolve: (candidate: AliasCandidate, ports: AliasPorts) =>
+      guarded(() => resolveBinding(frozen.find((b) => slotKeyOf(b.family, b.namespace, b.spelling) === slotOf(candidate)), candidate, ports), { ok: false, code: "unknown-alias" }),
     with: (more: readonly AliasEntry[]) => buildAliases([...own, ...more]),
   });
   return { ok: true, registry };
+}
+
+/** §1 build: closed — a malformed declaration, a defective key graph or a throwing accessor refuses instead of throwing. */
+export function buildAliases(entries: readonly AliasEntry[]): AliasBuildResult {
+  return guarded(() => build(entries), { ok: false, code: "invalid-entry" });
 }
