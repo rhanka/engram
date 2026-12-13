@@ -397,6 +397,8 @@ Expose `graph.json` as a read-only MCP server for structured graph access (`quer
 engram serve .engram/graph.json
 ```
 
+See the [planning graph reference](docs/plan-graph.md) for the `engram plan` commands and their MCP tools.
+
 ### PDF preflight and Mistral OCR
 
 `ENGRAM_PDF_OCR` controls PDF handling: `auto` (default) runs a local `unpdf` preflight with `pdftotext` fallback and calls `mistral-ocr` only when a PDF has too little extractable text; `off` keeps the PDF as-is; `always` forces OCR; `dry-run` records the decision without calling the API. Mistral OCR requires `MISTRAL_API_KEY` (override the model with `ENGRAM_PDF_OCR_MODEL`); if missing in `auto` mode, Engram warns and leaves the source PDF in the semantic input. Sidecars are written under `.engram/converted/pdf/` with provenance back to the original.

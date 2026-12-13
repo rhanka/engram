@@ -13,6 +13,7 @@ import { readerDegree, forEachTraversalNeighbor,
   loadGraphFromData,
   type SerializedGraphData, } from "./graph.js";
 import { resolveGraphInputPath } from "./paths.js";
+import { blockedBy, criticalPath, readyVsIdle, wsjfRank } from "./plan-graph/index.js";
 import { validateGraphPath, sanitizeLabel } from "./security.js";
 import { assertGraphJsonFileSize } from "./graph-size-guard.js";
 import { dropQueryStopwords, normalizeSearchText, queryTerms, scoreSearchText, textMatchesQuery } from "./search.js";
@@ -1186,6 +1187,34 @@ export async function serve(
           required: ["source", "target"],
         },
       },
+      {
+        name: "plan_blocked_by",
+        description: "Show the transitive impact of a blocker in the planning graph.",
+        inputSchema: {
+          type: "object",
+          properties: { id: { type: "string", description: "Blocker node ID" } },
+          required: ["id"],
+        },
+      },
+      {
+        name: "plan_critical_path",
+        description: "Find the longest dependency path for a planning goal or outcome.",
+        inputSchema: {
+          type: "object",
+          properties: { goal: { type: "string", description: "Goal or outcome node ID" } },
+          required: ["goal"],
+        },
+      },
+      {
+        name: "plan_ready_idle",
+        description: "Show ready work, idle resources and compatible pairs.",
+        inputSchema: { type: "object", properties: {} },
+      },
+      {
+        name: "plan_wsjf_rank",
+        description: "Rank ready work by weighted shortest job first (WSJF).",
+        inputSchema: { type: "object", properties: {} },
+      },
     ];
 
   if (ontologyPatchContext) {
@@ -1351,6 +1380,10 @@ export async function serve(
       return toolGraphStats(graph, communities);
     },
     shortest_path: (s, a) => toolShortestPath(s.get().graph, a),
+    plan_blocked_by: (s, a) => JSON.stringify(blockedBy(s.get().graph, a.id as string)),
+    plan_critical_path: (s, a) => JSON.stringify(criticalPath(s.get().graph, a.goal as string)),
+    plan_ready_idle: (s) => JSON.stringify(readyVsIdle(s.get().graph)),
+    plan_wsjf_rank: (s) => JSON.stringify(wsjfRank(s.get().graph)),
   };
   if (ontologyPatchContext) {
     handlers.list_reconciliation_candidates = (_s, a) =>

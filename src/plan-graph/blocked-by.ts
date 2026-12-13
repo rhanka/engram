@@ -1,0 +1,37 @@
+import type Graph from "graphology";
+import { compareIds, planModel, type PlanEdge, type PlanOptions } from "./model.js";
+
+export function blockedBy(graph: Graph, id: string, opts: PlanOptions = {}) {
+  const plan = planModel(graph, opts);
+  if (typeof id !== "string" || !graph.hasNode(id)) {
+    return { ok: false, reason: "unknown-node", impacted: [], warnings: plan.warnings() } as const;
+  }
+  const start = plan.nodes.get(id);
+  if (start && plan.done(start)) {
+    return { ok: true, reason: "resolved", impacted: [], warnings: plan.warnings() } as const;
+  }
+
+  const queue = [id];
+  const visits = new Map<string, { parent: string; edge: PlanEdge }>();
+  for (const current of queue) {
+    const next = [
+      ...plan.from(current).filter(edge => edge.relation === "blocks")
+        .map(edge => ({ id: edge.target, edge })),
+      ...plan.to(current).filter(edge => edge.relation === "depends_on")
+        .map(edge => ({ id: edge.source, edge })),
+    ].sort((a, b) => compareIds(a.id, b.id) || compareIds(a.edge.relation, b.edge.relation));
+    for (const neighbor of next) {
+      if (neighbor.id === id || visits.has(neighbor.id)) continue;
+      visits.set(neighbor.id, { parent: current, edge: neighbor.edge });
+      queue.push(neighbor.id);
+    }
+  }
+
+  const impacted = [...visits.keys()].sort(compareIds).map(target => {
+    const node = plan.nodes.get(target)!;
+    const via: PlanEdge[] = [];
+    for (let visit = visits.get(target); visit; visit = visits.get(visit.parent)) via.push(visit.edge);
+    return { id: target, label: plan.label(node), type: node.type, depth: via.length, via: via.reverse() };
+  });
+  return { ok: true, impacted, warnings: plan.warnings() } as const;
+}
