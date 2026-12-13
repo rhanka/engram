@@ -6,7 +6,7 @@ import type { PivotView, PivotViewEdge, PivotViewEdgeEnd, PivotViewNode } from "
 import type { CodecDiagnostic } from "./port.js";
 import { invalid, isRecord, join } from "./check-internal.js";
 import type { ProjectionInput } from "./project-input.js";
-import { checkKey, nonBlankField, sortedKeys } from "./project-shared.js";
+import { checkKey, nonBlankField, resolvedRef, sortedKeys } from "./project-shared.js";
 import type { TraceLog } from "./project-trace.js";
 import type { TraceSegment } from "./project-leaves.js";
 
@@ -48,8 +48,8 @@ function nodesOf(
       diagnostics.push(invalid(path, "an occurrence is an object"));
       continue;
     }
-    checkKey(key, record, path, diagnostics);
-    if (!nonBlankField(record.entity, join(path, "entity"), diagnostics)) continue;
+    if (!checkKey(key, record, path, diagnostics)) continue;
+    if (!resolvedRef(record.entity, input.entities, join(path, "entity"), diagnostics)) continue;
     const nodeAt: TraceSegment[] = [...at, nodes.length];
     const from: TraceSegment[] = [...VIEW, "entityOccurrences", key];
     const parent = parentOf(input, record, path, [...nodeAt, "parent"], log, diagnostics);
@@ -77,8 +77,17 @@ function edgesOf(
       diagnostics.push(invalid(path, "a relation occurrence is an object"));
       continue;
     }
-    checkKey(key, record, path, diagnostics);
-    if (!nonBlankField(record.relation, join(path, "relation"), diagnostics)) continue;
+    if (!checkKey(key, record, path, diagnostics)) continue;
+    if (Object.hasOwn(input.entityOccurrences, key)) {
+      diagnostics.push({
+        kind: "refused",
+        code: "codec-key-collision",
+        message: "node and edge occurrences must have distinct ids",
+        path: join(path, "id"),
+      });
+      continue;
+    }
+    if (!resolvedRef(record.relation, input.relations, join(path, "relation"), diagnostics)) continue;
     const endpoints = record.endpoints;
     if (!Array.isArray(endpoints) || endpoints.length !== 2) {
       diagnostics.push(invalid(
@@ -98,7 +107,9 @@ function edgesOf(
         return undefined;
       }
       if (!nonBlankField(end.role, join(endPath, "role"), diagnostics)) return undefined;
-      if (!nonBlankField(end.occurrence, join(endPath, "occurrence"), diagnostics)) return undefined;
+      if (!resolvedRef(end.occurrence, input.entityOccurrences, join(endPath, "occurrence"), diagnostics)) {
+        return undefined;
+      }
       return {
         role: log.copy([...edgeAt, "ends", position, "role"], [...from, "endpoints", position, "role"], end.role),
         occurrence: log.copy(

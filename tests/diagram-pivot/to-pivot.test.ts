@@ -66,6 +66,8 @@ describe("toPivot (P2)", () => {
     }
     const names = Object.fromEntries(pivot.elements.map((element) => [element.entity, element.name]));
     expect(names).toEqual({ "entity:alpha": "Alpha", "entity:beta": "Beta" });
+    expect(pivot.elements[0]?.parts.map(({ id }) => id)).toEqual(["port:alpha-1"]);
+    expect(pivot.elements[1]?.parts).toEqual([]);
     expect(pivot.views[0]!.nodes.find((node) => node.occurrence === "occurrence:o-beta")?.parent)
       .toBe("occurrence:o-alpha");
   });
@@ -109,7 +111,11 @@ describe("toPivot (P2)", () => {
         expect(leaf.value, at).toBe(raw.value);
       } else if (rule.kind === "sha256") expect(leaf.value, at).toBe(`sha256:${digestOfPreimage(resolveAt(envelope, rule.from))}`);
       else if (rule.kind === "profile-pin") {
-        expect(leaf.value, at).toBe(`sha256:${digestOfPreimage(onlyProfile(resolveAt(envelope, rule.from), rule.profile))}`);
+        const declarations = onlyProfile(resolveAt(envelope, rule.from), rule.profile);
+        expect(leaf.value, at).toBe(`sha256:${digestOfPreimage({ id: rule.profile, declarations })}`);
+      } else if (rule.kind === "invalid-text") {
+        expect(resolveAt(envelope, rule.from), at).toBeDefined();
+        expect(leaf.value, at).toBe("");
       } else if (rule.kind === "absent") expect(resolveAt(envelope, rule.from), at).toBeUndefined();
       else if (rule.kind === "empty") {
         expect(leaf.value, at).toEqual([]);

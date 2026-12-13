@@ -7,7 +7,7 @@
 import type { CodecDiagnostic } from "./port.js";
 import { invalid, isRecord, join, missing } from "./check-internal.js";
 import { DIGEST_PATTERN } from "./keys.js";
-import { nonBlankField, sortedKeys } from "./project-shared.js";
+import { nonBlankField } from "./project-shared.js";
 
 export interface ProjectionInput {
   readonly entry: string;
@@ -96,12 +96,6 @@ export function readProjectionInput(
   const groups = mapOf(view.groups, "viewDocument.groups", diagnostics, false);
   if (!entities || !relations || !ports || !typeDefinitions) return undefined;
   if (!entityOccurrences || !relationOccurrences || !groups) return undefined;
-  const badPort = sortedKeys(ports).find((key) => !isRecord(ports[key]));
-  if (badPort !== undefined) {
-    diagnostics.push(invalid(join("semanticSubgraph.ports", badPort), "a port is an object"));
-    return undefined;
-  }
-
   return {
     entry: sourcePin.commitOid,
     fingerprint: digest,
