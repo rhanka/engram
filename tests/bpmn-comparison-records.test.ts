@@ -5,7 +5,8 @@ import {
   admitBpmnComparison, deriveComparisonDocument, indexSemanticTree, reconstructSemanticTree,
   type ComparisonBundle,
 } from "../src/sheet-ontology/bpmn-comparison/index.js";
-import { BINDING, comparisonTree } from "./bpmn-comparison-tree.js";
+import { BINDING, comparisonTree, mutated } from "./bpmn-comparison-tree.js";
+import { subProcess, task } from "./bpmn-comparison-fixtures.js";
 
 function bundle(): ComparisonBundle {
   const result = admitBpmnComparison(comparisonTree(), { ...BINDING, matches: [] });
@@ -81,5 +82,36 @@ describe("BPMN comparison derived records (§3.2, M-A)", () => {
     const semantic = indexSemanticTree(comparisonTree());
     expect(canonicalBytes(reconstructSemanticTree(deriveComparisonDocument(semantic, document.documentId))))
       .toBe(canonicalBytes(comparisonTree()));
+  });
+
+  it("reconstructs the document from its own tree, canonical bytes both ways", () => {
+    const { document } = bundle();
+    const rebuilt = deriveComparisonDocument(indexSemanticTree(reconstructSemanticTree(document)), document.documentId);
+    expect(canonicalBytes(rebuilt)).toBe(canonicalBytes(document));
+    expect(canonicalBytes(reconstructSemanticTree(rebuilt))).toBe(canonicalBytes(comparisonTree()));
+  });
+
+  it("keeps nested containment and its order through both inverses", () => {
+    const nested = mutated((roots) => {
+      const before = roots[0]!, elements = before.flowElements as Record<string, unknown>[];
+      before.flowElements = [...elements, subProcess("Sub_Outer", [
+        subProcess("Sub_Inner", [task("Task_Deep", { name: "deep" })]), task("Task_Middle"),
+      ])];
+    });
+    const result = admitBpmnComparison(nested, { ...BINDING, matches: [] });
+    if (!result.ok) throw new Error(result.diagnostics.map((fault) => `${fault.code} ${fault.path}`).join("\n"));
+    const { document } = result.bundle;
+    expect(document.relations["relation:0.Sub_Outer"]?.endpoints).toEqual([
+      { role: "parent", target: "entity:Process_Before" }, { role: "child", target: "entity:Sub_Outer" },
+    ]);
+    expect(document.relations["relation:0.Task_Deep"]?.endpoints).toEqual([
+      { role: "parent", target: "entity:Sub_Inner" }, { role: "child", target: "entity:Task_Deep" },
+    ]);
+    expect(document.relations["relation:0.Task_Deep"]?.attributes["index"]).toEqual({ kind: "quantity", value: 0, unit: "unit" });
+    expect(document.relations["relation:0.Task_Middle"]?.attributes["index"]).toEqual({ kind: "quantity", value: 1, unit: "unit" });
+    const rebuilt = reconstructSemanticTree(document);
+    expect(canonicalBytes(rebuilt)).toBe(canonicalBytes(nested));
+    expect(canonicalBytes(deriveComparisonDocument(indexSemanticTree(rebuilt), document.documentId)))
+      .toBe(canonicalBytes(document));
   });
 });

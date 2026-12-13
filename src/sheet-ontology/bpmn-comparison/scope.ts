@@ -27,6 +27,8 @@ export interface ComparisonState {
   readonly processId: string;
   readonly recordId: string;
   readonly nodes: readonly string[];
+  /** Every record of the containment subtree, synthetic identities included. */
+  readonly records: readonly string[];
 }
 
 export interface DeclarationScope {
@@ -41,6 +43,9 @@ export interface ComparisonScope {
   readonly documentId: string;
   readonly states: Readonly<Record<ComparisonSide, ComparisonState>>;
   readonly declarations: readonly DeclarationScope[];
+  /** Ownership of every record id, synthetic identities included (§2, M-A4). */
+  readonly recordScopeOf: ReadonlyMap<string, ScopeEntry>;
+  /** The authored-id lookup pairing and the diff use; a synthetic record has no entry. */
   readonly scopeOf: ReadonlyMap<string, ScopeEntry>;
   readonly resourceUse: ReadonlyMap<string, readonly ComparisonSide[]>;
 }
@@ -123,21 +128,22 @@ export function resolveComparisonScope(semantic: SemanticIndex, claim: Compariso
   if (faults.length > 0) return stop();
 
   const declarationStates = reachDeclarations(semantic, sides, declarationRoots);
-  const scopeOf = new Map<string, ScopeEntry>();
-  scopeOf.set(semantic.definitions.id, { scope: "common", states: SIDES });
+  const scopeOf = new Map<string, ScopeEntry>(), recordScopeOf = new Map<string, ScopeEntry>();
+  const common: ScopeEntry = { scope: "common", states: SIDES };
+  scopeOf.set(semantic.definitions.id, common);
+  recordScopeOf.set(semantic.definitions.recordId, common);
   const stateNodes: Record<ComparisonSide, string[]> = { "as-is": [], "to-be": [] };
+  const stateRecords: Record<ComparisonSide, string[]> = { "as-is": [], "to-be": [] };
   for (const node of semantic.nodes) {
-    const side = sides.get(node.ownerRoot ?? "");
-    if (side !== undefined) {
-      if (node.id.length === 0) continue;
-      stateNodes[side].push(node.id);
-      scopeOf.set(node.id, { scope: side, states: [side] });
-      continue;
-    }
-    const reached = node.ownerRoot === undefined ? undefined : declarationStates.get(node.ownerRoot);
-    if (reached !== undefined && node.id.length > 0) {
-      scopeOf.set(node.id, { scope: "declaration", states: ordered(reached) });
-    }
+    const side = sides.get(node.ownerRoot ?? ""), reached = declarationStates.get(node.ownerRoot ?? "");
+    const entry: ScopeEntry | undefined = side !== undefined ? { scope: side, states: [side] }
+      : reached === undefined ? undefined : { scope: "declaration", states: ordered(reached) };
+    if (entry === undefined) continue;
+    recordScopeOf.set(node.recordId, entry);
+    if (side !== undefined) stateRecords[side].push(node.recordId);
+    if (node.id.length === 0) continue;
+    scopeOf.set(node.id, entry);
+    if (side !== undefined) stateNodes[side].push(node.id);
   }
   const use = directResourceUse(semantic, sides);
   return {
@@ -146,13 +152,14 @@ export function resolveComparisonScope(semantic: SemanticIndex, claim: Compariso
       definitionsId: semantic.definitions.id,
       documentId: documentIdOf(semantic.definitions.id),
       states: {
-        "as-is": { processId: asIs.id, recordId: asIs.recordId, nodes: stateNodes["as-is"] },
-        "to-be": { processId: toBe.id, recordId: toBe.recordId, nodes: stateNodes["to-be"] },
+        "as-is": { processId: asIs.id, recordId: asIs.recordId, nodes: stateNodes["as-is"], records: stateRecords["as-is"] },
+        "to-be": { processId: toBe.id, recordId: toBe.recordId, nodes: stateNodes["to-be"], records: stateRecords["to-be"] },
       },
       declarations: semantic.roots.filter((root) => declarationRoots.has(root.id)).map((root) => ({
         id: root.id, recordId: root.recordId, localType: root.localType,
         states: ordered(declarationStates.get(root.id) ?? new Set()),
       })),
+      recordScopeOf,
       scopeOf,
       resourceUse: new Map([...use].map(([id, used]) => [id, ordered(used)])),
     },
