@@ -3,6 +3,7 @@ import { checkArchiveRatio, checkLimit, createBoundCounter } from "./bounds.js";
 import { crc32 } from "./crc32.js";
 import type { Refused } from "./port.js";
 import { METHOD_STORED, malformed } from "./zip-binary.js";
+import { isRefused } from "./zip-closed.js";
 import { readZipDirectory } from "./zip-directory.js";
 
 export type InflateRaw = (bytes: Uint8Array, maxOutputBytes: number) => Uint8Array | Refused;
@@ -24,20 +25,30 @@ function inflatePayload(
   inflateRaw: InflateRaw | undefined,
 ): Uint8Array | Refused {
   if (!inflateRaw) return malformed("deflate entry requires an inflateRaw port", "archive.inflate");
-  let out: Uint8Array | Refused;
+  let out: unknown;
   try {
     out = inflateRaw(payload, declaredSize);
   } catch {
     return malformed("deflate decompression failed", "archive.inflate");
   }
-  if (!(out instanceof Uint8Array)) return out;
-  const boundCheck = checkLimit("archive.inflatedPerEntryBytes", out.byteLength);
-  if (boundCheck.status !== "ok") return boundCheck;
-  return out;
+  if (out instanceof Uint8Array) {
+    const boundCheck = checkLimit("archive.inflatedPerEntryBytes", out.byteLength);
+    return boundCheck.status !== "ok" ? boundCheck : out;
+  }
+  if (isRefused(out)) return out;
+  return malformed("the inflateRaw port returned an invalid result", "archive.inflate");
 }
 
 /** Reads and verifies all entries from `bytes` under `READ_BOUNDS`. */
 export function readZip(bytes: Uint8Array, options?: ZipReadOptions): ZipReadResult {
+  try {
+    return readArchive(bytes, options);
+  } catch {
+    return malformed("archive input is not readable", "archive");
+  }
+}
+
+function readArchive(bytes: Uint8Array, options?: ZipReadOptions): ZipReadResult {
   const dirRes = readZipDirectory(bytes);
   if (dirRes.status !== "ok") return dirRes;
 
@@ -58,13 +69,15 @@ export function readZip(bytes: Uint8Array, options?: ZipReadOptions): ZipReadRes
       plain = inflated;
     }
 
-    if (plain.byteLength !== meta.uncompressedSize) {
-      return malformed(`inflated size mismatch for ${meta.name}`, "archive.size");
-    }
+    // The named bounds come first: a nonconforming output is refused by the bound it breaks,
+    // never by the size it was declared with.
     const totalCheck = totalCounter.charge(plain.byteLength);
     if (totalCheck.status !== "ok") return totalCheck;
     const ratioCheck = checkArchiveRatio(meta.compressedSize, plain.byteLength);
     if (ratioCheck.status !== "ok") return ratioCheck;
+    if (plain.byteLength !== meta.uncompressedSize) {
+      return malformed(`inflated size mismatch for ${meta.name}`, "archive.size");
+    }
     if (crc32(plain) !== meta.crc32) {
       return malformed(`crc32 mismatch for ${meta.name}`, "archive.crc32");
     }

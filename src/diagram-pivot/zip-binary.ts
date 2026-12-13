@@ -2,6 +2,7 @@
 import { checkLimit, forbiddenRefusal } from "./bounds.js";
 import { refuse } from "./check-internal.js";
 import type { Refused } from "./port.js";
+import { canonicalEntryIdentity } from "./zip-identity.js";
 
 export const SIG_LFH = 0x04034b50;
 export const SIG_CD = 0x02014b50;
@@ -21,7 +22,6 @@ export const METHOD_DEFLATE = 8;
 export const METHOD_AES = 99;
 
 const UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
-const DRIVE_PREFIX = /^[A-Za-z]:/;
 
 export function malformed(message: string, path = "archive"): Refused {
   return refuse([{ kind: "refused", code: "codec-read-malformed", message, path }]);
@@ -56,10 +56,11 @@ export function isEncrypted(flags: number, method: number): boolean {
   return (flags & (FLAG_ENCRYPTED | FLAG_STRONG_ENCRYPTED)) !== 0 || method === METHOD_AES;
 }
 
-/** Validates entry name bytes against `archive.nameBytes` and unsafe path rules. */
+/** Validates entry name bytes against `archive.nameBytes` and the unsafe path rules,
+ * publishing the one canonical identity the reader and the writer compare. */
 export function validateZipEntryName(
   nameBytes: Uint8Array,
-): { readonly status: "ok"; readonly name: string } | Refused {
+): { readonly status: "ok"; readonly name: string; readonly identity: string } | Refused {
   const sizeCheck = checkLimit("archive.nameBytes", nameBytes.byteLength);
   if (sizeCheck.status !== "ok") return sizeCheck;
   let name: string;
@@ -68,15 +69,7 @@ export function validateZipEntryName(
   } catch {
     return malformed("entry name is not valid UTF-8", "archive.name");
   }
-  if (
-    name.length === 0
-    || name.includes("\0")
-    || name.includes("\\")
-    || name.startsWith("/")
-    || DRIVE_PREFIX.test(name)
-    || name.split("/").includes("..")
-  ) {
-    return forbiddenRefusal("unsafe-name");
-  }
-  return { status: "ok", name };
+  const identity = canonicalEntryIdentity(name);
+  if (identity === null) return forbiddenRefusal("unsafe-name");
+  return { status: "ok", name, identity };
 }
