@@ -13,8 +13,14 @@ import {
   type MetamodelDiagnosticCode,
 } from "./diagnostics.js";
 
-export const SUPPORTED_METAMODEL_VERSION = "engram.metamodel/v1" as const;
-export const CANONICAL_METAMODEL_VERSION = "engram.metamodel/0.1.0" as const;
+/**
+ * Exact authored tags public validation admits: the historical `v1` spelling and its canonical
+ * `0.1.0` successor. No persisted document can carry `/0.1.0`: the canonical tag is introduced by
+ * this migration, so every historical digest preimages the `/v1` spelling and stays byte-identical.
+ */
+export const SUPPORTED_METAMODEL_VERSIONS = ["engram.metamodel/v1", "engram.metamodel/0.1.0"] as const;
+export const SUPPORTED_METAMODEL_VERSION = SUPPORTED_METAMODEL_VERSIONS[0];
+export const CANONICAL_METAMODEL_VERSION = SUPPORTED_METAMODEL_VERSIONS[1];
 export const LEGACY_V0_METAMODEL_VERSION = "engram.metamodel/legacy-v0" as const;
 const METAMODEL_FAMILY = "engram.metamodel";
 const METAMODEL_ALIASES = (() => { const r = buildAliases([{ family: METAMODEL_FAMILY, legacy: SUPPORTED_METAMODEL_VERSION, separator: `${METAMODEL_FAMILY}/`, target: "0.1.0" }]); if (!r.ok) throw new Error(r.code); return r.registry; })();
@@ -36,7 +42,7 @@ export function dispatchMetamodelVersion(raw: unknown, options?: { readonly conv
   const aliased = METAMODEL_ALIASES.resolve({ family: METAMODEL_FAMILY, legacy: raw }, V1_PORTS);
   if (aliased.ok) return { ok: true, authored: aliased.spelling, coordinate: CANONICAL_METAMODEL_VERSION, version: "0.1.0", historical: true, converted: false };
   if (raw === LEGACY_V0_METAMODEL_VERSION && options?.conversionSelector === LEGACY_V0_METAMODEL_VERSION) return { ok: true, authored: LEGACY_V0_METAMODEL_VERSION, coordinate: CANONICAL_METAMODEL_VERSION, version: "0.1.0", historical: true, converted: true };
-  return refuse("MM_IDENTITY_UNKNOWN_METAMODEL_VERSION", `Unsupported metamodel_version ${raw}`);
+  return refuse("MM_IDENTITY_UNKNOWN_METAMODEL_VERSION", `Unsupported metamodel_version ${raw}; expected ${SUPPORTED_METAMODEL_VERSIONS.join(" or ")}`);
 }
 
 /** Explicitly converts a `legacy-v0` metamodel document to canonical `0.1.0` without mutating input. */

@@ -14,6 +14,8 @@ describe("metamodel version dispatch (F3)", () => {
   it("validates both exact authored tags and refuses unregistered versions", () => {
     expect(dispatchMetamodelVersion(SUPPORTED_METAMODEL_VERSION)).toEqual({ ok: true, authored: "engram.metamodel/v1", coordinate: CANONICAL_METAMODEL_VERSION, version: "0.1.0", historical: true, converted: false });
     expect(dispatchMetamodelVersion(CANONICAL_METAMODEL_VERSION)).toEqual({ ok: true, authored: "engram.metamodel/0.1.0", coordinate: CANONICAL_METAMODEL_VERSION, version: "0.1.0", historical: false, converted: false });
+    // Literal equality: the accepted spelling is exactly the authored tag, not a numeric lookalike.
+    expect(dispatchMetamodelVersion("engram.metamodel/0.1.0")).toMatchObject({ ok: true, authored: "engram.metamodel/0.1.0" });
     const sink: ValidationSink = { diagnostics: [], lineage: null, subject: "probe" };
     for (const bad of ["engram.metamodel/v2", "engram.metamodel/0.2.0", "engram.metamodel/0.1.1", "engram.metamodel/01.0.0", "engram.metamodel/0.1.0-alpha", " engram.metamodel/0.1.0"]) {
       expect(dispatchMetamodelVersion(bad, { sink })).toEqual({ ok: false, code: "MM_IDENTITY_UNKNOWN_METAMODEL_VERSION" });
@@ -24,6 +26,9 @@ describe("metamodel version dispatch (F3)", () => {
 
   it("preserves historical v1 hashes and uses portable-v1 projection for 0.1.0", () => {
     const [v1, c010, legacy0] = [docFor(SUPPORTED_METAMODEL_VERSION), docFor(CANONICAL_METAMODEL_VERSION), docFor(LEGACY_V0_METAMODEL_VERSION)];
+    // Frozen pre-F3 vectors: a v1-tagged document hashes exactly as it did before the migration.
+    expect(semanticProfileDigest(v1)).toBe("sha256:837e51d500931ee2c4ef86a597fd3185b21dc953c6fd0530a362ace46d20a36b");
+    expect(fromInternalDigest(digestOfPreimage(stableForHash(v1)))).toBe("sha256:52fb6d7b2b1b99716c55a5bc1e08ba2184ad3a75c8ec0501be1efd204c6f25ce");
     const expectedV1Preimage = {
       id: "sentropic.f3-probe", lineage: "engram", metamodel_version: "engram.metamodel/v1",
       node_types: { Item: { definition: "x", sourcePath: "profiles/kept-in-v1" } }, registries: { reg: { source: "s" } }, version: "1.0.0",

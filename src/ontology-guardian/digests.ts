@@ -128,7 +128,11 @@ function projectForHash(value: unknown, path: string[], mode: "legacy" | "portab
   return value;
 }
 
-/** Portable declaration projection for legacy hashes and complete bundle documents. */
+/**
+ * Portable declaration projection for legacy hashes and complete bundle documents.
+ * No persisted document carries `/0.1.0`: the canonical tag is introduced by this migration, so
+ * every historical hash preimages the `/v1` spelling and stays byte-identical.
+ */
 export function stableForHash(value: unknown, path: string[] = []): unknown {
   const tag = path.length === 0 && typeof value === "object" && value !== null ? Object.getOwnPropertyDescriptor(value, "metamodel_version")?.value : undefined;
   return projectForHash(value, path, tag === "engram.metamodel/v1" || tag === "engram.metamodel/0.1.0" ? "portable-v1" : "legacy");
