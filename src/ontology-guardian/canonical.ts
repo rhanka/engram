@@ -3,7 +3,8 @@
 // Every digest of the guardian and of the sheet ontology funnels through
 // `sha256Hex` here, so this file is the one place a build swaps the hash:
 // the browser bundle resolves `./canonical.js` to `./canonical-browser.js`
-// (see `tsup.config.ts`), which keeps the same API on the portable SHA-256.
+// (see `tsup.config.ts`), which serves the constant digests precomputed at
+// build time and refuses any runtime preimage for the host port (B2).
 import { createHash } from "node:crypto";
 import { canonicalBytes } from "./canonical-core.js";
 

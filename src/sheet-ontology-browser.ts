@@ -7,6 +7,11 @@
 // Hashing is a REQUIRED synchronous host port: `sha256Hex(text) => string`, no
 // default to `node:crypto`, never Web Crypto (async). `createSheetOntologyBrowser`
 // binds it once and refuses closedly when it is missing or malformed.
+//
+// B1: this module exports NO unbound hashing operation. Every operation that
+// hashes — classify, resolve, metamodel export and the native rows — is reached
+// through `createSheetOntologyBrowser`, whose every call carries the validated
+// port; the module-level surface is the hash-free half of the codec.
 import { exportDiagramToSheetRows } from "./sheet-ontology/diagram-export.js";
 import { importSheetRowsToDiagram } from "./sheet-ontology/diagram-import.js";
 import { buildNativeMetamodelRows, exportMetamodelRows } from "./sheet-ontology/metamodel-export.js";
@@ -24,12 +29,11 @@ export { MAX_ROWS_PER_TAB, MAX_PARTS_PER_KEY, SHEET_DIAGNOSTIC_CODES } from "./s
 export { EXPORT_MAX_CELL_CHARS, EXPORT_MAX_CELL_LFS, parseYamlCell, canonicalJsonBytes, splitCellParts, joinCellParts } from "./sheet-ontology/yaml-cell.js";
 export { stringifyYamlCell } from "./sheet-ontology/yaml-emit.js";
 export { deriveMajor, NATIVE_DIAGRAM_PROFILE_PINS, expandMatrixEncoding } from "./sheet-ontology/metamodel-pins.js";
-export { FORMAT, isRecord, asArray, contentPreimage, parseMetamodelRows, checkValue, classifyMetamodelRow } from "./sheet-ontology/metamodel-rows.js";
+export { FORMAT, isRecord, asArray, contentPreimage, parseMetamodelRows, checkValue } from "./sheet-ontology/metamodel-rows.js";
 export { diffMetamodelCore } from "./sheet-ontology/metamodel-diff-core.js";
 export { diffMetamodelAgainstNative } from "./sheet-ontology/metamodel-diff.js";
 export { exportDiagramToSheetRows, ordered, toPointer, sortDiagnostics } from "./sheet-ontology/diagram-export.js";
 export { importSheetRowsToDiagram, stringifyHostRows } from "./sheet-ontology/diagram-import.js";
-export { exportMetamodelRows, buildNativeMetamodelRows } from "./sheet-ontology/metamodel-export.js";
 export { METAMODELS_TAB, INDEX_FORMAT, isDiagramTab, validateWorkbookTabs } from "./sheet-ontology/workbook-validate.js";
 export { importSharedSemanticTab, flattenSharedSemanticTab } from "./sheet-ontology/shared-semantics.js";
 export type { SheetCryptoPort, SheetTab, PortableDiagramBundle, MetamodelResolver, NativeProfilePin, SheetDiagnostic } from "./sheet-ontology/types.js";
@@ -46,23 +50,33 @@ export interface SheetOntologyBrowser {
   buildNativeMetamodelRows(options?: ExportMetamodelOptions): ExportMetamodelResult;
 }
 
+/** SHA-256 of the empty string: the vector that decides whether a port hashes at all (m1). */
+const EMPTY_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+/** SHA-256 of `abc`: one ASCII vector, so 64 hex-looking characters are not accepted as a digest (m1). */
+const ASCII_SHA256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
 /**
- * H2: the port must be synchronous and total. It is proved once, on the empty
- * string, before a whole workbook is pushed through it: a promise, an async
- * function or a non-hex answer refuses instead of corrupting every digest.
+ * H2: the port must be synchronous and total. It is proved once, against two published vectors — the
+ * empty string and `abc` — before a whole workbook is pushed through it: a promise, an async function,
+ * a non-hex answer or a port that merely looks like a digest refuses instead of corrupting every digest.
  */
 export function requireSheetCryptoPort(crypto: SheetCryptoPort): SheetCryptoPort {
   if (crypto === null || typeof crypto !== "object" || typeof crypto.sha256Hex !== "function") {
     throw new Error("sheet-crypto-port-missing: createSheetOntologyBrowser requires a synchronous sha256Hex(text: string): string port (H2)");
   }
-  let probe: unknown;
-  try {
-    probe = crypto.sha256Hex("");
-  } catch (error) {
-    throw new Error(`sheet-crypto-port-invalid: sha256Hex("") threw: ${(error as Error).message}`);
-  }
-  if (typeof probe !== "string" || !/^[0-9a-f]{64}$/.test(probe)) {
-    throw new Error('sheet-crypto-port-invalid: sha256Hex("") must return 64 lowercase hex digits, synchronously (H2)');
+  for (const [text, expected] of [["", EMPTY_SHA256], ["abc", ASCII_SHA256]] as const) {
+    let probe: unknown;
+    try {
+      probe = crypto.sha256Hex(text);
+    } catch (error) {
+      throw new Error(`sheet-crypto-port-invalid: sha256Hex("${text}") threw: ${(error as Error).message}`);
+    }
+    if (typeof probe !== "string" || !/^[0-9a-f]{64}$/.test(probe)) {
+      throw new Error(`sheet-crypto-port-invalid: sha256Hex("${text}") must return 64 lowercase hex digits, synchronously (H2)`);
+    }
+    if (probe !== expected) {
+      throw new Error(`sheet-crypto-port-invalid: sha256Hex("${text}") is not SHA-256: expected ${expected}, got ${probe} (m1)`);
+    }
   }
   return crypto;
 }

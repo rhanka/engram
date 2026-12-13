@@ -2,8 +2,9 @@
 // expansion (§2.1, D-07). Every digest comes from governed code — no digest
 // literal lives here. Zero `node:*` imports: the declaration digests use the
 // digest seam of ontology-guardian/canonical.ts, which the browser build of the
-// sheet ontology resolves to its portable SHA-256 twin (H3), so the same pins
-// are reached without a host port.
+// sheet ontology resolves to the precomputed constant digests it generates at
+// build time (H3/B2), so the same pins are reached without a host port and
+// without a SHA-256 in the bundle.
 import pkg from "../../package.json";
 import { BPMN_V2, BPMN_V2_PIN, RECORD_BPMN_V2 } from "../bpmn-profile/bundle.js";
 import { ARCHI_V1, ARCHI_V1_PIN, RECORD_ARCHI_V1 } from "../ontology-guardian/archi-profile.js";
