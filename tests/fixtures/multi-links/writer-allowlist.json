@@ -4246,5 +4246,14 @@
     "fingerprint": "ee6032a4a9194559fd0d3ab74776aa4bb25aa9f147c00546e1685a0fe00a55a9",
     "reason": "Kit staging of the pinned corpus contract: the verified grammar bytes and their inventory entry, never graph state",
     "count": 1
+  },
+  {
+    "file": "src/corpus/pilot-assembly.ts",
+    "line": 42,
+    "owner": "put",
+    "kind": "raw-graph-writer",
+    "fingerprint": "9bda01737bd708b8d6830c2b5f8a916e46549f0212040756b05ff7c6846cf0ff",
+    "reason": "Pilot handoff staging: exclusive-create write of verified release, schema and object-pack bytes with their inventory entry, never graph state",
+    "count": 1
   }
 ]
