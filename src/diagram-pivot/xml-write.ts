@@ -1,9 +1,10 @@
 import { checkLimit, READ_BOUNDS } from "./bounds.js";
 import { isRecord } from "./check-internal.js";
-import { malformed, utf8Bytes, validXmlChars, XmlFailure, xmlLimit } from "./xml-limits.js";
+import { XmlNameTable } from "./xml-intern.js";
+import { malformed, malformedXml, utf8Bytes, validXmlChars, XmlFailure, xmlLimit } from "./xml-limits.js";
 import { XML_QNAME } from "./xml-names.js";
-import { resolveElement } from "./xml-namespaces.js";
-import type { NamespaceScope, XmlAttribute } from "./xml-namespaces.js";
+import { NamespaceBindings, resolveElement } from "./xml-namespaces.js";
+import type { XmlAttribute } from "./xml-namespaces.js";
 import type { Refused } from "./port.js";
 
 export type XmlWriteResult = Refused | { readonly status: "ok"; readonly bytes: Uint8Array };
@@ -36,6 +37,8 @@ function checkedAttribute(input: unknown): XmlAttribute {
 
 class XmlWriter {
   private readonly chunks: string[] = [];
+  private readonly table = new XmlNameTable();
+  private readonly namespace = new NamespaceBindings();
   private bytes = 0;
   private elements = 0;
   private tokens = 0;
@@ -49,7 +52,9 @@ class XmlWriter {
     this.chunks.push(chunk);
   }
 
-  write(input: unknown, depth = 1, parent?: NamespaceScope): void {
+  /** Recursion is bounded before it starts: a frame exists only at depth
+   * ≤ READ_BOUNDS.xml.depth (64, frozen), far below the runtime stack limit. */
+  write(input: unknown, depth = 1): void {
     xmlLimit("depth", depth);
     xmlLimit("elementsPerPart", ++this.elements);
     xmlLimit("tokensPerFile", ++this.tokens);
@@ -58,29 +63,51 @@ class XmlWriter {
     }
 
     const name = checkedName(input.name);
-    xmlLimit("attributesPerElement", input.attributes.length);
-    const attributes = Array.from(input.attributes, checkedAttribute);
-    const resolved = resolveElement(name, attributes, parent);
-    if (input.namespaceURI !== resolved.namespaceURI) return malformed("inconsistent element namespace");
+    // The count is charged first and the captured list is then read by index: no
+    // iterator can outrun the bound, since Symbol.iterator is never consulted.
+    const list: readonly unknown[] = input.attributes;
+    const length = list.length;
+    xmlLimit("attributesPerElement", length);
+    const attributes: XmlAttribute[] = [];
+    for (let index = 0; index < length; index++) attributes.push(checkedAttribute(list[index]));
+    this.namespace.open(attributes);
+    try {
+      this.tag(name, attributes, input.children, input.namespaceURI, depth);
+    } finally {
+      this.namespace.close();
+    }
+  }
+
+  private tag(
+    name: string,
+    attributes: readonly XmlAttribute[],
+    children: readonly unknown[],
+    namespaceURI: unknown,
+    depth: number,
+  ): void {
+    const resolved = resolveElement(name, attributes, this.namespace, this.table);
+    if (namespaceURI !== resolved.namespaceURI) return malformed("inconsistent element namespace");
 
     this.append(`<${name}`);
     for (const [index, attribute] of attributes.entries()) {
-      if (attribute.namespaceURI !== resolved.attributes[index]?.namespaceURI) return malformed("inconsistent attribute namespace");
+      if (this.table.idOf(attribute.namespaceURI) !== this.table.idOf(resolved.attributes[index]?.namespaceURI ?? null)) {
+        return malformed("inconsistent attribute namespace");
+      }
       this.append(` ${attribute.name}="${escapeValue(attribute.value, "attributeBytes")}"`);
     }
-    if (!input.children.length) {
+    if (!children.length) {
       this.append("/>");
       return;
     }
 
     this.append(">");
     let previousText = false;
-    for (const child of input.children) {
+    for (const child of children) {
       if (typeof child === "string") {
         if (!child || previousText) return malformed("XML text nodes must be nonempty and coalesced");
         xmlLimit("tokensPerFile", ++this.tokens);
         this.append(escapeValue(child, "textBytes"));
-      } else this.write(child, depth + 1, resolved.scope);
+      } else this.write(child, depth + 1);
       previousText = typeof child === "string";
     }
     xmlLimit("tokensPerFile", ++this.tokens);
@@ -100,6 +127,7 @@ export function writeXml(root: unknown): XmlWriteResult {
     return { status: "ok", bytes: writer.finish() };
   } catch (error) {
     if (error instanceof XmlFailure) return error.result;
-    throw error;
+    // An unexpected failure still leaves the caller a closed result, never a throw.
+    return malformedXml("unexpected XML writer failure");
   }
 }

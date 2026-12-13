@@ -1,25 +1,35 @@
+// Internal lexical scanner: imported by xml-read only, never re-exported by a
+// public entry. It enforces the lexical rules and the token budget; readXml adds
+// depth, element count, namespace validity and expanded-attribute uniqueness.
 import { checkLimit, forbiddenRefusal } from "./bounds.js";
 import type { CheckResult } from "./port-check.js";
+import { MAX_XML_ADVISORIES } from "./xml-advisory.js";
+import type { XmlAdvisory } from "./xml-advisory.js";
 import { decodeXml } from "./xml-encoding.js";
 import { decodeXmlValue, normalizeXmlLines } from "./xml-entities.js";
-import { malformed, XML_SPACE, XmlFailure, xmlLimit } from "./xml-limits.js";
+import { malformed, malformedXml, XML_SPACE, XmlFailure, xmlLimit } from "./xml-limits.js";
 import { XmlCursor } from "./xml-tags.js";
 import type { XmlTag } from "./xml-tags.js";
 
 export type XmlToken = XmlTag
   | { readonly kind: "text"; readonly value: string; readonly whitespace: boolean; readonly sourceBytes: number }
   | { readonly kind: "cdata"; readonly value: string; readonly sourceBytes: number }
-  | { readonly kind: "comment" | "instruction" | "declaration" };
+  | { readonly kind: "comment" | "declaration" }
+  | { readonly kind: "instruction"; readonly advisories: readonly XmlAdvisory[] };
 
-function checkStylesheet(cursor: XmlCursor, end: number): void {
+const NO_ADVISORIES: readonly XmlAdvisory[] = Object.freeze([]);
+
+function stylesheetAdvisories(cursor: XmlCursor, end: number): readonly XmlAdvisory[] {
+  const advisories: XmlAdvisory[] = [];
   while (cursor.at < end) {
     const { name, value } = cursor.attribute();
     if (cursor.at > end) return malformed("invalid stylesheet pseudo-attribute");
-    if (name === "href" && !value.trim().startsWith("#")) {
-      throw new XmlFailure(forbiddenRefusal("external-target"));
+    if (name === "href" && advisories.length < MAX_XML_ADVISORIES && !value.trim().startsWith("#")) {
+      advisories.push({ code: "external-target-hint", owner: "xml-stylesheet", name: "href" });
     }
     if (cursor.at < end && !cursor.space()) return malformed("expected space between stylesheet pseudo-attributes");
   }
+  return advisories;
 }
 
 function processingInstruction(cursor: XmlCursor): XmlToken {
@@ -29,9 +39,9 @@ function processingInstruction(cursor: XmlCursor): XmlToken {
   if (!separated && !cursor.source.startsWith("?>", cursor.at)) return malformed("invalid processing instruction");
   const end = cursor.source.indexOf("?>", cursor.at);
   if (end < 0) return malformed("unterminated processing instruction");
-  if (name === "xml-stylesheet") checkStylesheet(cursor, end);
+  const advisories = name === "xml-stylesheet" ? stylesheetAdvisories(cursor, end) : NO_ADVISORIES;
   cursor.at = end + 2;
-  return { kind: "instruction" };
+  return { kind: "instruction", advisories };
 }
 
 function markup(cursor: XmlCursor): XmlToken {
@@ -89,6 +99,7 @@ export function tokenizeXml(bytes: Uint8Array, visit: (token: XmlToken) => void 
     return { status: "ok" };
   } catch (error) {
     if (error instanceof XmlFailure) return error.result;
-    throw error;
+    // An unexpected failure still leaves the caller a closed result, never a throw.
+    return malformedXml("unexpected XML tokenizer failure");
   }
 }

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { readXml } from "../../src/diagram-pivot/xml-read.js";
-import { tokenizeXml } from "../../src/diagram-pivot/xml-tokens.js";
 import { writeXml } from "../../src/diagram-pivot/xml-write.js";
 
 const encoder = new TextEncoder();
@@ -22,17 +21,13 @@ describe("bounded XML 1.0 codec", () => {
     if (first.status !== "ok") throw new Error(JSON.stringify(first));
     expect(decoder.decode(first.bytes)).toBe(source);
     const parsed = readXml(first.bytes);
-    expect(parsed).toEqual({ status: "ok", root: tree });
+    expect(parsed).toEqual({ status: "ok", root: tree, advisories: [] });
     if (parsed.status !== "ok") throw new Error(JSON.stringify(parsed));
     expect(writeXml(parsed.root)).toEqual(first);
   });
 
-  it("tokenizes CDATA and text with a closed result", () => {
-    const kinds: string[] = [];
-    expect(tokenizeXml(encoder.encode("<r><![CDATA[&]]>&amp;</r>"), (token) => {
-      kinds.push(token.kind);
-    })).toEqual({ status: "ok" });
-    expect(kinds).toEqual(["start", "cdata", "text", "end"]);
+  it("coalesces CDATA and text into one character run", () => {
+    expect(root("<r><![CDATA[&]]>&amp;</r>").children).toEqual(["&&"]);
   });
 
   it("resolves prefixes by scope and leaves unprefixed attributes unqualified", () => {
@@ -69,17 +64,12 @@ describe("bounded XML 1.0 codec", () => {
     expect(tree.attributes[0]?.value).toBe("a b c\n\t\r");
     expect(tree.children).toEqual(["<&\nA😀\r&x;"]);
     const written = writeXml(tree);
-    expect(written.status === "ok" && readXml(written.bytes)).toEqual({ status: "ok", root: tree });
+    expect(written.status === "ok" && readXml(written.bytes)).toEqual({ status: "ok", root: tree, advisories: [] });
   });
 
   it.each([
     ["<!DOCTYPE r><r/>", "doctype"],
     ["<r>&custom;</r>", "entity"],
-    ["<r xmlns:i='http://www.w3.org/2001/XInclude'><i:include/></r>", "xinclude"],
-    ["<include xmlns='http://www.w3.org/2001/XInclude'/>", "xinclude"],
-    ["<r href='https://example.invalid/r'/>", "external-target"],
-    ["<Relationship TargetMode='External' Target='elsewhere.xml'/>", "external-target"],
-    ["<?xml-stylesheet href='elsewhere.xsl'?><r/>", "external-target"],
   ])("refuses %s by forbidden construct", (xml, construct) => {
     expect(read(xml)).toMatchObject({
       status: "refused",

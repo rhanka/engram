@@ -1,91 +1,109 @@
-import { forbiddenRefusal } from "./bounds.js";
-import { malformed, XmlFailure } from "./xml-limits.js";
+import type { XmlNameTable } from "./xml-intern.js";
+import { malformed } from "./xml-limits.js";
 import type { XmlRawAttribute } from "./xml-tags.js";
 
 const XML = "http://www.w3.org/XML/1998/namespace";
 const XMLNS = "http://www.w3.org/2000/xmlns/";
-const XINCLUDE = "http://www.w3.org/2001/XInclude";
-const XLINK = "http://www.w3.org/1999/xlink";
-const XSI = "http://www.w3.org/2001/XMLSchema-instance";
 
 export interface XmlAttribute extends XmlRawAttribute {
   readonly namespaceURI: string | null;
 }
 
-export interface NamespaceScope {
-  readonly parent: NamespaceScope | undefined;
-  readonly bindings: ReadonlyMap<string, string>;
-}
-
 const NO_ATTRIBUTES: readonly XmlAttribute[] = Object.freeze([]);
+const NO_DECLARATIONS: readonly (readonly [string, string])[] = Object.freeze([]);
+
+/** The in-scope bindings of one document. A declaration pushes on its element
+ * and that element's end pops it, so a lookup reads the top of one stack: O(1),
+ * with the memory bounded by the declarations of the open path (depth ×
+ * attributesPerElement) — nothing accumulates per resolution. */
+export class NamespaceBindings {
+  private readonly stacks = new Map<string, string[]>();
+  private readonly frames: Array<readonly (readonly [string, string])[]> = [];
+
+  /** The number of live prefixes: an empty stack is dropped, so this stays
+   * bounded by the open path however long the document is. */
+  get size(): number {
+    return this.stacks.size;
+  }
+
+  /** Validates every declaration before it pushes, so a refused one leaves no
+   * frame; an element without a declaration allocates nothing but its slot. */
+  open(attributes: readonly XmlRawAttribute[]): void {
+    let declared: Array<readonly [string, string]> | undefined;
+    let seen: Set<string> | undefined;
+    for (const { name, value } of attributes) {
+      const prefix = declarationPrefix(name);
+      if (prefix === undefined) continue;
+      if (prefix === "xmlns" || value === XMLNS || (prefix === "xml") !== (value === XML) || (prefix && !value)) {
+        return malformed("invalid XML namespace declaration");
+      }
+      seen ??= new Set();
+      if (seen.has(prefix)) return malformed("duplicate XML namespace declaration");
+      seen.add(prefix);
+      if (!declared) declared = [];
+      declared.push([prefix, value]);
+    }
+    this.frames.push(declared ?? NO_DECLARATIONS);
+    if (!declared) return;
+    for (const [prefix, value] of declared) {
+      const stack = this.stacks.get(prefix);
+      if (stack) stack.push(value);
+      else this.stacks.set(prefix, [value]);
+    }
+  }
+
+  close(): void {
+    const declared = this.frames.pop();
+    if (!declared) return malformed("unbalanced XML namespace scope");
+    for (const [prefix] of declared) {
+      const stack = this.stacks.get(prefix);
+      if (!stack) continue;
+      stack.pop();
+      if (!stack.length) this.stacks.delete(prefix);
+    }
+  }
+
+  resolve(prefix: string): string | null {
+    if (prefix === "xml") return XML;
+    const stack = this.stacks.get(prefix);
+    if (stack && stack.length) return stack[stack.length - 1]! || null;
+    if (prefix) return malformed(`unbound namespace prefix: ${prefix}`);
+    return null;
+  }
+}
 
 function declarationPrefix(name: string): string | undefined {
   if (name === "xmlns") return "";
   return name.startsWith("xmlns:") ? name.slice(6) : undefined;
 }
 
-function bindingsFor(attributes: readonly XmlRawAttribute[], parent: NamespaceScope | undefined): NamespaceScope | undefined {
-  let bindings: Map<string, string> | undefined;
-
-  for (const { name, value } of attributes) {
-    const prefix = declarationPrefix(name);
-    if (prefix === undefined) continue;
-    if (prefix === "xmlns" || value === XMLNS || (prefix === "xml") !== (value === XML) || (prefix && !value)) {
-      return malformed("invalid XML namespace declaration");
-    }
-    bindings ??= new Map();
-    if (bindings.has(prefix)) return malformed("duplicate XML namespace declaration");
-    bindings.set(prefix, value);
-  }
-  return bindings ? { parent, bindings } : parent;
-}
-
-function resolvePrefix(prefix: string, scope: NamespaceScope | undefined): string | null {
-  if (prefix === "xml") return XML;
-  for (let current = scope; current; current = current.parent) {
-    const uri = current.bindings.get(prefix);
-    if (uri !== undefined) return uri || null;
-  }
-  if (prefix) return malformed(`unbound namespace prefix: ${prefix}`);
-  return null;
-}
-
-function externalTarget({ name, value, namespaceURI }: XmlAttribute, local: string): boolean {
-  const target = value.trim();
-  if (!target) return false;
-  if (namespaceURI === XML && local === "base") return true;
-  if (namespaceURI === XSI && (local === "schemaLocation" || local === "noNamespaceSchemaLocation")) return true;
-  if ((namespaceURI === null || namespaceURI === XLINK) && (local === "href" || local === "src")) {
-    return !target.startsWith("#");
-  }
-  if (namespaceURI !== null) return false;
-  if (name === "TargetMode") return target.toLowerCase() === "external";
-  return (name === "Target" || name === "target") && /^(?:[a-z][a-z\d+.-]*:|[\\/]{2})/i.test(target);
-}
-
+/** Resolves one start tag: its element name and every attribute, deduplicated by
+ * (namespace id, local name) so no key carries a URI. */
 export function resolveElement(
   name: string,
   raw: readonly XmlRawAttribute[],
-  parent: NamespaceScope | undefined,
-): { namespaceURI: string | null; attributes: readonly XmlAttribute[]; scope: NamespaceScope | undefined } {
-  const scope = raw.length ? bindingsFor(raw, parent) : parent;
+  namespace: NamespaceBindings,
+  table: XmlNameTable,
+): { namespaceURI: string | null; attributes: readonly XmlAttribute[] } {
   const colon = name.indexOf(":");
-  const namespaceURI = resolvePrefix(colon < 0 ? "" : name.slice(0, colon), scope);
-  if (namespaceURI === XINCLUDE) throw new XmlFailure(forbiddenRefusal("xinclude"));
-  if (!raw.length) return { namespaceURI, attributes: NO_ATTRIBUTES, scope };
+  const namespaceURI = namespace.resolve(colon < 0 ? "" : name.slice(0, colon));
+  if (!raw.length) return { namespaceURI, attributes: NO_ATTRIBUTES };
 
-  const expandedNames = new Set<string>();
-  const attributes = raw.map(({ name, value }) => {
-    const colon = name.indexOf(":");
-    const local = name.slice(colon + 1);
-    const namespaceURI = declarationPrefix(name) !== undefined ? XMLNS
-      : colon < 0 ? null : resolvePrefix(name.slice(0, colon), scope);
-    const key = `${namespaceURI ?? ""}\0${local}`;
-    if (expandedNames.has(key)) return malformed("duplicate XML attribute");
-    expandedNames.add(key);
-    const attribute = { name, value, namespaceURI };
-    if (externalTarget(attribute, local)) throw new XmlFailure(forbiddenRefusal("external-target"));
-    return attribute;
+  const expanded = new Map<number, Set<string>>();
+  const attributes = raw.map(({ name: attributeName, value }) => {
+    const split = attributeName.indexOf(":");
+    const local = attributeName.slice(split + 1);
+    const attributeURI = declarationPrefix(attributeName) !== undefined ? XMLNS
+      : split < 0 ? null : namespace.resolve(attributeName.slice(0, split));
+    const id = table.idOf(attributeURI);
+    let locals = expanded.get(id);
+    if (!locals) {
+      locals = new Set();
+      expanded.set(id, locals);
+    }
+    if (locals.has(local)) return malformed("duplicate XML attribute");
+    locals.add(local);
+    return { name: attributeName, value, namespaceURI: attributeURI };
   });
-  return { namespaceURI, attributes, scope };
+  return { namespaceURI, attributes };
 }
