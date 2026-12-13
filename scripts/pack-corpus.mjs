@@ -6,7 +6,8 @@
 // offline, writes release A with the packed writer into its own staging path, publishes it once, and delivers GC:363
 // (release, receipts, frozen fragments, object pack, grader, both L04 replays, handoff.json reconciled against the
 // delivered files). The cache-filling install needs the network; `--writer` prints the derived installed writer's path.
-// Usage: pack-corpus.mjs --kit|--replays|--assemble|--writer --out <d> [--engram-version x.y.z] [--input t --plan f --policy f]
+// Usage: pack-corpus.mjs --kit|--replays|--assemble|--writer --out <d> [--engram-version x.y.z] [--input t --plan f --policy f
+//   --grammar <lang>=<path> ... --grammar-lock f]
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -19,6 +20,9 @@ import { isExactEngramVersion } from "./corpus-kit-registry.mjs";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
 const arg = (name) => { const at = argv.indexOf(`--${name}`); return at >= 0 && argv[at + 1] && !argv[at + 1].startsWith("--") ? resolve(argv[at + 1]) : undefined; };
+/** A repeatable option, verbatim: `--grammar rust=<path>` keeps its `language=path` shape and resolves the path part. */
+const repeated = (name) => argv.flatMap((token, at) => token !== `--${name}` || !argv[at + 1] || argv[at + 1].startsWith("--") ? []
+  : [argv[at + 1].replace(/^([a-z]+)=(.+)$/, (_spec, language, path) => `${language}=${resolve(path)}`)]);
 const OUT = arg("out") ?? join(ROOT, "engram-corpus-handoff");
 const KIT = join(OUT, "engram-corpus-writer-v1");
 const WORK = join(OUT, ".pack-work");
@@ -83,7 +87,8 @@ async function assemble() {
   if (argv.includes("--input-sha256") || !isOwnedCommittedPlan(plan)) {
     const split = value("split");
     const result = await packPilot({ root: ROOT, input, plan, policy, out: OUT, purpose: value("purpose") ?? "graphlm-pilot",
-      splits: split === undefined ? ["train", "validation"] : [split], expectedSha256: value("input-sha256") });
+      splits: split === undefined ? ["train", "validation"] : [split], expectedSha256: value("input-sha256"),
+      grammarFiles: repeated("grammar"), grammarLockFile: arg("grammar-lock") });
     console.log(`handoff sha256: ${result.sha256}; release ids: ${result.release_ids.join(", ")}`);
     return;
   }

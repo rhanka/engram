@@ -4,6 +4,7 @@ import { bindArrowProfile } from "./arrow.js";
 import { loadLock } from "./contract-assets.js";
 import { digestFor } from "./identity.js";
 import { pilotParsers } from "./pilot-ast.js";
+import { resolvePilotGrammars } from "./pilot-grammar.js";
 import { pilotBlobPack, pilotMembershipPack, type MembershipObject } from "./pilot-objects.js";
 import { readPilotPolicy, verifyRetainedSpans } from "./pilot-policy.js";
 import { sha } from "./pilot-plan.js";
@@ -13,6 +14,7 @@ import { admitPilotPlan, type ExportSplit, type PilotGroupKey } from "./source-p
 interface AssemblyArgs {
   root: string; input: string; plan: string; policy: string; out: string;
   purpose: string; splits: string[]; expectedSha256?: string; extractor: string;
+  grammarFiles?: string[]; grammarLockFile?: string;
 }
 type Role = "release" | "receipt" | "frozen-fragment" | "source-object-pack" | "schema" | "catalogue" | "ledger";
 interface IndexEntry { group: PilotGroupKey; release_id: string; source_plan_digest: string; }
@@ -26,7 +28,9 @@ export async function assemblePilot(args: AssemblyArgs) {
   const admitted = admitPilotPlan({ planBytes: readFileSync(plan), schemaBytes: sourceSchema, inputDir: input,
     artifactDir: dirname(plan), purpose, splits, expectedSha256, exclusions: [policyDigest] });
   verifyRetainedSpans(parsedPolicy, admitted.retainedGroups);
-  const parsers = await pilotParsers(root, admitted, extractor);
+  const grammars = resolvePilotGrammars({ root, languages: [...new Set(admitted.groups.flatMap(({ sources }) => sources.map(({ language }) => language)))],
+    grammars: admitted.plannerGrammars, lockSha256: admitted.grammarLockSha256, grammarFiles: args.grammarFiles, grammarLockFile: args.grammarLockFile });
+  const parsers = await pilotParsers(grammars, admitted, extractor);
   let stage: string | undefined;
   try {
     mkdirSync(dirname(out), { recursive: true });
@@ -93,6 +97,7 @@ export async function assemblePilot(args: AssemblyArgs) {
       fragment_catalog_digest: digestFor("engram-corpus/pilot-catalogues/v1", catalogues),
       coverage_digest: digestFor("engram-corpus/pilot-coverage/v1", coverage),
       source_profile_sha256: admitted.profileSha256, byte_to_token: admitted.byteToToken, policy_digest: policyDigest,
+      grammar_pins: Object.fromEntries([...grammars].map(([language, grammar]) => [language, { digest: grammar.digest, source: grammar.source }])),
       template_pins: [], mapping_pins: [], files: [...files.values()].sort((a, b) => a.path < b.path ? -1 : 1),
     };
     writeJson(join(dir, "handoff.json"), handoff);

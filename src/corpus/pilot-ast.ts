@@ -1,29 +1,21 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { Language as Grammar, Parser, type Node } from "web-tree-sitter";
 import type { SupportInput } from "./assertion-rows.js";
 import { configurationPins, snapshotFragment, type FragmentCoveredRange, type FragmentPins, type VersionedFragment } from "./fragment-input.js";
 import { digestFor } from "./identity.js";
+import type { ResolvedGrammar } from "./pilot-grammar.js";
 import { refuse, sha, type Language } from "./pilot-plan.js";
 import type { PilotAdmission, PilotSourceView } from "./source-profiles.js";
 import { utf16RangeToUtf8 } from "./spans.js";
 
 
-type Pin = { sourcePath: string; sha256: string; bytes: number };
 export interface PilotParser { parser: Parser; pins: FragmentPins; }
-export async function pilotParsers(root: string, admitted: PilotAdmission, extractor: string): Promise<Map<Language, PilotParser>> {
-  const manifest = JSON.parse(readFileSync(join(root, "engram-live/grammar-manifest.json"), "utf8")) as { languages: Partial<Record<Language, Pin>> };
-  const languages = new Set(admitted.groups.flatMap((g) => g.sources.map((s) => s.language)));
+export async function pilotParsers(grammars: ReadonlyMap<Language, ResolvedGrammar>, admitted: PilotAdmission, extractor: string): Promise<Map<Language, PilotParser>> {
   const parsers = new Map<Language, PilotParser>();
   await Parser.init();
   try {
-    for (const language of languages) {
-      const pin = manifest.languages[language] ?? refuse("grammar", language, "producer grammar is not pinned");
-      let bytes: Buffer;
-      try { bytes = readFileSync(join(root, pin.sourcePath)); }
-      catch { refuse("grammar", language, "pinned producer grammar is unavailable"); }
+    for (const [language, { bytes, digest }] of grammars) {
       const grammar = sha(bytes);
-      if (bytes.length !== pin.bytes || grammar !== `sha256:${pin.sha256}`) refuse("grammar", language, "producer grammar differs from the manifest");
+      if (grammar !== digest) refuse("grammar", language, `the loaded bytes hash to ${grammar}, the plan pins ${digest}`);
       const loaded = await Grammar.load(bytes).catch(() => refuse("grammar", language, "pinned WASM could not be loaded"));
       const parser = new Parser();
       parser.setLanguage(loaded);
