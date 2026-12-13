@@ -3,7 +3,6 @@
 // version and bound to the exact digest `diagram-schemas.ts` declares — never a recomputed preimage.
 // Resolution takes the selector alone, so the Sheet `format` marker never selects the row grammar.
 import { DIAGRAM_SEMANTIC_SCHEMA, DIAGRAM_VIEW_SCHEMA, DIAGRAM_VIEW_SCHEMA_V2, type GovernedSchema } from "../ontology-guardian/diagram-schemas.js";
-import { parseFormatVersion } from "./format-version.js";
 import { buildAliases, type AliasBinding, type AliasCandidate, type AliasEntry, type AliasIdentity, type AliasPorts, type AliasRegistry, type AliasResolution } from "./version-aliases.js";
 
 export const SHEET_SCHEMA_FAMILY = "engram.sheet-diagram";
@@ -32,15 +31,16 @@ const registryOf = (entries: readonly AliasEntry[]): AliasRegistry => { const bu
 /** The immutable published instance (§1); a canonical coordinate is its own key, never a shadowing entry. */
 export const SHEET_SCHEMA_ALIASES: AliasRegistry = registryOf(ENTRIES);
 
-/** §1 order: family slot, historical grammar, embedded digest. An already canonical spelling is its own coordinate. */
+/**
+ * §1 order: family slot, historical grammar, embedded digest. The candidate carries the legacy spelling
+ * and the digest only — a candidate tuple restates the binding's SOURCE tuple, so the canonical target
+ * never travels as one. An already canonical spelling is its own coordinate; a canonical target restated
+ * beside the source is no key either, it only has to name the coordinate the source resolves to.
+ */
 export function resolveSheetSelector(selector: SheetSelector): SheetSelectorResolution {
-  const parsed = selector.canonical === undefined ? undefined : parseFormatVersion(selector.canonical);
-  if (parsed !== undefined && !parsed.ok) return { ok: false, code: "unknown-alias" };
-  const tuple = parsed === undefined || !parsed.ok ? undefined : parsed.tuple;
-  const candidate: AliasCandidate = { family: SHEET_SCHEMA_FAMILY, namespace: selector.family, legacy: selector.spelling,
-    ...(tuple === undefined ? {} : { tuple }), ...(selector.digest === undefined ? {} : { digest: selector.digest }) };
-  const own = parseFormatVersion(selector.spelling).ok ? SHEET_SCHEMA_ALIASES.bindings.find((b) => b.namespace === selector.family && b.version === selector.spelling) : undefined;
-  if (own === undefined) return SHEET_SCHEMA_ALIASES.resolve(candidate, SHEET_SCHEMA_PORTS);
-  if (selector.canonical !== undefined && selector.canonical !== own.version) return { ok: false, code: "conflicting-fields" };
-  return selector.digest !== undefined && selector.digest !== own.digest ? { ok: false, code: "pin-mismatch" } : { ...own, ok: true, spelling: selector.spelling };
+  const own = SHEET_SCHEMA_ALIASES.bindings.find((b) => b.namespace === selector.family && b.version === selector.spelling);
+  const resolved: SheetSelectorResolution = own === undefined
+    ? SHEET_SCHEMA_ALIASES.resolve({ family: SHEET_SCHEMA_FAMILY, namespace: selector.family, legacy: selector.spelling, ...(selector.digest === undefined ? {} : { digest: selector.digest }) }, SHEET_SCHEMA_PORTS)
+    : selector.digest !== undefined && selector.digest !== own.digest ? { ok: false, code: "pin-mismatch" } : { ...own, ok: true, spelling: selector.spelling };
+  return resolved.ok && selector.canonical !== undefined && selector.canonical !== resolved.coordinate ? { ok: false, code: "conflicting-fields" } : resolved;
 }
