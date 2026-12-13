@@ -9,11 +9,14 @@ import type { CodecReport, Diags, Disposition, DispositionState, FitClass, Pivot
 import { PIVOT_CLASSES } from "./port.js";
 import { compareCodePoints, sortDiagnostics } from "./order.js";
 import { refuse } from "./check-internal.js";
-import { countsOf, idOf, shapeDiagnostics } from "./report-keys.js";
+import { idOf, reportDiagnostics } from "./report-keys.js";
 import type { ExpectedKey, FoundKey } from "./report-keys.js";
 import { driftDiagnostics, lossDiagnostics, strictDiagnostics } from "./report-loss.js";
+import { verifiedRemoteKeys } from "./report-remote.js";
+import type { RemoteEvidence } from "./report-remote.js";
 
 export type { ExpectedKey, FoundKey } from "./report-keys.js";
+export type { OccurrenceOutcome, RemoteFoundKey } from "./report-remote.js";
 /** The report's verdict vocabulary: what a loss is called, and the ratified
  * `refused` code that names it. */
 export { LOSS_CODES, lossVerdicts } from "./report-loss.js";
@@ -33,9 +36,8 @@ export interface VerifiedReportInput {
   readonly strict?: boolean;
 }
 
-export interface MissingReportInput {
+export interface MissingReportInput extends RemoteEvidence {
   readonly expected: readonly ExpectedKey[];
-  readonly found: readonly FoundKey[];
   readonly pivot: PivotClass;
   readonly fit?: FitClass;
 }
@@ -58,21 +60,23 @@ function dispositionsOf(
   expected: readonly ExpectedKey[],
   found: readonly FoundKey[],
   state: DispositionState,
+  verified?: ReadonlySet<string>,
 ): Disposition[] {
-  const counts = countsOf(found);
-  const approximations = new Map(
-    found.map((entry) => [idOf(entry.sectionId, entry.key), entry.approximations ?? []]),
-  );
+  const approximations = new Map<string, FoundKey["approximations"]>();
+  for (const entry of found) {
+    const id = idOf(entry.sectionId, entry.key);
+    // Repeated observations cannot attest to which approximations were used.
+    approximations.set(id, approximations.has(id) ? undefined : entry.approximations);
+  }
   return [...expected]
     .sort((left, right) => compareCodePoints(left.sectionId, right.sectionId) || compareCodePoints(left.key, right.key))
     .map((entry) => {
       const id = idOf(entry.sectionId, entry.key);
-      const verified = (counts.get(id) ?? 0) === 1;
       return Object.freeze({
         sectionId: entry.sectionId,
         key: entry.key,
         approximations: Object.freeze([...(approximations.get(id) ?? [])]),
-        state: state === "planned" ? "planned" : verified ? "verified" : "missing",
+        state: verified?.has(id) ? "verified" : state,
       });
     });
 }
@@ -83,10 +87,7 @@ function fitOf(fit: FitClass | undefined): FitClass {
 
 /** The export gate: every expected key is verified, or the export refuses. */
 export function verifiedReport(input: VerifiedReportInput): ReportResult {
-  const diagnostics = [
-    ...shapeDiagnostics(input.expected, "expected"),
-    ...shapeDiagnostics(input.found, "found", false),
-  ];
+  const diagnostics = reportDiagnostics(input, "file");
   if (diagnostics.length > 0) return refuse(diagnostics);
   const loss = lossDiagnostics(input.expected, input.found);
   if (loss.length > 0) return refuse(loss);
@@ -104,7 +105,7 @@ export function verifiedReport(input: VerifiedReportInput): ReportResult {
 
 /** The plan's ledger: one create or update per key, nothing higher than planned. */
 export function plannedReport(input: PlannedReportInput): ReportResult {
-  const diagnostics = shapeDiagnostics(input.keys, "keys");
+  const diagnostics = reportDiagnostics(input, "plan");
   if (diagnostics.length > 0) return refuse(diagnostics);
   return {
     status: "ok",
@@ -116,15 +117,14 @@ export function plannedReport(input: PlannedReportInput): ReportResult {
   };
 }
 
-/** A verify read: verified where found once, missing otherwise; drift blocks. */
+/** A verify read needs a unique, live binding and a completed operation. */
 export function missingReport(input: MissingReportInput): VerifyReport {
-  const diagnostics = [
-    ...shapeDiagnostics(input.expected, "expected"),
-    ...shapeDiagnostics(input.found, "found", false),
-  ];
+  const diagnostics = reportDiagnostics(input, "remote");
   if (diagnostics.length > 0) return refuse(diagnostics);
-  const drift = sortDiagnostics(driftDiagnostics(input.expected, input.found));
-  const verified = dispositionsOf(input.expected, input.found, "verified");
+  const evidence = verifiedRemoteKeys(input, input.expected);
+  if (evidence.status !== "ok") return evidence;
+  const drift = sortDiagnostics([...driftDiagnostics(input.expected, input.found), ...evidence.diagnostics]);
+  const verified = dispositionsOf(input.expected, input.found, "missing", evidence.verified);
   const everyKeyVerified = verified.every((entry) => entry.state === "verified");
   return {
     status: "ok",

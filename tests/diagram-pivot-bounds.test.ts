@@ -68,7 +68,6 @@ function refusalOf(result: unknown): Refused {
 describe("codec-bounds: the frozen limits", () => {
   it("freezes the r4 §7.2 numbers with the contract", () => {
     expect(Object.isFrozen(READ_BOUNDS)).toBe(true);
-    expect(Object.isFrozen(READ_BOUNDS.pulled)).toBe(true);
     expect(Object.isFrozen(READ_LIMITS)).toBe(true);
     expect(READ_BOUNDS).toMatchObject({
       file: { bytes: 128 * MiB },
@@ -83,6 +82,10 @@ describe("codec-bounds: the frozen limits", () => {
       expect(codecKindOf(entry.code), entry.name).toBe("refused");
       expect(Object.isFrozen(entry), entry.name).toBe(true);
     }
+  });
+
+  it.each(["file", "pulled", "archive", "xml"] as const)("freezes the nested %s bounds table", (name) => {
+    expect(Object.isFrozen(READ_BOUNDS[name])).toBe(true);
   });
 
   it("reads the pull page bound from its E1 owner instead of a second copy", () => {
