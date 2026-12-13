@@ -13,7 +13,8 @@ import {
   viewOf,
 } from "./zip-binary.js";
 import { checkOverlappingSpans, readLocalSpan } from "./zip-local.js";
-import { readLocator, resolveZip64Extra } from "./zip-zip64.js";
+import { readLocator } from "./zip-zip64.js";
+import { resolveZip64Extra } from "./zip-extra.js";
 
 export type ZipMethod = typeof METHOD_STORED | typeof METHOD_DEFLATE;
 
@@ -37,6 +38,14 @@ export type ZipDirectoryResult = { readonly status: "ok"; readonly directory: Zi
 
 /** Parses and validates the authoritative Central Directory and entry spans. */
 export function readZipDirectory(bytes: Uint8Array): ZipDirectoryResult {
+  try {
+    return parseDirectory(bytes);
+  } catch {
+    return malformed("archive input is not readable");
+  }
+}
+
+function parseDirectory(bytes: Uint8Array): ZipDirectoryResult {
   if (!(bytes instanceof Uint8Array)) return malformed("archive input must be Uint8Array");
   const fileCheck = checkLimit("file.bytes", bytes.byteLength);
   if (fileCheck.status !== "ok") return fileCheck;
@@ -74,8 +83,8 @@ export function readZipDirectory(bytes: Uint8Array): ZipDirectoryResult {
     }
     const nameRes = validateZipEntryName(bytes.subarray(cursor + 46, cursor + 46 + nameLen));
     if (nameRes.status !== "ok") return nameRes;
-    if (seen.has(nameRes.name)) return forbiddenRefusal("duplicate-entry");
-    seen.add(nameRes.name);
+    if (seen.has(nameRes.identity)) return forbiddenRefusal("duplicate-entry");
+    seen.add(nameRes.identity);
 
     const z64 = resolveZip64Extra(
       view,
@@ -103,7 +112,14 @@ export function readZipDirectory(bytes: Uint8Array): ZipDirectoryResult {
     const localRes = readLocalSpan(
       bytes,
       view,
-      { localHeaderOffset: z64.lhOff, flags, crc32: crc, compressedSize: z64.comp, uncompressedSize: z64.uncomp, usedZip64: z64.usedZip64 },
+      {
+        localHeaderOffset: z64.lhOff,
+        flags,
+        crc32: crc,
+        compressedSize: z64.comp,
+        uncompressedSize: z64.uncomp,
+        zip64Sizes: z64.zip64Sizes,
+      },
       loc.cdOffset,
     );
     if (localRes.status !== "ok") return localRes;

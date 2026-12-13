@@ -18,7 +18,8 @@ export interface LocalSpanInput {
   readonly crc32: number;
   readonly compressedSize: number;
   readonly uncompressedSize: number;
-  readonly usedZip64: boolean;
+  /** The sizes came from the ZIP64 extra field, so the descriptor holds 64-bit sizes. */
+  readonly zip64Sizes: boolean;
 }
 
 export interface LocalSpan {
@@ -27,24 +28,43 @@ export interface LocalSpan {
   readonly spanEnd: number;
 }
 
-function matchDescriptor(
+export type DescriptorMatch =
+  | { readonly kind: "matched"; readonly length: number }
+  | { readonly kind: "ambiguous" }
+  | { readonly kind: "none" };
+
+const NO_MATCH: DescriptorMatch = { kind: "none" };
+
+function sizesMatch(view: DataView, base: number, entry: LocalSpanInput, sizeBytes: number): boolean {
+  const crc = u32(view, base);
+  const comp = sizeBytes === 8 ? u64(view, base + 4) : u32(view, base + 4);
+  const uncomp = sizeBytes === 8 ? u64(view, base + 12) : u32(view, base + 8);
+  return crc === entry.crc32 && comp === entry.compressedSize && uncomp === entry.uncompressedSize;
+}
+
+/** Resolves the descriptor: its width follows ZIP64 size usage, and a signature that both
+ * parses accept is refused rather than guessed. */
+export function matchDataDescriptor(
   view: DataView,
   pos: number,
   cdOffset: number,
   entry: LocalSpanInput,
-): number | null {
-  const hasSig = pos + 4 <= cdOffset && u32(view, pos) === SIG_DATA_DESC;
-  const base = hasSig ? pos + 4 : pos;
-  const sizeBytes = entry.usedZip64 ? 16 : 8;
-  const totalLen = (hasSig ? 4 : 0) + 4 + sizeBytes;
-  if (pos + totalLen > cdOffset) return null;
-  const crc = u32(view, base);
-  const comp = entry.usedZip64 ? u64(view, base + 4) : u32(view, base + 4);
-  const uncomp = entry.usedZip64 ? u64(view, base + 12) : u32(view, base + 8);
-  if (crc !== entry.crc32 || comp !== entry.compressedSize || uncomp !== entry.uncompressedSize) {
-    return null;
+): DescriptorMatch {
+  const sizeBytes = entry.zip64Sizes ? 8 : 4;
+  const unsignedLength = 4 + 2 * sizeBytes;
+  const signedLength = unsignedLength + 4;
+  const matches: number[] = [];
+  if (pos + unsignedLength <= cdOffset && sizesMatch(view, pos, entry, sizeBytes)) {
+    matches.push(unsignedLength);
   }
-  return totalLen;
+  const signed = pos + 4 <= cdOffset
+    && u32(view, pos) === SIG_DATA_DESC
+    && pos + signedLength <= cdOffset
+    && sizesMatch(view, pos + 4, entry, sizeBytes);
+  if (signed) matches.push(signedLength);
+  if (matches.length === 0) return NO_MATCH;
+  if (matches.length > 1) return { kind: "ambiguous" };
+  return { kind: "matched", length: matches[0]! };
 }
 
 /** Validates one entry's local file header and optional data descriptor. */
@@ -74,9 +94,10 @@ export function readLocalSpan(
 
   let spanEnd = dataEnd;
   if (((entry.flags | lfhFlags) & FLAG_DATA_DESC) !== 0) {
-    const descLen = matchDescriptor(view, dataEnd, cdOffset, entry);
-    if (descLen === null) return malformed("invalid or missing data descriptor", "archive.dataDescriptor");
-    spanEnd = dataEnd + descLen;
+    const match = matchDataDescriptor(view, dataEnd, cdOffset, entry);
+    if (match.kind === "ambiguous") return malformed("ambiguous data descriptor", "archive.dataDescriptor");
+    if (match.kind === "none") return malformed("invalid or missing data descriptor", "archive.dataDescriptor");
+    spanEnd = dataEnd + match.length;
   }
   return { status: "ok", span: { dataOffset, dataEnd, spanEnd } };
 }

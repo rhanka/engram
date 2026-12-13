@@ -35,6 +35,14 @@ const UTF8_ENCODER = new TextEncoder();
 
 /** Writes `entries` in caller order using STORED (method 0) and fixed DOS epoch timestamps. */
 export function writeZip(entries: readonly ZipWriteEntry[]): ZipWriteResult {
+  try {
+    return writeArchive(entries);
+  } catch {
+    return malformed("archive entries are not writable", "archive.entries");
+  }
+}
+
+function writeArchive(entries: readonly ZipWriteEntry[]): ZipWriteResult {
   if (!Array.isArray(entries)) return malformed("entries must be an array", "archive.entries");
   const countCheck = checkLimit("archive.entries", entries.length);
   if (countCheck.status !== "ok") return countCheck;
@@ -52,8 +60,8 @@ export function writeZip(entries: readonly ZipWriteEntry[]): ZipWriteResult {
     const nameBytes = UTF8_ENCODER.encode(entry.name);
     const nameCheck = validateZipEntryName(nameBytes);
     if (nameCheck.status !== "ok") return nameCheck;
-    if (seen.has(nameCheck.name)) return forbiddenRefusal("duplicate-entry");
-    seen.add(nameCheck.name);
+    if (seen.has(nameCheck.identity)) return forbiddenRefusal("duplicate-entry");
+    seen.add(nameCheck.identity);
 
     const sizeCheck = checkLimit("archive.inflatedPerEntryBytes", entry.bytes.byteLength);
     if (sizeCheck.status !== "ok") return sizeCheck;
