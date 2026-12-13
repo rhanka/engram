@@ -1,6 +1,13 @@
 import type Graph from "graphology";
 import { compareIds, planModel, type PlanEdge, type PlanOptions } from "./model.js";
 
+type PathStep = { source: string; target: string; relation: PlanEdge["kind"] };
+
+// The published `via` path keeps the graph's own field names, so the internal
+// `kind` is renamed once, here, at the output boundary.
+const pathStep = ({ source, target, kind }: PlanEdge): PathStep =>
+  Object.assign({ source, target }, { relation: kind });
+
 export function blockedBy(graph: Graph, id: string, opts: PlanOptions = {}) {
   const plan = planModel(graph, opts);
   if (typeof id !== "string" || !graph.hasNode(id)) {
@@ -15,11 +22,11 @@ export function blockedBy(graph: Graph, id: string, opts: PlanOptions = {}) {
   const visits = new Map<string, { parent: string; edge: PlanEdge; done: boolean }>();
   for (const current of queue) {
     const next = [
-      ...plan.from(current).filter(edge => edge.relation === "blocks")
+      ...plan.from(current).filter(edge => edge.kind === "blocks")
         .map(edge => ({ id: edge.target, edge })),
-      ...plan.to(current).filter(edge => edge.relation === "depends_on")
+      ...plan.to(current).filter(edge => edge.kind === "depends_on")
         .map(edge => ({ id: edge.source, edge })),
-    ].sort((a, b) => compareIds(a.id, b.id) || compareIds(a.edge.relation, b.edge.relation));
+    ].sort((a, b) => compareIds(a.id, b.id) || compareIds(a.edge.kind, b.edge.kind));
     for (const neighbor of next) {
       if (neighbor.id === id || visits.has(neighbor.id)) continue;
       const done = plan.done(plan.nodes.get(neighbor.id)!);
@@ -34,7 +41,7 @@ export function blockedBy(graph: Graph, id: string, opts: PlanOptions = {}) {
     for (let visit = visits.get(target); visit; visit = visits.get(visit.parent)) via.push(visit.edge);
     return {
       id: target, label: plan.label(node), type: node.type, done: visits.get(target)!.done,
-      depth: via.length, via: via.reverse(),
+      depth: via.length, via: via.reverse().map(pathStep),
     };
   });
   return { ok: true, impacted, warnings: plan.warnings() } as const;

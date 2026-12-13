@@ -15,10 +15,10 @@ function weight(plan: PlanModel, id: string) {
 function criticalScope(plan: PlanModel, goalId: string): string[] {
   const scope = new Set<string>();
   for (const edge of plan.to(goalId)) {
-    if (edge.relation !== "serves_objective") continue;
+    if (edge.kind !== "serves_objective") continue;
     scope.add(edge.source);
     for (const delivery of plan.to(edge.source)) {
-      if (delivery.relation === "delivers") scope.add(delivery.source);
+      if (delivery.kind === "delivers") scope.add(delivery.source);
     }
   }
   return [...scope].sort(compareIds);
@@ -33,7 +33,7 @@ export function criticalPath(graph: Graph, goalId: string, opts: PlanOptions = {
 
   const scores = new Map<string, { total: number; previous?: string; step: ReturnType<typeof weight> }>();
   const active = new Map<string, number>();
-  const dependencies = (id: string) => plan.from(id).filter(edge => edge.relation === "depends_on")
+  const dependencies = (id: string) => plan.from(id).filter(edge => edge.kind === "depends_on")
     .map(edge => edge.target).sort(compareIds);
   const frame = (id: string) => ({ id, deps: dependencies(id), next: 0 });
   // Each stack frame scores its node after all its dependencies have been scored.

@@ -9,8 +9,8 @@ function runningPackages(plan: PlanModel): Set<string> {
 function readyPackages(plan: PlanModel, running: Set<string>): string[] {
   return [...plan.nodes.values()].filter(node =>
     node.type === "WorkPackage" && !plan.done(node) && !running.has(node.id) &&
-    plan.from(node.id).every(edge => edge.relation !== "depends_on" || plan.done(plan.nodes.get(edge.target)!)) &&
-    plan.to(node.id).every(edge => edge.relation !== "blocks" || plan.done(plan.nodes.get(edge.source)!)),
+    plan.from(node.id).every(edge => edge.kind !== "depends_on" || plan.done(plan.nodes.get(edge.target)!)) &&
+    plan.to(node.id).every(edge => edge.kind !== "blocks" || plan.done(plan.nodes.get(edge.source)!)),
   ).map(node => node.id).sort(compareIds);
 }
 
@@ -20,10 +20,10 @@ export function readyVsIdle(graph: Graph, opts: PlanOptions = {}) {
   const ready = readyPackages(plan, running);
   const idle = [...plan.nodes.values()].filter(node => node.type === "Resource").map(node => {
     const capacity = plan.number(node, "capacity", 0) ?? 1;
-    const used = new Set(plan.to(node.id).filter(edge => edge.relation === "consumes" && running.has(edge.source))
+    const used = new Set(plan.to(node.id).filter(edge => edge.kind === "consumes" && running.has(edge.source))
       .map(edge => edge.source)).size;
     const blockedBy = [...new Set(plan.to(node.id)
-      .filter(edge => edge.relation === "blocks" && !plan.done(plan.nodes.get(edge.source)!))
+      .filter(edge => edge.kind === "blocks" && !plan.done(plan.nodes.get(edge.source)!))
       .map(edge => edge.source))].sort(compareIds);
     const { engine, account, kind } = node.attrs;
     const resource = { id: node.id, engine, account, kind, capacity, used, free: capacity - used };
@@ -32,7 +32,7 @@ export function readyVsIdle(graph: Graph, opts: PlanOptions = {}) {
   const idleIds = idle.filter(resource => resource.free > 0).map(resource => resource.id);
   const idleSet = new Set(idleIds);
   const pairs = ready.flatMap(workPackage => {
-    const consumes = new Set(plan.from(workPackage).filter(edge => edge.relation === "consumes")
+    const consumes = new Set(plan.from(workPackage).filter(edge => edge.kind === "consumes")
       .map(edge => edge.target));
     const unconstrained = consumes.size === 0;
     const resources = unconstrained ? idleIds : [...consumes].filter(id => idleSet.has(id)).sort(compareIds);
