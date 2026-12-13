@@ -27,7 +27,7 @@ const endpoints = {
   delivers: [["WorkPackage"], ["Deliverable"]],
 } satisfies Record<string, [NodeType[], NodeType[]]>;
 type Relation = keyof typeof endpoints;
-export type PlanEdge = { source: string; target: string; relation: Relation };
+export type PlanEdge = { source: string; target: string; kind: Relation };
 
 export function compareIds(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -63,7 +63,7 @@ export function planModel(graph: Graph, opts: PlanOptions) {
       warn(id, relation, "valid endpoint types");
       return;
     }
-    const edge = { source, target, relation: relation as Relation };
+    const edge = { source, target, kind: relation as Relation };
     outgoing.get(source)!.push(edge);
     incoming.get(target)!.push(edge);
   });
