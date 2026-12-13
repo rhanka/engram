@@ -97,11 +97,21 @@ test("refuse the producer's rust grammar when the plan pins another digest, and 
 });
 
 test("refuse a supplied grammar whose bytes are not the plan pin", () => {
-  const bytes = Buffer.from(JSON.stringify(fixture.doc)), output = join(root, "wrong-grammar");
+  // The producer is checked first (ruling 5): this plan pins a rust digest the manifest does not hold, so the supplied
+  // file is the candidate that must be hashed — and refused.
+  const pinned = `sha256:${"0dac1494" + "0".repeat(56)}`, doc = structuredClone(fixture.doc);
+  doc.profile.grammars.rust = pinned;
+  const lockBytes = Buffer.from(`${JSON.stringify({ schema: "graphlm_grammars_v1",
+    grammars: { typescript: GRAMMAR_DIGESTS.typescript.slice(7), rust: pinned.slice(7) } }, null, 2)}\n`);
+  const lock = join(root, "supplied-grammars.lock.json");
+  writeFileSync(lock, lockBytes);
+  doc.profile.grammarLockSha256 = sha(lockBytes);
+  doc.profileSha256 = sha(`${JSON.stringify(doc.profile, null, 2)}\n`);
+  const bytes = Buffer.from(JSON.stringify(doc)), output = join(root, "wrong-grammar");
   const wrong = resolve("node_modules/tree-sitter-typescript/tree-sitter-typescript.wasm");
-  const result = run(root, bytes, output, ["--input-sha256", sha(bytes), "--grammar", `rust=${wrong}`]);
+  const result = run(root, bytes, output, ["--input-sha256", sha(bytes), "--grammar", `rust=${wrong}`], lock);
   expect(result.status).toBe(1);
-  expect(result.stderr).toMatch(new RegExp(`rust.*${GRAMMAR_DIGESTS.rust.slice(7)}.*${GRAMMAR_DIGESTS.typescript.slice(7)}.*corpus-pilot-grammar`));
+  expect(result.stderr).toMatch(new RegExp(`rust.*${pinned.slice(7)}.*${GRAMMAR_DIGESTS.typescript.slice(7)}.*corpus-pilot-grammar`));
   expect(existsSync(output)).toBe(false);
 });
 

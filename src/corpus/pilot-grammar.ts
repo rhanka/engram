@@ -11,7 +11,9 @@ export interface GrammarArgs {
   grammarLockFile?: string; grammarFiles?: readonly string[];
 }
 interface ProducerPin { sha256: string; sourcePath: string; }
-const bare = (digest: string) => digest.slice(digest.lastIndexOf(":") + 1);
+interface ProducerManifest { languages?: Partial<Record<Language, ProducerPin>>; }
+/** `graphlm_grammars_v1` lists every grammar as the bare lowercase hex of the plan's `sha256:` digest. */
+const LOCK_SCHEMA = "graphlm_grammars_v1", LOCK_DIGEST = /^[0-9a-f]{64}$/;
 const read = (path: string, language: string, what: string): Buffer => {
   try { return readFileSync(resolve(path)); } catch { return refuse("grammar", language, `${what} ${path} cannot be read`); }
 };
@@ -32,41 +34,52 @@ function checkLock(args: GrammarArgs): void {
   if (!args.grammarLockFile) refuse("grammar", "grammars.lock.json", `--grammar-lock is required to bind ${args.lockSha256}`);
   const bytes = read(args.grammarLockFile, "grammars.lock.json", "the grammar lock"), actual = sha(bytes);
   if (actual !== args.lockSha256) refuse("grammar", "grammars.lock.json", `the lock bytes hash to ${actual}, the plan pins ${args.lockSha256}`);
-  let lock: unknown;
-  try { lock = JSON.parse(bytes.toString("utf8")); } catch { refuse("grammar", "grammars.lock.json", "the locked grammar list is not JSON"); }
-  const listed = (lock as { grammars?: unknown } | null)?.grammars;
+  let parsed: unknown;
+  try { parsed = JSON.parse(bytes.toString("utf8")); } catch { refuse("grammar", "grammars.lock.json", "the locked grammar list is not JSON"); }
+  const { schema, grammars: listed } = (parsed ?? {}) as { schema?: unknown; grammars?: unknown };
+  if (schema !== LOCK_SCHEMA) refuse("grammar", "grammars.lock.json", `the lock schema is ${JSON.stringify(schema)}, not ${LOCK_SCHEMA}`);
   if (typeof listed !== "object" || listed === null || Array.isArray(listed)) refuse("grammar", "grammars.lock.json", "the locked grammar list is missing");
   for (const [language, digest] of Object.entries(args.grammars)) {
-    const have = (listed as Record<string, unknown>)[language];
-    if (typeof have !== "string" || bare(have) !== bare(digest))
+    const have = (listed as Record<string, unknown>)[language], pinned = `sha256:${typeof have === "string" ? have : ""}`;
+    if (!LOCK_DIGEST.test(typeof have === "string" ? have : "") || pinned !== digest)
       refuse("grammar", language, `the grammar lock lists ${typeof have === "string" ? have : "nothing"}, the plan pins ${digest}`);
   }
 }
+/** An absent, unreadable or unparsable producer manifest leaves the producer candidate unavailable — never a throw. */
+function producerManifest(root: string): ProducerManifest | undefined {
+  try {
+    const doc = JSON.parse(readFileSync(join(root, "engram-live/grammar-manifest.json"), "utf8")) as unknown;
+    return typeof doc === "object" && doc !== null ? doc as ProducerManifest : undefined;
+  } catch { return undefined; }
+}
+const producerPin = (manifest: ProducerManifest | undefined, language: Language): ProducerPin | undefined => {
+  const pin = manifest?.languages?.[language];
+  return typeof pin?.sha256 === "string" && typeof pin?.sourcePath === "string" ? pin : undefined;
+};
 /** Sources, in order: the producer's manifest grammar when its digest is the plan pin, then a supplied file whose bytes
- *  are the plan pin. No other bytes are used, and a refusal names the language and both digests. */
+ *  are the plan pin — read only when the producer misses. No other bytes are used, and a refusal names the language, the
+ *  plan digest and the producer or supplied digest (or an unavailable producer). */
 export function resolvePilotGrammars(args: GrammarArgs): Map<Language, ResolvedGrammar> {
   checkLock(args);
-  const supplied = new Map<Language, Buffer>();
-  for (const [language, path] of readGrammarFiles(args.grammarFiles ?? [])) {
-    const pin = args.grammars[language] ?? refuse("grammar", language, "the plan pins no grammar for this language");
-    const bytes = read(path, language, "the supplied grammar"), actual = sha(bytes);
-    if (actual !== pin) refuse("grammar", language, `the plan pins ${pin}, the supplied grammar hashes to ${actual}`);
-    supplied.set(language, bytes);
-  }
-  const manifest = JSON.parse(readFileSync(join(args.root, "engram-live/grammar-manifest.json"), "utf8")) as { languages: Partial<Record<Language, ProducerPin>> };
-  const resolved = new Map<Language, ResolvedGrammar>();
+  const supplied = readGrammarFiles(args.grammarFiles ?? []);
+  const manifest = producerManifest(args.root), resolved = new Map<Language, ResolvedGrammar>();
   for (const language of [...args.languages].sort()) {
     const digest = args.grammars[language] ?? refuse("grammar", language, "the plan pins no grammar for this language");
-    const producer = manifest.languages[language], produced = producer ? `sha256:${producer.sha256}` : "absent";
-    if (producer && bare(produced) === bare(digest)) {
-      const bytes = read(join(args.root, producer.sourcePath), language, "the producer grammar");
-      if (sha(bytes) !== digest) refuse("grammar", language, `the producer grammar hashes to ${sha(bytes)}, the plan pins ${digest}`);
+    const producer = producerPin(manifest, language), produced = producer ? `sha256:${producer.sha256}` : undefined;
+    if (producer && produced === digest) {
+      const bytes = read(join(args.root, producer.sourcePath), language, "the producer grammar"), actual = sha(bytes);
+      if (actual !== digest) refuse("grammar", language, `the producer grammar hashes to ${actual}, the plan pins ${digest}`);
       resolved.set(language, { bytes, digest, source: "producer-manifest" });
       continue;
     }
-    if (!supplied.has(language))
-      refuse("grammar", language, `the plan pins ${digest}, the producer manifest has ${produced}; supply --grammar ${language}=<path>`);
-    resolved.set(language, { bytes: supplied.get(language)!, digest, source: "supplied-file" });
+    const path = supplied.get(language);
+    if (path) {
+      const bytes = read(path, language, "the supplied grammar"), actual = sha(bytes);
+      if (actual !== digest) refuse("grammar", language, `the plan pins ${digest}, the supplied grammar hashes to ${actual}`);
+      resolved.set(language, { bytes, digest, source: "supplied-file" });
+      continue;
+    }
+    refuse("grammar", language, `the plan pins ${digest}, the producer manifest has ${produced ?? "unavailable"}; supply --grammar ${language}=<path>`);
   }
   return resolved;
 }
