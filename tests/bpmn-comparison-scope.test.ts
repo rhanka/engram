@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { BPMN_V2_PIN } from "../src/bpmn-profile/bundle.js";
+import { NATIVE_DIAGRAM_PROFILE_PINS } from "../src/sheet-ontology/metamodel-pins.js";
 import { admit, codes, only } from "./bpmn-comparison-admit.js";
 import { comparisonTree, mutated } from "./bpmn-comparison-tree.js";
 import { serviceTask, subProcess } from "./bpmn-comparison-fixtures.js";
@@ -81,6 +83,24 @@ describe("BPMN comparison semantic scope (§2)", () => {
     expect(only(admit(illegal))).toBe("bpmn-comparison-id-conflict");
   });
 
+  it("owns every record of a containment subtree, synthetic identities included", () => {
+    const result = admit(comparisonTree());
+    if (!result.ok) throw new Error(only(result));
+    const { scope, document } = result.bundle;
+    const owned = [...Object.keys(document.entities), ...Object.keys(document.ports),
+      ...Object.keys(document.relations).filter((key) => !/^relation:[01]\./.test(key))];
+    expect(owned.filter((key) => !scope.recordScopeOf.has(key))).toEqual([]);
+    expect(scope.recordScopeOf.get("entity:0.Process_Before.ioBinding.0")).toEqual({ scope: "as-is", states: ["as-is"] });
+    expect(scope.recordScopeOf.get("relation:Flow_Review_Before")).toEqual({ scope: "as-is", states: ["as-is"] });
+    expect(scope.recordScopeOf.get("entity:Operation_Operate")).toEqual({ scope: "declaration", states: ["as-is"] });
+    expect(scope.recordScopeOf.get("entity:Definitions_Comparison")).toEqual({ scope: "common", states: ["as-is", "to-be"] });
+    expect(scope.states["as-is"].records).toEqual(expect.arrayContaining([
+      "entity:Process_Before", "entity:0.Process_Before.ioBinding.0", "port:DataInput_Request",
+    ]));
+    expect(scope.states["as-is"].records).not.toContain("entity:Task_ReviewAfter");
+    expect([...scope.scopeOf.keys()].filter((key) => key.includes(":"))).toEqual([]);
+  });
+
   it("pins the exact bpmn@2 profile and derives the document and record IDs", () => {
     const result = admit(comparisonTree());
     if (!result.ok) throw new Error(only(result));
@@ -89,8 +109,14 @@ describe("BPMN comparison semantic scope (§2)", () => {
     expect(document.schemaVersion).toEqual({ major: 1, minor: 1 });
     expect(document.revision).toBe(0);
     expect(document.profileRefs).toEqual(["bpmn@2"]);
-    expect(profile.profileId).toBe("bpmn@2");
-    expect(profile).toBe(result.bundle.profile);
     expect(Object.values(document.entities)[0]?.profile).toBe("bpmn@2");
+    const authoritative = NATIVE_DIAGRAM_PROFILE_PINS.filter((pin) => pin.profileId === "bpmn@2");
+    expect(authoritative).toHaveLength(1);
+    expect(Object.keys(profile).sort()).toEqual([
+      "artifactDigest", "contentDigest", "engramPackageVersion", "lifecycle", "metamodel", "profileId", "ref",
+    ]);
+    expect({ metamodel: profile.metamodel, ref: profile.ref, contentDigest: profile.contentDigest })
+      .toEqual({ metamodel: BPMN_V2_PIN.id, ref: BPMN_V2_PIN.version, contentDigest: BPMN_V2_PIN.contentDigest });
+    expect(profile).toEqual(authoritative[0]);
   });
 });

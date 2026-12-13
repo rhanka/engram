@@ -68,15 +68,16 @@ function resolveEnd(id: string, side: ComparisonSide, scope: ComparisonScope, se
 export function resolveComparisonPairs(
   scope: ComparisonScope,
   semantic: SemanticIndex,
-  matches: readonly MatchClaim[],
+  matches: unknown,
 ): PairingResult {
   const faults: BpmnComparisonDiagnostic[] = [], pairs: MatchPair[] = [];
   const seenAsIs = new Set<string>(), seenToBe = new Set<string>();
   const fault = (subjectRef: string, path: string, message: string): void =>
     { faults.push(comparisonFault("bpmn-comparison-correspondence-invalid", subjectRef, path, message)); };
-  matches.forEach((match, index) => {
+  const entry = (raw: unknown, index: number): void => {
     const at = `/matches/${index}`;
-    if (typeof match?.asIs !== "string" || typeof match?.toBe !== "string") {
+    const match = (typeof raw === "object" && raw !== null ? raw : {}) as Partial<MatchClaim>;
+    if (typeof match.asIs !== "string" || typeof match.toBe !== "string") {
       fault("", at, "a match is one ordered pair of two BPMN ids"); return;
     }
     const asIs = resolveEnd(match.asIs, "as-is", scope, semantic);
@@ -93,7 +94,11 @@ export function resolveComparisonPairs(
     if (asIs.family !== undefined && asIs.family === toBe.family) {
       pairs.push({ family: asIs.family, asIs: match.asIs, toBe: match.toBe });
     }
-  });
+  };
+  // §6.1 step 6: the list and every indexed entry are closed; a hole is an entry too.
+  if (!Array.isArray(matches)) fault("", "/matches", "the pair list must be an array of ordered pairs");
+  const list: readonly unknown[] = Array.isArray(matches) ? matches : [];
+  for (let index = 0; index < list.length; index += 1) entry(list[index], index);
   if (faults.length > 0) return { ok: false, diagnostics: sortComparisonDiagnostics(faults) };
   const rank = (family: MatchFamily): number => MATCH_FAMILIES.indexOf(family);
   const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
