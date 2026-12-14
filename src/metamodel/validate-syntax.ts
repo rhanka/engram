@@ -2,16 +2,16 @@ import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import { toJsonValue, type JsonValue } from "../json-value.js";
 import type { LineageId, Sha256Digest } from "../metamodel-contracts.js";
 import { sha256Hex } from "../ontology-guardian/canonical.js";
-import { fromInternalDigest } from "../ontology-guardian/digests.js";
+import { fromInternalDigest, verifyMetamodelDigest } from "../ontology-guardian/digests.js";
 import { parseOntologyProfile } from "../ontology-profile.js";
 import { isRecord } from "../profile-validate.js";
 import type { MetamodelValidationContext } from "./types.js";
 import {
   addError,
+  dispatchMetamodelVersion,
   isExactSemVer,
   isNonEmptyString,
   isSha256Digest,
-  SUPPORTED_METAMODEL_VERSION,
   TEMPLATE_ID_RE,
   VALID_LINEAGES,
   type ValidationSink,
@@ -182,16 +182,7 @@ export function validateIdentity(
     sink.subject = id;
   }
 
-  if (!isNonEmptyString(doc.metamodel_version)) {
-    addError(sink, "MM_IDENTITY_MISSING_REQUIRED", "metamodel_version", "metamodel_version is required");
-  } else if (doc.metamodel_version !== SUPPORTED_METAMODEL_VERSION) {
-    addError(
-      sink,
-      "MM_IDENTITY_UNKNOWN_METAMODEL_VERSION",
-      "metamodel_version",
-      `Unsupported metamodel_version ${doc.metamodel_version}; expected ${SUPPORTED_METAMODEL_VERSION}`,
-    );
-  }
+  dispatchMetamodelVersion(doc.metamodel_version, { sink });
 
   let version: string | null = null;
   if (!isNonEmptyString(doc.version)) {
@@ -241,12 +232,20 @@ export function validateDigests(
   if (!expected) return;
 
   if (expected.templateDigestSha256 !== undefined) {
-    if (!isSha256Digest(expected.templateDigestSha256) || expected.templateDigestSha256 !== computedTemplateDigest) {
+    const supplied = expected.templateDigestSha256;
+    if (!isSha256Digest(supplied) || supplied !== computedTemplateDigest) {
+      // A digest that verifies under the other exact authored tag, in either projection, is a cross-tag replay.
+      const replay = isSha256Digest(supplied) && (["semantic", "portable"] as const).some((mode) => {
+        const verdict = verifyMetamodelDigest(doc, supplied, mode);
+        return !verdict.ok && verdict.code === "cross-tag-replay";
+      });
       addError(
         sink,
         "MM_DIGEST_MISMATCH",
         "templateDigestSha256",
-        "Supplied templateDigestSha256 is malformed or disagrees with recomputed RFC 8785 JCS SHA-256",
+        replay
+          ? "Supplied templateDigestSha256 is a cross-tag replay: it was computed under the other exact metamodel tag"
+          : "Supplied templateDigestSha256 is malformed or disagrees with recomputed RFC 8785 JCS SHA-256",
       );
     }
   }
