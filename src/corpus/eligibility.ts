@@ -3,7 +3,7 @@
 // alike — zero selections and zero disclosed bytes on every surface. A revocable live input opens only under
 // GraphLM's recorded dependent-state invalidation acknowledgment; without it no managed handover happens.
 import { digestFor } from "./identity.js";
-import { cacheKey, checkLease, disclose, resolveBytes, LeaseError, type CorpusPin, type HopResolution,
+import { cacheKey, checkLease, disclose, resolveBytes, LeaseError, type HopResolution,
   type LeaseStage, type PinnedHandle } from "./leases.js";
 import { isCorpusDigest } from "../storage/corpus-head.js";
 export const ACK_SCHEMA = "engram_corpus_dependent_state_ack_v1", ACK_DOMAIN = "engram-corpus/dependent-state-ack/v1";
@@ -34,10 +34,11 @@ const refuse = (code: string, detail: string): never => { throw new EligibilityE
 const TERMINAL = /^corpus-lease-(authority|closed|expired)$/;
 const text = (v: unknown): v is string => typeof v === "string" && v.length > 0;
 const record = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const ACK_KEYS = "authority,dependent_manifests,purpose_ref,schema,scope_ref";
+const ACK_KEYS = "authority,dependent_manifests,pin_ref,purpose_ref,schema,scope_ref";
 export function createWithdrawal(): Withdrawal { return { withdrawn: new Set() }; }
-/** GraphLM's acknowledgment: a closed, sealed record scoped to the very pin it authorizes. */
-function acknowledged(raw: unknown, pin: CorpusPin): readonly string[] {
+/** GraphLM's acknowledgment: a closed, sealed record scoped to the very pin it authorizes, named by pin_ref. */
+function acknowledged(raw: unknown, handle: PinnedHandle): readonly string[] {
+  const pin = handle.pin;
   if (raw === undefined || raw === null) return refuse("unacknowledged", `${pin.purpose_ref} carries no recorded dependent-state invalidation acknowledgment`);
   if (!record(raw) || Object.keys(raw).sort().join(",") !== "body,receipt_digest") return refuse("acknowledgment", "an acknowledgment is exactly {body, receipt_digest}");
   const body = record(raw["body"]) ? raw["body"] : refuse("acknowledgment", "an acknowledgment carries a body object");
@@ -46,6 +47,9 @@ function acknowledged(raw: unknown, pin: CorpusPin): readonly string[] {
   if (!text(authority) || authority.trim() !== authority) refuse("acknowledgment", "an acknowledgment names the authority that recorded it");
   if (body["scope_ref"] !== pin.scope_ref || body["purpose_ref"] !== pin.purpose_ref)
     refuse("acknowledgment", `the acknowledgment is scoped to ${String(body["scope_ref"])}/${String(body["purpose_ref"])}, not ${pin.scope_ref}/${pin.purpose_ref}`);
+  const pinRef = body["pin_ref"];
+  if (!isCorpusDigest(pinRef)) refuse("acknowledgment", "an acknowledgment binds pin_ref to the digest of the very pin it authorizes");
+  if (pinRef !== handle.handle_id) refuse("acknowledgment", `the acknowledgment is minted for pin ${pinRef}, not ${handle.handle_id}`);
   const list = body["dependent_manifests"];
   if (!Array.isArray(list) || list.length === 0 || !list.every(isCorpusDigest)) refuse("acknowledgment", "an acknowledgment names the dependent manifests it authorizes invalidating");
   const manifests = list as string[];
@@ -57,7 +61,7 @@ export function openManaged(input: OpenManaged): ManagedHandle {
   const { handle, binding } = input;
   if (typeof handle !== "object" || handle === null || handle.closed === true) refuse("closed", "a closed checked handle opens no managed resolver");
   if (!record(binding) || typeof binding.revocable !== "boolean") refuse("binding", "a binding declares whether its source is revocable");
-  const manifests = binding.revocable ? acknowledged(binding.acknowledgment, handle.pin) : [];
+  const manifests = binding.revocable ? acknowledged(binding.acknowledgment, handle) : [];
   return { handle, binding, manifests, revoked: false, cache: new Map(), withdrawal: input.withdrawal ?? createWithdrawal() };
 }
 /** A revoked, closed or expired lease is terminal on every surface, and discloses nothing (GC:285). */
