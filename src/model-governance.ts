@@ -1,8 +1,25 @@
 import { canonicalBytes, sha256Hex } from "./ontology-guardian/canonical.js"; import { isDigest, type Digest, type Pin } from "./ontology-guardian/types.js";
 import { hashOntologyProfile, normalizeOntologyProfile } from "./ontology-profile.js";
-import { DATA_MODEL_FORMAT, RESERVED_KEYS, extraKey, isNonEmptyStr, isRecord, isTrimmedStr, validateModelAttributes, validateModelClosure, validateModelEnums, validateModelFkEdges, validateModelKeys, validateModelRegistries, type ModelAttribute, type ModelEndpoints, type ModelNode, type ModelRow, type Names } from "./model-schemas.js";
+import { parseFormatVersion } from "./sheet-ontology/format-version.js"; import { buildAliases } from "./sheet-ontology/version-aliases.js";
+import { DATA_MODEL_FORMAT_ERROR, RESERVED_KEYS, extraKey, isDataModelFormat, isNonEmptyStr, isRecord, isTrimmedStr, validateDataModelVersion, validateModelAttributes, validateModelClosure, validateModelEnums, validateModelFkEdges, validateModelKeys, validateModelRegistries, type ModelAttribute, type ModelEndpoints, type ModelNode, type ModelRow, type Names } from "./model-schemas.js";
 import type { NormalizedOntologyProfile, OntologyProfile, OntologyRegistrySpec } from "./types.js";
 export const DATA_GOVERNANCE_FORMAT = "engram.data-governance/1";
+export const CANONICAL_DATA_GOVERNANCE_FORMAT = "engram.data-governance/0.1.0";
+export const DATA_GOVERNANCE_FORMAT_ERROR = `format must be ${DATA_GOVERNANCE_FORMAT} or ${CANONICAL_DATA_GOVERNANCE_FORMAT}`;
+const GOVERNANCE_ALIAS = { family: "engram.data-governance", legacy: "1", separator: "/", target: "0.1.0" } as const;
+const GOVERNANCE_ALIASES = buildAliases([GOVERNANCE_ALIAS]);
+// The format alias carries no pin, so `verifyPin` is never consulted; the grammar stays the exact legacy spelling.
+const GOVERNANCE_PORTS = { checkGrammar: (candidate: { legacy?: string }) => candidate.legacy === GOVERNANCE_ALIAS.legacy, verifyPin: () => true };
+const GOVERNANCE_PREFIX = `${GOVERNANCE_ALIAS.family}${GOVERNANCE_ALIAS.separator}`;
+/** F1 admits exactly this data-model coordinate; F5 replaces the constant with the profile version index. */
+const CANONICAL_PROFILE_COORDINATE = "0.1.0";
+/** The canonical coordinate of an admitted policy format; `engram.data-governance/1` stays readable as `0.1.0`. */
+export function canonicalDataGovernanceFormat(format: unknown): string | undefined {
+  if (format === CANONICAL_DATA_GOVERNANCE_FORMAT) return CANONICAL_DATA_GOVERNANCE_FORMAT;
+  if (typeof format !== "string" || !format.startsWith(GOVERNANCE_PREFIX) || !GOVERNANCE_ALIASES.ok) return undefined;
+  const resolved = GOVERNANCE_ALIASES.registry.resolve({ family: GOVERNANCE_ALIAS.family, legacy: format.slice(GOVERNANCE_PREFIX.length) }, GOVERNANCE_PORTS);
+  return resolved.ok ? `${resolved.family}${resolved.coordinate}` : undefined;
+}
 export interface QualifiedPin { namespace: string; pin: Pin }
 export type TenantScope = { kind: "global" } | { kind: "tenant"; tenant: string; workspace?: string };
 export type PiiCategory = "identifier" | "contact" | "authentication" | "personal" | "sensitive";
@@ -10,9 +27,9 @@ export type ColumnGovernance = ({ pii: { category: "none" }; retention?: never; 
 export interface Retention { from: string; days: number }
 export interface ChangeCapture { include: boolean } export interface SealedModelGovernance { readonly bytes: string; readonly byteLength: number; readonly digest: Digest; readonly pin: QualifiedPin }
 export interface StorageNeeds { tenantScope: TenantScope; columns: Record<string, ColumnGovernance>; cdc: ChangeCapture; retention?: Record<string, Retention>; physical?: { schema?: string; table?: string; columns?: Record<string, string> }; indexes?: readonly { kind: "btree" | "unique" | "gin"; fields: Names }[]; partitionBy?: Names; sortBy?: readonly { field: string; direction: "asc" | "desc" }[] }
-export interface ModelGovernance { format: typeof DATA_GOVERNANCE_FORMAT; namespace: string; id: string; version: string; profile: QualifiedPin; entities: Record<string, StorageNeeds>; relations?: Record<string, StorageNeeds> }
+export interface ModelGovernance { format: typeof DATA_GOVERNANCE_FORMAT | typeof CANONICAL_DATA_GOVERNANCE_FORMAT; namespace: string; id: string; version: string; profile: QualifiedPin; entities: Record<string, StorageNeeds>; relations?: Record<string, StorageNeeds> }
 const SCOPE_KINDS = new Set(["uuid", "string", "text", "int", "bigint"]), PII_CATS = new Set(["identifier", "contact", "authentication", "personal", "sensitive"]);
-const ERASURE = new Set(["delete", "anonymize"]), TABLE_KEYS = ["tenantScope", "columns", "retention", "cdc", "physical", "indexes", "partitionBy", "sortBy"], V2_RE = /^2(?:\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))?$/, NORM_SUF = ".linking.normalizer is not allowed";
+const ERASURE = new Set(["delete", "anonymize"]), TABLE_KEYS = ["tenantScope", "columns", "retention", "cdc", "physical", "indexes", "partitionBy", "sortBy"], NORM_SUF = ".linking.normalizer is not allowed";
 const SQL_ID_RE = /^[A-Za-z_][A-Za-z0-9_]*$/, INDEX_KINDS = new Set(["btree", "unique", "gin"]);
 const relEnds = (r: Record<string, unknown>, f: "source" | "target"): string[] => { const raw = r[`${f}_types`] ?? r[f]; return Array.isArray(raw) ? raw as string[] : typeof raw === "string" ? [raw] : []; };
 const badKey = (k: string, p: string): string | undefined => !isNonEmptyStr(k) ? `${p} must not contain an empty key` : RESERVED_KEYS.has(k) ? `${p}.${k} is a reserved key` : undefined;
@@ -20,9 +37,9 @@ const checkScopeOp = (op: unknown, cols: Map<string, ModelAttribute>, p: string,
 const okNorm = (p: Record<string, unknown>, id: string): boolean => { const nt = p.node_types, n = isRecord(nt) && Object.hasOwn(nt, id) ? nt[id] : undefined, d = isRecord(n) && isRecord(n.linking) ? n.linking.normalizer : undefined; return isDigest(p.profile_hash) && isRecord(d) && extraKey(d, "contract", "builtins", "export", "module_sha256", "normalizer_hash") === undefined && isDigest(d.normalizer_hash); };
 function verifyN(profile: unknown): { errors: string[]; nodes?: Record<string, ModelNode>; rels?: Record<string, Record<string, unknown>> } {
   if (!isRecord(profile)) return { errors: ["profile must be an object"] };
-  const m = profile.data_model; if (!isRecord(m) || m.format !== DATA_MODEL_FORMAT) return { errors: [!isRecord(m) ? "data_model must be an object" : `data_model.format must be ${DATA_MODEL_FORMAT}`] };
+  const m = profile.data_model; if (!isRecord(m) || !isDataModelFormat(m.format)) return { errors: [!isRecord(m) ? "data_model must be an object" : DATA_MODEL_FORMAT_ERROR] };
   const mEx = extraKey(m, "format", "enums"); if (mEx !== undefined) return { errors: [`data_model.${mEx} is not allowed`] };
-  if (typeof profile.version !== "string" || !V2_RE.test(profile.version)) return { errors: ["version must be an exact major-2 version string for data_model"] };
+  const vErrors = validateDataModelVersion(m.format, profile.version); if (vErrors.length > 0) return { errors: vErrors };
   if (!isNonEmptyStr(profile.id)) return { errors: ["id is required"] };
   const ce = validateModelClosure(profile).filter((e) => !(e.startsWith("node_types.") && e.endsWith(NORM_SUF) && okNorm(profile, e.slice(11, -NORM_SUF.length)))); if (ce.length > 0) return { errors: ce };
   const nodes = profile.node_types as Record<string, Record<string, unknown>>, rels = (profile.relation_types ?? {}) as Record<string, Record<string, unknown>>, regs = (profile.registries ?? {}) as Record<string, Record<string, unknown>>, mNodes = nodes as unknown as Record<string, ModelNode>;
@@ -108,10 +125,44 @@ function checkTable(row: ModelRow, t: unknown, p: string, id: string, fk: Readon
     }
   }
 }
+/** §5 closed refusals: the policy version and its profile pin are read by the grammar of the policy's own format. */
+export type GovernanceVersionRefusal = "unknown-format" | "version-grammar" | "pin-coordinate" | "pin-id-mismatch" | "pin-version-mismatch" | "pin-digest-mismatch";
+const GOVERNANCE_REFUSALS: Record<GovernanceVersionRefusal, string> = {
+  "unknown-format": DATA_GOVERNANCE_FORMAT_ERROR,
+  "version-grammar": `version must be a canonical 0.x.y coordinate for ${CANONICAL_DATA_GOVERNANCE_FORMAT}`,
+  "pin-coordinate": `profile.pin.version must be the registered canonical coordinate ${CANONICAL_PROFILE_COORDINATE} for ${CANONICAL_DATA_GOVERNANCE_FORMAT}`,
+  "pin-id-mismatch": "profile.pin.id does not match profile id",
+  "pin-version-mismatch": "profile.pin.version does not match profile version",
+  "pin-digest-mismatch": "profile.pin.contentDigest does not match profile contentDigest",
+};
+const pinOf = (governance: Record<string, unknown>): Record<string, unknown> | undefined => isRecord(governance.profile) && isRecord(governance.profile.pin) ? governance.profile.pin : undefined;
+const isCanonicalCoordinate = (value: unknown): boolean => { const parsed = typeof value === "string" ? parseFormatVersion(value) : undefined; return parsed?.ok === true && parsed.tuple[0] === 0; };
+/** §1: a pin names an exact coordinate and digest, so a same-major PATCH or a foreign digest refuses, never a fallback. */
+const comparePin = (expected: Partial<Pin> | undefined, pin: Record<string, unknown> | undefined): GovernanceVersionRefusal | undefined => {
+  if (expected === undefined || pin === undefined) return undefined;
+  if (expected.id !== undefined && pin.id !== expected.id) return "pin-id-mismatch";
+  if (expected.version !== undefined && pin.version !== expected.version) return "pin-version-mismatch";
+  if (expected.contentDigest !== undefined && pin.contentDigest !== expected.contentDigest) return "pin-digest-mismatch";
+  return undefined;
+};
+/**
+ * §1/§5: dispatch the version and the pin on the policy format. A canonical policy states a restricted `0.x.y` version
+ * and pins the exact registered profile coordinate; a supplied expected pin is compared exactly, and the legacy `"2"`/
+ * `"2.M.P"` rules keep applying to the legacy format in their original grammar.
+ */
+export function checkGovernanceVersion(governance: unknown, expected?: Partial<Pin>): GovernanceVersionRefusal | undefined {
+  if (!isRecord(governance) || canonicalDataGovernanceFormat(governance.format) === undefined) return "unknown-format";
+  const pin = pinOf(governance);
+  if (governance.format !== CANONICAL_DATA_GOVERNANCE_FORMAT) return comparePin(expected, pin);
+  if (typeof governance.version === "string" && !isCanonicalCoordinate(governance.version)) return "version-grammar";
+  if (pin !== undefined && typeof pin.version === "string" && pin.version !== CANONICAL_PROFILE_COORDINATE) return "pin-coordinate";
+  return comparePin(expected, pin);
+}
 export function validateModelGovernance(profile: OntologyProfile | NormalizedOntologyProfile, governance: unknown): string[] {
   const n = verifyN(profile); if (n.errors.length > 0) return n.errors; if (!isRecord(governance)) return ["governance must be an object"];
   const errors: string[] = [], topEx = extraKey(governance, "format", "namespace", "id", "version", "profile", "entities", "relations"), gp = governance.profile, nodes = n.nodes!, rels = n.rels!, entities = governance.entities;
-  if (topEx !== undefined) errors.push(`${topEx} is not allowed`); if (governance.format !== DATA_GOVERNANCE_FORMAT) errors.push(`format must be ${DATA_GOVERNANCE_FORMAT}`);
+  if (topEx !== undefined) errors.push(`${topEx} is not allowed`);
+  const gVersion = checkGovernanceVersion(governance); if (gVersion !== undefined) errors.push(GOVERNANCE_REFUSALS[gVersion]);
   for (const k of ["namespace", "id", "version"] as const) if (!isTrimmedStr(governance[k])) errors.push(`${k} is required`);
   if (!isRecord(gp)) errors.push("profile must be an object");
   else { const pEx = extraKey(gp, "namespace", "pin"), pin = gp.pin; if (pEx !== undefined) errors.push(`profile.${pEx} is not allowed`); if (!isTrimmedStr(gp.namespace)) errors.push("profile.namespace is required"); if (!isRecord(pin)) errors.push("profile.pin must be an object"); else { const ex = extraKey(pin, "id", "version", "contentDigest"); if (ex !== undefined) errors.push(`profile.pin.${ex} is not allowed`); for (const k of ["id", "version"] as const) if (!isTrimmedStr(pin[k])) errors.push(`profile.pin.${k} is required`); if (!isDigest(pin.contentDigest)) errors.push("profile.pin.contentDigest must be a 64-hex sha256 digest"); } }
@@ -133,6 +184,6 @@ export function sealModelGovernance(profile: OntologyProfile | NormalizedOntolog
   const g = governance as ModelGovernance, raw = profile as Record<string, unknown>, hasNorm = Object.values(profile.node_types ?? {}).some((n) => isRecord(n) && isRecord(n.linking) && n.linking.normalizer !== undefined);
   const nHash = normalizeOntologyProfile(hasNorm ? { ...profile, node_types: Object.fromEntries(Object.entries(profile.node_types ?? {}).map(([id, n]) => isRecord(n) && isRecord(n.linking) && n.linking.normalizer !== undefined ? [id, { ...n, linking: Object.fromEntries(Object.entries(n.linking).filter(([k]) => k !== "normalizer")) }] : [id, n])) } as OntologyProfile : profile as OntologyProfile).profile_hash;
   if (hasNorm && hashOntologyProfile(profile) !== nHash) throw new Error("linking.normalizer does not match normalized profile"); else if (raw.profile_hash !== undefined && (raw.profile_hash !== nHash || hashOntologyProfile(profile) !== nHash)) throw new Error("profile_hash does not match normalized profile digest");
-  for (const [k, exp] of [["id", profile.id], ["version", profile.version], ["contentDigest", nHash]] as const) if (g.profile.pin[k] !== exp) throw new Error(`profile.pin.${k} does not match profile ${k}`);
+  const refusal = checkGovernanceVersion(g, { id: profile.id, version: profile.version as string, contentDigest: nHash }); if (refusal !== undefined) throw new Error(GOVERNANCE_REFUSALS[refusal]);
   const bytes = canonicalBytes(stripUndef(g)), digest = sha256Hex(bytes); return { bytes, byteLength: Buffer.byteLength(bytes, "utf8"), digest, pin: { namespace: g.namespace, pin: { id: g.id, version: g.version, contentDigest: digest } } };
 }
