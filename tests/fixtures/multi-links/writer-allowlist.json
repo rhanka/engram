@@ -4267,11 +4267,11 @@
   },
   {
     "file": "src/storage/corpus-head.ts",
-    "line": 24,
+    "line": 41,
     "owner": "writeDurable",
     "kind": "raw-graph-writer",
     "fingerprint": "ff9ae71a9ada7b740cc7c00701077d04667f8d6ba19282fa548f10c061934c47",
-    "reason": "Corpus head store: atomic temp-fsync-rename write of one durable head or one operation receipt, never graph state",
+    "reason": "Corpus head store: atomic temp-fsync-rename write of one durable head, one operation receipt or the retained publication request, never graph state",
     "count": 1
   }
 ]

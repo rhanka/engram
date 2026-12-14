@@ -3,12 +3,56 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { build } from "tsup";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { canonicalBytes } from "../../src/ontology-guardian/canonical.js";
 import { PUBLISH_DOMAIN, PublishError, publish, type CorpusHead } from "../../src/corpus/publish.js";
 import { acquireCorpusHeadFence } from "../../src/storage/publication-fence.js";
 import { corpusHeadPath, readCorpusHead } from "../../src/storage/corpus-head.js";
+
+/** Ordered trace of the store's own filesystem calls, plus the one injected durability fault. */
+const trace: Array<{ kind: string; path: string }> = [];
+const renames: string[] = [];
+const fault: { kind?: "mkdir" | "open" | "write" | "sync"; path?: string; after?: string; cleanup?: boolean } = {};
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  const fdPaths = new Map<number, string>();
+  const asFn = (fn: unknown) => fn as (...args: unknown[]) => unknown;
+  const matches = (path: string): boolean => fault.path !== undefined && (path === fault.path || path.startsWith(`${fault.path}/`));
+  const inject = (code: string, detail: string) => Object.assign(new Error(`${code}: simulated ${detail}`), { code });
+  return {
+    ...actual,
+    mkdirSync: (...args: unknown[]) => {
+      const path = String(args[0]);
+      trace.push({ kind: "mkdir", path });
+      if (fault.kind === "mkdir" && matches(path)) throw inject("EACCES", "directory creation refusal");
+      return asFn(actual.mkdirSync)(...args);
+    },
+    openSync: (...args: unknown[]) => {
+      const path = String(args[0]);
+      if (fault.kind === "open" && matches(path)) throw inject("ENOSPC", "temporary open refusal");
+      const fd = asFn(actual.openSync)(...args) as number;
+      fdPaths.set(fd, path);
+      return fd;
+    },
+    writeFileSync: (...args: unknown[]) => {
+      if (fault.kind === "write" && matches(fdPaths.get(Number(args[0])) ?? "")) throw inject("ENOSPC", "write refusal");
+      return asFn(actual.writeFileSync)(...args);
+    },
+    renameSync: (...args: unknown[]) => { renames.push(String(args[1])); return asFn(actual.renameSync)(...args); },
+    rmSync: (...args: unknown[]) => {
+      if (fault.cleanup === true && matches(String(args[0]))) throw inject("EIO", "cleanup refusal");
+      return asFn(actual.rmSync)(...args);
+    },
+    fsyncSync: (fd: number) => {
+      const path = fdPaths.get(fd) ?? "";
+      trace.push({ kind: "fsync", path });
+      if (fault.kind === "sync" && path === fault.path && (fault.after === undefined || renames.includes(fault.after)))
+        throw inject("EIO", "directory sync refusal");
+      return asFn(actual.fsyncSync)(fd);
+    },
+  };
+});
 
 const REPO = process.cwd();
 const sha = (bytes: string | Buffer): string => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
@@ -231,6 +275,105 @@ describe("corpus file-set head publish (C03)", () => {
     expect(existsSync(operationPath(root, winner.op))).toBe(true);
     expect(existsSync(operationPath(root, loser.op))).toBe(false);
   }, 60_000);
+
+  it("recovers the receipt of a crashed publication after a later advance", async () => {
+    const root = workdir(); const { a, b } = seed(root);
+    const first = await publish(a, null, "op-a1", { headsRoot: root });
+    // Crash window: the head commit landed, the operation receipt did not.
+    rmSync(operationPath(root, "op-a1"));
+    const second = await publish(b, head(RELEASE_A, "1"), "op-b2", { headsRoot: root });
+    expect(second.body.committed_head).toEqual(head(RELEASE_B, "2"));
+    // The advancement completes the pending receipt under the fence instead of losing it.
+    expect(JSON.parse(readFileSync(operationPath(root, "op-a1"), "utf8"))).toEqual(first);
+    // The exact retry of the crashed publication returns its original receipt and moves nothing.
+    expect(await publish(a, null, "op-a1", { headsRoot: root })).toEqual(first);
+    expect(readCorpusHead(headPathOf(root))).toMatchObject({ release_id: RELEASE_B, generation: "2" });
+  });
+
+  it("refuses a retry whose persisted expectation differs at the same generation", async () => {
+    const root = workdir(); const { a, b, c } = seed(root);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    const committed = await publish(b, head(RELEASE_A, "1"), "op-b2", { headsRoot: root });
+    rmSync(operationPath(root, "op-b2"));
+    // The same operation and generation, a release digest it never expected.
+    const lying = await publish(b, head(RELEASE_C, "1"), "op-b2", { headsRoot: root });
+    expect(lying.body).toMatchObject({ status: "conflict", committed_head: null, expected_head: head(RELEASE_C, "1") });
+    expect(lying.receipt_digest).toBe(expectedReceiptDigest(lying.body));
+    // No receipt with an expectation the authority never made is ever durable.
+    expect(JSON.parse(readFileSync(operationPath(root, "op-b2"), "utf8"))).toEqual(committed);
+    expect(await publish(b, head(RELEASE_A, "1"), "op-b2", { headsRoot: root })).toEqual(committed);
+    expect(readCorpusHead(headPathOf(root))).toMatchObject({ release_id: RELEASE_B, generation: "2" });
+  });
+
+  it("refuses a retry that changes the authority of a lost receipt", async () => {
+    const root = workdir(); const { a } = seed(root);
+    const first = await publish(a, null, "op-a1", { headsRoot: root, authority: "conductor-one" });
+    rmSync(operationPath(root, "op-a1"));
+    const foreign = await publish(a, null, "op-a1", { headsRoot: root, authority: "conductor-two" });
+    expect(foreign.body).toMatchObject({ status: "conflict", committed_head: null, authority: "conductor-two" });
+    expect(JSON.parse(readFileSync(operationPath(root, "op-a1"), "utf8"))).toEqual(first);
+    expect(await publish(a, null, "op-a1", { headsRoot: root, authority: "conductor-one" })).toEqual(first);
+  });
+
+  it("classifies the store's own failures and never lets cleanup mask them", async () => {
+    const root = workdir(); const { a } = seed(root);
+    const requests = join(root, "heads", "graphlm", "pilot", "requests");
+    const cases: Array<[string, Partial<typeof fault>]> = [
+      ["mkdir", { kind: "mkdir", path: requests }],
+      ["open", { kind: "open", path: requests }],
+      ["write", { kind: "write", path: requests, cleanup: true }],
+    ];
+    for (const [label, injected] of cases) {
+      Object.assign(fault, { kind: undefined, path: undefined, cleanup: false }, injected);
+      try {
+        await expect(publish(a, null, `op-${label}`, { headsRoot: root }), label)
+          .rejects.toMatchObject({ name: "CorpusHeadError", code: "corpus-head-unwritable" });
+      } finally { fault.kind = undefined; fault.path = undefined; fault.cleanup = false; }
+      expect(existsSync(headPathOf(root)), label).toBe(false);
+      expect(existsSync(operationPath(root, `op-${label}`)), label).toBe(false);
+    }
+  });
+
+  it("classifies a directory sync failure after the head rename as an uncertain outcome", async () => {
+    const root = workdir(); const { a } = seed(root);
+    fault.kind = "sync";
+    fault.path = join(root, "heads", "graphlm", "pilot");
+    fault.after = headPathOf(root);
+    try {
+      await expect(publish(a, null, "op-uncertain", { headsRoot: root }))
+        .rejects.toMatchObject({ name: "CorpusHeadError", code: "corpus-head-uncertain" });
+    } finally { fault.kind = undefined; fault.path = undefined; fault.after = undefined; }
+    // The rename landed: the generation is durable even though its acknowledgment is not.
+    expect(readCorpusHead(headPathOf(root))).toMatchObject({ release_id: RELEASE_A, generation: "1", operation_id: "op-uncertain" });
+    expect(existsSync(operationPath(root, "op-uncertain"))).toBe(false);
+    // The next exact call completes the receipt the failed acknowledgment left behind.
+    const recovered = await publish(a, null, "op-uncertain", { headsRoot: root });
+    expect(recovered.body).toMatchObject({ status: "published", committed_head: head(RELEASE_A, "1") });
+    expect(JSON.parse(readFileSync(operationPath(root, "op-uncertain"), "utf8"))).toEqual(recovered);
+  });
+
+  it("synchronizes a new directory entry in its parent before acknowledging", async () => {
+    const root = workdir(); const { a } = seed(root);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    const operations = join(root, "heads", "graphlm", "pilot", "operations");
+    const created = trace.findIndex((event) => event.kind === "mkdir" && event.path === operations);
+    const parentSynced = trace.findIndex((event, index) => index > created && event.kind === "fsync" && event.path === join(root, "heads", "graphlm", "pilot"));
+    expect(created).toBeGreaterThan(-1);
+    expect(parentSynced).toBeGreaterThan(created);
+  });
+
+  it("refuses a stored document that repeats a key instead of reading the last one", async () => {
+    const root = workdir(); const { a, b } = seed(root);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    const genuine = readCorpusHead(headPathOf(root)) as { operation_id: string; payload_digest: string };
+    const doubled = `{"release_id":${JSON.stringify(RELEASE_B)},"release_id":${JSON.stringify(RELEASE_A)},"generation":"1",`
+      + `"operation_id":${JSON.stringify(genuine.operation_id)},"payload_digest":${JSON.stringify(genuine.payload_digest)}}\n`;
+    writeFileSync(headPathOf(root), doubled);
+    await expect(publish(b, head(RELEASE_A, "1"), "op-b2", { headsRoot: root }))
+      .rejects.toMatchObject({ name: "CorpusHeadError", code: "corpus-head-corrupt" });
+    expect(readFileSync(headPathOf(root), "utf8")).toBe(doubled);
+    expect(existsSync(operationPath(root, "op-b2"))).toBe(false);
+  });
 });
 
 const WORKER = `
