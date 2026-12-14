@@ -73,6 +73,9 @@ const metamodelsTab = (index: string | null = null): SheetTab =>
   ({ name: "_engram_metamodels", rows: index === null ? [MM_HEAD] : [MM_HEAD, ["_workbook", "index/1", index]] });
 const indexOf = (diagrams: readonly unknown[]): string => stringifyYamlCell({ format: "engram.sheet-index/1", diagrams });
 const codes = (ds: readonly SheetDiagnostic[]): readonly string[] => ds.map((d) => d.code);
+/** A1 (§6): every accepted legacy `/1` tab reports one `info` event, so a successful import is never silent. */
+const legacyInfo = (tab: string): unknown => expect.objectContaining({ severity: "info", code: "sheet-meta-field-invalid",
+  nativeCode: "sheet-format-deprecated", path: "/format", tab, row: 2 });
 const buried = (): string[][] => [HEAD, ["entity", "entity:a", "type: node"], ["meta", "engram.diagram", "format: engram.sheet-diagram/1"]];
 /** MINOR 5: the same decoded document under host rows that are not in the canonical row order. */
 const swapEntities = (rows: readonly (readonly string[])[]): string[][] => {
@@ -110,7 +113,7 @@ describe("S7b §1.4 isDiagramTab — normalized header, marker on the first non-
     expect(isDiagramTab(rows)).toBe(false);
     const res = validateWorkbookTabs([{ name: "Numeric", rows }, tab("Diagram A")], R);
     expect(res.ok, JSON.stringify(res.diagnostics).slice(0, 600)).toBe(true);
-    expect(res.diagnostics).toEqual([expect.objectContaining({ severity: "info", code: "sheet-marker-misplaced",
+    expect(res.diagnostics).toEqual([legacyInfo("Diagram A"), expect.objectContaining({ severity: "info", code: "sheet-marker-misplaced",
       tab: "Numeric", subjectRef: "engram.diagram", row: 3 })]);
   });
 });
@@ -125,7 +128,7 @@ describe("S7b §1.6 validateWorkbookTabs — multi-view semantic equality", () =
     expect(res.tabs.map((t) => t.kind)).toEqual(["metamodels", "diagram", "diagram"]);
     expect(res.diagrams.map((d) => [d.name, d.documentId, d.viewId]))
       .toEqual([["Diagram A", "document:demo", "main"], ["Diagram B", "document:demo", "second"]]);
-    expect(res.diagnostics).toEqual([]);
+    expect(res.diagnostics).toEqual([legacyInfo("Diagram A"), legacyInfo("Diagram B")]);
   });
   it("refuses two tabs carrying the same (documentId, viewId) and still decodes both", () => {
     const res = validateWorkbookTabs([tab("Diagram A"), tab("Duplicate")], R, { profileValidator: () => [] });
@@ -158,8 +161,8 @@ describe("S7b §1.6 validateWorkbookTabs — multi-view semantic equality", () =
     const res = validateWorkbookTabs([tab("Diagram A"), tab("Duplicate", viewOf(), edited)], R);
     expect(res.ok).toBe(false);
     expect(res.diagnostics.filter((d) => d.code === "sheet-duplicate-document-id")).toHaveLength(1);
-    expect(res.tabs[0]!.diagnostics).toEqual([]);
-    expect(res.tabs[1]!.diagnostics).toEqual([expect.objectContaining({ severity: "error", code: "sheet-duplicate-document-id", tab: "Duplicate" })]);
+    expect(res.tabs[0]!.diagnostics).toEqual([legacyInfo("Diagram A")]);
+    expect(res.tabs[1]!.diagnostics).toEqual([expect.objectContaining({ severity: "error", code: "sheet-duplicate-document-id", tab: "Duplicate" }), legacyInfo("Duplicate")]);
   });
 });
 
@@ -182,7 +185,7 @@ describe("S7b §1.6/D-13 validateWorkbookTabs — advisory sheet-index-stale", (
       [MM_PART_HEAD, ["_workbook", "index/1", second, two], ["_workbook", "index/1", first, one]] as unknown as string[][];
     for (const [two, one] of [[2, 1], ["2", "1"], [2, "1"], ["2", 1]]) {
       const res = validateWorkbookTabs([{ name: "_engram_metamodels", rows: rows(two, one) }, tab("Diagram A")], R);
-      expect(res.diagnostics, JSON.stringify([two, one])).toEqual([]);
+      expect(res.diagnostics, JSON.stringify([two, one])).toEqual([legacyInfo("Diagram A")]);
     }
   });
   it("treats gapped parts and repeated unnumbered rows as unreadable (D-13)", () => {
@@ -194,7 +197,7 @@ describe("S7b §1.6/D-13 validateWorkbookTabs — advisory sheet-index-stale", (
     for (const metamodels of tabs) {
       const res = validateWorkbookTabs([metamodels, tab("Diagram A")], R);
       expect(res.ok).toBe(true);
-      expect(codes(res.diagnostics)).toEqual(["sheet-index-stale"]);
+      expect(codes(res.diagnostics)).toEqual(["sheet-meta-field-invalid", "sheet-index-stale"]);
     }
   });
   /**
@@ -206,11 +209,11 @@ describe("S7b §1.6/D-13 validateWorkbookTabs — advisory sheet-index-stale", (
     const payload = (value: unknown): string[][] =>
       [MM_PART_HEAD, ["_workbook", "index/1", agreed, 1], ["_workbook", "index/1", value, 2]] as unknown as string[][];
     const control = validateWorkbookTabs([{ name, rows: payload("") }, tab("Diagram A")], R);
-    expect(control.diagnostics, "a blank text part adds nothing, so the index still agrees").toEqual([]);
+    expect(control.diagnostics, "a blank text part adds nothing, so the index still agrees").toEqual([legacyInfo("Diagram A")]);
     const res = validateWorkbookTabs([{ name, rows: payload(123) }, tab("Diagram A")], R);
     expect(res.ok).toBe(true);
-    expect(codes(res.diagnostics)).toEqual(["sheet-index-stale"]);
-    expect(res.diagnostics[0]).toMatchObject({ severity: "info", tab: name, row: 2, path: "/value" });
+    expect(codes(res.diagnostics)).toEqual(["sheet-meta-field-invalid", "sheet-index-stale"]);
+    expect(res.diagnostics[1]).toMatchObject({ severity: "info", tab: name, row: 2, path: "/value" });
   });
   /** MAJOR 3: every rejoin of these parts reproduces `agreed`, so only the numbering rules can refuse. */
   it("treats duplicate, non-contiguous and mixed numbered/unnumbered parts as unreadable (D-13)", () => {
@@ -225,7 +228,7 @@ describe("S7b §1.6/D-13 validateWorkbookTabs — advisory sheet-index-stale", (
     for (const [label, rows] of cases) {
       const res = validateWorkbookTabs([{ name, rows }, tab("Diagram A")], R);
       expect(res.ok, label).toBe(true);
-      expect(codes(res.diagnostics), label).toEqual(["sheet-index-stale"]);
+      expect(codes(res.diagnostics), label).toEqual(["sheet-meta-field-invalid", "sheet-index-stale"]);
     }
   });
   /** MAJOR 3: the remaining part domains — `1.0` and `01` coerce to the valid position 1 under a lax parse. */
@@ -235,28 +238,28 @@ describe("S7b §1.6/D-13 validateWorkbookTabs — advisory sheet-index-stale", (
       const rows = [MM_PART_HEAD, ["_workbook", "index/1", agreed, part]] as unknown as string[][];
       const res = validateWorkbookTabs([{ name, rows }, tab("Diagram A")], R);
       expect(res.ok, String(part)).toBe(true);
-      expect(codes(res.diagnostics), String(part)).toEqual(["sheet-index-stale"]);
+      expect(codes(res.diagnostics), String(part)).toEqual(["sheet-meta-field-invalid", "sheet-index-stale"]);
     }
   });
   it("reports a stale index as a non-blocking advisory naming the metamodels tab", () => {
     const renamed = indexOf([{ documentId: "document:demo", viewId: "main", tabName: "Old name", metamodel: "mini", ref: "1.0.0" }]);
     const res = stale(renamed);
     expect(res.ok).toBe(true);
-    expect(res.diagnostics).toEqual([expect.objectContaining({ severity: "info", code: "sheet-index-stale",
+    expect(res.diagnostics).toEqual([legacyInfo("Diagram A"), expect.objectContaining({ severity: "info", code: "sheet-index-stale",
       tab: "_engram_metamodels", subjectRef: "_workbook|index/1" })]);
     expect(res.tabs[0]!.diagnostics).toEqual([expect.objectContaining({ code: "sheet-index-stale", tab: "_engram_metamodels" })]);
-    expect(res.tabs[1]!.diagnostics).toEqual([]);
+    expect(res.tabs[1]!.diagnostics).toEqual([legacyInfo("Diagram A")]);
   });
   it("treats an unreadable or foreign index value as stale without blocking the workbook", () => {
     for (const value of [stringifyYamlCell({ format: "engram.sheet-index/2", diagrams: [] }), ""]) {
       const res = stale(value);
       expect(res.ok).toBe(true);
-      expect(codes(res.diagnostics)).toEqual(["sheet-index-stale"]);
+      expect(codes(res.diagnostics)).toEqual(["sheet-meta-field-invalid", "sheet-index-stale"]);
     }
   });
   it("emits nothing when the metamodels tab carries no index row at all", () => {
     const res = validateWorkbookTabs([metamodelsTab(), tab("Diagram A")], R);
-    expect(res.diagnostics).toEqual([]);
+    expect(res.diagnostics).toEqual([legacyInfo("Diagram A")]);
   });
 });
 
@@ -265,13 +268,13 @@ describe("S7b §1.4 validateWorkbookTabs — advisory sheet-marker-misplaced", (
     const res = validateWorkbookTabs([{ name: "Sorted", rows: buried() }, tab("Diagram A")], R);
     expect(res.ok).toBe(true);
     expect(res.tabs[0]!.kind).toBe("other");
-    expect(res.diagnostics).toEqual([expect.objectContaining({ severity: "info", code: "sheet-marker-misplaced",
+    expect(res.diagnostics).toEqual([legacyInfo("Diagram A"), expect.objectContaining({ severity: "info", code: "sheet-marker-misplaced",
       tab: "Sorted", subjectRef: "engram.diagram", row: 3 })]);
   });
   it("leaves an untouched business tab and the metamodels tab alone", () => {
     const res = validateWorkbookTabs([{ name: "Contrôles", rows: [["account", "amount"], ["a", "1"]] }, metamodelsTab(), tab("Diagram A")], R);
     expect(res.ok).toBe(true);
-    expect(res.diagnostics).toEqual([]);
+    expect(res.diagnostics).toEqual([legacyInfo("Diagram A")]);
     expect(res.tabs.map((t) => t.kind)).toEqual(["other", "metamodels", "diagram"]);
   });
 });
@@ -286,7 +289,7 @@ describe("S7b §1.4 validateWorkbookTabs — the reserved metamodels name outran
     expect(res.tabs[0]!.imported).toBeUndefined();
     expect(res.diagrams.map((d) => d.name)).toEqual(["Diagram A"]);
     expect(res.ok, JSON.stringify(res.diagnostics).slice(0, 600)).toBe(true);
-    expect(res.diagnostics).toEqual([]);
+    expect(res.diagnostics).toEqual([legacyInfo("Diagram A")]);
   });
 });
 

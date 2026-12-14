@@ -16,11 +16,6 @@ import { isSemantic, markerOf, typeKeyOf } from "./shared-semantics-marker.js";
 import { stringifyYamlCell } from "./yaml-emit.js";
 import type { MetamodelResolver, SheetDiagnostic, SheetDiagnosticCode, SheetTab } from "./types.js";
 type Cells = readonly unknown[];
-const MARKER_KEYS = new Set([
-  "format", "documentId", "schemaVersion", "revision", "metamodel", "ref", "contentDigest", "profileRefs",
-  "extraMetamodels", "viewKind", "subjectRepos", "language", "ruleSheetPin", "semanticSourceTab",
-  "viewSchemaVersion", "title", "shortTitle", "description",
-]);
 function diag(tab: string, row: number, subjectRef: string, message: string,
   code: SheetDiagnosticCode = "sheet-dangling-reference", path = "/semanticSourceTab"): SheetDiagnostic {
   return { origin: "engram", severity: "error", code, nativeCode: code, path, subjectRef, message, tab, row, column: 2 };
@@ -63,12 +58,7 @@ export function importSharedSemanticTab(tab: SheetTab, tabs: readonly SheetTab[]
     && srcMarker.value["metamodel"] === linked.value["metamodel"]
     && srcMarker.value["ref"] === linked.value["ref"];
   if (!samePin) return at(`semanticSourceTab ${link} does not share documentId and metamodel/ref with this tab (§1.7)`);
-  // B1 (§1.2): the merge discards the source marker, so validate it here in full — closed keys plus S7a's readMarker.
-  const unknownKeys = Object.keys(srcMarker.value).filter((k) => !MARKER_KEYS.has(k));
-  if (unknownKeys.length > 0) {
-    return refuse(unknownKeys.map((k) => diag(source.name, srcMarker.row, k,
-      `source marker field /${k} leaves the §1.2 contract (#18)`, "sheet-meta-field-invalid", `/${k}`)));
-  }
+  // B1 (§1.2): the merge discards the source marker, so validate it here in full — S7a's closed-key `readMarker`.
   const srcRow = { cells: [], row: srcMarker.row, type: "meta", key: MARKER, value: srcMarker.value };
   const srcRead = readMarker(srcRow, (code, subjectRef, message, path, row) =>
     diag(source.name, row ?? srcMarker.row, subjectRef, message, code, path ?? ""));

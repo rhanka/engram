@@ -38,6 +38,14 @@ export function orderTree(value: unknown, first: readonly string[] = []): unknow
   return Object.fromEntries([...head, ...keys.filter((k) => !head.includes(k)).sort(sort)].map((k) => [k, orderTree(value[k])]));
 }
 
+/** §6 A1/§1.2: the closed marker key set — every key outside it leaves the legacy contract, so an r3.3-only
+ * field is refused here instead of being silently dropped. */
+export const MARKER_KEYS: ReadonlySet<string> = new Set([
+  "format", "documentId", "schemaVersion", "revision", "metamodel", "ref", "contentDigest", "profileRefs",
+  "extraMetamodels", "viewKind", "subjectRepos", "language", "ruleSheetPin", "semanticSourceTab",
+  "viewSchemaVersion", "title", "shortTitle", "description",
+]);
+
 /** §4 Stage 5 step 1: the marker mapping, every malformed §1.2 field refused (`#3`, `#18`). */
 export function readMarker(row: DecodedRow, mk: Mk): StageResult<DiagramTabMeta> {
   const raw = row.value, found: (readonly [string, string])[] = [];
@@ -63,6 +71,7 @@ export function readMarker(row: DecodedRow, mk: Mk): StageResult<DiagramTabMeta>
     || typeof pin["contentDigest"] !== "string" || !HEX.test(pin["contentDigest"])), "/ruleSheetPin");
   need(extra !== undefined && (!Array.isArray(extra) || !(extra as readonly unknown[]).every((p) => isRecord(p) && typeof p["metamodel"] === "string" && MM.test(p["metamodel"])
     && typeof p["ref"] === "string" && p["ref"] !== "" && (p["contentDigest"] === undefined || (typeof p["contentDigest"] === "string" && HEX.test(p["contentDigest"]))))), "/extraMetamodels");
+  for (const k of Object.keys(raw)) need(!MARKER_KEYS.has(k), `/${k}`, k);
   return found.length > 0 ? { ok: false, diagnostics: found.map(([path, subject]) => field(path, subject)) } : { ok: true, value: raw as unknown as DiagramTabMeta };
 }
 
