@@ -13,17 +13,17 @@ export type ViewColumnDecls = { readonly ok: true; readonly columns: readonly Vi
 /** §1.1 header normalization (trim, lowercase, NFD diacritic strip, `[\s-]+` -> `_`), shared with the A1 parser. */
 export const normalizeViewColumnHeader = (raw: string): string => normHeader(raw);
 const HEADER_RE = /^view\.[a-z][a-z0-9_.]*$/, INDEX_RE = /^(0|[1-9][0-9]*)$/, CORE_HEADERS = ["type", "key", "value", "part"], DECL_KEYS = ["header", "appliesTo", "yamlPath", "mode"];
-/** Declared presentation leaves: scalars (`theme`/`layoutMode` included) and the whole string-array `via`. */
-const DECLARED_LEAVES = new Set(["theme", "layoutMode", "via", "camera/x", "camera/y", "camera/zoom", "canvas/width", "canvas/height", "grid/size", "grid/snap"]);
+/** Declared presentation leaves as decoded token sequences: scalars (`theme`/`layoutMode` included) and the whole string-array `via`. */
+const DECLARED_LEAVES: readonly (readonly string[])[] = [["theme"], ["layoutMode"], ["via"], ["camera", "x"], ["camera", "y"], ["camera", "zoom"], ["canvas", "width"], ["canvas", "height"], ["grid", "size"], ["grid", "snap"]];
 const fail = (code: ViewColumnDeclRefusal, subjectRef: string): ViewColumnDeclFailure => Object.freeze({ ok: false, code, subjectRef });
 const unescapeToken = (token: string): string => token.replace(/~1/g, "/").replace(/~0/g, "~");
-/** Amendment §4: strict `~` escaping, first token `presentation`, no array indexes, a declared leaf. */
+/** Amendment §4: strict `~` escaping, first token `presentation`, no array indexes, a declared leaf — compared as decoded token sequences, so a `~1` inside one token never flattens into a nested leaf. */
 function pointerIsDeclared(value: unknown): boolean {
   if (typeof value !== "string" || !value.startsWith("/")) return false;
   const rawTokens = value.split("/").slice(1);
   if (rawTokens.some((token) => /~(?![01])/.test(token))) return false;
-  const tokens = rawTokens.map(unescapeToken);
-  return tokens[0] === "presentation" && !tokens.some((token) => INDEX_RE.test(token)) && DECLARED_LEAVES.has(tokens.slice(1).join("/"));
+  const tokens = rawTokens.map(unescapeToken), leaf = tokens.slice(1);
+  return tokens[0] === "presentation" && !tokens.some((token) => INDEX_RE.test(token)) && DECLARED_LEAVES.some((decl) => decl.length === leaf.length && decl.every((token, i) => token === leaf[i]));
 }
 /** Lift the raw marker `sheetColumns` value; `taken` carries resolved metamodel headers to collide against. */
 export function liftViewColumnDecls(raw: unknown, taken: readonly string[] = []): ViewColumnDecls {
