@@ -1,0 +1,28 @@
+{
+  "partitions": {
+    "L1": [
+      "Substance", "Material", "Formula", "PhysicochemicalObservation",
+      "MixtureInteractionObservation", "MaterialMarketObservation"
+    ],
+    "L2": [
+      "PerceiverProfile", "Descriptor", "Percept", "StimulusContext",
+      "PerceptualObservation", "FragranceObservation", "ProductObservation",
+      "SensoryInteractionObservation", "ReceptorVariant", "Fragrance"
+    ],
+    "L3": ["Judgement", "EvaluationPanel"],
+    "L4": ["CulturalContext", "CulturalEntity", "CulturalAssociation"],
+    "shared": [
+      "Perfume", "PerfumeVersion", "Launch", "Person", "ProfessionalRole",
+      "Authorship", "House", "PublishedReview", "Accord", "DeclaredNote",
+      "CompositionClaim", "Family", "Taxonomy", "RegulatoryRule", "RegulatoryTarget",
+      "EvidenceSource", "Assertion"
+    ]
+  },
+  "associations": {
+    "Fragrance": {
+      "stimulus": ["Substance", "Material"],
+      "perceiverProfile": "PerceiverProfile",
+      "stimulusContext": "StimulusContext"
+    }
+  }
+}
