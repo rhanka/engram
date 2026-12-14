@@ -10,6 +10,10 @@
 
 export * from "./time-reference/index.js";
 
+import { createHash } from "node:crypto";
+
+import { deepFreeze } from "./ontology-profile.js";
+import { parseFormatVersion } from "./sheet-ontology/format-version.js";
 import type { Diagnostic } from "./time-reference/index.js";
 import { SUPPORTED_MAPPING_VERSIONS, SUPPORTED_PROFILE_VERSIONS } from "./time-reference/types.js";
 
@@ -179,4 +183,42 @@ export function validateEngramMapping(v: unknown): { ok: boolean; errors: Diagno
     });
   }
   return { ok: errors.length === 0, errors };
+}
+
+export const REPO_KNOWLEDGE_NATIVE_VERSION = "0.1.0";
+export const REPO_KNOWLEDGE_TIMING_SCHEMA_FAMILY = "engram.time-reference";
+/** Closed refusals of the native coordinate: exact to PATCH and digest, never a same-major fallback. */
+export type RepoKnowledgeRefusalCode = "invalid-manifest" | "pin-mismatch" | "digest-mismatch" | "unknown-schema";
+const isRecordValue = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const textDigest = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
+const FROZEN_TIMING_LITERAL = /^engram\.time-reference\/([a-z][a-z0-9-]*)\/1$/;
+/** Canonical `0.1.0` coordinate of a frozen `/1` timing literal; every other spelling has no coordinate. */
+export function canonicalTimingSchemaVersion(literal: unknown): string | null {
+  const match = typeof literal === "string" ? FROZEN_TIMING_LITERAL.exec(literal) : null;
+  return match === null ? null : `${REPO_KNOWLEDGE_TIMING_SCHEMA_FAMILY}/${match[1]}/0.1.0`;
+}
+/** Verify `profiles/repo-knowledge/0.1.0` over the frozen `1/` bytes `read` returns for paths relative to that root. */
+export function loadRepoKnowledgeNativeRelease(read: (path: string) => string):
+  | { readonly ok: true; readonly coordinates: Readonly<Record<string, string>>; readonly resolve: (key: string) => { readonly ok: true; readonly version: string } | { readonly ok: false; readonly code: "unknown-schema" } }
+  | { readonly ok: false; readonly code: RepoKnowledgeRefusalCode } {
+  const fail = (code: RepoKnowledgeRefusalCode) => deepFreeze({ ok: false as const, code });
+  try {
+    const { profile: declared, nativePin, predecessor, schemaVersions, files } = JSON.parse(read("0.1.0/manifest.json")) as Record<string, unknown>;
+    if (!isRecordValue(nativePin) || !isRecordValue(predecessor) || !isRecordValue(schemaVersions) || !Array.isArray(files)) return fail("invalid-manifest");
+    const legacy = String(predecessor["ref"]).replace(`${REPO_KNOWLEDGE_PROFILE_ID}@`, "");
+    const version = parseFormatVersion(String(nativePin["version"]));
+    const [profileText, frozenText] = [`${legacy}/profile.json`, `${legacy}/manifest.json`].map(read) as [string, string];
+    const [profile, frozen] = [profileText, frozenText].map((text): unknown => JSON.parse(text));
+    const exact = declared === `${REPO_KNOWLEDGE_PROFILE_ID}@${REPO_KNOWLEDGE_NATIVE_VERSION}` && legacy === REPO_KNOWLEDGE_PROFILE_VERSION && nativePin["id"] === REPO_KNOWLEDGE_PROFILE_ID && version.ok && version.tuple.join(".") === REPO_KNOWLEDGE_NATIVE_VERSION && isRecordValue(profile) && profile["id"] === REPO_KNOWLEDGE_PROFILE_ID && String(profile["version"]) === legacy;
+    if (!exact) return fail("pin-mismatch");
+    if (nativePin["contentDigest"] !== textDigest(profileText) || predecessor["digest"] !== textDigest(frozenText)) return fail("digest-mismatch");
+    if (!isRecordValue(frozen) || !isRecordValue(frozen["schemaVersions"]) || !Array.isArray(frozen["files"])) return fail("invalid-manifest");
+    const keys = Object.keys(frozen["schemaVersions"]);
+    if (JSON.stringify(keys) !== JSON.stringify(Object.keys(schemaVersions))) return fail("invalid-manifest");
+    for (const key of keys) if (frozen["schemaVersions"][key] !== 1 || schemaVersions[key] !== canonicalTimingSchemaVersion(`${REPO_KNOWLEDGE_TIMING_SCHEMA_FAMILY}/${key}/1`)) return fail("pin-mismatch");
+    if (JSON.stringify(frozen["files"]) !== JSON.stringify(files)) return fail("digest-mismatch");
+    for (const { path, sha256 } of files as { path?: unknown; sha256?: unknown }[]) if (typeof path !== "string" || textDigest(read(`${legacy}/${path}`)) !== sha256) return fail("digest-mismatch");
+    const coordinates = schemaVersions as Record<string, string>;
+    return deepFreeze({ ok: true as const, coordinates, resolve: (key: string) => Object.freeze(Object.hasOwn(coordinates, key) ? { ok: true as const, version: coordinates[key]! } : { ok: false as const, code: "unknown-schema" as const }) });
+  } catch { return fail("invalid-manifest"); }
 }
