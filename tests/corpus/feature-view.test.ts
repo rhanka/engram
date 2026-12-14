@@ -6,7 +6,7 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { admitFeatureView, assertSurfacesClean, buildFeatureSurfaces, featureDigest, FeatureViewError, resolveFeatureEvidence, scanSurfaces } from "../../src/corpus/feature-view.js";
 import { configurationPins, FragmentCatalogue, snapshotFragment } from "../../src/corpus/fragment-input.js";
 import { gitObjectId } from "../../src/corpus/pilot-objects.js";
-import type { AdmittedCommittedPlan } from "../../src/corpus/sources.js";
+import { admitCommittedPlan, type AdmittedCommittedPlan } from "../../src/corpus/sources.js";
 
 const sha = (data: string | Buffer): string => `sha256:${createHash("sha256").update(data).digest("hex")}`;
 // Planted marks and suffix-only answers are assembled at run time, never spelled in an allowed file.
@@ -16,13 +16,26 @@ const hiddenMark = ["C06", "HIDDEN", "MARK"].join("-");
 const suffixAnswer = ["suffix", "Only", "Answer"].join("");
 const futureAnswer = ["future", "Fix", "Answer"].join("");
 const hiddenAnswer = ["hidden", "Only", "Answer"].join("");
+const hiddenAltAnswer = ["hidden", "Rival", "Answer"].join("");
+const FIXED_ENTRY = ["fixed", "Entry"].join("");
 const MAIN = "src/main.ts", HIDDEN = "src/hidden.ts";
 const MAIN_REF = `feat:${MAIN}`, HIDDEN_REF = `feat:${HIDDEN}`;
+// The withheld artifact is a test, not an ordinary module: it carries the answer it expects.
+const HIDDEN_TEST = ["tests", "hidden", "entry.test.ts"].join("/");
+const HIDDEN_TEST_REF = `feat:${HIDDEN_TEST}`;
+const POST_CUTOFF = "2026-02-01T00:00:00+00:00";
 const PREFIX = "export function alpha() { return 1; }\nexport function entry() { return alpha(); }\n";
 const PREFIX_LEN = Buffer.byteLength(PREFIX);
 const suffixText = (name: string, mark: string): string => `export function ${name}() { return "${mark}"; }\n`;
+const hiddenTestText = (answer: string): string => [
+  `// withheld artifact ${hiddenMark}`,
+  'import { expect, test } from "vitest";',
+  'import { entry } from "../../src/main.js";',
+  `test("entry answers", () => { expect(entry()).toBe("${answer}"); });`,
+].join("\n");
 const FULL_ONE = PREFIX + suffixText(suffixAnswer, suffixMark);
 const FULL_TWO = PREFIX + suffixText(futureAnswer, futureMark);
+const FIXED_ONE = PREFIX + suffixText(futureAnswer, futureMark) + `export function ${FIXED_ENTRY}() { return alpha(); }\n`;
 const HIDDEN_TEXT = suffixText(hiddenAnswer, hiddenMark);
 const NOTICE = Buffer.from("c06 fixture notice\n", "utf8");
 const CUTOFF = "2026-01-03T00:00:00Z";
@@ -37,9 +50,11 @@ function cleanEnv(): Record<string, string | undefined> {
   return env;
 }
 const git = (repo: string, ...args: string[]): string => execFileSync("git", args, { cwd: repo, encoding: "utf8", env: cleanEnv() }).trim();
+const gitAt = (date: string, repo: string, ...args: string[]): string =>
+  execFileSync("git", args, { cwd: repo, encoding: "utf8", env: { ...cleanEnv(), GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } }).trim();
 
 interface Built { dir: string; commit: string; tree: string; blobs: Record<string, string>; }
-let root: string; let repoOne: Built; let repoTwo: Built;
+let root: string; let repoOne: Built; let repoTwo: Built; let repoAlt: Built; let repoFuture: { base: Built; head: Built };
 function buildRepo(name: string, files: Record<string, string>): Built {
   const dir = join(root, name);
   mkdirSync(dir, { recursive: true });
@@ -53,6 +68,19 @@ function buildRepo(name: string, files: Record<string, string>): Built {
   const blobs: Record<string, string> = {};
   for (const path of Object.keys(files)) blobs[path] = git(dir, "rev-parse", `HEAD:${path}`);
   return { dir, commit: git(dir, "rev-parse", "HEAD"), tree: git(dir, "rev-parse", "HEAD^{tree}"), blobs };
+}
+// A real later descendant commit, dated after the cutoff: the plan still pins the pre-cutoff commit.
+function buildFuture(repo: Built, date: string, files: Record<string, string>): { base: Built; head: Built } {
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(join(repo.dir, dirname(path)), { recursive: true });
+    writeFileSync(join(repo.dir, path), content, "utf8");
+  }
+  gitAt(date, repo.dir, "add", "--", ...Object.keys(files));
+  gitAt(date, repo.dir, "commit", "-q", "-m", "future fix");
+  const blobs = { ...repo.blobs };
+  for (const path of Object.keys(files)) blobs[path] = git(repo.dir, "rev-parse", `HEAD:${path}`);
+  const head = { dir: repo.dir, commit: git(repo.dir, "rev-parse", "HEAD"), tree: git(repo.dir, "rev-parse", "HEAD^{tree}"), blobs };
+  return { base: repo, head };
 }
 function planTextFor(repo: Built, files: Record<string, string>): string {
   const inputs = Object.keys(files).map((path) => ({
@@ -70,8 +98,10 @@ function planTextFor(repo: Built, files: Record<string, string>): string {
     producer_pins: { extractor: sha("c06-extractor"), grammar: sha("c06-grammar"), profile: configurationPins({}).profile },
   });
 }
-const FILES_ONE = { [MAIN]: FULL_ONE, [HIDDEN]: HIDDEN_TEXT };
-const FILES_TWO = { [MAIN]: FULL_TWO, [HIDDEN]: HIDDEN_TEXT };
+const FILES_ONE = { [MAIN]: FULL_ONE, [HIDDEN]: HIDDEN_TEXT, [HIDDEN_TEST]: hiddenTestText(hiddenAnswer) };
+const FILES_TWO = { [MAIN]: FULL_TWO, [HIDDEN]: HIDDEN_TEXT, [HIDDEN_TEST]: hiddenTestText(hiddenAnswer) };
+const FILES_ALT = { [MAIN]: FULL_ONE, [HIDDEN]: HIDDEN_TEXT, [HIDDEN_TEST]: hiddenTestText(hiddenAltAnswer) };
+const FILES_FIXED = { [MAIN]: FIXED_ONE, [HIDDEN]: HIDDEN_TEXT, [HIDDEN_TEST]: hiddenTestText(hiddenAnswer) };
 type Extractor = (admitted: AdmittedCommittedPlan) => AdmittedCommittedPlan;
 function admit(repo: Built, files: Record<string, string>, prefixes: ReadonlyMap<string, number>, extractor?: Extractor): AdmittedCommittedPlan {
   return admitFeatureView({
@@ -80,11 +110,15 @@ function admit(repo: Built, files: Record<string, string>, prefixes: ReadonlyMap
   });
 }
 const prefixMap = (): Map<string, number> => new Map([[MAIN_REF, PREFIX_LEN]]);
+const codeOf = (fn: () => unknown): string => {
+  try { fn(); } catch (error) { return error instanceof FeatureViewError ? error.code : `untyped:${String(error)}`; }
+  return "no-throw";
+};
 function forbiddenFor(repo: Built, fullMain: string): string[] {
   return [
-    suffixMark, futureMark, hiddenMark, suffixAnswer, futureAnswer, hiddenAnswer,
-    repo.blobs[MAIN] as string, repo.blobs[HIDDEN] as string, repo.tree, repo.commit,
-    sha(fullMain), sha(FULL_ONE), sha(FULL_TWO), sha(HIDDEN_TEXT),
+    suffixMark, futureMark, hiddenMark, suffixAnswer, futureAnswer, hiddenAnswer, hiddenAltAnswer, HIDDEN_TEST, HIDDEN_TEST_REF,
+    repo.blobs[MAIN] as string, repo.blobs[HIDDEN] as string, repo.blobs[HIDDEN_TEST] as string, repo.tree, repo.commit,
+    sha(fullMain), sha(FULL_ONE), sha(FULL_TWO), sha(HIDDEN_TEXT), sha(hiddenTestText(hiddenAnswer)),
     Buffer.from(suffixMark, "utf8").toString("base64url"), Buffer.from(suffixMark, "utf8").toString("base64"),
   ];
 }
@@ -94,6 +128,8 @@ beforeAll(() => {
   root = mkdtempSync(join(tmp, "c06-"));
   repoOne = buildRepo("one", FILES_ONE);
   repoTwo = buildRepo("two", FILES_TWO);
+  repoAlt = buildRepo("alt", FILES_ALT);
+  repoFuture = buildFuture(buildRepo("future", FILES_ONE), POST_CUTOFF, { [MAIN]: FIXED_ONE });
 });
 afterAll(() => { if (root) rmSync(root, { recursive: true, force: true }); });
 
@@ -238,4 +274,110 @@ test("the allowed files carry no canary or derived answer", () => {
   for (const rel of ["src/corpus/feature-view.ts", "src/corpus/sources.ts", "tests/corpus/feature-view.test.ts"]) {
     expect(scanSurfaces({ [rel]: readFileSync(rel, "utf8") }, forbidden)).toEqual([]);
   }
+});
+
+test("derives a prefix-only admission identity that ignores the changed suffix", () => {
+  const one = admit(repoOne, FILES_ONE, prefixMap());
+  const two = admit(repoTwo, FILES_TWO, prefixMap());
+  expect(one.inputSha256).toMatch(/^sha256:[0-9a-f]{64}$/);
+  expect(one.inputSha256).not.toBe(sha(planTextFor(repoOne, FILES_ONE)));
+  expect(one.inputSha256).not.toBe(sha(planTextFor(repoTwo, FILES_TWO)));
+  expect(two.inputSha256).toBe(one.inputSha256);
+  expect(two).toEqual(one);
+  expect(JSON.stringify(two)).toBe(JSON.stringify(one));
+});
+
+test("refuses a feature view without authorized prefixes and an unrestricted plan", () => {
+  const args = { planText: planTextFor(repoOne, FILES_ONE), repoDir: repoOne.dir, purpose: "evaluation", split: "train", notice: NOTICE };
+  const spy = vi.fn((a: AdmittedCommittedPlan): AdmittedCommittedPlan => a);
+  expect(codeOf(() => admitFeatureView({ ...args, extractor: spy } as never))).toBe("corpus-feature-prefix");
+  expect(codeOf(() => admitFeatureView({ ...args, prefixes: undefined, extractor: spy } as never))).toBe("corpus-feature-prefix");
+  expect(codeOf(() => admitFeatureView({ ...args, prefixes: new Map<string, number>(), extractor: spy } as never))).toBe("corpus-feature-prefix");
+  expect(spy).not.toHaveBeenCalled();
+  const unrestricted = admitCommittedPlan({ ...args, extractor: (a: AdmittedCommittedPlan) => a });
+  expect(unrestricted.sources[0]?.bytes.toString("utf8")).toBe(FULL_ONE);
+  expect(codeOf(() => buildFeatureSurfaces(unrestricted))).toBe("corpus-feature-unrestricted");
+  expect(codeOf(() => featureDigest(unrestricted))).toBe("corpus-feature-unrestricted");
+  const prefix = buildFeatureSurfaces(admit(repoOne, FILES_ONE, prefixMap()));
+  const handle = prefix.evidenceHandles[0] as NonNullable<(typeof prefix.evidenceHandles)[number]>;
+  expect(codeOf(() => resolveFeatureEvidence(unrestricted, handle))).toBe("corpus-feature-unrestricted");
+  const copy = { ...admit(repoOne, FILES_ONE, prefixMap()) };
+  expect(codeOf(() => buildFeatureSurfaces(copy))).toBe("corpus-feature-unrestricted");
+});
+
+test("isolates a later descendant commit that fixes the file after the cutoff", () => {
+  const before = admit(repoOne, FILES_ONE, prefixMap());
+  const after = admit(repoFuture.base, FILES_ONE, prefixMap());
+  expect(after.sources.map((s) => s.source_ref)).toEqual([MAIN_REF]);
+  expect(featureDigest(after)).toBe(featureDigest(before));
+  const surfaces = buildFeatureSurfaces(after);
+  expect(surfaces).toEqual(buildFeatureSurfaces(before));
+  expect(surfaces.aliases.map((a) => a.name)).toEqual(["alpha", "entry"]);
+  const payload = JSON.stringify(surfaces);
+  expect(payload).not.toContain(FIXED_ENTRY);
+  expect(payload).not.toContain(futureMark);
+  const forbidden = [...forbiddenFor(repoFuture.base, FULL_ONE), futureMark, futureAnswer, FIXED_ENTRY, sha(FIXED_ONE), repoFuture.head.commit, repoFuture.head.tree, repoFuture.head.blobs[MAIN] as string];
+  expect(scanSurfaces(surfaces, forbidden)).toEqual([]);
+  expect(scanSurfaces({ inputs: after.inputs, sources: after.sources.map((s) => ({ source_ref: s.source_ref, path: s.path, tree: s.tree, blob: s.blob })) }, forbidden)).toEqual([]);
+  expect(() => admit(repoFuture.head, FILES_FIXED, prefixMap())).toThrow(/corpus-cutoff-exceeded/);
+});
+
+test("withholds a hidden test artifact that carries an answer", () => {
+  const spy = vi.fn((a: AdmittedCommittedPlan): AdmittedCommittedPlan => a);
+  const admitted = admit(repoOne, FILES_ONE, prefixMap(), spy);
+  const seen = spy.mock.calls[0]?.[0] as AdmittedCommittedPlan;
+  expect(seen.sources.map((s) => s.source_ref)).toEqual([MAIN_REF]);
+  expect(seen.inputs.map((i) => i.source_ref)).toEqual([MAIN_REF]);
+  const surfaces = buildFeatureSurfaces(admitted);
+  expect(scanSurfaces(surfaces, [...forbiddenFor(repoOne, FULL_ONE), hiddenAnswer, hiddenAltAnswer, hiddenMark])).toEqual([]);
+  expect(JSON.stringify({ inputs: admitted.inputs, surfaces })).not.toContain(HIDDEN_TEST);
+  const alt = admit(repoAlt, FILES_ALT, prefixMap());
+  expect(alt.inputSha256).toBe(admitted.inputSha256);
+  expect(alt).toEqual(admitted);
+  expect(buildFeatureSurfaces(alt)).toEqual(surfaces);
+  expect(featureDigest(alt)).toBe(featureDigest(admitted));
+});
+
+test("derives fragment nodes and edges from the authorized prefix only", () => {
+  const admitted = admit(repoOne, FILES_ONE, prefixMap());
+  const surfaces = buildFeatureSurfaces(admitted);
+  const fragment = surfaces.fragments[0] as NonNullable<(typeof surfaces.fragments)[number]>;
+  expect(fragment.payload.nodes.map((n) => n.label)).toEqual(["alpha", "entry"]);
+  expect(fragment.payload.nodes.map((n) => n.id)).toEqual([`${MAIN_REF}#alpha`, `${MAIN_REF}#entry`]);
+  expect(fragment.payload.nodes.every((n) => n.file_type === "code" && n.source_file === MAIN)).toBe(true);
+  const located = fragment.payload.nodes.map((n) => String(n.source_location));
+  expect(located).toEqual(["bytes:16-21", "bytes:54-59"]);
+  expect(located.every((l) => Number(l.split("-")[1]) <= PREFIX_LEN)).toBe(true);
+  expect(fragment.payload.edges).toHaveLength(1);
+  expect(fragment.payload.edges[0]).toMatchObject({
+    source: `${MAIN_REF}#entry`, target: `${MAIN_REF}#alpha`, relation: "calls", confidence: "EXTRACTED", source_file: MAIN,
+  });
+  const payload = JSON.stringify(fragment.payload);
+  expect(payload).toContain("alpha");
+  expect(payload).toContain("entry");
+  expect(payload).not.toContain(suffixAnswer);
+  expect(payload).not.toContain(hiddenAnswer);
+  expect(new FragmentCatalogue(admitted).admitFragment(fragment, MAIN_REF).status).toBe("stored");
+  expect(scanSurfaces({ fragments: surfaces.fragments }, forbiddenFor(repoOne, FULL_ONE))).toEqual([]);
+});
+
+test("scans binary and top-level key representations instead of dropping them", () => {
+  const binary = Buffer.from(suffixMark, "utf8");
+  expect(scanSurfaces({ probe: binary }, [suffixMark])).toEqual(["probe"]);
+  expect(scanSurfaces({ probe: { deep: binary } }, [suffixMark])).toEqual(["probe"]);
+  expect(scanSurfaces({ excerpts: [{ text: binary }] }, [suffixMark])).toEqual(["excerpts"]);
+  expect(scanSurfaces({ [suffixMark]: 1 }, [suffixMark])).toEqual(["key#0"]);
+  expect(scanSurfaces({ probe: { type: "Buffer", data: ["not-bytes"] } }, [suffixMark])).toEqual([]);
+  const caught = (() => { try { assertSurfacesClean({ [suffixMark]: 1 }, [suffixMark]); } catch (error) { return error as FeatureViewError; } return null; })();
+  expect(caught?.code).toBe("corpus-feature-canary");
+  expect((caught as Error).message).not.toContain(suffixMark);
+});
+
+test("refuses a handle whose token does not match the resolved bytes", () => {
+  const admitted = admit(repoOne, FILES_ONE, prefixMap());
+  const surfaces = buildFeatureSurfaces(admitted);
+  const alpha = surfaces.evidenceHandles.find((h) => h.token === "alpha") as NonNullable<(typeof surfaces.evidenceHandles)[number]>;
+  expect(resolveFeatureEvidence(admitted, alpha).toString("utf8")).toBe("alpha");
+  expect(() => resolveFeatureEvidence(admitted, { ...alpha, token: "alphx" })).toThrow(/corpus-feature-evidence/);
+  expect(() => resolveFeatureEvidence(admitted, { ...alpha, token: "" })).toThrow(/corpus-feature-evidence/);
 });
