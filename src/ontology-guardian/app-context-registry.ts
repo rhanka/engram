@@ -19,7 +19,7 @@ import {
   type AdmissionEntry,
 } from "./admission.js";
 import { canonicalBytes, sha256Hex } from "./canonical.js";
-import type { OntologyPayload, RegistryEnvelope } from "./catalog.js";
+import type { OntologyPayload, RegistryAsset, RegistryEnvelope } from "./catalog.js";
 import { pinsDigestOf, resultDigestOf, stableForHash } from "./digests.js";
 import type { Digest, OntologyRecord, Pin } from "./types.js";
 
@@ -39,6 +39,9 @@ export const APP_CONTEXT_CANONICAL_REF = "engram:app-context@1" as const;
 export const APP_CONTEXT_NAMESPACE = "engram" as const;
 export const APP_CONTEXT_OWNER = "engram" as const;
 export const APP_CONTEXT_CORPUS_REF = "engram:app-context-lot-corpus/1" as const;
+/** The native `0.1.0` coordinate (§5): its own exact version, never a fallback for the legacy `1`. */
+export const APP_CONTEXT_NATIVE_VERSION = "0.1.0" as const;
+export const APP_CONTEXT_NATIVE_REF = "engram:app-context@0.1.0" as const;
 
 export const APP_CONTEXT_PINNED_RAW_SHA256: Digest =
   "eb59b3165988e1a45b87363fdf34fbf050eb29e872612122cbbd0eb333618aa4";
@@ -59,12 +62,12 @@ export interface DerivedAppContextProfileDigests {
   readonly resultDigest: Digest;
 }
 
-function resolveAppContextProfilePath(): string {
+function resolveAppContextProfilePath(directory = "v1"): string {
   const here = dirname(fileURLToPath(import.meta.url));
   const candidates = [
-    resolve(here, "../../profiles/app-context/v1/profile.yaml"),
-    resolve(here, "../profiles/app-context/v1/profile.yaml"),
-    join(process.cwd(), "profiles", "app-context", "v1", "profile.yaml"),
+    resolve(here, "../../profiles/app-context", directory, "profile.yaml"),
+    resolve(here, "../profiles/app-context", directory, "profile.yaml"),
+    join(process.cwd(), "profiles", "app-context", directory, "profile.yaml"),
   ];
   for (const candidate of candidates) {
     if (existsSync(candidate)) {
@@ -397,3 +400,30 @@ export function projectAppContextAdmissionEntry(
 
 export const APP_CONTEXT_ADMISSION_ENTRY: AdmissionEntry =
   projectAppContextAdmissionEntry(PAYLOAD_APP_CONTEXT_V1);
+
+/** §4: both app-context paths — exact ref, canonical ref, schema-profile spelling, registered bytes; the native pin commits to its own normalized preimage. */
+export interface AppContextProfileAsset { readonly ref: string; readonly canonicalRef: string; readonly schemaProfile: string; readonly asset: RegistryAsset }
+export type AppContextProfileAssetRefusalCode = "invalid-ref" | "unknown-ref" | "digest-mismatch";
+export type AppContextProfileAssetResolution = ({ readonly ok: true } & AppContextProfileAsset) | { readonly ok: false; readonly code: AppContextProfileAssetRefusalCode };
+const nativeProfilePath = resolveAppContextProfilePath(APP_CONTEXT_NATIVE_VERSION), nativeProfileYaml = readFileSync(nativeProfilePath, "utf8");
+export const APP_CONTEXT_NATIVE_RAW_SHA256: Digest = sha256Hex(nativeProfileYaml);
+export const APP_CONTEXT_NATIVE_PIN: Pin = (() => {
+  const normalized = normalizeOntologyProfile(parseOntologyProfile(nativeProfileYaml, nativeProfilePath));
+  if (normalized.id !== APP_CONTEXT_PROFILE_ID || normalized.version !== APP_CONTEXT_NATIVE_VERSION) throw new Error(`Invalid native app-context profile identity at ${nativeProfilePath}`);
+  return deepFreeze({ id: normalized.id, version: normalized.version, contentDigest: hashOntologyProfile(normalized) });
+})();
+export const APP_CONTEXT_ASSET_MODEL: readonly AppContextProfileAsset[] = deepFreeze([
+  { ref: `${APP_CONTEXT_PROFILE_ID}@${APP_CONTEXT_PROFILE_VERSION}`, canonicalRef: APP_CONTEXT_CANONICAL_REF, schemaProfile: "app-context/1", asset: ENVELOPE_APP_CONTEXT_V1.assets[0]! },
+  { ref: `${APP_CONTEXT_PROFILE_ID}@${APP_CONTEXT_NATIVE_VERSION}`, canonicalRef: APP_CONTEXT_NATIVE_REF, schemaProfile: "app-context/0.1.0", asset: { role: "profile-data", path: "profiles/app-context/0.1.0/profile.yaml", mediaType: "application/yaml", sha256: APP_CONTEXT_NATIVE_RAW_SHA256 } },
+]);
+/** Exact lookup, exact to PATCH and digest (§1): an unregistered ref or digest is refused, never corrected. */
+export function resolveAppContextProfileAsset(claim: { readonly ref?: unknown; readonly digest?: unknown } | undefined): AppContextProfileAssetResolution {
+  try {
+    const { ref, digest } = claim ?? {};
+    if (typeof ref !== "string") return Object.freeze({ ok: false, code: "invalid-ref" } as const);
+    const found = APP_CONTEXT_ASSET_MODEL.find((entry) => entry.ref === ref);
+    if (found === undefined) return Object.freeze({ ok: false, code: "unknown-ref" } as const);
+    if (digest !== undefined && digest !== found.asset.sha256) return Object.freeze({ ok: false, code: "digest-mismatch" } as const);
+    return Object.freeze({ ok: true, ...found });
+  } catch { return Object.freeze({ ok: false, code: "invalid-ref" } as const); }
+}
