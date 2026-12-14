@@ -1,57 +1,63 @@
-/** F8 — packed profile compatibility: both asset generations ship, the version index resolves from packed bytes, the 0.30.0 export surface survives. */
-import { readFileSync } from "node:fs";
+/** F8 — packed profile compatibility: both generations ship and resolve from packed bytes, and the 0.30.0 export surface keeps its exact conditions. */
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 import { APP_CONTEXT_ASSET_MODEL, APP_CONTEXT_NATIVE_PIN, APP_CONTEXT_NATIVE_RAW_SHA256, APP_CONTEXT_PIN, APP_CONTEXT_PINNED_RAW_SHA256 } from "../src/ontology-guardian/app-context-registry.js";
 import { parseOntologyProfile } from "../src/ontology-profile.js";
 import { buildProfileVersionIndex } from "../src/profile-version-index.js";
-import { verifyPackedProfileCompat, runPackedProfileCompat } from "../scripts/pack-profile-compat.mjs";
+import { loadRepoKnowledgeNativeRelease } from "../src/repo-knowledge-contract.js";
+import { entryConditions, PACK_LEGACY_CONDITIONS, PACK_TMP, runPackedProfileCompat, verifyPackedProfileCompat } from "../scripts/pack-profile-compat.mjs";
+const root = join(dirname(fileURLToPath(import.meta.url)), ".."), packedPackage = join(PACK_TMP, "package");
+const read = (path: string) => readFileSync(join(packedPackage, path), "utf8");
+const [legacy, nativeProfile] = APP_CONTEXT_ASSET_MODEL.map(({ asset }) => asset.path) as [string, string];
+const release = "profiles/repo-knowledge/0.1.0/manifest.json", frozen = "profiles/repo-knowledge/1";
+/** Independent frozen pins (F6/F7): never derived from the shipped manifests, so coordinated manifest/asset drift cannot pass. */
+const PINS: Record<string, string> = {
+  [legacy]: APP_CONTEXT_PINNED_RAW_SHA256, [nativeProfile]: APP_CONTEXT_NATIVE_RAW_SHA256, [release]: "93ead969bd0f7cfdd4379bb78f9c8a767a80626421df0f5915aac1932e20223f",
+  [`${frozen}/manifest.json`]: "e46ec547f5c3ec5747a4a7085dbbf06526c6fa90fadbf080730d52fc2144fc98", [`${frozen}/profile.json`]: "ce83e7c0605d675453cd8e03ae81bafd92af75a8a0dc9cce6b820ae305658e04",
+  [`${frozen}/timing.schema.json`]: "6721c5b8c8c832a5788d6fc7139395e48d77f335da74846560877ff2fa62cb24", [`${frozen}/engram-mapping.json`]: "8ad522b49a085e0c585dc5b8ad24b5926d1ed6729e1d820e5179ef706aca2de8",
+};
+const refused = (code: string) => ({ ok: false, code }), assets = Object.entries(PINS).map(([path, sha256]) => ({ path, sha256 }));
+const index = [...APP_CONTEXT_ASSET_MODEL.map(({ ref, asset }) => ({ ref, path: asset.path })), { ref: "repo-knowledge@1", path: `${frozen}/manifest.json` }, { ref: "repo-knowledge@0.1.0", path: release }];
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const [legacy, native] = APP_CONTEXT_ASSET_MODEL.map(({ asset }) => asset.path);
-const frozen = "profiles/repo-knowledge/1", release = "profiles/repo-knowledge/0.1.0/manifest.json";
-const manifest = JSON.parse(readFileSync(join(root, release), "utf8")) as { predecessor: { digest: string }; files: { path: string; sha256: string }[] };
-const assets = [
-  { path: legacy, sha256: APP_CONTEXT_PINNED_RAW_SHA256 },
-  { path: native, sha256: APP_CONTEXT_NATIVE_RAW_SHA256 },
-  { path: release },
-  { path: `${frozen}/manifest.json`, sha256: manifest.predecessor.digest },
-  ...manifest.files.map(({ path, sha256 }) => ({ path: `${frozen}/${path}`, sha256 })),
-];
-const index = [
-  { ref: "app-context@1", path: legacy },
-  { ref: "app-context@0.1.0", path: native },
-  { ref: "repo-knowledge@1", path: `${frozen}/manifest.json` },
-  { ref: "repo-knowledge@0.1.0", path: release },
-];
-
-it("packs both profile generations and resolves the version index from the packed bytes", () => {
+it("packs both profile generations and resolves the index, the assets and the F7 release from the packed bytes", () => {
   const packed = runPackedProfileCompat({ assets, index });
-  expect(packed.ok && packed.assets).toBe(assets.length);
-  if (!packed.ok) return;
-  const load = (path: string) => parseOntologyProfile(packed.files.get(path) ?? "", path);
-  const baseRef = { namespace: "engram", ref: "app-context@1", digest: APP_CONTEXT_PIN.contentDigest };
-  const exact = { ...baseRef, ref: "app-context@0.1.0", digest: APP_CONTEXT_NATIVE_PIN.contentDigest };
-  const built = buildProfileVersionIndex([{ pin: baseRef, profile: load(legacy) }, { pin: exact, profile: load(native), baseRef }]);
+  expect(packed.ok ? [packed.declarations, packed.assets, packed.files.has(legacy) && packed.files.has(nativeProfile)] : packed.code).toEqual(packed.ok ? ["packed", assets.length, true] : "declaration-missing");
+  expect(Object.keys(PINS).every((path) => createHash("sha256").update(read(path), "utf8").digest("hex") === PINS[path])).toBe(true);
+  const baseRef = { namespace: "engram", ref: "app-context@1", digest: APP_CONTEXT_PIN.contentDigest }, exact = { ...baseRef, ref: "app-context@0.1.0", digest: APP_CONTEXT_NATIVE_PIN.contentDigest };
+  const load = (path: string) => parseOntologyProfile(read(path), path), built = buildProfileVersionIndex([{ pin: baseRef, profile: load(legacy) }, { pin: exact, profile: load(nativeProfile), baseRef }]);
   expect(built.ok && built.index.resolve(exact)).toMatchObject({ ok: true, entry: { pin: exact, baseRef } });
-  expect([packed.files.has(legacy), packed.files.has(native), packed.declarations]).toEqual([true, true, packed.built ? "packed" : "source"]);
+  expect(built.ok && built.index.resolve({ ...exact, digest: APP_CONTEXT_PIN.contentDigest })).toEqual(refused("digest-mismatch"));
+  const repo = loadRepoKnowledgeNativeRelease((path: string) => read(`profiles/repo-knowledge/${path}`));
+  expect(repo.ok && [Object.keys(repo.coordinates).length, repo.coordinates.timing, repo.resolve("cohort")]).toEqual([15, "engram.time-reference/timing/0.1.0", { ok: true, version: "engram.time-reference/cohort/0.1.0" }]);
+  expect(index.every(({ path }) => existsSync(join(packedPackage, path))) && new Set(index.map(({ ref }) => ref)).size === index.length && new Set(index.map(({ path }) => path)).size === index.length).toBe(true);
 });
 
-it("fails a missing old export, a drifted digest and a shadowed index with a closed code and never throws", () => {
-  const base = { manifest: { exports: { ".": { types: "./dist/index.d.ts", import: "./dist/index.js" } }, files: [] }, packedFiles: ["dist/index.js", "dist/index.d.ts"], legacySubpaths: ["."], read: () => "x" };
-  for (const legacySubpaths of [[".", "./profile-bundle"], [".", "./sheet-ontology/browser"]]) {
-    expect(verifyPackedProfileCompat({ ...base, legacySubpaths })).toEqual({ ok: false, code: "missing-legacy-export" });
-  }
-  expect(verifyPackedProfileCompat({ ...base, manifest: { exports: { ".": { import: "./dist/index.js" } }, files: [] } })).toEqual({ ok: false, code: "declaration-missing" });
-  expect(verifyPackedProfileCompat(base).ok).toBe(true);
-  expect(verifyPackedProfileCompat({ ...base, packedFiles: ["dist/index.js"] })).toEqual({ ok: false, code: "declaration-missing" });
-  expect(verifyPackedProfileCompat({ ...base, assets })).toEqual({ ok: false, code: "asset-missing" });
-  const shipped = { ...base, packedFiles: [...base.packedFiles, ...assets.map(({ path }) => path)] };
-  expect(verifyPackedProfileCompat({ ...shipped, assets: [{ path: legacy, sha256: "0".repeat(64) }] })).toEqual({ ok: false, code: "digest-drift" });
-  expect(verifyPackedProfileCompat({ ...shipped, read: () => { throw new Error("x"); }, assets: [{ path: legacy, sha256: "0".repeat(64) }] })).toEqual({ ok: false, code: "digest-drift" });
+it("refuses a source-only tarball, stripped conditions, drift and shadowing with closed codes, never throwing", () => {
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { exports: Record<string, unknown>; files: string[] }, declared = (node: unknown): string[] => typeof node === "string" ? [node.slice(2)] : Object.values(node as object).flatMap(declared);
+  const packedFiles = declared(manifest.exports), base = { manifest, packedFiles, read: () => "" };
+  const timeRef = manifest.exports["./time-reference"] as Record<string, string>, llmMesh = manifest.exports["./llm-mesh"] as Record<string, string>;
+  expect(Object.fromEntries(Object.entries(manifest.exports).map(([subpath, entry]) => [subpath, entryConditions(entry)]))).toEqual(PACK_LEGACY_CONDITIONS);
+  expect(verifyPackedProfileCompat(base)).toMatchObject({ ok: true, declarations: "packed", assets: 0 });
+  expect(verifyPackedProfileCompat({ ...base, packedFiles: [] })).toEqual(refused("declaration-missing"));
+  expect(verifyPackedProfileCompat({ ...base, packedFiles: packedFiles.filter((path) => path !== "dist/time-reference.cjs") })).toEqual(refused("declaration-missing"));
+  expect(verifyPackedProfileCompat({ ...base, manifest: { ...manifest, exports: { ...manifest.exports, "./time-reference": { types: timeRef.types, import: timeRef.import } } } })).toEqual(refused("declaration-missing"));
+  expect(verifyPackedProfileCompat({ ...base, manifest: { ...manifest, exports: { ...manifest.exports, "./llm-mesh": { types: llmMesh.types } } } })).toEqual(refused("declaration-missing"));
+  expect(verifyPackedProfileCompat({ ...base, legacySubpaths: [".", "./ghost"] })).toEqual(refused("missing-legacy-export"));
+  const shipped = { ...base, packedFiles: [...packedFiles, ...Object.keys(PINS)] };
+  for (const reading of [() => "x", () => { throw new Error("x"); }]) expect(verifyPackedProfileCompat({ ...shipped, assets: [{ path: legacy, sha256: "0".repeat(64) }], read: reading })).toEqual(refused("digest-drift"));
+  expect(verifyPackedProfileCompat({ ...shipped, assets: [{ path: "profiles/missing.yaml" }] })).toEqual(refused("asset-missing"));
   expect(verifyPackedProfileCompat({ ...shipped, index })).toMatchObject({ ok: true, assets: 0 });
-  expect(verifyPackedProfileCompat({ ...shipped, index: [...index, { ref: "app-context@1", path: legacy }] })).toEqual({ ok: false, code: "index-shadowed" });
-  expect(verifyPackedProfileCompat({ ...shipped, index: [{ ref: "app-context@1", path: legacy }, { ref: "app-context@0.1.0", path: legacy }] })).toEqual({ ok: false, code: "index-shadowed" });
-  for (const input of [undefined, {}, { manifest: { exports: { ".": { import: 42 } } } }]) expect(verifyPackedProfileCompat(input as never)).toEqual({ ok: false, code: "invalid-input" });
+  for (const shadowed of [[...index, { ref: "app-context@1", path: legacy }], [{ ref: "app-context@1", path: legacy }, { ref: "app-context@0.1.0", path: legacy }]]) expect(verifyPackedProfileCompat({ ...shipped, index: shadowed })).toEqual(refused("index-shadowed"));
+  for (const input of [undefined, null, {}, { manifest: { exports: { ".": { import: 42 } } } }, { ...base, assets: null, index: 42 }]) expect(verifyPackedProfileCompat(input as never)).toEqual(refused("invalid-input"));
+});
+
+it.skipIf(!existsSync(join(root, "dist", "index.js")))("resolves and executes the extracted package through both packed entry points", async () => {
+  writeFileSync(join(packedPackage, "probe.mjs"), 'export * from "@sentropic/engram";'); const esm = await import(pathToFileURL(join(packedPackage, "probe.mjs")).href) as { parseOntologyProfile: typeof parseOntologyProfile };
+  const cjs = createRequire(join(packedPackage, "package.json"))("@sentropic/engram") as typeof esm;
+  const text = readFileSync(join(packedPackage, nativeProfile), "utf8"), pin = { namespace: "engram", ref: "app-context@0.1.0", digest: APP_CONTEXT_NATIVE_PIN.contentDigest };
+  expect([esm, cjs].map((entry) => buildProfileVersionIndex([{ pin, profile: entry.parseOntologyProfile(text, nativeProfile) }])).map((result) => result.ok && result.index.resolve(pin).ok)).toEqual([true, true]);
 });
