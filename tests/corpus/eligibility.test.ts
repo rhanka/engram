@@ -86,13 +86,14 @@ function refused(action: () => unknown, suffix: string): void {
   expect(failure).toBeInstanceOf(EligibilityError);
   expect(failure).toMatchObject({ code: `corpus-eligibility-${suffix}` });
 }
-/** GraphLM's recorded acknowledgment: a closed, sealed record scoped to one (scope, purpose) pin. */
-function acknowledgment(over: Record<string, unknown> = {}): unknown {
-  const body = { schema: ACK_SCHEMA, authority: "GraphLM", scope_ref: "graphlm", purpose_ref: "pilot",
-    dependent_manifests: DEPENDENTS, ...over };
-  return { body, receipt_digest: canonicalDigest(ACK_DOMAIN, body) };
-}
-const revocable = (over: Record<string, unknown> = {}) => ({ revocable: true, acknowledgment: acknowledgment(over) });
+/** The closed acknowledgment body GraphLM records, before it is sealed with its receipt. */
+const ackBody = (over: Record<string, unknown> = {}) => ({ schema: ACK_SCHEMA, authority: "GraphLM",
+  scope_ref: "graphlm", purpose_ref: "pilot", dependent_manifests: DEPENDENTS, ...over });
+const sealed = (body: unknown) => ({ body, receipt_digest: canonicalDigest(ACK_DOMAIN, body) });
+/** GraphLM's recorded acknowledgment of one pin: pin_ref is the very digest that names the handle. */
+const acknowledgment = (pinRef: string, over: Record<string, unknown> = {}) => sealed(ackBody({ pin_ref: pinRef, ...over }));
+const revocable = (handle: PinnedHandle, over: Record<string, unknown> = {}) =>
+  ({ revocable: true, acknowledgment: acknowledgment(handle.handle_id, over) });
 const candidates = (handle: PinnedHandle): [HopResolution, HopResolution] =>
   [hop(handle, "entry", ASSERT_CALLS), hop(handle, "entry", ASSERT_USES)];
 
@@ -101,7 +102,7 @@ describe("C05 terminal exclusion", () => {
     const root = workdir(); const { a } = seed(root); const heads = headsOf(root);
     await publish(a, null, "op-a1", { headsRoot: root });
     const handle = openOn(heads, "a", clockFrom(0));
-    const managed = openManaged({ handle, binding: revocable() });
+    const managed = openManaged({ handle, binding: revocable(handle) });
     const [calls, uses] = candidates(handle);
     // Selection happens first: both supports are eligible, and selection itself discloses no byte.
     const selection = selectCandidates(managed, [calls, uses]);
@@ -131,7 +132,7 @@ describe("C05 terminal exclusion", () => {
     }
     // A lease that dies under the resolver, here through C04's own close, is terminal on the same shapes.
     const doomed = openOn(heads, "a", clockFrom(0));
-    const dying = openManaged({ handle: doomed, binding: revocable() });
+    const dying = openManaged({ handle: doomed, binding: revocable(doomed) });
     const [doomedCalls] = candidates(doomed);
     const doomedCache = materialize(dying, doomedCalls);
     close(doomed);
@@ -145,7 +146,7 @@ describe("C05 terminal exclusion", () => {
     const root = workdir(); const { a } = seed(root); const heads = headsOf(root);
     await publish(a, null, "op-a1", { headsRoot: root });
     const handle = openOn(heads, "a", clockFrom(0));
-    const managed = openManaged({ handle, binding: revocable() });
+    const managed = openManaged({ handle, binding: revocable(handle) });
     const [calls, uses] = candidates(handle);
     expect(selectCandidates(managed, [calls, uses]).selected).toEqual([ASSERT_CALLS, ASSERT_USES]);
     // The withdrawal of one selected support names the dependent manifests to invalidate and rebuild.
@@ -170,7 +171,7 @@ describe("C05 terminal exclusion", () => {
     const root = workdir(); const { a } = seed(root); const heads = headsOf(root);
     await publish(a, null, "op-a1", { headsRoot: root });
     const handle = openOn(heads, "a", clockFrom(0));
-    const managed = openManaged({ handle, binding: revocable() });
+    const managed = openManaged({ handle, binding: revocable(handle) });
     const [calls] = candidates(handle);
     const cached = materialize(managed, calls);
     // The dependent cache key is C04's: it binds the checked handle, so no entry survives another pin.
@@ -190,7 +191,7 @@ describe("C05 terminal exclusion", () => {
     const root = workdir(); const { a, b } = seed(root); const heads = headsOf(root);
     await publish(a, null, "op-a1", { headsRoot: root });
     const handle = openOn(heads, "a", clockFrom(0));
-    const managed = openManaged({ handle, binding: revocable() });
+    const managed = openManaged({ handle, binding: revocable(handle) });
     const [calls, uses] = candidates(handle);
     const cachedCalls = materialize(managed, calls), cachedUses = materialize(managed, uses);
     // A later release is published; this reader stays pinned on A@1, which is the old pin of GC:285.
@@ -208,26 +209,43 @@ describe("C05 terminal exclusion", () => {
   });
 
   it("requires GraphLM's acknowledgment of dependent-state invalidation for a revocable live input", async () => {
-    const root = workdir(); const { a } = seed(root); const heads = headsOf(root);
+    const root = workdir(); const { a, b } = seed(root); const heads = headsOf(root);
     await publish(a, null, "op-a1", { headsRoot: root });
     const handle = openOn(heads, "a", clockFrom(0));
     // No recorded acknowledgment, no managed handoff of a revocable live input.
     refused(() => openManaged({ handle, binding: { revocable: true } }), "unacknowledged");
     refused(() => openManaged({ handle, binding: { revocable: true, acknowledgment: null } }), "unacknowledged");
     refused(() => openManaged({ handle, binding: { revocable: "yes" as unknown as boolean } }), "binding");
-    const managed = openManaged({ handle, binding: revocable() });
+    const managed = openManaged({ handle, binding: revocable(handle) });
     expect(managed.manifests).toEqual(DEPENDENTS);
     // The record is closed, sealed, and scoped to the very pin it authorizes.
-    refused(() => openManaged({ handle, binding: revocable({ purpose_ref: "train" }) }), "acknowledgment");
-    refused(() => openManaged({ handle, binding: revocable({ scope_ref: "elsewhere" }) }), "acknowledgment");
-    refused(() => openManaged({ handle, binding: revocable({ dependent_manifests: [...DEPENDENTS].reverse() }) }), "acknowledgment");
-    refused(() => openManaged({ handle, binding: revocable({ dependent_manifests: [DEPENDENTS[0], DEPENDENTS[0]] }) }), "acknowledgment");
-    refused(() => openManaged({ handle, binding: revocable({ dependent_manifests: [] }) }), "acknowledgment");
-    refused(() => openManaged({ handle, binding: revocable({ dependent_manifests: ["not-a-digest"] }) }), "acknowledgment");
-    refused(() => openManaged({ handle, binding: revocable({ schema: "engram_corpus_ack_v0" }) }), "acknowledgment");
-    refused(() => openManaged({ handle, binding: revocable({ authority: " " }) }), "acknowledgment");
-    refused(() => openManaged({ handle, binding: { revocable: true, acknowledgment: { body: (acknowledgment() as { body: unknown }).body, receipt_digest: digest("nope") } } }), "acknowledgment");
-    refused(() => openManaged({ handle, binding: { revocable: true, acknowledgment: (acknowledgment() as { body: unknown }).body } }), "acknowledgment");
+    refused(() => openManaged({ handle, binding: revocable(handle, { purpose_ref: "train" }) }), "acknowledgment");
+    refused(() => openManaged({ handle, binding: revocable(handle, { scope_ref: "elsewhere" }) }), "acknowledgment");
+    refused(() => openManaged({ handle, binding: revocable(handle, { dependent_manifests: [...DEPENDENTS].reverse() }) }), "acknowledgment");
+    refused(() => openManaged({ handle, binding: revocable(handle, { dependent_manifests: [DEPENDENTS[0], DEPENDENTS[0]] }) }), "acknowledgment");
+    refused(() => openManaged({ handle, binding: revocable(handle, { dependent_manifests: [] }) }), "acknowledgment");
+    refused(() => openManaged({ handle, binding: revocable(handle, { dependent_manifests: ["not-a-digest"] }) }), "acknowledgment");
+    refused(() => openManaged({ handle, binding: revocable(handle, { schema: "engram_corpus_ack_v0" }) }), "acknowledgment");
+    refused(() => openManaged({ handle, binding: revocable(handle, { authority: " " }) }), "acknowledgment");
+    refused(() => openManaged({ handle, binding: { revocable: true, acknowledgment: { body: (acknowledgment(handle.handle_id) as { body: unknown }).body, receipt_digest: digest("nope") } } }), "acknowledgment");
+    refused(() => openManaged({ handle, binding: { revocable: true, acknowledgment: (acknowledgment(handle.handle_id) as { body: unknown }).body } }), "acknowledgment");
+    // pin_ref is required: without it one acknowledgment would satisfy every pin of this scope and purpose.
+    refused(() => openManaged({ handle, binding: { revocable: true, acknowledgment: sealed(ackBody()) } }), "acknowledgment");
+    refused(() => openManaged({ handle, binding: revocable(handle, { pin_ref: "not-a-digest" }) }), "acknowledgment");
+    // A second pin of the same scope and purpose, minted by the same GraphLM: its acknowledgment opens nothing.
+    await publish(b, head(RELEASE_A, "1"), "op-b2", { headsRoot: root });
+    const other = openOn(heads, "b", clockFrom(0));
+    expect(other.pin).toMatchObject({ scope_ref: handle.pin.scope_ref, purpose_ref: handle.pin.purpose_ref });
+    expect(other.handle_id).not.toBe(handle.handle_id);
+    let crossed: unknown;
+    try { openManaged({ handle, binding: { revocable: true, acknowledgment: acknowledgment(other.handle_id) } }); }
+    catch (error) { crossed = error; }
+    expect(crossed).toMatchObject({ code: "corpus-eligibility-acknowledgment" });
+    // The refusal names both the pin it was minted for and the pin of this handle.
+    expect((crossed as Error).message).toContain(other.handle_id);
+    expect((crossed as Error).message).toContain(handle.handle_id);
+    // A correct acknowledgment still opens, and still names the manifests to invalidate.
+    expect(openManaged({ handle, binding: revocable(handle) }).manifests).toEqual(DEPENDENTS);
     // An owned, redistributable input is not revocable: no acknowledgment, and no invalidation set.
     const owned = openManaged({ handle, binding: { revocable: false } });
     expect(owned.manifests).toEqual([]);
@@ -237,6 +255,6 @@ describe("C05 terminal exclusion", () => {
     // A closed handle opens no managed resolver at all.
     const dead = openOn(heads, "a", clockFrom(0));
     dead.closed = true;
-    refused(() => openManaged({ handle: dead, binding: revocable() }), "closed");
+    refused(() => openManaged({ handle: dead, binding: revocable(dead) }), "closed");
   });
 });
