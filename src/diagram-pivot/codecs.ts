@@ -3,9 +3,10 @@
 // contract, the closed inventories, the request validator, the plan, result and
 // pull checks, and the registry; E2 the key derivations, the rank facts, the
 // binding ledger, the sealed state, the disposition report and the reader bounds;
-// E4 the bounded XML reader and writer; P8 the formal round-trip gate and the
-// qualification registry. The raw tokenizer stays internal, so no entry
-// publishes a lexical surface without the reader's bounds.
+// E4 the bounded XML reader and writer; P8 the formal round-trip gate, the
+// closed results it reads from a codec, and the qualification registry. The raw
+// tokenizer stays internal, so no entry publishes a lexical surface without the
+// reader's bounds.
 // No codec is registered here (E3 adds the first).
 export * from "./codes.js";
 export * from "./order.js";
@@ -30,4 +31,5 @@ export * from "./pull-bound.js";
 export * from "./xml-read.js";
 export * from "./xml-write.js";
 export * from "./gate.js";
+export * from "./gate-check.js";
 export * from "./codec-registry.js";
