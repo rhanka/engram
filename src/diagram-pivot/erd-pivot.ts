@@ -37,29 +37,33 @@ function relation(foreign: ErdForeignKey, target: ErdKey): PivotRelation {
 }
 
 function refuse(path: string, message: string): ErdRefused {
-  return { status: "refused", diagnostics: Object.freeze([{ kind: "refused", code: "erd-invalid", path, message }]) };
+  return deepFreeze({ status: "refused", diagnostics: [{ kind: "refused", code: "erd-invalid", path, message }] });
 }
 
 /** Projects an admitted ERD into a validated `engram.diagram-pivot/0.1.0` document. */
 export function erdToPivot(value: unknown): ErdPivotResult {
-  const admission = readErdProfile(value);
-  if (admission.status !== "ok") return admission;
-  const erd = admission.erd;
-  const declared = new Map(erd.entities.map((entity) => [entity.entity, entity] as const));
-  const target = (foreign: ErdForeignKey): ErdKey => declared.get(foreign.to.entity)!.keys.find((key) => key.key === foreign.to.key)!;
-  const pivot: PivotDocument = {
-    format: PIVOT_FORMAT,
-    source: { ...erd.source, references: [] },
-    // The pin is the profile's own major, which the document format fixes (OD-3 b).
-    profiles: [{ id: ERD_PROFILE_ID, pin: ERD_PROFILE_ID }],
-    elements: erd.entities.map(element),
-    relations: erd.foreignKeys.map((foreign) => relation(foreign, target(foreign))),
-    views: [],
-    digests: { document: digestOfPreimage(erd), projection: {} },
-  };
-  const validated = validatePivotDocument(pivot);
-  if (validated.status === "refused") return refuse("", `the pivot refuses this projection: ${validated.diagnostics.map((one) => one.message).join("; ")}`);
-  const bytes = tryCanonicalBytes(pivot);
-  if (bytes === null) return refuse("", "the projection is not RFC 8785 JSON");
-  return deepFreeze({ status: "ok", pivot, bytes });
+  try {
+    const admission = readErdProfile(value);
+    if (admission.status !== "ok") return admission;
+    const erd = admission.erd;
+    const declared = new Map(erd.entities.map((entity) => [entity.entity, entity] as const));
+    const target = (foreign: ErdForeignKey): ErdKey => declared.get(foreign.to.entity)!.keys.find((key) => key.key === foreign.to.key)!;
+    const pivot: PivotDocument = {
+      format: PIVOT_FORMAT,
+      source: { ...erd.source, references: [] },
+      // The pin is the profile's own major, which the document format fixes (OD-3 b).
+      profiles: [{ id: ERD_PROFILE_ID, pin: ERD_PROFILE_ID }],
+      elements: erd.entities.map(element),
+      relations: erd.foreignKeys.map((foreign) => relation(foreign, target(foreign))),
+      views: [],
+      digests: { document: digestOfPreimage(erd), projection: {} },
+    };
+    const validated = validatePivotDocument(pivot);
+    if (validated.status === "refused") return refuse("", `the pivot refuses this projection: ${validated.diagnostics.map((one) => one.message).join("; ")}`);
+    const bytes = tryCanonicalBytes(pivot);
+    if (bytes === null) return refuse("", "the projection is not RFC 8785 JSON");
+    return deepFreeze({ status: "ok", pivot, bytes });
+  } catch {
+    return refuse("", "the ERD projection failed");
+  }
 }
