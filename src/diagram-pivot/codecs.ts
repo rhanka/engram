@@ -35,5 +35,6 @@ export * from "./gate.js";
 export * from "./gate-check.js";
 export * from "./codec-registry.js";
 export * from "./carrier-json/codec.js";
+export * from "./drawio/codec.js";
 export * from "./export.js";
 export * from "./import.js";
