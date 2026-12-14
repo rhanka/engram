@@ -26,7 +26,8 @@ export const CARRIER_JSON_DESCRIPTOR: CodecDescriptor = Object.freeze({
   contract: CODEC_PORT_CONTRACT, directions: Object.freeze(["import", "export"] as const),
   needsShapes: false, pivot: "full", graphical: "native", repeats: false,
 });
-export const CARRIER_JSON_ONTOLOGY: readonly string[] = Object.freeze(Array.from({ length: 28 }, (_r, i) => `R${String(i + 1).padStart(2, "0")}`));
+/** The `R` ids this codec proves: record identity, a drawn record's label, the file's canonical bytes. */
+export const CARRIER_JSON_ONTOLOGY: readonly string[] = Object.freeze(["R06", "R11", "R27"]);
 
 export interface CarrierJsonEnvelope {
   readonly semanticSubgraph: CarrierSemanticSubgraph;
