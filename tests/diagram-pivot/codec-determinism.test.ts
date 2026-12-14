@@ -39,6 +39,19 @@ describe("codec-determinism: carrier-json (E3 RED 2)", () => {
     expect(out.report).toEqual(plain.report);
   });
 
+  it("leaves its input unchanged", () => {
+    const input = request();
+    const before = canonicalBytes(input);
+    const out = exportFiles(input);
+    expect(out.status, JSON.stringify(out)).toBe("ok");
+    if (out.status !== "ok") throw new Error("unreachable");
+    expect(canonicalBytes(input)).toBe(before);
+    const bytes = out.files[0]!.bytes;
+    const copy = new Uint8Array(bytes);
+    expect(importFile({ codec: "carrier-json", bytes }).status).toBe("clean");
+    expect(bytes).toEqual(copy);
+  });
+
   it("gives byte-identical import results on a repeat run", () => {
     const bytes = written().files[0]!.bytes;
     const one = importFile({ codec: "carrier-json", bytes });

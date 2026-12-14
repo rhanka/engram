@@ -2,6 +2,7 @@
 // The file is read closed, its carrier verified, and the scene objects are
 // diffed against that carrier (P5). A tampered file never yields a partial
 // change list: it is refused or unverified with `changeList: null`.
+import { tryCanonicalBytes } from "../ontology-guardian/canonical.js";
 import { verifyCarrier } from "./carrier.js";
 import type { PivotCarrier } from "./carrier.js";
 import { CARRIER_JSON_FORMAT, CARRIER_JSON_ID } from "./carrier-json/codec.js";
@@ -26,8 +27,13 @@ const carrierUnverified = (path: string, message: string, code: "codec-carrier-m
 /** Reads one file closed: malformed bytes refuse, a failed carrier is unverified. */
 export function extractCarrierJson(bytes: Uint8Array, codec: string): CarrierExtract {
   let parsed: unknown;
-  try { parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
+  let text: string;
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); parsed = JSON.parse(text); }
   catch { return malformed("file", "the file is not UTF-8 JSON"); }
+  // R27 covers import canonicality: duplicate member names make the bytes
+  // non-canonical (a parse would silently keep only the last), so only the
+  // exact RFC 8785 bytes of the parsed value are accepted, as for the texts.
+  if (tryCanonicalBytes(parsed) !== text) return malformed("file", "the file is not RFC 8785 canonical JSON");
   if (!isRecord(parsed)) return malformed("", "the file is a JSON object");
   const diags: CodecDiagnostic[] = [];
   unknownFields(parsed, FILE_FIELDS, "", diags);

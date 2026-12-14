@@ -8,11 +8,15 @@ import { exportFiles } from "../../src/diagram-pivot/export.js";
 import { runGate } from "../../src/diagram-pivot/gate.js";
 import type { GateSubject } from "../../src/diagram-pivot/gate.js";
 import { importFile } from "../../src/diagram-pivot/import.js";
-import { baselines, corpus, envelope, request, ROWS } from "./carrier-json-fixtures.js";
+import { baselines, corpus, envelope, FRAME, objects, request, ROWS, SECTION } from "./carrier-json-fixtures.js";
 import { KEY_ALPHA, KEY_BETA, KEY_LINK, untouched } from "./diff-fixtures.js";
 
 function subject(): GateSubject {
   return { descriptor: CARRIER_JSON_DESCRIPTOR, ontology: CARRIER_JSON_ONTOLOGY, codec: { exportFiles, importFile } };
+}
+
+function withEnvelope(overrides: Record<string, unknown>) {
+  return request({ diagrams: { [SECTION]: { envelope: envelope(overrides), ranks: [], frame: FRAME } } });
 }
 
 describe("carrier-json: the gate on a real codec (E3 RED 1)", () => {
@@ -32,7 +36,12 @@ describe("carrier-json: the gate on a real codec (E3 RED 1)", () => {
     expect(qualified.codec.directions).toContain("import");
     expect(qualified.codec.directions).toContain("export");
     expect(qualified.codec.id).toBe("carrier-json");
-    for (const row of ROWS) expect(qualified.codec.ontology).toContain(row);
+    expect(qualified.codec.ontology).toEqual([...ROWS]);
+  });
+
+  it("claims only R06 R11 R27 at pivot full", () => {
+    expect(CARRIER_JSON_ONTOLOGY).toEqual(["R06", "R11", "R27"]);
+    expect(CARRIER_JSON_DESCRIPTOR.pivot).toBe("full");
   });
 
   it("declares a descriptor the registry accepts at full in both directions", () => {
@@ -90,5 +99,36 @@ describe("carrier-json: export then import (E3 RED 5)", () => {
     const read = importFile({ codec: "drawio", bytes: new TextEncoder().encode("{}") });
     expect(read.status).toBe("refused");
     expect(read.changeList).toBeNull();
+  });
+
+  it("refuses null tuples viewDocument ledger", () => {
+    for (const overrides of [
+      { tuples: null }, { viewDocument: null }, { semanticSubgraph: null },
+      { ledger: null, placements: undefined }, { objects: null }, { placements: null },
+    ]) {
+      expect(exportFiles(withEnvelope(overrides)).status, JSON.stringify(overrides)).toBe("refused");
+    }
+  });
+
+  it("refuses malformed requests closed", () => {
+    for (const bad of [null, {}, { codec: "carrier-json" }, { codec: "carrier-json", diagrams: {} },
+      { codec: "carrier-json", diagrams: { [SECTION]: { envelope: envelope(), ranks: [] } } }]) {
+      expect(exportFiles(bad as never).status).toBe("refused");
+    }
+  });
+
+  it("refuses an omitted scene object", () => {
+    const kept = objects().filter((object) => object.foreignId !== "f-beta");
+    expect(exportFiles(withEnvelope({ objects: kept })).status).toBe("refused");
+  });
+
+  it("refuses a misbound scene object", () => {
+    const moved = objects().map((object) => (object.foreignId === "f-alpha" ? { ...object, foreignId: "f-unknown" } : object));
+    expect(exportFiles(withEnvelope({ objects: moved })).status).toBe("refused");
+  });
+
+  it("refuses a styled object on export", () => {
+    const styled = objects().map((object) => (object.foreignId === "f-alpha" ? { ...object, style: "bold" } : object));
+    expect(exportFiles(withEnvelope({ objects: styled })).status).toBe("refused");
   });
 });
