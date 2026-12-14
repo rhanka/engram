@@ -8,6 +8,9 @@ import { constantDigest } from "./canonical.js";
 import { entryDigestOf, pinsDigestOf } from "./digests.js";
 import type { Digest, OntologyRecord, Pin } from "./types.js";
 import type { OntologyPayload, RegistryEnvelope } from "./catalog.js";
+import {
+  findRegistryEntry, writeCanonicalRegistryEntry, type RegistryEntryIdentity,
+} from "./registry-entry-version.js";
 import { ARCHIMATE_V2, GENERIC_V2, UML_V2, diagramPresentationBinding } from "./diagram-profiles.js";
 import type { GovernedProfile } from "./diagram-profiles.js";
 import {
@@ -448,6 +451,36 @@ export function checkContractCatalogRevision(
 /** P-ENTRY, computed externally and never embedded (§7.3.1). */
 export function envelopeEntryDigest(envelope: RegistryEnvelope): Digest {
   return entryDigestOf(envelope as unknown as Record<string, unknown>);
+}
+
+export { compareRegistryEntryVersions, findRegistryEntry } from "./registry-entry-version.js";
+export type { RefusalCode, RegistryEntryIdentity, RegistryEntryRevisionLink, WriteResult } from "./registry-entry-version.js";
+
+const historicalRevisions = [CONTRACT_QUALIFIED_REVISION, CONTRACT_FOLD_REVISION]
+  .map(({ successor, predecessor: { id, entryVersion } }) => ({
+    kind: "ontology" as const, ...successor,
+    predecessor: { kind: "ontology" as const, id, entryVersion },
+  }));
+
+type StoredDiagramEntry = { readonly entry: RegistryEnvelope; readonly predecessor?: RegistryEntryIdentity };
+
+/** Open a registry from stored entries and record each successful write in it. */
+export function createDiagramRegistry(initial: readonly (RegistryEnvelope | StoredDiagramEntry)[]) {
+  const stored = initial.map((value) => {
+    const { entry, predecessor }: StoredDiagramEntry = "entry" in value ? value : { entry: value };
+    return { entry: { ...entry }, predecessor: predecessor && { ...predecessor } };
+  });
+  return function writeCanonicalDiagramEntry<T extends RegistryEnvelope>(
+    entry: T & { readonly predecessor?: never }, predecessor?: RegistryEntryIdentity,
+  ) {
+    const links = stored.flatMap(({ entry: successor, predecessor }) => {
+      const parent = findRegistryEntry(historicalRevisions, successor)?.predecessor ?? predecessor;
+      return parent ? [{ successor, predecessor: parent }] : [];
+    });
+    const result = writeCanonicalRegistryEntry<T>({ entries: stored.map((row) => row.entry), links }, entry, predecessor);
+    if (result.ok) stored.push({ entry: { ...result.entry }, predecessor: result.link && { ...result.link.predecessor } });
+    return result;
+  };
 }
 
 /** proposed: draft G0 registry exports for archi@1 (spec/SPEC_EVOL_ARCHI_CARDS.md §2.5). */
