@@ -1,7 +1,7 @@
 // B2 (NOTE §6 row B2, amendment §2): the `occ` row → `layout.entities[k]` lift. `occ.geometry` becomes `box` in finite
 // view units (positive dimensions, fractions kept, -0 normalized), `occ.legendText` carries canvas-space Points for the
-// POPULATED legend slots only, and `presentation` keeps the pinned `{form,text,icon?,categoryRef?}` with byte-exact text
-// (LF, blank lines, final LF, literal backslash-n). B5 owns parents; B3/B4 the other maps; no throw, closed codes.
+// POPULATED legend slots only while an authored `{}` stays an empty map, so the lift is an exact inverse, and `presentation`
+// keeps the pinned `{form,text,icon?,categoryRef?}` with byte-exact text (LF, blank lines, final LF, literal backslash-n). B5 owns parents; B3/B4 the other maps; no throw, closed codes.
 import { isRecord } from "./metamodel-rows.js";
 import type { LayoutKeyEntry } from "./layout-key.js";
 /** Pinned slot bounds in code points (DS view shape `f6f3ba37`; a `legend-key` title caps at 120). */
@@ -10,7 +10,7 @@ const ENTITY_FORMS = ["card", "container", "legend", "legend-key"] as const, SLO
 export type LegendSlot = keyof typeof LEGEND_TEXT_BOUNDS; export type EntityForm = (typeof ENTITY_FORMS)[number];
 export interface Point { readonly x: number; readonly y: number } export interface Box extends Point { readonly width: number; readonly height: number }
 export type LegendText = Readonly<Partial<Record<LegendSlot, Point>>>; export interface LayoutPresentation { readonly form: EntityForm; readonly text: Readonly<Partial<Record<LegendSlot, string>>>; readonly icon?: string; readonly categoryRef?: string }
-/** One `layout.entities[key]`; `EntityCarrier` is the same fields in `occ` spelling (absent optionals omitted). */
+/** One `layout.entities[key]`; `EntityCarrier` is the same fields in `occ` spelling (absent optionals omitted, an authored empty map kept empty). */
 export interface LayoutEntity { readonly box: Box; readonly z?: number; readonly presentation?: LayoutPresentation; readonly legendText?: LegendText }
 export interface EntityCarrier { readonly geometry: Box; readonly z?: number; readonly presentation?: LayoutPresentation; readonly legendText?: LegendText }
 /** Closed refusals: an unreadable box, an unreadable z/Presentation/Point, a text slot that is unknown, non-string or
@@ -35,7 +35,7 @@ const presentationOf = (value: unknown): LayoutPresentation | LayoutEntityRefusa
   for (const ref of [icon, categoryRef]) if (ref !== undefined && (typeof ref !== "string" || ref === "")) return "invalid-entity-value";
   return Object.freeze({ form: form as EntityForm, text, ...(typeof icon === "string" ? { icon } : {}), ...(typeof categoryRef === "string" ? { categoryRef } : {}) });
 };
-/** §2 legend origins: a Point per legend slot, only where that slot's text is populated (M5, visual only). */
+/** §2 legend origins: a Point per legend slot, only where that slot's text is populated (M5, visual only); an authored `{}` stays `{}`. */
 const pointsOf = (value: unknown, text: Readonly<Partial<Record<LegendSlot, string>>>): LegendText | LayoutEntityRefusal => {
   if (value === undefined) return {}; if (!isRecord(value)) return "invalid-entity-value";
   const out: Partial<Record<LegendSlot, Point>> = {};
@@ -48,7 +48,7 @@ const lift = (value: unknown): Lifted => {
   if (box === undefined) return bad("invalid-entity-box"); if (z !== undefined && num(z) === undefined) return bad("invalid-entity-value");
   const shown = authored === undefined ? undefined : presentationOf(authored); if (typeof shown === "string") return bad(shown);
   const points = pointsOf(legendText, shown === undefined ? {} : shown.text); if (typeof points === "string") return bad(points);
-  return { ok: true, value: Object.freeze({ box, ...(z === undefined ? {} : { z: num(z) }), ...(shown === undefined ? {} : { presentation: shown }), ...(Object.keys(points).length === 0 ? {} : { legendText: points }) }) };
+  return { ok: true, value: Object.freeze({ box, ...(z === undefined ? {} : { z: num(z) }), ...(shown === undefined ? {} : { presentation: shown }), ...(legendText === undefined ? {} : { legendText: points }) }) };
 };
 /** §2 `entities`: one entry per B1 key in entry order, indexed by that key. */
 export function assembleLayoutEntities(entries: readonly LayoutKeyEntry[]): LayoutEntityAssembly {
@@ -57,7 +57,7 @@ export function assembleLayoutEntities(entries: readonly LayoutKeyEntry[]): Layo
   for (const entry of entries) { const lifted = typeof entry?.key === "string" && entry.key !== "" ? lift(entry.slice?.row?.value) : bad("invalid-entity-value"), at = typeof entry?.slice?.row?.row === "number" ? entry.slice.row.row : 0; if (!lifted.ok) return refuse(lifted.code, typeof entry?.id === "string" ? entry.id : "", at); const held: LayoutEntityEntry = Object.freeze({ key: entry.key, id: entry.id, value: lifted.value }); out.push(held); byKey.set(entry.key, held); }
   return { ok: true, entities: Object.freeze(out), byKey };
 }
-/** The inverse: the `occ` carrier this entry re-emits, absent optionals omitted and every value a fresh copy. */
+/** The inverse: the `occ` carrier this entry re-emits, absent optionals omitted, an authored empty map kept, every value a fresh copy. */
 export function entityCarrier(value: LayoutEntity): EntityCarrier {
   const presentation = value.presentation === undefined ? {} : { presentation: Object.freeze({ ...value.presentation, text: Object.freeze({ ...value.presentation.text }) }) };
   const legendText = value.legendText === undefined ? {} : { legendText: Object.freeze(Object.fromEntries(SLOTS.filter((slot) => value.legendText?.[slot] !== undefined).map((slot) => [slot, Object.freeze({ ...value.legendText?.[slot] })]))) };
