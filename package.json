@@ -106,6 +106,12 @@
     "skills/engram-memory",
     "registry/entries.v1.json",
     "profiles/app-context/v1/profile.yaml",
+    "profiles/app-context/0.1.0/profile.yaml",
+    "profiles/repo-knowledge/0.1.0/manifest.json",
+    "profiles/repo-knowledge/1/manifest.json",
+    "profiles/repo-knowledge/1/profile.json",
+    "profiles/repo-knowledge/1/timing.schema.json",
+    "profiles/repo-knowledge/1/engram-mapping.json",
     "engram-live/grammar-manifest.json"
   ],
   "scripts": {
@@ -136,6 +142,7 @@
     "test:smoke": "./scripts/smoke-test.sh",
     "test:pipeline": "vitest run tests/pipeline.test.ts",
     "test:substrate-tarball": "node scripts/substrate-tarball-acceptance.mjs",
+    "test:profile-pack": "vitest run tests/profile-pack-compat.test.ts",
     "test:all": "vitest run && npm run test:smoke",
     "prepublishOnly": "npm run build && node scripts/assert-studio-app.mjs && npm test",
     "postinstall": "node -e \"if(require('fs').existsSync('engram-memory/package.json'))require('child_process').execSync('npm --prefix engram-memory install --no-audit --no-fund',{stdio:'inherit'})\"",
