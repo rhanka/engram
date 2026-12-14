@@ -212,6 +212,8 @@ describe("C01 fixture producer grounding", () => {
       ["/** @defaultBackend */ const x = 1; /** unrelated */ function dispatch() { return blue(); }", "an annotation that documents another declaration"],
       ['const marker = "/** @defaultBackend */";\nexport function dispatch(): string {\n  return blue();\n}', "an annotation that is only string content"],
       ["// @defaultBackend\nexport function dispatch(): string {\n  return blue();\n}", "an annotation that is only a line comment"],
+      ["/** @defaultBackend-not */\nexport function dispatch(): string {\n  return blue();\n}", "a tag whose name merely starts with @defaultBackend"],
+      ["/** {@link @defaultBackend} */\nexport function dispatch(): string {\n  return blue();\n}", "an annotation that is only link text"],
     ];
     for (const [bytes, detail] of cases) {
       const result = ground(Buffer.from(bytes, "utf8"));
@@ -242,6 +244,25 @@ describe("C01 fixture producer grounding", () => {
     expect(nestedElsewhere).toMatchObject({ status: "grounded", subject: "dispatch", callee: "blue", calleeId: "route_blue" });
     if (nestedElsewhere.status !== "grounded") return;
     expect(ROUTE_A.subarray(nestedElsewhere.startUtf8, nestedElsewhere.endUtf8).toString("utf8")).toBe("blue");
+  });
+
+  it("resolves destructured and hoisted bindings with the checker and refuses two distinct backends (M2 r2)", () => {
+    const withheldFor = (bytes: Buffer, reason: string): void => {
+      expect(ground(bytes)).toMatchObject({ status: "withheld", reason });
+    };
+    const moduleBlue = "export function blue(): string {\n  return \"blue\";\n}\n";
+    // Reviewer case: a destructured parameter shadows the module binding.
+    withheldFor(Buffer.from(`${moduleBlue}/** @defaultBackend */\nexport function dispatch({ blue }: { blue: () => string }): string {\n  return blue();\n}\n`, "utf8"), "unresolved-binding");
+    // Reviewer case: a hoisted var in a block shadows the module binding.
+    withheldFor(Buffer.from(`${moduleBlue}/** @defaultBackend */\nexport function dispatch(): string {\n  if (true) { var blue = (): string => "local"; }\n  return blue();\n}\n`, "utf8"), "unresolved-binding");
+    // A block-scoped binding shadows the module binding for a return inside the block.
+    withheldFor(Buffer.from(`${moduleBlue}/** @defaultBackend */\nexport function dispatch(): string {\n  {\n    const blue = (): string => "local";\n    return blue();\n  }\n}\n`, "utf8"), "unresolved-binding");
+    // Reviewer case: two distinct backends are ambiguous, never one unambiguous backend.
+    const text = ROUTE_A.toString("utf8");
+    withheldFor(Buffer.from(text.replace("return blue();", "if (true) return green();\n  return blue();"), "utf8"), "ambiguous-return");
+    // Control: the same backend on two owned returns is one distinct backend.
+    expect(ground(Buffer.from(text.replace("return blue();", "if (true) { return blue(); }\n  return blue();"), "utf8")))
+      .toMatchObject({ status: "grounded", subject: "dispatch", callee: "blue" });
   });
 });
 
@@ -395,6 +416,8 @@ describe("C01 edit projection", () => {
     refused(() => projectEdits(rows, PIN, { replacements: [{ ...replacement, withdraw_assertion_ids: "x" }] } as never), "bad-directive");
     refused(() => projectEdits(rows, PIN, { replacements: [replacement], withdraw_assertion_ids: "x" } as never), "bad-directive");
     refused(() => projectEdits(rows, PIN, { replacements: [replacement], withdraw_assertion_ids: [null] } as never), "bad-directive");
+    refused(() => projectEdits(rows, PIN, { replacements: Array(1) } as never), "bad-directive");
+    refused(() => projectEdits(rows, PIN, { replacements: [replacement], withdraw_assertion_ids: Array(1) } as never), "bad-directive");
     expect(projectEdits(rows, PIN, { replacements: [replacement] }).applied_replacement_assertion_ids).toEqual([backendB.assertion_id]);
   });
 
