@@ -13,6 +13,7 @@ import { isRecord } from "./metamodel-rows.js";
 import { attributeSchemasOf } from "./value-codec.js";
 import type { DecodedRow, Mk, StageResult } from "./diagram-import-rows.js";
 import { mergePromoted, reconcileColumns, validColumns } from "./diagram-import-columns.js";
+import { admitSheetFormat, sheetFormatInfo } from "./sheet-format.js";
 import { attrOf, booleanAttrOf, eligibilityIn, materializeType } from "./diagram-import-schema.js";
 import type { DiagramTabMeta, MetamodelNativeStatus, MetamodelPolicy, MetamodelResolver, PortableDiagramBundle, ProfileMap, ProfileValidatorPort, ResolvedMetamodel, SheetColumn, SheetCryptoPort, SheetDiagnostic, SheetTab, ValuePolicyContext, ValuePolicyHook } from "./types.js";
 
@@ -23,7 +24,7 @@ export interface ImportDiagramOptions {
   readonly mode?: "portable" | "sheets-only"; readonly metamodelPolicy?: MetamodelPolicy;
   readonly profileValidator?: ProfileValidatorPort; readonly crypto?: SheetCryptoPort;
   readonly valuePolicyHook?: ValuePolicyHook; readonly tabName?: string; readonly tabs?: readonly SheetTab[];
-  readonly maxRows?: number; readonly maxParts?: number;
+  readonly maxRows?: number; readonly maxParts?: number; readonly legacyFormatInfo?: boolean;
 }
 export type MetamodelPolicyRefusal = { readonly metamodelStatus: MetamodelNativeStatus; readonly gapReport?: MetamodelGapReport };
 export type ImportDiagramResult =
@@ -134,7 +135,10 @@ export function importSheetRowsToDiagram(rawRows: readonly (readonly unknown[])[
   const validatedPort = options?.profileValidator, seen = validatedPort === undefined ? [] : validatedPort({ document, ...(view === undefined ? {} : { view }), meta: tabMeta });
   const allDiags = [...hookRun.value, ...seen];
   if (allDiags.some((d) => d.severity === "error")) return stop(allDiags, verdict);
-  return { ok: true, validated: validatedPort !== undefined, bundle, meta: tabMeta, ...verdict, diagnostics: sortDiagnostics(allDiags) };
+  // §6 A1 + §5: an accepted legacy `/1` tab reports exactly one `info` event per tab, only when the host
+  // opts into the envelope; every entry point reuses this pipeline once per tab, so reuse never doubles it.
+  const legacy = options?.legacyFormatInfo === true ? sheetFormatInfo(admitSheetFormat(read.value["format"]), tab, row.row) : [];
+  return { ok: true, validated: validatedPort !== undefined, bundle, meta: tabMeta, ...verdict, diagnostics: sortDiagnostics([...allDiags, ...legacy]) };
 }
 
 /** §5#5 D-11: sheet row order on import, one whole-record claim then each non-empty declared cell. */
