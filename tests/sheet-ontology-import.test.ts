@@ -287,7 +287,9 @@ describe("S7a §3.1 stage 5 — metamodel resolution, digest check and the `meta
       expect(res.metamodelStatus).toBe("native");
       expect(res.gapReport).toBeUndefined();
       expect(res.validated).toBe(false);
-      expect(res.diagnostics).toEqual([]);
+      // A1 (§6): the accepted legacy `/1` tab reports one `info` event and nothing else.
+      expect(codes(res.diagnostics)).toEqual(["sheet-meta-field-invalid"]);
+      expect(res.diagnostics[0]).toMatchObject({ severity: "info", nativeCode: "sheet-format-deprecated" });
     }
     const invalid = importSheetRowsToDiagram([HEAD, markWith(HEX_A), ENTITY], resolverOf(resolved({ projection: null, nativeStatus: "invalid" })));
     expect(invalid.ok).toBe(false);
@@ -392,7 +394,7 @@ describe("S7a §3.2 stages 3 and 6 — value decode, presentation rebuild and bu
     if (!res.ok) expect(res.diagnostics[0]).toMatchObject({ code: "sheet-column-value-conflict", message: "policy says no" });
     const tolerated = importSheetRowsToDiagram(rows, resolverOf(resolved()), { valuePolicyHook: () => [{ origin: "engram", severity: "info", code: "sheet-marker-misplaced", nativeCode: "x", path: "", subjectRef: "s", message: "advisory" }] });
     expect(tolerated.ok).toBe(true);
-    if (tolerated.ok) expect(codes(tolerated.diagnostics)).toEqual(["sheet-marker-misplaced"]);
+    if (tolerated.ok) expect(codes(tolerated.diagnostics)).toEqual(["sheet-marker-misplaced", "sheet-meta-field-invalid"]);
   });
 });
 

@@ -2982,7 +2982,8 @@
     }
    ],
    "codes": [
-    "sheet-duplicate-document-id"
+    "sheet-duplicate-document-id",
+    "sheet-meta-field-invalid"
    ]
   },
   {
@@ -3111,7 +3112,8 @@
     }
    ],
    "codes": [
-    "sheet-index-stale"
+    "sheet-index-stale",
+    "sheet-meta-field-invalid"
    ]
   },
   {
