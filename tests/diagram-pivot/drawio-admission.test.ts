@@ -2,7 +2,7 @@
 // a keyless cell is `added`, carrying its text and parent; a cell whose key or
 // ref disagrees with its carrier entry is a closed refusal.
 import { describe, expect, it } from "vitest";
-import { importDrawioFile } from "../../src/diagram-pivot/drawio/decode.js";
+import { extractDrawio, importDrawioFile } from "../../src/diagram-pivot/drawio/decode.js";
 import {
   cellById, closed, codes, editXml, rootOf, setAttr, writtenBytes,
 } from "./drawio-fixtures.js";
@@ -59,5 +59,36 @@ describe("drawio decode: keys against the carrier (C1 RED 3)", () => {
     const read = importDrawioFile({ codec: "drawio", bytes });
     closed(read);
     expect(read.status).toBe("refused");
+  });
+
+  it("refuses key removal from an existing bound cell while retaining id and ref (B1)", () => {
+    const bytes = editXml(writtenBytes(), (root) => {
+      const cell = cellById(root, "f-alpha");
+      cell.attributes = cell.attributes.filter((attribute) => attribute.name !== "engram-key");
+    });
+    const extracted = extractDrawio(bytes);
+    expect(extracted.status).toBe("refused");
+    const read = importDrawioFile({ codec: "drawio", bytes });
+    closed(read);
+    expect(read.status).toBe("refused");
+    expect(codes(read)).toContain("codec-read-malformed");
+    expect(read.diagnostics[0]?.path).toContain("f-alpha");
+  });
+
+  it("refuses duplicate contradictory carrier metadata nodes (M1)", () => {
+    const bytes = editXml(writtenBytes(), (root) => {
+      const carrier = root.children.find((child) => typeof child !== "string" && child.name === "engram-carrier");
+      if (carrier === undefined || typeof carrier === "string") throw new Error("unreachable");
+      root.children.push({
+        ...carrier,
+        attributes: carrier.attributes.map((attribute) =>
+          attribute.name === "sectionId" ? { ...attribute, value: "section-2" } : attribute),
+        children: ['{"sectionId":"section-2","carrier":{}}'],
+      });
+    });
+    const read = importDrawioFile({ codec: "drawio", bytes });
+    closed(read);
+    expect(read.status).toBe("refused");
+    expect(codes(read)).toContain("codec-read-malformed");
   });
 });
