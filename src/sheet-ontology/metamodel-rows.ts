@@ -100,7 +100,8 @@ export function checkValue(metamodel: string, ref: string, value: Record<string,
   const fail = (code: SheetDiagnosticCode, path: string, message: string): ParsedMetamodelRow => stub(metamodel, ref, [err(code, message, first, path, sub, undefined, mi + 1)], value);
   if (!MM_RE.test(metamodel)) return fail("sheet-meta-field-invalid", "/metamodel", `malformed metamodel ${metamodel}`);
   if (ref === "") return fail("sheet-meta-field-invalid", "/ref", "ref must be a non-empty string");
-  if (!FORMATS.has(String(value["format"]))) return fail("sheet-format-unsupported", "/format", `unknown metamodel format ${String(value["format"])}`);
+  const format = value["format"];
+  if (typeof format !== "string" || !FORMATS.has(format)) return fail("sheet-format-unsupported", "/format", `unknown metamodel format ${typeof format === "string" ? format : typeof format}`);
   if (value["name"] !== metamodel) return fail("sheet-meta-field-invalid", "/name", "value name must equal the metamodel column");
   if (value["version"] !== ref) return fail("sheet-meta-field-invalid", "/version", "value version must equal the ref column");
   const id = value["id"], major = deriveMajor(ref) ?? undefined;
