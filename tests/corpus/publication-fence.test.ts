@@ -1,4 +1,4 @@
-import { fork, type ChildProcess } from "node:child_process";
+import { fork, spawnSync, type ChildProcess } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -22,17 +22,18 @@ import {
 } from "../../src/storage/publication-fence.js";
 
 /**
- * The identity fault injector. A permissions fault on `/proc/<pid>/stat` (EACCES, the
- * `hidepid` case) cannot be produced without root, so it is injected at the read: when
- * `pid` is set, that one stat file fails to read and every other read is the real one.
+ * The identity fault injector. Neither an unreadable `/proc/<pid>/stat` (EACCES, the
+ * `hidepid` restrictions of another user's process) nor its absence (ENOENT, `hidepid=2`)
+ * can be produced without root, so it is injected at the read: when `pid` is set, that one
+ * stat file fails with `code` and every other read is the real one.
  */
-const unreadable = vi.hoisted(() => ({ pid: 0 }));
+const unreadable = vi.hoisted(() => ({ pid: 0, code: "EACCES" }));
 
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
   const readFileSync = ((file: unknown, options?: unknown) => {
     if (unreadable.pid !== 0 && String(file) === `/proc/${unreadable.pid}/stat`) {
-      throw Object.assign(new Error(`EACCES: permission denied, open '${String(file)}'`), { code: "EACCES" });
+      throw Object.assign(new Error(`${unreadable.code}: cannot read, open '${String(file)}'`), { code: unreadable.code });
     }
     return (actual.readFileSync as (path: unknown, settings?: unknown) => unknown)(file, options);
   }) as typeof actual.readFileSync;
@@ -74,6 +75,8 @@ const scratch: string[] = [];
 const children: ChildProcess[] = [];
 afterEach(() => {
   unreadable.pid = 0;
+  unreadable.code = "EACCES";
+  vi.restoreAllMocks();
   while (children.length > 0) children.pop()?.kill("SIGKILL");
   while (scratch.length > 0) rmSync(scratch.pop() as string, { recursive: true, force: true });
 });
@@ -325,6 +328,128 @@ describe("corpus publication fence", () => {
     expect(tickets(path)).toEqual([]);
   });
 
+  it("confirms `/proc` absence with the kill probe instead of reading ENOENT as death", async () => {
+    const root = workdir();
+    const path = headPath(root);
+    const dir = ticketsOf(path);
+    mkdirSync(dir, { recursive: true });
+
+    // A holder the kernel reports as gone for good: `/proc` answers ENOENT and the probe
+    // answers ESRCH, which is the only proof of death the fence accepts.
+    const reaped = spawnSync(process.execPath, ["-e", ""]);
+    expect(reaped.pid).toBeTypeOf("number");
+    writeFileSync(join(dir, `${reaped.pid}-reaped.json`),
+      JSON.stringify({ pid: reaped.pid, birth: "1", choosing: false, number: 0 }));
+    const first = await acquireCorpusHeadFence(path, { timeoutMs: 2000 });
+    expect(tickets(path)).toEqual([basename(first.ticketPath)]);
+    first.release();
+
+    // A live holder hidden by `hidepid=2`: the same ENOENT, but the probe answers alive. Its
+    // ticket is neither purged nor overtaken, so the acquisition refuses on the deadline.
+    const live = process.ppid;
+    const name = `${live}-hidden.json`;
+    writeFileSync(join(dir, name),
+      JSON.stringify({ pid: live, birth: birthOfPid(live), choosing: false, number: 1 }));
+    unreadable.pid = live;
+    unreadable.code = "ENOENT";
+    await expect(acquireCorpusHeadFence(path, { timeoutMs: 120 }))
+      .rejects.toMatchObject({ code: "FENCE_TIMEOUT" });
+    expect(tickets(path)).toEqual([name]);
+
+    // EPERM is the other alive answer: the pid exists, only its identity is out of reach.
+    const probe = vi.spyOn(process, "kill").mockImplementation(() => {
+      throw Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM" });
+    });
+    await expect(acquireCorpusHeadFence(path, { timeoutMs: 120 }))
+      .rejects.toMatchObject({ code: "FENCE_TIMEOUT" });
+    expect(tickets(path)).toEqual([name]);
+
+    // Any other outcome is no verdict at all: no acquisition, and no eviction either.
+    probe.mockImplementation(() => {
+      throw Object.assign(new Error("EINVAL: invalid argument"), { code: "EINVAL" });
+    });
+    await expect(acquireCorpusHeadFence(path, { timeoutMs: 120 }))
+      .rejects.toMatchObject({ code: "FENCE_UNAVAILABLE" });
+    expect(tickets(path)).toEqual([name]);
+    probe.mockRestore();
+
+    unreadable.pid = 0;
+    rmSync(join(dir, name), { force: true });
+    const fence = await acquireCorpusHeadFence(path, { timeoutMs: 2000 });
+    expect(tickets(path)).toEqual([basename(fence.ticketPath)]);
+    fence.release();
+    expect(tickets(path)).toEqual([]);
+  });
+
+  it("refuses a live ticket numbered outside the safe integers", async () => {
+    const root = workdir();
+    const path = headPath(root);
+    const dir = ticketsOf(path);
+    mkdirSync(dir, { recursive: true });
+    const birth = JSON.stringify(birthOfPid(process.pid));
+
+    // Two live holders of one pid whose number survives the parse: `1e999` is Infinity and
+    // never orders, `2^53` is exact but has no successor, so a contender reuses its number.
+    for (const number of ["1e999", "9007199254740992"]) {
+      const name = `${process.pid}-${number}.json`;
+      writeFileSync(join(dir, name), `{"pid":${process.pid},"birth":${birth},"choosing":false,"number":${number}}`);
+      await expect(acquireCorpusHeadFence(path, { timeoutMs: 2000 }))
+        .rejects.toMatchObject({ code: "FENCE_UNAVAILABLE" });
+      // Exclusion is preserved: the unbounded ticket is neither admitted nor evicted.
+      expect(tickets(path)).toEqual([name]);
+      rmSync(join(dir, name), { force: true });
+    }
+
+    const fence = await acquireCorpusHeadFence(path, { timeoutMs: 2000 });
+    expect(tickets(path)).toEqual([basename(fence.ticketPath)]);
+    fence.release();
+    expect(tickets(path)).toEqual([]);
+  });
+
+  it("refuses a successor past the safe integers instead of reusing the holder's number", async () => {
+    const root = workdir();
+    const path = headPath(root);
+    const dir = ticketsOf(path);
+    mkdirSync(dir, { recursive: true });
+    // A well-formed holder at the ceiling: its successor is 2^53, which no bakery order can
+    // advance from, so the acquisition refuses rather than mint the holder's own number.
+    const name = `${process.pid}-ceiling.json`;
+    writeFileSync(join(dir, name), JSON.stringify({
+      pid: process.pid, birth: birthOfPid(process.pid), choosing: false, number: Number.MAX_SAFE_INTEGER,
+    }));
+    await expect(acquireCorpusHeadFence(path, { timeoutMs: 2000 }))
+      .rejects.toMatchObject({ code: "FENCE_UNAVAILABLE" });
+    expect(tickets(path)).toEqual([name]);
+
+    rmSync(join(dir, name), { force: true });
+    const fence = await acquireCorpusHeadFence(path, { timeoutMs: 2000 });
+    expect(tickets(path)).toEqual([basename(fence.ticketPath)]);
+    fence.release();
+    expect(tickets(path)).toEqual([]);
+  });
+
+  it("rejects a malformed birth field before evicting on a birth mismatch", async () => {
+    const root = workdir();
+    const path = headPath(root);
+    const dir = ticketsOf(path);
+    mkdirSync(dir, { recursive: true });
+    // Births that can match no identity: a mismatch eviction would purge a live holder, so
+    // the ticket is refused as malformed before any birth comparison happens.
+    for (const [label, birth] of [["number", "0"], ["empty", "\"\""]] as const) {
+      const name = `${process.pid}-birth-${label}.json`;
+      writeFileSync(join(dir, name), `{"pid":${process.pid},"birth":${birth},"choosing":false,"number":0}`);
+      await expect(acquireCorpusHeadFence(path, { timeoutMs: 2000 }))
+        .rejects.toMatchObject({ code: "FENCE_UNAVAILABLE" });
+      expect(tickets(path)).toEqual([name]);
+      rmSync(join(dir, name), { force: true });
+    }
+
+    const fence = await acquireCorpusHeadFence(path, { timeoutMs: 2000 });
+    expect(tickets(path)).toEqual([basename(fence.ticketPath)]);
+    fence.release();
+    expect(tickets(path)).toEqual([]);
+  });
+
   it("refuses a malformed live ticket instead of admitting it into the bakery order", async () => {
     const root = workdir();
     const path = headPath(root);
@@ -340,14 +465,7 @@ describe("corpus publication fence", () => {
     // Exclusion is preserved: the unorderable ticket is neither admitted nor evicted.
     expect(tickets(path)).toEqual([name]);
 
-    // The same defect as a non-finite bound: `1e999` parses to Infinity and never orders.
-    const unbounded = `${process.pid}-unbounded.json`;
-    writeFileSync(join(dir, unbounded), `{"pid":${process.pid},"birth":${JSON.stringify(birthOfPid(process.pid))},"choosing":false,"number":1e999}`);
-    await expect(acquireCorpusHeadFence(path, { timeoutMs: 2000 }))
-      .rejects.toMatchObject({ code: "FENCE_UNAVAILABLE" });
-    expect(tickets(path).sort()).toEqual([name, unbounded]);
-
-    for (const stale of [name, unbounded]) rmSync(join(dir, stale), { force: true });
+    rmSync(join(dir, name), { force: true });
     const fence = await acquireCorpusHeadFence(path, { timeoutMs: 2000 });
     expect(tickets(path)).toEqual([basename(fence.ticketPath)]);
     fence.release();
