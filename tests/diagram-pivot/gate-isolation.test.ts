@@ -47,6 +47,25 @@ describe("gate-pivot: G3 owns every tampered copy (M3)", () => {
     expect(verdict.cases[2]).toMatchObject({ case: "G3", status: "passed" });
   });
 
+  it("copies a Buffer-backed export so scribbling callbacks cannot zero it", () => {
+    const planted = plant();
+    let exportedBytes: Uint8Array | undefined;
+    const port: GateCodec = {
+      exportFiles: (request) => {
+        const done = planted.port.exportFiles(request);
+        if (done.status !== "ok") return done;
+        exportedBytes = Buffer.from(done.files[0]!.bytes);
+        return { ...done, files: [{ ...done.files[0]!, bytes: exportedBytes }] };
+      },
+      importFile: planted.port.importFile,
+    };
+    const scribbleScript = { bytes: scribblingScript, changes: [MOVE] };
+    const verdict = runGate(subject(port), corpus({ script: scribbleScript, tamper: scribblingTamper }));
+    expect(verdict.status, JSON.stringify(verdict.diagnostics)).toBe("ok");
+    expect(decode(exportedBytes!)).not.toBeNull();
+    expect(storedBody(exportedBytes)?.boxes).toMatchObject({ [KEY_ALPHA]: BOX_ALPHA });
+  });
+
   it("keeps a read that writes through its input from disarming the next case", () => {
     const planted = plant();
     const whole: boolean[] = [];
