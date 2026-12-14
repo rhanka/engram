@@ -1,9 +1,11 @@
 // engram.codec-port/0.1 — `exportFiles` for carrier-json (lot E3, r3 §2).
 // One canonical file per section, sorted by name; the sealed state carries
-// the baselines and bindings, and the report verifies every expected key
-// against the written bytes before anything is reported verified.
+// the baselines and bindings. Verification reads the written bytes back:
+// every expected key must be bound to an observed scene object, and the
+// untouched file must import clean, before anything reports verified.
 import { CARRIER_JSON_DESCRIPTOR, CARRIER_JSON_ID, encodeCarrierJson } from "./carrier-json/codec.js";
-import { extractCarrierJson } from "./import.js";
+import { extractCarrierJson, importFile } from "./import.js";
+import { occurrenceKey } from "./keys.js";
 import { CODEC_STATE_FORMAT } from "./codes.js";
 import { invalid, refuse } from "./check-internal.js";
 import { compareCodePoints } from "./order.js";
@@ -20,6 +22,14 @@ const unknownCodec = (codec: string): Refused =>
 
 /** Writes the carrier-json files of a validated request, or refuses closed. */
 export function exportFiles(request: CodecRequest): Refused | ExportDone {
+  try {
+    return exportCarrierFiles(request);
+  } catch {
+    return refuse([invalid("", "export could not complete")]);
+  }
+}
+
+function exportCarrierFiles(request: CodecRequest): Refused | ExportDone {
   const checked = validateCodecRequest(request);
   if (checked.status !== "ok") return checked;
   const valid = checked.request;
@@ -47,12 +57,29 @@ export function exportFiles(request: CodecRequest): Refused | ExportDone {
   files.sort((left, right) => compareCodePoints(left.name, right.name));
   bindings.sort((left, right) => compareCodePoints(left.foreignId, right.foreignId));
   // The report attests the bytes, so re-read each file before sealing it.
+  // Found keys come from the observed scene objects and their carrier
+  // bindings, never from the tuples alone; the untouched file must then
+  // import clean, or an omitted or misbound object would escape a `full`
+  // report built on tuples round-tripping through their own serialization.
   for (const file of files) {
     const read = extractCarrierJson(file.bytes, CARRIER_JSON_ID);
     if (read.status !== "ok") return refuse(read.diagnostics);
-    for (const tuple of read.carrier.tuples) found.push({ sectionId: read.sectionId, key: tuple.key });
+    const bound = new Map((read.carrier.ledger ?? []).map((entry) => [entry.foreignId, entry.key]));
+    for (const object of read.observation.objects) {
+      let key = bound.get(object.foreignId);
+      if (key === undefined && object.ref !== undefined) {
+        const derived = occurrenceKey({ viewId: read.carrier.viewId, recordRef: object.ref });
+        if (derived.status === "ok") key = derived.key;
+      }
+      if (key !== undefined) found.push({ sectionId: read.sectionId, key });
+    }
+    const imported = importFile({ codec: CARRIER_JSON_ID, bytes: file.bytes });
+    if (imported.status !== "clean") {
+      return refuse(imported.diagnostics.length > 0 ? imported.diagnostics
+        : [invalid("file", `the written file does not import clean: ${file.name}`)]);
+    }
   }
-  const report = verifiedReport({ expected, found, pivot: "full", strict: valid.strict });
+  const report = verifiedReport({ expected, found, pivot: CARRIER_JSON_DESCRIPTOR.pivot, strict: valid.strict });
   if (report.status !== "ok") return report;
   const sealed = sealState({
     codec: CARRIER_JSON_ID, version: CARRIER_JSON_DESCRIPTOR.version,

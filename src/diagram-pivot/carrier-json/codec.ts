@@ -6,6 +6,7 @@
 import { tryCanonicalBytes } from "../../ontology-guardian/canonical.js";
 import { sealCarrier } from "../carrier.js";
 import type { PivotCarrier } from "../carrier.js";
+import { validSemanticSubgraph, validViewDocument } from "../carrier-projection.js";
 import type { CarrierSemanticSubgraph, CarrierViewDocument } from "../carrier-projection.js";
 import { CODEC_PORT_CONTRACT } from "../codes.js";
 import { invalid, isRecord, missing, refuse, unknownFields } from "../check-internal.js";
@@ -26,7 +27,13 @@ export const CARRIER_JSON_DESCRIPTOR: CodecDescriptor = Object.freeze({
   contract: CODEC_PORT_CONTRACT, directions: Object.freeze(["import", "export"] as const),
   needsShapes: false, pivot: "full", graphical: "native", repeats: false,
 });
-/** The `R` ids this codec proves: record identity, a drawn record's label, the file's canonical bytes. */
+/**
+ * The `R` ids this codec proves: record identity, a drawn record's label, the
+ * file's canonical bytes. `pivot: "full"` above means lossless within this
+ * declared carrier scope only (r3: the file alone returns the document and
+ * view byte-equal) — the sealed carrier plus its scene objects. It is not
+ * support for the 28-row ontology: a host reads these rows, never the class.
+ */
 export const CARRIER_JSON_ONTOLOGY: readonly string[] = Object.freeze(["R06", "R11", "R27"]);
 
 export interface CarrierJsonEnvelope {
@@ -47,6 +54,22 @@ function readEnvelope(value: unknown, path: string, diags: CodecDiagnostic[]): C
   unknownFields(value, ENVELOPE_FIELDS, path, diags);
   for (const field of ENVELOPE_REQUIRED) {
     if (!Object.hasOwn(value, field) || value[field] === undefined) diags.push(missing(`${path}.${field}`, `${field} is required`));
+  }
+  // Types before any access: a present-but-null field (tuples, viewDocument,
+  // ledger) must refuse here, never throw in the derivations below.
+  if (value.semanticSubgraph !== undefined && !validSemanticSubgraph(value.semanticSubgraph)) {
+    diags.push(invalid(`${path}.semanticSubgraph`, "semanticSubgraph is a semantic subgraph"));
+  }
+  if (value.viewDocument !== undefined && !validViewDocument(value.viewDocument)) {
+    diags.push(invalid(`${path}.viewDocument`, "viewDocument is a view document"));
+  }
+  const recordArray = (field: string): boolean =>
+    value[field] === undefined || (Array.isArray(value[field]) && (value[field] as unknown[]).every(isRecord));
+  if (!recordArray("tuples")) diags.push(invalid(`${path}.tuples`, "tuples is an array of keyed occurrences"));
+  if (!recordArray("objects")) diags.push(invalid(`${path}.objects`, "objects is an array of observed objects"));
+  if (!recordArray("ledger")) diags.push(invalid(`${path}.ledger`, "ledger is an array of binding entries"));
+  if (value.placements !== undefined && !isRecord(value.placements)) {
+    diags.push(invalid(`${path}.placements`, "placements is a record of placements"));
   }
   return diags.length === 0 ? (value as unknown as CarrierJsonEnvelope) : undefined;
 }
@@ -106,6 +129,11 @@ export function encodeCarrierJson(sectionId: string, diagram: DiagramInput): Car
     viewId: carrier.viewId, frame: carrier.frame, objects: envelope.objects,
   });
   if (read.status !== "ok") return read;
+  // The carrier has no style slot, so a styled object could not be verified
+  // on import: refuse it here instead of reporting it written losslessly.
+  if (read.observation.objects.some((object) => object.style !== undefined)) {
+    return refuse([invalid(`${path}.objects`, "carrier-json carries no style: a styled object cannot be verified")]);
+  }
   const text = tryCanonicalBytes({
     format: CARRIER_JSON_FORMAT, codec: CARRIER_JSON_ID, sectionId, carrier, objects: read.observation.objects,
   });

@@ -52,6 +52,14 @@ describe("carrier-json import: tamper (E3 RED 4)", () => {
     refusedClosed(importFile({ codec: "carrier-json", bytes: encodeBody(altered) }));
   });
 
+  it("refuses duplicate JSON members", () => {
+    const text = new TextDecoder().decode(writtenBytes());
+    const marker = '"format":"engram.carrier-json/0.1.0"';
+    const dup = text.replace(marker, `${marker},${marker}`);
+    expect(dup).not.toBe(text);
+    refusedClosed(importFile({ codec: "carrier-json", bytes: new TextEncoder().encode(dup) }));
+  });
+
   it("refuses non-JSON and non-object bytes closed", () => {
     refusedClosed(importFile({ codec: "carrier-json", bytes: new TextEncoder().encode("not json") }));
     refusedClosed(importFile({ codec: "carrier-json", bytes: new TextEncoder().encode("[]") }));
