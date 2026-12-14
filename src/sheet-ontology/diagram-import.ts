@@ -24,7 +24,7 @@ export interface ImportDiagramOptions {
   readonly mode?: "portable" | "sheets-only"; readonly metamodelPolicy?: MetamodelPolicy;
   readonly profileValidator?: ProfileValidatorPort; readonly crypto?: SheetCryptoPort;
   readonly valuePolicyHook?: ValuePolicyHook; readonly tabName?: string; readonly tabs?: readonly SheetTab[];
-  readonly maxRows?: number; readonly maxParts?: number; readonly legacyFormatInfo?: boolean;
+  readonly maxRows?: number; readonly maxParts?: number;
 }
 export type MetamodelPolicyRefusal = { readonly metamodelStatus: MetamodelNativeStatus; readonly gapReport?: MetamodelGapReport };
 export type ImportDiagramResult =
@@ -135,9 +135,9 @@ export function importSheetRowsToDiagram(rawRows: readonly (readonly unknown[])[
   const validatedPort = options?.profileValidator, seen = validatedPort === undefined ? [] : validatedPort({ document, ...(view === undefined ? {} : { view }), meta: tabMeta });
   const allDiags = [...hookRun.value, ...seen];
   if (allDiags.some((d) => d.severity === "error")) return stop(allDiags, verdict);
-  // §6 A1 + §5: an accepted legacy `/1` tab reports exactly one `info` event per tab, only when the host
-  // opts into the envelope; every entry point reuses this pipeline once per tab, so reuse never doubles it.
-  const legacy = options?.legacyFormatInfo === true ? sheetFormatInfo(admitSheetFormat(read.value["format"]), tab, row.row) : [];
+  // §6 A1 + §5: an accepted legacy `/1` tab reports exactly one `info` event per tab, unconditionally; every entry
+  // point reuses this pipeline once per tab, so reuse never doubles it. A canonical spelling reports none.
+  const legacy = sheetFormatInfo(admitSheetFormat(read.value["format"]), tab, row.row);
   return { ok: true, validated: validatedPort !== undefined, bundle, meta: tabMeta, ...verdict, diagnostics: sortDiagnostics([...allDiags, ...legacy]) };
 }
 

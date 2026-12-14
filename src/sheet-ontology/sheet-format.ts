@@ -10,10 +10,10 @@ export const SHEET_FORMAT_FAMILY = "engram.sheet-diagram";
 export const SHEET_FORMAT_BASELINE = "0.1.0";
 export type SheetFormatRefusal = "unknown-marker" | "closed-format";
 interface Spelling { readonly spelling: string; readonly canonical: string; readonly legacy: boolean; readonly open: boolean }
-/** §6 A1: the whole registry is closed — a marker missing here is unknown, never inferred. */
+/** §6 A1: the whole registry is closed — a marker missing here is unknown, never inferred. `/1` is the only
+ * open baseline spelling: the parser honours no public `0.1.0` spelling before C5, so none is claimed open. */
 const SPELLINGS: readonly Spelling[] = Object.freeze([
   { spelling: `${SHEET_FORMAT_FAMILY}/1`, canonical: SHEET_FORMAT_BASELINE, legacy: true, open: true },
-  { spelling: `${SHEET_FORMAT_FAMILY}/0.1.0`, canonical: SHEET_FORMAT_BASELINE, legacy: false, open: true },
   { spelling: `${SHEET_FORMAT_FAMILY}/2`, canonical: "0.2.0", legacy: true, open: false },
   { spelling: `${SHEET_FORMAT_FAMILY}/0.2.0`, canonical: "0.2.0", legacy: false, open: false },
 ]);
