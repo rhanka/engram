@@ -1,7 +1,9 @@
 // Corpus source bytes: committed-plan validation (plan/11 P03).
+import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { parseStrictJson } from "./identity.js";
+import { prefixMembership, type MembershipObject } from "./pilot-objects.js";
 const sha256Hex = (data: string | Buffer): string => createHash("sha256").update(data).digest("hex");
 export interface CommittedPlanInput { source_ref: string; uri: string; tree: string; blob: string; raw_sha256: string; dedup_clusters: string[]; }
 export interface CommittedPlanVersion { source_ref: string; source_version: string; tree: string; blob: string; }
@@ -18,7 +20,7 @@ export interface SourceByteView { source_ref: string; path: string; tree: string
 export interface ClosedSourceInput { source_ref: string; uri: string; tree: string; blob: string; raw_sha256: string; dedup_clusters: string[]; }
 export interface AdmittedSourceBytes { inputs: ClosedSourceInput[]; sources: SourceByteView[]; }
 export interface AdmittedCommittedPlan extends AdmittedSourceBytes { inputSchema: "engram_corpus_committed_plan_v1"; inputSha256: string; cutoffUtc: string; planSplit: string; familyId: string; producerPins: CommittedPlanPins; }
-export interface AdmitCommittedPlanArgs<T> { planText: string; repoDir: string; purpose: string; split: string; notice: string | Buffer; git?: CommittedPlanGit; extractor: (admitted: AdmittedCommittedPlan) => T; }
+export interface AdmitCommittedPlanArgs<T> { planText: string; repoDir: string; purpose: string; split: string; notice: string | Buffer; git?: CommittedPlanGit; extractor: (admitted: AdmittedCommittedPlan) => T; prefixes?: ReadonlyMap<string, number>; }
 export class CommittedPlanError extends Error {
   constructor(readonly code: string, readonly sources: string[], detail: string) { super(`${sources.join(",")}: ${detail} [${code}]`); this.name = "CommittedPlanError"; }
 }
@@ -95,6 +97,7 @@ export function admitCommittedPlan<T>(args: AdmitCommittedPlanArgs<T>): T {
   const git = args.git ?? liveCommittedPlanGit();
   const doc = readCommittedPlan(args.planText);
   const refs = doc.plan.inputs.map((i) => i.source_ref);
+  if (args.prefixes) for (const ref of args.prefixes.keys()) if (!refs.includes(ref)) throw new CommittedPlanError("corpus-prefix-unknown", [ref], "an authorized prefix names no planned source");
   const noticeBytes = typeof args.notice === "string" ? Buffer.from(args.notice, "utf8") : args.notice;
   if (`sha256:${sha256Hex(noticeBytes)}` !== doc.notice_sha256) throw new CommittedPlanError("corpus-notice-mismatch", refs, "the notice does not match notice_sha256");
   if (args.purpose !== doc.plan.purpose_ref) throw new CommittedPlanError("corpus-purpose-mismatch", refs, `wanted ${doc.plan.purpose_ref}, saw ${args.purpose}`);
@@ -104,6 +107,7 @@ export function admitCommittedPlan<T>(args: AdmitCommittedPlanArgs<T>): T {
   if (doc.plan.cutoff_ref !== doc.cutoff_utc) throw new CommittedPlanError("corpus-cutoff-ref-mismatch", refs, "cutoff_ref does not match cutoff_utc");
   const seen = new Set<string>();
   const sources: SourceByteView[] = [];
+  const membership = new Map<string, MembershipObject>(), derived = new Map<string, ClosedSourceInput>();
   for (const input of doc.plan.inputs) {
     const ref = input.source_ref;
     if (seen.has(ref)) throw new CommittedPlanError("corpus-source-ref-duplicate", [ref], "source_ref occurs twice");
@@ -126,12 +130,24 @@ export function admitCommittedPlan<T>(args: AdmitCommittedPlanArgs<T>): T {
     if (entry.blob !== input.blob || entry.blob !== row.blob) throw new CommittedPlanError("corpus-blob-mismatch", [ref], "the tree blob is not the declared blob");
     const bytes = must(ref, `blob ${entry.blob}`, () => git.readBlob(args.repoDir, entry.blob), "corpus-blob-too-large");
     if (`sha256:${sha256Hex(bytes)}` !== input.raw_sha256) throw new CommittedPlanError("corpus-digest-mismatch", [ref], "the blob bytes do not match raw_sha256");
+    if (args.prefixes) {
+      const length = args.prefixes.get(ref);
+      if (length === undefined) continue;
+      if (!Number.isSafeInteger(length) || length < 1 || length > bytes.length) throw new CommittedPlanError("corpus-prefix-range", [ref], `prefix length ${String(length)} is outside the admitted blob`);
+      const prefix = Buffer.from(bytes.subarray(0, length));
+      if (!isUtf8(prefix)) throw new CommittedPlanError("corpus-prefix-boundary", [ref], "the authorized prefix cuts a multibyte character");
+      const derivedMembership = prefixMembership(path, prefix, membership);
+      derived.set(ref, { source_ref: ref, uri: `git:${derivedMembership.commit}:prefix:${path}`, tree: derivedMembership.tree, blob: derivedMembership.blob, raw_sha256: `sha256:${sha256Hex(prefix)}`, dedup_clusters: [] });
+      sources.push({ source_ref: ref, path, tree: derivedMembership.tree, blob: derivedMembership.blob, bytes: prefix, start: 0, end: length });
+      continue;
+    }
     sources.push({ source_ref: ref, path, tree: row.tree, blob: entry.blob, bytes, start: 0, end: bytes.length });
   }
   for (const v of doc.source_versions) if (!seen.has(v.source_ref)) throw new CommittedPlanError("corpus-source-version-orphan", [v.source_ref], "no plan input resolves this source_version row");
   const inputs = [...doc.plan.inputs]
+    .filter((i) => !args.prefixes || derived.has(i.source_ref))
     .sort((a, b) => (a.source_ref < b.source_ref ? -1 : a.source_ref > b.source_ref ? 1 : 0))
-    .map((i) => ({ source_ref: i.source_ref, uri: i.uri, tree: i.tree, blob: i.blob, raw_sha256: i.raw_sha256, dedup_clusters: [...i.dedup_clusters] }));
+    .map((i) => derived.get(i.source_ref) ?? ({ source_ref: i.source_ref, uri: i.uri, tree: i.tree, blob: i.blob, raw_sha256: i.raw_sha256, dedup_clusters: [...i.dedup_clusters] }));
   return args.extractor({ inputSchema: "engram_corpus_committed_plan_v1", inputSha256: `sha256:${sha256Hex(args.planText)}`, cutoffUtc: doc.cutoff_utc, planSplit: doc.plan.split, familyId: doc.plan.family_id, producerPins: { ...doc.producer_pins }, inputs, sources });
 }
 
