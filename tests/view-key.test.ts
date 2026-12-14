@@ -33,4 +33,12 @@ describe("A2 view-scoped row keys (`view-key`)", () => {
       .toEqual(["refused-malformed-length", "refused-invalid-key", "refused-invalid-key"]);
     expect(["occ:300:a", "occ:10:" + "x".repeat(190)].map((k) => read(k).slice(8)).every((c) => CODES.includes(c))).toBe(true);
   });
+
+  it("refuses malformed runtime inputs without throwing or round-trip leaks", () => {
+    const badParts: unknown[] = [null, undefined, 42, [], {}, { bucket: "occ", id: "x" },
+      { viewId: "v", id: "x" }, { bucket: "occ", viewId: "v" }, { bucket: "occ", viewId: 42, id: "x" },
+      { bucket: 42, viewId: "v", id: "x" }, { bucket: "occ", viewId: "v", id: 42 }];
+    expect(badParts.map((p) => encodeViewKey(p as ViewKeyParts))).toEqual(Array(badParts.length).fill({ ok: false, code: "invalid-key" }));
+    expect([null, undefined, 42, {}].map((k) => decodeViewKey(k as string))).toEqual(Array(4).fill({ ok: false, code: "invalid-key" }));
+  });
 });
