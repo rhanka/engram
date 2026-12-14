@@ -21,7 +21,7 @@ import { classifyRowDomainDelta } from "./ontology-guardian/row-domain-compat.js
 import { validateModelGovernance, type ModelGovernance, type QualifiedPin } from "./model-governance.js";
 import { classifyV1Compatibility } from "./metamodel/semver-gate.js";
 import { parseFormatVersion } from "./sheet-ontology/format-version.js";
-import { buildAliases } from "./sheet-ontology/version-aliases.js";
+import { buildAliases, type AliasPin } from "./sheet-ontology/version-aliases.js";
 export type { Digest, Pin } from "./ontology-guardian/types.js";
 export type { Cardinality, EnumDomain, FieldPair, LogicalType, ModelAttribute, ModelEdge, ModelEndpoints, ModelHeader, ModelNode, ModelRow, Names, Reference, TextDomain } from "./model-schemas.js";
 export type { ChangeCapture, ColumnGovernance, ModelGovernance, PiiCategory, QualifiedPin, Retention, SealedModelGovernance, StorageNeeds, TenantScope } from "./model-governance.js";
@@ -840,11 +840,13 @@ const PROFILE_BUNDLE_FAMILY = "engram.profile-bundle";
 const PROFILE_BUNDLE_FORMAT_VERSION = "0.1.0";
 const PROFILE_FAMILY = "engram.profile";
 export const PROFILE_BUNDLE_SCHEMA_0_1_0 = `${PROFILE_BUNDLE_FAMILY}/${PROFILE_BUNDLE_FORMAT_VERSION}` as const;
+// A registry pin carries the repository digest notation; the bundle's own pin keeps the internal hex.
+const aliasPinOf = (artifactId: string, version: string, digest: Digest): AliasPin => ({ artifactId, version, digest: `sha256:${digest}` });
 const bundleAliases = (() => {
   const { id, version, contentDigest } = SUCCESSOR_V2_PIN;
   const built = buildAliases([
     { family: PROFILE_BUNDLE_FAMILY, legacy: PROFILE_BUNDLE_SCHEMA_V1, target: PROFILE_BUNDLE_FORMAT_VERSION, separator: `${PROFILE_BUNDLE_FAMILY}/` },
-    { family: PROFILE_FAMILY, legacy: `${id}@${version}`, target: "0.2.0", pin: { artifactId: id, version, digest: contentDigest } },
+    { family: PROFILE_FAMILY, legacy: `${id}@${version}`, target: "0.2.0", pin: aliasPinOf(id, version, contentDigest) },
   ]);
   if (!built.ok) throw new Error(built.code);
   return built.registry;
@@ -871,7 +873,7 @@ function canonicalBundleMetadata(bundle: ProfileBundleV1) {
   if (!parsed.ok || parsed.tuple[0] === 2) {
     const resolved = bundleAliases.resolve({
       family: PROFILE_FAMILY, legacy: `${id}@${profileVersion}`,
-      pin: { artifactId: id, version: profileVersion, digest: contentDigest },
+      pin: aliasPinOf(id, profileVersion, contentDigest),
     }, {
       checkGrammar: () => isPlainObj(documentProjection) && documentProjection.version === profileVersion && MODEL_V2_RE.test(profileVersion),
       verifyPin: (candidate, binding) => candidate.pin?.digest === binding.pin?.digest,
