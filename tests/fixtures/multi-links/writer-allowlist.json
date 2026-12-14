@@ -4273,5 +4273,14 @@
     "fingerprint": "ff9ae71a9ada7b740cc7c00701077d04667f8d6ba19282fa548f10c061934c47",
     "reason": "Corpus head store: atomic temp-fsync-rename write of one durable head or one operation receipt, never graph state",
     "count": 1
+  },
+  {
+    "file": "src/corpus/feature-view.ts",
+    "line": 63,
+    "owner": "buildFeatureSurfaces",
+    "kind": "edge-row-constructor",
+    "fingerprint": "a292655e1c288b70e4e58703d6a149e5d3ad7d1c49f26fb6bb79411174650439",
+    "reason": "Prefix-only feature extraction: call edges built into a fragment extraction handed to snapshotFragment, never written to graph state",
+    "count": 1
   }
 ]
