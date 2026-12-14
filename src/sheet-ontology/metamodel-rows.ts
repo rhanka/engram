@@ -13,6 +13,11 @@ export interface ParseMetamodelResult { readonly ok: boolean; readonly entries: 
 interface Group { readonly metamodel: string; readonly ref: string; readonly firstRow: number; readonly cells: { readonly text: string; readonly part: string; readonly row: number; readonly native: string }[]; }
 const MM_RE = /^[a-z][a-z0-9-]{0,39}$/, HEX_RE = /^[0-9a-f]{64}$/, PART_RE = /^[1-9][0-9]*$/;
 export const FORMAT = "engram.sheet-metamodel/1";
+/** §4: the same stem at the canonical `/0.1.0` spelling; a reader admits either and the writer keeps `FORMAT`. */
+export const FORMAT_ALIAS = "engram.sheet-metamodel/0.1.0";
+/** §4: the derived `_workbook | index/1` row at either spelling; its value must agree with whichever key carries it. */
+export const INDEX_KEYS: ReadonlySet<string> = new Set(["index/1", "index/0.1.0"]);
+const FORMATS: ReadonlySet<string> = new Set([FORMAT, FORMAT_ALIAS]);
 function normHeader(h: string): string { return h.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[\s-]+/g, "_"); }
 function err(code: SheetDiagnosticCode, message: string, row?: number, path = "", subjectRef = "", nativeCode?: string, column = 1): SheetDiagnostic { return { origin: "engram", severity: "error", code, nativeCode: nativeCode ?? code, path, subjectRef, message, ...(row === undefined ? {} : { row, column }) }; }
 export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v); export const asArray = (v: unknown): readonly unknown[] | null => (Array.isArray(v) ? v : null);
@@ -41,7 +46,7 @@ export function parseMetamodelRows(rows: readonly (readonly string[])[], options
     const r = rows[i]!;
     if ((r[mi] ?? "") === "" && (r[ri] ?? "") === "" && (r[vi] ?? "") === "" && (pi < 0 || (r[pi] ?? "").trim() === "")) continue;
     const mm = (r[mi] ?? "").trim(), ref = (r[ri] ?? "").trim();
-    if (mm === "_workbook" && ref === "index/1") continue;
+    if (mm === "_workbook" && INDEX_KEYS.has(ref)) continue;
     const key = mm + String.fromCharCode(0) + ref;
     const cell = { text: r[vi] ?? "", part: (pi < 0 ? "" : (r[pi] ?? "")).trim(), row: i + 1, native: (ni < 0 ? "" : (r[ni] ?? "")).trim() };
     const g = groups.get(key);
@@ -95,7 +100,7 @@ export function checkValue(metamodel: string, ref: string, value: Record<string,
   const fail = (code: SheetDiagnosticCode, path: string, message: string): ParsedMetamodelRow => stub(metamodel, ref, [err(code, message, first, path, sub, undefined, mi + 1)], value);
   if (!MM_RE.test(metamodel)) return fail("sheet-meta-field-invalid", "/metamodel", `malformed metamodel ${metamodel}`);
   if (ref === "") return fail("sheet-meta-field-invalid", "/ref", "ref must be a non-empty string");
-  if (value["format"] !== FORMAT) return fail("sheet-format-unsupported", "/format", `unknown metamodel format ${String(value["format"])}`);
+  if (!FORMATS.has(String(value["format"]))) return fail("sheet-format-unsupported", "/format", `unknown metamodel format ${String(value["format"])}`);
   if (value["name"] !== metamodel) return fail("sheet-meta-field-invalid", "/name", "value name must equal the metamodel column");
   if (value["version"] !== ref) return fail("sheet-meta-field-invalid", "/version", "value version must equal the ref column");
   const id = value["id"], major = deriveMajor(ref) ?? undefined;
