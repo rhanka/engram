@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { denied, relative, requiresModule, specifiers, withoutComments } from "./gate-scan.js";
+import { denied, hasUnresolvedImport, relative, requiresModule, specifiers } from "./gate-scan.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SOURCE = resolve(HERE, "../../src/diagram-pivot");
@@ -19,7 +19,7 @@ function sources(): readonly string[] {
 }
 
 function text(name: string): string {
-  return withoutComments(readFileSync(join(SOURCE, name), "utf8"));
+  return readFileSync(join(SOURCE, name), "utf8");
 }
 
 describe("gate-pivot: the import guard (P8, RED 6)", () => {
@@ -33,12 +33,13 @@ describe("gate-pivot: the import guard (P8, RED 6)", () => {
 
   it("keeps every specifier relative and names no denied module", () => {
     for (const path of sources()) {
-      const source = withoutComments(readFileSync(path, "utf8"));
+      const source = readFileSync(path, "utf8");
       for (const specifier of specifiers(source)) {
         expect(denied(specifier), `${path} imports a denied module`).toBe(false);
         expect(relative(specifier), `${path} imports ${specifier} by bare name`).toBe(true);
       }
       expect(requiresModule(source), `${path} requires a module at run time`).toBe(false);
+      expect(hasUnresolvedImport(source), `${path} hides a dynamic specifier behind a non-literal`).toBe(false);
     }
   });
 
@@ -51,7 +52,7 @@ describe("gate-pivot: the import guard (P8, RED 6)", () => {
     const check = specifiers(text("gate-check.ts"));
     expect(check.length).toBeGreaterThan(0);
     for (const specifier of check) {
-      expect(specifier, `the gate's result check reaches ${specifier}`).toMatch(/^\.\/(?:port|port-change|check-internal|order)\.js$/);
+      expect(specifier, `the gate's result check reaches ${specifier}`).toMatch(/^\.\/(?:port|port-change|codes|check-internal|order)\.js$/);
     }
     const registry = specifiers(text("codec-registry.ts"));
     for (const specifier of registry) {

@@ -4,7 +4,7 @@
 // require must each yield the module they name, and a denied one must be caught
 // (NOTE-diagram-pivot.r2.md §6 P8).
 import { describe, expect, it } from "vitest";
-import { denied, relative, requiresModule, specifiers, withoutComments } from "./gate-scan.js";
+import { denied, hasUnresolvedImport, relative, requiresModule, specifiers, withoutComments } from "./gate-scan.js";
 
 type Fixture = readonly [label: string, text: string, wanted: string];
 
@@ -52,5 +52,35 @@ describe("gate-pivot: the scanner sees every import form (M4)", () => {
 
   it("yields a specifier once however often it is named", () => {
     expect(specifiers('import a from "./a.js";\nimport b from "./a.js";\n')).toEqual(["./a.js"]);
+  });
+});
+
+const UNRESOLVED: readonly (readonly [string, string])[] = [
+  ["a template-literal dynamic import", "const m = await import(`node:fs`);"],
+  ["a dynamic import with a substitution", "const m = await import(`node:${name}`);"],
+  ["a dynamic import of a variable", "const m = await import(spec);"],
+  ["a concatenated require", 'const m = require("node:" + "fs");'],
+  ["a require of a variable", "const m = require(spec);"],
+  ["a template-literal require", "const m = require(`node:fs`);"],
+];
+
+describe("gate-pivot: a dynamic specifier that is not one plain string is refused (M4)", () => {
+  it("refuses every unresolved dynamic import and require the fixtures plant", () => {
+    for (const [label, text] of UNRESOLVED) expect(hasUnresolvedImport(text), label).toBe(true);
+  });
+
+  it("yields no plain specifier for an unresolved form", () => {
+    for (const [label, text] of UNRESOLVED) expect(specifiers(text), label).not.toContain("node:fs");
+    expect(requiresModule('const m = require("node:" + "fs");')).toBe(true);
+    expect(hasUnresolvedImport('const m = await import("node:fs");')).toBe(false);
+    expect(hasUnresolvedImport('const m = require("node:fs");')).toBe(false);
+  });
+
+  it("creates no hit from a comment or from string contents", () => {
+    const commented = '// import("node:fs")\n/* require("node:path") */\nconst s = "import(\\"node:fs\\")";\nconst t = \'require("node:path")\';\nimport ok from "./ok.js";\n';
+    expect(hasUnresolvedImport(commented)).toBe(false);
+    expect(requiresModule(commented)).toBe(false);
+    expect(specifiers(commented)).toEqual(["./ok.js"]);
+    expect(specifiers('// import fs from "node:fs";\nimport ok from "./ok.js";\n')).toEqual(["./ok.js"]);
   });
 });
