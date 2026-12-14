@@ -1,4 +1,6 @@
 import type { OntologyNodeType, OntologyRegistrySpec, OntologyRelationCardinality, OntologyRelationType } from "./types.js";
+import { parseFormatVersion } from "./sheet-ontology/format-version.js";
+import { buildAliases } from "./sheet-ontology/version-aliases.js";
 export type NativeRefKind = "entity" | "relation" | "occurrence" | "port" | "view" | "resource" | "document";
 export type NativeScalarSchema =
   | { readonly kind: "text"; readonly minLength?: number; readonly maxLength?: number; readonly pattern?: string; readonly patternName?: string }
@@ -8,9 +10,34 @@ export type NativeScalarSchema =
   | { readonly kind: "reference"; readonly refKind: NativeRefKind; readonly targetTypes?: readonly string[] }
   | { readonly kind: "struct"; readonly targetTypes: readonly string[] };
 export const DATA_MODEL_FORMAT = "engram.data-model/1";
+export const CANONICAL_DATA_MODEL_FORMAT = "engram.data-model/0.1.0";
+export const DATA_MODEL_FORMAT_ERROR = `data_model.format must be ${DATA_MODEL_FORMAT} or ${CANONICAL_DATA_MODEL_FORMAT}`;
+const MODEL_FORMAT_ALIAS = { family: "engram.data-model", legacy: "1", separator: "/", target: "0.1.0" } as const;
+const MODEL_FORMAT_ALIASES = buildAliases([MODEL_FORMAT_ALIAS]);
+// The format alias carries no pin, so `verifyPin` is never consulted; the grammar stays the exact legacy spelling.
+const MODEL_FORMAT_PORTS = { checkGrammar: (candidate: { legacy?: string }) => candidate.legacy === MODEL_FORMAT_ALIAS.legacy, verifyPin: () => true };
+const MODEL_FORMAT_PREFIX = `${MODEL_FORMAT_ALIAS.family}${MODEL_FORMAT_ALIAS.separator}`;
+const MODEL_VERSION_V2 = /^2(?:\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))?$/;
+/** The canonical coordinate of an admitted spelling; `engram.data-model/1` stays readable as `0.1.0`. */
+export function canonicalDataModelFormat(format: unknown): string | undefined {
+  if (format === CANONICAL_DATA_MODEL_FORMAT) return CANONICAL_DATA_MODEL_FORMAT;
+  if (typeof format !== "string" || !format.startsWith(MODEL_FORMAT_PREFIX) || !MODEL_FORMAT_ALIASES.ok) return undefined;
+  const resolved = MODEL_FORMAT_ALIASES.registry.resolve({ family: MODEL_FORMAT_ALIAS.family, legacy: format.slice(MODEL_FORMAT_PREFIX.length) }, MODEL_FORMAT_PORTS);
+  if (!resolved.ok) return undefined;
+  return `${resolved.family}${resolved.coordinate}`;
+}
+/** Both admitted spellings (§4) resolve through the one admission source above, so neither can be admitted here and refused next door. */
+export const isDataModelFormat = (format: unknown): boolean => canonicalDataModelFormat(format) !== undefined;
+/** §5: dispatch the version grammar on the format, and refuse a version swapped into the other grammar; the canonical coordinate is exact. */
+export function validateDataModelVersion(format: unknown, version: unknown): string[] {
+  if (!isDataModelFormat(format)) return [DATA_MODEL_FORMAT_ERROR];
+  if (format === DATA_MODEL_FORMAT) return typeof version === "string" && MODEL_VERSION_V2.test(version) ? [] : ["version must be an exact major-2 version string for data_model"];
+  const parsed = typeof version === "string" ? parseFormatVersion(version) : undefined;
+  return parsed?.ok === true && parsed.tuple.join(".") === MODEL_FORMAT_ALIAS.target ? [] : [`version must be an exact ${MODEL_FORMAT_ALIAS.target} version string for ${CANONICAL_DATA_MODEL_FORMAT}`];
+}
 export type EnumDomain = Extract<NativeScalarSchema, { kind: "enum" }>;
 export interface ModelHeader {
-  format: typeof DATA_MODEL_FORMAT;
+  format: typeof DATA_MODEL_FORMAT | typeof CANONICAL_DATA_MODEL_FORMAT;
   enums?: Record<string, EnumDomain>;
 }
 export type TextDomain = Pick<Extract<NativeScalarSchema, { kind: "text" }>, "kind" | "minLength" | "maxLength">;
