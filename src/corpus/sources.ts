@@ -2,7 +2,7 @@
 import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { parseStrictJson } from "./identity.js";
+import { digestFor, parseStrictJson } from "./identity.js";
 import { prefixMembership, type MembershipObject } from "./pilot-objects.js";
 const sha256Hex = (data: string | Buffer): string => createHash("sha256").update(data).digest("hex");
 export interface CommittedPlanInput { source_ref: string; uri: string; tree: string; blob: string; raw_sha256: string; dedup_clusters: string[]; }
@@ -92,6 +92,14 @@ export function readCommittedPlan(planText: string): CommittedPlanDoc {
   if (!committedPlanShapeOk(doc)) throw new CommittedPlanError("corpus-plan-shape", [], "document is not the closed committed plan");
   return doc as CommittedPlanDoc;
 }
+// A prefix admission names itself by plan policy and authorized inputs only, never by the full plan text.
+const PREFIX_ADMISSIONS = new WeakSet<object>();
+function prefixIdentity(doc: CommittedPlanDoc, inputs: ClosedSourceInput[]): string {
+  const { scope_ref, purpose_ref, permitted_use, family_id, split, cutoff_ref, grouping, exclusions } = doc.plan;
+  return digestFor("engram-corpus/prefix-admission/v1", [{ scope_ref, purpose_ref, permitted_use, family_id, split, cutoff_ref, grouping, exclusions, notice_sha256: doc.notice_sha256, cutoff_utc: doc.cutoff_utc, producer_pins: doc.producer_pins }, inputs]);
+}
+/** True only of a plan admitted through authorized prefixes: a full-source plan or a copy of fields cannot claim it. */
+export function isPrefixAdmission(plan: unknown): boolean { return typeof plan === "object" && plan !== null && PREFIX_ADMISSIONS.has(plan); }
 // Resolve every source_ref to one commit, tree, path and blob: rights, cutoff, membership, bytes and digest are checked before the extractor runs.
 export function admitCommittedPlan<T>(args: AdmitCommittedPlanArgs<T>): T {
   const git = args.git ?? liveCommittedPlanGit();
@@ -148,6 +156,8 @@ export function admitCommittedPlan<T>(args: AdmitCommittedPlanArgs<T>): T {
     .filter((i) => !args.prefixes || derived.has(i.source_ref))
     .sort((a, b) => (a.source_ref < b.source_ref ? -1 : a.source_ref > b.source_ref ? 1 : 0))
     .map((i) => derived.get(i.source_ref) ?? ({ source_ref: i.source_ref, uri: i.uri, tree: i.tree, blob: i.blob, raw_sha256: i.raw_sha256, dedup_clusters: [...i.dedup_clusters] }));
-  return args.extractor({ inputSchema: "engram_corpus_committed_plan_v1", inputSha256: `sha256:${sha256Hex(args.planText)}`, cutoffUtc: doc.cutoff_utc, planSplit: doc.plan.split, familyId: doc.plan.family_id, producerPins: { ...doc.producer_pins }, inputs, sources });
+  const admitted: AdmittedCommittedPlan = { inputSchema: "engram_corpus_committed_plan_v1", inputSha256: args.prefixes ? prefixIdentity(doc, inputs) : `sha256:${sha256Hex(args.planText)}`, cutoffUtc: doc.cutoff_utc, planSplit: doc.plan.split, familyId: doc.plan.family_id, producerPins: { ...doc.producer_pins }, inputs, sources };
+  if (args.prefixes) PREFIX_ADMISSIONS.add(admitted);
+  return args.extractor(admitted);
 }
 
