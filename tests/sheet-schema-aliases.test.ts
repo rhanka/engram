@@ -30,7 +30,8 @@ describe("sheet-schema-aliases selector resolution (P3)", () => {
   });
 
   it("carries the exact source schema digest and original identity of the governed schemas", () => {
-    expect(SHEET_SCHEMA_ALIASES.bindings.map((b) => b.digest)).toEqual([DIAGRAM_SEMANTIC_SCHEMA.digest, DIAGRAM_VIEW_SCHEMA.digest, DIAGRAM_VIEW_SCHEMA_V2.digest]);
+    // §1 P2 grammar: the verbatim governed digest rendered as `sha256:`+hex; a refused table would leave no binding at all.
+    expect(SHEET_SCHEMA_ALIASES.bindings.map((b) => b.digest)).toEqual([DIAGRAM_SEMANTIC_SCHEMA.digest, DIAGRAM_VIEW_SCHEMA.digest, DIAGRAM_VIEW_SCHEMA_V2.digest].map((digest) => `sha256:${digest}`));
     expect(["1", "2"].map((s) => okView(s).original)).toEqual(["engram:diagram-view-schema/1", "engram:diagram-view-schema/2"]);
     expect(admit({ family: "semantic", spelling: "1.1" })).toMatchObject({ spelling: "1.1", coordinate: "0.1.0", version: "0.1.0" });
     expect([Object.isFrozen(SHEET_SCHEMA_ALIASES), Object.isFrozen(SHEET_SCHEMA_ALIASES.bindings)]).toEqual([true, true]);
@@ -40,6 +41,9 @@ describe("sheet-schema-aliases selector resolution (P3)", () => {
     expect(resolveSheetSelector({ family: "view", spelling: "2", digest: DIAGRAM_VIEW_SCHEMA.digest })).toEqual({ ok: false, code: "pin-mismatch" });
     // The wired ports verify the digest: an always-true stub would admit this cross-schema pin.
     expect(SHEET_SCHEMA_ALIASES.resolve({ family: SHEET_SCHEMA_FAMILY, namespace: "view", legacy: "1", digest: DIAGRAM_VIEW_SCHEMA_V2.digest }, SHEET_SCHEMA_PORTS)).toEqual({ ok: false, code: "pin-mismatch" });
+    // Its own digest names the same schema in either spelling: the guardian's bare hex or the registry's `sha256:`+hex.
+    expect([DIAGRAM_VIEW_SCHEMA_V2.digest, `sha256:${DIAGRAM_VIEW_SCHEMA_V2.digest}`].map((digest) => resolveSheetSelector({ family: "view", spelling: "2", digest }).ok)).toEqual([true, true]);
+    expect(SHEET_SCHEMA_ALIASES.resolve({ family: SHEET_SCHEMA_FAMILY, namespace: "view", legacy: "1", digest: `sha256:${DIAGRAM_VIEW_SCHEMA_V2.digest}` }, SHEET_SCHEMA_PORTS)).toEqual({ ok: false, code: "pin-mismatch" });
   });
 
   it("refuses unknown selectors with a closed code", () => {
