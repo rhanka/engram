@@ -6,19 +6,30 @@ import type { GateCodec } from "../../src/diagram-pivot/gate.js";
 import type { CodecState, Diags, Refused } from "../../src/diagram-pivot/port.js";
 import type { Change, ImportResult } from "../../src/diagram-pivot/port-change.js";
 import type { ExportDone } from "../../src/diagram-pivot/port-surface.js";
-import { BOX_ALPHA, KEY_ALPHA, MOVE, STATE, bodyOf, decode, digestOf, encode } from "./gate-file.js";
+import { BOX_ALPHA, KEY_ALPHA, LOST_VIEW_DIGEST, MOVE, STATE, VIEW_LOST, bodyOf, decode, digestOf, encode } from "./gate-file.js";
 import type { Body } from "./gate-file.js";
 import { baseline } from "./gate-fixtures.js";
 import type { BaselineBytes } from "../../src/diagram-pivot/port.js";
 
-function unverified(code: "codec-binding-missing" | "codec-carrier-mismatch" | "codec-carrier-missing" | "codec-read-malformed", path: string): ImportResult {
+/** The wrong list G2 must reject: a move the tool never made. */
+type Moved = Extract<Change, { readonly kind: "moved" }>;
+const MOVED = MOVE as Moved;
+const FALSE_MOVE: Moved = { ...MOVED, after: { box: [0, 0, 1, 1] } };
+
+function unverified(code: "codec-binding-missing" | "codec-carrier-mismatch" | "codec-carrier-missing", path: string): ImportResult {
   const diagnostics: Diags = [{ kind: "unverified", code, message: `planted ${code}`, path }];
   return { status: "unverified", changeList: null, diagnostics };
 }
 
-function readBody(body: Body, codec: string): ImportResult {
-  const moved = (body.boxes[KEY_ALPHA] ?? []).join(",") !== BOX_ALPHA.join(",");
-  const changes: readonly Change[] = moved ? [MOVE] : [];
+/** A file the planted reader cannot parse: a read refused, not an unverified one. */
+function unreadable(path: string): ImportResult {
+  const diagnostics: Diags = [{ kind: "refused", code: "codec-read-malformed", message: "planted codec-read-malformed", path }];
+  return { status: "refused", changeList: null, diagnostics };
+}
+
+function readBody(body: Body, codec: string, options: PlantOptions): ImportResult {
+  const moved = options.ghostChange === true || (body.boxes[KEY_ALPHA] ?? []).join(",") !== BOX_ALPHA.join(",");
+  const changes: readonly Change[] = moved ? [options.wrongList === true ? FALSE_MOVE : MOVE] : [];
   const baselines: readonly BaselineBytes[] = [baseline({
     semantic: body.semantic,
     view: body.view,
@@ -34,8 +45,13 @@ function readBody(body: Body, codec: string): ImportResult {
 export interface PlantOptions {
   readonly dropType?: boolean;
   readonly dropCarrier?: boolean;
+  readonly dropView?: boolean;
   readonly needsState?: boolean;
   readonly blind?: boolean;
+  /** A read that reports a change on an untouched file (G1 must refuse it). */
+  readonly ghostChange?: boolean;
+  /** A read that reports a list other than the scripted one (G2 must refuse it). */
+  readonly wrongList?: boolean;
   readonly throws?: "export" | "import";
 }
 
@@ -73,13 +89,17 @@ export function plant(options: PlantOptions = {}): Planted {
       if (options.throws === "import") throw new Error("planted import");
       if (options.needsState === true && input.state === undefined) return unverified("codec-binding-missing", "state");
       const body = decode(input.bytes);
-      if (body === null) return unverified("codec-read-malformed", "file");
+      if (body === null) return unreadable("file");
+      if (options.dropView === true) {
+        body.view = VIEW_LOST;
+        body.digests.view = LOST_VIEW_DIGEST;
+      }
       if (options.blind !== true) {
         if (!body.carrier) return unverified("codec-carrier-missing", "carrier");
         if (body.digests.semantic !== digestOf(body.semantic)) return unverified("codec-carrier-mismatch", "digests");
         if (!body.ledger) return unverified("codec-binding-missing", "ledger");
       }
-      return readBody(body, input.codec);
+      return readBody(body, input.codec, options);
     },
   };
   return {

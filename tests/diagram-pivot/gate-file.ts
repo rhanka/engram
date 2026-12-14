@@ -10,15 +10,19 @@ export const SECTION = "section-1";
 export const VIEW = "view-neutral";
 export const EXACT = "fake-exact";
 export const ROWS = Object.freeze(["R01", "R02", "R03"]);
-export const SEMANTIC = '{"entities":[{"id":"entity:alpha","name":"Alpha"},{"id":"entity:beta","name":"Beta"}],"relations":[]}';
+export const SEMANTIC = '{"entities":[{"id":"entity:alpha","name":"Alpha"},{"id":"entity:beta","name":"Beta"}],"relations":[],"types":[{"id":"type:server","name":"Server"},{"id":"type:store","name":"Store"}]}';
 export const VIEW_TEXT = '{"edges":[],"nodes":["entity:alpha","entity:beta"],"viewId":"view-neutral"}';
-export const DROPPED = '{"entities":[{"id":"entity:alpha","name":"Alpha"}],"relations":[]}';
+/** The dropped fact is one TYPE: both entities and the view are kept (m3). */
+export const DROPPED = '{"entities":[{"id":"entity:alpha","name":"Alpha"},{"id":"entity:beta","name":"Beta"}],"relations":[],"types":[{"id":"type:server","name":"Server"}]}';
+/** One view node lost, the semantic text and its digest untouched. */
+export const VIEW_LOST = '{"edges":[],"nodes":["entity:alpha"],"viewId":"view-neutral"}';
 
 const DOC = "1".repeat(64);
 const PROJECTION = "2".repeat(64);
 export const SEMANTIC_DIGEST = "3".repeat(64);
 export const VIEW_DIGEST = "4".repeat(64);
 export const DROPPED_DIGEST = "5".repeat(64);
+export const LOST_VIEW_DIGEST = "6".repeat(64);
 
 function keyOf(recordRef: string): string {
   const derived = occurrenceKey({ viewId: VIEW, recordRef, n: 0 });

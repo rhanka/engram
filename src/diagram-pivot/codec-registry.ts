@@ -3,14 +3,19 @@
 // its `R` ids) and r3 guarantee 8 (a codec failing G1 cannot declare a `pivot`
 // above `none` nor the direction `import`). A record is what a host may
 // publish: the class the gate proved, never the one the descriptor asked for.
-import type { CodecDirection, PivotClass, Refused } from "./port.js";
+// The `R` inventory is closed at `R01` to `R28` (m2), and the record carries the
+// gate's diagnostics, so a class the corpus could not prove names its unproven
+// ids instead of publishing them as qualified (M2).
+import type { CodecDirection, Diags, PivotClass, Refused } from "./port.js";
 import type { GateCaseResult, GateCorpus, GateSubject } from "./gate.js";
 import { runGate } from "./gate.js";
 import { compareCodePoints } from "./order.js";
 import { deepFreeze, invalid, refuse } from "./check-internal.js";
 
-/** An `R` id of the diagram ontology (r2 §2): `R01` to `R28`. */
-const ROW_ID = /^R[0-9]{2}$/;
+/** The closed `R` id inventory of the diagram ontology (r2 §2): `R01` to `R28`. */
+export const ONTOLOGY_ROWS: readonly string[] = Object.freeze(
+  Array.from({ length: 28 }, (_, index) => `R${String(index + 1).padStart(2, "0")}`),
+);
 
 export interface QualifiedCodec {
   readonly id: string;
@@ -22,6 +27,8 @@ export interface QualifiedCodec {
   /** The `R` ids the codec declared, sorted, each once: kept when export-only. */
   readonly ontology: readonly string[];
   readonly cases: readonly GateCaseResult[];
+  /** Why the record is capped: a corpus leaving a declared id unproven says so. */
+  readonly diagnostics: Diags;
 }
 
 export type QualificationResult = { readonly status: "ok"; readonly codec: QualifiedCodec } | Refused;
@@ -29,10 +36,11 @@ export type QualificationResult = { readonly status: "ok"; readonly codec: Quali
 /** The declared `R` ids, sorted and distinct; a malformed list is refused. */
 const ontologyOf = (subject: GateSubject): { readonly status: "ok"; readonly rows: readonly string[] } | Refused => {
   const declared = subject?.ontology;
-  if (!Array.isArray(declared) || declared.length === 0 || declared.some((row) => typeof row !== "string" || !ROW_ID.test(row))) {
-    return refuse([invalid("ontology", "ontology is a non-empty array of R ids")]);
+  const known = (row: unknown): row is string => typeof row === "string" && ONTOLOGY_ROWS.includes(row);
+  if (!Array.isArray(declared) || declared.length === 0 || !declared.every(known)) {
+    return refuse([invalid("ontology", "ontology is a non-empty array of R ids, R01 to R28")]);
   }
-  return { status: "ok", rows: Object.freeze([...new Set(declared as string[])].sort(compareCodePoints)) };
+  return { status: "ok", rows: Object.freeze([...new Set(declared)].sort(compareCodePoints)) };
 };
 
 /** Runs the gate and seals what it proved, with the ontology it was given. */
@@ -49,6 +57,7 @@ export function qualifyCodec(subject: GateSubject, corpus: GateCorpus): Qualific
     directions: [...verdict.directions],
     ontology: [...ontology.rows],
     cases: verdict.cases,
+    diagnostics: [...verdict.diagnostics],
   };
   return { status: "ok", codec: deepFreeze(codec) };
 }

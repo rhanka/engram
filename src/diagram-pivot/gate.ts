@@ -9,14 +9,19 @@
 // declare a `pivot` above `none` nor the direction `import`).
 // The engine reads no file, no network and no host module. It is total: a codec
 // that throws fails its case, it never throws, and two runs give byte-equal
-// verdicts in the frozen G1, G2, G3 order.
+// verdicts in the frozen G1, G2, G3 order. Every structure a codec returns is
+// checked in `gate-check.ts` before the gate reads it (REVIEW-P8-fixr1 B1), every
+// case gets its own copy of the bytes (M3), only a genuine `unverified` read is
+// tamper detection (M1), a corpus that leaves a declared `R` id unexercised caps
+// the codec (M2), and case diagnostics are ordered like the aggregate (m1).
 import type { CodecPort } from "./port-surface.js";
-import type { Change, ImportResult } from "./port-change.js";
+import type { Change } from "./port-change.js";
 import type { BaselineBytes, CodecDescriptor, CodecDiagnostic, CodecDirection, CodecRequest, CodecState, Diags, PivotClass } from "./port.js";
 import { CODEC_DIRECTIONS, PIVOT_CLASSES } from "./port.js";
 import { tryCanonicalBytes } from "../ontology-guardian/canonical.js";
-import { deepFreeze, invalid } from "./check-internal.js";
+import { deepFreeze, invalid, missing } from "./check-internal.js";
 import { compareCodePoints, sortDiagnostics } from "./order.js";
+import { attempt, detection, exported, failure, mismatch, type Attempt, type ExportCheck } from "./gate-check.js";
 
 export const GATE_CASES = Object.freeze(["G1", "G2", "G3"] as const);
 export type GateCase = (typeof GATE_CASES)[number];
@@ -55,10 +60,8 @@ export interface GateVerdict {
 }
 
 const result = (one: GateCase, status: "passed" | "failed" | "absent", diagnostics: Diags = [], changes?: readonly Change[]): GateCaseResult =>
-  ({ case: one, status, diagnostics, ...(changes === undefined ? {} : { changes }) });
+  ({ case: one, status, diagnostics: sortDiagnostics(diagnostics), ...(changes === undefined ? {} : { changes }) });
 
-const mismatch = (path: string, message: string): CodecDiagnostic => ({ kind: "unverified", code: "codec-carrier-mismatch", path, message });
-const missing = (path: string, message: string): CodecDiagnostic => ({ kind: "refused", code: "codec-input-missing", path, message });
 const absent = (one: GateCase): GateCaseResult => result(one, "absent");
 
 /** Two detached values are equal when their RFC 8785 texts are. */
@@ -68,57 +71,38 @@ const same = (left: unknown, right: unknown): boolean => { const one = tryCanoni
 const directions = (declared: readonly CodecDirection[], pivot: PivotClass): readonly CodecDirection[] =>
   Object.freeze(CODEC_DIRECTIONS.filter((one) => declared.includes(one) && (one !== "import" || pivot !== "none")));
 
-/** r4 §7.4: G1 runs without state for `full`; a `partial` codec reads with its own. */
-const stateOf = (descriptor: CodecDescriptor, corpus: GateCorpus): CodecState | undefined => (descriptor.pivot === "full" ? undefined : corpus?.state);
-
-function write(subject: GateSubject, request: CodecRequest): { readonly bytes: Uint8Array | null; readonly diagnostics: Diags } {
-  try {
-    const out = subject.codec.exportFiles(request);
-    if (out.status !== "ok") return { bytes: null, diagnostics: out.diagnostics };
-    const file = out.files[0];
-    return file === undefined ? { bytes: null, diagnostics: [missing("files", "the export wrote no file")] } : { bytes: file.bytes, diagnostics: [] };
-  } catch {
-    return { bytes: null, diagnostics: [invalid("", "the export threw")] };
-  }
+/** A read of one file, on the state the descriptor allows: r4 §7.4, G1 runs
+ * without state for `full` while a `partial` codec reads with its own, and
+ * `bytes` is always the calling case's own copy (M3). */
+function readOf(subject: GateSubject, corpus: GateCorpus, bytes: Uint8Array): Attempt {
+  const state = subject.descriptor.pivot === "full" ? undefined : corpus?.state;
+  return attempt(() => subject.codec.importFile({ codec: subject.descriptor.id, bytes, ...(state === undefined ? {} : { state }) }));
 }
-
-function read(subject: GateSubject, state: CodecState | undefined, bytes: Uint8Array): ImportResult {
-  try {
-    return subject.codec.importFile({ codec: subject.descriptor.id, bytes, ...(state === undefined ? {} : { state }) });
-  } catch {
-    return { status: "unverified", changeList: null, diagnostics: [invalid("", "the import threw")] };
-  }
-}
-
-/** The list and baselines a verified read returned, or null when it returned none. */
-const verified = (outcome: ImportResult): { readonly changes: readonly Change[]; readonly baselines: readonly BaselineBytes[] } | null => {
-  if (outcome.status === "unverified" || outcome.status === "refused") return null;
-  const list = outcome.changeList;
-  return list === null || list === undefined || !Array.isArray(list.changes) ? null : { changes: list.changes, baselines: list.baselines };
-};
 
 function caseG1(subject: GateSubject, corpus: GateCorpus, written: Uint8Array | null, refusals: Diags): GateCaseResult {
   if (written === null) return result("G1", "failed", refusals);
-  const outcome = read(subject, stateOf(subject.descriptor, corpus), written);
-  const list = verified(outcome);
-  if (list === null) return result("G1", "failed", outcome.diagnostics.length > 0 ? outcome.diagnostics : [mismatch("", "the read did not verify")]);
-  if (list.changes.length > 0) return result("G1", "failed", [mismatch("changes", "the untouched file returned a change")], list.changes);
-  if (!same(list.baselines, corpus?.baselines)) return result("G1", "failed", [mismatch("baselines", "the document or the view differs from the one written")], list.changes);
-  return result("G1", "passed", [], list.changes);
+  const outcome = readOf(subject, corpus, written);
+  const facts = outcome.kind === "status" ? outcome.facts : null;
+  if (facts === null || facts.changes === null) return result("G1", "failed", failure(outcome));
+  if (facts.changes.length > 0) return result("G1", "failed", [mismatch("changes", "the untouched file returned a change")], facts.changes);
+  if (!same(facts.baselines, corpus?.baselines)) return result("G1", "failed", [mismatch("baselines", "the document or the view differs from the one written")], facts.changes);
+  return result("G1", "passed", [], facts.changes);
 }
 
 function caseG2(subject: GateSubject, corpus: GateCorpus, written: Uint8Array | null): GateCaseResult {
   if (written === null) return absent("G2");
   const script = corpus?.script;
   if (script === undefined) return result("G2", "failed", [missing("script", "no scripted edit to gate G2")]);
-  let edited: Uint8Array | undefined;
-  try { edited = script.bytes(written); } catch { edited = undefined; }
-  if (edited === undefined) return result("G2", "failed", [missing("script.bytes", "the script produced no bytes")]);
-  const list = verified(read(subject, stateOf(subject.descriptor, corpus), edited));
-  if (list === null || list.changes.length === 0 || !same(list.changes, script.changes)) {
-    return result("G2", "failed", [mismatch("changes", "the change list is not the one the tool made")], list?.changes);
+  let out: unknown;
+  try { out = script.bytes(written.slice()); } catch { out = undefined; }
+  if (!(out instanceof Uint8Array)) return result("G2", "failed", [missing("script.bytes", "the script produced no bytes")]);
+  const edited = out;
+  const outcome = readOf(subject, corpus, edited);
+  const changes = outcome.kind === "status" ? outcome.facts.changes : null;
+  if (changes === null || changes.length === 0 || !same(changes, script.changes)) {
+    return result("G2", "failed", [mismatch("changes", "the change list is not the one the tool made")], changes ?? undefined);
   }
-  return result("G2", "passed", [], list.changes);
+  return result("G2", "passed", [], changes);
 }
 
 function caseG3(subject: GateSubject, corpus: GateCorpus, written: Uint8Array | null): GateCaseResult {
@@ -128,21 +112,28 @@ function caseG3(subject: GateSubject, corpus: GateCorpus, written: Uint8Array | 
   const faults: CodecDiagnostic[] = [];
   let planted = 0;
   for (const fault of TAMPER_FAULTS) {
-    let bytes: Uint8Array | undefined;
-    try { bytes = tamper(written, fault); } catch { bytes = undefined; }
-    if (bytes === undefined) continue;
+    let out: unknown;
+    try { out = tamper(written.slice(), fault); } catch { out = undefined; }
+    if (!(out instanceof Uint8Array)) continue;
     planted += 1;
-    const status = read(subject, stateOf(subject.descriptor, corpus), bytes).status;
-    if (status === "clean" || status === "changed") faults.push(mismatch(`tamper.${fault}`, "a tampered file matched silently"));
+    const faulted = detection(`tamper.${fault}`, readOf(subject, corpus, out));
+    if (faulted !== null) faults.push(faulted);
   }
   if (faults.length > 0) return result("G3", "failed", faults);
   return planted === 0 ? result("G3", "failed", [missing("tamper", "no fault could be planted")]) : result("G3", "passed");
 }
 
+/** Both directions of the ontology: a row the codec omits, and one it never proves. */
 function ontologyOf(subject: GateSubject, corpus: GateCorpus): readonly CodecDiagnostic[] {
-  const declared: readonly string[] = Array.isArray(subject?.ontology) ? subject.ontology : [];
-  const aside = (Array.isArray(corpus?.rows) ? [...new Set(corpus.rows)] : []).filter((row) => !declared.includes(row)).sort(compareCodePoints);
-  return aside.length === 0 ? [] : [{ kind: "refused", code: "graph-codec-out-of-scope", path: "ontology", message: `outside the codec's declared ontology: ${aside.join(", ")}` }];
+  const texts = (value: unknown): readonly string[] => (Array.isArray(value) ? value.filter((one): one is string => typeof one === "string") : []);
+  const declared = [...new Set(texts(subject?.ontology))];
+  const exercised = [...new Set(texts(corpus?.rows))];
+  const aside = exercised.filter((row) => !declared.includes(row)).sort(compareCodePoints);
+  const unproven = declared.filter((row) => !exercised.includes(row)).sort(compareCodePoints);
+  const found: CodecDiagnostic[] = [];
+  if (aside.length > 0) found.push({ kind: "refused", code: "graph-codec-out-of-scope", path: "ontology", message: `outside the codec's declared ontology: ${aside.join(", ")}` });
+  if (unproven.length > 0) found.push({ kind: "refused", code: "codec-projection-incomplete", path: "ontology", message: `unproven by the corpus: ${unproven.join(", ")}` });
+  return found;
 }
 
 const refused = (diagnostics: Diags, cases?: readonly GateCaseResult[]): GateVerdict =>
@@ -158,8 +149,14 @@ export function runGate(subject: GateSubject, corpus: GateCorpus): GateVerdict {
   if (aside.length > 0) return refused(aside);
   const declared: readonly CodecDirection[] = Array.isArray(descriptor.directions) ? descriptor.directions : [];
   if (descriptor.pivot === "none") return deepFreeze({ status: "ok", pivot: "none", directions: directions(declared, "none"), cases: GATE_CASES.map(absent), diagnostics: [] }) as GateVerdict;
-  const written = write(subject, corpus?.request);
-  const cases = [caseG1(subject, corpus, written.bytes, written.diagnostics), caseG2(subject, corpus, written.bytes), caseG3(subject, corpus, written.bytes)];
+  const written: ExportCheck = exported(() => subject.codec.exportFiles(corpus?.request));
+  const bytes = written.ok ? written.bytes : null;
+  const refusals: Diags = written.ok ? [] : written.diagnostics;
+  const cases = [
+    caseG1(subject, corpus, bytes?.slice() ?? null, refusals),
+    caseG2(subject, corpus, bytes?.slice() ?? null),
+    caseG3(subject, corpus, bytes?.slice() ?? null),
+  ];
   if (cases.some((one) => one.status === "failed")) return refused(cases.flatMap((one) => [...one.diagnostics]), cases);
   return deepFreeze({ status: "ok", pivot: descriptor.pivot, directions: directions(declared, descriptor.pivot), cases, diagnostics: [] }) as GateVerdict;
 }
