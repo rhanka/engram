@@ -18,7 +18,7 @@ describe("C1 view column declarations (`view-column-decls`)", () => {
       ["admitted", [col("view.x", PX)], []], ["duplicate-view-column", [col("view.x", PX), col(" View.X ", "/presentation/camera/y")], []], ["duplicate-view-column", [col("view.x", PX)], ["type", "View.X"]],
       ["invalid-view-column-pointer", [col("view.a", "/attributes/name")], []], ["invalid-view-column-pointer", [col("view.a", "presentation/camera/x")], []], ["invalid-view-column-pointer", [col("view.a", "/presentation/cam~2era/x")], []],
       ["invalid-view-column-pointer", [col("view.a", "/presentation/camera/x~")], []], ["invalid-view-column-pointer", [col("view.a", "/presentation/via/0")], []], ["invalid-view-column-pointer", [col("view.a", "/presentation/camera")], []],
-      ["invalid-view-column-pointer", [col("view.a", "/presentation/gallery")], []], ["invalid-view-column-pointer", [col("view.a", "/presentation/camera/x/y")], []], ["invalid-view-column-pointer", [col("view.a", "")], []],
+      ["invalid-view-column-pointer", [col("view.a", "/presentation/gallery")], []], ["invalid-view-column-pointer", [col("view.a", "/presentation/camera/x/y")], []], ["invalid-view-column-pointer", [col("view.a", "")], []], ["invalid-view-column-pointer", [col("view.a", "/presentation/camera~1x")], []], ["invalid-view-column-pointer", [col("view.a", "/presentation/canvas~1width")], []],
       ["promoted-view-column", [col("view.x", PX, "promoted")], []], ["invalid-view-column-decl", [col("status", "/presentation/theme")], []], ["invalid-view-column-decl", [col("view.1x", "/presentation/theme")], []],
       ["invalid-view-column-decl", [col("view_x", "/presentation/theme")], []], ["invalid-view-column-decl", [col("view.x", PX, "derived", ["entity"])], []], ["invalid-view-column-decl", [col("view.x", PX, "derived", ["view", "entity"])], []],
       ["invalid-view-column-decl", [{ ...col("view.x", PX), part: "1" }], []], ["invalid-view-column-decl", [{ header: "view.x", appliesTo: ["view"], yamlPath: PX }], []], ["invalid-view-column-decl", [col(42, PX)], []],
@@ -30,5 +30,11 @@ describe("C1 view column declarations (`view-column-decls`)", () => {
     expect([liftViewColumnDecls([col("view.x", "/presentation/via/0")]), liftViewColumnDecls([col("view.x", PX), col("VIEW.X", PX)])]).toEqual([
       { ok: false, code: "invalid-view-column-pointer", subjectRef: "/presentation/via/0" }, { ok: false, code: "duplicate-view-column", subjectRef: "view.x" }]);
     expect([null, 42, "x", [undefined], [[]], [col("view.x", 42)]].map((raw) => code(raw)).every((c) => CODES.includes(c))).toBe(true);
+  });
+  it("refuses /presentation/camera~1x: a ~1-flattened token is not the nested camera.x leaf", () => {
+    expect(liftViewColumnDecls([col("view.a", "/presentation/camera~1x")])).toEqual({ ok: false, code: "invalid-view-column-pointer", subjectRef: "/presentation/camera~1x" });
+  });
+  it("refuses /presentation/canvas~1width: a ~1-flattened token is not the nested canvas.width leaf", () => {
+    expect(liftViewColumnDecls([col("view.a", "/presentation/canvas~1width")])).toEqual({ ok: false, code: "invalid-view-column-pointer", subjectRef: "/presentation/canvas~1width" });
   });
 });
