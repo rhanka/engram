@@ -4264,5 +4264,14 @@
     "fingerprint": "53516dd2a3314c3fc61b09ededa9fb3c4381ce74fa3c2f89993c4904ff22e7eb",
     "reason": "Corpus head fence: atomic temp-then-rename write of one lock ticket (pid, birth, ticket number), never graph state",
     "count": 1
+  },
+  {
+    "file": "src/storage/corpus-head.ts",
+    "line": 24,
+    "owner": "writeDurable",
+    "kind": "raw-graph-writer",
+    "fingerprint": "ff9ae71a9ada7b740cc7c00701077d04667f8d6ba19282fa548f10c061934c47",
+    "reason": "Corpus head store: atomic temp-fsync-rename write of one durable head or one operation receipt, never graph state",
+    "count": 1
   }
 ]
