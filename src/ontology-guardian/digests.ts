@@ -128,17 +128,45 @@ function projectForHash(value: unknown, path: string[], mode: "legacy" | "portab
   return value;
 }
 
-/** Portable declaration projection for legacy hashes and complete bundle documents. */
+/**
+ * Portable declaration projection for legacy hashes and complete bundle documents.
+ * No persisted document carries `/0.1.0`: the canonical tag is introduced by this migration, so
+ * every historical hash preimages the `/v1` spelling and stays byte-identical.
+ */
 export function stableForHash(value: unknown, path: string[] = []): unknown {
-  const v1 = path.length === 0 && typeof value === "object" && value !== null &&
-    Object.getOwnPropertyDescriptor(value, "metamodel_version")?.value === "engram.metamodel/v1";
-  return projectForHash(value, path, v1 ? "portable-v1" : "legacy");
+  const tag = path.length === 0 && typeof value === "object" && value !== null ? Object.getOwnPropertyDescriptor(value, "metamodel_version")?.value : undefined;
+  return projectForHash(value, path, tag === "engram.metamodel/v1" || tag === "engram.metamodel/0.1.0" ? "portable-v1" : "legacy");
 }
 
 export function semanticProfileDigest(profile: unknown): Sha256Digest {
   const authored = toJsonValue(profile);
   if (!authored.ok) throw new Error(`Invalid profile JSON at ${authored.path || "profile"}: ${authored.reason}`);
   return fromInternalDigest(digestOfPreimage(projectForHash(authored.value, [], "semantic-v1")));
+}
+
+export type MetamodelDigestVerification =
+  | { readonly ok: true; readonly authoredVersion: "engram.metamodel/v1" | "engram.metamodel/0.1.0"; readonly digest: Sha256Digest }
+  | { readonly ok: false; readonly code: "invalid-profile" | "unsupported-metamodel-version" | "cross-tag-replay" | "digest-mismatch"; readonly digest?: Sha256Digest };
+
+/** Verifies a metamodel profile digest under its exact authored tag and detects v1/0.1.0 cross-tag replay. */
+export function verifyMetamodelDigest(
+  profile: unknown,
+  expectedDigest: Sha256Digest,
+  mode: "semantic" | "portable" = "semantic",
+): MetamodelDigestVerification {
+  const authored = toJsonValue(profile);
+  if (!authored.ok || typeof authored.value !== "object" || authored.value === null || Array.isArray(authored.value)) {
+    return { ok: false, code: "invalid-profile" };
+  }
+  const doc = authored.value as Record<string, unknown>;
+  const tag = Object.getOwnPropertyDescriptor(doc, "metamodel_version")?.value;
+  if (tag !== "engram.metamodel/v1" && tag !== "engram.metamodel/0.1.0") return { ok: false, code: "unsupported-metamodel-version" };
+  const hashMode = mode === "portable" ? "portable-v1" : "semantic-v1";
+  const hashOf = (v: Record<string, unknown>) => fromInternalDigest(digestOfPreimage(projectForHash(v, [], hashMode)));
+  const digest = hashOf(doc);
+  if (digest === expectedDigest) return { ok: true, authoredVersion: tag, digest };
+  const other = tag === "engram.metamodel/v1" ? "engram.metamodel/0.1.0" : "engram.metamodel/v1";
+  return { ok: false, code: hashOf({ ...doc, metamodel_version: other }) === expectedDigest ? "cross-tag-replay" : "digest-mismatch", digest };
 }
 
 /** Single declaration value via diagram canonical bytes (RFC 8785). */
