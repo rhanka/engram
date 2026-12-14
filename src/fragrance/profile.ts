@@ -1,14 +1,14 @@
-import { DATA_MODEL_FORMAT } from "../model-schemas.js";
+import { CANONICAL_DATA_MODEL_FORMAT } from "../model-schemas.js";
 import type { Digest } from "../ontology-guardian/types.js";
 import { parseOntologyProfile } from "../ontology-profile.js";
-import { bundleProfile, type ProfileBundleV1 } from "../profile-bundle.js";
+import { bundleProfileCanonical, type CanonicalProfileBundle } from "../profile-bundle.js";
 import type { NormalizedOntologyProfile } from "../types.js";
 
 export interface FragranceProfileBundle {
   readonly profile: NormalizedOntologyProfile;
   readonly profileDigest: Digest;
   readonly bundleDigest: Digest;
-  readonly nativeBundle: ProfileBundleV1;
+  readonly nativeBundle: CanonicalProfileBundle;
   readonly warnings: readonly string[];
 }
 
@@ -33,10 +33,10 @@ export function loadFragranceProfile(raw: string, sourcePath?: string): Fragranc
       detail: error instanceof Error ? error.message : String(error),
     };
   }
-  if (document.data_model?.format !== DATA_MODEL_FORMAT) {
-    return { ok: false, code: "invalid_profile", detail: `expected data_model.format ${DATA_MODEL_FORMAT}` };
+  if (document.data_model?.format !== CANONICAL_DATA_MODEL_FORMAT) {
+    return { ok: false, code: "invalid_profile", detail: `expected data_model.format ${CANONICAL_DATA_MODEL_FORMAT}` };
   }
-  const bundled = bundleProfile(document);
+  const bundled = bundleProfileCanonical(document);
   if (!bundled.ok) {
     const issues = bundled.errors.map((issue) => `${issue.code} ${issue.path}: ${issue.message}`);
     return { ok: false, code: "bundle_refused", detail: `${bundled.refusalCode}: ${issues.join("; ")}` };

@@ -83,15 +83,14 @@ export function resolveFragranceRelease(
   if (parsed.id !== FRAGRANCE_PROFILE_ID) {
     return refuse("unknown_profile", `${parsed.id} is not the ${FRAGRANCE_PROFILE_ID} profile`);
   }
-  const major = parsed.version.split(".")[0]!;
-  const directory = join(options.profilesRoot ?? FRAGRANCE_PROFILES_ROOT, parsed.id, major);
+  const directory = join(options.profilesRoot ?? FRAGRANCE_PROFILES_ROOT, parsed.id, parsed.version);
   const manifestPath = join(directory, "manifest.json");
   const file = readFragranceFile(manifestPath);
   if (!file.ok) return refuse(file.missing ? "unknown_release" : "invalid_manifest", file.detail);
   const read = parseFragranceManifest(file.bytes);
   if (!read.ok) return refuse("invalid_manifest", `${manifestPath}: ${read.detail}`);
   const manifest = read.manifest;
-  const mismatch = checkFragranceManifest(manifest, { ref, id: parsed.id, version: parsed.version, major });
+  const mismatch = checkFragranceManifest(manifest, { ref, id: parsed.id, version: parsed.version });
   if (mismatch !== null) return refuse("manifest_mismatch", `${manifestPath} ${mismatch}`);
   const profilePath = join(directory, "profile.yaml");
   const contextPath = join(directory, "context.jsonld");
