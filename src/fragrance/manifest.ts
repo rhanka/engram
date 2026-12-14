@@ -1,10 +1,12 @@
 import { isRecord } from "../model-schemas.js";
 import { parseStrictIJson } from "../ontology-guardian/archi-shapes.js";
 import type { Digest, Pin } from "../ontology-guardian/types.js";
+import { PROFILE_BUNDLE_SCHEMA_0_1_0 } from "../profile-bundle.js";
 import { FRAGRANCE_CONTEXT_VERSION, FRAGRANCE_JSON_LD_VERSION } from "./context.js";
 import { FRAGRANCE_ASSERTION_PREFIX, FRAGRANCE_ENTITY_PREFIX, FRAGRANCE_TERM_PREFIX } from "./namespaces.js";
 
-export const FRAGRANCE_BUNDLE_FORMAT = "engram.profile-bundle/v1";
+/** Exact canonical bundle format (semver F4); no historical spelling is accepted here. */
+export const FRAGRANCE_BUNDLE_FORMAT = PROFILE_BUNDLE_SCHEMA_0_1_0;
 const REQUIRED_ARTEFACTS = ["profile.yaml", "context.jsonld", "bundle.json", "semantics.json"] as const;
 export type FragranceArtefactPath = typeof REQUIRED_ARTEFACTS[number];
 
@@ -118,18 +120,23 @@ export function parseFragranceManifest(raw: string | Uint8Array): FragranceManif
   };
 }
 
+/** Semver F01: the domain release is the native version — explicit 0.m.p → 0.m.p identity. */
+export function nativeVersionOfDomainRelease(domainVersion: string): string {
+  return domainVersion;
+}
+
 /** Explicit release identity check: the manifest must describe exactly this release. */
 export function checkFragranceManifest(
   manifest: FragranceReleaseManifest,
-  expected: { readonly ref: string; readonly id: string; readonly version: string; readonly major: string },
+  expected: { readonly ref: string; readonly id: string; readonly version: string },
 ): string | null {
   if (manifest.profile !== expected.id) return `declares profile ${manifest.profile}`;
-  if (manifest.directory !== expected.major) return `declares directory ${manifest.directory}`;
+  if (manifest.directory !== expected.version) return `declares directory ${manifest.directory}`;
   if (manifest.release !== expected.ref || manifest.domainRelease !== expected.version) {
     return `publishes ${manifest.release}, not ${expected.id}@${expected.version}`;
   }
   if (manifest.domainVersionScheme !== "semver-0.x") return "declares unsupported domainVersionScheme";
-  const nativeVersion = `2${expected.version.slice(1)}`;
+  const nativeVersion = nativeVersionOfDomainRelease(expected.version);
   if (manifest.nativePin.id !== expected.id || manifest.nativePin.version !== nativeVersion) {
     return `must pin native profile ${expected.id}@${nativeVersion}`;
   }

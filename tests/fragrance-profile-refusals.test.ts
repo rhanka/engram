@@ -26,9 +26,9 @@ it.each(["domainVersionScheme", "jsonLdVersion", "native id", "native version"])
         fixture.bind("profile.yaml", raw.replace("id: fragrance", "id: rose"));
       }
       if (field === "native version") {
-        manifest.nativePin.version = "2.2.0";
+        manifest.nativePin.version = "0.2.0";
         const raw = readFileSync(fixture.path("profile.yaml"), "utf8");
-        fixture.bind("profile.yaml", raw.replace(/version: ".*"/, 'version: "2.2.0"'));
+        fixture.bind("profile.yaml", raw.replace(/version: ".*"/, 'version: "0.2.0"'));
       }
       fixture.saveManifest();
       expect(resolveFragranceRelease(PUBLISHED, fixture)).toMatchObject({ ok: false, refusal: "manifest_mismatch" });
@@ -63,7 +63,8 @@ it.each([
 it.each([
   ["malformed YAML", () => "node_types: ["],
   ["invalid native row", (raw: string) => raw.replace("nullable: false", "nullable: true")],
-  ["missing native data model", (raw: string) => raw.replace("data_model: {format: engram.data-model/1}\n", "")],
+  ["missing native data model", (raw: string) => raw.replace("data_model: {format: engram.data-model/0.1.0}\n", "")],
+  ["deprecated major-2 version", (raw: string) => raw.replace(/version: ".*"/, 'version: "2.1.0"')],
 ])("refuses a digest-pinned profile with %s", (_label, mutate) => {
   withRelease((fixture) => {
     fixture.bind("profile.yaml", mutate(readFileSync(fixture.path("profile.yaml"), "utf8")));
@@ -71,12 +72,18 @@ it.each([
   });
 });
 
-it.each([
-  ["id", (raw: string) => raw.replace("id: fragrance", "id: rose")],
-  ["version", (raw: string) => raw.replace(/version: ".*"/, 'version: "2.2.0"')],
-])("refuses a native profile whose %s differs from the pin", (_label, mutate) => {
+it("refuses a native profile whose version differs from the pin", () => {
   withRelease((fixture) => {
-    fixture.bind("profile.yaml", mutate(readFileSync(fixture.path("profile.yaml"), "utf8")));
+    // Under the canonical identity the only admitted version is 0.1.0, so a shifted
+    // version is refused as an invalid profile before the pin comparison can run.
+    fixture.bind("profile.yaml", readFileSync(fixture.path("profile.yaml"), "utf8").replace(/version: ".*"/, 'version: "0.2.0"'));
+    expect(resolveFragranceRelease(PUBLISHED, fixture)).toMatchObject({ ok: false, refusal: "invalid_profile" });
+  });
+});
+
+it("refuses a native profile whose id differs from the pin", () => {
+  withRelease((fixture) => {
+    fixture.bind("profile.yaml", readFileSync(fixture.path("profile.yaml"), "utf8").replace("id: fragrance", "id: rose"));
     expect(resolveFragranceRelease(PUBLISHED, fixture)).toMatchObject({ ok: false, refusal: "profile_identity_mismatch" });
   });
 });

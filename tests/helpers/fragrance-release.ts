@@ -2,11 +2,21 @@ import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { FRAGRANCE_PROFILES_ROOT } from "../../src/fragrance/release.js";
+import { FRAGRANCE_DOMAIN_VERSION, FRAGRANCE_PROFILE_ID, FRAGRANCE_PROFILES_ROOT } from "../../src/fragrance/release.js";
 
 export const PUBLISHED = "fragrance@0.1.0";
 export const artefacts = ["profile.yaml", "context.jsonld", "bundle.json", "semantics.json"];
-export const publishedDirectory = join(FRAGRANCE_PROFILES_ROOT, "fragrance", "0");
+export const publishedDirectory = join(FRAGRANCE_PROFILES_ROOT, FRAGRANCE_PROFILE_ID, FRAGRANCE_DOMAIN_VERSION);
+/** Lot F01 §7: the L1–L4 and shared type declarations of the native skeleton. */
+export const DECLARED_TYPES = [
+  "Substance", "Material", "Formula", "PhysicochemicalObservation", "MixtureInteractionObservation",
+  "MaterialMarketObservation", "PerceiverProfile", "Descriptor", "Percept", "StimulusContext",
+  "PerceptualObservation", "FragranceObservation", "ProductObservation", "SensoryInteractionObservation",
+  "ReceptorVariant", "Fragrance", "Judgement", "EvaluationPanel", "CulturalContext", "CulturalEntity",
+  "CulturalAssociation", "Perfume", "PerfumeVersion", "Launch", "Person", "ProfessionalRole", "Authorship",
+  "House", "PublishedReview", "Accord", "DeclaredNote", "CompositionClaim", "Family", "Taxonomy",
+  "RegulatoryRule", "RegulatoryTarget", "EvidenceSource", "Assertion",
+];
 
 export function sha256(bytes: string | Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
@@ -30,7 +40,7 @@ export function withRelease(test: (fixture: {
   mkdirSync(scratch, { recursive: true });
   const profilesRoot = mkdtempSync(join(scratch, "fragrance-"));
   try {
-    const directory = join(profilesRoot, "fragrance", "0");
+    const directory = join(profilesRoot, FRAGRANCE_PROFILE_ID, FRAGRANCE_DOMAIN_VERSION);
     mkdirSync(directory, { recursive: true });
     const path = (name: string) => join(directory, name);
     const manifest = JSON.parse(readFileSync(join(publishedDirectory, "manifest.json"), "utf8"));

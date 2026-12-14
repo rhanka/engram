@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { checkFragranceManifest } from "../src/fragrance/manifest.js";
+import { checkFragranceManifest, FRAGRANCE_BUNDLE_FORMAT, nativeVersionOfDomainRelease } from "../src/fragrance/manifest.js";
 import {
   FRAGRANCE_DOMAIN_VERSION,
   FRAGRANCE_PROFILE_ID,
@@ -10,27 +10,21 @@ import {
   parseFragranceReleaseRef,
   resolveFragranceRelease,
 } from "../src/fragrance/release.js";
+import { CANONICAL_DATA_MODEL_FORMAT, DATA_MODEL_FORMAT } from "../src/model-schemas.js";
 import { hashOntologyProfile, parseOntologyProfile } from "../src/ontology-profile.js";
-import { bundleProfile } from "../src/profile-bundle.js";
-import { PUBLISHED, publishedDirectory, withRelease } from "./helpers/fragrance-release.js";
+import {
+  bundleProfile,
+  bundleProfileCanonical,
+  PROFILE_BUNDLE_SCHEMA_0_1_0,
+  PROFILE_BUNDLE_SCHEMA_V1,
+} from "../src/profile-bundle.js";
+import { DECLARED_TYPES, PUBLISHED, publishedDirectory, withRelease } from "./helpers/fragrance-release.js";
 
-/** Lot F01 §7: the L1–L4 and shared type declarations of the native skeleton. */
-const DECLARED_TYPES = [
-  "Substance", "Material", "Formula", "PhysicochemicalObservation",
-  "MixtureInteractionObservation", "MaterialMarketObservation",
-  "PerceiverProfile", "Descriptor", "Percept", "StimulusContext",
-  "PerceptualObservation", "FragranceObservation", "ProductObservation",
-  "SensoryInteractionObservation", "ReceptorVariant", "Fragrance",
-  "Judgement", "EvaluationPanel",
-  "CulturalContext", "CulturalEntity", "CulturalAssociation",
-  "Perfume", "PerfumeVersion", "Launch", "Person", "ProfessionalRole",
-  "Authorship", "House", "PublishedReview", "Accord", "DeclaredNote",
-  "CompositionClaim", "Family", "Taxonomy", "RegulatoryRule",
-  "RegulatoryTarget", "EvidenceSource", "Assertion",
-];
+const expected = { ref: PUBLISHED, id: FRAGRANCE_PROFILE_ID, version: FRAGRANCE_DOMAIN_VERSION };
+const publishedProfile = () => parseOntologyProfile(readFileSync(join(publishedDirectory, "profile.yaml"), "utf8"));
 
 describe("fragrance release resolution", () => {
-  it("resolves the published release from its manifest, not from the directory major", () => {
+  it("resolves the published release from its full-version directory", () => {
     const resolved = resolveFragranceRelease(PUBLISHED);
 
     expect(resolved.ok).toBe(true);
@@ -38,43 +32,63 @@ describe("fragrance release resolution", () => {
     expect(resolved.release.ref).toBe(PUBLISHED);
     expect(resolved.release.id).toBe(FRAGRANCE_PROFILE_ID);
     expect(resolved.release.domainVersion).toBe(FRAGRANCE_DOMAIN_VERSION);
-    expect(resolved.release.nativeVersion).toBe("2.1.0");
-    expect(resolved.release.directory).toBe(join(FRAGRANCE_PROFILES_ROOT, "fragrance", "0"));
+    expect(resolved.release.nativeVersion).toBe("0.1.0");
+    expect(resolved.release.directory).toBe(join(FRAGRANCE_PROFILES_ROOT, "fragrance", "0.1.0"));
+    expect(resolved.release.manifest.directory).toBe("0.1.0");
     expect(resolved.release.profile.id).toBe(FRAGRANCE_PROFILE_ID);
-    expect(resolved.release.profile.version).toBe("2.1.0");
+    expect(resolved.release.profile.version).toBe("0.1.0");
     expect(Object.keys(resolved.release.profile.node_types).sort())
       .toEqual([...DECLARED_TYPES].sort());
     expect(resolved.release.profile.relation_types).toEqual({});
   });
 
-  it("publishes native version 2.1.0", () => {
-    const raw = readFileSync(join(publishedDirectory, "profile.yaml"), "utf8");
-    expect(parseOntologyProfile(raw)).toMatchObject({ id: "fragrance", version: "2.1.0" });
+  it("publishes the 0.m.p identity mapping and the canonical data-model format", () => {
+    expect(publishedProfile()).toMatchObject({ id: "fragrance", version: FRAGRANCE_DOMAIN_VERSION });
+    expect(publishedProfile().data_model).toEqual({ format: CANONICAL_DATA_MODEL_FORMAT });
+    expect(["0.0.0", "0.2.3", "0.13.7"].map(nativeVersionOfDomainRelease)).toEqual(["0.0.0", "0.2.3", "0.13.7"]);
   });
 
-  it("uses the required native data-model format", () => {
-    const raw = readFileSync(join(publishedDirectory, "profile.yaml"), "utf8");
-    expect(parseOntologyProfile(raw).data_model).toEqual({ format: "engram.data-model/1" });
+  it("does not ship the deprecated major-2, data-model/1 or bundle/v1 spellings", () => {
+    const manifest = JSON.parse(readFileSync(join(publishedDirectory, "manifest.json"), "utf8"));
+    const bundle = JSON.parse(readFileSync(join(publishedDirectory, "bundle.json"), "utf8"));
+
+    expect([publishedProfile().version, manifest.nativePin.version]).not.toContain("2.1.0");
+    expect(publishedProfile().data_model!.format).not.toBe(DATA_MODEL_FORMAT);
+    expect([manifest.adapter.bundleFormat, bundle.schema]).not.toContain(PROFILE_BUNDLE_SCHEMA_V1);
+    expect(checkFragranceManifest(
+      { ...manifest, nativePin: { ...manifest.nativePin, version: "2.1.0" } },
+      expected,
+    )).toContain("fragrance@0.1.0");
   });
 
-  it("binds the native bundle to the digest published in the manifest", () => {
+  it("binds the canonical bundle, its exact pin and its predecessor to the manifest", () => {
     const resolved = resolveFragranceRelease(PUBLISHED);
 
     expect(resolved.ok).toBe(true);
     if (!resolved.ok) return;
     const raw = readFileSync(resolved.release.profilePath, "utf-8");
-    const bundled = bundleProfile(raw);
-    expect(bundled.ok).toBe(true);
-    if (!bundled.ok) return;
+    const historical = bundleProfile(raw);
+    const bundled = bundleProfileCanonical(raw);
+    expect([historical.ok, bundled.ok]).toEqual([true, true]);
+    if (!historical.ok || !bundled.ok) return;
+    const pin = {
+      id: FRAGRANCE_PROFILE_ID, version: FRAGRANCE_DOMAIN_VERSION,
+      contentDigest: hashOntologyProfile(bundled.bundle.profile),
+    };
     expect(bundled.warnings).toEqual([]);
+    expect(bundled.bundle.schema).toBe(PROFILE_BUNDLE_SCHEMA_0_1_0);
+    expect(bundled.bundle.profilePin).toEqual(pin);
+    expect(bundled.bundle.profilePin).toEqual(resolved.release.manifest.nativePin);
+    expect(bundled.bundle.predecessor)
+      .toEqual({ schema: PROFILE_BUNDLE_SCHEMA_V1, digest: historical.bundle.digest });
     expect(bundled.bundle.digest).toBe(resolved.release.bundleDigest);
     expect(resolved.release.manifest.bundleDigest).toBe(resolved.release.bundleDigest);
-    expect(resolved.release.manifest.nativePin)
-      .toEqual({ id: FRAGRANCE_PROFILE_ID, version: "2.1.0", contentDigest: hashOntologyProfile(bundled.bundle.profile) });
+    expect(resolved.release.manifest.nativePin).toEqual(pin);
+    expect(resolved.release.manifest.adapter.bundleFormat).toBe(FRAGRANCE_BUNDLE_FORMAT);
   });
 
-  it("publishes the exact generated native bundle bytes", () => {
-    const bundled = bundleProfile(readFileSync(join(publishedDirectory, "profile.yaml"), "utf-8"));
+  it("publishes the exact generated canonical bundle bytes", () => {
+    const bundled = bundleProfileCanonical(readFileSync(join(publishedDirectory, "profile.yaml"), "utf-8"));
     if (!bundled.ok) throw new Error(JSON.stringify(bundled.errors));
     expect(readFileSync(join(publishedDirectory, "bundle.json"))).toEqual(
       Buffer.from(`${JSON.stringify(bundled.bundle, null, 2)}\n`),
@@ -109,13 +123,13 @@ describe("fragrance release resolution", () => {
     expect(resolved.refusal).toBe("unknown_profile");
   });
 
-  it("refuses a 0.x version the manifest does not publish", () => {
+  it("refuses a 0.x version without its own release directory", () => {
     const resolved = resolveFragranceRelease("fragrance@0.2.0");
 
     expect(resolved.ok).toBe(false);
     if (resolved.ok) return;
-    expect(resolved.refusal).toBe("manifest_mismatch");
-    expect(resolved.detail).toContain(FRAGRANCE_DOMAIN_VERSION);
+    expect(resolved.refusal).toBe("unknown_release");
+    expect(resolved.detail).toContain(join("fragrance", "0.2.0", "manifest.json"));
   });
 
   it("refuses a profiles root without the release directory", () => {
@@ -138,7 +152,6 @@ describe("fragrance release resolution", () => {
     expect(resolved.ok).toBe(true);
     if (!resolved.ok) return;
     const manifest = resolved.release.manifest;
-    const expected = { ref: PUBLISHED, id: FRAGRANCE_PROFILE_ID, version: FRAGRANCE_DOMAIN_VERSION, major: "0" };
 
     expect(checkFragranceManifest(manifest, expected)).toBeNull();
     expect(checkFragranceManifest(
@@ -146,9 +159,9 @@ describe("fragrance release resolution", () => {
       expected,
     )).toContain("namespaces");
     expect(checkFragranceManifest(
-      { ...manifest, adapter: { ...manifest.adapter, bundleFormat: "engram.profile-bundle/v2" } },
+      { ...manifest, adapter: { ...manifest.adapter, bundleFormat: "engram.profile-bundle/0.1.1" } },
       expected,
     )).toContain("adapter");
-    expect(checkFragranceManifest({ ...manifest, directory: "1" }, expected)).toContain("directory");
+    expect(checkFragranceManifest({ ...manifest, directory: "0" }, expected)).toContain("directory");
   });
 });

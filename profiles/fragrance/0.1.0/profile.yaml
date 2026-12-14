@@ -1,9 +1,9 @@
 # Native skeleton for the fragrance@0.1.0 domain release.
 # The native model requires a key and attribute on every declaration.
 id: fragrance
-version: "2.1.0"
+version: "0.1.0"
 default_language: en
-data_model: {format: engram.data-model/1}
+data_model: {format: engram.data-model/0.1.0}
 
 node_types:
   Substance: &structuralRow
