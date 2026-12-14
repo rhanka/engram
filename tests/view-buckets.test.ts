@@ -4,7 +4,7 @@ import { assembleViewBuckets, VIEW_BUCKET_ORDER, type ViewRow, type ViewScope } 
 // A3 (NOTE §6 row A3, §3 rows): under `view:<viewId>` a child bucket spells `<bucket>:<N>:<viewId>:<id>` (A2), so
 // assembly is by type and full key and never by position: rows split across the tab or reordered keep their scope.
 // The `summaryLabels: {}` marker lifts into its own view only; an orphan or a cross-view binding refuses.
-const CODES = ["invalid-view-key", "orphan-view-row", "cross-view-binding", "duplicate-view-header", "inline-summary-labels"];
+const CODES = ["invalid-view-key", "orphan-view-row", "cross-view-binding", "duplicate-view-header", "duplicate-view-row", "inline-summary-labels"];
 const row = (key: string, value: Record<string, unknown> = {}, at = 2, type = "view"): ViewRow => ({ type, key, row: at, value });
 const code = (rows: unknown): string => { const a = assembleViewBuckets(rows as readonly ViewRow[]); return a.ok ? "admitted" : a.code; };
 const scope = (rows: readonly ViewRow[], viewId: string): ViewScope | undefined => { const a = assembleViewBuckets(rows); return a.ok ? a.views.find((v) => v.viewId === viewId) : undefined; };
@@ -44,5 +44,25 @@ describe("A3 view-scoped bucket assembly (`view-buckets`)", () => {
     // The refusal names its own defect and row, and never a throw: any host value becomes a closed code.
     expect(assembleViewBuckets([row("occ:1:a:e1", {}, 7)])).toEqual({ ok: false, code: "orphan-view-row", subjectRef: "occ:1:a:e1", row: 7 });
     expect([null, {}, "view:a", [42]].map((v) => code(v)).every((c) => CODES.includes(c))).toBe(true);
+  });
+  it("refuses a null inner viewId on a header instead of discarding it as absent (MAJOR silent acceptance)", () => {
+    expect([code([row("view:a", { viewId: null })]), code([row("view:a", { id: null })]),
+      code([row("view:a", { viewId: null, id: "a" })]), code([row("view:a", { viewId: "a", id: null })])])
+      .toEqual(["cross-view-binding", "cross-view-binding", "cross-view-binding", "cross-view-binding"]);
+  });
+  it("refuses malformed inner identifiers without throwing on String conversion (MAJOR unhandled throw)", () => {
+    const bad = { toString: null }, boom = { toString: (): string => { throw new Error("boom"); } };
+    const cases: readonly (readonly [string, readonly ViewRow[]])[] = [
+      ["cross-view-binding", [row("view:a", { viewId: bad })]], ["cross-view-binding", [row("view:a", { id: bad })]],
+      ["cross-view-binding", [row("view:a", { viewId: boom })]], ["cross-view-binding", [row("view:a", { viewId: 42 })]],
+      ["cross-view-binding", [row("view:a"), row("occ:1:a:e1", { viewId: bad })]],
+      ["invalid-view-key", [row("view:a"), row("occ:1:a:e1", { id: bad })]],
+      ["invalid-view-key", [row("view:a"), row("occ:1:a:e1", { id: 42 })]],
+    ];
+    expect(cases.map(([, rows]) => code(rows))).toEqual(cases.map(([expected]) => expected));
+  });
+  it("refuses duplicate child rows instead of preserving input order for equal keys (MINOR determinism)", () => {
+    const dup = [row("view:a"), row("occ:1:a:e1", {}, 3), row("occ:1:a:e1", { id: "e1" }, 4)];
+    expect([code(dup), code([...dup].reverse())]).toEqual(["duplicate-view-row", "duplicate-view-row"]);
   });
 });
