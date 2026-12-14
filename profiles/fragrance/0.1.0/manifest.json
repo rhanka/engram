@@ -1,0 +1,41 @@
+{
+  "profile": "fragrance",
+  "release": "fragrance@0.1.0",
+  "domainRelease": "0.1.0",
+  "domainVersionScheme": "semver-0.x",
+  "directory": "0.1.0",
+  "nativePin": {
+    "id": "fragrance",
+    "version": "0.1.0",
+    "contentDigest": "250af20b6d0e1e55f1690a9ef1afceb666abfefc5730c1283a2655ca9747913c"
+  },
+  "bundleDigest": "f6f9072b4d18432de8649f79aa39add4a8f918d900a22280cedee094acc01405",
+  "adapter": {
+    "bundleFormat": "engram.profile-bundle/0.1.0",
+    "contextVersion": "0.1.0",
+    "jsonLdVersion": "1.1"
+  },
+  "namespaces": {
+    "term": "urn:engram:fragrance:term:",
+    "entity": "urn:engram:fragrance:entity:",
+    "assertion": "urn:engram:fragrance:assertion:"
+  },
+  "artefacts": [
+    {
+      "path": "profile.yaml",
+      "sha256": "8eaf9fbbd92671f6f8c915c114d88ca7ddfb498c84626afcadcd74255f55d6eb"
+    },
+    {
+      "path": "context.jsonld",
+      "sha256": "59d717e53f7b21dab27d8c91bd20deaa07b94ed810d26078f891434bf8e439f5"
+    },
+    {
+      "path": "bundle.json",
+      "sha256": "750f50a487d68e0238bcca16c2f4beebca6c470d20392a6b660a20dfee6b375d"
+    },
+    {
+      "path": "semantics.json",
+      "sha256": "4a720b8d5255db76063de3a256c7266b95767dded71572f2a6671293fd19f047"
+    }
+  ]
+}
