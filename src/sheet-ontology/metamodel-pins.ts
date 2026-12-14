@@ -92,7 +92,7 @@ const nativeAliases = buildAliases(NATIVE_DIAGRAM_PROFILE_PINS.map((pin) => ({
   namespace: NATIVE_PIN_NAMESPACE,
   legacy: pin.profileId,
   target: NATIVE_ALIAS_TARGETS[majorOf(pin.ref)]!,
-  pin: { artifactId: pin.metamodel, version: pin.ref, digest: pin.artifactDigest },
+  pin: { artifactId: pin.metamodel, version: pin.ref, digest: `sha256:${pin.artifactDigest}` },
 })));
 if (!nativeAliases.ok) throw new Error(`Invalid shipped native pin aliases: ${nativeAliases.code}`);
 const nativeBindings = nativeAliases.registry.bindings;
