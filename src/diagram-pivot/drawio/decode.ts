@@ -32,10 +32,14 @@ const unverifiedExtract = (diagnostics: DrawioFailedExtract["diagnostics"]): Dra
 type Carried = { readonly status: "ok"; readonly sectionId: string; readonly carrier: PivotCarrier } | DrawioFailedExtract;
 
 function carrierOf(root: ReturnType<typeof readXml> & { readonly status: "ok" }): Carried {
-  const node = elementsOf(root.root, DRAWIO_CARRIER_NODE)[0];
-  if (node === undefined) {
+  const nodes = elementsOf(root.root, DRAWIO_CARRIER_NODE);
+  if (nodes.length === 0) {
     return unverifiedExtract([{ kind: "unverified", code: "codec-carrier-missing", message: "the carrier metadata node is missing", path: "carrier" }]);
   }
+  if (nodes.length > 1) {
+    return refusedExtract([malformed("carrier", "the file carries more than one carrier metadata node")]);
+  }
+  const node = nodes[0]!;
   const nodeCodec = node.attributes.find((attribute) => attribute.name === "codec")?.value;
   if (nodeCodec !== undefined && nodeCodec !== DRAWIO_ID) {
     return unverifiedExtract([mismatch("carrier.codec", "the metadata node names another codec")]);
@@ -88,18 +92,20 @@ function extract(bytes: Uint8Array, options: DrawioReadOptions): DrawioExtract {
     ledgerByForeign: new Map((carrier.ledger ?? []).map((entry) => [entry.foreignId, entry.key])),
   };
   const objects: ObservedObject[] = [];
+  const cellKeys: string[] = [];
   for (const cell of elementsOf(modelRoot, "mxCell")) {
     const readCell = objectOf(cell, maps);
     if ("diagnostic" in readCell) return refusedExtract([readCell.diagnostic]);
     if ("skip" in readCell) continue;
     objects.push(readCell.object);
+    if (readCell.key !== undefined) cellKeys.push(readCell.key);
   }
   const observation = readObservation({
     format: OBSERVATION_FORMAT, codec: DRAWIO_ID, sectionId,
     viewId: carrier.viewId, frame: carrier.frame, objects,
   });
   if (observation.status !== "ok") return refusedExtract(observation.diagnostics);
-  return deepFreeze({ status: "ok" as const, sectionId, carrier, observation: observation.observation });
+  return deepFreeze({ status: "ok" as const, sectionId, carrier, observation: observation.observation, cellKeys });
 }
 
 /** Reads one drawio file closed: forbidden or malformed bytes refuse, a

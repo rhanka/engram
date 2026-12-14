@@ -32,7 +32,7 @@ export interface DrawioReadOptions {
 }
 
 export type DrawioExtract =
-  | { readonly status: "ok"; readonly sectionId: string; readonly carrier: PivotCarrier; readonly observation: Observation }
+  | { readonly status: "ok"; readonly sectionId: string; readonly carrier: PivotCarrier; readonly observation: Observation; readonly cellKeys: readonly string[] }
   | { readonly status: "refused" | "unverified"; readonly diagnostics: Diags };
 export type DrawioFailedExtract = Extract<DrawioExtract, { readonly status: "refused" | "unverified" }>;
 export type { InflateRaw };
