@@ -403,27 +403,62 @@ export const APP_CONTEXT_ADMISSION_ENTRY: AdmissionEntry =
 
 /** §4: both app-context paths — exact ref, canonical ref, schema-profile spelling, registered bytes; the native pin commits to its own normalized preimage. */
 export interface AppContextProfileAsset { readonly ref: string; readonly canonicalRef: string; readonly schemaProfile: string; readonly asset: RegistryAsset }
-export type AppContextProfileAssetRefusalCode = "invalid-ref" | "unknown-ref" | "digest-mismatch";
+export type AppContextProfileAssetRefusalCode = "invalid-ref" | "unknown-ref" | "missing-digest" | "digest-mismatch" | "native-asset-invalid";
 export type AppContextProfileAssetResolution = ({ readonly ok: true } & AppContextProfileAsset) | { readonly ok: false; readonly code: AppContextProfileAssetRefusalCode };
-const nativeProfilePath = resolveAppContextProfilePath(APP_CONTEXT_NATIVE_VERSION), nativeProfileYaml = readFileSync(nativeProfilePath, "utf8");
-export const APP_CONTEXT_NATIVE_RAW_SHA256: Digest = sha256Hex(nativeProfileYaml);
-export const APP_CONTEXT_NATIVE_PIN: Pin = (() => {
-  const normalized = normalizeOntologyProfile(parseOntologyProfile(nativeProfileYaml, nativeProfilePath));
-  if (normalized.id !== APP_CONTEXT_PROFILE_ID || normalized.version !== APP_CONTEXT_NATIVE_VERSION) throw new Error(`Invalid native app-context profile identity at ${nativeProfilePath}`);
-  return deepFreeze({ id: normalized.id, version: normalized.version, contentDigest: hashOntologyProfile(normalized) });
-})();
-export const APP_CONTEXT_ASSET_MODEL: readonly AppContextProfileAsset[] = deepFreeze([
-  { ref: `${APP_CONTEXT_PROFILE_ID}@${APP_CONTEXT_PROFILE_VERSION}`, canonicalRef: APP_CONTEXT_CANONICAL_REF, schemaProfile: "app-context/1", asset: ENVELOPE_APP_CONTEXT_V1.assets[0]! },
-  { ref: `${APP_CONTEXT_PROFILE_ID}@${APP_CONTEXT_NATIVE_VERSION}`, canonicalRef: APP_CONTEXT_NATIVE_REF, schemaProfile: "app-context/0.1.0", asset: { role: "profile-data", path: "profiles/app-context/0.1.0/profile.yaml", mediaType: "application/yaml", sha256: APP_CONTEXT_NATIVE_RAW_SHA256 } },
-]);
-/** Exact lookup, exact to PATCH and digest (§1): an unregistered ref or digest is refused, never corrected. */
-export function resolveAppContextProfileAsset(claim: { readonly ref?: unknown; readonly digest?: unknown } | undefined): AppContextProfileAssetResolution {
+export interface NativeAppContextSource { readonly path?: string; readonly rawYaml?: string }
+export type NativeAppContextLoadResult =
+  | { readonly ok: true; readonly rawSha256: Digest; readonly pin: Pin; readonly entry: AppContextProfileAsset }
+  | { readonly ok: false; readonly code: "native-asset-invalid" };
+const LEGACY_ASSET_REF = `${APP_CONTEXT_PROFILE_ID}@${APP_CONTEXT_PROFILE_VERSION}`;
+const NATIVE_ASSET_REF = `${APP_CONTEXT_PROFILE_ID}@${APP_CONTEXT_NATIVE_VERSION}`;
+const LEGACY_APP_CONTEXT_ASSET: AppContextProfileAsset = deepFreeze({
+  ref: LEGACY_ASSET_REF, canonicalRef: APP_CONTEXT_CANONICAL_REF, schemaProfile: "app-context/1", asset: ENVELOPE_APP_CONTEXT_V1.assets[0]!,
+});
+const refuseAsset = <C extends AppContextProfileAssetRefusalCode>(code: C) => Object.freeze({ ok: false, code } as const);
+/** Isolated lazy native loader: validates YAML and identity, returning a closed refusal instead of throwing. */
+export function loadNativeAppContextProfile(source?: NativeAppContextSource): NativeAppContextLoadResult {
+  try {
+    const path = source?.path ?? resolveAppContextProfilePath(APP_CONTEXT_NATIVE_VERSION);
+    const rawYaml = source?.rawYaml ?? readFileSync(path, "utf8");
+    if (typeof rawYaml !== "string") return refuseAsset("native-asset-invalid");
+    const parsed = parseOntologyProfile(rawYaml, path);
+    if (validateOntologyProfile(parsed).length > 0) return refuseAsset("native-asset-invalid");
+    const normalized = normalizeOntologyProfile(parsed);
+    if (normalized.id !== APP_CONTEXT_PROFILE_ID || normalized.version !== APP_CONTEXT_NATIVE_VERSION) return refuseAsset("native-asset-invalid");
+    const rawSha256: Digest = sha256Hex(rawYaml);
+    const pin: Pin = deepFreeze({ id: normalized.id, version: normalized.version, contentDigest: hashOntologyProfile(normalized) });
+    const entry: AppContextProfileAsset = deepFreeze({
+      ref: NATIVE_ASSET_REF, canonicalRef: APP_CONTEXT_NATIVE_REF, schemaProfile: "app-context/0.1.0",
+      asset: { role: "profile-data", path: "profiles/app-context/0.1.0/profile.yaml", mediaType: "application/yaml", sha256: rawSha256 },
+    });
+    return deepFreeze({ ok: true, rawSha256, pin, entry });
+  } catch { return refuseAsset("native-asset-invalid"); }
+}
+export function getAppContextAssetModel(source?: NativeAppContextSource): readonly AppContextProfileAsset[] {
+  const native = loadNativeAppContextProfile(source);
+  return deepFreeze(native.ok ? [LEGACY_APP_CONTEXT_ASSET, native.entry] : [LEGACY_APP_CONTEXT_ASSET]);
+}
+/** Unpinned asset discovery by exact ref (§4); never validates a content/asset digest pin. */
+export function discoverAppContextProfileAsset(ref: unknown, source?: NativeAppContextSource): AppContextProfileAssetResolution {
+  if (typeof ref !== "string") return refuseAsset("invalid-ref");
+  if (ref === LEGACY_ASSET_REF) return Object.freeze({ ok: true, ...LEGACY_APP_CONTEXT_ASSET });
+  if (ref !== NATIVE_ASSET_REF) return refuseAsset("unknown-ref");
+  const native = loadNativeAppContextProfile(source);
+  return native.ok ? Object.freeze({ ok: true, ...native.entry }) : native;
+}
+/** Pinned asset resolution, exact to PATCH and required digest (§1): an omitted, unknown or mismatched ref/digest is refused. */
+export function resolveAppContextProfileAsset(
+  claim: { readonly ref?: unknown; readonly digest?: unknown } | undefined,
+  source?: NativeAppContextSource,
+): AppContextProfileAssetResolution {
   try {
     const { ref, digest } = claim ?? {};
-    if (typeof ref !== "string") return Object.freeze({ ok: false, code: "invalid-ref" } as const);
-    const found = APP_CONTEXT_ASSET_MODEL.find((entry) => entry.ref === ref);
-    if (found === undefined) return Object.freeze({ ok: false, code: "unknown-ref" } as const);
-    if (digest !== undefined && digest !== found.asset.sha256) return Object.freeze({ ok: false, code: "digest-mismatch" } as const);
-    return Object.freeze({ ok: true, ...found });
-  } catch { return Object.freeze({ ok: false, code: "invalid-ref" } as const); }
+    if (typeof ref !== "string") return refuseAsset("invalid-ref");
+    if (ref !== LEGACY_ASSET_REF && ref !== NATIVE_ASSET_REF) return refuseAsset("unknown-ref");
+    if (digest === undefined) return refuseAsset("missing-digest");
+    if (typeof digest !== "string") return refuseAsset("digest-mismatch");
+    const found = discoverAppContextProfileAsset(ref, source);
+    if (!found.ok) return found;
+    return digest === found.asset.sha256 ? found : refuseAsset("digest-mismatch");
+  } catch { return refuseAsset("invalid-ref"); }
 }
