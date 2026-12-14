@@ -1,0 +1,61 @@
+// A1W (NOTE §6 row A1W, §2 H1): the ordinary export of an UNCHANGED `/1` tab is that tab's own rows with ONE
+// scalar moved — the marker's `format` becomes the canonical `0.1.0` — so nothing is re-rendered: key order,
+// quoting, extra cells, links and existing parts keep their bytes; the marker is re-partitioned only at a cell limit.
+import { parseDocument } from "yaml";
+import { coreHeader, normHeader, partIndex } from "./diagram-import-rows.js";
+import { admitSheetFormat, sheetFormatInfo, SHEET_FORMAT_BASELINE, SHEET_FORMAT_FAMILY } from "./sheet-format.js";
+import { EXPORT_MAX_CELL_CHARS, EXPORT_MAX_CELL_LFS, joinCellParts, parseYamlCell, splitCellParts } from "./yaml-cell.js";
+import type { SheetDiagnostic, SheetDiagnosticCode } from "./types.js";
+/** §4: the one baseline coordinate in its two spellings — the historical `/1` in, the canonical `0.1.0` out. */
+export const BASELINE_CANONICAL_FORMAT = `${SHEET_FORMAT_FAMILY}/${SHEET_FORMAT_BASELINE}`;
+export interface BaselineRewriteOptions { readonly tabName?: string }
+export type BaselineRewriteResult = { readonly ok: true; readonly rows: string[][]; readonly diagnostics: readonly SheetDiagnostic[] }
+  | { readonly ok: false; readonly diagnostics: readonly SheetDiagnostic[] };
+const QUOTES = "\"'", cellAt = (row: readonly string[], index: number): string => (index < 0 ? "" : row[index] ?? "");
+const fits = (part: string): boolean => part.length <= EXPORT_MAX_CELL_CHARS && part.split("\n").length - 1 <= EXPORT_MAX_CELL_LFS;
+
+/** §2 H1: rewrite only the `format` scalar of `meta | engram.diagram`, keeping every other byte of the tab. A closed
+ * or unknown marker refuses `sheet-format-unsupported`, a missing marker `sheet-marker-missing`, a non-scalar `format`
+ * `sheet-meta-field-invalid`; a tab already at `0.1.0` is a no-op, so the rewrite is idempotent. */
+export function rewriteBaselineMarker(rows: readonly (readonly string[])[], options?: BaselineRewriteOptions): BaselineRewriteResult {
+  const mk = (code: SheetDiagnosticCode, subjectRef: string, message: string, row: number, path = "/format"): SheetDiagnostic =>
+    ({ origin: "engram", severity: "error", code, nativeCode: code, path, subjectRef, message, row, column: 2, ...(options?.tabName === undefined ? {} : { tab: options.tabName }) });
+  const stop = (diagnostic: SheetDiagnostic): BaselineRewriteResult => ({ ok: false, diagnostics: [diagnostic] });
+  const head = (rows[0] ?? []).map((c) => normHeader(c ?? "")), named = head.filter((h) => h !== ""), vi = head.indexOf("value"), pi = partIndex(head);
+  if (!coreHeader(head) || named.length !== new Set(named).size) return stop(mk("sheet-header-invalid", head.join(","), "row 1 must hold type, key, value [, part] once each (§1.1)", 1, ""));
+  const out = rows.map((row) => [...row]), body = out.slice(1), ti = head.indexOf("type"), ki = head.indexOf("key");
+  const first = body.findIndex((row) => row.some((c) => c.trim() !== "")), markerRow = Math.max(first, 0) + 2;
+  const markers = body.flatMap((row, i) => (cellAt(row, ti).trim() === "meta" && cellAt(row, ki).trim() === "engram.diagram" ? [i] : []));
+  if (first < 0 || markers[0] !== first) return stop(mk("sheet-marker-missing", markers.length === 0 ? "" : "engram.diagram", "the first non-blank data row must be meta | engram.diagram (#2)", markerRow, ""));
+  // §1.1: parts are numbered `1..k` once each, joined in numeric order — never a mix of blank and numbered rows.
+  const order = markers.map((i) => ({ i, raw: cellAt(body[i]!, pi).trim() }))
+    .sort((a, b) => (a.raw === "" ? 0 : Number(a.raw)) - (b.raw === "" ? 0 : Number(b.raw))), numbered = order.filter((x) => x.raw !== "");
+  if (numbered.length === 0 && order.length > 1) return stop(mk("sheet-marker-misplaced", "engram.diagram", "engram.diagram appears twice (§1.2)", markerRow, ""));
+  if (numbered.length !== 0 && numbered.length !== order.length) return stop(mk("sheet-part-sequence-invalid", "engram.diagram", "the marker splits into a numbered part sequence, never a mix (#7)", markerRow, ""));
+  if (numbered.length !== 0 && !numbered.every((x, k) => /^[1-9][0-9]*$/.test(x.raw) && Number(x.raw) === k + 1)) return stop(mk("sheet-part-sequence-invalid", "engram.diagram", "marker parts must be exactly 1..k, once each (#7)", markerRow, ""));
+  const parts = order.map((x) => cellAt(body[x.i]!, vi)), text = joinCellParts(parts), parsed = parseYamlCell(text);
+  if (!parsed.ok) return stop(mk(parsed.code, "engram.diagram", parsed.message, markerRow));
+  const format = parsed.value["format"];
+  if (typeof format !== "string") return stop(mk("sheet-meta-field-invalid", String(format), "the marker carries no scalar `format` (§1.2)", markerRow));
+  if (format === BASELINE_CANONICAL_FORMAT) return { ok: true, rows: out, diagnostics: [] };
+  const admission = admitSheetFormat(format);
+  if (!admission.ok) return stop(mk("sheet-format-unsupported", format, `only the open baseline spelling rewrites; ${format} is closed or unknown (#3)`, markerRow));
+  // §1.2: the value seat is spliced in place (quotes kept), never re-emitted, so no other scalar can move.
+  const node = parseDocument(text).get("format", true) as { readonly range?: readonly [number, number, number] } | undefined;
+  if (node?.range === undefined) return stop(mk("sheet-meta-field-invalid", format, "the marker's `format` scalar has no source range (§1.2)", markerRow));
+  const [from, to] = node.range, seat = text.slice(from, to), quote = seat.length > 1 && QUOTES.includes(seat[0]!) ? seat[0]! : "";
+  const next = text.slice(0, from) + quote + BASELINE_CANONICAL_FORMAT + quote + text.slice(to);
+  const starts = parts.map((_, k) => parts.slice(0, k).reduce((n, part) => n + part.length + 1, 0)), owner = parts.findIndex((part, k) => from >= starts[k]! && to <= starts[k]! + part.length);
+  const spliced = parts.map((part, k) => (k === owner ? part.slice(0, from - starts[k]!) + quote + BASELINE_CANONICAL_FORMAT + quote + part.slice(to - starts[k]!) : part));
+  const legacy = sheetFormatInfo(admission, options?.tabName, markerRow);
+  if (owner >= 0 && spliced.every(fits)) {
+    order.forEach((x, k) => { body[x.i]![vi] = spliced[k]!; });
+    return { ok: true, rows: out, diagnostics: legacy };
+  }
+  // §2 H1: re-partition the marker only when the new scalar leaves its cell; `part` appears where §1.1 puts it.
+  const split = splitCellParts(next);
+  if (!split.ok) return stop(mk(split.code, "engram.diagram", split.message, markerRow));
+  const wide = pi >= 0 ? out : out.map((row, i) => [...row.slice(0, vi + 1), i === 0 ? "part" : "", ...row.slice(vi + 1)]), at = Math.min(...markers), template = wide[at + 1]!;
+  const replacement = split.parts.map((part, k) => { const row = [...template]; row[vi] = part; row[pi >= 0 ? pi : vi + 1] = split.parts.length > 1 ? String(k + 1) : ""; return row; });
+  return { ok: true, rows: [...wide.slice(0, at + 1), ...replacement, ...wide.slice(at + 1).filter((_, k) => !markers.includes(at + k))], diagnostics: legacy };
+}
