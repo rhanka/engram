@@ -40,14 +40,16 @@ export function layoutEdgeFor(value: unknown): LayoutEdgeFor {
   const edge: LayoutEdge = Object.freeze({ ...(points !== undefined ? { waypoints: Object.freeze(points) } : {}), ...(style !== undefined ? { strokeStyle: style as "solid" | "dashed" } : {}), ...(color !== undefined ? { strokeColor: color as string } : {}), ...(labels !== undefined ? { labels: Object.freeze(labels) } : {}), ...(anchors !== undefined ? { anchors: Object.freeze(anchors) } : {}) });
   return { ok: true, edge };
 }
-/** Lifts every B1 relation entry under its recomputed key, in B1 order. A failed B1 assembly admits no edge (closed refusal, never a throw). */
+/** Lifts every B1 relation entry under its recomputed key, in B1 order. An entry without a string key, or a failed B1 assembly, admits no edge (closed refusal, never a throw). */
 export function assembleLayoutEdges(keys: LayoutKeyAssembly): LayoutEdgeAssembly {
   const src = keys as { readonly ok?: unknown; readonly viewId?: unknown; readonly relations?: unknown } | null;
   if (src?.ok !== true || typeof src.viewId !== "string" || !Array.isArray(src.relations)) return refuse("invalid-layout-edge", "", 0);
   const edges = new Map<string, LayoutEdge>();
   for (const entry of src.relations as readonly LayoutKeyEntry[]) {
+    const id = typeof entry?.id === "string" ? entry.id : "", row = typeof entry?.slice?.row?.row === "number" ? entry.slice.row.row : 0;
+    if (typeof entry?.key !== "string") return refuse("invalid-layout-edge", id, row);
     const got = layoutEdgeFor(entry?.slice?.row?.value);
-    if (!got.ok) return refuse(got.code, typeof entry?.id === "string" ? entry.id : "", typeof entry?.slice?.row?.row === "number" ? entry.slice.row.row : 0);
+    if (!got.ok) return refuse(got.code, id, row);
     edges.set(entry.key, got.edge);
   }
   return { ok: true, viewId: src.viewId, edges };
