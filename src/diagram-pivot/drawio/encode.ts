@@ -17,7 +17,7 @@ import type { Baseline, DiagramInput, Refused } from "../port.js";
 import type { Placement } from "../port-change.js";
 import { writeXml } from "../xml-write.js";
 import { DRAWIO_CARRIER_NODE, DRAWIO_FORMAT, DRAWIO_ID } from "./codec.js";
-import { cellOf, element } from "./cell-write.js";
+import { cellOf, checkCellObjects, element } from "./cell-write.js";
 
 export interface DrawioEnvelope {
   readonly semanticSubgraph: CarrierSemanticSubgraph;
@@ -98,6 +98,8 @@ export function encodeDrawioSection(sectionId: string, diagram: DiagramInput): D
     viewId: carrier.viewId, frame: carrier.frame, objects: envelope.objects,
   });
   if (read.status !== "ok") return read;
+  const unfit = checkCellObjects(read.observation.objects);
+  if (unfit !== undefined) return unfit;
   const carrierText = tryCanonicalBytes({ carrier, sectionId });
   if (carrierText === null) return refuse([invalid(path, "the carrier metadata is not RFC 8785 JSON")]);
   const keyByForeign = new Map(ledger.map((entry) => [entry.foreignId, entry.key]));

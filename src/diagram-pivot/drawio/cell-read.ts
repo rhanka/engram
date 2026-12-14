@@ -14,7 +14,7 @@ export interface CarrierMaps {
 }
 
 export type CellRead =
-  | { readonly object: ObservedObject }
+  | { readonly object: ObservedObject; readonly key?: string }
   | { readonly diagnostic: CodecDiagnostic }
   | { readonly skip: true };
 
@@ -72,11 +72,14 @@ export function objectOf(cell: XmlElement, maps: CarrierMaps): CellRead {
   const refAttribute = attrOf(cell, DRAWIO_REF_ATTRIBUTE);
   if ((id === "0" || id === "1") && key === undefined && refAttribute === undefined) return { skip: true };
   const conflict = (path: string, message: string): CellRead => ({ diagnostic: malformed(`mxCell[${id}].${path}`, message) });
+  const ledgerKey = maps.ledgerByForeign.get(id);
+  if (ledgerKey !== undefined && key === undefined) {
+    return conflict(DRAWIO_KEY_ATTRIBUTE, "a bound cell carries its carrier key");
+  }
   let ref = refAttribute;
   if (key !== undefined) {
     const tuple = maps.tuplesByKey.get(key);
     if (tuple === undefined) return conflict(DRAWIO_KEY_ATTRIBUTE, "the cell key has no carrier tuple");
-    const ledgerKey = maps.ledgerByForeign.get(id);
     if (ledgerKey !== undefined && ledgerKey !== key) {
       return conflict(DRAWIO_KEY_ATTRIBUTE, "the cell key disagrees with its carrier ledger entry");
     }
@@ -100,6 +103,7 @@ export function objectOf(cell: XmlElement, maps: CarrierMaps): CellRead {
   const tag = attrOf(cell, DRAWIO_TAG_ATTRIBUTE);
   const text = attrOf(cell, "value");
   return {
+    ...(key === undefined ? {} : { key }),
     object: {
       foreignId: id,
       ...(tag === undefined ? {} : { tag }),

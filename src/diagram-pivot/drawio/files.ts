@@ -48,7 +48,10 @@ export function exportDrawioFiles(request: CodecRequest): Refused | ExportDone {
     for (const file of files) {
       const read = extractDrawio(file.bytes);
       if (read.status !== "ok") return refuse(read.diagnostics);
-      for (const tuple of read.carrier.tuples) found.push({ sectionId: read.sectionId, key: tuple.key });
+      if (read.cellKeys.length !== read.observation.objects.length) {
+        return refuse([invalid("objects", "every exported cell carries a verified occurrence key")]);
+      }
+      for (const key of read.cellKeys) found.push({ sectionId: read.sectionId, key });
     }
     const report = verifiedReport({ expected, found, pivot: "full", strict: valid.strict });
     if (report.status !== "ok") return report;

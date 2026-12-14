@@ -71,11 +71,9 @@ function inflatedModel(text: string, options: DrawioReadOptions): ModelRead {
   try { decodedXml = new TextDecoder("utf-8", { fatal: true }).decode(inflated); }
   catch { return failed([malformed("diagram", "the inflated diagram is not UTF-8")]); }
   let xmlText = decodedXml;
-  try { xmlText = decodeURIComponent(decodedXml); }
-  catch {
-    if (!decodedXml.trimStart().startsWith("<")) {
-      return failed([malformed("diagram", "the inflated diagram is not URL-encoded XML")]);
-    }
+  if (!decodedXml.replace(/^\uFEFF/, "").trimStart().startsWith("<")) {
+    try { xmlText = decodeURIComponent(decodedXml); }
+    catch { return failed([malformed("diagram", "the inflated diagram is not URL-encoded XML")]); }
   }
   const read = readXml(new TextEncoder().encode(xmlText));
   if (read.status !== "ok") return failed(read.diagnostics);
