@@ -6,7 +6,7 @@
 import { importSheetRowsToDiagram } from "./diagram-import.js";
 import type { ImportDiagramOptions, ImportDiagramResult } from "./diagram-import.js";
 import { coreHeader, MARKER, normHeader } from "./diagram-import-rows.js";
-import { isRecord } from "./metamodel-rows.js";
+import { INDEX_KEYS, isRecord } from "./metamodel-rows.js";
 import { sortDiagnostics } from "./diagram-export-guards.js";
 import { canonicalJsonBytes, parseYamlCell } from "./yaml-cell.js";
 import type { MetamodelResolver, PortableDiagramBundle, SheetDiagnostic, SheetTab } from "./types.js";
@@ -15,6 +15,8 @@ import type { MetamodelResolver, PortableDiagramBundle, SheetDiagnostic, SheetTa
 export const METAMODELS_TAB = "_engram_metamodels";
 /** §1.6 `[DECISION D-13]`: the derived `_workbook | index/1` format tag. */
 export const INDEX_FORMAT = "engram.sheet-index/1";
+/** §4: the same stem at the canonical `/0.1.0` spelling; `INDEX_KEYS` is the one list, and a key pairs only with its own tag. */
+const INDEX_KEY_FORMATS: Readonly<Record<string, string>> = Object.freeze(Object.fromEntries([...INDEX_KEYS].map((key) => [key, key === "index/1" ? INDEX_FORMAT : "engram.sheet-index/0.1.0"])));
 
 export type WorkbookTabKind = "diagram" | "metamodels" | "other";
 
@@ -135,17 +137,17 @@ function readIndex(tab: SheetTab): IndexOutcome {
   const head = (tab.rows[0] ?? []).map((cell) => normHeader(txt(cell)));
   const mi = head.indexOf("metamodel"), ri = head.indexOf("ref"), vi = head.indexOf("value"), pi = head.indexOf("part");
   if (mi < 0 || ri < 0 || vi < 0) return { kind: "absent" };
-  const cells = dataRows(tab.rows).filter((entry) => txt(entry.cells[mi]).trim() === "_workbook" && txt(entry.cells[ri]).trim() === "index/1")
-    .map((entry) => ({ text: parseIndexText(entry.cells[vi]), part: parsePart(pi < 0 ? null : entry.cells[pi]), row: entry.row }));
+  const cells = dataRows(tab.rows).filter((entry) => txt(entry.cells[mi]).trim() === "_workbook" && Object.hasOwn(INDEX_KEY_FORMATS, txt(entry.cells[ri]).trim()))
+    .map((entry) => ({ text: parseIndexText(entry.cells[vi]), part: parsePart(pi < 0 ? null : entry.cells[pi]), row: entry.row, key: txt(entry.cells[ri]).trim() }));
   const row = cells[0]?.row;
   if (row === undefined) return { kind: "absent" };
-  if (cells.some((cell) => cell.text === null || cell.part === "bad")) return { kind: "unreadable", row };
+  if (cells.some((cell) => cell.text === null || cell.part === "bad" || cell.key !== cells[0]?.key)) return { kind: "unreadable", row };
   // `part` order, never row order: unnumbered cells all sort as 0, so a stable sort keeps them as listed.
   const ordered = [...cells].sort((a, b) => (Number(a.part) || 0) - (Number(b.part) || 0));
   const unnumbered = cells.every((cell) => cell.part === "none");
   if (unnumbered ? cells.length !== 1 : !ordered.every((cell, i) => cell.part === i + 1)) return { kind: "unreadable", row };
   const parsed = parseYamlCell(ordered.map((cell) => cell.text ?? "").join("\n")), diagrams = parsed.ok ? parsed.value["diagrams"] : null;
-  if (!parsed.ok || parsed.value["format"] !== INDEX_FORMAT || !Array.isArray(diagrams)) return { kind: "unreadable", row };
+  if (!parsed.ok || parsed.value["format"] !== INDEX_KEY_FORMATS[cells[0]?.key ?? ""] || !Array.isArray(diagrams)) return { kind: "unreadable", row };
   const tuples = (diagrams as readonly unknown[]).map(indexTuple);
   return tuples.some((tuple) => tuple === null) ? { kind: "unreadable", row } : { kind: "read", row, tuples: tuples as readonly (readonly string[])[] };
 }
