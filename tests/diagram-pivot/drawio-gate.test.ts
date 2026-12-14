@@ -2,15 +2,17 @@
 // on generated XML, claiming only the ontology rows the corpus really proves
 // (R06 label, R11 identity, R27 canonical bytes, as E3 does for carrier-json).
 import { describe, expect, it } from "vitest";
+import { canonicalBytes, sha256Hex } from "../../src/ontology-guardian/canonical.js";
 import { DRAWIO_DESCRIPTOR, DRAWIO_ONTOLOGY } from "../../src/diagram-pivot/drawio/codec.js";
 import { qualifyCodec } from "../../src/diagram-pivot/codec-registry.js";
 import * as entry from "../../src/diagram-pivot/codecs.js";
 import { exportDrawioFiles } from "../../src/diagram-pivot/drawio/files.js";
-import { importDrawioFile } from "../../src/diagram-pivot/drawio/decode.js";
+import { extractDrawio, importDrawioFile } from "../../src/diagram-pivot/drawio/decode.js";
 import { runGate } from "../../src/diagram-pivot/gate.js";
 import type { GateSubject } from "../../src/diagram-pivot/gate.js";
-import { corpus, request, ROWS } from "./drawio-fixtures.js";
-import { baselines as carrierBaselines } from "./carrier-json-fixtures.js";
+import { corpus, objects, request, ROWS } from "./drawio-fixtures.js";
+import { baselines as carrierBaselines, envelope } from "./carrier-json-fixtures.js";
+import { SECTION, semanticSubgraph, viewDocument } from "./diff-fixtures.js";
 
 function subject(): GateSubject {
   return { descriptor: DRAWIO_DESCRIPTOR, ontology: DRAWIO_ONTOLOGY, codec: { exportFiles: exportDrawioFiles, importFile: importDrawioFile } };
@@ -64,6 +66,17 @@ describe("drawio: export then import (C1 RED 1, 4)", () => {
     expect(read.changeList.changes).toEqual([]);
     expect(read.changeList.baselines).toEqual(carrierBaselines());
     expect(read.changeList.codec).toBe("drawio");
+    const recovered = read.changeList.baselines[0]!;
+    const expectedSemantic = canonicalBytes(semanticSubgraph());
+    const expectedView = canonicalBytes(viewDocument());
+    expect(new TextEncoder().encode(recovered.semantic)).toEqual(new TextEncoder().encode(expectedSemantic));
+    expect(new TextEncoder().encode(recovered.view)).toEqual(new TextEncoder().encode(expectedView));
+    expect(recovered.semanticDigest).toBe(sha256Hex(expectedSemantic));
+    const extracted = extractDrawio(written.files[0]!.bytes);
+    expect(extracted.status).toBe("ok");
+    if (extracted.status !== "ok") throw new Error("unreachable");
+    expect(new TextEncoder().encode(extracted.carrier.semantic)).toEqual(new TextEncoder().encode(expectedSemantic));
+    expect(new TextEncoder().encode(extracted.carrier.view)).toEqual(new TextEncoder().encode(expectedView));
     const withState = importDrawioFile({ codec: "drawio", bytes: written.files[0]!.bytes, state: written.state });
     expect(withState.status).toBe("clean");
   });
@@ -91,5 +104,33 @@ describe("drawio: export then import (C1 RED 1, 4)", () => {
     const read = importDrawioFile({ codec: "carrier-json", bytes: new TextEncoder().encode("<mxfile/>") });
     expect(read.status).toBe("refused");
     expect(read.changeList).toBeNull();
+  });
+
+  it("refuses export when a graphical occurrence cell is missing (B2)", () => {
+    const incomplete = objects().filter((object) => object.foreignId !== "f-link");
+    const written = exportDrawioFiles(request({
+      diagrams: { [SECTION]: { envelope: envelope({ objects: incomplete }), ranks: [], frame: "engram-scene-px/1" } },
+    }));
+    expect(written.status).toBe("refused");
+    if (written.status !== "refused") throw new Error("unreachable");
+    expect(written.diagnostics.map((entry) => entry.code)).toContain("codec-loss-missing");
+  });
+
+  it("refuses additional endpoint roles and explicit null endpoints before export (M2)", () => {
+    const extraRole = objects().map((object) => (object.foreignId === "f-link"
+      ? { ...object, ends: [...(object.ends ?? []), { role: "owner", foreignId: "f-alpha" }] }
+      : object));
+    const nullEnd = objects().map((object) => (object.foreignId === "f-link"
+      ? { ...object, ends: [{ role: "source", foreignId: null }, { role: "target", foreignId: "f-beta" }] }
+      : object));
+    for (const badObjects of [extraRole, nullEnd]) {
+      const written = exportDrawioFiles(request({
+        diagrams: { [SECTION]: { envelope: envelope({ objects: badObjects }), ranks: [], frame: "engram-scene-px/1" } },
+      }));
+      expect(written.status).toBe("refused");
+      if (written.status !== "refused") throw new Error("unreachable");
+      expect(written.diagnostics.length).toBeGreaterThan(0);
+      expect(written.diagnostics[0]?.kind).toBe("refused");
+    }
   });
 });

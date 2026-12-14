@@ -1,8 +1,33 @@
 // One observed object as one mxCell: value, style, geometry, parent,
 // source, target, and its occurrence key when the ledger binds it.
+import { refuse } from "../check-internal.js";
 import type { ObservedObject } from "../observation.js";
+import type { CodecDiagnostic, Refused } from "../port.js";
 import type { XmlElement, XmlNode } from "../xml-read.js";
 import { DRAWIO_KEY_ATTRIBUTE, DRAWIO_REF_ATTRIBUTE, DRAWIO_TAG_ATTRIBUTE } from "./codec.js";
+
+const SUPPORTED_END_ROLES = new Set(["source", "target"]);
+
+/** Refuses objects whose endpoints cannot round-trip through draw.io cells. */
+export function checkCellObjects(objects: readonly ObservedObject[]): Refused | undefined {
+  const diagnostics: CodecDiagnostic[] = [];
+  objects.forEach((object, index) => {
+    if (object.ends === undefined) return;
+    const at = `objects[${index}].ends`;
+    if (object.ends.length === 0) {
+      diagnostics.push({ kind: "refused", code: "codec-content-unfit", path: at, message: "a drawio edge carries glued ends" });
+      return;
+    }
+    for (const end of object.ends) {
+      if (!SUPPORTED_END_ROLES.has(end.role)) {
+        diagnostics.push({ kind: "refused", code: "codec-content-unfit", path: at, message: `unsupported drawio end role: ${end.role}` });
+      } else if (end.foreignId === null) {
+        diagnostics.push({ kind: "refused", code: "codec-content-unfit", path: at, message: `drawio requires a glued ${end.role} endpoint` });
+      }
+    }
+  });
+  return diagnostics.length > 0 ? refuse(diagnostics) : undefined;
+}
 
 export function element(name: string, attrs: readonly (readonly [string, string])[], children: readonly XmlNode[]): XmlElement {
   return { name, namespaceURI: null, attributes: attrs.map(([attrName, value]) => ({ name: attrName, value, namespaceURI: null })), children };

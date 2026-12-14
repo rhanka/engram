@@ -81,6 +81,31 @@ describe("drawio decode: a deflated diagram (C1 RED 5, r4 §7.2)", () => {
       kind: "refused", code: "codec-read-too-large", path: "archive.inflatedPerEntryBytes",
     }));
   });
+
+  it("preserves literal percent sequences in plain inflated XML without URI decoding (m1)", () => {
+    const plain = editXml(writtenBytes(), (root) => {
+      setAttr(cellById(root, "f-alpha"), "value", "Alpha 100%20pure%25");
+    });
+    const read = extractDrawio(deflatedDiagram(plain, false), { inflateRaw });
+    expect(read.status).toBe("ok");
+    if (read.status !== "ok") throw new Error("unreachable");
+    const alpha = read.observation.objects.find((object) => object.foreignId === "f-alpha");
+    expect(alpha?.text).toBe("Alpha 100%20pure%25");
+  });
+
+  it("refuses a multi-diagram file closed (m2)", () => {
+    const bytes = editXml(writtenBytes(), (root) => {
+      const diagram = root.children.find((child) => typeof child !== "string" && child.name === "diagram");
+      if (diagram === undefined || typeof diagram === "string") throw new Error("unreachable");
+      root.children.push({ ...diagram, attributes: [{ name: "id", value: "diagram-2", namespaceURI: null }] });
+    });
+    const read = importDrawioFile({ codec: "drawio", bytes });
+    closed(read);
+    expect(read.status).toBe("refused");
+    expect(read.diagnostics).toContainEqual(expect.objectContaining({
+      kind: "refused", code: "codec-read-malformed", path: "diagram",
+    }));
+  });
 });
 
 describe("drawio decode: no throw, frozen output (C1 RED 6)", () => {

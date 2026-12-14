@@ -133,14 +133,15 @@ export function inflateRaw(bytes: Uint8Array, maxOutputBytes: number): Uint8Arra
 
 /** Rewrites the diagram as a real draw.io save does when compressed: the
  * mxGraphModel XML, URL-encoded, deflated and base64, as diagram text. */
-export function deflatedDiagram(bytes: Uint8Array): Uint8Array {
+export function deflatedDiagram(bytes: Uint8Array, urlEncode = true): Uint8Array {
   return editXml(bytes, (root) => {
     const diagram = childOf(root, "diagram");
     const model = childOf(diagram, "mxGraphModel");
     const written = writeXml(model);
     if (written.status !== "ok") throw new Error("fixture model write");
-    const encoded = encodeURIComponent(new TextDecoder().decode(written.bytes));
-    const compressed = deflateRawSync(new TextEncoder().encode(encoded));
+    const xml = new TextDecoder().decode(written.bytes);
+    const payload = urlEncode ? encodeURIComponent(xml) : xml;
+    const compressed = deflateRawSync(new TextEncoder().encode(payload));
     diagram.children = [Buffer.from(compressed).toString("base64")];
   });
 }
