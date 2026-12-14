@@ -64,18 +64,28 @@ function callsSupports(callee: "blue" | "green" = "blue", bytes: Buffer = ROUTE_
     basis_label: "EXTRACTED", raw_score: null, score_origin: "unknown", review_status: "unreviewed",
   });
 }
-function contextFor(routeBytes: Buffer, backendFragmentId: string): AssertionContext {
+type Extras = { sources?: AssertionContext["sources"]; fragments?: AssertionContext["fragments"] };
+function contextFor(routeBytes: Buffer, backendFragmentId: string, extra: Extras = {}): AssertionContext {
   const source = (source_ref: string, bytes: Buffer) => ({
     source_ref, raw_sha256: sha(bytes), source_version: PATH.commit, bytes,
   });
   return {
     scope_ref: "tiny", single_valued: ["default_backend"],
-    sources: [source(ENTRY_REF, ENTRY_BYTES), source(ROUTE_REF, routeBytes)],
+    sources: [source(ENTRY_REF, ENTRY_BYTES), source(ROUTE_REF, routeBytes), ...(extra.sources ?? [])],
     fragments: [
       { fragment_id: "tiny-entry-ast", producer: PRODUCER, derivation_version: DERIVATION },
       { fragment_id: "tiny-route-ast", producer: PRODUCER, derivation_version: DERIVATION },
       { fragment_id: backendFragmentId, producer: PRODUCER, derivation_version: DERIVATION },
+      ...(extra.fragments ?? []),
     ],
+  };
+}
+function slotRow(label: string, subject: string, object: string): SlotAssertionRow {
+  return {
+    assertion_id: digestFor("engram-corpus/assertion/v1", [label]),
+    fact_key: digestFor("engram-corpus/fact/v1", ["tiny", subject, "default_backend", ["entity", object], []]),
+    slot_key: slotKeyFor("default_backend", ["default_backend"], "tiny", subject, []),
+    scope_ref: "tiny", subject_id: subject, predicate: "default_backend", object_entity_id: object,
   };
 }
 function pairedTables() {
@@ -196,6 +206,43 @@ describe("C01 fixture producer grounding", () => {
     }
     expect(ground(ROUTE_A, { template: undefined, pin: undefined })).toMatchObject({ status: "withheld", reason: "missing-pin" });
   });
+
+  it("attaches the @defaultBackend annotation to the declaration it documents, never across a comment boundary", () => {
+    const cases: [string, string][] = [
+      ["/** @defaultBackend */ const x = 1; /** unrelated */ function dispatch() { return blue(); }", "an annotation that documents another declaration"],
+      ['const marker = "/** @defaultBackend */";\nexport function dispatch(): string {\n  return blue();\n}', "an annotation that is only string content"],
+      ["// @defaultBackend\nexport function dispatch(): string {\n  return blue();\n}", "an annotation that is only a line comment"],
+    ];
+    for (const [bytes, detail] of cases) {
+      const result = ground(Buffer.from(bytes, "utf8"));
+      expect(result, detail).toMatchObject({ status: "withheld", reason: "missing-annotation" });
+      expect(result).not.toHaveProperty("fragment");
+    }
+    expect(ground(ROUTE_A)).toMatchObject({ status: "grounded", subject: "dispatch", callee: "blue" });
+  });
+
+  it("inspects the dispatcher's own direct return and resolves the callee binding through lexical scope", () => {
+    const withheldFor = (bytes: Buffer, reason: string): void => {
+      expect(ground(bytes)).toMatchObject({ status: "withheld", reason });
+    };
+    // M2 counter-example: only a nested function returns the callee; the dispatcher itself never does.
+    withheldFor(Buffer.from([
+      "/** @defaultBackend */",
+      "export function dispatch(): string {",
+      "  function nested(): string { return blue(); }",
+      "  nested();",
+      "}",
+    ].join("\n"), "utf8"), "ambiguous-return");
+    const text = ROUTE_A.toString("utf8");
+    // The callee token resolves to a parameter or to a local declaration, not to the module binding.
+    withheldFor(Buffer.from(text.replace("export function dispatch(): string {", "export function dispatch(blue: () => string): string {"), "utf8"), "unresolved-binding");
+    withheldFor(Buffer.from(text.replace("return blue();", 'function blue(): string { return "shadow"; }\n  return blue();'), "utf8"), "unresolved-binding");
+    // A declaration nested inside another function does not shadow the module binding.
+    const nestedElsewhere = ground(Buffer.from(`${text}\nexport function helper(): string {\n  function blue(): string { return "local"; }\n  return blue();\n}\n`, "utf8"));
+    expect(nestedElsewhere).toMatchObject({ status: "grounded", subject: "dispatch", callee: "blue", calleeId: "route_blue" });
+    if (nestedElsewhere.status !== "grounded") return;
+    expect(ROUTE_A.subarray(nestedElsewhere.startUtf8, nestedElsewhere.endUtf8).toString("utf8")).toBe("blue");
+  });
 });
 
 describe("C01 edit projection", () => {
@@ -263,16 +310,31 @@ describe("C01 edit projection", () => {
       { assertion_id: sha("absent"), expected_predecessor_assertion_id: backendA.assertion_id, withdraw_assertion_ids: [backendA.assertion_id] }] }), "unknown-row");
   });
 
-  it("two independent supports of one slot fact survive each other's withdrawal", () => {
+  it("two independently grounded supports of one slot fact survive each other's withdrawal", () => {
     if (groundedA.status !== "grounded") throw new Error("fixture grounding failed");
-    const independent: SupportInput = { ...groundedA.support, occurrence: "default_backend@independent" };
-    const tables = projectAssertionRows(
-      [...callsSupports(), groundedA.support, independent], contextFor(ROUTE_A, groundedA.fragment.fragment_id));
-    const backs = tables.assertions.filter((r) => r.predicate === "default_backend");
+    const MIRROR_REF = "tiny:src/mirror/route.ts";
+    const MIRROR_BYTES = Buffer.from(`// mirrored copy of src/route.ts\n${ROUTE_A.toString("utf8")}`, "utf8");
+    const mirror = ground(MIRROR_BYTES, { sourceRef: MIRROR_REF, fragmentId: "tiny-backend-mirror" });
+    if (mirror.status !== "grounded") throw new Error("mirror grounding failed");
+    // Distinct provenance: its own grounding run, source, fragment and evidence span — not an invented occurrence.
+    expect(mirror.fragment.fragment_digest).not.toBe(groundedA.fragment.fragment_digest);
+    expect(mirror.startUtf8).not.toBe(groundedA.startUtf8);
+    const tables = projectAssertionRows([...callsSupports(), groundedA.support, mirror.support],
+      contextFor(ROUTE_A, groundedA.fragment.fragment_id, {
+        sources: [{ source_ref: MIRROR_REF, raw_sha256: sha(MIRROR_BYTES), source_version: PATH.commit, bytes: MIRROR_BYTES }],
+        fragments: [{ fragment_id: mirror.fragment.fragment_id, producer: PRODUCER, derivation_version: DERIVATION }],
+      }));
+    const backs = tables.assertions.filter((r) => r.predicate === "default_backend") as SlotAssertionRow[];
     expect(backs).toHaveLength(2);
     expect(new Set(backs.map((r) => r.fact_key)).size).toBe(1);
     expect(new Set(backs.map((r) => r.slot_key)).size).toBe(1);
     expect(new Set(backs.map((r) => r.assertion_id)).size).toBe(2);
+    expect(new Set(backs.map((r) => r.fragment_id))).toEqual(new Set(["tiny-backend", "tiny-backend-mirror"]));
+    expect(new Set(backs.map((r) => r.source_ref))).toEqual(new Set([ROUTE_REF, MIRROR_REF]));
+    expect(new Set(backs.map((r) => r.evidence_version)).size).toBe(2);
+    const evidenceOf = (row: Row) => tables.evidence.find((e) => e.evidence_id === row.evidence_version)!;
+    expect(evidenceOf(backs[0]!)).toMatchObject({ source_ref: ROUTE_REF, slice_sha256: sha("blue") });
+    expect(evidenceOf(backs[1]!)).toMatchObject({ source_ref: MIRROR_REF, source_sha256: sha(MIRROR_BYTES), slice_sha256: sha("blue") });
     const rows = tables.assertions as SlotAssertionRow[];
     const [first, second] = backs as SlotAssertionRow[];
     for (const [withdrawn, kept] of [[first, second], [second, first]] as const) {
@@ -286,15 +348,9 @@ describe("C01 edit projection", () => {
   });
 
   it("two dispatcher slots are independent: replacing one leaves the other dispatcher untouched", () => {
-    const row = (label: string, subject: string, object: string): SlotAssertionRow => ({
-      assertion_id: digestFor("engram-corpus/assertion/v1", [label]),
-      fact_key: digestFor("engram-corpus/fact/v1", ["tiny", subject, "default_backend", ["entity", object], []]),
-      slot_key: slotKeyFor("default_backend", ["default_backend"], "tiny", subject, []),
-      scope_ref: "tiny", subject_id: subject, predicate: "default_backend", object_entity_id: object,
-    });
-    const dispatchA = row("dispatch-blue", "route_dispatch", "route_blue");
-    const dispatchB = row("dispatch-green", "route_dispatch", "route_green");
-    const otherA = row("other-blue", "route_other", "route_blue");
+    const dispatchA = slotRow("dispatch-blue", "route_dispatch", "route_blue");
+    const dispatchB = slotRow("dispatch-green", "route_dispatch", "route_green");
+    const otherA = slotRow("other-blue", "route_other", "route_blue");
     const call = {
       assertion_id: digestFor("engram-corpus/assertion/v1", ["entry-calls"]), fact_key: digestFor("engram-corpus/fact/v1", ["tiny", "entry_entry", "calls", ["entity", "route_dispatch"], []]),
       slot_key: null, scope_ref: "tiny", subject_id: "entry_entry", predicate: "calls", object_entity_id: "route_dispatch",
@@ -305,6 +361,41 @@ describe("C01 edit projection", () => {
     });
     expect(projected.eligible.map((r) => r.assertion_id).sort()).toEqual(
       [dispatchB.assertion_id, otherA.assertion_id, call.assertion_id].sort());
+  });
+
+  it("refuses a slot row that does not carry the canonical slot of its own scope, subject and predicate", () => {
+    const dispatchA = slotRow("dispatch-blue", "route_dispatch", "route_blue");
+    const dispatchB = slotRow("dispatch-green", "route_dispatch", "route_green");
+    const otherA = slotRow("other-blue", "route_other", "route_blue");
+    const crossDispatcher = { ...otherA, slot_key: dispatchA.slot_key };
+    expect(crossDispatcher.slot_key).toBe(dispatchA.slot_key);
+    expect(crossDispatcher.subject_id).not.toBe(dispatchA.subject_id);
+    refused(() => projectEdits([crossDispatcher], PIN), "slot-identity");
+    refused(() => projectEdits([{ ...dispatchA, scope_ref: "wide" }], PIN), "slot-identity");
+    refused(() => projectEdits([{ ...dispatchA, subject_id: "route_other", object_entity_id: "route_blue" }], PIN), "slot-identity");
+    // M3 counter-example: another dispatcher's row reuses the predecessor's slot key and authorizes withdrawers.
+    refused(() => projectEdits([dispatchA, dispatchB, crossDispatcher], PIN, { replacements: [{
+      assertion_id: dispatchB.assertion_id, expected_predecessor_assertion_id: crossDispatcher.assertion_id,
+      withdraw_assertion_ids: [crossDispatcher.assertion_id, dispatchA.assertion_id] }] }), "slot-identity");
+    expect(projectEdits([dispatchA, dispatchB, otherA], PIN, { replacements: [{
+      assertion_id: dispatchB.assertion_id, expected_predecessor_assertion_id: dispatchA.assertion_id,
+      withdraw_assertion_ids: [dispatchA.assertion_id] }] }).eligible.map((r) => r.assertion_id).sort())
+      .toEqual([dispatchB.assertion_id, otherA.assertion_id].sort());
+  });
+
+  it("refuses a malformed edit directive as a structured EditError before it edits anything", () => {
+    const { a, b, backendA, backendB } = pairedTables();
+    const rows = [...a.assertions, ...b.assertions] as SlotAssertionRow[];
+    const replacement = { assertion_id: backendB.assertion_id, expected_predecessor_assertion_id: backendA.assertion_id,
+      withdraw_assertion_ids: [backendA.assertion_id] };
+    refused(() => projectEdits(rows, PIN, null as never), "bad-directive");
+    refused(() => projectEdits(rows, PIN, { replacements: [null] } as never), "bad-directive");
+    refused(() => projectEdits(rows, PIN, { replacements: [{}] } as never), "bad-directive");
+    refused(() => projectEdits(rows, PIN, { replacements: [{ ...replacement, assertion_id: 7 }] } as never), "bad-directive");
+    refused(() => projectEdits(rows, PIN, { replacements: [{ ...replacement, withdraw_assertion_ids: "x" }] } as never), "bad-directive");
+    refused(() => projectEdits(rows, PIN, { replacements: [replacement], withdraw_assertion_ids: "x" } as never), "bad-directive");
+    refused(() => projectEdits(rows, PIN, { replacements: [replacement], withdraw_assertion_ids: [null] } as never), "bad-directive");
+    expect(projectEdits(rows, PIN, { replacements: [replacement] }).applied_replacement_assertion_ids).toEqual([backendB.assertion_id]);
   });
 
   it("fails closed on a forged pin and on a slot carried by an additive predicate", () => {

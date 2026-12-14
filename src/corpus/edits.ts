@@ -2,7 +2,7 @@
 import { canonicalBytes } from "../ontology-guardian/canonical.js";
 import { semanticProfileDigest } from "../ontology-guardian/digests.js";
 import type { Sha256Digest } from "../metamodel-contracts.js";
-import { parseStrictJson } from "./identity.js";
+import { parseStrictJson, slotKeyFor } from "./identity.js";
 export const BACKEND_LINEAGE = "engram" as const;
 export const BACKEND_TEMPLATE_ID = "engram.corpus-backend" as const;
 export const BACKEND_TEMPLATE_VERSION = "1.0.0" as const;
@@ -84,15 +84,24 @@ export interface EditProjection {
   eligible: SlotAssertionRow[]; withdrawn_assertion_ids: string[]; applied_replacement_assertion_ids: string[];
 }
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const idsOk = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.every((id) => text(id)));
+const itemOk = (v: unknown): boolean => record(v) && text(v["assertion_id"]) &&
+  (v["expected_predecessor_assertion_id"] === null || text(v["expected_predecessor_assertion_id"])) && idsOk(v["withdraw_assertion_ids"]);
+const directiveOk = (v: unknown): boolean => record(v) && idsOk(v["withdraw_assertion_ids"]) &&
+  (v["replacements"] === undefined || (Array.isArray(v["replacements"]) && v["replacements"].every(itemOk)));
 /** Eligible rows after express withdrawals and slot replacements (GC:153). A slot carries one fact; a replacement needs its expected predecessor in the same slot, expressly withdrawn. Additive predicates (null slot) are never replaced and always coexist. */
 export function projectEdits(rows: readonly SlotAssertionRow[], pin: BackendTemplatePin, directive: EditDirective = {}): EditProjection {
   const validPin = validateBackendPin(pin), byId = new Map<string, SlotAssertionRow>();
+  if (!directiveOk(directive)) refuse("bad-directive", "the edit directive must carry a withdrawal list and well-formed replacements");
   for (const row of rows) {
     if (!record(row) || !text(row.assertion_id) || !text(row.fact_key) || !text(row.scope_ref) ||
       !text(row.subject_id) || !text(row.predicate) || !(row.slot_key === null || text(row.slot_key)))
       refuse("bad-row", "an assertion row lacks its identity fields");
     if (validPin.singleValued.includes(row.predicate as typeof BACKEND_PREDICATE) !== (row.slot_key !== null))
       refuse("slot-predicate", `${row.assertion_id} carries a slot the pin does not declare, or lacks its declared slot`);
+    if (row.slot_key !== null && row.slot_key !== slotKeyFor(row.predicate, [...validPin.singleValued], row.scope_ref, row.subject_id,
+      Array.isArray(row["qualifiers"]) ? row["qualifiers"] : []))
+      refuse("slot-identity", `${row.assertion_id} does not carry the canonical slot of ${row.subject_id}/${row.predicate}`);
     const held = byId.get(row.assertion_id);
     if (held !== undefined) {
       let same = false;
