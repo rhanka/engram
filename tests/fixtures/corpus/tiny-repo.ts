@@ -64,6 +64,15 @@ export function addControlFile(built: TinyBuilt): TinyBuilt {
   for (const name of SOURCES) blobs[name] = git(built.dir, "rev-parse", `HEAD:${name}`);
   return { ...built, commit: git(built.dir, "rev-parse", "HEAD"), tree: git(built.dir, "rev-parse", "HEAD^{tree}"), blobs };
 }
+const MESSAGE_MIRROR = "Mirrored route for corpus conformance";
+export function addMirrorFile(built: TinyBuilt, mirrorBytes: Buffer): TinyBuilt {
+  mkdirSync(join(built.dir, "src/mirror"), { recursive: true });
+  writeFileSync(join(built.dir, "src/mirror/route.ts"), mirrorBytes);
+  git(built.dir, "add", "src/mirror/route.ts");
+  git(built.dir, "commit", "-q", "-m", MESSAGE_MIRROR);
+  return { ...built, commit: git(built.dir, "rev-parse", "HEAD"), tree: git(built.dir, "rev-parse", "HEAD^{tree}"),
+    blobs: { ...built.blobs, "src/mirror/route.ts": git(built.dir, "rev-parse", "HEAD:src/mirror/route.ts") } };
+}
 export interface TinyPair { a: TinyBuilt; b: TinyBuilt; routeABytes: Buffer; routeBBytes: Buffer; }
 /** Real A then B in one repository: B edits only src/route.ts, the annotated return blue() -> green(). */
 export function buildPairRepo(dir: string): TinyPair {
