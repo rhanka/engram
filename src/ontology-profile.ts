@@ -2,12 +2,13 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import { isMap, isScalar, isSeq, parseDocument } from "yaml";
-import { toJsonValue } from "./json-value.js";
+import { toJsonValue, type JsonValue } from "./json-value.js";
 import type { Sha256Digest } from "./metamodel-contracts.js";
 import { DATA_MODEL_FORMAT_ERROR, isDataModelFormat, validateDataModelVersion, type FieldPair, type ModelAttribute, type ModelNode, type Names, validateModelAttributes, validateModelClosure, validateModelEnums, validateModelFkEdges, validateModelKeys, validateModelRegistries } from "./model-schemas.js";
 import { canonicalBytes, digestOfPreimage } from "./ontology-guardian/canonical.js";
-import { fromInternalDigest, semanticProfileDigest, stableForHash } from "./ontology-guardian/digests.js";
+import { fromInternalDigest, semanticProfileDigest, stableForHash, verifyMetamodelDigest } from "./ontology-guardian/digests.js";
 import { isRecord, validateRelationCardinality } from "./profile-validate.js";
+import { parseFormatVersion } from "./sheet-ontology/format-version.js";
 
 import type {
   ClassHierarchyClass,
@@ -624,6 +625,32 @@ export function hashOntologyProfile(
 export function getAuthoredOntologyProfile(profile: OntologyProfile): OntologyProfile {
   const authored = resolveAuthoredProfile(profile);
   return authored === undefined ? profile : structuredClone(authored.document);
+}
+
+/** Verify an index pin using the profile's original hash preimage. */
+export function verifyOntologyProfilePin(raw: unknown, ref: string, digest: string):
+  | { readonly ok: true; readonly projection: JsonValue }
+  | { readonly ok: false; readonly code: "invalid-profile" | "digest-mismatch" } {
+  const invalid = { ok: false, code: "invalid-profile" } as const;
+  const mismatch = { ok: false, code: "digest-mismatch" } as const;
+  try {
+    if (!isRecord(raw) || !["number", "string"].includes(typeof raw.version)) return invalid;
+    const profile: OntologyProfile = raw;
+    const version = String(profile.version);
+    if (ref !== `${profile.id}@${version}`) return invalid;
+    const parsed = parseFormatVersion(version);
+    const legacy = /^(?:1|2(?:\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))?)$/.test(version);
+    if (version.trim() !== version || (!parsed.ok && !legacy)) return invalid;
+    const authored = profile.metamodel_version === undefined ? undefined : getAuthoredOntologyProfile(profile);
+    const document = authored ?? buildRuntimeProfile(profile);
+    if (authored !== undefined) {
+      if (validateOntologyProfile(authored).length > 0 || (authored.presentation !== undefined && !isRecord(authored.presentation))) return invalid;
+      const verified = verifyMetamodelDigest(authored, digest as Sha256Digest);
+      if (!verified.ok) return verified.code === "unsupported-metamodel-version" || verified.code === "invalid-profile" ? invalid : mismatch;
+    } else if (document.profile_hash !== digest) return mismatch;
+    const projection = toJsonValue(stableForHash(document));
+    return projection.ok ? deepFreeze({ ok: true, projection: projection.value } as const) : invalid;
+  } catch { return invalid; }
 }
 
 export function hashOntologyPresentation(profile: NormalizedOntologyProfile): Sha256Digest {
