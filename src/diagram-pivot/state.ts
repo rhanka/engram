@@ -72,7 +72,7 @@ export function sealState(seal: StateSeal): { readonly status: "ok"; readonly st
 }
 
 /** Opens a state for a codec: integrity, canonical form, codec and version first. */
-export function openState(state: unknown, expect: StateExpect): StateOpen {
+export function openState(state: unknown, expect: StateExpect, allowRanks = false): StateOpen {
   if (!isRecord(state)) return refuse([stateInvalid("state", "a codec state is an object")]);
   const diagnostics: CodecDiagnostic[] = [];
   unknownFields(state, STATE_FIELDS, "state", diagnostics);
@@ -113,7 +113,7 @@ export function openState(state: unknown, expect: StateExpect): StateOpen {
   if (tryCanonicalBytes(parsed) !== payload) {
     return refuse([stateInvalid("state.payload", "the payload is not RFC 8785 canonical")]);
   }
-  const body = bodyDiagnostics(parsed, "state.payload");
+  const body = bodyDiagnostics(parsed, "state.payload", allowRanks);
   if (body.length > 0) return refuse(body);
   return { status: "ok", body: parsed as CodecStateBody };
 }

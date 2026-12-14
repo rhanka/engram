@@ -19,6 +19,7 @@ export interface RankFacts {
 }
 
 export type RankTable = ReadonlyMap<string, RankFacts>;
+type RankRow = Omit<RankFacts, "retired">;
 
 const DEFAULT_LIVE: readonly number[] = Object.freeze([0]);
 const NO_RETIRED: readonly number[] = Object.freeze([]);
@@ -32,7 +33,7 @@ function repeated(path: string): CodecDiagnostic {
   };
 }
 
-function readFacts(value: unknown, path: string, diagnostics: CodecDiagnostic[]): RankFacts | undefined {
+function readFacts(value: unknown, path: string, diagnostics: CodecDiagnostic[], allowRanks: boolean): RankRow | undefined {
   if (!isRecord(value)) {
     diagnostics.push(invalid(path, "a rank is an object"));
     return undefined;
@@ -53,12 +54,11 @@ function readFacts(value: unknown, path: string, diagnostics: CodecDiagnostic[])
     diagnostics.push(invalid(`${path}.highWater`, "highWater is an integer from -1"));
     return undefined;
   }
-  const above = live.find((rank) => rank > 0);
-  if (above !== undefined) {
+  if (!allowRanks && live.some((rank) => rank > 0)) {
     diagnostics.push(repeated(`${path}.live`));
     return undefined;
   }
-  if (highWater > 0) {
+  if (!allowRanks && highWater > 0) {
     diagnostics.push(repeated(`${path}.highWater`));
     return undefined;
   }
@@ -74,18 +74,17 @@ function readFacts(value: unknown, path: string, diagnostics: CodecDiagnostic[])
     recordRef,
     live: Object.freeze([...live]),
     highWater,
-    retired: highWater === 0 ? DEFAULT_LIVE : NO_RETIRED,
   });
 }
 
-/** Reads a section's `ranks` array into the facts an occurrence address needs. */
-export function rankTable(ranks: readonly Rank[]): { readonly status: "ok"; readonly table: RankTable } | Refused {
+export function readRankRows(ranks: unknown, allowRanks = false):
+  { readonly status: "ok"; readonly table: ReadonlyMap<string, RankRow> } | Refused {
   if (!Array.isArray(ranks)) return refuse([invalid("ranks", "ranks is an array")]);
   const diagnostics: CodecDiagnostic[] = [];
-  const table = new Map<string, RankFacts>();
+  const table = new Map<string, RankRow>();
   ranks.forEach((rank, index) => {
     const path = `ranks[${index}]`;
-    const facts = readFacts(rank, path, diagnostics);
+    const facts = readFacts(rank, path, diagnostics, allowRanks);
     if (!facts) return;
     if (table.has(facts.recordRef)) {
       diagnostics.push(invalid(`${path}.recordRef`, `record ${facts.recordRef} carries one rank entry`));
@@ -94,6 +93,17 @@ export function rankTable(ranks: readonly Rank[]): { readonly status: "ok"; read
     table.set(facts.recordRef, facts);
   });
   return diagnostics.length === 0 ? { status: "ok", table } : refuse(diagnostics);
+}
+
+/** Reads a section's rank-zero table and its retired rank facts. */
+export function rankTable(ranks: readonly Rank[]): { readonly status: "ok"; readonly table: RankTable } | Refused {
+  const rows = readRankRows(ranks);
+  if (rows.status !== "ok") return rows;
+  const table = new Map<string, RankFacts>();
+  for (const [ref, row] of rows.table) {
+    table.set(ref, Object.freeze({ ...row, retired: row.highWater === 0 ? DEFAULT_LIVE : NO_RETIRED }));
+  }
+  return { status: "ok", table };
 }
 
 /** The facts of one record; an absent entry is the default (live [0], mark 0). */
