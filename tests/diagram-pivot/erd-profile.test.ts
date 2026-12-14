@@ -48,10 +48,13 @@ function admitted(value: unknown): ErdProjection {
   return projection;
 }
 
-function codes(value: unknown): readonly string[] {
-  const read = readErdProfile(value);
-  if (read.status !== "refused") throw new Error("expected a refusal");
-  return read.diagnostics.map((diagnostic) => diagnostic.code);
+function expectRefusedWith(value: unknown, code: string): void {
+  for (const result of [readErdProfile(value), erdToPivot(value)]) {
+    expect(result.status, code).toBe("refused");
+    if (result.status !== "refused") continue;
+    expect(result.diagnostics.every((d) => ERD_CODES.includes(d.code))).toBe(true);
+    expect(result.diagnostics.map((d) => d.code), code).toContain(code);
+  }
 }
 
 function frozenEverywhere(value: unknown): boolean {
@@ -73,6 +76,7 @@ describe("erd profile (P4)", () => {
     expect(customer.parts.map((part) => part.id)).toEqual(["customer-id", "region-id", "name"]);
     expect(customer.attributes.keys[0]!.columns).toEqual(["region-id", "customer-id"]);
     expect(customer.attributes.keys[0]!.id).toBe(erdKeyId("customer", ["region-id", "customer-id"]));
+    expect(customer.attributes.keys[0]!.primary).toBe(true);
     expect(customer.attributes.keys[1]!.primary).toBe(false);
     const foreign = pivot.relations[0]!;
     expect(foreign.relation).toBe("fk-contract-customer");
@@ -93,10 +97,7 @@ describe("erd profile (P4)", () => {
       [arity, "erd-arity-mismatch"],
       [erd({ foreignKeys: [{ ...FOREIGN_KEYS[0]!, from: { entity: "contract", columns: ["customer-id", "nope"] } }] }), "erd-column-undeclared"],
     ];
-    for (const [value, code] of cases) {
-      expect(codes(value), code).toContain(code);
-      expect(ERD_CODES).toContain(code);
-    }
+    for (const [value, code] of cases) expectRefusedWith(value, code);
     const read = readErdProfile(cases[0]![0]);
     expect(read.status === "refused" && read.diagnostics[0]!.path).toBe("foreignKeys[0].to.key");
   });
@@ -108,6 +109,7 @@ describe("erd profile (P4)", () => {
     const forward = admitted(erd());
     const backward = admitted(reversed);
     expect(backward.bytes).not.toBe(forward.bytes);
+    expect(wire(backward).elements[1]!.attributes.keys[0]!.id).not.toBe(wire(forward).elements[1]!.attributes.keys[0]!.id);
     expect(wire(backward).elements[1]!.attributes.keys[0]!.columns).toEqual(["customer-id", "region-id"]);
     expect(wire(backward).relations[0]!.attributes.pairs).toEqual([["customer-id", "customer-id"], ["contract-region", "region-id"]]);
   });
@@ -115,13 +117,13 @@ describe("erd profile (P4)", () => {
   it("refuses a duplicate or empty key closed, and keeps a self-referencing foreign key", () => {
     const duplicateKey = erd();
     (duplicateKey.entities as { keys: unknown[] }[])[1]!.keys.push({ key: "pk-customer", columns: ["name"] });
-    expect(codes(duplicateKey)).toContain("erd-duplicate");
+    expectRefusedWith(duplicateKey, "erd-duplicate");
     const duplicateEntity = erd();
     (duplicateEntity.entities as { entity: string }[])[2]!.entity = "customer";
-    expect(codes(duplicateEntity)).toContain("erd-duplicate");
+    expectRefusedWith(duplicateEntity, "erd-duplicate");
     const empty = erd();
     (empty.entities as { keys: unknown[] }[])[0]!.keys = [{ key: "pk-region", columns: [] }];
-    expect(codes(empty)).toContain("erd-key-empty");
+    expectRefusedWith(empty, "erd-key-empty");
     const self = erd({
       entities: [...ENTITIES, { entity: "employee", name: "Employee", columns: [c("employee-id"), c("manager-id")],
         keys: [{ key: "pk-employee", columns: ["employee-id"], primary: true }] }],
@@ -130,7 +132,7 @@ describe("erd profile (P4)", () => {
     });
     const relation = wire(admitted(self)).relations[0]!;
     expect(relation.ends.map((end) => end.entity)).toEqual(["employee", "employee"]);
-    expect(wire(admitted(clone(self))).relations[0]!.attributes.pairs).toEqual(relation.attributes.pairs);
+    expect(relation.attributes.pairs).toEqual([["manager-id", "employee-id"]]);
   });
 
   it("is frozen, deterministic and total: no input throws", () => {
