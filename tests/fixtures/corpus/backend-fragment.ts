@@ -25,27 +25,45 @@ export interface BackendGroundingInput {
 }
 const sha256 = (data: Buffer | string): string => `sha256:${createHash("sha256").update(data).digest("hex")}`;
 const withheld = (reason: BackendWithholdReason, detail: string): BackendGrounding => ({ status: "withheld", reason, detail });
-const TAG = /@defaultBackend(?![\w$])/;
 const named = (name: ts.DeclarationName | ts.BindingName | undefined, wanted: string): boolean =>
   name !== undefined && ts.isIdentifier(name) && name.text === wanted;
-/** The annotation is attached when it is the last leading comment and a doc comment: a comment cannot cross a declaration. */
-function documents(sf: ts.SourceFile, node: ts.Node): boolean {
-  const ranges = ts.getLeadingCommentRanges(sf.text, node.getFullStart()) ?? [];
-  const last = ranges[ranges.length - 1];
-  return last !== undefined && sf.text.startsWith("/**", last.pos) && TAG.test(sf.text.slice(last.pos, last.end));
+/** The annotation qualifies only as a real JSDoc tag of exactly this name attached to the declaration. */
+function documents(node: ts.Node): boolean {
+  return ts.getJSDocTags(node).some((tag) => tag.tagName.text === "defaultBackend");
 }
-/** The dispatcher's own returns: direct statements of its body, never a nested block or function. */
+/** Every return the dispatcher itself owns, in source order, never inside a nested function. */
 function ownReturns(fn: ts.FunctionDeclaration): ts.ReturnStatement[] {
-  return fn.body === undefined ? [] : fn.body.statements.filter(ts.isReturnStatement);
+  const owned: ts.ReturnStatement[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isReturnStatement(node)) owned.push(node);
+    else if (!ts.isFunctionLike(node)) ts.forEachChild(node, visit);
+  };
+  if (fn.body !== undefined) visit(fn.body);
+  return owned;
 }
-/** The callee must name one module-scope declaration that no nearer binding shadows. */
-function resolution(sf: ts.SourceFile, fn: ts.FunctionDeclaration, callee: string): BackendWithholdReason | null {
-  const local = fn.parameters.some((p) => named(p.name, callee)) || (fn.body?.statements ?? []).some((statement) =>
-    (ts.isFunctionDeclaration(statement) && named(statement.name, callee)) ||
-    (ts.isVariableStatement(statement) && statement.declarationList.declarations.some((d) => named(d.name, callee))));
-  if (local) return "unresolved-binding";
-  const moduleScope = sf.statements.filter((statement) => ts.isFunctionDeclaration(statement) && named(statement.name, callee));
-  return moduleScope.length === 1 ? null : moduleScope.length === 0 ? "unresolved-binding" : "ambiguous-binding";
+/** One in-memory program for the single permitted module, so the checker binds its exact nodes. */
+function programFor(fileName: string, text: string): { checker: ts.TypeChecker; source: ts.SourceFile } | null {
+  const options: ts.CompilerOptions = { strict: true, noLib: true, target: ts.ScriptTarget.Latest, types: [] };
+  const host = ts.createCompilerHost(options);
+  const getSourceFile = host.getSourceFile.bind(host);
+  host.getSourceFile = (name, languageVersion, onError, create) =>
+    name === fileName ? ts.createSourceFile(name, text, languageVersion, true, ts.ScriptKind.TS) : getSourceFile(name, languageVersion, onError, create);
+  host.fileExists = (name) => name === fileName;
+  host.readFile = (name) => (name === fileName ? text : undefined);
+  host.getCurrentDirectory = () => "";
+  host.getDefaultLibFileName = () => "";
+  const program = ts.createProgram([fileName], options, host);
+  const source = program.getSourceFile(fileName);
+  return source === undefined ? null : { checker: program.getTypeChecker(), source };
+}
+/** The checker binds the callee token itself: destructured parameters, hoisted vars and block scopes included. */
+function resolution(checker: ts.TypeChecker, call: ts.Identifier): BackendWithholdReason | null {
+  const declarations = checker.getSymbolAtLocation(call)?.getDeclarations() ?? [];
+  if (declarations.length === 0) return "unresolved-binding";
+  if (declarations.length > 1) return "ambiguous-binding";
+  const declaration = declarations[0]!;
+  return ts.isFunctionDeclaration(declaration) && ts.isSourceFile(declaration.parent) && named(declaration.name, call.text)
+    ? null : "unresolved-binding";
 }
 function resolvePin(input: BackendGroundingInput): BackendTemplatePin | null {
   try {
@@ -61,18 +79,29 @@ export function groundBackend(input: BackendGroundingInput): BackendGrounding {
   let text: string;
   try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
   catch { return withheld("invalid-source", "permitted source bytes are not valid UTF-8"); }
-  const source = ts.createSourceFile(input.sourceRef, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const parsed = programFor(input.sourceRef, text);
+  if (parsed === null) return withheld("invalid-source", "permitted source bytes do not parse as one TypeScript module");
+  const { checker, source } = parsed;
   const annotated = source.statements.filter((statement): statement is ts.FunctionDeclaration =>
-    ts.isFunctionDeclaration(statement) && statement.name !== undefined && documents(source, statement));
+    ts.isFunctionDeclaration(statement) && statement.name !== undefined && documents(statement));
   if (annotated.length === 0) return withheld("missing-annotation", "no @defaultBackend annotated function");
   if (annotated.length > 1) return withheld("ambiguous-binding", "more than one @defaultBackend annotated function");
   const dispatcher = annotated[0]!, subject = (dispatcher.name as ts.Identifier).text, returns = ownReturns(dispatcher);
-  const expression = returns.length === 1 ? returns[0]!.expression : undefined;
-  const call = expression !== undefined && ts.isCallExpression(expression) && expression.arguments.length === 0 &&
-    ts.isIdentifier(expression.expression) ? expression.expression : null;
-  if (call === null) return withheld("ambiguous-return", `${subject} must have exactly one direct return call`);
-  const callee = call.text, unresolved = resolution(source, dispatcher, callee);
-  if (unresolved !== null) return withheld(unresolved, `${callee} does not resolve to one module-scope function declaration`);
+  const calls: ts.Identifier[] = [];
+  for (const statement of returns) {
+    const expression = statement.expression;
+    if (expression === undefined || !ts.isCallExpression(expression) || expression.arguments.length !== 0 || !ts.isIdentifier(expression.expression))
+      return withheld("ambiguous-return", `${subject} must return one direct backend call on every owned return`);
+    calls.push(expression.expression);
+  }
+  if (calls.length === 0) return withheld("ambiguous-return", `${subject} must have a direct return call`);
+  for (const owned of calls) {
+    const unresolved = resolution(checker, owned);
+    if (unresolved !== null) return withheld(unresolved, `${owned.text} does not resolve to one module-scope function declaration`);
+  }
+  if (new Set(calls.map((owned) => owned.text)).size > 1)
+    return withheld("ambiguous-return", `${subject} returns more than one distinct backend`);
+  const call = calls[0]!, callee = call.text;
   const subjectId = input.bindings[subject], calleeId = input.bindings[callee];
   if (!subjectId || !calleeId) return withheld("unresolved-binding", "subject or callee has no scoped entity binding");
   let range: { startUtf8: number; endUtf8: number };

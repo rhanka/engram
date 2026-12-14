@@ -84,11 +84,12 @@ export interface EditProjection {
   eligible: SlotAssertionRow[]; withdrawn_assertion_ids: string[]; applied_replacement_assertion_ids: string[];
 }
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-const idsOk = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.every((id) => text(id)));
+const dense = (v: unknown): v is unknown[] => Array.isArray(v) && Object.keys(v).length === v.length;
+const idsOk = (v: unknown): boolean => v === undefined || (dense(v) && v.every((id) => text(id)));
 const itemOk = (v: unknown): boolean => record(v) && text(v["assertion_id"]) &&
   (v["expected_predecessor_assertion_id"] === null || text(v["expected_predecessor_assertion_id"])) && idsOk(v["withdraw_assertion_ids"]);
 const directiveOk = (v: unknown): boolean => record(v) && idsOk(v["withdraw_assertion_ids"]) &&
-  (v["replacements"] === undefined || (Array.isArray(v["replacements"]) && v["replacements"].every(itemOk)));
+  (v["replacements"] === undefined || (dense(v["replacements"]) && v["replacements"].every(itemOk)));
 /** Eligible rows after express withdrawals and slot replacements (GC:153). A slot carries one fact; a replacement needs its expected predecessor in the same slot, expressly withdrawn. Additive predicates (null slot) are never replaced and always coexist. */
 export function projectEdits(rows: readonly SlotAssertionRow[], pin: BackendTemplatePin, directive: EditDirective = {}): EditProjection {
   const validPin = validateBackendPin(pin), byId = new Map<string, SlotAssertionRow>();
