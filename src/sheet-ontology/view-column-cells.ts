@@ -14,7 +14,7 @@ export type ViewColumnCells = { readonly ok: true; readonly cells: readonly View
 /** The A1 `DecodedRow` fields a claim lives on: `cells` is the part-1 row, `continuations` the parts above it. */ export interface ViewColumnCellRow { readonly value: Readonly<Record<string, unknown>>; readonly cells?: readonly string[]; readonly row?: number; readonly continuations?: readonly { readonly row: number; readonly cells: readonly string[] }[] }
 const fail = (code: ViewColumnCellRefusal, subjectRef: string, row: number): ViewColumnCellFailure => Object.freeze({ ok: false, code, subjectRef, row });
 const segments = (yamlPath: string): readonly string[] => yamlPath.split("/").slice(1).map((token) => token.replace(/~1/g, "/").replace(/~0/g, "~"));
-/** Amendment §4 leaves, typed by the native presentation shape; `via` alone is the whole string array. */ const KINDS: Readonly<Record<string, ViewColumnLeafKind>> = Object.freeze({ "camera/x": "number", "camera/y": "number", "camera/zoom": "number", "canvas/width": "number", "canvas/height": "number", "grid/size": "number", "grid/snap": "boolean", theme: "string", layoutMode: "string", via: "strings" });
+/** Amendment §4 leaves, typed by the native presentation shape; `via` alone is the whole string array. Matched by exact decoded segment under `/presentation` only, never by joining, so a decoded `~1` slash or an inherited name cannot alias a leaf. */ const LEAVES: readonly (readonly [readonly string[], ViewColumnLeafKind])[] = [[["camera", "x"], "number"], [["camera", "y"], "number"], [["camera", "zoom"], "number"], [["canvas", "width"], "number"], [["canvas", "height"], "number"], [["grid", "size"], "number"], [["grid", "snap"], "boolean"], [["theme"], "string"], [["layoutMode"], "string"], [["via"], "strings"]];
 const shaped = (kind: ViewColumnLeafKind, leaf: unknown): boolean => (kind === "strings" ? Array.isArray(leaf) && leaf.every((item) => typeof item === "string") : kind === "number" ? typeof leaf === "number" && Number.isFinite(leaf) : kind === "boolean" ? typeof leaf === "boolean" : typeof leaf === "string");
 const json = (leaf: unknown): string | undefined => { try { return canonicalJsonBytes(leaf); } catch { return undefined; } };
 /** A leaf is absent, present, or blocked by a present non-mapping on its path; own properties only (M-12). */ type Leaf = { readonly state: "absent" } | { readonly state: "blocked" } | { readonly state: "present"; readonly leaf: unknown };
@@ -22,7 +22,7 @@ const leafAt = (value: unknown, path: readonly string[]): Leaf => path.reduce<Le
 /** One declared leaf rendered: absent blank, present RFC 8785 JSON, a blocked path or a wrong shape unrenderable. */
 function render(decl: unknown, value: unknown): ViewColumnCell | undefined {
   if (!isRecord(decl) || typeof decl.header !== "string" || typeof decl.yamlPath !== "string" || !decl.yamlPath.startsWith("/")) return undefined;
-  const path = segments(decl.yamlPath), kind = KINDS[path.slice(1).join("/")];
+  const path = segments(decl.yamlPath), kind = path[0] === "presentation" ? LEAVES.find(([leaf]) => leaf.length === path.length - 1 && leaf.every((segment, index) => segment === path[index + 1]))?.[1] : undefined;
   if (kind === undefined) return undefined;
   const found = leafAt(value, path), text = found.state === "blocked" ? undefined : found.state === "absent" ? "" : shaped(kind, found.leaf) ? json(found.leaf) : undefined;
   return text === undefined ? undefined : { header: decl.header, yamlPath: decl.yamlPath, kind, value: text };
