@@ -19,17 +19,16 @@ export function registerCorpusCommands(program: Command): void {
     .argument("<manifest>", "Path to release/manifest.json")
     .option("--policy <path>", "GraphLM's versioned boilerplate-policy JSON {schema,policyId,version}: its exact bytes are digested, and it is required")
     .action(async (plan: string, manifest: string, opts: { policy?: string }) => { emitCommandResult(await runVerifySplit({ planPath: plan, manifestPath: manifest, policyPath: opts.policy })); });
-  proj.command("paired-handoff").description("Verify a paired A/B corpus handoff over two side JSON documents and the backend template pin")
-    .argument("<a>", "Path to side A JSON {split,group,release_id,source_plan_digest,template_pin,tables}")
+  proj.command("paired-handoff").description("Verify a paired A/B corpus handoff over two sealed-side JSON documents and the backend template pin")
+    .argument("<a>", "Path to side A JSON {manifest,tables}")
     .argument("<b>", "Path to side B JSON, same shape")
-    .option("--pin <path>", "Path to the backend template pin JSON")
+    .option("--pin <path>", "Path to the backend template pin JSON").option("--kit <path>", "Path to the corpus kit (defaults to ENGRAM_CORPUS_KIT)")
     .option("--withdraw-side <side>", "Side whose backend support is withdrawn (a|b)")
     .option("--withdraw-assertion <id>", "Assertion ID withdrawn on that side")
-    .action((a: string, b: string, opts: { pin?: string; withdrawSide?: string; withdrawAssertion?: string }) => {
-      const r = runPairedHandoff({ aPath: a, bPath: b, pinPath: opts.pin, withdrawSide: opts.withdrawSide, withdrawAssertion: opts.withdrawAssertion });
+    .action(async (a: string, b: string, opts: { pin?: string; kit?: string; withdrawSide?: string; withdrawAssertion?: string }) => {
+      const r = await runPairedHandoff({ aPath: a, bPath: b, pinPath: opts.pin, kitPath: opts.kit, withdrawSide: opts.withdrawSide, withdrawAssertion: opts.withdrawAssertion });
       process.stdout.write(`${JSON.stringify(r)}\n`);
-      const diagnostics = r.body["diagnostics"];
-      if (Array.isArray(diagnostics)) for (const d of diagnostics) console.error(String(d));
+      const diagnostics = r.body["diagnostics"]; if (Array.isArray(diagnostics)) for (const d of diagnostics) console.error(String(d));
       if (r.exitCode !== 0) process.exitCode = r.exitCode;
     });
 }
