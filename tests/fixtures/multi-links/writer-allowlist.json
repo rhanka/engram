@@ -4267,10 +4267,10 @@
   },
   {
     "file": "src/corpus/feature-view.ts",
-    "line": 63,
+    "line": 67,
     "owner": "buildFeatureSurfaces",
     "kind": "edge-row-constructor",
-    "fingerprint": "a292655e1c288b70e4e58703d6a149e5d3ad7d1c49f26fb6bb79411174650439",
+    "fingerprint": "65c3bd6b4a580945e9b69fc1a129b475bd8e3c0836433ba932bed33a6c467aee",
     "reason": "Prefix-only feature extraction: call edges built into a fragment extraction handed to snapshotFragment, never written to graph state",
     "count": 1
   }

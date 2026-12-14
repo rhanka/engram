@@ -4,8 +4,9 @@
 import { createHash } from "node:crypto";
 import { configurationPins, snapshotFragment, type FragmentPins, type VersionedFragment } from "./fragment-input.js";
 import { digestFor, evidencePreimage } from "./identity.js";
-import { exactByteSpan } from "./spans.js";
-import { admitCommittedPlan, isPrefixAdmission, type AdmittedCommittedPlan, type AdmitCommittedPlanArgs } from "./sources.js";
+import { exactByteSpan, utf16RangeToUtf8 } from "./spans.js";
+import { admitCommittedPlan, prefixAdmissionSnapshot, type AdmittedCommittedPlan, type AdmitCommittedPlanArgs } from "./sources.js";
+import { Language as Grammar, Parser, type Node as SyntaxNode } from "web-tree-sitter"; import { pinnedTypescriptGrammar } from "./occurrences.js";
 export class FeatureViewError extends Error {
   constructor(readonly code: string, readonly sources: string[], detail: string) { super(`${sources.join(",")}: ${detail} [${code}]`); this.name = "FeatureViewError"; }
 }
@@ -36,10 +37,13 @@ function tokenHits(text: string): TokenHit[] {
 }
 const EXPORTED = /export\s+(?:async\s+)?(?:function|const|let|var|class)\s+([A-Za-z_$][A-Za-z0-9_$]*)/g;
 /** Every surface below is a re-extraction of authorized prefixes; a full-source plan has no feature view. */
-function requirePrefix(admitted: AdmittedCommittedPlan): void { if (!isPrefixAdmission(admitted)) fail("corpus-feature-unrestricted", admitted.sources.map((s) => s.source_ref), "the feature view admits authorized prefixes only"); }
+function requirePrefix(admitted: AdmittedCommittedPlan): AdmittedCommittedPlan { const snapshot = prefixAdmissionSnapshot(admitted); if (snapshot) return snapshot; return fail("corpus-feature-unrestricted", admitted.sources.map((s) => s.source_ref), "the feature view admits authorized prefixes only"); }
+let syntaxParser: Promise<Parser> | undefined; const loadSyntaxParser = (): Promise<Parser> => syntaxParser ??= (async () => { await Parser.init(); const parser = new Parser(); parser.setLanguage(await Grammar.load(pinnedTypescriptGrammar(process.cwd()).bytes)); return parser; })(); async function syntaxCalls(bytes: Buffer, declared: readonly FeatureAlias[]): Promise<Array<{ caller: string; callee: string; start: number; end: number }>> { // Syntax only: a string naming a callee is not a call.
+  const tree = (await loadSyntaxParser()).parse(bytes.toString("utf8")) ?? fail("corpus-feature-grammar", declared.map((d) => d.source_ref), "the syntax parser returned no tree"), bodies: Array<{ name: string; start: number; end: number }> = [], calls: Array<{ name: string; start: number; end: number }> = []; const visit = (node: SyntaxNode): void => { if (node.type === "function_declaration") { const name = node.childForFieldName("name"), body = node.childForFieldName("body"); if (name && body) bodies.push({ name: name.text, start: body.startIndex, end: body.endIndex }); } else if (node.type === "variable_declarator") { const name = node.childForFieldName("name"), value = node.childForFieldName("value"), body = value && (value.type === "arrow_function" || value.type === "function_expression") ? value.childForFieldName("body") : null; if (name?.type === "identifier" && body) bodies.push({ name: name.text, start: body.startIndex, end: body.endIndex }); } if (node.type === "call_expression") { const fn = node.childForFieldName("function"); if (fn?.type === "identifier") calls.push({ name: fn.text, start: fn.startIndex, end: fn.endIndex }); } for (let i = 0; i < node.namedChildCount; i++) { const child = node.namedChild(i); if (child) visit(child); } }; try { visit(tree.rootNode); } finally { tree.delete(); } const names = new Set(declared.map((d) => d.name)), seen = new Set<string>(), out: Array<{ caller: string; callee: string; start: number; end: number }> = [];
+  for (const call of calls) { const owner = names.has(call.name) ? bodies.filter((b) => b.name !== call.name && call.start >= b.start && call.start < b.end).sort((a, b) => a.end - a.start - (b.end - b.start))[0] : undefined; if (owner && !seen.has(`${owner.name}#${call.name}`)) { seen.add(`${owner.name}#${call.name}`); const range = utf16RangeToUtf8(bytes, call.start, call.end); out.push({ caller: owner.name, callee: call.name, start: range.startUtf8, end: range.endUtf8 }); } } return out; }
 /** Every feature surface of one prefix admission: derived rows, aliases, postings, excerpts, fragments and evidence handles. */
-export function buildFeatureSurfaces(admitted: AdmittedCommittedPlan): FeatureSurfaces {
-  requirePrefix(admitted);
+export async function buildFeatureSurfaces(admitted: AdmittedCommittedPlan): Promise<FeatureSurfaces> {
+  admitted = requirePrefix(admitted);
   const pins: FragmentPins = { ...admitted.producerPins, ...configurationPins({}), model: null, prompt: null };
   const rows: FeatureRow[] = [], aliases: FeatureAlias[] = [], postings: FeaturePosting[] = [];
   const excerpts: FeatureExcerpt[] = [], fragments: VersionedFragment[] = [], evidenceHandles: FeatureEvidenceHandle[] = [];
@@ -60,14 +64,14 @@ export function buildFeatureSurfaces(admitted: AdmittedCommittedPlan): FeatureSu
     excerpts.push({ source_ref: source.source_ref, key: input.raw_sha256, text });
     const declared = aliases.filter((a) => a.source_ref === source.source_ref);
     const nodes = declared.map((d) => ({ id: `${source.source_ref}#${d.name}`, label: d.name, file_type: "code" as const, source_file: source.path, source_location: `bytes:${String(d.start)}-${String(d.end)}` }));
-    const edges = declared.flatMap((caller, j) => { const body = source.bytes.subarray(caller.end, declared[j + 1]?.start ?? source.bytes.length).toString("utf8"); return declared.filter((callee) => callee !== caller && body.includes(`${callee.name}(`)).map((callee) => ({ source: `${source.source_ref}#${caller.name}`, target: `${source.source_ref}#${callee.name}`, relation: "calls", confidence: "EXTRACTED" as const, source_file: source.path, source_location: `bytes:${String(callee.start)}-${String(callee.end)}` })); });
+    const edges = (await syntaxCalls(source.bytes, declared)).map((c) => ({ source: `${source.source_ref}#${c.caller}`, target: `${source.source_ref}#${c.callee}`, relation: "calls", confidence: "EXTRACTED" as const, source_file: source.path, source_location: `bytes:${String(c.start)}-${String(c.end)}` }));
     fragments.push(snapshotFragment({ fragment_id: `${source.source_ref}@${input.raw_sha256}`, origin: source.source_ref, mode: "ast", sourceBytes: source.bytes, extraction: { nodes, edges }, diagnostics: [], coveredRanges: [{ sourceRef: source.source_ref, startUtf8: 0, endUtf8: source.bytes.length }], pins }));
   }
   return { rows, aliases, postings, excerpts, fragments, evidenceHandles };
 }
 /** Resolve a handle only into the authorized prefix bytes it was minted from. */
 export function resolveFeatureEvidence(admitted: AdmittedCommittedPlan, handle: FeatureEvidenceHandle): Buffer {
-  requirePrefix(admitted);
+  admitted = requirePrefix(admitted);
   const source = admitted.sources.find((s) => s.source_ref === handle.source_ref) ?? fail("corpus-feature-evidence", [handle.source_ref], "the handle names no feature source");
   const input = admitted.inputs.find((i) => i.source_ref === handle.source_ref) ?? fail("corpus-feature-evidence", [handle.source_ref], "the handle names no feature source");
   const start = Number(handle.start), end = Number(handle.end);
@@ -80,11 +84,14 @@ export function resolveFeatureEvidence(admitted: AdmittedCommittedPlan, handle: 
 }
 /** A digest over derived membership and prefix bytes only, so a changed suffix leaves it fixed. */
 export function featureDigest(admitted: AdmittedCommittedPlan): string {
-  requirePrefix(admitted);
+  admitted = requirePrefix(admitted);
   return digestFor("engram-corpus/feature-view/v1", [admitted.inputs, admitted.sources.map((s) => [s.source_ref, s.path, shaHex(s.bytes)])]);
 }
-/** A binary value is scanned through its UTF-8 text: `Buffer.toJSON` would have already hidden the bytes. */
-const surfaceText = (value: unknown): string => JSON.stringify(value, (_k, v: unknown) => Buffer.isBuffer(v) ? v.toString("utf8") : (v as { type?: unknown } | null)?.type === "Buffer" && Array.isArray((v as { data?: unknown }).data) && (v as { data: unknown[] }).data.every((b) => typeof b === "number") ? Buffer.from((v as { data: number[] }).data).toString("utf8") : v) ?? "";
+const surfaceText = (value: unknown): string => { // Only a genuine Buffer or Uint8Array decodes to text; a plain object scans every property, so a Buffer-shaped object hides no sibling.
+  const seen = new Set<object>(), walk = (v: unknown): string => { if (typeof v === "string") return JSON.stringify(v); if (v === null || typeof v !== "object") return String(v ?? "");
+    if (seen.has(v)) return '"<circular>"'; seen.add(v); try { return Buffer.isBuffer(v) || v instanceof Uint8Array ? `${JSON.stringify(Buffer.from(v).toString("utf8"))}${Object.keys(v).filter((k) => !/^(0|[1-9]\d*)$/.test(k)).map((k) => `,${JSON.stringify(k)}:${walk((v as unknown as Record<string, unknown>)[k])}`).join("")}` : Array.isArray(v) ? `[${v.map(walk).join(",")}]` : v instanceof Date ? JSON.stringify(v.toISOString()) : `{${Object.entries(v).map(([k, val]) => `${JSON.stringify(k)}:${walk(val)}`).join(",")}}`; } finally { seen.delete(v); }
+  };
+  return walk(value); };
 /** The top-level surface names whose serialized form carries a forbidden value or a derived form of one. */
 export function scanSurfaces(surfaces: unknown, forbidden: readonly string[]): string[] {
   const needles = [...new Set(forbidden.filter((f) => f.length > 0).flatMap((f) => [f, shaHex(f), `sha256:${shaHex(f)}`, Buffer.from(f, "utf8").toString("base64url"), Buffer.from(f, "utf8").toString("base64")]))];

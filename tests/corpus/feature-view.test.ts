@@ -163,9 +163,9 @@ test("withholds a planned source that has no authorized prefix", () => {
   expect(JSON.stringify(admitted.inputs)).not.toContain(hiddenMark);
 });
 
-test("scans clean on every feature surface and the scanner catches a planted probe", () => {
+test("scans clean on every feature surface and the scanner catches a planted probe", async () => {
   const admitted = admit(repoOne, FILES_ONE, prefixMap());
-  const surfaces = buildFeatureSurfaces(admitted);
+  const surfaces = await buildFeatureSurfaces(admitted);
   const forbidden = forbiddenFor(repoOne, FULL_ONE);
   expect(scanSurfaces(surfaces, forbidden)).toEqual([]);
   expect(scanSurfaces({ inputs: admitted.inputs }, forbidden)).toEqual([]);
@@ -180,16 +180,18 @@ test("scans clean on every feature surface and the scanner catches a planted pro
   expect((caught as Error).message).not.toContain(suffixMark);
 });
 
-test("keeps the feature digest and surfaces identical under a suffix change and a later fix", () => {
+test("keeps the feature digest and surfaces identical under a suffix change and a later fix", async () => {
   const one = admit(repoOne, FILES_ONE, prefixMap());
   const two = admit(repoTwo, FILES_TWO, prefixMap());
   expect(featureDigest(two)).toBe(featureDigest(one));
-  expect(buildFeatureSurfaces(two)).toEqual(buildFeatureSurfaces(one));
-  expect(scanSurfaces(buildFeatureSurfaces(two), forbiddenFor(repoTwo, FULL_TWO))).toEqual([]);
+  const surfacesOne = await buildFeatureSurfaces(one);
+  const surfacesTwo = await buildFeatureSurfaces(two);
+  expect(surfacesTwo).toEqual(surfacesOne);
+  expect(scanSurfaces(surfacesTwo, forbiddenFor(repoTwo, FULL_TWO))).toEqual([]);
 });
 
-test("leaves no derived answer of the original blob on the feature side", () => {
-  const surfaces = buildFeatureSurfaces(admit(repoOne, FILES_ONE, prefixMap()));
+test("leaves no derived answer of the original blob on the feature side", async () => {
+  const surfaces = await buildFeatureSurfaces(admit(repoOne, FILES_ONE, prefixMap()));
   expect(surfaces.aliases.map((a) => a.name)).toEqual(["alpha", "entry"]);
   expect(surfaces.postings.map((p) => p.token)).toContain("alpha");
   expect(surfaces.postings.map((p) => p.token)).toContain("entry");
@@ -204,9 +206,9 @@ test("leaves no derived answer of the original blob on the feature side", () => 
   expect(scanSurfaces(surfaces, forbiddenFor(repoOne, FULL_ONE))).toEqual([]);
 });
 
-test("resolves evidence inside the prefix and refuses handles past it", () => {
+test("resolves evidence inside the prefix and refuses handles past it", async () => {
   const admitted = admit(repoOne, FILES_ONE, prefixMap());
-  const surfaces = buildFeatureSurfaces(admitted);
+  const surfaces = await buildFeatureSurfaces(admitted);
   const alpha = surfaces.evidenceHandles.find((h) => h.token === "alpha");
   expect(alpha).toBeDefined();
   expect(resolveFeatureEvidence(admitted, alpha as NonNullable<typeof alpha>).toString("utf8")).toBe("alpha");
@@ -222,9 +224,9 @@ test("resolves evidence inside the prefix and refuses handles past it", () => {
   }
 });
 
-test("admits the prefix fragment and refuses a fragment frozen from the full blob", () => {
+test("admits the prefix fragment and refuses a fragment frozen from the full blob", async () => {
   const admitted = admit(repoOne, FILES_ONE, prefixMap());
-  const surfaces = buildFeatureSurfaces(admitted);
+  const surfaces = await buildFeatureSurfaces(admitted);
   const catalogue = new FragmentCatalogue(admitted);
   expect(catalogue.admitFragment(surfaces.fragments[0], MAIN_REF).status).toBe("stored");
   const pins = (surfaces.fragments[0] as NonNullable<(typeof surfaces.fragments)[number]>).pins;
@@ -287,7 +289,7 @@ test("derives a prefix-only admission identity that ignores the changed suffix",
   expect(JSON.stringify(two)).toBe(JSON.stringify(one));
 });
 
-test("refuses a feature view without authorized prefixes and an unrestricted plan", () => {
+test("refuses a feature view without authorized prefixes and an unrestricted plan", async () => {
   const args = { planText: planTextFor(repoOne, FILES_ONE), repoDir: repoOne.dir, purpose: "evaluation", split: "train", notice: NOTICE };
   const spy = vi.fn((a: AdmittedCommittedPlan): AdmittedCommittedPlan => a);
   expect(codeOf(() => admitFeatureView({ ...args, extractor: spy } as never))).toBe("corpus-feature-prefix");
@@ -296,22 +298,22 @@ test("refuses a feature view without authorized prefixes and an unrestricted pla
   expect(spy).not.toHaveBeenCalled();
   const unrestricted = admitCommittedPlan({ ...args, extractor: (a: AdmittedCommittedPlan) => a });
   expect(unrestricted.sources[0]?.bytes.toString("utf8")).toBe(FULL_ONE);
-  expect(codeOf(() => buildFeatureSurfaces(unrestricted))).toBe("corpus-feature-unrestricted");
+  await expect(buildFeatureSurfaces(unrestricted)).rejects.toThrow(/corpus-feature-unrestricted/);
   expect(codeOf(() => featureDigest(unrestricted))).toBe("corpus-feature-unrestricted");
-  const prefix = buildFeatureSurfaces(admit(repoOne, FILES_ONE, prefixMap()));
+  const prefix = await buildFeatureSurfaces(admit(repoOne, FILES_ONE, prefixMap()));
   const handle = prefix.evidenceHandles[0] as NonNullable<(typeof prefix.evidenceHandles)[number]>;
   expect(codeOf(() => resolveFeatureEvidence(unrestricted, handle))).toBe("corpus-feature-unrestricted");
   const copy = { ...admit(repoOne, FILES_ONE, prefixMap()) };
-  expect(codeOf(() => buildFeatureSurfaces(copy))).toBe("corpus-feature-unrestricted");
+  await expect(buildFeatureSurfaces(copy)).rejects.toThrow(/corpus-feature-unrestricted/);
 });
 
-test("isolates a later descendant commit that fixes the file after the cutoff", () => {
+test("isolates a later descendant commit that fixes the file after the cutoff", async () => {
   const before = admit(repoOne, FILES_ONE, prefixMap());
   const after = admit(repoFuture.base, FILES_ONE, prefixMap());
   expect(after.sources.map((s) => s.source_ref)).toEqual([MAIN_REF]);
   expect(featureDigest(after)).toBe(featureDigest(before));
-  const surfaces = buildFeatureSurfaces(after);
-  expect(surfaces).toEqual(buildFeatureSurfaces(before));
+  const surfaces = await buildFeatureSurfaces(after);
+  expect(surfaces).toEqual(await buildFeatureSurfaces(before));
   expect(surfaces.aliases.map((a) => a.name)).toEqual(["alpha", "entry"]);
   const payload = JSON.stringify(surfaces);
   expect(payload).not.toContain(FIXED_ENTRY);
@@ -322,25 +324,25 @@ test("isolates a later descendant commit that fixes the file after the cutoff", 
   expect(() => admit(repoFuture.head, FILES_FIXED, prefixMap())).toThrow(/corpus-cutoff-exceeded/);
 });
 
-test("withholds a hidden test artifact that carries an answer", () => {
+test("withholds a hidden test artifact that carries an answer", async () => {
   const spy = vi.fn((a: AdmittedCommittedPlan): AdmittedCommittedPlan => a);
   const admitted = admit(repoOne, FILES_ONE, prefixMap(), spy);
   const seen = spy.mock.calls[0]?.[0] as AdmittedCommittedPlan;
   expect(seen.sources.map((s) => s.source_ref)).toEqual([MAIN_REF]);
   expect(seen.inputs.map((i) => i.source_ref)).toEqual([MAIN_REF]);
-  const surfaces = buildFeatureSurfaces(admitted);
+  const surfaces = await buildFeatureSurfaces(admitted);
   expect(scanSurfaces(surfaces, [...forbiddenFor(repoOne, FULL_ONE), hiddenAnswer, hiddenAltAnswer, hiddenMark])).toEqual([]);
   expect(JSON.stringify({ inputs: admitted.inputs, surfaces })).not.toContain(HIDDEN_TEST);
   const alt = admit(repoAlt, FILES_ALT, prefixMap());
   expect(alt.inputSha256).toBe(admitted.inputSha256);
   expect(alt).toEqual(admitted);
-  expect(buildFeatureSurfaces(alt)).toEqual(surfaces);
+  expect(await buildFeatureSurfaces(alt)).toEqual(surfaces);
   expect(featureDigest(alt)).toBe(featureDigest(admitted));
 });
 
-test("derives fragment nodes and edges from the authorized prefix only", () => {
+test("derives fragment nodes and edges from the authorized prefix only", async () => {
   const admitted = admit(repoOne, FILES_ONE, prefixMap());
-  const surfaces = buildFeatureSurfaces(admitted);
+  const surfaces = await buildFeatureSurfaces(admitted);
   const fragment = surfaces.fragments[0] as NonNullable<(typeof surfaces.fragments)[number]>;
   expect(fragment.payload.nodes.map((n) => n.label)).toEqual(["alpha", "entry"]);
   expect(fragment.payload.nodes.map((n) => n.id)).toEqual([`${MAIN_REF}#alpha`, `${MAIN_REF}#entry`]);
@@ -373,11 +375,50 @@ test("scans binary and top-level key representations instead of dropping them", 
   expect((caught as Error).message).not.toContain(suffixMark);
 });
 
-test("refuses a handle whose token does not match the resolved bytes", () => {
+test("refuses a handle whose token does not match the resolved bytes", async () => {
   const admitted = admit(repoOne, FILES_ONE, prefixMap());
-  const surfaces = buildFeatureSurfaces(admitted);
+  const surfaces = await buildFeatureSurfaces(admitted);
   const alpha = surfaces.evidenceHandles.find((h) => h.token === "alpha") as NonNullable<(typeof surfaces.evidenceHandles)[number]>;
   expect(resolveFeatureEvidence(admitted, alpha).toString("utf8")).toBe("alpha");
   expect(() => resolveFeatureEvidence(admitted, { ...alpha, token: "alphx" })).toThrow(/corpus-feature-evidence/);
   expect(() => resolveFeatureEvidence(admitted, { ...alpha, token: "" })).toThrow(/corpus-feature-evidence/);
+});
+
+test("Object.assign of an unrestricted admission changes no feature surface", async () => {
+  const prefix = admit(repoOne, FILES_ONE, prefixMap());
+  const before = await buildFeatureSurfaces(prefix);
+  const digest = featureDigest(prefix);
+  const unrestricted = admitCommittedPlan({
+    planText: planTextFor(repoOne, FILES_ONE), repoDir: repoOne.dir, purpose: "evaluation", split: "train", notice: NOTICE, extractor: (a) => a,
+  });
+  Object.assign(prefix, unrestricted);
+  prefix.sources[0]?.bytes.fill(88);
+  const after = await buildFeatureSurfaces(prefix);
+  expect(after).toEqual(before);
+  expect(featureDigest(prefix)).toBe(digest);
+  expect(scanSurfaces(after, forbiddenFor(repoOne, FULL_ONE))).toEqual([]);
+  const alpha = after.evidenceHandles.find((h) => h.token === "alpha") as NonNullable<(typeof after.evidenceHandles)[number]>;
+  expect(resolveFeatureEvidence(prefix, alpha).toString("utf8")).toBe("alpha");
+  const fresh = admit(repoOne, FILES_ONE, prefixMap());
+  const freshBefore = await buildFeatureSurfaces(fresh);
+  fresh.sources[0]?.bytes.fill(88);
+  const freshInput = fresh.inputs[0];
+  if (freshInput) freshInput.raw_sha256 = sha("mutated input");
+  expect(await buildFeatureSurfaces(fresh)).toEqual(freshBefore);
+});
+
+test("scans a Buffer-shaped plain object as an ordinary object", () => {
+  expect(scanSurfaces({ probe: { type: "Buffer", data: [65], leak: suffixMark } }, [suffixMark])).toEqual(["probe"]);
+  expect(scanSurfaces({ probe: new Uint8Array(Buffer.from(suffixMark, "utf8")) }, [suffixMark])).toEqual(["probe"]);
+  expect(scanSurfaces({ probe: { type: "Buffer", data: [65] } }, [suffixMark])).toEqual([]);
+});
+
+test("a string literal naming a callee yields no call edge", async () => {
+  const text = 'export function alpha() { return 1; }\nexport function entry() { return "alpha("; }\n';
+  const repo = buildRepo("stringcall", { [MAIN]: text, [HIDDEN]: HIDDEN_TEXT });
+  const files = { [MAIN]: text, [HIDDEN]: HIDDEN_TEXT };
+  const admitted = admit(repo, files, new Map([[MAIN_REF, Buffer.byteLength(text)]]));
+  const surfaces = await buildFeatureSurfaces(admitted);
+  expect(surfaces.fragments[0]?.payload.nodes.map((n) => n.label)).toEqual(["alpha", "entry"]);
+  expect(surfaces.fragments[0]?.payload.edges).toEqual([]);
 });
