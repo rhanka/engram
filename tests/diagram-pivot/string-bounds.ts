@@ -1,6 +1,5 @@
-// Pivot corpus string boundaries: constraints merged across a chain, and systematic mutations.
-import { isStringNode } from "./schema-walk.js";
-import type { Step } from "./schema-walk.js";
+import { isStringKeyword, isStringNode, STRING_KEYWORDS } from "./schema-walk.js";
+import type { Step, StringKeyword } from "./schema-walk.js";
 
 export interface StringBounds {
   readonly minLength?: number;
@@ -12,86 +11,98 @@ export interface StringBounds {
 
 export interface Mutation {
   readonly label: string;
-  readonly value: unknown;
+  readonly value: string;
   readonly valid: boolean;
 }
 
-const FILLERS = ["a", "0", "A", "\u00e9", "😀", " "];
-const SURROGATES = [["lone-surrogate", "\ud800"], ["lone-trail-surrogate", "\udfff"]] as const;
-const LIMIT = 80;
+export interface StringBoundary {
+  readonly pointer: string;
+  readonly keyword: StringKeyword;
+  readonly at: string;
+  readonly past: string;
+  readonly isolated: boolean;
+}
 
-/** String constraints merged across a `$ref` chain, or null when the chain constrains no string. */
+const FILLERS = ["a", "x", "0", "A", "é", "😀", " ", "\ud800", "\udfff"];
+
 export function stringBoundsOf(steps: readonly Step[]): StringBounds | null {
   const nodes = steps.map((step) => step.node).filter(isStringNode);
   if (nodes.length === 0) return null;
-  const bound = (key: "minLength" | "maxLength", keep: (a: number, b: number) => number): number | undefined =>
-    nodes.reduce<number | undefined>((acc, node) => {
-      const value = node[key];
-      return value === undefined ? acc : acc === undefined ? value : keep(acc, value);
-    }, undefined);
+  const min = nodes.flatMap((node) => node.minLength ?? []);
+  const max = nodes.flatMap((node) => node.maxLength ?? []);
   return {
-    minLength: bound("minLength", Math.max),
-    maxLength: bound("maxLength", Math.min),
-    patterns: nodes.flatMap((node) => (node.pattern === undefined ? [] : [node.pattern])),
-    enums: nodes.flatMap((node) => (Array.isArray(node.enum) ? [node.enum] : [])),
-    consts: nodes.flatMap((node) => (node.const === undefined ? [] : [node.const])),
+    minLength: min.length ? Math.max(...min) : undefined,
+    maxLength: max.length ? Math.min(...max) : undefined,
+    patterns: nodes.flatMap((node) => node.pattern ?? []),
+    enums: nodes.flatMap((node) => node.enum ? [node.enum] : []),
+    consts: nodes.flatMap((node) => node.const === undefined ? [] : [node.const]),
   };
 }
 
-/** JSON Schema string semantics: code-point length, then every pattern, enum and constant. */
-export function matches(bounds: StringBounds, value: unknown): boolean {
-  if (typeof value !== "string") return false;
+function matches(bounds: StringBounds, value: string): boolean {
   const length = [...value].length;
-  if (bounds.minLength !== undefined && length < bounds.minLength) return false;
-  if (bounds.maxLength !== undefined && length > bounds.maxLength) return false;
-  if (bounds.consts.some((constant) => value !== constant)) return false;
-  if (bounds.enums.some((values) => !values.includes(value))) return false;
-  return bounds.patterns.every((pattern) => new RegExp(pattern, "u").test(value));
+  return length >= (bounds.minLength ?? 0) && length <= (bounds.maxLength ?? Infinity)
+    && bounds.consts.every((constant) => value === constant)
+    && bounds.enums.every((values) => values.includes(value))
+    && bounds.patterns.every((pattern) => new RegExp(pattern, "u").test(value));
 }
 
-/** Shortest string the constraints accept, taken at the bound the patterns or lengths impose. */
-function shortest(bounds: StringBounds): string {
-  const seed = bounds.consts[0] ?? bounds.enums[0]?.[0];
-  if (typeof seed === "string") return seed;
-  for (let length = bounds.minLength ?? 0; length <= LIMIT; length++) {
-    const found = FILLERS.map((filler) => filler.repeat(length)).find((value) => matches(bounds, value));
-    if (found !== undefined) return found;
+function* candidates(bounds: StringBounds, length?: number, seed = ""): Generator<string> {
+  for (const value of [seed, ...bounds.consts, ...bounds.enums.flat()]) {
+    if (typeof value === "string" && (length === undefined || [...value].length === length)) yield value;
   }
-  throw new Error(`unsatisfiable string constraints: ${JSON.stringify(bounds)}`);
+  const limit = Math.max(80, bounds.minLength ?? 0, bounds.maxLength ?? 0);
+  for (let size = length ?? 0; size <= (length ?? limit); size++) {
+    for (const filler of FILLERS) yield filler.repeat(size);
+  }
 }
 
-/** Every candidate witness that the constraints reject, each labelled by what it probes. */
-function violations(bounds: StringBounds, bound: string): Mutation[] {
-  const length = [...bound].length;
-  const candidates: (readonly [string, string])[] = [
-    ["uppercase", bound.toUpperCase()],
-    ["unicode whitespace", "\u00a0\ufeff"],
-    ["replacement space", " ".repeat(length)],
-    ["trailing newline", `${bound}\n`],
-    ["injected lone surrogate", `\ud800${bound.slice(1)}`],
-    ["padded", `${bound}a`],
-  ];
-  const kind = bounds.patterns.length > 0 ? "pattern-violating"
-    : bounds.enums.length > 0 ? "enum-violating" : "const-violating";
-  const rejected = candidates
-    .filter(([, value]) => !matches(bounds, value))
-    .map(([witness, value]) => ({ label: `${kind} (${witness})`, value, valid: false }));
-  if (rejected.length === 0) throw new Error(`no violating value for ${JSON.stringify(bound)}`);
-  return rejected;
+function find(bounds: StringBounds, test: (value: string) => boolean, length?: number, seed?: string): string {
+  for (const value of candidates(bounds, length, seed)) if (test(value)) return value;
+  throw new Error(`no string witness for ${JSON.stringify(bounds)} (length ${length ?? "any"})`);
 }
 
-/** Systematic boundary mutations: at the bound, both sides of it, and violations of it. */
+export function stringSample(bounds: StringBounds, seed?: string): string {
+  return find(bounds, (value) => matches(bounds, value), undefined, seed);
+}
+
+export function stringBoundaries(steps: readonly Step[], seed?: string): StringBoundary[] {
+  const bounds = stringBoundsOf(steps);
+  if (bounds === null) return [];
+  const result: StringBoundary[] = [];
+  for (const step of steps) {
+    for (const keyword of STRING_KEYWORDS) {
+      if (!isStringKeyword(step.node, keyword)) continue;
+      const otherSteps = steps.map((entry) => {
+        if (entry !== step) return entry;
+        const node = { ...entry.node };
+        delete node[keyword];
+        return { ...entry, node };
+      });
+      const other = stringBoundsOf(otherSteps) ?? { patterns: [], enums: [], consts: [] };
+      const length = keyword === "minLength" || keyword === "maxLength" ? step.node[keyword] : undefined;
+      const at = find(bounds, (value) => matches(bounds, value), length, seed);
+      const pastLength = length === undefined ? undefined : length + (keyword === "minLength" ? -1 : 1);
+      const tested = { type: "string", [keyword]: step.node[keyword] };
+      const only = stringBoundsOf([{ node: tested, pointer: step.pointer }])!;
+      const failures = [...new Set(candidates(bounds, pastLength, at))].filter((value) => !matches(only, value));
+      const isolated = failures.find((value) => matches(other, value));
+      const past = isolated ?? failures[0];
+      if (past === undefined) throw new Error(`no violating witness for ${step.pointer}/${keyword}`);
+      result.push({ pointer: step.pointer, keyword, at, past, isolated: isolated !== undefined });
+    }
+  }
+  return result;
+}
+
 export function stringMutations(bounds: StringBounds): Mutation[] {
-  const bound = shortest(bounds);
-  const mutate = (label: string, value: string): Mutation => ({ label, value, valid: matches(bounds, value) });
-  const mutations = [mutate("at-bound", bound)];
-  if ([...bound].length > 0) mutations.push(mutate("below-bound", [...bound].slice(0, -1).join("")));
-  mutations.push(mutate("above-bound", `${bound}a`), mutate("newline-appended", `${bound}\n`));
-  mutations.push(...violations(bounds, bound));
-  for (const [label, surrogate] of SURROGATES) mutations.push(mutate(label, surrogate));
-  for (const value of (bounds.enums[0] ?? []).slice(1)) {
-    if (typeof value === "string") mutations.push(mutate("enum-member", value));
-  }
-  mutations.push(mutate("astral", "😀"));
-  return mutations;
+  const sample = stringSample(bounds);
+  return [
+    ...[
+      ["sample", sample], ["lone-surrogate", "\ud800"], ["lone-trail-surrogate", "\udfff"],
+      ["astral", "😀"], ["newline-appended", `${sample}\n`],
+      ...(bounds.enums[0] ?? []).filter((value): value is string => typeof value === "string")
+        .map((value) => ["enum-member", value]),
+    ].map(([label, value]) => ({ label: label!, value: value!, valid: matches(bounds, value!) })),
+  ];
 }
