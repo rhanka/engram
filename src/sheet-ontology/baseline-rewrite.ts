@@ -36,7 +36,7 @@ export function rewriteBaselineMarker(rows: readonly (readonly string[])[], opti
   const parts = order.map((x) => cellAt(body[x.i]!, vi)), text = joinCellParts(parts), parsed = parseYamlCell(text);
   if (!parsed.ok) return stop(mk(parsed.code, "engram.diagram", parsed.message, markerRow));
   const format = parsed.value["format"];
-  if (typeof format !== "string") return stop(mk("sheet-meta-field-invalid", String(format), "the marker carries no scalar `format` (§1.2)", markerRow));
+  if (typeof format !== "string") return stop(mk("sheet-meta-field-invalid", "engram.diagram", "the marker carries no scalar `format` (§1.2)", markerRow));
   if (format === BASELINE_CANONICAL_FORMAT) return { ok: true, rows: out, diagnostics: [] };
   const admission = admitSheetFormat(format);
   if (!admission.ok) return stop(mk("sheet-format-unsupported", format, `only the open baseline spelling rewrites; ${format} is closed or unknown (#3)`, markerRow));
@@ -55,7 +55,9 @@ export function rewriteBaselineMarker(rows: readonly (readonly string[])[], opti
   // §2 H1: re-partition the marker only when the new scalar leaves its cell; `part` appears where §1.1 puts it.
   const split = splitCellParts(next);
   if (!split.ok) return stop(mk(split.code, "engram.diagram", split.message, markerRow));
-  const wide = pi >= 0 ? out : out.map((row, i) => [...row.slice(0, vi + 1), i === 0 ? "part" : "", ...row.slice(vi + 1)]), at = Math.min(...markers), template = wide[at + 1]!;
-  const replacement = split.parts.map((part, k) => { const row = [...template]; row[vi] = part; row[pi >= 0 ? pi : vi + 1] = split.parts.length > 1 ? String(k + 1) : ""; return row; });
-  return { ok: true, rows: [...wide.slice(0, at + 1), ...replacement, ...wide.slice(at + 1).filter((_, k) => !markers.includes(at + k))], diagnostics: legacy };
+  const wide = pi >= 0 ? out : out.map((row, i) => [...row.slice(0, vi + 1), i === 0 ? "part" : "", ...row.slice(vi + 1)]), pc = pi >= 0 ? pi : vi + 1;
+  const byPart = order.map((x) => wide[x.i + 1]!), repl = split.parts.map((part, k) => { const row = [...(byPart[k] ?? byPart[byPart.length - 1]!)]; row[vi] = part; row[pc] = split.parts.length > 1 ? String(k + 1) : ""; if (k >= byPart.length) row.forEach((_, c) => { if (c !== ti && c !== ki && c !== vi && c !== pc) row[c] = ""; }); return row; });
+  const slotOf = new Map(order.map((x, k) => [x.i, k])), lastSlot = Math.max(...markers), rowsOut: string[][] = [wide[0]!];
+  wide.slice(1).forEach((row, i) => { const k = slotOf.get(i); if (k === undefined) rowsOut.push(row); else if (k < repl.length) rowsOut.push(repl[k]!); if (i === lastSlot) rowsOut.push(...repl.slice(byPart.length)); });
+  return { ok: true, rows: rowsOut, diagnostics: legacy };
 }
