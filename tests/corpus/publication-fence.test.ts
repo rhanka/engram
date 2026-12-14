@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { build } from "tsup";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
   acquireCorpusHeadFence,
@@ -20,6 +20,24 @@ import {
   withCorpusHeadFence,
   type CorpusHeadFence,
 } from "../../src/storage/publication-fence.js";
+
+/**
+ * The identity fault injector. A permissions fault on `/proc/<pid>/stat` (EACCES, the
+ * `hidepid` case) cannot be produced without root, so it is injected at the read: when
+ * `pid` is set, that one stat file fails to read and every other read is the real one.
+ */
+const unreadable = vi.hoisted(() => ({ pid: 0 }));
+
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  const readFileSync = ((file: unknown, options?: unknown) => {
+    if (unreadable.pid !== 0 && String(file) === `/proc/${unreadable.pid}/stat`) {
+      throw Object.assign(new Error(`EACCES: permission denied, open '${String(file)}'`), { code: "EACCES" });
+    }
+    return (actual.readFileSync as (path: unknown, settings?: unknown) => unknown)(file, options);
+  }) as typeof actual.readFileSync;
+  return { ...actual, readFileSync };
+});
 
 const REPO = process.cwd();
 
@@ -39,9 +57,23 @@ function tickets(path: string): string[] {
   return existsSync(dir) ? readdirSync(dir).filter((file) => file.endsWith(".json")) : [];
 }
 
+/** The Linux process birth identity of one pid, read outside the module under test. */
+function birthOfPid(pid: number): string {
+  const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+  return stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19];
+}
+
+/** The published ticket of one pid, parsed: the unit of every acquisition assertion. */
+function ticketOf(path: string, pid: number | undefined): { choosing: boolean; number: number } {
+  const file = tickets(path).find((name) => name.startsWith(`${pid}-`));
+  if (file === undefined) throw new Error(`no ticket of pid ${pid} at ${path}`);
+  return JSON.parse(readFileSync(join(ticketsOf(path), file), "utf8"));
+}
+
 const scratch: string[] = [];
 const children: ChildProcess[] = [];
 afterEach(() => {
+  unreadable.pid = 0;
   while (children.length > 0) children.pop()?.kill("SIGKILL");
   while (scratch.length > 0) rmSync(scratch.pop() as string, { recursive: true, force: true });
 });
@@ -111,7 +143,11 @@ afterAll(() => {
   rmSync(bundle, { recursive: true, force: true });
 });
 
-/** Fork the worker; `ready` resolves once the child waits at the barrier. */
+/**
+ * Fork the worker. `ready` resolves once the child waits at the barrier; `holding` resolves
+ * only on the child's own `held` report, sent once its ticket is fully acquired — a ticket
+ * that is still `choosing` is published by a process that holds nothing yet.
+ */
 function start(mode: "race" | "hold", path: string, id: string, markers: string, report: string) {
   const child = fork(join(bundle, "worker.mjs"), [mode, path, id, markers, report], {
     stdio: ["ignore", "ignore", "pipe", "ipc"],
@@ -119,7 +155,12 @@ function start(mode: "race" | "hold", path: string, id: string, markers: string,
   children.push(child);
   let stderr = "";
   child.stderr?.on("data", (data) => { stderr += String(data); });
-  const ready = new Promise<void>((done) => { child.once("message", () => done()); });
+  const ready = new Promise<void>((done) => {
+    child.on("message", (message) => { if (message === "ready") done(); });
+  });
+  const holding = new Promise<void>((done) => {
+    child.on("message", (message) => { if (message === "held") done(); });
+  });
   const exited = new Promise<number | null>((done, reject) => {
     child.once("error", reject);
     child.once("exit", (code) => {
@@ -127,20 +168,11 @@ function start(mode: "race" | "hold", path: string, id: string, markers: string,
       else done(code);
     });
   });
-  return { child, ready, exited, go: () => child.send("go") };
+  return { child, ready, holding, exited, go: () => child.send("go") };
 }
 
 async function settle(milliseconds: number): Promise<void> {
   await new Promise((done) => setTimeout(done, milliseconds));
-}
-
-/** Wait until `head` carries a live ticket, i.e. a holder is inside the fence. */
-async function held(path: string, milliseconds = 10_000): Promise<void> {
-  const until = Date.now() + milliseconds;
-  while (tickets(path).length === 0) {
-    if (Date.now() > until) throw new Error(`no ticket holder appeared at ${path}`);
-    await settle(5);
-  }
 }
 
 describe("corpus publication fence", () => {
@@ -203,7 +235,9 @@ describe("corpus publication fence", () => {
     await holder.ready;
     holder.go();
     try {
-      await held(heldPath);
+      // The barrier is a completed acquisition, not any published ticket.
+      await holder.holding;
+      expect(ticketOf(heldPath, holder.child.pid)).toMatchObject({ choosing: false });
       // A live holder of one head path never blocks another head path, in this process...
       const started = Date.now();
       const fence: CorpusHeadFence = await acquireCorpusHeadFence(other, { timeoutMs: 2000 });
@@ -226,7 +260,10 @@ describe("corpus publication fence", () => {
     await holder.ready;
     holder.go();
     try {
-      await held(path);
+      // Only a holder that reports its own completed acquisition is killed below.
+      await holder.holding;
+      const doomed = ticketOf(path, holder.child.pid);
+      expect(doomed.choosing).toBe(false);
       let settled = false;
       const waiting = acquireCorpusHeadFence(path, { timeoutMs: 15_000 });
       void waiting.then(() => { settled = true; });
@@ -259,6 +296,100 @@ describe("corpus publication fence", () => {
     const started = Date.now();
     const fence = await acquireCorpusHeadFence(path, { timeoutMs: 2000 });
     expect(Date.now() - started).toBeLessThan(1000);
+    expect(tickets(path)).toEqual([basename(fence.ticketPath)]);
+    fence.release();
+    expect(tickets(path)).toEqual([]);
+  });
+
+  it("refuses a ticket whose process identity cannot be read instead of evicting its holder", async () => {
+    const root = workdir();
+    const path = headPath(root);
+    const dir = ticketsOf(path);
+    mkdirSync(dir, { recursive: true });
+    // A live holder of another user under hidepid: its pid exists, its stat file is EACCES.
+    const live = process.ppid;
+    const name = `${live}-holder.json`;
+    writeFileSync(join(dir, name), JSON.stringify({ pid: live, birth: birthOfPid(live), choosing: false, number: 1 }));
+
+    unreadable.pid = live;
+    await expect(acquireCorpusHeadFence(path, { timeoutMs: 2000 }))
+      .rejects.toMatchObject({ code: "FENCE_UNAVAILABLE" });
+    // Uncertainty is never death: the live holder keeps its ticket and no ticket of ours stays.
+    expect(tickets(path)).toEqual([name]);
+
+    unreadable.pid = 0;
+    rmSync(join(dir, name), { force: true });
+    const fence = await acquireCorpusHeadFence(path, { timeoutMs: 2000 });
+    expect(tickets(path)).toEqual([basename(fence.ticketPath)]);
+    fence.release();
+    expect(tickets(path)).toEqual([]);
+  });
+
+  it("refuses a malformed live ticket instead of admitting it into the bakery order", async () => {
+    const root = workdir();
+    const path = headPath(root);
+    const dir = ticketsOf(path);
+    mkdirSync(dir, { recursive: true });
+    // The counter-example: a live pid with its true birth and no `number`, so a bakery
+    // maximum is NaN and every ordering comparison against a real holder is false.
+    const name = `${process.pid}-malformed.json`;
+    writeFileSync(join(dir, name), JSON.stringify({ pid: process.pid, birth: birthOfPid(process.pid), choosing: false }));
+
+    await expect(acquireCorpusHeadFence(path, { timeoutMs: 2000 }))
+      .rejects.toMatchObject({ code: "FENCE_UNAVAILABLE" });
+    // Exclusion is preserved: the unorderable ticket is neither admitted nor evicted.
+    expect(tickets(path)).toEqual([name]);
+
+    // The same defect as a non-finite bound: `1e999` parses to Infinity and never orders.
+    const unbounded = `${process.pid}-unbounded.json`;
+    writeFileSync(join(dir, unbounded), `{"pid":${process.pid},"birth":${JSON.stringify(birthOfPid(process.pid))},"choosing":false,"number":1e999}`);
+    await expect(acquireCorpusHeadFence(path, { timeoutMs: 2000 }))
+      .rejects.toMatchObject({ code: "FENCE_UNAVAILABLE" });
+    expect(tickets(path).sort()).toEqual([name, unbounded]);
+
+    for (const stale of [name, unbounded]) rmSync(join(dir, stale), { force: true });
+    const fence = await acquireCorpusHeadFence(path, { timeoutMs: 2000 });
+    expect(tickets(path)).toEqual([basename(fence.ticketPath)]);
+    fence.release();
+  });
+
+  it("blocks on a live ticket that is still choosing, which is no acquisition", async () => {
+    const root = workdir();
+    const path = headPath(root);
+    const dir = ticketsOf(path);
+    mkdirSync(dir, { recursive: true });
+    // A published ticket of a live process that has not finished choosing: it is visible,
+    // it must block contenders, and it is not a holder.
+    const name = `${process.pid}-choosing.json`;
+    writeFileSync(join(dir, name), JSON.stringify({ pid: process.pid, birth: birthOfPid(process.pid), choosing: true, number: 0 }));
+
+    expect(tickets(path)).toEqual([name]);
+    await expect(acquireCorpusHeadFence(path, { timeoutMs: 60 }))
+      .rejects.toMatchObject({ code: "FENCE_TIMEOUT" });
+
+    rmSync(join(dir, name), { force: true });
+    const fence = await acquireCorpusHeadFence(path, { timeoutMs: 2000 });
+    fence.release();
+    expect(tickets(path)).toEqual([]);
+  });
+
+  it("refuses options that cannot bound the wait", async () => {
+    const root = workdir();
+    const path = headPath(root);
+    for (const options of [
+      { timeoutMs: Number.NaN },
+      { timeoutMs: Number.POSITIVE_INFINITY },
+      { timeoutMs: -1 },
+      { pollMs: 0 },
+      { pollMs: Number.NaN },
+    ]) {
+      await expect(acquireCorpusHeadFence(path, options)).rejects.toBeInstanceOf(CorpusFenceRefusal);
+      await expect(acquireCorpusHeadFence(path, options)).rejects.toMatchObject({ code: "FENCE_OPTIONS_INVALID" });
+    }
+    // A refused option publishes no ticket, so no directory is even created.
+    expect(existsSync(ticketsOf(path))).toBe(false);
+
+    const fence = await acquireCorpusHeadFence(path, { timeoutMs: 0, pollMs: 1 });
     expect(tickets(path)).toEqual([basename(fence.ticketPath)]);
     fence.release();
     expect(tickets(path)).toEqual([]);
