@@ -1,97 +1,125 @@
 // As-of selection (plan/11 C02; GC:153, GC:387): fold each authority's journal through its
-// inclusive system cursor, then test valid time per individual support (closed interval_ms
-// ends, nullable open end). Slot replacement and withdrawal stay with C01 projectEdits.
+// inclusive system cursor via C01 projectEdits, then test valid time per support via dual-as-of.
+import { isVisibleAtDualAsOf } from "../../engram-memory/dist/index.js";
 import { tryCanonicalBytes } from "../ontology-guardian/canonical.js";
-export class AsOfError extends Error {
-  constructor(readonly code: string, detail: string) { super(`${detail} [${code}]`); this.name = "AsOfError"; }
-}
+import { BACKEND_LINEAGE, BACKEND_PREDICATE, BACKEND_TEMPLATE_DIGEST, BACKEND_TEMPLATE_ID, BACKEND_TEMPLATE_VERSION,
+  EditError, projectEdits, type BackendTemplatePin, type EditDirective, type SlotAssertionRow, type SlotReplacement } from "./edits.js";
+export class AsOfError extends Error { constructor(readonly code: string, detail: string) { super(`${detail} [${code}]`); this.name = "AsOfError"; } }
 const refuse = (code: string, detail: string): never => { throw new AsOfError(`corpus-asof-${code}`, detail); };
 const text = (v: unknown): v is string => typeof v === "string" && v.length > 0;
-const record = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-const exactKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
-const MAX_U64 = 18446744073709551615n;
-const MIN_I64 = -(2n ** 63n), MAX_I64 = 2n ** 63n - 1n;
-const isU64 = (v: unknown): v is string =>
-  typeof v === "string" && /^(0|[1-9][0-9]*)$/.test(v) && BigInt(v) <= MAX_U64;
-const isI64 = (v: unknown): v is string =>
-  typeof v === "string" && /^(0|-?[1-9][0-9]*)$/.test(v) && BigInt(v) >= MIN_I64 && BigInt(v) <= MAX_I64;
+const record = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const keysOk = (v: Record<string, unknown>, keys: readonly string[], exact = false): boolean =>
+  Object.keys(v).every((k) => keys.includes(k)) && (!exact || Object.keys(v).length === keys.length);
+const MAX_U64 = 18446744073709551615n, MIN_I64 = -(2n ** 63n), MAX_I64 = 2n ** 63n - 1n;
+const safe = (n: bigint): boolean => n >= BigInt(Number.MIN_SAFE_INTEGER) && n <= BigInt(Number.MAX_SAFE_INTEGER);
+const isU64 = (v: unknown): v is string => typeof v === "string" && /^(0|[1-9][0-9]*)$/.test(v) && BigInt(v) <= MAX_U64;
+const isI64 = (v: unknown): v is string => typeof v === "string" && /^(0|-?[1-9][0-9]*)$/.test(v) && BigInt(v) >= MIN_I64 && BigInt(v) <= MAX_I64;
+const idsOk = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.every(text));
+const DEFAULT_PIN: BackendTemplatePin = { lineage: BACKEND_LINEAGE, templateId: BACKEND_TEMPLATE_ID,
+  templateVersion: BACKEND_TEMPLATE_VERSION, templateDigestSha256: BACKEND_TEMPLATE_DIGEST, singleValued: [BACKEND_PREDICATE] };
+const SLOT_KEYS = ["fact_key", "slot_key", "scope_ref", "subject_id", "predicate"] as const;
+const EDIT_KEYS = ["authority", "system_cursor", "withdraw_assertion_ids", "replacements"] as const;
+const REP_KEYS = ["assertion_id", "expected_predecessor_assertion_id", "withdraw_assertion_ids"] as const;
 export interface AuthorityCursor { readonly authority: string; readonly cursor: string }
 export interface AsOfSupport {
   readonly assertion_id: string; readonly authority: string; readonly system_cursor: string;
-  readonly validity_kind: "interval_ms" | "source_revision";
-  readonly source_version: string | null; readonly valid_from_ms: string | null;
-  readonly valid_to_ms: string | null; [member: string]: unknown;
+  readonly validity_kind: "interval_ms" | "source_revision"; readonly source_version: string | null;
+  readonly valid_from_ms: string | null; readonly valid_to_ms: string | null; [member: string]: unknown;
 }
-export interface AsOfQuery {
-  readonly valid_as_of_ms: string; readonly system_cursors: readonly AuthorityCursor[];
-}
+export interface AsOfQuery { readonly valid_as_of_ms: string; readonly system_cursors: readonly AuthorityCursor[]; }
+export interface AsOfEditEvent { readonly authority: string; readonly system_cursor: string;
+  readonly withdraw_assertion_ids?: readonly string[]; readonly replacements?: readonly SlotReplacement[]; }
+export interface AsOfOptions { readonly pin?: BackendTemplatePin; readonly edits?: readonly AsOfEditEvent[]; }
 export interface AsOfSelection {
-  readonly eligible: AsOfSupport[]; readonly eligible_assertion_ids: string[];
-  readonly revision_only: AsOfSupport[];
+  readonly eligible: AsOfSupport[]; readonly eligible_assertion_ids: string[]; readonly revision_only: AsOfSupport[];
+  readonly withdrawn_assertion_ids: string[]; readonly applied_replacement_assertion_ids: string[];
 }
 function checkSupport(raw: unknown): AsOfSupport {
-  if (!record(raw)) refuse("bad-support", "a support must be an object");
-  const s = raw as Record<string, unknown>;
-  if (!text(s["assertion_id"]) || !text(s["authority"])) refuse("bad-support", "a support needs an assertion ID and an authority");
-  if (!isU64(s["system_cursor"])) refuse("bad-support", `${s["assertion_id"]} has no canonical system cursor`);
-  if (s["validity_kind"] === "source_revision") {
-    if (!text(s["source_version"]) || s["valid_from_ms"] !== null || s["valid_to_ms"] !== null)
-      refuse("bad-validity", `${s["assertion_id"]} is revision-bound without its source version or with interval endpoints`);
-  } else if (s["validity_kind"] === "interval_ms") {
-    const from = s["valid_from_ms"], to = s["valid_to_ms"];
-    if (s["source_version"] !== null || !isI64(from) || !(to === null || isI64(to)) ||
-      (to !== null && BigInt(from as string) > BigInt(to as string)))
-      refuse("bad-validity", `${s["assertion_id"]} has no closed signed interval`);
-  } else refuse("bad-validity", `${s["assertion_id"]} names an unknown validity kind`);
+  if (!record(raw)) return refuse("bad-support", "a support must be an object");
+  if (!text(raw["assertion_id"]) || !text(raw["authority"])) refuse("bad-support", "a support needs an assertion ID and an authority");
+  if (!isU64(raw["system_cursor"])) refuse("bad-support", `${raw["assertion_id"]} has no canonical system cursor`);
+  if (raw["validity_kind"] === "source_revision") {
+    if (!text(raw["source_version"]) || raw["valid_from_ms"] !== null || raw["valid_to_ms"] !== null)
+      refuse("bad-validity", `${raw["assertion_id"]} is revision-bound without its source version or with interval endpoints`);
+  } else if (raw["validity_kind"] === "interval_ms") {
+    const from = raw["valid_from_ms"], to = raw["valid_to_ms"];
+    if (raw["source_version"] !== null || !isI64(from) || !(to === null || isI64(to)) || (to !== null && BigInt(from) > BigInt(to)))
+      refuse("bad-validity", `${raw["assertion_id"]} has no closed signed interval`);
+  } else refuse("bad-validity", `${raw["assertion_id"]} names an unknown validity kind`);
   return raw as AsOfSupport;
 }
 function checkQuery(raw: unknown): { at: bigint; pins: Map<string, bigint> } {
-  if (!record(raw)) refuse("bad-query", "an as-of query needs a canonical valid time and per-authority cursors");
-  const q = raw as Record<string, unknown>;
-  if (!isI64(q["valid_as_of_ms"]) || !Array.isArray(q["system_cursors"]))
-    refuse("bad-query", "an as-of query needs a canonical valid time and per-authority cursors");
+  if (!record(raw) || !isI64(raw["valid_as_of_ms"]) || !Array.isArray(raw["system_cursors"]))
+    return refuse("bad-query", "an as-of query needs a canonical valid time and per-authority cursors");
   const pins = new Map<string, bigint>();
-  for (const entry of q["system_cursors"] as unknown[]) {
-    if (!record(entry)) refuse("bad-query", "each pinned cursor is exactly {authority, cursor} in canonical form");
-    const e = entry as Record<string, unknown>;
-    if (!exactKeys(e, ["authority", "cursor"]) || !text(e["authority"]) || !isU64(e["cursor"]))
-      refuse("bad-query", "each pinned cursor is exactly {authority, cursor} in canonical form");
-    const authority = e["authority"] as string;
-    if (pins.has(authority)) refuse("duplicate-authority", `authority ${authority} is pinned twice`);
-    pins.set(authority, BigInt(e["cursor"] as string));
+  for (const entry of raw["system_cursors"] as unknown[]) {
+    if (!record(entry) || !keysOk(entry, ["authority", "cursor"], true) || !text(entry["authority"]) || !isU64(entry["cursor"]))
+      return refuse("bad-query", "each pinned cursor is exactly {authority, cursor} in canonical form");
+    if (pins.has(entry["authority"])) refuse("duplicate-authority", `authority ${entry["authority"]} is pinned twice`);
+    pins.set(entry["authority"], BigInt(entry["cursor"]));
   }
-  return { at: BigInt(q["valid_as_of_ms"] as string), pins };
+  return { at: BigInt(raw["valid_as_of_ms"]), pins };
 }
-const contentOf = (s: AsOfSupport): string =>
-  tryCanonicalBytes(s) ?? refuse("bad-support", `${s.assertion_id} is not canonical JSON`);
-const byFold = (a: AsOfSupport, b: AsOfSupport): number => {
-  if (a.authority !== b.authority) return a.authority < b.authority ? -1 : 1;
-  const ca = BigInt(a.system_cursor), cb = BigInt(b.system_cursor);
-  if (ca !== cb) return ca < cb ? -1 : 1;
-  return a.assertion_id === b.assertion_id ? 0 : a.assertion_id < b.assertion_id ? -1 : 1;
-};
-/** Supports folded through their inclusive per-authority pins, then filtered by closed valid time. A source_revision support has unknown world time: it folds, but no valid-time query selects it. One journal position holds one record: an identical replay collapses, a different record there refuses. */
-export function selectAsOf(supports: readonly AsOfSupport[], query: AsOfQuery): AsOfSelection {
-  const { at, pins } = checkQuery(query), seen = new Map<string, string>(), folded: AsOfSupport[] = [];
-  for (const raw of supports) {
-    const s = checkSupport(raw), key = JSON.stringify([s.authority, s.system_cursor, s.assertion_id]), held = seen.get(key);
-    if (held !== undefined) {
-      if (held !== contentOf(s)) refuse("duplicate-key", `${s.assertion_id} is recorded twice at one journal position with a different record`);
-      continue;
+function checkOptions(raw: unknown, pins: Map<string, bigint>): { pin: BackendTemplatePin; directive: EditDirective } {
+  if (raw === undefined) return { pin: DEFAULT_PIN, directive: {} };
+  if (!record(raw) || !keysOk(raw, ["pin", "edits"])) return refuse("bad-edit", "as-of options must be {pin?, edits?}");
+  const pin = raw["pin"] === undefined ? DEFAULT_PIN : (raw["pin"] as BackendTemplatePin);
+  if (raw["edits"] === undefined) return { pin, directive: {} };
+  if (!Array.isArray(raw["edits"])) return refuse("bad-edit", "edits must be an array");
+  const withdrawals: string[] = [], replacements: SlotReplacement[] = [];
+  for (const entry of raw["edits"] as unknown[]) {
+    if (!record(entry) || !keysOk(entry, EDIT_KEYS) || !text(entry["authority"]) || !isU64(entry["system_cursor"]) ||
+      !idsOk(entry["withdraw_assertion_ids"]) || tryCanonicalBytes(entry) === undefined)
+      return refuse("bad-edit", "each edit event needs authority, canonical cursor and well-formed directives");
+    const reps = entry["replacements"];
+    if (reps !== undefined && (!Array.isArray(reps) || !reps.every((r) => record(r) && keysOk(r, REP_KEYS) &&
+      text(r["assertion_id"]) && (r["expected_predecessor_assertion_id"] === null || text(r["expected_predecessor_assertion_id"])) &&
+      idsOk(r["withdraw_assertion_ids"]))))
+      return refuse("bad-edit", "each replacement needs assertion_id, expected_predecessor_assertion_id and optional withdrawals");
+    const pinCur = pins.get(entry["authority"]);
+    if (pinCur !== undefined && BigInt(entry["system_cursor"]) <= pinCur) {
+      if (entry["withdraw_assertion_ids"]) withdrawals.push(...(entry["withdraw_assertion_ids"] as string[]));
+      if (reps) replacements.push(...(reps as SlotReplacement[]));
     }
-    seen.set(key, contentOf(s));
-    const pin = pins.get(s.authority);
-    if (pin === undefined || BigInt(s.system_cursor) > pin) continue;
-    folded.push(s);
   }
-  const eligible = folded.filter((s) => s.validity_kind === "interval_ms" &&
-    BigInt(s.valid_from_ms as string) <= at && (s.valid_to_ms === null || at <= BigInt(s.valid_to_ms)));
-  const revisionOnly = folded.filter((s) => s.validity_kind === "source_revision");
+  return { pin, directive: { withdraw_assertion_ids: withdrawals, replacements } };
+}
+function toSlotRow(s: AsOfSupport): SlotAssertionRow {
+  if (!SLOT_KEYS.some((k) => Object.hasOwn(s, k)))
+    return { assertion_id: s.assertion_id, fact_key: s.assertion_id, slot_key: null, scope_ref: s.authority, subject_id: s.assertion_id, predicate: "calls" };
+  const row: Record<string, unknown> = { assertion_id: s.assertion_id };
+  for (const k of [...SLOT_KEYS, "qualifiers"] as const) if (Object.hasOwn(s, k)) row[k] = s[k];
+  return row as unknown as SlotAssertionRow;
+}
+function isVisibleInterval(s: AsOfSupport, pin: bigint, at: bigint): boolean {
+  const from = BigInt(s.valid_from_ms as string), to = s.valid_to_ms === null ? null : BigInt(s.valid_to_ms);
+  if (safe(from) && (to === null || safe(to)) && safe(at))
+    return isVisibleAtDualAsOf({ t: Number(from), t_end: to === null ? undefined : Number(to) }, s.system_cursor, { valid_as_of: Number(at), system_as_of: String(pin) });
+  return BigInt(s.system_cursor) <= pin && from <= at && (to === null || at <= to);
+}
+const contentOf = (s: AsOfSupport): string => tryCanonicalBytes(s) ?? refuse("bad-support", `${s.assertion_id} is not canonical JSON`);
+const byFold = (a: AsOfSupport, b: AsOfSupport): number => a.authority !== b.authority ? (a.authority < b.authority ? -1 : 1)
+  : BigInt(a.system_cursor) !== BigInt(b.system_cursor) ? (BigInt(a.system_cursor) < BigInt(b.system_cursor) ? -1 : 1)
+  : a.assertion_id === b.assertion_id ? 0 : a.assertion_id < b.assertion_id ? -1 : 1;
+/** Supports folded through inclusive per-authority pins and C01 projectEdits, then tested for closed valid-time visibility. */
+export function selectAsOf(supports: readonly AsOfSupport[], query: AsOfQuery, options?: AsOfOptions): AsOfSelection {
+  if (!Array.isArray(supports)) refuse("bad-support", "supports must be an array");
+  const { at, pins } = checkQuery(query), { pin, directive } = checkOptions(options, pins);
+  const seen = new Map<string, string>(), folded: AsOfSupport[] = [];
+  for (const raw of supports) {
+    const s = checkSupport(raw), key = JSON.stringify([s.authority, s.system_cursor, s.assertion_id]), held = seen.get(key), content = contentOf(s);
+    if (held !== undefined) { if (held !== content) refuse("duplicate-key", `${s.assertion_id} is recorded twice at one journal position with a different record`); continue; }
+    seen.set(key, content);
+    const cur = pins.get(s.authority);
+    if (cur !== undefined && BigInt(s.system_cursor) <= cur) folded.push(s);
+  }
+  let projected;
+  try { projected = projectEdits(folded.map(toSlotRow), pin, directive); }
+  catch (e) { if (e instanceof EditError) refuse(e.code.replace(/^corpus-edit-/, ""), e.message); throw e; }
+  const active = new Set(projected.eligible.map((r) => r.assertion_id)), surviving = folded.filter((s) => active.has(s.assertion_id));
+  const eligible = surviving.filter((s) => s.validity_kind === "interval_ms" && isVisibleInterval(s, pins.get(s.authority)!, at));
+  const revisionOnly = surviving.filter((s) => s.validity_kind === "source_revision");
   eligible.sort(byFold); revisionOnly.sort(byFold);
-  return {
-    eligible, revision_only: revisionOnly,
-    eligible_assertion_ids: [...new Set(eligible.map((s) => s.assertion_id))].sort(),
-  };
+  return { eligible, revision_only: revisionOnly, eligible_assertion_ids: [...new Set(eligible.map((s) => s.assertion_id))].sort(),
+    withdrawn_assertion_ids: projected.withdrawn_assertion_ids, applied_replacement_assertion_ids: projected.applied_replacement_assertion_ids };
 }
