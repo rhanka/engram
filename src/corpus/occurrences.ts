@@ -46,14 +46,15 @@ function grammarBytesAt(root: string, entry: PinnedGrammarEntry): Buffer {
   for (const candidate of candidates) {
     try { return readFileSync(candidate()); } catch { /* the next candidate of this package root */ }
   }
-  throw new OccurrenceError("corpus-grammar-mismatch", `the pinned typescript grammar is not installed under ${root}`);
+  throw new OccurrenceError("corpus-grammar-mismatch", `the pinned typescript grammar is not installed under ${root}: expected sha256:${entry.sha256}, found none`);
 }
 export function pinnedTypescriptGrammar(repoRoot: string): { sha256: string; bytes: Buffer } {
   // `repoRoot` is the last resort only when this module runs with no installed package above it (an unpacked build).
   const root = installedPackageRoot() ?? resolve(repoRoot);
   const entry = grammarManifestAt(root);
   const bytes = grammarBytesAt(root, entry);
-  if (bytes.length !== entry.bytes || sha256Hex(bytes) !== entry.sha256) throw new OccurrenceError("corpus-grammar-mismatch", `installed typescript grammar differs from the pinned manifest entry of ${root}`);
+  const found = sha256Hex(bytes);
+  if (bytes.length !== entry.bytes || found !== entry.sha256) throw new OccurrenceError("corpus-grammar-mismatch", `installed typescript grammar differs from the pinned manifest entry of ${root}: expected sha256:${entry.sha256}, found sha256:${found}`);
   return { sha256: entry.sha256, bytes };
 }
 function fileStemFor(filePath: string, rootDir: string): string {
