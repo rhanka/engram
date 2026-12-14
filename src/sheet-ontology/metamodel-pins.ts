@@ -30,7 +30,8 @@ import {
 } from "../ontology-guardian/diagram-skeletons.js";
 import type { Digest, Pin } from "../ontology-guardian/types.js";
 import { constantDigest } from "../ontology-guardian/canonical.js";
-import type { NativeProfilePin } from "./types.js";
+import type { MetamodelLifecycle, MetamodelPolicy, NativeProfilePin } from "./types.js";
+import { buildAliases } from "./version-aliases.js";
 
 /**
  * The single §3.1 `<id>@<major>` major-extraction rule (SPEC §2.1/§2.2/§2.3,
@@ -77,6 +78,34 @@ export const NATIVE_DIAGRAM_PROFILE_PINS: readonly NativeProfilePin[] = Object.f
   nativePin(skeletonArtifact("archimate@1", ARCHIMATE_V1_DECLARATION), ARCHIMATE_V1_PIN, RECORD_ARCHIMATE_V1.lifecycle),
   nativePin(skeletonArtifact("uml@1", UML_V1_DECLARATION), UML_V1_PIN, RECORD_UML_V1.lifecycle),
 ]);
+
+/** §4: one exact native pin — the historical pin kept verbatim beside its canonical public coordinate. */
+export interface NativeExactPin extends NativeProfilePin {
+  readonly namespace: string; readonly qualifiedRef: string; readonly coordinate: string; readonly policy: MetamodelPolicy;
+}
+
+const NATIVE_PIN_NAMESPACE = "engram";
+// §4 lists the canonical targets for the two historical generations.
+const NATIVE_ALIAS_TARGETS: Readonly<Record<string, string>> = Object.freeze({ "1": "0.1.0", "2": "0.2.0" });
+const nativeAliases = buildAliases(NATIVE_DIAGRAM_PROFILE_PINS.map((pin) => ({
+  family: pin.metamodel,
+  namespace: NATIVE_PIN_NAMESPACE,
+  legacy: pin.profileId,
+  target: NATIVE_ALIAS_TARGETS[majorOf(pin.ref)]!,
+  pin: { artifactId: pin.metamodel, version: pin.ref, digest: `sha256:${pin.artifactDigest}` },
+})));
+if (!nativeAliases.ok) throw new Error(`Invalid shipped native pin aliases: ${nativeAliases.code}`);
+const nativeBindings = nativeAliases.registry.bindings;
+
+// D-16: retiring a native stem also closes admission for custom derivatives.
+const EXACT_PIN_POLICY: Readonly<Record<MetamodelLifecycle, MetamodelPolicy>> = Object.freeze({
+  published: "refuse-modified", draft: "refuse-modified", deprecated: "refuse-non-native", superseded: "refuse-non-native",
+});
+/** The exact-pin table, derived from the governed pins above so content and artifact digests keep one source. */
+export const NATIVE_EXACT_PINS: readonly NativeExactPin[] = Object.freeze(NATIVE_DIAGRAM_PROFILE_PINS.map((pin, index) => Object.freeze({
+  ...pin, namespace: NATIVE_PIN_NAMESPACE, qualifiedRef: `${NATIVE_PIN_NAMESPACE}:${pin.profileId}`,
+  coordinate: nativeBindings[index]!.coordinate, policy: EXACT_PIN_POLICY[pin.lifecycle],
+})));
 
 export interface MatrixEncodingInput {
   readonly relationKey: Readonly<Record<string, string>>;
