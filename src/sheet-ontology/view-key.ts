@@ -23,7 +23,9 @@ function keyCode(key: string): ViewKeyRefusal | null {
 
 /** §3 encode: the prefix is the viewId's own length, so no delimiter inside a viewId or id can split it. */
 export function encodeViewKey(parts: ViewKeyParts): ViewKeyBuild {
+  if (parts === null || typeof parts !== "object" || Array.isArray(parts)) return { ok: false, code: "invalid-key" };
   const { bucket, viewId, id } = parts;
+  if (typeof bucket !== "string" || typeof viewId !== "string" || typeof id !== "string") return { ok: false, code: "invalid-key" };
   // `N` is positive, so an empty viewId has no spelling at all.
   if (viewId === "") return { ok: false, code: "malformed-length" };
   if (!BUCKET.test(bucket) || id === "") return { ok: false, code: "invalid-key" };
