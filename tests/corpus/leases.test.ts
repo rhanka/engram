@@ -3,7 +3,7 @@
 // clock, a cross-purpose open, a crash on either side of the swap and a rollback to a retained A are the refusals and
 // the recoveries. The durable pointer is C03's store, driven through publish(); the reader itself writes nothing.
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -50,12 +50,17 @@ const headsOf = (root: string): string => corpusHeadPath(root, "graphlm", "pilot
 const operationPath = (root: string, op: string): string => join(root, "heads", "graphlm", "pilot", "operations", `${op}.json`);
 
 /** A release-scoped read port: one release answers one release's hops, aliases and bytes, never the other's. */
-function port(tag: "a" | "b"): CorpusReadPort {
+function port(tag: "a" | "b", purpose = "pilot"): CorpusReadPort {
+  const bytesOf = (evidenceId: string): { offset: string; length: string; digest: string } | null => {
+    if (evidenceId === `ev-${tag}-hop`) return { offset: "0", length: tag === "a" ? "12" : "13", digest: digest(`bytes-${tag}`) };
+    if (evidenceId === `ev-${tag}-other`) return { offset: "0", length: "99", digest: digest(`bytes-${tag}-other`) };
+    return null;
+  };
   return {
+    release_id: tag === "a" ? RELEASE_A : RELEASE_B, scope_ref: "graphlm", purpose_ref: purpose,
     hop: (from, assertion) => from === "entry" && assertion === CALLS ? { to_id: "dispatch", evidence_id: `ev-${tag}-hop` } : null,
     alias: (name) => name === "backend" ? { canonical_id: `${tag}:dispatch` } : null,
-    bytes: (evidenceId) => evidenceId === `ev-${tag}-hop`
-      ? { offset: "0", length: tag === "a" ? "12" : "13", digest: digest(`bytes-${tag}`) } : null,
+    bytes: bytesOf,
   };
 }
 
@@ -74,7 +79,7 @@ const request = (over: RequestOverrides = {}) => ({
 });
 function openOn(headPath: string, tag: "a" | "b", clock: TestClock, over: RequestOverrides = {},
   authority = openAuthority(), ttlMs = 60_000): PinnedHandle {
-  return openPinned({ headPath, request: request(over), port: port(tag), authority, clock, ttlMs });
+  return openPinned({ headPath, request: request(over), port: port(tag, over.purpose_ref ?? "pilot"), authority, clock, ttlMs });
 }
 function refused(action: () => unknown, suffix: string): void {
   let failure: unknown;
@@ -143,6 +148,9 @@ describe("C04 pins and recovery", () => {
     for (let i = 0; i < 1_000; i += 1) {
       const tag = i % 2 === 0 ? "a" : "b"; const handle = i % 2 === 0 ? onA : onB;
       const bytes = resolveBytes(handle, hop(handle, "entry", CALLS)); const disclosure = disclose(handle, bytes);
+      const named = alias(handle, "backend");
+      expect(named.canonical_id).toBe(`${tag}:dispatch`);
+      expect(named.release_id).toBe(bytes.release_id);
       expect(bytes.release_id).toBe(tag === "a" ? RELEASE_A : RELEASE_B);
       expect(bytes.byte_digest).toBe(digest(`bytes-${tag}`));
       expect(disclosure.byte_length).toBe(tag === "a" ? "12" : "13");
@@ -284,5 +292,119 @@ describe("C04 pins and recovery", () => {
     retireRelease(authority, RELEASE_A);
     expect(readCorpusHead(heads)).toMatchObject({ release_id: RELEASE_A, generation: "3" });
     refused(() => hop(onA3, "entry", CALLS), "closed");
+    // Eligibility enforcement: retired storage is not an eligible pin, even when a later CAS points
+    // the durable head at it again (C03's publish knows no leases; the pin is where eligibility bites).
+    await publish(b, head(RELEASE_A, "3"), "op-b4", { headsRoot: root });
+    refused(() => openOn(heads, "b", clock, {}, authority), "retired");
+    await publish(a, head(RELEASE_B, "4"), "op-a5", { headsRoot: root });
+    refused(() => openOn(heads, "a", clock, {}, authority), "retired");
+  });
+
+  it("refuses a read port that does not bind the pinned release", async () => {
+    const root = workdir(); const { a, b } = seed(root); const heads = headsOf(root);
+    const authority = openAuthority(); const clock = clockFrom(0);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    await publish(b, head(RELEASE_A, "1"), "op-b2", { headsRoot: root });
+    // Reviewer counter-example: opening B's head with A's port returned A's evidence labelled as B.
+    refused(() => openOn(heads, "a", clock, {}, authority), "port");
+    refused(() => openPinned({ headPath: heads, request: request(), port: { ...port("b"), purpose_ref: "train" }, authority, clock }), "port");
+    refused(() => openPinned({ headPath: heads, request: request(), port: { ...port("b"), scope_ref: "elsewhere" }, authority, clock }), "port");
+    expect(authority.leases.size).toBe(0);
+    const onB = openOn(heads, "b", clock, {}, authority);
+    expect(hop(onB, "entry", CALLS).evidence_id).toBe("ev-b-hop");
+    expect(authority.leases.size).toBe(1);
+  });
+
+  it("checks expiry against the stored lease, not the handle copy", async () => {
+    const root = workdir(); const { a } = seed(root); const heads = headsOf(root);
+    const authority = openAuthority(); const clock = clockFrom(1_000);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    const handle = openOn(heads, "a", clock, {}, authority, 500);
+    clock.ms = 1_501;
+    // Reviewer counter-example: assigning a copy with a later expiry must not bypass expiration.
+    handle.lease = { ...handle.lease, expires_at_ms: 999_999 };
+    refused(() => hop(handle, "entry", CALLS), "expired");
+    // The captured clock is authoritative too: swapping the handle's clock mirror turns nothing back.
+    (handle as unknown as { clock: CorpusClock }).clock = clockFrom(0);
+    refused(() => hop(handle, "entry", CALLS), "expired");
+    refused(() => cacheKey(handle, "dependent"), "expired");
+    // Citing another handle's longer-lived stored lease is refused too: a handle cites only its own.
+    const other = openOn(heads, "a", clock, {}, authority, 999_999);
+    handle.lease = other.lease;
+    refused(() => hop(handle, "entry", CALLS), "authority");
+    expect(hop(other, "entry", CALLS).release_id).toBe(RELEASE_A);
+    // A forged lease id cites no stored lease, so the authority refuses it.
+    handle.lease = { ...handle.lease, lease_id: "forged-lease" };
+    refused(() => hop(handle, "entry", CALLS), "authority");
+  });
+
+  it("refuses substituted evidence and byte digests in resolutions", async () => {
+    const root = workdir(); const { a } = seed(root); const heads = headsOf(root);
+    const authority = openAuthority(); const clock = clockFrom(0);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    const handle = openOn(heads, "a", clock, {}, authority);
+    const calls = hop(handle, "entry", CALLS);
+    // Reviewer counter-example: substitute evidence_id in a valid hop and resolve unrelated evidence.
+    refused(() => resolveBytes(handle, { ...calls, evidence_id: "ev-a-other" }), "binding");
+    refused(() => resolveBytes(handle, { ...calls, to_id: "elsewhere" }), "binding");
+    const mutated = hop(handle, "entry", CALLS);
+    (mutated as unknown as { evidence_id: string }).evidence_id = "ev-a-other";
+    refused(() => resolveBytes(handle, mutated), "binding");
+    const bytes = resolveBytes(handle, calls);
+    // Disclosure must verify the supplied byte digest, not ignore it.
+    refused(() => disclose(handle, { ...bytes, byte_digest: digest("bytes-a-other") }), "binding");
+    refused(() => disclose(handle, { ...calls, evidence_id: "ev-a-other" }), "binding");
+    // A genuine bytes change under the port is caught at disclosure against the resolved digest.
+    let switched = false;
+    const base = port("a");
+    const changing: CorpusReadPort = { ...base,
+      bytes: (id) => switched ? { offset: "0", length: "99", digest: digest("bytes-switched") } : base.bytes(id) };
+    const live = openPinned({ headPath: heads, request: request(), port: changing, authority, clock });
+    const liveBytes = resolveBytes(live, hop(live, "entry", CALLS));
+    switched = true;
+    refused(() => disclose(live, liveBytes), "binding");
+    // The untampered chain still discloses.
+    expect(disclose(handle, bytes).byte_length).toBe("12");
+  });
+
+  it("interrupts publication either side of the swap and recovers on retry", async () => {
+    const root = workdir(); const { a, b } = seed(root); const heads = headsOf(root);
+    const authority = openAuthority(); const clock = clockFrom(0);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    const before = openOn(heads, "a", clock, {}, authority);
+    // Before the swap: the head directory refuses the temporary, so the real publish() fails before its rename.
+    const headDir = join(root, "heads", "graphlm", "pilot");
+    chmodSync(headDir, 0o555);
+    try { await expect(publish(b, head(RELEASE_A, "1"), "op-b2", { headsRoot: root })).rejects.toThrow(); }
+    finally { chmodSync(headDir, 0o755); }
+    expect(readCorpusHead(heads)).toMatchObject({ release_id: RELEASE_A, generation: "1" });
+    expect(existsSync(operationPath(root, "op-b2"))).toBe(false);
+    restartAuthority(authority);
+    refused(() => hop(before, "entry", CALLS), "authority");
+    expect(hop(openOn(heads, "a", clock, {}, authority), "entry", CALLS).release_id).toBe(RELEASE_A);
+    const landed = await publish(b, head(RELEASE_A, "1"), "op-b2", { headsRoot: root });
+    expect(landed.body.committed_head).toEqual(head(RELEASE_B, "2"));
+    // After the swap: the operations directory refuses the receipt temporary, so the head rename
+    // lands inside publish() but its receipt write fails; the acknowledgment is lost with the writer.
+    const opsDir = join(headDir, "operations");
+    chmodSync(opsDir, 0o555);
+    try { await expect(publish(a, head(RELEASE_B, "2"), "op-a3", { headsRoot: root })).rejects.toThrow(); }
+    finally { chmodSync(opsDir, 0o755); }
+    expect(readCorpusHead(heads)).toMatchObject({ release_id: RELEASE_A, generation: "3", operation_id: "op-a3" });
+    expect(existsSync(operationPath(root, "op-a3"))).toBe(false);
+    expect(hop(openOn(heads, "a", clock, {}, authority), "entry", CALLS).release_id).toBe(RELEASE_A);
+    const recovered = await publish(a, head(RELEASE_B, "2"), "op-a3", { headsRoot: root });
+    expect(recovered.body).toMatchObject({ status: "published", committed_head: head(RELEASE_A, "3") });
+    expect(JSON.parse(readFileSync(operationPath(root, "op-a3"), "utf8"))).toEqual(recovered);
+    expect(readCorpusHead(heads)).toMatchObject({ release_id: RELEASE_A, generation: "3" });
+  });
+
+  it("leaves commands unchanged: no checked-handle import", () => {
+    // commands.ts registers only verify and verify-split over sealed manifests; none of the command
+    // modules opens a pin or reads through a port, so no CLI path can bypass a checked handle.
+    const files = readdirSync(join(REPO, "src", "corpus")).filter((name) => name.startsWith("commands"));
+    expect(files.length).toBeGreaterThan(0);
+    for (const name of files)
+      expect(readFileSync(join(REPO, "src", "corpus", name), "utf8"), name).not.toMatch(/from\s+["']\.\/leases\.js["']/);
   });
 });
