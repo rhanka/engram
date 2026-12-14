@@ -15,7 +15,8 @@ export interface BookLinkTab { readonly tab: string; readonly documentId: string
 /** A tab with its marker version canonicalized; `graphBytes` stayed in the check and is not carried out. */
 export interface BookLink { readonly tab: string; readonly documentId: string; readonly version: string; readonly pin: BookLinkPin; readonly sourceTab?: string }
 export type BookLinkIndex = { readonly ok: true; readonly tabs: readonly BookLink[] } | { readonly ok: false; readonly code: BookLinkRefusal; readonly subjectRef: string; readonly tab: string };
-const CANONICAL: Readonly<Record<string, string>> = Object.freeze({ [`${SHEET_FORMAT_FAMILY}/1`]: SHEET_FORMAT_BASELINE, [`${SHEET_FORMAT_FAMILY}/2`]: "0.2.0", [`${SHEET_FORMAT_FAMILY}/0.2.0`]: "0.2.0", [SHEET_FORMAT_BASELINE]: SHEET_FORMAT_BASELINE, "0.2.0": "0.2.0" });
+/** Own keys only: a `Map` cannot admit an `Object.prototype` name (`constructor`, `toString`, `__proto__`) as a version. */
+const CANONICAL: ReadonlyMap<string, string> = new Map<string, string>([[`${SHEET_FORMAT_FAMILY}/1`, SHEET_FORMAT_BASELINE], [`${SHEET_FORMAT_FAMILY}/2`, "0.2.0"], [`${SHEET_FORMAT_FAMILY}/0.2.0`, "0.2.0"], [SHEET_FORMAT_BASELINE, SHEET_FORMAT_BASELINE], ["0.2.0", "0.2.0"]]);
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0), isText = (v: unknown): v is string => typeof v === "string" && v !== "";
 const refuse = (code: BookLinkRefusal, subjectRef: string, tab: string): BookLinkIndex => Object.freeze({ ok: false, code, subjectRef, tab });
 interface Entry extends BookLink { readonly graphBytes: string }
@@ -27,7 +28,7 @@ export function assembleBookLinks(tabs: readonly BookLinkTab[]): BookLinkIndex {
   const byTab = new Map<string, Entry>(), ordered: Entry[] = [];
   for (const item of tabs) {
     const { tab, documentId, version, graphBytes, pin, sourceTab } = isRecord(item) ? item : {};
-    const readPin = pinOf(pin), canonical = isText(version) ? CANONICAL[version] : undefined;
+    const readPin = pinOf(pin), canonical = isText(version) ? CANONICAL.get(version) : undefined;
     if (!isText(tab) || !isText(documentId) || canonical === undefined || typeof graphBytes !== "string" || readPin === null || (sourceTab !== undefined && !isText(sourceTab)))
       return refuse("invalid-link", isText(documentId) ? documentId : "", isText(tab) ? tab : "");
     if (byTab.has(tab)) return refuse("invalid-link", documentId, tab);

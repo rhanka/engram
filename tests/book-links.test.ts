@@ -8,9 +8,19 @@ const F1 = "engram.sheet-diagram/1", F2 = "engram.sheet-diagram/0.2.0", F2D = "e
 const tab = (name: string, version: string, sourceTab?: string, over: Partial<BookLinkTab> = {}): BookLinkTab =>
   ({ tab: name, documentId: DOC, version, graphBytes: "{}", pin: PIN, ...(sourceTab === undefined ? {} : { sourceTab }), ...over });
 const links = (tabs: readonly BookLinkTab[]): unknown => { const a = assembleBookLinks(tabs); return a.ok ? a.tabs.map((t) => `${t.tab}|${t.version}|${t.sourceTab ?? "-"}`) : `${a.code}|${a.subjectRef}|${a.tab}`; };
+/** Same result, unprojected: `pin` and `documentId` stay in the assertion, so the exact pin is proved preserved. */
+const full = (tabs: readonly BookLinkTab[]): unknown => { const a = assembleBookLinks(tabs); return a.ok ? a.tabs : `${a.code}|${a.subjectRef}|${a.tab}`; };
 
 describe("A5 workbook links (`book-links`)", () => {
   it("keeps linked/flat graph and pin parity across marker versions, canonicalizing each tab", () => {
+    expect(full([tab("View", F1, "Source"), tab("Source", F2)])).toEqual([
+      { tab: "Source", documentId: DOC, version: "0.2.0", pin: PIN },
+      { tab: "View", documentId: DOC, version: "0.1.0", pin: PIN, sourceTab: "Source" },
+    ]);
+    expect(full([tab("View", F2D, "Source"), tab("Source", F1)])).toEqual([
+      { tab: "Source", documentId: DOC, version: "0.1.0", pin: PIN },
+      { tab: "View", documentId: DOC, version: "0.2.0", pin: PIN, sourceTab: "Source" },
+    ]);
     expect(links([tab("View", F1, "Source"), tab("Source", F2)])).toEqual(["Source|0.2.0|-", "View|0.1.0|Source"]);
     expect(links([tab("View", F2D, "Source"), tab("Source", F1)])).toEqual(["Source|0.1.0|-", "View|0.2.0|Source"]);
     expect([links([tab("Only", "0.1.0")]), links([])]).toEqual([["Only|0.1.0|-"], []]);
@@ -28,5 +38,13 @@ describe("A5 workbook links (`book-links`)", () => {
     expect([null, {}, { ...tab("Bad", F1), version: "engram.sheet-diagram/9" }].map((v) => links([v as BookLinkTab])))
       .toEqual(["invalid-link||", "invalid-link||", "invalid-link|document:demo|Bad"]);
     expect(links([tab("Dup", F1), tab("Dup", F2)])).toBe("invalid-link|document:demo|Dup");
+  });
+  it("refuses a metamodel or document mismatch on its own, not only a ref or digest one", () => {
+    expect(links([tab("View", F1, "Source"), tab("Source", F2, undefined, { pin: { ...PIN, metamodel: "other" } })])).toBe("pin-mismatch|document:demo|View");
+    expect(links([tab("View", F1, "Source"), tab("Source", F2, undefined, { documentId: "document:other" })])).toBe("pin-mismatch|document:demo|View");
+  });
+  it("refuses versions reachable only through the prototype chain, keeping admission closed", () => {
+    for (const version of ["constructor", "toString", "__proto__"]) expect(links([tab("Bad", version)])).toBe("invalid-link|document:demo|Bad");
+    expect(full([tab("Bad", "constructor")])).toBe("invalid-link|document:demo|Bad");
   });
 });
