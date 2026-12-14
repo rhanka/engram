@@ -93,13 +93,14 @@ export function readCommittedPlan(planText: string): CommittedPlanDoc {
   return doc as CommittedPlanDoc;
 }
 // A prefix admission names itself by plan policy and authorized inputs only, never by the full plan text.
-const PREFIX_ADMISSIONS = new WeakSet<object>();
+const PREFIX_SNAPSHOTS = new WeakMap<object, AdmittedCommittedPlan>();
 function prefixIdentity(doc: CommittedPlanDoc, inputs: ClosedSourceInput[]): string {
   const { scope_ref, purpose_ref, permitted_use, family_id, split, cutoff_ref, grouping, exclusions } = doc.plan;
   return digestFor("engram-corpus/prefix-admission/v1", [{ scope_ref, purpose_ref, permitted_use, family_id, split, cutoff_ref, grouping, exclusions, notice_sha256: doc.notice_sha256, cutoff_utc: doc.cutoff_utc, producer_pins: doc.producer_pins }, inputs]);
 }
-/** True only of a plan admitted through authorized prefixes: a full-source plan or a copy of fields cannot claim it. */
-export function isPrefixAdmission(plan: unknown): boolean { return typeof plan === "object" && plan !== null && PREFIX_ADMISSIONS.has(plan); }
+/** True only of a plan admitted through authorized prefixes: a full-source plan or a copy of fields cannot claim it. The feature view reads only the snapshot stored here, so mutating the admitted object cannot widen it. */
+export function isPrefixAdmission(plan: unknown): boolean { return typeof plan === "object" && plan !== null && PREFIX_SNAPSHOTS.has(plan); }
+export function prefixAdmissionSnapshot(plan: unknown): AdmittedCommittedPlan | undefined { return typeof plan === "object" && plan !== null ? PREFIX_SNAPSHOTS.get(plan) : undefined; } const snapshotOf = (a: AdmittedCommittedPlan): AdmittedCommittedPlan => { const snapshot: AdmittedCommittedPlan = { ...a, producerPins: { ...a.producerPins }, inputs: a.inputs.map((i) => ({ ...i, dedup_clusters: [...i.dedup_clusters] })), sources: a.sources.map((s) => ({ ...s, bytes: Buffer.from(Uint8Array.from(s.bytes)) })) }; Object.freeze(snapshot.producerPins); for (const i of snapshot.inputs) { Object.freeze(i.dedup_clusters); Object.freeze(i); } Object.freeze(snapshot.inputs); for (const s of snapshot.sources) Object.freeze(s); Object.freeze(snapshot.sources); return Object.freeze(snapshot); };
 // Resolve every source_ref to one commit, tree, path and blob: rights, cutoff, membership, bytes and digest are checked before the extractor runs.
 export function admitCommittedPlan<T>(args: AdmitCommittedPlanArgs<T>): T {
   const git = args.git ?? liveCommittedPlanGit();
@@ -157,7 +158,7 @@ export function admitCommittedPlan<T>(args: AdmitCommittedPlanArgs<T>): T {
     .sort((a, b) => (a.source_ref < b.source_ref ? -1 : a.source_ref > b.source_ref ? 1 : 0))
     .map((i) => derived.get(i.source_ref) ?? ({ source_ref: i.source_ref, uri: i.uri, tree: i.tree, blob: i.blob, raw_sha256: i.raw_sha256, dedup_clusters: [...i.dedup_clusters] }));
   const admitted: AdmittedCommittedPlan = { inputSchema: "engram_corpus_committed_plan_v1", inputSha256: args.prefixes ? prefixIdentity(doc, inputs) : `sha256:${sha256Hex(args.planText)}`, cutoffUtc: doc.cutoff_utc, planSplit: doc.plan.split, familyId: doc.plan.family_id, producerPins: { ...doc.producer_pins }, inputs, sources };
-  if (args.prefixes) PREFIX_ADMISSIONS.add(admitted);
+  if (args.prefixes) PREFIX_SNAPSHOTS.set(admitted, snapshotOf(admitted));
   return args.extractor(admitted);
 }
 
