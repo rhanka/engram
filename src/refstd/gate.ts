@@ -64,14 +64,16 @@ export function admit(raw: AdmissionInput): AdmissionResult {
       return refuse("refstd-gate-claim-mismatch", "claim does not name the admitted artefact");
     }
     const lists = artefacts.filter(({ kind }) => kind === "code-list").map(({ id, contentDigest }) => ({ id, contentDigest }));
-    if (root.kind === "claim" && (digest(lists) !== claim.pins["code-lists"]
-      || !artefacts.some(({ kind, contentDigest }) => kind === "registry" && contentDigest === claim.pins.registry)))
+    const allLists = sorted.filter((node): node is ArtefactNodeInput => node.kind === "code-list").map(({ id, contentDigest }) => ({ id, contentDigest }));
+    const uncovered = root.kind === "registry" ? allLists.find(({ id }) => !closureOf(id, nodes, closure).ok) : undefined;
+    if (((root.kind === "claim" && digest(lists) !== claim.pins["code-lists"]) || (root.kind === "registry" && digest(allLists) !== claim.pins["code-lists"]) || uncovered
+      || (root.kind === "claim" && !artefacts.some(({ kind, contentDigest }) => kind === "registry" && contentDigest === claim.pins.registry))))
       return refuse("refstd-gate-claim-mismatch", "claim registry or code-list pins do not match its closure");
     const external = new Set(nodes.flatMap((node) => node.kind === "source" || node.kind === "core" ? [] : [node.standard]));
     if (input.engineSources.length === 0) return malformed();
     for (const { path, text } of input.engineSources) {
       if (typeof path !== "string" || !path || typeof text !== "string") return malformed();
-      const id = text.match(/[A-Za-z0-9_.-]+/g)?.find((token) => external.has(token));
+      const id = text.match(/[A-Za-z0-9_.-]+/g)?.find((token) => external.has(token) || external.has(token.replace(/^\.+|\.+$/g, "")));
       if (id) return { ...refuse("refstd-gate-external-id", `engine source embeds external id ${id}`), node: path };
     }
     const requiredElements = [...(provenance.context.requiredElements ?? []), ...evidence.bridgeRows.map(({ id }) => id),
