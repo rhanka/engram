@@ -16,8 +16,11 @@ export const NESTING_RELATION_RULES: readonly NestingRelationRule[] = Object.fre
   { type: "composition", containerEnd: 0 },
   { type: "aggregation", containerEnd: 0 },
   { type: "assignment", containerEnd: 0 },
-  { type: "realization", containerEnd: 1 },
+  { type: "realization", containerEnd: 0 },
+  { type: "access", containerEnd: 0 },
+  { type: "specialization", containerEnd: 1 },
 ]);
+export const NESTING_ELIGIBLE_TYPES: readonly string[] = Object.freeze(NESTING_RELATION_RULES.map((rule) => rule.type));
 export function nestingRuleFor(type: string): NestingRelationRule | undefined {
   return NESTING_RELATION_RULES.find((rule) => rule.type === type);
 }

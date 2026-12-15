@@ -56,12 +56,10 @@ function readNesting(view: CarrierViewDocument, drawn: ReadonlyMap<string, Drawn
       if (relRow === undefined) return missingBinding(`${path}.nestedBy`, `nesting relation ${relation} has no semantic relation in the baseline`, childKey);
       if (parentKey === undefined) return badRead(`${path}.nestedBy`, `nesting relation ${relation} has no parent occurrence`);
       const parentEnt = drawn.get(parentKey)!.ref; const childEnt = drawn.get(childKey)!.ref; const badTo = (m: string) => badRead(`${path}.nestedBy`, m);
-      if (relRow.profile !== undefined && relRow.profile !== NESTING_PROFILE_ID) return badTo(`nesting relation ${relation} profile ${relRow.profile} cannot carry formal nesting`);
-      if (relRow.type !== undefined) {
-        const rule = nestingRuleFor(relRow.type);
-        if (rule === undefined) return badTo(`nesting relation ${relation} has type ${relRow.type}, which cannot carry formal nesting`);
-        if (relRow.ends[rule.containerEnd]?.entity !== parentEnt || relRow.ends[1 - rule.containerEnd]?.entity !== childEnt) return badTo(`nesting relation ${relation} runs ${relRow.ends[0]?.entity} to ${relRow.ends[1]?.entity}, so its container end is not ${parentEnt}`);
-      } else if (!((relRow.ends[0]?.entity === parentEnt && relRow.ends[1]?.entity === childEnt) || (relRow.ends[0]?.entity === childEnt && relRow.ends[1]?.entity === parentEnt))) return badTo(`nesting relation ${relation} does not join ${parentEnt} and ${childEnt}`);
+      if (relRow.profile !== NESTING_PROFILE_ID) return badTo(`nesting relation ${relation} profile ${String(relRow.profile)} cannot carry formal nesting`);
+      const rule = relRow.type === undefined ? undefined : nestingRuleFor(relRow.type);
+      if (rule === undefined) return badTo(`nesting relation ${relation} has type ${String(relRow.type)}, which cannot carry formal nesting`);
+      if (relRow.ends[rule.containerEnd]?.entity !== parentEnt || relRow.ends[1 - rule.containerEnd]?.entity !== childEnt) return badTo(`nesting relation ${relation} runs ${relRow.ends[0]?.entity} to ${relRow.ends[1]?.entity}, so its container end is not ${parentEnt}`);
     }
     if (row.collapsed !== undefined && row.collapsed !== true) return badRead(`${path}.collapsed`, "collapsed is true when present");
     nesting.set(childKey, { ...(parentKey === undefined ? {} : { parentKey }), ...(relation === undefined ? {} : { relation }), collapsed: row.collapsed === true });

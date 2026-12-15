@@ -70,7 +70,7 @@ describe("collapse presentation (§4)", () => {
     expect(validatePivotDocument(falsy).status).toBe("refused");
     const old = structuredClone(folded) as AnyDoc; old.format = "engram.diagram-pivot/0.1.0";
     for (const n of old.views.flatMap((v: AnyDoc) => v.nodes)) delete n.nestedBy;
-    expect(validatePivotDocument(old).status).toBe("refused"); expect(codesOf(downgradePivotDocument(folded))).toContain("codec-nesting-invalid-relation");
+    expect(validatePivotDocument(old).status).toBe("refused"); expect(codesOf(downgradePivotDocument(folded))).toContain("codec-pivot-downgrade-loss");
   });
   it("reads groups[].collapsed bound to the container occurrence through toPivot, with trace", () => {
     const txt = (v: string): AnyDoc => ({ kind: "text", value: v }); const ent = (id: string, type: string): AnyDoc => ({ id, profile: "archimate@2", type, attributes: { name: txt(id) } }); const byId = (rows: AnyDoc[]): AnyDoc => Object.fromEntries(rows.map((x) => [x.id, x]));

@@ -25,7 +25,9 @@ const TYPE_CASES = [
   { type: "composition", src: "node", tgt: "system-software", container: "src" },
   { type: "aggregation", src: "grouping", tgt: "business-actor", container: "src" },
   { type: "assignment", src: "business-role", tgt: "business-process", container: "src" },
-  { type: "realization", src: "application-component", tgt: "application-service", container: "tgt" },
+  { type: "realization", src: "application-component", tgt: "application-service", container: "src" },
+  { type: "access", src: "application-component", tgt: "data-object", container: "src" },
+  { type: "specialization", src: "business-actor", tgt: "business-actor", container: "tgt" },
 ] as const;
 function typeDoc(c: (typeof TYPE_CASES)[number], swapped: boolean): PivotDocument {
   const parentEnt = swapped ? (c.container === "src" ? "ent-tgt" : "ent-src") : (c.container === "src" ? "ent-src" : "ent-tgt");
@@ -52,7 +54,7 @@ describe("typed nesting contract 0.2.0 (§1)", () => {
     expect(validate020(blank)).toBe(false); expect(validatePivotDocument(blank).status).toBe("refused");
   });
   it("refuses lossy downgrade and allows lossless downgrade", () => {
-    expect(codesOf(downgradePivotDocument(compDoc("nest")))).toContain("codec-nesting-invalid-relation");
+    expect(codesOf(downgradePivotDocument(compDoc("nest")))).toContain("codec-pivot-downgrade-loss");
     const zoned = structuredClone(compDoc("edge")) as AnyDoc; zoned.views[0].zones = [{ zone: "zone-1", members: ["occ-n"] }];
     expect(downgradePivotDocument(zoned).status).toBe("refused");
     const down = downgradePivotDocument(compDoc("edge")); expect(down.status).toBe("ok");
@@ -68,10 +70,10 @@ describe("typed nesting eligibility (§2)", () => {
     it(`admits a matrix-valid ${c.type} pair in source to target order`, () => { expect(validatePivotDocument(typeDoc(c, false)).status).toBe("ok"); expect(checkNesting(typeDoc(c, false)).status).toBe("ok"); });
     it(`refuses the reversed ${c.type} placement`, () => { expect(codesOf(validatePivotDocument(typeDoc(c, true)))).toContain("codec-nesting-invalid-relation"); });
   }
-  it("rejects an allowed type on a forbidden pair and a matrix-valid specialization", () => {
+  it("rejects an allowed type on a forbidden pair and admits a matrix-valid specialization in corrected placement", () => {
     const forbidden = doc([vw("view-main", [nd("occ-d", "ent-data"), nd("occ-a", "ent-actor", { parent: "occ-d", nestedBy: "rel-1" })])], [rel("rel-1", "composition", "ent-data", "ent-actor")], [el("ent-data", "data-object"), el("ent-actor", "business-actor")]);
-    const spec = doc([vw("view-main", [nd("occ-1", "ent-c1"), nd("occ-2", "ent-c2", { parent: "occ-1", nestedBy: "rel-1" })])], [rel("rel-1", "specialization", "ent-c1", "ent-c2")], [el("ent-c1", "application-component"), el("ent-c2", "application-component")]);
-    expect(codesOf(validatePivotDocument(forbidden))).toContain("codec-nesting-invalid-relation"); expect(codesOf(validatePivotDocument(spec))).toContain("codec-nesting-invalid-relation");
+    const spec = doc([vw("view-main", [nd("occ-1", "ent-c1", { parent: "occ-2", nestedBy: "rel-1" }), nd("occ-2", "ent-c2")])], [rel("rel-1", "specialization", "ent-c1", "ent-c2")], [el("ent-c1", "application-component"), el("ent-c2", "application-component")]);
+    expect(codesOf(validatePivotDocument(forbidden))).toContain("codec-nesting-invalid-relation"); expect(validatePivotDocument(spec).status).toBe("ok"); expect(checkNesting(spec).status).toBe("ok");
   });
   it("rejects missing, foreign, self and duplicate parents", () => {
     const els = [el("ent-node", "node"), el("ent-ss", "system-software")]; const rels = [rel("rel-1", "composition", "ent-node", "ent-ss")];
@@ -119,13 +121,14 @@ describe("nesting refusals (§5 validation)", () => {
   it("refuses an association fallback and a junction endpoint as formal nesting", () => {
     const assoc = doc([vw("view-main", [nd("occ-n", "ent-node"), nd("occ-s", "ent-ss", { parent: "occ-n", nestedBy: "rel-1" })])], [rel("rel-1", "association", "ent-node", "ent-ss")], [el("ent-node", "node"), el("ent-ss", "system-software")]);
     const junction = doc([vw("view-main", [nd("occ-g", "ent-g"), nd("occ-j", "ent-j", { parent: "occ-g", nestedBy: "rel-1" })])], [rel("rel-1", "aggregation", "ent-g", "ent-j")], [el("ent-g", "grouping"), el("ent-j", "junction")]);
-    expect(codesOf(validatePivotDocument(assoc))).toContain("codec-nesting-invalid-relation"); expect(codesOf(validatePivotDocument(junction))).toContain("codec-nesting-invalid-relation");
+    expect(codesOf(validatePivotDocument(assoc))).toContain("codec-nesting-invalid-relation"); expect(codesOf(validatePivotDocument(junction))).toContain("codec-nesting-invalid-relation"); expect(diagsOf(validatePivotDocument(assoc)).map((d) => d.message).join("\n")).toContain("composition, aggregation, assignment, realization, access, specialization");
   });
   it("resolves a unique eligible relation and refuses parallel candidates without a selector", () => {
     const els = [el("ent-node", "node"), el("ent-ss", "system-software")]; const one = doc([], [rel("rel-1", "composition", "ent-node", "ent-ss")], els);
     expect(resolveNestingRelation(one, "ent-node", "ent-ss", "composition")).toEqual({ status: "ok", relation: "rel-1" });
     const parallel = doc([], [rel("rel-1", "composition", "ent-node", "ent-ss"), rel("rel-2", "composition", "ent-node", "ent-ss")], els);
     expect(codesOf(resolveNestingRelation(parallel, "ent-node", "ent-ss", "composition"))).toContain("codec-nesting-ambiguous-relation"); expect(codesOf(resolveNestingRelation(one, "ent-node", "ent-ss", "aggregation"))).toContain("codec-nesting-missing-relation");
+    const real = doc([], [rel("rel-r", "realization", "ent-comp", "ent-svc")], [el("ent-comp", "application-component"), el("ent-svc", "application-service")]); expect(resolveNestingRelation(real, "ent-comp", "ent-svc", "realization")).toEqual({ status: "ok", relation: "rel-r" }); expect(codesOf(resolveNestingRelation(real, "ent-svc", "ent-comp", "realization"))).toContain("codec-nesting-invalid-relation");
     const dupKey = structuredClone(compDoc("both")) as AnyDoc; dupKey.relations.push(structuredClone(dupKey.relations[0]));
     expect(codesOf(validatePivotDocument(dupKey))).toContain("codec-nesting-ambiguous-relation");
   });

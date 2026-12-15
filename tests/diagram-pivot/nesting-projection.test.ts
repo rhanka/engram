@@ -45,11 +45,6 @@ describe("typed nesting projection (§§3–5, N2)", () => {
     const entry = r.trace.find((t) => pathKey(t.at) === pathKey(["views", 0, "nodes", 1, "nestedBy"]));
     expect(entry?.rule).toEqual({ kind: "copy", from: ["semanticSubgraph", "relations", "rel-1", "id"] });
   });
-  it("resolves realization through its target container end", () => {
-    const e = env([aEnt("ent-comp", "application-component"), aEnt("ent-svc", "application-service")], [aRel("rel-r", "realization", "ent-comp", "ent-svc")],
-      [occ("occ-svc", "ent-svc"), occ("occ-comp", "ent-comp", { group: "grp-c" })], { groups: grp("grp-c", "occ-svc") });
-    expect(nodeOf(ok(e), "occ-comp")).toMatchObject({ parent: "occ-svc", nestedBy: "rel-r" });
-  });
   it("refuses parallel eligible relations without a selector and resolves them with an explicit nestedBy", () => {
     const base = (explicit?: string): Rec => env([aEnt("ent-node", "node"), aEnt("ent-ss", "system-software")],
       [aRel("rel-1", "composition", "ent-node", "ent-ss"), aRel("rel-2", "composition", "ent-node", "ent-ss")],
