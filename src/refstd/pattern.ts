@@ -1,4 +1,4 @@
-import { hasUnpairedSurrogate } from "./record-path.js";
+import { isCleanStr, readArr, readStrArr } from "./datatype-builtins.js";
 
 export interface PatternFailure {
   readonly ok: false;
@@ -71,35 +71,36 @@ function parseClass(src: string, start: number, path?: string): PatternResult<{ 
 }
 
 export function translatePattern(source: string, typePath?: string): PatternResult<string> {
-  if (typeof source !== "string" || hasUnpairedSurrogate(source)) return failPat(String(source), "invalid pattern string", typePath);
+  const safePath = isCleanStr(typePath) ? typePath : undefined;
+  if (!isCleanStr(source)) return failPat("", "invalid pattern string", safePath);
   let out = "", depth = 0, hasAtom = false, i = 0;
   while (i < source.length) {
     const ch = source[i]!;
     if (ch === "|") { out += "|"; hasAtom = false; i++; }
     else if (ch === "(") {
-      if (source[i + 1] === "?") return failPat(source, "group extension unsupported", typePath);
+      if (source[i + 1] === "?") return failPat(source, "group extension unsupported", safePath);
       out += "(?:"; depth++; hasAtom = false; i++;
     } else if (ch === ")") {
-      if (depth === 0) return failPat(source, "unmatched )", typePath);
+      if (depth === 0) return failPat(source, "unmatched )", safePath);
       out += ")"; depth--; hasAtom = true; i++;
     } else if (ch === "[") {
-      const cls = parseClass(source, i, typePath);
+      const cls = parseClass(source, i, safePath);
       if (!cls.ok) return cls;
       out += cls.value.out; i = cls.value.next; hasAtom = true;
     } else if (ch === "?" || ch === "*" || ch === "+") {
-      if (!hasAtom || isQuant(source[i + 1])) return failPat(source, `invalid quantifier ${ch}`, typePath);
+      if (!hasAtom || isQuant(source[i + 1])) return failPat(source, `invalid quantifier ${ch}`, safePath);
       out += ch; hasAtom = false; i++;
     } else if (ch === "{") {
       const m = hasAtom ? /^\{(\d+)(?:,(\d*))?\}/.exec(source.slice(i)) : null;
-      if (!m || (m[2] && Number(m[1]) > Number(m[2])) || isQuant(source[i + m[0].length])) return failPat(source, "invalid brace quantifier", typePath);
+      if (!m || (m[2] && Number(m[1]) > Number(m[2])) || isQuant(source[i + m[0].length])) return failPat(source, "invalid brace quantifier", safePath);
       out += m[0]; hasAtom = false; i += m[0].length;
-    } else if (ch === "}" || ch === "]") return failPat(source, `unescaped ${ch}`, typePath);
+    } else if (ch === "}" || ch === "]") return failPat(source, `unescaped ${ch}`, safePath);
     else if (ch === "\\") {
       const esc = source[i + 1], multi = esc ? MULTI_ESC.get(esc) : undefined;
-      if (!esc) return failPat(source, "trailing backslash", typePath);
+      if (!esc) return failPat(source, "trailing backslash", safePath);
       if (multi !== undefined) out += multi;
       else if (SINGLE_ESC.has(esc)) out += esc === "-" ? "-" : `\\${esc}`;
-      else return failPat(source, `unsupported escape \\${esc}`, typePath);
+      else return failPat(source, `unsupported escape \\${esc}`, safePath);
       hasAtom = true; i += 2;
     } else if (ch === "." || ch === "^" || ch === "$") {
       out += ch === "." ? "[^\\r\\n]" : `\\${ch}`; hasAtom = true; i++;
@@ -108,9 +109,9 @@ export function translatePattern(source: string, typePath?: string): PatternResu
       out += String.fromCodePoint(cp); hasAtom = true; i += cp > 0xffff ? 2 : 1;
     }
   }
-  if (depth !== 0) return failPat(source, "unclosed group", typePath);
+  if (depth !== 0) return failPat(source, "unclosed group", safePath);
   const anchored = `^(?:${out})$`;
-  try { new RegExp(anchored, "u"); } catch { return failPat(source, "invalid regex", typePath); }
+  try { new RegExp(anchored, "u"); } catch { return failPat(source, "invalid regex", safePath); }
   return { ok: true, value: anchored };
 }
 
@@ -120,14 +121,24 @@ export function compilePattern(source: string, typePath?: string): PatternResult
 }
 
 export function matchesPatternGroups(groups: readonly (readonly string[])[], value: string, typePath?: string): PatternResult<boolean> {
-  for (const group of groups) {
-    let anyMatch = false;
-    for (const pat of group) {
-      const re = compilePattern(pat, typePath);
-      if (!re.ok) return re;
-      if (re.value.test(value)) anyMatch = true;
+  const safePath = isCleanStr(typePath) ? typePath : undefined;
+  try {
+    if (!isCleanStr(value)) return failPat("", "invalid value string", safePath);
+    const outer = readArr(groups);
+    if (!outer) return failPat("", "invalid pattern groups", safePath);
+    for (const rawGroup of outer) {
+      const group = readStrArr(rawGroup);
+      if (!group || group.length === 0) return failPat("", "invalid pattern group", safePath);
+      let anyMatch = false;
+      for (const pat of group) {
+        const re = compilePattern(pat, safePath);
+        if (!re.ok) return re;
+        if (re.value.test(value)) anyMatch = true;
+      }
+      if (!anyMatch) return { ok: true, value: false };
     }
-    if (!anyMatch) return { ok: true, value: false };
+    return { ok: true, value: true };
+  } catch {
+    return failPat("", "invalid pattern input", safePath);
   }
-  return { ok: true, value: true };
 }

@@ -1,5 +1,6 @@
 import { compareCodePoints } from "./record-path.js";
-import type { CanonicalDatatype, DatatypeStep, FacetDecl } from "./datatype-types.js";
+import { isCleanStr, readArr, readClosedObj, readStrArr } from "./datatype-builtins.js";
+import { dtFail, type CanonicalDatatype, type DatatypeResult, type DatatypeStep, type FacetDecl } from "./datatype-types.js";
 
 function escapeDt(value: string): string {
   return value.replace(/[\\|=,;\t\r\n]/g, (c) =>
@@ -7,20 +8,30 @@ function escapeDt(value: string): string {
   );
 }
 
-function unescapeDt(value: string): string {
-  return value.replace(/\\(.)/g, (_, ch: string) =>
-    ch === "t" ? "\t" : ch === "r" ? "\r" : ch === "n" ? "\n" : ch,
-  );
+function unescapeDt(value: string): string | null {
+  let out = "";
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i]!;
+    if (ch !== "\\") { out += ch; continue; }
+    if (i + 1 >= value.length) return null;
+    const next = value[++i]!;
+    if (next === "t") out += "\t";
+    else if (next === "r") out += "\r";
+    else if (next === "n") out += "\n";
+    else if (next === "\\" || next === "|" || next === "=" || next === "," || next === ";") out += next;
+    else return null;
+  }
+  return out;
 }
 
-function splitUnescaped(input: string, sep: string): string[] {
+function splitUnescaped(input: string, sep: string): string[] | null {
   const parts: string[] = [];
   let cur = "";
   for (let i = 0; i < input.length; i++) {
     const ch = input[i]!;
-    if (ch === "\\" && i + 1 < input.length) {
-      cur += ch + input[i + 1]!;
-      i++;
+    if (ch === "\\") {
+      if (i + 1 >= input.length) return null;
+      cur += ch + input[++i]!;
     } else if (ch === sep) {
       parts.push(cur);
       cur = "";
@@ -32,49 +43,98 @@ function splitUnescaped(input: string, sep: string): string[] {
   return parts;
 }
 
-export function formatCanonicalDatatype(dt: CanonicalDatatype): string {
-  const f = dt.facets;
-  const entries: Array<[string, string]> = [["whiteSpace", f.whiteSpace]];
-  if (f.enumeration) entries.push(["enumeration", f.enumeration.map(escapeDt).join(",")]);
-  if (f.fractionDigits !== undefined) entries.push(["fractionDigits", String(f.fractionDigits)]);
-  if (f.length !== undefined) entries.push(["length", String(f.length)]);
-  if (f.maxExclusive !== undefined) entries.push(["maxExclusive", f.maxExclusive]);
-  if (f.maxInclusive !== undefined) entries.push(["maxInclusive", f.maxInclusive]);
-  if (f.maxLength !== undefined) entries.push(["maxLength", String(f.maxLength)]);
-  if (f.minExclusive !== undefined) entries.push(["minExclusive", f.minExclusive]);
-  if (f.minInclusive !== undefined) entries.push(["minInclusive", f.minInclusive]);
-  if (f.minLength !== undefined) entries.push(["minLength", String(f.minLength)]);
-  if (f.patternGroups && f.patternGroups.length > 0) {
-    entries.push(["pattern", f.patternGroups.map((g) => g.map(escapeDt).join(",")).join(";")]);
+function indexOfUnescapedEq(part: string): number {
+  for (let i = 0; i < part.length; i++) {
+    if (part[i] === "\\") { i++; continue; }
+    if (part[i] === "=") return i;
   }
-  if (f.totalDigits !== undefined) entries.push(["totalDigits", String(f.totalDigits)]);
-  entries.sort((a, b) => compareCodePoints(a[0], b[0]));
-  return [dt.base, ...entries.map(([k, v]) => `${k}=${v}`)].join("|");
+  return -1;
 }
 
-export function parseDatatypeString(raw: string): { base: string; steps: DatatypeStep[] } | null {
+function unescapeList(parts: string[]): string[] | null {
+  const out: string[] = [];
+  for (const p of parts) {
+    const u = unescapeDt(p);
+    if (u === null) return null;
+    out.push(u);
+  }
+  return out;
+}
+
+export function formatCanonicalDatatype(dt: CanonicalDatatype): string {
+  try {
+    const dObj = readClosedObj(dt);
+    if (!dObj.ok || !isCleanStr(dObj.value.base)) return "";
+    const fObj = readClosedObj(dObj.value.facets);
+    if (!fObj.ok || !isCleanStr(fObj.value.whiteSpace)) return "";
+    const f = fObj.value as unknown as CanonicalDatatype["facets"];
+    const entries: Array<[string, string]> = [["whiteSpace", f.whiteSpace]];
+    const enumArr = f.enumeration !== undefined ? readStrArr(f.enumeration) : undefined;
+    if (enumArr) entries.push(["enumeration", enumArr.map(escapeDt).join(",")]);
+    if (f.fractionDigits !== undefined) entries.push(["fractionDigits", String(f.fractionDigits)]);
+    if (f.length !== undefined) entries.push(["length", String(f.length)]);
+    if (f.maxExclusive !== undefined) entries.push(["maxExclusive", f.maxExclusive]);
+    if (f.maxInclusive !== undefined) entries.push(["maxInclusive", f.maxInclusive]);
+    if (f.maxLength !== undefined) entries.push(["maxLength", String(f.maxLength)]);
+    if (f.minExclusive !== undefined) entries.push(["minExclusive", f.minExclusive]);
+    if (f.minInclusive !== undefined) entries.push(["minInclusive", f.minInclusive]);
+    if (f.minLength !== undefined) entries.push(["minLength", String(f.minLength)]);
+    const patArr = f.patternGroups !== undefined ? readArr(f.patternGroups) : undefined;
+    if (patArr && patArr.length > 0) {
+      const groups = patArr.map((g) => readStrArr(g));
+      if (groups.every((g): g is string[] => g !== null)) entries.push(["pattern", groups.map((g) => g.map(escapeDt).join(",")).join(";")]);
+    }
+    if (f.totalDigits !== undefined) entries.push(["totalDigits", String(f.totalDigits)]);
+    entries.sort((a, b) => compareCodePoints(a[0], b[0]));
+    return [dObj.value.base, ...entries.map(([k, v]) => `${k}=${v}`)].join("|");
+  } catch {
+    return "";
+  }
+}
+
+export function parseDatatypeString(raw: string, typePath?: string): DatatypeResult<{ base: string; steps: DatatypeStep[] }> {
+  if (!isCleanStr(raw)) return dtFail("refstd-datatype-invalid", "invalid datatype string", { typePath });
   const parts = splitUnescaped(raw, "|");
+  if (!parts) return dtFail("refstd-datatype-invalid", "invalid escape in datatype string", { typePath });
   const base = unescapeDt(parts[0] ?? "");
-  if (!base) return null;
-  if (parts.length === 1) return { base, steps: [] };
-  const facets: FacetDecl[] = [];
+  if (!base) return dtFail("refstd-datatype-invalid", "invalid datatype base", { typePath });
+  if (parts.length === 1) return { ok: true, value: { base, steps: [] } };
+  const facets: FacetDecl[] = [], seenKeys = new Set<string>(), extraPatSteps: DatatypeStep[] = [];
   let enumValues: string[] | undefined;
-  const extraPatSteps: DatatypeStep[] = [];
   for (const part of parts.slice(1)) {
-    const eqIdx = part.indexOf("=");
-    if (eqIdx <= 0) return null;
+    const eqIdx = indexOfUnescapedEq(part);
+    if (eqIdx <= 0) return dtFail("refstd-datatype-invalid", "malformed facet entry", { typePath });
     const name = unescapeDt(part.slice(0, eqIdx));
+    if (!name) return dtFail("refstd-datatype-invalid", "invalid escape in facet name", { typePath });
+    if (seenKeys.has(name)) {
+      return dtFail("refstd-facet-unsupported", `duplicate facet ${name}`, { typePath, facet: name, reason: "inconsistent" });
+    }
+    seenKeys.add(name);
     const valRaw = part.slice(eqIdx + 1);
     if (name === "enumeration") {
-      enumValues = splitUnescaped(valRaw, ",").map(unescapeDt);
+      const rawVals = splitUnescaped(valRaw, ",");
+      const unesc = rawVals ? unescapeList(rawVals) : null;
+      if (!unesc) return dtFail("refstd-datatype-invalid", "invalid escape in enumeration", { typePath, facet: "enumeration" });
+      enumValues = unesc;
     } else if (name === "pattern") {
-      const groups = splitUnescaped(valRaw, ";").map((g) => splitUnescaped(g, ",").map(unescapeDt));
+      const rawGroups = splitUnescaped(valRaw, ";");
+      if (!rawGroups) return dtFail("refstd-datatype-invalid", "invalid escape in pattern", { typePath, facet: "pattern" });
+      const groups: string[][] = [];
+      for (const g of rawGroups) {
+        const rawPats = splitUnescaped(g, ",");
+        const unesc = rawPats ? unescapeList(rawPats) : null;
+        if (!unesc) return dtFail("refstd-datatype-invalid", "invalid escape in pattern", { typePath, facet: "pattern" });
+        groups.push(unesc);
+      }
       for (const p of groups[0] ?? []) facets.push({ name: "pattern", value: p });
       for (const g of groups.slice(1)) extraPatSteps.push({ facets: g.map((p) => ({ name: "pattern", value: p })) });
     } else {
-      facets.push({ name, value: unescapeDt(valRaw) });
+      const val = unescapeDt(valRaw);
+      if (val === null) return dtFail("refstd-datatype-invalid", `invalid escape in ${name}`, { typePath, facet: name });
+      facets.push({ name, value: val });
     }
   }
-  const firstStep: DatatypeStep = { facets, ...(enumValues !== undefined ? { enumValues } : {}) };
-  return { base, steps: [firstStep, ...extraPatSteps] };
+  const steps: DatatypeStep[] = [{ facets }, ...extraPatSteps];
+  if (enumValues !== undefined) steps[steps.length - 1] = { ...steps[steps.length - 1]!, enumValues };
+  return { ok: true, value: { base, steps } };
 }

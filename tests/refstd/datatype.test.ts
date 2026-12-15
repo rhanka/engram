@@ -69,7 +69,16 @@ describe("refstd N5a2 datatype checkLexical, canonValue, and inheritance (RED)",
     expect(named.ok && anon.ok).toBe(true);
     if (named.ok && anon.ok) {
       expect(named.value).toEqual(anon.value);
+      expect(named.value).toEqual({
+        base: "token",
+        facets: { whiteSpace: "collapse", minLength: 2, maxLength: 10 },
+      });
+      expect(formatCanonicalDatatype(named.value)).toBe("token|maxLength=10|minLength=2|whiteSpace=collapse");
       expect(formatCanonicalDatatype(named.value)).toBe(formatCanonicalDatatype(anon.value));
+      expect(checkLexical(named.value, "a").ok).toBe(false);
+      expect(checkLexical(named.value, "ab")).toEqual({ ok: true, value: true });
+      expect(checkLexical(named.value, "1234567890")).toEqual({ ok: true, value: true });
+      expect(checkLexical(named.value, "12345678901").ok).toBe(false);
     }
 
     const cycle: TypeNodeDef[] = [
