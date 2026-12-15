@@ -1,28 +1,31 @@
-// L14be (SPEC §0.4, §9.2-§9.5, §13.4): closed v1.1 manifest envelope parsing over the L14bd types.
-import { expect, it } from "vitest";
-import { digestOfPreimage as dg } from "../src/ontology-guardian/canonical.js";
+import { expect, expectTypeOf, it } from "vitest";
+import { canonicalFileBytes } from "../src/eval/judge-bundle-write.js";
 import { parseExtJudgeRunManifest as parse } from "../src/eval/judge-ext-manifest.js";
-type R = Record<string, unknown>; const d = (c: string): string => c.repeat(64);
-const id = (m: string, c: string): string => `{"model":"${m}","promptDigest":"${d(c)}","rubricVersion":"r"}`;
-const seat = (s: string, mk: string, i: string): string => `{"provider":"p","seatId":"${s}","maker":"${mk}","identity":${i}}`;
-const proto = (): R => JSON.parse(`{"schema":"engram.eval.judge-run-manifest/v1.1","cardDigest":"${d("1")}","stubDigest":null,"datasetDigest":"${d("5")}",
-"extractionRunDigest":"${d("6")}","sourceBundleDigest":"${d("7")}","partition":"dev","claimLevel":"selection","judgeConfigId":"c","judgeConfigDigest":"${
-d("8")}","tieBreakPartitions":["dev"],"makerMapVersion":"v","makerMapDigest":"${d("9")}","tuningRecordDigest":"${d("a")}","testSelectionDigest":null,
-"slateId":null,"slateDigest":null,"receiptDigest":null,"runAttemptId":null,"primarySeats":[${seat("a","a", id("a","2"))},${seat("b","b", id("b","3"))}],
-"tieBreakerSeat":${seat("c","c", id("c","4"))},"primaryJudges":[${id("a","2")},${id("b","3")}],"tieBreaker":${id("c","4")},"sealedMakerAllowlist":[],
-"eligibleUnitsDigest":"${d("b")}","judgeableUnitCount":2,"residualJudgeUnitCount":2,"auditJudgeUnitCount":0,"diagnosticJudgeUnitCount":1,"tieBreakBudget":{
-"maxTieBreakRate":0.5},"primaryCompletedUnits":2,"disagreementUnits":1,"booleanDisagreementUnits":1,"categoryOnlyDisagreementUnits":0,
-"booleanTieBreakKeyCount":1,"categoryTieBreakKeyCount":0,"categoryOnlyTieBreakKeyCount":0,"uniqueTieBreakKeys":1,"K_max":1,"cachedTieBreakHits":0,
-"attemptedLiveTieBreakCalls":1,"uncalledDisagreements":0,"tieBreakCapStopped":false,"evidenceGroups":[{"budgetScopeId":"s","primaryJudges":[${id("a","2")},${
-id("b","3")}],"files":[{"population":"residual","semanticDigest":"${d("c")}","fileSha256":"${d("d")}"},{"population":"diagnostic","semanticDigest":"${
-d("e")}","fileSha256":"${d("f")}"}]}],"obligationMappings":[{"unitId":"a","judgeKey":"${d("a")}","population":"residual"},{"unitId":"b","judgeKey":"${
-d("b")}","population":"residual"},{"unitId":"c","judgeKey":"${d("c")}","population":"diagnostic"}],"budgetScopes":[{"budgetScopeId":"s","headlineCount":2,
-"uniqueHeadlineJudgeKeyCount":2,"kMax":1}],"deterministicRegistry":{"deterministicUnresolvedDigest":"${d("d")}","deterministicUnresolvedSha256":"${d("e")}"},
-"inputCacheProvenance":[],"keyLedger":{"primary":[{"seat":"primaryA","judgeKey":"${d("a")}","isAudit":false,"disposition":"live_resolved"},{"seat":"primaryB",
-"judgeKey":"${d("b")}","isAudit":false,"disposition":"live_resolved"}],"tieBreak":[{"judgeKey":"${d("c")}","disposition":"live_resolved"}]},
-"unresolvedLedger":{},"manifestDigest":""}`) as R;
-const mutate = (fn: (m: R) => void): R => { const m = proto(); fn(m); const c = { ...m }; delete c.manifestDigest; m.manifestDigest = dg(c); return m; };
-it("closed_manifest_parsing", () => { expect(parse(mutate(() => {})).ok).toBe(true);
-  expect(parse(mutate((m) => Object.assign(m, { claimLevel: "discovery", stubDigest: d("1"), cardDigest: null, datasetDigest: null }))).ok).toBe(false);
-  const stale = mutate(() => {}); stale.judgeConfigId = "x"; expect(parse(stale).ok).toBe(false);
-  for (const v of [null, 42, "x", [], {}] as unknown[]) { expect(() => parse(v)).not.toThrow(); expect(parse(v).ok).toBe(false); } });
+import type { ExtJudgeRunManifest } from "../src/eval/judge-ext-manifest-types.js";
+import { d, manifest } from "./eval-judge-ext-manifest-groups.test.js";
+
+const schema = "INVALID_JUDGE_EXT_SCHEMA", identity = "INVALID_JUDGE_EXT_IDENTITY", digest = "INVALID_JUDGE_EXT_DIGEST";
+type Result = { readonly ok: true; readonly manifest: ExtJudgeRunManifest } | { readonly ok: false; readonly reason: string };
+it.each([manifest(), Buffer.from(canonicalFileBytes(manifest()))])("manifest_accepts_valid_object_and_bytes %#", (input) => expect(parse(input).ok).toBe(true));
+expectTypeOf(parse).toEqualTypeOf<(value: unknown, auditCounts?: readonly number[]) => Result>();
+it.each([Buffer.from(canonicalFileBytes(manifest((m) => { m.claimLevel = "discovery"; }))),
+  manifest((m) => Object.assign(m, { claimLevel: "discovery", stubDigest: d("1"), cardDigest: null, datasetDigest: null }))])(
+  "manifest_discovery_bytes_or_object %#", (input) => expect(parse(input)).toEqual({ ok: false, reason: schema }));
+it("manifest_stale_digest", () => expect(parse({ ...manifest(), judgeConfigId: "x" })).toEqual({ ok: false, reason: digest }));
+it.each<[string, string, NonNullable<Parameters<typeof manifest>[0]>]>([
+  ["unknown", schema, (m) => Object.assign(m, { extra: 0 })], ["removed", schema, (m) => Object.assign(m, { primaryJudgeFileDigest: d("a") })],
+  ["schema", schema, (m) => { m.schema = "engram.eval.judge-run-manifest/v1"; }], ["count", schema, (m) => { m.booleanTieBreakKeyCount = 0.5; }],
+  ["registry_digest", digest, (m) => { m.deterministicRegistry.deterministicUnresolvedDigest = "bad"; }],
+  ["registry_sha256", digest, (m) => { m.deterministicRegistry.deterministicUnresolvedSha256 = "bad"; }],
+  ["envelope_provenance", schema, (m) => Object.assign(m, { inputCacheProvenance: [{ primaryJudgeFileSha256: d("a") }] })],
+  ["envelope_unresolved", schema, (m) => Object.assign(m.unresolvedLedger, { a: { stage: "primary", status: "action_abstained" } })],
+  ["envelope_primary_seat", identity, (m) => { m.primarySeats[0]!.identity.rubricVersion = "other"; }],
+  ["tie_seat_rubric", identity, (m) => { m.tieBreakerSeat.identity.rubricVersion = "other"; }],
+])("%s", (_name, reason, change) => expect(parse(manifest(change))).toEqual({ ok: false, reason }));
+it.each([false, true])("manifest_primary_pairs group=%s", (group) => {
+  for (const extra of [false, true]) expect(parse(manifest((m) => Object.assign(group ? m.evidenceGroups[0]! : m, {
+    primaryJudges: extra ? [...m.primaryJudges, m.tieBreaker] : { ...m.primaryJudges } })))).toEqual({ ok: false, reason: identity });
+});
+const trap = () => { throw new Error("trap"); };
+it.each([null, 42, "x", [], {}, { get schema() { throw Object.defineProperty(new Error(), "message", { get: trap }); } },
+  { get schema() { throw new Proxy({}, { getPrototypeOf: trap }); } }])("manifest_hostile %#", (v) => expect(parse(v)).toEqual({ ok: false, reason: schema }));
