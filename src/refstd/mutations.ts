@@ -7,7 +7,7 @@ import {
   checkOracle, snapshotGenOptions,
   type DroppedCandidate, type MutationCase, type MutationOptions, type MutationReport,
 } from "./gen-types.js";
-import { collectMutationTargets } from "./mutation-targets.js";
+import { collectMutationPlan } from "./mutation-targets.js";
 
 export type { DroppedCandidate, MutationCase, MutationOptions, MutationReport };
 
@@ -29,32 +29,38 @@ export function buildMutations(options: MutationOptions): MutationResult {
   try {
     const snap = snapshotGenOptions(options, "mutation", false);
     if (!snap.ok) return snap;
-    const { codec, oracle, bound, values } = snap.value;
-    const grammar = analyzeGrammar(codec.records, codec.rootPath, bound, "refstd-mutation-bound-invalid");
+    const { codec, oracle, values } = snap.value;
+    const grammar = analyzeGrammar(codec.records, codec.rootPath, snap.value.bound, "refstd-mutation-bound-invalid");
     if (!grammar.ok) return grammar;
-    const targets = collectMutationTargets(grammar.value, codec, values);
-    const constraints = [
-      ...targets.map((t) => `${t.recordPath}::${t.constraint}`),
-      ...grammar.value.unreachableRecords.map((p) => `record:${p}::unreachable`),
-    ].sort(compareCodePoints);
+    const { bound } = grammar.value;
+    const plan = collectMutationPlan(grammar.value, codec, values);
+    const constraints = [...plan.keys()].sort(compareCodePoints);
     const kept: MutationCase[] = [];
     const dropped: DroppedCandidate[] = [];
     const coveredSet = new Set<string>();
-    let idx = 0;
-    for (const t of targets) {
-      const key = `${t.recordPath}::${t.constraint}`;
-      const tree = buildTree(grammar.value, codec, values, t.override);
-      if (!tree) continue;
-      const written = writeMessage(tree, codec);
-      if (!written.ok) continue;
-      const xml = dec(written.value);
-      const verdict = checkOracle("mutations", xml, oracle);
-      if (!verdict.ok) {
-        dropped.push({ target: key, candidate: xml, digest: digestOf(xml), code: verdict.code, reason: verdict.reason });
-        continue;
+    for (const key of constraints) {
+      const target = plan.get(key)!;
+      const attempted = new Set<string>();
+      for (const override of target.overrides) {
+        const tree = buildTree(grammar.value, codec, values, override, true);
+        if (!tree) continue;
+        const written = writeMessage(tree, codec);
+        if (!written.ok) continue;
+        const xml = dec(written.value);
+        if (attempted.has(xml)) continue;
+        attempted.add(xml);
+        const verdict = checkOracle("mutations", xml, oracle);
+        if (!verdict.ok) {
+          dropped.push({ target: key, candidate: xml, digest: digestOf(xml), code: verdict.code, reason: verdict.reason });
+          continue;
+        }
+        coveredSet.add(key);
+        kept.push({
+          id: `mut-${kept.length + 1}`, recordPath: target.recordPath, constraint: target.constraint,
+          xml, digest: digestOf(xml), receipt: verdict.receipt,
+        });
+        break;
       }
-      coveredSet.add(key);
-      kept.push({ id: `mut-${++idx}`, recordPath: t.recordPath, constraint: t.constraint, xml, digest: digestOf(xml), receipt: verdict.receipt });
     }
     const uncovered = constraints.filter((c) => !coveredSet.has(c));
     if (uncovered.length > 0) {
@@ -78,7 +84,7 @@ export function buildMutations(options: MutationOptions): MutationResult {
         constraints,
         covered,
         dropped,
-        summary: `mutations: ${kept.length} of ${kept.length} constraints refused, bound ${bound}`,
+        summary: `mutations: ${kept.length} of ${constraints.length} constraints refused, bound ${bound}`,
       },
     };
   } catch {

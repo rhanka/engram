@@ -1,21 +1,23 @@
 import { contentModel, type ContentModel, type ParticleNode } from "./grammar.js";
 import { compareCodePoints, indexRecords, type DeclarationRecord, type ElementRecord } from "./record.js";
-import type { GenFailure } from "./gen-types.js";
+import { MAX_BOUND, type GenFailure } from "./gen-types.js";
 
 export interface TypeUsage {
   readonly elemPath: string;
+  readonly fixed?: string | null;
   readonly ownerTypePath?: string;
   readonly attrPath?: string;
 }
 
 export interface GrammarAnalysis {
   readonly root: ElementRecord;
+  readonly bound: number;
   readonly models: ReadonlyMap<string, ContentModel>;
   readonly reachableRecords: ReadonlySet<string>;
   readonly unreachableRecords: readonly string[];
   readonly nullable: ReadonlyMap<string, boolean>;
   readonly typeReach: ReadonlyMap<string, readonly string[]>;
-  readonly typeUsers: ReadonlyMap<string, TypeUsage>;
+  readonly typeUsers: ReadonlyMap<string, readonly TypeUsage[]>;
   readonly particleOwner: ReadonlyMap<string, string>;
 }
 
@@ -36,7 +38,7 @@ function computeNullable(node: ParticleNode, out: Map<string, boolean>): boolean
 export function analyzeGrammar(
   records: readonly DeclarationRecord[],
   rootPath: string,
-  bound: number,
+  requestedBound: number | undefined,
   boundInvalidCode: string,
 ): { readonly ok: true; readonly value: GrammarAnalysis } | GenFailure {
   const indexed = indexRecords(records);
@@ -49,18 +51,19 @@ export function analyzeGrammar(
   const reachable = new Set<string>([root.path]);
   const nullable = new Map<string, boolean>();
   const typeReach = new Map<string, readonly string[]>();
-  const typeUsers = new Map<string, TypeUsage>();
+  const typeUsers = new Map<string, TypeUsage[]>();
+  let bound = requestedBound ?? 2;
   const particleOwner = new Map<string, string>();
   const queue: Array<{ typePath: string; chain: readonly string[]; usage: TypeUsage }> = [
-    { typePath: root.type, chain: [root.path], usage: { elemPath: root.path } },
+    { typePath: root.type, chain: [root.path], usage: { elemPath: root.path, fixed: root.fixed } },
   ];
   const queued = new Set<string>();
   while (queue.length > 0) {
     const cur = queue.shift()!;
-    if (!typeReach.has(cur.typePath)) {
-      typeReach.set(cur.typePath, cur.chain);
-      typeUsers.set(cur.typePath, cur.usage);
-    }
+    const usages = typeUsers.get(cur.typePath) ?? [];
+    usages.push(cur.usage);
+    typeUsers.set(cur.typePath, usages);
+    if (!cur.usage.attrPath && !typeReach.has(cur.typePath)) typeReach.set(cur.typePath, cur.chain);
     if (!/^[TEA]\{/.test(cur.typePath) || queued.has(cur.typePath)) continue;
     queued.add(cur.typePath);
     const cm = contentModel(records, cur.typePath);
@@ -74,7 +77,7 @@ export function analyzeGrammar(
         queue.push({
           typePath: attr.type,
           chain: cur.chain,
-          usage: { elemPath: cur.usage.elemPath, ownerTypePath: cur.typePath, attrPath: attr.path },
+          usage: { elemPath: cur.usage.elemPath, ownerTypePath: cur.typePath, attrPath: attr.path, fixed: attr.fixed },
         });
       }
     }
@@ -83,11 +86,14 @@ export function analyzeGrammar(
     const walk = (p: ParticleNode): GenFailure | null => {
       reachable.add(p.path);
       particleOwner.set(p.path, cur.typePath);
+      // The default permits both the minimum and one extra occurrence where the cap allows.
+      if (p.max === "unbounded" && requestedBound === undefined) bound = Math.max(bound, Math.min(MAX_BOUND, p.min + 1));
       if (p.max === "unbounded" && bound < p.min) {
         return { ok: false, code: boundInvalidCode, message: `bound N (${bound}) is below particle min (${p.min})`, path: p.path };
       }
+      if (p.max === 0) return null;
       if (p.kind === "element") {
-        queue.push({ typePath: p.type, chain: [...cur.chain, p.path], usage: { elemPath: p.path } });
+        queue.push({ typePath: p.type, chain: [...cur.chain, p.path], usage: { elemPath: p.path, fixed: p.fixed } });
         return null;
       }
       for (const c of p.children) {
@@ -102,6 +108,6 @@ export function analyzeGrammar(
   const unreachableRecords = [...indexed.value.byPath.keys()].filter((p) => !reachable.has(p)).sort(compareCodePoints);
   return {
     ok: true,
-    value: { root, models, reachableRecords: reachable, unreachableRecords, nullable, typeReach, typeUsers, particleOwner },
+    value: { root, bound, models, reachableRecords: reachable, unreachableRecords, nullable, typeReach, typeUsers, particleOwner },
   };
 }
