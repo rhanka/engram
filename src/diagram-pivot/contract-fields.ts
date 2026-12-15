@@ -1,4 +1,4 @@
-// engram.diagram-pivot/0.1.0 — closed pivot contract types and field tables.
+// Closed pivot contract types and field tables.
 // Design: r1 §1, r2 §3, owner decision 13/12 (0.x.y semver).
 import type { Refused } from "./port.js";
 
@@ -32,6 +32,9 @@ export const VIEW_EDGE_FIELDS = Object.freeze(["occurrence", "relation", "ends"]
 export const VIEW_EDGE_END_FIELDS = Object.freeze(["role", "occurrence"] as const);
 export const DIGESTS_FIELDS = Object.freeze(["document", "projection"] as const);
 export const GEOMETRY_FIELDS = Object.freeze(["view", "frame", "origin", "digest", "boxes", "routes"] as const);
+export const PLACEMENT_FIELDS = Object.freeze(["labels", "zoneBoxes", "provenance"] as const);
+export const GEOMETRY_FIELDS_0_2_0 = Object.freeze([...GEOMETRY_FIELDS, ...PLACEMENT_FIELDS] as const);
+export const PIVOT_PLACEMENT_FRAME = "engram-scene-px/1";
 export const BOX_REQUIRED = Object.freeze(["x", "y", "width", "height"] as const);
 export const BOX_FIELDS = Object.freeze([...BOX_REQUIRED, "z"] as const);
 export const POINT_FIELDS = Object.freeze(["x", "y"] as const);
@@ -114,6 +117,7 @@ export interface PivotBox {
   readonly z?: number;
 }
 export interface PivotPoint { readonly x: number; readonly y: number; }
+export type PivotPlacementProvenance = "author" | "approximate";
 export interface PivotGeometry {
   readonly view: string;
   readonly frame: string;
@@ -121,6 +125,9 @@ export interface PivotGeometry {
   readonly digest: string;
   readonly boxes: Readonly<Record<string, PivotBox>>;
   readonly routes: Readonly<Record<string, readonly PivotPoint[]>>;
+  readonly labels?: Readonly<Record<string, PivotBox>>;
+  readonly zoneBoxes?: Readonly<Record<string, PivotBox>>;
+  readonly provenance?: Readonly<Record<string, PivotPlacementProvenance>>;
 }
 export interface PivotDocument {
   readonly format: typeof PIVOT_FORMAT_0_1_0 | typeof PIVOT_FORMAT_0_2_0;
