@@ -1,9 +1,10 @@
 import { refuse } from "../check-internal.js";
 import { readXml } from "../xml-read.js";
-import type { XmlReadResult } from "../xml-read.js";
+import type { XmlElement, XmlReadResult } from "../xml-read.js";
 
 const XMI_NAMESPACE = "http://www.omg.org/spec/XMI/20131001";
 const UML_NAMESPACE_BASE = "http://www.omg.org/spec/UML/";
+const OLD_UML_NAMESPACE_BASE = "http://schema.omg.org/spec/UML/";
 const UML_NAMESPACE = UML_NAMESPACE_BASE + "20161101";
 const VERSION = "2.5.1";
 
@@ -13,6 +14,10 @@ function localName(name: string): string {
 
 function versionMismatch(path: string, message: string): XmlReadResult {
   return refuse([{ kind: "refused", code: "graph-codec-out-of-scope", path, message }]);
+}
+
+function isOtherUml(namespace: string): boolean {
+  return namespace.startsWith(UML_NAMESPACE_BASE) || namespace.startsWith(OLD_UML_NAMESPACE_BASE);
 }
 
 export function detectXmi(bytes: Uint8Array): XmlReadResult {
@@ -30,12 +35,19 @@ export function detectXmi(bytes: Uint8Array): XmlReadResult {
   }
 
   let hasPinnedUml = false;
+  const stack: XmlElement[] = [];
   for (const child of root.children) {
-    if (typeof child === "string" || !child.namespaceURI) continue;
-    const namespace = child.namespaceURI;
+    if (typeof child !== "string") stack.push(child);
+  }
+  while (stack.length > 0) {
+    const element = stack.pop()!;
+    const namespace = element.namespaceURI;
     if (namespace === UML_NAMESPACE) hasPinnedUml = true;
-    else if (namespace.startsWith(UML_NAMESPACE_BASE) || namespace.startsWith("http://schema.omg.org/spec/UML/")) {
+    else if (namespace && isOtherUml(namespace)) {
       return versionMismatch("xmi.uml", "expected UML version 2.5.1");
+    }
+    for (const child of element.children) {
+      if (typeof child !== "string") stack.push(child);
     }
   }
   if (!hasPinnedUml) return versionMismatch("xmi.uml", "expected a UML 2.5.1 element in the XMI document");
