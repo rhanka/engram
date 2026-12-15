@@ -2,8 +2,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Result } from "../src/status-confidence/diagnostics.js";
-import type { Link, LinkValidationContext } from "../src/status-confidence/link-id.js";
-import { buildLink, parseLinkLocator } from "../src/status-confidence/links.js";
+import { linkLocatorOf, type Link, type LinkValidationContext } from "../src/status-confidence/link-id.js";
+import { buildLink, parseLinkLocatorJcs } from "../src/status-confidence/links.js";
 
 const codes = (r: Result<unknown>): readonly string[] => (r.ok ? [] : r.diagnostics.map((d) => d.code));
 const fixture = (name: string): Record<string, unknown> =>
@@ -98,16 +98,33 @@ describe("buildLink", () => {
   });
 
   it("locator-jcs-duplicate-key", () => {
-    expect(codes(parseLinkLocator('{"page":1,"page":2}'))).toEqual(["SC_LINK_DUPLICATE_KEY"]);
-    expect(codes(parseLinkLocator('{"page":1,"\\u0070age":2}'))).toEqual(["SC_LINK_DUPLICATE_KEY"]);
-    expect(parseLinkLocator('{"page":2,"tab":"main"}')).toEqual({ ok: true, value: { page: 2, tab: "main" } });
+    expect(codes(parseLinkLocatorJcs('{"page":1,"page":2}'))).toEqual(["SC_LINK_DUPLICATE_KEY"]);
+    expect(codes(parseLinkLocatorJcs('{"page":1,"\\u0070age":2}'))).toEqual(["SC_LINK_DUPLICATE_KEY"]);
+    expect(parseLinkLocatorJcs('{"page":2,"tab":"main"}')).toEqual({ ok: true, value: { page: 2, tab: "main" } });
   });
 
   it("refuses-bad-locator-shape", () => {
     for (const bad of [{ page: 0 }, { tab: "" }, { slide: 1.5 }, { line: -3 }, { page: 1, extra: 2 }, { page: "2" }]) {
-      expect(codes(parseLinkLocator(bad))).toEqual(["SC_LINK_MALFORMED"]);
+      expect(codes(linkLocatorOf(bad))).toEqual(["SC_LINK_MALFORMED"]);
     }
     expect(codes(build({ ...external, locator: { page: 0 } }))).toEqual(["SC_LINK_MALFORMED"]);
+  });
+
+  it("r1_refuses-cyclic-link-record", () => {
+    const cyclicLink: Record<string, unknown> = { ...internal };
+    cyclicLink.self = cyclicLink;
+    expect(codes(build(cyclicLink))).toEqual(["SC_LINK_MALFORMED"]);
+    const cyclicCtx = { ...ctx } as Record<string, unknown>;
+    cyclicCtx.self = cyclicCtx;
+    expect(codes(build(internal, { ctx: cyclicCtx as unknown as LinkValidationContext }))).toEqual(["SC_LINK_MALFORMED"]);
+    expect(build(internal).ok).toBe(true);
+  });
+
+  it("r1_locator-must-be-an-object", () => {
+    expect(codes(build({ ...external, locator: '{"page":1}' }))).toEqual(["SC_LINK_MALFORMED"]);
+    expect(codes(linkLocatorOf('{"page":1}'))).toEqual(["SC_LINK_MALFORMED"]);
+    expect(codes(parseLinkLocatorJcs('{"page":1}'))).toEqual([]);
+    expect(parseLinkLocatorJcs('{"page":1}')).toEqual({ ok: true, value: { page: 1 } });
   });
 
   it("sc6-never-throws-malformed", () => {
@@ -116,12 +133,15 @@ describe("buildLink", () => {
     for (const input of [null, undefined, 42, "x", [], cyclic] as const) {
       let linkResult: Result<Link> | undefined;
       let locatorResult: Result<unknown> | undefined;
+      let jcsResult: Result<unknown> | undefined;
       expect(() => {
         linkResult = buildLink(input as never);
-        locatorResult = parseLinkLocator(input);
+        locatorResult = linkLocatorOf(input);
+        jcsResult = parseLinkLocatorJcs(input);
       }).not.toThrow();
       expect(codes(linkResult!)).toEqual(["SC_LINK_MALFORMED"]);
       expect(codes(locatorResult!)).toEqual(["SC_LINK_MALFORMED"]);
+      expect(codes(jcsResult!)).toEqual(["SC_LINK_MALFORMED"]);
     }
   });
 });

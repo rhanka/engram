@@ -2,48 +2,48 @@
 import { isRecord } from "../profile-validate.js";
 import { SUBJECT_TYPES, decodeSubjectSegment, subjectKeyOf, type SubjectType } from "./annotation.js";
 import { ok, refusal, refuse, type Result } from "./diagnostics.js";
-import { LINK_RELS, computeLinkId, type Link, type LinkLocator, type LinkRel, type LinkValidationContext } from "./link-id.js";
+import { LINK_RELS, computeLinkId, linkLocatorOf, type Link, type LinkLocator, type LinkRel, type LinkValidationContext } from "./link-id.js";
 import { scanJsonDuplicateKeys } from "./vocabulary-parse.js";
 
 const RELS = new Set<string>(LINK_RELS);
 const KINDS = new Set<string>(["internal", "external"]);
-const LOCATOR_KEYS = new Set(["page", "slide", "tab", "line"]);
 const TOKEN_KEYS = ["token", "secret", "api_key", "apikey", "auth"];
 type Rec = Record<string, unknown>;
 const malformed = (path: string, detail: string): Result<never> => refusal("SC_LINK_MALFORMED", path, detail);
 
-function locatorFrom(raw: Rec): Result<LinkLocator> {
-  if (Object.keys(raw).some((key) => !LOCATOR_KEYS.has(key))) return malformed("locator", "a locator carries page, slide, tab and line only");
-  const out: { page?: number; slide?: number; tab?: string; line?: number } = {};
-  for (const field of ["page", "slide", "line"] as const) {
-    const value = raw[field];
-    if (value === undefined) continue;
-    if (typeof value !== "number" || !Number.isInteger(value) || value < 1) return malformed(`locator.${field}`, "a locator number is a positive integer");
-    out[field] = value;
-  }
-  if (raw.tab !== undefined && (typeof raw.tab !== "string" || raw.tab === "")) return malformed("locator.tab", "a locator tab is a non-empty string");
-  if (typeof raw.tab === "string") out.tab = raw.tab;
-  return ok(Object.freeze(out) as LinkLocator);
+/**
+ * The `locator_jcs` boundary SC8 re-parses: text runs the §0 duplicate-key scan first, mapped to
+ * SC_LINK_DUPLICATE_KEY (erratum E2); an object goes through the locator boundary. Malformed input refuses.
+ */
+export function parseLinkLocatorJcs(i: unknown): Result<LinkLocator> {
+  try {
+    if (typeof i !== "string") return linkLocatorOf(i);
+    const scanned = scanJsonDuplicateKeys(i);
+    if (!scanned.ok) {
+      const first = scanned.diagnostics[0]!;
+      return refusal<LinkLocator>(first.code === "SC_VOCAB_DUPLICATE_KEY" ? "SC_LINK_DUPLICATE_KEY" : "SC_LINK_MALFORMED", first.path, first.detail);
+    }
+    let parsed: unknown;
+    try { parsed = JSON.parse(i); } catch { return malformed("locator", "not readable JSON text"); }
+    return linkLocatorOf(parsed);
+  } catch { return malformed("locator", "a locator is a plain object"); }
 }
 
-/**
- * The locator boundary SC8 re-parses from `locator_jcs`: text runs the §0 duplicate-key scan first, mapped to
- * SC_LINK_DUPLICATE_KEY (erratum E2); an object is validated directly. Malformed input refuses, never throws.
- */
-export function parseLinkLocator(i: unknown): Result<LinkLocator> {
-  try {
-    if (typeof i === "string") {
-      const scanned = scanJsonDuplicateKeys(i);
-      if (!scanned.ok) {
-        const first = scanned.diagnostics[0]!;
-        return refusal<LinkLocator>(first.code === "SC_VOCAB_DUPLICATE_KEY" ? "SC_LINK_DUPLICATE_KEY" : "SC_LINK_MALFORMED", first.path, first.detail);
-      }
-      let parsed: unknown;
-      try { parsed = JSON.parse(i); } catch { return malformed("locator", "not readable JSON text"); }
-      return isRecord(parsed) ? locatorFrom(parsed) : malformed("locator", "a locator is an object");
-    }
-    return isRecord(i) ? locatorFrom(i) : malformed("locator", "a locator is an object");
-  } catch { return malformed("locator", "a locator is a plain object"); }
+/** §0: a cyclic value is malformed — a link build carries plain, acyclic data, a record no reader may walk. */
+function acyclic(root: unknown): boolean {
+  const path = new Set<object>();
+  const done = new WeakSet<object>();
+  const walk = (value: unknown): boolean => {
+    if (typeof value !== "object" || value === null) return true;
+    if (path.has(value)) return false;
+    if (done.has(value)) return true;
+    path.add(value);
+    const plain = Object.keys(value).every((key) => walk((value as Rec)[key]));
+    path.delete(value);
+    if (plain) done.add(value);
+    return plain;
+  };
+  return walk(root);
 }
 
 /** Internal targets normalise once through SC2 `subjectKeyOf` (E3 encoding): decoded segments rebuild identically. */
@@ -93,7 +93,7 @@ function checkContext(raw: unknown): Result<LinkValidationContext> {
 }
 
 function buildChecked(i: unknown): Result<Link> {
-  if (!isRecord(i)) return malformed("link", "a link build carries a context and a link");
+  if (!isRecord(i) || !acyclic(i)) return malformed("link", "a link build carries plain, acyclic data");
   const checkedCtx = checkContext(i.ctx);
   if (!checkedCtx.ok) return refuse<Link>(...checkedCtx.diagnostics);
   const ctx = checkedCtx.value;
@@ -111,13 +111,16 @@ function buildChecked(i: unknown): Result<Link> {
   if (typeof raw.label !== "string") return malformed("link.label", "a link label is a string");
   let locator: LinkLocator | undefined;
   if (raw.locator !== undefined) {
-    const parsed = parseLinkLocator(raw.locator);
-    if (!parsed.ok) return refuse<Link>(...parsed.diagnostics);
-    locator = Object.keys(parsed.value).length > 0 ? parsed.value : undefined;
+    const checked = linkLocatorOf(raw.locator);
+    if (!checked.ok) return refuse<Link>(...checked.diagnostics);
+    if (Object.keys(checked.value).length > 0) locator = checked.value;
   }
-  const id = rel === "source"
-    ? (i.citationId as string)
-    : computeLinkId({ ontology: ctx.ontology, registry: ctx.registry, prefix: ctx.prefix, sourceId: raw.sourceId, rel, target: target.value, locator });
+  let id = i.citationId as string;
+  if (rel !== "source") {
+    const generated = computeLinkId({ ontology: ctx.ontology, registry: ctx.registry, prefix: ctx.prefix, sourceId: raw.sourceId, rel, target: target.value, locator });
+    if (!generated.ok) return refuse<Link>(...generated.diagnostics);
+    id = generated.value;
+  }
   if (raw.id !== undefined && raw.id !== id) return refusal("SC_LINK_ID_MISMATCH", "link.id", "the supplied id disagrees with the generated id");
   const link: Link = { kind: raw.kind as Link["kind"], sourceId: raw.sourceId, target: target.value, label: raw.label, rel, ...(locator ? { locator } : {}), id };
   return ok(Object.freeze(link));
