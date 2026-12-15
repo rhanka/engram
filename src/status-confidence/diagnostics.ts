@@ -41,7 +41,13 @@ export type ScDiagCode =
   | "SC_REALITY_CONFLICT"
   | "SC_REALITY_CONTRARY"
   | "SC_REALITY_INCOMPATIBLE"
-  | "SC_REALITY_MALFORMED";
+  | "SC_REALITY_MALFORMED"
+  | "SC_CSV_HEADER"
+  | "SC_CSV_DUPLICATE_KEY"
+  | "SC_CSV_ROW"
+  | "SC_CSV_CTX_MISMATCH"
+  | "SC_CSV_ID_MISMATCH"
+  | "SC_CSV_MALFORMED";
 
 /** One refusal: a closed code, the path it was found at, and a generic detail (never tenant data). */
 export interface ScDiagnostic {
