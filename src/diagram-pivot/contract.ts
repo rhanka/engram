@@ -12,11 +12,11 @@ import {
 } from "./contract-fields.js";
 import { checkDigest, checkNonBlank, checkObject, checkOptNonBlank, readViews } from "./contract-views.js";
 import { checkNesting } from "./nesting-check.js";
+import { validatePlacementGeometry } from "./contract-geometry.js";
 import { downgradePlacements, interpretPlacements, readGeometry } from "./placement-fields.js";
 
 export * from "./contract-fields.js";
 export { checkNesting, resolveNestingRelation, type NestingCheck, type NestingResolution } from "./nesting-check.js";
-
 export const PIVOT_SCHEMA = deepFreeze(schemaJson);
 export const PIVOT_SCHEMA_0_2_0 = deepFreeze(schemaJson020);
 
@@ -136,6 +136,8 @@ export function validatePivotDocument(value: unknown): PivotValidation {
   catch { return refuse([invalid("", "pivot could not be read")]); }
 }
 
+/** Checks shape, entry digests and 0.2.0 placement semantics. */
+export const validatePivotPlacements = (value: unknown) => validatePlacementGeometry(value, validatePivotDocument);
 /** Reads validated placements, deriving approximate flags for 0.1.0. */
 export function readPivotPlacements(value: unknown): ReturnType<typeof interpretPlacements> {
   try { return interpretPlacements(validatePivotDocument(value)); }
