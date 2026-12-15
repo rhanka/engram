@@ -8,13 +8,17 @@ const LINEAGES: readonly LineageRow[] = [
   { family: "fam-target", independence: "target" },
   { family: "fam-target-derivative", independence: "independent", derivedFrom: "fam-target" },
   { family: "fam-alpha-alias", independence: "independent", derivedFrom: "fam-alpha" },
+  { family: "fam-beta-alias", independence: "independent", derivedFrom: "fam-alpha" },
 ];
+const SOURCES = [...LINEAGES.map((row) => row.family), "fam-nowhere"]
+  .map((family) => ({ ledgerId: `ledger-${family}`, family }));
+const ctx = (over: Record<string, unknown> = {}) => ({ lineages: LINEAGES, sourceLedger: SOURCES, ...over });
 const cite = (family: string) => ({ ledgerId: `ledger-${family}`, locator: `locator:${family}`, family });
 function record(over: Record<string, unknown> = {}): ProvenanceRecord {
   return { element: "Capability", kind: "core-element", authoredFrom: "session-1", citations: [cite("fam-alpha"), cite("fam-beta")], trainingIndependence: "unverifiable", ...over } as ProvenanceRecord;
 }
 const check = (over: Record<string, unknown> = {}, requiredElements?: readonly string[]) =>
-  checkProvenance([record(over)], { lineages: LINEAGES, requiredElements });
+  checkProvenance([record(over)], ctx({ requiredElements }));
 const registry = (): ProvenanceRecord[] => R0_CORE_TYPES.map((element) => record({ element }));
 
 describe("N2 provenance: checkProvenance", () => {
@@ -24,8 +28,19 @@ describe("N2 provenance: checkProvenance", () => {
 
   it("accepts a bridge row on one lineage and a registry complete over the r0 types", () => {
     expect(check({ kind: "bridge-row", citations: [cite("fam-alpha")] })).toMatchObject({ status: "ok" });
-    expect(checkProvenance(registry(), { lineages: LINEAGES, requiredElements: R0_CORE_TYPES }))
+    expect(checkProvenance(registry(), ctx({ requiredElements: R0_CORE_TYPES })))
       .toMatchObject({ status: "ok", checked: R0_CORE_TYPES.length });
+  });
+
+  it("refuses a citation whose ledger id the source ledger does not hold", () => {
+    expect(checkProvenance([record({ citations: [cite("fam-alpha"), { ledgerId: "ledger-absent", locator: "locator:x", family: "fam-beta" }] })], ctx()))
+      .toMatchObject({ status: "refused", code: "refstd-provenance-source-missing", element: "Capability" });
+  });
+
+  it("refuses a citation whose declared family the source ledger does not own", () => {
+    const sourceLedger = [{ ledgerId: "ledger-fam-alpha", family: "fam-target" }, ...SOURCES.filter((row) => row.ledgerId !== "ledger-fam-alpha")];
+    expect(checkProvenance([record()], ctx({ sourceLedger })))
+      .toMatchObject({ status: "refused", code: "refstd-provenance-family-mismatch", element: "Capability" });
   });
 
   it("refuses a core element or a bridge row without authored_from", () => {
@@ -57,6 +72,23 @@ describe("N2 provenance: checkProvenance", () => {
       .toMatchObject({ status: "refused", code: "refstd-provenance-lineage-not-independent" });
   });
 
+  it("refuses two sibling families that share an ancestor", () => {
+    expect(check({ citations: [cite("fam-alpha-alias"), cite("fam-beta-alias")] }))
+      .toMatchObject({ status: "refused", code: "refstd-provenance-lineage-not-independent", element: "Capability" });
+  });
+
+  it("refuses an ancestry that is incomplete or cyclic", () => {
+    const orphan = [...LINEAGES, { family: "fam-orphan", independence: "independent", derivedFrom: "fam-absent" }];
+    expect(checkProvenance([record()], ctx({ lineages: orphan })))
+      .toMatchObject({ status: "refused", code: "refstd-provenance-lineage-missing" });
+    const loop = [...LINEAGES,
+      { family: "fam-loop-a", independence: "independent", derivedFrom: "fam-loop-b" },
+      { family: "fam-loop-b", independence: "independent", derivedFrom: "fam-loop-a" },
+    ];
+    expect(checkProvenance([record()], ctx({ lineages: loop })))
+      .toMatchObject({ status: "refused", code: "refstd-provenance-lineage-cycle" });
+  });
+
   it("does not count an unknown lineage", () => {
     expect(check({ citations: [cite("fam-alpha"), cite("fam-gamma")] }))
       .toMatchObject({ status: "refused", code: "refstd-provenance-lineage-unknown" });
@@ -66,23 +98,34 @@ describe("N2 provenance: checkProvenance", () => {
 
   it("refuses an r0 type without a provenance record", () => {
     const records = registry().filter((r) => r.element !== "DataAttribute");
-    expect(checkProvenance(records, { lineages: LINEAGES, requiredElements: R0_CORE_TYPES })).toMatchObject({
+    expect(checkProvenance(records, ctx({ requiredElements: R0_CORE_TYPES }))).toMatchObject({
       status: "refused", code: "refstd-provenance-record-missing", element: "DataAttribute",
     });
   });
 
   it("refuses a repeated record and closes malformed input without throwing", () => {
-    expect(checkProvenance([record(), record()], { lineages: LINEAGES }))
+    expect(checkProvenance([record(), record()], ctx()))
       .toMatchObject({ status: "refused", code: "refstd-provenance-invalid", element: "Capability" });
     const bads = [null, undefined, 42, "str", {}, [{ element: "Capability" }], [record({ kind: "relation" })],
       [record({ citations: "fam-alpha" })], [record({ citations: [{ ledgerId: "", locator: "l", family: "fam-alpha" }] })],
       [record({ citations: [{ ledgerId: "l", locator: "l", family: "fam-alpha", note: "x" }] })], [record({ note: "x" })]];
     for (const bad of bads) {
-      expect(checkProvenance(bad as never, { lineages: LINEAGES })).toMatchObject({ status: "refused", code: "refstd-provenance-invalid" });
+      expect(checkProvenance(bad as never, ctx())).toMatchObject({ status: "refused", code: "refstd-provenance-invalid" });
     }
     expect(checkProvenance([record()], null as never)).toMatchObject({ status: "refused", code: "refstd-provenance-invalid" });
-    expect(checkProvenance([record()], { lineages: null } as never)).toMatchObject({ status: "refused", code: "refstd-provenance-invalid" });
-    expect(checkProvenance([record()], { lineages: [{ family: "fam-alpha", independence: "free" }] } as never))
+    expect(checkProvenance([record()], ctx({ lineages: null }))).toMatchObject({ status: "refused", code: "refstd-provenance-invalid" });
+    expect(checkProvenance([record()], ctx({ sourceLedger: null }))).toMatchObject({ status: "refused", code: "refstd-provenance-invalid" });
+    expect(checkProvenance([record()], ctx({ lineages: [{ family: "fam-alpha", independence: "free" }] })))
       .toMatchObject({ status: "refused", code: "refstd-provenance-invalid" });
+  });
+
+  it("rejects non-enumerable, symbol and accessor extras", () => {
+    const hidden = { ...record() };
+    Object.defineProperty(hidden, "note", { value: "x", enumerable: false });
+    const symbol = { ...record(), [Symbol("note")]: "x" };
+    const accessor = { element: "Capability", kind: "core-element", authoredFrom: "session-1", citations: [cite("fam-alpha"), cite("fam-beta")], get trainingIndependence() { return "unverifiable"; } };
+    for (const bad of [hidden, symbol, accessor]) {
+      expect(checkProvenance([bad], ctx())).toMatchObject({ status: "refused", code: "refstd-provenance-invalid" });
+    }
   });
 });
