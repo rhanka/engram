@@ -4,7 +4,8 @@
 // and a document can never make a public result throw.
 import { createHash } from "node:crypto";
 
-const MAX_FIELDS = 8;
+/** Wider than the widest record the lot emits (a particle carries nine fields). */
+const MAX_FIELDS = 12;
 const MAX_ITEMS = 1_000_000;
 
 /** The own data fields of one plain record; null on a symbol, a hidden field or an accessor. */

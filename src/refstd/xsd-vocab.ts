@@ -29,6 +29,16 @@ export function vocabNode(node: XmlNode | undefined): XmlElement | null {
   return node !== undefined && typeof node !== "string" && node.namespaceURI === SCHEMA_VOCAB ? node : null;
 }
 
+/** The first unprefixed attribute the subset does not name here, or null. */
+export function strayAttrs(element: XmlElement, allowed: readonly string[]): string | null {
+  for (const attribute of element.attributes) {
+    if (attribute.namespaceURI !== null) continue;
+    const name = localName(attribute.name);
+    if (!allowed.includes(name)) return name;
+  }
+  return null;
+}
+
 /** Vocabulary children, `annotation` dropped: it carries nothing the records keep. */
 export function vocabChildren(element: XmlElement): XmlElement[] {
   const kept: XmlElement[] = [];

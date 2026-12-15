@@ -9,7 +9,7 @@ import { xsdFail, type SchemaDoc, type XsdResult } from "./xsd-load.js";
 import { attr, childLocal, vocabChildren } from "./xsd-vocab.js";
 import type { FlatBody, Max } from "./xsd-flat.js";
 
-export { attr, childLocal, localName, vocabChildren, vocabNode } from "./xsd-vocab.js";
+export { attr, childLocal, localName, strayAttrs, vocabChildren, vocabNode } from "./xsd-vocab.js";
 
 export interface Index {
   readonly types: Map<string, XmlElement>;

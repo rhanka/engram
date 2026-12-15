@@ -5,7 +5,7 @@
 import type { XmlElement } from "../diagram-pivot/xml-read.js";
 import { spend } from "./xsd-budget.js";
 import { xsdFail, type XsdResult } from "./xsd-load.js";
-import { attr, childLocal, ctxOf, onlyChildren, qnameOf, refKey, vocabChildren, type Ctx } from "./xsd-index.js";
+import { attr, childLocal, ctxOf, onlyChildren, qnameOf, refKey, strayAttrs, vocabChildren, type Ctx } from "./xsd-index.js";
 import { chainOf, typeOf, writeDatatype } from "./xsd-simple.js";
 import type { FlatAttribute, FlatBody, FlatGlobal } from "./xsd-flat.js";
 import type { AttributeUse } from "./record-types.js";
@@ -71,6 +71,10 @@ function attribute(element: XmlElement, ctx: Ctx, stack: readonly string[]): Xsd
   if (!use.ok) return use;
   const ref = attr(element, "ref");
   if (ref !== null) {
+    const carried = strayAttrs(element, ["ref", "use", "default", "fixed", "id", "type"]);
+    if (carried !== null) {
+      return xsdFail("refstd-xsd-unsupported", `attribute reference carries an attribute outside the subset: ${carried}`, carried);
+    }
     const stray = onlyChildren(element, []);
     if (attr(element, "type") !== null || !stray.ok) {
       return xsdFail("refstd-xsd-invalid", "attribute reference carries a type", ref);
@@ -102,6 +106,7 @@ export function attributeList(
   stack: readonly string[],
 ): XsdResult<readonly FlatAttribute[]> {
   const list: FlatAttribute[] = [];
+  const index = new Map<string, number>();
   for (const element of elements) {
     const held = spend(ctx.budget, stack, childLocal(element));
     if (held !== null) return held;
@@ -109,10 +114,16 @@ export function attributeList(
     if (local === "attribute") {
       const built = attribute(element, ctx, stack);
       if (!built.ok) return built;
-      append(list, built.value);
+      append(list, index, built.value);
     } else if (local === "attributeGroup") {
       const ref = attr(element, "ref");
       if (ref === null) return xsdFail("refstd-xsd-invalid", "attributeGroup without a reference", "attributeGroup");
+      const stray = strayAttrs(element, ["ref", "id"]);
+      if (stray !== null) {
+        return xsdFail("refstd-xsd-unsupported", `attributeGroup reference carries an attribute outside the subset: ${stray}`, stray);
+      }
+      const extra = onlyChildren(element, []);
+      if (!extra.ok) return xsdFail("refstd-xsd-invalid", `attributeGroup reference carries a member: ${ref}`, ref);
       const qname = qnameOf(ctx.namespace, ref);
       const key = refKey("attributeGroup", qname);
       if (stack.includes(key)) return xsdFail("refstd-xsd-cycle", `attributeGroup cycle: ${ref}`, ref);
@@ -120,7 +131,7 @@ export function attributeList(
       if (definition === undefined) return xsdFail("refstd-xsd-unresolved-ref", `attributeGroup not found: ${ref}`, ref);
       const members = attributeList(vocabChildren(definition), ctxOf(ctx.index, qname, ctx.body, ctx.budget), [...stack, key]);
       if (!members.ok) return members;
-      for (const member of members.value) append(list, member);
+      for (const member of members.value) append(list, index, member);
     } else {
       return xsdFail("refstd-xsd-unsupported", `attribute construct is outside the subset: ${local}`, local);
     }
@@ -128,23 +139,22 @@ export function attributeList(
   return { ok: true, value: list };
 }
 
-function append(list: FlatAttribute[], value: FlatAttribute): void {
-  const at = list.findIndex((existing) => existing.name === value.name);
-  if (at >= 0) list[at] = value;
-  else list.push(value);
+/** One value by name: the first position is kept, a later one replaces in place. */
+function append(list: FlatAttribute[], index: Map<string, number>, value: FlatAttribute): void {
+  const at = index.get(value.name);
+  if (at === undefined) {
+    index.set(value.name, list.length);
+    list.push(value);
+  } else list[at] = value;
 }
 
 /** A derivation step over its base: same-name replaces, `prohibited` removes. */
 export function merge(base: readonly FlatAttribute[], added: readonly FlatAttribute[]): FlatAttribute[] {
-  const merged = [...base];
+  const merged = new Map<string, FlatAttribute>();
+  for (const value of base) merged.set(value.name, value);
   for (const value of added) {
-    const at = merged.findIndex((existing) => existing.name === value.name);
-    if (value.use === "prohibited") {
-      if (at >= 0) merged.splice(at, 1);
-      continue;
-    }
-    if (at >= 0) merged[at] = value;
-    else merged.push(value);
+    if (value.use === "prohibited") merged.delete(value.name);
+    else merged.set(value.name, value);
   }
-  return merged;
+  return [...merged.values()];
 }
