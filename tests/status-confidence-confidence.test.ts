@@ -70,6 +70,17 @@ describe("computeConfidence", () => {
     expect(out.value.components).toEqual(f.zeroG.components);
   });
 
+  it("r1_zero-points-survives-rescaled-underflow", () => {
+    const pin: FormulaPin = { id: "underflow", version: "1.0.0" };
+    const doc: FormulaDoc = {
+      format: "engram.confidence-formula/v1", id: pin.id, version: pin.version, expression: "G",
+      components: ["a", "b"], weights: { a: 1000, b: Number.MIN_VALUE },
+      points: { a: { max: 100 }, b: { zero: 0 } },
+    };
+    const out = computeConfidence(doc, { a: "max", b: "zero" }, pin);
+    expect(out.ok && out.value.score).toBe(0);
+  });
+
   it("missing-value-no-default", () => {
     const docG = load(f.docG, f.pinG);
     expect(codes(computeConfidence(docG, { alpha: "hi", beta: "mid" }, f.pinG))).toEqual([
@@ -118,13 +129,18 @@ describe("computeConfidence", () => {
     expect(c.ok && c.value.score).toBe(100);
   });
 
-  it("refuses-invalid-result", () => {
+  it("r1_subnormal-weights-are-scale-invariant", () => {
     const pin: FormulaPin = { id: "subnormal", version: "1.0.0" };
-    const doc: FormulaDoc = {
-      format: "engram.confidence-formula/v1", id: pin.id, version: pin.version, expression: "G",
-      components: ["a"], weights: { a: Number.MIN_VALUE }, points: { a: { max: 100 } },
-    };
-    expect(codes(computeConfidence(doc, { a: "max" }, pin))).toEqual(["SC_FORMULA_INVALID_RESULT"]);
+    const mk = (expression: "G" | "C", pts: number): FormulaDoc => ({
+      format: "engram.confidence-formula/v1", id: pin.id, version: pin.version, expression,
+      components: ["a"], weights: { a: Number.MIN_VALUE }, points: { a: { p: pts } },
+    });
+    const cHalf = computeConfidence(mk("C", 0.5), { a: "p" }, pin);
+    const gHalf = computeConfidence(mk("G", 0.5), { a: "p" }, pin);
+    const gMax = computeConfidence(mk("G", 100), { a: "p" }, pin);
+    expect(cHalf.ok && cHalf.value.score).toBe(0.5);
+    expect(gHalf.ok && gHalf.value.score).toBe(0.5);
+    expect(gMax.ok && gMax.value.score).toBe(100);
   });
 
   it("sc5-never-throws-malformed", () => {

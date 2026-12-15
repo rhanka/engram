@@ -108,6 +108,36 @@ describe("confidence-parse", () => {
     }
   });
 
+  it("r1_supplementary-component-array-properties-refused", () => {
+    const cyclic: string[] & { self?: unknown } = [...f.docG.components];
+    cyclic.self = cyclic;
+    const hidden: string[] = [...f.docG.components];
+    Object.defineProperty(hidden, "extra", { value: 1, enumerable: false });
+    for (const components of [cyclic, hidden]) {
+      expect(codes(parseFormula({ ...clone(f.docG), components }, f.pinG))).toEqual(["SC_FORMULA_MALFORMED"]);
+    }
+  });
+
+  it("r1_shifting-proxy-cannot-desync-pin", () => {
+    const shifting = (after: number): Record<string, unknown> => {
+      const target = clone(f.docG);
+      let reads = 0;
+      const next = (key: string, real: unknown): unknown => (key === "id" && (reads += 1) > after ? "other" : real);
+      return new Proxy(target, {
+        get: (t, key, receiver) => next(String(key), Reflect.get(t, key, receiver)),
+        getOwnPropertyDescriptor: (t, key) => {
+          const desc = Reflect.getOwnPropertyDescriptor(t, key);
+          return desc === undefined ? undefined : { ...desc, value: next(String(key), desc.value) };
+        },
+      });
+    };
+    for (const after of [1, 2, 3, 4, 5]) {
+      const parsed = parseFormula(shifting(after), f.pinG);
+      if (parsed.ok) expect(parsed.value.id).toBe(f.pinG.id);
+    }
+    expect(parseFormula(shifting(6), f.pinG).ok).toBe(true);
+  });
+
   it("rejects-unknown-expression-or-format", () => {
     expect(codes(parseFormula({ ...clone(f.docG), expression: "H" }, f.pinG))).toEqual(["SC_FORMULA_MALFORMED"]);
     expect(codes(parseFormula({ ...clone(f.docG), format: "engram.confidence-formula/v2" }, f.pinG))).toEqual(["SC_FORMULA_MALFORMED"]);
