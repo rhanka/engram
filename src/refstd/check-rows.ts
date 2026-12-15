@@ -49,9 +49,10 @@ export function checkLayerRow(
     pushDiag(diags, "refstd-layer-membership", `${path}/kind`, row.id, `Duplicate layer for standard "${row.standard}" and kind "${row.kind}".`, { nodeId: row.id });
   }
   seenLayerKeys.add(key);
-  if (!LICENSE_STATUSES.has(row.license_status)) {
+  // Empty status is refused here; invalid nonempty statuses are refused once by checkCustodyFields below.
+  if (row.license_status === "") {
     pushDiag(diags, "refstd-column-invalid", `${path}/license_status`, row.id, `Invalid layer license_status "${String(row.license_status)}".`, { nodeId: row.id });
-  } else if (row.license_status !== "unverified" && !nonEmpty(row.license_ref)) {
+  } else if (LICENSE_STATUSES.has(row.license_status) && row.license_status !== "unverified" && !nonEmpty(row.license_ref)) {
     pushDiag(diags, "refstd-custody-violation", `${path}/license_ref`, row.id, "Layer leaving unverified requires license_ref.", { nodeId: row.id });
   }
   checkCustodyFields(row, path, row.id, false, diags, row.id);
