@@ -2,7 +2,7 @@
 import { parse as parseCsv } from "csv-parse/sync";
 import { sortDiagnostics, type EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
 import { makeRefstdDiagnostic, type RefstdDiagnosticCode } from "./codes.js";
-import { checkUniqueIds, type ParseRowsResult } from "./rows.js";
+import type { ParseRowsResult } from "./rows.js";
 import {
   MAPPING_BASIS_VALUES,
   MAPPING_COLUMNS,
@@ -14,9 +14,14 @@ import {
 
 const REQUIRED_BASE = ["id", "org_ref", "reference_ref", "match", "basis"] as const;
 const REQUIRED_PIN = ["reference_standard", "reference_version"] as const;
-const ALLOWED_SET: ReadonlySet<string> = new Set(MAPPING_COLUMNS);
+export const ALLOWED_SET: ReadonlySet<string> = new Set(MAPPING_COLUMNS);
 export const MATCH_SET: ReadonlySet<string> = new Set(MAPPING_MATCH_VALUES);
 export const BASIS_SET: ReadonlySet<string> = new Set(MAPPING_BASIS_VALUES);
+
+export interface IndexedMappingRow {
+  readonly row: MappingRow;
+  readonly index: number;
+}
 
 export const mappingDiag = (
   code: RefstdDiagnosticCode,
@@ -25,6 +30,19 @@ export const mappingDiag = (
   message: string,
   nodeId?: string,
 ): EngramDiagnostic => makeRefstdDiagnostic(code, subjectRef, message, { path, ...(nodeId ? { nodeId } : {}) });
+
+export function checkIndexedUniqueIds(entries: readonly IndexedMappingRow[], diags: EngramDiagnostic[]): void {
+  const seen = new Set<string>();
+  for (const { row, index } of entries) {
+    if (row.id === "") {
+      diags.push(mappingDiag("refstd-input-invalid", `/mappings/${index}/id`, `mappings[${index}]`, "Row id is required."));
+    } else if (seen.has(row.id)) {
+      diags.push(mappingDiag("refstd-input-invalid", `/mappings/${index}/id`, row.id, `Duplicate id "${row.id}".`, row.id));
+    } else {
+      seen.add(row.id);
+    }
+  }
+}
 
 function parseHeader(header: readonly string[], diags: EngramDiagnostic[]): Map<string, number> | null {
   const colIndex = new Map<string, number>();
@@ -64,24 +82,25 @@ export function validateMappingRowShape(row: MappingRow, idx: number, diags: Eng
   }
 }
 
-export function parseMappingCsvRaw(csv: unknown): { columns: readonly string[]; rows: MappingRow[]; diags: EngramDiagnostic[] } {
-  if (typeof csv !== "string") return { columns: [], rows: [], diags: [mappingDiag("refstd-input-invalid", "", "mappings", "CSV input must be a string.")] };
+export function parseMappingCsvRaw(csv: unknown): { columns: readonly string[]; entries: IndexedMappingRow[]; diags: EngramDiagnostic[] } {
+  if (typeof csv !== "string") return { columns: [], entries: [], diags: [mappingDiag("refstd-input-invalid", "", "mappings", "CSV input must be a string.")] };
   let records: string[][];
   try {
     records = parseCsv(csv, { bom: true, skip_empty_lines: true, trim: true, relax_column_count: true }) as string[][];
   } catch (err) {
-    return { columns: [], rows: [], diags: [mappingDiag("refstd-input-invalid", "", "mappings", err instanceof Error ? err.message : "Malformed CSV input.")] };
+    return { columns: [], entries: [], diags: [mappingDiag("refstd-input-invalid", "", "mappings", err instanceof Error ? err.message : "Malformed CSV input.")] };
   }
   const header = records[0];
-  if (!header) return { columns: [], rows: [], diags: [mappingDiag("refstd-input-invalid", "", "mappings", "CSV input has no header row.")] };
+  if (!header) return { columns: [], entries: [], diags: [mappingDiag("refstd-input-invalid", "", "mappings", "CSV input has no header row.")] };
+  const columns = [...header];
   const diags: EngramDiagnostic[] = [];
-  const colIndex = parseHeader(header, diags);
-  if (!colIndex) return { columns: header, rows: [], diags };
-  const rows: MappingRow[] = [];
+  const colIndex = parseHeader(columns, diags);
+  if (!colIndex) return { columns, entries: [], diags };
+  const entries: IndexedMappingRow[] = [];
   for (let i = 1; i < records.length; i++) {
     const cells = records[i]!;
-    if (cells.length !== header.length) {
-      diags.push(mappingDiag("refstd-input-invalid", `/mappings/${i}`, `row_${i}`, `Row ${i} has ${cells.length} fields; expected ${header.length}.`));
+    if (cells.length !== columns.length) {
+      diags.push(mappingDiag("refstd-input-invalid", `/mappings/${i}`, `row_${i}`, `Row ${i} has ${cells.length} fields; expected ${columns.length}.`));
       continue;
     }
     const get = (col: string): string => { const idx = colIndex.get(col); return idx === undefined ? "" : (cells[idx] ?? ""); };
@@ -96,16 +115,20 @@ export function parseMappingCsvRaw(csv: unknown): { columns: readonly string[]; 
       note: get("note"),
     };
     validateMappingRowShape(row, i, diags);
-    rows.push(row);
+    entries.push({ row, index: i });
   }
-  diags.push(...checkUniqueIds(rows, "mappings"));
-  return { columns: header, rows, diags };
+  checkIndexedUniqueIds(entries, diags);
+  return { columns, entries, diags };
 }
 
 /** Parse and structurally validate a reference-standard@1 mapping CSV; never throws. */
 export function parseMappingRows(csv: unknown): ParseRowsResult<MappingRow> {
-  const { columns, rows, diags } = parseMappingCsvRaw(csv);
-  return diags.length === 0
-    ? { ok: true, columns, rows, diagnostics: [] }
-    : { ok: false, columns, rows: [], diagnostics: sortDiagnostics(diags) };
+  try {
+    const { columns, entries, diags } = parseMappingCsvRaw(csv);
+    return diags.length === 0
+      ? { ok: true, columns: [...columns], rows: entries.map((e) => ({ ...e.row })), diagnostics: [] }
+      : { ok: false, columns: [...columns], rows: [], diagnostics: sortDiagnostics(diags) };
+  } catch (err) {
+    return { ok: false, columns: [], rows: [], diagnostics: [mappingDiag("refstd-input-invalid", "", "mappings", err instanceof Error ? err.message : "Malformed CSV input.")] };
+  }
 }
