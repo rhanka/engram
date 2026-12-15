@@ -12,11 +12,11 @@ export type RefstdSnapshotResult =
 const snapFail = (message: string): RefstdSnapshotResult =>
   ({ ok: false, diagnostic: makeRefstdDiagnostic("refstd-input-invalid", REFSTD_PROFILE_ID, message) });
 
-function ownDataCopy(row: unknown): Record<string, unknown> | null {
-  if (row === null || typeof row !== "object" || Array.isArray(row)) return null;
-  const descs = Object.getOwnPropertyDescriptors(row);
-  const out: Record<string, unknown> = {};
-  for (const key of Reflect.ownKeys(row)) {
+export function copyRefstdRecord(value: unknown): Record<string, unknown> | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const descs = Object.getOwnPropertyDescriptors(value);
+  const out: Record<string, unknown> = Object.create(null);
+  for (const key of Reflect.ownKeys(descs)) {
     if (typeof key !== "string") return null;
     const d = descs[key];
     if (d === undefined || !d.enumerable || !("value" in d)) return null;
@@ -26,22 +26,37 @@ function ownDataCopy(row: unknown): Record<string, unknown> | null {
 }
 
 function snapArray(value: unknown): readonly unknown[] | null {
-  if (!Array.isArray(value) || Object.getOwnPropertySymbols(value).length > 0) return null;
-  for (const key of Object.getOwnPropertyNames(value)) {
-    if (key === "length") continue;
-    const d = Object.getOwnPropertyDescriptor(value, key);
+  if (!Array.isArray(value)) return null;
+  const descs = Object.getOwnPropertyDescriptors(value as object);
+  const length: unknown = descs.length?.value;
+  if (typeof length !== "number" || !Number.isSafeInteger(length) || length < 0 ||
+      Reflect.ownKeys(descs).length !== length + 1) return null;
+  const out: unknown[] = [];
+  for (let i = 0; i < length; i++) {
+    const d = Object.hasOwn(descs, i) ? descs[i] : undefined;
     if (d === undefined || !d.enumerable || !("value" in d)) return null;
+    out.push(d.value);
   }
-  return [...value];
+  return out;
 }
+
+const isObjectValue = (value: unknown): boolean => value !== null && typeof value === "object";
 
 function snapRows<T>(value: unknown): T[] | null {
   const arr = snapArray(value);
   if (arr === null) return null;
   const rows: T[] = [];
   for (const row of arr) {
-    const copy = ownDataCopy(row);
+    const copy = copyRefstdRecord(row);
     if (copy === null || typeof copy.id !== "string") return null;
+    // Row records have at most one nested level for multiplicities.
+    for (const [key, value] of Object.entries(copy)) {
+      if (typeof value === "function") return null;
+      if (!isObjectValue(value)) continue;
+      const fields = copyRefstdRecord(value);
+      if (fields === null || Object.values(fields).some((field) => isObjectValue(field) || typeof field === "function")) return null;
+      copy[key] = fields;
+    }
     rows.push(copy as unknown as T);
   }
   return rows;
@@ -50,42 +65,25 @@ function snapRows<T>(value: unknown): T[] | null {
 /** Snapshot a check input once into detached plain copies; symbol, non-enumerable, or accessor extras refuse closed. */
 export function snapshotRefstdInput(input: unknown): RefstdSnapshotResult {
   try {
-    if (input === null || typeof input !== "object" || Array.isArray(input)) return snapFail("Input must be an object.");
-    const descs = Object.getOwnPropertyDescriptors(input);
-    for (const key of Reflect.ownKeys(input)) {
-      if (typeof key !== "string") return snapFail("Input carries a symbol property.");
-      const d = descs[key];
-      if (d === undefined || !d.enumerable || !("value" in d)) return snapFail("Input carries a non-enumerable or accessor property.");
-    }
-    const field = (k: string): unknown => descs[k]?.value;
-    const standards = snapRows<StandardRow>(field("standards"));
-    const layers = snapRows<LayerRow>(field("layers"));
-    const nodes = snapRows<NodeRow>(field("nodes"));
-    const relations = snapRows<RelationRow>(field("relations"));
+    const fields = copyRefstdRecord(input);
+    if (fields === null) return snapFail("Input must be an object with only enumerable string-keyed data properties.");
+    const { rulesPin: pinRaw, sliceNodeIds: sliceRaw } = fields;
+    const standards = snapRows<StandardRow>(fields.standards);
+    const layers = snapRows<LayerRow>(fields.layers);
+    const nodes = snapRows<NodeRow>(fields.nodes);
+    const relations = snapRows<RelationRow>(fields.relations);
     if (standards === null || layers === null || nodes === null || relations === null) {
       return snapFail("Fields standards/layers/nodes/relations must be arrays of plain rows with string id.");
     }
-    for (const rel of relations) {
-      const rec = rel as unknown as Record<string, unknown>;
-      for (const k of ["source_multiplicity", "target_multiplicity"] as const) {
-        const m = rec[k];
-        if (m !== undefined && m !== null && typeof m === "object") {
-          const copy = ownDataCopy(m);
-          if (copy === null) return snapFail("Relation multiplicity must be a plain data object.");
-          rec[k] = copy;
-        }
-      }
-    }
-    const pinRaw = field("rulesPin");
     let rulesPin: Pin | undefined;
     if (pinRaw !== undefined) {
-      const pin = ownDataCopy(pinRaw);
-      if (pin === null || pin.id !== REFSTD_RULES_PIN.id || pin.version !== REFSTD_RULES_PIN.version || pin.contentDigest !== REFSTD_RULES_PIN.contentDigest) {
+      const pin = copyRefstdRecord(pinRaw);
+      if (pin === null || Object.keys(pin).length !== 3 ||
+          pin.id !== REFSTD_RULES_PIN.id || pin.version !== REFSTD_RULES_PIN.version || pin.contentDigest !== REFSTD_RULES_PIN.contentDigest) {
         return snapFail("rulesPin does not match REFSTD_RULES_PIN.");
       }
       rulesPin = pin as unknown as Pin;
     }
-    const sliceRaw = field("sliceNodeIds");
     let sliceNodeIds: readonly string[] | undefined;
     if (sliceRaw !== undefined) {
       const slice = snapArray(sliceRaw);
@@ -93,7 +91,7 @@ export function snapshotRefstdInput(input: unknown): RefstdSnapshotResult {
       sliceNodeIds = slice as string[];
     }
     return { ok: true, input: { standards, layers, nodes, relations, ...(rulesPin !== undefined ? { rulesPin } : {}), ...(sliceNodeIds !== undefined ? { sliceNodeIds } : {}) } };
-  } catch (err) {
-    return snapFail(err instanceof Error ? err.message : "Input could not be read.");
+  } catch {
+    return snapFail("Input could not be read.");
   }
 }
