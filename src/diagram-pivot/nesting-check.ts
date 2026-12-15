@@ -85,9 +85,10 @@ function checkView(view: Record<string, unknown>, vi: number, ctx: Ctx, diags: C
     if (occ.has(raw.occurrence)) diags.push(diag("codec-nesting-invalid-tree", `${viewPath}.nodes[${ni}].occurrence`, `duplicate occurrence ${raw.occurrence} in view ${String(view.view)}; available occurrences: ${keysOf(occ)}`));
     else { const node = raw as unknown as PivotViewNode; occ.set(node.occurrence, node); unique.push({ viewNode: node, index: ni }); }
   });
-  const formal = new Map<string, string>();
+  const formal = new Map<string, string>(); const containers = new Set(unique.map(({ viewNode }) => viewNode.parent).filter((p): p is string => typeof p === "string"));
   for (const { viewNode: node, index } of unique) {
     const path = `${viewPath}.nodes[${index}]`; const hasParent = node.parent !== undefined; const hasRel = node.nestedBy !== undefined;
+    if (node.collapsed === true && !containers.has(node.occurrence)) diags.push(diag("codec-nesting-invalid-tree", `${path}.collapsed`, `occurrence ${node.occurrence} is folded but contains no child in view ${String(view.view)}; a folded leaf refuses; available occurrences: ${keysOf(occ)}`));
     if (hasRel && !hasParent) diags.push(diag("codec-nesting-invalid-tree", `${path}.nestedBy`, `nestedBy ${String(node.nestedBy)} has no parent occurrence; available occurrences: ${keysOf(occ)}`));
     if (!hasParent) continue;
     if (hasRel && typeof node.parent === "string") formal.set(node.occurrence, node.parent);
@@ -143,7 +144,7 @@ export function downgradePivotDocument(value: unknown): PivotValidation {
     if (!isRecord(value) || (value.format !== PIVOT_FORMAT_0_1_0 && value.format !== PIVOT_FORMAT_0_2_0)) return refuse([invalid("format", `format must be ${PIVOT_FORMAT_0_1_0} or ${PIVOT_FORMAT_0_2_0}`)]);
     const diags: CodecDiagnostic[] = [];
     (Array.isArray(value.views) ? value.views : []).forEach((view, vi) => { if (!isRecord(view)) return;
-      (Array.isArray(view.nodes) ? view.nodes : []).forEach((node, ni) => { if (isRecord(node) && node.nestedBy !== undefined) diags.push(diag("codec-nesting-invalid-relation", `views[${vi}].nodes[${ni}].nestedBy`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose formal nesting by relation ${String(node.nestedBy)}`)); });
+      (Array.isArray(view.nodes) ? view.nodes : []).forEach((node, ni) => { if (isRecord(node) && node.nestedBy !== undefined) diags.push(diag("codec-nesting-invalid-relation", `views[${vi}].nodes[${ni}].nestedBy`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose formal nesting by relation ${String(node.nestedBy)}`)); if (isRecord(node) && node.collapsed !== undefined) diags.push(diag("codec-nesting-invalid-relation", `views[${vi}].nodes[${ni}].collapsed`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose the collapse flag on occurrence ${String(node.occurrence)}`)); });
       if (Array.isArray(view.zones) && view.zones.length > 0) diags.push(diag("codec-nesting-invalid-relation", `views[${vi}].zones`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose ${view.zones.length} zone(s)`));
     });
     if (diags.length > 0) return refuse(diags);
