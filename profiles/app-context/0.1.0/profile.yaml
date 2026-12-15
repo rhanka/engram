@@ -1,0 +1,31 @@
+# Native skeleton for the app-context@0.1.0 compatibility coordinate (F6).
+# The corpus profile stays at profiles/app-context/v1/profile.yaml, which keeps the
+# full declarations, exact fields, IDs, digests and salts of app-context@1.
+id: app-context
+version: "0.1.0"
+default_language: en
+data_model: {format: engram.data-model/0.1.0}
+
+node_types:
+  Spec: &row
+    key: [id]
+    attributes: [{name: id, type: {kind: string}, nullable: false}]
+  SpecSection: *row
+  Requirement: *row
+  TrackWorkpackage: *row
+  TrackItem: *row
+  TrackDecision: *row
+  DataEntity: *row
+  DataField: *row
+  Route: *row
+  Component: *row
+  ApiEndpoint: *row
+  CodeSymbol: *row
+  File: *row
+  Commit: *row
+  Branch: *row
+  mcp_config_file: *row
+  mcp_server: *row
+  mcp_command: *row
+  mcp_package: *row
+  env_var: *row

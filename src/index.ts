@@ -835,6 +835,17 @@ export type {
   ProfileCompatibilityResult,
   ProfileNonBreakingChange,
 } from "./profile-bundle.js";
+export { buildProfileVersionIndex } from "./profile-version-index.js";
+export type {
+  ProfileVersionEntry,
+  ProfileVersionIndex,
+  ProfileVersionPin,
+  ProfileVersionRegistration,
+} from "./profile-version-index.js";
+export { canonicalTimingSchemaVersion, loadRepoKnowledgeNativeRelease } from "./repo-knowledge-contract.js";
+export { REPO_KNOWLEDGE_ASSET_MODEL, REPO_KNOWLEDGE_INDEX, resolveRepoKnowledgeProfileAsset } from "./repo-knowledge-assets.js";
+export type { RepoKnowledgeRefusalCode } from "./repo-knowledge-contract.js";
+export type { RepoKnowledgeAssetRefusalCode, RepoKnowledgeProfileAsset } from "./repo-knowledge-assets.js";
 export {
   EXTRACTION_CACHE_ENTRY_SCHEMA_V2,
   EXTRACTION_KEY_SCHEMA_V1,
