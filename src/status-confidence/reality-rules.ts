@@ -45,11 +45,20 @@ export interface RealityVerdict {
   readonly notices: readonly ScDiagnostic[];
 }
 
+function own(input: object, key: string): unknown {
+  if (!Object.hasOwn(input, key)) return undefined;
+  return Object.getOwnPropertyDescriptor(input, key)?.value;
+}
+
 function readCandidate(input: unknown): ValidatedCandidate | undefined {
   if (!isRecord(input)) return undefined;
-  const { value: axisValue, subjectKey, period } = input;
+  const axisValue: unknown = own(input, "value");
+  const subjectKey: unknown = own(input, "subjectKey");
+  const period: unknown = own(input, "period");
   if (typeof subjectKey !== "string" || typeof period !== "string" || !isRecord(axisValue)) return undefined;
-  const { axis, value, basis } = axisValue;
+  const axis: unknown = own(axisValue, "axis");
+  const value: unknown = own(axisValue, "value");
+  const basis: unknown = own(axisValue, "basis");
   if (axis !== "reality" || !realityCodes.has(value)) return undefined;
   const allowedBasis: readonly string[] = CANONICAL.reality.basis[value as RealityCode];
   if (typeof basis !== "string" || !allowedBasis.includes(basis)) return undefined;
@@ -58,7 +67,10 @@ function readCandidate(input: unknown): ValidatedCandidate | undefined {
 
 function readEvidence(input: unknown): Evidence | undefined {
   if (!isRecord(input)) return undefined;
-  const { kind, supports, subjectKey, period } = input;
+  const kind: unknown = own(input, "kind");
+  const supports: unknown = own(input, "supports");
+  const subjectKey: unknown = own(input, "subjectKey");
+  const period: unknown = own(input, "period");
   if (typeof kind !== "string" || !Object.hasOwn(compatibility, kind) || !realityCodes.has(supports) ||
       typeof subjectKey !== "string" || typeof period !== "string") return undefined;
   return { kind: kind as EvidenceKind, supports: supports as RealityCode, subjectKey, period };
@@ -117,12 +129,12 @@ export function evaluateReality(c: RealityCandidate, e: readonly Evidence[]): Re
     if (!Array.isArray(e)) return refusal("SC_REALITY_MALFORMED", "evidence", "expected an evidence array");
 
     const evidence: Evidence[] = [];
-    const length = e.length;
-    if (!Number.isInteger(length) || length < 0 || length > 0xffffffff) {
+    const length: unknown = own(e, "length");
+    if (typeof length !== "number" || !Number.isInteger(length) || length < 0 || length > 0xffffffff) {
       return refusal("SC_REALITY_MALFORMED", "evidence", "expected a valid evidence array length");
     }
     for (let index = 0; index < length; index++) {
-      const item = readEvidence(e[index]);
+      const item = readEvidence(own(e, String(index)));
       if (!item) return refusal("SC_REALITY_MALFORMED", `evidence[${index}]`, "expected scoped evidence with valid codes");
       evidence.push(item);
     }

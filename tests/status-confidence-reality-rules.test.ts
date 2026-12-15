@@ -16,8 +16,7 @@ const proposed = reality("proposed", "design");
 const inDesign = reality("in_design", "design");
 const unknown = reality("unknown", "unknown");
 const insufficient = [f.certification, f.fileExistence, f.target];
-const incompatible = "SC_REALITY_INCOMPATIBLE";
-const contrary = "SC_REALITY_CONTRARY";
+const incompatible = "SC_REALITY_INCOMPATIBLE"; const contrary = "SC_REALITY_CONTRARY";
 const conflict = "SC_REALITY_CONFLICT";
 const candidate = (value: AxisValue) => ({ value, subjectKey: f.observed.subjectKey, period: f.observed.period });
 
@@ -146,4 +145,26 @@ it("sc4-never-throws-malformed", () => {
   check(candidate(existing), [{ ...f.observed, subjectKey: 42 }]);
   check(candidate(existing), [{ ...f.otherSubject, kind: "bogus" }]);
   check(candidate(existing), [{ ...f.otherPeriod, supports: "bogus" }]);
+});
+
+const malformed = (c: unknown, e: unknown) => {
+  const r = evaluateReality(c as Parameters<typeof evaluateReality>[0], e as readonly Evidence[]);
+  expect(r.ok ? [] : r.diagnostics.map(({ code }) => code)).toEqual(["SC_REALITY_MALFORMED"]); };
+
+it("r1_inherited-mandatory-fields-refused", () => {
+  malformed(candidate(existing), [Object.create(f.observed)]); malformed(Object.create(candidate(existing)), [f.observed]);
+  malformed({ ...candidate(existing), value: Object.create(existing) }, [f.observed]);
+});
+
+it("r1_sparse-prototype-array-refused", () => {
+  const sparse = Array(1); Object.setPrototypeOf(sparse, { 0: f.observed });
+  malformed(candidate(existing), sparse); malformed(candidate(existing), Array(1));
+  const counted = [f.observed]; let calls = 0; Object.defineProperty(counted, "0", { get() { calls++; return f.observed; } });
+  malformed(candidate(existing), counted); expect(calls).toBe(0);
+});
+
+it("r1_throwing-getter-yields-malformed", () => {
+  let calls = 0; const boom = () => { calls++; throw new Error("boom"); };
+  malformed(candidate(existing), [{ get kind(): string { return boom(); } }]);
+  malformed({ get subjectKey(): string { return boom(); } }, [f.observed]); expect(calls).toBe(0);
 });
