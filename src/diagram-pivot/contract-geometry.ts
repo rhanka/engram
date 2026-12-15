@@ -81,9 +81,9 @@ export function validatePlacementGeometry(
     const forShape = mapData(value, (key, child) => key === "geometry" ? geometryForShape(child, nonFinite) : child);
     const shape = validateShape(forShape);
     if (shape.status === "refused") return shape;
-    // A non-finite coordinate has no RFC 8785 bytes to verify.
-    if (nonFinite.length) return { status: "refused", diagnostics: orderPlacementDiagnostics(nonFinite) };
     const pivot = value as PivotDocument;
+    // A non-finite coordinate has no RFC 8785 bytes to verify; IP2 key order runs first.
+    if (nonFinite.length) { const checked = checkPlacements(pivot); return checked.diagnostics.length ? { status: "refused", diagnostics: checked.diagnostics } : { status: "refused", diagnostics: orderPlacementDiagnostics(nonFinite) }; }
     const digest = verifyPivotGeometry(pivot);
     if (digest.status !== "ok") return digest;
     const { diagnostics, flags } = checkPlacements(pivot);

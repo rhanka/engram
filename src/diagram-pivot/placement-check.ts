@@ -1,5 +1,5 @@
 import { invalid } from "./check-internal.js";
-import type { PivotDocument, PivotGeometry, PivotView } from "./contract-fields.js";
+import { BOX_FIELDS, POINT_FIELDS, type PivotDocument, type PivotGeometry, type PivotView } from "./contract-fields.js";
 import { compareCodePoints } from "./order.js";
 import type { CodecDiagnostic } from "./port.js";
 import { PLACEMENT_CODE_KINDS, placementRefusal, type PlacementFlag, type PlacementRefusal } from "./placement-codes.js";
@@ -37,7 +37,13 @@ function parentFlags(view: PivotView, entry: PivotGeometry, path: string): Place
 const PLACED_MAPS = ["boxes", "routes", "labels", "zoneBoxes"] as const;
 type PlacedMap = (typeof PLACED_MAPS)[number];
 
+function nonFiniteOf(entry: PivotGeometry, key: string, path: string): PlacementRefusal | undefined {
+  for (const map of BOX_MAPS) { const box = (entry[map] ?? {})[key]; if (box === undefined) continue; for (const field of BOX_FIELDS) { const value = box[field]; if (typeof value === "number" && !Number.isFinite(value)) return placementRefusal("codec-placement-non-finite", `${path}.${map}.${key}.${field}`, `${field} must be finite`); } }
+  const route = entry.routes?.[key]; if (route !== undefined) for (let i = 0; i < route.length; i += 1) for (const field of POINT_FIELDS) { const value = route[i]![field]; if (typeof value === "number" && !Number.isFinite(value)) return placementRefusal("codec-placement-non-finite", `${path}.routes.${key}[${i}].${field}`, `${field} must be finite`); }
+  return undefined;
+}
 function checkEntry(entry: PivotGeometry, view: PivotView, path: string, diagnostics: PlacementDiagnostic[]): void {
+  const before = diagnostics.length;
   const nodes = new Set(view.nodes.map((node) => node.occurrence));
   const edges = new Set(view.edges.map((edge) => edge.occurrence));
   const zones = new Set((view.zones ?? []).map((zone) => zone.zone));
@@ -65,6 +71,8 @@ function checkEntry(entry: PivotGeometry, view: PivotView, path: string, diagnos
       diagnostics.push(placementRefusal("codec-placement-wrong-kind", `${path}.${wrongMap}.${key}`, `${key} cannot be placed in ${wrongMap}`));
       continue;
     }
+    const nonFinite = nonFiniteOf(entry, key, path);
+    if (nonFinite !== undefined) { diagnostics.push(nonFinite); continue; }
     if ((placedMaps.length > 0) !== Object.hasOwn(provenance, key)) {
       diagnostics.push(placementRefusal("codec-placement-provenance-missing", `${path}.provenance.${key}`, `${key} requires both placement and provenance`));
       continue;
@@ -88,7 +96,7 @@ function checkEntry(entry: PivotGeometry, view: PivotView, path: string, diagnos
     }
   }
   const expectedOrigin = Object.values(provenance).includes("author") ? "preserved" : "scene";
-  if (entry.origin !== expectedOrigin) diagnostics.push(invalid(`${path}.origin`, `origin must be ${expectedOrigin} for this provenance`));
+  if (diagnostics.length === before && entry.origin !== expectedOrigin) diagnostics.push(invalid(`${path}.origin`, `origin must be ${expectedOrigin} for this provenance`));
 }
 
 export function checkPlacements(pivot: PivotDocument): { diagnostics: PlacementDiagnostic[]; flags: PlacementFlag[] } {

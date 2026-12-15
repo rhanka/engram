@@ -35,7 +35,7 @@ function missingBinding(path: string, message: string, key?: string): FactsRead 
 const badRead = (path: string, message: string): FactsRead => ({ status: "unverified", diagnostics: [mismatch(path, message)] });
 type RelRow = CarrierSemanticSubgraph["relations"][number];
 function readNesting(view: CarrierViewDocument, drawn: ReadonlyMap<string, Drawn>, keyOfId: ReadonlyMap<string, string>, relationRows: ReadonlyMap<string, RelRow>): { readonly nesting: Map<string, NestingFact>; readonly zones: PivotZone[] } | FactsRead {
-  const nesting = new Map<string, NestingFact>(); const isNode = (key: string): boolean => drawn.get(key)?.ends.length === 0;
+  const nesting = new Map<string, NestingFact>(); const rowIndex = new Map<string, number>(); const isNode = (key: string): boolean => drawn.get(key)?.ends.length === 0;
   const rows = Array.isArray(view.nesting) ? view.nesting : [];
   for (let i = 0; i < rows.length; i += 1) {
     const row = rows[i] as unknown; const path = `view.nesting[${i}]`;
@@ -62,8 +62,14 @@ function readNesting(view: CarrierViewDocument, drawn: ReadonlyMap<string, Drawn
       if (relRow.ends[rule.containerEnd]?.entity !== parentEnt || relRow.ends[1 - rule.containerEnd]?.entity !== childEnt) return badTo(`nesting relation ${relation} runs ${relRow.ends[0]?.entity} to ${relRow.ends[1]?.entity}, so its container end is not ${parentEnt}`);
     }
     if (row.collapsed !== undefined && row.collapsed !== true) return badRead(`${path}.collapsed`, "collapsed is true when present");
-    nesting.set(childKey, { ...(parentKey === undefined ? {} : { parentKey }), ...(relation === undefined ? {} : { relation }), collapsed: row.collapsed === true });
+    nesting.set(childKey, { ...(parentKey === undefined ? {} : { parentKey }), ...(relation === undefined ? {} : { relation }), collapsed: row.collapsed === true }); rowIndex.set(childKey, i);
   }
+  for (const start of nesting.keys()) {
+    const seenAt = new Map<string, number>(); const chain: string[] = []; let cur: string | undefined = start;
+    while (cur !== undefined && nesting.has(cur)) { if (seenAt.has(cur)) return badRead(`view.nesting[${rowIndex.get(cur)}].parent`, `nesting parent forest contains a cycle through ${chain.slice(seenAt.get(cur)).join(" to ")}`); seenAt.set(cur, chain.length); chain.push(cur); cur = nesting.get(cur)?.parentKey; }
+  }
+  const parentKeys = new Set<string>(); for (const fact of nesting.values()) if (fact.parentKey !== undefined) parentKeys.add(fact.parentKey);
+  for (const [childKey, fact] of nesting) if (fact.collapsed && !parentKeys.has(childKey)) return badRead(`view.nesting[${rowIndex.get(childKey)}].collapsed`, `nesting occurrence ${childKey} is folded but contains no child in the baseline view`);
   const zones: PivotZone[] = []; const seenZones = new Set<string>(); const zoneRows = view.zones === undefined ? [] : view.zones;
   if (!Array.isArray(zoneRows)) return badRead("view.zones", "zones is an array");
   for (let i = 0; i < zoneRows.length; i += 1) {
