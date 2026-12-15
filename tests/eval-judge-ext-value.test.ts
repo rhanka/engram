@@ -1,7 +1,7 @@
 // L13ba (SPEC §2.6, §5.5, §13.2): closed field values, safe-integer base-unit amounts,
 // registered ISO-4217 currencies and field-path codec narrowing. The inventories below are
 // test registrations only; no currency or round list is pinned in the production module.
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { parseAmountValue, parseFieldValue, parseFieldValueForPath, type FieldCodec } from "../src/eval/judge-ext-value.js";
 const codec: FieldCodec = { currencies: new Set(["EUR", "USD"]), roundLabels: new Set(["seed", "series-a"]) };
 const noInventory: FieldCodec = { currencies: new Set<string>(), roundLabels: new Set<string>() };
@@ -9,47 +9,49 @@ const laxCurrency: FieldCodec = { currencies: new Set(["eur"]), roundLabels: new
 const arrayCodec = { currencies: ["EUR"], roundLabels: ["seed"] } as unknown as FieldCodec;
 describe("eval judge extension field values (L13ba, SPEC §2.6)", () => {
   it("extension_field_values_closed", () => {
-    for (const value of ["Acme", 1.5, true, { value: 1, currency: "EUR" }]) { expect(parseFieldValue(value, codec).ok).toBe(true); }
-    for (const value of [null, undefined, [], ["x"], {}, "", " x"]) { expect(parseFieldValue(value, codec).ok).toBe(false); }
-    for (const value of [Number.NaN, Number.POSITIVE_INFINITY, BigInt(1)]) { expect(parseFieldValue(value, codec).ok).toBe(false); }
-    for (const value of [{ value: 1 }, { currency: "EUR" }]) { expect(parseFieldValue(value, codec).ok).toBe(false); }
-    for (const value of [{ value: 1, currency: "EUR", extra: 1 }, { value: "1", currency: "EUR" }, new Date(0)]) {
-      expect(parseFieldValue(value, codec).ok).toBe(false);
-    }
-    const amount = { value: 1, currency: "EUR" };
-    const parsed = parseAmountValue(amount, codec);
-    expect(parsed).toEqual({ ok: true, value: { value: 1, currency: "EUR" } });
-    expect(parsed.ok && parsed.value !== amount).toBe(true);
-    expect(parseFieldValue(amount, arrayCodec).ok).toBe(false);
+    for (const value of ["Acme", 1.5, true, { value: 1, currency: "EUR" }]) { expect(parseFieldValue(value, codec)).toEqual({ ok: true, value }); }
+    for (const value of [null, undefined, [], ["x"], {}, "", " x", "x ", "  "]) { expect(parseFieldValue(value, codec).ok).toBe(false); }
+    for (const value of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, BigInt(1)]) { expect(parseFieldValue(value, codec).ok).toBe(false); }
+    for (const value of [{ value: 1 }, { currency: "EUR" }]) { expect(parseFieldValue(value, codec).ok).toBe(false); } for (const value of [{ value: 1, currency: "EUR", extra: 1 }, { value: "1", currency: "EUR" }, new Date(0)]) { expect(parseFieldValue(value, codec).ok).toBe(false); }
+    const amount = { value: 1, currency: "EUR" }; const parsed = parseAmountValue(amount, codec);
+    expect(parsed).toEqual({ ok: true, value: { value: 1, currency: "EUR" } }); expect(parsed.ok && parsed.value !== amount).toBe(true); expect(parseFieldValue(amount, arrayCodec).ok).toBe(false);
   });
   it("amount_safe_integer_base_units", () => {
-    for (const value of [0, 1, Number.MAX_SAFE_INTEGER]) { expect(parseAmountValue({ value, currency: "EUR" }, codec).ok).toBe(true); }
-    for (const value of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) { expect(parseAmountValue({ value, currency: "EUR" }, codec).ok).toBe(false); }
-    expect(parseAmountValue({ value: Number.MAX_SAFE_INTEGER + 1, currency: "EUR" }, codec).ok).toBe(false);
-    expect(parseAmountValue({ value: -0, currency: "EUR" }, codec).ok).toBe(false);
-    expect(parseAmountValue({ value: 1, currency: "EUR" }, arrayCodec).ok).toBe(false);
-    expect(parseAmountValue(null, codec).ok).toBe(false);
+    for (const value of [0, 1, Number.MAX_SAFE_INTEGER]) { expect(parseAmountValue({ value, currency: "EUR" }, codec)).toEqual({ ok: true, value: { value, currency: "EUR" } }); }
+    for (const value of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) { expect(parseAmountValue({ value, currency: "EUR" }, codec).ok).toBe(false); } expect(parseAmountValue({ value: Number.MAX_SAFE_INTEGER + 1, currency: "EUR" }, codec).ok).toBe(false);
+    const negZero = parseAmountValue({ value: -0, currency: "EUR" }, codec); expect(negZero).toEqual({ ok: true, value: { value: -0, currency: "EUR" } }); expect(negZero.ok ? Object.is(negZero.value.value, -0) && negZero.value.currency === "EUR" : false).toBe(true);
+    expect(parseAmountValue({ value: 1, currency: "EUR" }, arrayCodec).ok).toBe(false); expect(parseAmountValue(null, codec).ok).toBe(false);
   });
   it("amount_currency_closed", () => {
-    for (const currency of ["EUR", "USD"]) { expect(parseAmountValue({ value: 1, currency }, codec).ok).toBe(true); }
-    for (const currency of ["eur", "EU", "EURO", "E1R", "", " EUR"]) { expect(parseAmountValue({ value: 1, currency }, codec).ok).toBe(false); }
-    expect(parseAmountValue({ value: 1, currency: "GBP" }, codec).ok).toBe(false);
-    expect(parseAmountValue({ value: 1, currency: "eur" }, laxCurrency).ok).toBe(false);
-    expect(parseAmountValue({ value: 1, currency: "EUR" }, noInventory).ok).toBe(false);
-    expect(parseAmountValue({ value: 1, currency: 7 }, codec).ok).toBe(false);
+    for (const currency of ["EUR", "USD"]) { expect(parseAmountValue({ value: 1, currency }, codec)).toEqual({ ok: true, value: { value: 1, currency } }); }
+    for (const currency of ["eur", "EU", "EURO", "E1R", "", " EUR"]) { expect(parseAmountValue({ value: 1, currency }, codec).ok).toBe(false); } expect(parseAmountValue({ value: 1, currency: "GBP" }, codec).ok).toBe(false); expect(parseAmountValue({ value: 1, currency: "eur" }, laxCurrency).ok).toBe(false); expect(parseAmountValue({ value: 1, currency: "EUR" }, noInventory).ok).toBe(false); expect(parseAmountValue({ value: 1, currency: 7 }, codec).ok).toBe(false);
+    const malformedCurrency: FieldCodec = { currencies: new Set(["EUR", "EURO", "EU", "E1R", "eur", "EU1"]), roundLabels: new Set<string>() }; for (const currency of ["EURO", "EU", "E1R", "eur", "EU1"]) { expect(parseAmountValue({ value: 1, currency }, malformedCurrency).ok).toBe(false); }
   });
   it("field_path_codec_narrowing", () => {
-    for (const fieldPath of ["buyer", "investors[]"]) { expect(parseFieldValueForPath(fieldPath, "Fund X", codec).ok).toBe(true); }
-    for (const fieldPath of ["buyer", "investors[]"]) { expect(parseFieldValueForPath(fieldPath, " Fund X", codec).ok).toBe(false); }
-    for (const fieldPath of ["buyer", "investors[]"]) { expect(parseFieldValueForPath(fieldPath, 7, codec).ok).toBe(false); }
-    for (const fieldPath of ["raised_amount", "valuation_amount"]) {
-      expect(parseFieldValueForPath(fieldPath, { value: 1, currency: "EUR" }, codec).ok).toBe(true);
-    }
-    for (const fieldPath of ["raised_amount", "valuation_amount"]) { expect(parseFieldValueForPath(fieldPath, "EUR 1", codec).ok).toBe(false); }
-    expect(parseFieldValueForPath("round", "seed", codec).ok).toBe(true);
-    for (const label of ["series-b", " seed", ""]) { expect(parseFieldValueForPath("round", label, codec).ok).toBe(false); }
-    for (const month of ["2026-12", "0001-01"]) { expect(parseFieldValueForPath("event_month", month, codec).ok).toBe(true); }
-    for (const month of ["2026-00", "2026-13", "2026-1", "26-01", "2026-01-01"]) { expect(parseFieldValueForPath("event_month", month, codec).ok).toBe(false); }
-    for (const fieldPath of ["other", "", null]) { expect(parseFieldValueForPath(fieldPath, "x", codec).ok).toBe(false); }
+    for (const fieldPath of ["buyer", "investors[]"]) { expect(parseFieldValueForPath(fieldPath, "Fund X", codec).ok).toBe(true); } for (const fieldPath of ["buyer", "investors[]"]) { expect(parseFieldValueForPath(fieldPath, " Fund X", codec).ok).toBe(false); } for (const fieldPath of ["buyer", "investors[]"]) { expect(parseFieldValueForPath(fieldPath, 7, codec).ok).toBe(false); }
+    for (const fieldPath of ["raised_amount", "valuation_amount"]) { expect(parseFieldValueForPath(fieldPath, { value: 1, currency: "EUR" }, codec)).toEqual({ ok: true, value: { value: 1, currency: "EUR" } }); } for (const fieldPath of ["raised_amount", "valuation_amount"]) { expect(parseFieldValueForPath(fieldPath, "EUR 1", codec).ok).toBe(false); }
+    expect(parseFieldValueForPath("round", "seed", codec).ok).toBe(true); for (const label of ["series-b", " seed", ""]) { expect(parseFieldValueForPath("round", label, codec).ok).toBe(false); }
+    for (const month of ["2026-12", "0001-01"]) { expect(parseFieldValueForPath("event_month", month, codec).ok).toBe(true); } for (const month of ["2026-00", "2026-13", "2026-1", "26-01", "2026-01-01"]) { expect(parseFieldValueForPath("event_month", month, codec).ok).toBe(false); } for (const fieldPath of ["other", "", null]) { expect(parseFieldValueForPath(fieldPath, "x", codec).ok).toBe(false); }
+  });
+  it("amount_parser_never_throws", () => {
+    const throwingValue: Record<string, unknown> = { currency: "EUR" }; Object.defineProperty(throwingValue, "value", { enumerable: true, get(): never { throw new Error("boom"); } }); const throwingCurrency: Record<string, unknown> = { value: 1 }; Object.defineProperty(throwingCurrency, "currency", { enumerable: true, get(): never { throw new Error("boom"); } });
+    const revoked = Proxy.revocable<Record<string, unknown>>({}, {}); revoked.revoke(); const fakeSet = Object.create(Set.prototype) as unknown as Set<string>; const fakeCurrencyCodec = { currencies: fakeSet, roundLabels: new Set(["seed"]) } as unknown as FieldCodec; const fakeRoundCodec = { currencies: new Set(["EUR"]), roundLabels: fakeSet } as unknown as FieldCodec;
+    for (const bad of [throwingValue, throwingCurrency, revoked.proxy]) { expect(() => parseAmountValue(bad, codec)).not.toThrow(); expect(parseAmountValue(bad, codec).ok).toBe(false); expect(() => parseFieldValue(bad, codec)).not.toThrow(); expect(parseFieldValue(bad, codec).ok).toBe(false); expect(() => parseFieldValueForPath("raised_amount", bad, codec)).not.toThrow(); expect(parseFieldValueForPath("raised_amount", bad, codec).ok).toBe(false); }
+    expect(() => parseAmountValue({ value: 1, currency: "EUR" }, revoked.proxy as unknown as FieldCodec)).not.toThrow(); expect(parseAmountValue({ value: 1, currency: "EUR" }, revoked.proxy as unknown as FieldCodec).ok).toBe(false); expect(parseFieldValue("Acme", revoked.proxy as unknown as FieldCodec).ok).toBe(false); expect(parseFieldValueForPath("buyer", "Fund X", revoked.proxy as unknown as FieldCodec).ok).toBe(false);
+    expect(() => parseAmountValue({ value: 1, currency: "EUR" }, fakeCurrencyCodec)).not.toThrow(); expect(parseAmountValue({ value: 1, currency: "EUR" }, fakeCurrencyCodec).ok).toBe(false); expect(parseFieldValueForPath("round", "seed", fakeRoundCodec).ok).toBe(false); expect(parseFieldValueForPath("buyer", "Fund X", fakeCurrencyCodec).ok).toBe(false); expect(parseFieldValue("Acme", fakeCurrencyCodec).ok).toBe(false);
+    const throwingCodec: Record<string, unknown> = { roundLabels: new Set<string>() }; Object.defineProperty(throwingCodec, "currencies", { enumerable: true, get(): never { throw new Error("boom"); } }); expect(() => parseAmountValue({ value: 1, currency: "EUR" }, throwingCodec as unknown as FieldCodec)).not.toThrow(); expect(parseAmountValue({ value: 1, currency: "EUR" }, throwingCodec as unknown as FieldCodec).ok).toBe(false); expect(parseFieldValue("Acme", throwingCodec as unknown as FieldCodec).ok).toBe(false);
+  });
+  it("closed_own_enumerable_data_properties", () => {
+    const hiddenExtra: Record<string, unknown> = { value: 1, currency: "EUR" }; Object.defineProperty(hiddenExtra, "extra", { enumerable: false, value: 1 }); const symbolExtra = { value: 1, currency: "EUR", [Symbol("extra")]: 1 }; const hiddenCurrency: Record<string, unknown> = { extra: 1 }; Object.defineProperties(hiddenCurrency, { value: { enumerable: true, value: 1 }, currency: { enumerable: false, value: "EUR" } }); const hiddenValue: Record<string, unknown> = { currency: "EUR" }; Object.defineProperty(hiddenValue, "value", { enumerable: false, value: 1 });
+    for (const bad of [hiddenExtra, symbolExtra, hiddenCurrency, hiddenValue]) { expect(parseAmountValue(bad, codec).ok).toBe(false); expect(parseFieldValue(bad, codec).ok).toBe(false); expect(parseFieldValueForPath("raised_amount", bad, codec).ok).toBe(false); }
+    const codecHiddenExtra: Record<string, unknown> = { currencies: new Set(["EUR"]), roundLabels: new Set(["seed"]) }; Object.defineProperty(codecHiddenExtra, "extra", { enumerable: false, value: 1 }); const codecSymbolExtra = { currencies: new Set(["EUR"]), roundLabels: new Set(["seed"]), [Symbol("extra")]: 1 }; const codecHiddenInventory: Record<string, unknown> = { extra: 1, roundLabels: new Set(["seed"]) }; Object.defineProperty(codecHiddenInventory, "currencies", { enumerable: false, value: new Set(["EUR"]) });
+    for (const badCodec of [codecHiddenExtra, codecSymbolExtra, codecHiddenInventory]) { expect(parseFieldValue("Acme", badCodec as unknown as FieldCodec).ok).toBe(false); expect(parseAmountValue({ value: 1, currency: "EUR" }, badCodec as unknown as FieldCodec).ok).toBe(false); expect(parseFieldValueForPath("buyer", "Fund X", badCodec as unknown as FieldCodec).ok).toBe(false); }
+  });
+  it("codec_closed_each_inventory_and_prototype", () => {
+    expectTypeOf<FieldCodec>().toEqualTypeOf<{ readonly currencies: Set<string>; readonly roundLabels: Set<string> }>();
+    const extraKeyCodec = { currencies: new Set(["EUR"]), roundLabels: new Set(["seed"]), extra: 1 } as unknown as FieldCodec; const badCurrencies = { currencies: ["EUR"], roundLabels: new Set(["seed"]) } as unknown as FieldCodec; const badRoundLabels = { currencies: new Set(["EUR"]), roundLabels: ["seed"] } as unknown as FieldCodec; const missingCodec = { currencies: new Set(["EUR"]) } as unknown as FieldCodec;
+    for (const badCodec of [extraKeyCodec, badCurrencies, badRoundLabels, missingCodec, arrayCodec]) { expect(parseFieldValue("Acme", badCodec).ok).toBe(false); expect(parseFieldValueForPath("buyer", "Fund X", badCodec).ok).toBe(false); expect(parseFieldValueForPath("event_month", "2026-12", badCodec).ok).toBe(false); expect(parseFieldValueForPath("raised_amount", { value: 1, currency: "EUR" }, badCodec).ok).toBe(false); }
+    expect(parseAmountValue({ value: 1, currency: "EUR" }, badCurrencies).ok).toBe(false); expect(parseFieldValueForPath("round", "seed", badRoundLabels).ok).toBe(false);
+    const customProto = Object.assign(Object.create({ inherited: 1 }) as Record<string, unknown>, { value: 1, currency: "EUR" }); class AmountLike { readonly value = 1; readonly currency = "EUR"; } const nullProto = Object.assign(Object.create(null) as Record<string, unknown>, { value: 1, currency: "EUR" }); for (const bad of [customProto, new AmountLike()]) { expect(parseAmountValue(bad, codec).ok).toBe(false); expect(parseFieldValue(bad, codec).ok).toBe(false); expect(parseFieldValueForPath("raised_amount", bad, codec).ok).toBe(false); } expect(parseAmountValue(nullProto, codec)).toEqual({ ok: true, value: { value: 1, currency: "EUR" } });
   });
 });
