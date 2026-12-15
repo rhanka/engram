@@ -3,10 +3,10 @@ import schemaJson from "./schema/pivot-0.1.0.json" with { type: "json" };
 import schemaJson020 from "./schema/pivot-0.2.0.json" with { type: "json" };
 import { tryCanonicalBytes } from "../ontology-guardian/canonical.js";
 import type { CodecDiagnostic } from "./port.js";
-import { deepFreeze, invalid, isRecord, refuse } from "./check-internal.js";
+import { deepFreeze, invalid, isRecord, missing, refuse } from "./check-internal.js";
 import {
   DIGESTS_FIELDS, ELEMENT_FIELDS, ELEMENT_REQUIRED, PART_FIELDS,
-  PIVOT_FIELDS, PIVOT_FORMAT_0_1_0, PIVOT_FORMAT_0_2_0, PIVOT_REQUIRED, PROFILE_FIELDS,
+  PIVOT_FIELDS, PIVOT_FIELDS_0_2_0, PIVOT_FORMAT_0_1_0, PIVOT_FORMAT_0_2_0, PIVOT_REQUIRED, PROFILE_FIELDS,
   RELATION_FIELDS, RELATION_REQUIRED, REL_END_FIELDS, REL_END_REQUIRED, SOURCE_FIELDS, SOURCE_REF_FIELDS,
   type PivotDocument, type PivotValidation,
 } from "./contract-fields.js";
@@ -14,6 +14,7 @@ import { checkDigest, checkNonBlank, checkObject, checkOptNonBlank, readViews } 
 import { checkNesting } from "./nesting-check.js";
 import { validatePlacementGeometry } from "./contract-geometry.js";
 import { downgradePlacements, interpretPlacements, readGeometry } from "./placement-fields.js";
+import { metadataDowngradeLoss, readMetadata } from "./metadata-fields.js";
 
 export * from "./contract-fields.js";
 export { checkNesting, resolveNestingRelation, type NestingCheck, type NestingResolution } from "./nesting-check.js";
@@ -114,8 +115,12 @@ function validatePivot(value: unknown): PivotValidation {
   // Check the whole JSON domain before reading fields, including attribute trees and map keys.
   if (tryCanonicalBytes(value) === null) return refuse([invalid("", "pivot must be RFC 8785 JSON")]);
   const diagnostics: CodecDiagnostic[] = [];
-  if (!checkObject(value, PIVOT_FIELDS, PIVOT_REQUIRED, "", diagnostics)) return refuse(diagnostics);
+  if (!isRecord(value)) return refuse([invalid("", "pivot is an object")]);
   const is020 = value.format === PIVOT_FORMAT_0_2_0;
+  if (is020) {
+    for (const k of Object.keys(value)) if (!(PIVOT_FIELDS_0_2_0 as readonly string[]).includes(k)) diagnostics.push({ kind: "refused", code: "codec-metadata-unknown-field", message: `unknown field: ${k}`, path: k });
+    for (const f of PIVOT_REQUIRED) if (value[f] === undefined) diagnostics.push(missing(f, `${f} is required`));
+  } else checkObject(value, PIVOT_FIELDS, PIVOT_REQUIRED, "", diagnostics);
   if (value.format !== undefined && value.format !== PIVOT_FORMAT_0_1_0 && !is020) {
     diagnostics.push(invalid("format", `format must be ${PIVOT_FORMAT_0_1_0} or ${PIVOT_FORMAT_0_2_0}`));
   }
@@ -126,6 +131,7 @@ function validatePivot(value: unknown): PivotValidation {
   if (value.views !== undefined) readViews(value.views, "views", diagnostics, is020);
   if (value.digests !== undefined) readDigests(value.digests, "digests", diagnostics);
   if (value.geometry !== undefined) readGeometry(value.geometry, "geometry", diagnostics, is020);
+  if (is020 && value.metadata !== undefined) readMetadata(value.metadata, "metadata", diagnostics, value);
   if (diagnostics.length === 0 && is020) { const nesting = checkNesting(value as unknown as PivotDocument); if (nesting.status === "refused") diagnostics.push(...nesting.diagnostics); }
   return diagnostics.length === 0 ? { status: "ok", pivot: value as unknown as PivotDocument } : refuse(diagnostics);
 }
@@ -144,7 +150,12 @@ export function readPivotPlacements(value: unknown): ReturnType<typeof interpret
   catch { return refuse([invalid("geometry", "placements could not be read")]); }
 }
 
-/** Downgrades a validated pivot, refusing loss of nesting or placement data. */
+/** Downgrades a validated pivot, refusing loss of nesting, placement or metadata data. */
 export function downgradePivotDocument(value: unknown): PivotValidation {
-  return downgradePlacements(validatePivotDocument(value));
+  const checked = validatePivotDocument(value);
+  if (checked.status === "refused") return checked;
+  const down = downgradePlacements(checked);
+  const loss = metadataDowngradeLoss(checked.pivot);
+  if (loss.length === 0) return down;
+  return refuse([...(down.status === "refused" ? down.diagnostics : []), ...loss]);
 }
