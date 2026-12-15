@@ -25,7 +25,7 @@ export const VIEW_FIELDS = Object.freeze(["view", "name", "kind", "nodes", "edge
 export const VIEW_FIELDS_0_2_0 = Object.freeze([...VIEW_FIELDS, "zones"] as const);
 export const VIEW_NODE_REQUIRED = Object.freeze(["occurrence", "entity"] as const);
 export const VIEW_NODE_FIELDS = Object.freeze([...VIEW_NODE_REQUIRED, "parent"] as const);
-export const VIEW_NODE_FIELDS_0_2_0 = Object.freeze([...VIEW_NODE_REQUIRED, "parent", "nestedBy"] as const);
+export const VIEW_NODE_FIELDS_0_2_0 = Object.freeze([...VIEW_NODE_REQUIRED, "parent", "nestedBy", "collapsed"] as const);
 export const ZONE_REQUIRED = Object.freeze(["zone", "members"] as const);
 export const ZONE_FIELDS = Object.freeze([...ZONE_REQUIRED, "label"] as const);
 export const VIEW_EDGE_FIELDS = Object.freeze(["occurrence", "relation", "ends"] as const);
@@ -80,6 +80,8 @@ export interface PivotViewNode {
   readonly entity: string;
   readonly parent?: string;
   readonly nestedBy?: string;
+  /** Presentation only (r1 §4): present-and-true folds the box; omission opens it. */
+  readonly collapsed?: true;
 }
 export interface PivotZone {
   readonly zone: string;

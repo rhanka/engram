@@ -82,7 +82,8 @@
       "type": "object", "additionalProperties": false, "required": ["occurrence", "entity"],
       "properties": {
         "occurrence": { "$ref": "#/$defs/nonBlank" }, "entity": { "$ref": "#/$defs/nonBlank" },
-        "parent": { "$ref": "#/$defs/nonBlank" }, "nestedBy": { "$ref": "#/$defs/nonBlank" }
+        "parent": { "$ref": "#/$defs/nonBlank" }, "nestedBy": { "$ref": "#/$defs/nonBlank" },
+        "collapsed": { "const": true }
       }
     },
     "viewEdgeEnd": {
