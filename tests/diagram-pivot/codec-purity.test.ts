@@ -12,8 +12,11 @@ import { describe, expect, it } from "vitest";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SOURCE = resolve(HERE, "../../src/diagram-pivot");
-/** The one module outside the lot a codec may reach: the canonical twin. */
+/** Modules outside the lot a codec may reach: the canonical twin and the
+ * pinned ArchiMate matrix data (pure data, reached by nesting-check only). */
 const SANCTIONED = resolve(SOURCE, "../ontology-guardian/canonical.ts");
+const SANCTIONED_MATRIX = resolve(SOURCE, "../ontology-guardian/diagram-matrix-data.ts");
+const SANCTIONED_ALL = [SANCTIONED, SANCTIONED_MATRIX].sort();
 const FILES = ["carrier-json/codec.ts", "export.ts", "import.ts"] as const;
 
 const DENIED = [
@@ -40,7 +43,7 @@ type Dependency = "inside" | "sanctioned" | "escapes" | "missing";
 
 function dependency(file: string, specifier: string): { readonly where: Dependency; readonly target: string } {
   const target = resolve(dirname(file), specifier).replace(/\.js$/, ".ts");
-  if (target === SANCTIONED) return { where: "sanctioned", target };
+  if (target === SANCTIONED || target === SANCTIONED_MATRIX) return { where: "sanctioned", target };
   if (!target.startsWith(`${SOURCE}${sep}`)) return { where: "escapes", target };
   return { where: existsSync(target) ? "inside" : "missing", target };
 }
@@ -124,12 +127,14 @@ describe("codec-purity: carrier-json (E3 RED 3)", () => {
     // at all; a dependency that names no file is a finding, not a skip.
     expect(reached.escapes).toEqual([]);
     expect(reached.missing).toEqual([]);
-    expect(reached.sanctioned).toEqual([SANCTIONED]);
-    // The twin is allowlisted, not followed: its `node:crypto` half is the
-    // platform's digest seam, not a module the codec may read.
+    expect(reached.sanctioned).toEqual(SANCTIONED_ALL);
+    // The twins are allowlisted, not followed: the canonical `node:crypto`
+    // half is the platform's digest seam, not a module the codec may read.
     expect(reached.scanned.has(SANCTIONED)).toBe(false);
+    expect(reached.scanned.has(SANCTIONED_MATRIX)).toBe(false);
     // Any other module outside the lot is refused by name.
     expect(dependency(join(SOURCE, "import.ts"), "../../scripts/check-no-python.mjs").where).toBe("escapes");
     expect(dependency(join(SOURCE, "import.ts"), "../ontology-guardian/canonical.js").where).toBe("sanctioned");
+    expect(dependency(join(SOURCE, "nesting-check.ts"), "../ontology-guardian/diagram-matrix-data.js").where).toBe("sanctioned");
   });
 });

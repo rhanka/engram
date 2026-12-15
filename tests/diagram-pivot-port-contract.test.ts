@@ -335,6 +335,10 @@ const INVENTORY: ReadonlyArray<readonly [string, string]> = [
   ["codec-loss-missing", "refused"],
   ["codec-loss-repeated", "refused"],
   ["codec-loss-stray", "refused"],
+  ["codec-nesting-missing-relation", "refused"],
+  ["codec-nesting-invalid-relation", "refused"],
+  ["codec-nesting-ambiguous-relation", "refused"],
+  ["codec-nesting-invalid-tree", "refused"],
   ["codec-carrier-missing", "unverified"],
   ["codec-carrier-mismatch", "unverified"],
   ["codec-binding-missing", "unverified"],
@@ -353,7 +357,7 @@ const INVENTORY: ReadonlyArray<readonly [string, string]> = [
 describe("codec-port-contract: closed diagnostic inventory", () => {
   it("publishes exactly the ratified codes and kinds, in order", () => {
     expect(CODEC_DIAGNOSTICS.map((entry) => [entry.code, entry.kind])).toEqual(INVENTORY.map(([code, kind]) => [code, kind]));
-    expect(CODEC_DIAGNOSTICS).toHaveLength(41);
+    expect(CODEC_DIAGNOSTICS).toHaveLength(45);
   });
 
   it("holds the two codes E1 raises, each refused", () => {
