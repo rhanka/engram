@@ -29,12 +29,12 @@ const OCCURRENCE_KINDS = new Set<string>(["entity", "relation"]);
 const badKey = (path: string, detail: string): Result<never> => refusal("SC_ANN_BAD_SUBJECT_KEY", path, detail);
 
 /** E3: `%` first, then `/` — a segment never carries a literal separator or a bare percent. */
-export function encodeSubjectSegment(id: string): string {
+function encodeSubjectSegment(id: string): string {
   return id.replaceAll("%", "%25").replaceAll("/", "%2F");
 }
 
 /** E3: exact inverse of encodeSubjectSegment; any other escape refuses (null), never a guess. */
-export function decodeSubjectSegment(segment: string): string | null {
+function decodeSubjectSegment(segment: string): string | null {
   let out = "";
   for (let index = 0; index < segment.length; index += 1) {
     const char = segment[index]!;
@@ -64,16 +64,14 @@ export function subjectKeyOf(type: SubjectType, id: string, occ?: OccurrenceRef)
     }
     if (!isRecord(occ)) return badKey("occurrence", "an occurrence subject carries its parent, kind and id");
     if (typeof occ.kind !== "string" || !OCCURRENCE_KINDS.has(occ.kind)) return badKey("occurrence.kind", "an occurrence kind is entity or relation");
-    const occId = typeof occ.id === "string" && occ.id !== "" ? occ.id : typeof id === "string" ? id : "";
-    if (occId === "") return badKey("occurrence.id", "an occurrence id must be a non-empty string");
-    if (typeof occ.id === "string" && occ.id !== "" && typeof id === "string" && id !== "" && occ.id !== id) {
-      return badKey("occurrence.id", "the subject id and the occurrence id disagree");
+    if (typeof occ.id !== "string" || occ.id === "" || occ.id !== id) {
+      return badKey("occurrence.id", "the subject id and the occurrence id must agree as non-empty strings");
     }
     if (typeof occ.parent !== "string") return badKey("occurrence.parent", "an occurrence parent is a subject key");
     const parent = parseSubjectKey(occ.parent);
     if (!parent.ok || parent.value.subjectType !== "view") return badKey("occurrence.parent", "an occurrence parent must itself be a view key");
     if (keyOf("view", parent.value.subjectId) !== occ.parent) return badKey("occurrence.parent", "an occurrence parent is not in canonical encoded form");
-    return ok(`${occ.parent}/occurrence/${occ.kind}/${encodeSubjectSegment(occId)}`);
+    return ok(`${occ.parent}/occurrence/${occ.kind}/${encodeSubjectSegment(occ.id)}`);
   } catch {
     return badKey("subject", "a subject key must be built from plain strings");
   }
