@@ -6,7 +6,7 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { admitFeatureView, assertSurfacesClean, buildFeatureSurfaces, featureDigest, FeatureViewError, resolveFeatureEvidence, scanSurfaces } from "../../src/corpus/feature-view.js";
 import { configurationPins, FragmentCatalogue, snapshotFragment } from "../../src/corpus/fragment-input.js";
 import { gitObjectId } from "../../src/corpus/pilot-objects.js";
-import { admitCommittedPlan, type AdmittedCommittedPlan } from "../../src/corpus/sources.js";
+import { admitCommittedPlan, CommittedPlanError, isPrefixAdmission, liveCommittedPlanGit, prefixAdmissionSnapshot, type AdmittedCommittedPlan } from "../../src/corpus/sources.js";
 
 const sha = (data: string | Buffer): string => `sha256:${createHash("sha256").update(data).digest("hex")}`;
 // Planted marks and suffix-only answers are assembled at run time, never spelled in an allowed file.
@@ -421,4 +421,249 @@ test("a string literal naming a callee yields no call edge", async () => {
   const surfaces = await buildFeatureSurfaces(admitted);
   expect(surfaces.fragments[0]?.payload.nodes.map((n) => n.label)).toEqual(["alpha", "entry"]);
   expect(surfaces.fragments[0]?.payload.edges).toEqual([]);
+});
+
+const detachBuffer = (view: Uint8Array, ab: ArrayBuffer): void => {
+  (globalThis as unknown as { structuredClone: (value: unknown, options: { transfer: ArrayBuffer[] }) => unknown }).structuredClone(view, { transfer: [ab] });
+};
+
+test("r3_snapshot-mutation: prefixAdmissionSnapshot returns defensive copies", async () => {
+  const admitted = admit(repoOne, FILES_ONE, prefixMap());
+  const before = await buildFeatureSurfaces(admitted);
+  const digestBefore = featureDigest(admitted);
+  const snapOne = prefixAdmissionSnapshot(admitted);
+  const snapTwo = prefixAdmissionSnapshot(admitted);
+  expect(snapOne).toBeDefined();
+  expect(snapTwo).toBeDefined();
+  expect(snapOne).not.toBe(snapTwo);
+  expect(snapOne?.sources[0]?.bytes).not.toBe(snapTwo?.sources[0]?.bytes);
+  snapOne?.sources[0]?.bytes.fill(88);
+  expect(snapTwo?.sources[0]?.bytes.toString("utf8")).toBe(PREFIX);
+  expect(await buildFeatureSurfaces(admitted)).toEqual(before);
+  expect(featureDigest(admitted)).toBe(digestBefore);
+  const alpha = before.evidenceHandles.find((h) => h.token === "alpha") as NonNullable<(typeof before.evidenceHandles)[number]>;
+  expect(resolveFeatureEvidence(admitted, alpha).toString("utf8")).toBe("alpha");
+  expect(isPrefixAdmission(admitted)).toBe(true);
+  expect(isPrefixAdmission({ ...admitted })).toBe(false);
+});
+
+test("r3_dangling-private: a private caller emits no dangling call edge", async () => {
+  const text = "export function alpha() { return 1; }\nfunction helper() { alpha(); }\n";
+  const repo = buildRepo("dangleprivate", { [MAIN]: text, [HIDDEN]: HIDDEN_TEXT });
+  const files = { [MAIN]: text, [HIDDEN]: HIDDEN_TEXT };
+  const admitted = admit(repo, files, new Map([[MAIN_REF, Buffer.byteLength(text)]]));
+  const surfaces = await buildFeatureSurfaces(admitted);
+  expect(surfaces.fragments[0]?.payload.nodes.map((n) => n.label)).toEqual(["alpha"]);
+  expect(surfaces.fragments[0]?.payload.edges).toEqual([]);
+});
+
+test("r3_dangling-nested: a nested private caller emits no dangling call edge", async () => {
+  const text = "export function alpha() { return 1; }\nexport function entry() { function inner() { alpha(); } return inner(); }\n";
+  const repo = buildRepo("danglenested", { [MAIN]: text, [HIDDEN]: HIDDEN_TEXT });
+  const files = { [MAIN]: text, [HIDDEN]: HIDDEN_TEXT };
+  const admitted = admit(repo, files, new Map([[MAIN_REF, Buffer.byteLength(text)]]));
+  const surfaces = await buildFeatureSurfaces(admitted);
+  expect(surfaces.fragments[0]?.payload.nodes.map((n) => n.label)).toEqual(["alpha", "entry"]);
+  expect(surfaces.fragments[0]?.payload.edges).toEqual([]);
+});
+
+test("r3_admit-accessor-prefix-flip: the extractor never sees full bytes behind a flipping getter", async () => {
+  const spy = vi.fn((a: AdmittedCommittedPlan): AdmittedCommittedPlan => a);
+  const map = prefixMap();
+  let reads = 0;
+  const args: Record<string, unknown> = {
+    planText: planTextFor(repoOne, FILES_ONE), repoDir: repoOne.dir, purpose: "evaluation", split: "train", notice: NOTICE, extractor: spy,
+  };
+  Object.defineProperty(args, "prefixes", { enumerable: true, get() { return reads++ < 2 ? map : undefined; } });
+  const admitted = admitFeatureView(args as never);
+  expect(spy).toHaveBeenCalledTimes(1);
+  const seen = spy.mock.calls[0]?.[0] as AdmittedCommittedPlan;
+  expect(seen.sources.map((s) => s.bytes.toString("utf8"))).toEqual([PREFIX]);
+  const surfaces = await buildFeatureSurfaces(admitted);
+  expect(scanSurfaces(surfaces, forbiddenFor(repoOne, FULL_ONE))).toEqual([]);
+});
+
+test("r3_handle-accessor-twice: resolve reads each handle field once", async () => {
+  const admitted = admit(repoOne, FILES_ONE, prefixMap());
+  const surfaces = await buildFeatureSurfaces(admitted);
+  const alpha = surfaces.evidenceHandles.find((h) => h.token === "alpha") as NonNullable<(typeof surfaces.evidenceHandles)[number]>;
+  const entry = surfaces.evidenceHandles.find((h) => h.token === "entry") as NonNullable<(typeof surfaces.evidenceHandles)[number]>;
+  let startReads = 0, endReads = 0;
+  const handle: Record<string, unknown> = {
+    source_ref: MAIN_REF, source_sha256: alpha.source_sha256, slice_sha256: alpha.slice_sha256,
+    evidence_id: entry.evidence_id, role: alpha.role, token: alpha.token,
+  };
+  Object.defineProperties(handle, {
+    start: { enumerable: true, get() { return startReads++ === 0 ? alpha.start : entry.start; } },
+    end: { enumerable: true, get() { return endReads++ === 0 ? alpha.end : entry.end; } },
+  });
+  expect(() => resolveFeatureEvidence(admitted, handle as never)).toThrow(/corpus-feature-evidence/);
+});
+
+test("r3_scan-hidden-props: scanner sees non-enumerable, symbol, array-extra and Date-extra values", () => {
+  const nested: Record<string, unknown> = { clean: 1 };
+  Object.defineProperty(nested, "leak", { value: suffixMark, enumerable: false });
+  const symNested: Record<string, unknown> = { clean: 1 };
+  (symNested as Record<symbol, unknown>)[Symbol("s")] = suffixMark;
+  const arr: unknown[] = [1, 2];
+  (arr as unknown as Record<string, unknown>)["leak"] = suffixMark;
+  const buf = Buffer.from("AB", "utf8");
+  Object.defineProperty(buf, "leak", { value: suffixMark, enumerable: false });
+  const bufSym = Buffer.from("AB", "utf8");
+  (bufSym as unknown as Record<symbol, unknown>)[Symbol("s")] = suffixMark;
+  const date = new Date(NaN);
+  (date as unknown as Record<string, unknown>)["leak"] = suffixMark;
+  const got = [
+    scanSurfaces({ probe: nested }, [suffixMark]),
+    scanSurfaces({ probe: symNested }, [suffixMark]),
+    scanSurfaces({ probe: arr }, [suffixMark]),
+    scanSurfaces({ probe: buf }, [suffixMark]),
+    scanSurfaces({ probe: bufSym }, [suffixMark]),
+    scanSurfaces({ probe: date }, [suffixMark]),
+  ];
+  expect(got).toEqual([["probe"], ["probe"], ["probe"], ["probe"], ["probe"], ["probe"]]);
+});
+
+test("r3_scan-top-hidden: scanner sees hidden top-level surfaces", () => {
+  const top: Record<string, unknown> = {};
+  Object.defineProperty(top, "probe", { value: suffixMark, enumerable: false });
+  const sym = Symbol("probeSym");
+  const topSym: Record<string, unknown> = {};
+  (topSym as Record<symbol, unknown>)[sym] = suffixMark;
+  const topKey: Record<string, unknown> = {};
+  (topKey as Record<symbol, unknown>)[Symbol(suffixMark)] = 1;
+  const got = [scanSurfaces(top, [suffixMark]), scanSurfaces(topSym, [suffixMark]), scanSurfaces(topKey, [suffixMark])];
+  expect(got).toEqual([["probe"], [String(sym)], ["key#0"]]);
+});
+
+test("r3_scan-throwing-accessors: unreadable surfaces and needles fail closed", () => {
+  const nestedBad: Record<string, unknown> = {};
+  Object.defineProperty(nestedBad, "leak", { enumerable: true, get() { throw new Error("boom"); } });
+  const topBad: Record<string, unknown> = {};
+  Object.defineProperty(topBad, "probe", { enumerable: true, get() { throw new Error("boom"); } });
+  const badNeedles: string[] = ["needle"];
+  Object.defineProperty(badNeedles, "0", { enumerable: true, get() { throw new Error("boom"); } });
+  const got = [
+    scanSurfaces({ probe: nestedBad }, [suffixMark]),
+    scanSurfaces(topBad, [suffixMark]),
+    scanSurfaces({ probe: "clean" }, badNeedles),
+  ];
+  expect(got).toEqual([["probe"], ["probe"], ["probe"]]);
+});
+
+test("r3_scan-detached-buffer: a detached typed array fails closed", () => {
+  const ab = new ArrayBuffer(16);
+  const view = new Uint8Array(ab);
+  view.set(Buffer.from(suffixMark, "utf8"));
+  detachBuffer(view, ab);
+  expect(view.byteLength).toBe(0);
+  expect(scanSurfaces({ probe: view }, [suffixMark])).toEqual(["probe"]);
+});
+
+test("r3_admit-detach-blob: admission copies blob bytes inside the guarded boundary", () => {
+  const live = liveCommittedPlanGit();
+  let stash: { ab: ArrayBuffer; view: Uint8Array } | undefined;
+  const git = {
+    ...live,
+    readBlob: (repoDir: string, blob: string): Buffer => {
+      const bytes = live.readBlob(repoDir, blob);
+      if (blob !== repoOne.blobs[MAIN] || stash) return bytes;
+      const ab = new ArrayBuffer(bytes.length);
+      const view = new Uint8Array(ab);
+      view.set(bytes);
+      stash = { ab, view };
+      return Buffer.from(ab);
+    },
+  };
+  class DetachingPrefixes extends Map<string, number> {
+    override get(key: string): number | undefined {
+      if (key === MAIN_REF && stash) {
+        const held = stash;
+        stash = undefined;
+        detachBuffer(held.view, held.ab);
+      }
+      return super.get(key);
+    }
+  }
+  const spy = vi.fn((a: AdmittedCommittedPlan): AdmittedCommittedPlan => a);
+  const admitted = admitFeatureView({
+    planText: planTextFor(repoOne, FILES_ONE), repoDir: repoOne.dir, purpose: "evaluation", split: "train", notice: NOTICE,
+    git, prefixes: new DetachingPrefixes([[MAIN_REF, PREFIX_LEN]]), extractor: spy,
+  });
+  const seen = spy.mock.calls[0]?.[0] as AdmittedCommittedPlan;
+  expect(seen.sources[0]?.bytes.toString("utf8")).toBe(PREFIX);
+  expect(admitted.sources[0]?.bytes.toString("utf8")).toBe(PREFIX);
+  const deadGit = {
+    ...live,
+    readBlob: (repoDir: string, blob: string): Buffer => {
+      const bytes = live.readBlob(repoDir, blob);
+      const ab = new ArrayBuffer(bytes.length);
+      const view = new Uint8Array(ab);
+      view.set(bytes);
+      const out = Buffer.from(ab);
+      detachBuffer(view, ab);
+      return out;
+    },
+  };
+  let caught: unknown;
+  try {
+    admitFeatureView({
+      planText: planTextFor(repoOne, FILES_ONE), repoDir: repoOne.dir, purpose: "evaluation", split: "train", notice: NOTICE,
+      git: deadGit, prefixes: prefixMap(), extractor: (a: AdmittedCommittedPlan) => a,
+    });
+  } catch (error) { caught = error; }
+  expect(caught).toBeInstanceOf(CommittedPlanError);
+  expect((caught as CommittedPlanError).code).toBe("corpus-git-resolution");
+});
+
+test("r3_prefixes-nonmap: a non-Map prefix set fails closed", () => {
+  let caught: unknown;
+  try {
+    admitCommittedPlan({
+      planText: planTextFor(repoOne, FILES_ONE), repoDir: repoOne.dir, purpose: "evaluation", split: "train", notice: NOTICE,
+      prefixes: { get: () => PREFIX_LEN } as never, extractor: (a: AdmittedCommittedPlan) => a,
+    });
+  } catch (error) { caught = error; }
+  expect(caught).toBeInstanceOf(CommittedPlanError);
+  expect((caught as CommittedPlanError).code).toBe("corpus-prefix-invalid");
+});
+
+test("r3_closed-nullish: nullish and hostile admissions fail with typed errors", async () => {
+  await expect(buildFeatureSurfaces(null as never)).rejects.toThrow(/corpus-feature-unrestricted/);
+  expect(codeOf(() => featureDigest(null as never))).toBe("corpus-feature-unrestricted");
+  const admitted = admit(repoOne, FILES_ONE, prefixMap());
+  const surfaces = await buildFeatureSurfaces(admitted);
+  const handle = surfaces.evidenceHandles[0] as NonNullable<(typeof surfaces.evidenceHandles)[number]>;
+  expect(codeOf(() => resolveFeatureEvidence(admitted, null as never))).toBe("corpus-feature-evidence");
+  expect(codeOf(() => resolveFeatureEvidence(null as never, handle))).toBe("corpus-feature-unrestricted");
+  expect(codeOf(() => admitFeatureView(null as never))).toBe("corpus-feature-prefix");
+  const hostile = new Proxy({}, { get() { throw new Error("boom"); } });
+  await expect(buildFeatureSurfaces(hostile as never)).rejects.toThrow(/corpus-feature-unrestricted/);
+  expect(codeOf(() => featureDigest(hostile as never))).toBe("corpus-feature-unrestricted");
+});
+
+test("r3_bom-prefix: a BOM-prefixed prefix extracts with byte-exact offsets", async () => {
+  expect(scanSurfaces({ probe: Buffer.from([0xff, 0xfe, 0x41]) }, [suffixMark])).toEqual(["probe"]);
+  const bomBuffer = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(suffixMark, "utf8")]);
+  expect(scanSurfaces({ probe: bomBuffer }, [suffixMark])).toEqual(["probe"]);
+  const prefixText = "\ufeff" + PREFIX;
+  const text = prefixText + suffixText(suffixAnswer, suffixMark);
+  const repo = buildRepo("bom", { [MAIN]: text, [HIDDEN]: HIDDEN_TEXT });
+  const files = { [MAIN]: text, [HIDDEN]: HIDDEN_TEXT };
+  const admitted = admit(repo, files, new Map([[MAIN_REF, Buffer.byteLength(prefixText, "utf8")]]));
+  const surfaces = await buildFeatureSurfaces(admitted);
+  expect(surfaces.aliases).toEqual([
+    { source_ref: MAIN_REF, name: "alpha", start: 19, end: 24 },
+    { source_ref: MAIN_REF, name: "entry", start: 57, end: 62 },
+  ]);
+  expect(surfaces.fragments[0]?.payload.nodes.map((n) => n.source_location)).toEqual(["bytes:19-24", "bytes:57-62"]);
+  const callAt = Buffer.byteLength(text.slice(0, text.indexOf("return alpha()")), "utf8") + "return ".length;
+  expect(surfaces.fragments[0]?.payload.edges).toHaveLength(1);
+  expect(surfaces.fragments[0]?.payload.edges[0]).toMatchObject({
+    source: `${MAIN_REF}#entry`, target: `${MAIN_REF}#alpha`, source_location: `bytes:${callAt}-${callAt + 5}`,
+  });
+  for (const handle of surfaces.evidenceHandles) {
+    expect(resolveFeatureEvidence(admitted, handle).toString("utf8")).toBe(handle.token);
+  }
+  expect(scanSurfaces(surfaces, forbiddenFor(repo, text))).toEqual([]);
 });
