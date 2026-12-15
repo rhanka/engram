@@ -131,7 +131,7 @@ describe("toPivot (P2)", () => {
   it("validates against the P1 contract validator under the 0.x.y format", () => {
     const { pivot } = projected(makeEnvelope());
     expect(validatePivotDocument(pivot).status).toBe("ok");
-    expect(pivot.format).toBe("engram.diagram-pivot/0.1.0");
+    expect(pivot.format).toBe("engram.diagram-pivot/0.2.0");
     expect(pivot.format).toMatch(/^engram\.[a-z][a-z-]*\/0\.\d+\.\d+$/);
   });
 
