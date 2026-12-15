@@ -16,7 +16,18 @@ export type ScDiagCode =
   | "SC_ANN_NON_JCS_CONTEXT"
   | "SC_ANN_BAD_REVISION"
   | "SC_ANN_BAD_SUBJECT_KEY"
-  | "SC_ANN_MALFORMED";
+  | "SC_ANN_MALFORMED"
+  | "SC_LINK_REL_UNKNOWN"
+  | "SC_LINK_SCHEME"
+  | "SC_LINK_HOST"
+  | "SC_LINK_USERINFO"
+  | "SC_LINK_TOKEN_QUERY"
+  | "SC_LINK_SOURCE_MISSING"
+  | "SC_LINK_SOURCE_ID_REQUIRED"
+  | "SC_LINK_CITATION_ID_FORBIDDEN"
+  | "SC_LINK_ID_MISMATCH"
+  | "SC_LINK_MALFORMED"
+  | "SC_LINK_DUPLICATE_KEY";
 
 /** One refusal: a closed code, the path it was found at, and a generic detail (never tenant data). */
 export interface ScDiagnostic {
