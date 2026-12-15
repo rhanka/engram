@@ -39,7 +39,9 @@ export function makeRefstdDiagnostic(code: RefstdDiagnosticCode, subjectRef: str
   const safeCode: RefstdDiagnosticCode = isRefstdDiagnosticCode(code) ? code : "refstd-input-invalid";
   const safeSubject = typeof subjectRef === "string" && subjectRef.length > 0 ? subjectRef : REFSTD_PROFILE_ID;
   const safeMessage = typeof message === "string" && message.length > 0 ? message : safeCode;
-  const opt = (key: "path" | "nodeId" | "edgeIndex"): unknown => { try { return opts?.[key]; } catch { return undefined; } };
+  let options: Record<string, unknown> | undefined;
+  try { if (isVisibleRecord(opts)) options = opts; } catch { /* Ignore unreadable options. */ }
+  const opt = (key: "path" | "nodeId" | "edgeIndex"): unknown => { try { return options?.[key]; } catch { return undefined; } };
   const path = opt("path"), nodeId = opt("nodeId"), edgeIndex = opt("edgeIndex");
   return {
     origin: "engram",
@@ -66,95 +68,108 @@ export function resolveRefstdProfilePath(repoRoot?: string): string {
   }
 }
 
-const sameSet = (actual: readonly string[] | undefined, expected: readonly string[]): boolean => {
-  if (!Array.isArray(actual)) return false;
-  const a = new Set(actual); const e = new Set(expected);
-  return a.size === e.size && [...e].every((item) => a.has(item));
-};
+const sameSet = (actual: ReadonlySet<string>, expected: readonly string[]): boolean =>
+  actual.size === new Set(expected).size && expected.every((item) => actual.has(item));
 
-const hasHiddenExtras = (value: unknown): boolean => {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
-  if (Object.getOwnPropertySymbols(value).length > 0) return true;
-  return Object.getOwnPropertyNames(value).some((k) => !Object.prototype.propertyIsEnumerable.call(value, k));
-};
+function isVisibleRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value) &&
+    Reflect.ownKeys(value).every((key) => typeof key === "string" && Object.prototype.propertyIsEnumerable.call(value, key));
+}
+
+/** Snapshot dense, own string entries without calling array methods supplied by the profile. */
+function readProjection(value: unknown): Set<string> | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const length: unknown = value.length;
+  const keys = Reflect.ownKeys(value);
+  if (typeof length !== "number" || !Number.isInteger(length) || length < 0 || length >= keys.length) return undefined;
+  const endpoints = new Set<string>();
+  let count = 0;
+  for (const key of keys) {
+    if (key === "length") continue;
+    if (typeof key !== "string" || !Object.prototype.propertyIsEnumerable.call(value, key)) return undefined;
+    const index = Number(key);
+    if (!Number.isInteger(index) || index < 0 || index >= length || String(index) !== key) continue;
+    const endpoint: unknown = value[index];
+    if (typeof endpoint !== "string") return undefined;
+    endpoints.add(endpoint);
+    count++;
+  }
+  return count === length ? endpoints : undefined;
+}
 
 const failInput = (reason: string): { readonly ok: false; readonly code: "refstd-input-invalid"; readonly reason: string } => ({ ok: false, code: "refstd-input-invalid", reason });
+const failPair = (reason: string): RelationAdmission => ({ allowed: false, code: "refstd-input-invalid", reason });
 
 /** Verify a normalized profile matches R1's REFSTD_RULES_DESCRIPTOR; never throws. Profiles encode endpoint projections only, so exact pairs are enforced through R1 below. */
 export function verifyRefstdProfileMatchesRules(profile: NormalizedOntologyProfile): RefstdMatchResult {
   try {
-    if (profile === null || typeof profile !== "object" || Array.isArray(profile)) return failInput("Profile must be an object.");
-    if (hasHiddenExtras(profile)) return failInput("Profile carries symbol or non-enumerable extras.");
+    if (!isVisibleRecord(profile)) return failInput("Profile must be an object without hidden extras.");
     const id = profile.id; const version = profile.version;
     if (typeof id !== "string" || typeof version !== "string") return failInput("Profile id and version must be strings.");
     const profileRef = `${id}@${version}`;
     if (profileRef !== REFSTD_RULES_DESCRIPTOR.profile) return failInput(`Expected profile "${REFSTD_RULES_DESCRIPTOR.profile}", got "${profileRef}".`);
     const nodeTypes = profile.node_types; const relationTypes = profile.relation_types;
-    if (nodeTypes === null || typeof nodeTypes !== "object" || Array.isArray(nodeTypes) || relationTypes === null || typeof relationTypes !== "object" || Array.isArray(relationTypes)) {
-      return failInput("Profile node_types and relation_types must be objects.");
-    }
-    if (hasHiddenExtras(nodeTypes) || hasHiddenExtras(relationTypes)) return failInput("Profile inventories carry symbol or non-enumerable extras.");
+    if (!isVisibleRecord(nodeTypes) || !isVisibleRecord(relationTypes)) return failInput("Profile inventories must be objects without hidden extras.");
     const expectedNodes = Object.values(REFSTD_RULES_DESCRIPTOR.layerKinds).flat();
-    if (!sameSet(Object.keys(nodeTypes), expectedNodes)) return failInput("Profile node_types do not match R1 layerKinds.");
+    if (!sameSet(new Set(Object.keys(nodeTypes)), expectedNodes)) return failInput("Profile node_types do not match R1 layerKinds.");
     const matrix = REFSTD_RULES_DESCRIPTOR.relationMatrix as Record<string, readonly (readonly [string, string])[]>;
-    if (!sameSet(Object.keys(relationTypes), Object.keys(matrix))) return failInput("Profile relation_types do not match R1 relationMatrix.");
+    if (!sameSet(new Set(Object.keys(relationTypes)), Object.keys(matrix))) return failInput("Profile relation_types do not match R1 relationMatrix.");
     for (const [rel, pairs] of Object.entries(matrix)) {
-      if (!Object.hasOwn(relationTypes, rel)) return failInput(`Relation "${rel}" endpoints do not match R1 relationMatrix.`);
-      const spec: unknown = relationTypes[rel];
-      if (spec === null || typeof spec !== "object" || Array.isArray(spec) || hasHiddenExtras(spec)) return failInput(`Relation "${rel}" endpoints do not match R1 relationMatrix.`);
-      const typed = spec as { readonly source_types?: unknown; readonly target_types?: unknown };
-      const sources = typed.source_types; const targets = typed.target_types;
-      if (!sameSet(sources as readonly string[] | undefined, pairs.map((p) => p[0])) || !sameSet(targets as readonly string[] | undefined, pairs.map((p) => p[1]))) {
-        return failInput(`Relation "${rel}" endpoints do not match R1 relationMatrix.`);
-      }
-      const admitted = new Set<string>();
-      for (const s of sources as readonly string[]) for (const t of targets as readonly string[]) if (checkRelationAllowed(rel, s, t).allowed) admitted.add(`${s}->${t}`);
-      const expected = new Set(pairs.map(([s, t]) => `${s}->${t}`));
-      if (admitted.size !== expected.size || [...expected].some((pair) => !admitted.has(pair))) return failInput(`Relation "${rel}" pairs do not match R1 relationMatrix.`);
+      const mismatch = `Relation "${rel}" endpoints do not match R1 relationMatrix.`;
+      const spec = Object.hasOwn(relationTypes, rel) ? relationTypes[rel] : undefined;
+      if (!isVisibleRecord(spec)) return failInput(mismatch);
+      const sources = readProjection(spec.source_types);
+      const targets = readProjection(spec.target_types);
+      if (!sources || !targets || !sameSet(sources, pairs.map(([source]) => source)) ||
+        !sameSet(targets, pairs.map(([, target]) => target))) return failInput(mismatch);
     }
     return { ok: true };
-  } catch (err) {
-    return failInput(err instanceof Error ? err.message : "Profile verification failed.");
+  } catch {
+    return failInput("Profile verification failed.");
   }
 }
 
 /** Check one (relation, source, target) triple against a profile's projections and R1's exact pairs; never throws. */
 export function checkRefstdProfilePair(profile: NormalizedOntologyProfile, relationType: string, sourceType: string, targetType: string): RelationAdmission {
   try {
-    if (typeof relationType !== "string" || typeof sourceType !== "string" || typeof targetType !== "string") return { allowed: false, code: "refstd-input-invalid", reason: "Relation type and endpoints must be strings." };
-    if (profile === null || typeof profile !== "object" || Array.isArray(profile) || hasHiddenExtras(profile)) return { allowed: false, code: "refstd-input-invalid", reason: "Profile must be an object without hidden extras." };
-    const relationTypes: unknown = profile.relation_types;
-    if (relationTypes === null || typeof relationTypes !== "object" || Array.isArray(relationTypes) || hasHiddenExtras(relationTypes)) return { allowed: false, code: "refstd-input-invalid", reason: "Profile relation_types must be an object without hidden extras." };
-    if (!Object.hasOwn(relationTypes, relationType)) return { allowed: false, code: "refstd-input-invalid", reason: `Unknown relation type "${relationType}" in profile.` };
-    const spec: unknown = (relationTypes as Record<string, unknown>)[relationType];
-    if (spec === null || typeof spec !== "object" || Array.isArray(spec) || hasHiddenExtras(spec)) return { allowed: false, code: "refstd-input-invalid", reason: `Relation "${relationType}" spec must be a plain object.` };
+    if (typeof relationType !== "string" || typeof sourceType !== "string" || typeof targetType !== "string") return failPair("Relation type and endpoints must be strings.");
+    if (!isVisibleRecord(profile)) return failPair("Profile must be an object without hidden extras.");
+    const relationTypes = profile.relation_types;
+    if (!isVisibleRecord(relationTypes)) return failPair("Profile relation_types must be an object without hidden extras.");
+    if (!Object.hasOwn(relationTypes, relationType)) return failPair(`Unknown relation type "${relationType}" in profile.`);
+    const spec = relationTypes[relationType];
+    if (!isVisibleRecord(spec)) return failPair(`Relation "${relationType}" spec must be an object without hidden extras.`);
     const verdict = checkRelationAllowed(relationType, sourceType, targetType);
     if (!verdict.allowed) return { ...verdict };
-    const typed = spec as { readonly source_types?: unknown; readonly target_types?: unknown };
-    const sources = typed.source_types; const targets = typed.target_types;
-    if (!Array.isArray(sources) || !Array.isArray(targets) || !sources.includes(sourceType) || !targets.includes(targetType)) return { allowed: false, code: "refstd-relation-layer-disallowed", reason: `Profile relation "${relationType}" does not permit "${sourceType}" -> "${targetType}".` };
+    const sources = readProjection(spec.source_types);
+    const targets = readProjection(spec.target_types);
+    if (!sources || !targets) return failPair(`Relation "${relationType}" endpoint projections must be dense string arrays without hidden extras.`);
+    if (!sources.has(sourceType) || !targets.has(targetType)) return { allowed: false, code: "refstd-relation-layer-disallowed", reason: `Profile relation "${relationType}" does not permit "${sourceType}" -> "${targetType}".` };
     return { allowed: true };
-  } catch (err) {
-    return { allowed: false, code: "refstd-input-invalid", reason: err instanceof Error ? err.message : "Profile pair check failed." };
+  } catch {
+    return failPair("Profile pair check failed.");
   }
 }
 
 /** Load, validate, normalize, and rule-match the reference-standard@1 profile YAML; never throws. */
 export function loadRefstdProfile(profilePath?: string): RefstdProfileLoadResult {
   try {
-    if (profilePath !== undefined && typeof profilePath !== "string") {
-      return failInput("Profile path must be a string.");
-    }
+    if (profilePath !== undefined && typeof profilePath !== "string") return failInput("Profile path must be a string.");
     const targetPath = profilePath === undefined ? resolveRefstdProfilePath() : resolve(profilePath);
     if (!existsSync(targetPath)) return failInput(`Profile YAML not found at "${targetPath}".`);
-    const raw = readFileSync(targetPath, "utf8");
-    const parsed = parseOntologyProfile(raw, targetPath);
+    const parsed = parseOntologyProfile(readFileSync(targetPath, "utf8"), targetPath);
     const errors = validateOntologyProfile(parsed);
     if (errors.length > 0) return failInput(`Profile validation failed: ${errors.join("; ")}`);
     const profile = normalizeOntologyProfile(parsed, targetPath);
     const matched = verifyRefstdProfileMatchesRules(profile);
     return matched.ok ? { ok: true, profile } : matched;
   } catch (err) {
-    return failInput(err instanceof Error ? err.message : "Failed to load profile YAML.");
+    try {
+      const message: unknown = err instanceof Error ? err.message : undefined;
+      if (typeof message === "string") return failInput(message);
+    } catch {
+      // A thrown value can itself have throwing accessors.
+    }
+    return failInput("Failed to load profile YAML.");
   }
 }
