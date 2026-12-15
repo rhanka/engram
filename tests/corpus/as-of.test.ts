@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   AsOfError, selectAsOf, type AsOfEditEvent, type AsOfOptions, type AsOfQuery, type AsOfSupport,
 } from "../../src/corpus/as-of.js";
@@ -209,6 +209,79 @@ describe("C02 as-of selection", () => {
     expect(atPin2.revision_only).toEqual([]);
     expect(atPin2.withdrawn_assertion_ids).toEqual(["a1", "r1"]);
     expect(selectAsOf([...supports].reverse(), query("5", [["auth-a", "2"]]), { edits })).toEqual(atPin2);
+  });
+
+  it("r3_executes the injected memory visibility port through the product entry", async () => {
+    // The fixture port stands in for the memory contract: the product entry must load it
+    // exactly once and let its verdict, never a test-side import, decide visibility.
+    const calls: { interval: unknown; cursor: string; asOf: unknown }[] = [];
+    let factories = 0;
+    vi.doMock("../../engram-memory/dist/index.js", () => {
+      factories += 1;
+      return {
+        isVisibleAtDualAsOf: (interval: unknown, cursor: string, asOf: unknown) => {
+          calls.push({ interval, cursor, asOf });
+          return cursor === "1";
+        },
+      };
+    });
+    vi.resetModules();
+    try {
+      const product = await import("../../src/corpus/as-of.js");
+      const supports = [
+        interval({ assertion_id: "a1", authority: "auth-a", system_cursor: "1", valid_from_ms: "1", valid_to_ms: "10" }),
+        interval({ assertion_id: "a2", authority: "auth-a", system_cursor: "2", valid_from_ms: "1", valid_to_ms: "10" }),
+      ];
+      const picked = product.selectAsOf(supports, query("5", [["auth-a", "9"]]));
+      expect(factories).toBe(1);
+      expect(calls[0]).toEqual({ interval: { t: 1, t_end: 10 }, cursor: "1", asOf: { valid_as_of: 5, system_as_of: "9" } });
+      // Both supports satisfy the interval, yet only the port's own verdict survives.
+      expect(picked.eligible_assertion_ids).toEqual(["a1"]);
+    } finally {
+      vi.doUnmock("../../engram-memory/dist/index.js");
+      vi.resetModules();
+    }
+  });
+
+  it("r3_refuses a withdrawal that forward-references an assertion introduced at a later cursor", () => {
+    const supports: AsOfSupport[] = [
+      interval({ assertion_id: "early", authority: "auth-a", system_cursor: "1", valid_from_ms: "1", valid_to_ms: "10" }),
+      interval({ assertion_id: "late", authority: "auth-a", system_cursor: "2", valid_from_ms: "1", valid_to_ms: "10" }),
+    ];
+    const forward: AsOfEditEvent[] = [{ authority: "auth-a", system_cursor: "1", withdraw_assertion_ids: ["late"] }];
+    // At cursor 1 `late` is not introduced yet: closed refusal at pin 2, never a silent collapse.
+    refused(() => selectAsOf(supports, query("5", [["auth-a", "2"]]), { edits: forward }), "unknown-withdrawal");
+    refused(() => selectAsOf(supports, query("5", [["auth-a", "1"]]), { edits: forward }), "unknown-withdrawal");
+    // A backward reference stays admitted at its own position and inert before it.
+    const backward: AsOfEditEvent[] = [{ authority: "auth-a", system_cursor: "2", withdraw_assertion_ids: ["early"] }];
+    expect(selectAsOf(supports, query("5", [["auth-a", "2"]]), { edits: backward }).eligible_assertion_ids).toEqual(["late"]);
+    expect(selectAsOf(supports, query("5", [["auth-a", "1"]]), { edits: backward }).eligible_assertion_ids).toEqual(["early"]);
+  });
+
+  it("r3_applies successive replacements at their own journal positions", () => {
+    const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+    const pin = validateBackendTemplate(readFileSync(join(repo, "tests/fixtures/corpus/backend-template-v1.json"), "utf8"));
+    const slotKey = slotKeyFor("default_backend", ["default_backend"], "tiny", "route_dispatch", []);
+    const slotSupport = (id: string, obj: string, cursor: string): AsOfSupport => ({
+      ...interval({ assertion_id: id, authority: "auth-a", system_cursor: cursor, valid_from_ms: "1", valid_to_ms: "10" }),
+      fact_key: digestFor("engram-corpus/fact/v1", ["tiny", "route_dispatch", "default_backend", ["entity", obj], []]),
+      slot_key: slotKey, scope_ref: "tiny", subject_id: "route_dispatch", predicate: "default_backend",
+    });
+    const supports = [slotSupport("b-blue", "route_blue", "1"), slotSupport("b-green", "route_green", "2"), slotSupport("b-red", "route_red", "3")];
+    const edits: AsOfEditEvent[] = [
+      { authority: "auth-a", system_cursor: "2", replacements: [{ assertion_id: "b-green", expected_predecessor_assertion_id: "b-blue", withdraw_assertion_ids: ["b-blue"] }] },
+      { authority: "auth-a", system_cursor: "3", replacements: [{ assertion_id: "b-red", expected_predecessor_assertion_id: "b-green", withdraw_assertion_ids: ["b-green"] }] },
+    ];
+    const at = (cursor: string) => selectAsOf(supports, query("5", [["auth-a", cursor]]), { pin, edits });
+    expect(at("1").eligible_assertion_ids).toEqual(["b-blue"]);
+    expect(at("2").eligible_assertion_ids).toEqual(["b-green"]);
+    expect(at("2").withdrawn_assertion_ids).toEqual(["b-blue"]);
+    const last = at("3");
+    expect(last.eligible_assertion_ids).toEqual(["b-red"]);
+    expect(last.withdrawn_assertion_ids).toEqual(["b-blue", "b-green"]);
+    expect(last.applied_replacement_assertion_ids).toEqual(["b-green", "b-red"]);
+    // Journal order, not array order, chains the replacements.
+    expect(selectAsOf(supports, query("5", [["auth-a", "3"]]), { pin, edits: [...edits].reverse() })).toEqual(last);
   });
 
   it("folds C01 slot replacements across cursor boundaries and refuses conflicting or unauthorized slots", () => {
