@@ -9,19 +9,10 @@ import type { FieldOperand, MaskedEvent, QuoteSpan } from "../src/eval/judge-ext
 const span = (start: number, end: number, quote: string): QuoteSpan => ({ start, end, quote });
 
 const event = (tx_locus_id: string, entity: string, quote: string): MaskedEvent => ({
-  tx_locus_id,
-  eventType: "acquisition",
-  mentionRole: "target",
-  entity,
-  anchors: {},
-  evidence: [span(0, quote.length, quote)],
+  tx_locus_id, eventType: "acquisition", mentionRole: "target", entity, anchors: {}, evidence: [span(0, quote.length, quote)],
 });
 
-const operand = (value: FieldValue, tx_locus_id: string, quote: string): FieldOperand => ({
-  value,
-  tx_locus_id,
-  quote: span(0, quote.length, quote),
-});
+const operand = (value: FieldValue, tx_locus_id: string, quote: string): FieldOperand => ({ value, tx_locus_id, quote: span(0, quote.length, quote) });
 
 it("event_pair_swap_invariant", () => {
   const zulu = event("C1#T2", "Zulu", "zul");
@@ -127,23 +118,33 @@ it("utf16_codeunit_order_both_paths", () => {
 it("canonical_order_insertion_order_independent", () => {
   const alpha = event("C0#T1", "alpha", "alp");
   const zuluReversed: MaskedEvent = {
-    evidence: [{ quote: "zul", start: 0, end: 3 }],
-    anchors: {},
-    entity: "zulu",
-    mentionRole: "target",
-    eventType: "acquisition",
-    tx_locus_id: "C1#T2",
-  };
-  const amountReversed: FieldOperand = {
-    quote: { quote: "nine", start: 0, end: 4 },
-    tx_locus_id: "C0#T1",
-    value: { currency: "EUR", value: 9 },
-  };
+    evidence: [{ quote: "zul", start: 0, end: 3 }], anchors: {}, entity: "zulu", mentionRole: "target", eventType: "acquisition", tx_locus_id: "C1#T2" };
+  const revAmt: FieldOperand = { quote: { quote: "nine", start: 0, end: 4 }, tx_locus_id: "C0#T1", value: { currency: "EUR", value: 9 } };
   const other = operand("zzz", "C1#T2", "zzz");
   expect(ext.orderEventPair(zuluReversed, alpha)[0]).toBe(alpha);
-  expect(canonicalBytes(ext.orderEventPair(zuluReversed, alpha)))
-    .toEqual(canonicalBytes(ext.orderEventPair(event("C1#T2", "zulu", "zul"), alpha)));
-  expect(ext.projectOrderedFieldOperands(amountReversed, other).values).toEqual(["zzz", { value: 9, currency: "EUR" }]);
-  expect(canonicalBytes(ext.projectOrderedFieldOperands(amountReversed, other)))
-    .toEqual(canonicalBytes(ext.projectOrderedFieldOperands(other, amountReversed)));
+  expect(canonicalBytes(ext.orderEventPair(zuluReversed, alpha))).toEqual(canonicalBytes(ext.orderEventPair(event("C1#T2", "zulu", "zul"), alpha)));
+  expect(ext.projectOrderedFieldOperands(revAmt, other).values).toEqual(["zzz", { value: 9, currency: "EUR" }]);
+  expect(canonicalBytes(ext.projectOrderedFieldOperands(revAmt, other))).toEqual(canonicalBytes(ext.projectOrderedFieldOperands(other, revAmt)));
+});
+
+it("r3_field_amount_insertion_order_independent", () => {
+  const eur = operand({ value: 9, currency: "EUR" }, "C1#T2", "eur");
+  const usd: FieldOperand = { quote: { quote: "usd", end: 3, start: 0 }, tx_locus_id: "C0#T1", value: { currency: "USD", value: 9 } };
+  const eurFlip: FieldOperand = { quote: { quote: "eur", end: 3, start: 0 }, tx_locus_id: "C1#T2", value: { currency: "EUR", value: 9 } };
+  const usdFlip = operand({ value: 9, currency: "USD" }, "C0#T1", "usd");
+  expect(ext.orderFieldOperands(eur, usd)[0]).toBe(eur);
+  expect(ext.orderFieldOperands(usd, eur)[0]).toBe(eur);
+  const projected = ext.projectOrderedFieldOperands(eur, usd);
+  expect(projected.tx_locus_ids).toEqual(["C1#T2", "C0#T1"]);
+  expect(canonicalBytes(projected)).toBe(canonicalBytes(ext.projectOrderedFieldOperands(usd, eur)));
+  expect(canonicalBytes(projected)).toBe(canonicalBytes(ext.projectOrderedFieldOperands(eurFlip, usdFlip)));
+  expect(canonicalBytes(projected)).toBe(canonicalBytes(ext.projectOrderedFieldOperands(usdFlip, eurFlip)));
+  const tieA = operand({ value: 9, currency: "EUR" }, "C1#T2", "aaa");
+  const tieB: FieldOperand = { quote: { quote: "zzz", end: 3, start: 0 }, tx_locus_id: "C0#T1", value: { currency: "EUR", value: 9 } };
+  const tieAFlip: FieldOperand = { quote: { quote: "aaa", end: 3, start: 0 }, tx_locus_id: "C1#T2", value: { currency: "EUR", value: 9 } };
+  const tieBFlip = operand({ value: 9, currency: "EUR" }, "C0#T1", "zzz");
+  expect(ext.projectOrderedFieldOperands(tieA, tieB).tx_locus_ids).toEqual(["C1#T2", "C0#T1"]);
+  expect(canonicalBytes(ext.projectOrderedFieldOperands(tieA, tieB))).toBe(canonicalBytes(ext.projectOrderedFieldOperands(tieB, tieA)));
+  expect(canonicalBytes(ext.projectOrderedFieldOperands(tieA, tieB))).toBe(canonicalBytes(ext.projectOrderedFieldOperands(tieBFlip, tieAFlip)));
+  expectTypeOf(ext.compareFieldOperands).toEqualTypeOf<(left: FieldOperand, right: FieldOperand) => number>();
 });
