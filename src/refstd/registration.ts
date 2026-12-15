@@ -7,11 +7,14 @@ import type { NormalizedProjectConfig } from "../types.js";
 import { REFSTD_PROFILE_ID, loadRefstdProfile, makeRefstdDiagnostic } from "./codes.js";
 import {
   FILE_KEYS,
+  clonePlain,
   failReg,
   isNetworkUri,
   isRegObj,
   resolveInsideRegistration,
   sha256HexBytes,
+  snapshotClosedOpts,
+  snapshotStringArray,
   writeInsideRegistration,
   type RegistrationFileEntry,
   type RegistrationFileKey,
@@ -20,7 +23,7 @@ import {
 } from "./registration-paths.js";
 import { REFSTD_RULES_DESCRIPTOR, REFSTD_RULES_PIN } from "./rules.js";
 
-export { isNetworkUri, resolveInsideRegistration, sha256HexBytes, writeInsideRegistration };
+export { clonePlain, isNetworkUri, resolveInsideRegistration, sha256HexBytes, snapshotClosedOpts, snapshotStringArray, writeInsideRegistration };
 export type { RegistrationFileEntry, RegistrationLoadResult, RegistrationManifest };
 
 export const REGISTRATION_FILENAME = "registration.yaml" as const;
@@ -79,7 +82,10 @@ function parseManifest(rawDoc: unknown, diags: EngramDiagnostic[]): Registration
 
 export function loadAndVerifyRegistration(regDir: string, opts?: { readonly profilePath?: string }): RegistrationLoadResult {
   try {
-    if (opts?.profilePath !== undefined && (typeof opts.profilePath !== "string" || isNetworkUri(opts.profilePath))) {
+    const snap = snapshotClosedOpts(opts, ["profilePath"]);
+    if (snap === null) return failReg("profile", "Profile options are invalid.");
+    const profilePath = snap.profilePath as string | undefined;
+    if (profilePath !== undefined && (typeof profilePath !== "string" || isNetworkUri(profilePath))) {
       return failReg("profile", "Profile path must be a local path.");
     }
     const regFile = resolveInsideRegistration(regDir, REGISTRATION_FILENAME, { requireRelative: true });
@@ -109,7 +115,7 @@ export function loadAndVerifyRegistration(regDir: string, opts?: { readonly prof
       contents[k] = buf.toString("utf8");
     }
     if (diags.length > 0) return { ok: false, diagnostics: sortDiagnostics(diags) };
-    const loaded = loadRefstdProfile(opts?.profilePath);
+    const loaded = loadRefstdProfile(profilePath);
     if (!loaded.ok) return failReg("profile", loaded.reason);
     if (manifest.profile_hash !== undefined && manifest.profile_hash !== loaded.profile.profile_hash) {
       return failReg("profile_hash", "Registration profile_hash does not match loaded reference-standard@1 profile.");
@@ -119,7 +125,7 @@ export function loadAndVerifyRegistration(regDir: string, opts?: { readonly prof
     ]));
     const boundProfile = bindOntologyProfile(loaded.profile, { inputs: { registrySources } } as unknown as NormalizedProjectConfig);
     return {
-      ok: true, registrationDir: regFile.realRegDir, manifest, boundProfile, digests,
+      ok: true, registrationDir: regFile.realRegDir, manifest: clonePlain(manifest), boundProfile: clonePlain(boundProfile), digests: { ...digests },
       files: {
         standardsCsv: contents.standards!, layersCsv: contents.layers!, nodesCsv: contents.nodes!, relationsCsv: contents.relations!,
         ...(contents.mappings !== undefined ? { mappingsCsv: contents.mappings } : {}),
