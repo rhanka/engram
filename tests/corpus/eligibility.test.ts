@@ -15,7 +15,7 @@ import { cacheKey, close, hop, openAuthority, openPinned, resolveBytes, type Cor
 import { publish, type CorpusHead } from "../../src/corpus/publish.js";
 import { corpusHeadPath, readCorpusHead } from "../../src/storage/corpus-head.js";
 import { ACK_AUTHORITY, ACK_DOMAIN, ACK_SCHEMA, discloseManaged, materialize, openManaged, reuse, revokeLease,
-  selectCandidates, withdraw, type ManagedHandle, type ManagedResult, type OpenManaged, type OpenResult,
+  scopeLedger, selectCandidates, withdraw, type ManagedHandle, type ManagedResult, type OpenManaged, type OpenResult,
   type WithdrawResult } from "../../src/corpus/eligibility.js";
 
 const REPO = process.cwd();
@@ -381,5 +381,108 @@ describe("C05 fix r1 — the review's counter-examples", () => {
     refused(openManaged({ handle, binding: { revocable: true, acknowledgment: { body: envelope.body, receipt_digest: digest("stale") } } }), "acknowledgment");
     // The closed record itself still opens.
     expect(openManaged({ handle, binding: revocable(handle) })).toMatchObject({ status: "open" });
+  });
+});
+
+describe("C05 fix r2 — the review's counter-examples", () => {
+  it("keeps a terminal withdrawal terminal against every exposed ledger", async () => {
+    const root = workdir(), scope = "graphlm-c05-irreversible", { a } = seed(root, scope), heads = headsOf(root, scope);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    const handle = openOn(heads, "a", clockFrom(0), scope);
+    const managed = opened({ handle, binding: revocable(handle) });
+    const [calls, uses] = candidates(handle);
+    expect(withdraw(managed, ASSERT_CALLS)).toEqual({ status: "ok", invalidate: DEPENDENTS });
+    // The reviewer's attack: clear the shared set through either exposure that used to publish it.
+    const exposed = scopeLedger(scope) as unknown as { withdrawn?: Set<string>; clear?: () => void };
+    expect(exposed.withdrawn).toBeUndefined();
+    expect(exposed.clear).toBeUndefined();
+    exposed.withdrawn?.clear();
+    exposed.clear?.();
+    const held = managed.withdrawal as unknown as { withdrawn?: Set<string>; clear?: () => void };
+    expect(held.withdrawn).toBeUndefined();
+    expect(held.clear).toBeUndefined();
+    held.withdrawn?.clear();
+    held.clear?.();
+    // Only the withdrawal and membership operations are exposed, and both report the withdrawal.
+    expect(managed.withdrawal.has(ASSERT_CALLS)).toBe(true);
+    expect(scopeLedger(scope).has(ASSERT_CALLS)).toBe(true);
+    // Replacing the exposed withdrawal object on the resolver changes nothing either.
+    (managed as unknown as { withdrawal: unknown }).withdrawal = { has: () => false, withdraw: () => undefined };
+    expect(materialize(managed, calls)).toEqual({ status: "error", coverage: "unknown", error: "withdrawn",
+      path: "fresh", handle_id: handle.handle_id, selected: [], evidence_id: null, cache_key: null,
+      disclosed_bytes: "0", invalidate: DEPENDENTS });
+    expect(selectCandidates(managed, [calls, uses]).selected).toEqual([ASSERT_USES]);
+  });
+
+  it("rejects symbol and non-enumerable acknowledgment properties", async () => {
+    const root = workdir(), scope = "graphlm-c05-ownkeys", { a } = seed(root, scope), heads = headsOf(root, scope);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    const handle = openOn(heads, "a", clockFrom(0), scope);
+    const envelope = acknowledgment(scope, handle.handle_id) as { body: Record<string, unknown>; receipt_digest: string };
+    // Object.keys reads neither symbol nor non-enumerable keys: both widenings must still refuse.
+    refused(openManaged({ handle, binding: { revocable: true,
+      acknowledgment: { ...envelope, [Symbol("note")]: "extra" } } }), "acknowledgment");
+    const hiddenEnvelope = { ...envelope };
+    Object.defineProperty(hiddenEnvelope, "note", { value: "extra", enumerable: false });
+    refused(openManaged({ handle, binding: { revocable: true, acknowledgment: hiddenEnvelope } }), "acknowledgment");
+    // The same widenings of the sealed body, added after sealing so the receipt stays the closed body's.
+    const symbolBody = acknowledgment(scope, handle.handle_id) as { body: Record<string, unknown>; receipt_digest: string };
+    Object.assign(symbolBody.body, { [Symbol("note")]: "extra" });
+    refused(openManaged({ handle, binding: { revocable: true, acknowledgment: symbolBody } }), "acknowledgment");
+    const hiddenBody = acknowledgment(scope, handle.handle_id) as { body: Record<string, unknown>; receipt_digest: string };
+    Object.defineProperty(hiddenBody.body, "note", { value: "extra", enumerable: false });
+    refused(openManaged({ handle, binding: { revocable: true, acknowledgment: hiddenBody } }), "acknowledgment");
+    expect(openManaged({ handle, binding: revocable(handle) })).toMatchObject({ status: "open" });
+  });
+
+  it("refuses malformed admission values as results, never as throws", async () => {
+    const root = workdir(), scope = "graphlm-c05-malformed", { a } = seed(root, scope), heads = headsOf(root, scope);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    const handle = openOn(heads, "a", clockFrom(0), scope);
+    const envelope = acknowledgment(scope, handle.handle_id) as { body: Record<string, unknown>; receipt_digest: string };
+    // The reviewer's counter-example: JSON.stringify(1n) throws in the authority diagnostic.
+    const bigBody = ackBody(scope, { pin_ref: handle.handle_id, authority: 1n });
+    refused(openManaged({ handle, binding: { revocable: true,
+      acknowledgment: { body: bigBody, receipt_digest: digest("seal") } } }), "acknowledgment");
+    const circular: Record<string, unknown> = {};
+    circular["self"] = circular;
+    const circularBody = ackBody(scope, { pin_ref: handle.handle_id, authority: circular });
+    refused(openManaged({ handle, binding: { revocable: true,
+      acknowledgment: { body: circularBody, receipt_digest: digest("seal") } } }), "acknowledgment");
+    // A throwing getter anywhere on the admission path is a refusal, not a throw.
+    const evilEnvelope = { ...envelope };
+    Object.defineProperty(evilEnvelope, "body", { enumerable: true, get(): unknown { throw new Error("boom"); } });
+    refused(openManaged({ handle, binding: { revocable: true, acknowledgment: evilEnvelope } }), "acknowledgment");
+    const evilBody = { ...envelope.body };
+    Object.defineProperty(evilBody, "authority", { enumerable: true, get(): unknown { throw new Error("boom"); } });
+    refused(openManaged({ handle, binding: { revocable: true,
+      acknowledgment: { body: evilBody, receipt_digest: envelope.receipt_digest } } }), "acknowledgment");
+    const evilBinding: Record<string, unknown> = { revocable: true };
+    Object.defineProperty(evilBinding, "acknowledgment", { enumerable: true, get(): unknown { throw new Error("boom"); } });
+    refused(openManaged({ handle, binding: evilBinding as { revocable: boolean } }), "acknowledgment");
+    // A handle without a pin, or with a throwing pin getter, opens nothing.
+    refused(openManaged({ handle: {} as PinnedHandle, binding: { revocable: false } }), "closed");
+    const evilHandle = { ...handle };
+    Object.defineProperty(evilHandle, "pin", { enumerable: true, get(): unknown { throw new Error("boom"); } });
+    refused(openManaged({ handle: evilHandle, binding: { revocable: false } }), "closed");
+    expect(openManaged({ handle, binding: revocable(handle) })).toMatchObject({ status: "open" });
+  });
+
+  it("answers revoked when the lease check fails outside LeaseError", async () => {
+    const root = workdir(), scope = "graphlm-c05-clock", { a } = seed(root, scope), heads = headsOf(root, scope);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    const clock = clockFrom(0);
+    const handle = openOn(heads, "a", clock, scope);
+    const managed = opened({ handle, binding: revocable(handle) });
+    const [calls, uses] = candidates(handle);
+    const cached = materialize(managed, calls);
+    expect(cached).toMatchObject({ status: "ok", disclosed_bytes: "12" });
+    clock.now = () => { throw new Error("clock boom"); };
+    expect(materialize(managed, uses)).toEqual({ status: "error", coverage: "unknown", error: "revoked",
+      path: "fresh", handle_id: handle.handle_id, selected: [], evidence_id: null, cache_key: null,
+      disclosed_bytes: "0", invalidate: DEPENDENTS });
+    expect(selectCandidates(managed, [calls, uses]).error).toBe("revoked");
+    expect(reuse(managed, cached.cache_key as string, "cached")).toMatchObject({ status: "error",
+      error: "revoked", disclosed_bytes: "0", selected: [] });
   });
 });
