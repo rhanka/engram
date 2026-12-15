@@ -40,6 +40,18 @@ function parentOf(
   return log.copy(at, [...VIEW, "entityOccurrences", key, "parent"], record.parent);
 }
 
+/** Reads `groups[].collapsed` where a group binds this occurrence as its holder (r1 §4). */
+function collapsedOf(input: ProjectionInput, log: TraceLog, diagnostics: CodecDiagnostic[], nodeAt: readonly TraceSegment[], key: string): true | undefined {
+  let yes: string | undefined; let no = false;
+  for (const gid of sortedKeys(input.groups)) {
+    const holder = input.groups[gid]; if (!isRecord(holder) || holder.occurrence !== key) continue;
+    if (holder.collapsed !== undefined && typeof holder.collapsed !== "boolean") { diagnostics.push(invalid(join(join("viewDocument.groups", gid), "collapsed"), "collapsed is a boolean when present")); continue; }
+    if (holder.collapsed === true) yes ??= gid; else if (holder.collapsed === false) no = true;
+  }
+  if (yes !== undefined && no) { diagnostics.push(invalid(join("viewDocument.groups", yes), `groups binding ${key} disagree on collapsed`)); return undefined; }
+  return yes === undefined ? undefined : log.copy([...nodeAt, "collapsed"], [...VIEW, "groups", yes, "collapsed"], true as const);
+}
+
 function nodesOf(
   input: ProjectionInput,
   at: readonly TraceSegment[],
@@ -60,11 +72,13 @@ function nodesOf(
     const from: TraceSegment[] = [...VIEW, "entityOccurrences", key];
     const parent = parentOf(input, record, path, [...nodeAt, "parent"], log, diagnostics, key);
     const nestedBy = parent === undefined ? undefined : resolveNestedBy(input, log, diagnostics, [...nodeAt, "nestedBy"], key, record, parent);
+    const collapsed = collapsedOf(input, log, diagnostics, nodeAt, key);
     nodes.push({
       occurrence: log.copy([...nodeAt, "occurrence"], [...from, "id"], key),
       entity: log.copy([...nodeAt, "entity"], [...from, "entity"], record.entity),
       ...(parent === undefined ? {} : { parent }),
       ...(nestedBy === undefined ? {} : { nestedBy }),
+      ...(collapsed === undefined ? {} : { collapsed }),
     });
   }
   if (nodes.length === 0) log.empty(at, [...VIEW, "entityOccurrences"]);

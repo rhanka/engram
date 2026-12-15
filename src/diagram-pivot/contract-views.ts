@@ -78,6 +78,7 @@ export function readViews(value: unknown, path: string, diagnostics: CodecDiagno
         if (n.entity !== undefined) checkNonBlank(n.entity, `${np}.entity`, diagnostics);
         checkOptNonBlank(n, "parent", np, diagnostics);
         if (is020) checkOptNonBlank(n, "nestedBy", np, diagnostics);
+        if (is020 && n.collapsed !== undefined && n.collapsed !== true) diagnostics.push(invalid(`${np}.collapsed`, `${np}.collapsed is true when present; omission opens the box`));
       });
     }
     if (v.edges !== undefined) {
