@@ -1,7 +1,7 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { canonicalizeJcs } from "../../engram-memory/canonical-json.js";
-import { ORACLE_VERDICT_FORMAT, REQUIRED_VERDICT, digestOf, fakeOracle, keepCandidate, oracleCheck, signVerdict, verifyVerdict, type OracleRequest, type Verdict, type VerdictBody } from "../../src/refstd/oracle.js";
+import { ORACLE_VERDICT_FORMAT, REQUIRED_VERDICT, digestOf, fakeOracle, keepCandidate, oracleCheck, signVerdict, verifyVerdict, type FakeRule, type OracleRequest, type Verdict, type VerdictBody } from "../../src/refstd/oracle.js";
 
 const VAL = generateKeyPairSync("ed25519");
 const PIN = digestOf("closure-a");
@@ -102,19 +102,22 @@ describe("M1: never-throw and hostile-input hygiene", () => {
     expect(keepCandidate(Symbol("x") as never, okOut)).toMatchObject({ ok: false, code: "refstd-oracle-malformed" });
     expect(keepCandidate({ toString: boom } as never, okOut)).toMatchObject({ ok: false, code: "refstd-oracle-malformed" });
   });
-  it("reads each field once, rejects non-enumerable/symbol extras, and snapshots fake config", () => {
+  it("reads each field once and rejects non-enumerable/symbol extras", () => {
     let reads = 0;
     const shiftyReq = Object.defineProperty({ family: FAMILY, pin: PIN }, "candidate", { enumerable: true, get: () => (reads++ === 0 ? MSG : MUTANT) });
     expect(oracleCheck(fake(), shiftyReq, VAL.publicKey)).toMatchObject({ ok: true, verdict: "valid" });
     expect(reads).toBe(1);
     const hiddenReq = Object.defineProperty(req(), "trace", { value: 1, enumerable: false });
     const symBody = Object.assign(body(), { [Symbol("s")]: 1 });
-    const rules = [{ candidate: MSG, verdict: "valid" as const }];
-    const f = fakeOracle({ validator: "validator-a", privateKey: VAL.privateKey, rules });
-    rules[0]!.verdict = "invalid";
-    expect(oracleCheck(f, hiddenReq, VAL.publicKey)).toMatchObject({ ok: false, code: "refstd-oracle-malformed" });
+    expect(oracleCheck(fake(), hiddenReq, VAL.publicKey)).toMatchObject({ ok: false, code: "refstd-oracle-malformed" });
     expect(signVerdict(symBody, VAL.privateKey)).toMatchObject({ ok: false, code: "refstd-oracle-malformed" });
+  });
+  it("r3_ keeps the construction-time rules when the caller mutates them", () => {
+    const rules: FakeRule[] = [{ candidate: MSG, verdict: "valid" }];
+    const f = fakeOracle({ validator: "validator-a", privateKey: VAL.privateKey, rules });
+    rules[0]!.verdict = "invalid"; rules.push({ candidate: MUTANT, verdict: "invalid" });
     expect(oracleCheck(f, req(), VAL.publicKey)).toMatchObject({ ok: true, verdict: "valid" });
+    expect(oracleCheck(f, req({ candidate: MUTANT }), VAL.publicKey)).toMatchObject({ ok: false, code: "refstd-oracle-no-verdict" });
   });
 });
 
