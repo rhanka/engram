@@ -86,4 +86,53 @@ describe("erd profile hardening (P4 fix r1)", () => {
   it("refuses lone surrogates without throwing from erdToPivot", () => {
     expectClosedRefusal(erd({ source: { ...SOURCE, entry: "\ud800" } }), "erd-invalid");
   });
+
+  it("ignores an input-controlled flatMap", () => {
+    const dropped = erd({ foreignKeys: [] });
+    const invalid: unknown[] = [{ invalid: true }];
+    Object.defineProperty(invalid, "flatMap", { value: () => [], enumerable: false });
+    dropped.entities = invalid;
+    expectClosedRefusal(dropped, "erd-invalid");
+    const valid = erd();
+    const entities = valid.entities as unknown[];
+    Object.defineProperty(entities, "flatMap", { value: () => [], enumerable: false });
+    expect(readErdProfile(valid).status).toBe("ok");
+    expect(erdToPivot(valid).status).toBe("ok");
+  });
+
+  it("validates text arrays by indexed reads, not every or the iterator", () => {
+    const fakeEveryFalse = erd();
+    const colsA = ["region-id"];
+    Object.defineProperty(colsA, "every", { value: () => false, enumerable: false });
+    (fakeEveryFalse.entities as { keys: { columns: string[] }[] }[])[0]!.keys[0]!.columns = colsA;
+    expect(readErdProfile(fakeEveryFalse).status).toBe("ok");
+    expect(erdToPivot(fakeEveryFalse).status).toBe("ok");
+    const fakeIter = erd();
+    const colsB = ["region-id"];
+    Object.defineProperty(colsB, Symbol.iterator, { value: function* () { yield "bogus"; }, enumerable: false });
+    (fakeIter.entities as { keys: { columns: string[] }[] }[])[0]!.keys[0]!.columns = colsB;
+    expect(readErdProfile(fakeIter).status).toBe("ok");
+    expect(erdToPivot(fakeIter).status).toBe("ok");
+    const fakeEveryTrue = erd();
+    const colsC = [""];
+    Object.defineProperty(colsC, "every", { value: () => true, enumerable: false });
+    (fakeEveryTrue.entities as { keys: { columns: string[] }[] }[])[0]!.keys[0]!.columns = colsC;
+    expectClosedRefusal(fakeEveryTrue, "erd-invalid");
+    const alternating = erd();
+    let reads = 0;
+    const colsD: string[] = [];
+    Object.defineProperty(colsD, "0", { enumerable: true, get: () => (++reads === 1 ? "region-id" : "") });
+    colsD.length = 1;
+    (alternating.entities as { keys: { columns: string[] }[] }[])[0]!.keys[0]!.columns = colsD;
+    expect(readErdProfile(alternating).status).toBe("ok");
+    expect(reads).toBe(1);
+  });
+
+  it("refuses a throwing array-element getter without throwing", () => {
+    const hostile = erd();
+    const entities = [...(erd().entities as unknown[])];
+    Object.defineProperty(entities, "0", { enumerable: true, get() { throw new Error("element boom"); } });
+    hostile.entities = entities;
+    expectClosedRefusal(hostile, "erd-invalid");
+  });
 });

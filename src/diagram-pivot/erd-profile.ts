@@ -6,9 +6,9 @@
 // keys. A foreign key cycle, a self-reference included, is legal: only the document's own
 // inconsistency refuses. The port's code table is closed and frozen (`codes.ts`), so a
 // profile names its own refusal reasons and never carries one in a `CodecDiagnostic`.
-import { digestOfPreimage, tryCanonicalBytes } from "../ontology-guardian/canonical.js";
+import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { deepFreeze, isRecord, join } from "./check-internal.js";
-import { admitErd, erdDiag, refuseErd } from "./erd-admit.js";
+import { admitErd, denseLength, erdDiag, nonBlank, refuseErd } from "./erd-admit.js";
 export const ERD_PROFILE_ID = "erd-ie@1" as const;
 export const ERD_FORMAT = "engram.erd-profile/0.1.0" as const;
 /** The closed refusal reasons of the profile, in table order. */
@@ -38,16 +38,6 @@ const SHAPE: Shape = {
   entities: [{ columns: [{ column: "text", datatype: "text", name: "text", nullable: "bool" }], entity: "text", keys: [{ columns: "texts", key: "text", "primary?": "bool" }], name: "text" }],
   foreignKeys: [{ foreignKey: "text", from: { columns: "texts", entity: "text" }, "name?": "text", to: { entity: "text", key: "text" } }],
 };
-function nonBlank(value: unknown, path: string, out: ErdDiagnostic[]): value is string {
-  if (typeof value === "string" && value.trim() !== "" && tryCanonicalBytes(value) !== null) return true;
-  out.push(erdDiag(path, `${path || "the document"} is a non-blank string`));
-  return false;
-}
-function isDenseArray(value: unknown): value is unknown[] {
-  if (!Array.isArray(value) || Object.keys(value).length !== value.length) return false;
-  for (let i = 0; i < value.length; i++) if (!Object.hasOwn(value, i)) return false;
-  return true;
-}
 /** The closed shape reader: an unknown field, an absent field, a sparse array and a wrong leaf refuse. */
 function walk(value: unknown, shape: Shape, path: string, out: ErdDiagnostic[]): Record<string, unknown> | undefined {
   if (!isRecord(value)) { out.push(erdDiag(path, "an object")); return undefined; }
@@ -64,11 +54,32 @@ function walk(value: unknown, shape: Shape, path: string, out: ErdDiagnostic[]):
     if (rule === "text") { if (nonBlank(raw, at, out)) built[field] = raw; }
     else if (rule === "bool") { if (typeof raw === "boolean") built[field] = raw; else out.push(erdDiag(at, "a boolean")); }
     else if (rule === "texts") {
-      if (!isDenseArray(raw)) out.push(erdDiag(at, "an array of non-blank strings"));
-      else if (raw.every((item, index) => nonBlank(item, `${at}[${index}]`, out))) built[field] = [...raw];
+      // Indexed single reads only: an input array's own methods and iterator are never invoked.
+      const length = denseLength(raw);
+      if (length === undefined) out.push(erdDiag(at, "an array of non-blank strings"));
+      else {
+        const items = raw as unknown[];
+        const copies: string[] = [];
+        let valid = true;
+        for (let i = 0; i < length; i++) {
+          const item: unknown = items[i];
+          if (!nonBlank(item, `${at}[${i}]`, out)) { valid = false; break; }
+          copies[i] = item;
+        }
+        if (valid) built[field] = copies;
+      }
     } else if (Array.isArray(rule)) {
-      if (!isDenseArray(raw)) out.push(erdDiag(at, "an array"));
-      else built[field] = raw.flatMap((item, index) => walk(item, rule[0] as Shape, `${at}[${index}]`, out) ?? []);
+      const length = denseLength(raw);
+      if (length === undefined) out.push(erdDiag(at, "an array"));
+      else {
+        const items = raw as unknown[];
+        const copies: Record<string, unknown>[] = [];
+        for (let i = 0; i < length; i++) {
+          const walkedItem = walk(items[i], rule[0] as Shape, `${at}[${i}]`, out);
+          if (walkedItem) copies[i] = walkedItem;
+        }
+        built[field] = copies;
+      }
     } else {
       const nested = walk(raw, rule as Shape, at, out);
       if (nested) built[field] = nested;
@@ -78,7 +89,10 @@ function walk(value: unknown, shape: Shape, path: string, out: ErdDiagnostic[]):
 }
 /** A key's identity: its entity and its columns, in order — `ek1` + 26 hex of their digest. */
 export function erdKeyId(entity: string, columns: readonly string[]): string {
-  return `ek1${digestOfPreimage([entity, [...columns]]).slice(0, 26)}`;
+  const copied: string[] = [];
+  const length = columns.length;
+  for (let i = 0; i < length; i++) copied[i] = columns[i]!;
+  return `ek1${digestOfPreimage([entity, copied]).slice(0, 26)}`;
 }
 /** Admits one `engram.erd-profile` document: its closed shape, then the profile's rules. */
 export function readErdProfile(value: unknown): ErdAdmission {
