@@ -32,25 +32,26 @@ export function buildParentIndex(edges: readonly ParentEdge[]): Result<ParentInd
     const list = readEdges(edges);
     if (!list.ok) return refuse<ParentIndex>(...list.diagnostics);
     const declared = new Set<string>();
+    const graph = new Map<string, string[]>();
     for (const edge of list.value) {
       const pair = pairKey(edge.child, edge.parent);
       if (declared.has(pair)) return refusal("SC_RES_DUPLICATE_EDGE", `edges.${edge.child}`, "an edge is declared twice");
       declared.add(pair);
+      const parents = graph.get(edge.child) ?? [];
+      parents.push(edge.parent);
+      graph.set(edge.child, parents);
     }
-    const index = new Map<string, string>();
-    for (const edge of list.value) {
-      const known = index.get(edge.child);
-      if (known !== undefined) return refusal("SC_RES_MULTI_PARENT", `edges.${edge.child}`, "a child has a single parent");
-      index.set(edge.child, edge.parent);
+    for (const [child, parents] of graph) {
+      if (parents.length > 1) return refusal("SC_RES_MULTI_PARENT", `edges.${child}`, "a child has a single parent");
     }
-    for (const start of index.keys()) {
+    for (const start of graph.keys()) {
       const seen = new Set<string>([start]);
-      for (let step = index.get(start); step !== undefined; step = index.get(step)) {
+      for (let step = graph.get(start)?.[0]; step !== undefined; step = graph.get(step)?.[0]) {
         if (seen.has(step)) return refusal("SC_RES_CYCLE", `edges.${start}`, "a parent chain returns to itself");
         seen.add(step);
       }
     }
-    return ok(index);
+    return ok(new Map(list.value.map(({ child, parent }) => [child, parent])));
   } catch {
     return malformed("edges", "a parent edge list is plain JSON");
   }

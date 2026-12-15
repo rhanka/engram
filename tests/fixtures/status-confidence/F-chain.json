@@ -10,7 +10,7 @@
   "records": [
     { "format": "engram.annotation/v1", "subject_type": "document", "subject_id": "DOC-1", "revision": 1,
       "context": "{}", "axes": [] },
-    { "format": "engram.annotation/v1", "subject_type": "diagram", "subject_id": "DIA-1", "revision": 1,
+    { "format": "engram.annotation/v1", "subject_type": "diagram", "subject_id": "DIA-1", "revision": 2,
       "context": "{}", "axes": [{ "axis": "reality", "value": "existing", "basis": "production" },
         { "axis": "authority", "value": "advisory" }, { "axis": "scope", "value": "bounded" }] },
     { "format": "engram.annotation/v1", "subject_type": "view", "subject_id": "VIEW-1", "revision": 1,
@@ -35,7 +35,7 @@
   "coverage": [
     { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "view/VIEW-1", "revision": 1 },
     { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "view/VIEW-1", "revision": 3 },
-    { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "diagram/DIA-1", "revision": 1 },
+    { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "diagram/DIA-1", "revision": 2 },
     { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "view/VIEW-2", "revision": 2 },
     { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "view/VIEW-1", "revision": 9 },
     { "target": "document/OTHER", "grantor": "view/VIEW-1", "revision": 3 }
@@ -47,7 +47,8 @@
   ],
   "coverage_unknown_stops": [
     { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "view/VIEW-1", "revision": 1 },
-    { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "view/VIEW-1", "revision": 4 }
+    { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "view/VIEW-1", "revision": 4 },
+    { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "diagram/DIA-1", "revision": 2 }
   ],
 
   "permutation": { "records": [7, 2, 0, 5, 3, 6, 1, 4], "edges": [2, 0, 1], "coverage": [5, 3, 0, 4, 1, 2] }
