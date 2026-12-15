@@ -70,18 +70,19 @@ export function resolveScopeDerived(
   for (const list of byId.values()) {
     const head = list[0]!;
     const cores = [...new Set(list.map((c) => c.coreId))];
-    if (head.reference_ref === "") {
-      zeroCores ??= new Set();
-      for (const c of cores) zeroCores.add(c);
-      continue;
-    }
     const nonQ = [...new Set(list.map((c) => c.match).filter((m) => m !== "undetermined"))];
     if (nonQ.length >= 2) {
       hasPosConflict = true;
       diags.push(composeDiag("refstd-compose-conflict", `/compose/${head.org_ref}/${head.reference_ref}`, head.org_ref, `Conflicting composition paths for "${head.org_ref}" -> "${head.reference_ref}".`));
       continue;
     }
-    resolvedPos.push(makeDerivedRow(head.org_ref, head.reference_ref, head.reference_standard, head.reference_version, nonQ[0] ?? "undetermined", cores));
+    const match = nonQ[0] ?? "undetermined";
+    if (match === "no-counterpart") {
+      zeroCores ??= new Set();
+      for (const c of cores) zeroCores.add(c);
+      continue;
+    }
+    resolvedPos.push(makeDerivedRow(head.org_ref, head.reference_ref, head.reference_standard, head.reference_version, match, cores));
   }
   if (!zeroCores) return resolvedPos;
   if (resolvedPos.some((r) => isPositiveMatch(r.match)) || hasPosConflict) {
@@ -93,6 +94,13 @@ export function resolveScopeDerived(
   return [makeDerivedRow(sample.org_ref, "", sample.reference_standard, sample.reference_version, "no-counterpart", [...zeroCores])];
 }
 
+const compareDirectRows = (a: MappingRow, b: MappingRow): number =>
+  compareCodePoints(a.id, b.id) ||
+  compareCodePoints(a.reference_ref, b.reference_ref) ||
+  compareCodePoints(a.match, b.match) ||
+  compareCodePoints(a.basis, b.basis) ||
+  compareCodePoints(a.note, b.note);
+
 /** Apply Rule 5 overrides and erratum r4.1 §3 scope contradiction checks in order. */
 export function applyScopeOverrides(
   sKey: string,
@@ -100,8 +108,9 @@ export function applyScopeOverrides(
   direct: readonly MappingRow[],
   diags: EngramDiagnostic[],
 ): ComposedMappingRow[] {
-  const dirZero = direct.find((r) => r.match === "no-counterpart");
-  const dirPos = direct.filter((r) => r.match !== "no-counterpart");
+  const sortedDirect = [...direct].sort(compareDirectRows);
+  const dirZero = sortedDirect.find((r) => r.match === "no-counterpart");
+  const dirPos = sortedDirect.filter((r) => r.match !== "no-counterpart");
   const working: ComposedMappingRow[] = dirZero ? [makeDirectRow(dirZero, "direct")] : [...derived];
   const byRef = new Map<string, MappingRow>();
   for (const d of dirPos) {
