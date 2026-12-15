@@ -64,9 +64,9 @@ export function admit(raw: AdmissionInput): AdmissionResult {
       return refuse("refstd-gate-claim-mismatch", "claim does not name the admitted artefact");
     }
     const lists = artefacts.filter(({ kind }) => kind === "code-list").map(({ id, contentDigest }) => ({ id, contentDigest }));
-    const allLists = sorted.filter((node): node is ArtefactNodeInput => node.kind === "code-list").map(({ id, contentDigest }) => ({ id, contentDigest }));
-    const uncovered = root.kind === "registry" ? allLists.find(({ id }) => !closureOf(id, nodes, closure).ok) : undefined;
-    if (((root.kind === "claim" && digest(lists) !== claim.pins["code-lists"]) || (root.kind === "registry" && digest(allLists) !== claim.pins["code-lists"]) || uncovered
+    const scopedLists = sorted.filter((node): node is ArtefactNodeInput => node.kind === "code-list" && node.standard === claim.standard && node.release === claim.release && node.scope === claim.scope).map(({ id, contentDigest }) => ({ id, contentDigest }));
+    const uncovered = root.kind === "registry" ? scopedLists.find(({ id }) => !closureOf(id, nodes, closure).ok) : undefined;
+    if (((root.kind === "claim" && digest(lists) !== claim.pins["code-lists"]) || (root.kind === "registry" && digest(scopedLists) !== claim.pins["code-lists"]) || uncovered
       || (root.kind === "claim" && !artefacts.some(({ kind, contentDigest }) => kind === "registry" && contentDigest === claim.pins.registry))))
       return refuse("refstd-gate-claim-mismatch", "claim registry or code-list pins do not match its closure");
     const external = new Set(nodes.flatMap((node) => node.kind === "source" || node.kind === "core" ? [] : [node.standard]));
