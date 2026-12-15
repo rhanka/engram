@@ -27,7 +27,13 @@ export type ScDiagCode =
   | "SC_LINK_CITATION_ID_FORBIDDEN"
   | "SC_LINK_ID_MISMATCH"
   | "SC_LINK_MALFORMED"
-  | "SC_LINK_DUPLICATE_KEY";
+  | "SC_LINK_DUPLICATE_KEY"
+  | "SC_RES_DUPLICATE_EDGE"
+  | "SC_RES_MULTI_PARENT"
+  | "SC_RES_CYCLE"
+  | "SC_RES_DUPLICATE_RECORD"
+  | "SC_RES_COVERAGE_MISMATCH"
+  | "SC_RES_MALFORMED";
 
 /** One refusal: a closed code, the path it was found at, and a generic detail (never tenant data). */
 export interface ScDiagnostic {
