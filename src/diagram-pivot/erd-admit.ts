@@ -1,4 +1,5 @@
 // engram.diagram-pivot/0.1.0 — profile rules and diagnostic helpers for `erd-ie@1` (P4).
+import { tryCanonicalBytes } from "../ontology-guardian/canonical.js";
 import { deepFreeze } from "./check-internal.js";
 import type { ErdCode, ErdDiagnostic, ErdDocument, ErdEntity, ErdRefused } from "./erd-profile.js";
 
@@ -8,6 +9,22 @@ export function erdDiag(path: string, message: string, code: ErdCode = "erd-inva
 
 export function refuseErd(diagnostics: readonly ErdDiagnostic[]): ErdRefused {
   return deepFreeze({ status: "refused", diagnostics: [...diagnostics] });
+}
+
+export function nonBlank(value: unknown, path: string, out: ErdDiagnostic[]): value is string {
+  if (typeof value === "string" && value.trim() !== "" && tryCanonicalBytes(value) !== null) return true;
+  out.push(erdDiag(path, `${path || "the document"} is a non-blank string`));
+  return false;
+}
+
+/** A dense array's length, read once; `undefined` for a sparse or dressed-up array. */
+export function denseLength(value: unknown): number | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const length = value.length;
+  if (!Number.isInteger(length) || length < 0) return undefined;
+  if (Object.keys(value).length !== length) return undefined;
+  for (let i = 0; i < length; i++) if (!Object.hasOwn(value, i)) return undefined;
+  return length;
 }
 
 function uniqueId(seen: Set<string>, id: string, path: string, label: string, out: ErdDiagnostic[]): void {
