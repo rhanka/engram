@@ -6,7 +6,11 @@
 // r5 §2.2, §2.6, §5.1, §5.2 and ERRATUM-r5.1 B3/M1 name, plus the two codes E1
 // raises that no note names, plus the three loss codes E2 raises, each ratified
 // refused by the conductor (RULINGS-conductor-pivot.md, E1 r1 and E2 port).
-// `CODEC_DIAGNOSTICS` holds exactly those 41 codes.
+// `CODEC_DIAGNOSTICS` holds exactly those 41 codes plus the four typed-nesting
+// codes of nesting-codes.ts (r1 §5), 45 in all.
+import { NESTING_CODES } from "./nesting-codes.js";
+export { NESTING_CODES, NESTING_PROFILE_ID, NESTING_RELATION_RULES, nestingRuleFor } from "./nesting-codes.js";
+export type { NestingCode, NestingRelationRule } from "./nesting-codes.js";
 export const CODEC_PORT_CONTRACT = "engram.codec-port/0.1" as const;
 export const CODEC_REQUEST_FORMAT = "engram.codec-request/0.1" as const;
 export const CHANGE_LIST_FORMAT = "engram.diagram-change-list/0.2.0" as const;
@@ -131,6 +135,7 @@ const NORMATIVE = [
   ...kinded("refused", REFUSED_LATER_CODES),
   ...kinded("refused", REFUSED_RATIFIED_CODES),
   ...kinded("refused", REFUSED_LOSS_CODES),
+  ...kinded("refused", NESTING_CODES),
   ...kinded("unverified", UNVERIFIED_CODES),
   ...kinded("changed", CHANGED_CODES),
   ...kinded("blocked", BLOCKED_CODES),

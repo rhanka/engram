@@ -9,9 +9,9 @@ import {
   POINT_FIELDS,
   VIEW_EDGE_END_FIELDS,
   VIEW_EDGE_FIELDS,
-  VIEW_FIELDS,
-  VIEW_NODE_FIELDS,
-  VIEW_NODE_REQUIRED,
+  VIEW_FIELDS, VIEW_FIELDS_0_2_0,
+  VIEW_NODE_FIELDS, VIEW_NODE_FIELDS_0_2_0,
+  VIEW_NODE_REQUIRED, ZONE_FIELDS, ZONE_REQUIRED,
 } from "./contract-fields.js";
 
 export function checkObject(
@@ -61,11 +61,11 @@ function checkNum(value: unknown, path: string, diagnostics: CodecDiagnostic[], 
   }
 }
 
-export function readViews(value: unknown, path: string, diagnostics: CodecDiagnostic[]): void {
+export function readViews(value: unknown, path: string, diagnostics: CodecDiagnostic[], is020 = false): void {
   if (!Array.isArray(value)) { diagnostics.push(invalid(path, "views is an array")); return; }
   value.forEach((v, i) => {
     const vp = `${path}[${i}]`;
-    if (!checkObject(v, VIEW_FIELDS, VIEW_FIELDS, vp, diagnostics)) return;
+    if (!checkObject(v, is020 ? VIEW_FIELDS_0_2_0 : VIEW_FIELDS, VIEW_FIELDS, vp, diagnostics)) return;
     if (v.view !== undefined) checkNonBlank(v.view, `${vp}.view`, diagnostics);
     if (v.name !== undefined) checkNonBlank(v.name, `${vp}.name`, diagnostics);
     if (v.kind !== undefined) checkNonBlank(v.kind, `${vp}.kind`, diagnostics);
@@ -73,10 +73,11 @@ export function readViews(value: unknown, path: string, diagnostics: CodecDiagno
       if (!Array.isArray(v.nodes)) diagnostics.push(invalid(`${vp}.nodes`, "nodes is an array"));
       else v.nodes.forEach((n, ni) => {
         const np = `${vp}.nodes[${ni}]`;
-        if (!checkObject(n, VIEW_NODE_FIELDS, VIEW_NODE_REQUIRED, np, diagnostics)) return;
+        if (!checkObject(n, is020 ? VIEW_NODE_FIELDS_0_2_0 : VIEW_NODE_FIELDS, VIEW_NODE_REQUIRED, np, diagnostics)) return;
         if (n.occurrence !== undefined) checkNonBlank(n.occurrence, `${np}.occurrence`, diagnostics);
         if (n.entity !== undefined) checkNonBlank(n.entity, `${np}.entity`, diagnostics);
         checkOptNonBlank(n, "parent", np, diagnostics);
+        if (is020) checkOptNonBlank(n, "nestedBy", np, diagnostics);
       });
     }
     if (v.edges !== undefined) {
@@ -96,6 +97,15 @@ export function readViews(value: unknown, path: string, diagnostics: CodecDiagno
             if (end.occurrence !== undefined) checkNonBlank(end.occurrence, `${kp}.occurrence`, diagnostics);
           });
         }
+      });
+    }
+    if (is020 && v.zones !== undefined) {
+      if (!Array.isArray(v.zones)) diagnostics.push(invalid(`${vp}.zones`, "zones is an array"));
+      else v.zones.forEach((z, zi) => { const zp = `${vp}.zones[${zi}]`; if (!checkObject(z, ZONE_FIELDS, ZONE_REQUIRED, zp, diagnostics)) return;
+        if (z.zone !== undefined) checkNonBlank(z.zone, `${zp}.zone`, diagnostics);
+        if (z.label !== undefined && typeof z.label !== "string") diagnostics.push(invalid(`${zp}.label`, "label is a string"));
+        if (!Array.isArray(z.members)) diagnostics.push(invalid(`${zp}.members`, "members is an array"));
+        else z.members.forEach((m, mi) => checkNonBlank(m, `${zp}.members[${mi}]`, diagnostics));
       });
     }
   });
