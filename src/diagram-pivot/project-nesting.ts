@@ -27,17 +27,17 @@ function relationProblem(rel: Rec, rule: NestingRelationRule, parentRec: Rec, ch
   if (!Array.isArray(ends) || ends.length !== 2 || !isRecord(ends[0]) || !isRecord(ends[1])) return "relation ends are not a source and target pair"; if (ends[0].role !== "source" || ends[1].role !== "target") return `relation ${String(rel.id)} end roles are not source and target`;
   if (ends[0].target === ends[1].target) return `relation ${String(rel.id)} ends are not distinct`; const contEnt = ends[rule.containerEnd]!.target; const childEndEnt = ends[1 - rule.containerEnd]!.target;
   if (contEnt !== parentEnt || childEndEnt !== childEnt) return `relation ${String(rel.id)} runs ${String(ends[0].target)} to ${String(ends[1].target)}, so its container end is not ${parentEnt}`; if (rel.profile !== NESTING_PROFILE_ID || parentRec.profile !== NESTING_PROFILE_ID || childRec.profile !== NESTING_PROFILE_ID) return `relation ${String(rel.id)} and its elements must all use profile ${NESTING_PROFILE_ID}`;
-  if (parentRec.type === "junction" || childRec.type === "junction") return "junctions supply no nesting endpoints"; if (parentRec.type === "grouping" && rel.type !== "aggregation") return "Grouping membership uses explicit aggregation";
+  if (parentRec.type === "junction" || childRec.type === "junction") return "junctions supply no nesting endpoints";
   const srcType = rule.containerEnd === 0 ? parentRec.type : childRec.type; const tgtType = rule.containerEnd === 0 ? childRec.type : parentRec.type;
   if (typeof srcType !== "string" || typeof tgtType !== "string" || !MATRIX.has(`${String(rel.type)}|${srcType}|${tgtType}`)) return `the ${NESTING_PROFILE_ID} matrix forbids ${String(rel.type)} from ${String(srcType)} to ${String(tgtType)}`; return null; }
 function explicitOf(input: ProjectionInput, key: string, rec: Rec, diagnostics: CodecDiagnostic[]): { key?: string; from?: TraceSegment[]; bad?: boolean } { const path = occPath(key);
   const holder = typeof rec.group === "string" && isRecord(input.groups[rec.group]) ? (input.groups[rec.group] as Rec) : undefined;
+  const groupPath = join(join("viewDocument.groups", String(rec.group)), "nestedBy");
+  if (rec.nestedBy !== undefined && !nonBlankField(rec.nestedBy, join(path, "nestedBy"), diagnostics)) return { bad: true };
+  if (holder?.nestedBy !== undefined && !nonBlankField(holder.nestedBy, groupPath, diagnostics)) return { bad: true };
   if (rec.nestedBy !== undefined && holder?.nestedBy !== undefined && rec.nestedBy !== holder.nestedBy) { diagnostics.push(diag("codec-nesting-ambiguous-relation", join(path, "nestedBy"), `occurrence ${key} selects two nesting relations: ${String(rec.nestedBy)} and ${String(holder.nestedBy)}`)); return { bad: true }; }
-  if (rec.nestedBy !== undefined) return nonBlankField(rec.nestedBy, join(path, "nestedBy"), diagnostics) ? { key: rec.nestedBy, from: ["viewDocument", "entityOccurrences", key, "nestedBy"] } : { bad: true };
-  if (holder?.nestedBy !== undefined) {
-    const groupPath = join(join("viewDocument.groups", String(rec.group)), "nestedBy");
-    return nonBlankField(holder.nestedBy, groupPath, diagnostics) ? { key: holder.nestedBy, from: ["viewDocument", "groups", String(rec.group), "nestedBy"] } : { bad: true };
-  }
+  if (rec.nestedBy !== undefined) return { key: rec.nestedBy, from: ["viewDocument", "entityOccurrences", key, "nestedBy"] };
+  if (holder?.nestedBy !== undefined) return { key: holder.nestedBy, from: ["viewDocument", "groups", String(rec.group), "nestedBy"] };
   return {};
 }
 /** Resolves the `nestedBy` key for one declared placement, or refuses it. */

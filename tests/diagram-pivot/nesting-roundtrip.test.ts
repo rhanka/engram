@@ -80,9 +80,9 @@ describe("carrier nesting acceptance (§6)", () => {
   });
   it("selects among parallel relations by the carried nestedBy key and builds carrier nesting from a pivot view", () => {
     const relations = [relT("rel-1", "composition", "ent-node", "ent-ss"), relT("rel-2", "composition", "ent-node", "ent-ss")];
-    const pivotView = { view: VIEW, name: VIEW, kind: "structural", nodes: [{ occurrence: "ent-node", entity: "ent-node" }, { occurrence: "ent-ss", entity: "ent-ss", parent: "ent-node", nestedBy: "rel-2", collapsed: true }], edges: [], zones: [{ zone: "zone-1", members: ["ent-ss"] }] };
+    const pivotView = { view: VIEW, name: VIEW, kind: "structural", nodes: [{ occurrence: "ent-node", entity: "ent-node", collapsed: true }, { occurrence: "ent-ss", entity: "ent-ss", parent: "ent-node", nestedBy: "rel-2" }], edges: [], zones: [{ zone: "zone-1", members: ["ent-ss"] }] };
     const viewDoc = withCarrierNesting(baseView() as never, pivotView as never);
-    expect(viewDoc.nesting).toEqual([{ occurrence: "ent-ss", parent: "ent-node", nestedBy: "rel-2", collapsed: true }]);
+    expect(viewDoc.nesting).toEqual([{ occurrence: "ent-node", collapsed: true }, { occurrence: "ent-ss", parent: "ent-node", nestedBy: "rel-2" }]);
     const c = carrier({ ...baseView(), edges: [edge("rel-2", "rel-2", "ent-node", "ent-ss")], nesting: viewDoc.nesting, zones: viewDoc.zones }, relations);
     expect(verifyCarrier(c).status).toBe("ok"); expect(factsOf(c).nesting.get(keyOf("ent-ss"))?.relation).toBe("rel-2");
     expect(acceptCarrierNesting(pivotView, JSON.parse(c.view)).status).toBe("ok");

@@ -6,9 +6,9 @@
 // the available occurrence or relation keys.
 import { expandMatrixTuples } from "../ontology-guardian/diagram-matrix-data.js";
 import type { CodecDiagnostic } from "./port.js";
-import { invalid, isRecord, refuse } from "./check-internal.js";
+import { isRecord, refuse } from "./check-internal.js";
 import { PIVOT_FORMAT_0_1_0, PIVOT_FORMAT_0_2_0 } from "./contract-fields.js";
-import type { PivotDocument, PivotElement, PivotRelation, PivotValidation, PivotViewNode } from "./contract-fields.js";
+import type { PivotDocument, PivotElement, PivotRelation, PivotViewNode } from "./contract-fields.js";
 import { NESTING_ELIGIBLE_TYPES, NESTING_PROFILE_ID, nestingRuleFor } from "./nesting-codes.js";
 import type { NestingCode, NestingRelationRule } from "./nesting-codes.js";
 
@@ -32,7 +32,6 @@ function relationProblem(rel: PivotRelation, rule: NestingRelationRule, contEl: 
   if (contEndEnt !== contEnt || childEndEnt !== childEnt) return `relation ${rel.relation} runs ${ends[0].entity} to ${ends[1].entity}, so its container end is not ${contEnt}`;
   if (rel.profile !== NESTING_PROFILE_ID || contEl.profile !== NESTING_PROFILE_ID || childEl.profile !== NESTING_PROFILE_ID) return `relation ${rel.relation} and its elements must all use profile ${NESTING_PROFILE_ID}`;
   if (contEl.type === "junction" || childEl.type === "junction") return "junctions supply no nesting endpoints";
-  if (contEl.type === "grouping" && rel.type !== "aggregation") return "Grouping membership uses explicit aggregation";
   const srcEl = rule.containerEnd === 0 ? contEl : childEl; const tgtEl = rule.containerEnd === 0 ? childEl : contEl;
   if (!MATRIX.has(`${rel.type}|${srcEl.type}|${tgtEl.type}`)) return `the ${NESTING_PROFILE_ID} matrix forbids ${rel.type} from ${srcEl.type} to ${tgtEl.type}`;
   return null;
@@ -50,15 +49,18 @@ function formalCheck(child: PivotViewNode, path: string, viewPath: string, occ: 
     diags.push(diag(code, path, `container ${parentNode.entity} and child ${child.entity} must each resolve to one model element; available elements: ${keysOf(ctx.elements)}`)); return;
   }
   const problem = relationProblem(relation, rule, contEls[0]!, childEls[0]!, parentNode.entity, child.entity); if (problem !== null) { diags.push(diag("codec-nesting-invalid-relation", relPath, problem)); return; }
-  (Array.isArray(edges) ? edges : []).forEach((edge, ei) => { if (!isRecord(edge) || edge.relation !== relation.relation) return; const occs = (Array.isArray(edge.ends) ? edge.ends : []).filter(isRecord).map((e) => e.occurrence);
-    if (!(occs.length === 2 && occs.includes(child.occurrence) && occs.includes(parentNode.occurrence))) diags.push(diag("codec-nesting-invalid-relation", `${viewPath}.edges[${ei}]`, `drawn edge for relation ${relation.relation} must join the container and child occurrences`)); });
+  const srcOcc = rule.containerEnd === 0 ? parentNode.occurrence : child.occurrence; const tgtOcc = rule.containerEnd === 0 ? child.occurrence : parentNode.occurrence;
+  (Array.isArray(edges) ? edges : []).forEach((edge, ei) => { if (!isRecord(edge) || edge.relation !== relation.relation || !Array.isArray(edge.ends)) return; const ends = edge.ends.filter(isRecord); const occs = ends.map((e) => e.occurrence);
+    if (!(occs.length === 2 && occs.includes(child.occurrence) && occs.includes(parentNode.occurrence))) return;
+    const joined = ends.find((e) => e.role === "source")?.occurrence === srcOcc && ends.find((e) => e.role === "target")?.occurrence === tgtOcc;
+    if (!joined) diags.push(diag("codec-nesting-invalid-relation", `${viewPath}.edges[${ei}]`, `drawn edge for relation ${relation.relation} must join the container and child occurrences in model source to target roles`)); });
 }
-function reportCycles(formal: Map<string, string>, unique: { viewNode: PivotViewNode; index: number }[], viewPath: string, diags: CodecDiagnostic[]): void {
+function reportCycles(parents: Map<string, string>, unique: { viewNode: PivotViewNode; index: number }[], viewPath: string, diags: CodecDiagnostic[]): void {
   const indexOf = new Map(unique.map(({ viewNode, index }) => [viewNode.occurrence, index] as const));
   const done = new Set<string>(); const reported = new Set<string>();
-  for (const start of formal.keys()) {
+  for (const start of parents.keys()) {
     const chain: string[] = []; const at = new Map<string, number>(); let cur: string | undefined = start; let cycle: string[] = [];
-    while (cur !== undefined && formal.has(cur) && !done.has(cur)) { if (at.has(cur)) { cycle = chain.slice(at.get(cur)); break; } at.set(cur, chain.length); chain.push(cur); cur = formal.get(cur); }
+    while (cur !== undefined && parents.has(cur) && !done.has(cur)) { if (at.has(cur)) { cycle = chain.slice(at.get(cur)); break; } at.set(cur, chain.length); chain.push(cur); cur = parents.get(cur); }
     for (const occKey of chain) done.add(occKey);
     for (const member of cycle) if (!reported.has(member)) { reported.add(member); diags.push(diag("codec-nesting-invalid-tree", `${viewPath}.nodes[${indexOf.get(member)}].parent`, `parent forest contains a cycle through ${cycle.join(" to ")}`)); }
   }
@@ -85,13 +87,13 @@ function checkView(view: Record<string, unknown>, vi: number, ctx: Ctx, diags: C
     if (occ.has(raw.occurrence)) diags.push(diag("codec-nesting-invalid-tree", `${viewPath}.nodes[${ni}].occurrence`, `duplicate occurrence ${raw.occurrence} in view ${String(view.view)}; available occurrences: ${keysOf(occ)}`));
     else { const node = raw as unknown as PivotViewNode; occ.set(node.occurrence, node); unique.push({ viewNode: node, index: ni }); }
   });
-  const formal = new Map<string, string>(); const containers = new Set(unique.map(({ viewNode }) => viewNode.parent).filter((p): p is string => typeof p === "string"));
+  const parents = new Map<string, string>(); const containers = new Set(unique.map(({ viewNode }) => viewNode.parent).filter((p): p is string => typeof p === "string"));
   for (const { viewNode: node, index } of unique) {
     const path = `${viewPath}.nodes[${index}]`; const hasParent = node.parent !== undefined; const hasRel = node.nestedBy !== undefined;
     if (node.collapsed === true && !containers.has(node.occurrence)) diags.push(diag("codec-nesting-invalid-tree", `${path}.collapsed`, `occurrence ${node.occurrence} is folded but contains no child in view ${String(view.view)}; a folded leaf refuses; available occurrences: ${keysOf(occ)}`));
     if (hasRel && !hasParent) diags.push(diag("codec-nesting-invalid-tree", `${path}.nestedBy`, `nestedBy ${String(node.nestedBy)} has no parent occurrence; available occurrences: ${keysOf(occ)}`));
     if (!hasParent) continue;
-    if (hasRel && typeof node.parent === "string") formal.set(node.occurrence, node.parent);
+    if (typeof node.parent === "string" && occ.has(node.parent)) parents.set(node.occurrence, node.parent);
     if (typeof node.parent !== "string" || !occ.has(node.parent)) {
       const owner = typeof node.parent === "string" ? ctx.foreign.get(node.parent) : undefined; diags.push(diag("codec-nesting-invalid-tree", `${path}.parent`, owner === undefined ? `parent occurrence ${String(node.parent)} is not in view ${String(view.view)}; available occurrences: ${keysOf(occ)}` : `parent occurrence ${node.parent} belongs to view ${owner}, not ${String(view.view)}`));
       continue;
@@ -102,7 +104,7 @@ function checkView(view: Record<string, unknown>, vi: number, ctx: Ctx, diags: C
     }
     formalCheck(node, path, viewPath, occ, view.edges, ctx, diags);
   }
-  reportCycles(formal, unique, viewPath, diags);
+  reportCycles(parents, unique, viewPath, diags);
   checkZones(view, viewPath, occ, diags, String(view.view));
 }
 function buildContext(pivot: PivotDocument): Ctx {
@@ -137,18 +139,4 @@ function resolveInner(pivot: PivotDocument, containerEntity: string, childEntity
 /** Resolves the unique eligible model relation for a container and child pair. */
 export function resolveNestingRelation(pivot: PivotDocument, containerEntity: string, childEntity: string, type: string): NestingResolution {
   try { return resolveInner(pivot, containerEntity, childEntity, type); } catch { return refuse([diag("codec-nesting-missing-relation", "", "nesting relation could not be resolved")]); }
-}
-/** Downgrades a 0.2.0 pivot to 0.1.0, refusing when formal nesting or zones would be lost. */
-export function downgradePivotDocument(value: unknown): PivotValidation {
-  try {
-    if (!isRecord(value) || (value.format !== PIVOT_FORMAT_0_1_0 && value.format !== PIVOT_FORMAT_0_2_0)) return refuse([invalid("format", `format must be ${PIVOT_FORMAT_0_1_0} or ${PIVOT_FORMAT_0_2_0}`)]);
-    const diags: CodecDiagnostic[] = [];
-    (Array.isArray(value.views) ? value.views : []).forEach((view, vi) => { if (!isRecord(view)) return;
-      (Array.isArray(view.nodes) ? view.nodes : []).forEach((node, ni) => { if (isRecord(node) && node.nestedBy !== undefined) diags.push({ kind: "refused", code: "codec-pivot-downgrade-loss", path: `views[${vi}].nodes[${ni}].nestedBy`, message: `downgrade to ${PIVOT_FORMAT_0_1_0} would lose formal nesting by relation ${String(node.nestedBy)}` }); if (isRecord(node) && node.collapsed !== undefined) diags.push({ kind: "refused", code: "codec-pivot-downgrade-loss", path: `views[${vi}].nodes[${ni}].collapsed`, message: `downgrade to ${PIVOT_FORMAT_0_1_0} would lose the collapse flag on occurrence ${String(node.occurrence)}` }); });
-      if (Array.isArray(view.zones) && view.zones.length > 0) diags.push({ kind: "refused", code: "codec-pivot-downgrade-loss", path: `views[${vi}].zones`, message: `downgrade to ${PIVOT_FORMAT_0_1_0} would lose ${view.zones.length} zone(s)` });
-    });
-    if (diags.length > 0) return refuse(diags);
-    const pivot = structuredClone(value) as Record<string, unknown>; pivot.format = PIVOT_FORMAT_0_1_0;
-    return { status: "ok", pivot: pivot as unknown as PivotDocument };
-  } catch { return refuse([invalid("", "pivot could not be downgraded")]); }
 }

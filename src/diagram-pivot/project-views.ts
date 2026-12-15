@@ -33,6 +33,9 @@ function nodesOf(
     const nodeAt: TraceSegment[] = [...at, nodes.length];
     const from: TraceSegment[] = [...VIEW, "entityOccurrences", key];
     const parent = occurrenceParentOf(input, record, path, [...nodeAt, "parent"], log, diagnostics, key);
+    if (parent === undefined && record.nestedBy !== undefined) diagnostics.push({ kind: "refused", code: "codec-nesting-invalid-tree", message: `occurrence ${key} declares nestedBy without a parent occurrence`, path: join(path, "nestedBy") });
+    if (parent === undefined && record.nestingType !== undefined) diagnostics.push({ kind: "refused", code: "codec-nesting-invalid-relation", message: `occurrence ${key} declares nestingType without a parent occurrence`, path: join(path, "nestingType") });
+    if (parent === undefined && typeof record.group === "string" && isRecord(input.groups[record.group]) && (input.groups[record.group] as Record<string, unknown>).nestedBy !== undefined) diagnostics.push({ kind: "refused", code: "codec-nesting-invalid-tree", message: `occurrence ${key} declares a group nestedBy without a parent occurrence`, path: join(join("viewDocument.groups", record.group), "nestedBy") });
     const nestedBy = parent === undefined ? undefined : resolveNestedBy(input, log, diagnostics, [...nodeAt, "nestedBy"], key, record, parent);
     const collapsed = occurrenceCollapsedOf(input, log, diagnostics, nodeAt, key);
     nodes.push({
