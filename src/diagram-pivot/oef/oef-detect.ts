@@ -5,21 +5,33 @@
 // closed refusal instead of throwing, so hostile input never throws out of this
 // module either.
 //
-// Version evidence is the document element's own declaration. The pinned set is
-// published under the namespace directory itself
-// (`.../archimate/3.0/archimate3_Model.xsd`), so that directory is the namespace
-// and not a version claim: a schema URI that names the namespace directory, or a
-// bare file name, declares no version and leaves the pin standing. A schema URI
-// that names another version directory (`.../archimate/3.2/...`, and
-// `.../archimate/3.0/3.2/...` alike) declares that version, and a declared
+// Version evidence is the document element's own declaration. An OEF schema URI
+// names its version directories whatever its scheme and whatever the case of
+// its authority, so `https://WWW.OPENGROUP.ORG/...` is read like the lowercase
+// spellings of the pinned path. The pinned set is published under the namespace
+// directory itself (`.../archimate/3.0/archimate3_Model.xsd`), so that directory
+// is the namespace and not a version claim: a schema URI that names it, or a
+// bare file name, declares no version and leaves the pin standing. A URI naming
+// another version directory (`.../archimate/3.2/...`, `.../archimate/3.0/3.2/...`
+// and a root-relative `/3.2/...` alike) declares that version, and a declared
 // version other than the pin is refused. A URI outside the OEF schema path says
-// nothing about OEF, whatever version it names. The version is read from every
-// URI token of the `xsi:schemaLocation` value rather than from the pair it sits
-// in, so a shifted pair, an odd token count or a different scheme cannot hide a
-// declaration. Only the document element is read: XML Schema gives
-// `xsi:schemaLocation` its meaning there alone. An absent declaration is not a
-// declaration of another target — an OEF 3.x export may omit the hint — so
-// `declared` reports which case the result is rather than hiding it.
+// nothing about OEF, whatever version it names.
+//
+// `xsi:schemaLocation` is a list of namespace-and-location pairs, so a relative
+// location belongs to the namespace it follows: the element's own OEF namespace
+// until another absolute URI claims it. A relative location under a foreign
+// namespace therefore names no OEF version, and an unrelated hint cannot refuse
+// a valid OEF pair. A relative location under the OEF namespace, or under none,
+// is read, because only the OEF namespace can own it. Every URI token is read
+// for its own version rather than only the paired one, so a shifted pair, an odd
+// token count or a different scheme cannot hide a declaration. Versions are
+// pushed one at a time: a single long token is an ordinary loop and never a call
+// whose argument count the JavaScript limit could refuse.
+//
+// Only the document element is read: XML Schema gives `xsi:schemaLocation` its
+// meaning there alone. An absent declaration is not a declaration of another
+// target — an OEF 3.x export may omit the hint — so `declared` reports which
+// case the result is rather than hiding it.
 //
 // A wrong namespace is `graph-codec-out-of-scope`. A wrong declared version is
 // `codec-contract-unsupported`, the closed code for a declared version this
@@ -44,7 +56,7 @@ const SCHEMA_PATH = OEF_NAMESPACE.slice(OEF_NAMESPACE.indexOf("opengroup.org"), 
 /** `3.0/`: the version directory of the namespace itself, so never a version. */
 const NAMESPACE_DIRECTORY = OEF_NAMESPACE.slice(SCHEMA_PATH_END);
 const VERSION_SEGMENT = /^\d+(?:\.\d+)*$/;
-const ABSOLUTE_URI = /^[a-zA-Z][a-zA-Z0-9+.-]*:|^\//;
+const ABSOLUTE_URI = /^[a-zA-Z][a-zA-Z0-9+.-]*:|^\/\//;
 const DOT_SLASH = /^\.\//;
 const XML_SPACES = /[\t\n\r ]+/;
 const NAMESPACE_PATH = "oef.namespace";
@@ -69,28 +81,39 @@ const localName = (name: string): string => {
   return colon < 0 ? name : name.slice(colon + 1);
 };
 
-/** The version an OEF schema URI declares: every dotted-numeric directory after
- * the namespace directory, which is the namespace and never a version. An
- * absolute URI outside the OEF schema path names no OEF version; a relative path
- * names its own directories, so `3.2/archimate3_Model.xsd` is read like an
- * absolute one and a bare file name declares nothing. */
-function versionsOf(schemaUri: string): string[] {
-  const at = schemaUri.indexOf(SCHEMA_PATH);
-  const relative = !ABSOLUTE_URI.test(schemaUri);
-  if (at < 0 && !relative) return [];
-  const named = at < 0 ? schemaUri.replace(DOT_SLASH, "") : schemaUri.slice(at + SCHEMA_PATH.length);
-  const rest = named.startsWith(NAMESPACE_DIRECTORY) ? named.slice(NAMESPACE_DIRECTORY.length) : named;
-  return rest.split("/").filter((segment) => VERSION_SEGMENT.test(segment));
+/** The version directories under a schema path's tail; the namespace directory
+ * is the namespace itself, so it is never a version. Segments are pushed one at
+ * a time, so a tail of any length stays an ordinary loop. */
+function tailVersions(rest: string, into: string[]): void {
+  const named = rest.replace(DOT_SLASH, "");
+  const tail = named.startsWith(NAMESPACE_DIRECTORY) ? named.slice(NAMESPACE_DIRECTORY.length) : named;
+  for (const segment of tail.split("/")) if (VERSION_SEGMENT.test(segment)) into.push(segment);
 }
 
-/** Every version the document element names for an OEF schema, in the order its
- * `xsi:schemaLocation` values name them; a value that names two versions names
- * both, so neither is silently preferred. */
+/** Every version one `xsi:schemaLocation` value names, in order. `owner` is the
+ * namespace a following location belongs to: the OEF namespace of the element
+ * until an absolute URI claims the pair, so a relative location read under a
+ * foreign namespace names no OEF version. */
+function versionsOf(value: string, into: string[]): void {
+  let owner: string = OEF_NAMESPACE;
+  for (const token of value.split(XML_SPACES)) {
+    const lowered = token.toLowerCase();
+    const at = lowered.indexOf(SCHEMA_PATH);
+    if (at >= 0) {
+      owner = token;
+      tailVersions(lowered.slice(at + SCHEMA_PATH.length), into);
+    } else if (ABSOLUTE_URI.test(token)) owner = token;
+    else if (owner.toLowerCase().includes(SCHEMA_PATH)) tailVersions(lowered, into);
+  }
+}
+
+/** Every version the document element names for an OEF schema; a value that
+ * names two versions names both, so neither is silently preferred. */
 function declaredVersions(root: XmlElement): string[] {
   const versions: string[] = [];
   for (const attribute of root.attributes) {
     if (attribute.namespaceURI !== XSI || localName(attribute.name) !== "schemaLocation") continue;
-    for (const token of attribute.value.split(XML_SPACES)) versions.push(...versionsOf(token));
+    versionsOf(attribute.value, versions);
   }
   return versions;
 }
