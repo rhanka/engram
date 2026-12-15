@@ -1,6 +1,7 @@
 // Closed pivot contract types and field tables.
 // Design: r1 §1, r2 §3, owner decision 13/12 (0.x.y semver).
 import type { Refused } from "./port.js";
+import type { PivotMetadataEntry } from "./metadata-fields.js";
 
 export const PIVOT_FORMAT_0_1_0 = "engram.diagram-pivot/0.1.0" as const;
 export const PIVOT_FORMAT_0_2_0 = "engram.diagram-pivot/0.2.0" as const;
@@ -11,6 +12,7 @@ export const PIVOT_REQUIRED = Object.freeze([
   "format", "source", "profiles", "elements", "relations", "views", "digests",
 ] as const);
 export const PIVOT_FIELDS = Object.freeze([...PIVOT_REQUIRED, "geometry"] as const);
+export const PIVOT_FIELDS_0_2_0 = Object.freeze([...PIVOT_FIELDS, "metadata"] as const);
 export const SOURCE_FIELDS = Object.freeze(["entry", "fingerprint", "documentId", "revision", "references"] as const);
 export const SOURCE_REF_FIELDS = Object.freeze(["entry", "fingerprint"] as const);
 export const PROFILE_FIELDS = Object.freeze(["id", "pin"] as const);
@@ -138,6 +140,7 @@ export interface PivotDocument {
   readonly views: readonly PivotView[];
   readonly digests: PivotDigests;
   readonly geometry?: readonly PivotGeometry[];
+  readonly metadata?: readonly PivotMetadataEntry[];
 }
 export type PivotValidation =
   | { readonly status: "ok"; readonly pivot: PivotDocument }

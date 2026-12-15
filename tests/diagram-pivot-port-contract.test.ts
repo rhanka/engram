@@ -340,11 +340,23 @@ const INVENTORY: ReadonlyArray<readonly [string, string]> = [
   ["codec-nesting-invalid-relation", "refused"],
   ["codec-nesting-ambiguous-relation", "refused"],
   ["codec-nesting-invalid-tree", "refused"],
+  ["codec-metadata-unknown-field", "refused"],
+  ["codec-metadata-invalid-value", "refused"],
+  ["codec-metadata-tagged-unmapped", "refused"],
+  ["codec-metadata-provenance-missing", "refused"],
+  ["codec-metadata-subject-unresolved", "refused"],
+  ["codec-metadata-subject-duplicate", "refused"],
+  ["codec-metadata-kind-mismatch", "refused"],
+  ["codec-metadata-oversize", "refused"],
+  ["codec-metadata-downgrade-loss", "refused"],
+  ["codec-metadata-binding-opaque", "refused"],
+  ["codec-metadata-guid-leaked", "refused"],
   ["codec-carrier-missing", "unverified"],
   ["codec-carrier-mismatch", "unverified"],
   ["codec-binding-missing", "unverified"],
   ["codec-instance-indistinct", "unverified"],
   ["codec-binding-conflict", "unverified"],
+  ["codec-metadata-conflict", "unverified"],
   ["codec-carrier-conflict", "changed"],
   ["codec-result-unknown-op", "blocked"],
   ["codec-adoption-ambiguous", "blocked"],
@@ -358,7 +370,7 @@ const INVENTORY: ReadonlyArray<readonly [string, string]> = [
 describe("codec-port-contract: closed diagnostic inventory", () => {
   it("publishes exactly the ratified codes and kinds, in order", () => {
     expect(CODEC_DIAGNOSTICS.map((entry) => [entry.code, entry.kind])).toEqual(INVENTORY.map(([code, kind]) => [code, kind]));
-    expect(CODEC_DIAGNOSTICS).toHaveLength(46);
+    expect(CODEC_DIAGNOSTICS).toHaveLength(58);
   });
 
   it("holds the two codes E1 raises, each refused", () => {
