@@ -2,6 +2,7 @@ import { canonicalBytes, sha256Hex } from "../src/ontology-guardian/canonical.js
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { EXT_INPUT_MANIFEST_SCHEMA, EXT_INPUT_REFUSAL_CODES, EXT_INPUT_SCHEMA, readExtInput } from "../src/eval/judge-ext-input.js";
 import type { ExtDigest, ExtInputRefusal, ExtInputResult, ExtInputUnit, ReadExtInputOptions } from "../src/eval/judge-ext-input.js";
+import { RefusalError } from "../src/eval/judge-ext-input-payload.js";
 import type { ExtJudgePayload } from "../src/eval/judge-ext-payload-types.js";
 
 const D = (c: string) => c.repeat(64);
@@ -20,7 +21,10 @@ const TOKENS = new Set(["ABS_NO_EVIDENCE"]);
 const RES = (s: string) => (s === SRC_SHA ? SRC : undefined);
 const OPTS = { absenceTokens: TOKENS, resolveSource: RES };
 const O = (o: Partial<ReadExtInputOptions> = {}) => ({ ...OPTS, ...o });
-const MAN = { schema: EXT_INPUT_MANIFEST_SCHEMA, cardDigest: CARD, units: [U1, U2, U3, U4], diagnosticOnly: [U3] };
+const MAN_VALUE = { schema: EXT_INPUT_MANIFEST_SCHEMA, cardDigest: CARD, units: [U1, U2, U3, U4], diagnosticOnly: [U3] };
+const lf = (value: unknown) => canonicalBytes(value) + "\n";
+const MAN = lf(MAN_VALUE);
+const readUntrustedManifest = (jsonl: string, manifest: unknown, opts: ReadExtInputOptions) => readExtInput(jsonl, manifest as string, opts);
 const ENV = (unitId: string, kind: string, payload: unknown, cardDigest = CARD, sourceSha256 = SRC_SHA) =>
   ({ schema: EXT_INPUT_SCHEMA, unitId, kind, sourceSha256, cardDigest, payload });
 const raw = (unitId: string, kind: string, payload: unknown, cardDigest = CARD, sourceSha256 = SRC_SHA) =>
@@ -50,11 +54,13 @@ const CASES: Case[] = [
   ["unsorted-keys", `${JSON.stringify(ENV(U1, "class", P_CLS))}\n`, MAN, OPTS, [B]],
   ["dup-json-key", `${raw(U1, "class", P_CLS).replace("\"kind\":\"class\"", "\"kind\":\"class\",\"kind\":\"class\"")}\n`, MAN, OPTS, [B]],
   ["lone-surrogate", `${raw(U1, "class", { ...P_CLS, cardExcerpt: "bad" }).replace("\"bad\"", "\"bad\ud800\"")}\n`, MAN, OPTS, [B]],
-  ["manifest-not-canonical", wrap(U1, "class", P_CLS), `${JSON.stringify(MAN)}\n`, OPTS, [S]],
-  ["manifest-missing-lf", wrap(U1, "class", P_CLS), canonicalBytes(MAN), OPTS, [S]],
-  ["manifest-dup-member", wrap(U1, "class", P_CLS), `${canonicalBytes(MAN).replace("\"schema\":", "\"schema\":\"x\",\"schema\":")}\n`, OPTS, [S]],
-  ["bad-manifest-key", wrap(U1, "class", P_CLS), { ...MAN, extra: true }, OPTS, [S]],
-  ["sparse-manifest-units", wrap(U1, "class", P_CLS), { ...MAN, units: new Array(2) }, OPTS, [S]],
+  ["bad-env-schema", LINES[0]!.replace(EXT_INPUT_SCHEMA, "wrong/v0"), MAN, OPTS, [S]],
+  ["extra-env-key", lf({ ...ENV(U1, "class", P_CLS), x: 1 }), MAN, OPTS, [S]],
+  ["manifest-not-canonical", wrap(U1, "class", P_CLS), `${JSON.stringify(MAN_VALUE)}\n`, OPTS, [S]],
+  ["manifest-missing-lf", wrap(U1, "class", P_CLS), canonicalBytes(MAN_VALUE), OPTS, [S]],
+  ["manifest-dup-member", wrap(U1, "class", P_CLS), `${canonicalBytes(MAN_VALUE).replace("\"schema\":", "\"schema\":\"x\",\"schema\":")}\n`, OPTS, [S]],
+  ["bad-manifest-key", LINES[0]!, lf({ ...MAN_VALUE, extra: true }), OPTS, [S]],
+  ["sparse-manifest-units", wrap(U1, "class", P_CLS), { ...MAN_VALUE, units: new Array(2) }, OPTS, [S]],
   ["prefixed-digest", wrap(`sha256:${U1}`, "class", P_CLS), MAN, OPTS, [G]],
   ["bad-unit-digest", wrap("abc", "class", P_CLS), MAN, OPTS, [G]],
   ["uppercase-digest", wrap(U1.toUpperCase(), "class", P_CLS), MAN, OPTS, [G]],
@@ -98,9 +104,9 @@ const CASES: Case[] = [
   ["unlisted-unitId", wrap(D("e"), "class", P_CLS), MAN, OPTS, [M]],
   ["cardDigest-mismatch", wrap(U1, "class", P_CLS, D("9")), MAN, OPTS, [M]],
   ["dup-line-unitId", `${wrap(U1, "class", P_CLS)}${wrap(U1, "class", P_CLS)}`, MAN, OPTS, [M]],
-  ["diag-not-subset", wrap(U1, "class", P_CLS), { ...MAN, diagnosticOnly: [D("f")] }, OPTS, [M]],
-  ["dup-manifest-unit", wrap(U1, "class", P_CLS), { ...MAN, units: [U1, U1], diagnosticOnly: [] }, OPTS, [M]],
-  ["dup-manifest-diag", wrap(U1, "class", P_CLS), { ...MAN, diagnosticOnly: [U3, U3] }, OPTS, [M]],
+  ["diag-not-subset", wrap(U1, "class", P_CLS), lf({ ...MAN_VALUE, diagnosticOnly: [D("f")] }), OPTS, [M]],
+  ["dup-manifest-unit", wrap(U1, "class", P_CLS), lf({ ...MAN_VALUE, units: [U1, U1], diagnosticOnly: [] }), OPTS, [M]],
+  ["dup-manifest-diag", wrap(U1, "class", P_CLS), lf({ ...MAN_VALUE, diagnosticOnly: [U3, U3] }), OPTS, [M]],
 ];
 
 describe("judge-ext-input (ext-input/v0)", () => {
@@ -108,10 +114,10 @@ describe("judge-ext-input (ext-input/v0)", () => {
     const res = readExtInput(VALID_JSONL, MAN, OPTS);
     expect(res.ok).toBe(true);
     if (res.ok) { expect(res.units).toHaveLength(4); expect(res.diagnosticOnly).toEqual([U3]); }
-    expect(readExtInput("", { ...MAN, units: [], diagnosticOnly: [] }, OPTS).ok).toBe(true);
-    expect(readExtInput(VALID_JSONL, `${canonicalBytes(MAN)}\n`, OPTS).ok).toBe(true);
+    expect(readExtInput("", lf({ ...MAN_VALUE, units: [], diagnosticOnly: [] }), OPTS).ok).toBe(true);
+    expect(readExtInput(VALID_JSONL, `${canonicalBytes(MAN_VALUE)}\n`, OPTS).ok).toBe(true);
     const reg = { kind: "absence", token: "ABS_NO_EVIDENCE", scope: "verified-region", checkedRegion: { start: 0, end: 10, text: "Alpha Corp" } };
-    expect(readExtInput(wrap(U4, "absence", reg), { ...MAN, units: [U4], diagnosticOnly: [] }, OPTS).ok).toBe(true);
+    expect(readExtInput(wrap(U4, "absence", reg), lf({ ...MAN_VALUE, units: [U4], diagnosticOnly: [] }), OPTS).ok).toBe(true);
   });
   it("accepts all §2.6 fieldPath codecs with matching values", () => {
     const flds = [
@@ -124,7 +130,7 @@ describe("judge-ext-input (ext-input/v0)", () => {
     }
   });
   it.each(CASES)("refuses %s with its exact closed code", (_label, jsonl, manifest, opts, codes) => {
-    const res = readExtInput(jsonl, manifest, opts);
+    const res = readUntrustedManifest(jsonl, manifest, opts);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.refusals.map((r) => r.code)).toEqual(codes);
@@ -132,19 +138,33 @@ describe("judge-ext-input (ext-input/v0)", () => {
     }
   });
   it("never throws on throwing getters, revoked proxies and hostile thrown values", () => {
-    const badMan = Object.defineProperty({ ...MAN }, "units", { enumerable: true, get() { throw new Error("trap"); } });
+    const badMan = Object.defineProperty({ ...MAN_VALUE }, "units", { enumerable: true, get() { throw new Error("trap"); } });
     const badOpts = Object.defineProperty({ ...OPTS }, "resolveSource", { enumerable: true, get() { throw new Error("trap"); } });
     const revoked = Proxy.revocable({}, {});
     revoked.revoke();
-    const hostile = new Proxy({ ...MAN }, { getPrototypeOf() { throw revoked.proxy; } });
-    const results = [readExtInput(VALID_JSONL, badMan, OPTS), readExtInput(VALID_JSONL, MAN, badOpts),
-      readExtInput(VALID_JSONL, hostile, OPTS), readExtInput(VALID_JSONL, MAN, O({ resolveSource: () => { throw revoked.proxy; } }))];
+    const hostile = new Proxy({ ...MAN_VALUE }, { getPrototypeOf() { throw revoked.proxy; } });
+    const results = [readUntrustedManifest(VALID_JSONL, badMan, OPTS), readExtInput(VALID_JSONL, MAN, badOpts),
+      readUntrustedManifest(VALID_JSONL, hostile, OPTS),
+      readExtInput(VALID_JSONL, MAN, new Proxy(OPTS, { getPrototypeOf() { throw revoked.proxy; } })),
+      readExtInput(VALID_JSONL, MAN, O({ resolveSource: () => { throw revoked.proxy; } }))];
     for (const r of results) expect([r.ok, !r.ok && r.refusals.every((x) => EXT_INPUT_REFUSAL_CODES.includes(x.code))]).toEqual([false, true]);
+  });
+  it("refuses a manifest object at the admission boundary", () => {
+    expect(readUntrustedManifest(VALID_JSONL, MAN_VALUE, OPTS)).toMatchObject({ ok: false, refusals: [{ line: 0, code: S }] });
+  });
+  it.each([["unknown-code", "FORGED", "message"], ["non-string-detail", S, 42]])("refuses forged errors with %s", (_, code, message) => {
+    const forged = Object.assign(Object.create(RefusalError.prototype), { code, message });
+    const opts = new Proxy(OPTS, { getPrototypeOf() { throw forged; } });
+    expect(readExtInput(VALID_JSONL, MAN, opts)).toEqual({ ok: false, refusals: [{ line: 0, code: S, detail: "unexpected input error" }] });
   });
   it("keeps the ext-input type invariants", () => {
     type Read = { readonly ok: true; readonly units: readonly ExtInputUnit[]; readonly diagnosticOnly: readonly ExtDigest[] };
     expectTypeOf<ExtInputResult>().toEqualTypeOf<Read | { readonly ok: false; readonly refusals: readonly ExtInputRefusal[] }>();
     expectTypeOf<ExtInputUnit["payload"]>().toEqualTypeOf<ExtJudgePayload>();
     expectTypeOf<ReadExtInputOptions["resolveSource"]>().toEqualTypeOf<(sha: ExtDigest) => string | undefined>();
+    expectTypeOf<ReadExtInputOptions>().toEqualTypeOf<{ readonly absenceTokens: ReadonlySet<string>;
+      readonly roundLabels?: ReadonlySet<string>; readonly currencies?: ReadonlySet<string>;
+      readonly resolveSource: (sha: ExtDigest) => string | undefined }>();
+    expectTypeOf(readExtInput).toEqualTypeOf<(jsonl: string, manifest: string, options: ReadExtInputOptions) => ExtInputResult>();
   });
 });
