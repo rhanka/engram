@@ -38,9 +38,7 @@ function readValues(raw: unknown, components: readonly string[]): Result<Readonl
   return ok(raw as Readonly<Record<string, string>>);
 }
 
-// Both formulas are invariant under a common weight scale, so weights are rescaled by an exact power of
-// two before accumulation: subnormal weights no longer flush the sums to zero, and every product keeps
-// the rounding it has unscaled, so golden scores stay bit-identical.
+// Both formulas are invariant under a common power-of-two weight scale.
 function exactScale(top: number): number {
   let scale = 1;
   while (top / scale >= 2) scale *= 2;
@@ -48,22 +46,30 @@ function exactScale(top: number): number {
   return scale;
 }
 
-function normalisedWeights(doc: FormulaDoc, entries: readonly ConfidenceComponent[]): readonly number[] {
+function weightScale(doc: FormulaDoc, entries: readonly ConfidenceComponent[]): number {
   let top = 0;
   for (const entry of entries) {
     const weight = doc.weights[entry.component]!;
     if (weight > top) top = weight;
   }
-  const scale = exactScale(top);
-  return entries.map((entry) => doc.weights[entry.component]! / scale);
+  return exactScale(top);
 }
 
 function evaluateScore(doc: FormulaDoc, entries: readonly ConfidenceComponent[]): Result<number> {
-  const weights = normalisedWeights(doc, entries);
+  const scale = weightScale(doc, entries);
+  const weights = entries.map((entry) => doc.weights[entry.component]! / scale);
   const sumW = weights.reduce((sum, weight) => sum + weight, 0);
   let score: number;
   if (doc.expression === "C") {
-    score = entries.reduce((sum, entry, index) => sum + weights[index]! * entry.points, 0) / sumW;
+    // Scale the numerator up by 2^64 to preserve tiny products through accumulation. With weights
+    // bounded by 1000, the effective weight scale is always upward. Undo it in the final division.
+    const boost = 2 ** 64;
+    const numerator = entries.reduce((sum, entry) => {
+      const weight = doc.weights[entry.component]!;
+      const boostedWeight = scale > 1 ? weight / (scale / boost) : (weight / scale) * boost;
+      return sum + boostedWeight * entry.points;
+    }, 0);
+    score = numerator / (sumW * boost);
   } else if (entries.some((entry) => entry.points === 0)) {
     score = 0;
   } else {
