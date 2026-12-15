@@ -95,7 +95,7 @@ export function checkClaim(claimRaw: unknown, evidenceRaw: unknown, trustRaw: un
     const trust = snapTrust(trustRaw);
     if (!("issuersCsv" in trust)) return trust;
     for (const role of CLAIM_ROLES) { if (ev.current[role] !== claim.value.pins[role]) return refuse("refstd-compat-stale", `role ${role} digest changed since the claim pin`); }
-    const idFault = identityFault(claim.value, ev.bridgeRows, trust.oracleFamily);
+    const idFault = identityFault(claim.value, ev.bridgeRows, trust.oracleFamily, claim.value.pins);
     if (idFault) return idFault;
     const indexed = indexRecords(ev.records);
     if (!indexed.ok) return refuse(indexed.code, indexed.message);
@@ -116,9 +116,9 @@ export function checkClaim(claimRaw: unknown, evidenceRaw: unknown, trustRaw: un
     const pin = claim.value.pins["schema-closure"];
     const corpusFault = checkMessages(ev.corpus, "corpus", trust, pin); if (corpusFault) return corpusFault;
     const mutationFault = checkMessages(ev.mutations, "mutations", trust, pin); if (mutationFault) return mutationFault;
-    const bindFault = evidenceBindFault(claim.value.pins, ev);
+    const bindFault = evidenceBindFault(claim.value.pins, { ...ev, standard: claim.value.standard, release: claim.value.release });
     if (bindFault) return bindFault;
-    for (const w of ev.wording) { if (/%|percent|per[\s-]+cent|lossless\s+for\s+every/i.test(w)) return refuse("refstd-compat-wording-refused", `refused wording: ${w}`); }
+    for (const w of ev.wording) { if (/%|(?<![A-Za-z])percent(?:age|s)?(?![A-Za-z])|(?<![A-Za-z])per[\s-]+cent(?:s)?(?![A-Za-z])|lossless\s+for\s+every/i.test(w)) return refuse("refstd-compat-wording-refused", `refused wording: ${w}`); }
     const n = paths.size;
     const declarations = `Declarations: ${n} of ${n} recorded and disposed`;
     const behaviour = `behaviour: ${ev.corpus.length} of ${ev.corpus.length} corpus messages, ${ev.criteria} criteria, bound ${ev.bound}`;
