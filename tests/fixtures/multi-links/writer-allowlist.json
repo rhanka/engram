@@ -4264,5 +4264,14 @@
     "fingerprint": "53516dd2a3314c3fc61b09ededa9fb3c4381ce74fa3c2f89993c4904ff22e7eb",
     "reason": "Corpus head fence: atomic temp-then-rename write of one lock ticket (pid, birth, ticket number), never graph state",
     "count": 1
+  },
+  {
+    "file": "src/corpus/feature-view.ts",
+    "line": 67,
+    "owner": "buildFeatureSurfaces",
+    "kind": "edge-row-constructor",
+    "fingerprint": "65c3bd6b4a580945e9b69fc1a129b475bd8e3c0836433ba932bed33a6c467aee",
+    "reason": "Prefix-only feature extraction: call edges built into a fragment extraction handed to snapshotFragment, never written to graph state",
+    "count": 1
   }
 ]
