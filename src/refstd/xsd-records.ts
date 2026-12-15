@@ -9,7 +9,8 @@ import { fieldsOf, listOf } from "./xsd-input.js";
 import { compareCodePoints, recordDigest, type DeclarationRecord } from "./record.js";
 import { loadClosure, xsdFail, type SchemaDocument, type SchemaPin, type XsdFailure, type XsdResult } from "./xsd-load.js";
 import { flattenClosure } from "./xsd-flatten.js";
-import type { FlatBody, FlatGlobal, FlatParticle, FlatSchema, FlatType } from "./xsd-flat.js";
+import type { FlatBody, FlatGlobal, FlatParticle, FlatSchema } from "./xsd-flat.js";
+import { globalSnapshot, typeSnapshot } from "./xsd-nested.js";
 
 export interface XsdRecordSet {
   readonly records: readonly DeclarationRecord[];
@@ -78,26 +79,7 @@ function emitGlobal(global: FlatGlobal, out: DeclarationRecord[]): XsdFailure | 
   return global.body === null ? null : emitBody(`${global.owner}/type`, global.body, out);
 }
 
-/** One flat type, read once: a field that is absent or hostile is not a type. */
-function typeEntry(entry: unknown): FlatType | null {
-  const fields = fieldsOf(entry);
-  const owner = fields === null ? undefined : fields.get("owner");
-  const content = fields === null ? undefined : fields.get("content");
-  const datatype = fields === null ? undefined : fields.get("datatype");
-  if (typeof owner !== "string" || typeof content !== "string" || typeof datatype !== "string") return null;
-  return entry as FlatType;
-}
-
-function globalEntry(entry: unknown): FlatGlobal | null {
-  const fields = fieldsOf(entry);
-  const owner = fields === null ? undefined : fields.get("owner");
-  const kind = fields === null ? undefined : fields.get("kind");
-  const name = fields === null ? undefined : fields.get("name");
-  const type = fields === null ? undefined : fields.get("type");
-  const valid = typeof owner === "string" && typeof name === "string" && typeof type === "string";
-  return valid && (kind === "element" || kind === "attribute") ? (entry as FlatGlobal) : null;
-}
-
+/** One flat schema, read once: every entry is validated and copied before the walk. */
 function recordsOf(schema: unknown): XsdResult<XsdRecordSet> {
   const fields = fieldsOf(schema);
   const types = fields === null ? null : listOf(fields.get("types"));
@@ -105,13 +87,13 @@ function recordsOf(schema: unknown): XsdResult<XsdRecordSet> {
   if (types === null || globals === null) return xsdFail("refstd-xsd-invalid", "schemaRecords expects a flat schema");
   const out: DeclarationRecord[] = [];
   for (const entry of types) {
-    const type = typeEntry(entry);
+    const type = typeSnapshot(entry);
     if (type === null) return xsdFail("refstd-xsd-invalid", "flat schema type is not a type body");
     const held = emitBody(type.owner, type, out);
     if (held !== null) return held;
   }
   for (const entry of globals) {
-    const global = globalEntry(entry);
+    const global = globalSnapshot(entry);
     if (global === null) return xsdFail("refstd-xsd-invalid", "flat schema global is not a declaration");
     const held = emitGlobal(global, out);
     if (held !== null) return held;

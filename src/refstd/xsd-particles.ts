@@ -5,7 +5,7 @@
 import type { XmlElement } from "../diagram-pivot/xml-read.js";
 import { spend } from "./xsd-budget.js";
 import { xsdFail, type XsdResult } from "./xsd-load.js";
-import { CONTENT_ROOTS, attr, childLocal, ctxOf, occurs, onlyChildren, qnameOf, refKey, vocabChildren, type Ctx } from "./xsd-index.js";
+import { CONTENT_ROOTS, attr, childLocal, ctxOf, occurs, onlyChildren, qnameOf, refKey, strayAttrs, vocabChildren, type Ctx } from "./xsd-index.js";
 import { typeOf } from "./xsd-simple.js";
 import type { FlatBody, FlatCompositor, FlatElementParticle, FlatGlobal, FlatParticle } from "./xsd-flat.js";
 import type { CompositorModel } from "./record-types.js";
@@ -16,6 +16,8 @@ export function compositor(
   ctx: Ctx,
   stack: readonly string[],
 ): XsdResult<FlatCompositor> {
+  const stray = strayAttrs(element, ["minOccurs", "maxOccurs", "id"]);
+  if (stray !== null) return xsdFail("refstd-xsd-unsupported", `compositor carries an attribute outside the subset: ${stray}`, stray);
   const occ = occurs(element);
   if (!occ.ok) return occ;
   const children: FlatParticle[] = [];
@@ -29,14 +31,23 @@ export function compositor(
 
 /** A group definition on its own: one compositor, cited by a type or not. */
 export function groupDeclaration(definition: XmlElement, ctx: Ctx, stack: readonly string[]): XsdResult<FlatParticle> {
+  const stray = strayAttrs(definition, ["name", "id"]);
+  if (stray !== null) return xsdFail("refstd-xsd-unsupported", `group definition carries an attribute outside the subset: ${stray}`, stray);
   const body = vocabChildren(definition);
-  if (body.length !== 1) return xsdFail("refstd-xsd-invalid", `group must hold one compositor: ${childLocal(definition)}`, childLocal(definition));
-  return particle(body[0]!, ctx, stack);
+  const root = body[0];
+  if (body.length !== 1 || root === undefined || !CONTENT_ROOTS.includes(childLocal(root))) {
+    return xsdFail("refstd-xsd-invalid", `group must hold one compositor: ${childLocal(definition)}`, childLocal(definition));
+  }
+  return particle(root, ctx, stack);
 }
 
 function groupParticle(element: XmlElement, ctx: Ctx, stack: readonly string[]): XsdResult<FlatParticle> {
   const ref = attr(element, "ref");
   if (ref === null) return xsdFail("refstd-xsd-invalid", "group without a reference", "group");
+  const stray = strayAttrs(element, ["ref", "minOccurs", "maxOccurs", "id"]);
+  if (stray !== null) return xsdFail("refstd-xsd-unsupported", `group reference carries an attribute outside the subset: ${stray}`, stray);
+  const extra = onlyChildren(element, []);
+  if (!extra.ok) return xsdFail("refstd-xsd-invalid", `group reference carries a child particle: ${ref}`, ref);
   const qname = qnameOf(ctx.namespace, ref);
   const key = refKey("group", qname);
   if (stack.includes(key)) return xsdFail("refstd-xsd-cycle", `group cycle: ${ref}`, ref);
@@ -55,6 +66,8 @@ function elementParticle(element: XmlElement, ctx: Ctx, stack: readonly string[]
   if (!occ.ok) return occ;
   const ref = attr(element, "ref");
   if (ref !== null) {
+    const carried = strayAttrs(element, ["ref", "name", "type", "minOccurs", "maxOccurs", "id"]);
+    if (carried !== null) return xsdFail("refstd-xsd-unsupported", `element reference carries an attribute outside the subset: ${carried}`, carried);
     if (attr(element, "name") !== null || attr(element, "type") !== null) {
       return xsdFail("refstd-xsd-invalid", "element reference carries a name or a type", ref);
     }
