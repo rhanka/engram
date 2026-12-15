@@ -22,68 +22,68 @@ export type ExtJudgeVerdictsFileResult = { readonly ok: true; readonly file: Ext
 const isPlain = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value) &&
   (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
-const closedEnvelope = (value: unknown): value is Record<string, unknown> =>
-  isPlain(value) && Object.keys(value).every((key) => ["schema", "primaryJudges", "tieBreaker", "records", "judgeDigest"].includes(key)) &&
-  ["schema", "primaryJudges", "records", "judgeDigest"].every((key) => Object.hasOwn(value, key));
+const ENV_KEYS = ["schema", "primaryJudges", "tieBreaker", "records", "judgeDigest"], ENV_REQ = ["schema", "primaryJudges", "records", "judgeDigest"], CODEC_KEYS = ["currencies", "roundLabels"];
+const dataEnum = (v: object, k: string | symbol): boolean => { const d = Object.getOwnPropertyDescriptor(v, k); return d !== undefined && "value" in d && d.enumerable === true; };
+const exactData = (value: unknown, allowed: readonly string[], required: readonly string[]): value is Record<string, unknown> =>
+  isPlain(value) && required.every((k) => Object.hasOwn(value, k)) && Reflect.ownKeys(value).every((k) => typeof k === "string" && allowed.includes(k) && dataEnum(value, k));
+const denseArray = (value: unknown): value is unknown[] =>
+  Array.isArray(value) && Object.getPrototypeOf(value) === Array.prototype &&
+  Reflect.ownKeys(value).every((k) => k === "length" || (typeof k === "string" && /^(0|[1-9]\d*)$/.test(k) && Number(k) < value.length && dataEnum(value, k))) &&
+  Array.from({ length: value.length }, (_, i) => i).every((i) => Object.hasOwn(value, String(i)));
 const fail = (reason: string): ExtJudgeVerdictsFileResult => ({ ok: false, reason: `eval-judge-ext: ${reason}` });
 const ok = (file: ExtJudgeVerdictsFile): ExtJudgeVerdictsFileResult => ({ ok: true, file: Object.freeze(file) });
 const sameIdentity = (x: ExtJudgeIdentity, y: ExtJudgeIdentity): boolean =>
   x.model === y.model && x.promptDigest === y.promptDigest && x.rubricVersion === y.rubricVersion && x.modelVersion === y.modelVersion;
 const isCodec = (value: unknown): value is FieldCodec =>
-  isPlain(value) && Object.keys(value).length === 2 && Object.hasOwn(value, "currencies") && Object.hasOwn(value, "roundLabels") &&
-  value.currencies instanceof Set && value.roundLabels instanceof Set;
+  exactData(value, CODEC_KEYS, CODEC_KEYS) && value.currencies instanceof Set && value.roundLabels instanceof Set;
 export function extJudgeFileDigest(primaryJudges: PrimaryJudges, tieBreaker: ExtJudgeIdentity | undefined,
   records: readonly ExtJudgeVerdictRecord[]): Digest {
   if (tieBreaker === undefined) { return digestOfPreimage({ primaryJudges: [...primaryJudges], records: [...records] }); }
   return digestOfPreimage({ primaryJudges: [...primaryJudges], tieBreaker, records: [...records] });
 }
 export function parseExtJudgeVerdictsFile(value: unknown, codec: FieldCodec): ExtJudgeVerdictsFileResult {
-  if (!closedEnvelope(value)) { return fail("file must be a closed envelope {schema, primaryJudges, tieBreaker?, records, judgeDigest}"); }
-  if (value.schema !== EXT_JUDGE_VERDICTS_SCHEMA) { return fail("schema must be engram.eval.judge-verdicts/v1.1"); }
-  const judgeDigest = value.judgeDigest;
-  if (!isDigest(judgeDigest)) { return fail("judgeDigest must be 64 lowercase hexadecimal digits"); }
-  if (!isCodec(codec)) { return fail("registered field codec {currencies, roundLabels} inventories are required"); }
-  const rawPrimaries = value.primaryJudges;
-  if (!Array.isArray(rawPrimaries) || rawPrimaries.length !== 2) { return fail("primaryJudges must hold exactly two identities"); }
-  const parsed0 = parseExtJudgeIdentity(rawPrimaries[0]);
-  if (!parsed0.ok) { return parsed0; }
-  const parsed1 = parseExtJudgeIdentity(rawPrimaries[1]);
-  if (!parsed1.ok) { return parsed1; }
-  const primaries: PrimaryJudges = Object.freeze([parsed0.identity, parsed1.identity]);
-  if (parsed0.identity.model === parsed1.identity.model) { return fail("primary judge models must differ"); }
-  if (compareExtJudgeIdentity(parsed0.identity, parsed1.identity) >= 0) { return fail("primaryJudges must be strictly sorted and distinct"); }
-  let tieBreaker: ExtJudgeIdentity | undefined;
-  if (Object.hasOwn(value, "tieBreaker")) {
-    const parsedTie = parseExtJudgeIdentity(value.tieBreaker);
-    if (!parsedTie.ok) { return parsedTie; }
-    if (parsedTie.identity.model === primaries[0].model || parsedTie.identity.model === primaries[1].model ||
-      sameIdentity(parsedTie.identity, primaries[0]) || sameIdentity(parsedTie.identity, primaries[1])) {
-      return fail("tieBreaker identity must be distinct from both primary identities");
-    }
-    tieBreaker = parsedTie.identity;
-  }
-  const rawRecords = value.records;
-  if (!Array.isArray(rawRecords)) { return fail("records must be an array"); }
-  const records: ExtJudgeVerdictRecord[] = [];
-  for (const raw of rawRecords) {
-    const parsed = parseExtJudgeVerdictRecord(raw, codec);
-    if (!parsed.ok) { return parsed; }
-    records.push(parsed.record);
-  }
-  const headers: readonly ExtJudgeIdentity[] = tieBreaker === undefined ? primaries : [...primaries, tieBreaker];
-  for (let i = 0; i < records.length; i += 1) {
-    if (i > 0 && compareCodeUnitStrings(records[i - 1]!.judgeKey, records[i]!.judgeKey) >= 0) { return fail("records must be strictly ascending by judgeKey"); }
-    const matches = headers.filter((header) => sameIdentity(header, records[i]!.judge)).length;
-    if (matches !== 1) { return fail("every record judge must match exactly one header identity"); }
-  }
-  let expected: Digest;
   try {
-    expected = extJudgeFileDigest(primaries, tieBreaker, records);
-  } catch {
-    return fail("judgeDigest cannot be recomputed from the parsed envelope");
-  }
-  if (expected !== judgeDigest) { return fail("judgeDigest does not recompute from the parsed envelope"); }
-  const frozenRecords = Object.freeze(records);
-  if (tieBreaker === undefined) { return ok({ schema: EXT_JUDGE_VERDICTS_SCHEMA, primaryJudges: primaries, records: frozenRecords, judgeDigest }); }
-  return ok({ schema: EXT_JUDGE_VERDICTS_SCHEMA, primaryJudges: primaries, tieBreaker, records: frozenRecords, judgeDigest });
+    if (!exactData(value, ENV_KEYS, ENV_REQ)) { return fail("file must be a closed envelope {schema, primaryJudges, tieBreaker?, records, judgeDigest}"); }
+    if (value.schema !== EXT_JUDGE_VERDICTS_SCHEMA) { return fail("schema must be engram.eval.judge-verdicts/v1.1"); }
+    const judgeDigest = value.judgeDigest;
+    if (!isDigest(judgeDigest)) { return fail("judgeDigest must be 64 lowercase hexadecimal digits"); }
+    if (!isCodec(codec)) { return fail("registered field codec {currencies, roundLabels} inventories are required"); }
+    const rawPrimaries = value.primaryJudges;
+    if (!denseArray(rawPrimaries) || rawPrimaries.length !== 2) { return fail("primaryJudges must hold exactly two identities"); }
+    const parsed0 = parseExtJudgeIdentity(rawPrimaries[0]);
+    if (!parsed0.ok) { return parsed0; }
+    const parsed1 = parseExtJudgeIdentity(rawPrimaries[1]);
+    if (!parsed1.ok) { return parsed1; }
+    const primaries: PrimaryJudges = Object.freeze([parsed0.identity, parsed1.identity]);
+    if (parsed0.identity.model === parsed1.identity.model) { return fail("primary judge models must differ"); }
+    if (compareExtJudgeIdentity(parsed0.identity, parsed1.identity) >= 0) { return fail("primaryJudges must be strictly sorted and distinct"); }
+    let tieBreaker: ExtJudgeIdentity | undefined;
+    if (Object.hasOwn(value, "tieBreaker")) {
+      const parsedTie = parseExtJudgeIdentity(value.tieBreaker);
+      if (!parsedTie.ok) { return parsedTie; }
+      if (parsedTie.identity.model === primaries[0].model || parsedTie.identity.model === primaries[1].model) {
+        return fail("tieBreaker identity must be distinct from both primary identities");
+      }
+      tieBreaker = parsedTie.identity;
+    }
+    const rawRecords = value.records;
+    if (!denseArray(rawRecords)) { return fail("records must be an array"); }
+    const records: ExtJudgeVerdictRecord[] = [];
+    for (let i = 0; i < rawRecords.length; i += 1) {
+      const parsed = parseExtJudgeVerdictRecord(rawRecords[i], codec);
+      if (!parsed.ok) { return parsed; }
+      records.push(parsed.record);
+    }
+    const headers: readonly ExtJudgeIdentity[] = tieBreaker === undefined ? primaries : [...primaries, tieBreaker];
+    for (let i = 0; i < records.length; i += 1) {
+      if (i > 0 && compareCodeUnitStrings(records[i - 1]!.judgeKey, records[i]!.judgeKey) >= 0) { return fail("records must be strictly ascending by judgeKey"); }
+      const matches = headers.filter((header) => sameIdentity(header, records[i]!.judge)).length;
+      if (matches !== 1) { return fail("every record judge must match exactly one header identity"); }
+    }
+    const expected = extJudgeFileDigest(primaries, tieBreaker, records);
+    if (expected !== judgeDigest) { return fail("judgeDigest does not recompute from the parsed envelope"); }
+    const frozenRecords = Object.freeze(records);
+    if (tieBreaker === undefined) { return ok({ schema: EXT_JUDGE_VERDICTS_SCHEMA, primaryJudges: primaries, records: frozenRecords, judgeDigest }); }
+    return ok({ schema: EXT_JUDGE_VERDICTS_SCHEMA, primaryJudges: primaries, tieBreaker, records: frozenRecords, judgeDigest });
+  } catch { return fail("malformed extension file envelope"); }
 }
