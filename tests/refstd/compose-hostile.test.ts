@@ -1,7 +1,7 @@
 // Hostile-input tests for reference-standard@1 mapping composition (lot N4 fix r1).
 import { describe, expect, it } from "vitest";
 import { digestOfPreimage } from "../../src/ontology-guardian/canonical.js";
-import { composeMappings } from "../../src/refstd/compose.js";
+import { composeMappings, type BridgeReleasePin, type ComposedMappingRow } from "../../src/refstd/compose.js";
 import { composeMatch } from "../../src/refstd/compose-table.js";
 import type { MappingMatch, MappingRow } from "../../src/refstd/mapping-types.js";
 
@@ -24,7 +24,7 @@ const dir = (id: string, org: string, ref: string, match: MappingMatch): Mapping
 describe("refstd/compose hostile-input hardening (N4)", () => {
   it("reads every input field at most once across orgToCore, bridge, pins, options, and rows", () => {
     const counts: Record<string, number> = {};
-    const track = <T extends Record<string, unknown>>(pfx: string, src: T): T => {
+    const track = <T extends object>(pfx: string, src: T): T => {
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(src)) {
         Object.defineProperty(out, k, {
@@ -32,7 +32,7 @@ describe("refstd/compose hostile-input hardening (N4)", () => {
           get() { counts[`${pfx}.${k}`] = (counts[`${pfx}.${k}`] ?? 0) + 1; return v; },
         });
       }
-      return out as T;
+      return out as unknown as T;
     };
     const res = composeMappings(
       track("oc", { coreDigest: CORE, rows: [track("ocr", oc("oc-1", "org:a", "core:1", "same"))] }),
@@ -60,8 +60,8 @@ describe("refstd/compose hostile-input hardening (N4)", () => {
     symOc[Symbol("extra")] = 1;
     expect(composeMappings(symOc as unknown as { coreDigest: string; rows: [] }, { coreDigest: CORE, registryDigest: REG, rows: [] }).ok).toBe(false);
 
-    const symArr: MappingRow[] & Record<PropertyKey, unknown> = [br("b-1", "core:1", "ext:1", "same")];
-    symArr[Symbol("tag")] = true;
+    const symArr: MappingRow[] = [br("b-1", "core:1", "ext:1", "same")];
+    Object.defineProperty(symArr, Symbol("tag"), { value: true });
     const rArr = composeMappings({ coreDigest: CORE, rows: [oc("oc-1", "org:a", "core:1", "same")] }, { coreDigest: CORE, registryDigest: REG, rows: symArr });
     expect(rArr.ok).toBe(false);
     expect(rArr.rows).toEqual([]);
@@ -80,6 +80,46 @@ describe("refstd/compose hostile-input hardening (N4)", () => {
     expect(rPin.rows).toEqual([]);
   });
 
+  it("r3_ rejects hostile extras on every typed array input without a type escape", () => {
+    const ocIn = () => ({ coreDigest: CORE, rows: [oc("oc-1", "org:a", "core:1", "same")] });
+    const brIn = () => ({ coreDigest: CORE, registryDigest: REG, rows: [br("b-1", "core:1", "ext:1", "same")] });
+
+    const symBridge: MappingRow[] = [br("b-1", "core:1", "ext:1", "same")];
+    Object.defineProperty(symBridge, Symbol("tag"), { value: true });
+    const rSym = composeMappings(ocIn(), { ...brIn(), rows: symBridge });
+    expect(rSym.ok).toBe(false);
+    expect(rSym.rows).toEqual([]);
+    expect(rSym.diagnostics.some((d) => d.code === "refstd-input-invalid" && d.path === "/bridge")).toBe(true);
+
+    const enumSym: MappingRow[] = [br("b-1", "core:1", "ext:1", "same")];
+    Object.defineProperty(enumSym, Symbol("tag"), { value: true, enumerable: true });
+    expect(composeMappings(ocIn(), { ...brIn(), rows: enumSym }).ok).toBe(false);
+
+    const strExtra: MappingRow[] = [br("b-1", "core:1", "ext:1", "same")];
+    Object.defineProperty(strExtra, "extra", { value: 1, enumerable: true });
+    expect(composeMappings(ocIn(), { ...brIn(), rows: strExtra }).ok).toBe(false);
+
+    const hiddenIdx: MappingRow[] = [br("b-1", "core:1", "ext:1", "same")];
+    Object.defineProperty(hiddenIdx, "0", { value: br("b-1", "core:1", "ext:1", "same"), enumerable: false });
+    expect(composeMappings(ocIn(), { ...brIn(), rows: hiddenIdx }).ok).toBe(false);
+
+    const holes: MappingRow[] = new Array<MappingRow>(1);
+    expect(composeMappings(ocIn(), { ...brIn(), rows: holes }).ok).toBe(false);
+
+    const symDirect: MappingRow[] = [dir("d-1", "org:a", "ext:1", "same")];
+    Object.defineProperty(symDirect, Symbol("tag"), { value: true });
+    const rDir = composeMappings(ocIn(), brIn(), symDirect);
+    expect(rDir.ok).toBe(false);
+    expect(rDir.diagnostics.some((d) => d.code === "refstd-input-invalid" && d.path === "/direct")).toBe(true);
+
+    const symPins: BridgeReleasePin[] = [{ standard: "std-alpha", version: "2.0" }];
+    Object.defineProperty(symPins, Symbol("tag"), { value: true });
+    const rPins = composeMappings(ocIn(), { ...brIn(), pinnedReleases: symPins });
+    expect(rPins.ok).toBe(false);
+    expect(rPins.rows).toEqual([]);
+    expect(rPins.diagnostics.some((d) => d.code === "refstd-input-invalid" && d.path === "/bridge/pinnedReleases")).toBe(true);
+  });
+
   it("never throws on throwing proxies or symbols and always returns fresh copies", () => {
     const trapProxy = new Proxy({}, { ownKeys() { throw new Error("proxy-trap"); } });
     expect(composeMatch(Symbol("x"), trapProxy).ok).toBe(false);
@@ -96,7 +136,7 @@ describe("refstd/compose hostile-input hardening (N4)", () => {
     const ocIn = { coreDigest: CORE, rows: [oc("oc-1", "org:a", "core:1", "same")] };
     const brIn = { coreDigest: CORE, registryDigest: REG, rows: [br("b-1", "core:1", "ext:1", "same")] };
     const s1 = composeMappings(ocIn, brIn);
-    (s1.rows as MappingRow[]).length = 0;
+    (s1.rows as ComposedMappingRow[]).length = 0;
     const s2 = composeMappings(ocIn, brIn);
     expect(s2.rows).toHaveLength(1);
     expect(s1.summary).not.toBe(s2.summary);
