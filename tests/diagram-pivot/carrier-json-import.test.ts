@@ -66,3 +66,37 @@ describe("carrier-json import: tamper (E3 RED 4)", () => {
     refusedClosed(importFile({ codec: "carrier-json", bytes: new Uint8Array([0xff, 0xfe, 0x00]) }));
   });
 });
+
+// R27 is exact bytes. The bytes a host hands over are copied inside the guarded
+// boundary and decoded with `ignoreBOM: true`, `fatal: true`: the decoder must
+// neither strip a mark the file contains nor normalize what it cannot hold.
+describe("carrier-json import: hostile bytes (E3 r3 family)", () => {
+  it("r3_bom refuses a BOM-prefixed file closed", () => {
+    const bytes = writtenBytes();
+    const prefixed = new Uint8Array(bytes.length + 3);
+    prefixed.set([0xef, 0xbb, 0xbf], 0);
+    prefixed.set(bytes, 3);
+    // The default UTF-8 decoder strips the mark, so the canonical comparison
+    // passes over a file whose bytes are not the canonical bytes.
+    refusedClosed(importFile({ codec: "carrier-json", bytes: prefixed }));
+    expect(importFile({ codec: "carrier-json", bytes }).status).toBe("clean");
+  });
+
+  it("r3_buffer_copy refuses hostile buffers closed and never retains a shared one", () => {
+    const valid = writtenBytes();
+    const detached = new Uint8Array(valid);
+    structuredClone(detached.buffer, { transfer: [detached.buffer] });
+    expect(detached.length).toBe(0);
+    refusedClosed(importFile({ codec: "carrier-json", bytes: detached }));
+    const shared = new Uint8Array(new SharedArrayBuffer(valid.length));
+    shared.set(valid);
+    const before = new Uint8Array(shared);
+    expect(importFile({ codec: "carrier-json", bytes: shared }).status).toBe("clean");
+    expect(shared, "the codec wrote through the host's buffer").toEqual(before);
+    // A view is read as the view alone, never as the buffer behind it.
+    const padded = new Uint8Array(valid.length + 8);
+    padded.set(valid, 4);
+    expect(importFile({ codec: "carrier-json", bytes: padded.subarray(4, 4 + valid.length) }).status).toBe("clean");
+    refusedClosed(importFile({ codec: "carrier-json", bytes: { length: 3 } as unknown as Uint8Array }));
+  });
+});

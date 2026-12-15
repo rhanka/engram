@@ -26,10 +26,18 @@ const carrierUnverified = (path: string, message: string, code: "codec-carrier-m
 
 /** Reads one file closed: malformed bytes refuse, a failed carrier is unverified. */
 export function extractCarrierJson(bytes: Uint8Array, codec: string): CarrierExtract {
-  let parsed: unknown;
   let text: string;
-  try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); parsed = JSON.parse(text); }
-  catch { return malformed("file", "the file is not UTF-8 JSON"); }
+  try {
+    // One read of the host's buffer, copied inside the boundary: the bytes
+    // validated are the bytes decoded, detached from a later host write and
+    // from a view that only covered part of the buffer.
+    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(new Uint8Array(bytes));
+  } catch { return malformed("file", "the file is not UTF-8 JSON"); }
+  // R27 is exact bytes: a leading byte order mark is not JSON whitespace, so
+  // it is refused rather than stripped by the decoder's default.
+  if (text.startsWith("\uFEFF")) return malformed("file", "the file starts with a byte order mark");
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); } catch { return malformed("file", "the file is not JSON"); }
   // R27 covers import canonicality: duplicate member names make the bytes
   // non-canonical (a parse would silently keep only the last), so only the
   // exact RFC 8785 bytes of the parsed value are accepted, as for the texts.
@@ -69,18 +77,23 @@ export interface CarrierJsonImportInput {
 /** Imports one carrier-json file against the baseline its carrier carries. */
 export function importFile(input: CarrierJsonImportInput): ImportResult {
   try {
-    if (input?.codec !== CARRIER_JSON_ID) {
+    // One read of the host's record: a field cannot differ between the check
+    // that refuses it and the call that consumes it.
+    const codec = input?.codec;
+    const bytes = input?.bytes;
+    const state = input?.state;
+    if (codec !== CARRIER_JSON_ID) {
       return {
         status: "refused", changeList: null,
-        diagnostics: [{ kind: "refused", code: "codec-unknown", message: `unknown codec: ${String(input?.codec)}`, path: "codec" }],
+        diagnostics: [{ kind: "refused", code: "codec-unknown", message: `unknown codec: ${String(codec)}`, path: "codec" }],
       };
     }
-    const read = extractCarrierJson(input.bytes, CARRIER_JSON_ID);
+    const read = extractCarrierJson(bytes, CARRIER_JSON_ID);
     if (read.status !== "ok") return { status: read.status, changeList: null, diagnostics: read.diagnostics };
     return diff({
       codec: CARRIER_JSON_ID, observation: read.observation,
       sections: [{ sectionId: read.sectionId, carrier: read.carrier }],
-      ...(input.state === undefined ? {} : { state: input.state }),
+      ...(state === undefined ? {} : { state }),
     });
   } catch {
     return {
