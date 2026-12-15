@@ -8,6 +8,7 @@ import type { CodecDiagnostic } from "./port.js";
 import { invalid, isRecord, join, missing } from "./check-internal.js";
 import { DIGEST_PATTERN } from "./keys.js";
 import { nonBlankField } from "./project-shared.js";
+import { migrateArchiNesting } from "./archi-nesting-migration.js";
 
 export interface ProjectionInput {
   readonly entry: string;
@@ -26,6 +27,7 @@ export interface ProjectionInput {
   readonly entityOccurrences: Readonly<Record<string, unknown>>;
   readonly relationOccurrences: Readonly<Record<string, unknown>>;
   readonly groups: Readonly<Record<string, unknown>>;
+  readonly zones?: readonly unknown[];
 }
 
 type FieldMap = Readonly<Record<string, unknown>>;
@@ -96,6 +98,16 @@ export function readProjectionInput(
   const groups = mapOf(view.groups, "viewDocument.groups", diagnostics, false);
   if (!entities || !relations || !ports || !typeDefinitions) return undefined;
   if (!entityOccurrences || !relationOccurrences || !groups) return undefined;
+  let zones: readonly unknown[] | undefined;
+  if (view.zones !== undefined) {
+    if (!Array.isArray(view.zones)) {
+      diagnostics.push(invalid("viewDocument.zones", "viewDocument.zones is an array"));
+      return undefined;
+    }
+    zones = view.zones;
+  }
+  const migrated = migrateArchiNesting({ entities, relations, entityOccurrences, groups }, diagnostics);
+  if (migrated === undefined) return undefined;
   return {
     entry: sourcePin.commitOid,
     fingerprint: digest,
@@ -106,12 +118,13 @@ export function readProjectionInput(
     label: metadata.label,
     kind: metadata.kind,
     viewId: view.viewId,
-    entities,
-    relations,
+    entities: migrated.entities,
+    relations: migrated.relations,
     ports,
     typeDefinitions,
     entityOccurrences,
     relationOccurrences,
     groups,
+    ...(zones !== undefined ? { zones } : {}),
   };
 }
