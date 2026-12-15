@@ -3,14 +3,14 @@
 // clock, a cross-purpose open, a crash on either side of the swap and a rollback to a retained A are the refusals and
 // the recoveries. The durable pointer is C03's store, driven through publish(); the reader itself writes nothing.
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { canonicalBytes } from "../../src/ontology-guardian/canonical.js";
 import { close, alias, cacheKey, disclose, hop, openAuthority, openPinned, renewLease, resolveBytes, restartAuthority,
   retireRelease, LeaseError, CACHE_KEY_DOMAIN, PIN_DOMAIN, type CorpusClock, type CorpusReadPort,
-  type PinnedHandle } from "../../src/corpus/leases.js";
+  type Lease, type PinnedHandle } from "../../src/corpus/leases.js";
 import { publish, type CorpusHead } from "../../src/corpus/publish.js";
 import { corpusHeadPath, readCorpusHead } from "../../src/storage/corpus-head.js";
 
@@ -26,7 +26,7 @@ const CALLS = "calls";
 const head = (release_id: string, generation: string): CorpusHead => ({ release_id, generation });
 
 const scratch: string[] = [];
-afterEach(() => { while (scratch.length > 0) rmSync(scratch.pop() as string, { recursive: true, force: true }); });
+afterEach(() => { vi.restoreAllMocks(); while (scratch.length > 0) rmSync(scratch.pop() as string, { recursive: true, force: true }); });
 
 function workdir(): string {
   mkdirSync(join(REPO, ".tmp"), { recursive: true });
@@ -49,15 +49,15 @@ const seed = (root: string) => ({ a: stagedManifest(root, "a", RELEASE_A, LOGICA
 const headsOf = (root: string): string => corpusHeadPath(root, "graphlm", "pilot");
 const operationPath = (root: string, op: string): string => join(root, "heads", "graphlm", "pilot", "operations", `${op}.json`);
 
-/** A release-scoped read port: one release answers one release's hops, aliases and bytes, never the other's. */
-function port(tag: "a" | "b", purpose = "pilot"): CorpusReadPort {
+/** A release-scoped read port declaring the complete pin it serves: one release answers one release's hops, aliases and bytes, never the other's. */
+function port(tag: "a" | "b", over: RequestOverrides = {}, generation = "1"): CorpusReadPort {
   const bytesOf = (evidenceId: string): { offset: string; length: string; digest: string } | null => {
     if (evidenceId === `ev-${tag}-hop`) return { offset: "0", length: tag === "a" ? "12" : "13", digest: digest(`bytes-${tag}`) };
     if (evidenceId === `ev-${tag}-other`) return { offset: "0", length: "99", digest: digest(`bytes-${tag}-other`) };
     return null;
   };
   return {
-    release_id: tag === "a" ? RELEASE_A : RELEASE_B, scope_ref: "graphlm", purpose_ref: purpose,
+    ...request(over), release_id: tag === "a" ? RELEASE_A : RELEASE_B, generation,
     hop: (from, assertion) => from === "entry" && assertion === CALLS ? { to_id: "dispatch", evidence_id: `ev-${tag}-hop` } : null,
     alias: (name) => name === "backend" ? { canonical_id: `${tag}:dispatch` } : null,
     bytes: bytesOf,
@@ -79,7 +79,9 @@ const request = (over: RequestOverrides = {}) => ({
 });
 function openOn(headPath: string, tag: "a" | "b", clock: TestClock, over: RequestOverrides = {},
   authority = openAuthority(), ttlMs = 60_000): PinnedHandle {
-  return openPinned({ headPath, request: request(over), port: port(tag, over.purpose_ref ?? "pilot"), authority, clock, ttlMs });
+  let generation = "1";
+  try { generation = readCorpusHead(headPath)?.generation ?? "1"; } catch { generation = "1"; }
+  return openPinned({ headPath, request: request(over), port: port(tag, over, generation), authority, clock, ttlMs });
 }
 function refused(action: () => unknown, suffix: string): void {
   let failure: unknown;
@@ -307,8 +309,8 @@ describe("C04 pins and recovery", () => {
     await publish(b, head(RELEASE_A, "1"), "op-b2", { headsRoot: root });
     // Reviewer counter-example: opening B's head with A's port returned A's evidence labelled as B.
     refused(() => openOn(heads, "a", clock, {}, authority), "port");
-    refused(() => openPinned({ headPath: heads, request: request(), port: { ...port("b"), purpose_ref: "train" }, authority, clock }), "port");
-    refused(() => openPinned({ headPath: heads, request: request(), port: { ...port("b"), scope_ref: "elsewhere" }, authority, clock }), "port");
+    refused(() => openPinned({ headPath: heads, request: request(), port: { ...port("b", {}, "2"), purpose_ref: "train" }, authority, clock }), "port");
+    refused(() => openPinned({ headPath: heads, request: request(), port: { ...port("b", {}, "2"), scope_ref: "elsewhere" }, authority, clock }), "port");
     expect(authority.leases.size).toBe(0);
     const onB = openOn(heads, "b", clock, {}, authority);
     expect(hop(onB, "entry", CALLS).evidence_id).toBe("ev-b-hop");
@@ -372,11 +374,15 @@ describe("C04 pins and recovery", () => {
     const authority = openAuthority(); const clock = clockFrom(0);
     await publish(a, null, "op-a1", { headsRoot: root });
     const before = openOn(heads, "a", clock, {}, authority);
-    // Before the swap: the head directory refuses the temporary, so the real publish() fails before its rename.
-    const headDir = join(root, "heads", "graphlm", "pilot");
-    chmodSync(headDir, 0o555);
-    try { await expect(publish(b, head(RELEASE_A, "1"), "op-b2", { headsRoot: root })).rejects.toThrow(); }
-    finally { chmodSync(headDir, 0o755); }
+    // Deterministic fault injection at both publication boundaries, by filesystem shape rather than permission
+    // bits (a privileged writer ignores mode bits, so chmod refuses nothing under root): before the swap the
+    // fence ticket directory is a regular file, so publish() is refused before its commit point; after the
+    // swap the operations path refuses creation, so the receipt write fails with the head already landed.
+    const ticketDir = `${heads}.tickets`;
+    rmSync(ticketDir, { recursive: true, force: true });
+    writeFileSync(ticketDir, "injected fault: the ticket directory is a file\n");
+    await expect(publish(b, head(RELEASE_A, "1"), "op-b2", { headsRoot: root })).rejects.toThrow(/EEXIST/);
+    rmSync(ticketDir, { force: true });
     expect(readCorpusHead(heads)).toMatchObject({ release_id: RELEASE_A, generation: "1" });
     expect(existsSync(operationPath(root, "op-b2"))).toBe(false);
     restartAuthority(authority);
@@ -384,12 +390,15 @@ describe("C04 pins and recovery", () => {
     expect(hop(openOn(heads, "a", clock, {}, authority), "entry", CALLS).release_id).toBe(RELEASE_A);
     const landed = await publish(b, head(RELEASE_A, "1"), "op-b2", { headsRoot: root });
     expect(landed.body.committed_head).toEqual(head(RELEASE_B, "2"));
-    // After the swap: the operations directory refuses the receipt temporary, so the head rename
-    // lands inside publish() but its receipt write fails; the acknowledgment is lost with the writer.
-    const opsDir = join(headDir, "operations");
-    chmodSync(opsDir, 0o555);
-    try { await expect(publish(a, head(RELEASE_B, "2"), "op-a3", { headsRoot: root })).rejects.toThrow(); }
-    finally { chmodSync(opsDir, 0o755); }
+    // After the swap: the operations path is a symlink to /proc, so reading the absent receipt still
+    // returns null and the head rename lands, but creating the receipt temporary is refused (procfs
+    // accepts no creation, for any uid); the acknowledgment is lost with the writer.
+    const opsDir = join(dirname(heads), "operations");
+    rmSync(opsDir, { recursive: true, force: true });
+    symlinkSync("/proc", opsDir);
+    await expect(publish(a, head(RELEASE_B, "2"), "op-a3", { headsRoot: root })).rejects.toThrow(/ENOENT/);
+    unlinkSync(opsDir);
+    mkdirSync(opsDir, { recursive: true });
     expect(readCorpusHead(heads)).toMatchObject({ release_id: RELEASE_A, generation: "3", operation_id: "op-a3" });
     expect(existsSync(operationPath(root, "op-a3"))).toBe(false);
     expect(hop(openOn(heads, "a", clock, {}, authority), "entry", CALLS).release_id).toBe(RELEASE_A);
@@ -397,6 +406,113 @@ describe("C04 pins and recovery", () => {
     expect(recovered.body).toMatchObject({ status: "published", committed_head: head(RELEASE_A, "3") });
     expect(JSON.parse(readFileSync(operationPath(root, "op-a3"), "utf8"))).toEqual(recovered);
     expect(readCorpusHead(heads)).toMatchObject({ release_id: RELEASE_A, generation: "3" });
+  });
+
+  it("r3_port binding authenticates the complete pin, not three declared fields", async () => {
+    const root = workdir(); const { a, b } = seed(root); const heads = headsOf(root);
+    const authority = openAuthority(); const clock = clockFrom(0);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    await publish(b, head(RELEASE_A, "1"), "op-b2", { headsRoot: root });
+    // Reviewer counter-example verbatim: A's port relabelled with B's release_id must not serve A under B;
+    // its generation (and every other pin field) still declares A, so the complete pin refuses it.
+    refused(() => openPinned({ headPath: heads, request: request(), port: { ...port("a"), release_id: RELEASE_B }, authority, clock }), "port");
+    // Any single pin field relabelled refuses: generation, view, cursors, policy, scorer, frame, valid instant.
+    const relabelled: CorpusReadPort[] = [
+      { ...port("b", {}, "2"), generation: "1" },
+      { ...port("b", {}, "2"), field_view_digest: digest("other-view") },
+      { ...port("b", {}, "2"), system_cursors: [{ authority: "git", cursor: "8" }] },
+      { ...port("b", {}, "2"), policy_digest: digest("other-policy") },
+      { ...port("b", {}, "2"), scorer_digest: digest("other-scorer") },
+      { ...port("b", {}, "2"), frame_root: digest("other-frame") },
+      { ...port("b", {}, "2"), valid_as_of_ms: "1700000000001" },
+    ];
+    for (const forged of relabelled)
+      refused(() => openPinned({ headPath: heads, request: request(), port: forged, authority, clock }), "port");
+    const incomplete = { ...port("b", {}, "2") } as unknown as Record<string, unknown>;
+    delete incomplete["frame_root"];
+    refused(() => openPinned({ headPath: heads, request: request(), port: incomplete as unknown as CorpusReadPort, authority, clock }), "port");
+    expect(authority.leases.size).toBe(0);
+    // The genuine complete B port opens and serves B; mutating that port object afterwards changes nothing:
+    // the methods and pin fields captured at open are the ones this handle reads through.
+    const genuine = port("b", {}, "2");
+    const onB = openPinned({ headPath: heads, request: request(), port: genuine, authority, clock });
+    (genuine as unknown as { generation: string }).generation = "9";
+    (genuine as unknown as { hop: CorpusReadPort["hop"] }).hop = () => ({ to_id: "evil", evidence_id: "ev-a-hop" });
+    expect(hop(onB, "entry", CALLS).evidence_id).toBe("ev-b-hop");
+    expect(resolveBytes(onB, hop(onB, "entry", CALLS)).byte_digest).toBe(digest("bytes-b"));
+  });
+
+  it("r3_provenance: a resolution is usable only by the handle that issued it, even at the same pin", async () => {
+    const root = workdir(); const { a } = seed(root); const heads = headsOf(root);
+    const authority = openAuthority(); const clock = clockFrom(0);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    const first = openOn(heads, "a", clock, {}, authority);
+    const second = openOn(heads, "a", clock, {}, authority);
+    // Same open, same pin, same handle_id: provenance must still name the issuing handle object.
+    expect(second.handle_id).toBe(first.handle_id);
+    const calls = hop(first, "entry", CALLS); const bytes = resolveBytes(first, calls);
+    refused(() => resolveBytes(second, calls), "binding");
+    refused(() => disclose(second, bytes), "binding");
+    refused(() => disclose(second, calls), "binding");
+    expect(resolveBytes(first, calls).evidence_id).toBe("ev-a-hop");
+    expect(disclose(first, bytes).byte_length).toBe("12");
+    const secondCalls = hop(second, "entry", CALLS);
+    refused(() => resolveBytes(first, secondCalls), "binding");
+    expect(resolveBytes(second, secondCalls).byte_digest).toBe(digest("bytes-a"));
+  });
+
+  it("r3_lease: in-place mutation of the exposed or stored lease cannot extend expiry", async () => {
+    const root = workdir(); const { a } = seed(root); const heads = headsOf(root);
+    const authority = openAuthority(); const clock = clockFrom(1_000);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    const handle = openOn(heads, "a", clock, {}, authority, 500);
+    clock.ms = 1_501;
+    // Reviewer counter-example: the exposed lease and the stored lease are not one object, so writing
+    // expires_at_ms in place (Reflect.set, which a frozen copy refuses without throwing) extends nothing.
+    expect(Reflect.set(handle.lease, "expires_at_ms", 999_999)).toBe(false);
+    refused(() => hop(handle, "entry", CALLS), "expired");
+    const stored = authority.leases.get(handle.lease.lease_id) as Lease;
+    expect(Reflect.set(stored, "expires_at_ms", 999_999)).toBe(false);
+    refused(() => hop(handle, "entry", CALLS), "expired");
+    refused(() => cacheKey(handle, "dependent"), "expired");
+    // Replacing the stored lease under the same id with a later expiry is a substitution, refused as such.
+    authority.leases.set(handle.lease.lease_id, { ...stored, expires_at_ms: 999_999 });
+    refused(() => hop(handle, "entry", CALLS), "authority");
+    // Restoring the genuine stored lease revives nothing by itself (the clock still rules) but renewal works.
+    authority.leases.set(handle.lease.lease_id, stored);
+    refused(() => hop(handle, "entry", CALLS), "expired");
+    const renewed = renewLease(handle, 500);
+    expect(renewed.expires_at_ms).toBe(2_001);
+    expect(hop(handle, "entry", CALLS).evidence_id).toBe("ev-a-hop");
+    expect(Reflect.set(handle.lease, "expires_at_ms", 0)).toBe(false);
+    expect(hop(handle, "entry", CALLS).evidence_id).toBe("ev-a-hop");
+  });
+
+  it("r3_commands: no command path reaches the head or a pin except through leases", () => {
+    // The r2 open point: absence of a leases import in commands.ts alone proves nothing about unchecked reads.
+    // Walk the whole relative-import closure of every commands module: the durable head store, the fence,
+    // the publisher and leases must be unreachable, and no reached file may read head.json or open a pin.
+    const corpusDir = join(REPO, "src", "corpus");
+    const entries = readdirSync(corpusDir).filter((name) => name.startsWith("commands")).sort();
+    expect(entries).toEqual(["commands-extract.ts", "commands-shared.ts", "commands-verify-split.ts", "commands-verify.ts", "commands.ts"]);
+    const visited = new Set<string>(); const queue = entries.map((name) => join(corpusDir, name));
+    const banned = (resolved: string): boolean => resolved.endsWith(join("corpus", "leases.ts"))
+      || resolved.endsWith(join("corpus", "publish.ts")) || resolved.includes(join("storage", "corpus-head"))
+      || resolved.includes(join("storage", "publication-fence"));
+    while (queue.length > 0) {
+      const file = queue.pop() as string;
+      if (visited.has(file) || !existsSync(file)) continue;
+      visited.add(file);
+      const text = readFileSync(file, "utf8");
+      expect(text, file).not.toMatch(/readCorpusHead|openPinned|head\.json|CorpusReadPort|PinnedHandle/);
+      for (const match of text.matchAll(/(?:from\s+|import\s*\(\s*)["'](\.[^"']*\.js)["']/g)) {
+        const resolved = join(dirname(file), (match[1] as string).replace(/\.js$/, ".ts"));
+        expect(banned(resolved), `${file} must not import ${match[1]}`).toBe(false);
+        if (existsSync(resolved)) queue.push(resolved);
+      }
+    }
+    expect(visited.size).toBeGreaterThan(entries.length);
+    for (const file of visited) expect(banned(file), file).toBe(false);
   });
 
   it("leaves commands unchanged: no checked-handle import", () => {
