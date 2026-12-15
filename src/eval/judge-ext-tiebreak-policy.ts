@@ -1,5 +1,5 @@
-// L14ba (SPEC §0.4, §9.4, §9.5, §13.4): extension tie-break permitted-key classification and budget policy.
 import { isDigest, type Digest } from "../ontology-guardian/types.js";
+import { closedArray, nat, need } from "./dataset-closed.js";
 import { computeKMax, partitionByCacheKeys, strictRecord, uniqueAscendingKeys, type TieBreakBudget } from "./judge-budget.js";
 import { isOpenPartition, parsePartitions, type OpenPartition } from "./task-card.js";
 export type ExtBudgetScope = "headline" | "diagnostic";
@@ -8,49 +8,48 @@ export interface ExtPolicyOccurrence { readonly scope: ExtBudgetScope; readonly 
 export interface ExtTieBreakPolicyInput { readonly partition: OpenPartition | "eval-sealed"; readonly claimLevel: "selection" | "confirmation";
   readonly budgetScope: ExtBudgetScope; readonly nJudge: number; readonly tieBreakPartitions: readonly OpenPartition[];
   readonly tieBreakBudget: TieBreakBudget; readonly occurrences: readonly ExtPolicyOccurrence[]; readonly isCached: (key: Digest) => boolean; }
-export interface ExtTieBreakPolicyPlan { readonly tieBreakEnabled: boolean; readonly K_max: number; readonly primaryCompletedUnits: number;
-  readonly booleanDisagreementUnits: number; readonly categoryOnlyDisagreementUnits: number; readonly disagreementUnits: number;
-  readonly booleanKeys: readonly Digest[]; readonly categoryOnlyKeys: readonly Digest[]; readonly unionKeys: readonly Digest[];
-  readonly categoryOnlyOnlyKeys: readonly Digest[]; readonly cachedKeys: readonly Digest[]; readonly missedCategoryOnlyKeys: readonly Digest[];
-  readonly liveCandidateKeys: readonly Digest[]; readonly liveDispatchKeys: readonly Digest[]; readonly tieBreakCapStopped: boolean; }
+export interface ExtTieBreakPolicyPlan extends Readonly<Record<"booleanKeys" | "categoryOnlyKeys" | "unionKeys" | "categoryOnlyOnlyKeys"
+  | "cachedKeys" | "missedCategoryOnlyKeys" | "liveCandidateKeys" | "liveDispatchKeys", readonly Digest[]>> {
+  readonly tieBreakEnabled: boolean; readonly K_max: number; readonly primaryCompletedUnits: number; readonly tieBreakCapStopped: boolean;
+  readonly booleanDisagreementUnits: number; readonly categoryOnlyDisagreementUnits: number; readonly disagreementUnits: number; }
 export type ExtTieBreakPolicyResult = { readonly ok: true; readonly plan: ExtTieBreakPolicyPlan }
-  | { readonly ok: false; readonly code: string; readonly reason: string };
-const S = "INVALID_JUDGE_EXT_SCHEMA";
-const EMPTY: readonly Digest[] = Object.freeze([]);
-const IN_KEYS = ["partition", "claimLevel", "tieBreakPartitions", "tieBreakBudget", "budgetScope", "nJudge", "occurrences", "isCached"];
-const isScope = (v: unknown): v is ExtBudgetScope => v === "headline" || v === "diagnostic";
-function need(c: unknown, code: string, msg: string): asserts c { if (!c) { throw Object.assign(new Error(msg), { code }); } }
-const boolHit = (v: unknown): boolean => { need(typeof v === "boolean", S, "isCached must return boolean"); return v; };
+  | Readonly<{ ok: false; code: "INVALID_JUDGE_EXT_SCHEMA" | "INVALID_JUDGE_EXT_KEY" | "JUDGE_EXT_UNAUTHORIZED_TIEBREAK"; reason: string }>;
+const isScope = (value: unknown) => value === "headline" || value === "diagnostic";
 export function planExtTieBreakPolicy(input: unknown): ExtTieBreakPolicyResult {
   try {
-    const rec = strictRecord(input, IN_KEYS, [], "tiebreak policy input");
-    const parts = parsePartitions(rec.tieBreakPartitions);
-    need(typeof parts !== "string" && isScope(rec.budgetScope) && (isOpenPartition(rec.partition) || rec.partition === "eval-sealed"), S, "bad policy");
-    need((rec.claimLevel === "selection" || rec.claimLevel === "confirmation") && Number.isSafeInteger(rec.nJudge), S, "bad claimLevel/nJudge");
-    need(typeof rec.isCached === "function" && Array.isArray(rec.occurrences), S, "bad isCached/occurrences");
-    const kMax = computeKMax(rec.tieBreakBudget as TieBreakBudget, rec.nJudge as number);
-    const occs = rec.occurrences.map((raw): ExtPolicyOccurrence => {
-      const o = strictRecord(raw, ["scope", "disagreement"], ["tieKey"], "occurrence");
-      need(isScope(o.scope) && ["incomplete", "none", "boolean", "category_only"].includes(o.disagreement as string), S, "bad occurrence");
-      need(o.scope === rec.budgetScope, "JUDGE_EXT_UNAUTHORIZED_TIEBREAK", "occurrence scope differs from budgetScope");
-      need(o.disagreement === "boolean" || o.disagreement === "category_only" ? isDigest(o.tieKey)
-        : !Object.hasOwn(o, "tieKey") || isDigest(o.tieKey), "INVALID_JUDGE_EXT_KEY", "invalid tieKey");
-      return o as unknown as ExtPolicyOccurrence;
+    const { partition, claimLevel, budgetScope, nJudge, tieBreakPartitions, tieBreakBudget, occurrences, isCached } =
+      strictRecord(input, ["partition", "claimLevel", "tieBreakPartitions", "tieBreakBudget", "budgetScope", "nJudge", "occurrences", "isCached"], [], "input");
+    const parts = parsePartitions(closedArray(tieBreakPartitions, "tieBreakPartitions"));
+    need(typeof parts !== "string" && isScope(budgetScope) && (isOpenPartition(partition) || partition === "eval-sealed"), "policy", "invalid scope");
+    need((claimLevel === "selection" || claimLevel === "confirmation") && nat(nJudge) && typeof isCached === "function", "policy", "invalid input");
+    const K_max = computeKMax(tieBreakBudget as TieBreakBudget, nJudge);
+    const tieBreakEnabled = partition !== "eval-sealed" && parts.includes(partition);
+    const units = { completed: 0, boolean: [] as Digest[], category_only: [] as Digest[] };
+    for (const raw of closedArray(occurrences, "occurrences")) {
+      const occ = strictRecord(raw, ["scope", "disagreement"], ["tieKey"], "occurrence");
+      need(isScope(occ.scope) && ["incomplete", "none", "boolean", "category_only"].includes(occ.disagreement as string), "policy", "invalid occurrence");
+      if (occ.scope !== budgetScope) return { ok: false, code: "JUDGE_EXT_UNAUTHORIZED_TIEBREAK", reason: "occurrence scope differs from budgetScope" };
+      const needsKey = occ.disagreement === "boolean" || occ.disagreement === "category_only";
+      if ((needsKey || Object.hasOwn(occ, "tieKey")) && !isDigest(occ.tieKey)) return { ok: false, code: "INVALID_JUDGE_EXT_KEY", reason: "invalid tieKey" };
+      if (needsKey) units[occ.disagreement as "boolean" | "category_only"].push(occ.tieKey as Digest);
+      if (occ.disagreement !== "incomplete") units.completed++;
+    }
+    const booleanKeys = uniqueAscendingKeys(tieBreakEnabled ? units.boolean : []);
+    const categoryOnlyKeys = uniqueAscendingKeys(tieBreakEnabled ? units.category_only : []);
+    const unionKeys = uniqueAscendingKeys([...booleanKeys, ...categoryOnlyKeys]);
+    const { cachedKeys, missedKeys } = partitionByCacheKeys(unionKeys, (key) => {
+      const hit: unknown = isCached(key);
+      need(typeof hit === "boolean", "policy", "isCached must return boolean");
+      return hit;
     });
-    const rawB = occs.filter((o) => o.disagreement === "boolean").map((o) => o.tieKey!);
-    const rawC = occs.filter((o) => o.disagreement === "category_only").map((o) => o.tieKey!);
-    const enabled = rec.partition !== "eval-sealed" && parts.includes(rec.partition as OpenPartition);
-    const [B, C] = enabled ? [uniqueAscendingKeys(rawB), uniqueAscendingKeys(rawC)] : [EMPTY, EMPTY];
-    const unionKeys = enabled ? uniqueAscendingKeys([...B, ...C]) : EMPTY;
-    const { cachedKeys, missedKeys } = enabled
-      ? partitionByCacheKeys(unionKeys, (k) => boolHit((rec.isCached as (x: Digest) => unknown)(k))) : { cachedKeys: EMPTY, missedKeys: EMPTY };
-    const live = Object.freeze(missedKeys.filter((k) => B.includes(k)));
-    return { ok: true, plan: Object.freeze({ tieBreakEnabled: enabled, K_max: kMax, booleanDisagreementUnits: rawB.length,
-      primaryCompletedUnits: occs.filter((o) => o.disagreement !== "incomplete").length, categoryOnlyDisagreementUnits: rawC.length,
-      disagreementUnits: rawB.length + rawC.length, booleanKeys: B, categoryOnlyKeys: C, unionKeys, cachedKeys, liveCandidateKeys: live,
-      categoryOnlyOnlyKeys: Object.freeze(C.filter((k) => !B.includes(k))), missedCategoryOnlyKeys: Object.freeze(missedKeys.filter((k) => !B.includes(k))),
-      liveDispatchKeys: Object.freeze(live.slice(0, kMax)), tieBreakCapStopped: live.length > kMax }) };
-  } catch (err) {
-    return { ok: false, code: err instanceof Error && "code" in err && typeof err.code === "string" ? err.code : S, reason: String(err) };
+    const liveCandidateKeys = Object.freeze(missedKeys.filter((key) => booleanKeys.includes(key)));
+    return { ok: true, plan: Object.freeze({ tieBreakEnabled, K_max, primaryCompletedUnits: units.completed, booleanDisagreementUnits: units.boolean.length,
+      categoryOnlyDisagreementUnits: units.category_only.length, disagreementUnits: units.boolean.length + units.category_only.length,
+      booleanKeys, categoryOnlyKeys, unionKeys, cachedKeys, liveCandidateKeys, tieBreakCapStopped: liveCandidateKeys.length > K_max,
+      categoryOnlyOnlyKeys: Object.freeze(categoryOnlyKeys.filter((key) => !booleanKeys.includes(key))),
+      missedCategoryOnlyKeys: Object.freeze(missedKeys.filter((key) => !booleanKeys.includes(key))),
+      liveDispatchKeys: Object.freeze(liveCandidateKeys.slice(0, K_max)) }) };
+  } catch {
+    return { ok: false, code: "INVALID_JUDGE_EXT_SCHEMA", reason: "invalid tie-break policy input or cache outcome" };
   }
 }
