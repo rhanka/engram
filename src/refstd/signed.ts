@@ -1,4 +1,4 @@
-import { createPrivateKey, createPublicKey, sign as cryptoSign, verify as cryptoVerify, type KeyObject } from "node:crypto";
+import { KeyObject, createPrivateKey, createPublicKey, sign as cryptoSign, verify as cryptoVerify } from "node:crypto";
 import { canonicalizeJcs } from "../../engram-memory/dist/canonical-json.js";
 
 export const RECEIPT_FORMAT = "engram.refstd-receipt/1";
@@ -39,7 +39,10 @@ export const HEX64 = /^[0-9a-f]{64}$/;
 export const IDENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 export const isHex64 = (v: unknown): v is string => typeof v === "string" && HEX64.test(v);
-export const exactKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean => Object.keys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
+export const exactKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean =>
+  Object.getOwnPropertySymbols(v).length === 0 &&
+  Object.getOwnPropertyNames(v).length === keys.length &&
+  keys.every((k) => Object.getOwnPropertyDescriptor(v, k)?.enumerable === true);
 export function numbersOk(v: unknown): boolean {
   if (typeof v === "number") return Number.isSafeInteger(v) && v >= 0;
   if (Array.isArray(v)) return v.every(numbersOk);
@@ -52,28 +55,32 @@ export function isB64(v: unknown, bytes?: number): v is string {
 }
 export function edPublic(b64: string): KeyObject | null {
   try {
-    const key = createPublicKey({ key: Buffer.from(b64, "base64"), format: "der", type: "spki" });
-    return key.asymmetricKeyType === "ed25519" ? key : null;
+    if (!isB64(b64)) return null;
+    const der = Buffer.from(b64, "base64");
+    const key = createPublicKey({ key: der, format: "der", type: "spki" });
+    if (key.asymmetricKeyType !== "ed25519") return null;
+    const back = key.export({ format: "der", type: "spki" });
+    return Buffer.isBuffer(back) && back.equals(der) ? key : null;
   } catch { return null; }
 }
 export function edTrustRoot(v: unknown): KeyObject | null {
   try {
-    if (typeof v === "string") return isB64(v) ? edPublic(v) : null;
-    if (typeof v === "object" && v !== null && "asymmetricKeyType" in v) {
-      const k = v as KeyObject;
-      return k.asymmetricKeyType === "ed25519" && k.type === "public" ? k : null;
-    }
-    return null;
+    if (typeof v === "string") return edPublic(v);
+    if (!(v instanceof KeyObject) || v.type !== "public") return null;
+    const der = v.export({ format: "der", type: "spki" });
+    return Buffer.isBuffer(der) ? edPublic(der.toString("base64")) : null;
   } catch { return null; }
 }
 export function signMessage(format: string, unsigned: unknown, raw: KeyObject | string): { ok: true; signature: string } | Refusal {
   let key: KeyObject;
-  try { key = typeof raw === "string" ? createPrivateKey(raw) : raw; } catch { return refuse("refstd-receipt-key-invalid", "signing key cannot be read"); }
-  if (key.asymmetricKeyType !== "ed25519") return refuse("refstd-receipt-key-invalid", "signing key is not Ed25519");
   try {
-    const jcs = canonicalizeJcs(unsigned);
-    return { ok: true, signature: cryptoSign(null, Buffer.from(`${format}\n${jcs}`, "utf8"), key).toString("base64") };
-  } catch { return refuse("refstd-receipt-malformed", "record is not canonicalizable"); }
+    if (!(typeof raw === "string" || raw instanceof KeyObject)) return refuse("refstd-receipt-key-invalid", "signing key cannot be read");
+    key = typeof raw === "string" ? createPrivateKey(raw) : raw;
+    if (key.type !== "private" || key.asymmetricKeyType !== "ed25519") return refuse("refstd-receipt-key-invalid", "signing key is not an Ed25519 private key");
+  } catch { return refuse("refstd-receipt-key-invalid", "signing key cannot be read"); }
+  let message: string;
+  try { message = `${format}\n${canonicalizeJcs(unsigned)}`; } catch { return refuse("refstd-receipt-malformed", "record is not canonicalizable"); }
+  try { return { ok: true, signature: cryptoSign(null, Buffer.from(message, "utf8"), key).toString("base64") }; } catch { return refuse("refstd-receipt-key-invalid", "signing key cannot sign"); }
 }
 export function verifyMessage(format: string, unsigned: unknown, key: KeyObject, signatureB64: string): boolean {
   try {
