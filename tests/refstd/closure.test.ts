@@ -22,7 +22,7 @@ function clearanceFor(node: AnyNode, nodes: ClosureNodeInput[], over: AnyNode = 
   if (over.grantTerms) grants = grants.map((g) => (over.grantTerms[g.source] ? { ...g, terms_digest: over.grantTerms[g.source] } : g));
   if (over.extraGrant) grants = [...grants, over.extraGrant]; if (over.grants) grants = over.grants;
   grants = [...grants].sort((a, b) => (a.source < b.source ? -1 : 1)); if (over.reverseGrants) grants.reverse();
-  return forge({ format: CLEARANCE_FORMAT, kind: over.kind ?? node.kind, standard: over.standard ?? node.standard, release: over.release ?? node.release, scope: over.scope ?? node.scope, content_digest: over.content_digest ?? node.contentDigest, source_manifest_digest: over.source_manifest_digest ?? man.digest, acts: over.acts ?? [...ACTS_BY_KIND[node.kind as keyof typeof ACTS_BY_KIND]], jurisdictions: over.jurisdictions ?? [...JURS], counsel: "counsel-a", opinion_digest: dg("opinion-a"), valid_until: over.valid_until ?? "2030-01-01", issuer: over.issuer ?? "issuer-a", publish: grants }, over.key);
+  return forge({ format: CLEARANCE_FORMAT, kind: over.kind ?? node.kind, artefact: over.artefact ?? node.id, standard: over.standard ?? node.standard, release: over.release ?? node.release, scope: over.scope ?? node.scope, content_digest: over.content_digest ?? node.contentDigest, source_manifest_digest: over.source_manifest_digest ?? man.digest, acts: over.acts ?? [...ACTS_BY_KIND[node.kind as keyof typeof ACTS_BY_KIND]], jurisdictions: over.jurisdictions ?? [...JURS], counsel: "counsel-a", opinion_digest: dg("opinion-a"), valid_until: over.valid_until ?? "2030-01-01", issuer: over.issuer ?? "issuer-a", publish: grants }, over.key);
 }
 const clearancesFor = (nodes: ClosureNodeInput[], overById: Record<string, AnyNode> = {}): string[] => nodes.filter((n) => n.kind !== "core" && n.kind !== "source").map((n) => clearanceFor(n as AnyNode, nodes, overById[n.id] ?? {}));
 const ctxWith = (clearances: string[], over: Partial<ClosureContext> = {}): ClosureContext => ({ allowlistedLicences: LICENCES, clearances, trustedIssuers: TRUSTED, requiredJurisdictions: JURS, now: NOW, ...over });
@@ -41,17 +41,21 @@ describe("N0 closure: admission", () => {
     const nodes = [srcNode("src-1", { licence: "lic-a", publish: "yes", publishDecider: "owner-1", hold: "forge", process: "forge" }), artNode("reg-1", "registry", ["src-1"]), coreNode(), artNode("bridge-1", "bridge", ["reg-1", "core-1"])] as ClosureNodeInput[];
     const res = run(nodes, []); expect(res.ok).toBe(true); if (res.ok) expect(res.nodes.find((n) => n.id === "bridge-1")).toMatchObject({ open: true, via: "open" });
   });
-  it("a listed licence with ledger publish = no is not open and enters only by grant", () => {
-    const nodes = replaceNode(baseNodes(), "src-1", { licence: "lic-a" });
-    expectRefused(run(nodes, clearancesFor(nodes, { "reg-1": { grants: [] }, "code-1": { grants: [] }, "bridge-1": { grants: [] } })), "src-1");
-    const res = run(nodes, clearancesFor(nodes)); expect(res.ok).toBe(true); if (res.ok) expect(res.nodes.find((n) => n.id === "src-1")).toMatchObject({ open: false });
+  it("refuses a listed licence with ledger publish = no even when every clearance grants it", () => {
+    const nodes = replaceNode(baseNodes(), "src-1", { licence: "lic-a" }), res = run(nodes, clearancesFor(nodes));
+    expectRefused(res, "src-1"); if (!res.ok) expect(res.reason).toMatch(/publish/);
   });
 });
 describe("N0 closure: clearance identity and expiry", () => {
+  it("refuses a clearance signed for another bridge sharing the six identity fields", () => {
+    const nodes = [...baseNodes(), artNode("bridge-2", "bridge", ["reg-1", "code-1", "core-1"], { contentDigest: dg("content-bridge-1") })] as ClosureNodeInput[];
+    const [regC, codeC, bridgeC, bridge2C] = clearancesFor(nodes);
+    expectRefused(run(nodes, [regC!, codeC!, bridge2C!]), "bridge-1"); expect(run(nodes, [regC!, codeC!, bridgeC!, bridge2C!]).ok).toBe(true);
+  });
   it("refuses a registry clearance used for its bridge, another release, scope or content", () => {
     const nodes = baseNodes(), good = clearancesFor(nodes), bridge = nodes.find((n) => n.id === "bridge-1") as AnyNode;
     expectRefused(run(nodes, [good[0]!, good[1]!, good[0]!]), "bridge-1");
-    for (const over of [{ release: "rel-2" }, { scope: "scope-b" }, { content_digest: dg("content-other") }, { kind: "registry" }]) expectRefused(run(nodes, [good[0]!, good[1]!, clearanceFor(bridge, nodes, over)]), "bridge-1");
+    for (const over of [{ release: "rel-2" }, { scope: "scope-b" }, { content_digest: dg("content-other") }, { kind: "registry", acts: ["A1", "A2", "A3"] }]) expectRefused(run(nodes, [good[0]!, good[1]!, clearanceFor(bridge, nodes, over)]), "bridge-1");
   });
   it("refuses valid_until passed and admits on valid_until itself", () => {
     const nodes = baseNodes(), good = clearancesFor(nodes), bridge = nodes.find((n) => n.id === "bridge-1") as AnyNode;
@@ -97,6 +101,7 @@ describe("N0 closure: acts, jurisdictions, issuers and grants", () => {
 describe("N0 closure: source and dependency refusals", () => {
   it("refuses a bridge whose registry cites a publish = no source with no grant", () => {
     expectRefused(run(baseNodes(), clearancesFor(baseNodes(), { "reg-1": { grants: [] }, "bridge-1": { grants: [] } })), "src-1");
+    expectRefused(run(baseNodes(), clearancesFor(baseNodes(), { "reg-1": { grants: [] } })), "src-1");
   });
   it("refuses while the registry reaches a source with process = no or hold = nowhere", () => {
     const nodes = baseNodes();
@@ -112,7 +117,7 @@ describe("N0 closure: source and dependency refusals", () => {
 describe("N0 closure: closed results", () => {
   it("checkClearance verifies a valid clearance and refuses tampering without throwing", () => {
     const nodes = baseNodes(), reg = nodes.find((n) => n.id === "reg-1") as AnyNode, man = computeSourceManifest("reg-1", nodes, LICENCES); if (!man.ok) throw new Error("manifest refused");
-    const ctx = { trustedIssuers: TRUSTED, requiredJurisdictions: JURS, now: NOW, expected: { kind: "registry" as const, standard: "std-alpha", release: "rel-1", scope: "scope-a", content_digest: reg.contentDigest, source_manifest_digest: man.digest }, manifestSources: man.sources.map((s) => ({ source: s.sha256, terms_digest: s.termsDigest })) };
+    const ctx = { trustedIssuers: TRUSTED, requiredJurisdictions: JURS, now: NOW, expected: { artefact: "reg-1", kind: "registry" as const, standard: "std-alpha", release: "rel-1", scope: "scope-a", content_digest: reg.contentDigest, source_manifest_digest: man.digest }, manifestSources: man.sources.map((s) => ({ source: s.sha256, terms_digest: s.termsDigest })) };
     const bytes = clearanceFor(reg, nodes), parsed = JSON.parse(bytes) as Record<string, unknown>; delete parsed.signature;
     expect(checkClearance(bytes, ctx).ok).toBe(true);
     expect(checkClearance(forge(parsed, rogue.privateKey), ctx)).toMatchObject({ ok: false, code: "refstd-clearance-signature-invalid" });
