@@ -1,7 +1,7 @@
 // Hostile-input snapshotters and reference indexing for reference-standard@1 mappings (lot R5).
 import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
 import { CLOSED_TABLE_COLUMNS } from "./rows.js";
-import { ALLOWED_SET, mappingDiag } from "./mapping-parse.js";
+import { isMappingColumn, mappingDiag } from "./mapping-parse.js";
 import { MAPPING_COLUMNS, type MappingBasis, type MappingMatch, type MappingReferenceInput, type MappingRow } from "./mapping-types.js";
 
 export interface NodeSnapshot {
@@ -66,7 +66,7 @@ export function snapshotMappingRow(raw: unknown, idx: number, diags: EngramDiagn
       if (typeof k === "symbol") {
         diags.push(mappingDiag("refstd-column-invalid", path, subj, "Symbol property is not allowed on mapping row."));
         keyError = true;
-      } else if (!ALLOWED_SET.has(k)) {
+      } else if (!isMappingColumn(k)) {
         diags.push(mappingDiag("refstd-column-invalid", `${path}/${k}`, subj, `Foreign column "${k}" is not allowed.`));
         keyError = true;
       } else if (!Object.getOwnPropertyDescriptor(raw, k)?.enumerable) {
@@ -89,8 +89,8 @@ export function snapshotMappingRow(raw: unknown, idx: number, diags: EngramDiagn
       reference_standard: vals["reference_standard"] as string, reference_version: vals["reference_version"] as string,
       match: vals["match"] as MappingMatch, basis: vals["basis"] as MappingBasis, note: (vals["note"] as string | undefined) ?? "",
     };
-  } catch (err) {
-    diags.push(mappingDiag("refstd-input-invalid", path, subj, err instanceof Error ? err.message : "Invalid mapping row."));
+  } catch {
+    diags.push(mappingDiag("refstd-input-invalid", path, subj, "Invalid mapping row."));
     return null;
   }
 }

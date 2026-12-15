@@ -1,8 +1,8 @@
 // Reference-standard@1 mapping C6 version-pinning and basis checks (lot R5).
 import { sortDiagnostics, type EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
 import {
-  MATCH_SET,
   checkIndexedUniqueIds,
+  isMappingMatch,
   mappingDiag,
   parseMappingCsvRaw,
   validateMappingRowShape,
@@ -12,7 +12,7 @@ import { indexReference, snapshotArray, snapshotMappingRow, type ReferenceIndex 
 import type { CheckMappingsResult, MappingReferenceInput, MappingRow } from "./mapping-types.js";
 
 export * from "./mapping-types.js";
-export { parseMappingRows } from "./mapping-parse.js";
+export { isMappingBasis, isMappingColumn, isMappingMatch, parseMappingRows } from "./mapping-parse.js";
 
 function checkRowAgainstRef(row: MappingRow, idx: number, ref: ReferenceIndex, diags: EngramDiagnostic[]): void {
   const subj = row.id || `row_${idx}`;
@@ -32,7 +32,7 @@ function checkRowAgainstRef(row: MappingRow, idx: number, ref: ReferenceIndex, d
     }
     return;
   }
-  if (!MATCH_SET.has(row.match) || row.reference_ref === "") return;
+  if (!isMappingMatch(row.match) || row.reference_ref === "") return;
   const refNode = ref.nodeById.get(row.reference_ref);
   if (!refNode) {
     diags.push(mappingDiag("refstd-input-invalid", `/mappings/${idx}/reference_ref`, subj, `Unknown reference node "${row.reference_ref}".`, nodeId));
@@ -88,11 +88,7 @@ export function checkMappings(mappings: string | readonly MappingRow[], referenc
     return diags.length === 0
       ? { ok: true, rows: entries.map((e) => ({ ...e.row })), diagnostics: [] }
       : { ok: false, rows: [], diagnostics: sortDiagnostics(diags) };
-  } catch (err) {
-    return {
-      ok: false,
-      rows: [],
-      diagnostics: [mappingDiag("refstd-input-invalid", "", "mappings", err instanceof Error ? err.message : "Invalid mappings input.")],
-    };
+  } catch {
+    return { ok: false, rows: [], diagnostics: [mappingDiag("refstd-input-invalid", "", "mappings", "Invalid mappings input.")] };
   }
 }
