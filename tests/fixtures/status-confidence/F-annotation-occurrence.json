@@ -1,0 +1,12 @@
+{
+  "format": "engram.annotation/v1",
+  "subject_type": "occurrence",
+  "subject_id": "ENT-1",
+  "revision": 1,
+  "context": "{}",
+  "axes": [
+    { "axis": "fidelity", "value": "read" },
+    { "axis": "validation", "value": "unknown" }
+  ],
+  "occurrence": { "parent": "view/VIEW-1", "kind": "entity", "id": "ENT-1" }
+}

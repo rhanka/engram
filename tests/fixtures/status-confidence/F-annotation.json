@@ -1,0 +1,16 @@
+{
+  "format": "engram.annotation/v1",
+  "subject_type": "view",
+  "subject_id": "VIEW-1",
+  "revision": 2,
+  "context": "{\"diagram\":\"DIA-1\",\"document\":\"DOC-1\"}",
+  "axes": [
+    { "axis": "reality", "value": "existing", "basis": "observed" },
+    { "axis": "source-nature", "value": "primary" },
+    { "axis": "validation", "value": "checked" },
+    { "axis": "authority", "value": "normative" },
+    { "axis": "scope", "value": "bounded" },
+    { "axis": "fidelity", "value": "read" },
+    { "axis": "attribution", "value": "identified" }
+  ]
+}

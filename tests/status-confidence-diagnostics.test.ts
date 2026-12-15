@@ -22,6 +22,15 @@ const CLOSED = {
   SC_VOCAB_BASIS_MISMATCH: true,
   SC_VOCAB_DUPLICATE_KEY: true,
   SC_VOCAB_MALFORMED: true,
+  SC_ANN_FORMAT: true,
+  SC_ANN_UNKNOWN_CODE: true,
+  SC_ANN_DUPLICATE_AXIS: true,
+  SC_ANN_DUPLICATE_RECORD: true,
+  SC_ANN_DUPLICATE_KEY: true,
+  SC_ANN_NON_JCS_CONTEXT: true,
+  SC_ANN_BAD_REVISION: true,
+  SC_ANN_BAD_SUBJECT_KEY: true,
+  SC_ANN_MALFORMED: true,
 } as const satisfies Record<ScDiagCode, true>;
 
 describe("diagnostics", () => {
@@ -52,8 +61,8 @@ describe("diagnostics", () => {
 
   it("closed-code-union", () => {
     const codes = Object.keys(CLOSED) as readonly ScDiagCode[];
-    expect(codes).toHaveLength(6);
-    expect(codes.every((code) => code.startsWith("SC_VOCAB_"))).toBe(true);
+    expect(codes).toHaveLength(15);
+    expect(codes.every((code) => /^SC_(VOCAB|ANN)_/.test(code))).toBe(true);
     const built: readonly ScDiagnostic[] = codes.map((code) => diagOf(code, "vocabulary", "closed"));
     expect(built.map((one) => one.code)).toEqual(codes);
   });
