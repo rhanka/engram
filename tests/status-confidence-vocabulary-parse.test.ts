@@ -49,10 +49,30 @@ describe("loadVocabularyText", () => {
         result = loadVocabularyText(input as string);
       }).not.toThrow();
       expect(result?.ok).toBe(false);
-      expect(codes(result!)).toHaveLength(1);
-      expect(codes(result!)[0]?.startsWith("SC_VOCAB_")).toBe(true);
+      expect(codes(result!)).toEqual(["SC_VOCAB_MALFORMED"]);
     }
     expect(codes(loadVocabularyText('{"a":1,}'))).toEqual(["SC_VOCAB_MALFORMED"]);
     expect(codes(loadVocabularyText("{"))).toEqual(["SC_VOCAB_MALFORMED"]);
+    expect(codes(loadVocabularyText("x"))).toEqual(["SC_VOCAB_MALFORMED"]);
+    expect(codes(loadVocabularyText("["))).toEqual(["SC_VOCAB_MALFORMED"]);
+  });
+
+  it("r1_scanner-refuses-malformed-text", () => {
+    const malformed: readonly string[] = [
+      "x", "{", "[", "", "   ", '{"a":1', "[1,2", '{"a":1} {"b":2}', '{"a":1} garbage',
+      "[1,]", '{"a" 1}', "{a:1}", "tru", "01", '{"a":01}', '{"a":1,}', '["a"', '{"a":"unterminated}',
+      '{"a":1]', "{]", "[}", '{"a":}', '{"a":1 "b":2}', '{"a":"x\ny"}',
+    ];
+    for (const input of malformed) {
+      let result: Result<void> | undefined;
+      expect(() => {
+        result = scanJsonDuplicateKeys(input);
+      }).not.toThrow();
+      expect(codes(result!), input).toEqual(["SC_VOCAB_MALFORMED"]);
+    }
+    for (const input of ["42", "-0.5e+2", '"x"', "true", "null", '{"a":[1,{"b":2}]}', "[]", "{}"]) {
+      expect(scanJsonDuplicateKeys(input).ok, input).toBe(true);
+    }
+    expect(scanJsonDuplicateKeys("[".repeat(2000) + "]".repeat(2000)).ok).toBe(true);
   });
 });

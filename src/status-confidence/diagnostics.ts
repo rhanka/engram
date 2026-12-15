@@ -21,7 +21,7 @@ export type Result<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly diagnostics: readonly ScDiagnostic[] };
 
-export function diagnostic(code: ScDiagCode, path: string, detail: string): ScDiagnostic {
+function diagnostic(code: ScDiagCode, path: string, detail: string): ScDiagnostic {
   return Object.freeze({ code, path, detail });
 }
 
