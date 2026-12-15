@@ -14,6 +14,10 @@ it("refuses a duplicated containment slot", () => {
   const second = '<bpmn:conditionExpression id="Condition_2">y</bpmn:conditionExpression>';
   expect(outcome(XML.replace("</bpmn:sequenceFlow>", `${second}</bpmn:sequenceFlow>`))).toBe("duplicate-slot");
 });
+it("rf_ refuses an explicit body plus trailing text instead of overwriting it", () => {
+  const xml = XML.replace(">x &gt; 1</bpmn:conditionExpression>", "><bpmn:body>a</bpmn:body>b</bpmn:conditionExpression>");
+  expect(outcome(xml)).toBe("duplicate-slot");
+});
 it("refuses a duplicated scalar slot", () => {
   const note = '<bpmn:textAnnotation id="Note_1"><bpmn:text>a</bpmn:text><bpmn:text>b</bpmn:text></bpmn:textAnnotation>';
   expect(outcome(XML.replace("</bpmn:process>", `${note}</bpmn:process>`))).toBe("duplicate-slot");
