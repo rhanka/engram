@@ -1,7 +1,7 @@
-// F1-F6 gap finding evaluators for reference-standard@1 (lot R6).
+// F1-F6 findings, layer resolution, and node status for reference-standard@1 (lot R6).
 import { LAYER_KINDS, NODE_TYPES, RELATION_TYPES } from "./check-custody.js";
 import { cmpCp, type NormOrgEdge, type NormOrgNode } from "./gap-normalize.js";
-import type { GapFinding, GapFindingCode } from "./gap-types.js";
+import type { GapFinding, GapFindingCode, OrgGapStatus, RefGapStatus } from "./gap-types.js";
 import type { MappingRow } from "./mapping-types.js";
 import type { LayerRow, Multiplicity, NodeRow, RelationRow } from "./row-types.js";
 import { checkRelationAllowed, nodeTypeAllowedInLayer } from "./rules.js";
@@ -31,10 +31,10 @@ export function collectGapFindings(params: GapFindingsParams): readonly GapFindi
   const refToOrgIds = new Map<string, string[]>();
   const sameRefToOrgs = new Map<string, string[]>();
   for (const m of params.mappings) {
-    if (m.match === "no-counterpart") continue;
     const oNode = params.orgNodes.get(m.org_ref);
-    const rNode = params.refNodes.get(m.reference_ref);
     if (!oNode) { add("F1", "unknown-org-id", m.id, [m.org_ref], `Mapping "${m.id}" cites unknown org_ref "${m.org_ref}".`); continue; }
+    if (m.match === "no-counterpart") continue;
+    const rNode = params.refNodes.get(m.reference_ref);
     if (!rNode) { add("F1", "unknown-ref-id", m.id, [m.reference_ref], `Mapping "${m.id}" cites unknown reference_ref "${m.reference_ref}".`); continue; }
     orgToRefIds.set(oNode.id, [...(orgToRefIds.get(oNode.id) ?? []), rNode.id]);
     refToOrgIds.set(rNode.id, [...(refToOrgIds.get(rNode.id) ?? []), oNode.id]);
@@ -103,4 +103,33 @@ export function collectGapFindings(params: GapFindingsParams): readonly GapFindi
     cmpCp(a.code, b.code) || cmpCp(a.kind, b.kind) || cmpCp(a.subjectRef, b.subjectRef) ||
     cmpCp(a.relatedRefs.join("\0"), b.relatedRefs.join("\0")) || cmpCp(a.message, b.message),
   );
+}
+
+export function resolveEffectiveLayers(nodes: readonly NodeRow[], layers: readonly LayerRow[], relations: readonly RelationRow[]): ReadonlyMap<string, LayerRow> {
+  const layerMap = new Map(layers.map((l) => [l.id, l]));
+  const effective = new Map<string, LayerRow>();
+  for (const r of relations) {
+    if (r.type === "in_layer" && layerMap.has(r.target)) effective.set(r.source, layerMap.get(r.target)!);
+  }
+  for (const r of relations) {
+    if (r.type === "has_attribute" && effective.has(r.source)) effective.set(r.target, effective.get(r.source)!);
+  }
+  for (const n of nodes) {
+    if (!effective.has(n.id) && n.layer && layerMap.has(n.layer)) effective.set(n.id, layerMap.get(n.layer)!);
+  }
+  return effective;
+}
+
+export function refNodeStatus(id: string, evidence: string, matches: readonly string[], reviewedAbsent: ReadonlySet<string>): RefGapStatus {
+  if (evidence === "not-found") return "not-assessable";
+  if (matches.some((m) => m === "same" || m === "org-broader")) return "covered";
+  if (matches.some((m) => m === "org-narrower" || m === "partial")) return "partial";
+  return reviewedAbsent.has(id) ? "absent" : "unmapped";
+}
+
+export function orgNodeStatus(matches: readonly string[]): OrgGapStatus {
+  if (matches.includes("same")) return "aligned";
+  if (matches.some((m) => m === "org-broader" || m === "org-narrower" || m === "partial")) return "partial";
+  if (matches.includes("no-counterpart")) return "specific";
+  return "unmapped";
 }

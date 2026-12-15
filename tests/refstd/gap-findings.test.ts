@@ -56,7 +56,7 @@ describe("refstd/gap F1-F6 findings and closed guards (R6)", () => {
       edges: [
         { id: "e-assoc", type: "associates", source: "o-data", target: "o-data", source_multiplicity: "0..*" },
         { id: "e-bad-rng", type: "realizes", source: "o-data", target: "o-data" },
-        { id: "e-ghost", type: "associates", source: "o-data", target: "o-missing" },
+        { id: "e-ghost", type: "associates", source: "o-z", target: "o-missing" },
       ],
     };
     const mappings: MappingRow[] = [
@@ -71,6 +71,21 @@ describe("refstd/gap F1-F6 findings and closed guards (R6)", () => {
 
     const codes = new Set(res.gap.findings.map((f) => f.code));
     expect(codes).toEqual(new Set(["F1", "F2", "F3", "F4", "F5", "F6"]));
+    expect(res.gap.findings.map(({ code, kind, subjectRef, relatedRefs }) => [code, kind, subjectRef, relatedRefs])).toEqual([
+      ["F1", "unknown-org-id", "e-ghost", ["o-missing"]],
+      ["F1", "unknown-org-id", "e-ghost", ["o-z"]],
+      ["F1", "unknown-org-id", "m-4", ["o-unknown"]],
+      ["F2", "diverging-definitions", "m-1", ["o-info-a", "r-info"]],
+      ["F3", "multiplicity-conflict", "r-assoc", ["e-assoc", "o-data", "o-data"]],
+      ["F4", "relation-domain-range-conflict", "e-bad-rng", ["o-data", "o-data"]],
+      ["F4", "relation-missing", "r-real", ["o-data", "o-info-a"]],
+      ["F4", "relation-missing", "r-real", ["o-data", "o-info-b"]],
+      ["F5", "duplicate-same-mapping", "r-info", ["o-info-a", "o-info-b"]],
+      ["F6", "type-layer-disallowed", "o-info-b", ["data"]],
+    ]);
+    const permuted = computeGap({ ...ref, nodes: [...ref.nodes].reverse(), relations: [...ref.relations].reverse() },
+      { nodes: [...org.nodes].reverse(), edges: [...org.edges!].reverse() }, [...mappings].reverse(), { receipt });
+    expect(permuted.ok && permuted.canonicalBytes).toBe(res.canonicalBytes);
     expect(res.gap.header.reference.standards[0]?.version).toBe("unknown");
     expect(res.canonicalBytes).not.toContain("Ref info definition");
     expect(res.canonicalBytes).not.toContain("Different org definition");
@@ -95,6 +110,24 @@ describe("refstd/gap F1-F6 findings and closed guards (R6)", () => {
     expect(csvRes.gap.referenceNodes.find((n) => n.id === "r-data")?.status).toBe("absent");
   });
 
+  it.each(["id", "version", "contentDigest", "referenceDigest"] as const)("refuses a conflicting receipt %s", (key) => {
+    const { ref, receipt } = baseRef();
+    const conflicting = key === "referenceDigest" ? { ...receipt, referenceDigest: "0".repeat(64) }
+      : { ...receipt, rulesPin: { ...receipt.rulesPin, [key]: "different" } };
+    const res = computeGap({ ...ref, receipt: conflicting }, { nodes: [] }, [], { receipt });
+    expect(!res.ok && res.diagnostics.map((d) => d.code)).toEqual(["refstd-gap-reference-unchecked"]);
+  });
+  it("closes the result even when a thrown value refuses inspection", () => {
+    const { ref, receipt } = baseRef();
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    expect(computeGap({ ...ref, receipt }, { get nodes(): never { throw proxy; } }, []).ok).toBe(false);
+  });
+  it.each(["hidden", Symbol("extra")])("rejects extra property %s on an organisation node", (key) => {
+    const { ref, receipt } = baseRef();
+    const row = Object.defineProperty({ id: "o-local" }, key, { value: true, enumerable: typeof key === "symbol" });
+    expect(computeGap({ ...ref, receipt }, { nodes: [row] }, []).ok).toBe(false);
+  });
   it("refuses unpinned C6 mappings and returns closed results on malformed inputs without throwing", () => {
     const { ref, receipt } = baseRef();
     const org: GapOrganisationInput = { nodes: [{ id: "o-1", label: "O1", type: "InformationClass" }] };
