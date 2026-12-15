@@ -1,10 +1,10 @@
 import { invalid, isRecord, refuse } from "./check-internal.js";
 import {
   BOX_FIELDS, BOX_REQUIRED, GEOMETRY_FIELDS, GEOMETRY_FIELDS_0_2_0, POINT_FIELDS,
-  PIVOT_FORMAT_0_2_0, PIVOT_PLACEMENT_FRAME, type PivotGeometry, type PivotValidation,
+  PIVOT_FORMAT_0_1_0, PIVOT_FORMAT_0_2_0, PIVOT_PLACEMENT_FRAME, type PivotGeometry, type PivotValidation,
 } from "./contract-fields.js";
 import { checkDigest, checkNonBlank, checkObject } from "./contract-views.js";
-import { downgradePivotDocument as downgradeNesting } from "./nesting-check.js";
+import { geometryEntryDigest } from "./carrier-facets.js";
 import type { CodecDiagnostic, Refused } from "./port.js";
 
 type Diagnostics = CodecDiagnostic[];
@@ -74,17 +74,25 @@ export function interpretPlacements(result: PivotValidation): { status: "ok"; ge
   })) };
 }
 
+const downgradeLoss = (path: string, message: string): CodecDiagnostic => ({ kind: "refused", code: "codec-pivot-downgrade-loss", path, message });
+
 export function downgradePlacements(result: PivotValidation): PivotValidation {
   if (result.status === "refused") return result;
-  const downgraded = downgradeNesting(result.pivot);
-  if (downgraded.status === "refused" || downgraded.pivot.geometry === undefined) return downgraded;
-  const diagnostics: Diagnostics = [];
-  const geometry = downgraded.pivot.geometry.map(({ labels, zoneBoxes, provenance, ...entry }, index) => {
-    const path = `geometry[${index}]`;
-    if (Object.keys(labels ?? {}).length) diagnostics.push(invalid(`${path}.labels`, "downgrade would lose labels"));
-    if (Object.keys(zoneBoxes ?? {}).length) diagnostics.push(invalid(`${path}.zoneBoxes`, "downgrade would lose zone boxes"));
-    if (Object.values(provenance ?? {}).includes("author")) diagnostics.push(invalid(`${path}.provenance`, "downgrade would lose author provenance"));
-    return entry;
+  const pivot = result.pivot; const diagnostics: Diagnostics = [];
+  pivot.views.forEach((view, vi) => {
+    view.nodes.forEach((node, ni) => {
+      if (node.nestedBy !== undefined) diagnostics.push(downgradeLoss(`views[${vi}].nodes[${ni}].nestedBy`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose formal nesting by relation ${node.nestedBy}`));
+      if (node.collapsed === true) diagnostics.push(downgradeLoss(`views[${vi}].nodes[${ni}].collapsed`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose the collapse flag on occurrence ${node.occurrence}`));
+    });
+    if ((view.zones ?? []).length > 0) diagnostics.push(downgradeLoss(`views[${vi}].zones`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose ${view.zones!.length} zone(s)`));
   });
-  return diagnostics.length ? refuse(diagnostics) : { status: "ok", pivot: { ...downgraded.pivot, geometry } };
+  (pivot.geometry ?? []).forEach((entry, gi) => {
+    for (const key of Object.keys(entry.labels ?? {})) diagnostics.push(downgradeLoss(`geometry[${gi}].labels.${key}`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose the label on ${key}`));
+    for (const key of Object.keys(entry.zoneBoxes ?? {})) diagnostics.push(downgradeLoss(`geometry[${gi}].zoneBoxes.${key}`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose the zone box on ${key}`));
+    for (const [key, flag] of Object.entries(entry.provenance ?? {})) if (flag === "author") diagnostics.push(downgradeLoss(`geometry[${gi}].provenance.${key}`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose author provenance on ${key}`));
+  });
+  if (diagnostics.length) return refuse(diagnostics);
+  const views = pivot.views.map((view) => { if ((view.zones ?? []).length === 0 && view.zones !== undefined) { const { zones, ...rest } = view; return rest; } return view; });
+  const geometry = pivot.geometry?.map(({ labels, zoneBoxes, provenance, ...entry }) => ({ ...entry, digest: geometryEntryDigest(entry) }));
+  return { status: "ok", pivot: { ...pivot, format: PIVOT_FORMAT_0_1_0, views, ...(geometry === undefined ? {} : { geometry }) } };
 }

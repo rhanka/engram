@@ -33,17 +33,17 @@ function documentWith(geometry: readonly PivotGeometry[], nested = false) {
 
 describe("IP2 placement semantics", () => {
   it.each([
-    ["negative-size", "boxes.occ-1.width", { boxes: { "occ-1": { ...box, width: -1 } } }],
-    ["degenerate-size", "labels.occ-e1.height", { labels: { "occ-e1": { ...box, height: 0 } } }],
-    ["degenerate-size", "zoneBoxes.zone-1.width", { zoneBoxes: { "zone-1": { ...box, width: 0 } } }],
-    ["route-short", "routes.occ-e1", { routes: { "occ-e1": [route[0]!] } }],
+    ["negative-size", "boxes.occ-1.width", { boxes: { "occ-1": { ...box, width: -1 } }, provenance: { "occ-1": "approximate" } }],
+    ["degenerate-size", "labels.occ-e1.height", { labels: { "occ-e1": { ...box, height: 0 } }, provenance: { "occ-e1": "approximate" } }],
+    ["degenerate-size", "zoneBoxes.zone-1.width", { zoneBoxes: { "zone-1": { ...box, width: 0 } }, provenance: { "zone-1": "approximate" } }],
+    ["route-short", "routes.occ-e1", { routes: { "occ-e1": [route[0]!] }, provenance: { "occ-e1": "approximate" } }],
     ["unknown-view", "view", { view: "missing" }],
-    ["unknown-occurrence", "boxes.missing", { boxes: { missing: box } }],
-    ["unknown-occurrence", "zoneBoxes.occ-1", { zoneBoxes: { "occ-1": box } }],
-    ["wrong-kind", "routes.occ-1", { routes: { "occ-1": route } }],
-    ["wrong-kind", "boxes.occ-e1", { boxes: { "occ-e1": box } }],
-    ["wrong-kind", "labels.zone-1", { labels: { "zone-1": box } }],
-    ["duplicate", "routes.occ-1", { boxes: { "occ-1": box }, routes: { "occ-1": route } }],
+    ["unknown-occurrence", "boxes.missing", { boxes: { missing: box }, provenance: { missing: "approximate" } }],
+    ["unknown-occurrence", "zoneBoxes.occ-1", { zoneBoxes: { "occ-1": box }, provenance: { "occ-1": "approximate" } }],
+    ["wrong-kind", "routes.occ-1", { routes: { "occ-1": route }, provenance: { "occ-1": "approximate" } }],
+    ["wrong-kind", "boxes.occ-e1", { boxes: { "occ-e1": box }, provenance: { "occ-e1": "approximate" } }],
+    ["wrong-kind", "labels.zone-1", { labels: { "zone-1": box }, provenance: { "zone-1": "approximate" } }],
+    ["duplicate", "routes.occ-1", { boxes: { "occ-1": box }, routes: { "occ-1": route }, provenance: { "occ-1": "approximate" } }],
     ["provenance-missing", "provenance.occ-1", { boxes: { "occ-1": box } }],
     ["provenance-missing", "provenance.occ-e1", { provenance: { "occ-e1": "approximate" } }],
   ] as const)("refuses %s at %s", (code, path, changes) => {
@@ -64,13 +64,17 @@ describe("IP2 placement semantics", () => {
     });
   });
 
-  it("reports both a repeated view entry and a duplicate placement in that view", () => {
+  it("requires sole unknown-view for a repeated view entry", () => {
     const geometry = entry({ boxes: { "occ-1": box }, provenance: { "occ-1": "approximate" } });
-    expect(validatePivotPlacements(documentWith([geometry, geometry]))).toMatchObject({
-      status: "refused", diagnostics: expect.arrayContaining([
-        expect.objectContaining({ kind: "refused", code: "codec-placement-unknown-view", path: "geometry[1].view" }),
-        expect.objectContaining({ kind: "refused", code: "codec-placement-duplicate", path: "geometry[1].boxes.occ-1" }),
-      ]),
+    expect(validatePivotPlacements(documentWith([geometry, geometry]))).toEqual({
+      status: "refused", diagnostics: [expect.objectContaining({ kind: "refused", code: "codec-placement-unknown-view", path: "geometry[1].view" })],
+    });
+  });
+
+  it("requires sole duplicate for a node in boxes and routes", () => {
+    const geometry = entry({ boxes: { "occ-1": box }, routes: { "occ-1": route }, provenance: { "occ-1": "approximate" } });
+    expect(validatePivotPlacements(documentWith([geometry]))).toEqual({
+      status: "refused", diagnostics: [expect.objectContaining({ kind: "refused", code: "codec-placement-duplicate", path: "geometry[0].routes.occ-1" })],
     });
   });
 

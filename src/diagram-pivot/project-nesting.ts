@@ -10,7 +10,7 @@ import { expandMatrixTuples } from "../ontology-guardian/diagram-matrix-data.js"
 import type { PivotZone } from "./contract-fields.js";
 import type { CodecDiagnostic } from "./port.js";
 import { invalid, isRecord, join } from "./check-internal.js";
-import { NESTING_PROFILE_ID, nestingRuleFor, type NestingCode, type NestingRelationRule } from "./nesting-codes.js";
+import { NESTING_ELIGIBLE_TYPES, NESTING_PROFILE_ID, nestingRuleFor, type NestingCode, type NestingRelationRule } from "./nesting-codes.js";
 import type { ProjectionInput } from "./project-input.js";
 import { nonBlankField, sortedKeys } from "./project-shared.js";
 import type { TraceLog } from "./project-trace.js";
@@ -60,7 +60,7 @@ export function resolveNestedBy(input: ProjectionInput, log: TraceLog, diagnosti
     const relRec = input.relations[explicit.key];
     if (!isRecord(relRec)) { diagnostics.push(diag("codec-nesting-missing-relation", join(path, "nestedBy"), `relation ${explicit.key} is missing from the model; available relations: ${avail(input.relations)}`)); return undefined; }
     const rule = typeof relRec.type === "string" ? nestingRuleFor(relRec.type) : undefined;
-    if (rule === undefined) { diagnostics.push(diag("codec-nesting-invalid-relation", join(path, "nestedBy"), `relation ${explicit.key} has type ${String(relRec.type)}, which cannot carry formal nesting (composition, aggregation, assignment, realization)`)); return undefined; }
+    if (rule === undefined) { diagnostics.push(diag("codec-nesting-invalid-relation", join(path, "nestedBy"), `relation ${explicit.key} has type ${String(relRec.type)}, which cannot carry formal nesting (${NESTING_ELIGIBLE_TYPES.join(", ")})`)); return undefined; }
     const problem = relationProblem(relRec, rule, parent.rec, child.rec, parent.ent, child.ent);
     if (problem !== null) { diagnostics.push(diag("codec-nesting-invalid-relation", join(path, "nestedBy"), problem)); return undefined; }
     if (authoredConflict(explicit.key, relRec.type)) return undefined;
@@ -71,7 +71,7 @@ export function resolveNestedBy(input: ProjectionInput, log: TraceLog, diagnosti
     const rr = input.relations[rk]; if (!isRecord(rr) || typeof rr.type !== "string") continue;
     const rule = nestingRuleFor(rr.type); if (rule === undefined) continue;
     const ends = rr.endpoints; if (!Array.isArray(ends) || ends.length !== 2 || !isRecord(ends[0]) || !isRecord(ends[1])) continue;
-    if (ends[rule.containerEnd]!.target !== parent.ent || ends[1 - rule.containerEnd]!.target !== child.ent) continue;
+    if (![ends[0]!.target, ends[1]!.target].includes(parent.ent) || ![ends[0]!.target, ends[1]!.target].includes(child.ent)) continue;
     const problem = relationProblem(rr, rule, parent.rec, child.rec, parent.ent, child.ent);
     if (problem === null) eligible.push(rk); else matching.push({ key: rk, problem });
   }
