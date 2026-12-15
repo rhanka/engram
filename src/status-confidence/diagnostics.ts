@@ -33,7 +33,10 @@ export type ScDiagCode =
   | "SC_RES_CYCLE"
   | "SC_RES_DUPLICATE_RECORD"
   | "SC_RES_COVERAGE_MISMATCH"
-  | "SC_RES_MALFORMED";
+  | "SC_RES_MALFORMED"
+  | "SC_LEGACY_UNMAPPED"
+  | "SC_LEGACY_DUPLICATE_KEY"
+  | "SC_LEGACY_MALFORMED";
 
 /** One refusal: a closed code, the path it was found at, and a generic detail (never tenant data). */
 export interface ScDiagnostic {
