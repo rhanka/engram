@@ -3,9 +3,9 @@
 import { deepFreeze } from "../ontology-profile.js";
 import { isRecord } from "../profile-validate.js";
 import { ANNOTATION_FORMAT, subjectKeyOf, type AnnotationRecord, type SubjectType } from "./annotation.js";
-import { ok, refusal, refuse, type Result, type ScDiagCode, type ScDiagnostic } from "./diagnostics.js";
+import { ok, refusal, refuse, type Result, type ScDiagnostic } from "./diagnostics.js";
 import {
-  candidateAboveCeiling, fidelityForLegacyConfidence, hintForLegacyStatus, isFidelityCandidate,
+  fidelityCandidateFor, fidelityForLegacyConfidence, fidelityWithinCeiling, hintForLegacyStatus,
   realityEntryForLegacyLifecycle, type FidelityCandidate, type FidelityCeiling, type LegacyStatusHint, type RealityQueueEntry,
 } from "./legacy-tables.js";
 import { scanJsonDuplicateKeys } from "./vocabulary-parse.js";
@@ -29,14 +29,23 @@ export interface LegacyImportInput {
   readonly rawText: string;
 }
 const malformed = (path: string, detail: string): Result<never> => refusal("SC_LEGACY_MALFORMED", path, detail);
-function notice(code: ScDiagCode, path: string, detail: string): ScDiagnostic {
-  const built = refusal<never>(code, path, detail);
-  return built.ok ? Object.freeze({ code, path, detail }) : built.diagnostics[0]!;
-}
-function annotationFor(raw: Record<string, unknown>, v: unknown): Result<AnnotationRecord> {
-  if (!isRecord(v) || !isRecord((v as Record<string, unknown>).axes)) {
-    return malformed("vocabulary", "a vocabulary document is required");
+/** §0: a cyclic value is malformed. Only own data properties are walked, so an untrusted getter is never invoked. */
+function cyclic(node: unknown, path: Set<unknown>, depth: number): boolean {
+  if (typeof node !== "object" || node === null) return false;
+  if (path.has(node)) return true;
+  if (depth > 8) return false;
+  path.add(node);
+  for (const key of Object.keys(node)) {
+    const desc = Object.getOwnPropertyDescriptor(node, key);
+    if (desc !== undefined && "value" in desc && cyclic(desc.value, path, depth + 1)) return true;
   }
+  path.delete(node);
+  return false;
+}
+const isCyclic = (value: unknown): boolean => cyclic(value, new Set<unknown>(), 0);
+function annotationFor(raw: Record<string, unknown>, v: unknown): Result<AnnotationRecord> {
+  if (!isRecord(v) || !isRecord(v.axes)) return malformed("vocabulary", "a vocabulary document is required");
+  if (isCyclic(v)) return malformed("vocabulary", "a vocabulary document must be acyclic");
   const revision = raw.revision;
   if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 1) {
     return malformed("revision", "a revision is an integer at least 1");
@@ -71,39 +80,38 @@ interface Extracted {
   readonly candidate: FidelityCandidate;
 }
 const EMPTY: Extracted = { hints: [], realityQueue: [], notices: [], ceiling: "unknown", candidate: "unknown" };
+/** An unmapped value is a notice and asserts nothing; any other refusal stops the import at that path. */
+function note(notices: ScDiagnostic[], refused: Result<unknown>): boolean {
+  const first = refused.ok ? undefined : refused.diagnostics[0];
+  if (first === undefined || first.code !== "SC_LEGACY_UNMAPPED") return false;
+  notices.push(first);
+  return true;
+}
 function extract(fields: Record<string, unknown>): Result<Extracted> {
   const hints: LegacyStatusHint[] = [];
   const realityQueue: RealityQueueEntry[] = [];
   const notices: ScDiagnostic[] = [];
   let ceiling: FidelityCeiling = "unknown";
   let candidate: FidelityCandidate = "unknown";
-  const unmapped = (path: string): void => {
-    notices.push(notice("SC_LEGACY_UNMAPPED", path, "no closed legacy table maps this value"));
-  };
   if (Object.hasOwn(fields, "status")) {
-    if (typeof fields.status !== "string") return malformed("status", "a legacy status must be a string");
     const hint = hintForLegacyStatus(fields.status);
-    if (hint === undefined) unmapped("status"); else hints.push(hint);
+    if (hint.ok) hints.push(hint.value); else if (!note(notices, hint)) return refuse<Extracted>(...hint.diagnostics);
   }
   if (Object.hasOwn(fields, "confidence")) {
-    if (typeof fields.confidence !== "string") return malformed("confidence", "a legacy confidence must be a string");
     const fidelity = fidelityForLegacyConfidence(fields.confidence);
-    if (fidelity === undefined) unmapped("confidence");
-    else { ceiling = fidelity.ceiling; candidate = fidelity.candidate; }
+    if (fidelity.ok) { ceiling = fidelity.value.ceiling; candidate = fidelity.value.candidate; }
+    else if (!note(notices, fidelity)) return refuse<Extracted>(...fidelity.diagnostics);
   }
   if (Object.hasOwn(fields, "lifecycle")) {
-    if (typeof fields.lifecycle !== "string") return malformed("lifecycle", "a legacy lifecycle must be a string");
-    const entry = realityEntryForLegacyLifecycle("lifecycle", fields.lifecycle);
-    if (entry === undefined) unmapped("lifecycle"); else realityQueue.push(entry);
+    const queued = realityEntryForLegacyLifecycle("lifecycle", fields.lifecycle);
+    if (queued.ok) realityQueue.push(queued.value); else if (!note(notices, queued)) return refuse<Extracted>(...queued.diagnostics);
   }
   if (Object.hasOwn(fields, "fidelity")) {
-    if (typeof fields.fidelity !== "string") return malformed("fidelity", "a legacy fidelity must be a string");
-    if (!isFidelityCandidate(fields.fidelity)) unmapped("fidelity");
-    else candidate = fields.fidelity;
+    const recorded = fidelityCandidateFor(fields.fidelity);
+    if (recorded.ok) candidate = recorded.value; else if (!note(notices, recorded)) return refuse<Extracted>(...recorded.diagnostics);
   }
-  if (candidateAboveCeiling(candidate, ceiling)) {
-    return malformed("fidelity", "a fidelity candidate above its ceiling is refused");
-  }
+  const within = fidelityWithinCeiling(candidate, ceiling);
+  if (!within.ok) return refuse<Extracted>(...within.diagnostics);
   return ok({ hints, realityQueue, notices, ceiling, candidate });
 }
 /** §SC7: ingress only. Malformed input refuses with a legacy code, never throws; unmapped strings diagnose and set no axis. */
@@ -111,17 +119,19 @@ export function importLegacy(input: LegacyImportInput, v: VocabularyDoc): Result
   try {
     const raw: unknown = input;
     if (!isRecord(raw)) return malformed("legacy", "a legacy import carries subjectType, subjectId, revision and rawText");
-    if (typeof raw.rawText !== "string") return malformed("rawText", "the original serialised fields text is required verbatim");
+    if (isCyclic(raw)) return malformed("legacy", "a legacy import must be acyclic");
+    const rawText: unknown = raw.rawText;
+    if (typeof rawText !== "string") return malformed("rawText", "the original serialised fields text is required verbatim");
     const annotation = annotationFor(raw, v);
     if (!annotation.ok) return refuse<LegacyImport>(...annotation.diagnostics);
-    const fields = legacyFields(raw.rawText);
+    const fields = legacyFields(rawText);
     if (!fields.ok) return refuse<LegacyImport>(...fields.diagnostics);
     const extracted = fields.value === undefined ? ok<Extracted>(EMPTY) : extract(fields.value);
     if (!extracted.ok) return refuse<LegacyImport>(...extracted.diagnostics);
     const diagnostics = Object.freeze([...extracted.value.notices]);
     const review = extracted.value.hints.length > 0 || extracted.value.realityQueue.length > 0 || diagnostics.length > 0;
     return ok(deepFreeze({
-      annotation: annotation.value, legacy: { rawText: raw.rawText }, hints: extracted.value.hints,
+      annotation: annotation.value, legacy: { rawText }, hints: extracted.value.hints,
       fidelityCeiling: extracted.value.ceiling, fidelityCandidate: extracted.value.candidate,
       realityQueue: extracted.value.realityQueue, review, diagnostics,
     }));
