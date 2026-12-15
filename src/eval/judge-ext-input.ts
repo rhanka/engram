@@ -23,8 +23,14 @@ const fallbackRefusal = (line: number): ExtInputRefusal =>
   Object.freeze({ line, code: "INVALID_EXT_INPUT_SCHEMA", detail: "unexpected input error" });
 const toRefusal = (line: number, err: unknown): ExtInputRefusal => {
   try {
-    return err instanceof RefusalError ? Object.freeze({ line, code: err.code, detail: err.message }) : fallbackRefusal(line);
+    if (err instanceof RefusalError) {
+      const { code, message } = err;
+      if (EXT_INPUT_REFUSAL_CODES.includes(code) && typeof message === "string") {
+        return Object.freeze({ line, code, detail: message });
+      }
+    }
   } catch { return fallbackRefusal(line); }
+  return fallbackRefusal(line);
 };
 function canonicalLine(text: string, what: string, code: ExtInputRefusalCode): unknown {
   let parsed: unknown;
@@ -42,13 +48,11 @@ function uniqueDigests(raw: unknown, what: string): { readonly list: readonly st
   }
   return { list: Object.freeze(list), set };
 }
-function manifestValue(raw: unknown): unknown {
-  if (typeof raw !== "string") return raw;
+function parseManifest(raw: string): { readonly manifest: ExtInputManifest; readonly unitSet: ReadonlySet<string> } {
+  need(typeof raw === "string", "INVALID_EXT_INPUT_SCHEMA", "manifest must be text");
   need(raw.endsWith("\n") && !raw.endsWith("\n\n"), "INVALID_EXT_INPUT_SCHEMA", "manifest needs exactly one LF");
-  return canonicalLine(raw.slice(0, -1), "manifest", "INVALID_EXT_INPUT_SCHEMA");
-}
-function parseManifest(raw: unknown): { readonly manifest: ExtInputManifest; readonly unitSet: ReadonlySet<string> } {
-  const m = closedRecord(manifestValue(raw), ["schema", "cardDigest", "units", "diagnosticOnly"], [], "manifest");
+  const parsed = canonicalLine(raw.slice(0, -1), "manifest", "INVALID_EXT_INPUT_SCHEMA");
+  const m = closedRecord(parsed, ["schema", "cardDigest", "units", "diagnosticOnly"], [], "manifest");
   need(m.schema === EXT_INPUT_MANIFEST_SCHEMA && isExtDigest(m.cardDigest), "INVALID_EXT_INPUT_SCHEMA", "manifest header invalid");
   const u = uniqueDigests(m.units, "manifest.units"), d = uniqueDigests(m.diagnosticOnly, "manifest.diagnosticOnly");
   need(d.list.every((id) => u.set.has(id)), "INVALID_EXT_INPUT_MANIFEST", "diagnosticOnly not subset of units");
@@ -68,7 +72,7 @@ function cloneSet(v: unknown, what: string): ReadonlySet<string> {
   need(v instanceof Set && Reflect.ownKeys(v).length === 0, "INVALID_EXT_INPUT_SCHEMA", `${what} must be clean Set`);
   return new Set(Set.prototype.values.call(v) as Iterable<string>);
 }
-export function readExtInput(jsonl: string, manifest: unknown, options: ReadExtInputOptions): ExtInputResult {
+export function readExtInput(jsonl: string, manifest: string, options: ReadExtInputOptions): ExtInputResult {
   try {
     const o = closedRecord(options, ["absenceTokens"], ["resolveSource", "roundLabels", "currencies"], "options");
     const checkOpts: CheckOpts = {
