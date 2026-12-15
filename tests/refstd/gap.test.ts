@@ -6,11 +6,11 @@ import type { LayerRow, NodeRow, RelationRow, StandardRow } from "../../src/refs
 import type { MappingRow } from "../../src/refstd/mapping-types.js";
 import { computeGap, type GapOrganisationInput } from "../../src/refstd/gap.js";
 
-const std = (o: Partial<StandardRow> = {}): StandardRow => ({
+const std: StandardRow = {
   id: "std-synth", label: "Synthetic Standard", kind: "external", sector: "sector-x",
   version: "1.0", source_access: "public", license_status: "open",
-  evidence: "read", source_ref: "doc:synth/std", definition: "", ...o,
-});
+  evidence: "read", source_ref: "doc:synth/std", definition: "",
+};
 const layer = (o: Partial<LayerRow> = {}): LayerRow => ({
   id: "l-info", label: "Information", standard: "std-synth", kind: "information",
   license_ref: "lic-synth", version: "1.0", source_access: "public",
@@ -28,7 +28,7 @@ const rel = (o: Partial<RelationRow> = {}): RelationRow => ({
 
 function buildFixture() {
   const refInput: RefstdCheckInput = {
-    standards: [std()],
+    standards: [std],
     layers: [
       layer({ id: "l-info", kind: "information" }),
       layer({ id: "l-data", label: "Data", kind: "data" }),
@@ -41,11 +41,8 @@ function buildFixture() {
       node({ id: "r-data-nf", label: "Missing Record", type: "DataEntity", layer: "l-data", evidence: "not-found", source_ref: "", definition: "" }),
     ],
     relations: [
-      rel({ id: "r-in-1", source: "r-info-1", target: "l-info" }),
-      rel({ id: "r-in-2", source: "r-info-2", target: "l-info" }),
-      rel({ id: "r-in-3", source: "r-info-3", target: "l-info" }),
-      rel({ id: "r-in-4", source: "r-data-1", target: "l-data" }),
-      rel({ id: "r-in-5", source: "r-data-nf", target: "l-data" }),
+      ...["r-info-1", "r-info-2", "r-info-3", "r-data-1", "r-data-nf"].map((id, i) =>
+        rel({ id: `r-in-${i + 1}`, source: id, target: id.startsWith("r-info") ? "l-info" : "l-data" })),
       rel({ id: "r-real-1", type: "realizes", source: "r-data-1", target: "r-info-1" }),
     ],
   };
@@ -75,24 +72,24 @@ function buildFixture() {
 describe("refstd/gap core RED suite (R6)", () => {
   it("refuses an unchecked reference without a clean C1-C5 receipt (RED: unchecked reference refused)", () => {
     const { refInput, receipt, org, mappings } = buildFixture();
-    const noReceipt = computeGap(refInput, org, mappings);
-    expect(noReceipt.ok).toBe(false);
-    if (!noReceipt.ok) expect(noReceipt.diagnostics.some((d) => d.code === "refstd-gap-reference-unchecked")).toBe(true);
-
-    const stale = computeGap({ ...refInput, receipt: { ...receipt, referenceDigest: "0".repeat(64) } }, org, mappings);
-    expect(stale.ok).toBe(false);
-    if (!stale.ok) expect(stale.diagnostics.some((d) => d.code === "refstd-gap-reference-unchecked")).toBe(true);
-
-    const badPin = computeGap({ ...refInput, receipt: { ...receipt, rulesPin: { ...REFSTD_RULES_PIN, contentDigest: "f".repeat(64) } } }, org, mappings);
-    expect(badPin.ok).toBe(false);
-    if (!badPin.ok) expect(badPin.diagnostics.some((d) => d.code === "refstd-gap-reference-unchecked")).toBe(true);
-
-    const dirtyRef: RefstdCheckInput = { ...refInput, relations: refInput.relations.filter((r) => r.id !== "r-in-1") };
-    const dirtyRes = computeGap({ ...dirtyRef, receipt }, org, mappings);
-    expect(dirtyRes.ok).toBe(false);
-    if (!dirtyRes.ok) expect(dirtyRes.diagnostics.some((d) => d.code === "refstd-gap-reference-unchecked")).toBe(true);
+    for (const ref of [
+      refInput,
+      { ...refInput, receipt: { ...receipt, referenceDigest: "0".repeat(64) } },
+      { ...refInput, receipt: { ...receipt, rulesPin: { ...REFSTD_RULES_PIN, contentDigest: "f".repeat(64) } } },
+      { ...refInput, receipt, relations: refInput.relations.filter((r) => r.id !== "r-in-1") },
+    ]) {
+      const res = computeGap(ref, org, mappings);
+      expect(!res.ok && res.diagnostics.some((d) => d.code === "refstd-gap-reference-unchecked")).toBe(true);
+    }
   });
 
+  it("reports an unknown organisation node on a no-counterpart mapping", () => {
+    const { refInput, receipt, org, mappings } = buildFixture();
+    const row = { ...mappings[3]!, org_ref: "o-ghost" };
+    const res = computeGap({ ...refInput, receipt }, org, [row]);
+    expect(res.ok && res.gap.findings.map(({ code, kind, subjectRef, relatedRefs }) => [code, kind, subjectRef, relatedRefs]))
+      .toEqual([["F1", "unknown-org-id", "m-4", ["o-ghost"]]]);
+  });
   it("keeps unmapped apart from absent, excludes not-assessable from denominator, and omits definitions (RED: unmapped apart from absent)", () => {
     const { refInput, receipt, org, mappings } = buildFixture();
     const res = computeGap({ ...refInput, receipt }, org, mappings, { reviewedAbsentRefIds: [] });
@@ -108,10 +105,8 @@ describe("refstd/gap core RED suite (R6)", () => {
     expect(res.gap.summary.organisation).toEqual({
       total: 5, aligned: 1, partial: 2, specific: 1, unmapped: 1,
     });
-    const infoLayer = res.gap.layers.find((l) => l.layerId === "l-info");
-    expect(infoLayer).toMatchObject({ total: 3, covered: 1, partial: 1, absent: 0, unmapped: 1, notAssessable: 0, assessable: 3 });
-    const dataLayer = res.gap.layers.find((l) => l.layerId === "l-data");
-    expect(dataLayer).toMatchObject({ total: 2, covered: 1, partial: 0, absent: 0, unmapped: 0, notAssessable: 1, assessable: 1 });
+    expect(res.gap.layers.find((l) => l.layerId === "l-info")).toMatchObject({ total: 3, covered: 1, partial: 1, absent: 0, unmapped: 1, notAssessable: 0, assessable: 3 });
+    expect(res.gap.layers.find((l) => l.layerId === "l-data")).toMatchObject({ total: 2, covered: 1, partial: 0, absent: 0, unmapped: 0, notAssessable: 1, assessable: 1 });
     expect(res.canonicalBytes).not.toContain("Synthetic account holder");
 
     const reviewed = computeGap({ ...refInput, receipt }, org, mappings, { reviewedAbsentRefIds: ["r-info-3", "r-data-nf"] });
@@ -122,9 +117,28 @@ describe("refstd/gap core RED suite (R6)", () => {
     expect(reviewed.gap.referenceNodes.find((n) => n.id === "r-data-nf")?.status).toBe("not-assessable");
   });
 
-  it("produces byte-equal outputs across independent runs and shuffled input orders (RED: two runs byte-equal)", () => {
+  it("reads hostile fields once and returns a detached rules pin", () => {
     const { refInput, receipt, org, mappings } = buildFixture();
-    const run1 = computeGap({ ...refInput, receipt }, org, mappings);
+    function once<T extends object>(value: T, key: keyof T): T {
+      let reads = 0;
+      return Object.defineProperty({ ...value }, key, { enumerable: true, get() {
+        if (++reads > 1) throw new Error("repeat read");
+        return value[key];
+      } });
+    }
+    const nodes = refInput.nodes.map((row) => once(row, "id"));
+    const result = computeGap(once({ ...refInput, nodes, receipt }, "nodes"),
+      once(org, "nodes"), [once(mappings[0]!, "org_ref")], once({ receipt, reviewedRefIds: [] }, "reviewedRefIds"));
+    expect(result.ok && result.gap.header.rules).toEqual(REFSTD_RULES_PIN);
+    expect(result.ok && result.gap.header.rules).not.toBe(REFSTD_RULES_PIN);
+  });
+  it.each([false, true])("produces byte-equal shuffled reports (anonymous edges: %s)", (anonymous) => {
+    const { refInput, receipt, org, mappings } = buildFixture();
+    const edges = anonymous ? [
+      { source: "o-party-rec", target: "o-party", relation: "realizes" },
+      { source: "o-ghost", target: "o-party", relation: "realizes" },
+    ] : org.edges ?? [];
+    const run1 = computeGap({ ...refInput, receipt }, { ...org, edges }, mappings);
     const run2 = computeGap(
       {
         standards: [...refInput.standards].reverse(),
@@ -133,14 +147,12 @@ describe("refstd/gap core RED suite (R6)", () => {
         relations: [...refInput.relations].reverse(),
         receipt,
       },
-      { ...org, nodes: [...org.nodes].reverse(), edges: [...(org.edges ?? [])].reverse() },
+      { ...org, nodes: [...org.nodes].reverse(), edges: [...edges].reverse() },
       [...mappings].reverse(),
     );
-    expect(run1.ok).toBe(true);
-    expect(run2.ok).toBe(true);
-    if (run1.ok && run2.ok) {
-      expect(run1.canonicalBytes).toBe(run2.canonicalBytes);
-      expect(JSON.stringify(run1.gap)).toBe(JSON.stringify(run2.gap));
-    }
+    expect(run1.ok && run2.ok).toBe(true);
+    if (!run1.ok || !run2.ok) return;
+    expect(run1.canonicalBytes).toBe(run2.canonicalBytes);
+    expect(JSON.stringify(run1.gap)).toBe(JSON.stringify(run2.gap));
   });
 });
