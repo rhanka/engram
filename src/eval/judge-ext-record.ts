@@ -1,7 +1,9 @@
 // L13bc (SPEC §4.6, §5.1-§5.2, §13.2): closed extension verdict-record parsing. The
 // acceptable/reasonCode/actionCategory triple must equal one complete row of the unit kind's
 // table (never the Cartesian product of the unions), and the persisted judgeKey must recompute
-// from the parsed unit and judge. Unit checks delegate to L13bb, identity checks to L13ae.
+// from the parsed unit and judge. Unit checks delegate to L13bb, identity checks to L13ae. The
+// whole parsing boundary is guarded: a hostile or throwing record yields one fixed refusal, never
+// an exception, and no diagnostic echoes a refused member or value.
 import { isDigest } from "../ontology-guardian/types.js";
 import { parseExtJudgeIdentity } from "./judge-ext-identity.js";
 import { extJudgeKey } from "./judge-ext-key.js";
@@ -29,11 +31,12 @@ const isPlain = (value: unknown): value is Record<string, unknown> =>
   (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 const trimmed = (value: unknown): value is string =>
   typeof value === "string" && value.trim().length > 0 && value === value.trim();
-const exactKeys = (value: Record<string, unknown>, keys: readonly string[]): boolean =>
-  Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+const exactKeys = (value: object, keys: readonly string[]): boolean =>
+  Reflect.ownKeys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
 const fail = (reason: string): ExtJudgeVerdictRecordResult => ({ ok: false, reason: `eval-judge-ext-record: ${reason}` });
 const ok = (record: ExtJudgeVerdictRecord): ExtJudgeVerdictRecordResult => ({ ok: true, record: Object.freeze(record) });
-export function parseExtJudgeVerdictRecord(value: unknown, codec: FieldCodec): ExtJudgeVerdictRecordResult {
+const UNREADABLE = "record must be plain readable JSON data";
+const parseRecord = (value: unknown, codec: FieldCodec): ExtJudgeVerdictRecordResult => {
   if (!isPlain(value) || !exactKeys(value, RECORD_KEYS)) {
     return fail("record must be a closed {acceptable, reasonCode, actionCategory, judgeKey, unit, judge, runRef} object");
   }
@@ -55,13 +58,11 @@ export function parseExtJudgeVerdictRecord(value: unknown, codec: FieldCodec): E
   const row = rows.find((candidate) => candidate.reasonCode === reasonCode && candidate.acceptable === acceptable &&
     candidate.actionCategory === actionCategory);
   if (!row) { return fail("verdict triple is not a complete closed row for the unit kind"); }
-  let expected: Digest;
-  try {
-    expected = extJudgeKey(parsedUnit.unit, parsedJudge.identity);
-  } catch {
-    return fail("judgeKey cannot be recomputed from the parsed unit and judge");
-  }
+  const expected = extJudgeKey(parsedUnit.unit, parsedJudge.identity);
   if (expected !== judgeKey) { return fail("judgeKey does not recompute from the parsed unit and judge"); }
   return ok({ acceptable, reasonCode: row.reasonCode, actionCategory: row.actionCategory, judgeKey,
     unit: parsedUnit.unit, judge: parsedJudge.identity, runRef });
+};
+export function parseExtJudgeVerdictRecord(value: unknown, codec: FieldCodec): ExtJudgeVerdictRecordResult {
+  try { return parseRecord(value, codec); } catch { return fail(UNREADABLE); }
 }
