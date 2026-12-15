@@ -36,6 +36,7 @@ export type SparxSealedState = { readonly status: "ok"; readonly state: CodecSta
 export type SparxOpenedState = { readonly status: "ok"; readonly body: SparxStateBody } | Refused;
 
 const SPARX_CODECS = Object.freeze(["oef", "xmi"] as const);
+const SEAL_FIELDS = Object.freeze(["baselines", "bindings", "codec", "version"] as const);
 
 // Every sparx body fault under `path`: a field outside the sparx set is
 // refused, sealed keys and record bindings must be the spine's empty seal
@@ -52,17 +53,27 @@ export function validateSparxStateBody(value: unknown, path: string): CodecDiagn
     diagnostics.push(stateInvalid(`${path}.recordBindings`, "a sparx state seals no record bindings"));
   }
   diagnostics.push(...bodyDiagnostics(value, path).filter((d) => d.path !== `${path}.keys` && d.path !== `${path}.recordBindings`));
+  if (diagnostics.length === 0) {
+    const { baselines, bindings } = value as unknown as SparxStateBody;
+    if (baselines.length > 1) {
+      diagnostics.push(stateInvalid(`${path}.baselines`, "a sparx state carries at most one lineage baseline"));
+    } else if (bindings.some((entry) => entry.viewId !== baselines[0]?.viewId)) {
+      diagnostics.push(stateInvalid(`${path}.bindings`, "all bindings belong to the baseline view"));
+    }
+  }
   // Both validators name an unknown field once; a repeat is one fault, not two.
   return diagnostics.filter((d, i) => diagnostics.findIndex((o) => o.path === d.path && o.message === d.message) === i);
 }
 
-// Seals bindings and baselines under the spine seal; any other field offered
-// in a binding entry or baseline is refused by the spine body rules.
+// Checks the public seal shape before projecting it into the spine body.
 export function sealSparxState(seal: SparxStateSeal): SparxSealedState {
   if (!isRecord(seal)) return refuse([stateInvalid("state", "a sparx state seal is an object")]);
-  const body: SparxStateBody = { format: CODEC_STATE_FORMAT, keys: [], recordBindings: {}, bindings: seal.bindings, baselines: seal.baselines };
-  const diagnostics = validateSparxStateBody(body, "state.payload");
+  const diagnostics: CodecDiagnostic[] = [];
+  unknownFields(seal, SEAL_FIELDS, "state", diagnostics);
   if (diagnostics.length > 0) return refuse(diagnostics);
+  const body: SparxStateBody = { format: CODEC_STATE_FORMAT, keys: [], recordBindings: {}, bindings: seal.bindings, baselines: seal.baselines };
+  const bodyFaults = validateSparxStateBody(body, "state.payload");
+  if (bodyFaults.length > 0) return refuse(bodyFaults);
   return sealState({ codec: seal.codec, version: seal.version, body });
 }
 
