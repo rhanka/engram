@@ -25,6 +25,9 @@ export async function verifyRelease(manifest: VerifyReleaseInput | string, bindi
   const { runVerify } = await import("./commands-verify.js");
   return runVerify(m);
 }
+/** GC:242 publish(manifest, expectedHead, operationId): the fenced file-set head CAS and its replay receipt (C03). */
+export { publish, PublishError } from "./publish.js";
+export type { CorpusHead, PublishOptions, PublishReceiptBody, SealedPublishReceipt } from "./publish.js";
 /** GC:202 verifySplit(plan, release) over the verify-split runner (RULINGS §6 receipt). */
 export async function verifySplit(plan: VerifySplitInput | string, release?: string | CorpusBinding): Promise<CommandResult> {
   if (typeof plan === "string") return runVerifySplit({ planPath: plan, manifestPath: typeof release === "string" ? release : text(release?.manifestPath) ?? "" });
