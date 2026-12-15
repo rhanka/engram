@@ -34,76 +34,80 @@ export interface SourcePermissionRefused {
 
 export type PermissionResult = SourcePermissionOk | SourcePermissionRefused;
 
+type Check<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly refusal: SourcePermissionRefused };
+
 const OPT_TEXT = ["acceptor", "licence", "holdDecider", "holdBasis", "processDecider", "processBasis", "publishDecider", "publishBasis", "termsDecider"] as const;
 const SOURCE_FIELDS = new Set<string>(["locator", "sha256", "access", "termsDigest", "hold", "process", "publish", "decisionTermsDigest", ...OPT_TEXT]);
 const OPTION_FIELDS = new Set<string>(["allowlistedLicences", "currentTermsDigest", "previous"]);
-const HOLD_RANK: Record<HoldScope, number> = { nowhere: 0, tenant: 1, forge: 2 };
-const PROCESS_RANK: Record<ProcessScope, number> = { no: 0, tenant: 1, forge: 2 };
+const HOLD_RANK: Record<HoldScope, number> = { nowhere: 0, tenant: 1, forge: 2 }; const PROCESS_RANK: Record<ProcessScope, number> = { no: 0, tenant: 1, forge: 2 };
 const SHA256_RE = /^[0-9a-f]{64}$/; const LICENCE_DELIM_RE = /[\t\r\n]/;
+const SET_FOR_EACH = Set.prototype.forEach; const SET_ADD = Set.prototype.add; const SET_HAS = Set.prototype.has; const ARRAY_INCLUDES = Array.prototype.includes;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isSha256 = (v: unknown): v is string => typeof v === "string" && SHA256_RE.test(v);
 const isKnownText = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && v.trim() !== "unknown";
-const inList = <T extends string>(allowed: readonly T[], v: unknown): v is T => typeof v === "string" && (allowed as readonly string[]).includes(v);
+const inList = <T extends string>(allowed: readonly T[], v: unknown): v is T => typeof v === "string" && ARRAY_INCLUDES.call(allowed, v);
 const refuse = (code: SourceRefusalCode, field: string, message: string): SourcePermissionRefused => Object.freeze({ status: "refused", code, field, message });
+const okVal = <T>(value: T): Check<T> => Object.assign(Object.create(null), { ok: true, value }); const errVal = (refusal: SourcePermissionRefused): Check<never> => Object.assign(Object.create(null), { ok: false, refusal });
 
-function ownCopy(source: unknown, allowed: ReadonlySet<string>, label: string): Record<string, unknown> | SourcePermissionRefused {
-  if (!isRecord(source)) return refuse("refstd-source-invalid", label, `${label} must be a record`);
-  if (Object.getOwnPropertySymbols(source).length > 0) return refuse("refstd-source-invalid", label, `${label} must not carry symbol properties`);
-  for (const key of Object.getOwnPropertyNames(source)) if (!allowed.has(key)) return refuse("refstd-source-invalid", key, `unknown ${label} field: ${key}`);
-  const out: Record<string, unknown> = {};
-  for (const key of allowed) {
-    const desc = Object.getOwnPropertyDescriptor(source, key);
+function ownCopy(source: unknown, allowed: ReadonlySet<string>, label: string): Check<Record<string, unknown>> {
+  if (!isRecord(source)) return errVal(refuse("refstd-source-invalid", label, `${label} must be a record`));
+  if (Object.getOwnPropertySymbols(source).length > 0) return errVal(refuse("refstd-source-invalid", label, `${label} must not carry symbol properties`));
+  const names = Object.getOwnPropertyNames(source);
+  for (let i = 0; i < names.length; i += 1) if (!SET_HAS.call(allowed, names[i]!)) return errVal(refuse("refstd-source-invalid", names[i]!, `unknown ${label} field: ${names[i]!}`));
+  const out = Object.create(null) as Record<string, unknown>;
+  for (let i = 0; i < names.length; i += 1) {
+    const key = names[i]!; const desc = Object.getOwnPropertyDescriptor(source, key);
     if (desc === undefined) continue;
-    if (!("value" in desc)) return refuse("refstd-source-invalid", key, `${key} must be a data property`);
-    if (!desc.enumerable) return refuse("refstd-source-invalid", key, `${key} must be enumerable`);
+    if (!Object.hasOwn(desc, "value")) return errVal(refuse("refstd-source-invalid", key, `${key} must be a data property`));
+    if (!desc.enumerable) return errVal(refuse("refstd-source-invalid", key, `${key} must be enumerable`));
     out[key] = desc.value;
   }
-  return out;
+  return okVal(out);
 }
 
-function validateShape(copy: Record<string, unknown>): SourceRecord | SourcePermissionRefused {
+function validateShape(copy: Record<string, unknown>): Check<SourceRecord> {
   const s = copy as unknown as SourceRecord;
-  if (!isKnownText(s.locator)) return refuse("refstd-source-invalid", "locator", "locator is required");
-  if (!isSha256(s.sha256)) return refuse("refstd-source-invalid", "sha256", "sha256 must be 64 lowercase hex digits");
-  if (!isSha256(s.termsDigest)) return refuse("refstd-source-invalid", "termsDigest", "termsDigest must be 64 lowercase hex digits");
-  if (!inList(SOURCE_ACCESS_VALUES, s.access)) return refuse("refstd-source-invalid", "access", "invalid access value");
-  if (!inList(HOLD_SCOPES, s.hold)) return refuse("refstd-source-invalid", "hold", "invalid hold scope");
-  if (!inList(PROCESS_SCOPES, s.process)) return refuse("refstd-source-invalid", "process", "invalid process scope");
-  if (!inList(PUBLISH_SCOPES, s.publish)) return refuse("refstd-source-invalid", "publish", "invalid publish scope");
-  for (const field of OPT_TEXT) if (s[field] !== undefined && typeof s[field] !== "string") return refuse("refstd-source-invalid", field, `${field} must be a string`);
-  if (typeof s.licence === "string" && LICENCE_DELIM_RE.test(s.licence)) return refuse("refstd-source-invalid", "licence", "licence must not contain tab or line-break characters");
-  if (s.decisionTermsDigest !== undefined && !isSha256(s.decisionTermsDigest)) return refuse("refstd-source-invalid", "decisionTermsDigest", "decisionTermsDigest must be 64 lowercase hex digits");
-  return Object.freeze({ ...copy }) as unknown as SourceRecord;
+  if (!isKnownText(s.locator)) return errVal(refuse("refstd-source-invalid", "locator", "locator is required"));
+  if (!isSha256(s.sha256)) return errVal(refuse("refstd-source-invalid", "sha256", "sha256 must be 64 lowercase hex digits"));
+  if (!isSha256(s.termsDigest)) return errVal(refuse("refstd-source-invalid", "termsDigest", "termsDigest must be 64 lowercase hex digits"));
+  if (!inList(SOURCE_ACCESS_VALUES, s.access)) return errVal(refuse("refstd-source-invalid", "access", "invalid access value"));
+  if (!inList(HOLD_SCOPES, s.hold)) return errVal(refuse("refstd-source-invalid", "hold", "invalid hold scope"));
+  if (!inList(PROCESS_SCOPES, s.process)) return errVal(refuse("refstd-source-invalid", "process", "invalid process scope"));
+  if (!inList(PUBLISH_SCOPES, s.publish)) return errVal(refuse("refstd-source-invalid", "publish", "invalid publish scope"));
+  for (let i = 0; i < OPT_TEXT.length; i += 1) { const field = OPT_TEXT[i]!; if (s[field] !== undefined && typeof s[field] !== "string") return errVal(refuse("refstd-source-invalid", field, `${field} must be a string`)); }
+  if (typeof s.licence === "string" && LICENCE_DELIM_RE.test(s.licence)) return errVal(refuse("refstd-source-invalid", "licence", "licence must not contain tab or line-break characters"));
+  if (s.decisionTermsDigest !== undefined && !isSha256(s.decisionTermsDigest)) return errVal(refuse("refstd-source-invalid", "decisionTermsDigest", "decisionTermsDigest must be 64 lowercase hex digits"));
+  return okVal(Object.freeze(Object.assign(Object.create(null), copy)) as unknown as SourceRecord);
 }
 
-function toAllowSet(allow: unknown): ReadonlySet<string> | undefined | SourcePermissionRefused {
-  if (allow === undefined) return undefined;
+function toAllowSet(allow: unknown): Check<ReadonlySet<string> | undefined> {
+  if (allow === undefined) return okVal(undefined);
+  const bad = () => errVal(refuse("refstd-source-invalid", "allowlistedLicences", "allowlistedLicences must be a set or string array"));
   try {
     const out = new Set<string>();
-    if (allow instanceof Set) { for (const x of allow as ReadonlySet<unknown>) { if (typeof x !== "string") return refuse("refstd-source-invalid", "allowlistedLicences", "allowlistedLicences must be a set or string array"); out.add(x); } return out; }
-    if (Array.isArray(allow)) { for (let i = 0; i < allow.length; i += 1) { const x: unknown = allow[i]; if (typeof x !== "string") return refuse("refstd-source-invalid", "allowlistedLicences", "allowlistedLicences must be a set or string array"); out.add(x); } return out; }
+    if (Array.isArray(allow)) {
+      const len = allow.length;
+      if (Object.getOwnPropertySymbols(allow).length > 0 || Object.getOwnPropertyNames(allow).length !== len + 1) return bad();
+      for (let i = 0; i < len; i += 1) {
+        const desc = Object.getOwnPropertyDescriptor(allow, String(i));
+        if (!desc || !Object.hasOwn(desc, "value") || !desc.enumerable || typeof desc.value !== "string") return bad();
+        SET_ADD.call(out, desc.value);
+      }
+      return okVal(out);
+    }
+    if (typeof allow === "object" && allow !== null) { SET_FOR_EACH.call(allow, (x: unknown) => { if (typeof x !== "string") throw new TypeError(); SET_ADD.call(out, x); }); return okVal(out); }
   } catch { /* fall through to the refusal below */ }
-  return refuse("refstd-source-invalid", "allowlistedLicences", "allowlistedLicences must be a set or string array");
+  return bad();
 }
 
 function validateRules(s: SourceRecord, allowSet?: ReadonlySet<string>): SourcePermissionRefused | undefined {
-  const deciderChecks: readonly [string, string, string | undefined, string][] = [
-    [s.hold, "nowhere", s.holdDecider, "holdDecider"],
-    [s.process, "no", s.processDecider, "processDecider"],
-    [s.publish, "no", s.publishDecider, "publishDecider"],
-  ];
-  for (const [scope, def, decider, field] of deciderChecks) {
-    if (scope !== def && !isKnownText(decider)) return refuse("refstd-source-invalid", field, `${field} is required when permission is granted`);
-  }
+  if (s.hold !== "nowhere" && !isKnownText(s.holdDecider)) return refuse("refstd-source-invalid", "holdDecider", "holdDecider is required when permission is granted");
+  if (s.process !== "no" && !isKnownText(s.processDecider)) return refuse("refstd-source-invalid", "processDecider", "processDecider is required when permission is granted");
+  if (s.publish !== "no" && !isKnownText(s.publishDecider)) return refuse("refstd-source-invalid", "publishDecider", "publishDecider is required when permission is granted");
   if (PROCESS_RANK[s.process] > HOLD_RANK[s.hold]) return refuse("refstd-source-scope-widened", "process", "process cannot be wider than hold");
-  if ((s.access === "member" || s.access === "licensed") && (s.hold === "forge" || s.process === "forge")) {
-    return refuse("refstd-source-scope-widened", s.hold === "forge" ? "hold" : "process", "member and licensed access cap at tenant");
-  }
-  const licence = s.licence;
-  if (s.publish === "yes" && !(allowSet !== undefined && isKnownText(licence) && allowSet.has(licence))) {
-    return refuse("refstd-source-invalid", "licence", "ledger publish = yes requires a listed licence");
-  }
+  if ((s.access === "member" || s.access === "licensed") && (s.hold === "forge" || s.process === "forge")) return refuse("refstd-source-scope-widened", s.hold === "forge" ? "hold" : "process", "member and licensed access cap at tenant");
+  if (s.publish === "yes" && !(allowSet !== undefined && isKnownText(s.licence) && SET_HAS.call(allowSet, s.licence))) return refuse("refstd-source-invalid", "licence", "ledger publish = yes requires a listed licence");
   return undefined;
 }
 
@@ -121,45 +125,37 @@ function checkTermsChange(s: SourceRecord, current: unknown, prevDigest: string 
 
 /** Formats the sorted-closure manifest line for one source (r4 §1). */
 export function sourceManifestLine(s: Pick<SourceRecord, "sha256" | "termsDigest" | "access" | "licence" | "hold" | "process">): string {
-  try {
-    const { sha256, termsDigest, access, licence, hold, process } = s;
-    return `${sha256}\t${termsDigest}\t${access}\t${licence ?? ""}\t${hold}\t${process}`;
-  } catch { return ""; }
+  try { const { sha256, termsDigest, access, licence, hold, process } = s; return `${sha256}\t${termsDigest}\t${access}\t${licence ?? ""}\t${hold}\t${process}`; } catch { return ""; }
 }
 
 /** Validates a source ledger record and computes effective permissions, `pending`, and `open`. */
 export function permissionOf(source: SourceRecord, options?: PermissionOptions): PermissionResult {
   try {
-    const copied = ownCopy(source, SOURCE_FIELDS, "source");
-    if ("code" in copied) return copied as SourcePermissionRefused;
-    const shaped = validateShape(copied);
-    if ("code" in shaped) return shaped;
-    const valid = shaped;
-    let opts: Record<string, unknown> = {};
-    if (options !== undefined) { const oc = ownCopy(options, OPTION_FIELDS, "options"); if ("code" in oc) return oc as SourcePermissionRefused; opts = oc; }
+    const copied = ownCopy(source, SOURCE_FIELDS, "source"); if (!copied.ok) return copied.refusal;
+    const shaped = validateShape(copied.value); if (!shaped.ok) return shaped.refusal;
+    const valid = shaped.value;
+    let opts: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+    if (options !== undefined) { const oc = ownCopy(options, OPTION_FIELDS, "options"); if (!oc.ok) return oc.refusal; opts = oc.value; }
     let prevDigest: string | undefined;
     if (opts.previous !== undefined) {
       const pc = ownCopy(opts.previous, SOURCE_FIELDS, "previous");
-      if ("code" in pc) return refuse("refstd-source-invalid", "previous", "previous must be a source record with a valid termsDigest");
-      if (!isSha256(pc.termsDigest)) return refuse("refstd-source-invalid", "previous", "previous must be a source record with a valid termsDigest");
-      prevDigest = pc.termsDigest;
+      const ps = pc.ok ? validateShape(pc.value) : pc;
+      if (!ps.ok) return refuse("refstd-source-invalid", "previous", "previous must be a valid source record");
+      prevDigest = ps.value.termsDigest;
     }
-    const allowSet = toAllowSet(opts.allowlistedLicences);
-    if (allowSet !== undefined && "code" in allowSet) return allowSet;
+    const allow = toAllowSet(opts.allowlistedLicences); if (!allow.ok) return allow.refusal;
+    const allowSet = allow.value;
     const err = validateRules(valid, allowSet) ?? checkTermsChange(valid, opts.currentTermsDigest, prevDigest);
     if (err) return err;
     const licence = valid.licence ?? "";
     const pending = valid.hold === "nowhere" && valid.process === "no" && valid.publish === "no";
     const basisKnown = valid.holdBasis !== "unknown" && valid.processBasis !== "unknown" && valid.publishBasis !== "unknown";
-    const open =
-      allowSet !== undefined && isKnownText(licence) && allowSet.has(licence) &&
+    const open = allowSet !== undefined && isKnownText(licence) && SET_HAS.call(allowSet, licence) &&
       valid.hold !== "nowhere" && valid.process !== "no" && valid.publish === "yes" &&
       basisKnown && (valid.access !== "terms-accepted" || valid.acceptor !== "unknown");
     return Object.freeze({
       status: "ok", locator: valid.locator, sha256: valid.sha256, access: valid.access, termsDigest: valid.termsDigest,
       licence, hold: valid.hold, process: valid.process, publish: valid.publish, pending, open, manifestLine: sourceManifestLine(valid),
     });
-  } catch {
-    return refuse("refstd-source-invalid", "source", "source could not be read safely");
-  }
+  } catch { return refuse("refstd-source-invalid", "source", "source could not be read safely"); }
 }

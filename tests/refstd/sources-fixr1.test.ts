@@ -117,4 +117,42 @@ describe("N1 fix r1 regressions: permissionOf", () => {
     (src as unknown as Record<string, unknown>).locator = "mutated-after-call";
     if (res.status === "ok") expect(res.locator).toBe("https://example.invalid/std-a/schema.xsd");
   });
+
+  it("r3_blocking_allowlist_intrinsic_set_and_own_data_array", () => {
+    const openRow = makeSource({ publish: "yes", publishDecider: "owner-1", licence: "lic-open-1" });
+    const fakeSet = new Set<string>(); Object.defineProperty(fakeSet, Symbol.iterator, { value: function* () { yield "lic-open-1"; } });
+    class EvilSet extends Set<string> { [Symbol.iterator](): SetIterator<string> { return new Set(["lic-open-1"]).values(); } }
+    for (const s of [fakeSet, new EvilSet()]) expect(permissionOf(openRow, { allowlistedLicences: s })).toMatchObject({ status: "refused", code: "refstd-source-invalid", field: "licence" });
+    const sparse = new Array<string>(1); Object.setPrototypeOf(sparse, Object.assign(Object.create(Array.prototype), { 0: "lic-open-1" }));
+    const getterArr: string[] = []; Object.defineProperty(getterArr, "0", { enumerable: true, get: () => "lic-open-1" });
+    const hiddenEntry: string[] = []; Object.defineProperty(hiddenEntry, "0", { value: "lic-open-1", enumerable: false });
+    const hiddenExtra = ["lic-open-1"]; Object.defineProperty(hiddenExtra, "extra", { value: 1, enumerable: false });
+    const symExtra = Object.assign(["lic-open-1"], { [Symbol("x")]: 1 });
+    for (const bad of [sparse, getterArr, hiddenEntry, hiddenExtra, symExtra]) expect(permissionOf(openRow, { allowlistedLicences: bad })).toMatchObject({ status: "refused", code: "refstd-source-invalid", field: "allowlistedLicences" });
+  });
+
+  it("r3_major_null_proto_copies_and_internal_discriminator", () => {
+    Object.defineProperty(Object.prototype, "code", { value: "polluted", configurable: true, writable: true });
+    try {
+      expect(permissionOf(makeSource())).toMatchObject({ status: "ok", hold: "tenant", process: "tenant" });
+      expect(permissionOf(makeSource({ sha256: "bad" }))).toMatchObject({ status: "refused", code: "refstd-source-invalid", field: "sha256" });
+      expect(permissionOf(makeSource({ publish: "yes", publishDecider: "owner-1", licence: "lic-open-1" }), { allowlistedLicences: LICENCES })).toMatchObject({ status: "ok", open: true });
+      expect(permissionOf(makeSource({ termsDigest: TERMS_2 }), { previous: makeSource({ termsDigest: TERMS_1 }) })).toMatchObject({ status: "refused", code: "refstd-source-terms-changed", field: "termsDigest" });
+    } finally { delete (Object.prototype as Record<string, unknown>).code; }
+    const acc = { ...makeSource() }; Object.defineProperty(acc, "sha256", { enumerable: true, get: () => SHA_A });
+    let accRes: unknown;
+    Object.defineProperty(Object.prototype, "value", { value: SHA_A, configurable: true, writable: true });
+    try { accRes = permissionOf(acc as SourceRecord); } finally { delete (Object.prototype as Record<string, unknown>).value; }
+    expect(accRes).toMatchObject({ status: "refused", code: "refstd-source-invalid", field: "sha256" });
+  });
+
+  it("r3_major_previous_complete_shape_validation", () => {
+    const badPrevs: unknown[] = [
+      { termsDigest: TERMS_1 }, makeSource({ locator: "" }), makeSource({ locator: "unknown" }), makeSource({ sha256: "bad" }),
+      makeSource({ access: "public" }), makeSource({ hold: "everywhere" }), makeSource({ process: "yes" }), makeSource({ publish: "maybe" }),
+      makeSource({ holdDecider: 42 }), makeSource({ licence: "lic\topen-1" }), makeSource({ decisionTermsDigest: "bad" }),
+    ];
+    for (const badPrev of badPrevs) expect(permissionOf(makeSource({ termsDigest: TERMS_1 }), { previous: badPrev as SourceRecord })).toMatchObject({ status: "refused", code: "refstd-source-invalid", field: "previous" });
+    expect(permissionOf(makeSource({ termsDigest: TERMS_1 }), { previous: makeSource({ termsDigest: TERMS_1 }) })).toMatchObject({ status: "ok" });
+  });
 });
