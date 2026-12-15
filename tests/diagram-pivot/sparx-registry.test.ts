@@ -74,7 +74,8 @@ describe("sparx registry (SH1)", () => {
       { format: CODEC_STATE_FORMAT, bindings: [], baselines: [], extensions: ["opaque-payload"] }, "state.payload");
     expect(bodyDiags).toMatchObject([{ code: "codec-state-invalid", path: "state.payload.extensions" }]);
     // A generic sealed body with run and keys is valid spine state but not sparx state:
-    // bindings and baselines are the only payload fields a sparx state may hold.
+    // bindings, baselines and the record-binding map are the only payload fields a
+    // sparx state holds.
     const run = "run-sparx-lineage-000001";
     const opId = opIdOf({ codec: "oef", sectionId: "s1", objectKey: "rec-1", step: "create", page: 0 });
     if (opId.status !== "ok") throw new Error("generic fixture opId refused");
