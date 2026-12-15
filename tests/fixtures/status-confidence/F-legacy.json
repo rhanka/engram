@@ -1,0 +1,29 @@
+{
+  "statuses": [
+    "inferred",
+    "proposed",
+    "guessed",
+    "candidate",
+    "validated",
+    "reference",
+    "attached",
+    "needs_review",
+    "rejected",
+    "superseded"
+  ],
+  "confidences": ["EXTRACTED", "INFERRED", "AMBIGUOUS"],
+  "lifecycles": [
+    "draft",
+    "published",
+    "deprecated",
+    "superseded",
+    "current",
+    "proposed",
+    "retired"
+  ],
+  "unmapped": "telepathic-legacy-value",
+  "rawText": "{  \"status\" : \"inferred\" , \"confidence\":\"EXTRACTED\" , \"lifecycle\":\"draft\", \"count\": 1.50e2 }",
+  "duplicateKeyText": "{\"status\":\"inferred\",\"status\":\"proposed\"}",
+  "aboveCeilingText": "{\"confidence\":\"EXTRACTED\",\"fidelity\":\"inferred\"}",
+  "opaqueText": "legacy fields, not json: status=inferred"
+}
