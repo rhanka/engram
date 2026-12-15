@@ -49,8 +49,7 @@ function parseAxes(raw: unknown, v: VocabularyDoc): Result<AxesMap> {
   }
   if (isRecord(raw)) {
     for (const [axis, entry] of Object.entries(raw)) {
-      let value: unknown = entry;
-      let basis: unknown = undefined;
+      let value: unknown = entry; let basis: unknown = undefined;
       if (isRecord(entry)) {
         if (entry.axis !== undefined && entry.axis !== axis) return malformed(`axes.${axis}.axis`, "an axis entry names its own axis");
         value = entry.value; basis = entry.basis;
@@ -94,6 +93,8 @@ function parseRecord(input: unknown, v: VocabularyDoc): Result<AnnotationRecord>
   if (raw.context !== undefined && raw.context_jcs !== undefined && raw.context !== raw.context_jcs) return refusal("SC_ANN_NON_JCS_CONTEXT", "context", "the context spellings disagree");
   const context = raw.context ?? raw.context_jcs;
   if (typeof context !== "string") return refusal("SC_ANN_NON_JCS_CONTEXT", "context", "context must be a JCS canonical string");
+  const scannedContext = scanJsonDuplicateKeys(context);
+  if (!scannedContext.ok && scannedContext.diagnostics[0]!.code === "SC_VOCAB_DUPLICATE_KEY") return refusal("SC_ANN_DUPLICATE_KEY", "context", "context repeats a member name");
   let parsedContext: unknown;
   try { parsedContext = JSON.parse(context); } catch { return refusal("SC_ANN_NON_JCS_CONTEXT", "context", "context is not readable JSON"); }
   if (tryCanonicalBytes(parsedContext) !== context) return refusal("SC_ANN_NON_JCS_CONTEXT", "context", "context is not RFC 8785 canonical");
@@ -108,13 +109,29 @@ export function parseAnnotation(input: unknown, v: VocabularyDoc): Result<Annota
   try { return parseRecord(input, v); } catch { return malformed("annotation", "a record must be plain JSON"); }
 }
 
+/** §0/§SC2: true when the first duplicate member in valid-prefix JSON text sits in the top-level axes object. */
+function duplicateInAxes(text: string): boolean {
+  let i = 0;
+  const ws = (): void => { while (text[i] === " " || text[i] === "\t" || text[i] === "\n" || text[i] === "\r") i += 1; };
+  const str = (): string => { let out = ""; i += 1; while (i < text.length && text[i] !== "\"") { if (text[i] === "\\") { i += 1; const e = text[i]!; if (e === "u") { out += String.fromCharCode(Number.parseInt(text.slice(i + 1, i + 5), 16)); i += 4; } else out += e === "n" ? "\n" : e === "t" ? "\t" : e === "r" ? "\r" : e === "b" ? "\b" : e === "f" ? "\f" : e; } else out += text[i]!; i += 1; } i += 1; return out; };
+  function val(ctx: string): boolean | null { ws(); const char = text[i]!;
+    if (char === "{") return obj(ctx);
+    if (char === "[") { i += 1; ws(); if (text[i] !== "]") { for (;;) { const found = val("other"); if (found !== null) return found; ws(); if (text[i] === "]") break; i += 1; } } i += 1; return null; }
+    if (char === "\"") str(); else while (i < text.length && !" \t\n\r,:}]".includes(text[i]!)) i += 1; return null;
+  }
+  function obj(ctx: string): boolean | null { const seen = new Set<string>(); i += 1; ws(); if (text[i] === "}") { i += 1; return null; }
+    for (;;) { ws(); const key = str(); if (seen.has(key)) return ctx === "axes"; seen.add(key); ws(); i += 1; const found = val(ctx === "root" && key === "axes" ? "axes" : "other"); if (found !== null) return found; ws(); if (text[i] === "}") { i += 1; return null; } i += 1; }
+  }
+  return val("root") === true;
+}
+
 /** §SC2: the JSON-text boundary — the §0 duplicate-key scan first (mapped here), then the parse, then the object loader. */
 export function parseAnnotationText(text: string, v: VocabularyDoc): Result<AnnotationRecord> {
   try {
     const scanned = scanJsonDuplicateKeys(text);
     if (!scanned.ok) {
       const first = scanned.diagnostics[0]!;
-      const code = first.code === "SC_VOCAB_DUPLICATE_KEY" ? "SC_ANN_DUPLICATE_KEY" : "SC_ANN_MALFORMED";
+      const code = first.code === "SC_VOCAB_DUPLICATE_KEY" ? (duplicateInAxes(text) ? "SC_ANN_DUPLICATE_AXIS" : "SC_ANN_DUPLICATE_KEY") : "SC_ANN_MALFORMED";
       return refusal<AnnotationRecord>(code, first.path, first.detail);
     }
     let parsed: unknown;

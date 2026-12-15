@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Result } from "../src/status-confidence/diagnostics.js";
 import { parseSubjectKey, subjectKeyOf } from "../src/status-confidence/annotation.js";
+import * as annotationModule from "../src/status-confidence/annotation.js";
 
 const codes = (r: Result<unknown>): readonly string[] => (r.ok ? [] : r.diagnostics.map((d) => d.code));
 const fixture = (name: string): Record<string, unknown> =>
@@ -61,6 +62,22 @@ describe("subjectKeyOf", () => {
     }
     expect(codes(parseSubjectKey("view/a/b"))).toEqual(["SC_ANN_BAD_SUBJECT_KEY"]);
     expect(codes(parseSubjectKey("view/%2G"))).toEqual(["SC_ANN_BAD_SUBJECT_KEY"]);
+  });
+
+  it("r1-segment-helpers-are-module-private", () => {
+    const moduleRecord = annotationModule as unknown as Record<string, unknown>;
+    expect(moduleRecord.encodeSubjectSegment).toBeUndefined();
+    expect(moduleRecord.decodeSubjectSegment).toBeUndefined();
+    expect(() => subjectKeyOf(null as unknown as "view", null as unknown as string)).not.toThrow();
+  });
+
+  it("r1-occurrence-ids-must-agree-nonempty-strings", () => {
+    const parent = { parent: "view/a", kind: "entity" as const, id: "b" };
+    expect(codes(subjectKeyOf("occurrence", "", parent))).toEqual(["SC_ANN_BAD_SUBJECT_KEY"]);
+    expect(codes(subjectKeyOf("occurrence", "b", { ...parent, id: "" }))).toEqual(["SC_ANN_BAD_SUBJECT_KEY"]);
+    expect(codes(subjectKeyOf("occurrence", 42 as unknown as string, parent))).toEqual(["SC_ANN_BAD_SUBJECT_KEY"]);
+    expect(codes(subjectKeyOf("occurrence", "b", { ...parent, id: 42 as unknown as string }))).toEqual(["SC_ANN_BAD_SUBJECT_KEY"]);
+    expect(codes(subjectKeyOf("occurrence", "x", parent))).toEqual(["SC_ANN_BAD_SUBJECT_KEY"]);
   });
 
   it("sc2-never-throws-malformed", () => {

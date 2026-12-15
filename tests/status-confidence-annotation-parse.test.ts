@@ -79,6 +79,17 @@ describe("parseAnnotation", () => {
     }
   });
 
+  it("r1-context-duplicate-key-refused", () => {
+    const duplicated: Mutable = { ...full(), context: "{\"a\":1,\"a\":2}" };
+    expect(codes(parseAnnotation(duplicated, vocab()))).toEqual(["SC_ANN_DUPLICATE_KEY"]);
+  });
+
+  it("r1-occurrence-record-subject-id-must-agree", () => {
+    for (const bad of [42, ""]) {
+      expect(codes(parseAnnotation({ ...fixture("F-annotation-occurrence.json"), subject_id: bad }, vocab()))).toEqual(["SC_ANN_BAD_SUBJECT_KEY"]);
+    }
+  });
+
   it("refuses-bad-revision", () => {
     for (const revision of [0, -1, 1.5, "2", null]) {
       expect(codes(parseAnnotation({ ...full(), revision }, vocab()))).toEqual(["SC_ANN_BAD_REVISION"]);
@@ -101,6 +112,13 @@ describe("parseAnnotationText", () => {
       "{\"format\":\"engram.annotation/v1\",\"subject_type\":\"view\",\"subject_id\":\"VIEW-1\"," +
       "\"revision\":1,\"context\":\"{}\",\"axes\":[{\"axis\":\"fidelity\",\"axis\":\"fidelity\",\"value\":\"read\"}]}";
     expect(codes(parseAnnotationText(repeatedAxisKey, vocab()))).toEqual(["SC_ANN_DUPLICATE_KEY"]);
+  });
+
+  it("r1-duplicate-axis-key-in-text-is-axis-diagnostic", () => {
+    const dupAxis = "{\"format\":\"engram.annotation/v1\",\"subject_type\":\"view\",\"subject_id\":\"VIEW-1\",\"revision\":1,\"context\":\"{}\",\"axes\":{\"fidelity\":\"read\",\"fidelity\":\"inferred\"}}";
+    const dupValue = "{\"format\":\"engram.annotation/v1\",\"subject_type\":\"view\",\"subject_id\":\"VIEW-1\",\"revision\":1,\"context\":\"{}\",\"axes\":{\"reality\":{\"value\":\"existing\",\"value\":\"existing\",\"basis\":\"observed\"}}}";
+    expect(codes(parseAnnotationText(dupAxis, vocab()))).toEqual(["SC_ANN_DUPLICATE_AXIS"]);
+    expect(codes(parseAnnotationText(dupValue, vocab()))).toEqual(["SC_ANN_DUPLICATE_KEY"]);
   });
 });
 
@@ -135,11 +153,10 @@ describe("never throws", () => {
           continue;
         }
         expect(result?.ok).toBe(false);
-        expect(codes(result!).length).toBeGreaterThan(0);
-        expect(codes(result!).every((code) => code.startsWith("SC_ANN_"))).toBe(true);
+        expect(codes(result!)).toEqual(["SC_ANN_MALFORMED"]);
       }
     }
     expect(codes(parseAnnotationText("", vocab()))).toEqual(["SC_ANN_MALFORMED"]);
-    expect(codes(parseAnnotationSet([42], vocab())).length).toBe(1);
+    expect(codes(parseAnnotationSet([42], vocab()))).toEqual(["SC_ANN_MALFORMED"]);
   });
 });
