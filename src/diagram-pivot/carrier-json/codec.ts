@@ -9,15 +9,15 @@ import type { PivotCarrier } from "../carrier.js";
 import { validSemanticSubgraph, validViewDocument } from "../carrier-projection.js";
 import type { CarrierSemanticSubgraph, CarrierViewDocument } from "../carrier-projection.js";
 import { CODEC_PORT_CONTRACT } from "../codes.js";
-import { invalid, isRecord, missing, refuse, unknownFields } from "../check-internal.js";
-import { occurrenceKey } from "../keys.js";
-import type { KeyedTuple } from "../keys.js";
-import type { LedgerEntry } from "../ledger.js";
+import { deepFreeze, invalid, isRecord, missing, refuse, unknownFields } from "../check-internal.js";
+import { ENVELOPE_FIELDS, ENVELOPE_REQUIRED, derivedLedger, derivedPlacements } from "./envelope.js";
+import type { CarrierJsonEnvelope } from "./envelope.js";
+import { detachHostValue } from "./host-input.js";
 import { OBSERVATION_FORMAT, readObservation } from "../observation.js";
 import type { ObservedObject } from "../observation.js";
-import { compareCodePoints } from "../order.js";
 import type { Baseline, CodecDescriptor, CodecDiagnostic, DiagramInput, Refused } from "../port.js";
-import type { Placement } from "../port-change.js";
+
+export type { CarrierJsonEnvelope } from "./envelope.js";
 
 export const CARRIER_JSON_FORMAT = "engram.carrier-json/0.1.0" as const;
 export const CARRIER_JSON_ID = "carrier-json" as const;
@@ -36,19 +36,6 @@ export const CARRIER_JSON_DESCRIPTOR: CodecDescriptor = Object.freeze({
  */
 export const CARRIER_JSON_ONTOLOGY: readonly string[] = Object.freeze(["R06", "R11", "R27"]);
 
-export interface CarrierJsonEnvelope {
-  readonly semanticSubgraph: CarrierSemanticSubgraph;
-  readonly viewDocument: CarrierViewDocument;
-  readonly documentDigest: string;
-  readonly projectionDigest: string;
-  readonly tuples: readonly KeyedTuple[];
-  readonly ledger?: readonly LedgerEntry[];
-  readonly placements?: Readonly<Record<string, Placement>>;
-  readonly objects: readonly ObservedObject[];
-}
-const ENVELOPE_FIELDS = Object.freeze(["semanticSubgraph", "viewDocument", "documentDigest", "projectionDigest", "tuples", "ledger", "placements", "objects"] as const);
-const ENVELOPE_REQUIRED = Object.freeze(["semanticSubgraph", "viewDocument", "documentDigest", "projectionDigest", "tuples", "objects"] as const);
-
 function readEnvelope(value: unknown, path: string, diags: CodecDiagnostic[]): CarrierJsonEnvelope | undefined {
   if (!isRecord(value)) { diags.push(invalid(path, "the envelope is an object")); return undefined; }
   unknownFields(value, ENVELOPE_FIELDS, path, diags);
@@ -56,7 +43,7 @@ function readEnvelope(value: unknown, path: string, diags: CodecDiagnostic[]): C
     if (!Object.hasOwn(value, field) || value[field] === undefined) diags.push(missing(`${path}.${field}`, `${field} is required`));
   }
   // Types before any access: a present-but-null field (tuples, viewDocument,
-  // ledger) must refuse here, never throw in the derivations below.
+  // ledger) must refuse here, never throw in the derivation that reads it.
   if (value.semanticSubgraph !== undefined && !validSemanticSubgraph(value.semanticSubgraph)) {
     diags.push(invalid(`${path}.semanticSubgraph`, "semanticSubgraph is a semantic subgraph"));
   }
@@ -74,30 +61,6 @@ function readEnvelope(value: unknown, path: string, diags: CodecDiagnostic[]): C
   return diags.length === 0 ? (value as unknown as CarrierJsonEnvelope) : undefined;
 }
 
-function derivedLedger(envelope: CarrierJsonEnvelope): readonly LedgerEntry[] {
-  if (envelope.ledger !== undefined) return envelope.ledger;
-  return envelope.tuples
-    .map((tuple) => Object.freeze({
-      foreignId: `carrier:${tuple.key}`, key: tuple.key, viewId: tuple.viewId,
-      recordRef: tuple.recordRef, n: tuple.n ?? 0, retired: false,
-    }))
-    .sort((left, right) => compareCodePoints(left.foreignId, right.foreignId));
-}
-
-function derivedPlacements(envelope: CarrierJsonEnvelope, ledger: readonly LedgerEntry[]): { readonly status: "ok"; readonly placements: Readonly<Record<string, Placement>> } | Refused {
-  if (envelope.placements !== undefined) return { status: "ok", placements: envelope.placements };
-  const byForeign = new Map(ledger.map((entry) => [entry.foreignId, entry.key]));
-  const placements: Record<string, Placement> = {};
-  for (const object of envelope.objects) {
-    if (object.placement === undefined) continue;
-    const derived = object.ref === undefined ? undefined : occurrenceKey({ viewId: envelope.viewDocument.viewId, recordRef: object.ref });
-    const key = byForeign.get(object.foreignId) ?? (derived?.status === "ok" ? derived.key : undefined);
-    if (key === undefined) return refuse([invalid("objects", `no occurrence key for ${object.foreignId}`)]);
-    placements[key] = object.placement;
-  }
-  return { status: "ok", placements };
-}
-
 export type CarrierEncode =
   | { readonly status: "ok"; readonly bytes: Uint8Array; readonly carrier: PivotCarrier;
       readonly objects: readonly ObservedObject[]; readonly baseline: Baseline }
@@ -105,9 +68,20 @@ export type CarrierEncode =
 
 /** Writes one section: seals its carrier and holds the scene objects beside it. */
 export function encodeCarrierJson(sectionId: string, diagram: DiagramInput): CarrierEncode {
+  const path = `diagrams.${String(sectionId)}.envelope`;
+  try {
+    return encodeSection(sectionId, diagram, path);
+  } catch {
+    // The diagram is host input: a closed result, never an unhandled throw.
+    return refuse([invalid(path, "the diagram could not be read")]);
+  }
+}
+
+function encodeSection(sectionId: string, diagram: DiagramInput, path: string): CarrierEncode {
   const diags: CodecDiagnostic[] = [];
-  const path = `diagrams.${sectionId}.envelope`;
-  const envelope = readEnvelope(diagram.envelope, path, diags);
+  const host = detachHostValue(diagram.envelope);
+  if (!host.ok) return refuse([invalid(path, "the envelope is a plain JSON value")]);
+  const envelope = readEnvelope(host.value, path, diags);
   if (envelope === undefined) return refuse(diags.length > 0 ? diags : [invalid(path, "the envelope is an object")]);
   if (envelope.tuples.some((tuple) => tuple.viewId !== envelope.viewDocument.viewId)) {
     diags.push(invalid(`${path}.tuples`, "every tuple names the envelope view"));
@@ -134,15 +108,20 @@ export function encodeCarrierJson(sectionId: string, diagram: DiagramInput): Car
   if (read.observation.objects.some((object) => object.style !== undefined)) {
     return refuse([invalid(`${path}.objects`, "carrier-json carries no style: a styled object cannot be verified")]);
   }
+  // The objects the codec returns are the objects it wrote: a detached copy,
+  // so the caller's envelope can never rewrite the result it was handed.
+  const hostObjects = detachHostValue(read.observation.objects);
+  if (!hostObjects.ok) return refuse([invalid(`${path}.objects`, "the objects are not RFC 8785 JSON")]);
+  const objects = hostObjects.value as readonly ObservedObject[];
   const text = tryCanonicalBytes({
-    format: CARRIER_JSON_FORMAT, codec: CARRIER_JSON_ID, sectionId, carrier, objects: read.observation.objects,
+    format: CARRIER_JSON_FORMAT, codec: CARRIER_JSON_ID, sectionId, carrier, objects,
   });
   if (text === null) return refuse([invalid(path, "the carrier file is not RFC 8785 JSON")]);
   const baseline: Baseline = {
     sectionId, viewId: carrier.viewId, documentDigest: carrier.documentDigest,
     projectionDigest: carrier.projectionDigest, semanticDigest: carrier.semanticDigest, viewDigest: carrier.viewDigest,
   };
-  return { status: "ok", bytes: new TextEncoder().encode(text), carrier, objects: read.observation.objects, baseline };
+  return { status: "ok", bytes: new TextEncoder().encode(text), carrier, objects: deepFreeze(objects), baseline };
 }
 
 // Reading a file back lives in `import.ts` with `importFile`.
