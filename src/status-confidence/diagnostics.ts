@@ -7,7 +7,16 @@ export type ScDiagCode =
   | "SC_VOCAB_UNKNOWN_CODE"
   | "SC_VOCAB_BASIS_MISMATCH"
   | "SC_VOCAB_DUPLICATE_KEY"
-  | "SC_VOCAB_MALFORMED";
+  | "SC_VOCAB_MALFORMED"
+  | "SC_ANN_FORMAT"
+  | "SC_ANN_UNKNOWN_CODE"
+  | "SC_ANN_DUPLICATE_AXIS"
+  | "SC_ANN_DUPLICATE_RECORD"
+  | "SC_ANN_DUPLICATE_KEY"
+  | "SC_ANN_NON_JCS_CONTEXT"
+  | "SC_ANN_BAD_REVISION"
+  | "SC_ANN_BAD_SUBJECT_KEY"
+  | "SC_ANN_MALFORMED";
 
 /** One refusal: a closed code, the path it was found at, and a generic detail (never tenant data). */
 export interface ScDiagnostic {
