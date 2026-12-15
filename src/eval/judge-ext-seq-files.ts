@@ -1,13 +1,17 @@
-import { closeSync, existsSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, truncateSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { failCli } from "./judge-cite-cli-port.js";
 import { readExtInput } from "./judge-ext-input.js";
 import { REASON_ROWS_BY_KIND } from "./judge-ext-reasons.js";
-import type { ExtJudgeType } from "./judge-ext-types.js";
-import { byString } from "./judge-run-closed.js";
-import { validateCatalogTrio } from "./seat-registry.js";
+import { parseExtModelVerdict } from "./judge-ext-record.js";
+import { parseUniqueJson } from "./judge-ext-seq-json.js";
+import { lockExtRun } from "./judge-ext-seq-lock.js";
+import { attemptFailures, invalidAnswers, needsTiebreak, summarizeExtAttempts, type ExtAttempt } from "./judge-ext-seq-result.js";
+import type { ExtJudgeType, ExtUnitKind } from "./judge-ext-types.js";
+import { makerOfSeat } from "./maker-map.js";
+import { PRODUCTION_SEAT_REGISTRY, validateCatalogTrio } from "./seat-registry.js";
 
 const label = z.string().min(1).refine((value) => value === value.trim());
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
@@ -35,10 +39,11 @@ export function loadExtRun(input: string, catalog: string, id: string) {
   if (!parsed.success) { failCli("INVALID_JUDGE_CATALOG", "expected a versioned catalog with unique entry IDs"); }
   const entry = parsed.data.entries.find((candidate) => candidate.id === id);
   if (entry === undefined) { failCli("JUDGE_CATALOG_ENTRY_NOT_FOUND", "entry ID is absent from the catalog"); }
-  if (entry.primaryA.vendor === entry.primaryB.vendor) { failCli("CATALOG_PRIMARIES_SAME_VENDOR", "primary judges must come from distinct vendors"); }
-  const seats = [entry.primaryA, entry.primaryB, entry.tieBreaker];
-  const registry = seats.map(({ provider, seatId, vendor, identity }) => ({ provider, seatId, maker: vendor, ...identity }));
-  const trio = validateCatalogTrio(registry, entry);
+  const primaryMaker = makerOfSeat(entry.primaryA);
+  if (primaryMaker && primaryMaker.maker === makerOfSeat(entry.primaryB)?.maker) {
+    failCli("CATALOG_PRIMARIES_SAME_VENDOR", "primary judges must come from distinct makers");
+  }
+  const trio = validateCatalogTrio(PRODUCTION_SEAT_REGISTRY, entry);
   if (!trio.ok) { failCli("INVALID_JUDGE_CATALOG", trio.reason ?? "invalid pinned seats"); }
   const [units, manifest] = [readFileSync(join(input, "units.jsonl"), "utf8"), readFileSync(join(input, "manifest.json"), "utf8")];
   const bundle = readExtInput(units, manifest, {
@@ -50,40 +55,112 @@ export function loadExtRun(input: string, catalog: string, id: string) {
 }
 const triples = Object.values(REASON_ROWS_BY_KIND).flat();
 const category = z.enum(triples.map((triple) => triple.actionCategory));
+const verdictReason = z.enum(triples.map((triple) => triple.reasonCode));
+const attemptFailure = z.enum(attemptFailures);
 const vote = z.strictObject({
-  seat: label, model: label, acceptable: z.boolean(), actionCategory: category, reasonCode: z.enum(triples.map((triple) => triple.reasonCode)),
+  seat: label, model: label, acceptable: z.boolean(), actionCategory: category, reasonCode: verdictReason,
 });
 const rowSchema = z.strictObject({
   unitId: digest, judgeType: z.enum(judgeTypes), status: z.enum(["resolved", "unresolved", "excluded", "invalid-answer"]),
-  verdict: z.boolean().nullable(), actionCategory: category.nullable(), reasonCode: label.nullable(), votes: z.array(vote),
+  verdict: z.boolean().nullable(), actionCategory: category.nullable(),
+  reasonCode: z.union([verdictReason, attemptFailure, z.literal("diagnosticOnly")]).nullable(), votes: z.array(vote).max(2),
   tiebreak: vote.nullable(), catalogEntry: label, inputDigest: digest,
 });
 export type ExtRunRow = z.infer<typeof rowSchema>;
-export async function updateExtLedger(out: string, inputDigest: string, entry: string, judgeType: ExtJudgeType, ids: ReadonlySet<string>,
-  run: (append: (row: ExtRunRow) => void, done: ReadonlySet<string>) => Promise<void>): Promise<void> {
-  const stage = out + ".lock";
-  closeSync(openSync(stage, "wx", 0o600));
-  try {
-    const prior = existsSync(out) ? readFileSync(out, "utf8") : "";
-    const rows = new Map<string, string>();
-    for (const line of prior.split("\n").slice(0, -1)) {
-      const row = rowSchema.safeParse(decode(line, "INVALID_EXT_RESUME")).data;
-      if (!row || row.inputDigest !== inputDigest || row.catalogEntry !== entry || row.judgeType !== judgeType
-        || !ids.has(row.unitId) || rows.has(row.unitId)) {
-        failCli("INVALID_EXT_RESUME", "existing rows must be unique and bound to this run");
-      }
-      rows.set(row.unitId, canonicalBytes(row) + "\n");
+type Entry = ReturnType<typeof loadExtRun>["entry"];
+interface LedgerBinding {
+  inputDigest: string;
+  entry: Entry;
+  judgeType: ExtJudgeType;
+  kinds: ReadonlyMap<string, ExtUnitKind>;
+  excluded: ReadonlySet<string>;
+}
+
+function validOutcome(row: ExtRunRow, kind: ExtUnitKind, excluded: boolean, entry: Entry): boolean {
+  if (excluded) {
+    return row.status === "excluded" && row.verdict === null && row.actionCategory === null
+      && row.reasonCode === "diagnosticOnly" && row.votes.length === 0 && row.tiebreak === null;
+  }
+  const matches = (vote: ExtRunRow["votes"][number], seat: Entry["primaryA"]) => {
+    const { seat: seatId, model, ...triple } = vote;
+    return seatId === seat.seatId && model === seat.identity.model && parseExtModelVerdict(kind, triple) !== undefined;
+  };
+  const a: ExtAttempt = {}, b: ExtAttempt = {};
+  for (const vote of row.votes) {
+    if (!a.vote && !b.vote && matches(vote, entry.primaryA)) {
+      a.vote = vote;
+    } else if (!b.vote && matches(vote, entry.primaryB)) {
+      b.vote = vote;
+    } else {
+      return false;
     }
-    if (prior && !prior.endsWith("\n")) { failCli("INVALID_EXT_RESUME", "existing output requires a final LF"); }
+  }
+  const t: ExtAttempt | undefined = needsTiebreak(a.vote, b.vote) ? {} : undefined;
+  if (row.tiebreak) {
+    if (!t || !matches(row.tiebreak, entry.tieBreaker)) { return false; }
+    t.vote = row.tiebreak;
+  }
+  const attempts = [a, b, t];
+  const failure = attemptFailure.safeParse(row.reasonCode).data;
+  if (failure) {
+    // The ledger records one failure. It must be attributable to an attempted seat with no vote.
+    const missing = attempts.find((attempt, index) =>
+      attempt && !attempt.vote && (!failure.startsWith("INVALID_ANSWER_") || failure === invalidAnswers[index]));
+    if (!missing) { return false; }
+    missing.reason = failure;
+  } else if (attempts.some((attempt) => attempt && !attempt.vote)) {
+    return false;
+  }
+  const expected = summarizeExtAttempts(a, b, t);
+  return row.status === expected.status && row.verdict === expected.verdict
+    && row.actionCategory === expected.actionCategory && row.reasonCode === expected.reasonCode;
+}
+
+function readLedger(out: string, binding: LedgerBinding): ReadonlySet<string> {
+  if (!existsSync(out)) { return new Set(); }
+  const bytes = readFileSync(out);
+  const completedSize = bytes.lastIndexOf(0x0a) + 1;
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  const done = new Set<string>();
+  let start = 0;
+  for (let line = 1; start < completedSize; line += 1) {
+    const end = bytes.indexOf(0x0a, start);
+    let row: ExtRunRow | undefined;
+    try {
+      row = rowSchema.safeParse(parseUniqueJson(decoder.decode(bytes.subarray(start, end)))).data;
+    } catch {
+      // Report the row number without echoing any persisted contents.
+    }
+    const kind = row && binding.kinds.get(row.unitId);
+    if (!row || !kind || row.inputDigest !== binding.inputDigest || row.catalogEntry !== binding.entry.id
+      || row.judgeType !== binding.judgeType || done.has(row.unitId)
+      || !validOutcome(row, kind, binding.excluded.has(row.unitId), binding.entry)) {
+      failCli("INVALID_EXT_RESUME", `existing output has an invalid row ${line}`);
+    }
+    done.add(row.unitId);
+    start = end + 1;
+  }
+  if (completedSize < bytes.length) { truncateSync(out, completedSize); }
+  return done;
+}
+
+export async function updateExtLedger(out: string, binding: LedgerBinding,
+  run: (append: (row: ExtRunRow) => void, done: ReadonlySet<string>) => Promise<void>): Promise<void> {
+  const unlock = lockExtRun(out);
+  let fd: number | undefined;
+  try {
+    const done = readLedger(out, binding);
     await run((row) => {
-      const line = canonicalBytes(row) + "\n";
-      writeFileSync(out, line, { flag: "a", mode: 0o600 });
-      rows.set(row.unitId, line);
-    }, new Set(rows.keys()));
-    writeFileSync(stage, [...rows.keys()].sort(byString).map((id) => rows.get(id)).join(""));
-    renameSync(stage, out);
-  } catch (error) {
-    rmSync(stage, { force: true });
-    throw error;
+      const line = Buffer.from(canonicalBytes(row) + "\n");
+      fd ??= openSync(out, "a", 0o600);
+      if (writeSync(fd, line) !== line.length) { failCli("EXT_RUN_SHORT_WRITE", "output row write was incomplete"); }
+    }, done);
+    fd ??= openSync(out, "a", 0o600);
+  } finally {
+    try {
+      if (fd !== undefined) { closeSync(fd); }
+    } finally {
+      unlock();
+    }
   }
 }

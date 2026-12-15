@@ -82,7 +82,8 @@ export async function resolveJudgeSeat(seat: JudgeSeat, ctx: SeatResolutionConte
     failCli("JUDGE_PORT_UNCONFIGURED", `llm-mesh judge runtime is not configured (${causeOf(error)})`);
   }
   if (promptDigest !== seat.identity.promptDigest) {
-    failCli("JUDGE_PROMPT_DIGEST_MISMATCH", `seat ${seat.provider}/${seat.seatId} promptDigest does not match the effective judge prompt bytes`);
+    const prompt = promptDigest === judgeCitePromptDigest() ? "J-CITE" : "judge";
+    failCli("JUDGE_PROMPT_DIGEST_MISMATCH", `seat ${seat.provider}/${seat.seatId} promptDigest does not match the effective ${prompt} prompt bytes`);
   }
   let provider: string;
   try {
