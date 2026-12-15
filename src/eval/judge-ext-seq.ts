@@ -70,7 +70,7 @@ export async function runJudgeExtCli(options: ExtOptions, port?: ExtPort): Promi
   if (judgeType !== "J-ABSENCE" && judgeType !== "J-EQUIV" && judgeType !== "J-CLASS") {
     failCli("INVALID_JUDGE_TYPE", "expected J-ABSENCE, J-EQUIV or J-CLASS");
   }
-  const { bundle, entry, inputDigest } = loadExtRun(options.input, options.catalog, options.entry);
+  const { bundle, entry, inputDigest } = loadExtRun(options.input, options.catalog, options.entry, options.out);
   const kinds = new Map(bundle.units.map(({ unitId, payload }) => [unitId, payload.kind]));
   const excluded = new Set(bundle.diagnosticOnly);
   const supported = unitKinds[judgeType];
