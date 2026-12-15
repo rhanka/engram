@@ -1,8 +1,10 @@
-// Paired handoff (plan/11 C08; GC:146, GC:386, GC:393, GC:395): one real A/B pair under C01's backend pin. Each side is a sealed release: its manifest is verified against its decoded tables (checkReleaseEnvelope) and release_id, source-plan digest, split and permitted use are DERIVED from that manifest, never copied from caller labels. The sealed ontology must carry the pinned single-valued predicate and the rows must pass the pin's slot projection, so zero mixed pins is a property of the verified contents. The entry hop keeps its assertion and evidence identity; the default_backend slot persists over the retarget with a new fact, assertion, evidence ID and callee slice. Both paths, a withdrawal whose survivor shares the withdrawn subject, fact and slot, and the train/dev index bind into one digest.
+// Paired handoff (plan/11 C08): verify two sealed conformance releases under C01's backend pin.
 import { readFileSync } from "node:fs";
 import { bindArrowProfile, type BoundArrowProfile } from "./arrow.js";
 import { BACKEND_PREDICATE, EditError, projectEdits, validateBackendPin, type BackendTemplatePin, type SlotAssertionRow } from "./edits.js";
-import { digestFor, parseStrictJson } from "./identity.js"; import { checkReleaseEnvelope } from "./manifest.js"; import type { CorpusTables } from "./shards.js";
+import { digestFor, parseStrictJson } from "./identity.js";
+import { checkReleaseEnvelope, ManifestError } from "./manifest.js";
+import type { CorpusTables } from "./shards.js";
 export const PAIR_DOMAIN = "engram-corpus/paired-handoff/v1", PAIR_SCHEMA = "engram_corpus_paired_handoff_v1";
 export class PairedHandoffError extends Error { constructor(readonly code: string, detail: string) { super(`${detail} [${code}]`); this.name = "PairedHandoffError"; } }
 const refuse = (code: string, detail: string): never => { throw new PairedHandoffError(`corpus-paired-${code}`, detail); };
@@ -21,24 +23,50 @@ export interface PairedHandoff {
   index: { train: { group: PairGroup; release_id: string; source_plan_digest: string }[]; dev: { group: PairGroup; release_id: string; source_plan_digest: string }[] };
   mixed_pins: 0; withdrawn: ({ side: "a" | "b"; assertion_id: string; surviving_assertion_ids: string[] } | null); digest: string;
 }
-interface SideFacts { summary: PairSideSummary; entryId: string; entryEvidence: string; entryFact: string; entrySlice: string; callsIds: string[] }
+interface SideFacts { summary: PairSideSummary; assertions: SlotAssertionRow[]; entryId: string; entryEvidence: string; entryFact: string; entrySlice: string; callsIds: string[] }
 const pick = (rows: Record<string, unknown>[], predicate: string, subject: string, object?: string): Record<string, unknown>[] =>
   rows.filter((r) => r["predicate"] === predicate && r["subject_id"] === subject && (object === undefined || r["object_entity_id"] === object));
 const str = (row: Record<string, unknown>, key: string): string => text(row[key]) ? row[key] as string : refuse("bad-side", `an assertion row lacks its ${key}`);
-/** Verify one sealed side and derive its identity: envelope against tables, ontology against the pin, rows through the slot projection. */
-function derived(side: PairSide, label: string, pin: BackendTemplatePin, profile: BoundArrowProfile): { release_id: string; source_plan_digest: string; group: PairGroup } {
+function verifyTemplate(assertions: SlotAssertionRow[], fragments: unknown, pin: BackendTemplatePin, label: string): void {
+  const bindings = new Map<unknown, unknown>();
+  if (Array.isArray(fragments)) for (const row of fragments) {
+    if (!record(row)) continue;
+    if (bindings.has(row["fragment_id"])) refuse("bad-side", `side ${label} repeats fragment ${String(row["fragment_id"])}`);
+    const payload = row["extension_payload"];
+    const binding = record(payload) ? payload["backend_binding"] : undefined;
+    bindings.set(row["fragment_id"], record(binding) ? binding["templateDigestSha256"] : undefined);
+  }
+  for (const row of assertions) {
+    if (row.predicate !== BACKEND_PREDICATE) continue;
+    const found = bindings.get(row["fragment_id"]);
+    if (found !== pin.templateDigestSha256) refuse("mixed-pin", `side ${label} backend assertion ${row.assertion_id} expects template ${pin.templateDigestSha256}, found ${isDigest(found) ? found : "no valid digest"}`);
+  }
+}
+function derived(side: PairSide, label: string, pin: BackendTemplatePin, profile: BoundArrowProfile) {
   if (!record(side) || !record(side.manifest) || !record(side.tables)) refuse("bad-release", `side ${label} carries no sealed release manifest and tables`);
-  try { checkReleaseEnvelope(side.manifest, side.tables as CorpusTables, profile); } catch (e) { refuse("bad-release", `side ${label} sealed manifest does not verify against its tables: ${msgOf(e)}`); }
+  try { checkReleaseEnvelope(side.manifest, side.tables as CorpusTables, profile); } catch (e) {
+    const code = e instanceof ManifestError && e.code === "corpus-release-lifecycle" ? "withdrawal-lifecycle" : "bad-release";
+    refuse(code, `side ${label} sealed manifest does not verify against its tables: ${msgOf(e)}`);
+  }
   const manifest = side.manifest as Record<string, any>, body = manifest["body"], plan = manifest["source_plan"], policies = manifest["policies"];
   const single = record(body?.["ontology"]) ? body["ontology"]["single_valued"] : undefined;
   if (!Array.isArray(single) || single.length !== 1 || single[0] !== BACKEND_PREDICATE || single[0] !== pin.singleValued[0]) refuse("mixed-pin", `side ${label} sealed ontology does not carry the pinned default_backend predicate`);
-  try { projectEdits(side.tables["assertions"] as SlotAssertionRow[], pin); } catch (e) { refuse(e instanceof EditError ? e.code.replace("corpus-edit-", "") : "bad-side", `side ${label}: ${msgOf(e)}`); }
+  if (policies["permitted_use"] !== "conformance") refuse("permitted-use", `side ${label} sealed policy does not permit conformance`);
+  if (side.tables["sources"]!.some((row) => row["permitted_use"] !== policies["permitted_use"])) {
+    refuse("permitted-use", `side ${label} sealed policy disagrees with the source rows`);
+  }
+  const withdrawn = new Set<string>(manifest["lifecycle"]["withdrawn_assertion_ids"]);
+  let assertions!: SlotAssertionRow[];
+  try {
+    const rows = side.tables["assertions"] as SlotAssertionRow[];
+    assertions = projectEdits(rows.filter((row) => !withdrawn.has(row.assertion_id)), pin).eligible;
+  } catch (e) { refuse(e instanceof EditError ? e.code.replace("corpus-edit-", "") : "bad-side", `side ${label}: ${msgOf(e)}`); }
+  verifyTemplate(assertions, side.tables["fragments"], pin, label);
   const split: PairSplit = plan["split"] === "train" ? "train" : plan["split"] === "validation" ? "dev" : refuse("bad-side", `side ${label} sealed split ${String(plan["split"])} is neither train nor validation (dev)`);
-  return { release_id: manifest["release_id"], source_plan_digest: body["source_plan"], group: { family_id: plan["family_id"], split, cutoff_ref: plan["cutoff_ref"], permitted_use: policies["permitted_use"], exclusions: plan["exclusions"] } };
+  return { release_id: manifest["release_id"], source_plan_digest: body["source_plan"], assertions, group: { family_id: plan["family_id"], split, cutoff_ref: plan["cutoff_ref"], permitted_use: policies["permitted_use"], exclusions: plan["exclusions"] } };
 }
 function facts(side: PairSide, entry: PairEntryRef, label: string, pin: BackendTemplatePin, profile: BoundArrowProfile): SideFacts {
-  const d = derived(side, label, pin, profile);
-  const assertions = Array.isArray(side.tables.assertions) ? side.tables.assertions : refuse("bad-side", `side ${label} carries no assertion and evidence tables`);
+  const { assertions, ...sealed } = derived(side, label, pin, profile);
   const evidenceRows = Array.isArray(side.tables.evidence) ? side.tables.evidence : refuse("bad-side", `side ${label} carries no assertion and evidence tables`);
   const evidence = new Map<string, Record<string, unknown>>();
   for (const row of evidenceRows) { const id = str(row, "evidence_id"), held = evidence.get(id); if (held !== undefined && JSON.stringify(held) !== JSON.stringify(row)) refuse("bad-side", `side ${label} evidence ${id} carries two contents`); evidence.set(id, row); }
@@ -50,7 +78,7 @@ function facts(side: PairSide, entry: PairEntryRef, label: string, pin: BackendT
   const evidenceIds = [...new Set(backend.map((r) => str(r, "evidence_version")))].sort();
   const slices = evidenceIds.map((id) => str(evidence.get(id) ?? refuse("backend-evidence", `side ${label} backend evidence ${id} is not projected`), "slice_sha256")).sort();
   const entryRow = entryRows[0]!, entryEvidence = evidence.get(str(entryRow, "evidence_version")) ?? refuse("entry-moved", `side ${label} entry evidence is not projected`);
-  return { summary: { release_id: d.release_id, source_plan_digest: d.source_plan_digest, group: d.group, object_entity_id: one("object_entity_id"), fact_key: one("fact_key"), slot_key: one("slot_key"), assertion_ids: backend.map((r) => str(r, "assertion_id")).sort(), evidence_ids: evidenceIds, slice_sha256s: slices },
+  return { assertions, summary: { ...sealed, object_entity_id: one("object_entity_id"), fact_key: one("fact_key"), slot_key: one("slot_key"), assertion_ids: backend.map((r) => str(r, "assertion_id")).sort(), evidence_ids: evidenceIds, slice_sha256s: slices },
     entryId: str(entryRow, "assertion_id"), entryEvidence: str(entryRow, "evidence_version"), entryFact: str(entryRow, "fact_key"), entrySlice: str(entryEvidence, "slice_sha256"), callsIds: pick(assertions, "calls", dispatch, one("object_entity_id")).map((r) => str(r, "assertion_id")) };
 }
 /** Verify the pair and bind the train/dev index: every refusal names its side and field first. */
@@ -74,10 +102,11 @@ export function verifyPairedHandoff(input: VerifyPairedInput): PairedHandoff {
   if (input.withdraw !== undefined) {
     const w = input.withdraw;
     if (!record(w) || (w.side !== "a" && w.side !== "b") || !text(w.assertion_id)) refuse("bad-withdrawal", "the withdrawal must name side a or b and a backend assertion ID");
-    const side = w.side === "a" ? input.a : input.b, sideFacts = w.side === "a" ? fa : fb;
+    const sideFacts = w.side === "a" ? fa : fb;
     if (!sideFacts.summary.assertion_ids.includes(w.assertion_id)) refuse("withdrawal-target", `${w.assertion_id} is not a backend assertion of side ${w.side}`);
     let eligible!: SlotAssertionRow[];
-    try { eligible = projectEdits(side.tables.assertions as unknown as SlotAssertionRow[], pin, { withdraw_assertion_ids: [w.assertion_id] }).eligible; } catch (e) { refuse(e instanceof EditError ? e.code.replace("corpus-edit-", "") : "withdrawal", msgOf(e)); }
+    // Apply the request to the active assertions after the sealed withdrawals.
+    try { eligible = projectEdits(sideFacts.assertions, pin, { withdraw_assertion_ids: [w.assertion_id] }).eligible; } catch (e) { refuse(e instanceof EditError ? e.code.replace("corpus-edit-", "") : "withdrawal", msgOf(e)); }
     const surviving = eligible.filter((r) => r.predicate === BACKEND_PREDICATE && r.subject_id === input.entry.object_entity_id && r.fact_key === sideFacts.summary.fact_key && r.slot_key === sideFacts.summary.slot_key).map((r) => r.assertion_id).sort();
     if (surviving.length === 0) refuse("withdrawal-survivor", `withdrawing ${w.assertion_id} leaves no surviving support of its subject, fact and slot on side ${w.side}`);
     withdrawn = { side: w.side, assertion_id: w.assertion_id, surviving_assertion_ids: surviving };
