@@ -11,7 +11,7 @@ import {
   ELEMENT_REQUIRED,
   PART_FIELDS,
   PIVOT_FIELDS,
-  PIVOT_FORMAT,
+  PIVOT_FORMAT_0_1_0,
   PIVOT_FORMAT_0_2_0,
   PIVOT_REQUIRED,
   PROFILE_FIELDS,
@@ -129,8 +129,8 @@ export function validatePivotDocument(value: unknown): PivotValidation {
   const diagnostics: CodecDiagnostic[] = [];
   if (!checkObject(value, PIVOT_FIELDS, PIVOT_REQUIRED, "", diagnostics)) return refuse(diagnostics);
   const is020 = value.format === PIVOT_FORMAT_0_2_0;
-  if (value.format !== undefined && value.format !== PIVOT_FORMAT && !is020) {
-    diagnostics.push(invalid("format", `format must be ${PIVOT_FORMAT} or ${PIVOT_FORMAT_0_2_0}`));
+  if (value.format !== undefined && value.format !== PIVOT_FORMAT_0_1_0 && !is020) {
+    diagnostics.push(invalid("format", `format must be ${PIVOT_FORMAT_0_1_0} or ${PIVOT_FORMAT_0_2_0}`));
   }
   if (value.source !== undefined) readSource(value.source, "source", diagnostics);
   if (value.profiles !== undefined) readProfiles(value.profiles, "profiles", diagnostics);
