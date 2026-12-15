@@ -2,90 +2,79 @@
 // handling and the independent boolean/action result contract. Every §6.8 row runs under both
 // quorums and both primary orders; `U` is a completed abstention, `-` an absent verdict.
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
-import * as action from "../src/eval/judge-action.js";
-import { resolveActionCategory, resolveExtUnit, type ActionVote } from "../src/eval/judge-action.js";
+import { expect, expectTypeOf, it } from "vitest";
+import * as J from "../src/eval/judge-action.js";
 import type { ExtActionCategory } from "../src/eval/judge-ext-reasons.js";
 import type { Quorum } from "../src/eval/judge-ext-types.js";
 
-const U = "ACTION_ABSTAIN_UNRESOLVED" as const;
-const NAME: Readonly<Record<string, ExtActionCategory>> = {
-  A: "ACTION_CLASS_CONFIRM", B: "ACTION_CLASS_RETYPE", C: "ACTION_CLASS_REROLE", U };
-const VOTE: Readonly<Record<string, ActionVote | undefined>> = {
-  A: { acceptable: true, actionCategory: NAME.A! }, B: { acceptable: false, actionCategory: NAME.B! }, C: { acceptable: false, actionCategory: NAME.C! },
-  U: { acceptable: false, actionCategory: U }, "-": undefined };
-const TRUTH: readonly string[] = [
-  "AA-AA", "AAAAA", "AABAA", "AAUAA", "ABAUA", "ABBUB", "ABCUU", "AB-UU", "ABUUU", "UAAUU", "UABUU", "UAUUU",
+const [U, S, M] = ["ACTION_ABSTAIN_UNRESOLVED", "unanimous_2of2", "majority_2of3"] as const;
+const NAME: Readonly<Record<string, ExtActionCategory>> = { A: "ACTION_CLASS_CONFIRM", B: "ACTION_CLASS_RETYPE", C: "ACTION_CLASS_REROLE", U };
+const v = (acceptable: boolean, actionCategory: ExtActionCategory): J.ActionVote => Object.freeze({ acceptable, actionCategory });
+const VOTE: Record<string, J.ActionVote | undefined> = { A: v(true, NAME.A!), B: v(false, NAME.B!), C: v(false, NAME.C!), U: v(false, U), "-": undefined };
+const okA = (c: ExtActionCategory): J.ResolveActionResult => ({ ok: true, actionCategory: c });
+const okU = (b: boolean, c: ExtActionCategory): J.ResolveExtUnitResult => ({ ok: true, unit: { booleanAccepted: b, actionCategory: c } });
+const checkRefusal = (q: Quorum, a: unknown, b: unknown, t: unknown, code: J.ActionRefusalCode): void => {
+  for (const r of [J.resolveActionCategory(q, a as J.ActionVote, b as J.ActionVote, t as J.ActionVote),
+    J.resolveExtUnit(q, a as J.ActionVote, b as J.ActionVote, t as J.ActionVote)]) {
+    expect([r, Object.keys(r), Object.isFrozen(r)]).toEqual([{ ok: false, code }, ["ok", "code"], true]);
+  }
+};
+const TRUTH = ["AA-AA", "AAAAA", "AABAA", "AAUAA", "ABAUA", "ABBUB", "ABCUU", "AB-UU", "ABUUU", "UAAUU", "UABUU", "UAUUU",
   "AUAUU", "AUBUU", "AUUUU", "UU-UU", "UUAUU", "UUUUU", "UA-UU", "AU-UU", "-AAUU", "A-AUU", "---UU"];
-const votes = (row: string): readonly [ActionVote | undefined, ActionVote | undefined, ActionVote | undefined] =>
-  [VOTE[row[0]!], VOTE[row[1]!], VOTE[row[2]!]];
 
 it("truth_table_section_6_8", () => {
-  for (const row of TRUTH) {
-    const [a, b, t] = votes(row);
-    const strict = [row, resolveActionCategory("unanimous_2of2", a, b, t), resolveActionCategory("unanimous_2of2", b, a, t)];
-    expect(strict).toEqual([row, NAME[row[3]!], NAME[row[3]!]]);
-    const majority = [row, resolveActionCategory("majority_2of3", a, b, t), resolveActionCategory("majority_2of3", b, a, t)];
-    expect(majority).toEqual([row, NAME[row[4]!], NAME[row[4]!]]);
+  for (const r of TRUTH) {
+    const [a, b, t] = [VOTE[r[0]!], VOTE[r[1]!], VOTE[r[2]!]];
+    expect([J.resolveActionCategory(S, a, b, t), J.resolveActionCategory(S, b, a, t)]).toEqual([okA(NAME[r[3]!]!), okA(NAME[r[3]!]!)]);
+    expect([J.resolveActionCategory(M, a, b, t), J.resolveActionCategory(M, b, a, t)]).toEqual([okA(NAME[r[4]!]!), okA(NAME[r[4]!]!)]);
   }
 });
-
-it("strict_action_unanimity", () => {
-  expect(resolveActionCategory("unanimous_2of2", VOTE.A, VOTE.A)).toBe(NAME.A);
-  expect(resolveActionCategory("unanimous_2of2", VOTE.C, VOTE.C, VOTE.A)).toBe(NAME.C);
-});
-
-it("strict_ignores_third", () => {
-  expect(resolveActionCategory("unanimous_2of2", VOTE.A, VOTE.B, VOTE.A)).toBe(U);
-  expect(resolveActionCategory("unanimous_2of2", VOTE.A, VOTE.B, VOTE.B)).toBe(U);
-});
-
-it("majority_action_a", () => {
-  expect(resolveActionCategory("majority_2of3", VOTE.A, VOTE.B, VOTE.A)).toBe(NAME.A);
-});
-
-it("majority_action_b", () => {
-  expect(resolveActionCategory("majority_2of3", VOTE.A, VOTE.B, VOTE.B)).toBe(NAME.B);
-});
-
-it("three_categories_unresolved", () => {
-  expect(resolveActionCategory("majority_2of3", VOTE.A, VOTE.B, VOTE.C)).toBe(U);
-});
-
-it("missing_third_unresolved", () => {
-  expect(resolveActionCategory("majority_2of3", VOTE.A, VOTE.B)).toBe(U);
-});
-
-it("semantic_abstention_precedence", () => {
-  expect(resolveActionCategory("majority_2of3", VOTE.U, VOTE.A, VOTE.A)).toBe(U);
-  expect(resolveActionCategory("majority_2of3", VOTE.A, VOTE.B, VOTE.U)).toBe(U);
-  expect(resolveActionCategory("unanimous_2of2", VOTE.U, VOTE.U)).toBe(U);
-});
-
+it("strict_action_unanimity", () => expect([J.resolveActionCategory(S, VOTE.A, VOTE.A),
+  J.resolveActionCategory(S, VOTE.C, VOTE.C, VOTE.A)]).toEqual([okA(NAME.A!), okA(NAME.C!)]));
+it("strict_ignores_third", () => { for (const t of [VOTE.A, VOTE.B]) { expect(J.resolveActionCategory(S, VOTE.A, VOTE.B, t)).toEqual(okA(U)); } });
+it("majority_action_a", () => { expect(J.resolveActionCategory(M, VOTE.A, VOTE.B, VOTE.A)).toEqual(okA(NAME.A!)); });
+it("majority_action_b", () => { expect(J.resolveActionCategory(M, VOTE.A, VOTE.B, VOTE.B)).toEqual(okA(NAME.B!)); });
+it("three_categories_unresolved", () => { expect(J.resolveActionCategory(M, VOTE.A, VOTE.B, VOTE.C)).toEqual(okA(U)); });
+it("missing_third_unresolved", () => { expect(J.resolveActionCategory(M, VOTE.A, VOTE.B)).toEqual(okA(U)); });
+it("semantic_abstention_precedence", () => expect([J.resolveActionCategory(M, VOTE.U, VOTE.A, VOTE.A),
+  J.resolveActionCategory(M, VOTE.A, VOTE.B, VOTE.U), J.resolveActionCategory(S, VOTE.U, VOTE.U)]).toEqual([okA(U), okA(U), okA(U)]));
 it("unknown_quorum_refused", () => {
-  const bad = "unanimous_3of3" as Quorum;
-  const code = expect.objectContaining({ code: "INVALID_JUDGE_EXT_QUORUM" });
-  expect(() => resolveActionCategory(bad, VOTE.A, VOTE.A)).toThrow(code);
-  expect(() => resolveActionCategory(bad, undefined, undefined)).toThrow(code);
-  expect(() => resolveExtUnit(bad, VOTE.A, VOTE.B)).toThrow(code);
+  const np = Object.create(null) as Quorum;
+  for (const [q, a, b] of [["unanimous_3of3" as Quorum, VOTE.A, VOTE.A], [np, undefined, undefined], [np, null, VOTE.B]] as const) {
+    checkRefusal(q, a, b, undefined, "INVALID_JUDGE_EXT_QUORUM");
+  }
 });
-
-it("boolean_majority_not_action_authority", () => {
-  const excluded: ActionVote = { acceptable: false, actionCategory: "ACTION_CLASS_EXCLUDE" };
-  expect(resolveExtUnit("majority_2of3", VOTE.B, VOTE.C, excluded)).toEqual({ booleanAccepted: false, actionCategory: U });
+it("invalid_vote_refused", () => {
+  const bad = { acceptable: true, actionCategory: "ACTION_UNKNOWN" as ExtActionCategory };
+  for (const [a, b, t] of [[{}, {}], [bad, bad], [null, VOTE.A], [Object.create(null), VOTE.A],
+    [{ acceptable: "true", actionCategory: NAME.A }, VOTE.A], [{ ...VOTE.A!, extra: 1 }, VOTE.A], [VOTE.A, VOTE.A, {}]] as const) {
+    checkRefusal(M, a, b, t, "INVALID_JUDGE_EXT_VERDICT");
+  }
 });
-
-it("field_positive_boolean_without_action", () => {
-  const same: ActionVote = { acceptable: true, actionCategory: "ACTION_FIELD_SAME_VALUE" };
-  expect(resolveExtUnit("majority_2of3", same, { acceptable: false, actionCategory: U }, same))
-    .toEqual({ booleanAccepted: true, actionCategory: U });
+it("boolean_majority_not_action_authority", () => expect(J.resolveExtUnit(M, VOTE.B, VOTE.C, v(false, "ACTION_CLASS_EXCLUDE"))).toEqual(okU(false, U)));
+it("field_positive_boolean_without_action", () => expect(J.resolveExtUnit(M, v(true, "ACTION_FIELD_SAME_VALUE"),
+  VOTE.U, v(true, "ACTION_FIELD_SAME_VALUE"))).toEqual(okU(true, U)));
+it("boolean_guard_matrix", () => {
+  for (const [q, a, b, t, bool, cat] of [[M, undefined, VOTE.A, VOTE.A, false, U], [M, VOTE.A, undefined, VOTE.A, false, U],
+    [S, VOTE.A, VOTE.B, VOTE.A, false, U], [M, VOTE.A, VOTE.B, undefined, false, U], [M, VOTE.A, VOTE.A, VOTE.B, true, NAME.A!],
+    [S, VOTE.A, VOTE.A, VOTE.B, true, NAME.A!]] as const) { expect(J.resolveExtUnit(q, a, b, t)).toEqual(okU(bool, cat)); }
 });
-
 it("resolver_pure", () => {
   const source = readFileSync(new URL("../src/eval/judge-action.ts", import.meta.url), "utf8");
   expect(source).not.toMatch(/\bfetch\s*\(|\bnode:|\bDate\b|Math\.random|\bprocess\.|\brequire\s*\(|readFile|writeFile/);
-  expect(Object.keys(action).sort()).toEqual(["resolveActionCategory", "resolveExtUnit"]);
-  const a = Object.freeze({ acceptable: true, actionCategory: "ACTION_CLASS_CONFIRM" as const });
-  const b = Object.freeze({ acceptable: false, actionCategory: "ACTION_CLASS_RETYPE" as const });
-  expect(resolveExtUnit("majority_2of3", a, b, a)).toEqual({ booleanAccepted: true, actionCategory: "ACTION_CLASS_CONFIRM" });
+  expect(source.match(/===\s*ABSTAIN_ACTION/g)).toHaveLength(2);
+  expect(Object.keys(J).sort()).toEqual(["resolveActionCategory", "resolveExtUnit"]);
+  const act = J.resolveActionCategory(M, VOTE.A, VOTE.B, VOTE.A);
+  const res = J.resolveExtUnit(M, VOTE.A, VOTE.B, VOTE.A);
+  expect(res).toEqual(okU(true, "ACTION_CLASS_CONFIRM"));
+  expect(Object.isFrozen(act) && Object.isFrozen(res) && res.ok && Object.isFrozen(res.unit)).toBe(true);
+  type Refused = { readonly ok: false; readonly code: J.ActionRefusalCode };
+  type Resolver<R> = (q: Quorum, a: J.ActionVote | undefined, b: J.ActionVote | undefined, t?: J.ActionVote) => R;
+  expectTypeOf<J.ActionVote>().toEqualTypeOf<{ readonly acceptable: boolean; readonly actionCategory: ExtActionCategory }>();
+  expectTypeOf<J.ResolvedExtUnit>().toEqualTypeOf<{ readonly booleanAccepted: boolean; readonly actionCategory: ExtActionCategory }>();
+  expectTypeOf<J.ActionRefusalCode>().toEqualTypeOf<"INVALID_JUDGE_EXT_QUORUM" | "INVALID_JUDGE_EXT_VERDICT">();
+  expectTypeOf<J.ResolveActionResult>().toEqualTypeOf<{ readonly ok: true; readonly actionCategory: ExtActionCategory } | Refused>();
+  expectTypeOf<J.ResolveExtUnitResult>().toEqualTypeOf<{ readonly ok: true; readonly unit: J.ResolvedExtUnit } | Refused>();
+  expectTypeOf(J.resolveActionCategory).toEqualTypeOf<Resolver<J.ResolveActionResult>>();
+  expectTypeOf(J.resolveExtUnit).toEqualTypeOf<Resolver<J.ResolveExtUnitResult>>();
 });
