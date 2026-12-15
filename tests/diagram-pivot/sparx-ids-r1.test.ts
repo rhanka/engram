@@ -2,8 +2,13 @@
 // erratum E1 (D2 coalesces to one binding, D5 binds nothing), a codec binds its
 // own dialect only, discriminants are primitive strings, extenders key
 // independently, and a state sealed here reopens through SH1 — one profile.
+// RED SH2 round 2: the binding map is keyed by the canonical quadruple only, so
+// a state sealing another dialect's key or a non-canonical key is refused at
+// sealing and at opening, and the incompatible binding never survives a pass.
 import { describe, expect, it } from "vitest";
+import { CODEC_STATE_FORMAT } from "../../src/diagram-pivot/codes.js";
 import type { CodecState } from "../../src/diagram-pivot/port.js";
+import { sealState } from "../../src/diagram-pivot/state.js";
 import type { SparxBindingDialect, SparxBindingRef, SparxIdentifier } from "../../src/diagram-pivot/sparx-ids.js";
 import { checkDuplicateIds, deriveSourceId, resolveSparxIds, sparxBindingKey } from "../../src/diagram-pivot/sparx-ids.js";
 import { bindSparxBindings } from "../../src/diagram-pivot/sparx-bind.js";
@@ -28,6 +33,15 @@ const faultsOf = (result: ReturnType<typeof resolveSparxIds>): string[] => {
   if (result.status !== "refused") throw new Error(`expected a refusal, got ${result.status}`);
   return result.diagnostics.map(({ code, path }) => `${code}@${path ?? ""}`);
 };
+// A state sealed by the spine, as a state written before the key law existed.
+const carried = (codec: string, recordBindings: Record<string, string>): CodecState => {
+  const sealed = sealState({ codec, version: "0.1.0", body: { format: CODEC_STATE_FORMAT, keys: [], recordBindings, bindings: [], baselines: [] } });
+  if (sealed.status !== "ok") throw new Error("fixture state refused at spine seal");
+  return sealed.state;
+};
+const stateFaults = (result: { status: string; diagnostics?: readonly { code: string; path?: string }[] }): string[] =>
+  result.status === "refused" ? (result.diagnostics ?? []).map(({ code, path }) => `${code}@${path ?? ""}`) : [`opened:${result.status}`];
+const recordedAt = (key: string): string => `codec-state-invalid@state.payload.recordBindings[${JSON.stringify(key)}]`;
 const outcomesOf = (result: ReturnType<typeof resolveSparxIds>): string[] => {
   if (result.status !== "ok") throw new Error(`identifier pass refused: ${JSON.stringify(result.diagnostics)}`);
   return result.outcomes.map(({ binding, pivotKey }) => `${binding}:${pivotKey}`);
@@ -94,5 +108,25 @@ describe("sparx identifier law — review round 1", () => {
     });
     const again = resolveSparxIds({ expect: xmi, prior: stateOf(first), presented: [under("ea"), under("other")] });
     expect(again).toMatchObject({ status: "ok", created: 0, reused: 2 });
+  });
+
+  it("r2_refuses a state sealing another dialect's key, at sealing and at opening", () => {
+    const exchange = sparxBindingKey(bindingRef("ID-01", "Sparx", "ea", "exchange-3.1"));
+    const xmiKey = sparxBindingKey(bindingRef("ID-01"));
+    expect(sealSparxState({ codec: "xmi", version: "0.1.0", bindings: [], baselines: [], recordBindings: { [exchange]: "rec-7" } }))
+      .toMatchObject({ status: "refused", diagnostics: [{ code: "codec-state-invalid" }] });
+    expect(sealSparxState({ codec: "oef", version: "0.1.0", bindings: [], baselines: [], recordBindings: { [xmiKey]: "rec-7" } }))
+      .toMatchObject({ status: "refused", diagnostics: [{ code: "codec-state-invalid" }] });
+    expect(stateFaults(openSparxState(carried("xmi", { [exchange]: "rec-7" }), xmi))).toEqual([recordedAt(exchange)]);
+    expect(stateFaults(resolveSparxIds({ expect: xmi, prior: carried("xmi", { [exchange]: "rec-7" }), presented: [] }))).toEqual([recordedAt(exchange)]);
+    expect(stateFaults(openSparxState(carried("oef", { [xmiKey]: "rec-7" }), oef))).toEqual([recordedAt(xmiKey)]);
+  });
+
+  it("r2_refuses a non-canonical binding key and keeps the canonical one", () => {
+    const key = sparxBindingKey(bindingRef("ID-01"));
+    expect(openSparxState(carried("xmi", { [key]: "rec-7" }), xmi)).toMatchObject({ status: "ok", body: { recordBindings: { [key]: "rec-7" } } });
+    const malformed = ["ID-01", key.slice(0, -1), key.replace("5:ID-01", "5:ID-012"), key.replace("9:xmi-2.5.1", "09:xmi-2.5.1")];
+    for (const bad of malformed) expect(stateFaults(openSparxState(carried("xmi", { [bad]: "rec-7" }), xmi))).toEqual([recordedAt(bad)]);
+    expect(stateFaults(sealSparxState({ codec: "xmi", version: "0.1.0", bindings: [], baselines: [], recordBindings: { "ID-01": "rec-7" } }))).toEqual([recordedAt("ID-01")]);
   });
 });
