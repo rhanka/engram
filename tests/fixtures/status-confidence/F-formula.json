@@ -1,0 +1,57 @@
+{
+  "docG": {
+    "format": "engram.confidence-formula/v1",
+    "id": "synth-geo",
+    "version": "1.0.0",
+    "expression": "G",
+    "components": ["alpha", "beta", "gamma"],
+    "weights": { "alpha": 2, "beta": 1, "gamma": 1 },
+    "points": {
+      "alpha": { "hi": 80, "mid": 50, "zero": 0 },
+      "beta": { "hi": 100, "mid": 40, "zero": 0 },
+      "gamma": { "hi": 60, "mid": 20, "zero": 0 }
+    }
+  },
+  "pinG": { "id": "synth-geo", "version": "1.0.0" },
+  "goldenG": {
+    "values": { "alpha": "hi", "beta": "mid", "gamma": "hi" },
+    "score": 62.603383202931454,
+    "components": [
+      { "component": "alpha", "code": "hi", "points": 80 },
+      { "component": "beta", "code": "mid", "points": 40 },
+      { "component": "gamma", "code": "hi", "points": 60 }
+    ]
+  },
+  "zeroG": {
+    "values": { "alpha": "hi", "beta": "zero", "gamma": "hi" },
+    "score": 0,
+    "components": [
+      { "component": "alpha", "code": "hi", "points": 80 },
+      { "component": "beta", "code": "zero", "points": 0 },
+      { "component": "gamma", "code": "hi", "points": 60 }
+    ]
+  },
+  "docC": {
+    "format": "engram.confidence-formula/v1",
+    "id": "synth-lin",
+    "version": "2.0.0",
+    "expression": "C",
+    "components": ["alpha", "beta", "gamma"],
+    "weights": { "alpha": 3, "beta": 2, "gamma": 1 },
+    "points": {
+      "alpha": { "hi": 90, "mid": 50, "zero": 0 },
+      "beta": { "hi": 70, "mid": 40, "zero": 0 },
+      "gamma": { "hi": 55, "mid": 20, "zero": 0 }
+    }
+  },
+  "pinC": { "id": "synth-lin", "version": "2.0.0" },
+  "goldenC": {
+    "values": { "alpha": "hi", "beta": "mid", "gamma": "mid" },
+    "score": 61.666666666666664,
+    "components": [
+      { "component": "alpha", "code": "hi", "points": 90 },
+      { "component": "beta", "code": "mid", "points": 40 },
+      { "component": "gamma", "code": "mid", "points": 20 }
+    ]
+  }
+}
