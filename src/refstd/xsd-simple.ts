@@ -57,18 +57,23 @@ export function typeOf(ref: string, ctx: Ctx): XsdResult<string> {
 const REPEATED = new Set(["pattern", "enumeration"]);
 
 /** One facet of a restriction step, in document order: a repeated pattern or
- * enumeration is kept, a second single-valued facet of one step is refused. */
-export function facetList(elements: readonly XmlElement[]): XsdResult<readonly Facet[]> {
+ * enumeration is kept, a second single-valued facet of one step is refused.
+ * Every facet is charged, and the seen set is indexed, so a flood of them is
+ * ended by the budget in linear time rather than folded by a scan. */
+export function facetList(elements: readonly XmlElement[], ctx: Ctx, stack: readonly string[]): XsdResult<readonly Facet[]> {
   const facets: Facet[] = [];
+  const seen = new Map<string, Set<string>>();
   for (const child of elements) {
     const name = childLocal(child);
     if (!FACET_NAMES.has(name)) return xsdFail("refstd-xsd-unsupported", `facet is outside the subset: ${name}`, name);
+    const held = spend(ctx.budget, stack, name);
+    if (held !== null) return held;
     const value = attr(child, "value");
     if (value === null) return xsdFail("refstd-xsd-invalid", `facet without a value: ${name}`, name);
-    if (facets.some((facet) => facet.name === name && facet.value === value)) continue;
-    if (!REPEATED.has(name) && facets.some((facet) => facet.name === name)) {
-      return xsdFail("refstd-xsd-invalid", `facet declared twice in one step: ${name}`, name);
-    }
+    const values = seen.get(name) ?? new Set<string>();
+    if (values.has(value)) continue;
+    if (values.size > 0 && !REPEATED.has(name)) return xsdFail("refstd-xsd-invalid", `facet declared twice in one step: ${name}`, name);
+    seen.set(name, values.add(value));
     facets.push({ name, value, step: 0 });
   }
   return { ok: true, value: facets };
@@ -153,7 +158,7 @@ export function chainOf(element: XmlElement, ctx: Ctx, stack: readonly string[])
   }
   const base = attr(restriction, "base");
   if (base === null || base.length === 0) return xsdFail("refstd-xsd-invalid", "restriction without a base", "restriction");
-  const facets = facetList(vocabChildren(restriction));
+  const facets = facetList(vocabChildren(restriction), ctx, stack);
   if (!facets.ok) return facets;
   return chainFrom(base, facets.value, ctx, stack);
 }
