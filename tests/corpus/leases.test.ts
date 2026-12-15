@@ -3,9 +3,24 @@
 // clock, a cross-purpose open, a crash on either side of the swap and a rollback to a retained A are the refusals and
 // the recoveries. The durable pointer is C03's store, driven through publish(); the reader itself writes nothing.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+const receiptFault = vi.hoisted(() => ({ prefix: "" }));
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  const errno = (code: string, detail: string) => Object.assign(new Error(`${code}: ${detail}`), { code });
+  return {
+    ...fs,
+    openSync: (...args: Parameters<typeof fs.openSync>) => {
+      const path = String(args[0]);
+      if (receiptFault.prefix !== "" && args[1] === "w" && path.startsWith(receiptFault.prefix))
+        throw errno("ENOENT", "injected fault: receipt temp creation refused after swap");
+      return fs.openSync(...args);
+    },
+  };
+});
 
 import { canonicalBytes } from "../../src/ontology-guardian/canonical.js";
 import { close, alias, cacheKey, disclose, hop, openAuthority, openPinned, renewLease, resolveBytes, restartAuthority,
@@ -26,7 +41,7 @@ const CALLS = "calls";
 const head = (release_id: string, generation: string): CorpusHead => ({ release_id, generation });
 
 const scratch: string[] = [];
-afterEach(() => { vi.restoreAllMocks(); while (scratch.length > 0) rmSync(scratch.pop() as string, { recursive: true, force: true }); });
+afterEach(() => { receiptFault.prefix = ""; vi.restoreAllMocks(); while (scratch.length > 0) rmSync(scratch.pop() as string, { recursive: true, force: true }); });
 
 function workdir(): string {
   mkdirSync(join(REPO, ".tmp"), { recursive: true });
@@ -374,10 +389,10 @@ describe("C04 pins and recovery", () => {
     const authority = openAuthority(); const clock = clockFrom(0);
     await publish(a, null, "op-a1", { headsRoot: root });
     const before = openOn(heads, "a", clock, {}, authority);
-    // Deterministic fault injection at both publication boundaries, by filesystem shape rather than permission
-    // bits (a privileged writer ignores mode bits, so chmod refuses nothing under root): before the swap the
-    // fence ticket directory is a regular file, so publish() is refused before its commit point; after the
-    // swap the operations path refuses creation, so the receipt write fails with the head already landed.
+    // Deterministic fault injection at both publication boundaries (neither relies on chmod, so both fail
+    // under root as well): before the swap the fence ticket directory is a regular file, so publish() is
+    // refused before its commit point; after the swap opening op-a3's receipt temporary for write is
+    // refused, so the receipt write fails with the head already landed.
     const ticketDir = `${heads}.tickets`;
     rmSync(ticketDir, { recursive: true, force: true });
     writeFileSync(ticketDir, "injected fault: the ticket directory is a file\n");
@@ -390,15 +405,12 @@ describe("C04 pins and recovery", () => {
     expect(hop(openOn(heads, "a", clock, {}, authority), "entry", CALLS).release_id).toBe(RELEASE_A);
     const landed = await publish(b, head(RELEASE_A, "1"), "op-b2", { headsRoot: root });
     expect(landed.body.committed_head).toEqual(head(RELEASE_B, "2"));
-    // After the swap: the operations path is a symlink to /proc, so reading the absent receipt still
-    // returns null and the head rename lands, but creating the receipt temporary is refused (procfs
-    // accepts no creation, for any uid); the acknowledgment is lost with the writer.
-    const opsDir = join(dirname(heads), "operations");
-    rmSync(opsDir, { recursive: true, force: true });
-    symlinkSync("/proc", opsDir);
+    // After the swap: reading op-b2's committed receipt and checking op-a3's absent receipt succeed,
+    // requests/pending.json and the head.json swap to a3 land, and only creating op-a3's receipt
+    // temporary (openSync(..., "w")) is refused regardless of uid; the acknowledgment is lost.
+    receiptFault.prefix = `${operationPath(root, "op-a3")}.`;
     await expect(publish(a, head(RELEASE_B, "2"), "op-a3", { headsRoot: root })).rejects.toThrow(/ENOENT/);
-    unlinkSync(opsDir);
-    mkdirSync(opsDir, { recursive: true });
+    receiptFault.prefix = "";
     expect(readCorpusHead(heads)).toMatchObject({ release_id: RELEASE_A, generation: "3", operation_id: "op-a3" });
     expect(existsSync(operationPath(root, "op-a3"))).toBe(false);
     expect(hop(openOn(heads, "a", clock, {}, authority), "entry", CALLS).release_id).toBe(RELEASE_A);
