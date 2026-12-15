@@ -1,7 +1,7 @@
 import type { XmlElement } from "../diagram-pivot/xml-read.js";
 import type { ContentModel } from "./grammar.js";
 import { expandedName, INSTANCE, NIL, SCHEMA, splitName, XMLNS } from "./codec-names.js";
-import { reject, unwrap, type CodecOptions, type MessageAttribute, type MessageValue } from "./codec-types.js";
+import { callbackValue, reject, type CodecOptions, type MessageAttribute, type MessageValue } from "./codec-types.js";
 import { compareCodePoints } from "./record.js";
 
 export type Bindings = Readonly<Record<string, string>>;
@@ -22,10 +22,10 @@ export function scope(element: XmlElement, inherited: Bindings): Bindings {
 export function readValue(
   raw: string, model: ValueType, bindings: Bindings, fixed: string | null | undefined, options: CodecOptions,
 ): MessageValue {
-  const value = unwrap(options.canonValue(model.datatype, raw, {
+  const value = callbackValue(options.canonValue(model.datatype, raw, {
     typePath: model.typePath,
-    nsBindings: bindings,
-    ...(model.enumValues.length ? { enumValues: model.enumValues } : {}),
+    nsBindings: Object.assign(Object.create(null), bindings),
+    ...(model.enumValues.length ? { enumValues: [...model.enumValues] } : {}),
   }));
   if (fixed != null && value !== fixed) reject("refstd-lexical-invalid", "Value differs from fixed value", model.typePath);
   const base = model.datatype.split("|", 1)[0];

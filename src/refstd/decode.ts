@@ -2,8 +2,8 @@ import { readXml, type XmlElement } from "../diagram-pivot/xml-read.js";
 import { XML_SPACE } from "../diagram-pivot/xml-limits.js";
 import { contentModel, type ContentModel } from "./grammar.js";
 import { indexRecords } from "./record.js";
-import { expandedName, prefixOf, registryPrefixes, splitName, XML } from "./codec-names.js";
-import { matchContent } from "./codec-match.js";
+import { expandedName, prefixOf, registryPrefixes, snapshotOptions, splitName, XML } from "./codec-names.js";
+import { matchContent, MAX_GRAMMAR_DEPTH } from "./codec-match.js";
 import { readAttributes, readValue, scope, type Bindings } from "./codec-values.js";
 import { closed, reject, unwrap, type CodecOptions, type MessageElement, type MessageResult, type MessageValue } from "./codec-types.js";
 
@@ -15,6 +15,8 @@ interface ElementDeclaration {
   readonly default?: string | null;
   readonly fixed?: string | null;
 }
+
+const deepParticle = new RegExp("^(?:[0-9]+/){" + MAX_GRAMMAR_DEPTH + "}[0-9]+(?:/[0-9]+)*$");
 
 class MessageDecoder {
   private readonly models = new Map<string, ContentModel>();
@@ -30,11 +32,23 @@ class MessageDecoder {
   private type = (path: string): ContentModel => {
     const cached = this.models.get(path);
     if (cached) return cached;
-    const model = /^[TEA]\{/.test(path) ? unwrap(contentModel(this.options.records, path)) :
+    const model = /^[TEA]\{/.test(path) ? this.contentModel(path) :
       { typePath: path, content: "simple" as const, datatype: path, root: null, attributes: [], enumValues: [] };
     this.models.set(path, model);
     return model;
   };
+
+  private contentModel(path: string): ContentModel {
+    const prefix = path + "/";
+    // Check registry paths before contentModel recursively constructs the tree.
+    for (const record of this.options.records) {
+      if ((record.kind === "compositor" || record.kind === "element") &&
+          record.path.startsWith(prefix) && deepParticle.test(record.path.slice(prefix.length))) {
+        return reject("refstd-match-limit", "Message grammar depth exceeded", record.path);
+      }
+    }
+    return unwrap(contentModel(this.options.records, path));
+  }
 
   private charge = (): void => {
     if (++this.matchSteps > 2_000_000) reject("refstd-match-limit", "Message grammar matching budget exceeded");
@@ -102,6 +116,11 @@ class MessageDecoder {
   }
 }
 
-export function decode(bytes: Uint8Array, options: CodecOptions): MessageResult<MessageElement> {
+/** Decode with an already snapshotted registry. */
+export function decodeMessage(bytes: Uint8Array, options: CodecOptions): MessageResult<MessageElement> {
   return closed(() => new MessageDecoder(options).decode(bytes));
+}
+
+export function decode(bytes: Uint8Array, options: CodecOptions): MessageResult<MessageElement> {
+  return closed(() => unwrap(decodeMessage(bytes, snapshotOptions(options))));
 }

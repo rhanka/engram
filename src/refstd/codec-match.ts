@@ -5,6 +5,8 @@ type Particle = Extract<ParticleNode, { kind: "element" }>;
 type Trace = Particle | readonly [Trace, Trace] | null;
 type Matches = Map<number, Trace>;
 
+export const MAX_GRAMMAR_DEPTH = 64;
+
 function join(left: Trace, right: Trace): Trace {
   return left === null ? right : right === null ? left : [left, right];
 }
@@ -24,18 +26,19 @@ function flatten(trace: Trace): Particle[] {
 export function matchContent(root: ParticleNode, names: readonly string[], charge: () => void): Particle[] {
   const nullableUnit = new Map<ParticleNode, boolean>();
   const known = new Set<string>();
-  function visit(node: ParticleNode): boolean {
+  function visit(node: ParticleNode, depth: number): boolean {
+    if (depth > MAX_GRAMMAR_DEPTH) reject("refstd-match-limit", "Message grammar depth exceeded", node.path);
     charge();
     let nullable = false;
     if (node.kind === "element") known.add(node.name);
     else {
-      const children = node.children.map(visit);
+      const children = node.children.map((child) => visit(child, depth + 1));
       nullable = node.model === "choice" ? children.some(Boolean) : children.every(Boolean);
     }
     nullableUnit.set(node, nullable);
     return node.min === 0 || nullable;
   }
-  visit(root);
+  visit(root, 1);
   for (const name of names) {
     if (!known.has(name)) reject("refstd-element-unknown", "Element is outside the content model", name);
   }
