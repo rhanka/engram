@@ -50,7 +50,13 @@ export type ScDiagCode =
   | "SC_FORMULA_NUMERIC_DOMAIN"
   | "SC_FORMULA_INVALID_RESULT"
   | "SC_FORMULA_DUPLICATE_KEY"
-  | "SC_FORMULA_MALFORMED";
+  | "SC_FORMULA_MALFORMED"
+  | "SC_CSV_HEADER"
+  | "SC_CSV_DUPLICATE_KEY"
+  | "SC_CSV_ROW"
+  | "SC_CSV_CTX_MISMATCH"
+  | "SC_CSV_ID_MISMATCH"
+  | "SC_CSV_MALFORMED";
 
 /** One refusal: a closed code, the path it was found at, and a generic detail (never tenant data). */
 export interface ScDiagnostic {
