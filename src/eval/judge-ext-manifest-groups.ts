@@ -6,51 +6,56 @@
 import { canonicalBytes } from "../ontology-guardian/canonical.js";
 import { compareExtJudgeIdentity, parseExtJudgeIdentity } from "./judge-ext-identity.js";
 import { EXT_EVIDENCE_POPULATIONS as POPULATIONS } from "./judge-ext-manifest-types.js";
-import { checkKeys, dig, nat, need, txt, type Rec } from "./judge-verify-closed-base.js";
-import type { ExtJudgeIdentity } from "./judge-ext-types.js";
+import { checkKeys, dig, nat, txt, type Rec } from "./judge-verify-closed-base.js";
+import type { ExtJudgeIdentity, PrimaryJudges } from "./judge-ext-types.js";
 const SCHEMA = "INVALID_JUDGE_EXT_SCHEMA", ORDER = "INVALID_JUDGE_EXT_ORDER", ID = "INVALID_JUDGE_EXT_IDENTITY";
-const identityOf = (v: unknown): ExtJudgeIdentity => { const r = parseExtJudgeIdentity(v); return r.ok ? r.identity : need(false, ID, r.reason) as never; };
-export function checkExtManifestGroups(m: Rec, sealed: boolean): readonly Rec[] {
-  const n = (k: string): number => m[k] as number;
-  let prevGroup = "", prevScope = "", prevUnit = "";
-  (m.evidenceGroups as unknown[]).forEach((raw) => {
+const refusals = [SCHEMA, ORDER, ID, "INVALID_JUDGE_EXT_DIGEST", "INVALID_JUDGE_EXT_BYTES"].map((code) => ({ code, token: Symbol(code) }));
+export function requireManifest(condition: unknown, code: string): asserts condition {
+  if (!condition) throw refusals.find((refusal) => refusal.code === code)?.token;
+}
+export const manifestRefusal = (error: unknown): string => refusals.find((refusal) => refusal.token === error)?.code ?? SCHEMA;
+export function manifestIdentity(value: unknown): ExtJudgeIdentity {
+  const parsed = parseExtJudgeIdentity(value);
+  requireManifest(parsed.ok, ID);
+  return parsed.identity;
+}
+export function manifestPair(value: unknown): PrimaryJudges {
+  requireManifest(Array.isArray(value) && value.length === 2, ID);
+  return [manifestIdentity(value[0]), manifestIdentity(value[1])];
+}
+
+const ascending = (values: readonly (string | number)[]) => requireManifest(values.every((v, i) => i === 0 || values[i - 1]! < v), ORDER);
+
+export function checkExtManifestGroups(m: Rec, auditCounts?: readonly number[]): readonly Rec[] {
+  const groups = m.evidenceGroups as unknown[], total = m.auditJudgeUnitCount as number;
+  requireManifest(auditCounts === undefined ? total === 0 || groups.length === 1 :
+    Array.isArray(auditCounts) && auditCounts.length === groups.length && auditCounts.reduce((sum, n) => sum + n, 0) === total, SCHEMA);
+  ascending(groups.map((raw, index) => {
     const g = checkKeys(raw, ["budgetScopeId", "primaryJudges", "files"], ["tieBreaker"], "evidence group");
-    const pair = [identityOf((g.primaryJudges as unknown[])[0]), identityOf((g.primaryJudges as unknown[])[1])];
-    const tie = Object.hasOwn(g, "tieBreaker") ? identityOf(g.tieBreaker) : undefined;
-    need(txt(g.budgetScopeId) && Array.isArray(g.files) && g.files.length > 0, SCHEMA, "evidence group malformed");
-    need(pair[0]!.model !== pair[1]!.model && compareExtJudgeIdentity(pair[0]!, pair[1]!) < 0, ID,
-      "group primaries must be sorted distinct");
-    need((tie === undefined || (tie.model !== pair[0]!.model && tie.model !== pair[1]!.model)) && (!sealed || tie === undefined), ID,
-      "tie inconsistent");
-    let prevPop = -1;
-    (g.files as unknown[]).forEach((rawFile) => {
-      const f = checkKeys(rawFile, ["population", "semanticDigest", "fileSha256"], [], "evidence file binding");
-      need(POPULATIONS.includes(f.population as never) && dig(f.semanticDigest) && dig(f.fileSha256), SCHEMA,
-        "evidence file binding malformed");
-      const idx = POPULATIONS.indexOf(f.population as never);
-      need(idx > prevPop, ORDER, "group files must follow population order");
-      prevPop = idx;
-    });
-    const gkey = canonicalBytes([g.budgetScopeId, pair, tie ?? null]);
-    need(prevGroup < gkey, ORDER, "groups sorted unique");
-    prevGroup = gkey;
-  });
-  const files = (m.evidenceGroups as Rec[]).flatMap((g) => g.files as Rec[]);
-  const pops = files.map((f) => f.population);
-  need(pops.includes("audit") === (n("auditJudgeUnitCount") > 0) && pops.includes("diagnostic") === (n("diagnosticJudgeUnitCount") > 0) &&
-    pops.includes("residual") === (n("residualJudgeUnitCount") > 0), SCHEMA, "files present iff populations non-empty");
-  (m.budgetScopes as Rec[]).forEach((raw) => {
+    const [a, b] = manifestPair(g.primaryJudges);
+    const tie = Object.hasOwn(g, "tieBreaker") ? manifestIdentity(g.tieBreaker) : undefined;
+    requireManifest(a.model !== b.model && compareExtJudgeIdentity(a, b) < 0, ID);
+    requireManifest(!tie || (m.partition !== "eval-sealed" && tie.model !== a.model && tie.model !== b.model), ID);
+    requireManifest(txt(g.budgetScopeId) && Array.isArray(g.files) && g.files.length > 0, SCHEMA);
+    const bindings = g.files.map((f) => checkKeys(f, ["population", "semanticDigest", "fileSha256"], [], "evidence file binding"));
+    requireManifest(bindings.every((f) => POPULATIONS.includes(f.population as never) && dig(f.semanticDigest) && dig(f.fileSha256)), SCHEMA);
+    ascending(bindings.map((f) => POPULATIONS.indexOf(f.population as never)));
+    const count = auditCounts === undefined ? total : auditCounts[index];
+    requireManifest(nat(count) && bindings.some((f) => f.population === "audit") === (count! > 0), SCHEMA);
+    return canonicalBytes([g.budgetScopeId, [a, b], tie ?? null]);
+  }));
+  const files = (groups as Rec[]).flatMap((g) => g.files as Rec[]);
+  requireManifest(files.some((f) => f.population === "residual") === ((m.residualJudgeUnitCount as number) > 0) &&
+    files.some((f) => f.population === "diagnostic") === ((m.diagnosticJudgeUnitCount as number) > 0), SCHEMA);
+  ascending((m.budgetScopes as unknown[]).map((raw) => {
     const s = checkKeys(raw, ["budgetScopeId", "headlineCount", "uniqueHeadlineJudgeKeyCount", "kMax"], [], "scope");
-    need(txt(s.budgetScopeId) && nat(s.headlineCount) && nat(s.uniqueHeadlineJudgeKeyCount) && nat(s.kMax), SCHEMA,
-      "budget scope malformed");
-    need(prevScope < (s.budgetScopeId as string), ORDER, "budgetScopes must be sorted unique");
-    prevScope = s.budgetScopeId as string;
-  });
-  (m.obligationMappings as unknown[]).forEach((raw) => {
+    requireManifest(txt(s.budgetScopeId) && nat(s.headlineCount) && nat(s.uniqueHeadlineJudgeKeyCount) && nat(s.kMax), SCHEMA);
+    return s.budgetScopeId as string;
+  }));
+  ascending((m.obligationMappings as unknown[]).map((raw) => {
     const e = checkKeys(raw, ["unitId", "judgeKey", "population"], [], "obligation mapping");
-    need(txt(e.unitId) && dig(e.judgeKey) && POPULATIONS.includes(e.population as never), SCHEMA, "obligation mapping malformed");
-    need(prevUnit < (e.unitId as string), ORDER, "obligationMappings must be sorted unique");
-    prevUnit = e.unitId as string;
-  });
+    requireManifest(txt(e.unitId) && dig(e.judgeKey) && POPULATIONS.includes(e.population as never), SCHEMA);
+    return e.unitId as string;
+  }));
   return files;
 }
