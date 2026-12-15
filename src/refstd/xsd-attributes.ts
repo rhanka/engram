@@ -3,6 +3,7 @@
 // attribute never holds a particle, so this module never calls the particle
 // expansion: the dependency runs one way.
 import type { XmlElement } from "../diagram-pivot/xml-read.js";
+import { spend } from "./xsd-budget.js";
 import { xsdFail, type XsdResult } from "./xsd-load.js";
 import { attr, childLocal, ctxOf, onlyChildren, qnameOf, refKey, vocabChildren, type Ctx } from "./xsd-index.js";
 import { chainOf, typeOf, writeDatatype } from "./xsd-simple.js";
@@ -58,9 +59,11 @@ function globalOf(ref: string, ctx: Ctx, stack: readonly string[]): XsdResult<Fl
   const qname = qnameOf(ctx.namespace, ref);
   const key = refKey("attribute", qname);
   if (stack.includes(key)) return xsdFail("refstd-xsd-cycle", `global attribute cycle: ${ref}`, ref);
+  const held = spend(ctx.budget, stack, ref);
+  if (held !== null) return held;
   const declaration = ctx.index.attributes.get(qname);
   if (declaration === undefined) return xsdFail("refstd-xsd-unresolved-ref", `attribute not found: ${ref}`, ref);
-  return globalAttribute(declaration, ctxOf(ctx.index, qname, ctx.body), [...stack, key]);
+  return globalAttribute(declaration, ctxOf(ctx.index, qname, ctx.body, ctx.budget), [...stack, key]);
 }
 
 function attribute(element: XmlElement, ctx: Ctx, stack: readonly string[]): XsdResult<FlatAttribute> {
@@ -68,6 +71,10 @@ function attribute(element: XmlElement, ctx: Ctx, stack: readonly string[]): Xsd
   if (!use.ok) return use;
   const ref = attr(element, "ref");
   if (ref !== null) {
+    const stray = onlyChildren(element, []);
+    if (attr(element, "type") !== null || !stray.ok) {
+      return xsdFail("refstd-xsd-invalid", "attribute reference carries a type", ref);
+    }
     const target = globalOf(ref, ctx, stack);
     if (!target.ok) return target;
     const global = target.value;
@@ -96,6 +103,8 @@ export function attributeList(
 ): XsdResult<readonly FlatAttribute[]> {
   const list: FlatAttribute[] = [];
   for (const element of elements) {
+    const held = spend(ctx.budget, stack, childLocal(element));
+    if (held !== null) return held;
     const local = childLocal(element);
     if (local === "attribute") {
       const built = attribute(element, ctx, stack);
@@ -109,7 +118,7 @@ export function attributeList(
       if (stack.includes(key)) return xsdFail("refstd-xsd-cycle", `attributeGroup cycle: ${ref}`, ref);
       const definition = ctx.index.attributeGroups.get(qname);
       if (definition === undefined) return xsdFail("refstd-xsd-unresolved-ref", `attributeGroup not found: ${ref}`, ref);
-      const members = attributeList(vocabChildren(definition), ctxOf(ctx.index, qname, ctx.body), [...stack, key]);
+      const members = attributeList(vocabChildren(definition), ctxOf(ctx.index, qname, ctx.body, ctx.budget), [...stack, key]);
       if (!members.ok) return members;
       for (const member of members.value) append(list, member);
     } else {
