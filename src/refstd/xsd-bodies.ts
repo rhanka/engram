@@ -2,6 +2,7 @@
 // derivation step over its base, and the dispatch every other module calls. It
 // reads particles and attributes; they never read it back.
 import type { XmlElement } from "../diagram-pivot/xml-read.js";
+import { spend } from "./xsd-budget.js";
 import { xsdFail, type XsdResult } from "./xsd-load.js";
 import { CONTENT_ROOTS, attr, childLocal, ctxOf, onlyChildren, qnameOf, refKey, vocabChildren, type Ctx } from "./xsd-index.js";
 import { FACET_NAMES, chainFrom, facetList, simpleBody, writeDatatype, type Facet } from "./xsd-simple.js";
@@ -34,6 +35,7 @@ function stepParts(step: XmlElement): XsdResult<StepParts> {
 }
 
 function derivedBody(derived: XmlElement, ctx: Ctx, stack: readonly string[]): XsdResult<FlatBody> {
+  if (attr(derived, "mixed") !== null) return xsdFail("refstd-xsd-unsupported", "mixed content is outside the subset", childLocal(derived));
   const steps = vocabChildren(derived);
   const step = steps[0];
   if (steps.length !== 1 || step === undefined) {
@@ -64,7 +66,7 @@ function derivedBody(derived: XmlElement, ctx: Ctx, stack: readonly string[]): X
   }
   const key = refKey("type", qname);
   if (stack.includes(key)) return xsdFail("refstd-xsd-cycle", `type derivation cycle: ${base}`, base);
-  const inherited = complexBody(declaration, ctxOf(ctx.index, qname, ctx.body), [...stack, key]);
+  const inherited = complexBody(declaration, ctxOf(ctx.index, qname, ctx.body, ctx.budget), [...stack, key]);
   if (!inherited.ok) return inherited;
   const baseBody = inherited.value;
   if (baseBody.content !== "element-only" && baseBody.content !== "empty") {
@@ -95,6 +97,7 @@ function derivedBody(derived: XmlElement, ctx: Ctx, stack: readonly string[]): X
 }
 
 function complexBody(element: XmlElement, ctx: Ctx, stack: readonly string[]): XsdResult<FlatBody> {
+  if (attr(element, "mixed") !== null) return xsdFail("refstd-xsd-unsupported", "mixed content is outside the subset", "complexType");
   const children = vocabChildren(element);
   const derived = children.find((child) => {
     const local = childLocal(child);
@@ -126,6 +129,8 @@ function complexBody(element: XmlElement, ctx: Ctx, stack: readonly string[]): X
 }
 
 export function bodyOf(element: XmlElement, ctx: Ctx, stack: readonly string[]): XsdResult<FlatBody> {
+  const held = spend(ctx.budget, stack, childLocal(element));
+  if (held !== null) return held;
   const local = childLocal(element);
   if (local === "simpleType") return simpleBody(element, ctx, stack);
   if (local === "complexType") return complexBody(element, ctx, stack);
