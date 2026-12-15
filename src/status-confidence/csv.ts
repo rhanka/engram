@@ -73,13 +73,13 @@ function readRows<T>(text: unknown, header: readonly string[], rowOf: (row: read
   return ok(Object.freeze(values));
 }
 
-/** §SC8 writer boundary: a row set is plain data — a non-array input or a non-plain entry refuses, never throws. */
+/** §SC8 writer boundary: a row set is plain data — a non-array input or a non-plain entry refuses, never throws. An entry is an own data descriptor: a hole, an inherited slot and a getter all refuse. */
 function writeTable(name: string, header: readonly string[], input: unknown, rowOf: (raw: Rec) => Result<readonly string[]>): Result<string> {
   return guarded(name, `a ${name} set is plain data`, () => {
     if (!Array.isArray(input)) return malformed(name, `a ${name} set is an array of entries`);
     const rows: (readonly string[])[] = [];
     for (let index = 0; index < input.length; index += 1) {
-      const entry: unknown = Object.hasOwn(input, index) ? input[index] : undefined; if (!isRecord(entry) || !acyclic(entry)) return malformed(`${name}[]`, "an entry is its own, plain, acyclic data");
+      const entry: unknown = Object.getOwnPropertyDescriptor(input, index)?.value; if (!isRecord(entry) || !acyclic(entry)) return malformed(`${name}[]`, "an entry is its own, plain, acyclic data");
       const row = rowOf(entry); if (!row.ok) return refuse<string>(...row.diagnostics);
       rows.push(row.value);
     }
@@ -87,11 +87,11 @@ function writeTable(name: string, header: readonly string[], input: unknown, row
   });
 }
 
-/** The axes cell: one `{value, basis?}` object per present axis, serialised as RFC 8785 canonical text. */
+/** The axes cell: one `{value, basis?}` object per present axis, carrying the axis discriminator that names it, serialised as RFC 8785 canonical text. */
 function axesJcs(axes: Rec): Result<string> {
   const projected: Rec = {};
   for (const [axis, entry] of Object.entries(axes)) {
-    if (!isRecord(entry) || typeof entry.value !== "string" || (entry.axis !== undefined && entry.axis !== axis)) return malformed(`axes.${axis}`, "an axis cell names its own axis and carries a code");
+    if (!isRecord(entry) || typeof entry.value !== "string" || entry.axis !== axis) return malformed(`axes.${axis}`, "an axis cell names its own axis and carries a code");
     projected[axis] = typeof entry.basis === "string" ? { value: entry.value, basis: entry.basis } : { value: entry.value };
   }
   const jcs = tryCanonicalBytes(projected);
