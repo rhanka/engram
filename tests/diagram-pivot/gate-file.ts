@@ -63,9 +63,11 @@ export function encode(body: Body): Uint8Array {
   return new TextEncoder().encode(JSON.stringify(body));
 }
 
+// A BOM or an invalid UTF-8 byte is not a body: the decoder keeps the BOM
+// (`ignoreBOM`) so the JSON text fails to parse, and rejects bad sequences.
 export function decode(bytes: Uint8Array): Body | null {
   try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as Body;
+    return JSON.parse(new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(bytes)) as Body;
   } catch {
     return null;
   }

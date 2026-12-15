@@ -8,7 +8,7 @@
 // ids instead of publishing them as qualified (M2).
 import type { CodecDirection, Diags, PivotClass, Refused } from "./port.js";
 import type { GateCaseResult, GateCorpus, GateSubject } from "./gate.js";
-import { runGate } from "./gate.js";
+import { runGate, snapshotArray } from "./gate.js";
 import { compareCodePoints } from "./order.js";
 import { deepFreeze, invalid, refuse } from "./check-internal.js";
 
@@ -33,33 +33,36 @@ export interface QualifiedCodec {
 
 export type QualificationResult = { readonly status: "ok"; readonly codec: QualifiedCodec } | Refused;
 
-/** The declared `R` ids, sorted and distinct; a malformed list is refused. */
-const ontologyOf = (subject: GateSubject): { readonly status: "ok"; readonly rows: readonly string[] } | Refused => {
-  const declared = subject?.ontology;
-  const known = (row: unknown): row is string => typeof row === "string" && ONTOLOGY_ROWS.includes(row);
-  if (!Array.isArray(declared) || declared.length === 0 || !declared.every(known)) {
-    return refuse([invalid("ontology", "ontology is a non-empty array of R ids, R01 to R28")]);
-  }
-  return { status: "ok", rows: Object.freeze([...new Set(declared)].sort(compareCodePoints)) };
+const arrSort = Array.prototype.sort;
+const knownRow = (row: unknown): row is string => { if (typeof row !== "string") return false; for (let i = 0; i < ONTOLOGY_ROWS.length; i += 1) if (ONTOLOGY_ROWS[i] === row) return true; return false; };
+const refuseOntology = (): Refused => refuse([invalid("ontology", "ontology is a non-empty array of R ids, R01 to R28")]);
+const deepCopy = (value: QualifiedCodec): QualifiedCodec => deepFreeze(JSON.parse(JSON.stringify(value)) as QualifiedCodec);
+
+/** The declared `R` ids from a snapshot array, sorted and distinct; a malformed list is refused. */
+const ontologyRows = (value: unknown): { readonly status: "ok"; readonly rows: readonly string[] } | Refused => {
+  const snapshot = snapshotArray(value);
+  if (snapshot === null || snapshot.length === 0) return refuseOntology();
+  const rows: string[] = [];
+  for (let i = 0; i < snapshot.length; i += 1) { const row = snapshot[i]; if (!knownRow(row)) return refuseOntology(); let seen = false; for (let j = 0; j < rows.length; j += 1) if (rows[j] === row) seen = true; if (!seen) rows.push(row); }
+  arrSort.call(rows, compareCodePoints);
+  return { status: "ok", rows };
 };
 
-/** Runs the gate and seals what it proved, with the ontology it was given. */
+/** Runs the gate on a snapshot subject and seals what it proved, with the ontology it was given. */
 export function qualifyCodec(subject: GateSubject, corpus: GateCorpus): QualificationResult {
-  const descriptor = subject?.descriptor;
-  if (typeof descriptor?.id !== "string") return refuse([invalid("", "a qualified codec carries a descriptor")]);
-  const ontology = ontologyOf(subject);
-  if (ontology.status !== "ok") return ontology;
-  const verdict = runGate(subject, corpus);
-  const codec: QualifiedCodec = {
-    id: descriptor.id,
-    contract: String(descriptor.contract),
-    pivot: verdict.pivot,
-    directions: [...verdict.directions],
-    ontology: [...ontology.rows],
-    cases: verdict.cases,
-    diagnostics: [...verdict.diagnostics],
-  };
-  return { status: "ok", codec: deepFreeze(codec) };
+  try {
+    const { descriptor, ontology, codec } = (subject ?? {}) as GateSubject;
+    const id: unknown = descriptor?.id;
+    if (typeof id !== "string") return refuse([invalid("", "a qualified codec carries a descriptor")]);
+    const rows = ontologyRows(ontology);
+    if (rows.status !== "ok") return rows;
+    const { contract, pivot, directions } = descriptor;
+    const contractText = String(contract);
+    const snapshotSubject = { descriptor: { id, contract: contractText, pivot, directions }, ontology: rows.rows, codec: { exportFiles: codec?.exportFiles, importFile: codec?.importFile } } as unknown as GateSubject;
+    const verdict = runGate(snapshotSubject, corpus);
+    const record: QualifiedCodec = { id, contract: contractText, pivot: verdict.pivot, directions: verdict.directions, ontology: rows.rows, cases: verdict.cases, diagnostics: verdict.diagnostics };
+    return { status: "ok", codec: deepCopy(record) };
+  } catch { return refuse([invalid("", "a qualified codec carries a descriptor")]); }
 }
 
 export interface QualificationRegistry {
@@ -78,16 +81,16 @@ export function createQualificationRegistry(): QualificationRegistry {
       const id = qualified.codec.id;
       if (codecs.has(id)) return refuse([{ kind: "refused", code: "codec-duplicate", message: `codec already qualified: ${id}`, path: "codec" }]);
       codecs.set(id, qualified.codec);
-      return qualified;
+      return { status: "ok", codec: deepCopy(qualified.codec) };
     },
     resolve(id) {
       const found = codecs.get(id);
       return found === undefined
         ? refuse([{ kind: "refused", code: "codec-unknown", message: `unknown codec: ${id}`, path: "codec" }])
-        : { status: "ok", codec: found };
+        : { status: "ok", codec: deepCopy(found) };
     },
     list() {
-      return Object.freeze([...codecs.values()].sort((left, right) => compareCodePoints(left.id, right.id)));
+      return Object.freeze([...codecs.values()].sort((left, right) => compareCodePoints(left.id, right.id)).map(deepCopy));
     },
   };
 }
