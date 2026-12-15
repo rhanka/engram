@@ -52,6 +52,10 @@ describe("refstd/compose-table RED suite (N4)", () => {
   it("refuses no-counterpart on org->core, undetermined inputs, non-strings, and prototype keys without throwing", () => {
     const invalidInputs: readonly [unknown, unknown][] = [
       ["no-counterpart", "same"],
+      ["no-counterpart", "org-broader"],
+      ["no-counterpart", "org-narrower"],
+      ["no-counterpart", "partial"],
+      ["no-counterpart", "no-counterpart"],
       ["undetermined", "same"],
       ["same", "undetermined"],
       ["unknown", "same"],

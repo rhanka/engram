@@ -10,11 +10,16 @@ import type {
   OrgToCoreMappingInput,
 } from "./compose-types.js";
 import {
-  EMPTY_SUMMARY,
+  ALLOWED_BR_KEYS,
+  ALLOWED_OC_KEYS,
+  ALLOWED_OPTS_KEYS,
   buildPinnedReleaseSet,
   compareCodePoints,
   compareComposedRows,
   composeDiag,
+  emptySummary,
+  readClosedArray,
+  readClosedObject,
   relKey,
   scopeKey,
   validateDigestPins,
@@ -25,7 +30,7 @@ import type { MappingRow } from "./mapping-types.js";
 export * from "./compose-types.js";
 
 function failResult(diags: readonly EngramDiagnostic[]): ComposeMappingsResult {
-  return { ok: false, coreDigest: "", registryDigest: "", rows: [], summary: EMPTY_SUMMARY, diagnostics: sortDiagnostics(diags) };
+  return { ok: false, coreDigest: "", registryDigest: "", rows: [], summary: emptySummary(), diagnostics: sortDiagnostics(diags) };
 }
 
 /** Compose org->core and core->standard mappings with pinning, conflicts, overrides, and deterministic ordering; never throws. */
@@ -36,19 +41,29 @@ export function composeMappings(
 ): ComposeMappingsResult {
   try {
     const diags: EngramDiagnostic[] = [];
-    if (!orgToCore || typeof orgToCore !== "object" || !bridge || typeof bridge !== "object") {
-      return failResult([composeDiag("refstd-input-invalid", "", "compose", "orgToCore and bridge inputs must be objects.")]);
+    const ocSnap = readClosedObject(orgToCore, ALLOWED_OC_KEYS);
+    const brSnap = readClosedObject(bridge, ALLOWED_BR_KEYS);
+    if (!ocSnap || !brSnap) {
+      return failResult([composeDiag("refstd-input-invalid", "", "compose", "orgToCore and bridge inputs must be closed objects.")]);
     }
-    const optsObj = Array.isArray(directOrOptions) ? { direct: directOrOptions } : (directOrOptions as Record<string, unknown> | undefined);
-    const pins = validateDigestPins(orgToCore as unknown as Record<string, unknown>, bridge as unknown as Record<string, unknown>, optsObj, diags);
-    const ocParsed = validateRowList(orgToCore.rows, "orgToCore", diags);
-    const brParsed = validateRowList(bridge.rows, "bridge", diags);
-    const pinnedSet = buildPinnedReleaseSet(bridge as unknown as Record<string, unknown>, brParsed.rows, diags);
-    const ocInvalid = !Array.isArray(orgToCore.rows) || ocParsed.rows.length !== orgToCore.rows.length || ocParsed.validEach.some((v) => !v);
-    const brInvalid = !Array.isArray(bridge.rows) || brParsed.rows.length !== bridge.rows.length || brParsed.validEach.some((v) => !v);
-    if (!pins || ocInvalid || brInvalid) return failResult(diags);
+    let optsSnap: Record<string, unknown> | undefined;
+    if (directOrOptions !== undefined) {
+      if (Array.isArray(directOrOptions)) {
+        const dirArr = readClosedArray(directOrOptions);
+        if (!dirArr) return failResult([composeDiag("refstd-input-invalid", "/direct", "direct", "direct rows must be a closed array.")]);
+        optsSnap = { direct: dirArr };
+      } else {
+        optsSnap = readClosedObject(directOrOptions, ALLOWED_OPTS_KEYS) ?? undefined;
+        if (!optsSnap) return failResult([composeDiag("refstd-input-invalid", "/options", "compose", "compose options must be a closed object.")]);
+      }
+    }
+    const pins = validateDigestPins(ocSnap, brSnap, optsSnap, diags);
+    const ocParsed = validateRowList(ocSnap["rows"], "orgToCore", diags);
+    const brParsed = validateRowList(brSnap["rows"], "bridge", diags);
+    const pinnedSet = buildPinnedReleaseSet(brSnap, brParsed.rows, diags);
+    if (!pins || !ocParsed.ok || !brParsed.ok || diags.length > 0) return failResult(diags);
 
-    const directRaw = optsObj?.["direct"];
+    const directRaw = optsSnap?.["direct"];
     const validDirect: MappingRow[] = [];
     if (directRaw !== undefined) {
       const dirParsed = validateRowList(directRaw, "direct", diags);
@@ -69,8 +84,8 @@ export function composeMappings(
       bridgeByCore.set(b.org_ref, list);
     }
     const candByScope = new Map<string, PathCand[]>();
+    // Rule 3: org->core no-counterpart has reference_ref === "" (never in bridgeByCore) and composeMatch refuses it.
     for (const a of ocParsed.rows) {
-      if (a.match === "no-counterpart") continue;
       for (const b of bridgeByCore.get(a.reference_ref) ?? []) {
         const res = composeMatch(a.match, b.match);
         if (!res.ok) continue;
@@ -106,7 +121,7 @@ export function composeMappings(
       summary: { total: outRows.length, covered, absent, undetermined },
       diagnostics: sortDiagnostics(diags),
     };
-  } catch (err) {
-    return failResult([composeDiag("refstd-input-invalid", "", "compose", err instanceof Error ? err.message : "Composition failed.")]);
+  } catch {
+    return failResult([composeDiag("refstd-input-invalid", "", "compose", "Composition input could not be read.")]);
   }
 }
