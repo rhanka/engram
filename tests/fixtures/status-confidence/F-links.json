@@ -1,0 +1,47 @@
+{
+  "ctx": {
+    "ontology": "engram.test/ontology",
+    "registry": "engram.test/registry",
+    "prefix": "link-",
+    "allowedHosts": ["example.com", "docs.example.org"]
+  },
+  "internal": {
+    "kind": "internal",
+    "sourceId": "SRC-1",
+    "target": "entity/a/b",
+    "label": "Entity link",
+    "rel": "see-also"
+  },
+  "external": {
+    "kind": "external",
+    "sourceId": "SRC-1",
+    "target": "https://example.com/spec",
+    "label": "Spec",
+    "rel": "definition",
+    "locator": { "page": 2, "slide": 3, "tab": "main", "line": 7 }
+  },
+  "source": {
+    "citationId": "CIT-1",
+    "link": {
+      "kind": "external",
+      "sourceId": "SRC-1",
+      "target": "https://example.com/spec",
+      "label": "Spec source",
+      "rel": "source"
+    }
+  },
+  "twinA": {
+    "kind": "internal",
+    "sourceId": "SRC-A",
+    "target": "view/VIEW-1",
+    "label": "Twin",
+    "rel": "see-also"
+  },
+  "twinB": {
+    "kind": "internal",
+    "sourceId": "SRC-B",
+    "target": "view/VIEW-1",
+    "label": "Twin",
+    "rel": "see-also"
+  }
+}
