@@ -1,3 +1,5 @@
+import { types } from 'node:util';
+
 type CapabilityStatus = 'supported' | 'partial' | 'not-supported' | 'unknown';
 
 function capability(id: string, status: CapabilityStatus, limit: string, ...evidence: string[]) {
@@ -64,11 +66,14 @@ export function canEnableLiveHandover(required: readonly string[]):
   const unproven: string[] = [];
   const unknown: string[] = [];
   try {
-    if (!Array.isArray(required)) return malformed;
+    if (types.isProxy(required) || !Array.isArray(required)) return malformed;
     const count = required.length;
     if (!Number.isInteger(count) || count < 1 || count > 0xffffffff) return malformed;
     for (let index = 0; index < count; index++) {
-      const id = required[index];
+      if (!Object.hasOwn(required, index)) return malformed;
+      const entry = Object.getOwnPropertyDescriptor(required, index);
+      if (!entry || !Object.hasOwn(entry, 'value')) return malformed;
+      const id: unknown = entry.value;
       if (typeof id !== 'string') return malformed;
       const item = HANDOVER_CAPABILITY_STATEMENT_V1.items.find((capability) => capability.id === id);
       if (!item) unknown.push(id);
