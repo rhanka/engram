@@ -450,6 +450,53 @@ describe("corpus publication fence", () => {
     expect(tickets(path)).toEqual([]);
   });
 
+  it("r3_b2 refuses a noncanonical birth string instead of evicting a live holder", async () => {
+    const root = workdir();
+    const path = headPath(root);
+    const dir = ticketsOf(path);
+    mkdirSync(dir, { recursive: true });
+    // The counter-example: `"invalid"` is a nonempty string, so it passed validation, then
+    // mismatched the live holder's own identity and evicted the holder of a live pid.
+    for (const [index, birth] of ["invalid", "12 ", " 12", "1e5", "+1", "-1", "0x1f", "007"].entries()) {
+      const name = `${process.pid}-birth-${index}.json`;
+      writeFileSync(join(dir, name), JSON.stringify({ pid: process.pid, birth, choosing: false, number: 0 }));
+      await expect(acquireCorpusHeadFence(path, { timeoutMs: 2000 }))
+        .rejects.toMatchObject({ code: "FENCE_UNAVAILABLE" });
+      // Exclusion is preserved: a birth no identity can equal is never read as a mismatch.
+      expect(tickets(path)).toEqual([name]);
+      rmSync(join(dir, name), { force: true });
+    }
+
+    const fence = await acquireCorpusHeadFence(path, { timeoutMs: 2000 });
+    expect(tickets(path)).toEqual([basename(fence.ticketPath)]);
+    fence.release();
+    expect(tickets(path)).toEqual([]);
+  });
+
+  it("r3_closed refuses an unreadable ticket entry instead of throwing out of the fence", async () => {
+    const root = workdir();
+    const path = headPath(root);
+    const dir = ticketsOf(path);
+    // A hostile entry passes the `.json` filter and cannot be read as a ticket at all.
+    const name = `${process.pid}-unreadable.json`;
+    mkdirSync(join(dir, name, "nested"), { recursive: true });
+    await expect(acquireCorpusHeadFence(path, { timeoutMs: 2000 }))
+      .rejects.toMatchObject({ code: "FENCE_UNAVAILABLE" });
+    // A closed result: no raw `EISDIR` escapes, and no ticket of ours is left behind.
+    expect(readdirSync(dir)).toEqual([name]);
+
+    // A payload that is no ticket object at all is refused the same way, never thrown.
+    rmSync(join(dir, name), { recursive: true, force: true });
+    for (const [index, payload] of ["null", "[]", "\"x\"", "{}"].entries()) {
+      const file = `${process.pid}-payload-${index}.json`;
+      writeFileSync(join(dir, file), payload);
+      await expect(acquireCorpusHeadFence(path, { timeoutMs: 2000 }))
+        .rejects.toBeInstanceOf(CorpusFenceRefusal);
+      expect(readdirSync(dir)).toEqual([file]);
+      rmSync(join(dir, file), { force: true });
+    }
+  });
+
   it("refuses a malformed live ticket instead of admitting it into the bakery order", async () => {
     const root = workdir();
     const path = headPath(root);

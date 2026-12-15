@@ -59,12 +59,13 @@ function identityOf(pid: unknown): string | "dead" | "alive" | "unknown" {
   }
 }
 
-/** A ticket is admissible only with every field the bakery order reads, in numeric bounds. */
+/** A ticket is admissible only with every field the bakery order reads, canonical and in bounds. */
 function isTicket(value: unknown): value is Ticket {
-  const ticket = value as Ticket;
-  return typeof ticket?.pid === "number" && Number.isInteger(ticket.pid) && ticket.pid > 0
-    && typeof ticket.birth === "string" && ticket.birth.length > 0
-    && typeof ticket.choosing === "boolean" && Number.isSafeInteger(ticket.number) && ticket.number >= 0;
+  const { pid, birth, choosing, number } = (value ?? {}) as Ticket;
+  return typeof pid === "number" && Number.isInteger(pid) && pid > 0
+    // A birth is a kernel `starttime`: only a canonical unsigned decimal can be compared.
+    && typeof birth === "string" && /^(?:0|[1-9][0-9]*)$/.test(birth)
+    && typeof choosing === "boolean" && Number.isSafeInteger(number) && number >= 0;
 }
 
 async function publishTicket(full: string, deadline: number, pollMs: number, birth: string): Promise<CorpusHeadFence> {
@@ -95,7 +96,7 @@ async function publishTicket(full: string, deadline: number, pollMs: number, bir
       if (identity === "unknown") throw new CorpusFenceRefusal("FENCE_UNAVAILABLE", `corpus fence cannot identify the holder of ${file} at ${full}`);
       // A hidden live holder's birth is incomparable, so only a proved death evicts its ticket.
       if (identity === "dead" || (identity !== "alive" && identity !== parsed.birth)) { rmSync(ticket, { force: true }); return []; }
-      return [[file, parsed]];
+      return [[file, { pid: parsed.pid, birth: parsed.birth, choosing: parsed.choosing, number: parsed.number }]];
     });
   try {
     write();
@@ -112,7 +113,9 @@ async function publishTicket(full: string, deadline: number, pollMs: number, bir
     return { headPath: full, ticketPath: path, release: () => rmSync(path, { force: true }) };
   } catch (error) {
     rmSync(path, { force: true });
-    throw error;
+    // Any failure that is no refusal is still a closed result: the ticket order was never held.
+    if (error instanceof CorpusFenceRefusal) throw error;
+    throw new CorpusFenceRefusal("FENCE_UNAVAILABLE", `corpus fence cannot order the tickets at ${full}`);
   }
 }
 
