@@ -19,6 +19,10 @@ const guarded = <T>(path: string, detail: string, run: () => Result<T>): Result<
   try { return run(); } catch { return malformed(path, detail); }
 };
 
+/** §SC8: the context is read inside `guarded`, so a throwing getter (or a junk context) refuses at every row count. */
+const contextOk = (ctx: unknown): boolean => isRecord(ctx) && typeof ctx.ontology === "string" && typeof ctx.registry === "string";
+const checkedContext = (ctx: unknown): Result<boolean> => guarded("ctx", "a validation context carries its ontology and registry", () => (contextOk(ctx) ? ok(true) : malformed("ctx", "a validation context carries its ontology and registry")));
+
 /** RFC 4180: a cell carrying a quote, a comma or a line break is quoted and its quotes are doubled. */
 function table(header: readonly string[], rows: Rows): string {
   const cell = (text: string): string => (/[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text);
@@ -28,7 +32,7 @@ function table(header: readonly string[], rows: Rows): string {
 /** RFC 4180 records: a quoted cell keeps its commas, CR/LF and doubled quotes; a stray or open quote is malformed. */
 function parseTable(text: unknown): Result<Rows> {
   if (typeof text !== "string") return malformed("csv", "csv input is text");
-  const quoted = /"((?:[^"]|"")*)"/y;
+  const quoted = /"((?:[^"]|"")*)"(?=[,\r\n]|$)/y;
   const records: string[][] = [];
   let record: string[] = [];
   let field = "";
@@ -38,7 +42,7 @@ function parseTable(text: unknown): Result<Rows> {
       if (field !== "") return malformed("csv", "a quote opens a cell, it never continues one");
       quoted.lastIndex = index;
       const match = quoted.exec(text);
-      if (match === null) return malformed("csv", "a quoted cell is never closed");
+      if (match === null) return malformed("csv", "a quoted cell ends at a delimiter, a record end or the end of text");
       field = match[1]!.replaceAll('""', '"');
       index += match[0].length - 1;
     } else if (char === "," || char === "\r" || char === "\n") {
@@ -74,8 +78,8 @@ function writeTable(name: string, header: readonly string[], input: unknown, row
   return guarded(name, `a ${name} set is plain data`, () => {
     if (!Array.isArray(input)) return malformed(name, `a ${name} set is an array of entries`);
     const rows: (readonly string[])[] = [];
-    for (const entry of input as readonly unknown[]) {
-      if (!isRecord(entry) || !acyclic(entry)) return malformed(`${name}[]`, "an entry is plain, acyclic data");
+    for (let index = 0; index < input.length; index += 1) {
+      const entry: unknown = Object.hasOwn(input, index) ? input[index] : undefined; if (!isRecord(entry) || !acyclic(entry)) return malformed(`${name}[]`, "an entry is its own, plain, acyclic data");
       const row = rowOf(entry); if (!row.ok) return refuse<string>(...row.diagnostics);
       rows.push(row.value);
     }
@@ -87,7 +91,7 @@ function writeTable(name: string, header: readonly string[], input: unknown, row
 function axesJcs(axes: Rec): Result<string> {
   const projected: Rec = {};
   for (const [axis, entry] of Object.entries(axes)) {
-    if (!isRecord(entry) || typeof entry.value !== "string") return malformed(`axes.${axis}`, "an axis cell carries a code");
+    if (!isRecord(entry) || typeof entry.value !== "string" || (entry.axis !== undefined && entry.axis !== axis)) return malformed(`axes.${axis}`, "an axis cell names its own axis and carries a code");
     projected[axis] = typeof entry.basis === "string" ? { value: entry.value, basis: entry.basis } : { value: entry.value };
   }
   const jcs = tryCanonicalBytes(projected);
@@ -142,7 +146,7 @@ export function csvToAnnotations(c: string, v: VocabularyDoc): Result<readonly A
 
 /** §SC8 link table: `source_id` on every row — a link without its typed association cannot be written. */
 export function linksToCsv(l: readonly Link[], ctx: LinkValidationContext): Result<string> {
-  if (!isRecord(ctx) || typeof ctx.ontology !== "string" || typeof ctx.registry !== "string") return malformed("ctx", "a validation context carries its ontology and registry");
+  const checked = checkedContext(ctx); if (!checked.ok) return refuse<string>(...checked.diagnostics);
   return writeTable("links", LINK_HEADER, l, (raw) => {
     const { id, kind, rel, target, label, sourceId, locator } = raw;
     if (typeof sourceId !== "string" || sourceId === "") return refusal("SC_LINK_SOURCE_MISSING", "links[].source_id", "a link carries its source association");
@@ -169,5 +173,6 @@ function rowToLink(row: readonly string[], ctx: LinkValidationContext): Result<L
 
 /** §SC8 link import: fixed columns, every link restored with its source association and revalidated. */
 export function csvToLinks(c: string, ctx: LinkValidationContext): Result<readonly Link[]> {
+  const checked = checkedContext(ctx); if (!checked.ok) return refuse<readonly Link[]>(...checked.diagnostics);
   return guarded("csv", "csv input is text", () => readRows(c, LINK_HEADER, (row) => rowToLink(row, ctx)));
 }
