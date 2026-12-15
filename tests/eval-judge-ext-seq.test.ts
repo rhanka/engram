@@ -60,11 +60,11 @@ function fake(...answers: (string | undefined)[]) {
   };
   return { run, requests, seats: () => requests.map(({ seat }) => seat.seatId) };
 }
-it.each(["J-EQUIV", "J-CLASS"])("registers ext-run and refuses %s before reading files", async (judgeType) => {
+it("registers ext-run and refuses an unknown judge type before reading files", async () => {
   const program = new Command();
   registerJudgeCommands(program);
-  const args = ["judge", "ext-run", "--judge-type", judgeType, "--input", "missing", "--catalog", "missing", "--entry", "x", "--out", "missing"];
-  await expect(program.parseAsync(args, { from: "user" })).rejects.toMatchObject({ code: "JUDGE_TYPE_NOT_YET" });
+  const args = ["judge", "ext-run", "--judge-type", "unknown", "--input", "missing", "--catalog", "missing", "--entry", "x", "--out", "missing"];
+  await expect(program.parseAsync(args, { from: "user" })).rejects.toMatchObject({ code: "INVALID_JUDGE_TYPE" });
 });
 it("resolves agreement after exactly two ordered primary calls", async () => {
   const port = fake(yes, yes);
