@@ -1,16 +1,17 @@
 import type { CodecOptions } from "./codec-types.js";
 import type { ParticleNode } from "./grammar.js";
-import { compareCodePoints } from "./record.js";
 import { modelOf, type GrammarAnalysis } from "./gen-grammar.js";
-import type { BuildOverride } from "./gen-tree.js";
+import type { BuildOverride } from "./gen-overrides.js";
 import type { ValueHints } from "./gen-types.js";
 import { invalidSpecsFor } from "./gen-values.js";
 
-export interface MutationTarget {
+interface MutationRequirement {
   readonly recordPath: string;
   readonly constraint: string;
-  readonly override: BuildOverride;
+  readonly overrides: readonly BuildOverride[];
 }
+
+type AddConstraint = (recordPath: string, constraint: string, ...overrides: BuildOverride[]) => void;
 
 function firstNames(node: ParticleNode, out = new Set<string>()): Set<string> {
   if (node.kind === "element") { out.add(node.name); return out; }
@@ -36,7 +37,7 @@ function walkMutationParticle(
   g: GrammarAnalysis,
   codec: CodecOptions,
   hints: ValueHints,
-  add: (recordPath: string, constraint: string, override: BuildOverride) => void,
+  add: AddConstraint,
   choiceCap: number | "unbounded" = 1,
   parentChoiceZero = false,
 ): void {
@@ -49,6 +50,7 @@ function walkMutationParticle(
     const count = choiceCap === 1 || gap ? node.max + 1 : choiceCap === "unbounded" ? null : node.max * choiceCap + 1;
     if (count !== null) add(node.path, "max-occurs", { kind: "occur", path: node.path, count });
   }
+  if (node.max === 0) return;
   if (node.kind === "element") {
     if (!node.nillable) add(node.path, "not-nillable", { kind: "elem-nil", elemPath: node.path, withContent: false });
     else if (node.fixed == null) add(node.path, "nil-with-content", { kind: "elem-nil", elemPath: node.path, withContent: true });
@@ -78,18 +80,22 @@ function walkMutationParticle(
   for (const c of node.children) walkMutationParticle(c, g, codec, hints, add, nextCap, nextZero);
 }
 
-export function collectMutationTargets(g: GrammarAnalysis, codec: CodecOptions, hints: ValueHints): MutationTarget[] {
-  const targets: MutationTarget[] = [];
-  const add = (recordPath: string, constraint: string, override: BuildOverride) => { targets.push({ recordPath, constraint, override }); };
+export function collectMutationPlan(g: GrammarAnalysis, codec: CodecOptions, hints: ValueHints): Map<string, MutationRequirement> {
+  const plan = new Map<string, MutationRequirement>();
+  // Keep the requirement even if no declaration use can host a witness.
+  const add: AddConstraint = (recordPath, constraint, ...overrides) => {
+    plan.set(`${recordPath}::${constraint}`, { recordPath, constraint, overrides });
+  };
   add(g.root.path, "root-name", { kind: "root-name" });
   if (!g.root.nillable) add(g.root.path, "not-nillable", { kind: "elem-nil", elemPath: g.root.path, withContent: false });
   else if (g.root.fixed == null) add(g.root.path, "nil-with-content", { kind: "elem-nil", elemPath: g.root.path, withContent: true });
-  if (g.root.fixed != null) {
+  if (g.root.fixed != null || !g.models.has(g.root.type)) {
     for (const s of invalidSpecsFor(modelOf(g.models, g.root.type), g.root, codec, hints, true)) {
       add(g.root.path, s.constraint, { kind: "elem-value", elemPath: g.root.path, value: s.value });
     }
   }
   for (const [typePath, model] of g.models) {
+    const usages = g.typeUsers.get(typePath) ?? [];
     if (model.content === "element-only") {
       add(typePath, "unknown-element", { kind: "unknown-element", typePath });
       add(typePath, "unknown-attribute", { kind: "attr", typePath, mode: "unknown" });
@@ -97,19 +103,20 @@ export function collectMutationTargets(g: GrammarAnalysis, codec: CodecOptions, 
       add(typePath, "empty-content", { kind: "empty-content", typePath });
       add(typePath, "unknown-attribute", { kind: "attr", typePath, mode: "unknown" });
     } else {
-      const usage = g.typeUsers.get(typePath);
-      if (usage && !usage.attrPath) {
+      if (usages.some((usage) => !usage.attrPath)) {
         add(typePath, "unexpected-child-element", { kind: "unknown-element", typePath });
-        for (const s of invalidSpecsFor(model, {}, codec, hints, false)) {
-          add(typePath, s.constraint, { kind: "elem-value", elemPath: usage.elemPath, value: s.value });
-        }
-      } else if (usage?.attrPath && usage.ownerTypePath) {
-        for (const s of invalidSpecsFor(model, {}, codec, hints, false)) {
-          add(typePath, s.constraint, { kind: "attr", typePath: usage.ownerTypePath, attrPath: usage.attrPath, mode: "value", value: s.value });
-        }
+        if (model.content === "simple-content") add(typePath, "unknown-attribute", { kind: "attr", typePath, mode: "unknown" });
+      }
+      for (const s of invalidSpecsFor(model, {}, codec, hints, false)) {
+        const overrides = usages.filter((usage) => usage.fixed == null).map((usage): BuildOverride =>
+          usage.attrPath && usage.ownerTypePath
+            ? { kind: "attr", typePath: usage.ownerTypePath, attrPath: usage.attrPath, mode: "value", value: s.value }
+            : { kind: "elem-value", elemPath: usage.elemPath, value: s.value });
+        add(typePath, s.constraint, ...overrides);
       }
     }
     for (const a of model.attributes) {
+      if (a.use === "optional") add(a.path, "attribute-name", { kind: "attr", typePath, attrPath: a.path, mode: "rename" });
       if (a.use === "required") add(a.path, "attribute-required", { kind: "attr", typePath, attrPath: a.path, mode: "absent" });
       if (a.use === "prohibited") { add(a.path, "attribute-prohibited", { kind: "attr", typePath, attrPath: a.path, mode: "prohibited" }); continue; }
       const am = modelOf(g.models, a.type);
@@ -121,5 +128,8 @@ export function collectMutationTargets(g: GrammarAnalysis, codec: CodecOptions, 
     }
     if (model.root) walkMutationParticle(model.root, g, codec, hints, add);
   }
-  return targets.sort((a, b) => compareCodePoints(`${a.recordPath}::${a.constraint}`, `${b.recordPath}::${b.constraint}`));
+  for (const path of g.unreachableRecords) {
+    plan.set(`record:${path}::unreachable`, { recordPath: path, constraint: "unreachable", overrides: [] });
+  }
+  return plan;
 }

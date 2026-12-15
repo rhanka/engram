@@ -77,7 +77,7 @@ export function validValueFor(
   if (model.enumValues.length > 0) return toMsgValue(base, model.enumValues[0]!, codec);
   if (hints.valid) {
     try {
-      const custom = hints.valid(model.datatype, { typePath: model.typePath, enumValues: model.enumValues });
+      const custom = hints.valid(model.datatype, { typePath: model.typePath, enumValues: [...model.enumValues] });
       if (typeof custom === "string") return toMsgValue(base, custom, codec);
     } catch { /* fall through */ }
   }
@@ -133,8 +133,8 @@ export function invalidSpecsFor(
   if (facets.has("fractionDigits")) out.push({ constraint: "fractionDigits", value: `0.${"1".repeat(Number(facets.get("fractionDigits")) + 1)}` });
   if (facets.has("pattern")) {
     let custom: string | undefined;
-    try { custom = hints.invalid?.(model.datatype, { typePath: model.typePath, enumValues: model.enumValues }); } catch { custom = undefined; }
-    out.push({ constraint: "pattern", value: custom ?? "!!pattern_mismatch!!" });
+    try { custom = hints.invalid?.(model.datatype, { typePath: model.typePath, enumValues: [...model.enumValues] }); } catch { custom = undefined; }
+    out.push({ constraint: "pattern", value: typeof custom === "string" ? custom : "!!pattern_mismatch!!" });
   }
   const lex = lexicalInvalid(base);
   if (lex !== null) out.push({ constraint: "datatype-lexical", value: lex });
