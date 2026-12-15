@@ -9,9 +9,7 @@ import type { Link, LinkValidationContext } from "../src/status-confidence/link-
 import { buildLink } from "../src/status-confidence/links.js";
 import { loadVocabulary, type VocabularyDoc } from "../src/status-confidence/vocabulary.js";
 
-const fixtureText = (name: string): string =>
-  readFileSync(new URL(`./fixtures/status-confidence/${name}`, import.meta.url), "utf8");
-const fixture = (name: string): Record<string, unknown> => JSON.parse(fixtureText(name)) as Record<string, unknown>;
+const fixture = (name: string): Record<string, unknown> => JSON.parse(readFileSync(new URL(`./fixtures/status-confidence/${name}`, import.meta.url), "utf8")) as Record<string, unknown>;
 const codes = (r: Result<unknown>): readonly string[] => (r.ok ? [] : r.diagnostics.map((d) => d.code));
 const value = <T>(r: Result<T>): T => {
   if (!r.ok) throw new Error(`refused: ${codes(r).join(",")}`);
@@ -168,4 +166,7 @@ describe("csv boundaries", () => {
   it("r1_writer-refuses-foreign-axis-discriminator", () => expect(codes(annotationsToCsv([{ ...ann(), axes: { scope: { axis: "authority", value: "general" } } }] as never))).toEqual(["SC_CSV_MALFORMED"]));
   it("r1_links-context-checked-without-rows", () => expect(codes(csvToLinks(LINK_HEADER, null as never))).toEqual(["SC_CSV_MALFORMED"]));
   it("r1_writer-refuses-missing-source-id", () => expect(codes(linksToCsv([{ ...internal, sourceId: undefined }] as never, ctx))).toEqual(["SC_LINK_SOURCE_MISSING"]));
+  // fix r2: own means an own *data* descriptor, and an axis cell names its axis even when the key agrees.
+  it("r2_writer-refuses-accessor-entry", () => expect(codes(linksToCsv(Object.defineProperty([], "0", { get: () => internal }) as never, ctx))).toEqual(["SC_CSV_MALFORMED"]));
+  it("r2_writer-refuses-axis-without-discriminator", () => expect(codes(annotationsToCsv([{ ...ann(), axes: { scope: { value: "general" } } }] as never))).toEqual(["SC_CSV_MALFORMED"]));
 });
