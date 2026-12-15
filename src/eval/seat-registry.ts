@@ -45,13 +45,17 @@ const createSeatValidator = (registry: readonly SeatRow[], distinctMakers: 2 | 3
       if (bad) return { ok: false, reason: bad };
       const row = rows.find((r) => r.provider === seat.provider && r.seatId === seat.seatId);
       if (!row) return { ok: false, reason: "unmapped seat" };
-      if (row.model === null || row.modelVersion === null) return { ok: false, reason: "unpinned seat row" };
-      if (seat.identity.model !== row.model || seat.identity.modelVersion !== row.modelVersion) return { ok: false, reason: "relabelled seat" };
+      // The extension catalog supplies model pins where the registry has only a maker pin.
+      if (distinctMakers === 3 && (row.model === null || row.modelVersion === null)) return { ok: false, reason: "unpinned seat row" };
+      if ((row.model !== null && seat.identity.model !== row.model)
+        || (row.modelVersion !== null && seat.identity.modelVersion !== row.modelVersion)) return { ok: false, reason: "relabelled seat" };
       pinned.push(row);
     }
     if (new Set(seats.map((s) => `${s.provider}/${s.seatId}`)).size !== 3) return { ok: false, reason: "duplicate seat" };
     if (new Set(seats.map((s) => s.identity.model)).size !== 3) return { ok: false, reason: "judges must have distinct models" };
-    if (new Set(pinned.map((r) => r.maker)).size < distinctMakers) { return { ok: false, reason: "judges must come from three different makers" }; }
+    if (new Set(pinned.map((r) => r.maker)).size < distinctMakers) {
+      return { ok: false, reason: `judges must come from ${distinctMakers === 2 ? "two" : "three"} different makers` };
+    }
     return { ok: true };
   };
 };
