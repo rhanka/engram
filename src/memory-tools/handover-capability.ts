@@ -1,4 +1,3 @@
-import { types } from 'node:util';
 
 type CapabilityStatus = 'supported' | 'partial' | 'not-supported' | 'unknown';
 
@@ -66,8 +65,11 @@ export function canEnableLiveHandover(required: readonly string[]):
   const unproven: string[] = [];
   const unknown: string[] = [];
   try {
-    if (types.isProxy(required) || !Array.isArray(required)) return malformed;
-    const count = required.length;
+    if (!Array.isArray(required)) return malformed;
+    // Descriptors only: no getter and no proxy get trap runs while validating.
+    const keys = Reflect.ownKeys(required);
+    const count: unknown = Object.getOwnPropertyDescriptor(required, 'length')?.value;
+    if (typeof count !== 'number' || keys.length !== count + 1) return malformed;
     if (!Number.isInteger(count) || count < 1 || count > 0xffffffff) return malformed;
     for (let index = 0; index < count; index++) {
       if (!Object.hasOwn(required, index)) return malformed;
@@ -79,6 +81,8 @@ export function canEnableLiveHandover(required: readonly string[]):
       if (!item) unknown.push(id);
       else if (item.status !== 'supported') unproven.push(id);
     }
+    // Packed bundle allows no node:util: structuredClone refuses a proxy without invoking its traps.
+    structuredClone(required);
   } catch {
     return malformed;
   }
