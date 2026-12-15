@@ -61,6 +61,11 @@ describe("computeConfidence", () => {
     expect(out.value.score).not.toBe(Math.round(out.value.score));
   });
 
+  it("r2_C-preserves-representable-subnormal-contribution", () => {
+    const doc = { ...f.docC, components: ["a", "b"], weights: { a: 2, b: Number.MIN_VALUE }, points: { a: { zero: 0 }, b: { max: 100 } } };
+    expect(computeConfidence(doc, { a: "zero", b: "max" }, f.pinC)).toMatchObject({ ok: true, value: { score: 50 * Number.MIN_VALUE } });
+  });
+
   it("computes-G-zero", () => {
     const docG = load(f.docG, f.pinG);
     const out = computeConfidence(docG, f.zeroG.values, f.pinG);
