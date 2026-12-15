@@ -8,31 +8,13 @@ export type LinkRel = (typeof LINK_RELS)[number];
 export type LinkKind = "internal" | "external";
 
 /** The citation locator shape reused by links: 1-based numbers and a non-empty tab (§SC6, G0-verified in src/types.ts). */
-export interface LinkLocator {
-  readonly page?: number;
-  readonly slide?: number;
-  readonly tab?: string;
-  readonly line?: number;
-}
+export interface LinkLocator { readonly page?: number; readonly slide?: number; readonly tab?: string; readonly line?: number }
 
 /** A validated link value. `sourceId` is the typed source association, carried verbatim (§SC6). */
-export interface Link {
-  readonly kind: LinkKind;
-  readonly sourceId: string;
-  readonly target: string;
-  readonly label: string;
-  readonly rel: LinkRel;
-  readonly locator?: LinkLocator;
-  readonly id: string;
-}
+export interface Link { readonly kind: LinkKind; readonly sourceId: string; readonly target: string; readonly label: string; readonly rel: LinkRel; readonly locator?: LinkLocator; readonly id: string }
 
 /** The one validation context shared by SC6, SC8 and SC9; `prefix` defaults to `link-` when unset. */
-export interface LinkValidationContext {
-  readonly ontology: string;
-  readonly registry: string;
-  readonly prefix: string;
-  readonly allowedHosts: readonly string[];
-}
+export interface LinkValidationContext { readonly ontology: string; readonly registry: string; readonly prefix: string; readonly allowedHosts: readonly string[] }
 
 export type LinkIdInput = Pick<Link, "sourceId" | "rel" | "target" | "locator">
   & { readonly ontology: string; readonly registry: string; readonly prefix?: string };
@@ -45,6 +27,23 @@ export type LinkIdPreimage = readonly [
 const LOCATOR_KEYS = new Set(["page", "slide", "tab", "line"]);
 const RELS = new Set<string>(LINK_RELS);
 const malformed = (path: string, detail: string): Result<never> => refusal("SC_LINK_MALFORMED", path, detail);
+
+/** §0: a cyclic value is malformed — every boundary here carries plain, acyclic data, a record no reader may walk. */
+export function acyclic(root: unknown): boolean {
+  const path = new Set<object>();
+  const done = new WeakSet<object>();
+  const walk = (value: unknown): boolean => {
+    if (typeof value !== "object" || value === null) return true;
+    if (path.has(value)) return false;
+    if (done.has(value)) return true;
+    path.add(value);
+    const plain = Object.keys(value).every((key) => walk((value as Record<string, unknown>)[key]));
+    path.delete(value);
+    if (plain) done.add(value);
+    return plain;
+  };
+  return walk(root);
+}
 
 /** §SC6 locator boundary over plain data: page, slide and line are positive integers, tab a non-empty string (§0). */
 export function linkLocatorOf(raw: unknown): Result<LinkLocator> {
@@ -64,7 +63,7 @@ export function linkLocatorOf(raw: unknown): Result<LinkLocator> {
 
 /** The typed id input, or SC_LINK_MALFORMED: the digest reads these scalars and the locator, nothing else (§0). */
 function checkedIdInput(raw: unknown): Result<LinkIdInput> {
-  if (!isRecord(raw)) return malformed("linkId", "a link id input is a plain record");
+  if (!isRecord(raw) || !acyclic(raw)) return malformed("linkId", "a link id input is a plain, acyclic record");
   for (const field of ["ontology", "registry", "sourceId", "target"] as const) {
     if (typeof raw[field] !== "string" || raw[field] === "") return malformed(`linkId.${field}`, "a link id input field is a non-empty string");
   }

@@ -77,6 +77,20 @@ describe("link identity", () => {
     }
   });
 
+  it("r3_id-boundaries-refuse-cyclic-records", () => {
+    const fields = { ontology: "o", registry: "r", prefix: "link-", sourceId: "SRC-1", rel: "see-also" as LinkRel, target: "view/VIEW-1", locator: { page: 2, tab: "main" } };
+    const cyclic: Record<string, unknown> = { ...fields };
+    cyclic.self = cyclic;
+    const nested: Record<string, unknown> = { ...fields, locator: { page: 2 } };
+    (nested.locator as Record<string, unknown>).self = nested.locator;
+    for (const input of [cyclic, nested]) {
+      expect(codes(linkIdPreimage(input))).toEqual(["SC_LINK_MALFORMED"]);
+      expect(codes(computeLinkId(input))).toEqual(["SC_LINK_MALFORMED"]);
+    }
+    expect(codes(linkIdPreimage(fields))).toEqual([]);
+    expect(codes(computeLinkId(fields))).toEqual([]);
+  });
+
   it("r1_compare-links-tie-order", () => {
     const external = F.external as Record<string, unknown>;
     const page2 = builtFrom({ ...external, locator: { page: 2 } });

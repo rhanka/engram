@@ -2,7 +2,7 @@
 import { isRecord } from "../profile-validate.js";
 import { SUBJECT_TYPES, decodeSubjectSegment, subjectKeyOf, type SubjectType } from "./annotation.js";
 import { ok, refusal, refuse, type Result } from "./diagnostics.js";
-import { LINK_RELS, computeLinkId, linkLocatorOf, type Link, type LinkLocator, type LinkRel, type LinkValidationContext } from "./link-id.js";
+import { LINK_RELS, acyclic, computeLinkId, linkLocatorOf, type Link, type LinkLocator, type LinkRel, type LinkValidationContext } from "./link-id.js";
 import { scanJsonDuplicateKeys } from "./vocabulary-parse.js";
 
 const RELS = new Set<string>(LINK_RELS);
@@ -27,23 +27,6 @@ export function parseLinkLocatorJcs(i: unknown): Result<LinkLocator> {
     try { parsed = JSON.parse(i); } catch { return malformed("locator", "not readable JSON text"); }
     return linkLocatorOf(parsed);
   } catch { return malformed("locator", "a locator is a plain object"); }
-}
-
-/** §0: a cyclic value is malformed — a link build carries plain, acyclic data, a record no reader may walk. */
-function acyclic(root: unknown): boolean {
-  const path = new Set<object>();
-  const done = new WeakSet<object>();
-  const walk = (value: unknown): boolean => {
-    if (typeof value !== "object" || value === null) return true;
-    if (path.has(value)) return false;
-    if (done.has(value)) return true;
-    path.add(value);
-    const plain = Object.keys(value).every((key) => walk((value as Rec)[key]));
-    path.delete(value);
-    if (plain) done.add(value);
-    return plain;
-  };
-  return walk(root);
 }
 
 /** Internal targets normalise once through SC2 `subjectKeyOf` (E3 encoding): decoded segments rebuild identically. */
