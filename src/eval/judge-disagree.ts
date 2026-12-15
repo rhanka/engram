@@ -13,8 +13,8 @@ export type DisagreementKind = "none" | "boolean" | "category-only";
 const CATEGORIES = new Map<string, boolean>(Object.values(REASON_ROWS_BY_KIND).flat().map((r) => [r.actionCategory, r.acceptable]));
 
 function own(value: unknown, key: string): unknown {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) { return undefined; }
   try {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) { return undefined; }
     const proto = Object.getPrototypeOf(value);
     return proto === Object.prototype || proto === null ? Object.getOwnPropertyDescriptor(value, key)?.value : undefined;
   } catch { return undefined; }
