@@ -1,0 +1,20 @@
+{
+  "observed": {"kind":"observed","supports":"existing","subjectKey":"entity/ENT-1","period":"P1"},
+  "production": {"kind":"production","supports":"existing","subjectKey":"entity/ENT-1","period":"P1"},
+  "designInDesign": {"kind":"design","supports":"in_design","subjectKey":"entity/ENT-1","period":"P1"},
+  "designProposed": {"kind":"design","supports":"proposed","subjectKey":"entity/ENT-1","period":"P1"},
+  "roadmap": {"kind":"roadmap","supports":"planned","subjectKey":"entity/ENT-1","period":"P1"},
+  "inForceExisting": {"kind":"in_force","supports":"existing","subjectKey":"entity/ENT-1","period":"P1"},
+  "inForcePlanned": {"kind":"in_force","supports":"planned","subjectKey":"entity/ENT-1","period":"P1"},
+  "withdrawal": {"kind":"withdrawal","supports":"retired","subjectKey":"entity/ENT-1","period":"P1"},
+  "cancellation": {"kind":"cancellation","supports":"abandoned","subjectKey":"entity/ENT-1","period":"P1"},
+  "designExisting": {"kind":"design","supports":"existing","subjectKey":"entity/ENT-1","period":"P1"},
+  "roadmapExisting": {"kind":"roadmap","supports":"existing","subjectKey":"entity/ENT-1","period":"P1"},
+  "target": {"kind":"target","supports":"planned","subjectKey":"entity/ENT-1","period":"P1"},
+  "proposal": {"kind":"proposal","supports":"proposed","subjectKey":"entity/ENT-1","period":"P1"},
+  "plannedDeployment": {"kind":"planned_deployment","supports":"planned","subjectKey":"entity/ENT-1","period":"P1"},
+  "certification": {"kind":"certification","supports":"existing","subjectKey":"entity/ENT-1","period":"P1"},
+  "fileExistence": {"kind":"file_existence","supports":"existing","subjectKey":"entity/ENT-1","period":"P1"},
+  "otherSubject": {"kind":"roadmap","supports":"planned","subjectKey":"entity/ENT-2","period":"P1"},
+  "otherPeriod": {"kind":"roadmap","supports":"planned","subjectKey":"entity/ENT-1","period":"P2"}
+}
