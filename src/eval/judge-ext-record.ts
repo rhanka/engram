@@ -1,9 +1,10 @@
 // L13bc (SPEC §4.6, §5.1-§5.2, §13.2): closed extension verdict-record parsing. The
 // acceptable/reasonCode/actionCategory triple must equal one complete row of the unit kind's
 // table (never the Cartesian product of the unions), and the persisted judgeKey must recompute
-// from the parsed unit and judge. Unit checks delegate to L13bb, identity checks to L13ae. The
-// whole parsing boundary is guarded: a hostile or throwing record yields one fixed refusal, never
-// an exception, and no diagnostic echoes a refused member or value.
+// from the parsed unit and judge. Unit checks delegate to L13bb, identity checks to L13ae; both
+// delegated objects are closed on their own keys, so a hidden or symbol member cannot ride along.
+// The whole parsing boundary is guarded: a hostile or throwing record yields one fixed refusal,
+// never an exception, and no diagnostic echoes a refused member or value.
 import { isDigest } from "../ontology-guardian/types.js";
 import { parseExtJudgeIdentity } from "./judge-ext-identity.js";
 import { extJudgeKey } from "./judge-ext-key.js";
@@ -33,6 +34,7 @@ const trimmed = (value: unknown): value is string =>
   typeof value === "string" && value.trim().length > 0 && value === value.trim();
 const exactKeys = (value: object, keys: readonly string[]): boolean =>
   Reflect.ownKeys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+const noHidden = (value: object): boolean => Reflect.ownKeys(value).length === Object.keys(value).length;
 const fail = (reason: string): ExtJudgeVerdictRecordResult => ({ ok: false, reason: `eval-judge-ext-record: ${reason}` });
 const ok = (record: ExtJudgeVerdictRecord): ExtJudgeVerdictRecordResult => ({ ok: true, record: Object.freeze(record) });
 const UNREADABLE = "record must be plain readable JSON data";
@@ -52,8 +54,10 @@ const parseRecord = (value: unknown, codec: FieldCodec): ExtJudgeVerdictRecordRe
   if (!trimmed(runRef)) { return fail("runRef must be a trimmed non-empty string"); }
   const parsedUnit = parseExtKeyUnit(value.unit, codec);
   if (!parsedUnit.ok) { return parsedUnit; }
+  if (!noHidden(value.unit as object)) { return fail("unit must have no undeclared own members"); }
   const parsedJudge = parseExtJudgeIdentity(value.judge);
   if (!parsedJudge.ok) { return parsedJudge; }
+  if (!noHidden(value.judge as object)) { return fail("judge must have no undeclared own members"); }
   const rows = REASON_ROWS_BY_KIND[parsedUnit.unit.kind];
   const row = rows.find((candidate) => candidate.reasonCode === reasonCode && candidate.acceptable === acceptable &&
     candidate.actionCategory === actionCategory);
