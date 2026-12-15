@@ -1,9 +1,6 @@
 // L13be (SPEC §1.1, §1.3, §5.3-§5.5, §12.4, §13.2): canonical byte reader and raw-file digest.
-// Persisted bytes are RFC 8785 canonical JSON followed by exactly one LF. Duplicate members,
-// BOM, pretty-printing and every other noncanonical form refuse because the canonical
-// re-serialization of the parsed value differs from the persisted body. The terminating LF
-// enters only the raw fileSha256, never the semantic judgeDigest (L13bd). The v1 citation
-// schema is disjoint: this reader refuses it and never rewrites v1 bytes.
+// Persisted bytes are RFC 8785 canonical JSON followed by one LF (LF enters only fileSha256).
+// Both reader and raw-digest helper are never-throw and disjoint from the v1 citation schema.
 import { canonicalBytes, parseCanonicalJsonObject, sha256Hex } from "../ontology-guardian/canonical.js";
 import type { Digest } from "../ontology-guardian/types.js";
 import { EXT_JUDGE_VERDICTS_SCHEMA, parseExtJudgeVerdictsFile, type ExtJudgeVerdictsFile } from "./judge-ext.js";
@@ -12,9 +9,10 @@ export const V1_JUDGE_VERDICTS_SCHEMA = "engram.citation-validator.judge-verdict
 export type ExtJudgeVerdictsBytesResult =
   | { readonly ok: true; readonly file: ExtJudgeVerdictsFile; readonly fileSha256: Digest }
   | { readonly ok: false; readonly reason: string };
-const fail = (reason: string): ExtJudgeVerdictsBytesResult => ({ ok: false, reason: `eval-judge-ext-bytes: ${reason}` });
-const bomBytes = (bytes: Uint8Array): boolean =>
-  bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+export type ExtJudgeFileSha256Result = { readonly ok: true; readonly fileSha256: Digest } | { readonly ok: false; readonly reason: string };
+const UTF8_FAIL = "persisted bytes must be well-formed UTF-8 text";
+const fail = (reason: string): { readonly ok: false; readonly reason: string } => ({ ok: false, reason: `eval-judge-ext-bytes: ${reason}` });
+const bomBytes = (b: Uint8Array): boolean => b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf;
 const wellFormed = (text: string): boolean => {
   for (let i = 0; i < text.length; i += 1) {
     const unit = text.charCodeAt(i);
@@ -26,25 +24,30 @@ const wellFormed = (text: string): boolean => {
   }
   return true;
 };
-const decodeBytes = (input: string | Uint8Array): string => {
-  if (typeof input === "string" && !wellFormed(input)) { throw new Error("invalid-unicode:lone-surrogate"); }
-  if (typeof input === "string") { return input; }
+const decodeUtf8 = (input: unknown): string | null => {
+  if (typeof input === "string") { return wellFormed(input) ? input : null; }
   if (input instanceof Uint8Array) { return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(input); }
-  throw new Error("persisted bytes must be a string or Uint8Array");
+  return null;
 };
-export function extJudgeFileSha256(input: string | Uint8Array): Digest { return sha256Hex(decodeBytes(input)); }
+export function extJudgeFileSha256(input: string | Uint8Array): ExtJudgeFileSha256Result {
+  try {
+    const text = decodeUtf8(input);
+    return text === null ? fail(UTF8_FAIL) : { ok: true, fileSha256: sha256Hex(text) };
+  } catch { return fail(UTF8_FAIL); }
+}
 export function serializeExtJudgeVerdictsFile(file: ExtJudgeVerdictsFile): string { return `${canonicalBytes(file)}\n`; }
 export function readExtJudgeVerdictsBytes(input: string | Uint8Array, codec: FieldCodec): ExtJudgeVerdictsBytesResult {
-  if (input instanceof Uint8Array && bomBytes(input)) { return fail("UTF-8 BOM refused"); }
-  let text: string;
-  try { text = decodeBytes(input); } catch { return fail("persisted bytes must be well-formed UTF-8 text"); }
-  if (text.startsWith("\uFEFF")) { return fail("UTF-8 BOM refused"); }
-  if (!text.endsWith("\n") || text.endsWith("\n\n")) { return fail("persisted bytes must end with exactly one LF"); }
-  const parsed = parseCanonicalJsonObject(text.slice(0, -1));
-  if (!parsed.ok) { return fail(`bytes are not canonical JSON followed by exactly one LF: ${parsed.reason}`); }
-  if (parsed.value.schema === V1_JUDGE_VERDICTS_SCHEMA) { return fail("v1 citation-verdicts schema refused: v1 and v1.1 schemas are disjoint"); }
-  if (parsed.value.schema !== EXT_JUDGE_VERDICTS_SCHEMA) { return fail("schema must be engram.eval.judge-verdicts/v1.1"); }
-  const result = parseExtJudgeVerdictsFile(parsed.value, codec);
-  if (!result.ok) { return result; }
-  return { ok: true, file: result.file, fileSha256: sha256Hex(text) };
+  try {
+    if (input instanceof Uint8Array && bomBytes(input)) { return fail("UTF-8 BOM refused"); }
+    const text = decodeUtf8(input);
+    if (text === null) { return fail(UTF8_FAIL); }
+    if (text.startsWith("\uFEFF")) { return fail("UTF-8 BOM refused"); }
+    if (!text.endsWith("\n") || text.endsWith("\n\n")) { return fail("persisted bytes must end with exactly one LF"); }
+    const parsed = parseCanonicalJsonObject(text.slice(0, -1));
+    if (!parsed.ok) { return fail("bytes are not canonical JSON followed by exactly one LF"); }
+    if (parsed.value.schema === V1_JUDGE_VERDICTS_SCHEMA) { return fail("v1 citation-verdicts schema refused: v1 and v1.1 schemas are disjoint"); }
+    if (parsed.value.schema !== EXT_JUDGE_VERDICTS_SCHEMA) { return fail("schema must be engram.eval.judge-verdicts/v1.1"); }
+    const result = parseExtJudgeVerdictsFile(parsed.value, codec);
+    return result.ok ? { ok: true, file: result.file, fileSha256: sha256Hex(text) } : result;
+  } catch { return fail(UTF8_FAIL); }
 }
