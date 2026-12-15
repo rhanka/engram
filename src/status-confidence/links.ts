@@ -1,6 +1,6 @@
 // Lot SC6: the link validator — buildLink (never throws) and the locator JCS boundary (§SC6, erratum E2/E3).
 import { isRecord } from "../profile-validate.js";
-import { SUBJECT_TYPES, decodeSubjectSegment, subjectKeyOf, type SubjectType } from "./annotation.js";
+import { parseSubjectKey, subjectKeyOf } from "./annotation.js";
 import { ok, refusal, refuse, type Result } from "./diagnostics.js";
 import { LINK_RELS, acyclic, computeLinkId, linkLocatorOf, type Link, type LinkLocator, type LinkRel, type LinkValidationContext } from "./link-id.js";
 import { scanJsonDuplicateKeys } from "./vocabulary-parse.js";
@@ -33,22 +33,20 @@ export function parseLinkLocatorJcs(i: unknown): Result<LinkLocator> {
 function normaliseInternal(target: string): Result<string> {
   const bad = (): Result<string> => malformed("link.target", "an internal target is a subject key");
   const segments = target.split("/");
-  if (segments.length === 5 && segments[0] === "view" && segments[2] === "occurrence" && (segments[3] === "entity" || segments[3] === "relation")) {
-    const viewId = decodeSubjectSegment(segments[1]!);
-    const occId = decodeSubjectSegment(segments[4]!);
-    if (viewId === null || viewId === "" || occId === null || occId === "") return bad();
-    const parent = subjectKeyOf("view", viewId);
-    if (!parent.ok) return bad();
-    const key = subjectKeyOf("occurrence", occId, { parent: parent.value, kind: segments[3] as "entity" | "relation", id: occId });
-    return key.ok ? ok(key.value) : bad();
-  }
   const slash = target.indexOf("/");
   if (slash < 0) return bad();
-  const type = target.slice(0, slash);
-  if (!(SUBJECT_TYPES as readonly string[]).includes(type) || type === "occurrence") return bad();
-  const id = decodeSubjectSegment(target.slice(slash + 1));
-  if (id === null || id === "") return bad();
-  const key = subjectKeyOf(type as SubjectType, id);
+  const isOccurrence = segments.length === 5 && segments[0] === "view" && segments[2] === "occurrence" && (segments[3] === "entity" || segments[3] === "relation");
+  // A raw "/" inside a plain id is the same id as its %2F form (E3): encode it before parsing.
+  const parsed = parseSubjectKey(isOccurrence ? target : `${target.slice(0, slash)}/${target.slice(slash + 1).replaceAll("/", "%2F")}`);
+  if (!parsed.ok) return bad();
+  const p = parsed.value;
+  if (p.subjectType !== "occurrence") {
+    const key = subjectKeyOf(p.subjectType, p.subjectId);
+    return key.ok ? ok(key.value) : bad();
+  }
+  const parent = subjectKeyOf("view", p.viewId);
+  if (!parent.ok) return bad();
+  const key = subjectKeyOf("occurrence", p.occurrenceId, { parent: parent.value, kind: p.kind, id: p.occurrenceId });
   return key.ok ? ok(key.value) : bad();
 }
 
