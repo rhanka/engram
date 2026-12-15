@@ -1,4 +1,4 @@
-import { tryCanonicalBytes } from "../ontology-guardian/canonical.js";
+import { sha256Hex, tryCanonicalBytes } from "../ontology-guardian/canonical.js";
 import { EXT_PAYLOAD_KINDS, type ExtJudgePayload } from "./judge-ext-payload-types.js";
 import type { ExtUnitKind } from "./judge-ext-types.js";
 import { EXT_INPUT_REFUSAL_CODES, RefusalError, closedArray, closedRecord, need, validatePayload,
@@ -13,33 +13,24 @@ export interface ExtInputUnit { readonly schema: typeof EXT_INPUT_SCHEMA; readon
 export interface ExtInputManifest { readonly schema: typeof EXT_INPUT_MANIFEST_SCHEMA; readonly cardDigest: ExtDigest;
   readonly units: readonly ExtDigest[]; readonly diagnosticOnly: readonly ExtDigest[]; }
 export interface ExtInputRefusal { readonly line: number; readonly code: ExtInputRefusalCode; readonly detail: string }
-export interface ReadExtInputOptions extends CheckOpts { readonly resolveSource?: (sha: ExtDigest) => string | undefined }
+export interface ReadExtInputOptions extends CheckOpts { readonly resolveSource: (sha: ExtDigest) => string | undefined }
 export type ExtInputResult = { readonly ok: true; readonly units: readonly ExtInputUnit[]; readonly diagnosticOnly: readonly ExtDigest[] }
   | { readonly ok: false; readonly refusals: readonly ExtInputRefusal[] };
-const DIGEST_RE = /^sha256:[0-9a-f]{64}$/;
+const DIGEST_RE = /^[0-9a-f]{64}$/;
 const ENV_KEYS = ["schema", "unitId", "kind", "sourceSha256", "cardDigest", "payload"] as const;
 const isExtDigest = (v: unknown): v is ExtDigest => typeof v === "string" && DIGEST_RE.test(v);
-const toRefusal = (line: number, err: unknown): ExtInputRefusal => Object.freeze(err instanceof RefusalError
-  ? { line, code: err.code, detail: err.message } : { line, code: "INVALID_EXT_INPUT_SCHEMA", detail: "unexpected input error" });
-function noDuplicateJsonKeys(line: string): boolean {
-  const stack: Array<{ obj: boolean; keys?: Set<string>; wantKey?: boolean }> = [];
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]!, top = stack[stack.length - 1];
-    if (ch === "\"") {
-      const start = i++;
-      while (i < line.length && line[i] !== "\"") i += line[i] === "\\" ? 2 : 1;
-      if (top?.obj && top.wantKey) {
-        const key = JSON.parse(line.slice(start, i + 1)) as string;
-        if (top.keys!.has(key)) return false;
-        top.keys!.add(key);
-        top.wantKey = false;
-      }
-    } else if (ch === "{") stack.push({ obj: true, keys: new Set(), wantKey: true });
-    else if (ch === "[") stack.push({ obj: false });
-    else if (ch === "}" || ch === "]") stack.pop();
-    else if ((ch === "," || ch === ":") && top?.obj) top.wantKey = ch === ",";
-  }
-  return true;
+const fallbackRefusal = (line: number): ExtInputRefusal =>
+  Object.freeze({ line, code: "INVALID_EXT_INPUT_SCHEMA", detail: "unexpected input error" });
+const toRefusal = (line: number, err: unknown): ExtInputRefusal => {
+  try {
+    return err instanceof RefusalError ? Object.freeze({ line, code: err.code, detail: err.message }) : fallbackRefusal(line);
+  } catch { return fallbackRefusal(line); }
+};
+function canonicalLine(text: string, what: string, code: ExtInputRefusalCode): unknown {
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); } catch { throw new RefusalError(code, `${what} invalid JSON`); }
+  need(tryCanonicalBytes(parsed) === text, code, `${what} not canonical JSON`);
+  return parsed;
 }
 function uniqueDigests(raw: unknown, what: string): { readonly list: readonly string[]; readonly set: ReadonlySet<string> } {
   const list: string[] = [], set = new Set<string>();
@@ -51,8 +42,13 @@ function uniqueDigests(raw: unknown, what: string): { readonly list: readonly st
   }
   return { list: Object.freeze(list), set };
 }
+function manifestValue(raw: unknown): unknown {
+  if (typeof raw !== "string") return raw;
+  need(raw.endsWith("\n") && !raw.endsWith("\n\n"), "INVALID_EXT_INPUT_SCHEMA", "manifest needs exactly one LF");
+  return canonicalLine(raw.slice(0, -1), "manifest", "INVALID_EXT_INPUT_SCHEMA");
+}
 function parseManifest(raw: unknown): { readonly manifest: ExtInputManifest; readonly unitSet: ReadonlySet<string> } {
-  const m = closedRecord(raw, ["schema", "cardDigest", "units", "diagnosticOnly"], [], "manifest");
+  const m = closedRecord(manifestValue(raw), ["schema", "cardDigest", "units", "diagnosticOnly"], [], "manifest");
   need(m.schema === EXT_INPUT_MANIFEST_SCHEMA && isExtDigest(m.cardDigest), "INVALID_EXT_INPUT_SCHEMA", "manifest header invalid");
   const u = uniqueDigests(m.units, "manifest.units"), d = uniqueDigests(m.diagnosticOnly, "manifest.diagnosticOnly");
   need(d.list.every((id) => u.set.has(id)), "INVALID_EXT_INPUT_MANIFEST", "diagnosticOnly not subset of units");
@@ -62,6 +58,7 @@ function verifySource(unit: ExtInputUnit, resolve: (sha: ExtDigest) => string | 
   let src: unknown;
   try { src = resolve(unit.sourceSha256); } catch { throw new RefusalError("INVALID_EXT_INPUT_EVIDENCE", "source resolver threw"); }
   need(typeof src === "string", "INVALID_EXT_INPUT_EVIDENCE", "source not found");
+  need(sha256Hex(src) === unit.sourceSha256, "INVALID_EXT_INPUT_EVIDENCE", "source digest mismatch");
   const ex = unit.payload.kind === "absence" ? unit.payload.checkedRegion : unit.payload.sourceExcerpt;
   need(ex.end <= src.length && src.slice(ex.start, ex.end) === ex.text, "INVALID_EXT_INPUT_EVIDENCE", "source slice mismatch");
   if (unit.payload.kind === "absence" && unit.payload.scope === "whole-source")
@@ -79,20 +76,18 @@ export function readExtInput(jsonl: string, manifest: unknown, options: ReadExtI
       ...(o.roundLabels !== undefined ? { roundLabels: cloneSet(o.roundLabels, "roundLabels") } : {}),
       ...(o.currencies !== undefined ? { currencies: cloneSet(o.currencies, "currencies") } : {}),
     };
-    const resolve = o.resolveSource as ((sha: ExtDigest) => string | undefined) | undefined;
-    need(resolve === undefined || typeof resolve === "function", "INVALID_EXT_INPUT_SCHEMA", "resolveSource must be function");
+    const resolve = o.resolveSource;
+    need(typeof resolve === "function", "INVALID_EXT_INPUT_SCHEMA", "resolveSource required");
     const { manifest: man, unitSet } = parseManifest(manifest);
     need(typeof jsonl === "string" && !jsonl.startsWith("\uFEFF"), "INVALID_EXT_INPUT_BYTES", "invalid jsonl input");
-    const lines = jsonl === "" ? [] : (jsonl.endsWith("\n") ? jsonl.slice(0, -1) : jsonl).split("\n");
+    need(jsonl === "" || jsonl.endsWith("\n"), "INVALID_EXT_INPUT_BYTES", "missing terminating LF");
+    const lines = jsonl === "" ? [] : jsonl.slice(0, -1).split("\n");
     const units: ExtInputUnit[] = [], refusals: ExtInputRefusal[] = [], seen = new Set<string>();
     for (let idx = 0; idx < lines.length; idx++) {
       const line = lines[idx]!;
       try {
         need(!line.endsWith("\r") && line.trim().length > 0, "INVALID_EXT_INPUT_BYTES", "invalid line terminator or blank");
-        let parsed: unknown;
-        try { parsed = JSON.parse(line); } catch { throw new RefusalError("INVALID_EXT_INPUT_BYTES", "invalid JSON"); }
-        need(noDuplicateJsonKeys(line) && tryCanonicalBytes(parsed) !== null, "INVALID_EXT_INPUT_BYTES", "non-canonical or duplicate JSON key");
-        const env = closedRecord(parsed, ENV_KEYS, [], "envelope");
+        const env = closedRecord(canonicalLine(line, "line", "INVALID_EXT_INPUT_BYTES"), ENV_KEYS, [], "envelope");
         need(env.schema === EXT_INPUT_SCHEMA, "INVALID_EXT_INPUT_SCHEMA", "invalid envelope schema");
         need(isExtDigest(env.unitId) && isExtDigest(env.sourceSha256) && isExtDigest(env.cardDigest), "INVALID_EXT_INPUT_DIGEST", "invalid digest");
         need(typeof env.kind === "string" && (EXT_PAYLOAD_KINDS as readonly string[]).includes(env.kind), "INVALID_EXT_INPUT_UNIT", "invalid kind");
@@ -100,7 +95,7 @@ export function readExtInput(jsonl: string, manifest: unknown, options: ReadExtI
         seen.add(env.unitId);
         const unit = Object.freeze({ schema: EXT_INPUT_SCHEMA, unitId: env.unitId, kind: env.kind as ExtUnitKind, sourceSha256: env.sourceSha256,
           cardDigest: env.cardDigest, payload: validatePayload(env.kind as ExtUnitKind, env.payload, checkOpts) } satisfies ExtInputUnit);
-        if (resolve) verifySource(unit, resolve);
+        verifySource(unit, resolve as (sha: ExtDigest) => string | undefined);
         units.push(unit);
       } catch (err) { refusals.push(toRefusal(idx + 1, err)); }
     }

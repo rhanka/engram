@@ -33,7 +33,7 @@ function checkSpan<K extends "quote" | "text">(v: unknown, key: K, what: string,
   if (ex) need(ex.start <= s && e <= ex.end && ex.text.slice(s - ex.start, e - ex.start) === t, "INVALID_EXT_INPUT_EVIDENCE", `${what} outside excerpt`);
   return Object.freeze({ start: s, end: e, [key]: t } as { readonly start: number; readonly end: number } & Record<K, string>);
 }
-function checkEvent(v: unknown, ex: P.SourceExcerpt, what: string): P.MaskedEvent {
+function checkEvent(v: unknown, ex: P.SourceExcerpt, what: string, opts: CheckOpts): P.MaskedEvent {
   const r = closedRecord(v, ["tx_locus_id", "eventType", "mentionRole", "entity", "anchors", "evidence"], [], what);
   need(isTxLocusId(r.tx_locus_id) && txt(r.eventType) && txt(r.mentionRole) && txt(r.entity), "INVALID_EXT_INPUT_UNIT", `${what} invalid`);
   const a = closedRecord(r.anchors, [], ["buyer_norm", "raised_amount_eur", "round_norm", "event_month_iso", "target_norm"], `${what}.anchors`);
@@ -41,6 +41,7 @@ function checkEvent(v: unknown, ex: P.SourceExcerpt, what: string): P.MaskedEven
   need(!(["buyer_norm", "round_norm", "target_norm"] as const).some((k) => Object.hasOwn(a, k) && !txt(a[k])), "INVALID_EXT_INPUT_UNIT", "anchor text");
   need((!Object.hasOwn(a, "raised_amount_eur") || (typeof amt === "number" && Number.isFinite(amt) && amt >= 0 && !Object.is(amt, -0)))
     && (!Object.hasOwn(a, "event_month_iso") || (typeof mon === "string" && MONTH_RE.test(mon))), "INVALID_EXT_INPUT_UNIT", "anchor format");
+  need(!Object.hasOwn(a, "round_norm") || !opts.roundLabels || opts.roundLabels.has(a.round_norm as string), "INVALID_EXT_INPUT_TOKEN", "anchor round");
   const ev = closedArray(r.evidence, `${what}.evidence`).map((item, i) => checkSpan(item, "quote", `${what}.evidence[${i}]`, ex) as P.QuoteSpan);
   need(ev.length > 0 && ev.every((c, i) => i === 0 || ev[i - 1]!.start < c.start || (ev[i - 1]!.start === c.start
     && (ev[i - 1]!.end < c.end || (ev[i - 1]!.end === c.end && ev[i - 1]!.quote < c.quote)))), "INVALID_EXT_INPUT_EVIDENCE", `${what}.evidence`);
@@ -72,9 +73,9 @@ export function validatePayload(kind: ExtUnitKind, raw: unknown, opts: CheckOpts
   const r = closedRecord(raw, ["kind", "sourceExcerpt", "cardExcerpt", ...extra], [], "payload");
   need(r.kind === kind && typeof r.cardExcerpt === "string" && r.cardExcerpt.trim().length > 0, "INVALID_EXT_INPUT_UNIT", "payload header");
   const ex = checkSpan(r.sourceExcerpt, "text", "sourceExcerpt");
-  if (kind === "class") return Object.freeze({ kind, item: checkEvent(r.item, ex, "item"), sourceExcerpt: ex, cardExcerpt: r.cardExcerpt });
+  if (kind === "class") return Object.freeze({ kind, item: checkEvent(r.item, ex, "item", opts), sourceExcerpt: ex, cardExcerpt: r.cardExcerpt });
   if (kind === "event-pair") {
-    const itemX = checkEvent(r.itemX, ex, "itemX"), itemY = checkEvent(r.itemY, ex, "itemY");
+    const itemX = checkEvent(r.itemX, ex, "itemX", opts), itemY = checkEvent(r.itemY, ex, "itemY", opts);
     need(canonicalBytes(itemX) <= canonicalBytes(itemY), "INVALID_EXT_INPUT_ORDER", "itemX > itemY");
     return Object.freeze({ kind, itemX, itemY, sourceExcerpt: ex, cardExcerpt: r.cardExcerpt });
   }
