@@ -135,10 +135,13 @@
       "type": "object", "additionalProperties": false,
       "required": ["view", "frame", "origin", "digest", "boxes", "routes"],
       "properties": {
-        "view": { "$ref": "#/$defs/nonBlank" }, "frame": { "$ref": "#/$defs/nonBlank" },
+        "view": { "$ref": "#/$defs/nonBlank" }, "frame": { "const": "engram-scene-px/1" },
         "origin": { "enum": ["scene", "preserved"] }, "digest": { "$ref": "#/$defs/sha256" },
         "boxes": { "type": "object", "propertyNames": { "$ref": "#/$defs/unicode" }, "additionalProperties": { "$ref": "#/$defs/box" } },
-        "routes": { "type": "object", "propertyNames": { "$ref": "#/$defs/unicode" }, "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/point" } } }
+        "routes": { "type": "object", "propertyNames": { "$ref": "#/$defs/unicode" }, "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/point" } } },
+        "labels": { "type": "object", "propertyNames": { "$ref": "#/$defs/unicode" }, "additionalProperties": { "$ref": "#/$defs/box" } },
+        "zoneBoxes": { "type": "object", "propertyNames": { "$ref": "#/$defs/unicode" }, "additionalProperties": { "$ref": "#/$defs/box" } },
+        "provenance": { "type": "object", "propertyNames": { "$ref": "#/$defs/unicode" }, "additionalProperties": { "enum": ["author", "approximate"] } }
       }
     }
   }

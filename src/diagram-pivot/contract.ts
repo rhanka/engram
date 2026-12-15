@@ -1,33 +1,21 @@
-// engram.diagram-pivot/0.1.0 — closed pivot schema and runtime validator (P1).
-// Design: r1 §1, r2 §3, owner decision 13/12 (0.1.0 semver).
+// Closed pivot schemas and runtime validation by exact format.
 import schemaJson from "./schema/pivot-0.1.0.json" with { type: "json" };
 import schemaJson020 from "./schema/pivot-0.2.0.json" with { type: "json" };
 import { tryCanonicalBytes } from "../ontology-guardian/canonical.js";
 import type { CodecDiagnostic } from "./port.js";
 import { deepFreeze, invalid, isRecord, refuse } from "./check-internal.js";
 import {
-  DIGESTS_FIELDS,
-  ELEMENT_FIELDS,
-  ELEMENT_REQUIRED,
-  PART_FIELDS,
-  PIVOT_FIELDS,
-  PIVOT_FORMAT,
-  PIVOT_FORMAT_0_2_0,
-  PIVOT_REQUIRED,
-  PROFILE_FIELDS,
-  RELATION_FIELDS,
-  RELATION_REQUIRED,
-  REL_END_FIELDS,
-  REL_END_REQUIRED,
-  SOURCE_FIELDS,
-  SOURCE_REF_FIELDS,
+  DIGESTS_FIELDS, ELEMENT_FIELDS, ELEMENT_REQUIRED, PART_FIELDS,
+  PIVOT_FIELDS, PIVOT_FORMAT, PIVOT_FORMAT_0_2_0, PIVOT_REQUIRED, PROFILE_FIELDS,
+  RELATION_FIELDS, RELATION_REQUIRED, REL_END_FIELDS, REL_END_REQUIRED, SOURCE_FIELDS, SOURCE_REF_FIELDS,
+  type PivotDocument, type PivotValidation,
 } from "./contract-fields.js";
-import type { PivotDocument, PivotValidation } from "./contract-fields.js";
-import { checkDigest, checkNonBlank, checkObject, checkOptNonBlank, readGeometry, readViews } from "./contract-views.js";
-import { checkNesting, downgradePivotDocument, resolveNestingRelation, type NestingCheck, type NestingResolution } from "./nesting-check.js";
+import { checkDigest, checkNonBlank, checkObject, checkOptNonBlank, readViews } from "./contract-views.js";
+import { checkNesting } from "./nesting-check.js";
+import { downgradePlacements, interpretPlacements, readGeometry } from "./placement-fields.js";
 
 export * from "./contract-fields.js";
-export { checkNesting, downgradePivotDocument, resolveNestingRelation, type NestingCheck, type NestingResolution };
+export { checkNesting, resolveNestingRelation, type NestingCheck, type NestingResolution } from "./nesting-check.js";
 
 export const PIVOT_SCHEMA = deepFreeze(schemaJson);
 export const PIVOT_SCHEMA_0_2_0 = deepFreeze(schemaJson020);
@@ -122,8 +110,7 @@ function readDigests(value: unknown, path: string, diagnostics: CodecDiagnostic[
   }
 }
 
-/** Validates a pivot against its exact format: 0.1.0 shape-only, 0.2.0 plus typed nesting. */
-export function validatePivotDocument(value: unknown): PivotValidation {
+function validatePivot(value: unknown): PivotValidation {
   // Check the whole JSON domain before reading fields, including attribute trees and map keys.
   if (tryCanonicalBytes(value) === null) return refuse([invalid("", "pivot must be RFC 8785 JSON")]);
   const diagnostics: CodecDiagnostic[] = [];
@@ -138,7 +125,24 @@ export function validatePivotDocument(value: unknown): PivotValidation {
   if (value.relations !== undefined) readRelations(value.relations, "relations", diagnostics);
   if (value.views !== undefined) readViews(value.views, "views", diagnostics, is020);
   if (value.digests !== undefined) readDigests(value.digests, "digests", diagnostics);
-  if (value.geometry !== undefined) readGeometry(value.geometry, "geometry", diagnostics);
+  if (value.geometry !== undefined) readGeometry(value.geometry, "geometry", diagnostics, is020);
   if (diagnostics.length === 0 && is020) { const nesting = checkNesting(value as unknown as PivotDocument); if (nesting.status === "refused") diagnostics.push(...nesting.diagnostics); }
   return diagnostics.length === 0 ? { status: "ok", pivot: value as unknown as PivotDocument } : refuse(diagnostics);
+}
+
+/** Validates the original pivot against the schema selected by its exact format. */
+export function validatePivotDocument(value: unknown): PivotValidation {
+  try { return validatePivot(value); }
+  catch { return refuse([invalid("", "pivot could not be read")]); }
+}
+
+/** Reads validated placements, deriving approximate flags for 0.1.0. */
+export function readPivotPlacements(value: unknown): ReturnType<typeof interpretPlacements> {
+  try { return interpretPlacements(validatePivotDocument(value)); }
+  catch { return refuse([invalid("geometry", "placements could not be read")]); }
+}
+
+/** Downgrades a validated pivot, refusing loss of nesting or placement data. */
+export function downgradePivotDocument(value: unknown): PivotValidation {
+  return downgradePlacements(validatePivotDocument(value));
 }

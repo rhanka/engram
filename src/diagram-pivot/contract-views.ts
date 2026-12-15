@@ -1,12 +1,8 @@
-// engram.diagram-pivot/0.1.0 — closed validation helpers + view/geometry checks.
+// Closed validation helpers and view checks.
 import type { CodecDiagnostic } from "./port.js";
 import { invalid, isRecord, join, missing, unknownFields } from "./check-internal.js";
 import { DIGEST_PATTERN } from "./keys.js";
 import {
-  BOX_FIELDS,
-  BOX_REQUIRED,
-  GEOMETRY_FIELDS,
-  POINT_FIELDS,
   VIEW_EDGE_END_FIELDS,
   VIEW_EDGE_FIELDS,
   VIEW_FIELDS, VIEW_FIELDS_0_2_0,
@@ -52,12 +48,6 @@ export function checkOptNonBlank(
 export function checkDigest(value: unknown, path: string, diagnostics: CodecDiagnostic[]): void {
   if (typeof value !== "string" || !DIGEST_PATTERN.test(value)) {
     diagnostics.push(invalid(path, `${path} is 64 lower-case hex characters`));
-  }
-}
-
-function checkNum(value: unknown, path: string, diagnostics: CodecDiagnostic[], min?: number): void {
-  if (typeof value !== "number" || !Number.isFinite(value) || (min !== undefined && value < min)) {
-    diagnostics.push(invalid(path, `${path} is a finite number${min !== undefined ? ` >= ${min}` : ""}`));
   }
 }
 
@@ -111,41 +101,3 @@ export function readViews(value: unknown, path: string, diagnostics: CodecDiagno
   });
 }
 
-export function readGeometry(value: unknown, path: string, diagnostics: CodecDiagnostic[]): void {
-  if (!Array.isArray(value)) { diagnostics.push(invalid(path, "geometry is an array")); return; }
-  value.forEach((g, i) => {
-    const gp = `${path}[${i}]`;
-    if (!checkObject(g, GEOMETRY_FIELDS, GEOMETRY_FIELDS, gp, diagnostics)) return;
-    if (g.view !== undefined) checkNonBlank(g.view, `${gp}.view`, diagnostics);
-    if (g.frame !== undefined) checkNonBlank(g.frame, `${gp}.frame`, diagnostics);
-    if (g.origin !== undefined && g.origin !== "scene" && g.origin !== "preserved") {
-      diagnostics.push(invalid(`${gp}.origin`, "origin is scene or preserved"));
-    }
-    if (g.digest !== undefined) checkDigest(g.digest, `${gp}.digest`, diagnostics);
-    if (g.boxes !== undefined) {
-      if (!isRecord(g.boxes)) diagnostics.push(invalid(`${gp}.boxes`, "boxes is an object"));
-      else for (const [occ, box] of Object.entries(g.boxes)) {
-        const bp = `${gp}.boxes.${occ}`;
-        if (!checkObject(box, BOX_FIELDS, BOX_REQUIRED, bp, diagnostics)) continue;
-        if (box.x !== undefined) checkNum(box.x, `${bp}.x`, diagnostics);
-        if (box.y !== undefined) checkNum(box.y, `${bp}.y`, diagnostics);
-        if (box.width !== undefined) checkNum(box.width, `${bp}.width`, diagnostics, 0);
-        if (box.height !== undefined) checkNum(box.height, `${bp}.height`, diagnostics, 0);
-        if (box.z !== undefined) checkNum(box.z, `${bp}.z`, diagnostics);
-      }
-    }
-    if (g.routes !== undefined) {
-      if (!isRecord(g.routes)) diagnostics.push(invalid(`${gp}.routes`, "routes is an object"));
-      else for (const [occ, pts] of Object.entries(g.routes)) {
-        const rp = `${gp}.routes.${occ}`;
-        if (!Array.isArray(pts)) { diagnostics.push(invalid(rp, "route is an array")); continue; }
-        pts.forEach((pt, pi) => {
-          const pp = `${rp}[${pi}]`;
-          if (!checkObject(pt, POINT_FIELDS, POINT_FIELDS, pp, diagnostics)) return;
-          if (pt.x !== undefined) checkNum(pt.x, `${pp}.x`, diagnostics);
-          if (pt.y !== undefined) checkNum(pt.y, `${pp}.y`, diagnostics);
-        });
-      }
-    }
-  });
-}
