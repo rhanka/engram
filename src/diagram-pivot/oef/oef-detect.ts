@@ -14,8 +14,8 @@
 // bare file name, declares no version and leaves the pin standing. A URI naming
 // another version directory (`.../archimate/3.2/...`, `.../archimate/3.0/3.2/...`
 // and a root-relative `/3.2/...` alike) declares that version, and a declared
-// version other than the pin is refused. A URI outside the OEF schema path says
-// nothing about OEF, whatever version it names.
+// version other than the pin is refused. A schema URI must use an Open Group authority
+// and start its path with `/xsd/archimate/` to supply OEF version evidence.
 //
 // `xsi:schemaLocation` is a list of namespace-and-location pairs, so a relative
 // location belongs to the namespace it follows: the element's own OEF namespace
@@ -50,14 +50,13 @@ export const OEF_NAMESPACE = "http://www.opengroup.org/xsd/archimate/3.0/" as co
 export const OEF_SCHEMA_VERSION = "3.1" as const;
 
 const XSI = "http://www.w3.org/2001/XMLSchema-instance";
-const SCHEMA_PATH_END = OEF_NAMESPACE.indexOf("archimate/") + "archimate/".length;
-/** `opengroup.org/xsd/archimate/`: a schema URI carries it, whatever its scheme. */
-const SCHEMA_PATH = OEF_NAMESPACE.slice(OEF_NAMESPACE.indexOf("opengroup.org"), SCHEMA_PATH_END);
+const SCHEMA_PATH = "/xsd/archimate/";
 /** `3.0/`: the version directory of the namespace itself, so never a version. */
-const NAMESPACE_DIRECTORY = OEF_NAMESPACE.slice(SCHEMA_PATH_END);
+const NAMESPACE_DIRECTORY = OEF_NAMESPACE.slice(OEF_NAMESPACE.indexOf(SCHEMA_PATH) + SCHEMA_PATH.length);
 const VERSION_SEGMENT = /^\d+(?:\.\d+)*$/;
 const ABSOLUTE_URI = /^[a-zA-Z][a-zA-Z0-9+.-]*:|^\/\//;
-const DOT_SLASH = /^\.\//;
+const SCHEMA_URI = /^(?:[a-z][a-z0-9+.-]*:)?\/\/([^/?#]+)(\/[^?#]*)/i;
+const RELATIVE_PREFIX = /^\.?\//;
 const XML_SPACES = /[\t\n\r ]+/;
 const NAMESPACE_PATH = "oef.namespace";
 const VERSION_PATH = "oef.schemaVersion";
@@ -85,25 +84,28 @@ const localName = (name: string): string => {
  * is the namespace itself, so it is never a version. Segments are pushed one at
  * a time, so a tail of any length stays an ordinary loop. */
 function tailVersions(rest: string, into: string[]): void {
-  const named = rest.replace(DOT_SLASH, "");
+  const named = rest.replace(RELATIVE_PREFIX, "");
   const tail = named.startsWith(NAMESPACE_DIRECTORY) ? named.slice(NAMESPACE_DIRECTORY.length) : named;
   for (const segment of tail.split("/")) if (VERSION_SEGMENT.test(segment)) into.push(segment);
 }
 
-/** Every version one `xsi:schemaLocation` value names, in order. `owner` is the
- * namespace a following location belongs to: the OEF namespace of the element
- * until an absolute URI claims the pair, so a relative location read under a
- * foreign namespace names no OEF version. */
+function schemaTail(token: string): string | undefined {
+  const [, authority, path] = SCHEMA_URI.exec(token) ?? [];
+  const host = authority?.toLowerCase();
+  if (host !== "opengroup.org" && host !== "www.opengroup.org") return undefined;
+  return path?.startsWith(SCHEMA_PATH) ? path.slice(SCHEMA_PATH.length) : undefined;
+}
+
+/** An absolute URI sets ownership for subsequent relative locations.
+ * Ownership starts with the document element's OEF namespace. */
 function versionsOf(value: string, into: string[]): void {
-  let owner: string = OEF_NAMESPACE;
+  let oefOwner = true;
   for (const token of value.split(XML_SPACES)) {
-    const lowered = token.toLowerCase();
-    const at = lowered.indexOf(SCHEMA_PATH);
-    if (at >= 0) {
-      owner = token;
-      tailVersions(lowered.slice(at + SCHEMA_PATH.length), into);
-    } else if (ABSOLUTE_URI.test(token)) owner = token;
-    else if (owner.toLowerCase().includes(SCHEMA_PATH)) tailVersions(lowered, into);
+    if (ABSOLUTE_URI.test(token)) {
+      const tail = schemaTail(token);
+      oefOwner = tail !== undefined;
+      if (tail !== undefined) tailVersions(tail, into);
+    } else if (oefOwner) tailVersions(token, into);
   }
 }
 
