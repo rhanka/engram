@@ -52,12 +52,14 @@ const parseRecord = (value: unknown, codec: FieldCodec): ExtJudgeVerdictRecordRe
   if (!trimmed(actionCategory)) { return fail("actionCategory must be a trimmed non-empty string"); }
   if (!isDigest(judgeKey)) { return fail("judgeKey must be 64 lowercase hexadecimal digits"); }
   if (!trimmed(runRef)) { return fail("runRef must be a trimmed non-empty string"); }
-  const parsedUnit = parseExtKeyUnit(value.unit, codec);
+  const unit = value.unit;
+  const parsedUnit = parseExtKeyUnit(unit, codec);
   if (!parsedUnit.ok) { return parsedUnit; }
-  if (!noHidden(value.unit as object)) { return fail("unit must have no undeclared own members"); }
-  const parsedJudge = parseExtJudgeIdentity(value.judge);
+  if (!noHidden(unit as object)) { return fail("unit must have no undeclared own members"); }
+  const judge = value.judge;
+  const parsedJudge = parseExtJudgeIdentity(judge);
   if (!parsedJudge.ok) { return parsedJudge; }
-  if (!noHidden(value.judge as object)) { return fail("judge must have no undeclared own members"); }
+  if (!noHidden(judge as object)) { return fail("judge must have no undeclared own members"); }
   const rows = REASON_ROWS_BY_KIND[parsedUnit.unit.kind];
   const row = rows.find((candidate) => candidate.reasonCode === reasonCode && candidate.acceptable === acceptable &&
     candidate.actionCategory === actionCategory);
