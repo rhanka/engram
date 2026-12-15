@@ -63,7 +63,7 @@ function failAlias(seat: JudgeSeat, error: unknown): never {
 }
 
 /** Resolve one seat through the single resolution rule; every failure is a coded refusal. */
-export async function resolveJudgeSeat(seat: JudgeSeat, ctx: SeatResolutionContext): Promise<ResolvedSeat> {
+export async function resolveJudgeSeat(seat: JudgeSeat, ctx: SeatResolutionContext, promptDigest = judgeCitePromptDigest()): Promise<ResolvedSeat> {
   if (seat.provider !== "mesh") {
     failCli("JUDGE_SEAT_TRANSPORT_UNSUPPORTED", `direct seat provider "${seat.provider}" is refused; judge seats route through the llm-mesh gateway`);
   }
@@ -81,8 +81,8 @@ export async function resolveJudgeSeat(seat: JudgeSeat, ctx: SeatResolutionConte
   } catch (error) {
     failCli("JUDGE_PORT_UNCONFIGURED", `llm-mesh judge runtime is not configured (${causeOf(error)})`);
   }
-  if (judgeCitePromptDigest() !== seat.identity.promptDigest) {
-    failCli("JUDGE_PROMPT_DIGEST_MISMATCH", `seat ${seat.provider}/${seat.seatId} promptDigest does not match the effective J-CITE prompt bytes`);
+  if (promptDigest !== seat.identity.promptDigest) {
+    failCli("JUDGE_PROMPT_DIGEST_MISMATCH", `seat ${seat.provider}/${seat.seatId} promptDigest does not match the effective judge prompt bytes`);
   }
   let provider: string;
   try {

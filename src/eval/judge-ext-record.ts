@@ -10,7 +10,7 @@ import { extJudgeKey } from "./judge-ext-key.js";
 import { REASON_ROWS_BY_KIND, type ExtActionCategory, type ExtReasonCode } from "./judge-ext-reasons.js";
 import { parseExtKeyUnit } from "./judge-ext-unit.js";
 import type { FieldCodec } from "./judge-ext-value.js";
-import type { Digest, ExtJudgeIdentity, ExtKeyUnit } from "./judge-ext-types.js";
+import type { Digest, ExtJudgeIdentity, ExtKeyUnit, ExtUnitKind } from "./judge-ext-types.js";
 export interface ExtModelVerdict {
   readonly acceptable: boolean;
   readonly reasonCode: ExtReasonCode;
@@ -36,6 +36,12 @@ const exactKeys = (value: object, keys: readonly string[]): boolean =>
 const fail = (reason: string): ExtJudgeVerdictRecordResult => ({ ok: false, reason: `eval-judge-ext-record: ${reason}` });
 const ok = (record: ExtJudgeVerdictRecord): ExtJudgeVerdictRecordResult => ({ ok: true, record: Object.freeze(record) });
 const UNREADABLE = "record must be plain readable JSON data";
+export function parseExtModelVerdict(kind: ExtUnitKind, value: unknown): ExtModelVerdict | undefined {
+  if (!isPlain(value) || !exactKeys(value, ["acceptable", "reasonCode", "actionCategory"])) { return undefined; }
+  return REASON_ROWS_BY_KIND[kind].find((row) =>
+    row.acceptable === value.acceptable && row.reasonCode === value.reasonCode && row.actionCategory === value.actionCategory);
+}
+
 const parseRecord = (value: unknown, codec: FieldCodec): ExtJudgeVerdictRecordResult => {
   if (!isPlain(value) || !exactKeys(value, RECORD_KEYS)) {
     return fail("record must be a closed {acceptable, reasonCode, actionCategory, judgeKey, unit, judge, runRef} object");
@@ -54,9 +60,8 @@ const parseRecord = (value: unknown, codec: FieldCodec): ExtJudgeVerdictRecordRe
   if (!parsedUnit.ok) { return parsedUnit; }
   const parsedJudge = parseExtJudgeIdentity(value.judge);
   if (!parsedJudge.ok) { return parsedJudge; }
-  const rows = REASON_ROWS_BY_KIND[parsedUnit.unit.kind];
-  const row = rows.find((candidate) => candidate.reasonCode === reasonCode && candidate.acceptable === acceptable &&
-    candidate.actionCategory === actionCategory);
+  if (parsedJudge.identity.modelVersion !== undefined && !trimmed(parsedJudge.identity.modelVersion)) { return fail("modelVersion must be trimmed"); }
+  const row = parseExtModelVerdict(parsedUnit.unit.kind, { acceptable, reasonCode, actionCategory });
   if (!row) { return fail("verdict triple is not a complete closed row for the unit kind"); }
   const expected = extJudgeKey(parsedUnit.unit, parsedJudge.identity);
   if (expected !== judgeKey) { return fail("judgeKey does not recompute from the parsed unit and judge"); }

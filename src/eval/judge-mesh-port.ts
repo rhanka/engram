@@ -8,8 +8,9 @@
 // the model gateway: engram reads none and passes only an owner-scope reference.
 // Call-time failures stay inside the closed outcome set; only preflight throws.
 import { JUDGE_TIMEOUT_MARK, withJudgeTimeout } from "./judge-cite-cli-port.js";
+import type { TextJsonGenerationInput } from "../llm-json-port.js";
 import {
-  buildJudgeCitePrompt, JUDGE_CITE_SYSTEM_PROMPT, JUDGE_VERDICT_SCHEMA, verdictOutcomeOfText,
+  buildJudgeCitePrompt, judgeCitePromptDigest, JUDGE_CITE_SYSTEM_PROMPT, JUDGE_VERDICT_SCHEMA, verdictOutcomeOfText,
 } from "./judge-cite-prompt.js";
 import { makerOfSeat } from "./maker-map.js";
 import {
@@ -17,7 +18,7 @@ import {
 } from "./judge-mesh-resolve.js";
 import type { JudgeMeshDeps, LoadJudgeMeshRuntime } from "./judge-mesh-runtime.js";
 import { loadJudgeMeshRuntime } from "./judge-mesh-runtime.js";
-import type { ExecutionPort, SeatRequest } from "./judge-run-closed.js";
+import type { ExecutionPort, SeatCallOutcome, SeatRequest } from "./judge-run-closed.js";
 import type { JudgeSeat } from "./judge-types.js";
 
 export { verdictOutcomeOfText };
@@ -39,6 +40,16 @@ export interface JudgeMeshPort extends ExecutionPort {
 
 /** Create the production llm-mesh ExecutionPort (memoised per-seat resolution). */
 export function createJudgeMeshPort(deps: JudgeMeshPortDeps = {}): JudgeMeshPort {
+  return createJudgeMeshTransport(deps, {
+    digest: judgeCitePromptDigest(), schema: JUDGE_VERDICT_SCHEMA, systemPrompt: JUDGE_CITE_SYSTEM_PROMPT,
+    prompt: buildJudgeCitePrompt, answer: verdictOutcomeOfText,
+  });
+}
+
+type MeshRequest<P> = Omit<SeatRequest, "payload"> & { readonly payload: P };
+export function createJudgeMeshTransport<P, A>(deps: JudgeMeshPortDeps, contract: {
+  digest: string; schema: string; systemPrompt: string; prompt: (payload: P) => string; answer: (text: string) => A;
+}) {
   const loadRuntime: LoadJudgeMeshRuntime = deps.loadJudgeMeshRuntime ?? loadJudgeMeshRuntime;
   const makerOf: MakerOfSeat = deps.makerOfSeat ?? makerOfSeat;
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -49,7 +60,7 @@ export function createJudgeMeshPort(deps: JudgeMeshPortDeps = {}): JudgeMeshPort
     if (existing !== undefined) {
       return existing;
     }
-    const pending = resolveJudgeSeat(seat, { env: deps.env, meshDeps: deps.meshDeps, loadRuntime, makerOf });
+    const pending = resolveJudgeSeat(seat, { env: deps.env, meshDeps: deps.meshDeps, loadRuntime, makerOf }, contract.digest);
     resolved.set(key, pending);
     return pending;
   };
@@ -60,7 +71,7 @@ export function createJudgeMeshPort(deps: JudgeMeshPortDeps = {}): JudgeMeshPort
   };
   return {
     preflight,
-    availability: async (request: SeatRequest) => {
+    availability: async (request: MeshRequest<P>): Promise<"available" | "unavailable"> => {
       try {
         await resolvedSeatOf(request.seat);
         return "available";
@@ -68,7 +79,7 @@ export function createJudgeMeshPort(deps: JudgeMeshPortDeps = {}): JudgeMeshPort
         return "unavailable";
       }
     },
-    call: async (request: SeatRequest) => {
+    call: async (request: MeshRequest<P>): Promise<A | Extract<SeatCallOutcome, { kind: "failed" }>> => {
       let resolvedSeat: ResolvedSeat;
       try {
         resolvedSeat = await resolvedSeatOf(request.seat);
@@ -78,15 +89,16 @@ export function createJudgeMeshPort(deps: JudgeMeshPortDeps = {}): JudgeMeshPort
       let captured: string | undefined;
       let resultText: unknown;
       try {
-        const result = await withJudgeTimeout(resolvedSeat.client.generateJson({
-          schema: JUDGE_VERDICT_SCHEMA,
-          systemPrompt: JUDGE_CITE_SYSTEM_PROMPT,
-          prompt: buildJudgeCitePrompt(request.payload),
+        const input: TextJsonGenerationInput = {
+          schema: contract.schema,
+          systemPrompt: contract.systemPrompt,
+          prompt: contract.prompt(request.payload),
           maxOutputTokens: 1024,
           validateResponse: (text: string) => {
             captured = text;
           },
-        }), timeoutMs);
+        };
+        const result = await withJudgeTimeout(resolvedSeat.client.generateJson(input), timeoutMs);
         resultText = result.text;
       } catch (error) {
         if (error === JUDGE_TIMEOUT_MARK) {
@@ -98,7 +110,7 @@ export function createJudgeMeshPort(deps: JudgeMeshPortDeps = {}): JudgeMeshPort
       if (text === undefined) {
         return { kind: "failed", subCause: "malformed_output" };
       }
-      return verdictOutcomeOfText(text);
+      return contract.answer(text);
     },
   };
 }

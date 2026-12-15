@@ -43,19 +43,24 @@ const payloadFor = (unit: JudgeRunUnit, judge: JudgeIdentity): JudgePromptPayloa
     excerpt: unit.excerpt,
   });
 
-/** One pinned-seat dispatch: exact trio seat, credential-free probe, at most one call. */
+export interface DispatchPort<R, A> {
+  availability(request: R): ReturnType<ExecutionPort["availability"]>;
+  call(request: R): A | Promise<A>;
+}
+/** Probe without credentials before at most one call to the pinned seat. */
+export async function dispatchRequest<R extends { credential: string | null }, A>(
+  port: DispatchPort<R, A>, request: R): Promise<{ called: true; outcome: A } | { called: false }> {
+  return availabilityOf(await port.availability({ ...request, credential: null })) === "available"
+    ? { called: true, outcome: await port.call(request) } : { called: false };
+}
 export async function dispatchSeat(port: ExecutionPort, seat: JudgeSeat, unit: JudgeRunUnit): Promise<Dispatch> {
   const credential = credentialOf(seat);
   const request: SeatRequest = { seat, payload: payloadFor(unit, seat.identity), credential: credential.value };
   if (credential.required && credential.value === null) {
     return { kind: "unavailable" };
   }
-  const probe = await port.availability({ ...request, credential: null });
-  if (availabilityOf(probe) !== "available") {
-    return { kind: "unavailable" };
-  }
-  const outcome = await port.call(request);
-  return dispatchOfOutcome(outcome);
+  const attempt = await dispatchRequest(port, request);
+  return attempt.called ? dispatchOfOutcome(attempt.outcome) : { kind: "unavailable" };
 }
 
 export function verdictDispatch(verdict: CacheVerdict): Dispatch {
