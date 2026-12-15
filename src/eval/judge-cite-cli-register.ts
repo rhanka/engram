@@ -6,6 +6,7 @@
 // via process.exit(1).
 import type { Command } from "commander";
 import { runJudgeCiteCli, type JudgeCiteCliDeps } from "./judge-cite-cli.js";
+import { runJudgeExtCli } from "./judge-ext-seq.js";
 
 interface JudgeRunOptions {
   readonly partition: string;
@@ -19,6 +20,13 @@ interface JudgeRunOptions {
 /** Register `engram judge run --partition <discovery|dev> ...` (test requires EM-T2). */
 export function registerJudgeCommands(program: Command, deps?: JudgeCiteCliDeps): void {
   const judge = program.command("judge").description("Judge passes (the only model-calling CLI family, SPEC s10)");
+  judge.command("ext-run").description("Run a sequential v1.1 judge pass")
+    .requiredOption("--judge-type <type>", "J-ABSENCE, J-EQUIV or J-CLASS")
+    .requiredOption("--input <bundle>", "Extension input bundle directory")
+    .requiredOption("--catalog <file>", "Versioned judge catalog JSON")
+    .requiredOption("--entry <id>", "Pinned catalog entry ID")
+    .requiredOption("--out <file>", "Verdict JSONL path")
+    .action(async (opts: Parameters<typeof runJudgeExtCli>[0]) => runJudgeExtCli(opts));
   judge
     .command("run")
     .description("Run a J-CITE judge pass on discovery or dev (test requires EM-T2; sealed requires EM-J3c)")

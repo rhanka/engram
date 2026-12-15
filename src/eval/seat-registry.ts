@@ -34,7 +34,7 @@ function identityProblem(j: JudgeSeat["identity"]): string | null {
   if (j.promptId !== undefined && !trimmed(j.promptId)) return "promptId must be trimmed non-empty when present";
   return null;
 }
-export function createTrioValidator(registry: readonly SeatRow[]): TrioValidator {
+const createSeatValidator = (registry: readonly SeatRow[], distinctMakers: 2 | 3): TrioValidator => {
   const rows = freezeRows(registry); // snapshot: a later caller mutation cannot widen the rows
   return (trio) => {
     const a = trio?.primaryA, b = trio?.primaryB, t = trio?.tieBreaker;
@@ -51,7 +51,9 @@ export function createTrioValidator(registry: readonly SeatRow[]): TrioValidator
     }
     if (new Set(seats.map((s) => `${s.provider}/${s.seatId}`)).size !== 3) return { ok: false, reason: "duplicate seat" };
     if (new Set(seats.map((s) => s.identity.model)).size !== 3) return { ok: false, reason: "judges must have distinct models" };
-    if (new Set(pinned.map((r) => r.maker)).size !== 3) return { ok: false, reason: "judges must come from three different makers" };
+    if (new Set(pinned.map((r) => r.maker)).size < distinctMakers) { return { ok: false, reason: "judges must come from three different makers" }; }
     return { ok: true };
   };
-}
+};
+export const createTrioValidator = (registry: readonly SeatRow[]): TrioValidator => createSeatValidator(registry, 3);
+export const validateCatalogTrio = (registry: readonly SeatRow[], trio: JudgeTrio): TrioVerdict => createSeatValidator(registry, 2)(trio);
