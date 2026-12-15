@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from "node:crypto";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { canonicalizeJcs } from "../../engram-memory/canonical-json.js";
 import { ORACLE_VERDICT_FORMAT, digestOf, fakeOracle, keepCandidate, oracleCheck, signVerdict, verifyVerdict, type OracleRequest, type Verdict, type VerdictBody, type VerdictOutcome } from "../../src/refstd/oracle.js";
@@ -81,9 +81,14 @@ describe("oracle port: receipts are the verdict", () => {
     expect(oracleCheck(claim({}, { receipt: repeated }), req(), VAL.publicKey)).toMatchObject({ ok: false, code: "refstd-receipt-duplicate-key" });
   });
   it("verifies a hand-signed receipt under the pinned key only", () => {
+    const unsigned = `{"candidate_digest":"${digestOf(MSG)}","family":"${FAMILY}","format":"${ORACLE_VERDICT_FORMAT}","pin":"${PIN}","validator":"validator-a","verdict":"valid"}`;
+    const sig = sign(null, Buffer.from(`${ORACLE_VERDICT_FORMAT}\n${unsigned}`, "utf8"), VAL.privateKey).toString("base64");
+    const independent = `{"candidate_digest":"${digestOf(MSG)}","family":"${FAMILY}","format":"${ORACLE_VERDICT_FORMAT}","pin":"${PIN}","signature":"${sig}","validator":"validator-a","verdict":"valid"}`;
+    expect(verifyVerdict(independent, req(), VAL.publicKey)).toMatchObject({ ok: true, verdict: "valid" });
+    expect(verifyVerdict(independent, req(), OTHER.publicKey)).toMatchObject({ ok: false, code: "refstd-oracle-signature-invalid" });
+    expect(verifyVerdict(independent, req(), "not-a-key")).toMatchObject({ ok: false, code: "refstd-oracle-key-invalid" });
     expect(verifyVerdict(receipt(), req(), VAL.publicKey)).toMatchObject({ ok: true, verdict: "valid" });
-    expect(verifyVerdict(receipt(), req(), OTHER.publicKey)).toMatchObject({ ok: false, code: "refstd-oracle-signature-invalid" });
-    expect(verifyVerdict(receipt(), req(), "not-a-key")).toMatchObject({ ok: false, code: "refstd-oracle-key-invalid" });
+    expect(independent).toBe(receipt());
   });
 });
 
@@ -104,8 +109,13 @@ describe("oracle port: closed results", () => {
     expect(calls).toBe(0);
   });
   it("signs one request to one receipt", () => {
-    const first = bytes(oracleCheck(port(RULES), req(), VAL.publicKey));
-    const second = bytes(oracleCheck(port(RULES), req(), VAL.publicKey));
+    const fake = port(RULES);
+    const raw1 = fake.check(req());
+    const raw2 = fake.check(req());
+    expect(raw1).toEqual(raw2);
+    expect(raw1).not.toBe(raw2);
+    const first = bytes(oracleCheck(fake, req(), VAL.publicKey));
+    const second = bytes(oracleCheck(fake, req(), VAL.publicKey));
     expect(first).toBe(second);
     expect(first.startsWith("{")).toBe(true);
   });
