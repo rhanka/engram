@@ -1,17 +1,17 @@
 // Reference-standard@1 composition match table (lot N4, r4 §4).
 import type { MappingMatch } from "./mapping-types.js";
 
-export const COMPOSED_LEFT_MATCHES = ["same", "org-broader", "org-narrower", "partial"] as const;
+export const COMPOSED_LEFT_MATCHES = Object.freeze(["same", "org-broader", "org-narrower", "partial"] as const);
 export type PositiveMatch = (typeof COMPOSED_LEFT_MATCHES)[number];
 
-export const DERIVED_MATCH_VALUES = [
+export const DERIVED_MATCH_VALUES = Object.freeze([
   "same",
   "org-broader",
   "org-narrower",
   "partial",
   "no-counterpart",
   "undetermined",
-] as const;
+] as const);
 export type DerivedMatch = (typeof DERIVED_MATCH_VALUES)[number];
 
 export type ComposeMatchResult =
