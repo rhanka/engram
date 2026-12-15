@@ -25,14 +25,14 @@ const diag = (code: NestingCode, path: string, message: string): CodecDiagnostic
 const avail = (map: Maps): string => { const keys = sortedKeys(map); return keys.length > 0 ? keys.join(", ") : "none"; };
 const occPath = (key: string): string => join("viewDocument.entityOccurrences", key);
 function endsOf(rec: Rec): Rec[] | undefined { const ends = rec.endpoints; return Array.isArray(ends) && ends.length === 2 && ends.every(isRecord) ? (ends as Rec[]) : undefined; }
-const endFor = (ends: Rec[], roleName: string, fallback: number): Rec => ends.find((e) => e.role === roleName) ?? ends[fallback]!;
+const endForRole = (ends: Rec[], roleName: string): Rec | undefined => { const found = ends.filter((e) => e.role === roleName); return found.length === 1 ? found[0] : undefined; };
 function kindOf(rec: Rec): { kind: string; form?: string } { const attrs = isRecord(rec.attributes) ? rec.attributes : {};
   const form = isRecord(attrs.form) && attrs.form.kind === "enum" && typeof attrs.form.value === "string" ? attrs.form.value : undefined;
   return { kind: typeof rec.type === "string" ? rec.type : "", ...(form !== undefined ? { form } : {}) }; }
 interface Candidate { readonly key: string; readonly kind: "partOf" | "contains"; }
 function candidateOf(key: string, rec: Rec, parentEnt: string, childEnt: string): Candidate | undefined { const ends = endsOf(rec); if (ends === undefined) return undefined;
-  if (rec.profile === "archi@1" && rec.type === "partOf") { const child = endFor(ends, "source", 0); const parent = endFor(ends, "target", 1); return child.target === childEnt && parent.target === parentEnt ? { key, kind: "partOf" } : undefined; }
-  if (rec.profile === "generic@2" && rec.type === "contains") { const parent = endFor(ends, "parent", 0); const child = endFor(ends, "child", 1); return parent.target === parentEnt && child.target === childEnt ? { key, kind: "contains" } : undefined; }
+  if (rec.profile === "archi@1" && rec.type === "partOf") { const child = endForRole(ends, "source"); const parent = endForRole(ends, "target"); return child !== undefined && parent !== undefined && child.target === childEnt && parent.target === parentEnt ? { key, kind: "partOf" } : undefined; }
+  if (rec.profile === "generic@2" && rec.type === "contains") { const parent = endForRole(ends, "parent"); const child = endForRole(ends, "child"); return parent !== undefined && child !== undefined && parent.target === parentEnt && child.target === childEnt ? { key, kind: "contains" } : undefined; }
   return undefined; }
 function declaredParent(key: string, rec: Rec, groups: Maps, diagnostics: CodecDiagnostic[]): string | undefined { const path = occPath(key);
   let grouped: string | undefined;
@@ -73,11 +73,10 @@ export function migrateArchiNesting(maps: ArchiNestingMaps, diagnostics: CodecDi
       || (isRecord(explicitRel) && (explicitRel.profile === "archi@1" || (explicitRel.profile === "generic@2" && explicitRel.type === "contains")));
     if (!relevant) continue;
     let explicit: string | undefined; let authored: string | undefined; let bad = false;
-    if (rec.nestedBy !== undefined && holder?.nestedBy !== undefined && rec.nestedBy !== holder.nestedBy) { diagnostics.push(diag("codec-nesting-ambiguous-relation", join(path, "nestedBy"), `occurrence ${key} selects two nesting relations: ${String(rec.nestedBy)} and ${String(holder.nestedBy)}`)); bad = true; }
-    else if (explicitRaw !== undefined) {
-      if (typeof explicitRaw === "string" && explicitRaw.trim() !== "") explicit = explicitRaw;
-      else { diagnostics.push(invalid(join(path, "nestedBy"), `${join(path, "nestedBy")} is a non-blank string`)); bad = true; }
-    }
+    if (rec.nestedBy !== undefined && !(typeof rec.nestedBy === "string" && rec.nestedBy.trim() !== "")) { diagnostics.push(invalid(join(path, "nestedBy"), `${join(path, "nestedBy")} is a non-blank string`)); bad = true; }
+    if (holder?.nestedBy !== undefined && !(typeof holder.nestedBy === "string" && holder.nestedBy.trim() !== "")) { diagnostics.push(invalid(join(join("viewDocument.groups", String(rec.group)), "nestedBy"), "group nestedBy is a non-blank string")); bad = true; }
+    if (!bad && rec.nestedBy !== undefined && holder?.nestedBy !== undefined && rec.nestedBy !== holder.nestedBy) { diagnostics.push(diag("codec-nesting-ambiguous-relation", join(path, "nestedBy"), `occurrence ${key} selects two nesting relations: ${String(rec.nestedBy)} and ${String(holder.nestedBy)}`)); bad = true; }
+    else if (!bad && explicitRaw !== undefined) explicit = explicitRaw as string;
     if (rec.nestingType !== undefined) {
       if (typeof rec.nestingType === "string" && rec.nestingType.trim() !== "") authored = rec.nestingType;
       else { diagnostics.push(invalid(join(path, "nestingType"), `${join(path, "nestingType")} is a non-blank string`)); bad = true; }
@@ -86,6 +85,7 @@ export function migrateArchiNesting(maps: ArchiNestingMaps, diagnostics: CodecDi
     let selected: Eligible | undefined;
     if (explicit !== undefined) {
       if (!isRecord(maps.relations[explicit])) { diagnostics.push(diag("codec-nesting-missing-relation", join(path, "nestedBy"), `relation ${explicit} is missing from the model; available relations: ${avail(maps.relations)}`)); continue; }
+      if ((maps.relations[explicit] as Rec).profile === NESTING_PROFILE_ID) continue;
       const cand = candidates.find((c) => c.key === explicit);
       if (cand === undefined) { diagnostics.push(diag("codec-nesting-invalid-relation", join(path, "nestedBy"), `relation ${explicit} does not join ${parentOccRec.entity} to ${rec.entity} as partOf or contains; available relations: ${avail(maps.relations)}`)); continue; }
       const ev = evaluate(cand, childRec, parentRec, authored);

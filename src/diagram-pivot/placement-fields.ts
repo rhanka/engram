@@ -5,6 +5,7 @@ import {
 } from "./contract-fields.js";
 import { checkDigest, checkNonBlank, checkObject } from "./contract-views.js";
 import { geometryEntryDigest } from "./carrier-facets.js";
+import { compareCodePoints } from "./order.js";
 import type { CodecDiagnostic, Refused } from "./port.js";
 
 type Diagnostics = CodecDiagnostic[];
@@ -87,9 +88,9 @@ export function downgradePlacements(result: PivotValidation): PivotValidation {
     if ((view.zones ?? []).length > 0) diagnostics.push(downgradeLoss(`views[${vi}].zones`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose ${view.zones!.length} zone(s)`));
   });
   (pivot.geometry ?? []).forEach((entry, gi) => {
-    for (const key of Object.keys(entry.labels ?? {})) diagnostics.push(downgradeLoss(`geometry[${gi}].labels.${key}`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose the label on ${key}`));
-    for (const key of Object.keys(entry.zoneBoxes ?? {})) diagnostics.push(downgradeLoss(`geometry[${gi}].zoneBoxes.${key}`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose the zone box on ${key}`));
-    for (const [key, flag] of Object.entries(entry.provenance ?? {})) if (flag === "author") diagnostics.push(downgradeLoss(`geometry[${gi}].provenance.${key}`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose author provenance on ${key}`));
+    for (const key of Object.keys(entry.labels ?? {}).sort(compareCodePoints)) diagnostics.push(downgradeLoss(`geometry[${gi}].labels.${key}`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose the label on ${key}`));
+    for (const key of Object.keys(entry.zoneBoxes ?? {}).sort(compareCodePoints)) diagnostics.push(downgradeLoss(`geometry[${gi}].zoneBoxes.${key}`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose the zone box on ${key}`));
+    for (const [key, flag] of Object.entries(entry.provenance ?? {}).sort(([a], [b]) => compareCodePoints(a, b))) if (flag === "author") diagnostics.push(downgradeLoss(`geometry[${gi}].provenance.${key}`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose author provenance on ${key}`));
   });
   if (diagnostics.length) return refuse(diagnostics);
   const views = pivot.views.map((view) => { if ((view.zones ?? []).length === 0 && view.zones !== undefined) { const { zones, ...rest } = view; return rest; } return view; });
