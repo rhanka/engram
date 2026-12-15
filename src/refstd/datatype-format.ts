@@ -1,6 +1,7 @@
 import { compareCodePoints } from "./record-path.js";
 import { isCleanStr, readArr, readClosedObj, readStrArr } from "./datatype-builtins.js";
-import { dtFail, type CanonicalDatatype, type DatatypeResult, type DatatypeStep, type FacetDecl } from "./datatype-types.js";
+import { resolveSteps } from "./datatype-facets.js";
+import { canonicalObjectToSteps, dtFail, type CanonicalDatatype, type DatatypeResult, type DatatypeStep, type FacetDecl } from "./datatype-types.js";
 
 function escapeDt(value: string): string {
   return value.replace(/[\\|=,;\t\r\n]/g, (c) =>
@@ -66,11 +67,17 @@ export function formatCanonicalDatatype(dt: CanonicalDatatype): string {
     const dObj = readClosedObj(dt);
     if (!dObj.ok || !isCleanStr(dObj.value.base)) return "";
     const fObj = readClosedObj(dObj.value.facets);
-    if (!fObj.ok || !isCleanStr(fObj.value.whiteSpace)) return "";
-    const f = fObj.value as unknown as CanonicalDatatype["facets"];
+    if (!fObj.ok) return "";
+    const snap = { base: dObj.value.base, facets: fObj.value } as unknown as CanonicalDatatype;
+    const gate = canonicalObjectToSteps(snap);
+    if (!gate.ok || !resolveSteps(gate.value.base, gate.value.steps, undefined, false, true).ok) return "";
+    const f = snap.facets;
     const entries: Array<[string, string]> = [["whiteSpace", f.whiteSpace]];
-    const enumArr = f.enumeration !== undefined ? readStrArr(f.enumeration) : undefined;
-    if (enumArr) entries.push(["enumeration", enumArr.map(escapeDt).join(",")]);
+    if (f.enumeration !== undefined) {
+      const enumArr = readStrArr(f.enumeration);
+      if (!enumArr) return "";
+      entries.push(["enumeration", enumArr.map(escapeDt).join(",")]);
+    }
     if (f.fractionDigits !== undefined) entries.push(["fractionDigits", String(f.fractionDigits)]);
     if (f.length !== undefined) entries.push(["length", String(f.length)]);
     if (f.maxExclusive !== undefined) entries.push(["maxExclusive", f.maxExclusive]);
@@ -79,10 +86,10 @@ export function formatCanonicalDatatype(dt: CanonicalDatatype): string {
     if (f.minExclusive !== undefined) entries.push(["minExclusive", f.minExclusive]);
     if (f.minInclusive !== undefined) entries.push(["minInclusive", f.minInclusive]);
     if (f.minLength !== undefined) entries.push(["minLength", String(f.minLength)]);
-    const patArr = f.patternGroups !== undefined ? readArr(f.patternGroups) : undefined;
-    if (patArr && patArr.length > 0) {
-      const groups = patArr.map((g) => readStrArr(g));
-      if (groups.every((g): g is string[] => g !== null)) entries.push(["pattern", groups.map((g) => g.map(escapeDt).join(",")).join(";")]);
+    if (f.patternGroups !== undefined) {
+      const groups = readArr(f.patternGroups)?.map((g) => readStrArr(g));
+      if (!groups || groups.length === 0 || groups.some((g) => g === null)) return "";
+      entries.push(["pattern", (groups as string[][]).map((g) => g.map(escapeDt).join(",")).join(";")]);
     }
     if (f.totalDigits !== undefined) entries.push(["totalDigits", String(f.totalDigits)]);
     entries.sort((a, b) => compareCodePoints(a[0], b[0]));
