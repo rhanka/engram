@@ -1,43 +1,15 @@
 // How lot N5b reads the vocabulary, and what one schema closure declares —
 // addressed by expanded name. xsd-load computes the closure of documents; this
 // module says what those documents declare, in which namespace, and how an
-// occurrence attribute parses. It expands nothing.
-import type { XmlElement, XmlNode } from "../diagram-pivot/xml-read.js";
-import { SCHEMA_VOCAB, xsdFail, type SchemaClosure, type XsdResult } from "./xsd-load.js";
+// occurrence attribute parses. It expands nothing, and it carries the shared
+// expansion budget every module below charges against.
+import type { XmlElement } from "../diagram-pivot/xml-read.js";
+import { beginBudget, type Budget } from "./xsd-budget.js";
+import { xsdFail, type SchemaDoc, type XsdResult } from "./xsd-load.js";
+import { attr, childLocal, vocabChildren } from "./xsd-vocab.js";
 import type { FlatBody, Max } from "./xsd-flat.js";
 
-/** Local part of a raw name: the vocabulary declares no prefixed construct. */
-export function localName(name: string): string {
-  const colon = name.indexOf(":");
-  return colon < 0 ? name : name.slice(colon + 1);
-}
-
-export function childLocal(element: XmlElement): string {
-  return localName(element.name);
-}
-
-/** The vocabulary element behind a node, or null for text and foreign markup. */
-export function vocabNode(node: XmlNode | undefined): XmlElement | null {
-  return node !== undefined && typeof node !== "string" && node.namespaceURI === SCHEMA_VOCAB ? node : null;
-}
-
-/** An unprefixed attribute of a vocabulary element. */
-export function attr(element: XmlElement, name: string): string | null {
-  for (const attribute of element.attributes) {
-    if (attribute.namespaceURI === null && localName(attribute.name) === name) return attribute.value;
-  }
-  return null;
-}
-
-/** Vocabulary children, `annotation` dropped: it carries nothing the records keep. */
-export function vocabChildren(element: XmlElement): XmlElement[] {
-  const kept: XmlElement[] = [];
-  for (const node of element.children) {
-    const child = vocabNode(node);
-    if (child !== null && childLocal(child) !== "annotation") kept.push(child);
-  }
-  return kept;
-}
+export { attr, childLocal, localName, vocabChildren, vocabNode } from "./xsd-vocab.js";
 
 export interface Index {
   readonly types: Map<string, XmlElement>;
@@ -54,6 +26,8 @@ export interface Ctx {
   readonly namespace: string;
   /** The expansion of an inline type; null where no body can be reached. */
   readonly body: BodyBuilder | null;
+  /** The one budget of the run: every expansion of one closure shares it. */
+  readonly budget: Budget;
 }
 
 export function qnameOf(namespace: string, ref: string): string {
@@ -70,20 +44,21 @@ export function refKey(kind: string, qname: string): string {
   return `${kind}:${qname}`;
 }
 
-export function ctxOf(index: Index, qname: string, body: BodyBuilder | null = null): Ctx {
-  return { index, namespace: namespaceOf(qname), body };
+export function ctxOf(index: Index, qname: string, body: BodyBuilder | null = null, budget: Budget = beginBudget()): Ctx {
+  return { index, namespace: namespaceOf(qname), body, budget };
 }
 
-const SCHEMA_LEVEL: Readonly<Record<string, keyof Index>> = {
-  complexType: "types",
-  simpleType: "types",
-  element: "elements",
-  attribute: "attributes",
-  group: "groups",
-  attributeGroup: "attributeGroups",
-};
+/** The schema-level constructs of the subset, as a map: an inherited name never reads as a level. */
+const SCHEMA_LEVEL = new Map<string, keyof Index>([
+  ["complexType", "types"],
+  ["simpleType", "types"],
+  ["element", "elements"],
+  ["attribute", "attributes"],
+  ["group", "groups"],
+  ["attributeGroup", "attributeGroups"],
+]);
 
-export function indexOf(closure: SchemaClosure): XsdResult<Index> {
+export function indexOf(closure: { readonly documents: readonly SchemaDoc[] }): XsdResult<Index> {
   const index: Index = {
     types: new Map(),
     elements: new Map(),
@@ -95,7 +70,7 @@ export function indexOf(closure: SchemaClosure): XsdResult<Index> {
     for (const child of vocabChildren(document.element)) {
       const local = childLocal(child);
       if (local === "import" || local === "include") continue;
-      const bucket = SCHEMA_LEVEL[local];
+      const bucket = SCHEMA_LEVEL.get(local);
       if (bucket === undefined) {
         return xsdFail("refstd-xsd-unsupported", `schema-level construct is outside the subset: ${local}`, local);
       }
@@ -110,15 +85,34 @@ export function indexOf(closure: SchemaClosure): XsdResult<Index> {
   return { ok: true, value: index };
 }
 
+/** The lexical form of a count: an optional `+` then digits, nothing Number() would widen. */
+const COUNT = /^\+?[0-9]+$/;
+
+function countOf(raw: string, at: string): XsdResult<number> {
+  if (!COUNT.test(raw)) return xsdFail("refstd-xsd-invalid", `invalid occurrence: ${raw}`, at);
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value)) return xsdFail("refstd-xsd-invalid", `occurrence out of range: ${raw}`, at);
+  return { ok: true, value };
+}
+
 export function occurs(element: XmlElement): XsdResult<{ readonly min: number; readonly max: Max }> {
+  const at = childLocal(element);
   const minRaw = attr(element, "minOccurs");
   const maxRaw = attr(element, "maxOccurs");
-  const min = minRaw === null ? 1 : Number(minRaw);
-  const max = maxRaw === null ? 1 : maxRaw === "unbounded" ? "unbounded" : Number(maxRaw);
-  if (!Number.isSafeInteger(min) || min < 0) return xsdFail("refstd-xsd-invalid", `invalid minOccurs: ${minRaw}`, childLocal(element));
-  if (max !== "unbounded" && (!Number.isSafeInteger(max) || max < min)) {
-    return xsdFail("refstd-xsd-invalid", `invalid maxOccurs: ${maxRaw}`, childLocal(element));
+  let min = 1;
+  if (minRaw !== null) {
+    const parsed = countOf(minRaw, at);
+    if (!parsed.ok) return parsed;
+    min = parsed.value;
   }
+  let max: Max = 1;
+  if (maxRaw === "unbounded") max = "unbounded";
+  else if (maxRaw !== null) {
+    const parsed = countOf(maxRaw, at);
+    if (!parsed.ok) return parsed;
+    max = parsed.value;
+  }
+  if (max !== "unbounded" && max < min) return xsdFail("refstd-xsd-invalid", `maxOccurs below minOccurs: ${maxRaw}`, at);
   return { ok: true, value: { min, max } };
 }
 
