@@ -13,7 +13,7 @@ import { archimateRelationshipOf } from "../ontology-guardian/archi-archimate.js
 import { expandMatrixTuples } from "../ontology-guardian/diagram-matrix-data.js";
 import type { CodecDiagnostic } from "./port.js";
 import { invalid, isRecord, join } from "./check-internal.js";
-import { NESTING_PROFILE_ID, nestingRuleFor, type NestingCode } from "./nesting-codes.js";
+import { NESTING_ELIGIBLE_TYPES, NESTING_PROFILE_ID, nestingRuleFor, type NestingCode } from "./nesting-codes.js";
 import { sortedKeys } from "./project-shared.js";
 
 type Rec = Record<string, unknown>;
@@ -54,7 +54,7 @@ function evaluate(cand: Candidate, childRec: Rec, parentRec: Rec, authored: stri
     mappedParent = String(parentRec.type); mappedChild = String(childRec.type);
   } else return `relation ${cand.key} joins ${String(childRec.profile)} and ${String(parentRec.profile)} records that cannot be typed`;
   const type = authored ?? nominal!; const rule = nestingRuleFor(type);
-  if (rule === undefined) return `type ${type} cannot carry formal nesting (composition, aggregation, assignment, realization)`; if (mappedParent === "junction" || mappedChild === "junction") return "junctions supply no nesting endpoints";
+  if (rule === undefined) return `type ${type} cannot carry formal nesting (${NESTING_ELIGIBLE_TYPES.join(", ")})`; if (mappedParent === "junction" || mappedChild === "junction") return "junctions supply no nesting endpoints";
   if (mappedParent === "grouping" && type !== "aggregation") return "a Grouping container requires explicit aggregation"; const srcType = rule.containerEnd === 0 ? mappedParent : mappedChild; const tgtType = rule.containerEnd === 0 ? mappedChild : mappedParent;
   if (!MATRIX.has(`${type}|${srcType}|${tgtType}`)) return `the ${NESTING_PROFILE_ID} matrix forbids ${type} from ${srcType} to ${tgtType}`; return { candidate: cand, type, mappedParent, mappedChild }; }
 /** Rewrites declared legacy nesting pairs to typed records, or refuses them. */

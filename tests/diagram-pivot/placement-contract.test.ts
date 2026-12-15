@@ -9,6 +9,8 @@ import {
   validatePivotDocument,
 } from "../../src/diagram-pivot/contract.js";
 import { makeValidPivot } from "./fixtures.js";
+import { canonicalBytes } from "../../src/ontology-guardian/canonical.js";
+import { geometryEntryDigest, pivotFacetDigests, verifyPivotGeometry } from "../../src/diagram-pivot/carrier-facets.js";
 
 const ajv = new Ajv2020({ strict: true, allErrors: true });
 const oldReader = ajv.compile(PIVOT_SCHEMA);
@@ -81,6 +83,16 @@ describe("pivot placement version compatibility (IP1)", () => {
     expect(input.geometry[0]).not.toHaveProperty("provenance");
   });
 
+  it("reads a 0.1.0 zero-width box and visual parent as approximate without mutating bytes or digests", () => {
+    const legacy = makeValidPivot(); const boxes = { ...legacy.geometry![0]!.boxes, "occ-1": { ...legacy.geometry![0]!.boxes["occ-1"]!, width: 0 } };
+    const entry = { ...legacy.geometry![0]!, boxes }; const input = { ...legacy, geometry: [{ ...entry, digest: geometryEntryDigest(entry) }] };
+    const bytes = canonicalBytes(input); const digests = pivotFacetDigests(input);
+    expect(validatePivotDocument(input).status).toBe("ok"); expect(verifyPivotGeometry(input).status).toBe("ok");
+    const read = readPivotPlacements(input); expect(read.status).toBe("ok"); if (read.status !== "ok") return;
+    expect(read.geometry[0]!.boxes["occ-1"]!.width).toBe(0); expect(read.geometry[0]!.provenance).toEqual({ "occ-1": "approximate", "occ-2": "approximate", "occ-e1": "approximate" });
+    expect(canonicalBytes(input)).toBe(bytes); expect(pivotFacetDigests(input)).toEqual(digests); expect(input.views[0]!.nodes[1]!.parent).toBe("occ-1");
+  });
+
   it("preserves authored flags when reading a current pivot", () => {
     const input = currentDocument({ origin: "preserved", provenance: { "occ-1": "author" } });
     expect(readPivotPlacements(input)).toEqual({ status: "ok", geometry: input.geometry });
@@ -102,13 +114,13 @@ describe("pivot placement version compatibility (IP1)", () => {
     expect(downgradePivotDocument(currentDocument(placement)).status).toBe("refused");
   });
 
-  it("strips all three maps on a lossless downgrade", () => {
+  it("strips all three maps on a lossless downgrade and reseals geometry", () => {
     const input = currentDocument({
       labels: {}, zoneBoxes: {}, provenance: { "occ-1": "approximate", "occ-2": "approximate", "occ-e1": "approximate" },
     });
-    const result = downgradePivotDocument(input);
-    expect(result).toEqual({ status: "ok", pivot: makeValidPivot() });
-    if (result.status === "ok") expect(oldReader(result.pivot)).toBe(true);
+    const result = downgradePivotDocument(input); const legacy = makeValidPivot();
+    expect(result).toEqual({ status: "ok", pivot: { ...legacy, geometry: [{ ...legacy.geometry![0]!, digest: geometryEntryDigest(legacy.geometry![0]!) }] } });
+    if (result.status === "ok") { expect(oldReader(result.pivot)).toBe(true); expect(verifyPivotGeometry(result.pivot).status).toBe("ok"); }
   });
 
   it.each([null, {}, { geometry: null }, currentDocument({ provenance: [] })])(

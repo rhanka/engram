@@ -9,7 +9,7 @@ import type { CodecDiagnostic } from "./port.js";
 import { invalid, isRecord, refuse } from "./check-internal.js";
 import { PIVOT_FORMAT_0_1_0, PIVOT_FORMAT_0_2_0 } from "./contract-fields.js";
 import type { PivotDocument, PivotElement, PivotRelation, PivotValidation, PivotViewNode } from "./contract-fields.js";
-import { NESTING_PROFILE_ID, nestingRuleFor } from "./nesting-codes.js";
+import { NESTING_ELIGIBLE_TYPES, NESTING_PROFILE_ID, nestingRuleFor } from "./nesting-codes.js";
 import type { NestingCode, NestingRelationRule } from "./nesting-codes.js";
 
 export type NestingCheck = { readonly status: "ok" } | { readonly status: "refused"; readonly diagnostics: readonly CodecDiagnostic[] };
@@ -42,7 +42,7 @@ function formalCheck(child: PivotViewNode, path: string, viewPath: string, occ: 
   if (found.length === 0) { diags.push(diag("codec-nesting-missing-relation", relPath, `relation ${child.nestedBy} is missing from the model; available relations: ${keysOf(ctx.relations)}`)); return; }
   if (found.length > 1) { diags.push(diag("codec-nesting-ambiguous-relation", relPath, `relation key ${child.nestedBy} resolves to ${found.length} model relations`)); return; }
   const relation = found[0]!; const rule = nestingRuleFor(relation.type);
-  if (rule === undefined) { diags.push(diag("codec-nesting-invalid-relation", relPath, `relation ${relation.relation} has type ${relation.type}, which cannot carry formal nesting (composition, aggregation, assignment, realization)`)); return; }
+  if (rule === undefined) { diags.push(diag("codec-nesting-invalid-relation", relPath, `relation ${relation.relation} has type ${relation.type}, which cannot carry formal nesting (${NESTING_ELIGIBLE_TYPES.join(", ")})`)); return; }
   const parentNode = occ.get(child.parent ?? ""); if (parentNode === undefined) return;
   const contEls = ctx.elements.get(parentNode.entity) ?? []; const childEls = ctx.elements.get(child.entity) ?? [];
   if (contEls.length !== 1 || childEls.length !== 1) {
@@ -123,11 +123,11 @@ export function checkNesting(pivot: PivotDocument): NestingCheck {
   try { return checkNestingInner(pivot); } catch { return refuse([diag("codec-nesting-invalid-tree", "", "nesting could not be checked for this document")]); }
 }
 function resolveInner(pivot: PivotDocument, containerEntity: string, childEntity: string, type: string): NestingResolution {
-  const rule = nestingRuleFor(type); if (rule === undefined) return refuse([diag("codec-nesting-invalid-relation", "type", `type ${type} cannot carry formal nesting`)]);
+  const rule = nestingRuleFor(type); if (rule === undefined) return refuse([diag("codec-nesting-invalid-relation", "type", `type ${type} cannot carry formal nesting (${NESTING_ELIGIBLE_TYPES.join(", ")})`)]);
   const ctx = buildContext(pivot); const contEls = ctx.elements.get(containerEntity) ?? []; const childEls = ctx.elements.get(childEntity) ?? [];
   if (contEls.length === 0 || childEls.length === 0) return refuse([diag("codec-nesting-missing-relation", "", `no model element for ${contEls.length === 0 ? containerEntity : childEntity}; available elements: ${keysOf(ctx.elements)}`)]);
   if (contEls.length > 1 || childEls.length > 1) return refuse([diag("codec-nesting-ambiguous-relation", "", "container and child must each resolve to one model element")]);
-  const matching = ctx.rows.filter((r) => r.type === type && Array.isArray(r.ends) && r.ends.length === 2 && r.ends[rule.containerEnd]?.entity === containerEntity && r.ends[1 - rule.containerEnd]?.entity === childEntity);
+  const matching = ctx.rows.filter((r) => r.type === type && Array.isArray(r.ends) && r.ends.length === 2 && ((r.ends[0]?.entity === containerEntity && r.ends[1]?.entity === childEntity) || (r.ends[0]?.entity === childEntity && r.ends[1]?.entity === containerEntity)));
   const eligible = matching.filter((r) => relationProblem(r, rule, contEls[0]!, childEls[0]!, containerEntity, childEntity) === null);
   if (eligible.length === 1) return { status: "ok", relation: eligible[0]!.relation };
   if (eligible.length > 1) return refuse([diag("codec-nesting-ambiguous-relation", "", `multiple eligible ${type} relations from ${containerEntity} to ${childEntity}: ${eligible.map((r) => r.relation).join(", ")}; select one explicitly`)]);
@@ -144,8 +144,8 @@ export function downgradePivotDocument(value: unknown): PivotValidation {
     if (!isRecord(value) || (value.format !== PIVOT_FORMAT_0_1_0 && value.format !== PIVOT_FORMAT_0_2_0)) return refuse([invalid("format", `format must be ${PIVOT_FORMAT_0_1_0} or ${PIVOT_FORMAT_0_2_0}`)]);
     const diags: CodecDiagnostic[] = [];
     (Array.isArray(value.views) ? value.views : []).forEach((view, vi) => { if (!isRecord(view)) return;
-      (Array.isArray(view.nodes) ? view.nodes : []).forEach((node, ni) => { if (isRecord(node) && node.nestedBy !== undefined) diags.push(diag("codec-nesting-invalid-relation", `views[${vi}].nodes[${ni}].nestedBy`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose formal nesting by relation ${String(node.nestedBy)}`)); if (isRecord(node) && node.collapsed !== undefined) diags.push(diag("codec-nesting-invalid-relation", `views[${vi}].nodes[${ni}].collapsed`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose the collapse flag on occurrence ${String(node.occurrence)}`)); });
-      if (Array.isArray(view.zones) && view.zones.length > 0) diags.push(diag("codec-nesting-invalid-relation", `views[${vi}].zones`, `downgrade to ${PIVOT_FORMAT_0_1_0} would lose ${view.zones.length} zone(s)`));
+      (Array.isArray(view.nodes) ? view.nodes : []).forEach((node, ni) => { if (isRecord(node) && node.nestedBy !== undefined) diags.push({ kind: "refused", code: "codec-pivot-downgrade-loss", path: `views[${vi}].nodes[${ni}].nestedBy`, message: `downgrade to ${PIVOT_FORMAT_0_1_0} would lose formal nesting by relation ${String(node.nestedBy)}` }); if (isRecord(node) && node.collapsed !== undefined) diags.push({ kind: "refused", code: "codec-pivot-downgrade-loss", path: `views[${vi}].nodes[${ni}].collapsed`, message: `downgrade to ${PIVOT_FORMAT_0_1_0} would lose the collapse flag on occurrence ${String(node.occurrence)}` }); });
+      if (Array.isArray(view.zones) && view.zones.length > 0) diags.push({ kind: "refused", code: "codec-pivot-downgrade-loss", path: `views[${vi}].zones`, message: `downgrade to ${PIVOT_FORMAT_0_1_0} would lose ${view.zones.length} zone(s)` });
     });
     if (diags.length > 0) return refuse(diags);
     const pivot = structuredClone(value) as Record<string, unknown>; pivot.format = PIVOT_FORMAT_0_1_0;
