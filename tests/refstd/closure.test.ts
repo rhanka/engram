@@ -12,7 +12,7 @@ const TRUSTED = [{ issuer: "issuer-a", key: PUB, kinds: ["clearance"] }];
 const srcNode = (id: string, over: AnyNode = {}): AnyNode => ({ id, kind: "source", locator: `https://example.invalid/${id}`, sha256: dg("sha-" + id), access: "anonymous", termsDigest: TERMS, hold: "tenant", holdDecider: "owner-1", process: "tenant", processDecider: "owner-1", publish: "no", ...over });
 const artNode = (id: string, kind: string, deps: string[], over: AnyNode = {}): AnyNode => ({ id, kind, standard: "std-alpha", release: "rel-1", scope: "scope-a", contentDigest: dg("content-" + id), deps, ...over });
 function coreNode(over: AnyNode = {}): AnyNode { const cd = dg("content-core-1"); return { id: "core-1", kind: "core", standard: "core-std", release: "rel-1", scope: "scope-a", contentDigest: cd, deps: [], acceptanceDigest: cd, ...over }; }
-const baseNodes = (): ClosureNodeInput[] => [srcNode("src-1"), srcNode("src-2"), artNode("reg-1", "registry", ["src-1"]), artNode("code-1", "code-list", ["src-2"]), coreNode(), artNode("bridge-1", "bridge", ["reg-1", "code-1", "core-1"])] as ClosureNodeInput[];
+const baseNodes = (): ClosureNodeInput[] => [srcNode("src-1", { licence: "lic-a", publish: "yes", publishDecider: "owner-1", holdBasis: "unknown" }), srcNode("src-2", { licence: "lic-a", publish: "yes", publishDecider: "owner-1", holdBasis: "unknown" }), artNode("reg-1", "registry", ["src-1"]), artNode("code-1", "code-list", ["src-2"]), coreNode(), artNode("bridge-1", "bridge", ["reg-1", "code-1", "core-1"])] as ClosureNodeInput[];
 const replaceNode = (nodes: ClosureNodeInput[], id: string, over: AnyNode): ClosureNodeInput[] => nodes.map((n) => (n.id === id ? ({ ...(n as AnyNode), ...over } as ClosureNodeInput) : n));
 function forge(unsigned: Record<string, unknown>, key: KeyObject = iss.privateKey): string { const body = canonicalizeJcs(unsigned); const signature = edSign(null, Buffer.from(`${CLEARANCE_FORMAT}\n${body}`, "utf8"), key).toString("base64"); return canonicalizeJcs({ ...unsigned, signature }); }
 function clearanceFor(node: AnyNode, nodes: ClosureNodeInput[], over: AnyNode = {}): string {
@@ -42,7 +42,7 @@ describe("N0 closure: admission", () => {
     const res = run(nodes, []); expect(res.ok).toBe(true); if (res.ok) expect(res.nodes.find((n) => n.id === "bridge-1")).toMatchObject({ open: true, via: "open" });
   });
   it("refuses a listed licence with ledger publish = no even when every clearance grants it", () => {
-    const nodes = replaceNode(baseNodes(), "src-1", { licence: "lic-a" }), res = run(nodes, clearancesFor(nodes));
+    const nodes = replaceNode(baseNodes(), "src-1", { licence: "lic-a", publish: "no" }), res = run(nodes, clearancesFor(nodes));
     expectRefused(res, "src-1"); if (!res.ok) expect(res.reason).toMatch(/publish/);
   });
 });
@@ -99,7 +99,7 @@ describe("N0 closure: acts, jurisdictions, issuers and grants", () => {
   });
 });
 describe("N0 closure: source and dependency refusals", () => {
-  it("refuses a bridge whose registry cites a publish = no source with no grant", () => {
+  it("refuses a bridge whose registry omits a grant for a source", () => {
     expectRefused(run(baseNodes(), clearancesFor(baseNodes(), { "reg-1": { grants: [] }, "bridge-1": { grants: [] } })), "src-1");
     expectRefused(run(baseNodes(), clearancesFor(baseNodes(), { "reg-1": { grants: [] } })), "src-1");
   });
@@ -130,5 +130,17 @@ describe("N0 closure: closed results", () => {
     expect(run(replaceNode(nodes, "reg-1", { deps: ["bridge-1"] }), [])).toMatchObject({ ok: false });
     expect(run(replaceNode(nodes, "reg-1", { deps: ["ghost-1"] }), [])).toMatchObject({ ok: false, node: "ghost-1" });
     expect(run([nodes[0]!, nodes[0]!], [])).toMatchObject({ ok: false });
+  });
+});
+describe("N0 closure r3: unconditional ledger denial", () => {
+  it("r3_refuses_fully_granted_publish_no_for_listed_unlisted_empty_and_absent_licence", () => {
+    for (const over of [{ licence: "lic-a" }, { licence: "lic-x" }, { licence: "" }, { licence: undefined }]) { const nodes = replaceNode(baseNodes(), "src-1", { ...over, publish: "no" }); const res = run(nodes, clearancesFor(nodes)); expectRefused(res, "src-1"); if (!res.ok) expect(res.reason).toMatch(/publish/); }
+  });
+  it("r3_admits_fully_granted_publish_yes_source_that_is_not_open", () => {
+    const yes = { licence: "lic-a", publish: "yes", publishDecider: "owner-1", holdBasis: "unknown" }; let nodes = replaceNode(baseNodes(), "src-1", yes); nodes = replaceNode(nodes, "src-2", yes);
+    expect(run(nodes, clearancesFor(nodes)).ok).toBe(true);
+  });
+  it("r3_preserves_registry_grant_isolation_for_publish_yes_source", () => {
+    const nodes = baseNodes(), res = run(nodes, clearancesFor(nodes, { "reg-1": { grants: [] } })); expectRefused(res, "src-1"); if (!res.ok) expect(res.reason).toMatch(/grant/);
   });
 });
