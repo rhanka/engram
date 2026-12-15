@@ -431,4 +431,149 @@ describe("C01 edit projection", () => {
   });
 });
 
+// R3: the fixture producer's file name, the density of a directive list, and the hostile-input
+// family — hidden or symbol members, accessors read twice, detached bytes, BOM, returned state.
+describe("C01 r3 regressions (hostile inputs that must not pass validation)", () => {
+  it("r3_source_ref_path grounds a provenance ref that TypeScript would normalize as a file name", () => {
+    for (const ref of ["./route.ts", "a/b/../route.ts", "src/route.ts"]) {
+      const result = ground(ROUTE_A, { sourceRef: ref });
+      expect(result, ref).toMatchObject({ status: "grounded", subject: "dispatch", callee: "blue" });
+      if (result.status !== "grounded") continue;
+      expect(result.support.source_ref, ref).toBe(ref);
+      expect(result.fragment.origin, ref).toBe(ref);
+      expect(result.fragment.covered_ranges[0]?.sourceRef, ref).toBe(ref);
+      expect(ROUTE_A.subarray(result.startUtf8, result.endUtf8).toString("utf8"), ref).toBe("blue");
+    }
+  });
+
+  it("r3_density_extra_member refuses a length matched by an extra member instead of an index", () => {
+    const { a, b, backendA, backendB } = pairedTables();
+    const rows = [...a.assertions, ...b.assertions] as SlotAssertionRow[];
+    const holey = (): unknown[] => Object.assign(Array(1), { extra: true });
+    const replacement = { assertion_id: backendB.assertion_id, expected_predecessor_assertion_id: backendA.assertion_id,
+      withdraw_assertion_ids: [backendA.assertion_id] };
+    refused(() => projectEdits(rows, PIN, { replacements: holey() } as never), "bad-directive");
+    refused(() => projectEdits(rows, PIN, { withdraw_assertion_ids: holey() } as never), "bad-directive");
+    refused(() => projectEdits(rows, PIN, { replacements: [replacement], withdraw_assertion_ids: holey() } as never), "bad-directive");
+    expect(projectEdits(rows, PIN, { replacements: [replacement] }).applied_replacement_assertion_ids).toEqual([backendB.assertion_id]);
+  });
+
+  it("r3_hidden_members refuses non-enumerable and symbol own members at every validation boundary", () => {
+    const hidden = <T extends object>(value: T, key: PropertyKey): T =>
+      Object.defineProperty(value, key, { value: true, enumerable: false, configurable: true });
+    const extra = Symbol("extra");
+    refused(() => validateBackendPin(hidden({ ...PIN }, "extra")), "bad-pin");
+    refused(() => validateBackendPin(hidden({ ...PIN }, extra)), "bad-pin");
+    const doc = JSON.parse(TEMPLATE_TEXT) as Record<string, unknown>;
+    refused(() => validateBackendTemplate(hidden(structuredClone(doc), "extra")), "bad-template");
+    refused(() => validateBackendTemplate(hidden(structuredClone(doc), extra)), "bad-template");
+    const { a, b, backendA, backendB } = pairedTables();
+    const rows = [...a.assertions, ...b.assertions] as SlotAssertionRow[];
+    const replacement = { assertion_id: backendB.assertion_id, expected_predecessor_assertion_id: backendA.assertion_id,
+      withdraw_assertion_ids: [backendA.assertion_id] };
+    refused(() => projectEdits(rows, PIN, hidden({ replacements: [replacement] }, "extra")), "bad-directive");
+    refused(() => projectEdits(rows, PIN, { replacements: [hidden({ ...replacement }, extra)] }), "bad-directive");
+    refused(() => projectEdits([hidden({ ...backendA }, "extra")], PIN), "bad-row");
+    refused(() => projectEdits([hidden({ ...backendA }, extra)], PIN), "bad-row");
+    expect(projectEdits(rows, PIN, { replacements: [replacement] }).applied_replacement_assertion_ids).toEqual([backendB.assertion_id]);
+  });
+
+  it("r3_accessor_row reads each row member once and returns the members it validated", () => {
+    const source = slotRow("dispatch-blue", "route_dispatch", "route_blue");
+    let reads = 0;
+    const hostile = {
+      get assertion_id() { return source.assertion_id; }, get fact_key() { return source.fact_key; },
+      get slot_key() { return source.slot_key; }, get scope_ref() { return "tiny"; },
+      get predicate() { return "default_backend"; },
+      get subject_id() { reads += 1; return reads === 1 ? "route_dispatch" : "route_other"; },
+    };
+    const projected = projectEdits([hostile as SlotAssertionRow], PIN);
+    const [row] = projected.eligible as Row[];
+    expect(row).not.toBe(hostile);
+    expect(row?.["subject_id"]).toBe("route_dispatch");
+    expect(row?.["subject_id"]).toBe("route_dispatch");
+    expect(row?.["slot_key"]).toBe(slotKeyFor("default_backend", ["default_backend"], "tiny", row?.["subject_id"] as string, []));
+  });
+
+  it("r3_accessor_directive applies exactly the withdrawal list it validated", () => {
+    const { a, b, backendA } = pairedTables();
+    const rows = [...a.assertions, ...b.assertions] as SlotAssertionRow[];
+    let reads = 0;
+    const directive = { get withdraw_assertion_ids() { reads += 1; return reads === 1 ? [backendA.assertion_id] : []; } };
+    const projected = projectEdits(rows, PIN, directive as never);
+    expect(projected.withdrawn_assertion_ids).toEqual([backendA.assertion_id]);
+    expect(projected.eligible.map((r) => r.assertion_id)).not.toContain(backendA.assertion_id);
+  });
+
+  it("r3_source_ref_snapshot reads the producer input once, so provenance cannot split", () => {
+    let reads = 0;
+    const input = {
+      sourceBytes: ROUTE_A, fragmentId: "tiny-backend", bindings: BINDINGS, template: TEMPLATE_TEXT, pins: PINS,
+      get sourceRef() { reads += 1; return reads % 2 === 1 ? ROUTE_REF : "tiny:src/other.ts"; },
+    };
+    const result = groundBackend(input);
+    expect(result.status).toBe("grounded");
+    if (result.status !== "grounded") return;
+    expect(result.support.source_ref).toBe(result.fragment.origin);
+    expect(result.fragment.covered_ranges[0]?.sourceRef).toBe(result.fragment.origin);
+    expect(result.support.evidence[0]?.source_ref).toBe(result.fragment.origin);
+    expect(result.fragment.origin).toBe(ROUTE_REF);
+  });
+
+  it("r3_detached_bytes withholds a source view whose backing buffer was detached", () => {
+    const owned = Buffer.alloc(ROUTE_A.length);
+    ROUTE_A.copy(owned);
+    structuredClone(owned.buffer, { transfer: [owned.buffer] });
+    expect(owned.byteLength).toBe(0);
+    expect(ground(owned)).toMatchObject({ status: "withheld", reason: "invalid-source" });
+    const shared = new SharedArrayBuffer(ROUTE_A.length);
+    new Uint8Array(shared).set(ROUTE_A);
+    expect(ground(Buffer.from(shared))).toMatchObject({ status: "grounded", subject: "dispatch", callee: "blue" });
+  });
+
+  it("r3_bom keeps the BOM so UTF-16 offsets still map onto the permitted bytes", () => {
+    const withBom = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), ROUTE_A]);
+    const result = ground(withBom);
+    expect(result).toMatchObject({ status: "grounded", subject: "dispatch", callee: "blue" });
+    if (result.status !== "grounded") return;
+    const at = ROUTE_A.indexOf("return blue();") + "return ".length;
+    expect(result.startUtf8).toBe(at + 3);
+    expect(result.endUtf8).toBe(at + 7);
+    expect(withBom.subarray(result.startUtf8, result.endUtf8).toString("utf8")).toBe("blue");
+    expect(result.sliceSha256).toBe(sha("blue"));
+    expect(result.fragment.input_digest).toBe(sha(withBom));
+  });
+
+  it("r3_returned_copies hands back rows that share no state with the caller's rows", () => {
+    const row = { ...slotRow("dispatch-blue", "route_dispatch", "route_blue"), origin_refs: [{ kind: "fragment", id: "tiny-backend" }] };
+    const rows = [row] as SlotAssertionRow[];
+    const projected = projectEdits(rows, PIN);
+    const [copy] = projected.eligible as (typeof row)[];
+    expect(copy).not.toBe(row);
+    expect(copy?.origin_refs).not.toBe(row.origin_refs);
+    expect(copy?.origin_refs[0]).not.toBe(row.origin_refs[0]);
+    copy!.subject_id = "tampered";
+    copy!.origin_refs[0]!.id = "tampered";
+    expect(row.subject_id).toBe("route_dispatch");
+    expect(row.origin_refs).toEqual([{ kind: "fragment", id: "tiny-backend" }]);
+    row.origin_refs.push({ kind: "fragment", id: "later" });
+    expect(copy?.origin_refs).toEqual([{ kind: "fragment", id: "tampered" }]);
+    expect(projectEdits(rows, PIN).eligible[0]).not.toBe(projected.eligible[0]);
+  });
+
+  it("r3_closed_results refuses malformed containers as EditError instead of throwing", () => {
+    const { backendA } = pairedTables();
+    refused(() => projectEdits(null as never, PIN), "bad-row");
+    refused(() => projectEdits({ length: 0 } as never, PIN), "bad-row");
+    const cyclic = { ...backendA } as Row;
+    cyclic["self"] = cyclic;
+    refused(() => projectEdits([cyclic] as SlotAssertionRow[], PIN), "bad-row");
+    const sparse: SlotAssertionRow[] = [backendA];
+    sparse.length = 2;
+    refused(() => projectEdits(sparse, PIN), "bad-row");
+    expect(projectEdits([backendA] as SlotAssertionRow[], PIN).eligible).toEqual([backendA]);
+    expect(groundBackend(null as never)).toMatchObject({ status: "withheld" });
+  });
+});
+
 
