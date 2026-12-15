@@ -1,0 +1,43 @@
+{
+  "vectors": [
+    {
+      "name": "internal-without-locator",
+      "kind": "internal",
+      "ontology": "engram.test/ontology",
+      "registry": "engram.test/registry",
+      "prefix": "link-",
+      "sourceId": "SRC-1",
+      "rel": "see-also",
+      "target": "view/VIEW-1",
+      "locator": null,
+      "preimage": "[\"engram.link-id/v1\",\"engram.test/ontology\",\"engram.test/registry\",\"SRC-1\",\"see-also\",\"view/VIEW-1\",[null,null,null,null]]",
+      "expectedId": "link-77c75ef9c79e9718ef86"
+    },
+    {
+      "name": "external-page-slide-tab-line",
+      "kind": "external",
+      "ontology": "engram.test/ontology",
+      "registry": "engram.test/registry",
+      "prefix": "link-",
+      "sourceId": "SRC-1",
+      "rel": "definition",
+      "target": "https://example.com/spec",
+      "locator": { "page": 2, "slide": 3, "tab": "main", "line": 7 },
+      "preimage": "[\"engram.link-id/v1\",\"engram.test/ontology\",\"engram.test/registry\",\"SRC-1\",\"definition\",\"https://example.com/spec\",[2,3,\"main\",7]]",
+      "expectedId": "link-0127c2cc30ae10774d78"
+    },
+    {
+      "name": "external-line-only",
+      "kind": "external",
+      "ontology": "engram.test/ontology",
+      "registry": "engram.test/registry",
+      "prefix": "link-",
+      "sourceId": "SRC-2",
+      "rel": "see-also",
+      "target": "https://docs.example.org/doc",
+      "locator": { "line": 42 },
+      "preimage": "[\"engram.link-id/v1\",\"engram.test/ontology\",\"engram.test/registry\",\"SRC-2\",\"see-also\",\"https://docs.example.org/doc\",[null,null,null,42]]",
+      "expectedId": "link-a67d3e0a307a8aa86b21"
+    }
+  ]
+}
