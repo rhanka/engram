@@ -87,6 +87,8 @@ describe("refstd message codec", () => {
     const regenerated = get(encode(get(decode(message, options)), options));
     expect(get(canon(regenerated, options))).toEqual(get(canon(message, options)));
     expect(regenerated).toEqual(get(canon(message, options)));
+    expect(get(decode(regenerated, options)).children).toMatchObject(["k", "other"].map((local) =>
+      ({ children: [{ children: [{ qname: "{" + codes + "}" + local }] }, { children: ["  c:k \r"] }] })));
   });
 
   it("round-trips a constructed tree and refuses one with a wrong declaration", () => {
@@ -114,7 +116,7 @@ describe("refstd message codec", () => {
   it("uses the QName's local namespace scope, including default namespace resets", () => {
     const message = xml(entry.replace("<a:value>c:k", '<a:value xmlns="' + codes + '">k'));
     expect(get(canon(bytes(message), options))).toEqual(get(canon(bytes(xml(entry)), options)));
-    const reset = xml(entry.replace("<a:value>c:k", '<a:value xmlns="">k'));
+    const reset = xml(entry.replace("<a:value>c:k", '<a:value xmlns="">k')).replace("<a:packet", '<a:packet xmlns="' + codes + '"');
     expect(new TextDecoder().decode(get(canon(bytes(reset), options)))).toContain("<s:value>k</s:value>");
   });
 });
@@ -152,6 +154,8 @@ it("round-trips an explicitly nilled element and refuses nil with content", () =
   const message = bytes(xml(entry.replace(/<a:note>.*<\/a:note>/, nil + "/>")));
   const tree = get(decode(message, optionsWithNil));
   expect(get(encode(tree, optionsWithNil))).toEqual(get(canon(message, optionsWithNil)));
+  expect(tree.children).toMatchObject([{ children: [{}, { attributes: [{ name: "{" + xsi + "}nil", value: "1" }] }] }]);
+  expect(new TextDecoder().decode(get(encode(tree, optionsWithNil)))).toContain(' xsi:nil="1"');
   expect(decode(message, options)).toMatchObject({ ok: false, code: "refstd-attribute-invalid" });
   expect(decode(bytes(xml(entry.replace("<a:note>", nil + ">"))), optionsWithNil))
     .toMatchObject({ ok: false, code: "refstd-content-invalid" });

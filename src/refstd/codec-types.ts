@@ -1,18 +1,13 @@
-import type { DeclarationRecord, RefstdFailure } from "./record.js";
+import type { DeclarationRecord } from "./record.js";
 
-type MessageError =
-  | RefstdFailure["code"]
-  | "refstd-xml-invalid"
-  | "refstd-codec-invalid"
-  | "refstd-element-unknown"
-  | "refstd-attribute-invalid"
-  | "refstd-content-invalid"
-  | "refstd-namespace-invalid"
-  | "refstd-match-limit"
-  | "refstd-datatype-unsupported"
-  | "refstd-datatype-invalid"
-  | "refstd-facet-unsupported"
-  | "refstd-lexical-invalid";
+const errorCodes = [
+  "refstd-record-duplicate", "refstd-record-invalid", "refstd-grammar-missing-type", "refstd-grammar-invalid",
+  "refstd-xml-invalid", "refstd-codec-invalid", "refstd-element-unknown", "refstd-attribute-invalid",
+  "refstd-content-invalid", "refstd-namespace-invalid", "refstd-match-limit", "refstd-datatype-unsupported",
+  "refstd-datatype-invalid", "refstd-facet-unsupported", "refstd-lexical-invalid",
+] as const;
+type MessageError = typeof errorCodes[number];
+const knownErrors: ReadonlySet<unknown> = new Set(errorCodes);
 
 export type MessageFailure = { readonly ok: false; readonly code: MessageError; readonly message: string; readonly path?: string };
 export type MessageResult<T> = { readonly ok: true; readonly value: T } | MessageFailure;
@@ -49,23 +44,82 @@ export interface MessageElement {
 
 export function reject(code: MessageError, message: string, path?: string): never {
   const failure: MessageFailure = path === undefined ? { ok: false, code, message } : { ok: false, code, message, path };
-  throw new CodecFailure(failure);
+  throwFailure(failure);
 }
 
-class CodecFailure {
-  constructor(readonly result: MessageFailure) {}
+const failures = new WeakMap<object, MessageFailure>();
+
+function throwFailure(result: MessageFailure): never {
+  const error = {};
+  failures.set(error, result);
+  throw error;
 }
 
 export function closed<T>(run: () => T): MessageResult<T> {
   try {
     return { ok: true, value: run() };
   } catch (error) {
-    return error instanceof CodecFailure ? error.result :
+    // Identity lookup does not invoke traps, even when the thrown object is a revoked proxy.
+    return failures.get(error as object) ??
       { ok: false, code: "refstd-codec-invalid", message: "Invalid message or codec options" };
   }
 }
 
 export function unwrap<T>(result: MessageResult<T>): T {
-  if (!result.ok) throw new CodecFailure(result);
+  if (!result.ok) throwFailure(result);
   return result.value;
+}
+
+export function ownFields(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return reject("refstd-codec-invalid", "Expected an object");
+  }
+  const copy = Object.create(null) as Record<string, unknown>;
+  for (const key of Reflect.ownKeys(value)) {
+    if (typeof key !== "string" || !Object.getOwnPropertyDescriptor(value, key)?.enumerable) {
+      return reject("refstd-codec-invalid", "Unexpected object field");
+    }
+    copy[key] = Reflect.get(value, key);
+  }
+  return copy;
+}
+
+export function hasFields(
+  fields: Record<string, unknown>, required: readonly string[], optional: readonly string[] = [],
+): boolean {
+  return required.every((key) => Object.hasOwn(fields, key)) &&
+    Object.keys(fields).every((key) => required.includes(key) || optional.includes(key));
+}
+
+export function listLength(list: readonly unknown[]): number {
+  if (!Array.isArray(list)) return reject("refstd-codec-invalid", "Expected an array");
+  const length = list.length;
+  if (!Number.isSafeInteger(length) || length < 0 || length > 0xffff_ffff) {
+    return reject("refstd-codec-invalid", "Invalid array length");
+  }
+  return length;
+}
+
+export function copyList<T, U>(list: readonly T[], copy: (item: T) => U, length = listLength(list)): U[] {
+  if (Reflect.ownKeys(list).length !== length + 1) return reject("refstd-codec-invalid", "Unexpected array fields");
+  const result: U[] = [];
+  for (let index = 0; index < length; index++) {
+    if (!Object.getOwnPropertyDescriptor(list, index)?.enumerable) {
+      return reject("refstd-codec-invalid", "Expected an enumerable array item");
+    }
+    result.push(copy(list[index]!));
+  }
+  return result;
+}
+
+export function callbackValue(result: unknown): string {
+  const fields = ownFields(result);
+  const { ok, value, code, message, path } = fields;
+  if (ok === true && hasFields(fields, ["ok", "value"]) && typeof value === "string") return value;
+  if (ok === false && hasFields(fields, ["ok", "code", "message"], ["path"]) &&
+      knownErrors.has(code) && typeof message === "string" &&
+      (!Object.hasOwn(fields, "path") || typeof path === "string")) {
+    return reject(code as MessageError, message, path as string | undefined);
+  }
+  return reject("refstd-codec-invalid", "Invalid canonical value result");
 }
