@@ -41,7 +41,16 @@ export type ScDiagCode =
   | "SC_REALITY_CONFLICT"
   | "SC_REALITY_CONTRARY"
   | "SC_REALITY_INCOMPATIBLE"
-  | "SC_REALITY_MALFORMED";
+  | "SC_REALITY_MALFORMED"
+  | "SC_FORMULA_UNPINNED"
+  | "SC_FORMULA_PIN_MISMATCH"
+  | "SC_FORMULA_COMPONENT_MISMATCH"
+  | "SC_FORMULA_WEIGHT_MISSING"
+  | "SC_FORMULA_UNKNOWN_CODE"
+  | "SC_FORMULA_NUMERIC_DOMAIN"
+  | "SC_FORMULA_INVALID_RESULT"
+  | "SC_FORMULA_DUPLICATE_KEY"
+  | "SC_FORMULA_MALFORMED";
 
 /** One refusal: a closed code, the path it was found at, and a generic detail (never tenant data). */
 export interface ScDiagnostic {
