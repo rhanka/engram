@@ -5,11 +5,14 @@ import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical
 import { failCli } from "./judge-cite-cli-port.js";
 import { readExtInput } from "./judge-ext-input.js";
 import { REASON_ROWS_BY_KIND } from "./judge-ext-reasons.js";
+import type { ExtJudgeType } from "./judge-ext-types.js";
 import { byString } from "./judge-run-closed.js";
 import { validateCatalogTrio } from "./seat-registry.js";
 
 const label = z.string().min(1).refine((value) => value === value.trim());
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const judgeTypes = ["J-ABSENCE", "J-EQUIV", "J-CLASS"] as const satisfies readonly ExtJudgeType[];
+const promptPin = z.strictObject({ promptId: label, promptDigest: digest });
 const seat = z.strictObject({
   provider: z.literal("mesh"), seatId: label, vendor: z.string().regex(/^[a-z][a-z0-9-]*$/),
   identity: z.strictObject({ model: label, modelVersion: label, promptId: label, promptDigest: digest }),
@@ -18,6 +21,9 @@ const catalogSchema = z.strictObject({
   schema: z.literal("engram.eval.judge-catalog/v1"),
   entries: z.array(z.strictObject({
     id: label, primaryA: seat, primaryB: seat, tieBreaker: seat, absenceTokens: z.record(label, label),
+    promptPins: z.strictObject({
+      "event-pair": promptPin.optional(), "field-value": promptPin.optional(), class: promptPin.optional(),
+    }).optional(),
   })).refine((entries) => new Set(entries.map((entry) => entry.id)).size === entries.length),
 });
 function decode(text: string, code: string): unknown {
@@ -40,7 +46,7 @@ export function loadExtRun(input: string, catalog: string, id: string) {
     resolveSource: (sha) => readFileSync(join(input, "sources", `${sha}.txt`), "utf8"),
   });
   if (!bundle.ok) { failCli(bundle.refusals[0]?.code ?? "INVALID_EXT_INPUT_SCHEMA", "input bundle was refused"); }
-  return { bundle, entry, seats, inputDigest: digestOfPreimage({ units, manifest, entry }) };
+  return { bundle, entry, inputDigest: digestOfPreimage({ units, manifest, entry }) };
 }
 const triples = Object.values(REASON_ROWS_BY_KIND).flat();
 const category = z.enum(triples.map((triple) => triple.actionCategory));
@@ -48,12 +54,12 @@ const vote = z.strictObject({
   seat: label, model: label, acceptable: z.boolean(), actionCategory: category, reasonCode: z.enum(triples.map((triple) => triple.reasonCode)),
 });
 const rowSchema = z.strictObject({
-  unitId: digest, judgeType: z.literal("J-ABSENCE"), status: z.enum(["resolved", "unresolved", "excluded", "invalid-answer"]),
+  unitId: digest, judgeType: z.enum(judgeTypes), status: z.enum(["resolved", "unresolved", "excluded", "invalid-answer"]),
   verdict: z.boolean().nullable(), actionCategory: category.nullable(), reasonCode: label.nullable(), votes: z.array(vote),
   tiebreak: vote.nullable(), catalogEntry: label, inputDigest: digest,
 });
 export type ExtRunRow = z.infer<typeof rowSchema>;
-export async function updateExtLedger(out: string, inputDigest: string, entry: string, ids: ReadonlySet<string>,
+export async function updateExtLedger(out: string, inputDigest: string, entry: string, judgeType: ExtJudgeType, ids: ReadonlySet<string>,
   run: (append: (row: ExtRunRow) => void, done: ReadonlySet<string>) => Promise<void>): Promise<void> {
   const stage = out + ".lock";
   closeSync(openSync(stage, "wx", 0o600));
@@ -62,7 +68,8 @@ export async function updateExtLedger(out: string, inputDigest: string, entry: s
     const rows = new Map<string, string>();
     for (const line of prior.split("\n").slice(0, -1)) {
       const row = rowSchema.safeParse(decode(line, "INVALID_EXT_RESUME")).data;
-      if (!row || row.inputDigest !== inputDigest || row.catalogEntry !== entry || !ids.has(row.unitId) || rows.has(row.unitId)) {
+      if (!row || row.inputDigest !== inputDigest || row.catalogEntry !== entry || row.judgeType !== judgeType
+        || !ids.has(row.unitId) || rows.has(row.unitId)) {
         failCli("INVALID_EXT_RESUME", "existing rows must be unique and bound to this run");
       }
       rows.set(row.unitId, canonicalBytes(row) + "\n");
