@@ -43,15 +43,22 @@ export interface MessageElement {
 }
 
 export function reject(code: MessageError, message: string, path?: string): never {
-  const failure: MessageFailure = path === undefined ? { ok: false, code, message } : { ok: false, code, message, path };
-  throwFailure(failure);
+  throwFailure(path === undefined ? { ok: false, code, message } : { ok: false, code, message, path });
 }
 
 const failures = new WeakMap<object, MessageFailure>();
 
-function throwFailure(result: MessageFailure): never {
+function throwFailure(fields: Record<string, unknown>): never {
+  const { ok, code, message, path } = fields;
   const error = {};
-  failures.set(error, result);
+  if (ok === false && hasFields(fields, ["ok", "code", "message"], ["path"]) &&
+      knownErrors.has(code) && typeof message === "string" &&
+      (!Object.hasOwn(fields, "path") || typeof path === "string")) {
+    const failure: MessageFailure = { ok: false, code: code as MessageError, message };
+    failures.set(error, typeof path === "string" ? { ...failure, path } : failure);
+  } else {
+    failures.set(error, { ok: false, code: "refstd-codec-invalid", message: "Invalid canonical value result" });
+  }
   throw error;
 }
 
@@ -66,8 +73,9 @@ export function closed<T>(run: () => T): MessageResult<T> {
 }
 
 export function unwrap<T>(result: MessageResult<T>): T {
-  if (!result.ok) throwFailure(result);
-  return result.value;
+  const fields = ownFields(result);
+  if (fields.ok === true && hasFields(fields, ["ok", "value"])) return fields.value as T;
+  return throwFailure(fields);
 }
 
 export function ownFields(value: unknown): Record<string, unknown> {
@@ -114,12 +122,7 @@ export function copyList<T, U>(list: readonly T[], copy: (item: T) => U, length 
 
 export function callbackValue(result: unknown): string {
   const fields = ownFields(result);
-  const { ok, value, code, message, path } = fields;
+  const { ok, value } = fields;
   if (ok === true && hasFields(fields, ["ok", "value"]) && typeof value === "string") return value;
-  if (ok === false && hasFields(fields, ["ok", "code", "message"], ["path"]) &&
-      knownErrors.has(code) && typeof message === "string" &&
-      (!Object.hasOwn(fields, "path") || typeof path === "string")) {
-    return reject(code as MessageError, message, path as string | undefined);
-  }
-  return reject("refstd-codec-invalid", "Invalid canonical value result");
+  return throwFailure(fields);
 }

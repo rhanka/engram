@@ -1,13 +1,14 @@
 import { expect, it, vi } from "vitest";
 import { READ_BOUNDS } from "../../src/diagram-pivot/bounds.js";
 import { canon } from "../../src/refstd/canon.js";
+import { reject, unwrap } from "../../src/refstd/codec-types.js";
 import type { CodecOptions, MessageElement } from "../../src/refstd/codec-types.js";
 import { decode } from "../../src/refstd/decode.js";
 import { encode } from "../../src/refstd/encode.js";
 import type { DeclarationRecord } from "../../src/refstd/record.js";
 
-vi.mock(import("../../src/diagram-pivot/bounds.js"), async (original) => {
-  const module = await original();
+vi.mock("../../src/diagram-pivot/bounds.js", async (original) => {
+  const module = await original<typeof import("../../src/diagram-pivot/bounds.js")>();
   return { ...module, READ_BOUNDS: { ...module.READ_BOUNDS, xml: { ...module.READ_BOUNDS.xml, tokensPerFile: 24 } } };
 });
 
@@ -20,6 +21,40 @@ const options: CodecOptions = {
 };
 const bytes = (xml = "<packet>value</packet>") => new TextEncoder().encode(xml);
 const invalid = { ok: false, code: "refstd-codec-invalid" };
+const lexicalFailure = { ok: false, code: "refstd-lexical-invalid", message: "synthetic", path: root.path } as const;
+
+it.each([
+  { ...lexicalFailure, code: "invented" },
+  { ...lexicalFailure, path: undefined },
+  { ...lexicalFailure, ok: 0 },
+  { ...lexicalFailure, extra: true },
+  { ...lexicalFailure, [Symbol("extra")]: true },
+  Object.defineProperty({ ...lexicalFailure }, "hidden", { value: true }),
+])("r3_unwrap rejects malformed callback failures (%#)", (failure) => {
+  const hostile = { ...options, canonValue: () => unwrap<never>(failure as never) };
+  expect(decode(bytes(), hostile)).toMatchObject(invalid);
+  expect(canon(bytes(), hostile)).toMatchObject(invalid);
+});
+
+it.each([
+  () => reject("invented" as never, "synthetic"),
+  () => reject("refstd-lexical-invalid", null as never),
+  () => reject("refstd-lexical-invalid", "synthetic", 1 as never),
+])("r3_reject refuses malformed callback failure arguments (%#)", (canonValue) => {
+  expect(decode(bytes(), { ...options, canonValue })).toMatchObject(invalid);
+});
+
+it("r3_unwrap snapshots valid callback failure fields once", () => {
+  const read = vi.fn((key: keyof typeof lexicalFailure) => lexicalFailure[key]);
+  const failure = Object.fromEntries(Object.keys(lexicalFailure).map((key) => [key, undefined]));
+  for (const key of Object.keys(lexicalFailure) as (keyof typeof lexicalFailure)[]) {
+    Object.defineProperty(failure, key, { get: () => read(key) });
+  }
+  const result = decode(bytes(), { ...options, canonValue: () => unwrap<never>(failure as never) });
+  expect(read.mock.calls.flat()).toEqual(Object.keys(lexicalFailure));
+  expect(result).not.toBe(failure);
+  expect(result).toEqual(lexicalFailure);
+});
 
 it("returns a closed failure when a callback throws a revoked proxy", () => {
   const { proxy, revoke } = Proxy.revocable({}, {});
