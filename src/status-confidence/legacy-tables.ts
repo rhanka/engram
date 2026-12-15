@@ -64,16 +64,23 @@ export function fidelityForLegacyConfidence(value: unknown): Result<ConfidenceFi
 const FIDELITY_RANK: Readonly<Record<FidelityCandidate, number>> = Object.freeze({
   unknown: -1, read: 0, reconstructed: 1, inferred: 2, proposed: 3,
 });
+const FIDELITY_CEILINGS: Readonly<Record<FidelityCeiling, number>> = Object.freeze({
+  unknown: -1, read: 0, inferred: 2,
+});
 export function fidelityCandidateFor(value: unknown): Result<FidelityCandidate> {
   if (typeof value !== "string") return notString("fidelity");
   return Object.hasOwn(FIDELITY_RANK, value) ? ok(value as FidelityCandidate) : unmapped("fidelity");
 }
 /** A candidate is above its ceiling when its canonical fidelity order exceeds the ceiling; `unknown` asserts nothing. */
-export function fidelityWithinCeiling(candidate: FidelityCandidate, ceiling: FidelityCeiling): Result<FidelityCandidate> {
-  if (FIDELITY_RANK[candidate] > FIDELITY_RANK[ceiling]) {
+export function fidelityWithinCeiling(candidate: unknown, ceiling: unknown): Result<FidelityCandidate> {
+  const checked = fidelityCandidateFor(candidate);
+  if (!checked.ok) return checked;
+  if (typeof ceiling !== "string") return notString("ceiling");
+  if (!Object.hasOwn(FIDELITY_CEILINGS, ceiling)) return unmapped("ceiling");
+  if (FIDELITY_RANK[checked.value] > FIDELITY_CEILINGS[ceiling as FidelityCeiling]) {
     return refusal("SC_LEGACY_MALFORMED", "fidelity", "a fidelity candidate above its ceiling is refused");
   }
-  return ok(candidate);
+  return ok(checked.value);
 }
 export type LegacyLifecycle = Lifecycle | MetamodelLifecycle | ArchiLifecycle;
 export const LEGACY_LIFECYCLE_VALUES = [

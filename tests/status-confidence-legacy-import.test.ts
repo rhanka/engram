@@ -29,8 +29,7 @@ describe("importLegacy", () => {
     expect(imported.legacy.rawText).toBe(rawText);
     expect(imported.legacy.rawText).toContain("1.50e2");
     expect(imported.hints).toEqual([{ status: "inferred", hint: "hint:inferred", review: true }]);
-    expect(imported.fidelityCeiling).toBe("read");
-    expect(imported.fidelityCandidate).toBe("unknown");
+    expect([imported.fidelityCeiling, imported.fidelityCandidate, imported.review]).toEqual(["read", "unknown", true]);
     expect(imported.realityQueue).toEqual([
       { field: "lifecycle", rawValue: "draft", queued: "reality-evidence", reality: { value: "unknown", basis: "unknown" } },
     ]);
@@ -39,21 +38,14 @@ describe("importLegacy", () => {
       revision: 2, contextJcs: "{}", axes: {},
     });
     expect(imported.diagnostics).toEqual([]);
-    expect(imported.review).toBe(true);
   });
   it("legacy-unmapped-diagnoses", () => {
     const unmapped = fixture().unmapped as string;
     const imported = value(JSON.stringify({ status: unmapped, confidence: unmapped, lifecycle: unmapped }));
-    expect(codes({ ok: false, diagnostics: imported.diagnostics })).toEqual([
-      "SC_LEGACY_UNMAPPED", "SC_LEGACY_UNMAPPED", "SC_LEGACY_UNMAPPED",
-    ]);
+    expect(codes({ ok: false, diagnostics: imported.diagnostics })).toEqual(["SC_LEGACY_UNMAPPED", "SC_LEGACY_UNMAPPED", "SC_LEGACY_UNMAPPED"]);
     expect(imported.diagnostics.map((d) => d.path)).toEqual(["status", "confidence", "lifecycle"]);
-    expect(imported.hints).toEqual([]);
-    expect(imported.realityQueue).toEqual([]);
-    expect(imported.fidelityCeiling).toBe("unknown");
-    expect(imported.fidelityCandidate).toBe("unknown");
-    expect(imported.review).toBe(true);
-    expect(imported.annotation.axes).toEqual({});
+    expect([imported.hints, imported.realityQueue, imported.annotation.axes]).toEqual([[], [], {}]);
+    expect([imported.fidelityCeiling, imported.fidelityCandidate, imported.review]).toEqual(["unknown", "unknown", true]);
     expect(imported.legacy.rawText).toContain(unmapped);
   });
   it("legacy-never-asserts-reality", () => {
@@ -63,8 +55,7 @@ describe("importLegacy", () => {
     expect(imported.realityQueue).toEqual([
       { field: "lifecycle", rawValue: "published", queued: "reality-evidence", reality: { value: "unknown", basis: "unknown" } },
     ]);
-    expect(imported.fidelityCeiling).toBe("inferred");
-    expect(imported.fidelityCandidate).toBe("unknown");
+    expect([imported.fidelityCeiling, imported.fidelityCandidate]).toEqual(["inferred", "unknown"]);
   });
   it("legacy-duplicate-key-in-raw-json-refused", () => {
     expect(codes(run(fixture().duplicateKeyText as string))).toEqual(["SC_LEGACY_DUPLICATE_KEY"]);
@@ -72,21 +63,15 @@ describe("importLegacy", () => {
   });
   it("legacy-candidate-within-ceiling-recorded-not-asserted", () => {
     const imported = value(JSON.stringify({ confidence: "INFERRED", fidelity: "read" }));
-    expect(imported.fidelityCandidate).toBe("read");
-    expect(imported.annotation.axes).toEqual({});
+    expect([imported.fidelityCandidate, imported.annotation.axes]).toEqual(["read", {}]);
   });
-  it("legacy-candidate-above-ceiling-refused", () => {
-    expect(codes(run(fixture().aboveCeilingText as string))).toEqual(["SC_LEGACY_MALFORMED"]);
-  });
+  it("legacy-candidate-above-ceiling-refused", () => expect(codes(run(fixture().aboveCeilingText as string))).toEqual(["SC_LEGACY_MALFORMED"]));
   it("legacy-opaque-text-preserved-without-assertions", () => {
     const rawText = fixture().opaqueText as string;
     const imported = value(rawText);
     expect(imported.legacy.rawText).toBe(rawText);
-    expect(imported.hints).toEqual([]);
-    expect(imported.realityQueue).toEqual([]);
-    expect(imported.fidelityCeiling).toBe("unknown");
-    expect(imported.review).toBe(false);
-    expect(imported.annotation.axes).toEqual({});
+    expect([imported.hints, imported.realityQueue, imported.annotation.axes]).toEqual([[], [], {}]);
+    expect([imported.fidelityCeiling, imported.review]).toEqual(["unknown", false]);
   });
   it("legacy-malformed-json-object-refused", () => {
     expect(codes(run("{\"status\":\"inferred\""))).toEqual(["SC_LEGACY_MALFORMED"]);
@@ -146,5 +131,19 @@ describe("review r1", () => {
     expect(reads).toBe(1);
     expect(imported.ok && imported.value.legacy.rawText).toBe(text);
     expect(imported.ok && imported.value.hints[0]?.hint).toBe("hint:validated");
+  });
+});
+describe("review r3", () => {
+  const attachCycle = (root: Record<string, unknown>, depth: number): Record<string, unknown> => {
+    let p = root;
+    for (let n = 0; n < depth; n++) p = (p.next = {}) as Record<string, unknown>;
+    p.self = p;
+    return root;
+  };
+  it("r3_deep_cycles_refused_in_input_and_vocabulary", () => {
+    expect(codes(importLegacy(attachCycle(base("{}"), 9) as never, vocab()))).toEqual(["SC_LEGACY_MALFORMED"]);
+    expect(codes(importLegacy(base("{}") as never, attachCycle({ axes: {} }, 10) as never))).toEqual(["SC_LEGACY_MALFORMED"]);
+    const shared = { leaf: 1 };
+    expect(importLegacy({ ...base("{}"), a: shared, b: shared } as never, vocab()).ok).toBe(true);
   });
 });
