@@ -1,7 +1,7 @@
 // Sector reference-standard engine, lot N2: acceptance of a core element, six conditions (r3 §3, r4 §3).
 
-import { checkProvenance, type LineageRow, type ProvenanceCode, type ProvenanceRecord } from "./provenance.js";
-import { isCleanSession, type SessionManifest } from "./exposure.js";
+import { checkProvenance, guarded, inList, isRecord, isText, ownFields, type LineageRow, type ProvenanceCode, type ProvenanceRecord, type SourceRef } from "./provenance.js";
+import { eligible, isCleanSession, type ExposureCode, type ExposureLedger, type SessionManifest } from "./exposure.js";
 
 export const RECALL_FORMAT = "engram.refstd-recall-disposition/1";
 export const RECALL_DECISIONS = Object.freeze(["accept", "accept-with-conditions", "refuse", "not-applicable"] as const);
@@ -22,69 +22,34 @@ export const ACCEPTANCE_CODES = Object.freeze([
 ] as const);
 
 export type RecallDecision = (typeof RECALL_DECISIONS)[number];
-export type AcceptanceCode = (typeof ACCEPTANCE_CODES)[number] | ProvenanceCode;
+export type AcceptanceCode = (typeof ACCEPTANCE_CODES)[number] | ProvenanceCode | ExposureCode;
 
-export interface ReviewConfirmation {
-  readonly ledgerId: string;
-  readonly follows: boolean;
-}
+export interface ReviewConfirmation { readonly ledgerId: string; readonly follows: boolean }
 export interface AcceptanceReview {
-  readonly reviewer: string;
-  readonly readOnlyCitedPassages: boolean;
-  readonly confirmations: readonly ReviewConfirmation[];
+  readonly reviewer: string; readonly readOnlyCitedPassages: boolean;
+  readonly confirmations: readonly ReviewConfirmation[]; readonly session?: SessionManifest;
 }
-export interface SimilarityMatch {
-  readonly explained: boolean;
-}
-export interface Ratification {
-  readonly lotDigest: string;
-  readonly owner: string;
-}
-export interface RecallCondition {
-  readonly condition: string;
-  readonly evidenceDigest: string;
-}
+export interface SimilarityMatch { readonly explained: boolean }
+export interface Ratification { readonly lotDigest: string; readonly owner: string }
+export interface RecallCondition { readonly condition: string; readonly evidenceDigest: string }
 export interface RecallDisposition {
-  readonly format: string;
-  readonly lotDigest: string;
-  readonly models: readonly { readonly model: string; readonly version: string }[];
-  readonly trainingIndependence: string;
-  readonly counselDigest: string;
-  readonly decision: RecallDecision;
-  readonly conditions?: readonly RecallCondition[];
-  readonly sessionManifests?: readonly string[];
+  readonly format: string; readonly lotDigest: string; readonly models: readonly { readonly model: string; readonly version: string }[];
+  readonly trainingIndependence: string; readonly counselDigest: string; readonly decision: RecallDecision;
+  readonly conditions?: readonly RecallCondition[]; readonly sessionManifests?: readonly string[];
 }
 export interface AcceptanceInput {
-  readonly lotDigest: string;
-  readonly provenance: ProvenanceRecord;
-  readonly lineages: readonly LineageRow[];
-  readonly session?: SessionManifest;
-  readonly review?: AcceptanceReview;
-  readonly similarity?: readonly SimilarityMatch[];
-  readonly ratification?: Ratification;
-  readonly disposition?: RecallDisposition;
+  readonly lotDigest: string; readonly provenance: ProvenanceRecord; readonly lineages: readonly LineageRow[];
+  readonly sourceLedger: readonly SourceRef[]; readonly sector: string; readonly exposure: ExposureLedger;
+  readonly session?: SessionManifest; readonly review?: AcceptanceReview; readonly similarity?: readonly SimilarityMatch[];
+  readonly ratification?: Ratification; readonly disposition?: RecallDisposition;
 }
-export interface AcceptanceOk {
-  readonly status: "ok";
-  readonly element: string;
-  readonly conditions: readonly number[];
-}
-export interface AcceptanceRefused {
-  readonly status: "refused";
-  readonly code: AcceptanceCode;
-  readonly condition: number;
-  readonly message: string;
-}
+export interface AcceptanceOk { readonly status: "ok"; readonly element: string; readonly conditions: readonly number[] }
+export interface AcceptanceRefused { readonly status: "refused"; readonly code: AcceptanceCode; readonly condition: number; readonly message: string }
 export type AcceptanceResult = AcceptanceOk | AcceptanceRefused;
 
-const SHA256_RE = /^[0-9a-f]{64}$/;
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const isText = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && v.trim() !== "unknown";
-const isHex64 = (v: unknown): v is string => typeof v === "string" && SHA256_RE.test(v);
-const inList = <T extends string>(allowed: readonly T[], v: unknown): v is T =>
-  typeof v === "string" && (allowed as readonly string[]).includes(v);
-const refuse = (code: AcceptanceCode, condition: number, message: string): AcceptanceRefused =>
-  Object.freeze({ status: "refused", code, condition, message });
+const CONFIRMATION_FIELDS = new Set(["ledgerId", "follows"]);
+const isHex64 = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
+const refuse = (code: AcceptanceCode, condition: number, message: string): AcceptanceRefused => Object.freeze({ status: "refused", code, condition, message });
 
 function dispositionFault(disposition: unknown, lotDigest: string): AcceptanceRefused | null {
   const bad = (code: AcceptanceCode, message: string): AcceptanceRefused => refuse(code, 6, message);
@@ -119,35 +84,53 @@ function dispositionFault(disposition: unknown, lotDigest: string): AcceptanceRe
 
 /** Promotes a core element only when all six acceptance conditions hold (r3 §3, r4 §3). */
 export function acceptCoreElement(input: AcceptanceInput): AcceptanceResult {
-  if (!isRecord(input) || !isHex64(input.lotDigest)) return refuse("refstd-acceptance-invalid", 5, "the lot is named by its content digest");
-  if (!isCleanSession(input.session)) return refuse("refstd-acceptance-isolation", 1, "the writing session is not isolated");
-  const lineages = Array.isArray(input.lineages) ? input.lineages : [];
-  const provenance = checkProvenance([input.provenance], { lineages });
-  if (provenance.status === "refused") return refuse(provenance.code, 2, provenance.message);
-  const record = input.provenance as ProvenanceRecord;
-  const review = input.review;
-  if (!isRecord(review) || !isText(review.reviewer)) return refuse("refstd-acceptance-review-missing", 3, "no reviewer is recorded");
-  if (review.readOnlyCitedPassages !== true) {
-    return refuse("refstd-acceptance-review-incomplete", 3, "the reviewer did not read only the cited passages");
-  }
-  const confirmations = Array.isArray(review.confirmations) ? review.confirmations : [];
-  for (const citation of record.citations ?? []) {
-    const confirmed = confirmations.some((c) => isRecord(c) && c.ledgerId === citation.ledgerId && c.follows === true);
-    if (!confirmed) return refuse("refstd-acceptance-review-incomplete", 3, `the reviewer does not confirm ${citation.ledgerId}`);
-  }
-  for (const match of Array.isArray(input.similarity) ? input.similarity : []) {
-    if (!isRecord(match) || match.explained !== true) {
-      return refuse("refstd-acceptance-similarity-unexplained", 4, "an L3 match is unexplained");
+  return guarded<AcceptanceResult>(refuse("refstd-acceptance-invalid", 5, "the lot cannot be read"), () => {
+    if (!isRecord(input) || !isHex64(input.lotDigest)) return refuse("refstd-acceptance-invalid", 5, "the lot is named by its content digest");
+    const session = input.session;
+    if (!isCleanSession(session)) return refuse("refstd-acceptance-isolation", 1, "the writing session is not isolated");
+    if (!isText(input.sector)) return refuse("refstd-acceptance-invalid", 1, "the lot names the sector of its core element");
+    const provenance = checkProvenance([input.provenance], { lineages: input.lineages, sourceLedger: input.sourceLedger });
+    if (provenance.status === "refused") return refuse(provenance.code, 2, provenance.message);
+    const record = input.provenance as ProvenanceRecord;
+    if (record.kind !== "core-element") return refuse("refstd-acceptance-invalid", 2, "a bridge row is not a core element");
+    if (record.authoredFrom !== session.session) {
+      return refuse("refstd-acceptance-isolation", 1, "the provenance names a session other than the one presented");
     }
-  }
-  const ratification = input.ratification;
-  if (!isRecord(ratification) || !isText(ratification.owner)) {
-    return refuse("refstd-acceptance-ratification-missing", 5, "the owner has not ratified the lot");
-  }
-  if (ratification.lotDigest !== input.lotDigest) {
-    return refuse("refstd-acceptance-ratification-stale", 5, "the ratification names another content digest");
-  }
-  const fault = dispositionFault(input.disposition, input.lotDigest);
-  if (fault !== null) return fault;
-  return Object.freeze({ status: "ok", element: record.element, conditions: ACCEPTANCE_CONDITIONS });
+    const writer = eligible({ actor: record.authoredFrom, kind: "model-session", role: "core-writer", scope: input.sector, session }, input.exposure);
+    if (writer.status === "refused") return refuse(writer.code, 1, writer.message);
+    const review = input.review;
+    if (!isRecord(review) || !isText(review.reviewer)) return refuse("refstd-acceptance-review-missing", 3, "no reviewer is recorded");
+    if (review.readOnlyCitedPassages !== true) {
+      return refuse("refstd-acceptance-review-incomplete", 3, "the reviewer did not read only the cited passages");
+    }
+    const reviewerSession = review.session as SessionManifest | undefined;
+    const reviewer = eligible({
+      actor: review.reviewer, kind: reviewerSession === undefined ? "human" : "model-session",
+      role: "core-reviewer", scope: input.sector, session: reviewerSession,
+    }, input.exposure);
+    if (reviewer.status === "refused") return refuse(reviewer.code, 3, reviewer.message);
+    const confirmations = Array.isArray(review.confirmations) ? review.confirmations : [];
+    for (const citation of record.citations ?? []) {
+      const confirmed = confirmations.some((c) => {
+        const fields = ownFields(c, CONFIRMATION_FIELDS);
+        return fields !== null && fields.ledgerId === citation.ledgerId && fields.follows === true;
+      });
+      if (!confirmed) return refuse("refstd-acceptance-review-incomplete", 3, `the reviewer does not confirm ${citation.ledgerId}`);
+    }
+    for (const match of Array.isArray(input.similarity) ? input.similarity : []) {
+      if (!isRecord(match) || match.explained !== true) {
+        return refuse("refstd-acceptance-similarity-unexplained", 4, "an L3 match is unexplained");
+      }
+    }
+    const ratification = input.ratification;
+    if (!isRecord(ratification) || !isText(ratification.owner)) {
+      return refuse("refstd-acceptance-ratification-missing", 5, "the owner has not ratified the lot");
+    }
+    if (ratification.lotDigest !== input.lotDigest) {
+      return refuse("refstd-acceptance-ratification-stale", 5, "the ratification names another content digest");
+    }
+    const fault = dispositionFault(input.disposition, input.lotDigest);
+    if (fault !== null) return fault;
+    return Object.freeze({ status: "ok", element: record.element, conditions: Object.freeze([...ACCEPTANCE_CONDITIONS]) });
+  });
 }
