@@ -37,3 +37,5 @@ export * from "./codec-registry.js";
 export * from "./carrier-json/codec.js";
 export * from "./export.js";
 export * from "./import.js";
+export * from "./erd-profile.js";
+export * from "./erd-pivot.js";
