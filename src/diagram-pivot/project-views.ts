@@ -7,6 +7,7 @@ import type { CodecDiagnostic } from "./port.js";
 import { invalid, isRecord, join } from "./check-internal.js";
 import type { ProjectionInput } from "./project-input.js";
 import { checkKey, nonBlankField, resolvedRef, sortedKeys } from "./project-shared.js";
+import { checkNestingTree, resolveNestedBy, zonesOf } from "./project-nesting.js";
 import type { TraceLog } from "./project-trace.js";
 import type { TraceSegment } from "./project-leaves.js";
 
@@ -19,19 +20,24 @@ function parentOf(
   at: readonly TraceSegment[],
   log: TraceLog,
   diagnostics: CodecDiagnostic[],
+  key: string,
 ): string | undefined {
+  let grouped: string | undefined;
   const group = record.group;
-  if (group === undefined) return undefined;
-  if (!nonBlankField(group, join(path, "group"), diagnostics)) return undefined;
-  const holder = input.groups[group];
-  if (!isRecord(holder)) {
-    diagnostics.push(invalid(join("viewDocument.groups", group), "a group is an object"));
-    return undefined;
+  if (group !== undefined) {
+    if (!nonBlankField(group, join(path, "group"), diagnostics)) return undefined;
+    const holder = input.groups[group];
+    if (!isRecord(holder)) { diagnostics.push(invalid(join("viewDocument.groups", group), "a group is an object")); return undefined; }
+    if (!nonBlankField(holder.occurrence, join(join("viewDocument.groups", group), "occurrence"), diagnostics)) return undefined;
+    grouped = log.copy(at, [...VIEW, "groups", group, "occurrence"], holder.occurrence);
   }
-  if (!nonBlankField(holder.occurrence, join(join("viewDocument.groups", group), "occurrence"), diagnostics)) {
-    return undefined;
+  if (record.parent === undefined) return grouped;
+  if (!nonBlankField(record.parent, join(path, "parent"), diagnostics)) return undefined;
+  if (grouped !== undefined) {
+    if (grouped !== record.parent) diagnostics.push({ kind: "refused", code: "codec-nesting-invalid-tree", message: `occurrence declares two parents: ${grouped} and ${record.parent}`, path: join(path, "parent") });
+    return grouped;
   }
-  return log.copy(at, [...VIEW, "groups", group, "occurrence"], holder.occurrence);
+  return log.copy(at, [...VIEW, "entityOccurrences", key, "parent"], record.parent);
 }
 
 function nodesOf(
@@ -52,11 +58,13 @@ function nodesOf(
     if (!resolvedRef(record.entity, input.entities, join(path, "entity"), diagnostics)) continue;
     const nodeAt: TraceSegment[] = [...at, nodes.length];
     const from: TraceSegment[] = [...VIEW, "entityOccurrences", key];
-    const parent = parentOf(input, record, path, [...nodeAt, "parent"], log, diagnostics);
+    const parent = parentOf(input, record, path, [...nodeAt, "parent"], log, diagnostics, key);
+    const nestedBy = parent === undefined ? undefined : resolveNestedBy(input, log, diagnostics, [...nodeAt, "nestedBy"], key, record, parent);
     nodes.push({
       occurrence: log.copy([...nodeAt, "occurrence"], [...from, "id"], key),
       entity: log.copy([...nodeAt, "entity"], [...from, "entity"], record.entity),
       ...(parent === undefined ? {} : { parent }),
+      ...(nestedBy === undefined ? {} : { nestedBy }),
     });
   }
   if (nodes.length === 0) log.empty(at, [...VIEW, "entityOccurrences"]);
@@ -134,13 +142,16 @@ export function projectViews(
   diagnostics: CodecDiagnostic[],
 ): readonly PivotView[] {
   const at: TraceSegment[] = ["views", 0];
+  checkNestingTree(input, diagnostics);
   const nodes = nodesOf(input, [...at, "nodes"], log, diagnostics);
   const edges = edgesOf(input, [...at, "edges"], log, diagnostics);
+  const zones = zonesOf(input, log, diagnostics, [...at, "zones"]);
   return [{
     view: log.copy([...at, "view"], [...VIEW, "viewId"], input.viewId),
     name: log.copy([...at, "name"], ["metadata", "label"], input.label),
     kind: log.copy([...at, "kind"], ["metadata", "kind"], input.kind),
     nodes,
     edges,
+    ...(zones === undefined ? {} : { zones }),
   }];
 }
