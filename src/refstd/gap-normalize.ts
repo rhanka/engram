@@ -1,13 +1,12 @@
-// Input normalization, layer resolution, and C1-C5 receipt verification for gap (lot R6).
-import { digestOfPreimage } from "../ontology-guardian/canonical.js";
+// Input normalization and C1-C5 receipt verification for gap (lot R6).
+import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { sortDiagnostics, type EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
-import { issueReferenceReceipt, type ReferenceReceipt } from "./check.js";
+import { issueReferenceReceipt } from "./check.js";
 import { pushDiag } from "./check-custody.js";
 import { REFSTD_PROFILE_ID, makeRefstdDiagnostic } from "./codes.js";
 import { checkUniqueIds, parseMultiplicity } from "./rows.js";
-import type { LayerRow, Multiplicity, NodeRow, RelationRow } from "./row-types.js";
-import type { OrgGapStatus, RefGapStatus } from "./gap-types.js";
-import { REFSTD_RULES_PIN } from "./rules.js";
+import type { Multiplicity } from "./row-types.js";
+import type { GapReferenceInput } from "./gap-types.js";
 
 export interface NormOrgNode {
   readonly id: string;
@@ -34,6 +33,37 @@ export type NormOrgResult =
 export const cmpCp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 export const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
+// Check and copy the input graph before any validation or hashing can reread it.
+export function snapshotInputs<T extends readonly unknown[]>(inputs: T): T {
+  const copies = new WeakMap<object, object | null>();
+  const copyValue = (value: unknown): unknown => {
+    if (value === null || typeof value !== "object") return value;
+    const previous = copies.get(value);
+    if (previous === null) throw new Error("Cyclic gap input.");
+    if (previous !== undefined) return previous;
+    const array = Array.isArray(value);
+    if (!array && ![Object.prototype, null].includes(Object.getPrototypeOf(value))) {
+      throw new Error("Gap inputs must contain plain objects.");
+    }
+    copies.set(value, null);
+    const copy: object = array ? [] : Object.create(null);
+    const keys = Reflect.ownKeys(value);
+    const length = array ? Reflect.get(value, "length") : 0;
+    if (array && length !== keys.length - 1) throw new Error("Gap inputs must contain dense arrays.");
+    for (const key of keys) {
+      if (array && key === "length") continue;
+      if (typeof key !== "string" || !Object.getOwnPropertyDescriptor(value, key)?.enumerable ||
+          (array && (!/^(0|[1-9]\d*)$/.test(key) || Number(key) >= length))) {
+        throw new Error("Invalid gap input property.");
+      }
+      Object.defineProperty(copy, key, { value: copyValue(Reflect.get(value, key)), enumerable: true });
+    }
+    copies.set(value, copy);
+    return copy;
+  };
+  return inputs.map(copyValue) as unknown as T;
+}
 
 function readMult(raw: unknown, path: string, subj: string, diags: EngramDiagnostic[]): Multiplicity | undefined {
   if (raw === undefined) return undefined;
@@ -76,71 +106,45 @@ export function normalizeOrgInstance(org: unknown): NormOrgResult {
       pushDiag(diags, "refstd-input-invalid", `/organisation/edges/${i}`, `org_edge_${i}`, "Organisation edge requires string source and target.");
       return;
     }
-    const id = typeof e.id === "string" && e.id !== "" ? e.id : `org_edge_${i}`;
-    const sourceMult = readMult(e.source_multiplicity, `/organisation/edges/${i}/source_multiplicity`, id, diags);
-    const targetMult = readMult(e.target_multiplicity, `/organisation/edges/${i}/target_multiplicity`, id, diags);
-    edges.push({
-      id, type: str(e.type) || str(e.relation), source: e.source, target: e.target,
+    const explicitId = str(e.id);
+    const subject = explicitId || `org_edge_${i}`;
+    const sourceMult = readMult(e.source_multiplicity, `/organisation/edges/${i}/source_multiplicity`, subject, diags);
+    const targetMult = readMult(e.target_multiplicity, `/organisation/edges/${i}/target_multiplicity`, subject, diags);
+    const content = {
+      type: str(e.type) || str(e.relation), source: e.source, target: e.target,
       ...(sourceMult ? { sourceMult } : {}),
       ...(targetMult ? { targetMult } : {}),
-    });
+    };
+    edges.push({ id: explicitId || `org_edge_${digestOfPreimage(content)}`, ...content });
   });
   if (diags.length > 0) return { ok: false, diagnostics: sortDiagnostics(diags) };
   const prof = isObj(org.profile) ? org.profile : null;
   const profileId = str(org.profileId) || str(prof?.id) || "unknown";
   const profileVersion = str(org.profileVersion) || str(prof?.version) || "unknown";
   const sortedNodes = [...nodes].sort((a, b) => cmpCp(a.id, b.id));
-  const sortedEdges = [...edges].sort((a, b) => cmpCp(a.type, b.type) || cmpCp(a.source, b.source) || cmpCp(a.target, b.target) || cmpCp(a.id, b.id));
+  const sortedEdges = [...edges].sort((a, b) =>
+    cmpCp(a.type, b.type) || cmpCp(a.source, b.source) || cmpCp(a.target, b.target) ||
+    cmpCp(a.id, b.id) || cmpCp(canonicalBytes(a), canonicalBytes(b)),
+  );
   const digest = typeof org.digest === "string" && org.digest.trim() !== ""
     ? org.digest
     : digestOfPreimage({ profileId, profileVersion, nodes: sortedNodes, edges: sortedEdges });
   return { ok: true, profileId, profileVersion, digest, nodes: sortedNodes, edges: sortedEdges };
 }
 
-export function resolveEffectiveLayers(nodes: readonly NodeRow[], layers: readonly LayerRow[], relations: readonly RelationRow[]): ReadonlyMap<string, LayerRow> {
-  const layerMap = new Map(layers.map((l) => [l.id, l]));
-  const effective = new Map<string, LayerRow>();
-  for (const r of relations) {
-    if (r.type === "in_layer" && layerMap.has(r.target)) effective.set(r.source, layerMap.get(r.target)!);
-  }
-  for (const r of relations) {
-    if (r.type === "has_attribute" && effective.has(r.source)) effective.set(r.target, effective.get(r.source)!);
-  }
-  for (const n of nodes) {
-    if (!effective.has(n.id) && n.layer && layerMap.has(n.layer)) effective.set(n.id, layerMap.get(n.layer)!);
-  }
-  return effective;
-}
-
-export function verifyReferenceReceipt(ref: Record<string, unknown>, receipt: unknown): { readonly ok: true; readonly receipt: ReferenceReceipt } | { readonly ok: false; readonly diagnostics: readonly EngramDiagnostic[] } {
-  const issued = issueReferenceReceipt({
-    standards: ref.standards as never, layers: ref.layers as never,
-    nodes: ref.nodes as never, relations: ref.relations as never,
-    ...(ref.rulesPin !== undefined ? { rulesPin: ref.rulesPin as never } : {}),
-    ...(ref.sliceNodeIds !== undefined ? { sliceNodeIds: ref.sliceNodeIds as never } : {}),
-  });
+export function verifyReferenceReceipt(ref: GapReferenceInput, receipts: readonly unknown[]) {
+  const issued = issueReferenceReceipt(ref);
   if (!issued.ok) {
-    return { ok: false, diagnostics: sortDiagnostics([makeRefstdDiagnostic("refstd-gap-reference-unchecked", REFSTD_PROFILE_ID, "Reference failed C1-C5 checks."), ...issued.diagnostics]) };
+    return { ok: false as const, diagnostics: sortDiagnostics([makeRefstdDiagnostic("refstd-gap-reference-unchecked", REFSTD_PROFILE_ID, "Reference failed C1-C5 checks."), ...issued.diagnostics]) };
   }
-  const r = isObj(receipt) ? receipt : null;
-  const pin = r && isObj(r.rulesPin) ? r.rulesPin : null;
-  const pinOk = pin !== null && pin.id === REFSTD_RULES_PIN.id && pin.version === REFSTD_RULES_PIN.version && pin.contentDigest === REFSTD_RULES_PIN.contentDigest;
-  if (!r || typeof r.referenceDigest !== "string" || !pinOk || r.referenceDigest !== issued.receipt.referenceDigest) {
-    return { ok: false, diagnostics: [makeRefstdDiagnostic("refstd-gap-reference-unchecked", REFSTD_PROFILE_ID, "Missing, stale, or invalid C1-C5 reference receipt.")] };
+  const expected = issued.receipt;
+  if (receipts.length === 0 || receipts.some((r) => {
+    const pin = isObj(r) ? r.rulesPin : null;
+    return !isObj(r) || r.referenceDigest !== expected.referenceDigest || !isObj(pin) ||
+      pin.id !== expected.rulesPin.id || pin.version !== expected.rulesPin.version ||
+      pin.contentDigest !== expected.rulesPin.contentDigest;
+  })) {
+    return { ok: false as const, diagnostics: [makeRefstdDiagnostic("refstd-gap-reference-unchecked", REFSTD_PROFILE_ID, "Missing, stale, or invalid C1-C5 reference receipt.")] };
   }
-  return { ok: true, receipt: issued.receipt };
-}
-
-export function refNodeStatus(id: string, evidence: string, matches: readonly string[], reviewedAbsent: ReadonlySet<string>): RefGapStatus {
-  if (evidence === "not-found") return "not-assessable";
-  if (matches.some((m) => m === "same" || m === "org-broader")) return "covered";
-  if (matches.some((m) => m === "org-narrower" || m === "partial")) return "partial";
-  return reviewedAbsent.has(id) ? "absent" : "unmapped";
-}
-
-export function orgNodeStatus(matches: readonly string[]): OrgGapStatus {
-  if (matches.includes("same")) return "aligned";
-  if (matches.some((m) => m === "org-broader" || m === "org-narrower" || m === "partial")) return "partial";
-  if (matches.includes("no-counterpart")) return "specific";
-  return "unmapped";
+  return { ok: true as const, receipt: expected };
 }

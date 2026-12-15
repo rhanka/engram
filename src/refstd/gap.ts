@@ -1,8 +1,8 @@
 // Reference-standard@1 deterministic gap computation (lot R6).
 import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { REFSTD_PROFILE_ID, makeRefstdDiagnostic } from "./codes.js";
-import { collectGapFindings } from "./gap-findings.js";
-import { cmpCp, isObj, normalizeOrgInstance, orgNodeStatus, refNodeStatus, resolveEffectiveLayers, verifyReferenceReceipt } from "./gap-normalize.js";
+import { collectGapFindings, orgNodeStatus, refNodeStatus, resolveEffectiveLayers } from "./gap-findings.js";
+import { cmpCp, isObj, normalizeOrgInstance, snapshotInputs, verifyReferenceReceipt } from "./gap-normalize.js";
 import {
   GAP_SCHEMA_V1,
   type GapLayerCounts,
@@ -17,7 +17,6 @@ import {
   type RefstdGapReport,
 } from "./gap-types.js";
 import { checkMappings, type MappingRow } from "./mapping.js";
-import { REFSTD_RULES_PIN } from "./rules.js";
 
 export * from "./gap-types.js";
 
@@ -25,12 +24,13 @@ const validStrArr = (v: unknown): v is readonly string[] => Array.isArray(v) && 
 
 /** Pure deterministic gap between a checked reference standard and an organisation profile instance; never throws. */
 export function computeGap(
-  reference: GapReferenceInput,
-  organisation: GapOrganisationInput,
-  mappings: string | readonly MappingRow[],
-  opts?: GapOptions,
+  referenceInput: GapReferenceInput,
+  organisationInput: GapOrganisationInput,
+  mappingInput: string | readonly MappingRow[],
+  optionsInput?: GapOptions,
 ): GapResult {
   try {
+    const [reference, organisation, mappings, opts] = snapshotInputs([referenceInput, organisationInput, mappingInput, optionsInput] as const);
     if (!isObj(reference as unknown) || !Array.isArray(reference.standards) || !Array.isArray(reference.layers) ||
         !Array.isArray(reference.nodes) || !Array.isArray(reference.relations)) {
       return { ok: false, diagnostics: [makeRefstdDiagnostic("refstd-input-invalid", REFSTD_PROFILE_ID, "Reference must provide standards, layers, nodes, and relations arrays.")] };
@@ -43,12 +43,7 @@ export function computeGap(
         return { ok: false, diagnostics: [makeRefstdDiagnostic("refstd-input-invalid", REFSTD_PROFILE_ID, `Option "${k}" must be an array of strings.`)] };
       }
     }
-    const receiptArg = opts?.receipt !== undefined ? opts.receipt : reference.receipt;
-    if (opts?.receipt !== undefined && reference.receipt !== undefined &&
-        (opts.receipt.referenceDigest !== reference.receipt.referenceDigest || opts.receipt.rulesPin?.contentDigest !== reference.receipt.rulesPin?.contentDigest)) {
-      return { ok: false, diagnostics: [makeRefstdDiagnostic("refstd-gap-reference-unchecked", REFSTD_PROFILE_ID, "Conflicting reference receipts supplied.")] };
-    }
-    const rec = verifyReferenceReceipt(reference as unknown as Record<string, unknown>, receiptArg);
+    const rec = verifyReferenceReceipt(reference, [reference.receipt, opts?.receipt].filter((r) => r !== undefined));
     if (!rec.ok) return rec;
     const org = normalizeOrgInstance(organisation);
     if (!org.ok) return org;
@@ -127,7 +122,7 @@ export function computeGap(
         reference: { standards: [...reference.standards].sort((a, b) => cmpCp(a.id, b.id)).map((s) => ({ id: s.id, version: s.version })), digest: rec.receipt.referenceDigest },
         organisation: { profileId: org.profileId, version: org.profileVersion, digest: org.digest },
         mappings: { count: sortedMappings.length, digest: digestOfPreimage(sortedMappings) },
-        rules: REFSTD_RULES_PIN,
+        rules: { ...rec.receipt.rulesPin },
       },
       summary: {
         reference: { total: refEntries.length, covered: countRef("covered"), partial: countRef("partial"), absent: countRef("absent"), unmapped: countRef("unmapped"), notAssessable, assessable: refEntries.length - notAssessable },
@@ -136,7 +131,7 @@ export function computeGap(
       layers, referenceNodes: refEntries, organisationNodes: orgEntries, findings,
     };
     return { ok: true, gap, canonicalBytes: canonicalBytes(gap) };
-  } catch (err) {
-    return { ok: false, diagnostics: [makeRefstdDiagnostic("refstd-input-invalid", REFSTD_PROFILE_ID, err instanceof Error ? err.message : "Gap computation failed.")] };
+  } catch {
+    return { ok: false, diagnostics: [makeRefstdDiagnostic("refstd-input-invalid", REFSTD_PROFILE_ID, "Gap computation failed.")] };
   }
 }
