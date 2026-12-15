@@ -31,7 +31,7 @@ export function resolveDatatype(spec: DatatypeSpec): DatatypeResult<CanonicalDat
     if (!isCleanStr(s.base)) return dtFail("refstd-datatype-unsupported", "datatype spec requires a base");
     if (s.typePath !== undefined && !isCleanStr(s.typePath)) return dtFail("refstd-datatype-invalid", "invalid typePath");
     if (s.hasDefaultOrFixed !== undefined && typeof s.hasDefaultOrFixed !== "boolean") return dtFail("refstd-datatype-invalid", "invalid hasDefaultOrFixed", { typePath: s.typePath });
-    return resolveSteps(s.base, (s.steps ?? []) as readonly DatatypeStep[], s.typePath, s.hasDefaultOrFixed ?? false);
+    return resolveSteps(s.base, (s.steps === undefined ? [] : s.steps) as readonly DatatypeStep[], s.typePath, s.hasDefaultOrFixed ?? false);
   } catch { return dtFail("refstd-datatype-invalid", "invalid datatype spec"); }
 }
 
