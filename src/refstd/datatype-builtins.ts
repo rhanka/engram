@@ -1,3 +1,4 @@
+import { hasUnpairedSurrogate } from "./record-path.js";
 import type { WhiteSpaceMode } from "./datatype-types.js";
 
 export type DatatypeFamily = "string" | "boolean" | "decimal" | "qname" | "datetime";
@@ -116,4 +117,49 @@ export function decimalDigitStats(canon: string): { totalDigits: number; fractio
   const sig = `${intPart === "0" ? "" : intPart}${fracPart}`.replace(/^0+/, "");
   const total = Math.max(fracPart.length, sig.length || 1);
   return { totalDigits: total, fractionDigits: fracPart.length };
+}
+
+export const isCleanStr = (v: unknown): v is string => typeof v === "string" && !hasUnpairedSurrogate(v);
+
+export function readArr(v: unknown): unknown[] | null {
+  if (!Array.isArray(v) || Object.getOwnPropertySymbols(v).length > 0) return null;
+  const len = v.length;
+  if (Object.getOwnPropertyNames(v).length !== len + 1) return null;
+  const out: unknown[] = [];
+  for (let i = 0; i < len; i++) {
+    const d = Object.getOwnPropertyDescriptor(v, String(i));
+    if (!d || !d.enumerable) return null;
+    out.push("value" in d ? d.value : d.get ? d.get.call(v) : undefined);
+  }
+  return out;
+}
+
+export function readStrArr(v: unknown): string[] | null {
+  const arr = readArr(v);
+  if (!arr) return null;
+  for (const el of arr) if (!isCleanStr(el)) return null;
+  return arr as string[];
+}
+
+export function readClosedObj(v: unknown, allowed?: ReadonlySet<string>): { ok: true; value: Record<string, unknown> } | { ok: false; unknownKey?: string } {
+  if (v === null || typeof v !== "object" || Array.isArray(v) || Object.getOwnPropertySymbols(v).length > 0) return { ok: false };
+  const out: Record<string, unknown> = Object.create(null);
+  for (const k of Object.getOwnPropertyNames(v)) {
+    const d = Object.getOwnPropertyDescriptor(v, k);
+    if (!d || !d.enumerable) return { ok: false };
+    if (allowed && !allowed.has(k)) return { ok: false, unknownKey: k };
+    out[k] = "value" in d ? d.value : d.get ? d.get.call(v) : undefined;
+  }
+  return { ok: true, value: out };
+}
+
+export function readNsBindings(v: unknown): Record<string, string> | null {
+  const obj = readClosedObj(v);
+  if (!obj.ok) return null;
+  const out: Record<string, string> = Object.create(null);
+  for (const k of Object.keys(obj.value)) {
+    if (!isCleanStr(k) || !isCleanStr(obj.value[k])) return null;
+    out[k] = obj.value[k] as string;
+  }
+  return out;
 }

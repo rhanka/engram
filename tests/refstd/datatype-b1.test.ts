@@ -25,7 +25,11 @@ describe("refstd N5a2 erratum r4.1 B1 effective facets and refusals (RED)", () =
 
     const len010 = resolveDatatype({ base: "string", steps: [{ facets: [{ name: "maxLength", value: "010" }] }] });
     const len10 = resolveDatatype({ base: "string", steps: [{ facets: [{ name: "maxLength", value: "10" }] }] });
-    expect(len010.ok && len10.ok && formatCanonicalDatatype(len010.value) === formatCanonicalDatatype(len10.value)).toBe(true);
+    expect(len010.ok && len10.ok).toBe(true);
+    if (len010.ok && len10.ok) {
+      expect(formatCanonicalDatatype(len010.value)).toBe("string|maxLength=10|whiteSpace=preserve");
+      expect(formatCanonicalDatatype(len010.value)).toBe(formatCanonicalDatatype(len10.value));
+    }
 
     const b1 = resolveDatatype({
       base: "integer",
@@ -38,7 +42,19 @@ describe("refstd N5a2 erratum r4.1 B1 effective facets and refusals (RED)", () =
         { facets: [{ name: "minInclusive", value: "5" }, { name: "maxExclusive", value: "10" }] },
       ],
     });
-    expect(b1.ok && b2.ok && formatCanonicalDatatype(b1.value) === formatCanonicalDatatype(b2.value)).toBe(true);
+    expect(b1.ok && b2.ok).toBe(true);
+    if (b1.ok && b2.ok) {
+      expect(b2.value).toEqual({
+        base: "integer",
+        facets: { whiteSpace: "collapse", minInclusive: "5", maxExclusive: "10" },
+      });
+      expect(formatCanonicalDatatype(b2.value)).toBe("integer|maxExclusive=10|minInclusive=5|whiteSpace=collapse");
+      expect(formatCanonicalDatatype(b1.value)).toBe(formatCanonicalDatatype(b2.value));
+      expect(checkLexical(b2.value, "4").ok).toBe(false);
+      expect(checkLexical(b2.value, "5")).toEqual({ ok: true, value: true });
+      expect(checkLexical(b2.value, "9")).toEqual({ ok: true, value: true });
+      expect(checkLexical(b2.value, "10").ok).toBe(false);
+    }
 
     const tokBare = resolveDatatype({ base: "token" });
     const tokWs = resolveDatatype({ base: "token", steps: [{ facets: [{ name: "whiteSpace", value: "collapse" }] }] });
