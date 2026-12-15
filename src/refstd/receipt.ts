@@ -12,7 +12,8 @@ type Shape = { ok: true; value: UnsignedReceipt; signature: string | null } | Re
 function receiptShape(v: Record<string, unknown>, signed: boolean): Shape {
   const bad = (reason: string): Refusal => refuse("refstd-receipt-malformed", reason);
   if (!exactKeys(v, signed ? [...RECEIPT_KEYS, "signature"] : RECEIPT_KEYS)) return bad("receipt fields are not the closed set");
-  const { format, kind, issuer, verifier, inputs, result, annex_digest, signature } = v;
+  const { format, kind, issuer, verifier, inputs, result, annex_digest } = v;
+  const signature = signed ? v.signature : null;
   if (format !== RECEIPT_FORMAT) return bad("receipt format is not " + RECEIPT_FORMAT);
   if (typeof kind !== "string" || !Object.hasOwn(BINDINGS, kind)) return bad("receipt kind is unknown");
   if (typeof issuer !== "string" || !IDENT.test(issuer)) return bad("receipt issuer is malformed");
@@ -29,8 +30,13 @@ function receiptShape(v: Record<string, unknown>, signed: boolean): Shape {
   const tally = Object.fromEntries(entries) as Record<string, number>;
   if (!isHex64(annex_digest)) return bad("receipt annex_digest is not sha256");
   if (!Array.isArray(inputs)) return bad("receipt inputs are malformed");
+  const len = inputs.length;
+  if (!Number.isSafeInteger(len) || len < 0 || Object.getOwnPropertySymbols(inputs).length !== 0 || Object.getOwnPropertyNames(inputs).length !== len + 1) return bad("receipt inputs are malformed");
   const bindings: InputBinding[] = [];
-  for (const row of inputs) {
+  for (let i = 0; i < len; i += 1) {
+    const desc = Object.getOwnPropertyDescriptor(inputs, String(i));
+    if (desc === undefined || !desc.enumerable) return bad("receipt inputs are malformed");
+    const row: unknown = "get" in desc ? desc.get?.call(inputs) : desc.value;
     if (!isRecord(row) || !exactKeys(row, ["role", "digest"])) return bad("receipt inputs are malformed");
     const { role, digest } = row;
     if (typeof role !== "string" || role === "" || !isHex64(digest)) return bad("receipt inputs are malformed");
@@ -79,11 +85,12 @@ export function verify(bytes: string, ctx: VerifyContext): VerifyOutcome {
     if (roles.some((role, idx) => idx > 0 && roles[idx - 1]! > role)) return refuse("refstd-receipt-inputs", "inputs are not sorted by role");
     const fault = matrixFault(r.kind, r.inputs);
     if (fault !== null) return refuse("refstd-receipt-inputs", fault);
-    const issuers = parseIssuers(ctx.issuersCsv);
+    const { issuersCsv, verifiersCsv, ratifications, expectedInputs, expectedAnnexDigest, ownerPublicKey } = ctx;
+    const issuers = parseIssuers(issuersCsv);
     if (!issuers.ok) return issuers;
-    const verifiers = parseVerifiers(ctx.verifiersCsv);
+    const verifiers = parseVerifiers(verifiersCsv);
     if (!verifiers.ok) return verifiers;
-    const rat = checkRatifications(ctx);
+    const rat = checkRatifications({ issuersCsv, verifiersCsv, ratifications, expectedInputs, expectedAnnexDigest, ownerPublicKey });
     if (rat !== null) return rat;
     const issuerRow = issuers.rows.find((row) => row.issuer === r.issuer && row.kinds.includes(r.kind));
     if (issuerRow === undefined) return refuse("refstd-receipt-issuer-unapproved", `issuer ${r.issuer} is not listed for ${r.kind}`);
@@ -91,9 +98,9 @@ export function verify(bytes: string, ctx: VerifyContext): VerifyOutcome {
     const approved = verifiers.rows.some((row) => row.kind === r.kind && row.name === v.name && row.version === v.version && row.package_digest === v.package_digest && row.configuration_digest === v.configuration_digest);
     if (!approved) return refuse("refstd-receipt-verifier-unapproved", `verifier ${v.name}@${v.version} is not approved for ${r.kind}`);
     for (const input of r.inputs) {
-      if (!isRecord(ctx.expectedInputs) || ctx.expectedInputs[input.role] !== input.digest) return refuse("refstd-receipt-input-mismatch", `role ${input.role} digest does not match its pin`);
+      if (!isRecord(expectedInputs) || !Object.hasOwn(expectedInputs, input.role) || expectedInputs[input.role] !== input.digest) return refuse("refstd-receipt-input-mismatch", `role ${input.role} digest does not match its pin`);
     }
-    if (ctx.expectedAnnexDigest !== r.annex_digest) return refuse("refstd-receipt-annex-mismatch", "annex digest does not match its pin");
+    if (expectedAnnexDigest !== r.annex_digest) return refuse("refstd-receipt-annex-mismatch", "annex digest does not match its pin");
     const key = edPublic(issuerRow.key);
     if (key === null) return refuse("refstd-receipt-issuer-unapproved", `issuer ${r.issuer} key is not Ed25519`);
     if (signature === null || !verifyMessage(RECEIPT_FORMAT, r, key, signature)) return refuse("refstd-receipt-signature-invalid", "signature does not verify");
