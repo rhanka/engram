@@ -1,7 +1,7 @@
 // Lot SC3: parent-edge validation of the status/confidence resolver (§SC3 parents.ts) — duplicate, multi-parent
 // and cycle are refused before any child→parent index exists; malformed input never throws.
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Result } from "../src/status-confidence/diagnostics.js";
 import { buildParentIndex, type ParentEdge } from "../src/status-confidence/parents.js";
 
@@ -42,6 +42,20 @@ describe("buildParentIndex", () => {
     ];
     expect(codes(buildParentIndex(loop))).toEqual(["SC_RES_CYCLE"]);
     expect(codes(buildParentIndex([{ child: "entity/ENT-1", parent: "entity/ENT-1" }]))).toEqual(["SC_RES_CYCLE"]);
+  });
+
+  it.each([
+    ["SC_RES_DUPLICATE_EDGE", "r1-child", "r1-parent"],
+    ["SC_RES_MULTI_PARENT", "r1-child", "r1-other"],
+    ["SC_RES_CYCLE", "r1-parent", "r1-child"],
+  ])("r1_validates-before-indexing (%s)", (code, child, parent) => {
+    const invalid = [{ child: "r1-child", parent: "r1-parent" }, { child, parent }];
+    const set = vi.spyOn(Map.prototype, "set");
+    const result = buildParentIndex(invalid);
+    const indexed = set.mock.calls.some(([key, value]) => key === "r1-child" && value === "r1-parent");
+    set.mockRestore();
+    expect(codes(result)).toEqual([code]);
+    expect(indexed).toBe(false);
   });
 
   it("parents-never-throws-malformed", () => {

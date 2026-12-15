@@ -26,6 +26,7 @@ const recordsOf = (raw: readonly unknown[] = chain.records as readonly unknown[]
     return parsed.value;
   });
 const grants = (key = "coverage"): readonly CoverageGrant[] => chain[key] as readonly CoverageGrant[];
+const diagram = "diagram/DIA-1";
 const only = (predicate: (grant: CoverageGrant) => boolean): readonly CoverageGrant[] => grants().filter(predicate);
 interface Overrides {
   target?: string; records?: readonly AnnotationRecord[]; edges?: readonly ParentEdge[];
@@ -48,11 +49,15 @@ describe("resolveAnnotations", () => {
     expectAxis({}, "fidelity", { axis: "fidelity", value: "read" }, at(target, 2));
   });
 
-  it("nearest-wins", () => {
+  it("r1_nearest-wins-against-an-eligible-farther-ancestor", () => {
+    expect(recordsOf().find((record) => record.subjectKey === diagram && record.revision === sourceRevision)?.axes.authority)
+      .toEqual({ axis: "authority", value: "advisory" });
     expectAxis({}, "authority", { axis: "authority", value: "normative" }, at("view/VIEW-1", 2));
   });
 
-  it("unknown-stops", () => {
+  it("r1_unknown-stops-against-an-eligible-farther-ancestor", () => {
+    expect(recordsOf().find((record) => record.subjectKey === diagram && record.revision === sourceRevision)?.axes.scope)
+      .toEqual({ axis: "scope", value: "bounded" });
     expectAxis({}, "scope", unknownOf("scope"), at("view/VIEW-1", 2));
   });
 
@@ -64,8 +69,10 @@ describe("resolveAnnotations", () => {
     expectAxis({}, "source-nature", unknownOf("source-nature"), "missing");
   });
 
-  it("own-other-revision-only-falls-through", () => {
-    expectAxis({}, "attribution", unknownOf("attribution"), "missing");
+  it("r1_own-other-revision-only-falls-through", () => {
+    const records = recordsOf().filter((record) => record.subjectKey !== target || record.revision !== sourceRevision);
+    expect(records.filter((record) => record.subjectKey === target).map((record) => record.revision)).toEqual([1]);
+    expectAxis({ records }, "fidelity", { axis: "fidelity", value: "inferred" }, at("view/VIEW-1", 2));
   });
 
   it("own-selects-source-revision", () => {
@@ -90,8 +97,10 @@ describe("resolveAnnotations", () => {
     expectAxis({ coverage: grants("coverage_uncovered_high") }, "reality", reality("existing", "observed"), at("view/VIEW-1", 1));
   });
 
-  it("reality-selected-unknown-stops", () => {
-    expectAxis({ coverage: grants("coverage_unknown_stops") }, "reality", reality("unknown", "unknown"), at("view/VIEW-1", 4));
+  it("r1_reality-selected-unknown-stops-with-farther-coverage", () => {
+    const coverage = grants("coverage_unknown_stops");
+    expectAxis({ coverage: coverage.filter((grant) => grant.grantor === diagram) }, "reality", reality("existing", "production"), at(diagram, 2));
+    expectAxis({ coverage }, "reality", reality("unknown", "unknown"), at("view/VIEW-1", 4));
   });
 
   it("coverage-grantor-mismatch-refused", () => {
@@ -107,9 +116,27 @@ describe("resolveAnnotations", () => {
     expect(codes(resolveAnnotations(inputOf({ records: recordsOf(twice) })))).toEqual(["SC_RES_DUPLICATE_RECORD"]);
   });
 
-  it("refuses-unbindable-coverage", () => {
-    const selfGrant = [{ target, grantor: target, revision: 2 }, { target, grantor: "view/%2G", revision: 2 }];
-    expect(codes(resolveAnnotations(inputOf({ coverage: selfGrant })))).toEqual(["SC_RES_COVERAGE_MISMATCH"]);
+  it.each([target, "view/%2G"])("r1_refuses-grantor-%s-independently", (grantor) => {
+    const coverage = [{ target, grantor, revision: 2 }];
+    expect(codes(resolveAnnotations(inputOf({ coverage })))).toEqual(["SC_RES_COVERAGE_MISMATCH"]);
+  });
+
+  it.each([
+    { reality: reality("existing", "cancellation") }, { reality: reality("bogus", "observed") },
+    { authority: { axis: "authority", value: "bogus" } }, { scope: { axis: "scope", value: "single", basis: "observed" } },
+  ])("r1_refuses-axis-outside-the-closed-vocabulary %j", (axes) => {
+    const record = recordsOf().find((entry) => entry.subjectKey === target && entry.revision === sourceRevision)!;
+    expect(codes(resolveAnnotations(inputOf({ records: [{ ...record, axes: axes as AnnotationRecord["axes"] }] })))).toEqual(["SC_RES_MALFORMED"]);
+  });
+
+  it.each(["map-cycle", "value-cycle", "ineligible-value"])("r1_refuses-malformed-axis-map %s", (shape) => {
+    const record = recordsOf().find((entry) => entry.subjectKey === target && entry.revision === sourceRevision)!;
+    const axes: Record<string, unknown> = {};
+    if (shape === "map-cycle") axes.self = axes;
+    if (shape === "value-cycle") axes.authority = { axis: "authority", value: "normative", nested: axes };
+    if (shape === "ineligible-value") axes.authority = [];
+    const revision = shape === "ineligible-value" ? sourceRevision + 1 : sourceRevision;
+    expect(codes(resolveAnnotations(inputOf({ records: [{ ...record, revision, axes }] })))).toEqual(["SC_RES_MALFORMED"]);
   });
 
   it("resolution-permutation-invariant", () => {
