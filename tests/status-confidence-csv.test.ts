@@ -65,8 +65,7 @@ describe("csv annotations", () => {
 
   it("refuses-duplicate-header-column", () => {
     const header = "subject_type,subject_type,subject_key,revision,context_jcs,axes_jcs";
-    const csv = `${header}\r\nview,VIEW-1,view/VIEW-1,2,{},{}`;
-    expect(codes(csvToAnnotations(csv, vocab()))).toEqual(["SC_CSV_DUPLICATE_KEY"]);
+    expect(codes(csvToAnnotations(`${header}\r\nview,VIEW-1,view/VIEW-1,2,{},{}`, vocab()))).toEqual(["SC_CSV_DUPLICATE_KEY"]);
     const renamed = "subject_type,subject_id,subject_key,revision,context_jcs,axes_jcs ";
     expect(codes(csvToAnnotations(`${renamed}\r\nview,VIEW-1,view/VIEW-1,2,{},{}`, vocab()))).toEqual(["SC_CSV_HEADER"]);
   });
@@ -123,8 +122,7 @@ describe("csv links", () => {
 
   it("link-csv-refuses-id-mismatch", () => {
     const csv = value(linksToCsv([internal], ctx));
-    const tampered = csv.replace(/^link-[0-9a-f]{20}/m, `link-${"0".repeat(20)}`);
-    expect(codes(csvToLinks(tampered, ctx))).toEqual(["SC_CSV_ID_MISMATCH"]);
+    expect(codes(csvToLinks(csv.replace(/^link-[0-9a-f]{20}/m, `link-${"0".repeat(20)}`), ctx))).toEqual(["SC_CSV_ID_MISMATCH"]);
     const sourceTampered = value(linksToCsv([source], ctx)).replace(/^CIT-1/m, "CIT-9");
     expect(codes(csvToLinks(sourceTampered, ctx))).toEqual(["SC_CSV_ID_MISMATCH"]);
   });
@@ -141,8 +139,7 @@ describe("csv links", () => {
   });
 
   it("refuses-duplicate-header-column-links", () => {
-    const header = "id,kind,rel,target,label,source_id,source_id,citation_id,ontology,registry,locator_jcs";
-    expect(codes(csvToLinks(`${header}\r\n`, ctx))).toEqual(["SC_CSV_DUPLICATE_KEY"]);
+    expect(codes(csvToLinks("id,kind,rel,target,label,source_id,source_id,citation_id,ontology,registry,locator_jcs\r\n", ctx))).toEqual(["SC_CSV_DUPLICATE_KEY"]);
   });
 });
 
@@ -163,4 +160,12 @@ describe("csv boundaries", () => {
     expect(codes(csvToAnnotations([] as never, vocab()))).toEqual(["SC_CSV_MALFORMED"]);
     expect([annotationsToCsv([]), linksToCsv([], ctx)].map((r) => r.ok)).toEqual([true, true]);
   });
+
+  // fix r1: every witness below is the reviewer's concrete call, refused rather than thrown or silently normalised.
+  it("r1_context-getter-never-throws", () => expect(codes(linksToCsv([], { get ontology(): string { throw new Error("boom"); }, registry: "engram.test/registry" } as never))).toEqual(["SC_CSV_MALFORMED"]));
+  it("r1_closing-quote-suffix-refused", () => expect(codes(csvToAnnotations('"subject_"type,subject_id,subject_key,revision,context_jcs,axes_jcs', vocab()))).toEqual(["SC_CSV_MALFORMED"]));
+  it("r1_writer-refuses-inherited-entry", () => expect(codes(linksToCsv(Object.setPrototypeOf(new Array(1), [internal]) as never, ctx))).toEqual(["SC_CSV_MALFORMED"]));
+  it("r1_writer-refuses-foreign-axis-discriminator", () => expect(codes(annotationsToCsv([{ ...ann(), axes: { scope: { axis: "authority", value: "general" } } }] as never))).toEqual(["SC_CSV_MALFORMED"]));
+  it("r1_links-context-checked-without-rows", () => expect(codes(csvToLinks(LINK_HEADER, null as never))).toEqual(["SC_CSV_MALFORMED"]));
+  it("r1_writer-refuses-missing-source-id", () => expect(codes(linksToCsv([{ ...internal, sourceId: undefined }] as never, ctx))).toEqual(["SC_LINK_SOURCE_MISSING"]));
 });
