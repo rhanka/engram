@@ -126,7 +126,7 @@ describe("N1 sources: permissionOf", () => {
     });
     expect(permissionOf(openRow, { allowlistedLicences: LICENCES })).toMatchObject({ status: "ok", open: true });
     expect(permissionOf(openRow, { allowlistedLicences: ["lic-open-1"] })).toMatchObject({ status: "ok", open: true });
-    expect(permissionOf(openRow)).toMatchObject({ status: "ok", open: false });
+    expect(permissionOf(openRow)).toMatchObject({ status: "refused", code: "refstd-source-invalid", field: "licence" });
     expect(permissionOf(makeSource({ ...openRow, holdBasis: "unknown" }), { allowlistedLicences: LICENCES }))
       .toMatchObject({ status: "ok", open: false });
 
