@@ -168,3 +168,8 @@ it("r1_throwing-getter-yields-malformed", () => {
   malformed(candidate(existing), [{ get kind(): string { return boom(); } }]);
   malformed({ get subjectKey(): string { return boom(); } }, [f.observed]); expect(calls).toBe(0);
 });
+
+it("r3_throwing-descriptor-trap-yields-malformed", () => {
+  const trap = new Proxy(f.observed, { getOwnPropertyDescriptor() { throw new Error("boom"); } });
+  malformed(candidate(existing), [trap]);
+});
