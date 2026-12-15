@@ -42,8 +42,9 @@ export function validateSparxCoverage(value: unknown): SparxCoverageResult {
     else if (seen.has(candidate.row as string)) diagnostics.push(invalid(`${at}.row`, "one entry per row"));
     else seen.add(candidate.row as string);
     if (typeof candidate.claimed !== "boolean") diagnostics.push(invalid(`${at}.claimed`, "claimed is a boolean"));
-    else if (candidate.claimed && (typeof candidate.witness !== "string" || candidate.witness.trim().length === 0)) {
-      diagnostics.push(invalid(`${at}.witness`, "a claimed row names its witness path"));
+    if ((candidate.claimed === true || Object.hasOwn(candidate, "witness"))
+      && (typeof candidate.witness !== "string" || candidate.witness.trim().length === 0)) {
+      diagnostics.push(invalid(`${at}.witness`, "witness is a non-empty path string"));
     }
   });
   if (diagnostics.length > 0) return refuse(diagnostics);

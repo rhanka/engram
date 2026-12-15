@@ -53,6 +53,14 @@ describe("sparx registry (SH1)", () => {
     expect(registry.list()).toEqual([]);
   });
 
+  it("r1_refuses an opaque extension on the original seal input", () => {
+    const validSeal = { codec: "oef", version: "0.1.0", bindings: [entry("tool-guid-1", "rec-1")], baselines: [baseline()] };
+    const withExtension = { ...validSeal, extensions: ["opaque"] };
+    expect(sealSparxState(withExtension)).toMatchObject({
+      status: "refused", diagnostics: [{ code: "codec-state-invalid", path: "state.extensions" }],
+    });
+  });
+
   it("refuses a state carrying an opaque payload field", () => {
     const sealed = seals([entry("tool-guid-1", "rec-1")]);
     if (sealed.status !== "ok") throw new Error("sparx state refused at seal");
