@@ -1,0 +1,61 @@
+// Lot SC1: closed diagnostic vocabulary and the §0 `Result` union of the status/confidence plan.
+import { describe, expect, it } from "vitest";
+import {
+  diagnostic,
+  ok,
+  refuse,
+  type Result,
+  type ScDiagCode,
+  type ScDiagnostic,
+} from "../src/status-confidence/diagnostics.js";
+
+const CLOSED = {
+  SC_VOCAB_FORMAT: true,
+  SC_VOCAB_UNKNOWN_AXIS: true,
+  SC_VOCAB_UNKNOWN_CODE: true,
+  SC_VOCAB_BASIS_MISMATCH: true,
+  SC_VOCAB_DUPLICATE_KEY: true,
+  SC_VOCAB_MALFORMED: true,
+} as const satisfies Record<ScDiagCode, true>;
+
+describe("diagnostics", () => {
+  it("result-discriminates", () => {
+    const success: Result<number> = ok(7);
+    expect(success).toEqual({ ok: true, value: 7 });
+    const failure: Result<number> = refuse<number>(
+      diagnostic("SC_VOCAB_FORMAT", "format", "must be the vocabulary format"),
+    );
+    expect(failure.ok).toBe(false);
+    if (failure.ok) throw new Error("a refusal must not carry a value");
+    expect(failure.diagnostics).toHaveLength(1);
+    expect(failure.diagnostics[0]).toEqual({
+      code: "SC_VOCAB_FORMAT",
+      path: "format",
+      detail: "must be the vocabulary format",
+    });
+  });
+
+  it("diagnostic-carries-the-three-fields-frozen", () => {
+    const one = diagnostic("SC_VOCAB_UNKNOWN_AXIS", "axes", "unknown axis");
+    expect(Object.isFrozen(one)).toBe(true);
+    expect(Object.keys(one)).toEqual(["code", "path", "detail"]);
+    expect([one.code, one.path, one.detail]).toEqual(["SC_VOCAB_UNKNOWN_AXIS", "axes", "unknown axis"]);
+  });
+
+  it("closed-code-union", () => {
+    const codes = Object.keys(CLOSED) as readonly ScDiagCode[];
+    expect(codes).toHaveLength(6);
+    expect(codes.every((code) => code.startsWith("SC_VOCAB_"))).toBe(true);
+    const built: readonly ScDiagnostic[] = codes.map((code) => diagnostic(code, "vocabulary", "closed"));
+    expect(built.map((one) => one.code)).toEqual(codes);
+  });
+
+  it("refuse-keeps-the-given-order", () => {
+    const first = diagnostic("SC_VOCAB_MALFORMED", "vocabulary", "not plain JSON");
+    const second = diagnostic("SC_VOCAB_UNKNOWN_CODE", "axes.fidelity.values", "unknown code");
+    const refusal = refuse<never>(first, second);
+    if (refusal.ok) throw new Error("a refusal must not carry a value");
+    expect(refusal.diagnostics).toEqual([first, second]);
+    expect(Object.isFrozen(refusal.diagnostics)).toBe(true);
+  });
+});

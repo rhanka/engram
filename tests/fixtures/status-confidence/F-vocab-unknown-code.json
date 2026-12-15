@@ -1,0 +1,16 @@
+{
+  "format": "engram.annotation-vocab/v1",
+  "version": "1.0.0",
+  "axes": {
+    "reality": {
+      "values": ["existing", "unknown"],
+      "basis": { "existing": ["observed", "production", "in_force"], "unknown": ["unknown"] }
+    },
+    "source-nature": { "values": ["unknown"] },
+    "validation": { "values": ["unknown"] },
+    "authority": { "values": ["unknown"] },
+    "scope": { "values": ["unknown"] },
+    "fidelity": { "values": ["read", "remembered", "unknown"] },
+    "attribution": { "values": ["unknown"] }
+  }
+}
