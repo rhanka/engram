@@ -16,7 +16,7 @@ import { projectAssertionRows, type SupportInput } from "../../src/corpus/assert
 import { stageKitTree } from "../../src/corpus/contract-assets.js";
 import { BACKEND_TEMPLATE_DIGEST, validateBackendTemplate } from "../../src/corpus/edits.js";
 import { configurationPins, FragmentCatalogue, snapshotFragment, verifyProducerPins, DERIVATION, PRODUCER, type FragmentPins, type VersionedFragment } from "../../src/corpus/fragment-input.js";
-import { digestFor, slotKeyFor } from "../../src/corpus/identity.js";
+import { assertionPreimage, digestFor, slotKeyFor } from "../../src/corpus/identity.js";
 import { sealRelease, type SealedRelease } from "../../src/corpus/manifest.js";
 import { projectMembership } from "../../src/corpus/membership-rows.js";
 import { pinnedTypescriptGrammar } from "../../src/corpus/occurrences.js";
@@ -25,6 +25,7 @@ import { writeCorpusShards, type CorpusTables } from "../../src/corpus/shards.js
 import { sourceRowTables, sortedRows } from "../../src/corpus/source-rows.js";
 import { decodeCorpusTables } from "../../src/corpus/verify-row-tables.js";
 import { verifyCorpusRows } from "../../src/corpus/verify-rows.js";
+import { canonicalBytes } from "../../src/ontology-guardian/canonical.js";
 import { groundBackend } from "../fixtures/corpus/backend-fragment.js";
 import { addControlFile, addMirrorFile, buildPairRepo, buildTinyRepo, sha256Hex, type TinyBuilt, type TinyPair } from "../fixtures/corpus/tiny-repo.js";
 
@@ -40,7 +41,7 @@ const ROUTE_REF = "tiny:src/route.ts";
 const MIRROR_REF = "tiny:src/mirror/route.ts";
 const ENTRY_BYTES = readFileSync(join(FIXTURE, "tiny/src/entry.ts"));
 const CUTOFF = "2026-01-03T00:00:00Z";
-const sha = (data: Buffer | string): string => `sha256:${sha256Hex(data)}`;
+const sha = (data: Buffer | string): `sha256:${string}` => `sha256:${sha256Hex(data)}`;
 const BINDINGS = { dispatch: "route_dispatch", blue: "route_blue", green: "route_green" };
 type Row = Record<string, any>;
 let PINS: FragmentPins;
@@ -93,7 +94,7 @@ const calleeRange = (bytes: Buffer, callee: string): { start: number; end: numbe
 };
 const lineOf = (bytes: Buffer, at: number): number => bytes.subarray(0, at).toString("utf8").split("\n").length;
 const edgeOf = (source: string, target: string, ref: string, bytes: Buffer, at: number) =>
-  ({ source, target, relation: "calls", confidence: "EXTRACTED", source_file: ref, source_location: `L${lineOf(bytes, at)}`, weight: 1 });
+  ({ source, target, relation: "calls", confidence: "EXTRACTED" as const, source_file: ref, source_location: `L${lineOf(bytes, at)}`, weight: 1 });
 
 function astFragment(id: string, ref: string, bytes: Buffer, nodes: [string, string][], edges: ReturnType<typeof edgeOf>[], start: number, end: number): VersionedFragment {
   return snapshotFragment({ fragment_id: id, origin: ref, mode: "ast", sourceBytes: bytes,
@@ -116,7 +117,7 @@ function normalize(tables: CorpusTables): CorpusTables {
 interface MakeOpts {
   name: string; built: TinyBuilt; split: "train" | "validation"; routeBytes: Buffer;
   callee?: "blue" | "green"; mirrorBytes?: Buffer; backend?: boolean; routeCalls?: boolean;
-  singleValued?: string[]; entrySpanShift?: number; backendQualifiers?: Record<string, string[]>;
+  singleValued?: string[]; entrySpanShift?: number; backendQualifiers?: Record<string, string[]>; permittedUse?: string;
 }
 type SealArgs = Omit<Parameters<typeof sealRelease>[0], "profile" | "tables" | "files">;
 interface BuiltRelease { manifest: SealedRelease; tables: CorpusTables; dir: string; sealArgs: SealArgs }
@@ -159,7 +160,8 @@ function makeRelease(opts: MakeOpts): BuiltRelease {
   if (asserted.gaps.length) throw new Error(`assertion gaps: ${JSON.stringify(asserted.gaps)}`);
   const entityMap = new Map<string, string>();
   for (const f of fragments) for (const n of f.payload.nodes) if (!entityMap.has(n.id)) entityMap.set(n.id, n.label);
-  const src = sourceRowTables({ inputs, sources: views, familyId: "tiny-family", planSplit: opts.split, cutoffUtc: CUTOFF, permitted_use: "conformance", exclusions: [] },
+  const permitted_use = opts.permittedUse ?? "conformance";
+  const src = sourceRowTables({ inputs, sources: views, familyId: "tiny-family", planSplit: opts.split, cutoffUtc: CUTOFF, permitted_use, exclusions: [] },
     fragments, { entities: [...entityMap].map(([entity_id, display_name]) => ({ scope_ref: "tiny", entity_id, display_name })) }).all();
   const membership = projectMembership({ familyId: "tiny-family", release: "independent", inputs, exclusions: [] },
     fragments, { assertions: asserted.assertions, mentions: src.mentions, entity_mappings: src.entity_mappings }).tables;
@@ -170,11 +172,11 @@ function makeRelease(opts: MakeOpts): BuiltRelease {
   const sorted = sortedRows(inputs, (i) => i.source_ref);
   const sealArgs: SealArgs = { parent: null, producer: "@sentropic/engram", release_label: `${opts.split}/tiny-family`,
     cursor_by_authority: [{ authority: "engram.producer", cursor: "1" }], ontology: { single_valued: opts.singleValued ?? ["default_backend"] },
-    source_plan: { scope_ref: "tiny", purpose_ref: "evaluation", permitted_use: "conformance", family_id: "tiny-family", split: opts.split, cutoff_ref: CUTOFF, grouping: "single", exclusions: [], inputs: sorted },
+    source_plan: { scope_ref: "tiny", purpose_ref: "evaluation", permitted_use, family_id: "tiny-family", split: opts.split, cutoff_ref: CUTOFF, grouping: "single", exclusions: [], inputs: sorted },
     source_versions: sorted.map((i) => ({ source_ref: i.source_ref, source_version: built.commit, tree: i.tree, blob: i.blob })),
     producer_versions: { producer: "@sentropic/engram", derivation: DERIVATION, writer: "engram-corpus-writer-v1", arrow: "21.2.0" },
     split_manifest: { grouping: "single", family_id: "tiny-family", split: opts.split, cutoff_ref: CUTOFF, members: sorted.map((i) => i.source_ref) },
-    policies: { permitted_use: "conformance", purpose_ref: "evaluation", byte_view: "committed-source" }, lifecycle: { withdrawn_assertion_ids: [] } };
+    policies: { permitted_use, purpose_ref: "evaluation", byte_view: "committed-source" }, lifecycle: { withdrawn_assertion_ids: [] } };
   const dir = join(workdir(), opts.name);
   const manifest = sealRelease({ profile, tables, ...sealArgs, files: writeCorpusShards(profile, dir, tables) });
   writeFileSync(join(dir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
@@ -200,6 +202,63 @@ const pairReleases = (pair: TinyPair) => ({
   b: makeRelease({ name: "b", built: pair.b, split: "validation", callee: "green", routeBytes: pair.routeBBytes }),
 });
 
+// Use the frozen Git identities and fixture bytes so these regressions run without Git writes.
+function frozenPair(): TinyPair {
+  const built = ({ commit, tree, entry_blob, route_blob }: Row): TinyBuilt =>
+    ({ dir: FIXTURE, commit, tree, blobs: { "src/entry.ts": entry_blob, "src/route.ts": route_blob } });
+  const routeABytes = readFileSync(join(FIXTURE, "tiny/src/route.ts"));
+  const routeBBytes = Buffer.from(routeABytes.toString("utf8").replace("return blue();", "return green();"));
+  return { a: built(PAIR.a), b: built(PAIR.b), routeABytes, routeBBytes };
+}
+
+it("r3_refuses_compatible_foreign_template", () => {
+  const { a, b } = pairReleases(frozenPair());
+  const foreign = resealRelease("b-foreign-template", b, (tables) => {
+    const backend = backendOf(tables)[0]!;
+    const fragment = tables["fragments"]!.find((row) => row["fragment_id"] === backend["fragment_id"])!;
+    fragment["extension_payload"]["backend_binding"]["templateDigestSha256"] = sha("compatible foreign template");
+  });
+  expect(foreign.tables["assertions"]).toEqual(b.tables["assertions"]);
+  expect(verifyCorpusRows(profile, foreign.dir, foreign.manifest)).toBe(foreign.manifest.body["logical_state_digest"]);
+  refused(() => verify(sideOf(a), sideOf(foreign)), "mixed-pin");
+});
+
+it("r3_refuses_unpermitted_use", () => {
+  const pair = frozenPair();
+  const { a } = pairReleases(pair);
+  const restricted = makeRelease({ name: "b-restricted", built: pair.b, split: "validation", callee: "green", routeBytes: pair.routeBBytes, permittedUse: "internal-only" });
+  refused(() => verify(sideOf(a), sideOf(restricted)), "permitted-use");
+  const permitted_use = "conformance";
+  const manifest = sealRelease({ ...restricted.sealArgs, profile, tables: restricted.tables, files: restricted.manifest.files,
+    source_plan: { ...restricted.sealArgs.source_plan, permitted_use }, policies: { ...restricted.sealArgs.policies, permitted_use } });
+  refused(() => verify(sideOf(a), { ...sideOf(restricted), manifest }), "permitted-use");
+});
+
+it("r3_refuses_already_withdrawn_survivor", () => {
+  const { a, b } = pairReleases(frozenPair());
+  const target = backendOf(b.tables)[0]!;
+  const occurrence = `${target["occurrence"]}#second-support`;
+  const survivorId = digestFor("engram-corpus/assertion/v1", assertionPreimage(
+    target["fact_key"], target["source_ref"], target["evidence_version"], PRODUCER, DERIVATION, occurrence));
+  const lifecycle = { withdrawn_assertion_ids: [survivorId] };
+  const clean = sealRelease({ ...b.sealArgs, profile, tables: b.tables, files: b.manifest.files, lifecycle });
+  expect(verifyCorpusRows(profile, b.dir, clean)).toBe(clean.body["logical_state_digest"]);
+  const withdraw = { side: "b", assertion_id: target["assertion_id"] } as const;
+  refused(() => verify(sideOf(a), { ...sideOf(b), manifest: clean }, withdraw), "withdrawal-survivor");
+
+  const stale = resealRelease("b-with-stale-survivor", b, (tables) => {
+    tables["assertions"]!.push({ ...target, assertion_id: survivorId, occurrence });
+    tables["assertion_evidence"]!.push({ assertion_id: survivorId, evidence_id: target["evidence_version"], ordinal: 0 });
+    tables["coverage"]!.find((row) => row["fragment_id"] === target["fragment_id"])!["assertion_count"] += 1;
+  });
+  expect(verifyCorpusRows(profile, stale.dir, stale.manifest)).toBe(stale.manifest.body["logical_state_digest"]);
+  expect(verify(sideOf(a), sideOf(stale), withdraw).withdrawn?.surviving_assertion_ids).toEqual([survivorId]);
+  // Rebind the lifecycle of the stale release. The native sealer rejects this overlap.
+  const body = { ...stale.manifest.body, lifecycle: sha(canonicalBytes(lifecycle)) };
+  const manifest = { ...stale.manifest, lifecycle, body, release_id: digestFor("engram-corpus/release/v1", body) };
+  refused(() => verify(sideOf(a), { ...sideOf(stale), manifest }, withdraw), "withdrawal-lifecycle");
+});
+
 describe("C08 real A/B pair", () => {
   it("B edits only src/route.ts from blue() to green(): entry blob, ranges and entry identity unchanged", () => {
     const pair = buildPairRepo(workdir());
@@ -207,6 +266,8 @@ describe("C08 real A/B pair", () => {
     expect(pair.a.tree).toBe(PAIR.a.tree);
     expect(pair.b.commit).not.toBe(pair.a.commit);
     expect(pair.b.tree).not.toBe(pair.a.tree);
+    expect(pair.b.commit).toBe(PAIR.b.commit);
+    expect(pair.b.tree).toBe(PAIR.b.tree);
     expect(gitOut(pair.a.dir, "diff", "--name-only", pair.a.commit, pair.b.commit)).toBe("src/route.ts");
     expect(pair.b.blobs["src/entry.ts"]).toBe(pair.a.blobs["src/entry.ts"]);
     expect(pair.b.blobs["src/entry.ts"]).toBe(PAIR.b.entry_blob);
@@ -244,7 +305,7 @@ describe("C08 real A/B pair", () => {
   });
 
   it("the entry --calls--> dispatch assertion and evidence IDs stay identical while the default_backend slot persists with a new fact, assertion, evidence ID and callee slice", () => {
-    const pair = buildPairRepo(workdir());
+    const pair = frozenPair();
     const { a: relA, b: relB } = pairReleases(pair);
     const handoff = verify(sideOf(relA), sideOf(relB));
     expect(handoff.entry).toEqual({
@@ -284,7 +345,7 @@ describe("C08 real A/B pair", () => {
   });
 
   it("both paths check: A resolves entry -> dispatch -> blue and B resolves entry -> dispatch -> green end to end", () => {
-    const pair = buildPairRepo(workdir());
+    const pair = frozenPair();
     const { a: relA, b: relB } = pairReleases(pair);
     const handoff = verify(sideOf(relA), sideOf(relB));
     expect(handoff.paths.a).toEqual({
@@ -336,7 +397,7 @@ describe("C08 paired refusals", () => {
   });
 
   it("zero mixed pins: the pin is derived from the sealed ontology and rows, a manifest over foreign tables refuses, and a forged pin argument refuses", () => {
-    const pair = buildPairRepo(workdir());
+    const pair = frozenPair();
     const { a: relA, b: relB } = pairReleases(pair);
     expect(verify(sideOf(relA), sideOf(relB)).mixed_pins).toBe(0);
     const noOntology = makeRelease({ name: "b-no-ontology", built: pair.b, split: "validation", callee: "green", routeBytes: pair.routeBBytes, singleValued: [] });
@@ -346,7 +407,7 @@ describe("C08 paired refusals", () => {
   });
 
   it("refuses an entry hop that moved, a slot that did not persist, and a backend fact that was reused", () => {
-    const pair = buildPairRepo(workdir());
+    const pair = frozenPair();
     const { a: relA } = pairReleases(pair);
     const moved = makeRelease({ name: "b-moved", built: pair.b, split: "validation", callee: "green", routeBytes: pair.routeBBytes, entrySpanShift: 1 });
     refused(() => verify(sideOf(relA), sideOf(moved)), "entry-moved");
@@ -357,7 +418,7 @@ describe("C08 paired refusals", () => {
   });
 
   it("backend-assertion: replacing B's backend assertion ID with A's is refused even when B is resealed around it", () => {
-    const pair = buildPairRepo(workdir());
+    const pair = frozenPair();
     const { a: relA, b: relB } = pairReleases(pair);
     const stolen = resealRelease("b-stolen", relB, (t) => {
       const old = backendOf(t as CorpusTables)[0]!.assertion_id as string;
@@ -368,7 +429,7 @@ describe("C08 paired refusals", () => {
   });
 
   it("withdrawal-survivor: an unrelated backend support cannot satisfy withdrawal of the dispatch backend", () => {
-    const pair = buildPairRepo(workdir());
+    const pair = frozenPair();
     const { a: relA, b: relB } = pairReleases(pair);
     const relBUnrelated = resealRelease("b-unrelated", relB, (t) => {
       const back = backendOf(t as CorpusTables)[0]!;
@@ -384,7 +445,7 @@ describe("C08 paired refusals", () => {
   });
 
   it("refuses a missing backend, a missing second-hop calls path, and a split index without both train and dev", () => {
-    const pair = buildPairRepo(workdir());
+    const pair = frozenPair();
     const { a: relA } = pairReleases(pair);
     const noBackend = makeRelease({ name: "b-no-backend", built: pair.b, split: "validation", callee: "green", routeBytes: pair.routeBBytes, backend: false });
     refused(() => verify(sideOf(relA), sideOf(noBackend)), "backend-missing");
@@ -396,7 +457,7 @@ describe("C08 paired refusals", () => {
   });
 
   it("bad-withdrawal: an invalid withdrawal side, or a side without an assertion, is refused instead of defaulting to A", async () => {
-    const pair = buildPairRepo(workdir());
+    const pair = frozenPair();
     const { a: relA, b: relB } = pairReleases(pair);
     const backA = backendOf(relA.tables)[0]!.assertion_id as string;
     refused(() => verify(sideOf(relA), sideOf(relB), { side: "x" as never, assertion_id: backA }), "bad-withdrawal");
@@ -416,7 +477,7 @@ describe("C08 paired refusals", () => {
 
 describe("C08 train/dev index and CLI", () => {
   it("delivers the permitted train and dev manifests as one (group, release_id, source_plan_digest) entry each, derived from the sealed manifests and bound in the handoff", () => {
-    const pair = buildPairRepo(workdir());
+    const pair = frozenPair();
     const { a: relA, b: relB } = pairReleases(pair);
     const handoff = verify(sideOf(relA), sideOf(relB));
     const groupOf = (rel: BuiltRelease, split: string) => ({ family_id: "tiny-family", split, cutoff_ref: CUTOFF, permitted_use: "conformance", exclusions: [] });
@@ -434,7 +495,7 @@ describe("C08 train/dev index and CLI", () => {
   });
 
   it("the CLI paired-handoff command emits one JSON handoff on stdout and refuses a mixed pin", async () => {
-    const pair = buildPairRepo(workdir());
+    const pair = frozenPair();
     const { a: relA, b: relB } = pairReleases(pair);
     const dir = workdir();
     const writeSide = (name: string, side: PairSide) => {
