@@ -88,16 +88,32 @@ describe("carrier nesting acceptance (§6)", () => {
     expect(acceptCarrierNesting(pivotView, JSON.parse(c.view)).status).toBe("ok");
     expect(acceptCarrierNesting({ ...pivotView, nodes: [pivotView.nodes[0], { ...pivotView.nodes[1], nestedBy: "rel-1" }] }, JSON.parse(c.view)).status).toBe("unverified");
   });
-  it("keeps a flat control parent-free and a legacy carrier without profile or type readable by ends", () => {
+  it("keeps flat and visual-only legacy rows readable while formal rows without type or profile refuse", () => {
     const flat = carrier(baseView()); expect(verifyCarrier(flat).status).toBe("ok");
     expect(factsOf(flat).nesting.size).toBe(0);
     expect(acceptCarrierNesting({ view: VIEW, nodes: [{ occurrence: "ent-node", entity: "ent-node" }], edges: [] }, baseView()).status).toBe("ok");
     const nestedView = { ...baseView(), nesting: [{ occurrence: "ent-ss", parent: "ent-node", nestedBy: "rel-ns" }] };
     expect(acceptCarrierNesting(nestedView, baseView()).status).toBe("unverified");
     const legacyRelations = twoLevelRelations.map(({ id, ends }) => ({ id, ends }));
-    const legacy = carrier(nestedView, legacyRelations as AnyDoc[]);
-    expect(verifyCarrier(legacy).status).toBe("ok");
-    expect(factsOf(legacy).nesting.get(keyOf("ent-ss"))).toEqual({ parentKey: keyOf("ent-node"), relation: "rel-ns", collapsed: false });
+    expect(readFacts(carrier(nestedView, legacyRelations as AnyDoc[]), []).status).toBe("unverified");
+    const noType = twoLevelRelations.map((r) => r.id === "rel-ns" ? { id: r.id, name: r.id, profile: "archimate@2", ends: r.ends } : r);
+    const noProfile = twoLevelRelations.map((r) => r.id === "rel-ns" ? { id: r.id, name: r.id, type: r.type, ends: r.ends } : r);
+    expect(readFacts(carrier(nestedView, noType as AnyDoc[]), []).status).toBe("unverified"); expect(readFacts(carrier(nestedView, noProfile as AnyDoc[]), []).status).toBe("unverified");
+    const visualOnly = carrier({ ...baseView(), nesting: [{ occurrence: "ent-ss", parent: "ent-node" }] }, legacyRelations as AnyDoc[]);
+    expect(factsOf(visualOnly).nesting.get(keyOf("ent-ss"))).toEqual({ parentKey: keyOf("ent-node"), collapsed: false });
+  });
+  it("reads the three corrected nests and refuses a resealed specialization reversal", () => {
+    const cases = [
+      ["rel-r", "realization", "ent-node", "ent-ss", "ent-node", "ent-ss"],
+      ["rel-a", "access", "ent-g1", "ent-g2", "ent-g1", "ent-g2"],
+      ["rel-s", "specialization", "ent-g2", "ent-actor", "ent-actor", "ent-g2"],
+    ] as const;
+    for (const [id, type, src, tgt, parent, child] of cases) {
+      const c = carrier({ ...baseView(), nesting: [{ occurrence: child, parent, nestedBy: id }] }, [...twoLevelRelations, relT(id, type, src, tgt)]);
+      expect(factsOf(c).nesting.get(keyOf(child))).toEqual({ parentKey: keyOf(parent), relation: id, collapsed: false });
+    }
+    const reversed = carrier({ ...baseView(), nesting: [{ occurrence: "ent-actor", parent: "ent-g2", nestedBy: "rel-s" }] }, [...twoLevelRelations, relT("rel-s", "specialization", "ent-g2", "ent-actor")]);
+    expect(readFacts(reversed, []).status).toBe("unverified");
   });
   it("refuses unknown or colliding zone members and never throws on hostile carrier input", () => {
     const badMember = carrier({ ...baseView(), zones: [{ zone: "zone-1", members: ["ent-gone"] }] });
