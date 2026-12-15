@@ -1,26 +1,21 @@
-// A1W (NOTE §6 row A1W, §2 H1): the ordinary export of an UNCHANGED `/1` tab is that tab's own rows with ONE
-// scalar moved — the marker's `format` becomes the canonical `0.1.0` — so nothing is re-rendered: key order,
-// quoting, extra cells, links and existing parts keep their bytes; the marker is re-partitioned only at a cell limit.
+// A1W (NOTE §6 row A1W, §2 H1): the ordinary export of an UNCHANGED `/1` tab is its own rows with ONE scalar
+// moved — `format` to canonical `0.1.0` — nothing re-rendered: key order, quoting, extra cells, links and parts keep bytes; re-partitioned only at a cell limit.
 import { parseDocument } from "yaml";
 import { coreHeader, normHeader, partIndex } from "./diagram-import-rows.js";
 import { admitSheetFormat, sheetFormatInfo, SHEET_FORMAT_BASELINE, SHEET_FORMAT_FAMILY } from "./sheet-format.js";
 import { EXPORT_MAX_CELL_CHARS, EXPORT_MAX_CELL_LFS, joinCellParts, parseYamlCell, splitCellParts } from "./yaml-cell.js";
-import type { SheetDiagnostic, SheetDiagnosticCode } from "./types.js";
+import { MAX_PARTS_PER_KEY, type SheetDiagnostic, type SheetDiagnosticCode } from "./types.js";
 /** §4: the one baseline coordinate in its two spellings — the historical `/1` in, the canonical `0.1.0` out. */
 export const BASELINE_CANONICAL_FORMAT = `${SHEET_FORMAT_FAMILY}/${SHEET_FORMAT_BASELINE}`;
 export interface BaselineRewriteOptions { readonly tabName?: string }
-export type BaselineRewriteResult = { readonly ok: true; readonly rows: string[][]; readonly diagnostics: readonly SheetDiagnostic[] }
-  | { readonly ok: false; readonly diagnostics: readonly SheetDiagnostic[] };
-const QUOTES = "\"'", cellAt = (row: readonly string[], index: number): string => (index < 0 ? "" : row[index] ?? "");
-const fits = (part: string): boolean => part.length <= EXPORT_MAX_CELL_CHARS && part.split("\n").length - 1 <= EXPORT_MAX_CELL_LFS;
+export type BaselineRewriteResult = { readonly ok: true; readonly rows: string[][]; readonly diagnostics: readonly SheetDiagnostic[] } | { readonly ok: false; readonly diagnostics: readonly SheetDiagnostic[] };
+const QUOTES = "\"'", cellAt = (row: readonly string[], index: number): string => (index < 0 ? "" : row[index] ?? ""), fits = (part: string): boolean => part.length <= EXPORT_MAX_CELL_CHARS && part.split("\n").length - 1 <= EXPORT_MAX_CELL_LFS;
 
-/** §2 H1: rewrite only the `format` scalar of `meta | engram.diagram`, keeping every other byte of the tab. A closed
- * or unknown marker refuses `sheet-format-unsupported`, a missing marker `sheet-marker-missing`, a non-scalar `format`
- * `sheet-meta-field-invalid`; a tab already at `0.1.0` is a no-op, so the rewrite is idempotent. */
+/** §2 H1: rewrite only the `format` scalar of `meta | engram.diagram`, keeping every other byte. Closed or unknown
+ * refuses `sheet-format-unsupported`, missing `sheet-marker-missing`, non-scalar `sheet-meta-field-invalid`; already `0.1.0` is a no-op. */
 export function rewriteBaselineMarker(rows: readonly (readonly string[])[], options?: BaselineRewriteOptions): BaselineRewriteResult {
   const mk = (code: SheetDiagnosticCode, subjectRef: string, message: string, row: number, path = "/format"): SheetDiagnostic =>
-    ({ origin: "engram", severity: "error", code, nativeCode: code, path, subjectRef, message, row, column: 2, ...(options?.tabName === undefined ? {} : { tab: options.tabName }) });
-  const stop = (diagnostic: SheetDiagnostic): BaselineRewriteResult => ({ ok: false, diagnostics: [diagnostic] });
+    ({ origin: "engram", severity: "error", code, nativeCode: code, path, subjectRef, message, row, column: 2, ...(options?.tabName === undefined ? {} : { tab: options.tabName }) }); const stop = (diagnostic: SheetDiagnostic): BaselineRewriteResult => ({ ok: false, diagnostics: [diagnostic] });
   const head = (rows[0] ?? []).map((c) => normHeader(c ?? "")), named = head.filter((h) => h !== ""), vi = head.indexOf("value"), pi = partIndex(head);
   if (!coreHeader(head) || named.length !== new Set(named).size) return stop(mk("sheet-header-invalid", head.join(","), "row 1 must hold type, key, value [, part] once each (§1.1)", 1, ""));
   const out = rows.map((row) => [...row]), body = out.slice(1), ti = head.indexOf("type"), ki = head.indexOf("key");
@@ -52,11 +47,13 @@ export function rewriteBaselineMarker(rows: readonly (readonly string[])[], opti
     order.forEach((x, k) => { body[x.i]![vi] = spliced[k]!; });
     return { ok: true, rows: out, diagnostics: legacy };
   }
-  // §2 H1: re-partition the marker only when the new scalar leaves its cell; `part` appears where §1.1 puts it.
-  const split = splitCellParts(next);
-  if (!split.ok) return stop(mk(split.code, "engram.diagram", split.message, markerRow));
-  const wide = pi >= 0 ? out : out.map((row, i) => [...row.slice(0, vi + 1), i === 0 ? "part" : "", ...row.slice(vi + 1)]), pc = pi >= 0 ? pi : vi + 1;
-  const byPart = order.map((x) => wide[x.i + 1]!), repl = split.parts.map((part, k) => { const row = [...(byPart[k] ?? byPart[byPart.length - 1]!)]; row[vi] = part; row[pc] = split.parts.length > 1 ? String(k + 1) : ""; if (k >= byPart.length) row.forEach((_, c) => { if (c !== ti && c !== ki && c !== vi && c !== pc) row[c] = ""; }); return row; });
+  // §2 H1: re-partition only when the new scalar leaves its cell; overflow lines spill forward, so existing boundaries and every populated row survive, and `part` appears after `value`.
+  const split = splitCellParts(next); if (!split.ok) return stop(mk(split.code, "engram.diagram", split.message, markerRow));
+  const spill = owner >= 0 ? spliced.map((p) => p.split("\n")) : null;
+  if (spill !== null) for (let k = 0; k < spill.length; k++) while (!fits(spill[k]!.join("\n")) && spill[k]!.length > 1) { const line = spill[k]!.pop()!; if (k + 1 === spill.length) spill.push([]); spill[k + 1]!.unshift(line); }
+  const newParts = spill !== null && spill.length <= MAX_PARTS_PER_KEY && spill.every((ls) => fits(ls.join("\n"))) ? spill.map((ls) => ls.join("\n")) : [...split.parts, ...Array.from({ length: Math.max(0, order.length - split.parts.length) }, () => "")];
+  const wide = pi >= 0 ? out : out.map((row, i) => [...row.slice(0, vi + 1), i === 0 ? "part" : "", ...row.slice(vi + 1)]), pc = pi >= 0 ? pi : vi + 1, tj = pi < 0 && ti > vi ? ti + 1 : ti, kj = pi < 0 && ki > vi ? ki + 1 : ki;
+  const byPart = order.map((x) => wide[x.i + 1]!), repl = newParts.map((part, k) => { const row = [...(byPart[k] ?? byPart[byPart.length - 1]!)]; row[vi] = part; row[pc] = newParts.length > 1 ? String(k + 1) : ""; if (k >= byPart.length) row.forEach((_, c) => { if (c !== tj && c !== kj && c !== vi && c !== pc) row[c] = ""; }); return row; });
   const slotOf = new Map(order.map((x, k) => [x.i, k])), lastSlot = Math.max(...markers), rowsOut: string[][] = [wide[0]!];
   wide.slice(1).forEach((row, i) => { const k = slotOf.get(i); if (k === undefined) rowsOut.push(row); else if (k < repl.length) rowsOut.push(repl[k]!); if (i === lastSlot) rowsOut.push(...repl.slice(byPart.length)); });
   return { ok: true, rows: rowsOut, diagnostics: legacy };
