@@ -1,0 +1,24 @@
+{
+  "format": "engram.annotation-vocab/v1",
+  "version": "1.0.0",
+  "axes": {
+    "reality": {
+      "values": ["existing", "in_design", "planned", "proposed", "retired", "abandoned", "unknown"],
+      "basis": {
+        "existing": ["observed", "production", "in_force"],
+        "in_design": ["design"],
+        "planned": ["roadmap", "in_force"],
+        "proposed": ["option", "design"],
+        "retired": ["withdrawal"],
+        "abandoned": ["cancellation", "withdrawal"],
+        "unknown": ["unknown"]
+      }
+    },
+    "source-nature": { "values": ["primary", "secondary", "derived", "testimony", "unknown"] },
+    "validation": { "values": ["unvalidated", "checked", "corroborated", "certified", "unknown"] },
+    "authority": { "values": ["normative", "authoritative", "advisory", "unknown"] },
+    "scope": { "values": ["single", "bounded", "general", "unknown"] },
+    "fidelity": { "values": ["read", "reconstructed", "inferred", "proposed", "unknown"] },
+    "attribution": { "values": ["identified", "proposed-by-document", "proposed-by-AI", "unknown"] }
+  }
+}
