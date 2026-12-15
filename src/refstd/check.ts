@@ -5,12 +5,11 @@ import { checkUniqueIds, parseLayerRows, parseNodeRows, parseRelationRows, parse
 import type { LayerRow, NodeRow, RelationRow, StandardRow } from "./row-types.js";
 import { REFSTD_RULES_DESCRIPTOR, REFSTD_RULES_PIN, checkRelationAllowed, nodeTypeAllowedInLayer } from "./rules.js";
 import { LAYER_KINDS, NODE_TYPES, RELATION_TYPES, pushDiag, type RefstdCheckInput, type RefstdCsvInput, type RefstdReceiptResult } from "./check-custody.js";
-import { snapshotRefstdInput } from "./check-snapshot.js";
+import { copyRefstdRecord, snapshotRefstdInput } from "./check-snapshot.js";
 import { checkLayerRow, checkNodeRow, checkRelationCustody, checkStandardRow } from "./check-rows.js";
 
 export type { ReferenceReceipt, RefstdCheckInput, RefstdCsvInput, RefstdReceiptResult } from "./check-custody.js";
 
-const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const byId = <T extends { readonly id: string }>(rows: readonly T[]): T[] => [...rows].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
 function groupRels(relations: readonly RelationRow[], type: string, keyFn: (r: RelationRow) => string): Map<string, RelationRow[]> {
@@ -107,8 +106,8 @@ export function checkReferenceStandard(input: RefstdCheckInput): readonly Engram
   try {
     const snap = snapshotRefstdInput(input);
     return snap.ok ? runCheck(snap.input) : [snap.diagnostic];
-  } catch (err) {
-    return [makeRefstdDiagnostic("refstd-input-invalid", REFSTD_PROFILE_ID, err instanceof Error ? err.message : "Check failed.")];
+  } catch {
+    return [makeRefstdDiagnostic("refstd-input-invalid", REFSTD_PROFILE_ID, "Check failed.")];
   }
 }
 
@@ -125,30 +124,26 @@ export function issueReferenceReceipt(input: RefstdCheckInput): RefstdReceiptRes
       standards: byId(s.standards), layers: byId(s.layers), nodes: byId(s.nodes), relations: byId(s.relations),
     });
     return { ok: true, diagnostics: [], receipt: { referenceDigest, rulesPin: { ...REFSTD_RULES_PIN } } };
-  } catch (err) {
-    return { ok: false, diagnostics: [makeRefstdDiagnostic("refstd-input-invalid", REFSTD_PROFILE_ID, err instanceof Error ? err.message : "Receipt failed.")] };
+  } catch {
+    return { ok: false, diagnostics: [makeRefstdDiagnostic("refstd-input-invalid", REFSTD_PROFILE_ID, "Receipt failed.")] };
   }
 }
 
 /** Parse CSV tables via R3 and run C1-C5 checks; never throws. */
 export function checkReferenceStandardCsv(input: RefstdCsvInput): readonly EngramDiagnostic[] {
   try {
-    if (!isObj(input)) return [makeRefstdDiagnostic("refstd-input-invalid", REFSTD_PROFILE_ID, "CSV input must be an object.")];
-    const descs = Object.getOwnPropertyDescriptors(input);
-    for (const key of Reflect.ownKeys(input)) {
-      const d = typeof key === "string" ? descs[key] : undefined;
-      if (d === undefined || !d.enumerable || !("value" in d)) return [makeRefstdDiagnostic("refstd-input-invalid", REFSTD_PROFILE_ID, "CSV input carries a symbol, non-enumerable, or accessor property.")];
-    }
-    const val = (k: string): unknown => descs[k]?.value;
-    const [s, l, n, r] = [parseStandardRows(val("standardsCsv")), parseLayerRows(val("layersCsv")), parseNodeRows(val("nodesCsv")), parseRelationRows(val("relationsCsv"))];
+    const fields = copyRefstdRecord(input);
+    if (fields === null) return [makeRefstdDiagnostic("refstd-input-invalid", REFSTD_PROFILE_ID, "CSV input must be an object with only enumerable string-keyed data properties.")];
+    const { standardsCsv, layersCsv, nodesCsv, relationsCsv, rulesPin, sliceNodeIds } = fields;
+    const [s, l, n, r] = [parseStandardRows(standardsCsv), parseLayerRows(layersCsv), parseNodeRows(nodesCsv), parseRelationRows(relationsCsv)];
     const parseDiags = [...s.diagnostics, ...l.diagnostics, ...n.diagnostics, ...r.diagnostics];
     if (parseDiags.length > 0) return sortDiagnostics(parseDiags);
     return checkReferenceStandard({
       standards: s.rows, layers: l.rows, nodes: n.rows, relations: r.rows,
-      ...(val("rulesPin") !== undefined ? { rulesPin: val("rulesPin") as RefstdCheckInput["rulesPin"] } : {}),
-      ...(val("sliceNodeIds") !== undefined ? { sliceNodeIds: val("sliceNodeIds") as RefstdCheckInput["sliceNodeIds"] } : {}),
+      ...(rulesPin !== undefined ? { rulesPin: rulesPin as RefstdCheckInput["rulesPin"] } : {}),
+      ...(sliceNodeIds !== undefined ? { sliceNodeIds: sliceNodeIds as RefstdCheckInput["sliceNodeIds"] } : {}),
     });
-  } catch (err) {
-    return [makeRefstdDiagnostic("refstd-input-invalid", REFSTD_PROFILE_ID, err instanceof Error ? err.message : "CSV check failed.")];
+  } catch {
+    return [makeRefstdDiagnostic("refstd-input-invalid", REFSTD_PROFILE_ID, "CSV check failed.")];
   }
 }
