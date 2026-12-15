@@ -136,6 +136,13 @@ export function createCodecRegistry(): CodecRegistry {
   };
 }
 
+/** Registers each descriptor in order; the first refusal stops and is returned closed. */
+export function registerDescriptors(registry: CodecRegistry, descriptors: readonly CodecDescriptor[]): RegistryResult {
+  let registered: RegistryResult | undefined;
+  for (const descriptor of descriptors) { registered = registry.register(descriptor); if (registered.status !== "ok") return registered; }
+  return registered ?? refuse([invalid("descriptors", "at least one descriptor")]);
+}
+
 const defaultRegistry = createCodecRegistry();
 
 export function registerCodec(descriptor: CodecDescriptor): RegistryResult {
