@@ -486,3 +486,71 @@ describe("C05 fix r2 — the review's counter-examples", () => {
       error: "revoked", disclosed_bytes: "0", selected: [] });
   });
 });
+
+describe("C05 final — the r3 review's counter-examples", () => {
+  it("rf_1 refuses an envelope whose sole own key is the comma-joined key list", async () => {
+    const root = workdir(), scope = "graphlm-c05-joined", { a } = seed(root, scope), heads = headsOf(root, scope);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    const handle = openOn(heads, "a", clockFrom(0), scope);
+    const valid = acknowledgment(scope, handle.handle_id) as { body: Record<string, unknown>; receipt_digest: string };
+    // The reviewer's counter-example: one own key spelled "body,receipt_digest" reads as the two the contract
+    // requires, and the two values themselves come in from the prototype. A set comparison has no width to lose.
+    const envelope = Object.assign(Object.create(valid) as Record<string, unknown>, { "body,receipt_digest": undefined });
+    expect(Reflect.ownKeys(envelope)).toEqual(["body,receipt_digest"]);
+    expect(envelope["receipt_digest"]).toBe(valid.receipt_digest);
+    expect(envelope["body"]).toBe(valid.body);
+    refused(openManaged({ handle, binding: { revocable: true, acknowledgment: envelope } }), "acknowledgment");
+    // The closed record, with its two own keys, still opens.
+    expect(openManaged({ handle, binding: revocable(handle) })).toMatchObject({ status: "open" });
+  });
+
+  it("rf_2 refuses a shallow copy of a managed handle that lost its ledger membership", async () => {
+    const root = workdir(), scope = "graphlm-c05-copy", { a } = seed(root, scope), heads = headsOf(root, scope);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    const handle = openOn(heads, "a", clockFrom(0), scope);
+    const managed = opened({ handle, binding: revocable(handle) });
+    const [calls, uses] = candidates(handle);
+    const cached = materialize(managed, calls);
+    expect(withdraw(managed, ASSERT_CALLS)).toEqual({ status: "ok", invalidate: DEPENDENTS });
+    // The reviewer's counter-example: a shallow copy keeps the pinned handle and the very cache, and loses only
+    // the module's registration of the handle, so the withdrawn support reads as eligible again.
+    const copy = { ...managed } as ManagedHandle;
+    expect(copy.handle.handle_id).toBe(handle.handle_id);
+    expect(materialize(copy, calls)).toMatchObject({ status: "error", error: "unregistered",
+      disclosed_bytes: "0", selected: [] });
+    expect(selectCandidates(copy, [calls, uses])).toMatchObject({ status: "error", error: "unregistered",
+      selected: [] });
+    expect(reuse(copy, cached.cache_key as string, "cached")).toMatchObject({ status: "error",
+      error: "unregistered", disclosed_bytes: "0", selected: [] });
+    expect(reuse(copy, cacheKey(handle, "never-materialized"), "pin")).toMatchObject({ status: "error",
+      error: "unregistered", disclosed_bytes: "0" });
+    // A withdrawal through the copy records nothing, so it must not report the success it used to report.
+    refused(withdraw(copy, ASSERT_USES), "unregistered");
+    expect(managed.withdrawal.has(ASSERT_USES)).toBe(false);
+    expect(scopeLedger(scope).has(ASSERT_USES)).toBe(false);
+    // And a revoked lease is revoked by the resolver that owns it, never through a copy of it.
+    revokeLease(copy);
+    expect(handle.authority.leases.has(handle.lease.lease_id)).toBe(true);
+  });
+
+  it("rf_3 snapshots the revocable flag once, before validation and branching", async () => {
+    const root = workdir(), scope = "graphlm-c05-revocable-read", { a } = seed(root, scope), heads = headsOf(root, scope);
+    await publish(a, null, "op-a1", { headsRoot: root });
+    const handle = openOn(heads, "a", clockFrom(0), scope);
+    // The reviewer's counter-example: a getter that answers true to the validation and false to the branch
+    // admits a revocable live input under no acknowledgment at all.
+    let reads = 0;
+    const binding: Record<string, unknown> = {};
+    Object.defineProperty(binding, "revocable", { enumerable: true, get: () => { reads += 1; return reads === 1; } });
+    refused(openManaged({ handle, binding: binding as { revocable: boolean } }), "unacknowledged");
+    expect(reads).toBe(1);
+    // The flag that is read is the flag that branches, in the other direction too: false opens as owned.
+    let laterReads = 0;
+    const owned: Record<string, unknown> = {};
+    Object.defineProperty(owned, "revocable", { enumerable: true,
+      get: () => { laterReads += 1; return laterReads > 1; } });
+    expect(openManaged({ handle, binding: owned as { revocable: boolean } })).toMatchObject({ status: "open",
+      managed: { manifests: [] } });
+    expect(laterReads).toBe(1);
+  });
+});
