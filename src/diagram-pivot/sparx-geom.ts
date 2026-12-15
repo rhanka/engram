@@ -26,27 +26,31 @@ export type ViewPlacementsResult =
 const VIEW_FIELDS = ["frame", "placements", "view"] as const;
 const clean = (n: number): number => (Object.is(n, -0) ? 0 : n);
 const isFiniteNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const setOwn = <T>(target: Record<string, T>, key: string, value: T): void => {
+  Object.defineProperty(target, key, { value, enumerable: true, configurable: true, writable: true });
+};
 
 function checkBox(raw: unknown, path: string, out: CodecDiagnostic[]): BoxTuple | undefined {
   if (!Array.isArray(raw) || raw.length !== 4) { out.push(invalid(path, "box is [x, y, width, height]")); return undefined; }
   for (let i = 0; i < 4; i += 1) {
-    if (!isFiniteNum(raw[i])) out.push(invalid(`${path}[${i}]`, "box coordinate is a finite number"));
+    if (!Object.hasOwn(raw, i) || !isFiniteNum(raw[i])) out.push(invalid(`${path}[${i}]`, "box coordinate is a finite number"));
   }
-  if (isFiniteNum(raw[2]) && raw[2] < 0) out.push(invalid(`${path}[2]`, "box width is >= 0"));
-  if (isFiniteNum(raw[3]) && raw[3] < 0) out.push(invalid(`${path}[3]`, "box height is >= 0"));
+  if (Object.hasOwn(raw, 2) && isFiniteNum(raw[2]) && raw[2] < 0) out.push(invalid(`${path}[2]`, "box width is >= 0"));
+  if (Object.hasOwn(raw, 3) && isFiniteNum(raw[3]) && raw[3] < 0) out.push(invalid(`${path}[3]`, "box height is >= 0"));
   return out.length > 0 ? undefined : [clean(raw[0] as number), clean(raw[1] as number), clean(raw[2] as number), clean(raw[3] as number)];
 }
 
 function checkWaypoints(raw: unknown, path: string, out: CodecDiagnostic[]): readonly WaypointTuple[] | undefined {
   if (!Array.isArray(raw) || raw.length < 2) { out.push(invalid(path, "waypoints has at least 2 [x, y] points")); return undefined; }
   const pts: WaypointTuple[] = [];
-  raw.forEach((pt, i) => {
-    if (!Array.isArray(pt) || pt.length !== 2 || !isFiniteNum(pt[0]) || !isFiniteNum(pt[1])) {
+  for (let i = 0; i < raw.length; i += 1) {
+    const pt = Object.hasOwn(raw, i) ? raw[i] : undefined;
+    if (!Array.isArray(pt) || pt.length !== 2 || !Object.hasOwn(pt, 0) || !Object.hasOwn(pt, 1) || !isFiniteNum(pt[0]) || !isFiniteNum(pt[1])) {
       out.push(invalid(`${path}[${i}]`, "waypoint is [x, y] finite numbers"));
-      return;
+      continue;
     }
     pts.push([clean(pt[0]), clean(pt[1])]);
-  });
+  }
   return out.length > 0 ? undefined : pts;
 }
 
@@ -82,7 +86,7 @@ export function sealViewPlacements(input: SparxViewPlacements): ViewPlacementsRe
     if (occ.trim().length === 0) { out.push(invalid("placements", "occurrence key is non-blank")); continue; }
     const checked = validatePlacement(input.placements[occ], `placements.${occ}`);
     if (checked.status !== "ok") out.push(...checked.diagnostics);
-    else ordered[occ] = checked.placement;
+    else setOwn(ordered, occ, checked.placement);
   }
   if (out.length > 0) return refuse(out);
   const viewPlacements: SparxViewPlacements = { view: input.view as string, frame: SPARX_GEOM_FRAME, placements: ordered };
