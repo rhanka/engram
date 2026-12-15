@@ -110,3 +110,33 @@ describe("review r1", () => {
     expect(fidelityWithinCeiling("inferred", "read")).toMatchObject({ ok: false, diagnostics: [{ path: "fidelity" }] });
   });
 });
+describe("review r3", () => {
+  it("r3_all_table_helpers_validate_all_args_before_indexing", () => {
+    const nullProto = Object.create(null);
+    const bads: readonly unknown[] = [null, undefined, nullProto, 42, true, Symbol("x"), [], {}];
+    for (const bad of bads) {
+      const checks: readonly (() => Result<unknown>)[] = [
+        () => hintForLegacyStatus(bad),
+        () => fidelityForLegacyConfidence(bad),
+        () => fidelityCandidateFor(bad),
+        () => fidelityWithinCeiling(bad as never, "read"),
+        () => fidelityWithinCeiling("read", bad as never),
+        () => fidelityWithinCeiling(bad as never, bad as never),
+        () => realityEntryForLegacyLifecycle("lifecycle", bad),
+        () => realityEntryForLegacyLifecycle(bad as never, "draft"),
+      ];
+      for (const call of checks) {
+        let res: Result<unknown> | undefined;
+        expect(() => { res = call(); }).not.toThrow();
+        expect(res?.ok).toBe(false);
+        expect(codes(res!)).toEqual(["SC_LEGACY_MALFORMED"]);
+      }
+    }
+    expect(codes(fidelityWithinCeiling("bogus" as never, "read"))).toEqual(["SC_LEGACY_UNMAPPED"]);
+    expect(codes(fidelityWithinCeiling("toString" as never, "read"))).toEqual(["SC_LEGACY_UNMAPPED"]);
+    expect(codes(fidelityWithinCeiling("read", "bogus" as never))).toEqual(["SC_LEGACY_UNMAPPED"]);
+    expect(codes(fidelityWithinCeiling("read", "proposed" as never))).toEqual(["SC_LEGACY_UNMAPPED"]);
+    expect(codes(fidelityWithinCeiling("read", "toString" as never))).toEqual(["SC_LEGACY_UNMAPPED"]);
+    expect(codes(realityEntryForLegacyLifecycle("", "draft"))).toEqual(["SC_LEGACY_MALFORMED"]);
+  });
+});

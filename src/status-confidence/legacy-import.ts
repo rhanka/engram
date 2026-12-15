@@ -29,20 +29,25 @@ export interface LegacyImportInput {
   readonly rawText: string;
 }
 const malformed = (path: string, detail: string): Result<never> => refusal("SC_LEGACY_MALFORMED", path, detail);
-/** §0: a cyclic value is malformed. Only own data properties are walked, so an untrusted getter is never invoked. */
-function cyclic(node: unknown, path: Set<unknown>, depth: number): boolean {
-  if (typeof node !== "object" || node === null) return false;
-  if (path.has(node)) return true;
-  if (depth > 8) return false;
-  path.add(node);
-  for (const key of Object.keys(node)) {
-    const desc = Object.getOwnPropertyDescriptor(node, key);
-    if (desc !== undefined && "value" in desc && cyclic(desc.value, path, depth + 1)) return true;
+/** §0: a cyclic value is malformed. Walks the full graph via WeakSets over own data descriptors so untrusted getters are never invoked. */
+function isCyclic(root: unknown): boolean {
+  if (typeof root !== "object" || root === null) return false;
+  const active = new WeakSet<object>(), done = new WeakSet<object>();
+  const stack: Array<{ node: object; keys: string[]; index: number }> = [{ node: root, keys: Object.keys(root), index: 0 }];
+  active.add(root);
+  while (stack.length > 0) {
+    const frame = stack[stack.length - 1]!;
+    if (frame.index >= frame.keys.length) { active.delete(frame.node); done.add(frame.node); stack.pop(); continue; }
+    const desc = Object.getOwnPropertyDescriptor(frame.node, frame.keys[frame.index++]!);
+    const child = desc !== undefined && "value" in desc ? desc.value : undefined;
+    if (typeof child !== "object" || child === null) continue;
+    if (active.has(child)) return true;
+    if (done.has(child)) continue;
+    active.add(child);
+    stack.push({ node: child, keys: Object.keys(child), index: 0 });
   }
-  path.delete(node);
   return false;
 }
-const isCyclic = (value: unknown): boolean => cyclic(value, new Set<unknown>(), 0);
 function annotationFor(raw: Record<string, unknown>, v: unknown): Result<AnnotationRecord> {
   if (!isRecord(v) || !isRecord(v.axes)) return malformed("vocabulary", "a vocabulary document is required");
   if (isCyclic(v)) return malformed("vocabulary", "a vocabulary document must be acyclic");
