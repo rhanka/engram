@@ -61,7 +61,18 @@ function ratificationOk(bytes: unknown, list: "issuers" | "verifiers", digest: s
 export function checkRatifications(ctx: VerifyContext): Refusal | null {
   const owner = edTrustRoot(ctx?.ownerPublicKey);
   if (owner === null) return refuse("refstd-receipt-trust-root", "trust root is missing or not an Ed25519 public key");
-  const rats = Array.isArray(ctx.ratifications) ? ctx.ratifications : [];
+  const rawRats = ctx.ratifications;
+  const rats: unknown[] = [];
+  if (Array.isArray(rawRats)) {
+    const n = rawRats.length;
+    if (Number.isSafeInteger(n) && n >= 0 && Object.getOwnPropertySymbols(rawRats).length === 0 && Object.getOwnPropertyNames(rawRats).length === n + 1) {
+      for (let i = 0; i < n; i += 1) {
+        const d = Object.getOwnPropertyDescriptor(rawRats, String(i));
+        if (d === undefined || !d.enumerable) { rats.length = 0; break; }
+        rats.push("get" in d ? d.get?.call(rawRats) : d.value);
+      }
+    }
+  }
   for (const list of ["issuers", "verifiers"] as const) {
     const text = list === "issuers" ? ctx.issuersCsv : ctx.verifiersCsv;
     if (typeof text !== "string") return refuse("refstd-receipt-list-unratified", list + ".csv is missing");

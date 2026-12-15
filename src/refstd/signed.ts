@@ -1,4 +1,4 @@
-import { KeyObject, createPrivateKey, createPublicKey, sign as cryptoSign, verify as cryptoVerify } from "node:crypto";
+import { KeyObject, createPrivateKey, createPublicKey, generateKeyPairSync, sign as cryptoSign, verify as cryptoVerify } from "node:crypto";
 import { canonicalizeJcs } from "../../engram-memory/dist/canonical-json.js";
 
 export const RECEIPT_FORMAT = "engram.refstd-receipt/1";
@@ -53,30 +53,35 @@ export function isB64(v: unknown, bytes?: number): v is string {
   const b = Buffer.from(v, "base64");
   return b.toString("base64") === v && (bytes === undefined || b.length === bytes);
 }
+const pubProto = Object.getPrototypeOf(generateKeyPairSync("ed25519").publicKey) as object;
+const keyTypeOf = Object.getOwnPropertyDescriptor(KeyObject.prototype, "type")?.get as ((this: KeyObject) => string) | undefined;
+const asymTypeOf = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(pubProto), "asymmetricKeyType")?.get as ((this: KeyObject) => string | undefined) | undefined;
+const pubExportOf = Object.getOwnPropertyDescriptor(pubProto, "export")?.value as ((this: KeyObject, opts: { format: "der"; type: "spki" }) => Buffer) | undefined;
 export function edPublic(b64: string): KeyObject | null {
   try {
-    if (!isB64(b64)) return null;
+    if (!isB64(b64) || asymTypeOf === undefined || pubExportOf === undefined) return null;
     const der = Buffer.from(b64, "base64");
     const key = createPublicKey({ key: der, format: "der", type: "spki" });
-    if (key.asymmetricKeyType !== "ed25519") return null;
-    const back = key.export({ format: "der", type: "spki" });
+    if (asymTypeOf.call(key) !== "ed25519") return null;
+    const back = pubExportOf.call(key, { format: "der", type: "spki" });
     return Buffer.isBuffer(back) && back.equals(der) ? key : null;
   } catch { return null; }
 }
 export function edTrustRoot(v: unknown): KeyObject | null {
   try {
     if (typeof v === "string") return edPublic(v);
-    if (!(v instanceof KeyObject) || v.type !== "public") return null;
-    const der = v.export({ format: "der", type: "spki" });
+    if (!(v instanceof KeyObject) || keyTypeOf === undefined || asymTypeOf === undefined || pubExportOf === undefined) return null;
+    if (keyTypeOf.call(v) !== "public" || asymTypeOf.call(v) !== "ed25519") return null;
+    const der = pubExportOf.call(v, { format: "der", type: "spki" });
     return Buffer.isBuffer(der) ? edPublic(der.toString("base64")) : null;
   } catch { return null; }
 }
 export function signMessage(format: string, unsigned: unknown, raw: KeyObject | string): { ok: true; signature: string } | Refusal {
   let key: KeyObject;
   try {
-    if (!(typeof raw === "string" || raw instanceof KeyObject)) return refuse("refstd-receipt-key-invalid", "signing key cannot be read");
+    if (!(typeof raw === "string" || raw instanceof KeyObject) || keyTypeOf === undefined || asymTypeOf === undefined) return refuse("refstd-receipt-key-invalid", "signing key cannot be read");
     key = typeof raw === "string" ? createPrivateKey(raw) : raw;
-    if (key.type !== "private" || key.asymmetricKeyType !== "ed25519") return refuse("refstd-receipt-key-invalid", "signing key is not an Ed25519 private key");
+    if (keyTypeOf.call(key) !== "private" || asymTypeOf.call(key) !== "ed25519") return refuse("refstd-receipt-key-invalid", "signing key is not an Ed25519 private key");
   } catch { return refuse("refstd-receipt-key-invalid", "signing key cannot be read"); }
   let message: string;
   try { message = `${format}\n${canonicalizeJcs(unsigned)}`; } catch { return refuse("refstd-receipt-malformed", "record is not canonicalizable"); }
