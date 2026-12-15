@@ -1,20 +1,27 @@
 // Lot SC7: closed legacy tables — OntologyStatus hints, Confidence fidelity, lifecycle reality queue (§SC7).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import type { Result } from "../src/status-confidence/diagnostics.js";
 import {
   LEGACY_CONFIDENCE_FIDELITY,
   LEGACY_LIFECYCLE_VALUES,
   LEGACY_ONTOLOGY_STATUSES,
   LEGACY_STATUS_HINTS,
-  candidateAboveCeiling,
+  fidelityCandidateFor,
   fidelityForLegacyConfidence,
+  fidelityWithinCeiling,
   hintForLegacyStatus,
   realityEntryForLegacyLifecycle,
 } from "../src/status-confidence/legacy-tables.js";
 const fixture = (): Record<string, unknown> =>
   JSON.parse(readFileSync(new URL("./fixtures/status-confidence/F-legacy.json", import.meta.url), "utf8")) as Record<string, unknown>;
+const codes = (r: Result<unknown>): readonly string[] => (r.ok ? [] : r.diagnostics.map((d) => d.code));
+const unwrap = <T>(r: Result<T>): T => {
+  if (!r.ok) throw new Error(`refused: ${r.diagnostics.map((d) => d.code).join(",")}`);
+  return r.value;
+};
 const expectHint = (status: string): void => {
-  expect(hintForLegacyStatus(status)).toEqual({ status, hint: `hint:${status}`, review: true });
+  expect(unwrap(hintForLegacyStatus(status))).toEqual({ status, hint: `hint:${status}`, review: true });
 };
 describe("legacy status hints", () => {
   it("legacy-status-inferred-hint-review", () => expectHint("inferred"));
@@ -30,27 +37,27 @@ describe("legacy status hints", () => {
 });
 describe("legacy confidence fidelity", () => {
   it("legacy-confidence-extracted-ceiling-read", () => {
-    expect(fidelityForLegacyConfidence("EXTRACTED")).toEqual({ ceiling: "read", candidate: "unknown" });
+    expect(unwrap(fidelityForLegacyConfidence("EXTRACTED"))).toEqual({ ceiling: "read", candidate: "unknown" });
   });
   it("legacy-confidence-inferred-ceiling-inferred", () => {
-    expect(fidelityForLegacyConfidence("INFERRED")).toEqual({ ceiling: "inferred", candidate: "unknown" });
+    expect(unwrap(fidelityForLegacyConfidence("INFERRED"))).toEqual({ ceiling: "inferred", candidate: "unknown" });
   });
   it("legacy-confidence-ambiguous-ceiling-unknown", () => {
-    expect(fidelityForLegacyConfidence("AMBIGUOUS")).toEqual({ ceiling: "unknown", candidate: "unknown" });
+    expect(unwrap(fidelityForLegacyConfidence("AMBIGUOUS"))).toEqual({ ceiling: "unknown", candidate: "unknown" });
   });
   it("legacy-candidate-above-ceiling-refused-by-table", () => {
-    expect(candidateAboveCeiling("inferred", "read")).toBe(true);
-    expect(candidateAboveCeiling("proposed", "inferred")).toBe(true);
-    expect(candidateAboveCeiling("read", "unknown")).toBe(true);
-    expect(candidateAboveCeiling("read", "read")).toBe(false);
-    expect(candidateAboveCeiling("reconstructed", "inferred")).toBe(false);
-    expect(candidateAboveCeiling("unknown", "unknown")).toBe(false);
+    for (const [candidate, ceiling] of [["inferred", "read"], ["proposed", "inferred"], ["read", "unknown"]] as const) {
+      expect(codes(fidelityWithinCeiling(candidate, ceiling))).toEqual(["SC_LEGACY_MALFORMED"]);
+    }
+    for (const [candidate, ceiling] of [["read", "read"], ["reconstructed", "inferred"], ["unknown", "unknown"]] as const) {
+      expect(unwrap(fidelityWithinCeiling(candidate, ceiling))).toBe(candidate);
+    }
   });
 });
 describe("legacy lifecycle reality queue", () => {
-  const expectQueued = (value: string): void => {
-    expect(realityEntryForLegacyLifecycle("lifecycle", value)).toEqual({
-      field: "lifecycle", rawValue: value, queued: "reality-evidence",
+  const expectQueued = (rawValue: string): void => {
+    expect(unwrap(realityEntryForLegacyLifecycle("lifecycle", rawValue))).toEqual({
+      field: "lifecycle", rawValue, queued: "reality-evidence",
       reality: { value: "unknown", basis: "unknown" },
     });
   };
@@ -72,13 +79,34 @@ describe("legacy tables closed", () => {
     expect(new Set(LEGACY_LIFECYCLE_VALUES).size).toBe(7);
   });
   it("legacy-tables-have-no-default-branch", () => {
-    for (const bad of ["telepathic", "", "EXTRACTED", null, undefined, 42, [], {}]) {
-      expect(hintForLegacyStatus(bad)).toBeUndefined();
-      expect(realityEntryForLegacyLifecycle("lifecycle", bad)).toBeUndefined();
+    for (const bad of [null, undefined, 42, [], {}]) {
+      expect(codes(hintForLegacyStatus(bad))).toEqual(["SC_LEGACY_MALFORMED"]);
+      expect(codes(fidelityForLegacyConfidence(bad))).toEqual(["SC_LEGACY_MALFORMED"]);
+      expect(codes(fidelityCandidateFor(bad))).toEqual(["SC_LEGACY_MALFORMED"]);
+      expect(codes(realityEntryForLegacyLifecycle("lifecycle", bad))).toEqual(["SC_LEGACY_MALFORMED"]);
     }
-    for (const bad of ["extracted", "inferred", "", null, undefined, 42, [], {}]) {
-      expect(fidelityForLegacyConfidence(bad)).toBeUndefined();
+    for (const unmapped of ["telepathic", "", "EXTRACTED"]) {
+      expect(codes(hintForLegacyStatus(unmapped))).toEqual(["SC_LEGACY_UNMAPPED"]);
+      expect(codes(realityEntryForLegacyLifecycle("lifecycle", unmapped))).toEqual(["SC_LEGACY_UNMAPPED"]);
     }
-    expect(realityEntryForLegacyLifecycle("lifecycle", "draft")?.field).toBe("lifecycle");
+    for (const unmapped of ["extracted", "inferred", ""]) expect(codes(fidelityForLegacyConfidence(unmapped))).toEqual(["SC_LEGACY_UNMAPPED"]);
+    expect(codes(fidelityCandidateFor("checked"))).toEqual(["SC_LEGACY_UNMAPPED"]);
+    expect(unwrap(realityEntryForLegacyLifecycle("lifecycle", "draft")).field).toBe("lifecycle");
+  });
+});
+describe("review r1", () => {
+  it("r1-lookups-refuse-never-undefined", () => {
+    for (const bad of [null, undefined, 42, [], {}]) {
+      expect(codes(hintForLegacyStatus(bad))).toEqual(["SC_LEGACY_MALFORMED"]);
+      expect(codes(fidelityForLegacyConfidence(bad))).toEqual(["SC_LEGACY_MALFORMED"]);
+      expect(codes(fidelityCandidateFor(bad))).toEqual(["SC_LEGACY_MALFORMED"]);
+      expect(codes(realityEntryForLegacyLifecycle("lifecycle", bad))).toEqual(["SC_LEGACY_MALFORMED"]);
+    }
+  });
+  it("r1-lookup-paths-name-the-field", () => {
+    expect(hintForLegacyStatus(42)).toMatchObject({ ok: false, diagnostics: [{ code: "SC_LEGACY_MALFORMED", path: "status" }] });
+    expect(fidelityForLegacyConfidence(42)).toMatchObject({ ok: false, diagnostics: [{ path: "confidence" }] });
+    expect(fidelityCandidateFor(42)).toMatchObject({ ok: false, diagnostics: [{ path: "fidelity" }] });
+    expect(fidelityWithinCeiling("inferred", "read")).toMatchObject({ ok: false, diagnostics: [{ path: "fidelity" }] });
   });
 });

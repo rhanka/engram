@@ -112,9 +112,9 @@ describe("never throws", () => {
         fromVocab = importLegacy(base("{}") as never, input as never);
       }).not.toThrow();
       expect(fromInput?.ok).toBe(false);
-      expect(codes(fromInput!).every((code) => code.startsWith("SC_LEGACY_"))).toBe(true);
+      expect(codes(fromInput!)).toEqual(["SC_LEGACY_MALFORMED"]);
       expect(fromVocab?.ok).toBe(false);
-      expect(codes(fromVocab!).every((code) => code.startsWith("SC_LEGACY_"))).toBe(true);
+      expect(codes(fromVocab!)).toEqual(["SC_LEGACY_MALFORMED"]);
     }
     const badRaws: readonly unknown[] = [null, undefined, 42, [], {}, cyclic];
     for (const rawText of badRaws) {
@@ -123,5 +123,28 @@ describe("never throws", () => {
     }
     expect(codes(importLegacy({ ...base("{}"), revision: 0 } as never, vocab()))).toEqual(["SC_LEGACY_MALFORMED"]);
     expect(codes(importLegacy({ ...base("{}"), subjectType: "occurrence" } as never, vocab()))).toEqual(["SC_LEGACY_MALFORMED"]);
+  });
+});
+describe("review r1", () => {
+  it("r1-cyclic-records-refused", () => {
+    const input: Record<string, unknown> = { ...base("{}") };
+    input.self = input;
+    expect(codes(importLegacy(input as never, vocab()))).toEqual(["SC_LEGACY_MALFORMED"]);
+    const vocabulary: Record<string, unknown> = { axes: {} };
+    (vocabulary.axes as Record<string, unknown>).self = vocabulary;
+    expect(codes(importLegacy(base("{}") as never, vocabulary as never))).toEqual(["SC_LEGACY_MALFORMED"]);
+  });
+  it("r1-raw-text-read-once", () => {
+    let reads = 0;
+    const text = '{"status":"validated"}';
+    const texts = [text, text, '{"status":"rejected"}'];
+    const input = {
+      subjectType: "view", subjectId: "VIEW-1", revision: 2,
+      get rawText(): string { return texts[Math.min(reads++, 2)]!; },
+    };
+    const imported = importLegacy(input as never, vocab());
+    expect(reads).toBe(1);
+    expect(imported.ok && imported.value.legacy.rawText).toBe(text);
+    expect(imported.ok && imported.value.hints[0]?.hint).toBe("hint:validated");
   });
 });
