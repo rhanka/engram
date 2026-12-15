@@ -4,8 +4,8 @@ import type { Refused } from "./port.js";
 
 export const PIVOT_FORMAT_0_1_0 = "engram.diagram-pivot/0.1.0" as const;
 export const PIVOT_FORMAT_0_2_0 = "engram.diagram-pivot/0.2.0" as const;
-/** The format current writers emit until the N2 projection lot flips it. */
-export const PIVOT_FORMAT = PIVOT_FORMAT_0_1_0;
+/** The format current writers emit (0.2.0 since the N2 projection lot). */
+export const PIVOT_FORMAT = PIVOT_FORMAT_0_2_0;
 
 export const PIVOT_REQUIRED = Object.freeze([
   "format", "source", "profiles", "elements", "relations", "views", "digests",

@@ -51,8 +51,8 @@ function parityCorpus(): ParityCase[] {
 }
 
 describe("pivot contract and schema parity (P1)", () => {
-  it("uses full restricted semver 0.1.0 for schema $id and format", () => {
-    expect(PIVOT_FORMAT).toBe("engram.diagram-pivot/0.1.0");
+  it("uses full restricted semver 0.1.0 for schema $id and 0.2.0 for the writer format", () => {
+    expect(PIVOT_FORMAT).toBe("engram.diagram-pivot/0.2.0");
     expect(schemaJson.$id).toBe("engram.diagram-pivot/0.1.0");
     expect(PIVOT_SCHEMA.$id).toBe("engram.diagram-pivot/0.1.0");
     expect(PIVOT_FORMAT).toMatch(/^engram\.[a-z][a-z-]*\/0\.\d+\.\d+$/);
