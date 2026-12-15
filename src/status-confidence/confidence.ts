@@ -38,28 +38,36 @@ function readValues(raw: unknown, components: readonly string[]): Result<Readonl
   return ok(raw as Readonly<Record<string, string>>);
 }
 
+// Both formulas are invariant under a common weight scale, so weights are rescaled by an exact power of
+// two before accumulation: subnormal weights no longer flush the sums to zero, and every product keeps
+// the rounding it has unscaled, so golden scores stay bit-identical.
+function exactScale(top: number): number {
+  let scale = 1;
+  while (top / scale >= 2) scale *= 2;
+  while (top / scale < 1) scale /= 2;
+  return scale;
+}
+
+function normalisedWeights(doc: FormulaDoc, entries: readonly ConfidenceComponent[]): readonly number[] {
+  let top = 0;
+  for (const entry of entries) {
+    const weight = doc.weights[entry.component]!;
+    if (weight > top) top = weight;
+  }
+  const scale = exactScale(top);
+  return entries.map((entry) => doc.weights[entry.component]! / scale);
+}
+
 function evaluateScore(doc: FormulaDoc, entries: readonly ConfidenceComponent[]): Result<number> {
+  const weights = normalisedWeights(doc, entries);
+  const sumW = weights.reduce((sum, weight) => sum + weight, 0);
   let score: number;
   if (doc.expression === "C") {
-    let sumW = 0;
-    let weighted = 0;
-    for (const entry of entries) {
-      const weight = doc.weights[entry.component]!;
-      sumW += weight;
-      weighted += weight * entry.points;
-    }
-    score = weighted / sumW;
+    score = entries.reduce((sum, entry, index) => sum + weights[index]! * entry.points, 0) / sumW;
   } else if (entries.some((entry) => entry.points === 0)) {
     score = 0;
   } else {
-    let sumW = 0;
-    let weightedLog = 0;
-    for (const entry of entries) {
-      const weight = doc.weights[entry.component]!;
-      sumW += weight;
-      weightedLog += weight * Math.log(entry.points);
-    }
-    score = Math.exp(weightedLog / sumW);
+    score = Math.exp(entries.reduce((sum, entry, index) => sum + weights[index]! * Math.log(entry.points), 0) / sumW);
   }
   if (score > 100 && score <= 100 + BOUNDARY_ULP_TOLERANCE) score = 100;
   if (score < 0 && score >= -BOUNDARY_ULP_TOLERANCE) score = 0;
