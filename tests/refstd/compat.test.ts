@@ -1,0 +1,117 @@
+import { createHash, generateKeyPairSync } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { canonicalizeJcs } from "../../engram-memory/canonical-json.js";
+import { buildClaim, checkClaim, type CompatClaim } from "../../src/refstd/compat.js";
+import type { MappingRow } from "../../src/refstd/mapping-types.js";
+import { fakeOracle } from "../../src/refstd/oracle.js";
+import type { DeclarationRecord } from "../../src/refstd/record.js";
+import { BINDINGS, requiredRoles, sign, signRatification, type ReceiptKind, type UnsignedReceipt } from "../../src/refstd/receipt.js";
+
+const dg = (s: string): string => createHash("sha256").update(s).digest("hex");
+const NS = "urn:example:std-a";
+const P1 = `T{${NS}}Doc`;
+const P2 = `T{${NS}}Doc/1/1`;
+const P3 = `T{${NS}}Doc/1/2`;
+const RECORDS: DeclarationRecord[] = [
+  { kind: "type", path: P1, content: "element-only", datatype: "" },
+  { kind: "element", path: P2, name: `{${NS}}id`, min: 1, max: 1, type: "string", nillable: false, default: null, fixed: null },
+  { kind: "element", path: P3, name: `{${NS}}note`, min: 0, max: 1, type: "string", nillable: false, default: null, fixed: null },
+];
+const ROLES = ["bridge", "code-lists", "codec-tables", "core", "corpus", "mutations", "registry", "reviews", "schema-closure"];
+const PINS: Record<string, string> = Object.fromEntries(ROLES.map((r) => [r, dg("pin-" + r)]));
+const PIN = PINS["schema-closure"]!;
+const ANNEX = dg("annex-reviews");
+const VER = { name: "verifier-a", version: "1.2.3", package_digest: dg("pkg-a"), configuration_digest: dg("cfg-a") };
+const owner = generateKeyPairSync("ed25519");
+const issuer = generateKeyPairSync("ed25519");
+const other = generateKeyPairSync("ed25519");
+const validator = generateKeyPairSync("ed25519");
+const ISSUER_PUB = issuer.publicKey.export({ format: "der", type: "spki" }).toString("base64");
+const KINDS = Object.keys(BINDINGS) as ReceiptKind[];
+const ISSUERS_CSV = ["issuer,key,kinds", `issuer-a,${ISSUER_PUB},${KINDS.join(";")}`].join("\n") + "\n";
+const VERIFIERS_CSV = ["kind,name,version,package_digest,configuration_digest", ...KINDS.map((k) => `${k},${VER.name},${VER.version},${VER.package_digest},${VER.configuration_digest}`)].join("\n") + "\n";
+function ratify(list: "issuers" | "verifiers", text: string): string {
+  const r = signRatification(list, dg(text), owner.privateKey);
+  if (!r.ok) throw new Error("ratification refused");
+  return canonicalizeJcs(r.value);
+}
+const RATS = [ratify("issuers", ISSUERS_CSV), ratify("verifiers", VERIFIERS_CSV)];
+function reviewBytes(key: typeof issuer.privateKey): string {
+  const body: UnsignedReceipt = { format: "engram.refstd-receipt/1", kind: "G2", issuer: "issuer-a", verifier: { ...VER }, inputs: requiredRoles("G2").map((role) => ({ role, digest: PINS[role]! })), result: { verdict: "pass", counts: { carried: 1 } }, annex_digest: ANNEX };
+  const s = sign(body, key);
+  if (!s.ok) throw new Error("review refused");
+  return canonicalizeJcs(s.value);
+}
+const REVIEW = reviewBytes(issuer.privateKey);
+const MSG = "<a>1</a>";
+const MUT = "<a>2</a>";
+const fake = fakeOracle({ validator: "validator-a", privateKey: validator.privateKey, rules: [{ candidate: MSG, verdict: "valid" }, { candidate: MUT, verdict: "invalid" }] });
+function oracleReceipt(xml: string): string {
+  const claim = fake.check({ family: "family-x", candidate: xml, pin: PIN }) as { receipt: string };
+  return claim.receipt;
+}
+const row = (path: string, id: string): MappingRow => ({ id, org_ref: "core:doc", reference_ref: path, reference_standard: "std-a", reference_version: "1", match: "same", basis: "expert", note: "" });
+function evidence(over: Record<string, unknown> = {}) {
+  return { current: { ...PINS }, records: RECORDS, bridgeRows: [row(P1, "b-1"), row(P2, "b-2")], carried: [{ path: P3, review: REVIEW, annexDigest: ANNEX }], corpus: [{ xml: MSG, receipt: oracleReceipt(MSG) }], mutations: [{ xml: MUT, receipt: oracleReceipt(MUT) }], wording: [] as string[], bound: 2, criteria: 3, ...over };
+}
+const TRUST = { issuersCsv: ISSUERS_CSV, verifiersCsv: VERIFIERS_CSV, ratifications: RATS, ownerPublicKey: owner.publicKey, oracleFamily: "family-x", oraclePublicKey: validator.publicKey };
+function freshClaim(): CompatClaim {
+  const built = buildClaim({ format: "engram.refstd-compat/1", standard: "std-a", release: "1", scope: "family-x", pins: { ...PINS } });
+  if (!built.ok) throw new Error("claim refused: " + built.code);
+  return built.value;
+}
+const check = (over: Record<string, unknown> = {}) => checkClaim(freshClaim(), evidence(over), TRUST);
+
+describe("compat claim: build and check", () => {
+  it("builds a claim and checks a fresh disposition, corpus and mutations", () => {
+    const out = check();
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.value.declarations).toBe("Declarations: 3 of 3 recorded and disposed");
+    expect(out.value.behaviour).toBe("behaviour: 1 of 1 corpus messages, 3 criteria, bound 2");
+    expect([out.value.records, out.value.corpus, out.value.mutations]).toEqual([3, 1, 1]);
+  });
+  it("build refuses a pin set missing a role", () => {
+    const pins = { ...PINS };
+    delete pins["core"];
+    expect(buildClaim({ format: "engram.refstd-compat/1", standard: "std-a", release: "1", scope: "family-x", pins })).toMatchObject({ ok: false, code: "refstd-compat-malformed" });
+  });
+});
+
+describe("compat claim: RED refusals", () => {
+  it("refuses an emitted message the oracle reads invalid", () => {
+    expect(check({ corpus: [{ xml: MUT, receipt: oracleReceipt(MUT) }] })).toMatchObject({ ok: false, code: "refstd-compat-message-invalid" });
+  });
+  it("refuses a corpus message with no validity receipt", () => {
+    expect(check({ corpus: [{ xml: MSG, receipt: "" }] })).toMatchObject({ ok: false, code: "refstd-compat-no-receipt" });
+  });
+  it("refuses a mutation the oracle accepts", () => {
+    expect(check({ mutations: [{ xml: MSG, receipt: oracleReceipt(MSG) }] })).toMatchObject({ ok: false, code: "refstd-compat-mutation-accepted" });
+  });
+  it("refuses a stale claim when a current digest left its pin", () => {
+    const out = check({ current: { ...PINS, registry: dg("pin-other") } });
+    expect(out).toMatchObject({ ok: false, code: "refstd-compat-stale" });
+    if (!out.ok) expect(out.reason).toContain("registry");
+  });
+  it("refuses percentages and lossless-for-every wording", () => {
+    expect(check({ wording: ["behaviour: 100% of messages"] })).toMatchObject({ ok: false, code: "refstd-compat-wording-refused" });
+    expect(check({ wording: ["lossless for every message"] })).toMatchObject({ ok: false, code: "refstd-compat-wording-refused" });
+  });
+  it("refuses a record disposed twice", () => {
+    expect(check({ bridgeRows: [row(P1, "b-1"), row(P1, "b-2"), row(P2, "b-3")] })).toMatchObject({ ok: false, code: "refstd-compat-record-twice" });
+  });
+  it("refuses a carried record with no review receipt", () => {
+    expect(check({ carried: [{ path: P3, review: "", annexDigest: ANNEX }] })).toMatchObject({ ok: false, code: "refstd-compat-carried-unreviewed" });
+  });
+  it("refuses a carried record whose review does not verify", () => {
+    expect(check({ carried: [{ path: P3, review: reviewBytes(other.privateKey), annexDigest: ANNEX }] })).toMatchObject({ ok: false, code: "refstd-compat-carried-unreviewed" });
+  });
+  it("refuses a record disposed nowhere", () => {
+    expect(check({ bridgeRows: [row(P1, "b-1")], carried: [] })).toMatchObject({ ok: false, code: "refstd-compat-record-undisposed" });
+  });
+  it("returns a closed refusal on hostile evidence", () => {
+    const ev = evidence();
+    Object.defineProperty(ev, "wording", { enumerable: true, get: () => { throw new Error("hostile"); } });
+    expect(checkClaim(freshClaim(), ev, TRUST)).toMatchObject({ ok: false, code: "refstd-compat-malformed" });
+  });
+});
