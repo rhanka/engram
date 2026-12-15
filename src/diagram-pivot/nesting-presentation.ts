@@ -6,6 +6,7 @@ import { invalid, isRecord, refuse } from "./check-internal.js";
 import { validatePivotDocument } from "./contract.js";
 import type { PivotDocument, PivotValidation, PivotZone } from "./contract-fields.js";
 import type { NestingCode } from "./nesting-codes.js";
+import { compareCodePoints } from "./order.js";
 import { subjectKeyOf } from "../status-confidence/annotation.js";
 export interface NestingSceneEdgeEnd { readonly role: string; readonly occurrence: string; readonly via?: string; }
 export interface NestingSceneEdge { readonly occurrence: string; readonly relation: string; readonly ends: readonly [NestingSceneEdgeEnd, NestingSceneEdgeEnd]; }
@@ -19,7 +20,7 @@ export type NestingSceneResult = { readonly status: "ok"; readonly scene: Nestin
 export interface NestingSubjects { readonly occurrence: string; readonly relation?: string; readonly relationOccurrence?: string; }
 export type NestingSubjectsResult = { readonly status: "ok"; readonly subjects: NestingSubjects } | Refused;
 type Rec = Record<string, unknown>;
-interface NodeRow { readonly occurrence: string; readonly parent?: string; readonly collapsed: boolean; readonly index: number; }
+interface NodeRow { readonly occurrence: string; readonly parent?: string; readonly nestedBy?: string; readonly collapsed: boolean; readonly index: number; }
 const diag = (code: NestingCode, path: string, message: string): CodecDiagnostic => ({ kind: "refused", code, message, path });
 const nonBlank = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0; const avail = (keys: Iterable<string>): string => { const list = [...keys]; return list.length > 0 ? list.join(", ") : "none"; };
 function sceneInner(value: unknown): NestingSceneResult {
@@ -36,7 +37,7 @@ function sceneInner(value: unknown): NestingSceneResult {
     if (raw.nestedBy !== undefined && !nonBlank(raw.nestedBy)) diags.push(invalid(`${path}.nestedBy`, "nestedBy is a non-blank string when present"));
     if (raw.collapsed !== undefined && raw.collapsed !== true) diags.push(invalid(`${path}.collapsed`, "collapsed is true when present; omission opens the box"));
     if (byOcc.has(raw.occurrence)) { diags.push(diag("codec-nesting-invalid-tree", `${path}.occurrence`, `duplicate occurrence ${raw.occurrence} in view; available occurrences: ${avail(byOcc.keys())}`)); return; }
-    const row: NodeRow = { occurrence: raw.occurrence, ...(nonBlank(raw.parent) ? { parent: raw.parent } : {}), collapsed: raw.collapsed === true, index: i };
+    const row: NodeRow = { occurrence: raw.occurrence, ...(nonBlank(raw.parent) ? { parent: raw.parent } : {}), ...(nonBlank(raw.nestedBy) ? { nestedBy: raw.nestedBy } : {}), collapsed: raw.collapsed === true, index: i };
     byOcc.set(row.occurrence, row); nodes.push(row);
   });
   const children = new Map<string, string[]>();
@@ -44,6 +45,7 @@ function sceneInner(value: unknown): NestingSceneResult {
   for (const node of nodes) {
     const path = `nodes[${node.index}]`;
     if (node.parent !== undefined && !byOcc.has(node.parent)) diags.push(diag("codec-nesting-invalid-tree", `${path}.parent`, `parent occurrence ${node.parent} is not in the view; available occurrences: ${avail(byOcc.keys())}`));
+    if (node.nestedBy !== undefined && node.parent === undefined) diags.push(diag("codec-nesting-invalid-tree", `${path}.nestedBy`, `nestedBy ${node.nestedBy} has no parent occurrence in the view; available occurrences: ${avail(byOcc.keys())}`));
     if (node.collapsed && (children.get(node.occurrence) ?? []).length === 0) diags.push(diag("codec-nesting-invalid-tree", `${path}.collapsed`, `occurrence ${node.occurrence} is folded but contains no child in the view; a folded leaf refuses; available occurrences: ${avail(byOcc.keys())}`));
   }
   const reported = new Set<string>();
@@ -53,10 +55,12 @@ function sceneInner(value: unknown): NestingSceneResult {
   }
   const hiddenOf = (occ: string): boolean => { const seen = new Set<string>(); let cur = byOcc.get(occ)?.parent; while (cur !== undefined && byOcc.has(cur) && !seen.has(cur)) { seen.add(cur); if (byOcc.get(cur)!.collapsed) return true; cur = byOcc.get(cur)?.parent; } return false; };
   const visibleAncestorOf = (occ: string): string => { const seen = new Set<string>(); let cur = byOcc.get(occ)?.parent; while (cur !== undefined && byOcc.has(cur) && !seen.has(cur)) { seen.add(cur); if (!hiddenOf(cur)) return cur; cur = byOcc.get(cur)?.parent; } return occ; };
-  const visibleEdges: NestingSceneEdge[] = []; const hiddenEdges: string[] = [];
+  const visibleEdges: NestingSceneEdge[] = []; const hiddenEdges: string[] = []; const seenEdges = new Set<string>();
   (Array.isArray(edgesRaw) ? edgesRaw : []).forEach((raw, i) => {
     const path = `edges[${i}]`;
     if (!isRecord(raw) || !nonBlank(raw.occurrence) || !nonBlank(raw.relation) || !Array.isArray(raw.ends) || raw.ends.length !== 2) { diags.push(invalid(path, "a view edge carries an occurrence, a relation and two ends")); return; }
+    if (seenEdges.has(raw.occurrence) || byOcc.has(raw.occurrence)) { diags.push(diag("codec-nesting-invalid-tree", `${path}.occurrence`, `duplicate occurrence ${raw.occurrence} in view; available occurrences: ${avail(byOcc.keys())}`)); return; }
+    seenEdges.add(raw.occurrence);
     const ends: NestingSceneEdgeEnd[] = []; let ok = true;
     raw.ends.forEach((end, k) => {
       if (!isRecord(end) || !nonBlank(end.role) || !nonBlank(end.occurrence)) { diags.push(invalid(`${path}.ends[${k}]`, "an edge end carries a role and an occurrence")); ok = false; return; }
@@ -64,7 +68,7 @@ function sceneInner(value: unknown): NestingSceneResult {
       ends.push(hiddenOf(end.occurrence) ? { role: end.role, occurrence: visibleAncestorOf(end.occurrence), via: end.occurrence } : { role: end.role, occurrence: end.occurrence });
     });
     if (!ok || ends.length !== 2) return;
-    if (hiddenOf((raw.ends[0] as Rec).occurrence as string) && hiddenOf((raw.ends[1] as Rec).occurrence as string)) hiddenEdges.push(raw.occurrence);
+    if (hiddenOf((raw.ends[0] as Rec).occurrence as string) && hiddenOf((raw.ends[1] as Rec).occurrence as string) && ends[0]!.occurrence === ends[1]!.occurrence) hiddenEdges.push(raw.occurrence);
     else visibleEdges.push({ occurrence: raw.occurrence, relation: raw.relation, ends: [ends[0]!, ends[1]!] });
   });
   const zones: PivotZone[] = [];
@@ -118,7 +122,7 @@ export function nestingSubjects(pivot: unknown, viewId: unknown, occurrence: unk
     if (!occKey.ok) return refuse([invalid("occurrence", "the child occurrence subject key could not be built")]);
     const relKey = node.nestedBy === undefined ? undefined : subjectKeyOf("relation", node.nestedBy);
     if (relKey !== undefined && !relKey.ok) return refuse([invalid("nestedBy", "the nesting relation subject key could not be built")]);
-    const edge = node.nestedBy === undefined || node.parent === undefined ? undefined : view.edges.find((e) => e.relation === node.nestedBy && e.ends.some((en) => en.occurrence === occurrence) && e.ends.some((en) => en.occurrence === node.parent));
+    const edge = node.nestedBy === undefined || node.parent === undefined ? undefined : view.edges.filter((e) => e.relation === node.nestedBy && e.ends.some((en) => en.occurrence === occurrence) && e.ends.some((en) => en.occurrence === node.parent)).sort((a, b) => compareCodePoints(a.occurrence, b.occurrence))[0];
     const relOcc = edge === undefined || !viewKey.ok ? undefined : subjectKeyOf("occurrence", edge.occurrence, { parent: viewKey.value, kind: "relation", id: edge.occurrence });
     return { status: "ok", subjects: { occurrence: occKey.value, ...(relKey === undefined ? {} : { relation: relKey.value }), ...(relOcc?.ok ? { relationOccurrence: relOcc.value } : {}) } };
   } catch { return refuse([invalid("", "nesting subjects could not be derived")]); }

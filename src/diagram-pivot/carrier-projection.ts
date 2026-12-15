@@ -80,7 +80,8 @@ function zonesOf(value: unknown): readonly PivotZone[] | undefined {
 export function withCarrierNesting(viewDocument: CarrierViewDocument, view: PivotView): CarrierViewDocument {
   try {
     const nesting = nestingFactsOf(view); const zones = zonesOf(view);
-    return { ...viewDocument, ...(nesting !== undefined && nesting.length > 0 ? { nesting } : {}), ...(zones !== undefined && zones.length > 0 ? { zones } : {}) };
+    const rebuilt = { ...viewDocument }; delete rebuilt.nesting; delete rebuilt.zones;
+    return { ...rebuilt, ...(nesting !== undefined && nesting.length > 0 ? { nesting } : {}), ...(zones !== undefined && zones.length > 0 ? { zones } : {}) };
   } catch { return viewDocument; }
 }
 const shown = (v: string | true | undefined): string => (v === undefined ? "absent" : String(v));

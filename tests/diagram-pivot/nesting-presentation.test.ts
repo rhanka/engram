@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { canonicalBytes } from "../../src/ontology-guardian/canonical.js";
-import { validatePivotDocument } from "../../src/diagram-pivot/contract.js";
+import { downgradePivotDocument, validatePivotDocument } from "../../src/diagram-pivot/contract.js";
 import { semanticFacetDigest, viewsFacetDigest } from "../../src/diagram-pivot/carrier-facets.js";
-import { downgradePivotDocument } from "../../src/diagram-pivot/nesting-check.js";
 import { nestingSubjects, projectNestingScene, setNestingCollapsed } from "../../src/diagram-pivot/nesting-presentation.js";
 import { pathKey } from "../../src/diagram-pivot/project-leaves.js";
 import { toPivot } from "../../src/diagram-pivot/to-pivot.js";
