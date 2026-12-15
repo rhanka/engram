@@ -3,7 +3,7 @@ import { decode } from "../../src/refstd/decode.js";
 import { buildMutations } from "../../src/refstd/mutations.js";
 import { digestOf, fakeOracle } from "../../src/refstd/oracle.js";
 import type { DeclarationRecord } from "../../src/refstd/record.js";
-import { codecOracle, el, FAMILY, NS, oracleCtx, PIN, qn, synthCodec, VAL_KEYS } from "./gen-fixtures.js";
+import { codecOracle, el, FAMILY, NS, oracleCtx, OTHER_KEYS, PIN, qn, synthCodec, VAL_KEYS } from "./gen-fixtures.js";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 
@@ -69,4 +69,27 @@ describe("N5d mutations: attribute enums, repeating choices, stale oracle and cl
     expect(buildMutations({ codec, oracle: { ...oracleCtx(codecOracle(codec)), publicKey: "bad-key" }, bound: 2 }))
       .toMatchObject({ ok: false, code: "refstd-oracle-key-invalid" });
   });
+});
+
+it("r1_unavailable_oracle_drops_mutations_without_counting_them", () => {
+  const codec = synthCodec();
+  const result = buildMutations({ codec, oracle: oracleCtx(codecOracle(codec, () => "unavailable")), bound: 2 });
+  expect(result).toMatchObject({ ok: false, code: "refstd-mutation-uncovered", keptCount: 0, mutations: [] });
+  if (result.ok) return;
+  expect(result.dropped?.length).toBeGreaterThan(0);
+  expect(result.dropped?.every((drop) => drop.code === "refstd-oracle-unavailable")).toBe(true);
+});
+
+it("returns closed refusals on bad signature, stale pin, throwing port, or hostile inputs", () => {
+  const codec = synthCodec();
+  expect(buildMutations({ codec, oracle: oracleCtx(codecOracle(codec), { publicKey: OTHER_KEYS.publicKey }), bound: 2 }).ok).toBe(false);
+  expect(buildMutations({ codec, oracle: oracleCtx({ check: () => { throw new Error("down"); } }), bound: 2 }).ok).toBe(false);
+  expect(buildMutations(null as never)).toMatchObject({ ok: false, code: "refstd-mutation-invalid" });
+  expect(buildMutations({ codec, oracle: oracleCtx(codecOracle(codec)), bound: 2, bonus: true } as never)).toMatchObject({
+    ok: false,
+    code: "refstd-mutation-invalid",
+  });
+  const proxy = Proxy.revocable({}, {});
+  proxy.revoke();
+  expect(buildMutations(proxy.proxy as never)).toMatchObject({ ok: false, code: "refstd-mutation-invalid" });
 });

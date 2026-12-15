@@ -11,10 +11,17 @@ const enc = (s: string) => new TextEncoder().encode(s);
 const dec = (b: Uint8Array) => new TextDecoder().decode(b);
 
 describe("N5d corpus: RED criteria and oracle filtering", () => {
-  it("refuses when bound N is missing, non-positive, non-integer, or below min", () => {
+  it("r1_corpus_without_bound uses a deterministic bound", () => {
     const codec = synthCodec();
     const oracle = oracleCtx(codecOracle(codec));
-    expect(buildCorpus({ codec, oracle } as never)).toMatchObject({ ok: false, code: "refstd-corpus-bound-missing" });
+    const result = buildCorpus({ codec, oracle });
+    expect(result).toMatchObject({ ok: true, value: { bound: 2 } });
+    expect(result).toEqual(buildCorpus({ codec, oracle, bound: 2 }));
+  });
+
+  it("refuses when bound N is non-positive, non-integer, or below min", () => {
+    const codec = synthCodec();
+    const oracle = oracleCtx(codecOracle(codec));
     for (const bad of [0, -2, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 999]) {
       expect(buildCorpus({ codec, oracle, bound: bad })).toMatchObject({ ok: false, code: "refstd-corpus-bound-invalid" });
     }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildCorpus } from "../../src/refstd/corpus.js";
-import { digestOf } from "../../src/refstd/oracle.js";
+import { digestOf, fakeOracle } from "../../src/refstd/oracle.js";
 import type { DeclarationRecord } from "../../src/refstd/record.js";
-import { codecOracle, el, NS, oracleCtx, OTHER_KEYS, qn, synthCodec } from "./gen-fixtures.js";
+import { codecOracle, el, NS, oracleCtx, OTHER_KEYS, qn, synthCodec, VAL_KEYS } from "./gen-fixtures.js";
 
 describe("N5d corpus: recursion, repeating choices, attribute enums and closed errors", () => {
   it("terminates on a recursive schema type and covers 0..bound occurrences", () => {
@@ -73,4 +73,21 @@ describe("N5d corpus: recursion, repeating choices, attribute enums and closed e
     });
     expect(badHints.ok).toBe(true);
   });
+});
+
+it("r1_stale_pin_drops_corpus_messages_without_counting_them", () => {
+  const codec = synthCodec();
+  const port = {
+    check(request: Parameters<ReturnType<typeof codecOracle>["check"]>[0]) {
+      return fakeOracle({
+        validator: "validator-a", privateKey: VAL_KEYS.privateKey,
+        rules: [{ candidate: request.candidate, verdict: "valid" }],
+      }).check({ ...request, pin: digestOf("old-closure") });
+    },
+  };
+  const result = buildCorpus({ codec, oracle: oracleCtx(port), bound: 2 });
+  expect(result).toMatchObject({ ok: false, code: "refstd-corpus-uncovered", keptCount: 0, messages: [] });
+  if (result.ok) return;
+  expect(result.dropped?.length).toBeGreaterThan(0);
+  expect(result.dropped?.every((drop) => drop.code === "refstd-oracle-stale")).toBe(true);
 });
