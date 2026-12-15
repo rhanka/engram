@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { Command } from "commander";
 import { afterEach, expect, it, vi } from "vitest";
 import { canonicalBytes, sha256Hex } from "../src/ontology-guardian/canonical.js";
@@ -207,6 +207,58 @@ it.each([false, true])("r1_resume_preserves_completed_rows_and_recovers_torn_tai
   expect(await port.run(opts)).toBe(" " + completed + "\n" + pending + "\n");
   expect(port.seats()).toEqual([first, second]);
   expect(existsSync(opts.out + ".lock")).toBe(false);
+});
+
+it.each(["catalog.json", "manifest.json", "units.jsonl", `sources/${sourceSha256}.txt`])(
+  "r3_refuses_output_equal_to_input_%s", async (name) => {
+    const opts = fixture();
+    const out = join(opts.input, name);
+    const before = readFileSync(out);
+    const port = fake(yes, yes);
+    const result = await port.run({ ...opts, out }).catch((error: unknown) => error);
+    expect(readFileSync(out).equals(before)).toBe(true);
+    expect(result).toMatchObject({ code: "EXT_RUN_OUTPUT_ALIASES_INPUT" });
+    expect(port.seats()).toEqual([]);
+  },
+);
+
+it("r3_refuses_output_reached_through_a_symlink_before_locking", async () => {
+  const opts = fixture();
+  symlinkSync(resolve(opts.catalog), opts.out);
+  const before = readFileSync(opts.catalog);
+  const lock = opts.out + ".lock";
+  writeFileSync(lock, "existing lock");
+  const port = fake(yes, yes);
+  await expect(port.run(opts)).rejects.toMatchObject({ code: "EXT_RUN_OUTPUT_ALIASES_INPUT" });
+  expect(readFileSync(opts.catalog)).toEqual(before);
+  expect(readFileSync(lock, "utf8")).toBe("existing lock");
+  expect(port.seats()).toEqual([]);
+});
+
+it("r3_refuses_output_target_used_by_a_symlinked_input_source", async () => {
+  const opts = fixture();
+  const source = join(opts.input, "sources", `${sourceSha256}.txt`);
+  renameSync(source, opts.out);
+  symlinkSync(resolve(opts.out), source);
+  const port = fake(yes, yes);
+  const result = await port.run(opts).catch((error: unknown) => error);
+  expect(readFileSync(opts.out, "utf8")).toBe(text);
+  expect(result).toMatchObject({ code: "EXT_RUN_OUTPUT_ALIASES_INPUT" });
+  expect(port.seats()).toEqual([]);
+});
+
+it.each([
+  ["empty file", ""],
+  ["unterminated first row", '{"unitId":"'],
+  ["non-ledger first line and partial tail", '{}\n{"unitId":"'],
+])("r3_preserves_existing_output_with_%s", async (_description, existing) => {
+  const opts = fixture();
+  writeFileSync(opts.out, existing);
+  const port = fake(yes, yes);
+  const result = await port.run(opts).catch((error: unknown) => error);
+  expect(readFileSync(opts.out, "utf8")).toBe(existing);
+  expect(result).toMatchObject({ code: "INVALID_EXT_RESUME" });
+  expect(port.seats()).toEqual([]);
 });
 
 it("r1_live_lock_refuses_concurrency_and_interrupted_run_keeps_completed_line", async () => {

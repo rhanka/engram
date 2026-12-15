@@ -1,4 +1,4 @@
-import { closeSync, existsSync, openSync, readFileSync, truncateSync, writeSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, realpathSync, truncateSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical.js";
@@ -34,7 +34,21 @@ function decode(text: string, code: string): unknown {
   try { return JSON.parse(text); }
   catch { return failCli(code, "invalid JSON"); }
 }
-export function loadExtRun(input: string, catalog: string, id: string) {
+function refuseInputAlias(out: string, inputPaths: ReadonlySet<string>): void {
+  let resolvedOut: string;
+  try {
+    resolvedOut = realpathSync.native(out);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") { return; }
+    throw error;
+  }
+  for (const path of inputPaths) {
+    if (resolvedOut === realpathSync.native(path)) {
+      failCli("EXT_RUN_OUTPUT_ALIASES_INPUT", "output resolves to an input file");
+    }
+  }
+}
+export function loadExtRun(input: string, catalog: string, id: string, out: string) {
   const parsed = catalogSchema.safeParse(decode(readFileSync(catalog, "utf8"), "INVALID_JUDGE_CATALOG"));
   if (!parsed.success) { failCli("INVALID_JUDGE_CATALOG", "expected a versioned catalog with unique entry IDs"); }
   const entry = parsed.data.entries.find((candidate) => candidate.id === id);
@@ -45,12 +59,16 @@ export function loadExtRun(input: string, catalog: string, id: string) {
   }
   const trio = validateCatalogTrio(PRODUCTION_SEAT_REGISTRY, entry);
   if (!trio.ok) { failCli("INVALID_JUDGE_CATALOG", trio.reason ?? "invalid pinned seats"); }
-  const [units, manifest] = [readFileSync(join(input, "units.jsonl"), "utf8"), readFileSync(join(input, "manifest.json"), "utf8")];
+  const unitsPath = join(input, "units.jsonl");
+  const manifestPath = join(input, "manifest.json");
+  const sourcePath = (sha: string) => join(input, "sources", `${sha}.txt`);
+  const [units, manifest] = [readFileSync(unitsPath, "utf8"), readFileSync(manifestPath, "utf8")];
   const bundle = readExtInput(units, manifest, {
     absenceTokens: new Set(Object.keys(entry.absenceTokens)),
-    resolveSource: (sha) => readFileSync(join(input, "sources", `${sha}.txt`), "utf8"),
+    resolveSource: (sha) => readFileSync(sourcePath(sha), "utf8"),
   });
   if (!bundle.ok) { failCli(bundle.refusals[0]?.code ?? "INVALID_EXT_INPUT_SCHEMA", "input bundle was refused"); }
+  refuseInputAlias(out, new Set([catalog, unitsPath, manifestPath, ...bundle.units.map((unit) => sourcePath(unit.sourceSha256))]));
   return { bundle, entry, inputDigest: digestOfPreimage({ units, manifest, entry }) };
 }
 const triples = Object.values(REASON_ROWS_BY_KIND).flat();
@@ -120,6 +138,7 @@ function readLedger(out: string, binding: LedgerBinding): ReadonlySet<string> {
   if (!existsSync(out)) { return new Set(); }
   const bytes = readFileSync(out);
   const completedSize = bytes.lastIndexOf(0x0a) + 1;
+  if (completedSize === 0) { failCli("INVALID_EXT_RESUME", "existing output has no complete ledger row"); }
   const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
   const done = new Set<string>();
   let start = 0;
