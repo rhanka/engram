@@ -2,13 +2,13 @@
 import type { EngramDiagnostic } from "../ontology-guardian/diagnostics.js";
 import type { NodeRow, StandardRow } from "./rows.js";
 
-export const MAPPING_MATCH_VALUES = ["same", "org-broader", "org-narrower", "partial", "no-counterpart"] as const;
+export const MAPPING_MATCH_VALUES = Object.freeze(["same", "org-broader", "org-narrower", "partial", "no-counterpart"] as const);
 export type MappingMatch = (typeof MAPPING_MATCH_VALUES)[number];
 
-export const MAPPING_BASIS_VALUES = ["label", "definition", "structure", "expert"] as const;
+export const MAPPING_BASIS_VALUES = Object.freeze(["label", "definition", "structure", "expert"] as const);
 export type MappingBasis = (typeof MAPPING_BASIS_VALUES)[number];
 
-export const MAPPING_COLUMNS = [
+export const MAPPING_COLUMNS = Object.freeze([
   "id",
   "org_ref",
   "reference_ref",
@@ -17,7 +17,7 @@ export const MAPPING_COLUMNS = [
   "match",
   "basis",
   "note",
-] as const;
+] as const);
 
 export interface MappingRow {
   readonly id: string;
