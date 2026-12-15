@@ -5,9 +5,10 @@ import { digestOf, keepCandidate, verifyVerdict, type Consumer } from "./oracle.
 import { indexRecords, type DeclarationRecord } from "./record.js";
 import { requiredRoles, verify } from "./receipt.js";
 import { IDENT, isHex64, isRecord, refuse, type Refusal } from "./signed.js";
+import { carriedAnnexFault, evidenceBindFault, identityFault } from "./compat-bind.js";
 
 export const COMPAT_FORMAT = "engram.refstd-compat/1";
-export const CLAIM_ROLES = ["bridge", "code-lists", "codec-tables", "core", "corpus", "mutations", "registry", "reviews", "schema-closure"] as const;
+export const CLAIM_ROLES = Object.freeze(["bridge", "code-lists", "codec-tables", "core", "corpus", "mutations", "registry", "reviews", "schema-closure"] as const);
 export type ClaimRole = (typeof CLAIM_ROLES)[number];
 export interface CompatClaim { format: typeof COMPAT_FORMAT; standard: string; release: string; scope: string; pins: Readonly<Record<ClaimRole, string>> }
 export interface CarriedEntry { path: string; review: string; annexDigest: string }
@@ -94,6 +95,8 @@ export function checkClaim(claimRaw: unknown, evidenceRaw: unknown, trustRaw: un
     const trust = snapTrust(trustRaw);
     if (!("issuersCsv" in trust)) return trust;
     for (const role of CLAIM_ROLES) { if (ev.current[role] !== claim.value.pins[role]) return refuse("refstd-compat-stale", `role ${role} digest changed since the claim pin`); }
+    const idFault = identityFault(claim.value, ev.bridgeRows, trust.oracleFamily);
+    if (idFault) return idFault;
     const indexed = indexRecords(ev.records);
     if (!indexed.ok) return refuse(indexed.code, indexed.message);
     const paths = new Set(indexed.value.byPath.keys());
@@ -107,11 +110,15 @@ export function checkClaim(claimRaw: unknown, evidenceRaw: unknown, trustRaw: un
       if (c.review === "") return refuse("refstd-compat-carried-unreviewed", `carried record ${c.path} has no review receipt`);
       const v = verify(c.review, { issuersCsv: trust.issuersCsv, verifiersCsv: trust.verifiersCsv, ratifications: trust.ratifications, expectedInputs: g2Inputs, expectedAnnexDigest: c.annexDigest, ownerPublicKey: trust.ownerPublicKey });
       if (!v.ok) return refuse("refstd-compat-carried-unreviewed", `carried record ${c.path} review refused: ${v.code}`);
+      const annexFault = carriedAnnexFault(ev.carried, c);
+      if (annexFault) return annexFault;
     }
     const pin = claim.value.pins["schema-closure"];
     const corpusFault = checkMessages(ev.corpus, "corpus", trust, pin); if (corpusFault) return corpusFault;
     const mutationFault = checkMessages(ev.mutations, "mutations", trust, pin); if (mutationFault) return mutationFault;
-    for (const w of ev.wording) { if (w.includes("%") || /lossless\s+for\s+every/i.test(w)) return refuse("refstd-compat-wording-refused", `refused wording: ${w}`); }
+    const bindFault = evidenceBindFault(claim.value.pins, ev);
+    if (bindFault) return bindFault;
+    for (const w of ev.wording) { if (/%|percent|per[\s-]+cent|lossless\s+for\s+every/i.test(w)) return refuse("refstd-compat-wording-refused", `refused wording: ${w}`); }
     const n = paths.size;
     const declarations = `Declarations: ${n} of ${n} recorded and disposed`;
     const behaviour = `behaviour: ${ev.corpus.length} of ${ev.corpus.length} corpus messages, ${ev.criteria} criteria, bound ${ev.bound}`;

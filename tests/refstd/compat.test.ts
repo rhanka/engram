@@ -1,10 +1,10 @@
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { canonicalizeJcs } from "../../engram-memory/canonical-json.js";
-import { buildClaim, checkClaim, type CompatClaim } from "../../src/refstd/compat.js";
+import { buildClaim, CLAIM_ROLES, checkClaim, type CompatClaim } from "../../src/refstd/compat.js";
 import type { MappingRow } from "../../src/refstd/mapping-types.js";
 import { fakeOracle } from "../../src/refstd/oracle.js";
-import type { DeclarationRecord } from "../../src/refstd/record.js";
+import { recordDigest, type DeclarationRecord } from "../../src/refstd/record.js";
 import { BINDINGS, requiredRoles, sign, signRatification, type ReceiptKind, type UnsignedReceipt } from "../../src/refstd/receipt.js";
 
 const dg = (s: string): string => createHash("sha256").update(s).digest("hex");
@@ -17,10 +17,13 @@ const RECORDS: DeclarationRecord[] = [
   { kind: "element", path: P2, name: `{${NS}}id`, min: 1, max: 1, type: "string", nillable: false, default: null, fixed: null },
   { kind: "element", path: P3, name: `{${NS}}note`, min: 0, max: 1, type: "string", nillable: false, default: null, fixed: null },
 ];
+const row = (path: string, id: string): MappingRow => ({ id, org_ref: "core:doc", reference_ref: path, reference_standard: "std-a", reference_version: "1", match: "same", basis: "expert", note: "" });
 const ROLES = ["bridge", "code-lists", "codec-tables", "core", "corpus", "mutations", "registry", "reviews", "schema-closure"];
-const PINS: Record<string, string> = Object.fromEntries(ROLES.map((r) => [r, dg("pin-" + r)]));
+const recordPin = recordDigest(RECORDS);
+if (!recordPin.ok) throw new Error("record pin refused");
+const PINS: Record<string, string> = { ...Object.fromEntries(ROLES.map((r) => [r, dg("pin-" + r)])), "schema-closure": recordPin.value, bridge: dg(canonicalizeJcs([row(P1, "b-1"), row(P2, "b-2")])) };
 const PIN = PINS["schema-closure"]!;
-const ANNEX = dg("annex-reviews");
+const ANNEX = dg(P3);
 const VER = { name: "verifier-a", version: "1.2.3", package_digest: dg("pkg-a"), configuration_digest: dg("cfg-a") };
 const owner = generateKeyPairSync("ed25519");
 const issuer = generateKeyPairSync("ed25519");
@@ -45,12 +48,14 @@ function reviewBytes(key: typeof issuer.privateKey): string {
 const REVIEW = reviewBytes(issuer.privateKey);
 const MSG = "<a>1</a>";
 const MUT = "<a>2</a>";
-const fake = fakeOracle({ validator: "validator-a", privateKey: validator.privateKey, rules: [{ candidate: MSG, verdict: "valid" }, { candidate: MUT, verdict: "invalid" }] });
+const SUB = "<a>9</a>";
+const fake = fakeOracle({ validator: "validator-a", privateKey: validator.privateKey, rules: [{ candidate: MSG, verdict: "valid" }, { candidate: MUT, verdict: "invalid" }, { candidate: SUB, verdict: "valid" }] });
 function oracleReceipt(xml: string): string {
   const claim = fake.check({ family: "family-x", candidate: xml, pin: PIN }) as { receipt: string };
   return claim.receipt;
 }
-const row = (path: string, id: string): MappingRow => ({ id, org_ref: "core:doc", reference_ref: path, reference_standard: "std-a", reference_version: "1", match: "same", basis: "expert", note: "" });
+PINS["corpus"] = dg(canonicalizeJcs([{ xml: MSG, receipt: oracleReceipt(MSG) }]));
+PINS["mutations"] = dg(canonicalizeJcs([{ xml: MUT, receipt: oracleReceipt(MUT) }]));
 function evidence(over: Record<string, unknown> = {}) {
   return { current: { ...PINS }, records: RECORDS, bridgeRows: [row(P1, "b-1"), row(P2, "b-2")], carried: [{ path: P3, review: REVIEW, annexDigest: ANNEX }], corpus: [{ xml: MSG, receipt: oracleReceipt(MSG) }], mutations: [{ xml: MUT, receipt: oracleReceipt(MUT) }], wording: [] as string[], bound: 2, criteria: 3, ...over };
 }
@@ -113,5 +118,32 @@ describe("compat claim: RED refusals", () => {
     const ev = evidence();
     Object.defineProperty(ev, "wording", { enumerable: true, get: () => { throw new Error("hostile"); } });
     expect(checkClaim(freshClaim(), ev, TRUST)).toMatchObject({ ok: false, code: "refstd-compat-malformed" });
+  });
+});
+
+describe("compat claim: r1 review witnesses", () => {
+  it("r1_ refuses empty corpus and mutations under unchanged pins, and a substituted valid corpus message", () => {
+    expect(check({ corpus: [], mutations: [] })).toMatchObject({ ok: false, code: "refstd-compat-stale" });
+    expect(check({ corpus: [{ xml: SUB, receipt: oracleReceipt(SUB) }] })).toMatchObject({ ok: false, code: "refstd-compat-stale" });
+  });
+  it("r1_ refuses one carried-count review reused for two carried records", () => {
+    expect(check({ bridgeRows: [row(P1, "b-1")], carried: [P2, P3].map((path) => ({ path, review: REVIEW, annexDigest: ANNEX })) })).toMatchObject({ ok: false, code: "refstd-compat-carried-unreviewed" });
+  });
+  it("r1_ refuses a claim identity disconnected from the verified profile", () => {
+    expect(checkClaim({ ...freshClaim(), standard: "std-b", release: "2", scope: "family-y" }, evidence(), TRUST)).toMatchObject({ ok: false, code: "refstd-compat-identity-mismatch" });
+    expect(checkClaim({ ...freshClaim(), standard: "std-b" }, evidence(), TRUST)).toMatchObject({ ok: false, code: "refstd-compat-identity-mismatch" });
+  });
+  it("r1_ CLAIM_ROLES cannot lose the schema-closure role at runtime", () => {
+    let popped: string | undefined;
+    try { popped = (CLAIM_ROLES as unknown as string[]).pop(); } catch { popped = undefined; }
+    const intact = CLAIM_ROLES.length === 9 && (CLAIM_ROLES as readonly string[]).includes("schema-closure");
+    if (popped !== undefined) (CLAIM_ROLES as unknown as string[]).push(popped);
+    expect(intact).toBe(true);
+    const pins = { ...PINS };
+    delete pins["schema-closure"];
+    expect(buildClaim({ format: "engram.refstd-compat/1", standard: "std-a", release: "1", scope: "family-x", pins })).toMatchObject({ ok: false, code: "refstd-compat-malformed" });
+  });
+  it("r1_ refuses the textual percentage wording", () => {
+    expect(check({ wording: ["100 percent of messages"] })).toMatchObject({ ok: false, code: "refstd-compat-wording-refused" });
   });
 });
