@@ -7,32 +7,12 @@ import type { CodecDiagnostic } from "./port.js";
 import { invalid, isRecord, join } from "./check-internal.js";
 import type { ProjectionInput } from "./project-input.js";
 import { checkKey, nonBlankField, resolvedRef, sortedKeys } from "./project-shared.js";
+import { checkNestingTree, resolveNestedBy, zonesOf } from "./project-nesting.js";
+import { occurrenceCollapsedOf, occurrenceParentOf } from "./project-occurrence-parent.js";
 import type { TraceLog } from "./project-trace.js";
 import type { TraceSegment } from "./project-leaves.js";
 
 const VIEW: TraceSegment[] = ["viewDocument"];
-
-function parentOf(
-  input: ProjectionInput,
-  record: Record<string, unknown>,
-  path: string,
-  at: readonly TraceSegment[],
-  log: TraceLog,
-  diagnostics: CodecDiagnostic[],
-): string | undefined {
-  const group = record.group;
-  if (group === undefined) return undefined;
-  if (!nonBlankField(group, join(path, "group"), diagnostics)) return undefined;
-  const holder = input.groups[group];
-  if (!isRecord(holder)) {
-    diagnostics.push(invalid(join("viewDocument.groups", group), "a group is an object"));
-    return undefined;
-  }
-  if (!nonBlankField(holder.occurrence, join(join("viewDocument.groups", group), "occurrence"), diagnostics)) {
-    return undefined;
-  }
-  return log.copy(at, [...VIEW, "groups", group, "occurrence"], holder.occurrence);
-}
 
 function nodesOf(
   input: ProjectionInput,
@@ -52,11 +32,18 @@ function nodesOf(
     if (!resolvedRef(record.entity, input.entities, join(path, "entity"), diagnostics)) continue;
     const nodeAt: TraceSegment[] = [...at, nodes.length];
     const from: TraceSegment[] = [...VIEW, "entityOccurrences", key];
-    const parent = parentOf(input, record, path, [...nodeAt, "parent"], log, diagnostics);
+    const parent = occurrenceParentOf(input, record, path, [...nodeAt, "parent"], log, diagnostics, key);
+    if (parent === undefined && record.nestedBy !== undefined) diagnostics.push({ kind: "refused", code: "codec-nesting-invalid-tree", message: `occurrence ${key} declares nestedBy without a parent occurrence`, path: join(path, "nestedBy") });
+    if (parent === undefined && record.nestingType !== undefined) diagnostics.push({ kind: "refused", code: "codec-nesting-invalid-relation", message: `occurrence ${key} declares nestingType without a parent occurrence`, path: join(path, "nestingType") });
+    if (parent === undefined && typeof record.group === "string" && isRecord(input.groups[record.group]) && (input.groups[record.group] as Record<string, unknown>).nestedBy !== undefined) diagnostics.push({ kind: "refused", code: "codec-nesting-invalid-tree", message: `occurrence ${key} declares a group nestedBy without a parent occurrence`, path: join(join("viewDocument.groups", record.group), "nestedBy") });
+    const nestedBy = parent === undefined ? undefined : resolveNestedBy(input, log, diagnostics, [...nodeAt, "nestedBy"], key, record, parent);
+    const collapsed = occurrenceCollapsedOf(input, log, diagnostics, nodeAt, key);
     nodes.push({
       occurrence: log.copy([...nodeAt, "occurrence"], [...from, "id"], key),
       entity: log.copy([...nodeAt, "entity"], [...from, "entity"], record.entity),
       ...(parent === undefined ? {} : { parent }),
+      ...(nestedBy === undefined ? {} : { nestedBy }),
+      ...(collapsed === undefined ? {} : { collapsed }),
     });
   }
   if (nodes.length === 0) log.empty(at, [...VIEW, "entityOccurrences"]);
@@ -134,13 +121,16 @@ export function projectViews(
   diagnostics: CodecDiagnostic[],
 ): readonly PivotView[] {
   const at: TraceSegment[] = ["views", 0];
+  checkNestingTree(input, diagnostics);
   const nodes = nodesOf(input, [...at, "nodes"], log, diagnostics);
   const edges = edgesOf(input, [...at, "edges"], log, diagnostics);
+  const zones = zonesOf(input, log, diagnostics, [...at, "zones"]);
   return [{
     view: log.copy([...at, "view"], [...VIEW, "viewId"], input.viewId),
     name: log.copy([...at, "name"], ["metadata", "label"], input.label),
     kind: log.copy([...at, "kind"], ["metadata", "kind"], input.kind),
     nodes,
     edges,
+    ...(zones === undefined ? {} : { zones }),
   }];
 }
