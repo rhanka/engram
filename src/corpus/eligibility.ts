@@ -12,7 +12,8 @@ export const ACK_SCHEMA = "engram_corpus_dependent_state_ack_v1", ACK_DOMAIN = "
 /** The one authority that records this acknowledgment (GraphLM rulings §11): a free string proves no provenance. */
 export const ACK_AUTHORITY = "graphlm";
 export type ManagedPath = "select" | "fresh" | "cached" | "pin";
-export type ManagedError = "revoked" | "withdrawn" | "unmaterialized";
+/** "unregistered" closes a handle this module never opened: a copy of one is not a resolver of the scope. */
+export type ManagedError = "revoked" | "withdrawn" | "unmaterialized" | "unregistered";
 /** The one support a surface serves: the assertion that selected it, and the evidence its bytes live at. */
 export interface Support { readonly assertion_id: string; readonly evidence_id: string }
 export interface CachedSupport extends Support { readonly byte_length: string }
@@ -37,8 +38,16 @@ export type WithdrawResult = { readonly status: "ok"; readonly invalidate: reado
 const refused = (code: string, detail: string): Refusal => ({ status: "refused", code: `corpus-eligibility-${code}`, detail });
 const text = (v: unknown): v is string => typeof v === "string" && v.length > 0;
 const record = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const ACK_KEYS = "authority,dependent_manifests,pin_ref,purpose_ref,schema,scope_ref", exactKeys = (v: object, keys: string): boolean => Reflect.ownKeys(v).map(String).sort().join(",") === keys;
+/** Own keys are compared as sorted strings with their width: a comma-joined image lets one key stand for several. */
+const exactKeys = (v: object, keys: readonly string[]): boolean => {
+  const own = Reflect.ownKeys(v).map(String).sort(), want = [...keys].sort();
+  return own.length === want.length && own.every((key, index) => key === want[index]);
+};
+const ACK_KEYS = ["authority", "dependent_manifests", "pin_ref", "purpose_ref", "schema", "scope_ref"],
+  ENVELOPE_KEYS = ["body", "receipt_digest"];
 const LEDGERS = new Map<string, Withdrawal>(), FACADE_OF = new WeakMap<ManagedHandle, Withdrawal>();
+/** Only a handle this module opened carries a ledger: a copy that lost its registration is no resolver at all. */
+const ledgerOf = (managed: ManagedHandle): Withdrawal | null => FACADE_OF.get(managed) ?? null;
 /** Every resolver of one scope shares its ledger, so a withdrawal recorded by one excludes it on all of them. */
 export function scopeLedger(scopeRef: string): Withdrawal {
   let held = LEDGERS.get(scopeRef);
@@ -51,7 +60,7 @@ export function scopeLedger(scopeRef: string): Withdrawal {
 function acknowledged(raw: unknown, handle: PinnedHandle): string[] | Refusal {
   const pin = handle.pin;
   if (raw === undefined || raw === null) return refused("unacknowledged", `${pin.purpose_ref} carries no recorded dependent-state invalidation acknowledgment`);
-  if (!record(raw) || !exactKeys(raw, "body,receipt_digest")) return refused("acknowledgment", "an acknowledgment is exactly {body, receipt_digest}");
+  if (!record(raw) || !exactKeys(raw, ENVELOPE_KEYS)) return refused("acknowledgment", "an acknowledgment is exactly {body, receipt_digest}");
   const body = record(raw["body"]) ? raw["body"] : null;
   if (body === null) return refused("acknowledgment", "an acknowledgment carries a body object");
   if (!exactKeys(body, ACK_KEYS) || body["schema"] !== ACK_SCHEMA) return refused("acknowledgment", `an acknowledgment body is the closed ${ACK_SCHEMA} record`);
@@ -74,8 +83,9 @@ export function openManaged(input: OpenManaged): OpenResult {
     const { handle, binding } = (record(input) ? input : {}) as OpenManaged;
     if (typeof handle !== "object" || handle === null || handle.closed === true) return refused("closed", "a closed checked handle opens no managed resolver");
     if (!record(handle.pin) || !text(handle.pin.scope_ref) || !text(handle.pin.purpose_ref)) return refused("closed", "a checked handle pins the scope and purpose it opens");
-    code = "binding"; if (!record(binding) || typeof binding.revocable !== "boolean") return refused("binding", "a binding declares whether its source is revocable");
-    code = "acknowledgment"; const manifests = binding.revocable ? acknowledged(binding.acknowledgment, handle) : [];
+    code = "binding"; const isRevocable = record(binding) ? binding.revocable : undefined;
+    if (typeof isRevocable !== "boolean") return refused("binding", "a binding declares whether its source is revocable");
+    code = "acknowledgment"; const manifests = isRevocable ? acknowledged(binding.acknowledgment, handle) : [];
     if (!Array.isArray(manifests)) return manifests;
     const managed: ManagedHandle = { handle, binding, manifests: Object.freeze([...manifests]), revoked: false,
       cache: new Map(), withdrawal: scopeLedger(handle.pin.scope_ref) };
@@ -87,11 +97,13 @@ const leaseHeld = (managed: ManagedHandle, stage: LeaseStage): boolean => {
   try { if (managed.revoked) return false; checkLease(managed.handle, stage); return true; } catch { return false; }
 };
 const withdrawn = (managed: ManagedHandle, support: Support): boolean => {
-  const ledger = FACADE_OF.get(managed);
-  return ledger !== undefined && (ledger.has(support.assertion_id) || ledger.has(support.evidence_id));
+  const ledger = ledgerOf(managed);
+  return ledger !== null && (ledger.has(support.assertion_id) || ledger.has(support.evidence_id));
 };
+/** An unregistered handle answers no question but the terminal one: it is refused before any stage is checked. */
 const exclusion = (managed: ManagedHandle, support: Support | null, stage: LeaseStage): ManagedError | null =>
-  !leaseHeld(managed, stage) ? "revoked" : support !== null && withdrawn(managed, support) ? "withdrawn" : null;
+  ledgerOf(managed) === null ? "unregistered" : !leaseHeld(managed, stage) ? "revoked"
+    : support !== null && withdrawn(managed, support) ? "withdrawn" : null;
 const base = (managed: ManagedHandle, path: ManagedPath): ManagedResult => ({ status: "ok", coverage: "complete", error: null, path, handle_id: managed.handle.handle_id, selected: [], evidence_id: null, cache_key: null, disclosed_bytes: "0", invalidate: [] });
 const zero = (managed: ManagedHandle, path: ManagedPath, error: ManagedError): ManagedResult => ({ ...base(managed, path), status: "error", coverage: "unknown", error, invalidate: managed.manifests });
 /** The terminal check runs before the stage it guards: an excluded surface never reads and never discloses. */
@@ -122,9 +134,10 @@ export function discloseManaged(managed: ManagedHandle, candidate: HopResolution
 }
 /** A cached reuse, or an old pin's reuse: an excluded entry is dropped, and a gone key is a zero-byte refusal. */
 export function reuse(managed: ManagedHandle, key: string, path: "cached" | "pin"): ManagedResult {
-  const stage: LeaseStage = path === "cached" ? "cache" : "disclosure";
-  const held = managed.cache.get(key);
-  if (held === undefined) return zero(managed, path, leaseHeld(managed, stage) ? "unmaterialized" : "revoked");
+  const stage: LeaseStage = path === "cached" ? "cache" : "disclosure", unregistered = ledgerOf(managed) === null;
+  const held = unregistered ? undefined : managed.cache.get(key);
+  if (held === undefined) return zero(managed, path, unregistered ? "unregistered"
+    : leaseHeld(managed, stage) ? "unmaterialized" : "revoked");
   const result = guarded(managed, path, held, stage, () => ({ ...base(managed, path), evidence_id: held.evidence_id,
     cache_key: key, disclosed_bytes: held.byte_length }));
   if (result.status === "error") managed.cache.delete(key);
@@ -134,11 +147,14 @@ export function reuse(managed: ManagedHandle, key: string, path: "cached" | "pin
  * held entry stays until its next reuse, which reports the withdrawal and then drops it. */
 export function withdraw(managed: ManagedHandle, support: string): WithdrawResult {
   if (!text(support)) return refused("bad-withdrawal", "a withdrawal names one assertion or evidence ID");
-  FACADE_OF.get(managed)?.withdraw(support);
+  const ledger = ledgerOf(managed);
+  if (ledger === null) return refused("unregistered", "a managed handle that this module did not open records no withdrawal");
+  ledger.withdraw(support);
   return { status: "ok", invalidate: managed.manifests };
 }
 /** Revoke the lease after candidate selection: terminal here, and gone from the authority that issued it. */
 export function revokeLease(managed: ManagedHandle): void {
+  if (ledgerOf(managed) === null) return;
   managed.revoked = true;
   managed.handle.authority.leases.delete(managed.handle.lease.lease_id);
 }
