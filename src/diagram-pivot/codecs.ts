@@ -7,7 +7,8 @@
 // closed results it reads from a codec, and the qualification registry. The raw
 // tokenizer stays internal, so no entry publishes a lexical surface without the
 // reader's bounds.
-// No codec is registered here (E3 adds the first).
+// E3 adds the first codec, carrier-json: its descriptor is published here
+// and registration stays an explicit call on the registry above.
 export * from "./codes.js";
 export * from "./order.js";
 export * from "./port.js";
@@ -33,3 +34,6 @@ export * from "./xml-write.js";
 export * from "./gate.js";
 export * from "./gate-check.js";
 export * from "./codec-registry.js";
+export * from "./carrier-json/codec.js";
+export * from "./export.js";
+export * from "./import.js";
