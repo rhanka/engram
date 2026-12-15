@@ -49,7 +49,7 @@ describe("valid receipts", () => {
   it("sign refuses a repeated role", () => {
     const u = base("L1");
     const first = u.inputs[0]!;
-    expect(sign({ ...u, inputs: [first, first] }, iss.privateKey).ok).toBe(false);
+    expect(sign({ ...u, inputs: [...u.inputs, first] }, iss.privateKey).ok).toBe(false);
   });
 });
 
@@ -62,8 +62,8 @@ describe("binding matrix", () => {
       expect(codeOf(kind, forge(base(kind, { inputs: [...inputsFor(kind), { role: "extra-role", digest: dg("in-extra") }] })))).toMatchObject({ ok: false, code: "refstd-receipt-inputs" });
     });
     it(`${kind}: a repeated role is refused`, () => {
-      const first = inputsFor(kind)[0]!;
-      expect(codeOf(kind, forge(base(kind, { inputs: [first, first] })))).toMatchObject({ ok: false, code: "refstd-receipt-inputs" });
+      const inputs = [...inputsFor(kind), inputsFor(kind)[0]!];
+      expect(codeOf(kind, forge(base(kind, { inputs })))).toMatchObject({ ok: false, code: "refstd-receipt-inputs" });
     });
   }
 });
