@@ -1,7 +1,9 @@
 // Lot SC1: canonical vocabulary tables, object loader and semver-gate change classification (§SC1).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { classifyVocabChange, loadVocabulary, type VocabularyDoc } from "../src/status-confidence/vocabulary.js";
+import {
+  AXIS_IDS, CANONICAL, UNKNOWN_AXIS_VALUE, classifyVocabChange, loadVocabulary, type VocabularyDoc,
+} from "../src/status-confidence/vocabulary.js";
 import type { Result, ScDiagnostic } from "../src/status-confidence/diagnostics.js";
 
 const FORMAT = "engram.annotation-vocab/v1";
@@ -77,13 +79,51 @@ describe("loadVocabulary", () => {
         result = loadVocabulary(input);
       }).not.toThrow();
       expect(result?.ok).toBe(false);
-      expect(codes(result!)).toHaveLength(1);
-      expect(codes(result!)[0]?.startsWith("SC_VOCAB_")).toBe(true);
+      expect(codes(result!)).toEqual(["SC_VOCAB_MALFORMED"]);
     }
     expect(codes(loadVocabulary(cyclic))).toEqual(["SC_VOCAB_MALFORMED"]);
     expect(codes(loadVocabulary({ format: "engram.annotation-vocab/v2", version: "1.0.0", axes: {} }))).toEqual([
       "SC_VOCAB_FORMAT",
     ]);
+  });
+
+  it("r1_axis-ids-and-exported-tables-frozen", () => {
+    expect(Object.isFrozen(AXIS_IDS)).toBe(true);
+    const mutable = AXIS_IDS as unknown as string[];
+    let refused = false;
+    try {
+      mutable.push("scent");
+    } catch {
+      refused = true;
+    }
+    if (mutable.length > 7) mutable.pop();
+    expect(refused).toBe(true);
+    expect(AXIS_IDS).toHaveLength(7);
+    expect(loadVocabulary(raw("1.0.0")).ok).toBe(true);
+    expect(codes(loadVocabulary(raw("1.0.0", { ...minimal, scent: { values: ["primary"] } })))).toEqual([
+      "SC_VOCAB_UNKNOWN_AXIS",
+    ]);
+    expect(Object.isFrozen(CANONICAL)).toBe(true);
+    expect(Object.isFrozen(CANONICAL.reality.values)).toBe(true);
+    expect(Object.isFrozen(CANONICAL.reality.basis.existing)).toBe(true);
+    expect(Object.isFrozen(UNKNOWN_AXIS_VALUE)).toBe(true);
+    expect(Object.isFrozen(UNKNOWN_AXIS_VALUE.reality)).toBe(true);
+  });
+
+  it("r1_wrong-scalar-types-are-malformed", () => {
+    expect(codes(loadVocabulary({ format: 42, version: "1.0.0", axes: minimal }))).toEqual(["SC_VOCAB_MALFORMED"]);
+    expect(codes(loadVocabulary({ format: null, version: "1.0.0", axes: minimal }))).toEqual(["SC_VOCAB_MALFORMED"]);
+    expect(codes(loadVocabulary({ format: FORMAT, version: 42, axes: minimal }))).toEqual(["SC_VOCAB_MALFORMED"]);
+    expect(codes(loadVocabulary({ format: FORMAT, version: null, axes: minimal }))).toEqual(["SC_VOCAB_MALFORMED"]);
+    const badBasisType = { ...minimal, reality: {
+      values: ["existing", "unknown"], basis: { existing: [42], unknown: ["unknown"] },
+    } };
+    expect(codes(loadVocabulary(raw("1.0.0", badBasisType)))).toEqual(["SC_VOCAB_MALFORMED"]);
+    const badBasisCode = { ...minimal, reality: {
+      values: ["existing", "unknown"], basis: { existing: ["bogus"], unknown: ["unknown"] },
+    } };
+    expect(codes(loadVocabulary(raw("1.0.0", badBasisCode)))).toEqual(["SC_VOCAB_UNKNOWN_CODE"]);
+    expect(codes(loadVocabulary(raw("")))).toEqual(["SC_VOCAB_FORMAT"]);
   });
 });
 
@@ -112,5 +152,9 @@ describe("classifyVocabChange", () => {
 
   it("none-on-identical-document", () => {
     expect(classifyVocabChange(doc("1.0.0"), doc("1.0.0"))).toEqual({ ok: true, value: "none" });
+  });
+
+  it("r1_patch-unchanged-content-is-none", () => {
+    expect(classifyVocabChange(doc("1.0.0"), doc("1.0.1"))).toEqual({ ok: true, value: "none" });
   });
 });

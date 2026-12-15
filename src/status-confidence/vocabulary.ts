@@ -10,7 +10,7 @@ import { ok, refusal, refuse, type Result } from "./diagnostics.js";
 export const VOCAB_FORMAT = "engram.annotation-vocab/v1" as const;
 
 /** The closed axis set, in the plan's order: a document declares every one of them. */
-export const AXIS_IDS = ["reality", "source-nature", "validation", "authority", "scope", "fidelity", "attribution"] as const;
+export const AXIS_IDS = deepFreeze(["reality", "source-nature", "validation", "authority", "scope", "fidelity", "attribution"] as const);
 export type AxisId = (typeof AXIS_IDS)[number];
 
 /** The canonical tables: no document may declare a code, or a basis, outside them. */
@@ -88,7 +88,7 @@ function loadAxis(axis: AxisId, raw: unknown): Result<VocabularyAxis> {
     if (raw.basis !== undefined) return refusal("SC_VOCAB_BASIS_MISMATCH", `${at}.basis`, "only reality declares a basis pairing");
     return ok(deepFreeze({ values }));
   }
-  if (!isRecord(raw.basis)) return refusal("SC_VOCAB_BASIS_MISMATCH", `${at}.basis`, "reality requires a basis for every code");
+  if (!isRecord(raw.basis)) return refusal(raw.basis === undefined ? "SC_VOCAB_BASIS_MISMATCH" : "SC_VOCAB_MALFORMED", `${at}.basis`, "reality requires a basis plain object for every code");
   const admitted = CANONICAL.reality.basis as Readonly<Record<string, readonly string[]>>;
   const basis: Record<string, readonly string[]> = {};
   for (const [code, pairings] of Object.entries(raw.basis)) {
@@ -97,7 +97,8 @@ function loadAxis(axis: AxisId, raw: unknown): Result<VocabularyAxis> {
     if (!Array.isArray(pairings)) return refusal("SC_VOCAB_MALFORMED", where, "a basis must be an array of codes");
     if (pairings.length === 0) return refusal("SC_VOCAB_BASIS_MISMATCH", where, "a declared code admits at least one basis");
     for (const pairing of pairings) {
-      if (typeof pairing !== "string" || !BASIS_CODES.has(pairing)) return refusal("SC_VOCAB_UNKNOWN_CODE", where, "the canonical table has no such basis code");
+      if (typeof pairing !== "string") return refusal("SC_VOCAB_MALFORMED", where, "a basis code must be a string");
+      if (!BASIS_CODES.has(pairing)) return refusal("SC_VOCAB_UNKNOWN_CODE", where, "the canonical table has no such basis code");
       if (!(admitted[code] ?? []).includes(pairing)) return refusal("SC_VOCAB_BASIS_MISMATCH", where, "this code does not admit that basis");
     }
     basis[code] = Object.freeze([...new Set(pairings as string[])].sort());
@@ -113,8 +114,10 @@ export function loadVocabulary(input: unknown): Result<VocabularyDoc> {
   const raw = projected.value;
   if (!isRecord(raw)) return refusal("SC_VOCAB_MALFORMED", "vocabulary", "a vocabulary must be a plain object");
   if (Object.keys(raw).some((key) => !ROOT_KEYS.has(key))) return refusal("SC_VOCAB_FORMAT", "vocabulary", "the format declares format, version and axes only");
+  if (typeof raw.format !== "string") return refusal("SC_VOCAB_MALFORMED", "format", "format must be a string");
   if (raw.format !== VOCAB_FORMAT) return refusal("SC_VOCAB_FORMAT", "format", `format must be ${VOCAB_FORMAT}`);
-  if (typeof raw.version !== "string" || raw.version !== raw.version.trim() || raw.version === "") return refusal("SC_VOCAB_FORMAT", "version", "version must be a non-empty trimmed string");
+  if (typeof raw.version !== "string") return refusal("SC_VOCAB_MALFORMED", "version", "version must be a string");
+  if (raw.version !== raw.version.trim() || raw.version === "") return refusal("SC_VOCAB_FORMAT", "version", "version must be a non-empty trimmed string");
   if (!isRecord(raw.axes)) return refusal("SC_VOCAB_MALFORMED", "axes", "axes must be a plain object");
   const axes: Partial<Record<AxisId, VocabularyAxis>> = {};
   for (const key of Object.keys(raw.axes).sort()) {

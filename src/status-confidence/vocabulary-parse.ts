@@ -8,16 +8,19 @@ const DELIMITERS = new Set([" ", "\t", "\n", "\r", ",", ":", "{", "}", "[", "]"]
 const ESCAPES = new Map([
   ["\"", "\""], ["\\", "\\"], ["/", "/"], ["b", "\b"], ["f", "\f"], ["n", "\n"], ["r", "\r"], ["t", "\t"],
 ]);
+const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 
 interface ScannedString {
   readonly value: string;
   readonly end: number;
 }
 
+type Stage = "keyOrEnd" | "keyReq" | "colon" | "valueReq" | "valueOrEnd" | "after";
+
 interface Frame {
   readonly object: boolean;
   readonly names: Set<string>;
-  expectName: boolean;
+  stage: Stage;
 }
 
 /** The name a string token spells, escapes decoded: `"a"` and `"\u0061"` are the same member name. */
@@ -25,6 +28,7 @@ function readString(text: string, start: number): ScannedString | null {
   let value = "";
   for (let index = start + 1; index < text.length; index += 1) {
     const char = text[index]!;
+    if (char.charCodeAt(0) < 0x20) return null;
     if (char === "\"") return { value, end: index + 1 };
     if (char !== "\\") {
       value += char;
@@ -49,60 +53,80 @@ function readString(text: string, start: number): ScannedString | null {
 
 /**
  * §0: a string/escape-aware token scan. A member name repeated in one object is refused with SC1's duplicate code —
- * each boundary maps it to its own `*_DUPLICATE_KEY`; text the scan cannot read is malformed, never a throw.
+ * each boundary maps it to its own `*_DUPLICATE_KEY`; text that is not exactly one well-formed JSON value is
+ * malformed, never a throw: bare tokens, unfinished frames and trailing garbage are all refused here.
  */
 export function scanJsonDuplicateKeys(text: string): Result<void> {
   if (typeof text !== "string") return refusal("SC_VOCAB_MALFORMED", "json", "the text must be a string");
-  const frames: Frame[] = [];
-  let index = 0;
   const malformed = (): Result<void> => refusal("SC_VOCAB_MALFORMED", "json", "not well-formed JSON text");
+  const frames: Frame[] = [];
+  let complete = false;
+  const expectsValue = (): boolean => {
+    const frame = frames[frames.length - 1];
+    if (frame === undefined) return !complete;
+    return frame.object ? frame.stage === "valueReq" : frame.stage === "valueOrEnd" || frame.stage === "valueReq";
+  };
+  const finishValue = (): void => {
+    const frame = frames[frames.length - 1];
+    if (frame === undefined) complete = true;
+    else frame.stage = "after";
+  };
+  let index = 0;
   while (index < text.length) {
     const char = text[index]!;
-    if (WHITESPACE.has(char)) {
-      index += 1;
-      continue;
-    }
+    if (WHITESPACE.has(char)) { index += 1; continue; }
+    if (complete && frames.length === 0) return malformed();
     const frame = frames[frames.length - 1];
     if (char === "{" || char === "[") {
-      frames.push({ object: char === "{", names: new Set(), expectName: char === "{" });
+      if (!expectsValue()) return malformed();
+      frames.push(char === "{" ? { object: true, names: new Set(), stage: "keyOrEnd" } : { object: false, names: new Set(), stage: "valueOrEnd" });
       index += 1;
       continue;
     }
     if (char === "}" || char === "]") {
-      if (frame === undefined || frame.object !== (char === "}")) return malformed();
+      const closable = frame !== undefined && frame.object === (char === "}")
+        && (frame.stage === "after" || frame.stage === "keyOrEnd" || frame.stage === "valueOrEnd");
+      if (!closable) return malformed();
       frames.pop();
+      finishValue();
       index += 1;
       continue;
     }
     if (char === ",") {
-      if (frame === undefined) return malformed();
-      if (frame.object) frame.expectName = true;
+      if (frame === undefined || frame.stage !== "after") return malformed();
+      frame.stage = frame.object ? "keyReq" : "valueReq";
       index += 1;
       continue;
     }
     if (char === ":") {
-      if (frame === undefined || !frame.object) return malformed();
-      frame.expectName = false;
+      if (frame === undefined || !frame.object || frame.stage !== "colon") return malformed();
+      frame.stage = "valueReq";
       index += 1;
       continue;
     }
     if (char === "\"") {
       const read = readString(text, index);
       if (read === null) return malformed();
-      if (frame !== undefined && frame.object && frame.expectName) {
+      if (frame !== undefined && frame.object && (frame.stage === "keyOrEnd" || frame.stage === "keyReq")) {
         if (frame.names.has(read.value)) return refusal("SC_VOCAB_DUPLICATE_KEY", "json", "one object repeats a member name");
         frame.names.add(read.value);
-        frame.expectName = false;
+        frame.stage = "colon";
+      } else {
+        if (!expectsValue()) return malformed();
+        finishValue();
       }
       index = read.end;
       continue;
     }
+    if (!expectsValue()) return malformed();
     let end = index;
     while (end < text.length && !DELIMITERS.has(text[end]!)) end += 1;
-    if (end === index) return malformed();
+    const token = text.slice(index, end);
+    if (token !== "true" && token !== "false" && token !== "null" && !NUMBER.test(token)) return malformed();
+    finishValue();
     index = end;
   }
-  return ok<void>(undefined);
+  return frames.length === 0 && complete ? ok<void>(undefined) : malformed();
 }
 
 /** §SC1: the JSON-text boundary — the duplicate scan first, then the parse, then the one object loader. */
