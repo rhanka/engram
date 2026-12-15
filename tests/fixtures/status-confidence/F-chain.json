@@ -1,0 +1,54 @@
+{
+  "source_revision": 2,
+  "target": "view/VIEW-1/occurrence/entity/ENT-1",
+  "edges": [
+    { "child": "view/VIEW-1/occurrence/entity/ENT-1", "parent": "view/VIEW-1" },
+    { "child": "view/VIEW-1", "parent": "diagram/DIA-1" },
+    { "child": "diagram/DIA-1", "parent": "document/DOC-1" }
+  ],
+
+  "records": [
+    { "format": "engram.annotation/v1", "subject_type": "document", "subject_id": "DOC-1", "revision": 1,
+      "context": "{}", "axes": [] },
+    { "format": "engram.annotation/v1", "subject_type": "diagram", "subject_id": "DIA-1", "revision": 1,
+      "context": "{}", "axes": [{ "axis": "reality", "value": "existing", "basis": "production" },
+        { "axis": "authority", "value": "advisory" }, { "axis": "scope", "value": "bounded" }] },
+    { "format": "engram.annotation/v1", "subject_type": "view", "subject_id": "VIEW-1", "revision": 1,
+      "context": "{}", "axes": [{ "axis": "reality", "value": "existing", "basis": "observed" },
+        { "axis": "source-nature", "value": "secondary" }] },
+    { "format": "engram.annotation/v1", "subject_type": "view", "subject_id": "VIEW-1", "revision": 2,
+      "context": "{}", "axes": [{ "axis": "authority", "value": "normative" },
+        { "axis": "scope", "value": "unknown" }, { "axis": "fidelity", "value": "inferred" }] },
+    { "format": "engram.annotation/v1", "subject_type": "view", "subject_id": "VIEW-1", "revision": 3,
+      "context": "{}", "axes": [{ "axis": "reality", "value": "planned", "basis": "roadmap" }] },
+    { "format": "engram.annotation/v1", "subject_type": "view", "subject_id": "VIEW-1", "revision": 4,
+      "context": "{}", "axes": [{ "axis": "reality", "value": "unknown", "basis": "unknown" }] },
+    { "format": "engram.annotation/v1", "subject_type": "occurrence", "subject_id": "ENT-1", "revision": 1,
+      "context": "{}", "axes": [{ "axis": "fidelity", "value": "inferred" },
+        { "axis": "attribution", "value": "proposed-by-document" }],
+      "occurrence": { "parent": "view/VIEW-1", "kind": "entity", "id": "ENT-1" } },
+    { "format": "engram.annotation/v1", "subject_type": "occurrence", "subject_id": "ENT-1", "revision": 2,
+      "context": "{}", "axes": [{ "axis": "fidelity", "value": "read" }],
+      "occurrence": { "parent": "view/VIEW-1", "kind": "entity", "id": "ENT-1" } }
+  ],
+
+  "coverage": [
+    { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "view/VIEW-1", "revision": 1 },
+    { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "view/VIEW-1", "revision": 3 },
+    { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "diagram/DIA-1", "revision": 1 },
+    { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "view/VIEW-2", "revision": 2 },
+    { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "view/VIEW-1", "revision": 9 },
+    { "target": "document/OTHER", "grantor": "view/VIEW-1", "revision": 3 }
+  ],
+  "coverage_without_grants": [],
+  "coverage_uncovered_high": [
+    { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "view/VIEW-1", "revision": 1 },
+    { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "view/VIEW-1", "revision": 9 }
+  ],
+  "coverage_unknown_stops": [
+    { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "view/VIEW-1", "revision": 1 },
+    { "target": "view/VIEW-1/occurrence/entity/ENT-1", "grantor": "view/VIEW-1", "revision": 4 }
+  ],
+
+  "permutation": { "records": [7, 2, 0, 5, 3, 6, 1, 4], "edges": [2, 0, 1], "coverage": [5, 3, 0, 4, 1, 2] }
+}
