@@ -19,6 +19,8 @@ import { compareCodePoints } from "./order.js";
 /** Erratum E2: the two dialects a binding may belong to, frozen. */
 export const SPARX_BINDING_DIALECTS = Object.freeze(["exchange-3.1", "xmi-2.5.1"] as const);
 export type SparxBindingDialect = (typeof SPARX_BINDING_DIALECTS)[number];
+/** Erratum r2.1 E2: the one dialect each sparx codec binds — the resolver and the state read this table. */
+export const SPARX_DIALECT_OF_CODEC: Readonly<Record<string, SparxBindingDialect>> = Object.freeze({ oef: "exchange-3.1", xmi: "xmi-2.5.1" });
 /** Plan section 2: the modelling-language part and the tool extension part. */
 export const SPARX_ID_PARTS = Object.freeze(["extension", "model"] as const);
 export type SparxIdPart = (typeof SPARX_ID_PARTS)[number];

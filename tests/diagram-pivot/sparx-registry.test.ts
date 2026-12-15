@@ -71,7 +71,7 @@ describe("sparx registry (SH1)", () => {
       status: "refused", diagnostics: [{ code: "codec-state-invalid", path: "state.extensions" }],
     });
     const bodyDiags = validateSparxStateBody(
-      { format: CODEC_STATE_FORMAT, bindings: [], baselines: [], extensions: ["opaque-payload"] }, "state.payload");
+      { format: CODEC_STATE_FORMAT, bindings: [], baselines: [], extensions: ["opaque-payload"] }, "state.payload", "oef");
     expect(bodyDiags).toMatchObject([{ code: "codec-state-invalid", path: "state.payload.extensions" }]);
     // A generic sealed body with run and keys is valid spine state but not sparx state:
     // bindings, baselines and the record-binding map are the only payload fields a

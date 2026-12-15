@@ -49,7 +49,7 @@ import { invalid, isRecord, refuse } from "./check-internal.js";
 import { SPARX_DESCRIPTORS } from "./sparx-descriptors.js";
 import { openSparxState, sealSparxState } from "./sparx-state.js";
 import type { StateExpect } from "./state.js";
-import { bindingGroup, groupByIdentifiers, isRefusal, readIdentifiers, sparxBindingKey, verdictOf } from "./sparx-ids-dup.js";
+import { SPARX_DIALECT_OF_CODEC, bindingGroup, groupByIdentifiers, isRefusal, readIdentifiers, sparxBindingKey, verdictOf } from "./sparx-ids-dup.js";
 import type { SparxBindingDialect, SparxBindingRef, SparxDuplicate, SparxIdentifier } from "./sparx-ids-dup.js";
 
 export { SPARX_BINDING_DIALECTS, SPARX_ID_PARTS, checkDuplicateIds, sparxBindingKey } from "./sparx-ids-dup.js";
@@ -57,9 +57,6 @@ export type {
   SparxBindingDialect, SparxBindingRef, SparxDupRefusal, SparxDupResult, SparxDupVerdict,
   SparxDuplicate, SparxIdLocation, SparxIdPart, SparxIdentifier,
 } from "./sparx-ids-dup.js";
-
-/** The one dialect each sparx codec binds (erratum r2.1 E2: the declared targets). */
-const DIALECT_OF_CODEC: Readonly<Record<string, SparxBindingDialect>> = Object.freeze({ oef: "exchange-3.1", xmi: "xmi-2.5.1" });
 
 /** One presented identifier's outcome; `unbound` is D5, which creates no pivot item. */
 export type SparxIdOutcome = { readonly key: string; readonly pivotKey: string; readonly binding: "created" | "reused" | "derived" | "unbound" };
@@ -96,7 +93,7 @@ export function resolveSparxIds(request: SparxIdRequest): SparxIdResult {
   if ("status" in presented) return presented;
   const expect = request.expect;
   if (!isRecord(expect) || !SPARX_DESCRIPTORS.some(({ id }) => id === expect.codec)) return refuse([invalid("expect.codec", "expect.codec is oef or xmi")]);
-  const dialect = DIALECT_OF_CODEC[expect.codec];
+  const dialect = SPARX_DIALECT_OF_CODEC[expect.codec];
   const wrongDialect = presented.read.flatMap((item, index) => item.ref.dialect === dialect ? []
     : [invalid(`presented[${index}].ref.dialect`, `${String(expect.codec)} binds ${String(dialect)} identifiers only`)]);
   if (wrongDialect.length > 0) return refuse(wrongDialect);
