@@ -18,13 +18,14 @@ export type { BpmnXmlReadOptions, BpmnXmlReadResult, BpmnXmlRefusalCode } from "
 /** Reads BPMN semantic XML into the normalized tree that the profile tables, M-A and the lowerer consume. */
 export function readBpmnXml(bytes: Uint8Array, options?: BpmnXmlReadOptions): BpmnXmlReadResult {
   try {
-    const descriptor = options?.descriptor ?? loadBpmnDescriptor();
+    const suppliedDescriptor = options?.descriptor, descriptorBytes = options?.descriptorBytes, sha256Hex = options?.sha256Hex;
+    const descriptor = suppliedDescriptor ?? loadBpmnDescriptor();
     if (!hasPinnedIdentity(descriptor)) stop("descriptor-mismatch", "$", "the reader admits the pinned bpmn@2 descriptor only");
-    const supplied = options?.descriptor !== undefined || options?.descriptorBytes !== undefined;
-    if (supplied && options?.sha256Hex?.(options.descriptorBytes ?? "") !== PINNED_DESCRIPTOR_SHA256) {
+    const supplied = suppliedDescriptor !== undefined || descriptorBytes !== undefined;
+    if (supplied && sha256Hex?.(descriptorBytes ?? "") !== PINNED_DESCRIPTOR_SHA256) {
       stop("descriptor-digest-mismatch", "$", "a supplied descriptor must carry its pinned bytes");
     }
-    if (supplied && !isPinnedBytesImage(descriptor, options?.descriptorBytes ?? "")) {
+    if (supplied && !isPinnedBytesImage(descriptor, descriptorBytes ?? "")) {
       stop("descriptor-mismatch", "$", "a supplied descriptor must be the image of its pinned bytes");
     }
     const parsed = readXml(bytes);
@@ -38,8 +39,8 @@ export function readBpmnXml(bytes: Uint8Array, options?: BpmnXmlReadOptions): Bp
     const [finding] = validateBpmnTree(tree, { index }).findings;
     return finding === undefined ? { ok: true, tree } : { ok: false, code: "invalid-tree", path: finding.path, message: finding.message, rule: finding.code };
   } catch (error) {
-    if (error instanceof Refusal) return error.result;
-    // An unexpected failure still leaves the caller a closed result, never a throw.
+    // Classification itself is guarded: an untrusted throw may not carry a usable prototype chain.
+    try { if (error instanceof Refusal) return error.result; } catch { /* fall through to the closed refusal */ }
     return { ok: false, code: "internal-error", path: "$", message: "unexpected BPMN XML reader failure" };
   }
 }

@@ -58,7 +58,8 @@ function buildTree(el: XmlElement, type: string, ctx: BuildContext, path: string
     const target = kids.includes(slot!) ? slot! : fitted.length === 1 ? fitted[0]! : stop("unsupported-element", childPath, `${childType} has no slot here`);
     assign(node, target, buildTree(child, childType, ctx, childPath), childPath);
   }
-  const body = text.join(""); if (body.trim().length > 0) node[(kids.find((s) => s.isBody) ?? stop("unsupported-element", path, `${el.name} carries text`)).name] = body;
+  const body = text.join("");
+  if (body.trim().length > 0) assign(node, kids.find((s) => s.isBody) ?? stop("unsupported-element", path, `${el.name} carries text`), body, path);
   return node;
 }
 
