@@ -1,0 +1,1 @@
+{"id":"engram.corpus-backend","lineage":"engram","metamodel_version":"engram.metamodel/v1","node_types":{"Function":{}},"relation_types":{"default_backend":{"cardinality":{"out":{"max":1,"min":0}},"requires_evidence":true,"source_types":["Function"],"target_types":["Function"]}},"version":"1.0.0"}
