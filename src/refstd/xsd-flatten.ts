@@ -2,12 +2,12 @@
 // where the body builder is bound, so every module below reads its expansion
 // from the context instead of importing it back. Every declaration is expanded
 // once — cited by a type or not — and every expansion shares one budget.
-import type { XmlElement } from "../diagram-pivot/xml-read.js";
 import { beginBudget } from "./xsd-budget.js";
-import { xsdFail, type SchemaClosure, type SchemaDoc, type XsdResult } from "./xsd-load.js";
+import { SCHEMA_VOCAB, xsdFail, type SchemaClosure, type SchemaDoc, type XsdResult } from "./xsd-load.js";
 import { fieldsOf, listOf } from "./xsd-input.js";
+import { treeOf } from "./xsd-tree.js";
 import { ctxOf, indexOf, refKey } from "./xsd-index.js";
-import { vocabChildren } from "./xsd-vocab.js";
+import { attr, childLocal, vocabChildren } from "./xsd-vocab.js";
 import { attributeList, globalAttribute } from "./xsd-attributes.js";
 import { bodyOf } from "./xsd-bodies.js";
 import { globalElement, groupDeclaration } from "./xsd-particles.js";
@@ -30,11 +30,14 @@ function admittedOf(closure: unknown): XsdResult<Admitted> {
     const document = fieldsOf(entry);
     const href = document === null ? undefined : document.get("href");
     const targetNamespace = document === null ? undefined : document.get("targetNamespace");
-    const element = document === null ? undefined : document.get("element");
-    if (typeof href !== "string" || typeof targetNamespace !== "string" || fieldsOf(element) === null) {
+    const element = treeOf(document === null ? undefined : document.get("element"));
+    if (typeof href !== "string" || typeof targetNamespace !== "string" || element === null) {
       return xsdFail("refstd-xsd-invalid", "closure document is not a parsed schema");
     }
-    docs.push({ href, sha256: "", targetNamespace, element: element as XmlElement });
+    if (childLocal(element) !== "schema" || element.namespaceURI !== SCHEMA_VOCAB || attr(element, "targetNamespace") !== targetNamespace) {
+      return xsdFail("refstd-xsd-invalid", "closure document is not a parsed schema");
+    }
+    docs.push({ href, sha256: "", targetNamespace, element });
   }
   const spaces: string[] = [];
   for (const space of namespaces) {

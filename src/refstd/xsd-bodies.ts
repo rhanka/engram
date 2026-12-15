@@ -4,7 +4,7 @@
 import type { XmlElement } from "../diagram-pivot/xml-read.js";
 import { spend } from "./xsd-budget.js";
 import { xsdFail, type XsdResult } from "./xsd-load.js";
-import { CONTENT_ROOTS, attr, childLocal, ctxOf, onlyChildren, qnameOf, refKey, vocabChildren, type Ctx } from "./xsd-index.js";
+import { CONTENT_ROOTS, attr, childLocal, ctxOf, onlyChildren, qnameOf, refKey, strayAttrs, vocabChildren, type Ctx } from "./xsd-index.js";
 import { FACET_NAMES, chainFrom, facetList, simpleBody, writeDatatype, type Facet } from "./xsd-simple.js";
 import { attributeList, merge } from "./xsd-attributes.js";
 import { particle } from "./xsd-particles.js";
@@ -18,7 +18,9 @@ interface StepParts {
 
 const OWN_CHILDREN = [...CONTENT_ROOTS, "attribute", "attributeGroup"];
 
-function stepParts(step: XmlElement): XsdResult<StepParts> {
+function stepParts(step: XmlElement, ctx: Ctx, stack: readonly string[]): XsdResult<StepParts> {
+  const stray = strayAttrs(step, ["base", "id"]);
+  if (stray !== null) return xsdFail("refstd-xsd-unsupported", `derivation step carries an attribute outside the subset: ${stray}`, stray);
   const compositors: XmlElement[] = [];
   const attributes: XmlElement[] = [];
   const facetElements: XmlElement[] = [];
@@ -29,7 +31,7 @@ function stepParts(step: XmlElement): XsdResult<StepParts> {
     else if (FACET_NAMES.has(local)) facetElements.push(child);
     else return xsdFail("refstd-xsd-unsupported", `derivation child is outside the subset: ${local}`, local);
   }
-  const facets = facetList(facetElements);
+  const facets = facetList(facetElements, ctx, stack);
   if (!facets.ok) return facets;
   return { ok: true, value: { compositors, attributes, facets: facets.value } };
 }
@@ -47,7 +49,7 @@ function derivedBody(derived: XmlElement, ctx: Ctx, stack: readonly string[]): X
   }
   const base = attr(step, "base");
   if (base === null || base.length === 0) return xsdFail("refstd-xsd-invalid", "derivation without a base", kind);
-  const parts = stepParts(step);
+  const parts = stepParts(step, ctx, stack);
   if (!parts.ok) return parts;
   const added = attributeList(parts.value.attributes, ctx, stack);
   if (!added.ok) return added;
@@ -60,13 +62,14 @@ function derivedBody(derived: XmlElement, ctx: Ctx, stack: readonly string[]): X
     return { ok: true, value: { content: "simple-content", datatype, root: null, attributes, enumValues: chain.value.enums } };
   }
   const qname = qnameOf(ctx.namespace, base);
+  if (parts.value.facets.length > 0) return xsdFail("refstd-xsd-unsupported", "facet outside a simple content", kind);
   const declaration = ctx.index.types.get(qname);
   if (declaration === undefined || childLocal(declaration) !== "complexType") {
     return xsdFail("refstd-xsd-unresolved-ref", `complex base not found: ${base}`, base);
   }
   const key = refKey("type", qname);
   if (stack.includes(key)) return xsdFail("refstd-xsd-cycle", `type derivation cycle: ${base}`, base);
-  const inherited = complexBody(declaration, ctxOf(ctx.index, qname, ctx.body, ctx.budget), [...stack, key]);
+  const inherited = chargedBody(declaration, ctxOf(ctx.index, qname, ctx.body, ctx.budget), [...stack, key]);
   if (!inherited.ok) return inherited;
   const baseBody = inherited.value;
   if (baseBody.content !== "element-only" && baseBody.content !== "empty") {
@@ -128,11 +131,16 @@ function complexBody(element: XmlElement, ctx: Ctx, stack: readonly string[]): X
   return { ok: true, value: { content, datatype: "", root, attributes: merge([], attributes.value), enumValues: [] } };
 }
 
-export function bodyOf(element: XmlElement, ctx: Ctx, stack: readonly string[]): XsdResult<FlatBody> {
+/** Every type body, charged once: the entry and each derivation step go through it. */
+function chargedBody(element: XmlElement, ctx: Ctx, stack: readonly string[]): XsdResult<FlatBody> {
   const held = spend(ctx.budget, stack, childLocal(element));
   if (held !== null) return held;
   const local = childLocal(element);
   if (local === "simpleType") return simpleBody(element, ctx, stack);
   if (local === "complexType") return complexBody(element, ctx, stack);
   return xsdFail("refstd-xsd-unsupported", `type is outside the subset: ${local}`, local);
+}
+
+export function bodyOf(element: XmlElement, ctx: Ctx, stack: readonly string[]): XsdResult<FlatBody> {
+  return chargedBody(element, ctx, stack);
 }
