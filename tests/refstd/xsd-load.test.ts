@@ -99,4 +99,39 @@ describe("refstd N5b xsd-load closure and pins (RED)", () => {
     const pins = [{ href: "imported.xsd", sha256: "nope" }];
     expect(codeOf(loadClosure({ root: "root.xsd", documents: [root, imported], pins }))).toBe("refstd-xsd-invalid");
   });
+
+  it("refuses a pinned import whose bytes are not a byte array instead of throwing (fix r1)", () => {
+    const root = doc("root.xsd", `<import namespace="${NS_B}" schemaLocation="imported.xsd"/>`);
+    const pins = [{ href: "imported.xsd", sha256: "a".repeat(64) }];
+    const missing = { href: "imported.xsd", bytes: null } as unknown as SchemaDocument;
+    expect(() => loadClosure({ root: "root.xsd", documents: [root, missing], pins })).not.toThrow();
+    expect(codeOf(loadClosure({ root: "root.xsd", documents: [root, missing], pins }))).toBe("refstd-xsd-invalid");
+  });
+
+  it("hashes and parses one private copy, so no accessor can swap the bytes (fix r1)", () => {
+    const first = schema(`<complexType name="Party"/>`, NS_B);
+    const second = schema(`<complexType name="Other"/>`, NS_B);
+    let reads = 0;
+    const shifty = {
+      href: "imported.xsd",
+      get bytes() {
+        reads += 1;
+        return reads % 2 === 0 ? second : first;
+      },
+    } as unknown as SchemaDocument;
+    const root = doc("root.xsd", `<import namespace="${NS_B}" schemaLocation="imported.xsd"/>`);
+    const pins = [{ href: "imported.xsd", sha256: digestOf(first) }];
+    expect(() => loadClosure({ root: "root.xsd", documents: [root, shifty], pins })).not.toThrow();
+    expect(codeOf(loadClosure({ root: "root.xsd", documents: [root, shifty], pins }))).toBe("refstd-xsd-invalid");
+    expect(reads).toBe(0);
+  });
+
+  it("refuses a symbol or a hidden field on its own input (fix r1)", () => {
+    const root = doc("root.xsd", ``);
+    const smuggled = { root: "root.xsd", documents: [root], pins: [], [Symbol("hidden")]: 1 };
+    expect(codeOf(loadClosure(smuggled as never))).toBe("refstd-xsd-invalid");
+    const hidden: Record<string, unknown> = { root: "root.xsd", documents: [root], pins: [] };
+    Object.defineProperty(hidden, "extra", { value: 1, enumerable: false });
+    expect(codeOf(loadClosure(hidden as never))).toBe("refstd-xsd-invalid");
+  });
 });

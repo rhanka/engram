@@ -3,6 +3,7 @@
 // expanded through the builder the context carries, so this module never imports
 // the type-body module.
 import type { XmlElement } from "../diagram-pivot/xml-read.js";
+import { spend } from "./xsd-budget.js";
 import { xsdFail, type XsdResult } from "./xsd-load.js";
 import { CONTENT_ROOTS, attr, childLocal, ctxOf, occurs, onlyChildren, qnameOf, refKey, vocabChildren, type Ctx } from "./xsd-index.js";
 import { typeOf } from "./xsd-simple.js";
@@ -26,6 +27,13 @@ export function compositor(
   return { ok: true, value: { kind: "compositor", model, min: occ.value.min, max: occ.value.max, children } };
 }
 
+/** A group definition on its own: one compositor, cited by a type or not. */
+export function groupDeclaration(definition: XmlElement, ctx: Ctx, stack: readonly string[]): XsdResult<FlatParticle> {
+  const body = vocabChildren(definition);
+  if (body.length !== 1) return xsdFail("refstd-xsd-invalid", `group must hold one compositor: ${childLocal(definition)}`, childLocal(definition));
+  return particle(body[0]!, ctx, stack);
+}
+
 function groupParticle(element: XmlElement, ctx: Ctx, stack: readonly string[]): XsdResult<FlatParticle> {
   const ref = attr(element, "ref");
   if (ref === null) return xsdFail("refstd-xsd-invalid", "group without a reference", "group");
@@ -34,11 +42,9 @@ function groupParticle(element: XmlElement, ctx: Ctx, stack: readonly string[]):
   if (stack.includes(key)) return xsdFail("refstd-xsd-cycle", `group cycle: ${ref}`, ref);
   const definition = ctx.index.groups.get(qname);
   if (definition === undefined) return xsdFail("refstd-xsd-unresolved-ref", `group not found: ${ref}`, ref);
-  const body = vocabChildren(definition);
   const occ = occurs(element);
   if (!occ.ok) return occ;
-  if (body.length !== 1) return xsdFail("refstd-xsd-invalid", `group must hold one compositor: ${ref}`, ref);
-  const tree = particle(body[0]!, ctxOf(ctx.index, qname, ctx.body), [...stack, key]);
+  const tree = groupDeclaration(definition, ctxOf(ctx.index, qname, ctx.body, ctx.budget), [...stack, key]);
   if (!tree.ok) return tree;
   if (tree.value.kind !== "compositor") return xsdFail("refstd-xsd-invalid", `group body is not a compositor: ${ref}`, ref);
   return { ok: true, value: { ...tree.value, min: occ.value.min, max: occ.value.max } };
@@ -80,6 +86,8 @@ function elementParticle(element: XmlElement, ctx: Ctx, stack: readonly string[]
 }
 
 export function particle(element: XmlElement, ctx: Ctx, stack: readonly string[]): XsdResult<FlatParticle> {
+  const held = spend(ctx.budget, stack, childLocal(element));
+  if (held !== null) return held;
   const local = childLocal(element);
   if (local === "element") return elementParticle(element, ctx, stack);
   if (CONTENT_ROOTS.includes(local)) return compositor(element, local as CompositorModel, ctx, stack);
@@ -133,7 +141,9 @@ function globalOf(ref: string, ctx: Ctx, stack: readonly string[]): XsdResult<Fl
   const qname = qnameOf(ctx.namespace, ref);
   const key = refKey("element", qname);
   if (stack.includes(key)) return xsdFail("refstd-xsd-cycle", `global element cycle: ${ref}`, ref);
+  const held = spend(ctx.budget, stack, ref);
+  if (held !== null) return held;
   const declaration = ctx.index.elements.get(qname);
   if (declaration === undefined) return xsdFail("refstd-xsd-unresolved-ref", `element not found: ${ref}`, ref);
-  return globalElement(declaration, ctxOf(ctx.index, qname, ctx.body), [...stack, key]);
+  return globalElement(declaration, ctxOf(ctx.index, qname, ctx.body, ctx.budget), [...stack, key]);
 }
