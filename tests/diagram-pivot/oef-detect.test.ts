@@ -57,6 +57,14 @@ describe("oef detection (O1)", () => {
     expect(detectOef(oef(PINNED_NAMESPACE))).toEqual(pinned(false));
   });
 
+  it("r3_ignores a foreign namespace whose path contains the OEF authority and schema path", () => {
+    expect(detectOef(oef(PINNED_NAMESPACE, `${PINNED_NAMESPACE} ${versioned(PINNED_VERSION)} https://example.org/opengroup.org/xsd/archimate/3.0/ 2.0/extension.xsd`))).toEqual(pinned(true));
+  });
+
+  it("r3_accepts the root-relative namespace directory as no version claim", () => {
+    expect(detectOef(oef(PINNED_NAMESPACE, "/3.0/archimate3_Model.xsd"))).toEqual(pinned(false));
+  });
+
   it("refuses every other namespace, near-misses included", () => {
     const near = [OTHER_NAMESPACE, "http://www.opengroup.org/xsd/archimate/3.0", "http://www.opengroup.org/xsd/archimate/3.1/", "https://www.opengroup.org/xsd/archimate/3.0/"];
     for (const namespace of near) expect(refusal(oef(namespace, `${namespace} archimate3_Model.xsd`))).toEqual([["graph-codec-out-of-scope", "oef.namespace"]]);
