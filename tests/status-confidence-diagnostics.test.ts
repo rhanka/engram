@@ -42,6 +42,12 @@ const CLOSED = {
   SC_LINK_ID_MISMATCH: true,
   SC_LINK_MALFORMED: true,
   SC_LINK_DUPLICATE_KEY: true,
+  SC_CSV_HEADER: true,
+  SC_CSV_DUPLICATE_KEY: true,
+  SC_CSV_ROW: true,
+  SC_CSV_CTX_MISMATCH: true,
+  SC_CSV_ID_MISMATCH: true,
+  SC_CSV_MALFORMED: true,
 } as const satisfies Record<ScDiagCode, true>;
 
 describe("diagnostics", () => {
@@ -72,8 +78,8 @@ describe("diagnostics", () => {
 
   it("closed-code-union", () => {
     const codes = Object.keys(CLOSED) as readonly ScDiagCode[];
-    expect(codes).toHaveLength(26);
-    expect(codes.every((code) => /^SC_(VOCAB|ANN|LINK)_/.test(code))).toBe(true);
+    expect(codes).toHaveLength(32);
+    expect(codes.every((code) => /^SC_(VOCAB|ANN|LINK|CSV)_/.test(code))).toBe(true);
     const built: readonly ScDiagnostic[] = codes.map((code) => diagOf(code, "vocabulary", "closed"));
     expect(built.map((one) => one.code)).toEqual(codes);
   });
