@@ -4255,5 +4255,14 @@
     "fingerprint": "9bda01737bd708b8d6830c2b5f8a916e46549f0212040756b05ff7c6846cf0ff",
     "reason": "Pilot handoff staging: exclusive-create write of verified release, schema and object-pack bytes with their inventory entry, never graph state",
     "count": 1
+  },
+  {
+    "file": "src/storage/publication-fence.ts",
+    "line": 79,
+    "owner": "write",
+    "kind": "raw-graph-writer",
+    "fingerprint": "53516dd2a3314c3fc61b09ededa9fb3c4381ce74fa3c2f89993c4904ff22e7eb",
+    "reason": "Corpus head fence: atomic temp-then-rename write of one lock ticket (pid, birth, ticket number), never graph state",
+    "count": 1
   }
 ]
