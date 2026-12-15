@@ -7,10 +7,14 @@
 // raises that no note names, plus the three loss codes E2 raises, each ratified
 // refused by the conductor (RULINGS-conductor-pivot.md, E1 r1 and E2 port).
 // `CODEC_DIAGNOSTICS` holds exactly those 41 codes plus the four typed-nesting
-// codes of nesting-codes.ts (r1 §5) and codec-pivot-downgrade-loss, 46 in all.
+// codes of nesting-codes.ts (r1 §5), codec-pivot-downgrade-loss, and the
+// twelve metadata codes of metadata-codes.ts (NOTE §6, erratum E5), 58 in all.
 import { NESTING_CODES } from "./nesting-codes.js";
+import { METADATA_REFUSED_CODES, METADATA_UNVERIFIED_CODES } from "./metadata-codes.js";
 export { NESTING_CODES, NESTING_ELIGIBLE_TYPES, NESTING_PROFILE_ID, NESTING_RELATION_RULES, nestingRuleFor } from "./nesting-codes.js";
 export type { NestingCode, NestingRelationRule } from "./nesting-codes.js";
+export { METADATA_CODES, METADATA_REFUSED_CODES, METADATA_UNVERIFIED_CODES } from "./metadata-codes.js";
+export type { MetadataCode, MetadataRefusedCode } from "./metadata-codes.js";
 export const CODEC_PORT_CONTRACT = "engram.codec-port/0.1" as const;
 export const CODEC_REQUEST_FORMAT = "engram.codec-request/0.1" as const;
 export const CHANGE_LIST_FORMAT = "engram.diagram-change-list/0.2.0" as const;
@@ -141,7 +145,9 @@ const NORMATIVE = [
   ...kinded("refused", REFUSED_LOSS_CODES),
   ...kinded("refused", REFUSED_PIVOT_CODES),
   ...kinded("refused", NESTING_CODES),
+  ...kinded("refused", METADATA_REFUSED_CODES),
   ...kinded("unverified", UNVERIFIED_CODES),
+  ...kinded("unverified", METADATA_UNVERIFIED_CODES),
   ...kinded("changed", CHANGED_CODES),
   ...kinded("blocked", BLOCKED_CODES),
 ] as const;
