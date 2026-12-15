@@ -26,10 +26,11 @@ const ENV_KEYS = ["schema", "primaryJudges", "tieBreaker", "records", "judgeDige
 const dataEnum = (v: object, k: string | symbol): boolean => { const d = Object.getOwnPropertyDescriptor(v, k); return d !== undefined && "value" in d && d.enumerable === true; };
 const exactData = (value: unknown, allowed: readonly string[], required: readonly string[]): value is Record<string, unknown> =>
   isPlain(value) && required.every((k) => Object.hasOwn(value, k)) && Reflect.ownKeys(value).every((k) => typeof k === "string" && allowed.includes(k) && dataEnum(value, k));
-const denseArray = (value: unknown): value is unknown[] =>
-  Array.isArray(value) && Object.getPrototypeOf(value) === Array.prototype &&
-  Reflect.ownKeys(value).every((k) => k === "length" || (typeof k === "string" && /^(0|[1-9]\d*)$/.test(k) && Number(k) < value.length && dataEnum(value, k))) &&
-  Array.from({ length: value.length }, (_, i) => i).every((i) => Object.hasOwn(value, String(i)));
+const denseArray = (v: unknown): v is unknown[] => {
+  if (!Array.isArray(v) || Object.getPrototypeOf(v) !== Array.prototype) { return false; }
+  const ks = Reflect.ownKeys(v), n = v.length;
+  return ks.length === n + 1 && ks.every((k) => k === "length" || (typeof k === "string" && /^(0|[1-9]\d*)$/.test(k) && Number(k) < n && dataEnum(v, k)));
+};
 const fail = (reason: string): ExtJudgeVerdictsFileResult => ({ ok: false, reason: `eval-judge-ext: ${reason}` });
 const ok = (file: ExtJudgeVerdictsFile): ExtJudgeVerdictsFileResult => ({ ok: true, file: Object.freeze(file) });
 const sameIdentity = (x: ExtJudgeIdentity, y: ExtJudgeIdentity): boolean =>
