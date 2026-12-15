@@ -1,6 +1,7 @@
 // engram.diagram-pivot/0.1.0 — closed pivot schema and runtime validator (P1).
 // Design: r1 §1, r2 §3, owner decision 13/12 (0.1.0 semver).
 import schemaJson from "./schema/pivot-0.1.0.json" with { type: "json" };
+import schemaJson020 from "./schema/pivot-0.2.0.json" with { type: "json" };
 import { tryCanonicalBytes } from "../ontology-guardian/canonical.js";
 import type { CodecDiagnostic } from "./port.js";
 import { deepFreeze, invalid, isRecord, refuse } from "./check-internal.js";
@@ -11,6 +12,7 @@ import {
   PART_FIELDS,
   PIVOT_FIELDS,
   PIVOT_FORMAT,
+  PIVOT_FORMAT_0_2_0,
   PIVOT_REQUIRED,
   PROFILE_FIELDS,
   RELATION_FIELDS,
@@ -22,10 +24,13 @@ import {
 } from "./contract-fields.js";
 import type { PivotDocument, PivotValidation } from "./contract-fields.js";
 import { checkDigest, checkNonBlank, checkObject, checkOptNonBlank, readGeometry, readViews } from "./contract-views.js";
+import { checkNesting, downgradePivotDocument, resolveNestingRelation, type NestingCheck, type NestingResolution } from "./nesting-check.js";
 
 export * from "./contract-fields.js";
+export { checkNesting, downgradePivotDocument, resolveNestingRelation, type NestingCheck, type NestingResolution };
 
 export const PIVOT_SCHEMA = deepFreeze(schemaJson);
+export const PIVOT_SCHEMA_0_2_0 = deepFreeze(schemaJson020);
 
 function readSource(value: unknown, path: string, diagnostics: CodecDiagnostic[]): void {
   if (!checkObject(value, SOURCE_FIELDS, SOURCE_FIELDS, path, diagnostics)) return;
@@ -117,21 +122,23 @@ function readDigests(value: unknown, path: string, diagnostics: CodecDiagnostic[
   }
 }
 
-/** Validates a pivot document against the closed `engram.diagram-pivot/0.1.0` contract. */
+/** Validates a pivot against its exact format: 0.1.0 shape-only, 0.2.0 plus typed nesting. */
 export function validatePivotDocument(value: unknown): PivotValidation {
   // Check the whole JSON domain before reading fields, including attribute trees and map keys.
   if (tryCanonicalBytes(value) === null) return refuse([invalid("", "pivot must be RFC 8785 JSON")]);
   const diagnostics: CodecDiagnostic[] = [];
   if (!checkObject(value, PIVOT_FIELDS, PIVOT_REQUIRED, "", diagnostics)) return refuse(diagnostics);
-  if (value.format !== undefined && value.format !== PIVOT_FORMAT) {
-    diagnostics.push(invalid("format", `format must be ${PIVOT_FORMAT}`));
+  const is020 = value.format === PIVOT_FORMAT_0_2_0;
+  if (value.format !== undefined && value.format !== PIVOT_FORMAT && !is020) {
+    diagnostics.push(invalid("format", `format must be ${PIVOT_FORMAT} or ${PIVOT_FORMAT_0_2_0}`));
   }
   if (value.source !== undefined) readSource(value.source, "source", diagnostics);
   if (value.profiles !== undefined) readProfiles(value.profiles, "profiles", diagnostics);
   if (value.elements !== undefined) readElements(value.elements, "elements", diagnostics);
   if (value.relations !== undefined) readRelations(value.relations, "relations", diagnostics);
-  if (value.views !== undefined) readViews(value.views, "views", diagnostics);
+  if (value.views !== undefined) readViews(value.views, "views", diagnostics, is020);
   if (value.digests !== undefined) readDigests(value.digests, "digests", diagnostics);
   if (value.geometry !== undefined) readGeometry(value.geometry, "geometry", diagnostics);
+  if (diagnostics.length === 0 && is020) { const nesting = checkNesting(value as unknown as PivotDocument); if (nesting.status === "refused") diagnostics.push(...nesting.diagnostics); }
   return diagnostics.length === 0 ? { status: "ok", pivot: value as unknown as PivotDocument } : refuse(diagnostics);
 }
