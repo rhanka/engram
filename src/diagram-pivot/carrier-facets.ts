@@ -23,6 +23,9 @@ function geometryPreimage(entry: Omit<PivotGeometry, "digest">): Omit<PivotGeome
     origin: entry.origin,
     boxes: entry.boxes,
     routes: entry.routes,
+    ...(entry.labels === undefined ? {} : { labels: entry.labels }),
+    ...(entry.zoneBoxes === undefined ? {} : { zoneBoxes: entry.zoneBoxes }),
+    ...(entry.provenance === undefined ? {} : { provenance: entry.provenance }),
   };
 }
 
