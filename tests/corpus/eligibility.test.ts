@@ -80,7 +80,8 @@ const request = (scope: string) => ({
   policy_digest: digest("policy"), scorer_digest: digest("scorer"), frame_root: digest("frame"),
 });
 function openOn(headPath: string, tag: "a" | "b", clock: TestClock, scope: string): PinnedHandle {
-  return openPinned({ headPath, request: request(scope), port: port(tag), authority: openAuthority(), clock, ttlMs: 60_000 });
+  const head = readCorpusHead(headPath); // the C04 read port declares the complete pin it serves
+  return openPinned({ headPath, request: request(scope), port: { ...port(tag), ...request(scope), release_id: head?.release_id, generation: head?.generation } as CorpusReadPort, authority: openAuthority(), clock, ttlMs: 60_000 });
 }
 /** Every refusal is a value: the caller reads a code and a detail, and nothing is thrown at it. */
 const opened = (input: OpenManaged): ManagedHandle => {
