@@ -1,0 +1,99 @@
+{
+  "id": "types-2",
+  "title": "Application and data",
+  "elements": [
+    {
+      "id": "t-business-object-a",
+      "type": "BusinessObject",
+      "name": "Alpha BusinessObject",
+      "parent": null
+    },
+    {
+      "id": "t-data-object-a",
+      "type": "DataObject",
+      "name": "Bravo DataObject",
+      "parent": null
+    },
+    {
+      "id": "t-grouping-a",
+      "type": "Grouping",
+      "name": "Delta Grouping",
+      "parent": null
+    },
+    {
+      "id": "t-application-component-a",
+      "type": "ApplicationComponent",
+      "name": "Echo ApplicationComponent",
+      "parent": null
+    },
+    {
+      "id": "t-application-function-a",
+      "type": "ApplicationFunction",
+      "name": "Foxtrot ApplicationFunction",
+      "parent": null
+    },
+    {
+      "id": "t-application-interface-a",
+      "type": "ApplicationInterface",
+      "name": "Kilo ApplicationInterface",
+      "parent": null
+    },
+    {
+      "id": "t-business-role-a",
+      "type": "BusinessRole",
+      "name": "Charlie BusinessRole",
+      "parent": null
+    }
+  ],
+  "relations": [
+    {
+      "id": "tr-1",
+      "type": "Composition",
+      "source": "t-application-component-a",
+      "target": "t-application-interface-a",
+      "label": "composition 1"
+    },
+    {
+      "id": "tr-2",
+      "type": "Aggregation",
+      "source": "t-grouping-a",
+      "target": "t-business-object-a",
+      "label": "aggregation 2"
+    },
+    {
+      "id": "tr-3",
+      "type": "Aggregation",
+      "source": "t-grouping-a",
+      "target": "t-data-object-a",
+      "label": "aggregation 3"
+    },
+    {
+      "id": "tr-7",
+      "type": "Assignment",
+      "source": "t-application-component-a",
+      "target": "t-application-function-a",
+      "label": "assignment 7"
+    },
+    {
+      "id": "tr-8",
+      "type": "Realization",
+      "source": "t-data-object-a",
+      "target": "t-business-object-a",
+      "label": "realization 8"
+    },
+    {
+      "id": "tr-15",
+      "type": "Serving",
+      "source": "t-application-interface-a",
+      "target": "t-business-role-a",
+      "label": "serving 15"
+    },
+    {
+      "id": "tr-18",
+      "type": "Access",
+      "source": "t-application-function-a",
+      "target": "t-data-object-a",
+      "label": ""
+    }
+  ]
+}

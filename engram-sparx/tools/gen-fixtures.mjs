@@ -11,6 +11,8 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { toCsv } from "../lib/csv.mjs";
+import { ARCHIMATE_RELATIONS } from "../lib/model-contract.mjs";
+import { archimateRule } from "../lib/model-ea.mjs";
 
 const OUT = resolve(fileURLToPath(new URL("../test/fixtures", import.meta.url)));
 const NAMES = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliett", "Kilo", "Lima", "Mike", "November"];
@@ -121,6 +123,36 @@ VIEWS.forEach((ids, k) => {
   const relations = [...appRelations.map((r) => ["EX-APP", r]), ...migRelations.map((r) => ["EX-MIG", r])].filter(([, r]) => ids.includes(r.source_id) && ids.includes(r.target_id) && r.relation_type !== "access")
     .map(([e, r]) => ({ id: `${e.toLowerCase()}.${r.id}`, type: words(r.relation_type), source: r.source_id, target: r.target_id, engram: { entry: e, id: r.id } }));
   put(`plateau-views/view-${k + 1}.json`, JSON.stringify({ id: `view-${k + 1}`, title: `View ${k + 1}`, elements, relations }, null, 2) + "\n");
+});
+// The type-coverage view set EX-TYPES: every element type and every relationship type of the loader's ArchiMate table,
+// across business, motivation, application and implementation layers; each relation checked against the table here.
+const T = (type, k = "a") => `t-${kebab(type)}-${k}`;
+const TYPE_RELATIONS = [["Composition", "ApplicationComponent", "ApplicationInterface"], ["Aggregation", "Grouping", "BusinessObject"], ["Aggregation", "Grouping", "DataObject"],
+  ["Aggregation", "BusinessCollaboration", "BusinessRole"], ["Assignment", "BusinessActor", "BusinessRole"], ["Assignment", "BusinessInterface", "BusinessService"],
+  ["Assignment", "ApplicationComponent", "ApplicationFunction"], ["Realization", "DataObject", "BusinessObject"], ["Realization", "BusinessProcess", "BusinessService"],
+  ["Realization", "Deliverable", "Plateau"], ["Realization", "WorkPackage", "Deliverable"], ["Realization", "Outcome", "Goal"], ["Realization", "BusinessProcess", "Capability"],
+  ["Serving", "BusinessService", "BusinessActor"], ["Serving", "ApplicationInterface", "BusinessRole"], ["Serving", "Capability", "ValueStream"],
+  ["Access", "BusinessProcess", "BusinessObject"], ["Access", "ApplicationFunction", "DataObject"], ["Access", "BusinessProcess", "Contract"],
+  ["Influence", "Driver", "Goal"], ["Influence", "Assessment", "Goal"], ["Influence", "Constraint", "Goal"], ["Triggering", "ImplementationEvent", "WorkPackage"],
+  ["Triggering", "BusinessFunction", "BusinessProcess"], ["Flow", "BusinessFunction", "BusinessProcess", "b"], ["Specialization", "Principle", "Principle", "b"],
+  ["Association", "Stakeholder", "Driver"], ["Association", "Value", "Capability"], ["Association", "Gap", "Plateau"], ["Association", "Principle", "Goal"]];
+const TYPE_VIEWS = [["Business and motivation", /^(Business|Contract|Capability|ValueStream|Value|Driver|Stakeholder|Goal|Outcome|Principle|Assessment|Constraint)/],
+  ["Application and data", /^(Application|DataObject|BusinessObject|BusinessRole|Grouping)/], ["Implementation and migration", /^(Plateau|Gap|Deliverable|WorkPackage|ImplementationEvent)/]];
+const typeElements = new Map(ARCHIMATE_RELATIONS.elements.map((t, i) => [T(t), { id: T(t), type: t, name: `${NAMES[i % NAMES.length]} ${t}` }]));
+typeElements.set(T("Principle", "b"), { id: T("Principle", "b"), type: "Principle", name: "Second Principle" });
+typeElements.set(T("BusinessProcess", "b"), { id: T("BusinessProcess", "b"), type: "BusinessProcess", name: "Second BusinessProcess" });
+const typeRelations = TYPE_RELATIONS.map(([type, s, t, k], i) => {
+  const why = archimateRule(type, s, t);
+  if (why) throw new Error(why);
+  return { id: `tr-${i + 1}`, type, source: T(s, k && s === t ? k : "a"), target: T(t, k ?? "a"), label: type === "Access" ? "" : `${type.toLowerCase()} ${i + 1}` };
+});
+const missing = ARCHIMATE_RELATIONS.relations.filter((r) => !TYPE_RELATIONS.some((x) => x[0] === r));
+if (missing.length) throw new Error(`EX-TYPES covers no ${missing.join(", ")}`);
+TYPE_VIEWS.forEach(([title, pick], k) => {
+  const elements = [...typeElements.values()].filter((e) => pick.test(e.type)).map((e) => ({ ...e, parent: null }));
+  const ids = new Set(elements.map((e) => e.id));
+  const relations = typeRelations.filter((r) => ids.has(r.source) && ids.has(r.target));
+  put(`type-views/EX-TYPES/views/view-${k + 1}.json`, JSON.stringify({ id: `types-${k + 1}`, title, elements, relations }, null, 2) + "\n");
 });
 put("catalog.yaml", "# Synthetic catalog: marks ontologies/ as an ontologies tree for the output safety checks.\nentries: []\n");
 

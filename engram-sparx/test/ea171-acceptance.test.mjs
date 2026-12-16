@@ -17,14 +17,14 @@ test("EA 17.1 acceptance: a Grouping stored as a Boundary is read back as right;
   const mock = createEaMock({});
   mock.mark();
   const { verdict } = runInMock(g.js, { mock });
-  assert.match(verdict, /^engram-sparx RESULT: OK - EX-CONCEPT - 0 error\(s\), 0 warning\(s\) - root package: EX-CONCEPT \(import [^)]+\)$/);
+  assert.match(verdict, /^engram-sparx RESULT: OK - EX-CONCEPT - 0 error\(s\), 0 warning\(s\) - root package: EX-CONCEPT \(import [^)]+\) - \d+ ms$/);
   // The three groupings of EX-CONCEPT are Boundary elements in the repository, as EA 17.1 stores them.
   assert.deepEqual(mock.since("elements").filter((e) => e.$db.Stereotype === "ArchiMate_Grouping").map((e) => e.$db.Type), ["Boundary", "Boundary", "Boundary"]);
   // Nothing is opened: the console keeps the result line in view.
   assert.deepEqual(mock.opened, []);
   // The notes of the new root package: the result line, the errors (none here), a separator, then the package's own notes.
   const notes = rootOf(mock).$db.Notes;
-  assert.equal(notes, verdict + "\r\n----\r\n" + g.plan.notes);
+  assert.equal(notes, verdict.replace(/ - \d+ ms$/, "") + "\r\n----\r\n" + g.plan.notes); // the notes: the line without the elapsed time
   assert.ok(mock.output.includes("engram-sparx: result written at the top of the notes of the root package"));
   // Only a Grouping may come back as a Boundary: any other type that does is not what the plan made.
   const boundary = (name) => (k, st) => (k === "elements" && st.Name === name ? { ...st, Type: "Boundary" } : st);
@@ -52,7 +52,7 @@ test("result in the root package notes: ASCII, first 20 errors, then a count; a 
   const lines = rootOf(mock).$db.Notes.split("\r\n");
   const sep = lines.indexOf("----");
   assert.equal(sep, 22); // the result line, 20 errors, the count
-  assert.equal(lines[0], verdict.replace(/[^\x20-\x7e]/g, "?"));
+  assert.equal(lines[0], verdict.replace(/ - \d+ ms$/, "").replace(/[^\x20-\x7e]/g, "?"));
   assert.match(lines[1], /^ERROR \[element\] x0: injected failure for elements \?l\?ment 0$/);
   assert.equal(lines[21], `... and ${n - 20} more error(s): see System Output > Script`);
   for (const line of lines.slice(0, sep + 1)) { assert.deepEqual(line.match(/[^\x20-\x7e]/g), null, line); assert.ok(line.length <= 400, line); }
@@ -61,7 +61,7 @@ test("result in the root package notes: ASCII, first 20 errors, then a count; a 
   // The plan's notes are then written back and read back: the model is as planned, the missing report is a warning,
   // and the final line, emitted after that step, says so.
   const restored = (run, why) => {
-    assert.match(run.verdict, /^engram-sparx RESULT: OK - DEMO - 0 error\(s\), 1 warning\(s\) - root package: .* - result NOT in the root package notes$/);
+    assert.match(run.verdict, /^engram-sparx RESULT: OK - DEMO - 0 error\(s\), 1 warning\(s\) - root package: .* - result NOT in the root package notes - \d+ ms$/);
     assert.equal(rootOf(run.mock).$db.Notes, g.plan.notes);
     const w = run.mock.output.findIndex((l) => l.startsWith("WARN  [result-notes] root package: result not written to the notes (" + why + "); the notes of the plan were written back and read back"));
     assert.ok(w >= 0, run.mock.output.join("\n"));
@@ -75,7 +75,7 @@ test("result in the root package notes: ASCII, first 20 errors, then a count; a 
   // ... and when the plan's notes cannot be restored either, the model is not as planned: INCOMPLETE, never OK.
   let rootSaves = 0;
   const lost = markRun({ persist: (k, st) => (k === "packages" && st.Name.startsWith("Démo") && ++rootSaves > 1 ? { ...st, Notes: "x" } : st) });
-  assert.match(lost.verdict, /^engram-sparx RESULT: INCOMPLETE - DEMO - 1 error\(s\), 0 warning\(s\) - root package: .* - delete the root package before retrying - first error: ERROR \[result-notes\] root package: .* - result NOT in the root package notes$/);
+  assert.match(lost.verdict, /^engram-sparx RESULT: INCOMPLETE - DEMO - 1 error\(s\), 0 warning\(s\) - root package: .* - delete the root package before retrying - first error: ERROR \[result-notes\] root package: .* - result NOT in the root package notes - \d+ ms$/);
   assert.ok(lost.mock.output.some((l) => /^ERROR \[result-notes\] root package: result not written to the notes \(not read back as written\) and the notes of the plan could not be restored \(not read back as written\)$/.test(l)));
   assert.equal(lost.mock.output.at(-1), lost.verdict);
   // The same when the repository refuses both saves instead of altering them.

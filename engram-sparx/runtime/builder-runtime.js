@@ -14,10 +14,12 @@
  * on it. The flag is reset by the run, so the next line imports again; any other value is a malformed request:
  * VERIFY FAILED, nothing changed, the flag kept.
  * Dry-run mode: with "var ENGRAM_SPARX_DRYRUN = true;" typed before the eval, the builder creates, updates and deletes
- * nothing: it reads the package selected in the Project Browser (none selected is a failure: the import would fall back
- * to the first model), runs the read-only preflight of an import, lists the imports of its entry already present, and
+ * nothing: it reads the package selected in the Project Browser (none selected, or a model root, is a failure), runs the read-only preflight of an import, lists the imports of its entry already present, and
  * prints what an import would create there. The flag is reset by the run; any other value than true or false is a
  * malformed request: DRY-RUN FAILED, nothing changed, the flag kept.
+ * Expected target: with "var ENGRAM_SPARX_TARGET = \"<package name>\";" (or its GUID, "{...}") typed before the eval,
+ * the import and the dry run refuse, nothing created, a selected package of another name or GUID. Not set: only the
+ * model-root refusal applies. Every RESULT, DRY-RUN and VERIFY line ends with the elapsed time, " - <n> ms".
  */
 var CFG = {
   hideLinks: true, /* hide, per diagram, the connectors the plan lists: links from a grouping to a member drawn inside it,
@@ -26,6 +28,9 @@ var CFG = {
                      Empty: none is known; any tagged value other than engram_id is an error (guardian rule). */
 };
 /* A log file is written only when the plan asks for it (PLAN.logFile, generator option --log-file): off by default. */
+var startedAt = new Date().getTime();
+/* The elapsed time of the run, ending the RESULT, DRY-RUN and VERIFY lines: " - <n> ms". */
+function elapsed() { return " - " + (new Date().getTime() - startedAt) + " ms"; }
 var lines = [];
 var errors = [];
 var warnings = [];
@@ -740,17 +745,36 @@ function reportedNotes(v) {
 
 /* ---- Build ---- */
 
+/* The target of an import or a dry run: the package selected in the Project Browser. None selected, or a model root
+   (ParentID 0: EA 17.1 returns the model root from GetTreeSelectedPackage when no package is selected, measured in
+   V8c), is refused before anything is created: the root of an import never lands at the top of the repository. */
+function targetPackage() {
+  var parent = null;
+  try { parent = Repository.GetTreeSelectedPackage(); } catch (e0) { parent = null; }
+  if (!parent) { throw new Error("no package selected in the Project Browser: select the target package, inside a model, first. Nothing was created."); }
+  if (Number(parent.ParentID) === 0) {
+    throw new Error("the selected package '" + parent.Name + "' (id " + parent.PackageID + ") is a model root (ParentID 0): an import would land at the top of the repository. Select a package inside a model. Nothing was created.");
+  }
+  /* The expected target, when given: a package name, or a GUID in its {...} form (compared without case). */
+  if (typeof ENGRAM_SPARX_TARGET !== "undefined" && ENGRAM_SPARX_TARGET !== null) {
+    var want = ENGRAM_SPARX_TARGET, guid = String(parent.PackageGUID);
+    if (typeof want !== "string" || want === "") { throw new Error("ENGRAM_SPARX_TARGET is not a package name or a {GUID}. Nothing was created."); }
+    var byGuid = want.charAt(0) === "{";
+    if (byGuid ? want.toUpperCase() !== guid.toUpperCase() : want !== String(parent.Name)) {
+      throw new Error("the selected package '" + parent.Name + "' (id " + parent.PackageID + ", " + guid + ") is not the expected target " +
+        (byGuid ? "GUID " : "'") + want + (byGuid ? "" : "'") + " (ENGRAM_SPARX_TARGET). Select that package. Nothing was created.");
+    }
+    out("engram-sparx: target package '" + parent.Name + "' (" + guid + ") is the expected target (ENGRAM_SPARX_TARGET)");
+  }
+  return parent;
+}
+
 function build() {
   var i, j, k, n, p, parent, root, rootName, now, pe, ids, byName, at, shown, stray;
   var pkgById = {}, elById = {}, elIdById = {}, conIdById = {}, dgIdById = {}, hiddenById = {};
 
-  /* 1. Parent: the package selected in the Project Browser, else the first model. */
-  parent = null;
-  try { parent = Repository.GetTreeSelectedPackage(); } catch (e0) { parent = null; }
-  if (!parent) {
-    if (count(Repository.Models) < 1) { throw new Error("no package selected and the repository has no model. Nothing was created."); }
-    parent = Repository.Models.GetAt(0);
-  }
+  /* 1. Parent: the package selected in the Project Browser, never a model root (targetPackage). */
+  parent = targetPackage();
   out("engram-sparx: importing '" + PLAN.name + "' (" + PLAN.entry + ") under package '" + parent.Name + "'");
 
   /* 2. Preflight. A repository that cannot be read completely is a refusal, never a partial answer. */
@@ -1114,9 +1138,7 @@ try {
   else { throw new Error("ENGRAM_SPARX_DRYRUN is neither true nor false"); }
 } catch (eDr) { dryRunning = true; dryMalformed = eDr; }
 function dryRun() {
-  var i, parent = null, roots = [], visited = {}, earlier = [], n;
-  try { parent = Repository.GetTreeSelectedPackage(); } catch (e0) { parent = null; }
-  if (!parent) { throw new Error("no package selected in the Project Browser: an import would create its root at the top of the first model. Select the target package first"); }
+  var i, parent = targetPackage(), roots = [], visited = {}, earlier = [], n;
   out("engram-sparx: dry run of '" + PLAN.name + "' (" + PLAN.entry + ") under package '" + parent.Name + "' (id " + parent.PackageID + ") - nothing is created");
   try { preflight(parent, {}, {}, {}); } catch (eP) {
     if (text(eP).indexOf("PRE") === 0) { throw eP; }
@@ -1127,7 +1149,7 @@ function dryRun() {
   for (i = 0; i < n; i++) { scanRoots(Repository.Models.GetAt(i), visited, roots); }
   for (i = 0; i < roots.length; i++) { if (holds(roots[i].entries, PLAN.entry)) { earlier.push(roots[i]); } }
   out("engram-sparx: imports of " + PLAN.entry + " already in this repository: " + describe(earlier));
-  return "would create under package '" + parent.Name + "' (id " + parent.PackageID + ") one root package '" + PLAN.name +
+  return "would create under package '" + parent.Name + "' (id " + parent.PackageID + ", " + parent.PackageGUID + ") one root package '" + PLAN.name +
     " (import <date> <time>)' holding " + (PLAN.expect.packages - 1) + " package(s), " + PLAN.expect.elements + " elements, " +
     PLAN.expect.connectors + " connectors, " + PLAN.expect.noteLinks + " note links, " + PLAN.expect.diagrams + " diagram(s), " +
     PLAN.expect.diagramObjects + " diagram objects, " + PLAN.expect.tags + " engram_id and " + PLAN.expect.packageTags + " root tagged values; " +
@@ -1141,7 +1163,7 @@ if (dryRunning) {
     try { planned = dryRun(); } catch (fatalD) { fail("dry-run", PLAN.entry, fatalD); }
   }
   var dried = "engram-sparx DRY-RUN: " + (errors.length ? "FAILED" : "OK") + " - " + PLAN.entry + " - " + errors.length + " error(s), " +
-    warnings.length + " warning(s)" + (planned ? " - " + planned : "") + " - nothing was created" + (errors.length ? " - first error: " + errors[0] : "");
+    warnings.length + " warning(s)" + (planned ? " - " + planned : "") + " - nothing was created" + (errors.length ? " - first error: " + errors[0] : "") + elapsed();
   out(dried);
   return dried;
 }
@@ -1153,7 +1175,7 @@ if (verifying) {
   }
   var checked = "engram-sparx VERIFY: " + (errors.length ? "FAILED" : "OK") + " - " + PLAN.entry + " - " + errors.length + " error(s), " +
     warnings.length + " warning(s)" + (rootMade ? " - root package: " + rootMade : "") + " - nothing was changed" +
-    (errors.length ? " - first error: " + errors[0] : "");
+    (errors.length ? " - first error: " + errors[0] : "") + elapsed();
   out(checked);
   return checked;
 }
@@ -1209,7 +1231,7 @@ if (rootId) {
     }
   }
 }
-var verdict = result() + (rootId && !reported ? " - result NOT in the root package notes" : "");
+var verdict = result() + (rootId && !reported ? " - result NOT in the root package notes" : "") + elapsed();
 out(verdict);
 if (PLAN.logFile === true) {
   /* A new file each run: time-stamped name, a counter if it exists, created with overwrite = false. */

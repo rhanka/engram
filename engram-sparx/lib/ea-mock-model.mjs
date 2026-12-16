@@ -83,10 +83,11 @@ export function createObjectModel(s, { mdgDiagrams }) {
       Connectors: null,
     });
   };
-  const makePackage = (name, type) => {
+  // ParentID as in EA: 0 for a model root (a package of Repository.Models), else the PackageID of its parent.
+  const makePackage = (name, type, parent = null) => {
     guard("packages", name, type, new Set(["Package"]));
-    const pkg = base("packages", "PackageID", { Name: name, Notes: "", Created: "2026-12-11 08:00:00", IsModel: false, Element: { TaggedValues: tagCollection("packageTags") } });
-    pkg.Packages = new Collection(makePackage);
+    const pkg = base("packages", "PackageID", { Name: name, Notes: "", Created: "2026-12-11 08:00:00", IsModel: false, ParentID: parent ? parent.PackageID : 0, PackageGUID: `{5EED0000-0000-4000-8000-${String(++s.packageGuids).padStart(12, "0")}}`, Element: { TaggedValues: tagCollection("packageTags") } });
+    pkg.Packages = new Collection((n, t) => makePackage(n, t, pkg));
     pkg.Elements = new Collection((n, t) => {
       const el = makeElement(n, t, pkg);
       el.$package = pkg;

@@ -1,0 +1,267 @@
+{
+  "id": "types-1",
+  "title": "Business and motivation",
+  "elements": [
+    {
+      "id": "t-business-object-a",
+      "type": "BusinessObject",
+      "name": "Alpha BusinessObject",
+      "parent": null
+    },
+    {
+      "id": "t-contract-a",
+      "type": "Contract",
+      "name": "Charlie Contract",
+      "parent": null
+    },
+    {
+      "id": "t-principle-a",
+      "type": "Principle",
+      "name": "Hotel Principle",
+      "parent": null
+    },
+    {
+      "id": "t-constraint-a",
+      "type": "Constraint",
+      "name": "India Constraint",
+      "parent": null
+    },
+    {
+      "id": "t-assessment-a",
+      "type": "Assessment",
+      "name": "Juliett Assessment",
+      "parent": null
+    },
+    {
+      "id": "t-business-process-a",
+      "type": "BusinessProcess",
+      "name": "Bravo BusinessProcess",
+      "parent": null
+    },
+    {
+      "id": "t-business-role-a",
+      "type": "BusinessRole",
+      "name": "Charlie BusinessRole",
+      "parent": null
+    },
+    {
+      "id": "t-business-actor-a",
+      "type": "BusinessActor",
+      "name": "Delta BusinessActor",
+      "parent": null
+    },
+    {
+      "id": "t-business-function-a",
+      "type": "BusinessFunction",
+      "name": "Echo BusinessFunction",
+      "parent": null
+    },
+    {
+      "id": "t-business-service-a",
+      "type": "BusinessService",
+      "name": "Foxtrot BusinessService",
+      "parent": null
+    },
+    {
+      "id": "t-business-interface-a",
+      "type": "BusinessInterface",
+      "name": "Golf BusinessInterface",
+      "parent": null
+    },
+    {
+      "id": "t-business-collaboration-a",
+      "type": "BusinessCollaboration",
+      "name": "Hotel BusinessCollaboration",
+      "parent": null
+    },
+    {
+      "id": "t-capability-a",
+      "type": "Capability",
+      "name": "India Capability",
+      "parent": null
+    },
+    {
+      "id": "t-value-stream-a",
+      "type": "ValueStream",
+      "name": "Juliett ValueStream",
+      "parent": null
+    },
+    {
+      "id": "t-value-a",
+      "type": "Value",
+      "name": "Kilo Value",
+      "parent": null
+    },
+    {
+      "id": "t-driver-a",
+      "type": "Driver",
+      "name": "Lima Driver",
+      "parent": null
+    },
+    {
+      "id": "t-stakeholder-a",
+      "type": "Stakeholder",
+      "name": "Mike Stakeholder",
+      "parent": null
+    },
+    {
+      "id": "t-goal-a",
+      "type": "Goal",
+      "name": "November Goal",
+      "parent": null
+    },
+    {
+      "id": "t-outcome-a",
+      "type": "Outcome",
+      "name": "Alpha Outcome",
+      "parent": null
+    },
+    {
+      "id": "t-principle-b",
+      "type": "Principle",
+      "name": "Second Principle",
+      "parent": null
+    },
+    {
+      "id": "t-business-process-b",
+      "type": "BusinessProcess",
+      "name": "Second BusinessProcess",
+      "parent": null
+    }
+  ],
+  "relations": [
+    {
+      "id": "tr-4",
+      "type": "Aggregation",
+      "source": "t-business-collaboration-a",
+      "target": "t-business-role-a",
+      "label": "aggregation 4"
+    },
+    {
+      "id": "tr-5",
+      "type": "Assignment",
+      "source": "t-business-actor-a",
+      "target": "t-business-role-a",
+      "label": "assignment 5"
+    },
+    {
+      "id": "tr-6",
+      "type": "Assignment",
+      "source": "t-business-interface-a",
+      "target": "t-business-service-a",
+      "label": "assignment 6"
+    },
+    {
+      "id": "tr-9",
+      "type": "Realization",
+      "source": "t-business-process-a",
+      "target": "t-business-service-a",
+      "label": "realization 9"
+    },
+    {
+      "id": "tr-12",
+      "type": "Realization",
+      "source": "t-outcome-a",
+      "target": "t-goal-a",
+      "label": "realization 12"
+    },
+    {
+      "id": "tr-13",
+      "type": "Realization",
+      "source": "t-business-process-a",
+      "target": "t-capability-a",
+      "label": "realization 13"
+    },
+    {
+      "id": "tr-14",
+      "type": "Serving",
+      "source": "t-business-service-a",
+      "target": "t-business-actor-a",
+      "label": "serving 14"
+    },
+    {
+      "id": "tr-16",
+      "type": "Serving",
+      "source": "t-capability-a",
+      "target": "t-value-stream-a",
+      "label": "serving 16"
+    },
+    {
+      "id": "tr-17",
+      "type": "Access",
+      "source": "t-business-process-a",
+      "target": "t-business-object-a",
+      "label": ""
+    },
+    {
+      "id": "tr-19",
+      "type": "Access",
+      "source": "t-business-process-a",
+      "target": "t-contract-a",
+      "label": ""
+    },
+    {
+      "id": "tr-20",
+      "type": "Influence",
+      "source": "t-driver-a",
+      "target": "t-goal-a",
+      "label": "influence 20"
+    },
+    {
+      "id": "tr-21",
+      "type": "Influence",
+      "source": "t-assessment-a",
+      "target": "t-goal-a",
+      "label": "influence 21"
+    },
+    {
+      "id": "tr-22",
+      "type": "Influence",
+      "source": "t-constraint-a",
+      "target": "t-goal-a",
+      "label": "influence 22"
+    },
+    {
+      "id": "tr-24",
+      "type": "Triggering",
+      "source": "t-business-function-a",
+      "target": "t-business-process-a",
+      "label": "triggering 24"
+    },
+    {
+      "id": "tr-25",
+      "type": "Flow",
+      "source": "t-business-function-a",
+      "target": "t-business-process-b",
+      "label": "flow 25"
+    },
+    {
+      "id": "tr-26",
+      "type": "Specialization",
+      "source": "t-principle-b",
+      "target": "t-principle-b",
+      "label": "specialization 26"
+    },
+    {
+      "id": "tr-27",
+      "type": "Association",
+      "source": "t-stakeholder-a",
+      "target": "t-driver-a",
+      "label": "association 27"
+    },
+    {
+      "id": "tr-28",
+      "type": "Association",
+      "source": "t-value-a",
+      "target": "t-capability-a",
+      "label": "association 28"
+    },
+    {
+      "id": "tr-30",
+      "type": "Association",
+      "source": "t-principle-a",
+      "target": "t-goal-a",
+      "label": "association 30"
+    }
+  ]
+}

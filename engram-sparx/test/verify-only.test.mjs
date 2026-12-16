@@ -20,7 +20,7 @@ test("verify-only mode: the read-back of the one existing import, nothing change
     assert.equal(mock.opened.length, opened);
     return r;
   };
-  const okLine = (entry) => new RegExp(`^engram-sparx VERIFY: OK - ${entry} - 0 error\\(s\\), 0 warning\\(s\\) - root package: .+ \\(import [^)]+\\) - nothing was changed$`);
+  const okLine = (entry) => new RegExp(`^engram-sparx VERIFY: OK - ${entry} - 0 error\\(s\\), 0 warning\\(s\\) - root package: .+ \\(import [^)]+\\) - nothing was changed - \\d+ ms$`);
   const root = generate(fromBundle(entry("EX-CONCEPT")));
   allOk(root);
   // Nothing imported yet: it says so, and creates nothing.
@@ -96,7 +96,7 @@ test("verify-only mode: the read-back of the one existing import, nothing change
   runInMock(g.js, { mock: gm });
   assert.match(verifyOnly(g.js, gm).verdict, okLine("DEMO"));
   gm.saved.attributes.find((a) => a.$db.Name === "libre").$db.Type = "int";
-  assert.match(verifyOnly(g.js, gm).verdict, /^engram-sparx VERIFY: FAILED - DEMO - 1 error\(s\), .* - first error: ERROR \[readback\] en\.libre: type not persisted$/);
+  assert.match(verifyOnly(g.js, gm).verdict, /^engram-sparx VERIFY: FAILED - DEMO - 1 error\(s\), .* - first error: ERROR \[readback\] en\.libre: type not persisted - \d+ ms$/);
   // N7. Only undefined or false imports; true or a list of paths verifies; any other value, or one that cannot be read,
   // is a malformed request: VERIFY FAILED, the repository untouched (an empty one, so an import would show), the flag kept.
   const throwing = new Proxy(["C:\\sets\\x.js"], { get: (t, k) => { if (k === "0") throw new Error("unreadable"); return t[k]; } });

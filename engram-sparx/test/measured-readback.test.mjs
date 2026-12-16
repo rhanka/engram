@@ -73,7 +73,7 @@ test("V8 (2026-12-15): the read-back patterns of the workstation pass with the m
   assert.deepEqual(errs.filter((l) => l.includes(" inf: ")), ["ERROR [readback] inf: is not the ArchiMate3::ArchiMate_Influence of the plan: read Type 'ControlFlow', Stereotype 'ArchiMate_Influence', FQStereotype 'ArchiMate3::ArchiMate_Influence', StereotypeEx 'ArchiMate_Influence', MetaType 'Influence', ends aggregation 0 / 0; expected Type Dependency, Stereotype 'ArchiMate_Influence', FQStereotype 'ArchiMate3::ArchiMate_Influence' (unmeasured on EA 17.1; ends not compared)"]);
   // ... and the import it left verifies under the measured tables: OK, nothing changed.
   const snapshot = before.snapshot();
-  assert.match(runInMock(g.js, { mock: before, globals: { ENGRAM_SPARX_VERIFY: true } }).verdict, /^engram-sparx VERIFY: OK - .* - 0 error\(s\), 0 warning\(s\) .* - nothing was changed$/);
+  assert.match(runInMock(g.js, { mock: before, globals: { ENGRAM_SPARX_VERIFY: true } }).verdict, /^engram-sparx VERIFY: OK - .* - 0 error\(s\), 0 warning\(s\) .* - nothing was changed - \d+ ms$/);
   assert.equal(before.snapshot(), snapshot);
   // Measured now: a BusinessProcess read as the Class assumed before is refused, with the measured expectation.
   const patched = (kind, stereotype, patch) => measuredRun(g, (k, st) => (k === kind && st.Stereotype === stereotype ? { ...st, ...patch } : st));

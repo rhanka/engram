@@ -44,7 +44,7 @@ test("EA 17.1 base types measured on the v4 import (2026-12-12): Component, Acti
   // ... and the import it made verifies under the measured expectations: OK, nothing changed, the measure lines.
   const before = workstation.snapshot(), n = workstation.output.length;
   const v = runInMock(g.js, { mock: workstation, globals: { ENGRAM_SPARX_VERIFY: true } });
-  assert.match(v.verdict, /^engram-sparx VERIFY: OK - .* - 0 error\(s\), 0 warning\(s\) .* - nothing was changed$/);
+  assert.match(v.verdict, /^engram-sparx VERIFY: OK - .* - 0 error\(s\), 0 warning\(s\) .* - nothing was changed - \d+ ms$/);
   assert.equal(workstation.snapshot(), before);
   assert.ok(workstation.output.slice(n).includes("INFO [measure] connector ArchiMate3::ArchiMate_Realization: Type 'Dependency', Stereotype 'ArchiMate_Realization', MetaType 'Realization' (2)"));
   // A measured type is accepted with its measured base, its MetaType and the exact stereotypes of the plan only:

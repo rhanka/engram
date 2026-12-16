@@ -61,15 +61,15 @@ export function verify(plan, js, xmi, prerequisites = []) {
   const e = plan.expect;
   const rehearse = (options) => {
     const mock = createEaMock(options);
-    populate(mock, options.selectPackage === false ? mock.model : mock.selected);
+    populate(mock, mock.selected);
     for (const pre of prerequisites) { const r = runInMock(rehearsalBuilder(pre.js), { mock }); if (!/^engram-sparx RESULT: OK /.test(String(r.verdict))) throw new Error(`prerequisite ${pre.entry}: ${r.verdict}`); }
     mock.mark();
     return mock;
   };
-  for (const [label, options] of [["package selected", {}], ["no selection, MDG diagram types refused", { selectPackage: false, mdgDiagrams: false }]]) {
+  for (const [label, options] of [["package selected", {}], ["package selected, MDG diagram types refused", { mdgDiagrams: false }]]) {
     run(`mock run (${label}) on a populated repository`, () => {
       const mock = rehearse(options);
-      const parent = options.selectPackage === false ? mock.model : mock.selected;
+      const parent = mock.selected;
       const grows = (o, key) => o === parent && key === "Packages"; // the one expected change: a new child package
       // A new connector is listed by the existing element it starts from or ends on (R-B allows it): the size of the
       // connector lists is left out of the comparison after the run and what was added is checked on its own.
@@ -94,6 +94,16 @@ export function verify(plan, js, xmi, prerequisites = []) {
       return `elements ${c.elements}, attributes ${c.attributes}, connectors ${e.connectors}, note links ${e.noteLinks}, diagrams ${c.diagrams}, diagram objects ${c.diagramObjects}; pre-existing content untouched; rollback clean`;
     });
   }
+  // No target, or a model root as target (V8c, EA 17.1): refused, the repository unchanged.
+  run("mock run with no package or a model root selected is refused, nothing created", () => {
+    // The target is checked first: an empty repository with nothing selected, a populated one with its model root selected.
+    for (const root of [false, true]) {
+      const mock = root ? rehearse({}) : createEaMock({ selectPackage: false });
+      if (root) mock.select(mock.model);
+      const before = mock.snapshot(), { verdict } = runInMock(js, { mock });
+      if (!/^engram-sparx RESULT: INCOMPLETE .*(no package selected|is a model root \(ParentID 0\))/.test(String(verdict)) || mock.snapshot() !== before) throw new Error(`not refused: ${verdict}`);
+    }
+  });
   run("mock run with an injected failure is reported", () => {
     const mock = rehearse({});
     const kind = e.elements > 0 ? "elements" : "packages"; // a reference-only model creates no element
