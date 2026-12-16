@@ -9,8 +9,10 @@ import { isRecord } from "./metamodel-rows.js";
 import { checkDocumentGates, collectCandidateRows, diagramBijection, sortDiagnostics, TYPED, toPointer } from "./diagram-export-guards.js";
 import { resolveBundleMetamodels } from "./diagram-export-resolve.js";
 import { assembleSheetRows } from "./diagram-export-rows.js";
+import { rewriteBaselineMarker } from "./baseline-rewrite.js";
+import type { BaselineRewriteOptions, BaselineRewriteResult } from "./baseline-rewrite.js";
 import type { EncodedRowOutcome, Mk, PreparedRow } from "./diagram-export-rows.js";
-import type { DiagramTabMeta, ExportStats, MetamodelResolver, PortableDiagramBundle, ResolvedMetamodel, SheetCryptoPort, SheetDiagnostic, SheetDiagnosticCode, ValuePolicyHook } from "./types.js";
+import type { DiagramTabMeta, ExportStats, MetamodelResolver, PortableDiagramBundle, ResolvedMetamodel, SheetCryptoPort, SheetDiagnostic, SheetDiagnosticCode, SheetTab, ValuePolicyHook } from "./types.js";
 
 export { sortDiagnostics };
 export type { PreparedRow } from "./diagram-export-rows.js";
@@ -111,3 +113,13 @@ export function exportDiagramToSheetRows(bundle: PortableDiagramBundle, resolver
 }
 
 export { toPointer };
+
+/**
+ * §2 H1/§6 A1W: the ordinary export of an UNCHANGED `/1` tab — the tab's own rows back, with only the marker
+ * value moved to the canonical `0.1.0` coordinate. The re-render path above keeps writing the historical `/1`
+ * spelling while the parser admits only that one (§6 A1), so an export never becomes unreadable.
+ */
+export type ExportBaselineTabResult = BaselineRewriteResult;
+export function exportBaselineTab(tab: SheetTab, options?: BaselineRewriteOptions): ExportBaselineTabResult {
+  return rewriteBaselineMarker(tab.rows, { ...options, tabName: options?.tabName ?? tab.name });
+}
