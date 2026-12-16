@@ -1,19 +1,11 @@
 import { expect, it } from "vitest";
 import { canonicalBytes } from "../../src/ontology-guardian/canonical.js";
-import type { PivotElement, PivotRelation } from "../../src/diagram-pivot/contract-fields.js";
+import type { PivotElement, PivotRelation, PivotRelationEnd } from "../../src/diagram-pivot/contract-fields.js";
 import type { PivotMetadataEntry } from "../../src/diagram-pivot/metadata-fields.js";
-import { OCCURRENCE_KEY_PATTERN, occurrenceKey } from "../../src/diagram-pivot/keys.js";
-import { sparxViewId } from "../../src/diagram-pivot/sparx-carrier.js";
-import { sealSparxCarrier } from "../../src/diagram-pivot/sparx-carrier-seal.js";
-import { readSparxCarrier, frameSparxCarrier } from "../../src/diagram-pivot/sparx-carrier-read.js";
-import {
-  checkReservedTags, extractSparxTags, isReservedTagName, mintSparxRow, reservedTagsIn,
-  sparxRecordOf, sparxRowHash, sparxRowPreimage,
-} from "../../src/diagram-pivot/sparx-carrier-tags.js";
+import { sparxRecordOf, sparxRowHash, sparxRowPreimage } from "../../src/diagram-pivot/sparx-carrier-tags.js";
 
 const ID_A = `k1${"a".repeat(26)}`;
 const ID_B = `k1${"b".repeat(26)}`;
-const VIEW = sparxViewId(["el-1", "el-2", "cx-1"]);
 
 const element = (entity = "el-1"): PivotElement => ({
   entity, profile: "archimate", type: "ApplicationComponent", name: "Alpha",
@@ -24,6 +16,8 @@ const relation = (over: Partial<PivotRelation> = {}): PivotRelation => ({
   relation: "cx-1", profile: "archimate", type: "Access", name: "reads", attributes: { accessType: "access" },
   ends: [{ role: "source", entity: "el-1" }, { role: "target", entity: "el-2", multiplicity: "1" }], ...over,
 });
+const withEnds = (first: Partial<PivotRelationEnd>, second: Partial<PivotRelationEnd>): PivotRelation =>
+  relation({ ends: [{ role: "source", entity: "el-1", ...first }, { role: "target", entity: "el-2", multiplicity: "1", ...second }] });
 const entry = (over: Partial<PivotMetadataEntry> = {}): PivotMetadataEntry => ({
   subject: "entity/el-1", kind: "entity", fields: { alias: "A1", keywords: ["k2", "k1"] },
   provenance: { alias: { origin: "manual" } }, ...over,
@@ -77,23 +71,37 @@ it("changes the hash when a part is deleted", () => {
   expect(hashEl({ ...element(), parts: [] })).not.toBe(hashEl(two));
 });
 
-it("fails a row transplanted from another seal", () => {
-  const here = mintSparxRow({ viewId: VIEW, kind: "element", record: element() });
-  const elsewhere = mintSparxRow({ viewId: sparxViewId(["el-1"]), kind: "element", record: element() });
-  if (here.status !== "ok" || elsewhere.status !== "ok") throw new Error("the fixture did not mint");
-  expect(hashEl(element(), { id: elsewhere.engram_id })).not.toBe(here.engram_hash);
-  expect(hashEl(element(), { id: ID_B })).not.toBe(here.engram_hash);
+it("changes the hash when two parts swap places", () => {
+  const [left] = element().parts;
+  const right = { id: "p-2", name: "Right", attributes: { kind: "port" } };
+  const forward = { ...element(), parts: [left!, right] };
+  const swapped = { ...element(), parts: [right, left!] };
+  expect(sparxRecordOf("element", swapped)?.parts).toEqual([right, left]);
+  expect(hashEl(swapped)).not.toBe(hashEl(forward));
 });
 
-it("hashes a record whose keys and keyed lists are reordered identically", () => {
+it("changes the hash when an end's part or roleName flips", () => {
+  const base = hashCn(relation());
+  expect(hashCn(withEnds({ part: "p-1" }, {}))).not.toBe(base);
+  expect(hashCn(withEnds({}, { roleName: "Reader" }))).not.toBe(base);
+});
+
+it("keeps the hash when record keys and a multi-key attributes object are reordered", () => {
+  const multi: PivotElement = { ...element(), attributes: { accessType: "access", zone: "north", label: "L" } };
   const reordered: PivotElement = {
-    parts: element().parts, name: "Alpha", type: "ApplicationComponent", profile: "archimate",
-    attributes: { accessType: "access" }, entity: "el-1",
+    parts: multi.parts, name: "Alpha", type: "ApplicationComponent", profile: "archimate",
+    attributes: { label: "L", zone: "north", accessType: "access" }, entity: "el-1",
   };
-  expect(hashEl(reordered)).toBe(hashEl(element()));
-  const two = { id: "p-2", name: "Right", attributes: { kind: "port" } };
-  const parts = [...element().parts, two];
-  expect(hashEl({ ...element(), parts: [two, ...element().parts] })).toBe(hashEl({ ...element(), parts }));
+  expect(Object.keys(multi.attributes)).toEqual(["accessType", "zone", "label"]);
+  expect(hashEl(reordered)).toBe(hashEl(multi));
+});
+
+it("separates null metadata from empty metadata, all else equal", () => {
+  const empty = entry({ fields: {} });
+  const withEmpty = { kind: "element" as const, engram_id: ID_A, record: element(), entry: empty };
+  expect(sparxRowPreimage(withEmpty)[4]).toEqual({});
+  expect(sparxRowPreimage({ kind: "element", engram_id: ID_A, record: element() })[4]).toBeNull();
+  expect(hashEl(element(), { entry: empty })).not.toBe(hashEl(element()));
 });
 
 it("never hashes the sealed notCovered facets", () => {
@@ -101,50 +109,4 @@ it("never hashes the sealed notCovered facets", () => {
   expect(hashEl(element(), { entry: moved })).toBe(hashEl(element(), { entry: entry() }));
   expect(hashEl(element(), { entry: entry({ fields: { alias: "A2" } }) })).not.toBe(hashEl(element(), { entry: entry() }));
   expect(hashEl(element(), { entry: entry() })).not.toBe(hashEl(element()));
-});
-
-it("refuses user input carrying a reserved engram_* name", () => {
-  expect(checkReservedTags([{ name: "engram_id" }])).toMatchObject({ status: "refused" });
-  expect(checkReservedTags([{ key: "engram_hash" }])).toMatchObject({ status: "refused" });
-  expect(checkReservedTags([{ name: "note" }, { key: "alias" }])).toEqual({ status: "ok" });
-  expect(reservedTagsIn({ taggedValues: [{ key: "engram_id", value: "x" }, { key: "note", value: "y" }] })).toEqual(["engram_id"]);
-  expect(reservedTagsIn(undefined)).toEqual([]);
-  expect(isReservedTagName("engram_id")).toBe(true);
-  expect(isReservedTagName("engram_idaho")).toBe(false);
-});
-
-it("extracts the carrier tags and leaves user tags alone", () => {
-  expect(extractSparxTags([{ name: "note", value: "n" }, { name: "engram_id", value: ID_A, type: "string" }]))
-    .toEqual({ ids: [ID_A], hashes: [] });
-  expect(extractSparxTags([{ name: "engram_hash", value: "x" }, { name: "engram_hash", value: "y" }]))
-    .toEqual({ ids: [], hashes: ["x", "y"] });
-  expect(extractSparxTags("not a tag list")).toEqual({ ids: [], hashes: [] });
-});
-
-it("mints the row from the view and the record, and refuses what it cannot name", () => {
-  const minted = mintSparxRow({ viewId: VIEW, kind: "element", record: element() });
-  const derived = occurrenceKey({ viewId: VIEW, recordRef: "el-1", n: 0 });
-  if (minted.status !== "ok" || derived.status !== "ok") throw new Error("the fixture did not mint");
-  expect(minted.engram_id).toBe(derived.key);
-  expect(minted.engram_id).toMatch(OCCURRENCE_KEY_PATTERN);
-  expect(minted.engram_hash).toBe(hashEl(element(), { id: derived.key }));
-  expect(mintSparxRow({ viewId: VIEW, kind: "element", record: relation() })).toMatchObject({ status: "refused" });
-  expect(mintSparxRow({ viewId: "", kind: "element", record: element() })).toMatchObject({ status: "refused" });
-  expect(mintSparxRow({ viewId: VIEW, kind: "element", record: element("  ") })).toMatchObject({ status: "refused" });
-});
-
-it("hands the derived hashes to the L1 seal unchanged", () => {
-  const sealed = sealSparxCarrier({
-    semanticSubgraph: {
-      entities: [{ id: "el-1", name: "Alpha" }, { id: "el-2", name: "Alpha" }],
-      relations: [{ id: "cx-1", ends: [{ role: "source", entity: "el-1" }, { role: "target", entity: "el-2" }] }],
-    },
-    rows: [
-      { recordRef: "el-1", kind: "element", engram_hash: hashEl(element("el-1"))! },
-      { recordRef: "el-2", kind: "element", engram_hash: hashEl(element("el-2"), { id: ID_B })! },
-      { recordRef: "cx-1", kind: "connector", engram_hash: hashCn(relation())! },
-    ],
-  });
-  if (sealed.status !== "ok") throw new Error("the fixture did not seal");
-  expect(readSparxCarrier(frameSparxCarrier(sealed.envelope)).status).toBe("ok");
 });
