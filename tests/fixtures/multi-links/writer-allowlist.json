@@ -4291,5 +4291,14 @@
     "fingerprint": "2dacd0033f633d54b3d7a7533c4f4335e730636b70d3b11dec2f6a4a3d98ad8e",
     "reason": "Reference-standard relation row parsed from a closed CSV table; a read-only DTO, never written to a graph",
     "count": 1
+  },
+  {
+    "file": "src/refstd/gap-normalize.ts",
+    "line": 113,
+    "owner": "normalizeOrgInstance",
+    "kind": "edge-row-constructor",
+    "fingerprint": "eb9cd2f8b60654dabd87ba4533c2450e260f9ca1675873060de199da571c90a1",
+    "reason": "Organisation edge normalized for the offline gap report; a read-only DTO compared against the reference standard, never written to a graph",
+    "count": 1
   }
 ]
