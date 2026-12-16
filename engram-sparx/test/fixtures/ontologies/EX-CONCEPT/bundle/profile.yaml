@@ -1,0 +1,20 @@
+id: example-ex-concept
+version: 1
+
+node_types:
+  BusinessObject:
+    registry: business_objects
+  Grouping:
+    registry: groupings
+
+registries:
+  business_objects:
+    source: business_objects
+    id_column: id
+    label_column: label
+    node_type: BusinessObject
+  groupings:
+    source: groupings
+    id_column: id
+    label_column: label
+    node_type: Grouping

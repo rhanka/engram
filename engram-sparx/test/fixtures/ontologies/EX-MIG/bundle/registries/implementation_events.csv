@@ -1,0 +1,5 @@
+id,label,archimate_type,summary
+evt-a,Delta ImplementationEvent,implementation-event,Synthetic ImplementationEvent evt-a.
+evt-b,Echo ImplementationEvent,implementation-event,Synthetic ImplementationEvent evt-b.
+evt-c,Foxtrot ImplementationEvent,implementation-event,Synthetic ImplementationEvent evt-c.
+evt-d,Golf ImplementationEvent,implementation-event,Synthetic ImplementationEvent evt-d.
