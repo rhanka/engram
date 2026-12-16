@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": ".",
+    "types": ["node"]
+  },
+  "include": [
+    "src/eval/judge-ext-types.ts",
+    "src/eval/judge-ext-payload-types.ts",
+    "tests/eval-judge-ext-types.test.ts",
+    "tests/eval-judge-ext-payload-types.test.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
+}
