@@ -1,0 +1,67 @@
+import { canonicalBytes, sha256Hex } from "../src/ontology-guardian/canonical.js";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { EXT_INPUT_MANIFEST_SCHEMA, EXT_INPUT_REFUSAL_CODES, EXT_INPUT_SCHEMA, readExtInput } from "../src/eval/judge-ext-input.js";
+import type { ExtDigest, ExtInputRefusal, ExtInputResult, ExtInputUnit, ReadExtInputOptions } from "../src/eval/judge-ext-input.js";
+import { RefusalError } from "../src/eval/judge-ext-input-payload.js";
+import type { ExtJudgePayload } from "../src/eval/judge-ext-payload-types.js";
+import { D, CARD, U1, U2, U3, U4, SRC, SRC_SHA, EX, Q1, Q2, EV1, EV2, B, S, G, N, E, R, T, M, TOKENS, RES, OPTS, O, MAN_VALUE, lf, MAN, readUntrustedManifest, ENV, raw, wrap, P_CLS, P_PAIR, AMT, P_FLD, P_ABS, cls, ev, fld, LINES, VALID_JSONL, Case, CASES } from "./eval-judge-ext-input-cases.js";
+
+describe("judge-ext-input (ext-input/v0)", () => {
+  it("accepts all four valid kinds, empty input, verified-region and canonical manifest text", () => {
+    const res = readExtInput(VALID_JSONL, MAN, OPTS);
+    expect(res.ok).toBe(true);
+    if (res.ok) { expect(res.units).toHaveLength(4); expect(res.diagnosticOnly).toEqual([U3]); }
+    expect(readExtInput("", lf({ ...MAN_VALUE, units: [], diagnosticOnly: [] }), OPTS).ok).toBe(true);
+    expect(readExtInput(VALID_JSONL, `${canonicalBytes(MAN_VALUE)}\n`, OPTS).ok).toBe(true);
+    const reg = { kind: "absence", token: "ABS_NO_EVIDENCE", scope: "verified-region", checkedRegion: { start: 0, end: 10, text: "Alpha Corp" } };
+    expect(readExtInput(wrap(U4, "absence", reg), lf({ ...MAN_VALUE, units: [U4], diagnosticOnly: [] }), OPTS).ok).toBe(true);
+  });
+  it("accepts all §2.6 fieldPath codecs with matching values", () => {
+    const flds = [
+      ["buyer", "Alpha", "Beta"], ["valuation_amount", { value: 10, currency: "USD" }, { value: 20, currency: "USD" }],
+      ["round", "seed", "series_a"], ["event_month", "2025-01", "2025-03"], ["investors[]", "Inv A", "Inv B"],
+    ] as const;
+    for (const [fieldPath, valueX, valueY] of flds) {
+      const p = { ...P_FLD, fieldPath, valueX, valueY };
+      expect(readExtInput(wrap(U3, "field-value", p), MAN, OPTS).ok).toBe(true);
+    }
+  });
+  it.each(CASES)("refuses %s with its exact closed code", (_label, jsonl, manifest, opts, codes) => {
+    const res = readUntrustedManifest(jsonl, manifest, opts);
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.refusals.map((r) => r.code)).toEqual(codes);
+      for (const r of res.refusals) expect([EXT_INPUT_REFUSAL_CODES.includes(r.code), r.detail.length > 0]).toEqual([true, true]);
+    }
+  });
+  it("never throws on throwing getters, revoked proxies and hostile thrown values", () => {
+    const badMan = Object.defineProperty({ ...MAN_VALUE }, "units", { enumerable: true, get() { throw new Error("trap"); } });
+    const badOpts = Object.defineProperty({ ...OPTS }, "resolveSource", { enumerable: true, get() { throw new Error("trap"); } });
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    const hostile = new Proxy({ ...MAN_VALUE }, { getPrototypeOf() { throw revoked.proxy; } });
+    const results = [readUntrustedManifest(VALID_JSONL, badMan, OPTS), readExtInput(VALID_JSONL, MAN, badOpts),
+      readUntrustedManifest(VALID_JSONL, hostile, OPTS),
+      readExtInput(VALID_JSONL, MAN, new Proxy(OPTS, { getPrototypeOf() { throw revoked.proxy; } })),
+      readExtInput(VALID_JSONL, MAN, O({ resolveSource: () => { throw revoked.proxy; } }))];
+    for (const r of results) expect([r.ok, !r.ok && r.refusals.every((x) => EXT_INPUT_REFUSAL_CODES.includes(x.code))]).toEqual([false, true]);
+  });
+  it("refuses a manifest object at the admission boundary", () => {
+    expect(readUntrustedManifest(VALID_JSONL, MAN_VALUE, OPTS)).toMatchObject({ ok: false, refusals: [{ line: 0, code: S }] });
+  });
+  it.each([["unknown-code", "FORGED", "message"], ["non-string-detail", S, 42]])("refuses forged errors with %s", (_, code, message) => {
+    const forged = Object.assign(Object.create(RefusalError.prototype), { code, message });
+    const opts = new Proxy(OPTS, { getPrototypeOf() { throw forged; } });
+    expect(readExtInput(VALID_JSONL, MAN, opts)).toEqual({ ok: false, refusals: [{ line: 0, code: S, detail: "unexpected input error" }] });
+  });
+  it("keeps the ext-input type invariants", () => {
+    type Read = { readonly ok: true; readonly units: readonly ExtInputUnit[]; readonly diagnosticOnly: readonly ExtDigest[] };
+    expectTypeOf<ExtInputResult>().toEqualTypeOf<Read | { readonly ok: false; readonly refusals: readonly ExtInputRefusal[] }>();
+    expectTypeOf<ExtInputUnit["payload"]>().toEqualTypeOf<ExtJudgePayload>();
+    expectTypeOf<ReadExtInputOptions["resolveSource"]>().toEqualTypeOf<(sha: ExtDigest) => string | undefined>();
+    expectTypeOf<ReadExtInputOptions>().toEqualTypeOf<{ readonly absenceTokens: ReadonlySet<string>;
+      readonly roundLabels?: ReadonlySet<string>; readonly currencies?: ReadonlySet<string>;
+      readonly resolveSource: (sha: ExtDigest) => string | undefined }>();
+    expectTypeOf(readExtInput).toEqualTypeOf<(jsonl: string, manifest: string, options: ReadExtInputOptions) => ExtInputResult>();
+  });
+});
