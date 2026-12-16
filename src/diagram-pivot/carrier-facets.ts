@@ -10,6 +10,7 @@ export interface PivotFacetDigests {
   readonly semantic: string;
   readonly views: string;
   readonly geometry: string;
+  readonly metadata?: string;
 }
 
 export type PivotGeometryCheck =
@@ -54,12 +55,18 @@ export function geometryFacetDigest(pivot: PivotDocument): string {
   return digestOfPreimage((pivot.geometry ?? []).map(geometryPreimage));
 }
 
+/** SHA-256 over RFC 8785 metadata facet (`metadata`, empty array when omitted). */
+export function metadataFacetDigest(pivot: PivotDocument): string {
+  return digestOfPreimage(pivot.metadata ?? []);
+}
+
 /** Independent per-facet digests of a pivot document. */
 export function pivotFacetDigests(pivot: PivotDocument): PivotFacetDigests {
   return Object.freeze({
     semantic: semanticFacetDigest(pivot),
     views: viewsFacetDigest(pivot),
     geometry: geometryFacetDigest(pivot),
+    ...(pivot.metadata === undefined ? {} : { metadata: metadataFacetDigest(pivot) }),
   });
 }
 
