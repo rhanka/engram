@@ -69,7 +69,7 @@ export function createXmiSyntheticCorpus(profile: XmiGateProfile, options: XmiCo
     const optRows = options.rows, optOverrides = options.overrides;
     if (!isRecord(options) || Array.isArray(options)) return { status: "refused", diagnostics: [invalid("options", "corpus options must be an object")] };
     const xml = optXml === undefined
-      ? (profile === "archimate" ? syntheticXmiArchiXml() : syntheticXmiErdXml(optState === undefined))
+      ? (profile === "archimate" ? syntheticXmiArchiXml() : syntheticXmiErdXml())
       : optXml;
     if (!(xml instanceof Uint8Array)) return { status: "refused", diagnostics: [invalid("xml", "corpus xml must be a Uint8Array")] };
     const init = resolveSparxIds({ expect: { codec: "xmi", version: "0.1.0" }, presented: [] });

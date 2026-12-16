@@ -14,7 +14,7 @@ import { localNameOf, refusedDiag } from "./xmi-admit-metadata.js";
 import { attr, kids } from "./xmi-map-metadata-helpers.js";
 import { projectXmiMetadata, type XmiMetadataSource } from "./xmi-map-metadata.js";
 import { projectXmiErdViews, type XmiViewRelationFact } from "./xmi-map-erd-views.js";
-import { boolAttr, reconcileAssociationEnds, resolveForeignKey, type AssocAttrInfo, type ErdKeyEntry } from "./xmi-map-erd-helpers.js";
+import { boolAttr, generalizationFacts, literalFacts, reconcileAssociationEnds, resolveForeignKey, type AssocAttrInfo, type ErdKeyEntry } from "./xmi-map-erd-helpers.js";
 import { elementKey, indexSheets, readMultiplicity, resolveTypeRef, subjectOf, type XmiAssocEnd, type XmiSheet } from "./xmi-map-shared.js";
 
 export const XMI_ERD_PROFILE = ERD_PROFILE_ID;
@@ -28,7 +28,7 @@ export interface XmiErdProjection {
 }
 export type XmiErdResult = XmiErdProjection | Refused;
 export interface XmiErdOptions { readonly strict?: boolean; readonly mappedTagKeys?: readonly string[] }
-interface Fact { readonly kind: "package" | "class" | "assoc"; readonly el: XmlElement; readonly sourceId: string; readonly key: string; readonly owner?: string; readonly name: string; readonly pos: number }
+interface Fact { readonly kind: "package" | "class" | "assoc" | "enumeration"; readonly el: XmlElement; readonly sourceId: string; readonly key: string; readonly owner?: string; readonly name: string; readonly pos: number }
 
 const DECL_TYPES = new Set(["uml:Stereotype", "uml:DataType", "uml:Enumeration"]);
 
@@ -47,7 +47,8 @@ function collect(root: XmlElement, keyOf: ReadonlyMap<string, string>, diags: Co
     if (ek === "ownedAttribute" && id) partKeyOf.set(id, key);
     const nextDecl = decl || (ek === "packagedElement" && xt !== undefined && DECL_TYPES.has(xt));
     let nextOwner = owner;
-    if (ek === "packagedElement" && pos !== undefined && !nextDecl) {
+    if (ek === "packagedElement" && pos !== undefined && xt === "uml:Enumeration") facts.push({ kind: "enumeration", el, sourceId: id!, key, owner, name: attr(el, "name") ?? "", pos });
+    else if (ek === "packagedElement" && pos !== undefined && !nextDecl) {
       const name = attr(el, "name") ?? "";
       if (xt === "uml:Package") { facts.push({ kind: "package", el, sourceId: id!, key, owner, name, pos }); nextOwner = key; }
       else if (xt === "uml:Class" || xt === "uml:Association") facts.push({ kind: xt === "uml:Class" ? "class" : "assoc", el, sourceId: id!, key, owner, name, pos });
@@ -78,8 +79,8 @@ function projectClass(
     if (isID) pkCols.push(partId); else if (isUnique) ukCols.push(partId);
   });
   const keys: ErdKeyEntry[] = [...(pkCols.length > 0 ? [{ id: erdKeyId(fact.key, pkCols), key: "pk", columns: pkCols, primary: true }] : []), ...ukCols.map((c) => ({ id: erdKeyId(fact.key, [c]), key: `uk-${c}`, columns: [c], primary: false }))];
-  const vis = attr(fact.el, "visibility")?.trim(), isAbstract = boolAttr(fact.el, "isAbstract", `model[${fact.pos}]`, diags);
-  const element: PivotElement = { entity: fact.key, ...(fact.owner ? { owner: fact.owner } : {}), profile: XMI_ERD_PROFILE, type: ERD_ENTITY_TYPE, name: fact.name, attributes: { keys, ...(vis ? { visibility: vis } : {}), ...(isAbstract !== undefined ? { isAbstract } : {}) }, parts };
+  const vis = attr(fact.el, "visibility")?.trim(), isAbstract = boolAttr(fact.el, "isAbstract", `model[${fact.pos}]`, diags), generalizations = generalizationFacts(fact.el, fact.pos, nodeKeyOf, diags);
+  const element: PivotElement = { entity: fact.key, ...(fact.owner ? { owner: fact.owner } : {}), profile: XMI_ERD_PROFILE, type: ERD_ENTITY_TYPE, name: fact.name, attributes: { keys, ...(vis ? { visibility: vis } : {}), ...(isAbstract !== undefined ? { isAbstract } : {}), ...(generalizations.length > 0 ? { generalizations } : {}) }, parts };
   return { element, keys };
 }
 
@@ -103,6 +104,7 @@ export function projectXmiErd(admitted: XmiAdmitResult, options: XmiErdOptions =
       const matched = sheets.get(`element:${f.sourceId}`) ?? []; matched.forEach((s) => consumed.add(s));
       entityOf.set(f.sourceId, f.key);
       if (f.kind === "package") { const vis = attr(f.el, "visibility")?.trim(); elements.push({ entity: f.key, ...(f.owner ? { owner: f.owner } : {}), profile: XMI_ERD_PROFILE, type: "package", name: f.name, attributes: { ...(vis ? { visibility: vis } : {}) }, parts: [] }); }
+      else if (f.kind === "enumeration") elements.push({ entity: f.key, ...(f.owner ? { owner: f.owner } : {}), profile: XMI_ERD_PROFILE, type: "enumeration", name: f.name, attributes: { literals: literalFacts(f.el, f.pos, nodeKeyOf, diags) }, parts: [] });
       else { classOf.set(f.sourceId, f.key); const built = projectClass(f, models, partKeyOf, nodeKeyOf, typesOf, partOwnerOf, assocAttrs, diags); elements.push(built.element); keysByEntity.set(f.key, built.keys); }
       sources.push({ subject: subjectOf("entity", f.key), kind: "entity", parts: [{ element: f.el, ref: `model[${f.pos}]` }, ...matched.map((s) => ({ element: s.element, ref: s.ref }))] });
     }
