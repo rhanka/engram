@@ -1,6 +1,6 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { canonicalizeJcs } from "../../engram-memory/canonical-json.js";
+import { canonicalizeJcs } from "../../src/refstd/signed.js";
 import { ORACLE_VERDICT_FORMAT, REQUIRED_VERDICT, digestOf, fakeOracle, keepCandidate, oracleCheck, signVerdict, verifyVerdict, type FakeRule, type OracleRequest, type Verdict, type VerdictBody } from "../../src/refstd/oracle.js";
 
 const VAL = generateKeyPairSync("ed25519");
