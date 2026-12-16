@@ -86,8 +86,8 @@ export function verifyXmiWitness(profile: XmiGateProfile, row: string, bytes: Ui
       const w2 = writeXmi(inputOf(proj1), opts1), w3 = writeXmi(inputOf(proj2), opts2);
       if (w2.status !== "ok" || w3.status !== "ok" || !eqBytes(w1.bytes, w2.bytes) || !eqBytes(w1.bytes, w3.bytes)) return fail("exported bytes are not canonical/deterministic");
     }
-    const pair1: XmiWitnessPairInput = { projection: proj1, holder: adm1.holder, bindings: adm1.bindings };
-    const pair2: XmiWitnessPairInput = { projection: proj2, holder: adm2.holder, bindings: adm2.bindings };
+    const pair1: XmiWitnessPairInput = { projection: proj1, holder: adm1.holder, bindings: adm1.bindings, tool: adm1.target.tool, exporterVersion: opts1.exporterVersion };
+    const pair2: XmiWitnessPairInput = { projection: proj2, holder: adm2.holder, bindings: adm2.bindings, tool: adm2.target.tool, exporterVersion: headerOf(adm2.root).exporterVersion };
     return checkXmiWitnessPair(profile, row, pair1, pair2);
   } catch { return fail("witness verification failed closed"); }
 }

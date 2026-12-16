@@ -57,7 +57,7 @@ describe("M6 r1 witnesses (B1-B2, M1-M2, M4-M5)", () => {
       const entry = XMI_ADMITTED_CONSTRUCTS.find((e) => e.id === d.id)!;
       if (adm.status === "ok") { expect(observedXmiConstructs(adm.root), d.id).toContain(entry.element); expect(observedXmiConstructs(adm.root).length, d.id).toBeLessThan(XMI_ADMITTED_CONSTRUCTS.length); }
     }
-    const poisoned = XMI_CONSTRUCT_DISCRIMINATORS.map((d, i) => (i === 0 ? { id: d.id, xml: enc.encode("<bad/>") } : d));
+    const poisoned = XMI_CONSTRUCT_DISCRIMINATORS.map((d, i) => (i === 0 ? { ...d, xml: enc.encode("<bad/>") } : d));
     const m = measureXmiPerConstruct(poisoned, poisoned);
     expect(m.importCases).not.toContain(XMI_ADMITTED_CONSTRUCTS[0]!.id);
     expect(m.exportCases).not.toContain(XMI_ADMITTED_CONSTRUCTS[0]!.id);

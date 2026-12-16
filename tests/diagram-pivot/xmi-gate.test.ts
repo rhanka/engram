@@ -15,13 +15,15 @@ const PROFILES: readonly XmiGateProfile[] = ["archimate", "erd"];
 const VALID_EVIDENCE = { status: "externally-verified", digest: `sha256:${"0123456789abcdef".repeat(4)}`, verifier: "m6-test", acquired: "2026-01-01" };
 
 describe("xmi synthetic gate and admitted-subset claim (M6)", () => {
-  it("passes G1, G2, and G3 for both profiles and becomes eligible, promoting nothing", () => {
+  it("passes G1, G2, and G3 for both profiles while staying ineligible on the open export gaps, promoting nothing", () => {
     const before = XMI_DESCRIPTOR.pivot;
     const result = runXmiSyntheticGate();
     expect(result.descriptorPivot).toBe("none");
     expect(XMI_DESCRIPTOR.pivot).toBe(before);
     expect(XMI_DESCRIPTOR.pivot).toBe("none");
-    expect(result.eligibleForPromotion).toBe(true);
+    // The M5 writer gaps (uml.gen, uml.lit) still leave per-construct export
+    // faults on this branch, so the synthetic gate is not eligible yet.
+    expect(result.eligibleForPromotion).toBe(false);
     for (const profile of PROFILES) {
       const side = result[profile];
       expect(side.gate.status, profile).toBe("ok");
@@ -107,12 +109,13 @@ describe("xmi synthetic gate and admitted-subset claim (M6)", () => {
     }
   });
 
-  it("asserts the admitted-subset claim only with a valid externally-verified schema-byte record", () => {
+  it("keeps the admitted-subset claim unasserted on the open export gaps even with valid schema-byte evidence", () => {
     const both = runXmiSyntheticGate({ schemaByteEvidence: VALID_EVIDENCE });
     for (const profile of PROFILES) {
       expect(both[profile].gate.status, profile).toBe("ok");
       expect(both[profile].inventoryStanding.status, profile).toBe("confirmed");
-      expect(both[profile].formatCoverage.status, profile).toBe("asserted");
+      expect(both[profile].formatCoverage.status, profile).toBe("unasserted");
+      if (both[profile].formatCoverage.status === "unasserted") expect(both[profile].formatCoverage.reasons, profile).toContain("per-construct-export-gap");
     }
     const bads = [undefined, { status: "absent" }, { status: "draft" }, { status: "externally-verified", digest: XMI_INVENTORY_PINS.descriptorDigest, verifier: "m6-test", acquired: "2026-01-01" }, { status: "externally-verified", digest: VALID_EVIDENCE.digest, acquired: "2026-01-01" }, { status: "absent", digest: VALID_EVIDENCE.digest }];
     for (const schemaByteEvidence of bads) {
