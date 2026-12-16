@@ -16,8 +16,9 @@ const emptyState = () => { const r = resolveSparxIds({ expect: { codec: "xmi", v
 const caseOf = (id: string) => XMI_CONSTRUCT_DISCRIMINATORS.find((d) => d.id === id)!;
 const refusingBound = (profile: XmiGateProfile) => createXmiSyntheticCorpus(profile, { xml: enc.encode("<bad/>") });
 
-/** The constructs the writer still drops after M5b, in inventory order. */
-const DROPPED = ["uml.ann", "uml.conel", "uml.body", "uml.spec", "uml.lang"] as const;
+/** The constructs the writer still drops after M5c, in inventory order: the
+ * OpaqueExpression language, which the pivot constraint cannot carry. */
+const DROPPED = ["uml.lang"] as const;
 
 describe("M6 review r2 fixes (A, B, C)", () => {
   it("fixr2_a_unbuildable_bound_corpus_refuses_the_gate", () => {
@@ -37,8 +38,12 @@ describe("M6 review r2 fixes (A, B, C)", () => {
     const state = emptyState(), kept: readonly [string, string, string][] = [
       ["uml.cmt", "<body>Note</body>", "<body>Other</body>"],
       ["uml.rule", ' kind="requirement"', ""],
+      [`uml.ann`, `<ownedComment xmi:type="uml:Comment" xmi:id="CM1"><body>Note</body><annotatedElement xmi:idref="C1"/></ownedComment>`, ""],
+      [`uml.conel`, `<ownedRule xmi:type="uml:Constraint" xmi:id="R1" name="Rule"><constrainedElement xmi:idref="C1"/></ownedRule>`, ""],
+      ["uml.body", 'xmi:id="CM1" xml:lang="en"', 'xmi:id="CM1" xml:lang="de"'],
+      ["uml.spec", "<body>self.ok</body>", "<body>self.no</body>"],
     ];
-    for (const id of DROPPED.slice(2)) expect(runXmiExportDiscriminator(caseOf(id), state), `${id}:dropped-by-m5`).toBe(false);
+    for (const id of DROPPED) expect(runXmiExportDiscriminator(caseOf(id), state), `${id}:dropped`).toBe(false);
     for (const [id, from, to] of kept) {
       const one = caseOf(id), xml = dec(one.xml);
       expect(runXmiExportDiscriminator(one, state), `${id}:positive`).toBe(true);
