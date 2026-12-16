@@ -1,0 +1,27 @@
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" identifier="086313458cb70543e3b43b1325168d8a" version="1">
+  <name>OEF R06 Witness</name>
+  <elements>
+    <element identifier="89a5d9729b9f88c961bc77a450137df6" xsi:type="BusinessActor">
+      <name xml:lang="en">Customer</name>
+      <documentation xml:lang="en">Primary actor label slot</documentation>
+    </element>
+    <element identifier="08858aa6ed1509fe575d739ad585cd2b" xsi:type="BusinessService">
+      <name xml:lang="en">Onboarding</name>
+      <documentation xml:lang="en">Service description slot</documentation>
+    </element>
+  </elements>
+  <relationships>
+    <relationship identifier="ff6df24238c29b183249d844e3cf2709" xsi:type="Serving" source="89a5d9729b9f88c961bc77a450137df6" target="08858aa6ed1509fe575d739ad585cd2b">
+      <name>requests</name>
+      <documentation xml:lang="en">Relation label note</documentation>
+    </relationship>
+  </relationships>
+  <diagrams>
+    <diagram identifier="5747efd994c820939f32bb53be895827" viewpoint="Business">
+      <name>Labels View</name>
+      <node identifier="5160582bdf6f42cce665c4ec0e269e3b" elementRef="89a5d9729b9f88c961bc77a450137df6"><bounds x="10" y="10" width="120" height="50"/></node>
+      <node identifier="22c8b60c4d7b0880e793ec51444df31a" elementRef="08858aa6ed1509fe575d739ad585cd2b"><bounds x="180" y="10" width="120" height="50"/></node>
+      <connection identifier="158e7cd48dbc4d49b03dda04b0864dab" relationshipRef="ff6df24238c29b183249d844e3cf2709" source="5160582bdf6f42cce665c4ec0e269e3b" target="22c8b60c4d7b0880e793ec51444df31a"/>
+    </diagram>
+  </diagrams>
+</model>
