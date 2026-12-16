@@ -100,6 +100,9 @@ function deriveModality(ref: CitedSourceRef): CitationModality | undefined {
       return "plain-text";
     case "csv":
       return "csv";
+    case "xls":
+    case "xlsx":
+      return "xlsx";
     case "doc":
     case "docx":
       return "docx";

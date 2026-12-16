@@ -84,7 +84,7 @@ const backed = { confidence: isNumber, provenance_handle: isString }, linked = {
 const locator = ["source_url", "section", "paragraph_id", "figure_id", "quote"], bbox = tuple(4);
 const citation = shape(["source_file"], [...locator, "rawRef", "docSha", "sourceUrl", "excerpt", "source_location"], {
   page, bbox, region: bbox, quoteSpan: tuple(2), confidence: (v) => v === "INFERRED" || v === "EXTRACTED",
-  modality: (v) => isString(v) && ["markdown", "pdf", "docx", "pptx", "image", "plain-text", "csv", "web"].includes(v) });
+  modality: (v) => isString(v) && ["markdown", "pdf", "docx", "pptx", "xlsx", "image", "plain-text", "csv", "web"].includes(v) });
 const citationList = (v: unknown) => listOf(v, citation);
 const observation = shape(["source_file"], ["source_location", "confidence", "derivation_method"], {
   confidence_score: isNumber, t: isNumber, t_end: isNumber, evidence_refs: stringList, citations: citationList });

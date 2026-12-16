@@ -538,7 +538,7 @@ export type OntologyStatus =
  */
 export type CitationConfidence = "EXTRACTED" | "INFERRED";
 
-export type CitationModality = "markdown" | "pdf" | "docx" | "pptx" | "image" | "plain-text" | "csv" | "web";
+export type CitationModality = "markdown" | "pdf" | "docx" | "pptx" | "xlsx" | "image" | "plain-text" | "csv" | "web";
 
 export interface CitedSourceRef {
   /** Content-addressed document hash, without a sha256: prefix when exchanged with Radar. */
