@@ -83,7 +83,7 @@ describe("refstd/registration RED suite (R8)", () => {
     vi.stubGlobal("fetch", fetchSpy); vi.stubGlobal("XMLHttpRequest", fetchSpy); vi.stubGlobal("WebSocket", fetchSpy);
     const { regDir } = createSynthRegistration();
     expect(loadAndVerifyRegistration(regDir).ok).toBe(true); expect(fetchSpy).not.toHaveBeenCalled();
-    const urlCases: [[unknown, unknown][], RegExp][] = [
+    const urlCases: [[unknown, unknown], RegExp][] = [
       [["https://example.invalid/reg", undefined], /Registration directory must be a local path/],
       [[regDir, { profilePath: "https://example.invalid/profile.yaml" }], /Profile path must be a local path/],
     ];
