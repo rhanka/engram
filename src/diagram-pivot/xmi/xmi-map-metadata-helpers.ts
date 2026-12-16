@@ -30,12 +30,18 @@ export function isStrictIsoDate(value: string): boolean {
   const m = ISO_DATE.exec(value); if (!m) return false;
   const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
   if (mo < 1 || mo > 12 || d < 1) return false;
-  const dt = new Date(Date.UTC(y, mo - 1, d));
+  // Date.UTC maps years 0000-0099 onto 1900-1999; setUTCFullYear sets the year itself.
+  const dt = new Date(0); dt.setUTCFullYear(y, mo - 1, d);
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return false;
   if (m[4] !== undefined && (Number(m[4]) > 23 || Number(m[5]) > 59 || (m[6] !== undefined && Number(m[6]) > 59))) return false;
   if (m[8] !== undefined && (Number(m[8]) > 23 || Number(m[9]) > 59)) return false;
-  return !Number.isNaN(Date.parse(value));
+  return true;
 }
+
+// §1: a value its own field cannot hold has no route in that scalar, so it never competes there.
+const scalarAccepts = (field: string, value: string): boolean =>
+  field === "status" ? STATUSES.has(value.trim()) : field === "created" || field === "modified" ? isStrictIsoDate(value) : true;
+const scalarValueOf = (field: string, value: string): string => (field === "status" ? value.trim() : value);
 
 export function resolveScalarsAndTags(
   subject: string, scalarCands: ReadonlyMap<string, readonly ScalarCand[]>, rawTags: readonly RawTag[],
@@ -46,15 +52,17 @@ export function resolveScalarsAndTags(
     const cands = scalarCands.get(field) ?? [];
     if (cands.length === 0) continue;
     const sorted = [...cands].sort((a, b) => compareCodePoints(a.ref, b.ref) || compareCodePoints(digestOfPreimage(a.value), digestOfPreimage(b.value)));
-    if (new Set(sorted.map((c) => c.value)).size > 1) {
-      const parts = sorted.map((c) => `tool-file ref ${c.ref} value sha256:${digestOfPreimage(c.value)}`);
+    for (const c of sorted.filter((c) => !scalarAccepts(field, c.value))) combined.push({ item: { key: field, value: c.value }, ref: c.ref, at: c.at });
+    const competing = sorted.filter((c) => scalarAccepts(field, c.value));
+    if (competing.length === 0) continue;
+    if (new Set(competing.map((c) => scalarValueOf(field, c.value))).size > 1) {
+      const parts = competing.map((c) => `tool-file ref ${c.ref} value sha256:${digestOfPreimage(c.value)}`);
       diagnostics.push({ kind: "unverified", code: "codec-metadata-conflict", message: `metadata conflict at ${subject} ${field}: ${parts.join("; ")}`, path: `metadata{${subject}}.${field}` });
       continue;
     }
-    const win = sorted[0]!;
-    if (field === "status" && !STATUSES.has(win.value.trim())) combined.push({ item: { key: "status", value: win.value }, ref: win.ref, at: win.at });
-    else if ((field === "created" || field === "modified") && !isStrictIsoDate(win.value)) combined.push({ item: { key: field, value: win.value }, ref: win.ref, at: win.at });
-    else { scalars[field] = field === "status" ? (win.value.trim() as PivotMetadataStatus) : win.value; provenance[field] = prov(win.ref) }
+    const win = competing[0]!, value = scalarValueOf(field, win.value);
+    scalars[field] = field === "status" ? (value as PivotMetadataStatus) : value;
+    provenance[field] = prov(win.ref);
   }
   combined.sort((a, b) => a.at - b.at);
   const tagSeq = new Map<string, number>(), tagged: PivotTaggedValue[] = [];

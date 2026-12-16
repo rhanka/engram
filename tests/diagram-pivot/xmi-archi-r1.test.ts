@@ -67,6 +67,20 @@ describe("M3 review round 1 — model & sheets (r1_)", () => {
     expect(projectXmiArchi(null as never).status).toBe("refused");
   });
 
+  it("r3_ refuses a connector endpoint when a repeated placement carries no box to exclude", () => {
+    const halfBoxed = admitXmi(wrap(
+      comp("A") + comp("B") + rel("F1", "A", "B"),
+      `<elements>${compExt("A")}${compExt("B")}</elements><connectors>${relExt("F1", "ArchiMate_Flow")}</connectors>` +
+      `<diagrams><diagram xmi:id="D1" name="V" type="ArchiMate"><elements>` +
+      `<element subject="A"/><element subject="A" geometry="Left=10;Top=20;Right=110;Bottom=70;"/>` +
+      `<element subject="B" geometry="Left=200;Top=20;Right=300;Bottom=70;"/>` +
+      `<element subject="F1" geometry="EDGE=1$60:45$200:45"/></elements></diagram></diagrams>`,
+    ));
+    const res = projectXmiArchi(halfBoxed);
+    expect(res.status).toBe("refused");
+    if (res.status === "refused") expect(res.diagnostics.some((d) => d.code === "codec-input-invalid" && d.message.includes("ambiguous"))).toBe(true);
+  });
+
   it("r1_ refuses orphan extension sheets and merges repeated sheets without overwrite", () => {
     const orphan = admitXmi(wrap(comp("A"), `<elements>${compExt("A")}<element xmi:idref="ORPHAN"><properties alias="Lost"/></element></elements>`));
     expect(projectXmiArchi(orphan).status).toBe("refused");

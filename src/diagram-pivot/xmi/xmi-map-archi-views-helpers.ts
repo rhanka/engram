@@ -46,7 +46,7 @@ export function parseXmiGeometry(value: string | undefined): ParsedGeom | null |
 }
 export function pickOccurrence(cands: readonly DrawnNode[], pt: WaypointTuple | undefined): string | undefined {
   if (cands.length === 1) return cands[0]!.occurrence;
-  if (pt === undefined) return undefined;
+  if (pt === undefined || cands.some((c) => c.box === undefined)) return undefined;
   const hits = cands.filter((c) => c.box !== undefined && pt[0] >= c.box[0] && pt[0] <= c.box[0] + c.box[2] && pt[1] >= c.box[1] && pt[1] <= c.box[1] + c.box[3]);
   return hits.length === 1 ? hits[0]!.occurrence : undefined;
 }

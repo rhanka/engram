@@ -131,4 +131,18 @@ describe("Sparx XMI metadata projection (A-M3)", () => {
       { key: "modified", value: "2023-02-29T10:00:00Z" },
     ]);
   });
+
+  it("r3_ keeps a mappable scalar while preserving the candidate its own type rule rejects", () => {
+    const mixed = projectXmiMetadata([{
+      subject: "entity/e1", kind: "entity",
+      parts: [
+        { element: el("element", {}, [el("properties", { status: "active", created: "2024-01-02" })]), ref: "ext[0]" },
+        { element: el("element", {}, [el("properties", { status: "landscape", created: "yesterday" })]), ref: "ext[1]" },
+      ],
+    }]);
+    if (mixed.status !== "ok") throw new Error(JSON.stringify(mixed.diagnostics));
+    expect(mixed.diagnostics).toEqual([]);
+    expect(mixed.entries[0]?.fields).toEqual({ status: "active", created: "2024-01-02", taggedValues: [{ key: "status", value: "landscape" }, { key: "created", value: "yesterday" }] });
+    expect(mixed.entries[0]?.provenance).toMatchObject({ status: { ref: "ext[0]/properties[0]/status" }, "taggedValues#status,,0": { ref: "ext[1]/properties[0]/status" } });
+  });
 });
