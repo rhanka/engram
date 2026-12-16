@@ -1,5 +1,5 @@
 import { createHash, generateKeyPairSync } from "node:crypto";
-import { canonicalizeJcs as jcs } from "../../engram-memory/canonical-json.js";
+import { canonicalizeJcs as jcs } from "../../src/refstd/signed.js";
 import { ACTS_BY_KIND, CLEARANCE_FORMAT, computeSourceManifest, type ArtefactNodeInput, type ClosureNodeInput } from "../../src/refstd/closure.js";
 import { CLAIM_ROLES, COMPAT_FORMAT } from "../../src/refstd/compat.js";
 import type { AdmissionInput } from "../../src/refstd/gate.js";
