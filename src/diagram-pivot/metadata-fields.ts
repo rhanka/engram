@@ -16,13 +16,15 @@ export interface PivotMetadataFields {
   readonly keywords?: readonly string[]; readonly taggedValues?: readonly PivotTaggedValue[];
   readonly documents?: readonly PivotMetadataDocument[]; readonly constraints?: readonly PivotMetadataConstraint[];
 }
+export interface PivotMetadataDescriptionSync { readonly identity: string; readonly digest: string; }
 export interface PivotMetadataEntry {
   readonly subject: string; readonly kind: MetadataKind; readonly fields: PivotMetadataFields;
   readonly provenance: Readonly<Record<string, PivotMetadataProvenance>>;
+  readonly promotedKeys?: readonly string[]; readonly descriptionSync?: PivotMetadataDescriptionSync;
 }
 export const METADATA_FIELDS = Object.freeze(["description", "alias", "stereotype", "status", "version", "phase", "author", "created", "modified", "keywords", "taggedValues", "documents", "constraints"] as const);
 export const METADATA_MAX_ENTRIES = 2048; export const METADATA_MAX_BYTES = 1_048_576;
-const ENTRY_FIELDS = Object.freeze(["subject", "kind", "fields", "provenance"] as const); const PROVENANCE_FIELDS = Object.freeze(["origin", "ref", "at"] as const);
+const ENTRY_FIELDS = Object.freeze(["subject", "kind", "fields", "provenance", "promotedKeys", "descriptionSync"] as const); const PROVENANCE_FIELDS = Object.freeze(["origin", "ref", "at"] as const);
 const SCALAR_FIELDS = Object.freeze(["alias", "stereotype", "status", "version", "phase", "author", "created", "modified"] as const); const TAGGED_FIELDS = Object.freeze(["key", "definitionRef", "valueKind", "lang", "value"] as const);
 const DESCRIPTION_FIELDS = Object.freeze(["lang", "text"] as const); const DOCUMENT_FIELDS = Object.freeze(["title", "reference"] as const); const CONSTRAINT_FIELDS = Object.freeze(["kind", "text"] as const);
 const STATUSES = new Set<string>(["draft", "proposed", "approved", "active", "deprecated", "retired"]); const KINDS = new Set<string>(["entity", "relation", "view"]); const ORIGINS = new Set<string>(["tool-file", "web-export", "manual"]);
@@ -70,13 +72,15 @@ export function readMetadata(value: unknown, path: string, diagnostics: CodecDia
   value.forEach((raw, i) => { const ep = `${path}[${i}]`;
     if (!isRecord(raw)) { diagnostics.push(invalid(ep, "metadata entry is an object")); return; }
     unknownKeys(raw, ENTRY_FIELDS, ep, diagnostics);
-    for (const f of ENTRY_FIELDS) if (raw[f] === undefined) diagnostics.push(missing(join(ep, f), `${f} is required`));
+    for (const f of ["subject", "kind", "fields", "provenance"] as const) if (raw[f] === undefined) diagnostics.push(missing(join(ep, f), `${f} is required`));
     let resolved: MetadataKind | undefined;
     if (typeof raw.subject === "string") { if (seen.has(raw.subject)) diagnostics.push(bad("codec-metadata-subject-duplicate", `${ep}.subject`, `duplicate metadata subject: ${raw.subject}`)); seen.add(raw.subject); if (parseSubject(raw.subject) === null) diagnostics.push(bad("codec-metadata-subject-unresolved", `${ep}.subject`, `subject names no element, relation or view: ${raw.subject}`)); else { resolved = kinds.get(raw.subject); if (resolved === undefined) diagnostics.push(bad("codec-metadata-subject-unresolved", `${ep}.subject`, `subject names no element, relation or view: ${raw.subject}`)); } }
     else if (raw.subject !== undefined) diagnostics.push(bad("codec-metadata-subject-unresolved", `${ep}.subject`, "subject is a typed subject key naming an element, relation or view"));
     if (raw.kind !== undefined) { if (typeof raw.kind !== "string" || !KINDS.has(raw.kind)) diagnostics.push(bad("codec-metadata-invalid-value", `${ep}.kind`, "kind is entity, relation or view")); else if (resolved !== undefined && raw.kind !== resolved) diagnostics.push(bad("codec-metadata-kind-mismatch", `${ep}.kind`, `kind ${raw.kind} disagrees with subject ${raw.subject}`)); }
     if (raw.fields !== undefined && !isRecord(raw.fields)) diagnostics.push(invalid(`${ep}.fields`, "fields is an object"));
     const expected = isRecord(raw.fields) ? readFields(raw.fields, `${ep}.fields`, diagnostics) : new Set<string>();
+    if (raw.promotedKeys !== undefined) { const pk = raw.promotedKeys; const provKeys = isRecord(raw.provenance) ? Object.keys(raw.provenance).filter((k) => k.startsWith("attributes.") && k.length > "attributes.".length).map((k) => k.slice("attributes.".length)).sort() : []; if (!Array.isArray(pk) || pk.some((v) => !isNonBlank(v)) || new Set(pk).size !== pk.length || pk.some((v, i) => i > 0 && (pk[i - 1] as string) >= (v as string))) badValue(`${ep}.promotedKeys`, "promotedKeys is a sorted array of unique non-blank strings", diagnostics); else if (pk.length !== provKeys.length || pk.some((v, i) => v !== provKeys[i])) diagnostics.push(bad("codec-metadata-provenance-missing", `${ep}.promotedKeys`, "promotedKeys differs from the attributes provenance keys")); }
+    if (raw.descriptionSync !== undefined) { if (!isRecord(raw.descriptionSync)) badValue(`${ep}.descriptionSync`, "descriptionSync is an object holding identity and digest", diagnostics); else { unknownKeys(raw.descriptionSync, ["identity", "digest"], `${ep}.descriptionSync`, diagnostics); if (!isNonBlank(raw.descriptionSync.identity) || !isNonBlank(raw.descriptionSync.digest)) badValue(`${ep}.descriptionSync`, "identity and digest are non-blank strings", diagnostics); } }
     if (raw.provenance !== undefined || expected.size > 0) readProvenance(raw.provenance, expected, `${ep}.provenance`, diagnostics); });
   if (diagnostics.length === before) { const bytes = new TextEncoder().encode(canonicalBytes(value)).length; if (value.length > METADATA_MAX_ENTRIES || bytes > METADATA_MAX_BYTES) diagnostics.push(bad("codec-metadata-oversize", path, `metadata facet exceeds its aggregate bound (${value.length} entries, ${bytes} canonical UTF-8 bytes; limits are ${METADATA_MAX_ENTRIES} entries and ${METADATA_MAX_BYTES} bytes)`)); } }
 export function metadataOf(pivot: PivotDocument): readonly PivotMetadataEntry[] { return pivot.metadata ?? []; }

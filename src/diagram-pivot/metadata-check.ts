@@ -11,9 +11,9 @@ import {
   taggedValueProvenanceKey, type PivotMetadataEntry,
 } from "./metadata-fields.js";
 import { metadataBindingId, type MetadataBindings } from "./metadata-bind.js";
+import { decodedForms, hasToken, quadrupleParts } from "./metadata-extract.js";
 export type MetadataLeakArtifact = Readonly<Record<string, unknown>>;
 const SCALAR_FIELDS = Object.freeze(["alias", "stereotype", "status", "version", "phase", "author", "created", "modified"] as const);
-const IDENT_CHAR = /[\p{L}\p{N}_\-:\/]/u;
 const missing = (path: string, message: string): CodecDiagnostic => ({ kind: "refused", code: "codec-metadata-provenance-missing", message, path });
 /** The provenance keys a present entry must carry, per MH1 key encoding (E4). Malformed shapes yield the keys readable from them, never a throw. */
 export function expectedMetadataProvenanceKeys(entry: PivotMetadataEntry): Set<string> {
@@ -26,7 +26,7 @@ export function expectedMetadataProvenanceKeys(entry: PivotMetadataEntry): Set<s
   if (Array.isArray(fields.constraints)) for (const item of fields.constraints) if (isRecord(item) && typeof item.kind === "string" && typeof item.text === "string") out.add(constraintProvenanceKey({ kind: item.kind, text: item.text }));
   return out;
 }
-/** Every present field/item has a record; every record has its field, item or promoted attribute. When `promotedKeys` is tracked explicitly, a promoted attribute without its record refuses too. */
+/** Every present field/item has a record; every record has its field, item or promoted attribute. The promoted set is the persisted `promotedKeys` (E8), never rebuilt from declared-and-present attributes. */
 export function checkMetadataProvenance(entry: PivotMetadataEntry, attributes?: Readonly<Record<string, unknown>>, promotedKeys?: ReadonlySet<string>): CodecDiagnostic[] {
   const subject = isRecord(entry) && typeof entry.subject === "string" ? entry.subject : "?"; const base = `metadata{${subject}}.provenance`;
   if (!isRecord(entry)) return [missing(base, "present field or item without provenance")];
@@ -39,21 +39,21 @@ export function checkMetadataProvenance(entry: PivotMetadataEntry, attributes?: 
       if (attrs === undefined || !Object.hasOwn(attrs, attribute)) diagnostics.push(missing(`${base}.${key}`, "provenance for a promoted attribute that holds no value"));
     } else if (!expected.has(key)) diagnostics.push(missing(`${base}.${key}`, "provenance record without its field or item"));
   }
-  if (promotedKeys !== undefined && attrs !== undefined) for (const key of promotedKeys) if (Object.hasOwn(attrs, key) && !Object.hasOwn(provenance, `attributes.${key}`)) diagnostics.push(missing(`${base}.attributes.${key}`, "promoted attribute without provenance"));
+  const listedRaw: unknown = promotedKeys !== undefined ? [...promotedKeys] : entry.promotedKeys;
+  const listed = Array.isArray(listedRaw) ? listedRaw.filter((v): v is string => typeof v === "string") : undefined;
+  if (promotedKeys === undefined && entry.promotedKeys !== undefined && listed === undefined) diagnostics.push(missing(`${base}.promotedKeys`, "promotedKeys is an array of promoted attribute keys"));
+  if (listed !== undefined) { const set = new Set(listed); const attrProvKeys = Object.keys(provenance).filter((k) => k.startsWith("attributes.") && k.length > "attributes.".length).map((k) => k.slice("attributes.".length)); if (set.size !== listed.length || listed.some((k) => !attrProvKeys.includes(k)) || attrProvKeys.some((k) => !set.has(k))) diagnostics.push(missing(`${base}.promotedKeys`, "promotedKeys differs from the attributes provenance keys")); }
   return diagnostics.sort((a, b) => compareCodePoints(a.path ?? "", b.path ?? ""));
 }
-function tokenIn(text: string, form: string): boolean {
-  let at = text.indexOf(form); while (at >= 0) { if ((at === 0 || !IDENT_CHAR.test(text[at - 1]!)) && (at + form.length >= text.length || !IDENT_CHAR.test(text[at + form.length]!))) return true; at = text.indexOf(form, at + 1); } return false;
-}
-/** Scans each named artifact for bound sourceIds and quadruples as exact identifier tokens; messages and paths carry digests and redactions only. */
+/** Scans each named artifact for bound sourceIds and quadruples as exact decoded identifier tokens (r3 C1.7); messages and paths carry digests and redactions only. */
 export function checkMetadataLeaks(bindings: MetadataBindings, artifacts: MetadataLeakArtifact): CodecDiagnostic[] {
   if (!Array.isArray(bindings)) return [invalid("bindings", "bindings is an array")];
   if (!isRecord(artifacts)) return [invalid("artifacts", "artifacts is an object")];
   const diagnostics: CodecDiagnostic[] = []; const forms = new Map<string, string>();
   for (const binding of bindings) { if (!isRecord(binding) || typeof binding.sourceId !== "string" || binding.sourceId === "") continue; forms.set(binding.sourceId, binding.sourceId); if (typeof binding.dialect === "string" && typeof binding.tool === "string" && typeof binding.extender === "string") forms.set(metadataBindingId(binding as never), binding.sourceId); }
-  const sanitize = (segment: string): string => [...forms.keys()].some((form) => segment.includes(form)) ? "[redacted]" : segment;
+  const sanitize = (segment: string): string => decodedForms(segment).some((text) => [...forms.keys()].some((form) => text.includes(form))) ? "[redacted]" : segment;
   const visit = (value: unknown, path: string): void => {
-    if (typeof value === "string") { const matched = new Set<string>(); for (const [form, sourceId] of forms) if (tokenIn(value, form)) matched.add(sourceId); for (const sourceId of matched) diagnostics.push({ kind: "refused", code: "codec-metadata-guid-leaked", message: `a bound tool identifier (sha256 ${digestOfPreimage(sourceId)}) appears in shipped bytes`, path }); return; }
+    if (typeof value === "string") { const texts = decodedForms(value); const matched = new Set<string>(); for (const [form, sourceId] of forms) if (texts.some((text) => hasToken(text, form))) matched.add(sourceId); for (const text of texts) { const parts = quadrupleParts(text); if (parts) { const hit = forms.get(metadataBindingId({ dialect: parts[0], tool: parts[1]!, extender: parts[2]!, sourceId: parts[3]! } as never)); if (hit !== undefined) matched.add(hit); } } for (const sourceId of matched) diagnostics.push({ kind: "refused", code: "codec-metadata-guid-leaked", message: `a bound tool identifier (sha256 ${digestOfPreimage(sourceId)}) appears in shipped bytes`, path }); return; }
     if (Array.isArray(value)) { value.forEach((item, index) => visit(item, `${path}[${index}]`)); return; }
     if (isRecord(value)) for (const [key, item] of Object.entries(value)) { const child = `${path}.${sanitize(key)}`; visit(key, child); visit(item, child); }
   };
