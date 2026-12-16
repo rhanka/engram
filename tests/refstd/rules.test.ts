@@ -15,9 +15,13 @@ describe("reference-standard@1 rules (R1)", () => {
     expect(REFSTD_RULES_PIN.version).toBe("1.0.0");
     expect(REFSTD_RULES_PIN.contentDigest).toMatch(/^[0-9a-f]{64}$/);
     expect(REFSTD_RULES_PIN.contentDigest).toBe(digestOfPreimage(REFSTD_RULES_DESCRIPTOR));
+    expect(Object.isFrozen(REFSTD_RULES_PIN)).toBe(true);
     expect(Object.isFrozen(REFSTD_RULES_DESCRIPTOR)).toBe(true);
+    expect(Object.isFrozen(REFSTD_RULES_DESCRIPTOR.layerKinds)).toBe(true);
     expect(Object.isFrozen(REFSTD_RULES_DESCRIPTOR.layerKinds.none)).toBe(true);
     expect(Object.isFrozen(REFSTD_RULES_DESCRIPTOR.relationMatrix.composes)).toBe(true);
+    expect(Object.isFrozen(REFSTD_RULES_DESCRIPTOR.relationMatrix.composes[0])).toBe(true);
+    expect(Object.isFrozen(REFSTD_RULES_DESCRIPTOR.relationMatrix.uses[0])).toBe(true);
     const mutated = JSON.parse(JSON.stringify(REFSTD_RULES_DESCRIPTOR)) as Record<string, any>;
     mutated.relationMatrix.composes.push(["Standard", "Standard"]);
     expect(digestOfPreimage(mutated)).not.toBe(REFSTD_RULES_PIN.contentDigest);
