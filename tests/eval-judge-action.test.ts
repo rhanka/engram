@@ -78,3 +78,47 @@ it("resolver_pure", () => {
   expectTypeOf(J.resolveActionCategory).toEqualTypeOf<Resolver<J.ResolveActionResult>>();
   expectTypeOf(J.resolveExtUnit).toEqualTypeOf<Resolver<J.ResolveExtUnitResult>>();
 });
+const getterVote = (acceptable: () => unknown, actionCategory: () => unknown): Record<string, unknown> => {
+  const vote: Record<string, unknown> = {};
+  Object.defineProperty(vote, "acceptable", { enumerable: true, get: acceptable });
+  Object.defineProperty(vote, "actionCategory", { enumerable: true, get: actionCategory });
+  return vote;
+};
+it("r3_boolean_majority_negative_third", () => {
+  const neg = v(false, "ACTION_CLASS_EXCLUDE");
+  expect([J.resolveExtUnit(M, VOTE.A, VOTE.B, neg), J.resolveExtUnit(M, VOTE.B, VOTE.A, neg)]).toEqual([okU(false, U), okU(false, U)]);
+});
+it("r3_revoked_proxy_refused", () => {
+  const { proxy, revoke } = Proxy.revocable<Record<string, unknown>>({ acceptable: true, actionCategory: NAME.A }, {});
+  revoke();
+  checkRefusal(M, proxy, VOTE.A, undefined, "INVALID_JUDGE_EXT_VERDICT");
+  checkRefusal(M, VOTE.A, proxy, undefined, "INVALID_JUDGE_EXT_VERDICT");
+  checkRefusal(M, VOTE.A, VOTE.B, proxy, "INVALID_JUDGE_EXT_VERDICT");
+  checkRefusal(S, VOTE.A, VOTE.B, proxy, "INVALID_JUDGE_EXT_VERDICT");
+  checkRefusal("unanimous_3of3" as Quorum, proxy, VOTE.A, undefined, "INVALID_JUDGE_EXT_QUORUM");
+});
+it("r3_throwing_accessor_refused", () => {
+  const throwAcc = getterVote((): unknown => { throw new Error("acceptable boom"); }, () => NAME.A!);
+  const throwCat = getterVote(() => true, (): unknown => { throw new Error("actionCategory boom"); });
+  const ownKeysTrap = new Proxy<Record<string, unknown>>({}, { ownKeys(): Array<string | symbol> { throw new Error("ownKeys boom"); } });
+  const protoTrap = new Proxy<Record<string, unknown>>({}, { getPrototypeOf(): object | null { throw new Error("proto boom"); } });
+  for (const bad of [throwAcc, throwCat, ownKeysTrap, protoTrap]) { checkRefusal(M, bad, VOTE.A, undefined, "INVALID_JUDGE_EXT_VERDICT"); }
+  checkRefusal(M, VOTE.A, VOTE.B, throwAcc, "INVALID_JUDGE_EXT_VERDICT");
+});
+it("r3_changing_getter_refused", () => {
+  let accReads = 0;
+  const changingAcc = getterVote(() => { accReads += 1; return accReads === 1 ? true : "yes"; }, () => NAME.A!);
+  let catReads = 0;
+  const changingCat = getterVote(() => true, () => { catReads += 1; return catReads === 1 ? NAME.A! : "ACTION_UNKNOWN"; });
+  checkRefusal(M, VOTE.A, VOTE.B, changingAcc, "INVALID_JUDGE_EXT_VERDICT");
+  checkRefusal(M, VOTE.A, VOTE.B, changingCat, "INVALID_JUDGE_EXT_VERDICT");
+  checkRefusal(M, changingAcc, VOTE.A, undefined, "INVALID_JUDGE_EXT_VERDICT");
+});
+it("r3_extra_own_keys_refused", () => {
+  const symExtra = { ...VOTE.A!, [Symbol("extra")]: 1 };
+  const nonEnumExtra = { ...VOTE.A! };
+  Object.defineProperty(nonEnumExtra, "extra", { value: 1, enumerable: false });
+  checkRefusal(M, symExtra, VOTE.A, undefined, "INVALID_JUDGE_EXT_VERDICT");
+  checkRefusal(M, VOTE.A, nonEnumExtra, undefined, "INVALID_JUDGE_EXT_VERDICT");
+  checkRefusal(M, VOTE.A, VOTE.B, nonEnumExtra, "INVALID_JUDGE_EXT_VERDICT");
+});
