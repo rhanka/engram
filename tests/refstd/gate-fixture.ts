@@ -3,6 +3,7 @@ import { canonicalizeJcs as jcs } from "../../src/refstd/signed.js";
 import { ACTS_BY_KIND, CLEARANCE_FORMAT, computeSourceManifest, type ArtefactNodeInput, type ClosureNodeInput } from "../../src/refstd/closure.js";
 import { CLAIM_ROLES, COMPAT_FORMAT } from "../../src/refstd/compat.js";
 import type { AdmissionInput } from "../../src/refstd/gate.js";
+import { fakeOracle } from "../../src/refstd/oracle.js";
 import { BINDINGS, RECEIPT_FORMAT, requiredRoles, sign, signRatification, type ReceiptKind } from "../../src/refstd/receipt.js";
 import { recordDigest } from "../../src/refstd/record.js";
 import { signMessage } from "../../src/refstd/signed.js";
@@ -26,9 +27,20 @@ const trust = {
     jcs(unwrap(signRatification("verifiers", hash(verifiersCsv), owner.privateKey)))],
 };
 export const identity = { standard: "std-a", release: "rel-1", scope: "family-x" };
-const pins = Object.fromEntries(CLAIM_ROLES.map((role) => [role, hash(role)])) as AdmissionInput["claim"]["pins"];
+const basePins = Object.fromEntries(CLAIM_ROLES.map((role) => [role, hash(role)])) as Record<string, string>;
 const listPin = { id: "list-a", contentDigest: hash("list-a") };
-export const scopedPins = { ...pins, "code-lists": digest([listPin]) };
+const recordPin = unwrap(recordDigest([]));
+const bound = 1;
+const criteria = 0;
+const corpusXml = "<a>1</a>";
+const mutationXml = "<a>2</a>";
+const oracle = fakeOracle({ validator: "validator-a", privateKey: owner.privateKey, rules: [{ candidate: corpusXml, verdict: "valid" }, { candidate: mutationXml, verdict: "invalid" }] });
+const verdictOf = (candidate: string): string => (oracle.check({ family: identity.scope, candidate, pin: recordPin }) as { readonly receipt: string }).receipt;
+const corpus = [{ xml: corpusXml, receipt: verdictOf(corpusXml) }];
+const mutations = [{ xml: mutationXml, receipt: verdictOf(mutationXml) }];
+export const scopedPins: AdmissionInput["claim"]["pins"] = { ...basePins, "code-lists": digest([listPin]),
+  bridge: digest({ standard: identity.standard, release: identity.release, rows: [] }),
+  "schema-closure": recordPin, corpus: digest({ bound, criteria, corpus }), mutations: digest(mutations) };
 const claim: AdmissionInput["claim"] = { format: COMPAT_FORMAT, ...identity, pins: scopedPins };
 export const source: ClosureNodeInput = {
   id: "source-a", kind: "source", locator: "https://example.invalid/a", sha256: hash("source-a"),
@@ -36,7 +48,7 @@ export const source: ClosureNodeInput = {
   hold: "tenant", holdDecider: "owner-a", holdBasis: "unknown", process: "tenant",
   processDecider: "owner-a", publish: "yes", publishDecider: "owner-a",
 };
-export const registry: ArtefactNodeInput = { id: "registry-a", kind: "registry", ...identity, contentDigest: pins.registry, deps: [source.id] };
+export const registry: ArtefactNodeInput = { id: "registry-a", kind: "registry", ...identity, contentDigest: scopedPins.registry, deps: [source.id] };
 export const list: ArtefactNodeInput = { ...listPin, kind: "code-list", ...identity, deps: [source.id] };
 export const claimNode: ArtefactNodeInput = {
   id: "claim-a", kind: "claim", ...identity, contentDigest: digest(claim), deps: [registry.id, list.id],
@@ -85,7 +97,7 @@ export function fixture({
     root: root.id, nodes: nodeSet, destination: "engine", claim, trust, receipts, annexes, provenance, exposure,
     acceptance: [], similarity, secondExtraction,
     closure: { allowlistedLicences: licences, clearances, trustedIssuers: [{ issuer: "owner-a", key: pub, kinds: ["clearance"] }], requiredJurisdictions: jurisdictions, now: "2026-01-01" },
-    evidence: { current: scopedPins, records: [], bridgeRows: [], carried: [], corpus: [], mutations: [], wording: [], bound: 1, criteria: 0 },
+    evidence: { current: scopedPins, records: [], bridgeRows: [], carried: [], corpus, mutations, wording: [], bound, criteria },
     engineSources: [{ path: "engine.ts", text: "export const codec = 'xml';" }],
   };
 }
