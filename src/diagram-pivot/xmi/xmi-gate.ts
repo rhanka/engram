@@ -1,0 +1,119 @@
+// engram.sparx-bridge/0.1 — XMI synthetic gate and admitted-subset claim
+// (lot M6, plan §0, §3.2, §3.3). Runs G1-G3 through the shared gate engine
+// (runGate) on both profiles, executes all 40 individual per-construct
+// import and export discriminators (no aggregate shortcut and no production
+// overrides), derives advertised ontology rows strictly from passing
+// witness verification, and gates the admitted-subset claim on the frozen
+// inventory pins plus a valid externally-verified schema-byte record —
+// never on the descriptor digest alone. A green synthetic gate makes the
+// codec eligible for promotion and promotes nothing: the registered
+// descriptor keeps pivot none until the M7 tool-written gate. Pure, no I/O.
+import { deepFreeze } from "../check-internal.js";
+import { runGate, type GateCorpus, type GateSubject, type GateVerdict } from "../gate.js";
+import { XMI_DESCRIPTOR } from "../sparx-descriptors.js";
+import { XMI_ARCHI_COVERAGE_ENTRIES, XMI_ERD_COVERAGE_ENTRIES, verifyXmiCoverage } from "./coverage-xmi.js";
+import { buildXmiBoundCorpus, buildXmiSyntheticCorpus, createXmiSyntheticCorpus, xmiGateSection } from "./xmi-gate-corpus.js";
+import { XMI_CONSTRUCT_DISCRIMINATORS, measureXmiPerConstruct, xmiInventoryFaults } from "./xmi-gate-discriminators.js";
+import { createXmiGateCodec, type XmiGateFaults } from "./xmi-gate-port.js";
+import { XMI_ADMITTED_CONSTRUCTS, XMI_INVENTORY_PINS, verifyXmiInventoryPins, type XmiInventoryPins } from "./xmi-inventory.js";
+import { checkSchemaByteEvidence } from "./xmi-schema-pin.js";
+import { XMI_GATE_PROFILES, type XmiGateProfile } from "./xmi-gate-types.js";
+import { defaultXmiWitnesses } from "./xmi-gate-coverage-witnesses.js";
+
+export { buildXmiBoundCorpus, buildXmiSyntheticCorpus, createXmiSyntheticCorpus, xmiGateSection };
+export type { XmiGateFaults, XmiGateProfile };
+export type { XmiGateEnvelope } from "./xmi-gate-corpus.js";
+
+export type XmiInventoryStanding = { readonly status: "confirmed" } | { readonly status: "draft"; readonly faults: readonly string[] };
+export interface XmiSyntheticGateOptions {
+  readonly pins?: XmiInventoryPins; readonly schemaByteEvidence?: unknown;
+  readonly witnesses?: Readonly<Record<string, Uint8Array | undefined>>;
+  readonly faults?: XmiGateFaults;
+  readonly scriptByProfile?: Readonly<Partial<Record<XmiGateProfile, GateCorpus["script"]>>>;
+  readonly tamperByProfile?: Readonly<Partial<Record<XmiGateProfile, GateCorpus["tamper"]>>>;
+}
+export type XmiFormatCoverageClaim =
+  | { readonly status: "asserted"; readonly inventoryCount: number; readonly importCaseCount: number; readonly exportCaseCount: number }
+  | { readonly status: "unasserted"; readonly reasons: readonly string[]; readonly inventoryCount: number; readonly importCaseCount: number; readonly exportCaseCount: number };
+export interface XmiProfileGateResult {
+  readonly profile: XmiGateProfile; readonly gate: GateVerdict; readonly inventoryStanding: XmiInventoryStanding;
+  readonly perConstruct: { readonly inventoryCount: number; readonly importCaseCount: number; readonly exportCaseCount: number; readonly importFaults: readonly string[]; readonly exportFaults: readonly string[] };
+  readonly formatCoverage: XmiFormatCoverageClaim; readonly claimedOntologyRows: readonly string[];
+}
+export interface XmiSyntheticGateResult {
+  readonly archimate: XmiProfileGateResult; readonly erd: XmiProfileGateResult;
+  readonly eligibleForPromotion: boolean; readonly descriptorPivot: typeof XMI_DESCRIPTOR.pivot;
+}
+
+const entriesOf = (profile: XmiGateProfile) => profile === "archimate" ? XMI_ARCHI_COVERAGE_ENTRIES : XMI_ERD_COVERAGE_ENTRIES;
+const witnessesOf = (profile: XmiGateProfile, all: Readonly<Record<string, Uint8Array | undefined>>): Record<string, Uint8Array | undefined> => {
+  const prefix = `tests/diagram-pivot/fixtures/xmi/${profile}/`, out: Record<string, Uint8Array | undefined> = {};
+  for (const [k, v] of Object.entries(all)) if (k.startsWith(prefix)) out[k] = v;
+  return out;
+};
+
+/** Inventory standing: frozen pins plus externally verified schema-byte
+ * evidence. Absence, a draft record, or reusing the descriptor digest as
+ * schema authentication each keep the standing draft, and M6 asserts no
+ * admitted-subset claim on a draft (§3.2, xmi-schema-pin). */
+export function xmiInventoryStanding(pins: XmiInventoryPins, evidence: unknown): XmiInventoryStanding {
+  const faults: string[] = [];
+  const pinCheck = verifyXmiInventoryPins(pins);
+  if (pinCheck.status !== "ok") for (const d of pinCheck.diagnostics) faults.push(`pins:${d.path ?? ""}`);
+  if (evidence === undefined || evidence === null) faults.push("missing-schema-byte-evidence");
+  else {
+    const checked = checkSchemaByteEvidence(pins.descriptorDigest, evidence);
+    if (checked !== undefined) faults.push("schema-byte-evidence-invalid");
+    else if ((evidence as { status?: unknown }).status !== "externally-verified") faults.push("missing-schema-byte-evidence");
+  }
+  return faults.length === 0 ? Object.freeze({ status: "confirmed" as const }) : Object.freeze({ status: "draft" as const, faults: Object.freeze(faults) });
+}
+
+/** Builds the trial GateSubject for one profile, deriving advertised
+ * ontology rows strictly from successful witness verification. The trial
+ * descriptor alone carries pivot partial — the class M7 may promote to;
+ * the registered XMI_DESCRIPTOR is never touched here. */
+export function createXmiGateSubject(
+  profile: XmiGateProfile,
+  faults: XmiGateFaults = {},
+  witnesses: Readonly<Record<string, Uint8Array | undefined>> = defaultXmiWitnesses(profile),
+): GateSubject {
+  const verified = verifyXmiCoverage(profile, entriesOf(profile), witnessesOf(profile, witnesses)).verified;
+  return Object.freeze({ descriptor: Object.freeze({ ...XMI_DESCRIPTOR, pivot: "partial" as const }), ontology: verified, codec: createXmiGateCodec(profile, faults) });
+}
+
+function runProfile(profile: XmiGateProfile, options: XmiSyntheticGateOptions, allWitnesses: Readonly<Record<string, Uint8Array | undefined>>): XmiProfileGateResult {
+  const pins = options.pins ?? XMI_INVENTORY_PINS;
+  const witnesses = witnessesOf(profile, allWitnesses);
+  const coverage = verifyXmiCoverage(profile, entriesOf(profile), witnesses);
+  const script = options.scriptByProfile?.[profile], tamper = options.tamperByProfile?.[profile];
+  const corpus = buildXmiSyntheticCorpus(profile, { rows: coverage.verified, ...(script === undefined ? {} : { script }), ...(tamper === undefined ? {} : { tamper }) });
+  const gate = runGate(createXmiGateSubject(profile, options.faults, witnesses), corpus);
+  const standing = xmiInventoryStanding(pins, options.schemaByteEvidence);
+  const importList = options.faults?.dropImportDiscriminator
+    ? XMI_CONSTRUCT_DISCRIMINATORS.filter((d) => d.id !== options.faults!.dropImportDiscriminator) : XMI_CONSTRUCT_DISCRIMINATORS;
+  const exportList = options.faults?.dropExportDiscriminator
+    ? XMI_CONSTRUCT_DISCRIMINATORS.filter((d) => d.id !== options.faults!.dropExportDiscriminator) : XMI_CONSTRUCT_DISCRIMINATORS;
+  const measured = measureXmiPerConstruct(importList, exportList);
+  const importFaults = xmiInventoryFaults(measured.importCases), exportFaults = xmiInventoryFaults(measured.exportCases);
+  const reasons: string[] = [];
+  if (gate.status !== "ok") reasons.push("gate-failed");
+  if (standing.status === "draft") reasons.push(...standing.faults);
+  if (coverage.status !== "ok") reasons.push(...coverage.faults);
+  if (importFaults.length > 0 || measured.importCases.length !== XMI_ADMITTED_CONSTRUCTS.length) reasons.push("per-construct-import-gap");
+  const counts = { inventoryCount: XMI_ADMITTED_CONSTRUCTS.length, importCaseCount: measured.importCases.length, exportCaseCount: measured.exportCases.length };
+  const formatCoverage: XmiFormatCoverageClaim = reasons.length === 0 ? { status: "asserted", ...counts } : { status: "unasserted", reasons, ...counts };
+  return Object.freeze({ profile, gate, inventoryStanding: standing, perConstruct: { ...counts, importFaults, exportFaults }, formatCoverage, claimedOntologyRows: coverage.verified });
+}
+
+/** Runs the M6 synthetic gate for both profiles (G1-G3 per profile, 40
+ * individual per-construct proofs, verified ontology claims, and the
+ * admitted-subset claim). Eligibility is synthetic only: nothing promotes. */
+export function runXmiSyntheticGate(options: XmiSyntheticGateOptions = {}): XmiSyntheticGateResult {
+  const allWitnesses = options.witnesses ?? { ...defaultXmiWitnesses("archimate"), ...defaultXmiWitnesses("erd") };
+  const archimate = runProfile("archimate", options, allWitnesses), erd = runProfile("erd", options, allWitnesses);
+  const claimedCount = (profile: XmiGateProfile): number => entriesOf(profile).filter((e) => e.claimed).length;
+  const eligibleForPromotion = archimate.gate.status === "ok" && erd.gate.status === "ok" &&
+    archimate.claimedOntologyRows.length === claimedCount("archimate") && erd.claimedOntologyRows.length === claimedCount("erd");
+  return deepFreeze({ archimate, erd, eligibleForPromotion, descriptorPivot: XMI_DESCRIPTOR.pivot }) as XmiSyntheticGateResult;
+}
