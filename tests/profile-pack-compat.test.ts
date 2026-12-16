@@ -5,24 +5,26 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
-import { APP_CONTEXT_ASSET_MODEL, APP_CONTEXT_NATIVE_PIN, APP_CONTEXT_NATIVE_RAW_SHA256, APP_CONTEXT_PIN, APP_CONTEXT_PINNED_RAW_SHA256 } from "../src/ontology-guardian/app-context-registry.js";
+import { APP_CONTEXT_PIN, APP_CONTEXT_PINNED_RAW_SHA256, getAppContextAssetModel, loadNativeAppContextProfile } from "../src/ontology-guardian/app-context-registry.js";
 import type { ProfileVersionIndex } from "../src/profile-version-index.js";
 import { REPO_KNOWLEDGE_ASSET_MODEL, REPO_KNOWLEDGE_INDEX, resolveRepoKnowledgeProfileAsset } from "../src/repo-knowledge-assets.js";
 import { entryConditions, PACK_LEGACY_CONDITIONS, PACK_TMP, runPackedProfileCompat, verifyPackedProfileCompat } from "../scripts/pack-profile-compat.mjs";
 type Packed = Pick<typeof import("../src/index.js"), "buildProfileVersionIndex" | "canonicalTimingSchemaVersion" | "loadRepoKnowledgeNativeRelease" | "parseOntologyProfile">;
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), packedPackage = join(PACK_TMP, "package");
-const read = (path: string) => readFileSync(join(packedPackage, path), "utf8"), [legacy, nativeProfile] = APP_CONTEXT_ASSET_MODEL.map(({ asset }) => asset.path) as [string, string];
+/** F6 delivers the native asset through an isolated lazy loader that refuses instead of reading at import: ask it once, and fail this file rather than pin a stand-in digest. */
+const nativeLoad = (() => { const loaded = loadNativeAppContextProfile(); if (!loaded.ok) throw new Error(`shipped native app-context asset must load: ${loaded.code}`); return loaded; })();
+const appContextModel = getAppContextAssetModel(), read = (path: string) => readFileSync(join(packedPackage, path), "utf8"), [legacy, nativeProfile] = appContextModel.map(({ asset }) => asset.path) as [string, string];
 const release = "profiles/repo-knowledge/0.1.0/manifest.json", frozen = "profiles/repo-knowledge/1";
 /** Independent frozen pins (F6/F7): never derived from the shipped manifests, so coordinated manifest/asset drift cannot pass. */
 const PINS: Record<string, string> = {
-  [legacy]: APP_CONTEXT_PINNED_RAW_SHA256, [nativeProfile]: APP_CONTEXT_NATIVE_RAW_SHA256, [release]: "93ead969bd0f7cfdd4379bb78f9c8a767a80626421df0f5915aac1932e20223f",
+  [legacy]: APP_CONTEXT_PINNED_RAW_SHA256, [nativeProfile]: nativeLoad.rawSha256, [release]: "93ead969bd0f7cfdd4379bb78f9c8a767a80626421df0f5915aac1932e20223f",
   [`${frozen}/manifest.json`]: "e46ec547f5c3ec5747a4a7085dbbf06526c6fa90fadbf080730d52fc2144fc98", [`${frozen}/profile.json`]: "ce83e7c0605d675453cd8e03ae81bafd92af75a8a0dc9cce6b820ae305658e04",
   [`${frozen}/timing.schema.json`]: "6721c5b8c8c832a5788d6fc7139395e48d77f335da74846560877ff2fa62cb24", [`${frozen}/engram-mapping.json`]: "8ad522b49a085e0c585dc5b8ad24b5926d1ed6729e1d820e5179ef706aca2de8",
 };
 const refused = <Code extends string>(code: Code) => ({ ok: false as const, code }), assets = Object.entries(PINS).map(([path, sha256]) => ({ path, sha256 }));
 /** Both generations reach the packed index through the delivered models (F6 asset model, F7 index), never through rows authored here. */
-const index = [...APP_CONTEXT_ASSET_MODEL.map(({ ref, asset }) => ({ ref, path: asset.path })), ...REPO_KNOWLEDGE_INDEX];
-const baseRef = { namespace: "engram", ref: "app-context@1", digest: APP_CONTEXT_PIN.contentDigest }, exact = { ...baseRef, ref: "app-context@0.1.0", digest: APP_CONTEXT_NATIVE_PIN.contentDigest };
+const index = [...appContextModel.map(({ ref, asset }) => ({ ref, path: asset.path })), ...REPO_KNOWLEDGE_INDEX];
+const baseRef = { namespace: "engram", ref: "app-context@1", digest: APP_CONTEXT_PIN.contentDigest }, exact = { ...baseRef, ref: "app-context@0.1.0", digest: nativeLoad.pin.contentDigest };
 const wrongDigest = { ...exact, digest: APP_CONTEXT_PIN.contentDigest };
 /** Required per-claim evidence: entry identity and native lineage. `.ok` alone would accept an index that answers the legacy entry for both pins. */
 const required = [[baseRef, null], [exact, baseRef], refused("digest-mismatch")];
