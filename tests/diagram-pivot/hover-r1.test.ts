@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { hoverFor } from "../../src/diagram-pivot/hover-project.js";
 import { canonicalBytes } from "../../src/ontology-guardian/canonical.js";
 type AnyDoc = Record<string, any>;
-const el = (entity: string, name: string): AnyDoc => ({ entity, type: "box", name });
+const el = (entity: string, name = ""): AnyDoc => ({ entity, type: "box", name });
 const entry = (fields: AnyDoc, provenance: AnyDoc): AnyDoc => ({ subject: "entity/ent-1", kind: "entity", fields, provenance });
 const P = (origin = "tool-file", at?: string): AnyDoc => ({ origin, ...(at ? { at } : {}) });
 const docWith = (e: AnyDoc, name = "First"): AnyDoc => ({ elements: [el("ent-1", name), el("ent-2")], views: [{ view: "view-main", nodes: [{ occurrence: "occ-1", entity: "ent-1" }] }], metadata: [e] });
@@ -46,5 +46,10 @@ describe("MH3 review round 1", () => {
     for (const c of variants(P("tool-file", T1), P("manual", T1))) expect(hover(docWith(c)).provenance).toBe(`manual ${T1}`);
     for (const c of variants(P("tool-file"), P("manual"))) expect(hover(docWith(c)).provenance).toBe("manual");
     for (const c of variants(P("manual", T9), P("web-export", T1))) expect(hover(docWith(c)).provenance).toBe(`manual ${T9}`);
+  });
+  it("r3_nameless element fixture yields a string name so the helper type-checks, and its title falls back to the type", () => {
+    const nameless = { elements: [el("ent-1")], views: [{ view: "view-main", nodes: [{ occurrence: "occ-1", entity: "ent-1" }] }], metadata: [entry({ description: [{ text: "Notes" }] }, { "description#,0": P() })] };
+    expect(el("ent-1").name).toBe("");
+    expect(hover(nameless)).toMatchObject({ described: true, title: "box", description: "Notes", provenance: "tool-file", truncated: false });
   });
 });
