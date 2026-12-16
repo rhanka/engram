@@ -31,22 +31,23 @@ function pinFaults(pins: OefInventoryPins): readonly string[] {
 const count = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
 /** The independent reconciliation record is validated, never authored: zero
  * missing, zero extra, equal counts and the pins it reconciled against,
- * digest algorithm included (a bare digest value reads its algorithm from
- * the record's own `algorithm` field when present, else from the pins). */
+ * digest algorithm included (independently recorded on the reconciliation
+ * record itself, never inherited from caller-supplied pins). */
 function reconciliationFaults(pins: OefInventoryPins, record: unknown): readonly string[] {
   if (record === undefined || record === null) return ["absent:reconciliation"];
   if (!isRecord(record)) return ["shape:reconciliation"];
   const reconciled = record.pins, { schemaConstructs, inventory, missing, extra, outcome } = record;
   if (!isRecord(reconciled) || record.format !== OEF_INVENTORY_FORMAT || !count(schemaConstructs) || !count(inventory) || !count(missing) || !count(extra) || (outcome !== "pass" && outcome !== "fail")) return ["shape:reconciliation"];
   const rawDigest = reconciled.schemaDigest;
-  const recAlgorithm = isRecord(rawDigest) ? rawDigest.algorithm : reconciled.algorithm ?? pins.schemaDigest.algorithm;
+  const recAlgorithm = isRecord(rawDigest) ? rawDigest.algorithm : reconciled.algorithm;
   const recValue = isRecord(rawDigest) ? rawDigest.value : rawDigest;
+  const conflictAlgorithm = isRecord(rawDigest) && reconciled.algorithm !== undefined && reconciled.algorithm !== rawDigest.algorithm;
   const faults: string[] = [];
   if (outcome !== "pass") faults.push("outcome:reconciliation");
   if (missing !== 0) faults.push("missing:reconciliation");
   if (extra !== 0) faults.push("extra:reconciliation");
   if (schemaConstructs !== inventory || inventory !== OEF_INVENTORY.length) faults.push("count:reconciliation");
-  if (reconciled.namespace !== pins.namespace || reconciled.schemaVersion !== pins.schemaVersion || reconciled.inventoryDigest !== pins.inventoryDigest || recValue !== pins.schemaDigest.value || recAlgorithm !== "sha256" || recAlgorithm !== pins.schemaDigest.algorithm) faults.push("pins:reconciliation");
+  if (conflictAlgorithm || reconciled.namespace !== pins.namespace || reconciled.schemaVersion !== pins.schemaVersion || reconciled.inventoryDigest !== pins.inventoryDigest || recValue !== pins.schemaDigest.value || recAlgorithm !== "sha256" || recAlgorithm !== pins.schemaDigest.algorithm) faults.push("pins:reconciliation");
   return faults;
 }
 /** Frozen only when every pin is real and the reconciliation record closes; a
