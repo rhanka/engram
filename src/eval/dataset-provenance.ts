@@ -1,59 +1,36 @@
-// EM-M1b2 (L11b, SPEC section 3; v6 Step 1 criteria a-d): evidence-based split provenance.
-// Criteria are decided from T-PROV evidence records, never from self-declared flags: (a) the
-// frame definition digest plus strata counts recomputed from the manifest, (b) split
-// commitments bound by the custodian attestation digest, (c) duplicate-group disjointness
-// recomputed, (d) the historical exposure ledger resolving into dev only. DEV freshness
-// binds the card-frozen dev item digest and post-freeze exposures. The two flags are
-// computed; a claimed value that disagrees is refused. Pure: no clock read, no egress.
+// EM-M1b2 (L11b fix r1) evidence-based split provenance. `manifestDigest` is the only root (NOTE
+// D-L11b §0): every evidence record is recomputed and compared with one commitment inside the
+// manifest preimage — the custodian attestation with `custodianAttestationDigest`, the source passes
+// with `goldProvenance.sourcePasses`, the freeze with `devFrozenAt` and the `dev` item digest, the
+// field cells with `fieldSupport`, the R54-4 record with `splitProvenanceCheckDigest`. No record in
+// the bundle carries its own expected digest. Flags are computed; a claimed value that disagrees is
+// refused. Pure: no clock read, no egress.
+import { devItemIds } from "./dataset-blocks.js";
 import { parseDatasetManifest } from "./dataset.js";
-import type { Rec } from "./dataset-closed.js";
-import { fail } from "./dataset-provenance-closed.js";
 import { evaluateCriteria } from "./dataset-provenance-criteria.js";
 import { custodianAttestationDigestOf } from "./dataset-provenance-digests.js";
 import { parseEvidence } from "./dataset-provenance-evidence.js";
-import type { ParsedEvidence } from "./dataset-provenance-types.js";
+import { fail } from "./dataset-provenance-closed.js";
 import { verifyFieldCells } from "./dataset-provenance-fields.js";
 import { verifySourcePasses } from "./dataset-provenance-sourcepass.js";
-import type { DatasetManifest } from "./dataset-types.js";
+import { TENANT_ATTESTED_FACTS } from "./dataset-provenance-types.js";
 import type { ProvenanceResult } from "./dataset-provenance-types.js";
 import type { TaskCard } from "./task-card-card-types.js";
 import { cardDigestOf } from "./task-card-card-types.js";
 
-export type { CustodianAttestation, HistoricalExposureEntry, ProvenanceResult, SplitProvenanceCheck } from "./dataset-provenance-types.js";
+export { DEV_STALE_DIGEST, isFreshDev } from "./dataset-provenance-freshness.js";
+export { expectedCellsOf } from "./dataset-provenance-fields.js";
 export {
-  custodianAttestationDigestOf, exposureLedgerDigestOf, frameDefinitionDigestOf,
-  splitCommitmentsDigestOf, splitProvenanceCheckDigestOf,
+  custodianAttestationDigestOf, exposureLedgerDigestOf, fieldSupportAttestationDigestOf,
+  fieldSupportPopulationDigestOf, frameDefinitionDigestOf, splitCommitmentsDigestOf,
+  splitProvenanceCheckDigestOf,
 } from "./dataset-provenance-digests.js";
-
-function verifySourcePassEvidence(manifest: DatasetManifest, evidence: ParsedEvidence,
-  card: TaskCard, devItemIds: readonly string[]): void {
-  const admitted = evidence.custodianAttestation.sourcePassAttestationDigests;
-  if (evidence.sourcePassEvidence === undefined) {
-    if (evidence.replayPredecessor !== undefined) {
-      fail("SOURCE_PASS_REPLAY", "replay predecessor evidence requires source pass evidence");
-    }
-    if (admitted.length > 0) {
-      fail("SOURCE_PASS_ATTESTATION", "custodian attestation lists attestations without source pass blocks");
-    }
-    return;
-  }
-  const input: Rec = {
-    blocks: evidence.sourcePassEvidence.blocks,
-    lists: evidence.sourcePassEvidence.lists,
-    attestations: evidence.sourcePassEvidence.attestations,
-    devItemIds,
-    admittedAttestationDigests: admitted,
-  };
-  if (evidence.replayPredecessor !== undefined) {
-    input.replay = {
-      predecessorManifest: evidence.replayPredecessor.manifest,
-      predecessorBlocks: evidence.replayPredecessor.blocks,
-      successorCardDigest: manifest.cardDigest,
-      successorPredecessorCardDigest: card.predecessorCardDigest ?? null,
-    };
-  }
-  verifySourcePasses(input);
-}
+export { sourcePassAttestationDigestOf } from "./dataset-provenance-attestation.js";
+export { TENANT_ATTESTED_FACTS } from "./dataset-provenance-types.js";
+export type {
+  CustodianAttestation, FieldSupportRow, GoverningBlock, HistoricalExposureEntry, ParsedEvidence,
+  ProvenanceResult, SourcePassEvidenceRow, SourcePassResult, SplitProvenanceCheck, TenantAttestedFact,
+} from "./dataset-provenance-types.js";
 
 export function verifyProvenance(manifestValue: unknown, evidenceValue: unknown, card: TaskCard): ProvenanceResult {
   const manifest = parseDatasetManifest(manifestValue);
@@ -61,26 +38,31 @@ export function verifyProvenance(manifestValue: unknown, evidenceValue: unknown,
     fail("CARD_DIGEST", "manifest cardDigest differs from the registered cardDigest");
   }
   const evidence = parseEvidence(evidenceValue);
-  if (custodianAttestationDigestOf(evidence.custodianAttestation) !== evidence.custodianAttestationDigest) {
-    fail("CUSTODIAN_ATTESTATION", "custodianAttestationDigest mismatch: recompute it from the custodian attestation");
+  if (custodianAttestationDigestOf(evidence.custodianAttestation) !== manifest.custodianAttestationDigest) {
+    fail("CUSTODIAN_ATTESTATION",
+      "custodianAttestationDigest mismatch: the manifest commitment is the only root of the attestation");
   }
-  const outcome = evaluateCriteria(manifest, evidence);
-  const devRow = manifest.partitions.find((row) => row.partition === "dev")!;
-  verifySourcePassEvidence(manifest, evidence, card, devRow.itemIds);
-  const accessoryFieldCells = verifyFieldCells(card, evidence.fieldEvidence);
-  const splitProvenanceVerified = outcome.failureCodes.length === 0;
-  const testEligible = splitProvenanceVerified;
-  if (evidence.claimed !== undefined
-    && (evidence.claimed.splitProvenanceVerified !== splitProvenanceVerified
-      || evidence.claimed.testEligible !== testEligible)) {
+  const devItems = devItemIds(manifest.partitions);
+  const criteria = evaluateCriteria(manifest, evidence);
+  const sourcePasses = verifySourcePasses({ manifest, evidence, card, devItemIds: devItems });
+  const field = verifyFieldCells({ manifest, card, rows: evidence.fieldSupportRows, devItemIds: devItems });
+  const verified = criteria.failureCodes.length === 0;
+  const claimed = evidence.claimed;
+  if (claimed !== undefined
+    && (claimed.splitProvenanceVerified !== verified || claimed.testEligible !== verified)) {
     fail("TEST_INELIGIBLE_UNVERIFIED_SPLIT",
       "claimed splitProvenanceVerified/testEligible disagree with the computed provenance");
   }
   return Object.freeze({
-    splitProvenanceVerified,
-    testEligible,
-    devFresh: outcome.devFresh,
-    failureCodes: outcome.failureCodes,
-    accessoryFieldCells,
+    datasetDigest: manifest.manifestDigest,
+    devItemDigest: manifest.partitions[0]!.itemIdsDigest,
+    fieldSupportPopulationDigest: field.populationDigest,
+    tenantAttested: TENANT_ATTESTED_FACTS,
+    sourcePasses,
+    splitProvenanceVerified: verified,
+    testEligible: verified,
+    devFresh: criteria.devFresh,
+    failureCodes: criteria.failureCodes,
+    accessoryFieldCells: field.cells,
   });
 }

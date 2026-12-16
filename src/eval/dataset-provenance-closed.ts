@@ -1,8 +1,8 @@
-// EM-M1b2 (L11b) shared closedness kernel for the provenance evidence parsers: the coded
-// refusal contract, closed objects with optional members, and canonical instant checking.
-// Mirrors ./dataset-closed.js semantics (prototype exactly Object.prototype, exact own keys,
-// inherited, symbol and non-enumerable keys refused) without reading values before the
-// descriptor check. Pure: no clock read, no egress, no randomness.
+// EM-M1b2 (L11b fix r1) shared closedness kernel for the provenance evidence parsers: the coded
+// refusal contract and closed objects with optional members. Mirrors ./dataset-closed.js semantics
+// (prototype exactly Object.prototype, exact own keys, inherited, symbol and non-enumerable keys
+// refused) without reading values before the descriptor check. NOTE D-L11b §5 M1: the instant parser
+// is the kernel's `instantValue`, not a second copy. Pure: no clock read, no egress, no randomness.
 import { need } from "./dataset-closed.js";
 import type { Rec } from "./dataset-closed.js";
 
@@ -36,29 +36,4 @@ export function closedOpt(value: unknown, required: readonly string[],
     result[key as string] = dataValue(value, key as string, what);
   }
   return result;
-}
-
-const INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?Z$/;
-
-// Canonical UTC instant text (lexicographic order equals chronological order); validated
-// by shape and field ranges only, never by reading a clock.
-export function isInstant(value: unknown): value is string {
-  if (typeof value !== "string") {
-    return false;
-  }
-  const match = INSTANT.exec(value);
-  if (!match) {
-    return false;
-  }
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const hour = Number(match[4]);
-  const minute = Number(match[5]);
-  const second = Number(match[6]);
-  return month >= 1 && month <= 12 && day >= 1 && day <= 31 && hour <= 23 && minute <= 59 && second <= 60;
-}
-
-export function instantText(value: unknown, what: string): string {
-  need(isInstant(value), "instant", `${what} must be a canonical UTC instant`);
-  return value;
 }

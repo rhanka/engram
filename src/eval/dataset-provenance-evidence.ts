@@ -1,30 +1,29 @@
-// EM-M1b2 (L11b) closed parsers for the T-PROV evidence bundle: custodian attestation,
-// historical exposure ledger, dev freeze record, R54-4 split-provenance check, and the
-// optional claimed flags plus nested field, source-pass and replay evidence (parsed by
-// their own modules). Unknown, inherited, symbol and accessor keys are refused.
+// EM-M1b2 (L11b fix r1) closed parsers for the T-PROV evidence bundle (NOTE D-L11b §3). Every
+// member is a record whose expected digest lives in the manifest, never in the bundle: the custodian
+// attestation, the exposure ledger, the R54-4 check, one source-pass row per manifest block and the
+// optional T-FIELD rows, predecessor manifest and claimed flags. Unknown, inherited, symbol and
+// accessor keys are refused, including the four deleted members of the previous shape.
 import { isDigest } from "../ontology-guardian/types.js";
-import { closed, closedArray, nat, need, text } from "./dataset-closed.js";
+import { closed, closedArray, instantValue, need, text } from "./dataset-closed.js";
 import type { Rec } from "./dataset-closed.js";
-import { closedOpt, fail, instantText } from "./dataset-provenance-closed.js";
-import type { CustodianAttestation, HistoricalExposureEntry, ParsedEvidence, SplitProvenanceCheck } from "./dataset-provenance-types.js";
+import { parseItemIds } from "./dataset-blocks.js";
+import { parseAttestation } from "./dataset-provenance-attestation.js";
+import { closedOpt } from "./dataset-provenance-closed.js";
+import { parseCheck } from "./dataset-provenance-check.js";
+import type {
+  CustodianAttestation, FieldSupportRow, HistoricalExposureEntry, ParsedEvidence, SourcePassEvidenceRow,
+} from "./dataset-provenance-types.js";
 import type { Sha256Hex } from "./judge-types.js";
-import { ALL_PARTITIONS } from "./task-card-types.js";
-import type { CardPartition } from "./task-card-types.js";
 
-const LEDGER_KEYS: readonly string[] = ["itemId", "exposedAt"];
-const CHECK_REQUIRED: readonly string[] = ["digestMismatches", "duplicateIds", "cardinalityMismatches",
-  "crossPartitionIds", "exposedOutsideDev", "listLengths", "passed"];
-const CHECK_OPTIONAL: readonly string[] = ["reason"];
-const CHECK_REASONS: readonly string[] = ["list_missing", "list_unreadable", "list_unregistered"];
 const CUSTODIAN_KEYS: readonly string[] = ["frameDefinitionDigest", "exposureLedgerDigest",
   "splitCommitmentsDigest", "splitProvenanceCheckDigest", "sourcePassAttestationDigests"];
-const FREEZE_KEYS: readonly string[] = ["frozenAt", "cardFrozenDevItemDigest"];
+const LEDGER_KEYS: readonly string[] = ["itemId", "exposedAt"];
+const PASS_KEYS: readonly string[] = ["sourcePassManifestDigest", "passItems", "disagreementItems", "attestation"];
+const ROW_KEYS: readonly string[] = ["eventId", "itemId", "eventType", "citedFields"];
 const CLAIMED_KEYS: readonly string[] = ["splitProvenanceVerified", "testEligible"];
-const EVIDENCE_REQUIRED: readonly string[] = ["custodianAttestation", "custodianAttestationDigest",
-  "historicalExposureLedger", "devFreeze", "splitProvenanceCheck"];
-const EVIDENCE_OPTIONAL: readonly string[] = ["claimed", "fieldEvidence", "sourcePassEvidence", "replayPredecessor"];
-const SOURCEPASS_KEYS: readonly string[] = ["blocks", "lists", "attestations"];
-const REPLAY_EVIDENCE_KEYS: readonly string[] = ["manifest", "blocks"];
+const EVIDENCE_REQUIRED: readonly string[] = ["custodianAttestation", "historicalExposureLedger",
+  "splitProvenanceCheck", "sourcePasses"];
+const EVIDENCE_OPTIONAL: readonly string[] = ["fieldSupportRows", "predecessorManifest", "claimed"];
 
 function digestOf(value: unknown, what: string): Sha256Hex {
   need(isDigest(value), "provenance", `${what} must be 64-hex`);
@@ -36,65 +35,16 @@ function parseLedger(value: unknown): readonly HistoricalExposureEntry[] {
   for (const entry of closedArray(value, "historical exposure ledger")) {
     const row = closed(entry, LEDGER_KEYS, "historical exposure entry");
     need(text(row.itemId), "provenance", "exposure ledger itemId must be a trimmed non-empty string");
-    const exposedAt = instantText(row.exposedAt, "exposure ledger exposedAt");
+    const exposedAt = instantValue(row.exposedAt);
     need(!entries.some((previous) => previous.itemId === row.itemId), "provenance",
       `exposure ledger item ${row.itemId} listed twice`);
+    const previous = entries.at(-1);
+    need(previous === undefined || previous.exposedAt < exposedAt
+      || (previous.exposedAt === exposedAt && previous.itemId < row.itemId), "provenance",
+    "historical exposure ledger must be sorted by exposedAt then itemId");
     entries.push(Object.freeze({ itemId: row.itemId, exposedAt }));
   }
-  for (const [index, entry] of entries.entries()) {
-    if (index === 0) {
-      continue;
-    }
-    const previous = entries[index - 1]!;
-    need(previous.exposedAt < entry.exposedAt
-      || (previous.exposedAt === entry.exposedAt && previous.itemId < entry.itemId), "provenance",
-    "historical exposure ledger must be sorted by exposedAt then itemId");
-  }
   return Object.freeze(entries);
-}
-
-function parseCheck(value: unknown): SplitProvenanceCheck {
-  const check = closedOpt(value, CHECK_REQUIRED, CHECK_OPTIONAL, "split provenance check");
-  need(nat(check.digestMismatches), "provenance", "splitProvenanceCheck.digestMismatches must be a non-negative integer");
-  need(nat(check.duplicateIds), "provenance", "splitProvenanceCheck.duplicateIds must be a non-negative integer");
-  need(nat(check.cardinalityMismatches), "provenance", "splitProvenanceCheck.cardinalityMismatches must be a non-negative integer");
-  need(nat(check.crossPartitionIds), "provenance", "splitProvenanceCheck.crossPartitionIds must be a non-negative integer");
-  need(nat(check.exposedOutsideDev), "provenance", "splitProvenanceCheck.exposedOutsideDev must be a non-negative integer");
-  need(typeof check.passed === "boolean", "provenance", "splitProvenanceCheck.passed must be boolean");
-  const lengths = closed(check.listLengths, [...ALL_PARTITIONS], "split provenance check listLengths");
-  const listLengths = {} as Record<CardPartition, number>;
-  for (const partition of ALL_PARTITIONS) {
-    need(nat(lengths[partition]), "provenance",
-      `splitProvenanceCheck.listLengths.${partition} must be a non-negative integer`);
-    listLengths[partition] = lengths[partition] as number;
-  }
-  const totals = [check.digestMismatches, check.duplicateIds, check.cardinalityMismatches,
-    check.crossPartitionIds, check.exposedOutsideDev] as number[];
-  const allZero = totals.every((total) => total === 0);
-  const hasReason = Object.hasOwn(check, "reason");
-  if (hasReason) {
-    need(typeof check.reason === "string" && CHECK_REASONS.includes(check.reason), "provenance",
-      "splitProvenanceCheck.reason must be a closed literal");
-  }
-  if (check.passed && (!allZero || hasReason)) {
-    fail("SPLIT_PROVENANCE_CHECK", "splitProvenanceCheck passed requires every total 0 and no reason");
-  }
-  if (!check.passed && allZero && !hasReason) {
-    fail("SPLIT_PROVENANCE_CHECK", "splitProvenanceCheck failure with zero totals requires a closed reason");
-  }
-  const base: SplitProvenanceCheck = {
-    digestMismatches: check.digestMismatches as number,
-    duplicateIds: check.duplicateIds as number,
-    cardinalityMismatches: check.cardinalityMismatches as number,
-    crossPartitionIds: check.crossPartitionIds as number,
-    exposedOutsideDev: check.exposedOutsideDev as number,
-    listLengths: Object.freeze(listLengths),
-    passed: check.passed as boolean,
-  };
-  if (hasReason) {
-    return Object.freeze({ ...base, reason: check.reason as string });
-  }
-  return Object.freeze(base);
 }
 
 function parseCustodian(value: unknown): CustodianAttestation {
@@ -104,10 +54,8 @@ function parseCustodian(value: unknown): CustodianAttestation {
     digests.push(digestOf(entry, "sourcePassAttestationDigests[]"));
   }
   for (const [index, entry] of digests.entries()) {
-    if (index > 0) {
-      need(digests[index - 1]! < entry, "provenance",
-        "sourcePassAttestationDigests must be sorted and distinct");
-    }
+    need(index === 0 || digests[index - 1]! < entry, "provenance",
+      "sourcePassAttestationDigests must be sorted and distinct");
   }
   return Object.freeze({
     frameDefinitionDigest: digestOf(attestation.frameDefinitionDigest, "frameDefinitionDigest"),
@@ -118,42 +66,61 @@ function parseCustodian(value: unknown): CustodianAttestation {
   });
 }
 
+function parsePassRow(value: unknown): SourcePassEvidenceRow {
+  const row = closed(value, PASS_KEYS, "source pass evidence row");
+  return Object.freeze({
+    sourcePassManifestDigest: digestOf(row.sourcePassManifestDigest, "sourcePassManifestDigest"),
+    passItems: parseItemIds(row.passItems, "source pass evidence passItems"),
+    disagreementItems: parseItemIds(row.disagreementItems, "source pass evidence disagreementItems"),
+    attestation: parseAttestation(row.attestation),
+  });
+}
+
+function parseFieldRow(value: unknown): FieldSupportRow {
+  const row = closed(value, ROW_KEYS, "field support row");
+  for (const member of ["eventId", "itemId", "eventType"]) {
+    need(text(row[member]), "field_support", `field support row ${member} must be a trimmed non-empty string`);
+  }
+  const citedFields: string[] = [];
+  for (const field of closedArray(row.citedFields, "field support row citedFields")) {
+    need(text(field), "field_support", "field support row cited fields must be trimmed non-empty field names");
+    citedFields.push(field);
+  }
+  return Object.freeze({ eventId: row.eventId as string, itemId: row.itemId as string,
+    eventType: row.eventType as string, citedFields: Object.freeze(citedFields) });
+}
+
 export function parseEvidence(value: unknown): ParsedEvidence {
   const evidence = closedOpt(value, EVIDENCE_REQUIRED, EVIDENCE_OPTIONAL, "provenance evidence");
-  const custodianAttestation = parseCustodian(evidence.custodianAttestation);
-  const historicalExposureLedger = parseLedger(evidence.historicalExposureLedger);
-  const freeze = closed(evidence.devFreeze, FREEZE_KEYS, "dev freeze");
-  const devFrozenAt = instantText(freeze.frozenAt, "devFreeze.frozenAt");
-  const cardFrozenDevItemDigest = digestOf(freeze.cardFrozenDevItemDigest, "devFreeze.cardFrozenDevItemDigest");
+  const rows: FieldSupportRow[] = [];
+  const hasRows = Object.hasOwn(evidence, "fieldSupportRows");
+  if (hasRows) {
+    for (const entry of closedArray(evidence.fieldSupportRows, "field support rows")) {
+      rows.push(parseFieldRow(entry));
+    }
+  }
+  const passRows: SourcePassEvidenceRow[] = [];
+  for (const entry of closedArray(evidence.sourcePasses, "source pass evidence")) {
+    passRows.push(parsePassRow(entry));
+  }
   const parsed: ParsedEvidence = {
-    custodianAttestation,
-    custodianAttestationDigest: digestOf(evidence.custodianAttestationDigest, "custodianAttestationDigest"),
-    historicalExposureLedger,
-    devFrozenAt,
-    cardFrozenDevItemDigest,
+    custodianAttestation: parseCustodian(evidence.custodianAttestation),
+    historicalExposureLedger: parseLedger(evidence.historicalExposureLedger),
     splitProvenanceCheck: parseCheck(evidence.splitProvenanceCheck),
+    sourcePasses: Object.freeze(passRows),
+    ...(hasRows ? { fieldSupportRows: Object.freeze(rows) } : {}),
   };
-  const withClaimed: ParsedEvidence = { ...parsed };
+  const withOptional: Rec = { ...parsed };
+  if (Object.hasOwn(evidence, "predecessorManifest")) {
+    withOptional.predecessorManifest = evidence.predecessorManifest;
+  }
   if (Object.hasOwn(evidence, "claimed")) {
     const claimed = closed(evidence.claimed, CLAIMED_KEYS, "claimed provenance flags");
     need(typeof claimed.splitProvenanceVerified === "boolean", "provenance",
       "claimed.splitProvenanceVerified must be boolean");
     need(typeof claimed.testEligible === "boolean", "provenance", "claimed.testEligible must be boolean");
-    (withClaimed as { claimed?: ParsedEvidence["claimed"] }).claimed = Object.freeze({
-      splitProvenanceVerified: claimed.splitProvenanceVerified as boolean,
-      testEligible: claimed.testEligible as boolean,
-    });
+    withOptional.claimed = Object.freeze({ splitProvenanceVerified: claimed.splitProvenanceVerified as boolean,
+      testEligible: claimed.testEligible as boolean });
   }
-  if (Object.hasOwn(evidence, "fieldEvidence")) {
-    (withClaimed as { fieldEvidence?: unknown }).fieldEvidence = evidence.fieldEvidence;
-  }
-  if (Object.hasOwn(evidence, "sourcePassEvidence")) {
-    (withClaimed as { sourcePassEvidence?: Rec }).sourcePassEvidence =
-      closed(evidence.sourcePassEvidence, SOURCEPASS_KEYS, "source pass evidence");
-  }
-  if (Object.hasOwn(evidence, "replayPredecessor")) {
-    (withClaimed as { replayPredecessor?: Rec }).replayPredecessor =
-      closed(evidence.replayPredecessor, REPLAY_EVIDENCE_KEYS, "replay predecessor evidence");
-  }
-  return Object.freeze(withClaimed);
+  return Object.freeze(withOptional) as unknown as ParsedEvidence;
 }
