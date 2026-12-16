@@ -16,6 +16,8 @@ import { attr, kids } from "./xmi-map-metadata-helpers.js";
 import { projectXmiMetadata, type XmiMetadataPart, type XmiMetadataSource } from "./xmi-map-metadata.js";
 import { projectXmiViews, type XmiViewRelationFact } from "./xmi-map-archi-views.js";
 import { elementKey, indexSheets, resolveEnds, subjectOf, type XmiSheet } from "./xmi-map-shared.js";
+import { extractXmiCarrier, stripXmiCarrierTags } from "../sparx-carrier-xmi.js";
+import type { SparxCarrierEnvelope } from "../sparx-carrier.js";
 
 export const XMI_ARCHI_PROFILE = "archimate@2" as const;
 export const XMI_ARCHI_FIDELITY: PivotClass = "none";
@@ -25,6 +27,7 @@ export interface XmiArchiProjection {
   readonly views: readonly PivotView[]; readonly placements: readonly SparxViewPlacements[];
   readonly routing: Readonly<Record<string, string>>;
   readonly metadata: readonly PivotMetadataEntry[]; readonly diagnostics: readonly CodecDiagnostic[];
+  readonly carrier?: SparxCarrierEnvelope;
 }
 export type XmiArchiResult = XmiArchiProjection | Refused;
 export interface XmiArchiOptions { readonly strict?: boolean; readonly mappedTagKeys?: readonly string[] }
@@ -41,11 +44,12 @@ const RELATIONSHIP_IDS: readonly string[] = Object.freeze(Object.values(RELATION
 const relationType = (stereotype: string | undefined): string | undefined => { const id = kebab(stem(stereotype)); return RELATIONSHIP_IDS.find((one) => one === id); };
 const stereotypesOf = (sheets: readonly XmiSheet[]): string[] => sheets.map((s) => attr(kids(s.element, "properties")[0], "stereotype")?.trim() ?? "").filter(Boolean);
 
-function collect(root: XmlElement, sheets: ReadonlyMap<string, readonly XmiSheet[]>, diagnostics: CodecDiagnostic[]): { facts: Fact[]; models: Map<string, XmlElement> } {
+function collect(root: XmlElement, sheets: ReadonlyMap<string, readonly XmiSheet[]>, diagnostics: CodecDiagnostic[], carrierIds: ReadonlySet<string> = new Set()): { facts: Fact[]; models: Map<string, XmlElement> } {
   const facts: Fact[] = [], models = new Map<string, XmlElement>();
   let counted = 0;
   const walk = (el: XmlElement, declared: boolean): void => {
     const key = elementKey(el), id = attr(el, "xmi:id");
+    if (id !== undefined && carrierIds.has(id)) return;
     let position: number | undefined;
     if (id !== undefined && id.trim() !== "") { position = counted++; models.set(id, el); }
     if (key === "xmi:Extension") return;
@@ -67,7 +71,8 @@ export function projectXmiArchi(admitted: XmiAdmitResult, options: XmiArchiOptio
   if (!isRecord(admitted)) return refuse([invalid("admitted", "admitted XMI input is required")]);
   if (admitted.status !== "ok") return refuse([...(admitted.diagnostics ?? [])] as CodecDiagnostic[]);
   const root = admitted.root, diagnostics: CodecDiagnostic[] = [], { byKey: sheets, all: allSheets } = indexSheets(root, diagnostics);
-  const { facts, models } = collect(root, sheets, diagnostics), bound = new Map(admitted.bound.map((one) => [one.sourceId, one.pivotKey] as const));
+  const carrier = extractXmiCarrier(root); diagnostics.push(...carrier.diagnostics);
+  const { facts, models } = collect(root, sheets, diagnostics, carrier.carrierIds), bound = new Map(admitted.bound.map((one) => [one.sourceId, one.pivotKey] as const));
   for (const fact of facts) fact.key = bound.get(fact.sourceId) ?? fact.key;
   const entityOf = new Map(facts.filter((o) => o.kind === "entity").map((o) => [o.sourceId, o.key] as const));
   const relationOf = new Map(facts.filter((o) => o.kind === "relation").map((o) => [o.sourceId, o.key] as const));
@@ -75,7 +80,7 @@ export function projectXmiArchi(admitted: XmiAdmitResult, options: XmiArchiOptio
   for (const fact of facts) {
     const matched = sheets.get(`${fact.kind === "entity" ? "element" : "connector"}:${fact.sourceId}`) ?? [];
     matched.forEach((s) => consumed.add(s));
-    const parts: XmiMetadataPart[] = [{ element: fact.element, ref: `model[${fact.position}]` }, ...matched.map((s) => ({ element: s.element, ref: s.ref }))];
+    const parts: XmiMetadataPart[] = [{ element: fact.element, ref: `model[${fact.position}]` }, ...matched.map((s) => ({ element: stripXmiCarrierTags(s.element), ref: s.ref }))];
     if (fact.kind === "entity") { elements.push({ entity: fact.key, profile: XMI_ARCHI_PROFILE, type: fact.type, name: fact.name, attributes: {}, parts: [] }); sources.push({ subject: subjectOf("entity", fact.key), kind: "entity", parts }); continue; }
     const ends = resolveEnds(fact.element, models), source = ends ? entityOf.get(ends[0].targetId) : undefined, target = ends ? entityOf.get(ends[1].targetId) : undefined;
     if (!source || !target) { diagnostics.push(invalid(`model[${fact.position}]`, "relation end names no projected element")); continue; }
@@ -85,6 +90,7 @@ export function projectXmiArchi(admitted: XmiAdmitResult, options: XmiArchiOptio
   }
   const views = projectXmiViews({ root, entityOf, relationOf, relations: viewRelations }, diagnostics);
   for (const d of views.diagrams) { allSheets.filter((s) => s.element === d.element).forEach((s) => consumed.add(s)); sources.push({ subject: subjectOf("view", d.view), kind: "view", parts: [{ element: d.element, ref: d.ref }] }); }
+  for (const sheet of allSheets) if (carrier.sheetElements.has(sheet.element)) consumed.add(sheet);
   for (const sheet of allSheets) if (!consumed.has(sheet)) diagnostics.push(invalid(sheet.ref, `unconsumed extension sheet: ${sheet.ref}`));
   const metadata = projectXmiMetadata(sources, options);
   if (metadata.status !== "ok") diagnostics.push(...metadata.diagnostics);
@@ -94,5 +100,5 @@ export function projectXmiArchi(admitted: XmiAdmitResult, options: XmiArchiOptio
   }
   if (diagnostics.length > 0) return refuse(sortDiagnostics(diagnostics));
   const outDiags = metadata.status === "ok" ? metadata.diagnostics : [];
-  return deepFreeze({ status: "ok", profile: XMI_ARCHI_PROFILE, fidelity: XMI_ARCHI_FIDELITY as "none", elements, relations, views: views.views, placements: views.placements, routing: views.routing, metadata: metadata.status === "ok" ? metadata.entries : [], diagnostics: outDiags });
+  return deepFreeze({ status: "ok", profile: XMI_ARCHI_PROFILE, fidelity: XMI_ARCHI_FIDELITY as "none", elements, relations, views: views.views, placements: views.placements, routing: views.routing, metadata: metadata.status === "ok" ? metadata.entries : [], diagnostics: outDiags, ...(carrier.envelope ? { carrier: carrier.envelope } : {}) });
 }

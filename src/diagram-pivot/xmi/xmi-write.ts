@@ -21,6 +21,8 @@ import { restoreHolderExtensions, sheetChildren, type XmiSheetOptions, type XmiW
 import { modelMetadataKids, sheetEntryOf } from "./xmi-write-metadata.js";
 import { buildDiagrams, resolvePlacements } from "./xmi-write-views.js";
 import { buildErdModel } from "./xmi-write-model.js";
+import { addXmiCarrier, makeXmiCarrierReproject, planXmiCarrier, sparxXmiSelfCheck, withXmiCarrierTags, type XmiCarrierPlan } from "../sparx-carrier-xmi.js";
+import { projectXmiArchi } from "./xmi-map-archi.js";
 
 export const XMI_WRITE_PROFILE_ARCHI = "archimate@2" as const;
 export type XmiWriteProfile = typeof XMI_WRITE_PROFILE_ARCHI | typeof ERD_PROFILE_ID;
@@ -100,11 +102,15 @@ function finish(ctx: Ctx, input: XmiWriteInput, profile: XmiWriteProfile, placed
     diagramIdOf: (viewKey) => { if (byKey.has(viewKey)) return ctx.guid(viewKey); const held = holderDiagrams.get(viewKey); if (held !== undefined) { ctx.sourceIds.add(held); return held; } return ctx.guid(viewKey); },
     sheetKids: (viewKey) => sheetChildren(ctx.metaOf("view", viewKey), `view/${viewKey}`, sheetOptsOf(ctx), ctx.diags),
   }, ctx.diags); const containers: XmlElement[] = [];
-  const elementSheets = input.elements.map((e) => kid("element", [xat("idref", ctx.guid(e.entity)), ...(e.name.trim() !== "" ? [at("name", e.name)] : [])], sheetChildren(sheetEntryOf(ctx.metaOf("entity", e.entity), true), `entity/${e.entity}`, sheetOptsOf(ctx, forcedStereotype(ctx.metaOf, e)), ctx.diags)));
+  const planned = profile === XMI_WRITE_PROFILE_ARCHI && ctx.diags.length === 0 ? planXmiCarrier(input) : undefined;
+  const carrierPlan: XmiCarrierPlan | undefined = planned?.status === "ok" ? planned.plan : undefined;
+  if (planned !== undefined && planned.status !== "ok") ctx.diags.push(...planned.diagnostics);
+  const elementSheets = input.elements.map((e) => withXmiCarrierTags(kid("element", [xat("idref", ctx.guid(e.entity)), ...(e.name.trim() !== "" ? [at("name", e.name)] : [])], sheetChildren(sheetEntryOf(ctx.metaOf("entity", e.entity), true), `entity/${e.entity}`, sheetOptsOf(ctx, forcedStereotype(ctx.metaOf, e)), ctx.diags)), carrierPlan, e.entity));
+  if (carrierPlan !== undefined) addXmiCarrier(carrierPlan, modelKids, elementSheets, ctx.guid);
   if (elementSheets.length > 0) containers.push(kid("elements", [], elementSheets)); const connectorSheets = input.relations.map((r) => {
     const fk = profile === ERD_PROFILE_ID ? fkRuleName(ctx.metaOf, r) : undefined;
     const kids0 = [kid("source", [xat("idref", ctx.guid(r.ends[0]!.entity))]), kid("target", [xat("idref", ctx.guid(r.ends[1]!.entity))]), ...sheetChildren(sheetEntryOf(ctx.metaOf("relation", r.relation), false), `relation/${r.relation}`, sheetOptsOf(ctx, forcedStereotype(ctx.metaOf, r), fk?.skipText), ctx.diags)];
-    return kid("connector", [xat("idref", ctx.guid(r.relation)), ...(r.name !== undefined && r.name !== "" ? [at("name", r.name)] : [])], kids0);
+    return withXmiCarrierTags(kid("connector", [xat("idref", ctx.guid(r.relation)), ...(r.name !== undefined && r.name !== "" ? [at("name", r.name)] : [])], kids0), carrierPlan, r.relation);
   }); if (connectorSheets.length > 0) containers.push(kid("connectors", [], connectorSheets)); if (diagrams.length > 0) containers.push(kid("diagrams", [], diagrams));
   const generated = containers.length > 0 ? elem("xmi:Extension", XMI_PINNED_XMI_NS, [at("xmlns:xmi", XMI_PINNED_XMI_NS, XMLNS_NS), at("extender", extender)], containers) : undefined;
   const strippedAll = (holderRes?.stripped ?? []).filter((r) => extenderOf(r) !== extender || r.children.some((c) => typeof c !== "string" || c.trim() !== ""));
@@ -116,7 +122,10 @@ function finish(ctx: Ctx, input: XmiWriteInput, profile: XmiWriteProfile, placed
   } else extensionEls.push(...strippedAll); const model = elem("uml:Model", XMI_PINNED_UML_NS, [xat("type", "uml:Model"), xat("id", ctx.guid(MODEL_KEY)), at("name", (ctx.opts.modelName ?? "").trim() || "Root")], modelKids);
   const doc = elem("xmi:Documentation", XMI_PINNED_XMI_NS, [at("exporter", ctx.tool), at("exporterVersion", (ctx.opts.exporterVersion ?? "").trim() || "2.5.1")]);
   const root = elem("xmi:XMI", XMI_PINNED_XMI_NS, [at("xmlns:xmi", XMI_PINNED_XMI_NS, XMLNS_NS), at("xmlns:uml", XMI_PINNED_UML_NS, XMLNS_NS), xat("version", "2.5.1")], [doc, model, ...extensionEls]); const written = writeXml(root);
-  return written.status === "ok" ? { status: "ok", profile, fidelity: "none", bytes: written.bytes } : refuseAll(written.diagnostics);
+  if (written.status !== "ok") return refuseAll(written.diagnostics);
+  if (carrierPlan === undefined) return { status: "ok", profile, fidelity: "none", bytes: written.bytes };
+  const checked = sparxXmiSelfCheck({ bytes: written.bytes, envelope: carrierPlan.envelope, reproject: makeXmiCarrierReproject(projectXmiArchi) });
+  return checked.status === "ok" ? { status: "ok", profile, fidelity: "none", bytes: written.bytes } : refuseAll(checked.diagnostics);
 }
 function sheetOptsOf(ctx: Ctx, forced?: string, skip?: string): XmiSheetOptions {
   return { forcedStereotype: forced, strict: ctx.opts.strict, mappedTagKeys: ctx.opts.mappedTagKeys, skipConstraintText: skip, leakIds: ctx.sourceIds };
