@@ -61,11 +61,17 @@ describe("M6 review r1 fixes (R1-R4, R6)", () => {
     const state = emptyState(), kept: readonly [string, string, string][] = [
       ["uml.cmt", "<body>Note</body>", "<body>Other</body>"],
       ["uml.rule", ' kind="requirement"', ""],
+      // M5c: the annotation, the constrained reference, the body language and
+      // the specification body are now carried through the round trip, so
+      // removing them from the input flips the proof on the output.
+      ["uml.ann", `<ownedComment xmi:type="uml:Comment" xmi:id="CM1"><body>Note</body><annotatedElement xmi:idref="C1"/></ownedComment>`, ""],
+      ["uml.conel", `<ownedRule xmi:type="uml:Constraint" xmi:id="R1" name="Rule"><constrainedElement xmi:idref="C1"/></ownedRule>`, ""],
+      ["uml.body", 'xmi:id="CM1" xml:lang="en"', 'xmi:id="CM1" xml:lang="de"'],
+      ["uml.spec", "<body>self.ok</body>", "<body>self.no</body>"],
     ];
-    // M5 drops annotatedElement, constrainedElement, body/@xml:lang, the
-    // OpaqueExpression body and <language> (review r2 B): those constructs now
-    // fail on the round-tripped output instead of passing on the input XML.
-    for (const id of ["uml.ann", "uml.conel", "uml.body", "uml.spec", "uml.lang"]) {
+    // After M5c one construct's own field is still dropped: the
+    // OpaqueExpression language, which the pivot constraint cannot carry.
+    for (const id of ["uml.lang"]) {
       expect(runXmiExportDiscriminator(XMI_CONSTRUCT_DISCRIMINATORS.find((d) => d.id === id)!, state), `${id}:dropped`).toBe(false);
     }
     for (const [id, from, to] of kept) {

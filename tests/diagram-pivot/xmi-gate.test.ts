@@ -132,13 +132,13 @@ describe("xmi synthetic gate and admitted-subset claim (M6)", () => {
     const result = runXmiSyntheticGate();
     for (const profile of PROFILES) {
       expect(result[profile].perConstruct, profile).toMatchObject({
-        inventoryCount: XMI_ADMITTED_CONSTRUCTS.length, importCaseCount: XMI_ADMITTED_CONSTRUCTS.length, importFaults: [], exportCaseCount: XMI_ADMITTED_CONSTRUCTS.length - 5,
+        inventoryCount: XMI_ADMITTED_CONSTRUCTS.length, importCaseCount: XMI_ADMITTED_CONSTRUCTS.length, importFaults: [], exportCaseCount: XMI_ADMITTED_CONSTRUCTS.length - 1,
       });
       expect(result[profile].perConstruct.exportCaseCount + result[profile].perConstruct.exportFaults.length, profile).toBe(XMI_ADMITTED_CONSTRUCTS.length);
+      // After M5c: the one construct whose own field the writer still drops —
+      // the OpaqueExpression language, which the pivot constraint cannot carry.
+      expect(result[profile].perConstruct.exportFaults, profile).toEqual(["uml.lang"].map((id) => `uncovered:${id}`));
     }
-    // After M5b: every metadata construct whose own field the writer still
-    // drops (review r2 B): the export proof reads the round-tripped output.
-    expect(result.archimate.perConstruct.exportFaults).toEqual(["uml.ann", "uml.conel", "uml.body", "uml.spec", "uml.lang"].map((id) => `uncovered:${id}`));
     const shortImport = runXmiSyntheticGate({ schemaByteEvidence: VALID_EVIDENCE, faults: { dropImportDiscriminator: XMI_ADMITTED_CONSTRUCTS[0]!.id } });
     for (const profile of PROFILES) {
       expect(shortImport[profile].formatCoverage.status, profile).toBe("unasserted");
