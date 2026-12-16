@@ -7,6 +7,25 @@ import { elementKey, resolveEnds, type XmiAssocEnd, type XmiSheet } from "./xmi-
 
 export interface ErdKeyEntry { readonly id: string; readonly key: string; readonly columns: readonly string[]; readonly primary: boolean }
 export interface AssocAttrInfo { readonly assoc: string; readonly ownerClassId: string }
+export interface ErdLiteralFact { readonly id: string; readonly name: string }
+export interface ErdGeneralizationFact { readonly id: string; readonly general: string }
+
+/** Enumeration literals in document order; a literal without a bound
+ * identifier cannot be re-emitted GUID-stable, so it is refused by name. */
+export const literalFacts = (el: XmlElement, pos: number, nodeKeyOf: ReadonlyMap<string, string>, diags: CodecDiagnostic[]): ErdLiteralFact[] =>
+  kids(el, "ownedLiteral").flatMap((lit, idx) => {
+    const key = nodeKeyOf.get(attr(lit, "xmi:id")?.trim() ?? "");
+    if (key === undefined) { diags.push(invalid(`model[${pos}].ownedLiteral[${idx}]`, "ownedLiteral requires a non-blank xmi:id")); return []; }
+    return [{ id: key, name: attr(lit, "name") ?? "" }];
+  });
+
+/** Generalizations in document order, both ends as pivot keys. */
+export const generalizationFacts = (el: XmlElement, pos: number, nodeKeyOf: ReadonlyMap<string, string>, diags: CodecDiagnostic[]): ErdGeneralizationFact[] =>
+  kids(el, "generalization").flatMap((gen, idx) => {
+    const id = nodeKeyOf.get(attr(gen, "xmi:id")?.trim() ?? ""), general = nodeKeyOf.get(attr(gen, "general")?.trim() ?? "");
+    if (id === undefined || general === undefined) { diags.push(invalid(`model[${pos}].generalization[${idx}]`, "generalization requires xmi:id and a resolvable general")); return []; }
+    return [{ id, general }];
+  });
 
 export function boolAttr(el: XmlElement, name: string, path: string, diags: CodecDiagnostic[]): boolean | undefined {
   const v = attr(el, name);

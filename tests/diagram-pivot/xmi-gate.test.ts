@@ -125,15 +125,14 @@ describe("xmi synthetic gate and admitted-subset claim (M6)", () => {
     }
   });
 
-  it("proves per-construct import case count equals the inventory count and names export gaps", () => {
+  it("proves per-construct import and export case count equals the inventory count", () => {
     const result = runXmiSyntheticGate();
     for (const profile of PROFILES) {
       expect(result[profile].perConstruct, profile).toMatchObject({
-        inventoryCount: XMI_ADMITTED_CONSTRUCTS.length, importCaseCount: XMI_ADMITTED_CONSTRUCTS.length, importFaults: [],
+        inventoryCount: XMI_ADMITTED_CONSTRUCTS.length, importCaseCount: XMI_ADMITTED_CONSTRUCTS.length, importFaults: [], exportCaseCount: XMI_ADMITTED_CONSTRUCTS.length, exportFaults: [],
       });
       expect(result[profile].perConstruct.exportCaseCount + result[profile].perConstruct.exportFaults.length, profile).toBe(XMI_ADMITTED_CONSTRUCTS.length);
     }
-    expect(result.archimate.perConstruct.exportFaults).toEqual(["uncovered:uml.gen", "uncovered:uml.lit"]);
     const shortImport = runXmiSyntheticGate({ schemaByteEvidence: VALID_EVIDENCE, faults: { dropImportDiscriminator: XMI_ADMITTED_CONSTRUCTS[0]!.id } });
     for (const profile of PROFILES) {
       expect(shortImport[profile].formatCoverage.status, profile).toBe("unasserted");
