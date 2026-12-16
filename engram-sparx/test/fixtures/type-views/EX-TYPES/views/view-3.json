@@ -1,0 +1,66 @@
+{
+  "id": "types-3",
+  "title": "Implementation and migration",
+  "elements": [
+    {
+      "id": "t-gap-a",
+      "type": "Gap",
+      "name": "Golf Gap",
+      "parent": null
+    },
+    {
+      "id": "t-plateau-a",
+      "type": "Plateau",
+      "name": "Lima Plateau",
+      "parent": null
+    },
+    {
+      "id": "t-work-package-a",
+      "type": "WorkPackage",
+      "name": "Mike WorkPackage",
+      "parent": null
+    },
+    {
+      "id": "t-deliverable-a",
+      "type": "Deliverable",
+      "name": "November Deliverable",
+      "parent": null
+    },
+    {
+      "id": "t-implementation-event-a",
+      "type": "ImplementationEvent",
+      "name": "Alpha ImplementationEvent",
+      "parent": null
+    }
+  ],
+  "relations": [
+    {
+      "id": "tr-10",
+      "type": "Realization",
+      "source": "t-deliverable-a",
+      "target": "t-plateau-a",
+      "label": "realization 10"
+    },
+    {
+      "id": "tr-11",
+      "type": "Realization",
+      "source": "t-work-package-a",
+      "target": "t-deliverable-a",
+      "label": "realization 11"
+    },
+    {
+      "id": "tr-23",
+      "type": "Triggering",
+      "source": "t-implementation-event-a",
+      "target": "t-work-package-a",
+      "label": "triggering 23"
+    },
+    {
+      "id": "tr-29",
+      "type": "Association",
+      "source": "t-gap-a",
+      "target": "t-plateau-a",
+      "label": "association 29"
+    }
+  ]
+}

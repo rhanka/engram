@@ -3,7 +3,7 @@
  * console, ES3-level, ASCII only. Run it with one short console line:
  *   eval(new COMObject("Scripting.FileSystemObject").OpenTextFile("<dir>\\count.js",1).ReadAll())
  * It prints one line:
- *   engram-sparx COUNT: el=<n> cx=<n> dia=<n> dobj=<n> tags=<n> ptags=<n> pkg=<PackageID>
+ *   engram-sparx COUNT: el=<n> cx=<n> dia=<n> dobj=<n> tags=<n> ptags=<n> pkg=<PackageID> - <elapsed> ms
  * over the selected package and all its sub-packages:
  *   el    elements of those packages (not the package elements themselves);
  *   cx    distinct connectors with at least one end on one of those elements (note links included);
@@ -16,7 +16,7 @@
  * It writes nothing to the repository: no Update, no AddNew, no Delete, no refresh, no diagram opened.
  */
 (function () {
-  var line;
+  var line, startedAt = new Date().getTime();
   function out(msg) {
     try { Session.Output(msg); } catch (e1) {
       try { Repository.WriteOutput("Script", msg, 0); } catch (e2) { /* the console echo of the return value remains */ }
@@ -59,6 +59,7 @@
   } catch (e) {
     line = "engram-sparx COUNT: FAILED - " + (e && e.message ? e.message : String(e));
   }
+  line += " - " + (new Date().getTime() - startedAt) + " ms";
   out(line);
   return line;
 })();

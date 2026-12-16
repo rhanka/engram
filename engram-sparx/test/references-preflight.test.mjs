@@ -115,7 +115,7 @@ test("R-B: a new connector between two referenced elements is refused, by the ge
 
 test("log file: off by default; with --log-file a new file per run, never overwritten, failure reported", () => {
   const silent = runInMock(generate(fromBundle(entry("EX-CONCEPT"))).js, { fileSystem: true });
-  assert.match(silent.verdict, /^engram-sparx RESULT: OK - EX-CONCEPT - 0 error\(s\), 0 warning\(s\) - root package: EX-CONCEPT \(import [^)]+\)$/);
+  assert.match(silent.verdict, /^engram-sparx RESULT: OK - EX-CONCEPT - 0 error\(s\), 0 warning\(s\) - root package: EX-CONCEPT \(import [^)]+\) - \d+ ms$/);
   assert.equal(silent.mock.files.size, 0);
   const g = generate(fromBundle(entry("EX-CONCEPT")), { logFile: true });
   allOk(g);

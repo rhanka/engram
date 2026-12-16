@@ -85,6 +85,16 @@
           "warnings": 0
         }
       }
+    ],
+    "behaviours": [
+      {
+        "id": "model-root-selection",
+        "date": "2026-12-16",
+        "run": "V8c",
+        "what": "dry run of one view set in a new disposable project, no package selected in the Project Browser",
+        "observed": "Repository.GetTreeSelectedPackage() returns the model root (Model, id 1, ParentID 0), not null; the dry run reported would create under package 'Model' (id 1)",
+        "consequence": "the import and the dry run refuse a target package with ParentID 0, nothing created; the verify-only mode searches the whole repository and is unaffected"
+      }
     ]
   },
   "elements": {

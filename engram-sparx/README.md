@@ -607,16 +607,42 @@ element added or removed inside the import is an error), the owning package of e
 moved to another package of the import is an error), the connector inventory (an extra or duplicated connector is an
 error) and the bounds of the diagram objects (a warning).
 
-Dry-run mode (added 2026-12-16 for a first import into a real repository; **not yet run on EA 17.1**, mock only).
+Dry-run mode (added 2026-12-16 for a first import into a real repository; first run on EA 17.1 in V8c, 2026-12-16).
 `var ENGRAM_SPARX_DRYRUN=true;` typed before the `eval` on the same console line: the builder creates, updates and deletes
-nothing. It reads the package selected in the Project Browser — none selected is `DRY-RUN FAILED`, since an import
-would then fall back to the first model —, runs the read-only preflight of an import (prerequisites, the whole
+nothing. It reads the package selected in the Project Browser — none selected, or a **model root** (`ParentID` 0), is
+`DRY-RUN FAILED`, nothing created (*Target package* below) —, runs the read-only preflight of an import (prerequisites, the whole
 repository scanned for import roots), lists the imports of its entry already present, and ends with `engram-sparx DRY-RUN:
-OK - <entry> - … - would create under package '<name>' (id <n>) one root package '<name> (import <date> <time>)'
-holding …; <k> earlier import(s) of this entry - nothing was created`. The flag is reset by the run. Any other value
+OK - <entry> - … - would create under package '<name>' (id <n>, {GUID}) one root package '<name> (import <date> <time>)'
+holding …; <k> earlier import(s) of this entry - nothing was created - <n> ms`. The flag is reset by the run. Any other value
 than `true` or `false`, or `ENGRAM_SPARX_VERIFY` set on the same line, is a malformed request: `DRY-RUN FAILED`, nothing
 changed, the flag kept. A dry run does not prove that EA accepts the writes (a locked package, model security or
 rights): only the import does.
+
+Target package (import and dry run). The target is the package selected in the Project Browser, and it must be a
+package **inside** a model. Measured on EA 17.1 in V8c (2026-12-16): with no package selected,
+`Repository.GetTreeSelectedPackage()` does not return nothing, it returns the model root (`Model`, id 1, `ParentID`
+0), and the dry run of that run reported `would create under package 'Model' (id 1)`: an import would have created
+its root at the top of the repository. Since then the import and the dry run refuse a model root as they refuse no
+selection: `ERROR [fatal] build: the selected package '<name>' (id <n>) is a model root (ParentID 0): an import
+would land at the top of the repository. Select a package inside a model. Nothing was created.` (`RESULT:
+INCOMPLETE … no root package created`; the dry run: `DRY-RUN: FAILED … nothing was created`). The import no longer
+falls back to the first model. The verify-only mode does not depend on the selection: it searches the whole
+repository. Each generated builder is rehearsed against both refusals (*What is verified*).
+
+Expected target (optional). `var ENGRAM_SPARX_TARGET="<package name>";` — or the package GUID in its `{…}` form,
+compared without case — typed in the console before the builder line (on its own line in the same console tab, so
+that the builder line stays short; the run does not reset it): the import and the dry run then refuse, with an
+`ERROR` and nothing created, a selected package that is not that one (`… is not the expected target '<name>'
+(ENGRAM_SPARX_TARGET). Select that package. Nothing was created.`); a value that is not a non-empty string is refused
+the same way. On a match, the output says `engram-sparx: target package '<name>' ({GUID}) is the expected target`.
+Not set: only the model-root refusal applies. The dry run states the target it read, name, id and GUID
+(`would create under package '<name>' (id <n>, {GUID})`), so that a procedure on a shared repository can run the
+dry run, check the target, and give the same TARGET to the import. The model-root refusal holds whatever TARGET says.
+
+Elapsed time. Every `RESULT`, `DRY-RUN`, `VERIFY` and `COUNT` line ends with the elapsed time of the run in
+milliseconds, `… - <n> ms` (from the start of the builder or count tool to the line). The copy of the result line in
+the root package notes has no elapsed time. A reader of these lines takes the suffix as part of the line: every check
+of this directory reads them by their start.
 
 Connectors of dependents: positive proof only. A connector between this import and another import is accepted only
 when the plan of the dependent that made it is given to the verifier: `ENGRAM_SPARX_VERIFY` is then a list of the
@@ -633,7 +659,7 @@ package) is refused, as is a dependent whose import is the one verified. A conne
 dependents first, or give their builders (verified by their SHA-256 like any file of the delivery). A dependent's referenced elements and
 connectors are found as its import finds them. The root package notes may carry a result written by the builder
 above the plan's notes. Not checked: routes and z-order (cosmetic); bounds are warnings, not errors. The line returned is `engram-sparx VERIFY: OK - <entry>
-- 0 error(s) … - root package: <name> - nothing was changed`, or `engram-sparx VERIFY: FAILED …` with the first error;
+- 0 error(s) … - root package: <name> - nothing was changed - <n> ms`, or `engram-sparx VERIFY: FAILED …` with the first error;
 the list is in *System Output > Script*. A well-formed request is reset to `false` by the run: the next line imports. The mode
 exists in builders of the current runtime only, so a verification is always run with a current builder. **Imports made
 under the former prefix are not recognised**: a builder of that prefix ignores `ENGRAM_SPARX_VERIFY` and
@@ -743,6 +769,7 @@ line itself could not be read: the first diagram opened at the end took the plac
 | A diagram opened by the script at the end replaces the console tab | the result line could not be read, in this run and in the v1 runs | no diagram is opened; the result goes into the root package notes as well (*Where the result is read*) |
 | The console input line holds about 600 characters | operator report | the procedure lines are short; a test keeps each documented line within 600 characters with a 200-character path |
 | `Repository.RefreshModelView` closes the console and ends the script (measured 2026-12-12) | lot transfer-v3, `EX-CONCEPT.js` `7b5fb458…` (the builder called `RefreshModelView` right after its read-back), new local project: the package `EX-CONCEPT (import …)` was created and no diagram opened, but the *Console* tab closed during the run: no result line, and the package notes held the plan's description only (no `engram-sparx RESULT`, no `----`) | no `RefreshModelView`, `ReloadPackage`, `RefreshOpenDiagrams` or `OpenDiagram` call in the runtime, in any generated builder or in the count tool (static test); the mock ends the run on any of them; the operator reloads the Project Browser by hand |
+| With no package selected, `Repository.GetTreeSelectedPackage()` returns the model root (`Model`, id 1, `ParentID` 0), not nothing (measured 2026-12-16) | lot V8c, dry run with nothing selected: `would create under package 'Model' (id 1)` | the import and the dry run refuse a model root as their target, nothing created (*Target package*) |
 | Long lines pasted into the console degrade, and a line holding `^` is rejected whole (fr-CA keyboard) | operator report | every documented console line has no `^`, and stays within 135 characters with a short folder (`<dir>\\`), the list form of the verify-only line within 155 (test); long results go to the root package notes; `tools/count.js` gives the counts in one short line |
 
 Measured on EA 17.1 (2026-12-12), second import: lot transfer-v4, project the shared acceptance project, the views builder
@@ -826,7 +853,7 @@ Assumed (documented EA automation API, not yet run on the workstation). The buil
 
 | Call | Used for | If EA refuses |
 |---|---|---|
-| `Repository.GetTreeSelectedPackage()` | parent package | falls back to the first model |
+| `Repository.GetTreeSelectedPackage()` | parent package | none, or a model root (`ParentID` 0, what EA 17.1 returns when nothing is selected, V8c): refused, nothing created |
 | `Package.Element.TaggedValues` (read and `AddNew`) | `engram_entry` / `engram_fingerprint` on the root package | fatal: the import stops with an empty root package to delete. **Every import depends on it** |
 | `Collection.Refresh()` before every read, `TaggedValues.Count` / `GetAt`, `Elements.GetAt`, `Connectors.GetAt`, `Packages.GetAt`, `Package.IsModel` (a model root node has no `Element`), `Connector.ClientID`, `Type`, `Stereotype`, `FQStereotype`, `Package.Created` | preflight of a referenced entry | `PREFLIGHT FAILED` or `PREREQUISITE MISSING`, nothing created |
 | `Connector.Type` of an ArchiMate3 connector = its UML base (measured for all eleven, assignment and influence by V8, see *Measured on EA 17.1*) and `FQStereotype` = `ArchiMate3::ArchiMate_<X>` | type check of referenced and created connectors | `PREREQUISITE MISSING` (referenced) or `ERROR [readback]` (created) although the content may be right: report the type and stereotype printed in the message |
@@ -887,8 +914,8 @@ Offline validation (`lib/checks.mjs`), run by every generation and by the tests,
    prerequisite** (Node's `vm` is not a security boundary);
 2. rehearsal in a Node mock of the EA object model (`lib/ea-mock.mjs`), on a repository that already holds content
    — including look-alikes with the same names and bare `engram_id` outside any import root — and, for a model with
-   references, after running the prerequisite builders. Two setups: package selected; nothing selected and MDG
-   diagram types refused. Asserted: counts equal the plan; no object left without `Update()`; the committed state
+   references, after running the prerequisite builders. Two setups: package selected; package selected and MDG
+   diagram types refused. A third run selects nothing, a fourth the model root: both refused, nothing created. Asserted: counts equal the plan; no object left without `Update()`; the committed state
    of every pre-existing object is unchanged (the size of the connector lists apart: a new link is listed by the
    existing element it starts from or ends on); every new connector has an end in the new package (R-B); deleting
    the new root restores the previous snapshot exactly, connector lists included;
@@ -984,7 +1011,8 @@ silently. Nothing in the loader verifies that path on the workstation.
      changes nothing.
 2. **Open EA** on a local scratch project (first import: not the shared repository; the target path is open item
    OPEN-8 of EX-CONCEPT). In the Project Browser, select the package that will receive the import. With nothing
-   selected, the first model root is used. Select it again **before each import**: the builder creates its package
+   selected, EA 17.1 hands the model root to the builder, which refuses it (nothing created): a model root is never
+   a target. Select it again **before each import**: the builder creates its package
    under the selected one, so a root of an earlier import left selected (to read its notes or count it) would receive
    the next import.
 3. **Open the JavaScript console** (*Specialize > Tools > Scripting*, *Console* tab, JavaScript engine).
@@ -1025,7 +1053,7 @@ silently. Nothing in the loader verifies that path on the workstation.
    eval(new COMObject("Scripting.FileSystemObject").OpenTextFile("<dir>\\count.js",1).ReadAll())
    ```
 
-   It returns one line, `engram-sparx COUNT: el=… cx=… dia=… dobj=… tags=… ptags=… pkg=…`, over the selected package and
+   It returns one line, `engram-sparx COUNT: el=… cx=… dia=… dobj=… tags=… ptags=… pkg=… - <n> ms`, over the selected package and
    its sub-packages: `el` elements, `cx` distinct connectors with at least one end on one of those elements (note
    links included), `dia` diagrams, `dobj` their diagram objects, `tags` tagged values of those elements and
    connectors, `ptags` tagged values of the packages themselves. For an import they are the figures of its plan
@@ -1126,7 +1154,11 @@ A host repository keeps only a thin adapter that imports `index.mjs` and injects
   parameters (invented ids, names, counts and shapes; each `PROVENANCE.json` fingerprint is the SHA-256 of the
   generated bundle files). Coverage: every node and relation type of the conceptual, logical ERD, application and
   implementation-and-migration profiles, groupings with members, foreign keys, a profile the adapter refuses, and a
-  view set binding two entries with objects drawn in several views. `node tools/gen-fixtures.mjs` regenerates them;
+  view set binding two entries with objects drawn in several views; and `type-views/EX-TYPES`, the synthetic set of
+  the X1 runs on EA, which creates every element and relationship type of `contracts/ea-17.1-fr.json`
+  (`test/type-coverage.test.mjs`). An element drawn twice in one diagram is not in the model contract (a diagram
+  lists an element once): an X1 run that needs one adds the second occurrence by hand in EA, after the verification.
+  `node tools/gen-fixtures.mjs` regenerates them;
 - every Node module (`*.mjs`) holds at most 150 counted lines (non-blank, non-comment); every non-test module
   starts with `// @ts-check` and types its exports in JSDoc. **Exempt**: the JScript files that run inside EA, not
   in Node — `runtime/builder-runtime.js`, `runtime/builder-routes.js`, the released runtimes under

@@ -33,5 +33,7 @@ test("contract ea-17.1-fr: keyed by EA version and locale, with the runs that me
   // The runs were made under the former prefix; the renamed runtime is not re-proven yet, and the contract says so.
   assert.match(contract.provenance.runtimeStatus.proven, /^proven on EA 17\.1 under its former prefix at source commit 4ed1f3d/);
   assert.match(contract.provenance.runtimeStatus.reproof, /^pending: /);
+  // Measured behaviours of EA 17.1 that the runtime relies on: V8c, the model root handed over when nothing is selected.
+  assert.deepEqual(contract.provenance.behaviours.map((b) => [b.id, b.run]), [["model-root-selection", "V8c"]]);
   for (const v of Object.values({ ...contract.elements, ...contract.connectors })) assert.match(v.firstMeasured, /2026-12-1[2-5]/);
 });

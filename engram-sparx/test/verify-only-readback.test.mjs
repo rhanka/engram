@@ -126,7 +126,7 @@ test("verify-only and read-back: the connector inventory, the owning package of 
   pkgOf("Parent").Elements.all.push(moved);
   moved.$db.PackageID = pkgOf("Parent").PackageID;
   const mv = verifyOnly(g.js, gm);
-  assert.match(mv.verdict, new RegExp(`^engram-sparx VERIFY: FAILED - DEMO - 1 error\\(s\\), .* - first error: ERROR \\[readback\\] do: is in the package ${pkgOf("Parent").PackageID}, expected p-child \\(${pkgOf("Enfant").PackageID}\\)$`));
+  assert.match(mv.verdict, new RegExp(`^engram-sparx VERIFY: FAILED - DEMO - 1 error\\(s\\), .* - first error: ERROR \\[readback\\] do: is in the package ${pkgOf("Parent").PackageID}, expected p-child \\(${pkgOf("Enfant").PackageID}\\) - \\d+ ms$`));
   // N3. A diagram object moved by hand: its bounds differ from the plan, a warning (cosmetic).
   m = imported();
   const box = m.saved.diagramObjects.find((o) => !o.$deleted && o.$db.ElementID === el(m, "Alpha").ElementID);

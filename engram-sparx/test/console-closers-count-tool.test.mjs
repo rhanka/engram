@@ -36,7 +36,7 @@ test("count tool: read only, one line, the plan's figures for an import (el, cx,
   assert.deepEqual(nonAscii(code), []);
   const ast = parseEs(code, 3);
   // Static: every call is one of the reading calls below; the only assignments to a property are to its own counters.
-  const CALLS = new Set(["GetTreeSelectedPackage", "GetPackageByID", "GetAt", "Output", "WriteOutput", "String", "walk", "tagsOf", "out"]);
+  const CALLS = new Set(["GetTreeSelectedPackage", "GetPackageByID", "GetAt", "Output", "WriteOutput", "String", "walk", "tagsOf", "out", "getTime"]);
   const calls = [], assigned = [];
   const visit = (node) => {
     if (!node || typeof node.type !== "string") return;
@@ -68,11 +68,11 @@ test("count tool: read only, one line, the plan's figures for an import (el, cx,
     assert.equal(mock.snapshot(), before);
     assert.equal(mock.unsavedCount(), 0);
     assert.deepEqual(mock.output.slice(out), [r.verdict]); // one line
-    assert.equal(r.verdict, line(g.plan.expect) + pkg.PackageID);
+    assert.match(r.verdict, new RegExp(`^${(line(g.plan.expect) + pkg.PackageID).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} - \\d+ ms$`));
     return pkg;
   };
   const rootPkg = counted(root);
-  assert.equal(runInMock(code, { mock }).verdict, `engram-sparx COUNT: el=12 cx=17 dia=1 dobj=12 tags=29 ptags=2 pkg=${rootPkg.PackageID}`);
+  assert.match(runInMock(code, { mock }).verdict, new RegExp(`^engram-sparx COUNT: el=12 cx=17 dia=1 dobj=12 tags=29 ptags=2 pkg=${rootPkg.PackageID} - \\d+ ms$`));
   counted(gap);
   // On EX-CONCEPT again once a dependent is imported: its connectors to EX-CONCEPT have an end there, so they count.
   mock.select(rootPkg);

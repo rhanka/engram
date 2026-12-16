@@ -78,7 +78,7 @@ test("verify-only: diagrams of one package that share a name are told apart by t
     return { verdict: r.verdict, errors: mock.output.filter((l) => l.startsWith("ERROR [verify]")) };
   };
   const ok = fresh(), before = ok.snapshot();
-  assert.match(verify(ok).verdict, /^engram-sparx VERIFY: OK - .* - 0 error\(s\), 0 warning\(s\) .* - nothing was changed$/);
+  assert.match(verify(ok).verdict, /^engram-sparx VERIFY: OK - .* - 0 error\(s\), 0 warning\(s\) .* - nothing was changed - \d+ ms$/);
   assert.equal(ok.snapshot(), before);
   // A third diagram of that name in the package: not the plan's import, nothing guessed.
   const extra = fresh();
@@ -116,12 +116,12 @@ test("dry-run mode: reads the selected package and runs the preflight, prints wh
   const mock = createEaMock({});
   populate(mock);
   const r = dry(mock);
-  assert.match(r.verdict, /^engram-sparx DRY-RUN: OK - VUES - 0 error\(s\), 0 warning\(s\) - would create under package '[^']+' \(id \d+\) one root package 'Vues \(import <date> <time>\)' holding 0 package\(s\), 2 elements, 1 connectors, 0 note links, 1 diagram\(s\), 2 diagram objects, 3 engram_id and 2 root tagged values; 0 earlier import\(s\) of this entry - nothing was created$/);
+  assert.match(r.verdict, /^engram-sparx DRY-RUN: OK - VUES - 0 error\(s\), 0 warning\(s\) - would create under package '[^']+' \(id \d+, \{[0-9A-F-]+\}\) one root package 'Vues \(import <date> <time>\)' holding 0 package\(s\), 2 elements, 1 connectors, 0 note links, 1 diagram\(s\), 2 diagram objects, 3 engram_id and 2 root tagged values; 0 earlier import\(s\) of this entry - nothing was created - \d+ ms$/);
   assert.equal(r.context.ENGRAM_SPARX_DRYRUN, false); // reset: the next line does what it says
   assert.ok(mock.output.includes("engram-sparx: imports of VUES already in this repository: none"));
   // After an import, the dry run names it; the import itself is unchanged by the flag being false.
   assert.match(runInMock(g.js, { mock, globals: { ENGRAM_SPARX_DRYRUN: false } }).verdict, /^engram-sparx RESULT: OK /);
-  assert.match(dry(mock).verdict, /; 1 earlier import\(s\) of this entry - nothing was created$/);
+  assert.match(dry(mock).verdict, /; 1 earlier import\(s\) of this entry - nothing was created - \d+ ms$/);
   // Nothing selected: refused (an import would fall back to the first model), nothing created.
   const none = dry(createEaMock({ selectPackage: false }));
   assert.match(none.verdict, /^engram-sparx DRY-RUN: FAILED - VUES - 1 error\(s\), .* - nothing was created - first error: ERROR \[dry-run\] VUES: no package selected in the Project Browser/);

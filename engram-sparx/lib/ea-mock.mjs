@@ -28,7 +28,7 @@ export function createEaMock({ mdgDiagrams = true, selectPackage = true, failOn 
   const saved = Object.fromEntries(KINDS.map((k) => [k, []])), calls = Object.fromEntries(KINDS.map((k) => [k, 0]));
   const byId = { packages: new Map(), elements: new Map(), connectors: new Map(), diagrams: new Map() };
   // The state the objects and the console globals share.
-  const s = { settings, nextId: 1, lastError: "", output: [], opened: [], saved, calls, unsaved: new Set(), files: new Map(), closed: "", treeSelected: null, byId, alive: () => {} };
+  const s = { settings, nextId: 1, lastError: "", output: [], opened: [], saved, calls, unsaved: new Set(), files: new Map(), closed: "", treeSelected: null, packageGuids: 0, byId, alive: () => {} };
   s.alive = () => { if (s.closed) throw new Error(`console closed by ${s.closed}: the script has ended`); };
   const { output, opened, unsaved, files } = s;
   const { Collection, view, scalar, makePackage } = createObjectModel(s, { mdgDiagrams });
