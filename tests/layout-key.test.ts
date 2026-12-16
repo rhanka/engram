@@ -17,13 +17,16 @@ describe("B1 recomputed layout keys (`layout-key`)", () => {
     expect([a.ok ? a.byKey.get(keyOf("view-a", "entity:api"))?.id : "refused", layoutKeyFor("view-a", "entity:db")]).toEqual(["o1", { ok: true, key: keyOf("view-a", "entity:db") }]);
     expect(run([...GOOD].reverse())).toEqual(a);
   });
-  it("refuses duplicate tuples, a key claimed by both kinds and a reused local id", () => {
+  it("refuses duplicate tuples and a key claimed by both kinds, and a reused local id as the scope A3 refuses", () => {
     const dup: readonly ViewRow[] = [row("view:v"), row("occ:1:v:o1", { entity: "entity:a" }, 3), row("occ:1:v:o2", { entity: "entity:a" }, 4)];
     const cases: readonly (readonly [string, readonly ViewRow[]])[] = [["duplicate-layout-key", dup],
-      ["ambiguous-layout-key", [row("view:v"), row("occ:1:v:o1", { entity: "entity:a" }, 3), row("rocc:1:v:r1", { relation: "entity:a" }, 4)]],
-      ["ambiguous-layout-key", [row("view:v"), row("occ:1:v:o1", { entity: "entity:a" }, 3), row("occ:1:v:o1", { entity: "entity:b" }, 4)]]];
+      ["ambiguous-layout-key", [row("view:v"), row("occ:1:v:o1", { entity: "entity:a" }, 3), row("rocc:1:v:r1", { relation: "entity:a" }, 4)]]];
     expect(cases.map(([, rows]) => code(rows))).toEqual(cases.map(([expected]) => expected));
     expect(run(dup)).toEqual({ ok: false, code: "duplicate-layout-key", subjectRef: keyOf("v", "entity:a"), row: 4 });
+    // A local id reused inside one view wears the same full key, so the reviewed A3 refuses it as `duplicate-view-row` before B1 sees a scope.
+    const reused: readonly ViewRow[] = [row("view:v"), row("occ:1:v:o1", { entity: "entity:a" }, 3), row("occ:1:v:o1", { entity: "entity:b" }, 4)];
+    expect(assembleViewBuckets(reused)).toEqual({ ok: false, code: "duplicate-view-row", subjectRef: "occ:1:v:o1", row: 4 });
+    expect([scopeOf(reused), code(reused)]).toEqual([undefined, "invalid-layout-key"]);
   });
   it("refuses missing semantic refs and endpoint occurrences with no occ in the view, never throwing", () => {
     const v = row("view:v"), occ = row("occ:1:v:o1", { entity: "entity:a" }, 3);
