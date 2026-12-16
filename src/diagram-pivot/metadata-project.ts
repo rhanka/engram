@@ -3,9 +3,9 @@ import { canonicalBytes, digestOfPreimage } from "../ontology-guardian/canonical
 import type { CodecDiagnostic, Refused } from "./port.js";
 import type { PivotDocument } from "./contract-fields.js";
 import { compareCodePoints, sortDiagnostics } from "./order.js";
-import { refuse } from "./check-internal.js";
+import { invalid, isRecord, refuse } from "./check-internal.js";
 import { checkMetadataProvenance } from "./metadata-check.js";
-import { constraintProvenanceKey, descriptionProvenanceKey, documentProvenanceKey, keywordProvenanceKey, taggedValueProvenanceKey, type MetadataKind, type PivotDescriptionEntry, type PivotMetadataEntry, type PivotMetadataFields, type PivotMetadataProvenance, type PivotTaggedValue } from "./metadata-fields.js";
+import { constraintProvenanceKey, descriptionProvenanceKey, documentProvenanceKey, keywordProvenanceKey, readMetadata, taggedValueProvenanceKey, type MetadataKind, type PivotDescriptionEntry, type PivotMetadataEntry, type PivotMetadataFields, type PivotMetadataProvenance, type PivotTaggedValue } from "./metadata-fields.js";
 export type { PivotMetadataEntry, PivotMetadataFields, PivotMetadataProvenance };
 export interface MetadataAttributeDeclaration { readonly name: string; readonly kind: string; readonly values?: readonly string[]; readonly maxLength?: number; }
 export interface MetadataTypeDeclaration { readonly profile: string; readonly type: string; readonly attributes: readonly MetadataAttributeDeclaration[]; }
@@ -17,21 +17,20 @@ interface Buckets { scalars: Map<string, Cand[]>; description: Map<string, Cand[
 interface SubjectInfo { readonly subject: string; readonly kind: MetadataKind; readonly profile: string; readonly type: string; readonly attributes: Record<string, unknown>; }
 const SCALARS = Object.freeze(["alias", "stereotype", "status", "version", "phase", "author", "created", "modified"] as const); const SEP = "\u0000";
 const originRank = (origin: string): number => origin === "manual" ? 3 : origin === "web-export" ? 2 : 1;
+const instantOf = (at?: string): number | undefined => { if (typeof at !== "string" || at === "") return undefined; const t = Date.parse(at); return Number.isNaN(t) ? undefined : t; };
+function uniqDiags(diags: readonly CodecDiagnostic[]): CodecDiagnostic[] { const map = new Map<string, CodecDiagnostic>(); for (const d of diags) map.set(`${d.code}\u0000${d.path ?? ""}\u0000${d.message}`, d); return [...map.values()]; }
 const encSeg = (id: string): string => id.replaceAll("%", "%25").replaceAll("/", "%2F");
 const freezeProv = (prov: Prov): Prov => Object.freeze({ ...prov });
 const candOf = (value: unknown, prov: Prov, label: string, seq = 0): Cand => ({ value, canonical: canonicalBytes(value), prov, label, seq });
 function pushTo(map: Map<string, Cand[]>, key: string, cand: Cand): void { const list = map.get(key) ?? []; list.push(cand); map.set(key, list); }
-// §3 precedence and E4 equal-value survivor share one order: origin rank, present at, later at, ref, origin; canonical breaks last ties.
-function betterFirst(a: Cand, b: Cand): number { if (originRank(a.prov.origin) !== originRank(b.prov.origin)) return originRank(b.prov.origin) - originRank(a.prov.origin);
-  if (Boolean(a.prov.at) !== Boolean(b.prov.at)) return b.prov.at ? 1 : -1;
-  const at = compareCodePoints(b.prov.at ?? "", a.prov.at ?? ""); if (at !== 0) return at;
-  const ref = compareCodePoints(a.prov.ref ?? "", b.prov.ref ?? ""); if (ref !== 0) return ref;
-  const origin = compareCodePoints(a.prov.origin, b.prov.origin); return origin !== 0 ? origin : compareCodePoints(a.canonical, b.canonical); }
+// §3 precedence and E4 equal-value survivor share one order: origin rank, present at, later instant, ref, origin; at representation, then canonical, break last ties.
+function provCmp(x: Prov, y: Prov): number { if (originRank(x.origin) !== originRank(y.origin)) return originRank(y.origin) - originRank(x.origin); if (Boolean(x.at) !== Boolean(y.at)) return y.at ? 1 : -1; const xi = instantOf(x.at); const yi = instantOf(y.at); if (xi !== undefined && yi !== undefined && xi !== yi) return yi - xi; const ref = compareCodePoints(x.ref ?? "", y.ref ?? ""); return ref !== 0 ? ref : compareCodePoints(x.origin, y.origin); }
+function betterFirst(a: Cand, b: Cand): number { const p = provCmp(a.prov, b.prov); if (p !== 0) return p; const rep = compareCodePoints(a.prov.at ?? "", b.prov.at ?? ""); return rep !== 0 ? rep : compareCodePoints(a.canonical, b.canonical); }
 function conflictDiagnostic(subject: string, candidates: readonly Cand[]): CodecDiagnostic { const parts = [...candidates].sort((a, b) => betterFirst(a, b) || compareCodePoints(digestOfPreimage(a.value), digestOfPreimage(b.value))).map((c) => `${c.prov.origin}${c.prov.ref ? ` ref ${c.prov.ref}` : ""}${c.prov.at ? ` at ${c.prov.at}` : ""} value sha256:${digestOfPreimage(c.value)}`);
   const label = candidates[0]!.label; return { kind: "unverified", code: "codec-metadata-conflict", message: `metadata conflict at ${subject} ${label}: ${parts.join("; ")}`, path: `metadata{${subject}}.${label}` }; }
 function resolveGroup(subject: string, candidates: Cand[], diagnostics: CodecDiagnostic[]): Cand | undefined { const distinct = new Map<string, Cand[]>(); for (const cand of candidates) pushTo(distinct, cand.canonical, cand);
   if (distinct.size === 1) return [...distinct.values()][0]!.sort(betterFirst)[0];
-  const sorted = [...candidates].sort(betterFirst); const keyOf = (c: Cand): string => `${originRank(c.prov.origin)}${SEP}${c.prov.at ? 1 : 0}${SEP}${c.prov.at ?? ""}`;
+  const sorted = [...candidates].sort(betterFirst); const keyOf = (c: Cand): string => { const t = instantOf(c.prov.at); return `${originRank(c.prov.origin)}${SEP}${c.prov.at ? 1 : 0}${SEP}${t === undefined ? c.prov.at ?? "" : t}`; };
   const top = sorted.filter((c) => keyOf(c) === keyOf(sorted[0]!)); if (new Set(top.map((c) => c.canonical)).size === 1) return [...top].sort(betterFirst)[0];
   diagnostics.push(conflictDiagnostic(subject, candidates)); return undefined; }
 function resolveAll(map: Map<string, Cand[]>, subject: string, diagnostics: CodecDiagnostic[]): Cand[] { const out: Cand[] = []; for (const group of map.values()) { const win = resolveGroup(subject, group, diagnostics); if (win) out.push(win); } return out; }
@@ -44,31 +43,32 @@ function collect(entry: PivotMetadataEntry, buckets: Buckets): void { const fiel
   if (fields.constraints !== undefined) for (const item of fields.constraints) { const label = constraintProvenanceKey(item); pushTo(buckets.constraints, `${item.kind}${SEP}${item.text}`, candOf(item, prov[label]!, label)); } }
 function langSeqAt(items: readonly PivotDescriptionEntry[], index: number): number { const lang = items[index]!.lang ?? ""; let n = 0; for (let i = 0; i < index; i += 1) if ((items[i]!.lang ?? "") === lang) n += 1; return n; }
 // E7 chain without a locale: the untagged entry first, else the first in E4 order.
-function selectDescriptionIndex(items: readonly PivotDescriptionEntry[]): number { const seqs = items.map((_, index) => langSeqAt(items, index));
-  const untagged = items.map((item, index) => index).filter((index) => items[index]!.lang === undefined);
-  if (untagged.length > 0) return untagged[0]!;
-  return items.map((item, index) => index).sort((a, b) => compareCodePoints(items[a]!.lang ?? "", items[b]!.lang ?? "") || seqs[a]! - seqs[b]!)[0]!; }
+function selectDescriptionIndex(items: readonly PivotDescriptionEntry[]): number { const seqs = items.map((_, index) => langSeqAt(items, index)); const untagged = items.map((item, index) => index).filter((index) => items[index]!.lang === undefined);
+  if (untagged.length > 0) return untagged[0]!; return items.map((item, index) => index).sort((a, b) => compareCodePoints(items[a]!.lang ?? "", items[b]!.lang ?? "") || seqs[a]! - seqs[b]!)[0]!; }
 function convertValue(decl: MetadataAttributeDeclaration, value: string): { readonly ok: true; readonly value: unknown } | { readonly ok: false } { switch (decl.kind) {
     case "text": return decl.maxLength === undefined || value.length <= decl.maxLength ? { ok: true, value } : { ok: false };
     case "enum": return decl.values?.includes(value) ? { ok: true, value } : { ok: false };
     case "date": return /^\d{4}-\d{2}-\d{2}/.test(value) && !Number.isNaN(Date.parse(value)) ? { ok: true, value } : { ok: false };
-    case "boolean": return value === "true" ? { ok: true, value: true } : value === "false" ? { ok: true, value: false } : { ok: false };
-    case "quantity": { const n = Number(value); return value.trim() !== "" && Number.isFinite(n) ? { ok: true, value: n } : { ok: false }; }
+    case "boolean": return value === "true" ? { ok: true, value: true } : value === "false" ? { ok: true, value: false } : { ok: false }; case "quantity": { const n = Number(value); return value.trim() !== "" && Number.isFinite(n) ? { ok: true, value: n } : { ok: false }; }
     default: return { ok: false }; } }
 function subjectIndexOf(pivot: PivotDocument): Map<string, SubjectInfo> { const map = new Map<string, SubjectInfo>();
-  for (const el of pivot.elements ?? []) { const subject = `entity/${encSeg(el.entity)}`; map.set(subject, { subject, kind: "entity", profile: el.profile, type: el.type, attributes: { ...el.attributes } }); }
-  for (const rel of pivot.relations ?? []) { const subject = `relation/${encSeg(rel.relation)}`; map.set(subject, { subject, kind: "relation", profile: rel.profile, type: rel.type, attributes: { ...rel.attributes } }); }
-  for (const view of pivot.views ?? []) { const subject = `view/${encSeg(view.view)}`; map.set(subject, { subject, kind: "view", profile: "", type: "", attributes: {} }); } return map; }
+  for (const el of Array.isArray(pivot?.elements) ? pivot.elements : []) { if (!isRecord(el) || typeof el.entity !== "string" || el.entity === "") continue; const subject = `entity/${encSeg(el.entity)}`; map.set(subject, { subject, kind: "entity", profile: el.profile as string, type: el.type as string, attributes: isRecord(el.attributes) ? { ...el.attributes } : {} }); }
+  for (const rel of Array.isArray(pivot?.relations) ? pivot.relations : []) { if (!isRecord(rel) || typeof rel.relation !== "string" || rel.relation === "") continue; const subject = `relation/${encSeg(rel.relation)}`; map.set(subject, { subject, kind: "relation", profile: rel.profile as string, type: rel.type as string, attributes: isRecord(rel.attributes) ? { ...rel.attributes } : {} }); }
+  for (const view of Array.isArray(pivot?.views) ? pivot.views : []) { if (!isRecord(view) || typeof view.view !== "string" || view.view === "") continue; const subject = `view/${encSeg(view.view)}`; map.set(subject, { subject, kind: "view", profile: "", type: "", attributes: {} }); } return map; }
 const newBuckets = (): Buckets => ({ scalars: new Map(), description: new Map(), keywords: new Map(), tagged: new Map(), documents: new Map(), constraints: new Map() });
 const langOrder = (a: string | undefined, b: string | undefined): number => (a === undefined ? 0 : 1) - (b === undefined ? 0 : 1) || compareCodePoints(a ?? "", b ?? "");
-function poolFromExisting(pivot: PivotDocument, infos: ReadonlyMap<string, SubjectInfo>, registry: RegistryMap, synthesized: Map<string, Set<string>>): PivotMetadataEntry[] { const pooled: PivotMetadataEntry[] = [];
+function poolFromExisting(pivot: PivotDocument, infos: ReadonlyMap<string, SubjectInfo>, registry: RegistryMap, synthesized: Map<string, Set<string>>, promoted: Map<string, Set<string>>): PivotMetadataEntry[] { const pooled: PivotMetadataEntry[] = [];
   for (const existing of pivot.metadata ?? []) { const info = infos.get(existing.subject);
     const fields: Record<string, any> = { ...existing.fields }; const provenance: Record<string, Prov> = { ...existing.provenance };
     const declared = info ? registry.get(`${info.profile}${SEP}${info.type}`) ?? [] : [];
+    const tracked = new Set<string>(); for (const k of Object.keys(provenance)) if (k.startsWith("attributes.") && k.length > "attributes.".length) tracked.add(k.slice("attributes.".length));
+    for (const decl of declared) if (info && Object.hasOwn(info.attributes, decl.name)) tracked.add(decl.name); if (tracked.size > 0) promoted.set(existing.subject, tracked);
     const mark = (key: string): void => { const set = synthesized.get(existing.subject) ?? new Set<string>(); set.add(key); synthesized.set(existing.subject, set); };
     if (info && declared.some((a) => a.name === "description") && typeof info.attributes.description === "string") { const attrProv = provenance["attributes.description"];
       if (attrProv) { const desc = [...(fields.description ?? [])]; const text = info.attributes.description;
-        if (desc.length > 0) { const sel = selectDescriptionIndex(desc); const item = desc[sel]!; desc[sel] = item.lang === undefined ? { text } : { lang: item.lang, text }; provenance[descriptionProvenanceKey(item.lang, langSeqAt(desc, sel))] = attrProv; }
+        if (desc.length > 0) { const sel = selectDescriptionIndex(desc); const item = desc[sel]!; const selKey = descriptionProvenanceKey(item.lang, langSeqAt(desc, sel)); const facetProv = provenance[selKey];
+          const attrWins = facetProv === undefined || (text !== item.text && provCmp(attrProv, facetProv) < 0);
+          if (attrWins && text !== item.text) { desc[sel] = item.lang === undefined ? { text } : { lang: item.lang, text }; provenance[selKey] = attrProv; } }
         else { desc.push({ text }); provenance["description#,0"] = attrProv; }
         delete provenance["attributes.description"]; fields.description = desc; mark("description"); } }
     for (const key of Object.keys(existing.provenance).filter((k) => k.startsWith("attributes.") && k !== "attributes.description").map((k) => k.slice("attributes.".length))) { if (!info) break;
@@ -82,15 +82,22 @@ function poolFromExisting(pivot: PivotDocument, infos: ReadonlyMap<string, Subje
   return pooled; }
 /** Projects candidates over a pivot: merge (§3/E4), promotion (§1), description coexistence (E6). */
 export function projectMetadata(pivot: PivotDocument, candidates: readonly PivotMetadataEntry[], registry: readonly MetadataTypeDeclaration[], options: MetadataProjectionOptions = {}): MetadataProjectionResult {
+  if (!isRecord(pivot)) return refuse([invalid("pivot", "pivot is an object")]); if (!Array.isArray(candidates)) return refuse([invalid("candidates", "candidates is an array")]);
+  if (!Array.isArray(registry)) return refuse([invalid("registry", "registry is an array")]);
+  if (registry.some((d) => !isRecord(d) || typeof d.profile !== "string" || typeof d.type !== "string" || (d.attributes !== undefined && !Array.isArray(d.attributes)))) return refuse([invalid("registry", "each declaration holds a profile, a type and its attributes")]);
+  const shapeDiags: CodecDiagnostic[] = []; const docRecord = pivot as unknown as Record<string, unknown>;
+  readMetadata(pivot.metadata ?? [], "metadata", shapeDiags, docRecord); for (const cand of candidates) readMetadata([cand], "metadata", shapeDiags, docRecord);
+  if (shapeDiags.length > 0) return refuse(uniqDiags(shapeDiags));
   const diagnostics: CodecDiagnostic[] = []; const refused: CodecDiagnostic[] = []; const infos = subjectIndexOf(pivot);
   const registryMap: RegistryMap = new Map((registry ?? []).map((d) => [`${d.profile}${SEP}${d.type}`, d.attributes ?? []]));
-  const synthesized = new Map<string, Set<string>>();
-  const pool = [...poolFromExisting(pivot, infos, registryMap, synthesized), ...(candidates ?? [])];
+  const synthesized = new Map<string, Set<string>>(); const promoted = new Map<string, Set<string>>();
+  const pool = [...poolFromExisting(pivot, infos, registryMap, synthesized, promoted), ...candidates];
   for (const entry of pool) { const info = infos.get(entry.subject);
     if (!info) refused.push({ kind: "refused", code: "codec-metadata-subject-unresolved", message: `subject names no element, relation or view: ${entry.subject}`, path: `metadata{${entry.subject}}.subject` });
     else if (entry.kind !== info.kind) refused.push({ kind: "refused", code: "codec-metadata-kind-mismatch", message: `kind ${entry.kind} disagrees with subject ${entry.subject}`, path: `metadata{${entry.subject}}.kind` });
     refused.push(...checkMetadataProvenance(entry, info?.attributes)); }
-  if (refused.length > 0) return refuse(refused);
+  for (const existing of pivot.metadata ?? []) refused.push(...checkMetadataProvenance(existing, infos.get(existing.subject)?.attributes, promoted.get(existing.subject)));
+  if (refused.length > 0) return refuse(uniqDiags(refused));
   const bySubject = new Map<string, PivotMetadataEntry[]>();
   for (const entry of pool) { const list = bySubject.get(entry.subject) ?? []; list.push(entry); bySubject.set(entry.subject, list); }
   const outEntries: PivotMetadataEntry[] = []; const strictDiags: CodecDiagnostic[] = [];
@@ -113,21 +120,23 @@ export function projectMetadata(pivot: PivotDocument, candidates: readonly Pivot
     diagnostics.push(...conflictDiags);
     if (info.kind !== "view") { const declared = registryMap.get(`${info.profile}${SEP}${info.type}`) ?? [];
       const eligible = new Map<string, number>();
-      for (const t of taggedItems) if (t.item.lang === undefined && t.item.definitionRef === undefined) eligible.set(t.item.key, (eligible.get(t.item.key) ?? 0) + 1);
+      for (const t of taggedItems) if (t.item.lang === undefined && t.item.definitionRef === undefined && t.item.valueKind === undefined) eligible.set(t.item.key, (eligible.get(t.item.key) ?? 0) + 1);
       const kept: typeof taggedItems = [];
-      for (const t of taggedItems) { const decl = t.item.lang === undefined && t.item.definitionRef === undefined && eligible.get(t.item.key) === 1 ? declared.find((a) => a.name === t.item.key) : undefined;
+      for (const t of taggedItems) { const decl = t.item.lang === undefined && t.item.definitionRef === undefined && t.item.valueKind === undefined && t.item.key !== "description" && eligible.get(t.item.key) === 1 ? declared.find((a) => a.name === t.item.key) : undefined;
         const converted = decl ? convertValue(decl, t.item.value) : undefined;
         if (decl && converted?.ok) { info.attributes[t.item.key] = converted.value; provenance[`attributes.${t.item.key}`] = freezeProv(provenance[t.provKey]!); delete provenance[t.provKey]; }
         else kept.push(t); }
       if (kept.length > 0) fields.taggedValues = kept.map((t) => t.item); else delete fields.taggedValues;
-      if (options.strict) for (const t of kept) if (t.item.definitionRef === undefined && !declared.some((a) => a.name === t.item.key)) strictDiags.push({ kind: "refused", code: "codec-metadata-tagged-unmapped", message: `tagged value ${t.item.key} for ${subject} has no registry promotion and no typed-property route`, path: `metadata{${subject}}.taggedValues.${t.item.key}` });
-      if (declared.some((a) => a.name === "description") && Array.isArray(fields.description) && fields.description.length > 0) { const items = fields.description as PivotDescriptionEntry[]; const sel = selectDescriptionIndex(items);
-        info.attributes.description = items[sel]!.text; provenance["attributes.description"] = freezeProv(provenance[descProvKeys[sel]!]!); } }
+      if (options?.strict) for (const t of kept) if (t.item.definitionRef === undefined && !declared.some((a) => a.name === t.item.key)) strictDiags.push({ kind: "refused", code: "codec-metadata-tagged-unmapped", message: `tagged value ${t.item.key} for ${subject} has no registry promotion and no typed-property route`, path: `metadata{${subject}}.taggedValues.${t.item.key}` });
+      if (declared.some((a) => a.name === "description") && Array.isArray(fields.description) && fields.description.length > 0) { const items = fields.description as PivotDescriptionEntry[]; const sel = selectDescriptionIndex(items); const decl = declared.find((a) => a.name === "description")!; const converted = convertValue(decl, items[sel]!.text);
+        if (converted.ok) { info.attributes.description = converted.value; provenance["attributes.description"] = freezeProv(provenance[descProvKeys[sel]!]!); } } }
     for (const key of synthesized.get(subject) ?? []) if (!Object.hasOwn(provenance, `attributes.${key}`)) delete info.attributes[key];
     if (Object.keys(fields).length > 0 || Object.keys(provenance).length > 0) outEntries.push(Object.freeze({ subject, kind: info.kind, fields: Object.freeze(fields) as unknown as PivotMetadataFields, provenance: Object.freeze(provenance) })); }
   if (strictDiags.length > 0) return refuse(strictDiags);
   const touched = new Set([...bySubject.keys(), ...synthesized.keys()]);
   const elements = (pivot.elements ?? []).map((el) => { const subject = `entity/${encSeg(el.entity)}`; return touched.has(subject) ? { ...el, attributes: Object.freeze({ ...infos.get(subject)!.attributes }) } : el; });
   const relations = (pivot.relations ?? []).map((rel) => { const subject = `relation/${encSeg(rel.relation)}`; return touched.has(subject) ? { ...rel, attributes: Object.freeze({ ...infos.get(subject)!.attributes }) } : rel; });
-  return { status: "ok", pivot: Object.freeze({ ...pivot, elements, relations, metadata: outEntries }), diagnostics: sortDiagnostics(diagnostics) };
+  const outPivot = Object.freeze({ ...pivot, elements, relations, metadata: outEntries }); const mergedDiags: CodecDiagnostic[] = [];
+  readMetadata(outEntries, "metadata", mergedDiags, outPivot as unknown as Record<string, unknown>); if (mergedDiags.length > 0) return refuse(uniqDiags(mergedDiags));
+  return { status: "ok", pivot: outPivot, diagnostics: sortDiagnostics(diagnostics) };
 }
