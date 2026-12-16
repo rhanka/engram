@@ -9,9 +9,11 @@
 // payloads are re-emitted from the hash-pinned document holder (a tampered
 // holder refuses codec-extension-tamper), never from state. The exported
 // bytes are re-admitted against the closed inventory — the weaker internal
-// check, always recorded as such — and validated against the pinned schemas
-// themselves only when a schema directory is mounted by configuration; with
-// no mount the acceptance stays draft, never a borrowed pass. Fidelity
+// check, always recorded as such — and validated against mounted schemas:
+// a synthetic schema set earns only the explicitly separate
+// passed-synthetic state, while the actual passed state requires the pinned
+// schema set and an independent validation record; without them the
+// acceptance stays draft, never a borrowed pass. Fidelity
 // follows the O3 classification: rank and bound identifiers and carried
 // extensions report partial, the stateless derived subset reports full.
 // Diagrams follow the O2 admission shape the inventory froze (one diagram
@@ -22,7 +24,7 @@ import { invalid } from "../check-internal.js"; import type { CodecDiagnostic, C
 import { deriveSourceId, resolveSparxIds } from "../sparx-ids.js"; import type { SparxDuplicate, SparxIdentifier } from "../sparx-ids-dup.js";
 import { openSparxState } from "../sparx-state.js"; import type { StateExpect } from "../state.js";
 import { openDocumentExtensions } from "../sparx-ext.js"; import type { DocumentExtensionHolder, SparxExtDiagnostic } from "../sparx-ext.js";
-import { PLACEMENT_TRANSFORM_NAMESPACE } from "../placement-transform.js"; import { readXml } from "../xml-read.js";
+import { PLACEMENT_TRANSFORM_NAMESPACE } from "../placement-transform.js"; import { readXml, type XmlElement } from "../xml-read.js";
 import { writeXml } from "../xml-write.js"; import { admitOef } from "./oef-admit.js";
 import { OEF_NAMESPACE } from "./oef-detect.js"; import type { OefProjectionResult, OefStyleFact, OefViewPlacements } from "./oef-map.js";
 import { oefDiagramRefs, oefElementRefs, oefModelRefs, oefPivotKeyOf, oefPivotTypeName, oefRelationshipRefs, type OefDefinition, type OefNameFact } from "./oef-props.js"; import { OEF_ELEMENT_TYPES, OEF_RELATIONSHIP_TYPES } from "./oef-types.js";
@@ -37,13 +39,8 @@ const ELEMENT_TYPE = new Map(OEF_ELEMENT_TYPES.map((pascal) => [oefPivotTypeName
 function quadrupleOf(key: string): { tool: string; extender: string; sourceId: string } | undefined { if (!key.startsWith("b1")) return undefined;
 const parts: string[] = []; let rest = key.slice(2); while (parts.length < 4) { const cut = rest.indexOf(":"); if (cut < 1) return undefined; const w = Number(rest.slice(0, cut)); if (!Number.isInteger(w) || String(w) !== rest.slice(0, cut)) return undefined; parts.push(rest.slice(cut + 1, cut + 1 + w)); rest = rest.slice(cut + 1 + w); }
 if (rest !== "" || parts[0] !== DIALECT) return undefined; return { tool: parts[1]!, extender: parts[2]!, sourceId: parts[3]! };
-} const IDENT_CHAR = /[\p{L}\p{N}_\-:\/]/u;
-function restoreTokens(bytes: Uint8Array, restore: ReadonlyMap<string, string>): Uint8Array { if (restore.size === 0) return bytes;
-let text: string; try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return bytes; }
-const keys = [...restore.keys()].sort((a, b) => b.length - a.length || (a < b ? -1 : 1)); let out = "", i = 0;
-while (i < text.length) { const hit = i === 0 || !IDENT_CHAR.test(text[i - 1]!) ? keys.find((k) => text.startsWith(k, i) && !IDENT_CHAR.test(text[i + k.length] ?? "")) : undefined;
-if (hit !== undefined) { out += restore.get(hit)!; i += hit.length; } else { out += text[i]; i += 1; } }
-return new TextEncoder().encode(out); }
+} const REF_LOCAL = (name: string): boolean => { const l = name.slice(name.indexOf(":") + 1).toLowerCase(); return l === "id" || l === "identifier" || l === "source" || l === "target" || l === "owner" || l.endsWith("ref"); };
+function restoreRefs(node: XmlElement, restore: ReadonlyMap<string, string>): XEl { return { name: node.name, namespaceURI: node.namespaceURI, attributes: node.attributes.map((a) => REF_LOCAL(a.name) && restore.has(a.value) ? { ...a, value: restore.get(a.value)! } : a), children: node.children.map((c) => typeof c === "string" ? c : restoreRefs(c, restore)) }; }
 function writeInner(pivot: PivotDocument, options: OefWriteOptions): OefWriteResult { const rank = options.rank ?? 0;
 if (!Number.isInteger(rank) || rank < 0) return refusedWrite([invalid("rank", "rank is an integer from 0")]); if (rank > 0 && options.state === undefined) return refusedWrite([{ kind: "refused", code: "graph-codec-out-of-scope", path: "rank", message: "a rank above 0 needs state to carry its bindings and baseline; without state the request is outside both fidelity classes" }]);
 const validated = validatePivotDocument(pivot); if (validated.status === "refused") return refusedWrite(validated.diagnostics);
@@ -80,7 +77,7 @@ return id; };
 const metadata = new Map<string, PivotMetadataEntry>(); for (const m of doc.metadata ?? []) if (!metadata.has(m.subject)) metadata.set(m.subject, m);
 const names = new Map<string, OefNameFact>(); for (const f of options.names ?? []) if (!names.has(f.subject)) names.set(f.subject, f);
 const placements = new Map<string, OefViewPlacements>(); for (const p of options.placements ?? []) placements.set(p.view, p);
-const styles = new Map<string, string>(); for (const s of options.styles ?? []) { const k = `${s.view}\u0000${s.occurrence}`; if (!styles.has(k)) styles.set(k, s.fillColor); }
+const styles = new Map<string, string>(); for (const s of options.styles ?? []) { const k = `${s.view}\u0000${s.occurrence}`; if (styles.has(k) && styles.get(k) !== s.fillColor) diagnostics.push(invalid(`styles[${s.view}][${s.occurrence}]`, "duplicate style facts for one occurrence disagree")); else if (!styles.has(k)) styles.set(k, s.fillColor); }
 const ctx: OefWriteViewsContext = { pivot: doc, diagnostics, resolveId, elementRefs, relationRefs, diagramRefs, omitViewpoint, metadata, names, placements, styles, ...(options.extensions === undefined ? {} : { extensions: options.extensions }), ...(options.strict === true ? { strict: true } : {}) }; const promoted = (attributes: Readonly<Record<string, unknown>>, skip: ReadonlySet<string>, subject: string): XEl[] => {
 const out: XEl[] = []; for (const key of Object.keys(attributes).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
 if (skip.has(key)) continue; const v = attributes[key];
@@ -109,8 +106,8 @@ let extensionCount = 0; if (options.extensions !== undefined) {
 const opened = openDocumentExtensions(options.extensions); if (opened.status !== "ok") diagnostics.push(...opened.diagnostics);
 else { const foreign = opened.extensions.filter((e) => e.namespace !== PLACEMENT_TRANSFORM_NAMESPACE);
 extensionCount = foreign.length; for (const e of foreign) {
-const read = readXml(restoreTokens(e.bytes, restore)); if (read.status === "refused") diagnostics.push(invalid(`extensions[${e.id}]`, "a document extension payload is not readable XML"));
-else extensionEls.push(read.root as unknown as XEl); }
+const read = readXml(e.bytes); if (read.status === "refused") diagnostics.push(invalid(`extensions[${e.id}]`, "a document extension payload is not readable XML"));
+else extensionEls.push(restoreRefs(read.root, restore)); }
 } }
 if (diagnostics.length > 0) return refusedWrite(diagnostics); const modelKey = doc.source.documentId;
 const version = options.modelVersion ?? doc.source.revision; const root = xEl("model", [
@@ -132,10 +129,17 @@ inventoryCheck: Object.freeze({ status: "passed" as const, seen: admitted.seen.l
 * pivot, bindings and sidecars; refuses closed rather than writing a file * it cannot prove. */
 export function writeOef(pivot: PivotDocument, options: OefWriteOptions = {}): OefWriteResult { try { return writeInner(pivot, options); } catch { return refusedWrite([invalid("", "the document could not be exported")]); }
 } /** Writes the projection of an exchange file back to OEF, defaulting state,
-* placements, styles, definitions, names and extensions to the projection's * own, so the round trip carries exactly what admission sealed. */
-export function writeOefProjection(projection: OefProjectionResult, options: OefWriteOptions = {}): OefWriteResult { if (projection.status === "refused") return refusedWrite(projection.diagnostics);
-try { return writeInner(projection.pivot, {
-...options, state: options.state ?? projection.state, extensions: options.extensions ?? projection.extensions,
+* placements, styles, definitions, names and extensions to the projection's * own, so the round trip carries exactly what admission sealed. The O3
+* classification context is preserved: a partial projection whose partiality
+* no binding or extension explains was a rank above 0, so its rank is
+* re-supplied instead of defaulting back to a stateless full. Never throws. */
+export function writeOefProjection(projection: OefProjectionResult, options: OefWriteOptions = {}): OefWriteResult {
+try {
+if (projection?.status === "refused") return refusedWrite(projection.diagnostics);
+if (projection?.status !== "ok") return refusedWrite([invalid("projection", "a projection result is required")]);
+const inferredRank = projection.fidelity === "partial" && projection.bindings.created === 0 && projection.bindings.reused === 0 && projection.report.extensions === 0 ? 1 : 0;
+return writeInner(projection.pivot, {
+...options, rank: options.rank ?? inferredRank, state: options.state ?? projection.state, extensions: options.extensions ?? projection.extensions,
 placements: options.placements ?? projection.placements, styles: options.styles ?? projection.styles, propertyDefinitions: options.propertyDefinitions ?? projection.propertyDefinitions, names: options.names ?? projection.names,
 modelVersion: options.modelVersion ?? projection.report.modelVersion, });
 } catch { return refusedWrite([invalid("", "the projection could not be exported")]); } }
