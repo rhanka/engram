@@ -12,22 +12,34 @@
 // extension point is sealed into the document-extension holder (SH3) instead of
 // being refused. Projection itself is O3.
 //
+// Round 1: admission matches expanded names (a foreign `ext:identifier` never
+// satisfies an ordinary attribute lookup, and `xsi:type` is matched in its own
+// namespace against the closed type vocabulary), enforces the contextual
+// constraints the inventory declares (parent vocabulary, the `repeats`
+// cardinality, text only on text-bearing constructs), seals a foreign subtree
+// only at an extension point of a subject-bearing construct, and collects
+// property definitions without ever descending into opaque markup. Definition
+// collection and sealing live in oef-admit-ext.ts, the admission tables in
+// oef-admit-tables.ts (split at the counted-line ceilings).
+//
 // An extension point is foreign markup, so its subtree is not walked: it is
 // pinned whole. The reader exposes a namespace-resolved tree and no source span,
 // so the payload is a self-contained re-serialization of that subtree by the
-// shared writer, carrying the namespace declarations an ancestor held. SH3's
-// byte-identity holds from the holder onward; a source-byte copy is not
+// shared writer, carrying the complete effective namespace context of its root.
+// SH3's byte-identity holds from the holder onward; a source-byte copy is not
 // reachable from this reader and is not claimed here.
-import { refuse } from "../check-internal.js";
+import { invalid, refuse } from "../check-internal.js";
 import { compareCodePoints } from "../order.js";
 import type { CodecDiagnostic, Refused } from "../port.js";
 import { sealDocumentExtensions } from "../sparx-ext.js";
 import type { DocumentExtensionHolder, DocumentExtensionInput } from "../sparx-ext.js";
 import { readXml } from "../xml-read.js";
-import type { XmlAttribute, XmlElement } from "../xml-read.js";
-import { writeXml } from "../xml-write.js";
-import { documentationObservations, isMetadataField, propertyObservations } from "./oef-admit-metadata.js";
+import type { XmlElement } from "../xml-read.js";
+import { collectDefinitions, namespaceAt, sealForeign } from "./oef-admit-ext.js";
+import type { OefNamespaces } from "./oef-admit-ext.js";
+import { documentationObservations, propertyObservations } from "./oef-admit-metadata.js";
 import type { OefCounters, OefDefinition } from "./oef-admit-metadata.js";
+import { childAllowed, isExtensionParent, isMetadataField, isTextBearing } from "./oef-admit-tables.js";
 import { OEF_NAMESPACE, detectOef } from "./oef-detect.js";
 import { entryFor } from "./oef-inventory.js";
 import type { OefInventoryEntry, OefObservation } from "./oef-inventory.js";
@@ -50,16 +62,15 @@ export type OefAdmission =
     readonly extensions: DocumentExtensionHolder;
   };
 
-const XMLNS = "http://www.w3.org/2000/xmlns/";
-const XML = "http://www.w3.org/XML/1998/namespace";
-
-const local = (name: string): string => name.slice(name.indexOf(":") + 1), prefixOf = (name: string): string => (name.includes(":") ? name.slice(0, name.indexOf(":")) : "");
+const XMLNS = "http://www.w3.org/2000/xmlns/", XML = "http://www.w3.org/XML/1998/namespace", XSI = "http://www.w3.org/2001/XMLSchema-instance";
+const local = (name: string): string => name.slice(name.indexOf(":") + 1);
 const textOf = (node: XmlElement): string => node.children.filter((child): child is string => typeof child === "string").join("");
-const attributeOf = (node: XmlElement, name: string): string | undefined => node.attributes.find((one) => local(one.name) === name)?.value;
+const attributeOf = (node: XmlElement, name: string): string | undefined =>
+  node.attributes.find((one) => one.namespaceURI === null && local(one.name) === name)?.value;
 
 interface Walk {
   readonly strict: boolean;
-  readonly definitions: Map<string, OefDefinition>;
+  readonly definitions: ReadonlyMap<string, OefDefinition>;
   readonly counters: OefCounters;
   readonly diagnostics: CodecDiagnostic[];
   readonly seen: Set<string>;
@@ -67,54 +78,11 @@ interface Walk {
   readonly extensions: DocumentExtensionInput[];
 }
 
-const plain = (entry: OefInventoryEntry, text?: string): OefObservation =>
-  Object.freeze({ entry: entry.id, target: entry.target, handling: entry.handling, ...(text === undefined ? {} : { text }) });
+const plain = (entry: OefInventoryEntry, text: string | undefined, subject: string): OefObservation =>
+  Object.freeze({ entry: entry.id, target: entry.target, handling: entry.handling, subject, ...(text === undefined ? {} : { text }) });
 
 function push(walk: Walk, ...list: readonly OefObservation[]): void {
   for (const one of list) { walk.seen.add(one.entry); walk.observations.push(one); }
-}
-
-/** Property definitions are read before properties, so a definition-typed
- * property keeps its declared name and kind wherever it appears. */
-function collect(walk: Walk, node: XmlElement): void {
-  if (node.namespaceURI === OEF_NAMESPACE && local(node.name) === "propertyDefinition") {
-    const id = attributeOf(node, "identifier");
-    const declared = node.children.find((child): child is XmlElement => typeof child !== "string" && local(child.name) === "name");
-    if (id !== undefined) walk.definitions.set(id, { name: declared ? textOf(declared) : id, type: attributeOf(node, "type") ?? "string" });
-  }
-  for (const child of node.children) if (typeof child !== "string") collect(walk, child);
-}
-
-/** The declarations a sealed subtree needs to stand alone: whatever its own root
- * does not already declare, one per prefix, the empty prefix included. */
-function declarations(root: XmlElement): XmlAttribute[] {
-  const declared = new Set<string>();
-  const out: XmlAttribute[] = [];
-  const add = (prefix: string, uri: string | null): void => {
-    if (uri === null || uri === "" || prefix === "xml" || declared.has(prefix)) return;
-    declared.add(prefix);
-    out.push({ name: prefix === "" ? "xmlns" : `xmlns:${prefix}`, value: uri, namespaceURI: XMLNS });
-  };
-  const scan = (one: XmlElement): void => {
-    add(prefixOf(one.name), one.namespaceURI);
-    for (const attribute of one.attributes) add(prefixOf(attribute.name), attribute.namespaceURI);
-    for (const child of one.children) if (typeof child !== "string") scan(child);
-  };
-  for (const attribute of root.attributes) if (attribute.namespaceURI === XMLNS) declared.add(prefixOf(attribute.name));
-  scan(root);
-  return out;
-}
-
-/** A foreign subtree is pinned whole, never walked: its vocabulary is not ours. */
-function seal(walk: Walk, node: XmlElement): void {
-  const entry = entryFor("extension", "extension");
-  const written = writeXml({ name: node.name, namespaceURI: node.namespaceURI, attributes: [...node.attributes, ...declarations(node)], children: node.children });
-  if (written.status === "refused") {
-    walk.diagnostics.push(...written.diagnostics);
-    return;
-  }
-  if (entry) push(walk, plain(entry, node.namespaceURI ?? ""));
-  walk.extensions.push({ id: `oef-extension#${walk.extensions.length}`, namespace: node.namespaceURI ?? "", bytes: written.bytes });
 }
 
 /** Refusal is for content the closed inventory does not name: a metadata-shaped
@@ -125,37 +93,58 @@ function unknown(walk: Walk, path: string, name: string): void {
     : { kind: "refused", code: "graph-codec-out-of-scope", path, message: `construct outside the closed OEF inventory: ${path}` });
 }
 
-function walkNode(walk: Walk, node: XmlElement, subject: string): void {
+function walkNode(walk: Walk, node: XmlElement, subject: string, parent: string | undefined, inherited: OefNamespaces): void {
+  const ns = namespaceAt(node, inherited);
   if (node.namespaceURI !== OEF_NAMESPACE) {
-    seal(walk, node);
+    if (parent === undefined || !isExtensionParent(parent)) {
+      walk.diagnostics.push({ kind: "refused", code: "graph-codec-out-of-scope", path: node.name, message: `extension point is not admitted inside ${parent ?? "the document root"}` });
+      return;
+    }
+    const sealed = sealForeign(node, ns);
+    if (sealed.status === "refused") { walk.diagnostics.push(...sealed.diagnostics); return; }
+    const entry = entryFor("extension", "extension");
+    if (entry) push(walk, plain(entry, node.namespaceURI ?? "", subject));
+    walk.extensions.push({ id: `oef-extension#${walk.extensions.length}`, namespace: node.namespaceURI ?? "", bytes: sealed.bytes });
     return;
   }
   const name = local(node.name);
-  if (name === "documentation") {
-    push(walk, ...documentationObservations(node, subject, walk.counters));
-    return;
-  }
-  if (name === "property") {
-    push(walk, ...propertyObservations(node, walk.definitions, walk.strict, subject, walk.counters, walk.diagnostics));
-    return;
-  }
+  if (parent === undefined) { if (name !== "model") { unknown(walk, name, name); return; } }
+  else if (!childAllowed(parent, name)) { unknown(walk, name, name); return; }
+  if (name === "documentation") { push(walk, ...documentationObservations(node, subject, walk.counters, walk.diagnostics)); return; }
+  if (name === "property") { push(walk, ...propertyObservations(node, walk.definitions, walk.strict, subject, walk.counters, walk.diagnostics)); return; }
   const found = entryFor("element", name);
-  if (!found) {
-    unknown(walk, name, name);
-    return;
-  }
+  if (!found) { unknown(walk, name, name); return; }
   const text = textOf(node);
-  push(walk, plain(found, text === "" ? undefined : text));
+  if (!isTextBearing(name) && text.trim() !== "") walk.diagnostics.push(invalid(name, `text is not admitted on ${name}; found outside a text-bearing construct`));
+  push(walk, plain(found, text === "" ? undefined : text, subject));
   for (const attribute of node.attributes) {
     if (attribute.namespaceURI === XMLNS) continue;
     const attributeName = local(attribute.name);
-    const path = `${name}/@${attributeName}`;
-    const entry = attribute.namespaceURI === XML && attributeName === "lang" ? entryFor("attribute", "@xml:lang") : entryFor("attribute", path);
-    if (!entry) unknown(walk, path, attributeName);
-    else push(walk, plain(entry, attribute.value));
+    const entry = attribute.namespaceURI === XML && attributeName === "lang" ? entryFor("attribute", "@xml:lang")
+      : attribute.namespaceURI === null ? entryFor("attribute", `${name}/@${attributeName}`)
+      : attribute.namespaceURI === XSI && attributeName === "type" ? entryFor("attribute", `${name}/@xsi:type`)
+      : undefined;
+    if (!entry) { unknown(walk, `${name}/@${attribute.name}`, attributeName); continue; }
+    push(walk, plain(entry, attribute.value, subject));
+    if (attribute.namespaceURI === XSI && attributeName === "type" && (name === "element" || name === "relationship")) {
+      const raw = attribute.value, cut = raw.lastIndexOf(":"), typeName = cut < 0 ? raw : raw.slice(cut + 1);
+      const typeEntry = entryFor(name === "element" ? "element-type" : "relationship-type", typeName);
+      if (!typeEntry || (cut >= 0 && ns.get(raw.slice(0, cut)) !== OEF_NAMESPACE)) walk.diagnostics.push(invalid(`${name}/@xsi:type`, `xsi:type outside the closed vocabulary: ${raw}`));
+      else push(walk, plain(typeEntry, raw, subject));
+    }
   }
   const inner = name === "element" || name === "relationship" || name === "diagram" ? attributeOf(node, "identifier") ?? subject : subject;
-  for (const child of node.children) if (typeof child !== "string") walkNode(walk, child, inner);
+  const seenChildren = new Set<string>();
+  for (const child of node.children) {
+    if (typeof child === "string") continue;
+    const childName = local(child.name);
+    if (child.namespaceURI === OEF_NAMESPACE) {
+      const childEntry = entryFor("element", childName);
+      if (childEntry && childEntry.repeats !== true && seenChildren.has(childName)) walk.diagnostics.push(invalid(`${name}/${childName}`, `at most one ${childName} is admitted inside ${name}`));
+      seenChildren.add(childName);
+    }
+    walkNode(walk, child, inner, name, ns);
+  }
 }
 
 /** Closed admission: detection, the shared reader, the closed inventory, and the
@@ -165,9 +154,8 @@ export function admitOef(bytes: Uint8Array, options: OefAdmissionOptions = {}): 
   if (detected.status === "refused") return detected;
   const read = readXml(bytes);
   if (read.status === "refused") return read;
-  const walk: Walk = { strict: options.strict === true, definitions: new Map(), counters: new Map(), diagnostics: [], seen: new Set(), observations: [], extensions: [] };
-  collect(walk, read.root);
-  walkNode(walk, read.root, "");
+  const walk: Walk = { strict: options.strict === true, definitions: collectDefinitions(read.root), counters: new Map(), diagnostics: [], seen: new Set(), observations: [], extensions: [] };
+  walkNode(walk, read.root, "", undefined, new Map());
   if (walk.diagnostics.length > 0) return refuse(walk.diagnostics);
   const sealed = sealDocumentExtensions(walk.extensions);
   if (sealed.status !== "ok") {

@@ -2,12 +2,15 @@
 // Design: PLAN-sparx-codec-lots-wonder.r2 §3.1 and ERRATUM-PLAN-sparx-r2.1 E2,
 // with the metadata rows of NOTE-metadata-hover-r2 §5 row A-O2 and
 // ERRATUM-metadata-hover-r3 E3. The inventory enumerates the exchange format's
-// constructs, not its type vocabulary: `xsi:type` is one construct whose value
-// domain the pinned schema validates, because enumerating a licensed vocabulary
-// is neither in this tree nor in this lot. Closure is two levels: every element
-// name the codec reads is listed, and every attribute is listed for the element
-// that carries it (`xml:lang` is the one attribute the format allows anywhere a
-// language tag is allowed, so it is listed once).
+// constructs and its concrete type vocabulary: one entry per `xsi:type` value
+// the dialect admits (oef-types.ts), because a type outside the closed
+// vocabulary is content outside the inventory, not a schema detail deferred
+// to export validation (§3.1: every concrete type is in scope). Closure is
+// two levels: every element name the codec reads is listed, and every
+// attribute is listed for the element that carries it (`xml:lang` is the one
+// attribute the format allows anywhere a language tag is allowed, so it is
+// listed once). Pin faults, reconciliation and coverage live in
+// oef-inventory-pins.ts (split at the counted-line ceiling, round 1).
 //
 // Handling is one of three for every construct — projected to the pivot, kept as
 // a typed property, or kept as a hash-pinned document extension (§3.1). No entry
@@ -26,20 +29,22 @@
 // record is validated here and never authored here: a self-authored inventory
 // proves nothing about itself (§0, no self-certification).
 import { digestOfPreimage } from "../../ontology-guardian/canonical.js";
-import { isRecord } from "../check-internal.js";
+import { OEF_ELEMENT_TYPES, OEF_RELATIONSHIP_TYPES } from "./oef-types.js";
+
+export { coverageFaults, inventoryStanding } from "./oef-inventory-pins.js";
+export type { InventoryStanding } from "./oef-inventory-pins.js";
 
 export const OEF_INVENTORY_FORMAT = "engram.oef-inventory/0.1" as const;
 /** The exchange dialect this inventory freezes (erratum E2 declared target). */
 export const OEF_INVENTORY_NAMESPACE = "http://www.opengroup.org/xsd/archimate/3.0/" as const, OEF_INVENTORY_SCHEMA_VERSION = "3.1" as const;
 
-export type OefPart = "model" | "view"; export type OefHandling = "projected" | "typed-property" | "extension"; export type OefForm = "element" | "attribute" | "property" | "extension";
+export type OefPart = "model" | "view"; export type OefHandling = "projected" | "typed-property" | "extension"; export type OefForm = "element" | "attribute" | "property" | "extension" | "element-type" | "relationship-type";
 export interface OefInventoryEntry { readonly id: string; readonly part: OefPart; readonly form: OefForm; readonly construct: string; readonly handling: OefHandling; readonly target: string; readonly repeats?: true }
 /** One admitted construct as observed in a file: its entry, its route and the
  * value the route carries. `seq` ranks repeated values of one definition or
  * language in source order (erratum E1), never across languages. */
-export interface OefObservation { readonly entry: string; readonly target: string; readonly handling: OefHandling; readonly text?: string; readonly lang?: string; readonly definitionRef?: string; readonly valueKind?: string; readonly seq?: number }
+export interface OefObservation { readonly entry: string; readonly target: string; readonly handling: OefHandling; readonly subject?: string; readonly key?: string; readonly text?: string; readonly lang?: string; readonly definitionRef?: string; readonly valueKind?: string; readonly seq?: number }
 export interface OefInventoryPins { readonly format: typeof OEF_INVENTORY_FORMAT; readonly namespace: string; readonly schemaVersion: string; readonly schemaDigest: { readonly algorithm: "sha256"; readonly value: string | null }; readonly inventoryDigest: string }
-export type InventoryStanding = { readonly status: "frozen" } | { readonly status: "draft"; readonly faults: readonly string[] };
 
 const E = (id: string, part: OefPart, form: OefForm, construct: string, handling: OefHandling, target: string, repeats?: true): OefInventoryEntry =>
   Object.freeze(repeats === true ? { id, part, form, construct, handling, target, repeats } : { id, part, form, construct, handling, target });
@@ -62,12 +67,14 @@ export const OEF_INVENTORY: readonly OefInventoryEntry[] = Object.freeze([
   E("oef-property-definition", "model", "element", "propertyDefinition", "typed-property", "propertyDefinitions", true),
   E("oef-property-definition-id", "model", "attribute", "propertyDefinition/@identifier", "typed-property", "taggedValues#definitionRef"),
   E("oef-property-definition-type", "model", "attribute", "propertyDefinition/@type", "typed-property", "taggedValues#valueKind"),
+  E("oef-elements", "model", "element", "elements", "projected", "elements"),
+  E("oef-relationships", "model", "element", "relationships", "projected", "relations"),
   E("oef-element", "model", "element", "element", "projected", "elements", true),
   E("oef-element-identifier", "model", "attribute", "element/@identifier", "projected", "elements#id"),
-  E("oef-element-type", "model", "attribute", "element/@type", "projected", "elements#type"),
+  E("oef-element-type", "model", "attribute", "element/@xsi:type", "projected", "elements#type"),
   E("oef-relationship", "model", "element", "relationship", "projected", "relations", true),
   E("oef-relationship-identifier", "model", "attribute", "relationship/@identifier", "projected", "relations#id"),
-  E("oef-relationship-type", "model", "attribute", "relationship/@type", "projected", "relations#type"),
+  E("oef-relationship-type", "model", "attribute", "relationship/@xsi:type", "projected", "relations#type"),
   E("oef-relationship-source", "model", "attribute", "relationship/@source", "projected", "relations#from"),
   E("oef-relationship-target", "model", "attribute", "relationship/@target", "projected", "relations#to"),
   E("oef-relationship-access", "model", "attribute", "relationship/@accessType", "projected", "relations#accessType"),
@@ -84,6 +91,7 @@ export const OEF_INVENTORY: readonly OefInventoryEntry[] = Object.freeze([
   E("oef-documents", "model", "property", "document", "projected", "documents"),
   E("oef-constraints", "model", "property", "constraint", "projected", "constraints"),
   E("oef-requirements", "model", "property", "requirement", "projected", "constraints"),
+  E("oef-diagrams", "view", "element", "diagrams", "projected", "views"),
   E("oef-diagram", "view", "element", "diagram", "projected", "views"),
   E("oef-diagram-identifier", "view", "attribute", "diagram/@identifier", "projected", "views#id"),
   E("oef-diagram-viewpoint", "view", "attribute", "diagram/@viewpoint", "projected", "views#viewpoint"),
@@ -105,6 +113,8 @@ export const OEF_INVENTORY: readonly OefInventoryEntry[] = Object.freeze([
   E("oef-bendpoint", "view", "element", "bendpoint", "projected", "placement.waypoints", true),
   E("oef-bendpoint-x", "view", "attribute", "bendpoint/@x", "projected", "placement.waypoints.x"),
   E("oef-bendpoint-y", "view", "attribute", "bendpoint/@y", "projected", "placement.waypoints.y"),
+  ...OEF_ELEMENT_TYPES.map((name) => E(`oef-element-type-${name}`, "model", "element-type", name, "projected", "elements#type")),
+  ...OEF_RELATIONSHIP_TYPES.map((name) => E(`oef-relationship-type-${name}`, "model", "relationship-type", name, "projected", "relations#type")),
 ]);
 
 const BY_KEY = new Map(OEF_INVENTORY.map((one) => [`${one.form}:${one.construct}`, one] as const));
@@ -112,56 +122,8 @@ const BY_KEY = new Map(OEF_INVENTORY.map((one) => [`${one.form}:${one.construct}
  * inventory. Attributes are addressed as `<element>/@<attribute>`. */
 export function entryFor(form: OefForm, construct: string): OefInventoryEntry | undefined { return BY_KEY.get(`${form}:${construct}`); }
 /** SHA-256 over the inventory table's RFC 8785 canonical bytes. */
-export function inventoryDigestOf(entries: readonly OefInventoryEntry[]): string { return digestOfPreimage([OEF_INVENTORY_FORMAT, entries.map((one) => [one.id, one.part, one.form, one.construct, one.handling, one.target])]); }
+export function inventoryDigestOf(entries: readonly OefInventoryEntry[]): string { return digestOfPreimage([OEF_INVENTORY_FORMAT, entries.map((one) => [one.id, one.part, one.form, one.construct, one.handling, one.target, one.repeats === true])]); }
 export const OEF_INVENTORY_PINS: OefInventoryPins = Object.freeze({
   format: OEF_INVENTORY_FORMAT, namespace: OEF_INVENTORY_NAMESPACE, schemaVersion: OEF_INVENTORY_SCHEMA_VERSION, schemaDigest: Object.freeze({ algorithm: "sha256", value: null }),
-  inventoryDigest: "75314652a1c0dfedb45a3dc5e5c84ed780fad9cb10594052059b70fa07a0bf83",
+  inventoryDigest: "f7358e1d785c2942910432bb311bdc9f3ad91ef22a7f1e03753e13cb220bd413",
 });
-
-const DIGEST = /^[0-9a-f]{64}$/, PLACEHOLDER = /unset|unmeasured|placeholder|todo|tbd|unknown|xxx/i, REPEATED = /^(.)\1*$/;
-function digestFaults(field: string, value: string | null): readonly string[] {
-  if (value === null) return [`unmeasured:${field}`];
-  const trimmed = value.trim();
-  return trimmed === "" ? [`blank:${field}`] : PLACEHOLDER.test(trimmed) || !DIGEST.test(trimmed) || REPEATED.test(trimmed) ? [`placeholder:${field}`] : [];
-}
-function pinFaults(pins: OefInventoryPins): readonly string[] {
-  const faults = [...digestFaults("schemaDigest", pins.schemaDigest?.value ?? null)], format = digestFaults("inventoryDigest", pins.inventoryDigest ?? null);
-  faults.push(...(format.length > 0 || pins.inventoryDigest === inventoryDigestOf(OEF_INVENTORY) ? format : ["mismatch:inventoryDigest"]));
-  return faults;
-}
-const count = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
-/** The independent reconciliation record is validated, never authored: zero
- * missing, zero extra, equal counts and the pins it reconciled against. */
-function reconciliationFaults(pins: OefInventoryPins, record: unknown): readonly string[] {
-  if (record === undefined || record === null) return ["absent:reconciliation"];
-  if (!isRecord(record)) return ["shape:reconciliation"];
-  const reconciled = record.pins, { schemaConstructs, inventory, missing, extra, outcome } = record;
-  if (!isRecord(reconciled) || record.format !== OEF_INVENTORY_FORMAT || !count(schemaConstructs) || !count(inventory) || !count(missing) || !count(extra) || (outcome !== "pass" && outcome !== "fail")) return ["shape:reconciliation"];
-  const faults: string[] = [];
-  if (outcome !== "pass") faults.push("outcome:reconciliation");
-  if (missing !== 0) faults.push("missing:reconciliation");
-  if (extra !== 0) faults.push("extra:reconciliation");
-  if (schemaConstructs !== inventory || inventory !== OEF_INVENTORY.length) faults.push("count:reconciliation");
-  if (reconciled.namespace !== pins.namespace || reconciled.schemaVersion !== pins.schemaVersion || reconciled.inventoryDigest !== pins.inventoryDigest || reconciled.schemaDigest !== pins.schemaDigest.value) faults.push("pins:reconciliation");
-  return faults;
-}
-/** Frozen only when every pin is real and the reconciliation record closes; a
- * draft is the honest state and O5 asserts no coverage claim on one (§3.1). */
-export function inventoryStanding(pins: OefInventoryPins, record: unknown): InventoryStanding {
-  const faults = [...pinFaults(pins), ...reconciliationFaults(pins, record)];
-  return faults.length === 0 ? Object.freeze({ status: "frozen" as const }) : Object.freeze({ status: "draft" as const, faults: Object.freeze(faults) });
-}
-/** Per-construct proof: one import discriminator per entry. A construct left
- * uncovered, refused in scope, declared twice, or a case with no entry is a
- * fault named by id, so deleting any single case fails by name (§3.1). */
-export function coverageFaults(entries: readonly OefInventoryEntry[], cases: readonly string[]): readonly string[] {
-  const faults: string[] = [], declared = new Set<string>(), covered = new Set(cases);
-  for (const one of entries) {
-    if (declared.has(one.id)) { faults.push(`duplicate:${one.id}`); continue; }
-    declared.add(one.id);
-    if (one.handling !== "projected" && one.handling !== "typed-property" && one.handling !== "extension") faults.push(`refused-in-scope:${one.id}`);
-    if (!covered.has(one.id)) faults.push(`uncovered:${one.id}`);
-  }
-  for (const id of cases) if (!declared.has(id)) faults.push(`extra:${id}`);
-  return faults;
-}
