@@ -48,7 +48,12 @@ export function admitExtensionElement(el: XmlElement, path: string, strict: bool
     out.push(refusedDiag("codec-metadata-invalid-value", path, "document requires title and reference"));
   }
   el.children.forEach((child, idx) => {
-    if (typeof child === "string") return;
+    if (typeof child === "string") {
+      if (child.trim() !== "" && !entry.allowText) {
+        out.push(refusedDiag(META_CONTAINERS.has(key) || entry.handling === "metadata" ? "codec-metadata-unknown-field" : "graph-codec-out-of-scope", `${path}.#text[${idx}]`, `unexpected text inside ${key}`));
+      }
+      return;
+    }
     const ck = extKey(child);
     if (!entry.children.includes(ck)) { out.push(refusedDiag(hasIdLikeAttr(child) ? "codec-metadata-binding-opaque" : META_CONTAINERS.has(key) ? "codec-metadata-unknown-field" : "graph-codec-out-of-scope", `${path}.${ck}[${idx}]`, `unadmitted child ${ck} inside ${key}`)); return; }
     admitExtensionElement(child, `${path}.${ck}[${idx}]`, strict, mappedTagKeys, out);
@@ -59,21 +64,23 @@ export function collectExtensionIdentifiers(
   ext: XmlElement, extender: string, tool: string, basePos: number,
 ): { readonly defining: readonly SparxIdentifier[]; readonly extracted: readonly string[]; readonly opaque: readonly XmiAdmitDiagnostic[] } {
   const defining: SparxIdentifier[] = [], extracted: string[] = [], opaque: XmiAdmitDiagnostic[] = [];
-  const visit = (el: XmlElement, inDiagram: boolean, path: string): void => {
-    const local = localNameOf(el.name), nextDiagram = inDiagram || local === "diagram", attrs = new Map<string, string>();
+  const visit = (el: XmlElement, path: string): void => {
+    const local = localNameOf(el.name), attrs = new Map<string, string>();
     for (const a of el.attributes) if (a.namespaceURI !== XMLNS_NS) attrs.set(attrKey(a), a.value);
     for (const ep of XMI_EXTRACTION_POINTS) if (ep.element === local && attrs.has(ep.attribute)) {
       const val = attrs.get(ep.attribute)!;
       if (val.trim() === "") opaque.push(refusedDiag("codec-metadata-binding-opaque", `${path}.@${ep.attribute}`, "blank extraction identifier"));
       else extracted.push(val);
     }
-    if (DEFINING_EXT.has(local) && !(local === "element" && inDiagram)) {
-      const id = local === "diagram" || local === "tag" ? attrs.get("xmi:id") : (attrs.get("xmi:idref") ?? attrs.get("xmi:id"));
-      if (id !== undefined && id.trim() !== "") defining.push({ ref: { dialect: "xmi-2.5.1", tool, extender, sourceId: id }, part: "extension", pivotKey: `ext/${local}/${basePos + defining.length}` });
+    if (DEFINING_EXT.has(local)) {
+      for (const idAttr of ["xmi:id", "xmi:idref"] as const) {
+        const id = attrs.get(idAttr);
+        if (id !== undefined && id.trim() !== "") defining.push({ ref: { dialect: "xmi-2.5.1", tool, extender, sourceId: id }, part: "extension", pivotKey: `ext/${local}/${basePos + defining.length}` });
+      }
     }
-    el.children.forEach((child, idx) => { if (typeof child !== "string") visit(child, nextDiagram, `${path}.${localNameOf(child.name)}[${idx}]`); });
+    el.children.forEach((child, idx) => { if (typeof child !== "string") visit(child, `${path}.${localNameOf(child.name)}[${idx}]`); });
   };
-  visit(ext, false, "extension");
+  visit(ext, "extension");
   return { defining, extracted, opaque };
 }
 

@@ -1,5 +1,5 @@
 import { digestOfPreimage } from "../../ontology-guardian/canonical.js";
-import { deepFreeze, invalid, refuse } from "../check-internal.js";
+import { deepFreeze, invalid, isRecord, refuse } from "../check-internal.js";
 import type { CodecDiagnostic, Refused } from "../port.js";
 
 export const XMI_PINNED_XMI_VERSION = "2.5.1" as const;
@@ -15,7 +15,7 @@ export type XmiSubjectKind = "entity" | "relation" | "view";
 export interface XmiConstructEntry {
   readonly id: string; readonly part: XmiPart; readonly element: string; readonly namespaceURI: string | null;
   readonly xmiTypes?: readonly string[]; readonly attributes: readonly string[]; readonly children: readonly string[];
-  readonly handling: XmiHandling; readonly target: string;
+  readonly handling: XmiHandling; readonly target: string; readonly allowText?: boolean;
 }
 export interface XmiMetadataInventoryRow { readonly id: string; readonly construct: string; readonly subjects: readonly XmiSubjectKind[]; readonly target: string; }
 export interface XmiExtractionPoint { readonly element: string; readonly attribute: string; }
@@ -25,8 +25,8 @@ export interface XmiInventoryPins {
 }
 
 const ALL_SUBJ: readonly XmiSubjectKind[] = ["entity", "relation", "view"];
-const entry = (id: string, part: XmiPart, element: string, namespaceURI: string | null, attributes: readonly string[], children: readonly string[], handling: XmiHandling, target: string, xmiTypes?: readonly string[]): XmiConstructEntry =>
-  ({ id, part, element, namespaceURI, ...(xmiTypes ? { xmiTypes } : {}), attributes, children, handling, target });
+const entry = (id: string, part: XmiPart, element: string, namespaceURI: string | null, attributes: readonly string[], children: readonly string[], handling: XmiHandling, target: string, xmiTypes?: readonly string[], allowText?: true): XmiConstructEntry =>
+  ({ id, part, element, namespaceURI, ...(xmiTypes ? { xmiTypes } : {}), ...(allowText ? { allowText } : {}), attributes, children, handling, target });
 const mrow = (id: string, construct: string, target: string): XmiMetadataInventoryRow => ({ id, construct, subjects: ALL_SUBJ, target });
 const EXT_META_ATTRS = ["alias", "stereotype", "status", "version", "phase", "author", "created", "modified", "keywords", "documentation", "ea_type", "direction"];
 const EXT_META_KIDS = ["properties", "notes", "documentation", "tags", "documents", "constraints"];
@@ -50,10 +50,10 @@ export const XMI_ADMITTED_CONSTRUCTS: readonly XmiConstructEntry[] = deepFreeze(
   entry("uml.ann", "model", "annotatedElement", null, ["xmi:idref"], [], "metadata", "metadata.description"),
   entry("uml.conel", "model", "constrainedElement", null, ["xmi:idref"], [], "metadata", "metadata.constraints"),
   entry("uml.cmt", "model", "ownedComment", null, ["xmi:id", "xmi:type", "body", "xml:lang"], ["body", "annotatedElement"], "metadata", "metadata.description", ["uml:Comment"]),
-  entry("uml.body", "model", "body", null, ["xml:lang"], [], "metadata", "metadata.description"),
+  entry("uml.body", "model", "body", null, ["xml:lang"], [], "metadata", "metadata.description", undefined, true),
   entry("uml.rule", "model", "ownedRule", null, ["xmi:id", "xmi:type", "name", "kind"], ["specification", "constrainedElement"], "metadata", "metadata.constraints", ["uml:Constraint"]),
   entry("uml.spec", "model", "specification", null, ["xmi:id", "xmi:type", "body", "language", "value"], ["body", "language"], "metadata", "metadata.constraints", ["uml:OpaqueExpression", "uml:LiteralString"]),
-  entry("uml.lang", "model", "language", null, [], [], "metadata", "metadata.constraints"),
+  entry("uml.lang", "model", "language", null, [], [], "metadata", "metadata.constraints", undefined, true),
   entry("ext.root", "extension", "xmi:Extension", XMI_PINNED_XMI_NS, ["extender", "extenderID"], ["elements", "connectors", "diagrams"], "extension", "documentExtensions"),
   entry("ext.elems", "extension", "elements", null, [], ["element"], "extension", "extensionElements"),
   entry("ext.elem", "extension", "element", null, ["xmi:idref", "xmi:id", "name", "scope", "subject", "geometry", "seqno", "style"], EXT_META_KIDS, "extension", "extensionElementOrOccurrence"),
@@ -64,8 +64,8 @@ export const XMI_ADMITTED_CONSTRUCTS: readonly XmiConstructEntry[] = deepFreeze(
   entry("ext.diags", "extension", "diagrams", null, [], ["diagram"], "extension", "extensionDiagrams"),
   entry("ext.diag", "extension", "diagram", null, ["xmi:id", "name", "type"], [...EXT_META_KIDS, "elements"], "extension", "extensionDiagram"),
   entry("ext.props", "extension", "properties", null, EXT_META_ATTRS, [], "metadata", "metadata.fields"),
-  entry("ext.notes", "extension", "notes", null, ["value", "xml:lang", "lang"], [], "metadata", "metadata.description"),
-  entry("ext.docm", "extension", "documentation", null, ["value", "xml:lang", "lang"], [], "metadata", "metadata.description"),
+  entry("ext.notes", "extension", "notes", null, ["value", "xml:lang", "lang"], [], "metadata", "metadata.description", undefined, true),
+  entry("ext.docm", "extension", "documentation", null, ["value", "xml:lang", "lang"], [], "metadata", "metadata.description", undefined, true),
   entry("ext.tags", "extension", "tags", null, [], ["tag"], "metadata", "metadata.taggedValues"),
   entry("ext.tag", "extension", "tag", null, ["xmi:id", "name", "key", "value", "type", "valueKind", "definitionRef", "modelElement", "xml:lang", "lang"], [], "metadata", "metadata.taggedValues"),
   entry("ext.docs", "extension", "documents", null, [], ["document"], "metadata", "metadata.documents"),
@@ -103,17 +103,18 @@ const SCHEMA_TARGET_SPEC = deepFreeze({
 export const XMI_INVENTORY_PINS: XmiInventoryPins = deepFreeze({
   xmiVersion: XMI_PINNED_XMI_VERSION, umlVersion: XMI_PINNED_UML_VERSION, xmiNamespace: XMI_PINNED_XMI_NS, umlNamespace: XMI_PINNED_UML_NS,
   schemaDigest: "sha256:865b52a7dc409a61b4e7518c900b87fb5fa8e9d3bf112f22be91866bd27a5950",
-  inventoryDigest: "sha256:f4358a971c7219364099a87fd1b50509e6891610c15b7961883dc869040e7582",
+  inventoryDigest: "sha256:b81661dad6cd30044516a9cf8f142252c37e8dfedb1104a24de9dbf913b78577",
 });
 
 export function findXmiConstruct(part: XmiPart, elementKey: string): XmiConstructEntry | undefined {
   return XMI_ADMITTED_CONSTRUCTS.find((item) => item.part === part && item.element === elementKey);
 }
-const isRealDigest = (value: string): boolean => /^sha256:[0-9a-f]{64}$/.test(value) && new Set(value.slice(7)).size > 2;
+const isRealDigest = (value: unknown): value is string => typeof value === "string" && /^sha256:[0-9a-f]{64}$/.test(value) && new Set(value.slice(7)).size > 2;
 
 export function verifyXmiInventoryPins(
   pins: XmiInventoryPins = XMI_INVENTORY_PINS, constructs: readonly XmiConstructEntry[] = XMI_ADMITTED_CONSTRUCTS, metadataRows: readonly XmiMetadataInventoryRow[] = XMI_METADATA_ROWS,
 ): { readonly status: "ok" } | Refused {
+  if (!isRecord(pins)) return refuse([invalid("pins", "pins must be an object")]);
   const out: CodecDiagnostic[] = [];
   if (pins.xmiVersion !== XMI_PINNED_XMI_VERSION) out.push(invalid("pins.xmiVersion", `expected ${XMI_PINNED_XMI_VERSION}`));
   if (pins.umlVersion !== XMI_PINNED_UML_VERSION) out.push(invalid("pins.umlVersion", `expected ${XMI_PINNED_UML_VERSION}`));

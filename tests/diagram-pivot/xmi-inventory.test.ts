@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { openDocumentExtensions } from "../../src/diagram-pivot/sparx-ext.js";
 import { admitXmi } from "../../src/diagram-pivot/xmi/xmi-admit.js";
 import {
   XMI_ADMITTED_CONSTRUCTS,
@@ -11,6 +12,12 @@ import {
   XMI_PINNED_XMI_VERSION,
   verifyXmiInventoryPins,
 } from "../../src/diagram-pivot/xmi/xmi-inventory.js";
+import {
+  EXPECTED_EXTRACTION_KEYS,
+  EXPECTED_METADATA_ROW_IDS,
+  EXPECTED_TEXT_CONSTRUCT_IDS,
+  XMI_CONSTRUCT_CASES,
+} from "./xmi-inventory-cases.js";
 
 const enc = new TextEncoder();
 const FULL_SUBSET_WITNESS = enc.encode(
@@ -82,5 +89,27 @@ describe("Sparx XMI admitted-subset inventory (M2 / §3.2)", () => {
     }
     const mutated = XMI_ADMITTED_CONSTRUCTS.slice(0, -1);
     expect(verifyXmiInventoryPins(XMI_INVENTORY_PINS, mutated).status).toBe("refused");
+  });
+
+  it("r1_proves exact 1-to-1 per-construct coverage, negative discrimination, and SH3 preservation", () => {
+    expect(XMI_CONSTRUCT_CASES.map((c) => c.id)).toEqual(XMI_ADMITTED_CONSTRUCTS.map((c) => c.id));
+    expect(XMI_METADATA_ROWS.map((r) => r.id)).toEqual(EXPECTED_METADATA_ROW_IDS);
+    expect(XMI_EXTRACTION_POINTS.map((p) => `${p.element}@${p.attribute}`)).toEqual(EXPECTED_EXTRACTION_KEYS);
+    expect(XMI_ADMITTED_CONSTRUCTS.filter((c) => c.allowText === true).map((c) => c.id)).toEqual(EXPECTED_TEXT_CONSTRUCT_IDS);
+
+    const dec = new TextDecoder();
+    for (const item of XMI_CONSTRUCT_CASES) {
+      const ok = admitXmi(item.witness);
+      expect(ok.status, `${item.id} positive`).toBe("ok");
+      if (ok.status === "ok" && item.part === "extension") {
+        const opened = openDocumentExtensions(ok.holder);
+        expect(opened.status, `${item.id} SH3 open`).toBe("ok");
+        if (opened.status === "ok") {
+          expect(opened.extensions.some((e) => dec.decode(e.bytes).includes(item.marker)), `${item.id} SH3 marker`).toBe(true);
+        }
+      }
+      expect(admitXmi(item.negative).status, `${item.id} negative`).toBe("refused");
+      expect(verifyXmiInventoryPins(XMI_INVENTORY_PINS, XMI_ADMITTED_CONSTRUCTS.filter((e) => e.id !== item.id)).status, `${item.id} omit`).toBe("refused");
+    }
   });
 });
