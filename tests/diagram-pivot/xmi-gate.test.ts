@@ -130,15 +130,18 @@ describe("xmi synthetic gate and admitted-subset claim (M6)", () => {
 
   it("proves per-construct import and export case count equals the inventory count", () => {
     const result = runXmiSyntheticGate();
+    // After M5c three constructs' own fields are still dropped: the annotation
+    // and constrained-element references, which the pivot does not carry (the
+    // writer no longer invents them from ownership), and the OpaqueExpression
+    // language, which the pivot constraint cannot carry.
+    const dropped = ["uml.ann", "uml.conel", "uml.lang"];
     for (const profile of PROFILES) {
       expect(result[profile].perConstruct, profile).toMatchObject({
-        inventoryCount: XMI_ADMITTED_CONSTRUCTS.length, importCaseCount: XMI_ADMITTED_CONSTRUCTS.length, importFaults: [], exportCaseCount: XMI_ADMITTED_CONSTRUCTS.length - 5,
+        inventoryCount: XMI_ADMITTED_CONSTRUCTS.length, importCaseCount: XMI_ADMITTED_CONSTRUCTS.length, importFaults: [], exportCaseCount: XMI_ADMITTED_CONSTRUCTS.length - dropped.length,
       });
       expect(result[profile].perConstruct.exportCaseCount + result[profile].perConstruct.exportFaults.length, profile).toBe(XMI_ADMITTED_CONSTRUCTS.length);
+      expect(result[profile].perConstruct.exportFaults, profile).toEqual(dropped.map((id) => `uncovered:${id}`));
     }
-    // After M5b: every metadata construct whose own field the writer still
-    // drops (review r2 B): the export proof reads the round-tripped output.
-    expect(result.archimate.perConstruct.exportFaults).toEqual(["uml.ann", "uml.conel", "uml.body", "uml.spec", "uml.lang"].map((id) => `uncovered:${id}`));
     const shortImport = runXmiSyntheticGate({ schemaByteEvidence: VALID_EVIDENCE, faults: { dropImportDiscriminator: XMI_ADMITTED_CONSTRUCTS[0]!.id } });
     for (const profile of PROFILES) {
       expect(shortImport[profile].formatCoverage.status, profile).toBe("unasserted");

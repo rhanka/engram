@@ -61,11 +61,16 @@ describe("M6 review r1 fixes (R1-R4, R6)", () => {
     const state = emptyState(), kept: readonly [string, string, string][] = [
       ["uml.cmt", "<body>Note</body>", "<body>Other</body>"],
       ["uml.rule", ' kind="requirement"', ""],
+      // M5c: the body language and the specification body are carried through
+      // the round trip, so removing them from the input flips the proof on the
+      // output.
+      ["uml.body", 'xmi:id="CM1" xml:lang="en"', 'xmi:id="CM1" xml:lang="de"'],
+      ["uml.spec", "<body>self.ok</body>", "<body>self.no</body>"],
     ];
-    // M5 drops annotatedElement, constrainedElement, body/@xml:lang, the
-    // OpaqueExpression body and <language> (review r2 B): those constructs now
-    // fail on the round-tripped output instead of passing on the input XML.
-    for (const id of ["uml.ann", "uml.conel", "uml.body", "uml.spec", "uml.lang"]) {
+    // After M5c three constructs' own fields are still dropped: the annotation
+    // and constrained-element references the pivot does not carry (the writer no
+    // longer invents them from ownership) and the OpaqueExpression language.
+    for (const id of ["uml.ann", "uml.conel", "uml.lang"]) {
       expect(runXmiExportDiscriminator(XMI_CONSTRUCT_DISCRIMINATORS.find((d) => d.id === id)!, state), `${id}:dropped`).toBe(false);
     }
     for (const [id, from, to] of kept) {

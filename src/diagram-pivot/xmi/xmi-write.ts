@@ -18,6 +18,7 @@ import type { XmlElement } from "../xml-read.js";
 import { refusedDiag } from "./xmi-admit-metadata.js";
 import { XMLNS_NS, XMI_PINNED_UML_NS, XMI_PINNED_XMI_NS, at, decodeSubject, elem, extenderOf, fkRuleName, forcedStereotype, indexBindings, isArchiEntityType, isArchiRelationType, kid, sameXml, xat } from "./xmi-write-helpers.js";
 import { restoreHolderExtensions, sheetChildren, type XmiSheetOptions, type XmiWriteDiagnostic } from "./xmi-write-ext.js";
+import { modelMetadataKids, sheetEntryOf } from "./xmi-write-metadata.js";
 import { buildDiagrams, resolvePlacements } from "./xmi-write-views.js";
 import { buildErdModel } from "./xmi-write-model.js";
 
@@ -99,10 +100,10 @@ function finish(ctx: Ctx, input: XmiWriteInput, profile: XmiWriteProfile, placed
     diagramIdOf: (viewKey) => { if (byKey.has(viewKey)) return ctx.guid(viewKey); const held = holderDiagrams.get(viewKey); if (held !== undefined) { ctx.sourceIds.add(held); return held; } return ctx.guid(viewKey); },
     sheetKids: (viewKey) => sheetChildren(ctx.metaOf("view", viewKey), `view/${viewKey}`, sheetOptsOf(ctx), ctx.diags),
   }, ctx.diags); const containers: XmlElement[] = [];
-  const elementSheets = input.elements.map((e) => kid("element", [xat("idref", ctx.guid(e.entity)), ...(e.name.trim() !== "" ? [at("name", e.name)] : [])], sheetChildren(ctx.metaOf("entity", e.entity), `entity/${e.entity}`, sheetOptsOf(ctx, forcedStereotype(ctx.metaOf, e)), ctx.diags)));
+  const elementSheets = input.elements.map((e) => kid("element", [xat("idref", ctx.guid(e.entity)), ...(e.name.trim() !== "" ? [at("name", e.name)] : [])], sheetChildren(sheetEntryOf(ctx.metaOf("entity", e.entity), true), `entity/${e.entity}`, sheetOptsOf(ctx, forcedStereotype(ctx.metaOf, e)), ctx.diags)));
   if (elementSheets.length > 0) containers.push(kid("elements", [], elementSheets)); const connectorSheets = input.relations.map((r) => {
     const fk = profile === ERD_PROFILE_ID ? fkRuleName(ctx.metaOf, r) : undefined;
-    const kids0 = [kid("source", [xat("idref", ctx.guid(r.ends[0]!.entity))]), kid("target", [xat("idref", ctx.guid(r.ends[1]!.entity))]), ...sheetChildren(ctx.metaOf("relation", r.relation), `relation/${r.relation}`, sheetOptsOf(ctx, forcedStereotype(ctx.metaOf, r), fk?.skipText), ctx.diags)];
+    const kids0 = [kid("source", [xat("idref", ctx.guid(r.ends[0]!.entity))]), kid("target", [xat("idref", ctx.guid(r.ends[1]!.entity))]), ...sheetChildren(sheetEntryOf(ctx.metaOf("relation", r.relation), false), `relation/${r.relation}`, sheetOptsOf(ctx, forcedStereotype(ctx.metaOf, r), fk?.skipText), ctx.diags)];
     return kid("connector", [xat("idref", ctx.guid(r.relation)), ...(r.name !== undefined && r.name !== "" ? [at("name", r.name)] : [])], kids0);
   }); if (connectorSheets.length > 0) containers.push(kid("connectors", [], connectorSheets)); if (diagrams.length > 0) containers.push(kid("diagrams", [], diagrams));
   const generated = containers.length > 0 ? elem("xmi:Extension", XMI_PINNED_XMI_NS, [at("xmlns:xmi", XMI_PINNED_XMI_NS, XMLNS_NS), at("extender", extender)], containers) : undefined;
@@ -128,7 +129,7 @@ function buildArchiModel(ctx: Ctx, input: XmiWriteInput): XmlElement[] {
     if (!isArchiEntityType(e.type)) oos(`${p}.type`, `unknown ArchiMate element type: ${e.type}`); if ((e.parts ?? []).length > 0) oos(`${p}.parts`, "ArchiMate elements cannot carry parts in the admitted XMI subset");
     if (Object.keys(attrsOf(e)).length > 0) oos(`${p}.attributes`, "ArchiMate element attributes cannot be represented in the admitted XMI subset");
     if (e.owner !== undefined) oos(`${p}.owner`, "ArchiMate element owner cannot be represented in the admitted XMI subset");
-    out.push(kid("packagedElement", [xat("type", "uml:Class"), xat("id", ctx.guid(e.entity)), ...(typeof e.name === "string" && e.name.trim() !== "" ? [at("name", e.name)] : [])]));
+    out.push(kid("packagedElement", [xat("type", "uml:Class"), xat("id", ctx.guid(e.entity)), ...(typeof e.name === "string" && e.name.trim() !== "" ? [at("name", e.name)] : [])], modelMetadataKids(ctx.metaOf("entity", e.entity), true)));
   });
   input.relations.forEach((r, i) => {
     const p = `relations[${i}]`; if (r.profile !== "archimate@2") oos(`${p}.profile`, `ArchiMate export relation carries profile ${r.profile}`);
@@ -136,7 +137,7 @@ function buildArchiModel(ctx: Ctx, input: XmiWriteInput): XmlElement[] {
     if (Object.keys(attrsOf(r)).length > 0) oos(`${p}.attributes`, "ArchiMate relation attributes cannot be represented in the admitted XMI subset");
     if (!known.has(r.ends[0]!.entity) || !known.has(r.ends[1]!.entity)) diag(p, "relation end names no exported element");
     out.push(kid("packagedElement", [xat("type", "uml:Dependency"), xat("id", ctx.guid(r.relation)), ...(r.name !== undefined && r.name !== "" ? [at("name", r.name)] : [])],
-      [kid("client", [xat("idref", ctx.guid(r.ends[0]!.entity))]), kid("supplier", [xat("idref", ctx.guid(r.ends[1]!.entity))])]));
+      [kid("client", [xat("idref", ctx.guid(r.ends[0]!.entity))]), kid("supplier", [xat("idref", ctx.guid(r.ends[1]!.entity))]), ...modelMetadataKids(ctx.metaOf("relation", r.relation), false)]));
   });
   return out;
 }

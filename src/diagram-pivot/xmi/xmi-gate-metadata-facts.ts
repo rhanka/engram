@@ -1,13 +1,15 @@
 // engram.sparx-bridge/0.1 — per-construct XMI metadata export facts (lot M6
 // helper, review r2). One fact per admitted metadata construct, each deciding
 // on the ROUND-TRIPPED output alone: the re-admitted document (reAdm.root) and
-// the re-projection it yields. The input XML is never evidence of export — the
-// merged M5 writer drops annotatedElement, constrainedElement, the
-// OpaqueExpression body under @name, `<language>` and `body/@xml:lang`, so the
-// five facts naming those fields stay false and their constructs stay listed in
-// exportFaults until M5 preserves them. Every construct is read on its own
-// distinguishing field: no two facts share a predicate, and two constructs the
-// output cannot tell apart are a fault of the case design, never a pass
+// the re-projection it yields. The input XML is never evidence of export. The
+// pivot carries no annotation reference, no constrained-element reference and
+// no OpaqueExpression language, so the writer emits none of the three and the
+// three facts naming those fields stay false: uml.ann, uml.conel and uml.lang
+// stay listed in exportFaults (M5c review r1). M5c re-emits the comment body
+// with its language and the specification body, so their facts decide on the
+// round-tripped document. Every construct is read on its own distinguishing
+// field: no two facts share a predicate, and two constructs the output cannot
+// tell apart are a fault of the case design, never a pass
 // (NOTE-M6-export-proof §1-§3). Pure, no I/O.
 import type { PivotMetadataFields } from "../metadata-fields.js";
 import type { XmlElement } from "../xml-read.js";
@@ -40,8 +42,9 @@ const constrained = (fields: PivotMetadataFields, text: string, kind: string): b
 const onC1 = (el: XmlElement): boolean => attr(el, "xmi:idref") === "C1";
 
 /** One fact per admitted metadata construct the merged writer re-emits as a
- * sheet. The first five name a field M5 currently drops: they fail, on purpose,
- * until the writer round-trips it. */
+ * sheet. The three naming a field the pivot cannot carry (the annotation, the
+ * constrained-element reference and the expression language) fail on purpose:
+ * they stay in exportFaults until the pivot carries the field. */
 export const XMI_METADATA_FACTS: Readonly<Record<string, XmiMetadataFact>> = Object.freeze({
   "uml.ann": { exported: (root) => anyOf(root, "annotatedElement", onC1) },
   "uml.conel": { exported: (root) => anyOf(root, "constrainedElement", onC1) },
