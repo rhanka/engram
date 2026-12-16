@@ -68,7 +68,7 @@ describe("MH3 hover projection", () => {
     const wide = base({ elements: [el("ent-1", "😀".repeat(300)), el("ent-2")], metadata: [entry({ description: [{ text: "😀".repeat(480) }] }, { "description#,0": P() })] });
     const widePayload = hover(wide);
     expect(bytesOf(widePayload)).toBeLessThanOrEqual(2048); expect(widePayload.truncated).toBe(true);
-    expect(Array.from(widePayload.description as string).join("")).toBe(widePayload.description);
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(widePayload.description as string)).toBe(false);
     expect(Array.from(widePayload.description as string).length).toBeLessThan(480); expect(widePayload.title).toBe("😀".repeat(300));
     expect(JSON.parse(canonicalBytes(widePayload))).toEqual(widePayload);
     const escaped = docWith(entry({ description: [{ text: "a\"\\\n😀".repeat(300) }], alias: "\"\\".repeat(100) }, { "description#,0": P(), alias: P() }));
@@ -81,9 +81,11 @@ describe("MH3 hover projection", () => {
     const b = entry({ alias: "Alpha", description: [{ text: "Notes" }] }, { alias: P("tool-file", T1), "description#,0": P("manual") });
     expect(hover(docWith(a)).provenance).toBe(`tool-file ${T1}`); expect(hover(docWith(b))).toEqual(hover(docWith(a)));
     const tied = entry({ description: [{ text: "Notes" }], alias: "Alpha" }, { "description#,0": P("tool-file", T1), alias: P("manual", T1) });
-    expect(hover(docWith(tied)).provenance).toBe(`manual ${T1}`);
-    const dateless = entry({ description: [{ text: "Notes" }], alias: "Alpha" }, { "description#,0": P("tool-file"), alias: P("tool-file") });
-    expect(hover(docWith(dateless)).provenance).toBe("tool-file");
+    const tiedR = entry({ alias: "Alpha", description: [{ text: "Notes" }] }, { alias: P("manual", T1), "description#,0": P("tool-file", T1) });
+    expect(hover(docWith(tied)).provenance).toBe(`manual ${T1}`); expect(hover(docWith(tiedR))).toEqual(hover(docWith(tied)));
+    const dateless = entry({ description: [{ text: "Notes" }], alias: "Alpha" }, { "description#,0": P("tool-file"), alias: P("manual") });
+    const datelessR = entry({ alias: "Alpha", description: [{ text: "Notes" }] }, { alias: P("manual"), "description#,0": P("tool-file") });
+    expect(hover(docWith(dateless)).provenance).toBe("manual"); expect(hover(docWith(datelessR))).toEqual(hover(docWith(dateless)));
     const cands = [entry({ alias: "Alpha" }, { alias: P("manual", T0) }), entry({ description: [{ text: "Notes" }] }, { "description#,0": P("tool-file", T1) })];
     const r1 = projectMetadata(base(), cands, REGISTRY); const r2 = projectMetadata(base(), [...cands].reverse(), REGISTRY);
     expect(r1.status).toBe("ok"); expect(r2.status).toBe("ok");
