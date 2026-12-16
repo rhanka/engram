@@ -3,7 +3,9 @@
 // reference categories; the boolean member is the separate closed projection (a completed abstention
 // votes false, §6.1) and neither member is derived from the other. Unknown quorum literals return
 // INVALID_JUDGE_EXT_QUORUM and invalid votes return INVALID_JUDGE_EXT_VERDICT without throwing,
-// before any early return. No I/O, no clock, no cache, no mutation: replayable in L14b and L30.
+// before any early return. Each vote is snapshotted once from enumerable own data descriptors
+// (Reflect.ownKeys; no getter runs), so hostile proxies or accessors refuse and never throw.
+// No I/O, no clock, no cache, no mutation: replayable in L14b and L30.
 import { ABSTAIN_ACTION, REASON_ROWS_BY_KIND, type ExtActionCategory } from "./judge-ext-reasons.js";
 import type { Quorum } from "./judge-ext-types.js";
 
@@ -16,26 +18,40 @@ export type ResolveExtUnitResult = { readonly ok: true; readonly unit: ResolvedE
 const ACTIONS: ReadonlySet<string> = new Set(Object.values(REASON_ROWS_BY_KIND).flat().map((row) => row.actionCategory));
 const fail = (code: ActionRefusalCode): { readonly ok: false; readonly code: ActionRefusalCode } => Object.freeze({ ok: false, code });
 const okCat = (actionCategory: ExtActionCategory): ResolveActionResult => Object.freeze({ ok: true, actionCategory });
-const isPlain = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v) &&
-  (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
-const isVote = (v: unknown): v is ActionVote | undefined => {
-  if (v === undefined) { return true; }
-  if (!isPlain(v) || Object.keys(v).length !== 2) { return false; }
-  if (!Object.hasOwn(v, "acceptable") || !Object.hasOwn(v, "actionCategory")) { return false; }
-  return typeof v.acceptable === "boolean" && typeof v.actionCategory === "string" && ACTIONS.has(v.actionCategory);
+const snapVote = (v: unknown): ActionVote | undefined | null => {
+  try {
+    if (v === undefined) { return undefined; }
+    if (typeof v !== "object" || v === null || Array.isArray(v)) { return null; }
+    const proto: unknown = Object.getPrototypeOf(v);
+    if (proto !== Object.prototype && proto !== null) { return null; }
+    const keys = Reflect.ownKeys(v);
+    if (keys.length !== 2 || !keys.includes("acceptable") || !keys.includes("actionCategory")) { return null; }
+    const descriptors = Object.getOwnPropertyDescriptors(v);
+    const acc = descriptors.acceptable;
+    const cat = descriptors.actionCategory;
+    if (acc === undefined || cat === undefined || !acc.enumerable || !cat.enumerable) { return null; }
+    if (!Object.hasOwn(acc, "value") || !Object.hasOwn(cat, "value")) { return null; }
+    const acceptable: unknown = acc.value;
+    const actionCategory: unknown = cat.value;
+    if (typeof acceptable !== "boolean" || typeof actionCategory !== "string" || !ACTIONS.has(actionCategory)) { return null; }
+    return Object.freeze({ acceptable, actionCategory: actionCategory as ExtActionCategory });
+  } catch { return null; }
 };
 
 export function resolveActionCategory(quorum: Quorum, primaryA: ActionVote | undefined,
   primaryB: ActionVote | undefined, tieBreaker?: ActionVote): ResolveActionResult {
   if (quorum !== "unanimous_2of2" && quorum !== "majority_2of3") { return fail("INVALID_JUDGE_EXT_QUORUM"); }
-  if (!isVote(primaryA) || !isVote(primaryB) || !isVote(tieBreaker)) { return fail("INVALID_JUDGE_EXT_VERDICT"); }
-  if (primaryA === undefined || primaryB === undefined) { return okCat(ABSTAIN_ACTION); }
-  const a = primaryA.actionCategory;
-  const b = primaryB.actionCategory;
+  const sa = snapVote(primaryA);
+  const sb = snapVote(primaryB);
+  const st = snapVote(tieBreaker);
+  if (sa === null || sb === null || st === null) { return fail("INVALID_JUDGE_EXT_VERDICT"); }
+  if (sa === undefined || sb === undefined) { return okCat(ABSTAIN_ACTION); }
+  const a = sa.actionCategory;
+  const b = sb.actionCategory;
   if (a === ABSTAIN_ACTION || b === ABSTAIN_ACTION) { return okCat(ABSTAIN_ACTION); }
   if (a === b) { return okCat(a); }
-  if (quorum === "unanimous_2of2" || tieBreaker === undefined) { return okCat(ABSTAIN_ACTION); }
-  const t = tieBreaker.actionCategory;
+  if (quorum === "unanimous_2of2" || st === undefined) { return okCat(ABSTAIN_ACTION); }
+  const t = st.actionCategory;
   return okCat(t === a || t === b ? t : ABSTAIN_ACTION);
 }
 
@@ -48,8 +64,13 @@ const resolveBoolean = (q: Quorum, a: ActionVote | undefined, b: ActionVote | un
 
 export function resolveExtUnit(quorum: Quorum, primaryA: ActionVote | undefined,
   primaryB: ActionVote | undefined, tieBreaker?: ActionVote): ResolveExtUnitResult {
-  const action = resolveActionCategory(quorum, primaryA, primaryB, tieBreaker);
+  if (quorum !== "unanimous_2of2" && quorum !== "majority_2of3") { return fail("INVALID_JUDGE_EXT_QUORUM"); }
+  const sa = snapVote(primaryA);
+  const sb = snapVote(primaryB);
+  const st = snapVote(tieBreaker);
+  if (sa === null || sb === null || st === null) { return fail("INVALID_JUDGE_EXT_VERDICT"); }
+  const action = resolveActionCategory(quorum, sa, sb, st);
   if (!action.ok) { return action; }
-  const unit = Object.freeze({ booleanAccepted: resolveBoolean(quorum, primaryA, primaryB, tieBreaker), actionCategory: action.actionCategory });
+  const unit = Object.freeze({ booleanAccepted: resolveBoolean(quorum, sa, sb, st), actionCategory: action.actionCategory });
   return Object.freeze({ ok: true, unit });
 }
