@@ -12,6 +12,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import type { Dirent } from "node:fs";
 import { join } from "node:path";
+import ts from "typescript";
 
 export const COUNTED_LINE_LIMIT = 150;
 
@@ -20,62 +21,49 @@ export type FileCount = { file: string; counted: number };
 /** One scan of a tree: every `.ts` file found, those over the limit, those unread. */
 export type CountScan = { files: FileCount[]; over: FileCount[]; unreadable: string[] };
 
+const PARSE_OPTIONS: ts.CreateSourceFileOptions = {
+  languageVersion: ts.ScriptTarget.Latest,
+  jsDocParsingMode: ts.JSDocParsingMode.ParseNone,
+};
+
 /**
- * Counted lines of one file text. Comment state crosses physical lines: a
- * block comment opened on one line hides the lines it spans, delimiters
- * included. A string literal is never a comment, and its delimiters never open
- * one.
+ * Counted lines of one file text via TypeScript's parser: only physical lines
+ * carrying non-whitespace token text are counted, so comments (including JSDoc)
+ * are excluded while regexes, strings, templates, imports, types and braces
+ * count, across LF, CRLF, CR, LS and PS line breaks.
  */
 export function countedLines(text: string): number {
-  let counted = 0;
-  let inBlockComment = false;
-  let quote: '"' | "'" | "`" | null = null;
-  for (const line of text.split(/\r?\n/)) {
-    let code = false;
-    let index = 0;
-    while (index < line.length) {
-      const char = line.charAt(index);
-      const next = line.charAt(index + 1);
-      if (inBlockComment) {
-        if (char === "*" && next === "/") {
-          inBlockComment = false;
-          index += 2;
-        } else {
-          index += 1;
-        }
-        continue;
+  const source = ts.createSourceFile("file.ts", text, PARSE_OPTIONS, false, ts.ScriptKind.TS);
+  const lineStarts = source.getLineStarts();
+  const counted = new Set<number>();
+  const stack: ts.Node[] = [source];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    const children = node.getChildren(source);
+    if (children.length > 0) {
+      for (let i = children.length - 1; i >= 0; i -= 1) {
+        const child = children[i];
+        if (child) stack.push(child);
       }
-      if (quote !== null) {
-        if (char.trim() !== "") code = true;
-        if (char === "\\") {
-          index += 2;
-          continue;
-        }
-        if (char === quote) quote = null;
-        index += 1;
-        continue;
-      }
-      if (char === "/" && next === "/") break;
-      if (char === "/" && next === "*") {
-        inBlockComment = true;
-        index += 2;
-        continue;
-      }
-      if (char === '"' || char === "'" || char === "`") {
-        quote = char;
-        code = true;
-        index += 1;
-        continue;
-      }
-      if (char.trim() !== "") code = true;
-      index += 1;
+      continue;
     }
-    // A single-quoted or double-quoted literal ends with its line; a template
-    // may keep its state across lines.
-    if (quote !== null && quote !== "`") quote = null;
-    if (code) counted += 1;
+    if (node.kind === ts.SyntaxKind.SyntaxList || node.kind === ts.SyntaxKind.EndOfFileToken) continue;
+    const start = node.getStart(source);
+    const end = node.end;
+    if (end <= start) continue;
+    const first = source.getLineAndCharacterOfPosition(start).line;
+    const last = source.getLineAndCharacterOfPosition(end - 1).line;
+    if (first === last) {
+      counted.add(first);
+      continue;
+    }
+    for (let line = first; line <= last; line += 1) {
+      const from = line === first ? start : (lineStarts[line] ?? start);
+      const to = line === last ? end : (lineStarts[line + 1] ?? end);
+      if (text.slice(from, to).trim() !== "") counted.add(line);
+    }
   }
-  return counted;
+  return counted.size;
 }
 
 function walk(dir: string, into: FileCount[], unreadable: string[]): void {

@@ -42,6 +42,26 @@ describe("counted line", () => {
   it("does not let a string open a comment", () => {
     expect(countedLines('const open = "/*";\nconst after = 1;\n')).toBe(2);
   });
+
+  it("r1_regex_slash_star_does_not_open_block_comment", () => {
+    const body = Array.from({ length: 150 }, (_, i) => `const v${i} = ${i};`).join("\n");
+    expect(countedLines(`const re = /[/*]/;\n${body}\n`)).toBe(151);
+    expect(countedLines("const x = a / b /* c\nd */ / e;\nconst y = 1;\n")).toBe(3);
+  });
+
+  it("r1_counts_imports_types_and_standalone_braces", () => {
+    expect(countedLines('import { a } from "./a.js";\nimport type { B } from "./b.js";\n')).toBe(2);
+    expect(countedLines("type T = number;\ninterface I {\n  x: T;\n}\n")).toBe(4);
+    expect(countedLines("{\n}\n")).toBe(2);
+    expect(countedLines("function f() {\n  return 1;\n}\n")).toBe(3);
+  });
+
+  it("r1_counts_cr_and_unicode_line_separators", () => {
+    expect(countedLines("const a = 1;\rconst b = 2;")).toBe(2);
+    expect(countedLines("// note\rconst a = 1;")).toBe(1);
+    expect(countedLines("const a = 1;\u2028const b = 2;\u2029const c = 3;")).toBe(3);
+    expect(countedLines("// note\u2028const a = 1;\u2029// tail\u2029const b = 2;")).toBe(2);
+  });
 });
 
 describe("the refstd tree", () => {

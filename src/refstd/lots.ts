@@ -22,6 +22,7 @@ export type LotRow = {
 export type LotRefusalCode =
   | "refstd-lot-nc-prerequisite"
   | "refstd-lot-prerequisite-missing"
+  | "refstd-lot-duplicate"
   | "refstd-lot-cycle";
 
 export type LotRefusal = { code: LotRefusalCode; node: string; chain: string[] };
@@ -57,7 +58,19 @@ export function parseLots(csv: string): LotRow[] {
 
 export function checkLotTable(rows: LotRow[]): LotCheck {
   const refusals: LotRefusal[] = [];
+  const edgesByNode = new Map<string, Set<string>>();
+  const duplicated = new Set<string>();
   for (const row of rows) {
+    const existing = edgesByNode.get(row.node);
+    if (existing) {
+      for (const dep of row.prerequisites) existing.add(dep);
+      if (!duplicated.has(row.node)) {
+        duplicated.add(row.node);
+        refusals.push({ code: "refstd-lot-duplicate", node: row.node, chain: [row.node] });
+      }
+    } else {
+      edgesByNode.set(row.node, new Set(row.prerequisites));
+    }
     if (row.node === NC_NODE) {
       if (row.prerequisites.length > 0) {
         refusals.push({ code: "refstd-lot-nc-prerequisite", node: row.node, chain: [row.node] });
@@ -69,33 +82,50 @@ export function checkLotTable(rows: LotRow[]): LotCheck {
       refusals.push({ code: "refstd-lot-prerequisite-missing", node: row.node, chain: [row.node] });
     }
   }
-  const byNode = new Map(rows.map((row) => [row.node, row]));
   const done = new Set<string>();
   const onStack = new Set<string>();
-  const stack: string[] = [];
-  const visit = (node: string): void => {
-    if (done.has(node)) return;
-    if (onStack.has(node)) {
-      const from = stack.indexOf(node);
-      refusals.push({ code: "refstd-lot-cycle", node, chain: [...stack.slice(from), node] });
-      return;
+  const path: string[] = [];
+  const frames: Array<{ node: string; edges: string[]; next: number }> = [];
+  for (const row of rows) {
+    if (done.has(row.node)) continue;
+    const startEdges = edgesByNode.get(row.node);
+    if (!startEdges) continue;
+    onStack.add(row.node);
+    path.push(row.node);
+    frames.push({ node: row.node, edges: [...startEdges], next: 0 });
+    while (frames.length > 0) {
+      const top = frames[frames.length - 1]!;
+      if (top.next >= top.edges.length) {
+        frames.pop();
+        path.pop();
+        onStack.delete(top.node);
+        done.add(top.node);
+        continue;
+      }
+      const dep = top.edges[top.next]!;
+      top.next += 1;
+      if (done.has(dep)) continue;
+      if (onStack.has(dep)) {
+        const from = path.indexOf(dep);
+        refusals.push({ code: "refstd-lot-cycle", node: dep, chain: [...path.slice(from), dep] });
+        continue;
+      }
+      const depEdges = edgesByNode.get(dep);
+      if (!depEdges) {
+        done.add(dep);
+        continue;
+      }
+      onStack.add(dep);
+      path.push(dep);
+      frames.push({ node: dep, edges: [...depEdges], next: 0 });
     }
-    const row = byNode.get(node);
-    if (!row) {
-      done.add(node);
-      return;
-    }
-    onStack.add(node);
-    stack.push(node);
-    for (const prerequisite of row.prerequisites) visit(prerequisite);
-    stack.pop();
-    onStack.delete(node);
-    done.add(node);
-  };
-  for (const row of rows) visit(row.node);
+  }
   refusals.sort((left, right) => {
     if (left.code !== right.code) return left.code < right.code ? -1 : 1;
-    return left.node < right.node ? -1 : left.node > right.node ? 1 : 0;
+    if (left.node !== right.node) return left.node < right.node ? -1 : 1;
+    const leftChain = left.chain.join(",");
+    const rightChain = right.chain.join(",");
+    return leftChain < rightChain ? -1 : leftChain > rightChain ? 1 : 0;
   });
   return { ok: refusals.length === 0, rows, refusals };
 }

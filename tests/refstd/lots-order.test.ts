@@ -2,15 +2,12 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { checkLotsCsv, parseLots } from "../../src/refstd/lots.js";
+import { checkLotsCsv, checkLotTable, parseLots } from "../../src/refstd/lots.js";
+import type { LotRow } from "../../src/refstd/lots.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PROJECT = join(HERE, "..", "..");
 const TABLE = readFileSync(join(PROJECT, "tests", "fixtures", "refstd", "lots.csv"), "utf8");
-
-function refusals(csv: string) {
-  return checkLotsCsv(csv).refusals;
-}
 
 describe("the edge table", () => {
   it("transcribes every code lot and its external prerequisites", () => {
@@ -67,23 +64,62 @@ describe("the edge table", () => {
 describe("the NC prerequisite", () => {
   it("refuses a code lot other than NC that lacks NC", () => {
     const csv = ["node,kind,files_only,prerequisites", "NC,code,yes,", "R1,code,yes,NC", "R2,code,yes,R1"].join("\n");
-    expect(refusals(csv)).toEqual([{ code: "refstd-lot-prerequisite-missing", node: "R2", chain: ["R2"] }]);
+    const check = checkLotsCsv(csv);
+    expect(check.ok).toBe(false);
+    expect(check.refusals).toEqual([{ code: "refstd-lot-prerequisite-missing", node: "R2", chain: ["R2"] }]);
   });
 
   it("refuses NC holding a prerequisite", () => {
     const csv = ["node,kind,files_only,prerequisites", "NC,code,yes,S9", "R1,code,yes,NC"].join("\n");
-    expect(refusals(csv)).toEqual([{ code: "refstd-lot-nc-prerequisite", node: "NC", chain: ["NC"] }]);
+    const check = checkLotsCsv(csv);
+    expect(check.ok).toBe(false);
+    expect(check.refusals).toEqual([{ code: "refstd-lot-nc-prerequisite", node: "NC", chain: ["NC"] }]);
   });
 
   it("refuses a cycle", () => {
     const csv = ["node,kind,files_only,prerequisites", "NC,code,yes,", "R1,code,yes,NC;R2", "R2,code,yes,NC;R1"].join(
       "\n",
     );
-    expect(refusals(csv)).toEqual([{ code: "refstd-lot-cycle", node: "R1", chain: ["R1", "R2", "R1"] }]);
+    const check = checkLotsCsv(csv);
+    expect(check.ok).toBe(false);
+    expect(check.refusals).toEqual([{ code: "refstd-lot-cycle", node: "R1", chain: ["R1", "R2", "R1"] }]);
   });
 
   it("accepts a code lot that depends on NC alone", () => {
     const csv = ["node,kind,files_only,prerequisites", "NC,code,yes,", "R1,code,yes,NC"].join("\n");
     expect(checkLotsCsv(csv).ok).toBe(true);
+  });
+
+  it("r1_duplicate_node_does_not_conceal_cycle_and_is_refused", () => {
+    const csv = [
+      "node,kind,files_only,prerequisites",
+      "NC,code,yes,",
+      "A,code,yes,NC;B",
+      "B,code,yes,NC;A",
+      "A,code,yes,NC",
+    ].join("\n");
+    const check = checkLotsCsv(csv);
+    expect(check.ok).toBe(false);
+    expect(check.refusals).toEqual([
+      { code: "refstd-lot-cycle", node: "A", chain: ["A", "B", "A"] },
+      { code: "refstd-lot-duplicate", node: "A", chain: ["A"] },
+    ]);
+    const dupOnly = ["node,kind,files_only,prerequisites", "NC,code,yes,", "A,code,yes,NC", "A,code,yes,NC"].join("\n");
+    const dupCheck = checkLotsCsv(dupOnly);
+    expect(dupCheck.ok).toBe(false);
+    expect(dupCheck.refusals).toEqual([{ code: "refstd-lot-duplicate", node: "A", chain: ["A"] }]);
+  });
+
+  it("r1_deep_dependency_chain_does_not_overflow_stack", () => {
+    const depth = 20000;
+    const rows: LotRow[] = [];
+    for (let i = depth - 1; i >= 1; i -= 1) {
+      rows.push({ node: `L${i}`, kind: "code", filesOnly: true, prerequisites: ["NC", `L${i - 1}`] });
+    }
+    rows.push({ node: "L0", kind: "code", filesOnly: true, prerequisites: ["NC"] });
+    rows.push({ node: "NC", kind: "code", filesOnly: true, prerequisites: [] });
+    const check = checkLotTable(rows);
+    expect(check.ok).toBe(true);
+    expect(check.refusals).toEqual([]);
   });
 });
