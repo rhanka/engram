@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildCorpus } from "../../src/refstd/corpus.js";
 import { digestOf, fakeOracle } from "../../src/refstd/oracle.js";
 import type { DeclarationRecord } from "../../src/refstd/record.js";
-import { codecOracle, el, NS, oracleCtx, OTHER_KEYS, qn, synthCodec, VAL_KEYS } from "./gen-fixtures.js";
+import { codecOracle, el, NS, oracleCtx, OTHER_KEYS, qn, synthCodec, VAL_KEYS } from "./gen-corpus.js";
 
 describe("N5d corpus: recursion, repeating choices, attribute enums and closed errors", () => {
   it("terminates on a recursive schema type and covers 0..bound occurrences", () => {

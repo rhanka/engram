@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { buildCorpus } from "../../src/refstd/corpus.js";
 import { buildMutations } from "../../src/refstd/mutations.js";
 import type { DeclarationRecord } from "../../src/refstd/record.js";
-import { codecOracle, el, oracleCtx, qn, synthCodec } from "./gen-fixtures.js";
+import { codecOracle, el, oracleCtx, qn, synthCodec } from "./gen-corpus.js";
 
 const rootPath = `E${qn("packet")}`;
 const box = `T${qn("Box")}`;

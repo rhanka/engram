@@ -5,7 +5,7 @@ import { encode } from "../../src/refstd/encode.js";
 import { digestOf } from "../../src/refstd/oracle.js";
 import type { DeclarationRecord } from "../../src/refstd/record.js";
 import { buildCorpus } from "../../src/refstd/corpus.js";
-import { codecOracle, NS, oracleCtx, qn, SYNTH_RECORDS, synthCodec } from "./gen-fixtures.js";
+import { codecOracle, NS, oracleCtx, qn, SYNTH_RECORDS, synthCodec } from "./gen-corpus.js";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const dec = (b: Uint8Array) => new TextDecoder().decode(b);

@@ -3,7 +3,7 @@ import { decode } from "../../src/refstd/decode.js";
 import { buildMutations } from "../../src/refstd/mutations.js";
 import { digestOf, fakeOracle } from "../../src/refstd/oracle.js";
 import type { DeclarationRecord } from "../../src/refstd/record.js";
-import { codecOracle, el, FAMILY, NS, oracleCtx, OTHER_KEYS, PIN, qn, synthCodec, VAL_KEYS } from "./gen-fixtures.js";
+import { codecOracle, el, FAMILY, NS, oracleCtx, OTHER_KEYS, PIN, qn, synthCodec, VAL_KEYS } from "./gen-corpus.js";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 
