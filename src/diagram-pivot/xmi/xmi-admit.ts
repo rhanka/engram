@@ -14,6 +14,7 @@ import {
   nextScope, resolveXmiType, validateXmiOptions,
   type XmiAdmitOptions, type XmiAdmitResult, type XmiBoundItem,
 } from "./xmi-admit-options.js";
+import { discountXmiCarrierIds, extractXmiCarrier, withoutXmiCarrierSheets } from "../sparx-carrier-xmi.js";
 
 export type { XmiAdmitOptions, XmiAdmitResult, XmiBoundItem } from "./xmi-admit-options.js";
 
@@ -41,7 +42,7 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
   }
   const detected = detectXmi(bytes);
   if (detected.status !== "ok") return detected;
-  const { root } = detected;
+  const { root } = detected, carrierIds = extractXmiCarrier(root).carrierIds;
   const docEl = root.children.find((c): c is XmlElement => typeof c !== "string" && elementKey(c) === "xmi:Documentation");
   const tool = docEl?.attributes.find((a) => a.namespaceURI === null && localNameOf(a.name) === "exporter")?.value.trim() || options?.tool?.trim() || "SparxEA";
   const strict = options?.strict === true, mappedTags = options?.mappedTagKeys ? new Set(options.mappedTagKeys) : undefined;
@@ -66,7 +67,7 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
       if (!resolvedType || !entry.xmiTypes.includes(resolvedType)) diags.push(refusedDiag("graph-codec-out-of-scope", `${path}.@xmi:type`, `unadmitted xmi:type: ${xmiType}`));
     }
     let nextAssocPos: number | undefined, nextAssocCounts: { end: number; fk: number } | undefined;
-    if (xmiId !== undefined) {
+    if (xmiId !== undefined && !carrierIds.has(xmiId)) {
       if (xmiId.trim() === "") diags.push(refusedDiag("codec-input-invalid", `${path}.@xmi:id`, "xmi:id must be non-blank"));
       else {
         const pos = rawModel.length, kindAttr = el.attributes.find((a) => a.namespaceURI === null && localNameOf(a.name) === "kind")?.value;
@@ -87,8 +88,8 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
       if (ck === "xmi:Extension") {
         const extender = child.attributes.find((a) => a.namespaceURI === null && localNameOf(a.name) === "extender")?.value.trim() ?? "";
         if (!extender) { diags.push(refusedDiag("codec-metadata-binding-opaque", `${path}.${ck}[${idx}]`, "xmi:Extension requires non-blank extender")); return; }
-        admitExtensionElement(child, `${path}.${ck}[${idx}]`, strict, mappedTags, diags);
-        const collected = collectExtensionIdentifiers(child, extender, tool, extIds.length);
+        admitExtensionElement(child, `${path}.${ck}[${idx}]`, strict, strict ? new Set([...(mappedTags ?? []), "engram_id", "engram_hash"]) : mappedTags, diags);
+        const collected = discountXmiCarrierIds(collectExtensionIdentifiers(child, extender, tool, extIds.length), carrierIds);
         diags.push(...collected.opaque);
         extIds.push(...collected.defining);
         extensions.push({ extender, element: child, extracted: collected.extracted });
@@ -148,7 +149,7 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
     completeMulti();
   } else if (options?.bindings !== undefined) completeMulti();
   const sealingBindings = options?.bindings !== undefined || options?.state !== undefined ? effectiveBindings : undefined;
-  const sealed = sealXmiExtensions(extensions, sealingBindings, { dialect: "xmi-2.5.1", tool, derived: [...derivedExempt] });
+  const sealed = sealXmiExtensions(withoutXmiCarrierSheets(extensions, carrierIds), sealingBindings, { dialect: "xmi-2.5.1", tool, derived: [...derivedExempt] });
   if (sealed.status !== "ok") return sealed;
   return {
     status: "ok", target: { xmiVersion: "2.5.1", umlVersion: "2.5.1", tool }, schemaPin: schemaPinOf(pins.descriptorDigest, schemaBytes),
