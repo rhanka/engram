@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import { downgradePivotDocument, PIVOT_FORMAT_0_2_0 } from "../../src/diagram-pivot/contract.js";
+import { geometryFacetDigest, metadataFacetDigest, semanticFacetDigest, viewsFacetDigest } from "../../src/diagram-pivot/carrier-facets.js";
+import { projectMetadata, type MetadataTypeDeclaration } from "../../src/diagram-pivot/metadata-project.js";
+import { hoverFor } from "../../src/diagram-pivot/hover-project.js";
+import { canonicalBytes } from "../../src/ontology-guardian/canonical.js";
+type AnyDoc = Record<string, any>;
+const el = (entity: string, name = entity, attributes: AnyDoc = {}): AnyDoc => ({ entity, profile: "p", type: "box", name, attributes, parts: [] });
+const rel = (relation: string, name: string): AnyDoc => ({ relation, profile: "p", type: "link", name, attributes: {}, ends: [{ role: "source", entity: "ent-1" }, { role: "target", entity: "ent-2" }] });
+const base = (extra: AnyDoc = {}): AnyDoc => ({ format: PIVOT_FORMAT_0_2_0, source: { entry: "e", fingerprint: "f", documentId: "d", revision: "1", references: [] }, profiles: [{ id: "p", pin: "1" }], elements: [el("ent-1", "First"), el("ent-2")], relations: [rel("rel-1", "RelOne")], views: [{ view: "view-main", name: "Main", kind: "structural", nodes: [{ occurrence: "occ-1", entity: "ent-1" }, { occurrence: "occ-2", entity: "ent-1" }], edges: [{ occurrence: "edge-1", relation: "rel-1", ends: [{ role: "source", occurrence: "occ-1" }, { role: "target", occurrence: "occ-2" }] }] }], digests: { document: "1".repeat(64), projection: {} }, ...extra });
+const P = (origin = "tool-file", at?: string, ref?: string): AnyDoc => ({ origin, ...(at ? { at } : {}), ...(ref ? { ref } : {}) });
+const entry = (fields: AnyDoc, provenance: AnyDoc, subject = "entity/ent-1", kind = "entity"): AnyDoc => ({ subject, kind, fields, provenance });
+const docWith = (e: AnyDoc): AnyDoc => base({ metadata: [e] });
+const T0 = "2026-01-01T00:00:00Z"; const T1 = "2026-01-02T00:00:00Z"; const T9 = "2026-01-09T00:00:00Z";
+const bytesOf = (v: unknown): number => new TextEncoder().encode(canonicalBytes(v)).length;
+const hover = (doc: unknown, occ = "occ-1", locale?: string): AnyDoc => hoverFor(doc as AnyDoc, "view-main", occ, locale) as AnyDoc;
+const REGISTRY: readonly MetadataTypeDeclaration[] = [{ profile: "p", type: "box", attributes: [{ name: "alias", kind: "text", maxLength: 50 }, { name: "description", kind: "text", maxLength: 600 }] }];
+describe("MH3 hover projection", () => {
+  it("yields the bounded described payload for a node, leaves digests untouched, and agrees across occurrences", () => {
+    const e = entry({ description: [{ text: "Hello world" }], alias: "Alpha", keywords: ["k1"], taggedValues: [{ key: "misc", value: "x" }] }, { "description#,0": P(), alias: P(), "keywords#k1": P(), "taggedValues#misc,,0": P() });
+    const doc = docWith(e); const before = [semanticFacetDigest(doc), viewsFacetDigest(doc), geometryFacetDigest(doc), metadataFacetDigest(doc)];
+    const payload = hover(doc);
+    expect(payload).toEqual({ described: true, title: "First", description: "Hello world", rows: [{ key: "alias", value: "Alpha" }], keywords: ["k1"], taggedValues: [{ key: "misc", value: "x" }], provenance: "tool-file", truncated: false });
+    expect(bytesOf(payload)).toBeLessThanOrEqual(2048);
+    expect([semanticFacetDigest(doc), viewsFacetDigest(doc), geometryFacetDigest(doc), metadataFacetDigest(doc)]).toEqual(before);
+    expect(hover(doc, "occ-2")).toEqual(payload);
+    const folded = base({ metadata: [e] }); folded.views[0].nodes[0] = { occurrence: "occ-1", entity: "ent-1", parent: "occ-2", collapsed: true };
+    expect(hover(folded)).toEqual(payload);
+    const relEntry = entry({ description: [{ text: "Link notes" }] }, { "description#,0": P("manual", T1) }, "relation/rel-1", "relation");
+    const relPayload = hover(base({ metadata: [relEntry] }), "edge-1");
+    expect(relPayload.title).toBe("RelOne"); expect(relPayload.description).toBe("Link notes"); expect(relPayload.provenance).toBe(`manual ${T1}`);
+  });
+  it("returns described:false for undescribed, conflicted-only and author-only nodes, while downgrade still refuses author-only", () => {
+    expect(hover(base())).toEqual({ described: false });
+    expect(hover(docWith(entry({ author: "Ada" }, { author: P() })))).toEqual({ described: false });
+    expect((downgradePivotDocument(docWith(entry({ author: "Ada" }, { author: P() }))) as AnyDoc).diagnostics.map((d: AnyDoc) => d.code)).toContain("codec-metadata-downgrade-loss");
+    const tie = projectMetadata(base(), [entry({ alias: "AlphaVal" }, { alias: P("tool-file", T0) }), entry({ alias: "BetaVal" }, { alias: P("tool-file", T0) })], REGISTRY);
+    expect(tie.status).toBe("ok"); if (tie.status === "ok") expect(hover(tie.pivot)).toEqual({ described: false });
+  });
+  it("selects description by locale chain: exact, primary subtag, untagged, then first in E4 order", () => {
+    const e = entry({ description: [{ lang: "fr", text: "Bonjour" }, { text: "Hello" }, { lang: "en", text: "Hello en" }] }, { "description#fr,0": P(), "description#,0": P(), "description#en,0": P() });
+    const doc = docWith(e);
+    expect(hover(doc).description).toBe("Hello"); expect(hover(doc, "occ-1", "fr").description).toBe("Bonjour");
+    expect(hover(doc, "occ-1", "FR-ca").description).toBe("Bonjour"); expect(hover(doc, "occ-1", "en-GB").description).toBe("Hello en");
+    expect(hover(doc, "occ-1", "de").description).toBe("Hello");
+    const exact = entry({ description: [{ lang: "fr-CA", text: "Allo" }, { lang: "fr", text: "Bonjour" }] }, { "description#fr-CA,0": P(), "description#fr,0": P() });
+    expect(hover(docWith(exact), "occ-1", "fr-ca").description).toBe("Allo");
+    const untaggedless = entry({ description: [{ lang: "fr", text: "Bonjour" }, { lang: "en", text: "Hello en" }] }, { "description#fr,0": P(), "description#en,0": P() });
+    expect(hover(docWith(untaggedless)).description).toBe("Hello en");
+  });
+  it("shows promoted attributes with their provenance, and reads facet description before the scalar attribute (E6)", () => {
+    const cand = entry({ description: [{ text: "Hello" }, { lang: "fr", text: "Bonjour" }], taggedValues: [{ key: "alias", value: "Alpha" }] }, { "description#,0": P(), "description#fr,0": P(), "taggedValues#alias,,0": P("manual", T1) });
+    const result = projectMetadata(base(), [cand], REGISTRY); expect(result.status).toBe("ok"); if (result.status !== "ok") return;
+    expect(result.pivot.elements[0]!.attributes.description).toBe("Hello");
+    const payload = hover(result.pivot);
+    expect(payload.description).toBe("Hello"); expect(payload.rows).toEqual([{ key: "alias", value: "Alpha" }]); expect(payload.provenance).toBe(`manual ${T1}`);
+    expect(hover(result.pivot, "occ-1", "fr").description).toBe("Bonjour");
+  });
+  it("caps excerpt, rows, keywords and tagged values, then byte-trims multibyte text by whole code points", () => {
+    const fields: AnyDoc = { description: [{ text: "é".repeat(600) }], alias: "a".repeat(200), keywords: Array.from({ length: 8 }, (_, i) => `k${i}`), taggedValues: Array.from({ length: 6 }, (_, i) => ({ key: `t${i}`, value: "v".repeat(200) })) };
+    const provenance: AnyDoc = { "description#,0": P(), alias: P() };
+    for (let i = 0; i < 8; i += 1) provenance[`keywords#k${i}`] = P();
+    for (let i = 0; i < 6; i += 1) provenance[`taggedValues#t${i},,0`] = P();
+    const payload = hover(docWith(entry(fields, provenance)));
+    expect(Array.from(payload.description as string)).toHaveLength(480); expect(payload.rows[0].value).toHaveLength(160);
+    expect(payload.keywords).toHaveLength(6); expect(payload.taggedValues).toHaveLength(4);
+    expect(payload.truncated).toBe(true); expect(bytesOf(payload)).toBeLessThanOrEqual(2048);
+    const wide = base({ elements: [el("ent-1", "😀".repeat(300)), el("ent-2")], metadata: [entry({ description: [{ text: "😀".repeat(480) }] }, { "description#,0": P() })] });
+    const widePayload = hover(wide);
+    expect(bytesOf(widePayload)).toBeLessThanOrEqual(2048); expect(widePayload.truncated).toBe(true);
+    expect(Array.from(widePayload.description as string).join("")).toBe(widePayload.description);
+    expect(Array.from(widePayload.description as string).length).toBeLessThan(480); expect(widePayload.title).toBe("😀".repeat(300));
+    expect(JSON.parse(canonicalBytes(widePayload))).toEqual(widePayload);
+    const escaped = docWith(entry({ description: [{ text: "a\"\\\n😀".repeat(300) }], alias: "\"\\".repeat(100) }, { "description#,0": P(), alias: P() }));
+    const escapedPayload = hover(escaped);
+    expect(bytesOf(escapedPayload)).toBeLessThanOrEqual(2048);
+    expect(JSON.parse(canonicalBytes(escapedPayload))).toEqual(escapedPayload);
+  });
+  it("picks the provenance winner by present-at, later-at then origin, under every permutation", () => {
+    const a = entry({ description: [{ text: "Notes" }], alias: "Alpha" }, { "description#,0": P("manual"), alias: P("tool-file", T1) });
+    const b = entry({ alias: "Alpha", description: [{ text: "Notes" }] }, { alias: P("tool-file", T1), "description#,0": P("manual") });
+    expect(hover(docWith(a)).provenance).toBe(`tool-file ${T1}`); expect(hover(docWith(b))).toEqual(hover(docWith(a)));
+    const tied = entry({ description: [{ text: "Notes" }], alias: "Alpha" }, { "description#,0": P("tool-file", T1), alias: P("manual", T1) });
+    expect(hover(docWith(tied)).provenance).toBe(`manual ${T1}`);
+    const dateless = entry({ description: [{ text: "Notes" }], alias: "Alpha" }, { "description#,0": P("tool-file"), alias: P("tool-file") });
+    expect(hover(docWith(dateless)).provenance).toBe("tool-file");
+    const cands = [entry({ alias: "Alpha" }, { alias: P("manual", T0) }), entry({ description: [{ text: "Notes" }] }, { "description#,0": P("tool-file", T1) })];
+    const r1 = projectMetadata(base(), cands, REGISTRY); const r2 = projectMetadata(base(), [...cands].reverse(), REGISTRY);
+    expect(r1.status).toBe("ok"); expect(r2.status).toBe("ok");
+    if (r1.status === "ok" && r2.status === "ok") { expect(hover(r2.pivot)).toEqual(hover(r1.pivot)); expect(hover(r1.pivot).provenance).toBe(`tool-file ${T1}`); }
+  });
+  it("recomputes the provenance line from survivors when byte trimming drops the newest field", () => {
+    const tagged = [1, 2, 3, 4].map((i) => ({ key: `t${i}`, value: "😀".repeat(160) }));
+    const provenance: AnyDoc = { alias: P("tool-file", T0) };
+    for (const t of tagged) provenance[`taggedValues#${t.key},,0`] = t.key === "t4" ? P("manual", T9) : P("tool-file", T0);
+    const payload = hover(docWith(entry({ alias: "Alpha", taggedValues: tagged }, provenance)));
+    expect(payload.truncated).toBe(true); expect(bytesOf(payload)).toBeLessThanOrEqual(2048);
+    expect(payload.taggedValues.map((r: AnyDoc) => r.key)).toEqual(["t1", "t2"]);
+    expect(payload.provenance).toBe(`tool-file ${T0}`);
+  });
+  it("never throws on unknown or malformed input", () => {
+    const doc = docWith(entry({ alias: "Alpha" }, { alias: P() }));
+    expect(hover(doc, "occ-1")).toMatchObject({ described: true });
+    expect(hoverFor(doc, "no-view", "occ-1")).toEqual({ described: false });
+    expect(hover(doc, "no-occ")).toEqual({ described: false });
+    expect(hoverFor(null as AnyDoc, "view-main", "occ-1")).toEqual({ described: false });
+    expect(hover(docWith(entry({ alias: 42 }, {})))).toEqual({ described: false });
+    expect(hover(docWith(entry({ description: [{ text: "   " }] }, { "description#,0": P() })))).toEqual({ described: false });
+  });
+});
