@@ -1,0 +1,27 @@
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" identifier="086313458cb70543e3b43b1325168d8a" version="1">
+  <name>OEF R05 Witness</name>
+  <elements>
+    <element identifier="3e8bc3b79cd5d29e5e695cb11369b458" xsi:type="Grouping"><name>Zone</name></element>
+    <element identifier="65bbdc3d24897f0b59e81418f267851a" xsi:type="Node"><name>Host</name></element>
+    <element identifier="7ebf7e27e46ae907e62ba1288f85bf28" xsi:type="SystemSoftware"><name>Kernel</name></element>
+  </elements>
+  <relationships>
+    <relationship identifier="121155b0d346c1840507eba245d21fa9" xsi:type="Aggregation" source="3e8bc3b79cd5d29e5e695cb11369b458" target="65bbdc3d24897f0b59e81418f267851a"/>
+    <relationship identifier="99b6af2cd727275919e0a8b7b0dcc224" xsi:type="Composition" source="65bbdc3d24897f0b59e81418f267851a" target="7ebf7e27e46ae907e62ba1288f85bf28"/>
+  </relationships>
+  <diagrams>
+    <diagram identifier="90a7aa4da3e5d65c4cbb8850ced195e2" viewpoint="Technology">
+      <name>Nesting View</name>
+      <node identifier="e30d8622c8a337990da1785cf02efc97" elementRef="3e8bc3b79cd5d29e5e695cb11369b458">
+        <bounds x="0" y="0" width="240" height="160"/>
+        <node identifier="a7f4c23f7f1f9674117ff266d3260516" elementRef="65bbdc3d24897f0b59e81418f267851a">
+          <bounds x="20" y="20" width="180" height="110"/>
+          <node identifier="eb53afbd07e88dec1a3ef25b9bb44daf" elementRef="7ebf7e27e46ae907e62ba1288f85bf28">
+            <bounds x="40" y="40" width="120" height="60"/>
+          </node>
+        </node>
+      </node>
+      <connection identifier="e72fed99b977b456a57d3254a6b3a7f0" relationshipRef="99b6af2cd727275919e0a8b7b0dcc224" source="a7f4c23f7f1f9674117ff266d3260516" target="eb53afbd07e88dec1a3ef25b9bb44daf"/>
+    </diagram>
+  </diagrams>
+</model>
