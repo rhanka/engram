@@ -107,6 +107,7 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
   const derivedExempt = new Set<string>(options?.bindings === undefined ? d5Sources : []);
   if (options?.state !== undefined) {
     const extBySource = new Map(extIds.map((item) => [item.ref.sourceId, item.ref.extender] as const));
+    for (const ext of extensions) for (const id of ext.extracted) if (!extBySource.has(id)) extBySource.set(id, ext.extender);
     const resolveInput = modelIds.map((item) => ({ ...item, ref: { ...item.ref, extender: extBySource.get(item.ref.sourceId) ?? item.ref.extender } }));
     const resolved = resolveSparxIds({ expect: STATE_EXPECT, prior: options.state, presented: resolveInput });
     if (resolved.status !== "ok") return resolved;
