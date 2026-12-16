@@ -34,6 +34,7 @@ export function semanticProjectionOf(pivot: PivotDocument, sidecars: OefProjecti
   const names = [...(sidecars.names ?? [])].map((n) => ({ subject: n.subject, text: n.text, lang: n.lang ?? null, seq: n.seq ?? null })).sort((a, b) => compareCodePoints(a.subject, b.subject) || (a.seq ?? -1) - (b.seq ?? -1) || compareCodePoints(a.lang ?? "", b.lang ?? "") || compareCodePoints(a.text, b.text));
   const extensions = [...(sidecars.extensions?.extensions ?? [])].sort((a, b) => compareCodePoints(a.id, b.id)).map((e) => ({ id: e.id, namespace: e.namespace, digest: e.digest }));
   return {
+    documentId: typeof pivot?.source?.documentId === "string" ? pivot.source.documentId : "",
     profiles: [...pivot.profiles].sort((a, b) => compareCodePoints(a.id, b.id)),
     elements: [...pivot.elements].sort((a, b) => compareCodePoints(a.entity, b.entity)).map((e) => ({ entity: e.entity, profile: e.profile, type: e.type, name: e.name, attributes: e.attributes, parts: e.parts, owner: e.owner ?? null })),
     relations: [...pivot.relations].sort((a, b) => compareCodePoints(a.relation, b.relation)).map((r) => ({ relation: r.relation, profile: r.profile, type: r.type, name: r.name ?? null, attributes: r.attributes, ends: r.ends, owner: r.owner ?? null })),
