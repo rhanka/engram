@@ -1,0 +1,20 @@
+id: example-ex-erd
+version: 1
+
+node_types:
+  LogicalEntity:
+    registry: entities
+  LogicalAttribute:
+    registry: attributes
+
+registries:
+  entities:
+    source: entities
+    id_column: id
+    label_column: label
+    node_type: LogicalEntity
+  attributes:
+    source: attributes
+    id_column: id
+    label_column: label
+    node_type: LogicalAttribute

@@ -1,0 +1,41 @@
+id: example-ex-mig
+version: 1
+
+node_types:
+  Plateau:
+    registry: plateaus
+  Gap:
+    registry: gaps
+  Deliverable:
+    registry: deliverables
+  ImplementationEvent:
+    registry: implementation_events
+  WorkPackage:
+    registry: work_packages
+
+registries:
+  plateaus:
+    source: plateaus
+    id_column: id
+    label_column: label
+    node_type: Plateau
+  gaps:
+    source: gaps
+    id_column: id
+    label_column: label
+    node_type: Gap
+  deliverables:
+    source: deliverables
+    id_column: id
+    label_column: label
+    node_type: Deliverable
+  implementation_events:
+    source: implementation_events
+    id_column: id
+    label_column: label
+    node_type: ImplementationEvent
+  work_packages:
+    source: work_packages
+    id_column: id
+    label_column: label
+    node_type: WorkPackage

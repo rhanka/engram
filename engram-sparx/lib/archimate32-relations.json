@@ -1,0 +1,3939 @@
+{
+  "format": "engram-sparx-archimate-relations/1",
+  "source": {
+    "project": "Archi (archimatetool/archi)",
+    "tag": "release_5.12.1",
+    "commit": "2e3c4235acce74aeeedba8026b7c721d16b0cf84",
+    "path": "com.archimatetool.model/model/relationships.xml",
+    "url": "https://raw.githubusercontent.com/archimatetool/archi/2e3c4235acce74aeeedba8026b7c721d16b0cf84/com.archimatetool.model/model/relationships.xml",
+    "sha256": "82cc8d11b174f3edf700fc8d6e3e061d4d9d8e65e5ec0f3c323d94f98a2681e7",
+    "keysPath": "com.archimatetool.model/model/relationships-keys.xml",
+    "keysSha256": "19d86924efc3364d26c162fe4e6643f37fd9493a0effc80ce5e2aa648fb6803e",
+    "matrixVersion": "3.2",
+    "licence": "MIT (com.archimatetool.model/LICENSE.txt at that commit: Copyright (c) 2013-2026 Phillip Beauvoir, Jean-Baptiste Sarrodie, The Open Group; permission notice included by reference to that file)",
+    "kept": "only the derived fact table below (which relationship Archi's ArchiMate 3.2 matrix allows between two of the supported element types); not Archi's file",
+    "normative": "Archi's matrix implements Appendix B of the ArchiMate 3.2 specification; it is not checked here against the normative text (README, Assumed)"
+  },
+  "elements": [
+    "BusinessObject",
+    "DataObject",
+    "Contract",
+    "Grouping",
+    "ApplicationComponent",
+    "ApplicationFunction",
+    "Gap",
+    "Principle",
+    "Constraint",
+    "Assessment",
+    "ApplicationInterface",
+    "Plateau",
+    "WorkPackage",
+    "Deliverable",
+    "ImplementationEvent",
+    "BusinessProcess",
+    "BusinessRole",
+    "BusinessActor",
+    "BusinessFunction",
+    "BusinessService",
+    "BusinessInterface",
+    "BusinessCollaboration",
+    "Capability",
+    "ValueStream",
+    "Value",
+    "Driver",
+    "Stakeholder",
+    "Goal",
+    "Outcome"
+  ],
+  "relations": [
+    "Association",
+    "Composition",
+    "Aggregation",
+    "Specialization",
+    "Realization",
+    "Flow",
+    "Access",
+    "Serving",
+    "Triggering",
+    "Assignment",
+    "Influence"
+  ],
+  "allowed": {
+    "BusinessObject": {
+      "BusinessObject": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization"
+      ],
+      "DataObject": [
+        "Association"
+      ],
+      "Contract": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association"
+      ],
+      "ApplicationFunction": [
+        "Association"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association"
+      ],
+      "BusinessRole": [
+        "Association"
+      ],
+      "BusinessActor": [
+        "Association"
+      ],
+      "BusinessFunction": [
+        "Association"
+      ],
+      "BusinessService": [
+        "Association"
+      ],
+      "BusinessInterface": [
+        "Association"
+      ],
+      "BusinessCollaboration": [
+        "Association"
+      ],
+      "Capability": [
+        "Association",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "DataObject": {
+      "BusinessObject": [
+        "Association",
+        "Realization"
+      ],
+      "DataObject": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization"
+      ],
+      "Contract": [
+        "Association",
+        "Realization"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association"
+      ],
+      "ApplicationFunction": [
+        "Association"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association"
+      ],
+      "BusinessRole": [
+        "Association"
+      ],
+      "BusinessActor": [
+        "Association"
+      ],
+      "BusinessFunction": [
+        "Association"
+      ],
+      "BusinessService": [
+        "Association"
+      ],
+      "BusinessInterface": [
+        "Association"
+      ],
+      "BusinessCollaboration": [
+        "Association"
+      ],
+      "Capability": [
+        "Association",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "Contract": {
+      "BusinessObject": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization"
+      ],
+      "DataObject": [
+        "Association"
+      ],
+      "Contract": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association"
+      ],
+      "ApplicationFunction": [
+        "Association"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association"
+      ],
+      "BusinessRole": [
+        "Association"
+      ],
+      "BusinessActor": [
+        "Association"
+      ],
+      "BusinessFunction": [
+        "Association"
+      ],
+      "BusinessService": [
+        "Association"
+      ],
+      "BusinessInterface": [
+        "Association"
+      ],
+      "BusinessCollaboration": [
+        "Association"
+      ],
+      "Capability": [
+        "Association",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "Grouping": {
+      "BusinessObject": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Access"
+      ],
+      "DataObject": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Access"
+      ],
+      "Contract": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Access"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Access",
+        "Serving",
+        "Triggering",
+        "Assignment",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "ApplicationFunction": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "Gap": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization"
+      ],
+      "Principle": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Plateau": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Triggering"
+      ],
+      "WorkPackage": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Triggering",
+        "Assignment"
+      ],
+      "Deliverable": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Access"
+      ],
+      "ImplementationEvent": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessProcess": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessRole": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessActor": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessFunction": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessService": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessInterface": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessCollaboration": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "Capability": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "ValueStream": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "Value": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Assignment",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "ApplicationComponent": {
+      "BusinessObject": [
+        "Association",
+        "Access"
+      ],
+      "DataObject": [
+        "Association",
+        "Access"
+      ],
+      "Contract": [
+        "Association",
+        "Access"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Access",
+        "Serving",
+        "Triggering",
+        "Assignment",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "ApplicationFunction": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessRole": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessActor": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessFunction": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessService": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessInterface": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessCollaboration": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Capability": [
+        "Association",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "ApplicationFunction": {
+      "BusinessObject": [
+        "Association",
+        "Access"
+      ],
+      "DataObject": [
+        "Association",
+        "Access"
+      ],
+      "Contract": [
+        "Association",
+        "Access"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Access",
+        "Serving",
+        "Triggering",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "ApplicationFunction": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessRole": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessActor": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessFunction": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessService": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessInterface": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessCollaboration": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Capability": [
+        "Association",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "Gap": {
+      "BusinessObject": [
+        "Association"
+      ],
+      "DataObject": [
+        "Association"
+      ],
+      "Contract": [
+        "Association"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization"
+      ],
+      "ApplicationComponent": [
+        "Association"
+      ],
+      "ApplicationFunction": [
+        "Association"
+      ],
+      "Gap": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization"
+      ],
+      "Principle": [
+        "Association"
+      ],
+      "Constraint": [
+        "Association"
+      ],
+      "Assessment": [
+        "Association"
+      ],
+      "ApplicationInterface": [
+        "Association"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association"
+      ],
+      "BusinessRole": [
+        "Association"
+      ],
+      "BusinessActor": [
+        "Association"
+      ],
+      "BusinessFunction": [
+        "Association"
+      ],
+      "BusinessService": [
+        "Association"
+      ],
+      "BusinessInterface": [
+        "Association"
+      ],
+      "BusinessCollaboration": [
+        "Association"
+      ],
+      "Capability": [
+        "Association"
+      ],
+      "ValueStream": [
+        "Association"
+      ],
+      "Value": [
+        "Association"
+      ],
+      "Driver": [
+        "Association"
+      ],
+      "Stakeholder": [
+        "Association"
+      ],
+      "Goal": [
+        "Association"
+      ],
+      "Outcome": [
+        "Association"
+      ]
+    },
+    "Principle": {
+      "BusinessObject": [
+        "Association"
+      ],
+      "DataObject": [
+        "Association"
+      ],
+      "Contract": [
+        "Association"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association"
+      ],
+      "ApplicationFunction": [
+        "Association"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association"
+      ],
+      "BusinessRole": [
+        "Association"
+      ],
+      "BusinessActor": [
+        "Association"
+      ],
+      "BusinessFunction": [
+        "Association"
+      ],
+      "BusinessService": [
+        "Association"
+      ],
+      "BusinessInterface": [
+        "Association"
+      ],
+      "BusinessCollaboration": [
+        "Association"
+      ],
+      "Capability": [
+        "Association"
+      ],
+      "ValueStream": [
+        "Association"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "Constraint": {
+      "BusinessObject": [
+        "Association"
+      ],
+      "DataObject": [
+        "Association"
+      ],
+      "Contract": [
+        "Association"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association"
+      ],
+      "ApplicationFunction": [
+        "Association"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association"
+      ],
+      "BusinessRole": [
+        "Association"
+      ],
+      "BusinessActor": [
+        "Association"
+      ],
+      "BusinessFunction": [
+        "Association"
+      ],
+      "BusinessService": [
+        "Association"
+      ],
+      "BusinessInterface": [
+        "Association"
+      ],
+      "BusinessCollaboration": [
+        "Association"
+      ],
+      "Capability": [
+        "Association"
+      ],
+      "ValueStream": [
+        "Association"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "Assessment": {
+      "BusinessObject": [
+        "Association"
+      ],
+      "DataObject": [
+        "Association"
+      ],
+      "Contract": [
+        "Association"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association"
+      ],
+      "ApplicationFunction": [
+        "Association"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association"
+      ],
+      "BusinessRole": [
+        "Association"
+      ],
+      "BusinessActor": [
+        "Association"
+      ],
+      "BusinessFunction": [
+        "Association"
+      ],
+      "BusinessService": [
+        "Association"
+      ],
+      "BusinessInterface": [
+        "Association"
+      ],
+      "BusinessCollaboration": [
+        "Association"
+      ],
+      "Capability": [
+        "Association"
+      ],
+      "ValueStream": [
+        "Association"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Influence"
+      ]
+    },
+    "ApplicationInterface": {
+      "BusinessObject": [
+        "Association",
+        "Access"
+      ],
+      "DataObject": [
+        "Association",
+        "Access"
+      ],
+      "Contract": [
+        "Association",
+        "Access"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Access",
+        "Serving",
+        "Triggering",
+        "Assignment",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "ApplicationFunction": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessRole": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessActor": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessFunction": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessService": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessInterface": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessCollaboration": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Capability": [
+        "Association",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "Plateau": {
+      "BusinessObject": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization"
+      ],
+      "DataObject": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization"
+      ],
+      "Contract": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Access",
+        "Triggering",
+        "Assignment",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization"
+      ],
+      "ApplicationFunction": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization"
+      ],
+      "Plateau": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Triggering"
+      ],
+      "WorkPackage": [
+        "Association",
+        "Flow",
+        "Triggering"
+      ],
+      "Deliverable": [
+        "Association",
+        "Access"
+      ],
+      "ImplementationEvent": [
+        "Association",
+        "Flow",
+        "Triggering"
+      ],
+      "BusinessProcess": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization"
+      ],
+      "BusinessRole": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization"
+      ],
+      "BusinessActor": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization"
+      ],
+      "BusinessFunction": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization"
+      ],
+      "BusinessService": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization"
+      ],
+      "BusinessInterface": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization"
+      ],
+      "BusinessCollaboration": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization"
+      ],
+      "Capability": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Realization",
+        "Assignment",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "WorkPackage": {
+      "BusinessObject": [
+        "Association",
+        "Realization"
+      ],
+      "DataObject": [
+        "Association",
+        "Realization"
+      ],
+      "Contract": [
+        "Association",
+        "Realization"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Access",
+        "Triggering",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association",
+        "Realization"
+      ],
+      "ApplicationFunction": [
+        "Association",
+        "Realization"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association",
+        "Realization"
+      ],
+      "Plateau": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Triggering"
+      ],
+      "WorkPackage": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Triggering"
+      ],
+      "Deliverable": [
+        "Association",
+        "Realization",
+        "Access"
+      ],
+      "ImplementationEvent": [
+        "Association",
+        "Flow",
+        "Triggering"
+      ],
+      "BusinessProcess": [
+        "Association",
+        "Realization"
+      ],
+      "BusinessRole": [
+        "Association",
+        "Realization"
+      ],
+      "BusinessActor": [
+        "Association",
+        "Realization"
+      ],
+      "BusinessFunction": [
+        "Association",
+        "Realization"
+      ],
+      "BusinessService": [
+        "Association",
+        "Realization"
+      ],
+      "BusinessInterface": [
+        "Association",
+        "Realization"
+      ],
+      "BusinessCollaboration": [
+        "Association",
+        "Realization"
+      ],
+      "Capability": [
+        "Association",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "Deliverable": {
+      "BusinessObject": [
+        "Association",
+        "Realization"
+      ],
+      "DataObject": [
+        "Association",
+        "Realization"
+      ],
+      "Contract": [
+        "Association",
+        "Realization"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association",
+        "Realization"
+      ],
+      "ApplicationFunction": [
+        "Association",
+        "Realization"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association",
+        "Realization"
+      ],
+      "Plateau": [
+        "Association",
+        "Realization"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association",
+        "Realization"
+      ],
+      "BusinessRole": [
+        "Association",
+        "Realization"
+      ],
+      "BusinessActor": [
+        "Association",
+        "Realization"
+      ],
+      "BusinessFunction": [
+        "Association",
+        "Realization"
+      ],
+      "BusinessService": [
+        "Association",
+        "Realization"
+      ],
+      "BusinessInterface": [
+        "Association",
+        "Realization"
+      ],
+      "BusinessCollaboration": [
+        "Association",
+        "Realization"
+      ],
+      "Capability": [
+        "Association",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "ImplementationEvent": {
+      "BusinessObject": [
+        "Association"
+      ],
+      "DataObject": [
+        "Association"
+      ],
+      "Contract": [
+        "Association"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Access",
+        "Triggering",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association"
+      ],
+      "ApplicationFunction": [
+        "Association"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association"
+      ],
+      "Plateau": [
+        "Association",
+        "Flow",
+        "Triggering"
+      ],
+      "WorkPackage": [
+        "Association",
+        "Flow",
+        "Triggering"
+      ],
+      "Deliverable": [
+        "Association",
+        "Access"
+      ],
+      "ImplementationEvent": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Triggering"
+      ],
+      "BusinessProcess": [
+        "Association"
+      ],
+      "BusinessRole": [
+        "Association"
+      ],
+      "BusinessActor": [
+        "Association"
+      ],
+      "BusinessFunction": [
+        "Association"
+      ],
+      "BusinessService": [
+        "Association"
+      ],
+      "BusinessInterface": [
+        "Association"
+      ],
+      "BusinessCollaboration": [
+        "Association"
+      ],
+      "Capability": [
+        "Association"
+      ],
+      "ValueStream": [
+        "Association"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Influence"
+      ]
+    },
+    "BusinessProcess": {
+      "BusinessObject": [
+        "Association",
+        "Access"
+      ],
+      "DataObject": [
+        "Association",
+        "Access"
+      ],
+      "Contract": [
+        "Association",
+        "Access"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Access",
+        "Serving",
+        "Triggering",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "ApplicationFunction": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessRole": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessActor": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessFunction": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessService": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessInterface": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessCollaboration": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Capability": [
+        "Association",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "BusinessRole": {
+      "BusinessObject": [
+        "Association",
+        "Access"
+      ],
+      "DataObject": [
+        "Association",
+        "Access"
+      ],
+      "Contract": [
+        "Association",
+        "Access"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Access",
+        "Serving",
+        "Triggering",
+        "Assignment",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "ApplicationFunction": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association",
+        "Assignment"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association",
+        "Assignment"
+      ],
+      "BusinessProcess": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessRole": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessActor": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessFunction": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessService": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessInterface": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessCollaboration": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Capability": [
+        "Association",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Assignment",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "BusinessActor": {
+      "BusinessObject": [
+        "Association",
+        "Access"
+      ],
+      "DataObject": [
+        "Association",
+        "Access"
+      ],
+      "Contract": [
+        "Association",
+        "Access"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Access",
+        "Serving",
+        "Triggering",
+        "Assignment",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "ApplicationFunction": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association",
+        "Assignment"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association",
+        "Assignment"
+      ],
+      "BusinessProcess": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessRole": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessActor": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessFunction": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessService": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessInterface": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessCollaboration": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Capability": [
+        "Association",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Assignment",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "BusinessFunction": {
+      "BusinessObject": [
+        "Association",
+        "Access"
+      ],
+      "DataObject": [
+        "Association",
+        "Access"
+      ],
+      "Contract": [
+        "Association",
+        "Access"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Access",
+        "Serving",
+        "Triggering",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "ApplicationFunction": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessRole": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessActor": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessFunction": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessService": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessInterface": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessCollaboration": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Capability": [
+        "Association",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "BusinessService": {
+      "BusinessObject": [
+        "Association",
+        "Access"
+      ],
+      "DataObject": [
+        "Association",
+        "Access"
+      ],
+      "Contract": [
+        "Association",
+        "Access"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Access",
+        "Serving",
+        "Triggering",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "ApplicationFunction": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessRole": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessActor": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessFunction": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessService": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessInterface": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessCollaboration": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Capability": [
+        "Association",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "BusinessInterface": {
+      "BusinessObject": [
+        "Association",
+        "Access"
+      ],
+      "DataObject": [
+        "Association",
+        "Access"
+      ],
+      "Contract": [
+        "Association",
+        "Access"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Access",
+        "Serving",
+        "Triggering",
+        "Assignment",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "ApplicationFunction": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessRole": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessActor": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessFunction": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessService": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessInterface": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessCollaboration": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Capability": [
+        "Association",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "BusinessCollaboration": {
+      "BusinessObject": [
+        "Association",
+        "Access"
+      ],
+      "DataObject": [
+        "Association",
+        "Access"
+      ],
+      "Contract": [
+        "Association",
+        "Access"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Access",
+        "Serving",
+        "Triggering",
+        "Assignment",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "ApplicationFunction": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association",
+        "Assignment"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association",
+        "Assignment"
+      ],
+      "BusinessProcess": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessRole": [
+        "Association",
+        "Aggregation",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessActor": [
+        "Association",
+        "Aggregation",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "BusinessFunction": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessService": [
+        "Association",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessInterface": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Assignment"
+      ],
+      "BusinessCollaboration": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Capability": [
+        "Association",
+        "Realization"
+      ],
+      "ValueStream": [
+        "Association",
+        "Realization"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Assignment",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "Capability": {
+      "BusinessObject": [
+        "Association"
+      ],
+      "DataObject": [
+        "Association"
+      ],
+      "Contract": [
+        "Association"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association"
+      ],
+      "ApplicationFunction": [
+        "Association"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association"
+      ],
+      "BusinessRole": [
+        "Association"
+      ],
+      "BusinessActor": [
+        "Association"
+      ],
+      "BusinessFunction": [
+        "Association"
+      ],
+      "BusinessService": [
+        "Association"
+      ],
+      "BusinessInterface": [
+        "Association"
+      ],
+      "BusinessCollaboration": [
+        "Association"
+      ],
+      "Capability": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "ValueStream": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "ValueStream": {
+      "BusinessObject": [
+        "Association"
+      ],
+      "DataObject": [
+        "Association"
+      ],
+      "Contract": [
+        "Association"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Flow",
+        "Serving",
+        "Triggering",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association"
+      ],
+      "ApplicationFunction": [
+        "Association"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association"
+      ],
+      "BusinessRole": [
+        "Association"
+      ],
+      "BusinessActor": [
+        "Association"
+      ],
+      "BusinessFunction": [
+        "Association"
+      ],
+      "BusinessService": [
+        "Association"
+      ],
+      "BusinessInterface": [
+        "Association"
+      ],
+      "BusinessCollaboration": [
+        "Association"
+      ],
+      "Capability": [
+        "Association",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "ValueStream": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Flow",
+        "Serving",
+        "Triggering"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Realization",
+        "Influence"
+      ]
+    },
+    "Value": {
+      "BusinessObject": [
+        "Association"
+      ],
+      "DataObject": [
+        "Association"
+      ],
+      "Contract": [
+        "Association"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association"
+      ],
+      "ApplicationFunction": [
+        "Association"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association"
+      ],
+      "BusinessRole": [
+        "Association"
+      ],
+      "BusinessActor": [
+        "Association"
+      ],
+      "BusinessFunction": [
+        "Association"
+      ],
+      "BusinessService": [
+        "Association"
+      ],
+      "BusinessInterface": [
+        "Association"
+      ],
+      "BusinessCollaboration": [
+        "Association"
+      ],
+      "Capability": [
+        "Association"
+      ],
+      "ValueStream": [
+        "Association"
+      ],
+      "Value": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Influence"
+      ]
+    },
+    "Driver": {
+      "BusinessObject": [
+        "Association"
+      ],
+      "DataObject": [
+        "Association"
+      ],
+      "Contract": [
+        "Association"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association"
+      ],
+      "ApplicationFunction": [
+        "Association"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association"
+      ],
+      "BusinessRole": [
+        "Association"
+      ],
+      "BusinessActor": [
+        "Association"
+      ],
+      "BusinessFunction": [
+        "Association"
+      ],
+      "BusinessService": [
+        "Association"
+      ],
+      "BusinessInterface": [
+        "Association"
+      ],
+      "BusinessCollaboration": [
+        "Association"
+      ],
+      "Capability": [
+        "Association"
+      ],
+      "ValueStream": [
+        "Association"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Influence"
+      ]
+    },
+    "Stakeholder": {
+      "BusinessObject": [
+        "Association"
+      ],
+      "DataObject": [
+        "Association"
+      ],
+      "Contract": [
+        "Association"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association"
+      ],
+      "ApplicationFunction": [
+        "Association"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association"
+      ],
+      "BusinessRole": [
+        "Association"
+      ],
+      "BusinessActor": [
+        "Association"
+      ],
+      "BusinessFunction": [
+        "Association"
+      ],
+      "BusinessService": [
+        "Association"
+      ],
+      "BusinessInterface": [
+        "Association"
+      ],
+      "BusinessCollaboration": [
+        "Association"
+      ],
+      "Capability": [
+        "Association"
+      ],
+      "ValueStream": [
+        "Association"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Influence"
+      ]
+    },
+    "Goal": {
+      "BusinessObject": [
+        "Association"
+      ],
+      "DataObject": [
+        "Association"
+      ],
+      "Contract": [
+        "Association"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association"
+      ],
+      "ApplicationFunction": [
+        "Association"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association"
+      ],
+      "BusinessRole": [
+        "Association"
+      ],
+      "BusinessActor": [
+        "Association"
+      ],
+      "BusinessFunction": [
+        "Association"
+      ],
+      "BusinessService": [
+        "Association"
+      ],
+      "BusinessInterface": [
+        "Association"
+      ],
+      "BusinessCollaboration": [
+        "Association"
+      ],
+      "Capability": [
+        "Association"
+      ],
+      "ValueStream": [
+        "Association"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Influence"
+      ]
+    },
+    "Outcome": {
+      "BusinessObject": [
+        "Association"
+      ],
+      "DataObject": [
+        "Association"
+      ],
+      "Contract": [
+        "Association"
+      ],
+      "Grouping": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Realization",
+        "Influence"
+      ],
+      "ApplicationComponent": [
+        "Association"
+      ],
+      "ApplicationFunction": [
+        "Association"
+      ],
+      "Gap": [
+        "Association"
+      ],
+      "Principle": [
+        "Association",
+        "Influence"
+      ],
+      "Constraint": [
+        "Association",
+        "Influence"
+      ],
+      "Assessment": [
+        "Association",
+        "Influence"
+      ],
+      "ApplicationInterface": [
+        "Association"
+      ],
+      "Plateau": [
+        "Association"
+      ],
+      "WorkPackage": [
+        "Association"
+      ],
+      "Deliverable": [
+        "Association"
+      ],
+      "ImplementationEvent": [
+        "Association"
+      ],
+      "BusinessProcess": [
+        "Association"
+      ],
+      "BusinessRole": [
+        "Association"
+      ],
+      "BusinessActor": [
+        "Association"
+      ],
+      "BusinessFunction": [
+        "Association"
+      ],
+      "BusinessService": [
+        "Association"
+      ],
+      "BusinessInterface": [
+        "Association"
+      ],
+      "BusinessCollaboration": [
+        "Association"
+      ],
+      "Capability": [
+        "Association"
+      ],
+      "ValueStream": [
+        "Association"
+      ],
+      "Value": [
+        "Association",
+        "Influence"
+      ],
+      "Driver": [
+        "Association",
+        "Influence"
+      ],
+      "Stakeholder": [
+        "Association",
+        "Influence"
+      ],
+      "Goal": [
+        "Association",
+        "Realization",
+        "Influence"
+      ],
+      "Outcome": [
+        "Association",
+        "Composition",
+        "Aggregation",
+        "Specialization",
+        "Influence"
+      ]
+    }
+  }
+}

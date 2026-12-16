@@ -1,0 +1,118 @@
+{
+  "id": "view-6",
+  "title": "View 6",
+  "elements": [
+    {
+      "id": "pl-c",
+      "type": "Plateau",
+      "name": "Charlie Plateau",
+      "parent": null,
+      "engram": {
+        "entry": "EX-MIG",
+        "id": "pl-c"
+      }
+    },
+    {
+      "id": "pl-d",
+      "type": "Plateau",
+      "name": "Delta Plateau",
+      "parent": null,
+      "engram": {
+        "entry": "EX-MIG",
+        "id": "pl-d"
+      }
+    },
+    {
+      "id": "gap-c",
+      "type": "Gap",
+      "name": "Delta Gap",
+      "parent": null,
+      "engram": {
+        "entry": "EX-MIG",
+        "id": "gap-c"
+      }
+    },
+    {
+      "id": "grp-c",
+      "type": "Grouping",
+      "name": "Golf Grouping",
+      "parent": null,
+      "engram": {
+        "entry": "EX-APP",
+        "id": "grp-c"
+      }
+    },
+    {
+      "id": "sys-i",
+      "type": "ApplicationComponent",
+      "name": "India ApplicationComponent",
+      "parent": "grp-c",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-i"
+      }
+    },
+    {
+      "id": "sys-j",
+      "type": "ApplicationComponent",
+      "name": "Juliett ApplicationComponent",
+      "parent": "grp-c",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-j"
+      }
+    }
+  ],
+  "relations": [
+    {
+      "id": "ex-app.r-28",
+      "type": "Aggregation",
+      "source": "grp-c",
+      "target": "sys-i",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-28"
+      }
+    },
+    {
+      "id": "ex-app.r-29",
+      "type": "Aggregation",
+      "source": "grp-c",
+      "target": "sys-j",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-29"
+      }
+    },
+    {
+      "id": "ex-mig.r-3",
+      "type": "Triggering",
+      "source": "pl-c",
+      "target": "pl-d",
+      "engram": {
+        "entry": "EX-MIG",
+        "id": "r-3"
+      }
+    },
+    {
+      "id": "ex-mig.r-8",
+      "type": "Association",
+      "source": "gap-c",
+      "target": "pl-c",
+      "engram": {
+        "entry": "EX-MIG",
+        "id": "r-8"
+      }
+    },
+    {
+      "id": "ex-mig.r-9",
+      "type": "Association",
+      "source": "gap-c",
+      "target": "pl-d",
+      "engram": {
+        "entry": "EX-MIG",
+        "id": "r-9"
+      }
+    }
+  ]
+}

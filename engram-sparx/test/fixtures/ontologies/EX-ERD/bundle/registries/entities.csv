@@ -1,0 +1,8 @@
+id,label,definition
+alpha,Alpha,Synthetic entity alpha.
+alphaName,AlphaName,Synthetic entity alphaName.
+charlie,Charlie,Synthetic entity charlie.
+charlieAddress,CharlieAddress,Synthetic entity charlieAddress.
+delta,Delta,Synthetic entity delta.
+echo,Echo,Synthetic entity echo.
+foxtrot,Foxtrot,Synthetic entity foxtrot.
