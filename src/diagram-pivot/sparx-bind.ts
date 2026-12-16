@@ -47,7 +47,8 @@ function foreignId(entry: LedgerEntry): string {
 
 // Binds `offered` for `lineage` over verified prior state, if any. Entries
 // already bound are reused only when offered byte-identical; entries of the
-// lineage not yet bound are created. The result body seals through
+// lineage not yet bound are created. A prior identifier map (lot SH2) is
+// carried through unchanged, never dropped. The result body seals through
 // sealSparxState; nothing here writes a shipped artefact.
 export function bindSparxBindings(
   prior: CodecState | undefined,
@@ -98,7 +99,7 @@ export function bindSparxBindings(
   const body: SparxStateBody = {
     format: CODEC_STATE_FORMAT,
     keys: [],
-    recordBindings: {},
+    recordBindings: opened?.body.recordBindings ?? {},
     bindings: checked.entries,
     baselines: Object.freeze(baselines.map((b) => Object.freeze({ ...b }))),
   };
