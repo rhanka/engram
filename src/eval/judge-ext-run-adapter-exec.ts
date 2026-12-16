@@ -1,13 +1,14 @@
 // L14bf (SPEC §9.1, §9.2, §9.4, §9.5, §13.4): execution composition over L14aa/L14ab/L14ba/L14bb/L13ag
 // without editing judge-run*.ts (L14bh).
 import { strictRecord } from "./judge-budget.js";
-import { resolveExtUnit, type ActionVote, type ResolvedExtUnit } from "./judge-action.js";
+import { resolveExtUnit, type ActionVote, type ResolvedExtUnit,
+  type ResolveExtUnitResult } from "./judge-action.js";
 import { ABSTAIN_ACTION } from "./judge-ext-reasons.js";
 import { ADAPTER_CODES, ADAPTER_IN_KEYS, adaptExtUnitsToRunPath, refuseAdapter,
   type ExtAdaptedUnit, type ExtRunAdapterPlan } from "./judge-ext-run-adapter-plan.js";
-import { operationalOf, parsePrimaryRows, parseSuppliedThird, parseVote, pickThird,
+import { coded, operationalOf, parsePrimaryRows, parseSuppliedThird, parseVote, pickThird,
   type ParsedPrimaryRow } from "./judge-ext-run-adapter-votes.js";
-import { projectExtUnresolvedLedger, strictUnresolvedUnitIds, type ExtPrimaryCategories,
+import { projectExtUnresolvedLedger, strictUnresolvedUnitIds, type ExtPrimaryRecords,
   type ExtUnitUnresolvedFacts, type ExtUnresolvedEntry } from "./judge-ext-run-ledger.js";
 import { planExtTieBreakPolicy, type ExtBudgetScope, type ExtDisagreementKind,
   type ExtPolicyOccurrence, type ExtTieBreakPolicyPlan } from "./judge-ext-tiebreak-policy.js";
@@ -35,6 +36,12 @@ export type ExtRunExecResult =
   | { readonly ok: false; readonly code: string; readonly reason: string };
 
 const EXEC_KEYS = [...ADAPTER_IN_KEYS, "budgetScope", "primaryVotes", "lookupCategoryCache", "dispatchThird"] as const;
+
+// L14ab/L14bb expose closed results; the outcome carries their unwrapped values and any refusal
+// keeps the reviewed code, raised as a value-carrying error through the single boundary below.
+type Valued<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly code: string };
+const valueOf = <T,>(result: Valued<T>, what: string): T => result.ok ? result.value : coded(result.code, what);
+const unitOf = (result: ResolveExtUnitResult): ResolvedExtUnit => result.ok ? result.unit : coded(result.code, "unit resolution refused");
 
 export async function executeExtRunAdapter(input: unknown): Promise<ExtRunExecResult> {
   try {
@@ -103,27 +110,29 @@ export async function executeExtRunAdapter(input: unknown): Promise<ExtRunExecRe
       liveMap.set(key, raw === null ? null : parseVote(raw, byTieKey.get(key)!.kind));
     }
     const ledgerFacts: ExtUnitUnresolvedFacts[] = [];
-    const primaryCats: ExtPrimaryCategories[] = [];
+    const primaryRecords: ExtPrimaryRecords[] = [];
     const units = rows.map((r) => {
       const tk = r.adapted.judgeKeys.tieBreaker;
       const [third, thirdSource] = pickThird(plan.tieBreakEnabled, r.disagreement, tk, r.adapted.unitId, cacheMap, liveMap, supplied);
-      const strict = resolveExtUnit("unanimous_2of2", r.primaryA, r.primaryB);
-      const majority = resolveExtUnit("majority_2of3", r.primaryA, r.primaryB, third);
+      const strict = unitOf(resolveExtUnit("unanimous_2of2", r.primaryA, r.primaryB));
+      const majority = unitOf(resolveExtUnit("majority_2of3", r.primaryA, r.primaryB, third));
       const op = operationalOf(r.operational, r.disagreement, third, plan, tk, planned.plan, liveMap);
       const abst = r.primaryA?.actionCategory === ABSTAIN_ACTION || r.primaryB?.actionCategory === ABSTAIN_ACTION || third?.actionCategory === ABSTAIN_ACTION;
       ledgerFacts.push({
         unitId: r.adapted.unitId, population: r.disagreement === "boolean" ? "boolean" : "category-only",
         ...(op === undefined ? {} : { operational: op }), consultedAbstention: abst, categoryUnresolved: majority.actionCategory === ABSTAIN_ACTION,
       });
-      primaryCats.push({
-        unitId: r.adapted.unitId, ...(r.primaryA === undefined ? {} : { primaryA: r.primaryA.actionCategory }),
-        ...(r.primaryB === undefined ? {} : { primaryB: r.primaryB.actionCategory }),
+      primaryRecords.push({
+        unitId: r.adapted.unitId,
+        ...(r.primaryA === undefined ? {} : { primaryA: { actionCategory: r.primaryA.actionCategory } }),
+        ...(r.primaryB === undefined ? {} : { primaryB: { actionCategory: r.primaryB.actionCategory } }),
       });
       return Object.freeze({ unitId: r.adapted.unitId, disagreement: r.disagreement, strict, majority, thirdSource });
     });
     const outcome: ExtRunExecOutcome = Object.freeze({
       plan, policy: planned.plan, attemptedLiveTieBreakCalls, units: Object.freeze(units),
-      unresolvedLedger: projectExtUnresolvedLedger(ledgerFacts), strictUnresolvedUnitIds: strictUnresolvedUnitIds(primaryCats),
+      unresolvedLedger: valueOf(projectExtUnresolvedLedger(ledgerFacts), "unresolved ledger projection refused"),
+      strictUnresolvedUnitIds: valueOf(strictUnresolvedUnitIds(primaryRecords), "strict unresolved units refused"),
     });
     return { ok: true, outcome };
   } catch (error) {
