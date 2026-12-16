@@ -1,44 +1,34 @@
-import type { CodecState } from "../port.js";
 import type { MetadataBinding, MetadataBindings } from "../metadata-bind.js";
-import { assertStateHasNoExtensions, type DocumentExtensionHolder } from "../sparx-ext.js";
-import { checkDuplicateIds, resolveSparxIds, type SparxDupVerdict, type SparxIdentifier } from "../sparx-ids.js";
+import { assertStateHasNoExtensions } from "../sparx-ext.js";
+import { checkDuplicateIds, resolveSparxIds, sparxBindingKey, type SparxDupVerdict, type SparxIdentifier } from "../sparx-ids.js";
 import { isRefusal } from "../sparx-ids-dup.js";
 import type { XmlElement } from "../xml-read.js";
 import { detectXmi } from "./xmi-detect.js";
-import { XMI_INVENTORY_PINS, XMI_PINNED_UML_NS, XMI_PINNED_XMI_NS, findXmiConstruct, verifyXmiInventoryPins, type XmiInventoryPins } from "./xmi-inventory.js";
+import { XMI_INVENTORY_PINS, XMI_PINNED_UML_NS, XMI_PINNED_XMI_NS, findXmiConstruct, verifyXmiInventoryPins } from "./xmi-inventory.js";
 import {
   admitExtensionElement, attrKey, collectExtensionIdentifiers, diagSort, localNameOf, refusedDiag, sealXmiExtensions,
-  type XmiAdmitDiagnostic, type XmiAdmitRefused,
+  type XmiAdmitDiagnostic,
 } from "./xmi-admit-metadata.js";
+import {
+  nextScope, resolveXmiType, validateXmiOptions,
+  type XmiAdmitOptions, type XmiAdmitResult, type XmiBoundItem,
+} from "./xmi-admit-options.js";
+
+export type { XmiAdmitOptions, XmiAdmitResult, XmiBoundItem } from "./xmi-admit-options.js";
 
 const XMLNS_NS = "http://www.w3.org/2000/xmlns/";
 const STATE_EXPECT = { codec: "xmi", version: "0.1.0" } as const;
 
-export interface XmiAdmitOptions {
-  readonly strict?: boolean; readonly mappedTagKeys?: readonly string[]; readonly state?: CodecState;
-  readonly bindings?: MetadataBindings; readonly tool?: string; readonly derivedIds?: Readonly<Record<string, readonly string[]>>; readonly pins?: XmiInventoryPins;
-}
-export interface XmiBoundItem {
-  readonly sourceId: string; readonly pivotKey: string; readonly part: "model" | "d2-cross-part";
-  readonly locations: readonly { readonly part: "model" | "extension"; readonly position: number }[];
-}
-export type XmiAdmitResult =
-  | {
-      readonly status: "ok"; readonly target: { readonly xmiVersion: "2.5.1"; readonly umlVersion: "2.5.1"; readonly tool: string };
-      readonly root: XmlElement; readonly verdicts: readonly SparxDupVerdict[]; readonly bound: readonly XmiBoundItem[];
-      readonly unbound: readonly SparxDupVerdict[]; readonly holder: DocumentExtensionHolder; readonly state?: CodecState; readonly bindings?: MetadataBindings;
-    }
-  | XmiAdmitRefused;
-
 const elementKey = (el: XmlElement): string => {
   const local = localNameOf(el.name);
   if (el.namespaceURI === XMI_PINNED_XMI_NS) return `xmi:${local}`;
-  if (el.namespaceURI === XMI_PINNED_UML_NS) return `uml:${local}`;
-  return el.namespaceURI === null ? local : `${el.namespaceURI}:${local}`;
+  return el.namespaceURI === XMI_PINNED_UML_NS ? `uml:${local}` : el.namespaceURI === null ? local : `${el.namespaceURI}:${local}`;
 };
 
 export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmitResult {
-  const pinCheck = verifyXmiInventoryPins(options?.pins ?? XMI_INVENTORY_PINS);
+  const optCheck = validateXmiOptions(options);
+  if (optCheck) return optCheck;
+  const pinCheck = verifyXmiInventoryPins(options?.pins === undefined ? XMI_INVENTORY_PINS : options.pins);
   if (pinCheck.status !== "ok") return pinCheck;
   if (options?.state !== undefined) {
     const stateCheck = assertStateHasNoExtensions(options.state, STATE_EXPECT);
@@ -50,12 +40,14 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
   const docEl = root.children.find((c): c is XmlElement => typeof c !== "string" && elementKey(c) === "xmi:Documentation");
   const tool = docEl?.attributes.find((a) => a.namespaceURI === null && localNameOf(a.name) === "exporter")?.value.trim() || options?.tool?.trim() || "SparxEA";
   const strict = options?.strict === true, mappedTags = options?.mappedTagKeys ? new Set(options.mappedTagKeys) : undefined;
-  const diags: XmiAdmitDiagnostic[] = [], modelIds: SparxIdentifier[] = [], extIds: SparxIdentifier[] = [];
+  const diags: XmiAdmitDiagnostic[] = [], extIds: SparxIdentifier[] = [];
+  const rawModel: { pos: number; local: string; xmiId: string; derivedFrom?: readonly string[] }[] = [];
   const extensions: { extender: string; element: XmlElement; extracted: readonly string[] }[] = [];
 
-  const walkModel = (el: XmlElement, path: string): void => {
+  const walkModel = (el: XmlElement, path: string, ns: ReadonlyMap<string, string>): void => {
     const ek = elementKey(el), entry = findXmiConstruct("model", ek);
     if (!entry) { diags.push(refusedDiag("graph-codec-out-of-scope", path, `unadmitted element: ${ek}`)); return; }
+    const scope = nextScope(ns, el);
     let xmiId: string | undefined, xmiType: string | undefined;
     for (const attr of el.attributes) {
       if (attr.namespaceURI === XMLNS_NS) continue;
@@ -64,17 +56,19 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
       if (ak === "xmi:type") xmiType = attr.value;
       if (!entry.attributes.includes(ak)) diags.push(refusedDiag(entry.handling === "metadata" ? "codec-metadata-unknown-field" : "graph-codec-out-of-scope", `${path}.@${ak}`, `unadmitted attribute: ${ak}`));
     }
-    if (xmiType !== undefined && entry.xmiTypes && !entry.xmiTypes.includes(xmiType)) diags.push(refusedDiag("graph-codec-out-of-scope", `${path}.@xmi:type`, `unadmitted xmi:type: ${xmiType}`));
+    if (xmiType !== undefined && entry.xmiTypes) {
+      const resolvedType = resolveXmiType(xmiType, scope);
+      if (!resolvedType || !entry.xmiTypes.includes(resolvedType)) diags.push(refusedDiag("graph-codec-out-of-scope", `${path}.@xmi:type`, `unadmitted xmi:type: ${xmiType}`));
+    }
     if (xmiId !== undefined) {
       if (xmiId.trim() === "") diags.push(refusedDiag("codec-input-invalid", `${path}.@xmi:id`, "xmi:id must be non-blank"));
-      else {
-        const pos = modelIds.length, derivedFrom = options?.derivedIds?.[`model:${pos}`] ?? options?.derivedIds?.[xmiId];
-        const preset = options?.bindings?.find((b) => b.dialect === "xmi-2.5.1" && b.tool === tool && b.sourceId === xmiId)?.pivotKey;
-        modelIds.push({ ref: { dialect: "xmi-2.5.1", tool, extender: "xmi", sourceId: xmiId }, part: "model", pivotKey: preset ?? `model/${localNameOf(el.name)}/${pos}`, ...(derivedFrom ? { derivedFrom } : {}) });
-      }
+      else rawModel.push({ pos: rawModel.length, local: localNameOf(el.name), xmiId, derivedFrom: options?.derivedIds?.[`model:${rawModel.length}`] ?? options?.derivedIds?.[xmiId] });
     }
     el.children.forEach((child, idx) => {
-      if (typeof child === "string") return;
+      if (typeof child === "string") {
+        if (child.trim() !== "" && !entry.allowText) diags.push(refusedDiag(entry.handling === "metadata" ? "codec-metadata-unknown-field" : "graph-codec-out-of-scope", `${path}.#text[${idx}]`, `unexpected text inside ${ek}`));
+        return;
+      }
       const ck = elementKey(child);
       if (!entry.children.includes(ck)) { diags.push(refusedDiag("graph-codec-out-of-scope", `${path}.${ck}[${idx}]`, `unadmitted child ${ck} inside ${ek}`)); return; }
       if (ck === "xmi:Extension") {
@@ -85,13 +79,21 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
         diags.push(...collected.opaque);
         extIds.push(...collected.defining);
         extensions.push({ extender, element: child, extracted: collected.extracted });
-      } else walkModel(child, `${path}.${ck}[${idx}]`);
+      } else walkModel(child, `${path}.${ck}[${idx}]`, scope);
     });
   };
-  walkModel(root, "xmi:XMI");
+  walkModel(root, "xmi:XMI", new Map());
   if (diags.length > 0) return { status: "refused", diagnostics: diagSort(diags) };
 
-  const dupRes = checkDuplicateIds([...modelIds, ...extIds.map((item) => ({ ...item, ref: { ...item.ref, extender: "xmi" } }))]);
+  const extBySource = new Map<string, string>();
+  for (const item of extIds) if (!extBySource.has(item.ref.sourceId)) extBySource.set(item.ref.sourceId, item.ref.extender);
+  const modelIds: SparxIdentifier[] = rawModel.map(({ pos, local, xmiId, derivedFrom }) => {
+    const extender = extBySource.get(xmiId) ?? "xmi";
+    const preset = options?.bindings?.find((b) => b.dialect === "xmi-2.5.1" && b.tool === tool && b.extender === extender && b.sourceId === xmiId)?.pivotKey;
+    return { ref: { dialect: "xmi-2.5.1", tool, extender, sourceId: xmiId }, part: "model", pivotKey: preset ?? `model/${local}/${pos}`, ...(derivedFrom ? { derivedFrom } : {}) };
+  });
+
+  const dupRes = checkDuplicateIds([...modelIds, ...extIds].map((item) => ({ ...item, ref: { ...item.ref, extender: "xmi" } })));
   if (dupRes.status !== "ok") return dupRes;
   const dupRefusals = dupRes.verdicts.filter(isRefusal).map((v) => v.diagnostic);
   if (dupRefusals.length > 0) return { status: "refused", diagnostics: diagSort(dupRefusals) };
@@ -106,16 +108,14 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
   const effectiveBindings: MetadataBinding[] = options?.bindings ? [...options.bindings] : [];
   const derivedExempt = new Set<string>(options?.bindings === undefined ? d5Sources : []);
   if (options?.state !== undefined) {
-    const extBySource = new Map(extIds.map((item) => [item.ref.sourceId, item.ref.extender] as const));
-    const resolveInput = modelIds.map((item) => ({ ...item, ref: { ...item.ref, extender: extBySource.get(item.ref.sourceId) ?? item.ref.extender } }));
-    const resolved = resolveSparxIds({ expect: STATE_EXPECT, prior: options.state, presented: resolveInput });
+    const resolved = resolveSparxIds({ expect: STATE_EXPECT, prior: options.state, presented: modelIds });
     if (resolved.status !== "ok") return resolved;
     nextState = resolved.state;
-    resolveInput.forEach((item, idx) => {
-      const outcome = resolved.outcomes.find((o) => o.pivotKey === item.pivotKey);
+    modelIds.forEach((item, idx) => {
+      const outcome = resolved.outcomes.find((o) => o.key === sparxBindingKey(item.ref));
       if (outcome?.binding === "derived") { derivedExempt.add(item.ref.sourceId); return; }
       if (!effectiveBindings.some((b) => b.dialect === "xmi-2.5.1" && b.tool === tool && b.extender === item.ref.extender && b.sourceId === item.ref.sourceId)) {
-        effectiveBindings.push({ dialect: "xmi-2.5.1", tool, extender: item.ref.extender, sourceId: item.ref.sourceId, pivotKey: outcome?.pivotKey ?? resolveInput[idx]!.pivotKey });
+        effectiveBindings.push({ dialect: "xmi-2.5.1", tool, extender: item.ref.extender, sourceId: item.ref.sourceId, pivotKey: outcome?.pivotKey ?? modelIds[idx]!.pivotKey });
       }
     });
   }
