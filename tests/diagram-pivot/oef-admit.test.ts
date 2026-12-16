@@ -29,7 +29,7 @@ const DEFS = `<propertyDefinitions><propertyDefinition identifier="p1" type="str
 const prop = (key: string) => `<element identifier="e1"><properties><property key="${key}" value="v"/></properties></element>`;
 
 /** One witness per inventory entry, and none missing: the case count is the inventory count. */
-const WITNESSES: Readonly<Record<string, string>> = {
+const WITNESSES: Record<string, string> = {
   "oef-model": "",
   "oef-model-identifier": "",
   "oef-model-version": "",
@@ -55,6 +55,9 @@ const WITNESSES: Readonly<Record<string, string>> = {
   "oef-relationship-source": SERVING,
   "oef-relationship-target": SERVING,
   "oef-relationship-access": `<relationship identifier="r2" xsi:type="Access" source="e1" target="e2" accessType="Read"/>`,
+  "oef-elements": `<elements>${ACTOR}</elements>`,
+  "oef-relationships": `<relationships>${SERVING}</relationships>`,
+  "oef-diagrams": `<diagrams><diagram identifier="d1"/></diagrams>`,
   "oef-extension": `<ext:sheet ext:row="1"><ext:cell>a</ext:cell></ext:sheet>`,
   "oef-diagram": `<diagram identifier="d1" viewpoint="Application">${NODE}${CONN}</diagram>`,
   "oef-diagram-identifier": `<diagram identifier="d1" viewpoint="Application">${NODE}</diagram>`,
@@ -90,6 +93,8 @@ const WITNESSES: Readonly<Record<string, string>> = {
   "oef-constraints": prop("constraint"),
   "oef-requirements": prop("requirement"),
 };
+for (const name of "ApplicationCollaboration ApplicationComponent ApplicationEvent ApplicationFunction ApplicationInteraction ApplicationInterface ApplicationProcess ApplicationService Artifact Assessment BusinessActor BusinessCollaboration BusinessEvent BusinessFunction BusinessInteraction BusinessInterface BusinessObject BusinessProcess BusinessRole BusinessService Capability CommunicationNetwork Constraint Contract CourseOfAction DataObject Deliverable Device DistributionNetwork Driver Equipment Facility Gap Goal Grouping ImplementationEvent Junction Location Material Meaning Node Outcome Path Plateau Principle Product Representation Requirement Resource Stakeholder SystemSoftware TechnologyCollaboration TechnologyEvent TechnologyFunction TechnologyInteraction TechnologyInterface TechnologyProcess TechnologyService Value ValueStream WorkPackage".split(" ")) WITNESSES[`oef-element-type-${name}`] = `<element identifier="e1" xsi:type="${name}"/>`;
+for (const name of "Access Aggregation Assignment Association Composition Flow Influence Realization Serving Specialization Triggering".split(" ")) WITNESSES[`oef-relationship-type-${name}`] = `<relationship identifier="r1" xsi:type="${name}" source="e1" target="e2"/>`;
 
 describe("oef closed admission (O2)", () => {
   it("has one import discriminator per inventory entry and no orphan witness", () => {

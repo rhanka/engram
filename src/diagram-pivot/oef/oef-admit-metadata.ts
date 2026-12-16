@@ -10,27 +10,18 @@
 // export proof is O4's.
 import type { CodecDiagnostic } from "../port.js";
 import { invalid } from "../check-internal.js";
-import { METADATA_FIELDS, type PivotMetadataStatus } from "../metadata-fields.js";
+import type { PivotMetadataStatus } from "../metadata-fields.js";
 import type { XmlElement } from "../xml-read.js";
+import { OEF_FIELD_ROUTES, OEF_STATUSES } from "./oef-admit-tables.js";
+import { OEF_NAMESPACE } from "./oef-detect.js";
 import { entryFor } from "./oef-inventory.js";
 import type { OefInventoryEntry, OefObservation } from "./oef-inventory.js";
 
-const XML = "http://www.w3.org/XML/1998/namespace";
-/** The frozen route of one source key to one facet field (erratum E3). */
-export const OEF_FIELD_ROUTES: Readonly<Record<string, string>> = Object.freeze({
-  alias: "alias", stereotype: "stereotype", status: "status", version: "version", phase: "phase",
-  author: "author", created: "created", modified: "modified", keyword: "keywords",
-  document: "documents", constraint: "constraints", requirement: "constraints",
-});
-/** The closed lifecycle enum of the facet: a tool status outside it is kept as
- * a tagged value under its original key, never coerced (§1). */
-export const OEF_STATUSES: readonly PivotMetadataStatus[] = Object.freeze(["draft", "proposed", "approved", "active", "deprecated", "retired"]);
-
-const METADATA_NAMES: readonly string[] = METADATA_FIELDS;
+export { OEF_FIELD_ROUTES, OEF_STATUSES, isMetadataField } from "./oef-admit-tables.js";
+const XML = "http://www.w3.org/XML/1998/namespace", XMLNS = "http://www.w3.org/2000/xmlns/";
 export interface OefDefinition { readonly name: string; readonly type: string }
 /** Ranks repeated values of one definition or language, in source order. */
 export type OefCounters = Map<string, number>;
-export const isMetadataField = (name: string): boolean => METADATA_NAMES.includes(name);
 
 const local = (name: string): string => name.slice(name.indexOf(":") + 1);
 const elements = (node: XmlElement): readonly XmlElement[] => node.children.filter((child): child is XmlElement => typeof child !== "string");
@@ -50,13 +41,15 @@ function nextSeq(counters: OefCounters, key: string): number {
 
 /** The row a documented note reaches: `description[{lang, text}]`, one entry per
  * language and per sequence, plus the language tag the format attaches to it. */
-export function documentationObservations(node: XmlElement, subject: string, counters: OefCounters): readonly OefObservation[] {
+export function documentationObservations(node: XmlElement, subject: string, counters: OefCounters, diagnostics: CodecDiagnostic[]): readonly OefObservation[] {
   const entry = entryFor("element", "documentation");
   if (!entry) return Object.freeze([]);
+  for (const attribute of node.attributes) if (attribute.namespaceURI !== XMLNS && !(attribute.namespaceURI === XML && local(attribute.name) === "lang")) diagnostics.push(invalid(`documentation/@${attribute.name}`, `attribute outside the inventory on documentation: ${attribute.name}`));
+  for (const child of elements(node)) diagnostics.push(invalid(`documentation/${child.name}`, `documentation carries text only; found ${child.name}`));
   const text = textOf(node), lang = langOf(node), seq = nextSeq(counters, `${subject}|description|${lang ?? ""}`);
-  const out: OefObservation[] = [observation(entry, lang === undefined ? { text, seq } : { text, lang, seq })];
+  const out: OefObservation[] = [observation(entry, lang === undefined ? { text, seq, subject } : { text, lang, seq, subject })];
   const langEntry = lang === undefined ? undefined : entryFor("attribute", "@xml:lang");
-  if (langEntry) out.push(observation(langEntry, { text: lang }));
+  if (langEntry) out.push(observation(langEntry, { text: lang, subject }));
   return Object.freeze(out);
 }
 
@@ -68,7 +61,7 @@ function targetEntry(key: string | undefined, text: string, strict: boolean, dia
     diagnostics.push(invalid("tags", "a property names a key or a declared property definition"));
     return undefined;
   }
-  const route = OEF_FIELD_ROUTES[key];
+  const route = Object.hasOwn(OEF_FIELD_ROUTES, key) ? OEF_FIELD_ROUTES[key] : undefined;
   if (route === undefined) {
     if (strict) diagnostics.push({ kind: "refused", code: "codec-metadata-tagged-unmapped", path: `tags.${key}`, message: `unmapped tagged value refused in strict mode: ${key}` });
     return strict ? undefined : entryFor("element", "property");
@@ -91,6 +84,8 @@ export function propertyObservations(
   diagnostics: CodecDiagnostic[],
 ): readonly OefObservation[] {
   const out: OefObservation[] = [];
+  for (const attribute of node.attributes) { const allowed = attribute.namespaceURI === XMLNS || (attribute.namespaceURI === XML && local(attribute.name) === "lang") || (attribute.namespaceURI === null && ["key", "propertyDefinitionRef", "value"].includes(local(attribute.name))); if (!allowed) diagnostics.push(invalid(`property/@${attribute.name}`, `attribute outside the inventory on property: ${attribute.name}`)); }
+  if (textOf(node).trim() !== "") diagnostics.push(invalid("property", "a property carries its value in a value attribute or value children, not in bare text"));
   for (const name of ["key", "propertyDefinitionRef", "value"] as const) {
     const value = attributeOf(node, name), entry = entryFor("attribute", `property/@${name}`);
     if (value !== undefined && entry) out.push(observation(entry, { text: value }));
@@ -102,19 +97,22 @@ export function propertyObservations(
   const inline = attributeOf(node, "value");
   if (inline !== undefined) values.push({ text: inline });
   for (const child of elements(node)) {
-    if (local(child.name) !== "value") continue;
+    if (child.namespaceURI !== OEF_NAMESPACE || local(child.name) !== "value") { diagnostics.push(invalid(`property/${child.name}`, `only a value child is admitted on property; found ${child.name}`)); continue; }
+    for (const attribute of child.attributes) if (attribute.namespaceURI !== XMLNS && !(attribute.namespaceURI === XML && local(attribute.name) === "lang")) diagnostics.push(invalid(`value/@${attribute.name}`, `attribute outside the inventory on value: ${attribute.name}`));
+    for (const grandchild of elements(child)) diagnostics.push(invalid(`value/${grandchild.name}`, `value carries text only; found ${grandchild.name}`));
     const text = textOf(child), lang = langOf(child);
     const valueEntry = entryFor("element", "value"), langEntry = entryFor("attribute", "@xml:lang");
     if (valueEntry) out.push(observation(valueEntry, lang === undefined ? { text } : { text, lang }));
     if (lang !== undefined && langEntry) out.push(observation(langEntry, { text: lang }));
     values.push(lang === undefined ? { text } : { text, lang });
   }
+  if (values.length === 0) { if (key === undefined) targetEntry(key, "", strict, diagnostics); diagnostics.push(invalid("property", "a property carries at least one value")); }
   for (const value of values) {
     const entry = targetEntry(key, value.text, strict, diagnostics);
     if (!entry) continue;
     const seq = nextSeq(counters, `${subject}|${ref ?? key}|${value.lang ?? ""}`);
     out.push(observation(entry, {
-      text: value.text, seq,
+      text: value.text, seq, subject, ...(key === undefined ? {} : { key }),
       ...(value.lang === undefined ? {} : { lang: value.lang }),
       ...(ref === undefined ? {} : { definitionRef: ref }),
       ...(definition === undefined ? {} : { valueKind: definition.type }),
