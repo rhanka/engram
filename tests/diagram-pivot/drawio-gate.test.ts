@@ -53,6 +53,8 @@ describe("drawio: the gate on generated XML (C1 RED 1)", () => {
 });
 
 describe("drawio: export then import (C1 RED 1, 4)", () => {
+  // These assertions read the baseline the carrier itself holds; the return path
+  // through the drawn cells is reconstructed in `drawio-reconstruct.test.ts` (r2).
   it("returns the original document byte-equal with an empty change list", () => {
     const written = exportDrawioFiles(request());
     expect(written.status, JSON.stringify(written)).toBe("ok");
