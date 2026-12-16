@@ -89,6 +89,43 @@ describe("refstd N5a record canonical bytes and digest", () => {
     expect(lines.filter((l) => l.startsWith("element\t"))).toHaveLength(2);
   });
 
+  it("r1_ pairwise digest discriminators for every serialized field", () => {
+    const base = baseOrderRecords();
+    const baseDigest = mustDigest(base);
+    const EL2 = `T{${NS}}Order/1/2`;
+    const mut = (fn: (r: DeclarationRecord) => DeclarationRecord): DeclarationRecord[] => base.map(fn);
+    const variants: DeclarationRecord[][] = [
+      mut((r) => (r.path === EL2 && r.kind === "element" ? { ...r, min: 1 } : r)),
+      mut((r) => (r.path === EL2 && r.kind === "element" ? { ...r, name: `{${NS}}memo` } : r)),
+      mut((r) => (r.path === EL2 && r.kind === "element" ? { ...r, type: "integer" } : r)),
+      mut((r) => (r.path === EL2 && r.kind === "element" ? { ...r, nillable: true } : r)),
+      mut((r) => (r.path === `T{${NS}}IdType` && r.kind === "type" ? { ...r, path: `T{${NS}}OtherType` } : r)),
+      mut((r) => (r.path === EL2 ? { ...r, path: `T{${NS}}Order/1/3` } : r)),
+      mut((r) => (r.kind === "attribute" ? { ...r, name: `{${NS}}ver` } : r)),
+      mut((r) => (r.kind === "attribute" ? { ...r, type: "string" } : r)),
+      mut((r) => (r.kind === "attribute" ? { ...r, use: "optional" as const } : r)),
+      mut((r) => (r.path === `T{${NS}}Order/1` && r.kind === "compositor" ? { ...r, model: "choice" as const } : r)),
+      mut((r) => (r.path === `T{${NS}}Order` && r.kind === "type" ? { ...r, content: "empty" as const } : r)),
+    ];
+    for (const variant of variants) expect(mustDigest(variant)).not.toBe(baseDigest);
+
+    const presence: Array<[string | null, string | null]> = [["", null], [null, ""], ["x", null], [null, "x"]];
+    const presenceDigests = new Set(
+      presence.map(([d, f]) =>
+        mustDigest(mut((r) => (r.path === EL2 && r.kind === "element" ? { ...r, default: d, fixed: f } : r))),
+      ),
+    );
+    expect(presenceDigests.size).toBe(presence.length);
+    expect(presenceDigests.has(baseDigest)).toBe(false);
+    const attrDefaultEmpty = mut((r) => (r.kind === "attribute" ? { ...r, default: "" } : r));
+    const attrFixedEmpty = mut((r) => (r.kind === "attribute" ? { ...r, fixed: "" } : r));
+    expect(mustDigest(attrDefaultEmpty)).not.toBe(baseDigest);
+    expect(mustDigest(attrFixedEmpty)).not.toBe(baseDigest);
+    expect(mustDigest(attrDefaultEmpty)).not.toBe(mustDigest(attrFixedEmpty));
+    const undefAbsent = mut((r) => (r.path === EL2 && r.kind === "element" ? { ...r, default: undefined } : r));
+    expect(mustDigest(undefAbsent)).toBe(baseDigest);
+  });
+
   it("refuses duplicate path even when records are identical as sets (r4 §6)", () => {
     const rec: DeclarationRecord = { kind: "enum-value", path: `T{${NS}}Status/#1`, value: "OPEN" };
     const bytesRes = canonicalBytes([rec, { ...rec }]);

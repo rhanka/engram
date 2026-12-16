@@ -11,6 +11,8 @@ import {
   type TypeContent,
 } from "./record.js";
 
+export { contentModelsEqual } from "./grammar-equal.js";
+
 export type ParticleNode =
   | {
       readonly kind: "compositor";
@@ -67,36 +69,35 @@ function buildParticleTree(particles: ReadonlyMap<string, ParticleRecord>, typeP
   if (roots.length !== 1 || roots[0]!.index !== 1) {
     return fail("refstd-grammar-invalid", "element-only type must have single /1 root", typePath);
   }
-  let visited = 0;
-  function visit(tail: string): RefstdResult<ParticleNode> {
+  const sortedKids = new Map<string, Array<{ index: number; tail: string }>>();
+  const order: string[] = [];
+  const stack = ["1"];
+  while (stack.length > 0) {
+    const tail = stack.pop()!;
     const rec = particles.get(tail)!;
-    visited++;
-    const kids = byParent.get(tail) ?? [];
-    if (rec.kind === "element") {
-      if (kids.length > 0) return fail("refstd-grammar-invalid", "element particle cannot have children", rec.path);
-      return {
-        ok: true,
-        value: {
-          kind: "element", path: rec.path, name: rec.name,
-          min: rec.min as number, max: rec.max as number | "unbounded",
-          type: rec.type, nillable: rec.nillable, default: rec.default ?? null, fixed: rec.fixed ?? null,
-        },
-      };
+    const kids = [...(byParent.get(tail) ?? [])].sort((a, b) => a.index - b.index);
+    sortedKids.set(tail, kids);
+    for (let i = 0; i < kids.length; i++) {
+      if (kids[i]!.index !== i + 1) return fail("refstd-grammar-invalid", "non-contiguous particle indices", rec.path);
     }
-    const sorted = [...kids].sort((a, b) => a.index - b.index);
-    const children: ParticleNode[] = [];
-    for (let i = 0; i < sorted.length; i++) {
-      if (sorted[i]!.index !== i + 1) return fail("refstd-grammar-invalid", "non-contiguous particle indices", rec.path);
-      const childRes = visit(sorted[i]!.tail);
-      if (!childRes.ok) return childRes;
-      children.push(childRes.value);
+    if (rec.kind === "element" && kids.length > 0) {
+      return fail("refstd-grammar-invalid", "element particle cannot have children", rec.path);
     }
-    return { ok: true, value: { kind: "compositor", path: rec.path, model: rec.model, min: rec.min, max: rec.max, children } };
+    order.push(tail);
+    for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]!.tail);
   }
-  const tree = visit("1");
-  if (!tree.ok) return tree;
-  if (visited !== particles.size) return fail("refstd-grammar-invalid", "orphan particle records under type", typePath);
-  return tree;
+  if (order.length !== particles.size) return fail("refstd-grammar-invalid", "orphan particle records under type", typePath);
+  const built = new Map<string, ParticleNode>();
+  for (let oi = order.length - 1; oi >= 0; oi--) {
+    const tail = order[oi]!;
+    const rec = particles.get(tail)!;
+    if (rec.kind === "element") {
+      built.set(tail, { kind: "element", path: rec.path, name: rec.name, min: rec.min as number, max: rec.max as number | "unbounded", type: rec.type, nillable: rec.nillable, default: rec.default ?? null, fixed: rec.fixed ?? null });
+    } else {
+      built.set(tail, { kind: "compositor", path: rec.path, model: rec.model, min: rec.min, max: rec.max, children: sortedKids.get(tail)!.map((k) => built.get(k.tail)!) });
+    }
+  }
+  return { ok: true, value: built.get("1")! };
 }
 
 export function contentModel(records: readonly DeclarationRecord[], typePath: string): RefstdResult<ContentModel> {
