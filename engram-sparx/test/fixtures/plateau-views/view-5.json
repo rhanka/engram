@@ -1,0 +1,68 @@
+{
+  "id": "view-5",
+  "title": "View 5",
+  "elements": [
+    {
+      "id": "pl-b",
+      "type": "Plateau",
+      "name": "Bravo Plateau",
+      "parent": null,
+      "engram": {
+        "entry": "EX-MIG",
+        "id": "pl-b"
+      }
+    },
+    {
+      "id": "pl-c",
+      "type": "Plateau",
+      "name": "Charlie Plateau",
+      "parent": null,
+      "engram": {
+        "entry": "EX-MIG",
+        "id": "pl-c"
+      }
+    },
+    {
+      "id": "gap-b",
+      "type": "Gap",
+      "name": "Charlie Gap",
+      "parent": null,
+      "engram": {
+        "entry": "EX-MIG",
+        "id": "gap-b"
+      }
+    }
+  ],
+  "relations": [
+    {
+      "id": "ex-mig.r-2",
+      "type": "Triggering",
+      "source": "pl-b",
+      "target": "pl-c",
+      "engram": {
+        "entry": "EX-MIG",
+        "id": "r-2"
+      }
+    },
+    {
+      "id": "ex-mig.r-6",
+      "type": "Association",
+      "source": "gap-b",
+      "target": "pl-b",
+      "engram": {
+        "entry": "EX-MIG",
+        "id": "r-6"
+      }
+    },
+    {
+      "id": "ex-mig.r-7",
+      "type": "Association",
+      "source": "gap-b",
+      "target": "pl-c",
+      "engram": {
+        "entry": "EX-MIG",
+        "id": "r-7"
+      }
+    }
+  ]
+}

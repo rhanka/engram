@@ -1,0 +1,294 @@
+{
+  "contract": "engram-sparx/ea-measured-types/1",
+  "ea": {
+    "product": "Sparx Enterprise Architect",
+    "version": "17.1",
+    "locale": "fr",
+    "localeBasis": "operator workstation with the fr-CA keyboard layout; the language of the EA user interface was not recorded"
+  },
+  "meaning": "For an object created by the automation API with the creation type (key), the Element.Type or Connector.Type (base) and the MetaType EA stores. Stereotype is ArchiMate_<X> and FQStereotype ArchiMate3::ArchiMate_<X> for every entry. The builder runtime (runtime/builder-runtime.js, MEASURED_ELEMENT and MEASURED_CONNECTOR) embeds exactly these values; test/contract.test.mjs keeps them equal.",
+  "provenance": {
+    "method": "imports of generated builders into local EA 17.1 projects, read back by the builder (ERROR [readback] and INFO [measure] lines), reported as text by the operator",
+    "runtimeStatus": {
+      "proven": "proven on EA 17.1 under its former prefix at source commit 4ed1f3d: every run below was made with the runtime as delivered at that commit",
+      "renamed": "the prefix is now engram-sparx (model contract engram-sparx-model/1, ENGRAM_SPARX_VERIFY / ENGRAM_SPARX_DRYRUN, engram-sparx RESULT / VERIFY / DRY-RUN / COUNT lines); the generated builders differ from that commit by the rename only",
+      "reproof": "pending: the synthetic X1 run on the engram side and the next delivery lot of the repository the package comes from, both with the renamed runtime"
+    },
+    "runs": [
+      {
+        "id": "transfer-v2",
+        "date": "2026-12-12",
+        "what": "first real import, one views builder over a conceptual import",
+        "counts": {
+          "elements": 141,
+          "connectors": 175,
+          "diagrams": 21
+        },
+        "finding": "a Grouping is stored as a Boundary"
+      },
+      {
+        "id": "transfer-v3",
+        "date": "2026-12-12",
+        "what": "conceptual builder, new local project",
+        "finding": "Repository.RefreshModelView closes the scripting console"
+      },
+      {
+        "id": "transfer-v4",
+        "date": "2026-12-12",
+        "what": "second import of the views builder, verified prerequisite",
+        "counts": {
+          "elements": 141,
+          "connectors": 175,
+          "diagrams": 21,
+          "diagramObjects": 286,
+          "engramIds": 316,
+          "hiddenLinks": 67
+        },
+        "finding": "bases of ApplicationComponent, ApplicationFunction, Realization and the plain-Class types"
+      },
+      {
+        "id": "transfer-v6",
+        "date": "2026-12-13",
+        "what": "two root builders (application profile, implementation and migration profile)",
+        "counts": {
+          "elements": 184,
+          "connectors": 162,
+          "diagrams": 2
+        },
+        "finding": "ApplicationInterface, Serving, ImplementationEvent, Plateau, WorkPackage, Deliverable, Triggering"
+      },
+      {
+        "id": "transfer-v7",
+        "date": "2026-12-13",
+        "what": "verify-only of the transfer-v6 imports with the current runtime"
+      },
+      {
+        "id": "V8",
+        "date": "2026-12-15",
+        "what": "24 view sets imported into a new disposable project, each verified",
+        "counts": {
+          "sets": 24,
+          "resultOk": 14,
+          "resultIncomplete": 10
+        },
+        "finding": "the fourteen business, strategy and motivation types, Assignment and Influence; every earlier entry read again with the same values"
+      },
+      {
+        "id": "V8b",
+        "date": "2026-12-16",
+        "what": "the same 24 sets re-imported with this table into a new disposable project",
+        "counts": {
+          "sets": 24,
+          "resultOk": 24,
+          "verifyOk": 24,
+          "errors": 0,
+          "warnings": 0
+        }
+      }
+    ]
+  },
+  "elements": {
+    "ArchiMate3::ArchiMate_Grouping": {
+      "base": "Boundary",
+      "metaType": "Grouping",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_BusinessObject": {
+      "base": "Class",
+      "metaType": "BusinessObject",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_DataObject": {
+      "base": "Class",
+      "metaType": "DataObject",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_Gap": {
+      "base": "Class",
+      "metaType": "Gap",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_Assessment": {
+      "base": "Class",
+      "metaType": "Assessment",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_Principle": {
+      "base": "Class",
+      "metaType": "Principle",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_Constraint": {
+      "base": "Class",
+      "metaType": "Constraint",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_Contract": {
+      "base": "Class",
+      "metaType": "Contract",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_ApplicationComponent": {
+      "base": "Component",
+      "metaType": "ApplicationComponent",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_ApplicationFunction": {
+      "base": "Activity",
+      "metaType": "ApplicationFunction",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_ApplicationInterface": {
+      "base": "Interface",
+      "metaType": "ApplicationInterface",
+      "firstMeasured": "2026-12-13 (transfer-v6)"
+    },
+    "ArchiMate3::ArchiMate_Plateau": {
+      "base": "Class",
+      "metaType": "Plateau",
+      "firstMeasured": "2026-12-13 (transfer-v6)"
+    },
+    "ArchiMate3::ArchiMate_WorkPackage": {
+      "base": "Class",
+      "metaType": "WorkPackage",
+      "firstMeasured": "2026-12-13 (transfer-v6)"
+    },
+    "ArchiMate3::ArchiMate_Deliverable": {
+      "base": "Class",
+      "metaType": "Deliverable",
+      "firstMeasured": "2026-12-13 (transfer-v6)"
+    },
+    "ArchiMate3::ArchiMate_ImplementationEvent": {
+      "base": "Activity",
+      "metaType": "ImplementationEvent",
+      "firstMeasured": "2026-12-13 (transfer-v6)"
+    },
+    "ArchiMate3::ArchiMate_BusinessProcess": {
+      "base": "Activity",
+      "metaType": "BusinessProcess",
+      "firstMeasured": "V8, 2026-12-15"
+    },
+    "ArchiMate3::ArchiMate_BusinessFunction": {
+      "base": "Activity",
+      "metaType": "BusinessFunction",
+      "firstMeasured": "V8, 2026-12-15"
+    },
+    "ArchiMate3::ArchiMate_BusinessService": {
+      "base": "Activity",
+      "metaType": "BusinessService",
+      "firstMeasured": "V8, 2026-12-15"
+    },
+    "ArchiMate3::ArchiMate_ValueStream": {
+      "base": "Activity",
+      "metaType": "ValueStream",
+      "firstMeasured": "V8, 2026-12-15"
+    },
+    "ArchiMate3::ArchiMate_BusinessInterface": {
+      "base": "Interface",
+      "metaType": "BusinessInterface",
+      "firstMeasured": "V8, 2026-12-15"
+    },
+    "ArchiMate3::ArchiMate_BusinessActor": {
+      "base": "Class",
+      "metaType": "BusinessActor",
+      "firstMeasured": "V8, 2026-12-15"
+    },
+    "ArchiMate3::ArchiMate_BusinessRole": {
+      "base": "Class",
+      "metaType": "BusinessRole",
+      "firstMeasured": "V8, 2026-12-15"
+    },
+    "ArchiMate3::ArchiMate_BusinessCollaboration": {
+      "base": "Class",
+      "metaType": "BusinessCollaboration",
+      "firstMeasured": "V8, 2026-12-15"
+    },
+    "ArchiMate3::ArchiMate_Capability": {
+      "base": "Class",
+      "metaType": "Capability",
+      "firstMeasured": "V8, 2026-12-15"
+    },
+    "ArchiMate3::ArchiMate_Value": {
+      "base": "Class",
+      "metaType": "Value",
+      "firstMeasured": "V8, 2026-12-15"
+    },
+    "ArchiMate3::ArchiMate_Driver": {
+      "base": "Class",
+      "metaType": "Driver",
+      "firstMeasured": "V8, 2026-12-15"
+    },
+    "ArchiMate3::ArchiMate_Stakeholder": {
+      "base": "Class",
+      "metaType": "Stakeholder",
+      "firstMeasured": "V8, 2026-12-15"
+    },
+    "ArchiMate3::ArchiMate_Goal": {
+      "base": "Class",
+      "metaType": "Goal",
+      "firstMeasured": "V8, 2026-12-15"
+    },
+    "ArchiMate3::ArchiMate_Outcome": {
+      "base": "Class",
+      "metaType": "Outcome",
+      "firstMeasured": "V8, 2026-12-15"
+    }
+  },
+  "connectors": {
+    "ArchiMate3::ArchiMate_Association": {
+      "base": "Association",
+      "metaType": "Association",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_Realization": {
+      "base": "Dependency",
+      "metaType": "Realization",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_Specialization": {
+      "base": "Generalization",
+      "metaType": "Specialization",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_Access": {
+      "base": "Dependency",
+      "metaType": "Access",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_Flow": {
+      "base": "ControlFlow",
+      "metaType": "Flow",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_Composition": {
+      "base": "Association",
+      "metaType": "Composition",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_Aggregation": {
+      "base": "Association",
+      "metaType": "Aggregation",
+      "firstMeasured": "2026-12-12"
+    },
+    "ArchiMate3::ArchiMate_Serving": {
+      "base": "Association",
+      "metaType": "Serving",
+      "firstMeasured": "2026-12-13 (transfer-v6)"
+    },
+    "ArchiMate3::ArchiMate_Triggering": {
+      "base": "ControlFlow",
+      "metaType": "Triggering",
+      "firstMeasured": "2026-12-13 (transfer-v6)"
+    },
+    "ArchiMate3::ArchiMate_Assignment": {
+      "base": "Association",
+      "metaType": "Assignment",
+      "firstMeasured": "V8, 2026-12-15"
+    },
+    "ArchiMate3::ArchiMate_Influence": {
+      "base": "ControlFlow",
+      "metaType": "Influence",
+      "firstMeasured": "V8, 2026-12-15"
+    }
+  }
+}

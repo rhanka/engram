@@ -59,6 +59,9 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+      - name: Run engram-sparx package tests
+        run: npm --prefix engram-sparx ci --no-audit --no-fund && npm --prefix engram-sparx test
+
       - name: Run Mistral OCR integration test
         if: matrix.node-version == '24' && env.HAS_MISTRAL_API_KEY == 'true'
         env:

@@ -1,0 +1,128 @@
+{
+  "id": "view-2",
+  "title": "View 2",
+  "elements": [
+    {
+      "id": "grp-b",
+      "type": "Grouping",
+      "name": "Foxtrot Grouping",
+      "parent": null,
+      "engram": {
+        "entry": "EX-APP",
+        "id": "grp-b"
+      }
+    },
+    {
+      "id": "sys-e",
+      "type": "ApplicationComponent",
+      "name": "Echo ApplicationComponent",
+      "parent": "grp-b",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-e"
+      }
+    },
+    {
+      "id": "sys-f",
+      "type": "ApplicationComponent",
+      "name": "Foxtrot ApplicationComponent",
+      "parent": "grp-b",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-f"
+      }
+    },
+    {
+      "id": "sys-g",
+      "type": "ApplicationComponent",
+      "name": "Golf ApplicationComponent",
+      "parent": "grp-b",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-g"
+      }
+    },
+    {
+      "id": "sys-a",
+      "type": "ApplicationComponent",
+      "name": "Alpha ApplicationComponent",
+      "parent": null,
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-a"
+      }
+    },
+    {
+      "id": "pl-b",
+      "type": "Plateau",
+      "name": "Bravo Plateau",
+      "parent": null,
+      "engram": {
+        "entry": "EX-MIG",
+        "id": "pl-b"
+      }
+    }
+  ],
+  "relations": [
+    {
+      "id": "ex-app.r-4",
+      "type": "Flow",
+      "source": "sys-a",
+      "target": "sys-e",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-4"
+      }
+    },
+    {
+      "id": "ex-app.r-5",
+      "type": "Flow",
+      "source": "sys-e",
+      "target": "sys-f",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-5"
+      }
+    },
+    {
+      "id": "ex-app.r-6",
+      "type": "Flow",
+      "source": "sys-g",
+      "target": "sys-a",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-6"
+      }
+    },
+    {
+      "id": "ex-app.r-24",
+      "type": "Aggregation",
+      "source": "grp-b",
+      "target": "sys-e",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-24"
+      }
+    },
+    {
+      "id": "ex-app.r-25",
+      "type": "Aggregation",
+      "source": "grp-b",
+      "target": "sys-f",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-25"
+      }
+    },
+    {
+      "id": "ex-app.r-26",
+      "type": "Aggregation",
+      "source": "grp-b",
+      "target": "sys-g",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-26"
+      }
+    }
+  ]
+}
