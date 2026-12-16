@@ -26,7 +26,7 @@ const SERVING = `<relationship identifier="r1" xsi:type="Serving" source="e1" ta
 const NODE = `<node identifier="o1" elementRef="e1"/>`;
 const CONN = `<connection identifier="c1" relationshipRef="r1" source="o1" target="o2"/>`;
 const DEFS = `<propertyDefinitions><propertyDefinition identifier="p1" type="string"><name>alias</name></propertyDefinition></propertyDefinitions>`;
-const prop = (key: string) => `<element identifier="e1"><properties><property key="${key}" value="v"/></properties></element>`;
+const prop = (key: string) => `<element identifier="e1" xsi:type="BusinessActor"><properties><property key="${key}" value="v"/></properties></element>`;
 
 /** One witness per inventory entry, and none missing: the case count is the inventory count. */
 const WITNESSES: Record<string, string> = {
@@ -40,8 +40,8 @@ const WITNESSES: Record<string, string> = {
   "oef-property": prop("owner"),
   "oef-property-key": prop("owner"),
   "oef-property-inline": prop("owner"),
-  "oef-property-ref": `${DEFS}<element identifier="e1"><properties><property propertyDefinitionRef="p1"><value>v</value></property></properties></element>`,
-  "oef-value": `<element identifier="e1"><properties><property key="owner"><value>v</value></property></properties></element>`,
+  "oef-property-ref": `${DEFS}<element identifier="e1" xsi:type="BusinessActor"><properties><property propertyDefinitionRef="p1"><value>v</value></property></properties></element>`,
+  "oef-value": `<element identifier="e1" xsi:type="BusinessActor"><properties><property key="owner"><value>v</value></property></properties></element>`,
   "oef-property-definitions": DEFS,
   "oef-property-definition": DEFS,
   "oef-property-definition-id": DEFS,
@@ -70,19 +70,19 @@ const WITNESSES: Record<string, string> = {
   "oef-connection-ref": `<diagram identifier="d1">${CONN}</diagram>`,
   "oef-connection-source": `<diagram identifier="d1">${CONN}</diagram>`,
   "oef-connection-target": `<diagram identifier="d1">${CONN}</diagram>`,
-  "oef-style": `<diagram identifier="d1"><node identifier="o1"><style fillColor="#fff"/></node></diagram>`,
-  "oef-style-fill": `<diagram identifier="d1"><node identifier="o1"><style fillColor="#fff"/></node></diagram>`,
-  "oef-bounds": `<diagram identifier="d1"><node identifier="o1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`,
-  "oef-bounds-x": `<diagram identifier="d1"><node identifier="o1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`,
-  "oef-bounds-y": `<diagram identifier="d1"><node identifier="o1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`,
-  "oef-bounds-width": `<diagram identifier="d1"><node identifier="o1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`,
-  "oef-bounds-height": `<diagram identifier="d1"><node identifier="o1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`,
-  "oef-bendpoint": `<diagram identifier="d1"><connection identifier="c1"><bendpoint x="5" y="6"/></connection></diagram>`,
-  "oef-bendpoint-x": `<diagram identifier="d1"><connection identifier="c1"><bendpoint x="5" y="6"/></connection></diagram>`,
-  "oef-bendpoint-y": `<diagram identifier="d1"><connection identifier="c1"><bendpoint x="5" y="6"/></connection></diagram>`,
+  "oef-style": `<diagram identifier="d1"><node identifier="o1" elementRef="e1"><style fillColor="#fff"/></node></diagram>`,
+  "oef-style-fill": `<diagram identifier="d1"><node identifier="o1" elementRef="e1"><style fillColor="#fff"/></node></diagram>`,
+  "oef-bounds": `<diagram identifier="d1"><node identifier="o1" elementRef="e1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`,
+  "oef-bounds-x": `<diagram identifier="d1"><node identifier="o1" elementRef="e1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`,
+  "oef-bounds-y": `<diagram identifier="d1"><node identifier="o1" elementRef="e1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`,
+  "oef-bounds-width": `<diagram identifier="d1"><node identifier="o1" elementRef="e1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`,
+  "oef-bounds-height": `<diagram identifier="d1"><node identifier="o1" elementRef="e1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`,
+  "oef-bendpoint": `<diagram identifier="d1"><connection identifier="c1" relationshipRef="r1" source="o1" target="o2"><bendpoint x="5" y="6"/></connection></diagram>`,
+  "oef-bendpoint-x": `<diagram identifier="d1"><connection identifier="c1" relationshipRef="r1" source="o1" target="o2"><bendpoint x="5" y="6"/></connection></diagram>`,
+  "oef-bendpoint-y": `<diagram identifier="d1"><connection identifier="c1" relationshipRef="r1" source="o1" target="o2"><bendpoint x="5" y="6"/></connection></diagram>`,
   "oef-alias": prop("alias"),
   "oef-stereotype": prop("stereotype"),
-  "oef-status": `<element identifier="e1"><properties><property key="status" value="active"/></properties></element>`,
+  "oef-status": `<element identifier="e1" xsi:type="BusinessActor"><properties><property key="status" value="active"/></properties></element>`,
   "oef-version": prop("version"),
   "oef-phase": prop("phase"),
   "oef-author": prop("author"),
@@ -116,11 +116,11 @@ describe("oef closed admission (O2)", () => {
   });
 
   it("refuses an attribute outside the inventory, by name", () => {
-    expect(codes(admit(`<element identifier="e1" foreign="x"/>`))).toEqual([["graph-codec-out-of-scope", "element/@foreign"]]);
+    expect(codes(admit(`<element identifier="e1" xsi:type="BusinessActor" foreign="x"/>`))).toEqual([["graph-codec-out-of-scope", "element/@foreign"]]);
   });
 
   it("preserves a schema-valid extension point instead of refusing it", () => {
-    const admitted = admit(`<element identifier="e1">${WITNESSES["oef-extension"]}<ext:sheet ext:row="1"/></element>`);
+    const admitted = admit(`<element identifier="e1" xsi:type="BusinessActor">${WITNESSES["oef-extension"]}<ext:sheet ext:row="1"/></element>`);
     expect(admitted.status).toBe("ok");
     if (admitted.status !== "ok") return;
     expect(admitted.seen).toContain("oef-extension");
@@ -133,7 +133,7 @@ describe("oef closed admission (O2)", () => {
     const lax = admit(prop("owner"));
     expect(lax.status).toBe("ok");
     if (lax.status === "ok") expect(lax.observations.find((one) => one.entry === "oef-property")?.target).toBe("taggedValues");
-    const strict = admit(`<element identifier="e1"><properties><property key="owner" value="v"/><property key="vendor" value="w"/></properties></element>`, true);
+    const strict = admit(`<element identifier="e1" xsi:type="BusinessActor"><properties><property key="owner" value="v"/><property key="vendor" value="w"/></properties></element>`, true);
     expect(codes(strict)).toEqual([["codec-metadata-tagged-unmapped", "tags.owner"], ["codec-metadata-tagged-unmapped", "tags.vendor"]]);
   });
 

@@ -27,7 +27,7 @@ const rowsOf = (entry: string, body: string) => observed(body).filter((one) => o
 const textsOf = (entry: string, body: string) => rowsOf(entry, body).map((one) => [one.target, one.text] as const);
 const DEFINITIONS = `<propertyDefinitions><propertyDefinition identifier="p1" type="string"><name>owner</name></propertyDefinition><propertyDefinition identifier="p2" type="enum"><name>alias</name></propertyDefinition></propertyDefinitions>`;
 const NOTES = `<documentation xml:lang="fr">Une note</documentation><documentation xml:lang="fr">Deux</documentation><documentation xml:lang="en">A note</documentation>`;
-const HOSTS = [`<element identifier="e1">${NOTES}</element>`, `<relationship identifier="r1">${NOTES}</relationship>`, `<diagram identifier="d1">${NOTES}</diagram>`];
+const HOSTS = [`<element identifier="e1" xsi:type="BusinessActor">${NOTES}</element>`, `<relationship identifier="r1" xsi:type="Serving" source="e1" target="e2">${NOTES}</relationship>`, `<diagram identifier="d1">${NOTES}</diagram>`];
 const SCALARS = [
   ["version", "oef-version", "version"],
   ["phase", "oef-phase", "phase"],
@@ -58,7 +58,7 @@ describe("oef metadata admission (A-O2)", () => {
   });
 
   it("routes the relation alias, the view status and the view tagged values", () => {
-    expect(textsOf("oef-alias", `<relationship identifier="r1"><properties><property key="alias" value="Short"/></properties></relationship>`)).toEqual([["alias", "Short"]]);
+    expect(textsOf("oef-alias", `<relationship identifier="r1" xsi:type="Serving" source="e1" target="e2"><properties><property key="alias" value="Short"/></properties></relationship>`)).toEqual([["alias", "Short"]]);
     expect(textsOf("oef-status", `<diagram identifier="d1"><properties><property key="status" value="active"/></properties></diagram>`)).toEqual([["status", "active"]]);
     expect(textsOf("oef-property", `<diagram identifier="d1"><properties><property key="status" value="in-review"/><property key="vendor" value="acme"/></properties></diagram>`)).toEqual([
       ["taggedValues", "in-review"],
@@ -68,7 +68,7 @@ describe("oef metadata admission (A-O2)", () => {
 
   it("keeps a definition-typed property on all three kinds with its definition, kind, language and sequence", () => {
     const typed = `<properties><property propertyDefinitionRef="p1"><value xml:lang="fr">a</value><value xml:lang="fr">b</value></property></properties>`;
-    const hosts = [`<element identifier="e1">${typed}</element>`, `<relationship identifier="r1">${typed}</relationship>`, `<diagram identifier="d1">${typed}</diagram>`];
+    const hosts = [`<element identifier="e1" xsi:type="BusinessActor">${typed}</element>`, `<relationship identifier="r1" xsi:type="Serving" source="e1" target="e2">${typed}</relationship>`, `<diagram identifier="d1">${typed}</diagram>`];
     for (const host of hosts) {
       const rows = rowsOf("oef-property", `${DEFINITIONS}${host}`);
       expect(rows.map((one) => [one.target, one.definitionRef, one.valueKind, one.lang, one.seq])).toEqual([
@@ -76,20 +76,20 @@ describe("oef metadata admission (A-O2)", () => {
         ["taggedValues", "p1", "string", "fr", 1],
       ]);
     }
-    const promoted = rowsOf("oef-alias", `${DEFINITIONS}<relationship identifier="r1"><properties><property propertyDefinitionRef="p2"><value>Short</value></property></properties></relationship>`);
+    const promoted = rowsOf("oef-alias", `${DEFINITIONS}<relationship identifier="r1" xsi:type="Serving" source="e1" target="e2"><properties><property propertyDefinitionRef="p2"><value>Short</value></property></properties></relationship>`);
     expect(promoted.map((one) => [one.target, one.text, one.valueKind])).toEqual([["alias", "Short", "enum"]]);
   });
 
   it("routes the scalar rows from properties on a relation", () => {
     const properties = SCALARS.map(([key]) => `<property key="${key}" value="${key}-value"/>`).join("");
-    const body = `<relationship identifier="r1"><properties>${properties}</properties></relationship>`;
+    const body = `<relationship identifier="r1" xsi:type="Serving" source="e1" target="e2"><properties>${properties}</properties></relationship>`;
     for (const [key, entry, field] of SCALARS) {
       expect(textsOf(entry, body), key).toEqual([[field, `${key}-value`]]);
     }
   });
 
   it("refuses every unmapped tagged key by name in strict mode and keeps it otherwise", () => {
-    const body = `<element identifier="e1"><properties><property key="owner" value="a"/><property key="vendor" value="b"/></properties></element>`;
+    const body = `<element identifier="e1" xsi:type="BusinessActor"><properties><property key="owner" value="a"/><property key="vendor" value="b"/></properties></element>`;
     expect(rowsOf("oef-property", body).map((one) => [one.target, one.text])).toEqual([["taggedValues", "a"], ["taggedValues", "b"]]);
     const strict = admit(body, true);
     expect(strict.status).toBe("refused");

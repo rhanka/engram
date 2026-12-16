@@ -76,12 +76,7 @@ function targetEntry(key: string | undefined, text: string, strict: boolean, dia
 /** Every row one property carries: its own attributes and value children are
  * admitted as constructs, and each value reaches the route its key names. */
 export function propertyObservations(
-  node: XmlElement,
-  definitions: ReadonlyMap<string, OefDefinition>,
-  strict: boolean,
-  subject: string,
-  counters: OefCounters,
-  diagnostics: CodecDiagnostic[],
+  node: XmlElement, definitions: ReadonlyMap<string, OefDefinition>, strict: boolean, subject: string, counters: OefCounters, diagnostics: CodecDiagnostic[],
 ): readonly OefObservation[] {
   const out: OefObservation[] = [];
   for (const attribute of node.attributes) { const allowed = attribute.namespaceURI === XMLNS || (attribute.namespaceURI === XML && local(attribute.name) === "lang") || (attribute.namespaceURI === null && ["key", "propertyDefinitionRef", "value"].includes(local(attribute.name))); if (!allowed) diagnostics.push(invalid(`property/@${attribute.name}`, `attribute outside the inventory on property: ${attribute.name}`)); }
@@ -90,20 +85,21 @@ export function propertyObservations(
     const value = attributeOf(node, name), entry = entryFor("attribute", `property/@${name}`);
     if (value !== undefined && entry) out.push(observation(entry, { text: value }));
   }
-  const ref = attributeOf(node, "propertyDefinitionRef");
-  const definition = ref === undefined ? undefined : definitions.get(ref);
+  const propLang = langOf(node), langEntry = entryFor("attribute", "@xml:lang");
+  if (propLang !== undefined && langEntry) out.push(observation(langEntry, { text: propLang, subject }));
+  const ref = attributeOf(node, "propertyDefinitionRef"), definition = ref === undefined ? undefined : definitions.get(ref);
+  if (ref !== undefined && definition === undefined) diagnostics.push(invalid("property/@propertyDefinitionRef", `undeclared propertyDefinitionRef: ${ref}`));
   const key = attributeOf(node, "key") ?? definition?.name;
   const values: { readonly text: string; readonly lang?: string }[] = [];
   const inline = attributeOf(node, "value");
-  if (inline !== undefined) values.push({ text: inline });
+  if (inline !== undefined) values.push(propLang === undefined ? { text: inline } : { text: inline, lang: propLang });
   for (const child of elements(node)) {
     if (child.namespaceURI !== OEF_NAMESPACE || local(child.name) !== "value") { diagnostics.push(invalid(`property/${child.name}`, `only a value child is admitted on property; found ${child.name}`)); continue; }
     for (const attribute of child.attributes) if (attribute.namespaceURI !== XMLNS && !(attribute.namespaceURI === XML && local(attribute.name) === "lang")) diagnostics.push(invalid(`value/@${attribute.name}`, `attribute outside the inventory on value: ${attribute.name}`));
     for (const grandchild of elements(child)) diagnostics.push(invalid(`value/${grandchild.name}`, `value carries text only; found ${grandchild.name}`));
-    const text = textOf(child), lang = langOf(child);
-    const valueEntry = entryFor("element", "value"), langEntry = entryFor("attribute", "@xml:lang");
+    const text = textOf(child), ownLang = langOf(child), lang = ownLang ?? propLang, valueEntry = entryFor("element", "value");
     if (valueEntry) out.push(observation(valueEntry, lang === undefined ? { text } : { text, lang }));
-    if (lang !== undefined && langEntry) out.push(observation(langEntry, { text: lang }));
+    if (ownLang !== undefined && langEntry) out.push(observation(langEntry, { text: ownLang, subject }));
     values.push(lang === undefined ? { text } : { text, lang });
   }
   if (values.length === 0) { if (key === undefined) targetEntry(key, "", strict, diagnostics); diagnostics.push(invalid("property", "a property carries at least one value")); }
@@ -112,10 +108,8 @@ export function propertyObservations(
     if (!entry) continue;
     const seq = nextSeq(counters, `${subject}|${ref ?? key}|${value.lang ?? ""}`);
     out.push(observation(entry, {
-      text: value.text, seq, subject, ...(key === undefined ? {} : { key }),
-      ...(value.lang === undefined ? {} : { lang: value.lang }),
-      ...(ref === undefined ? {} : { definitionRef: ref }),
-      ...(definition === undefined ? {} : { valueKind: definition.type }),
+      text: value.text, seq, subject, ...(key === undefined ? {} : { key }), ...(value.lang === undefined ? {} : { lang: value.lang }),
+      ...(ref === undefined ? {} : { definitionRef: ref }), ...(definition === undefined ? {} : { valueKind: definition.type }),
     }));
   }
   return Object.freeze(out);

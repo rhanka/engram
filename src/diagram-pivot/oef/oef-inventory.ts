@@ -39,20 +39,22 @@ export const OEF_INVENTORY_FORMAT = "engram.oef-inventory/0.1" as const;
 export const OEF_INVENTORY_NAMESPACE = "http://www.opengroup.org/xsd/archimate/3.0/" as const, OEF_INVENTORY_SCHEMA_VERSION = "3.1" as const;
 
 export type OefPart = "model" | "view"; export type OefHandling = "projected" | "typed-property" | "extension"; export type OefForm = "element" | "attribute" | "property" | "extension" | "element-type" | "relationship-type";
-export interface OefInventoryEntry { readonly id: string; readonly part: OefPart; readonly form: OefForm; readonly construct: string; readonly handling: OefHandling; readonly target: string; readonly repeats?: true }
+export interface OefInventoryEntry { readonly id: string; readonly part: OefPart; readonly form: OefForm; readonly construct: string; readonly handling: OefHandling; readonly target: string; readonly repeats?: true; readonly required?: true; readonly onlyType?: string }
 /** One admitted construct as observed in a file: its entry, its route and the
  * value the route carries. `seq` ranks repeated values of one definition or
  * language in source order (erratum E1), never across languages. */
 export interface OefObservation { readonly entry: string; readonly target: string; readonly handling: OefHandling; readonly subject?: string; readonly key?: string; readonly text?: string; readonly lang?: string; readonly definitionRef?: string; readonly valueKind?: string; readonly seq?: number }
 export interface OefInventoryPins { readonly format: typeof OEF_INVENTORY_FORMAT; readonly namespace: string; readonly schemaVersion: string; readonly schemaDigest: { readonly algorithm: "sha256"; readonly value: string | null }; readonly inventoryDigest: string }
 
-const E = (id: string, part: OefPart, form: OefForm, construct: string, handling: OefHandling, target: string, repeats?: true): OefInventoryEntry =>
-  Object.freeze(repeats === true ? { id, part, form, construct, handling, target, repeats } : { id, part, form, construct, handling, target });
+type EntryFlags = { readonly repeats?: true; readonly required?: true; readonly onlyType?: string };
+const REQ: EntryFlags = { required: true };
+const E = (id: string, part: OefPart, form: OefForm, construct: string, handling: OefHandling, target: string, flags?: true | EntryFlags): OefInventoryEntry =>
+  Object.freeze(flags === true ? { id, part, form, construct, handling, target, repeats: true } : flags ? { id, part, form, construct, handling, target, ...flags } : { id, part, form, construct, handling, target });
 
 /** The closed inventory: every construct the codec reads, and its one route. */
 export const OEF_INVENTORY: readonly OefInventoryEntry[] = Object.freeze([
   E("oef-model", "model", "element", "model", "projected", "document"),
-  E("oef-model-identifier", "model", "attribute", "model/@identifier", "projected", "document.id"),
+  E("oef-model-identifier", "model", "attribute", "model/@identifier", "projected", "document.id", REQ),
   E("oef-model-version", "model", "attribute", "model/@version", "typed-property", "document.version"),
   E("oef-name", "model", "element", "name", "projected", "name"),
   E("oef-lang", "model", "attribute", "@xml:lang", "projected", "text.lang"),
@@ -65,19 +67,19 @@ export const OEF_INVENTORY: readonly OefInventoryEntry[] = Object.freeze([
   E("oef-value", "model", "element", "value", "typed-property", "taggedValues#value", true),
   E("oef-property-definitions", "model", "element", "propertyDefinitions", "typed-property", "propertyDefinitions"),
   E("oef-property-definition", "model", "element", "propertyDefinition", "typed-property", "propertyDefinitions", true),
-  E("oef-property-definition-id", "model", "attribute", "propertyDefinition/@identifier", "typed-property", "taggedValues#definitionRef"),
-  E("oef-property-definition-type", "model", "attribute", "propertyDefinition/@type", "typed-property", "taggedValues#valueKind"),
+  E("oef-property-definition-id", "model", "attribute", "propertyDefinition/@identifier", "typed-property", "taggedValues#definitionRef", REQ),
+  E("oef-property-definition-type", "model", "attribute", "propertyDefinition/@type", "typed-property", "taggedValues#valueKind", REQ),
   E("oef-elements", "model", "element", "elements", "projected", "elements"),
   E("oef-relationships", "model", "element", "relationships", "projected", "relations"),
   E("oef-element", "model", "element", "element", "projected", "elements", true),
-  E("oef-element-identifier", "model", "attribute", "element/@identifier", "projected", "elements#id"),
-  E("oef-element-type", "model", "attribute", "element/@xsi:type", "projected", "elements#type"),
+  E("oef-element-identifier", "model", "attribute", "element/@identifier", "projected", "elements#id", REQ),
+  E("oef-element-type", "model", "attribute", "element/@xsi:type", "projected", "elements#type", REQ),
   E("oef-relationship", "model", "element", "relationship", "projected", "relations", true),
-  E("oef-relationship-identifier", "model", "attribute", "relationship/@identifier", "projected", "relations#id"),
-  E("oef-relationship-type", "model", "attribute", "relationship/@xsi:type", "projected", "relations#type"),
-  E("oef-relationship-source", "model", "attribute", "relationship/@source", "projected", "relations#from"),
-  E("oef-relationship-target", "model", "attribute", "relationship/@target", "projected", "relations#to"),
-  E("oef-relationship-access", "model", "attribute", "relationship/@accessType", "projected", "relations#accessType"),
+  E("oef-relationship-identifier", "model", "attribute", "relationship/@identifier", "projected", "relations#id", REQ),
+  E("oef-relationship-type", "model", "attribute", "relationship/@xsi:type", "projected", "relations#type", REQ),
+  E("oef-relationship-source", "model", "attribute", "relationship/@source", "projected", "relations#from", REQ),
+  E("oef-relationship-target", "model", "attribute", "relationship/@target", "projected", "relations#to", REQ),
+  E("oef-relationship-access", "model", "attribute", "relationship/@accessType", "projected", "relations#accessType", { onlyType: "Access" }),
   E("oef-extension", "model", "extension", "extension", "extension", "document.extensions"),
   E("oef-alias", "model", "property", "alias", "projected", "alias"),
   E("oef-stereotype", "model", "property", "stereotype", "projected", "stereotype"),
@@ -93,37 +95,49 @@ export const OEF_INVENTORY: readonly OefInventoryEntry[] = Object.freeze([
   E("oef-requirements", "model", "property", "requirement", "projected", "constraints"),
   E("oef-diagrams", "view", "element", "diagrams", "projected", "views"),
   E("oef-diagram", "view", "element", "diagram", "projected", "views"),
-  E("oef-diagram-identifier", "view", "attribute", "diagram/@identifier", "projected", "views#id"),
+  E("oef-diagram-identifier", "view", "attribute", "diagram/@identifier", "projected", "views#id", REQ),
   E("oef-diagram-viewpoint", "view", "attribute", "diagram/@viewpoint", "projected", "views#viewpoint"),
   E("oef-node", "view", "element", "node", "projected", "occurrences", true),
-  E("oef-node-identifier", "view", "attribute", "node/@identifier", "projected", "occurrences#occurrence"),
-  E("oef-node-ref", "view", "attribute", "node/@elementRef", "projected", "occurrences#entity"),
+  E("oef-node-identifier", "view", "attribute", "node/@identifier", "projected", "occurrences#occurrence", REQ),
+  E("oef-node-ref", "view", "attribute", "node/@elementRef", "projected", "occurrences#entity", REQ),
   E("oef-connection", "view", "element", "connection", "projected", "edges", true),
-  E("oef-connection-identifier", "view", "attribute", "connection/@identifier", "projected", "edges#occurrence"),
-  E("oef-connection-ref", "view", "attribute", "connection/@relationshipRef", "projected", "edges#relation"),
-  E("oef-connection-source", "view", "attribute", "connection/@source", "projected", "edges#from"),
-  E("oef-connection-target", "view", "attribute", "connection/@target", "projected", "edges#to"),
+  E("oef-connection-identifier", "view", "attribute", "connection/@identifier", "projected", "edges#occurrence", REQ),
+  E("oef-connection-ref", "view", "attribute", "connection/@relationshipRef", "projected", "edges#relation", REQ),
+  E("oef-connection-source", "view", "attribute", "connection/@source", "projected", "edges#from", REQ),
+  E("oef-connection-target", "view", "attribute", "connection/@target", "projected", "edges#to", REQ),
   E("oef-style", "view", "element", "style", "typed-property", "geometry.style"),
   E("oef-style-fill", "view", "attribute", "style/@fillColor", "typed-property", "geometry.style.fillColor"),
   E("oef-bounds", "view", "element", "bounds", "projected", "placement.box"),
-  E("oef-bounds-x", "view", "attribute", "bounds/@x", "projected", "placement.box.x"),
-  E("oef-bounds-y", "view", "attribute", "bounds/@y", "projected", "placement.box.y"),
-  E("oef-bounds-width", "view", "attribute", "bounds/@width", "projected", "placement.box.width"),
-  E("oef-bounds-height", "view", "attribute", "bounds/@height", "projected", "placement.box.height"),
+  E("oef-bounds-x", "view", "attribute", "bounds/@x", "projected", "placement.box.x", REQ),
+  E("oef-bounds-y", "view", "attribute", "bounds/@y", "projected", "placement.box.y", REQ),
+  E("oef-bounds-width", "view", "attribute", "bounds/@width", "projected", "placement.box.width", REQ),
+  E("oef-bounds-height", "view", "attribute", "bounds/@height", "projected", "placement.box.height", REQ),
   E("oef-bendpoint", "view", "element", "bendpoint", "projected", "placement.waypoints", true),
-  E("oef-bendpoint-x", "view", "attribute", "bendpoint/@x", "projected", "placement.waypoints.x"),
-  E("oef-bendpoint-y", "view", "attribute", "bendpoint/@y", "projected", "placement.waypoints.y"),
+  E("oef-bendpoint-x", "view", "attribute", "bendpoint/@x", "projected", "placement.waypoints.x", REQ),
+  E("oef-bendpoint-y", "view", "attribute", "bendpoint/@y", "projected", "placement.waypoints.y", REQ),
   ...OEF_ELEMENT_TYPES.map((name) => E(`oef-element-type-${name}`, "model", "element-type", name, "projected", "elements#type")),
   ...OEF_RELATIONSHIP_TYPES.map((name) => E(`oef-relationship-type-${name}`, "model", "relationship-type", name, "projected", "relations#type")),
 ]);
 
 const BY_KEY = new Map(OEF_INVENTORY.map((one) => [`${one.form}:${one.construct}`, one] as const));
+const REQUIRED_ATTRS = new Map<string, string[]>();
+for (const one of OEF_INVENTORY) {
+  if (one.form !== "attribute" || one.required !== true) continue;
+  const cut = one.construct.indexOf("/@");
+  if (cut < 0) continue;
+  const el = one.construct.slice(0, cut), attr = one.construct.slice(cut + 2);
+  const list = REQUIRED_ATTRS.get(el) ?? [];
+  list.push(attr);
+  REQUIRED_ATTRS.set(el, list);
+}
 /** The entry a construct names, or `undefined` for content outside the closed
  * inventory. Attributes are addressed as `<element>/@<attribute>`. */
 export function entryFor(form: OefForm, construct: string): OefInventoryEntry | undefined { return BY_KEY.get(`${form}:${construct}`); }
+/** Required attribute names declared in the frozen inventory for `element`. */
+export function requiredAttributesOf(element: string): readonly string[] { return REQUIRED_ATTRS.get(element) ?? []; }
 /** SHA-256 over the inventory table's RFC 8785 canonical bytes. */
-export function inventoryDigestOf(entries: readonly OefInventoryEntry[]): string { return digestOfPreimage([OEF_INVENTORY_FORMAT, entries.map((one) => [one.id, one.part, one.form, one.construct, one.handling, one.target, one.repeats === true])]); }
+export function inventoryDigestOf(entries: readonly OefInventoryEntry[]): string { return digestOfPreimage([OEF_INVENTORY_FORMAT, entries.map((one) => [one.id, one.part, one.form, one.construct, one.handling, one.target, one.repeats === true, one.required === true, one.onlyType ?? null])]); }
 export const OEF_INVENTORY_PINS: OefInventoryPins = Object.freeze({
   format: OEF_INVENTORY_FORMAT, namespace: OEF_INVENTORY_NAMESPACE, schemaVersion: OEF_INVENTORY_SCHEMA_VERSION, schemaDigest: Object.freeze({ algorithm: "sha256", value: null }),
-  inventoryDigest: "f7358e1d785c2942910432bb311bdc9f3ad91ef22a7f1e03753e13cb220bd413",
+  inventoryDigest: "8f329779b2e02d5efebba01d744c680bb880ffdf58d920b6de6103257181184d",
 });
