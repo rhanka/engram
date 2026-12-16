@@ -13,6 +13,7 @@ export const SCOPE = "tiny";
 const IDENT = { name: "engram-corpus-fixture", email: "engram-corpus-fixture@localhost", date: "2026-01-02T00:00:00+00:00" };
 const MESSAGE_A = "Committed fixture A for corpus conformance";
 const MESSAGE_CONTROL = "Unrelated control file for corpus conformance";
+const MESSAGE_B = "Backend retarget for corpus conformance";
 const SEP = String.fromCharCode(0);
 
 export function sha256Hex(data: string | Buffer): string {
@@ -62,6 +63,31 @@ export function addControlFile(built: TinyBuilt): TinyBuilt {
   const blobs: Record<string, string> = {};
   for (const name of SOURCES) blobs[name] = git(built.dir, "rev-parse", `HEAD:${name}`);
   return { ...built, commit: git(built.dir, "rev-parse", "HEAD"), tree: git(built.dir, "rev-parse", "HEAD^{tree}"), blobs };
+}
+const MESSAGE_MIRROR = "Mirrored route for corpus conformance";
+export function addMirrorFile(built: TinyBuilt, mirrorBytes: Buffer): TinyBuilt {
+  mkdirSync(join(built.dir, "src/mirror"), { recursive: true });
+  writeFileSync(join(built.dir, "src/mirror/route.ts"), mirrorBytes);
+  git(built.dir, "add", "src/mirror/route.ts");
+  git(built.dir, "commit", "-q", "-m", MESSAGE_MIRROR);
+  return { ...built, commit: git(built.dir, "rev-parse", "HEAD"), tree: git(built.dir, "rev-parse", "HEAD^{tree}"),
+    blobs: { ...built.blobs, "src/mirror/route.ts": git(built.dir, "rev-parse", "HEAD:src/mirror/route.ts") } };
+}
+export interface TinyPair { a: TinyBuilt; b: TinyBuilt; routeABytes: Buffer; routeBBytes: Buffer; }
+/** Real A then B in one repository: B edits only src/route.ts, the annotated return blue() -> green(). */
+export function buildPairRepo(dir: string): TinyPair {
+  const a = buildTinyRepo(dir);
+  const routeABytes = gitBytes(dir, "cat-file", "blob", a.blobs["src/route.ts"] as string);
+  const text = routeABytes.toString("utf8");
+  if (!text.includes("return blue();")) throw new Error("pair-route: A carries no blue() annotated return");
+  const routeBBytes = Buffer.from(text.replace("return blue();", "return green();"), "utf8");
+  writeFileSync(join(dir, "src/route.ts"), routeBBytes);
+  git(dir, "add", "src/route.ts");
+  git(dir, "commit", "-q", "-m", MESSAGE_B);
+  const blobs: Record<string, string> = {};
+  for (const name of SOURCES) blobs[name] = git(dir, "rev-parse", `HEAD:${name}`);
+  const b: TinyBuilt = { dir, commit: git(dir, "rev-parse", "HEAD"), tree: git(dir, "rev-parse", "HEAD^{tree}"), blobs };
+  return { a, b, routeABytes, routeBBytes };
 }
 export function exportPack(built: TinyBuilt, outPath: string): void {
   git(built.dir, "bundle", "create", outPath, "HEAD");
