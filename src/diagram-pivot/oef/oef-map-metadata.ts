@@ -40,7 +40,7 @@ export function metadataCandidates(subject: string, kind: MetadataKind, facts: O
   const keywords: string[] = [], documents: { title: string; reference: string }[] = [], constraints: { kind: "constraint" | "requirement"; text: string }[] = [], tagged: PivotTaggedValue[] = [];
   const taggedSeq = new Map<string, number>();
   for (const fact of facts.properties) {
-    const route = fact.definitionRef === undefined ? OEF_FIELD_ROUTES[fact.key] : undefined;
+    const route = fact.definitionRef === undefined && fact.lang === undefined && Object.hasOwn(OEF_FIELD_ROUTES, fact.key) ? OEF_FIELD_ROUTES[fact.key] : undefined;
     if (route !== undefined && SCALARS.has(route) && !(fact.key === "status" && !OEF_STATUSES.includes(fact.text as PivotMetadataStatus))) {
       scalars.push(Object.freeze({ subject, kind, fields: Object.freeze({ [route]: fact.text }), provenance: Object.freeze({ [route]: prov() }) }));
     } else if (route === "keywords") {
