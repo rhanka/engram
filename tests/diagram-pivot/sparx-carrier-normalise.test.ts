@@ -92,8 +92,12 @@ it("D4.6 drops the writer-forced stereotype, keeping a facet one of its own", ()
   expect(normaliseMetadataFields({ alias: "A1" }, forced)).toEqual({ alias: "A1" });
   expect(normaliseMetadataFields({ stereotype: forced })).toEqual({ stereotype: forced });
   const seen = { kind: "element" as const, engram_id: ID_A, record: element(), entry: entry({ stereotype: forced! }) };
-  const sealed = { kind: "element" as const, engram_id: ID_A, record: element(), entry: entry({}) };
+  const sealed = { kind: "element" as const, engram_id: ID_A, record: element() };
+  expect(normaliseSparxSubject(seen, { forcedStereotype: forced })).not.toHaveProperty("entry");
   expect(hashNorm(seen, forced)).toBe(hashNorm(sealed, forced));
+  const withReal = { ...sealed, entry: entry({ alias: "A1", stereotype: forced! }) };
+  expect(normaliseSparxSubject(withReal, { forcedStereotype: forced }).entry?.fields).toEqual({ alias: "A1" });
+  expect(hashNorm(withReal, forced)).toBe(hashNorm({ ...sealed, entry: entry({ alias: "A1" }) }, forced));
 });
 it("D4.7 sorts each facet list in the projection order", () => {
   const fields: PivotMetadataFields = {

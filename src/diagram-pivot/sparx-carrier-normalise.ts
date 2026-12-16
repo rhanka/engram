@@ -109,8 +109,9 @@ export function normaliseSparxSubject(
 ): SparxNormalisedSubject {
   const fields = input.entry === undefined
     ? null : normaliseMetadataFields(input.entry.fields, options?.forcedStereotype);
-  const entry = input.entry === undefined || fields === null
-    ? input.entry : { ...input.entry, fields };
+  // One normal form for "no metadata": omit the entry, so it hashes as null on both sides.
+  const hasFields = fields !== null && Object.values(fields).some((value) => value !== undefined);
+  const entry = input.entry === undefined || !hasFields ? undefined : { ...input.entry, fields };
   return {
     kind: input.kind,
     engram_id: typeof input.engram_id === "string" ? input.engram_id.trim() : input.engram_id,
