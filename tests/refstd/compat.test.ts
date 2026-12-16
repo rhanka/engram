@@ -1,6 +1,6 @@
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { canonicalizeJcs } from "../../engram-memory/canonical-json.js";
+import { canonicalizeJcs } from "../../src/refstd/signed.js";
 import { buildClaim, CLAIM_ROLES, checkClaim, type CompatClaim } from "../../src/refstd/compat.js";
 import { carriedAnnexFault, evidenceBindFault, identityFault } from "../../src/refstd/compat-bind.js";
 import type { MappingRow } from "../../src/refstd/mapping-types.js";
