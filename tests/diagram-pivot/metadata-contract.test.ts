@@ -129,6 +129,14 @@ describe("MH1 metadata facet contract (0.2.0)", () => {
     expect(codes).not.toContain("codec-metadata-invalid-value");
   });
 
+  it("keeps promotedKeys and descriptionSync in the 0.2.0 shape (E8/E9)", () => {
+    const promoted = entry("entity/ent-1", "entity", { description: [{ text: "Hello" }] }, { "description#,0": prov(), "attributes.owner": prov() });
+    promoted.promotedKeys = ["owner"]; promoted.descriptionSync = { identity: "description#,0", digest: "a".repeat(64) };
+    expect(validatePivotDocument(base({ metadata: [promoted] })).status).toBe("ok"); expect(validate020(base({ metadata: [promoted] }))).toBe(true);
+    const mismatch = entry("entity/ent-1", "entity", { description: [{ text: "Hello" }] }, { "description#,0": prov(), "attributes.owner": prov() });
+    mismatch.promotedKeys = []; expect(codesOf(validatePivotDocument(base({ metadata: [mismatch] })))).toContain("codec-metadata-provenance-missing");
+  });
+
   it("refuses a lossy downgrade for any entry, author-only included, and allows an empty facet", () => {
     const authorOnly = base({ metadata: [entry("entity/ent-1", "entity", { author: "Ada" }, { author: prov() })] });
     expect(codesOf(downgradePivotDocument(authorOnly))).toContain("codec-metadata-downgrade-loss");
