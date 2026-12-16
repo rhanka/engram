@@ -136,7 +136,9 @@ describe("xmi synthetic gate and admitted-subset claim (M6)", () => {
       });
       expect(result[profile].perConstruct.exportCaseCount + result[profile].perConstruct.exportFaults.length, profile).toBe(XMI_ADMITTED_CONSTRUCTS.length);
     }
-    expect(result.archimate.perConstruct.exportFaults).toEqual(["uncovered:uml.gen", "uncovered:uml.lit"]);
+    // The M5 writer gaps plus every metadata construct whose own field it
+    // drops (review r2 B): the export proof reads the round-tripped output.
+    expect(result.archimate.perConstruct.exportFaults).toEqual(["uml.gen", "uml.lit", "uml.ann", "uml.conel", "uml.body", "uml.spec", "uml.lang"].map((id) => `uncovered:${id}`));
     const shortImport = runXmiSyntheticGate({ schemaByteEvidence: VALID_EVIDENCE, faults: { dropImportDiscriminator: XMI_ADMITTED_CONSTRUCTS[0]!.id } });
     for (const profile of PROFILES) {
       expect(shortImport[profile].formatCoverage.status, profile).toBe("unasserted");
