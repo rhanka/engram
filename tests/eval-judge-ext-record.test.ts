@@ -12,6 +12,8 @@ const judge: ExtJudgeIdentity = { model: "model-a", modelVersion: "1.2.3", promp
 const FIELD_ROWS = [["SAME_VALUE", true, "ACTION_FIELD_SAME_VALUE"], ["DIFFERENT_VALUE", false, "ACTION_FIELD_DIFFERENT_VALUE"], ["VALUE_NOT_SUPPORTED_FOR_TRANSACTION", false, "ACTION_FIELD_UNSUPPORTED"], ["UNDECIDABLE", false, "ACTION_ABSTAIN_UNRESOLVED"]] as const;
 const rec = (u: Record<string, unknown>, r: ExtReasonRow<string, string>, j: ExtJudgeIdentity = judge): Record<string, unknown> => ({ ...r, judgeKey: extJudgeKey(u as unknown as ExtKeyUnit, j), unit: u, judge: j, runRef: "run-1" });
 const parse = (v: unknown) => parseExtJudgeVerdictRecord(v, { currencies: new Set(["EUR", "USD"]), roundLabels: new Set(["seed", "series-a"]) });
+// The unit parser (L13bb) refuses unit accessors and undeclared unit members first; its refusal is delegated as is.
+const UNIT_PREFIX = "eval-judge-ext-unit: ", UNIT_PLAIN = "unit must be a plain object";
 const CLOSED = "record must be a closed {acceptable, reasonCode, actionCategory, judgeKey, unit, judge, runRef} object";
 const UNREADABLE = "record must be plain readable JSON data", TRIPLE = "verdict triple is not a complete closed row for the unit kind", KEYS = "judgeKey does not recompute from the parsed unit and judge";
 const refuse = (v: unknown, reason: string, prefix = "eval-judge-ext-record: "): void => { const result = parse(v); expect(result).toEqual({ ok: false, reason: prefix + reason });
@@ -46,10 +48,11 @@ it("extension_closed_nested_keys", () => { const { actionCategory: _drop, ...noA
   for (const v of [null, undefined, [], "x", 7, { ...goodClass, extra: 1 }, { ...goodClass, judgeType: "J-CLASS" }, noAction, hidden({ ...goodClass }, "tenant"), { ...goodClass, [Symbol("tenant")]: "acme" }]) { refuse(v, CLOSED); }
   for (const v of [Object.defineProperty({ ...goodClass }, "acceptable", { get() { throw new Error("tenant"); }, enumerable: true }),
     new Proxy({}, { getPrototypeOf() { throw new Error("tenant"); } }), new Proxy({}, { getPrototypeOf: () => Object.prototype, ownKeys() { throw new Error("tenant"); } }),
-    { ...goodClass, unit: Object.defineProperty({ ...classUnit }, "eventType", { get() { throw new Error("acme"); }, enumerable: true }) }]) { refuse(v, UNREADABLE); } });
+    ]) { refuse(v, UNREADABLE); }
+  refuse({ ...goodClass, unit: Object.defineProperty({ ...classUnit }, "eventType", { get() { throw new Error("acme"); }, enumerable: true }) }, UNIT_PLAIN, UNIT_PREFIX); });
 it.each([["unit", classUnit], ["judge", judge]] as const)("r3_alternating_%s_getter", (key, clean) => {
   for (const extra of [hidden({ ...clean }, "tenant"), { ...clean, [Symbol("tenant")]: "acme" }]) {
-    for (const v of [{ ...goodClass, [key]: extra }, alternating(key, extra, clean)]) { refuse(v, `${key} must have no undeclared own members`); } } });
+    for (const v of [{ ...goodClass, [key]: extra }, alternating(key, extra, clean)]) { if (key === "unit") { refuse(v, UNIT_PLAIN, UNIT_PREFIX); } else { refuse(v, `${key} must have no undeclared own members`); } } } });
 it("r3_delegated_refusals", () => { const badJudge = { ...goodClass, judge: { ...judge, promptId: "tenant" } };
   refuse({ ...goodClass, unit: { ...classUnit, tenant: "acme" } }, "class unit must have exactly the closed class members", "eval-judge-ext-unit: ");
   for (const v of [badJudge, alternating("unit", classUnit, hidden({ ...classUnit }, "tenant"), badJudge)]) { refuse(v, "judge identity must be closed {model, modelVersion, promptDigest, rubricVersion}: promptId is registration-only", "eval-judge-ext-identity: "); } });
