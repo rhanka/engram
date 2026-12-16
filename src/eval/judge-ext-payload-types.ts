@@ -73,4 +73,4 @@ export interface FieldOperand {
 
 export type ExtJudgePayload = ClassPayload | EventPairPayload | FieldValuePayload | AbsencePayload;
 
-export const EXT_PAYLOAD_KINDS = ["class", "event-pair", "field-value", "absence"] as const satisfies readonly ExtUnitKind[];
+export const EXT_PAYLOAD_KINDS = Object.freeze(["class", "event-pair", "field-value", "absence"] as const) satisfies readonly ExtUnitKind[];
