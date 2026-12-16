@@ -32,8 +32,8 @@ const snapshot = (value: unknown): Record<string, unknown> | undefined => {
   const proto = Object.getPrototypeOf(value);
   if (proto !== Object.prototype && proto !== null) { return undefined; }
   const descriptors = Object.getOwnPropertyDescriptors(value);
-  const keys = Reflect.ownKeys(value);
-  const out: Record<string, unknown> = {};
+  const keys = Reflect.ownKeys(descriptors);
+  const out: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
   for (const key of keys) {
     if (typeof key !== "string") { return undefined; }
     const descriptor = descriptors[key];
