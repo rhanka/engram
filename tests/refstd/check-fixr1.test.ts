@@ -145,10 +145,10 @@ describe("R4 fixr1 regressions", () => {
       nodes: [nodeRow({ id: "shared", source_ref: "" }), nodeRow({ id: "n-other", source_ref: "" })],
       relations: [],
     };
-    expect(tuplesOf(dupInput)).toEqual([["refstd-input-invalid", "shared", "/registry/2/id"]]);
+    expect(tuplesOf(dupInput)).toEqual([["refstd-input-invalid", "shared", "/registry/3/id"]]);
     expect(tuplesOf(dupInput)).toEqual(tuplesOf(dupInput));
     const emptyInput: RefstdCheckInput = { standards: [stdRow()], layers: [layerRow()], nodes: [nodeRow({ id: "" })], relations: [] };
-    expect(tuplesOf(emptyInput)).toEqual([["refstd-input-invalid", "registry[2]", "/registry/2/id"]]);
+    expect(tuplesOf(emptyInput)).toEqual([["refstd-input-invalid", "registry[3]", "/registry/3/id"]]);
   });
 
   it("MAJOR4 invalid nonempty layer license_status yields exactly one finding", () => {
