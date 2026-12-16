@@ -99,7 +99,7 @@ describe("Sparx XMI admission review round 1 (M2 + A-M2)", () => {
     const bytes = wrap(`<packagedElement xmi:type="uml:Class" xmi:id="C1"/>`);
     const badOpts = [
       { bindings: new Array(1) }, { bindings: [null] }, { mappedTagKeys: new Array(1) },
-      { derivedIds: { "model:0": new Array(1) } }, { pins: null }, { pins: { ...XMI_INVENTORY_PINS, schemaDigest: undefined } }, null,
+      { derivedIds: { "model:0": new Array(1) } }, { pins: null }, { pins: { ...XMI_INVENTORY_PINS, descriptorDigest: undefined } }, null,
     ] as unknown as XmiAdmitOptions[];
     for (const opts of badOpts) {
       const res = admitXmi(bytes, opts);

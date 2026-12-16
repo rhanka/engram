@@ -1,6 +1,7 @@
 import { digestOfPreimage } from "../../ontology-guardian/canonical.js";
 import { deepFreeze, invalid, isRecord, refuse } from "../check-internal.js";
 import type { CodecDiagnostic, Refused } from "../port.js";
+import { isRealDigest } from "./xmi-schema-pin.js";
 
 export const XMI_PINNED_XMI_VERSION = "2.5.1" as const;
 export const XMI_PINNED_UML_VERSION = "2.5.1" as const;
@@ -21,7 +22,8 @@ export interface XmiMetadataInventoryRow { readonly id: string; readonly constru
 export interface XmiExtractionPoint { readonly element: string; readonly attribute: string; }
 export interface XmiInventoryPins {
   readonly xmiVersion: string; readonly umlVersion: string; readonly xmiNamespace: string; readonly umlNamespace: string;
-  readonly schemaDigest: string; readonly inventoryDigest: string;
+  /** Digests the target descriptor above. Schema-byte evidence is a separate record (xmi-schema-pin.ts), absent until acquired. */
+  readonly descriptorDigest: string; readonly inventoryDigest: string;
 }
 
 const ALL_SUBJ: readonly XmiSubjectKind[] = ["entity", "relation", "view"];
@@ -102,26 +104,24 @@ const SCHEMA_TARGET_SPEC = deepFreeze({
 });
 export const XMI_INVENTORY_PINS: XmiInventoryPins = deepFreeze({
   xmiVersion: XMI_PINNED_XMI_VERSION, umlVersion: XMI_PINNED_UML_VERSION, xmiNamespace: XMI_PINNED_XMI_NS, umlNamespace: XMI_PINNED_UML_NS,
-  schemaDigest: "sha256:865b52a7dc409a61b4e7518c900b87fb5fa8e9d3bf112f22be91866bd27a5950",
+  descriptorDigest: "sha256:865b52a7dc409a61b4e7518c900b87fb5fa8e9d3bf112f22be91866bd27a5950",
   inventoryDigest: "sha256:b81661dad6cd30044516a9cf8f142252c37e8dfedb1104a24de9dbf913b78577",
 });
 
 export function findXmiConstruct(part: XmiPart, elementKey: string): XmiConstructEntry | undefined {
   return XMI_ADMITTED_CONSTRUCTS.find((item) => item.part === part && item.element === elementKey);
 }
-const isRealDigest = (value: unknown): value is string => typeof value === "string" && /^sha256:[0-9a-f]{64}$/.test(value) && new Set(value.slice(7)).size > 2;
 
 export function verifyXmiInventoryPins(
   pins: XmiInventoryPins = XMI_INVENTORY_PINS, constructs: readonly XmiConstructEntry[] = XMI_ADMITTED_CONSTRUCTS, metadataRows: readonly XmiMetadataInventoryRow[] = XMI_METADATA_ROWS,
 ): { readonly status: "ok" } | Refused {
   if (!isRecord(pins)) return refuse([invalid("pins", "pins must be an object")]);
   const out: CodecDiagnostic[] = [];
-  if (pins.xmiVersion !== XMI_PINNED_XMI_VERSION) out.push(invalid("pins.xmiVersion", `expected ${XMI_PINNED_XMI_VERSION}`));
-  if (pins.umlVersion !== XMI_PINNED_UML_VERSION) out.push(invalid("pins.umlVersion", `expected ${XMI_PINNED_UML_VERSION}`));
+  if (pins.xmiVersion !== XMI_PINNED_XMI_VERSION) out.push(invalid("pins.xmiVersion", `expected ${XMI_PINNED_XMI_VERSION}`)); if (pins.umlVersion !== XMI_PINNED_UML_VERSION) out.push(invalid("pins.umlVersion", `expected ${XMI_PINNED_UML_VERSION}`));
   if (pins.xmiNamespace !== XMI_PINNED_XMI_NS || pins.umlNamespace !== XMI_PINNED_UML_NS) out.push(invalid("pins.namespace", "unpinned XMI/UML namespace"));
   const expectedSchema = `sha256:${digestOfPreimage(SCHEMA_TARGET_SPEC)}`;
   const expectedInventory = `sha256:${digestOfPreimage({ constructs, metadataRows, extractionPoints: XMI_EXTRACTION_POINTS })}`;
-  if (!isRealDigest(pins.schemaDigest) || pins.schemaDigest !== expectedSchema) out.push(invalid("pins.schemaDigest", "schemaDigest is empty, placeholder, or mismatched"));
+  if (!isRealDigest(pins.descriptorDigest) || pins.descriptorDigest !== expectedSchema) out.push(invalid("pins.descriptorDigest", "descriptorDigest is empty, placeholder, or mismatched"));
   if (!isRealDigest(pins.inventoryDigest) || pins.inventoryDigest !== expectedInventory) out.push(invalid("pins.inventoryDigest", "inventoryDigest is empty, placeholder, or mismatched"));
   if (constructs.some((c) => !["project", "extension", "metadata"].includes(c.handling) || c.target.trim() === "")) out.push(invalid("inventory.constructs", "uncovered construct in inventory"));
   if (metadataRows.some((r) => r.subjects.length !== 3)) out.push(invalid("inventory.metadataRows", "metadata row must cover entity, relation, and view"));

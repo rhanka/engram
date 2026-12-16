@@ -18,6 +18,7 @@ import {
   EXPECTED_TEXT_CONSTRUCT_IDS,
   XMI_CONSTRUCT_CASES,
 } from "./xmi-inventory-cases.js";
+import { namesOf, preserved, shapeOf } from "./xmi-sh3-preserve.js";
 
 const enc = new TextEncoder();
 const FULL_SUBSET_WITNESS = enc.encode(
@@ -53,7 +54,7 @@ describe("Sparx XMI admitted-subset inventory (M2 / §3.2)", () => {
     expect(XMI_INVENTORY_PINS.umlVersion).toBe(XMI_PINNED_UML_VERSION);
     expect(XMI_INVENTORY_PINS.xmiNamespace).toBe(XMI_PINNED_XMI_NS);
     expect(XMI_INVENTORY_PINS.umlNamespace).toBe(XMI_PINNED_UML_NS);
-    expect(XMI_INVENTORY_PINS.schemaDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(XMI_INVENTORY_PINS.descriptorDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(XMI_INVENTORY_PINS.inventoryDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(verifyXmiInventoryPins()).toEqual({ status: "ok" });
     const uncovered = XMI_ADMITTED_CONSTRUCTS.filter((c) => !["project", "extension", "metadata"].includes(c.handling) || c.target.trim() === "");
@@ -74,13 +75,13 @@ describe("Sparx XMI admitted-subset inventory (M2 / §3.2)", () => {
       { ...XMI_INVENTORY_PINS, umlVersion: "" },
       { ...XMI_INVENTORY_PINS, xmiVersion: "2.1" },
       { ...XMI_INVENTORY_PINS, umlVersion: "2.4.1" },
-      { ...XMI_INVENTORY_PINS, schemaDigest: "" },
+      { ...XMI_INVENTORY_PINS, descriptorDigest: "" },
       { ...XMI_INVENTORY_PINS, inventoryDigest: "" },
-      { ...XMI_INVENTORY_PINS, schemaDigest: "placeholder" },
+      { ...XMI_INVENTORY_PINS, descriptorDigest: "placeholder" },
       { ...XMI_INVENTORY_PINS, inventoryDigest: "TBD" },
-      { ...XMI_INVENTORY_PINS, schemaDigest: `sha256:${"0".repeat(64)}` },
+      { ...XMI_INVENTORY_PINS, descriptorDigest: `sha256:${"0".repeat(64)}` },
       { ...XMI_INVENTORY_PINS, inventoryDigest: `sha256:${"a".repeat(64)}` },
-      { ...XMI_INVENTORY_PINS, schemaDigest: `sha256:${"f".repeat(63)}0` },
+      { ...XMI_INVENTORY_PINS, descriptorDigest: `sha256:${"f".repeat(63)}0` },
       { ...XMI_INVENTORY_PINS, inventoryDigest: `sha256:${"f".repeat(63)}0` },
     ];
     for (const pins of badPins) {
@@ -97,7 +98,6 @@ describe("Sparx XMI admitted-subset inventory (M2 / §3.2)", () => {
     expect(XMI_EXTRACTION_POINTS.map((p) => `${p.element}@${p.attribute}`)).toEqual(EXPECTED_EXTRACTION_KEYS);
     expect(XMI_ADMITTED_CONSTRUCTS.filter((c) => c.allowText === true).map((c) => c.id)).toEqual(EXPECTED_TEXT_CONSTRUCT_IDS);
 
-    const dec = new TextDecoder();
     for (const item of XMI_CONSTRUCT_CASES) {
       const ok = admitXmi(item.witness);
       expect(ok.status, `${item.id} positive`).toBe("ok");
@@ -105,7 +105,10 @@ describe("Sparx XMI admitted-subset inventory (M2 / §3.2)", () => {
         const opened = openDocumentExtensions(ok.holder);
         expect(opened.status, `${item.id} SH3 open`).toBe("ok");
         if (opened.status === "ok") {
-          expect(opened.extensions.some((e) => dec.decode(e.bytes).includes(item.marker)), `${item.id} SH3 marker`).toBe(true);
+          expect(opened.extensions, `${item.id} SH3 single extension`).toHaveLength(1);
+          const bytes = opened.extensions[0]!.bytes;
+          expect(preserved(bytes, item.witness), `${item.id} SH3 exact preservation`).toBe(true);
+          expect(namesOf(shapeOf(bytes)!), `${item.id} SH3 exact element name`).toContain(item.element);
         }
       }
       expect(admitXmi(item.negative).status, `${item.id} negative`).toBe("refused");
