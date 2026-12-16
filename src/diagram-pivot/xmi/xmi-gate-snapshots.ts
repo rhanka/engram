@@ -100,11 +100,10 @@ export function viewProjectionOf(input: XmiSnapshotInput, includePlacements = tr
   return includePlacements ? { views, placements, routing } : { views, routing };
 }
 
-/** Writer input for one projection. The merged writer re-derives each
- * datatype element from the part's datatype name and refuses the
- * projection's datatypeRef pivot key, so the adapter strips that redundant
- * ref; the gate snapshot still pins it, and a round trip must regenerate
- * the identical ref or G1 fails. */
+/** Writer input for one projection: the projection is handed to the merged
+ * writer unchanged, datatypeRef included — the writer resolves each datatype
+ * identifier through that pivot key, so a bound datatype keeps its GUID and a
+ * re-read regenerates the identical ref (a drift fails G1). */
 export function xmiWriteInputOf(source: {
   readonly profile: string; readonly elements: XmiSnapshotInput["elements"]; readonly relations: XmiSnapshotInput["relations"];
   readonly views: XmiSnapshotInput["views"]; readonly placements?: XmiSnapshotInput["placements"];
@@ -112,8 +111,8 @@ export function xmiWriteInputOf(source: {
 }): XmiWriteInput {
   return {
     profile: source.profile as XmiWriteProfile,
-    elements: source.elements.map((e) => ({ ...e, parts: (e.parts ?? []).map((p) => ({ ...p, attributes: Object.fromEntries(Object.entries(p.attributes).filter(([k]) => k !== "datatypeRef")) })) })),
-    relations: source.relations, views: source.views, placements: source.placements, routing: source.routing, metadata: source.metadata,
+    elements: source.elements, relations: source.relations, views: source.views,
+    placements: source.placements, routing: source.routing, metadata: source.metadata,
   };
 }
 
