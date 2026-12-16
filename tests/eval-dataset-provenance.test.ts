@@ -55,6 +55,23 @@ it("claimed_false_against_passing_evidence_is_refused", () => {
   expect(refusalCode(() => verifyProvenance(manifest, evidence, card))).toBe("TEST_INELIGIBLE_UNVERIFIED_SPLIT");
 });
 
+it("one_wrong_claimed_flag_alone_is_refused", () => {
+  const card = makeCard();
+  const exposure = [...cleanLedger, { itemId: "b1", exposedAt: "2026-01-15T00:00:00.000Z" }];
+  const codeFor = (ledger: readonly Rec[], claimed: Rec) => {
+    const { manifest, evidence } = bound(manifestFor(card), { ledger, evidenceOver: { claimed } });
+    return refusalCode(() => verifyProvenance(manifest, evidence, card));
+  };
+  const cases: [string, readonly Rec[], Rec][] = [
+    ["passing/split wrong", cleanLedger, { splitProvenanceVerified: false, testEligible: true }],
+    ["passing/eligible wrong", cleanLedger, { splitProvenanceVerified: true, testEligible: false }],
+    ["failing/split wrong", exposure, { splitProvenanceVerified: true, testEligible: false }],
+    ["failing/eligible wrong", exposure, { splitProvenanceVerified: false, testEligible: true }],
+  ];
+  expect(cases.map(([label, ledger, claimed]) => `${label}: ${codeFor(ledger, claimed)}`))
+    .toEqual(cases.map(([label]) => `${label}: TEST_INELIGIBLE_UNVERIFIED_SPLIT`));
+});
+
 it("frame_digest_mismatch_fails_criterion_a_without_throwing", () => {
   const card = makeCard();
   const { manifest, evidence } = bound(manifestFor(card), {
@@ -73,6 +90,16 @@ it("commitments_and_ledger_digests_are_criteria", () => {
   const ledgerDigest = bound(manifestFor(card), { attestationOver: { exposureLedgerDigest: digest("8") } });
   expect(verifyProvenance(ledgerDigest.manifest, ledgerDigest.evidence, card).failureCodes)
     .toEqual(["EXPOSURE_LEDGER_MISMATCH"]);
+});
+
+it("split_provenance_check_digest_is_a_criterion", () => {
+  const card = makeCard();
+  const { manifest, evidence } = bound(manifestFor(card), {
+    attestationOver: { splitProvenanceCheckDigest: digest("8") },
+  });
+  const result = verifyProvenance(manifest, evidence, card);
+  expect(result.failureCodes).toEqual(["SPLIT_PROVENANCE_CHECK_MISMATCH"]);
+  expect(result.splitProvenanceVerified).toBe(false);
 });
 
 it("split_provenance_check_failed_sets_ineligible", () => {

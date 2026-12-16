@@ -59,6 +59,12 @@ it("items_consistent_with_total", () => {
   expect(verifyProvenance(counted.manifest, counted.evidence, card).splitProvenanceVerified).toBe(true);
 });
 
+it("over_count_against_a_nonzero_total_is_refused", () => {
+  const card = makeCard();
+  const overCount = pod(card, [pass(["a1", "a2"], ["a1", "a2"], digest("7"), { arbitration: arbitration(1) })]);
+  expect(codeOf(() => verifyProvenance(overCount.manifest, overCount.evidence, card))).toBe("SOURCE_PASS_CONSISTENCY");
+});
+
 it("tenant_attestation_binds_arbitration_and_item_digests", () => {
   const card = makeCard();
   const base = pass(["a1", "a2"], ["a2"], digest("7"));

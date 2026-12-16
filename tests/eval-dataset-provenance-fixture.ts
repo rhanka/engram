@@ -106,9 +106,10 @@ export function passBlock(items: readonly string[], disagreements: readonly stri
   }, over);
 }
 
-export function passAttestation(block: Rec, over: Rec = {}): Rec {
+export function passAttestation(block: Rec, over: Rec = {},
+  options: { readonly omitListFixedBeforeReplay?: boolean } = {}): Rec {
   const base: Rec = { block, countedBeforeArbitration: true, singleArbiterExecuted: true };
-  if ((block as { replay?: unknown }).replay !== undefined) {
+  if ((block as { replay?: unknown }).replay !== undefined && options.omitListFixedBeforeReplay !== true) {
     base.listFixedBeforeReplay = true;
   }
   return Object.assign(base, over);
