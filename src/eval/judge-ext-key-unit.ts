@@ -1,10 +1,11 @@
 // L13ah r1 (SPEC §2.2-§2.8, §3.2-§3.3, §13.1): closed payload-to-key-unit projection and §3.3
 // component digests. Both exports never throw: every refusal is { ok: false, code } with a
 // constant code (no caller content). Inputs are snapshot once from own-data property
-// descriptors, so accessors, proxies, repeated reads, symbols, non-enumerable members and
-// sparse or extended arrays are refused before any value is read twice. The cardDigest must
-// belong to the caller-supplied registered-card set (the upstream registry snapshot); the
-// discovery/stub base shape is refused as invalid-base.
+// descriptors, so accessors, repeated reads, symbols, non-enumerable members and sparse or
+// extended arrays are refused before any value is read twice; a throwing proxy trap maps to
+// the caller's refusal code, and an array index key outside 0..length-1 is refused rather than
+// dropped. The cardDigest must belong to the caller-supplied registered-card set (the upstream
+// registry snapshot); the discovery/stub base shape is refused as invalid-base.
 import { digestOfPreimage as D } from "../ontology-guardian/canonical.js";
 import { isDigest } from "../ontology-guardian/types.js";
 import { extJudgeKey } from "./judge-ext-key.js";
@@ -17,16 +18,19 @@ export type KeyUnitResult<P extends ExtJudgePayload> = { readonly ok: true; read
 export type JudgeKeyResult = { readonly ok: true; readonly key: Digest } | { readonly ok: false; readonly code: JudgeKeyRefusalCode };
 class Refused { constructor(readonly code: JudgeKeyRefusalCode) {} } function refuse(code: JudgeKeyRefusalCode): never { throw new Refused(code); }
 const trimmed = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0 && v === v.trim(); const ANCHOR_TEXT = new Set(["buyer_norm", "round_norm", "event_month_iso", "target_norm"]);
+const safe = <T>(f: () => T, code: JudgeKeyRefusalCode): T => { try { return f(); } catch { return refuse(code); } };
+const protoOk = (v: object, allowed: readonly unknown[], code: JudgeKeyRefusalCode): void => { const proto = safe((): unknown => Object.getPrototypeOf(v), code); if (!allowed.includes(proto)) { refuse(code); } };
+const descsOf = (v: object, code: JudgeKeyRefusalCode): Record<string | symbol, PropertyDescriptor> => safe(() => Object.getOwnPropertyDescriptors(v), code) as unknown as Record<string | symbol, PropertyDescriptor>;
 const plainSnap = (v: unknown, code: JudgeKeyRefusalCode = "invalid-payload"): Record<string, unknown> => {
-  if (typeof v !== "object" || v === null || Array.isArray(v)) { refuse(code); } const proto: unknown = Object.getPrototypeOf(v); if (proto !== Object.prototype && proto !== null) { refuse(code); }
-  const descs = Object.getOwnPropertyDescriptors(v) as unknown as Record<string | symbol, PropertyDescriptor>; return Object.fromEntries(Reflect.ownKeys(descs).map((k) => { const d = descs[k]!;
+  if (typeof v !== "object" || v === null || Array.isArray(v)) { refuse(code); } protoOk(v, [Object.prototype, null], code);
+  const descs = descsOf(v, code); return Object.fromEntries(Reflect.ownKeys(descs).map((k) => { const d = descs[k]!;
     if (typeof k !== "string" || !("value" in d) || !d.enumerable) { refuse(code); } return [k, d.value] as [string, unknown]; })); };
 const onlyKeys = (s: Record<string, unknown>, ks: readonly string[]): boolean => Object.keys(s).length === ks.length && ks.every((k) => Object.hasOwn(s, k));
 const exactSnap = (v: unknown, ks: readonly string[], code: JudgeKeyRefusalCode = "invalid-payload"): Record<string, unknown> => { const s = plainSnap(v, code); if (!onlyKeys(s, ks)) { refuse(code); } return s; };
-const arraySnap = (v: unknown): unknown[] => { if (!Array.isArray(v) || Object.getPrototypeOf(v) !== Array.prototype) { refuse("invalid-payload"); }
-  const descs = Object.getOwnPropertyDescriptors(v) as unknown as Record<string | symbol, PropertyDescriptor>; const len = descs.length?.value; if (typeof len !== "number" || !Number.isSafeInteger(len) || len < 0) { refuse("invalid-payload"); }
+const arraySnap = (v: unknown): unknown[] => { if (!Array.isArray(v)) { refuse("invalid-payload"); } protoOk(v, [Array.prototype], "invalid-payload");
+  const descs = descsOf(v, "invalid-payload"); const len = descs.length?.value; if (typeof len !== "number" || !Number.isSafeInteger(len) || len < 0) { refuse("invalid-payload"); }
   const out: unknown[] = []; for (const k of Reflect.ownKeys(descs)) { if (k === "length") { continue; } const d = descs[k]!; const i = typeof k === "string" ? Number(k) : NaN;
-    if (!("value" in d) || !d.enumerable || typeof k !== "string" || !Number.isSafeInteger(i) || String(i) !== k) { refuse("invalid-payload"); } out[i] = d.value; }
+    if (!("value" in d) || !d.enumerable || typeof k !== "string" || !Number.isSafeInteger(i) || String(i) !== k || i < 0 || i >= len) { refuse("invalid-payload"); } out[i] = d.value; }
   if (out.length !== len) { refuse("invalid-payload"); } for (let j = 0; j < len; j += 1) { if (!Object.hasOwn(out, j)) { refuse("invalid-payload"); } } return out; };
 type SpanOf<K extends "text" | "quote"> = { readonly start: number; readonly end: number } & Readonly<Record<K, string>>;
 const spanOf = <K extends "text" | "quote">(v: unknown, k: K, min = 0, max = Number.MAX_SAFE_INTEGER): SpanOf<K> => { const s = exactSnap(v, ["start", "end", k]); if (!Number.isSafeInteger(s.start) || !Number.isSafeInteger(s.end)) { refuse("invalid-payload"); }

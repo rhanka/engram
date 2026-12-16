@@ -38,6 +38,14 @@ no(proj(classP, { sourceSha256: base.sourceSha256, stubDigest: base.cardDigest }
 no(proj(classP, { sourceSha256: "ZZ", cardDigest: base.cardDigest }), "invalid-base"); no(proj(classP, { ...base, cardDigest: "A".repeat(64) }), "invalid-base"); no(extJudgeKeyFromPayload(classP, base, cards, { ...judge, promptDigest: "zz" }), "invalid-judge");
 const badJudge: Record<string, unknown> = { promptDigest: judge.promptDigest, rubricVersion: "r1" }; Object.defineProperty(badJudge, "model", { enumerable: true, get: () => { throw new Error("boom"); } });
 let kr: JudgeKeyResult | undefined; expect(() => { kr = extJudgeKeyFromPayload(classP, base, cards, badJudge as unknown as ExtJudgeIdentity); }).not.toThrow(); no(kr, "invalid-judge"); });
+it("payload_array_index_bounds", () => { const negKey: unknown[] = [q2]; const highKey: unknown[] = [q1, q1];
+(negKey as unknown as Record<string, unknown>)["-1"] = 1; (highKey as unknown as Record<string, unknown>)["4294967296"] = 1;
+no(proj({ ...classP, item: { ...classP.item, evidence: negKey } }), "invalid-payload"); no(proj({ ...classP, item: { ...classP.item, evidence: highKey } }), "invalid-payload");
+no(proj({ ...fv, quotes: highKey }), "invalid-payload"); no(proj({ ...fv, tx_locus_ids: negKey }), "invalid-payload"); });
+it("payload_proxy_throw_code", () => { const boom = (): never => { throw new Error("boom"); }; const traps = { getPrototypeOf: boom, getOwnPropertyDescriptor: boom, ownKeys: boom };
+const evilPayload = new Proxy({}, traps), evilBase = new Proxy({}, traps), evilJudge = new Proxy({} as ExtJudgeIdentity, traps), evilArray = new Proxy([q2], { getPrototypeOf: boom });
+no(extJudgeKeyFromPayload(evilPayload as unknown as ExtJudgePayload, base, cards, judge), "invalid-payload"); no(extJudgeKeyFromPayload(classP, evilBase as unknown as ExtKeyBase, cards, judge), "invalid-base");
+no(extJudgeKeyFromPayload({ ...classP, item: { ...classP.item, evidence: evilArray } } as ExtJudgePayload, base, cards, judge), "invalid-payload"); no(extJudgeKeyFromPayload(classP, base, cards, evilJudge), "invalid-judge"); });
 it("payload_result_types_exact", () => { expectTypeOf(projectPayloadToKeyUnit(classP, base, cards)).toEqualTypeOf<KeyUnitResult<ClassPayload>>(); expectTypeOf(extJudgeKeyFromPayload(classP, base, cards, judge)).toEqualTypeOf<JudgeKeyResult>();
 expectTypeOf<KeyUnitResult<ClassPayload>>().toEqualTypeOf<{ readonly ok: true; readonly unit: ClassKeyUnit } | { readonly ok: false; readonly code: KeyUnitRefusalCode }>();
 expectTypeOf<JudgeKeyResult>().toEqualTypeOf<{ readonly ok: true; readonly key: Digest } | { readonly ok: false; readonly code: JudgeKeyRefusalCode }>();
