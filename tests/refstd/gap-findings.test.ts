@@ -5,9 +5,9 @@ import type { LayerRow, NodeRow, RelationRow, StandardRow } from "../../src/refs
 import type { MappingRow } from "../../src/refstd/mapping-types.js";
 import { computeGap, type GapOrganisationInput } from "../../src/refstd/gap.js";
 
-const std = (): StandardRow => ({
+const std = (version = "1.0"): StandardRow => ({
   id: "std-synth", label: "Synth", kind: "external", sector: "sec-1",
-  version: "unknown", source_access: "public", license_status: "open",
+  version, source_access: "public", license_status: "open",
   evidence: "read", source_ref: "doc:s/std", definition: "",
 });
 const layer = (id: string, kind: string): LayerRow => ({
@@ -45,7 +45,7 @@ function baseRef(): { ref: RefstdCheckInput; receipt: ReferenceReceipt } {
 }
 
 describe("refstd/gap F1-F6 findings and closed guards (R6)", () => {
-  it("reports findings F1-F6 without exposing definition text and shows unknown standard version", () => {
+  it("reports findings F1-F6 without exposing definition text", () => {
     const { ref, receipt } = baseRef();
     const org: GapOrganisationInput = {
       nodes: [
@@ -86,7 +86,7 @@ describe("refstd/gap F1-F6 findings and closed guards (R6)", () => {
     const permuted = computeGap({ ...ref, nodes: [...ref.nodes].reverse(), relations: [...ref.relations].reverse() },
       { nodes: [...org.nodes].reverse(), edges: [...org.edges!].reverse() }, [...mappings].reverse(), { receipt });
     expect(permuted.ok && permuted.canonicalBytes).toBe(res.canonicalBytes);
-    expect(res.gap.header.reference.standards[0]?.version).toBe("unknown");
+    expect(res.gap.header.reference.standards[0]?.version).toBe("1.0");
     expect(res.canonicalBytes).not.toContain("Ref info definition");
     expect(res.canonicalBytes).not.toContain("Different org definition");
 
