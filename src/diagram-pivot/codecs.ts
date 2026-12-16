@@ -39,6 +39,7 @@ export * from "./sparx-state.js";
 export * from "./sparx-bind.js";
 export * from "./sparx-descriptors.js";
 export * from "./sparx-coverage.js";
+export * from "./drawio/codec.js";
 export * from "./export.js";
 export * from "./import.js";
 export * from "./erd-profile.js";
