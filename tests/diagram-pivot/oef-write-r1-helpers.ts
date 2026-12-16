@@ -47,7 +47,7 @@ export const textOf = (node: XmlElement): string => node.children.filter((c): c 
 export const kidsOf = (node: XmlElement, name: string): XmlElement[] => node.children.filter((c): c is XmlElement => typeof c !== "string" && localOf(c.name) === name);
 export function walk(node: XmlElement, out: XmlElement[] = []): XmlElement[] { out.push(node); for (const c of node.children) if (typeof c !== "string") walk(c, out); return out; }
 export const nameInfoOf = (node: XmlElement): { readonly text: string | null; readonly lang: string | null } => { const n = kidsOf(node, "name")[0]; return n === undefined ? { text: null, lang: null } : { text: textOf(n), lang: n.attributes.find((a) => a.namespaceURI === "http://www.w3.org/XML/1998/namespace")?.value ?? null }; };
-/** Per-subject emitted facts of an export: identifier -> expected value pairs for every inventory entry the mega corpus carries. */
+/** Per-subject emitted facts of an export, bound to structural context: identifier -> expected value pairs for every inventory entry the mega corpus carries, wrapper membership for every subject, and each node's diagram and element binding. */
 export function discriminatorMap(bytes: Uint8Array): Record<string, unknown> {
   const read = readXml(bytes); if (read.status !== "ok") throw new Error("emitted bytes unreadable"); const root = read.root, all = walk(root);
   const byId = (tag: string): Map<string, XmlElement> => new Map(all.filter((n) => localOf(n.name) === tag).map((n) => [attrOf(n, "identifier") ?? "", n] as const));
@@ -58,6 +58,13 @@ export function discriminatorMap(bytes: Uint8Array): Record<string, unknown> {
   const node0 = byId("node").get("mega-o0")!, bounds = kidsOf(node0, "bounds")[0]!, style0 = kidsOf(node0, "style")[0]!;
   const conn = byId("connection").get("mega-c1")!, d0 = diagrams.get("mega-d0")!, d1 = diagrams.get("mega-d1")!;
   const sheet = all.find((n) => localOf(n.name) === "sheet");
+  const parentOf = new Map<XmlElement, XmlElement>();
+  for (const n of all) for (const c of n.children) if (typeof c !== "string") parentOf.set(c, n);
+  const wrappedIds = (wrap: string, tag: string): string[] => all.filter((n) => localOf(n.name) === wrap).flatMap((w) => kidsOf(w, tag).map((k) => attrOf(k, "identifier") ?? ""));
+  const directIds = (tag: string): string[] => all.filter((n) => localOf(n.name) === tag && localOf(parentOf.get(n)?.name ?? "") === "model").map((n) => attrOf(n, "identifier") ?? "");
+  const node1 = byId("node").get("mega-o1");
+  const diagramOf = (id: string): string => { let cur = byId("node").get(id); while (cur !== undefined && localOf(cur.name) !== "diagram") cur = parentOf.get(cur); return cur === undefined ? "" : attrOf(cur, "identifier") ?? ""; };
+  const nodeContext: Record<string, unknown> = { "mega-o0": [diagramOf("mega-o0"), attrOf(node0, "elementRef")], "mega-o1": [diagramOf("mega-o1"), node1 === undefined ? null : attrOf(node1, "elementRef")] };
   return {
     model: [attrOf(root, "identifier"), attrOf(root, "version"), nameInfoOf(root).text, nameInfoOf(root).lang],
     elements: Object.fromEntries([...elements].map(([id, n]) => [id, [attrOf(n, "type"), nameInfoOf(n).text]])),
@@ -68,5 +75,8 @@ export function discriminatorMap(bytes: Uint8Array): Record<string, unknown> {
     node0: [attrOf(node0, "identifier"), attrOf(node0, "elementRef"), ["x", "y", "width", "height"].map((a) => attrOf(bounds, a)), attrOf(style0, "fillColor")],
     conn: [attrOf(conn, "identifier"), attrOf(conn, "relationshipRef"), attrOf(conn, "source"), attrOf(conn, "target"), kidsOf(conn, "bendpoint").map((b) => [attrOf(b, "x"), attrOf(b, "y")])],
     extRow: sheet === undefined ? null : attrOf(sheet, "row"),
+    node1: node1 === undefined ? null : [attrOf(node1, "identifier"), attrOf(node1, "elementRef")],
+    nodeContext,
+    wrappers: { elements: wrappedIds("elements", "element"), relationships: wrappedIds("relationships", "relationship"), diagrams: wrappedIds("diagrams", "diagram"), directDiagrams: directIds("diagram") },
   };
 }

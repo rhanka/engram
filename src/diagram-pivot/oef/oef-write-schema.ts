@@ -6,7 +6,8 @@
 // The actual `passed` state requires an externally acquired pinned schema
 // set: the mounted files must digest to the pinned schema digest frozen in
 // the inventory pins, and an independent validation record (outcome pass, no
-// failures, the same pinned digest) must cover the run. Until the pinned
+// failures, the same pinned digest, and an exportDigest covering this exact
+// export's SHA-256) must cover the run. Until the pinned
 // digest is measured and recorded, actual acceptance stays `draft` and no
 // synthetic pass is ever borrowed for it. The inventory-only check in
 // oef-write.ts remains the weaker internal check. The interpreter refuses
@@ -16,7 +17,7 @@
 // namespace, an xsi:type that is unresolved or not derived from the declared
 // type, and content under a builtin or empty type all fault. Inherited
 // constraints are merged through the extension base chain before checking.
-import { digestOfPreimage } from "../../ontology-guardian/canonical.js"; import { isRecord } from "../check-internal.js";
+import { digestOfPreimage, sha256Hex } from "../../ontology-guardian/canonical.js"; import { isRecord } from "../check-internal.js";
 import { readXml, type XmlElement } from "../xml-read.js"; import { OEF_INVENTORY_PINS } from "./oef-inventory.js";
 export interface OefSchemaMount { readonly directory: string; readonly files: Readonly<Record<string, Uint8Array>>; readonly actual?: boolean; readonly record?: unknown }
 export type OefSchemaValidation = | { readonly status: "passed"; readonly files: number }
@@ -86,12 +87,12 @@ for (const p of parts) { if (!matches(kid, p, schema)) continue; if (p.alts !== 
 }; function validateElement(node: XmlElement, typeName: string | undefined, schema: Schema, path: string, faults: string[]): void {
 if (faults.length >= 20) return; if (typeName === undefined) { faults.push(`${path}: element is not admitted by the schema type`); return; }
 if (typeName === "") { faults.push(`${path}: element type is unresolved`); return; }
-const xsi = node.attributes.find((a) => a.namespaceURI === XSI && local(a.name) === "type")?.value;
-if (xsi !== undefined) { const xt = local(xsi); if (!knownType(schema, xt)) faults.push(`${path}/@xsi:type: unresolved type ${xt}`); else if (xt !== typeName && !derivesFrom(schema, xt, typeName)) faults.push(`${path}/@xsi:type: type ${xt} is not derived from ${typeName}`); }
+const xsi = node.attributes.find((a) => a.namespaceURI === XSI && local(a.name) === "type")?.value; let effectiveType = typeName;
+if (xsi !== undefined) { const xt = local(xsi); if (!knownType(schema, xt)) faults.push(`${path}/@xsi:type: unresolved type ${xt}`); else if (xt !== typeName && !derivesFrom(schema, xt, typeName)) faults.push(`${path}/@xsi:type: type ${xt} is not derived from ${typeName}`); else effectiveType = xt; }
 const kids = elKids(node);
-if (BUILTINS.has(typeName)) { if (typeName !== "anyType" && kids.length > 0) faults.push(`${path}: content does not match the schema type`);
+if (BUILTINS.has(effectiveType)) { if (effectiveType !== "anyType" && kids.length > 0) faults.push(`${path}: content does not match the schema type`);
 for (const a of node.attributes) if (a.namespaceURI !== null && a.namespaceURI !== XML && a.namespaceURI !== XSI && a.namespaceURI !== XMLNS) faults.push(`${path}/@${a.name}: attribute is not declared by the schema`); return; }
-const decl = effectiveOf(schema, typeName); if (decl === undefined) { faults.push(`${path}: unresolved type ${typeName}`); return; }
+const decl = effectiveOf(schema, effectiveType); if (decl === undefined) { faults.push(`${path}: unresolved type ${effectiveType}`); return; }
 if (decl.particles.length > 0 && !matchFrom(decl.particles, 0, kids, 0, schema)) faults.push(`${path}: content does not match the schema sequence`); if (decl.particles.length === 0 && kids.length > 0) faults.push(`${path}: content does not match the schema sequence`);
 if (node.children.some((c) => typeof c === "string" && c.trim() !== "")) faults.push(`${path}: text is not admitted by the schema type`); const present = new Map<string, string>(); for (const a of node.attributes) { if (a.namespaceURI !== null) continue; present.set(local(a.name), a.value); }
 for (const d of decl.attributes) { const value = present.get(d.name);
@@ -101,8 +102,8 @@ if (!decl.anyAttribute) for (const a of node.attributes) if (a.namespaceURI === 
 for (const a of node.attributes) if (a.namespaceURI !== null && a.namespaceURI !== XML && a.namespaceURI !== XSI && a.namespaceURI !== XMLNS) faults.push(`${path}/@${a.name}: attribute is not declared by the schema`); const counts = new Map<string, number>();
 for (const kid of kids) { const at = counts.get(local(kid.name)) ?? 0; counts.set(local(kid.name), at + 1); validateElement(kid, childType(kid, decl.particles, schema), schema, `${path}/${local(kid.name)}[${at}]`, faults); } }
 const failed = (faults: readonly string[]): OefSchemaValidation => Object.freeze({ status: "failed" as const, faults: Object.freeze([...faults]) }); const draft = (reason: "missing-validation-record" | "missing-schema-directory" | "unpinned-schema-set" | "missing-actual-record"): OefSchemaValidation => Object.freeze({ status: "draft" as const, reason });
-/** The independent record an actual-schema pass stands on: outcome pass, no failures, pinned digest. */
-function recordOk(record: unknown, pin: string): boolean { if (!isRecord(record) || record.outcome !== "pass" || record.failed !== 0) return false; const d = record.schemaDigest; if (isRecord(d) && d.algorithm !== "sha256") return false; const value = isRecord(d) ? d.value : d; return value === pin; }
+/** The independent record an actual-schema pass stands on: outcome pass, no failures, pinned digest, and coverage of this exact export's digest. */
+const digestValue = (v: unknown): string | undefined => typeof v === "string" ? v : isRecord(v) ? (v.algorithm !== undefined && v.algorithm !== "sha256" ? undefined : typeof v.value === "string" ? v.value : typeof v.digest === "string" ? v.digest : typeof v.sha256 === "string" ? v.sha256 : typeof v.exportDigest === "string" ? v.exportDigest : typeof v.export === "string" ? v.export : undefined) : undefined; const recordCovers = (record: unknown, exportDigest: string): boolean => { if (!isRecord(record)) return false; return [record.exportDigest, record.exportDigests, record.exports, record.coveredExports, record.coveredDigests, record.digest, record.export].some((f) => (Array.isArray(f) ? f : f === undefined ? [] : [f]).some((one) => digestValue(one) === exportDigest)); }; function recordOk(record: unknown, pin: string, exportDigest: string): boolean { if (!isRecord(record) || record.outcome !== "pass" || record.failed !== 0) return false; const d = record.schemaDigest; if (isRecord(d) && d.algorithm !== "sha256") return false; const value = isRecord(d) ? d.value : d; return value === pin && recordCovers(record, exportDigest); }
 function validateInner(bytes: Uint8Array, mount: OefSchemaMount | undefined | null): OefSchemaValidation {
 if (mount === undefined || mount === null) return draft("missing-validation-record");
 if (!isRecord(mount) || typeof mount.directory !== "string" || mount.directory.trim() === "" || !isRecord(mount.files)) return failed(["schema: malformed schema mount"]); const names = Object.keys(mount.files).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -112,9 +113,9 @@ if (!(bytes instanceof Uint8Array)) return failed([...faults, "export: unreadabl
 if (read.status === "refused") return failed([...faults, "export: unreadable XML"]); const root = read.root, rootType = schema.globals.get(local(root.name));
 if (rootType === undefined) faults.push(`${local(root.name)}: no schema element declaration`); else { if (schema.targetNs !== null && root.namespaceURI !== schema.targetNs) faults.push(`${local(root.name)}: element namespace does not match the schema targetNamespace`); validateElement(root, rootType, schema, local(root.name), faults); }
 if (faults.length > 0) return failed(faults); if (mount.actual !== true) return Object.freeze({ status: "passed-synthetic" as const, files: names.length });
-const pin = OEF_INVENTORY_PINS.schemaDigest.value; if (pin === null) return draft("unpinned-schema-set");
+const pin = OEF_INVENTORY_PINS.schemaDigest.value, exportDigest = sha256Hex(new TextDecoder().decode(bytes)); if (mount.record !== undefined && mount.record !== null && !recordCovers(mount.record, exportDigest)) return draft("missing-actual-record"); if (pin === null) return draft("unpinned-schema-set");
 const hex = (b: Uint8Array): string => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join(""); if (digestOfPreimage(names.map((n) => [n, hex(mount.files[n]!)])) !== pin) return draft("unpinned-schema-set");
-if (!recordOk(mount.record, pin)) return draft("missing-actual-record"); return Object.freeze({ status: "passed" as const, files: names.length }); }
+if (!recordOk(mount.record, pin, exportDigest)) return draft("missing-actual-record"); return Object.freeze({ status: "passed" as const, files: names.length }); }
 /** Validates exported bytes against a mounted schema directory's files. Never
 * throws: a malformed mount or unreadable export is a failed validation, an
 * unmounted or unpinned actual set is an honest draft — never a pass borrowed
