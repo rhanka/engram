@@ -101,7 +101,7 @@ function parseReplay(value: unknown): ReplayBinding {
   });
 }
 
-function parseSourcePassBlock(value: unknown): SourcePassBlock {
+export function parseSourcePassBlock(value: unknown): SourcePassBlock {
   const block = closedOpt(value, BLOCK_REQUIRED, BLOCK_OPTIONAL, "source pass block");
   const base = {
     arbitration: parseArbitration(block.arbitration),
