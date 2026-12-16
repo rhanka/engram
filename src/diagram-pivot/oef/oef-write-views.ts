@@ -28,8 +28,8 @@ readonly placements: ReadonlyMap<string, OefViewPlacements>; readonly styles: Re
 readonly extensions?: unknown; readonly strict?: boolean;
 } const propPlain = (key: string, value: string, lang?: string): XEl =>
 lang === undefined ? xEl("property", [xAttr("key", key), xAttr("value", value)]) : xEl("property", [xAttr("key", key)], [xEl("value", langAttrs(lang), [value])]); export function nameElement(ctx: OefWriteViewsContext, subject: string, fallback: string | undefined): XEl | undefined {
-const fact = ctx.names.get(subject); if (fact !== undefined) return xEl("name", langAttrs(fact.lang), [fact.text]);
-return fallback === undefined || fallback === "" ? undefined : xEl("name", [], [fallback]); }
+const fact = ctx.names.get(subject); if (fallback !== undefined && fallback !== "") return xEl("name", langAttrs(fact?.lang), [fallback]);
+return fact !== undefined && fact.text !== "" ? xEl("name", langAttrs(fact.lang), [fact.text]) : undefined; }
 /** Documentation and properties of one subject, inverted from its facet entry * (erratum E3 rows in reverse); promoted attributes arrive ready-made. */
 export function subjectChildren(ctx: OefWriteViewsContext, subject: string, promoted: readonly XEl[] = [], attributeDescription?: string): { readonly documentation: readonly XEl[]; readonly properties: XEl | undefined } { const fields = ctx.metadata.get(subject)?.fields, diagnostics = ctx.diagnostics;
 const docs = fields?.description !== undefined ? fields.description.map((d) => xEl("documentation", langAttrs(d.lang), [d.text])) : attributeDescription !== undefined ? [xEl("documentation", [], [attributeDescription])] : []; const props: XEl[] = [...promoted];
@@ -44,25 +44,30 @@ if (box.length !== 4 || box.some((n) => !Number.isFinite(n)) || box[2]! < 0 || b
 if (pts.length < 1 || pts.some((p) => p.length !== 2 || !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) { ctx.diagnostics.push(invalid(`placements[${view}].routes[${occ}]`, "a route is one or more finite [x, y] points")); return undefined; } return { waypoints: pts.map((p) => [p[0]!, p[1]!] as const) };
 } function viewPlacements(ctx: OefWriteViewsContext, view: PivotView): Map<string, ToolPlacement> {
 const tool = new Map<string, ToolPlacement>(), diagnostics = ctx.diagnostics; const side = ctx.placements.get(view.view);
-if (side !== undefined) { for (const [occ, box] of Object.entries(side.boxes)) { const c = checkBox(ctx, view.view, occ, box); if (c) tool.set(occ, c); }
-for (const [occ, route] of Object.entries(side.routes)) { const c = checkRoute(ctx, view.view, occ, route); if (c) tool.set(occ, c); } }
+const nodeOccs = new Set(view.nodes.map((n) => n.occurrence)), edgeOccs = new Set(view.edges.map((e) => e.occurrence)); const put = (occ: string, pl: ToolPlacement, kind: "box" | "route", at: string): void => {
+if (kind === "box" && !nodeOccs.has(occ)) { diagnostics.push(invalid(`${at}.boxes[${occ}]`, edgeOccs.has(occ) ? "a box placement is attached to an edge occurrence; boxes belong to nodes" : "placement occurrence is not in the view")); return; } if (kind === "route" && !edgeOccs.has(occ)) { diagnostics.push(invalid(`${at}.routes[${occ}]`, nodeOccs.has(occ) ? "a route placement is attached to a node occurrence; routes belong to edges" : "placement occurrence is not in the view")); return; }
+if (tool.has(occ)) diagnostics.push(invalid(`placements[${view.view}][${occ}]`, "placement collision: two placements claim the same occurrence")); else tool.set(occ, pl); };
+if (side !== undefined) { for (const [occ, box] of Object.entries(side.boxes)) { const c = checkBox(ctx, view.view, occ, box); if (c) put(occ, c, "box", `placements[${view.view}]`); }
+for (const [occ, route] of Object.entries(side.routes)) { const c = checkRoute(ctx, view.view, occ, route); if (c) put(occ, c, "route", `placements[${view.view}]`); } }
 const geom = ctx.pivot.geometry?.find((g) => g.view === view.view); if (geom !== undefined) {
 if (geom.frame !== "engram-scene-px/1") diagnostics.push(invalid(`geometry[${view.view}].frame`, "geometry frame is engram-scene-px/1")); if (geom.labels !== undefined && Object.keys(geom.labels).length > 0) diagnostics.push(invalid(`geometry[${view.view}].labels`, "labels have no OEF construct and are refused, never dropped"));
 if (geom.zoneBoxes !== undefined && Object.keys(geom.zoneBoxes).length > 0) diagnostics.push(invalid(`geometry[${view.view}].zoneBoxes`, "zone boxes have no OEF construct and are refused, never dropped")); const author: Record<string, Placement> = {};
 for (const [occ, box] of Object.entries(geom.boxes)) { if (box.z !== undefined) diagnostics.push(invalid(`geometry[${view.view}].boxes[${occ}].z`, "box z has no OEF construct"));
-const pl: Placement = { box: [box.x, box.y, box.width, box.height] }; if (geom.provenance?.[occ] === "author") author[occ] = pl; else { const c = checkBox(ctx, view.view, occ, pl.box); if (c) tool.set(occ, c); }
+const pl: Placement = { box: [box.x, box.y, box.width, box.height] }; if (geom.provenance?.[occ] === "author") author[occ] = pl; else { const c = checkBox(ctx, view.view, occ, pl.box); if (c) put(occ, c, "box", `geometry[${view.view}]`); }
 } for (const [occ, route] of Object.entries(geom.routes)) {
-const pl: Placement = { waypoints: route.map((p) => [p.x, p.y] as const) }; if (geom.provenance?.[occ] === "author") author[occ] = pl; else { const c = checkRoute(ctx, view.view, occ, pl.waypoints); if (c) tool.set(occ, c); }
+const pl: Placement = { waypoints: route.map((p) => [p.x, p.y] as const) }; if (geom.provenance?.[occ] === "author") author[occ] = pl; else { const c = checkRoute(ctx, view.view, occ, pl.waypoints); if (c) put(occ, c, "route", `geometry[${view.view}]`); }
 } if (Object.keys(author).length > 0) {
 const recovered = recoverToolPlacements(ctx.extensions, view.view, author, ctx.strict === true); if (recovered.status !== "ok") diagnostics.push(...recovered.diagnostics);
-else for (const [occ, pl] of Object.entries(recovered.placements)) tool.set(occ, "box" in pl ? { box: pl.box } : { waypoints: pl.waypoints }); }
+else for (const [occ, pl] of Object.entries(recovered.placements)) put(occ, "box" in pl ? { box: pl.box } : { waypoints: pl.waypoints }, "box" in pl ? "box" : "route", `geometry[${view.view}]`); }
 } return tool;
 } const eligibleFor = (pivot: PivotDocument, relation: string, parentEntity: string, childEntity: string): boolean => {
 const rel = pivot.relations.find((r) => r.relation === relation)!; const rule = nestingRuleFor(rel.type);
 if (rule === undefined) return false; const container = rel.ends[rule.containerEnd]!.entity, other = rel.ends[1 - rule.containerEnd]!.entity;
 return container === parentEntity && other === childEntity; };
 /** The diagram elements of the export, one per pivot view in pivot order. */ export function buildDiagrams(ctx: OefWriteViewsContext): readonly XEl[] {
-const { pivot, diagnostics } = ctx, relByKey = new Map(pivot.relations.map((r) => [r.relation, r] as const)), out: XEl[] = []; for (const view of pivot.views) {
+const { pivot, diagnostics } = ctx, relByKey = new Map(pivot.relations.map((r) => [r.relation, r] as const)), out: XEl[] = [];
+const viewKeys = new Set(pivot.views.map((v) => v.view)); for (const k of ctx.placements.keys()) if (!viewKeys.has(k)) diagnostics.push(invalid(`placements[${k}]`, "placements name a view that is not in the document")); const geomViews = new Set<string>(); for (const g of pivot.geometry ?? []) { if (!viewKeys.has(g.view)) diagnostics.push(invalid(`geometry[${g.view}]`, "geometry names a view that is not in the document")); else if (geomViews.has(g.view)) diagnostics.push(invalid(`geometry[${g.view}]`, "duplicate geometry entries for one view")); geomViews.add(g.view); }
+for (const k of ctx.styles.keys()) { const cut = k.indexOf("\u0000"), sv = k.slice(0, cut), so = k.slice(cut + 1), target = pivot.views.find((v) => v.view === sv); if (target === undefined) diagnostics.push(invalid(`styles[${sv}]`, "styles name a view that is not in the document")); else if (!target.nodes.some((n) => n.occurrence === so) && !target.edges.some((e) => e.occurrence === so)) diagnostics.push(invalid(`styles[${sv}][${so}]`, "style occurrence is not in the view")); } for (const view of pivot.views) {
 if (view.zones !== undefined && view.zones.length > 0) diagnostics.push(invalid(`views[${view.view}].zones`, "zones have no OEF construct and are refused, never dropped")); const byOcc = new Map<string, PivotViewNode>(), childrenOf = new Map<string, PivotViewNode[]>(), roots: PivotViewNode[] = [];
 for (const n of view.nodes) { if (byOcc.has(n.occurrence)) diagnostics.push(invalid(`views[${view.view}].nodes[${n.occurrence}]`, "duplicate occurrence key in view"));
 byOcc.set(n.occurrence, n); if (n.collapsed === true) diagnostics.push(invalid(`views[${view.view}].nodes[${n.occurrence}].collapsed`, "a collapsed container is pivot presentation with no OEF construct; unfold it to export"));
