@@ -45,14 +45,21 @@ export function parseMultiplicity(
     : { ok: false, reason: `Invalid multiplicity bounds "${s}".` };
 }
 
-/** Check uniqueness of non-empty `id` values across rows. */
-export function checkUniqueIds(rows: readonly { readonly id: string }[], scope = "rows"): readonly EngramDiagnostic[] {
+/** Check uniqueness of non-empty `id` values across rows; malformed runtime input yields diagnostics, never a throw. */
+export function checkUniqueIds(rows: unknown, scope: unknown = "rows", rowNumbers?: readonly number[]): readonly EngramDiagnostic[] {
+  const sc = typeof scope === "string" && scope !== "" ? scope : "rows";
+  if (!Array.isArray(rows)) return [diag("refstd-input-invalid", `/${sc}`, sc, "Rows must be an array.")];
   const seen = new Set<string>();
   const diags: EngramDiagnostic[] = [];
   rows.forEach((row, idx) => {
-    if (row.id === "") diags.push(diag("refstd-input-invalid", `/${scope}/${idx}/id`, `${scope}[${idx}]`, "Row id is required."));
-    else if (seen.has(row.id)) diags.push(diag("refstd-input-invalid", `/${scope}/${idx}/id`, row.id, `Duplicate id "${row.id}".`, row.id));
-    else seen.add(row.id);
+    const rawPos = rowNumbers?.[idx];
+    const pos = typeof rawPos === "number" && Number.isSafeInteger(rawPos) && rawPos > 0 ? rawPos : idx + 1;
+    const path = `/${sc}/${pos}/id`;
+    const id = typeof row === "object" && row !== null && !Array.isArray(row) ? (row as { readonly id?: unknown }).id : undefined;
+    if (typeof id !== "string") diags.push(diag("refstd-input-invalid", path, `${sc}[${pos}]`, "Row id must be a string."));
+    else if (id === "") diags.push(diag("refstd-input-invalid", path, `${sc}[${pos}]`, "Row id is required."));
+    else if (seen.has(id)) diags.push(diag("refstd-input-invalid", path, id, `Duplicate id "${id}".`, id));
+    else seen.add(id);
   });
   return sortDiagnostics(diags);
 }
@@ -94,6 +101,7 @@ function parseTable<T extends { readonly id: string }>(
   const colIndex = parseHeader(kind, header, diags);
   if (!colIndex) return fail(header, diags);
   const rows: T[] = [];
+  const rowNumbers: number[] = [];
   for (let i = 1; i < records.length; i++) {
     const cells = records[i]!;
     if (cells.length !== header.length) {
@@ -105,8 +113,9 @@ function parseTable<T extends { readonly id: string }>(
       if (req !== "id" && c(req) === "") diags.push(diag("refstd-input-invalid", `/rows/${i}/${req}`, c("id") || `row_${i}`, `Missing "${req}" at row ${i}.`));
     }
     rows.push(mapRow(c, i, diags));
+    rowNumbers.push(i);
   }
-  diags.push(...checkUniqueIds(rows, "rows"));
+  for (const d of checkUniqueIds(rows, "rows", rowNumbers)) diags.push(d);
   return diags.length === 0 ? { ok: true, columns: header, rows, diagnostics: [] } : fail(header, diags);
 }
 
