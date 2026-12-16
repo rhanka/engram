@@ -1,6 +1,6 @@
 import { createHash, generateKeyPairSync, sign as edSign, type KeyObject } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { canonicalizeJcs } from "../../engram-memory/canonical-json.js";
+import { canonicalizeJcs } from "../../src/refstd/signed.js";
 import { ACTS_BY_KIND, CLEARANCE_FORMAT, checkClearance, closureOf, computeSourceManifest, type ClosureContext, type ClosureNodeInput } from "../../src/refstd/closure.js";
 import { sourceManifestLine, type SourceRecord } from "../../src/refstd/sources.js";
 type AnyNode = Record<string, any>;
