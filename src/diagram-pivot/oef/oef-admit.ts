@@ -41,7 +41,7 @@ import { documentationObservations, propertyObservations } from "./oef-admit-met
 import type { OefCounters, OefDefinition } from "./oef-admit-metadata.js";
 import { childAllowed, isExtensionParent, isMetadataField, isTextBearing } from "./oef-admit-tables.js";
 import { OEF_NAMESPACE, detectOef } from "./oef-detect.js";
-import { entryFor } from "./oef-inventory.js";
+import { entryFor, requiredAttributesOf } from "./oef-inventory.js";
 import type { OefInventoryEntry, OefObservation } from "./oef-inventory.js";
 
 export type { OefObservation } from "./oef-inventory.js";
@@ -62,7 +62,7 @@ export type OefAdmission =
     readonly extensions: DocumentExtensionHolder;
   };
 
-const XMLNS = "http://www.w3.org/2000/xmlns/", XML = "http://www.w3.org/XML/1998/namespace", XSI = "http://www.w3.org/2001/XMLSchema-instance";
+const XMLNS = "http://www.w3.org/2000/xmlns/", XML = "http://www.w3.org/XML/1998/namespace", XSI = "http://www.w3.org/2001/XMLSchema-instance", NCNAME = /^[A-Za-z_][\w.-]*$/;
 const local = (name: string): string => name.slice(name.indexOf(":") + 1);
 const textOf = (node: XmlElement): string => node.children.filter((child): child is string => typeof child === "string").join("");
 const attributeOf = (node: XmlElement, name: string): string | undefined =>
@@ -117,22 +117,31 @@ function walkNode(walk: Walk, node: XmlElement, subject: string, parent: string 
   const text = textOf(node);
   if (!isTextBearing(name) && text.trim() !== "") walk.diagnostics.push(invalid(name, `text is not admitted on ${name}; found outside a text-bearing construct`));
   push(walk, plain(found, text === "" ? undefined : text, subject));
+  const present = new Set<string>(), typeScoped: [string, string][] = [];
+  let resolvedType: string | undefined;
   for (const attribute of node.attributes) {
     if (attribute.namespaceURI === XMLNS) continue;
     const attributeName = local(attribute.name);
-    const entry = attribute.namespaceURI === XML && attributeName === "lang" ? entryFor("attribute", "@xml:lang")
+    const entry = attribute.namespaceURI === XML && attributeName === "lang" && isTextBearing(name) ? entryFor("attribute", "@xml:lang")
       : attribute.namespaceURI === null ? entryFor("attribute", `${name}/@${attributeName}`)
       : attribute.namespaceURI === XSI && attributeName === "type" ? entryFor("attribute", `${name}/@xsi:type`)
       : undefined;
     if (!entry) { unknown(walk, `${name}/@${attribute.name}`, attributeName); continue; }
+    if (attribute.namespaceURI === null && attribute.value.trim() !== "") present.add(attributeName);
+    if (attribute.namespaceURI === XSI && attributeName === "type" && attribute.value.trim() !== "") present.add("xsi:type");
+    if (entry.onlyType !== undefined) typeScoped.push([attributeName, entry.onlyType]);
     push(walk, plain(entry, attribute.value, subject));
     if (attribute.namespaceURI === XSI && attributeName === "type" && (name === "element" || name === "relationship")) {
-      const raw = attribute.value, cut = raw.lastIndexOf(":"), typeName = cut < 0 ? raw : raw.slice(cut + 1);
-      const typeEntry = entryFor(name === "element" ? "element-type" : "relationship-type", typeName);
-      if (!typeEntry || (cut >= 0 && ns.get(raw.slice(0, cut)) !== OEF_NAMESPACE)) walk.diagnostics.push(invalid(`${name}/@xsi:type`, `xsi:type outside the closed vocabulary: ${raw}`));
-      else push(walk, plain(typeEntry, raw, subject));
+      const raw = attribute.value, cut = raw.indexOf(":");
+      const prefix = cut < 0 ? "" : raw.slice(0, cut), typeName = cut < 0 ? raw : raw.slice(cut + 1);
+      const validQName = cut < 0 ? NCNAME.test(raw) : cut > 0 && NCNAME.test(prefix) && NCNAME.test(typeName);
+      const typeEntry = validQName ? entryFor(name === "element" ? "element-type" : "relationship-type", typeName) : undefined;
+      if (!typeEntry || ns.get(prefix) !== OEF_NAMESPACE) walk.diagnostics.push(invalid(`${name}/@xsi:type`, `xsi:type outside the closed vocabulary: ${raw}`));
+      else { resolvedType = typeName; push(walk, plain(typeEntry, raw, subject)); }
     }
   }
+  for (const req of requiredAttributesOf(name)) if (!present.has(req)) walk.diagnostics.push(invalid(`${name}/@${req}`, `missing required attribute ${req} on ${name}`));
+  for (const [attrName, needType] of typeScoped) if (resolvedType !== needType) walk.diagnostics.push(invalid(`${name}/@${attrName}`, `${attrName} on ${name} requires xsi:type=${needType}`));
   const inner = name === "element" || name === "relationship" || name === "diagram" ? attributeOf(node, "identifier") ?? subject : subject;
   const seenChildren = new Set<string>();
   for (const child of node.children) {

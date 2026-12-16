@@ -7,6 +7,7 @@
 // subtree root — inherited bindings included, prefixes used only inside
 // QName attribute values included — so the sealed bytes reparse standalone
 // and shadowed prefixes keep the binding their source position gave them.
+import { compareCodePoints } from "../order.js";
 import type { CodecDiagnostic } from "../port.js";
 import { writeXml } from "../xml-write.js";
 import type { XmlAttribute, XmlElement } from "../xml-read.js";
@@ -16,7 +17,6 @@ import { OEF_NAMESPACE } from "./oef-detect.js";
 export type OefNamespaces = ReadonlyMap<string, string>;
 const XMLNS = "http://www.w3.org/2000/xmlns/";
 const local = (name: string): string => name.slice(name.indexOf(":") + 1);
-const prefixOf = (name: string): string => (name.includes(":") ? name.slice(0, name.indexOf(":")) : "");
 const textOf = (node: XmlElement): string => node.children.filter((child): child is string => typeof child === "string").join("");
 const plainAttr = (node: XmlElement, name: string): string | undefined =>
   node.attributes.find((one) => one.namespaceURI === null && local(one.name) === name)?.value;
@@ -51,35 +51,17 @@ export function namespaceAt(node: XmlElement, inherited: OefNamespaces): Map<str
   return out;
 }
 
-const NCNAME = /^[A-Za-z_][\w.-]*$/;
-/** The declarations a sealed subtree needs to stand alone, beyond the ones
- * its own copied attributes already carry: every prefix its element or
- * attribute names use (bound as the reader resolved them, shallowest
- * first), and every prefix a QName-valued attribute value uses, bound as
- * the subtree root effectively binds it. A declaration copied inside the
- * subtree still shadows the root binding below its own element. */
+/** Complete effective root namespace map for standalone reparsing, beyond the
+ * declarations `root.attributes` already carries. Descendant declarations stay
+ * intact on their own elements, preserving every override in the subtree. */
 function declarations(root: XmlElement, atRoot: OefNamespaces): XmlAttribute[] {
   const declaredOnRoot = new Set<string>();
   for (const attribute of root.attributes) { const prefix = declaredPrefix(attribute.name); if (prefix !== null) declaredOnRoot.add(prefix); }
-  const added = new Set<string>(), out: XmlAttribute[] = [];
-  const add = (prefix: string, uri: string | null | undefined): void => {
-    if (!uri || prefix === "xml" || prefix === "xmlns" || declaredOnRoot.has(prefix) || added.has(prefix)) return;
-    added.add(prefix);
+  const out: XmlAttribute[] = [];
+  for (const [prefix, uri] of [...atRoot.entries()].sort(([a], [b]) => compareCodePoints(a, b))) {
+    if (!uri || prefix === "xml" || prefix === "xmlns" || declaredOnRoot.has(prefix)) continue;
     out.push({ name: prefix === "" ? "xmlns" : `xmlns:${prefix}`, value: uri, namespaceURI: XMLNS });
-  };
-  const scan = (one: XmlElement): void => {
-    add(prefixOf(one.name), one.namespaceURI);
-    for (const attribute of one.attributes) {
-      if (attribute.namespaceURI === XMLNS) continue;
-      add(prefixOf(attribute.name), attribute.namespaceURI);
-      for (const token of attribute.value.split(/\s+/)) {
-        const cut = token.indexOf(":");
-        if (cut > 0 && NCNAME.test(token.slice(0, cut)) && NCNAME.test(token.slice(cut + 1))) add(token.slice(0, cut), atRoot.get(token.slice(0, cut)));
-      }
-    }
-    for (const child of one.children) if (typeof child !== "string") scan(child);
-  };
-  scan(root);
+  }
   return out;
 }
 

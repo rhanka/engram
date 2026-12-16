@@ -18,13 +18,13 @@ const codesOf = (r: { status: string; diagnostics?: readonly { code: string; pat
 const ACTOR = `<element identifier="e1" xsi:type="BusinessActor"/>`, SERVING = `<relationship identifier="r1" xsi:type="Serving" source="e1" target="e2"/>`;
 const NODE = `<node identifier="o1" elementRef="e1"/>`, CONN = `<connection identifier="c1" relationshipRef="r1" source="o1" target="o2"/>`;
 const DEFS = `<propertyDefinitions><propertyDefinition identifier="p1" type="string"><name>alias</name></propertyDefinition></propertyDefinitions>`;
-const prop = (key: string) => `<element identifier="e1"><properties><property key="${key}" value="v"/></properties></element>`;
+const prop = (key: string) => `<element identifier="e1" xsi:type="BusinessActor"><properties><property key="${key}" value="v"/></properties></element>`;
 const DIAGRAM = `<diagram identifier="d1" viewpoint="Application">${NODE}${CONN}</diagram>`;
 type Row = readonly [id: string, handling: string, target: string, preserved: string, body: string];
 const BASE_ROWS: readonly Row[] = [
   ["oef-model", "projected", "document", "", ""], ["oef-model-identifier", "projected", "document.id", "m1", ""], ["oef-model-version", "typed-property", "document.version", "1", ""], ["oef-name", "projected", "name", "Actor", `<name xml:lang="en">Actor</name>`],
-  ["oef-lang", "projected", "text.lang", "en", `<name xml:lang="en">Actor</name>`], ["oef-documentation", "projected", "description", "Note", `<documentation xml:lang="fr">Note</documentation>`], ["oef-properties", "typed-property", "properties", "", `<element identifier="e1"><properties/></element>`], ["oef-property", "typed-property", "taggedValues", "v", prop("owner")],
-  ["oef-property-key", "typed-property", "taggedValues#key", "owner", prop("owner")], ["oef-property-inline", "typed-property", "taggedValues#value", "v", prop("owner")], ["oef-property-ref", "typed-property", "taggedValues#definitionRef", "p1", `${DEFS}<element identifier="e1"><properties><property propertyDefinitionRef="p1"><value>v</value></property></properties></element>`], ["oef-value", "typed-property", "taggedValues#value", "v", `<element identifier="e1"><properties><property key="owner"><value>v</value></property></properties></element>`],
+  ["oef-lang", "projected", "text.lang", "en", `<name xml:lang="en">Actor</name>`], ["oef-documentation", "projected", "description", "Note", `<documentation xml:lang="fr">Note</documentation>`], ["oef-properties", "typed-property", "properties", "", `<element identifier="e1" xsi:type="BusinessActor"><properties/></element>`], ["oef-property", "typed-property", "taggedValues", "v", prop("owner")],
+  ["oef-property-key", "typed-property", "taggedValues#key", "owner", prop("owner")], ["oef-property-inline", "typed-property", "taggedValues#value", "v", prop("owner")], ["oef-property-ref", "typed-property", "taggedValues#definitionRef", "p1", `${DEFS}<element identifier="e1" xsi:type="BusinessActor"><properties><property propertyDefinitionRef="p1"><value>v</value></property></properties></element>`], ["oef-value", "typed-property", "taggedValues#value", "v", `<element identifier="e1" xsi:type="BusinessActor"><properties><property key="owner"><value>v</value></property></properties></element>`],
   ["oef-property-definitions", "typed-property", "propertyDefinitions", "", DEFS], ["oef-property-definition", "typed-property", "propertyDefinitions", "", DEFS], ["oef-property-definition-id", "typed-property", "taggedValues#definitionRef", "p1", DEFS], ["oef-property-definition-type", "typed-property", "taggedValues#valueKind", "string", DEFS],
   ["oef-element", "projected", "elements", "", ACTOR], ["oef-element-identifier", "projected", "elements#id", "e1", ACTOR], ["oef-element-type", "projected", "elements#type", "BusinessActor", ACTOR], ["oef-relationship", "projected", "relations", "", SERVING],
   ["oef-relationship-identifier", "projected", "relations#id", "r1", SERVING], ["oef-relationship-type", "projected", "relations#type", "Serving", SERVING], ["oef-relationship-source", "projected", "relations#from", "e1", SERVING], ["oef-relationship-target", "projected", "relations#to", "e2", SERVING],
@@ -32,10 +32,10 @@ const BASE_ROWS: readonly Row[] = [
   ["oef-diagrams", "projected", "views", "", `<diagrams><diagram identifier="d1"/></diagrams>`], ["oef-diagram", "projected", "views", "", DIAGRAM], ["oef-diagram-identifier", "projected", "views#id", "d1", DIAGRAM], ["oef-diagram-viewpoint", "projected", "views#viewpoint", "Application", DIAGRAM],
   ["oef-node", "projected", "occurrences", "", `<diagram identifier="d1">${NODE}</diagram>`], ["oef-node-identifier", "projected", "occurrences#occurrence", "o1", `<diagram identifier="d1">${NODE}</diagram>`], ["oef-node-ref", "projected", "occurrences#entity", "e1", `<diagram identifier="d1">${NODE}</diagram>`], ["oef-connection", "projected", "edges", "", `<diagram identifier="d1">${CONN}</diagram>`],
   ["oef-connection-identifier", "projected", "edges#occurrence", "c1", `<diagram identifier="d1">${CONN}</diagram>`], ["oef-connection-ref", "projected", "edges#relation", "r1", `<diagram identifier="d1">${CONN}</diagram>`], ["oef-connection-source", "projected", "edges#from", "o1", `<diagram identifier="d1">${CONN}</diagram>`], ["oef-connection-target", "projected", "edges#to", "o2", `<diagram identifier="d1">${CONN}</diagram>`],
-  ["oef-style", "typed-property", "geometry.style", "", `<diagram identifier="d1"><node identifier="o1"><style fillColor="#fff"/></node></diagram>`], ["oef-style-fill", "typed-property", "geometry.style.fillColor", "#fff", `<diagram identifier="d1"><node identifier="o1"><style fillColor="#fff"/></node></diagram>`], ["oef-bounds", "projected", "placement.box", "", `<diagram identifier="d1"><node identifier="o1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`], ["oef-bounds-x", "projected", "placement.box.x", "1", `<diagram identifier="d1"><node identifier="o1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`],
-  ["oef-bounds-y", "projected", "placement.box.y", "2", `<diagram identifier="d1"><node identifier="o1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`], ["oef-bounds-width", "projected", "placement.box.width", "3", `<diagram identifier="d1"><node identifier="o1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`], ["oef-bounds-height", "projected", "placement.box.height", "4", `<diagram identifier="d1"><node identifier="o1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`], ["oef-bendpoint", "projected", "placement.waypoints", "", `<diagram identifier="d1"><connection identifier="c1"><bendpoint x="5" y="6"/></connection></diagram>`],
-  ["oef-bendpoint-x", "projected", "placement.waypoints.x", "5", `<diagram identifier="d1"><connection identifier="c1"><bendpoint x="5" y="6"/></connection></diagram>`], ["oef-bendpoint-y", "projected", "placement.waypoints.y", "6", `<diagram identifier="d1"><connection identifier="c1"><bendpoint x="5" y="6"/></connection></diagram>`], ["oef-alias", "projected", "alias", "v", prop("alias")], ["oef-stereotype", "projected", "stereotype", "v", prop("stereotype")],
-  ["oef-status", "projected", "status", "active", `<element identifier="e1"><properties><property key="status" value="active"/></properties></element>`], ["oef-version", "projected", "version", "v", prop("version")], ["oef-phase", "projected", "phase", "v", prop("phase")], ["oef-author", "projected", "author", "v", prop("author")],
+  ["oef-style", "typed-property", "geometry.style", "", `<diagram identifier="d1"><node identifier="o1" elementRef="e1"><style fillColor="#fff"/></node></diagram>`], ["oef-style-fill", "typed-property", "geometry.style.fillColor", "#fff", `<diagram identifier="d1"><node identifier="o1" elementRef="e1"><style fillColor="#fff"/></node></diagram>`], ["oef-bounds", "projected", "placement.box", "", `<diagram identifier="d1"><node identifier="o1" elementRef="e1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`], ["oef-bounds-x", "projected", "placement.box.x", "1", `<diagram identifier="d1"><node identifier="o1" elementRef="e1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`],
+  ["oef-bounds-y", "projected", "placement.box.y", "2", `<diagram identifier="d1"><node identifier="o1" elementRef="e1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`], ["oef-bounds-width", "projected", "placement.box.width", "3", `<diagram identifier="d1"><node identifier="o1" elementRef="e1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`], ["oef-bounds-height", "projected", "placement.box.height", "4", `<diagram identifier="d1"><node identifier="o1" elementRef="e1"><bounds x="1" y="2" width="3" height="4"/></node></diagram>`], ["oef-bendpoint", "projected", "placement.waypoints", "", `<diagram identifier="d1"><connection identifier="c1" relationshipRef="r1" source="o1" target="o2"><bendpoint x="5" y="6"/></connection></diagram>`],
+  ["oef-bendpoint-x", "projected", "placement.waypoints.x", "5", `<diagram identifier="d1"><connection identifier="c1" relationshipRef="r1" source="o1" target="o2"><bendpoint x="5" y="6"/></connection></diagram>`], ["oef-bendpoint-y", "projected", "placement.waypoints.y", "6", `<diagram identifier="d1"><connection identifier="c1" relationshipRef="r1" source="o1" target="o2"><bendpoint x="5" y="6"/></connection></diagram>`], ["oef-alias", "projected", "alias", "v", prop("alias")], ["oef-stereotype", "projected", "stereotype", "v", prop("stereotype")],
+  ["oef-status", "projected", "status", "active", `<element identifier="e1" xsi:type="BusinessActor"><properties><property key="status" value="active"/></properties></element>`], ["oef-version", "projected", "version", "v", prop("version")], ["oef-phase", "projected", "phase", "v", prop("phase")], ["oef-author", "projected", "author", "v", prop("author")],
   ["oef-created", "projected", "created", "v", prop("created")], ["oef-modified", "projected", "modified", "v", prop("modified")], ["oef-keywords", "projected", "keywords", "v", prop("keyword")], ["oef-documents", "projected", "documents", "v", prop("document")],
   ["oef-constraints", "projected", "constraints", "v", prop("constraint")], ["oef-requirements", "projected", "constraints", "v", prop("requirement")],
 ];
@@ -72,27 +72,27 @@ describe("oef review round 1 (r1_)", () => {
   });
 
   it("r1_refuses wrong-parent, repeated-singleton and stray-text constructs", () => {
-    expect(admit(`<element identifier="e1"><element identifier="e2"/></element>`).status).toBe("refused");
-    expect(admit(`<element identifier="e1"><name>a</name><name>b</name></element>`).status).toBe("refused");
-    expect(admit(`<element identifier="e1">loose</element>`).status).toBe("refused");
-    expect(admit(`<element identifier="e1"><property key="owner" value="v"/></element>`).status).toBe("refused");
+    expect(admit(`<element identifier="e1" xsi:type="BusinessActor"><element identifier="e2" xsi:type="BusinessActor"/></element>`).status).toBe("refused");
+    expect(admit(`<element identifier="e1" xsi:type="BusinessActor"><name>a</name><name>b</name></element>`).status).toBe("refused");
+    expect(admit(`<element identifier="e1" xsi:type="BusinessActor">loose</element>`).status).toBe("refused");
+    expect(admit(`<element identifier="e1" xsi:type="BusinessActor"><property key="owner" value="v"/></element>`).status).toBe("refused");
   });
 
   it("r1_refuses documentation shortcuts and properties without a value", () => {
-    expect(admit(`<element identifier="e1"><documentation bogus="x">Note</documentation></element>`).status).toBe("refused");
-    expect(admit(`<element identifier="e1"><documentation><sketch/></documentation></element>`).status).toBe("refused");
-    expect(admit(`<element identifier="e1"><properties><property key="owner"/></properties></element>`).status).toBe("refused");
-    expect(admit(`<element identifier="e1"><properties><property/></properties></element>`).status).toBe("refused");
-    expect(admit(`<element identifier="e1"><properties><property key="owner" bogus="x" value="v"/></properties></element>`).status).toBe("refused");
-    expect(admit(`<element identifier="e1"><properties><property key="owner"><sketch>v</sketch></property></properties></element>`).status).toBe("refused");
+    expect(admit(`<element identifier="e1" xsi:type="BusinessActor"><documentation bogus="x">Note</documentation></element>`).status).toBe("refused");
+    expect(admit(`<element identifier="e1" xsi:type="BusinessActor"><documentation><sketch/></documentation></element>`).status).toBe("refused");
+    expect(admit(`<element identifier="e1" xsi:type="BusinessActor"><properties><property key="owner"/></properties></element>`).status).toBe("refused");
+    expect(admit(`<element identifier="e1" xsi:type="BusinessActor"><properties><property/></properties></element>`).status).toBe("refused");
+    expect(admit(`<element identifier="e1" xsi:type="BusinessActor"><properties><property key="owner" bogus="x" value="v"/></properties></element>`).status).toBe("refused");
+    expect(admit(`<element identifier="e1" xsi:type="BusinessActor"><properties><property key="owner"><sketch>v</sketch></property></properties></element>`).status).toBe("refused");
   });
 
   it("r1_closes namespace lookup, extension locations and opaque definition collection", () => {
     expect(admit(`<element identifier="e1" ext:identifier="e9" xsi:type="BusinessActor"/>`).status).toBe("refused");
-    expect(admit(`<diagram identifier="d1"><node identifier="o1"><bounds x="1" y="2" width="3" height="4"><ext:sheet/></bounds></node></diagram>`).status).toBe("refused");
-    const opaque = `<ext:sheet><propertyDefinition identifier="px" type="string"><name>alias</name></propertyDefinition></ext:sheet><element identifier="e1"><properties><property propertyDefinitionRef="px"><value>v</value></property></properties></element>`;
+    expect(admit(`<diagram identifier="d1"><node identifier="o1" elementRef="e1"><bounds x="1" y="2" width="3" height="4"><ext:sheet/></bounds></node></diagram>`).status).toBe("refused");
+    const opaque = `<ext:sheet><propertyDefinition identifier="px" type="string"><name>alias</name></propertyDefinition></ext:sheet><element identifier="e1" xsi:type="BusinessActor"><properties><property propertyDefinitionRef="px"><value>v</value></property></properties></element>`;
     expect(admit(opaque).status).toBe("refused");
-    expect(admit(`<element identifier="e1"><properties><property key="owner"><ext:value>v</ext:value></property></properties></element>`).status).toBe("refused");
+    expect(admit(`<element identifier="e1" xsi:type="BusinessActor"><properties><property key="owner"><ext:value>v</ext:value></property></properties></element>`).status).toBe("refused");
   });
 
   it("r1_sealed extension reparses with inherited and shadowed QName prefixes", () => {
@@ -133,15 +133,15 @@ describe("oef review round 1 (r1_)", () => {
   });
 
   it("r1_prototype-named keys use own lookup and observations retain subject and key", () => {
-    const lax = admit(`<element identifier="e1"><properties><property key="constructor" value="v"/></properties></element>`);
+    const lax = admit(`<element identifier="e1" xsi:type="BusinessActor"><properties><property key="constructor" value="v"/></properties></element>`);
     expect(lax.status).toBe("ok");
     if (lax.status === "ok") { const seen = lax.observations.find((one) => one.entry === "oef-property"); expect([seen?.target, seen?.text, seen?.key, seen?.subject]).toEqual(["taggedValues", "v", "constructor", "e1"]); }
-    const strict = admit(`<element identifier="e1"><properties><property key="constructor" value="v"/></properties></element>`, true);
+    const strict = admit(`<element identifier="e1" xsi:type="BusinessActor"><properties><property key="constructor" value="v"/></properties></element>`, true);
     expect(codesOf(strict)).toEqual([["codec-metadata-tagged-unmapped", "tags.constructor"]]);
-    const repeated = admit(`<element identifier="e1"><properties><property key="owner" value="same"/></properties></element><element identifier="e1b"><properties><property key="owner" value="same"/></properties></element>`);
+    const repeated = admit(`<element identifier="e1" xsi:type="BusinessActor"><properties><property key="owner" value="same"/></properties></element><element identifier="e1b" xsi:type="BusinessActor"><properties><property key="owner" value="same"/></properties></element>`);
     expect(repeated.status).toBe("ok");
     if (repeated.status === "ok") expect(repeated.observations.filter((one) => one.entry === "oef-property").map((one) => [one.subject, one.key, one.seq])).toEqual([["e1", "owner", 0], ["e1b", "owner", 0]]);
-    const noted = admit(`<element identifier="e1"><documentation>Note</documentation></element>`);
+    const noted = admit(`<element identifier="e1" xsi:type="BusinessActor"><documentation>Note</documentation></element>`);
     expect(noted.status).toBe("ok");
     if (noted.status === "ok") expect(noted.observations.find((one) => one.entry === "oef-documentation")?.subject).toBe("e1");
   });
