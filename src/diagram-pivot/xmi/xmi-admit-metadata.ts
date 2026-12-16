@@ -2,7 +2,7 @@ import { writeXml } from "../xml-write.js";
 import type { XmlAttribute, XmlElement } from "../xml-read.js";
 import type { CodecDiagnostic } from "../port.js";
 import { compareCodePoints } from "../order.js";
-import { substituteMetadataIdentifiers, type MetadataBindingContext, type MetadataBindings, type MetadataExtensionFragment } from "../metadata-bind.js";
+import { substituteMetadataIdentifiers, type MetadataBinding, type MetadataBindingContext, type MetadataBindings, type MetadataExtensionFragment } from "../metadata-bind.js";
 import { sealDocumentExtensions, type DocumentExtensionHolder, type SparxExtDiagnostic } from "../sparx-ext.js";
 import type { SparxDuplicate, SparxIdentifier } from "../sparx-ids.js";
 import { XMI_EXTRACTION_POINTS, XMI_PINNED_XMI_NS, XML_NS, XSI_NS, findXmiConstruct } from "./xmi-inventory.js";
@@ -82,6 +82,19 @@ export function collectExtensionIdentifiers(
   };
   visit(ext, "extension");
   return { defining, extracted, opaque };
+}
+
+/** Pivot targets bound for one source identifier across the given extenders. */
+export function bindingTargetsFor(bindings: MetadataBindings | undefined, tool: string, sourceId: string, refs: ReadonlySet<string>): Set<string> {
+  return new Set((bindings ?? []).filter((b) => b.dialect === "xmi-2.5.1" && b.tool === tool && refs.has(b.extender) && b.sourceId === sourceId).map((b) => b.pivotKey));
+}
+/** Completes per-extender bindings for a consistently resolved multi-extender
+ * identifier; a proven derived identifier is exempt and never bound. */
+export function completeExtenderBindings(list: MetadataBinding[], tool: string, sourceId: string, pivotKey: string, refs: ReadonlySet<string>, exempt: ReadonlySet<string>): void {
+  if (exempt.has(sourceId)) return;
+  for (const extender of refs)
+    if (!list.some((b) => b.dialect === "xmi-2.5.1" && b.tool === tool && b.extender === extender && b.sourceId === sourceId))
+      list.push({ dialect: "xmi-2.5.1", tool, extender, sourceId, pivotKey });
 }
 
 export function sealXmiExtensions(
