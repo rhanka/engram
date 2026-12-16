@@ -57,12 +57,12 @@ function payloadOf(state: State, truncated: boolean, override?: string): HoverPa
   return Object.freeze({ described: true, title: state.title, ...(state.description !== undefined ? { description: state.description } : {}), rows: state.rows.map((r) => ({ key: r.key, value: r.value })), ...(state.keywords.length > 0 ? { keywords: state.keywords.map((k) => k.value) } : {}), ...(state.tagged.length > 0 ? { taggedValues: state.tagged.map((t) => ({ key: t.key, value: t.value })) } : {}), ...(line ? { provenance: line } : {}), truncated });
 }
 const byteLen = (v: unknown): number => new TextEncoder().encode(canonicalBytes(v)).length;
-// Byte budget (§4): shorten description by whole code points, drop tagged rows then keywords then property rows from the tail, shorten title then the provenance line last; the truncated flag's own bytes are counted in every measurement.
+// Byte budget (§4): shorten description by whole code points, drop tagged rows then keywords then property rows from the tail, shorten title then the provenance line last; the truncated flag's own bytes are counted in every measurement. Entering description trimming removes at least one code point, so a mere flag flip (which saves its own byte) never reports truncation over an intact excerpt.
 function trimToBudget(state: State, truncated: boolean): HoverPayload {
   let override: string | undefined; const over = (): number => byteLen(payloadOf(state, truncated, override)) - HOVER_MAX_BYTES;
-  const fitPrefix = (get: () => string, set: (v: string) => void): void => { const cps = Array.from(get()); let lo = 0; let hi = cps.length;
+  const fitPrefix = (get: () => string, set: (v: string) => void, atMost = Number.POSITIVE_INFINITY): void => { const cps = Array.from(get()); let lo = 0; let hi = Math.min(cps.length, atMost);
     while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); set(cps.slice(0, mid).join("")); if (over() <= 0) lo = mid; else hi = mid - 1; } set(cps.slice(0, lo).join("")); };
-  if (state.description !== undefined && over() > 0) { truncated = true; fitPrefix(() => state.description ?? "", (v) => { state.description = v; }); if (state.description === "") state.description = undefined; }
+  if (state.description !== undefined && over() > 0) { truncated = true; const keep = Math.max(0, cpLen(state.description) - 1); fitPrefix(() => state.description ?? "", (v) => { state.description = v; }, keep); if (state.description === "") state.description = undefined; }
   while (state.tagged.length > 0 && over() > 0) { state.tagged.pop(); truncated = true; }
   while (state.keywords.length > 0 && over() > 0) { state.keywords.pop(); truncated = true; }
   while (state.rows.length > 0 && over() > 0) { state.rows.pop(); truncated = true; }
