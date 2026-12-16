@@ -89,7 +89,7 @@ export function buildErdModel(ctx: XmiModelContext, elements: readonly PivotElem
       e.parts.forEach((part, j) => kids0.push(partElement(ctx, part, `${path}.parts[${j}]`, dt.idOf, diag)));
       kids0.push(...generalizationKids(ctx, e, path, new Set(byEntity.keys()), diag));
     }
-    kids0.push(...modelMetadataKids(ctx.metaOf("entity", e.entity), true, ctx.guid(e.entity)));
+    kids0.push(...modelMetadataKids(ctx.metaOf("entity", e.entity), true));
     const extra = e.type === "package" ? stringAttr(a, "visibility", path, diag) : e.type === "entity" ? classAttrs(a, path, diag) : [];
     return kid("packagedElement", [xat("type", e.type === "package" ? "uml:Package" : e.type === ERD_ENUMERATION_TYPE ? "uml:Enumeration" : "uml:Class"), xat("id", ctx.guid(e.entity)), ...(typeof e.name === "string" && e.name.trim() !== "" ? [at("name", e.name)] : []), ...extra], kids0);
   }; const out: XmlElement[] = dt.decls();
@@ -137,6 +137,6 @@ function emitRel(ctx: XmiModelContext, r: PivotRelation, byEntity: ReadonlyMap<s
   } else if (Array.isArray(pairs) && pairs.length > 0) {
     diag(`${p}.attributes.pairs`, "column pairs belong to a foreign-key relation only");
   }
-  kids.push(...modelMetadataKids(ctx.metaOf("relation", r.relation), false, ctx.guid(r.relation)));
+  kids.push(...modelMetadataKids(ctx.metaOf("relation", r.relation), false));
   return kid("packagedElement", [xat("type", "uml:Association"), xat("id", ctx.guid(r.relation)), ...(r.name !== undefined && r.name !== "" ? [at("name", r.name)] : [])], kids);
 }

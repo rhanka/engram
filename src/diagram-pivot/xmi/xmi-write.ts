@@ -129,7 +129,7 @@ function buildArchiModel(ctx: Ctx, input: XmiWriteInput): XmlElement[] {
     if (!isArchiEntityType(e.type)) oos(`${p}.type`, `unknown ArchiMate element type: ${e.type}`); if ((e.parts ?? []).length > 0) oos(`${p}.parts`, "ArchiMate elements cannot carry parts in the admitted XMI subset");
     if (Object.keys(attrsOf(e)).length > 0) oos(`${p}.attributes`, "ArchiMate element attributes cannot be represented in the admitted XMI subset");
     if (e.owner !== undefined) oos(`${p}.owner`, "ArchiMate element owner cannot be represented in the admitted XMI subset");
-    out.push(kid("packagedElement", [xat("type", "uml:Class"), xat("id", ctx.guid(e.entity)), ...(typeof e.name === "string" && e.name.trim() !== "" ? [at("name", e.name)] : [])], modelMetadataKids(ctx.metaOf("entity", e.entity), true, ctx.guid(e.entity))));
+    out.push(kid("packagedElement", [xat("type", "uml:Class"), xat("id", ctx.guid(e.entity)), ...(typeof e.name === "string" && e.name.trim() !== "" ? [at("name", e.name)] : [])], modelMetadataKids(ctx.metaOf("entity", e.entity), true)));
   });
   input.relations.forEach((r, i) => {
     const p = `relations[${i}]`; if (r.profile !== "archimate@2") oos(`${p}.profile`, `ArchiMate export relation carries profile ${r.profile}`);
@@ -137,7 +137,7 @@ function buildArchiModel(ctx: Ctx, input: XmiWriteInput): XmlElement[] {
     if (Object.keys(attrsOf(r)).length > 0) oos(`${p}.attributes`, "ArchiMate relation attributes cannot be represented in the admitted XMI subset");
     if (!known.has(r.ends[0]!.entity) || !known.has(r.ends[1]!.entity)) diag(p, "relation end names no exported element");
     out.push(kid("packagedElement", [xat("type", "uml:Dependency"), xat("id", ctx.guid(r.relation)), ...(r.name !== undefined && r.name !== "" ? [at("name", r.name)] : [])],
-      [kid("client", [xat("idref", ctx.guid(r.ends[0]!.entity))]), kid("supplier", [xat("idref", ctx.guid(r.ends[1]!.entity))]), ...modelMetadataKids(ctx.metaOf("relation", r.relation), false, ctx.guid(r.relation))]));
+      [kid("client", [xat("idref", ctx.guid(r.ends[0]!.entity))]), kid("supplier", [xat("idref", ctx.guid(r.ends[1]!.entity))]), ...modelMetadataKids(ctx.metaOf("relation", r.relation), false)]));
   });
   return out;
 }

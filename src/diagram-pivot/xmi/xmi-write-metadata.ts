@@ -1,10 +1,13 @@
 // M5c — model-part re-emission of the metadata constructs the projection reads
 // from the modelling language itself (NOTE-M6-export-proof §1-§3): a comment
-// that annotates its own element and a constraint that constrains it, each
-// carrying its body so re-admission and re-projection recover the field. An
-// item whose provenance names the model part is re-emitted there and leaves the
-// extension sheet; an item whose provenance names a sheet stays on the sheet.
-// Never both, or re-projection would read the field twice. Pure, no I/O.
+// carrying its body, and a constraint carrying the body of its expression, so
+// re-admission and re-projection recover the field. An item whose provenance
+// names the model part is re-emitted there and leaves the extension sheet; an
+// item whose provenance names a sheet stays on the sheet. Never both, or
+// re-projection would read the field twice. The pivot carries neither an
+// annotation nor a constrained-element reference, so the writer emits neither:
+// inventing one from ownership would name an element the input never named
+// (uml.ann and uml.conel stay export faults). Pure, no I/O.
 import { constraintProvenanceKey, descriptionProvenanceKey, type PivotDescriptionEntry, type PivotMetadataConstraint, type PivotMetadataEntry } from "../metadata-fields.js";
 import type { XmlAttribute, XmlElement } from "../xml-read.js";
 import { XML_NS } from "./xmi-inventory.js";
@@ -43,29 +46,31 @@ export function planModelMetadata(entry: PivotMetadataEntry | undefined, withRul
   return { sheet: { ...entry, fields }, comments, rules };
 }
 
-/** `<ownedComment>` for one comment: its body with the entry's language and the
- * reference to the element it annotates. No `xmi:id`: the pivot records no
- * identifier for a comment, and an invented one would read on re-import as a
- * regenerated identifier bound to nothing. */
-export function modelCommentKids(comments: readonly PivotDescriptionEntry[], ownerId: string): readonly XmlElement[] {
+/** `<ownedComment>` for one comment: its body with the entry's language. No
+ * `xmi:id`: the pivot records no identifier for a comment, and an invented one
+ * would read on re-import as a regenerated identifier bound to nothing. No
+ * `annotatedElement` either: the pivot carries no annotation reference, so the
+ * writer would have to invent the owning element. */
+export function modelCommentKids(comments: readonly PivotDescriptionEntry[]): readonly XmlElement[] {
   return comments.map((one) => {
-    const lang = one.lang === undefined ? [] : [at("xml:lang", one.lang, XML_NS)];
-    return kid("ownedComment", [xat("type", "uml:Comment"), ...lang], [textKid("body", lang, one.text), kid("annotatedElement", [xat("idref", ownerId)])]);
+    const lang = one.lang === undefined || one.lang.trim() === "" ? [] : [at("xml:lang", one.lang.trim(), XML_NS)];
+    return kid("ownedComment", [xat("type", "uml:Comment"), ...lang], [textKid("body", lang, one.text)]);
   });
 }
 
-/** `<ownedRule>` for one constraint: its kind, the body of its OpaqueExpression
- * specification and the reference to the constrained element. The expression
- * language is not representable in the pivot (uml.lang stays an export fault). */
-export function modelRuleKids(rules: readonly PivotMetadataConstraint[], ownerId: string): readonly XmlElement[] {
+/** `<ownedRule>` for one constraint: its kind and the body of its
+ * OpaqueExpression specification. The expression language is not representable
+ * in the pivot (uml.lang stays an export fault), and neither is the
+ * constrained-element reference (uml.conel). */
+export function modelRuleKids(rules: readonly PivotMetadataConstraint[]): readonly XmlElement[] {
   return rules.map((one) => kid("ownedRule", [xat("type", "uml:Constraint"), ...(one.kind === "requirement" ? [at("kind", "requirement")] : [])],
-    [kid("specification", [xat("type", "uml:OpaqueExpression")], [textKid("body", [], one.text)]), kid("constrainedElement", [xat("idref", ownerId)])]));
+    [kid("specification", [xat("type", "uml:OpaqueExpression")], [textKid("body", [], one.text)])]));
 }
 
 /** Both construct families for one subject, in one list. */
-export function modelMetadataKids(entry: PivotMetadataEntry | undefined, withRules: boolean, ownerId: string): readonly XmlElement[] {
+export function modelMetadataKids(entry: PivotMetadataEntry | undefined, withRules: boolean): readonly XmlElement[] {
   const plan = planModelMetadata(entry, withRules);
-  return [...modelCommentKids(plan.comments, ownerId), ...modelRuleKids(plan.rules, ownerId)];
+  return [...modelCommentKids(plan.comments), ...modelRuleKids(plan.rules)];
 }
 
 /** The entry the extension sheet writes: the same entry without the items the
