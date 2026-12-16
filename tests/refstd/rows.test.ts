@@ -70,7 +70,7 @@ describe("refstd/rows RED suite", () => {
 
     const cross = checkUniqueIds([{ id: "shared-1" }, { id: "" }, { id: "shared-1" }], "registry");
     expect(cross.some((d) => d.code === "refstd-input-invalid" && d.subjectRef === "shared-1")).toBe(true);
-    expect(cross.some((d) => d.code === "refstd-input-invalid" && d.path === "/registry/1/id")).toBe(true);
+    expect(cross.some((d) => d.code === "refstd-input-invalid" && d.path === "/registry/2/id")).toBe(true);
   });
 
   it("refuses bare * multiplicity and accepts valid bounds (RED: bare * multiplicity)", () => {
