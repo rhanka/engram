@@ -69,10 +69,10 @@ function archiR27(): Uint8Array {
     `<diagrams>${diagram("GUID-D1", "Canonical View", "Business", items)}</diagrams>`));
 }
 
-// ERD witnesses carry no datatype-typed parts: the merged writer derives
-// datatype element ids from names ignoring bindings, so a bound re-read of
-// a datatype-carrying witness would refuse as regenerated. Datatype facts
-// stay covered by the stateless ERD gate corpus and the uml.type case.
+// ERD witnesses declare their datatypes first, as the writer emits them, so a
+// stateless re-read keeps the same positional pivot keys; the R11 witness
+// carries datatype-typed parts, which round-trip through datatypeRef and its
+// bindings.
 const plainAssoc = (id: string, e1: string, e2: string, srcType: string, tgtType: string, name: string): string =>
   `<packagedElement xmi:type="uml:Association" xmi:id="${id}" name="${name}">` +
   `<memberEnd xmi:idref="${e1}"/><memberEnd xmi:idref="${e2}"/>` +
@@ -96,11 +96,13 @@ const plainSheets = `<elements><element xmi:idref="GUID-CUST" name="Customer"/><
   `<connectors><connector xmi:idref="GUID-ASSOC" name="places"><source xmi:idref="GUID-ORD"/><target xmi:idref="GUID-CUST"/></connector></connectors>`;
 
 function erdR11(): Uint8Array {
+  const dts = `<packagedElement xmi:type="uml:DataType" xmi:id="GUID-INT" name="integer"/>` +
+    `<packagedElement xmi:type="uml:DataType" xmi:id="GUID-STR" name="varchar(120)"/>`;
   const cust = cls("GUID-CUST", "Customer",
-    part("GUID-C-ID", "customer_id", "", "1", "1", "M1", ` isID="true"`) +
-    part("GUID-C-EMAIL", "email", "", "0", "1", "M2", ` isUnique="true"`));
-  const ord = cls("GUID-ORD", "Order", part("GUID-O-ID", "order_id", "", "1", "1", "M3", ` isID="true"`));
-  const model = cust + ord + plainAssoc("GUID-ASSOC", "GUID-E1", "GUID-E2", "GUID-ORD", "GUID-CUST", "places");
+    part("GUID-C-ID", "customer_id", "GUID-INT", "1", "1", "M1", ` isID="true"`) +
+    part("GUID-C-EMAIL", "email", "GUID-STR", "0", "1", "M2", ` isUnique="true"`));
+  const ord = cls("GUID-ORD", "Order", part("GUID-O-ID", "order_id", "GUID-INT", "1", "1", "M3", ` isID="true"`));
+  const model = dts + cust + ord + plainAssoc("GUID-ASSOC", "GUID-E1", "GUID-E2", "GUID-ORD", "GUID-CUST", "places");
   const items = box("GUID-CUST", 10, 20, 130, 90) + box("GUID-ORD", 240, 20, 360, 90) + route("GUID-ASSOC");
   return wrap(model, ext(`${plainSheets}<diagrams>${diagram("GUID-D1", "Identity Model", "Logical", items)}</diagrams>`));
 }

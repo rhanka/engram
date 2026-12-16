@@ -1,6 +1,7 @@
 // engram.sparx-bridge/0.1 — pure XMI synthetic gate corpora (lot M6 helper):
-// one source file per profile for the G1-G3 gate. The bound ERD variant
-// omits datatype-typed parts (see syntheticXmiErdXml). Pure, no I/O.
+// one source file per profile for the G1-G3 gate, bound and stateless alike
+// (datatype-typed parts included: the writer resolves their identifiers
+// through datatypeRef, so a bound re-read keeps them). Pure, no I/O.
 import { box, cls, conn, dep, diagram, ext, part, route, sheet, wrap } from "./xmi-gate-xml-builders.js";
 
 /** ArchiMate gate corpus: stereotyped elements, tagged values, repeated placement, routed and plain edges. */
@@ -24,12 +25,11 @@ export function syntheticXmiArchiXml(): Uint8Array {
   return wrap(model, ext(body));
 }
 
-/** ERD gate corpus: datatypes first, package with two keyed classes, composite FK, repeated placement, routed edge.
- * The bound variant omits datatype-typed parts: the merged writer derives
- * datatype element ids from names and ignores bindings for them, so a bound
- * re-read would see regenerated datatype ids and refuse. */
-export function syntheticXmiErdXml(withDatatypes = true): Uint8Array {
-  const dtI = withDatatypes ? "GUID-INT" : "", dtS = withDatatypes ? "GUID-STR" : "";
+/** ERD gate corpus: datatypes first, package with two keyed classes, composite
+ * FK, repeated placement, routed edge. Datatype-typed parts are carried by the
+ * bound and the stateless variant alike. */
+export function syntheticXmiErdXml(): Uint8Array {
+  const dtI = "GUID-INT", dtS = "GUID-STR";
   const cust = cls("GUID-CUST", "Customer",
     part("GUID-C-TENANT", "tenant_id", dtI, "1", "1", "M1", ` isID="true"`) +
     part("GUID-C-ID", "customer_id", dtI, "1", "1", "M2", ` isID="true"`) +
@@ -45,8 +45,8 @@ export function syntheticXmiErdXml(withDatatypes = true): Uint8Array {
     `<constrainedElement xmi:idref="GUID-O-CUST"/><constrainedElement xmi:idref="GUID-C-ID"/></ownedRule>`;
   const assoc = `<packagedElement xmi:type="uml:Association" xmi:id="GUID-FK" name="placed_by">` +
     `<memberEnd xmi:idref="GUID-E1"/><memberEnd xmi:idref="GUID-E2"/>${ends}${rule}</packagedElement>`;
-  const dts = withDatatypes ? `<packagedElement xmi:type="uml:DataType" xmi:id="GUID-INT" name="integer"/>` +
-    `<packagedElement xmi:type="uml:DataType" xmi:id="GUID-STR" name="varchar(120)"/>` : "";
+  const dts = `<packagedElement xmi:type="uml:DataType" xmi:id="GUID-INT" name="integer"/>` +
+    `<packagedElement xmi:type="uml:DataType" xmi:id="GUID-STR" name="varchar(120)"/>`;
   const model = dts + `<packagedElement xmi:type="uml:Package" xmi:id="GUID-PKG" name="Sales">${cust}${ord}${assoc}</packagedElement>`;
   const custSheet = sheet("GUID-CUST", "Customer", "", `<documentation value="Customer master record" xml:lang="en"/>` +
     `<tags><tag name="owner" value="billing"/></tags>`, ` alias="Client"`);

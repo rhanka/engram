@@ -6,27 +6,29 @@ import { invalid, isRecord } from "../check-internal.js";
 import type { PivotElement, PivotPart, PivotRelation } from "../contract-fields.js";
 import type { XmlElement } from "../xml-read.js";
 import { erdKeyId } from "../erd-profile.js";
-import { deriveSourceId } from "../sparx-ids.js";
 import { refusedDiag } from "./xmi-admit-metadata.js";
+import { datatypeDeclarations, ENUMERATION_ATTRS, ERD_ENUMERATION_TYPE, GENERALIZATION_ATTRS, generalizationKids, literalKids, type XmiDeclContext } from "./xmi-write-decls.js";
 import { at, boolOf, fkRuleName, kid, parseMultiplicity, strOf, xat, type MetaOf, type XmiAttr } from "./xmi-write-helpers.js";
 
-export interface XmiModelContext {
-  readonly diags: CodecDiagnostic[]; readonly guid: (key: string) => string;
-  readonly metaOf: MetaOf; readonly sourceIds: Set<string>;
+export interface XmiModelContext extends XmiDeclContext {
+  readonly diags: CodecDiagnostic[];
+  readonly metaOf: MetaOf;
 }
-const DIALECT = "xmi-2.5.1" as const; const PART_ATTRS = new Set(["datatype", "nullable", "multiplicity", "isID", "isUnique", "isDerived", "isReadOnly", "defaultValue", "visibility"]);
-const CLASS_ATTRS = new Set(["keys", "visibility", "isAbstract"]); const REL_ATTRS = new Set(["pairs", "targetKey", "sourceAggregation", "targetAggregation", "sourceNavigable", "targetNavigable"]);
+const PART_ATTRS = new Set(["datatype", "datatypeRef", "nullable", "multiplicity", "isID", "isUnique", "isDerived", "isReadOnly", "defaultValue", "visibility"]);
+const CLASS_ATTRS = new Set(["keys", "visibility", "isAbstract", ...GENERALIZATION_ATTRS]); const REL_ATTRS = new Set(["pairs", "targetKey", "sourceAggregation", "targetAggregation", "sourceNavigable", "targetNavigable"]);
 type DiagFn = (path: string, message: string) => void; const attrsOf = (o: PivotElement | PivotRelation): Record<string, unknown> => (isRecord(o.attributes) ? o.attributes : {});
 const multKids = (lower: string, upper: string): XmlElement[] => [
   kid("lowerValue", [xat("type", "uml:LiteralInteger"), at("value", lower)]),
   kid("upperValue", [xat("type", "uml:LiteralUnlimitedNatural"), at("value", upper === "*" ? "-1" : upper)]),
 ];
 
-function partElement(ctx: XmiModelContext, part: PivotPart, path: string, dtIdOf: (name: string) => string, diag: DiagFn): XmlElement {
+function partElement(ctx: XmiModelContext, part: PivotPart, path: string, dtIdOf: (name: string, ref: string | undefined) => string, diag: DiagFn): XmlElement {
   const a = isRecord(part.attributes) ? part.attributes : {};
   for (const k of Object.keys(a)) if (!PART_ATTRS.has(k)) diag(`${path}.attributes.${k}`, `unknown part attribute: ${k}`);
   const attrs: XmiAttr[] = [xat("type", "uml:Property"), xat("id", ctx.guid(part.id)), at("name", typeof part.name === "string" ? part.name : "")]; const kids: XmlElement[] = [];
-  if (a.datatype !== undefined) { const dt = strOf(a.datatype); if (dt === undefined || dt.trim() === "") diag(`${path}.datatype`, "datatype is a non-blank string"); else kids.push(kid("type", [xat("idref", dtIdOf(dt))])); }
+  const dtRef = strOf(a.datatypeRef)?.trim();
+  if (a.datatype !== undefined) { const dt = strOf(a.datatype); if (dt === undefined || dt.trim() === "") diag(`${path}.datatype`, "datatype is a non-blank string"); else kids.push(kid("type", [xat("idref", dtIdOf(dt, dtRef === "" ? undefined : dtRef))])); }
+  else if (dtRef !== undefined && dtRef !== "") diag(`${path}.datatypeRef`, "datatypeRef requires a datatype name");
   for (const f of ["isID", "isUnique", "isDerived", "isReadOnly"] as const) {
     const v = boolOf(a[f]); if (a[f] !== undefined && v === undefined) diag(`${path}.${f}`, `${f} is a boolean`);
     else if (v !== undefined && (f !== "isID" || v === true)) attrs.push(at(f, String(v)));
@@ -52,17 +54,15 @@ function checkKeys(e: PivotElement, path: string, diag: DiagFn): void {
 
 export function buildErdModel(ctx: XmiModelContext, elements: readonly PivotElement[], relations: readonly PivotRelation[]): XmlElement[] {
   const diag: DiagFn = (path, message) => ctx.diags.push(invalid(path, message)); const oos: DiagFn = (path, message) => ctx.diags.push(refusedDiag("graph-codec-out-of-scope", path, message));
-  const byEntity = new Map(elements.map((e) => [e.entity, e] as const)), dtIds = new Map<string, string>(); const dtIdOf = (name: string): string => {
-    const hit = dtIds.get(name); if (hit !== undefined) return hit; const id = deriveSourceId(DIALECT, ["datatype", name]);
-    dtIds.set(name, id); ctx.sourceIds.add(id);
-    return id;
-  };
+  const byEntity = new Map(elements.map((e) => [e.entity, e] as const));
+  const dt = datatypeDeclarations(ctx, new Set(elements.filter((e) => e.type === ERD_ENUMERATION_TYPE).map((e) => ctx.guid(e.entity))));
   elements.forEach((e, i) => {
     const p = `elements[${i}]`, a = attrsOf(e); if (e.type === "package") { for (const k of Object.keys(a)) if (k !== "visibility") diag(`${p}.attributes.${k}`, `unknown package attribute: ${k}`); }
+    else if (e.type === ERD_ENUMERATION_TYPE) { for (const k of Object.keys(a)) if (!ENUMERATION_ATTRS.has(k)) diag(`${p}.attributes.${k}`, `unknown enumeration attribute: ${k}`); }
     else if (e.type === "entity") {
       for (const k of Object.keys(a)) if (!CLASS_ATTRS.has(k)) diag(`${p}.attributes.${k}`, `unknown class attribute: ${k}`);
       checkKeys(e, p, diag);
-      for (const part of e.parts) if (isRecord(part.attributes) && typeof part.attributes.datatype === "string") dtIdOf(part.attributes.datatype);
+      for (const part of e.parts) if (isRecord(part.attributes) && typeof part.attributes.datatype === "string") dt.idOf(part.attributes.datatype, strOf(part.attributes.datatypeRef));
     } else oos(`${p}.type`, `unsupported ERD element type: ${e.type}`); if (e.owner !== undefined && byEntity.get(e.owner)?.type !== "package") diag(`${p}.owner`, "owner names no package element");
   });
   for (const e of elements) {
@@ -83,12 +83,14 @@ export function buildErdModel(ctx: XmiModelContext, elements: readonly PivotElem
         else kids0.push(emitEl(c, path, mine));
       }
       for (const r of ownedRels.get(e.entity) ?? []) kids0.push(emitRel(ctx, r, byEntity, diag));
-    } else {
-      e.parts.forEach((part, j) => kids0.push(partElement(ctx, part, `${path}.parts[${j}]`, dtIdOf, diag)));
+    } else if (e.type === ERD_ENUMERATION_TYPE) kids0.push(...literalKids(ctx, e, path, diag));
+    else {
+      e.parts.forEach((part, j) => kids0.push(partElement(ctx, part, `${path}.parts[${j}]`, dt.idOf, diag)));
+      kids0.push(...generalizationKids(ctx, e, path, new Set(byEntity.keys()), diag));
     }
-    const extra = e.type === "package" ? stringAttr(a, "visibility", path, diag) : classAttrs(a, path, diag);
-    return kid("packagedElement", [xat("type", e.type === "package" ? "uml:Package" : "uml:Class"), xat("id", ctx.guid(e.entity)), ...(typeof e.name === "string" && e.name.trim() !== "" ? [at("name", e.name)] : []), ...extra], kids0);
-  }; const out: XmlElement[] = [...[...dtIds.keys()].map((name) => kid("packagedElement", [xat("type", "uml:DataType"), xat("id", dtIds.get(name)!), at("name", name)]))];
+    const extra = e.type === "package" ? stringAttr(a, "visibility", path, diag) : e.type === "entity" ? classAttrs(a, path, diag) : [];
+    return kid("packagedElement", [xat("type", e.type === "package" ? "uml:Package" : e.type === ERD_ENUMERATION_TYPE ? "uml:Enumeration" : "uml:Class"), xat("id", ctx.guid(e.entity)), ...(typeof e.name === "string" && e.name.trim() !== "" ? [at("name", e.name)] : []), ...extra], kids0);
+  }; const out: XmlElement[] = dt.decls();
   for (const e of elements) if (e.owner === undefined) out.push(emitEl(e, `elements.${e.entity}`, new Set()));
   for (const r of relations) if (r.owner === undefined) out.push(emitRel(ctx, r, byEntity, diag));
   return out;
