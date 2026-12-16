@@ -20,6 +20,9 @@ export interface XmiWitnessPairInput {
   readonly projection: XmiProjection;
   readonly holder: DocumentExtensionHolder;
   readonly bindings?: MetadataBindings;
+  /** Document header of the admitted side, so the round trip pins it too. */
+  readonly tool?: string;
+  readonly exporterVersion?: string;
 }
 export type XmiWitnessOutcome = { readonly status: "ok"; readonly row: string } | { readonly status: "failed"; readonly row: string; readonly reason: string };
 
@@ -100,12 +103,21 @@ export function extractXmiRowFacts(profile: XmiGateProfile, row: string, pair: X
   return common;
 }
 
+/** The complete snapshot of one side, header included (tool and exporter version). */
+function snapshotOf(pair: XmiWitnessPairInput): string | null {
+  const header = {
+    ...(pair.tool === undefined ? {} : { tool: pair.tool }),
+    ...(pair.exporterVersion === undefined ? {} : { exporterVersion: pair.exporterVersion }),
+  };
+  return completeXmiSnapshot({ ...pair.projection, ...header }, pair.holder);
+}
+
 /** Checks independently pinned row facts and full projection equivalence before and after export. */
 export function checkXmiWitnessPair(profile: XmiGateProfile, row: string, first: XmiWitnessPairInput, again: XmiWitnessPairInput): XmiWitnessOutcome {
   const fail = (reason: string): XmiWitnessOutcome => Object.freeze({ status: "failed" as const, row, reason });
   const expected = XMI_PINNED_ROW_FACTS[`${profile}:${row}`];
   if (expected === undefined) return fail("no XMI witness predicate for row");
-  const snapA = completeXmiSnapshot(first.projection, first.holder), snapB = completeXmiSnapshot(again.projection, again.holder);
+  const snapA = snapshotOf(first), snapB = snapshotOf(again);
   if (snapA === null || snapA !== snapB) return fail(`round-trip projection drifted for ${row}`);
   if (canonicalBytes(extractXmiRowFacts(profile, row, first)) !== expected || canonicalBytes(extractXmiRowFacts(profile, row, again)) !== expected) {
     return fail(`pinned fixture facts mismatch for ${row}`);

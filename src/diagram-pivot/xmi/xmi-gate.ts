@@ -1,15 +1,19 @@
 // engram.sparx-bridge/0.1 — XMI synthetic gate and admitted-subset claim
 // (lot M6, plan §0, §3.2, §3.3). Runs G1-G3 through the shared gate engine
-// (runGate) on both profiles, executes all 40 individual per-construct
-// import and export discriminators (no aggregate shortcut and no production
-// overrides), derives advertised ontology rows strictly from passing
-// witness verification, and gates the admitted-subset claim on the frozen
-// inventory pins plus a valid externally-verified schema-byte record —
-// never on the descriptor digest alone. A green synthetic gate makes the
-// codec eligible for promotion and promotes nothing: the registered
-// descriptor keeps pivot none until the M7 tool-written gate. Pure, no I/O.
+// (runGate) on both profiles over two corpora — the stateless read and the
+// bound read that plants all three TAMPER_FAULTS — executes all 40
+// individual per-construct import and export discriminators (no aggregate
+// shortcut and no production overrides), derives advertised ontology rows
+// strictly from passing witness verification, and gates the admitted-subset
+// claim on the frozen inventory pins, a valid externally-verified
+// schema-byte record, and every construct's own passing proof — never on the
+// descriptor digest alone. A green synthetic gate makes the codec eligible
+// for promotion and promotes nothing: the registered descriptor keeps pivot
+// none until the M7 tool-written gate. Pure, no I/O.
 import { deepFreeze } from "../check-internal.js";
 import { runGate, type GateCorpus, type GateSubject, type GateVerdict } from "../gate.js";
+import { sortDiagnostics } from "../order.js";
+import type { CodecDiagnostic } from "../port.js";
 import { XMI_DESCRIPTOR } from "../sparx-descriptors.js";
 import { XMI_ARCHI_COVERAGE_ENTRIES, XMI_ERD_COVERAGE_ENTRIES, verifyXmiCoverage } from "./coverage-xmi.js";
 import { buildXmiBoundCorpus, buildXmiSyntheticCorpus, createXmiSyntheticCorpus, xmiGateSection } from "./xmi-gate-corpus.js";
@@ -37,6 +41,7 @@ export type XmiFormatCoverageClaim =
   | { readonly status: "unasserted"; readonly reasons: readonly string[]; readonly inventoryCount: number; readonly importCaseCount: number; readonly exportCaseCount: number };
 export interface XmiProfileGateResult {
   readonly profile: XmiGateProfile; readonly gate: GateVerdict; readonly inventoryStanding: XmiInventoryStanding;
+  readonly coverageStatus: "ok" | "failed";
   readonly perConstruct: { readonly inventoryCount: number; readonly importCaseCount: number; readonly exportCaseCount: number; readonly importFaults: readonly string[]; readonly exportFaults: readonly string[] };
   readonly formatCoverage: XmiFormatCoverageClaim; readonly claimedOntologyRows: readonly string[];
 }
@@ -82,13 +87,44 @@ export function createXmiGateSubject(
   return Object.freeze({ descriptor: Object.freeze({ ...XMI_DESCRIPTOR, pivot: "partial" as const }), ontology: verified, codec: createXmiGateCodec(profile, faults) });
 }
 
+const RANK = { passed: 0, absent: 1, failed: 2 } as const;
+
+/** Union of two gate runs on one subject: the worse status per case wins, so
+ * the stateless corpus and the bound corpus each contribute their evidence. */
+function mergedGate(one: GateVerdict, two: GateVerdict): GateVerdict {
+  const cases = one.cases.map((first, i) => {
+    const second = two.cases[i];
+    if (second === undefined) return first;
+    const worse = RANK[second.status] > RANK[first.status] ? second : first;
+    const diagnostics = new Map<string, CodecDiagnostic>();
+    for (const d of [...first.diagnostics, ...second.diagnostics]) diagnostics.set(`${d.kind}\u0000${d.code}\u0000${d.path ?? ""}\u0000${d.message}`, d);
+    const changes = worse.changes ?? first.changes ?? second.changes;
+    return Object.freeze({ case: first.case, status: worse.status, diagnostics: sortDiagnostics([...diagnostics.values()]), ...(changes === undefined ? {} : { changes }) });
+  });
+  const ok = one.status === "ok" && two.status === "ok";
+  const base = !ok && one.status === "ok" ? two : one;
+  return Object.freeze({
+    status: ok ? "ok" as const : "refused" as const, pivot: base.pivot, directions: base.directions,
+    cases: Object.freeze(cases), diagnostics: sortDiagnostics([...one.diagnostics, ...two.diagnostics]),
+  });
+}
+
+/** Both corpora: the stateless read and the bound read that plants all three
+ * TAMPER_FAULTS (binding-removed needs a bound foreign identifier). */
+function gateOf(profile: XmiGateProfile, options: XmiSyntheticGateOptions, witnesses: Readonly<Record<string, Uint8Array | undefined>>, rows: readonly string[]): GateVerdict {
+  const script = options.scriptByProfile?.[profile], tamper = options.tamperByProfile?.[profile];
+  const overrides = { rows, ...(script === undefined ? {} : { script }), ...(tamper === undefined ? {} : { tamper }) };
+  const subject = createXmiGateSubject(profile, options.faults, witnesses);
+  const stateless = runGate(subject, buildXmiSyntheticCorpus(profile, overrides));
+  const bound = buildXmiBoundCorpus(profile, overrides);
+  return bound.status === "ok" ? mergedGate(stateless, runGate(subject, bound.corpus)) : stateless;
+}
+
 function runProfile(profile: XmiGateProfile, options: XmiSyntheticGateOptions, allWitnesses: Readonly<Record<string, Uint8Array | undefined>>): XmiProfileGateResult {
   const pins = options.pins ?? XMI_INVENTORY_PINS;
   const witnesses = witnessesOf(profile, allWitnesses);
   const coverage = verifyXmiCoverage(profile, entriesOf(profile), witnesses);
-  const script = options.scriptByProfile?.[profile], tamper = options.tamperByProfile?.[profile];
-  const corpus = buildXmiSyntheticCorpus(profile, { rows: coverage.verified, ...(script === undefined ? {} : { script }), ...(tamper === undefined ? {} : { tamper }) });
-  const gate = runGate(createXmiGateSubject(profile, options.faults, witnesses), corpus);
+  const gate = gateOf(profile, options, witnesses, coverage.verified);
   const standing = xmiInventoryStanding(pins, options.schemaByteEvidence);
   const importList = options.faults?.dropImportDiscriminator
     ? XMI_CONSTRUCT_DISCRIMINATORS.filter((d) => d.id !== options.faults!.dropImportDiscriminator) : XMI_CONSTRUCT_DISCRIMINATORS;
@@ -101,9 +137,12 @@ function runProfile(profile: XmiGateProfile, options: XmiSyntheticGateOptions, a
   if (standing.status === "draft") reasons.push(...standing.faults);
   if (coverage.status !== "ok") reasons.push(...coverage.faults);
   if (importFaults.length > 0 || measured.importCases.length !== XMI_ADMITTED_CONSTRUCTS.length) reasons.push("per-construct-import-gap");
+  // The admitted-subset claim stays unasserted while any admitted construct
+  // lacks its own passing export proof (M6: the open uml.gen/uml.lit writer gaps).
+  if (exportFaults.length > 0 || measured.exportCases.length !== XMI_ADMITTED_CONSTRUCTS.length) reasons.push("per-construct-export-gap");
   const counts = { inventoryCount: XMI_ADMITTED_CONSTRUCTS.length, importCaseCount: measured.importCases.length, exportCaseCount: measured.exportCases.length };
   const formatCoverage: XmiFormatCoverageClaim = reasons.length === 0 ? { status: "asserted", ...counts } : { status: "unasserted", reasons, ...counts };
-  return Object.freeze({ profile, gate, inventoryStanding: standing, perConstruct: { ...counts, importFaults, exportFaults }, formatCoverage, claimedOntologyRows: coverage.verified });
+  return Object.freeze({ profile, gate, inventoryStanding: standing, coverageStatus: coverage.status, perConstruct: { ...counts, importFaults, exportFaults }, formatCoverage, claimedOntologyRows: coverage.verified });
 }
 
 /** Runs the M6 synthetic gate for both profiles (G1-G3 per profile, 40
@@ -112,8 +151,13 @@ function runProfile(profile: XmiGateProfile, options: XmiSyntheticGateOptions, a
 export function runXmiSyntheticGate(options: XmiSyntheticGateOptions = {}): XmiSyntheticGateResult {
   const allWitnesses = options.witnesses ?? { ...defaultXmiWitnesses("archimate"), ...defaultXmiWitnesses("erd") };
   const archimate = runProfile("archimate", options, allWitnesses), erd = runProfile("erd", options, allWitnesses);
-  const claimedCount = (profile: XmiGateProfile): number => entriesOf(profile).filter((e) => e.claimed).length;
-  const eligibleForPromotion = archimate.gate.status === "ok" && erd.gate.status === "ok" &&
-    archimate.claimedOntologyRows.length === claimedCount("archimate") && erd.claimedOntologyRows.length === claimedCount("erd");
+  const claimedCount = (side: XmiProfileGateResult): number => entriesOf(side.profile).filter((e) => e.claimed).length;
+  // Promotion needs verified coverage, both gates green, every per-construct
+  // import and export proof passing, and every claimed row proven.
+  const eligible = (side: XmiProfileGateResult): boolean => side.gate.status === "ok" && side.coverageStatus === "ok" &&
+    side.perConstruct.importFaults.length === 0 && side.perConstruct.exportFaults.length === 0 &&
+    side.perConstruct.importCaseCount === XMI_ADMITTED_CONSTRUCTS.length && side.perConstruct.exportCaseCount === XMI_ADMITTED_CONSTRUCTS.length &&
+    side.claimedOntologyRows.length === claimedCount(side);
+  const eligibleForPromotion = eligible(archimate) && eligible(erd);
   return deepFreeze({ archimate, erd, eligibleForPromotion, descriptorPivot: XMI_DESCRIPTOR.pivot }) as XmiSyntheticGateResult;
 }
