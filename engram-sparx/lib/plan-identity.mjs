@@ -30,14 +30,18 @@ export function guid(entry, kind, ...ids) {
  * Canonical identity { entry, id } of an element, computed once; its GUID and its persisted engram_id both come
  * from it. The identity string is tags.engram_id when the model gives one, else the model id; it reads "<id>" or
  * "<entry>/<id>". Owner entry (the entry that DEFINES the id, not the file that emits it): 1. the "entry" field;
- * 2. the "<entry>/" prefix; 3. the model's entry. Refused: an empty entry or id part, a second "/", an "entry"
- * field that contradicts the prefix.
+ * 2. the "<entry>/" prefix; 3. the model's entry. Refused: an engram_id key that is not a non-empty string (only an
+ * absent key falls back to the model id), an empty entry or id part, a second "/", an "entry" field that contradicts
+ * the prefix.
  * @param {any} element a model element
  * @param {string} rootEntry
  * @returns {{ entry: string, id: string }}
  */
 export function identityOf(element, rootEntry) {
-  const raw = element.tags?.engram_id || element.id;
+  const tags = element.tags ?? {};
+  const tagged = typeof tags === "object" && Object.hasOwn(tags, "engram_id");
+  const raw = tagged ? tags.engram_id : element.id;
+  if (tagged && (typeof raw !== "string" || raw === "")) throw new Error(`element ${element.id}: engram_id ${JSON.stringify(raw)} is empty (absent, the identity is the model id; given, it is a non-empty string)`);
   const cut = raw.indexOf("/");
   const prefix = cut < 0 ? "" : raw.slice(0, cut), id = cut < 0 ? raw : raw.slice(cut + 1);
   if (cut === 0 || id === "" || id.includes("/")) throw new Error(`element ${element.id}: engram_id "${raw}" is not "<id>" or "<entry>/<id>" with non-empty parts`);

@@ -15,9 +15,33 @@ export { archimateRule, eaConnector, eaElement, isArchimate } from "./model-ea.m
 export function normalize(input) {
   const errors = [], warnings = [];
   const str = (v) => (v === null || v === undefined ? "" : String(v));
+  const plain = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  const got = (v) => { try { return JSON.stringify(v) ?? String(v); } catch { return String(v); } };
+  // Shape first: a malformed model is one collected error, never a crash. A missing list is empty; a value that is not
+  // an array, or a list holding a record that is not an object, is a violation collected here and left out, so that
+  // every field below is read from an object.
+  const array = (value, path) => {
+    if (value === undefined || value === null) return undefined;
+    if (Array.isArray(value)) return value;
+    errors.push(`${path} is not an array (got ${got(value)})`);
+    return undefined;
+  };
+  const records = (value, path) => (array(value, path) ?? []).filter((r, i) => {
+    if (plain(r)) return true;
+    errors.push(`${path}[${i}] is not an object (got ${got(r)})`);
+    return false;
+  });
+  if (!plain(input)) {
+    errors.push(`the model is not an object (got ${got(input)})`);
+    throw new Error(`invalid ${FORMAT}:\n- ${errors.join("\n- ")}`);
+  }
+  // The root, read through a stand-in when it is not an object: its fields then read "", and the shape violation is
+  // reported with the rest.
+  let raw = input.root;
+  if (!plain(raw)) { errors.push(`root is not an object (got ${got(input.root)})`); raw = {}; }
   // Producers name the key "format" or "contract"; each one that is present must be right.
   for (const key of ["format", "contract"]) if (key in input && input[key] !== FORMAT) errors.push(`${key} is ${input[key]}, expected ${FORMAT}`);
-  if (!input.root || !str(input.root.name)) errors.push("root.name is required");
+  if (!str(raw.name)) errors.push("root.name is required");
   const ids = new Set();
   const uniq = (kind, id) => {
     if (typeof id !== "string" || id === "") errors.push(`${kind} id must be a non-empty string (got ${JSON.stringify(id)})`);
@@ -25,7 +49,7 @@ export function normalize(input) {
     ids.add(id);
   };
 
-  const packages = (input.packages ?? []).map((p) => ({ id: p.id, name: str(p.name), parent: p.parent ?? null }));
+  const packages = records(input.packages, "packages").map((p) => ({ id: p.id, name: str(p.name), parent: p.parent ?? null }));
   packages.forEach((p) => uniq("package", p.id));
   const pkgIds = new Set(packages.map((p) => p.id));
   for (const p of packages) if (p.parent !== null && !pkgIds.has(p.parent)) errors.push(`package ${p.id}: unknown parent ${p.parent}`);
@@ -36,10 +60,10 @@ export function normalize(input) {
       if (!placed.has(p.id) && (p.parent === null || placed.has(p.parent))) { ordered.push(p); placed.add(p.id); }
   if (ordered.length < packages.length && errors.length === 0) errors.push("package parent cycle");
 
-  const elements = (input.elements ?? []).map((e) => ({
+  const elements = records(input.elements, "elements").map((e) => ({
     id: e.id, entry: str(e.entry), package: e.package ?? null, name: str(e.name), type: e.type, notes: str(e.notes),
     tags: Object.fromEntries(Object.entries(e.tags ?? {}).map(([k, v]) => [k, str(v)])),
-    attributes: (e.attributes ?? []).map((a) => ({
+    attributes: records(e.attributes, `element ${e.id}: attributes`).map((a) => ({
       name: str(a.name), type: str(a.type), notes: str(a.notes), pk: a.pk === true,
       fk: a.fk === true ? true : str(a.fk === false ? "" : a.fk), nullable: a.nullable === true,
     })),
@@ -59,7 +83,7 @@ export function normalize(input) {
     }
   }
 
-  const connectors = (input.connectors ?? []).map((c) => ({
+  const connectors = records(input.connectors, "connectors").map((c) => ({
     id: c.id, entry: str(c.entry), type: c.type, source: c.source, target: c.target, name: str(c.name),
     sourceCard: str(c.sourceCard), targetCard: str(c.targetCard), notes: str(c.notes),
     // Optional members are kept only when given, so that a model without them is written as before.
@@ -83,17 +107,24 @@ export function normalize(input) {
     }
   }
 
-  const diagrams = (input.diagrams ?? []).map((d) => ({
-    id: d.id, package: d.package ?? null, name: str(d.name), kind: d.kind, layout: str(d.layout), elements: [...(d.elements ?? [])],
-    // Optional, kept only when given: nesting { child: parent } (the child is drawn inside the parent on this diagram),
-    // connectors [ids] (the only connectors this diagram shows), positions [{ id, x, y, w, h }] (top-left origin, EA units).
-    ...(d.nesting === undefined ? {} : { nesting: { ...d.nesting } }),
-    ...(d.connectors === undefined ? {} : { connectors: [...d.connectors] }),
-    ...(d.positions === undefined ? {} : { positions: d.positions.map((p) => ({ id: p?.id, x: p?.x, y: p?.y, w: p?.w, h: p?.h })) }),
-    // routes [{ id: connector, points: [[x, y], ...] }]: the line of a connector on this diagram, from its source to its
-    // target, in the coordinates of positions (which it requires).
-    ...(d.routes === undefined ? {} : { routes: d.routes.map((r) => ({ id: r?.id, points: Array.isArray(r?.points) ? r.points.map((p) => (Array.isArray(p) ? [p[0], p[1]] : [p?.x, p?.y])) : [] })) }),
-  }));
+  const diagrams = records(input.diagrams, "diagrams").map((d) => {
+    const positions = array(d.positions, `diagram ${d.id}: positions`), routes = array(d.routes, `diagram ${d.id}: routes`);
+    const shown = array(d.elements, `diagram ${d.id}: elements`), listed = array(d.connectors, `diagram ${d.id}: connectors`);
+    let nesting;
+    if (d.nesting === undefined || plain(d.nesting)) nesting = d.nesting;
+    else errors.push(`diagram ${d.id}: nesting is not an object (got ${got(d.nesting)})`);
+    return {
+      id: d.id, package: d.package ?? null, name: str(d.name), kind: d.kind, layout: str(d.layout), elements: [...(shown ?? [])],
+      // Optional, kept only when given: nesting { child: parent } (the child is drawn inside the parent on this diagram),
+      // connectors [ids] (the only connectors this diagram shows), positions [{ id, x, y, w, h }] (top-left origin, EA units).
+      ...(nesting === undefined ? {} : { nesting: { ...nesting } }),
+      ...(listed === undefined ? {} : { connectors: [...listed] }),
+      ...(positions === undefined ? {} : { positions: positions.map((p) => ({ id: p?.id, x: p?.x, y: p?.y, w: p?.w, h: p?.h })) }),
+      // routes [{ id: connector, points: [[x, y], ...] }]: the line of a connector on this diagram, from its source to its
+      // target, in the coordinates of positions (which it requires).
+      ...(routes === undefined ? {} : { routes: routes.map((r) => ({ id: r?.id, points: Array.isArray(r?.points) ? r.points.map((p) => (Array.isArray(p) ? [p[0], p[1]] : [p?.x, p?.y])) : [] })) }),
+    };
+  });
   const connectorById = new Map(connectors.map((c) => [c.id, c]));
   for (const d of diagrams) {
     const shown = new Set(d.elements);
@@ -130,10 +161,14 @@ export function normalize(input) {
     if (new Set(d.elements).size !== d.elements.length) errors.push(`diagram ${d.id}: an element is listed twice`);
     for (const id of d.elements) if (!byId.has(id)) errors.push(`diagram ${d.id}: unknown element ${id}`);
   }
-  if (input.root && input.root.ownership !== undefined && !OWNERSHIPS.includes(input.root.ownership)) errors.push(`root.ownership ${JSON.stringify(input.root.ownership)} (absent, or ${OWNERSHIPS.join(" | ")})`);
-  if (errors.length) throw new Error(`invalid ${FORMAT}:\n- ${errors.join("\n- ")}`);
+  if (raw.ownership !== undefined && !OWNERSHIPS.includes(raw.ownership)) errors.push(`root.ownership ${JSON.stringify(raw.ownership)} (absent, or ${OWNERSHIPS.join(" | ")})`);
   // references: entries imported beforehand by their own file, each with the bundle fingerprint this model was built against.
-  const references = [...(input.root.references ?? [])].map((r) => (typeof r === "string" ? { entry: r, fingerprint: "" } : { entry: str(r.entry), fingerprint: str(r.fingerprint) }));
-  const root = { name: str(input.root.name), notes: str(input.root.notes), entry: str(input.root.entry) || str(input.root.name), fingerprint: str(input.root.fingerprint), references, ...(input.root.ownership === undefined ? {} : { ownership: input.root.ownership }) };
+  const references = (array(raw.references, "root.references") ?? []).map((r, i) => {
+    if (typeof r === "string") return { entry: r, fingerprint: "" };
+    if (!plain(r)) { errors.push(`root.references[${i}] is not an entry id or an object (got ${got(r)})`); return { entry: "", fingerprint: "" }; }
+    return { entry: str(r.entry), fingerprint: str(r.fingerprint) };
+  });
+  if (errors.length) throw new Error(`invalid ${FORMAT}:\n- ${errors.join("\n- ")}`);
+  const root = { name: str(raw.name), notes: str(raw.notes), entry: str(raw.entry) || str(raw.name), fingerprint: str(raw.fingerprint), references, ...(raw.ownership === undefined ? {} : { ownership: raw.ownership }) };
   return { model: { format: FORMAT, root, packages: ordered, elements, connectors, diagrams }, warnings };
 }
