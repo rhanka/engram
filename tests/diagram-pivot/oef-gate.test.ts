@@ -9,7 +9,7 @@ import { TAMPER_FAULTS } from "../../src/diagram-pivot/gate.js";
 import { OEF_INVENTORY, OEF_INVENTORY_FORMAT, OEF_INVENTORY_PINS, coverageFaults } from "../../src/diagram-pivot/oef/oef-inventory.js";
 import type { OefInventoryPins } from "../../src/diagram-pivot/oef/oef-inventory.js";
 import { OEF_CLAIMED_ROWS } from "../../src/diagram-pivot/oef/coverage-oef.js";
-import { OEF_VALIDATION_RECORD_FORMAT, buildOefSyntheticCorpus, createOefGateSubject, runOefSyntheticGate } from "../../src/diagram-pivot/oef/oef-gate.js";
+import { OEF_VALIDATION_RECORD_FORMAT, buildOefBoundCorpus, buildOefSyntheticCorpus, createOefGateSubject, runOefSyntheticGate } from "../../src/diagram-pivot/oef/oef-gate.js";
 import type { OefSchemaValidationRecord } from "../../src/diagram-pivot/oef/oef-gate.js";
 
 const MEASURED_DIGEST = "9f".repeat(32);
@@ -69,12 +69,29 @@ describe("oef synthetic gate and format-coverage claim (O5)", () => {
     expect(exported.status).toBe("ok");
     if (exported.status !== "ok") return;
     const written = exported.files[0]!.bytes;
-    for (const fault of TAMPER_FAULTS) {
+    for (const [fault, code] of [["carrier-stripped", "codec-carrier-missing"], ["digest-altered", "codec-carrier-mismatch"]] as const) {
       const tampered = corpus.tamper!(Uint8Array.from(written), fault);
       expect(tampered, fault).toBeInstanceOf(Uint8Array);
       const read = subject.codec.importFile({ codec: "oef", bytes: tampered! });
       expect(read.status, fault).toBe("unverified");
       expect(read.changeList, fault).toBeNull();
+      expect(read.diagnostics.map((d) => d.code), fault).toContain(code);
+    }
+    expect(corpus.tamper!(Uint8Array.from(written), "binding-removed")).toBeUndefined();
+    const bound = buildOefBoundCorpus();
+    expect(bound.status).toBe("ok");
+    if (bound.status === "ok") {
+      const bSub = createOefGateSubject(), bExp = bSub.codec.exportFiles(bound.corpus.request);
+      expect(bExp.status).toBe("ok");
+      if (bExp.status === "ok") {
+        for (const fault of TAMPER_FAULTS) {
+          const tampered = bound.corpus.tamper!(Uint8Array.from(bExp.files[0]!.bytes), fault);
+          expect(tampered, fault).toBeInstanceOf(Uint8Array);
+          const read = bSub.codec.importFile({ codec: "oef", bytes: tampered!, state: bExp.state });
+          expect(read.status, fault).toBe("unverified");
+          expect(read.changeList, fault).toBeNull();
+        }
+      }
     }
     const blinded = runOefSyntheticGate({ faults: { blindTamper: true } });
     expect(blinded.gate.status).toBe("refused");
@@ -123,10 +140,10 @@ describe("oef synthetic gate and format-coverage claim (O5)", () => {
     });
     const allIds = OEF_INVENTORY.map((e) => e.id);
     expect(coverageFaults(OEF_INVENTORY, allIds)).toEqual([]);
-    const shortImport = runOefSyntheticGate({ pins: measuredPins, reconciliation: validRecon(), schemaValidation: validSchemaVal(), importCases: allIds.slice(1) });
+    const shortImport = runOefSyntheticGate({ pins: measuredPins, reconciliation: validRecon(), schemaValidation: validSchemaVal(), faults: { dropImportDiscriminator: OEF_INVENTORY[0]!.id } });
     expect(shortImport.formatCoverage.status).toBe("unasserted");
     expect(shortImport.perConstruct.importFaults).toEqual([`uncovered:${OEF_INVENTORY[0]!.id}`]);
-    const shortExport = runOefSyntheticGate({ pins: measuredPins, reconciliation: validRecon(), schemaValidation: validSchemaVal(), exportCases: allIds.slice(0, -1) });
+    const shortExport = runOefSyntheticGate({ pins: measuredPins, reconciliation: validRecon(), schemaValidation: validSchemaVal(), faults: { dropExportDiscriminator: OEF_INVENTORY.at(-1)!.id } });
     expect(shortExport.formatCoverage.status).toBe("unasserted");
     expect(shortExport.perConstruct.exportFaults).toEqual([`uncovered:${OEF_INVENTORY.at(-1)!.id}`]);
   });
