@@ -2,14 +2,13 @@
 // The hash covers the FULL pivot record plus the subject's metadata fields, so an accessType flip, a
 // deleted part or an owner change reads `hash-mismatch`, never `present` (B3). What it does not cover is
 // exactly the envelope's sealed notCovered list: provenance, promotedKeys, descriptionSync, geometry,
-// placements and view membership never enter the preimage. D4 canonicalisation is the next lot and runs
-// before this module hashes; the tags are an index, never evidence (B2). Design: NOTE-sparx-carrier.md
-// r3 §D3/§D4, D7 lot L2.
+// placements and view membership never enter the preimage. `parts` and `ends` stay positional, a swapped
+// part being a real change; only the record's keys are key-order-free, and the D4 facet sorts are the next
+// lot's. The tags are an index, never evidence (B2). Design: NOTE-sparx-carrier.md r3 §D3/§D4, D7 lot L2.
 import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import type { Refused } from "./port.js";
 import type { CheckResult } from "./port-check.js";
 import { invalid, isRecord, refuse } from "./check-internal.js";
-import { compareCodePoints } from "./order.js";
 import { occurrenceKey } from "./keys.js";
 import { METADATA_FIELDS } from "./metadata-fields.js";
 import type { PivotMetadataEntry, PivotMetadataFields } from "./metadata-fields.js";
@@ -41,8 +40,10 @@ export interface SparxRowMintInput {
   readonly entry?: PivotMetadataEntry;
 }
 export type SparxRowMint = { readonly status: "ok"; readonly engram_id: string; readonly engram_hash: string } | Refused;
-/** D3: the carrier tags of one rebuilt record, raw and in observation order (the D4.1 collapse is later). */
-export interface SparxCarrierTags { readonly ids: readonly string[]; readonly hashes: readonly string[] }
+/** D4.1: one carrier tag exactly as observed — the `(name, value, type)` triple the L3 collapse compares. */
+export interface SparxCarrierTag { readonly name: string; readonly value: string; readonly type?: string }
+/** D3: the carrier tags of one rebuilt record, triples kept whole and in observation order (the collapse is L3). */
+export interface SparxCarrierTags { readonly ids: readonly SparxCarrierTag[]; readonly hashes: readonly SparxCarrierTag[] }
 /** The two shapes the tags arrive in: a Sparx tag (`name`) and a pivot tagged value (`key`). */
 export type SparxTagName = { readonly name: string } | { readonly key: string };
 
@@ -52,13 +53,10 @@ function pick(record: Record<string, unknown>, fields: readonly string[]): Recor
   return out;
 }
 
-const partId = (part: unknown): string => (isRecord(part) && typeof part.id === "string" ? part.id : "");
-
-/** D3: a part is addressed by its id, so `parts` is a keyed list and is stated in id order. */
+/** D3: a part is projected field by field, never sorted — an ERD column order is a real change. */
 function projectParts(value: unknown): unknown {
   if (!Array.isArray(value)) return value;
-  const parts = value.map((part) => (isRecord(part) ? pick(part, SPARX_PART_FIELDS) : part));
-  return parts.sort((left, right) => compareCodePoints(partId(left), partId(right)));
+  return value.map((part) => (isRecord(part) ? pick(part, SPARX_PART_FIELDS) : part));
 }
 
 /** D3: the record as the preimage states it, `ends` positional (`source` then `target`) and never sorted. */
@@ -114,14 +112,18 @@ export function mintSparxRow(input: SparxRowMintInput): SparxRowMint {
   return { status: "ok", engram_id: minted.key, engram_hash };
 }
 
-/** D3/bis: the carrier tags of a rebuilt record, unmatched names left to the metadata facet. */
+/** D3: the carrier tags of a rebuilt record; each keeps its type, so L3 can collapse exact triples (D4.1). A value
+ * that is not a string names neither a key nor a hash, so it is not a carrier tag and is left to the facet. */
 export function extractSparxTags(tags: unknown): SparxCarrierTags {
-  const ids: string[] = [];
-  const hashes: string[] = [];
+  const ids: SparxCarrierTag[] = [];
+  const hashes: SparxCarrierTag[] = [];
   for (const tag of Array.isArray(tags) ? tags : []) {
     if (!isRecord(tag) || typeof tag.name !== "string" || typeof tag.value !== "string") continue;
-    if (tag.name === SPARX_TAG_ID) ids.push(tag.value);
-    else if (tag.name === SPARX_TAG_HASH) hashes.push(tag.value);
+    const observed: SparxCarrierTag = {
+      name: tag.name, value: tag.value, ...(typeof tag.type === "string" ? { type: tag.type } : {}),
+    };
+    if (tag.name === SPARX_TAG_ID) ids.push(observed);
+    else if (tag.name === SPARX_TAG_HASH) hashes.push(observed);
   }
   return { ids, hashes };
 }
