@@ -16,8 +16,8 @@ const emptyState = () => { const r = resolveSparxIds({ expect: { codec: "xmi", v
 const caseOf = (id: string) => XMI_CONSTRUCT_DISCRIMINATORS.find((d) => d.id === id)!;
 const refusingBound = (profile: XmiGateProfile) => createXmiSyntheticCorpus(profile, { xml: enc.encode("<bad/>") });
 
-/** The constructs the M5 writer still drops, in inventory order. */
-const DROPPED = ["uml.gen", "uml.lit", "uml.ann", "uml.conel", "uml.body", "uml.spec", "uml.lang"] as const;
+/** The constructs the writer still drops after M5b, in inventory order. */
+const DROPPED = ["uml.ann", "uml.conel", "uml.body", "uml.spec", "uml.lang"] as const;
 
 describe("M6 review r2 fixes (A, B, C)", () => {
   it("fixr2_a_unbuildable_bound_corpus_refuses_the_gate", () => {
