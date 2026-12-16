@@ -2,18 +2,21 @@
 // The notes or documentation text of the reserved Artifact: a header line naming the envelope
 // digest, then base64url of the canonical envelope at 76 columns. An absent header marker is
 // `carrier-missing`; a recognised payload that does not verify is `carrier-unverified` (N2).
-import { canonicalBytes, digestOfPreimage, tryCanonicalBytes } from "../ontology-guardian/canonical.js";
+// D2's facets, digests, viewId and orderings are re-derived from the records, never read off the envelope.
+import { canonicalBytes, digestOfPreimage, sha256Hex, tryCanonicalBytes } from "../ontology-guardian/canonical.js";
 import type { CodecDiagnostic } from "./port.js";
 import { isRecord } from "./check-internal.js";
-import { sortDiagnostics } from "./order.js";
+import { compareCodePoints, sortDiagnostics } from "./order.js";
 import { DIGEST_PATTERN } from "./keys.js";
 import { verifyCarrier } from "./carrier.js";
+import type { PivotCarrier } from "./carrier.js";
 import { mismatch } from "./carrier-types.js";
 import type { CarrierSemanticSubgraph } from "./carrier-projection.js";
 import {
-  SPARX_CARRIER_MARKER, SPARX_CARRIER_NAME, SPARX_ENVELOPE_FIELDS, SPARX_ENVELOPE_FORMAT,
-  SPARX_FRAME_COLUMNS, SPARX_NOT_COVERED, checkRows, projectOf, rolesAgree,
+  SPARX_CARRIER_MARKER, SPARX_CARRIER_NAME, SPARX_CODEC_ID, SPARX_ENVELOPE_FIELDS, SPARX_ENVELOPE_FORMAT,
+  SPARX_FRAME, SPARX_FRAME_COLUMNS, SPARX_NOT_COVERED, checkRows, projectOf, rolesAgree,
 } from "./sparx-carrier.js";
+import type { Projection } from "./sparx-carrier.js";
 import type { KeyedTuple } from "./keys.js";
 import type { SparxCarrierEnvelope, SparxRead, SparxVerification } from "./sparx-carrier.js";
 
@@ -23,7 +26,36 @@ function unverified(diagnostics: readonly CodecDiagnostic[]): { readonly status:
   return { status: "unverified", diagnostics: sortDiagnostics(diagnostics) };
 }
 
-/** D2: the generic carrier first, then the envelope digest, then the one-to-one over rows, tuples and view. */
+const idOrder = (left: { readonly id: string }, right: { readonly id: string }): number => compareCodePoints(left.id, right.id);
+const rowIdOf = (row: unknown): string => (isRecord(row) && typeof row.engram_id === "string" ? row.engram_id : "");
+
+/**
+ * B1/M1: the facets, digests, viewId and orderings D2 fixes at the seal, re-derived from the records —
+ * so an envelope whose digests are all re-minted still reads unverified when one of them changed.
+ */
+function checkFacets(carrier: PivotCarrier, projection: Projection, rows: readonly unknown[], semantic: CarrierSemanticSubgraph): CodecDiagnostic[] {
+  const diags: CodecDiagnostic[] = [];
+  if (carrier.codec !== SPARX_CODEC_ID) diags.push(mismatch("carrier.codec", `codec must be ${SPARX_CODEC_ID}`));
+  if (carrier.frame !== SPARX_FRAME) diags.push(mismatch("carrier.frame", `frame must be ${SPARX_FRAME}`));
+  if (carrier.ranks.length !== 0) diags.push(mismatch("carrier.ranks", "ranks is empty"));
+  if (carrier.placements !== undefined) diags.push(mismatch("carrier.placements", "placements is omitted"));
+  if (carrier.geometryDigest !== digestOfPreimage({})) diags.push(mismatch("carrier.geometryDigest", "geometryDigest seals the empty placement map"));
+  if (carrier.documentDigest !== sha256Hex(canonicalBytes([carrier.semanticDigest, carrier.viewDigest]))) {
+    diags.push(mismatch("carrier.documentDigest", "documentDigest seals the two facet digests"));
+  }
+  if (carrier.projectionDigest !== digestOfPreimage([carrier.viewId, carrier.viewDigest])) {
+    diags.push(mismatch("carrier.projectionDigest", "projectionDigest seals viewId and viewDigest"));
+  }
+  if (carrier.viewId !== projection.view.viewId) diags.push(mismatch("carrier.viewId", "viewId is not the one recomputed from the records"));
+  const sortedSemantic = { entities: [...semantic.entities].sort(idOrder), relations: [...semantic.relations].sort(idOrder) };
+  if (canonicalBytes(sortedSemantic) !== carrier.semantic) diags.push(mismatch("carrier.semantic", "semantic entities and relations are sorted by id"));
+  if (canonicalBytes([...rows].sort((left, right) => compareCodePoints(rowIdOf(left), rowIdOf(right)))) !== canonicalBytes(rows)) {
+    diags.push(mismatch("rows", "rows are sorted by engram_id"));
+  }
+  return diags;
+}
+
+/** D2: the generic carrier first, then the facets and digests the seal fixes, then the one-to-one over rows, tuples and view. */
 function checkEnvelope(value: unknown): SparxVerification {
   if (!isRecord(value)) return unverified([mismatch("", "the envelope is an object")]);
   const fields = Object.keys(value);
@@ -38,8 +70,8 @@ function checkEnvelope(value: unknown): SparxVerification {
   const notCovered = value.notCovered;
   if (!Array.isArray(rows)) return unverified([mismatch("rows", "rows is an array of sealed rows")]);
   if (!Array.isArray(notCovered) || notCovered.length !== SPARX_NOT_COVERED.length
-    || !SPARX_NOT_COVERED.every((fact) => notCovered.includes(fact))) {
-    return unverified([mismatch("notCovered", "notCovered is the sealed exclusion list")]);
+    || notCovered.some((fact, index) => fact !== SPARX_NOT_COVERED[index])) {
+    return unverified([mismatch("notCovered", "notCovered is the sealed exclusion list, in the sealed order")]);
   }
   if (typeof value.envelopeDigest !== "string" || !DIGEST_PATTERN.test(value.envelopeDigest)) {
     return unverified([mismatch("envelopeDigest", "envelopeDigest is 64 lower-case hex")]);
@@ -51,14 +83,14 @@ function checkEnvelope(value: unknown): SparxVerification {
   const projection = rolesAgree(semantic) ? projectOf(semantic) : undefined;
   if (projection === undefined) return unverified([mismatch("carrier", "the carrier's records do not project one-to-one")]);
   const tuples = (carrier.tuples as readonly KeyedTuple[]).map((tuple) => ({ ...tuple, n: tuple.n ?? 0 }));
-  const diags: CodecDiagnostic[] = [];
+  const diags: CodecDiagnostic[] = checkFacets(carrier, projection, rows, semantic);
   if (canonicalBytes(projection.view) !== carrier.view) diags.push(mismatch("view", "view occurrences are not the sealed one-to-one set"));
   if (canonicalBytes(tuples) !== canonicalBytes(projection.tuples)) diags.push(mismatch("tuples", "tuples are not the derived one-to-one set"));
   diags.push(...checkRows(rows, projection));
   return diags.length === 0 ? { status: "ok", envelope: value as unknown as SparxCarrierEnvelope } : unverified(diags);
 }
 
-/** D2: verifies a parsed envelope — its carrier, its digest, its bijection and its exclusion list. */
+/** D2: verifies a parsed envelope — its carrier, the facets the seal fixes, its digest and its bijection. */
 export function verifySparxCarrier(envelope: unknown): SparxVerification {
   try {
     return checkEnvelope(envelope);
