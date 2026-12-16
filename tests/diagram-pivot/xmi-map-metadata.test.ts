@@ -7,6 +7,8 @@
 import { describe, expect, it } from "vitest";
 import { admitXmi } from "../../src/diagram-pivot/xmi/xmi-admit.js";
 import { projectXmiArchi, type XmiArchiResult } from "../../src/diagram-pivot/xmi/xmi-map-archi.js";
+import { projectXmiMetadata } from "../../src/diagram-pivot/xmi/xmi-map-metadata.js";
+import type { XmlElement } from "../../src/diagram-pivot/xml-read.js";
 
 const XMI = "http://www.omg.org/spec/XMI/20131001";
 const UML = "http://www.omg.org/spec/UML/20161101";
@@ -92,5 +94,41 @@ describe("Sparx XMI metadata projection (A-M3)", () => {
     });
     expect(Object.keys(view?.provenance ?? {}).sort())
       .toEqual(["alias", "taggedValues#sheet,,0", "taggedValues#status,,0"]);
+  });
+
+  const el = (name: string, attrs: Record<string, string>, children: XmlElement[] = []): XmlElement => ({
+    name, namespaceURI: null, attributes: Object.entries(attrs).map(([k, v]) => ({ name: k, namespaceURI: null, value: v })), children,
+  });
+
+  it("r1_ handles scalar conflicts, rejects unnamed tags and incomplete documents, and fails closed in strict mode", () => {
+    const conflict = projectXmiMetadata([{
+      subject: "entity/e1", kind: "entity",
+      parts: [
+        { element: el("element", {}, [el("properties", { alias: "First" })]), ref: "ext[0]" },
+        { element: el("element", {}, [el("properties", { alias: "Second" })]), ref: "ext[1]" },
+      ],
+    }]);
+    expect(conflict.status).toBe("ok");
+    if (conflict.status === "ok") {
+      expect(conflict.entries).toEqual([]);
+      expect((conflict as { diagnostics?: readonly { code: string }[] }).diagnostics?.some((d) => d.code === "codec-metadata-conflict")).toBe(true);
+    }
+    expect(projectXmiMetadata([{ subject: "entity/e1", kind: "entity", parts: [{ element: el("element", {}, [el("tags", {}, [el("tag", { value: "1" })])]), ref: "ext[0]" }] }]).status).toBe("refused");
+    expect(projectXmiMetadata([{ subject: "entity/e1", kind: "entity", parts: [{ element: el("element", {}, [el("documents", {}, [el("document", { title: "Only" })])]), ref: "ext[0]" }] }]).status).toBe("refused");
+    expect(projectXmiMetadata([{ subject: "entity/e1", kind: "entity", parts: [{ element: el("element", {}, [el("tags", {}, [el("tag", { name: "owner", value: "ops" })])]), ref: "ext[0]" }] }], { strict: true }).status).toBe("refused");
+  });
+
+  it("r1_ rejects invalid calendar dates into taggedValues", () => {
+    const badDate = projected(projectXmiArchi(admitXmi(enc.encode(
+      `<xmi:XMI xmlns:xmi="${XMI}" xmlns:uml="${UML}" xmi:version="2.5.1"><xmi:Documentation exporter="SparxEA" exporterVersion="16.1"/>` +
+      `<uml:Model xmi:type="uml:Model" xmi:id="M" name="Root"><packagedElement xmi:type="uml:Class" xmi:id="C1" name="Pay"/></uml:Model>` +
+      `<xmi:Extension extender="ea"><elements><element xmi:idref="C1"><properties stereotype="ArchiMate_ApplicationComponent" created="2024-02-31" modified="2023-02-29T10:00:00Z"/></element></elements></xmi:Extension></xmi:XMI>`,
+    ))));
+    expect(badDate.metadata[0]?.fields.created).toBeUndefined();
+    expect(badDate.metadata[0]?.fields.modified).toBeUndefined();
+    expect(badDate.metadata[0]?.fields.taggedValues).toEqual([
+      { key: "created", value: "2024-02-31" },
+      { key: "modified", value: "2023-02-29T10:00:00Z" },
+    ]);
   });
 });
