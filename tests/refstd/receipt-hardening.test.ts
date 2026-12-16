@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { canonicalizeJcs } from "../../engram-memory/canonical-json.js";
+import { canonicalizeJcs } from "../../src/refstd/signed.js";
 import { sign, signRatification, verify } from "../../src/refstd/receipt.js";
 import { ANNEX, dg, forge, base, inputsFor, ISSUER_PUB, ISSUERS_CSV, iss, KINDS, OWNER_PUB, owner, VER, codeOf, ctxFor } from "./harness.js";
 

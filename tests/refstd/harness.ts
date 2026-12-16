@@ -1,5 +1,5 @@
 import { createHash, generateKeyPairSync, sign as edSign, type KeyObject } from "node:crypto";
-import { canonicalizeJcs } from "../../engram-memory/canonical-json.js";
+import { canonicalizeJcs } from "../../src/refstd/signed.js";
 import { signRatification, verify, type ReceiptKind, type UnsignedReceipt } from "../../src/refstd/receipt.js";
 
 export const dg = (s: string): string => createHash("sha256").update(s).digest("hex");
