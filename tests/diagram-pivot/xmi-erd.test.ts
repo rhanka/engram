@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { erdKeyId } from "../../src/diagram-pivot/erd-profile.js";
 import { admitXmi } from "../../src/diagram-pivot/xmi/xmi-admit.js";
-import { projectXmiErd, type XmiErdResult } from "../../src/diagram-pivot/xmi/xmi-map-erd.js";
+import { projectXmiErd, type XmiErdOptions, type XmiErdResult } from "../../src/diagram-pivot/xmi/xmi-map-erd.js";
 
 const XMI = "http://www.omg.org/spec/XMI/20131001";
 const UML = "http://www.omg.org/spec/UML/20161101";
@@ -18,9 +18,15 @@ const wrap = (modelBody: string, extBody = ""): Uint8Array => enc.encode(
 );
 
 const ok = (r: XmiErdResult) => { if (r.status !== "ok") throw new Error(`refused: ${JSON.stringify(r.diagnostics)}`); return r; };
+const refuseAfterAdmit = (bytes: Uint8Array, code: string, options?: XmiErdOptions) => {
+  const admit = admitXmi(bytes);
+  expect(admit.status).toBe("ok");
+  const res = projectXmiErd(admit, options);
+  expect(res.status).toBe("refused");
+  if (res.status === "refused") expect(res.diagnostics.some((d) => d.code === code)).toBe(true);
+};
 const mult = (low: string, up: string, id: string) =>
-  `<lowerValue xmi:type="uml:LiteralInteger" xmi:id="${id}L" value="${low}"/>` +
-  `<upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="${id}U" value="${up}"/>`;
+  `<lowerValue xmi:type="uml:LiteralInteger" xmi:id="${id}L" value="${low}"/><upperValue xmi:type="uml:LiteralUnlimitedNatural" xmi:id="${id}U" value="${up}"/>`;
 
 const MODEL =
   `<packagedElement xmi:type="uml:DataType" xmi:id="GUID-INT" name="integer"/>` +
@@ -62,11 +68,7 @@ describe("Sparx XMI ERD projection (M4)", () => {
     expect(cust?.type).toBe("entity");
     expect(cust?.owner).toBe(pkg?.entity);
     expect(ord?.owner).toBe(pkg?.entity);
-    expect(cust?.parts.map((p) => [p.name, p.attributes.datatype, p.attributes.nullable])).toEqual([
-      ["tenant_id", "integer", false],
-      ["customer_id", "integer", false],
-      ["email", "varchar(120)", true],
-    ]);
+    expect(cust?.parts.map((p) => [p.name, p.attributes.datatype, p.attributes.nullable])).toEqual([["tenant_id", "integer", false], ["customer_id", "integer", false], ["email", "varchar(120)", true]]);
     expect(JSON.stringify(res)).not.toContain("GUID-");
   });
 
@@ -74,10 +76,8 @@ describe("Sparx XMI ERD projection (M4)", () => {
     const admit = admitXmi(wrap(MODEL, EXT));
     expect(admit.status).toBe("ok");
     const res = ok(projectXmiErd(admit));
-    const cust = res.elements.find((e) => e.name === "Customer")!;
-    const ord = res.elements.find((e) => e.name === "Order")!;
-    const [cTenant, cId, cEmail] = cust.parts;
-    const [, oTenant, oCust] = ord.parts;
+    const cust = res.elements.find((e) => e.name === "Customer")!, ord = res.elements.find((e) => e.name === "Order")!;
+    const [cTenant, cId, cEmail] = cust.parts, [, oTenant, oCust] = ord.parts;
     const custKeys = cust.attributes.keys as { id: string; columns: string[]; primary: boolean }[];
     expect(custKeys).toEqual([
       { id: erdKeyId(cust.entity, [cTenant!.id, cId!.id]), key: "pk", columns: [cTenant!.id, cId!.id], primary: true },
@@ -89,13 +89,8 @@ describe("Sparx XMI ERD projection (M4)", () => {
     expect(fk.owner).toBe(cust.owner);
     expect(fk.attributes.targetKey).toBe(custKeys[0]!.id);
     expect(fk.attributes.pairs).toEqual([[oTenant!.id, cTenant!.id], [oCust!.id, cId!.id]]);
-    expect(fk.ends).toEqual([
-      { role: "source", entity: ord.entity, multiplicity: "0..*", roleName: "orders" },
-      { role: "target", entity: cust.entity, multiplicity: "1", roleName: "customer" },
-    ]);
-    if (admit.status === "ok") {
-      expect(fk.relation).toBe(admit.bound.find((b) => b.sourceId === "GUID-FK")?.pivotKey);
-    }
+    expect(fk.ends).toEqual([{ role: "source", entity: ord.entity, multiplicity: "0..*", roleName: "orders" }, { role: "target", entity: cust.entity, multiplicity: "1", roleName: "customer" }]);
+    if (admit.status === "ok") expect(fk.relation).toBe(admit.bound.find((b) => b.sourceId === "GUID-FK")?.pivotKey);
   });
 
   it("supports plain associations with memberEnd ownedAttributes and metadata strict mode", () => {
@@ -114,33 +109,26 @@ describe("Sparx XMI ERD projection (M4)", () => {
     expect(res.elements[0]!.parts.map((p) => p.name)).toEqual(["id"]);
     expect(res.relations[0]?.type).toBe("association");
     expect(res.relations[0]?.ends.map((e) => [e.multiplicity, e.roleName])).toEqual([["1..*", "books"], ["1..2", "author"]]);
-    const strict = projectXmiErd(admitXmi(bytes), { strict: true, mappedTagKeys: [] });
-    expect(strict.status).toBe("refused");
+    refuseAfterAdmit(bytes, "codec-metadata-tagged-unmapped", { strict: true, mappedTagKeys: [] });
   });
 
   it("refuses malformed inputs, reversed multiplicities, dangling refs, and wrong FK arity without throwing", () => {
     expect(projectXmiErd(null as never).status).toBe("refused");
     expect(projectXmiErd({ status: "ok", root: null } as never).status).toBe("refused");
-    const badMult = wrap(
+    refuseAfterAdmit(wrap(
       `<packagedElement xmi:type="uml:Class" xmi:id="A" name="A"/><packagedElement xmi:type="uml:Class" xmi:id="B" name="B"/>` +
       `<packagedElement xmi:type="uml:Association" xmi:id="R"><memberEnd xmi:idref="E1"/><memberEnd xmi:idref="E2"/>` +
       `<ownedEnd xmi:type="uml:Property" xmi:id="E1" type="A">${mult("3", "1", "M1")}</ownedEnd>` +
       `<ownedEnd xmi:type="uml:Property" xmi:id="E2" type="B">${mult("1", "1", "M2")}</ownedEnd></packagedElement>`,
-    );
-    expect(projectXmiErd(admitXmi(badMult)).status).toBe("refused");
-    const badType = wrap(`<packagedElement xmi:type="uml:Class" xmi:id="A" name="A"><ownedAttribute xmi:type="uml:Property" xmi:id="P1" name="x"><type xmi:idref="MISSING"/></ownedAttribute></packagedElement>`);
-    expect(projectXmiErd(admitXmi(badType)).status).toBe("refused");
-    const nonErd = wrap(`<packagedElement xmi:type="uml:Actor" xmi:id="AC1" name="User"/>`);
-    const nonErdRes = projectXmiErd(admitXmi(nonErd));
-    expect(nonErdRes.status).toBe("refused");
-    if (nonErdRes.status === "refused") expect(nonErdRes.diagnostics[0]?.code).toBe("graph-codec-out-of-scope");
-    const badArity = wrap(
+    ), "codec-input-invalid");
+    refuseAfterAdmit(wrap(`<packagedElement xmi:type="uml:Class" xmi:id="A" name="A"><ownedAttribute xmi:type="uml:Property" xmi:id="P1" name="x"><type xmi:idref="MISSING"/></ownedAttribute></packagedElement>`), "codec-input-invalid");
+    refuseAfterAdmit(wrap(`<packagedElement xmi:type="uml:Actor" xmi:id="AC1" name="User"/>`), "graph-codec-out-of-scope");
+    refuseAfterAdmit(wrap(
       `<packagedElement xmi:type="uml:Class" xmi:id="A" name="A"><ownedAttribute xmi:type="uml:Property" xmi:id="A1" name="k1" isID="true"/><ownedAttribute xmi:type="uml:Property" xmi:id="A2" name="k2" isID="true"/></packagedElement>` +
       `<packagedElement xmi:type="uml:Class" xmi:id="B" name="B"><ownedAttribute xmi:type="uml:Property" xmi:id="B1" name="fk1"/></packagedElement>` +
       `<packagedElement xmi:type="uml:Association" xmi:id="R"><memberEnd xmi:idref="E1"/><memberEnd xmi:idref="E2"/>` +
       `<ownedEnd xmi:type="uml:Property" xmi:id="E1" type="B"/><ownedEnd xmi:type="uml:Property" xmi:id="E2" type="A"/>` +
       `<ownedRule xmi:type="uml:Constraint" xmi:id="K1" kind="foreign-key"><constrainedElement xmi:idref="B1"/><constrainedElement xmi:idref="A1"/></ownedRule></packagedElement>`,
-    );
-    expect(projectXmiErd(admitXmi(badArity)).status).toBe("refused");
+    ), "codec-input-invalid");
   });
 });

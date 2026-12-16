@@ -8,14 +8,16 @@ import { attr, kids } from "./xmi-map-metadata-helpers.js";
 
 export interface XmiSheet { readonly element: XmlElement; readonly ref: string; readonly kind: "element" | "connector" | "diagram" }
 export interface XmiAssocEnd { readonly id: string; readonly el: XmlElement; readonly targetId: string }
+export interface XmiMultiplicity { readonly lower: bigint; readonly upper?: bigint; readonly text: string }
+export interface XmiTypeRef { readonly id: string; readonly name: string }
 
 const NUM = /^\d+$/;
+const DATA_TYPES = new Set(["uml:DataType", "uml:Enumeration"]);
 
 export const elementKey = (el: XmlElement): string =>
   el.namespaceURI === XMI_PINNED_XMI_NS ? `xmi:${localNameOf(el.name)}`
     : el.namespaceURI === XMI_PINNED_UML_NS ? `uml:${localNameOf(el.name)}`
       : el.namespaceURI === null ? localNameOf(el.name) : `${el.namespaceURI}:${localNameOf(el.name)}`;
-
 export const subjectOf = (kind: string, key: string): string => `${kind}/${key.replaceAll("%", "%25").replaceAll("/", "%2F")}`;
 
 export function indexSheets(root: XmlElement, diags: CodecDiagnostic[]): { byKey: Map<string, XmiSheet[]>; all: XmiSheet[] } {
@@ -64,45 +66,35 @@ export function resolveEnds(el: XmlElement, models: ReadonlyMap<string, XmlEleme
   if (!ownedEnds.every((oe) => memberRefs.includes((attr(oe, "xmi:id") ?? "").trim()))) return undefined;
   const resolved: XmiAssocEnd[] = [];
   for (const ref of memberRefs) {
-    const end = models.get(ref);
-    if (!end) return undefined;
+    const end = models.get(ref); if (!end) return undefined;
     const kind = ownedEnds.includes(end) ? "ownedEnd" : "ownedAttribute";
     if (kind === "ownedAttribute" && attr(end, "association") === undefined) return undefined;
-    const t = resolvePropType(el, end, kind);
-    if (t === undefined) return undefined;
+    const t = resolvePropType(el, end, kind); if (t === undefined) return undefined;
     resolved.push({ id: ref, el: end, targetId: t });
   }
   return [resolved[0]!, resolved[1]!];
 }
 
-export function boolAttr(el: XmlElement, name: string, path: string, diags: CodecDiagnostic[]): boolean | undefined {
-  const v = attr(el, name);
-  if (v === undefined) return undefined;
-  if (v === "true" || v === "false") return v === "true";
-  diags.push(invalid(`${path}.@${name}`, `${name} must be true or false`));
-  return undefined;
-}
-
-export function readMultiplicity(el: XmlElement, path: string, diags: CodecDiagnostic[]): { lower: number; upper?: number; text: string } | undefined {
+export function readMultiplicity(el: XmlElement, path: string, diags: CodecDiagnostic[]): XmiMultiplicity | undefined {
   const lows = kids(el, "lowerValue"), ups = kids(el, "upperValue");
   if (lows.length === 0 && ups.length === 0) return undefined;
   if (lows.length !== 1 || ups.length !== 1) { diags.push(invalid(path, "multiplicity requires one lowerValue and one upperValue")); return undefined; }
   const lRaw = attr(lows[0], "value")?.trim() ?? "", u0 = attr(ups[0], "value")?.trim() ?? "", uRaw = u0 === "-1" ? "*" : u0;
   if (!NUM.test(lRaw) || (uRaw !== "*" && !NUM.test(uRaw))) { diags.push(invalid(path, "invalid multiplicity bound")); return undefined; }
-  const lower = Number(lRaw), upper = uRaw === "*" ? undefined : Number(uRaw);
+  const lower = BigInt(lRaw), upper = uRaw === "*" ? undefined : BigInt(uRaw);
   if (upper !== undefined && upper < lower) { diags.push(invalid(path, "multiplicity upper bound cannot be less than lower bound")); return undefined; }
-  return { lower, ...(upper !== undefined ? { upper } : {}), text: upper === lower ? `${lower}` : `${lower}..${uRaw}` };
+  return { lower, ...(upper !== undefined ? { upper } : {}), text: upper === lower ? `${lower}` : `${lower}..${upper ?? "*"}` };
 }
 
-export function resolveTypeRef(el: XmlElement, path: string, models: ReadonlyMap<string, XmlElement>, diags: CodecDiagnostic[]): string | undefined {
+export function resolveTypeRef(el: XmlElement, path: string, models: ReadonlyMap<string, XmlElement>, diags: CodecDiagnostic[], typesOf?: ReadonlyMap<string, string>, allowed: ReadonlySet<string> = DATA_TYPES): XmiTypeRef | undefined {
   const typeKids = kids(el, "type"), attrType = attr(el, "type")?.trim();
   if (typeKids.length > 1 || (attr(el, "type") !== undefined && !attrType)) { diags.push(invalid(path, "invalid type attribute")); return undefined; }
   const kidRef = typeKids.length === 1 ? (attr(typeKids[0], "xmi:idref") ?? "").trim() : undefined;
   if (typeKids.length === 1 && !kidRef) { diags.push(invalid(path, "type element requires xmi:idref")); return undefined; }
   if (kidRef !== undefined && attrType !== undefined && kidRef !== attrType) { diags.push(invalid(path, "conflicting type attribute and child")); return undefined; }
-  const ref = kidRef ?? attrType;
-  if (ref === undefined) return undefined;
-  const target = models.get(ref), name = target ? attr(target, "name")?.trim() : undefined;
+  const ref = kidRef ?? attrType; if (ref === undefined) return undefined;
+  const target = models.get(ref), name = target ? attr(target, "name")?.trim() : undefined, xt = typesOf?.get(ref) ?? (target ? attr(target, "xmi:type") : undefined);
   if (!target || !name) { diags.push(invalid(path, `unresolved type reference: ${ref}`)); return undefined; }
-  return name;
+  if (elementKey(target) !== "packagedElement" || !xt || !allowed.has(xt)) { diags.push(invalid(path, `invalid datatype classifier for type reference: ${ref}`)); return undefined; }
+  return { id: ref, name };
 }
