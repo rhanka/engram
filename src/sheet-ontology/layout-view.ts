@@ -24,8 +24,10 @@ const own = (value: unknown, field: string): unknown => (isRecord(value) && Obje
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const unit = (value: number): number => (value === 0 ? 0 : value), cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const lineOf = (value: unknown): number => (finite(own(value, "row")) ? (own(value, "row") as number) : finite(own(own(value, "row"), "row")) ? (own(own(value, "row"), "row") as number) : 0);
+const closed = (value: unknown, allowed: readonly string[]): string | undefined => (isRecord(value) ? Object.keys(value).find((key) => !allowed.includes(key)) : undefined);
 const stray = (value: unknown, allowed: readonly string[]): string | undefined => (isRecord(value) ? Object.keys(value).find((k) => k !== "id" && !allowed.includes(k)) : undefined);
 const sides: readonly unknown[] = LAYOUT_SIDES, strokes: readonly unknown[] = LAYOUT_STROKES, SECTIONS = ["layout.hints", "layout.folds"], PRESENTATION = ["camera", "grid", "theme", "diagram"], CAMERA = ["x", "y", "zoom"], DEFERRED = ["canvas", "layoutMode", "via", "bpmnDi"];
+const LAYOUT_FIELDS = ["viewId", "presentation", "summaryMarker", "ports", "portBindings", "groups", "summaries", "hints", "folds"];
 /** §2 native presentation state: `camera` required and first, `grid`/`theme`/`diagram` presence preserved. */
 function presentationOf(raw: unknown, viewId: string, row: number): LayoutViewFailure | { readonly ok: true; readonly value: Readonly<Record<string, unknown>> } {
   if (!isRecord(raw)) return fail("invalid-layout-view", viewId, row);
@@ -33,7 +35,7 @@ function presentationOf(raw: unknown, viewId: string, row: number): LayoutViewFa
   if (extra !== undefined) return fail(DEFERRED.includes(extra) ? "unsupported-layout-field" : "invalid-layout-view", extra, row);
   const bad = isRecord(camera) ? Object.keys(camera).find((k) => !CAMERA.includes(k)) : "camera";
   if (bad !== undefined || !finite(own(camera, "x")) || !finite(own(camera, "y")) || !finite(own(camera, "zoom"))) return fail("invalid-layout-camera", bad ?? "camera", row);
-  const badGrid = grid !== undefined && (!isRecord(grid) || stray(grid, ["size", "snap"]) !== undefined || !finite(own(grid, "size")) || typeof own(grid, "snap") !== "boolean"), badTheme = theme !== undefined && typeof theme !== "string", badDiagram = diagram !== undefined && !isRecord(diagram);
+  const badGrid = grid !== undefined && (!isRecord(grid) || closed(grid, ["size", "snap"]) !== undefined || !finite(own(grid, "size")) || typeof own(grid, "snap") !== "boolean"), badTheme = theme !== undefined && typeof theme !== "string", badDiagram = diagram !== undefined && !isRecord(diagram);
   if (badGrid || badTheme || badDiagram) return fail("invalid-layout-view", badGrid ? "grid" : badTheme ? "theme" : "diagram", row);
   return { ok: true, value: { camera: { x: unit(own(camera, "x") as number), y: unit(own(camera, "y") as number), zoom: unit(own(camera, "zoom") as number) }, ...(grid === undefined ? {} : { grid: { size: own(grid, "size"), snap: own(grid, "snap") } }), ...(theme === undefined ? {} : { theme }), ...(diagram === undefined ? {} : { diagram }) } };
 }
@@ -41,6 +43,8 @@ function presentationOf(raw: unknown, viewId: string, row: number): LayoutViewFa
 export function liftViewLayout(scope: ViewScope, rows: readonly ViewRow[] = []): LayoutViewLift {
   if (!isRecord(scope) || typeof scope.viewId !== "string" || scope.viewId === "" || !isRecord(scope.header) || !isRecord(scope.buckets) || ![scope.buckets["pocc"], scope.buckets["group"], scope.buckets["summary"]].every((bucket) => Array.isArray(bucket))) return fail("invalid-layout-view", "", 0);
   const { viewId, header, buckets } = scope, presentation = presentationOf(own(header.value, "presentation"), viewId, lineOf(header)); if (!presentation.ok) return presentation;
+  // Every slice is read for `id` and `row`, so a slice or row that is not a record refuses here instead of throwing below.
+  if (![buckets["pocc"], buckets["group"], buckets["summary"]].every((bucket) => bucket.every((slice) => isRecord(slice) && isRecord(slice.row)))) return fail("invalid-layout-view", "", 0);
   const ports: Record<string, LayoutPort> = {}, portBindings: Record<string, LayoutPortBinding> = {}, groups: Record<string, LayoutGroup> = {}, summaries: Record<string, LayoutSummary> = {}, scoped: Record<string, Readonly<Record<string, unknown>>> = {};
   for (const slice of buckets["pocc"]) {
     const value = slice.row.value, port = own(value, "port"), owner = own(value, "ownerOccurrence"), side = own(value, "side"), order = own(value, "order"), anchor = own(value, "anchor"), extra = stray(value, ["port", "ownerOccurrence", "side", "order", "anchor"]);
@@ -51,15 +55,34 @@ export function liftViewLayout(scope: ViewScope, rows: readonly ViewRow[] = []):
   for (const row of Array.isArray(rows) ? rows : []) { const section = row?.type === "constraint" && typeof row.key === "string" ? SECTIONS.find((name) => row.key === `${name}:${viewId}`) : undefined; if (section === undefined) continue; if (!isRecord(row.value) || scoped[section] !== undefined) return fail("invalid-layout-fold", row.key, lineOf(row)); scoped[section] = Object.freeze({ ...row.value }); }
   return { ok: true, view: Object.freeze({ viewId, presentation: Object.freeze(presentation.value), ports: Object.freeze(ports), portBindings: Object.freeze(portBindings), groups: Object.freeze(groups), summaries: Object.freeze(summaries), summaryMarker: scope.summaryMarker === true, ...(scoped["layout.hints"] === undefined ? {} : { hints: scoped["layout.hints"] }), ...(scoped["layout.folds"] === undefined ? {} : { folds: scoped["layout.folds"] }) }) };
 }
+/** §2 inverse, nested: each record is revalidated with the lift's own sets and bounds, so the emission never writes a row its own lift would refuse. */
+const portIssue = (port: unknown, binding: unknown): boolean => {
+  if (!isRecord(port) || !isRecord(binding)) return true;
+  const side = port["side"], order = port["order"], anchor = port["anchor"], name = binding["port"], owner = binding["ownerOccurrence"];
+  return closed(port, ["side", "order", "anchor"]) !== undefined || closed(binding, ["port", "ownerOccurrence"]) !== undefined
+    || !sides.includes(side) || !finite(order) || !finite(anchor) || anchor < 0 || anchor > 1 || typeof name !== "string" || name === "" || typeof owner !== "string" || owner === "";
+};
+const groupIssue = (group: unknown): boolean => !isRecord(group) || closed(group, ["label"]) !== undefined || typeof group["label"] !== "string";
+const summaryIssue = (summary: unknown): boolean => !isRecord(summary) || closed(summary, ["label", "strokeStyle"]) !== undefined || typeof summary["label"] !== "string" || (summary["strokeStyle"] !== undefined && !strokes.includes(summary["strokeStyle"]));
 /** §2 inverse: the carriers of one lifted slice in bucket-rank order (`constraint` 8, `view` 9, `group` 10, `pocc` 12,
  * `summary` 14), `row` 0 for the writer. It owns no other header field, so the caller merges those. */
 export function layoutViewRows(view: LayoutView): LayoutViewEmit {
-  if (!isRecord(view) || typeof view.viewId !== "string" || view.viewId === "" || typeof view.summaryMarker !== "boolean" || !isRecord(view.presentation) || !isRecord(view.ports) || !isRecord(view.portBindings) || !isRecord(view.groups) || !isRecord(view.summaries) || (view.hints !== undefined && !isRecord(view.hints)) || (view.folds !== undefined && !isRecord(view.folds)) || Object.keys(view.ports).some((id) => !isRecord(view.portBindings[id]))) return fail("invalid-layout-view", isRecord(view) && typeof view["viewId"] === "string" ? view["viewId"] : "", 0);
-  const made: { readonly type: string; readonly key: string; readonly value: Readonly<Record<string, unknown>>; readonly subject: string }[] = [], push = (type: string, bucket: string, id: string, value: Readonly<Record<string, unknown>>): void => { const key = encodeViewKey({ bucket, viewId: view.viewId, id }); made.push({ type, key: key.ok ? key.key : "", value, subject: id }); };
-  if (view.hints !== undefined) made.push({ type: "constraint", key: `layout.hints:${view.viewId}`, value: view.hints, subject: "layout.hints" }); if (view.folds !== undefined) made.push({ type: "constraint", key: `layout.folds:${view.viewId}`, value: view.folds, subject: "layout.folds" });
-  made.push({ type: "view", key: `view:${view.viewId}`, value: { presentation: view.presentation, ...(view.summaryMarker ? { summaryLabels: {} } : {}) }, subject: view.viewId });
-  for (const id of Object.keys(view.groups).sort(cmp)) push("view", "group", id, { label: view.groups[id]!.label });
-  for (const id of Object.keys(view.ports).sort(cmp)) { const binding = view.portBindings[id]!, port = view.ports[id]!; push("view", "pocc", id, { port: binding.port, ownerOccurrence: binding.ownerOccurrence, side: port.side, order: port.order, anchor: port.anchor }); }
-  for (const id of Object.keys(view.summaries).sort(cmp)) { const summary = view.summaries[id]!; push("view", "summary", id, { label: summary.label, ...(summary.strokeStyle === undefined ? {} : { strokeStyle: summary.strokeStyle }) }); }
+  if (!isRecord(view)) return fail("invalid-layout-view", "", 0);
+  const viewId = typeof view["viewId"] === "string" ? view["viewId"] : "", extra = closed(view, LAYOUT_FIELDS), raw = view["presentation"];
+  const ports = view["ports"], bindings = view["portBindings"], groups = view["groups"], summaries = view["summaries"], scoped = [view["hints"], view["folds"]];
+  if (extra !== undefined) return fail("invalid-layout-view", extra, 0);
+  if (viewId === "" || typeof view["summaryMarker"] !== "boolean" || !isRecord(raw) || !isRecord(ports) || !isRecord(bindings) || !isRecord(groups) || !isRecord(summaries) || scoped.some((map) => map !== undefined && !isRecord(map))) return fail("invalid-layout-view", viewId, 0);
+  const presentation = presentationOf(raw, viewId, 0); if (!presentation.ok) return presentation;
+  const portIds = Object.keys(ports).sort(cmp), badGroup = Object.keys(groups).find((id) => groupIssue(groups[id])), badSummary = Object.keys(summaries).find((id) => summaryIssue(summaries[id]));
+  // Both directions of the port map: an unbound port and a binding with no port are refused, never silently dropped.
+  if (portIds.length !== Object.keys(bindings).length || Object.keys(bindings).some((id) => !Object.hasOwn(ports, id))) return fail("invalid-layout-view", viewId, 0);
+  const badPort = portIds.find((id) => portIssue(ports[id], bindings[id]));
+  if (badPort !== undefined) return fail("invalid-layout-port", badPort, 0); if (badGroup !== undefined) return fail("invalid-layout-group", badGroup, 0); if (badSummary !== undefined) return fail("invalid-layout-summary", badSummary, 0);
+  const made: { readonly type: string; readonly key: string; readonly value: Readonly<Record<string, unknown>>; readonly subject: string }[] = [], push = (type: string, bucket: string, id: string, value: Readonly<Record<string, unknown>>): void => { const key = encodeViewKey({ bucket, viewId, id }); made.push({ type, key: key.ok ? key.key : "", value, subject: id }); };
+  if (view.hints !== undefined) made.push({ type: "constraint", key: `layout.hints:${viewId}`, value: view.hints, subject: "layout.hints" }); if (view.folds !== undefined) made.push({ type: "constraint", key: `layout.folds:${viewId}`, value: view.folds, subject: "layout.folds" });
+  made.push({ type: "view", key: `view:${viewId}`, value: { presentation: presentation.value, ...(view.summaryMarker ? { summaryLabels: {} } : {}) }, subject: viewId });
+  for (const id of Object.keys(groups).sort(cmp)) push("view", "group", id, { label: groups[id]!["label"] });
+  for (const id of portIds) { const binding = bindings[id]!, port = ports[id]!; push("view", "pocc", id, { port: binding["port"], ownerOccurrence: binding["ownerOccurrence"], side: port["side"], order: port["order"], anchor: port["anchor"] }); }
+  for (const id of Object.keys(summaries).sort(cmp)) { const summary = summaries[id]!; push("view", "summary", id, { label: summary["label"], ...(summary["strokeStyle"] === undefined ? {} : { strokeStyle: summary["strokeStyle"] }) }); }
   const broken = made.find((entry) => entry.key === "" || entry.key.length > VIEW_KEY_MAX_UNITS);
   return broken === undefined ? { ok: true, rows: made.map((entry) => ({ type: entry.type, key: entry.key, row: 0, value: entry.value })) } : fail("invalid-layout-view", broken.subject, 0); }
