@@ -85,15 +85,22 @@ describe("Sparx XMI ERD diagrams (M4)", () => {
       `<diagrams><diagram xmi:id="D1" name="Data"><elements><element subject="GUID-CUST" geometry="Left=0;Top=0;Right=50;Bottom=30;"/></elements></diagram></diagrams>`,
     ))));
     expect(untyped.views[0]?.kind).toBe("ERD");
-    expect(projectXmiErd(admitXmi(makeDoc(
+    const refuseView = (ext: string) => {
+      const admit = admitXmi(makeDoc(ext));
+      expect(admit.status).toBe("ok");
+      const res = projectXmiErd(admit);
+      expect(res.status).toBe("refused");
+      if (res.status === "refused") expect(res.diagnostics.some((d) => d.code === "codec-input-invalid")).toBe(true);
+    };
+    refuseView(
       `<diagrams><diagram xmi:id="D1" name="Bad"><elements>` +
       `<element subject="GUID-CUST" geometry="Left=10;Top=20;Right=130;Bottom=90;"/>` +
       `<element subject="GUID-CUST" geometry="Left=10;Top=140;Right=130;Bottom=210;"/>` +
       `<element subject="GUID-ORD" geometry="Left=240;Top=20;Right=360;Bottom=90;"/>` +
       `<element subject="GUID-ASSOC"/></elements></diagram></diagrams>`,
-    ))).status).toBe("refused");
-    expect(projectXmiErd(admitXmi(makeDoc(
+    );
+    refuseView(
       `<diagrams><diagram xmi:id="D1" name="BadGeom"><elements><element subject="GUID-CUST" geometry="EDGE=1$0:0$10:10"/></elements></diagram></diagrams>`,
-    ))).status).toBe("refused");
+    );
   });
 });
