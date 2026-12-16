@@ -4,9 +4,9 @@
 // carry none.
 import { expect, it } from "vitest";
 import { digest } from "./eval-dataset-fixture.js";
-import { arbitration, bound, makeCard, manifestFor, pass, passSet, refusalCode } from "./eval-dataset-provenance-fixture.js";
+import { arbitration, bound, makeCard, manifestFor, pass, passAttestation, passSet, refusalCode } from "./eval-dataset-provenance-fixture.js";
 import type { Pass, Rec } from "./eval-dataset-provenance-fixture.js";
-import { verifyProvenance } from "../src/eval/dataset-provenance.js";
+import { sourcePassAttestationDigestOf, verifyProvenance } from "../src/eval/dataset-provenance.js";
 import { cardDigestOf } from "../src/eval/task-card-card-types.js";
 import type { TaskCard } from "../src/eval/task-card-card-types.js";
 
@@ -104,4 +104,34 @@ it("replay_appends_exactly_one_block", () => {
     { predecessorManifest: v1.manifest });
   expect(refusalCode(() => verifyProvenance(successorCardWrong.manifest, successorCardWrong.evidence, card2)))
     .toBe("SOURCE_PASS_REPLAY");
+});
+
+it("list_fixed_before_replay_must_match_the_block_shape", () => {
+  const { card2, v1 } = chain();
+  const first = genesis();
+  const second = appended(String(v1.manifest.manifestDigest), cardDigestOf(card2), digest("2"));
+  const set = passSet(first, second);
+  const tamperings: [string, number, Rec][] = [
+    ["replay block without the flag", 1, passAttestation(second.block, {}, { omitListFixedBeforeReplay: true })],
+    ["non-replay block with the flag", 0, passAttestation(first.block, { listFixedBeforeReplay: true })],
+  ];
+  for (const [label, index, tampered] of tamperings) {
+    const rows = set.rows.map((row, at) => (at === index ? { ...row, attestation: tampered } : row));
+    const digests = rows.map((row) => sourcePassAttestationDigestOf(row.attestation as never)).sort();
+    const pod = bound(manifestFor(card2, { goldProvenance: { sourcePasses: set.blocks } }), {
+      attestationOver: { sourcePassAttestationDigests: digests },
+      evidenceOver: { sourcePasses: rows, predecessorManifest: v1.manifest },
+    });
+    expect(`${label}: ${refusalCode(() => verifyProvenance(pod.manifest, pod.evidence, card2))}`)
+      .toBe(`${label}: SOURCE_PASS_ATTESTATION`);
+  }
+});
+
+it("successor_card_predecessor_digest_must_be_the_predecessor_dataset", () => {
+  const { v1 } = chain();
+  const stray = makeCard({ predecessorCardDigest: digest("5") });
+  const first = genesis();
+  const second = appended(String(v1.manifest.manifestDigest), cardDigestOf(stray), digest("2"));
+  const pod = version(stray, [first, second], { predecessorManifest: v1.manifest });
+  expect(refusalCode(() => verifyProvenance(pod.manifest, pod.evidence, stray))).toBe("SOURCE_PASS_REPLAY");
 });
