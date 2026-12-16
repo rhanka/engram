@@ -1,0 +1,2 @@
+source_id,relation_type,target_id,id,label,source_multiplicity,target_multiplicity,note
+app-a,association,mot-a,r-1,,,,

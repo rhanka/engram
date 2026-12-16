@@ -1,0 +1,5 @@
+id,label,archimate_type,summary
+act-a,Bravo BusinessActor,business-actor,Synthetic BusinessActor act-a.
+act-b,Charlie BusinessActor,business-actor,Synthetic BusinessActor act-b.
+act-c,Delta BusinessActor,business-actor,Synthetic BusinessActor act-c.
+act-d,Echo BusinessActor,business-actor,Synthetic BusinessActor act-d.

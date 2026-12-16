@@ -1,0 +1,20 @@
+id: example-ex-mixed
+version: 1
+
+node_types:
+  ApplicationComponent:
+    registry: application_components
+  MotivationElement:
+    registry: motivation_elements
+
+registries:
+  application_components:
+    source: application_components
+    id_column: id
+    label_column: label
+    node_type: ApplicationComponent
+  motivation_elements:
+    source: motivation_elements
+    id_column: id
+    label_column: label
+    node_type: MotivationElement

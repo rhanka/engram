@@ -1,0 +1,53 @@
+engram-sparx
+============
+
+lib/archimate32-relations.json
+------------------------------
+
+The relationship table in lib/archimate32-relations.json is derived from the ArchiMate 3.2 relationship matrix of
+Archi (https://github.com/archimatetool/archi):
+
+  upstream   archimatetool/archi, tag release_5.12.1
+  commit     2e3c4235acce74aeeedba8026b7c721d16b0cf84
+  files      com.archimatetool.model/model/relationships.xml
+               SHA-256 82cc8d11b174f3edf700fc8d6e3e061d4d9d8e65e5ec0f3c323d94f98a2681e7
+             com.archimatetool.model/model/relationships-keys.xml
+               SHA-256 19d86924efc3364d26c162fe4e6643f37fd9493a0effc80ce5e2aa648fb6803e
+  licence    MIT, com.archimatetool.model/LICENSE.txt at that commit (reproduced below)
+
+Only the derived facts are kept (which relationship the matrix allows between two of the supported element types),
+not Archi's file. To regenerate the table, or to check the committed one, from the pinned file:
+
+  curl -fsSL -o <dir>/relationships.xml \
+    https://raw.githubusercontent.com/archimatetool/archi/2e3c4235acce74aeeedba8026b7c721d16b0cf84/com.archimatetool.model/model/relationships.xml
+  node tools/archimate32-relations.mjs <dir>/relationships.xml            writes lib/archimate32-relations.json
+  node tools/archimate32-relations.mjs <dir>/relationships.xml --check    compares, writes nothing
+
+Any other bytes than the pinned ones are refused. The test that derives the table independently reads both files
+from SPARX_ARCHI_DIR (relationships-keys.xml downloaded the same way) and is skipped when the variable is unset.
+
+Licence of com.archimatetool.model at commit 2e3c4235acce74aeeedba8026b7c721d16b0cf84 (verbatim, line ends
+normalised to LF):
+
+Copyright (c) 2013-2026 Phillip Beauvoir, Jean-Baptiste Sarrodie, The Open Group
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.

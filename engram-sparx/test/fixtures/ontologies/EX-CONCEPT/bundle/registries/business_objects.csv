@@ -1,0 +1,10 @@
+id,label,archimate_type,summary
+bo-alpha,Alpha,business-object,Synthetic business object alpha.
+bo-bravo,Bravo,business-object,Synthetic business object bravo.
+bo-charlie,Charlie,business-object,Synthetic business object charlie.
+bo-echo,Echo,business-object,Synthetic business object echo.
+bo-delta,Delta,business-object,Synthetic business object delta.
+bo-context,Context,business-object,Synthetic business object context.
+bo-foxtrot,Foxtrot,business-object,Synthetic business object foxtrot.
+bo-golf,Golf,business-object,Synthetic business object golf.
+bo-hotel,Hotel,business-object,Synthetic business object hotel.

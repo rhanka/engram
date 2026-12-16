@@ -1,0 +1,41 @@
+id: example-ex-app
+version: 1
+
+node_types:
+  ApplicationComponent:
+    registry: application_components
+  ApplicationInterface:
+    registry: application_interfaces
+  DataObject:
+    registry: data_objects
+  BusinessObject:
+    registry: sector_roles
+  Grouping:
+    registry: groupings
+
+registries:
+  application_components:
+    source: application_components
+    id_column: id
+    label_column: label
+    node_type: ApplicationComponent
+  application_interfaces:
+    source: application_interfaces
+    id_column: id
+    label_column: label
+    node_type: ApplicationInterface
+  data_objects:
+    source: data_objects
+    id_column: id
+    label_column: label
+    node_type: DataObject
+  sector_roles:
+    source: sector_roles
+    id_column: id
+    label_column: label
+    node_type: BusinessObject
+  groupings:
+    source: groupings
+    id_column: id
+    label_column: label
+    node_type: Grouping

@@ -1,0 +1,18 @@
+source_id,relation_type,target_id,id,label,source_multiplicity,target_multiplicity,note,is_derived
+bo-alpha,association,bo-bravo,r-alpha-bravo,holds,1,1,,false
+bo-alpha,association,bo-charlie,r-alpha-charlie,reaches,1,0..*,,false
+bo-alpha,association,bo-delta,r-alpha-delta,belongs to,0..*,0..1,,false
+bo-delta,association,bo-echo,r-delta-echo,relates,1,1..*,,false
+bo-context,association,bo-alpha,r-context-alpha,qualifies,0..*,1,,true
+bo-alpha,composition,bo-foxtrot,r-alpha-foxtrot,has,,,,false
+bo-charlie,composition,bo-golf,r-charlie-golf,has,,,,false
+bo-hotel,association,bo-alpha,r-hotel-alpha,,,,,false
+grp-first,aggregation,bo-alpha,g-first-alpha,,,,,
+grp-first,aggregation,bo-bravo,g-first-bravo,,,,,
+grp-first,aggregation,bo-charlie,g-first-charlie,,,,,
+grp-second,aggregation,bo-echo,g-second-echo,,,,,
+grp-second,aggregation,bo-delta,g-second-delta,,,,,
+grp-second,aggregation,bo-context,g-second-context,,,,,
+grp-third,aggregation,bo-foxtrot,g-third-foxtrot,,,,,
+grp-third,aggregation,bo-golf,g-third-golf,,,,,
+grp-third,aggregation,bo-hotel,g-third-hotel,,,,,

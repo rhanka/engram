@@ -1,0 +1,148 @@
+{
+  "id": "view-3",
+  "title": "View 3",
+  "elements": [
+    {
+      "id": "sys-a",
+      "type": "ApplicationComponent",
+      "name": "Alpha ApplicationComponent",
+      "parent": null,
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-a"
+      }
+    },
+    {
+      "id": "sys-b",
+      "type": "ApplicationComponent",
+      "name": "Bravo ApplicationComponent",
+      "parent": null,
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-b"
+      }
+    },
+    {
+      "id": "sys-h",
+      "type": "ApplicationComponent",
+      "name": "Hotel ApplicationComponent",
+      "parent": null,
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-h"
+      }
+    },
+    {
+      "id": "sys-i",
+      "type": "ApplicationComponent",
+      "name": "India ApplicationComponent",
+      "parent": null,
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-i"
+      }
+    },
+    {
+      "id": "sys-j",
+      "type": "ApplicationComponent",
+      "name": "Juliett ApplicationComponent",
+      "parent": null,
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-j"
+      }
+    },
+    {
+      "id": "sys-k",
+      "type": "ApplicationComponent",
+      "name": "Kilo ApplicationComponent",
+      "parent": null,
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-k"
+      }
+    },
+    {
+      "id": "if-c",
+      "type": "ApplicationInterface",
+      "name": "Delta ApplicationInterface",
+      "parent": null,
+      "engram": {
+        "entry": "EX-APP",
+        "id": "if-c"
+      }
+    },
+    {
+      "id": "sys-d",
+      "type": "ApplicationComponent",
+      "name": "Delta ApplicationComponent",
+      "parent": null,
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-d"
+      }
+    }
+  ],
+  "relations": [
+    {
+      "id": "ex-app.r-1",
+      "type": "Flow",
+      "source": "sys-a",
+      "target": "sys-b",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-1"
+      }
+    },
+    {
+      "id": "ex-app.r-7",
+      "type": "Serving",
+      "source": "sys-d",
+      "target": "sys-a",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-7"
+      }
+    },
+    {
+      "id": "ex-app.r-8",
+      "type": "Serving",
+      "source": "sys-h",
+      "target": "sys-b",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-8"
+      }
+    },
+    {
+      "id": "ex-app.r-16",
+      "type": "Composition",
+      "source": "sys-a",
+      "target": "sys-k",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-16"
+      }
+    },
+    {
+      "id": "ex-app.r-17",
+      "type": "Realization",
+      "source": "sys-k",
+      "target": "if-c",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-17"
+      }
+    },
+    {
+      "id": "ex-app.r-31",
+      "type": "Association",
+      "source": "sys-d",
+      "target": "if-c",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-31"
+      }
+    }
+  ]
+}

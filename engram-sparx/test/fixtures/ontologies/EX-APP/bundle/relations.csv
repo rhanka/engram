@@ -1,0 +1,35 @@
+source_id,relation_type,target_id,id,label,source_multiplicity,target_multiplicity,note
+sys-a,flow,sys-b,r-1,,,,
+sys-b,flow,sys-c,r-2,,,,
+sys-c,flow,sys-d,r-3,,,,
+sys-a,flow,sys-e,r-4,,,,
+sys-e,flow,sys-f,r-5,,,,
+sys-g,flow,sys-a,r-6,,,,
+sys-d,serving,sys-a,r-7,,,,
+sys-h,serving,sys-b,r-8,,,,
+sys-i,serving,sys-c,r-9,,,,
+sys-j,serving,sys-e,r-10,,,,
+sys-a,access,do-a,r-11,,,,access = write
+sys-b,access,do-b,r-12,,,,access = read
+sys-c,access,do-c,r-13,,,,access = read/write
+sys-k,access,do-d,r-14,,,,access = read
+sys-l,access,do-e,r-15,,,,access = write
+sys-a,composition,sys-k,r-16,,,,
+sys-k,realization,if-c,r-17,,,,
+sys-b,composition,if-a,r-18,,,,
+sys-c,composition,if-b,r-19,,,,
+grp-a,aggregation,sys-a,r-20,,,,
+grp-a,aggregation,sys-b,r-21,,,,
+grp-a,aggregation,sys-c,r-22,,,,
+grp-a,aggregation,sys-d,r-23,,,,
+grp-b,aggregation,sys-e,r-24,,,,
+grp-b,aggregation,sys-f,r-25,,,,
+grp-b,aggregation,sys-g,r-26,,,,
+grp-b,aggregation,sys-h,r-27,,,,
+grp-c,aggregation,sys-i,r-28,,,,
+grp-c,aggregation,sys-j,r-29,,,,
+sys-a,association,do-f,r-30,,,,
+sys-d,association,if-c,r-31,,,,
+sys-e,association,role-a,r-32,,,,
+sys-f,association,role-b,r-33,,,,
+sys-g,association,do-g,r-34,,,,
