@@ -39,8 +39,14 @@ const ELEMENT_TYPE = new Map(OEF_ELEMENT_TYPES.map((pascal) => [oefPivotTypeName
 function quadrupleOf(key: string): { tool: string; extender: string; sourceId: string } | undefined { if (!key.startsWith("b1")) return undefined;
 const parts: string[] = []; let rest = key.slice(2); while (parts.length < 4) { const cut = rest.indexOf(":"); if (cut < 1) return undefined; const w = Number(rest.slice(0, cut)); if (!Number.isInteger(w) || String(w) !== rest.slice(0, cut)) return undefined; parts.push(rest.slice(cut + 1, cut + 1 + w)); rest = rest.slice(cut + 1 + w); }
 if (rest !== "" || parts[0] !== DIALECT) return undefined; return { tool: parts[1]!, extender: parts[2]!, sourceId: parts[3]! };
-} const REF_LOCAL = (name: string): boolean => { const l = name.slice(name.indexOf(":") + 1).toLowerCase(); return l === "id" || l === "identifier" || l === "source" || l === "target" || l === "owner" || l.endsWith("ref"); };
-function restoreRefs(node: XmlElement, restore: ReadonlyMap<string, string>): XEl { return { name: node.name, namespaceURI: node.namespaceURI, attributes: node.attributes.map((a) => REF_LOCAL(a.name) && restore.has(a.value) ? { ...a, value: restore.get(a.value)! } : a), children: node.children.map((c) => typeof c === "string" ? c : restoreRefs(c, restore)) }; }
+}
+// Explicitly registered reference attributes (namespace-qualified): the
+// unqualified and OEF-qualified inventory references, plus a namespaced
+// extension owner. A *ref suffix alone registers nothing: ext:href and
+// ext:pref stay literal, never restored.
+const REF_LOCALS = new Set(["id", "identifier", "source", "target", "owner", "elementRef", "relationshipRef", "propertyDefinitionRef"]);
+const isRefAttr = (a: { readonly name: string; readonly namespaceURI: string | null }): boolean => { const l = a.name.slice(a.name.indexOf(":") + 1); return REF_LOCALS.has(l) && (a.namespaceURI === null || a.namespaceURI === OEF_NAMESPACE || l === "owner"); };
+function restoreRefs(node: XmlElement, restore: ReadonlyMap<string, string>): XEl { return { name: node.name, namespaceURI: node.namespaceURI, attributes: node.attributes.map((a) => isRefAttr(a) && restore.has(a.value) ? { ...a, value: restore.get(a.value)! } : a), children: node.children.map((c) => typeof c === "string" ? c : restoreRefs(c, restore)) }; }
 function writeInner(pivot: PivotDocument, options: OefWriteOptions): OefWriteResult { const rank = options.rank ?? 0;
 if (!Number.isInteger(rank) || rank < 0) return refusedWrite([invalid("rank", "rank is an integer from 0")]); if (rank > 0 && options.state === undefined) return refusedWrite([{ kind: "refused", code: "graph-codec-out-of-scope", path: "rank", message: "a rank above 0 needs state to carry its bindings and baseline; without state the request is outside both fidelity classes" }]);
 const validated = validatePivotDocument(pivot); if (validated.status === "refused") return refusedWrite(validated.diagnostics);
@@ -76,7 +82,7 @@ memo.set(pivotKey, id); presented.push({ ref: { dialect: DIALECT, tool, extender
 return id; };
 const metadata = new Map<string, PivotMetadataEntry>(); for (const m of doc.metadata ?? []) if (!metadata.has(m.subject)) metadata.set(m.subject, m);
 const names = new Map<string, OefNameFact>(); for (const f of options.names ?? []) if (!names.has(f.subject)) names.set(f.subject, f);
-const placements = new Map<string, OefViewPlacements>(); for (const p of options.placements ?? []) placements.set(p.view, p);
+const placements = new Map<string, OefViewPlacements>(); for (const p of options.placements ?? []) { if (placements.has(p.view)) diagnostics.push(invalid(`placements[${p.view}]`, "duplicate placement sidecars for one view: two entries name the same view")); else placements.set(p.view, p); }
 const styles = new Map<string, string>(); for (const s of options.styles ?? []) { const k = `${s.view}\u0000${s.occurrence}`; if (styles.has(k) && styles.get(k) !== s.fillColor) diagnostics.push(invalid(`styles[${s.view}][${s.occurrence}]`, "duplicate style facts for one occurrence disagree")); else if (!styles.has(k)) styles.set(k, s.fillColor); }
 const ctx: OefWriteViewsContext = { pivot: doc, diagnostics, resolveId, elementRefs, relationRefs, diagramRefs, omitViewpoint, metadata, names, placements, styles, ...(options.extensions === undefined ? {} : { extensions: options.extensions }), ...(options.strict === true ? { strict: true } : {}) }; const promoted = (attributes: Readonly<Record<string, unknown>>, skip: ReadonlySet<string>, subject: string): XEl[] => {
 const out: XEl[] = []; for (const key of Object.keys(attributes).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
