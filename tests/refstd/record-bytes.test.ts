@@ -34,6 +34,23 @@ describe("refstd N5a canonical bytes invariants", () => {
     }
   });
 
+  it("r1_ pins the complete canonical byte sequence including separators and escaping", () => {
+    const records: DeclarationRecord[] = [
+      { kind: "enum-value", path: `T{${NS}}E/#1`, value: "a\\b\tc\rd\ne" },
+      { kind: "element", path: `E{${NS}}root`, name: `{${NS}}root`, min: "", max: "", type: `T{${NS}}Order`, nillable: false, default: "", fixed: null },
+      { kind: "attribute", path: `A{${NS}}lang`, name: `{${NS}}lang`, use: "", type: "language", default: null, fixed: "en" },
+    ];
+    const res = canonicalBytes(records);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const expected = [
+      `attribute\tA{${NS}}lang\t{${NS}}lang\t\tlanguage\t-\t+en`,
+      `element\tE{${NS}}root\t{${NS}}root\t\t\tT{${NS}}Order\tfalse\t+\t-`,
+      `enum-value\tT{${NS}}E/#1\ta\\\\b\\tc\\rd\\ne`,
+    ].join("\n");
+    expect(Buffer.from(res.value).toString("utf8")).toBe(expected);
+  });
+
   it("is permutation-invariant and refuses invalid inputs without throwing", () => {
     const a: DeclarationRecord = { kind: "element", path: `E{${NS}}root`, name: `{${NS}}root`, min: "", max: "", type: `T{${NS}}Order`, nillable: false, default: null, fixed: null };
     const b: DeclarationRecord = { kind: "attribute", path: `A{${NS}}lang`, name: `{${NS}}lang`, use: "", type: "language", default: null, fixed: null };

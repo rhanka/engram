@@ -29,8 +29,22 @@ describe("refstd N5a grammar contentModel (RED)", () => {
     expect(res.value.root.children).toHaveLength(2);
     const b1 = res.value.root.children[0];
     const b2 = res.value.root.children[1];
-    expect(b1?.kind === "compositor" && b1.children[0]?.kind === "element" && b1.children[0].name).toBe(`{${NS}}party`);
-    expect(b2?.kind === "compositor" && b2.children[0]?.kind === "element" && b2.children[0].name).toBe(`{${NS}}party`);
+    expect(b1?.kind).toBe("compositor");
+    expect(b2?.kind).toBe("compositor");
+    if (b1?.kind !== "compositor" || b2?.kind !== "compositor") return;
+    expect({ path: b1.path, model: b1.model, min: b1.min, max: b1.max }).toEqual({ path: `T{${NS}}Doc/1/1`, model: "sequence", min: 1, max: 1 });
+    expect({ path: b2.path, model: b2.model, min: b2.min, max: b2.max }).toEqual({ path: `T{${NS}}Doc/1/2`, model: "sequence", min: 0, max: 1 });
+    const e1 = b1.children[0];
+    const e2 = b2.children[0];
+    expect(e1?.kind).toBe("element");
+    expect(e2?.kind).toBe("element");
+    if (e1?.kind !== "element" || e2?.kind !== "element") return;
+    expect({ path: e1.path, min: e1.min, max: e1.max, type: e1.type, nillable: e1.nillable }).toEqual({
+      path: `T{${NS}}Doc/1/1/1`, min: 1, max: 1, type: `T{${NS}}Doc/1/1/1/type`, nillable: false,
+    });
+    expect({ path: e2.path, min: e2.min, max: e2.max, type: e2.type, nillable: e2.nillable }).toEqual({
+      path: `T{${NS}}Doc/1/2/1`, min: 1, max: "unbounded", type: "string", nillable: true,
+    });
 
     const anon = contentModel(records, `T{${NS}}Doc/1/1/1/type`);
     expect(anon.ok).toBe(true);
@@ -63,19 +77,20 @@ describe("refstd N5a grammar contentModel (RED)", () => {
       })),
     ];
 
-    const many = contentModel(records, `T{${NS}}Many`);
+    const shuffled = [...records].reverse();
+    const many = contentModel(shuffled, `T{${NS}}Many`);
     expect(many.ok).toBe(true);
-    if (many.ok && many.value.root?.kind === "compositor") {
-      expect(many.value.root.children.map((c) => (c.kind === "element" ? c.name : ""))).toEqual(
-        Array.from({ length: 10 }, (_, i) => `{${NS}}f${i + 1}`),
-      );
-    }
+    if (!many.ok) return;
+    expect(many.value.root?.kind).toBe("compositor");
+    if (many.value.root?.kind !== "compositor") return;
+    expect(many.value.root.children.map((c) => (c.kind === "element" ? c.name : ""))).toEqual(
+      Array.from({ length: 10 }, (_, i) => `{${NS}}f${i + 1}`),
+    );
 
-    const code = contentModel(records, `T{${NS}}Code`);
+    const code = contentModel([...records].reverse(), `T{${NS}}Code`);
     expect(code.ok).toBe(true);
-    if (code.ok) {
-      expect(code.value.enumValues).toEqual(Array.from({ length: 10 }, (_, i) => `V${i + 1}`));
-    }
+    if (!code.ok) return;
+    expect(code.value.enumValues).toEqual(Array.from({ length: 10 }, (_, i) => `V${i + 1}`));
   });
 
   it("returns closed failures for duplicate paths, missing type, gaps, or mismatched content", () => {

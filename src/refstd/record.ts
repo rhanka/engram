@@ -18,6 +18,8 @@ function escapeField(value: string): string {
   );
 }
 
+const encodeOpt = (v: string | null | undefined): string => (v == null ? "-" : `+${v}`);
+
 const isNonEmptyStr = (v: unknown): v is string =>
   typeof v === "string" && v.length > 0 && !hasUnpairedSurrogate(v);
 const isOptStr = (v: unknown): v is string | null | undefined =>
@@ -51,13 +53,13 @@ function formatFields(rec: DeclarationRecord): string[] | null {
       if (parsed.isRoot ? rec.min !== "" || rec.max !== "" : !isMin(rec.min) || !isMax(rec.max, rec.min)) {
         return null;
       }
-      return [rec.name, String(rec.min), String(rec.max), rec.type, String(rec.nillable), rec.default ?? "", rec.fixed ?? ""];
+      return [rec.name, String(rec.min), String(rec.max), rec.type, String(rec.nillable), encodeOpt(rec.default), encodeOpt(rec.fixed)];
     }
     case "attribute": {
       if (parsed.state !== "attribute" || !isNonEmptyStr(rec.name) || !isNonEmptyStr(rec.type)) return null;
       if (!isOptStr(rec.default) || !isOptStr(rec.fixed) || (rec.default != null && rec.fixed != null)) return null;
       if (parsed.isRoot ? rec.use !== "" : !ATTRIBUTE_USES.has(rec.use)) return null;
-      return [rec.name, rec.use, rec.type, rec.default ?? "", rec.fixed ?? ""];
+      return [rec.name, rec.use, rec.type, encodeOpt(rec.default), encodeOpt(rec.fixed)];
     }
     case "enum-value": {
       if (parsed.state !== "enum-value" || typeof rec.value !== "string" || hasUnpairedSurrogate(rec.value)) return null;
