@@ -10,13 +10,13 @@
 // descriptor digest alone. A green synthetic gate makes the codec eligible
 // for promotion and promotes nothing: the registered descriptor keeps pivot
 // none until the M7 tool-written gate. Pure, no I/O.
-import { deepFreeze } from "../check-internal.js";
-import { runGate, type GateCorpus, type GateSubject, type GateVerdict } from "../gate.js";
+import { deepFreeze, invalid } from "../check-internal.js";
+import { runGate, type GateCaseResult, type GateCorpus, type GateSubject, type GateVerdict } from "../gate.js";
 import { sortDiagnostics } from "../order.js";
 import type { CodecDiagnostic } from "../port.js";
 import { XMI_DESCRIPTOR } from "../sparx-descriptors.js";
 import { XMI_ARCHI_COVERAGE_ENTRIES, XMI_ERD_COVERAGE_ENTRIES, verifyXmiCoverage } from "./coverage-xmi.js";
-import { buildXmiBoundCorpus, buildXmiSyntheticCorpus, createXmiSyntheticCorpus, xmiGateSection } from "./xmi-gate-corpus.js";
+import { buildXmiBoundCorpus, buildXmiSyntheticCorpus, createXmiSyntheticCorpus, xmiGateSection, type XmiCorpusResult } from "./xmi-gate-corpus.js";
 import { XMI_CONSTRUCT_DISCRIMINATORS, measureXmiPerConstruct, xmiInventoryFaults } from "./xmi-gate-discriminators.js";
 import { createXmiGateCodec, type XmiGateFaults } from "./xmi-gate-port.js";
 import { XMI_ADMITTED_CONSTRUCTS, XMI_INVENTORY_PINS, verifyXmiInventoryPins, type XmiInventoryPins } from "./xmi-inventory.js";
@@ -35,6 +35,8 @@ export interface XmiSyntheticGateOptions {
   readonly faults?: XmiGateFaults;
   readonly scriptByProfile?: Readonly<Partial<Record<XmiGateProfile, GateCorpus["script"]>>>;
   readonly tamperByProfile?: Readonly<Partial<Record<XmiGateProfile, GateCorpus["tamper"]>>>;
+  /** The bound-corpus builder: a seam so its refusal path stays reachable. */
+  readonly boundCorpus?: (profile: XmiGateProfile, overrides: Partial<GateCorpus>) => XmiCorpusResult;
 }
 export type XmiFormatCoverageClaim =
   | { readonly status: "asserted"; readonly inventoryCount: number; readonly importCaseCount: number; readonly exportCaseCount: number }
@@ -109,6 +111,20 @@ function mergedGate(one: GateVerdict, two: GateVerdict): GateVerdict {
   });
 }
 
+/** A bound corpus that cannot be built refuses the gate: `binding-removed` was
+ * never exercised, so there is no second read to merge and no verdict to make.
+ * The stateless cases stay as read and G3 alone fails, named. */
+function boundRefused(stateless: GateVerdict, profile: XmiGateProfile, failures: Extract<XmiCorpusResult, { status: "refused" }>): GateVerdict {
+  const named = failures.diagnostics.map((d) => `${d.code}@${d.path ?? ""}`).join(", ");
+  const diagnostic = invalid(`bound-corpus.${profile}`, `the bound corpus could not be built: ${named === "" ? "no diagnostic" : named}`);
+  const g3: GateCaseResult = Object.freeze({ case: "G3", status: "failed" as const, diagnostics: Object.freeze([diagnostic]) });
+  const cases = stateless.cases.some((one) => one.case === "G3") ? stateless.cases.map((one) => (one.case === "G3" ? g3 : one)) : [...stateless.cases, g3];
+  return deepFreeze({
+    status: "refused", pivot: "none", directions: Object.freeze(["export"] as const),
+    cases: Object.freeze(cases), diagnostics: sortDiagnostics([...stateless.diagnostics, diagnostic]),
+  }) as GateVerdict;
+}
+
 /** Both corpora: the stateless read and the bound read that plants all three
  * TAMPER_FAULTS (binding-removed needs a bound foreign identifier). */
 function gateOf(profile: XmiGateProfile, options: XmiSyntheticGateOptions, witnesses: Readonly<Record<string, Uint8Array | undefined>>, rows: readonly string[]): GateVerdict {
@@ -116,8 +132,8 @@ function gateOf(profile: XmiGateProfile, options: XmiSyntheticGateOptions, witne
   const overrides = { rows, ...(script === undefined ? {} : { script }), ...(tamper === undefined ? {} : { tamper }) };
   const subject = createXmiGateSubject(profile, options.faults, witnesses);
   const stateless = runGate(subject, buildXmiSyntheticCorpus(profile, overrides));
-  const bound = buildXmiBoundCorpus(profile, overrides);
-  return bound.status === "ok" ? mergedGate(stateless, runGate(subject, bound.corpus)) : stateless;
+  const bound = (options.boundCorpus ?? buildXmiBoundCorpus)(profile, overrides);
+  return bound.status === "ok" ? mergedGate(stateless, runGate(subject, bound.corpus)) : boundRefused(stateless, profile, bound);
 }
 
 function runProfile(profile: XmiGateProfile, options: XmiSyntheticGateOptions, allWitnesses: Readonly<Record<string, Uint8Array | undefined>>): XmiProfileGateResult {
@@ -145,19 +161,22 @@ function runProfile(profile: XmiGateProfile, options: XmiSyntheticGateOptions, a
   return Object.freeze({ profile, gate, inventoryStanding: standing, coverageStatus: coverage.status, perConstruct: { ...counts, importFaults, exportFaults }, formatCoverage, claimedOntologyRows: coverage.verified });
 }
 
+/** Promotion eligibility for one profile: every clause is required on its own,
+ * so no clause can shadow another (NOTE-M6-export-proof §5). */
+export function xmiEligibleForPromotion(side: XmiProfileGateResult): boolean {
+  const claimed = entriesOf(side.profile).filter((e) => e.claimed).length;
+  return side.gate.status === "ok" && side.coverageStatus === "ok" &&
+    side.perConstruct.importFaults.length === 0 && side.perConstruct.exportFaults.length === 0 &&
+    side.perConstruct.importCaseCount === XMI_ADMITTED_CONSTRUCTS.length && side.perConstruct.exportCaseCount === XMI_ADMITTED_CONSTRUCTS.length &&
+    side.claimedOntologyRows.length === claimed;
+}
+
 /** Runs the M6 synthetic gate for both profiles (G1-G3 per profile, 40
  * individual per-construct proofs, verified ontology claims, and the
  * admitted-subset claim). Eligibility is synthetic only: nothing promotes. */
 export function runXmiSyntheticGate(options: XmiSyntheticGateOptions = {}): XmiSyntheticGateResult {
   const allWitnesses = options.witnesses ?? { ...defaultXmiWitnesses("archimate"), ...defaultXmiWitnesses("erd") };
   const archimate = runProfile("archimate", options, allWitnesses), erd = runProfile("erd", options, allWitnesses);
-  const claimedCount = (side: XmiProfileGateResult): number => entriesOf(side.profile).filter((e) => e.claimed).length;
-  // Promotion needs verified coverage, both gates green, every per-construct
-  // import and export proof passing, and every claimed row proven.
-  const eligible = (side: XmiProfileGateResult): boolean => side.gate.status === "ok" && side.coverageStatus === "ok" &&
-    side.perConstruct.importFaults.length === 0 && side.perConstruct.exportFaults.length === 0 &&
-    side.perConstruct.importCaseCount === XMI_ADMITTED_CONSTRUCTS.length && side.perConstruct.exportCaseCount === XMI_ADMITTED_CONSTRUCTS.length &&
-    side.claimedOntologyRows.length === claimedCount(side);
-  const eligibleForPromotion = eligible(archimate) && eligible(erd);
+  const eligibleForPromotion = xmiEligibleForPromotion(archimate) && xmiEligibleForPromotion(erd);
   return deepFreeze({ archimate, erd, eligibleForPromotion, descriptorPivot: XMI_DESCRIPTOR.pivot }) as XmiSyntheticGateResult;
 }

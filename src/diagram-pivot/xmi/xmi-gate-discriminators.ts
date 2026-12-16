@@ -4,12 +4,13 @@
 // admission observes the entry's element; export succeeds only when a
 // profile projection round-trips through the writer and the entry is
 // observed again (by element, or — for constructs the writer re-emits as
-// sheets — by the construct's own witness field plus its contribution on the
-// document's element, never by any metadata merely being present). Counts
+// sheets — by the construct's own distinguishing field on the round-tripped
+// document or projection, never by the input XML and never by any metadata
+// merely being present). Counts
 // are successes only — no aggregate fixture stands in for any entry. Pure,
 // no I/O beyond the codec calls.
 import type { CodecState } from "../port.js";
-import { readXml, type XmlElement } from "../xml-read.js";
+import type { XmlElement } from "../xml-read.js";
 import { resolveSparxIds } from "../sparx-ids.js";
 import { admitXmi } from "./xmi-admit.js";
 import { XMI_ADMITTED_CONSTRUCTS, type XmiConstructEntry } from "./xmi-inventory.js";
@@ -66,17 +67,16 @@ function metadataTargetObserved(entry: XmiConstructEntry, proj: AnyProjection): 
   return false;
 }
 
-/** A re-emitted metadata construct counts only when its own witness field is
- * on the document and its contribution lands on that document's element. */
-function metadataEvidence(entry: XmiConstructEntry, xml: Uint8Array, proj: AnyProjection): boolean {
+/** A re-emitted metadata construct counts only when its own distinguishing
+ * field survives on the round-tripped output: the re-admitted document and the
+ * re-projection it yields. The input XML is never evidence of export. */
+function metadataEvidence(entry: XmiConstructEntry, root: XmlElement, proj: AnyProjection): boolean {
   const fact = XMI_METADATA_FACTS[entry.id];
   if (fact === undefined) return metadataTargetObserved(entry, proj);
-  const read = readXml(xml);
-  if (read.status !== "ok" || !fact.witness(read.root)) return false;
   const only = proj.elements.length === 1 ? proj.elements[0] : undefined;
   const subject = only === undefined ? undefined : subjectOf("entity", only.entity);
   const target = subject === undefined ? undefined : proj.metadata.find((m) => m.subject === subject);
-  return target !== undefined && fact.projected(target.fields);
+  return fact.exported(root, target?.fields);
 }
 
 /** Executes one entry's export discriminator; true only if a profile round-trips it and it is observed again. */
@@ -94,7 +94,7 @@ export function runXmiExportDiscriminator(entry: XmiConstructDiscriminator, stat
     if (reAdm.status !== "ok") continue;
     if (observedXmiConstructs(reAdm.root).includes(entry.element)) return true;
     const reProj = profile === "archimate" ? projectXmiArchi(reAdm) : projectXmiErd(reAdm);
-    if (reProj.status === "ok" && metadataEvidence(inv, entry.xml, reProj)) return true;
+    if (reProj.status === "ok" && metadataEvidence(inv, reAdm.root, reProj)) return true;
   }
   return false;
 }

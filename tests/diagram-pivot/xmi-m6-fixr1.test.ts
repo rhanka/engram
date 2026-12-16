@@ -58,21 +58,20 @@ describe("M6 review r1 fixes (R1-R4, R6)", () => {
   });
 
   it("fixr1_3_every_metadata_discriminator_discriminates_its_own_construct", () => {
-    const cases = [
-      discriminating("uml.ann", '<annotatedElement xmi:idref="C1"/>', ""),
-      discriminating("uml.conel", '<constrainedElement xmi:idref="C1"/>', ""),
-      discriminating("uml.cmt", "<body>Note</body>", "<body>Other</body>"),
-      discriminating("uml.body", '<body xml:lang="en">Note</body>', "<body>Note</body>"),
-      discriminating("uml.rule", ' kind="requirement"', ""),
-      discriminating("uml.spec", "<body>self.ok</body>", ""),
-      discriminating("uml.lang", "<language>OCL</language>", ""),
+    const state = emptyState(), kept: readonly [string, string, string][] = [
+      ["uml.cmt", "<body>Note</body>", "<body>Other</body>"],
+      ["uml.rule", ' kind="requirement"', ""],
     ];
-    const state = emptyState();
-    for (const [id, mutate] of cases) {
-      const one = XMI_CONSTRUCT_DISCRIMINATORS.find((d) => d.id === id)!;
+    // M5 drops annotatedElement, constrainedElement, body/@xml:lang, the
+    // OpaqueExpression body and <language> (review r2 B): those constructs now
+    // fail on the round-tripped output instead of passing on the input XML.
+    for (const id of ["uml.ann", "uml.conel", "uml.body", "uml.spec", "uml.lang"]) {
+      expect(runXmiExportDiscriminator(XMI_CONSTRUCT_DISCRIMINATORS.find((d) => d.id === id)!, state), `${id}:dropped`).toBe(false);
+    }
+    for (const [id, from, to] of kept) {
+      const one = XMI_CONSTRUCT_DISCRIMINATORS.find((d) => d.id === id)!, mutate = discriminating(id, from, to)[1];
       expect(runXmiExportDiscriminator(one, state), `${id}:positive`).toBe(true);
-      const mutated = { ...one, xml: enc.encode(mutate(dec(one.xml))) };
-      expect(runXmiExportDiscriminator(mutated, state), `${id}:negative`).toBe(false);
+      expect(runXmiExportDiscriminator({ ...one, xml: enc.encode(mutate(dec(one.xml))) }, state), `${id}:negative`).toBe(false);
     }
   });
 
