@@ -1,0 +1,23 @@
+{
+  "name": "@sentropic/engram-sparx",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Engram models into Sparx Enterprise Architect 17.1: a JS console builder, an EA-flavoured XMI and a manifest per set.",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./cli": "./sparx.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "acorn": "8.19.2",
+    "saxes": "5.0.1",
+    "yaml": "2.8.3"
+  }
+}

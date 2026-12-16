@@ -1,0 +1,3 @@
+id,registry,source_id,kind,target,label
+link-1,plateaus,pl-first,external,https://example.invalid/doc-1,Document 1
+link-2,plateaus,pl-b,external,https://example.invalid/doc-2,Document 2

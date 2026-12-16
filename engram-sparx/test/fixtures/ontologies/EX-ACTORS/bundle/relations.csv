@@ -1,0 +1,12 @@
+source_id,relation_type,target_id,id,label,source_multiplicity,target_multiplicity,note
+grp-a,aggregation,act-a,r-1,,,,
+grp-a,aggregation,act-b,r-2,,,,
+grp-b,aggregation,act-c,r-3,,,,
+act-a,association,bo-a,r-4,,,,
+act-b,association,bo-b,r-5,,,,
+act-c,association,bo-c,r-6,,,,
+act-d,association,bo-d,r-7,,,,
+act-c,composition,act-d,r-8,,,,
+act-d,specialization,act-a,r-9,,,,
+bo-e,specialization,bo-a,r-10,,,,
+grp-b,assignment,act-d,r-11,,,,

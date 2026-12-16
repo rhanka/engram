@@ -1,0 +1,27 @@
+id: example-ex-actors
+version: 1
+
+node_types:
+  Grouping:
+    registry: groupings
+  BusinessActor:
+    registry: business_actors
+  BusinessObject:
+    registry: business_objects
+
+registries:
+  groupings:
+    source: groupings
+    id_column: id
+    label_column: label
+    node_type: Grouping
+  business_actors:
+    source: business_actors
+    id_column: id
+    label_column: label
+    node_type: BusinessActor
+  business_objects:
+    source: business_objects
+    id_column: id
+    label_column: label
+    node_type: BusinessObject

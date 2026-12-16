@@ -1,0 +1,188 @@
+{
+  "id": "view-1",
+  "title": "View 1",
+  "elements": [
+    {
+      "id": "grp-a",
+      "type": "Grouping",
+      "name": "Echo Grouping",
+      "parent": null,
+      "engram": {
+        "entry": "EX-APP",
+        "id": "grp-a"
+      }
+    },
+    {
+      "id": "sys-a",
+      "type": "ApplicationComponent",
+      "name": "Alpha ApplicationComponent",
+      "parent": "grp-a",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-a"
+      }
+    },
+    {
+      "id": "sys-b",
+      "type": "ApplicationComponent",
+      "name": "Bravo ApplicationComponent",
+      "parent": "grp-a",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-b"
+      }
+    },
+    {
+      "id": "sys-c",
+      "type": "ApplicationComponent",
+      "name": "Charlie ApplicationComponent",
+      "parent": "grp-a",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-c"
+      }
+    },
+    {
+      "id": "sys-d",
+      "type": "ApplicationComponent",
+      "name": "Delta ApplicationComponent",
+      "parent": "grp-a",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "sys-d"
+      }
+    },
+    {
+      "id": "if-a",
+      "type": "ApplicationInterface",
+      "name": "Bravo ApplicationInterface",
+      "parent": null,
+      "engram": {
+        "entry": "EX-APP",
+        "id": "if-a"
+      }
+    },
+    {
+      "id": "if-b",
+      "type": "ApplicationInterface",
+      "name": "Charlie ApplicationInterface",
+      "parent": null,
+      "engram": {
+        "entry": "EX-APP",
+        "id": "if-b"
+      }
+    },
+    {
+      "id": "pl-first",
+      "type": "Plateau",
+      "name": "Alpha Plateau",
+      "parent": null,
+      "engram": {
+        "entry": "EX-MIG",
+        "id": "pl-first"
+      }
+    }
+  ],
+  "relations": [
+    {
+      "id": "ex-app.r-1",
+      "type": "Flow",
+      "source": "sys-a",
+      "target": "sys-b",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-1"
+      }
+    },
+    {
+      "id": "ex-app.r-2",
+      "type": "Flow",
+      "source": "sys-b",
+      "target": "sys-c",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-2"
+      }
+    },
+    {
+      "id": "ex-app.r-3",
+      "type": "Flow",
+      "source": "sys-c",
+      "target": "sys-d",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-3"
+      }
+    },
+    {
+      "id": "ex-app.r-7",
+      "type": "Serving",
+      "source": "sys-d",
+      "target": "sys-a",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-7"
+      }
+    },
+    {
+      "id": "ex-app.r-18",
+      "type": "Composition",
+      "source": "sys-b",
+      "target": "if-a",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-18"
+      }
+    },
+    {
+      "id": "ex-app.r-19",
+      "type": "Composition",
+      "source": "sys-c",
+      "target": "if-b",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-19"
+      }
+    },
+    {
+      "id": "ex-app.r-20",
+      "type": "Aggregation",
+      "source": "grp-a",
+      "target": "sys-a",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-20"
+      }
+    },
+    {
+      "id": "ex-app.r-21",
+      "type": "Aggregation",
+      "source": "grp-a",
+      "target": "sys-b",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-21"
+      }
+    },
+    {
+      "id": "ex-app.r-22",
+      "type": "Aggregation",
+      "source": "grp-a",
+      "target": "sys-c",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-22"
+      }
+    },
+    {
+      "id": "ex-app.r-23",
+      "type": "Aggregation",
+      "source": "grp-a",
+      "target": "sys-d",
+      "engram": {
+        "entry": "EX-APP",
+        "id": "r-23"
+      }
+    }
+  ]
+}

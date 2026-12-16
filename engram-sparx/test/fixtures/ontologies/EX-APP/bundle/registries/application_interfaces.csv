@@ -1,0 +1,4 @@
+id,label,archimate_type,summary
+if-a,Bravo ApplicationInterface,application-interface,Synthetic ApplicationInterface if-a.
+if-b,Charlie ApplicationInterface,application-interface,Synthetic ApplicationInterface if-b.
+if-c,Delta ApplicationInterface,application-interface,Synthetic ApplicationInterface if-c.

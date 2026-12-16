@@ -1,0 +1,5 @@
+id,label,archimate_type,summary
+role-a,Delta BusinessObject,business-object,Synthetic BusinessObject role-a.
+role-b,Echo BusinessObject,business-object,Synthetic BusinessObject role-b.
+role-c,Foxtrot BusinessObject,business-object,Synthetic BusinessObject role-c.
+role-d,Golf BusinessObject,business-object,Synthetic BusinessObject role-d.

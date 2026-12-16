@@ -1,0 +1,34 @@
+source_id,relation_type,target_id,id,label,source_cardinality,target_cardinality,fk_attribute
+alpha,has_attribute,alpha.alphaId,ha-1,,,,
+alpha,has_attribute,alpha.birthDate,ha-2,,,,
+alpha,has_attribute,alpha.givenName,ha-3,,,,
+alpha,has_attribute,alpha.active,ha-4,,,,
+alphaName,has_attribute,alphaName.nameId,ha-5,,,,
+alphaName,has_attribute,alphaName.alphaId,ha-6,,,,
+alphaName,has_attribute,alphaName.value,ha-7,,,,
+charlie,has_attribute,charlie.charlieId,ha-8,,,,
+charlie,has_attribute,charlie.alphaId,ha-9,,,,
+charlie,has_attribute,charlie.kind,ha-10,,,,
+charlieAddress,has_attribute,charlieAddress.charlieId,ha-11,,,,
+charlieAddress,has_attribute,charlieAddress.line,ha-12,,,,
+charlieAddress,has_attribute,charlieAddress.postcode,ha-13,,,,
+delta,has_attribute,delta.deltaId,ha-14,,,,
+delta,has_attribute,delta.alphaId,ha-15,,,,
+delta,has_attribute,delta.startDate,ha-16,,,,
+echo,has_attribute,echo.echoId,ha-17,,,,
+echo,has_attribute,echo.deltaId,ha-18,,,,
+echo,has_attribute,echo.amount,ha-19,,,,
+foxtrot,has_attribute,foxtrot.foxtrotId,ha-20,,,,
+foxtrot,has_attribute,foxtrot.echoId,ha-21,,,,
+alphaName.alphaId,references,alpha.alphaId,fk-1,,,,
+charlie.alphaId,references,alpha.alphaId,fk-2,,,,
+charlieAddress.charlieId,references,charlie.charlieId,fk-3,,,,
+delta.alphaId,references,alpha.alphaId,fk-4,,,,
+echo.deltaId,references,delta.deltaId,fk-5,,,,
+foxtrot.echoId,references,echo.echoId,fk-6,,,,
+alphaName,relationship,alpha,rel-1,refers to alpha,0..*,1,alphaId
+charlie,relationship,alpha,rel-2,refers to alpha,0..*,1,alphaId
+charlieAddress,relationship,charlie,rel-3,refers to charlie,0..*,1,charlieId
+delta,relationship,alpha,rel-4,refers to alpha,0..*,1,alphaId
+echo,relationship,delta,rel-5,refers to delta,0..*,1,deltaId
+foxtrot,relationship,echo,rel-6,refers to echo,0..*,1,echoId
