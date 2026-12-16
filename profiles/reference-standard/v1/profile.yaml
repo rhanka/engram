@@ -1,0 +1,111 @@
+id: reference-standard
+version: 1
+default_language: en
+
+node_types:
+  Standard: { registry: standards, source_backed: true, status_policy: reference }
+  Layer: { registry: layers, source_backed: true, status_policy: reference }
+  GlossaryTerm: { registry: glossary_terms, source_backed: true, status_policy: reference }
+  Capability: { registry: capabilities, source_backed: true, status_policy: reference }
+  Process: { registry: processes, source_backed: true, status_policy: reference }
+  InformationClass: { registry: information_classes, source_backed: true, status_policy: reference }
+  DataEntity: { registry: data_entities, source_backed: true, status_policy: reference }
+  DataAttribute: { registry: data_attributes, source_backed: true, status_policy: reference }
+  ProductElement: { registry: product_elements, source_backed: true, status_policy: reference }
+  Component: { registry: components, source_backed: true, status_policy: reference }
+  MessageObject: { registry: message_objects, source_backed: true, status_policy: reference }
+
+relation_types:
+  has_layer:
+    source_types: [Standard]
+    target_types: [Layer]
+    requires_evidence: false
+    assertion_basis: [explicit_declaration]
+  in_layer:
+    source_types: [GlossaryTerm, Capability, Process, InformationClass, DataEntity, ProductElement, Component, MessageObject]
+    target_types: [Layer]
+    requires_evidence: false
+    assertion_basis: [explicit_declaration]
+  has_attribute:
+    source_types: [DataEntity, MessageObject]
+    target_types: [DataAttribute]
+    requires_evidence: false
+    assertion_basis: [explicit_declaration]
+  composes:
+    source_types: [GlossaryTerm, Capability, Process, InformationClass, DataEntity, ProductElement, Component, MessageObject]
+    target_types: [GlossaryTerm, Capability, Process, InformationClass, DataEntity, ProductElement, Component, MessageObject]
+    requires_evidence: false
+    assertion_basis: [explicit_declaration]
+  specializes:
+    source_types: [GlossaryTerm, Capability, Process, InformationClass, DataEntity, Component, MessageObject]
+    target_types: [GlossaryTerm, Capability, Process, InformationClass, DataEntity, Component, MessageObject]
+    requires_evidence: false
+    assertion_basis: [explicit_declaration]
+  associates:
+    source_types: [GlossaryTerm, Capability, Process, InformationClass, DataEntity, Component, MessageObject]
+    target_types: [GlossaryTerm, Capability, Process, InformationClass, DataEntity, Component, MessageObject]
+    requires_evidence: false
+    assertion_basis: [explicit_declaration]
+  defines:
+    source_types: [GlossaryTerm]
+    target_types: [Capability, Process, InformationClass, DataEntity, ProductElement, Component, MessageObject, DataAttribute]
+    requires_evidence: false
+    assertion_basis: [explicit_declaration]
+  realizes:
+    source_types: [DataEntity, MessageObject]
+    target_types: [InformationClass]
+    requires_evidence: false
+    assertion_basis: [explicit_declaration]
+  supports:
+    source_types: [Process, Component]
+    target_types: [Capability]
+    requires_evidence: false
+    assertion_basis: [explicit_declaration]
+  uses:
+    source_types: [Process, Component, ProductElement]
+    target_types: [Capability, Process, Component, InformationClass, DataEntity, MessageObject]
+    requires_evidence: false
+    assertion_basis: [explicit_declaration]
+
+registries:
+  standards: { source: standards, id_column: id, label_column: label, node_type: Standard }
+  layers: { source: layers, id_column: id, label_column: label, node_type: Layer }
+  glossary_terms: { source: glossary_terms, id_column: id, label_column: label, node_type: GlossaryTerm }
+  capabilities: { source: capabilities, id_column: id, label_column: label, node_type: Capability }
+  processes: { source: processes, id_column: id, label_column: label, node_type: Process }
+  information_classes: { source: information_classes, id_column: id, label_column: label, node_type: InformationClass }
+  data_entities: { source: data_entities, id_column: id, label_column: label, node_type: DataEntity }
+  data_attributes: { source: data_attributes, id_column: id, label_column: label, node_type: DataAttribute }
+  product_elements: { source: product_elements, id_column: id, label_column: label, node_type: ProductElement }
+  components: { source: components, id_column: id, label_column: label, node_type: Component }
+  message_objects: { source: message_objects, id_column: id, label_column: label, node_type: MessageObject }
+
+citation_policy:
+  minimum_granularity: file
+  require_source_file: false
+  allow_bbox: false
+
+hardening:
+  statuses: [reference, candidate, validated, superseded]
+  default_status: reference
+  promotion_requires: []
+
+inference_policy:
+  allow_inferred_relations: false
+  allowed_relation_types: []
+  require_evidence_refs: false
+
+evidence_policy:
+  require_evidence_refs: false
+  min_refs: 0
+  node_types: []
+  relation_types: []
+
+outputs:
+  ontology:
+    enabled: true
+    artifact_schema: engram_ontology_outputs_v1
+    canonical_node_types: [Standard, Layer, GlossaryTerm, Capability, Process, InformationClass, DataEntity, DataAttribute, ProductElement, Component, MessageObject]
+    source_node_types: []
+    occurrence_node_types: []
+    relation_exports: [has_layer, in_layer, has_attribute, composes, specializes, associates, defines, realizes, supports, uses]
