@@ -79,6 +79,10 @@ function metadataEvidence(entry: XmiConstructEntry, root: XmlElement, proj: AnyP
   return fact.exported(root, target?.fields);
 }
 
+/** True when a construct carries its own export fact: the fact then decides,
+ * never the bare presence of the construct's element in the output (§1). */
+const hasOwnFact = (id: string): boolean => XMI_METADATA_FACTS[id] !== undefined;
+
 /** Executes one entry's export discriminator; true only if a profile round-trips it and it is observed again. */
 export function runXmiExportDiscriminator(entry: XmiConstructDiscriminator, state: CodecState): boolean {
   const inv = entryOf(entry);
@@ -92,7 +96,9 @@ export function runXmiExportDiscriminator(entry: XmiConstructDiscriminator, stat
     if (written.status !== "ok") continue;
     const reAdm = admitXmi(written.bytes);
     if (reAdm.status !== "ok") continue;
-    if (observedXmiConstructs(reAdm.root).includes(entry.element)) return true;
+    // A construct with its own fact is decided by that fact alone (§1): the bare
+    // presence of its element in the output never stands in for its field.
+    if (!hasOwnFact(inv.id) && observedXmiConstructs(reAdm.root).includes(entry.element)) return true;
     const reProj = profile === "archimate" ? projectXmiArchi(reAdm) : projectXmiErd(reAdm);
     if (reProj.status === "ok" && metadataEvidence(inv, reAdm.root, reProj)) return true;
   }
