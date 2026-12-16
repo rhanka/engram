@@ -82,8 +82,15 @@ export function readTagItem(el: XmlElement, ref: string, strict: boolean, mapped
   const definitionRef = attr(el, "definitionRef"), valueKind = attr(el, "valueKind"), lang = langOf(el);
   return { key, value: rawValue, ...(definitionRef === undefined ? {} : { definitionRef }), ...(valueKind === undefined ? {} : { valueKind }), ...(lang === undefined ? {} : { lang }) };
 }
+/** A UML Constraint carries its expression in the body of its OpaqueExpression
+ * specification, one level below the rule; `bodyOf` already reads a direct
+ * `<body>`, so the nested body is the same field, not a new one. */
+export const constraintTextOf = (el: XmlElement): string | undefined => {
+  const spec = kids(el, "specification")[0], nested = spec === undefined ? undefined : bodyOf(spec);
+  return attr(el, "text") ?? attr(el, "description") ?? (nested === undefined || nested.trim() === "" ? bodyOf(el) ?? attr(el, "name") : nested);
+};
 export function readConstraintItem(el: XmlElement, ref: string, constraints: PivotMetadataConstraint[], provenance: Record<string, PivotMetadataProvenance>, diagnostics: CodecDiagnostic[]): void {
-  const kind = attr(el, "kind") ?? attr(el, "type"), text = attr(el, "text") ?? attr(el, "description") ?? attr(el, "name") ?? bodyOf(el);
+  const kind = attr(el, "kind") ?? attr(el, "type"), text = constraintTextOf(el);
   if (text === undefined || text.trim() === "") { diagnostics.push(invalidVal(ref, "constraint requires non-blank text")); return }
   const item: PivotMetadataConstraint = { kind: kind === "requirement" ? "requirement" : "constraint", text };
   constraints.push(item); provenance[constraintProvenanceKey(item)] = prov(ref);
