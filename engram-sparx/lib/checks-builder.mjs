@@ -43,13 +43,17 @@ const record = (shape) => (v, p) => {
   for (const k of want) shape[k](v[k], `${p}.${k}`);
 };
 const tag = (v, p) => { list(tagText, 2)(v, p); if (v[0] !== "engram_id") no(p, "is not an engram_id tagged value"); };
+// The two names a prerequisite is bound by, in the forms their fields take elsewhere: an entry id and a fingerprint
+// of the generation this import was built against (rootTags is checked on the same two, below).
+const entryId = (v, p) => { text(v, p); if (!ENTRY_ID.test(v)) no(p, "is not an engram entry id"); };
+const fingerprint = (v, p) => { text(v, p); if (!FINGERPRINT.test(v)) no(p, "is not a sha256 fingerprint (sha256:<64 lowercase hex>)"); };
 const connectorType = { eaType: text, base: list(text), stereotype: text, srcAgg: int, dstAgg: int };
 const COUNTS = ["packages", "packageTags", "elements", "attributes", "tags", "connectors", "noteLinks", "refElements", "refConnectors", "diagrams", "diagramObjects", "hiddenLinks"];
 const planSchema = (routes) => record({
   name: text, entry: tagText, file: text, logFile: bool, notes: text, rootTags: list(list(tagText, 2), 2), expect: record(Object.fromEntries(COUNTS.map((k) => [k, int]))),
-  needs: list(record({ entry: text, fingerprint: text, file: text })),
-  refs: list(record({ id: text, entry: text, key: tagText })),
-  refConnectors: list(record({ id: text, entry: text, src: text, dst: text, key: tagText, ...connectorType })),
+  needs: list(record({ entry: entryId, fingerprint, file: text })),
+  refs: list(record({ id: text, entry: entryId, key: tagText })),
+  refConnectors: list(record({ id: text, entry: entryId, src: text, dst: text, key: tagText, ...connectorType })),
   packages: list(record({ id: text, name: text, parent: orNull(text) })),
   elements: list(record({
     id: text, pkg: orNull(text), name: text, eaType: text, stereotype: text, base: text, readStereotype: text, columnFlags: bool, notes: text, tags: list(tag, 1),

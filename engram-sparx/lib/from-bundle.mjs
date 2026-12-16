@@ -89,7 +89,21 @@ export function fromBundle(entryDir, { notes = BUNDLE_NOTES } = {}) {
 
   const entities = kind === "erd" ? csv("bundle/registries/entities.csv") : null;
   if (entities) {
-    const attributes = (csv("bundle/registries/attributes.csv") ?? []).slice().sort((a, b) => Number(a.ordinal) - Number(b.ordinal));
+    // An attribute's ordinal is its rank in its entity: it becomes the order of the entity's attributes in the plan,
+    // and their pos in EA. A missing, non-numeric or repeated one would leave that order to the CSV, so each ordinal
+    // is a finite integer and unique within its entity - anything else stops the export, naming the attributes.
+    const declared = csv("bundle/registries/attributes.csv") ?? [];
+    const ordinalOf = (a) => (/^[+-]?\d+$/.test(String(a.ordinal ?? "").trim()) ? Number(a.ordinal) : Number.NaN);
+    const unnumbered = declared.filter((a) => !Number.isInteger(ordinalOf(a)));
+    if (unnumbered.length) throw new Error(`${id}: attributes without a finite integer ordinal: ${unnumbered.map((a) => `${a.id} (${a.ordinal ? JSON.stringify(a.ordinal) : "none"})`).join(", ")}`);
+    const ranked = new Map(), ties = [];
+    for (const a of declared) {
+      const at = `${a.entity_id} ${ordinalOf(a)}`;
+      if (ranked.has(at)) ties.push(`${ranked.get(at)} and ${a.id} (${ordinalOf(a)} on ${a.entity_id})`);
+      else ranked.set(at, a.id);
+    }
+    if (ties.length) throw new Error(`${id}: attributes sharing an ordinal within their entity: ${ties.join("; ")}`);
+    const attributes = declared.slice().sort((a, b) => ordinalOf(a) - ordinalOf(b));
     // Nothing is dropped silently: an attribute without its entity or an unknown relation type stops the export.
     const known = new Set(entities.map((e) => e.id));
     const orphans = attributes.filter((a) => !known.has(a.entity_id)).map((a) => a.id);

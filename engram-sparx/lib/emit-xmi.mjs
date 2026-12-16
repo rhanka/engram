@@ -3,8 +3,16 @@
 // Elements owned by a referenced entry are pointed at by GUID only: import that entry's XMI first.
 // Written from the shape of EA's own XMI 2.1 exports; NOT round-tripped through EA here. README.md lists what is
 // verified and what is assumed. GUIDs are deterministic (owner entry, kind, id), so a re-import updates in place.
+// Every character outside printable ASCII becomes one character reference. The scan is by code point (u flag), so an
+// astral character is one reference and not its two surrogate halves, which XML has no character for; a lone surrogate
+// cannot be written at all and is refused rather than emitted.
+const NON_ASCII = /[^\x20-\x7e]/gu;
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
-  .replace(/[^\x20-\x7e]/g, (ch) => `&#${ch.codePointAt(0)};`);
+  .replace(NON_ASCII, (ch) => {
+    const cp = ch.codePointAt(0);
+    if (cp >= 0xd800 && cp <= 0xdfff) throw new Error(`XMI: U+${cp.toString(16).toUpperCase()} is a lone surrogate, which no XML document can carry`);
+    return `&#${cp};`;
+  });
 const attrs = (o) => Object.entries(o).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => ` ${k}="${esc(v)}"`).join("");
 const tag = (name, a = {}, kids) => (kids === undefined ? `<${name}${attrs(a)}/>` : `<${name}${attrs(a)}>${[].concat(kids).join("")}</${name}>`);
 const eaid = (g) => `EAID_${g.replace(/-/g, "_")}`;
@@ -112,6 +120,12 @@ export function emitXmi(plan) {
       ]))) ] : []),
     ])),
   ];
+  // A connector end names its element by ea_localid, and a referenced element is not re-emitted here: it takes its
+  // extension local id as an end of the connectors this file creates, once, before those connectors are written.
+  for (const c of plan.connectors.filter((c) => !c.ref)) for (const end of [c.src, c.dst]) {
+    const el = elById.get(end);
+    if (el.ref && el.local === undefined) el.local = ++local;
+  }
   const endXml = (name, c, el, card, agg) => tag(name, { "xmi:idref": eaid(el.guid) }, [
     tag("model", { ea_localid: el.local, type: el.ea.base, name: el.name || undefined }),
     tag("type", { multiplicity: card || undefined, aggregation: agg, containment: "Unspecified" }),
