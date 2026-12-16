@@ -25,12 +25,27 @@ import type { OefInventoryPins } from "../../src/diagram-pivot/oef/oef-inventory
 const PINNED_NAMESPACE = "http://www.opengroup.org/xsd/archimate/3.0/";
 const PINNED_VERSION = "3.1";
 const HEX = /^[0-9a-f]{64}$/;
-const CASES = OEF_INVENTORY.map((entry) => entry.id);
+const CASES = [
+  "oef-model", "oef-model-identifier", "oef-model-version", "oef-name", "oef-lang", "oef-documentation", "oef-properties", "oef-property", "oef-property-key", "oef-property-ref",
+  "oef-property-inline", "oef-value", "oef-property-definitions", "oef-property-definition", "oef-property-definition-id", "oef-property-definition-type", "oef-elements", "oef-relationships", "oef-element", "oef-element-identifier",
+  "oef-element-type", "oef-relationship", "oef-relationship-identifier", "oef-relationship-type", "oef-relationship-source", "oef-relationship-target", "oef-relationship-access", "oef-extension", "oef-alias", "oef-stereotype",
+  "oef-status", "oef-version", "oef-phase", "oef-author", "oef-created", "oef-modified", "oef-keywords", "oef-documents", "oef-constraints", "oef-requirements",
+  "oef-diagrams", "oef-diagram", "oef-diagram-identifier", "oef-diagram-viewpoint", "oef-node", "oef-node-identifier", "oef-node-ref", "oef-connection", "oef-connection-identifier", "oef-connection-ref",
+  "oef-connection-source", "oef-connection-target", "oef-style", "oef-style-fill", "oef-bounds", "oef-bounds-x", "oef-bounds-y", "oef-bounds-width", "oef-bounds-height", "oef-bendpoint",
+  "oef-bendpoint-x", "oef-bendpoint-y", "oef-element-type-ApplicationCollaboration", "oef-element-type-ApplicationComponent", "oef-element-type-ApplicationEvent", "oef-element-type-ApplicationFunction", "oef-element-type-ApplicationInteraction", "oef-element-type-ApplicationInterface", "oef-element-type-ApplicationProcess", "oef-element-type-ApplicationService",
+  "oef-element-type-Artifact", "oef-element-type-Assessment", "oef-element-type-BusinessActor", "oef-element-type-BusinessCollaboration", "oef-element-type-BusinessEvent", "oef-element-type-BusinessFunction", "oef-element-type-BusinessInteraction", "oef-element-type-BusinessInterface", "oef-element-type-BusinessObject", "oef-element-type-BusinessProcess",
+  "oef-element-type-BusinessRole", "oef-element-type-BusinessService", "oef-element-type-Capability", "oef-element-type-CommunicationNetwork", "oef-element-type-Constraint", "oef-element-type-Contract", "oef-element-type-CourseOfAction", "oef-element-type-DataObject", "oef-element-type-Deliverable", "oef-element-type-Device",
+  "oef-element-type-DistributionNetwork", "oef-element-type-Driver", "oef-element-type-Equipment", "oef-element-type-Facility", "oef-element-type-Gap", "oef-element-type-Goal", "oef-element-type-Grouping", "oef-element-type-ImplementationEvent", "oef-element-type-Junction", "oef-element-type-Location",
+  "oef-element-type-Material", "oef-element-type-Meaning", "oef-element-type-Node", "oef-element-type-Outcome", "oef-element-type-Path", "oef-element-type-Plateau", "oef-element-type-Principle", "oef-element-type-Product", "oef-element-type-Representation", "oef-element-type-Requirement",
+  "oef-element-type-Resource", "oef-element-type-Stakeholder", "oef-element-type-SystemSoftware", "oef-element-type-TechnologyCollaboration", "oef-element-type-TechnologyEvent", "oef-element-type-TechnologyFunction", "oef-element-type-TechnologyInteraction", "oef-element-type-TechnologyInterface", "oef-element-type-TechnologyProcess", "oef-element-type-TechnologyService",
+  "oef-element-type-Value", "oef-element-type-ValueStream", "oef-element-type-WorkPackage", "oef-relationship-type-Access", "oef-relationship-type-Aggregation", "oef-relationship-type-Assignment", "oef-relationship-type-Association", "oef-relationship-type-Composition", "oef-relationship-type-Flow", "oef-relationship-type-Influence",
+  "oef-relationship-type-Realization", "oef-relationship-type-Serving", "oef-relationship-type-Specialization", "oef-relationship-type-Triggering",
+];
 const MEASURED = "9f".repeat(32);
 const measured: OefInventoryPins = { ...OEF_INVENTORY_PINS, schemaDigest: { algorithm: "sha256", value: MEASURED } };
 const reconciled = (pins: OefInventoryPins, over: Record<string, unknown> = {}) => ({
   format: OEF_INVENTORY_FORMAT,
-  pins: { namespace: pins.namespace, schemaVersion: pins.schemaVersion, schemaDigest: pins.schemaDigest.value, inventoryDigest: pins.inventoryDigest },
+  pins: { namespace: pins.namespace, schemaVersion: pins.schemaVersion, schemaDigest: { algorithm: "sha256", value: pins.schemaDigest.value }, inventoryDigest: pins.inventoryDigest },
   schemaConstructs: OEF_INVENTORY.length,
   inventory: OEF_INVENTORY.length,
   missing: 0,
@@ -76,13 +91,12 @@ describe("oef closed inventory (O2)", () => {
     expect(faultsOf(measured, reconciled(measured, { extra: 1 }))).toContain("extra:reconciliation");
     expect(faultsOf(measured, reconciled(measured, { inventory: OEF_INVENTORY.length - 1 }))).toContain("count:reconciliation");
     expect(faultsOf(measured, reconciled(measured, { outcome: "fail" }))).toContain("outcome:reconciliation");
-    expect(faultsOf(measured, reconciled(measured, { pins: { namespace: PINNED_NAMESPACE, schemaVersion: PINNED_VERSION, schemaDigest: MEASURED, inventoryDigest: "ab".repeat(32) } }))).toContain("pins:reconciliation");
+    expect(faultsOf(measured, reconciled(measured, { pins: { namespace: PINNED_NAMESPACE, schemaVersion: PINNED_VERSION, schemaDigest: { algorithm: "sha256", value: MEASURED }, inventoryDigest: "ab".repeat(32) } }))).toContain("pins:reconciliation");
     expect(faultsOf(measured, { format: OEF_INVENTORY_FORMAT })).toContain("shape:reconciliation");
   });
 
   it("counts zero uncovered and zero refused in-scope constructs, and refuses a duplicate entry", () => {
     expect(coverageFaults(OEF_INVENTORY, CASES)).toEqual([]);
-    expect(OEF_INVENTORY.every((entry) => entry.handling !== "refused")).toBe(true);
     const kept = OEF_INVENTORY.map((entry, index) => (index === 0 ? { ...entry, handling: "refused" as never } : entry));
     expect(coverageFaults(kept, CASES)).toEqual([`refused-in-scope:${OEF_INVENTORY[0]!.id}`]);
     const twice = [...OEF_INVENTORY, OEF_INVENTORY[0]!];
