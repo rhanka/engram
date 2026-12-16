@@ -88,8 +88,8 @@ function finish(ctx: Ctx, input: XmiWriteInput, profile: XmiWriteProfile, placed
   const holderDiagrams = new Map<string, string>(), boundIds = new Set(byKey.values());
   let diagIdx = 0;
   for (const root of holderRes?.rawRoots ?? []) for (const c of root.children) {
-    if (typeof c === "string" || c.name.slice(c.name.indexOf(":") + 1) !== "diagrams") continue;
-    for (const d of c.children) if (typeof d !== "string" && d.name.slice(d.name.indexOf(":") + 1) === "diagram") {
+    if (typeof c === "string" || c.namespaceURI !== null || c.name !== "diagrams") continue;
+    for (const d of c.children) if (typeof d !== "string" && d.namespaceURI === null && d.name === "diagram") {
       const viewKey = `view/${diagIdx++}`, id = d.attributes.find((a) => a.name === "xmi:id")?.value?.trim();
       if (id && (!boundIds.has(id) || byKey.get(viewKey) === id)) holderDiagrams.set(viewKey, id);
     }

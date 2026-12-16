@@ -1,12 +1,12 @@
 import type { MetadataBinding, MetadataBindings } from "../metadata-bind.js";
 import { assertStateHasNoExtensions } from "../sparx-ext.js";
-import { checkDuplicateIds, resolveSparxIds, sparxBindingKey, type SparxDupVerdict, type SparxIdentifier } from "../sparx-ids.js";
+import { checkDuplicateIds, deriveSourceId, resolveSparxIds, sparxBindingKey, type SparxDupVerdict, type SparxIdentifier } from "../sparx-ids.js";
 import { isRefusal } from "../sparx-ids-dup.js";
 import type { XmlElement } from "../xml-read.js";
 import { detectXmi } from "./xmi-detect.js";
 import { XMI_INVENTORY_PINS, XMI_PINNED_UML_NS, XMI_PINNED_XMI_NS, findXmiConstruct, verifyXmiInventoryPins } from "./xmi-inventory.js";
 import {
-  admitExtensionElement, attrKey, collectExtensionIdentifiers, diagSort, localNameOf, refusedDiag, sealXmiExtensions,
+  admitExtensionElement, attrKey, bindingTargetsFor, collectExtensionIdentifiers, completeExtenderBindings, diagSort, localNameOf, refusedDiag, sealXmiExtensions,
   type XmiAdmitDiagnostic,
 } from "./xmi-admit-metadata.js";
 import { XMI_SCHEMA_BYTE_EVIDENCE, checkSchemaByteEvidence, schemaPinOf } from "./xmi-schema-pin.js";
@@ -106,10 +106,19 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
   for (const { pos, local, xmiId, derivedFrom, parentPos, subKey } of rawModel) {
     const refs = refsBySource.get(xmiId), extender = refs !== undefined && refs.size === 1 ? [...refs][0]! : "xmi";
     const preset = options?.bindings?.find((b) => b.dialect === "xmi-2.5.1" && b.tool === tool && b.extender === extender && b.sourceId === xmiId)?.pivotKey;
+    const multiTargets = refs !== undefined && refs.size > 1 ? bindingTargetsFor(options?.bindings, tool, xmiId, refs) : undefined;
     const defaultKey = parentPos !== undefined && subKey !== undefined ? `${modelIds[parentPos]!.pivotKey}/${subKey}` : `model/${local}/${pos}`;
-    modelIds.push({ ref: { dialect: "xmi-2.5.1", tool, extender, sourceId: xmiId }, part: "model", pivotKey: preset ?? defaultKey, ...(derivedFrom ? { derivedFrom } : {}) });
+    modelIds.push({ ref: { dialect: "xmi-2.5.1", tool, extender, sourceId: xmiId }, part: "model", pivotKey: preset ?? (multiTargets?.size === 1 ? [...multiTargets][0]! : defaultKey), ...(derivedFrom ? { derivedFrom } : {}) });
   }
 
+  const derivedSources = modelIds.filter((i) => i.derivedFrom !== undefined && deriveSourceId("xmi-2.5.1", i.derivedFrom) === i.ref.sourceId).map((i) => i.ref.sourceId); const conflicts = modelIds.flatMap((item) => {
+    const refs = refsBySource.get(item.ref.sourceId);
+    if (refs === undefined || refs.size <= 1) return [];
+    const targets = bindingTargetsFor(options?.bindings, tool, item.ref.sourceId, refs);
+    const xmiTarget = options?.bindings?.find((b) => b.dialect === "xmi-2.5.1" && b.tool === tool && b.extender === "xmi" && b.sourceId === item.ref.sourceId)?.pivotKey;
+    if (xmiTarget !== undefined) targets.add(xmiTarget);
+    return targets.size > 1 ? [refusedDiag("codec-metadata-binding-opaque", `model.${item.ref.sourceId}`, `identifier ${item.ref.sourceId} is bound to conflicting pivot keys by multiple extenders: ${[...targets].sort().join(", ")}`)] : [];
+  }); if (conflicts.length > 0 && options?.state !== undefined) return { status: "refused", diagnostics: diagSort(conflicts) };
   const dupRes = checkDuplicateIds([...modelIds, ...extIds].map((item) => ({ ...item, ref: { ...item.ref, extender: "xmi" } })));
   if (dupRes.status !== "ok") return dupRes;
   const dupRefusals = dupRes.verdicts.filter(isRefusal).map((v) => v.diagnostic);
@@ -124,12 +133,8 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
   let nextState = options?.state;
   const effectiveBindings: MetadataBinding[] = options?.bindings ? [...options.bindings] : [];
   const derivedExempt = new Set<string>(options?.bindings === undefined ? d5Sources : []);
+  const completeMulti = (): void => { for (const item of modelIds) { const refs = refsBySource.get(item.ref.sourceId); if (refs !== undefined && refs.size > 1) completeExtenderBindings(effectiveBindings, tool, item.ref.sourceId, item.pivotKey, refs, new Set([...derivedExempt, ...derivedSources])); } };
   if (options?.state !== undefined) {
-    const ambig = modelIds.flatMap((item) => {
-      const refs = refsBySource.get(item.ref.sourceId);
-      return refs !== undefined && refs.size > 1 ? [refusedDiag("codec-metadata-binding-opaque", `model.${item.ref.sourceId}`, `identifier ${item.ref.sourceId} is referenced by multiple extenders: ${[...refs].sort().join(", ")}`)] : [];
-    });
-    if (ambig.length > 0) return { status: "refused", diagnostics: diagSort(ambig) };
     const resolved = resolveSparxIds({ expect: STATE_EXPECT, prior: options.state, presented: modelIds });
     if (resolved.status !== "ok") return resolved;
     nextState = resolved.state;
@@ -140,7 +145,8 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
         effectiveBindings.push({ dialect: "xmi-2.5.1", tool, extender: item.ref.extender, sourceId: item.ref.sourceId, pivotKey: outcome?.pivotKey ?? modelIds[idx]!.pivotKey });
       }
     });
-  }
+    completeMulti();
+  } else if (options?.bindings !== undefined) completeMulti();
   const sealingBindings = options?.bindings !== undefined || options?.state !== undefined ? effectiveBindings : undefined;
   const sealed = sealXmiExtensions(extensions, sealingBindings, { dialect: "xmi-2.5.1", tool, derived: [...derivedExempt] });
   if (sealed.status !== "ok") return sealed;

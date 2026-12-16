@@ -9,10 +9,10 @@ import { fmtNum } from "./xmi-write-helpers.js";
 
 const OCC_CODE = "codec-occurrence-unresolved" as const;
 const OWNED_CHILD: Readonly<Record<string, string>> = { elements: "element", connectors: "connector", diagrams: "diagram" };
-const localOf = (name: string): string => name.slice(name.indexOf(":") + 1);
 const isOwned = (el: XmlElement): boolean => {
-  const child = OWNED_CHILD[localOf(el.name)];
-  return child !== undefined && el.children.every((c) => (typeof c === "string" ? c.trim() === "" : localOf(c.name) === child));
+  if (el.namespaceURI !== null) return false;
+  const child = OWNED_CHILD[el.name];
+  return child !== undefined && el.children.every((c) => (typeof c === "string" ? c.trim() === "" : c.namespaceURI === null && c.name === child));
 };
 const badStyle = (style: unknown): boolean => typeof style !== "string" || style.trim() === "" || style.trim() !== style || style.includes("$");
 
@@ -28,12 +28,12 @@ export function stripOwnedSections(root: XmlElement): XmlElement {
   return { ...root, children: coalesced };
 }
 
-export function rawDiagramIds(root: XmlElement, exclude: (v: string) => boolean): string[] {
+export function ownedDiagramIds(root: XmlElement): string[] {
   const out: string[] = [];
-  for (const c of root.children) if (typeof c !== "string" && localOf(c.name) === "diagrams") {
-    for (const d of c.children) if (typeof d !== "string" && localOf(d.name) === "diagram") {
-      const id = d.attributes.find((a) => a.name === "xmi:id" || localOf(a.name) === "id")?.value.trim();
-      if (id && !exclude(id)) out.push(id);
+  for (const c of root.children) if (typeof c !== "string" && c.namespaceURI === null && c.name === "diagrams") {
+    for (const d of c.children) if (typeof d !== "string" && d.namespaceURI === null && d.name === "diagram") {
+      const id = d.attributes.find((a) => a.name === "xmi:id" || (a.name === "id" && a.namespaceURI === null))?.value.trim();
+      if (id) out.push(id);
     }
   }
   return out;
