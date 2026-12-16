@@ -12,7 +12,8 @@
     "relations": { "type": "array", "items": { "$ref": "#/$defs/relation" } },
     "views": { "type": "array", "items": { "$ref": "#/$defs/view" } },
     "digests": { "$ref": "#/$defs/digests" },
-    "geometry": { "type": "array", "items": { "$ref": "#/$defs/geometry" } }
+    "geometry": { "type": "array", "items": { "$ref": "#/$defs/geometry" } },
+    "metadata": { "type": "array", "maxItems": 2048, "items": { "$ref": "#/$defs/metadataEntry" } }
   },
   "$defs": {
     "unicode": { "type": "string", "pattern": "^(?:[^\\uD800-\\uDFFF]|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF])*$" },
@@ -50,24 +51,8 @@
       "type": "object", "additionalProperties": false, "required": ["id", "name", "attributes"],
       "properties": { "id": { "$ref": "#/$defs/nonBlank" }, "name": { "$ref": "#/$defs/unicode" }, "attributes": { "$ref": "#/$defs/attrs" } }
     },
-    "element": {
-      "type": "object", "additionalProperties": false,
-      "required": ["entity", "profile", "type", "name", "attributes", "parts"],
-      "properties": {
-        "entity": { "$ref": "#/$defs/nonBlank" }, "owner": { "$ref": "#/$defs/nonBlank" },
-        "profile": { "$ref": "#/$defs/nonBlank" }, "type": { "$ref": "#/$defs/nonBlank" },
-        "name": { "$ref": "#/$defs/unicode" }, "attributes": { "$ref": "#/$defs/attrs" },
-        "parts": { "type": "array", "items": { "$ref": "#/$defs/part" } }
-      }
-    },
-    "relEnd": {
-      "type": "object", "additionalProperties": false, "required": ["role", "entity"],
-      "properties": {
-        "role": { "$ref": "#/$defs/nonBlank" }, "entity": { "$ref": "#/$defs/nonBlank" },
-        "part": { "$ref": "#/$defs/nonBlank" }, "multiplicity": { "$ref": "#/$defs/nonBlank" },
-        "roleName": { "$ref": "#/$defs/nonBlank" }
-      }
-    },
+    "element": { "type": "object", "additionalProperties": false, "required": ["entity", "profile", "type", "name", "attributes", "parts"], "properties": { "entity": { "$ref": "#/$defs/nonBlank" }, "owner": { "$ref": "#/$defs/nonBlank" }, "profile": { "$ref": "#/$defs/nonBlank" }, "type": { "$ref": "#/$defs/nonBlank" }, "name": { "$ref": "#/$defs/unicode" }, "attributes": { "$ref": "#/$defs/attrs" }, "parts": { "type": "array", "items": { "$ref": "#/$defs/part" } } } },
+    "relEnd": { "type": "object", "additionalProperties": false, "required": ["role", "entity"], "properties": { "role": { "$ref": "#/$defs/nonBlank" }, "entity": { "$ref": "#/$defs/nonBlank" }, "part": { "$ref": "#/$defs/nonBlank" }, "multiplicity": { "$ref": "#/$defs/nonBlank" }, "roleName": { "$ref": "#/$defs/nonBlank" } } },
     "relation": {
       "type": "object", "additionalProperties": false,
       "required": ["relation", "profile", "type", "attributes", "ends"],
@@ -144,6 +129,13 @@
         "zoneBoxes": { "type": "object", "propertyNames": { "$ref": "#/$defs/unicode" }, "additionalProperties": { "$ref": "#/$defs/box" } },
         "provenance": { "type": "object", "propertyNames": { "$ref": "#/$defs/unicode" }, "additionalProperties": { "enum": ["author", "approximate"] } }
       }
-    }
+    },
+    "metadataEntry": { "type": "object", "additionalProperties": false, "required": ["subject", "kind", "fields", "provenance"], "properties": { "subject": { "type": "string", "pattern": "^(entity|relation|view)/[^/]+$" }, "kind": { "enum": ["entity", "relation", "view"] }, "fields": { "$ref": "#/$defs/metadataFields" }, "provenance": { "type": "object", "additionalProperties": { "$ref": "#/$defs/provenanceRecord" } } } },
+    "metadataFields": { "type": "object", "additionalProperties": false, "properties": { "description": { "type": "array", "items": { "$ref": "#/$defs/descriptionEntry" } }, "alias": { "type": "string", "maxLength": 200 }, "stereotype": { "type": "string", "maxLength": 200 }, "status": { "enum": ["draft", "proposed", "approved", "active", "deprecated", "retired"] }, "version": { "type": "string", "maxLength": 200 }, "phase": { "type": "string", "maxLength": 200 }, "author": { "type": "string", "maxLength": 200 }, "created": { "type": "string" }, "modified": { "type": "string" }, "keywords": { "type": "array", "maxItems": 16, "items": { "type": "string", "maxLength": 40 } }, "taggedValues": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/taggedValue" } }, "documents": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/metadataDocument" } }, "constraints": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/metadataConstraint" } } } },
+    "descriptionEntry": { "type": "object", "additionalProperties": false, "required": ["text"], "properties": { "lang": { "type": "string", "minLength": 1 }, "text": { "type": "string", "maxLength": 8000 } } },
+    "taggedValue": { "type": "object", "additionalProperties": false, "required": ["key", "value"], "properties": { "key": { "type": "string", "minLength": 1 }, "definitionRef": { "type": "string", "minLength": 1 }, "valueKind": { "type": "string", "minLength": 1 }, "lang": { "type": "string", "minLength": 1 }, "value": { "type": "string", "maxLength": 1000 } } },
+    "metadataDocument": { "type": "object", "additionalProperties": false, "required": ["title", "reference"], "properties": { "title": { "type": "string" }, "reference": { "type": "string", "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]://|[A-Za-z0-9][A-Za-z0-9._-]*$)" } } },
+    "metadataConstraint": { "type": "object", "additionalProperties": false, "required": ["kind", "text"], "properties": { "kind": { "enum": ["constraint", "requirement"] }, "text": { "type": "string", "maxLength": 1000 } } },
+    "provenanceRecord": { "type": "object", "additionalProperties": false, "required": ["origin"], "properties": { "origin": { "enum": ["tool-file", "web-export", "manual"] }, "ref": { "type": "string", "minLength": 1 }, "at": { "type": "string" } } }
   }
 }
