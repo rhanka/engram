@@ -13,7 +13,11 @@ const fieldUnit = (valueX: unknown, valueY: unknown, tx: unknown = ["C1#T1", "C2
   unit({ kind: "field-value", fieldPath: "raised_amount", valueX, valueY, tx_locus_ids: tx,
     quotesDigest: D("f"), excerptDigest: D("d"), cardExcerptDigest: D("e") });
 const amount = (value: number): object => ({ value, currency: "EUR" });
-const revokedProxy = (target: object): object => { const r = Proxy.revocable(target, {}); r.revoke(); return r.proxy; };
+const revokedProxy = (target: object): object => {
+  const r = Proxy.revocable(target, {});
+  r.revoke();
+  return r.proxy;
+};
 const withThrowingGetter = (base: Record<string, unknown>, key: string): Record<string, unknown> => {
   const copy = { ...base };
   Object.defineProperty(copy, key, { enumerable: true, configurable: true, get: () => { throw new Error("boom"); } });
@@ -41,8 +45,24 @@ const throwingPair = (): string[] => {
   return pair;
 };
 const subclassPair = (): string[] => new (class extends Array<string> {})("C1#T1", "C2#T1");
-const sparsePair = (): string[] => { const pair: string[] = []; pair.length = 2; pair[1] = "C2#T1"; return pair; };
+const sparsePair = (): string[] => {
+  const pair: string[] = [];
+  pair.length = 2;
+  pair[1] = "C2#T1";
+  return pair;
+};
 const symbolAmount = (): Record<string, unknown> => ({ ...(amount(2) as object), [Symbol("x")]: 1 });
+const withJsonProtoKey = (base: object, protoValue: string): Record<string, unknown> => {
+  const text = JSON.stringify(base).slice(0, -1);
+  return JSON.parse(`${text},"__proto__":${protoValue}}`) as Record<string, unknown>;
+};
+const protoCodec = (protoValue: string): FieldCodec => {
+  const parsed = JSON.parse(`{"__proto__":${protoValue}}`) as Record<string, unknown>;
+  return Object.assign(parsed, {
+    currencies: codec.currencies,
+    roundLabels: codec.roundLabels,
+  }) as unknown as FieldCodec;
+};
 it("extension_unit_never_throws", () => {
   const badUnits: unknown[] = [revokedProxy({}), withThrowingGetter(classUnit, "sourceSha256"), withThrowingGetter(classUnit, "kind"),
     { ...pairUnit, tx_locus_ids: throwingPair() }, { ...classUnit, eventType: undefined }];
@@ -77,6 +97,20 @@ it("extension_unit_closed_pair_array", () => {
     expect(parseExtKeyUnit({ ...pairUnit, tx_locus_ids: tx }, codec).ok).toBe(false);
     expect(parseExtKeyUnit(fieldUnit(amount(1), amount(2), tx), codec).ok).toBe(false);
   }
+});
+it("extension_unit_closed_proto_key", () => {
+  const badUnits: unknown[] = [
+    withJsonProtoKey(classUnit, "1"),
+    withJsonProtoKey(classUnit, '{"x":1}'),
+  ];
+  for (const bad of badUnits) {
+    expect(parseExtKeyUnit(bad, codec).ok).toBe(false);
+  }
+  for (const protoValue of ["1", '{"x":1}']) {
+    expect(parseExtKeyUnit(classUnit, protoCodec(protoValue)).ok).toBe(false);
+  }
+  expect(parseExtKeyUnit(fieldUnit(withJsonProtoKey(amount(1), "1"), amount(2)), codec).ok).toBe(false);
+  expect(parseExtKeyUnit(fieldUnit(amount(1), withJsonProtoKey(amount(2), '{"x":1}')), codec).ok).toBe(false);
 });
 it("extension_field_valueY_and_absence_scope", () => {
   expect(parseExtKeyUnit(fieldUnit(amount(1), amount(-1)), codec).ok).toBe(false);
