@@ -9,6 +9,7 @@ import {
   admitExtensionElement, attrKey, collectExtensionIdentifiers, diagSort, localNameOf, refusedDiag, sealXmiExtensions,
   type XmiAdmitDiagnostic,
 } from "./xmi-admit-metadata.js";
+import { XMI_SCHEMA_BYTE_EVIDENCE, checkSchemaByteEvidence, schemaPinOf } from "./xmi-schema-pin.js";
 import {
   nextScope, resolveXmiType, validateXmiOptions,
   type XmiAdmitOptions, type XmiAdmitResult, type XmiBoundItem,
@@ -28,8 +29,12 @@ const elementKey = (el: XmlElement): string => {
 export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmitResult {
   const optCheck = validateXmiOptions(options);
   if (optCheck) return optCheck;
-  const pinCheck = verifyXmiInventoryPins(options?.pins === undefined ? XMI_INVENTORY_PINS : options.pins);
+  const pins = options?.pins === undefined ? XMI_INVENTORY_PINS : options.pins;
+  const pinCheck = verifyXmiInventoryPins(pins);
   if (pinCheck.status !== "ok") return pinCheck;
+  const schemaBytes = options?.schemaByteEvidence ?? XMI_SCHEMA_BYTE_EVIDENCE;
+  const schemaCheck = checkSchemaByteEvidence(pins.descriptorDigest, schemaBytes);
+  if (schemaCheck !== undefined) return schemaCheck;
   if (options?.state !== undefined) {
     const stateCheck = assertStateHasNoExtensions(options.state, STATE_EXPECT);
     if (stateCheck.status !== "ok") return stateCheck;
@@ -123,7 +128,8 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
   const sealed = sealXmiExtensions(extensions, sealingBindings, { dialect: "xmi-2.5.1", tool, derived: [...derivedExempt] });
   if (sealed.status !== "ok") return sealed;
   return {
-    status: "ok", target: { xmiVersion: "2.5.1", umlVersion: "2.5.1", tool }, root, verdicts: dupRes.verdicts, bound, unbound, holder: sealed.holder,
+    status: "ok", target: { xmiVersion: "2.5.1", umlVersion: "2.5.1", tool }, schemaPin: schemaPinOf(pins.descriptorDigest, schemaBytes),
+    root, verdicts: dupRes.verdicts, bound, unbound, holder: sealed.holder,
     ...(nextState !== undefined ? { state: nextState } : {}), ...(sealingBindings !== undefined ? { bindings: effectiveBindings } : {}),
   };
 }
