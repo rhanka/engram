@@ -67,6 +67,8 @@ export type CoreRederiveResult =
 
 const sha256 = (data: string | Uint8Array): string => createHash("sha256").update(data).digest("hex");
 const pathFromLine = (line: string): string => line.split("\t")[1] ?? "";
+const isHostileExtra = (v: unknown): boolean => { try { JSON.stringify(v); return typeof v === "bigint" || typeof v === "function" || typeof v === "symbol"; } catch { return true; } };
+const hasHostileExtra = (obj: object, allowed: ReadonlySet<string>): boolean => Object.entries(obj).some(([k, v]) => !allowed.has(k) && isHostileExtra(v));
 
 function splitLines(bytes: Uint8Array): string[] {
   const text = Buffer.from(bytes).toString("utf8");
@@ -113,13 +115,15 @@ export function sameRecords(
 
 function validWriter(w: unknown): w is WriterOutput {
   if (!w || typeof w !== "object") return false;
+  if (hasHostileExtra(w, new Set(["writerId", "modelFamily", "matchedRefIds"]))) return false;
   const rec = w as Partial<WriterOutput>;
-  if (typeof rec.writerId !== "string" || rec.writerId.length === 0 || hasUnpairedSurrogate(rec.writerId)) return false;
+  if (typeof rec.writerId !== "string" || rec.writerId.trim().length === 0 || hasUnpairedSurrogate(rec.writerId)) return false;
   if (typeof rec.modelFamily !== "string" || rec.modelFamily.trim().length === 0 || hasUnpairedSurrogate(rec.modelFamily)) return false;
-  return Array.isArray(rec.matchedRefIds) && rec.matchedRefIds.every((id) => typeof id === "string" && id.length > 0 && !hasUnpairedSurrogate(id));
+  return Array.isArray(rec.matchedRefIds) && rec.matchedRefIds.every((id) => typeof id === "string" && id.trim().length > 0 && !hasUnpairedSurrogate(id));
 }
 
 export function compareCoreRederivation(writerA: WriterOutput, writerB: WriterOutput): CoreRederiveResult {
+  try {
   if (!validWriter(writerA) || !validWriter(writerB)) {
     return { ok: false, code: "refstd-input-invalid", message: "invalid writer output" };
   }
@@ -148,4 +152,5 @@ export function compareCoreRederivation(writerA: WriterOutput, writerB: WriterOu
     return { ok: false, code: "refstd-rederivation-diverges", message: msg, receipt, annexDigest };
   }
   return { ok: true, value: { receipt, sharedMatches } };
+  } catch { return { ok: false, code: "refstd-input-invalid", message: "unreadable or unserializable input" }; }
 }

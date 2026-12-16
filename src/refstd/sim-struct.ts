@@ -33,6 +33,8 @@ const isCleanStr = (v: unknown, nonEmpty = false): v is string =>
 const isOptStrArr = (v: unknown, nonEmpty: boolean): boolean =>
   v === undefined || (Array.isArray(v) && v.every((s) => isCleanStr(s, nonEmpty)));
 const isNonNegInt = (v: unknown, min = 0): boolean => typeof v === "number" && Number.isSafeInteger(v) && v >= min;
+const isHostileExtra = (v: unknown): boolean => { try { JSON.stringify(v); return typeof v === "bigint" || typeof v === "function" || typeof v === "symbol"; } catch { return true; } };
+const hasHostileExtra = (obj: object, allowed: ReadonlySet<string>): boolean => Object.entries(obj).some(([k, v]) => !allowed.has(k) && isHostileExtra(v));
 
 function localName(qnameOrPath: string): string {
   const owner = /^[TEA]\{[^}]*\}([^/]+)$/.exec(qnameOrPath);
@@ -54,16 +56,16 @@ function validateInputs(coreElements: unknown, coreEdges: unknown, limits: unkno
   if (!Array.isArray(coreElements)) return "coreElements must be an array";
   for (const el of coreElements) {
     const r = (el ?? null) as { id?: unknown; name?: unknown; tokens?: unknown; independentCitations?: unknown } | null;
-    if (!r || typeof r !== "object" || !isCleanStr(r.id, true) || !isCleanStr(r.name, true) || !isOptStrArr(r.tokens, true) || !isOptStrArr(r.independentCitations, false)) {
+    if (!r || typeof r !== "object" || hasHostileExtra(r, new Set(["id", "name", "tokens", "independentCitations"])) || !isCleanStr(r.id, true) || !isCleanStr(r.name, true) || !isOptStrArr(r.tokens, true) || !isOptStrArr(r.independentCitations, false)) {
       return "invalid core element";
     }
   }
   if (!Array.isArray(coreEdges)) return "coreEdges must be an array";
   for (const edge of coreEdges) {
     const e = (edge ?? null) as { parent?: unknown; child?: unknown } | null;
-    if (!e || typeof e !== "object" || !isCleanStr(e.parent, true) || !isCleanStr(e.child, true)) return "invalid core edge";
+    if (!e || typeof e !== "object" || hasHostileExtra(e, new Set(["parent", "child"])) || !isCleanStr(e.parent, true) || !isCleanStr(e.child, true)) return "invalid core edge";
   }
-  if (!limits || typeof limits !== "object") return "limits must be an object";
+  if (!limits || typeof limits !== "object" || hasHostileExtra(limits, new Set(["maxRareTokenOverlap", "maxEdgeOverlap", "maxRareDocFreq", "minTokenLength", "commonTokens"]))) return "limits must be an object";
   const l = limits as Record<string, unknown>;
   if (!isNonNegInt(l.maxRareTokenOverlap) || !isNonNegInt(l.maxEdgeOverlap)) return "invalid overlap limits";
   if ((l.maxRareDocFreq !== undefined && !isNonNegInt(l.maxRareDocFreq, 1)) || (l.minTokenLength !== undefined && !isNonNegInt(l.minTokenLength, 1)) || !isOptStrArr(l.commonTokens, false)) {
@@ -113,6 +115,7 @@ function extractRefStructure(records: readonly DeclarationRecord[]): { ok: true;
 }
 
 export function checkStructSimilarity(coreElements: readonly CoreStructElement[], coreEdges: readonly StructEdge[], refRecords: readonly DeclarationRecord[], limits: SimStructLimits): SimStructResult {
+  try {
   const err = validateInputs(coreElements, coreEdges, limits);
   if (err) return { ok: false, code: "refstd-input-invalid", message: err };
   const refDigestRes = recordDigest(refRecords);
@@ -121,19 +124,19 @@ export function checkStructSimilarity(coreElements: readonly CoreStructElement[]
   if (!refStruct.ok) return { ok: false, code: refStruct.code, message: refStruct.message };
   const minLen = limits.minTokenLength ?? 3, maxFreq = limits.maxRareDocFreq ?? 1;
   const common = new Set((limits.commonTokens ?? []).map((t) => t.toLowerCase()));
-  const coreFreq = new Map<string, number>(), refFreq = new Map<string, number>();
+  const coreTokens = new Set<string>(), refFreq = new Map<string, number>();
   const uncitedIdMatches: { coreId: string; matchedRefId: string }[] = [];
   for (const el of coreElements) {
-    bumpFreq(coreFreq, [el.name, ...(el.tokens ?? [])].flatMap((t) => splitTokens(t, minLen, common)));
+    for (const t of [el.name, ...(el.tokens ?? [])].flatMap((t) => splitTokens(t, minLen, common))) coreTokens.add(t);
     const normName = el.name.trim().toLowerCase();
     if (refStruct.refIds.has(normName) && !(el.independentCitations ?? []).some((c) => c.trim().length > 0)) {
       uncitedIdMatches.push({ coreId: el.id, matchedRefId: normName });
     }
   }
   for (const dName of refStruct.declNames) bumpFreq(refFreq, splitTokens(dName, minLen, common));
-  const rareTokenOverlaps = [...coreFreq.entries()]
-    .filter(([t, cf]) => cf <= maxFreq && (refFreq.get(t) ?? 0) >= 1 && (refFreq.get(t) ?? 0) <= maxFreq)
-    .map(([t]) => t).sort(compareCodePoints);
+  const rareTokenOverlaps = [...coreTokens]
+    .filter((t) => { const rf = refFreq.get(t) ?? 0; return rf >= 1 && rf <= maxFreq; })
+    .sort(compareCodePoints);
   const edgeOverlaps = coreEdges
     .map((e) => ({ parent: e.parent.trim().toLowerCase(), child: e.child.trim().toLowerCase() }))
     .filter((e) => refStruct.refEdges.has(`${e.parent}\0${e.child}`))
@@ -145,9 +148,10 @@ export function checkStructSimilarity(coreElements: readonly CoreStructElement[]
   const receipt: L3StructReceipt = {
     kind: "L3", check: "sim-struct", verdict: failFlag ? "fail" : "pass",
     counts: { coreElements: coreElements.length, refIdentifiers: refStruct.refIds.size, refEdges: refStruct.refEdges.size, rareTokenOverlaps: rareTokenOverlaps.length, edgeOverlaps: edgeOverlaps.length, uncitedIdMatches: uncitedIdMatches.length },
-    inputDigests: { core: sha256(JSON.stringify({ coreElements, coreEdges })), reference: refDigestRes.value, limits: sha256(JSON.stringify({ ...limits, commonTokens: [...common].sort(compareCodePoints) })) },
+    inputDigests: { core: sha256(JSON.stringify({ coreElements: coreElements.map((el) => ({ id: el.id, name: el.name, tokens: el.tokens ?? [], independentCitations: el.independentCitations ?? [] })), coreEdges: coreEdges.map((e) => ({ parent: e.parent, child: e.child })) })), reference: refDigestRes.value, limits: sha256(JSON.stringify({ maxRareTokenOverlap: limits.maxRareTokenOverlap, maxEdgeOverlap: limits.maxEdgeOverlap, maxRareDocFreq: limits.maxRareDocFreq ?? null, minTokenLength: limits.minTokenLength ?? null, commonTokens: [...common].sort(compareCodePoints) })) },
     annexDigest,
   };
   if (failFlag) return { ok: false, code: "refstd-similarity-unexplained", message: "structural similarity exceeds limits or uncited id match", receipt, annexDigest };
   return { ok: true, value: { receipt, annex } };
+  } catch { return { ok: false, code: "refstd-input-invalid", message: "unreadable or unserializable input" }; }
 }
