@@ -19,7 +19,7 @@ const CHILDREN = new Map<string, readonly string[]>([
   ["elements", ["element"]], ["relationships", ["relationship"]], ["diagrams", ["diagram"]],
   ["element", ["name", "documentation", "properties"]], ["relationship", ["name", "documentation", "properties"]],
   ["diagram", ["name", "documentation", "properties", "node", "connection"]],
-  ["node", ["bounds", "style"]], ["connection", ["bendpoint", "style"]],
+  ["node", ["node", "bounds", "style"]], ["connection", ["bendpoint", "style"]],
   ["properties", ["property"]], ["propertyDefinitions", ["propertyDefinition"]],
   ["propertyDefinition", ["name", "documentation", "properties"]], ["property", ["value"]],
 ]);

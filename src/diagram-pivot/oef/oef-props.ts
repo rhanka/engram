@@ -14,7 +14,8 @@ import type { SparxBindingDialect } from "../sparx-ids-dup.js";
 import type { XmlElement } from "../xml-read.js";
 import { OEF_NAMESPACE } from "./oef-detect.js";
 
-export interface OefDefinition { readonly name: string; readonly type: string }
+export interface OefDefinition { readonly identifier: string; readonly name: string; readonly type: string; readonly lang?: string }
+export interface OefNameFact { readonly subject: string; readonly text: string; readonly seq: number; readonly lang?: string }
 export interface OefPropertyFact { readonly key: string; readonly text: string; readonly seq: number; readonly lang?: string; readonly definitionRef?: string; readonly valueKind?: string }
 export interface OefDescriptionFact { readonly text: string; readonly seq: number; readonly lang?: string }
 export interface OefSubjectFacts { readonly descriptions: readonly OefDescriptionFact[]; readonly properties: readonly OefPropertyFact[] }
@@ -35,20 +36,25 @@ const langOf = (node: XmlElement): string | undefined => node.attributes.find((a
 function nextSeq(counters: OefCounters, key: string): number { const at = counters.get(key) ?? 0; counters.set(key, at + 1); return at; }
 
 /** Every declared property definition by identifier, read before any property
- * so a definition-typed property keeps its declared name and kind. */
-export function collectOefDefinitions(root: XmlElement): ReadonlyMap<string, OefDefinition> {
+ * so a definition-typed property keeps its declared name and kind, and unused
+ * definitions survive intact rather than only as a count. Stops at foreign
+ * boundaries and refuses missing/duplicate identifiers or orphan metadata. */
+export function collectOefDefinitions(root: XmlElement, diagnostics: CodecDiagnostic[]): ReadonlyMap<string, OefDefinition> {
   const out = new Map<string, OefDefinition>();
-  const walk = (node: XmlElement): void => {
-    if (node.namespaceURI === OEF_NAMESPACE && local(node.name) === "propertyDefinition") {
-      const id = oefAttr(node, "identifier");
-      if (id !== undefined && !out.has(id)) {
-        const declared = oefChildren(node, "name")[0];
-        out.set(id, { name: declared === undefined ? id : oefText(declared), type: oefAttr(node, "type") ?? "string" });
-      }
+  const walk = (node: XmlElement, parent: string): void => {
+    if (node.namespaceURI !== OEF_NAMESPACE) return;
+    const name = local(node.name);
+    if (name === "propertyDefinition" && parent === "propertyDefinitions") {
+      const id = plainAttr(node, "identifier");
+      if (id === undefined || id === "") { diagnostics.push(invalid("propertyDefinition/@identifier", "a property definition names its identifier")); return; }
+      if (out.has(id)) { diagnostics.push(invalid("propertyDefinition/@identifier", `duplicate property definition identifier: ${id}`)); return; }
+      for (const stray of ["documentation", "properties"] as const) if (oefChildren(node, stray).length > 0) diagnostics.push({ kind: "refused", code: "codec-metadata-subject-unresolved", path: `propertyDefinition.${stray}`, message: "metadata on a property definition has no facet subject and is refused, never dropped" });
+      const declared = oefChildren(node, "name")[0], lang = declared === undefined ? undefined : langOf(declared);
+      out.set(id, Object.freeze({ identifier: id, name: declared === undefined ? id : oefText(declared), type: plainAttr(node, "type") ?? "string", ...(lang === undefined ? {} : { lang }) }));
     }
-    for (const c of node.children) if (typeof c !== "string") walk(c);
+    for (const c of node.children) if (typeof c !== "string") walk(c, name);
   };
-  walk(root);
+  walk(root, "");
   return out;
 }
 
@@ -68,7 +74,11 @@ export const oefNodeRefs = (diagram: readonly string[], element: readonly string
 /** The pivot key a subject's refs recompute: domain-separated from the
  * derived source identifier, so a key never equals a tool identifier. */
 export const oefPivotKeyOf = (kind: string, refs: readonly string[]): string => `${kind}:${deriveSourceId("exchange-3.1" as SparxBindingDialect, ["pivot", kind, ...refs])}`;
-export const oefNamesOf = (node: XmlElement): readonly string[] => oefChildren(node, "name").map(oefText);
+export const oefNamesOf = (node: XmlElement, subject: string, diagnostics: CodecDiagnostic[]): readonly OefNameFact[] => {
+  const nodes = oefChildren(node, "name");
+  if (nodes.length > 1) diagnostics.push(invalid(`${subject}.name`, "at most one name is admitted per subject"));
+  return Object.freeze(nodes.map((n, seq) => { const lang = langOf(n); return Object.freeze({ subject, text: oefText(n), seq, ...(lang === undefined ? {} : { lang }) }); }));
+};
 export const oefNumOf = (node: XmlElement, name: string, path: string, diagnostics: CodecDiagnostic[]): number => { const raw = oefAttr(node, name), n = raw === undefined ? Number.NaN : Number(raw); if (!Number.isFinite(n)) diagnostics.push(invalid(`${path}/@${name}`, `${name} is a finite number`)); return Object.is(n, -0) ? 0 : n; };
 /** Every value one host's properties carry. A property naming neither a key
  * nor a declared definition refuses by name (A-O2's rule), never drops. */
@@ -79,9 +89,9 @@ export function propertyFactsOf(host: XmlElement, definitions: ReadonlyMap<strin
     const key = plainAttr(node, "key") ?? definition?.name;
     if (key === undefined) { diagnostics.push(invalid(`${subjectKey}.property`, "a property names a key or a declared property definition")); continue; }
     const values: { readonly text: string; readonly lang?: string }[] = [];
-    const inline = plainAttr(node, "value");
-    if (inline !== undefined) values.push({ text: inline });
-    for (const value of oefChildren(node, "value")) { const lang = langOf(value); values.push(lang === undefined ? { text: oefText(value) } : { text: oefText(value), lang }); }
+    const inline = plainAttr(node, "value"), propLang = langOf(node);
+    if (inline !== undefined) values.push(propLang === undefined ? { text: inline } : { text: inline, lang: propLang });
+    for (const value of oefChildren(node, "value")) { const lang = langOf(value) ?? propLang; values.push(lang === undefined ? { text: oefText(value) } : { text: oefText(value), lang }); }
     for (const value of values) {
       const seq = nextSeq(counters, `${subjectKey}|${ref ?? key}|${value.lang ?? ""}`);
       out.push(Object.freeze({ key, text: value.text, seq, ...(value.lang === undefined ? {} : { lang: value.lang }), ...(ref === undefined ? {} : { definitionRef: ref }), ...(definition === undefined ? {} : { valueKind: definition.type }) }));
