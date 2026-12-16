@@ -26,11 +26,14 @@ const sha256 = (data: string): string => createHash("sha256").update(data, "utf8
 const tokenizeWords = (text: string): string[] => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) as string[] | null) ?? [];
 const isCleanStr = (v: unknown, nonEmpty = false): v is string =>
   typeof v === "string" && (!nonEmpty || v.length > 0) && !hasUnpairedSurrogate(v);
+const isHostileExtra = (v: unknown): boolean => { try { JSON.stringify(v); return typeof v === "bigint" || typeof v === "function" || typeof v === "symbol"; } catch { return true; } };
+const hasHostileExtra = (obj: object, allowed: ReadonlySet<string>): boolean => Object.entries(obj).some(([k, v]) => !allowed.has(k) && isHostileExtra(v));
+const hasContent = (v: unknown): boolean => typeof v === "string" ? v.trim().length > 0 : Array.isArray(v) ? v.length > 0 : v != null && typeof v === "object" ? Object.keys(v).length > 0 : v != null;
 
 function validateEntries(entries: unknown, label: string): readonly TextEntry[] | string {
   if (!Array.isArray(entries)) return `${label} must be an array`;
   for (const item of entries) {
-    if (!item || typeof item !== "object") return `${label} entry must be an object`;
+    if (!item || typeof item !== "object" || hasHostileExtra(item, new Set(["id", "text"]))) return `${label} entry must be an object`;
     const rec = item as { id?: unknown; text?: unknown };
     if (!isCleanStr(rec.id, true) || !isCleanStr(rec.text)) return `${label} entry id or text invalid`;
   }
@@ -61,11 +64,12 @@ function longestSharedRun(a: readonly string[], b: readonly string[]): { len: nu
 }
 
 export function checkTextSimilarity(core: readonly TextEntry[], reference: readonly TextEntry[], limits: SimTextLimits): SimTextResult {
+  try {
   const cVal = validateEntries(core, "core");
   if (typeof cVal === "string") return { ok: false, code: "refstd-input-invalid", message: cVal };
   const rVal = validateEntries(reference, "reference");
   if (typeof rVal === "string") return { ok: false, code: "refstd-input-invalid", message: rVal };
-  if (!limits || typeof limits !== "object" || !Number.isSafeInteger(limits.maxWordRun) || limits.maxWordRun < 0) {
+  if (!limits || typeof limits !== "object" || hasHostileExtra(limits, new Set(["maxWordRun"])) || !Number.isSafeInteger(limits.maxWordRun) || limits.maxWordRun < 0) {
     return { ok: false, code: "refstd-input-invalid", message: "limits.maxWordRun must be a non-negative safe integer" };
   }
   const coreToks = cVal.map((e) => ({ id: e.id, words: tokenizeWords(e.text) }));
@@ -96,6 +100,7 @@ export function checkTextSimilarity(core: readonly TextEntry[], reference: reado
     return { ok: false, code: "refstd-similarity-unexplained", message: "shared word run exceeds limit", receipt, annexDigest };
   }
   return { ok: true, value: { receipt, annex } };
+  } catch { return { ok: false, code: "refstd-input-invalid", message: "unreadable or unserializable input" }; }
 }
 
 export function checkReceiptNoText(
@@ -103,6 +108,7 @@ export function checkReceiptNoText(
   sourceTexts: readonly string[],
   minWordRun = 4,
 ): { readonly ok: true; readonly value: true } | { readonly ok: false; readonly code: "refstd-input-invalid" | "refstd-receipt-text-forbidden"; readonly message: string } {
+  try {
   if (!receipt || typeof receipt !== "object" || Array.isArray(receipt)) {
     return { ok: false, code: "refstd-input-invalid", message: "receipt must be a plain object" };
   }
@@ -121,16 +127,17 @@ export function checkReceiptNoText(
       strings.push(node);
       return null;
     }
-    if (!node || typeof node !== "object" || seen.has(node)) return null;
+    if (!node || typeof node !== "object") return typeof node === "bigint" || typeof node === "function" || typeof node === "symbol" ? "invalid receipt value" : null;
+    if (seen.has(node)) return "invalid circular receipt";
     seen.add(node);
     if (Array.isArray(node)) {
       for (const item of node) { const err = walk(item); if (err) return err; }
       return null;
     }
     for (const [k, v] of Object.entries(node)) {
-      if (FORBIDDEN_TEXT_KEYS.has(k.toLowerCase()) && typeof v === "string" && v.trim().length > 0) {
-        return `forbidden text field "${k}" in receipt`;
-      }
+      if (FORBIDDEN_TEXT_KEYS.has(k.toLowerCase()) && hasContent(v)) return `forbidden text field "${k}" in receipt`;
+      const keyWords = tokenizeWords(k);
+      if (keyWords.length >= minWordRun && srcWords.some((sw) => longestSharedRun(keyWords, sw).len >= minWordRun)) return "receipt contains source text run";
       const err = walk(v);
       if (err) return err;
     }
@@ -147,4 +154,5 @@ export function checkReceiptNoText(
     }
   }
   return { ok: true, value: true };
+  } catch { return { ok: false, code: "refstd-input-invalid", message: "unreadable receipt input" }; }
 }
