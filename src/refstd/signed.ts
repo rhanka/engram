@@ -1,5 +1,7 @@
 import { KeyObject, createPrivateKey, createPublicKey, generateKeyPairSync, sign as cryptoSign, verify as cryptoVerify } from "node:crypto";
 import { canonicalizeJcs } from "../../engram-memory/dist/canonical-json.js";
+/** Re-exported so reference-standard tests canonicalize through this module, never the memory package directly. */
+export { canonicalizeJcs };
 
 export const RECEIPT_FORMAT = "engram.refstd-receipt/1";
 export const RATIFICATION_FORMAT = "engram.refstd-list-ratification/1";
