@@ -92,8 +92,9 @@ describe("MH2 dialect-qualified bindings, substitution and leak gate", () => {
     expect(opened.status).toBe("ok");
     if (opened.status === "ok") expect(opened.bindings).toEqual(bindings);
     const remapped = sealMetadataBindings(sealed.state, "xmi", "1", bindOk([], KEY1, "entity/ent-2") as MetadataBindings);
-    expect(remapped.status === "refused");
-    if (remapped.status === "refused") expect(remapped.diagnostics.map((d) => d.code)).toContain("codec-binding-conflict");
+    expect(remapped.status).toBe("refused");
+    if (remapped.status !== "refused") throw new Error("sealed remap was not refused");
+    expect(remapped.diagnostics.map((d) => d.code)).toEqual(["codec-binding-conflict"]);
     const doc: AnyDoc = { elements: [{ entity: "ent-1", attributes: { note: `<ext id="entity/ent-1"/>` } }] };
     expect(canonicalBytes(doc)).not.toContain("elem::42/alpha");
   });
