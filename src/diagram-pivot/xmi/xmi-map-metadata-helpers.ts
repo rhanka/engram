@@ -84,10 +84,12 @@ export function readTagItem(el: XmlElement, ref: string, strict: boolean, mapped
 }
 /** A UML Constraint carries its expression in the body of its OpaqueExpression
  * specification, one level below the rule; `bodyOf` already reads a direct
- * `<body>`, so the nested body is the same field, not a new one. */
+ * `<body>`, so the nested body is the same field, not a new one. A blank body at
+ * either level is no text at all, so the rule's name decides, as before. */
+const nonBlank = (value: string | undefined): string | undefined => (value !== undefined && value.trim() !== "" ? value : undefined);
 export const constraintTextOf = (el: XmlElement): string | undefined => {
-  const spec = kids(el, "specification")[0], nested = spec === undefined ? undefined : bodyOf(spec);
-  return attr(el, "text") ?? attr(el, "description") ?? (nested === undefined || nested.trim() === "" ? bodyOf(el) ?? attr(el, "name") : nested);
+  const spec = kids(el, "specification")[0], nested = spec === undefined ? undefined : nonBlank(bodyOf(spec));
+  return attr(el, "text") ?? attr(el, "description") ?? nested ?? nonBlank(bodyOf(el)) ?? attr(el, "name");
 };
 export function readConstraintItem(el: XmlElement, ref: string, constraints: PivotMetadataConstraint[], provenance: Record<string, PivotMetadataProvenance>, diagnostics: CodecDiagnostic[]): void {
   const kind = attr(el, "kind") ?? attr(el, "type"), text = constraintTextOf(el);
