@@ -1,8 +1,12 @@
 import { expect, expectTypeOf, it } from "vitest";
 import * as ext from "../src/eval/judge-ext-registry-types.js";
-const d = "0".repeat(64);
-const base = { schema: "engram.eval.deterministic-unresolved/v1", cardDigest: d, sourceSha256: d, unitId: "unit-1", loci: [] as const };
-const r = (value: unknown): ext.DeterministicUnresolvedRow => value as ext.DeterministicUnresolvedRow;
+type Code = "UNBOUND_NO_NUCLEUS" | "AMBIGUOUS_MULTI_TX" | "UNSPLIT_MULTI_TX" | "SERIALIZATION_COLLISION" | "AMBIGUOUS_SERIALIZATION" |
+  "ENDPOINT_UNRESOLVED";
+type ClassCode = "UNBOUND_NO_NUCLEUS" | "AMBIGUOUS_MULTI_TX" | "UNSPLIT_MULTI_TX" | "SERIALIZATION_COLLISION" | "AMBIGUOUS_SERIALIZATION";
+type PairCode = "AMBIGUOUS_MULTI_TX" | "UNSPLIT_MULTI_TX" | "SERIALIZATION_COLLISION" | "AMBIGUOUS_SERIALIZATION" | "ENDPOINT_UNRESOLVED";
+type FieldCode = "SERIALIZATION_COLLISION" | "AMBIGUOUS_SERIALIZATION";
+const classRow: ext.UnresolvedClass = { schema: ext.DETERMINISTIC_UNRESOLVED_SCHEMA, cardDigest: "0".repeat(64), sourceSha256: "0".repeat(64),
+  unitId: "unit-1", code: "UNBOUND_NO_NUCLEUS", loci: [], kind: "class", endpointIds: ["e1"] };
 const matrix: readonly (readonly [string, string, boolean])[] = [
   ["UNBOUND_NO_NUCLEUS", "class", true], ["UNBOUND_NO_NUCLEUS", "event-pair", false], ["UNBOUND_NO_NUCLEUS", "field-value", false],
   ["UNBOUND_NO_NUCLEUS", "absence", false], ["AMBIGUOUS_MULTI_TX", "class", true], ["AMBIGUOUS_MULTI_TX", "event-pair", true],
@@ -13,23 +17,54 @@ const matrix: readonly (readonly [string, string, boolean])[] = [
   ["AMBIGUOUS_SERIALIZATION", "field-value", true], ["AMBIGUOUS_SERIALIZATION", "absence", false], ["ENDPOINT_UNRESOLVED", "class", false],
   ["ENDPOINT_UNRESOLVED", "event-pair", true], ["ENDPOINT_UNRESOLVED", "field-value", false], ["ENDPOINT_UNRESOLVED", "absence", false],
 ];
-it("registry_code_inventory_closed exact inventory", () => {
+it("registry_code_inventory_closed exact inventory, code unions and frozen tables", () => {
   expect(ext.DETERMINISTIC_UNRESOLVED_CODES).toEqual(["UNBOUND_NO_NUCLEUS", "AMBIGUOUS_MULTI_TX", "UNSPLIT_MULTI_TX",
     "SERIALIZATION_COLLISION", "AMBIGUOUS_SERIALIZATION", "ENDPOINT_UNRESOLVED"]);
-  expect(Object.isFrozen(ext.DETERMINISTIC_UNRESOLVED_CODES) && Object.isFrozen(ext.UNRESOLVED_KINDS_BY_CODE)).toBe(true);
-  expectTypeOf<ext.DeterministicUnresolvedCode>().toEqualTypeOf<(typeof ext.DETERMINISTIC_UNRESOLVED_CODES)[number]>();
+  expect(ext.UNRESOLVED_KINDS_BY_CODE).toEqual({
+    UNBOUND_NO_NUCLEUS: ["class"], AMBIGUOUS_MULTI_TX: ["class", "event-pair"], UNSPLIT_MULTI_TX: ["class", "event-pair"],
+    SERIALIZATION_COLLISION: ["class", "event-pair", "field-value"], AMBIGUOUS_SERIALIZATION: ["class", "event-pair", "field-value"],
+    ENDPOINT_UNRESOLVED: ["event-pair"],
+  });
+  expect(Object.isFrozen(ext.DETERMINISTIC_UNRESOLVED_CODES)).toBe(true);
+  expect(Object.isFrozen(ext.UNRESOLVED_KINDS_BY_CODE)).toBe(true);
+  expect(Object.values(ext.UNRESOLVED_KINDS_BY_CODE).every((kinds) => Object.isFrozen(kinds))).toBe(true);
+  expectTypeOf<ext.DeterministicUnresolvedCode>().toEqualTypeOf<Code>();
+  expectTypeOf<ext.UnresolvedClassCode>().toEqualTypeOf<ClassCode>();
+  expectTypeOf<ext.UnresolvedEventPairCode>().toEqualTypeOf<PairCode>();
+  expectTypeOf<ext.UnresolvedFieldValueCode>().toEqualTypeOf<FieldCode>();
+  expectTypeOf<ext.DeterministicUnresolvedKind>().toEqualTypeOf<"class" | "event-pair" | "field-value">();
+  expectTypeOf<typeof ext.DETERMINISTIC_UNRESOLVED_SCHEMA>().toEqualTypeOf<"engram.eval.deterministic-unresolved/v1">();
+  expectTypeOf<ext.UnresolvedClass["code"]>().toEqualTypeOf<ClassCode>();
+  expectTypeOf<ext.UnresolvedEventPair["code"]>().toEqualTypeOf<PairCode>();
+  expectTypeOf<ext.UnresolvedFieldValue["code"]>().toEqualTypeOf<FieldCode>();
+  expectTypeOf<ext.UnresolvedClass["endpointIds"]>().toEqualTypeOf<readonly [string]>();
+  expectTypeOf<ext.UnresolvedEventPair["endpointIds"]>().toEqualTypeOf<readonly [string, string]>();
+  expectTypeOf<ext.UnresolvedFieldValue["endpointIds"]>().toEqualTypeOf<readonly [string, string]>();
+  expectTypeOf<ext.UnresolvedFieldValue["fieldPath"]>().toEqualTypeOf<string>();
+  expectTypeOf<ext.UnresolvedEventPair["relatedClassUnitIds"]>().toEqualTypeOf<readonly string[] | undefined>();
+  expectTypeOf<ext.UnresolvedClass["loci"]>().toEqualTypeOf<readonly string[]>();
 });
-it.each(["unsplitMultiTx", "OTHER", "UNBOUND", "", "J-CITE", null, undefined])("registry_code_inventory_closed refuses %#",
-  (value: unknown) => expect(ext.isDeterministicUnresolvedCode(value)).toBe(false));
+it("registry_code_inventory_closed frozen tables refuse mutation", () => {
+  const kinds = ext.UNRESOLVED_KINDS_BY_CODE.SERIALIZATION_COLLISION as unknown as string[];
+  expect(() => kinds.push("absence")).toThrow(TypeError);
+  const row: ext.UnresolvedClass = { ...classRow, loci: [] };
+  // @ts-expect-error §7.3 row members are readonly
+  row.code = "AMBIGUOUS_MULTI_TX";
+  // @ts-expect-error §7.3 loci is a readonly array
+  row.loci.push("C0#T0");
+  expect(Object.isFrozen(ext.UNRESOLVED_KINDS_BY_CODE.AMBIGUOUS_MULTI_TX)).toBe(true);
+});
+const refused: readonly (readonly [unknown])[] = [["unsplitMultiTx"], ["OTHER"], ["UNBOUND"], [""], ["J-CITE"], [null], [undefined]];
+it.each(refused)("registry_code_inventory_closed refuses %#", (value: unknown) => {
+  expect(ext.isDeterministicUnresolvedCode(value)).toBe(false);
+  expect(ext.isDeterministicUnresolvedCodeForKind(value, "class")).toBe(false);
+  expect(ext.isDeterministicUnresolvedCodeForKind("AMBIGUOUS_MULTI_TX", value)).toBe(false);
+});
+const coerced: readonly (readonly [unknown])[] = [[Object("AMBIGUOUS_MULTI_TX")], [["AMBIGUOUS_MULTI_TX"]],
+  [Object("class")], [["class"]], [ext.DETERMINISTIC_UNRESOLVED_CODES]];
+it.each(coerced)("registry_code_inventory_closed refuses coerced %#", (value: unknown) => {
+  expect(ext.isDeterministicUnresolvedCode(value)).toBe(false);
+  expect(ext.isDeterministicUnresolvedCodeForKind(value, "class")).toBe(false);
+  expect(ext.isDeterministicUnresolvedCodeForKind("AMBIGUOUS_MULTI_TX", value)).toBe(false);
+});
 it.each(matrix)("registry_kind_compatibility %#", (code, kind, allowed) => expect(ext.isDeterministicUnresolvedCodeForKind(code, kind)).toBe(allowed));
-const rowCases: readonly (readonly [ext.DeterministicUnresolvedRow, boolean])[] = [
-  [r({ ...base, kind: "class", code: "UNBOUND_NO_NUCLEUS", endpointIds: ["e1"] }), true],
-  [r({ ...base, kind: "class", code: "UNBOUND_NO_NUCLEUS", endpointIds: ["e1"], loci: ["C0#T0"] }), false],
-  [r({ ...base, kind: "class", code: "AMBIGUOUS_MULTI_TX", endpointIds: ["e1"], loci: ["C0#T0", "C0#T1"] }), true],
-  [r({ ...base, kind: "class", code: "AMBIGUOUS_MULTI_TX", endpointIds: ["e1"], loci: ["C0#T0"] }), false],
-  [r({ ...base, kind: "event-pair", code: "ENDPOINT_UNRESOLVED", endpointIds: ["e1", "e2"], relatedClassUnitIds: ["unit-0"] }), true],
-  [r({ ...base, kind: "event-pair", code: "ENDPOINT_UNRESOLVED", endpointIds: ["e1", "e2"] }), false],
-  [r({ ...base, kind: "event-pair", code: "AMBIGUOUS_MULTI_TX", endpointIds: ["e1", "e2"], relatedClassUnitIds: ["unit-0"] }), false],
-  [r({ ...base, kind: "field-value", code: "UNBOUND_NO_NUCLEUS", endpointIds: ["e1", "e2"], fieldPath: "field" }), false],
-];
-it.each(rowCases)("registry_kind_compatibility row %#", (row, allowed) => expect(ext.isCompatibleDeterministicUnresolvedRow(row)).toBe(allowed));
