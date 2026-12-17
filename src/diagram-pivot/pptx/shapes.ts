@@ -1,55 +1,13 @@
 import { invalid, missing, refuse } from "../check-internal.js";
-import { PIVOT_FORMAT_0_2_0, validatePivotPlacements, type PivotElement, type PivotViewNode } from "../contract.js";
-import type { ApproximationKind, Refused } from "../port.js";
+import { PIVOT_FORMAT_0_2_0, validatePivotPlacements, type PivotElement, type PivotRelation, type PivotViewNode } from "../contract.js";
+import type { ApproximationKind } from "../port.js";
 import type { XmlElement } from "../xml-read.js";
-import type { Affine, Drawing, Pptx, Rect, Style } from "./contracts.js";
-import { nodePreset, outOfScope, type NodePreset } from "./presets.js";
-import { sceneTransform, toEMU } from "./transform.js";
-import { element as el } from "./xml.js";
-
-function boxEMU(forward: Affine, { x, y, width, height }: Rect): Rect | Refused {
-  const result = toEMU(forward, { shape: { box: [x, y, width, height] } });
-  if (result.status !== "ok") return result;
-  const shape = result.writtenEMU.shape!;
-  if (!("box" in shape) || !shape.box.width || !shape.box.height) {
-    return refuse([invalid("box", "shape has no area after EMU rounding")]);
-  }
-  return shape.box;
-}
-
-function paragraph(text: string, style: Style, caption = false): XmlElement {
-  const properties = el("a:rPr", { b: caption ? 0 : 1, sz: caption ? 1000 : 1200 }, [
-    el("a:solidFill", {}, [el("a:schemeClr", { val: "dk1" })]),
-    el("a:latin", { typeface: style.theme.minorFont }),
-  ]);
-  return el("a:p", {}, [
-    el("a:pPr", { algn: "ctr" }, [el("a:buNone")]), el("a:r", {}, [properties, el("a:t", {}, [text])]),
-  ]);
-}
-
-// The caption occupies its own paragraph. Only the following paragraph is the editable record name.
-function shape(id: number, key: string, box: Rect, text: string, style: Style, visual?: NodePreset, container = false): XmlElement {
-  const marker = visual ? key : `${key}:zone`;
-  const nv = el("p:cNvPr", { id, name: `engram-${marker}`, descr: `[engram:${marker}]` });
-  const transform = el("a:xfrm", {}, [
-    el("a:off", { x: box.x, y: box.y }), el("a:ext", { cx: box.width, cy: box.height }),
-  ]);
-  const fill = visual ? el("a:solidFill", {}, [el("a:srgbClr", { val: visual.colour })]) : el("a:noFill");
-  const line = el("a:ln", { w: 12700 }, [
-    el("a:solidFill", {}, [el("a:schemeClr", { val: "dk2" })]),
-    ...(visual?.dashed ? [el("a:prstDash", { val: "dash" })] : []),
-  ]);
-  return el("p:sp", {}, [
-    el("p:nvSpPr", {}, [nv, el("p:cNvSpPr"), el("p:nvPr")]),
-    el("p:spPr", {}, [
-      transform, el("a:prstGeom", { prst: visual?.preset ?? "rect" }, [el("a:avLst")]), fill, line,
-    ]),
-    el("p:txBody", {}, [
-      el("a:bodyPr", { anchor: visual && !container ? "ctr" : "t" }), el("a:lstStyle"),
-      ...(visual ? [paragraph(visual.caption, style, true)] : []), paragraph(text, style),
-    ]),
-  ]);
-}
+import { connector, type NodeAnchor } from "./connectors.js";
+import type { Drawing, Pptx } from "./contracts.js";
+import { erdRows } from "./erd-rows.js";
+import { boxEMU, shape } from "./labels.js";
+import { nodePreset, outOfScope } from "./presets.js";
+import { sceneTransform } from "./transform.js";
 
 // Placement validation has already checked the parent forest. Paint each ancestor
 // before its first descendant, even when occurrence order puts the child first.
@@ -77,14 +35,14 @@ export const render: Pptx["render"] = (slot, page, ids, style) => {
   const checked = validatePivotPlacements({ ...pivot, geometry: [geometry] });
   if (checked.status !== "ok") return checked;
   const view = checked.pivot.views.find(v => v.view === viewId)!;
-  if (view.edges.length || view.nodes.some(n => n.collapsed)) {
-    return outOfScope(viewId, "cannot draw edges or hidden descendants in a node-only drawing");
+  if (view.nodes.some(n => n.collapsed)) {
+    return outOfScope(viewId, "collapsed view hides requested descendants");
   }
   const transform = sceneTransform(scene, slot.boxEMU);
   if (transform.status !== "ok") return transform;
   const { forward, inverse } = transform;
   const objects: XmlElement[] = [];
-  const writtenEMU: Record<string, { box: Rect }> = Object.create(null);
+  const writtenEMU: Record<string, Drawing["writtenEMU"][string]> = Object.create(null);
   const styles: Record<string, string> = Object.create(null);
   const parents: Record<string, string> = Object.create(null);
   const approximations: Record<string, readonly ApproximationKind[]> = Object.create(null);
@@ -95,13 +53,15 @@ export const render: Pptx["render"] = (slot, page, ids, style) => {
     return true;
   }
 
+  const ctx = { forward, page, ids, style, reserve };
+  const nodes = new Map<string, NodeAnchor>();
   for (const { zone, label } of view.zones ?? []) {
     if (!Object.hasOwn(geometry.zoneBoxes ?? {}, zone)) return refuse([missing(`zoneBoxes.${zone}`, "zone needs a box")]);
     const box = boxEMU(forward, geometry.zoneBoxes![zone]!);
     if ("status" in box) return box;
     const id = ids.zones[zone];
     if (!reserve(id)) return refuse([invalid(zone, "expected a unique zone shape ID")]);
-    objects.push(shape(id, zone, box, label ?? "", style));
+    objects.push(shape(id, zone, box, label ?? "", style, { role: "zone" }));
   }
 
   const elements = new Map<string, PivotElement | undefined>();
@@ -119,11 +79,36 @@ export const render: Pptx["render"] = (slot, page, ids, style) => {
     if (typeof key !== "string" || !key) return refuse([missing(occurrence, "node needs a key")]);
     const id = ids.primary[key];
     if (!reserve(id)) return refuse([invalid(occurrence, "expected a unique primary shape ID")]);
-    objects.push(shape(id, key, box, element.name, style, visual, containers.has(occurrence)));
+    const table = visual.table === true;
+    const container = table || containers.has(occurrence);
+    objects.push(shape(id, key, box, element.name, style, { visual, container }));
+    const rows = table ? erdRows(ctx, occurrence, key, element) : undefined;
+    if (rows && "status" in rows) return rows;
+    if (rows) for (const object of rows.objects) objects.push(object);
+    nodes.set(occurrence, { entity, profile: element.profile, id, preset: visual.preset, rows: rows?.sites });
     writtenEMU[key] = { box };
     if (parent !== undefined) parents[key] = ids.keyOf[parent]!;
     styles[key] = JSON.stringify([visual.preset, visual.colour, visual.dashed]);
     approximations[key] = visual.approximations;
   }
+
+  const helpers: XmlElement[] = [];
+  const relations = new Map<string, PivotRelation | undefined>();
+  for (const r of pivot.relations) relations.set(r.relation, relations.has(r.relation) ? undefined : r);
+  for (const edge of view.edges) {
+    const relation = relations.get(edge.relation);
+    const key = ids.keyOf[edge.occurrence];
+    if (!relation || typeof key !== "string" || !key || Object.hasOwn(writtenEMU, key)) {
+      return outOfScope(edge.occurrence, "edge requires one relation and its own occurrence key");
+    }
+    const line = connector(ctx, edge, key, relation, nodes);
+    if ("status" in line) return line;
+    objects.push(line.object);
+    helpers.push(...line.helpers);
+    writtenEMU[key] = { waypoints: line.waypoints };
+    styles[key] = line.style;
+    approximations[key] = line.approximations;
+  }
+  for (const helper of helpers) objects.push(helper);
   return { forward, inverse, objects, writtenEMU, styles, parents, approximations } satisfies Drawing;
 };
