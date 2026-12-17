@@ -30,9 +30,11 @@ function classify(title: string, query: string): MatchClass {
 }
 
 function invalid(): never { throw new LinkedRefusal("invalid_input"); }
+const validFilter = (values: unknown) =>
+  Array.isArray(values) && Array.from(values).every(v => typeof v === "string" && v.trim());
 function filterSet(values?: readonly string[]) {
   if (values === undefined) return undefined;
-  if (!Array.isArray(values) || !Array.from(values).every(v => typeof v === "string" && v.trim())) invalid();
+  if (!validFilter(values)) invalid();
   return [...new Set(values)].sort();
 }
 
@@ -41,6 +43,8 @@ function cursorKey(cursor: string, snapshot: Digest): string {
   let parts: unknown;
   try { parts = JSON.parse(cursor); } catch { return invalid(); }
   if (!Array.isArray(parts) || parts.length !== 7 || typeof parts[0] !== "string") invalid();
+  if (typeof parts[1] !== "string") invalid();
+  if (![parts[2], parts[3]].every(v => v === null || validFilter(v))) invalid();
   if (!classes.includes(parts[4]) || !Number.isSafeInteger(parts[5]) || parts[5] < 0 ||
       typeof parts[6] !== "string" || !parts[6]) invalid();
   if (parts[0] !== snapshot) throw new LinkedRefusal("stale_snapshot");
@@ -50,9 +54,9 @@ function cursorKey(cursor: string, snapshot: Digest): string {
 /** Bind once per immutable snapshot. Resolve reviewed bindings only for the returned page. */
 export function createLinkedSearch(snapshot: Digest, blocks: readonly SearchBlock[],
   binding: (key: string) => SearchBinding) {
-  const sources = blocks.map(({ entryKey, shard }) => ({
-    entryKey, shard, find: shard === null ? null : createTrigramSearch(shard),
-  }));
+  const sources = blocks.map(({ entryKey, shard }) => shard === null
+    ? { entryKey, shard }
+    : { entryKey, shard, find: createTrigramSearch(shard) });
   return async function search(text: string, options: SearchOptions = {}) {
     if (!options || typeof options !== "object" || Array.isArray(options)) invalid();
     const { limit = QUERY_LIMITS.searchDefault, cursor, signal } = options;
@@ -76,7 +80,7 @@ export function createLinkedSearch(snapshot: Digest, blocks: readonly SearchBloc
       if (started) await new Promise<void>(resolve => setTimeout(resolve, 0));
       started = true;
       check();
-      if (!shard || !find) {
+      if (!shard) {
         reasons.add("missing_optional_block");
         continue;
       }
