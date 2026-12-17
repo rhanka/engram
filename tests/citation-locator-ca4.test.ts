@@ -1,8 +1,10 @@
 // CA4 (§A5.2): the `partial` status and the total precedence as one pure function — every step in order, the half-share
 // edge on both sides, the two capture-only steps a document row never takes, and the legacy statuses unchanged.
+// CA4 fix r1 (§A0.3, §A2.2): step 3 ranked over step 4 on a quote that holds both, one precedence behind `groundQuote`
+// too (with step 5 left off a legacy capture), and `partial` admitted by the record rule as §A2.2 counts it grounded.
 import { expect, it } from "vitest";
 import { groundPrecedence } from "../src/citation-validator/grounding-precedence.js";
-import { groundQuote } from "../src/citation-validator/resolve.js";
+import { carriesSource, groundQuote } from "../src/citation-validator/resolve.js";
 import { parseValidationEntity } from "../src/citation-validator/schemas.js";
 
 const UNIT = "Quarterly figure: 41 units shipped from the north depot.", TALK = "The lab reported R&D results.";
@@ -35,6 +37,9 @@ it("ranksTheStepsThatCouldBothHold", () => {
   expect(status({ quote: "north  depot", jsonLdBlocks: [UNIT] })).toBe("normalized");             // 2 over 3
   expect(groundPrecedence(row({ quote: "north units depot", unitText: "depot north units", jsonLdBlocks: ['{"a": 1}', BLOCK] })))
     .toEqual({ groundingStatus: "jsonld", locators: { jsonLd: { blockIndex: 1, start: 10, end: 27 } } });  // 3 over 5
+  // 3 over 4: the quote elides the unit text and also sits verbatim in a block, so steps 3 and 4 both hold.
+  expect(groundPrecedence(row({ quote: "Quarterly figure…north depot", jsonLdBlocks: ['{"note": "Quarterly figure…north depot"}'] })))
+    .toEqual({ groundingStatus: "jsonld", locators: { jsonLd: { blockIndex: 0, start: 10, end: 38 } } });
   expect(status({ quote: "Quarterly figure ... north depot" })).toBe("elided");                    // 4 over 5
   expect(status({ quote: "Quarterly figure…absent tail" })).toBe("partial");                        // 4 falls through
 });
@@ -66,15 +71,45 @@ it("fallsToUnverifiedWithNoQuoteOrNoUnit", () => {
 it("reproducesEveryLegacyCaptureStatus", () => {
   const CASES: readonly (readonly [string, string, string, string[]])[] = [
     ["exact", UNIT, "41 units shipped", []], ["normalized", UNIT, "41\u00A0units", []], ["normalized", TALK, "R&amp;D results", []],
-    ["jsonld", "Body only.", "north depot", ['{"note": "north depot"}']], ["elided", UNIT, "Quarterly figure…north depot", []],
-    ["unverified", "Heading only.", "absent words here", []],
+    ["jsonld", "Body only.", "north depot", ['{"note": "north depot"}']], ["jsonld", "Body only.", "north  depot", ['{"note": "north depot"}']],
+    ["elided", UNIT, "Quarterly figure…north depot", []], ["unverified", "Heading only.", "absent words here", []],
   ];
   for (const [expected, text, quote, blocks] of CASES) {
     const capture = groundQuote({ plainText: text, jsonLdBlocks: blocks }, quote);
     expect(capture.groundingStatus).toBe(expected);
-    // The capture is the one caller that takes the decoded needle and the blocks: the same status and the same locators.
-    expect(groundPrecedence({ quote, unitText: text, snapshot: true, jsonLdBlocks: blocks, decodeEntities: true })).toEqual(capture);
+    // The capture is the one caller that takes the decoded needle and the blocks, and the one that leaves step 5 off:
+    // the same status and the same locators, through the one precedence.
+    expect(groundPrecedence({ quote, unitText: text, snapshot: true, jsonLdBlocks: blocks, decodeEntities: true, partial: false })).toEqual(capture);
   }
+});
+
+it("keepsTheFifthStepOffTheLegacyCapture", () => {
+  // §A2.2 gives `partial` to a record carrying a `sourceKind`; a legacy capture keeps today's six statuses, so the same
+  // half-share quote is `partial` on a document row and `unverified` through `groundQuote`.
+  expect(status({ quote: "alpha delta", unitText: SHORT })).toBe("partial");
+  expect(groundQuote({ plainText: SHORT, jsonLdBlocks: [] }, "alpha delta")).toEqual({ groundingStatus: "unverified", locators: {} });
+});
+
+it("carriesNoSourceOnAPartialStatus", () => {
+  // §A0.3: `partial`, `unverified` and `missing-snapshot` have `sourceId`, `sourceSha256` and `ontologyCitation` null.
+  for (const groundingStatus of ["partial", "unverified", "missing-snapshot"] as const) expect(carriesSource(groundingStatus)).toBe(false);
+  for (const groundingStatus of ["exact", "normalized", "jsonld", "elided"] as const) expect(carriesSource(groundingStatus)).toBe(true);
+});
+
+it("roundTripsAPartialRecordOfADocumentKind", () => {
+  // §A2.2 counts `partial` as grounded, so its row requires the place keys of the kind and admits no place hint; §A0.3
+  // leaves it sourceless, so the record below names no source and no ontology citation.
+  const partial = record({ groundingStatus: "partial", sourceKind: "pptx", locators: { slide: 3, shapeId: "7" } });
+  expect(JSON.stringify(round(partial))).toBe(JSON.stringify(bundle(partial)));
+  expect(() => round({ ...partial, locators: { slide: 3 } })).toThrow(/required place key/);
+  expect(() => round(record({ groundingStatus: "partial", sourceKind: "xlsx", locators: { tab: "S1", range: "5:5" } }))).toThrow(/range/);
+});
+
+it("keepsTheTextKeysOffAPartialRecord", () => {
+  // §A2.2: `textSpan` is present only for `exact`, `normalized` and `elided`; `partial` is grounded, carries none, and
+  // §A5.2 gives it no span to name.
+  const partial = record({ groundingStatus: "partial", sourceKind: "pptx", locators: { slide: 3, shapeId: "7" } });
+  expect(() => round({ ...partial, locators: { slide: 3, shapeId: "7", textSpan: [0, 5] } })).toThrow(/textSpan/);
 });
 
 it("keepsEveryLegacyStatusOnItsRecordArm", () => {
