@@ -68,7 +68,7 @@ function paragraphs(runs: Runs, lines: readonly Line[], metrics: Metrics): XmlEl
   return result;
 }
 
-function shape(id: number, box: Rect, content: XmlElement[]): XmlElement {
+function shape(id: number, name: string, box: Rect, content: XmlElement[]): XmlElement {
   const transform = element("a:xfrm", {}, [
     element("a:off", { x: box.x, y: box.y }), element("a:ext", { cx: box.width, cy: box.height }),
   ]);
@@ -76,7 +76,7 @@ function shape(id: number, box: Rect, content: XmlElement[]): XmlElement {
     [element("a:noAutofit")]);
   return element("p:sp", { "xmlns:p": P, "xmlns:a": A }, [
     element("p:nvSpPr", {}, [
-      element("p:cNvPr", { id, name: `Text ${id}` }), element("p:cNvSpPr", { txBox: 1 }), element("p:nvPr"),
+      element("p:cNvPr", { id, name }), element("p:cNvSpPr", { txBox: 1 }), element("p:nvPr"),
     ]),
     element("p:spPr", {}, [
       transform, element("a:prstGeom", { prst: "rect" }, [element("a:avLst")]),
@@ -87,18 +87,19 @@ function shape(id: number, box: Rect, content: XmlElement[]): XmlElement {
 }
 
 /** Recheck the actual placement. Rendering cannot authorize a further split. */
-export function textShape(placed: PlacedText, metrics: Metrics, id: number): TextShape {
+export function textShape(placed: PlacedText, metrics: Metrics, id: number, name = `Text ${id}`): TextShape {
   const { blockId, boxEMU, range } = placed;
   if (!validRange(sourceText(placed.runs), range)) return refuse([invalid(blockId, "invalid text range")]);
   const runs = sliceRuns(placed.runs, range);
   if (!Number.isInteger(id) || id < 1 || id > 0xffffffff || ![boxEMU.x, boxEMU.y].every(Number.isSafeInteger)
-    || !metrics.typeface || !validXmlChars(metrics.typeface) || !runs.every(run => validXmlChars(run.text))) {
+    || !validXmlChars(name) || !metrics.typeface || !validXmlChars(metrics.typeface)
+    || !runs.every(run => validXmlChars(run.text))) {
     return refuse([invalid(blockId, "invalid text shape")]);
   }
   const result = fit(runs, { ...metrics, boxEMU }, []);
   if (result.status !== "full") {
     return refuse([{ kind: "refused", code: "codec-content-unfit", path: blockId, message: "text exceeds its box" }]);
   }
-  const object = shape(id, boxEMU, paragraphs(runs, result.lines, metrics));
+  const object = shape(id, name, boxEMU, paragraphs(runs, result.lines, metrics));
   return { status: "ok", object, fit: result.fit };
 }
