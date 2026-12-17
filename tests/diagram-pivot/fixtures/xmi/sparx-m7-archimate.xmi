@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.5.1" xmlns:uml="http://www.omg.org/spec/UML/20161101" xmlns:xmi="http://www.omg.org/spec/XMI/20131001">
+  <xmi:Documentation exporter="Enterprise Architect" exporterVersion="16.1"/>
+  <uml:Model name="GAMMA" xmi:id="EAPK_11111111_2222_4333_8444_000000000000">
+    <packagedElement name="ALPHA" xmi:id="EAID_11111111_2222_4333_8444_000000000001" xmi:type="uml:Component"/>
+    <packagedElement name="BETA" xmi:id="EAID_11111111_2222_4333_8444_000000000002" xmi:type="uml:Component"/>
+    <packagedElement name="GAMMA" xmi:id="EAID_11111111_2222_4333_8444_000000000003" xmi:type="uml:Dependency"
+      client="EAID_11111111_2222_4333_8444_000000000001" supplier="EAID_11111111_2222_4333_8444_000000000002"/>
+  </uml:Model>
+  <xmi:Extension extender="Enterprise Architect">
+    <elements>
+      <element name="ALPHA" xmi:idref="EAID_11111111_2222_4333_8444_000000000001">
+        <properties stereotype="ArchiMate_ApplicationComponent"/>
+        <tags><tag value="BETA" name="GAMMA"/></tags>
+      </element>
+      <element name="BETA" xmi:idref="EAID_11111111_2222_4333_8444_000000000002">
+        <properties stereotype="ArchiMate_ApplicationComponent"/>
+      </element>
+    </elements>
+    <connectors>
+      <connector xmi:idref="EAID_11111111_2222_4333_8444_000000000003">
+        <source xmi:idref="EAID_11111111_2222_4333_8444_000000000001"/>
+        <target xmi:idref="EAID_11111111_2222_4333_8444_000000000002"/>
+        <properties stereotype="ArchiMate_Flow"/>
+      </connector>
+    </connectors>
+    <diagrams>
+      <diagram name="BETA" type="ArchiMate" xmi:id="EAID_11111111_2222_4333_8444_000000000004">
+        <elements>
+          <element subject="EAID_11111111_2222_4333_8444_000000000001" geometry="Left=12;Top=20;Right=112;Bottom=80;"/>
+          <element subject="EAID_11111111_2222_4333_8444_000000000002" geometry="Left=240;Top=90;Right=330;Bottom=150;"/>
+          <element subject="EAID_11111111_2222_4333_8444_000000000003" geometry="EDGE=3$112:50$177:50$177:120$240:120"/>
+        </elements>
+      </diagram>
+      <diagram name="GAMMA" type="ArchiMate" xmi:id="EAID_11111111_2222_4333_8444_000000000005">
+        <elements>
+          <element subject="EAID_11111111_2222_4333_8444_000000000001" geometry="Left=33;Top=44;Right=175;Bottom=99;"/>
+        </elements>
+      </diagram>
+    </diagrams>
+  </xmi:Extension>
+</xmi:XMI>
