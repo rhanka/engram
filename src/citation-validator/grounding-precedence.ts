@@ -3,14 +3,14 @@
 // partial, unverified. Steps 3 (JSON-LD) and rule 2's decoded needle exist for an `html` capture; a record carrying a
 // `sourceKind` (§A0) never takes them, so it never decodes an entity reference of its quote or of its unit text.
 // Steps 0, 1, 2, 4 and 6 reproduce today's `groundQuote` on a capture, step 5 is the new status (§A2.2: grounded, never
-// evidence, so it carries no span). Text extents repeat the resolver's: raw UTF-16 offsets and at most 24 code units
-// of context each side.
+// evidence, so it carries no span). Text extents are `grounding-span.ts`, which the resolver reads too.
+// CA4 fix r1: this module is the one precedence. `groundQuote` delegates here with `partial` off, and the resolver's
+// tail cap reads `elidedSpans` here, so neither keeps a copy of a step or of their order.
 import { decodeHtmlEntitiesOnce, foldSpace, quoteMatchesPredecoded } from "../scrap/quote-match.js";
 import { normalizeForMatch } from "../source-grounding.js";
-import { locate, textHint, type Grounding } from "./resolve.js";
+import { locate, textHint, type Grounding, type Span } from "./grounding-span.js";
 import type { CitationLocator } from "./types.js";
 
-type Span = readonly [start: number, end: number];
 /** What one step reads: the quote, the unit text it is grounded against, and the two capture-only extras. */
 type Row = Readonly<{ quote: string; text: string; blocks: readonly string[]; decodes: boolean }>;
 
@@ -24,6 +24,9 @@ export type PrecedenceInput = Readonly<{
   jsonLdBlocks?: readonly string[];
   /** Step 2's second needle, `html` captures only: a document row leaves it false and decodes nothing. */
   decodeEntities?: boolean;
+  /** Step 5 belongs to a record carrying a `sourceKind` (§A2.2 counts `partial` as grounded); a legacy capture passes
+   *  false and keeps today's six statuses. Absent, the step holds. */
+  partial?: boolean;
 }>;
 
 const MISSING: Grounding = { groundingStatus: "missing-snapshot", locators: {} }, UNVERIFIED: Grounding = { groundingStatus: "unverified", locators: {} };
@@ -45,12 +48,14 @@ const foldedSpan = (row: Row, quote: string): Span | null => {
   return quoteMatchesPredecoded(row.text, quote) ? locate(row.text, [quote, decodeHtmlEntitiesOnce(quote)]) : null;
 };
 
-/** Step 4: every non-blank part is found by step 1 or step 2; the span is the first part's, so nothing is elided silently. */
-const elidedSpan = (row: Row): Span | null => {
-  if (!ELISION.test(row.quote)) return null;
-  const parts = row.quote.split(ELISION).map((part) => part.trim()).filter(Boolean);
-  const spans = parts.map((part) => exactSpan(row.text, part) ?? foldedSpan(row, part));
-  return spans.length > 0 && spans.every((span): span is Span => span !== null) ? spans[0]! : null;
+/** Step 4: every non-blank part is found by step 1 or step 2, so nothing is elided silently. Null when the quote carries
+ *  no elision mark or one part is missing. The resolver's tail cap reads the same spans, so a capped capture re-grounds
+ *  exactly as the whole one did. */
+export const elidedSpans = (text: string, quote: string, decodes: boolean): Span[] | null => {
+  if (!ELISION.test(quote)) return null;
+  const row: Row = { quote, text, blocks: [], decodes }, spans = quote.split(ELISION).map((part) => part.trim()).filter(Boolean)
+    .map((part) => exactSpan(text, part) ?? foldedSpan(row, part));
+  return spans.length > 0 && spans.every((span): span is Span => span !== null) ? spans : null;
 };
 
 /** Step 3: a block holding the quote verbatim, else the first block `locate` finds; no block is given on a document row. */
@@ -82,7 +87,7 @@ export function groundPrecedence(input: PrecedenceInput): Grounding {
   if (normalized) return textHint("normalized", row.text, normalized);
   const jsonLd = jsonLdLocator(row.blocks, quote);
   if (jsonLd) return { groundingStatus: "jsonld", locators: jsonLd };
-  const elided = elidedSpan(row);
-  if (elided) return textHint("elided", row.text, elided);
-  return sharesHalf(quote, row.text) ? { groundingStatus: "partial", locators: {} } : UNVERIFIED;
+  const elided = elidedSpans(row.text, quote, row.decodes);
+  if (elided) return textHint("elided", row.text, elided[0]!);
+  return input.partial !== false && sharesHalf(quote, row.text) ? { groundingStatus: "partial", locators: {} } : UNVERIFIED;
 }
