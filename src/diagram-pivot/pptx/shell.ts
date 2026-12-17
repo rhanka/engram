@@ -69,7 +69,7 @@ export function slide(objects: readonly XmlElement[], tagIds: ReadonlySet<string
     if (item.namespaceURI === P && local === "cNvPr") {
       const value = item.attributes.find((a) => a.name === "id")?.value;
       const id = Number(value);
-      if (!value || !/^\d+$/.test(value) || id > 0xffffffff || used.has(id)) return false;
+      if (!value || !/^[1-9]\d*$/.test(value) || id > 0xffffffff || used.has(id)) return false;
       used.add(id);
     }
     return item.children.every((child) => collect(child, depth + 1));
