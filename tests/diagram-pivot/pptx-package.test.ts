@@ -100,21 +100,33 @@ it("propagates a writeXml refusal", () => {
   expect(result).toMatchObject({ status: "refused", diagnostics: [{ code: "codec-read-malformed" }] });
 });
 
-it("keeps the root group clear of shape IDs and refuses duplicate IDs and dangling tag links", () => {
+function taggedPage(id: string): Slide {
   const parsed = readXml(encode(`<p:sp xmlns:p="${p}" xmlns:r="${r}"><p:nvSpPr>
-    <p:cNvPr id="1" name="First"/><p:cNvSpPr/><p:nvPr><p:custDataLst><p:tags r:id="t1"/></p:custDataLst></p:nvPr>
+    <p:cNvPr id="${id}" name="First"/><p:cNvSpPr/><p:nvPr><p:custDataLst><p:tags r:id="t1"/></p:custDataLst></p:nvPr>
     </p:nvSpPr><p:spPr/></p:sp>`));
   assert(parsed.status === "ok");
   const part = { name: "ppt/tags/t1.xml", relType: r + "/tags", relId: "t1",
     contentType: "application/vnd.openxmlformats-officedocument.presentationml.tags+xml",
     bytes: encode(`<p:tagLst xmlns:p="${p}"/>`) };
-  const page = { ...blank, objects: [parsed.root], tagParts: [part] };
+  return { ...blank, objects: [parsed.root], tagParts: [part] };
+}
+
+it.each(["0", "01", "4294967296"])("refuses noncanonical or out-of-range shape ID %s", (id) => {
+  expect(pack(size, theme, [taggedPage(id)])).toMatchObject({ status: "refused" });
+});
+
+it.each([["1", "2"], ["4294967295", "1"]])("accepts shape ID %s and assigns root group ID %s", (id, group) => {
+  const page = taggedPage(id);
   const bytes = pack(size, theme, [page]);
   assert(bytes instanceof Uint8Array);
   const zip = readZip(bytes);
   assert(zip.status === "ok");
   const xml = zip.entries.find((entry) => entry.name === "ppt/slides/slide1.xml")!;
-  expect(new TextDecoder().decode(xml.bytes)).toContain('<p:nvGrpSpPr><p:cNvPr id="2"');
-  expect(pack(size, theme, [{ ...page, objects: [parsed.root, parsed.root] }])).toMatchObject({ status: "refused" });
+  expect(new TextDecoder().decode(xml.bytes)).toContain(`<p:nvGrpSpPr><p:cNvPr id="${group}"`);
+});
+
+it("refuses duplicate shape IDs and dangling tag links", () => {
+  const page = taggedPage("1");
+  expect(pack(size, theme, [{ ...page, objects: [...page.objects, ...page.objects] }])).toMatchObject({ status: "refused" });
   expect(pack(size, theme, [{ ...page, tagParts: [] }])).toMatchObject({ status: "refused" });
 });

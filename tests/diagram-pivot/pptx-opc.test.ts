@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { posix } from "node:path";
 import { expect, it } from "vitest";
+import { XML_NAME } from "../../src/diagram-pivot/xml-names.js";
 import { readXml, type XmlElement } from "../../src/diagram-pivot/xml-read.js";
 import { readZip, type ZipReadEntry } from "../../src/diagram-pivot/zip-read.js";
 import { pack } from "../../src/diagram-pivot/pptx/opc.js";
@@ -63,7 +64,8 @@ function check(entries: readonly ZipReadEntry[], ids: number[]) {
     const scoped = new Set<string>();
     for (const rel of rels) {
       const id = attr(rel, "Id");
-      assert(/^[A-Za-z_][\w.-]*$/.test(id) && !scoped.has(id), "duplicate relationship ID");
+      assert(XML_NAME.test(id) && !id.includes(":"), "invalid relationship ID");
+      assert(!scoped.has(id), "duplicate relationship ID");
       scoped.add(id);
       assert(!rel.attributes.some((a) => a.name === "TargetMode"));
     }
@@ -111,14 +113,15 @@ const theme = {
 };
 const encode = (text: string) => new TextEncoder().encode(text);
 function fixture(ids: number[]) {
-  const slides = ids.map((id) => {
+  const slides = ids.map((id, index) => {
+    const relId = index === 0 ? "rId1" : "頁·2";
     const shape = readXml(encode(`<p:sp xmlns:p="${p}" xmlns:r="${office.slice(0, -1)}"><p:nvSpPr>
-      <p:cNvPr id="2" name="Shape"/><p:cNvSpPr/><p:nvPr><p:custDataLst><p:tags r:id="rId1"/></p:custDataLst></p:nvPr>
+      <p:cNvPr id="2" name="Shape"/><p:cNvSpPr/><p:nvPr><p:custDataLst><p:tags r:id="${relId}"/></p:custDataLst></p:nvPr>
       </p:nvSpPr><p:spPr/></p:sp>`));
     assert(shape.status === "ok");
     const bytes = encode(`<p:tagLst xmlns:p="${p}"><p:tag name="PAGE" val="${id}"/></p:tagLst>`);
     return { id, objects: [shape.root], tagParts: [{ name: `ppt/tags/tag${id}.xml`, bytes,
-      relId: "rId1", relType: office + "tags", contentType: types.tags! }] };
+      relId, relType: office + "tags", contentType: types.tags! }] };
   });
   const bytes = pack({ width: 12192000, height: 6858000 }, theme, slides, {
     name: "customXml/item1.xml", bytes: encode('<record xmlns="urn:test"/>'),
@@ -130,9 +133,7 @@ function fixture(ids: number[]) {
   return zip.entries;
 }
 
-it.each([[[256]], [[912, 256, 777]]])("traverses the package in page order %j", (ids) => {
-  check(fixture(ids), ids);
-});
+it.each([[[256]], [[912, 256, 777]]])("traverses the package in page order %j", (ids) => check(fixture(ids), ids));
 
 it("rejects a duplicate ZIP name", () => {
   const entries = fixture([256]);
@@ -140,6 +141,8 @@ it("rejects a duplicate ZIP name", () => {
 });
 
 it.each([
+  ["_rels/.rels", 'Id="rId1"', 'Id="a:b"', "invalid relationship ID"],
+  ["_rels/.rels", 'Id="rId1"', 'Id="1bad"', "invalid relationship ID"],
   ["ppt/presentation.xml", /<p:sldMasterId [^>]+>/, "", "p:sldMasterId"],
   ["ppt/_rels/presentation.xml.rels", "slides/slide1.xml", "slides/gone.xml", "missing target"],
   ["[Content_Types].xml", types.slide!, types.tags!, "content type"],
