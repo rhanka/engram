@@ -2,18 +2,15 @@
 // exit code D5 fixes, 0 all present, 1 any missing/extra/hash-mismatch, 2 a refused or unreadable read.
 // The wiring sits beside `archi-cli.ts`, not under `diagram-pivot/`, because the port's import guard
 // forbids a `node:` surface and a bare specifier in that directory (gate-purity.test.ts).
-import { readFileSync } from "node:fs";
 import type { Command } from "commander";
-import { sparxRefusal, sparxVerifyAgainst } from "./diagram-pivot/sparx-verify-against.js";
-import type { SparxVerifyReport } from "./diagram-pivot/sparx-carrier-verify.js";
+import { invalid } from "./diagram-pivot/check-internal.js";
+import { sparxIntegrityReport, type SparxVerifyReport } from "./diagram-pivot/sparx-carrier-verify.js";
+import { verifySparxPath } from "./sparx-verify-read.js";
 
 function against(path: string | undefined): SparxVerifyReport {
-  if (path === undefined) return sparxRefusal("against", "--against <file> names the file to verify");
-  try {
-    return sparxVerifyAgainst(new Uint8Array(readFileSync(path)));
-  } catch {
-    return sparxRefusal(path, "the file is missing or unreadable");
-  }
+  return path === undefined
+    ? sparxIntegrityReport("refused", [invalid("against", "--against <file> names the file to verify")])
+    : verifySparxPath(path);
 }
 
 function emit(report: SparxVerifyReport): void {

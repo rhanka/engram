@@ -1,5 +1,5 @@
 // L7 — the `engram verify --against <file>` surface: exits 0/1/2, and the format read from content, not the name.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Command } from "commander";
 import { afterAll, expect, it } from "vitest";
@@ -8,6 +8,7 @@ import { projectOef } from "../../src/diagram-pivot/oef/oef-map.js";
 import { writeOefProjection } from "../../src/diagram-pivot/oef/oef-write.js";
 import { syntheticOefXml } from "../../src/diagram-pivot/oef/oef-gate-witnesses.js";
 import { registerSparxVerifyCommands } from "../../src/sparx-verify-cli.js";
+import { READ_BOUNDS } from "../../src/diagram-pivot/bounds.js";
 import { main } from "../../src/cli.js";
 
 const root = join(process.cwd(), ".tmp");
@@ -108,4 +109,29 @@ it("is reachable as `engram verify --against` through the CLI entry point", asyn
   const exitCode = typeof process.exitCode === "number" ? process.exitCode : 0;
   process.exitCode = savedExit;
   expect({ exitCode, present: out.includes("present=3 missing=0 extra=0 hash-mismatch=0") }).toEqual({ exitCode: 0, present: true });
+});
+
+it("refuses an admitted XMI without an ArchiMate stereotype even when the carrier is absent", async () => {
+  const invalid = stripped.replace(/ stereotype="ArchiMate_[^"]+"/, "");
+  const ran = await run("--against", file("unprojectable.xmi", invalid));
+  expect(ran.exitCode).toBe(2);
+  expect(ran.text).toMatch(/^refused\n/);
+  expect(ran.text).toContain("carries no ArchiMate stereotype");
+  expect(ran.text).not.toContain("present=");
+});
+
+it("rejects oversized files before reading and checks for regular files", async () => {
+  const path = file("oversized.xmi", "");
+  truncateSync(path, READ_BOUNDS.file.bytes + 1);
+  expect(await run("--against", path)).toMatchObject({ exitCode: 2, text: expect.stringContaining("codec-read-too-large") });
+  expect(await run("--against", dir)).toMatchObject({ exitCode: 2, text: expect.stringContaining("regular file") });
+});
+
+it("verifies an OEF with a tool-issued identifier without prior bindings", async () => {
+  const result = writeOefProjection(projectOef(syntheticOefXml()), { carrier: true });
+  if (result.status !== "ok") throw new Error(JSON.stringify(result.diagnostics));
+  const xml = dec.decode(result.bytes), id = /<element identifier="([^"]+)"/.exec(xml)![1]!;
+  const ran = await run("--against", file("tool.oef", xml.replaceAll(id, "tool-id")));
+  expect(ran.exitCode).toBe(0);
+  expect(ran.text).toContain("present=5");
 });
