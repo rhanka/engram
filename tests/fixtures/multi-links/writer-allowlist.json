@@ -4309,5 +4309,14 @@
     "fingerprint": "f56b740f86b7bcb41d40c14fe739f40f857f76cb7a3ab460e7c8b8d7cbc8c3cd",
     "reason": "Writes the reference receipt or the gap report (canonical JSON) inside the contained registration directory; never a graph file",
     "count": 1
+  },
+  {
+    "file": "src/retrieval/linked/projection.ts",
+    "line": 55,
+    "owner": "buildProjection",
+    "kind": "edge-row-constructor",
+    "fingerprint": "9e975ce796792b07cfeb7a066935f07abecae9e72701dc66e1570de1f56997fa",
+    "reason": "Read-only search projection preimage (canonical copy of validated assertions for a content-derived generation); no record write",
+    "count": 1
   }
 ]
