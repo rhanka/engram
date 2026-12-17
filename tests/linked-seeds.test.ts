@@ -114,7 +114,7 @@ describe("linked-seeds", () => {
     });
     const result = await select("fir", { subqueries: ["elm"], seeds: 32 });
     expect(read).toHaveLength(256);
-    expect(result).toMatchObject({ complete: true, reasons: [] });
+    expect(result).toMatchObject({ complete: true, reasons: [], reason: undefined });
     expect(result.seeds).toHaveLength(32);
     expect(result.seeds.slice(0, 4).map(s => s.nodeId)).toEqual(["ALPHA0", "BETA0", "ALPHA1", "BETA1"]);
   });
