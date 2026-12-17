@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildLexicalShard } from "../src/retrieval/linked/literal.js";
 import { buildProjection, projectionReader, type Projection, type ProjectionDriver,
   type ReadBatch } from "../src/retrieval/linked/projection.js";
@@ -21,7 +21,7 @@ function memory(p: Projection): ProjectionDriver {
 }
 
 describe("linked-sqlite-stage", () => {
-  it("matches the fixture and the in-memory reader at all six indexes", async ({ onTestFinished }) => {
+  it("matches the fixture at all six indexes without preparing statements during reads", async ({ onTestFinished }) => {
     const db = new DatabaseSync(":memory:");
     onTestFinished(() => db.close());
     const driver = sqliteProjectionDriver(db), p = await buildProjection(input);
@@ -29,6 +29,7 @@ describe("linked-sqlite-stage", () => {
     await driver.replace(p);
     expect(await driver.head(input)).toBe(original);
     const read = projectionReader(sqliteProjectionDriver(db), p.header);
+    const prepare = vi.spyOn(db, "prepare");
     const fake = projectionReader(memory(p), p.header);
     const entries = [gamma, beta, alpha], keys = [target, source, target];
     const blocks = [{ block: "terms", entry: beta }, { block: "terms", entry: alpha }];
@@ -50,6 +51,7 @@ describe("linked-sqlite-stage", () => {
     expect(await read.incoming([source])).toEqual([]);
     expect(await read.outgoing([target])).toEqual([]);
     expect(await read.records([])).toEqual([]);
+    expect(prepare).toHaveBeenCalledTimes(0);
     const signal = AbortSignal.abort();
     await refused(driver.head(input, signal), "cancellation");
     await refused(driver.incoming({ ...p.header, keys: [target], signal }), "cancellation");
