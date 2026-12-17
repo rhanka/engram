@@ -53,4 +53,20 @@ describe("pptx text shapes", () => {
     expect(result).toMatchObject({ status: "refused", diagnostics: [{ code: "codec-content-unfit", path: "paragraph-1" }] });
     expect(result).not.toHaveProperty("object");
   });
+
+  it("writes the supplied or default text shape name and escapes XML attributes", () => {
+    const fragment = { ...placed, range: [2, 12] as const };
+    for (const [shape, expected] of [
+      [textShape(fragment, metrics, 7, "deck-7"), "deck-7"],
+      [textShape(fragment, metrics, 7), "Text 7"],
+      [textShape(fragment, metrics, 7, 'A & "B" <C>'), "A &amp; &quot;B&quot; &lt;C&gt;"],
+    ] as const) {
+      if (shape.status !== "ok") throw new Error(JSON.stringify(shape.diagnostics));
+      const written = writeXml(shape.object);
+      if (written.status !== "ok") throw new Error(JSON.stringify(written.diagnostics));
+      const xml = new TextDecoder().decode(written.bytes);
+      expect(xml.match(/<p:cNvPr\b[^>]* name="([^"]*)"/)?.[1]).toBe(expected);
+    }
+    expect(textShape(fragment, metrics, 7, "bad\u0000name")).toMatchObject({ status: "refused" });
+  });
 });
