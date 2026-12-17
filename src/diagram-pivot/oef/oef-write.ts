@@ -16,9 +16,8 @@
 // acceptance stays draft, never a borrowed pass. Fidelity
 // follows the O3 classification: rank and bound identifiers and carried
 // extensions report partial, the stateless derived subset reports full.
-// Diagrams follow the O2 admission shape the inventory froze (one diagram
-// in the diagrams wrapper, the rest direct), and the inventory re-check
-// below refuses any pivot that shape cannot carry rather than writing it.
+// Preserve the source diagram vocabulary, including the OEF views wrapper.
+import { tryCanonicalBytes } from "../../ontology-guardian/canonical.js";
 import { validatePivotDocument } from "../contract.js"; import type { PivotDocument } from "../contract-fields.js"; import type { PivotMetadataEntry } from "../metadata-fields.js";
 import { invalid } from "../check-internal.js"; import type { CodecDiagnostic, CodecState } from "../port.js";
 import { deriveSourceId, resolveSparxIds } from "../sparx-ids.js"; import type { SparxDuplicate, SparxIdentifier } from "../sparx-ids-dup.js";
@@ -26,12 +25,12 @@ import { openSparxState } from "../sparx-state.js"; import type { StateExpect } 
 import { openDocumentExtensions } from "../sparx-ext.js"; import type { DocumentExtensionHolder, SparxExtDiagnostic } from "../sparx-ext.js";
 import { PLACEMENT_TRANSFORM_NAMESPACE } from "../placement-transform.js"; import { readXml, type XmlElement } from "../xml-read.js";
 import { writeXml } from "../xml-write.js"; import { admitOef } from "./oef-admit.js";
-import { OEF_NAMESPACE } from "./oef-detect.js"; import { projectOef, type OefProjectionResult, type OefStyleFact, type OefViewPlacements } from "./oef-map.js";
+import { OEF_NAMESPACE } from "./oef-detect.js"; import { projectOef, type OefModelFacts, type OefProjectionResult, type OefStyleFact, type OefViewPlacements } from "./oef-map.js";
 import { oefCarrierBytes, planOefCarrier, withOefCarrierElement, withOefCarrierTags } from "../sparx-carrier-oef.js";
 import { oefDiagramRefs, oefElementRefs, oefModelRefs, oefPivotKeyOf, oefPivotTypeName, oefRelationshipRefs, type OefDefinition, type OefNameFact } from "./oef-props.js"; import { OEF_ELEMENT_TYPES, OEF_RELATIONSHIP_TYPES } from "./oef-types.js";
-import { buildDiagrams, nameElement, subjectChildren, xAttr, xEl, XSI_NS, type OefWriteViewsContext, type XEl } from "./oef-write-views.js"; import { validateOefAgainstSchemas, type OefSchemaMount, type OefSchemaValidation } from "./oef-write-schema.js";
+import { buildDiagrams, modelNotes, organizationTree, nameElement, subjectChildren, xAttr, xEl, XSI_NS, type OefWriteViewsContext, type XEl } from "./oef-write-views.js"; import { validateOefAgainstSchemas, type OefSchemaMount, type OefSchemaValidation } from "./oef-write-schema.js";
 export interface OefWriteOptions { readonly state?: CodecState; readonly expect?: StateExpect; readonly rank?: number; readonly tool?: string; readonly extender?: string; readonly strict?: boolean;
-readonly schemaMount?: OefSchemaMount; readonly extensions?: DocumentExtensionHolder; readonly placements?: readonly OefViewPlacements[]; readonly styles?: readonly OefStyleFact[]; readonly propertyDefinitions?: readonly OefDefinition[]; readonly names?: readonly OefNameFact[]; readonly modelVersion?: string; readonly carrier?: boolean;
+readonly model?: OefModelFacts; readonly schemaMount?: OefSchemaMount; readonly extensions?: DocumentExtensionHolder; readonly placements?: readonly OefViewPlacements[]; readonly styles?: readonly OefStyleFact[]; readonly propertyDefinitions?: readonly OefDefinition[]; readonly names?: readonly OefNameFact[]; readonly modelVersion?: string; readonly carrier?: boolean;
 } export type OefWriteDiagnostic = CodecDiagnostic | SparxDuplicate | SparxExtDiagnostic;
 export type OefWriteResult = | { readonly status: "ok"; readonly bytes: Uint8Array; readonly fidelity: "full" | "partial"; readonly state: CodecState; readonly bindings: { readonly created: number; readonly reused: number; readonly derived: number }; readonly inventoryCheck: { readonly status: "passed"; readonly seen: number }; readonly schemaValidation: OefSchemaValidation }
 | { readonly status: "refused"; readonly diagnostics: readonly OefWriteDiagnostic[] }; const DIALECT = "exchange-3.1" as const, XMLNS_NS = "http://www.w3.org/2000/xmlns/";
@@ -86,8 +85,8 @@ return id; };
 const metadata = new Map<string, PivotMetadataEntry>(); for (const m of doc.metadata ?? []) if (!metadata.has(m.subject)) metadata.set(m.subject, m);
 const names = new Map<string, OefNameFact>(); for (const f of options.names ?? []) if (!names.has(f.subject)) names.set(f.subject, f);
 const placements = new Map<string, OefViewPlacements>(); for (const p of options.placements ?? []) { if (placements.has(p.view)) diagnostics.push(invalid(`placements[${p.view}]`, "duplicate placement sidecars for one view: two entries name the same view")); else placements.set(p.view, p); }
-const styles = new Map<string, string>(); for (const s of options.styles ?? []) { const k = `${s.view}\u0000${s.occurrence}`; if (styles.has(k) && styles.get(k) !== s.fillColor) diagnostics.push(invalid(`styles[${s.view}][${s.occurrence}]`, "duplicate style facts for one occurrence disagree")); else if (!styles.has(k)) styles.set(k, s.fillColor); }
-const ctx: OefWriteViewsContext = { pivot: doc, diagnostics, resolveId, elementRefs, relationRefs, diagramRefs, omitViewpoint, metadata, names, placements, styles, ...(options.extensions === undefined ? {} : { extensions: options.extensions }), ...(options.strict === true ? { strict: true } : {}) }; const promoted = (attributes: Readonly<Record<string, unknown>>, skip: ReadonlySet<string>, subject: string): XEl[] => {
+const styles = new Map<string, OefStyleFact>(); for (const s of options.styles ?? []) { const k = `${s.view}\u0000${s.occurrence}`; if (styles.has(k) && tryCanonicalBytes(styles.get(k)) !== tryCanonicalBytes(s)) diagnostics.push(invalid(`styles[${s.view}][${s.occurrence}]`, "duplicate style facts for one occurrence disagree")); else if (!styles.has(k)) styles.set(k, s); }
+const ctx: OefWriteViewsContext = { views: options.model?.views === true, pivot: doc, diagnostics, resolveId, elementRefs, relationRefs, diagramRefs, omitViewpoint, metadata, names, placements, styles, ...(options.extensions === undefined ? {} : { extensions: options.extensions }), ...(options.strict === true ? { strict: true } : {}) }; const promoted = (attributes: Readonly<Record<string, unknown>>, skip: ReadonlySet<string>, subject: string): XEl[] => {
 const out: XEl[] = []; for (const key of Object.keys(attributes).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
 if (skip.has(key)) continue; const v = attributes[key];
 if (typeof v === "string") out.push(xEl("property", [xAttr("key", key), xAttr("value", v)])); else if (typeof v === "number" || typeof v === "boolean") out.push(xEl("property", [xAttr("key", key), xAttr("value", String(v))]));
@@ -119,11 +118,17 @@ const read = readXml(e.bytes); if (read.status === "refused") diagnostics.push(i
 else extensionEls.push(restoreRefs(read.root, restore)); }
 } }
 if (diagnostics.length > 0) return refusedWrite(diagnostics); const modelKey = doc.source.documentId;
+const facts = options.model;
+const org = facts?.organizations && organizationTree(facts.organizations, memo, ctx);
+const definitions = defEls.length ? [xEl("propertyDefinitions", [], defEls)] : [];
+const viewElements = ctx.views ? [xEl("views", [], [xEl("diagrams", [], diagrams)])]
+  : diagrams.length ? [xEl("diagrams", [], diagrams.slice(0, 1)), ...diagrams.slice(1)] : [];
 const modelElements = withOefCarrierElement(carrier, elements); const version = options.modelVersion ?? doc.source.revision; const root = xEl("model", [
 xAttr("xmlns", OEF_NAMESPACE, XMLNS_NS), xAttr("xmlns:xsi", XSI_NS, XMLNS_NS), xAttr("identifier", resolveId("model", modelKey, oefModelRefs()) ?? ""), ...(version === "" ? [] : [xAttr("version", version)]),
+...(facts?.schemaLocation === undefined ? [] : [xAttr("xsi:schemaLocation", facts.schemaLocation, XSI_NS)]),
 ], [ nameElement(ctx, `model/${encSeg(modelKey)}`, undefined),
-...(defEls.length > 0 ? [xEl("propertyDefinitions", [], defEls)] : []), ...(modelElements.length > 0 ? [xEl("elements", [], modelElements)] : []),
-...(relationships.length > 0 ? [xEl("relationships", [], relationships)] : []), ...(diagrams.length > 0 ? [xEl("diagrams", [], diagrams.slice(0, 1)), ...diagrams.slice(1)] : []),
+...(facts ? modelNotes(facts) : []), ...(!ctx.views && !org ? definitions : []), ...(modelElements.length > 0 ? [xEl("elements", [], modelElements)] : []),
+...(relationships.length > 0 ? [xEl("relationships", [], relationships)] : []), org, ...(ctx.views || org ? definitions : []), ...viewElements,
 ...extensionEls, ].filter((c): c is XEl => c !== undefined));
 if (diagnostics.length > 0) return refusedWrite(diagnostics); const resolved = resolveSparxIds({ expect, ...(options.state === undefined ? {} : { prior: options.state }), presented });
 if (resolved.status === "refused") { const pairs = [...presented].sort((a, b) => b.ref.sourceId.length - a.ref.sourceId.length);
@@ -151,5 +156,5 @@ const inferredRank = projection.fidelity === "partial" && projection.bindings.cr
 return writeInner(projection.pivot, {
 ...options, rank: options.rank ?? inferredRank, state: options.state ?? projection.state, extensions: options.extensions ?? projection.extensions,
 placements: options.placements ?? projection.placements, styles: options.styles ?? projection.styles, propertyDefinitions: options.propertyDefinitions ?? projection.propertyDefinitions, names: options.names ?? projection.names,
-modelVersion: options.modelVersion ?? projection.report.modelVersion, });
+model: options.model ?? projection.model, modelVersion: options.modelVersion ?? projection.report.modelVersion ?? "", });
 } catch { return refusedWrite([invalid("", "the projection could not be exported")]); } }

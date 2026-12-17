@@ -1,6 +1,6 @@
 // engram.sparx-bridge/0.1 — OEF synthetic gate and format-coverage claim
 // (lot O5, plan §0, §3.1, §3.3). Runs G1-G3 through the shared gate engine
-// (runGate), executes all 134 individual per-construct import and export
+// (runGate), executes all individual per-construct import and export
 // discriminators (no mega-fixture shortcut, no production overrides), derives
 // advertised ontology rows strictly from passing witness verification, and
 // gates the format-coverage claim on BOTH external proofs: O2 reconciliation
@@ -66,7 +66,7 @@ export function createOefGateSubject(
   return Object.freeze({ descriptor: OEF_DESCRIPTOR, ontology: verified, codec: createOefGateCodec(faults) });
 }
 
-/** Runs the O5 synthetic gate (G1-G3, 134 individual per-construct proofs,
+/** Runs the O5 synthetic gate (G1-G3, individual per-construct proofs,
  * verified ontology claims, and format-coverage claim). */
 export function runOefSyntheticGate(options: OefSyntheticGateOptions = {}): OefSyntheticGateResult {
   const pins = options.pins ?? OEF_INVENTORY_PINS;

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.0/archimate3_Diagram.xsd"
+       identifier="m">
+  <name>GAMMA</name>
+  <documentation>ALPHA &amp; BETA</documentation>
+  <properties>
+    <property propertyDefinitionRef="p1"><value>BETA</value></property>
+    <property propertyDefinitionRef="p2"><value>GAMMA</value></property>
+  </properties>
+  <elements>
+    <element identifier="a" xsi:type="ApplicationComponent">
+      <name>ALPHA</name>
+      <properties><property propertyDefinitionRef="p3"><value>GAMMA</value></property></properties>
+    </element>
+    <element identifier="b" xsi:type="DataObject">
+      <name>BETA</name>
+      <properties><property propertyDefinitionRef="p3"><value>ALPHA</value></property></properties>
+    </element>
+  </elements>
+  <relationships>
+    <relationship identifier="r" xsi:type="Access" source="a" target="b" accessType="Read">
+      <name>GAMMA</name>
+      <properties><property propertyDefinitionRef="p3"><value>BETA</value></property></properties>
+    </relationship>
+  </relationships>
+  <organizations>
+    <item identifierRef="a"/>
+    <item><label>ALPHA</label><item identifierRef="b"/><item><label>BETA</label><item identifierRef="v2"/></item></item>
+    <item identifierRef="v1"/>
+  </organizations>
+  <propertyDefinitions>
+    <propertyDefinition identifier="p1" type="string"><name>ALPHA</name></propertyDefinition>
+    <propertyDefinition identifier="p2" type="string"><name>BETA</name></propertyDefinition>
+    <propertyDefinition identifier="p3" type="string"><name>GAMMA</name></propertyDefinition>
+  </propertyDefinitions>
+  <views>
+    <diagrams>
+      <view identifier="v1" xsi:type="Diagram">
+        <name>ALPHA</name>
+        <node elementRef="a" h="56" identifier="n1" w="120" x="12" xsi:type="Element" y="24"/>
+        <node elementRef="b" h="64" identifier="n2" w="144" x="312" xsi:type="Element" y="144"/>
+        <connection identifier="c1" relationshipRef="r" source="n1" target="n2" xsi:type="Relationship">
+          <style><fillColor r="255" g="0" b="16"/><lineColor r="1" g="2" b="3"/></style>
+          <bendpoint x="216" y="52"/>
+          <bendpoint x="216" y="176"/>
+        </connection>
+      </view>
+      <view identifier="v2" xsi:type="Diagram">
+        <name>BETA</name>
+        <node elementRef="a" h="88" identifier="n3" w="180" x="72" xsi:type="Element" y="96"/>
+        <node elementRef="b" h="70" identifier="n4" w="100" x="392" xsi:type="Element" y="216"/>
+        <connection identifier="c2" relationshipRef="r" source="n3" target="n4" xsi:type="Relationship">
+          <style><fillColor r="7" g="8" b="9"/><lineColor r="128" g="99" b="254"/></style>
+          <bendpoint x="300" y="140"/>
+          <bendpoint x="300" y="251"/>
+        </connection>
+      </view>
+    </diagrams>
+  </views>
+</model>

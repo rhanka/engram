@@ -9,6 +9,7 @@
 // authored: a record that is absent, failing, one-construct short or one over
 // is a fault. Per-construct proof: one import discriminator per entry, and
 // removing any single one is detected by name.
+import { ids } from "./sparx-o6b-witnesses.js";
 import { describe, expect, it } from "vitest";
 import { METADATA_FIELDS } from "../../src/diagram-pivot/metadata-fields.js";
 import {
@@ -25,7 +26,7 @@ import type { OefInventoryPins } from "../../src/diagram-pivot/oef/oef-inventory
 const PINNED_NAMESPACE = "http://www.opengroup.org/xsd/archimate/3.0/";
 const PINNED_VERSION = "3.1";
 const HEX = /^[0-9a-f]{64}$/;
-const CASES = [
+const CASES = [...ids,
   "oef-model", "oef-model-identifier", "oef-model-version", "oef-name", "oef-lang", "oef-documentation", "oef-properties", "oef-property", "oef-property-key", "oef-property-ref",
   "oef-property-inline", "oef-value", "oef-property-definitions", "oef-property-definition", "oef-property-definition-id", "oef-property-definition-type", "oef-elements", "oef-relationships", "oef-element", "oef-element-identifier",
   "oef-element-type", "oef-relationship", "oef-relationship-identifier", "oef-relationship-type", "oef-relationship-source", "oef-relationship-target", "oef-relationship-access", "oef-extension", "oef-alias", "oef-stereotype",
@@ -65,7 +66,8 @@ describe("oef closed inventory (O2)", () => {
     expect(OEF_INVENTORY_PINS.schemaVersion).toBe(PINNED_VERSION);
     expect(OEF_INVENTORY_PINS.inventoryDigest).toMatch(HEX);
     expect(OEF_INVENTORY_PINS.inventoryDigest).toBe(inventoryDigestOf(OEF_INVENTORY));
-    expect(OEF_INVENTORY.length).toBeGreaterThan(0);
+    expect(OEF_INVENTORY.length).toBe(160);
+    expect(OEF_INVENTORY_PINS.inventoryDigest).toBe("520c3a7b4342e23e6a04d8732c4327746440126c7d035e896ee6bd58288d6a99");
   });
 
   it("refuses a blank, a placeholder or a stale inventory pin", () => {
