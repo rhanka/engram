@@ -34,16 +34,28 @@ export function parseValidationEntity(value: unknown): ValidationEntityItem {
   const e = check(value, "entity", "entityId displayLabel subjectVersion sources slots", "subtitle partition sourceStatus priorityTag", { entityId: txt, displayLabel: txt, subtitle: str, partition: txt, subjectVersion: isDigest, sourceStatus: txt, priorityTag: txt, sources: list(capture) });
   const ids = (e.sources as R[]).map((s) => s.sourceId); need(new Set(ids).size === ids.length && list(slot(ids))(e.slots), "entity sources or slots malformed"); return value as ValidationEntityItem;
 }
+/** The rule's own text with the module prefix unwrapped, so it can be re-placed under an index or left standing alone. */
+const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error)).replace(/^citation-validator: ?/, "");
 /** The set's diagnostic: the record rule's own message, under the index of the record that raised it. */
 const atRecord = (error: unknown, index: number): unknown => error instanceof SchemaFailure
-  ? new SchemaFailure(`citation-validator: citations[${index}]: ${error.message.replace(/^citation-validator: ?/, "")}`) : error;
+  ? new SchemaFailure(`citation-validator: citations[${index}]: ${reasonOf(error)}`) : error;
+/** One refused record of a collected set: where it sits in the set, and the diagnostic the stopping door would have thrown. */
+export type CitationSetRefusal = Readonly<{ index: number; message: string }>;
+/** A set walked to its end: the admitted records, untouched and in set order, and every refusal, in set order. */
+export type CitationSetCollection = Readonly<{ admitted: readonly CitationRecord[]; refusals: readonly CitationSetRefusal[] }>;
 /** §A0.2 "Capture unchanged": a citation set on its own — the one record rule, keyed by the set's admitted source
  *  digests, with no entity wrapping the record and no plain-text capture standing in for its source. A record carrying
- *  `sourceKind` is part of no bundle and reaches the graph as its own `OntologyCitation`, so this is the door it uses. */
-export function parseCitationSet(value: unknown, sourceIds: readonly Sha256Hex[]): readonly CitationRecord[] {
+ *  `sourceKind` is part of no bundle and reaches the graph as its own `OntologyCitation`, so this is the door it uses.
+ *  It returns the admitted records and stops at the first refusal; `{ collect: true }` walks the whole set instead and
+ *  returns a {@link CitationSetCollection}, so a caller counting refusals by reason asks once rather than once per record. */
+export function parseCitationSet(value: unknown, sourceIds: readonly Sha256Hex[], options?: Readonly<{ collect?: false }>): readonly CitationRecord[];
+export function parseCitationSet(value: unknown, sourceIds: readonly Sha256Hex[], options: Readonly<{ collect: true }>): CitationSetCollection;
+export function parseCitationSet(value: unknown, sourceIds: readonly Sha256Hex[], options?: Readonly<{ collect?: boolean }>): readonly CitationRecord[] | CitationSetCollection {
   need(Array.isArray(value), "citation set must be an array of records");
-  const record = citation(sourceIds);
-  return value.map((item, index) => { try { record(item); return item as CitationRecord; } catch (error) { throw atRecord(error, index); } });
+  const record = citation(sourceIds), admitted: CitationRecord[] = [], refusals: CitationSetRefusal[] = [];
+  value.forEach((item, index) => { try { record(item); admitted.push(item as CitationRecord); }
+  catch (error) { if (options?.collect !== true) throw atRecord(error, index); refusals.push({ index, message: `citation-validator: ${reasonOf(error)}` }); } });
+  return options?.collect === true ? { admitted, refusals } : admitted;
 }
 const sourcePayload = ([key, v]: [string, unknown]): boolean => { const s = check(v, "sourcePayload", "kind sourceId sha256", "sanitizedHtml html plainText jsonLdBlocks resolvedDisplayLabel", { kind: one("html", "markdown", "ocr-markdown", "plain-text"), sanitizedHtml: str, html: str, plainText: str, jsonLdBlocks: list(str), resolvedDisplayLabel: txt });
   need(isDigest(key) && s.sourceId === key && s.sha256 === key, "source payload must be keyed by its 64-hex sourceId === sha256"); need(s.kind === "html" ? "sanitizedHtml" in s || "html" in s : str(s.plainText) && !("sanitizedHtml" in s || "html" in s || "jsonLdBlocks" in s), "source payload body malformed"); return true; };

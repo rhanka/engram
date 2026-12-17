@@ -3,7 +3,7 @@
 // the id text canonical without moving a single CA2 vector.
 import { expect, it } from "vitest";
 import { citationIdPreimage, type CitationIdInput } from "../src/citation-validator/citation-id.js";
-import { parseCitationSet } from "../src/citation-validator/index.js";
+import { parseCitationSet, type CitationSetCollection } from "../src/citation-validator/index.js";
 import { parseValidationEntity } from "../src/citation-validator/schemas.js";
 import type { CitationLocator } from "../src/citation-validator/types.js";
 
@@ -26,6 +26,8 @@ const viaEntity = (record: object): string => {
 };
 /** The wrapper reports the record diagnostic alone; the set reports it under the index of the record it refuses. */
 const withoutIndex = (outcome: string): string => outcome.replace(/citation-validator: citations\[\d+\]: /, "citation-validator: ");
+/** What the stopping door says about one record on its own — the diagnostic collect mode must report for it. */
+const ruleMessage = (record: object): string => { try { parseCitationSet(json([record]), [b]); return "accepted"; } catch (e) { return withoutIndex((e as Error).message); } };
 const D = "d".repeat(64);
 
 /** The CA1–CA4 fixtures, each a record the rule decides on its own: the parity corpus of this lot. */
@@ -75,6 +77,29 @@ it("namesTheRecordIndexInItsDiagnostics", () => {
   expect(() => parseCitationSet(json(legacy), [b])).toThrow(/^citation-validator: citations\[2\]: locators has an unexpected or missing property$/);
   expect(() => parseCitationSet({}, [b])).toThrow(/citation set must be an array/);
   expect(parseCitationSet(json([grounded(), loose()]), [b]).map((r) => r.citationId)).toEqual(["cit-501", "cit-502"]);
+});
+
+/** A consumer counting refusals by reason over a whole set asks for every one, not the first one. */
+it("collectsEveryRefusalUnderItsOwnIndex", () => {
+  const [good, sourceless, noShape, cellRange] = [grounded(), loose({ groundingStatus: "missing-snapshot" }), grounded({ sourceKind: "pptx", locators: { slide: 3 } }), grounded({ sourceKind: "xlsx", locators: { tab: "S1", cell: "B2", range: "A1:B2" } })];
+  const out: CitationSetCollection = parseCitationSet(json([good, sourceless, noShape, cellRange]), [b], { collect: true });
+  // Both refused records are reported, each under the index it holds in the set — not renumbered by the refusals before it.
+  expect(out.refusals).toEqual([{ index: 2, message: ruleMessage(noShape) }, { index: 3, message: ruleMessage(cellRange) }]);
+  // The message is the rule's own diagnostic, spelled exactly as the stopping door spells it minus the index marker.
+  expect(out.refusals[0]!.message).toBe('citation-validator: citation locators miss the required place key "shapeId" for sourceKind pptx');
+  // The admitted records are the records themselves, untouched and still in set order.
+  expect(out.admitted).toEqual(json([good, sourceless]));
+  expect(parseCitationSet(json([grounded()]), [a], { collect: true }).refusals).toEqual([{ index: 0, message: "citation-validator: citation source malformed" }]);
+});
+
+it("keepsTheDefaultModeStoppingAtTheFirstRefusal", () => {
+  const [good, sourceless, noShape, cellRange] = [grounded(), loose(), grounded({ sourceKind: "pptx", locators: { slide: 3 } }), grounded({ sourceKind: "xlsx", locators: { tab: "S1", cell: "B2", range: "A1:B2" } })];
+  const walk = (set: readonly object[], options?: Readonly<{ collect?: false }>): string => { try { return JSON.stringify(parseCitationSet(json(set), [b], options)); } catch (e) { return (e as Error).message; } };
+  expect(walk([good, sourceless])).toBe(JSON.stringify(json([good, sourceless])));
+  expect(walk([good, sourceless], { collect: false })).toBe(walk([good, sourceless]));
+  // Two records are refused, but the stopping door still reports the first one alone, under its index, and never the second.
+  expect(walk([good, sourceless, noShape, cellRange])).toBe('citation-validator: citations[2]: citation locators miss the required place key "shapeId" for sourceKind pptx');
+  expect(walk([good, sourceless, noShape, cellRange], { collect: false })).toBe(walk([good, sourceless, noShape, cellRange]));
 });
 
 it("keepsEveryOtherValueTypeOutOfThePreimage", () => {
