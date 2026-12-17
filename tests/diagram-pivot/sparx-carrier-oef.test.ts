@@ -9,7 +9,8 @@ import { writeOefProjection, type OefWriteResult } from "../../src/diagram-pivot
 import { runOefSyntheticGate } from "../../src/diagram-pivot/oef/oef-gate.js";
 import { OEF_INVENTORY } from "../../src/diagram-pivot/oef/oef-inventory.js";
 import { syntheticOefXml } from "../../src/diagram-pivot/oef/oef-gate-witnesses.js";
-import { extractOefCarrier, makeOefCarrierReproject, sparxOefSelfCheck, verifyOefCarrierRecords } from "../../src/diagram-pivot/sparx-carrier-oef.js";
+import { taggedValueProvenanceKey } from "../../src/diagram-pivot/metadata-fields.js";
+import { extractOefCarrier, makeOefCarrierReproject, planOefCarrier, sparxOefSelfCheck, verifyOefCarrierRecords } from "../../src/diagram-pivot/sparx-carrier-oef.js";
 
 const enc = new TextEncoder(), dec = (b: Uint8Array): string => new TextDecoder().decode(b);
 const CARRIER = { carrier: true } as const;
@@ -49,6 +50,29 @@ it("imports a carrier-bearing file with no engram_* tag and no carrier element",
   expect(again.pivot.elements.map((e) => e.name)).not.toContain("engram-carrier");
   expect(again.report.elements).toBe(3);
   expect(JSON.stringify(again.pivot)).not.toContain("engram_");
+});
+
+it("drops orphaned carrier properties on ordinary OEF import but refuses each reserved name at seal", () => {
+  const properties = '<properties><property key="keyword" value="platform"/>' +
+    '<property key="engram_id" value="orphan"/><property key="engram_hash" value="stale"/></properties>';
+  const bytes = enc.encode(dec(syntheticOefXml()).replace("</element>", properties + "</element>"));
+  expect(extractOefCarrier(rootOf(bytes)).status).toBe("missing");
+  const read = projectOef(bytes, { strict: true });
+  expect(read.status, JSON.stringify(read.diagnostics)).toBe("ok");
+  if (read.status !== "ok") return;
+  const { metadata = [] } = read.pivot;
+  expect(read.report.properties).toBe(1);
+  expect(JSON.stringify(metadata)).not.toMatch(/engram_id|engram_hash/);
+  const entry = metadata.find(m => m.fields.keywords?.includes("platform"));
+  expect(entry).toBeDefined();
+  for (const key of ["engram_id", "engram_hash"]) {
+    const fields = { taggedValues: [{ key, value: "planted" }] };
+    const provenance = { [taggedValueProvenanceKey({ key }, 0)]: { origin: "manual" as const } };
+    const sealed = planOefCarrier({ ...read.pivot, metadata: [{ ...entry!, fields, provenance }] });
+    expect(sealed).toMatchObject({
+      status: "refused", diagnostics: [{ message: expect.stringContaining(key + " is reserved to the carrier") }],
+    });
+  }
 });
 
 it("leaves user keys unchanged and emits the carrier last", () => {

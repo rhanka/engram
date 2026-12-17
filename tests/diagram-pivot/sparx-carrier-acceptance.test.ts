@@ -115,7 +115,9 @@ describe.each(["XMI", "OEF"])("D6 %s", format => {
 
   it("V3 rejects a damaged carrier header or payload", () => {
     integrity(flip(xml, "engram-carrier/0.1 "), "carrier-unverified");
-    if (xmi) integrity(flip(xml, "&#10;"), "carrier-unverified");
+    const header = /engram-carrier\/0\.1 [0-9a-f]{64}(?:&#10;|\s+)(?=[A-Za-z0-9_-])/.exec(xml);
+    expect(header).not.toBeNull();
+    integrity(flip(xml, header![0]), "carrier-unverified");
   });
 
   it("V3 refuses unreadable content without row verdicts", () => {
