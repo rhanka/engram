@@ -61,13 +61,13 @@ function endpoints(row: AssertionInput, visible: ReadonlySet<string>) {
 function materialOf(qualifiers: Claim["qualifiers"]) {
   if (qualifiers === undefined) return;
   if (!qualifiers || typeof qualifiers !== "object" || Array.isArray(qualifiers)) invalid();
-  const keys = Object.keys(qualifiers).sort();
-  if (!keys.length) return;
-  return Object.freeze(Object.fromEntries(keys.map(key => {
-    const value = qualifiers[key];
-    if (value === undefined || (value !== null && typeof value === "object")) invalid();
-    return [key, value] as const;
-  })));
+  const entries = Object.entries(qualifiers);
+  if (!entries.length) return;
+  for (const [, value] of entries) {
+    if (value !== null && typeof value === "object") invalid();
+  }
+  entries.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  return Object.freeze(Object.fromEntries(entries));
 }
 
 async function implicitId(bytes: string) {
@@ -95,7 +95,7 @@ export async function buildAssertionIndex(
       status ?? null, qualifiers ?? {}, evidence ?? null]);
     if (bytes === null) invalid();
     const material = materialOf(qualifiers);
-    const localId = row.id ?? await implicitId(bytes);
+    const localId = row.id === undefined ? await implicitId(bytes) : row.id;
     const key = formatKey({ ...parseKey(owner), kind: "assertion", localId });
     const prior = unique.get(key);
     if (prior) {
