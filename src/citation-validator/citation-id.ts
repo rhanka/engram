@@ -39,7 +39,19 @@ function placeSlots(locators: CitationLocator): PlaceSlots {
   return slots;
 }
 
-/** §A2.3: the eleven-slot preimage of one record. Throws on a legacy record and on one carrying no place key. */
+/** §A2.3 leaves: a string, an integer or null — the value types whose `JSON.stringify` text is the RFC 8785 text, so the
+ *  preimage needs no canonicaliser of its own. */
+const canonicalLeaf = (leaf: unknown): boolean => leaf === null || typeof leaf === "string" || Number.isInteger(leaf);
+
+/** §A2.3: the guard that keeps every other value type out of the preimage rather than hashing it. A `NaN` slide, for
+ *  one, would stringify as `null` and give the id of a record that carries no slide at all. */
+function assertCanonicalSlots(preimage: CitationIdPreimage): void {
+  const tail: readonly unknown[] = Array.isArray(preimage[10]) ? preimage[10] : [preimage[10]];
+  if (![...preimage.slice(0, 10), ...tail].every(canonicalLeaf)) throw new Error("invalid-citation-id:non-canonical-slot");
+}
+
+/** §A2.3: the eleven-slot preimage of one record. Throws on a legacy record, on one carrying no place key, and on one
+ *  whose slots hold a value type the preimage does not admit. */
 export function citationIdPreimage(input: CitationIdInput): CitationIdPreimage {
   const kind: unknown = input.sourceKind;
   if (typeof kind !== "string" || kind === "") throw new Error("invalid-citation-id:no-source-kind");
@@ -47,10 +59,15 @@ export function citationIdPreimage(input: CitationIdInput): CitationIdPreimage {
   const tail: CitationIdTail = span
     ? ["s", span[0], span[1]]
     : typeof input.quote === "string" ? ["t", input.quote.trim().normalize("NFC")] : ["n"];
-  return [CITATION_ID_VERSION, input.sourceSha256 ?? null, kind, ...placeSlots(input.locators), tail];
+  const preimage: CitationIdPreimage = [CITATION_ID_VERSION, input.sourceSha256 ?? null, kind, ...placeSlots(input.locators), tail];
+  assertCanonicalSlots(preimage);
+  return preimage;
 }
 
-/** `cit-` + the first 20 hex of SHA-256 over the JSON text of the preimage (§A2.3); a null digest stays null. */
+/** `cit-` + the first 20 hex of SHA-256 over `JSON.stringify(preimage)` (§A2.3) — literally that text, as the spec
+ *  writes it, not a canonicalised form of it. For this preimage, whose leaves are strings, integers, null and arrays
+ *  only, `JSON.stringify` and RFC 8785 produce the same bytes, so the two spellings cannot disagree; a null digest
+ *  stays null. */
 export function computeCitationId(input: CitationIdInput): string {
   return `${CITATION_ID_PREFIX}${sha256Hex(JSON.stringify(citationIdPreimage(input))).slice(0, 20)}`;
 }
