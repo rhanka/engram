@@ -3,8 +3,11 @@ import { expect, it, vi } from "vitest";
 import { admitOef } from "../../src/diagram-pivot/oef/oef-admit.js";
 import * as admission from "../../src/diagram-pivot/oef/oef-admit.js";
 import { projectOef } from "../../src/diagram-pivot/oef/oef-map.js";
+import { readModelFacts } from "../../src/diagram-pivot/oef/oef-map-document.js";
 import { writeOefProjection } from "../../src/diagram-pivot/oef/oef-write.js";
+import type { CodecDiagnostic } from "../../src/diagram-pivot/port.js";
 import { sealSparxState } from "../../src/diagram-pivot/sparx-state.js";
+import { readXml } from "../../src/diagram-pivot/xml-read.js";
 
 const xml = readFileSync(new URL("./fixtures/oef/sparx-o6b-foreign.oef", import.meta.url), "utf8");
 const changed = (from: string, to: string) => Buffer.from(xml.replace(from, to));
@@ -44,6 +47,8 @@ it.each([
   ["<views>", '<diagram identifier="d"/><views>', "diagram"],
   ["<diagrams>", '<diagrams><diagram identifier="d"/>', "diagram"],
   ["<views>", "<views><node/>", "node"],
+  ["</view>", '<bounds x="0" y="0" width="10" height="10"/></view>', "bounds"],
+  ["</view>", '<ext:note xmlns:ext="urn:foreign"/></view>', "ext:note"],
   ["<organizations>", "<organizations><label/>", "label"],
   ["<style>", '<style fillColor="#000">', "style/@fillColor"],
   ["<style>", "<style><color/>", "color"],
@@ -64,6 +69,24 @@ it.each([
 ])("sparx-o6b-legacy %s rejects %s", (node, attr, path) => {
   const legacy = xml.slice(0, xml.indexOf("<views>")) + `<diagram identifier="d"><${node} ${attr}/></diagram></model>`;
   refused(admitOef(Buffer.from(legacy)), path, "graph-codec-out-of-scope");
+});
+
+it("sparx-o6b-folders skip subjects without IDs and resolve only explicit references", () => {
+  // Admission requires IDs, so exercise the mapper's optional-ID contract directly.
+  const read = readXml(Buffer.from(`<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/">
+    <organizations><item><label xml:lang="en">ALPHA</label><label>BETA</label><item identifierRef="a"/></item></organizations>
+  </model>`));
+  if (read.status !== "ok") throw new Error("expected model XML");
+  const anonymousKey = vi.fn(() => "anonymous");
+  const subjects = [{ get key() { return anonymousKey(); } }, { id: "a", key: "element-a" }];
+  const diagnostics: CodecDiagnostic[] = [];
+  const { model, languages } = readModelFacts(read.root, "m", subjects, new Map(), new Map(), diagnostics, true, undefined);
+  expect(diagnostics).toStrictEqual([]);
+  expect(model.organizations).toStrictEqual([{
+    labels: [{ text: "ALPHA", lang: "en" }, { text: "BETA" }], items: [{ reference: "element-a", labels: [], items: [] }],
+  }]);
+  expect(languages).toBe(1);
+  expect(anonymousKey).toHaveBeenCalledTimes(0);
 });
 
 it("sparx-o6b-reference refuses unresolved organization targets on import and export", () => {
