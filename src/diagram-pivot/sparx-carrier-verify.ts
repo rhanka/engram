@@ -3,7 +3,7 @@
 // index, never evidence: every key and hash is recomputed from the rebuilt record, and any leg disagreeing
 // reads `hash-mismatch`. Format-agnostic — the XMI and OEF readers hand their elements, relations, metadata
 // and carrier tags in; nothing is parsed here. Design: NOTE-sparx-carrier.md r3 §D3/§D5, D7 lot L6.
-import { isRecord } from "./check-internal.js";
+import { invalid, isRecord } from "./check-internal.js";
 import { mismatch } from "./carrier-types.js";
 import { compareCodePoints, sortDiagnostics } from "./order.js";
 import type { CodecDiagnostic } from "./port.js";
@@ -20,7 +20,9 @@ import type { CarrierSemanticSubgraph } from "./carrier-projection.js";
 
 export const SPARX_VERIFY_STATUSES = Object.freeze(["present", "missing", "extra", "hash-mismatch"] as const);
 export type SparxVerifyStatus = (typeof SPARX_VERIFY_STATUSES)[number];
-export type SparxVerifyIntegrity = "ok" | "carrier-missing" | "carrier-unverified";
+/** D5: integrity first — `ok` alone carries row verdicts; the other three are exit-2 reports with no rows.
+ * `refused` is an unreadable observed side (not a projection) or a join that throws, never a carrier fault. */
+export type SparxVerifyIntegrity = "ok" | "carrier-missing" | "carrier-unverified" | "refused";
 export interface SparxVerifyInput {
   /** The projection's embedded carrier: absent is `carrier-missing`, unsealed is `carrier-unverified` (D5). */
   readonly carrier?: unknown;
@@ -151,7 +153,7 @@ function verify(world: World, envelope: SparxCarrierEnvelope): SparxVerifyReport
 export function verifySparxProjection(input: SparxVerifyInput): SparxVerifyReport {
   try {
     if (!isRecord(input) || !Array.isArray(input.elements) || !Array.isArray(input.relations)) {
-      return integrity("carrier-unverified", [mismatch("projection", "expected the projection's elements and relations")]);
+      return integrity("refused", [invalid("projection", "expected the projection's elements and relations")]);
     }
     if (input.carrier === undefined) return integrity("carrier-missing", []);
     const verified = verifySparxCarrier(input.carrier);
@@ -160,6 +162,6 @@ export function verifySparxProjection(input: SparxVerifyInput): SparxVerifyRepor
     }
     return verify(worldOf(verified.envelope, input), verified.envelope);
   } catch {
-    return integrity("carrier-unverified", [mismatch("projection", "the projection could not be verified")]);
+    return integrity("refused", [invalid("projection", "the projection could not be verified")]);
   }
 }
