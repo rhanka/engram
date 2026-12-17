@@ -29,6 +29,22 @@ describe("linked-pins", () => {
     else expect(lock).toThrow(integrity);
   });
 
+  it("refuses a null definitions list", () => {
+    expect(() => lockPins(null as never)).toThrow(integrity);
+  });
+
+  it.each([null, 1])("refuses a non-object pin (%s)", raw => {
+    expect(() => lockPins([{ ...member, pin: raw as never }])).toThrow(integrity);
+  });
+
+  it("refuses a pin ID with leading whitespace", () => {
+    expect(() => lockPins([{ ...member, pin: { ...pin, id: " ALPHA" } }])).toThrow(integrity);
+  });
+
+  it("refuses a whitespace-only catalog verification method", () => {
+    expect(() => lockPins([{ ...catalog, verificationMethod: "   " }])).toThrow(integrity);
+  });
+
   it("does not silently drop missing definitions or non-enumerable pin fields", () => {
     expect(() => lockPins(new Array(1))).toThrow(integrity);
     const hidden = Object.defineProperty({ ...pin }, "version", { enumerable: false });

@@ -20,6 +20,14 @@ describe("linked-keys", () => {
     expect(parseKey(formatKey(key))).toEqual(key);
   });
 
+  it("rejects a null key with invalid_input", () => {
+    expect(() => formatKey(null as never)).toThrow(invalid());
+  });
+
+  it("rejects null input to parseKey with invalid_input", () => {
+    expect(() => parseKey(null as never)).toThrow(invalid());
+  });
+
   it.each([
     "", "ALPHA", "ALPHA/seed", "ENGRAM:x/A/entry/", "x:x/A/entry/", "engram:/A/entry/",
     "engram:x//entry/", "engram:%78/A/entry/", "engram:x/%41/entry/", "engram:x/A/%65ntry/",
