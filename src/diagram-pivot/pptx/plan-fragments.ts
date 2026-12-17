@@ -2,7 +2,7 @@ import type { CompositionBlock } from "../composition-read.js";
 import type { Metrics, Pair, PlacedFragment, Row, Runs, TextBox } from "./contracts.js";
 import { sliceRuns } from "./cuts.js";
 import { fit } from "./fit.js";
-import { hundredths } from "./typography.js";
+import { capacity, hundredths } from "./typography.js";
 
 interface Content {
   readonly block: CompositionBlock;
@@ -13,15 +13,16 @@ interface Content {
 /** Place one already delimited fragment. Lines consumed in this frame carry across blocks. */
 export function placeFragment({ block, runs, columns }: Content, range: Pair, frame: Metrics, lines: number) {
   const { sectionId } = block;
-  const blockId = sectionId;
   const { boxEMU: box, ...metrics } = frame;
   const fragments: PlacedFragment[] = [];
   if (block.kind === "diagram") {
-    fragments.push({ kind: "diagram", blockId, sectionId, frame: block.frame, boxEMU: box });
+    fragments.push({ kind: "diagram", blockId: sectionId, sectionId, frame: block.frame, boxEMU: box });
     const fits = lines === 0 && [box.width, box.height].every(n => Number.isSafeInteger(n) && n > 0);
     return { fragments, lines: Math.max(1, frame.maxLines), fits };
   }
 
+  // Empty collections skip cell fitting but still need an available narrative frame.
+  if (capacity(frame).lines <= lines) return { fragments, lines, fits: false };
   const [start, end] = range;
   const lineHeight = hundredths(frame.lineHeightPt) * 127;
   let fits = true;
@@ -35,7 +36,7 @@ export function placeFragment({ block, runs, columns }: Content, range: Pair, fr
     if (result.status !== "full") fits = false;
     rowLines = Math.max(rowLines, result.lines.length);
     const boxEMU = { ...available, height: lineHeight * result.lines.length };
-    return { blockId, runs: original, range: selection, boxEMU, metrics };
+    return { blockId: sectionId, runs: original, range: selection, boxEMU, metrics };
   }
 
   function literal(text: string, offset = 0, width = box.width) {
@@ -86,7 +87,7 @@ export function placeFragment({ block, runs, columns }: Content, range: Pair, fr
       const headers = row(block.columns);
       const rows = block.rows.slice(start, end).map(row);
       const boxEMU = { ...box, y: box.y + top * lineHeight, height: (lines - top) * lineHeight };
-      fragments.push({ kind: "table", blockId, sectionId, rowRange: range, headers, rows, boxEMU });
+      fragments.push({ kind: "table", blockId: sectionId, sectionId, rowRange: range, headers, rows, boxEMU });
       break;
     }
   }
