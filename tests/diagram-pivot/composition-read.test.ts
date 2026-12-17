@@ -48,6 +48,10 @@ describe("composition-read", () => {
     ["list item", withBlock({ kind: "list", sectionId: "c", items: [null] }), at + ".items[0]"],
     ["table cell", withBlock({ kind: "table", sectionId: "d", columns: [], rows: [[2]] }), at + ".rows[0][0]"],
     ["wrong root", null, "$"],
+    ["array root", [], "$"],
+    ["null page", { pages: [null] }, "$.pages[0]"],
+    ["symbol key on a page", { pages: [{ ...page, [Symbol("extra")]: 1 }] }, "$.pages[0]"],
+    ["extra field on the pages array", { pages: Object.assign([], { extra: 1 }) }, "$.pages"],
     ["undefined optional field", withBlock({ ...heading, splitPoints: undefined }), at + ".splitPoints"],
     ["punctuation in a field", { pages: [], "a.b": true }, '$["a.b"]'],
     ["prototype field", { pages: [], ["__proto__"]: {} }, "$.__proto__"],
@@ -71,10 +75,14 @@ describe("composition-read", () => {
     expect(called).toBe(false);
   });
 
-  it("names the missing href on a link run", () => {
-    const value = withBlock({ ...paragraph, runs: [{ kind: "link", text: "source" }] });
+  it.each([
+    ["block kind", withBlock({ sectionId: "a", text: "" }), at + ".kind"],
+    ["run kind", withBlock({ ...paragraph, runs: [{ text: "source" }] }), at + ".runs[0].kind"],
+    ["href on a link run", withBlock({ ...paragraph, runs: [{ kind: "link", text: "source" }] }), at + ".runs[0].href"],
+    ["page in a sparse array", { pages: [, page] }, "$.pages[0]"],
+  ] as const)("names the missing %s", (_, value, path) => {
     expect(read(value)).toMatchObject({
-      status: "refused", diagnostics: [{ code: "codec-input-missing", path: at + ".runs[0].href" }],
+      status: "refused", diagnostics: [{ kind: "refused", code: "codec-input-missing", path }],
     });
   });
 });
