@@ -30,7 +30,7 @@ export const refusedDiag = (code: RefusedCode, path: string, message: string): C
 const hasIdLikeAttr = (el: XmlElement): boolean => el.attributes.some((a) => a.namespaceURI !== XMLNS_NS && ID_ATTR_LIKE.has(attrKey(a)));
 const extKey = (el: XmlElement): string => el.namespaceURI === XMI_PINNED_XMI_NS ? `xmi:${localNameOf(el.name)}` : el.namespaceURI === null ? localNameOf(el.name) : `${el.namespaceURI}:${localNameOf(el.name)}`;
 
-export function admitExtensionElement(el: XmlElement, path: string, strict: boolean, mappedTagKeys: ReadonlySet<string> | undefined, out: XmiAdmitDiagnostic[]): void {
+export function admitExtensionElement(el: XmlElement, path: string, strict: boolean, mappedTagKeys: ReadonlySet<string> | undefined, out: XmiAdmitDiagnostic[], inCarrierSheet = false): void {
   const key = extKey(el), entry = findXmiConstruct("extension", key);
   if (!entry) { out.push(refusedDiag(hasIdLikeAttr(el) ? "codec-metadata-binding-opaque" : "graph-codec-out-of-scope", path, `unadmitted extension element: ${key}`)); return; }
   const attrMap = new Map<string, string>();
@@ -40,10 +40,11 @@ export function admitExtensionElement(el: XmlElement, path: string, strict: bool
     attrMap.set(ak, attr.value);
     if (!entry.attributes.includes(ak)) out.push(refusedDiag(entry.handling === "metadata" ? "codec-metadata-unknown-field" : ID_ATTR_LIKE.has(ak) ? "codec-metadata-binding-opaque" : "graph-codec-out-of-scope", `${path}.@${ak}`, `unadmitted extension attribute: ${ak}`));
   }
+  const inSheet = inCarrierSheet || key === "element" || key === "connector";
   if (key === "tag") {
     const tagKey = (attrMap.get("name") ?? attrMap.get("key") ?? "").trim();
     if (!tagKey || attrMap.get("value") === undefined) out.push(refusedDiag("codec-metadata-invalid-value", path, "tag requires non-blank name/key and value"));
-    else if (strict && (!mappedTagKeys || !mappedTagKeys.has(tagKey))) out.push(refusedDiag("codec-metadata-tagged-unmapped", `${path}.${tagKey}`, `unmapped tagged value in strict mode: ${tagKey}`));
+    else if (strict && !(inSheet && (tagKey === "engram_id" || tagKey === "engram_hash")) && (!mappedTagKeys || !mappedTagKeys.has(tagKey))) out.push(refusedDiag("codec-metadata-tagged-unmapped", `${path}.${tagKey}`, `unmapped tagged value in strict mode: ${tagKey}`));
   } else if (key === "document" && (!(attrMap.get("title") ?? "").trim() || !(attrMap.get("reference") ?? "").trim())) {
     out.push(refusedDiag("codec-metadata-invalid-value", path, "document requires title and reference"));
   }
@@ -56,7 +57,7 @@ export function admitExtensionElement(el: XmlElement, path: string, strict: bool
     }
     const ck = extKey(child);
     if (!entry.children.includes(ck)) { out.push(refusedDiag(hasIdLikeAttr(child) ? "codec-metadata-binding-opaque" : META_CONTAINERS.has(key) ? "codec-metadata-unknown-field" : "graph-codec-out-of-scope", `${path}.${ck}[${idx}]`, `unadmitted child ${ck} inside ${key}`)); return; }
-    admitExtensionElement(child, `${path}.${ck}[${idx}]`, strict, mappedTagKeys, out);
+    admitExtensionElement(child, `${path}.${ck}[${idx}]`, strict, mappedTagKeys, out, inSheet);
   });
 }
 
