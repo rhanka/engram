@@ -37,6 +37,9 @@ describe("linked-incidence", () => {
     const hidden = await buildAssertionIndex(select([...all], new Set([owner, members[0]!.key])), [cross]);
     expect(hidden.assertions).toEqual([]);
     expect(hidden.neighbors(source)).toEqual([]);
+    const hiddenSource = await buildAssertionIndex(select([...all], new Set([owner, members[1]!.key])), [cross]);
+    expect(hiddenSource.assertions).toEqual([]);
+    expect(hiddenSource.neighbors(target)).toEqual([]);
   });
 
   it("never reads the payload of an unselected declaring entry", async () => {
@@ -48,11 +51,14 @@ describe("linked-incidence", () => {
   it("indexes local self-loops at both ends without duplicating the assertion", async () => {
     const local = { owner: members[0]!.key, source: "seed", target: "seed" };
     const index = await buildAssertionIndex(select([...all]), [local]);
-    expect(index.assertions).toHaveLength(1);
-    expect(index.assertions[0]).not.toHaveProperty("status");
-    expect(index.assertions[0]).not.toHaveProperty("evidence");
-    expect(index.neighbors(source)).toEqual(["out", "in"].map(traversed => ({
-      assertion: index.assertions[0], traversed, reached: source,
-    })));
+    const loop = {
+      key: "engram:example-catalog/ALPHA/assertion/sha256%3A936b521fe784c9708e10096dd7cc878ba4996814d9a62eb717ae80d765814751",
+      owner: members[0]!.key, source, predicate: "related_to", target: source,
+    };
+    expect(index.assertions).toStrictEqual([loop]);
+    expect(index.neighbors(source)).toStrictEqual([
+      { assertion: loop, traversed: "out", reached: source },
+      { assertion: loop, traversed: "in", reached: source },
+    ]);
   });
 });
