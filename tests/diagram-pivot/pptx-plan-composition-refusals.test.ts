@@ -10,6 +10,10 @@ const frame = {
 };
 const frames = { title: { heading: frame, paragraph: frame, wide: frame, list: frame, table: frame, references: frame } };
 const heading = { kind: "heading", sectionId: "s", text: "abc" } as const;
+const oneLineLimits = [
+  ["line count", { ...frame, boxEMU: { ...frame.boxEMU, height: 2 * unit } }],
+  ["physical height", { ...frame, maxLines: 2 }],
+] as const;
 
 function checked(...blocks: CompositionBlock[]) {
   const c = readComposition({ pages: [{ id: "p", role: "title", blocks }] }, FOCUS_COMPOSITION_PIN);
@@ -24,13 +28,31 @@ function refused(result: ReturnType<typeof plan>, code: string, path: string) {
 }
 
 describe("pptx-plan-composition-refusals", () => {
+  it("refuses null at the checked composition boundary", () => {
+    refused(plan(null as unknown as CheckedComposition, frames), "codec-input-invalid", "$");
+  });
+
   it("rejects raw pages even if well formed", () => {
     refused(plan({ pages: [] } as unknown as CheckedComposition, frames), "codec-input-invalid", "$");
+  });
+
+  it("requires an ok status even with valid pages", () => {
+    const forged = { status: "refused", pages: [] } as unknown as CheckedComposition;
+    refused(plan(forged, frames), "codec-input-invalid", "$");
+  });
+
+  it("does not execute a status accessor", () => {
+    const forged = { get status(): never { throw Error("getter executed"); }, pages: [] };
+    refused(plan(forged, frames), "codec-input-invalid", "$");
   });
 
   it("rejects a forged ok with malformed pages", () => {
     const forged = { status: "ok", pages: [null] } as unknown as CheckedComposition;
     refused(plan(forged, frames), "codec-input-invalid", "$.pages[0]");
+  });
+
+  it("refuses a forged ok without pages", () => {
+    refused(plan({ status: "ok" } as CheckedComposition, frames), "codec-input-invalid", "$.pages");
   });
 
   it("does not execute a pages accessor on a forged ok", () => {
@@ -40,6 +62,10 @@ describe("pptx-plan-composition-refusals", () => {
 
   it("requires role metrics even on an empty page", () => {
     refused(plan(checked(), {}), "codec-input-missing", "metricsByRoleAndFrame.title");
+  });
+
+  it("never borrows an inherited role", () => {
+    refused(plan(checked(), Object.create(frames)), "codec-input-missing", "metricsByRoleAndFrame.title");
   });
 
   it("requires the exact narrative frame", () => {
@@ -52,10 +78,10 @@ describe("pptx-plan-composition-refusals", () => {
       "codec-input-missing", "metricsByRoleAndFrame.title.constructor");
   });
 
-  it("cannot place two diagrams into the same frame", () => {
+  it.each([1, 0])("cannot place two diagrams into the same frame with maxLines %i", maxLines => {
     const slot = { kind: "diagram", frame: "wide" } as const;
     const c = checked({ ...slot, sectionId: "one" }, { ...slot, sectionId: "two" });
-    refused(plan(c, frames), "codec-content-unfit", "two");
+    refused(plan(c, { title: { wide: { ...frame, maxLines } } }), "codec-content-unfit", "two");
   });
 
   it.each([
@@ -95,12 +121,30 @@ describe("pptx-plan-composition-refusals", () => {
     refused(plan(checked(block), frames), "codec-content-unfit", "s");
   });
 
-  it.each([
-    ["line count", { ...frame, boxEMU: { ...frame.boxEMU, height: 2 * unit } }],
-    ["physical height", { ...frame, maxLines: 2 }],
-  ])("counts prior blocks against the frame's %s", (_, metric) => {
+  it.each(oneLineLimits)("counts prior blocks against the frame's %s", (_, metric) => {
     const c = checked(heading, { ...heading, sectionId: "second" });
     refused(plan(c, { title: { heading: metric } }), "codec-content-unfit", "second");
+  });
+
+  describe.each([
+    [{ kind: "list", sectionId: "empty", items: [] }, { kind: "list", sectionId: "first", items: ["a"] }],
+    [{ kind: "references", sectionId: "empty", citationRefs: [] },
+      { kind: "references", sectionId: "first", citationRefs: ["a"] }],
+    [{ kind: "table", sectionId: "empty", columns: [], rows: [] },
+      { kind: "table", sectionId: "first", columns: ["a"], rows: [] }],
+  ] as const)("empty %o", (empty, first) => {
+    it.each([
+      ["zero width", { ...frame, boxEMU: { ...frame.boxEMU, width: 0 } }],
+      ["zero height", { ...frame, boxEMU: { ...frame.boxEMU, height: 0 } }],
+      ["zero lines", { ...frame, maxLines: 0 }],
+      ["non-finite line height", { ...frame, lineHeightPt: NaN }],
+    ])("refuses %s", (_, metric) => {
+      refused(plan(checked(empty), { title: { [empty.kind]: metric } }), "codec-content-unfit", "empty");
+    });
+
+    it.each(oneLineLimits)("refuses an exhausted %s", (_, metric) => {
+      refused(plan(checked(first, empty), { title: { [empty.kind]: metric } }), "codec-content-unfit", "empty");
+    });
   });
 
   it("propagates duplicate slide identities", () => {

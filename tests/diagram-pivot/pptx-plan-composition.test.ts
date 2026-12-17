@@ -100,6 +100,26 @@ describe("pptx-plan-composition", () => {
     ]);
   });
 
+  it("allows empty collections with room left and consumes no extra lines", () => {
+    const c = checked(
+      { kind: "list", sectionId: "l", items: [] },
+      { kind: "list", sectionId: "item", items: ["a"] },
+      { kind: "references", sectionId: "r", citationRefs: [] },
+      { kind: "references", sectionId: "ref", citationRefs: ["b"] },
+      { kind: "table", sectionId: "header", columns: ["c"], rows: [] },
+      { kind: "table", sectionId: "t", columns: [], rows: [] },
+    );
+    expect(plan(c, { stakes: { list: frame, references: frame, table: tall } })).toMatchObject([
+      { fragments: [
+        { kind: "list-item", sectionId: "item", boxEMU: { y: 7 } },
+        { kind: "reference", sectionId: "ref", boxEMU: { y: 7 } },
+        { kind: "table", sectionId: "header", boxEMU: { y: 7, height: em } },
+        { kind: "table", sectionId: "t", rowRange: [0, 0], headers: [], rows: [],
+          boxEMU: { x: 5, y: 7 + em, width: 4 * em, height: 0 } },
+      ] },
+    ]);
+  });
+
   it("uses body row indices, with a single header row and distinct cell boxes on each slide", () => {
     const c = checked({ kind: "table", sectionId: "t", columns: ["A", "B"],
       rows: [["aa", "b"], ["c", "d"]], splitPoints: [1] });
