@@ -60,13 +60,13 @@ function validRow(row: Record<string, unknown>): row is Record<string, unknown> 
   if (!expected || !isRecord(row.label) || !hasKeys(row.label, ["fr", "en"])) return false;
   if (row.label.fr !== expected.label.fr || row.label.en !== expected.label.en) return false;
   if ("role" in row) {
-    if (!member(row.role, v.roles) || row.role !== expected.role) return false;
+    if (row.role !== expected.role) return false;
     if (row.role === "entity-table") return hasKeys(row, [...identity, "role"]);
     if (!hasKeys(row, row.role === "notation-group" ? nodeFields : [...nodeFields, "icon"])) return false;
     return member(row.shape, v.shapes) && member(row.layerToken, v.layerTokens) &&
       (row.role === "notation-group" || slot(row.icon, v.icons, row.role === "notation-junction" ? "operator" : undefined));
   }
-  if (!member(row.encoding, v.encodings) || row.encoding !== expected.encoding) return false;
+  if (row.encoding !== expected.encoding) return false;
   if (row.encoding === "containment") return hasKeys(row, [...identity, "encoding"]);
   if (row.encoding !== "arrow" || !hasKeys(row, [...identity, "encoding", "strokeStyle", "startEnd", "endEnd"])) return false;
   const access = row.type === "access" ? "accessMode" : undefined;
@@ -79,7 +79,7 @@ function resolve(slot: NotationSlot, branch: string) {
 }
 
 // Check rendered combinations. Access ends use the same mode, never a Cartesian product.
-function visualKeys(row: NotationRow): Set<string> {
+export function visualKeys(row: NotationRow): Set<string> {
   const key = (...fields: unknown[]) => JSON.stringify([row.profile, ...fields]);
   if ("role" in row) {
     if (row.role === "entity-table") return new Set([key(row.role)]);
@@ -87,7 +87,8 @@ function visualKeys(row: NotationRow): Set<string> {
     return new Set(icons.map((icon) => key(row.shape, icon, row.layerToken)));
   }
   if (row.encoding === "containment") return new Set([key(row.encoding)]);
-  const branches = typeof row.endEnd === "object" ? Object.keys(row.endEnd.values) : [];
+  const branches = new Set([row.startEnd, row.endEnd].flatMap((end) =>
+    typeof end === "object" ? Object.keys(end.values) : []));
   return new Set(["", ...branches].map((branch) =>
     key(row.encoding, resolve(row.startEnd, branch), resolve(row.endEnd, branch), row.strokeStyle)));
 }
@@ -107,7 +108,14 @@ export function readNotationTable(value: unknown): Admission {
   const rows: NotationRow[] = [];
   for (const [index, row] of table.rows.entries()) {
     const path = `rows[${index}]`;
-    if (!isRecord(row) || !validRow(row)) return refuse([invalid(path, "invalid notation id, field or label")]);
+    if (!isRecord(row)) return refuse([invalid(path, "expected a notation row")]);
+    if ("role" in row && !member(row.role, v.roles)) {
+      return refuse([invalid(`${path}.role`, "unknown notation role")]);
+    }
+    if ("encoding" in row && !member(row.encoding, v.encodings)) {
+      return refuse([invalid(`${path}.encoding`, "unknown notation encoding")]);
+    }
+    if (!validRow(row)) return refuse([invalid(path, "invalid notation id, field or label")]);
     const type = JSON.stringify([row.profile, row.type]);
     if (types.has(type)) return refuse([invalid(path, "duplicate profile type")]);
     types.add(type);
