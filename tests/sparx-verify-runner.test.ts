@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { OEF_NAMESPACE } from "../src/diagram-pivot/oef/oef-detect.js";
 import { syntheticOefXml } from "../src/diagram-pivot/oef/oef-gate-witnesses.js";
@@ -16,9 +16,9 @@ const builder = resolve("scripts/build-sparx-verify-runner.mjs");
 const exclusions = "notCovered " + SPARX_NOT_COVERED.join(", ") + "\n";
 let dir: string;
 
-function build(folder: string) {
+function build(folder: string, relativePath = false) {
   const out = join(dir, folder);
-  execFileSync(process.execPath, [builder, out]);
+  execFileSync(process.execPath, [builder, relativePath ? relative(process.cwd(), out) : out], { cwd: dir });
   expect(readdirSync(out).sort()).toEqual([filename, filename + ".sha256"]);
   const file = join(out, filename);
   const bytes = readFileSync(file);
@@ -35,8 +35,8 @@ beforeAll(() => {
 });
 afterAll(() => { if (dir) rmSync(dir, { recursive: true, force: true }); });
 
-it("reproduces the same bytes with a matching sidecar in a fresh directory", () => {
-  const bytes = build("second");
+it("reproduces identical bytes and sidecar under a repo-relative path from a different cwd", () => {
+  const bytes = build("second", true);
   expect(bytes.equals(readFileSync(join(dir, filename)))).toBe(true);
   expect(bytes.length).toBeLessThanOrEqual(512 * 1024);
 });
@@ -98,6 +98,11 @@ describe.each([
     expect(stripped).not.toContain("engram-carrier");
     expect(stripped).toContain("engram_id");
     expect(verify(path, stripped, 2)).toBe("carrier-missing\n" + exclusions);
+    const invalid = format === "xmi" ? stripped.replace(/ stereotype="ArchiMate_[^"]+"/, "")
+      : stripped.replace(/source="[^"]+"/, 'source="unknown"');
+    const refused = verify(path, invalid, 2);
+    expect(refused).toMatch(/^refused\n/);
+    expect(refused).not.toContain("present=");
     const damaged = xml.replace(/(engram-carrier\/0\.1 )(\w)/, (_, marker, hex) => marker + (hex === "0" ? "1" : "0"));
     const report = verify(path, damaged, 2);
     expect(report).toMatch(/^carrier-unverified\n/);
@@ -139,5 +144,22 @@ it("refuses bad arguments, unreadable input, malformed XML and unpinned or unadm
   const oef = exported("oef").replace("<model ", "<model" + location + " ");
   for (const xml of ["<broken", "<model/>", oef, xmi.replace("2.5.1", "2.4.1"), xmi.replace("</uml:Model>", "<unknown/></uml:Model>")]) {
     expect(verify("invalid.xml", xml, 2)).toMatch(/^refused\n/);
+  }
+});
+
+it("rejects paths outside build/", () => {
+  mkdirSync(".tmp", { recursive: true });
+  const outside = mkdtempSync(resolve(".tmp/sparx-test-"));
+  try {
+    const link = join(dir, "link");
+    symlinkSync(outside, link, "dir");
+    for (const path of [outside, "build/../" + relative(process.cwd(), outside), join(link, "nested")]) {
+      const result = spawnSync(process.execPath, [builder, path], { encoding: "utf8" });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("outside build/");
+    }
+    expect(readdirSync(outside)).toEqual([]);
+  } finally {
+    rmSync(outside, { recursive: true, force: true });
   }
 });
