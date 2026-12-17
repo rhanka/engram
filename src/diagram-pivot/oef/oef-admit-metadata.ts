@@ -10,6 +10,7 @@
 // export proof is O4's.
 import type { CodecDiagnostic } from "../port.js";
 import { invalid } from "../check-internal.js";
+import { isReservedTagName } from "../sparx-carrier-tags.js";
 import type { PivotMetadataStatus } from "../metadata-fields.js";
 import type { XmlElement } from "../xml-read.js";
 import { OEF_FIELD_ROUTES, OEF_STATUSES } from "./oef-admit-tables.js";
@@ -61,6 +62,7 @@ function targetEntry(key: string | undefined, text: string, strict: boolean, dia
     diagnostics.push(invalid("tags", "a property names a key or a declared property definition"));
     return undefined;
   }
+  if (isReservedTagName(key.trim())) return entryFor("element", "property"); // M2: the carrier owns these names, mapped in strict mode too
   const route = Object.hasOwn(OEF_FIELD_ROUTES, key) ? OEF_FIELD_ROUTES[key] : undefined;
   if (route === undefined) {
     if (strict) diagnostics.push({ kind: "refused", code: "codec-metadata-tagged-unmapped", path: `tags.${key}`, message: `unmapped tagged value refused in strict mode: ${key}` });
