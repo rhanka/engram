@@ -55,7 +55,9 @@ export function extractOefCarrier(root: XmlElement): OefCarrierExtraction {
 
 /** m3: the constructs the carrier owns are discounted before oef-map's drop guards read the counts. */
 export function discountOefObservations(observations: readonly OefObservation[], extraction: OefCarrierExtraction): readonly OefObservation[] {
-  const ids = extraction.ids; if (ids.size === 0) return observations;
+  // Properties are stripped even when the carrier element was removed.
+  // Discount the same reserved keys here so the drop guard still checks all user facts.
+  const ids = extraction.ids;
   let carriers = ids.size;
   return observations.filter((one) => {
     if (one.subject !== undefined && ids.has(one.subject)) return false;
