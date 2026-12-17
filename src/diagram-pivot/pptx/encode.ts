@@ -42,7 +42,9 @@ function requestedKeys(diagrams: Diagrams): { readonly status: "ok"; readonly ex
     const view = views[0]!;
     for (const draw of [...view.nodes, ...view.edges]) {
       const recordRef = "entity" in draw ? draw.entity : draw.relation;
-      const result = rankedOccurrence(table.table, { viewId, recordRef, n: 0 });
+      const n = "n" in draw && draw.n !== undefined ? draw.n : 0;
+      if (typeof n !== "number") return refuse([invalid("n", "expected a numeric rank")]);
+      const result = rankedOccurrence(table.table, { viewId, recordRef, n });
       if (result.status !== "ok") return result;
       expected.push({ sectionId, key: result.key });
     }

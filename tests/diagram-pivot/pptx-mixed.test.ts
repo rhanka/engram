@@ -5,6 +5,7 @@ import { slideIds } from "../../src/diagram-pivot/pptx/ids.js";
 import * as opc from "../../src/diagram-pivot/pptx/opc.js";
 import { readArchive } from "../../src/diagram-pivot/pptx/read-archive.js";
 import * as shapes from "../../src/diagram-pivot/pptx/shapes.js";
+import * as slides from "../../src/diagram-pivot/pptx/slide-ids.js";
 import * as text from "../../src/diagram-pivot/pptx/text.js";
 import { key } from "./pptx-binding-fixtures.js";
 import { buildDeck, page, prepared } from "./pptx-deck-fixtures.js";
@@ -23,7 +24,7 @@ const sectionId = "story";
 const title = { ...box("Title", 0), sectionId, level: 1, kind: "heading" } as const;
 const paragraph = { ...box("FirstSecond", 400000), sectionId, kind: "paragraph" } as const;
 const item = {
-  ...box("Item", 800000, 3500000), kind: "list-item", sectionId, level: 1, itemIndex: 0,
+  ...box("ItemDetails", 800000, 3500000), kind: "list-item", sectionId, level: 1, itemIndex: 0,
   listStyle: "ordered", marker: box("1.", 800000),
 } as const;
 const table = {
@@ -34,8 +35,11 @@ const first = { ...slot, sectionId: "z", boxEMU: { ...slot.boxEMU, y: 2100000 } 
 const last = { ...slot, sectionId: "a", boxEMU: { ...slot.boxEMU, y: 2100000, x: 4200000 } };
 const diagrams = new Map([["a", prepared("a")], ["z", prepared("z")]]);
 const plan: Plan = [
-  { ...page([{ ...paragraph, range: [0, 5] }, first, item, table, last]), title },
-  page([{ ...paragraph, range: [5, 11] }, { ...box("See ref", 800000), kind: "reference", ref: "ref", sectionId }], 1),
+  { ...page([{ ...paragraph, range: [0, 5] }, first, { ...item, range: [0, 4] }, table, last]), title },
+  page([
+    { ...paragraph, range: [5, 11] }, { ...item, range: [4, 11] },
+    { ...box("See ref", 1200000), kind: "reference", ref: "ref", sectionId },
+  ], 1),
 ];
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -45,7 +49,7 @@ describe("pptx-mixed", () => {
     const pack = vi.spyOn(opc, "pack");
     const narrative = vi.spyOn(text, "textShape");
     const built = buildDeck(plan, diagrams, style, false);
-    expect(narrative).toHaveBeenCalledTimes(10);
+    expect(narrative).toHaveBeenCalledTimes(11);
     for (const [placed, metrics, id, name] of narrative.mock.calls) {
       expect(name).toBe("deck-" + id);
       expect(metrics.boxEMU).toEqual(placed.boxEMU);
@@ -75,8 +79,9 @@ describe("pptx-mixed", () => {
     }
     expect(order).toEqual([
       ["Title", "First", ...drawn("z"), "1.", "Item", "H1", "H2", "C1", "C2", ...drawn("a")],
-      ["Second", "See ref"],
+      ["Second", "Details", "See ref"],
     ]);
+    expect(order[1]).not.toContain("1.");
     const { read } = built;
     expect(read.sections.map(s => [s.section.sectionId, s.observation.objects.length, s.found.length]))
       .toEqual([["a", 3, 3], ["z", 3, 3]]);
@@ -107,6 +112,18 @@ describe("pptx-mixed", () => {
     expect(buildDeck(plan, shared, style, false)).toHaveProperty("status", "refused");
     expect(narrative).not.toHaveBeenCalled();
     expect(diagram).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid draw ranks before allocating slide IDs", () => {
+    const bind = vi.spyOn(slides, "bindDeck");
+    const diagram = diagrams.get("z")!, view = diagram.pivot.views[0]!;
+    for (const [n, code] of [[1, "codec-occurrence-repeated"], ["1", "codec-input-invalid"]] as const) {
+      const nodes = view.nodes.map(node => ({ ...node, n }));
+      const pivot = { ...diagram.pivot, views: [{ ...view, nodes }] };
+      const request = new Map(diagrams).set("z", { ...diagram, pivot });
+      expect(buildDeck(plan, request, style, false)).toMatchObject({ status: "refused", diagnostics: [{ code }] });
+    }
+    expect(bind).not.toHaveBeenCalled();
   });
 
   it("rejects overflow at the individual block without packing a partial slide", () => {
