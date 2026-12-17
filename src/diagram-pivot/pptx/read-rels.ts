@@ -102,7 +102,8 @@ export function readRels(roots: ReadonlyMap<string, XmlElement>, names: Readonly
   for (const [name, root] of roots) {
     if (!/\.rels$/i.test(name)) continue;
     const source = sourceOf(name);
-    if (source === undefined || (source && !names.has(source)) || /\.rels$/i.test(source) || relationships.has(source)) {
+    if (source === undefined || (source && !names.has(source)) || /\.rels$/i.test(source) ||
+        source === "[Content_Types].xml" || relationships.has(source)) {
       return malformed("invalid relationship source", name);
     }
     const links = parseLinks(source, root, names);
