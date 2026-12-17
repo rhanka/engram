@@ -17,7 +17,9 @@ const SOURCE = resolve(HERE, "../../src/diagram-pivot");
 const SANCTIONED = resolve(SOURCE, "../ontology-guardian/canonical.ts");
 const SANCTIONED_MATRIX = resolve(SOURCE, "../ontology-guardian/diagram-matrix-data.ts");
 const SANCTIONED_ALL = [SANCTIONED, SANCTIONED_MATRIX].sort();
-const FILES = ["carrier-json/codec.ts", "export.ts", "import.ts"] as const;
+const PPTX = Object.keys(import.meta.glob("../../src/diagram-pivot/pptx/**/*", { query: "?raw" }))
+  .map((path) => path.slice("../../src/diagram-pivot/".length));
+const FILES = ["carrier-json/codec.ts", "export.ts", "import.ts", ...PPTX];
 
 const DENIED = [
   /^node:/, /^@sentropic\//, /^@h2a\//, /^h2a/, /dossier/, /^https?:/,
@@ -87,8 +89,9 @@ function reachable(): Reached {
   };
 }
 
-describe("codec-purity: carrier-json (E3 RED 3)", () => {
+describe("codec-purity: carrier-json and PPTX", () => {
   it("reads every new codec module", () => {
+    expect(PPTX).toContain("pptx/opc.ts");
     for (const name of FILES) expect(typeof readFileSync(join(SOURCE, name), "utf8")).toBe("string");
   });
 
