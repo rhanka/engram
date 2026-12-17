@@ -15,6 +15,14 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
+    "./linked": {
+      "types": "./dist/linked.d.ts",
+      "import": "./dist/linked.js"
+    },
+    "./linked/node": {
+      "types": "./dist/linked-node.d.ts",
+      "import": "./dist/linked-node.js"
+    },
     "./llm-mesh": {
       "types": "./dist/llm-mesh.d.ts",
       "import": "./dist/llm-mesh.js"

@@ -147,6 +147,8 @@ const sheetEntry = { "sheet-ontology": "src/sheet-ontology/index.ts" };
 const sheetBrowserEntry = { "sheet-ontology-browser": "src/sheet-ontology-browser.ts" };
 const esmSharedEntries = {
   ...sharedEntries,
+  linked: "src/linked.ts",
+  "linked-node": "src/linked-node.ts",
   ...corpusEntry,
   "session-front-contracts": "src/session-front-contracts.ts",
   "lineage-registry": "src/lineage-registry/store.ts",
