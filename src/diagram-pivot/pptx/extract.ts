@@ -4,6 +4,7 @@ import type { CodecPort } from "../port-surface.js";
 import type { FoundKey } from "../report-keys.js";
 import type { InflateRaw } from "../zip-read.js";
 import type { Pptx, SectionRead, SectionRecord } from "./contracts.js";
+import { excludeQuarantine, identityCheck } from "./quarantine.js";
 import { readArchive } from "./read-archive.js";
 import { endsOf, placement, styleOf } from "./read-connectors.js";
 import { readCustom, uncertain, type Project } from "./read-custom.js";
@@ -32,13 +33,12 @@ function helpers(shapes: readonly Shape[]) {
 function sectionRead(record: SectionRecord, shapes: readonly Shape[], rows: ReadonlyMap<string, string>,
   labels: ReadonlyMap<string, string | undefined>) {
   const { original, sectionId, carrier, styles, parents, approximations, inverse } = record;
+  const identity = identityCheck(record, shapes);
+  if (identity.status !== "ok") return identity;
   const objects: ObservedObject[] = [], found: FoundKey[] = [];
   const refs = new Map(carrier.ledger.map(row => [row.key, row.recordRef]));
   for (const shape of shapes) {
-    const { key, foreignId, tags, binding, markers, element, connector, nv, slideId } = shape;
-    if (binding?.role === "primary" && !tags && (markers.name !== binding.key || markers.alt !== binding.key)) {
-      return uncertain(foreignId, "insufficient primary identity evidence", "codec-binding-missing");
-    }
+    const { key, foreignId, tags, binding, element, connector, nv, slideId } = shape;
     const props = child(element, P, "spPr");
     const position = props && placement(props, inverse, connector);
     if (!props || !position) return uncertain(foreignId, "missing or unsupported shape transform");
@@ -51,14 +51,12 @@ function sectionRead(record: SectionRecord, shapes: readonly Shape[], rows: Read
     objects.push({ foreignId, tag, ref, text, placement: position, style, ends });
     if (key) found.push({ sectionId, key, approximations: approximations[key] ?? [] });
   }
-  const read = readObservation({
-    format: OBSERVATION_FORMAT, codec: "pptx", sectionId, frame: carrier.frame, viewId: carrier.viewId, objects,
-  });
-  if (read.status !== "ok") return read;
   const section = { sectionId, carrier, styles, parents };
-  return { status: "ok" as const, result: {
-    section, original, observation: read.observation, found, quarantined: [], diagnostics: [],
-  } satisfies SectionRead };
+  const observation = {
+    format: OBSERVATION_FORMAT, codec: "pptx", sectionId, frame: carrier.frame, viewId: carrier.viewId, objects,
+  } as const;
+  const { diagnostics, quarantined } = identity;
+  return { status: "ok" as const, result: { section, original, observation, found, diagnostics, quarantined } };
 }
 
 export const makeExtract = (toPivot: Project): Pptx["extract"] => graph => {
@@ -72,11 +70,17 @@ export const makeExtract = (toPivot: Project): Pptx["extract"] => graph => {
   for (const shape of read.shapes) {
     if (shape.role === "primary") primaries.get(shape.record)!.push(shape);
   }
-  const sections: SectionRead[] = [];
+  const pending: SectionRead[] = [];
   for (const [record, shapes] of primaries) {
     const result = sectionRead(record, shapes, indexed.rows, indexed.labels);
     if (result.status !== "ok") return result;
-    sections.push(result.result);
+    pending.push(result.result);
+  }
+  const sections: SectionRead[] = [];
+  for (const item of excludeQuarantine(pending, read.shapes)) {
+    const verified = readObservation(item.observation);
+    if (verified.status !== "ok") return verified;
+    sections.push({ ...item, observation: verified.observation });
   }
   return { status: "ok", sections, retired: deck.retired };
 };
