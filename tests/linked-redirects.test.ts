@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LinkedRefusal } from "../src/retrieval/linked/index.js";
 import { createCatalogResolver, type Redirect } from "../src/retrieval/linked/identity.js";
 
 const catalog = "example-catalog";
@@ -58,7 +59,10 @@ describe("linked-redirects", () => {
 
   it("requires both endpoints to be verified symbols", () => {
     const missing = "engram:example-catalog/ALPHA/record/missing";
-    expect(() => resolver([{ from: seed, to: missing }])).toThrow();
-    expect(() => resolver([{ from: missing, to: seed }])).toThrow();
+    for (const edge of [{ from: seed, to: missing }, { from: missing, to: seed }]) {
+      const build = () => resolver([edge]);
+      expect(build).toThrow(LinkedRefusal);
+      expect(build).toThrow(expect.objectContaining({ code: "integrity_failure" }));
+    }
   });
 });
