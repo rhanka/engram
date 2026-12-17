@@ -37,7 +37,9 @@ const TEXT: Row = { required: ["line"], oneOf: [], forbidden: ["slide", "shapeId
 const ROWS: Record<string, Row> = { pptx: { required: ["slide", "shapeId"], oneOf: [], forbidden: ["tab", "range", "line"], render: RENDER_KEYS, cell: RC },
   xlsx: { required: ["tab", "cell"], oneOf: ["cell", "range"], forbidden: ["slide", "shapeId", "line"], render: ["bbox", "renderRef"], cell: A1 },
   markdown: TEXT, "plain-text": TEXT, csv: TEXT };
-const GROUNDED = new Set(["exact", "normalized", "elided"]), NOT_GROUNDED_TEXT = ["textSpan", "prefix", "suffix", ...RENDER_KEYS];
+/** §A2.2: `exact`, `normalized`, `elided` and `partial` are grounded, so the row's required place keys hold on each; only
+ *  the first three carry a `textSpan`, which prefixes and suffixes hang on. */
+const GROUNDED = new Set(["exact", "normalized", "elided", "partial"]), SPANNED = new Set(["exact", "normalized", "elided"]), TEXT_KEYS = ["textSpan", "prefix", "suffix"];
 /** §A0.1: the closed locator key set widens only where the record names a document kind; `page` is no row's key (§A2.1). */
 export const admitLocatorKeys = (citation: unknown): string => has(citation, "sourceKind") ? `${LEGACY_KEYS} ${PLACE.join(" ")} ${RENDER_KEYS.join(" ")}` : LEGACY_KEYS;
 /** §A2.2 applied once `sourceKind` is present: kind, exactly-one-of, range, required keys, no-place-key, forbidden keys, text rules, §A3/A4 render rules. */
@@ -46,7 +48,7 @@ export function checkDocumentCitation(rec: R): void {
   const kind = rec.sourceKind, row = typeof kind === "string" && Object.hasOwn(ROWS, kind) ? ROWS[kind] : undefined;
   need(row, `citation sourceKind ${JSON.stringify(kind)} is refused: no unit extraction is defined for it`);
   const { required, oneOf, forbidden, render, cell } = row as Row, loc = rec.locators as R, status = rec.groundingStatus;
-  const grounded = typeof status === "string" && GROUNDED.has(status), present: string[] = PLACE.filter((key) => has(loc, key));
+  const grounded = typeof status === "string" && GROUNDED.has(status), spanned = typeof status === "string" && SPANNED.has(status), present: string[] = PLACE.filter((key) => has(loc, key));
   need(!has(rec.ontologyCitation, "modality"), "citation ontologyCitation carries modality beside sourceKind");
   need(oneOf.filter((key) => present.includes(key)).length <= 1, `citation locators carry more than one of ${oneOf.join(", ")}`);
   for (const key of [...forbidden, "page", ...RENDER_KEYS.filter((k) => !render.includes(k))])
@@ -56,7 +58,7 @@ export function checkDocumentCitation(rec: R): void {
   if (grounded) for (const key of required) need(has(loc, key), `citation locators miss the required place key "${key}" for sourceKind ${String(kind)}`);
   need(present.length > 0, "citation locators carry no place key");
   need(status !== "jsonld", "citation groundingStatus jsonld is refused for sourceKind records");
-  if (!grounded) for (const key of NOT_GROUNDED_TEXT) need(!has(loc, key), `citation locators carry ${key} on a "${String(status)}" record`);
+  for (const key of [...(spanned ? [] : TEXT_KEYS), ...(grounded ? [] : RENDER_KEYS)]) need(!has(loc, key), `citation locators carry ${key} on a "${String(status)}" record`);
   need(!(has(loc, "prefix") || has(loc, "suffix")) || has(loc, "textSpan"), "citation locators carry prefix or suffix without a textSpan");
   const ref = has(loc, "renderRef");
   need(!ref || has(loc, "bbox"), "citation locators carry a renderRef without a bbox to place on it");

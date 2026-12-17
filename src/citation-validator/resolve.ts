@@ -5,8 +5,9 @@ import { isAbsolute, join } from "node:path";
 import { extractionCitationKey } from "../citations.js";
 import { relativizeToRoots, type ConvertedOrigin } from "../converted-provenance.js";
 import { projectHtmlSnapshot, projectionUtf8Bytes, searchHtmlSnapshotPrefix, type HtmlSnapshotProjection } from "../scrap/html-snapshot.js";
-import { decodeHtmlEntitiesOnce, quoteMatchesPredecoded } from "../scrap/quote-match.js";
-import type { CitationConfidence, CitationGroundingStatus, CitationLocator, CitationRecord, FrozenSourcePayload, Sha256Hex, SourceProvenanceChain, ValidationEntityItem, ValidationMode } from "./types.js";
+import { elidedSpans, groundPrecedence } from "./grounding-precedence.js";
+import type { Grounding } from "./grounding-span.js";
+import type { CitationConfidence, CitationGroundingStatus, CitationRecord, FrozenSourcePayload, Sha256Hex, SourceProvenanceChain, ValidationEntityItem, ValidationMode } from "./types.js";
 /** Fail-closed corrupt or unaddressable capture; the CLI maps it to exit 2. */
 export class SnapshotIntegrityError extends Error { readonly exitCode = 2 as const; constructor(message: string) { super(message); this.name = "SnapshotIntegrityError"; } }
 export const snapshotFile = (sha256: Sha256Hex): string => `snapshots/${sha256}.html`;
@@ -33,37 +34,17 @@ export function readFrozenSnapshot(captureDir: string, sha256: Sha256Hex, readSn
   try { raw = readSnapshot(join(captureDir, snapshotFile(sha256))); } catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOENT") return null; throw e; }
   return verifySha256(raw, sha256);
 }
-type Span = readonly [start: number, end: number]; export type Grounding = Readonly<{ groundingStatus: CitationGroundingStatus; locators: CitationLocator }>;
-const CONTEXT = 24, ELISION = /\s*(?:\[(?:…|\.\.\.)\]|…|\.\.\.)\s*/, UNVERIFIED: Grounding = { groundingStatus: "unverified", locators: {} };
-export const textHint = (groundingStatus: CitationGroundingStatus, text: string, [start, end]: Span): Grounding => {
-  const prefix = text.slice(Math.max(0, start - CONTEXT), start), suffix = text.slice(end, end + CONTEXT);
-  return { groundingStatus, locators: { ...(prefix ? { prefix } : {}), ...(suffix ? { suffix } : {}), textSpan: [start, end] } };
-};
-/** Whitespace-folded needles located through a folded-offset to source-offset map (U+00A0 is in \s). */
-export const locate = (hay: string, needles: readonly string[]): Span | null => {
-  let text = ""; const map: number[] = [];
-  for (const m of hay.matchAll(/\s+|\S/g)) { map.push(m.index); text += /^\s/.test(m[0]) ? " " : m[0]; }
-  map.push(hay.length);
-  for (const n of needles.map((q) => q.replace(/\s+/g, " "))) { const i = n.trim() ? text.indexOf(n) : -1; if (i >= 0) return [map[i]!, map[i + n.length]!]; }
-  return null;
-};
-const elidedSpans = (plainText: string, quote: string): Span[] | null => {
-  if (!ELISION.test(quote)) return null;
-  const spans = quote.split(ELISION).filter((part) => part.trim()).map((part) => groundQuote({ plainText, jsonLdBlocks: [] }, part.trim()).locators.textSpan);
-  return spans.length > 0 && spans.every((s): s is Span => Boolean(s)) ? spans : null;
-};
-/** §3.1 item 3 Passes 1–5 over the E4a projection (plainText, then jsonLdBlocks[]). */
+const UNVERIFIED: Grounding = { groundingStatus: "unverified", locators: {} };
+/** §A0.3: "`partial`, `unverified` and `missing-snapshot` have `sourceId`, `sourceSha256` and `ontologyCitation` null", so
+ *  they are no grounded evidence of a snapshot; every other status names the one it is grounded against. §A2.2's
+ *  "grounded" is the other sense — it also covers `partial`, for the place keys of a row, and stays in `source-kind.ts`.
+ *  One copy, read where the resolver locks a source and where the tail cap collects the records it may truncate. */
+export const carriesSource = (status: CitationGroundingStatus): boolean => status !== "partial" && status !== "unverified" && status !== "missing-snapshot";
+/** §3.1 item 3 Passes 1–5 over the E4a projection (plainText, then jsonLdBlocks[]) through §A5.2's one precedence: a
+ *  capture keeps step 2's decoded needle and step 3's blocks, and leaves step 5 (`partial`) off, since §A2.2 keeps a
+ *  legacy record on today's rule and gives the new status to a record that carries a `sourceKind`. */
 export function groundQuote(projection: Pick<HtmlSnapshotProjection, "plainText" | "jsonLdBlocks">, quote: string): Grounding {
-  const { plainText } = projection, at = quote.trim() ? plainText.indexOf(quote) : -1;
-  if (at >= 0) return textHint("exact", plainText, [at, at + quote.length]);
-  const normalized = quoteMatchesPredecoded(plainText, quote) ? locate(plainText, [quote, decodeHtmlEntitiesOnce(quote)]) : null;
-  if (normalized) return textHint("normalized", plainText, normalized);
-  const blocks = projection.jsonLdBlocks, jsonLd = (blockIndex: number, [start, end]: Span): Grounding => ({ groundingStatus: "jsonld", locators: { jsonLd: { blockIndex, start, end } } });
-  const exactBlock = quote.trim() ? blocks.findIndex((b) => b.includes(quote)) : -1;
-  if (exactBlock >= 0) { const k = blocks[exactBlock]!.indexOf(quote); return jsonLd(exactBlock, [k, k + quote.length]); }
-  for (const [blockIndex, block] of blocks.entries()) { const span = locate(block, [quote]); if (span) return jsonLd(blockIndex, span); }
-  const spans = elidedSpans(plainText, quote);
-  return spans ? textHint("elided", plainText, spans[0]!) : UNVERIFIED;
+  return groundPrecedence({ quote, unitText: projection.plainText, snapshot: true, jsonLdBlocks: projection.jsonLdBlocks, decodeEntities: true, partial: false });
 }
 export type CitationInput = Readonly<{ sha256: Sha256Hex | null; quote: string | null; confidence?: CitationConfidence }>;
 /** Resolves citations against one capture directory, verifying and projecting each referenced snapshot once. */
@@ -74,7 +55,7 @@ export function createCitationResolver(captureDir: string, { readSnapshot }: Rea
     if (sha256 !== null && !cache.has(sha256)) { const raw = readFrozenSnapshot(captureDir, sha256, readSnapshot); cache.set(sha256, raw && projectHtmlSnapshot(raw)); }
     const projection = sha256 === null ? undefined : cache.get(sha256);
     const g: Grounding = projection === null ? { groundingStatus: "missing-snapshot", locators: {} } : projection && quote !== null ? groundQuote(projection, quote) : UNVERIFIED;
-    const source = g.groundingStatus === "unverified" || g.groundingStatus === "missing-snapshot" ? null : sha256, span = g.groundingStatus === "exact" || g.groundingStatus === "normalized" ? g.locators.textSpan : undefined;
+    const source = carriesSource(g.groundingStatus) ? sha256 : null, span = g.groundingStatus === "exact" || g.groundingStatus === "normalized" ? g.locators.textSpan : undefined;
     const citationId = extractionCitationKey({ source_file: "", docSha: sha256 ?? undefined, quote: quote ?? undefined, quoteSpan: span && [span[0], span[1]] });
     return { citationId, sourceId: source, sourceSha256: source, quote, locators: g.locators, groundingStatus: g.groundingStatus, ...(confidence ? { confidence } : {}),
       ontologyCitation: source === null ? null : { source_file: snapshotFile(source), docSha: source, modality: "html", ...(quote !== null ? { quote } : {}), ...(span ? { quoteSpan: span } : {}), ...(confidence ? { confidence } : {}) } };
@@ -96,7 +77,7 @@ export function capFrozenSources(sources: Readonly<Record<string, FrozenSourcePa
   if (!Number.isInteger(maxSnapshotBytes) || maxSnapshotBytes < MIN_SNAPSHOT_BYTES) throw new SnapshotIntegrityError(`citation-validator: maxSnapshotBytes must be an integer >= ${MIN_SNAPSHOT_BYTES}`);
   for (const p of Object.values(sources)) if (p.kind === "html" && p.sha256 != null) assertSha256(p.sha256);
   const bySource = new Map<string, CitationRecord[]>();
-  for (const e of entities) for (const s of e.slots) for (const c of s.citations) if (c.sourceId !== null && c.groundingStatus !== "unverified" && c.groundingStatus !== "missing-snapshot") (bySource.get(c.sourceId) ?? bySource.set(c.sourceId, []).get(c.sourceId)!).push(c);
+  for (const e of entities) for (const s of e.slots) for (const c of s.citations) if (c.sourceId !== null && carriesSource(c.groundingStatus)) (bySource.get(c.sourceId) ?? bySource.set(c.sourceId, []).get(c.sourceId)!).push(c);
   const nextSources: Record<string, FrozenSourcePayload> = {}, cappedIds = new Set<string>();
   for (const [id, p] of Object.entries(sources)) {
     nextSources[id] = p;
@@ -112,7 +93,7 @@ export function capFrozenSources(sources: Readonly<Record<string, FrozenSourcePa
       if (c.quote === null) { valid = false; break; }
       if (c.groundingStatus === "jsonld") continue;
       if (c.locators.textSpan) minEnd = Math.max(minEnd, c.locators.textSpan[1] + (c.locators.suffix?.length ?? 0));
-      if (c.groundingStatus === "elided") { const spans = elidedSpans(full.plainText, c.quote); if (!spans) { valid = false; break; } for (const [, end] of spans) minEnd = Math.max(minEnd, end); }
+      if (c.groundingStatus === "elided") { const spans = elidedSpans(full.plainText, c.quote, true); if (!spans) { valid = false; break; } for (const [, end] of spans) minEnd = Math.max(minEnd, end); }
     }
     if (!valid || projectionUtf8Bytes(cand) > maxSnapshotBytes || cand.plainText.length < minEnd || !full.plainText.startsWith(cand.plainText)) continue;
     if (!citations.every((c) => { const g = groundQuote(cand, c.quote!); return g.groundingStatus === c.groundingStatus && sameValue(g.locators, c.locators); })) continue;
