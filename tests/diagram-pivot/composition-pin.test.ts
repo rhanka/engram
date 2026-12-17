@@ -18,6 +18,15 @@ describe("composition-pin", () => {
     expect(readComposition({ pages: [] }, published)).toStrictEqual({ status: "ok", pages: [] });
   });
 
+  it("refuses a null pin at the first pin field", () => {
+    // @ts-expect-error A caller outside TypeScript can pass null.
+    const result = readComposition({ pages: [] }, null);
+    expect(result).toMatchObject({
+      status: "refused",
+      diagnostics: [{ kind: "refused", code: "codec-contract-unsupported", path: "$.pin.id" }],
+    });
+  });
+
   it.each([
     ["id", "other"],
     ["version", 2],
