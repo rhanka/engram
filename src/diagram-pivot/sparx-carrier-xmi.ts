@@ -87,7 +87,7 @@ export function addXmiCarrier(plan: XmiCarrierPlan, modelKids: XmlElement[], ele
   modelKids.push(kid("packagedElement", [xat("type", "uml:Artifact"), xat("id", guid), at("name", SPARX_CARRIER_NAME)], []));
   elementSheets.push(kid("element", [xat("idref", guid), at("name", SPARX_CARRIER_NAME)], [{ name: "notes", namespaceURI: null, attributes: [], children: [plan.framed] }]));
 }
-function tagsByKey(root: XmlElement, bound: readonly { sourceId: string; pivotKey: string }[]): Map<string, SparxCarrierTags> {
+export function xmiTagsByKey(root: XmlElement, bound: readonly { sourceId: string; pivotKey: string }[]): Map<string, SparxCarrierTags> {
   const byGuid = new Map(bound.map((b) => [b.sourceId, b.pivotKey] as const)), out = new Map<string, SparxCarrierTags>();
   for (const ext of kids(root, "Extension")) for (const [holder, local] of [["elements", "element"], ["connectors", "connector"]] as const) for (const holderEl of kids(ext, holder)) for (const sheet of kids(holderEl, local)) { const key = byGuid.get(sheetIdOf(sheet)); if (key === undefined) continue; const next = extractSparxTags(kids(sheet, "tags").flatMap((t) => kids(t, "tag").map((tag) => ({ name: (attr(tag, "name") ?? attr(tag, "key") ?? "").trim(), value: attr(tag, "value") ?? "", ...(attr(tag, "type") !== undefined ? { type: attr(tag, "type")! } : {}) })))); const prev = out.get(key); out.set(key, prev ? { ids: [...prev.ids, ...next.ids], hashes: [...prev.hashes, ...next.hashes] } : next); }
   return out;
@@ -95,7 +95,7 @@ function tagsByKey(root: XmlElement, bound: readonly { sourceId: string; pivotKe
 /** D3 join + D4: every sealed row reads present on the observed side, or the check refuses. */
 export function verifyXmiCarrierRecords(envelope: SparxCarrierEnvelope, root: XmlElement, bound: readonly { sourceId: string; pivotKey: string }[], observed: XmiCarrierObserved): { readonly status: "ok" } | Refused {
   try {
-    const diags: CodecDiagnostic[] = [], tuples = new Map(envelope.carrier.tuples.map((t) => [t.key, t] as const)), tags = tagsByKey(root, bound), claimed = new Set<string>();
+    const diags: CodecDiagnostic[] = [], tuples = new Map(envelope.carrier.tuples.map((t) => [t.key, t] as const)), tags = xmiTagsByKey(root, bound), claimed = new Set<string>();
     for (const row of envelope.rows) {
       const atPath = `carrier.rows[${row.engram_id}]`, tuple = tuples.get(row.engram_id); if (tuple === undefined) { diags.push(invalid(atPath, "the row names no sealed tuple")); continue; }
       const claimant = [...tags.entries()].find(([, t]) => normaliseCarrierTags(t).ids.some((x) => x.value === row.engram_id))?.[0]; if (claimant === undefined) { diags.push(invalid(atPath, "no observed record claims the row")); continue; }
