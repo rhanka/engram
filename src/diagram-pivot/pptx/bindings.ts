@@ -29,7 +29,7 @@ function addresses(view: PivotView, diagram: Diagram) {
   const refs = new Map<string, string>();
   for (const draw of [...view.nodes, ...view.edges]) {
     const recordRef = "entity" in draw ? draw.entity : draw.relation;
-    const n = "n" in draw ? draw.n : 0;
+    const n = "n" in draw && draw.n !== undefined ? draw.n : 0;
     if (typeof n !== "number") return refuse([invalid("n", "expected a numeric rank")]);
     const result = rankedOccurrence(ranks.table, { viewId: diagram.viewId, recordRef, n });
     if (result.status !== "ok") return result;

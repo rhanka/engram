@@ -3,6 +3,7 @@ import * as ledger from "../../src/diagram-pivot/ledger.js";
 import type { LedgerEntry } from "../../src/diagram-pivot/ledger.js";
 import { bind, bindSlots, preparePools } from "../../src/diagram-pivot/pptx/bindings.js";
 import type { Bindings, Diagram, Pptx, ShapeIds } from "../../src/diagram-pivot/pptx/contracts.js";
+import { ShapePool } from "../../src/diagram-pivot/pptx/shape-ids.js";
 import { diagram, key, slide, slot, view, withHelpers } from "./pptx-binding-fixtures.js";
 
 const single: Pptx["bind"] = bind;
@@ -22,6 +23,13 @@ function numbers(ids: ShapeIds) {
 }
 
 describe("pptx-allocation", () => {
+  it("stops scanning reservations at the uint32 limit", () => {
+    const pool = new ShapePool(new Set([0xffffffff, 0x100000000]));
+    pool["next"] = 0xffffffff; // Skip directly to the last candidate.
+    expect(pool.take()).toBeUndefined();
+    expect(pool["next"]).toBe(0x100000000);
+  });
+
   it("allocates narrative IDs around all prior reservations before the first slot", () => {
     const prior = [row("gone", "321:2", true), row("ent-1", "321:4"), row("unrelated", "322:3")];
     const prepared = preparePools(prior);

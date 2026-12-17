@@ -20,7 +20,7 @@ export class ShapePool {
   reserve(id: number) { this.reserved.add(id); }
 
   take(): number | undefined {
-    while (this.reserved.has(this.next)) this.next++;
+    while (this.next <= 0xffffffff && this.reserved.has(this.next)) this.next++;
     return this.next <= 0xffffffff ? this.next++ : undefined;
   }
 }
@@ -66,12 +66,15 @@ export function allocateShapeIds(
 export function shapeOwners(ids: ShapeIds): ReadonlyMap<number, Owner> {
   const owners = new Map<number, Owner>();
   function add(group: By<number>, role: Role, owner?: string) {
-    for (const [part, id] of Object.entries(group)) owners.set(id, { key: owner ?? part, role });
+    for (const [part, id] of Object.entries(group)) {
+      if (owners.has(id)) return false;
+      owners.set(id, { key: owner ?? part, role });
+    }
+    return true;
   }
-  add(ids.primary, "primary");
-  add(ids.edgeLabels, "edge-label");
-  add(ids.zones, "zone");
-  for (const [key, rows] of Object.entries(ids.erdRows)) add(rows, "erd-row", key);
-  for (const [key, ends] of Object.entries(ids.erdMarkers)) add(ends, "erd-marker", key);
+  // Invalidate every lookup on collision so tagging cannot use a partial owner map.
+  if (!add(ids.primary, "primary") || !add(ids.edgeLabels, "edge-label") || !add(ids.zones, "zone")) return new Map();
+  for (const [key, rows] of Object.entries(ids.erdRows)) if (!add(rows, "erd-row", key)) return new Map();
+  for (const [key, ends] of Object.entries(ids.erdMarkers)) if (!add(ends, "erd-marker", key)) return new Map();
   return owners;
 }
