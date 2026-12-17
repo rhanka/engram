@@ -100,6 +100,9 @@ function deriveModality(ref: CitedSourceRef): CitationModality | undefined {
       return "plain-text";
     case "csv":
       return "csv";
+    case "xls":
+    case "xlsx":
+      return "xlsx";
     case "doc":
     case "docx":
       return "docx";
@@ -114,7 +117,7 @@ function deriveModality(ref: CitedSourceRef): CitationModality | undefined {
  * Every ref needs a document locator (`rawRef`/`sourceUrl`/`docSha`) and evidence
  * text (`excerpt`/`citation`). The positional anchor is modality-dependent:
  * - page-addressable modalities (pdf, pptx, image): a 1-based `page` integer;
- * - non-page modalities (markdown, plain-text, csv, web, docx): a `section` or
+ * - non-page modalities (markdown, plain-text, csv, web, docx, xlsx): a `section` or
  *   `paragraph_id` anchor — `page` is neither required nor meaningful.
  *
  * The modality is read from `ref.modality`, otherwise derived from the locator
