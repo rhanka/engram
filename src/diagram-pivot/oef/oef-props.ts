@@ -28,8 +28,8 @@ const local = (name: string): string => name.slice(name.indexOf(":") + 1);
 export const oefChildren = (node: XmlElement, name: string): readonly XmlElement[] =>
   node.children.filter((c): c is XmlElement => typeof c !== "string" && c.namespaceURI === OEF_NAMESPACE && local(c.name) === name);
 export const oefText = (node: XmlElement): string => node.children.filter((c): c is string => typeof c === "string").join("");
-/** The first attribute with this local name, in any namespace (xsi:type). */
-export const oefAttr = (node: XmlElement, name: string): string | undefined => node.attributes.find((a) => local(a.name) === name)?.value;
+/** Admitted attributes include xsi:type and xml:lang. Namespace declarations are never data. */
+export const oefAttr = (node: XmlElement, name: string): string | undefined => node.attributes.find((a) => a.namespaceURI !== "http://www.w3.org/2000/xmlns/" && local(a.name) === name)?.value;
 /** The plain (unqualified) attribute: the spelling properties use (A-O2). */
 const plainAttr = (node: XmlElement, name: string): string | undefined => node.attributes.find((a) => a.namespaceURI === null && local(a.name) === name)?.value;
 const langOf = (node: XmlElement): string | undefined => node.attributes.find((a) => a.namespaceURI === XML && local(a.name) === "lang")?.value;

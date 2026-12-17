@@ -67,7 +67,7 @@ export function createOefGateCodec(faults: OefGateFaults = {}): GateCodec {
         if (sectionId === undefined || !isRecord(env) || !isRecord(env.pivot)) return { status: "refused", diagnostics: [invalid("diagrams", "missing pivot envelope")] };
         const validated = validatePivotDocument(env.pivot);
         if (validated.status !== "ok") return { status: "refused", diagnostics: validated.diagnostics.map((d) => portDiag(d, "codec-input-invalid")) };
-        const sidecars: OefProjectionSidecars = { placements: Array.isArray(env.placements) ? env.placements : undefined, styles: Array.isArray(env.styles) ? env.styles : undefined, propertyDefinitions: Array.isArray(env.propertyDefinitions) ? env.propertyDefinitions : undefined, names: Array.isArray(env.names) ? env.names : undefined, extensions: env.extensions };
+        const sidecars: OefProjectionSidecars = { model: env.model, placements: Array.isArray(env.placements) ? env.placements : undefined, styles: Array.isArray(env.styles) ? env.styles : undefined, propertyDefinitions: Array.isArray(env.propertyDefinitions) ? env.propertyDefinitions : undefined, names: Array.isArray(env.names) ? env.names : undefined, extensions: env.extensions };
         const baseline = oefBaselinesOf(sectionId, validated.pivot, sidecars)[0]!;
         const written = writeOef(validated.pivot, { ...sidecars, ...(request.state === undefined ? {} : { state: request.state }), modelVersion: baseline.documentDigest });
         if (written.status !== "ok") return { status: "refused", diagnostics: written.diagnostics.map((d) => portDiag(d, "codec-input-invalid")) };
