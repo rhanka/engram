@@ -93,6 +93,23 @@ describe("pptx-rels on independent OPC packages", () => {
     forbidden({ [manifest]: files[manifest]!.replace("</Types>", override + "</Types>"), "custom/payload.dat": xml }, "xinclude");
   });
 
+  it("requires a dot in the basename for a default content type", () => {
+    const extra = '<Default Extension="v1/item" ContentType="application/xml"/>';
+    const types = files[manifest]!.replace("</Types>", extra + "</Types>");
+    for (const path of ["xml", "dir.v1/item"]) {
+      expect(read({ [manifest]: types, [path]: "<x/>" })).toMatchObject({
+        status: "refused", diagnostics: [{ code: "codec-read-malformed", message: "undeclared part", path }],
+      });
+    }
+  });
+
+  it("refuses the content types manifest as a relationship source", () => {
+    const path = `_rels/${manifest}.rels`;
+    expect(read({ [path]: links() })).toMatchObject({
+      status: "refused", diagnostics: [{ code: "codec-read-malformed", message: "invalid relationship source", path }],
+    });
+  });
+
   it("refuses an external relationship with an ordinary internal-looking target", () => {
     const external = link("s2", "slide", "slides/two.xml", 'TargetMode="External"');
     const change = (mode: string) => ({ [fromDeck]: links(one, external.replace("External", mode)) });

@@ -44,7 +44,11 @@ function contentTypes(root: XmlElement, names: ReadonlySet<string>) {
       overrides.set(part, type);
     } else return malformed("invalid content type declaration", MANIFEST);
   }
-  return (name: string) => overrides.get("/" + name) ?? defaults.get(name.slice(name.lastIndexOf(".") + 1).toLowerCase());
+  return (name: string) => {
+    const base = name.slice(name.lastIndexOf("/") + 1);
+    const dot = base.lastIndexOf(".");
+    return overrides.get("/" + name) ?? (dot >= 0 ? defaults.get(base.slice(dot + 1).toLowerCase()) : undefined);
+  };
 }
 
 function orderedSlides(presentation: string, roots: ReadonlyMap<string, XmlElement>, relationships: Relationships) {
