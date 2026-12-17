@@ -81,3 +81,23 @@ it("sparx-m7-erd changes the label even when the first class already uses GAMMA"
     status: "ok", elements: [{ name: "ALPHA" }, { name: "BETA" }],
   });
 });
+
+it.each([
+  ["all", "Enterprise Architect"],
+  ["elements", "Enterprise Architect"],
+  ["connectors", "Enterprise Architect"],
+  ["diagrams", "Enterprise Architect"],
+  ["none", "ALPHA"],
+])("sparx-m7 selects the sheet extender with %s present", (container, extender) => {
+  const xml = readFileSync(new URL("./fixtures/xmi/sparx-m7-erd.xmi", import.meta.url), "utf8")
+    .replace("<xmi:Extension", '<xmi:Extension extender="ALPHA"/><xmi:Extension')
+    .replace("</xmi:XMI>", '<xmi:Extension extender="BETA"/></xmi:XMI>')
+    .replace(/<(elements|connectors|diagrams)>[\s\S]*?<\/\1>/g, (block, name) => container === "all" || name === container ? block : "");
+  const write = vi.spyOn(writer, "writeXmi");
+  expect(runXmiM7(new TextEncoder().encode(xml))).toMatchObject({ status: "ok", renamedClasses: 1 });
+  expect(write).toHaveBeenCalledTimes(2);
+  for (const { value } of write.mock.results) {
+    const output = new TextDecoder().decode(value.bytes);
+    expect(output.match(/<xmi:Extension [^>]*extender="([^"]+)"[^>]*><elements>/)?.[1]).toBe(extender);
+  }
+});

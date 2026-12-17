@@ -120,11 +120,18 @@ it.each([
   expect(runXmiM7(encode(xml))).toMatchObject(refused("codec-input-invalid", "extension/diagrams/diagram[1]/elements/element[0]"));
 });
 
-it("sparx-m7 counts repetitions across distinct diagrams only", () => {
-  const xml = archi.replace(/(<element subject="[^"]+" geometry="Left=33[^>]+>)/, "$1$1")
-    .replace(/<diagram name="BETA"[\s\S]*?<\/diagram>/, "");
-  expect(runXmiM7(encode(xml))).toMatchObject({ status: "ok",
-    source: { repeatedOccurrences: 0, repeatedElements: 0, boxes: 2, views: 1, waypoints: 0 },
-    roundTrip: { repeatedOccurrences: 0, repeatedElements: 0, boxes: 2, views: 1, waypoints: 0 },
-  });
+it.each(["archimate", "erd"])("sparx-m7 counts both placements on one %s diagram", profile => {
+  const xml = input(profile).replace(/<diagram [^>]*>[\s\S]*?<\/diagram>/, "")
+    .replace(/(<element [^>]*Left=33[^>]*\/>)/, "$1$1");
+  const counts = { repeatedOccurrences: 2, repeatedElements: 1, boxes: 2, views: 1, waypoints: 0 };
+  expect(runXmiM7(encode(xml))).toMatchObject({ status: "ok", source: counts, roundTrip: counts });
+});
+
+it("sparx-m7 refuses an unrepresentable ERD rename after a successful first write", () => {
+  const xml = readFileSync(new URL("./fixtures/xmi/sparx-m7b-erd.xmi", import.meta.url), "utf8")
+    .replace('xmi:type="uml:Class" name="ALPHA"', 'xmi:type="uml:Class"');
+  const write = vi.spyOn(writer, "writeXmi");
+  const failure = refused("codec-projection-incomplete", "ea");
+  expect(runXmiM7(encode(xml))).toMatchObject({ ...failure, renamedClasses: 0 });
+  expect(write.mock.results.map(r => r.value)).toMatchObject([{ status: "ok" }, failure]);
 });
