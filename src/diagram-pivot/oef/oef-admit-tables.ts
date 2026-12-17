@@ -11,11 +11,13 @@ export const EXTENSION_PARENTS: ReadonlySet<string> = new Set(["model", "element
 export const isExtensionParent = (parent: string): boolean => EXTENSION_PARENTS.has(parent);
 /** The only constructs that carry character data; text anywhere else in the
  * admitted vocabulary would be silently dropped, so it refuses instead. */
-export const TEXT_BEARING: ReadonlySet<string> = new Set(["name", "documentation", "value"]);
+export const TEXT_BEARING: ReadonlySet<string> = new Set(["name", "documentation", "value", "label"]);
 export const isTextBearing = (name: string): boolean => TEXT_BEARING.has(name);
 
 const CHILDREN = new Map<string, readonly string[]>([
-  ["model", ["name", "documentation", "properties", "propertyDefinitions", "elements", "relationships", "diagrams", "element", "relationship", "diagram"]],
+  ["organizations", ["item"]], ["item", ["label", "item"]], ["views", ["diagrams"]],
+  ["view", ["name", "documentation", "properties", "node", "connection"]],
+  ["model", ["organizations", "views", "name", "documentation", "properties", "propertyDefinitions", "elements", "relationships", "diagrams", "element", "relationship", "diagram"]],
   ["elements", ["element"]], ["relationships", ["relationship"]], ["diagrams", ["diagram"]],
   ["element", ["name", "documentation", "properties"]], ["relationship", ["name", "documentation", "properties"]],
   ["diagram", ["name", "documentation", "properties", "node", "connection"]],
@@ -26,7 +28,21 @@ const CHILDREN = new Map<string, readonly string[]>([
 /** Contextual admission: a construct outside its parent's vocabulary is
  * content outside the closed inventory in that context, however lawful
  * the name is elsewhere. */
-export const childAllowed = (parent: string, name: string): boolean => (CHILDREN.get(parent) ?? []).includes(name);
+const VIEW_CHILDREN = new Map<string, readonly string[]>([
+  ["model", ["name", "documentation", "properties", "propertyDefinitions", "organizations", "elements", "relationships", "views"]],
+  ["diagrams", ["view"]], ["node", ["node", "style"]], ["style", ["fillColor", "lineColor"]],
+]);
+export function childAllowed(parent: string, name: string, views: boolean): boolean {
+  return ((views ? VIEW_CHILDREN.get(parent) : undefined) ?? CHILDREN.get(parent) ?? []).includes(name);
+}
+
+// The older diagram vocabulary has optional bounds children and no occurrence type.
+export function attributeAllowed(name: string, attr: string, views: boolean): boolean {
+  if (name === "style" && attr === "fillColor") return !views;
+  if (name === "node" && ["x", "y", "w", "h"].includes(attr)) return views;
+  if ((name === "node" || name === "connection") && attr === "xsi:type") return views;
+  return true;
+}
 
 /** The frozen route of one source key to one facet field (erratum E3). */
 export const OEF_FIELD_ROUTES: Readonly<Record<string, string>> = Object.freeze({

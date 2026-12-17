@@ -39,7 +39,7 @@ import { collectDefinitions, namespaceAt, sealForeign } from "./oef-admit-ext.js
 import type { OefNamespaces } from "./oef-admit-ext.js";
 import { documentationObservations, propertyObservations } from "./oef-admit-metadata.js";
 import type { OefCounters, OefDefinition } from "./oef-admit-metadata.js";
-import { childAllowed, isExtensionParent, isMetadataField, isTextBearing } from "./oef-admit-tables.js";
+import { attributeAllowed, childAllowed, isExtensionParent, isMetadataField, isTextBearing } from "./oef-admit-tables.js";
 import { OEF_NAMESPACE, detectOef } from "./oef-detect.js";
 import { entryFor, requiredAttributesOf } from "./oef-inventory.js";
 import type { OefInventoryEntry, OefObservation } from "./oef-inventory.js";
@@ -69,6 +69,7 @@ const attributeOf = (node: XmlElement, name: string): string | undefined =>
   node.attributes.find((one) => one.namespaceURI === null && local(one.name) === name)?.value;
 
 interface Walk {
+  readonly views: boolean;
   readonly strict: boolean;
   readonly definitions: ReadonlyMap<string, OefDefinition>;
   readonly counters: OefCounters;
@@ -109,7 +110,7 @@ function walkNode(walk: Walk, node: XmlElement, subject: string, parent: string 
   }
   const name = local(node.name);
   if (parent === undefined) { if (name !== "model") { unknown(walk, name, name); return; } }
-  else if (!childAllowed(parent, name)) { unknown(walk, name, name); return; }
+  else if (!childAllowed(parent, name, walk.views)) { unknown(walk, name, name); return; }
   if (name === "documentation") { push(walk, ...documentationObservations(node, subject, walk.counters, walk.diagnostics)); return; }
   if (name === "property") { push(walk, ...propertyObservations(node, walk.definitions, walk.strict, subject, walk.counters, walk.diagnostics)); return; }
   const found = entryFor("element", name);
@@ -122,27 +123,37 @@ function walkNode(walk: Walk, node: XmlElement, subject: string, parent: string 
   for (const attribute of node.attributes) {
     if (attribute.namespaceURI === XMLNS) continue;
     const attributeName = local(attribute.name);
+    const key = attribute.namespaceURI === XSI ? `xsi:${attributeName}` : attributeName;
     const entry = attribute.namespaceURI === XML && attributeName === "lang" && isTextBearing(name) ? entryFor("attribute", "@xml:lang")
-      : attribute.namespaceURI === null ? entryFor("attribute", `${name}/@${attributeName}`)
-      : attribute.namespaceURI === XSI && attributeName === "type" ? entryFor("attribute", `${name}/@xsi:type`)
+      : (attribute.namespaceURI === null || attribute.namespaceURI === XSI) && attributeAllowed(name, key, walk.views) ? entryFor("attribute", `${name}/@${key}`)
       : undefined;
     if (!entry) { unknown(walk, `${name}/@${attribute.name}`, attributeName); continue; }
-    if (attribute.namespaceURI === null && attribute.value.trim() !== "") present.add(attributeName);
-    if (attribute.namespaceURI === XSI && attributeName === "type" && attribute.value.trim() !== "") present.add("xsi:type");
+    if (attribute.value.trim() !== "") present.add(key);
+    const value = attribute.value.trim();
+    if ((name === "fillColor" || name === "lineColor") && (!/^\+?\d+$/.test(value) || Number(value) > 255))
+      walk.diagnostics.push(invalid(`${name}/@${key}`, "RGB channels range from 0 to 255"));
+    if (name === "node" && ["x", "y", "w", "h"].includes(key)) {
+      if (!/^[+-]?\d+$/.test(value) || !Number.isSafeInteger(Number(value)))
+        walk.diagnostics.push(invalid(`node/@${key}`, "a node coordinate must be an exact integer"));
+      else if ((key === "w" || key === "h") && Number(value) < 0)
+        walk.diagnostics.push(invalid(`node/@${key}`, "a node dimension cannot be negative"));
+    }
     if (entry.onlyType !== undefined) typeScoped.push([attributeName, entry.onlyType]);
     push(walk, plain(entry, attribute.value, subject));
-    if (attribute.namespaceURI === XSI && attributeName === "type" && (name === "element" || name === "relationship")) {
+    if (attribute.namespaceURI === XSI && attributeName === "type") {
       const raw = attribute.value, cut = raw.indexOf(":");
       const prefix = cut < 0 ? "" : raw.slice(0, cut), typeName = cut < 0 ? raw : raw.slice(cut + 1);
       const validQName = cut < 0 ? NCNAME.test(raw) : cut > 0 && NCNAME.test(prefix) && NCNAME.test(typeName);
-      const typeEntry = validQName ? entryFor(name === "element" ? "element-type" : "relationship-type", typeName) : undefined;
+      const typeEntry = !validQName ? undefined : name === "element" || name === "relationship"
+        ? entryFor(name === "element" ? "element-type" : "relationship-type", typeName)
+        : entryFor("view-type", `${name}/${typeName}`);
       if (!typeEntry || ns.get(prefix) !== OEF_NAMESPACE) walk.diagnostics.push(invalid(`${name}/@xsi:type`, `xsi:type outside the closed vocabulary: ${raw}`));
       else { resolvedType = typeName; push(walk, plain(typeEntry, raw, subject)); }
     }
   }
-  for (const req of requiredAttributesOf(name)) if (!present.has(req)) walk.diagnostics.push(invalid(`${name}/@${req}`, `missing required attribute ${req} on ${name}`));
+  for (const req of requiredAttributesOf(name)) if (attributeAllowed(name, req, walk.views) && !present.has(req)) walk.diagnostics.push(invalid(`${name}/@${req}`, `missing required attribute ${req} on ${name}`));
   for (const [attrName, needType] of typeScoped) if (resolvedType !== needType) walk.diagnostics.push(invalid(`${name}/@${attrName}`, `${attrName} on ${name} requires xsi:type=${needType}`));
-  const inner = name === "element" || name === "relationship" || name === "diagram" ? attributeOf(node, "identifier") ?? subject : subject;
+  const inner = name === "element" || name === "relationship" || name === "diagram" || name === "view" ? attributeOf(node, "identifier") ?? subject : subject;
   const seenChildren = new Set<string>();
   for (const child of node.children) {
     if (typeof child === "string") continue;
@@ -163,7 +174,8 @@ export function admitOef(bytes: Uint8Array, options: OefAdmissionOptions = {}): 
   if (detected.status === "refused") return detected;
   const read = readXml(bytes);
   if (read.status === "refused") return read;
-  const walk: Walk = { strict: options.strict === true, definitions: collectDefinitions(read.root), counters: new Map(), diagnostics: [], seen: new Set(), observations: [], extensions: [] };
+  const views = read.root.children.some(c => typeof c !== "string" && c.namespaceURI === OEF_NAMESPACE && local(c.name) === "views");
+  const walk: Walk = { views, strict: options.strict === true, definitions: collectDefinitions(read.root), counters: new Map(), diagnostics: [], seen: new Set(), observations: [], extensions: [] };
   walkNode(walk, read.root, "", undefined, new Map());
   if (walk.diagnostics.length > 0) return refuse(walk.diagnostics);
   const sealed = sealDocumentExtensions(walk.extensions);

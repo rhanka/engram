@@ -8,7 +8,7 @@ import { compareCodePoints } from "../order.js";
 import type { DocumentExtensionHolder } from "../sparx-ext.js";
 import { deriveSourceId } from "../sparx-ids.js";
 import { OEF_NAMESPACE } from "./oef-detect.js";
-import { oefConnectionRefs, oefDiagramRefs, oefElementRefs, oefModelRefs, oefNodeRefs, oefRelationshipRefs, type OefDefinition, type OefNameFact, type OefStyleFact, type OefViewPlacements } from "./oef-map.js";
+import { oefConnectionRefs, oefDiagramRefs, oefElementRefs, oefModelRefs, oefNodeRefs, oefRelationshipRefs, type OefDefinition, type OefNameFact, type OefModelFacts, type OefStyleFact, type OefViewPlacements } from "./oef-map.js";
 
 const XSI = "http://www.w3.org/2001/XMLSchema-instance", D = "exchange-3.1", enc = new TextEncoder();
 const dId = (refs: readonly string[]): string => deriveSourceId(D, refs);
@@ -16,6 +16,7 @@ const wrap = (id: string, body: string): Uint8Array => enc.encode(`<model xmlns=
 
 export interface OefProjectionSidecars {
   readonly placements?: readonly OefViewPlacements[];
+  readonly model?: OefModelFacts;
   readonly styles?: readonly OefStyleFact[];
   readonly propertyDefinitions?: readonly OefDefinition[];
   readonly names?: readonly OefNameFact[];
@@ -38,14 +39,14 @@ export function semanticProjectionOf(pivot: PivotDocument, sidecars: OefProjecti
     profiles: [...pivot.profiles].sort((a, b) => compareCodePoints(a.id, b.id)),
     elements: [...pivot.elements].sort((a, b) => compareCodePoints(a.entity, b.entity)).map((e) => ({ entity: e.entity, profile: e.profile, type: e.type, name: e.name, attributes: e.attributes, parts: e.parts, owner: e.owner ?? null })),
     relations: [...pivot.relations].sort((a, b) => compareCodePoints(a.relation, b.relation)).map((r) => ({ relation: r.relation, profile: r.profile, type: r.type, name: r.name ?? null, attributes: r.attributes, ends: r.ends, owner: r.owner ?? null })),
-    metadata, propertyDefinitions, names, extensions,
+    metadata, propertyDefinitions, names, extensions, model: sidecars.model ?? { views: false, descriptions: [], properties: [] },
   };
 }
 
 /** Complete view projection facts (views, styles, geometry). */
 export function viewProjectionOf(pivot: PivotDocument, sidecars: OefProjectionSidecars = {}): unknown {
   const views = [...pivot.views].sort((a, b) => compareCodePoints(a.view, b.view)).map((v) => ({ view: v.view, kind: v.kind, name: v.name, nodes: v.nodes, edges: v.edges }));
-  const styles = [...(sidecars.styles ?? [])].sort((a, b) => compareCodePoints(a.view, b.view) || compareCodePoints(a.occurrence, b.occurrence) || compareCodePoints(a.fillColor, b.fillColor));
+  const styles = [...(sidecars.styles ?? [])].sort((a, b) => compareCodePoints(a.view, b.view) || compareCodePoints(a.occurrence, b.occurrence) || compareCodePoints(a.fillColor ?? "", b.fillColor ?? ""));
   return { views, styles, geometry: pivot.geometry ?? [] };
 }
 

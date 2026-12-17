@@ -68,8 +68,8 @@ export function createOefSyntheticCorpus(options: OefCorpusOptions = {}): OefCor
     const reqState = options.state === undefined ? {} : { state: proj.state };
     const corpus: GateCorpus = {
       rows, baselines, tamper, ...(options.state === undefined ? {} : { state: proj.state }),
-      request: { codec: "oef", ...reqState, diagrams: { [OEF_GATE_SECTION]: { envelope: { pivot: proj.pivot, placements: proj.placements, styles: proj.styles, propertyDefinitions: proj.propertyDefinitions, names: proj.names, extensions: proj.extensions }, ranks: [], frame: OEF_GATE_FRAME } } },
-      script: { bytes: (w) => edit(w, (t) => t.replace(new RegExp(`(<bounds\\b[^>]*\\bx=)"${box[0]}"([^>]*\\by=)"${box[1]}"`), `$1"${movedBox[0]}"$2"${movedBox[1]}"`)), changes: [move] },
+      request: { codec: "oef", ...reqState, diagrams: { [OEF_GATE_SECTION]: { envelope: { pivot: proj.pivot, model: proj.model, placements: proj.placements, styles: proj.styles, propertyDefinitions: proj.propertyDefinitions, names: proj.names, extensions: proj.extensions }, ranks: [], frame: OEF_GATE_FRAME } } },
+      script: { bytes: (w) => edit(w, (t) => t.replace(new RegExp(`(<(?:bounds|node)\\b[^>]*\\bx=)"${box[0]}"([^>]*\\by=)"${box[1]}"`), `$1"${movedBox[0]}"$2"${movedBox[1]}"`)), changes: [move] },
       ...(isRecord(options.overrides) ? options.overrides : {}),
     };
     return { status: "ok", corpus };

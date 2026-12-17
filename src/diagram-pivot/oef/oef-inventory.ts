@@ -38,7 +38,7 @@ export const OEF_INVENTORY_FORMAT = "engram.oef-inventory/0.1" as const;
 /** The exchange dialect this inventory freezes (erratum E2 declared target). */
 export const OEF_INVENTORY_NAMESPACE = "http://www.opengroup.org/xsd/archimate/3.0/" as const, OEF_INVENTORY_SCHEMA_VERSION = "3.1" as const;
 
-export type OefPart = "model" | "view"; export type OefHandling = "projected" | "typed-property" | "extension"; export type OefForm = "element" | "attribute" | "property" | "extension" | "element-type" | "relationship-type";
+export type OefPart = "model" | "view"; export type OefHandling = "projected" | "typed-property" | "extension"; export type OefForm = "element" | "attribute" | "property" | "extension" | "element-type" | "relationship-type" | "view-type";
 export interface OefInventoryEntry { readonly id: string; readonly part: OefPart; readonly form: OefForm; readonly construct: string; readonly handling: OefHandling; readonly target: string; readonly repeats?: true; readonly required?: true; readonly onlyType?: string }
 /** One admitted construct as observed in a file: its entry, its route and the
  * value the route carries. `seq` ranks repeated values of one definition or
@@ -93,6 +93,28 @@ export const OEF_INVENTORY: readonly OefInventoryEntry[] = Object.freeze([
   E("oef-documents", "model", "property", "document", "projected", "documents"),
   E("oef-constraints", "model", "property", "constraint", "projected", "constraints"),
   E("oef-requirements", "model", "property", "requirement", "projected", "constraints"),
+  E("oef-model-schema-location", "model", "attribute", "model/@xsi:schemaLocation", "typed-property", "document.schemaLocation"),
+  E("oef-organizations", "model", "element", "organizations", "typed-property", "document.organizations"),
+  E("oef-item", "model", "element", "item", "typed-property", "document.organizations.items", true),
+  E("oef-item-ref", "model", "attribute", "item/@identifierRef", "typed-property", "document.organizations.reference"),
+  E("oef-label", "model", "element", "label", "typed-property", "document.organizations.label", true),
+  E("oef-views", "view", "element", "views", "projected", "views"),
+  E("oef-view", "view", "element", "view", "projected", "views", true),
+  E("oef-view-identifier", "view", "attribute", "view/@identifier", "projected", "views#id", REQ),
+  E("oef-view-type", "view", "attribute", "view/@xsi:type", "projected", "views", REQ),
+  E("oef-node-type", "view", "attribute", "node/@xsi:type", "projected", "occurrences", REQ),
+  E("oef-connection-type", "view", "attribute", "connection/@xsi:type", "projected", "edges", REQ),
+  E("oef-view-Diagram", "view", "view-type", "view/Diagram", "projected", "views"),
+  E("oef-node-Element", "view", "view-type", "node/Element", "projected", "occurrences"),
+  E("oef-connection-Relationship", "view", "view-type", "connection/Relationship", "projected", "edges"),
+  E("oef-node-x", "view", "attribute", "node/@x", "projected", "placement.box.x", REQ),
+  E("oef-node-y", "view", "attribute", "node/@y", "projected", "placement.box.y", REQ),
+  E("oef-node-w", "view", "attribute", "node/@w", "projected", "placement.box.width", REQ),
+  E("oef-node-h", "view", "attribute", "node/@h", "projected", "placement.box.height", REQ),
+  ...["fillColor", "lineColor"].flatMap(color => [
+    E(`oef-${color}`, "view", "element", color, "typed-property", `geometry.style.${color}`),
+    ...["r", "g", "b"].map(channel => E(`oef-${color}-${channel}`, "view", "attribute", `${color}/@${channel}`, "typed-property", `geometry.style.${color}.${channel}`, REQ)),
+  ]),
   E("oef-diagrams", "view", "element", "diagrams", "projected", "views"),
   E("oef-diagram", "view", "element", "diagram", "projected", "views"),
   E("oef-diagram-identifier", "view", "attribute", "diagram/@identifier", "projected", "views#id", REQ),
@@ -139,5 +161,5 @@ export function requiredAttributesOf(element: string): readonly string[] { retur
 export function inventoryDigestOf(entries: readonly OefInventoryEntry[]): string { return digestOfPreimage([OEF_INVENTORY_FORMAT, entries.map((one) => [one.id, one.part, one.form, one.construct, one.handling, one.target, one.repeats === true, one.required === true, one.onlyType ?? null])]); }
 export const OEF_INVENTORY_PINS: OefInventoryPins = Object.freeze({
   format: OEF_INVENTORY_FORMAT, namespace: OEF_INVENTORY_NAMESPACE, schemaVersion: OEF_INVENTORY_SCHEMA_VERSION, schemaDigest: Object.freeze({ algorithm: "sha256", value: null }),
-  inventoryDigest: "8f329779b2e02d5efebba01d744c680bb880ffdf58d920b6de6103257181184d",
+  inventoryDigest: "520c3a7b4342e23e6a04d8732c4327746440126c7d035e896ee6bd58288d6a99",
 });
