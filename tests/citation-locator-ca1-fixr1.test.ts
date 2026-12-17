@@ -1,5 +1,6 @@
-// CA1 fix r1 (§A1a, §A2.1–§A2.2): the per-kind cell form, the CA1 refusal of every render key, the §A1a derivation
-// through `validateCitedSourceRef` and the corpus enumeration, and one isolated case per table rule still untested.
+// CA1 fix r1 (§A1a, §A2.1–§A2.2): the per-kind cell form, the render keys kept off non-grounded records (CA3 re-admits
+// them beside the digest that governs them, §A3), the §A1a derivation through `validateCitedSourceRef` and the corpus
+// enumeration, and one isolated case per table rule still untested.
 import { expect, it } from "vitest";
 import { parseValidationEntity } from "../src/citation-validator/schemas.js";
 import { validateCitedSourceRef } from "../src/cited-source-refs.js";
@@ -67,9 +68,9 @@ it("admitsShapeIdZeroAndAFullLengthTabName", () => {
   expect(parse(cite)).toEqual(json(entity(cite)));
 });
 
-it("refusesEveryRenderKeyOnASourceKindRecordUntilCA3AdmitsRenderRef", () => {
-  refuse(grounded({ sourceKind: "pptx", locators: { ...PPTX, bbox: BOX } }), /"bbox".*forbidden for sourceKind pptx/);
-  refuse(grounded({ sourceKind: "xlsx", locators: { ...XLSX, bbox: BOX } }), /"bbox".*forbidden for sourceKind xlsx/);
+it("keepsEveryRenderKeyOffANonGroundedSourceKindRecord", () => {
+  // CA3 re-admits `bbox`, `renderRef` and `nativeBbox` on the rows that name them; a grounded slide box and its governed
+  // pairs are pinned in citation-locator-ca3.test.ts. What CA1 fix r1 fixes here is the ban off grounded records.
   refuse(loose({ sourceKind: "pptx", locators: { slide: 3, bbox: BOX } }), /bbox/);
   refuse(loose({ sourceKind: "xlsx", locators: { tab: "S1", range: "5:5", bbox: BOX } }), /bbox/);
   refuse(loose({ sourceKind: "pptx", groundingStatus: "missing-snapshot", locators: { slide: 3, bbox: BOX } }), /bbox/);
