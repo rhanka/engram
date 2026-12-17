@@ -2,6 +2,7 @@ import { invalid, missing, refuse } from "../check-internal.js";
 import type { Refused } from "../port.js";
 import type { XmlElement } from "../xml-read.js";
 import type { Affine, Placed, Rect, ShapeIds, Style } from "./contracts.js";
+import { own } from "./own.js";
 import type { NodePreset } from "./presets.js";
 import { toEMU } from "./transform.js";
 import { element as el } from "./xml.js";
@@ -31,7 +32,8 @@ function paragraph(text: string, style: Style, caption = false): XmlElement {
     el("a:latin", { typeface: style.theme.minorFont }),
   ]);
   return el("a:p", {}, [
-    el("a:pPr", { algn: "ctr" }, [el("a:buNone")]), el("a:r", {}, [properties, el("a:t", {}, [text])]),
+    el("a:pPr", { algn: "ctr" }, [el("a:buNone")]),
+    ...(text ? [el("a:r", {}, [properties, el("a:t", {}, [text])])] : []),
   ]);
 }
 
@@ -73,10 +75,10 @@ export function shape(id: number, key: string, box: Rect, text: string, style: S
 
 export function edgeLabel(ctx: DrawingContext, occurrence: string, key: string, name?: string, caption?: string):
   readonly XmlElement[] | Refused {
-  const id = ctx.ids.edgeLabels[key];
+  const id = own(ctx.ids.edgeLabels, key);
   if (!ctx.reserve(id)) return refuse([invalid(occurrence, "expected a unique edge label ID")]);
   if (!name && !caption) return [];
-  const label = ctx.page.geometry.labels?.[occurrence];
+  const label = own(ctx.page.geometry.labels, occurrence);
   if (!label) return refuse([missing(`labels.${occurrence}`, "visible edge label needs a box")]);
   const box = boxEMU(ctx.forward, label);
   if ("status" in box) return box;

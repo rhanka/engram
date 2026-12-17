@@ -1,8 +1,9 @@
 import { expect, it } from "vitest";
 import type { ErdEnd, ErdRow, Placed, ShapeIds } from "../../src/diagram-pivot/pptx/contracts.js";
+import { pack } from "../../src/diagram-pivot/pptx/opc.js";
 import { render } from "../../src/diagram-pivot/pptx/shapes.js";
 import { draw, edgeIds, edgePage, glue, idOf, layout, metadata, texts, update } from "./pptx-edge-fixture.js";
-import { attr, child, slot, style } from "./pptx-node-fixture.js";
+import { attr, child, children, slot, style } from "./pptx-node-fixture.js";
 
 const ids: ShapeIds = {
   ...edgeIds, erdRows: { from: { a1: 45, a2: 46 }, to: { b1: 47, b2: 48 } },
@@ -53,6 +54,17 @@ it("glues an explicit composite pair to ordered row shapes, without promoting he
   expect(attr(child(rowTransform, "a:off"), "y")).toBe("1060040");
   expect(Object.keys(result.writtenEMU).sort()).toEqual(["edge", "from", "to"]);
   expect(result.approximations.edge).toEqual([]);
+});
+
+it("packs an unnamed ERD column with an empty paragraph", () => {
+  const p = erd();
+  const elements = p.pivot.elements.map(e => ({
+    ...e, parts: e.parts.map(part => part.id === "a1" ? { ...part, name: "" } : part),
+  }));
+  const { objects } = draw({ ...p, pivot: { ...p.pivot, elements } }, ids);
+  expect(pack(style.sizeEMU, style.theme, [{ id: 256, objects, tagParts: [] }])).toBeInstanceOf(Uint8Array);
+  const column = objects.find(o => idOf(o) === "45")!;
+  expect(children(child(child(column, "p:txBody"), "a:p"), "a:r")).toHaveLength(0);
 });
 
 it("places four distinct visible markers by edge occurrence and role, without model multiplicity", () => {

@@ -6,6 +6,7 @@ import { connector, type NodeAnchor } from "./connectors.js";
 import type { Drawing, Pptx } from "./contracts.js";
 import { erdRows } from "./erd-rows.js";
 import { boxEMU, shape } from "./labels.js";
+import { own } from "./own.js";
 import { nodePreset, outOfScope } from "./presets.js";
 import { sceneTransform } from "./transform.js";
 
@@ -56,10 +57,11 @@ export const render: Pptx["render"] = (slot, page, ids, style) => {
   const ctx = { forward, page, ids, style, reserve };
   const nodes = new Map<string, NodeAnchor>();
   for (const { zone, label } of view.zones ?? []) {
-    if (!Object.hasOwn(geometry.zoneBoxes ?? {}, zone)) return refuse([missing(`zoneBoxes.${zone}`, "zone needs a box")]);
-    const box = boxEMU(forward, geometry.zoneBoxes![zone]!);
+    const zoneBox = own(geometry.zoneBoxes, zone);
+    if (!zoneBox) return refuse([missing(`zoneBoxes.${zone}`, "zone needs a box")]);
+    const box = boxEMU(forward, zoneBox);
     if ("status" in box) return box;
-    const id = ids.zones[zone];
+    const id = own(ids.zones, zone);
     if (!reserve(id)) return refuse([invalid(zone, "expected a unique zone shape ID")]);
     objects.push(shape(id, zone, box, label ?? "", style, { role: "zone" }));
   }
@@ -68,16 +70,17 @@ export const render: Pptx["render"] = (slot, page, ids, style) => {
   for (const e of pivot.elements) elements.set(e.entity, elements.has(e.entity) ? undefined : e);
   const containers = new Set(view.nodes.map(n => n.parent));
   for (const { occurrence, entity, parent } of paintOrder(view.nodes)) {
-    if (!Object.hasOwn(geometry.boxes, occurrence)) return refuse([missing(`boxes.${occurrence}`, "node needs a box")]);
-    const box = boxEMU(forward, geometry.boxes[occurrence]!);
+    const nodeBox = own(geometry.boxes, occurrence);
+    if (!nodeBox) return refuse([missing(`boxes.${occurrence}`, "node needs a box")]);
+    const box = boxEMU(forward, nodeBox);
     if ("status" in box) return box;
     const element = elements.get(entity);
     if (!element) return refuse([invalid(entity, "node must reference one element")]);
     const visual = nodePreset(element, style);
     if (visual.status !== "ok") return visual;
-    const key = ids.keyOf[occurrence];
+    const key = own(ids.keyOf, occurrence);
     if (typeof key !== "string" || !key) return refuse([missing(occurrence, "node needs a key")]);
-    const id = ids.primary[key];
+    const id = own(ids.primary, key);
     if (!reserve(id)) return refuse([invalid(occurrence, "expected a unique primary shape ID")]);
     const table = visual.table === true;
     const container = table || containers.has(occurrence);
@@ -87,7 +90,7 @@ export const render: Pptx["render"] = (slot, page, ids, style) => {
     if (rows) for (const object of rows.objects) objects.push(object);
     nodes.set(occurrence, { entity, profile: element.profile, id, preset: visual.preset, rows: rows?.sites });
     writtenEMU[key] = { box };
-    if (parent !== undefined) parents[key] = ids.keyOf[parent]!;
+    if (parent !== undefined) parents[key] = own(ids.keyOf, parent)!;
     styles[key] = JSON.stringify([visual.preset, visual.colour, visual.dashed]);
     approximations[key] = visual.approximations;
   }
@@ -97,7 +100,7 @@ export const render: Pptx["render"] = (slot, page, ids, style) => {
   for (const r of pivot.relations) relations.set(r.relation, relations.has(r.relation) ? undefined : r);
   for (const edge of view.edges) {
     const relation = relations.get(edge.relation);
-    const key = ids.keyOf[edge.occurrence];
+    const key = own(ids.keyOf, edge.occurrence);
     if (!relation || typeof key !== "string" || !key || Object.hasOwn(writtenEMU, key)) {
       return outOfScope(edge.occurrence, "edge requires one relation and its own occurrence key");
     }

@@ -3,6 +3,7 @@ import type { PivotElement } from "../contract-fields.js";
 import { NOTATION_TABLE, type NotationSlot } from "../notation-table.js";
 import type { ApproximationKind, Refused } from "../port.js";
 import type { By, Style } from "./contracts.js";
+import { own } from "./own.js";
 import type { Preset } from "./sites.js";
 
 const presets: By<Preset> = {
@@ -36,10 +37,9 @@ export function outOfScope(path: string, message: string): Refused {
 
 export function resolveSlot(slot: NotationSlot, attributes: By<unknown>): string {
   if (typeof slot === "string") return slot;
-  const value = attributes[slot.attribute];
+  const value = own(attributes, slot.attribute);
   if (typeof value === "string" || typeof value === "boolean") {
-    const key = String(value);
-    if (Object.hasOwn(slot.values, key)) return slot.values[key]!;
+    return own(slot.values, String(value)) ?? slot.default;
   }
   return slot.default;
 }
@@ -57,10 +57,11 @@ export function nodePreset(element: PivotElement, style: Style): NodePreset | Re
       caption: row.label[style.locale], approximations: [],
     };
   }
-  if (!row || !("shape" in row) || !Object.hasOwn(presets, row.shape)) {
+  const preset = row && "shape" in row && own(presets, row.shape);
+  if (!preset) {
     return outOfScope(element.entity, "no native preset for this node type");
   }
-  const colour = style.layerColours[row.layerToken];
+  const colour = own(style.layerColours, row.layerToken);
   if (!colour || !/^[0-9a-fA-F]{6}$/.test(colour)) {
     return refuse([invalid(`layerColours.${row.layerToken}`, "expected six hexadecimal RGB digits")]);
   }
@@ -69,7 +70,7 @@ export function nodePreset(element: PivotElement, style: Style): NodePreset | Re
   if (icon !== undefined) approximations.push("icon-dropped");
   if (row.shape.endsWith("-band")) approximations.push("style-dropped");
   return {
-    status: "ok", preset: presets[row.shape]!, dashed: row.shape === "frame-dashed-tab",
+    status: "ok", preset, dashed: row.shape === "frame-dashed-tab",
     colour, caption: row.label[style.locale], icon, approximations,
   };
 }

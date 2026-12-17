@@ -6,6 +6,7 @@ import type { XmlElement } from "../xml-read.js";
 import type { By, Pair } from "./contracts.js";
 import { erdAnchors, type RowSites } from "./erd-rows.js";
 import { edgeLabel, type DrawingContext } from "./labels.js";
+import { own } from "./own.js";
 import { outOfScope, resolveSlot } from "./presets.js";
 import { connectionSite, type Preset } from "./sites.js";
 import { toEMU } from "./transform.js";
@@ -48,15 +49,16 @@ export function connector(
   if (!row || !("encoding" in row) || row.encoding !== "arrow") {
     return outOfScope(occurrence, "explicit edge has no drawable arrow");
   }
-  const id = ids.primary[key];
+  const id = own(ids.primary, key);
   if (!ctx.reserve(id)) return refuse([invalid(occurrence, "expected a unique connector ID")]);
 
   // The map contains only shapes already emitted on this slide. Binding IDs alone cannot prove locality.
+  const sides = own(page.sides, occurrence);
   function endpoint(role: "source" | "target") {
     const view = edge.ends.find(e => e.role === role);
     const model = relation.ends.find(e => e.role === role);
     const node = view && nodes.get(view.occurrence);
-    const side = page.sides?.[occurrence]?.[role];
+    const side = own(sides, role);
     if (!node || !model || model.entity !== node.entity || relation.profile !== node.profile || !side) return;
     if (model.part !== undefined && !node.rows) return;
     const idx = connectionSite(node.preset, side);
@@ -74,7 +76,7 @@ export function connector(
     : { source, target, markers: [] };
   if ("status" in anchors) return anchors;
 
-  const route = page.geometry.routes[occurrence];
+  const route = own(page.geometry.routes, occurrence);
   if (!Array.isArray(route)) return refuse([missing(`routes.${occurrence}`, "connector needs a route")]);
   const converted = toEMU(ctx.forward, { edge: { waypoints: route.map(({ x, y }): Pair => [x, y]) } });
   if (converted.status !== "ok") return converted;
