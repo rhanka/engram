@@ -26,10 +26,26 @@ describe("linked-seeds-edge", () => {
     expect(result.direct).toEqual(["page"]);
   });
 
-  it.each(["spruce", "   ", "!?"])("gives a complete empty result for %j", async text => {
+  it.each(["spruce", "", "   ", "!?"])("gives a complete empty result for %j", async text => {
     expect(await select(text)).toMatchObject({
       snapshot: "snapshot", seeds: [], direct: [], complete: true, reasons: [], reason: "no_seed",
     });
+  });
+
+  it.each(["", "   ", "!?"])("skips unavailable blocks when %j normalizes to empty", async text => {
+    const unavailable = createLinkedSeeds("snapshot", [{ entryKey: "BETA", shard: null }], binding, doc);
+    expect(await unavailable(text)).toMatchObject({
+      seeds: [], direct: [], candidateCount: 0, complete: true, reasons: [], reason: "no_seed",
+    });
+  });
+
+  it("keeps subquery ranks aligned across empty literal queries", async () => {
+    const result = await select("!?", { subqueries: ["xy", "  ", "prefix"] });
+    // "xy" admits both subjects. Only the last subquery scores the label "prefix".
+    expect(result.seeds.map(s => [s.nodeId, s.fusedScore, s.bm25Score])).toEqual([
+      ["prefix", 0.03252247488101534, undefined], ["exact", 0.01639344262295082, undefined],
+    ]);
+    expect(result.direct).toEqual(["page"]);
   });
 
   it("retains direct citations without inventing a hop and distinguishes missing coverage", async () => {
@@ -52,6 +68,10 @@ describe("linked-seeds-edge", () => {
     }
     await refused(select("x".repeat(257)), "invalid_input");
     await refused(select(undefined as never), "invalid_input");
+  });
+
+  it("refuses non-string questions before checking cancellation", async () => {
+    await refused(select(undefined as never, { signal: AbortSignal.abort() }), "invalid_input");
   });
 
   it("checks cancellation before reads, between blocks and after document projection", async () => {

@@ -27,8 +27,8 @@ function order(a: Hit, b: Hit) {
 export function createLinkedSeeds(snapshot: Digest, blocks: readonly SearchBlock[],
   binding: (resultKey: string) => SearchBinding, document: (subject: string) => Partial<Bm25Doc>) {
   const sources = blocks.map(({ shard }) => shard && { shard, find: createTrigramSearch(shard) });
-
   return async function select(question: string, options: LinkedSeedOptions = {}) {
+    if (typeof question !== "string") throw new LinkedRefusal("invalid_input");
     validateLimits(options);
     validateLimits({ text: question });
     const { subqueries = [], seeds: limit = WALK_DEFAULTS.seeds, signal } = options;
@@ -70,10 +70,10 @@ export function createLinkedSeeds(snapshot: Digest, blocks: readonly SearchBlock
       list.push(hit);
       list.sort(order);
     }
-
     const lexical: Hit[][] = [], direct = new Set<string>(), allTerms = new Set<string>();
     for (const text of queries) {
       const query = normalizeLiteral(text);
+      if (!query) { lexical.push([]); continue; }
       const terms = new Set(query.split(" "));
       for (const term of terms) allTerms.add(term);
       const subjects: Hit[] = [], pages: Hit[] = [];
