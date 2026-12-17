@@ -19,24 +19,34 @@ function measure({ pivot, report, placements }: Projection) {
     }
   }
 
-  // Count all drawings of an element appearing in at least two distinct diagrams.
-  const viewsByEntity = new Map<string, Set<string>>();
-  for (const { view, nodes } of pivot.views) {
-    for (const { entity } of nodes) {
-      const views = viewsByEntity.get(entity) ?? new Set<string>();
-      views.add(view);
-      viewsByEntity.set(entity, views);
-    }
-  }
-  const repeated = new Set<string>();
+  const drawingsByEntity = new Map<string, Map<string, string[]>>();
   for (const { view, nodes } of pivot.views) {
     for (const { entity, occurrence } of nodes) {
-      if (viewsByEntity.get(entity)!.size > 1) repeated.add(JSON.stringify([view, entity, occurrence]));
+      const views = drawingsByEntity.get(entity) ?? new Map<string, string[]>();
+      const drawings = views.get(view) ?? [];
+      drawings.push(JSON.stringify([view, entity, occurrence]));
+      views.set(view, drawings);
+      drawingsByEntity.set(entity, views);
+    }
+  }
+  // A drawing can qualify both ways. Keep its identity only once for the round-trip check.
+  const repeated = new Set<string>();
+  let withinViewRepeatedOccurrences = 0, crossViewRepeatedOccurrences = 0;
+  for (const views of drawingsByEntity.values()) {
+    const across = views.size > 1;
+    for (const drawings of views.values()) {
+      const within = drawings.length > 1;
+      if (within) withinViewRepeatedOccurrences += drawings.length;
+      if (across) crossViewRepeatedOccurrences += drawings.length;
+      if (within || across) {
+        for (const key of drawings) repeated.add(key);
+      }
     }
   }
   const counts = {
     elements: pivot.elements.length, relationships: pivot.relations.length, views: pivot.views.length,
     nodes: report.nodes, connections: report.connections, repeatedOccurrences: repeated.size,
+    withinViewRepeatedOccurrences, crossViewRepeatedOccurrences,
     boxes: report.boxes, waypoints: report.bendpoints,
   };
   return { counts, boxes, waypoints, repeated };

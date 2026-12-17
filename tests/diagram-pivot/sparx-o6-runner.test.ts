@@ -6,8 +6,10 @@ import { runOefO6 } from "../../src/diagram-pivot/oef/oef-ea-gate.js";
 
 const file = readFileSync(new URL("./fixtures/oef/sparx-o6-foreign.oef", import.meta.url), "utf8");
 const bytes = (xml: string) => new TextEncoder().encode(xml);
-const source = { elements: 2, relationships: 1, views: 2, nodes: 3, connections: 1, repeatedOccurrences: 2, boxes: 3, waypoints: 2 };
-const equal = { elements: true, relationships: true, views: true, nodes: true, connections: true, repeatedOccurrences: true, boxes: true, waypoints: true };
+const source = { elements: 2, relationships: 1, views: 2, nodes: 3, connections: 1, repeatedOccurrences: 2,
+  withinViewRepeatedOccurrences: 0, crossViewRepeatedOccurrences: 2, boxes: 3, waypoints: 2 };
+const equal = { elements: true, relationships: true, views: true, nodes: true, connections: true, repeatedOccurrences: true,
+  withinViewRepeatedOccurrences: true, crossViewRepeatedOccurrences: true, boxes: true, waypoints: true };
 const complete = { source, roundTrip: source, equal, boxes: { preserved: 3, total: 3 }, waypoints: { preserved: 2, total: 2 } };
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -74,17 +76,29 @@ it.each([
   });
 });
 
+const oneView = file.replace(/<diagrams>[\s\S]*?<\/diagrams>/, "");
+const extraNode = '<node identifier="n" elementRef="id-00000000-0000-4000-8000-000000000002"/>';
+
 it("sparx-o6-no-repeat refuses a file that cannot witness X1-d", () => {
-  const noRepeat = file.replace(/<diagrams>[\s\S]*?<\/diagrams>/, "");
-  expect(runOefO6(bytes(noRepeat))).toMatchObject({ ...incomplete("repeatedOccurrences"),
-    counts: { source: { repeatedOccurrences: 0, views: 1 }, roundTrip: { repeatedOccurrences: 0, views: 1 } } });
+  const none = { views: 1, repeatedOccurrences: 0, withinViewRepeatedOccurrences: 0, crossViewRepeatedOccurrences: 0 };
+  expect(runOefO6(bytes(oneView))).toMatchObject({ ...incomplete("repeatedOccurrences"), counts: { source: none, roundTrip: none } });
 });
 
-it("sparx-o6-one-diagram counts two drawings within one view as zero cross-view occurrences", () => {
-  const single = file.replace(/<diagrams>[\s\S]*?<\/diagrams>/, "")
-    .replace("<connection ", '<node identifier="n" elementRef="id-00000000-0000-4000-8000-000000000002"/><connection ');
-  expect(runOefO6(bytes(single))).toMatchObject({ ...incomplete("repeatedOccurrences"),
-    counts: { source: { repeatedOccurrences: 0, views: 1, nodes: 3 }, roundTrip: { repeatedOccurrences: 0, views: 1, nodes: 3 } } });
+it.each([
+  [1, oneView, 3, 2, 0],
+  [2, file, 4, 3, 3],
+] as const)("sparx-o6-within-view counts each drawing once (view count %i)", (views, xml, nodes, total, across) => {
+  const input = xml.replace("<connection ", extraNode + "<connection ");
+  const expected = { ...source, views, nodes, boxes: nodes - 1, repeatedOccurrences: total,
+    withinViewRepeatedOccurrences: 2, crossViewRepeatedOccurrences: across };
+  expect(runOefO6(bytes(input))).toMatchObject({ status: "ok", counts: { source: expected, roundTrip: expected, equal } });
+});
+
+it("sparx-o6-within-view refuses a different repeated element in one view even with identical counts and geometry", () => {
+  const input = oneView.replace("<connection ", extraNode + "<connection ");
+  const changed = edited(xml => xml.replace(/<node[^>]*identifier="n"[^>]*>/, node =>
+    node.replace('identifier="n"', 'identifier="other"').replace("000000000002", "000000000003")), input);
+  expect(changed).toMatchObject({ ...incomplete("repeatedOccurrences"), counts: { equal } });
 });
 
 it("sparx-o6-replaced-repeat refuses a different repeated element even without boxes", () => {
@@ -99,8 +113,8 @@ it("sparx-o6-replaced-repeat refuses a different repeated element even without b
 it("sparx-o6-lost-view refuses the loss of an entire diagram and its repeated node", () => {
   expect(edited(xml => xml.replace(/<diagram [^>]*viewpoint="Business"[\s\S]*?<\/diagram>/, ""))).toMatchObject({
     ...incomplete("boxes", "counts", "repeatedOccurrences"), counts: {
-      source, roundTrip: { ...source, views: 1, nodes: 2, repeatedOccurrences: 0, boxes: 2 },
-      equal: { ...equal, views: false, nodes: false, repeatedOccurrences: false, boxes: false },
+      source, roundTrip: { ...source, views: 1, nodes: 2, repeatedOccurrences: 0, crossViewRepeatedOccurrences: 0, boxes: 2 },
+      equal: { ...equal, views: false, nodes: false, repeatedOccurrences: false, crossViewRepeatedOccurrences: false, boxes: false },
       boxes: { preserved: 2, total: 3 }, waypoints: { preserved: 2, total: 2 },
     },
   });
