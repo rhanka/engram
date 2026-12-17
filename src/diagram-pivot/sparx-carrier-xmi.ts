@@ -44,12 +44,12 @@ export function extractXmiCarrier(root: XmlElement): XmiCarrierExtraction {
 /** M2: the two carrier tags leave a sheet before metadata projection, in strict mode too. */
 export function stripXmiCarrierTags(sheet: XmlElement): XmlElement {
   let changed = false;
-  const children = sheet.children.flatMap((child) => { if (typeof child === "string" || localOf(child) !== "tags") return [child]; const kept = child.children.filter((tag) => typeof tag === "string" || !isReservedTagName(attr(tag, "name") ?? attr(tag, "key"))); if (kept.length === child.children.length) return [child]; changed = true; return kept.length > 0 ? [{ ...child, children: kept }] : []; });
+  const children = sheet.children.flatMap((child) => { if (typeof child === "string" || localOf(child) !== "tags") return [child]; const kept = child.children.filter((tag) => typeof tag === "string" || !isReservedTagName((attr(tag, "name") ?? attr(tag, "key") ?? "").trim())); if (kept.length === child.children.length) return [child]; changed = true; return kept.some((c) => typeof c !== "string") ? [{ ...child, children: kept }] : []; });
   return changed ? { ...sheet, children } : sheet;
 }
 /** Admission holder hygiene: the carrier sheet and the carrier tags never seal into the holder. */
 export function withoutXmiCarrierSheets<T extends { readonly element: XmlElement; readonly extracted: readonly string[] }>(extensions: readonly T[], carrierIds: ReadonlySet<string>): T[] {
-  return extensions.map((item) => { const children = item.element.children.flatMap((child) => { if (typeof child === "string" || !["elements", "connectors", "diagrams"].includes(localOf(child))) return [child]; const kept = child.children.filter((s): s is XmlElement => typeof s !== "string" && !carrierIds.has(sheetIdOf(s))).map(stripXmiCarrierTags); return kept.length > 0 || child.children.length === 0 ? [{ ...child, children: kept }] : []; }); return { ...item, element: { ...item.element, children }, extracted: item.extracted.filter((id) => !carrierIds.has(id)) }; });
+  return extensions.map((item) => { const children = item.element.children.flatMap((child) => { if (typeof child === "string" || !["elements", "connectors", "diagrams"].includes(localOf(child))) return [child]; const kept = child.children.filter((s): s is XmlElement => typeof s !== "string" && !carrierIds.has(sheetIdOf(s))).map(stripXmiCarrierTags); return kept.some((c) => typeof c !== "string") || child.children.length === 0 ? [{ ...child, children: kept }] : []; }); return { ...item, element: { ...item.element, children }, extracted: item.extracted.filter((id) => !carrierIds.has(id)) }; });
 }
 /** Admission counting hygiene: carrier identifiers are discounted before keys or bindings are counted. */
 export function discountXmiCarrierIds<T extends { readonly defining: readonly { readonly ref: { readonly sourceId: string } }[]; readonly extracted: readonly string[] }>(collected: T, carrierIds: ReadonlySet<string>): T {
@@ -57,7 +57,6 @@ export function discountXmiCarrierIds<T extends { readonly defining: readonly { 
 }
 const labelOf = (kind: string): string => (kind === "element" ? "entity" : "relation");
 const entryOf = (metadata: readonly PivotMetadataEntry[] | undefined, kind: string, ref: string): PivotMetadataEntry | undefined => (metadata ?? []).find((e) => e.subject === subjectOf(labelOf(kind), ref));
-const synthEntry = (kind: string, ref: string): PivotMetadataEntry => ({ subject: subjectOf(labelOf(kind), ref), kind: labelOf(kind), fields: {}, provenance: {} }) as PivotMetadataEntry;
 /** D2/D3: seals one ArchiMate model's carrier, minting each row over its D4-normalised record. */
 export function planXmiCarrier(input: { readonly elements: readonly PivotElement[]; readonly relations: readonly PivotRelation[]; readonly metadata?: readonly PivotMetadataEntry[] }): { readonly status: "ok"; readonly plan: XmiCarrierPlan } | Refused {
   try {
@@ -67,7 +66,7 @@ export function planXmiCarrier(input: { readonly elements: readonly PivotElement
     const viewId = sparxViewId(records.map((r) => r.ref)), tagsByRef = new Map<string, { engram_id: string; engram_hash: string }>(), rows: { recordRef: string; kind: "element" | "connector"; engram_hash: string }[] = [];
     for (const r of records) {
       const minted = occurrenceKey({ viewId, recordRef: r.ref, n: 0 }); if (minted.status !== "ok") return minted;
-      const norm = normaliseSparxSubject({ kind: r.kind, engram_id: minted.key, record: r.record, entry: entryOf(input.metadata, r.kind, r.ref) ?? synthEntry(r.kind, r.ref) }, { forcedStereotype: forcedStereotype(() => undefined, r.record) });
+      const entry = entryOf(input.metadata, r.kind, r.ref); const norm = normaliseSparxSubject({ kind: r.kind, engram_id: minted.key, record: r.record, ...(entry ? { entry } : {}) }, { forcedStereotype: forcedStereotype(() => undefined, r.record) });
       const hash = hashOf(norm); if (hash === undefined) return refuse([invalid("record", "the row preimage is canonical JSON")]);
       tagsByRef.set(r.ref, { engram_id: minted.key, engram_hash: hash }); rows.push({ recordRef: r.ref, kind: r.kind, engram_hash: hash });
     }
@@ -90,7 +89,7 @@ export function addXmiCarrier(plan: XmiCarrierPlan, modelKids: XmlElement[], ele
 }
 function tagsByKey(root: XmlElement, bound: readonly { sourceId: string; pivotKey: string }[]): Map<string, SparxCarrierTags> {
   const byGuid = new Map(bound.map((b) => [b.sourceId, b.pivotKey] as const)), out = new Map<string, SparxCarrierTags>();
-  for (const ext of kids(root, "Extension")) for (const [holder, local] of [["elements", "element"], ["connectors", "connector"]] as const) for (const holderEl of kids(ext, holder)) for (const sheet of kids(holderEl, local)) { const key = byGuid.get(sheetIdOf(sheet)); if (key === undefined) continue; out.set(key, extractSparxTags(kids(sheet, "tags").flatMap((t) => kids(t, "tag").map((tag) => ({ name: attr(tag, "name") ?? attr(tag, "key") ?? "", value: attr(tag, "value") ?? "", ...(attr(tag, "type") !== undefined ? { type: attr(tag, "type")! } : {}) }))))); }
+  for (const ext of kids(root, "Extension")) for (const [holder, local] of [["elements", "element"], ["connectors", "connector"]] as const) for (const holderEl of kids(ext, holder)) for (const sheet of kids(holderEl, local)) { const key = byGuid.get(sheetIdOf(sheet)); if (key === undefined) continue; const next = extractSparxTags(kids(sheet, "tags").flatMap((t) => kids(t, "tag").map((tag) => ({ name: (attr(tag, "name") ?? attr(tag, "key") ?? "").trim(), value: attr(tag, "value") ?? "", ...(attr(tag, "type") !== undefined ? { type: attr(tag, "type")! } : {}) })))); const prev = out.get(key); out.set(key, prev ? { ids: [...prev.ids, ...next.ids], hashes: [...prev.hashes, ...next.hashes] } : next); }
   return out;
 }
 /** D3 join + D4: every sealed row reads present on the observed side, or the check refuses. */
@@ -135,7 +134,7 @@ export function sparxXmiSelfCheck(input: { bytes: Uint8Array; envelope: SparxCar
   try {
     const observed = input.reproject(input.bytes); if (observed.status !== "ok") return refuse(observed.diagnostics);
     const diags: CodecDiagnostic[] = [];
-    if (observed.carrier !== undefined && observed.carrier.envelopeDigest !== input.envelope.envelopeDigest) diags.push(invalid("carrier", "the re-projected carrier digest differs from the written one"));
+    if (observed.carrier?.envelopeDigest !== input.envelope.envelopeDigest) diags.push(invalid("carrier", "the re-projected carrier digest differs from the written one"));
     const verified = verifyXmiCarrierRecords(input.envelope, observed.root, observed.bound, observed); if (verified.status !== "ok") diags.push(...verified.diagnostics);
     return diags.length > 0 ? refuse(diags) : { status: "ok" };
   } catch { return refuse([invalid("carrier", "the export self-check could not run")]); }

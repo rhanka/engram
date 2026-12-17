@@ -1,10 +1,11 @@
 // L4 — the Sparx carrier in XMI: write then read present, normal import clean, emit-last, refusal.
+import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { admitXmi } from "../../src/diagram-pivot/xmi/xmi-admit.js";
 import { projectXmiArchi, type XmiArchiResult } from "../../src/diagram-pivot/xmi/xmi-map-archi.js";
 import { writeXmi, type XmiWriteInput, type XmiWriteResult } from "../../src/diagram-pivot/xmi/xmi-write.js";
 import { runXmiSyntheticGate } from "../../src/diagram-pivot/xmi/xmi-gate.js";
-import { extractXmiCarrier, verifyXmiCarrierRecords } from "../../src/diagram-pivot/sparx-carrier-xmi.js";
+import { extractXmiCarrier, sparxXmiSelfCheck, stripXmiCarrierTags, verifyXmiCarrierRecords } from "../../src/diagram-pivot/sparx-carrier-xmi.js";
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const prov = { origin: "manual" } as const;
@@ -31,7 +32,7 @@ function model(): XmiWriteInput {
 const written = (r: XmiWriteResult): Uint8Array => { if (r.status !== "ok") throw new Error(JSON.stringify(r.diagnostics)); return r.bytes; };
 const admitted = (bytes: Uint8Array) => { const r = admitXmi(bytes); if (r.status !== "ok") throw new Error(JSON.stringify(r.diagnostics)); return r; };
 const projected = (r: XmiArchiResult) => { if (r.status !== "ok") throw new Error(JSON.stringify(r.diagnostics)); return r; };
-const carrierBytes = (): Uint8Array => written(writeXmi(model()));
+const carrierBytes = (): Uint8Array => written(writeXmi(model(), { carrier: true }));
 const payloadOf = (bytes: Uint8Array): string => {
   const text = dec.decode(bytes), start = text.indexOf("engram-carrier/0.1"), end = text.indexOf("</notes>", start);
   if (start < 0 || end < 0) throw new Error("carrier notes not found in written bytes");
@@ -98,12 +99,59 @@ it("refuses the export self-check for a model it cannot round-trip, and for rese
       ...r, ends: [{ ...r.ends[0]!, multiplicity: "1" }, r.ends[1]!] as XmiWriteInput["relations"][number]["ends"],
     })),
   };
-  expect(writeXmi(lossy).status).toBe("refused");
+  expect(writeXmi(lossy, { carrier: true }).status).toBe("refused");
   const reserved: XmiWriteInput = {
     ...base,
     metadata: [entry("entity/el-1", "entity", { taggedValues: [{ key: "engram_id", value: "k1x" }] }, { "taggedValues#engram_id,,0": prov })],
   };
-  expect(writeXmi(reserved).status).toBe("refused");
+  expect(writeXmi(reserved, { carrier: true }).status).toBe("refused");
+});
+
+it("keeps the default export byte-identical to origin/main (opt-in)", () => {
+  const def = written(writeXmi(model())), text = dec.decode(def);
+  // Golden from origin/main (9efd37f) writeXmi(model()) run on the extracted tree: sha256 + length pin the exact bytes.
+  expect(def.length).toBe(1654); expect(createHash("sha256").update(def).digest("hex")).toBe("ba993de91aaafdf3e51449504f9c144a7cbcbb4fe4417e1ffaa2135c33ef02ef");
+  expect(text).not.toContain("engram-carrier");
+  expect(text).not.toContain("engram_id");
+  expect(written(writeXmi(model(), { carrier: false }))).toEqual(def);
+  expect(projected(projectXmiArchi(admitted(def))).carrier).toBeUndefined();
+  const base = model(), lossy: XmiWriteInput = { ...base, relations: base.relations.map((r) => ({ ...r, ends: [{ ...r.ends[0]!, multiplicity: "1" }, r.ends[1]!] as XmiWriteInput["relations"][number]["ends"] })) };
+  expect(writeXmi(lossy).status).toBe("ok");
+  expect(writeXmi(lossy, { carrier: true }).status).toBe("refused");
+});
+
+it("trims carrier tag names and drops a whitespace-only tags container", () => {
+  const spaced = dec.decode(carrierBytes()).replaceAll('name="engram_id"', 'name=" engram_id "').replaceAll('name="engram_hash"', 'name=" engram_hash "');
+  const adm = admitted(enc.encode(spaced)), proj = projected(projectXmiArchi(adm, { strict: true, mappedTagKeys: ["owner"] }));
+  expect(proj.metadata.flatMap((m) => (m.fields.taggedValues ?? []).map((t) => t.key))).toEqual(["owner"]);
+  expect(verifyXmiCarrierRecords(proj.carrier!, adm.root, adm.bound, proj).status).toBe("ok");
+  const tag = (name: string, value: string) => ({ name: "tag", namespaceURI: null, attributes: [{ name: "name", value: name, namespaceURI: null }, { name: "value", value, namespaceURI: null }], children: [] }) as never;
+  const sheet = { name: "element", namespaceURI: null, attributes: [], children: [{ name: "tags", namespaceURI: null, attributes: [], children: ["\n  ", tag("engram_id", "k"), tag("engram_hash", "h"), "\n"] }] } as never;
+  expect((stripXmiCarrierTags(sheet) as unknown as { children: readonly unknown[] }).children).toHaveLength(0);
+});
+
+it("requires the re-projected digest in the export self-check", () => {
+  const bytes = carrierBytes(), adm = admitted(bytes), proj = projected(projectXmiArchi(adm));
+  expect(sparxXmiSelfCheck({ bytes, envelope: proj.carrier!, reproject: () => ({ status: "ok", root: adm.root, bound: adm.bound, elements: proj.elements, relations: proj.relations, metadata: proj.metadata }) }).status).toBe("refused");
+});
+
+it("merges carrier tags split across sheets for one record", () => {
+  const adm = admitted(carrierBytes()), proj = projected(projectXmiArchi(adm)), env = proj.carrier!;
+  const tuple = env.carrier.tuples.find((t) => t.recordRef === "el-1")!, row = env.rows.find((r) => r.engram_id === tuple.key)!;
+  const guid = adm.bound.find((b) => b.pivotKey === "model/packagedElement/1")!.sourceId;
+  const tag = (name: string, value: string) => ({ name: "tag", namespaceURI: null, attributes: [{ name: "name", value: name, namespaceURI: null }, { name: "value", value, namespaceURI: null }], children: [] });
+  const sheet = (tags: unknown[]) => ({ name: "element", namespaceURI: null, attributes: [{ name: "xmi:idref", value: guid, namespaceURI: "http://www.omg.org/spec/XMI/20131001" }], children: [{ name: "tags", namespaceURI: null, attributes: [], children: tags }] });
+  const ext = (s: unknown) => ({ name: "xmi:Extension", namespaceURI: null, attributes: [], children: [{ name: "elements", namespaceURI: null, attributes: [], children: [s] }] });
+  const root = { name: "xmi:XMI", namespaceURI: null, attributes: [], children: [ext(sheet([tag("engram_id", row.engram_id)])), ext(sheet([tag("engram_hash", row.engram_hash)]))] } as never;
+  const mini = { carrier: { tuples: [tuple] }, rows: [row] } as never;
+  expect(verifyXmiCarrierRecords(mini, root, [{ sourceId: guid, pivotKey: "model/packagedElement/1" }], { elements: [proj.elements[0]!], relations: [], metadata: proj.metadata }).status).toBe("ok");
+});
+
+it("scopes the strict engram_* exemption to element and connector sheets", () => {
+  const X = "http://www.omg.org/spec/XMI/20131001", U = "http://www.omg.org/spec/UML/20161101";
+  const mk = (holder: string) => enc.encode(`<xmi:XMI xmlns:xmi="${X}" xmlns:uml="${U}" xmi:version="2.5.1"><xmi:Documentation exporter="SparxEA" exporterVersion="16.1"/><uml:Model xmi:type="uml:Model" xmi:id="M" name="Root"><packagedElement xmi:type="uml:Class" xmi:id="E1" name="A"/></uml:Model><xmi:Extension extender="ea">${holder}</xmi:Extension></xmi:XMI>`);
+  expect(admitXmi(mk(`<diagrams><diagram xmi:id="D1" name="d"><tags><tag name="engram_id" value="k"/></tags></diagram></diagrams>`), { strict: true }).status).toBe("refused");
+  expect(admitXmi(mk(`<elements><element xmi:idref="E1"><tags><tag name="engram_id" value="k"/></tags></element></elements>`), { strict: true }).status).toBe("ok");
 });
 
 it("keeps the existing XMI gate corpus green", () => {

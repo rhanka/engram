@@ -35,7 +35,7 @@ export interface XmiWriteInput {
 export interface XmiWriteOptions {
   readonly bindings?: MetadataBindings; readonly holder?: DocumentExtensionHolder;
   readonly tool?: string; readonly extender?: string; readonly exporterVersion?: string;
-  readonly strict?: boolean; readonly mappedTagKeys?: readonly string[]; readonly modelName?: string;
+  readonly strict?: boolean; readonly mappedTagKeys?: readonly string[]; readonly modelName?: string; readonly carrier?: boolean;
 }
 export type XmiWriteResult =
   | { readonly status: "ok"; readonly profile: XmiWriteProfile; readonly fidelity: "none"; readonly bytes: Uint8Array }
@@ -102,7 +102,7 @@ function finish(ctx: Ctx, input: XmiWriteInput, profile: XmiWriteProfile, placed
     diagramIdOf: (viewKey) => { if (byKey.has(viewKey)) return ctx.guid(viewKey); const held = holderDiagrams.get(viewKey); if (held !== undefined) { ctx.sourceIds.add(held); return held; } return ctx.guid(viewKey); },
     sheetKids: (viewKey) => sheetChildren(ctx.metaOf("view", viewKey), `view/${viewKey}`, sheetOptsOf(ctx), ctx.diags),
   }, ctx.diags); const containers: XmlElement[] = [];
-  const planned = profile === XMI_WRITE_PROFILE_ARCHI && ctx.diags.length === 0 ? planXmiCarrier(input) : undefined;
+  const planned = profile === XMI_WRITE_PROFILE_ARCHI && ctx.diags.length === 0 && ctx.opts.carrier === true ? planXmiCarrier(input) : undefined;
   const carrierPlan: XmiCarrierPlan | undefined = planned?.status === "ok" ? planned.plan : undefined;
   if (planned !== undefined && planned.status !== "ok") ctx.diags.push(...planned.diagnostics);
   const elementSheets = input.elements.map((e) => withXmiCarrierTags(kid("element", [xat("idref", ctx.guid(e.entity)), ...(e.name.trim() !== "" ? [at("name", e.name)] : [])], sheetChildren(sheetEntryOf(ctx.metaOf("entity", e.entity), true), `entity/${e.entity}`, sheetOptsOf(ctx, forcedStereotype(ctx.metaOf, e)), ctx.diags)), carrierPlan, e.entity));
