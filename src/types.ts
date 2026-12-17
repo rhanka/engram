@@ -538,7 +538,7 @@ export type OntologyStatus =
  */
 export type CitationConfidence = "EXTRACTED" | "INFERRED";
 
-export type CitationModality = "markdown" | "pdf" | "docx" | "pptx" | "image" | "plain-text" | "csv" | "web";
+export type CitationModality = "markdown" | "pdf" | "docx" | "pptx" | "xlsx" | "image" | "plain-text" | "csv" | "web";
 
 export interface CitedSourceRef {
   /** Content-addressed document hash, without a sha256: prefix when exchanged with Radar. */
@@ -549,7 +549,7 @@ export interface CitedSourceRef {
   /**
    * Source modality. Drives modality-aware completeness validation: `page` is the
    * required anchor for page-addressable modalities (pdf, pptx, image), whereas
-   * markdown/plain-text/csv/web/docx are anchored by `section`/`paragraph_id`
+   * markdown/plain-text/csv/web/docx/xlsx are anchored by `section`/`paragraph_id`
    * instead. When absent the validator derives it from the locator suffix and
    * otherwise falls back to the lenient (non-page) path.
    */
