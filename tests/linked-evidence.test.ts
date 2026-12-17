@@ -14,8 +14,7 @@ const members = fixture.entries.map(({ graph, binding }) => ({
   key: graph.key, definition: { ...binding, actualDigest: binding.pin.contentDigest } as PinDefinition,
   cross: graph.assertions.map(({ source, target }) => ({ source, target, block: "links" })),
 }));
-const all = members.map(m => m.key);
-const alpha = all[0]!, beta = all[1]!;
+const all = members.map(m => m.key), alpha = all[0]!, beta = all[1]!;
 const blocks = fixture.entries.map(({ graph }) => ({ entryKey: graph.key, shard: buildLexicalShard(
   graph.records.map(({ key, label }, sourceOrdinal) => ({ key, name: label, sourceOrdinal, extra: "", kind: "plant" })),
 ) }));
@@ -50,7 +49,7 @@ describe("linked-evidence", () => {
       const pack = await rag(parseKey(ref).localId);
       const key = results[0]!.reached;
       expect(pack).toMatchObject({ schema: "engram_linked_evidence_v1", answer: null, snapshot,
-        complete: true, reasons: [], provenance: { snapshot, pins: fixture.entries.map(e => e.binding),
+        complete: true, reasons: [], warnings: [], provenance: { snapshot, pins: fixture.entries.map(e => e.binding),
           roots: all, overlays: [] }, coverage: { searchableRecords: 2, walkableSubjects: 2, stubs: [] },
         ranking: { k: 60, candidates: 128, direction: "both", view: "factual", neighbors: 20, paths: 8 },
         seeds: [{ nodeId: ref, fusedRank: 1, fusedScore: 1 / 61, destinationKeys: ["view/" + ref] }],
@@ -77,19 +76,25 @@ describe("linked-evidence", () => {
     expect(JSON.stringify(await narrowed("seed", { scope: [alpha, owner] }))).not.toContain("BETA");
   });
 
-  it("keeps qualifiers on mixed-direction paths and labels exploratory claims", async () => {
-    const leaf = target + "ling";
-    for (const status of ["candidate", "disputed", "deprecated", "gap-only"]) {
+  it.each(["partial", "interpreted", "historical"])("admits %s in factual mode", async status => {
+    const { rag } = setup(all, [{ ...row, status }]);
+    expect(await rag("seed")).toMatchObject({ ranking: { view: "factual" }, paths: [{ key: target }] });
+  });
+
+  it.each(["candidate", "disputed", "deprecated", "gap-only", undefined])(
+    "excludes %s by default and preserves qualifiers on explicit matches", async status => {
+      const leaf = target + "ling";
       const { rag } = setup(all, [row, { ...row, id: "leaf", source_ref: leaf, status, qualifiers: { year: 1 } }]);
       expect((await rag("seed")).paths.map(p => p.key)).toEqual([target]);
-      const pack = await rag("seed", { statuses: ["confirmed", status] });
+      const statuses = status === undefined ? ["confirmed"] : ["confirmed", status];
+      const pack = await rag("seed", { statuses });
       expect(pack.ranking.view).toBe("exploratory");
+      if (status === undefined) return expect(pack.paths.map(p => p.key)).toEqual([target]);
       expect(pack.paths.find(p => p.key === leaf)?.steps).toMatchObject([
         { traversed: "out", assertion: claim }, { traversed: "in", reached: leaf,
           assertion: { source: leaf, target, status, qualifiers: { year: 1 }, evidence } },
       ]);
-    }
-  });
+    });
 
   it("reports cuts and missing blocks without losing the fused rank", async () => {
     expect(await setup().rag("seed", { nodes: 1 })).toMatchObject({
@@ -102,8 +107,7 @@ describe("linked-evidence", () => {
 
   it("caps neighbors and citations independently and uses key order for ties", async () => {
     const ids = Array.from({ length: 23 }, (_, i) => String(i).padStart(2, "0"));
-    const { rag } = setup(all, ids.map(id => ({ ...row, id, target_ref: target + id })));
-    const pack = await rag("seed");
+    const pack = await setup(all, ids.map(id => ({ ...row, id, target_ref: target + id }))).rag("seed");
     expect(pack.neighborhood.map(n => n.key)).toEqual(ids.slice(0, 20).map(id => target + id));
     expect(pack.paths.map(p => p.key)).toEqual(ids.slice(0, 8).map(id => target + id));
   });
@@ -124,8 +128,7 @@ describe("linked-evidence", () => {
   });
 
   it("captures requested filters before the first await", async () => {
-    const { rag } = setup();
-    const statuses = ["confirmed"], predicates = [predicate];
+    const { rag } = setup(), statuses = ["confirmed"], predicates = [predicate];
     const pending = rag("seed", { statuses, predicates });
     statuses.length = predicates.length = 0;
     expect(await pending).toMatchObject({ paths: [{ key: target }], ranking: { statuses: ["confirmed"], predicates: [predicate] } });
