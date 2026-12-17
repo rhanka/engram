@@ -36,6 +36,15 @@ describe("pptx-ranks", () => {
     expect(run({ ...diagram(), ranks: [{ recordRef: "undrawn", ...facts }] })).toMatchObject(repeated);
   });
 
+  it("treats explicit undefined ranks on nodes and edges as omitted rank zero", () => {
+    const nodes = view.nodes.map(node => ({ ...node, n: undefined }));
+    const edges = view.edges.map(edge => ({ ...edge, n: undefined }));
+    const result = run(diagram({ ...view, nodes, edges }));
+    if ("status" in result) throw Error(JSON.stringify(result));
+    expect(result.ledger.map(row => row.n)).toEqual([0, 0, 0]);
+    expect(result).toEqual(run(diagram()));
+  });
+
   it("refuses positive n on either kind of draw and in the prior ledger", () => {
     const node = { ...view.nodes[0]!, n: 1 }, edge = { ...view.edges[0]!, n: 1 };
     expect(run(diagram({ ...view, nodes: [node] }))).toMatchObject(repeated);

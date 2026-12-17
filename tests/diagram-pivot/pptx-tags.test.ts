@@ -3,6 +3,7 @@ import { readXml, type XmlElement } from "../../src/diagram-pivot/xml-read.js";
 import { bind } from "../../src/diagram-pivot/pptx/bindings.js";
 import type { Drawing } from "../../src/diagram-pivot/pptx/contracts.js";
 import { pack } from "../../src/diagram-pivot/pptx/opc.js";
+import { shapeOwners } from "../../src/diagram-pivot/pptx/shape-ids.js";
 import { tagDrawing } from "../../src/diagram-pivot/pptx/tag-values.js";
 import { element as el, P, R } from "../../src/diagram-pivot/pptx/xml.js";
 import { key, slide, slot, withHelpers } from "./pptx-binding-fixtures.js";
@@ -105,6 +106,14 @@ describe("pptx-tags", () => {
       expect(values).toEqual({ SECTION: slot.sectionId, KEY: owner, ROLE: role, CARRIER_DIGEST: digest,
         FOREIGN_ID: "321:" + id, ...fields });
     });
+  });
+
+  it("refuses an ID shared by a primary and a zone even when emitted once", () => {
+    const bound = bindings();
+    const id = bound.ids.primary[a]!;
+    const ids = { ...bound.ids, zones: { "zone-Ab": id } };
+    expect.soft(shapeOwners(ids)?.get(id)).toBeUndefined();
+    expect(tagDrawing(drawing([shape(id)]), { ...bound, ids }, diagram, digest)).toMatchObject({ status: "refused" });
   });
 
   it("allows an unused label reservation but refuses unknown or duplicate shape IDs", () => {
