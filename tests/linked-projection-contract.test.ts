@@ -1,7 +1,8 @@
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { LinkedRefusal } from "../src/retrieval/linked/index.js";
 import { buildLexicalShard } from "../src/retrieval/linked/literal.js";
-import { buildProjection, type ProjectionDriver, type ProjectionInput } from "../src/retrieval/linked/projection.js";
+import { buildProjection, projectionReader, type ProjectionDriver, type ProjectionInput,
+  type ProjectionSet, type ReadBatch } from "../src/retrieval/linked/projection.js";
 
 const member = (id: string, digit: string) => ({
   storeId: "db/" + id, binding: { namespace: "example-catalog", kind: "guardian" as const,
@@ -19,10 +20,67 @@ const input: ProjectionInput = {
   members: [a, b], records: [x, y], lexical: [block("a"), block("b")], assertions: [claim("p"), claim("q")],
 };
 
+function emptyDriver(generation: string) {
+  const head = vi.fn(async (_scope: unknown, _signal?: AbortSignal) => generation);
+  const index = vi.fn(async (_batch: ReadBatch<unknown>) => []);
+  const driver: ProjectionDriver = { head, replace: async () => {}, members: index, records: index,
+    lexical: index, assertions: index, outgoing: index, incoming: index };
+  return { driver, head, index };
+}
+
 describe("linked-projection-contract", () => {
   it("requires the reverse incident index even for a driver with forward reads", () => {
     type Incomplete = Omit<ProjectionDriver, "incoming">;
     expectTypeOf<Incomplete>().not.toExtend<ProjectionDriver>();
+  });
+
+  it.each([
+    { partition: "" }, { fence: "" }, { members: [{ ...a, storeId: "" }, b] }, { lexical: [block("")] },
+    { selectionDigest: "g".repeat(64) }, { snapshot: "e".repeat(63) },
+    { selectionDigest: "" }, { snapshot: "" },
+    { partition: ["garden"] }, { fence: true }, { members: [{ ...a, storeId: 1 }, b] },
+    { lexical: [{ ...block("a"), block: ["a"] }] }, { lexical: [{ ...block("a"), block: 1n }] },
+  ])("rejects malformed build metadata %#", async change => {
+    const pending = buildProjection({ ...input, ...change } as ProjectionInput);
+    await expect(pending).rejects.toBeInstanceOf(LinkedRefusal);
+    await expect(pending).rejects.toHaveProperty("code", "invalid_input");
+  });
+
+  it("excludes extra source fields from storage and the generation", async () => {
+    const wider = <T,>(row: T) => ({ ...row, privateField: "excluded" });
+    const p = await buildProjection({ ...input, records: input.records.map(wider),
+      lexical: input.lexical.map(wider), assertions: input.assertions.map(wider) });
+    expect(p.header.generation).toBe("b5f699d930df9ca7b0c83a9399e55a196d798ac240af6eb9c44f12bcdeb0963e");
+    expect(JSON.stringify(p)).not.toContain("privateField");
+  });
+
+  it("keeps optional assertion fields including empty strings", async () => {
+    const optional = { status: "", evidence: "", qualifiers: { rank: 0, possible: false } };
+    const p = await buildProjection({ ...input, assertions: [{ ...claim("p"), ...optional }] });
+    expect(p.assertions[0]).toMatchObject(optional);
+  });
+
+  it.each([{ partition: "" }, { partition: ["garden"] }, { selectionDigest: "" },
+    { selectionDigest: "D".repeat(64) }, { generation: "" }, { generation: "g".repeat(64) }])(
+    "refuses malformed read scopes before contacting even a matching head %#", async change => {
+      const set = { ...input, generation: "a".repeat(64), ...change } as ProjectionSet;
+      const { driver, head } = emptyDriver(set.generation);
+      const pending = projectionReader(driver, set).members([entry]);
+      await expect(pending).rejects.toBeInstanceOf(LinkedRefusal);
+      await expect(pending).rejects.toHaveProperty("code", "stale_snapshot");
+      expect(head).not.toHaveBeenCalled();
+    });
+
+  it("passes the caller's signal to both head checks and all six indexes", async () => {
+    const { signal } = new AbortController();
+    const set = { partition: "garden", selectionDigest: "d".repeat(64), generation: "a".repeat(64) };
+    const { driver, head, index } = emptyDriver(set.generation);
+    const read = projectionReader(driver, set);
+    for (const method of Object.values(read)) await method([], signal);
+    expect(index).toHaveBeenCalledTimes(6);
+    for (const [batch] of index.mock.calls) expect(batch.signal).toBe(signal);
+    expect(head).toHaveBeenCalledTimes(12);
+    for (const [, forwarded] of head.mock.calls) expect(forwarded).toBe(signal);
   });
 
   // Independent Node SHA-256 vectors over sorted v1 JSON, including derived entry keys.

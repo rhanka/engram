@@ -26,9 +26,7 @@ async function project() {
 
 function index<T extends ProjectionSet, K>(rows: readonly T[], key: (row: T) => K) {
   const buckets = new Map<string, T[]>();
-  function id(set: ProjectionSet, value: K) {
-    return JSON.stringify([set.partition, set.selectionDigest, set.generation, value]);
-  }
+  const id = (s: ProjectionSet, value: K) => JSON.stringify([s.partition, s.selectionDigest, s.generation, value]);
   for (const row of rows) {
     const k = id(row, key(row));
     buckets.set(k, [...(buckets.get(k) ?? []), row]);
@@ -48,13 +46,9 @@ function memory(projection: Projection) {
   });
   const driver: ProjectionDriver = {
     ...indexes(projection),
-    async replace(next) {
-      Object.assign(driver, indexes(next));
-      active = next.header.generation;
-    },
-    async head(key) {
-      if (key.partition === scope.partition && key.selectionDigest === scope.selectionDigest) return active;
-      return undefined;
+    async replace(next) { Object.assign(driver, indexes(next)); active = next.header.generation; },
+    async head({ partition, selectionDigest }) {
+      return partition === scope.partition && selectionDigest === scope.selectionDigest ? active : undefined;
     },
   };
   return driver;
@@ -70,7 +64,8 @@ describe("linked-projection", () => {
     const p = await project();
     const set = { ...scope, generation: "dbcf27c27b4204f99737a89cb9db76132bd3b0463ca87e282cd8e251618c14dd" };
     expect(p.header).toStrictEqual({ ...metadata, version: 1, generation: set.generation });
-    expect(p.members).toStrictEqual([alpha, beta, gamma].map((entry, i) => ({ ...set, entry, ...members[i] })));
+    expect(p.members).toStrictEqual([alpha, beta, gamma].map((entry, i) =>
+      ({ ...set, entry, ...members[i], blocks: entry === alpha ? ["terms"] : [] })));
     expect(p.records).toStrictEqual([
       { ...set, key: source, localId: "seed", label: "Seed", entryPin: pins[0] },
       { ...set, key: target, localId: "sprout", label: "Sprout", entryPin: pins[1] },
@@ -83,6 +78,22 @@ describe("linked-projection", () => {
   it.each(["ALPHA", "BETA", "GAMMA"])("requires the %s binding even for an assertion alone", id =>
     refused(buildProjection({ ...metadata, members: members.filter(m => m.binding.pin.id !== id),
       records: [], lexical: [], assertions: [claim] }), "integrity_failure"));
+
+  it("discovers sorted block IDs per member and fetches them in one lexical batch", async () => {
+    const block = (entry: string, block: string) => ({ entry, block, shard: buildLexicalShard([]) });
+    const p = await buildProjection({ ...metadata, members, records, assertions: [],
+      lexical: [block(alpha, "z/2"), block(beta, "z/2"), block(alpha, '"'), block(alpha, "A")] });
+    const driver = memory(p);
+    await driver.replace(p);
+    const read = projectionReader(driver, p.header);
+    const directory = await read.members([alpha, beta, gamma]);
+    expect(directory.map(m => m.blocks)).toEqual([['"', "A", "z/2"], ["z/2"], []]);
+    expect(directory.every(m => Object.isFrozen(m.blocks))).toBe(true);
+    const keys = directory.flatMap(({ entry, blocks }) => blocks.map(block => ({ entry, block })));
+    expect((await read.lexical(keys)).map(r => [r.entry, r.block])).toEqual([
+      [alpha, '"'], [alpha, "A"], [alpha, "z/2"], [beta, "z/2"],
+    ]);
+  });
 
   it("answers batches by generation and by either endpoint without reversing the claim", async () => {
     const p = await project(), driver = memory(p);
@@ -113,7 +124,7 @@ describe("linked-projection", () => {
     await driver.replace(next);
     expect(await projectionReader(driver, next.header).members([alpha])).toStrictEqual([
       { ...scope, generation: "0b6c3240f031f48c062d12673937d5f5e0d7d52950090e56ce94a60152423991",
-        entry: alpha, ...members[0] },
+        entry: alpha, blocks: ["terms"], ...members[0] },
     ]);
     expect(await projectionReader(driver, next.header).incoming([target])).toEqual([]);
     await refused(read.records([source]), "stale_snapshot");
