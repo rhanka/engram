@@ -3,7 +3,7 @@ import french from "../../scripts/notation-fr.json" with { type: "json" };
 import { ARCHIMATE_V2 } from "../../src/ontology-guardian/diagram-profiles.js";
 import { ERD_PROFILE_ID } from "../../src/diagram-pivot/erd-profile.js";
 import { ERD_ENTITY_TYPE, ERD_FOREIGN_KEY_TYPE } from "../../src/diagram-pivot/erd-pivot.js";
-import { NOTATION_TABLE, NOTATION_VOCABULARY, readNotationTable } from "../../src/diagram-pivot/notation-table.js";
+import { NOTATION_TABLE, NOTATION_VOCABULARY, readNotationTable, visualKeys } from "../../src/diagram-pivot/notation-table.js";
 
 const { rows } = NOTATION_TABLE;
 const archimate = ARCHIMATE_V2.declaration;
@@ -11,6 +11,12 @@ type Declaration = { id: string; label: string; abstract?: boolean };
 const nodes = (archimate.entityTypes as Declaration[]).filter((entry) => !entry.abstract);
 const relations = archimate.relationTypes as Declaration[];
 const row = (type: string) => rows.find((entry) => entry.type === type)!;
+
+function accessLine() {
+  const access = row("access");
+  if (!("startEnd" in access)) throw Error("missing access line");
+  return access;
+}
 
 function change(type: string, patch: Record<string, unknown>) {
   return readNotationTable({
@@ -52,7 +58,11 @@ describe("P3 notation table", () => {
   it("uses all three node fields to distinguish visuals within a profile", () => {
     const keys = rows.filter((r) => "shape" in r).map((r) => JSON.stringify([r.profile, r.shape, r.icon, r.layerToken]));
     expect(new Set(keys).size).toBe(keys.length);
-    expect(change("business-role", { icon: "actor" })).toMatchObject({ status: "refused" });
+    const actor = { icon: "actor", layerToken: "business" };
+    expect(change("business-role", { ...actor, shape: "rect-square" })).toMatchObject({
+      status: "refused", diagnostics: [{ message: "duplicate visual key within profile" }],
+    });
+    expect(change("business-role", { ...actor, shape: "rect-rounded" }).status).toBe("ok");
     expect(change("application-process", { layerToken: "business" }).status).toBe("refused");
   });
 
@@ -72,6 +82,32 @@ describe("P3 notation table", () => {
     expect(row("foreign-key")).toMatchObject({ startEnd: "cardinality", endEnd: "cardinality", strokeStyle: "solid" });
   });
 
+  it("distinguishes conditional start branches even with a constant end", () => {
+    const line = { ...accessLine(), endEnd: "none" };
+    const defaults = visualKeys({ ...line, startEnd: "none" });
+    const branchKeys = (read: string) => {
+      const startEnd = { attribute: "accessMode", values: { read }, default: "none" };
+      // Both rows share the default visual. Compare only the read branch.
+      return [...visualKeys({ ...line, startEnd })].filter((key) => !defaults.has(key));
+    };
+    const keys = branchKeys("arrow-open-sm");
+    expect(new Set([...keys, ...branchKeys("arrow-open")]).size).toBe(2);
+    expect(new Set([...keys, ...branchKeys("arrow-open-sm")]).size).toBe(1);
+  });
+
+  it("uses each end's default for branches found only at the opposite end", () => {
+    const access = accessLine();
+    const keys = visualKeys({
+      ...access,
+      startEnd: { attribute: "accessMode", values: { read: "arrow-open-sm" }, default: "none" },
+      endEnd: { attribute: "accessMode", values: { write: "arrow-open-sm" }, default: "none" },
+    });
+    const resolved = (startEnd: string, endEnd: string) => visualKeys({ ...access, startEnd, endEnd });
+    expect(keys).toEqual(new Set([
+      ...resolved("none", "none"), ...resolved("arrow-open-sm", "none"), ...resolved("none", "arrow-open-sm"),
+    ]));
+  });
+
   it("compares resolved variants and keeps equal visuals legal across profiles", () => {
     expect(change("foreign-key", { startEnd: "none", endEnd: "arrow" }).status).toBe("ok");
     expect(change("triggering", { endEnd: "arrow-half-open" }).status).toBe("refused");
@@ -80,14 +116,24 @@ describe("P3 notation table", () => {
     }).status).toBe("refused");
   });
 
+  it.each([
+    ["node", "role", "notation-group"],
+    ["composition", "encoding", "containment"],
+  ])("checks %s %s against the vocabulary before comparing the approved row", (type, field, other) => {
+    const path = `rows[${rows.indexOf(row(type))}]`;
+    expect(change(type, { [field]: "alien" })).toMatchObject({
+      status: "refused", diagnostics: [{ path: `${path}.${field}` }],
+    });
+    expect(change(type, { [field]: other })).toMatchObject({ status: "refused", diagnostics: [{ path }] });
+  });
+
   it("rejects an id outside its pinned vocabulary, including conditional slots", () => {
-    for (const key of ["shape", "icon", "layerToken", "role"]) expect(change("node", { [key]: "alien" }).status).toBe("refused");
-    for (const key of ["startEnd", "endEnd", "strokeStyle", "encoding"]) {
+    for (const key of ["shape", "icon", "layerToken"]) expect(change("node", { [key]: "alien" }).status).toBe("refused");
+    for (const key of ["startEnd", "endEnd", "strokeStyle"]) {
       expect(change("composition", { [key]: "alien" }).status).toBe("refused");
     }
-    const access = row("access");
-    if (!("startEnd" in access) || typeof access.startEnd !== "object") throw Error("missing access slot");
-    const slot = access.startEnd;
+    const slot = accessLine().startEnd;
+    if (typeof slot !== "object") throw Error("missing access slot");
     expect(change("access", { startEnd: { ...slot, values: { ...slot.values, read: "alien" } } }).status).toBe("refused");
     expect(change("access", { startEnd: { ...slot, default: "alien" } }).status).toBe("refused");
   });
