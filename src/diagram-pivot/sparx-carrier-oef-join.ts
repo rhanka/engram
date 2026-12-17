@@ -24,6 +24,16 @@ const keyOf = (unit: OefUnit, source: PivotElement | PivotRelation): string => (
 const tagsOfNode = (node: XmlElement): SparxCarrierTags => normaliseCarrierTags(extractSparxTags(oefChildren(node, "properties").flatMap((props) => oefChildren(props, "property")).map((p) => ({ name: (oefAttr(p, "key") ?? "").trim(), value: oefAttr(p, "value") ?? "" }))));
 const unitsOf = (observed: OefCarrierObserved): readonly OefUnit[] => [...observed.elementNodes.map((node, i) => ({ kind: "element" as const, node, element: observed.elements[i], relation: undefined })), ...observed.relationNodes.map((node, i) => ({ kind: "connector" as const, node, element: undefined, relation: observed.relations[i] }))];
 
+/** Pair the nodes retained by re-projection with the same positional keys used by the writer self-check. */
+export function oefTagsByKey(observed: OefCarrierObserved): ReadonlyMap<string, SparxCarrierTags> {
+  const tags = new Map<string, SparxCarrierTags>();
+  for (const unit of unitsOf(observed)) {
+    const record = unit.element ?? unit.relation;
+    if (record) tags.set(keyOf(unit, record), tagsOfNode(unit.node));
+  }
+  return tags;
+}
+
 /** D3 step 2/3: each observed element key reaches its sealed `recordRef` through its own tag, never a guess. */
 function joinedRefs(units: readonly OefUnit[], tuples: ReadonlyMap<string, { readonly recordRef: string }>): Map<string, string> {
   const out = new Map<string, string>();
