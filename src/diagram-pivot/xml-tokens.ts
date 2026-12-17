@@ -1,4 +1,4 @@
-// Internal lexical scanner: imported by xml-read only, never re-exported by a
+// Internal lexical scanner: used by xml-read-core, never re-exported by a
 // public entry. It enforces the lexical rules and the token budget; readXml adds
 // depth, element count, namespace validity and expanded-attribute uniqueness.
 import { checkLimit, forbiddenRefusal } from "./bounds.js";
@@ -78,8 +78,13 @@ function text(cursor: XmlCursor): XmlToken {
 }
 
 /** Scans lexical tokens in source order. Empty tags, comments, PIs and the
- * declaration each count as one token. readXml adds document structure checks. */
-export function tokenizeXml(bytes: Uint8Array, visit: (token: XmlToken) => void = () => {}): CheckResult {
+ * declaration each count as one token. An optional shared budget is charged
+ * after the local limit check and before the reader consumes each token. */
+export function tokenizeXml(
+  bytes: Uint8Array,
+  visit: (token: XmlToken) => void = () => {},
+  charge?: () => void,
+): CheckResult {
   try {
     if (!(bytes instanceof Uint8Array)) return malformed("expected XML bytes");
     const file = checkLimit("file.bytes", bytes.byteLength);
@@ -90,10 +95,12 @@ export function tokenizeXml(bytes: Uint8Array, visit: (token: XmlToken) => void 
     let tokens = 0;
     if (declaration) {
       xmlLimit("tokensPerFile", ++tokens);
+      charge?.();
       visit({ kind: "declaration" });
     }
     while (cursor.at < source.length) {
       xmlLimit("tokensPerFile", ++tokens);
+      charge?.();
       visit(source[cursor.at] === "<" ? markup(cursor) : text(cursor));
     }
     return { status: "ok" };
