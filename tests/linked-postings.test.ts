@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LinkedRefusal } from "../src/retrieval/linked/index.js";
 import { buildLexicalShard, type LexicalRow } from "../src/retrieval/linked/literal.js";
 
 function row(id: string, sourceOrdinal: number, name: string, kind: string, extra = ""): LexicalRow {
@@ -25,6 +26,12 @@ describe("linked-postings", () => {
     expect(buildLexicalShard([seed, bud, leaf, root])).toStrictEqual(shard);
   });
 
+  it("breaks source ordinal ties by UTF-16 code unit order", () => {
+    const upper = { ...root, key: "Z" };
+    const lower = { ...root, key: "a" };
+    expect(buildLexicalShard([lower, upper]).rows).toStrictEqual([upper, lower]);
+  });
+
   it("assigns local row numbers even when preceding rows have no tokens", () => {
     const silent = row("stone", 1, "---", "!");
     expect(buildLexicalShard([leaf, silent]).postings).toStrictEqual([[1], [1], [1]]);
@@ -39,11 +46,20 @@ describe("linked-postings", () => {
     expect(shard.rows).toStrictEqual([root]);
   });
 
-  it("rejects duplicate keys, invalid ordinals and malformed text without coercion", () => {
-    for (const rows of [[root, { ...root, sourceOrdinal: 1 }], [{ ...root, sourceOrdinal: -1 }],
-      [{ ...root, sourceOrdinal: 0.5 }], [{ ...root, name: " " }], [{ ...root, kind: null }],
-      [{ ...root, extra: {} }], Array(1)]) {
-      expect(() => buildLexicalShard(rows as LexicalRow[])).toThrow(expect.objectContaining({ code: "invalid_input" }));
-    }
+  it.each([
+    ["non-array input", null],
+    ["a blank key", [{ ...root, key: " " }]],
+    ["a non-string key", [{ ...root, key: null }]],
+    ["duplicate keys", [root, { ...root, sourceOrdinal: 1 }]],
+    ["a negative ordinal", [{ ...root, sourceOrdinal: -1 }]],
+    ["a fractional ordinal", [{ ...root, sourceOrdinal: 0.5 }]],
+    ["a blank name", [{ ...root, name: " " }]],
+    ["a non-string kind", [{ ...root, kind: null }]],
+    ["a non-string extra", [{ ...root, extra: {} }]],
+    ["a sparse array", Array(1)],
+  ])("rejects %s without coercion", (_, rows) => {
+    const build = () => buildLexicalShard(rows as never);
+    expect(build).toThrow(LinkedRefusal);
+    expect(build).toThrow(expect.objectContaining({ code: "invalid_input" }));
   });
 });
