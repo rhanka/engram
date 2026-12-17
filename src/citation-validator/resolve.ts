@@ -35,12 +35,12 @@ export function readFrozenSnapshot(captureDir: string, sha256: Sha256Hex, readSn
 }
 type Span = readonly [start: number, end: number]; export type Grounding = Readonly<{ groundingStatus: CitationGroundingStatus; locators: CitationLocator }>;
 const CONTEXT = 24, ELISION = /\s*(?:\[(?:…|\.\.\.)\]|…|\.\.\.)\s*/, UNVERIFIED: Grounding = { groundingStatus: "unverified", locators: {} };
-const textHint = (groundingStatus: CitationGroundingStatus, text: string, [start, end]: Span): Grounding => {
+export const textHint = (groundingStatus: CitationGroundingStatus, text: string, [start, end]: Span): Grounding => {
   const prefix = text.slice(Math.max(0, start - CONTEXT), start), suffix = text.slice(end, end + CONTEXT);
   return { groundingStatus, locators: { ...(prefix ? { prefix } : {}), ...(suffix ? { suffix } : {}), textSpan: [start, end] } };
 };
 /** Whitespace-folded needles located through a folded-offset to source-offset map (U+00A0 is in \s). */
-const locate = (hay: string, needles: readonly string[]): Span | null => {
+export const locate = (hay: string, needles: readonly string[]): Span | null => {
   let text = ""; const map: number[] = [];
   for (const m of hay.matchAll(/\s+|\S/g)) { map.push(m.index); text += /^\s/.test(m[0]) ? " " : m[0]; }
   map.push(hay.length);
