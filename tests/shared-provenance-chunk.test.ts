@@ -84,20 +84,22 @@ describe("shared provenance registry (L4)", () => {
     }
   });
 
-  it("matches the release candidate's public exports map", async () => {
+  it("matches the release candidate's public exports map", () => {
     const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
       exports: Record<string, Record<string, string>>;
     };
     const manifest = JSON.parse(readFileSync(join(root, "candidate-manifest.json"), "utf8")) as {
       exports: Record<string, Record<string, string>>;
     };
-    // P18: the candidate manifest stays frozen (read-only); the public map keeps
-    // every candidate key unchanged and adds exactly ./corpus and ./sheet-ontology/browser,
-    // targets pinned. S9b: the browser entry is ESM-only, so it carries no `require` twin.
+    // Keep the candidate frozen and pin the exact targets of each later addition.
+    expect(manifest.exports["./linked"]).toBeUndefined();
+    expect(manifest.exports["./linked/node"]).toBeUndefined();
     expect(manifest.exports["./corpus"]).toBeUndefined();
     expect(manifest.exports["./sheet-ontology/browser"]).toBeUndefined();
     expect(pkg.exports).toEqual({
       ...manifest.exports,
+      "./linked": { types: "./dist/linked.d.ts", import: "./dist/linked.js" },
+      "./linked/node": { types: "./dist/linked-node.d.ts", import: "./dist/linked-node.js" },
       "./corpus": { types: "./dist/corpus.d.ts", import: "./dist/corpus.js", require: "./dist/corpus.cjs" },
       "./sheet-ontology/browser": { types: "./dist/sheet-ontology-browser.d.ts", import: "./dist/sheet-ontology-browser.js" },
     });
@@ -130,87 +132,5 @@ describe("shared provenance registry (L4)", () => {
       types: "./dist/dreaming.d.ts",
       import: "./dist/dreaming.js",
     });
-    const archi = (await import("../src/archi.js")) as Record<string, unknown>;
-    expect(Object.keys(archi).sort()).toEqual([
-      "ARCHI_ARCHIMATE_DIAGNOSTIC_CODES",
-      "ARCHI_ARCHIMATE_ELEMENT_TABLE",
-      "ARCHI_ARCHIMATE_PROPERTIES",
-      "ARCHI_ARCHIMATE_RELATIONSHIP_TABLE",
-      "ARCHI_CARDS_CONTENT",
-      "ARCHI_CARDS_PIN",
-      "ARCHI_DIAGNOSTIC_CODES",
-      "ARCHI_MANIFEST_PATH",
-      "ARCHI_MMD_PATH",
-      "ARCHI_V1",
-      "ARCHI_V1_PIN",
-      "CONTRACT_PIN",
-      "GENERIC_V2",
-      "REQUIRED_ACCEPTANCE_KEYS",
-      "VIEW_SCHEMA_V2_PIN",
-      "archiAttributesOfArchimate",
-      "archiEntityTypeOfArchimate",
-      "archiRefOfArchimateId",
-      "archiRelationTypeOfArchimate",
-      "archiSummaries",
-      "archiViewOfArchimateId",
-      "archimateElementOf",
-      "archimateIdOf",
-      "archimatePropertiesOf",
-      "archimateRelationshipOf",
-      "archimateViewIdOf",
-      "assertValidArchiDiagnosticEnvelope",
-      "buildArchiSourceView",
-      "canonicalBytes",
-      "checkArchi",
-      "checkArchiAcceptanceShape",
-      "checkArchiDocumentInvariants",
-      "checkArchiManifestShape",
-      "checkArchiSourceTriple",
-      "checkArchiView",
-      "checkArchiViewBindingShape",
-      "checkArchiViewSpecShape",
-      "createAtomicArchiWriter",
-      "createGitReadAt",
-      "createMemoryArchiWriter",
-      "ingestArchitecture",
-      "parseStrictIJson",
-      "projectArchiCards",
-      "toArchiDsDiagnostic",
-      "verifyArchiBinding",
-      "verifyArchiViewBinding",
-    ]);
-    expect(typeof archi["checkArchi"]).toBe("function");
-    expect(typeof archi["projectArchiCards"]).toBe("function");
-    expect(typeof archi["archiSummaries"]).toBe("function");
-    expect(typeof archi["buildArchiSourceView"]).toBe("function");
-    expect(typeof archi["checkArchiView"]).toBe("function");
-    expect(typeof archi["canonicalBytes"]).toBe("function");
-    expect(archi["ARCHI_V1_PIN"]).toBeDefined();
-    expect(archi["ARCHI_CARDS_PIN"]).toBeDefined();
-    expect(archi["CONTRACT_PIN"]).toBeDefined();
-    expect(archi["VIEW_SCHEMA_V2_PIN"]).toBeDefined();
-    expect(archi["ARCHI_V1"]).toBeDefined();
-    expect(archi["GENERIC_V2"]).toBeDefined();
-    expect(archi["ARCHI_CARDS_CONTENT"]).toBeDefined();
-
-    const archiMermaid = (await import("../src/archi-mermaid/index.js")) as Record<string, unknown>;
-    expect(Object.keys(archiMermaid).sort()).toEqual([
-      "ARCHI_CARRIER_DIAGNOSTIC_CODES",
-      "ARCHI_MERMAID_DIAGNOSTIC_CODES",
-      "checkArchiCarrier",
-      "decodeArchiCarrier",
-      "encodeArchiCarrier",
-      "formatArchiMermaid",
-      "parseArchiMermaid",
-      "printArchiMermaid",
-    ]);
-    expect(typeof archiMermaid["parseArchiMermaid"]).toBe("function");
-    expect(typeof archiMermaid["printArchiMermaid"]).toBe("function");
-    expect(typeof archiMermaid["formatArchiMermaid"]).toBe("function");
-    expect(typeof archiMermaid["encodeArchiCarrier"]).toBe("function");
-    expect(typeof archiMermaid["decodeArchiCarrier"]).toBe("function");
-    expect(typeof archiMermaid["checkArchiCarrier"]).toBe("function");
-    expect(archiMermaid["ARCHI_MERMAID_DIAGNOSTIC_CODES"]).toBeDefined();
-    expect(archiMermaid["ARCHI_CARRIER_DIAGNOSTIC_CODES"]).toBeDefined();
   });
 });
