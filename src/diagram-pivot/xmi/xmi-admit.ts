@@ -88,7 +88,7 @@ export function admitXmi(bytes: Uint8Array, options?: XmiAdmitOptions): XmiAdmit
       if (ck === "xmi:Extension") {
         const extender = child.attributes.find((a) => a.namespaceURI === null && localNameOf(a.name) === "extender")?.value.trim() ?? "";
         if (!extender) { diags.push(refusedDiag("codec-metadata-binding-opaque", `${path}.${ck}[${idx}]`, "xmi:Extension requires non-blank extender")); return; }
-        admitExtensionElement(child, `${path}.${ck}[${idx}]`, strict, strict ? new Set([...(mappedTags ?? []), "engram_id", "engram_hash"]) : mappedTags, diags);
+        admitExtensionElement(child, `${path}.${ck}[${idx}]`, strict, mappedTags, diags);
         const collected = discountXmiCarrierIds(collectExtensionIdentifiers(child, extender, tool, extIds.length), carrierIds);
         diags.push(...collected.opaque);
         extIds.push(...collected.defining);
