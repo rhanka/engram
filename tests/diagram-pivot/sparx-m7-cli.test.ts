@@ -76,3 +76,24 @@ it("sparx-m7-cli emits only the refusal when export stops before a comparison", 
   writeFileSync(path, xml);
   expect(run([path], 1)).toEqual({ status: "refused", code: "codec-metadata-guid-leaked" });
 });
+
+it("sparx-m7-cli omits renamedClasses when the ERD rename fails before comparison", () => {
+  // EA template editing can replace an existing name but cannot add a missing attribute.
+  const path = join(dir, "unnamed.xmi");
+  const xml = readFileSync("tests/diagram-pivot/fixtures/xmi/sparx-m7b-erd.xmi", "utf8")
+    .replace('xmi:type="uml:Class" name="ALPHA"', 'xmi:type="uml:Class"');
+  writeFileSync(path, xml);
+  expect(run([path], 1)).toEqual({ status: "refused", code: "codec-projection-incomplete" });
+});
+
+it.each([
+  ["one placement", 0, 0, 1],
+  ["two placements", 1, 2, 2],
+] as const)("sparx-m7-cli counts %s on a single diagram", (_, repeatedElements, repeatedOccurrences, boxes) => {
+  const path = join(dir, "single.xmi");
+  const xml = readFileSync(fixture, "utf8").replace(/<diagram name="BETA"[\s\S]*?<\/diagram>/, "")
+    .replace(/<element subject="[^"]+" geometry="Left=33[^>]+\/>/, node => node.repeat(boxes));
+  writeFileSync(path, xml);
+  const counts = { views: 1, repeatedElements, repeatedOccurrences, boxes };
+  expect(run([path], 0)).toMatchObject({ status: "ok", source: counts, roundTrip: counts });
+});

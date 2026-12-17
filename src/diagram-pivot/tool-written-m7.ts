@@ -45,7 +45,7 @@ function observe(root: XmlElement, p: Projection) {
     }
     for (const edge of view.edges) refs.set(edge.occurrence, edge.relation);
   }
-  const repeats = [...drawings.values()].filter(views => new Set(views).size > 1);
+  const repeats = [...drawings.values()].filter(views => views.length > 1);
   const boxes = new Map<string, string>(), waypoints = new Map<string, string>();
   for (const view of p.placements) for (const [occ, placement] of Object.entries(view.placements)) {
     const key = canonicalBytes([view.view, occ, refs.get(occ.split(/\/(?:label|ea)\b/)[0]!)]);
@@ -93,9 +93,11 @@ export function runXmiM7(bytes: Uint8Array) {
   const project = archi.status === "ok" || marked ? projectXmiArchi : projectXmiErd;
   const pivot = project === projectXmiArchi ? archi : projectXmiErd(admitted);
   if (pivot.status === "refused") return pivot;
+  const extensions = kids(root, "Extension");
+  const sheets = extensions.find(ext => ["elements", "connectors", "diagrams"].some(name => kids(ext, name).length > 0));
   const options = {
     bindings, holder, tool: target.tool, exporterVersion: headerOf(root).exporterVersion,
-    extender: attr(kids(root, "Extension")[0], "extender"),
+    extender: attr(sheets ?? extensions[0], "extender"),
   };
   function roundTrip(input: Projection) {
     const source = observe(root, input);
