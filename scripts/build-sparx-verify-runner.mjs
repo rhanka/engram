@@ -1,13 +1,33 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { lstatSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 const filename = "engram-sparx-verify.mjs";
-const outDir = process.argv[2] ?? "build/sparx-verify-runner";
+const root = fileURLToPath(new URL("../", import.meta.url));
+const buildRoot = resolve(root, "build");
+const outDir = resolve(root, process.argv[2] ?? "build/sparx-verify-runner");
+const file = join(outDir, filename);
+
+if (outDir !== buildRoot && !outDir.startsWith(buildRoot + sep)) {
+  throw new Error("Refusing output outside build/: " + outDir);
+}
+// Check the targets and their ancestors before recursive mkdir can follow a link.
+function rejectLink(path) {
+  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    throw new Error("Refusing possible output outside build/ via symbolic link: " + path);
+  }
+}
+for (let dir = outDir; ; dir = dirname(dir)) {
+  rejectLink(dir);
+  if (dir === buildRoot) break;
+}
+rejectLink(file);
+rejectLink(file + ".sha256");
+
 const { outputFiles, metafile } = await build({
-  absWorkingDir: fileURLToPath(new URL("../", import.meta.url)),
+  absWorkingDir: root,
   entryPoints: ["src/sparx-verify-runner.ts"],
   outfile: filename,
   platform: "node",
@@ -27,7 +47,6 @@ for (const { path } of metafile.outputs[filename].imports) {
 const bytes = outputFiles[0].contents;
 if (bytes.length > 512 * 1024) throw new Error("Verifier exceeds the 512 KiB budget");
 const sha256 = createHash("sha256").update(bytes).digest("hex");
-const file = join(outDir, filename);
 mkdirSync(outDir, { recursive: true });
 writeFileSync(file, bytes);
 writeFileSync(file + ".sha256", sha256 + "  " + filename + "\n");
