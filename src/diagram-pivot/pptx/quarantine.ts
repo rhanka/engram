@@ -1,4 +1,5 @@
 import type { CarrierViewDocument } from "../carrier-projection.js";
+import { rankZeroKey } from "../diff-facts.js";
 import { localKey } from "../diff-repeats.js";
 import { compareCodePoints } from "../order.js";
 import type { CodecDiagnostic } from "../port.js";
@@ -13,7 +14,19 @@ export function identityCheck(record: SectionRecord, shapes: readonly Shape[]) {
   const { carrier, ids, slideId } = record;
   const owners = new Map(carrier.ledger.map(row => [row.foreignId, row.key]));
   const refs = new Map(carrier.ledger.map(row => [row.recordRef, row.key]));
-  for (const { tags, binding, markers, foreignId } of shapes) {
+  function matchesTag({ tags, binding, foreignId, slideId: actualSlide }: Shape, ref?: string) {
+    if (!tags) return true;
+    if (!ref) return false;
+    if (Object.hasOwn(ids.primary, tags.KEY)) {
+      // Copies keep the original primary's tag even on a fresh local ID.
+      return tags.FOREIGN_ID === slideId + ":" + ids.primary[tags.KEY] && refs.get(ref) === tags.KEY;
+    }
+    // A new shape must identify itself. The diff distinguishes undrawn refs from unknown ones.
+    return !binding && actualSlide === slideId && tags.FOREIGN_ID === foreignId
+      && tags.KEY === rankZeroKey(carrier.viewId, ref);
+  }
+  for (const shape of shapes) {
+    const { tags, binding, markers, foreignId } = shape;
     const { name, alt } = markers;
     const ref = tags?.ENTITY ?? tags?.RELATION;
     const occurrence = tags?.OCCURRENCE;
@@ -22,9 +35,7 @@ export function identityCheck(record: SectionRecord, shapes: readonly Shape[]) {
       occurrence && Object.hasOwn(ids.keyOf, occurrence) ? ids.keyOf[occurrence] : undefined,
     ];
     const keys = new Set(claims.filter((key): key is string => !!key));
-    const inconsistent = tags && (!Object.hasOwn(ids.primary, tags.KEY)
-      || tags.FOREIGN_ID !== slideId + ":" + ids.primary[tags.KEY] || !ref || refs.get(ref) !== tags.KEY);
-    if (keys.size > 1 || inconsistent) {
+    if (keys.size > 1 || !matchesTag(shape, ref)) {
       for (const key of keys) seeds.add(key);
       seeds.add(localKey(foreignId));
       if (tags) seeds.add(localKey(tags.FOREIGN_ID));
