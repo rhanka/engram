@@ -45,6 +45,22 @@ it("refusesTheDigestFormCarryingItsAlgorithmLabel", () => {
   }
 });
 
+for (const [kind, row] of [["xlsx", sheet], ["pptx", deck]] as const) {
+  it.each([
+    { coordinate: "x0", bbox: [-0.01, 0, 1, 1] },
+    { coordinate: "y0", bbox: [0, -0.01, 1, 1] },
+    { coordinate: "x1", bbox: [0, 0, 1.01, 1] },
+    { coordinate: "y1", bbox: [0, 0, 1, 1.01] },
+  ])(`refuses ${kind} render boxes with $coordinate outside [0, 1]`, ({ bbox }) => {
+    refuse(row({ bbox, renderRef: RENDER }), /^citation-validator: locators\.bbox malformed$/);
+  });
+
+  it(`accepts ${kind} boxes spanning the full render`, () => {
+    const cite = row({ bbox: [0, 0, 1, 1], renderRef: RENDER });
+    expect(parse(cite)).toEqual(json(entity(cite)));
+  });
+}
+
 it("refusesABoxThatCrossesAnAxisOfItsRender", () => {
   for (const bbox of [[0.4, 0.1, 0.2, 0.3], [0.1, 0.4, 0.3, 0.2], [1, 0, 0, 1]]) {
     refuse(sheet({ bbox, renderRef: RENDER }), /unordered bbox/);
