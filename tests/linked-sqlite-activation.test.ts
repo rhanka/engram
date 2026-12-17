@@ -1,4 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, hasNodeSqlite } from "./linked-sqlite-engine.js";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { buildProjection, projectionReader, type Projection } from "../src/retrieval/linked/projection.js";
 import { sqliteProjectionDriver } from "../src/retrieval/linked/sqlite-stage.js";
@@ -26,7 +26,7 @@ async function setup() {
   return { db, driver, next, retained };
 }
 
-describe("linked-sqlite-activation", () => {
+describe.skipIf(!hasNodeSqlite)("linked-sqlite-activation", () => {
   it("refuses a forged generation, derived keys, membership and each incident pin", async () => {
     const { driver, next, retained } = await setup();
     const [a, b, c] = next.members, [x, y] = next.records, edge = next.assertions[0]!, block = next.lexical[0]!;

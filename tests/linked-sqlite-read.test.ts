@@ -1,4 +1,4 @@
-import { DatabaseSync, StatementSync } from "node:sqlite";
+import { DatabaseSync, StatementSync, hasNodeSqlite } from "./linked-sqlite-engine.js";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { buildAssertionIndex } from "../src/retrieval/linked/assertions.js";
 import { buildLexicalShard } from "../src/retrieval/linked/literal.js";
@@ -33,7 +33,7 @@ function memory(p: Projection) {
   return projectionReader(driver, p.header);
 }
 
-describe("linked-sqlite-read", () => {
+describe.skipIf(!hasNodeSqlite)("linked-sqlite-read", () => {
   it("matches the in-memory batches, preserving key order and multiplicity", async () => {
     const { reader, p } = await setup(), fake = memory(p);
     const keys = [target, source, target], ids = [claim.key, claim.key];

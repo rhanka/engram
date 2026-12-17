@@ -1,4 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, hasNodeSqlite } from "./linked-sqlite-engine.js";
 import { describe, expect, it, vi } from "vitest";
 import { buildLexicalShard } from "../src/retrieval/linked/literal.js";
 import { buildProjection, projectionReader, type Projection, type ProjectionDriver,
@@ -20,7 +20,7 @@ function memory(p: Projection): ProjectionDriver {
   };
 }
 
-describe("linked-sqlite-stage", () => {
+describe.skipIf(!hasNodeSqlite)("linked-sqlite-stage", () => {
   it("matches the fixture at all six indexes without preparing statements during reads", async ({ onTestFinished }) => {
     const db = new DatabaseSync(":memory:");
     onTestFinished(() => db.close());

@@ -1,4 +1,4 @@
-import { DatabaseSync, StatementSync } from "node:sqlite";
+import { DatabaseSync, StatementSync, hasNodeSqlite } from "./linked-sqlite-engine.js";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { buildProjection } from "../src/retrieval/linked/projection.js";
 import { sqliteReader } from "../src/retrieval/linked/sqlite-read.js";
@@ -16,7 +16,7 @@ async function setup() {
   return { driver, open, db, p };
 }
 
-describe("linked-sqlite-stale", () => {
+describe.skipIf(!hasNodeSqlite)("linked-sqlite-stale", () => {
   it.each([{ partition: "other" }, { selectionDigest: "4".repeat(64) }, { generation: "5".repeat(64) }])(
     "rejects opening a missing head tuple %#", async change => {
       const { db, p } = await setup();
