@@ -6269,6 +6269,9 @@ export async function main(): Promise<void> {
   const { registerCorpusCommands } = await import("./corpus/commands.js");
   registerCorpusCommands(program);
 
+  const { registerSparxVerifyCommands } = await import("./sparx-verify-cli.js");
+  registerSparxVerifyCommands(program);
+
   registerJudgeCommands(program);
 
   // Upstream 2209a9c: treat `engram <path>` (bare path with no subcommand)
