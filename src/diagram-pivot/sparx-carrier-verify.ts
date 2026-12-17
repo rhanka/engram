@@ -125,6 +125,7 @@ function reportOf(lines: readonly SparxVerifyLine[], envelope: SparxCarrierEnvel
   return { status: "ok", lines, counts, envelopeDigest: envelope.envelopeDigest, notCovered: envelope.notCovered, diagnostics: [], exitCode: lines.every((line) => line.status === "present") ? 0 : 1, text };
 }
 
+export { integrity as sparxIntegrityReport };
 function integrity(status: Exclude<SparxVerifyIntegrity, "ok">, diagnostics: readonly CodecDiagnostic[], notCovered: readonly string[] = SPARX_NOT_COVERED): SparxVerifyReport {
   const sorted = sortDiagnostics(diagnostics);
   const text = [status, ...sorted.map((one) => `${one.code} ${one.path ?? "-"} ${one.message}`), `notCovered ${notCovered.join(", ")}`].join("\n");
