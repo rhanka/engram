@@ -96,12 +96,13 @@ export function sqliteProjectionDriver(db: DatabaseSync): ProjectionDriver {
         .map(r => JSON.parse(r.body as string, (_, v) => Object.freeze(v)));
     };
   }
+
+  const selectHead = db.prepare("SELECT generation FROM linked_heads WHERE partition=? AND selection=?");
   return {
     replace,
     async head({ partition, selectionDigest }, signal) {
       check(signal);
-      return db.prepare("SELECT generation FROM linked_heads WHERE partition=? AND selection=?")
-        .get(partition, selectionDigest)?.generation as string | undefined;
+      return selectHead.get(partition, selectionDigest)?.generation as string | undefined;
     },
     members: index("members"), records: index("records"), assertions: index("assertions"),
     lexical: index("lexical", "ref", ({ entry, block }: BlockKey) => JSON.stringify([entry, block])),
