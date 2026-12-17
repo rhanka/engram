@@ -26,6 +26,7 @@ export type NodePreset = Readonly<{
   dashed: boolean;
   caption: string;
   icon?: string;
+  table?: true;
   approximations: readonly ApproximationKind[];
 }>;
 
@@ -50,6 +51,12 @@ export function nodePreset(element: PivotElement, style: Style): NodePreset | Re
     return refuse([invalid("pin", "unsupported PPTX notation vocabulary")]);
   }
   const row = rows.find(r => r.profile === element.profile && r.type === element.type);
+  if (row && "role" in row && row.role === "entity-table") {
+    return {
+      status: "ok", preset: "rect", table: true, dashed: false, colour: style.theme.colours.lt1,
+      caption: row.label[style.locale], approximations: [],
+    };
+  }
   if (!row || !("shape" in row) || !Object.hasOwn(presets, row.shape)) {
     return outOfScope(element.entity, "no native preset for this node type");
   }
