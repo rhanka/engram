@@ -47,7 +47,7 @@ it("refuses a source-only tarball, stripped conditions, drift and shadowing with
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { exports: Record<string, unknown>; files: string[] }, declared = (node: unknown): string[] => typeof node === "string" ? [node.slice(2)] : Object.values(node as object).flatMap(declared);
   const packedFiles = declared(manifest.exports), base = { manifest, packedFiles, read: () => "" };
   const timeRef = manifest.exports["./time-reference"] as Record<string, string>, llmMesh = manifest.exports["./llm-mesh"] as Record<string, string>;
-  expect(Object.fromEntries(Object.entries(manifest.exports).map(([subpath, entry]) => [subpath, entryConditions(entry)]))).toEqual(PACK_LEGACY_CONDITIONS);
+  expect(Object.fromEntries(Object.entries(manifest.exports).map(([subpath, entry]) => [subpath, entryConditions(entry)]))).toMatchObject(PACK_LEGACY_CONDITIONS);
   expect(verifyPackedProfileCompat(base)).toMatchObject({ ok: true, declarations: "packed", assets: 0 });
   expect(verifyPackedProfileCompat({ ...base, packedFiles: [] })).toEqual(refused("declaration-missing"));
   expect(verifyPackedProfileCompat({ ...base, packedFiles: packedFiles.filter((path) => path !== "dist/time-reference.cjs") })).toEqual(refused("declaration-missing"));

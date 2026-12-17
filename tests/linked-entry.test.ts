@@ -1,9 +1,22 @@
 import { build } from "esbuild";
+import type { Options } from "tsup";
 import { describe, expect, it } from "vitest";
 import { exports as subpaths } from "../package.json";
 import * as linked from "../src/linked.js";
 import * as projection from "../src/linked-node.js";
 import config from "../tsup.config.js";
+
+function expectBrowserInputs(inputs: string[]) {
+  expect(inputs).toContain("src/retrieval/linked/evidence.ts");
+  expect(inputs).toContain("src/retrieval/ppr.ts");
+  const allowed = [
+    "src/linked.ts", "src/search.ts", "src/ontology-guardian/types.ts",
+    ...["bm25", "ppr", "query", "rrf"].map(name => `src/retrieval/${name}.ts`),
+    ...["index", "identity", "closure", "literal", "trigrams", "ranking", "walk", "seeds", "evidence"]
+      .map(name => `src/retrieval/linked/${name}.ts`),
+  ];
+  expect(inputs.filter(path => !allowed.includes(path))).toEqual([]);
+}
 
 describe("linked-entry", () => {
   it("publishes both ESM entries and their declarations", () => {
@@ -52,20 +65,37 @@ describe("linked-entry", () => {
       packages: "external", treeShaking: false, write: false, metafile: true,
     });
     const inputs = Object.keys(metafile.inputs);
-    expect(inputs).toContain("src/retrieval/linked/evidence.ts");
-    expect(inputs).toContain("src/retrieval/ppr.ts");
+    expectBrowserInputs(inputs);
     for (const [path, { imports }] of Object.entries(metafile.inputs)) {
       for (const edge of imports) {
         expect(edge.external, `${path} imports ${edge.path}`).toBeFalsy();
         expect(inputs).toContain(edge.path);
       }
     }
-    const allowed = [
-      "src/linked.ts", "src/search.ts", "src/ontology-guardian/types.ts",
-      ...["bm25", "ppr", "query", "rrf"].map(name => `src/retrieval/${name}.ts`),
-      ...["index", "identity", "closure", "literal", "trigrams", "ranking", "walk", "seeds", "evidence"]
-        .map(name => `src/retrieval/linked/${name}.ts`),
-    ];
-    expect(inputs.filter(path => !allowed.includes(path))).toEqual([]);
+  });
+
+  it("keeps every chunk reachable from the shared ESM linked entry browser-safe", async () => {
+    const shared = (config as Options[]).find(({ entry }) => entry && "linked" in entry)!;
+    expect(shared).toMatchObject({
+      entry: { linked: "src/linked.ts", "linked-node": "src/linked-node.ts" },
+      format: ["esm"], splitting: true, target: "node20",
+    });
+    const { metafile } = await build({
+      entryPoints: shared.entry, platform: "node", format: "esm", bundle: true,
+      splitting: shared.splitting, target: shared.target, packages: "external",
+      outdir: "dist", write: false, metafile: true,
+    });
+    const inputs: string[] = [];
+    // Set iteration visits newly discovered chunks once, including transitive imports.
+    const reachable = new Set(["dist/linked.js"]);
+    for (const path of reachable) {
+      const output = metafile.outputs[path]!;
+      inputs.push(...Object.keys(output.inputs));
+      for (const edge of output.imports) {
+        expect(edge.external, `${path} imports ${edge.path}`).toBeFalsy();
+        reachable.add(edge.path);
+      }
+    }
+    expectBrowserInputs(inputs);
   });
 });
