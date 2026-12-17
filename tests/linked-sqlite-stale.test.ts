@@ -1,8 +1,9 @@
-import { DatabaseSync } from "node:sqlite";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { DatabaseSync, StatementSync } from "node:sqlite";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { buildProjection } from "../src/retrieval/linked/projection.js";
 import { sqliteReader } from "../src/retrieval/linked/sqlite-read.js";
 import { sqliteProjectionDriver } from "../src/retrieval/linked/sqlite-stage.js";
+import type { WalkOptions } from "../src/retrieval/linked/walk.js";
 import { alpha, beta, gamma, claim, source, target, input, refused } from "./linked-sqlite-fixture.js";
 
 const entries = [alpha, beta, gamma];
@@ -22,6 +23,46 @@ describe("linked-sqlite-stale", () => {
       await refused(Promise.resolve().then(() =>
         sqliteReader(db, { ...p.header, ...change }, entries, () => input.fence)), "stale_snapshot");
     });
+
+  it("refuses to open inside a caller transaction before schema setup or head lookup", async () => {
+    const { db, open } = await setup();
+    db.exec("BEGIN");
+    const exec = vi.spyOn(db, "exec"), prepare = vi.spyOn(db, "prepare");
+    await refused(Promise.resolve().then(() => open()), "unavailable_data");
+    expect(exec).not.toHaveBeenCalled();
+    expect(prepare).not.toHaveBeenCalled();
+    expect(db.isTransaction).toBe(true);
+    db.exec("ROLLBACK");
+  });
+
+  it.each([
+    { options: null }, { options: 1 }, { options: [] },
+    // Shadow Array.prototype.entries so the numeric limit check cannot mask the array guard.
+    { options: Object.assign([], { entries: 1 }) },
+    { options: { hops: -1 } }, { options: { hops: 1.5 } }, { options: { hops: 5 } },
+    { options: { direction: "sideways" } }, { options: { signal: {} } },
+    { options: { scope: [source] } }, { options: { scope: null } },
+    { options: { predicates: "p" } }, { options: { statuses: [false] } },
+  ])("rejects invalid walk options %# ($options) before checking a stale head or transaction", async ({ options }) => {
+    const { db, open } = await setup(), reader = open(() => "revoked");
+    const get = vi.spyOn(StatementSync.prototype, "get"), all = vi.spyOn(StatementSync.prototype, "all");
+    onTestFinished(() => { get.mockRestore(); all.mockRestore(); });
+    const attempt = () => reader.walk([source], options as WalkOptions);
+    await refused(attempt(), "invalid_input");
+    expect(get).not.toHaveBeenCalled();
+    expect(all).not.toHaveBeenCalled();
+    db.exec("BEGIN");
+    await refused(attempt(), "invalid_input");
+    db.exec("ROLLBACK");
+  });
+
+  it("checks the seed list and cancellation before touching a caller transaction", async () => {
+    const { db, open } = await setup(), reader = open();
+    db.exec("BEGIN");
+    await refused(reader.walk(source as unknown as string[]), "invalid_input");
+    await refused(reader.walk([source], { signal: AbortSignal.abort() }), "cancellation");
+    db.exec("ROLLBACK");
+  });
 
   it("refuses reads under a caller's transaction without ending it", async () => {
     const { db, open } = await setup(), reader = open();

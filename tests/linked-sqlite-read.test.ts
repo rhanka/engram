@@ -57,15 +57,16 @@ describe("linked-sqlite-read", () => {
     expect(await reader.readRecords([])).toEqual([]);
   });
 
-  it("uses each entry's sorted inventory in a single lexical batch", async () => {
+  it("fetches each lexical inventory once in first-seen entry order and sorted block order", async () => {
     const empty = buildLexicalShard([]);
     const { reader } = await setup({ ...input, lexical: [...input.lexical,
       { entry: alpha, block: '"first"', shard: empty }, { entry: beta, block: "terms", shard: empty }] });
     const calls = vi.spyOn(StatementSync.prototype, "all");
     onTestFinished(() => calls.mockRestore());
-    const rows = await reader.readLexical(entries);
+    const rows = await reader.readLexical([beta, alpha, beta, alpha, beta]);
     expect(rows.map(r => [r.entry, r.block])).toEqual([[beta, "terms"], [alpha, '"first"'], [alpha, "terms"]]);
     expect(calls).toHaveBeenCalledTimes(2);
+    expect(calls.mock.results.map(call => call.value.length)).toEqual([2, 3]);
   });
 
   it.each(["out", "in"] as const)("matches the literal path and independent memory walk %s", async direction => {
