@@ -148,3 +148,12 @@ export function reservedTagsIn(fields: PivotMetadataFields | null | undefined): 
   const tags: unknown = isRecord(fields) ? fields.taggedValues : undefined;
   return (Array.isArray(tags) ? tags : []).flatMap((tag) => (isRecord(tag) && isReservedTagName(tag.key) ? [String(tag.key)] : []));
 }
+
+/** D3/M2: the names a subject presents however they are padded — its facet's tagged values plus the attribute
+ * keys a caller promotes into the same property namespace — so the seal refuses them instead of a trimmed read
+ * deleting them later under status ok. The attribute keys are the caller's, never a format-wide assumption. */
+export function paddedReservedNames(fields: PivotMetadataFields | null | undefined, attributeKeys: readonly string[] = []): readonly string[] {
+  const tags: unknown = isRecord(fields) ? fields.taggedValues : undefined;
+  const keys = Array.isArray(tags) ? tags.flatMap((tag) => (isRecord(tag) && typeof tag.key === "string" ? [tag.key] : [])) : [];
+  return [...keys, ...attributeKeys].filter((name) => isReservedTagName(name.trim()));
+}

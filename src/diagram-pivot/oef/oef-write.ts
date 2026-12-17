@@ -26,11 +26,12 @@ import { openSparxState } from "../sparx-state.js"; import type { StateExpect } 
 import { openDocumentExtensions } from "../sparx-ext.js"; import type { DocumentExtensionHolder, SparxExtDiagnostic } from "../sparx-ext.js";
 import { PLACEMENT_TRANSFORM_NAMESPACE } from "../placement-transform.js"; import { readXml, type XmlElement } from "../xml-read.js";
 import { writeXml } from "../xml-write.js"; import { admitOef } from "./oef-admit.js";
-import { OEF_NAMESPACE } from "./oef-detect.js"; import type { OefProjectionResult, OefStyleFact, OefViewPlacements } from "./oef-map.js";
+import { OEF_NAMESPACE } from "./oef-detect.js"; import { projectOef, type OefProjectionResult, type OefStyleFact, type OefViewPlacements } from "./oef-map.js";
+import { oefCarrierBytes, planOefCarrier, withOefCarrierElement, withOefCarrierTags } from "../sparx-carrier-oef.js";
 import { oefDiagramRefs, oefElementRefs, oefModelRefs, oefPivotKeyOf, oefPivotTypeName, oefRelationshipRefs, type OefDefinition, type OefNameFact } from "./oef-props.js"; import { OEF_ELEMENT_TYPES, OEF_RELATIONSHIP_TYPES } from "./oef-types.js";
 import { buildDiagrams, nameElement, subjectChildren, xAttr, xEl, XSI_NS, type OefWriteViewsContext, type XEl } from "./oef-write-views.js"; import { validateOefAgainstSchemas, type OefSchemaMount, type OefSchemaValidation } from "./oef-write-schema.js";
 export interface OefWriteOptions { readonly state?: CodecState; readonly expect?: StateExpect; readonly rank?: number; readonly tool?: string; readonly extender?: string; readonly strict?: boolean;
-readonly schemaMount?: OefSchemaMount; readonly extensions?: DocumentExtensionHolder; readonly placements?: readonly OefViewPlacements[]; readonly styles?: readonly OefStyleFact[]; readonly propertyDefinitions?: readonly OefDefinition[]; readonly names?: readonly OefNameFact[]; readonly modelVersion?: string;
+readonly schemaMount?: OefSchemaMount; readonly extensions?: DocumentExtensionHolder; readonly placements?: readonly OefViewPlacements[]; readonly styles?: readonly OefStyleFact[]; readonly propertyDefinitions?: readonly OefDefinition[]; readonly names?: readonly OefNameFact[]; readonly modelVersion?: string; readonly carrier?: boolean;
 } export type OefWriteDiagnostic = CodecDiagnostic | SparxDuplicate | SparxExtDiagnostic;
 export type OefWriteResult = | { readonly status: "ok"; readonly bytes: Uint8Array; readonly fidelity: "full" | "partial"; readonly state: CodecState; readonly bindings: { readonly created: number; readonly reused: number; readonly derived: number }; readonly inventoryCheck: { readonly status: "passed"; readonly seen: number }; readonly schemaValidation: OefSchemaValidation }
 | { readonly status: "refused"; readonly diagnostics: readonly OefWriteDiagnostic[] }; const DIALECT = "exchange-3.1" as const, XMLNS_NS = "http://www.w3.org/2000/xmlns/";
@@ -51,6 +52,8 @@ function writeInner(pivot: PivotDocument, options: OefWriteOptions): OefWriteRes
 if (!Number.isInteger(rank) || rank < 0) return refusedWrite([invalid("rank", "rank is an integer from 0")]); if (rank > 0 && options.state === undefined) return refusedWrite([{ kind: "refused", code: "graph-codec-out-of-scope", path: "rank", message: "a rank above 0 needs state to carry its bindings and baseline; without state the request is outside both fidelity classes" }]);
 const validated = validatePivotDocument(pivot); if (validated.status === "refused") return refusedWrite(validated.diagnostics);
 const doc = validated.pivot, expect = options.expect ?? { codec: "oef", version: "0.1.0" }, tool = options.tool ?? "oef", extender = options.extender ?? "model"; const diagnostics: OefWriteDiagnostic[] = [];
+const planned = options.carrier === true ? planOefCarrier({ elements: doc.elements, relations: doc.relations, ...(doc.metadata === undefined ? {} : { metadata: doc.metadata }) }) : undefined, carrier = planned?.status === "ok" ? planned.plan : undefined;
+if (planned !== undefined && planned.status !== "ok") diagnostics.push(...planned.diagnostics);
 for (const el of doc.elements) { if (el.profile !== "archimate@2") diagnostics.push(invalid(`elements[${el.entity}].profile`, "only the archimate@2 profile is written to OEF"));
 if (!ELEMENT_TYPE.has(el.type)) diagnostics.push(invalid(`elements[${el.entity}].type`, `element type ${el.type} is outside the closed OEF vocabulary`)); if (el.owner !== undefined || el.parts.length > 0) diagnostics.push(invalid(`elements[${el.entity}]`, "owners and parts have no OEF construct and are refused, never dropped"));
 } for (const rel of doc.relations) {
@@ -93,12 +96,12 @@ return out; };
 const attributeDescription = (attributes: Readonly<Record<string, unknown>>, subject: string): string | undefined => { if (attributes.description === undefined || metadata.get(subject)?.fields.description !== undefined) return undefined;
 if (typeof attributes.description !== "string") { diagnostics.push(invalid(`metadata{${subject}}.attributes.description`, "a scalar description attribute is a string")); return undefined; } return attributes.description;
 }; const elements: XEl[] = doc.elements.map((el) => {
-const subject = `entity/${encSeg(el.entity)}`, mine = subjectChildren(ctx, subject, promoted(el.attributes, new Set(["description"]), subject), attributeDescription(el.attributes, subject)); return xEl("element", [xAttr("identifier", resolveId("element", el.entity, elementRefs.get(el.entity)!) ?? ""), xAttr("xsi:type", ELEMENT_TYPE.get(el.type)!, XSI_NS)], [nameElement(ctx, subject, el.name), ...mine.documentation, ...(mine.properties === undefined ? [] : [mine.properties])].filter((c): c is XEl => c !== undefined));
+const subject = `entity/${encSeg(el.entity)}`, mine = subjectChildren(ctx, subject, promoted(el.attributes, new Set(["description"]), subject), attributeDescription(el.attributes, subject)); return withOefCarrierTags(carrier, el.entity, xEl("element", [xAttr("identifier", resolveId("element", el.entity, elementRefs.get(el.entity)!) ?? ""), xAttr("xsi:type", ELEMENT_TYPE.get(el.type)!, XSI_NS)], [nameElement(ctx, subject, el.name), ...mine.documentation, ...(mine.properties === undefined ? [] : [mine.properties])].filter((c): c is XEl => c !== undefined)));
 }); const relationships: XEl[] = doc.relations.map((rel) => {
 const subject = `relation/${encSeg(rel.relation)}`, mine = subjectChildren(ctx, subject, promoted(rel.attributes, new Set(["description", "accessType"]), subject), attributeDescription(rel.attributes, subject)); const access = rel.attributes.accessType;
-return xEl("relationship", [ xAttr("identifier", resolveId("relationship", rel.relation, relationRefs.get(rel.relation)!) ?? ""), xAttr("xsi:type", RELATIONSHIP_TYPE.get(rel.type)!, XSI_NS),
+return withOefCarrierTags(carrier, rel.relation, xEl("relationship", [ xAttr("identifier", resolveId("relationship", rel.relation, relationRefs.get(rel.relation)!) ?? ""), xAttr("xsi:type", RELATIONSHIP_TYPE.get(rel.type)!, XSI_NS),
 xAttr("source", resolveId("element", rel.ends[0]!.entity, elementRefs.get(rel.ends[0]!.entity) ?? []) ?? ""), xAttr("target", resolveId("element", rel.ends[1]!.entity, elementRefs.get(rel.ends[1]!.entity) ?? []) ?? ""), ...(typeof access === "string" ? [xAttr("accessType", access)] : []),
-], [nameElement(ctx, subject, rel.name), ...mine.documentation, ...(mine.properties === undefined ? [] : [mine.properties])].filter((c): c is XEl => c !== undefined)); });
+], [nameElement(ctx, subject, rel.name), ...mine.documentation, ...(mine.properties === undefined ? [] : [mine.properties])].filter((c): c is XEl => c !== undefined))); });
 const diagrams = buildDiagrams(ctx); const defs: OefDefinition[] = [];
 if (options.propertyDefinitions !== undefined) { const seen = new Set<string>();
 for (const d of options.propertyDefinitions) { if (d.identifier.trim() === "" || d.name.trim() === "" || d.type.trim() === "") diagnostics.push(invalid("propertyDefinitions", "a property definition names its identifier, name and type"));
@@ -116,20 +119,21 @@ const read = readXml(e.bytes); if (read.status === "refused") diagnostics.push(i
 else extensionEls.push(restoreRefs(read.root, restore)); }
 } }
 if (diagnostics.length > 0) return refusedWrite(diagnostics); const modelKey = doc.source.documentId;
-const version = options.modelVersion ?? doc.source.revision; const root = xEl("model", [
+const modelElements = withOefCarrierElement(carrier, elements); const version = options.modelVersion ?? doc.source.revision; const root = xEl("model", [
 xAttr("xmlns", OEF_NAMESPACE, XMLNS_NS), xAttr("xmlns:xsi", XSI_NS, XMLNS_NS), xAttr("identifier", resolveId("model", modelKey, oefModelRefs()) ?? ""), ...(version === "" ? [] : [xAttr("version", version)]),
 ], [ nameElement(ctx, `model/${encSeg(modelKey)}`, undefined),
-...(defEls.length > 0 ? [xEl("propertyDefinitions", [], defEls)] : []), ...(elements.length > 0 ? [xEl("elements", [], elements)] : []),
+...(defEls.length > 0 ? [xEl("propertyDefinitions", [], defEls)] : []), ...(modelElements.length > 0 ? [xEl("elements", [], modelElements)] : []),
 ...(relationships.length > 0 ? [xEl("relationships", [], relationships)] : []), ...(diagrams.length > 0 ? [xEl("diagrams", [], diagrams.slice(0, 1)), ...diagrams.slice(1)] : []),
 ...extensionEls, ].filter((c): c is XEl => c !== undefined));
 if (diagnostics.length > 0) return refusedWrite(diagnostics); const resolved = resolveSparxIds({ expect, ...(options.state === undefined ? {} : { prior: options.state }), presented });
 if (resolved.status === "refused") { const pairs = [...presented].sort((a, b) => b.ref.sourceId.length - a.ref.sourceId.length);
 return refusedWrite(resolved.diagnostics.map((d) => { let message = d.message; for (const p of pairs) message = message.split(p.ref.sourceId).join(p.pivotKey); return { ...d, message }; })); }
 const written = writeXml(root); if (written.status === "refused") return refusedWrite(written.diagnostics);
-const admitted = admitOef(written.bytes); if (admitted.status === "refused") return refusedWrite(admitted.diagnostics);
-const schemaValidation = validateOefAgainstSchemas(written.bytes, options.schemaMount); if (schemaValidation.status === "failed") return refusedWrite([invalid("schemaValidation", `the exported file failed validation against the mounted schemas: ${schemaValidation.faults.join("; ")}`)]);
+const carried = oefCarrierBytes({ bytes: written.bytes, ...(carrier === undefined ? {} : { plan: carrier }), project: projectOef }); if (carried.status !== "ok") return refusedWrite(carried.diagnostics); const bytes = carried.bytes;
+const admitted = admitOef(bytes); if (admitted.status === "refused") return refusedWrite(admitted.diagnostics);
+const schemaValidation = validateOefAgainstSchemas(bytes, options.schemaMount); if (schemaValidation.status === "failed") return refusedWrite([invalid("schemaValidation", `the exported file failed validation against the mounted schemas: ${schemaValidation.faults.join("; ")}`)]);
 const used = resolved.created + resolved.reused; return Object.freeze({
-status: "ok" as const, bytes: written.bytes, fidelity: rank === 0 && used === 0 && extensionCount === 0 ? "full" as const : "partial" as const, state: resolved.state, bindings: Object.freeze({ created: resolved.created, reused: resolved.reused, derived: resolved.derived }),
+status: "ok" as const, bytes, fidelity: rank === 0 && used === 0 && extensionCount === 0 ? "full" as const : "partial" as const, state: resolved.state, bindings: Object.freeze({ created: resolved.created, reused: resolved.reused, derived: resolved.derived }),
 inventoryCheck: Object.freeze({ status: "passed" as const, seen: admitted.seen.length }), schemaValidation, });
 } /** Writes a validated pivot back to OEF bytes. Deterministic for a given
 * pivot, bindings and sidecars; refuses closed rather than writing a file * it cannot prove. */
