@@ -17,15 +17,22 @@ export interface OefModelFacts extends OefSubjectFacts {
 }
 function readOrganizations(root: XmlElement, subjects: readonly { id?: string; key: string }[], diagnostics: CodecDiagnostic[]) {
   const org = oefChildren(root, "organizations")[0];
-  const keys = new Map(subjects.map(s => [s.id, s.key]));
-  let languages = 0;
-  function item(node: XmlElement): OrganizationItem {
-    const ref = oefAttr(node, "identifierRef");
+  const keys = new Map<string, string>();
+  for (const subject of subjects) {
+    if (subject.id !== undefined) keys.set(subject.id, subject.key);
+  }
+  function resolveReference(ref: string | undefined) {
+    if (ref === undefined) return undefined;
     const reference = keys.get(ref);
-    if (ref !== undefined && reference === undefined) diagnostics.push({
+    if (reference === undefined) diagnostics.push({
       kind: "refused", code: "codec-occurrence-unresolved", path: "item/@identifierRef",
       message: "organization item must reference an element, relationship or view",
     });
+    return reference;
+  }
+  let languages = 0;
+  function item(node: XmlElement): OrganizationItem {
+    const reference = resolveReference(oefAttr(node, "identifierRef"));
     const labels = oefChildren(node, "label").map(label => {
       const lang = oefAttr(label, "lang");
       if (lang !== undefined) languages++;
