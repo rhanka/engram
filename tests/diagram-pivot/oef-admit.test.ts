@@ -6,6 +6,7 @@
 // a schema-valid extension point is preserved as a hash-pinned document
 // extension, never refused. A metadata-shaped construct the inventory does not
 // name is the A-O2 refusal, distinct from an out-of-scope construct.
+import { rows, hint } from "./sparx-o6b-witnesses.js";
 import { describe, expect, it } from "vitest";
 import { OEF_INVENTORY, entryFor } from "../../src/diagram-pivot/oef/oef-inventory.js";
 import { admitOef } from "../../src/diagram-pivot/oef/oef-admit.js";
@@ -16,7 +17,7 @@ const XSI = "http://www.w3.org/2001/XMLSchema-instance";
 const EXT = "urn:sparx:ext:sheet";
 const ENCODER = new TextEncoder();
 const doc = (body: string): string =>
-  `<model xmlns="${NS}" xmlns:xsi="${XSI}" xmlns:ext="${EXT}" identifier="m1" version="1">${body}</model>`;
+  `<model xmlns="${NS}" xmlns:xsi="${XSI}" xmlns:ext="${EXT}" identifier="m1" version="1" xsi:schemaLocation="${hint}">${body}</model>`;
 const admit = (body: string, strict = false) => admitOef(ENCODER.encode(doc(body)), { strict });
 const codes = (result: { status: string; diagnostics?: readonly { code: string; path?: string }[] }) =>
   result.status === "refused" ? (result.diagnostics ?? []).map((entry) => [entry.code, entry.path ?? ""]) : [];
@@ -93,6 +94,7 @@ const WITNESSES: Record<string, string> = {
   "oef-constraints": prop("constraint"),
   "oef-requirements": prop("requirement"),
 };
+for (const [id, , , , body] of rows) WITNESSES[id] = body;
 for (const name of "ApplicationCollaboration ApplicationComponent ApplicationEvent ApplicationFunction ApplicationInteraction ApplicationInterface ApplicationProcess ApplicationService Artifact Assessment BusinessActor BusinessCollaboration BusinessEvent BusinessFunction BusinessInteraction BusinessInterface BusinessObject BusinessProcess BusinessRole BusinessService Capability CommunicationNetwork Constraint Contract CourseOfAction DataObject Deliverable Device DistributionNetwork Driver Equipment Facility Gap Goal Grouping ImplementationEvent Junction Location Material Meaning Node Outcome Path Plateau Principle Product Representation Requirement Resource Stakeholder SystemSoftware TechnologyCollaboration TechnologyEvent TechnologyFunction TechnologyInteraction TechnologyInterface TechnologyProcess TechnologyService Value ValueStream WorkPackage".split(" ")) WITNESSES[`oef-element-type-${name}`] = `<element identifier="e1" xsi:type="${name}"/>`;
 for (const name of "Access Aggregation Assignment Association Composition Flow Influence Realization Serving Specialization Triggering".split(" ")) WITNESSES[`oef-relationship-type-${name}`] = `<relationship identifier="r1" xsi:type="${name}" source="e1" target="e2"/>`;
 

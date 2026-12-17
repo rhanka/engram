@@ -4,6 +4,7 @@
 // inventory, so a consistently wrong route fails here. Schema-digest
 // acquisition and the off-repository reconciliation record stay design
 // §3.1 rows (draft standing), asserted only through the pin comparisons.
+import { rows, hint } from "./sparx-o6b-witnesses.js";
 import { describe, expect, it } from "vitest";
 import { admitOef } from "../../src/diagram-pivot/oef/oef-admit.js";
 import { OEF_INVENTORY, OEF_INVENTORY_PINS, coverageFaults, inventoryDigestOf, inventoryStanding } from "../../src/diagram-pivot/oef/oef-inventory.js";
@@ -12,7 +13,7 @@ import { openDocumentExtensions } from "../../src/diagram-pivot/sparx-ext.js";
 import { readXml } from "../../src/diagram-pivot/xml-read.js";
 
 const NS = "http://www.opengroup.org/xsd/archimate/3.0/", XSI = "http://www.w3.org/2001/XMLSchema-instance", EXT = "urn:sparx:ext:sheet", ENC = new TextEncoder();
-const doc = (body: string): string => `<model xmlns="${NS}" xmlns:xsi="${XSI}" xmlns:ext="${EXT}" identifier="m1" version="1">${body}</model>`;
+const doc = (body: string): string => `<model xmlns="${NS}" xmlns:xsi="${XSI}" xmlns:ext="${EXT}" identifier="m1" version="1" xsi:schemaLocation="${hint}">${body}</model>`;
 const admit = (body: string, strict = false) => admitOef(ENC.encode(doc(body)), { strict });
 const codesOf = (r: { status: string; diagnostics?: readonly { code: string; path?: string }[] }) => r.status === "refused" ? (r.diagnostics ?? []).map((d) => [d.code, d.path ?? ""]) : [];
 const ACTOR = `<element identifier="e1" xsi:type="BusinessActor"/>`, SERVING = `<relationship identifier="r1" xsi:type="Serving" source="e1" target="e2"/>`;
@@ -45,7 +46,7 @@ const TYPE_ROWS: readonly Row[] = [
   ...ELEMENT_TYPES.map((name): Row => [`oef-element-type-${name}`, "projected", "elements#type", name, `<element identifier="e1" xsi:type="${name}"/>`]),
   ...RELATIONSHIP_TYPES.map((name): Row => [`oef-relationship-type-${name}`, "projected", "relations#type", name, `<relationship identifier="r1" xsi:type="${name}" source="e1" target="e2"/>`]),
 ];
-const ROWS: readonly Row[] = [...BASE_ROWS, ...TYPE_ROWS];
+const ROWS: readonly Row[] = [...BASE_ROWS, ...rows, ...TYPE_ROWS];
 
 describe("oef review round 1 (r1_)", () => {
   it("r1_independent witness records carry expected handling, target and preserved value, and mutate by name", () => {

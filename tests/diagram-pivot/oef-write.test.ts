@@ -8,6 +8,7 @@
 // needs the pinned schema set and an independent record and otherwise stays
 // draft), and the inventory check is the weaker internal check; one export
 // discriminator per inventory entry.
+import { ids, body, hint } from "./sparx-o6b-witnesses.js";
 import { describe, expect, it } from "vitest";
 import { validatePivotDocument } from "../../src/diagram-pivot/contract.js";
 import { geometryEntryDigest } from "../../src/diagram-pivot/carrier-facets.js";
@@ -26,7 +27,9 @@ const NS = "http://www.opengroup.org/xsd/archimate/3.0/", XSI = "http://www.w3.o
 const emptyState = (): CodecState => { const r = resolveSparxIds({ expect: EXPECT, presented: [] }); if (r.status !== "ok") throw new Error("empty state refused"); return r.state; }; const derived = (refs: readonly string[]): string => deriveSourceId(D, refs);
 type ProjOk = Extract<OefProjectionResult, { status: "ok" }>; const okProj = (bytes: Uint8Array, options: Parameters<typeof projectOef>[1] = {}): ProjOk => { const r = projectOef(bytes, options); if (r.status !== "ok") throw new Error(JSON.stringify(r.diagnostics)); return r; };
 const okWrite = (proj: ProjOk, options: Parameters<typeof writeOefProjection>[1] = {}): Extract<ReturnType<typeof writeOefProjection>, { status: "ok" }> => { const r = writeOefProjection(proj, options); if (r.status !== "ok") throw new Error(JSON.stringify(r.diagnostics)); return r; }; const roundTrip = (proj: ProjOk, wo: Parameters<typeof writeOefProjection>[1] = {}, ro: Parameters<typeof projectOef>[1] = {}) => ({ w: okWrite(proj, wo), again: okProj(okWrite(proj, wo).bytes, ro) });
-const norm = (p: PivotDocument): unknown => { const c = JSON.parse(JSON.stringify(p)) as { source: Record<string, unknown>; digests: Record<string, unknown>; metadata?: { provenance: Record<string, Record<string, unknown>> }[] }; delete c.source.entry; delete c.source.fingerprint; delete c.digests.document; for (const m of c.metadata ?? []) for (const k of Object.keys(m.provenance)) delete m.provenance[k]!.ref; return c; }; const clonePivot = (p: PivotDocument): PivotDocument => JSON.parse(JSON.stringify(p)) as PivotDocument;
+const norm = (p: PivotDocument): unknown => { const c = JSON.parse(JSON.stringify(p)) as { source: Record<string, unknown>; digests: Record<string, unknown>; metadata?: { provenance: Record<string, Record<string, unknown>> }[] }; delete c.source.entry; delete c.source.fingerprint; delete c.digests.document; for (const m of c.metadata ?? []) for (const k of Object.keys(m.provenance)) delete m.provenance[k]!.ref; return c; };
+type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
+const clonePivot = (p: PivotDocument): Mutable<PivotDocument> => JSON.parse(JSON.stringify(p));
 const DEFS = `<propertyDefinitions><propertyDefinition identifier="p1" type="string"><name>owner</name></propertyDefinition><propertyDefinition identifier="p-unused" type="number"><name xml:lang="en">budget</name></propertyDefinition></propertyDefinitions>`; const TYPED = `<property propertyDefinitionRef="p1"><value xml:lang="fr">a</value><value xml:lang="fr">b</value></property>`;
 const NOTES = `<documentation xml:lang="fr">Une</documentation><documentation xml:lang="fr">Deux</documentation><documentation xml:lang="en">A note</documentation>`; function derivedFile(): Uint8Array {
 const mR = oefModelRefs(), e1R = oefElementRefs("BusinessActor", 0), e2R = oefElementRefs("BusinessObject", 0), rR = oefRelationshipRefs("Serving", e1R, e2R, 0), dR = oefDiagramRefs("Application", 0), n1R = oefNodeRefs(dR, e1R, 0), n2R = oefNodeRefs(dR, e2R, 0), cR = oefConnectionRefs(dR, rR, n1R, n2R, 0); const body = `<name>Model</name>${DEFS}`
@@ -41,7 +44,7 @@ function foreignFile(): Uint8Array { const body = `<name>Shop</name>`
 + `<node identifier="foreign-napp" elementRef="foreign-app"><bounds x="120" y="0" width="30" height="30"/></node><node identifier="foreign-ndata" elementRef="foreign-data"><bounds x="120" y="50" width="30" height="30"/></node>` + `<node identifier="foreign-nos2" elementRef="foreign-os"><bounds x="200" y="0" width="20" height="20"/></node>`
 + `<connection identifier="foreign-comp-c" relationshipRef="foreign-comp" source="foreign-nhost" target="foreign-nos"><bendpoint x="15" y="15"/></connection>` + `<connection identifier="foreign-serve-c" relationshipRef="foreign-serve" source="foreign-napp" target="foreign-nhost"><bendpoint x="110" y="15"/><bendpoint x="105" y="20"/></connection></diagram>`;
 return enc.encode(`<model xmlns="${NS}" xmlns:xsi="${XSI}" xmlns:ext="${EXT}" identifier="foreign-model" version="2">${body}</model>`); }
-const EXPORT_CASES = [
+const EXPORT_CASES = [...ids,
   "oef-model", "oef-model-identifier", "oef-model-version", "oef-name", "oef-lang", "oef-documentation", "oef-properties", "oef-property", "oef-property-key", "oef-property-ref",
   "oef-property-inline", "oef-value", "oef-property-definitions", "oef-property-definition", "oef-property-definition-id", "oef-property-definition-type", "oef-elements", "oef-relationships", "oef-element", "oef-element-identifier",
   "oef-element-type", "oef-relationship", "oef-relationship-identifier", "oef-relationship-type", "oef-relationship-source", "oef-relationship-target", "oef-relationship-access", "oef-extension", "oef-alias", "oef-stereotype",
@@ -136,6 +139,9 @@ expect(r.status).toBe("refused"); if (r.status === "refused") expect(r.diagnosti
       + `<diagram identifier="mega-d1" viewpoint="Technology"><name>D1</name><node identifier="mega-o1" elementRef="mega-e1"/><connection identifier="mega-c1" relationshipRef="mega-r0" source="mega-o1" target="mega-o1"><bendpoint x="1" y="2"/></connection></diagram></model>`);
     const proj = okProj(mega, { state: emptyState() }), admitted = admitOef(okWrite(proj).bytes);
     expect(admitted.status).toBe("ok"); if (admitted.status !== "ok") return;
-    for (const id of EXPORT_CASES) expect(admitted.seen, id).toContain(id);
+    const wrapped = enc.encode(`<model xmlns="${NS}" xmlns:xsi="${XSI}" xsi:schemaLocation="${hint}" identifier="m"><name>ALPHA</name>${body}</model>`);
+    const modern = admitOef(okWrite(okProj(wrapped, { state: emptyState() })).bytes);
+    expect(modern.status).toBe("ok"); if (modern.status !== "ok") return;
+    for (const id of EXPORT_CASES) expect(ids.includes(id) ? modern.seen : admitted.seen, id).toContain(id);
   });
 });
