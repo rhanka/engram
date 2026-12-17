@@ -22,8 +22,8 @@ export function identityCheck(record: SectionRecord, shapes: readonly Shape[]) {
       occurrence && Object.hasOwn(ids.keyOf, occurrence) ? ids.keyOf[occurrence] : undefined,
     ];
     const keys = new Set(claims.filter((key): key is string => !!key));
-    const inconsistent = tags && ids.primary[tags.KEY] !== undefined
-      && (tags.FOREIGN_ID !== slideId + ":" + ids.primary[tags.KEY] || !ref || refs.get(ref) !== tags.KEY);
+    const inconsistent = tags && (!Object.hasOwn(ids.primary, tags.KEY)
+      || tags.FOREIGN_ID !== slideId + ":" + ids.primary[tags.KEY] || !ref || refs.get(ref) !== tags.KEY);
     if (keys.size > 1 || inconsistent) {
       for (const key of keys) seeds.add(key);
       seeds.add(localKey(foreignId));

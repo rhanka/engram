@@ -56,6 +56,27 @@ it("follows a swapped tag even if its bare markers are absent", () => {
   });
 });
 
+it("quarantines an unbound primary whose tag key is unknown to the section", () => {
+  const key = other.keyOf.a!;
+  const index = second.tagParts.findIndex(p => p.relId === "tag" + other.primary[key]);
+  const tag = second.tagParts[index]!;
+  const input = deck([{
+    ...first, objects: [...first.objects, second.objects[index]!], tagParts: [...first.tagParts, tag],
+  }]);
+  const local = new TextDecoder().decode(first.tagParts[0]!.bytes);
+  // Keep B's key, ID and matching markers but claim A's section and digest.
+  // "LA" encodes "X" in base32, so neither reference points to a known key.
+  const result = read(edit(input, xml => xml
+    .replace(/name="(SECTION|CARRIER_DIGEST)" val="[^"]+"/g, (_, field) =>
+      local.match(new RegExp('name="' + field + '" val="[^"]+"'))![0])
+    .replace(/(name="(?:OCCURRENCE|ENTITY)" val=")[^"]+/g, "$1LA"), tag.name));
+  assert(result.status === "ok");
+  expect(new Set(result.sections[0]!.quarantined)).toEqual(new Set([key, alias(key)]));
+  expect(changes(result)).toMatchObject({
+    status: "changed", diagnostics: [{ code: "codec-carrier-conflict" }], changeList: { changes: [] },
+  });
+});
+
 it("keeps every claim when a valid tag belongs to another section on the same slide", () => {
   const otherKey = other.keyOf.a!;
   const result = read(edit(deck([first, second]), xml => xml.replace(alt, "[engram:" + b + "]")
