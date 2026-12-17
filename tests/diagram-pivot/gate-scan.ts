@@ -33,7 +33,7 @@ function scan(text: string): Scan {
   let requires = false;
   const plain = (node: ts.Node): string | null => (ts.isStringLiteral(node) ? node.text : null);
   const visit = (node: ts.Node): void => {
-    if (ts.isImportDeclaration(node) || (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined)) {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier !== undefined) {
       const specifier = plain(node.moduleSpecifier);
       if (specifier !== null) found.push(specifier);
     } else if (ts.isCallExpression(node)) {

@@ -120,6 +120,7 @@
     "prebuild:server": "npm --prefix engram-memory run build",
     "build:server": "node scripts/gen-st-tokens.mjs --if-missing && npm run build:bundles --",
     "build:bundles": "node scripts/build-bundles.mjs",
+    "build:sparx-verify-runner": "node scripts/build-sparx-verify-runner.mjs",
     "build:studio": "node scripts/build-studio-app.mjs",
     "gen:sheet-browser-data": "node scripts/gen-sheet-browser-data.mjs",
     "refresh:tokens": "node scripts/gen-st-tokens.mjs",
