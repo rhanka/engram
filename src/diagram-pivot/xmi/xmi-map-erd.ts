@@ -1,3 +1,4 @@
+import { eaApplications, eaDiagrams } from "./xmi-ea-admit.js";
 // M4 — ERD projection of an admitted XMI 2.5.1 file (plan lot M4).
 import type { CodecDiagnostic, PivotClass, Refused } from "../port.js";
 import type { XmlElement } from "../xml-read.js";
@@ -57,11 +58,24 @@ function collect(root: XmlElement, keyOf: ReadonlyMap<string, string>, diags: Co
     el.children.forEach((c) => { if (typeof c !== "string") walk(c, nextOwner, nextDecl, scope); });
   };
   walk(root, undefined, false, new Map());
-  return { facts, models, partKeyOf, nodeKeyOf, typesOf };
+  const stereotypes = [...eaApplications(root, "EAUML"), ...eaApplications(root, "thecustomprofile")];
+  const bases = (name: string, key: string) => new Set(stereotypes.filter(e => localNameOf(e.name) === name).map(e => attr(e, key)!));
+  const pk = bases("PK", "base_Property"), fk = bases("FK", "base_Property"), entities = bases("entity", "base_Class");
+  if (eaDiagrams(root).length) {
+    if (facts.some(f => f.kind === "class" && !entities.has(f.sourceId))) diags.push(refusedDiag("graph-codec-out-of-scope", "entity", "expected ERD entity application"));
+    for (const ref of [...pk, ...fk]) if (!partKeyOf.has(ref)) diags.push(invalid("base_Property", "unresolved key attribute"));
+    const primitives = kids(root, "Extension").flatMap(e => kids(e, "primitivetypes"));
+    while (primitives.length) {
+      const type = primitives.pop()!, id = attr(type, "xmi:id");
+      primitives.push(...kids(type, "packagedElement"));
+      if (id) { models.set(id, type); typesOf.set(id, "uml:DataType"); nodeKeyOf.set(id, "primitive/" + nodeKeyOf.size); }
+    }
+  }
+  return { facts, models, partKeyOf, nodeKeyOf, typesOf, pk, fk };
 }
 
 function projectClass(
-  fact: Fact, models: ReadonlyMap<string, XmlElement>, partKeyOf: ReadonlyMap<string, string>, nodeKeyOf: ReadonlyMap<string, string>,
+  fact: Fact, pk: Set<string>, fk: Set<string>, models: ReadonlyMap<string, XmlElement>, partKeyOf: ReadonlyMap<string, string>, nodeKeyOf: ReadonlyMap<string, string>,
   typesOf: ReadonlyMap<string, string>, partOwnerOf: Map<string, string>, assocAttrs: Map<string, AssocAttrInfo>, diags: CodecDiagnostic[],
 ) {
   const parts: PivotPart[] = [], pkCols: string[] = [], ukCols: string[] = [];
@@ -71,11 +85,11 @@ function projectClass(
     const assoc = attr(prop, "association")?.trim();
     if (assoc !== undefined) { assocAttrs.set(pid, { assoc, ownerClassId: fact.sourceId }); return; }
     const partId = partKeyOf.get(pid)!, dt = resolveTypeRef(prop, path, models, diags, typesOf), mult = readMultiplicity(prop, path, diags);
-    const isID = boolAttr(prop, "isID", path, diags), isUnique = boolAttr(prop, "isUnique", path, diags);
+    const isID = pk.has(pid) || boolAttr(prop, "isID", path, diags), isUnique = boolAttr(prop, "isUnique", path, diags);
     const isDerived = boolAttr(prop, "isDerived", path, diags), isReadOnly = boolAttr(prop, "isReadOnly", path, diags);
     const defVal = attr(kids(prop, "defaultValue")[0], "value"), vis = attr(prop, "visibility")?.trim();
     partOwnerOf.set(pid, fact.key);
-    parts.push({ id: partId, name: attr(prop, "name") ?? "", attributes: { ...(dt !== undefined ? { datatype: dt.name, datatypeRef: nodeKeyOf.get(dt.id)! } : {}), ...(mult ? { nullable: mult.lower === 0n, multiplicity: mult.text } : {}), ...(isID ? { isID: true } : {}), ...(isUnique !== undefined ? { isUnique } : {}), ...(isDerived !== undefined ? { isDerived } : {}), ...(isReadOnly !== undefined ? { isReadOnly } : {}), ...(defVal !== undefined ? { defaultValue: defVal } : {}), ...(vis ? { visibility: vis } : {}) } });
+    parts.push({ id: partId, name: attr(prop, "name") ?? "", attributes: { ...(dt !== undefined ? { datatype: dt.name, datatypeRef: nodeKeyOf.get(dt.id)! } : {}), ...(mult ? { nullable: mult.lower === 0n, multiplicity: mult.text } : {}), ...(fk.has(pid) ? { isFK: true } : {}), ...(isID ? { isID: true } : {}), ...(isUnique !== undefined ? { isUnique } : {}), ...(isDerived !== undefined ? { isDerived } : {}), ...(isReadOnly !== undefined ? { isReadOnly } : {}), ...(defVal !== undefined ? { defaultValue: defVal } : {}), ...(vis ? { visibility: vis } : {}) } });
     if (isID) pkCols.push(partId); else if (isUnique) ukCols.push(partId);
   });
   const keys: ErdKeyEntry[] = [...(pkCols.length > 0 ? [{ id: erdKeyId(fact.key, pkCols), key: "pk", columns: pkCols, primary: true }] : []), ...ukCols.map((c) => ({ id: erdKeyId(fact.key, [c]), key: `uk-${c}`, columns: [c], primary: false }))];
@@ -96,7 +110,7 @@ export function projectXmiErd(admitted: XmiAdmitResult, options: XmiErdOptions =
     const diags: CodecDiagnostic[] = [], { byKey: sheets, all: allSheets } = indexSheets(root, diags), keyOf = new Map<string, string>();
     for (const b of admitted.bindings ?? []) if (b.dialect === "xmi-2.5.1" && b.extender === "xmi") keyOf.set(b.sourceId, b.pivotKey);
     for (const b of admitted.bound ?? []) keyOf.set(b.sourceId, b.pivotKey);
-    const { facts, models, partKeyOf, nodeKeyOf, typesOf } = collect(root, keyOf, diags);
+    const { facts, models, partKeyOf, nodeKeyOf, typesOf, pk, fk } = collect(root, keyOf, diags);
     const elements: PivotElement[] = [], relations: PivotRelation[] = [], viewRelations: XmiViewRelationFact[] = [], sources: XmiMetadataSource[] = [];
     const consumed = new Set<XmiSheet>(), entityOf = new Map<string, string>(), classOf = new Map<string, string>(), relationOf = new Map<string, string>();
     const keysByEntity = new Map<string, readonly ErdKeyEntry[]>(), partOwnerOf = new Map<string, string>(), assocAttrs = new Map<string, AssocAttrInfo>(), usedAssocAttrs = new Map<string, string>();
@@ -105,7 +119,7 @@ export function projectXmiErd(admitted: XmiAdmitResult, options: XmiErdOptions =
       entityOf.set(f.sourceId, f.key);
       if (f.kind === "package") { const vis = attr(f.el, "visibility")?.trim(); elements.push({ entity: f.key, ...(f.owner ? { owner: f.owner } : {}), profile: XMI_ERD_PROFILE, type: "package", name: f.name, attributes: { ...(vis ? { visibility: vis } : {}) }, parts: [] }); }
       else if (f.kind === "enumeration") elements.push({ entity: f.key, ...(f.owner ? { owner: f.owner } : {}), profile: XMI_ERD_PROFILE, type: "enumeration", name: f.name, attributes: { literals: literalFacts(f.el, f.pos, nodeKeyOf, diags) }, parts: [] });
-      else { classOf.set(f.sourceId, f.key); const built = projectClass(f, models, partKeyOf, nodeKeyOf, typesOf, partOwnerOf, assocAttrs, diags); elements.push(built.element); keysByEntity.set(f.key, built.keys); }
+      else { classOf.set(f.sourceId, f.key); const built = projectClass(f, pk, fk, models, partKeyOf, nodeKeyOf, typesOf, partOwnerOf, assocAttrs, diags); elements.push(built.element); keysByEntity.set(f.key, built.keys); }
       sources.push({ subject: subjectOf("entity", f.key), kind: "entity", parts: [{ element: f.el, ref: `model[${f.pos}]` }, ...matched.map((s) => ({ element: s.element, ref: s.ref }))] });
     }
     for (const f of facts.filter((o) => o.kind === "assoc")) {

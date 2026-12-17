@@ -1,3 +1,4 @@
+import { eaApplications } from "./xmi/xmi-ea-admit.js";
 // Local M7 evidence only. A foreign file has no M6 baseline carrier. Import
 // through admission and the profile projector, keeping bindings in memory.
 import { canonicalBytes } from "../ontology-guardian/canonical.js";
@@ -21,7 +22,8 @@ type Projection = XmiArchiProjection | XmiErdProjection;
 function definitions(root: XmlElement) {
   const ids: [string, string][] = [];
   function visit(el: XmlElement) {
-    const id = attr(el, "xmi:id");
+    // Include lexical xmi:id in embedded profiles with a local XMI binding.
+    const id = attr(el, "xmi:id") ?? el.attributes.find(a => a.name === "xmi:id")?.value;
     if (id !== undefined) ids.push([elementKey(el), id]);
     for (const child of el.children) if (typeof child !== "string") visit(child);
   }
@@ -46,7 +48,7 @@ function observe(root: XmlElement, p: Projection) {
   const repeats = [...drawings.values()].filter(views => new Set(views).size > 1);
   const boxes = new Map<string, string>(), waypoints = new Map<string, string>();
   for (const view of p.placements) for (const [occ, placement] of Object.entries(view.placements)) {
-    const key = canonicalBytes([view.view, occ, refs.get(occ)]);
+    const key = canonicalBytes([view.view, occ, refs.get(occ.split(/\/(?:label|ea)\b/)[0]!)]);
     if ("box" in placement) boxes.set(key, canonicalBytes(placement.box));
     else placement.waypoints.forEach((point, i) => waypoints.set(`${key}/${i}`, canonicalBytes(point)));
   }
@@ -86,7 +88,7 @@ export function runXmiM7(bytes: Uint8Array) {
   const { root, bindings, holder, target } = admitted;
   const archi = projectXmiArchi(admitted);
   // A broken explicitly marked ArchiMate model must not fall through to ERD.
-  const marked = indexSheets(root, []).all.some(({ element }) =>
+  const marked = eaApplications(root, "ArchiMate3").length > 0 || indexSheets(root, []).all.some(({ element }) =>
     /^archimate/i.test(attr(kids(element, "properties")[0], "stereotype") ?? attr(element, "type") ?? ""));
   const project = archi.status === "ok" || marked ? projectXmiArchi : projectXmiErd;
   const pivot = project === projectXmiArchi ? archi : projectXmiErd(admitted);
