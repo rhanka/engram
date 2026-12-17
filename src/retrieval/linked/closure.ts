@@ -48,7 +48,8 @@ function ordered<T>(map: Map<string, T>): Map<string, T> {
 export function resolveClosure(request: ClosureRequest): Closure {
   const { mode, allowedExport, audience, visible, external } = request;
   if (mode !== "closure" && mode !== "exact-list") throw new LinkedRefusal("invalid_input");
-  const allowed = new Set<string>();
+  // Only authorized keys exist in this map. Undefined means missing, null means duplicate.
+  const allowed = new Map<string, CatalogMember | null | undefined>();
   const catalog = new Map<string, Map<string, string>>();
   for (const key of allowedExport) {
     if (!audience.has(key) || !visible.has(key)) continue;
@@ -57,16 +58,16 @@ export function resolveClosure(request: ClosureRequest): Closure {
     const entries = catalog.get(namespace) ?? new Map<string, string>();
     entries.set(entryId, key);
     catalog.set(namespace, entries);
-    allowed.add(key);
+    allowed.set(key, undefined);
   }
   function endpoint(key: string) {
     const { namespace, entryId } = parseKey(key);
     return catalog.get(namespace)?.get(entryId);
   }
 
-  const members = new Map<string, CatalogMember | null>();
   for (const member of request.members) {
-    if (allowed.has(member.key)) members.set(member.key, members.has(member.key) ? null : member);
+    const { key } = member;
+    if (allowed.has(key)) allowed.set(key, allowed.get(key) === undefined ? member : null);
   }
   const project = (keys: readonly string[]) => [...new Set(keys.filter(key => allowed.has(key)))];
   const roots = project(request.roots), overlays = project(request.overlays ?? []);
@@ -79,7 +80,7 @@ export function resolveClosure(request: ClosureRequest): Closure {
 
   // Set iteration includes appended keys, visiting even cyclic dependencies just once.
   for (const owner of pending) {
-    const member = members.get(owner);
+    const member = allowed.get(owner);
     if (member === undefined) { missing.add(owner); continue; }
     if (member === null) { conflicts.add(owner); continue; }
     const { namespace, entryId } = parseKey(owner);
@@ -95,24 +96,24 @@ export function resolveClosure(request: ClosureRequest): Closure {
     }
 
     const targets = new Set<string>();
-    function include(keys: (string | undefined)[], required = true): boolean {
-      if (!keys.every((key): key is string => key !== undefined && allowed.has(key))) return false;
-      const absent = keys.filter(key => !members.has(key) && !external?.has(key));
-      if (required) for (const key of absent) missing.add(key);
-      if (absent.length) return false;
+    function include(keys: string[], required = true): boolean {
+      const incomplete = keys.some(key => allowed.get(key) === undefined && !external?.has(key));
+      // Queue both required endpoints so a missing sibling cannot hide other failures.
+      if (incomplete && !required) return false;
       for (const key of keys) {
         targets.add(key);
         if (selected.has(key)) continue;
         if (mode === "exact-list" || external?.has(key)) stubs.add(key);
         if (!external?.has(key)) pending.add(key);
       }
-      return true;
+      return !incomplete;
     }
-    for (const { target, required } of member.citations ?? []) include([target], required);
+    for (const { target, required } of member.citations ?? []) if (allowed.has(target)) include([target], required);
     const offsets = new Map<string, number>();
     for (const row of member.cross ?? []) {
       const { source, target } = row;
-      if (!include([endpoint(source), endpoint(target)], row.required)) continue;
+      const from = endpoint(source), to = endpoint(target);
+      if (!from || !to || !include([from, to], row.required)) continue;
       const block = row.block, offset = offsets.get(block) ?? 0;
       offsets.set(block, offset + 1);
       for (const direction of ["out", "in"] as const) {
@@ -125,9 +126,7 @@ export function resolveClosure(request: ClosureRequest): Closure {
     dependencies.set(owner, [...targets].sort());
   }
   if (conflicts.size || missing.size) throw new ClosureRefusal([...conflicts].sort(), [...missing].sort());
-  for (const list of incidents.values()) {
-    list.sort((a, b) => a.owner < b.owner ? -1 : a.owner > b.owner ? 1 : 0);
-  }
+  for (const list of incidents.values()) list.sort((a, b) => a.owner < b.owner ? -1 : a.owner > b.owner ? 1 : 0);
   return {
     roots, overlays, pins: [...ordered(pins).values()], stubs: [...stubs].sort(),
     dependencies: ordered(dependencies), incidents: ordered(incidents), diagnostics: { entryCount: pins.size },
