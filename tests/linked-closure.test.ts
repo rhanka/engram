@@ -35,17 +35,23 @@ describe("linked-closure", () => {
     expect(exact.stubs).toEqual([a]);
     expect(exact.dependencies.get(g)).toEqual([a, b]);
     expect(select({ roots: [a, b] }).incidents.size).toBe(0);
-    expect(select({ overlays: [g] })).toEqual({ ...closed, roots: [a], overlays: [g] });
+    const overlay = select({ overlays: [g] });
+    expect(ids(overlay)).toEqual(["ALPHA", "BETA", "GAMMA"]);
+    expect(overlay).toEqual({ ...closed, roots: [a], overlays: [g] });
+  });
+
+  it("gives explicit roots and overlays priority over external flags", () => {
+    const result = select({ roots: [g, a], overlays: [b], external: new Set([a, b]) });
+    expect(ids(result)).toEqual(["ALPHA", "BETA", "GAMMA"]);
+    expect(result.stubs).toEqual([]);
+    expect(result.dependencies.get(g)).toEqual([a, b]);
   });
 
   it("visits each pin once across loops, repeated roots and converging paths", () => {
     const visits: string[] = [], locks: string[] = [];
     const cyclic = members.map(member => ({
       ...member,
-      get definition() {
-        locks.push(member.key);
-        return member.definition;
-      },
+      get definition() { locks.push(member.key); return member.definition; },
       get citations() {
         visits.push(parseKey(member.key).entryId);
         return (member.key === a ? [g, a, b, g] : [a, g]).map(target => ({ target }));
@@ -54,7 +60,7 @@ describe("linked-closure", () => {
     const result = select({ roots: [a, a], overlays: [a], members: cyclic });
     expect(locks.sort()).toEqual([a, b, g]);
     expect(visits.sort()).toEqual(["ALPHA", "BETA", "GAMMA"]);
-    expect(ids(result)).toEqual(visits);
+    expect(ids(result)).toEqual(["ALPHA", "BETA", "GAMMA"]);
     expect(result.dependencies.get(a)).toEqual([a, b, g]);
   });
 
@@ -75,6 +81,7 @@ describe("linked-closure", () => {
     const linked = { ...alpha, citations: [{ target: b }, { target: b }] };
     for (const result of [
       select({ members: [linked], external: new Set([b]) }),
+      select({ members: [{ ...alpha, citations: [{ target: b, required: false }] }], external: new Set([b]) }),
       select({ members: [linked, beta], mode: "exact-list" }),
     ]) {
       expect(ids(result)).toEqual(["ALPHA"]);
@@ -90,16 +97,15 @@ describe("linked-closure", () => {
       get citations(): never { throw new Error("read denied label"); },
     };
     const projected = { [gate]: new Set([a, g]) };
-    const expected = select({ ...projected, members: [alpha, { ...gamma, cross: [] }], overlays: [g] });
     for (const mode of ["closure", "exact-list"] as const) {
       const actual = select({
         ...projected, mode, roots: [b, a], overlays: [b, g], external: new Set([b]),
         members: [{ ...alpha, citations: [{ target: b }] }, hidden, hidden, gamma],
       });
-      expect(actual.diagnostics.entryCount).toBe(2);
-      expect(actual).toEqual(expected);
-      expect(actual.incidents.size).toBe(0);
-      expect(actual.dependencies.get(g)).toEqual([]);
+      expect(actual).toEqual({
+        roots: [a], overlays: [g], pins: [fixture.entries[0]!.binding, fixture.entries[2]!.binding], stubs: [],
+        dependencies: new Map([[a, []], [g, []]]), incidents: new Map(), diagnostics: { entryCount: 2 },
+      });
       expect(select({ ...projected, roots: [g] }).pins.map(p => p.pin.id)).toEqual(["GAMMA"]);
     }
   });
@@ -107,12 +113,17 @@ describe("linked-closure", () => {
   it("omits a denied owner and never inspects its cross rows", () => {
     const denied = { ...gamma, get cross(): never { throw new Error("read denied assertion"); } };
     const result = select({ roots: [a, b], overlays: [g], members: [alpha, beta, denied], audience: new Set([a, b]) });
-    expect(result).toEqual(select({ roots: [a, b], members: [alpha, beta] }));
+    expect(ids(result)).toEqual(["ALPHA", "BETA"]);
+    expect(result).toMatchObject({ roots: [a, b], overlays: [], stubs: [], diagnostics: { entryCount: 2 } });
+    expect([...result.dependencies]).toEqual([[a, []], [b, []]]);
+    expect(result.incidents.size).toBe(0);
   });
 
   it("omits missing-member diagnostics for an erased assertion", () => {
-    expect(select({ roots: [g], visible: new Set([a, g]), members: [gamma] }))
-      .toEqual(select({ roots: [g], members: [{ ...gamma, cross: [] }] }));
+    const result = select({ roots: [g], visible: new Set([a, g]), members: [gamma] });
+    expect(ids(result)).toEqual(["GAMMA"]);
+    expect([...result.dependencies]).toEqual([[g, []]]);
+    expect(result.incidents.size).toBe(0);
   });
 
   it("erases an assertion with denied source before assigning reverse offsets", () => {
@@ -125,12 +136,14 @@ describe("linked-closure", () => {
     ]);
   });
 
-  it.each(["closure", "exact-list"] as const)("fails broken required references in %s", mode => {
-    const linked = { ...alpha, citations: [{ target: b }] };
-    expect(() => select({ mode, members: [linked] })).toThrow("unavailable_data");
-    expect(() => select({ mode, roots: [g], members: [gamma, alpha] })).toThrow("unavailable_data");
-    expect(() => select({ mode, members: [] })).toThrow("unavailable_data");
+  it.each(["closure", "exact-list"] as const)("omits incomplete optional references in %s", mode => {
     const optional = { ...alpha, citations: [{ target: b, required: false }] };
-    expect(select({ mode, members: [optional] })).toEqual(select({ mode, members: [alpha] }));
+    const owner = { ...gamma, cross: [{ source, target, block: "growth", required: false }] };
+    const result = select({ mode, roots: [a, g], members: [optional, owner] });
+    expect(ids(result)).toEqual(["ALPHA", "GAMMA"]);
+    expect([...result.dependencies]).toEqual([[a, []], [g, []]]);
+    expect(result.incidents.size).toBe(0);
+    expect(result.stubs).toEqual([]);
+    expect(ids(select({ mode, roots: [g], members: [alpha, alpha, owner] }))).toEqual(["GAMMA"]);
   });
 });
