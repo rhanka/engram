@@ -19,15 +19,16 @@ const SANCTIONED_MATRIX = resolve(SOURCE, "../ontology-guardian/diagram-matrix-d
 const SANCTIONED_ALL = [SANCTIONED, SANCTIONED_MATRIX].sort();
 const PPTX = Object.keys(import.meta.glob("../../src/diagram-pivot/pptx/**/*", { query: "?raw" }))
   .map((path) => path.slice("../../src/diagram-pivot/".length));
-const FILES = ["carrier-json/codec.ts", "export.ts", "import.ts", ...PPTX];
+const FILES = ["carrier-json/codec.ts", "export.ts", "import.ts", "composition-read.ts", ...PPTX];
 
 const DENIED = [
   /^node:/, /^@sentropic\//, /^@h2a\//, /^h2a/, /dossier/, /^https?:/,
   /^(?:undici|axios|ws|node-fetch|got)$/, /design-system/, /@ds\//,
 ];
 const SPECIFIER = /\bfrom\s+["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']\s*\)|\bimport\s+["']([^"']+)["']/g;
+const NODE_SCHEME = /["'`]node:/;
 const DENIED_TEXT = [
-  /\bprocess\s*\./, /\bprocess\.env\b/, /\bDate\.now\b/, /\bnew Date\b/,
+  NODE_SCHEME, /\bprocess\s*\./, /\bprocess\.env\b/, /\bDate\.now\b/, /\bnew Date\b/,
   /\bMath\.random\b/, /\brandomUUID\b/, /\brandomBytes\b/, /\bfetch\s*\(/,
   /\brequire\s*\(/, /\bglobalThis\b/, /\bsetTimeout\b/, /\bsetInterval\b/,
 ];
@@ -89,7 +90,7 @@ function reachable(): Reached {
   };
 }
 
-describe("codec-purity: carrier-json and PPTX", () => {
+describe("codec-purity: carrier-json, composition and PPTX", () => {
   it("reads every new codec module", () => {
     expect(PPTX).toContain("pptx/opc.ts");
     for (const name of FILES) expect(typeof readFileSync(join(SOURCE, name), "utf8")).toBe("string");
@@ -108,8 +109,12 @@ describe("codec-purity: carrier-json and PPTX", () => {
   it("reads no clock, randomness, environment or timer", () => {
     for (const [file, text] of reachable().scanned) {
       for (const pattern of DENIED_TEXT) expect(text, `${file} matches ${pattern}`).not.toMatch(pattern);
-      expect(text, `${file} requires a module`).not.toContain("node:");
     }
+  });
+
+  it("distinguishes Node module strings from typed parameters", () => {
+    expect("node: XmlElement").not.toMatch(NODE_SCHEME);
+    for (const quote of ["'", '"', "`"]) expect(quote + "node:fs" + quote).toMatch(NODE_SCHEME);
   });
 
   it("catches side-effect imports", () => {
@@ -122,6 +127,8 @@ describe("codec-purity: carrier-json and PPTX", () => {
     expect(reached.size).toBeGreaterThan(FILES.length);
     expect(reached.has(join(SOURCE, "carrier.ts"))).toBe(true);
     expect(reached.has(join(SOURCE, "diff.ts"))).toBe(true);
+    expect(reached.has(join(SOURCE, "composition-schema.ts"))).toBe(true);
+    expect(reached.has(join(SOURCE, "schema/focus-composition.v1.schema.json"))).toBe(true);
   });
 
   it("r3_purity_escape names the sanctioned twin and refuses every other escape", () => {
