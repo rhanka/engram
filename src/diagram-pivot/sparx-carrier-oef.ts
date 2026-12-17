@@ -4,19 +4,22 @@
 // elements, after every element record, so foreign readers meet it last; its two `engram_*` properties
 // stripped from the normal projection, in strict mode included. The carrier's own element, its documentation
 // and the stripped properties are also discounted from the admission observations, or oef-map's drop guards
-// would report a dropped fact. D4 rule 8 keeps the carrier only when the written bytes prove it: a model the
-// self-check cannot round-trip exports with no claim, never with a false one.
+// would report a dropped fact. D4 rule 8 keeps the carrier only when the written bytes prove it: an export that
+// asked for a carrier and cannot round-trip it is refused, never silently returned without a claim. The read-side
+// join that rebuilds records from the observed elements lives beside this module, in `sparx-carrier-oef-join.ts`.
 import { invalid, isRecord, refuse } from "./check-internal.js"; import type { CodecDiagnostic, Refused } from "./port.js";
 import { readXml, type XmlElement } from "./xml-read.js"; import { deriveSourceId } from "./sparx-ids.js"; import type { SparxBindingDialect } from "./sparx-ids-dup.js";
 import { SPARX_CARRIER_NAME, sparxViewId, type SparxCarrierEnvelope } from "./sparx-carrier.js"; import { sealSparxCarrier } from "./sparx-carrier-seal.js"; import type { CarrierSemanticSubgraph } from "./carrier-projection.js";
 import { frameSparxCarrier, readSparxCarrier, recognisesSparxCarrier } from "./sparx-carrier-read.js";
-import { SPARX_TAG_HASH, SPARX_TAG_ID, checkReservedTags, extractSparxTags, isReservedTagName, reservedTagsIn, sparxRowHash, type SparxCarrierTags } from "./sparx-carrier-tags.js";
-import { normaliseCarrierTags, normaliseCarrierText, normaliseSparxSubject, type SparxNormalisedSubject } from "./sparx-carrier-normalise.js";
+import { SPARX_TAG_HASH, SPARX_TAG_ID, isReservedTagName, paddedReservedNames, sparxRowHash } from "./sparx-carrier-tags.js";
+import { normaliseCarrierText, normaliseSparxSubject, type SparxNormalisedSubject } from "./sparx-carrier-normalise.js";
 import { occurrenceKey } from "./keys.js"; import { mismatch } from "./carrier-types.js";
 import type { PivotElement, PivotRelation } from "./contract-fields.js"; import type { PivotMetadataEntry } from "./metadata-fields.js";
 import { OEF_NAMESPACE } from "./oef/oef-detect.js"; import type { OefObservation } from "./oef/oef-inventory.js";
 import { oefAttr, oefChildren, oefText, type OefPropertyFact } from "./oef/oef-props.js";
 import { xAttr, xEl, XSI_NS, type XEl } from "./oef/oef-write-views.js"; import type { OefProjectionResult } from "./oef/oef-map.js";
+import { verifyOefCarrierRecords, type OefCarrierObserved } from "./sparx-carrier-oef-join.js";
+export { verifyOefCarrierRecords }; export type { OefCarrierObserved };
 
 const DIALECT: SparxBindingDialect = "exchange-3.1", local = (name: string): string => name.slice(name.indexOf(":") + 1);
 const childText = (el: XmlElement, name: string): string | undefined => { const kid = oefChildren(el, name)[0]; return kid === undefined ? undefined : oefText(kid); };
@@ -31,7 +34,6 @@ const collectOf = (root: XmlElement, wrap: string, item: string): readonly XmlEl
 /** D1: reserved name plus header marker on the element's documentation, never the name alone (N2). */
 export interface OefCarrierExtraction { readonly status: "missing" | "ok" | "unverified"; readonly envelope?: SparxCarrierEnvelope; readonly diagnostics: readonly CodecDiagnostic[]; readonly elementNodes: ReadonlySet<XmlElement>; readonly ids: ReadonlySet<string> }
 export interface OefCarrierPlan { readonly envelope: SparxCarrierEnvelope; readonly framed: string; readonly id: string; readonly tagsByRef: ReadonlyMap<string, { readonly engram_id: string; readonly engram_hash: string }> }
-export interface OefCarrierObserved { readonly elements: readonly PivotElement[]; readonly relations: readonly PivotRelation[]; readonly metadata: readonly PivotMetadataEntry[]; readonly elementNodes: readonly XmlElement[]; readonly relationNodes: readonly XmlElement[] }
 export interface OefCarrierReprojection extends OefCarrierObserved { readonly status: "ok"; readonly carrier?: SparxCarrierEnvelope | undefined }
 
 /** M1/D1: the reserved name and the header marker, before counting, stereotype and metadata projection. */
@@ -75,7 +77,8 @@ export function planOefCarrier(input: { readonly elements: readonly PivotElement
     const records = [...input.elements.map((record) => ({ kind: "element" as const, record, ref: record.entity })), ...input.relations.map((record) => ({ kind: "connector" as const, record, ref: record.relation }))];
     if (records.length === 0) return refuse([invalid("input", "the model carries no record for a carrier")]);
     const entries = new Map((input.metadata ?? []).map((entry) => [entry.subject, entry] as const)), viewId = sparxViewId(records.map((r) => r.ref));
-    for (const r of records) { const entry = entries.get(subjectOf(labelOf(r.kind), r.ref)); if (entry !== undefined && reservedTagsIn(entry.fields).length > 0) { const chk = checkReservedTags(entry.fields.taggedValues ?? []); if (chk.status !== "ok") return chk; } }
+    for (const r of records) { const entry = entries.get(subjectOf(labelOf(r.kind), r.ref)), named = paddedReservedNames(entry?.fields, Object.keys(r.record.attributes).filter((key) => key !== "description" && key !== "accessType"));
+      if (named.length > 0) return refuse(named.map((name) => invalid(`${labelOf(r.kind)}[${r.ref}]`, `the name ${name} is reserved to the carrier, padding included`))); }
     const tagsByRef = new Map<string, { engram_id: string; engram_hash: string }>(), rows: { recordRef: string; kind: "element" | "connector"; engram_hash: string }[] = [];
     for (const r of records) {
       const minted = occurrenceKey({ viewId, recordRef: r.ref, n: 0 }); if (minted.status !== "ok") return minted;
@@ -104,49 +107,6 @@ export function withOefCarrierElement(plan: OefCarrierPlan | undefined, elements
   return [...elements, xEl("element", [xAttr("identifier", plan.id), xAttr("xsi:type", "Artifact", XSI_NS)], [xEl("name", [], [SPARX_CARRIER_NAME]), xEl("documentation", [], [plan.framed])])];
 }
 
-const attrOf = (el: XEl, name: string): string | undefined => el.attributes.find((a) => a.namespaceURI === null && local(a.name) === name)?.value;
-const xChildText = (el: XEl, name: string): string | undefined => { const kid = el.children.find((c): c is XEl => typeof c !== "string" && local(c.name) === name); return kid === undefined ? undefined : kid.children.filter((c): c is string => typeof c === "string").join(""); };
-/** D4 rule 8 fallback: the same tree with the carrier tags and the carrier element taken back out. */
-export function withoutOefCarrier(root: XEl): XEl {
-  const strip = (el: XEl): XEl => ({ ...el, children: el.children.flatMap((c): (string | XEl)[] => {
-    if (typeof c === "string") return [c];
-    if (local(c.name) === "element" && xChildText(c, "name") === SPARX_CARRIER_NAME && recognisesSparxCarrier(SPARX_CARRIER_NAME, normaliseCarrierText(xChildText(c, "documentation") ?? ""))) return [];
-    if (local(c.name) !== "properties") return [strip(c)];
-    const kept = c.children.filter((one) => typeof one === "string" || !reservedKey(attrOf(one, "key")));
-    if (kept.length === c.children.length) return [c];
-    return kept.some((one) => typeof one !== "string") ? [{ ...c, children: kept.map((one) => (typeof one === "string" ? one : strip(one))) }] : [];
-  }) });
-  return strip(root);
-}
-
-const tagsOfNode = (node: XmlElement): SparxCarrierTags => extractSparxTags(oefChildren(node, "properties").flatMap((props) => oefChildren(props, "property")).map((p) => ({ name: (oefAttr(p, "key") ?? "").trim(), value: oefAttr(p, "value") ?? "" })));
-
-/** D3 join + D4 over the observed side: every sealed row reads present, or the check refuses. */
-export function verifyOefCarrierRecords(envelope: SparxCarrierEnvelope, observed: OefCarrierObserved): { readonly status: "ok" } | Refused {
-  try {
-    const diags: CodecDiagnostic[] = [], rows = new Map(envelope.rows.map((row) => [row.engram_id, row] as const)), tuples = new Map(envelope.carrier.tuples.map((t) => [t.key, t] as const));
-    const entries = new Map(observed.metadata.map((entry) => [entry.subject, entry] as const)), claimed = new Set<string>(), carried = new Set(observed.elements.map((el) => el.entity));
-    const units = [...observed.elementNodes.map((node, i) => ({ kind: "element" as const, node, element: observed.elements[i], relation: undefined })), ...observed.relationNodes.map((node, i) => ({ kind: "connector" as const, node, element: undefined, relation: observed.relations[i] }))];
-    for (const unit of units) {
-      const seen = normaliseCarrierTags(tagsOfNode(unit.node)), source: PivotElement | PivotRelation | undefined = unit.element ?? unit.relation;
-      if (source === undefined) { diags.push(invalid(`carrier.rows[${unit.kind}]`, "an observed record is absent from the projection")); continue; }
-      const key = unit.kind === "element" ? (source as PivotElement).entity : (source as PivotRelation).relation, at = `carrier.rows[${key}]`;
-      if (seen.ids.length !== 1 || seen.hashes.length !== 1) { diags.push(invalid(at, "an observed record carries one engram_id and one engram_hash")); continue; }
-      const id = seen.ids[0]!.value, row = rows.get(id), tuple = tuples.get(id);
-      if (row === undefined || tuple === undefined) { diags.push(invalid(at, "the observed engram_id names no sealed row and tuple")); continue; }
-      if (row.kind !== unit.kind) { diags.push(invalid(at, `the observed record is a ${unit.kind} where the row seals a ${row.kind}`)); continue; }
-      if (claimed.has(id)) { diags.push(invalid(at, "two observed records claim one sealed row")); continue; }
-      claimed.add(id); if (seen.hashes[0]!.value !== row.engram_hash) diags.push(invalid(at, "the observed engram_hash disagrees with the row"));
-      if (unit.kind === "connector" && (source as PivotRelation).ends.some((end) => !carried.has(end.entity))) diags.push(invalid(at, "a connector end joins no carried element"));
-      const entry = entries.get(subjectOf(labelOf(unit.kind), key)), normalised = normaliseSparxSubject({ kind: unit.kind, engram_id: id, record: source, ...(entry === undefined ? {} : { entry }), tags: seen });
-      if (hashOf(normalised) !== row.engram_hash) diags.push(invalid(at, "the rebuilt record hash disagrees with the row"));
-    }
-    const records = observed.elements.length + observed.relations.length;
-    if (records !== envelope.rows.length || claimed.size !== envelope.rows.length) diags.push(invalid("carrier.rows", "observed records and sealed rows are not one-to-one"));
-    return diags.length > 0 ? refuse(diags) : { status: "ok" };
-  } catch { return refuse([invalid("carrier", "the carrier records could not be verified")]); }
-}
-
 /** D4 rule 8: the written bytes, re-projected, must read every sealed record present. */
 export function makeOefCarrierReproject(project: (bytes: Uint8Array) => OefProjectionResult): (bytes: Uint8Array) => OefCarrierReprojection | Refused {
   return (bytes) => {
@@ -171,9 +131,10 @@ export function sparxOefSelfCheck(input: { readonly bytes: Uint8Array; readonly 
   } catch { return refuse([invalid("carrier", "the export self-check could not run")]); }
 }
 
-/** Writer hook: the carrier is kept only when the bytes just written prove it, otherwise no claim is made. */
-export function oefCarrierBytes(input: { readonly bytes: Uint8Array; readonly plan?: OefCarrierPlan; readonly project: (bytes: Uint8Array) => OefProjectionResult; readonly rewrite: () => Uint8Array | undefined }): Uint8Array {
-  if (input.plan === undefined) return input.bytes;
+/** Writer hook: the carrier is kept only when the bytes just written prove it; an asked-for carrier that
+ * cannot be proven refuses the export instead of being written without a claim (D4 rule 8). */
+export function oefCarrierBytes(input: { readonly bytes: Uint8Array; readonly plan?: OefCarrierPlan; readonly project: (bytes: Uint8Array) => OefProjectionResult }): { readonly status: "ok"; readonly bytes: Uint8Array } | Refused {
+  if (input.plan === undefined) return { status: "ok", bytes: input.bytes };
   const check = sparxOefSelfCheck({ bytes: input.bytes, envelope: input.plan.envelope, reproject: makeOefCarrierReproject(input.project) });
-  return check.status === "ok" ? input.bytes : input.rewrite() ?? input.bytes;
+  return check.status === "ok" ? { status: "ok", bytes: input.bytes } : refuse(check.diagnostics);
 }

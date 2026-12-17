@@ -9,8 +9,7 @@ import { writeOefProjection, type OefWriteResult } from "../../src/diagram-pivot
 import { runOefSyntheticGate } from "../../src/diagram-pivot/oef/oef-gate.js";
 import { OEF_INVENTORY } from "../../src/diagram-pivot/oef/oef-inventory.js";
 import { syntheticOefXml } from "../../src/diagram-pivot/oef/oef-gate-witnesses.js";
-import { extractOefCarrier, makeOefCarrierReproject, sparxOefSelfCheck, verifyOefCarrierRecords, withoutOefCarrier } from "../../src/diagram-pivot/sparx-carrier-oef.js";
-import { xAttr, xEl } from "../../src/diagram-pivot/oef/oef-write-views.js";
+import { extractOefCarrier, makeOefCarrierReproject, sparxOefSelfCheck, verifyOefCarrierRecords } from "../../src/diagram-pivot/sparx-carrier-oef.js";
 
 const enc = new TextEncoder(), dec = (b: Uint8Array): string => new TextDecoder().decode(b);
 const CARRIER = { carrier: true } as const;
@@ -80,16 +79,17 @@ it("reads a corrupted carrier as carrier-unverified, never as an ordinary record
   expect(projectOef(bytes).status).toBe("refused");
 });
 
-it("refuses the carrier for a model the export self-check cannot prove", () => {
+it("refuses the export, never a silent no-claim, for a model the self-check cannot prove", () => {
   const base = projected(syntheticOefXml());
   const pivot = { ...base.pivot, elements: base.pivot.elements.map((e, i) => (i === 0 ? { ...e, attributes: { vendor: "acme" } } : e)) };
   const plain = writeOefProjection({ ...base, pivot }), carried = writeOefProjection({ ...base, pivot }, CARRIER);
   expect(plain.status).toBe("ok");
-  if (plain.status !== "ok" || carried.status !== "ok") return;
-  expect(extractOefCarrier(rootOf(carried.bytes)).status).toBe("missing");
-  expect(dec(carried.bytes)).not.toContain("engram_");
-  // D4 rule 8's fallback re-writes the same tree without the carrier: byte for byte, no claim, no residue.
-  expect(carried.bytes).toEqual(plain.bytes);
+  if (plain.status !== "ok") return;
+  // D4 rule 8: an explicit carrier request the self-check cannot prove refuses the export; the golden opt-in path stays untouched.
+  expect(carried.status).toBe("refused");
+  if (carried.status !== "refused") return;
+  expect(JSON.stringify(carried.diagnostics)).toContain("rebuilt record hash disagrees with the row");
+  expect(new TextDecoder().decode(plain.bytes)).not.toContain("engram_");
 });
 
 it("keeps the default export byte-identical to origin/main (opt-in)", () => {
@@ -104,7 +104,7 @@ it("keeps the default export byte-identical to origin/main (opt-in)", () => {
   expect(extractOefCarrier(rootOf(written(CARRIER))).status).toBe("ok");
 });
 
-it("trims padded carrier tag names and drops a whitespace-only properties container", () => {
+it("trims padded carrier tag names and keeps the carrier", () => {
   const spaced = dec(written(CARRIER)).replaceAll('key="engram_id"', 'key=" engram_id "').replaceAll('key="engram_hash"', 'key=" engram_hash "');
   const bytes = enc.encode(spaced), again = projected(bytes, { strict: true }), carrier = extractOefCarrier(rootOf(bytes));
   expect(again.pivot.elements).toHaveLength(3);
@@ -114,9 +114,6 @@ it("trims padded carrier tag names and drops a whitespace-only properties contai
   expect(observed.status).toBe("ok");
   if (observed.status !== "ok") return;
   expect(verifyOefCarrierRecords(carrier.envelope!, observed).status).toBe("ok");
-  const held = xEl("properties", [], ["\n  ", xEl("property", [xAttr("key", "engram_id"), xAttr("value", "k")]), xEl("property", [xAttr("key", "engram_hash"), xAttr("value", "h")]), "\n"]);
-  const kept = xEl("documentation", [], ["kept"]), root = xEl("element", [], [held, kept]);
-  expect((withoutOefCarrier(root).children as readonly unknown[])).toHaveLength(1);
 });
 
 it("refuses the self-check for real when an observed record disagrees with its sealed row", () => {

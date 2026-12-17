@@ -27,7 +27,7 @@ import { openDocumentExtensions } from "../sparx-ext.js"; import type { Document
 import { PLACEMENT_TRANSFORM_NAMESPACE } from "../placement-transform.js"; import { readXml, type XmlElement } from "../xml-read.js";
 import { writeXml } from "../xml-write.js"; import { admitOef } from "./oef-admit.js";
 import { OEF_NAMESPACE } from "./oef-detect.js"; import { projectOef, type OefProjectionResult, type OefStyleFact, type OefViewPlacements } from "./oef-map.js";
-import { oefCarrierBytes, planOefCarrier, withOefCarrierElement, withOefCarrierTags, withoutOefCarrier } from "../sparx-carrier-oef.js";
+import { oefCarrierBytes, planOefCarrier, withOefCarrierElement, withOefCarrierTags } from "../sparx-carrier-oef.js";
 import { oefDiagramRefs, oefElementRefs, oefModelRefs, oefPivotKeyOf, oefPivotTypeName, oefRelationshipRefs, type OefDefinition, type OefNameFact } from "./oef-props.js"; import { OEF_ELEMENT_TYPES, OEF_RELATIONSHIP_TYPES } from "./oef-types.js";
 import { buildDiagrams, nameElement, subjectChildren, xAttr, xEl, XSI_NS, type OefWriteViewsContext, type XEl } from "./oef-write-views.js"; import { validateOefAgainstSchemas, type OefSchemaMount, type OefSchemaValidation } from "./oef-write-schema.js";
 export interface OefWriteOptions { readonly state?: CodecState; readonly expect?: StateExpect; readonly rank?: number; readonly tool?: string; readonly extender?: string; readonly strict?: boolean;
@@ -53,6 +53,7 @@ if (!Number.isInteger(rank) || rank < 0) return refusedWrite([invalid("rank", "r
 const validated = validatePivotDocument(pivot); if (validated.status === "refused") return refusedWrite(validated.diagnostics);
 const doc = validated.pivot, expect = options.expect ?? { codec: "oef", version: "0.1.0" }, tool = options.tool ?? "oef", extender = options.extender ?? "model"; const diagnostics: OefWriteDiagnostic[] = [];
 const planned = options.carrier === true ? planOefCarrier({ elements: doc.elements, relations: doc.relations, ...(doc.metadata === undefined ? {} : { metadata: doc.metadata }) }) : undefined, carrier = planned?.status === "ok" ? planned.plan : undefined;
+if (planned !== undefined && planned.status !== "ok") diagnostics.push(...planned.diagnostics);
 for (const el of doc.elements) { if (el.profile !== "archimate@2") diagnostics.push(invalid(`elements[${el.entity}].profile`, "only the archimate@2 profile is written to OEF"));
 if (!ELEMENT_TYPE.has(el.type)) diagnostics.push(invalid(`elements[${el.entity}].type`, `element type ${el.type} is outside the closed OEF vocabulary`)); if (el.owner !== undefined || el.parts.length > 0) diagnostics.push(invalid(`elements[${el.entity}]`, "owners and parts have no OEF construct and are refused, never dropped"));
 } for (const rel of doc.relations) {
@@ -128,7 +129,7 @@ if (diagnostics.length > 0) return refusedWrite(diagnostics); const resolved = r
 if (resolved.status === "refused") { const pairs = [...presented].sort((a, b) => b.ref.sourceId.length - a.ref.sourceId.length);
 return refusedWrite(resolved.diagnostics.map((d) => { let message = d.message; for (const p of pairs) message = message.split(p.ref.sourceId).join(p.pivotKey); return { ...d, message }; })); }
 const written = writeXml(root); if (written.status === "refused") return refusedWrite(written.diagnostics);
-const bytes = oefCarrierBytes({ bytes: written.bytes, ...(carrier === undefined ? {} : { plan: carrier }), project: projectOef, rewrite: () => { const plain = writeXml(withoutOefCarrier(root)); return plain.status === "ok" ? plain.bytes : undefined; } });
+const carried = oefCarrierBytes({ bytes: written.bytes, ...(carrier === undefined ? {} : { plan: carrier }), project: projectOef }); if (carried.status !== "ok") return refusedWrite(carried.diagnostics); const bytes = carried.bytes;
 const admitted = admitOef(bytes); if (admitted.status === "refused") return refusedWrite(admitted.diagnostics);
 const schemaValidation = validateOefAgainstSchemas(bytes, options.schemaMount); if (schemaValidation.status === "failed") return refusedWrite([invalid("schemaValidation", `the exported file failed validation against the mounted schemas: ${schemaValidation.faults.join("; ")}`)]);
 const used = resolved.created + resolved.reused; return Object.freeze({
