@@ -154,7 +154,7 @@ export function decodeHtmlEntitiesOnce(s: string): string {
 
 const NBSP = String.fromCodePoint(0xA0);
 
-const foldSpace = (s: string): string => s.split(NBSP).join(" ").replace(/\s+/g, " ");
+export const foldSpace = (s: string): string => s.split(NBSP).join(" ").replace(/\s+/g, " ");
 const normalizeForQuoteMatch = (s: string): string => foldSpace(decodeHtmlEntitiesOnce(s));
 
 export function quoteMatches(pageText: string, quote: string): boolean {
