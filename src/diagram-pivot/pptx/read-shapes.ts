@@ -77,7 +77,10 @@ export function readShapes(graph: PartGraph, records: readonly SectionRecord[]) 
       const { tags } = result;
       if (!connector && !binding && !tags && attr(props, "name") === "deck-" + raw) continue;
       const record = tags ? sections.get(tags.SECTION) : binding?.record ?? unique.get(slideId);
-      if (!record || (binding && binding.record !== record)) return uncertain(foreignId, "ambiguous section ownership");
+      // A valid primary tag identifies the section. Preserve a competing binding for quarantine.
+      if (!record || (binding && binding.record !== record && binding.role !== "primary")) {
+        return uncertain(foreignId, "ambiguous section ownership");
+      }
       if (tags && tags.CARRIER_DIGEST !== record.carrier.carrierDigest) return uncertain(foreignId, "wrong tag digest");
       if (binding && tags && (binding.role !== tags.ROLE || (binding.role !== "primary" &&
         (tags.KEY !== binding.key || tags.FOREIGN_ID !== foreignId)))) {
