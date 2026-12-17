@@ -113,3 +113,5 @@ export function createLinkedSearch(snapshot: Digest, blocks: readonly SearchBloc
     return { snapshot, complete, reasons: [...reasons], hits, total: ranked.length, nextCursor };
   };
 }
+
+export { classes as literalClasses, classify as classifyLiteral };
