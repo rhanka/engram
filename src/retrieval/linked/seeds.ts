@@ -7,7 +7,7 @@ import { normalizeLiteral, type LexicalRow } from "./literal.js";
 import { classifyLiteral, literalClasses, type SearchBinding, type SearchBlock } from "./ranking.js";
 import { createTrigramSearch } from "./trigrams.js";
 
-const CANDIDATES = 128;
+export const CANDIDATES = 128;
 const RRF_K = 60;
 export interface LinkedSeedOptions {
   subqueries?: readonly string[];
