@@ -1,0 +1,11 @@
+{
+  "package": "@sentropic/diagram-core@0.20.0",
+  "pin": {"id":"diagram-notation","version":"2","contentDigest":"d8ea985f358cbbc74f8017af478a8c55310f3b9b3a737ecdcfde638b268b1483"},
+  "shapes": ["rect-square","rect-rounded","rect-top-band","rect-double-band","rect-wave","rect-split-band","box-3d","rect-dogear","rect-chamfered","frame-dashed-tab","circle-junction"],
+  "ends": ["none","arrow","cardinality","arrow-open","arrow-open-sm","arrow-half-open","triangle-hollow","diamond-filled","diamond-hollow","dot-filled"],
+  "strokeStyles": ["solid","dashed","dotted"],
+  "layerTokens": ["business","application","technology","physical","motivation","strategy","implementation","grouping","location","junction"],
+  "encodings": ["arrow","containment","detail","footer"],
+  "roles": ["entity-table","notation-node","notation-group","notation-junction"],
+  "icons": ["actor","artifact","assessment","capability","collaboration","communication-network","component","constraint","contract","course-of-action","device","distribution-network","driver","equipment","event","facility","function","gap","goal","interaction","interface","junction-and","junction-or","location","material","meaning","node","object","outcome","path","plateau","principle","process","product","representation","requirement","resource","role","service","system-software","value","value-stream","work-package"]
+}
