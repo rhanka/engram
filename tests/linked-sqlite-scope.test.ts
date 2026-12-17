@@ -1,4 +1,4 @@
-import { DatabaseSync, StatementSync } from "node:sqlite";
+import { DatabaseSync, StatementSync, hasNodeSqlite } from "./linked-sqlite-engine.js";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { buildProjection } from "../src/retrieval/linked/projection.js";
 import { sqliteReader } from "../src/retrieval/linked/sqlite-read.js";
@@ -15,7 +15,7 @@ async function setup() {
   return { db, driver, p, open: (scope: string[], set = p.header) => sqliteReader(db, set, scope, () => input.fence) };
 }
 
-describe("linked-sqlite-scope", () => {
+describe.skipIf(!hasNodeSqlite)("linked-sqlite-scope", () => {
   it.each(entries)("requires the owner and both endpoints when excluding %s", async excluded => {
     const { open } = await setup();
     const scope = entries.filter(e => e !== excluded);
