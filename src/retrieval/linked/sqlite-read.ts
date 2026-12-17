@@ -3,12 +3,13 @@ import { buildAssertionIndex, type AssertionIndex } from "./assertions.js";
 import { LinkedRefusal, parseKey } from "./index.js";
 import { projectionReader, type BlockKey, type Projection, type ProjectionSet, type ReadBatch } from "./projection.js";
 import { sqliteProjectionDriver } from "./sqlite-stage.js";
-import { walk, type WalkOptions, type WalkSource } from "./walk.js";
+import { validateWalkInputs, walk, type WalkOptions, type WalkSource } from "./walk.js";
 
 type Table = Exclude<keyof Projection, "header">;
 
 /** Bind an already authorized entry list to one immutable generation on the caller's connection. */
 export function sqliteReader(db: DatabaseSync, set: ProjectionSet, entries: readonly string[], currentFence: () => string) {
+  if (db.isTransaction) throw new LinkedRefusal("unavailable_data");
   const driver = sqliteProjectionDriver(db);
   const { partition, selectionDigest, generation } = set;
   const header = db.prepare(`SELECT header FROM linked_heads WHERE partition=? AND selection=? AND generation=?`)
@@ -63,15 +64,14 @@ export function sqliteReader(db: DatabaseSync, set: ProjectionSet, entries: read
   const read = bind(allowed);
 
   async function readLexical(entries: readonly string[], signal?: AbortSignal) {
-    const directory = await read.members(entries, signal);
+    const directory = await read.members([...new Set(entries)], signal);
     return read.lexical(directory.flatMap(({ entry, blocks }) => blocks.map(block => ({ entry, block }))), signal);
   }
 
   async function scopedWalk(refs: readonly string[], options: WalkOptions = {}) {
-    const { signal, direction = "out", scope = allowed } = options;
-    if (!Array.isArray(scope) || Array.from(scope).some(k => parseKey(k).kind !== "entry"))
-      throw new LinkedRefusal("invalid_input");
-    const members = await read.members([...new Set(scope)], signal);
+    const { signal, direction, scope } = validateWalkInputs(refs, options, allowed);
+    // The reader grant supplies the default scope.
+    const members = await read.members([...scope!], signal);
     const selected = members.map(m => m.entry);
     const scoped = bind(selected);
     const pins = members.map(m => m.binding);
