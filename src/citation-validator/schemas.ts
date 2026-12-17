@@ -8,7 +8,7 @@ import { digestOfPreimage } from "../ontology-guardian/canonical.js";
 import { isDigest, type Pin } from "../ontology-guardian/types.js";
 import { isInstant } from "../time-reference/format.js";
 import { admitLocatorKeys, checkDocumentCitation, PLACE_ARMS, RENDER_ARMS } from "./source-kind.js";
-import type { AnnotationVerdictEvent, BundleDigestPreimage, CitationValidatorBulkPayload, CitationValidatorBundleManifest, JudgeVerdictsFile, OverridesFile, ValidationEntityItem, VerdictLedgerWire } from "./types.js";
+import type { AnnotationVerdictEvent, BundleDigestPreimage, CitationRecord, CitationValidatorBulkPayload, CitationValidatorBundleManifest, JudgeVerdictsFile, OverridesFile, Sha256Hex, ValidationEntityItem, VerdictLedgerWire } from "./types.js";
 type R = Record<string, unknown>; type Ok = (v: unknown) => boolean; const words = (s: string): string[] => (s ? s.split(" ") : []);
 const need: (cond: unknown, msg: string) => asserts cond = (cond, msg) => { if (!cond) throw new SchemaFailure(`citation-validator: ${msg}`); };
 /** Closed object: exact required/optional keys, then each present key must satisfy its rule (nested rules throw their own path). */
@@ -33,6 +33,17 @@ const capture: Ok = (v) => { const s = check(v, "source", "sourceId sha256 modal
 export function parseValidationEntity(value: unknown): ValidationEntityItem {
   const e = check(value, "entity", "entityId displayLabel subjectVersion sources slots", "subtitle partition sourceStatus priorityTag", { entityId: txt, displayLabel: txt, subtitle: str, partition: txt, subjectVersion: isDigest, sourceStatus: txt, priorityTag: txt, sources: list(capture) });
   const ids = (e.sources as R[]).map((s) => s.sourceId); need(new Set(ids).size === ids.length && list(slot(ids))(e.slots), "entity sources or slots malformed"); return value as ValidationEntityItem;
+}
+/** The set's diagnostic: the record rule's own message, under the index of the record that raised it. */
+const atRecord = (error: unknown, index: number): unknown => error instanceof SchemaFailure
+  ? new SchemaFailure(`citation-validator: citations[${index}]: ${error.message.replace(/^citation-validator: ?/, "")}`) : error;
+/** §A0.2 "Capture unchanged": a citation set on its own — the one record rule, keyed by the set's admitted source
+ *  digests, with no entity wrapping the record and no plain-text capture standing in for its source. A record carrying
+ *  `sourceKind` is part of no bundle and reaches the graph as its own `OntologyCitation`, so this is the door it uses. */
+export function parseCitationSet(value: unknown, sourceIds: readonly Sha256Hex[]): readonly CitationRecord[] {
+  need(Array.isArray(value), "citation set must be an array of records");
+  const record = citation(sourceIds);
+  return value.map((item, index) => { try { record(item); return item as CitationRecord; } catch (error) { throw atRecord(error, index); } });
 }
 const sourcePayload = ([key, v]: [string, unknown]): boolean => { const s = check(v, "sourcePayload", "kind sourceId sha256", "sanitizedHtml html plainText jsonLdBlocks resolvedDisplayLabel", { kind: one("html", "markdown", "ocr-markdown", "plain-text"), sanitizedHtml: str, html: str, plainText: str, jsonLdBlocks: list(str), resolvedDisplayLabel: txt });
   need(isDigest(key) && s.sourceId === key && s.sha256 === key, "source payload must be keyed by its 64-hex sourceId === sha256"); need(s.kind === "html" ? "sanitizedHtml" in s || "html" in s : str(s.plainText) && !("sanitizedHtml" in s || "html" in s || "jsonLdBlocks" in s), "source payload body malformed"); return true; };
