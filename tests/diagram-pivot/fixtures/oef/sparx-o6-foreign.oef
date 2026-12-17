@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       identifier="id-00000000-0000-4000-8000-000000000001" version="1.0">
+  <name xml:lang="en">GAMMA</name>
+  <elements>
+    <element xsi:type="ApplicationComponent" identifier="id-00000000-0000-4000-8000-000000000002">
+      <name xml:lang="en">ALPHA</name>
+      <documentation xml:lang="en">GAMMA</documentation>
+      <properties>
+        <property propertyDefinitionRef="id-00000000-0000-4000-8000-000000000011">
+          <value xml:lang="en">BETA</value>
+        </property>
+      </properties>
+    </element>
+    <element xsi:type="BusinessProcess" identifier="id-00000000-0000-4000-8000-000000000003">
+      <name xml:lang="en">BETA</name>
+    </element>
+  </elements>
+  <relationships>
+    <relationship xsi:type="Serving" identifier="id-00000000-0000-4000-8000-000000000004"
+                  source="id-00000000-0000-4000-8000-000000000002" target="id-00000000-0000-4000-8000-000000000003"/>
+  </relationships>
+  <propertyDefinitions>
+    <propertyDefinition identifier="id-00000000-0000-4000-8000-000000000011" type="string">
+      <name xml:lang="en">GAMMA</name>
+    </propertyDefinition>
+  </propertyDefinitions>
+  <diagram identifier="id-00000000-0000-4000-8000-000000000005" viewpoint="Application">
+    <name xml:lang="en">ALPHA</name>
+    <node identifier="id-00000000-0000-4000-8000-000000000006" elementRef="id-00000000-0000-4000-8000-000000000002">
+      <bounds x="12" y="24" width="120" height="56"/>
+    </node>
+    <node identifier="id-00000000-0000-4000-8000-000000000007" elementRef="id-00000000-0000-4000-8000-000000000003">
+      <bounds x="312" y="144" width="144" height="64"/>
+    </node>
+    <connection identifier="id-00000000-0000-4000-8000-000000000008" relationshipRef="id-00000000-0000-4000-8000-000000000004"
+                source="id-00000000-0000-4000-8000-000000000006" target="id-00000000-0000-4000-8000-000000000007">
+      <bendpoint x="216" y="52"/>
+      <bendpoint x="216" y="176"/>
+    </connection>
+  </diagram>
+  <diagrams>
+    <diagram identifier="id-00000000-0000-4000-8000-000000000009" viewpoint="Business">
+      <name xml:lang="en">BETA</name>
+      <node identifier="id-00000000-0000-4000-8000-000000000010" elementRef="id-00000000-0000-4000-8000-000000000002">
+        <bounds x="72" y="96" width="180" height="88"/>
+      </node>
+    </diagram>
+  </diagrams>
+</model>
