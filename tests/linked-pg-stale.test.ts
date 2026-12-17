@@ -110,10 +110,16 @@ it.each(["before", "head", "last head"])("observes cancellation at %s", async ph
   expect(calls.at(-1)).toBe("ROLLBACK");
 });
 
-it("refuses an invalid generation before deriving table names or requesting access", async () => {
+it.each([
+  { partition: 1 as never },
+  { partition: "" },
+  { selectionDigest: "!" },
+  { generation: "!" },
+])("refuses invalid %j before authorization or SQL even without reads", async invalid => {
   const { calls, client } = recording();
-  const bad = { ...set, generation: "!" };
-  await refused(pgRead(client, bad, async () => { throw new Error(); }, read => read.members([])), "stale_snapshot");
+  const authorize = async () => { calls.push("authorize"); return authority(); };
+  const work = async () => { calls.push("work"); };
+  await refused(pgRead(client, { ...set, ...invalid }, authorize, work), "stale_snapshot");
   expect(calls).toEqual([]);
 });
 

@@ -70,7 +70,8 @@ export async function pgRead<T>(
   work: (read: ReturnType<typeof projectionReader>) => Promise<T>,
 ): Promise<T> {
   const { partition, selectionDigest, generation } = set;
-  if (!isDigest(generation)) throw new LinkedRefusal("stale_snapshot");
+  if (typeof partition !== "string" || !partition || !isDigest(selectionDigest) || !isDigest(generation))
+    throw new LinkedRefusal("stale_snapshot");
   const scope = Object.freeze({ partition, selectionDigest });
   const pinned = { ...scope, generation };
   let transaction = false;
