@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatKey } from "../src/retrieval/linked/index.js";
+import { formatKey, LinkedRefusal, type RefusalCode } from "../src/retrieval/linked/index.js";
 import { createCatalogResolver, registryLocalId } from "../src/retrieval/linked/identity.js";
 
 const catalog = "example-catalog";
@@ -10,6 +10,11 @@ const iri = "https://Example.test/Été/%2f#Seed";
 const resolved = (key: string) => ({ key, trace: [] });
 const unknown = { diagnostic: "unavailable_data", trace: [] };
 const ambiguous = { diagnostic: "ambiguous_reference", trace: [] };
+
+function expectRefusal(run: () => unknown, code: RefusalCode) {
+  expect(run).toThrow(LinkedRefusal);
+  expect(run).toThrow(expect.objectContaining({ code }));
+}
 
 function registered(registry: string) {
   const localId = registryLocalId(registry, "seed");
@@ -38,7 +43,15 @@ describe("linked-identity", () => {
     expect(resolve("ALPHA/seed")).toEqual(resolved(symbol.key));
     expect(resolve(symbol.key)).toEqual(resolved(symbol.key));
     expect(registryLocalId("a/b", "c")).not.toBe(registryLocalId("a", "b/c"));
-    expect(() => registryLocalId("garden", "\uD800")).toThrow();
+  });
+
+  it.each(["", "\uD800"])("rejects invalid namespaces even without symbols %#", value => {
+    expectRefusal(() => createCatalogResolver(value, []), "invalid_input");
+  });
+
+  it.each(["", "\uD800"])("rejects invalid registry components %#", value => {
+    expectRefusal(() => registryLocalId(value, "seed"), "invalid_input");
+    expectRefusal(() => registryLocalId("garden", value), "invalid_input");
   });
 
   it("rejects ambiguous shorthand in either order while each full key remains addressable", () => {
@@ -65,7 +78,7 @@ describe("linked-identity", () => {
     expect(rebound(iri)).toEqual(resolved(foreign));
     expect(resolve(iri)).toEqual(resolved(seed));
     expect(resolve(foreign)).toEqual(unknown);
-    expect(() => createCatalogResolver(catalog, [{ key: foreign, iris: [iri] }])).toThrow();
+    expectRefusal(() => createCatalogResolver(catalog, [{ key: foreign, iris: [iri] }]), "integrity_failure");
   });
 
   it("requires canonical keys for conflicting kinds and delimiter-bearing entry IDs", () => {
@@ -77,10 +90,19 @@ describe("linked-identity", () => {
     expect(createCatalogResolver(catalog, [{ key: nested }])("ALPHA/seed")).toEqual(unknown);
   });
 
+  it("does not expose a scheme-prefixed entry ID as shorthand", () => {
+    const key = "engram:example-catalog/urn%3Aalpha/entry/";
+    const resolve = createCatalogResolver(catalog, [{ key }]);
+    expect(resolve(key)).toEqual(resolved(key));
+    expect(resolve("urn:alpha")).toEqual(unknown);
+  });
+
   it("rejects undeclarable shortcuts and malformed keys before lookup", () => {
-    expect(() => createCatalogResolver(catalog, [{ key: entry, shortId: "seed" }])).toThrow();
-    expect(() => createCatalogResolver(catalog, [{ key: seed, shortId: "" }])).toThrow();
-    expect(() => createCatalogResolver(catalog, [{ key: seed + "%2f" }])).toThrow();
+    const nested = "engram:example-catalog/ALPHA%2Fseed/record/leaf";
+    expectRefusal(() => createCatalogResolver(catalog, [{ key: nested, shortId: "leaf" }]), "integrity_failure");
+    expectRefusal(() => createCatalogResolver(catalog, [{ key: entry, shortId: "seed" }]), "integrity_failure");
+    expectRefusal(() => createCatalogResolver(catalog, [{ key: seed, shortId: "" }]), "integrity_failure");
+    expectRefusal(() => createCatalogResolver(catalog, [{ key: seed + "%2f" }]), "invalid_input");
   });
 
   it("refuses collisions between different IRI targets", () => {
@@ -88,8 +110,9 @@ describe("linked-identity", () => {
     expect(resolve(iri)).toEqual(ambiguous);
   });
 
-  it.each(["relative", "/seed", "//example.test/seed", "urn:bad id", "urn:%ZZ", "urn:\uD800"])(
+  it.each(["relative", "/seed", "//example.test/seed", "urn:bad id", "urn:%ZZ", "urn:\uD800",
+    entry, "EnGrAm:other-catalog/BETA/record/seed"])(
     "rejects invalid IRI declaration %#", value => {
-      expect(() => createCatalogResolver(catalog, [{ key: seed, iris: [value] }])).toThrow();
+      expectRefusal(() => createCatalogResolver(catalog, [{ key: seed, iris: [value] }]), "integrity_failure");
     });
 });

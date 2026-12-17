@@ -63,7 +63,7 @@ export function createCatalogResolver(
       bind(references, entryId + "/" + shortId, key);
     }
     for (const iri of iris) {
-      if (!validId(iri) || !scheme.test(iri) || invalidIri.test(iri)) corrupt();
+      if (!validId(iri) || !scheme.test(iri) || /^engram:/i.test(iri) || invalidIri.test(iri)) corrupt();
       bind(references, iri, key);
     }
   }
