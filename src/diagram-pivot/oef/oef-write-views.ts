@@ -14,7 +14,7 @@ import { invalid } from "../check-internal.js"; import type { PivotDocument, Piv
 import type { CodecDiagnostic } from "../port.js"; import { nestingRuleFor } from "../nesting-codes.js";
 import { recoverToolPlacements } from "../placement-transform.js"; import type { SparxExtDiagnostic } from "../sparx-ext.js";
 import type { Placement } from "../sparx-geom.js"; import { OEF_NAMESPACE } from "./oef-detect.js";
-import type { OefNameFact, OefViewPlacements } from "./oef-map.js"; import { oefConnectionRefs, oefNodeRefs } from "./oef-props.js";
+import type { OefNameFact, OefStyleFact, OefModelFacts, OefViewPlacements } from "./oef-map.js"; import { oefConnectionRefs, oefNodeRefs } from "./oef-props.js";
 export interface XAttr { readonly name: string; readonly value: string; readonly namespaceURI: string | null } export interface XEl { readonly name: string; readonly namespaceURI: string | null; readonly attributes: readonly XAttr[]; readonly children: readonly (XEl | string)[] }
 export const XML_NS = "http://www.w3.org/XML/1998/namespace", XSI_NS = "http://www.w3.org/2001/XMLSchema-instance"; export const xAttr = (name: string, value: string, namespaceURI: string | null = null): XAttr => ({ name, value, namespaceURI });
 export const xEl = (name: string, attributes: readonly XAttr[], children: readonly (XEl | string)[] = []): XEl => ({ name, namespaceURI: OEF_NAMESPACE, attributes, children }); const encSeg = (id: string): string => id.replaceAll("%", "%25").replaceAll("/", "%2F");
@@ -24,7 +24,7 @@ readonly diagnostics: (CodecDiagnostic | SparxDuplicate | SparxExtDiagnostic)[];
 readonly elementRefs: ReadonlyMap<string, readonly string[]>; readonly relationRefs: ReadonlyMap<string, readonly string[]>;
 readonly diagramRefs: ReadonlyMap<string, readonly string[]>; readonly omitViewpoint: ReadonlySet<string>;
 readonly metadata: ReadonlyMap<string, PivotMetadataEntry>; readonly names: ReadonlyMap<string, OefNameFact>;
-readonly placements: ReadonlyMap<string, OefViewPlacements>; readonly styles: ReadonlyMap<string, string>;
+readonly placements: ReadonlyMap<string, OefViewPlacements>; readonly styles: ReadonlyMap<string, OefStyleFact>; readonly views: boolean;
 readonly extensions?: unknown; readonly strict?: boolean;
 } const propPlain = (key: string, value: string, lang?: string): XEl =>
 lang === undefined ? xEl("property", [xAttr("key", key), xAttr("value", value)]) : xEl("property", [xAttr("key", key)], [xEl("value", langAttrs(lang), [value])]); export function nameElement(ctx: OefWriteViewsContext, subject: string, fallback: string | undefined): XEl | undefined {
@@ -38,6 +38,31 @@ for (const doc of fields?.documents ?? []) { if (doc.title !== "") diagnostics.p
 props.push(propPlain("document", doc.reference)); }
 for (const c of fields?.constraints ?? []) props.push(propPlain(c.kind, c.text)); for (const t of fields?.taggedValues ?? []) props.push(t.definitionRef !== undefined ? xEl("property", [xAttr("propertyDefinitionRef", t.definitionRef)], [xEl("value", langAttrs(t.lang), [t.value])]) : propPlain(t.key, t.value, t.lang));
 return { documentation: docs, properties: props.length > 0 ? xEl("properties", [], props) : undefined }; }
+export function modelNotes(model: OefModelFacts): XEl[] {
+  const docs = model.descriptions.map(d => xEl("documentation", langAttrs(d.lang), [d.text]));
+  const props = model.properties.map(p => p.definitionRef === undefined ? propPlain(p.key, p.text, p.lang)
+    : xEl("property", [xAttr("propertyDefinitionRef", p.definitionRef)], [xEl("value", langAttrs(p.lang), [p.text])]));
+  return props.length ? [...docs, xEl("properties", [], props)] : docs;
+}
+
+export function organizationTree(items: NonNullable<OefModelFacts["organizations"]>, ids: ReadonlyMap<string, string>, ctx: OefWriteViewsContext): XEl {
+  function item({ labels, reference, items }: NonNullable<OefModelFacts["organizations"]>[number]): XEl {
+    const attrs: XAttr[] = [];
+    if (reference !== undefined) {
+      const id = ids.get(reference);
+      if (id === undefined) ctx.diagnostics.push(invalid("item/@identifierRef", "organization target is missing from the export"));
+      else attrs.push(xAttr("identifierRef", id));
+    }
+    return xEl("item", attrs, [...labels.map(l => xEl("label", langAttrs(l.lang), [l.text])), ...items.map(item)]);
+  }
+  return xEl("organizations", [], items.map(item));
+}
+
+function styleElement(style: OefStyleFact): XEl {
+  const colors = style.colors?.map(c => xEl(c.name, [xAttr("r", c.r), xAttr("g", c.g), xAttr("b", c.b)]));
+  return xEl("style", style.fillColor === undefined ? [] : [xAttr("fillColor", style.fillColor)], colors);
+}
+
 type ToolPlacement = { readonly box: readonly [number, number, number, number] } | { readonly waypoints: readonly (readonly [number, number])[] }; function checkBox(ctx: OefWriteViewsContext, view: string, occ: string, box: readonly number[]): ToolPlacement | undefined {
 if (box.length !== 4 || box.some((n) => !Number.isFinite(n)) || box[2]! < 0 || box[3]! < 0) { ctx.diagnostics.push(invalid(`placements[${view}].boxes[${occ}]`, "a box is four finite numbers with non-negative width and height")); return undefined; } return { box: [box[0]!, box[1]!, box[2]!, box[3]!] as const };
 } function checkRoute(ctx: OefWriteViewsContext, view: string, occ: string, pts: readonly (readonly number[])[]): ToolPlacement | undefined {
@@ -85,20 +110,31 @@ for (const occ of tool.keys()) if (!byOcc.has(occ) && !view.edges.some((e) => e.
 for (const n of view.nodes) { const eRefs = ctx.elementRefs.get(n.entity);
 if (eRefs === undefined) { diagnostics.push(invalid(`views[${view.view}].nodes[${n.occurrence}].entity`, "node entity is not an element of the document")); continue; } const group = JSON.stringify(eRefs), rank = ranks.get(group) ?? 0; ranks.set(group, rank + 1);
 nodeRefs.set(n.occurrence, oefNodeRefs(dRefs, eRefs, rank)); }
-const styleOf = (occ: string): XEl | undefined => { const fill = ctx.styles.get(`${view.view}\u0000${occ}`); return fill === undefined ? undefined : xEl("style", [xAttr("fillColor", fill)]); }; const emitNode = (n: PivotViewNode, seen: ReadonlySet<string>): XEl => {
-const pl = tool.get(n.occurrence), kids: XEl[] = []; if (pl !== undefined && "box" in pl) kids.push(xEl("bounds", [xAttr("x", num(pl.box[0])), xAttr("y", num(pl.box[1])), xAttr("width", num(pl.box[2])), xAttr("height", num(pl.box[3]))]));
+const styleOf = (occ: string): XEl | undefined => {
+  const style = ctx.styles.get(`${view.view}\u0000${occ}`);
+  return style && styleElement(style);
+};
+const type = (value: string) => ctx.views ? [xAttr("xsi:type", value, XSI_NS)] : [];
+const emitNode = (n: PivotViewNode, seen: ReadonlySet<string>): XEl => {
+const pl = tool.get(n.occurrence), kids: XEl[] = [], attrs = type("Element");
+if (pl !== undefined && "box" in pl) {
+  const [x, y, w, h] = pl.box.map(num) as [string, string, string, string];
+  const position = [xAttr("x", x), xAttr("y", y)];
+  if (ctx.views) attrs.push(...position, xAttr("w", w), xAttr("h", h));
+  else kids.push(xEl("bounds", [...position, xAttr("width", w), xAttr("height", h)]));
+}
 const style = styleOf(n.occurrence); if (style !== undefined) kids.push(style); if (!seen.has(n.occurrence)) for (const c of childrenOf.get(n.occurrence) ?? []) kids.push(emitNode(c, new Set([...seen, n.occurrence])));
-return xEl("node", [xAttr("identifier", ctx.resolveId("node", n.occurrence, nodeRefs.get(n.occurrence) ?? []) ?? ""), xAttr("elementRef", ctx.resolveId("element", n.entity, ctx.elementRefs.get(n.entity) ?? []) ?? "")], kids); };
+return xEl("node", [...attrs, xAttr("identifier", ctx.resolveId("node", n.occurrence, nodeRefs.get(n.occurrence) ?? []) ?? ""), xAttr("elementRef", ctx.resolveId("element", n.entity, ctx.elementRefs.get(n.entity) ?? []) ?? "")], kids); };
 const connRanks = new Map<string, number>(), conns: XEl[] = []; for (const edge of view.edges) {
 const src = edge.ends[0]!.occurrence, tgt = edge.ends[1]!.occurrence; if (!relByKey.has(edge.relation)) diagnostics.push(invalid(`views[${view.view}].edges[${edge.occurrence}].relation`, "edge relation is not in the document"));
 if (!byOcc.has(src)) diagnostics.push(invalid(`views[${view.view}].edges[${edge.occurrence}].source`, "edge source occurrence is not in the view")); if (!byOcc.has(tgt)) diagnostics.push(invalid(`views[${view.view}].edges[${edge.occurrence}].target`, "edge target occurrence is not in the view"));
 const rRefs = ctx.relationRefs.get(edge.relation) ?? [], sRefs = nodeRefs.get(src) ?? [], tRefs = nodeRefs.get(tgt) ?? []; const group = JSON.stringify([rRefs, sRefs, tRefs]), rank = connRanks.get(group) ?? 0; connRanks.set(group, rank + 1);
 const pl = tool.get(edge.occurrence), kids: XEl[] = []; if (pl !== undefined && "waypoints" in pl) for (const [x, y] of pl.waypoints) kids.push(xEl("bendpoint", [xAttr("x", num(x)), xAttr("y", num(y))]));
-const style = styleOf(edge.occurrence); if (style !== undefined) kids.push(style); conns.push(xEl("connection", [
+const style = styleOf(edge.occurrence); if (style !== undefined) ctx.views ? kids.unshift(style) : kids.push(style); conns.push(xEl("connection", [...type("Relationship"),
 xAttr("identifier", ctx.resolveId("connection", edge.occurrence, oefConnectionRefs(dRefs, rRefs, sRefs, tRefs, rank)) ?? ""), xAttr("relationshipRef", ctx.resolveId("relationship", edge.relation, rRefs) ?? ""),
 xAttr("source", ctx.resolveId("node", src, sRefs) ?? ""), xAttr("target", ctx.resolveId("node", tgt, tRefs) ?? ""), ], kids));
 } const subject = `view/${encSeg(view.view)}`, mine = subjectChildren(ctx, subject);
-out.push(xEl("diagram", [ xAttr("identifier", ctx.resolveId("diagram", view.view, dRefs) ?? ""),
+out.push(xEl(ctx.views ? "view" : "diagram", [...type("Diagram"), xAttr("identifier", ctx.resolveId("diagram", view.view, dRefs) ?? ""),
 ...(ctx.omitViewpoint.has(view.view) ? [] : [xAttr("viewpoint", view.kind)]), ], [nameElement(ctx, subject, view.name), ...mine.documentation, ...(mine.properties === undefined ? [] : [mine.properties]), ...roots.map((n) => emitNode(n, new Set())), ...conns].filter((c): c is XEl => c !== undefined)));
 } return out;
 }

@@ -1,6 +1,6 @@
 // engram.sparx-bridge/0.1 — individual per-construct OEF import and export
 // discriminators (lot O5 helper, plan §0, §3.1). One minimal targeted OEF
-// document per closed inventory entry (134 independent discriminators, never
+// document per closed inventory entry (independent discriminators, never
 // substituted by one mega-fixture's seen set). Each entry executes its own
 // import check (admitOef) and export round-trip check (projectOef ->
 // writeOefProjection -> admitOef) and counts successful results only.
@@ -31,6 +31,20 @@ const META_PROP: Readonly<Record<string, readonly [string, string]>> = {
 
 function xmlForEntry(entry: OefInventoryEntry): Uint8Array {
   const id = entry.id;
+  if (id === "oef-model-schema-location") return doc(els(el()), ` xsi:schemaLocation="${OEF_NAMESPACE} archimate3_Diagram.xsd"`);
+  if (["oef-organizations", "oef-item", "oef-item-ref", "oef-label"].includes(id)) {
+    const item = id === "oef-label" ? '<item><label>F</label><item identifierRef="c-e0"/></item>' : '<item identifierRef="c-e0"/>';
+    return doc(els(el()) + `<organizations>${item}</organizations>`);
+  }
+  if (/^oef-(views?$|view-|node-(type|Element|x|y|w|h)$|connection-(type|Relationship)$|fillColor|lineColor)/.test(id)) {
+    const color = id.startsWith("oef-fillColor") ? "fillColor" : id.startsWith("oef-lineColor") ? "lineColor" : undefined;
+    const style = color ? `<style><${color} r="1" g="2" b="3"/></style>` : "";
+    const edge = color || id.startsWith("oef-connection");
+    const node = (i: number) => `<node identifier="n${i}" elementRef="c-e${i}" xsi:type="Element" x="0" y="1" w="40" h="20"/>`;
+    const content = edge ? node(0) + node(1) + `<connection identifier="c" source="n0" target="n1" relationshipRef="c-r0" xsi:type="Relationship">${style}</connection>`
+      : id.startsWith("oef-node") ? node(0) : "";
+    return doc((edge ? rel("Serving") : els(el())) + `<views><diagrams><view identifier="d" xsi:type="Diagram"><name>D</name>${content}</view></diagrams></views>`);
+  }
   if (id.startsWith("oef-element-type-")) return doc(els(el(entry.construct)));
   if (id.startsWith("oef-relationship-type-")) return doc(rel(entry.construct, entry.construct === "Access" ? ` accessType="Read"` : ""));
   if (Object.hasOwn(META_PROP, id)) { const [k, v] = META_PROP[id]!; return propDoc(k, v); }
@@ -52,7 +66,7 @@ function xmlForEntry(entry: OefInventoryEntry): Uint8Array {
 
 export interface OefConstructDiscriminator { readonly id: string; readonly xml: Uint8Array }
 
-/** One minimal targeted discriminator per inventory entry (134 entries). */
+/** One minimal targeted discriminator per inventory entry (entries). */
 export const OEF_CONSTRUCT_DISCRIMINATORS: readonly OefConstructDiscriminator[] = Object.freeze(
   OEF_INVENTORY.map((entry) => Object.freeze({ id: entry.id, xml: xmlForEntry(entry) })),
 );

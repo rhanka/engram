@@ -98,12 +98,10 @@ describe("oef metadata projection (A-O3)", () => {
     expect(r.diagnostics.filter((d) => d.code === "codec-metadata-conflict")).toHaveLength(1);
   });
 
-  it("refuses a non-ISO date by name and model-level notes as subject-unresolved, never dropping either", () => {
+  it("refuses a non-ISO date by name and preserves model-level notes as document facts", () => {
     const badDate = run(`<relationship identifier="m-r1" xsi:type="Serving" source="m-e1" target="m-e2"><properties><property key="created" value="yesterday"/></properties></relationship><element identifier="m-e1" xsi:type="BusinessActor"/><element identifier="m-e2" xsi:type="BusinessObject"/>`);
     expect(badDate.status).toBe("refused");
     if (badDate.status === "refused") expect(badDate.diagnostics.map((d) => d.code)).toContain("codec-metadata-invalid-value");
-    const atModel = run(`<documentation>orphan</documentation>`);
-    expect(atModel.status).toBe("refused");
-    if (atModel.status === "refused") expect(atModel.diagnostics.map((d) => d.code)).toContain("codec-metadata-subject-unresolved");
+    expect(okRun(`<documentation>orphan</documentation>`).model.descriptions).toEqual([{ text: "orphan", seq: 0 }]);
   });
 });
