@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { LinkedRefusal } from "../src/retrieval/linked/index.js";
 import { LITERAL_PROFILE, normalizeLiteral } from "../src/retrieval/linked/literal.js";
 
 describe("linked-normalize", () => {
   it("identifies the literal profile", () => {
     expect(LITERAL_PROFILE).toBe("fr-literal-v1");
+  });
+
+  it("rejects non-string input", () => {
+    const normalize = () => normalizeLiteral(null as never);
+    expect(normalize).toThrow(LinkedRefusal);
+    expect(normalize).toThrow(expect.objectContaining({ code: "invalid_input" }));
   });
 
   it.each([
