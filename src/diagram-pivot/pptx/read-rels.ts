@@ -15,12 +15,12 @@ export interface Relationship {
 export type Links = ReadonlyMap<string, Relationship>;
 export type Relationships = ReadonlyMap<string, Links>;
 
-export function named(node: XmlElement, ns: string, local: string): boolean {
-  return node.namespaceURI === ns && node.name.slice(node.name.indexOf(":") + 1) === local;
+export function named(element: XmlElement, ns: string, local: string): boolean {
+  return element.namespaceURI === ns && element.name.slice(element.name.indexOf(":") + 1) === local;
 }
 
-export function attr(node: XmlElement, local: string, ns: string | null = null): string | undefined {
-  return node.attributes.find(a => a.namespaceURI === ns && a.name.slice(a.name.indexOf(":") + 1) === local)?.value;
+export function attr(element: XmlElement, local: string, ns: string | null = null): string | undefined {
+  return element.attributes.find(a => a.namespaceURI === ns && a.name.slice(a.name.indexOf(":") + 1) === local)?.value;
 }
 
 // Reject disguised separators and dot segments before doing any path arithmetic.
@@ -85,11 +85,11 @@ function parseLinks(source: string, root: XmlElement, names: ReadonlySet<string>
   return links;
 }
 
-function hasDanglingReference(node: XmlElement, links: Links | undefined): boolean {
-  for (const a of node.attributes) {
+function hasDanglingReference(element: XmlElement, links: Links | undefined): boolean {
+  for (const a of element.attributes) {
     if (a.namespaceURI === OFFICE && !links?.has(a.value)) return true;
   }
-  for (const child of node.children) {
+  for (const child of element.children) {
     if (typeof child !== "string" && hasDanglingReference(child, links)) return true;
   }
   return false;
