@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { validatePivotPlacements, type PivotGeometry } from "../../src/diagram-pivot/contract.js";
 import { pack } from "../../src/diagram-pivot/pptx/opc.js";
 import { render } from "../../src/diagram-pivot/pptx/shapes.js";
-import { attr, child, geometry, ids, page, slot, style } from "./pptx-node-fixture.js";
+import { attr, child, children, geometry, ids, page, slot, style } from "./pptx-node-fixture.js";
 
 const draw = (entry: PivotGeometry) => render(slot, { ...page(), geometry: entry }, ids, style);
 const validate = (entry: PivotGeometry) => validatePivotPlacements({ ...page().pivot, geometry: [entry] });
@@ -76,6 +76,21 @@ it("writes zones first, reserves bare markers and evidence for primaries and pac
     expect([attr(off, "x"), attr(off, "y"), attr(ext, "cx"), attr(ext, "cy")].map(Number)).toEqual(coords);
   }
   expect(pack(style.sizeEMU, style.theme, [{ id: 256, objects: result.objects, tagParts: [] }])).toBeInstanceOf(Uint8Array);
+});
+
+it("packs an unlabelled zone and preserves both paragraphs of an unnamed node", () => {
+  const p = page();
+  const elements = [{ ...p.pivot.elements[0]!, name: "" }];
+  const views = [{ ...p.pivot.views[0]!, zones: [{ zone: "area", members: ["n"] }] }];
+  const result = render(slot, { ...p, pivot: { ...p.pivot, elements, views } }, ids, style);
+  if ("status" in result) throw Error(JSON.stringify(result));
+  expect(pack(style.sizeEMU, style.theme, [{ id: 256, objects: result.objects, tagParts: [] }])).toBeInstanceOf(Uint8Array);
+  const [zone, node] = result.objects;
+  expect(children(child(child(zone!, "p:txBody"), "a:p"), "a:r")).toHaveLength(0);
+  const paragraphs = children(child(node!, "p:txBody"), "a:p");
+  expect(paragraphs).toHaveLength(2);
+  expect(child(child(paragraphs[0]!, "a:r"), "a:t").children).toEqual(["BusinessActor"]);
+  expect(children(paragraphs[1]!, "a:r")).toHaveLength(0);
 });
 
 it("refuses absent fixture IDs and dimensions that round to zero", () => {

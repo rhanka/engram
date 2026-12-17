@@ -42,6 +42,22 @@ it("requires placement for a name or a compensating label only", () => {
   expect(exact.approximations.edge).toEqual([]);
 });
 
+it("treats an inherited label key as missing and accepts an own box for the same occurrence", () => {
+  const occurrence = "toString";
+  const p = edgePage("aggregation");
+  const edges = [{ ...p.pivot.views[0]!.edges[0]!, occurrence }];
+  const placed = { ...update(p, {}, { edges }), sides: { [occurrence]: p.sides.link! } };
+  const ids = { ...edgeIds, keyOf: { ...edgeIds.keyOf, [occurrence]: "edge" } };
+  const routes = { [occurrence]: route };
+  const provenance = { n: "approximate", m: "approximate", area: "approximate", [occurrence]: "approximate" } as const;
+  const geometry = layout({ routes, provenance, labels: {} });
+  expect(render(slot, { ...placed, geometry }, ids, style)).toMatchObject({
+    status: "refused", diagnostics: [{ code: "codec-input-missing", path: "labels.toString" }],
+  });
+  const complete = layout({ routes, provenance, labels: { [occurrence]: labels.link } });
+  expect(draw({ ...placed, geometry: complete }, ids).objects.map(idOf)).toContain("20");
+});
+
 it("writes reversed coordinates with flips and seals just the drawn endpoints", () => {
   const geometry = layout({ routes: { link: [route[1]!, { x: 140, y: 40 }, route[0]!] } });
   const result = draw({ ...edgePage(), geometry });
