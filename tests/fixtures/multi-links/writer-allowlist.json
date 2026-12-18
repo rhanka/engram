@@ -585,6 +585,15 @@
     "count": 1
   },
   {
+    "file": "src/diagram-pivot/pptx/variant-shapes.ts",
+    "line": 114,
+    "owner": "project",
+    "kind": "edge-row-constructor",
+    "fingerprint": "b68207e204e4d160b83aad2993976c77e1dd92d8447448e15df98abc0cdaf42a",
+    "reason": "Expected edge endpoints derived from the pivot to validate the published shapes contract; compared, never stored as record evidence",
+    "count": 1
+  },
+  {
     "file": "studio/src/host/reader.js",
     "line": 41,
     "owner": "network",

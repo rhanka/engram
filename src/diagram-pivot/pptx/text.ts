@@ -28,7 +28,10 @@ function element(name: string, attrs: Record<string, string | number> = {}, chil
 
 function properties(metrics: Metrics, run?: Run): XmlElement {
   const attrs = { sz: hundredths(metrics.fontSizePt), b: run?.bold ? 1 : 0, i: run?.italic ? 1 : 0 };
-  return element(run ? "a:rPr" : "a:defRPr", attrs, [element("a:latin", { typeface: metrics.typeface })]);
+  return element(run ? "a:rPr" : "a:defRPr", attrs, [
+    element("a:solidFill", {}, [element("a:schemeClr", { val: "dk1" })]),
+    element("a:latin", { typeface: metrics.typeface }),
+  ]);
 }
 
 function paragraphProperties(metrics: Metrics): XmlElement {
