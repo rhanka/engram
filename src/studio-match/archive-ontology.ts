@@ -1,4 +1,5 @@
 import { grades } from "./evidence.js";
+import { text } from "./e2-validation.js";
 import {
   need, type ArchiveEntity, type ArchiveLink, type FieldDeclaration,
   type InventoryPin, type MaterializedOntology, type PredicateDeclaration,
@@ -30,7 +31,7 @@ function checkFields(value: unknown, declared: readonly string[]): void {
   for (const [key, scalar] of Object.entries(value)) {
     need(declared.includes(key));
     need(scalar === null || typeof scalar === "boolean" || typeof scalar === "number"
-      || typeof scalar === "string" && (scalar === "" || safeText(scalar)));
+      || typeof scalar === "string" && (scalar === "" || text(scalar)));
   }
 }
 
@@ -43,7 +44,7 @@ export function ontologyPayload(value: unknown, pins: readonly InventoryPin[], f
   for (const entity of entities) {
     shape(entity, "id type label fields");
     need(safeText(entity.id));
-    need(safeText(entity.label));
+    need(text(entity.label));
     const declaration = classes.get(entity.type);
     need(declaration);
     checkFields(entity.fields, declaration.fields);
