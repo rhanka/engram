@@ -1,0 +1,47 @@
+{
+  "provenance": {
+    "sourcePath": "profiles/togaf/0.1.0/discovery.json",
+    "sourceSha256": "620f609784356a482140d79b70ea9fb0ed52e653c444219aea17041ea67e60ab"
+  },
+  "template": {
+    "schema": "studio.discovery-profile/1",
+    "profilePin": {
+      "id": "togaf",
+      "version": "0.1.0",
+      "contentDigest": "49ea75d16807dfbea6fa305f674de80df7c5f560253286e5fa5adebdb9e83131"
+    },
+    "info": {
+      "views": [
+        {
+          "id": "continuum",
+          "family": "graph",
+          "version": "0.1.0"
+        }
+      ]
+    },
+    "slice": {
+      "cancellable": true,
+      "scope": "plateau",
+      "rows": {
+        "ABB": "Architecture",
+        "SBB": "Solutions"
+      },
+      "levels": [
+        "foundation",
+        "common-systems",
+        "industry",
+        "organization-specific"
+      ],
+      "relations": [
+        "guides",
+        "specializesAbb",
+        "specializesSbb"
+      ],
+      "fallback": [
+        "grouped-list",
+        "graph",
+        "catalogue"
+      ]
+    }
+  }
+}
