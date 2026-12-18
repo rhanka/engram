@@ -1,6 +1,7 @@
 // B1 (NOTE §6 row B1, amendment §2): entity/relation layout keys are recomputed pivot-r5 `occurrenceKey(viewId, recordRef, 0)` tuples, never the sheet-local id — the owning occurrence supplies the semantic ref (`entity`/`relation`), the local id only binds references to it.
 /** Closed refusals: an unreadable view/slice, a duplicate tuple under one key, a key or local id that no longer decides one binding, and a semantic ref or endpoint occurrence with nothing in this view to bind. */
-import { occurrenceKey } from "../diagram-pivot/keys.js";
+import { deriveOccurrenceKey } from "../diagram-pivot/keys-base32.js";
+import type { SheetCryptoPort } from "./types.js";
 import { isRecord } from "./metamodel-rows.js";
 import type { ViewScope, ViewSlice } from "./view-buckets.js";
 export type LayoutKeyRefusal = "invalid-layout-key" | "duplicate-layout-key" | "ambiguous-layout-key" | "orphan-layout-binding";
@@ -13,18 +14,18 @@ export type LayoutKeyAssembly =
 const refuse = (code: LayoutKeyRefusal, subjectRef: string, row: number): LayoutKeyAssembly => Object.freeze({ ok: false, code, subjectRef, row });
 const own = (value: unknown, field: string): unknown => (isRecord(value) && Object.hasOwn(value, field) ? value[field] : undefined);
 /** The recomputed tuple key of one semantic ref in one view: a missing ref binds nothing (orphan), an unreadable view is invalid. */
-export function layoutKeyFor(viewId: unknown, recordRef: unknown): LayoutKeyFor {
+export function layoutKeyFor(viewId: unknown, recordRef: unknown, crypto?: SheetCryptoPort): LayoutKeyFor {
   if (typeof recordRef !== "string" || recordRef.trim() === "") return { ok: false, code: "orphan-layout-binding" };
   if (typeof viewId !== "string" || viewId.trim() === "") return { ok: false, code: "invalid-layout-key" };
-  const derived = occurrenceKey({ viewId, recordRef, n: 0 }); return derived.status === "ok" ? { ok: true, key: derived.key } : { ok: false, code: "invalid-layout-key" };
+  const derived = deriveOccurrenceKey(viewId, recordRef, 0, crypto?.sha256Hex.bind(crypto)); return derived.status === "ok" ? { ok: true, key: derived.key } : { ok: false, code: "invalid-layout-key" };
 }
 /** Indexes one A3 scope by recomputed key in bucket order. Endpoint `occurrence`s must name an occ local id of this view; endpoint shapes, ports, parents, groups and document-level refs are B2–B5/B8 layers. Closed codes; no throw. */
-export function assembleLayoutKeys(scope: ViewScope): LayoutKeyAssembly {
+export function assembleLayoutKeys(scope: ViewScope, crypto?: SheetCryptoPort): LayoutKeyAssembly {
   if (typeof scope?.viewId !== "string" || scope.viewId.trim() === "" || !Array.isArray(scope.buckets?.occ) || !Array.isArray(scope.buckets?.rocc)) return refuse("invalid-layout-key", "", 0);
   const viewId = scope.viewId, entities: LayoutKeyEntry[] = [], relations: LayoutKeyEntry[] = [], byKey = new Map<string, LayoutKeyEntry>(), occLocal = new Set<string>();
   const build = (kind: LayoutKeyKind, slices: readonly ViewSlice[], field: string, seen: Set<string>, out: LayoutKeyEntry[]): LayoutKeyAssembly | null => {
     for (const slice of slices) {
-      const at = typeof slice?.row?.row === "number" ? slice.row.row : 0, id = typeof slice?.id === "string" ? slice.id : "", recordRef = own(slice?.row?.value, field), derived = layoutKeyFor(viewId, recordRef);
+      const at = typeof slice?.row?.row === "number" ? slice.row.row : 0, id = typeof slice?.id === "string" ? slice.id : "", recordRef = own(slice?.row?.value, field), derived = layoutKeyFor(viewId, recordRef, crypto);
       if (!derived.ok) return refuse(derived.code, id, at);
       if (id === "") return refuse("invalid-layout-key", id, at);
       if (seen.has(id)) return refuse("ambiguous-layout-key", id, at);
