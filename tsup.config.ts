@@ -81,7 +81,7 @@ const optionalRuntimeDeps = [
 ];
 
 // S9b: the browser entry of the sheet ontology — ESM, minified, self-contained (no externals, no splitting) so a
-// Sheets add-on can inline the file into an HtmlService page (addendum H2/H3). Three module substitutions, all
+// Sheets add-on can inline the file into an HtmlService page (addendum H2/H3). Four module substitutions, all
 // browser-only, keyed by the resolved source file so every spelling of the specifier hits (`./canonical.js`,
 // `../../../ontology-guardian/canonical.js`, … — 91 modules import the digest seam):
 //  - `canonical.ts` -> `canonical-browser.ts`: the digest seam of the whole guardian. Node keeps `node:crypto`
@@ -90,6 +90,7 @@ const optionalRuntimeDeps = [
 //    SHA-256 implementation ships, and any runtime preimage refuses for the host port (B2);
 //  - `bpmn-profile/bundle.ts` (reads the vendored descriptor from disk) -> `bundle-inline.ts`, which builds the
 //    same five values from `descriptor-inline.generated.ts`;
+//  - `bpmn-profile/descriptor.ts` -> the same inline descriptor for DI tree validation, without filesystem access.
 //  - `sheet-ontology/node-crypto.ts` (the Node port) -> `node-crypto-absent.ts`: hashing is the host's required
 //    synchronous port, and the shared modules' Node default must refuse closedly instead of picking an ambient hash.
 // A substitution that stops applying fails the build instead of shipping a bundle that reads `node:` or a file.
@@ -101,6 +102,7 @@ const sheetBrowserSubstitutions = (): Plugin => ({
   setup(build) {
     const through: Record<string, string> = {
       "src/ontology-guardian/canonical.js": "src/ontology-guardian/canonical-browser.ts",
+      "src/bpmn-profile/descriptor.js": "src/bpmn-profile/bundle-inline.ts",
       "src/bpmn-profile/bundle.js": "src/bpmn-profile/bundle-inline.ts",
       "src/sheet-ontology/node-crypto.js": "src/sheet-ontology/node-crypto-absent.ts",
     };

@@ -3,7 +3,7 @@ import { exportDiagramToSheetRows, importSharedSemanticTab, importSheetRowsToDia
 import type { MetamodelResolver, ResolvedMetamodel, SheetDiagnostic, SheetTab } from "../src/sheet-ontology/index.js";
 import { admitSheetFormat } from "../src/sheet-ontology/sheet-format.js";
 
-// A1 (NOTE §6 row A1, §5): `engram.sheet-diagram/1` is PERMANENTLY accepted and IS `0.1.0`, one legacy `info` event per accepted tab with no opt-in; `/2` and public `0.2.0` stay CLOSED.
+// A1 (NOTE §6 row A1, §5): `engram.sheet-diagram/1` is PERMANENTLY accepted and IS `0.1.0`, one legacy `info` event per accepted tab with no opt-in; `/2` stays closed and `0.2.0` opens via opt-in.
 const HEX = "aa".repeat(32);
 const ROW: ResolvedMetamodel = { metamodel: "mini", ref: "1.0.0", profileId: "mini@1", contentDigest: HEX, mapping: [], sheetColumns: [], baseRef: null, pin: null, nativeStatus: "native",
   projection: { profile: "mini@1", completeness: "complete", entityTypes: [], portTypes: [], relationTypes: [], constraints: [], limits: {} } };
@@ -27,7 +27,7 @@ describe("A1 Sheet baseline format (`sheet-format`)", () => {
   it("freezes the `0.1.0` golden bytes and digest, and admits one baseline spelling", () => {
     const bytes = TAB.rows.map((r) => r.join("\u0001")).join("\n");
     expect([bytes, NODE_SHEET_CRYPTO_PORT.sha256Hex(bytes)]).toEqual([GOLDEN, DIGEST]);
-    // No writer emits `0.2.0`: the baseline export still writes the historical `/1` spelling.
+    // The legacy export still writes the historical `/1` spelling.
     expect([TAB.rows[1]!.slice(0, 2), TAB.rows[1]![2]!.split("\n")[0]]).toEqual([["meta", "engram.diagram"], "format: engram.sheet-diagram/1"]);
     // §6 A1: `/1` is the one open baseline spelling — the parser honours no other, so the registry claims none.
     expect(["engram.sheet-diagram/1", "engram.sheet-diagram/0.1.0"].map(admitSheetFormat)).toEqual([
@@ -59,11 +59,11 @@ describe("A1 Sheet baseline format (`sheet-format`)", () => {
   });
 
   it("refuses unknown, the unhonoured `0.1.0` spelling, draft `/2`, public `0.2.0` and an r3.3-only marker field", () => {
-    // Registry and parser agree: no spelling outside the closed registry is admitted, and a registered-closed one says so.
+    // The legacy parser remains baseline-only even after the registry opens the opt-in reader.
     expect(["/9", "/0.1.0", "/2", "/0.2.0"].map(refused)).toEqual(Array(4).fill(["error:sheet-format-unsupported"]));
     expect(["/9", "/0.1.0", "/2", "/0.2.0"].map((v) => admitSheetFormat(`engram.sheet-diagram${v}`)))
       .toEqual([{ ok: false, code: "unknown-marker" }, { ok: false, code: "unknown-marker" },
-        { ok: false, code: "closed-format" }, { ok: false, code: "closed-format" }]);
+        { ok: false, code: "closed-format" }, { ok: true, canonical: "0.2.0", spelling: "engram.sheet-diagram/0.2.0", legacy: false }]);
     // §6 A1 + Erratum: the `/2` marker's `sheetColumns` under `/1` refuses — embedded r3.3 fields are never silently dropped.
     const r33 = importSheetRowsToDiagram(withMarker("Probe", "sheetColumns: [{header: view.status, appliesTo: [view], yamlPath: /attributes/name, mode: derived}]").rows, R);
     expect([r33.ok, codes(r33.diagnostics)]).toEqual([false, ["error:sheet-meta-field-invalid"]]);

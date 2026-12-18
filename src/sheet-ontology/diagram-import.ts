@@ -52,7 +52,7 @@ function columnTarget(c: SheetColumn, metas: readonly ResolvedMetamodel[], defs:
 }
 
 /** §1.1 stage 1: header row, row limits and per-cell normalization, refusing before any grouping. */
-function stage1(rawRows: readonly (readonly unknown[])[], options: ImportDiagramOptions | undefined, mk: Mk): StageResult<{ readonly head: string[]; readonly data: readonly { readonly cells: readonly string[]; readonly row: number }[] }> {
+export function stage1(rawRows: readonly (readonly unknown[])[], options: ImportDiagramOptions | undefined, mk: Mk): StageResult<{ readonly head: string[]; readonly data: readonly { readonly cells: readonly string[]; readonly row: number }[] }> {
   const mode = options?.mode ?? "portable", head: string[] = [], headDiags: SheetDiagnostic[] = [];
   // M-7/M-1: header cells get the same §1.4 validation as data cells, before any index is resolved by position.
   for (const cell of rawRows[0] ?? []) {

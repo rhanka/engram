@@ -10,7 +10,7 @@ import type { Step } from "./port-plan.js";
 import { PLAN_ID_PATTERN } from "./port-check.js";
 import type { CheckResult } from "./port-check.js";
 import { invalid, refuse } from "./check-internal.js";
-import { deriveKey } from "./keys-base32.js";
+import { deriveKey, deriveOccurrenceKey } from "./keys-base32.js";
 import type { Keyed } from "./keys-base32.js";
 
 export type { Keyed };
@@ -79,7 +79,7 @@ export function occurrenceKey(address: OccurrenceAddress, allowRanks = false): K
   nonEmpty(address.recordRef, "recordRef", diagnostics);
   const rank = rankOf(address.n, diagnostics, allowRanks);
   if (diagnostics.length > 0) return refuse(diagnostics);
-  return deriveKey("k1", [address.viewId, address.recordRef, rank]);
+  return deriveOccurrenceKey(address.viewId, address.recordRef, rank);
 }
 
 /** Recomputes the key of an address: a presented key is checked, never trusted. */
