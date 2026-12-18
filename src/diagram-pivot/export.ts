@@ -1,8 +1,4 @@
-// engram.codec-port/0.1 — `exportFiles` for carrier-json (lot E3, r3 §2).
-// One canonical file per section, sorted by name; the sealed state carries
-// the baselines and bindings. Verification reads the written bytes back:
-// every expected key must be bound to an observed scene object, and the
-// untouched file must import clean, before anything reports verified.
+// File codec dispatch and carrier-json verification.
 import { CARRIER_JSON_DESCRIPTOR, CARRIER_JSON_ID, encodeCarrierJson } from "./carrier-json/codec.js";
 import { extractCarrierJson, importFile } from "./import.js";
 import { occurrenceKey } from "./keys.js";
@@ -14,26 +10,33 @@ import { verifiedReport } from "./report.js";
 import type { ExpectedKey, FoundKey } from "./report.js";
 import { checkRequest } from "./request.js";
 import { sealState } from "./state.js";
-import type { ExportDone } from "./port-surface.js";
+import type { makeDeckRequest } from "./pptx/deck-request.js";
+import type { CodecPort, ExportDone } from "./port-surface.js";
 import type { LedgerEntry } from "./ledger.js";
 
 const unknownCodec = (codec: string): Refused =>
   refuse([{ kind: "refused", code: "codec-unknown", message: `unknown codec: ${codec}`, path: "codec" }]);
 
-/** Writes the carrier-json files of a validated request, or refuses closed. */
-export function exportFiles(request: CodecRequest): Refused | ExportDone {
-  try {
-    return exportCarrierFiles(request);
-  } catch {
-    return refuse([invalid("", "export could not complete")]);
-  }
+/** Only a validated PPTX request has a checked composition. */
+export function makeExportFiles(exportDeck: ReturnType<typeof makeDeckRequest>): CodecPort["exportFiles"] {
+  return request => {
+    try {
+      const checked = checkRequest(request);
+      if (checked.status !== "ok") return checked;
+      if (checked.composition) return exportDeck(checked);
+      const valid = checked.request;
+      if (valid.codec !== CARRIER_JSON_ID) return unknownCodec(valid.codec);
+      return exportCarrierFiles(valid);
+    } catch {
+      return refuse([invalid("", "export could not complete")]);
+    }
+  };
 }
 
-function exportCarrierFiles(request: CodecRequest): Refused | ExportDone {
-  const checked = checkRequest(request);
-  if (checked.status !== "ok") return checked;
-  const valid = checked.request;
-  if (valid.codec !== CARRIER_JSON_ID) return unknownCodec(valid.codec);
+// The internal carrier-only entry does not own a projector.
+export const exportFiles = makeExportFiles(({ request }) => unknownCodec(request.codec));
+
+function exportCarrierFiles(valid: CodecRequest): Refused | ExportDone {
   const sectionIds = Object.keys(valid.diagrams).sort(compareCodePoints);
   const files: HostFile[] = [];
   const expected: ExpectedKey[] = [];

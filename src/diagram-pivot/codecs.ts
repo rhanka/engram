@@ -1,14 +1,11 @@
-// @sentropic/engram/codecs — the engram diagram codec port entry (lot E1, E2).
-// Contract engram.codec-port/0.1: one module, pure, no I/O. E1 publishes the
-// contract, the closed inventories, the request validator, the plan, result and
-// pull checks, and the registry; E2 the key derivations, the rank facts, the
-// binding ledger, the sealed state, the disposition report and the reader bounds;
-// E4 the bounded XML reader and writer; P8 the formal round-trip gate, the
-// closed results it reads from a codec, and the qualification registry. The raw
-// tokenizer stays internal, so no entry publishes a lexical surface without the
-// reader's bounds.
-// E3 adds the first codec, carrier-json: its descriptor is published here
-// and registration stays an explicit call on the registry above.
+// @sentropic/engram/codecs — bind the real projector here, outside the pure codec modules.
+import { makeExportFiles } from "./export.js";
+import { makeImporter } from "./import.js";
+import type { CodecPort } from "./port-surface.js";
+import { makePptx } from "./pptx/codec.js";
+import { toPivot } from "./to-pivot.js";
+import type { InflateRaw } from "./zip-read.js";
+
 export * from "./codes.js";
 export * from "./order.js";
 export * from "./port.js";
@@ -40,7 +37,17 @@ export * from "./sparx-bind.js";
 export * from "./sparx-descriptors.js";
 export * from "./sparx-coverage.js";
 export * from "./drawio/codec.js";
-export * from "./export.js";
-export * from "./import.js";
+export { extractCarrierJson, type CarrierExtract, type CarrierJsonImportInput } from "./import.js";
+export { FOCUS_COMPOSITION_PIN } from "./composition-schema.js";
+export { PPTX_ID, PPTX_DESCRIPTOR, PPTX_ONTOLOGY, PPTX_THEME_PINS } from "./pptx/codec.js";
 export * from "./erd-profile.js";
 export * from "./erd-pivot.js";
+
+const pptx = makePptx(toPivot);
+export const exportFiles = makeExportFiles(pptx.exportDeck);
+export const importFile = makeImporter(pptx.importer());
+
+/** Supply a synchronous inflater that caps output during decompression at maxOutputBytes. */
+export function createFileImporter({ inflateRaw }: { readonly inflateRaw: InflateRaw }): CodecPort["importFile"] {
+  return makeImporter(pptx.importer(inflateRaw));
+}
